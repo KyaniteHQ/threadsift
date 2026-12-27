@@ -27,12 +27,14 @@ import { POST_TEXT_FILE, postTextOf } from "./post-text.ts";
 import { readGeneration } from "./thread-generation.ts";
 import { readableBody } from "./thread-read.ts";
 
+interface StoredHighlight {
+  readonly kind: "created" | "existing";
+  readonly highlight: Highlight;
+  readonly itemRevision: number;
+}
+
 type CreatedHighlight =
-  | {
-      readonly kind: "created" | "existing";
-      readonly highlight: Highlight;
-      readonly itemRevision: number;
-    }
+  | StoredHighlight
   | { readonly kind: "no-item" | "no-comment" | "stale" | "mismatch" }
   | LibraryChanged
   | Closed;
@@ -80,7 +82,7 @@ export function highlightsViewOf(
 }
 
 function storedAs(
-  kind: "created" | "existing",
+  kind: StoredHighlight["kind"],
   { row, itemRevision }: SavedHighlight,
   revisions: Revisions,
 ): CreatedHighlight {

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { millisecondsFrom } from "../../../core/contract/time-units.ts";
 import { X_API_PROBLEMS } from "../../../core/contract/x-api-contract.ts";
-import type { XApiRefusal } from "../../../core/contract/x-api-contract.ts";
+import type { XApiRefusal, XApiRefused } from "../../../core/contract/x-api-contract.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Concluded } from "../../source/core/details.ts";
 
@@ -38,7 +38,7 @@ interface XApiWire {
 export type XApiAnswer =
   | { readonly kind: "ok"; readonly text: string }
   | { readonly kind: "limited"; readonly until: number }
-  | { readonly kind: "refused"; readonly reason: XApiRefusal; readonly status: number | null };
+  | Readonly<XApiRefused>;
 
 function problemOf(text: string): z.output<typeof ProblemSchema> {
   return parsedJson(ProblemSchema, text) ?? {};

@@ -41,9 +41,14 @@ function heldAt(receipt: string): VaultHeld {
   }
 }
 
+interface Receipt {
+  readonly receipt: string;
+  readonly published: boolean;
+}
+
 interface Receipts {
   readonly folders: ReadonlyArray<string>;
-  readonly files: Readonly<ReadonlyMap<string, Readonly<{ receipt: string; published: boolean }>>>;
+  readonly files: Readonly<ReadonlyMap<string, Receipt>>;
 }
 
 function receiptsIn(
@@ -52,7 +57,7 @@ function receiptsIn(
   named: (name: string) => boolean,
 ): Receipts {
   const folders: Array<string> = [];
-  const files = new Map<string, { receipt: string; published: boolean }>();
+  const files = new Map<string, Receipt>();
   for (const entry of readdirSync(receipts.path, { withFileTypes: true })) {
     const name = pendingName(entry.name);
     if (entry.isDirectory()) folders.push(name);

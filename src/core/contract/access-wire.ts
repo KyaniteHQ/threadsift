@@ -31,6 +31,8 @@ export const SessionStateSchema = z.discriminatedUnion("state", [
   }),
 ]);
 
+export type SessionState = z.infer<typeof SessionStateSchema>;
+
 export const SetupCodeRequestSchema = z.object({ code: z.string() });
 
 export const LoginRequestSchema = z.object({ key: z.string() });

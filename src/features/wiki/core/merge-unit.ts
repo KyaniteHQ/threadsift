@@ -5,21 +5,20 @@ import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { MergeKind } from "../../../core/contract/proposal-contract.ts";
 import type { OpeningWrite } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { SUBJECT_TABLE, pins, tags, topics } from "../../../core/schema/schema.ts";
+import type { CatalogTable } from "../../../core/schema/catalog-tables.ts";
+import type { SUBJECT_TABLE, mergeRuns, pins, tags, topics } from "../../../core/schema/schema.ts";
 import type { OwnSubjects } from "./proposal-lifecycle.ts";
 
-export interface Side {
-  readonly id: number;
-  readonly key: string;
-  readonly name: string;
-}
+export type Side = Readonly<CatalogTable["$inferSelect"]>;
 
-export interface MergeRow {
-  readonly kind: MergeKind;
-  readonly cursor: number | null;
-  readonly revision: number;
+export interface MergeSides {
   readonly from: Side;
   readonly into: Side;
+}
+
+export interface MergeRow
+  extends MergeSides, Readonly<Pick<typeof mergeRuns.$inferSelect, "cursor" | "revision">> {
+  readonly kind: MergeKind;
 }
 
 type Writes = ReadonlyArray<BatchItem<"sqlite">>;
@@ -29,11 +28,8 @@ interface Link {
   readonly item: SQLiteColumn;
 }
 
-export interface UnitContext {
+export interface UnitContext extends MergeSides, Pick<MergeRow, "cursor"> {
   readonly db: Database;
-  readonly from: Side;
-  readonly into: Side;
-  readonly cursor: number | null;
   readonly gone: SQL;
 }
 

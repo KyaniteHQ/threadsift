@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import type { Repository } from "../../../core/contract/item-detail-wire.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { githubRepos, items } from "../../../core/schema/schema.ts";
-import type { Fetched, Repository } from "../../source/core/details.ts";
+import type { Fetched } from "../../source/core/details.ts";
 import { repositoryPartWrites } from "./search.ts";
 
 export const REPOSITORY_COLUMNS = {

@@ -9,6 +9,7 @@ import type {
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { libraryChanges } from "../../../core/schema/schema.ts";
 import { changeRecordPath } from "./export-format.ts";
+import type { ChangeSpan } from "./export-pages.ts";
 import { recordEntries } from "./export-record-files.ts";
 import type { RecordRow } from "./export-records.ts";
 import { refusedRecord, withRefused } from "./export-refused-records.ts";
@@ -49,7 +50,7 @@ export interface Staged {
   readonly paused: boolean;
 }
 
-export function within({ from, upto }: Readonly<Pick<Pass, "from" | "upto">>) {
+export function within({ from, upto }: Readonly<ChangeSpan>) {
   return and(gt(libraryChanges.seq, from), lte(libraryChanges.seq, upto));
 }
 
@@ -87,9 +88,14 @@ function recordFiles(
   };
 }
 
+export interface SliceSpent {
+  readonly used: number;
+  readonly calls: number;
+}
+
 export function changeWriter(
   root: string,
-  start: Readonly<{ used: number; calls: number }>,
+  start: SliceSpent,
   {
     records: before,
     refused: refusedBefore,

@@ -1,12 +1,10 @@
-import type { BatchItem } from "drizzle-orm/batch";
-
 import { fileRouteOf } from "../../../core/contract/file-keys.ts";
 import { PHOTO_NOT_SAVED } from "../../../core/contract/x-images.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { xPosts } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
 import { leftOutWithdrawn, passageWithdrawn } from "../../item/core/content-withdraw.ts";
-import type { AuthorsShown } from "../../item/core/content-withdraw.ts";
+import type { AuthorsShown, ContentGone } from "../../item/core/content-withdraw.ts";
 import { postTitle } from "./x-joined-post.ts";
 import { heldOutside } from "./x-passage-highlights.ts";
 import { passageCut } from "./x-passage.ts";
@@ -19,11 +17,9 @@ interface StoredPassage {
   readonly shown: Readonly<AuthorsShown>;
 }
 
-interface Passage {
+interface Passage extends ContentGone {
   readonly fetched: Readonly<{ postText: string; title: string | null }> | null;
   readonly removed: number;
-  readonly writes: ReadonlyArray<BatchItem<"sqlite">>;
-  readonly keys: ReadonlyArray<string>;
 }
 
 function highlightsAfter(held: StoredPassage["held"], cut: Readonly<PassageCut>) {

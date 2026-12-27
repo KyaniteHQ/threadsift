@@ -9,6 +9,7 @@ import {
   overviewText,
 } from "../../../core/contract/topic-overview-contract.ts";
 import type { OverviewLine } from "../../../core/contract/topic-overview-contract.ts";
+import type { OverviewContext } from "./topic-overview-context.ts";
 
 const LINE_TEXT_MAX = 300;
 
@@ -27,11 +28,6 @@ const LineSchema = z
   })
   .readonly();
 
-interface OverviewRules {
-  readonly citable: ReadonlyArray<number>;
-  readonly mustChange: boolean;
-}
-
 export interface OverviewResult {
   readonly lines: ReadonlyArray<Readonly<OverviewLine>>;
   readonly unchanged: boolean;
@@ -42,7 +38,7 @@ export const TOPIC_OVERVIEW_TASK = "topic_overview";
 export function topicOverviewTask({
   citable,
   mustChange,
-}: Readonly<OverviewRules>): AiTaskDefinition<OverviewResult> {
+}: Pick<OverviewContext, "citable" | "mustChange">): AiTaskDefinition<OverviewResult> {
   const allowed = new Set(citable);
 
   return {

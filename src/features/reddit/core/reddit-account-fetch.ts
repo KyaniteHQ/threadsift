@@ -253,7 +253,7 @@ export async function accountThread(
   ports: Readonly<FillPorts>,
   held: Readonly<HeldAccount>,
   ref: Readonly<RedditRef>,
-  { lastAttempt, deadline }: Readonly<{ lastAttempt: boolean; deadline: AbortSignal }>,
+  { lastAttempt, deadline }: Readonly<Pick<Run, "lastAttempt" | "deadline">>,
 ): Promise<AccountThread> {
   const answerFor = async (path: string, deadlineMs: number): Promise<RedditAnswer> => {
     try {

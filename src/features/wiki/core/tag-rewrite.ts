@@ -11,7 +11,7 @@ import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { itemTagsIndexed } from "../../item/core/search-tags.ts";
 import type { TagParts } from "../../item/core/search-tags.ts";
 import { relatedOfItemsDropped } from "../../related/core/related-links-dropped.ts";
-import type { Side } from "./merge-unit.ts";
+import type { MergeSides } from "./merge-unit.ts";
 
 export const REWRITE_UNIT_ITEMS = 100;
 
@@ -20,12 +20,6 @@ interface RewriteUnit {
   readonly last: number;
   readonly moving: SQL;
   readonly writes: ReadonlyArray<BatchItem<"sqlite">>;
-}
-
-interface LinkedTag {
-  readonly itemId: number;
-  readonly tagId: number;
-  readonly name: string;
 }
 
 function linkedTags(db: Database, tagId: number, after: number) {
@@ -44,6 +38,8 @@ function linkedTags(db: Database, tagId: number, after: number) {
     .orderBy(asc(itemTags.itemId), asc(itemTags.tagId));
 }
 
+type LinkedTag = Awaited<ReturnType<typeof linkedTags>>[number];
+
 function linksUnchanged(links: ReadonlyArray<Readonly<LinkedTag>>, itemIds: ReadonlyArray<number>) {
   const seen = itemIds.map((id) => ({
     id,
@@ -56,7 +52,7 @@ function linksUnchanged(links: ReadonlyArray<Readonly<LinkedTag>>, itemIds: Read
 
 function mergedTagNames(
   links: ReadonlyArray<Readonly<LinkedTag>>,
-  { from, into }: Readonly<{ from: Side; into: Side }>,
+  { from, into }: MergeSides,
 ): ReadonlyArray<TagParts> {
   const byItem = Map.groupBy(links, ({ itemId }) => itemId);
 
@@ -91,7 +87,7 @@ function tagMoves(
 
 export async function readRewrite(
   db: Database,
-  { from, into, after }: Readonly<{ from: Side; into: Side; after: number }>,
+  { from, into, after }: MergeSides & { readonly after: number },
 ): Promise<RewriteUnit> {
   const links = await linkedTags(db, from.id, after);
   const itemIds = [...new Set(links.map(({ itemId }) => itemId))];

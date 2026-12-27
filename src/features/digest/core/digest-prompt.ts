@@ -59,7 +59,7 @@ const QUOTES_BYTES = 2;
 
 type Layout =
   | { readonly kind: "fits"; readonly linked: Readonly<LinkedPage> | null; readonly bytes: number }
-  | { readonly kind: "too-large"; readonly fixedBytes: number };
+  | Extract<DigestPrompt, { kind: "too-large" }>;
 
 function layoutOf(
   item: Readonly<PromptItem>,

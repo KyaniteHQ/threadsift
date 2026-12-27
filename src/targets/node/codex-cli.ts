@@ -6,6 +6,7 @@ import type { RunnerTask } from "../../core/kernel/ai-runtime.ts";
 import { report } from "../../core/kernel/failure-log.ts";
 import { findBinary } from "./cli-process.ts";
 import { codexHomeOf, reserveCodexHome } from "./codex-home.ts";
+import type { CodexHome } from "./codex-home.ts";
 import {
   bundledCatalog,
   inRunFolders,
@@ -33,10 +34,8 @@ const SURFACE_MS = 60_000;
 const KEPT_OUTPUT = { cap: STDOUT_CAP, keep: true } as const;
 const RECOMMENDED = { model: "gpt-6.2-sol", effort: "medium" } as const;
 
-export interface CodexEnvironment {
+export interface CodexEnvironment extends CodexHome {
   readonly path: string;
-  readonly home: string | undefined;
-  readonly dataDir: string;
 }
 
 class CodexCli extends SlottedCli {

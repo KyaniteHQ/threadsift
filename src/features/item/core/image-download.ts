@@ -26,8 +26,8 @@ export type Downloaded =
   | { readonly ok: false; readonly reason: MediaFailure };
 
 type Checked =
-  | { readonly ok: true; readonly type: ImageType }
-  | { readonly ok: false; readonly reason: MediaFailure };
+  | Pick<Extract<Downloaded, { ok: true }>, "ok" | "type">
+  | Extract<Downloaded, { ok: false }>;
 
 function checked(contentType: string | null, bytes: Uint8Array, cut: boolean): Checked {
   if (cut) return { ok: false, reason: "too-large" };

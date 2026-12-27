@@ -60,11 +60,9 @@ function Answers({
   label,
   busyLabel,
   asked,
-}: Readonly<{
-  label: string;
-  busyLabel: string;
-  asked: Readonly<ReturnType<typeof useConfirmation>>;
-}>) {
+}: Readonly<
+  Pick<Texts, "label" | "busyLabel"> & { asked: Readonly<ReturnType<typeof useConfirmation>> }
+>) {
   const { cancelButton, cancel, confirm, pending } = asked;
 
   return (

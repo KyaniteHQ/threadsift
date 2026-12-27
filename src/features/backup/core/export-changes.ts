@@ -3,7 +3,6 @@ import { gt, sql } from "drizzle-orm";
 import { EXPORT_CHANGE_PASSES } from "../../../core/contract/export-contract.ts";
 import type {
   ChangesTally,
-  ExportTally,
   RefusedRecords,
   Unfinished,
 } from "../../../core/contract/export-contract.ts";
@@ -12,8 +11,9 @@ import { libraryChanges } from "../../../core/schema/schema.ts";
 import { filesStage, notesStage } from "./export-change-files.ts";
 import { recordsStage } from "./export-change-records.ts";
 import { changeWriter } from "./export-change-slice.ts";
-import type { ChangeSlice } from "./export-change-slice.ts";
+import type { ChangeSlice, SliceSpent } from "./export-change-slice.ts";
 import { manifestFile } from "./export-format.ts";
+import type { Manifested } from "./export-format.ts";
 import { unfinishedItems } from "./export-pages.ts";
 import type { ZipFile } from "./zip.ts";
 
@@ -27,11 +27,6 @@ interface Ended {
   readonly changes: ChangesTally;
   readonly quietAfter: number | null;
   readonly unfinished: Unfinished | null;
-}
-
-interface Manifested {
-  readonly createdAt: number;
-  readonly tally: ExportTally;
 }
 
 async function lastChange(slice: Readonly<ChangeSlice>, from: number): Promise<number> {
@@ -104,13 +99,12 @@ export async function changesOfSlice(
     changesFrom,
     tally,
     spent,
-  }: Readonly<{
-    root: string;
-    createdAt: number;
-    changesFrom: number;
-    tally: ExportTally;
-    spent: Readonly<{ used: number; calls: number }>;
-  }>,
+  }: Manifested &
+    Readonly<{
+      root: string;
+      changesFrom: number;
+      spent: SliceSpent;
+    }>,
 ): Promise<ChangesOfSlice> {
   const writer = changeWriter(root, spent, {
     records: tally.changes.records,

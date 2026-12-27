@@ -1,3 +1,5 @@
+import type { z } from "zod";
+
 import {
   RestoreErrorSchema,
   RestoreStatusSchema,
@@ -36,7 +38,7 @@ async function refusalOf(response: Response): Promise<Refused> {
 export async function createRestore(
   bytes: number,
   parts: number,
-): Promise<Readonly<{ kind: "created"; id: number; partBytes: number }> | Refused> {
+): Promise<Readonly<{ kind: "created" } & z.infer<typeof StartedRestoreSchema>> | Refused> {
   const response = await callOk(post(DATABASE_WRITE_DEADLINE_MS), ENDPOINT, {
     json: { bytes, parts },
     tolerates: [409],

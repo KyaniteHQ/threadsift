@@ -6,6 +6,7 @@ import { TEXT_DROPPED } from "../../../core/ai-tasks/ai-task-state.ts";
 import { AI_DEADLINE_MS, refusedAi } from "../../../core/contract/ai-contract.ts";
 import type {
   AiConnection,
+  AiExecution,
   ModelAi,
   AiRefused,
   AiTaskDefinition,
@@ -19,18 +20,18 @@ import type { AiPorts } from "../../../core/kernel/ports.ts";
 import { allowsUrl, providersOf, resolveCli, runAi } from "./ai-run.ts";
 import { CURRENT_REVISION } from "./ai-settings-revision.ts";
 import { VERIFICATION, WORK, insertTask } from "./ai-task-writes.ts";
+import type { NewTask } from "./ai-task-writes.ts";
 import type { OwningJob } from "./bot-task-start.ts";
 
-interface DoneTask<Result> {
-  readonly kind: "done";
-  readonly result: Result;
-  readonly answeredBy?: ReadonlyArray<string>;
+type DoneTask<Result> = Extract<AiExecution<Result>, { kind: "done" }> & {
   readonly taskId: number;
   readonly provider: Provider;
   readonly model: string | null;
-}
+};
 
-type TaskResult<Result> = DoneTask<Result> | (AiRefused & { readonly taskId: number | null });
+export type RefusedTask = AiRefused & { readonly taskId: number | null };
+
+type TaskResult<Result> = DoneTask<Result> | RefusedTask;
 
 type NotStarted = { readonly kind: "claim-lost" } | { readonly kind: "run-again" };
 
@@ -45,10 +46,8 @@ interface TaskOwner {
   readonly holds?: Readonly<SQLWrapper> | undefined;
 }
 
-interface TaskOrigin {
+interface TaskOrigin extends Pick<NewTask, "provider" | "model"> {
   readonly executor: AiConnection["kind"];
-  readonly provider: Provider | null;
-  readonly model: string | null;
 }
 
 type SavedConfig = Readonly<Extract<ModelAi, { readiness: "ready" }>["config"]>;
@@ -66,7 +65,7 @@ function executionConfig({ ai }: AiPorts, config: SavedConfig) {
 function startTask(
   ports: AiPorts,
   kind: string,
-  input: Readonly<{ inputRevision: number; attempts: number }>,
+  input: Readonly<Pick<TaskInput, "inputRevision" | "attempts">>,
   origin: Readonly<TaskOrigin>,
   owner: Readonly<TaskOwner> | null,
 ) {

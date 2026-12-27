@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
-import type { AiRefused, ModelAi } from "../../../core/contract/ai-contract.ts";
+import type { ModelAi } from "../../../core/contract/ai-contract.ts";
 import type { JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
@@ -9,6 +9,7 @@ import { guardHolds } from "../../../core/kernel/guards.ts";
 import { publishedOutcome } from "./ai-kind-publish.ts";
 import type { AiJob, AiKindDeclaration } from "./ai-kind-types.ts";
 import { runAiTask, settingsAsLoaded } from "./ai-tasks.ts";
+import type { RefusedTask } from "./ai-tasks.ts";
 import { lostClaim, refusalOutcome } from "./guarded-outcome.ts";
 
 type Refused<Context, Result, Basis, Job extends AiJob> = Readonly<{
@@ -16,7 +17,7 @@ type Refused<Context, Result, Basis, Job extends AiJob> = Readonly<{
   job: Job;
   context: Context;
   asLoaded: Readonly<SQLWrapper>;
-  result: Readonly<AiRefused & { readonly taskId: number | null }>;
+  result: Readonly<RefusedTask>;
 }>;
 
 async function refusedOutcome<Context, Result, Basis, Job extends AiJob>(

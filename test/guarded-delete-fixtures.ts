@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
+import type { GuardedDeleteRequest } from "../src/core/contract/guarded-delete-contract.ts";
 import { items } from "../src/core/schema/schema.ts";
 import type { Instance } from "./instance.ts";
 import { storedReading } from "./reading-fixtures.ts";
@@ -24,10 +25,9 @@ export async function signInOf(instance: Instance): Promise<string> {
   return (await instance.read("GET", "/api/session", SignInSchema)).signIn;
 }
 
-export interface Press {
-  readonly itemRevision?: number;
-  readonly signIn?: string;
-  readonly notAfter?: number;
+export interface Press extends Readonly<
+  Partial<Pick<GuardedDeleteRequest, "itemRevision" | "signIn" | "notAfter">>
+> {
   readonly library?: string;
 }
 

@@ -46,9 +46,12 @@ export interface TableSpec {
 
 const Literal = z.union([z.number(), z.string(), z.boolean().transform((flag) => (flag ? 1 : 0))]);
 
-function defaultValueOf(
-  column: Readonly<{ notNull: boolean; default: unknown }>,
-): LeftOutColumnDefault | undefined {
+interface ColumnDefault {
+  readonly notNull: boolean;
+  readonly default: unknown;
+}
+
+function defaultValueOf(column: Readonly<ColumnDefault>): LeftOutColumnDefault | undefined {
   const literal = Literal.safeParse(column.default);
 
   if (literal.success) return literal.data;
@@ -58,7 +61,7 @@ function defaultValueOf(
 
 function defaultsOf(
   name: string,
-  columns: ReadonlyArray<Readonly<{ name: string; notNull: boolean; default: unknown }>>,
+  columns: ReadonlyArray<Readonly<ColumnDefault & { name: string }>>,
   exported: ReadonlyArray<string>,
 ) {
   return Object.fromEntries(

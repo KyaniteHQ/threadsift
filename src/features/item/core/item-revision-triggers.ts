@@ -1,9 +1,7 @@
 import { getTableConfig } from "drizzle-orm/sqlite-core";
 
-import type { ChangeTrigger, RowAlias } from "../../../core/schema/change-trigger.ts";
+import type { ChangeTrigger, RowAlias, RowEvent } from "../../../core/schema/change-trigger.ts";
 import { items } from "../../../core/schema/item-tables.ts";
-
-type RowEvent = "insert" | "update" | "delete";
 
 const ITEMS = "items";
 
@@ -65,7 +63,7 @@ function trigger(
     name,
     fired,
     when,
-  }: Readonly<{ table: string; name: string; fired: string; when?: string }>,
+  }: Readonly<Pick<ChangeTrigger, "table" | "name"> & { fired: string; when?: string }>,
   statements: ReadonlyArray<string>,
 ): ChangeTrigger {
   return {

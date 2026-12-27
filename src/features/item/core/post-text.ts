@@ -3,6 +3,7 @@ import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { readWithin } from "../../../core/kernel/capped.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { items } from "../../../core/schema/schema.ts";
+import type { ItemRow } from "../../../core/schema/schema.ts";
 import { resolvedFile } from "../../../core/stored-files/item-file-objects.ts";
 
 export const POST_TEXT_FILE = {
@@ -83,11 +84,7 @@ export function postTextOf(
     postText,
     postTextKey,
     textLocation,
-  }: Readonly<{
-    postText: string | null;
-    postTextKey: string | null;
-    textLocation: string | null;
-  }>,
+  }: Readonly<Pick<ItemRow, "postText" | "postTextKey"> & { textLocation: string | null }>,
 ): Promise<string | null> {
   return postTextKey === null
     ? Promise.resolve(postText)

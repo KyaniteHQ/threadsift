@@ -1,10 +1,10 @@
 import { RESTORE_DIRECTORY_ENTRIES } from "../../core/contract/restore-contract.ts";
-import type { Database } from "../../core/kernel/database.ts";
 import { report } from "../../core/kernel/failure-log.ts";
 import type { Ports } from "../../core/kernel/ports.ts";
 import type { LogRecovery } from "../../features/access/core/log-recovery.ts";
 import { portsOf } from "../shared/ports.ts";
 import { settingsOf } from "../shared/settings.ts";
+import type { OpenDatabase } from "./database.ts";
 import type { NodeEnvironment } from "./environment.ts";
 import { dataFileStore } from "./file-store.ts";
 import { JobLoop, STOP_BUDGET_MS } from "./job-loop.ts";
@@ -14,11 +14,6 @@ import { threadPageReader } from "./page-reader.ts";
 import { logRecoveryOf, setupCodeOf } from "./setup-code.ts";
 import { vaultFolder } from "./vault-folder.ts";
 
-interface NodeDatabases {
-  readonly db: Database;
-  readonly jobsDb: Database;
-}
-
 interface NodeRuntime {
   readonly ports: Ports;
   readonly logRecovery: LogRecovery | null;
@@ -27,7 +22,7 @@ interface NodeRuntime {
 }
 
 export async function startNode(
-  { db, jobsDb }: NodeDatabases,
+  { db, jobsDb }: Pick<OpenDatabase, "db" | "jobsDb">,
   { dataDir, variables, resetCodeInLog, operator: operatorOptions }: Readonly<NodeEnvironment>,
 ): Promise<NodeRuntime> {
   const settings = settingsOf(variables);

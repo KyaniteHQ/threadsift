@@ -6,11 +6,12 @@ import type { VaultNoteFailure } from "../contract/vault-note-failure.ts";
 import { hasOpenJob } from "../jobs/job-rows.ts";
 import type { Database } from "../kernel/database.ts";
 import { report } from "../kernel/failure-log.ts";
+import type { VaultProgress } from "../kernel/vault-target.ts";
 import { keyOf, subjectOf } from "../schema/vault-subject.ts";
 import type { VaultKind, VaultSubject } from "../schema/vault-subject.ts";
 import { mirrorNotes, vaultSettings } from "../schema/vault-tables.ts";
 
-export type PendingVaultNote = Readonly<{ sequence: number; subject: VaultSubject }>;
+export type PendingVaultNote = Pick<VaultProgress, "sequence" | "subject">;
 
 const PARK_MS = 60_000;
 
@@ -90,7 +91,7 @@ export function queueUnqueuedSubjects(db: Database, subjects: ReadonlyArray<Vaul
 
 export function noteConflicted(
   db: Database,
-  { path, sequence }: Readonly<{ path: string; sequence: number }>,
+  { path, sequence }: Pick<VaultProgress, "path" | "sequence">,
   held: Readonly<SQLWrapper>,
 ) {
   return db

@@ -13,13 +13,15 @@ async function* unlessAborted(
   }
 }
 
+export type ReadableFile = Readonly<Exclude<VaultFile, { kind: "delete" }>>;
+
 export async function vaultContent({
   ports,
   file,
   signal,
 }: Readonly<{
   ports: JobPorts;
-  file: Readonly<Exclude<VaultFile, { kind: "delete" }>>;
+  file: ReadableFile;
   signal: AbortSignal;
 }>): Promise<Uint8Array> {
   signal.throwIfAborted();

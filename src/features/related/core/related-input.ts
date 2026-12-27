@@ -77,7 +77,7 @@ export type PickRead =
       readonly candidates: ReadonlyArray<PickItem>;
     };
 
-type PickPrompt =
+export type PickPrompt =
   | { readonly kind: "empty" }
   | { readonly kind: "refused"; readonly reason: "source-over-cap" | "none-fit" }
   | { readonly kind: "ask"; readonly input: string; readonly sent: ReadonlyArray<PickItem> };

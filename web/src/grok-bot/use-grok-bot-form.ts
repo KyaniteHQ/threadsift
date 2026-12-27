@@ -30,7 +30,7 @@ const LABELS = {
 
 type Changed = (view: GrokBotView) => void;
 
-interface Fields {
+export interface Fields {
   readonly address: FieldState;
   readonly key: FieldState;
 }

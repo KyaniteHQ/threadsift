@@ -1,17 +1,15 @@
 import { createContext, use } from "react";
-import type { ReactNode } from "react";
 
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
 import { POST_KEY } from "./highlight-target.ts";
+import type { PartProps } from "./MarkdownTree.tsx";
 import { textOf } from "./ReaderLink.tsx";
 import { quoteAt } from "./x-quote-lines.ts";
 import { XAttributionScope, XPostByline } from "./XPostByline.tsx";
 
-interface ElementProps {
-  readonly dir?: string | undefined;
+type ElementProps = Pick<PartProps, "dir" | "children"> & {
   readonly node?: HastNode | undefined;
-  readonly children?: ReactNode;
-}
+};
 
 const Header = createContext<HastNode | undefined>(undefined);
 

@@ -92,7 +92,7 @@ export function restoreStatus(instance: Instance): Promise<RestoreStatus> {
 
 type Settled = Exclude<RestoreStatus["state"], "uploading" | "running" | "cancelling">;
 
-type SettledStatus<State extends Settled> = Extract<RestoreStatus, { state: State }>;
+export type SettledStatus<State extends Settled> = Extract<RestoreStatus, { state: State }>;
 
 const isSettled =
   <State extends Settled>(states: ReadonlyArray<State>) =>

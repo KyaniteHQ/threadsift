@@ -49,12 +49,12 @@ function keptPair(db: Database, reason: string, [low, high]: readonly [Side, Sid
     });
 }
 
-interface JudgedPair {
-  readonly fromItemId: number;
-  readonly intoItemId: number;
-  readonly fromDigest: DigestId;
-  readonly intoDigest: DigestId;
-}
+type JudgedPair = Readonly<
+  Pick<
+    typeof itemsDisagreeProposals.$inferSelect,
+    "fromItemId" | "intoItemId" | "fromDigest" | "intoDigest"
+  >
+>;
 
 function sidesOf(row: JudgedPair): readonly [Side, Side] {
   const first = { item: row.fromItemId, digest: row.fromDigest };

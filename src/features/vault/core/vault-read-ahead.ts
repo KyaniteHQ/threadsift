@@ -3,12 +3,11 @@ import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { startedAhead } from "../../../core/kernel/in-order.ts";
 import type { VaultFile } from "../../../core/kernel/vault-target.ts";
 import { vaultContent } from "./vault-content.ts";
+import type { ReadableFile } from "./vault-content.ts";
 
 const READ_AT_ONCE = 6;
 
 type StoredFile = Readonly<Extract<VaultFile, { kind: "binary" }>>;
-
-type ReadableFile = Readonly<Exclude<VaultFile, { kind: "delete" }>>;
 
 interface OwnedFile {
   readonly itemId: number;

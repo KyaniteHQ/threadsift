@@ -17,6 +17,7 @@ import type { Change } from "../../../core/library-hold/change.ts";
 import { unlessHeld } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { agentTokens, itemAliases, items } from "../../../core/schema/schema.ts";
+import type { ItemRow } from "../../../core/schema/schema.ts";
 import type { Caller } from "./caller.ts";
 
 export function retryAfterSeconds({ until }: Readonly<BudgetSpent>, now: number): number {
@@ -60,10 +61,7 @@ export function tokenItemsToday(
   );
 }
 
-interface Adding {
-  readonly addedByToken: number | null;
-  readonly savedAt: number;
-}
+type Adding = Readonly<Pick<ItemRow, "addedByToken" | "savedAt">>;
 
 function tokenWithin(db: Database, tokenId: number, limitHolds: SQL) {
   return exists(

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { Scope } from "../../../src/core/contract/agent-token-contract.ts";
 import { SETTINGS } from "../base/access-text.ts";
+import type { RevealedToken } from "../kit/TokenReveal.tsx";
 import { useAction, useActionFlow } from "../kit/use-settings-action.ts";
 import type { Task } from "../kit/use-settings-action.ts";
 import { BOT_SETUP_TEXT } from "./bot-setup-text.ts";
@@ -11,14 +11,8 @@ type Action = "token";
 
 const FAILED = { token: BOT_SETUP_TEXT.tokenFailed } as const satisfies Record<Action, string>;
 
-interface Revealed {
-  readonly name: string;
-  readonly value: string;
-  readonly scopes: ReadonlyArray<Scope>;
-}
-
 export function useBotToken() {
-  const [revealed, setRevealed] = useState<Revealed | null>(null);
+  const [revealed, setRevealed] = useState<RevealedToken | null>(null);
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [refocus, setRefocus] = useState(false);
   const [read, setRead] = useState(false);

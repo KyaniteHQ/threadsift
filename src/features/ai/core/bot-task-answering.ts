@@ -17,6 +17,10 @@ type BotAnswer =
   | { readonly kind: "valid"; readonly normalized: string }
   | { readonly kind: "invalid"; readonly reasons: string };
 
+type Valid<Result> = Extract<BotAnswer, { readonly kind: "valid" }> & { readonly result: Result };
+
+type Invalid = Extract<BotAnswer, { readonly kind: "invalid" }>;
+
 export interface BotAnswering {
   readonly describe: (context: string) => BotInstructions | null;
   readonly parse: (context: string, body: Readonly<BotResult>) => BotAnswer;
@@ -37,9 +41,7 @@ function instructionsOf<Result>({
 function resultOf<Result>(
   { schema }: Readonly<AiTaskDefinition<Result>>,
   { result }: Readonly<BotResult>,
-):
-  | { readonly kind: "valid"; readonly normalized: string; readonly result: Result }
-  | Extract<BotAnswer, { readonly kind: "invalid" }> {
+): Valid<Result> | Invalid {
   const parsed = schema.safeParse(result);
 
   return parsed.success
@@ -51,14 +53,7 @@ export function answerOf<Context, Result>(
   { context, task }: Readonly<AnsweringParts<Context, Result>>,
   contextText: string,
   body: Readonly<BotResult>,
-):
-  | {
-      readonly kind: "valid";
-      readonly normalized: string;
-      readonly context: Context;
-      readonly result: Result;
-    }
-  | Extract<BotAnswer, { readonly kind: "invalid" }> {
+): (Valid<Result> & { readonly context: Context }) | Invalid {
   const parsedContext = parsedJson(context, contextText);
 
   if (parsedContext === null) return { kind: "invalid", reasons: "context: unreadable" };

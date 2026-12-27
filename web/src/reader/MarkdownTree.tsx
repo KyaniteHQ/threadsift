@@ -10,20 +10,20 @@ import { GFM_PLUGINS } from "../../../src/core/contract/gfm-markdown.ts";
 import { readerUrl } from "../../../src/core/contract/reader-url.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
 
-interface PartProps {
+export interface PartProps {
   readonly node: HastNode;
   readonly children?: ReactNode;
-  readonly id?: string;
-  readonly dir?: string;
-  readonly className?: string;
-  readonly href?: string;
-  readonly src?: string;
-  readonly alt?: string;
-  readonly title?: string;
+  readonly id?: string | undefined;
+  readonly dir?: string | undefined;
+  readonly className?: string | undefined;
+  readonly href?: string | undefined;
+  readonly src?: string | undefined;
+  readonly alt?: string | undefined;
+  readonly title?: string | undefined;
   readonly checked?: boolean;
-  readonly "aria-label"?: string;
-  readonly "aria-describedby"?: string;
-  readonly "data-highlights"?: string;
+  readonly "aria-label"?: string | undefined;
+  readonly "aria-describedby"?: string | undefined;
+  readonly "data-highlights"?: string | undefined;
 }
 
 export type MarkdownParts = Readonly<Record<string, ComponentType<PartProps>>>;

@@ -7,6 +7,7 @@ import { SETTINGS } from "../base/access-text.ts";
 import type { FieldState } from "../base/use-form.ts";
 import { createToken } from "../data/access-api.ts";
 import type { useBudgetField } from "./BudgetField.tsx";
+import type { Attempt } from "./token-marks.ts";
 
 export function useScopes() {
   const [selected, setSelected] = useState<ReadonlyArray<Scope>>(DEFAULT_SCOPES);
@@ -23,11 +24,11 @@ export function useScopes() {
 }
 
 export interface Attempting {
-  readonly begin: (sent: Readonly<{ name: string; scopes: ReadonlyArray<Scope> }>) => void;
+  readonly begin: (sent: Readonly<Pick<Attempt, "name" | "scopes">>) => void;
   readonly lost: () => void;
 }
 
-interface Creating extends Attempting {
+export interface Creating extends Attempting {
   readonly created: (token: CreatedToken, value: string) => void;
   readonly reread: () => void;
 }

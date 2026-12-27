@@ -5,7 +5,7 @@ import type { ConfigHome } from "../../../src/core/contract/access-contract.ts";
 import { provided } from "../base/provided.ts";
 import type { Observation } from "./entered-library.ts";
 import { hasLibrary } from "./session-state.ts";
-import type { View } from "./session-state.ts";
+import type { SessionFlow } from "./session-state.ts";
 
 export type Publish = (switching: () => boolean) => boolean;
 
@@ -44,7 +44,7 @@ export function useLoadedDatabase(): string {
 }
 
 export function useSessionDatabase(
-  { view, mount }: Readonly<{ view: View; mount: number }>,
+  { view, mount }: Readonly<Pick<SessionFlow, "view" | "mount">>,
   { recheck, adopt }: Readonly<Pick<LibraryDatabase, "recheck" | "adopt">>,
 ): LibraryDatabase | null {
   const session = hasLibrary(view) ? view : null;

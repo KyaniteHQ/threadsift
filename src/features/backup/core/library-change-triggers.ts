@@ -1,6 +1,6 @@
 import { getTableConfig } from "drizzle-orm/sqlite-core";
 
-import type { ChangeTrigger, RowAlias } from "../../../core/schema/change-trigger.ts";
+import type { ChangeTrigger, RowAlias, RowEvent } from "../../../core/schema/change-trigger.ts";
 import { CHANGE_SOURCES, changeLoggingTable } from "./library-changes.ts";
 import type { ChangeSource, Logged } from "./library-changes.ts";
 
@@ -58,7 +58,7 @@ function updateStatements(table: string, log: Readonly<Logged>): ReadonlyArray<s
 
 function trigger(
   { table, updates }: Readonly<ChangeSource>,
-  event: "insert" | "update" | "delete",
+  event: RowEvent,
   statements: ReadonlyArray<string>,
 ): ChangeTrigger {
   const name = `library_changes_${table}_${event}`;

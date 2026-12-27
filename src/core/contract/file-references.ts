@@ -4,7 +4,7 @@ import { isItemFile, itemFileOf } from "./file-keys.ts";
 import { IMAGE_MAX_BYTES, ITEM_REQUEST_BYTES } from "./limits.ts";
 import { RESTORE_ID_LIMIT } from "./restore-contract.ts";
 
-type ItemFileKind = Parameters<typeof isItemFile>[1];
+export type ItemFileKind = Parameters<typeof isItemFile>[1];
 
 const FILE_REFERENCES = {
   items: { key: "post_text_key", owner: "id", kind: "post-text" },

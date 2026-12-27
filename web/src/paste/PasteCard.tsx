@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { FocusEvent } from "react";
+import type { ComponentProps, FocusEvent } from "react";
 
 import { shownUrl } from "../../../src/core/contract/link-place.ts";
 import { DISMISS_LABEL, PASTE_OPEN, RETRY_LABEL } from "../base/text.ts";
@@ -91,16 +91,8 @@ export function PasteCard({
   dismiss,
   retry,
   open,
-}: Readonly<{
-  titleId: string;
-  url: string;
-  face: Face;
-  saving: boolean;
-  close: () => void;
-  dismiss: () => void;
-  retry: () => void;
-  open: () => void;
-}>) {
+}: Pick<ComponentProps<typeof Actions>, "dismiss" | "retry" | "open"> &
+  Readonly<{ titleId: string; url: string; face: Face; saving: boolean; close: () => void }>) {
   const { held, handlers } = useHeld();
   useAfter(face.closes && !saving && !held, CLOSE_MS, close);
 

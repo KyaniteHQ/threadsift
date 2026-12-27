@@ -6,13 +6,10 @@ import { useAfter } from "../base/use-form.ts";
 import { Announcement } from "./Announcement.tsx";
 import { ANNOUNCE_SETTLE_MS } from "./use-announcement.ts";
 
-interface Message {
-  readonly text: string;
-  readonly phase: string;
-  readonly press: number;
-  readonly failed: boolean;
+interface Message extends Readonly<
+  Required<Pick<SequenceProps, "text" | "phase" | "press" | "failed" | "delay">>
+> {
   readonly id: number;
-  readonly delay: number;
 }
 
 interface Sequence {

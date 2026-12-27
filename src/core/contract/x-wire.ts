@@ -138,8 +138,9 @@ export type XPost = Readonly<Omit<z.output<typeof StoredXThreadSchema>["post"], 
   readonly quoted: ReadonlyArray<XQuoted>;
 };
 
-export interface XThreadValue {
-  readonly leftOut?: number | undefined;
+export interface XThreadValue extends Readonly<
+  Pick<z.output<typeof StoredXThreadSchema>, "leftOut">
+> {
   readonly post: XPost;
   readonly replies: ReadonlyArray<XReply>;
 }

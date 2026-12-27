@@ -13,6 +13,7 @@ import { WaitText } from "../kit/WaitText.tsx";
 import { fetchNote, offersFetchRetry, rejectsToken } from "../paste/paste-card.ts";
 import { retryTargetOf } from "../paste/use-paste.ts";
 import type { SaveTarget } from "../store/api.ts";
+import type { CommentsSection } from "./reader-sections.ts";
 import { MAKE_DIGEST, UNFILTERED_NOTES } from "./reader-text.ts";
 
 function noteTextOf(item: Readonly<Item>): string | null {
@@ -65,14 +66,14 @@ export function Note({
   );
 }
 
-type CommentNoteProps = Readonly<{
-  item: Item;
-  note: string | null;
-  action: "digest" | "provider" | null;
-  tryAgain: RetryOpened;
-  heading: RefObject<HTMLHeadingElement | null>;
-  announce: (text: string) => void;
-}>;
+type CommentNoteProps = Readonly<
+  CommentsSection & {
+    item: Item;
+    tryAgain: RetryOpened;
+    heading: RefObject<HTMLHeadingElement | null>;
+    announce: (text: string) => void;
+  }
+>;
 
 function useCommentAction({ item, action, note, tryAgain, heading, announce }: CommentNoteProps) {
   const { guard, busy } = useGuard();

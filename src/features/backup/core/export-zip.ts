@@ -2,19 +2,18 @@ import { tallyOf } from "../../../core/contract/export-contract.ts";
 import { exportPieceKey, exportTailKey } from "../../../core/contract/file-keys.ts";
 import type { ExportPiece } from "../../../core/contract/file-keys.ts";
 import { MAX_ATTEMPTS } from "../../../core/contract/job-contract.ts";
-import type { ExportRow } from "../../../core/schema/schema.ts";
+import type { ExportRow, JobRow } from "../../../core/schema/schema.ts";
 import type { BuiltSlice } from "./export-slice.ts";
 import { dosTimeOf, endOfArchive, packFiles } from "./zip.ts";
 
-export interface PackedSlice {
+export interface PackedSlice extends Readonly<
+  Pick<ExportRow, "entries" | "dataBytes" | "dirBytes">
+> {
   readonly objects: ReadonlyArray<Readonly<{ key: string; bytes: Uint8Array }>>;
-  readonly entries: number;
-  readonly dataBytes: number;
-  readonly dirBytes: number;
   readonly tailBytes: number | null;
 }
 
-export function generationOf({ id, attempts }: Readonly<{ id: number; attempts: number }>): number {
+export function generationOf({ id, attempts }: Readonly<Pick<JobRow, "id" | "attempts">>): number {
   return id * (MAX_ATTEMPTS + 1) + attempts;
 }
 
@@ -52,7 +51,7 @@ export function zipSize(
   return run.dataBytes + run.dirBytes + run.tailBytes;
 }
 
-interface StoredZip {
+export interface StoredZip {
   readonly keys: ReadonlyArray<string>;
   readonly size: number;
 }

@@ -17,7 +17,7 @@ export type ItemCursor =
       readonly id: number;
     };
 
-type CursorRow = SavedPosition & { readonly postedAt: number | null };
+export type CursorRow = SavedPosition & { readonly postedAt: number | null };
 
 const OLDEST = "oldest";
 const POSTED = "posted";

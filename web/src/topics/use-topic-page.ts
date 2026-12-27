@@ -9,7 +9,7 @@ import type { Ticket } from "../base/use-ticket.ts";
 import { useLoadedDatabase } from "../data/database-context.ts";
 import { fetchTopicPage, retryTopicOverview } from "./topic-api.ts";
 import { foundPage } from "./topic-state.ts";
-import type { SetTopicState, TopicReady, TopicState } from "./topic-state.ts";
+import type { HeldTopic, SetTopicState, TopicReady, TopicState } from "./topic-state.ts";
 import { useSurvivorAddress } from "./use-survivor-address.ts";
 import { useTopicRefresh } from "./use-topic-refresh.ts";
 
@@ -47,14 +47,7 @@ function useFirstRead(key: string, setState: SetTopicState, ticket: Ticket) {
   }, [key, setState, ticket]);
 }
 
-function useLoadMore(
-  key: string,
-  {
-    setState,
-    ticket,
-    state,
-  }: Readonly<{ setState: SetTopicState; ticket: Ticket; state: TopicState }>,
-) {
+function useLoadMore(key: string, { setState, ticket, state }: Readonly<HeldTopic>) {
   const latest = useLatest(state);
 
   return useCallback((): boolean => {

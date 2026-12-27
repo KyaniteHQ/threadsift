@@ -1,5 +1,4 @@
 import { createContext, use } from "react";
-import type { ReactNode } from "react";
 
 import {
   FAILED_PICTURE,
@@ -10,6 +9,7 @@ import {
   FOOTNOTE_REF_PROPERTY,
 } from "../../../src/core/contract/projection-markers.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
+import type { PartProps } from "./MarkdownTree.tsx";
 
 export const FootnoteScope = createContext("");
 
@@ -17,12 +17,7 @@ export function scoped(scope: string, id: string | undefined): string | undefine
   return id === FOOTNOTE_LABEL_ID ? `${scope}-${id}` : id;
 }
 
-export interface Generated {
-  readonly dir?: string | undefined;
-  readonly id?: string | undefined;
-  readonly className?: string | undefined;
-  readonly children?: ReactNode;
-}
+export type Generated = Pick<PartProps, "dir" | "id" | "className" | "children">;
 
 export function classed(base: string, extra: string | undefined): string {
   return extra === undefined ? base : `${base} ${extra}`;
@@ -32,11 +27,9 @@ export function textOf(node: Readonly<HastNode>): string {
   return node.value ?? (node.children ?? []).map((inner) => textOf(inner)).join("");
 }
 
-interface LinkAttributes extends Generated {
+interface LinkAttributes
+  extends Generated, Pick<PartProps, "href" | "aria-label" | "aria-describedby"> {
   readonly node?: HastNode | undefined;
-  readonly href?: string | undefined;
-  readonly "aria-label"?: string | undefined;
-  readonly "aria-describedby"?: string | undefined;
   readonly failedPicture?: string | undefined;
 }
 

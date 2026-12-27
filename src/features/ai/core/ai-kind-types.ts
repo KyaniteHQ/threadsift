@@ -85,13 +85,11 @@ export interface BotOnlyDeclaration<Context, Job extends AiJob = AiJob> {
   readonly prepare: Prepare<BotAsk<Context>, Job>;
 }
 
-type BotPreparation =
-  | {
-      readonly kind: "ask";
-      readonly start: BotTaskStart;
-      readonly started?: ((taskId: number) => void) | undefined;
-    }
-  | { readonly kind: "settled"; readonly outcome: JobOutcome };
+type BotPreparation = Prepared<{
+  readonly kind: "ask";
+  readonly start: BotTaskStart;
+  readonly started?: ((taskId: number) => void) | undefined;
+}>;
 
 export type SentTask = Readonly<Pick<AiTaskRow, "id" | "kind" | "context">>;
 

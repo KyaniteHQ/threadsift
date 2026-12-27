@@ -1,4 +1,5 @@
 import { collapsed } from "../../../core/contract/format.ts";
+import type { Related } from "../../../core/contract/related-contract.ts";
 import { citationId, overviewTokens } from "../../../core/contract/topic-overview-contract.ts";
 import type { Overview } from "../../../core/contract/topic-overview-contract.ts";
 import { VAULT_TEXT } from "../../../core/contract/vault-text.ts";
@@ -23,7 +24,7 @@ export function itemWikiLink({ id, title }: Readonly<{ id: number; title: string
 interface ItemLinks {
   readonly topicId: number | null;
   readonly digestTopic: string | null;
-  readonly related: ReadonlyArray<Readonly<{ id: number; title: string | null; reason: string }>>;
+  readonly related: ReadonlyArray<Readonly<Pick<Related[number], "id" | "title" | "reason">>>;
 }
 
 export function itemWikiSections({ topicId, digestTopic, related: linked }: Readonly<ItemLinks>) {

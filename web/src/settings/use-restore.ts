@@ -21,7 +21,7 @@ import type { Outcome, RunAction } from "../kit/use-settings-action.ts";
 import { cancelRestore, fetchRestoreStatus, resumeRestore } from "./restore-api.ts";
 import { RESTORE_TEXT } from "./restore-text.ts";
 import { uploadKnown, uploadZip } from "./restore-upload.ts";
-import type { StatusRead } from "./restore-upload.ts";
+import type { RestoreRead, StatusRead } from "./restore-upload.ts";
 import { keepUpload, runningUpload, watchUpload } from "./running-upload.ts";
 
 const SUPERSEDED: StatusRead = { kind: "superseded" };
@@ -71,7 +71,7 @@ function useLifetime(): Readonly<RefObject<AbortController | null>> {
   return life;
 }
 
-function useStatusReads(refresh: () => Promise<StatusRead>, polling: boolean) {
+function useStatusReads(refresh: RestoreRead, polling: boolean) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -204,7 +204,8 @@ function useReconciled(
   }, [observed, reconciling, name, settle]);
 }
 
-type Action = "choose" | "cancel" | "resume";
+type EndingAction = "cancel" | "resume";
+type Action = "choose" | EndingAction;
 
 const FAILED = {
   choose: RESTORE_TEXT.failed,
@@ -216,13 +217,13 @@ const FAILED_UPLOAD: Outcome = { kind: "error", text: FAILED.choose };
 
 function useEnding(
   latest: Readonly<RefObject<RestoreStatus | null>>,
-  refresh: () => Promise<StatusRead>,
+  refresh: RestoreRead,
   run: RunAction<Action>,
   follow: (id: number) => void,
   reconcile: (id: number) => void,
 ) {
   const end = useCallback(
-    (action: "cancel" | "resume", request: (id: number) => Promise<void>) => {
+    (action: EndingAction, request: (id: number) => Promise<void>) => {
       const current = latest.current;
 
       if (current === null || current.state === "none" || current.state === "done") return;
@@ -277,7 +278,7 @@ function useUploadOfEarlierVisit(
     follow,
   }: Readonly<{
     run: RunAction<Action>;
-    refresh: () => Promise<StatusRead>;
+    refresh: RestoreRead;
     follow: (id: number) => void;
   }>,
 ) {
@@ -300,8 +301,6 @@ function useUploadOfEarlierVisit(
     join();
   }, []);
 }
-
-export type RestoreRead = () => Promise<StatusRead>;
 
 export function useRestore() {
   const [followed, follow] = useState<number | null>(null);

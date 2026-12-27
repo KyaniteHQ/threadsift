@@ -19,6 +19,8 @@ export const ConnectStartResponseSchema = z.object({
   expiresAt: z.number().int(),
 });
 
+export type ConnectStartResponse = z.infer<typeof ConnectStartResponseSchema>;
+
 export const ConnectNoticeSchema = z.enum([
   "connected",
   "incomplete",

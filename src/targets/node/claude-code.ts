@@ -26,7 +26,7 @@ import {
   promptOf,
   signInFrom,
 } from "./slotted-cli.ts";
-import type { Attempt, SignIn } from "./slotted-cli.ts";
+import type { Attempt, ExitedEnd, SignIn } from "./slotted-cli.ts";
 
 export interface ClaudeEnvironment {
   readonly path: string;
@@ -169,7 +169,7 @@ class ClaudeCode extends SlottedCli {
 
   private answerOf<Result>(
     schema: z.ZodType<Result>,
-    { stdout, code }: Readonly<{ stdout: string; code: number | null }>,
+    { stdout, code }: Readonly<Pick<ExitedEnd, "stdout" | "code">>,
   ): AiExecution<Result> | null {
     const envelope = parsedJson(EnvelopeSchema, stdout);
 

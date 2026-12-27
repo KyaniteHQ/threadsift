@@ -82,12 +82,9 @@ function supersededDeletes(db: Database, owner: Readonly<Owner>) {
   ];
 }
 
-interface HeaderColumns {
-  readonly linkedUrl: string | null;
-  readonly postLink: string | null;
-  readonly archivedAt: number | null;
-  readonly xApiRead: boolean;
-}
+type HeaderColumns = Readonly<
+  Pick<typeof threads.$inferSelect, "linkedUrl" | "postLink" | "archivedAt" | "xApiRead">
+>;
 
 function headerColumnsOf(thread: Readonly<StoredThread>): HeaderColumns {
   switch (thread.source) {
