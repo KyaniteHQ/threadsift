@@ -70,7 +70,7 @@ function firstPathOf({ postId, commentId }: Readonly<RedditRef>): string {
 }
 
 function logged(
-  { startedAt }: Readonly<Run>,
+  run: Readonly<Run>,
   result: string,
   facts: Readonly<{ requests: number; status: number; left: string | number | null }>,
 ): void {
@@ -79,7 +79,7 @@ function logged(
     requests: facts.requests,
     status: facts.status,
     remaining: facts.left ?? -1,
-    elapsedMs: Date.now() - startedAt,
+    elapsedMs: Date.now() - run.startedAt,
   });
 }
 
@@ -160,7 +160,7 @@ async function refusedAtFirst(
     return FALLBACK;
   }
 
-  await pauseForSpacing(Date.now());
+  await pauseForSpacing({ lastRequestAt: Date.now() });
 
   if (!(await holds(run))) {
     loggedFirst(run, "stopped", first);
@@ -274,7 +274,7 @@ export async function accountThread(
 
   const run: Run = { ports, held, ref, lastAttempt, deadline, startedAt: Date.now(), answerFor };
 
-  await pauseForSpacing(held.lastRequestAt);
+  await pauseForSpacing(held);
 
   if (!(await holds(run))) return FALLBACK;
 

@@ -1,4 +1,4 @@
-import { and, desc, eq, exists, sql, isNull, lte, or } from "drizzle-orm";
+import { and, desc, eq, exists, sql, isNull, or } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { z } from "zod";
 
@@ -14,11 +14,13 @@ import {
 } from "../../../core/contract/agent-token-contract.ts";
 import type { Scope } from "../../../core/contract/agent-token-contract.ts";
 import { digestOf, randomSecret } from "../../../core/contract/encoding.ts";
+import { isLongAgo } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { guardedWrite } from "../../../core/kernel/guards.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { longAgo } from "../../../core/kernel/sql-expressions.ts";
 import { agentTokens, threadsiftBot } from "../../../core/schema/schema.ts";
 import type { AgentTokenRow } from "../../../core/schema/schema.ts";
 import { budgetOf, tokenItemsToday } from "./agent-token-budget.ts";
@@ -206,7 +208,6 @@ export interface VerifiedToken {
 
 export async function verifyToken(ports: Ports, value: string): Promise<VerifiedToken | undefined> {
   const now = Date.now();
-  const staleBefore = now - LAST_USE_STEP_MS;
 
   const [row] = await ports.db
     .select({
@@ -222,14 +223,17 @@ export async function verifyToken(ports: Ports, value: string): Promise<Verified
     return undefined;
   }
 
-  if (row.lastUsedAt === null || row.lastUsedAt <= staleBefore) {
+  if (row.lastUsedAt === null || isLongAgo(row.lastUsedAt, LAST_USE_STEP_MS, now)) {
     await ports.db
       .update(agentTokens)
       .set({ lastUsedAt: now })
       .where(
         and(
           eq(agentTokens.id, row.id),
-          or(isNull(agentTokens.lastUsedAt), lte(agentTokens.lastUsedAt, staleBefore)),
+          or(
+            isNull(agentTokens.lastUsedAt),
+            longAgo(agentTokens.lastUsedAt, LAST_USE_STEP_MS, now),
+          ),
         ),
       );
   }

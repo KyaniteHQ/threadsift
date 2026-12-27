@@ -212,10 +212,10 @@ describe("the Folder Vault mirror holds every file of the library, and none that
 
     const { files } = instance.core;
     const read = files.get.bind(files);
-    const clock = Date.now.bind(Date);
+    const clock = performance.now.bind(performance);
     let slept = 0;
 
-    vi.spyOn(Date, "now").mockImplementation(() => clock() + slept);
+    vi.spyOn(performance, "now").mockImplementation(() => clock() + slept);
     vi.spyOn(files, "get").mockImplementation((key) => {
       slept += MINUTE_MS;
 

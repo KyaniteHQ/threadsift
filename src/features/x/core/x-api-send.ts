@@ -35,7 +35,10 @@ export async function sent(
   request: Readonly<XApiRequest>,
 ): Promise<{ readonly sent: Metered; readonly tally: Tally } | null> {
   if (isSearch(request) && tally.lastSearchAt !== null) {
-    await pause(Math.max(0, tally.lastSearchAt + SEARCH_SPACING_MS - Date.now()), run.signal);
+    await pause(
+      Math.max(0, tally.lastSearchAt + SEARCH_SPACING_MS - performance.now()),
+      run.signal,
+    );
   }
 
   const answer = await meteredGet(
@@ -66,7 +69,7 @@ export async function sent(
         posts: tally.counted.posts + charge.posts,
         users: tally.counted.users + charge.users,
       },
-      lastSearchAt: isSearch(request) ? Date.now() : tally.lastSearchAt,
+      lastSearchAt: isSearch(request) ? performance.now() : tally.lastSearchAt,
     },
   };
 }

@@ -51,11 +51,15 @@ const shutdown = async (): Promise<void> => {
   process.exit(0);
 };
 
-let shuttingDown: Promise<void> | undefined;
+function once(work: () => Promise<void>): () => void {
+  let started: Promise<void> | undefined;
 
-function shutdownOnce(): void {
-  shuttingDown ??= shutdown();
+  return () => {
+    started ??= work();
+  };
 }
+
+const shutdownOnce = once(shutdown);
 
 process.once("SIGTERM", shutdownOnce);
 

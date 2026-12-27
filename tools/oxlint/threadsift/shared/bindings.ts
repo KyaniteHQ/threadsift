@@ -15,7 +15,7 @@ export function repositoryPath(file: string): string {
 
 export function definitionOf(
   context: Context,
-  identifier: ESTree.IdentifierReference,
+  identifier: ESTree.Node & { readonly name: string },
 ): Definition | null {
   let scope: Scope | null = context.sourceCode.getScope(identifier);
 

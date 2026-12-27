@@ -1,4 +1,4 @@
-import { DAY_MS, HOUR_MS, startOfUtcDay } from "../../../core/contract/time-units.ts";
+import { DAY_MS, HOUR_MS, isLongAgo, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { EVERY_ID, snowflakeBefore } from "./x-check-ids.ts";
 import type { IdScope } from "./x-check-ids.ts";
@@ -32,9 +32,9 @@ export function due(row: Readonly<CheckRow> | undefined, now: number): boolean {
 
   if (row.state === "running") return false;
 
-  if (row.state === "claimed") return row.touchedAt < now - CLAIM_STALE_MS;
+  if (row.state === "claimed") return isLongAgo(row.touchedAt, CLAIM_STALE_MS, now);
 
-  if (row.state === "failed") return (row.endedAt ?? 0) <= now - RETRY_AFTER_FAILURE_MS;
+  if (row.state === "failed") return isLongAgo(row.endedAt ?? 0, RETRY_AFTER_FAILURE_MS, now);
 
   return row.slice === "old" || row.startedAt < startOfUtcDay(now);
 }

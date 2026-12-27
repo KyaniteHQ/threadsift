@@ -6,6 +6,7 @@ import { claimingRun, endedRuns } from "../../../core/jobs/scheduled-run.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import { guardHolds, holdsNoRow } from "../../../core/kernel/guards.ts";
+import { longAgo } from "../../../core/kernel/sql-expressions.ts";
 import { libraryRead, showsLibrary } from "../../../core/library-hold/library-identity.ts";
 import { holdsNoRestore } from "../../../core/library-hold/restore-hold.ts";
 import { databaseIdentity, scheduledRuns } from "../../../core/schema/schema.ts";
@@ -50,10 +51,7 @@ export async function underCheckLease<Result>(
 ): Promise<Result | null> {
   const task = LEASE_PREFIX + crypto.randomUUID();
   const [, claimed, [library]] = await db.batch([
-    endedRuns(
-      db,
-      sql`${LEASE_ROWS} and (${scheduledRuns.lastRunAt} <= ${now - LEASE_MS} or ${scheduledRuns.lastRunAt} > ${now + LEASE_MS})`,
-    ),
+    endedRuns(db, sql`${LEASE_ROWS} and ${longAgo(scheduledRuns.lastRunAt, LEASE_MS, now)}`),
     claimingRun(
       db,
       task,

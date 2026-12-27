@@ -1,11 +1,11 @@
-import { and, eq, lt, or } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 
 import { EXPORT_CLEANUP_BATCH, EXPORT_KEEP_MS, SETTLE_MS } from "../contract/export-contract.ts";
 import { EXPORT_FILES_ROOT, exportFilesPrefix, ownerIdOf } from "../contract/file-keys.ts";
 import type { Database } from "../kernel/database.ts";
 import { bestEffort, report } from "../kernel/failure-log.ts";
 import type { Ports } from "../kernel/ports.ts";
-import { among } from "../kernel/sql-expressions.ts";
+import { among, longAgo } from "../kernel/sql-expressions.ts";
 import { restoreHoldsLibrary } from "../library-hold/restore-hold.ts";
 import { exportRuns } from "../schema/schema.ts";
 import { deleteMatching, removeUnder } from "../stored-files/file-pages.ts";
@@ -58,8 +58,8 @@ export async function removeOldExports(ports: RemovalPorts): Promise<void> {
     .where(
       or(
         eq(exportRuns.state, "removing"),
-        and(eq(exportRuns.state, "failed"), lt(exportRuns.updatedAt, now - SETTLE_MS)),
-        and(eq(exportRuns.state, "ready"), lt(exportRuns.finishedAt, now - EXPORT_KEEP_MS)),
+        and(eq(exportRuns.state, "failed"), longAgo(exportRuns.updatedAt, SETTLE_MS, now)),
+        and(eq(exportRuns.state, "ready"), longAgo(exportRuns.finishedAt, EXPORT_KEEP_MS, now)),
       ),
     )
     .orderBy(exportRuns.id)

@@ -10,6 +10,10 @@ const DAY = sql.raw(String(DAY_MS));
 
 export const DATABASE_DAY = sql<number>`(${DATABASE_NOW} / ${DAY} * ${DAY})`;
 
+export function longAgo(time: Readonly<SQLWrapper>, spanMs: number, now: number) {
+  return sql`(${time} <= ${now - spanMs} or ${time} > ${now + spanMs})`;
+}
+
 export function amongJson(column: Readonly<SQLWrapper>, json: string) {
   return sql`${column} in (select value from json_each(${json}))`;
 }
