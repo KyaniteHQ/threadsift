@@ -109,6 +109,7 @@ export default defineConfig({
   rules: {
     ...PRESET_RULES,
     "threadsift/no-comments": "error",
+    "threadsift/one-pass-fill": "error",
     "threadsift/layer-imports": "error",
     "threadsift/no-await-before-rethrow": [
       "error",
@@ -194,6 +195,33 @@ export default defineConfig({
     {
       files: ["web/src/reader/StoredPicture.tsx"],
       rules: { "threadsift/no-hover-title": ["error", { allowedOn: ["img"] }] },
+    },
+    {
+      files: ["web/src/**"],
+      rules: {
+        "threadsift/busy-button": "error",
+        "threadsift/checked-ready": "error",
+        "threadsift/cleared-result": "error",
+        "threadsift/followed-storage": "error",
+        "threadsift/frozen-outside-value": "error",
+        "threadsift/gone-subject": "error",
+        "threadsift/kept-answer": "error",
+        "threadsift/late-answer": "error",
+        "threadsift/late-navigation": "error",
+        "threadsift/settled-question": "error",
+        "threadsift/single-flight": "error",
+        "threadsift/taken-ticket": "error",
+        "threadsift/ticketed-state": "error",
+        "threadsift/whole-answer": "error",
+        "threadsift/write-then-await": "error",
+      },
+    },
+    {
+      files: ["web/src/**", "extension/entrypoints/**", "extension/lib/**"],
+      rules: {
+        "threadsift/fetch-deadline": "error",
+        "threadsift/kept-import": "error",
+      },
     },
     {
       files: ["web/src/paste/PasteCard.tsx", "web/src/reader/Tags.tsx"],

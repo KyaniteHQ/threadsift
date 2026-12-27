@@ -3,18 +3,29 @@ import { eslintCompatPlugin } from "@oxlint/plugins";
 import { ageHasAFloorRule } from "./rules/age-has-a-floor.ts";
 import { blockedSaysWhyRule } from "./rules/blocked-says-why.ts";
 import { browserStorageRule } from "./rules/browser-storage.ts";
+import { busyButtonRule } from "./rules/busy-button.ts";
+import { checkedReadyRule } from "./rules/checked-ready.ts";
+import { clearedResultRule } from "./rules/cleared-result.ts";
 import { codeInPreRule } from "./rules/code-in-pre.ts";
 import { countedTextRule } from "./rules/counted-text.ts";
 import { elapsedClockRule } from "./rules/elapsed-clock.ts";
 import { errorBoundaryRecoversRule } from "./rules/error-boundary-recovers.ts";
+import { fetchDeadlineRule } from "./rules/fetch-deadline.ts";
 import { focusAfterAwaitRule } from "./rules/focus-after-await.ts";
 import { focusPlaceRule } from "./rules/focus-place.ts";
+import { followedStorageRule } from "./rules/followed-storage.ts";
+import { frozenOutsideValueRule } from "./rules/frozen-outside-value.ts";
+import { goneSubjectRule } from "./rules/gone-subject.ts";
 import { idReferenceRule } from "./rules/id-reference.ts";
 import { inPageLinkRule } from "./rules/in-page-link.ts";
 import { inputTypingHelpRule } from "./rules/input-typing-help.ts";
 import { interfaceTextRule } from "./rules/interface-text.ts";
 import { intervalPausesHiddenRule } from "./rules/interval-pauses-hidden.ts";
+import { keptAnswerRule } from "./rules/kept-answer.ts";
+import { keptImportRule } from "./rules/kept-import.ts";
 import { keyHandlerRule } from "./rules/key-handler.ts";
+import { lateAnswerRule } from "./rules/late-answer.ts";
+import { lateNavigationRule } from "./rules/late-navigation.ts";
 import { layerImportsRule } from "./rules/layer-imports.ts";
 import { leavingExpiresRule } from "./rules/leaving-expires.ts";
 import { listMarkupRule } from "./rules/list-markup.ts";
@@ -36,19 +47,26 @@ import { noRestrictedImportTypesRule } from "./rules/no-restricted-import-types.
 import { noServerValueImportRule } from "./rules/no-server-value-import.ts";
 import { noTextComparisonRule } from "./rules/no-text-comparison.ts";
 import { noTextKeyRule } from "./rules/no-text-key.ts";
+import { onePassFillRule } from "./rules/one-pass-fill.ts";
 import { onePathReaderRule } from "./rules/one-path-reader.ts";
 import { oneSidedAgeRule } from "./rules/one-sided-age.ts";
 import { pairedLayoutCleanupRule } from "./rules/paired-layout-cleanup.ts";
 import { playwrightLocatorRule } from "./rules/playwright-locator.ts";
 import { playwrightMeasureRule } from "./rules/playwright-measure.ts";
 import { playwrightStepOrderRule } from "./rules/playwright-step-order.ts";
+import { settledQuestionRule } from "./rules/settled-question.ts";
+import { singleFlightRule } from "./rules/single-flight.ts";
 import { stateOwnerRule } from "./rules/state-owner.ts";
 import { staticImportSourceRule } from "./rules/static-import-source.ts";
+import { takenTicketRule } from "./rules/taken-ticket.ts";
 import { testCleanupRule } from "./rules/test-cleanup.ts";
 import { testClockRule } from "./rules/test-clock.ts";
 import { testProofRule } from "./rules/test-proof.ts";
 import { testWaitRule } from "./rules/test-wait.ts";
+import { ticketedStateRule } from "./rules/ticketed-state.ts";
 import { traversalMarksItselfRule } from "./rules/traversal-marks-itself.ts";
+import { wholeAnswerRule } from "./rules/whole-answer.ts";
+import { writeThenAwaitRule } from "./rules/write-then-await.ts";
 
 export default eslintCompatPlugin({
   meta: { name: "threadsift" },
@@ -68,6 +86,17 @@ export default eslintCompatPlugin({
     "interface-text": interfaceTextRule,
     "interval-pauses-hidden": intervalPausesHiddenRule,
     "key-handler": keyHandlerRule,
+    "busy-button": busyButtonRule,
+    "checked-ready": checkedReadyRule,
+    "cleared-result": clearedResultRule,
+    "fetch-deadline": fetchDeadlineRule,
+    "followed-storage": followedStorageRule,
+    "frozen-outside-value": frozenOutsideValueRule,
+    "gone-subject": goneSubjectRule,
+    "kept-answer": keptAnswerRule,
+    "kept-import": keptImportRule,
+    "late-answer": lateAnswerRule,
+    "late-navigation": lateNavigationRule,
     "layer-imports": layerImportsRule,
     "leaving-expires": leavingExpiresRule,
     "list-markup": listMarkupRule,
@@ -95,6 +124,9 @@ export default eslintCompatPlugin({
     "playwright-locator": playwrightLocatorRule,
     "playwright-measure": playwrightMeasureRule,
     "playwright-step-order": playwrightStepOrderRule,
+    "one-pass-fill": onePassFillRule,
+    "settled-question": settledQuestionRule,
+    "single-flight": singleFlightRule,
     "state-owner": stateOwnerRule,
     "static-import-source": staticImportSourceRule,
     "test-cleanup": testCleanupRule,
@@ -102,5 +134,9 @@ export default eslintCompatPlugin({
     "test-proof": testProofRule,
     "test-wait": testWaitRule,
     "traversal-marks-itself": traversalMarksItselfRule,
+    "taken-ticket": takenTicketRule,
+    "ticketed-state": ticketedStateRule,
+    "whole-answer": wholeAnswerRule,
+    "write-then-await": writeThenAwaitRule,
   },
 });

@@ -1,0 +1,152 @@
+import { defineRule } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
+
+import { definitionOf } from "../shared/bindings.ts";
+import { functionAround, functionsAround, leaves, textOf } from "../shared/node-walk.ts";
+import type { FunctionNode, Node } from "../shared/node-walk.ts";
+import { requestOf, settledCall } from "../shared/web-requests.ts";
+import type { Request } from "../shared/web-requests.ts";
+
+interface Step {
+  readonly node: ESTree.AwaitExpression;
+  readonly kind: Request | "given";
+}
+
+const ACTION_TYPE = /\bTask\b/u;
+
+const ACTION_ANSWER = /\bPromise<.*\bOutcome\b/u;
+
+const ACTION_STARTERS = new Set(["run", "start"]);
+
+function failureScope(node: Node, owner: FunctionNode): Node {
+  let child = node;
+
+  for (let at = node.parent; at !== null && child !== owner; at = at.parent) {
+    if (at.type === "TryStatement" && at.handler !== null && at.block === child) return at;
+
+    if (at.type === "CatchClause") return at;
+
+    child = at;
+  }
+
+  return owner;
+}
+
+function pathUp(node: Node): Array<Node> {
+  return node.parent === null ? [node] : [node, ...pathUp(node.parent)];
+}
+
+function neverReaches(first: Node, second: Node): boolean {
+  const above = new Set(pathUp(second));
+  let child = first;
+
+  for (const at of pathUp(first).slice(1)) {
+    if (above.has(at)) {
+      return at.type === "IfStatement" &&
+        child !== at.test &&
+        !above.has(at.test) &&
+        !above.has(child)
+        ? at.alternate !== null && above.has(at.alternate)
+        : at.type === "ConditionalExpression" && child !== at.test;
+    }
+
+    if (leaves(at) || at.type === "ConditionalExpression") return true;
+
+    child = at;
+  }
+
+  return false;
+}
+
+function typeText(context: Context, node: Node | null | undefined): string {
+  return node === null || node === undefined ? "" : textOf(context, node);
+}
+
+function isAction(context: Context, owner: FunctionNode): boolean {
+  if (ACTION_ANSWER.test(typeText(context, owner.returnType))) return true;
+
+  const { parent } = owner;
+
+  if (
+    parent?.type === "CallExpression" &&
+    parent.callee.type === "Identifier" &&
+    ACTION_STARTERS.has(parent.callee.name)
+  ) {
+    return true;
+  }
+
+  return [owner, ...functionsAround(owner)].some((each) => {
+    if (each !== owner && ACTION_TYPE.test(typeText(context, each.returnType))) return true;
+
+    const holder = each.parent;
+
+    if (holder?.type === "VariableDeclarator" && holder.id.type === "Identifier") {
+      return ACTION_TYPE.test(typeText(context, holder.id.typeAnnotation));
+    }
+
+    return (
+      holder?.type === "CallExpression" && ACTION_TYPE.test(typeText(context, holder.typeArguments))
+    );
+  });
+}
+
+function stepOf(context: Context, node: ESTree.AwaitExpression): Step | null {
+  const { call, caught } = settledCall(node.argument);
+
+  if (call === null || caught) return null;
+
+  const given =
+    call.callee.type === "Identifier" && definitionOf(context, call.callee)?.type === "Parameter";
+  const kind = given ? "given" : requestOf(context, call);
+
+  return kind === null ? null : { node, kind };
+}
+
+export const writeThenAwaitRule = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Refuse a second awaited call in the same failure scope after a write in a settings action: when the second call fails, the screen reports that the write failed, although it worked.",
+    },
+    messages: {
+      second:
+        "When this call fails, the action reports the failure text of the write before it, although that write has worked. Put this call in its own try, or give it a catch, and answer with a text that says what worked.",
+    },
+    schema: [],
+  },
+  createOnce(context) {
+    const steps = new Map<Node, Array<Step>>();
+
+    return {
+      before() {
+        steps.clear();
+      },
+      AwaitExpression(node) {
+        const owner = functionAround(node);
+        const step = stepOf(context, node);
+
+        if (owner === null || step === null || !isAction(context, owner)) return;
+
+        const scope = failureScope(node, owner);
+
+        steps.set(scope, [...(steps.get(scope) ?? []), step]);
+      },
+      "Program:exit"() {
+        for (const inScope of steps.values()) {
+          const second = inScope.find(
+            (step, index) =>
+              step.kind !== "write" &&
+              inScope
+                .slice(0, index)
+                .some(
+                  (earlier) => earlier.kind !== "read" && !neverReaches(earlier.node, step.node),
+                ),
+          );
+
+          if (second !== undefined) context.report({ node: second.node, messageId: "second" });
+        }
+      },
+    };
+  },
+});
