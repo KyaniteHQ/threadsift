@@ -252,7 +252,9 @@ export function openLookQueue({
   const startup = within(signal, AbortSignal.timeout(READ_DEADLINE_MS));
   const started = inTurn(startup, async () => {
     await sendWaiting(refused, startup, null);
-    adopt(await firstRead(guard, refused, startup));
+    const values = await firstRead(guard, refused, startup);
+
+    if (!startup.aborted) adopt(values);
   }).catch(() => {});
 
   function choose(key: SharedKey, values: LookValues): void {
