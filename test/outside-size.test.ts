@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 import { threadCpuUsage } from "node:process";
 
-import { describe, it } from "vitest";
+import { beforeEach, it, vi } from "vitest";
+import { z } from "zod";
 
-import { projectText } from "../src/core/contract/text-projection.ts";
-import { readTitle } from "../src/core/kernel/article.ts";
+const SMALL = 10_000;
 
 const LARGE = 100_000;
 
-const SMALL = LARGE / 10;
+const SMALL_LIMIT_MS = 1000;
 
-const LIMIT_MS = 3000;
+const LARGE_LIMIT_MS = 3000;
 
-const MARKDOWN_PIECES = [
+const PIECES = [
   "w w\n",
   "- a b\n",
   "[a]: b\n",
@@ -23,52 +23,167 @@ const MARKDOWN_PIECES = [
   "*a* ",
   "**a* ",
   "~a~",
+  "`",
   "]",
   "[a",
   "![",
   "<a",
   "www.a ",
+  "<g>",
+  "<div>",
+  "a",
+  " ",
+  "\n",
+  "\\",
+  "/",
+  "a=b&",
+  "[",
 ];
 
-const WRAPPERS = ["<g>", "<div>"];
+type TextOf = (length: number) => string;
 
-function repeated(piece: string, length: number): string {
-  return piece.repeat(Math.ceil(length / piece.length));
+const repeating =
+  (piece: string): TextOf =>
+  (length) =>
+    piece.repeat(Math.ceil(length / piece.length));
+
+const SHAPES: ReadonlyMap<string, TextOf> = new Map([
+  ...PIECES.map((piece) => [JSON.stringify(piece), repeating(piece)] as const),
+  ...["<g>", "<div>"].map(
+    (wrapper) =>
+      [
+        `titles inside ${wrapper}`,
+        (length: number) =>
+          `<svg>${repeating(wrapper)(2 * length)}${repeating("<title></title>")(2 * length)}`,
+      ] as const,
+  ),
+]);
+
+const SOURCES = import.meta.glob<string>(
+  ["../src/{core,http}/**/*.ts", "../src/features/**/*.ts"],
+  {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  },
+);
+
+const MODULES = import.meta.glob(["../src/{core,http}/**/*.ts", "../src/features/**/*.ts"]);
+
+const EXPORTED = /^export (?:async )?function (\w+)(?:<[^(]*>)?\(\s*(\w+: string\b[^()]*)\)/gmu;
+
+const GIVEN = {
+  string: "https://example.com/a/1",
+  number: 10,
+  boolean: true,
+};
+
+type Given = string | number | boolean;
+
+const ReaderSchema = z.custom<(...given: ReadonlyArray<Given>) => Promise<void> | void>(
+  (value) => typeof value === "function",
+);
+
+interface Reader {
+  readonly name: string;
+  readonly read: (text: string) => Promise<void> | void;
 }
 
-function assertCheap(read: (text: string) => void, textOf: (length: number) => string): void {
-  for (const [length, limit] of [
-    [SMALL, LIMIT_MS / 4],
-    [LARGE, LIMIT_MS],
-  ] as const) {
-    const text = textOf(length);
-    const before = threadCpuUsage();
+function givenAfterText(parameters: string): ReadonlyArray<Given> | null {
+  const given: Array<Given> = [];
 
-    read(text);
+  for (const parameter of parameters.split(",").slice(1)) {
+    const [name = "", type = ""] = parameter.split(":").map((part) => part.trim());
 
-    const { user, system } = threadCpuUsage(before);
-    const cost = (user + system) / 1000;
+    if (name === "" || name.endsWith("?") || parameter.includes("=")) break;
 
-    assert.ok(cost < limit, `${String(text.length)} characters took ${cost.toFixed(0)} ms`);
+    if (type !== "string" && type !== "number" && type !== "boolean") return null;
+
+    given.push(GIVEN[type]);
   }
+
+  return given;
 }
 
-describe("text of a stranger costs time in proportion to its size", () => {
-  it.each(MARKDOWN_PIECES)("reads Markdown that repeats %j", (piece) => {
-    assertCheap(
-      (text) => {
-        projectText(text);
-      },
-      (length) => repeated(piece, length),
-    );
-  });
+async function readersOf(file: string, source: string): Promise<ReadonlyArray<Reader>> {
+  const found = Array.from(source.matchAll(EXPORTED), ([, name = "", parameters = ""]) => ({
+    name,
+    given: givenAfterText(parameters),
+  }));
 
-  it.each(WRAPPERS)("reads the title of a page that nests %j", (wrapper) => {
-    assertCheap(
-      (text) => {
-        readTitle(text);
-      },
-      (length) => `<svg>${repeated(wrapper, 2 * length)}${repeated("<title></title>", 2 * length)}`,
-    );
+  if (found.length === 0) return [];
+
+  const module = z.looseObject({}).parse(await MODULES[file]?.());
+
+  return found.flatMap(({ name, given }) => {
+    if (given === null) return [];
+
+    const reader = ReaderSchema.parse(module[name]);
+
+    return [{ name, read: (text) => reader(text, ...given) }];
   });
+}
+
+async function costOf({ name, read }: Reader, text: string): Promise<number> {
+  const before = threadCpuUsage();
+
+  try {
+    await read(text);
+  } catch (error) {
+    if (error instanceof RangeError && error.message.includes("call stack")) {
+      throw new Error(`${name} calls itself too deep`, { cause: error });
+    }
+  }
+
+  const { user, system } = threadCpuUsage(before);
+
+  return (user + system) / 1000;
+}
+
+const READERS = (
+  await Promise.all(Object.entries(SOURCES).map(([file, source]) => readersOf(file, source)))
+).flat();
+
+beforeEach(() => {
+  vi.spyOn(console, "error").mockReturnValue();
 });
+
+it("finds the functions that read a text", () => {
+  const names = new Set(READERS.map(({ name }) => name));
+
+  assert.deepEqual(
+    ["markdownTree", "metaRefreshTarget", "projectText", "readArticle", "readTitle"].filter(
+      (name) => !names.has(name),
+    ),
+    [],
+  );
+});
+
+it.each(Array.from(SHAPES))(
+  "no function that takes a text is slow for a stranger's text of %s",
+  async (_shape, textOf) => {
+    const small = textOf(SMALL);
+    let slowest: { readonly reader: Reader; readonly cost: number } | null = null;
+
+    for (const reader of READERS) {
+      const cost = await costOf(reader, small);
+
+      assert.ok(
+        cost < SMALL_LIMIT_MS,
+        `${reader.name}: ${String(small.length)} characters took ${cost.toFixed(0)} ms`,
+      );
+
+      if (slowest === null || cost > slowest.cost) slowest = { reader, cost };
+    }
+
+    assert.ok(slowest !== null);
+
+    const large = textOf(LARGE);
+    const cost = await costOf(slowest.reader, large);
+
+    assert.ok(
+      cost < LARGE_LIMIT_MS,
+      `${slowest.reader.name}: ${String(large.length)} characters took ${cost.toFixed(0)} ms`,
+    );
+  },
+);

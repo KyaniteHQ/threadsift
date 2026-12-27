@@ -132,7 +132,7 @@ export function inlineImage(image: Readonly<MarkdownImage>, destination: string)
 
 export function withoutImageAttempts(text: string, itemId: number): string {
   const ownRoute = new RegExp(
-    `(!\\[(?:[^\\]\\\\]|\\\\.)*\\]\\(${FILE_ROUTE}${itemFilesPrefix(itemId)}${IMAGE_STEM})${CANONICAL_NUMBER_SOURCE}-[0-9]+-(?=[0-9]+\\.(?:${IMAGE_EXTENSION_NAMES})[ )])`,
+    `(!\\[(?:[^[\\]\\\\]|\\\\.)*\\]\\(${FILE_ROUTE}${itemFilesPrefix(itemId)}${IMAGE_STEM})${CANONICAL_NUMBER_SOURCE}-[0-9]+-(?=[0-9]+\\.(?:${IMAGE_EXTENSION_NAMES})[ )])`,
     "gu",
   );
 
