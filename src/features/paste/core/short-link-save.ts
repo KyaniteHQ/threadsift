@@ -10,7 +10,7 @@ import { commit, sequence, written } from "../../../core/library-hold/change.ts"
 import { heldBatch } from "../../../core/library-hold/restore-hold.ts";
 import type { ShortLinkResolution } from "../../fetch/core/short-link-resolve.ts";
 import { itemRead } from "../../item/core/item-selection.ts";
-import { writeQueued } from "./item-queue.ts";
+import { alreadySaved, writeQueued } from "./item-queue.ts";
 import type { Existing, Paste, Saved } from "./item-queue.ts";
 import {
   aliasRaised,
@@ -22,8 +22,7 @@ import {
   promotionMovingFirstRead,
   recordAlias,
 } from "./short-link-aliases.ts";
-import { holdsNoItem } from "./unresolved-save.ts";
-import { saveUnresolved } from "./unresolved-save.ts";
+import { holdsNoItem, saveUnresolved } from "./unresolved-save.ts";
 
 export interface Resolved {
   readonly shortLink: string;
@@ -33,10 +32,7 @@ export interface Resolved {
   readonly stale: Readonly<AliasedItem> | undefined;
 }
 
-interface Kept {
-  readonly shortLink: string;
-  readonly paste: Readonly<Paste>;
-  readonly existing: Existing;
+interface Kept extends Omit<Resolved, "link"> {
   readonly stale: Readonly<AliasedItem>;
 }
 
@@ -77,9 +73,7 @@ async function promotedAndKept(ports: Ports, resolved: Readonly<Resolved>): Prom
 
   await enqueueRows(ports, opened);
 
-  const [item] = found;
-
-  return item === undefined ? null : { kind: "saved", item, created: false };
+  return alreadySaved(found[0]);
 }
 
 function promotedOnRefresh(ports: Ports, resolved: Readonly<Resolved>): Promise<Saved | null> {
@@ -124,9 +118,7 @@ async function saveKept(
 
   const kept = await heldBatch(db, [itemRead(db, { id: stale.id })] as const, holds);
 
-  const [[item] = []] = kept ?? [];
-
-  return item === undefined ? null : { kind: "saved", item, created: false };
+  return alreadySaved(kept?.[0][0]);
 }
 
 export async function saveResolution(

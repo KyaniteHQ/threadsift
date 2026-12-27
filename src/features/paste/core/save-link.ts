@@ -24,23 +24,17 @@ async function saveShortLink(
   const { pasted, digest, existing, addedByToken } = paste;
   const known = await aliasedItem(ports.db, shortLink);
 
-  if (known !== undefined && aliasAnswers(known.address)) {
-    return (
-      (await saveLinked(
-        ports,
-        { originalUrl: pasted, address: known.address, digest, addedByToken },
-        known,
-        existing,
-      )) ?? saveShortLink(ports, paste, shortLink, resolve)
-    );
-  }
+  const saved =
+    known !== undefined && aliasAnswers(known.address)
+      ? await saveLinked(
+          ports,
+          { originalUrl: pasted, address: known.address, digest, addedByToken },
+          known,
+          existing,
+        )
+      : await saveResolution(ports, paste, await resolve(pasted), known);
 
-  const resolution = await resolve(pasted);
-
-  return (
-    (await saveResolution(ports, paste, resolution, known)) ??
-    saveShortLink(ports, paste, shortLink, resolve)
-  );
+  return saved ?? saveShortLink(ports, paste, shortLink, resolve);
 }
 
 export async function saveItem(
