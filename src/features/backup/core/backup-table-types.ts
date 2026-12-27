@@ -1,3 +1,4 @@
+import type { SQL } from "drizzle-orm";
 import type { z } from "zod";
 
 import type { Rewrite } from "./restore-rewrites.ts";
@@ -16,7 +17,7 @@ export interface BackupTable {
   readonly leftOut: ReadonlyArray<string>;
   readonly optional?: ReadonlyArray<string>;
   readonly singleton?: Singleton;
-  readonly mustBeEmpty?: true;
+  readonly mustBeEmpty?: true | SQL;
   readonly rewrites?: Readonly<Record<string, Rewrite>>;
   readonly cells?: Readonly<Record<string, z.ZodType>>;
   readonly rule?: RowRule;

@@ -10,8 +10,13 @@ import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { jobOpen } from "../../../core/schema/job-tables.ts";
 import { items, jobs, topics } from "../../../core/schema/schema.ts";
-import { hasBuiltItem, coverageGaps, removedItemIds } from "./topic-coverage.ts";
-import { overviewOutdated, overviewRemoved } from "./topic-overview-lifecycle.ts";
+import {
+  hasBuiltItem,
+  hasUncoveredBeside,
+  coverageGaps,
+  removedItemIds,
+} from "./topic-coverage.ts";
+import { overviewOpened, overviewOutdated, overviewRemoved } from "./topic-overview-lifecycle.ts";
 
 function topicOf(itemId: number) {
   return sql`(select member.topic_id from ${items} as member where member.id = ${itemId})`;
@@ -45,6 +50,11 @@ export function departingOverview(
   const opening = openingOverview(db, topic, sql`${leaving} and ${outdated}`);
   const before = [
     overviewRemoved(db, topic, sql`${leaving} and ${emptied}`),
+    overviewOpened(
+      db,
+      topic,
+      sql`${leaving} and not ${outdated} and not ${hasUncoveredBeside(topic, itemId)}`,
+    ),
     overviewOutdated(db, topic, sql`${leaving} and ${outdated}`),
     opening,
   ];

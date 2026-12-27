@@ -41,6 +41,22 @@ describe("an Item that leaves its Topic", () => {
     assert.deepEqual(await overviewOf("unused"), before);
   });
 
+  it("clears a failed run when the only Item that the overview lacks leaves", async () => {
+    await paste(instance, "failed-kept", { title: "Kept", topic: "Failed" });
+    storePage(instance, "Failed", { builtFrom: "all", failure: "gave-up" });
+
+    const first = await paste(instance, "failed-first", { title: "First", topic: "Failed" });
+    const last = await paste(instance, "failed-last", { title: "Last", topic: "Failed" });
+
+    await deleted(first);
+    assert.equal((await overviewOf("failed")).failure, "gave-up");
+    await deleted(last);
+
+    const { failure, text } = await overviewOf("failed");
+
+    assert.deepEqual([failure, text], [null, "An overview."]);
+  });
+
   it("keeps a rejected overview Proposal when X withdraws a post of the Topic", async () => {
     await paste(instance, "rejected-a", { title: "A", topic: "Rejected" });
 

@@ -56,10 +56,13 @@ interface ArticleMedia {
   readonly rules: ImageRules;
 }
 
+export type SavedImages = ReadonlyMap<string, MediaRowValue>;
+
 interface ImageSink {
   readonly network: Network;
   readonly files: FileStore;
   readonly crypto: SyncCrypto;
+  readonly savedImages: () => Promise<SavedImages>;
 }
 
 type Source =
@@ -198,6 +201,32 @@ async function storeAll(
   return outcomes;
 }
 
+function isLostDownload(row: Readonly<MediaRowValue> | null): boolean {
+  return row?.outcome === "failed" && row.reason !== "refused";
+}
+
+async function withSavedImages(
+  sink: Readonly<ImageSink>,
+  outcomes: ReadonlyMap<string, MediaRowValue | null>,
+): Promise<ReadonlyMap<string, MediaRowValue | null>> {
+  if (![...outcomes.values()].some((row) => isLostDownload(row))) return outcomes;
+
+  const saved = await sink.savedImages();
+
+  return new Map(
+    [...outcomes].map(([id, row]) => {
+      const kept = row !== null && isLostDownload(row) ? saved.get(row.sourceUrl) : undefined;
+
+      return [
+        id,
+        row === null || kept === undefined
+          ? row
+          : { ...kept, role: row.role, position: row.position },
+      ];
+    }),
+  );
+}
+
 function candidatesOf(
   classified: ReadonlyArray<Classified>,
   role: MediaRole,
@@ -264,9 +293,10 @@ export async function prepareMedia(
     ...candidatesOf(classified, "photo", 0).slice(0, ITEM_IMAGES_MAX),
     ...candidatesOf(pictures, "author-picture", ITEM_IMAGES_MAX),
   ];
-  const outcomes = await storeAll(candidates, (candidate) =>
+  const attempted = await storeAll(candidates, (candidate) =>
     stored(sink, prefix, candidate, article.rules.stopAt, deadline),
   );
+  const outcomes = await withSavedImages(sink, attempted);
 
   const pathOf = (id: string): string | null => {
     const key = outcomes.get(id)?.fileKey ?? null;
@@ -294,6 +324,8 @@ export async function prepareMedia(
     postText: rewriteImages(article.postText, edits),
     edits,
     rows: [...results, ...videoRows([...article.videos, ...embedded])],
-    written: results.flatMap(({ fileKey }) => (fileKey === null ? [] : [fileKey])),
+    written: [...attempted.values()].flatMap((row) =>
+      row === null || row.fileKey === null ? [] : [row.fileKey],
+    ),
   };
 }

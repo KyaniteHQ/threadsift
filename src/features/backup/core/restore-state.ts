@@ -29,9 +29,15 @@ import { KEPT_FOR_RESUME } from "./restore-lifecycle.ts";
 import { receivedParts } from "./restore-manifest.ts";
 
 export const EMPTY_LIBRARY = sql.join(
-  Object.keys(BACKUP_TABLES)
-    .filter((table) => backupTable(table).mustBeEmpty === true)
-    .map((table) => sql`not exists (select 1 from ${sql.identifier(table)})`),
+  Object.keys(BACKUP_TABLES).flatMap((table) => {
+    const { mustBeEmpty } = backupTable(table);
+
+    if (mustBeEmpty === undefined) return [];
+
+    const counted = mustBeEmpty === true ? sql`1` : mustBeEmpty;
+
+    return [sql`not exists (select 1 from ${sql.identifier(table)} where ${counted})`];
+  }),
   sql` and `,
 );
 

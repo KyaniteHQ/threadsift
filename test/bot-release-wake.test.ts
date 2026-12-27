@@ -93,6 +93,21 @@ describe("a bot that runs an older release is woken once when the expected relea
     assert.equal(wakes(), 2);
   });
 
+  it("waits longer after each refused wake", async () => {
+    const start = Date.now();
+
+    webhookStatus = 404;
+    await reported(expected - 1);
+
+    for (let minute = 0; minute < 60; minute += 1) {
+      const now = start + minute * MINUTE_MS;
+
+      await atClock(() => now, wake);
+    }
+
+    assert.equal(wakes(), 6);
+  });
+
   it("sends nothing to a bot that already runs the expected release", async () => {
     await reported(expected);
     await wake();

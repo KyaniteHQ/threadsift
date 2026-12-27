@@ -21,6 +21,8 @@ export async function startExport(): Promise<"requested" | "restoring"> {
   return isRestoring(answer) ? "restoring" : "requested";
 }
 
-export async function deleteExport(): Promise<void> {
-  await callOk(del(DATABASE_WRITE_DEADLINE_MS), ENDPOINT, { tolerates: [404] });
+export async function deleteExport(id: number): Promise<void> {
+  await callOk(del(DATABASE_WRITE_DEADLINE_MS), `${ENDPOINT}?id=${String(id)}`, {
+    tolerates: [404],
+  });
 }

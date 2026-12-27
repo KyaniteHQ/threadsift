@@ -1,4 +1,5 @@
 import { DIGEST_TAGS_MAX } from "../../../core/contract/digest-text.ts";
+import { LIBRARY_LOG_ENTRY } from "../../../core/log/log-writes.ts";
 import { ITEMS_TABLE } from "./backup-item-table.ts";
 import { PROPOSAL_TABLES } from "./backup-proposal-tables.ts";
 import type { BackupTable, Singleton } from "./backup-table-types.ts";
@@ -230,7 +231,7 @@ export const BACKUP_TABLES = {
       "moved",
     ],
     leftOut: [],
-    mustBeEmpty: true,
+    mustBeEmpty: LIBRARY_LOG_ENTRY,
     rule: LOG_ENTRY_RULE,
   },
   log_start: oneRow("keep", "id", "started_at"),

@@ -151,17 +151,24 @@ export async function listTokens(ports: Ports): Promise<Array<TokenSummary>> {
 
 export async function changeBudget(
   ports: Ports,
+  sessionId: string,
   id: number,
   dailyBudget: number | null,
-): Promise<TokenSummary | undefined> {
+): Promise<TokenSummary | undefined | null> {
   const now = Date.now();
 
-  const changed = await ports.db
-    .update(agentTokens)
-    .set({ dailyBudget })
-    .where(eq(agentTokens.id, id))
-    .returning({ id: agentTokens.id });
+  const changed = await guardedWrite(
+    ports.db,
+    sessionIsLive(ports.crypto, sessionId),
+    ports.db
+      .update(agentTokens)
+      .set({ dailyBudget })
+      .where(eq(agentTokens.id, id))
+      .returning({ id: agentTokens.id }),
+    [],
+  );
 
+  if (changed === null) return null;
   if (changed.length === 0) return undefined;
 
   const [row] = await summaries(ports, now).where(eq(agentTokens.id, id));
@@ -185,13 +192,19 @@ export async function revokeConfirmedTokens(
   return revoked.length > 0;
 }
 
-export async function revokeToken(ports: Ports, id: number): Promise<boolean> {
-  const revoked = await ports.db
-    .delete(agentTokens)
-    .where(eq(agentTokens.id, id))
-    .returning({ id: agentTokens.id });
+export async function revokeToken(
+  ports: Ports,
+  sessionId: string,
+  id: number,
+): Promise<boolean | null> {
+  const revoked = await guardedWrite(
+    ports.db,
+    sessionIsLive(ports.crypto, sessionId),
+    ports.db.delete(agentTokens).where(eq(agentTokens.id, id)).returning({ id: agentTokens.id }),
+    [],
+  );
 
-  return revoked.length > 0;
+  return revoked === null ? null : revoked.length > 0;
 }
 
 export interface VerifiedToken {

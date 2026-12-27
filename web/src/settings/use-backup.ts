@@ -82,24 +82,27 @@ function startTask(ticket: Ticket, refresh: Refresh, restoreRead: RestoreRead): 
   };
 }
 
-function removalTask(ticket: Ticket, refresh: Refresh, failed: string): Task {
+function removalTask(id: number | null, ticket: Ticket, refresh: Refresh, failed: string): Task {
   return async () => {
     ticket.take();
 
-    const answered = await deleteExport().then(
+    if (id === null) return refreshed(refresh);
+
+    const answered = await deleteExport(id).then(
       () => true,
       () => false,
     );
 
     return answered
       ? refreshed(refresh)
-      : lostAnswer(refresh, ({ state }) => state === "none", failed);
+      : lostAnswer(refresh, (now) => now.state === "none" || now.id !== id, failed);
   };
 }
 
 export function useBackup(view: ExportStatus, changed: Changed, restoreRead: RestoreRead) {
   const { flow, run } = useActionFlow<Action>(FAILED);
   const ticket = useTicket();
+  const id = view.state === "none" ? null : view.id;
   const refresh = useReader(changed, ticket);
 
   usePolling(view.state === "running", refresh);
@@ -113,12 +116,12 @@ export function useBackup(view: ExportStatus, changed: Changed, restoreRead: Res
   const stop = useAction({
     run,
     action: "stop",
-    task: useMemo(() => removalTask(ticket, refresh, FAILED.stop), [ticket, refresh]),
+    task: useMemo(() => removalTask(id, ticket, refresh, FAILED.stop), [id, ticket, refresh]),
   });
   const remove = useAction({
     run,
     action: "remove",
-    task: useMemo(() => removalTask(ticket, refresh, FAILED.remove), [ticket, refresh]),
+    task: useMemo(() => removalTask(id, ticket, refresh, FAILED.remove), [id, ticket, refresh]),
   });
 
   return {

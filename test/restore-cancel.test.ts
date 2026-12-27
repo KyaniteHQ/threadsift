@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 
+import { sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "vitest";
+import { z } from "zod";
 
+import { loggedVaultFile } from "../src/core/log/log-writes.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { exportedZip, firstLongText, savedLibrary } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
@@ -13,7 +16,12 @@ import {
   uploadedRestore,
 } from "./restore-fixtures.ts";
 
+const LogSchema = z.object({ id: z.number(), action: z.string(), title: z.string().nullable() });
+
 const NOT_A_ZIP = new TextEncoder().encode("this is not a zip");
+
+const logLines = (instance: Instance) =>
+  instance.database.rows(LogSchema, "select id, action, title from log_entries order by id");
 
 describe("the owner cancels, resumes and undoes a Restore", () => {
   let source: Instance;
@@ -55,6 +63,36 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
     assert.deepEqual(await listedKeys(target.core.files, `restores/${String(id)}/`), []);
     assert.equal((await send("DELETE", id)).status, 204);
     assert.equal((await target.send("POST", "/api/restore", { bytes: 1, parts: 1 })).status, 201);
+  });
+
+  it("restores into a library whose Log holds only Vault file lines, and drops those lines", async () => {
+    await target.core.db.batch([
+      ...loggedVaultFile(target.core.db, "vault-file-conflict", "Threadsift/index.md", sql`1`),
+      ...loggedVaultFile(target.core.db, "vault-file-skipped", "Threadsift/log.md", sql`1`),
+    ]);
+    assert.equal(target.database.rowCount("log_entries"), 2);
+
+    const id = await uploadedRestore(target, zip);
+
+    assert.equal(target.database.rowCount("log_entries"), 2, "an upload changes no Log line");
+    assert.equal((await send("POST", id, "/start")).status, 202);
+    await settledRestore(target, ["done"]);
+
+    assert.ok(logLines(source).length > 0);
+    assert.deepEqual(logLines(target), logLines(source));
+  });
+
+  it("refuses a library whose Log holds another line beside a Vault file line", async () => {
+    await target.core.db.batch([
+      ...loggedVaultFile(target.core.db, "vault-file-conflict", "Threadsift/index.md", sql`1`),
+    ]);
+
+    const id = await uploadedRestore(target, zip);
+
+    target.database.exec("insert into log_entries (at, action) values (1, 'merge')");
+
+    assert.equal((await send("POST", id, "/start")).status, 409);
+    assert.equal(target.database.rowCount("log_entries"), 2);
   });
 
   it("leaves an Item saved after the check refused the Restore when the owner cancels it", async () => {

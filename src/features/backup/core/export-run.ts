@@ -99,11 +99,11 @@ export async function exportStatus(db: Database): Promise<ExportStatus> {
 
 type DeletedExport = "deleted" | "none";
 
-export async function deleteExport(ports: JobPorts): Promise<DeletedExport> {
+export async function deleteExport(ports: JobPorts, id?: number): Promise<DeletedExport> {
   const { db } = ports;
   const run = await rowWithHighestId(db, exportRuns);
 
-  if (run === null || !shown(run)) return "none";
+  if (run === null || !shown(run) || (id !== undefined && run.id !== id)) return "none";
 
   if (run.state === "running") {
     const [stopped] = await db.batch([

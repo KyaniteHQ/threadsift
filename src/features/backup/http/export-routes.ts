@@ -111,12 +111,16 @@ const deleteRoute = createRoute({
   path: "/api/export",
   middleware: OWNER,
   description: accessNote(OWNER, LEAK),
+  request: { query: IdParamSchema.partial() },
   responses: {
     204: noContent(
-      `The export is gone from \`GET /api/export\`. A ready or failed export has its stored objects deleted at once. A running export stops, and the sweep deletes its objects ${String(SETTLE_MS / MINUTE_MS)} minutes later. A slice that a pause held past that point can still write afterwards, and a later sweep deletes what it wrote.`,
+      `The newest export is gone from \`GET /api/export\`. With \`id\` in the query, only the export of that id is deleted, so a page that shows an older export cannot delete a newer one. A ready or failed export has its stored objects deleted at once. A running export stops, and the sweep deletes its objects ${String(SETTLE_MS / MINUTE_MS)} minutes later. A slice that a pause held past that point can still write afterwards, and a later sweep deletes what it wrote.`,
     ),
     ...accessRefusals(OWNER),
-    404: jsonBody(ErrorResponseSchema, "There is no export to delete."),
+    404: jsonBody(
+      ErrorResponseSchema,
+      "There is no export to delete, or the newest one is not the one that `id` names.",
+    ),
   },
 });
 
@@ -156,7 +160,7 @@ export function registerExportRoutes(app: OpenAPIHono, ports: Ports): void {
   });
 
   app.openapi(deleteRoute, async (c) => {
-    const deleted = await deleteExport(ports);
+    const deleted = await deleteExport(ports, c.req.valid("query").id);
 
     return deleted === "none" ? notFound(c) : c.body(null, 204);
   });

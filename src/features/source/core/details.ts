@@ -1,3 +1,5 @@
+import type { SQLWrapper } from "drizzle-orm";
+
 import type { FetchFailure } from "../../../core/contract/fetch-results.ts";
 import { collapsed } from "../../../core/contract/format.ts";
 import type { WaitReason } from "../../../core/contract/job-contract.ts";
@@ -64,6 +66,7 @@ export type Fetched =
       readonly until: number;
       readonly limited: boolean;
       readonly wait: WaitReason;
+      readonly readyWhen?: Readonly<SQLWrapper>;
     };
 
 export const NOT_REQUESTED: Concluded = { status: "not-requested" };

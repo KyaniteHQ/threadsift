@@ -71,12 +71,28 @@ export async function sent(
   };
 }
 
-export async function leftFor(run: Readonly<Run>): Promise<number> {
+export interface Room {
+  readonly day: string;
+  readonly spentMicros: number;
+  readonly left: number;
+  readonly leftOnceSettled: number;
+}
+
+export async function roomFor(run: Readonly<Run>): Promise<Room> {
   const day = utcDayOf(Date.now());
   const [today, item] = await Promise.all([
     spentOn(run.ports.db, day),
     itemSpentOn(run.ports.db, run.itemId, day),
   ]);
 
-  return Math.min(run.itemLimitMicros - item, run.dayLimitMicros - today.micros);
+  const ofItem = run.itemLimitMicros - item;
+  const ofDay = run.dayLimitMicros - today.micros;
+  const ofDayOnceSettled = Math.max(ofDay, run.dayLimitMicros - microsOf(today));
+
+  return {
+    day,
+    spentMicros: today.micros,
+    left: Math.min(ofItem, ofDay),
+    leftOnceSettled: Math.min(ofItem, ofDayOnceSettled),
+  };
 }

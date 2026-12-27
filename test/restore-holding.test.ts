@@ -27,6 +27,10 @@ describe("a Restore that failed with other-release holds the library once it tal
   it("refuses a Paste and a second upload into a library that looks empty, and takes the Paste after Cancel", async () => {
     holdLibrary(instance, "failed", "other-release", "tables", true);
 
+    const askedAt = Date.now();
+
+    instance.database.exec("update log_start set started_at = 1000");
+
     const held = await instance.read("GET", "/api/restore", RestoreStatusSchema);
 
     assert.deepEqual(held.state === "failed" && [held.libraryEmpty, held.holdsLibrary], [
@@ -46,6 +50,11 @@ describe("a Restore that failed with other-release holds the library once it tal
 
     assert.equal((await instance.send("DELETE", "/api/restore/1")).status, 202);
     await settledRestore(instance, ["cancelled"]);
+    assert.equal(
+      instance.database.rowCount("log_start", "started_at >= ?", askedAt),
+      1,
+      "the Log of the emptied library no longer starts when the restored one did",
+    );
 
     assert.equal((await instance.send("POST", "/api/items", link)).status, 201);
   });

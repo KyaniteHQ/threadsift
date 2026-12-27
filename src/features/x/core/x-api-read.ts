@@ -1,4 +1,5 @@
 import { statusIdOf } from "../../../core/contract/links.ts";
+import { pause } from "../../../core/contract/pause.ts";
 import type { XApiLimits } from "../../../core/contract/x-api-contract.ts";
 import { StatusIdSchema } from "../../../core/contract/x-wire.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
@@ -6,8 +7,8 @@ import type { Fetched } from "../../source/core/details.ts";
 import { factsOf } from "./x-api-map.ts";
 import type { XApiReads } from "./x-api-map.ts";
 import { nextRequest } from "./x-api-plan.ts";
-import { leftFor, sent, spentBy } from "./x-api-send.ts";
-import type { ReadPorts, Run, Tally } from "./x-api-send.ts";
+import { roomFor, sent, spentBy } from "./x-api-send.ts";
+import type { ReadPorts, Room, Run, Tally } from "./x-api-send.ts";
 import { appliedStep, stoppedNoteOf, unaffordable } from "./x-api-steps.ts";
 import type { Step } from "./x-api-steps.ts";
 import { ANSWER_REFUSED, storedOf } from "./x-api-stored.ts";
@@ -15,23 +16,51 @@ import type { ApiRead } from "./x-api-stored.ts";
 
 export type { ApiRead } from "./x-api-stored.ts";
 
+const ROOM_PAUSE_MS = 1000;
+
+const ROOM_PAUSES_MAX = 30;
+
 interface Source {
   readonly itemId: number;
   readonly address: string;
+}
+
+type Next = Step | { readonly kind: "wait" };
+
+function gainsBySettling(reads: Readonly<XApiReads>, { left, leftOnceSettled }: Readonly<Room>) {
+  if (reads.root === null) return false;
+
+  const facts = factsOf(reads);
+  const now = nextRequest(facts, left);
+  const later = nextRequest(facts, leftOnceSettled);
+
+  return (
+    later.kind === "request" &&
+    (now.kind !== "request" || now.request.worst.posts < later.request.worst.posts)
+  );
 }
 
 async function stepOf(
   run: Readonly<Run>,
   tally: Readonly<Tally>,
   reads: Readonly<XApiReads>,
-): Promise<{ readonly step: Step; readonly tally: Tally }> {
-  const next = nextRequest(factsOf(reads), await leftFor(run));
+  mayWait: boolean,
+): Promise<{ readonly step: Next; readonly tally: Tally }> {
+  const room = await roomFor(run);
+
+  if (mayWait && gainsBySettling(reads, room)) return { step: { kind: "wait" }, tally };
+
+  const next = nextRequest(factsOf(reads), room.left);
 
   if (next.kind === "done") return { step: { kind: "finished", why: "done" }, tally };
 
   const answered = next.kind === "request" ? await sent(run, tally, next.request) : null;
 
-  if (next.kind !== "request" || answered === null) return { step: unaffordable(reads), tally };
+  if (next.kind !== "request" || answered === null) {
+    return mayWait && next.kind === "request" && reads.root !== null
+      ? { step: { kind: "wait" }, tally }
+      : { step: unaffordable(reads, { day: room.day, micros: room.spentMicros }), tally };
+  }
 
   return { step: appliedStep(reads, next.request, answered.sent.answer), tally: answered.tally };
 }
@@ -39,16 +68,23 @@ async function stepOf(
 async function readAll(run: Readonly<Run>, statusId: string) {
   let tally: Tally = { requests: 0, counted: { posts: 0, users: 0 }, lastSearchAt: null };
   let reads: XApiReads = { statusId, root: null, quotesAsked: [], quoteLookups: [], searches: [] };
+  let pauses = 0;
 
   for (;;) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- each request depends on the answers before it.
-    const next = await stepOf(run, tally, reads);
+    const next = await stepOf(run, tally, reads, pauses < ROOM_PAUSES_MAX);
 
     ({ tally } = next);
 
-    if (next.step.kind !== "read") return { step: next.step, reads, tally };
-
-    ({ reads } = next.step);
+    if (next.step.kind === "wait") {
+      pauses += 1;
+      // oxlint-disable-next-line eslint/no-await-in-loop -- the reads that hold the room settle one after another.
+      await pause(ROOM_PAUSE_MS, run.signal);
+    } else if (next.step.kind === "read") {
+      ({ reads } = next.step);
+    } else {
+      return { step: next.step, reads, tally };
+    }
   }
 }
 

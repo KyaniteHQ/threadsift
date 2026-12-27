@@ -12,11 +12,16 @@ function rateLimitGaveUp(db: Database, job: Readonly<ClaimedIntakeJob>): JobOutc
 function waitingOutcome(
   db: Database,
   job: Readonly<ClaimedIntakeJob>,
-  { until, limited, wait }: Readonly<Extract<Fetched, { status: "waiting" }>>,
+  { until, limited, wait, readyWhen }: Readonly<Extract<Fetched, { status: "waiting" }>>,
 ): JobOutcome {
   if (limited && isLastAttempt(job.attempts)) return rateLimitGaveUp(db, job);
 
-  return { deferredUntil: until, wait, countsAttempt: limited };
+  return {
+    deferredUntil: until,
+    wait,
+    countsAttempt: limited,
+    ...(readyWhen === undefined ? null : { readyWhen }),
+  };
 }
 
 export function outcomeOfFetched(

@@ -1,8 +1,10 @@
 import { and, eq, sql } from "drizzle-orm";
 
+import { X_API_BUDGET_WAIT } from "../../../core/contract/job-contract.ts";
 import { DAY_MS, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import { maxSpendBefore } from "../../../core/contract/x-api-contract.ts";
 import type { XApiSpend } from "../../../core/contract/x-api-contract.ts";
+import { wokenWaits } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import { xApiItemSpend, xApiSpend } from "../../../core/schema/schema.ts";
@@ -50,6 +52,10 @@ export interface Reservation {
   readonly day: string;
   readonly worstMicros: number;
   readonly item: ItemLimit | null;
+}
+
+export function lessSpentThan(day: string, micros: number) {
+  return sql`${dayMicros(day)} < ${micros}`;
 }
 
 function dayMicros(day: string) {
@@ -113,18 +119,17 @@ export async function settled(
     })
     .where(eq(xApiSpend.day, day));
 
-  if (item === null) {
-    await dayWrite;
-
-    return;
-  }
-
   await db.batch([
     dayWrite,
-    db
-      .update(xApiItemSpend)
-      .set({ micros: sql`${xApiItemSpend.micros} + ${change}` })
-      .where(and(eq(xApiItemSpend.itemId, item.id), eq(xApiItemSpend.day, day))),
+    ...(item === null
+      ? []
+      : [
+          db
+            .update(xApiItemSpend)
+            .set({ micros: sql`${xApiItemSpend.micros} + ${change}` })
+            .where(and(eq(xApiItemSpend.itemId, item.id), eq(xApiItemSpend.day, day))),
+        ]),
+    ...(change < 0 ? [wokenWaits(db, X_API_BUDGET_WAIT, Date.now())] : []),
   ]);
 }
 
