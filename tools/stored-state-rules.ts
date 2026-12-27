@@ -370,13 +370,13 @@ export function mislabelledTriggers(
 
 const END_TIME = /deadline|expires|until/iu;
 
-export function unreadEndTimes({ tables, read }: WriteGraph): ReadonlyArray<string> {
+export function unreadEndTimes({ tables, tablePlaces, read }: WriteGraph): ReadonlyArray<string> {
   return [...tables].flatMap(([table, columns]) =>
     columns
       .filter((column) => END_TIME.test(column) && !read.has(`${table}.${column}`))
       .map(
         (column) =>
-          `No query reads ${table}.${column}, so nothing ends when that time has passed. Add the sweep or the condition that ends the row, or remove the column`,
+          `${tablePlaces.get(table) ?? ""} No query reads ${table}.${column}, so nothing ends when that time has passed. Add the sweep or the condition that ends the row, or remove the column`,
       ),
   );
 }

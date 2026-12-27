@@ -35,6 +35,7 @@ export interface Unit {
 export interface WriteGraph {
   readonly tables: ReadonlyMap<string, ReadonlyArray<string>>;
   readonly tableNames: ReadonlyMap<string, string>;
+  readonly tablePlaces: ReadonlyMap<string, string>;
   readonly read: ReadonlySet<string>;
   readonly units: ReadonlyMap<string, Unit>;
   readonly users: ReadonlyMap<string, ReadonlySet<string>>;
@@ -169,6 +170,10 @@ function localsIn(node: Node): ReadonlyArray<readonly [name: string, node: Node 
   return childrenOf(node).flatMap((child) => localsIn(child));
 }
 
+function lineOf({ text }: Module, start: number): number {
+  return text.slice(0, start).split("\n").length;
+}
+
 function outside(module: Module): Place {
   return { module, scope: new Map() };
 }
@@ -252,6 +257,7 @@ class Reader {
   private readonly modules: ReadonlyMap<string, Module>;
   private readonly tables = new Map<string, ReadonlyArray<string>>();
   private readonly tableNames = new Map<string, string>();
+  private readonly tablePlaces = new Map<string, string>();
   private readonly units = new Map<string, Unit>();
   private readonly constants = new Map<string, ReadonlyArray<string>>();
 
@@ -266,6 +272,7 @@ class Reader {
       for (const [name, node] of module.held) {
         if (isTable(node)) {
           this.tableNames.set(String(keyName(node.arguments[0] ?? node)), name);
+          this.tablePlaces.set(name, `${module.path}:${String(lineOf(module, node.start))}`);
           this.tables.set(
             name,
             this.keysOf(outside(module), node.arguments[1] ?? node).filter(
@@ -295,6 +302,7 @@ class Reader {
     return {
       tables: this.tables,
       tableNames: this.tableNames,
+      tablePlaces: this.tablePlaces,
       read: this.queried(),
       units: this.units,
       users,
@@ -657,14 +665,12 @@ class Reader {
 
     if (operation === null || table === null || !isOperation(operation)) return false;
 
-    const { path, text } = place.module;
-
     unit.writes.push({
       table,
       operation,
       columns: operation === "update" && set !== null ? this.keysOf(place, set) : [ANY_COLUMN],
-      path,
-      line: text.slice(0, call.start).split("\n").length,
+      path: place.module.path,
+      line: lineOf(place.module, call.start),
     });
 
     return true;
@@ -688,7 +694,7 @@ class Reader {
           operation,
           columns: [operation === "update" ? UNKNOWN_COLUMN : ANY_COLUMN],
           path: place.module.path,
-          line: place.module.text.slice(0, start).split("\n").length,
+          line: lineOf(place.module, start),
         });
       }
     }
