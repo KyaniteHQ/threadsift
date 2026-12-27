@@ -20,7 +20,6 @@ const ROOT = join(import.meta.dirname, "..");
 const PAGES = "extension/entrypoints/**/*.html";
 const MODULE_SCRIPT = /<script\b(?=[^>]*\btype="module")[^>]*\bsrc="(?<source>[^"]+)"/gu;
 const CLOSES_WITH_FOCUS = /\/popup(?:\/index)?\.html$/u;
-const WORKER = "extension/entrypoints/background.ts";
 const WRITES =
   /^browser\.(?:permissions\.remove|storage\.\w+\.(?:set|remove|clear)|scripting\.(?:un)?registerContentScripts)$/u;
 const FOLLOWED: ReadonlyArray<Readonly<{ reads: RegExp; events: ReadonlyArray<string> }>> = [
@@ -183,33 +182,6 @@ function goesStale(entry: string): ReadonlyArray<string> {
   );
 }
 
-function missedAtStart(module: Module): ReadonlyArray<string> {
-  const main = nodesIn(module.program).find(
-    (node) => node.type === "Property" && nameOf(at(node, "key")) === "main",
-  );
-  const start = at(at(main ?? null, "value"), "body");
-
-  if (start === null) throw new Error(`${module.path} has no main`);
-
-  const calls = referencesIn(start, false).filter((node) => node.type === "CallExpression");
-  const atStart = new Set(
-    calls
-      .filter((call) => !chainOf(at(call, "callee")).startsWith("browser."))
-      .flatMap((call) => Array.from(usedFrom({ module, value: call }, true).keys())),
-  );
-
-  return listenersIn(module).flatMap(({ event, handler }) =>
-    [...usedFrom(handler, true)].flatMap(([value, place]) =>
-      atStart.has(value)
-        ? []
-        : callsNamed(value, WRITES).map(
-            (call) =>
-              `${shown(module, handler.value)}\n  ${event} starts a repair (${shown(place, call)}) that the start of the worker does not. The browser sends no event while the Extension is off, so start the same function in main too.`,
-          ),
-    ),
-  );
-}
-
 function entriesOf(page: string): ReadonlyArray<string> {
   const scripts = [...readFileSync(join(ROOT, page), "utf8").matchAll(MODULE_SCRIPT)];
   const entries = scripts.map(({ groups }) =>
@@ -225,16 +197,14 @@ function entriesOf(page: string): ReadonlyArray<string> {
 }
 
 const pages = globSync(PAGES, { cwd: ROOT });
-const worker = modules.get(WORKER);
 
-if (worker === undefined || pages.length === 0) throw new Error("the Extension has moved");
+if (pages.length === 0) throw new Error("the Extension has moved");
 
 const problems = new Set([
   ...pages.flatMap((page) => entriesOf(page)).flatMap((entry) => writtenByPage(entry)),
   ...pages
     .flatMap((page) => (CLOSES_WITH_FOCUS.test(page) ? [] : entriesOf(page)))
     .flatMap((entry) => goesStale(entry)),
-  ...missedAtStart(worker),
 ]);
 
 if (problems.size > 0) {

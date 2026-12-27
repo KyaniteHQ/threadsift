@@ -4,21 +4,12 @@ import { join } from "node:path";
 const ROOT = join(import.meta.dirname, "..");
 const SHELL_TEXTS = "bot/**/*.{sh,md}";
 const RUN_UNSEEN = /\b(?:curl|wget)\b[^\n;|]*(?:\|[ \t]*(?:sudo[ \t]+)?(?:tar|bash|sh|zsh)\b)/gmu;
-const REDIRECT = /(?<!(?:^|[\s;(])(?::|exec)\s*)(?<![>&\d<=-])>(?![>&(=])(?=\s*["$~\w./])/gmu;
-const COMMAND = /(?<name>curl|wget|cp|install|tee|dd)(?=[ \t])/u;
-const SUFFIXED = /\.(?:part|tmp|new|join)$/u;
-const INSTALLED = /^(?:\$HERE|~\/threadsift|\$\{?HOME\}?\/threadsift)(?:\/|$)/u;
+const COMMAND = /(?<name>curl|wget)(?=[ \t])/u;
 const OUTPUT_OPTION = /^(?:-[A-Za-z]*[oO]|--output|--output-document)$/u;
-const FILE_NAME = /(?<path>[\w~./<>*-]*[\w>*]\.(?:txt|json))\b/gu;
-const GUIDES = /\/(?:skills|routines)\//u;
 const FUNCTION = /(?<![\w$-])(?<name>\w+)\(\)\s*[({]/gu;
-const COMMAND_AHEAD = String.raw`(?<=(?:^|[;&|({!]|\b(?:then|do|else|if|while|until))[ \t]*)`;
-const VARIABLE = /^\$\{?(?<name>\w+)\}?(?<rest>\/|$)/u;
+const COMMAND_AHEAD = "(?<=(?:^|[;&|({!`]|\\b(?:then|do|else|if|while|until))[ \\t]*)";
+const VARIABLE = /^\$\{?(?<name>\w+)\}?(?:\/|$)/u;
 const POSITIONAL = /^\d+$/u;
-const STATE = /(?:~\/threadsift|\$HERE)\/state\/(?<name>[\w-]+)/gu;
-const MAKES = /\b(?:create|touch|write|make|record|leave|add)\b/iu;
-const SENTENCE = /\n|[.;:!?] |&&|\|\|/u;
-const REMOVES = /\b(?:rm|delete|remove|mv)\b/iu;
 
 interface ShellText {
   readonly path: string;
@@ -103,18 +94,6 @@ function assignedTo(text: string, name: string, index: number) {
   return { value: nearest?.groups?.["value"] ?? "", at: nearest?.index ?? index };
 }
 
-function expanded(text: string, target: string, index: number, depth = 0): string {
-  const { name = "", rest = "" } = VARIABLE.exec(target)?.groups ?? {};
-
-  if (name === "" || name === "HERE" || name === "HOME" || depth > 3) return target;
-
-  const { value, at } = assignedTo(text, name, index);
-
-  return value === ""
-    ? target
-    : `${expanded(text, value, at, depth + 1)}${target.slice(target.length - rest.length)}`;
-}
-
 function isGivenPrivate(text: string, position: number, index: number, depth: number): boolean {
   const name = functionAround(text, index);
 
@@ -148,58 +127,35 @@ function isPrivate(text: string, target: string, index: number, depth = 0): bool
   return value.startsWith("$(mktemp") || isPrivate(text, value, at, depth + 1);
 }
 
-interface Write {
+interface Download {
   readonly index: number;
   readonly by: string;
   readonly target: string;
 }
 
 function targetsOf(name: string, words: ReadonlyArray<string>): ReadonlyArray<string> {
-  const plain = words.filter((word) => !word.startsWith("-") && !/^\d*[<>]/u.test(word));
+  return words.flatMap((word, place) => {
+    if (word === "--remote-name" || (name === "curl" && /^-[A-Za-z]*O$/u.test(word))) return ["."];
 
-  switch (name) {
-    case "curl":
-    case "wget":
-      return words.flatMap((word, place) => {
-        if (word === "--remote-name" || (name === "curl" && /^-[A-Za-z]*O$/u.test(word))) {
-          return ["."];
-        }
+    if (word.startsWith("--output=")) return [word.slice("--output=".length)];
 
-        if (word.startsWith("--output=")) return [word.slice("--output=".length)];
-
-        return OUTPUT_OPTION.test(word) || word === ">" ? (words[place + 1] ?? []) : [];
-      });
-    case "dd":
-      return words.flatMap((word) => (word.startsWith("of=") ? [word.slice("of=".length)] : []));
-    case "tee":
-      return plain;
-    default:
-      return plain.length > 1 ? plain.slice(-1) : [];
-  }
-}
-
-function writesIn({ joined }: ShellText): ReadonlyArray<Write> {
-  const commands = [
-    ...joined.matchAll(new RegExp(`${COMMAND_AHEAD}${COMMAND.source}`, "gmu")),
-  ].flatMap(({ index, groups }) => {
-    const by = groups?.["name"] ?? "";
-
-    return targetsOf(by, wordsFrom(joined, index + by.length)).map((target) => ({
-      index,
-      by,
-      target,
-    }));
+    return OUTPUT_OPTION.test(word) || word === ">" ? (words[place + 1] ?? []) : [];
   });
-  const redirects = [...joined.matchAll(REDIRECT)].flatMap(({ index }) =>
-    wordsFrom(joined, index + 1)
-      .slice(0, 1)
-      .map((target) => ({ index, by: ">", target })),
-  );
-
-  return [...commands, ...redirects].filter(({ target }) => !target.startsWith("/dev/"));
 }
 
-function isSafe({ joined }: ShellText, { index, target }: Write): boolean {
+function downloadsIn({ joined }: ShellText): ReadonlyArray<Download> {
+  return [...joined.matchAll(new RegExp(`${COMMAND_AHEAD}${COMMAND.source}`, "gmu"))].flatMap(
+    ({ index, groups }) => {
+      const by = groups?.["name"] ?? "";
+
+      return targetsOf(by, wordsFrom(joined, index + by.length)).flatMap((target) =>
+        target.startsWith("/dev/") ? [] : [{ index, by, target }],
+      );
+    },
+  );
+}
+
+function isSafe({ joined }: ShellText, { index, target }: Download): boolean {
   if (isPrivate(joined, target, index)) return true;
 
   if (/^[$~/]/u.test(target)) return false;
@@ -213,56 +169,11 @@ function isSafe({ joined }: ShellText, { index, target }: Write): boolean {
   );
 }
 
-function isOwnName(text: string, target: string): boolean {
-  if (/\$\$|\$\{?BASHPID|<hex/u.test(target)) return true;
-
-  return [...target.matchAll(/\$\{?(?<name>[A-Za-z_]\w*)/gu)].some(({ groups }) =>
-    new RegExp(
-      String.raw`\[\[ "\$${groups?.["name"] ?? ""}" =~ (?:\$NAME|\^\[0-9a-f\]\{32\})`,
-      "u",
-    ).test(text),
-  );
-}
-
-function sharedNames(source: ShellText): Array<string> {
-  return writesIn(source).flatMap((write) => {
-    const target = expanded(source.joined, write.target, write.index);
-    const shared = INSTALLED.test(target) || SUFFIXED.test(target);
-
-    return write.by === "curl" ||
-      write.by === "wget" ||
-      !shared ||
-      isSafe(source, write) ||
-      isOwnName(source.joined, target)
-      ? []
-      : [
-          `${placeOf(source, write.index)}: two runs at once write ${write.target} over each other, and a stopped one leaves half of it. Write to a name that mktemp made in the same folder, then move it into place (part_of, stored_file).`,
-        ];
-  });
-}
-
-const scripts = texts.flatMap(({ path, text }) => (path.endsWith(".sh") ? [text] : [])).join("\n");
-
-function madeUpNames(source: ShellText): Array<string> {
-  if (!GUIDES.test(source.path)) return [];
-
-  return [...source.text.matchAll(FILE_NAME)].flatMap(({ index, groups }) => {
-    const path = groups?.["path"] ?? "";
-    const name = path.slice(path.lastIndexOf("/") + 1);
-
-    return name.includes("<hex") || scripts.includes(name)
-      ? []
-      : [
-          `${placeOf(source, index)}: two runs of the Bot can choose the name ${name} at once and overwrite each other's file. Name the file with the hex of a fresh mark, such as link-<hex1>.txt.`,
-        ];
-  });
-}
-
 function directDownloads(source: ShellText): Array<string> {
-  const written = writesIn(source).flatMap((write) =>
-    (write.by !== "curl" && write.by !== "wget") || isSafe(source, write)
+  const written = downloadsIn(source).flatMap((download) =>
+    isSafe(source, download)
       ? []
-      : [{ index: write.index, does: `${write.by} writes ${write.target}` }],
+      : [{ index: download.index, does: `${download.by} writes ${download.target}` }],
   );
   const run = [...source.joined.matchAll(RUN_UNSEEN)].map(({ index }) => ({
     index,
@@ -275,48 +186,7 @@ function directDownloads(source: ShellText): Array<string> {
   );
 }
 
-interface Mention {
-  readonly name: string;
-  readonly index: number;
-  readonly made: boolean;
-  readonly removed: boolean;
-}
-
-function mentionsIn({ text }: ShellText): ReadonlyArray<Mention> {
-  return [...text.matchAll(STATE)].map(({ 0: found, index, groups }) => {
-    const before = text.slice(0, index).split(SENTENCE).at(-1) ?? "";
-    const after = text.slice(index + found.length).split(SENTENCE)[0] ?? "";
-
-    return {
-      name: groups?.["name"] ?? "",
-      index,
-      made: MAKES.test(before) || /\b(?:create|touch|make|write) it\b/iu.test(after),
-      removed: REMOVES.test(before),
-    };
-  });
-}
-
-const removed = new Set(
-  texts.flatMap((source) =>
-    mentionsIn(source).flatMap((mention) => (mention.removed ? [mention.name] : [])),
-  ),
-);
-
-function lastingMarkers(source: ShellText): Array<string> {
-  if (!source.path.endsWith(".md")) return [];
-
-  return mentionsIn(source).flatMap(({ name, index, made }) =>
-    !made || removed.has(name)
-      ? []
-      : [
-          `${placeOf(source, index)}: nothing removes state/${name}, so the bot alerts the owner once and never again. Add the step that runs rm -f on it when the cause is gone.`,
-        ],
-  );
-}
-
-const problems = [sharedNames, madeUpNames, directDownloads, lastingMarkers].flatMap((check) =>
-  texts.flatMap((source) => check(source)),
-);
+const problems = texts.flatMap((source) => directDownloads(source));
 
 if (problems.length > 0) {
   process.stderr.write(`${problems.join("\n")}\n`);

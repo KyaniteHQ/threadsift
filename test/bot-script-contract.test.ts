@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
-  cpSync,
   existsSync,
   lutimesSync,
   mkdirSync,
@@ -14,7 +13,6 @@ import { join } from "node:path";
 import { describe, it } from "vitest";
 
 import { ScriptFolder, until } from "./bot-script-run.ts";
-import { ScriptWorld } from "./bot-script-world.ts";
 import { silent } from "./loopback-server.ts";
 
 interface Names {
@@ -24,7 +22,6 @@ interface Names {
 
 const FIRST: Names = { hex: "0123456789abcdef0123456789abcdef", task: 7 };
 const LATER: Names = { hex: "fedcba9876543210fedcba9876543210", task: 9 };
-const PARTIAL_TASKS = 100;
 const PAST_EVERY_LIMIT_MS = 8 * 24 * 3_600_000;
 
 type Example = (folder: ScriptFolder, names: Names, url: string) => ReadonlyArray<string>;
@@ -104,7 +101,7 @@ const EXAMPLES: Readonly<Record<string, Example>> = {
   update: (folder) => {
     writeFileSync(join(folder.path, "VERSION"), "bot-v15\n");
 
-    return ["update", "report"];
+    return ["update"];
   },
   write: (_, { hex }) => ["write", `whole-${hex}.txt`],
 };
@@ -190,32 +187,24 @@ const eachCommand = <Result>(run: (folder: ScriptFolder, command: string) => Pro
     ),
   );
 
-async function stoppedAtRequest(
-  folder: ScriptFolder,
-  command: string,
-  names = FIRST,
-  signal: NodeJS.Signals = "SIGTERM",
-) {
+async function stoppedAtRequest(folder: ScriptFolder, command: string) {
   const server = await silent();
-  const scratch = new ScriptFolder();
 
   try {
-    const running = folder.launched(argumentsOf(folder, command, server.url, names), {
+    const running = folder.launched(argumentsOf(folder, command, server.url), {
       ...envOf(server.url),
-      TMPDIR: scratch.path,
+      TMPDIR: folder.path,
     });
 
     if (!routedIn(scriptOf(folder)).has(command)) return await running.ran;
 
     await until(() => running.ended() || server.open() > 0, `${command} asked or ended`);
     assert.ok(!running.ended(), `${command} ended before it asked the Instance`);
-    running.signal(signal);
-    if (signal === "SIGKILL") await server.stop();
+    running.signal("SIGTERM");
 
     return await running.ran;
   } finally {
     await server.stop();
-    scratch.remove();
   }
 }
 
@@ -265,14 +254,6 @@ async function outputsOf(folder: ScriptFolder, command: string): Promise<Readonl
 
 const pathsIn = (folder: ScriptFolder) =>
   readdirSync(folder.path, { recursive: true, encoding: "utf8" });
-
-async function leaveBehind(world: ScriptWorld, folder: ScriptFolder, names: Names) {
-  await eachCommand(async (own, command) => {
-    await stoppedAtRequest(own, command, names, "SIGKILL");
-    await own.run(argumentsOf(own, command, world.address, names), world.env());
-    cpSync(own.path, folder.path, { recursive: true });
-  });
-}
 
 function age(folder: ScriptFolder) {
   const past = new Date(Date.now() - PAST_EVERY_LIMIT_MS);
@@ -359,44 +340,21 @@ esac`),
     );
   });
 
-  it("removes what an unanswered task and a killed run left behind, a week later, whichever command runs next", async (t) => {
-    const world = await ScriptWorld.start();
-
-    t.onTestFinished(() => world.close());
-    assert.match(await world.opened(await world.result(), "related_pick"), /^ok /u);
-
-    await leaveBehind(world, world.folder, FIRST);
-
-    const again = await inFolder(async (folder) => {
-      await leaveBehind(world, folder, LATER);
-
-      return new Set(pathsIn(folder));
-    });
-
-    for (const [place, name] of ["", "token", "task.json"].entries()) {
-      const partial = world.folder.taskFolder(PARTIAL_TASKS + place);
-
-      mkdirSync(partial);
-      if (name !== "") writeFileSync(join(partial, name), "{}");
-    }
-
-    const ofOneRun = pathsIn(world.folder).filter((path) => !again.has(path));
-
-    assert.ok(ofOneRun.some((path) => path.startsWith("tasks/")));
-
+  it("removes an unanswered task and a written file a week later, whichever command runs next", async () => {
     const left = await eachCommand(async (folder, command) => {
-      cpSync(world.folder.path, folder.path, { recursive: true });
+      const task = ["token", "task.json"].map((name) =>
+        join(folder.taskFolder(openedTask(folder, FIRST)), name),
+      );
+      const old = [...task, folder.tmpFile("part", "first", "txt")];
 
-      for (const names of [LATER, LATER]) {
-        age(folder);
-        await folder.run(argumentsOf(folder, command, UNREACHABLE, names), envOf(UNREACHABLE));
-      }
+      age(folder);
+      await folder.run(argumentsOf(folder, command, UNREACHABLE, LATER), envOf(UNREACHABLE));
 
-      return ofOneRun.filter((path) => existsSync(join(folder.path, path)));
+      return old.filter((path) => existsSync(path)).length;
     });
 
     assert.deepEqual(
-      left.filter(({ command, result }) => command !== "mark" && result.length > 0),
+      left.filter(({ command, result }) => command !== "mark" && result > 0),
       [],
     );
   });

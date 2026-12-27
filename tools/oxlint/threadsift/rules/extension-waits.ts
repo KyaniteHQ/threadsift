@@ -28,6 +28,28 @@ function hasTimer(scope: Node): boolean {
   );
 }
 
+function madeAs(context: Context, name: Node): Node | null {
+  const definition = name.type === "Identifier" ? definitionOf(context, name) : null;
+  const made = definition?.node;
+
+  if (made?.type === "VariableDeclarator") return made.init;
+
+  return made?.type === "FunctionDeclaration" && made.id === definition?.name ? made : null;
+}
+
+function reachesTimer(context: Context, scope: Node, seen: ReadonlySet<Node> = new Set()): boolean {
+  return (
+    hasTimer(scope) ||
+    nodesIn(scope).some((node) => {
+      const made = madeAs(context, node);
+
+      return (
+        made !== null && !seen.has(made) && reachesTimer(context, made, new Set([...seen, made]))
+      );
+    })
+  );
+}
+
 function listens(scope: Node): boolean {
   return nodesIn(scope).some((node) => LISTENS.has(calledMember(node) ?? ""));
 }
@@ -43,13 +65,10 @@ function namesDeadline(argument: Node): boolean {
 }
 
 function runsOut(context: Context, node: Node): boolean {
-  return nodesIn(node).some((each) => {
-    if (each.type !== "Identifier") return hasTimer(each);
-
-    const made = DEADLINE.test(each.name) ? null : definitionOf(context, each)?.node;
-
-    return made === null || (made !== undefined && hasTimer(made));
-  });
+  return (
+    reachesTimer(context, node) ||
+    nodesIn(node).some((each) => each.type === "Identifier" && DEADLINE.test(each.name))
+  );
 }
 
 function racesTimer(context: Context, list: ESTree.ArrayExpression, child: Node): boolean {
@@ -133,7 +152,7 @@ export const extensionWaitsRule = defineRule({
           node.callee.name === "Promise" &&
           executor !== undefined &&
           listens(executor) &&
-          !hasTimer(executor)
+          !reachesTimer(context, executor)
         ) {
           context.report({ node, messageId: "listener" });
         }
@@ -153,7 +172,7 @@ export const extensionWaitsRule = defineRule({
         const reads =
           scope !== null && nodesIn(scope).some((each) => memberName(each) === "onMessage");
 
-        if (reads && !hasTimer(scope)) context.report({ node, messageId: "port" });
+        if (reads && !reachesTimer(context, scope)) context.report({ node, messageId: "port" });
       },
     };
   },

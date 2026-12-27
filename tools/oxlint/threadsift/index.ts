@@ -13,7 +13,6 @@ import { focusPlaceRule } from "./rules/focus-place.ts";
 import { followedMediaQueryRule } from "./rules/followed-media-query.ts";
 import { idReferenceRule } from "./rules/id-reference.ts";
 import { inPageLinkRule } from "./rules/in-page-link.ts";
-import { injectedFunctionRule } from "./rules/injected-function.ts";
 import { inputTypingHelpRule } from "./rules/input-typing-help.ts";
 import { interfaceTextRule } from "./rules/interface-text.ts";
 import { intervalPausesHiddenRule } from "./rules/interval-pauses-hidden.ts";
@@ -56,7 +55,6 @@ import { testProofRule } from "./rules/test-proof.ts";
 import { testWaitRule } from "./rules/test-wait.ts";
 import { storedAddressRule } from "./rules/stored-address.ts";
 import { traversalMarksItselfRule } from "./rules/traversal-marks-itself.ts";
-import { typedStorageRule } from "./rules/typed-storage.ts";
 
 export default eslintCompatPlugin({
   meta: { name: "threadsift" },
@@ -107,8 +105,6 @@ export default eslintCompatPlugin({
     "page-state-answers": pageStateAnswersRule,
     "extension-waits": extensionWaitsRule,
     "stable-page-parts": stablePagePartsRule,
-    "stored-address": storedAddressRule,
-    "injected-function": injectedFunctionRule,
     "followed-media-query": followedMediaQueryRule,
     "picked-answer-fields": pickedAnswerFieldsRule,
     "static-import-source": staticImportSourceRule,

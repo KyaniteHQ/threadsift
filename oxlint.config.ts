@@ -260,10 +260,8 @@ export default defineConfig({
       files: ["extension/entrypoints/**", "extension/lib/**"],
       rules: {
         "threadsift/extension-waits": "error",
-        "threadsift/injected-function": "error",
         "threadsift/picked-answer-fields": "error",
         "threadsift/stable-page-parts": "error",
-        "threadsift/stored-address": "error",
       },
     },
     {

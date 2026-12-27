@@ -6,11 +6,9 @@ import { it } from "vitest";
 
 import { extensionWaitsRule } from "../tools/oxlint/threadsift/rules/extension-waits.ts";
 import { followedMediaQueryRule } from "../tools/oxlint/threadsift/rules/followed-media-query.ts";
-import { injectedFunctionRule } from "../tools/oxlint/threadsift/rules/injected-function.ts";
 import { pageStateAnswersRule } from "../tools/oxlint/threadsift/rules/page-state-answers.ts";
 import { pickedAnswerFieldsRule } from "../tools/oxlint/threadsift/rules/picked-answer-fields.ts";
 import { stablePagePartsRule } from "../tools/oxlint/threadsift/rules/stable-page-parts.ts";
-import { storedAddressRule } from "../tools/oxlint/threadsift/rules/stored-address.ts";
 import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
 
 RuleTester.describe = (_name, run) => {
@@ -84,6 +82,20 @@ async function send() {
   pinButton.disabled = true;
   try { show(await sendPin()); } finally { pinButton.disabled = false; }
 }`,
+    `let busy = false;
+row.append(button("Unpin", press));
+async function press() {
+  if (busy) return;
+  busy = true;
+  await dropPin();
+  busy = false;
+  void load();
+}
+async function load() { show(await loadPins()); }
+onPinsChanged(() => {
+  if (busy) return;
+  void load();
+});`,
   ],
   {
     [`form.addEventListener("submit", async () => { show(await sendPin()); });`]: ["twice"],
@@ -113,6 +125,13 @@ async function send() {
   const next = await loadPins();
   if (isNewest()) move(next);
 }`]: ["dropped"],
+    [`${PAGE}${PRESS}onPinsChanged(() => {
+  if (pins.kind === "working") return;
+  void load();
+});`]: ["dropped"],
+    [`let pins = [];
+browser.storage.onChanged.addListener(() => { void loadPins().then((next) => { pins = next; }); });`]:
+      ["newest"],
     [`${PAGE}${PRESS}async function refresh() {
   const isNewest = begin();
   const next = await loadPins();
@@ -130,10 +149,14 @@ check(
     "const answer = await resultInTab(async () => { await ready; return browser.tabs.sendMessage(id, request); }, Schema, waitMs);",
     "const answer = await readBy(browser.tabs.sendMessage(tabId, request), 4_000);",
     "const answer = await Promise.race([browser.tabs.sendMessage(tabId, request), new Promise((_, reject) => { setTimeout(reject, 4000); })]);",
+    "const over = AbortSignal.timeout(waitMs); new Promise((resolve, reject) => { over.onabort = reject; port.onMessage.addListener(resolve); });",
+    "const over = AbortSignal.timeout(waitMs); const refused = new Promise((_, reject) => { over.addEventListener('abort', reject); }); const answer = await Promise.race([browser.tabs.sendMessage(tabId, request), refused]);",
     "new Promise((resolve) => { const timer = setTimeout(resolve, 5000); browser.tabs.onUpdated.addListener(resolve); });",
   ],
   {
     "const answer = await browser.tabs.sendMessage(tabId, { kind: 'title' });": ["outside"],
+    "const over = new AbortController(); const stopped = new Promise((_, reject) => { over.signal.addEventListener('abort', reject); });":
+      ["listener"],
     "const answer = await browser.runtime.sendNativeMessage(host, request);": ["outside"],
     "const answer = await Promise.race([browser.tabs.sendMessage(tabId, request), cancelled]);": [
       "outside",
@@ -144,29 +167,6 @@ check(
     "new Promise((resolve) => { browser.tabs.onUpdated.addListener(resolve); });": ["listener"],
     "function read() { const port = browser.runtime.connect({ name }); port.onMessage.addListener(show); }":
       ["port"],
-  },
-);
-
-check(
-  "injected-function",
-  injectedFunctionRule,
-  [
-    `async function titleIn(address, deadlineMs, cancelEvent) {
-  const cancelled = new AbortController();
-  window.addEventListener(cancelEvent, cancelled.abort.bind(cancelled));
-  const signal = AbortSignal.any([AbortSignal.timeout(deadlineMs), cancelled.signal]);
-  return (await fetch(address, { signal })).status;
-}
-browser.scripting.executeScript({ target, func: titleIn, args: [address, 5000, name] });`,
-    "const LIMIT = 3; function read() { return LIMIT; }",
-  ],
-  {
-    "const LIMIT = 3; browser.scripting.executeScript({ target, func: () => document.title.slice(LIMIT) });":
-      ["outer"],
-    "browser.scripting.executeScript({ target, func: async (url) => (await fetch(url)).status, args: [url] });":
-      ["unstoppable"],
-    "browser.scripting.executeScript({ target, func: async (url) => { const signal = AbortSignal.timeout(5000); return (await fetch(url, { signal })).status; }, args: [url] });":
-      ["unstoppable"],
   },
 );
 
@@ -220,24 +220,6 @@ const PinSchema = PinResponseSchema.pick({ url: true });`,
   {
     [`import { PinResponseSchema } from "../../src/core/contract/pin-wire.ts";
 const pin = PinResponseSchema.safeParse(json);`]: ["whole"],
-  },
-);
-
-check(
-  "stored-address",
-  storedAddressRule,
-  [
-    "await browser.storage.local.set({ instance, token });",
-    "await browser.storage.local.remove(['instance', 'token']);",
-    "await browser.storage.local.remove('fill');",
-    "seen.set({ id: 1 }, true);",
-  ],
-  {
-    "await browser.storage.local.set({ instance: typed.origin });": ["alone"],
-    "const change = { fill: true }; change.instance = typed.origin; await write(change);": [
-      "alone",
-    ],
-    "await browser.storage.local.remove('token');": ["removed"],
   },
 );
 

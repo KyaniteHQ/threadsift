@@ -19,6 +19,7 @@ type Keys = ReadonlySet<string>;
 const PRESS_EVENTS = new Set(["click", "submit", "keydown", "keyup", "pointerdown", "change"]);
 const PRESS_PROPERTY = /^on(?:click|submit|keydown|keyup|pointerdown|change)$/u;
 const MAKES_BUTTON = /button$/iu;
+const LISTENS = /^(?:addListener|addEventListener|on[A-Z]\w*)$/u;
 const SWITCHES_OFF = new Set(["disabled", "inert"]);
 const HARMLESS_TWICE = new Set(["openOptionsPage", "writeText"]);
 
@@ -26,6 +27,7 @@ export interface Page {
   readonly program: ESTree.Program;
   readonly states: Keys;
   readonly functions: ReadonlyMap<string, FunctionNode>;
+  readonly listeners: ReadonlyArray<FunctionNode>;
   readonly counters: Keys;
   readonly deferrals: Keys;
 }
@@ -68,11 +70,22 @@ function madeBy(program: ESTree.Program, maker: string): Keys {
   return moduleNames(program, (_, init) => init !== null && calledName(init) === maker);
 }
 
+function listenersIn(program: ESTree.Program): ReadonlyArray<FunctionNode> {
+  return nodesIn(program).flatMap((node) =>
+    node.type === "CallExpression" &&
+    LISTENS.test(calledMember(node) ?? calledName(node) ?? "") &&
+    pressHandlers(node).length === 0
+      ? node.arguments.filter((argument) => isFunction(argument))
+      : [],
+  );
+}
+
 export function pageOf(program: ESTree.Program): Page {
   return {
     program,
     states: moduleNames(program, ({ kind }) => kind === "let"),
     functions: moduleFunctions(program),
+    listeners: listenersIn(program),
     counters: madeBy(program, "newestRequest"),
     deferrals: madeBy(program, "deferWhileWorking"),
   };
@@ -358,7 +371,7 @@ function lateIn(page: Page, fn: FunctionNode, wait: Node): ReadonlyArray<Node> {
 }
 
 export function refreshesOf(page: Page, presses: ReadonlyArray<Press>): ReadonlyArray<Refresh> {
-  return [...page.functions.values()].flatMap((fn) => {
+  return [...page.functions.values(), ...page.listeners].flatMap((fn) => {
     const wait = ownNodesOf(fn).find((node) => isWait(node));
 
     if (
@@ -465,7 +478,13 @@ export function appliesNewest(page: Page, { fn, waitsAt }: Refresh, late: Node):
 }
 
 function answersEvents(page: Page, fn: FunctionNode): boolean {
-  if (page.deferrals.size > 0 || fn.parent.type === "ExportNamedDeclaration") return true;
+  if (
+    page.deferrals.size > 0 ||
+    page.listeners.includes(fn) ||
+    fn.parent.type === "ExportNamedDeclaration"
+  ) {
+    return true;
+  }
 
   return page.program.body
     .flatMap((statement) => nodesIn(statement))
@@ -481,6 +500,21 @@ function answersEvents(page: Page, fn: FunctionNode): boolean {
     });
 }
 
+function runsAlways(fn: FunctionNode, node: Node): boolean {
+  return ifsOf(fn).every(
+    ({ consequent, alternate }) =>
+      !covers(consequent, node) && !(alternate !== null && covers(alternate, node)),
+  );
+}
+
+function readAgainBy(page: Page, { fn, wait }: Press): ReadonlySet<FunctionNode> {
+  return new Set(
+    ownNodesOf(fn).flatMap((node) =>
+      isBefore(wait, node) && runsAlways(fn, node) ? (calledFunction(page, node) ?? []) : [],
+    ),
+  );
+}
+
 export function droppedEvents(
   page: Page,
   presses: ReadonlyArray<Press>,
@@ -488,11 +522,15 @@ export function droppedEvents(
   const working = new Set(
     presses.flatMap(({ states }) => [...states].filter((state) => page.states.has(state))),
   );
+  const readAgain = new Set(presses.flatMap((press) => [...readAgainBy(page, press)]));
 
-  return [...page.functions.values()].flatMap((fn) => {
+  return [...page.functions.values(), ...page.listeners].flatMap((fn) => {
     if (presses.some(({ path }) => path.includes(fn)) || !answersEvents(page, fn)) return [];
 
     const statements = fn.body?.type === "BlockStatement" ? fn.body.body : [];
+    const starts = [fn, ...ownNodesOf(fn).map((node) => calledFunction(page, node))];
+
+    if (starts.some((each) => each !== null && readAgain.has(each))) return [];
 
     return statements.filter(
       (guard, index): guard is ESTree.IfStatement =>

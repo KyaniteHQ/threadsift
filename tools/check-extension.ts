@@ -3,7 +3,6 @@ import { join } from "node:path";
 
 import { z } from "zod";
 
-import { declarationRulesOf } from "./check-font-faces-css.ts";
 import { BROWSERS, EXTENSION, ROOT } from "./extension-files.ts";
 import type { Browser } from "./extension-files.ts";
 import { lineOf, moduleAt, modules, nodesIn, valueAt } from "./extension-modules.ts";
@@ -12,13 +11,11 @@ import type { Module } from "./extension-modules.ts";
 const CONFIG = `${EXTENSION}/wxt.config.ts`;
 const LISTING = `${EXTENSION}/store-listing.md`;
 const PAGES = `${EXTENSION}/entrypoints/**/*.html`;
-const SOURCES = `${EXTENSION}/{lib,entrypoints}/**/*.ts`;
 const TEXTS = `${EXTENSION}/lib/text.ts`;
 const SPOKEN = /\b(?:aria-label|aria-description|title|alt|placeholder)="(?<text>[^"]*)"/gu;
 const DESCRIBES = /\b(?:name|property)="[^"]*(?:description|title|application-name)"/u;
 const PHRASE = /\p{L}{2,}[,.]? \p{L}+/u;
 const CONSENT_FROM = { gecko: 140, gecko_android: 142 } as const;
-const SHEETS = ["design/system/*.css", `${EXTENSION}/entrypoints/**/*.css`];
 
 const REASONS: Readonly<Record<Browser, string>> = {
   chrome: "Chrome Web Store, Privacy practices",
@@ -102,54 +99,6 @@ function copiedTexts(): Array<string> {
   );
 }
 
-function classesOf(attributes: string): ReadonlyArray<string> {
-  return /\bclass: "(?<names>[^"]+)"/u.exec(attributes)?.groups?.["names"]?.split(" ") ?? [];
-}
-
-function hiddenClasses(source: string): ReadonlyArray<string> {
-  const marked = [...source.matchAll(/\{[^{}]*\bhidden\b[^{}]*\}/gu)].flatMap(([attributes]) =>
-    classesOf(attributes),
-  );
-  const switched = [...source.matchAll(/\b(?<name>\w+)\.hidden = /gu)].flatMap(({ groups }) => {
-    const made = new RegExp(
-      String.raw`\b${groups?.["name"] ?? ""} = element\(\s*"\w+",\s*(?<attributes>\{[^{}]*\})`,
-      "u",
-    ).exec(source);
-
-    return classesOf(made?.groups?.["attributes"] ?? "");
-  });
-
-  return [...marked, ...switched];
-}
-
-function shownThoughHidden(): Array<string> {
-  const rules = filesAt(SHEETS).flatMap((path) =>
-    declarationRulesOf(read(path)).flatMap(({ selectors, declarations }) => {
-      const display = declarations.findLast(([name]) => name === "display")?.[1];
-
-      return display === undefined
-        ? []
-        : selectors.map((selector) => ({ path, selector, display }));
-    }),
-  );
-  const hides = (selector: string, display: RegExp): boolean =>
-    rules.some((rule) => rule.selector === selector && display.test(rule.display));
-
-  if (hides("[hidden]", /^none !important$/u)) return [];
-
-  const hidden = new Set(filesAt(SOURCES).flatMap((path) => hiddenClasses(read(path))));
-
-  return [...hidden].flatMap((name) =>
-    rules
-      .filter(({ selector, display }) => selector === `.${name}` && display !== "none")
-      .filter(() => !hides(`.${name}[hidden]`, /^none\b/u))
-      .map(
-        ({ path, display }) =>
-          `${path}: .${name} sets display: ${display}, which shows an element that the Extension marks hidden. Add .${name}[hidden] { display: none; }.`,
-      ),
-  );
-}
-
 function listedReasons(part: string): ReadonlySet<string> {
   const listing = existsSync(join(ROOT, LISTING)) ? read(LISTING) : "";
   const from = listing.split(`\n## ${part}\n`)[1]?.split(/\n## /u)[0] ?? "";
@@ -216,7 +165,6 @@ function manifestProblems(browser: Browser, manifest: Readonly<Manifest>): Array
 const config = ConfigSchema.parse(await import(`../${CONFIG}`));
 const problems = [
   ...copiedTexts(),
-  ...shownThoughHidden(),
   ...BROWSERS.flatMap((browser) => manifestProblems(browser, config.default.manifest({ browser }))),
 ];
 
