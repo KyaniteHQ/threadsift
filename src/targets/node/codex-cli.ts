@@ -30,6 +30,7 @@ import type { Attempt, SignIn } from "./slotted-cli.ts";
 
 const BINARY = "codex";
 const SURFACE_MS = 60_000;
+const KEPT_OUTPUT = { cap: STDOUT_CAP, keep: true } as const;
 const RECOMMENDED = { model: "gpt-6.2-sol", effort: "medium" } as const;
 
 export interface CodexEnvironment {
@@ -107,10 +108,7 @@ class CodexCli extends SlottedCli {
         taskArguments(folders, task.config),
         promptOf(task),
         signal,
-        {
-          cap: STDOUT_CAP,
-          keep: true,
-        },
+        KEPT_OUTPUT,
       );
 
       const result = this.outcome(end, ({ stdout, code }) =>
@@ -132,7 +130,7 @@ class CodexCli extends SlottedCli {
       surfaceArguments(folders, config),
       "",
       AbortSignal.any([signal, AbortSignal.timeout(SURFACE_MS)]),
-      { cap: STDOUT_CAP, keep: true },
+      KEPT_OUTPUT,
     );
 
     if (end.kind !== "exited") return endRefusal(end);

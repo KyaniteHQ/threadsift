@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 
 import { isDocumentPath } from "../../http/document-path.ts";
+import { applyHeaders } from "../../http/response-headers.ts";
 import {
   DOCUMENT_HEADERS,
   HASHED_ASSET_HEADERS,
@@ -40,11 +41,7 @@ export function webRoutes(builtWebApp: string): Hono<WebEnv> {
     await next();
     const path = context.get("staticFile");
 
-    if (path !== undefined) {
-      for (const [name, value] of Object.entries(headersOf(path))) {
-        context.res.headers.set(name, value);
-      }
-    }
+    if (path !== undefined) applyHeaders(context.res, headersOf(path));
   });
 
   routes.get("/_headers", (context, next) => document(context, next));

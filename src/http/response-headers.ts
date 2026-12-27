@@ -27,10 +27,10 @@ export function applyClock(response: Response): void {
   response.headers.set(NOW_HEADER, String(Date.now()));
 }
 
-export function applyCache(response: Response, kind: CacheKind | null): void {
-  if (kind === null) return;
+export function applyHeaders(response: Response, headers: Readonly<Record<string, string>>): void {
+  for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+}
 
-  for (const [name, value] of Object.entries(cacheHeaders(kind))) {
-    response.headers.set(name, value);
-  }
+export function applyCache(response: Response, kind: CacheKind | null): void {
+  if (kind !== null) applyHeaders(response, cacheHeaders(kind));
 }
