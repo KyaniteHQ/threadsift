@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-import { millisecondsFrom } from "../../../core/contract/time-units.ts";
 import { X_API_PROBLEMS } from "../../../core/contract/x-api-contract.ts";
 import type { XApiRefusal, XApiRefused } from "../../../core/contract/x-api-contract.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
+import { rateLimitResetAt } from "../../../core/kernel/retry-after.ts";
 import type { Concluded } from "../../source/core/details.ts";
 
 const OK = 200;
@@ -44,14 +44,6 @@ function problemOf(text: string): z.output<typeof ProblemSchema> {
   return parsedJson(ProblemSchema, text) ?? {};
 }
 
-function resetOf(header: XApiWire["header"], now: number): number {
-  const reset = Number(header("x-rate-limit-reset") ?? "");
-
-  return Number.isInteger(reset) && millisecondsFrom(reset) > now
-    ? millisecondsFrom(reset)
-    : now + LIMIT_WAIT_MS;
-}
-
 function refused(reason: XApiRefusal, status: number): XApiAnswer {
   return { kind: "refused", reason, status };
 }
@@ -77,7 +69,10 @@ export function answerOf({ status, header, text }: Readonly<XApiWire>, now: numb
     case TOO_MANY_REQUESTS:
       return problemOf(text).type === USAGE_CAPPED
         ? refused("api-out-of-credits", status)
-        : { kind: "limited", until: resetOf(header, now) };
+        : {
+            kind: "limited",
+            until: rateLimitResetAt(header("x-rate-limit-reset"), now) ?? now + LIMIT_WAIT_MS,
+          };
     default:
       return refused(status >= SERVER_ERRORS ? "api-unreachable" : "api-refused", status);
   }

@@ -77,3 +77,9 @@ export function retryAfterMs(header: string | null, now: number): number | null 
 
   return wait === null ? null : Math.min(wait, MAX_WAIT_MS);
 }
+
+export function rateLimitResetAt(header: string | null, now: number): number | null {
+  const at = wholeMillisecondsOf(header);
+
+  return at === null || at <= now ? null : Math.min(at, now + MAX_WAIT_MS);
+}
