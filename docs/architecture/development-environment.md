@@ -24,6 +24,8 @@ The `hooks:install` task links this repository's own hook scripts when the shell
 - A preset update can silently turn a rule off. Compare `pnpm exec oxlint --print-config` before and after it, and restore each removed or loosened rule in `tools/oxlint/preset-adjustments.ts`.
 - `threadsift/state-owner` refuses recognized raw SQL writes and writes whose table it cannot identify, except in the modules listed in `unnamedTableWrites`. Review those exceptions and dynamically constructed SQL by hand.
 - `threadsift/no-item-insert` misses an aliased table, so check those inserts by hand.
+- The mark of `StoredAddress`, an address read from a row, is lost when a function takes it as a plain `string`. Give such a parameter the type `FreshAddress` when it ends in a lookup or a job.
+- `threadsift/listed-file-deletes` follows a listing only inside one function.
 - `check:core-layout` refuses a table that is named as text in raw SQL unless `tools/core-layout.json` lists the module as its owner or reader. It looks for a table name after `from`, `join`, `into` or `update` anywhere in a file, so a sentence can set it off too.
 - `oxlint.config.ts` stops every Oxlint run, `--fix` included, while a `tsconfig.json` does not parse or the generated `.wxt` tsconfig is missing. `tsrs` would otherwise check with default settings without saying so, and the fixer would rewrite valid code. Keep `requireTsconfigs` until `tsrs` reports a broken tsconfig itself.
 - `check` does not run `typecheck`, because the lint already checks the types of every file.

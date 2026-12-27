@@ -1,5 +1,6 @@
 import { and, desc, eq, exists, inArray, ne, not, notExists, sql } from "drizzle-orm";
 
+import { digestOn } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
@@ -116,7 +117,7 @@ function lostPage(db: Database, cursor: number | null) {
     .innerJoin(highlightLostProposals, eq(highlightLostProposals.proposalId, proposals.id))
     .innerJoin(highlights, eq(highlights.id, highlightLostProposals.highlightId))
     .innerJoin(items, eq(items.id, highlights.itemId))
-    .leftJoin(digests, eq(digests.itemId, items.id))
+    .leftJoin(digests, digestOn("stored"))
     .where(listedAfter("highlight-lost", cursor, LOST))
     .orderBy(desc(proposals.id))
     .limit(PAGE_ROWS);

@@ -48,6 +48,7 @@ export async function removeUnder(
 
   if (page.keys.length > 0) {
     await beforeDelete();
+    // oxlint-disable-next-line threadsift/listed-file-deletes -- the folder belongs to one run that has ended, and beforeDelete checks the library again.
     await files.delete(page.keys);
     await removeUnder(files, prefix, beforeDelete);
   } else if (page.cursor !== null) {

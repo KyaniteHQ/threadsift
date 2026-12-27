@@ -103,6 +103,9 @@ export default defineConfig({
     ...PRESET_RULES,
     "threadsift/no-comments": "error",
     "threadsift/layer-imports": "error",
+    "threadsift/no-hand-case-fold": "error",
+    "threadsift/raced-timer": "error",
+    "threadsift/regex-letters": "error",
     "threadsift/no-await-before-rethrow": [
       "error",
       { cannotThrow: CANNOT_THROW, finalizers: false },
@@ -166,6 +169,10 @@ export default defineConfig({
       rules: { "eslint/no-await-in-loop": "off" },
     },
     {
+      files: ["src/**", "web/src/**", "extension/**", "tools/**", "smoke/**"],
+      rules: { "threadsift/canonical-number": "error" },
+    },
+    {
       files: ["src/**"],
       excludeFiles: ["src/features/item/core/item-insert.ts"],
       rules: { "threadsift/no-item-insert": "error" },
@@ -173,7 +180,10 @@ export default defineConfig({
     {
       files: ["src/**"],
       rules: {
+        "threadsift/listed-file-deletes": "error",
         "threadsift/state-owner": "error",
+        "threadsift/stated-generation": "error",
+        "threadsift/typed-json-extract": "error",
         "threadsift/no-await-before-rethrow": [
           "error",
           { cannotThrow: CANNOT_THROW, finalizers: true },

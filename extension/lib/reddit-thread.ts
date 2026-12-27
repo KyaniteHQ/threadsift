@@ -27,6 +27,8 @@ const TabAnswerSchema = z.object({
   failure: z.string().nullable(),
 });
 
+const WholeLengthSchema = z.string().regex(/^\d+$/u).transform(Number);
+
 type TabAnswer = z.infer<typeof TabAnswerSchema>;
 
 const NO_ANSWER: TabAnswer = { status: 0, text: "", remaining: null, failure: null };
@@ -62,7 +64,9 @@ async function readInTab(
       return { status: response.status, text: "", remaining, failure: null };
     }
 
-    if (Number(response.headers.get("content-length")) > maxBytes) {
+    const announced = WholeLengthSchema.safeParse(response.headers.get("content-length"));
+
+    if (announced.success && announced.data > maxBytes) {
       return { status: 0, text: "", remaining, failure: null };
     }
 

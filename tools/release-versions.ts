@@ -16,11 +16,13 @@ const SEMVER = new RegExp(
 
 export class ReleaseError extends Error {}
 
+const DigitsSchema = z.string().transform(Number).pipe(z.int());
+
 const VersionSchema = z.object({
-  major: z.coerce.number().int().nonnegative(),
-  minor: z.coerce.number().int().nonnegative(),
-  patch: z.coerce.number().int().nonnegative(),
-  rc: z.coerce.number().int().positive().optional(),
+  major: DigitsSchema,
+  minor: DigitsSchema,
+  patch: DigitsSchema,
+  rc: DigitsSchema.optional(),
 });
 
 export type Version = Readonly<z.infer<typeof VersionSchema>>;

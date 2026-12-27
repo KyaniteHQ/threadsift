@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { hasAheadDigest } from "../digest-state/digest-stored.ts";
+import { digestOn, hasAheadDigest } from "../digest-state/digest-stored.ts";
 import { disagreementInTopic } from "../digest-state/disagreement-sql.ts";
 import type { Database } from "../kernel/database.ts";
 import { itemTitle } from "../kernel/item-title.ts";
@@ -107,7 +107,7 @@ export const STALE = {
     const changed = db
       .select({ id: items.id, topic: items.topicId })
       .from(items)
-      .leftJoin(digests, eq(digests.itemId, items.id))
+      .leftJoin(digests, digestOn("stored"))
       .where(sql`${item} and (${dropsDigest} or ${retitled})`)
       .as("changed_title");
 

@@ -4,6 +4,7 @@ import { fitsAiInput } from "../../../core/contract/ai-contract.ts";
 import type { DigestId } from "../../../core/contract/digest-schema.ts";
 import { ADDED_READ_LIMIT, citedIds } from "../../../core/contract/topic-overview-contract.ts";
 import type { BuiltFrom } from "../../../core/contract/topic-overview-contract.ts";
+import { digestOn } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { digests, items, topicPages, topics } from "../../../core/schema/schema.ts";
@@ -63,7 +64,7 @@ function addedRows(db: Database, topicId: number) {
       keyPoints: digests.keyPoints,
     })
     .from(items)
-    .innerJoin(digests, eq(digests.itemId, items.id))
+    .innerJoin(digests, digestOn("stored"))
     .where(
       and(eq(items.topicId, topicId), notBuiltFrom(topicId, sql`${items.id}`, sql`${digests.id}`)),
     )
