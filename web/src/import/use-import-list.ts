@@ -25,7 +25,7 @@ async function checkOf(links: ReadonlyArray<string>, signal: AbortSignal): Promi
     return {
       status: "ready",
       name,
-      resume: resumeOf(state === null ? null : state.cursor, links.length),
+      resume: resumeOf(state?.cursor ?? null, links.length),
     };
   } catch {
     return { status: "failed" };

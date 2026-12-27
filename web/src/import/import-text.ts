@@ -146,8 +146,12 @@ export function skippedMoreLabel(count: number): string {
   return filled(SKIPPED_MORE, { count: groupedNumber(count) });
 }
 
+function handledOf(done: number, total: number) {
+  return { done: groupedNumber(done), total: groupedNumber(total) };
+}
+
 export function resumePartialLabel(done: number, total: number): string {
-  return filled(RESUME_PARTIAL, { done: groupedNumber(done), total: groupedNumber(total) });
+  return filled(RESUME_PARTIAL, handledOf(done, total));
 }
 
 export function progressLabel(done: number, total: number): string {
@@ -155,7 +159,7 @@ export function progressLabel(done: number, total: number): string {
 }
 
 export function stoppedLabel(done: number, total: number): string {
-  return filled(STOPPED, { done: groupedNumber(done), total: groupedNumber(total) });
+  return filled(STOPPED, handledOf(done, total));
 }
 
 function refusedByStatus(status: number): string {
@@ -183,10 +187,13 @@ function linesLabel(places: ReadonlyArray<LineRange>): string {
   );
 }
 
-type Counted = Readonly<{ done: string; total: string }>;
 type Listed = Readonly<Pick<ImportList, "links" | "rows">>;
 
-function refusedLabel({ status, fault }: Readonly<BatchRefusal>, counts: Counted, list: Listed) {
+function refusedLabel(
+  { status, fault }: Readonly<BatchRefusal>,
+  counts: ReturnType<typeof handledOf>,
+  list: Listed,
+) {
   const values = { ...counts, status: String(status) };
 
   if (fault.kind === "position") return filled(REFUSED.badPosition, values);
@@ -211,7 +218,7 @@ export function failedLabel(
   done: number,
   list: Readonly<ImportList>,
 ): string {
-  const counts = { done: groupedNumber(done), total: groupedNumber(list.links.length) };
+  const counts = handledOf(done, list.links.length);
 
   return ending.kind === "rejected"
     ? refusedLabel(ending, counts, list)

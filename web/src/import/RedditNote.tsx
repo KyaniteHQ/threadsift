@@ -19,11 +19,8 @@ function noteText(
     case "expired":
     case "unreadable":
       return unusedAccountText(view.state, view.readPath);
-    default: {
-      const exhaustive: never = view;
-
-      return exhaustive;
-    }
+    default:
+      return view satisfies never;
   }
 }
 
