@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
 import type { ChangeEvent } from "react";
-import { z } from "zod";
 
 import {
   VaultInputSchema,
@@ -219,20 +218,17 @@ async function performObsidian(
   return { kind: "ok", text: action === "remove" ? TEXT.removed : TEXT.saved };
 }
 
-const GithubField = z.enum(["repository", "branch", "token"]).catch("token");
-
-const INVALID_GITHUB = {
-  repository: TEXT.invalidRepository,
-  branch: TEXT.invalidBranch,
-  token: TEXT.invalidToken,
-} as const satisfies Record<z.infer<typeof GithubField>, string>;
-
 function invalidField(field: PropertyKey | undefined, fields: Draft) {
   if (fields.mode === "folder") {
     return { kind: "field", field: "folder", text: TEXT.folderInvalid } as const;
   }
-  const key = GithubField.parse(field);
-  return { kind: "field", field: key, text: INVALID_GITHUB[key] } as const;
+  const key = field === "repository" || field === "branch" ? field : "token";
+  const texts = {
+    repository: TEXT.invalidRepository,
+    branch: TEXT.invalidBranch,
+    token: TEXT.invalidToken,
+  };
+  return { kind: "field", field: key, text: texts[key] } as const;
 }
 
 function sendObsidian(action: SendAction, fields: Draft) {
