@@ -1,20 +1,12 @@
-import { posix } from "node:path";
-
-import { atStep, jobsOf } from "./workflow-files.ts";
+import { atStep, jobsOf, stepsOf } from "./workflow-files.ts";
 import type { Automation, PlacedJob, Step } from "./workflow-files.ts";
+import { modulesFrom, programsIn } from "./workflow-programs.ts";
+import type { Program } from "./workflow-programs.ts";
 
 type Names = ReadonlyArray<string>;
 type Need = ReadonlyArray<Names>;
 type Scripts = Automation["scripts"];
 
-interface Run {
-  readonly path: string;
-  readonly before: string;
-  readonly words: Names;
-}
-
-const OWN_SCRIPT = /\b(?<path>tools\/[\w./-]+\.(?:ts|sh))\b["']?(?<words>[^\n;&|]*)/gu;
-const IMPORTED = /\bfrom "(?<path>\.{1,2}\/[^"]+\.ts)"/gu;
 const PARSED =
   /\b(?<schema>\w+)(?:\s*\.(?:strip|loose|passthrough)\(\))?\s*\.(?:safeP|p)arse\(process\.env\)/gu;
 const PARSED_IN_PLACE = /\)\s*\.(?:safeP|p)arse\(process\.env\)/gu;
@@ -26,7 +18,7 @@ const OPTIONAL =
   /\.(?:catch|default|nullish|optional|prefault)\(|\bz\.undefined\(|=== "" \? \w+ :/u;
 const READ = String.raw`process\.env(?:\.(?<name>[A-Z][A-Z0-9_]+)|\[(?<key>"?\w+"?)\])`;
 const READ_AND_PARSED = new RegExp(
-  String.raw`(?<!optional\(\)|nullish\(\))\.parse\(${READ}\)`,
+  String.raw`(?<!(?:optional|nullish)\(\)|(?:catch|default|prefault)\([^()\n]*\))\.parse\(${READ}\)`,
   "gu",
 );
 const READ_OR_THROWN = new RegExp(
@@ -46,7 +38,10 @@ const EXPANDED = /\$\{(?<name>[A-Z][A-Z0-9_]+):?\?/gu;
 const TESTED_IN_SHELL =
   /(?:\[\[?|\btest) (?:-z|! -n) "?\$\{?(?<name>[A-Z][A-Z0-9_]+)(?::?-)?\}?"?(?: \]\]?)?(?: && |; then\s*)(?:\{\s*)?(?:[^\n]*\n\s*)?(?:exit|die|fail)|(?:\[\[?|\btest) -n "?\$\{?(?<other>[A-Z][A-Z0-9_]+)(?::?-)?\}?"?(?: \]\]?)? \|\| (?:\{[^}]*)?(?:exit|die|fail)/gu;
 const COMMANDS = /\bconst [A-Z_]*COMMANDS = \[(?<words>[^\]]*)\] as const;/u;
-const SET_BY_RUNNER = /^(?:GITHUB_|RUNNER_)|^(?:CI|HOME|PATH|SHELL|TMPDIR|USER)$/u;
+const EXPANDED_PLAINLY =
+  /\$(?:(?<name>[A-Z][A-Z0-9_]+)|\{(?<other>[A-Z][A-Z0-9_]+)(?:\}|[%#/[]))/gu;
+const SET_BY_RUNNER =
+  /^(?:ACTIONS_|BASH|GITHUB_|RUNNER_)|^(?:CI|DEVENV_ROOT|EUID|FUNCNAME|HOME|HOSTNAME|LINENO|OPTARG|OPTIND|OSTYPE|PATH|PIPESTATUS|PWD|RANDOM|SECONDS|SHELL|TMPDIR|UID|USER)$/u;
 const SAID = /(?:echo|printf|cat)\b[^\n]*?["' ](?<name>[A-Z][A-Z0-9_]*)(?:=|<<)/gu;
 const HERE_LINE = /^\s*(?<name>[A-Z][A-Z0-9_]*)(?:=|<<)/gmu;
 const TO_LATER_STEPS = "GITHUB_ENV";
@@ -126,57 +121,63 @@ function codeNeeds(text: string, modules: Names): ReadonlyArray<Need> {
   ];
 }
 
+const withoutQuoted = (text: string): string =>
+  text
+    .replaceAll(/^\s*#[^\n]*/gmu, "")
+    .replaceAll(/"(?:\\.|[^"\\])*"|'[^']*'/gu, (quoted) =>
+      quoted.startsWith("'") ? "''" : quoted,
+    );
+
 function shellNeeds(text: string): ReadonlyArray<Need> {
-  const isOwn = (name: string): boolean =>
-    new RegExp(String.raw`^\s*(?:(?:export|local|readonly) )?${name}=`, "mu").test(text);
+  const isSet = (name: string): boolean =>
+    new RegExp(
+      String.raw`(?:^|[\s;({"])${name}\+?=|\bread\b[^\n]*\b${name}\b|\bfor ${name}\b|\$\{${name}:?=`,
+      "mu",
+    ).test(text);
+  const isOptional = (name: string): boolean =>
+    new RegExp(String.raw`\$\{${name}:?[-+]`, "u").test(text);
+  const required = [EXPANDED, TESTED_IN_SHELL].flatMap((pattern) => groupsOf(text, pattern));
+  const plain = groupsOf(withoutQuoted(text), EXPANDED_PLAINLY).filter(
+    ({ name, other }) => !isOptional(name ?? other ?? ""),
+  );
+  const names = new Set([...required, ...plain].map(({ name, other }) => name ?? other ?? ""));
 
-  return [EXPANDED, TESTED_IN_SHELL]
-    .flatMap((pattern) => groupsOf(text, pattern))
-    .flatMap(({ name, other }) => {
-      const asked = name ?? other ?? "";
+  return [...names].flatMap((name) => (isSet(name) ? [] : [[[name]]]));
+}
 
-      return isOwn(asked) ? [] : [[[asked]]];
+function needsOf(scripts: Scripts, { path, words }: Program, depth = 2): ReadonlyArray<Need> {
+  const text = scripts.get(path) ?? "";
+
+  if (path.endsWith(".sh")) {
+    const called = programsIn(scripts, text).flatMap((program) => {
+      const given = new Set(exportedBefore(program));
+
+      return depth === 0
+        ? []
+        : needsOf(scripts, program, depth - 1).map((need) =>
+            need.map((names) => names.filter((name) => !given.has(name))),
+          );
     });
-}
 
-function modulesFrom(scripts: Scripts, entry: string): Names {
-  const paths = new Set([entry]);
-
-  for (const path of paths) {
-    for (const { path: from = "" } of groupsOf(scripts.get(path) ?? "", IMPORTED)) {
-      const imported = posix.join(posix.dirname(path), from);
-
-      if (scripts.has(imported)) paths.add(imported);
-    }
+    return [...shellNeeds(text), ...called];
   }
-
-  return [...paths].map((path) => scripts.get(path) ?? "");
-}
-
-function needsOf(scripts: Scripts, { path, words }: Run): ReadonlyArray<Need> {
-  if (path.endsWith(".sh")) return shellNeeds(scripts.get(path) ?? "");
 
   const modules = modulesFrom(scripts, path);
 
-  return modules.flatMap((text) => {
-    const commands = COMMANDS.exec(text)?.groups?.["words"];
+  return modules.flatMap((module) => {
+    const commands = COMMANDS.exec(module)?.groups?.["words"];
+    const asked = words.find((word) => /^[\w$]/u.test(word));
     const isAsked =
       commands === undefined ||
-      words.some((word) => word.includes("$") || commands.includes(`"${word}"`)) ||
-      words.length === 0;
+      asked === undefined ||
+      asked.startsWith("$") ||
+      commands.includes(`"${asked}"`);
 
-    return isAsked ? codeNeeds(text, modules) : [];
+    return isAsked ? codeNeeds(module, modules) : [];
   });
 }
 
-const runsIn = (text: string): ReadonlyArray<Run> =>
-  Array.from(text.matchAll(OWN_SCRIPT), ({ index, groups }) => ({
-    path: groups?.["path"] ?? "",
-    before: text.slice(0, index),
-    words: (groups?.["words"] ?? "").split(/\s+/u).filter((word) => /^\w/u.test(word)),
-  }));
-
-function exportedBefore({ before }: Run): Names {
+function exportedBefore({ before }: Program): Names {
   const line = before.slice(before.lastIndexOf("\n") + 1);
 
   return [
@@ -185,26 +186,12 @@ function exportedBefore({ before }: Run): Names {
   ].map(({ name = "" }) => name);
 }
 
-function leftForLater(automation: Automation, step: Step): Names {
-  const folder = step.uses.replace(/^\.\//u, "");
-  const action = automation.actions.find(({ path }) => posix.dirname(path) === folder);
-  const inside = action?.runs.steps.flatMap((each) => leftForLater(automation, each)) ?? [];
+function leftForLater({ scripts }: Automation, { run }: Step): Names {
+  const texts = programsIn(scripts, run).map(({ path }) => scripts.get(path) ?? "");
 
-  if (!step.run.includes(TO_LATER_STEPS)) {
-    const written = runsIn(step.run)
-      .map(({ path }) => automation.scripts.get(path) ?? "")
-      .filter((text) => text.includes(TO_LATER_STEPS));
-
-    return [...inside, ...written.flatMap((text) => writtenNames(text))];
-  }
-
-  const piped = runsIn(step.run).map(({ path }) => automation.scripts.get(path) ?? "");
-
-  return [
-    ...inside,
-    ...writtenNames(step.run),
-    ...piped.flatMap((text) => text.match(/\b[A-Z][A-Z0-9_]+\b/gu) ?? []),
-  ];
+  return run.includes(TO_LATER_STEPS)
+    ? [...writtenNames(run), ...texts.flatMap((text) => text.match(/\b[A-Z][A-Z0-9_]+\b/gu) ?? [])]
+    : texts.filter((text) => text.includes(TO_LATER_STEPS)).flatMap((text) => writtenNames(text));
 }
 
 const writtenNames = (text: string): Names =>
@@ -216,12 +203,15 @@ function missingIn(automation: Automation, placed: PlacedJob): Names {
   const { workflow, job } = placed;
   const lasting = new Set([workflow.env, job.env].flatMap((env) => Object.keys(env)));
 
-  return job.steps.flatMap((step, index) => {
+  return stepsOf(automation, placed).flatMap(({ step, index }) => {
     const missing = new Map<string, string>();
-    const own: Run = { path: "this step", before: "", words: [] };
+    const own: Program = { path: "this step", before: "", words: [] };
     const asked = [
       { run: own, needs: shellNeeds(step.run) },
-      ...runsIn(step.run).map((run) => ({ run, needs: needsOf(automation.scripts, run) })),
+      ...programsIn(automation.scripts, step.run).map((run) => ({
+        run,
+        needs: needsOf(automation.scripts, run),
+      })),
     ];
 
     for (const { run, needs } of asked) {

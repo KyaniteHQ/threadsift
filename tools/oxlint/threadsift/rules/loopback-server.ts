@@ -1,15 +1,19 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
+import { definitionOf } from "../shared/bindings.ts";
 import {
+  bindingOf,
   bodyOf,
   childCall,
   importedCall,
+  isSame,
+  namesIn,
   receiverNode,
   sourceOf,
   valueIn,
 } from "../shared/tool-calls.ts";
-import { calledMethod, someWithin } from "../shared/tree.ts";
+import { calledMethod, enclosing, FUNCTIONS, someWithin } from "../shared/tree.ts";
 
 type Node = ESTree.Node;
 
@@ -19,6 +23,10 @@ const EVERY_ADDRESS = /(?:^|[=\s])(?:0\.0\.0\.0|\[?::\]?)(?::\d+)?$/u;
 const EVERYWHERE: ReadonlySet<unknown> = new Set([true, "0.0.0.0", "::"]);
 const PATHS: ReadonlySet<string> = new Set(["join", "resolve"]);
 const HOST_NAME = /address|bind|host|loopback/iu;
+const TRIES: ReadonlySet<string> = new Set(["TryStatement"]);
+const CONVERTS: ReadonlySet<string> = new Set(["Number", "String"]);
+const PORT_NAME = /^\w*port\b/iu;
+const PORT_FINDERS = /^(?:detect-port|find-free-ports?|get-port(?:-\S+)?|portfinder|portscanner)$/u;
 const EVERY_HOST_BY_DEFAULT = /^(?:--host|http\.server)$/u;
 const PORT = /^\s*\d+\s*$/u;
 const SERVERS: ReadonlySet<string> = new Set(["node:http", "node:https", "node:net"]);
@@ -110,6 +118,119 @@ const spreadsUnknown = (context: Context, node: Node): boolean =>
       context.sourceCode.getText(each.argument) !== "process.env",
   );
 
+function scopeOf(context: Context, name: Node): Node {
+  const { ast } = context.sourceCode;
+
+  if (name.type !== "Identifier") return ast;
+
+  const definition = definitionOf(context, name);
+
+  if (definition === null) return ast;
+
+  return definition.type === "Parameter"
+    ? definition.node
+    : (enclosing(definition.node, FUNCTIONS) ?? ast);
+}
+
+const IN_ORDER: ReadonlySet<string | null> = new Set([
+  "catch",
+  "close",
+  "finally",
+  "listen",
+  "on",
+  "once",
+  "setTimeout",
+  "then",
+]);
+
+function runsInOrder(close: Node, scope: Node): boolean {
+  for (let run = enclosing(close, FUNCTIONS); run !== null; run = enclosing(run, FUNCTIONS)) {
+    if (isSame(run, scope)) return true;
+
+    const { parent } = run;
+    const isCallback =
+      (parent?.type === "NewExpression" && parent.arguments.some((each) => each === run)) ||
+      (parent?.type === "CallExpression" && IN_ORDER.has(calledMethod(parent)));
+
+    if (!isCallback) return false;
+  }
+
+  return scope.type === "Program";
+}
+
+const isPlain = (init: Node): boolean =>
+  !someWithin(
+    init,
+    (inner) =>
+      inner.type === "AwaitExpression" ||
+      (inner.type === "CallExpression" &&
+        !(inner.callee.type === "Identifier" && CONVERTS.has(inner.callee.name))),
+  );
+
+function portsOf(context: Context, server: string, scope: Node): ReadonlySet<string> {
+  const names = new Set<string>();
+  const add = (node: Node): void => {
+    for (const name of namesIn(context, node)) if (name !== server) names.add(name);
+  };
+
+  for (let known = -1; known < names.size;) {
+    known = names.size;
+    someWithin(scope, (inner) => {
+      if (inner.type !== "VariableDeclarator" || inner.init === null) return false;
+
+      const { id, init } = inner;
+      const from = FUNCTIONS.has(init.type) ? new Set<string>() : namesIn(context, init);
+      const isAddress =
+        from.has(server) && someWithin(init, (part) => calledMethod(part) === "address");
+
+      if (isAddress || (isPlain(init) && [...from].some((name) => names.has(name)))) add(id);
+      if (id.type === "ObjectPattern" && namesIn(context, id).has(server)) {
+        for (const property of id.properties) {
+          if (PORT_NAME.test(context.sourceCode.getText(property))) add(property);
+        }
+      }
+
+      return false;
+    });
+  }
+
+  return names;
+}
+
+function handsPortOn(context: Context, close: ESTree.CallExpression): boolean {
+  const server = receiverNode(close);
+  const name = bindingOf(context, server);
+
+  if (server === null || name === null) return false;
+
+  const scope = scopeOf(context, server);
+
+  if (!runsInOrder(close, scope)) return false;
+
+  const ports = portsOf(context, name, scope);
+  const isAddress = (node: Node): boolean =>
+    calledMethod(node) === "address" &&
+    node.type === "CallExpression" &&
+    bindingOf(context, receiverNode(node)) === name;
+  const isPort = (node: Node): boolean =>
+    isAddress(node) || (node.type === "Identifier" && ports.has(bindingOf(context, node) ?? ""));
+  const attempt = enclosing(close, TRIES);
+  const isLast =
+    attempt?.type === "TryStatement" &&
+    attempt.finalizer !== null &&
+    attempt.finalizer.range[0] < close.range[0] &&
+    attempt.finalizer.range[1] >= close.range[1];
+
+  return (
+    someWithin(scope, (inner) => inner.range[0] > close.range[0] && isPort(inner)) ||
+    (isLast &&
+      someWithin(
+        attempt.block,
+        (inner) => inner.type === "ReturnStatement" && someWithin(inner, isPort),
+      ))
+  );
+}
+
 export const loopbackServerRule = defineRule({
   meta: {
     type: "problem",
@@ -118,10 +239,17 @@ export const loopbackServerRule = defineRule({
     },
     messages: {
       open: "Without a loopback host the server listens on every network interface, so anyone on the network reaches it. Name the host 127.0.0.1: HOST for an Instance, the second argument of listen, or hostname for serve.",
+      handed:
+        "Another process can take this port between the close and the start that uses its number. Keep the server open, or start the other program on port 0 and read the port it reports.",
     },
   },
   createOnce(context) {
     return {
+      ImportDeclaration(from) {
+        if (PORT_FINDERS.test(from.source.value)) {
+          context.report({ node: from, messageId: "handed" });
+        }
+      },
       Property(property) {
         const name = property.key.type === "Identifier" ? property.key.name : null;
         const { value } = property;
@@ -159,6 +287,10 @@ export const loopbackServerRule = defineRule({
         }
       },
       CallExpression(call) {
+        if (calledMethod(call) === "close" && handsPortOn(context, call)) {
+          context.report({ node: call, messageId: "handed" });
+        }
+
         const [first, second] = call.arguments;
 
         if (first === undefined) {

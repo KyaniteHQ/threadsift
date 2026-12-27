@@ -19,8 +19,16 @@ import {
   receiverNode,
   receiverOf,
   sourceOf,
+  unwrapped,
 } from "../shared/tool-calls.ts";
-import { calledMethod, enclosing, FUNCTIONS, propertyOf, someWithin } from "../shared/tree.ts";
+import {
+  calledMethod,
+  childrenOf,
+  enclosing,
+  FUNCTIONS,
+  propertyOf,
+  someWithin,
+} from "../shared/tree.ts";
 
 type Node = ESTree.Node;
 type Call = ESTree.CallExpression;
@@ -33,6 +41,10 @@ const EVENTS: ReadonlySet<string> = new Set(["node:events"]);
 const HANDLES_SIGNALS = /\bSIGINT\b/u;
 const CALLS: ReadonlySet<string> = new Set(["CallExpression"]);
 const EXPORTS: ReadonlySet<string> = new Set(["ExportNamedDeclaration"]);
+const RELEASES =
+  /^(?:close|destroy|dispose|end|kill|release|remove|rm|rmdir|stop|terminate|unlink)/iu;
+const SAFE_CALLS =
+  /^(?:Boolean|Number|String|add|addEventListener|addListener|basename|delete|dirname|entries|get|has|includes|join|map|max|min|now|on|once|parse|pipe|push|randomBytes|randomUUID|relative|resolve|set\w*|slice|toString|trim|unref|write)$/u;
 const POLLS: ReadonlySet<string> = new Set(["DoWhileStatement", "WhileStatement"]);
 
 function listensForSignals(context: Context): boolean {
@@ -233,6 +245,81 @@ function callersHear(context: Context, maker: Node): boolean {
   return made > 0 && made === heard;
 }
 
+function namesReleased(context: Context, scope: Node): ReadonlySet<string> {
+  const names = new Set<string>();
+
+  someWithin(scope, (inner) => {
+    if (inner.type !== "CallExpression") return false;
+
+    const called = inner.callee.type === "Identifier" ? inner.callee.name : calledMethod(inner);
+
+    if (called === null || !RELEASES.test(called)) return false;
+
+    for (const node of [receiverNode(inner), ...inner.arguments]) {
+      const name = bindingOf(context, node);
+
+      if (name !== null) names.add(name);
+    }
+
+    return false;
+  });
+
+  return names;
+}
+
+const canFail = (node: Node): boolean => {
+  if (FUNCTIONS.has(node.type)) return false;
+  if (node.type === "ThrowStatement") return true;
+  if (node.type === "CallExpression") {
+    const called = node.callee.type === "Identifier" ? node.callee.name : calledMethod(node);
+
+    if (called === null || !SAFE_CALLS.test(called)) return true;
+  }
+
+  return childrenOf(node).some((child) => canFail(child));
+};
+
+function madeIn(
+  context: Context,
+  statement: Node,
+  isMaker: (called: string | null) => boolean,
+): ReadonlyArray<string> {
+  if (statement.type !== "VariableDeclaration") return [];
+
+  return statement.declarations.flatMap(({ id, init }) => {
+    const made = init === null ? null : unwrapped(init);
+    const name = bindingOf(context, id);
+
+    if (name === null || made === null) return [];
+    if (made.type === "NewExpression") return isMaker(null) ? [name] : [];
+    if (made.type !== "CallExpression") return [];
+
+    const called = made.callee.type === "Identifier" ? made.callee.name : calledMethod(made);
+
+    return called !== "own" && isMaker(called) ? [name] : [];
+  });
+}
+
+function leftBySetUp(context: Context, statements: ReadonlyArray<Node>): ReadonlyArray<Node> {
+  return statements.flatMap((statement, at) => {
+    const everything = madeIn(context, statement, () => true);
+
+    if (everything.length === 0) return [];
+
+    const folders = madeIn(context, statement, (called) => FOLDER_MAKERS.has(called ?? ""));
+    const later = statements.slice(at + 1);
+    const end = later.findIndex((next) => {
+      const cleanup = next.type === "TryStatement" ? next.finalizer : null;
+      const names = cleanup === null ? folders : everything;
+      const scope = next.type === "ExpressionStatement" ? unwrapped(next.expression) : cleanup;
+
+      return scope !== null && names.some((name) => namesReleased(context, scope).has(name));
+    });
+
+    return end > 0 && later.slice(0, end).some((between) => canFail(between)) ? [statement] : [];
+  });
+}
+
 function killedBefore(context: Context, wait: ESTree.AwaitExpression): boolean {
   const statement = wait.parent;
   const block = statement.parent;
@@ -258,12 +345,22 @@ export const toolCleanupRule = defineRule({
         "Ctrl-C and SIGTERM skip finally, so they leave this behind. Do the work in inScratch (tools/sample-instance/scratch.ts), or hand it to held.own, which release it on a signal too.",
       unheard:
         'A program that cannot start sends only an error event. With no listener the event ends the tool at once, before any cleanup. Await once(child, "spawn"), or listen for "error" on this child in the function that starts it.',
+      setUp:
+        "A failure between this line and the cleanup leaves this behind, because nothing releases it yet. Start the try on the next line and do the set-up inside it, or make it with inScratch (tools/sample-instance/scratch.ts).",
       settled:
         "A fixed pause does not prove that the process has ended, so the cleanup can run under it. Await its exit event, with SIGKILL from a timer.",
     },
   },
   createOnce(context) {
+    const checkSetUp = ({ body }: ESTree.BlockStatement | ESTree.Program): void => {
+      for (const made of leftBySetUp(context, body)) {
+        context.report({ node: made, messageId: "setUp" });
+      }
+    };
+
     return {
+      BlockStatement: checkSetUp,
+      Program: checkSetUp,
       CallExpression(call) {
         if (
           makesFolder(context, call) &&

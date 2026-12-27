@@ -24,6 +24,7 @@ import { modalAwareKeysRule } from "./rules/modal-aware-keys.ts";
 import { moduleSuspenseRule } from "./rules/module-suspense.ts";
 import { nativeRefusalRule } from "./rules/native-refusal.ts";
 import { loopbackServerRule } from "./rules/loopback-server.ts";
+import { nativeRefusalRule } from "./rules/native-refusal.ts";
 import { noAwaitBeforeRethrowRule } from "./rules/no-await-before-rethrow.ts";
 import { noClockInRenderRule } from "./rules/no-clock-in-render.ts";
 import { noCommentsRule } from "./rules/no-comments.ts";

@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, globSync, readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 
 import { parse } from "yaml";
 import { z } from "zod";
 
 import lintConfig from "../oxlint.config.ts";
-import { commandProblems } from "./command-rules.ts";
+import { commandProblems, isShell } from "./command-rules.ts";
 import { buildContextProblems, devenvProblems, typeScopeProblems } from "./setup-rules.ts";
 import { automationOf } from "./workflow-files.ts";
 import type { Source } from "./workflow-files.ts";
@@ -14,6 +14,7 @@ import { workflowProblems } from "./workflow-rules.ts";
 const root = new URL("../", import.meta.url);
 
 const LIST_MS = 30_000;
+const QUIET = { throwIfNoEntry: false } as const;
 
 const ProjectSchema = z.object({
   extends: z.string().optional(),
@@ -26,59 +27,62 @@ const ManifestSchema = z.object({
 
 const textOf = (path: string): string => readFileSync(new URL(path, root), "utf8");
 
-const unmatched: Array<string> = [];
+const listed = execFileSync(
+  "git",
+  ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+  { cwd: root, encoding: "utf8", timeout: LIST_MS },
+).split("\0");
+const tracked = new Set(
+  listed.filter((path) => path !== "" && statSync(new URL(path, root), QUIET)?.isFile() === true),
+);
+const copied = [...tracked].flatMap((path) =>
+  path.endsWith("/UPSTREAM.md") ? [path.slice(0, -"UPSTREAM.md".length)] : [],
+);
+const own = [...tracked]
+  .filter((path) => !copied.some((folder) => path.startsWith(folder)))
+  .toSorted();
+const named = (name: string): ReadonlyArray<string> =>
+  own.filter((path) => path === name || path.endsWith(`/${name}`));
+const problems: Array<string> = [];
 
-const filesOf = (pattern: string): ReadonlyArray<string> => {
-  const paths = globSync(pattern, { cwd: root });
+const sourcesOf = (kind: string, paths: RegExp): ReadonlyArray<Source> => {
+  const found = own.flatMap((path) => (paths.test(path) ? [{ path, text: textOf(path) }] : []));
 
-  if (paths.length === 0) unmatched.push(pattern);
+  if (found.length === 0) {
+    problems.push(
+      `No tracked file is a ${kind}, so nothing checks one; correct tools/check-automation.ts`,
+    );
+  }
 
-  return paths;
+  return found;
 };
 
-const sourcesOf = (...patterns: ReadonlyArray<string>): ReadonlyArray<Source> =>
-  patterns
-    .flatMap((pattern) => filesOf(pattern))
-    .filter((path, index, paths) => paths.indexOf(path) === index)
-    .filter((path) => statSync(new URL(path, root)).isFile())
-    .toSorted()
-    .map((path) => ({ path, text: textOf(path) }));
-
-const tracked = new Set(
-  execFileSync("git", ["ls-files", "-z"], {
-    cwd: root,
-    encoding: "utf8",
-    timeout: LIST_MS,
-  })
-    .split("\0")
-    .filter((path) => path !== "" && existsSync(new URL(path, root))),
-);
-const named = (name: string): ReadonlyArray<string> =>
-  [...tracked].filter((path) => path === name || path.endsWith(`/${name}`));
-
 const workflows = sourcesOf(
-  ".github/workflows/*.{yml,yaml}",
-  ".github/actions/**/action.{yml,yaml}",
+  "workflow or an action",
+  /^\.github\/(?:workflows\/[^/]+|actions\/.+\/action)\.ya?ml$/u,
 );
-const scripts = sourcesOf("tools/**/*.{js,mjs,sh,ts}", "tools/git-hooks/*");
+const scripts = [
+  ...sourcesOf(
+    "tool",
+    /^(?:bot|smoke|tools)\/.+\.[cm]?[jt]s$|^(?:extension\/)?[\w.-]+\.config\.ts$/u,
+  ),
+  ...sourcesOf("shell script", /\.sh$|(?:^|\/)[\w-]+$/u).filter((source) => isShell(source)),
+  ...sourcesOf("package or environment", /(?:^|\/)package\.json$|^devenv\.nix$/u),
+];
 const others = sourcesOf(
-  ".agents/*",
-  ".claude/hooks/*.sh",
-  "{*.config.ts,wrangler*.{json,jsonc}}",
-  "Containerfile",
-  "devenv.nix",
-  "{,extension/}package.json",
-);
+  "container or Worker config",
+  /(?:^|\/)(?:(?:Container|Docker)file|wrangler[\w.-]*\.(?:jsonc?|toml)|cloudflare\.config\.\w+)$/u,
+).filter(({ path }) => scripts.every((script) => script.path !== path));
 const automation = automationOf(workflows, new Map(scripts.map(({ path, text }) => [path, text])));
-const problems = [
+problems.push(
   ...workflowProblems(automation),
   ...commandProblems([...workflows, ...scripts, ...others]),
   ...devenvProblems(textOf("devenv.nix")),
   ...buildContextProblems(
     textOf("Containerfile"),
     named(".gitignore").map((path) => ({ path, text: textOf(path) })),
-    sourcesOf(".dockerignore")
-      .map(({ text }) => text)
+    named(".dockerignore")
+      .map((path) => textOf(path))
       .join(""),
   ),
   ...typeScopeProblems({
@@ -93,13 +97,7 @@ const problems = [
       ),
     ),
   }),
-];
-
-for (const pattern of unmatched) {
-  problems.push(
-    `${pattern} matches no file, so nothing checks what it named; correct the pattern in tools/check-automation.ts`,
-  );
-}
+);
 
 if (problems.length > 0) {
   process.stderr.write(`${problems.join("\n")}\n`);

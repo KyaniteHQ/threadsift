@@ -24,9 +24,24 @@ function workflow(jobs: string, head = "on: workflow_dispatch"): ReadonlyArray<s
     automationOf(
       [
         { path: ".github/actions/setup/action.yml", text: CACHING_ACTION },
-        { path: ".github/workflows/w.yml", text: `${head}\npermissions: {}\njobs:\n${jobs}` },
+        {
+          path: ".github/workflows/w.yml",
+          text: `${head}\n${head.includes("permissions:") ? "" : "permissions: {}"}\njobs:\n${jobs}`,
+        },
       ],
       new Map([
+        ["package.json", '{ "scripts": { "scan": "node tools/read.ts" } }'],
+        ["playwright.config.ts", 'const key = z.enum(["a"]).parse(process.env["SCAN_KEY"]);'],
+        ["tools/plain.sh", 'set -u\nsend "$SCAN_KEY"'],
+        ["tools/outer.sh", "tools/plain.sh now"],
+        ["tools/whole.sh", 'SCAN_KEY=1\nsend "$SCAN_KEY" "${SCAN_NOTE:-none}" \'$SCAN_OTHER\''],
+        ["tools/digest.sh", 'skopeo inspect "docker://$1"'],
+        ["tools/push.sh", 'podman push "a.example/own:$1"'],
+        [
+          "tools/safe.sh",
+          '[[ -z $(tools/digest.sh "a.example/own:$1") ]]\npodman push "a.example/own:$1"',
+        ],
+        ["tools/out.ts", 'call("gh", ["release", "create", tag]);'],
         ["tools/scan.sh", 'echo "${SCAN_KEY:?}"'],
         ["tools/keys.ts", "print(SCAN_KEY)"],
         ["tools/ask.sh", 'if [[ -z "${SCAN_KEY:-}" ]]; then\n  exit 1\nfi'],
@@ -51,7 +66,9 @@ const steps = (...each: ReadonlyArray<string>): string =>
 const job = (body: string, name = "one"): string =>
   `  ${name}:\n    timeout-minutes: 5\n    permissions: {}\n${body.replaceAll(/^/gmu, "    ")}\n`;
 
+const CHECKOUT = "  - uses: actions/checkout@v7\n    with:\n      persist-credentials: false";
 const PUSH = "on: push";
+const READS = "on: workflow_dispatch\npermissions:\n  contents: read";
 const TAGS = 'on:\n  push:\n    tags: ["v*"]';
 const BOTH = "on: [push, pull_request]";
 const SECRET = "env:\n  KEY: ${{ secrets.STORE_KEY }}\n";
@@ -104,6 +121,7 @@ describe("the workflow rules", () => {
       /inherits one/u,
       "  one:\n    timeout-minutes: 1\n    steps:\n      - run: echo ok",
       "  one:\n    timeout-minutes: 1\n    steps:\n      - run: gh release list",
+      READS,
     ],
     [
       /reads a secret and also runs for a pull request/u,
@@ -113,7 +131,7 @@ describe("the workflow rules", () => {
     ],
     [
       /restores the cache of ~\/\.cache\/tool/u,
-      job("permissions2: 0\nsteps:\n  - uses: ./.github/actions/setup").replace(
+      job("steps:\n  - uses: ./.github/actions/setup\n  - run: gh issue list").replace(
         "permissions: {}",
         "permissions:\n      issues: write",
       ),
@@ -147,8 +165,10 @@ describe("the workflow rules", () => {
     ],
     [
       /runs podman push without looking up/u,
-      job('steps:\n  - run: podman push "$IMAGE:1.2.3"'),
-      job('steps:\n  - run: skopeo inspect "$IMAGE:1.2.3" || podman push "$IMAGE:1.2.3"'),
+      job('steps:\n  - run: podman push "a.example/own:1.2.3"'),
+      job(
+        'steps:\n  - run: skopeo inspect "docker://a.example/own:1.2.3" || podman push "a.example/own:1.2.3"',
+      ),
     ],
     [
       /runs the live check/u,
@@ -209,7 +229,11 @@ describe("the workflow rules", () => {
       job(`${SECRET}steps:\n  - run: upload`),
       TAGS,
     ],
-    [/runs the live check/u, job("steps:\n  - run: playwright test --project live"), PUSH],
+    [
+      /runs the live check/u,
+      job("steps:\n  - run: SCAN_KEY=a playwright test --project live"),
+      PUSH,
+    ],
     [
       /opens a pull request with the workflow token/u,
       job(
@@ -222,7 +246,10 @@ describe("the workflow rules", () => {
         "steps:\n  - uses: docker/build-push-action@v7\n    with:\n      push: true\n      tags: a/b:1",
       ),
     ],
-    [/without looking up/u, job('steps:\n  - run: docker buildx build --push --tag "$IMAGE:1" .')],
+    [
+      /without looking up/u,
+      job('steps:\n  - run: docker buildx build --push --tag "a.example/own:1" .'),
+    ],
     [
       /runs gh release create without looking up/u,
       steps("run: skopeo inspect docker://a.example/base:1", "run: gh release create v1"),
@@ -259,6 +286,54 @@ describe("the workflow rules", () => {
     [
       /needs SCAN_KEY/u,
       steps('run: |\n  SCAN_KEY=1\n  echo "OTHER=1" >> "$GITHUB_ENV"', "run: tools/scan.sh"),
+    ],
+    [/plain\.sh, which needs SCAN_KEY/u, steps("run: tools/plain.sh")],
+    [/outer\.sh, which needs SCAN_KEY/u, steps("run: tools/outer.sh")],
+    [/read\.ts, which needs SCAN_KEY/u, steps("run: pnpm run scan")],
+    [
+      /playwright\.config\.ts, which needs SCAN_KEY/u,
+      steps("run: pnpm exec playwright test --grep @smoke"),
+    ],
+    [/this step, which needs SCAN_KEY/u, steps('run: send "$SCAN_KEY"')],
+    [/without looking up/u, steps('run: tools/push.sh "$GITHUB_REF_NAME"')],
+    [/runs gh release create without looking up/u, steps("run: node tools/out.ts")],
+    [
+      /runs skopeo copy without looking up/u,
+      steps(
+        "run: tools/digest.sh a.example/own:nightly-1",
+        'run: skopeo copy docker://a.example/own:main "docker://a.example/own:$(date -u +%F)"',
+      ),
+    ],
+    [
+      /asks for one; declare permissions: \{\}/u,
+      job("steps:\n  - run: date").replace("permissions: {}", "permissions:\n      issues: write"),
+    ],
+    [
+      /holds a token that can write, and no step/u,
+      job(`steps:\n${CHECKOUT}\n  - run: tools/whole.sh`).replace("permissions: {}", "env: {}"),
+      "on: workflow_dispatch\npermissions: write-all",
+    ],
+    [
+      /is given GH_TOKEN, which holds the workflow token/u,
+      job("steps:\n  - run: tools/whole.sh\n    env:\n      GH_TOKEN: ${{ github.token }}"),
+    ],
+    [
+      /gives its steps READER, which holds the workflow token/u,
+      job("env:\n  READER: ${{ secrets.GITHUB_TOKEN }}\nsteps:\n  - run: tools/whole.sh"),
+    ],
+    [
+      /leaves the workflow token in \.git\/config/u,
+      job(`steps:\n${CHECKOUT.split("\n", 1).join("")}\n  - run: tools/whole.sh`),
+      READS,
+    ],
+    [
+      /needs two and never reads its result/u,
+      job("steps: []") +
+        job("steps: []", "two") +
+        job(
+          "needs: [one, two]\nif: always()\nsteps:\n  - run: jq -e '.one.result == \"success\"' <<<'${{ toJSON(needs) }}'",
+          "gate",
+        ),
     ],
     [/tools\/ask\.sh, which needs SCAN_KEY/u, steps("run: tools/ask.sh")],
     [/tools\/read\.ts, which needs SCAN_KEY/u, steps("run: node tools/read.ts")],
@@ -309,6 +384,27 @@ describe("the workflow rules", () => {
     [
       "a variable that an earlier step leaves",
       steps('run: echo "SCAN_KEY=1" >> "$GITHUB_ENV"', "run: tools/scan.sh"),
+    ],
+    ["a script that sets its variables", steps("run: tools/whole.sh")],
+    [
+      "a config that gets its variable",
+      steps("run: pnpm exec playwright test\nenv:\n  SCAN_KEY: a"),
+    ],
+    ["a script that looks up the tag it pushes", steps("run: tools/safe.sh 1.2.3")],
+    ["a tag that moves with every push", steps("run: podman push a.example/own:edge")],
+    ["a workflow without a token", "  one:\n    timeout-minutes: 1\n    steps:\n      - run: date"],
+    [
+      "a token that the step hands to curl",
+      steps(
+        'run: |\n  curl -H "Authorization: Bearer $READER" https://api.x.example\nenv:\n  READER: ${{ github.token }}',
+      ),
+    ],
+    [
+      "a checkout that pushes",
+      job(
+        'steps:\n  - uses: actions/checkout@v7\n  - run: git push origin "HEAD:refs/heads/archive/$GITHUB_REF_NAME"',
+      ).replace("permissions: {}", "permissions:\n      contents: write"),
+      TAGS,
     ],
     ["a variable with a fallback", steps("run: node tools/soft.ts")],
     ["a command that reads no variable", steps("run: node tools/store.ts list")],
@@ -384,9 +480,9 @@ describe("the command rules", () => {
     ],
     [
       /another process can take this port/u,
-      "tools/a.ts",
-      "await closed(server.close());\nreturn address.port;",
-      "server.listen(0);\nreturn address.port;",
+      "tools/a.sh",
+      'port=$(python3 -c "s.bind((host, 0)); print(s.getsockname()[1])")',
+      'node server.ts --port 0 --info "$info"',
     ],
     [
       /unreachable remote/u,
@@ -423,6 +519,51 @@ describe("the command rules", () => {
 
   it.each<[RegExp, path: string, bad: string]>([
     [/shares this image name/u, "tools/a.sh", "podman build -t threadsift ."],
+    [/shares this port/u, "tools/a.sh", 'podman run --publish 127.0.0.1:8090:8080 "$image"'],
+    [/unreachable remote/u, ".github/workflows/w.yml", "run: open=$(gh pr list --head x || true)"],
+    [/unreachable remote/u, "tools/a.sh", 'refs=$(git ls-remote origin 2>/dev/null) || refs=""'],
+    [
+      /preview address/u,
+      "bot/relay/wrangler.toml",
+      'name = "relay"\ncompatibility_date = "2026-01-01"',
+    ],
+    [/preview address/u, "tools/a/cloudflare.config.ts", "worker: { previewUrls: isLive }"],
+    [
+      /adds up its pauses/u,
+      "tools/a.sh",
+      "while ((spent < 60)); do\n  probe && exit 0\n  sleep 5\n  spent=$((spent + 5))\ndone",
+    ],
+    [
+      /before the build/u,
+      "package.json",
+      '"build": "cf build",\n"deploy": "cf d1 migrations apply live && cf deploy --force"',
+    ],
+    [
+      /before the build/u,
+      ".github/workflows/w.yml",
+      "jobs:\n  one:\n    steps:\n      - run: cf build\n  two:\n    steps:\n      - run: cf d1 migrations apply live",
+    ],
+    [
+      /before the build/u,
+      "devenv.nix",
+      '    "live:build" = {\n      exec = "cf build";\n    };\n    "live:deploy" = {\n      exec = "cf d1 migrations apply live && cf deploy";\n    };',
+    ],
+    [
+      /always build/u,
+      "tools/a.ts",
+      'if (!existsSync("dist/web")) {\n  run("pnpm", ["run", "build:web"]);\n}',
+    ],
+    [
+      /outside model/u,
+      "tools/a.sh",
+      'at=$(mktemp -d)\ntrap \'rm -r "$at"\' EXIT\ncp -r . "$at"\ncd "$at"\ngrok -p "$prompt"',
+    ],
+    [
+      /outside model/u,
+      "tools/a.sh",
+      'at=$(mktemp -d)\ntrap \'rm -r "$at"\' EXIT\ngit diff > "$at/d"\nclaude -p "Read $at/d"',
+    ],
+    [/pnpm does not read/u, "tools/a.sh", "npm_config_store_dir=$store pnpm install"],
     [/shares this image name/u, "tools/a.ts", 'run("podman", ["run", "--name", "threadsift-db"]);'],
     [/shares this port/u, "devenv.nix", "vite preview --port 4173"],
     [/shares this port/u, "tools/a.sh", "PORT=8787 node server.js"],
@@ -437,16 +578,6 @@ describe("the command rules", () => {
       /shares this port/u,
       "tools/a.ts",
       "const API_PORT = 4100;\nconst lock = await lockRuns(folder);",
-    ],
-    [
-      /another process can take this port/u,
-      "tools/a.ts",
-      "held.own(resource);\nawait closed(server.close());\nreturn address.port;",
-    ],
-    [
-      /another process can take this port/u,
-      "tools/a.ts",
-      'held.own(server, "server", (open) => open.close());\nconst { port } = probe.address();\nprobe.close();\nstart(port);',
     ],
     [/pinned hash/u, "tools/a.sh", "npm pack tool@1\nnpm install --global tool-1.tgz"],
     [/pinned hash/u, "tools/a.sh", "npm install --global ./made/tool-1.tgz"],
@@ -471,16 +602,6 @@ describe("the command rules", () => {
       "curl -fsSL https://x.example/tool -o /usr/bin/tool\nchmod +x /usr/bin/tool",
     ],
     [/pinned hash/u, "tools/a.ts", 'await fetch("https://x.example/releases/download/1/tool");'],
-    [
-      /another process can take this port/u,
-      "tools/a.ts",
-      "const { port } = probe.address();\nawait new Promise((done) => probe.close(done));\nstart(port);",
-    ],
-    [
-      /another process can take this port/u,
-      "tools/a.ts",
-      "const chosen = probe.address().port;\nprobe.close();\nreturn chosen;",
-    ],
     [/is in its conclusion/u, "tools/a.sh", '[ "$status" = "success" ]'],
     [/unreachable remote/u, "tools/a.sh", "gh release view v1 &> /dev/null || create"],
     [/unreachable remote/u, "tools/a.sh", "git \\\n  ls-remote origin main 2>/dev/null"],
@@ -501,7 +622,7 @@ describe("the command rules", () => {
     ],
     [/into a shallow one/u, "tools/a.ts", 'git("fetch", "--depth", "1", "origin", tag);'],
     [/Bash 3\.2/u, "tools/a.sh", "declare -A seen"],
-    [/Bash 3\.2/u, ".agents/setup", "name=${name,,}"],
+    [/Bash 3\.2/u, ".agents/setup", "#!/usr/bin/env bash\nname=${name,,}"],
     [/temporary file/u, "tools/a.sh", 'other=1\nlocal work="$(mktemp)"\ntrap \'rm "$other"\' EXIT'],
     [
       /at most 128 KiB/u,
@@ -520,7 +641,11 @@ describe("the command rules", () => {
     [/shares this image name/u, "tools/a.ts", 'const image = "threadsift-bench";'],
     [/shares this image name/u, "tools/a.sh", "podman volume create threadsift-data"],
     [/shares this port/u, "playwright.config.ts", 'baseURL: "http://127.0.0.1:4173"'],
-    [/another process can take this port/u, "tools/a.ts", 'import getPort from "get-port";'],
+    [
+      /another process can take this port/u,
+      "devenv.nix",
+      'while ss -ltn | grep -q ":$port "; do port=$((port + 1)); done',
+    ],
     [/unreachable remote/u, "tools/a.sh", "curl -fsS https://x.example/v 2>/dev/null || echo none"],
     [/keep the query string/u, "wrangler.jsonc", '"observability": { "enabled": true }'],
     [/bills the owner/u, "tools/a.sh", "cat > w.toml <<E\n[ai]\nE"],
@@ -560,21 +685,37 @@ describe("the command rules allow", () => {
       "tools/a.sh",
       'curl -fsSLo a.tgz https://x.example/a.tgz\n[[ $(sha256sum a.tgz) == "$HASH  a.tgz" ]]\ntar -xf a.tgz',
     ],
+    ["a setting of npm itself", "tools/a.sh", "npm_config_loglevel=error npm pack"],
+    [
+      "a look at what the build wrote",
+      "tools/a.sh",
+      'pnpm run build\n[[ -f dist/a.js ]] || { echo "the build wrote nothing" >&2; exit 1; }\nif [[ ! -f dist/b.js ]]; then\n  echo "the build wrote no b" >&2\n  exit 1\nfi',
+    ],
+    [
+      "an outside model in a scratch folder",
+      "tools/a.sh",
+      'at=$(mktemp -d)\ntrap \'rm -r "$at"\' EXIT\ngit archive HEAD | tar -x -C "$at"\ncodex exec -C "$at" "$prompt"',
+    ],
+    [
+      "an outside model that a tool starts in a scratch folder",
+      "tools/a.ts",
+      'await inScratch("review-", async (at) => {\n  copyTracked(at);\n  spawn("codex", ["exec", prompt], {\n    cwd: at,\n  });\n});',
+    ],
+    [
+      "a remote whose exit code is kept",
+      "tools/a.sh",
+      "git fetch origin main > /dev/null 2>&1 || status=$?",
+    ],
+    [
+      "a migration after the build of its own job",
+      ".github/workflows/w.yml",
+      "jobs:\n  two:\n    steps:\n      - run: cf build\n      - run: cf d1 migrations apply live",
+    ],
     ["an answer kept as data", "tools/a.sh", "curl -fsS https://x.example/health > health.json"],
     [
       "a lock on the port",
       "tools/a.ts",
       "const API_PORT = 4100;\nconst portOf = (slot) => API_PORT + slot;\nconst lock = await lockRuns(each((slot) => portOf(slot)));",
-    ],
-    [
-      "a server that closes at the end",
-      "tools/a.ts",
-      'held.own(server, "server", (open) => open.close());\nreturn address.port;',
-    ],
-    [
-      "a server that its caller closes",
-      "tools/a.ts",
-      "const { port } = server.address();\nreturn { port, stop: () => server.close() };",
     ],
   ])("%s", (_name, path, good) => {
     assert.deepEqual(commandProblems([{ path, text: good }]), []);

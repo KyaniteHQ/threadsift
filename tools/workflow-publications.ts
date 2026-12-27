@@ -1,5 +1,6 @@
-import { atStep, jobsOf } from "./workflow-files.ts";
+import { atStep, jobsOf, stepsOf } from "./workflow-files.ts";
 import type { Automation, PlacedJob, Step } from "./workflow-files.ts";
+import { inlined } from "./workflow-programs.ts";
 
 type Values = ReadonlyMap<string, string>;
 
@@ -19,21 +20,17 @@ const PUSHING_ACTION = /\/(?:build-push-action|push-to-registry)@/u;
 const RELEASING_ACTION = /\/(?:action-gh-release|release-action|create-release)@/u;
 const ASSIGNED =
   /^\s*(?:(?:export|local|readonly) )?(?<name>\w+)(?<more>\+?)=(?<value>\([^\n]*\)|"[^"\n]*"|'[^'\n]*'|[^\s;]+)/gmu;
+const LOOPED = /\bfor (?<name>\w+) in\b/gu;
 const TAGS = /(?:--tag|-t)[ =](?<tag>\S+)/gu;
-const COMES_LATER = /\$\{\{(?:steps|needs|matrix)\./u;
-
-const repositoryOf = (word: string): string =>
-  word
-    .replace(/^(?:docker:\/\/|--\w+=)/u, "")
-    .replace(/@.*$/u, "")
-    .replace(/:(?:\$\{\{[^}]*\}\}|[^/])*$/u, "");
+const WHOLLY_LATER = /^\$\{\{(?:steps|needs|matrix)\.[^}]*\}\}$/u;
+const MOVING_TAG = /:[a-z]+(?:-[a-z]+)*$/iu;
 
 const IMAGE: Kind = {
   publishes:
-    /\bimagetools create\b(?!.*--dry-run)|\bskopeo copy\b(?=[^\n]*docker:\/\/[^\s]+["']?\s*$)|\b(?:podman|docker)(?: manifest)? push\b|\b(?:podman|docker|buildx?)\b[^\n]* --push\b|\bcrane (?:copy|push|tag)\b/gmu,
+    /\bimagetools create\b(?!.*--dry-run)|\bskopeo copy\b(?=[^\n]*docker:\/\/)|\b(?:podman|docker)(?: manifest)? push\b|\b(?:podman|docker|buildx?)\b[^\n]* --push\b|\bcrane (?:copy|push|tag)\b|\boras (?:copy|push|tag)\b/gmu,
   looksUp:
-    /\bimagetools inspect\b|\bskopeo (?:inspect|list-tags)\b|\bmanifest inspect\b|\bcrane (?:digest|ls|manifest)\b|\bimage-digest\.sh\b/gu,
-  nameOf: repositoryOf,
+    /\bimagetools inspect\b|\bskopeo inspect\b|\bmanifest inspect\b|\bcrane (?:digest|manifest)\b|\boras manifest fetch\b/gu,
+  nameOf: (word) => word.replace(/^(?:docker:\/\/|--\w+=)/u, "").replace(/@.*$/u, ""),
 };
 const RELEASE: Kind = {
   publishes: /\bgh release create\b|\bgh release upload\b(?=[^\n]*--clobber)/gu,
@@ -73,24 +70,45 @@ function expanded(text: string, values: Values, rounds = ROUNDS): string {
   return rounds === 0 || next === text ? next : expanded(next, values, rounds - 1);
 }
 
-const commandAt = (text: string, index: number): string =>
-  (text.slice(index).split(/\n|&&|\|\|?|;|\s\d?>|\)"?\s*$/mu, 1)[0] ?? "").replace(
-    /^(?:docker|podman|skopeo|crane|gh|\S*image-digest\.sh)\b/u,
-    "",
-  );
+function wordsAt(text: string, start: number): ReadonlyArray<string> {
+  const words = [""];
+  let quote = "";
+  let depth = 0;
 
-function namesIn(kind: Kind, command: string, values: Values): ReadonlyArray<string> {
-  const whole = expanded(command, values);
-  const tags = Array.from(whole.matchAll(TAGS), ({ groups }) => groups?.["tag"] ?? "");
-  const words = whole
-    .split(/[\s()]+/u)
-    .filter((word) => word !== "" && !word.startsWith("-"))
-    .map((word) => word.replaceAll(/["'{]*(?=\$)|["']/gu, ""));
-  const named = words.filter((word) => /[$/:.\d]/u.test(word));
-  const isCopy = /^\s*(?:copy|push|manifest push)\b/u.test(command);
+  for (const char of text.slice(start)) {
+    const isOpen = quote !== "" || depth > 0;
+
+    if (!isOpen && /[\n;|&)<>]/u.test(char)) break;
+    if (char === quote) quote = "";
+    else if (quote === "" && /["']/u.test(char)) quote = char;
+    else if (!isOpen && /\s/u.test(char)) words.push("");
+    else words.push((words.pop() ?? "") + char);
+
+    if (quote === "" && char === "(") depth += 1;
+    if (quote === "" && char === ")") depth -= 1;
+  }
+
+  return words.filter((word) => word !== "" && !/^\d$/u.test(word));
+}
+
+const withoutQuotes = (word: string): string =>
+  word.replaceAll(/["']|\{(?=\w+\})|(?<=\$\{\w+)\}/gu, "").replaceAll(/\$\{(?=\w)/gu, "$");
+
+function namesIn(
+  kind: Kind,
+  command: ReadonlyArray<string>,
+  values: Values,
+): ReadonlyArray<string> {
+  const words = command.map((word) => expanded(word, values));
+  const tags = Array.from(
+    words.join(" ").matchAll(TAGS),
+    ({ groups }) => groups?.["tag"]?.replace(/\)$/u, "") ?? "",
+  );
+  const named = words.filter((word) => !word.startsWith("-") && /[$/:.\d]/u.test(word));
+  const isCopy = command.some((word) => /^(?:copy|push)$/u.test(word));
   const chosen = tags.length > 0 ? tags : isCopy ? named.slice(-1) : named;
 
-  return chosen.map((word) => kind.nameOf(word.replaceAll(/["']/gu, "")));
+  return chosen.map((word) => kind.nameOf(withoutQuotes(word)));
 }
 
 function actionNames(step: Step, values: Values): ReadonlyArray<string> | null {
@@ -107,39 +125,63 @@ function actionNames(step: Step, values: Values): ReadonlyArray<string> | null {
 
     return expanded(joined(given["tags"]), values)
       .split(/[\s,]+/u)
-      .map((tag) => repositoryOf(tag));
+      .filter((tag) => tag !== "")
+      .map((tag) => IMAGE.nameOf(withoutQuotes(tag)));
   }
 
   return [expanded(joined(given["tag_name"] ?? given["tag"] ?? "$GITHUB_REF_NAME"), values)];
 }
 
-const found = (
-  kind: Kind,
-  names: ReadonlyArray<string>,
-  earlier: ReadonlyArray<LookedUp>,
-): boolean =>
-  earlier.some(
-    (each) =>
-      each.kind === kind &&
-      (names.some((name) => COMES_LATER.test(name)) ||
-        each.names.some((name) => names.includes(name))),
-  );
+const repositoryOf = (name: string): string => name.replace(/:[^/]*$/u, "");
 
-function blindIn(placed: PlacedJob): ReadonlyArray<string> {
+function isFound(
+  { kind, names }: LookedUp,
+  earlier: ReadonlyArray<LookedUp>,
+  looped: ReadonlySet<string>,
+): boolean {
+  const fixed = names.filter((name) => kind !== IMAGE || !MOVING_TAG.test(name));
+
+  return (
+    (names.length > 0 && fixed.length === 0) ||
+    earlier.some(
+      (each) =>
+        each.kind === kind &&
+        fixed.some((name) => {
+          const isLooped = [...looped].some((variable) => name.endsWith(`$${variable}`));
+
+          return (
+            WHOLLY_LATER.test(name) ||
+            each.names.includes(name) ||
+            (isLooped && each.names.some((other) => repositoryOf(other) === repositoryOf(name)))
+          );
+        }),
+    )
+  );
+}
+
+function blindIn(automation: Automation, placed: PlacedJob): ReadonlyArray<string> {
   const { workflow, job } = placed;
   const earlier: Array<LookedUp> = [];
 
-  return job.steps.flatMap((step, index) => {
+  return stepsOf(automation, placed).flatMap(({ step, index }) => {
     const environment = new Map(
       [workflow.env, job.env, step.env].flatMap((env) =>
         Object.entries(env).map(([name, value]) => [name, joined(value)] as const),
       ),
     );
-    const run = joined(step.run);
+    const run = joined(inlined(automation.scripts, step.run));
     const values = assignedIn(run, environment);
+    const looped = new Set(
+      Array.from(run.matchAll(LOOPED), ({ groups }) => groups?.["name"] ?? "").filter(
+        (name) => !values.has(name),
+      ),
+    );
     const pushed = actionNames(step, values);
-    const actionKind = PUSHING_ACTION.test(step.uses) ? IMAGE : RELEASE;
-    const blind = pushed !== null && !found(actionKind, pushed, earlier) ? [step.uses] : [];
+    const kindOfAction = PUSHING_ACTION.test(step.uses) ? IMAGE : RELEASE;
+    const blind =
+      pushed !== null && !isFound({ kind: kindOfAction, names: pushed }, earlier, looped)
+        ? [step.uses]
+        : [];
     const events = KINDS.flatMap((kind) =>
       (["looksUp", "publishes"] as const).flatMap((role) =>
         Array.from(run.matchAll(kind[role]), (match) => ({ kind, match, role })),
@@ -147,18 +189,18 @@ function blindIn(placed: PlacedJob): ReadonlyArray<string> {
     ).toSorted((one, other) => one.match.index - other.match.index);
 
     for (const { kind, match, role } of events) {
-      const names = namesIn(kind, commandAt(run, match.index), values);
+      const names = namesIn(kind, wordsAt(run, match.index), values);
 
       if (role === "looksUp") earlier.push({ kind, names });
-      else if (!found(kind, names, earlier)) blind.push(match[0]);
+      else if (!isFound({ kind, names }, earlier, looped)) blind.push(match[0]);
     }
 
     return blind.map(
       (command) =>
-        `${atStep(placed, index)} runs ${command} without looking up first what the name holds, so a second run replaces what the first one published; ask the registry for the same image, or gh release view for the same tag, before it`,
+        `${atStep(placed, index)} runs ${command} without looking up first what the name holds, so a second run replaces what the first one published; ask the registry for this same tag, or gh release view for the same release, before it`,
     );
   });
 }
 
 export const publicationProblems = (automation: Automation): ReadonlyArray<string> =>
-  jobsOf(automation).flatMap((placed) => blindIn(placed));
+  jobsOf(automation).flatMap((placed) => blindIn(automation, placed));

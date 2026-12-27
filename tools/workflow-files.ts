@@ -151,5 +151,25 @@ export const jobsOf = ({ workflows }: Automation): ReadonlyArray<PlacedJob> =>
     Object.entries(workflow.jobs).map(([name, job]) => ({ workflow, name, job })),
   );
 
+interface PlacedStep {
+  readonly step: Step;
+  readonly index: number;
+}
+
+function opened(automation: Automation, { step, index }: PlacedStep): ReadonlyArray<PlacedStep> {
+  const folder = step.uses.replace(/^\.\//u, "");
+  const action = automation.actions.find(({ path }) => path.startsWith(`${folder}/action.y`));
+
+  return [
+    { step, index },
+    ...(action?.runs.steps ?? []).flatMap((inner) =>
+      opened(automation, { step: { ...inner, env: { ...step.env, ...inner.env } }, index }),
+    ),
+  ];
+}
+
+export const stepsOf = (automation: Automation, { job }: PlacedJob): ReadonlyArray<PlacedStep> =>
+  job.steps.flatMap((step, index) => opened(automation, { step, index }));
+
 export const atStep = ({ workflow, name }: PlacedJob, index: number): string =>
   `${workflow.path}:${String(workflow.lineOf(["jobs", name, "steps", index]))}: job ${name}`;

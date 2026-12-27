@@ -116,9 +116,15 @@ const REFUSED: ReadonlyArray<Probe> = [
       `./${relative(folder, folder.startsWith("web/") ? WEB_CARRIER : EXTENSION_CARRIER)}`,
     ),
   })),
-  ...["./carrier.ts", "~/lib/carrier.ts", "@/lib/carrier.ts"].map((from, at) => ({
+  ...[
+    "./carrier.ts",
+    ...["~", "@", "~~", "@@"].flatMap((root) => [
+      `${root}/lib/carrier.ts`,
+      `${root}/../${SERVER_MODULE}`,
+    ]),
+  ].map((from, at) => ({
     file: join(EXTENSION, `chain-${String(at)}.ts`),
-    label: `server code behind ${from} in ${EXTENSION}`,
+    label: `server code through ${from} in ${EXTENSION}`,
     text: FORMS["export from"](from),
   })),
 ];

@@ -29,6 +29,7 @@ const SPAWN = 'import { spawn } from "node:child_process";\n';
 const SPAWN_SYNC = 'import { execFileSync } from "node:child_process";\n';
 const RACE =
   "const inTime = (work) => Promise.race([work(), new Promise((_done, reject) => { setTimeout(() => reject(late), 5000); })]);";
+const OWN_PAUSE = 'import { pause as rest } from "../src/core/contract/pause.ts";\n';
 const PAUSE = 'import { setTimeout as pause } from "node:timers/promises";\n';
 
 tester.run("tool-deadlines", toolDeadlinesRule, {
@@ -69,12 +70,25 @@ tester.run("tool-deadlines", toolDeadlinesRule, {
       `${SPAWN_SYNC}const options = { cwd: root, timeout: 1000 }; execFileSync("git", ["gc"], options);`,
     ),
     valid("child.kill();"),
+    valid(`${OWN_PAUSE}while (Date.now() < deadline) { await rest(500); }`),
+    valid(
+      "const draw = async () => { const page = await browser.newPage(); await page.evaluate(measure); }; const browser = await chromium.launch(); const late = setTimeout(() => browser.close(), 1000); await draw(); clearTimeout(late);",
+    ),
     valid(
       "const page = await context.newPage(); async function sheet(context: BrowserContext) { await context.newPage(); }",
     ),
   ],
   invalid: [
     invalid("request", "await fetch(url);"),
+    invalid(
+      "counted",
+      `${OWN_PAUSE}let left = LIMIT; do { await probe(); await rest(400); left = left - 400; } while (left > 0);`,
+    ),
+    invalid("endless", `${OWN_PAUSE}while (!(await isUp())) await rest(400);`),
+    invalid(
+      "browser",
+      "const browser = await chromium.launch(); export async function count() { const page = await browser.newPage(); return page.evaluate(measure); } const late = setTimeout(() => browser.close(), 1000); await draw(); clearTimeout(late);",
+    ),
     invalid("request", 'await fetch(url, { method: "DELETE" });'),
     invalid("child", `${SPAWN}spawn("vite", ["build"], { signal });`),
     invalid("stop", 'process.kill(-group, "SIGTERM");'),
@@ -196,10 +210,35 @@ tester.run("tool-cleanup", toolCleanupRule, {
     valid(
       `${SPAWN}const watch = (running) => { running.on("error", fail); }; const child = spawn("vite"); watch(child);`,
     ),
+    valid(
+      'function hashed() { const folder = mkdtempSync("a-"); const path = join(folder, "b"); try { fill(path); } finally { rmSync(folder); } }',
+    ),
+    valid(
+      "const file = await open(path); try { await read(file); } finally { await file.close(); }",
+    ),
+    valid(
+      'const chrome = held.own(await launch(), "Chrome", end); await visit(chrome); await chrome.close();',
+    ),
     valid(`${SPAWN}let child; child = spawn("vite"); child.on("exit", end).on("error", fail);`),
   ],
   invalid: [
     invalid("signal", 'const folder = await mkdtemp("a-");'),
+    invalid(
+      "setUp",
+      'function hashed() { const folder = mkdtempSync("a-"); fill(folder); try { return read(folder); } finally { rmSync(folder); } }',
+    ),
+    invalid(
+      "setUp",
+      'function hashed() { const folder = mkdtempSync("a-"); fill(folder); rmSync(folder); }',
+    ),
+    invalid(
+      "setUp",
+      "const file = await open(path); const { size } = await file.stat(); try { await read(file, size); } finally { await file.close(); }",
+    ),
+    invalid(
+      "setUp",
+      "async function run() { const server = new Preview(); await server.warm(); try { await visit(); } finally { await stopServer(server); } }",
+    ),
     invalid("signal", 'const held = resources(); held.own(mkdtempSync("a-"), "folder", remove);'),
     invalid("signal", `${SPAWN}const child = spawn("vite", { detached: true }); ${HEARD}`),
     invalid("unheard", `${SPAWN}const child = spawn("vite"); child.stdout.pipe(log);`),
@@ -304,6 +343,15 @@ tester.run("tool-answer-text", toolAnswerTextRule, {
 
 tester.run("tool-results", toolResultsRule, {
   valid: [
+    valid(
+      'function seen(tag) { try { return call("gh", ["release", "view", tag]); } catch (error) { if (!isMissing(error)) throw error; return null; } }',
+    ),
+    valid(
+      'function commitOf(name) { try { return git("rev-parse", name); } catch { return null; } }',
+    ),
+    valid(
+      'import { spawnSync } from "node:child_process"; const seen = spawnSync("skopeo", ["inspect", image]); if (seen.status !== 0) throw new Error(String(seen.stderr));',
+    ),
     valid("try { run(); } catch (error) { say(error); process.exitCode = 1; }"),
     valid("try { run(); } catch (error) { if (!known(error)) throw error; process.exit(2); }"),
     valid("function quiet() { try { return read(); } catch { return null; } }"),
@@ -329,6 +377,19 @@ tester.run("tool-results", toolResultsRule, {
     ),
   ],
   invalid: [
+    invalid(
+      "hidden",
+      'function tagged(tag) { try { return git("ls-remote", "origin", tag) !== ""; } catch { return false; } }',
+    ),
+    invalid(
+      "hidden",
+      'function imageOf(tag) { try { return call("skopeo", ["inspect", tag]); } catch (error) { return ""; } }',
+    ),
+    invalid("hidden", 'const open = await run("gh", ["pr", "list"]).catch(() => []);'),
+    invalid(
+      "hidden",
+      'import { spawnSync } from "node:child_process"; const isOut = (tag) => spawnSync("gh", ["release", "view", tag]).status === 0;',
+    ),
     invalid("silent", "for (const line of wrong) process.stderr.write(line);"),
     invalid("silent", "main().catch(console.error);"),
     invalid("silent", "try { run(); } catch (error) { console.log(error); }"),
@@ -380,6 +441,15 @@ tester.run("tool-results", toolResultsRule, {
 
 tester.run("loopback-server", loopbackServerRule, {
   valid: [
+    valid(
+      "const { server, port } = await onFreePort(create); const seen = await ask(port); server.close(); say(seen);",
+    ),
+    valid(
+      "async function run() { const { server, port } = await onFreePort(create); try { await ask(port); } finally { server.close(); } }",
+    ),
+    valid(
+      "async function serve() { const { server, port } = await onFreePort(create); return { stop: () => server.close(), port }; }",
+    ),
     valid('spawn(node, [entry], { env: { PORT: "0", HOST: "127.0.0.1" } });'),
     valid("spawn(node, [entry], { env: { DATA_DIR: folder } });"),
     valid('const read = readEnvironment({ PORT: "0" });'),
@@ -394,6 +464,23 @@ tester.run("loopback-server", loopbackServerRule, {
     valid("const base = { HOST }; spawn(node, [entry], { env: { ...base, PORT: port } });"),
   ],
   invalid: [
+    invalid(
+      "handed",
+      "const { port, server } = await onFreePort(create); await stopped(server.close()); start(port);",
+    ),
+    invalid(
+      "handed",
+      "const probe = open(); const chosen = probe.address().port; const url = `http://localhost:${chosen}`; probe.close(); start(url);",
+    ),
+    invalid(
+      "handed",
+      "const free = () => new Promise((resolve) => { const probe = open(); probe.once('listening', () => { const { port } = probe.address(); probe.close(() => resolve(port)); }); });",
+    ),
+    invalid(
+      "handed",
+      "async function free() { const probe = open(); try { return probe.address().port; } finally { probe.close(); } }",
+    ),
+    invalid("handed", 'import { getPortPromise } from "portfinder";'),
     invalid("open", 'const child = fork(entry, { env: { ...process.env, PORT: "8080" } });'),
     invalid("open", 'const env = { ...process.env, "PORT": port }; spawn(node, [entry], { env });'),
     invalid("open", 'spawn(node, [entry], { env: { PORT: "0", HOST: "0.0.0.0" } });'),

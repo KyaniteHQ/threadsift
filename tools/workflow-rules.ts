@@ -2,6 +2,7 @@ import { environmentProblems } from "./workflow-environment.ts";
 import { atStep, jobsOf } from "./workflow-files.ts";
 import type { Automation, Job, PlacedJob, Step, Workflow } from "./workflow-files.ts";
 import { publicationProblems } from "./workflow-publications.ts";
+import { tokenProblems } from "./workflow-tokens.ts";
 
 type Problems = ReadonlyArray<string>;
 type Rule = (automation: Automation) => Problems;
@@ -12,7 +13,7 @@ const NOT_A_PULL_REQUEST =
 const RUNNER_LIMIT_MINUTES = 360;
 const ONE_PER_RUN = /github\.(?:run_id|sha)\b/u;
 const SHARED_BRANCH =
-  /\bgit push\b(?!.*(?:refs\/tags\/|--tags|--delete|\s"?v?\d[\w.-]*"?\s*$))|\bgh api\b.*\bgit\/refs\/heads\//u;
+  /\bgit push\b(?!.*(?:refs\/tags\/|--tags|--delete|refs\/heads\/\S*(?:REF_NAME|ref_name|TAG|VERSION)\b|\s"?v?\d[\w.-]*"?\s*$))|\bgh api\b.*\bgit\/refs\/heads\//u;
 const OPENS_PULL_REQUEST =
   /\bhub pull-request\b|\bpulls\.create\(|\bgh pr create\b|\bcreate-pull-request\b|\bgh api\b[^\n]*(?:POST|--field|-[fF] )[^\n]*\/pulls\b|\bgh api\b[^\n]*\/pulls\b[^\n]*(?:POST|--field|-[fF] )/u;
 const JUDGES = /\btoJSON\(needs|\bneeds\.[\w*-]+\.result\b/iu;
@@ -57,26 +58,13 @@ const timeouts: Rule = (automation) =>
         `${atJob(placed)} has no timeout-minutes below 360, so a hang holds a runner for six hours`,
     );
 
-const permissions: Rule = (automation) => [
-  ...automation.workflows
+const permissions: Rule = (automation) =>
+  automation.workflows
     .filter((workflow) => workflow.permissions === undefined)
     .map(
       ({ path }) =>
         `${path}:1: the workflow has no permissions block, so its jobs get the default token of the repository`,
-    ),
-  ...jobsOf(automation)
-    .filter(
-      ({ job }) =>
-        job.permissions === undefined &&
-        job.uses === "" &&
-        job.steps.every(({ uses }) => uses === "") &&
-        !/github\.token|GITHUB_TOKEN|\bgh /u.test(textOf(job)),
-    )
-    .map(
-      (placed) =>
-        `${atJob(placed)} uses no token but inherits one from the workflow; declare permissions: {}`,
-    ),
-];
+    );
 
 const dropsRuns = (concurrency: unknown): boolean =>
   concurrency !== undefined && !ONE_PER_RUN.test(groupOf(concurrency)) && !waitsForAll(concurrency);
@@ -234,6 +222,25 @@ function reachable(jobs: Workflow["jobs"], start: string): ReadonlySet<string> {
 const isTolerated = (job: Job): boolean =>
   /^(?:\$\{\{\s*)?true(?:\s*\}\})?$/iu.test(String(job["continue-on-error"]));
 
+const unreadResults: Rule = (automation) =>
+  jobsOf(automation)
+    .filter(({ job }) => /always\(\)|!cancelled\(\)/u.test(job.if))
+    .flatMap((placed) => {
+      const text = JSON.stringify(placed.job.steps);
+      const isRead = (name: string): boolean =>
+        new RegExp(String.raw`(?:\.|\["|\.\\*")${name}\b(?:\\*"\]?)?\.result\b`, "u").test(text);
+      const read = placed.job.needs.filter((name) => isRead(name));
+
+      return read.length === 0
+        ? []
+        : placed.job.needs
+            .filter((name) => !isRead(name))
+            .map(
+              (name) =>
+                `${atJob(placed)} needs ${name} and never reads its result, so a failure of ${name} passes; test needs.${name}.result as well`,
+            );
+    });
+
 const besideTheGate: Rule = (automation) =>
   jobsOf(automation)
     .filter(({ job }) => /always\(\)|!cancelled\(\)/u.test(job.if) && JUDGES.test(textOf(job)))
@@ -299,11 +306,13 @@ const liveTasks: Rule = (automation) =>
 const RULES: ReadonlyArray<Rule> = [
   timeouts,
   permissions,
+  tokenProblems,
   droppedRuns,
   secretsOnPullRequests,
   cachesBesideSecrets,
   heldRuns,
   besideTheGate,
+  unreadResults,
   tagEffects,
   publicationProblems,
   liveTasks,

@@ -46,10 +46,16 @@ const git = (cwd: string, ...args: ReadonlyArray<string>) =>
 describe("the edit hook", () => {
   let folder = "";
 
-  const answerTo = (tool: string, checkout: string, file: string, content = "") => {
+  const answerTo = (
+    tool: string,
+    checkout: string,
+    file: string,
+    content = "",
+    project = "main",
+  ) => {
     const results = commandsAfter(tool).map((command) =>
       spawnSync("bash", ["-c", command], {
-        env: { ...process.env, CLAUDE_PROJECT_DIR: join(folder, "main") },
+        env: { ...process.env, CLAUDE_PROJECT_DIR: join(folder, project) },
         input: JSON.stringify({
           tool_name: tool,
           tool_input: { file_path: join(folder, checkout, file), content },
@@ -68,22 +74,27 @@ describe("the edit hook", () => {
   beforeAll(() => {
     folder = mkdtempSync(join(tmpdir(), "threadsift-edit-hook-"));
 
-    const main = join(folder, "main");
-    const linked = join(folder, "linked");
+    for (const [name, linkedName, withModules] of [
+      ["main", "linked", ["main", "linked"]],
+      ["bare", "bare-linked", ["bare-linked"]],
+    ] as const) {
+      const main = join(folder, name);
+      const linked = join(folder, linkedName);
 
-    mkdirSync(main);
-    git(main, "init", "--quiet");
-    writeFileSync(join(main, ".oxlintrc.json"), '{ "rules": { "no-eval": "error" } }\n');
-    writeFileSync(join(main, "one.ts"), FAULTY);
-    writeFileSync(join(main, "two.ts"), CLEAN);
-    git(main, "add", ".oxlintrc.json", "one.ts", "two.ts");
-    git(main, "commit", "--quiet", "--message", "start");
-    git(main, "worktree", "add", "--quiet", linked);
-    writeFileSync(join(linked, "one.ts"), CLEAN);
-    writeFileSync(join(linked, "two.ts"), FAULTY);
-    cpSync(join(ROOT, ".claude"), join(main, ".claude"), { recursive: true });
-    for (const checkout of [main, linked]) {
-      symlinkSync(join(ROOT, "node_modules"), join(checkout, "node_modules"));
+      mkdirSync(main);
+      git(main, "init", "--quiet");
+      writeFileSync(join(main, ".oxlintrc.json"), '{ "rules": { "no-eval": "error" } }\n');
+      writeFileSync(join(main, "one.ts"), FAULTY);
+      writeFileSync(join(main, "two.ts"), CLEAN);
+      git(main, "add", ".oxlintrc.json", "one.ts", "two.ts");
+      git(main, "commit", "--quiet", "--message", "start");
+      git(main, "worktree", "add", "--quiet", linked);
+      writeFileSync(join(linked, "one.ts"), CLEAN);
+      writeFileSync(join(linked, "two.ts"), FAULTY);
+      cpSync(join(ROOT, ".claude"), join(main, ".claude"), { recursive: true });
+      for (const checkout of withModules) {
+        symlinkSync(join(ROOT, "node_modules"), join(folder, checkout, "node_modules"));
+      }
     }
   });
 
@@ -92,11 +103,12 @@ describe("the edit hook", () => {
   });
 
   it.each([
-    ["Edit", "main", "one.ts", ""],
-    ["Write", "main", "one.ts", "x".repeat(PAST_ARGUMENT_LIMIT)],
-    ["Write", "linked", "two.ts", ""],
-  ])("reports what %s left in the %s checkout, in %s", (tool, checkout, file, content) => {
-    const { statuses, said } = answerTo(tool, checkout, file, content);
+    ["Edit", "main", "one.ts", "", "main"],
+    ["Write", "main", "one.ts", "x".repeat(PAST_ARGUMENT_LIMIT), "main"],
+    ["Write", "linked", "two.ts", "", "main"],
+    ["Edit", "bare-linked", "two.ts", "", "bare"],
+  ])("reports what %s left in the %s checkout, in %s", (tool, checkout, file, content, project) => {
+    const { statuses, said } = answerTo(tool, checkout, file, content, project);
 
     assert.ok(statuses.includes(2), `${String(statuses)} ${said}`);
     assert.match(said, new RegExp(`${file}.*no-eval`, "u"));

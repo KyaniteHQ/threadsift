@@ -14,6 +14,7 @@ import {
   reaches,
   receiverNode,
   receiverOf,
+  runsUnder,
   sourceOf,
   timersOf,
   unwrapped,
@@ -150,7 +151,9 @@ export function endingOf(context: Context, call: Call): Ending {
         bindingOf(context, receiverNode(from)) === holder)
     );
   };
-  const timers = timersOf(context).filter(({ body }) => reaches(context, body, closes));
+  const timers = timersOf(context).filter(
+    ({ start, body }) => runsUnder(context, start, call) && reaches(context, body, closes),
+  );
   const opening = deadlinesOver(context, (passed) =>
     reaches(context, passed, (inner) => isSame(inner, call)),
   );

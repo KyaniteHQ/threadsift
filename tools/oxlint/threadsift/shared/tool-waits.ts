@@ -9,6 +9,7 @@ const CLOCKS: ReadonlySet<string | null> = new Set(["aborted", "throwIfAborted"]
 const EXITS: ReadonlySet<string> = new Set(["BreakStatement", "ReturnStatement", "ThrowStatement"]);
 const TAKES: ReadonlySet<string | null> = new Set(["clear", "delete", "pop", "shift", "splice"]);
 const SIZES: ReadonlySet<string | null> = new Set(["length", "size"]);
+const SUMS: ReadonlySet<string> = new Set(["+", "+=", "-", "-="]);
 const STEPS: ReadonlySet<string> = new Set(["+", "-"]);
 const EQUALS: ReadonlySet<string> = new Set(["!==", "==="]);
 const LEAVES = /^(?:abort|die|exit|fail|reject)/u;
@@ -101,13 +102,13 @@ export function countedIn(context: Context, loop: Loop): Node | null {
   let counted: Node | null = null;
 
   someWithin(loop, (inner) => {
-    if (
-      inner.type !== "AssignmentExpression" ||
-      (inner.operator !== "+=" && inner.operator !== "-=") ||
-      !pausesBy(context, loop, inner.right)
-    ) {
-      return false;
-    }
+    if (inner.type !== "AssignmentExpression") return false;
+
+    const step =
+      inner.operator === "=" && inner.right.type === "BinaryExpression" ? inner.right : inner;
+
+    if (!SUMS.has(step.operator) || !pausesBy(context, loop, step.right)) return false;
+
     counted = inner;
 
     return true;

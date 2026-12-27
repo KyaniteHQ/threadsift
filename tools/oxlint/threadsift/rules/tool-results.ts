@@ -8,10 +8,18 @@ import {
   importedCall,
   initOf,
   isSame,
+  sourceOf,
   unwrapped,
   valueIn,
 } from "../shared/tool-calls.ts";
-import { calledMethod, childrenOf, FUNCTIONS, propertyOf, someWithin } from "../shared/tree.ts";
+import {
+  calledMethod,
+  childrenOf,
+  enclosing,
+  FUNCTIONS,
+  propertyOf,
+  someWithin,
+} from "../shared/tree.ts";
 
 type Node = ESTree.Node;
 type Call = ESTree.CallExpression;
@@ -43,6 +51,10 @@ const UTIL: ReadonlySet<string> = new Set(["node:util"]);
 const EXPRESSION = /Expression(?:Statement)?$/u;
 const PRINTS = /^(?:console\.(?:error|warn)|process\.stderr\.write)$/u;
 const SAYS = /^(?:console\.\w+|process\.std(?:err|out)\.write)$/u;
+
+const REMOTE =
+  /(?:^|\s)(?:gh|skopeo|crane|curl|wget) \S|\bmanifest inspect\b|\bimagetools inspect\b|(?:^|\s)git (?:\S+ )*(?:clone|fetch|ls-remote|pull|push)\b/u;
+const READ_ERRORS: ReadonlySet<string | null> = new Set(["error", "stderr"]);
 
 const isZero = (node: Node | undefined): boolean => node?.type === "Literal" && node.value === 0;
 
@@ -169,6 +181,57 @@ function runsColoured(context: Context, call: Call): boolean {
   );
 }
 
+function wordsOf(context: Context, passed: Node): ReadonlyArray<string> {
+  const value = sourceOf(context, passed);
+
+  if (value.type === "ArrayExpression") {
+    return value.elements.flatMap((each) => (each === null ? [] : wordsOf(context, each)));
+  }
+
+  return value.type === "Literal" && typeof value.value === "string" ? [value.value] : [];
+}
+
+const asksRemote = (context: Context, node: Node): boolean =>
+  someWithin(node, (inner) => {
+    if (inner.type !== "CallExpression") return false;
+
+    const callee = inner.callee.type === "Identifier" ? inner.callee.name : "";
+    const words = inner.arguments.flatMap((each) => wordsOf(context, each));
+
+    return REMOTE.test([callee, ...words].join(" "));
+  });
+
+function hidesError(context: Context, handler: Node, error: Node | null | undefined): boolean {
+  const name = bindingOf(context, error);
+
+  return (
+    !setsResult(context, blockOf(handler), new Set()) &&
+    !someWithin(handler, (inner) => setsResultAt(inner)) &&
+    (error === null ||
+      error === undefined ||
+      (name !== null &&
+        !someWithin(
+          blockOf(handler),
+          (inner) => inner.type === "Identifier" && bindingOf(context, inner) === name,
+        )))
+  );
+}
+
+function dropsStderr(context: Context, call: Call): boolean {
+  const scope = enclosing(call, FUNCTIONS) ?? context.sourceCode.ast;
+
+  return (
+    childCall(context, call) === "spawnSync" &&
+    asksRemote(context, call) &&
+    !call.arguments.some((each) => {
+      const stdio = valueIn(context, each, "stdio");
+
+      return stdio !== null && context.sourceCode.getText(stdio).includes("inherit");
+    }) &&
+    !someWithin(scope, (inner) => READ_ERRORS.has(propertyOf(inner)))
+  );
+}
+
 const blockOf = (node: Node): Node =>
   "body" in node && node.body !== null && typeof node.body === "object" && "type" in node.body
     ? node.body
@@ -184,6 +247,8 @@ export const toolResultsRule = defineRule({
     messages: {
       silent:
         "The tool prints this failure and still exits with 0, so its caller takes it for a success. Set process.exitCode = 1, or throw.",
+      hidden:
+        'A remote that does not answer looks like an answer here, because the error of the call is dropped. Read the error and go on only for the one that means "not there"; throw every other one.',
       coloured:
         "This output is searched with a pattern, and FORCE_COLOR puts colour codes between its words. Pass it through stripVTControlCharacters (node:util) first.",
     },
@@ -262,8 +327,30 @@ export const toolResultsRule = defineRule({
           if (statement.type === "ExpressionStatement") checkRun(statement.expression);
         }
       },
+      CatchClause(handler) {
+        if (
+          handler.parent.type === "TryStatement" &&
+          asksRemote(context, handler.parent.block) &&
+          hidesError(context, handler, handler.param)
+        ) {
+          context.report({ node: handler, messageId: "hidden" });
+        }
+      },
       CallExpression(call) {
         const { ast } = context.sourceCode;
+        const [run] = call.arguments;
+        const handler =
+          calledMethod(call) === "catch" && run !== undefined ? bodyOf(context, run) : null;
+
+        if (
+          dropsStderr(context, call) ||
+          (handler !== null &&
+            "params" in handler &&
+            asksRemote(context, call.callee) &&
+            hidesError(context, handler, handler.params[0]))
+        ) {
+          context.report({ node: call, messageId: "hidden" });
+        }
 
         if (
           runsColoured(context, call) &&
