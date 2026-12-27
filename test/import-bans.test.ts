@@ -21,7 +21,9 @@ const CONTRACT = "src/core/contract";
 const BANS = /^(?:threadsift\(|eslint\(no-restricted-imports\))/u;
 
 const ReportSchema = z.object({
-  diagnostics: z.array(z.object({ code: z.string().default(""), filename: z.string() })),
+  diagnostics: z.array(
+    z.object({ code: z.string().default(""), filename: z.string(), message: z.string() }),
+  ),
 });
 
 const FORMS = {
@@ -90,6 +92,16 @@ const ALLOWED = [WEB, EXTENSION].flatMap((importer) =>
   probes(importer, [join(CONTRACT, firstModule(CONTRACT))], "open"),
 );
 
+const PLAIN: ReadonlyArray<Probe> = [WEB, EXTENSION, FEATURE ?? "src/core/kernel"].map(
+  (folder) => ({
+    file: join(folder, "plain-0-0.ts"),
+    label: `no import in ${folder}`,
+    text: "export const found = 1;",
+  }),
+);
+
+const EVERY_PROBE = [...REFUSED, ...ALLOWED, ...PLAIN];
+
 const isKept = (path: string): boolean =>
   !["node_modules", ".output", "dist"].includes(basename(path));
 
@@ -109,19 +121,31 @@ describe("the import bans of the lint", () => {
     symlinkSync(join(ROOT, "node_modules"), join(copy, "node_modules"));
     symlinkSync(join(ROOT, "extension/node_modules"), join(copy, "extension/node_modules"));
     writeFileSync(join(copy, EXTENSION, "carrier.ts"), 'export { Hono } from "hono";\n');
-    for (const { file, text } of [...REFUSED, ...ALLOWED]) {
+    for (const { file, text } of EVERY_PROBE) {
       writeFileSync(join(copy, file), `${text}\n`);
     }
 
     const { stdout } = spawnSync(
       join(ROOT, "node_modules/.bin/oxlint"),
-      ["--format=json", ...new Set([...REFUSED, ...ALLOWED].map(({ file }) => file))],
+      ["--format=json", ...new Set(EVERY_PROBE.map(({ file }) => file))],
       { cwd: copy, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 60_000 },
     );
 
+    const findings = ReportSchema.parse(JSON.parse(stdout)).diagnostics.map(
+      ({ code, filename, message }) => ({
+        filename,
+        isBan: BANS.test(code),
+        said: `${dirname(filename)} ${message.replaceAll(filename, "")}`,
+      }),
+    );
+    const plain = new Set(PLAIN.map(({ file }) => file));
+    const saidWithoutImport = new Set(
+      findings.flatMap(({ filename, said }) => (plain.has(filename) ? [said] : [])),
+    );
+
     refused = new Set(
-      ReportSchema.parse(JSON.parse(stdout)).diagnostics.flatMap(({ code, filename }) =>
-        BANS.test(code) ? [filename] : [],
+      findings.flatMap(({ filename, isBan, said }) =>
+        isBan && !saidWithoutImport.has(said) ? [filename] : [],
       ),
     );
   }, 90_000);
