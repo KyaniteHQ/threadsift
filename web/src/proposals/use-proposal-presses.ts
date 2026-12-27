@@ -57,11 +57,8 @@ function afterAnswer(proposal: Readonly<Proposal>, answer: Answer): Result | Pro
     case "merge-failed":
     case "unknown":
       return check(proposal, "accept");
-    default: {
-      const exhaustive: never = answer;
-
-      return exhaustive;
-    }
+    default:
+      return answer satisfies never;
   }
 }
 
@@ -75,11 +72,8 @@ async function accept(proposal: Readonly<Proposal>, database: string): Promise<R
       return failed("accept");
     case "answer":
       return afterAnswer(proposal, outcome.answer);
-    default: {
-      const exhaustive: never = outcome;
-
-      return exhaustive;
-    }
+    default:
+      return outcome satisfies never;
   }
 }
 
