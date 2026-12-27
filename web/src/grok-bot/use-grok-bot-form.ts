@@ -122,6 +122,10 @@ export function testUnavailable({ key }: Readonly<GrokBotView>): string | null {
   return key === "none" ? GROK_BOT_TEXT.resultNotConfigured : KEY_STATES[key];
 }
 
+function saveUnavailable({ key }: Readonly<GrokBotView>): string | null {
+  return key === "no-sealing-key" ? KEY_STATES[key] : null;
+}
+
 function useWebhookFields(view: GrokBotView, changed: Changed) {
   const address = useField(view.webhookUrl ?? "");
   const key = useField();
@@ -132,10 +136,10 @@ function useWebhookFields(view: GrokBotView, changed: Changed) {
 }
 
 export function useWebhookSave(view: GrokBotView, changed: Changed) {
-  const webhook = useWebhookFields(view, changed);
+  const { save, ...fields } = useWebhookFields(view, changed);
   const { flow, run } = useActionFlow<"save">(SAVE_FAILED);
-  const unavailable = view.key === "no-sealing-key" ? KEY_STATES["no-sealing-key"] : null;
-  const submit = useAction({ run, action: "save", unavailable, task: webhook.save });
+  const unavailable = saveUnavailable(view);
+  const submit = useAction({ run, action: "save", unavailable, task: save });
 
   const buttons = useMemo<ReadonlyArray<ActionButton<"save">>>(
     () => [
@@ -150,9 +154,7 @@ export function useWebhookSave(view: GrokBotView, changed: Changed) {
   );
 
   return {
-    address: webhook.address,
-    key: webhook.key,
-    keyRequired: webhook.keyRequired,
+    ...fields,
     flow,
     result: outcomeOf(flow),
     busy: flow.kind === "running",
@@ -162,15 +164,15 @@ export function useWebhookSave(view: GrokBotView, changed: Changed) {
 }
 
 export function useGrokBotForm(view: GrokBotView, changed: Changed) {
-  const webhook = useWebhookFields(view, changed);
+  const { save, ...fields } = useWebhookFields(view, changed);
 
   const form = useActionForm({
     check: "test",
     failed: FAILED,
-    tasks: { save: webhook.save, test, remove: useRemove(view, webhook.address, changed) },
+    tasks: { save, test, remove: useRemove(view, fields.address, changed) },
     labels: LABELS,
     unavailable: {
-      save: view.key === "no-sealing-key" ? KEY_STATES["no-sealing-key"] : null,
+      save: saveUnavailable(view),
       test: testUnavailable(view),
       remove: view.configured ? null : GROK_BOT_TEXT.removeNothing,
     },
@@ -178,10 +180,5 @@ export function useGrokBotForm(view: GrokBotView, changed: Changed) {
     checkTip: GROK_BOT_TEXT.testCost,
   });
 
-  return {
-    address: webhook.address,
-    key: webhook.key,
-    keyRequired: webhook.keyRequired,
-    ...form,
-  };
+  return { ...fields, ...form };
 }
