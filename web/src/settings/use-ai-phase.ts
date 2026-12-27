@@ -7,7 +7,6 @@ import type { ConnectNotice } from "../../../src/core/contract/openrouter-contra
 import { noticeAt } from "../base/address.ts";
 import { useRoute } from "../base/navigate-context.ts";
 import { useAfter, useGuard } from "../base/use-form.ts";
-import type { LostAnswer } from "../kit/use-settings-action.ts";
 import { AI_TEXT } from "./ai-text.ts";
 
 export type Outcome =
@@ -27,8 +26,7 @@ const FAILED = {
   verifying: AI_TEXT.verifyFailed,
   waiting: AI_TEXT.verifyFailed,
   connecting: AI_TEXT.connectFailed,
-} as const satisfies Readonly<Record<Exclude<Working, "connecting">, LostAnswer>> &
-  Readonly<Record<"connecting", string>>;
+} as const satisfies Record<Working, string>;
 
 interface FormState {
   readonly phase: Phase;

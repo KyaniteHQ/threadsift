@@ -3,7 +3,6 @@ import { useCallback, useMemo } from "react";
 import { isRestoring } from "../base/unavailable.ts";
 import type { Restoring } from "../base/unavailable.ts";
 import { outcomeOf, useActionFlow } from "../kit/use-settings-action.ts";
-import type { LostAnswer } from "../kit/use-settings-action.ts";
 
 export function useSaveOnPick<Value, View extends object>({
   save,
@@ -12,7 +11,7 @@ export function useSaveOnPick<Value, View extends object>({
 }: Readonly<{
   save: (value: Value) => Promise<View | Restoring>;
   changed: (view: View) => void;
-  texts: Readonly<{ failed: LostAnswer; restoring: string }>;
+  texts: Readonly<{ failed: string; restoring: string }>;
 }>) {
   const { flow, run } = useActionFlow(useMemo(() => ({ save: failed }), [failed]));
 

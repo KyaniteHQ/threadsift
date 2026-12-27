@@ -20,11 +20,6 @@ type ActionEvent<Action extends string> =
 
 export type Task = () => Promise<Outcome | null>;
 
-export type LostAnswer =
-  | `Couldn’t confirm whether ${string}`
-  | `Couldn’t verify ${string}`
-  | `Couldn’t finish ${string} doesn’t know whether ${string}`;
-
 export type Unavailable = string | null;
 
 export type RunAction<Action extends string> = (
@@ -74,7 +69,7 @@ export function outcomeOf<Action extends string>(flow: Readonly<ActionFlow<Actio
 }
 
 export function useActionFlow<Action extends string>(
-  failedTexts: Readonly<Record<Action, LostAnswer>>,
+  failedTexts: Readonly<Record<Action, string>>,
 ) {
   const [flow, send] = useFlow<ActionFlow<Action>, ActionEvent<Action>>(reduceFlow, {
     kind: "idle",
@@ -142,7 +137,7 @@ interface FormSet<Check extends string, Extra extends string> extends Omit<
   ButtonSet<Check>,
   "press"
 > {
-  readonly failed: Readonly<Record<"save" | "remove" | Check | Extra, LostAnswer>>;
+  readonly failed: Readonly<Record<"save" | "remove" | Check | Extra, string>>;
   readonly tasks: Readonly<Record<"save" | "remove" | Check, Task>>;
 }
 
