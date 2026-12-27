@@ -156,16 +156,83 @@ const isTimer = (context: Context, call: Call): boolean =>
   isGlobalCall(context, call, "setTimeout") ||
   importedCall(context, call, new Set(["node:timers"])) === "setTimeout";
 
-export function timerReaches(context: Context, matches: (call: Call) => boolean): boolean {
-  return someWithin(context.sourceCode.ast, (inner) => {
+interface Timer {
+  readonly start: Call;
+  readonly body: Node;
+}
+
+export function timersOf(context: Context, scope: Node = context.sourceCode.ast): Array<Timer> {
+  const timers: Array<Timer> = [];
+
+  someWithin(scope, (inner) => {
     if (inner.type !== "CallExpression" || !isTimer(context, inner)) return false;
 
     const [run] = inner.arguments;
     const body = run === undefined ? null : bodyOf(context, run);
 
-    return body !== null && reaches(context, body, matches);
+    if (body !== null) timers.push({ start: inner, body });
+
+    return false;
   });
+
+  return timers;
 }
+
+export const timerReaches = (context: Context, matches: (call: Call) => boolean): boolean =>
+  timersOf(context).some(({ body }) => reaches(context, body, matches));
+
+export function bindingOf(context: Context, node: Node | null | undefined): string | null {
+  const bare = node === null || node === undefined ? null : unwrapped(node);
+
+  if (bare?.type !== "Identifier") return null;
+
+  const definition = definitionOf(context, bare);
+
+  return definition === null ? bare.name : `${bare.name} ${String(definition.name.range[0])}`;
+}
+
+export function isParameter(context: Context, node: Node | null): boolean {
+  return node?.type === "Identifier" && definitionOf(context, node)?.type === "Parameter";
+}
+
+export function receiverNode(call: Call): Node | null {
+  return call.callee.type === "MemberExpression" ? unwrapped(call.callee.object) : null;
+}
+
+export function holderOf(call: Node): Name | null {
+  const parent = call.parent;
+
+  if (parent === null) return null;
+  if (parent.type === "VariableDeclarator") {
+    return parent.id.type === "Identifier" ? parent.id : null;
+  }
+  if (parent.type === "AssignmentExpression") {
+    return parent.left.type === "Identifier" ? parent.left : null;
+  }
+
+  return parent.type === "AwaitExpression" ||
+    parent.type === "TSAsExpression" ||
+    parent.type === "TSNonNullExpression"
+    ? holderOf(parent)
+    : null;
+}
+
+export function namesIn(context: Context, node: Node): ReadonlySet<string> {
+  const names = new Set<string>();
+
+  someWithin(node, (inner) => {
+    const name = bindingOf(context, inner);
+
+    if (name !== null) names.add(name);
+
+    return false;
+  });
+
+  return names;
+}
+
+export const isSame = (one: Node, other: Node): boolean =>
+  one.type === other.type && one.range[0] === other.range[0] && one.range[1] === other.range[1];
 
 export function receiverOf(call: Call): string | null {
   const { callee } = call;

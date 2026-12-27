@@ -1,8 +1,17 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { bodyOf, childCall, importedCall, unwrapped, valueIn } from "../shared/tool-calls.ts";
-import { calledMethod, propertyOf, someWithin } from "../shared/tree.ts";
+import {
+  bindingOf,
+  bodyOf,
+  childCall,
+  importedCall,
+  initOf,
+  isSame,
+  unwrapped,
+  valueIn,
+} from "../shared/tool-calls.ts";
+import { calledMethod, childrenOf, FUNCTIONS, propertyOf, someWithin } from "../shared/tree.ts";
 
 type Node = ESTree.Node;
 type Call = ESTree.CallExpression;
@@ -24,24 +33,109 @@ const MATCHERS: ReadonlySet<string | null> = new Set([
   "startsWith",
   "test",
 ]);
-const LOOPS: ReadonlySet<string> = new Set(["ForOfStatement", "ForStatement"]);
+const LOOPS: ReadonlySet<string> = new Set([
+  "ForInStatement",
+  "ForOfStatement",
+  "ForStatement",
+  "WhileStatement",
+]);
 const UTIL: ReadonlySet<string> = new Set(["node:util"]);
+const EXPRESSION = /Expression(?:Statement)?$/u;
 const PRINTS = /^(?:console\.(?:error|warn)|process\.stderr\.write)$/u;
 
 const isZero = (node: Node | undefined): boolean => node?.type === "Literal" && node.value === 0;
 
-function setsResult(body: Node): boolean {
-  return someWithin(
-    body,
-    (inner) =>
-      inner.type === "ThrowStatement" ||
-      (inner.type === "AssignmentExpression" &&
-        propertyOf(inner.left) === "exitCode" &&
-        !isZero(inner.right)) ||
-      (inner.type === "CallExpression" &&
-        calledMethod(inner) === "exit" &&
-        !isZero(inner.arguments[0])),
+function setsResultAt(inner: Node): boolean {
+  if (inner.type === "ThrowStatement") return true;
+  if (inner.type === "AssignmentExpression") {
+    return propertyOf(inner.left) === "exitCode" && !isZero(inner.right);
+  }
+
+  return (
+    inner.type === "CallExpression" &&
+    calledMethod(inner) === "exit" &&
+    inner.arguments.length > 0 &&
+    !isZero(inner.arguments[0])
   );
+}
+
+function setsResult(context: Context, node: Node, about: ReadonlySet<string>, depth = 2): boolean {
+  const inside = (inner: Node | null): boolean =>
+    inner !== null && setsResult(context, inner, about, depth);
+
+  if (setsResultAt(node)) return true;
+  if (FUNCTIONS.has(node.type)) return false;
+
+  if (node.type === "IfStatement") {
+    const isAboutThis = [...namesUnder(context, node.test)].some((name) => about.has(name));
+
+    return isAboutThis
+      ? inside(node.consequent) || inside(node.alternate)
+      : inside(node.consequent) && inside(node.alternate);
+  }
+
+  if (node.type === "CallExpression" && depth > 0) {
+    const body = bodyOf(context, node.callee);
+
+    if (
+      body !== null &&
+      "body" in body &&
+      body.body !== null &&
+      "type" in body.body &&
+      setsResult(context, body.body, about, depth - 1)
+    ) {
+      return true;
+    }
+  }
+
+  return childrenOf(node).some((child) => inside(child));
+}
+
+function namesUnder(context: Context, node: Node, depth = 2): ReadonlySet<string> {
+  const names = new Set<string>();
+
+  someWithin(node, (inner) => {
+    if (inner.type !== "Identifier") return false;
+
+    const name = bindingOf(context, inner);
+    const init = depth > 0 ? initOf(context, inner) : null;
+
+    if (name !== null && name.includes(" ")) names.add(name);
+    if (init !== null && !FUNCTIONS.has(init.type)) {
+      for (const each of namesUnder(context, init, depth - 1)) names.add(each);
+    }
+
+    return false;
+  });
+
+  return names;
+}
+
+function conditionOf(node: Node): Node | null {
+  if (node.type === "IfStatement" || node.type === "ForStatement") return node.test;
+
+  return node.type === "ForOfStatement" ? node.right : null;
+}
+
+function reportsFailure(context: Context, said: Node, root: Node): boolean {
+  const about = new Set<string>();
+
+  for (let node = said; ;) {
+    const condition = conditionOf(node);
+
+    if (condition !== null) for (const name of namesUnder(context, condition)) about.add(name);
+    if (EXPRESSION.test(node.type) && setsResult(context, node, about)) return true;
+
+    const parent: Node | null = node.parent;
+    const siblings =
+      parent !== null && "body" in parent && Array.isArray(parent.body) ? parent.body : [];
+
+    if (siblings.some((sibling) => sibling !== node && setsResult(context, sibling, about))) {
+      return true;
+    }
+    if (parent === null || node === root || isSame(node, root)) return false;
+    node = parent;
+  }
 }
 
 function runsColoured(context: Context, call: Call): boolean {
@@ -74,6 +168,11 @@ function runsColoured(context: Context, call: Call): boolean {
   );
 }
 
+const blockOf = (node: Node): Node =>
+  "body" in node && node.body !== null && typeof node.body === "object" && "type" in node.body
+    ? node.body
+    : node;
+
 export const toolResultsRule = defineRule({
   meta: {
     type: "problem",
@@ -89,21 +188,41 @@ export const toolResultsRule = defineRule({
     },
   },
   createOnce(context) {
-    const prints = (node: Node): boolean =>
-      someWithin(
-        node,
-        (inner) =>
-          inner.type === "CallExpression" && PRINTS.test(context.sourceCode.getText(inner.callee)),
-      );
-    const checkTries = (statements: ReadonlyArray<Node>, always: boolean): void => {
-      for (const statement of statements) {
+    const printsIn = (node: Node): ReadonlyArray<Node> => {
+      const found: Array<Node> = [];
+
+      someWithin(node, (inner) => {
+        if (inner !== node && FUNCTIONS.has(inner.type)) return false;
         if (
-          statement.type === "TryStatement" &&
-          statement.handler !== null &&
-          (always || prints(statement.handler)) &&
-          !setsResult(statement.handler)
+          inner.type === "CallExpression" &&
+          PRINTS.test(context.sourceCode.getText(inner.callee))
         ) {
-          context.report({ node: statement.handler, messageId: "silent" });
+          found.push(inner);
+        }
+
+        return false;
+      });
+
+      return found;
+    };
+    const fails = (root: Node): boolean =>
+      printsIn(root).every((said) => reportsFailure(context, said, root));
+    const checkHandler = (handler: Node): void => {
+      const says = printsIn(handler).length > 0;
+
+      if (says ? !fails(handler) : !setsResult(context, blockOf(handler), new Set())) {
+        context.report({ node: handler, messageId: "silent" });
+      }
+    };
+    const checkStatements = (statements: ReadonlyArray<Node>, always: boolean): void => {
+      for (const statement of statements) {
+        if (statement.type === "TryStatement" && statement.handler !== null) {
+          if (always || printsIn(statement.handler).length > 0) checkHandler(statement.handler);
+        } else if (
+          (statement.type === "IfStatement" || LOOPS.has(statement.type)) &&
+          !fails(statement)
+        ) {
+          context.report({ node: statement, messageId: "silent" });
         }
       }
     };
@@ -120,40 +239,21 @@ export const toolResultsRule = defineRule({
             : undefined;
       const answer = handler === undefined ? null : bodyOf(context, handler);
 
-      if (answer !== null && !setsResult(answer)) {
-        context.report({ node: answer, messageId: "silent" });
-      }
-
+      if (answer !== null) checkHandler(answer);
       if (run.callee.type === "MemberExpression") checkRun(run.callee.object);
 
       const body = bodyOf(context, run.callee);
+      const block = body === null ? null : blockOf(body);
 
-      if (
-        body !== null &&
-        "body" in body &&
-        body.body !== null &&
-        "type" in body.body &&
-        body.body.type === "BlockStatement"
-      ) {
-        checkTries(body.body.body, false);
-      }
+      if (block?.type === "BlockStatement") checkStatements(block.body, false);
     };
 
     return {
       Program(program) {
-        checkTries(program.body, true);
+        checkStatements(program.body, true);
 
         for (const statement of program.body) {
           if (statement.type === "ExpressionStatement") checkRun(statement.expression);
-
-          const judges =
-            statement.type === "IfStatement"
-              ? prints(statement.consequent)
-              : LOOPS.has(statement.type) && prints(statement);
-
-          if (judges && !setsResult(program)) {
-            context.report({ node: statement, messageId: "silent" });
-          }
         }
       },
       CallExpression(call) {

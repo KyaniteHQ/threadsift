@@ -1,7 +1,14 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { bodyOf, childCall, importedCall, sourceOf, valueIn } from "../shared/tool-calls.ts";
+import {
+  bodyOf,
+  childCall,
+  importedCall,
+  receiverNode,
+  sourceOf,
+  valueIn,
+} from "../shared/tool-calls.ts";
 import { calledMethod, someWithin } from "../shared/tree.ts";
 
 type Node = ESTree.Node;
@@ -11,6 +18,8 @@ const HOST_KEYS: ReadonlySet<string> = new Set(["HOST", "host", "hostname"]);
 const EVERY_ADDRESS = /(?:^|[=\s])(?:0\.0\.0\.0|\[?::\]?)(?::\d+)?$/u;
 const EVERYWHERE: ReadonlySet<unknown> = new Set([true, "0.0.0.0", "::"]);
 const PATHS: ReadonlySet<string> = new Set(["join", "resolve"]);
+const PORT = /^\s*\d+\s*$/u;
+const SERVERS: ReadonlySet<string> = new Set(["node:http", "node:https", "node:net"]);
 const HONO: ReadonlySet<string> = new Set(["@hono/node-server"]);
 
 function staysLocal(context: Context, host: Node | null | undefined): boolean {
@@ -18,7 +27,19 @@ function staysLocal(context: Context, host: Node | null | undefined): boolean {
 
   const source = sourceOf(context, host);
 
+  if (source.type === "Identifier" && source.name === "undefined") return false;
+
   return source.type === "Literal" ? LOOPBACK.has(source.value) : !("params" in source);
+}
+
+function isUnset(context: Context, value: Node | null): boolean {
+  const source = value === null ? null : sourceOf(context, value);
+
+  return (
+    source === null ||
+    (source.type === "Identifier" && source.name === "undefined") ||
+    (source.type === "Literal" && source.value === "")
+  );
 }
 
 function environmentOf(context: Context, value: Node): Node {
@@ -36,6 +57,28 @@ function environmentOf(context: Context, value: Node): Node {
 
   return object ?? source;
 }
+
+function isSocketPath(context: Context, target: Node): boolean {
+  if (target.type === "Literal") {
+    return typeof target.value === "string" && !PORT.test(target.value);
+  }
+  if (target.type === "TemplateLiteral") {
+    return target.quasis.some(({ value }) => !PORT.test(value.raw) && value.raw !== "");
+  }
+  if (target.type === "ObjectExpression") return valueIn(context, target, "path") !== null;
+
+  return (
+    target.type === "CallExpression" &&
+    target.callee.type === "Identifier" &&
+    PATHS.has(target.callee.name)
+  );
+}
+
+const isMadeHere = (context: Context, server: Node | null): boolean => {
+  const made = server === null ? null : sourceOf(context, server);
+
+  return made?.type === "CallExpression" && importedCall(context, made, SERVERS) === "createServer";
+};
 
 const spreadsUnknown = (context: Context, node: Node): boolean =>
   node.type === "ObjectExpression" &&
@@ -76,7 +119,7 @@ export const loopbackServerRule = defineRule({
 
         if (
           valueIn(context, environment, "PORT") !== null &&
-          valueIn(context, environment, "HOST") === null &&
+          isUnset(context, valueIn(context, environment, "HOST")) &&
           !spreadsUnknown(context, environment)
         ) {
           context.report({ node: value, messageId: "open" });
@@ -85,7 +128,13 @@ export const loopbackServerRule = defineRule({
       CallExpression(call) {
         const [first, second] = call.arguments;
 
-        if (first === undefined) return;
+        if (first === undefined) {
+          if (calledMethod(call) === "listen" && isMadeHere(context, receiverNode(call))) {
+            context.report({ node: call, messageId: "open" });
+          }
+
+          return;
+        }
 
         const target = sourceOf(context, first);
 
@@ -112,15 +161,9 @@ export const loopbackServerRule = defineRule({
 
         if (calledMethod(call) !== "listen") return;
 
-        const isSocket =
-          (target.type === "Literal" && typeof target.value === "string") ||
-          target.type === "TemplateLiteral" ||
-          (target.type === "CallExpression" &&
-            target.callee.type === "Identifier" &&
-            PATHS.has(target.callee.name));
         const host = target.type === "ObjectExpression" ? valueIn(context, target, "host") : second;
 
-        if (!isSocket && !staysLocal(context, host)) {
+        if (!isSocketPath(context, target) && !staysLocal(context, host)) {
           context.report({ node: call, messageId: "open" });
         }
       },

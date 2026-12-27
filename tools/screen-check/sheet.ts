@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import type { Browser } from "@playwright/test";
 
 import { bestEffort, withCleanup } from "../../src/core/kernel/failure-log.ts";
+import { byDeadline } from "../sample-instance/rig.ts";
 
 const SHEET_MS = 60_000;
 const SHEET_NOT_CLOSED = { event: "sheet-not-closed", fields: {} } as const;
@@ -18,7 +19,7 @@ export async function sheetOf(
   out: string,
   columns: number,
 ): Promise<void> {
-  const page = await browser.newPage({ viewport: { width: 1600, height: 100 } });
+  const page = await byDeadline(() => browser.newPage({ viewport: { width: 1600, height: 100 } }));
   const pictures = tiles
     .map(
       ({ label, file }) =>

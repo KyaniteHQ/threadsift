@@ -6,17 +6,21 @@ import type { Context, ESTree } from "@oxlint/plugins";
 
 import { definitionOf } from "../shared/bindings.ts";
 import {
+  bindingOf,
   bodyOf,
   childCall,
+  holderOf,
   importedCall,
   initOf,
   isKill,
   isPause,
+  isSame,
   reaches,
+  receiverNode,
   receiverOf,
   sourceOf,
 } from "../shared/tool-calls.ts";
-import { calledMethod, enclosing, FUNCTIONS, someWithin } from "../shared/tree.ts";
+import { calledMethod, enclosing, FUNCTIONS, propertyOf, someWithin } from "../shared/tree.ts";
 
 type Node = ESTree.Node;
 type Call = ESTree.CallExpression;
@@ -142,26 +146,91 @@ function isDetached({ key, value }: Extract<Node, { type: "Property" }>): boolea
   );
 }
 
-function hearsError(context: Context, call: Call): boolean {
-  const { parent } = call;
-  const holder =
-    parent.type === "VariableDeclarator" && parent.id.type === "Identifier" ? parent.id.name : null;
+const listensForError = (call: Call): boolean => {
+  const [event] = call.arguments;
 
-  return someWithin(context.sourceCode.ast, (inner) => {
+  return LISTENS.has(calledMethod(call)) && event?.type === "Literal" && event.value === "error";
+};
+
+function hears(context: Context, child: string, scope: Node, depth = 2): boolean {
+  return someWithin(scope, (inner) => {
     if (inner.type !== "CallExpression") return false;
+    if (listensForError(inner)) return bindingOf(context, rootOf(inner)) === child;
 
-    const [first] = inner.arguments;
-    const own = holder === null || receiverOf(inner) === holder;
+    const at = inner.arguments.findIndex((passed) => bindingOf(context, passed) === child);
 
-    if (LISTENS.has(calledMethod(inner)) && first?.type === "Literal") {
-      return own && first.value === "error";
+    if (at === -1) return false;
+    if (importedCall(context, inner, EVENTS) === "once") return true;
+
+    const body = bodyOf(context, inner.callee);
+    const parameter = body !== null && "params" in body ? body.params[at] : undefined;
+    const name = bindingOf(context, parameter);
+
+    return depth > 0 && body !== null && name !== null && hears(context, name, body, depth - 1);
+  });
+}
+
+function rootOf(call: Call): Node | null {
+  const receiver = receiverNode(call);
+
+  return receiver?.type === "CallExpression" && LISTENS.has(calledMethod(receiver))
+    ? rootOf(receiver)
+    : receiver;
+}
+
+function hearsError(context: Context, call: Call): boolean {
+  const { ast } = context.sourceCode;
+  const holder = bindingOf(context, holderOf(call));
+
+  if (holder !== null) return hears(context, holder, ast);
+
+  for (let node: Node | null = call.parent; node !== null; node = node.parent) {
+    if (node.type === "CallExpression") {
+      if (listensForError(node) || importedCall(context, node, EVENTS) === "once") return true;
+
+      const at = node.arguments.findIndex((passed) => isSame(passed, call));
+      const body = bodyOf(context, node.callee);
+      const parameter = body !== null && "params" in body ? body.params[at] : undefined;
+      const name = bindingOf(context, parameter);
+
+      return body !== null && name !== null && hears(context, name, body);
+    }
+    if (node.type === "VariableDeclarator" || node.type === "Property") {
+      const kept = "key" in node ? node.key : null;
+
+      return (
+        kept?.type === "Identifier" &&
+        someWithin(
+          ast,
+          (inner) =>
+            inner.type === "CallExpression" &&
+            listensForError(inner) &&
+            propertyOf(receiverNode(inner) ?? inner) === kept.name,
+        )
+      );
+    }
+    if (FUNCTIONS.has(node.type)) return isReturned(call) && callersHear(context, node);
+  }
+
+  return false;
+}
+
+function callersHear(context: Context, maker: Node): boolean {
+  let made = 0;
+  let heard = 0;
+
+  someWithin(context.sourceCode.ast, (inner) => {
+    const body = inner.type === "CallExpression" ? bodyOf(context, inner.callee) : null;
+
+    if (inner.type === "CallExpression" && body !== null && isSame(body, maker)) {
+      made += 1;
+      heard += hearsError(context, inner) ? 1 : 0;
     }
 
-    return (
-      importedCall(context, inner, EVENTS) === "once" &&
-      (holder === null || (first?.type === "Identifier" && first.name === holder))
-    );
+    return false;
   });
+
+  return made > 0 && made === heard;
 }
 
 function killedBefore(context: Context, wait: ESTree.AwaitExpression): boolean {
@@ -188,7 +257,7 @@ export const toolCleanupRule = defineRule({
       signal:
         "Ctrl-C and SIGTERM skip finally, so they leave this behind. Do the work in inScratch (tools/sample-instance/scratch.ts), or hand it to held.own, which release it on a signal too.",
       unheard:
-        'A program that cannot start sends only an error event. With no listener the event ends the tool at once, before any cleanup. Await once(child, "spawn"), or listen for "error" on this child.',
+        'A program that cannot start sends only an error event. With no listener the event ends the tool at once, before any cleanup. Await once(child, "spawn"), or listen for "error" on this child in the function that starts it.',
       settled:
         "A fixed pause does not prove that the process has ended, so the cleanup can run under it. Await its exit event, with SIGKILL from a timer.",
     },

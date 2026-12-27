@@ -14,6 +14,7 @@ import type { BrowserInstance } from "../layout-shift/info.ts";
 import { button, loaded } from "../layout-shift/presses.ts";
 import type { SessionState } from "../layout-shift/presses.ts";
 import { signedInWith, signedOutOf } from "../layout-shift/session.ts";
+import { byDeadline } from "../sample-instance/rig.ts";
 import { sequence } from "../sample-instance/sequence.ts";
 import { dropFocus } from "../sample-instance/signed-in-page.ts";
 import { measure } from "./measure.ts";
@@ -184,22 +185,24 @@ async function shoot(
   const settings = { ...choose(DEFAULTS, "style", style), theme: theme ?? DEFAULTS.theme };
   const [across, tall] = WIDTHS[width];
   const { cookies, origins } = stateOf(screen, settings);
-  const context = await browser.newContext({
-    baseURL: screen.from === "empty" && empty !== undefined ? empty.base : info.base,
-    viewport: { width: across, height: tall },
-    isMobile: width === "phone",
-    hasTouch: width === "phone",
-    reducedMotion: "reduce",
-    storageState: {
-      cookies: [...cookies],
-      origins: origins.map(({ origin, localStorage }) => ({
-        origin,
-        localStorage: [...localStorage],
-      })),
-    },
-    timezoneId: "UTC",
-    locale: "en-US",
-  });
+  const context = await byDeadline(() =>
+    browser.newContext({
+      baseURL: screen.from === "empty" && empty !== undefined ? empty.base : info.base,
+      viewport: { width: across, height: tall },
+      isMobile: width === "phone",
+      hasTouch: width === "phone",
+      reducedMotion: "reduce",
+      storageState: {
+        cookies: [...cookies],
+        origins: origins.map(({ origin, localStorage }) => ({
+          origin,
+          localStorage: [...localStorage],
+        })),
+      },
+      timezoneId: "UTC",
+      locale: "en-US",
+    }),
+  );
 
   context.setDefaultTimeout(STEP_MS);
 

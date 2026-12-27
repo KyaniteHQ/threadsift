@@ -27,6 +27,8 @@ const invalid = (messageId: string, code: string) => ({ code, filename, errors: 
 
 const SPAWN = 'import { spawn } from "node:child_process";\n';
 const SPAWN_SYNC = 'import { execFileSync } from "node:child_process";\n';
+const RACE =
+  "const inTime = (work) => Promise.race([work(), new Promise((_done, reject) => { setTimeout(() => reject(late), 5000); })]);";
 const PAUSE = 'import { setTimeout as pause } from "node:timers/promises";\n';
 
 tester.run("tool-deadlines", toolDeadlinesRule, {
@@ -37,7 +39,20 @@ tester.run("tool-deadlines", toolDeadlinesRule, {
     valid(`${SPAWN}spawn("git", ["gc"], { timeout: 1000 });`),
     valid(`${SPAWN}const child = spawn("git"); setTimeout(() => child.kill("SIGKILL"), 1000);`),
     valid('child.kill("SIGTERM"); setTimeout(() => child.kill("SIGKILL"), 1000);'),
-    valid("const context = await browser.newContext(); setTimeout(() => context.close(), 1000);"),
+    valid(
+      `${RACE} const context = await inTime(() => browser.newContext()); setTimeout(() => context.close(), 1000);`,
+    ),
+    valid("setTimeout(() => browser.close(), 1000); const context = await browser.newContext();"),
+    valid(
+      'import { byDeadline } from "./sample-instance/rig.ts"; await byDeadline(async () => { const context = await browser.newContext(); await draw(context); });',
+    ),
+    valid(
+      `${SPAWN}const one = spawn("git"); const two = spawn("vite"); setTimeout(() => { one.kill("SIGKILL"); process.kill(two.pid, "SIGKILL"); }, 1000);`,
+    ),
+    valid(`${PAUSE}while (queue.length > 0) { await run(queue.shift()); await pause(100); }`),
+    valid(
+      `${PAUSE}const isLate = () => Date.now() > deadline; while (!(await isUp())) { if (isLate()) throw late; await pause(500); }`,
+    ),
     valid(
       `${PAUSE}async function poll(deadline) { if (Date.now() > deadline) return; await pause(POLL_MS); return poll(deadline); }`,
     ),
@@ -103,6 +118,38 @@ tester.run("tool-deadlines", toolDeadlinesRule, {
       "browser",
       "const context = await browser.newContext(); setTimeout(() => say('slow'), 1000);",
     ),
+    invalid("request", "await fetch(url, { signal: new AbortController().signal });"),
+    invalid("request", "const { signal } = new AbortController(); await fetch(url, { signal });"),
+    invalid(
+      "request",
+      "async function one() { const ending = new AbortController(); setTimeout(() => ending.abort(), 5); } async function two() { const ending = new AbortController(); await fetch(url, { signal: ending.signal }); }",
+    ),
+    invalid(
+      "child",
+      `${SPAWN}const one = spawn("git"); const two = spawn("vite"); setTimeout(() => process.kill(one.pid, "SIGKILL"), 5);`,
+    ),
+    invalid(
+      "stop",
+      'one.kill("SIGTERM"); two.kill("SIGTERM"); setTimeout(() => one.kill("SIGKILL"), 5);',
+    ),
+    invalid(
+      "late",
+      "const context = await browser.newContext(); setTimeout(() => context.close(), 1000);",
+    ),
+    invalid(
+      "browser",
+      "setTimeout(() => browser.close(), 5); const one = await other.newContext(); const two = await browser.newContext();",
+    ),
+    invalid(
+      "browser",
+      `${RACE} const context = await inTime(() => browser.newContext()); const page = await context.newPage(); await page.evaluate(measure);`,
+    ),
+    invalid("endless", `${PAUSE}while (queue.length > 0) { await pause(100); }`),
+    invalid("endless", `${PAUSE}do { await pause(100); } while (server.connections > 0);`),
+    invalid(
+      "endless",
+      `${PAUSE}while (!(await isUp())) { say(Date.now()); if (Date.now() > next) say("slow"); await pause(100); }`,
+    ),
     invalid("browser", "const seen = await chromium.launch(); const page = await seen.newPage();"),
     invalid("browser", "async function draw(from: Browser) { return from.newPage(); }"),
     invalid(
@@ -138,16 +185,30 @@ tester.run("tool-cleanup", toolCleanupRule, {
     valid('export async function folder() { return await mkdtemp("a-"); }'),
     valid('function hashed() { const folder = mkdtempSync("a-"); rmSync(folder); }'),
     valid(
-      `${SPAWN}export function started() { return spawn("vite", { detached: true }); } ${HEARD}`,
+      `${SPAWN}export function started() { const child = spawn("vite"); ${HEARD} return child; }`,
     ),
     valid(`${PAUSE}async function poll() { child.kill(); while (running()) { await pause(50); } }`),
     valid(`${PAUSE}async function warm() { open(); await pause(50); }`),
+    valid(
+      `${SPAWN}const watch = (running) => { running.on("error", fail); }; const child = spawn("vite"); watch(child);`,
+    ),
+    valid(`${SPAWN}let child; child = spawn("vite"); child.on("exit", end).on("error", fail);`),
   ],
   invalid: [
     invalid("signal", 'const folder = await mkdtemp("a-");'),
     invalid("signal", 'const held = resources(); held.own(mkdtempSync("a-"), "folder", remove);'),
     invalid("signal", `${SPAWN}const child = spawn("vite", { detached: true }); ${HEARD}`),
     invalid("unheard", `${SPAWN}const child = spawn("vite"); child.stdout.pipe(log);`),
+    invalid(
+      "unheard",
+      `${SPAWN}function one() { const child = spawn("git"); ${HEARD} } function two() { const child = spawn("git"); }`,
+    ),
+    invalid("unheard", `${SPAWN}const child = spawn("vite"); child.stdin.on("error", fail);`),
+    invalid(
+      "unheard",
+      `${SPAWN}const start = () => spawn("vite"); const child = start(); ${HEARD} const other = start();`,
+    ),
+    invalid("unheard", `${SPAWN}export function started() { return spawn("vite"); } ${HEARD}`),
     invalid(
       "signal",
       'import { inScratch } from "./sample-instance/scratch.ts"; const folder = mkdtempSync("a-");',
@@ -185,6 +246,12 @@ tester.run("tool-answer-text", toolAnswerTextRule, {
   valid: [
     valid("throw new Error(`${path} answered ${String(response.status)}`);"),
     valid("say(`${String(answer.text.length)} characters`);"),
+    valid("throw new Error(describeAnswer(answer)); console.error(answer.text.length);"),
+    valid("throw new Error(tile.text); console.error(`${row.body}`);"),
+    valid("return { status: answer.status, text: answer.text };"),
+    valid(
+      "function check(name, text) { if (text.length > 9) throw new Error(name); } check(answer.status, answer.text);",
+    ),
     valid("say(`${JSON.stringify({ width, before })}`);"),
     valid("const body = await response.json().catch(() => null);"),
     valid("async function read() { try { return await response.json(); } catch { return null; } }"),
@@ -203,13 +270,23 @@ tester.run("tool-answer-text", toolAnswerTextRule, {
     invalid("quoted", "const text = await answer.text(); throw new Error(text);"),
     invalid(
       "quoted",
-      'const text = (await answer.text()).slice(0, 99); fail("no: " + String(text)); console.error("no: " + text);',
+      'const text = (await answer.text()).slice(0, 99); fail("no: " + String(text));',
     ),
     invalid(
       "quoted",
       'const body = await answer.text(); throw new Error(["no", body].join(": "));',
     ),
     invalid("quoted", "process.stderr.write(await answer.text());"),
+    invalid("quoted", "console.error(answer.text);"),
+    invalid("quoted", "throw new Error(answer.body);"),
+    invalid("quoted", "const got = await attempted(call); throw new StoreError('no', got.text);"),
+    invalid("quoted", "const { text } = await attempted(call); throw new Error(text);"),
+    invalid("quoted", "const said = answer.text; process.stdout.write(said);"),
+    invalid("quoted", "throw new Error(`refused: ${reply.body}`);"),
+    invalid(
+      "quoted",
+      "const refuse = (why) => { throw new Error(why); }; refuse(response.body.trim());",
+    ),
     invalid(
       "quoted",
       "const body = await answer.json().catch(() => null); console.log(JSON.stringify(body));",
@@ -229,6 +306,18 @@ tester.run("tool-results", toolResultsRule, {
     valid("main().catch((error) => { console.error(error); process.exitCode = 1; });"),
     valid('if (wrong.length > 0) { console.error("wrong"); process.exitCode = 1; }'),
     valid(
+      "for (const line of wrong) console.error(line); process.exitCode = wrong.length > 0 ? 1 : 0;",
+    ),
+    valid(
+      "const wrong = check(); const failed = wrong.length > 0; for (const line of wrong) console.error(line); if (failed) process.exit(1);",
+    ),
+    valid(
+      "const stop = (error) => { console.error(error); process.exit(1); }; try { run(); } catch (error) { stop(error); }",
+    ),
+    valid(
+      "try { run(); } catch (error) { process.exitCode = 2; console.error(error); process.exit(); }",
+    ),
+    valid(
       'import { spawnSync } from "node:child_process"; import { stripVTControlCharacters } from "node:util"; const out = spawnSync("pnpm", ["ls"], { encoding: "utf8" }); SIZE.exec(stripVTControlCharacters(out.stdout));',
     ),
     valid(
@@ -237,6 +326,23 @@ tester.run("tool-results", toolResultsRule, {
   ],
   invalid: [
     invalid("silent", "for (const line of wrong) process.stderr.write(line);"),
+    invalid("silent", "try { run(); } catch (error) { console.error(error); process.exit(); }"),
+    invalid(
+      "silent",
+      'if (!args) throw new Error("usage"); if (wrong.length > 0) console.error("wrong");',
+    ),
+    invalid(
+      "silent",
+      "if (missing.length > 0) process.exit(1); for (const line of wrong) console.warn(line);",
+    ),
+    invalid(
+      "silent",
+      "try { run(); } catch (error) { if (known(error)) { console.error(error); } else { throw error; } }",
+    ),
+    invalid(
+      "silent",
+      'function main() { if (wrong.length > 0) { console.error("wrong"); return; } publish(); } main();',
+    ),
     invalid("silent", "try { await publish(); } catch (error) { console.error(String(error)); }"),
     invalid("silent", "try { await publish(); } catch (error) { say(error); process.exit(0); }"),
     invalid(
@@ -274,6 +380,9 @@ tester.run("loopback-server", loopbackServerRule, {
     valid('server.listen(0, "127.0.0.1", ready);'),
     valid('server.listen("/run/app.sock");'),
     valid("await vite.listen();"),
+    valid("server.listen({ path: socket });"),
+    valid('server.listen("8080", "127.0.0.1");'),
+    valid("server.listen(`${folder}/app.sock`);"),
     valid("const base = { HOST }; spawn(node, [entry], { env: { ...base, PORT: port } });"),
   ],
   invalid: [
@@ -287,6 +396,15 @@ tester.run("loopback-server", loopbackServerRule, {
       'import { spawn } from "node:child_process"; spawn("vite", ["--host", "0.0.0.0"]);',
     ),
     invalid("open", "server.listen({ port: 0 });"),
+    invalid("open", 'server.listen("8080");'),
+    invalid("open", "server.listen(`${port}`);"),
+    invalid("open", "server.listen(0, undefined, ready);"),
+    invalid("open", "server.listen({ port: 0, host: undefined });"),
+    invalid(
+      "open",
+      'import { createServer } from "node:http"; const server = createServer(answer); server.listen();',
+    ),
+    invalid("open", 'spawn(node, [entry], { env: { PORT: "0", HOST: undefined } });'),
     invalid("open", 'import { serve } from "@hono/node-server"; serve({ fetch, port: 0 });'),
     invalid("open", "const server = await createServer({ server: { host: true } });"),
   ],
