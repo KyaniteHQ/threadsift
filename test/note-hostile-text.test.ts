@@ -7,56 +7,11 @@ import type { MarkdownNode } from "../src/core/kernel/markdown-images.ts";
 import { itemNote } from "../src/features/item-note/core/item-note.ts";
 import type { ItemNoteInput } from "../src/features/item-note/core/item-note.ts";
 import { itemWikiSections, topicWikiHeader } from "../src/features/vault/core/vault-markdown.ts";
-
-const PIECES = [
-  "word",
-  " ",
-  "\n",
-  "\n\n",
-  "\t",
-  "    ",
-  "- ",
-  "1. ",
-  "> ",
-  "`",
-  "```\n",
-  "*",
-  "|",
-  "\\",
-  "!",
-  "[",
-  "]",
-  "<!--",
-  "<b>",
-  "<div>\n",
-  "<script>",
-  "%%",
-  "[[Index]]",
-  "![[Index]]",
-  "![x](https://e.test/p.png)",
-  "[x](obsidian://new?file=a)",
-  "[x]: obsidian://new\n",
-  "[x][x]",
-  "<obsidian://new>",
-];
+import { drawing, hostileText } from "./hostile-text.ts";
 
 const MARKDOWN_TEXTS = 300;
 
 const PLAIN_TEXTS = 100;
-
-function drawing(seed: number): (below: number) => number {
-  let state = seed;
-
-  return (below) => {
-    state = (Math.imul(state, 1_103_515_245) + 12_345) % 2_147_483_648;
-
-    return Math.floor((Math.abs(state) / 2_147_483_648) * below);
-  };
-}
-
-function hostileText(draw: (below: number) => number): string {
-  return Array.from({ length: 2 + draw(9) }, () => PIECES[draw(PIECES.length)]).join("");
-}
 
 const NOTE: ItemNoteInput = {
   id: 9,
