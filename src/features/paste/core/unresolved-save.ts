@@ -12,7 +12,7 @@ import { itemAliases, items } from "../../../core/schema/schema.ts";
 import { itemFound } from "../../item/core/item-selection.ts";
 import { failedItemAgain, failedNewItem } from "../../item/core/pasted-item.ts";
 import type { Concluded } from "../../source/core/details.ts";
-import { foundItem, knownItem } from "./item-queue.ts";
+import { alreadySaved, foundItem, knownItem } from "./item-queue.ts";
 import type { Existing, Paste, Saved } from "./item-queue.ts";
 
 type FailedFetch = Exclude<Concluded, { status: "ok" }>;
@@ -64,9 +64,7 @@ async function refreshedFailure(
     noAlias,
   );
 
-  return refreshed?.item === undefined
-    ? null
-    : { kind: "saved", item: refreshed.item, created: false };
+  return alreadySaved(refreshed?.item);
 }
 
 export function saveUnresolved(

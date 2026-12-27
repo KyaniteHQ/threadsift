@@ -37,10 +37,12 @@ export function foundItem(item: ListedItemRow | undefined, normalizedUrl: string
   return item;
 }
 
-export async function knownItem(db: Database, normalizedUrl: string): Promise<Saved | null> {
-  const item = await itemFound(db, { normalizedUrl });
-
+export function alreadySaved(item: ListedItemRow | undefined): Saved | null {
   return item === undefined ? null : { kind: "saved", item, created: false };
+}
+
+export async function knownItem(db: Database, normalizedUrl: string): Promise<Saved | null> {
+  return alreadySaved(await itemFound(db, { normalizedUrl }));
 }
 
 export interface Around {

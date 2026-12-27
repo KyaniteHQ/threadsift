@@ -7,7 +7,7 @@ import type { Budgeted } from "../../access/core/agent-token-budget.ts";
 import type { Caller } from "../../access/core/caller.ts";
 import type { Refused } from "./paste-outcome.ts";
 
-type OwnerCaller = Extract<Caller, { readonly kind: "owner" }>;
+export type OwnerCaller = Extract<Caller, { readonly kind: "owner" }>;
 
 const REFUSED: Refused = { kind: "refused" };
 

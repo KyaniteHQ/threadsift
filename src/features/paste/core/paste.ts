@@ -6,6 +6,7 @@ import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import type { Budgeted } from "../../access/core/agent-token-budget.ts";
 import type { Caller } from "../../access/core/caller.ts";
 import { admitted } from "./admission.ts";
+import type { OwnerCaller } from "./admission.ts";
 import { pageLinkRefusal, savePage } from "./page-save.ts";
 import type { PageSaveResult } from "./page-save.ts";
 import { saveItem } from "./save-link.ts";
@@ -23,8 +24,6 @@ interface Supplied {
 }
 
 type Pasted = ThreadPasteResult | PageSaveResult | SaveResult;
-
-type OwnerCaller = Extract<Caller, { readonly kind: "owner" }>;
 
 const ONE_OF_TWO = "a link takes content or a page, not both";
 
