@@ -3,6 +3,7 @@ import type { ReactNode, SubmitEvent } from "react";
 
 import { RESET } from "../base/access-text.ts";
 import { LIBRARY_PATH } from "../base/address.ts";
+import { keyed } from "../base/keyed.ts";
 import { useFocusOnMount } from "../base/use-form.ts";
 import { AssertiveNote } from "../kit/Alert.tsx";
 import { InternalLink } from "../kit/InternalLink.tsx";
@@ -21,9 +22,9 @@ const STAMP = /(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)/u;
 export function StampedText({ text }: Readonly<{ text: string }>) {
   return (
     <>
-      {text.split(STAMP).map((part, index) =>
+      {keyed(text.split(STAMP)).map(({ key, text: part }, index) =>
         index % 2 === 1 ? (
-          <span key={part} className="stamp">
+          <span key={key} className="stamp">
             {part}
           </span>
         ) : (

@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { ExportStatus } from "../../../src/core/contract/export-contract.ts";
 import { itemPath } from "../../../src/core/contract/item-path.ts";
 import { UNTITLED } from "../../../src/core/contract/reader-text.ts";
+import { keyed } from "../base/keyed.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { SETTING_ACTIONS, SETTING_LINK, SETTING_NOTE } from "../kit/SettingParts.tsx";
 import { SettingsResult } from "../kit/SettingsForm.tsx";
@@ -109,9 +110,9 @@ function State({ view }: Readonly<{ view: ExportStatus }>) {
           <>
             {detail === null ? null : <p className={SETTING_NOTE}>{detail}</p>}
             {open === null ? null : <p className={SETTING_NOTE}>{open}</p>}
-            {warnings.map((warning) => (
-              <p key={warning} className={SETTING_NOTE} aria-hidden={announced || undefined}>
-                {warning}
+            {keyed(warnings).map(({ key, text }) => (
+              <p key={key} className={SETTING_NOTE} aria-hidden={announced || undefined}>
+                {text}
               </p>
             ))}
           </>
