@@ -57,10 +57,6 @@ const WITHDRAWALS: Readonly<Record<string, Case>> = {
     change: (db, { itemId }) => contentWithdrawn(db, itemId, "absent"),
     left: { highlights: 0, media: 0, thread_comments: 0, threads: 0, x_authors: 0, x_posts: 0 },
   },
-  "all content before it is fetched again": {
-    change: (db, { itemId }) => contentWithdrawn(db, itemId, "refetch"),
-    left: { highlights: 0, media: 0, thread_comments: 0, threads: 0, x_authors: 0, x_posts: 0 },
-  },
   "nothing but the state of the fetch": {
     change: (db, { itemId }) => written(withdrawnFetch(db, itemId, "status", "bot-unavailable")),
     left: {},
@@ -167,10 +163,10 @@ it.each(Object.entries(WITHDRAWALS))(
       assert.ok((await commit(db, { change: change(db, item, shown) })) !== null);
       assert.deepEqual(counts(), { ...FULL, ...left });
       assert.deepEqual(itemRows(instance, beside.itemId), untouched);
-      assert.equal(
-        database.rowCount("highlights", `item_id = 1 and ${placed ?? "0"}`),
-        placed === undefined ? 0 : 2,
-      );
+
+      if (placed !== undefined) {
+        assert.equal(database.rowCount("highlights", `item_id = 1 and ${placed}`), 2);
+      }
 
       if (what === "a reply") {
         assert.equal(

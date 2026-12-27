@@ -33,14 +33,14 @@ describe("the Threadsift bot syncs synthetic bookmark pages into a real Instance
 
   it("keeps a deleted Item out after a page-one removal following an addition", async () => {
     const env = await unlimited();
-    const old = descending(500, 250);
+    const old = descending(500, 150);
     await bookmarkPages(pagesOf(old), "all", env);
     const current = [post(600), ...old];
     assert.deepEqual(await bookmarkPages(pagesOf(current), "page", env), ["ok 1 0 0 stop"]);
-    await removeItem(descendingId(350));
+    await removeItem(descendingId(400));
     const reduced = current.filter((value) => value !== current[49]);
     assert.deepEqual(await bookmarkPages(pagesOf(reduced), "page", env), ["ok 0 0 0 stop"]);
-    assert.equal(await idOf(postUrl(descendingId(350))), undefined);
+    assert.equal(await idOf(postUrl(descendingId(400))), undefined);
   });
 
   it("keeps the clean revision after the Instance refuses a page for lack of budget", async () => {

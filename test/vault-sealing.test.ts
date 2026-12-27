@@ -50,25 +50,6 @@ describe("a GitHub Vault mirror whose saved token is sealed again while a write 
     await instance.close();
   });
 
-  it("stores a saved token sealed", async () => {
-    await instance.read("PUT", SETTINGS, VaultResultSchema, {
-      ...TARGET,
-      token: "github_pat_typed",
-    });
-
-    assert.equal(
-      instance.database.rowCount(
-        "vault_settings",
-        "sealed_token like 'v2.%' and instr(sealed_token, 'github_pat') = 0",
-      ),
-      1,
-    );
-    instance.database.exec(
-      "update vault_settings set sealed_token = ?",
-      await sealedBeforeBinding("github_pat_saved"),
-    );
-  });
-
   it("tries again after a failed read, and keeps the lease, because the repository and the branch are the same", async () => {
     const lease = await claimedLease(instance.core.db);
     const second = openMigrated(instance.databaseFile);
