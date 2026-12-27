@@ -168,7 +168,7 @@ browsingActivity: Turning on “Fill saved Reddit items” opens one Firefox pro
 
 ### Notes to reviewer
 
-Upload the source archive that the package command writes, with the Firefox zip. Firefox Add-ons keeps the notes to the reviewer to 3,000 characters ([addons-server version model](https://github.com/mozilla/addons-server/blob/a2900ac9c4fef3c99ba06849f3754e930c2d6894/src/olympia/versions/models.py#L311)), and the text holds 1,802 characters. The release workflow does not send these notes. After each upload, enter them in the Developer Hub under Manage Status & Versions, on the page of that version.
+The release workflow does not send these notes. After each upload, enter them in the Developer Hub under Manage Status & Versions, on the page of that version. When you upload by hand, upload the source archive that the package command writes, with the Firefox zip. Firefox Add-ons keeps the notes to the reviewer to 3,000 characters ([addons-server version model](https://github.com/mozilla/addons-server/blob/a2900ac9c4fef3c99ba06849f3754e930c2d6894/src/olympia/versions/models.py#L311)), and the text holds 1,802 characters.
 
 ```text
 WXT’s production build bundles and minifies the extension’s code without obfuscation. The source upload is a git archive of the repository with the readable code. SOURCE_CODE_REVIEW.md at its root gives the build environment (Node.js 26, pnpm 12.30.1), commands and how to compare the build with the upload. It explains web-ext lint warnings from two libraries: DANGEROUS_EVAL from zod and UNSAFE_VAR_ASSIGNMENT from defuddle.
