@@ -44,6 +44,7 @@ const others = sourcesOf(
   ".agents/*",
   ".claude/hooks/*.sh",
   "*.config.ts",
+  "wrangler*.{json,jsonc}",
   "Containerfile",
   "devenv.nix",
 );

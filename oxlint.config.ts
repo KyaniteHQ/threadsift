@@ -85,6 +85,17 @@ const REACT_TRANSITIONS =
 
 const STORAGE_DOORS = ["web/src/base/storage-change.ts", "web/src/data/entered-library.ts"];
 
+const SILENT_SELECT = {
+  property: "selectOption",
+  message:
+    "The browser sees no input here, so it counts the shift that the choice causes as unexpected. Use select from tools/layout-shift/presses.ts, which presses keys.",
+};
+const SILENT_FILL = {
+  property: "fill",
+  message:
+    "The browser sees no input here, so it counts the shift that the text causes as unexpected. Use fill from tools/layout-shift/presses.ts, which presses keys.",
+};
+
 export default defineConfig({
   extends: [cloudflare],
   plugins: [
@@ -238,6 +249,15 @@ export default defineConfig({
         "threadsift/tool-deadlines": "error",
         "threadsift/tool-results": "error",
       },
+    },
+    {
+      files: ["tools/layout-shift/**"],
+      rules: { "eslint/no-restricted-properties": ["error", SILENT_SELECT] },
+    },
+    {
+      files: ["tools/layout-shift/**"],
+      excludeFiles: ["tools/layout-shift/presses.ts"],
+      rules: { "eslint/no-restricted-properties": ["error", SILENT_SELECT, SILENT_FILL] },
     },
     {
       files: ["test/**", "smoke/**", "tools/**"],

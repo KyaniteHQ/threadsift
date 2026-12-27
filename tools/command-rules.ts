@@ -10,12 +10,17 @@ const AUTOMATION = /^(?:\.github|\.claude|\.agents|tools)\/|^devenv\.nix$/u;
 const CHECKOUT_SCRIPT = /^(?:\.claude|\.agents|tools)\/|^devenv\.nix$/u;
 const SHARED_MACHINE = /^tools\/|^devenv\.nix$|\.config\.ts$/u;
 const SHELL = /\.sh$/u;
+const WORKER_CONFIG = /^tools\/|^cloudflare\.config\.ts$|^wrangler[\w.-]*\.jsonc?$/u;
+const TOOL = /^tools\//u;
 const INSTALLER = /^(?:\.github|\.claude|\.agents|tools)\/|^(?:devenv\.nix|Containerfile)$/u;
 
 const PLACED_BUILD =
   /\bcf build\b|"build"\]|\b(?:cf|wrangler) deploy\b[^\n]*--dry-run|"--dry-run"\]/u;
 const MIGRATION =
   /\bmigrations apply\b(?![^\n]*--local)|"migrations",\s*"apply"(?![^;]*"--local")/gu;
+const HANDED_ON_PORT = /\bport\b[^\n]*\.close\(|\.close\([\s\S]{0,120}\breturn (?:\w+\.)?port\b/gu;
+const HIDDEN_LOOKUP =
+  /\bgit\b[^\n]* (?:clone|fetch|ls-remote|push) [^\n]*2> ?(?:&1|\/dev\/null)(?![^\n]*\|\| ?(?:\{|\w+=))/gu;
 const HOLDS_LOCK = /\bawait lock\w*\(/u;
 const TEMPORARY = /^[ \t]*(?:local )?(?<name>\w+)=["']?\$\(mktemp\b/gmu;
 const FROM_STDIN = /^(?<name>\w+)=\$\(cat\)$/gmu;
@@ -91,6 +96,31 @@ const RULES: ReadonlyArray<CommandRule> = [
     files: SHARED_MACHINE,
     found: fixedPorts,
     why: "every checkout on this machine shares this port, so a second run fails or reaches the first one; take port 0, or one from the environment of the checkout, or hold a lock on it for the run",
+  },
+  {
+    files: TOOL,
+    found: without(HANDED_ON_PORT, /\.own\(/u),
+    why: "another process can take this port between the close and the start that uses its number; start the server on port 0 and read the port it reports",
+  },
+  {
+    files: SHELL,
+    found: everyMatch(HIDDEN_LOOKUP),
+    why: "without its message and its exit code an unreachable remote looks like an answer; keep the code with || status=$?, or say with || { ...; } that the remote did not answer",
+  },
+  {
+    files: WORKER_CONFIG,
+    found: without(/\bworkers_?dev\b"?: true/giu, /\bpreview_?urls\b"?: false/iu),
+    why: "every old version of this Worker answers at its own preview address with the live data; set previewUrls to false",
+  },
+  {
+    files: WORKER_CONFIG,
+    found: without(/\binvocation_?logs\b"?: true/giu, /\bredact_?query_?string\b"?: true/iu),
+    why: "invocation logs keep the query string, which can hold a shared link; set redactQueryString to true",
+  },
+  {
+    files: TOOL,
+    found: everyMatch(/\bai: \{ binding: |\bbindings\.ai\(/gu),
+    why: "Workers AI bills the owner by use, so no Worker that a tool deploys binds it; leave the binding out",
   },
   {
     files: AUTOMATION,

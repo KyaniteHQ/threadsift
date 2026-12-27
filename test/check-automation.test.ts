@@ -217,6 +217,31 @@ describe("the command rules", () => {
       "podman build --tag localhost/threadsift:bench-$slot .",
     ],
     [
+      /another process can take this port/u,
+      "tools/a.ts",
+      "await closed(server.close());\nreturn address.port;",
+      "server.listen(0);\nreturn address.port;",
+    ],
+    [
+      /unreachable remote/u,
+      "tools/a.sh",
+      'git ls-remote --tags origin "$tag" 2>/dev/null | grep -q .',
+      'refs=$(git ls-remote --tags origin "$tag" 2>/dev/null) || status=$?',
+    ],
+    [
+      /preview address/u,
+      "wrangler.staging.jsonc",
+      '{ "workers_dev": true }',
+      '{ "workers_dev": true, "preview_urls": false }',
+    ],
+    [
+      /keep the query string/u,
+      "cloudflare.config.ts",
+      "logs: { enabled: true, invocationLogs: true }",
+      "logs: { enabled: true, invocationLogs: true }, redactQueryString: true",
+    ],
+    [/bills the owner/u, "tools/a.ts", "env: { DB: db, AI: bindings.ai() }", "env: { DB: db }"],
+    [
       /shares this port/u,
       "bench.config.ts",
       "const API_PORT = 4100;",
