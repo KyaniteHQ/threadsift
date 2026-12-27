@@ -35,6 +35,8 @@ describe("a batch saves its new links together", () => {
       links: LINKS.map((url) => ({ url })),
     });
 
+    assert.equal(answer.status, 200, answer.body);
+
     return BatchResponseSchema.parse(JSON.parse(answer.body)).results.map((result) =>
       "item" in result ? [result.outcome, result.item.normalizedUrl, result.item.id] : result,
     );
@@ -122,6 +124,9 @@ describe("a batch saves its new links together", () => {
     const answer = await instance.send("POST", "/api/items/batch", {
       links: sent.map((url) => ({ url })),
     });
+
+    assert.equal(answer.status, 200, answer.body);
+
     const { results } = BatchResponseSchema.parse(JSON.parse(answer.body));
     const idOf = new Map(stored().map(({ url, itemId }) => [url, itemId]));
 

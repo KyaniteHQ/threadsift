@@ -21,6 +21,9 @@ it("refuses a delete pressed under another sign-in, and gives each sign-in a nam
   const id = await storedItem(db);
   const cookie = await ownerSessionCookie(instance.core);
   const answer = await instance.fetch("/api/session", { headers: { cookie } });
+
+  assert.equal(answer.status, 200);
+
   const session = SessionStateSchema.parse(await answer.json());
 
   assert.ok(session.state === "signed-in" && session.signIn !== undefined);

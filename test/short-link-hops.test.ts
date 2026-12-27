@@ -82,6 +82,9 @@ describe("a short link that leads through other short links to a Reddit post", (
     assert.ok(failed !== null);
 
     const answer = await instance.send("POST", "/api/items/batch", { links: [{ url: SHORT }] });
+
+    assert.equal(answer.status, 200, answer.body);
+
     const { results } = BatchResponseSchema.parse(JSON.parse(answer.body));
 
     assert.deepEqual(

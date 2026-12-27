@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, onTestFinished } from "vitest";
 import { z } from "zod";
 
 import { runJob } from "../src/core/compose/jobs.ts";
@@ -67,6 +67,8 @@ it("keeps the article, its Highlight and the read mark when the site answers a s
   const site = await outsideServer(() =>
     walled ? page("Sign in", "<p>Sign in to go on.</p>") : article(),
   );
+
+  onTestFinished(() => site.stop());
   const address = "https://example.com/wall";
   const id = await paste(instance, "wall", { title: "Wall" });
   await refreshed(id, address, site.network);
@@ -76,7 +78,6 @@ it("keeps the article, its Highlight and the read mark when the site answers a s
 
   walled = true;
   const after = await refreshed(id, address, site.network);
-  await site.stop();
 
   expect(before).toMatchObject({ kind: "article", title: "The article" });
   expect(after).toMatchObject({
@@ -101,6 +102,8 @@ it("keeps a saved picture, its file and the read mark when the picture can't be 
       ? new Response(PICTURE, { headers: { "content-type": "image/png" } })
       : new Response("no", { status: 503 });
   });
+
+  onTestFinished(() => site.stop());
   const address = "https://example.com/picture";
   const id = await paste(instance, "picture", { title: "Picture" });
   await refreshed(id, address, site.network);
@@ -109,7 +112,6 @@ it("keeps a saved picture, its file and the read mark when the picture can't be 
 
   picture = false;
   const after = await refreshed(id, address, site.network);
-  await site.stop();
 
   const [key] = instance.database.rows(
     z.object({ file_key: z.string() }),

@@ -33,7 +33,7 @@ function partsOf(instance: Instance): ReadonlyArray<Part> {
 async function deleted(instance: Instance, path: string): Promise<void> {
   const { status, body } = await instance.send("DELETE", path);
 
-  assert.ok(status === 200 || status === 204, body);
+  assert.equal(status, 204, body);
 }
 
 type AfterRead = (target: Instance, step: number) => Promise<void> | void;

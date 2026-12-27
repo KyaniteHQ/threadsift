@@ -29,14 +29,15 @@ describe("the script checks the connection, saves, searches and lists topics, an
   const read = async <Schema extends z.ZodType>(
     path: string,
     schema: Schema,
-  ): Promise<z.infer<Schema>> =>
-    schema.parse(
-      await (
-        await fetch(`${world.address}${path}`, {
-          headers: { Authorization: `Bearer ${world.agentToken}` },
-        })
-      ).json(),
-    );
+  ): Promise<z.infer<Schema>> => {
+    const answer = await fetch(`${world.address}${path}`, {
+      headers: { Authorization: `Bearer ${world.agentToken}` },
+    });
+
+    assert.equal(answer.status, 200);
+
+    return schema.parse(await answer.json());
+  };
 
   const idOf = async (url: string) =>
     (await read("/api/items", SentLinksSchema)).items.find(({ originalUrl }) => originalUrl === url)

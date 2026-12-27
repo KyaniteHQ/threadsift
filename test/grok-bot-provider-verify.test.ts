@@ -92,6 +92,7 @@ describe("Verify with Grok Bot waits for the answer the bot posts and reads the 
     const known = taskRows(instance).length;
     const answer = await instance.send("POST", VERIFY_PATH);
 
+    assert.equal(answer.status, 200);
     assert.deepEqual(VerifyResultSchema.parse(JSON.parse(answer.body)), {
       kind: "refused",
       reason: "bot-busy",

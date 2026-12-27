@@ -23,11 +23,10 @@ interface Library {
 
 async function shutDown(): Promise<Listening> {
   const down = await Instance.start({ secretKey: SECRET_KEY });
-  const server = await listening((request) => down.fetch(request));
 
   await down.close();
 
-  return server;
+  return listening((request) => down.fetch(request));
 }
 
 export class ScriptWorld {
@@ -47,11 +46,13 @@ export class ScriptWorld {
   }
 
   static async start(): Promise<ScriptWorld> {
+    await using cleanup = new AsyncDisposableStack();
     const instance = await Instance.start({
       secretKey: SECRET_KEY,
       fetchers: fetcherFile("first.mts"),
     });
 
+    cleanup.defer(() => instance.close());
     await instance.setUp();
     await saveBot(instance);
 
@@ -61,10 +62,18 @@ export class ScriptWorld {
       name: "bot-script",
     });
 
+    const real = await listening((request) => instance.fetch(request));
+
+    cleanup.defer(() => real.stop());
+
+    const failing = await shutDown();
+
+    cleanup.move();
+
     return new ScriptWorld(
       instance,
       { agentToken: value, candidate: library.candidates[0], source: library.source },
-      { real: await listening((request) => instance.fetch(request)), failing: await shutDown() },
+      { real, failing },
     );
   }
 

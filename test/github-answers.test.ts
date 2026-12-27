@@ -23,14 +23,17 @@ const BEARER = `Bearer ${TOKEN}`;
 const DEADLINE_MS = 10_000;
 const MINUTE_MS = 60_000;
 
-const RESET_SECONDS = Math.floor(Date.now() / 1000) + 600;
+let resetSeconds = 0;
 
 const refused = (message: string, headers: Readonly<Record<string, string>> = {}) =>
   Response.json({ message }, { status: 403, headers });
 
 const LARGE_README = "0123456789abcdef".repeat(36_000);
 
-const USED_UP = { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(RESET_SECONDS) };
+const usedUp = () => ({
+  "x-ratelimit-remaining": "0",
+  "x-ratelimit-reset": String(resetSeconds),
+});
 
 const README = `# Mirror\n\n${"Copies a library to Markdown files, in English and Türkçe.\n".repeat(2000)}`;
 
@@ -52,19 +55,19 @@ const readmeAnswer = (name: string, text: string) =>
 
 const ANSWERS: Readonly<Record<string, () => Promise<Response> | Response>> = {
   [`${API}/repos/owner/reset-over`]: () =>
-    refused("API rate limit exceeded", { ...USED_UP, "x-ratelimit-reset": "1700000000" }),
+    refused("API rate limit exceeded", { ...usedUp(), "x-ratelimit-reset": "1700000000" }),
   [`${API}/repos/owner/retry-tomorrow`]: () =>
     refused("API rate limit exceeded", { "x-ratelimit-remaining": "0", "retry-after": "86400" }),
   [`${API}/repos/owner/not-markdown`]: () => publicRepository("not-markdown"),
   [`${API}/repos/owner/not-markdown/readme`]: () => readmeAnswer("README.rst", "Title\n====="),
   [`${API}/repos/owner/moved`]: () => Response.redirect(`${ELSEWHERE}/moved`, 301),
-  [`${ELSEWHERE}/moved`]: () => refused("API rate limit exceeded", USED_UP),
-  [`${API}/repos/owner/used-up`]: () => refused("API rate limit exceeded", USED_UP),
+  [`${ELSEWHERE}/moved`]: () => refused("API rate limit exceeded", usedUp()),
+  [`${API}/repos/owner/used-up`]: () => refused("API rate limit exceeded", usedUp()),
   [`${API}/repos/owner/too-fast`]: () => refused("You have exceeded a secondary rate limit."),
   [`${API}/repos/owner/reset-later`]: () =>
-    refused("API rate limit exceeded", { ...USED_UP, "retry-after": "60" }),
+    refused("API rate limit exceeded", { ...usedUp(), "retry-after": "60" }),
   [`${API}/repos/owner/retry-later`]: () =>
-    refused("API rate limit exceeded", { ...USED_UP, "retry-after": "1200" }),
+    refused("API rate limit exceeded", { ...usedUp(), "retry-after": "1200" }),
   [`${API}/repos/owner/large`]: () => publicRepository("large"),
   [`${API}/repos/owner/large/readme`]: () => readmeAnswer("README.md", LARGE_README),
   [`${API}/repos/owner/forbidden`]: () => refused("Resource not accessible"),
@@ -75,7 +78,7 @@ const ANSWERS: Readonly<Record<string, () => Promise<Response> | Response>> = {
   [`${API}/repos/owner/bare`]: () => publicRepository("bare"),
   [`${API}/repos/owner/renamed`]: () => publicRepository("mirror"),
   [`${API}/repos/owner/renamed-limited`]: () => publicRepository("mirror"),
-  [`${API}/repos/owner/renamed-limited/readme`]: () => refused("API rate limit exceeded", USED_UP),
+  [`${API}/repos/owner/renamed-limited/readme`]: () => refused("API rate limit exceeded", usedUp()),
   [`${API}/repos/owner/private/readme`]: () => readmeAnswer("README.md", "Not for the library"),
   [`${API}/repos/owner/private`]: () =>
     Response.json({
@@ -96,6 +99,7 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
   let github: Awaited<ReturnType<typeof outsideServer>>;
 
   beforeAll(async () => {
+    resetSeconds = Math.floor(Date.now() / 1000) + 600;
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
     github = await outsideServer((url) => ANSWERS[url]?.() ?? new Response(null, { status: 404 }));
@@ -153,7 +157,7 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
   });
 
   it("asks nothing more until the reset that GitHub named, or until the owner saves a token", async () => {
-    const until = RESET_SECONDS * 1000;
+    const until = resetSeconds * 1000;
     const wait = { status: "waiting", until, wait: GITHUB_WAIT };
 
     assert.deepEqual(await fetched("used-up"), { ...wait, limited: true });
@@ -178,7 +182,7 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
   });
 
   it("waits until the later of the reset and the retry that one answer names", async () => {
-    assert.partialDeepStrictEqual(await fetched("reset-later"), { until: RESET_SECONDS * 1000 });
+    assert.partialDeepStrictEqual(await fetched("reset-later"), { until: resetSeconds * 1000 });
 
     instance.database.exec("delete from github_cooldown");
 
@@ -214,10 +218,10 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
       ),
     );
 
-    assert.equal(until, RESET_SECONDS * 1000);
+    assert.equal(until, resetSeconds * 1000);
     assert.equal(
       instance.database.count("select until as n from github_cooldown"),
-      RESET_SECONDS * 1000,
+      resetSeconds * 1000,
     );
   });
 

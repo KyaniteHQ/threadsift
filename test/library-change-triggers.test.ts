@@ -14,14 +14,14 @@ import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
 const PASSAGE = "quartz seam";
 
 const TRIGGER_WRITE =
-  /\b(?:insert(?:\s+or\s+\w+)?\s+into|replace\s+into|update(?:\s+or\s+\w+)?|delete\s+from)\s+(?:main\.)?["`]?(?!set\b)(?<written>\w+)/giu;
+  /\b(?:insert(?:\s+or\s+\w+)?\s+into|replace\s+into|update(?:\s+or\s+\w+)?|delete\s+from)\s+(?:main\.)?["`]?(?!set\b)(\w+)/giu;
 
 const EXPORTED = "every exported table";
 
 function tablesWritten(trigger: string): ReadonlyArray<string> {
   const body = trigger.slice(trigger.search(/\bbegin\b/iu));
 
-  return Array.from(body.matchAll(TRIGGER_WRITE), ({ groups }) => groups?.["written"] ?? "");
+  return Array.from(body.matchAll(TRIGGER_WRITE), ([, written = ""]) => written);
 }
 
 const TriggerSchema = z.object({ name: z.string(), table: z.string(), sql: z.string() });

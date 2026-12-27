@@ -208,8 +208,13 @@ export function databaseOf(file: string) {
     catalogVersion: (): number => count("select version as n from catalog_version where id = 1"),
     latestMigration: (): string | undefined =>
       rows(MigrationSchema, "select max(name) as name from d1_migrations")[0]?.name,
-    libraryName: (): string =>
-      rows(IdentitySchema, "select value from database_identity where id = 1")[0]?.value ?? "",
+    libraryName: (): string => {
+      const [identity] = rows(IdentitySchema, "select value from database_identity where id = 1");
+
+      if (identity === undefined) throw new Error("the database has no name");
+
+      return identity.value;
+    },
   };
 }
 

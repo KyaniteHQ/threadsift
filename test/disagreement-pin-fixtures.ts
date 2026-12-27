@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+
 import { z } from "zod";
 
 import type { Instance } from "./instance.ts";
@@ -27,6 +29,8 @@ const TopicDisagreementsSchema = z.object({
 
 export async function topicDisagreements(instance: Instance, key: string) {
   const answer = await instance.send("GET", `/api/topics/${key}`);
+
+  assert.equal(answer.status, 200, answer.body);
 
   return TopicDisagreementsSchema.parse(JSON.parse(answer.body)).disagreements;
 }
