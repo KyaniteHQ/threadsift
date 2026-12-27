@@ -2,6 +2,7 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { definitionOf } from "../shared/bindings.ts";
+import { countIn, pluralAfter } from "../shared/counts.ts";
 import {
   attributeOf,
   branchesOf,
@@ -11,8 +12,10 @@ import {
   isIntrinsic,
   tagOf,
 } from "../shared/jsx.ts";
+import { usesOf, valueOf } from "../shared/values.ts";
 
 const LIVE_ROLES = new Set(["alert", "status", "log"]);
+const MAX_DEPTH = 4;
 
 function isLive(element: ESTree.JSXElement): boolean {
   if (tagOf(element) === "output") return true;
@@ -46,18 +49,39 @@ function returnsEarlier(from: ESTree.Node, body: ESTree.Node): boolean {
   );
 }
 
-function comesAndGoes(element: ESTree.JSXElement): boolean {
-  let child: ESTree.Node = element;
-  let { parent }: ESTree.Node = element;
+function holdsInBoth(
+  context: Context,
+  { consequent, alternate }: ESTree.ConditionalExpression,
+  element: ESTree.Node,
+): boolean {
+  if (element.type !== "Identifier") return false;
+
+  const held = new RegExp(String.raw`\b${element.name}\b`, "u");
+
+  return [consequent, alternate].every((side) => held.test(context.sourceCode.getText(side)));
+}
+
+function comesAndGoes(context: Context, element: ESTree.Node, depth = 0): boolean {
+  let child = element;
+  let { parent } = element;
 
   while (parent !== null) {
     if (isFunction(parent)) return parent.body !== null && returnsEarlier(element, parent.body);
 
-    if (parent.type === "ConditionalExpression" && parent.test !== child) return true;
+    if (parent.type === "ConditionalExpression" && parent.test !== child) {
+      return !holdsInBoth(context, parent, element);
+    }
 
     if (parent.type === "LogicalExpression" && parent.right === child) return true;
 
     if (parent.type === "IfStatement" || parent.type === "SwitchCase") return true;
+
+    if (parent.type === "VariableDeclarator" && parent.id.type === "Identifier") {
+      return (
+        depth < MAX_DEPTH &&
+        usesOf(context, parent.id).some((use) => comesAndGoes(context, use, depth + 1))
+      );
+    }
 
     child = parent;
     ({ parent } = parent);
@@ -110,20 +134,38 @@ function holdsFixedText(context: Context, children: ReadonlyArray<ESTree.JSXChil
   );
 }
 
-function holdsDerivedText(children: ReadonlyArray<ESTree.JSXChild>): boolean {
-  return children.some((child) => {
+function saysCount(context: Context, node: ESTree.Node): boolean {
+  const at = valueOf(context, node);
+
+  if (at.type === "ConditionalExpression" || at.type === "LogicalExpression") {
+    return branchesOf(at).some((branch) => saysCount(context, branch));
+  }
+
+  if (at.type === "TemplateLiteral") {
+    return at.expressions.some((expression) => countIn(context, expression) !== null);
+  }
+
+  return (
+    at.type === "CallExpression" &&
+    at.arguments.some((argument) => countIn(context, argument) !== null)
+  );
+}
+
+function holdsDerivedText(context: Context, children: ReadonlyArray<ESTree.JSXChild>): boolean {
+  return children.some((child, index) => {
     if (child.type === "JSXElement") {
-      return isIntrinsic(child) && !isLive(child) && holdsDerivedText(child.children);
+      return isIntrinsic(child) && !isLive(child) && holdsDerivedText(context, child.children);
     }
 
     if (child.type !== "JSXExpressionContainer") return false;
 
-    const { expression } = child;
+    const next = children[index + 1];
+    const counts =
+      next?.type === "JSXText" &&
+      (pluralAfter(next.value) !== null || /^\s*(?:of|\/)\s*$/u.test(next.value)) &&
+      countIn(context, child.expression) !== null;
 
-    return (
-      expression.type === "TemplateLiteral" ||
-      (expression.type === "CallExpression" && expression.callee.type === "Identifier")
-    );
+    return counts || saysCount(context, child.expression);
   });
 }
 
@@ -140,7 +182,7 @@ export const liveRegionRule = defineRule({
       fixed:
         "This live region holds a fixed text, so no change in it is ever spoken, or a note nobody asked for is. Use a plain element, or fill the region when the state changes.",
       derived:
-        "This live region is a visible text that is worked out again on every render, so a screen reader speaks every step in between. Render the text in a plain element and speak it through SettledAnnouncement, which waits until it settles.",
+        "This live region holds a count that is worked out again on every render, so a screen reader speaks every step in between. Render the text in a plain element and speak it through SettledAnnouncement, which waits until it settles.",
     },
   },
   createOnce(context) {
@@ -148,10 +190,11 @@ export const liveRegionRule = defineRule({
       JSXElement(node) {
         if (!isLive(node)) return;
 
-        if (comesAndGoes(node)) context.report({ node: node.openingElement, messageId: "mounted" });
-        else if (holdsFixedText(context, node.children)) {
+        if (comesAndGoes(context, node)) {
+          context.report({ node: node.openingElement, messageId: "mounted" });
+        } else if (holdsFixedText(context, node.children)) {
           context.report({ node: node.openingElement, messageId: "fixed" });
-        } else if (holdsDerivedText(node.children)) {
+        } else if (holdsDerivedText(context, node.children)) {
           context.report({ node: node.openingElement, messageId: "derived" });
         }
       },

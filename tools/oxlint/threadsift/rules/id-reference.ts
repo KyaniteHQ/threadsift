@@ -1,7 +1,9 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { attributeOf, branchesOf, expressionOf, isFunction } from "../shared/jsx.ts";
+import { attributeOf, branchesOf, expressionOf, isFunction, tagOf } from "../shared/jsx.ts";
+import { holdsField, isLiveComponent, originOf } from "../shared/live-components.ts";
+import { bare, constantOf, isReference, usesOf, valueOf } from "../shared/values.ts";
 
 const REFERENCES = new Set([
   "aria-activedescendant",
@@ -13,72 +15,177 @@ const REFERENCES = new Set([
   "htmlFor",
 ]);
 const DESCRIBING = /describ/iu;
+const LIVE_ROLES = new Set(["alert", "status", "log"]);
 
-interface Reference {
-  readonly attribute: ESTree.JSXAttribute;
+interface Named {
+  readonly key: string;
+  readonly origin: ESTree.Node | null;
+  readonly always: boolean;
+}
+
+interface Target {
+  readonly named: Named;
   readonly element: ESTree.JSXElement;
-  readonly described: boolean;
 }
 
-interface Found {
-  readonly targets: Map<string, Array<ESTree.JSXElement>>;
-  readonly references: Map<string, Array<Reference>>;
-}
-
-function pathOf(node: ESTree.Node): Array<ESTree.Node> {
-  const path: Array<ESTree.Node> = [];
-  let at: ESTree.Node | null = node;
-
-  while (at !== null) {
-    path.push(at);
-    at = at.parent;
-  }
-
-  return path;
+interface Reference extends Target {
+  readonly attribute: ESTree.JSXAttribute;
+  readonly name: string;
 }
 
 function ownerOf(node: ESTree.Node): ESTree.Node | null {
-  return pathOf(node).findLast((each) => isFunction(each)) ?? null;
+  let owner: ESTree.Node | null = null;
+  let at: ESTree.Node | null = node;
+
+  while (at !== null) {
+    if (isFunction(at)) owner = at;
+    at = at.parent;
+  }
+
+  return owner;
 }
 
-function isBranch(node: ESTree.Node): boolean {
-  const { parent } = node;
+function leaves(statement: ESTree.Node): boolean {
+  if (statement.type === "BlockStatement") return statement.body.some((each) => leaves(each));
 
-  return (
-    (parent?.type === "ConditionalExpression" && parent.test !== node) ||
-    (parent?.type === "LogicalExpression" && parent.right === node)
-  );
+  return statement.type === "ReturnStatement" || statement.type === "ThrowStatement";
 }
 
-function mayBeAbsentFrom(target: ESTree.JSXElement, element: ESTree.JSXElement): boolean {
-  const around = new Set(pathOf(element));
+function conditionOf(test: string, holds: boolean): string {
+  if (/^![\w.]+$/u.test(test)) return conditionOf(test.slice(1), !holds);
 
-  return pathOf(target).some((node) => !around.has(node) && isBranch(node));
+  return test.includes("!==") && !/&&|\|\|/u.test(test)
+    ? conditionOf(test.replace("!==", "==="), !holds)
+    : `${holds ? "if" : "unless"} ${test}`;
 }
 
-function saysLive(element: ESTree.JSXElement): boolean {
+function conditionsOf(context: Context, node: ESTree.Node): Set<string> {
+  const conditions = new Set<string>();
+  const add = (test: ESTree.Node, holds: boolean): void => {
+    conditions.add(conditionOf(context.sourceCode.getText(test), holds));
+  };
+  let child = node;
+  let at = node.parent;
+
+  while (at !== null) {
+    if ((at.type === "ConditionalExpression" || at.type === "IfStatement") && at.test !== child) {
+      add(at.test, at.consequent === child);
+    } else if (at.type === "LogicalExpression" && at.right === child) {
+      add(at.left, at.operator === "&&");
+    } else if (at.type === "BlockStatement") {
+      for (const statement of at.body) {
+        if (
+          statement.type === "IfStatement" &&
+          statement.range[1] <= node.range[0] &&
+          leaves(statement.consequent)
+        ) {
+          add(statement.test, false);
+        }
+      }
+    }
+
+    child = at;
+    at = at.parent;
+  }
+
+  return conditions;
+}
+
+function mayBeAbsentFrom(context: Context, target: Target, element: ESTree.JSXElement): boolean {
+  const held = conditionsOf(context, element);
+
+  return [...conditionsOf(context, target.element)].some((condition) => !held.has(condition));
+}
+
+function saysLive(context: Context, element: ESTree.JSXElement): boolean {
   const role = expressionOf(attributeOf(element, "role"));
+  const live = expressionOf(attributeOf(element, "aria-live"));
 
   return (
-    attributeOf(element, "aria-live") !== null ||
+    tagOf(element) === "output" ||
+    (live !== null && !(live.type === "Literal" && live.value === "off")) ||
     (role !== null &&
-      branchesOf(role).some((branch) => branch.type === "Literal" && branch.value === "alert"))
+      branchesOf(role).some(
+        (branch) => branch.type === "Literal" && LIVE_ROLES.has(String(branch.value)),
+      )) ||
+    isLiveComponent(context, element)
   );
 }
 
-function namesIn(context: Context, expression: ESTree.Expression): Array<string> {
-  const direct = context.sourceCode.getText(expression);
-
-  if (expression.type === "Identifier" || expression.type === "TemplateLiteral") return [direct];
-
-  return [...new Set(direct.match(/\b[A-Za-z_$][\w$]*\b/gu))];
+function isUseId(context: Context, node: ESTree.Node | null): boolean {
+  return (
+    node?.type === "CallExpression" && /\buseId$/u.test(context.sourceCode.getText(node.callee))
+  );
 }
 
-function added<Value>(map: Map<string, Array<Value>>, key: string, value: Value): void {
-  const held = map.get(key);
+function namesIn(context: Context, node: ESTree.Node, always = true): Array<Named> {
+  const value = valueOf(context, node);
+  const at = isUseId(context, value) ? bare(node) : value;
 
-  if (held === undefined) map.set(key, [value]);
-  else held.push(value);
+  if (at.type === "Literal") {
+    return String(at.value ?? "")
+      .split(/\s+/u)
+      .flatMap((key) => (key === "" ? [] : [{ key: `"${key}"`, origin: null, always }]));
+  }
+
+  if (at.type === "TemplateLiteral" && at.quasis.some((quasi) => /\s/u.test(quasi.value.raw))) {
+    return at.expressions.flatMap((each) => namesIn(context, each, always));
+  }
+
+  if (at.type === "ConditionalExpression") {
+    return [at.consequent, at.alternate].flatMap((each) => namesIn(context, each, false));
+  }
+
+  if (at.type === "LogicalExpression") {
+    return [at.left, at.right].flatMap((each) => namesIn(context, each, false));
+  }
+
+  if (at.type === "CallExpression") {
+    return at.arguments.flatMap((each) => namesIn(context, each, false));
+  }
+
+  if (at.type === "ArrayExpression") {
+    return at.elements.flatMap((each) => (each === null ? [] : namesIn(context, each, false)));
+  }
+
+  const named = isReference(node) ? node : at;
+
+  return [{ key: context.sourceCode.getText(named), origin: originOf(context, named), always }];
+}
+
+function isSame(one: Named, other: Named): boolean {
+  return (
+    one.key === other.key &&
+    (one.origin === other.origin || one.origin === null || other.origin === null)
+  );
+}
+
+function isOnlyReferred(context: Context, { origin, key }: Named): boolean {
+  if (
+    origin?.type !== "VariableDeclarator" ||
+    origin.id.type !== "Identifier" ||
+    origin.id.name !== key ||
+    !isUseId(context, origin.init)
+  ) {
+    return false;
+  }
+
+  return usesOf(context, origin.id).every((use) => {
+    let at = use.parent;
+
+    while (at !== null && at.type !== "JSXAttribute" && !isFunction(at)) {
+      if (at.type === "VariableDeclarator") return false;
+      at = at.parent;
+    }
+
+    return (
+      at?.type === "JSXAttribute" &&
+      at.name.type === "JSXIdentifier" &&
+      REFERENCES.has(at.name.name) &&
+      isReference(use) &&
+      constantOf(context, use) === origin
+    );
+  });
 }
 
 export const idReferenceRule = defineRule({
@@ -91,16 +198,20 @@ export const idReferenceRule = defineRule({
     messages: {
       absent:
         "The element with this id is rendered only in some states, so the reference points at nothing in the others. Set the reference under the same condition, as in {{attribute}}={open ? id : undefined}.",
+      nowhere:
+        "No element gets this id, so the reference points at nothing. Give the id to the element that {{attribute}} means.",
       twice:
-        "This element describes a control through its id and is a live region too, so a screen reader speaks its text twice. Take the live role off, or announce it only where no control is described by it.",
+        "This element describes a field through its id and is a live region too, so a refusal that moves the focus to the field is spoken twice. Take the live role off, or announce it only where no field is described by it.",
     },
   },
   createOnce(context) {
-    let found: Found = { targets: new Map(), references: new Map() };
+    let targets: Array<Target> = [];
+    let references: Array<Reference> = [];
 
     return {
       before() {
-        found = { targets: new Map(), references: new Map() };
+        targets = [];
+        references = [];
       },
       JSXElement(node) {
         for (const attribute of node.openingElement.attributes) {
@@ -112,41 +223,45 @@ export const idReferenceRule = defineRule({
           if (expression === null) continue;
 
           if (name === "id") {
-            added(found.targets, context.sourceCode.getText(expression), node);
+            for (const named of namesIn(context, expression)) {
+              targets.push({ named, element: node });
+            }
           } else if (REFERENCES.has(name) || DESCRIBING.test(name)) {
-            for (const key of namesIn(context, expression)) {
-              added(found.references, key, {
-                attribute,
-                element: node,
-                described: DESCRIBING.test(name),
-              });
+            for (const named of namesIn(context, expression)) {
+              references.push({ named, attribute, name, element: node });
             }
           }
         }
       },
       "Program:exit"() {
-        for (const [key, targets] of found.targets) {
-          const references = found.references.get(key) ?? [];
+        for (const reference of references) {
+          const { attribute, name, element, named } = reference;
 
-          for (const { attribute, element } of references) {
-            const near = targets.filter((target) => ownerOf(target) === ownerOf(element));
-            const name = attribute.name.type === "JSXIdentifier" ? attribute.name.name : "";
-            const expression = expressionOf(attribute);
+          if (!REFERENCES.has(name)) continue;
 
-            if (
-              REFERENCES.has(name) &&
-              (expression?.type === "Identifier" || expression?.type === "TemplateLiteral") &&
-              near.length > 0 &&
-              near.every((target) => mayBeAbsentFrom(target, element))
-            ) {
-              context.report({ node: attribute, messageId: "absent", data: { attribute: name } });
-            }
+          const near = targets.filter(
+            (target) => isSame(target.named, named) && ownerOf(target.element) === ownerOf(element),
+          );
+          const isAbsent =
+            named.always &&
+            near.length > 0 &&
+            near.every((target) => mayBeAbsentFrom(context, target, element));
+
+          if (isAbsent) {
+            context.report({ node: attribute, messageId: "absent", data: { attribute: name } });
+          } else if (near.length === 0 && isOnlyReferred(context, named)) {
+            context.report({ node: attribute, messageId: "nowhere", data: { attribute: name } });
           }
+        }
 
-          if (references.some(({ described }) => described)) {
-            for (const target of targets.filter((each) => saysLive(each))) {
-              context.report({ node: target.openingElement, messageId: "twice" });
-            }
+        for (const target of targets) {
+          const describes = references.some(
+            ({ name, named, element }) =>
+              DESCRIBING.test(name) && isSame(target.named, named) && holdsField(context, element),
+          );
+
+          if (describes && saysLive(context, target.element)) {
+            context.report({ node: target.element.openingElement, messageId: "twice" });
           }
         }
       },

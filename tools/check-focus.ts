@@ -3,17 +3,25 @@ import { globSync, readFileSync } from "node:fs";
 import { focusProblems } from "./focus-rules.ts";
 
 const SHEETS = ["web/src/**/*.css", "extension/entrypoints/**/*.css", "design/system/**/*.css"];
-const MARKUP = ["web/src/**/*.tsx"];
+const MARKUP = ["web/src/**/*.{ts,tsx}"];
 
 const root = new URL("../", import.meta.url);
 
-const sourcesOf = (patterns: ReadonlyArray<string>) =>
-  globSync([...patterns], { cwd: root })
-    .toSorted()
-    .map((path) => ({ path, text: readFileSync(new URL(path, root), "utf8") }));
+const sourcesOf = (pattern: string) => {
+  const paths = globSync(pattern, { cwd: root }).toSorted();
 
-const sheets = sourcesOf(SHEETS);
-const problems = focusProblems(sheets, sourcesOf(MARKUP));
+  if (paths.length === 0) {
+    throw new Error(`No file matches ${pattern}, so its focus rules are unchecked`);
+  }
+
+  return paths.map((path) => ({ path, text: readFileSync(new URL(path, root), "utf8") }));
+};
+
+const sheets = SHEETS.flatMap((pattern) => sourcesOf(pattern));
+const problems = focusProblems(
+  sheets,
+  MARKUP.flatMap((pattern) => sourcesOf(pattern)),
+);
 
 if (problems.length > 0) {
   process.stderr.write(`${problems.join("\n")}\n`);

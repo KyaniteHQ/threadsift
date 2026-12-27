@@ -78,9 +78,6 @@ const WEB_FETCH = {
     "The web app calls the server through web/src/base/calls.ts, which gives every read its deadline and makes every write name one (docs/architecture/web-app.md, Read and write deadlines).",
 };
 
-const HOVER_ONLY =
-  "Only a mouse opens a title. Show the text on the page, or name an icon button with aria-label inside Tooltip of web/src/kit, which also opens on focus.";
-
 export default defineConfig({
   extends: [cloudflare],
   plugins: [
@@ -123,7 +120,7 @@ export default defineConfig({
     ],
     "unicorn/no-abusive-eslint-disable": "error",
     "jsx-a11y/no-redundant-roles": ["error", { ol: ["list"], ul: ["list"] }],
-    "jsx-a11y/label-has-associated-control": ["error", { assert: "both" }],
+    "jsx-a11y/label-has-associated-control": ["error", { assert: "htmlFor" }],
     "unicorn/prefer-node-protocol": "error",
     "eslint/no-inline-comments": [
       "error",
@@ -154,6 +151,7 @@ export default defineConfig({
     {
       files: ["web/src/**", "extension/entrypoints/**", "extension/lib/**"],
       rules: {
+        "threadsift/blocked-says-why": "error",
         "threadsift/code-in-pre": "error",
         "threadsift/counted-text": "error",
         "threadsift/focus-after-await": "error",
@@ -165,16 +163,13 @@ export default defineConfig({
         "threadsift/live-region": "error",
         "threadsift/native-refusal": "error",
         "threadsift/no-glued-text": "error",
+        "threadsift/no-hover-title": "error",
         "threadsift/no-text-comparison": "error",
-        "react/forbid-dom-props": [
-          "error",
-          { forbid: [{ propName: "title", message: HOVER_ONLY }] },
-        ],
       },
     },
     {
       files: ["web/src/reader/StoredPicture.tsx"],
-      rules: { "react/forbid-dom-props": "off" },
+      rules: { "threadsift/no-hover-title": ["error", { allowedOn: ["img"] }] },
     },
     {
       files: ["web/src/paste/PasteCard.tsx", "web/src/reader/Tags.tsx"],

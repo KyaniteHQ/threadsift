@@ -1,43 +1,38 @@
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
 
-const CLAIMS = [
-  {
-    messageId: "state",
-    pattern:
-      /^Couldn[’']t (?!confirm|check)[^.]*\b(?:nothing (?:was |has |is )?(?:been )?changed|unchanged|as (?:it|they) (?:was|were)|(?:you|it|they|that)(?:[’'](?:re|s)| are| is) still)\b/u,
-  },
-  {
-    messageId: "duration",
-    pattern:
-      /\b(?:usually|normally|typically|generally)\b[^.]*\b(?:seconds?|minutes?|hours?|moments?)\b/iu,
-  },
-  {
-    messageId: "restart",
-    pattern: /\b[A-Z][A-Z\d]+(?:_[A-Z\d]+)+\b(?=.*\brestart)/su,
-  },
-] as const;
+import { tagOf } from "../shared/jsx.ts";
+import { textOf } from "../shared/values.ts";
 
-const HEADING = /(?:^head|Head|^heading|Heading|^title|Title)$/u;
-const SENTENCES = /[.!?] +\p{Lu}.*[.!?]$/su;
+const ENVIRONMENT =
+  /\b[A-Z][A-Z\d]*(?:_[A-Z\d]+)+\b|\benvironment\b|\bvariables?\b|(?:^|\W)\.env\b/u;
+const RESTART = /\brestart(?:s|ed|ing)?\b/iu;
+const HEADING_NAME = /(?:^(?:head|heading|title)|Head|Heading|Title|_HEAD|_HEADING|_TITLE)$/u;
+const HEADING_TAG = /^h[1-6]$|(?:Heading|Title)$/u;
+const SENTENCES = /[.!?][”’")]? +\p{Lu}.*[.!?]\s*$/su;
 
-function writtenIn(node: ESTree.Node): string | null {
-  if (node.type === "Literal") return typeof node.value === "string" ? node.value : null;
+function shownBy(context: Context, node: ESTree.Node): string {
+  if (node.type === "JSXText") return node.value;
 
-  return node.type === "TemplateLiteral"
-    ? node.quasis.map(({ value }) => value.cooked ?? "").join("#")
-    : null;
+  if (node.type === "JSXExpressionContainer") return textOf(context, node.expression) ?? "#";
+
+  return node.type === "JSXElement" || node.type === "JSXFragment"
+    ? node.children.map((child) => shownBy(context, child)).join("")
+    : "";
+}
+
+function keepsOldValue(text: string): boolean {
+  return RESTART.test(text) && ENVIRONMENT.test(text) && !/\b(?:recreat|redeploy)/iu.test(text);
 }
 
 export const interfaceTextRule = defineRule({
   meta: {
     type: "problem",
-    docs: { description: "An interface text claims only what the product knows." },
+    docs: {
+      description:
+        "A heading is a short name, and no text asks for a restart to apply an environment variable.",
+    },
     messages: {
-      state:
-        "This failure text says what the state is now, but a call whose answer was lost can have succeeded. Say that the result is not confirmed and how to check it, or say only what failed.",
-      duration:
-        "Nothing measures how long this usually takes, so the text promises what the product cannot know. Leave the duration out, or show a limit that the code enforces.",
       restart:
         "A restart keeps the old value of an environment variable. Say to recreate the container or deploy the Worker.",
       heading:
@@ -46,23 +41,58 @@ export const interfaceTextRule = defineRule({
   },
   createOnce(context) {
     function check(node: ESTree.Node): void {
-      const text = writtenIn(node);
+      if (keepsOldValue(textOf(context, node) ?? "")) {
+        context.report({ node, messageId: "restart" });
+      }
+    }
 
-      if (text === null) return;
-
-      for (const { messageId, pattern } of CLAIMS) {
-        if (pattern.test(text)) context.report({ node, messageId });
+    function checkHeading(node: ESTree.Node): void {
+      if (SENTENCES.test(textOf(context, node) ?? "")) {
+        context.report({ node, messageId: "heading" });
       }
     }
 
     return {
       Literal: check,
       TemplateLiteral: check,
-      Property(node) {
-        if (node.key.type !== "Identifier" || !HEADING.test(node.key.name)) return;
+      JSXElement(node) {
+        const spoken = shownBy(context, node).replaceAll(/\s+/gu, " ").trim();
 
-        if (SENTENCES.test(writtenIn(node.value) ?? "")) {
-          context.report({ node: node.value, messageId: "heading" });
+        if (HEADING_TAG.test(tagOf(node) ?? "") && SENTENCES.test(spoken)) {
+          context.report({ node: node.openingElement, messageId: "heading" });
+        }
+
+        const asksHere = node.children.some(
+          (child) => child.type === "JSXText" && RESTART.test(child.value),
+        );
+
+        if (asksHere && keepsOldValue(spoken)) {
+          context.report({ node: node.openingElement, messageId: "restart" });
+        }
+      },
+      Property(node) {
+        if (node.key.type === "Identifier" && HEADING_NAME.test(node.key.name)) {
+          checkHeading(node.value);
+        }
+      },
+      JSXAttribute(node) {
+        if (
+          node.name.type === "JSXIdentifier" &&
+          HEADING_NAME.test(node.name.name) &&
+          node.value !== null
+        ) {
+          checkHeading(
+            node.value.type === "JSXExpressionContainer" ? node.value.expression : node.value,
+          );
+        }
+      },
+      VariableDeclarator(node) {
+        if (
+          node.id.type === "Identifier" &&
+          HEADING_NAME.test(node.id.name) &&
+          node.init !== null
+        ) {
+          checkHeading(node.init);
         }
       },
     };

@@ -11,10 +11,12 @@ interface StyleRule {
 }
 
 const FOCUS = /:focus(?:-visible|-within)?\b/u;
-const STATE =
-  /:(?:checked|hover|active|target|indeterminate)\b|\[aria-(?:pressed|checked|selected|current|expanded)/u;
-const HEADING_OR_MAIN = /<(?:h[1-6]|main)\b[^>]*>|<\w+\b[^>]*"h[1-6]"[^>]*>/gu;
+const STATE = /\[(?!data-(?:style|bp|column|theme)\b)|:(?!:|is\b|where\b|not\b|has\(\[)[a-z]/u;
+const TAG = /<(\w[\w.]*)((?:[^<>{}]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*)>/gu;
+const CLASSES = /\bclassName=(?:"[^"]*"|\{[^}]*\})/u;
+const CONTROL = /^(?:a|button|input|select|summary|textarea)$|(?:Button|Input|Link|Select)$/u;
 const QUOTED = /["`]([^"`]*)["`]/gu;
+const NO_OUTLINE = /^outline-(?:none|0|\[(?:0|none)[^\]]*\])$/u;
 
 function partsAt(text: string, isEnd: (char: string) => boolean): Array<string> {
   const parts: Array<string> = [];
@@ -165,70 +167,123 @@ function plain(compound: string): string {
   return compound.replace(/:has\(.*$/su, "").replaceAll(/:[\w-]+(?:\([^)]*\))?/gu, "");
 }
 
-function drawsOutline({ declarations }: StyleRule): boolean {
-  const outline = declarations.get("outline");
+function outlineOf({ declarations }: StyleRule): "drawn" | "dropped" | null {
+  const values = ["outline", "outline-style", "outline-width"].flatMap((name) => {
+    const value = declarations.get(name);
 
-  return outline !== undefined && !/^(?:none|0)\b/u.test(outline);
+    return value === undefined ? [] : [value.replace(/\s*!important$/u, "").toLowerCase()];
+  });
+
+  if (values.length === 0) return null;
+
+  if (values.some((value) => /(?:^|\s)(?:none|0(?:[a-z]+|%)?)(?:\s|$)/u.test(value))) {
+    return "dropped";
+  }
+
+  return declarations.has("outline") ? "drawn" : null;
 }
 
-function dropsOutline({ declarations }: StyleRule): boolean {
-  return (
-    /^(?:none|0)\b/u.test(declarations.get("outline") ?? "") ||
-    declarations.get("outline-style") === "none" ||
-    declarations.get("outline-width") === "0"
-  );
+function isOnlyWithoutForcedColors(condition: string): boolean {
+  return /forced-colors:\s*none/u.test(condition);
+}
+
+function isAlwaysMet(condition: string): boolean {
+  return /^@(?:layer|supports)\b|^@media\s*\(\s*forced-colors:\s*active\s*\)$/u.test(condition);
+}
+
+function holdsWherever(replacement: StyleRule, { conditions }: StyleRule): boolean {
+  return replacement.conditions.every((each) => conditions.includes(each) || isAlwaysMet(each));
+}
+
+function partsOf(selector: string): Array<string> {
+  return selector.match(/[.#][\w-]+/gu) ?? [];
+}
+
+function isInside(container: string, selector: string): boolean {
+  const parts = partsOf(container);
+
+  return parts.length > 0 && parts.every((part) => partsOf(selector).includes(part));
+}
+
+function ancestorsOf(selector: string): string {
+  return compoundsOf(selector).slice(0, -1).join(" ");
+}
+
+function marks(replacement: string, selector: string, subject: string): boolean {
+  const around = partsOf(ancestorsOf(replacement)).filter((part) => part !== ".app");
+
+  return subjectsOf(replacement).some((last) => {
+    const inner = insideHas(last);
+
+    if (inner !== null) {
+      const focused = compoundsOf(inner).at(-1) ?? "";
+      const holder = plain(focused);
+
+      return (
+        FOCUS.test(inner) &&
+        holder === plain(subject) &&
+        (/^[.#[]/u.test(holder) || isInside(plain(last), selector))
+      );
+    }
+
+    if (/:focus-within\b/u.test(last)) return isInside(plain(last), ancestorsOf(selector));
+
+    return (
+      FOCUS.test(last) &&
+      plain(last) !== "" &&
+      plain(last) === plain(subject) &&
+      around.every((part) => partsOf(selector).includes(part))
+    );
+  });
 }
 
 function isShownElsewhere(
-  selector: string,
+  rule: StyleRule,
   subject: string,
-  drawn: ReadonlyArray<string>,
+  drawn: ReadonlyArray<StyleRule>,
 ): boolean {
   const held = insideHas(subject);
-  const holder = plain(subject);
+  const drawing = drawn.filter((each) => holdsWherever(each, rule));
 
   if (held !== null) {
     const focused = compoundsOf(held).at(-1) ?? "";
+    const holder = plain(subject);
 
-    return drawn.some(
-      (each) => each.includes(holder) && subjectsOf(each).some((last) => last === focused),
+    return drawing.some(
+      ({ selector }) =>
+        selector.includes(holder) && subjectsOf(selector).some((last) => last === focused),
     );
   }
 
-  return drawn.some((each) =>
-    subjectsOf(each).some((last) => {
-      const inner = insideHas(last);
-
-      return (
-        inner !== null &&
-        FOCUS.test(inner) &&
-        plain(compoundsOf(inner).at(-1) ?? "") === holder &&
-        (/^[.#[]/u.test(holder) || selector.includes(plain(last)))
-      );
-    }),
-  );
+  return drawing.some(({ selector }) => marks(selector, rule.selector, subject));
 }
+
+const DROPPED =
+  "drops the focus outline and nothing draws one in forced colours, which erase shadows and border colours";
 
 function lostFocus(
   rule: StyleRule,
-  drawn: ReadonlyArray<string>,
+  drawn: ReadonlyArray<StyleRule>,
   scriptFocused: ReadonlySet<string>,
 ): Array<string> {
-  if (!dropsOutline(rule)) return [];
-
-  if (rule.conditions.some((each) => /forced-colors:\s*none/u.test(each))) return [];
+  if (
+    outlineOf(rule) !== "dropped" ||
+    rule.conditions.some((each) => isOnlyWithoutForcedColors(each))
+  ) {
+    return [];
+  }
 
   return subjectsOf(rule.selector).flatMap((subject) => {
-    if (/:not\(:focus-visible\)/u.test(subject) || /::/u.test(subject)) return [];
+    if (/:not\(:focus-visible\)|::/u.test(subject)) return [];
 
     const classes = plain(subject).match(/(?<=\.)[\w-]+/gu) ?? [];
 
     if (classes.length > 0 && classes.every((each) => scriptFocused.has(each))) return [];
 
-    return isShownElsewhere(rule.selector, subject, drawn)
+    return isShownElsewhere(rule, subject, drawn)
       ? []
       : [
-          `${rule.path}: "${rule.selector}" drops the focus outline and nothing draws one in forced colours, which erase shadows and border colours. Set outline-color: transparent, or drop it inside @media (forced-colors: none)`,
+          `${rule.path}: "${rule.selector}" ${DROPPED}. Set outline-color: transparent, or drop it inside @media (forced-colors: none)`,
         ];
   });
 }
@@ -236,7 +291,7 @@ function lostFocus(
 function stolenOutline(rule: StyleRule): Array<string> {
   const last = compoundsOf(rule.selector).at(-1) ?? "";
 
-  return drawsOutline(rule) &&
+  return outlineOf(rule) === "drawn" &&
     !FOCUS.test(rule.selector) &&
     STATE.test(last) &&
     !last.includes("::")
@@ -246,16 +301,78 @@ function stolenOutline(rule: StyleRule): Array<string> {
     : [];
 }
 
-function spokenMark(rule: StyleRule, silent: ReadonlySet<string>): Array<string> {
+function isSilent({ declarations }: StyleRule): boolean {
+  return declarations.get("content")?.includes(" / ") === true;
+}
+
+function spokenMark(rule: StyleRule, silent: ReadonlyArray<StyleRule>): Array<string> {
   const content = rule.declarations.get("content") ?? "none";
 
   return /^(?:none|normal|""|''|counters?\([^)]*\))$/u.test(content) ||
-    content.includes(" / ") ||
-    silent.has(rule.selector)
+    isSilent(rule) ||
+    silent.some((each) => each.selector === rule.selector && holdsWherever(each, rule))
     ? []
     : [
         `${rule.path}: "${rule.selector}" adds a text that a screen reader speaks. Give it an alternative, as in content: "#" / ""`,
       ];
+}
+
+interface Tag {
+  readonly kind: "control" | "title" | "other";
+  readonly classes: ReadonlyArray<string>;
+}
+
+function wordsIn(text: string): Array<string> {
+  return [...text.matchAll(QUOTED)]
+    .flatMap(([, words = ""]) => words.split(/\s+/u))
+    .filter((word) => word !== "");
+}
+
+function tagsIn(text: string): Array<Tag> {
+  return [...text.matchAll(TAG)].map(([, tag = "", attributes = ""]) => {
+    if (/^(?:h[1-6]|main)$/u.test(tag)) {
+      return { kind: "title", classes: wordsIn(CLASSES.exec(attributes)?.[0] ?? "") };
+    }
+
+    if (/="h[1-6]"/u.test(attributes)) return { kind: "title", classes: wordsIn(attributes) };
+
+    return {
+      kind: CONTROL.test(tag) || /\btabIndex=\{0\}/u.test(attributes) ? "control" : "other",
+      classes: wordsIn(CLASSES.exec(attributes)?.[0] ?? ""),
+    };
+  });
+}
+
+function scriptFocusedIn(tags: ReadonlyArray<Tag>): Set<string> {
+  const classesOf = (kind: Tag["kind"]) =>
+    tags.flatMap((tag) => (tag.kind === kind ? tag.classes : []));
+  const ofControls = new Set(classesOf("control"));
+
+  return new Set(classesOf("title").filter((each) => !ofControls.has(each)));
+}
+
+function utilityOf(word: string): string {
+  return word.replace(/^(?:[^:[\]]*(?:\[[^\]]*\])?[^:[\]]*:)+/u, "").replaceAll(/^!|!$/gu, "");
+}
+
+function lostUtility({ path, text }: Source): Array<string> {
+  const headings = [...text.matchAll(TAG)].flatMap(([found, tag = ""]) =>
+    /^(?:h[1-6]|main)$/u.test(tag) ? [found] : [],
+  );
+
+  return [...text.matchAll(QUOTED)].flatMap(([quoted, words = ""]) => {
+    const each = words.split(/\s+/u);
+    const dropped = each.find((word) => NO_OUTLINE.test(utilityOf(word)));
+    const isDrawn = each.some(
+      (word) => /focus/u.test(word) && /^outline(?:-\d+)?$/u.test(utilityOf(word)),
+    );
+
+    return dropped === undefined || isDrawn || headings.some((heading) => heading.includes(quoted))
+      ? []
+      : [
+          `${path}: "${dropped}" ${DROPPED}. Use outline-hidden, which keeps an outline in forced colours`,
+        ];
+  });
 }
 
 export function focusProblems(
@@ -263,21 +380,14 @@ export function focusProblems(
   markup: ReadonlyArray<Source>,
 ): Array<string> {
   const rules = sheets.flatMap(({ path, text }) => rulesIn(path, withoutComments(text), [], []));
-  const drawn = rules.flatMap((rule) => (drawsOutline(rule) ? [rule.selector] : []));
-  const silent = new Set(
-    rules.flatMap(({ selector, declarations }) =>
-      declarations.get("content")?.includes(" / ") === true ? [selector] : [],
-    ),
-  );
-  const scriptFocused = new Set(
-    markup.flatMap(({ text }) =>
-      [...text.matchAll(HEADING_OR_MAIN)].flatMap(([tag]) =>
-        [...tag.matchAll(QUOTED)].flatMap(([, words = ""]) => words.split(/\s+/u)),
-      ),
-    ),
-  );
+  const drawn = rules.filter((rule) => outlineOf(rule) === "drawn");
+  const silent = rules.filter((rule) => isSilent(rule));
+  const scriptFocused = scriptFocusedIn(markup.flatMap(({ text }) => tagsIn(text)));
 
-  return rules.flatMap((rule) =>
-    [lostFocus(rule, drawn, scriptFocused), stolenOutline(rule), spokenMark(rule, silent)].flat(),
-  );
+  return [
+    ...rules.flatMap((rule) =>
+      [lostFocus(rule, drawn, scriptFocused), stolenOutline(rule), spokenMark(rule, silent)].flat(),
+    ),
+    ...markup.flatMap((source) => lostUtility(source)),
+  ];
 }

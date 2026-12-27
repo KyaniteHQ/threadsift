@@ -1,112 +1,22 @@
 import { defineRule } from "@oxlint/plugins";
-import type { Context, ESTree } from "@oxlint/plugins";
+import type { ESTree } from "@oxlint/plugins";
 
-import { definitionOf } from "../shared/bindings.ts";
+import { countIn, excludesOne, mayBeOne, pluralAfter } from "../shared/counts.ts";
+import { bare, entriesOf, memberName, textOf } from "../shared/values.ts";
 
-const HELPERS = new Set(["filled"]);
-const PLURAL_SLOT = /(?<!\bof )\{(\w+)\} (?:[a-z]+ )?[a-z]{2,}s\b/gu;
-const CONSTANT = /^[A-Z][A-Z\d_]*$/u;
-const GLOBALS = new Set(["String", "Math", "groupedNumber", "undefined"]);
+const SLOT = /(?<!\bof )\{(\w+)\}/gu;
 
-function propertyOf(object: ESTree.ObjectExpression, wanted: string): ESTree.Expression | null {
-  for (const property of object.properties) {
-    if (property.type !== "Property" || property.computed) continue;
+function textAfter(children: ReadonlyArray<ESTree.JSXChild>, index: number): string {
+  const [next, beyond] = children.slice(index + 1, index + 3);
 
-    const { key, value } = property;
-    const name = key.type === "Identifier" ? key.name : key.type === "Literal" ? key.value : null;
+  if (next?.type === "JSXText") return next.value.replace(/^[^\S\n]+/u, " ");
 
-    if (name === wanted) return value;
-  }
-
-  return null;
-}
-
-function bare(expression: ESTree.Expression): ESTree.Expression {
-  return expression.type === "TSAsExpression" || expression.type === "TSSatisfiesExpression"
-    ? bare(expression.expression)
-    : expression;
-}
-
-function resolved(context: Context, expression: ESTree.Expression): ESTree.Expression | null {
-  if (expression.type === "Literal" || expression.type === "TemplateLiteral") return expression;
-
-  if (expression.type === "Identifier") {
-    const definition = definitionOf(context, expression);
-
-    return definition?.type === "Variable" &&
-      definition.node.type === "VariableDeclarator" &&
-      definition.node.init !== null
-      ? bare(definition.node.init)
-      : null;
-  }
-
-  if (expression.type !== "MemberExpression") return null;
-
-  const holder = resolved(context, expression.object);
-  const { property } = expression;
-  const name =
-    !expression.computed && property.type === "Identifier"
-      ? property.name
-      : property.type === "Literal" && typeof property.value === "string"
-        ? property.value
-        : null;
-
-  if (holder?.type !== "ObjectExpression" || name === null) return null;
-
-  const value = propertyOf(holder, name);
-
-  return value === null ? null : bare(value);
-}
-
-function textOf(context: Context, expression: ESTree.Expression): string | null {
-  const text = resolved(context, expression);
-
-  if (text?.type === "Literal") return typeof text.value === "string" ? text.value : null;
-
-  return text?.type === "TemplateLiteral"
-    ? text.quasis.map(({ value }) => value.cooked ?? "").join("#")
-    : null;
-}
-
-function mayBeOne(context: Context, value: ESTree.Expression): boolean {
-  const names = context.sourceCode.getText(value).match(/(?<![.\w])[A-Za-z_$][\w$]*/gu) ?? [];
-
-  return names.some((name) => !CONSTANT.test(name) && !GLOBALS.has(name));
-}
-
-function returnsAtOne(context: Context, statement: ESTree.Node): boolean {
-  return (
-    statement.type === "IfStatement" &&
-    /=== 1\b/u.test(context.sourceCode.getText(statement.test)) &&
-    /\breturn\b/u.test(context.sourceCode.getText(statement.consequent))
-  );
-}
-
-function isGuarded(context: Context, call: ESTree.Node): boolean {
-  let child: ESTree.Node = call;
-  let at = call.parent;
-
-  while (at !== null) {
-    if (
-      (at.type === "ConditionalExpression" || at.type === "IfStatement") &&
-      at.test !== child &&
-      /[<>]|=== 1\b/u.test(context.sourceCode.getText(at.test))
-    ) {
-      return true;
-    }
-
-    if (
-      at.type === "BlockStatement" &&
-      at.body.some((statement) => statement.end <= call.start && returnsAtOne(context, statement))
-    ) {
-      return true;
-    }
-
-    child = at;
-    at = at.parent;
-  }
-
-  return false;
+  return next?.type === "JSXExpressionContainer" &&
+    next.expression.type === "Literal" &&
+    next.expression.value === " " &&
+    beyond?.type === "JSXText"
+    ? ` ${beyond.value.trimStart()}`
+    : "";
 }
 
 export const countedTextRule = defineRule({
@@ -119,36 +29,76 @@ export const countedTextRule = defineRule({
     },
   },
   createOnce(context) {
+    const check = (node: ESTree.Node, counted: ESTree.Node, after: string): void => {
+      const noun = pluralAfter(after);
+
+      if (noun !== null && !excludesOne(context, node, counted)) {
+        context.report({ node, messageId: "plural", data: { noun } });
+      }
+    };
+
     return {
+      BinaryExpression(node) {
+        if (node.operator !== "+") return;
+
+        const { left, right } = node;
+        const before =
+          left.type === "BinaryExpression" && left.operator === "+" ? left.right : left;
+        const counted = countIn(context, before);
+
+        if (counted !== null) check(node, counted, textOf(context, right) ?? "");
+      },
       CallExpression(node) {
-        const { callee, arguments: args } = node;
-        const [template, values] = args;
+        const [template, given] = node.arguments;
 
         if (
-          callee.type !== "Identifier" ||
-          !HELPERS.has(callee.name) ||
-          template === undefined ||
-          template.type === "SpreadElement" ||
-          values?.type !== "ObjectExpression"
+          node.callee.type === "MemberExpression" &&
+          /^replace(?:All)?$/u.test(memberName(node.callee) ?? "") &&
+          template !== undefined &&
+          given !== undefined
         ) {
+          const slot = textOf(context, template);
+          const text = textOf(context, node.callee.object);
+
+          if (slot !== null && text?.includes(slot) === true && mayBeOne(context, given)) {
+            check(node, given, text.slice(text.indexOf(slot) + slot.length));
+          }
+        }
+
+        if (node.callee.type !== "Identifier" || template === undefined || given === undefined) {
           return;
         }
 
-        const text = textOf(context, template);
+        const values = bare(given);
+        const text = values.type === "ObjectExpression" ? textOf(context, template) : null;
 
-        if (text === null || isGuarded(context, node)) return;
+        if (values.type !== "ObjectExpression" || text === null) return;
 
-        for (const [found, slot = ""] of text.matchAll(PLURAL_SLOT)) {
-          const value = propertyOf(values, slot);
+        for (const found of text.matchAll(SLOT)) {
+          const value = entriesOf(values).get(found[1] ?? "");
 
-          if (value !== null && mayBeOne(context, value)) {
-            context.report({
-              node,
-              messageId: "plural",
-              data: { noun: found.slice(found.indexOf("}") + 2) },
-            });
+          if (value !== undefined && mayBeOne(context, value)) {
+            check(node, value, text.slice(found.index + found[0].length));
           }
         }
+      },
+      TemplateLiteral(node) {
+        node.expressions.forEach((expression, index) => {
+          const counted = countIn(context, expression);
+
+          if (counted !== null && !/\bof $/u.test(node.quasis[index]?.value.cooked ?? "")) {
+            check(node, counted, node.quasis[index + 1]?.value.cooked ?? "");
+          }
+        });
+      },
+      JSXElement(node) {
+        node.children.forEach((child, index) => {
+          if (child.type !== "JSXExpressionContainer") return;
+
+          const counted = countIn(context, child.expression);
+
+          if (counted !== null) check(child, counted, textAfter(node.children, index));
+        });
       },
     };
   },

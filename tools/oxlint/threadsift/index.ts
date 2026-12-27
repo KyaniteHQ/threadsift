@@ -1,5 +1,6 @@
 import { eslintCompatPlugin } from "@oxlint/plugins";
 
+import { blockedSaysWhyRule } from "./rules/blocked-says-why.ts";
 import { codeInPreRule } from "./rules/code-in-pre.ts";
 import { countedTextRule } from "./rules/counted-text.ts";
 import { focusAfterAwaitRule } from "./rules/focus-after-await.ts";
@@ -14,6 +15,7 @@ import { nativeRefusalRule } from "./rules/native-refusal.ts";
 import { noAwaitBeforeRethrowRule } from "./rules/no-await-before-rethrow.ts";
 import { noCommentsRule } from "./rules/no-comments.ts";
 import { noGluedTextRule } from "./rules/no-glued-text.ts";
+import { noHoverTitleRule } from "./rules/no-hover-title.ts";
 import { noItemInsertRule } from "./rules/no-item-insert.ts";
 import { noRestrictedImportTypesRule } from "./rules/no-restricted-import-types.ts";
 import { noServerValueImportRule } from "./rules/no-server-value-import.ts";
@@ -24,6 +26,7 @@ import { staticImportSourceRule } from "./rules/static-import-source.ts";
 export default eslintCompatPlugin({
   meta: { name: "threadsift" },
   rules: {
+    "blocked-says-why": blockedSaysWhyRule,
     "code-in-pre": codeInPreRule,
     "counted-text": countedTextRule,
     "focus-after-await": focusAfterAwaitRule,
@@ -38,6 +41,7 @@ export default eslintCompatPlugin({
     "no-await-before-rethrow": noAwaitBeforeRethrowRule,
     "no-comments": noCommentsRule,
     "no-glued-text": noGluedTextRule,
+    "no-hover-title": noHoverTitleRule,
     "no-item-insert": noItemInsertRule,
     "no-restricted-import-types": noRestrictedImportTypesRule,
     "no-server-value-import": noServerValueImportRule,

@@ -3,43 +3,125 @@ import type { Context, ESTree } from "@oxlint/plugins";
 
 import { isFunction } from "../shared/jsx.ts";
 import type { FunctionNode } from "../shared/jsx.ts";
+import {
+  entriesOf,
+  isReference,
+  memberName,
+  readOf,
+  valueOf,
+  withoutCase,
+} from "../shared/values.ts";
 
 const MODIFIERS = ["altKey", "ctrlKey", "metaKey"];
 const SHIFTED = /^(?:Arrow(?:Up|Down|Left|Right)|Home|End|PageUp|PageDown)$/u;
+const EACH = /^(?:every|filter|find|findIndex|flatMap|forEach|includes|map|some)$/u;
 
 interface Press {
   readonly node: ESTree.Node;
   readonly key: string;
+  readonly ofEvent: boolean;
 }
 
 function handlerOf(node: ESTree.Node): FunctionNode | null {
   let at: ESTree.Node | null = node;
 
-  while (at !== null && !isFunction(at)) at = at.parent;
+  while (at !== null) {
+    if (isFunction(at)) {
+      const { parent } = at;
+      const inner =
+        parent?.type === "CallExpression" &&
+        parent.callee.type === "MemberExpression" &&
+        EACH.test(memberName(parent.callee) ?? "");
 
-  return at;
+      if (!inner) return at;
+    }
+
+    at = at.parent;
+  }
+
+  return null;
 }
 
-function comparedKey(node: ESTree.BinaryExpression): string | null {
-  const sides = [node.left, node.right];
-  const reads = sides.some(
-    (side) =>
-      (side.type === "MemberExpression" &&
-        side.property.type === "Identifier" &&
-        side.property.name === "key" &&
-        side.object.type === "Identifier" &&
-        /^e(?:v|vent)?$|Event$/u.test(side.object.name)) ||
-      (side.type === "Identifier" && side.name === "key"),
-  );
-  const literal = sides.find((side) => side.type === "Literal");
+function listensToKeys({ parent }: FunctionNode): boolean {
+  if (parent?.type === "JSXExpressionContainer") {
+    return (
+      parent.parent.type === "JSXAttribute" &&
+      parent.parent.name.type === "JSXIdentifier" &&
+      parent.parent.name.name.startsWith("onKey")
+    );
+  }
 
-  return reads && literal?.type === "Literal" && typeof literal.value === "string"
-    ? literal.value
-    : null;
+  const [event] = parent?.type === "CallExpression" ? parent.arguments : [];
+
+  return event?.type === "Literal" && /^key(?:down|press|up)$/u.test(String(event.value));
+}
+
+function isEvent(context: Context, node: ESTree.Node): boolean {
+  if (node.type === "ObjectPattern") {
+    return (
+      /Keyboard\w*Event/u.test(context.sourceCode.getText(node)) ||
+      (isFunction(node.parent) && listensToKeys(node.parent))
+    );
+  }
+
+  if (node.type === "MemberExpression") return memberName(node) === "nativeEvent";
+
+  if (node.type !== "Identifier") return false;
+
+  if (/^(?:e|ev|evt|event)$|Event$/u.test(node.name)) return true;
+
+  const handler = handlerOf(node);
+
+  return (
+    handler !== null &&
+    handler.params.some((parameter) => {
+      const text = context.sourceCode.getText(parameter);
+
+      return (
+        new RegExp(String.raw`^${node.name}\s*:.*Keyboard\w*Event`, "su").test(text) ||
+        (text === node.name && listensToKeys(handler))
+      );
+    })
+  );
+}
+
+function keyRead(context: Context, node: ESTree.Node): "event" | "name" | null {
+  const at = withoutCase(valueOf(context, withoutCase(node)));
+  const read = readOf(context, at);
+
+  if (read !== null) {
+    return /^(?:key|code)$/u.test(read.name) && isEvent(context, read.from) ? "event" : null;
+  }
+
+  return isReference(at) && at.name === "key" ? "name" : null;
+}
+
+function keysIn(context: Context, node: ESTree.Node): Array<string> {
+  const at = valueOf(context, node);
+
+  if (at.type === "Literal") return typeof at.value === "string" ? [at.value] : [];
+
+  if (at.type === "ObjectExpression") return [...entriesOf(at).keys()];
+
+  if (at.type === "NewExpression") {
+    return at.arguments.flatMap((argument) => keysIn(context, argument));
+  }
+
+  return at.type === "ArrayExpression"
+    ? at.elements.flatMap((each) => {
+        if (each === null) return [];
+
+        const [first] = each.type === "ArrayExpression" ? each.elements : [each];
+
+        return first === null || first === undefined ? [] : keysIn(context, first);
+      })
+    : [];
 }
 
 function isKeyName(key: string): boolean {
-  return key === "Escape" || key === "Tab" || SHIFTED.test(key) || /^\S$/u.test(key);
+  return (
+    key === "Escape" || key === "Tab" || SHIFTED.test(key) || /^(?:\S|Key[A-Z]|Slash)$/u.test(key)
+  );
 }
 
 function mentions(text: string, name: string): boolean {
@@ -83,6 +165,20 @@ function callersOf(
     .join("\n");
 }
 
+function problemOf(key: string, text: string): "escape" | "modifiers" | "shift" | "tab" | null {
+  if (key === "Tab") return mentions(text, "preventDefault") ? "tab" : null;
+
+  if (key === "Escape") {
+    return mentions(text, "defaultPrevented") && mentions(text, "preventDefault") ? null : "escape";
+  }
+
+  if (mentions(text, "hasModifier")) return null;
+
+  if (!MODIFIERS.every((modifier) => mentions(text, modifier))) return "modifiers";
+
+  return SHIFTED.test(key) && !mentions(text, "shiftKey") ? "shift" : null;
+}
+
 export const keyHandlerRule = defineRule({
   meta: {
     type: "problem",
@@ -92,7 +188,7 @@ export const keyHandlerRule = defineRule({
     },
     messages: {
       escape:
-        "Another handler may have used this Escape already, to close a tooltip or a panel. Do nothing when event.defaultPrevented is true, and call event.preventDefault() when this handler acts.",
+        "Another handler may have used this Escape already, to close a tooltip or a panel. Do nothing when event.defaultPrevented is true, and call event.preventDefault() when this handler acts, so the next one leaves it.",
       modifiers:
         "This handler also takes the key when a modifier is held, which is a shortcut of the browser. Leave it when hasModifier(event) of web/src/base/routing.ts is true.",
       shift:
@@ -108,6 +204,16 @@ export const keyHandlerRule = defineRule({
       functions.push(node);
     };
 
+    const compare = (node: ESTree.Node, read: ESTree.Node, with_: ESTree.Node): void => {
+      const from = keyRead(context, read);
+
+      if (from === null) return;
+
+      for (const key of keysIn(context, with_)) {
+        if (isKeyName(key)) presses.push({ node, key, ofEvent: from === "event" });
+      }
+    };
+
     return {
       before() {
         presses = [];
@@ -117,12 +223,36 @@ export const keyHandlerRule = defineRule({
       FunctionExpression: keep,
       ArrowFunctionExpression: keep,
       BinaryExpression(node) {
-        const key = comparedKey(node);
+        if (/^[!=]==?$/u.test(node.operator)) {
+          compare(node, node.left, node.right);
+          compare(node, node.right, node.left);
+        } else if (node.operator === "in") {
+          compare(node, node.left, node.right);
+        }
+      },
+      SwitchStatement(node) {
+        for (const { test } of node.cases) {
+          if (test !== null) compare(test, node.discriminant, test);
+        }
+      },
+      MemberExpression(node) {
+        if (node.computed) compare(node, node.property, node.object);
+      },
+      CallExpression(node) {
+        const [asked] = node.arguments;
 
-        if (key !== null && isKeyName(key)) presses.push({ node, key });
+        if (
+          asked !== undefined &&
+          node.callee.type === "MemberExpression" &&
+          /^(?:get|includes)$/u.test(memberName(node.callee) ?? "")
+        ) {
+          compare(node, asked, node.callee.object);
+        }
       },
       "Program:exit"() {
-        for (const { node, key } of presses) {
+        const told = new Set<string>();
+
+        for (const { node, key, ofEvent } of presses) {
           const handler = handlerOf(node);
 
           if (handler === null) continue;
@@ -131,22 +261,17 @@ export const keyHandlerRule = defineRule({
 
           if (onlyForRelease(context, name)) continue;
 
-          const own = context.sourceCode.getText(handler);
-          const text = `${own}\n${callersOf(context, name, functions)}`;
+          const text = `${context.sourceCode.getText(handler)}\n${callersOf(context, name, functions)}`;
 
-          if (!/\bevent\b|\bKeyboardEvent\b/iu.test(text)) continue;
+          if (!ofEvent && !/\bevent\b|\bKeyboardEvent\b/iu.test(text)) continue;
 
-          const helped = mentions(text, "hasModifier");
+          const messageId = problemOf(key, text);
+          const place = `${String(node.range[0])} ${messageId ?? ""}`;
 
-          if (key === "Tab") {
-            if (mentions(text, "preventDefault")) context.report({ node, messageId: "tab" });
-          } else if (key === "Escape") {
-            if (!mentions(text, "defaultPrevented")) context.report({ node, messageId: "escape" });
-          } else if (!helped && !MODIFIERS.every((modifier) => mentions(text, modifier))) {
-            context.report({ node, messageId: "modifiers" });
-          } else if (!helped && SHIFTED.test(key) && !mentions(text, "shiftKey")) {
-            context.report({ node, messageId: "shift" });
-          }
+          if (messageId === null || told.has(place)) continue;
+
+          told.add(place);
+          context.report({ node, messageId });
         }
       },
     };
