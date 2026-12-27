@@ -1,6 +1,5 @@
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
 
 import { givenUpTasks, supersededTasks } from "../ai-tasks/ai-task-lifecycle.ts";
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
@@ -9,8 +8,8 @@ import type { Database } from "../kernel/database.ts";
 import { jobOpen } from "../schema/job-tables.ts";
 import { aiTasks, jobs } from "../schema/schema.ts";
 import type { JobRow } from "../schema/schema.ts";
-import type { JobCurrency } from "./job-outcome.ts";
-import { jobsOfRun } from "./job-rows.ts";
+import type { JobCurrency, JobWrites } from "./job-outcome.ts";
+import { jobsOfRun, openJobsWhere } from "./job-rows.ts";
 import type { RunJobKind } from "./job-rows.ts";
 
 const CLOSED_JOB = {
@@ -26,7 +25,7 @@ export function closeJob(
   db: Database,
   job: Readonly<Pick<JobRow, "id">>,
   attempts: number,
-): ReadonlyArray<BatchItem<"sqlite">> {
+): JobWrites {
   return [
     db
       .update(jobs)
@@ -59,9 +58,11 @@ export function closeMatchingJobs(
     calledOnce && isNotNull(jobs.singleCall),
     when && sql`(${when})`,
   );
-  const matching = db.select({ id: jobs.id }).from(jobs).where(and(which, jobOpen()));
 
-  return [supersededTasks(db, inArray(aiTasks.jobId, matching)), closeJobs(db, which)] as const;
+  return [
+    supersededTasks(db, inArray(aiTasks.jobId, openJobsWhere(db, which))),
+    closeJobs(db, which),
+  ] as const;
 }
 
 export function closeRunJobs(db: Database, kind: RunJobKind, runId: number) {

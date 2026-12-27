@@ -1,6 +1,5 @@
 import { and, eq } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
 
 import type { WaitReason } from "../contract/job-contract.ts";
 import { resultsOf } from "../kernel/batch-results.ts";
@@ -77,11 +76,11 @@ async function finish(
     continuation = [],
     closing,
   }: Readonly<{
-    writes: ReadonlyArray<BatchItem<"sqlite">>;
+    writes: JobWrites;
     attempts: number;
     files?: JobFiles | undefined;
     precondition?: Readonly<Precondition> | undefined;
-    continuation?: ReadonlyArray<BatchItem<"sqlite">> | undefined;
+    continuation?: JobWrites | undefined;
     closing: JobClosing;
   }>,
 ): Promise<"done" | "lost" | Readonly<Precondition>> {
@@ -140,8 +139,6 @@ export async function exhaust(
     await queueLater(ports, job, {
       until: Date.now(),
       attempts: job.attempts,
-      staleRequeues: 0,
-      wait: null,
       closing: spec,
     });
 
@@ -157,16 +154,16 @@ export async function queueLater(
   {
     until,
     attempts,
-    staleRequeues,
-    wait,
+    staleRequeues = 0,
+    wait = null,
     early,
     writes = [],
     closing,
   }: Readonly<{
     until: number;
     attempts: number;
-    staleRequeues: number;
-    wait: WaitReason | null;
+    staleRequeues?: number;
+    wait?: WaitReason | null;
     early?: Readonly<Pick<DeferredOutcome, "unlessOpen" | "readyWhen">> | undefined;
     writes?: JobWrites | undefined;
     closing: JobClosing;
@@ -272,7 +269,6 @@ async function applySettled(
         until: Date.now() + staleDelayMs(job.staleRequeues),
         attempts: job.attempts,
         staleRequeues: nextStaleRequeues(job.staleRequeues),
-        wait: null,
         closing,
       });
       break;

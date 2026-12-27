@@ -135,7 +135,7 @@ export function claimedRow(row: Readonly<ClaimedColumns>): ClaimedRow {
 
 export interface JobCurrency {
   readonly current: () => Promise<boolean>;
-  readonly discard: (cause: "stale" | "lease-lost" | "error") => ReadonlyArray<BatchItem<"sqlite">>;
+  readonly discard: (cause: "stale" | "lease-lost" | "error") => JobWrites;
 }
 
 export interface JobFiles {
