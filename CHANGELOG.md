@@ -115,6 +115,7 @@
 ### Fixed
 
 - An X link that waits for the daily limit or the rate limit of the X API is read at once after you save or remove the X API token, choose another X reader, or save a Grok Bot. Before, it could wait until the next UTC midnight.
+- The instructions for a Digest now say that it holds 12 Key points at most. Before, an answer with more was refused whole, and the instructions did not say so.
 - After the clock of the machine was set back, the Daily check starts again, a check of your X links that stopped halfway goes on, and a Reddit read waits half a second at most. Before, they waited until the clock had caught up.
 - The place you read to is no longer lost when the Item changed while you read, such as after a refresh of its Digest. The page sends the place again for the newer version. It does not mark that version as read, and it does not send the place when you marked the Item as unread meanwhile.
 - An Item opened again while its Note was still being saved no longer shows the Note from before.
