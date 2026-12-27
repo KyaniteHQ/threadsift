@@ -102,6 +102,10 @@ tester.run("id-reference", idReferenceRule, {
       "twice",
       'import { Alert } from "../kit/Alert.tsx"; const A = ({ error }) => { const id = useId(); return <><select aria-describedby={id} /><Alert id={id} text={error} /></>; };',
     ],
+    [
+      "twice",
+      'const Input = ({ described }) => <input aria-describedby={described} />; function Problem({ errorId, text }) { return <p id={errorId} role="alert">{text}</p>; } function Field({ error }) { const id = useId(); const errorId = `${id}-error`; return <><Input described={error === null ? undefined : errorId} /><Problem errorId={errorId} text={error} /></>; }',
+    ],
   ),
 });
 

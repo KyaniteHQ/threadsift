@@ -1,9 +1,16 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { attributeOf, branchesOf, expressionOf, isFunction, tagOf } from "../shared/jsx.ts";
+import {
+  attributeOf,
+  branchesOf,
+  expressionOf,
+  isFunction,
+  isIntrinsic,
+  tagOf,
+} from "../shared/jsx.ts";
 import { holdsField, isLiveComponent, originOf } from "../shared/live-components.ts";
-import { bare, constantOf, isReference, usesOf, valueOf } from "../shared/values.ts";
+import { bare, constantOf, isReference, takenFrom, usesOf, valueOf } from "../shared/values.ts";
 
 const REFERENCES = new Set([
   "aria-activedescendant",
@@ -188,6 +195,30 @@ function isOnlyReferred(context: Context, { origin, key }: Named): boolean {
   });
 }
 
+function givenTo(
+  context: Context,
+  { key, origin }: Named,
+  components: ReadonlyArray<ESTree.JSXElement>,
+): Array<Named> {
+  if (origin === null || !isFunction(origin)) return [];
+
+  const { parent } = origin;
+  const component = parent?.type === "VariableDeclarator" ? parent.id : origin.id;
+
+  if (component?.type !== "Identifier") return [];
+
+  const [prop] = origin.params.flatMap((parameter) => takenFrom(parameter, key) ?? []);
+
+  return prop === undefined
+    ? []
+    : components.flatMap((element) => {
+        const given =
+          tagOf(element) === component.name ? expressionOf(attributeOf(element, prop)) : null;
+
+        return given === null ? [] : namesIn(context, given);
+      });
+}
+
 export const idReferenceRule = defineRule({
   meta: {
     type: "problem",
@@ -207,13 +238,17 @@ export const idReferenceRule = defineRule({
   createOnce(context) {
     let targets: Array<Target> = [];
     let references: Array<Reference> = [];
+    let components: Array<ESTree.JSXElement> = [];
 
     return {
       before() {
         targets = [];
         references = [];
+        components = [];
       },
       JSXElement(node) {
+        if (!isIntrinsic(node)) components.push(node);
+
         for (const attribute of node.openingElement.attributes) {
           if (attribute.type !== "JSXAttribute") continue;
 
@@ -255,9 +290,12 @@ export const idReferenceRule = defineRule({
         }
 
         for (const target of targets) {
+          const names = [target.named, ...givenTo(context, target.named, components)];
           const describes = references.some(
             ({ name, named, element }) =>
-              DESCRIBING.test(name) && isSame(target.named, named) && holdsField(context, element),
+              DESCRIBING.test(name) &&
+              names.some((each) => isSame(each, named)) &&
+              holdsField(context, element),
           );
 
           if (describes && saysLive(context, target.element)) {

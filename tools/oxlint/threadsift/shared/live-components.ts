@@ -27,11 +27,11 @@ function sourceOf(path: string): string {
 }
 
 function bodyOf(source: string, name: string): string | null {
-  const start = source.search(new RegExp(String.raw`\bfunction ${name}\b`, "u"));
+  const start = source.search(new RegExp(String.raw`\b(?:function|const) ${name}\b`, "u"));
 
   if (start < 0) return null;
 
-  const length = source.slice(start).search(/\n\}(?:\n|$)/u);
+  const length = source.slice(start).search(/\n[)}];?(?:\n|$)/u);
 
   return source.slice(start, length < 0 ? undefined : start + length);
 }
@@ -64,7 +64,7 @@ function componentOf(context: Context, element: ESTree.JSXElement): Component | 
 
   const [definition] = scope.set.get(name.name)?.defs ?? [];
 
-  if (definition?.type === "FunctionName") {
+  if (definition?.type === "FunctionName" || definition?.type === "Variable") {
     return { source: context.sourceCode.text, name: name.name };
   }
 
