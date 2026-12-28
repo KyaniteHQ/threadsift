@@ -121,20 +121,20 @@ function spawnServer(root: string, scratch: string, code: string): Server {
   let port: string | null = null;
   let failure: string | null = null;
 
-  child.stderr.setEncoding("utf8");
-  child.stderr.on("data", (chunk: string) => {
-    stderr = (stderr + chunk).slice(-STDERR_TAIL);
-    port ??= LISTENING.exec(stderr)?.groups?.["port"] ?? null;
-  });
-
   const done = new Promise<void>((resolve) => {
-    child.once("exit", () => {
-      resolve();
-    });
     child.once("error", ({ message }) => {
       failure = message;
       resolve();
     });
+    child.once("close", () => {
+      resolve();
+    });
+  });
+
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (chunk: string) => {
+    stderr = (stderr + chunk).slice(-STDERR_TAIL);
+    port ??= LISTENING.exec(stderr)?.groups?.["port"] ?? null;
   });
 
   return {

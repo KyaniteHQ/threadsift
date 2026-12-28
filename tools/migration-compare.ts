@@ -3,6 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 
 import { z } from "zod";
 
+export const DATABASE_WAIT_MS = 5000;
+
 const LEDGER = "d1_migrations";
 
 const NameSchema = z.object({ name: z.string() });
@@ -142,7 +144,7 @@ function compared<Result>(
   original: string,
   compare: (sqlite: DatabaseSync) => Result,
 ) {
-  const sqlite = new DatabaseSync(copy);
+  const sqlite = new DatabaseSync(copy, { timeout: DATABASE_WAIT_MS });
 
   try {
     sqlite.prepare("attach database ? as was").run(original);
@@ -173,16 +175,12 @@ function sameText(left: string, right: string, plural: boolean): string {
 }
 
 function runInTransaction(file: string, rollback: string): void {
-  const sqlite = new DatabaseSync(file);
+  const sqlite = new DatabaseSync(file, { timeout: DATABASE_WAIT_MS });
 
   try {
     sqlite.exec("begin");
     sqlite.exec(readFileSync(rollback, "utf8"));
     sqlite.exec("commit");
-  } catch (error) {
-    if (sqlite.isTransaction) sqlite.exec("rollback");
-
-    throw error;
   } finally {
     sqlite.close();
   }

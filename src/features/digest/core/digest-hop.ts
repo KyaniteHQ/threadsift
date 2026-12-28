@@ -1,7 +1,7 @@
 import { AI_DEADLINE_MS } from "../../../core/contract/ai-contract.ts";
 import { FETCH_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import type { ClaimedItemJob, JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
-import { report } from "../../../core/kernel/failure-log.ts";
+import { logFailure, report } from "../../../core/kernel/failure-log.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { loadAiConfig } from "../../ai/core/ai-load.ts";
 import { fetchLink } from "../../fetch/core/source-readers.ts";
@@ -50,7 +50,9 @@ type HopPorts = Readonly<Pick<Ports, "db" | "secrets" | "network" | "pages">>;
 async function fetchedHop(ports: HopPorts, url: string): Promise<Fetched | null> {
   try {
     return await fetchLink(ports, url, GITHUB_HOP_ATTEMPTS, AbortSignal.timeout(FETCH_DEADLINE_MS));
-  } catch {
+  } catch (cause) {
+    logFailure("digest-hop-failed", {}, cause);
+
     return null;
   }
 }

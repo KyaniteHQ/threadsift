@@ -110,6 +110,8 @@ class PageThreads implements PageSource {
     request: Readonly<PageRequest>,
     signal: AbortSignal,
   ): Promise<Reply> {
+    if (signal.aborted) throw this.interrupted();
+
     const { promise, resolve, reject } = Promise.withResolvers<Reply>();
     const interrupt = (): void => {
       reject(this.interrupted());

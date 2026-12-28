@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { InstantSchema } from "./instant.ts";
 import { parseJsonText } from "./json-text.ts";
 
 const COMPLIANCE_JOBS_PATH = "/2/compliance/jobs";
@@ -20,9 +21,9 @@ const ComplianceJobSchema = z.object({
   status: z.string(),
   name: z.string().optional(),
   upload_url: z.string().optional(),
-  upload_expires_at: z.string().optional(),
+  upload_expires_at: InstantSchema.nullish().catch(null),
   download_url: z.string().optional(),
-  download_expires_at: z.string().optional(),
+  download_expires_at: InstantSchema.nullish().catch(null),
 });
 
 export type ComplianceJob = z.infer<typeof ComplianceJobSchema>;

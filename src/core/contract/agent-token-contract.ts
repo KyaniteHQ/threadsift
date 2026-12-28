@@ -56,7 +56,9 @@ export function missingScope(
   granted: ReadonlyArray<string>,
   needed: NeededScopes,
 ): Scope | undefined {
-  return needed.find((scope) => !granted.includes(scope));
+  const held = new Set(granted);
+
+  return needed.find((scope) => !held.has(scope));
 }
 
 export function pasteScopes(sendsDigest: boolean): NeededScopes {

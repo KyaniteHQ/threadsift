@@ -37,6 +37,9 @@ export async function vaultTree(request: Request, branch: string): Promise<Vault
     if (held !== undefined) return held;
     const pending = request.read(`/git/trees/${sha}`, TreeSchema);
     trees.set(sha, pending);
+    pending.catch(() => {
+      trees.delete(sha);
+    });
     return pending;
   };
   async function at(sha: string, parts: ReadonlyArray<string>): Promise<Tree["tree"]> {

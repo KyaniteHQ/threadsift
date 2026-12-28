@@ -45,7 +45,7 @@ function modelHelp({ provider, recommendation }: Fields): string | undefined {
     const model =
       recommendation === undefined
         ? fallback
-        : AI_TEXT.recommendedModelHelp.replace("{model}", recommendation.model);
+        : AI_TEXT.recommendedModelHelp.replace("{model}", () => recommendation.model);
     return joined(model, catalogHelp);
   }
 

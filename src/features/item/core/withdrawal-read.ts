@@ -186,7 +186,8 @@ export function repliesStored(
   ids: ReadonlyArray<string>,
   passages: ReadonlyArray<string> = [],
 ) {
-  const counted = ids.filter((id) => !passages.includes(id));
+  const passing = new Set(passages);
+  const counted = ids.filter((id) => !passing.has(id));
 
   const stored = () =>
     db

@@ -221,7 +221,7 @@ export function parseJoinedXThread(
   });
 }
 
-const THREAD_FIELDS = fieldNamesOf(XThreadSchema);
+const THREAD_FIELDS = new Set(fieldNamesOf(XThreadSchema));
 
 type ThreadRead =
   | { readonly kind: "value"; readonly value: XThreadValue }

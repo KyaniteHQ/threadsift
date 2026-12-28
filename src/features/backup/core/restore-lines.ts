@@ -50,15 +50,21 @@ export function completeLines(
   return { lines, consumed: Math.min(from, window.length) };
 }
 
+function decodedText(bytes: Uint8Array): string | null {
+  try {
+    return TEXT.decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
 export function parsedJsonBytes<Schema extends z.ZodType>(
   schema: Schema,
   bytes: Uint8Array,
 ): z.output<Schema> | null {
-  try {
-    return parsedJson(schema, TEXT.decode(bytes));
-  } catch {
-    return null;
-  }
+  const text = decodedText(bytes);
+
+  return text === null ? null : parsedJson(schema, text);
 }
 
 export function parsedRow(line: Uint8Array): Row | null {

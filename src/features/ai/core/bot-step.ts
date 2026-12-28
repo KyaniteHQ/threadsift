@@ -34,7 +34,7 @@ async function sentOutcome<Job extends AiJob>(
   context: Readonly<{ kind: KindFace<Job>; job: Job; task: StartedTask; token: string }>,
 ): Promise<JobOutcome> {
   const { kind, job, task, token } = context;
-  const sent = await sendBotTask(ports, { kind, task, token, claim: holding(job) });
+  const sent = await sendBotTask(ports, { kind, task, token, claim: holding(job), signal: null });
 
   if (sent.kind === "failed") throw new Error(`The Grok Bot send failed: ${sent.reason}`);
 

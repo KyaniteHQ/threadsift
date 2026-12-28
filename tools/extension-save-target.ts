@@ -47,12 +47,16 @@ const serveArticle: RequestListener = (request, response) => {
   response.end(articlePage(request.url ?? "/"));
 };
 
+const KEEP_ALIVE_MS = 60_000;
+
 async function listen(
   handler: RequestListener,
   label: string,
   held: Readonly<Resources>,
 ): Promise<number> {
-  const { server, port } = await onFreePort(() => createServer(handler));
+  const { server, port } = await onFreePort(() =>
+    createServer({ keepAliveTimeout: KEEP_ALIVE_MS }, handler),
+  );
 
   held.own(server, label, async (open) => {
     open.closeAllConnections();

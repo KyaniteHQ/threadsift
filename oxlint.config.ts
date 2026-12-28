@@ -262,6 +262,33 @@ export default defineConfig({
     },
     { files: ["*.config.ts", "tools/**"], env: { node: true } },
     {
+      files: ["src/**", "web/**", "extension/**", "tools/**"],
+      rules: { "threadsift/literal-replacement": "error" },
+    },
+    {
+      files: ["src/**", "tools/**"],
+      rules: {
+        "threadsift/abort-checked": "error",
+        "threadsift/bound-encryption": "error",
+        "threadsift/bounded-waits": "error",
+        "threadsift/loop-over-pages": "error",
+        "threadsift/safe-listeners": "error",
+        "threadsift/whole-stream": "error",
+      },
+    },
+    {
+      files: ["src/**"],
+      rules: {
+        "threadsift/answer-headers": "error",
+        "threadsift/scan-in-loop": "error",
+        "threadsift/cache-headers": "error",
+        "threadsift/caught-error-read": "error",
+        "threadsift/stoppable-waits": "error",
+        "threadsift/kept-promise": "error",
+        "threadsift/outside-text": "error",
+      },
+    },
+    {
       files: ["test/**", "test-worker/**", "smoke/**"],
       rules: {
         "typescript/no-floating-promises": "off",

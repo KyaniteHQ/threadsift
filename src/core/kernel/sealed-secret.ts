@@ -78,8 +78,10 @@ export async function sealedSecrets(configured: string | undefined) {
           : { name: "AES-GCM", iv: parts.iv, additionalData };
 
       return new TextDecoder().decode(await crypto.subtle.decrypt(algorithm, key, parts.encrypted));
-    } catch {
-      return null;
+    } catch (error) {
+      if (error instanceof DOMException || error instanceof SyntaxError) return null;
+
+      throw error;
     }
   };
 

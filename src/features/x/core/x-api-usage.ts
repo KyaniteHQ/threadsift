@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { DAY_MS, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import { claimingRun } from "../../../core/jobs/scheduled-run.ts";
-import { report } from "../../../core/kernel/failure-log.ts";
+import { loggable, report } from "../../../core/kernel/failure-log.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { meteredUsageRead } from "./x-api-metered.ts";
 import type { ReadPorts } from "./x-api-send.ts";
@@ -44,7 +44,7 @@ export async function readXApiUsage(ports: Readonly<ReadPorts>, now: number): Pr
   const sent = await meteredUsageRead(ports, limits.dayLimitMicros, {
     token: auth.token,
     path: USAGE_PATH,
-    signal: new AbortController().signal,
+    signal: null,
   });
 
   if (sent === null) {
@@ -60,7 +60,7 @@ export async function readXApiUsage(ports: Readonly<ReadPorts>, now: number): Pr
   report(USAGE_TASK, {
     read: xPosts === null ? "no-data" : "read",
     status: answer.kind === "refused" ? answer.status : null,
-    day: yesterday,
+    day: loggable(yesterday),
     countedPosts: counted.posts,
     countedUsers: counted.users,
     xPosts,

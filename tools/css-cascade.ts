@@ -204,7 +204,7 @@ function rulesIn(path: string, css: string, around: string, within: string): Arr
 
     return selectorsIn(head).flatMap((written) => {
       const selector = written.includes("&")
-        ? written.replaceAll("&", around)
+        ? written.replaceAll("&", () => around)
         : `${around} ${written}`.trim();
 
       return ruleOf(path, selector, body, within).concat(rulesIn(path, body, selector, within));

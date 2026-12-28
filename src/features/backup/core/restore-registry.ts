@@ -64,9 +64,11 @@ function defaultsOf(
   columns: ReadonlyArray<Readonly<ColumnDefault & { name: string }>>,
   exported: ReadonlyArray<string>,
 ) {
+  const kept = new Set(exported);
+
   return Object.fromEntries(
     columns.flatMap((column) => {
-      if (exported.includes(column.name)) return [];
+      if (kept.has(column.name)) return [];
 
       const defaultValue = defaultValueOf(column);
 
@@ -111,8 +113,10 @@ function columnSpecs(
   exported: Readonly<BackupTable>,
   declared: Readonly<Record<string, z.ZodType>>,
 ): ReadonlyArray<ColumnSpec> {
+  const held = new Map(columns.map((column) => [column.name, column]));
+
   return exported.columns.map((column) => {
-    const found = columns.find((held) => held.name === column);
+    const found = held.get(column);
 
     if (found === undefined) throw new Error(`${name} has no column ${column}`);
 
@@ -182,6 +186,7 @@ function ordered(parents: Readonly<Record<string, ReadonlyArray<string>>>): Read
     if (order.includes(name)) return;
 
     for (const parent of parents[name] ?? []) {
+      // oxlint-disable-next-line threadsift/outside-text -- The tables and their references are those of our own schema.
       if (Object.hasOwn(parents, parent) && parent !== name) visit(parent);
     }
 

@@ -78,7 +78,7 @@ export async function sendBotTask(
     task: SentTask;
     token: string;
     claim: SQL | undefined;
-    signal?: AbortSignal | undefined;
+    signal: AbortSignal | null;
   }>,
 ): Promise<BotSend> {
   const sending = { claim, taskId: task.id };

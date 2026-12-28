@@ -2,7 +2,7 @@ import type { Server } from "node:http";
 
 import { serve } from "@hono/node-server";
 
-import { report } from "../../core/kernel/failure-log.ts";
+import { loggable, report } from "../../core/kernel/failure-log.ts";
 import { NO_INDEX_HEADERS } from "../../http/web-headers.ts";
 import type { NodeEnvironment } from "./environment.ts";
 
@@ -16,7 +16,7 @@ export function serveContainer(
 ): Server {
   const options = { fetch, port, serverOptions: { keepAliveTimeout: KEEP_ALIVE_TIMEOUT_MS } };
   const server = serve(host === undefined ? options : { ...options, hostname: host }, (info) => {
-    report("http-listening", { address: info.address, port: info.port });
+    report("http-listening", { address: loggable(info.address), port: info.port });
   });
 
   if (!("closeAllConnections" in server)) {

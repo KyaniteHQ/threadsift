@@ -1,78 +1,47 @@
+import { markdownTree } from "../../../core/kernel/markdown-images.ts";
+import type { MarkdownNode } from "../../../core/kernel/markdown-images.ts";
+
 export const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/u;
 
-const FENCE = /^ {0,3}(`{3,}|~{3,})/u;
+const FENCE = /^(?:`{3,}|~{3,})/u;
 
 interface HtmlBlock {
   readonly start: Readonly<RegExp>;
-  readonly end: Readonly<RegExp>;
-  readonly closer: (line: string) => string;
+  readonly closer: (tag: string) => string;
 }
 
 const HTML_BLOCKS: ReadonlyArray<HtmlBlock> = [
-  {
-    start: /^ {0,3}<(?:script|pre|style|textarea)(?:[\s>]|$)/iu,
-    end: /<\/(?:script|pre|style|textarea)>/iu,
-    closer: (line) => `</${/^ {0,3}<(?<tag>[a-z]+)/iu.exec(line)?.groups?.["tag"] ?? "pre"}>`,
-  },
-  { start: /^ {0,3}<!--/u, end: /-->/u, closer: () => "-->" },
-  { start: /^ {0,3}<\?/u, end: /\?>/u, closer: () => "?>" },
-  { start: /^ {0,3}<!\[CDATA\[/u, end: /\]\]>/u, closer: () => "]]>" },
-  { start: /^ {0,3}<![A-Z]/iu, end: />/u, closer: () => ">" },
+  { start: /^<(script|pre|style|textarea)(?:[\s>]|$)/iu, closer: (tag) => `</${tag}>` },
+  { start: /^<!--/u, closer: () => "-->" },
+  { start: /^<\?/u, closer: () => "?>" },
+  { start: /^<!\[CDATA\[/u, closer: () => "]]>" },
+  { start: /^<![A-Z]/iu, closer: () => ">" },
 ];
 
-type Open =
-  | { readonly kind: "none" }
-  | { readonly kind: "fence"; readonly fence: string }
-  | { readonly kind: "html"; readonly block: HtmlBlock; readonly line: string };
+const MAY_STAY_OPEN = /`{3}|~{3}|</u;
 
-function afterFence(open: Readonly<Open>, fence: string, rest: string): Open {
-  if (open.kind === "none") {
-    return fence.startsWith("`") && rest.includes("`") ? open : { kind: "fence", fence };
+const NEXT_PART = "\n\nnext";
+
+function closerOf({ type, position }: Readonly<MarkdownNode>, text: string): string | null {
+  const block = text.slice(position?.start.offset ?? 0).trimStart();
+
+  if (type === "code") return FENCE.exec(block)?.[0] ?? null;
+
+  for (const { start, closer } of HTML_BLOCKS) {
+    const match = type === "html" ? start.exec(block) : null;
+
+    if (match !== null) return closer(match[1] ?? "");
   }
 
-  if (open.kind !== "fence") return open;
-
-  return fence.startsWith(open.fence[0] ?? "") &&
-    fence.length >= open.fence.length &&
-    rest.trim() === ""
-    ? { kind: "none" }
-    : open;
-}
-
-function afterLine(open: Readonly<Open>, line: string): Open {
-  if (open.kind === "html") {
-    return open.block.end.test(line) ? { kind: "none" } : open;
-  }
-
-  const match = FENCE.exec(line);
-
-  if (match !== null) return afterFence(open, match[1] ?? "", line.slice(match[0].length));
-
-  if (open.kind === "fence") return open;
-
-  const block = HTML_BLOCKS.find(({ start }) => start.test(line));
-
-  return block === undefined || block.end.test(line.replace(block.start, ""))
-    ? open
-    : { kind: "html", block, line };
+  return null;
 }
 
 export function closedBlocks(text: string): string {
-  let open: Open = { kind: "none" };
+  if (!MAY_STAY_OPEN.test(text)) return text;
 
-  for (const line of text.split(LINE_BREAK)) open = afterLine(open, line);
+  const [root] = markdownTree(text + NEXT_PART).nodes;
+  const last = root?.children?.at(-1);
+  const closer = last === undefined ? null : closerOf(last, text);
 
-  switch (open.kind) {
-    case "none":
-      return text;
-    case "fence":
-      return `${text}\n${open.fence}`;
-    case "html":
-      return `${text}\n${open.block.closer(open.line)}`;
-    default: {
-      const exhaustive: never = open;
-
-      throw new Error(exhaustive);
-    }
-  }
+  return closer === null ? text : `${text}\n${closer}`;
 }
