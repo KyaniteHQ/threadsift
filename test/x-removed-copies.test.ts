@@ -98,9 +98,12 @@ const PLACES = [
   "search_parts.folded of summary",
   "search_parts.folded of title",
   "search_words.folded",
+  "thread_comments.author of comment",
   "thread_comments.body of comment",
   "topic_pages.overview",
   "x_authors.display_name",
+  "x_authors.handle",
+  "x_posts.author",
 ];
 
 const LINK_OF_ANOTHER_POST = {
@@ -122,7 +125,7 @@ function answered(path: string) {
         post({ id: kept.id, authorId: "81", text: kept.words, repliedTo: ROOT_ID, likes: 9 }),
         post({ id: plain.id, authorId: "82", text: plain.words, repliedTo: ROOT_ID }),
       ],
-      [user("81", "badger", "kept"), user("82", "newt", "plain")],
+      [user("81", "by_kept", "kept"), user("82", "by_plain", "plain")],
     );
   }
 
@@ -145,7 +148,7 @@ function answered(path: string) {
           mediaKeys: ["own"],
         }),
     {
-      users: [user(AUTHOR_ID, AUTHOR, "own"), user("83", "walrus", "quoted")],
+      users: [user(AUTHOR_ID, AUTHOR, "own"), user("83", "by_quoted", "quoted")],
       tweets: [quote],
       media: [photo("own", pictureOf("own")), photo("quoted", pictureOf("quoted"))],
     },
@@ -268,6 +271,7 @@ async function placesOf(
     nameOf(part),
     pictureOf(part),
     faceOf(part),
+    `by_${part}`,
   ]);
   const holds = (text: string) => marks.some((mark) => text.includes(mark));
   const cells = database
@@ -297,6 +301,23 @@ async function placesOf(
   return [...new Set([...cells, ...files.flat()])].toSorted();
 }
 
+const OWN_RECORDS = /^(?:media|thread_comments|x_authors|x_posts)\./u;
+
+async function ownRecordsOf(
+  instance: Instance,
+  parts: ReadonlyArray<Part>,
+): Promise<ReadonlyArray<string>> {
+  const records: Array<string> = [];
+
+  for (const part of parts) {
+    for (const place of await placesOf(instance, [part])) {
+      if (OWN_RECORDS.test(place)) records.push(`the ${place} of ${part}`);
+    }
+  }
+
+  return records;
+}
+
 const marksOf = ({ database }: Instance) =>
   database
     .rows(MarkSchema, "select exact || ' ' || status as mark from highlights order by id")
@@ -316,6 +337,7 @@ async function faultsOf(
   await readyExport(instance);
 
   const marks = marksOf(instance);
+  const records = await ownRecordsOf(instance, rest);
 
   const failed = await appliedUnderLease(instance, [{ id, action: "delete" }], Date.now()).then(
     () => [],
@@ -325,6 +347,7 @@ async function faultsOf(
   await idle(instance);
 
   const kept = marksOf(instance);
+  const left = await ownRecordsOf(instance, rest);
   const lost = marks.filter(
     (mark) =>
       mark !== `${markOf(part)} attached` &&
@@ -335,6 +358,7 @@ async function faultsOf(
   return [
     ...(asked ? [] : [`${part} is not among the posts that the Daily check asks X about`]),
     ...failed,
+    ...records.flatMap((record) => (left.includes(record) ? [] : [`${part} took ${record} along`])),
     ...lost.map((mark) => `${part} took the Highlight on "${mark}" along`),
     ...(await placesOf(instance, [part])).map((place) => `${part} is still in ${place}`),
     ...(await faultsOf(instance, rest)),
