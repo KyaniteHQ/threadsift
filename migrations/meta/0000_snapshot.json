@@ -1862,6 +1862,10 @@
           "name": "items_reason_check",
           "value": "\"items\".\"reason\" in ('timeout', 'network', 'gave-up', 'rate-limited')"
         },
+        "items_read_at_end_check": {
+          "name": "items_read_at_end_check",
+          "value": "\"items\".\"reading_progress\" is not 100 or \"items\".\"read_to_end\" = 1"
+        },
         "items_source_kind_check": {
           "name": "items_source_kind_check",
           "value": "\"items\".\"source\" is (case \"items\".\"kind\" when 'reddit-post' then 'reddit' when 'reddit-comment' then 'reddit' when 'x-post' then 'x' when 'github-repo' then 'github' when 'article' then 'article' when 'link' then 'other' end)"

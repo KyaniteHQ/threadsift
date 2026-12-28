@@ -53,6 +53,7 @@ CREATE TABLE `items` (
 	FOREIGN KEY (`topic_id`) REFERENCES `topics`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "items_post_text_check" CHECK("items"."post_text" is null or "items"."post_text_key" is null),
 	CONSTRAINT "items_reason_check" CHECK("items"."reason" in ('timeout', 'network', 'gave-up', 'rate-limited')),
+	CONSTRAINT "items_read_at_end_check" CHECK("items"."reading_progress" is not 100 or "items"."read_to_end" = 1),
 	CONSTRAINT "items_source_kind_check" CHECK("items"."source" is (case "items"."kind" when 'reddit-post' then 'reddit' when 'reddit-comment' then 'reddit' when 'x-post' then 'x' when 'github-repo' then 'github' when 'article' then 'article' when 'link' then 'other' end))
 );
 --> statement-breakpoint

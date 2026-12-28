@@ -47,7 +47,7 @@ const GROUPS: Readonly<Partial<Record<TableName, Groups>>> = {
     { post_text: [null, "", "text"], post_text_key: [null, POST_TEXT_KEY] },
     { reason: [null, ...FAILURE_REASONS, UNKNOWN] },
     { digest_marker: [null, ...DIGEST_FAILURES, UNKNOWN] },
-    { reading_progress: [null, 0, 1, 1.5, 100, 101] },
+    { reading_progress: [null, 0, 1, 1.5, 100, 101], read_to_end: [0, 1] },
     { resurfaced_on: [null, 0, 1, DAY_MS, DAY_MS + 1] },
   ],
   threads: [

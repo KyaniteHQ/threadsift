@@ -11,13 +11,7 @@ import { STATUS_VIEW_COLUMNS } from "../../../core/jobs/item-status.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { among, inArray } from "../../../core/kernel/sql-expressions.ts";
-import {
-  IS_READ,
-  digests,
-  githubRepos,
-  itemRevisions,
-  items,
-} from "../../../core/schema/schema.ts";
+import { digests, githubRepos, itemRevisions, items } from "../../../core/schema/schema.ts";
 import { countQueries, filterCounts, itemConditions, listScope } from "./item-filters.ts";
 import type { ItemFilters, ItemScope } from "./item-filters.ts";
 import { LIST_CARD_COLUMNS, VIEW_INPUT_COLUMNS } from "./item-view-columns.ts";
@@ -42,7 +36,7 @@ export const READING_COLUMNS = {
       "revision",
     ),
   readingProgress: items.readingProgress,
-  readToEnd: IS_READ.mapWith(Boolean).as("is_read"),
+  readToEnd: items.readToEnd,
 };
 
 const ITEM_FETCHED = {

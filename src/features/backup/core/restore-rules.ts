@@ -9,6 +9,7 @@ import {
 } from "../../../core/contract/open-work.ts";
 import { MERGE_KINDS } from "../../../core/contract/proposal-contract.ts";
 import type { ProposalKind } from "../../../core/contract/proposal-contract.ts";
+import { READING_PROGRESS_MAX } from "../../../core/contract/reading-progress.ts";
 import { WholeCount } from "../../../core/contract/whole-count.ts";
 import { QuotedPostSchema, X_POST_ROLES } from "../../../core/contract/x-post-contract.ts";
 import { PATH_ACTIONS } from "../../../core/schema/log-tables.ts";
@@ -157,6 +158,7 @@ export const ITEM_RULE: RowRule = (row) => {
     kind.success &&
     SOURCE_OF_KIND[kind.data] === row["source"] &&
     (row["article_words"] === null || kind.data === ARTICLE_KIND) &&
-    (row["post_text"] === null || row["post_text_key"] === null)
+    (row["post_text"] === null || row["post_text_key"] === null) &&
+    (row["reading_progress"] !== READING_PROGRESS_MAX || row["read_to_end"] === 1)
   );
 };

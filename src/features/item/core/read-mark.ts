@@ -4,7 +4,7 @@ import type { ReadMarkRequest } from "../../../core/contract/reading-progress.ts
 import type { Database } from "../../../core/kernel/database.ts";
 import type { ShownLibrary } from "../../../core/library-hold/library-identity.ts";
 import { heldBatch } from "../../../core/library-hold/restore-hold.ts";
-import { IS_READ, itemRevisions, items } from "../../../core/schema/schema.ts";
+import { itemRevisions, items } from "../../../core/schema/schema.ts";
 import { itemRead } from "./item-selection.ts";
 import { revisionRaised } from "./revision-raised.ts";
 import { unchangedSince, writtenAtRevision } from "./revision-write.ts";
@@ -29,7 +29,7 @@ export function markItem(
         db
           .update(items)
           .set(read ? MARKED_READ : MARKED_UNREAD)
-          .where(and(itemId, read ? eq(items.readToEnd, false) : IS_READ)),
+          .where(and(itemId, eq(items.readToEnd, !read))),
         revisionRaised(db, eq(itemRevisions.itemId, id)),
         itemRead(db, { id }),
       ] as const,

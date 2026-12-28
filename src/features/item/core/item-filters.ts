@@ -19,14 +19,7 @@ import { namedItem, namingOf } from "../../../core/kernel/link-naming.ts";
 import type { Naming } from "../../../core/kernel/link-naming.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { inArray, among } from "../../../core/kernel/sql-expressions.ts";
-import {
-  TOPIC_COLOR,
-  IS_READ,
-  itemTags,
-  items,
-  tags,
-  topics,
-} from "../../../core/schema/schema.ts";
+import { TOPIC_COLOR, itemTags, items, tags, topics } from "../../../core/schema/schema.ts";
 import { matching } from "./search.ts";
 
 export interface ItemFilters {
@@ -49,7 +42,7 @@ interface TypedFilters {
   readonly url?: string | undefined;
 }
 
-const READING_STATE = sql<ReadingState>`case when ${IS_READ} then 'read' when ${items.readingProgress} is null then 'unread' else 'started' end`;
+const READING_STATE = sql<ReadingState>`case when ${items.readToEnd} then 'read' when ${items.readingProgress} is null then 'unread' else 'started' end`;
 
 type Facet = "source" | "topic" | "tag";
 
