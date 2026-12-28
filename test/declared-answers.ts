@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 
+import { getPath } from "hono/utils/url";
 import { z } from "zod";
 
+import { demoReadOf } from "../src/http/access.ts";
 import type { createApp } from "../src/http/app.ts";
 import { servedDocument } from "../src/http/served-document.ts";
 
@@ -26,8 +28,19 @@ function parametersIn(template: string): number {
   return template.split("{").length;
 }
 
+function contractOf(app: App, demo: boolean): string {
+  const declared = app.openAPIRegistry.definitions.flatMap((definition) =>
+    definition.type === "route"
+      ? [[definition.route.method, definition.route.path, Object.keys(definition.route.responses)]]
+      : [],
+  );
+  const publicReads = app.routes.filter((route) => demo && demoReadOf(route.handler));
+
+  return JSON.stringify([demo, declared, publicReads.map((route) => route.path)]);
+}
+
 function routesOf(app: App, demo: boolean): ReadonlyArray<Route> {
-  const key = `${String(demo)} ${String(app.routes.length)}`;
+  const key = contractOf(app, demo);
   const known = served.get(key);
 
   if (known !== undefined) return known;
@@ -52,13 +65,13 @@ function routesOf(app: App, demo: boolean): ReadonlyArray<Route> {
 }
 
 function requireDeclared(routes: ReadonlyArray<Route>, request: Request, status: number): void {
-  const { pathname } = new URL(request.url);
+  const pathname = getPath(request);
   const method = (request.method === "HEAD" ? "GET" : request.method).toLowerCase();
   const route = routes.find(
     ({ pattern, statuses }) => pattern.test(pathname) && method in statuses,
   );
 
-  if (route === undefined || status === 500) return;
+  if (route === undefined) return;
 
   const declared = route.statuses[method] ?? [];
 
@@ -68,14 +81,25 @@ function requireDeclared(routes: ReadonlyArray<Route>, request: Request, status:
   );
 }
 
-export function checkAnswers(app: App, demo: boolean): void {
+export function checkAnswers(app: App, demo: boolean): () => void {
   const answer = app.fetch;
+  let routes: ReadonlyArray<Route> | null = null;
+  let faults = 0;
 
   app.fetch = async (request, ...rest) => {
     const response = await answer(request, ...rest);
 
-    requireDeclared(routesOf(app, demo), request, response.status);
+    if (response.status === 500 && faults > 0) {
+      faults -= 1;
+    } else {
+      routes ??= routesOf(app, demo);
+      requireDeclared(routes, request, response.status);
+    }
 
     return response;
+  };
+
+  return () => {
+    faults += 1;
   };
 }
