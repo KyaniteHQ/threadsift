@@ -48,21 +48,26 @@ function wordsIn(value: unknown, at: string): ReadonlyArray<readonly [at: string
   return Object.entries(value).flatMap(([key, held]) => wordsIn(held, `${at} ${key}`));
 }
 
-async function settingsOf(
-  instance: Instance,
-  cookie = instance.ownerCookie,
-): Promise<ReadonlyMap<string, string>> {
-  const answer = await instance.fetch("/api/openapi.json", { headers: { cookie } });
+async function settingPathsOf(instance: Instance): Promise<ReadonlyArray<string>> {
+  const answer = await instance.fetch("/api/openapi.json", {
+    headers: { cookie: instance.ownerCookie },
+  });
 
   assert.equal(answer.status, 200, await answer.clone().text());
 
-  const { paths } = DocumentSchema.parse(await answer.json());
-  const views = Object.entries(paths).filter(
+  return Object.entries(DocumentSchema.parse(await answer.json()).paths).flatMap(
     ([path, methods]) =>
-      path.startsWith("/api/settings") && !path.includes("{") && "get" in methods,
+      path.startsWith("/api/settings") && !path.includes("{") && "get" in methods ? [path] : [],
   );
+}
+
+async function settingsOf(
+  instance: Instance,
+  paths: ReadonlyArray<string>,
+  cookie = instance.ownerCookie,
+): Promise<ReadonlyMap<string, string>> {
   const words = await Promise.all(
-    views.map(async ([path]) => {
+    paths.map(async (path) => {
       const body = await (await instance.fetch(path, { headers: { cookie } })).text();
 
       return body.startsWith("{") ? wordsIn(JSON.parse(body), path) : [];
@@ -107,18 +112,19 @@ it("says of every saved credential in the same words that it is missing or canno
 
   const snapshot = await snapshotDatabase(saved.databaseFile);
   const cookie = saved.ownerCookie;
-  const nothingSaved = await settingsOf(await startedWith(SECRET_KEY));
+  const paths = await settingPathsOf(saved);
+  const nothingSaved = await settingsOf(await startedWith(SECRET_KEY), paths);
   const conditions = {
     "there is no sealing key": {
       says: "no-sealing-key",
-      settings: await settingsOf(await startedWith(undefined, snapshot), cookie),
+      settings: await settingsOf(await startedWith(undefined, snapshot), paths, cookie),
     },
     "another sealing key is set": {
       says: "unreadable",
-      settings: await settingsOf(await startedWith(OTHER_KEY, snapshot), cookie),
+      settings: await settingsOf(await startedWith(OTHER_KEY, snapshot), paths, cookie),
     },
   };
-  const settings = await settingsOf(saved);
+  const settings = await settingsOf(saved, paths);
   const credentials = [...nothingSaved].flatMap(([at, word]) =>
     word === "none" && SAVED_WORDS.has(settings.get(at) ?? "") ? [at] : [],
   );

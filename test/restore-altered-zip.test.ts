@@ -83,6 +83,8 @@ const oneLower = (text: string) =>
 
 const long = (key: string) => key.replace(/post-\d+-\d+\.md/u, `post-1-${"0".repeat(300)}.md`);
 
+const LONG_BYTES = 100_000;
+
 const REFUSED = "the Restore refused the zip";
 
 async function faultsOf(zip: Uint8Array, restoredTwice = false): Promise<ReadonlyArray<string>> {
@@ -165,7 +167,12 @@ describe("a Restore of a zip that no Export wrote", () => {
     await savedLibrary(source, { inlineText: 1, fileText: 1 });
     await source.send("POST", "/api/items", { url: "https://example.com/pictured" });
     await source.settledItem(3);
-    entries = await entriesOf(await exportedZip(source));
+    entries = new Map(
+      Array.from(await entriesOf(await exportedZip(source)), ([name, bytes]) => [
+        name,
+        bytes.length > LONG_BYTES ? bytes.slice(0, LONG_BYTES) : bytes,
+      ]),
+    );
     ids = source.database.rows(IdSchema, IDS);
     texts = source.database.rows(ColumnSchema, TEXTS);
     await site.stop();
