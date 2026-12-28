@@ -5,7 +5,7 @@ import type { BrowserContext, Worker } from "@playwright/test";
 import { z } from "zod";
 
 import { TEXT } from "../extension/lib/text.ts";
-import { bestEffort } from "../src/core/kernel/failure-log.ts";
+import { bestEffort, logFailure } from "../src/core/kernel/failure-log.ts";
 import { messageOf } from "./extension-files.ts";
 import type { Resources } from "./sample-instance/resources.ts";
 
@@ -62,6 +62,14 @@ async function browserProcess(context: Readonly<Pick<BrowserContext, "browser">>
   return main.id;
 }
 
+function killGroup(pid: number): void {
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch (cause) {
+    logFailure("chromium-not-killed", {}, cause);
+  }
+}
+
 async function closeOrKill(
   context: Readonly<Pick<BrowserContext, "close">>,
   pid: number,
@@ -69,7 +77,7 @@ async function closeOrKill(
   try {
     await within("Closing Chromium", () => context.close());
   } catch (error) {
-    process.kill(-pid, "SIGKILL");
+    killGroup(pid);
     const reason = messageOf(error);
 
     throw new ChromeCheckFailed(`${reason}, so its processes were killed`, { cause: error });

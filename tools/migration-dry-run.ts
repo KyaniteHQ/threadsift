@@ -13,7 +13,7 @@ import { parseArgs } from "node:util";
 
 import { openDatabase } from "../src/targets/node/database.ts";
 import { DATABASE_WAIT_MS, migrationLines, rolledBack } from "./migration-compare.ts";
-import { removeFolder } from "./remove-folder.ts";
+import { removeFolder, withFolder } from "./remove-folder.ts";
 
 const USAGE =
   "Usage: node tools/migration-dry-run.ts (<database file> | --seed <sql file>) [--migrations <dir>] [--rollback <sql file>]";
@@ -122,12 +122,10 @@ for (const [signal, code] of [
 }
 
 try {
-  process.stdout.write(`${dryRun(directory).join("\n")}\n`);
+  withFolder(directory, () => process.stdout.write(`${dryRun(directory).join("\n")}\n`));
 } catch (error) {
   if (!(error instanceof Refused)) throw error;
 
   process.stderr.write(`migration-dry-run: ${error.message}\n${USAGE}\n`);
   process.exitCode = 2;
-} finally {
-  removeCopies();
 }
