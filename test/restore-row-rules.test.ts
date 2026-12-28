@@ -21,6 +21,7 @@ import type { Cell, Row, TableName } from "./table-rows.ts";
 type Groups = ReadonlyArray<Readonly<Record<string, ReadonlyArray<Cell>>>>;
 
 const UNKNOWN = "bogus";
+const ENDLESS = "context ".repeat(10_000);
 const POST_TEXT_KEY = "items/1/post-1-0.md";
 const IMAGE_KEY = "items/1/img-1-0-0.png";
 
@@ -263,6 +264,16 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
 
     assert.deepEqual(verdictsOf(1), ["valid", "valid"]);
     assert.ok(!verdictsOf(Number.MAX_SAFE_INTEGER).includes("valid"));
+  });
+
+  it("refuses a Highlight whose quote is empty or whose context has no end", () => {
+    const refused = [{ exact: "" }, { exact: " " }, { prefix: ENDLESS }, { suffix: ENDLESS }];
+
+    assert.equal(verdictOf("highlights", { exact: "a quote" }), "valid");
+    assert.deepEqual(
+      refused.filter((cells) => verdictOf("highlights", cells) === "valid"),
+      [],
+    );
   });
 });
 
