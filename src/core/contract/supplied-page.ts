@@ -27,7 +27,6 @@ export const SuppliedPageSchema = z.object({
   title: z.string(),
   author: z.string().optional(),
   published: z.string().optional(),
-  videos: z.array(z.string()).readonly().optional(),
 });
 
 export type SuppliedPage = Readonly<z.infer<typeof SuppliedPageSchema>>;

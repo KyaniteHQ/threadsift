@@ -83,7 +83,7 @@ function supersededDeletes(db: Database, owner: Readonly<Owner>) {
 }
 
 type HeaderColumns = Readonly<
-  Pick<typeof threads.$inferSelect, "linkedUrl" | "postLink" | "archivedAt" | "xApiRead">
+  Pick<typeof threads.$inferSelect, "linkedUrl" | "postLink" | "archivedAt">
 >;
 
 function headerColumnsOf(thread: Readonly<StoredThread>): HeaderColumns {
@@ -91,18 +91,11 @@ function headerColumnsOf(thread: Readonly<StoredThread>): HeaderColumns {
     case "reddit": {
       const { linkedUrl, postLink, archivedAt } = thread;
 
-      return {
-        linkedUrl,
-        postLink,
-        archivedAt,
-        xApiRead: false,
-      };
+      return { linkedUrl, postLink, archivedAt };
     }
 
     case "x": {
-      const { xApiRead } = thread;
-
-      return { linkedUrl: null, postLink: null, archivedAt: null, xApiRead };
+      return { linkedUrl: null, postLink: null, archivedAt: null };
     }
 
     default: {
@@ -112,7 +105,7 @@ function headerColumnsOf(thread: Readonly<StoredThread>): HeaderColumns {
 }
 
 function headerInsert(db: Database, owner: Readonly<Owner>, thread: Readonly<StoredThread>) {
-  const { linkedUrl, postLink, archivedAt, xApiRead } = headerColumnsOf(thread);
+  const { linkedUrl, postLink, archivedAt } = headerColumnsOf(thread);
 
   return db.insert(threads).select(
     db
@@ -124,7 +117,6 @@ function headerInsert(db: Database, owner: Readonly<Owner>, thread: Readonly<Sto
         archivedAt: sql<number | null>`${archivedAt}`.as("archived_at"),
         linkedUrl: sql<string | null>`${linkedUrl}`.as("linked_url"),
         postLink: sql<string | null>`${postLink}`.as("post_link"),
-        xApiRead: sql<boolean>`${xApiRead ? 1 : 0}`.as("x_api_read"),
       })
       .from(sql`(select 1)`)
       .where(sql`1`),
@@ -167,7 +159,6 @@ const REFRESHED_HEADER = {
     archivedAt: sql`excluded.archived_at`,
     linkedUrl: sql`excluded.linked_url`,
     postLink: sql`excluded.post_link`,
-    xApiRead: sql`excluded.x_api_read`,
   },
 };
 

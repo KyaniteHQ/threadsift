@@ -464,28 +464,22 @@ CREATE TABLE `log_start` (
 CREATE TABLE `media` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`item_id` integer NOT NULL,
-	`kind` text NOT NULL,
 	`role` text DEFAULT 'photo' NOT NULL,
 	`source_url` text NOT NULL,
-	`final_url` text,
 	`position` integer NOT NULL,
 	`alt` text DEFAULT '' NOT NULL,
 	`width` integer,
 	`height` integer,
 	`outcome` text NOT NULL,
-	`reason` text,
 	`file_key` text,
 	`content_type` text,
 	`size` integer,
 	FOREIGN KEY (`item_id`) REFERENCES `items`(`id`) ON UPDATE no action ON DELETE cascade,
 	CONSTRAINT "media_role_check" CHECK("media"."role" in ('photo', 'author-picture')),
-	CONSTRAINT "media_picture_is_image" CHECK("media"."role" = 'photo' or "media"."kind" = 'image'),
-	CONSTRAINT "media_video_is_linked" CHECK(("media"."kind" = 'video') = ("media"."outcome" = 'linked')),
-	CONSTRAINT "media_failed_has_reason" CHECK(("media"."outcome" = 'failed') = ("media"."reason" is not null)),
 	CONSTRAINT "media_stored_has_file" CHECK(("media"."outcome" = 'stored') = ("media"."file_key" is not null and "media"."content_type" is not null and "media"."size" is not null))
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `media_item_source` ON `media` (`item_id`,`kind`,`source_url`);
+CREATE UNIQUE INDEX `media_item_source` ON `media` (`item_id`,`source_url`);
 --> statement-breakpoint
 CREATE UNIQUE INDEX `media_file_key` ON `media` (`file_key`);
 --> statement-breakpoint
@@ -616,15 +610,12 @@ CREATE TABLE `reddit_account` (
 	`busy_attempt` integer,
 	`queue_head` integer,
 	`last_request_at` integer,
-	`refused_count` integer DEFAULT 0 NOT NULL,
 	`refused_threads` text DEFAULT '[]' NOT NULL,
 	`refusals_cleared_at` integer,
 	`window_remaining` integer,
 	`window_resets_at` integer,
-	`connected_at` integer NOT NULL,
 	CONSTRAINT "reddit_account_is_one_row" CHECK("reddit_account"."id" = 1),
-	CONSTRAINT "reddit_account_state" CHECK("reddit_account"."state" in ('connected', 'expired')),
-	CONSTRAINT "reddit_account_refused_count" CHECK("reddit_account"."refused_count" >= 0)
+	CONSTRAINT "reddit_account_state" CHECK("reddit_account"."state" in ('connected', 'expired'))
 );
 --> statement-breakpoint
 CREATE TABLE `reddit_settings` (
@@ -764,12 +755,10 @@ CREATE TABLE `threads` (
 	`archived_at` integer,
 	`linked_url` text,
 	`post_link` text,
-	`x_api_read` integer DEFAULT false NOT NULL,
 	PRIMARY KEY(`item_id`, `generation`),
 	FOREIGN KEY (`item_id`,`source`) REFERENCES `items`(`id`,`source`) ON UPDATE no action ON DELETE cascade,
 	CONSTRAINT "threads_source_check" CHECK("threads"."source" in ('reddit', 'x')),
-	CONSTRAINT "threads_reddit_columns" CHECK("threads"."source" = 'reddit' or ("threads"."linked_url" is null and "threads"."post_link" is null and "threads"."archived_at" is null)),
-	CONSTRAINT "threads_x_columns" CHECK("threads"."source" = 'x' or "threads"."x_api_read" = 0)
+	CONSTRAINT "threads_reddit_columns" CHECK("threads"."source" = 'reddit' or ("threads"."linked_url" is null and "threads"."post_link" is null and "threads"."archived_at" is null))
 );
 --> statement-breakpoint
 CREATE TABLE `threadsift_bot` (
@@ -858,7 +847,6 @@ CREATE TABLE `x_api_spend` (
 	`micros` integer DEFAULT 0 NOT NULL,
 	`posts` integer DEFAULT 0 NOT NULL,
 	`users` integer DEFAULT 0 NOT NULL,
-	`x_posts` integer,
 	`check_micros` integer DEFAULT 0 NOT NULL,
 	CONSTRAINT "x_api_spend_counts" CHECK("x_api_spend"."micros" >= 0 and "x_api_spend"."posts" >= 0 and "x_api_spend"."users" >= 0)
 );
@@ -921,12 +909,12 @@ CREATE TABLE `x_posts` (
 	`position` integer NOT NULL,
 	`author` text NOT NULL,
 	`posted_at` integer,
-	`start` integer,
-	`length` integer,
+	`start` integer NOT NULL,
+	`length` integer NOT NULL,
 	PRIMARY KEY(`item_id`, `id`),
 	FOREIGN KEY (`item_id`) REFERENCES `items`(`id`) ON UPDATE no action ON DELETE cascade,
 	CONSTRAINT "x_posts_role_check" CHECK("x_posts"."role" in ('post', 'quoted', 'follow-up')),
-	CONSTRAINT "x_posts_span" CHECK("x_posts"."start" >= 0 and "x_posts"."length" >= 0 and ("x_posts"."length" is null or "x_posts"."start" is not null))
+	CONSTRAINT "x_posts_span" CHECK("x_posts"."start" >= 0 and "x_posts"."length" >= 0)
 );
 --> statement-breakpoint
 CREATE TABLE `x_settings` (

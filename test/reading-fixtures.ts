@@ -136,7 +136,6 @@ export const ARTICLE = {
   kind: "article",
   postText: "Other words.",
   postedAt: null,
-  videos: [],
   images: [],
   url: "https://reading.invalid/other",
 } as const satisfies Found["content"];

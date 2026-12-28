@@ -56,13 +56,13 @@ describe("the Daily check fetches an Item saved through a short link again at th
     assert.deepEqual(openedSince(saved), [`https://x.com/i/status/${id}`]);
   });
 
-  it("after a removed quote with no place in the post text clears the Item", async () => {
+  it("after a removed quote whose place is outside the post text clears the Item", async () => {
     const id = "1000000000000000202";
     const quoted = "1000000000000000072";
     const saved = await savedThrough("https://t.co/cleared", id, quoted);
 
     instance.database.exec(
-      "update x_posts set start = null, length = null where item_id = ? and role = 'quoted'",
+      "update x_posts set start = 1000000 where item_id = ? and role = 'quoted'",
       saved.itemId,
     );
     assert.deepEqual(await withdrawnQuote(instance, quoted), {

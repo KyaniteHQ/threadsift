@@ -60,7 +60,6 @@ describe("writes of one batch that depend on the write before them", () => {
                 nodes: [],
                 reported: null,
                 posts: [],
-                xApiRead: false,
                 authors: [{ handle: "someone", displayName: null, pictureSource: PICTURE }],
               },
             },
@@ -69,16 +68,13 @@ describe("writes of one batch that depend on the write before them", () => {
         columns: { postText: "The words.", postTextKey: null },
         images: [
           {
-            kind: "image",
             role: "author-picture",
             sourceUrl: PICTURE,
-            finalUrl: PICTURE,
             position: 0,
             alt: "",
             width: null,
             height: null,
             outcome: "failed",
-            reason: "timeout",
             fileKey: null,
             contentType: null,
             size: null,
@@ -92,7 +88,7 @@ describe("writes of one batch that depend on the write before them", () => {
 
     assert.ok(first !== undefined);
     await instance.core.db.batch([first, ...rest]);
-    assert.deepEqual((await picturesOf(instance, itemId)).rows, [["someone", null, "timeout"]]);
+    assert.deepEqual((await picturesOf(instance, itemId)).rows, [["someone", null, "failed"]]);
   });
 
   it("drops the Related Items that were picked from a Digest that a new one replaces", async () => {

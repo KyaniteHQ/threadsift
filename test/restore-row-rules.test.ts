@@ -53,20 +53,14 @@ const GROUPS: Readonly<Partial<Record<TableName, Groups>>> = {
       archived_at: [null, 1],
       linked_url: [null, "https://example.com/a"],
       post_link: [null, "https://example.com/a"],
-      x_api_read: [0, 1],
     },
   ],
   thread_comments: [{ source: ["reddit", "x", UNKNOWN] }],
-  x_posts: [
-    { role: [...X_POST_ROLES, UNKNOWN] },
-    { start: [null, -1, 0, 1], length: [null, -1, 0, 1] },
-  ],
+  x_posts: [{ role: [...X_POST_ROLES, UNKNOWN] }, { start: [-1, 0, 1], length: [-1, 0, 1] }],
   media: [
     {
-      kind: ["image", "video"],
       role: ["photo", "author-picture", UNKNOWN],
-      outcome: ["stored", "failed", "linked"],
-      reason: [null, "timeout"],
+      outcome: ["stored", "failed"],
       file_key: [null, IMAGE_KEY],
       content_type: [null, "image/png"],
       size: [null, 1],
@@ -121,7 +115,7 @@ const TAKES_ANY_TEXT: Readonly<Partial<Record<TableName, ReadonlyArray<string>>>
   thread_comments: ["id", "parent_id", "author", "body"],
   x_posts: ["id", "author"],
   x_authors: ["display_name"],
-  media: ["source_url", "final_url", "content_type", "alt"],
+  media: ["source_url", "content_type", "alt"],
   digests: ["title", "summary"],
   supplied_digests: ["title", "topic", "summary"],
   highlights: ["comment_id", "exact", "prefix", "suffix"],
@@ -249,7 +243,7 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
   });
 
   it("refuses a file name whose job id leaves no next id", () => {
-    const picture = { outcome: "stored", reason: null, content_type: "image/png", size: 1 };
+    const picture = { outcome: "stored", content_type: "image/png", size: 1 };
 
     const verdictsOf = (job: number) => [
       verdictOf("items", { post_text_key: `items/1/post-${String(job)}-0.md` }),

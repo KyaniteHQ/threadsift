@@ -13,7 +13,7 @@ export const X_READER_COLUMNS = {
       )
       .as("x_attribution"),
   quoteChain:
-    sql`(select json_group_array(json_object('id', quoted.id, 'author', quoted.author, 'postedAt', quoted.posted_at, 'start', quoted.start)) from (select * from ${xPosts} where ${xPosts.itemId} = ${items.id} and ${xPosts.role} = 'quoted' and ${xPosts.start} is not null order by ${xPosts.position}) as quoted)`
+    sql`(select json_group_array(json_object('id', quoted.id, 'author', quoted.author, 'postedAt', quoted.posted_at, 'start', quoted.start)) from (select * from ${xPosts} where ${xPosts.itemId} = ${items.id} and ${xPosts.role} = 'quoted' order by ${xPosts.position}) as quoted)`
       .mapWith((value: string) => QuoteChainSchema.parse(JSON.parse(value)))
       .as("quote_chain"),
 };

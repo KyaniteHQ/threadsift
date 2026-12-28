@@ -2,7 +2,7 @@ const LEADING_GUARD_FAILURES = ["timeout", "refused", "unsupported", "redirect-l
 
 const TRAILING_GUARD_FAILURES = ["status", "network"] as const;
 
-export const GUARD_FAILURES = [...LEADING_GUARD_FAILURES, ...TRAILING_GUARD_FAILURES] as const;
+const GUARD_FAILURES = [...LEADING_GUARD_FAILURES, ...TRAILING_GUARD_FAILURES] as const;
 
 const FETCH_FAILURES = [
   ...LEADING_GUARD_FAILURES,

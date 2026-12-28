@@ -116,32 +116,26 @@ export const LOG_ENTRY_RULE: RowRule = (row) =>
   isAbsent(row["path"]) !== PATH_ACTIONS.some((action) => action === row["action"]);
 
 export const MEDIA_RULE: RowRule = (row) =>
-  (row["role"] === "photo" || row["kind"] === "image") &&
-  (row["kind"] === "video") === (row["outcome"] === "linked") &&
-  (row["outcome"] === "failed") !== isAbsent(row["reason"]) &&
   (row["outcome"] === "stored") ===
-    (!isAbsent(row["file_key"]) && !isAbsent(row["content_type"]) && !isAbsent(row["size"]));
+  (!isAbsent(row["file_key"]) && !isAbsent(row["content_type"]) && !isAbsent(row["size"]));
 
 export const THREAD_RULE: RowRule = (row) =>
-  (row["source"] === "reddit" ||
-    (isAbsent(row["linked_url"]) && isAbsent(row["post_link"]) && isAbsent(row["archived_at"]))) &&
-  (row["source"] === "x" || row["x_api_read"] === 0);
+  row["source"] === "reddit" ||
+  (isAbsent(row["linked_url"]) && isAbsent(row["post_link"]) && isAbsent(row["archived_at"]));
 
 const XPostSpan = z.object({
   role: z.enum(X_POST_ROLES),
-  start: WholeCount.nullable(),
-  length: WholeCount.nullable(),
+  start: WholeCount,
+  length: WholeCount,
 });
 
 export const X_POST_RULE: RowRule = (row) => {
   const span = XPostSpan.safeParse(row);
 
-  if (!span.success || (span.data.length !== null && span.data.start === null)) return false;
-
   return (
-    span.data.role !== "quoted" ||
-    span.data.start === null ||
-    QuotedPostSchema.safeParse({ ...row, postedAt: row["posted_at"] }).success
+    span.success &&
+    (span.data.role !== "quoted" ||
+      QuotedPostSchema.safeParse({ ...row, postedAt: row["posted_at"] }).success)
   );
 };
 

@@ -24,10 +24,10 @@ import type { FullXItem } from "./x-withdraw-item.ts";
 const POST = 1_000_000_000_000_030_000n;
 
 const pictures = (itemId: number) => `
-  insert into media (id, item_id, kind, role, source_url, position, outcome, file_key, content_type, size) values
-    (${String(itemId)}01, ${String(itemId)}, 'image', 'photo', 'https://pbs.twimg.com/a', 0, 'stored', 'items/${String(itemId)}/a.png', 'image/png', 1),
-    (${String(itemId)}02, ${String(itemId)}, 'image', 'author-picture', 'https://pbs.twimg.com/b', 1, 'stored', 'items/${String(itemId)}/b.png', 'image/png', 1),
-    (${String(itemId)}03, ${String(itemId)}, 'image', 'author-picture', 'https://pbs.twimg.com/c', 2, 'stored', 'items/${String(itemId)}/c.png', 'image/png', 1);
+  insert into media (id, item_id, role, source_url, position, outcome, file_key, content_type, size) values
+    (${String(itemId)}01, ${String(itemId)}, 'photo', 'https://pbs.twimg.com/a', 0, 'stored', 'items/${String(itemId)}/a.png', 'image/png', 1),
+    (${String(itemId)}02, ${String(itemId)}, 'author-picture', 'https://pbs.twimg.com/b', 1, 'stored', 'items/${String(itemId)}/b.png', 'image/png', 1),
+    (${String(itemId)}03, ${String(itemId)}, 'author-picture', 'https://pbs.twimg.com/c', 2, 'stored', 'items/${String(itemId)}/c.png', 'image/png', 1);
   insert into x_authors (item_id, handle, picture_media_id) values
     (${String(itemId)}, 'someone', null), (${String(itemId)}, 'carol', ${String(itemId)}02), (${String(itemId)}, 'bob', ${String(itemId)}03);
   insert into threads (item_id, source, generation) values (${String(itemId)}, 'x', -1);

@@ -16,7 +16,7 @@ import {
   view,
 } from "./reddit-account-fixtures.ts";
 
-const CONNECTED = { state: "connected", readPath: "account", secretReady: true };
+const CONNECTED = { state: "connected", readPath: "account" };
 
 describe("the owner connects and disconnects a Reddit account", () => {
   let instance: Instance;
@@ -134,11 +134,7 @@ describe("an agent token reaches the Reddit account only through the reddit scop
 
     const removed = await instance.sendWithToken(value, "DELETE", TOKEN_PATH);
 
-    assert.deepEqual(JSON.parse(removed.body), {
-      state: "none",
-      readPath: "archive",
-      secretReady: true,
-    });
+    assert.deepEqual(JSON.parse(removed.body), { state: "none", readPath: "archive" });
     assert.deepEqual(account(instance), []);
 
     const bodies = [viaToken.body, read.body, removed.body];

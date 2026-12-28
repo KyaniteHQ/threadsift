@@ -67,7 +67,6 @@ function threadRows(db: Database, itemId: number) {
 function threadReport(db: Database, itemId: number) {
   return db
     .select({
-      reported: threads.reported,
       archivedAt: threads.archivedAt,
       generation: threads.generation,
       published: sql<boolean>`${digestCoversThread(itemId)}`.mapWith(Boolean),
@@ -96,10 +95,9 @@ function commentsOf(
 ): CommentsView {
   if (thread === undefined) return NO_COMMENTS;
 
-  const { reported, archivedAt, generation, published, eligible, provider } = thread;
+  const { archivedAt, generation, published, eligible, provider } = thread;
 
   return commentsViewOf(rows, {
-    reported,
     archive: archivedAt === null ? null : { at: archivedAt, withPost: generation === postRevision },
     published,
     digest: { ...digest, eligible, provider },
@@ -173,7 +171,6 @@ export function keptNodesOfItem(
   return commentsViewOf(
     rows.map((row) => ({ ...row, readable: row.kept })),
     {
-      reported: null,
       archive: null,
       published,
       digest: { outcome: "none", stored: published, provider: false, eligible: false },

@@ -140,12 +140,3 @@ export async function settled(
     ...(change < 0 ? [wokenWaits(db, X_API_BUDGET_WAIT, Date.now())] : []),
   ]);
 }
-
-export async function recordXPosts(db: Database, day: string, xPosts: number): Promise<void> {
-  await evenIfOvertaken(
-    db
-      .insert(xApiSpend)
-      .values({ day, xPosts })
-      .onConflictDoUpdate({ target: xApiSpend.day, set: { xPosts } }),
-  );
-}

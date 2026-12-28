@@ -85,8 +85,8 @@ export function capturePage(live: Document): CapturedPage {
   const shown = shownImages(live);
   const extracted = new Defuddle(live, { url }).parse();
   const content = new DOMParser().parseFromString(extracted.content, "text/html");
-  const linked = replaceMedia(content, live.baseURI);
 
+  replaceMedia(content, live.baseURI);
   showSelectedImages(content, shown, live.baseURI);
 
   return {
@@ -95,6 +95,5 @@ export function capturePage(live: Document): CapturedPage {
     title: titleOf(live, extracted.title, url),
     author: extracted.author,
     published: extracted.published,
-    videos: linked.flatMap(({ url: address, video }) => (video ? [address] : [])),
   };
 }

@@ -7,7 +7,6 @@ import { it } from "vitest";
 import { extensionWaitsRule } from "../tools/oxlint/threadsift/rules/extension-waits.ts";
 import { followedMediaQueryRule } from "../tools/oxlint/threadsift/rules/followed-media-query.ts";
 import { pageStateAnswersRule } from "../tools/oxlint/threadsift/rules/page-state-answers.ts";
-import { pickedAnswerFieldsRule } from "../tools/oxlint/threadsift/rules/picked-answer-fields.ts";
 import { stablePagePartsRule } from "../tools/oxlint/threadsift/rules/stable-page-parts.ts";
 import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
 
@@ -217,19 +216,6 @@ function render(state) { root.replaceChildren(heading, ...made(state)); }`]: ["f
       ["hint"],
     "const name = element('input', { id: 'name' }); function send() { if (name.value === '') { say(status, TEXT.noName, 'warn'); return; } }":
       ["refusal"],
-  },
-);
-
-check(
-  "picked-answer-fields",
-  pickedAnswerFieldsRule,
-  [
-    `import { PinResponseSchema } from "../../src/core/contract/pin-wire.ts";
-const PinSchema = PinResponseSchema.pick({ url: true });`,
-  ],
-  {
-    [`import { PinResponseSchema } from "../../src/core/contract/pin-wire.ts";
-const pin = PinResponseSchema.safeParse(json);`]: ["whole"],
   },
 );
 

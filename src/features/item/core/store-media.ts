@@ -74,7 +74,6 @@ async function storeThreadMedia(
     job.imagePrefix,
     {
       postText,
-      videos: [],
       images,
       pictures,
       url: X_ORIGIN,

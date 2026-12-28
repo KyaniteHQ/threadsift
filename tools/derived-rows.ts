@@ -447,19 +447,17 @@ export const SOURCE_OF_NOTHING: SourceOfNothing = {
     "busyAttempt",
     "queueHead",
     "lastRequestAt",
-    "refusedCount",
     "refusedThreads",
     "refusalsClearedAt",
     "windowRemaining",
     "windowResetsAt",
-    "connectedAt",
   ],
   tags: ["id", "key"],
   topicPages: ["topicId", "revision", "builtFrom", "failure"],
   topics: ["id", "key"],
   vaultSettings: ["id", "leaseClaim", "leaseUntil", "nextAttemptAt", "rateFailures", "scanPending"],
   xApiSettings: ["id", "itemLimitMicros", "dayLimitMicros", "checkLimitMicros"],
-  xApiSpend: ["day", "posts", "users", "xPosts", "checkMicros"],
+  xApiSpend: ["day", "posts", "users", "checkMicros"],
 };
 
 export const DECIDED_WAITS: ReadonlyArray<Omit<Making, "to">> = Object.entries(WAIT_ENDS).flatMap(

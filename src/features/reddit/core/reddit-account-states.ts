@@ -18,7 +18,7 @@ type WakePorts = Pick<JobPorts, "db" | "jobs">;
 
 const REFUSALS_TO_EXPIRE = 3;
 
-const NO_REFUSALS = { refusedCount: 0, refusedThreads: "[]" } as const;
+const NO_REFUSALS = { refusedThreads: "[]" } as const;
 
 const MAX_LIMIT_MS = 3_600_000;
 
@@ -119,7 +119,6 @@ export async function connectAccount(
     windowRemaining: null,
     windowResetsAt: null,
     ...NO_REFUSALS,
-    connectedAt: now,
   } as const;
 
   await writeWakingFetches(ports, REDDIT_WAIT, {
@@ -223,7 +222,6 @@ export async function countRefusal(
     .update(redditAccount)
     .set({
       refusedThreads: threads,
-      refusedCount: count,
       state: sql`case when ${count} >= ${REFUSALS_TO_EXPIRE} then 'expired' else ${redditAccount.state} end`,
       stateAt: sql`case when ${count} >= ${REFUSALS_TO_EXPIRE} then ${now} else ${redditAccount.stateAt} end`,
     })

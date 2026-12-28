@@ -31,8 +31,8 @@ export interface PassageCut extends Readonly<TextCut["posts"]> {
 
 function spansOf(text: string, posts: ReadonlyArray<StoredPost>): ReadonlyArray<Span> | null {
   const spans = posts.map(({ id, role, start, length }) => {
-    const from = start === null ? null : unitIndexAt(text, start);
-    const to = from === null || length === null ? null : unitIndexAt(text, length, from);
+    const from = unitIndexAt(text, start);
+    const to = from === null ? null : unitIndexAt(text, length, from);
 
     return from === null || to === null ? null : { id, role, start: from, end: to };
   });

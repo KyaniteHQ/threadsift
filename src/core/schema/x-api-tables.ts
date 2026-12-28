@@ -38,7 +38,6 @@ export const xApiSpend = sqliteTable(
     micros: integer("micros").notNull().default(0),
     posts: integer("posts").notNull().default(0),
     users: integer("users").notNull().default(0),
-    xPosts: integer("x_posts"),
     checkMicros: integer("check_micros").notNull().default(0),
   },
   (table) => [

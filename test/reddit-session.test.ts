@@ -109,7 +109,7 @@ describe("answers of Reddit decide whether the saved session stays in use", () =
       [await refused("a"), await refused("a"), await refused("b")],
       ["counted", "counted", "counted"],
     );
-    assert.deepEqual([saved().refused_count, saved().state], [2, "connected"]);
+    assert.deepEqual([saved().refused, saved().state], [2, "connected"]);
     assert.equal(await refused("c"), "expired");
     assert.equal(saved().state, "expired");
   });
@@ -123,7 +123,7 @@ describe("answers of Reddit decide whether the saved session stays in use", () =
       await countRefusal(instance.core, session, { thread: "a", startedAt: sentAt }, sentAt + 2),
       "ignored",
     );
-    assert.equal(saved().refused_count, 0);
+    assert.equal(saved().refused, 0);
   });
 
   it("does not ask again at once when Reddit names a reset of 0 seconds", () => {

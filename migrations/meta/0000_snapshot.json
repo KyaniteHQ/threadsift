@@ -2216,13 +2216,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "role": {
           "name": "role",
           "type": "text",
@@ -2236,13 +2229,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false
-        },
-        "final_url": {
-          "name": "final_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
           "autoincrement": false
         },
         "position": {
@@ -2281,13 +2267,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "file_key": {
           "name": "file_key",
           "type": "text",
@@ -2313,7 +2292,7 @@
       "indexes": {
         "media_item_source": {
           "name": "media_item_source",
-          "columns": ["item_id", "kind", "source_url"],
+          "columns": ["item_id", "source_url"],
           "isUnique": true
         },
         "media_file_key": {
@@ -2339,18 +2318,6 @@
         "media_role_check": {
           "name": "media_role_check",
           "value": "\"media\".\"role\" in ('photo', 'author-picture')"
-        },
-        "media_picture_is_image": {
-          "name": "media_picture_is_image",
-          "value": "\"media\".\"role\" = 'photo' or \"media\".\"kind\" = 'image'"
-        },
-        "media_video_is_linked": {
-          "name": "media_video_is_linked",
-          "value": "(\"media\".\"kind\" = 'video') = (\"media\".\"outcome\" = 'linked')"
-        },
-        "media_failed_has_reason": {
-          "name": "media_failed_has_reason",
-          "value": "(\"media\".\"outcome\" = 'failed') = (\"media\".\"reason\" is not null)"
         },
         "media_stored_has_file": {
           "name": "media_stored_has_file",
@@ -3085,14 +3052,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "refused_count": {
-          "name": "refused_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
         "refused_threads": {
           "name": "refused_threads",
           "type": "text",
@@ -3121,13 +3080,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "connected_at": {
-          "name": "connected_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
         }
       },
       "indexes": {},
@@ -3142,10 +3094,6 @@
         "reddit_account_state": {
           "name": "reddit_account_state",
           "value": "\"reddit_account\".\"state\" in ('connected', 'expired')"
-        },
-        "reddit_account_refused_count": {
-          "name": "reddit_account_refused_count",
-          "value": "\"reddit_account\".\"refused_count\" >= 0"
         }
       }
     },
@@ -4083,14 +4031,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "x_api_read": {
-          "name": "x_api_read",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
         }
       },
       "indexes": {},
@@ -4120,10 +4060,6 @@
         "threads_reddit_columns": {
           "name": "threads_reddit_columns",
           "value": "\"threads\".\"source\" = 'reddit' or (\"threads\".\"linked_url\" is null and \"threads\".\"post_link\" is null and \"threads\".\"archived_at\" is null)"
-        },
-        "threads_x_columns": {
-          "name": "threads_x_columns",
-          "value": "\"threads\".\"source\" = 'x' or \"threads\".\"x_api_read\" = 0"
         }
       }
     },
@@ -4663,13 +4599,6 @@
           "autoincrement": false,
           "default": 0
         },
-        "x_posts": {
-          "name": "x_posts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "check_micros": {
           "name": "check_micros",
           "type": "integer",
@@ -5035,14 +4964,14 @@
           "name": "start",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
         "length": {
           "name": "length",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         }
       },
@@ -5072,7 +5001,7 @@
         },
         "x_posts_span": {
           "name": "x_posts_span",
-          "value": "\"x_posts\".\"start\" >= 0 and \"x_posts\".\"length\" >= 0 and (\"x_posts\".\"length\" is null or \"x_posts\".\"start\" is not null)"
+          "value": "\"x_posts\".\"start\" >= 0 and \"x_posts\".\"length\" >= 0"
         }
       }
     },

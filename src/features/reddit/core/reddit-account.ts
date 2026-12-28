@@ -4,11 +4,9 @@ import { within } from "../../../core/contract/deadline.ts";
 import { parseJsonText } from "../../../core/contract/json-text.ts";
 import {
   REDDIT_SESSION_INVALID,
-  redditAccountAnswer,
   redditSessionOf,
 } from "../../../core/contract/reddit-account-contract.ts";
 import type {
-  RedditAccountAnswer,
   RedditAccountView,
   RedditVerifyResult,
 } from "../../../core/contract/reddit-account-contract.ts";
@@ -96,12 +94,12 @@ export async function redditAccountState({
 export function savedAnswer(saved: Readonly<ConnectOutcome>):
   | {
       readonly status: 200;
-      readonly body: RedditAccountAnswer | Extract<ConnectOutcome, { readonly kind: "refused" }>;
+      readonly body: RedditAccountView | Extract<ConnectOutcome, { readonly kind: "refused" }>;
     }
   | { readonly status: 400; readonly body: { readonly error: string } } {
   switch (saved.kind) {
     case "connected":
-      return { status: 200, body: redditAccountAnswer(saved.view) };
+      return { status: 200, body: saved.view };
     case "refused":
       return { status: 200, body: { kind: "refused", reason: saved.reason } };
     case "invalid":
