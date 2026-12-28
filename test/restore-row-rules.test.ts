@@ -237,19 +237,16 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
     );
   });
 
-  it("refuses an id in any table that leaves no next id", () => {
+  it("refuses an id in any table that is below 1 or leaves no next id", () => {
     const numbered = z.array(NamedSchema).parse(database.prepare(NUMBERED_TABLES).all());
     const names = new Set(numbered.map(({ name }) => name));
-    const verdicts = TABLES.filter((table) => names.has(table)).map((table) => [
-      table,
-      verdictOf(table, { id: 1 }),
-      verdictOf(table, { id: Number.MAX_SAFE_INTEGER }),
-    ]);
+    const held = TABLES.filter((table) => names.has(table));
+    const takes = (id: number) => held.filter((table) => verdictOf(table, { id }) === "valid");
 
-    assert.notEqual(verdicts.length, 0);
-
+    assert.notEqual(held.length, 0);
+    assert.deepEqual(takes(1), held);
     assert.deepEqual(
-      verdicts.filter(([, small, largest]) => small !== "valid" || largest === "valid"),
+      [-1, 0, Number.MAX_SAFE_INTEGER].flatMap((id) => takes(id)),
       [],
     );
   });

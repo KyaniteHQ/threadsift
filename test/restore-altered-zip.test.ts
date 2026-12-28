@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, it, vi } from "vitest";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { NOTHING } from "../src/core/contract/nothing.ts";
 import { resolvedFile } from "../src/core/stored-files/item-file-objects.ts";
@@ -25,15 +25,6 @@ import {
   zipOf,
 } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
-
-const ColumnSchema = z.object({ table: z.string(), name: z.string() });
-
-const IDS =
-  "select kept.name as \"table\", held.name, kept.name as numbered from sqlite_schema as kept, pragma_table_info(kept.name) as held where kept.type = 'table' and held.pk = 1 and held.name = 'id' and lower(held.type) = 'integer' union select kept.name, link.\"from\", link.\"table\" from sqlite_schema as kept, pragma_foreign_key_list(kept.name) as link where kept.type = 'table' and link.\"to\" = 'id'";
-
-const IdSchema = ColumnSchema.extend({ numbered: z.string() });
-
-const ITEM_FILE = /(?<root>^|[/"(])items\/(?<id>\d+)\//gu;
 
 const PICTURE = Uint8Array.fromBase64(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
@@ -64,12 +55,6 @@ function withRows(
     }),
   );
 }
-
-const oneLower = (text: string) =>
-  text.replaceAll(
-    ITEM_FILE,
-    (_, root: string, id: string) => `${root}items/${String(Number(id) - 1)}/`,
-  );
 
 const overlong = (text: string) =>
   text.replaceAll(/post-\d+-\d+\.md/gu, `post-1-${"0".repeat(300)}.md`);
@@ -135,34 +120,11 @@ async function exportFaults(target: Instance, zipped: Entries): Promise<Readonly
   ];
 }
 
-async function faultsWhenTaken(zipped: Entries): Promise<ReadonlyArray<string>> {
-  const target = await Instance.start();
-
-  try {
-    await target.setUp();
-
-    const { state } = await ended(target, zipOf(zipped));
-
-    if (state === "failed") return [];
-
-    return state === "done"
-      ? [
-          ...rowFaults(target, zipped),
-          ...(await lostFiles(target, zipped)),
-          ...(await exportFaults(target, zipped)),
-        ]
-      : ["the Restore paused"];
-  } finally {
-    await target.close();
-  }
-}
-
 describe("a Restore of a zip that no Export wrote", () => {
   let source: Instance;
   let stopSite: () => Promise<void> | void = NOTHING;
   let whole: Uint8Array;
   let entries: Entries;
-  let ids: ReadonlyArray<z.infer<typeof IdSchema>>;
 
   beforeAll(async () => {
     const site = await outsideServer(answered);
@@ -181,7 +143,6 @@ describe("a Restore of a zip that no Export wrote", () => {
         bytes.length > LONG_BYTES ? bytes.slice(0, LONG_BYTES) : bytes,
       ]),
     );
-    ids = source.database.rows(IdSchema, IDS);
   });
 
   afterAll(async () => {
@@ -215,44 +176,6 @@ describe("a Restore of a zip that no Export wrote", () => {
       assert.deepEqual(await lostFiles(target, files), []);
       zip = await exportedZip(target);
     }
-  });
-
-  it("refuses ids that start at 0, or keeps them", async () => {
-    const faults: Array<string> = [];
-    const changed: Array<string> = [];
-
-    for (const numbered of new Set(ids.map((id) => id.numbered))) {
-      const columns = new Set(
-        ids.filter((id) => id.numbered === numbered).map(({ table, name }) => `${table}.${name}`),
-      );
-      const moved = (text: string) => (numbered === "items" ? oneLower(text) : text);
-      let lowest = Number.POSITIVE_INFINITY;
-
-      const lowered = withRows(entries, (table, row) => {
-        const cells = Object.entries(row).map(([name, cell]) => {
-          if (typeof cell !== "number" || !columns.has(`${table}.${name}`)) return [name, cell];
-
-          lowest = Math.min(lowest, cell);
-
-          return [name, cell - 1];
-        });
-
-        return RowSchema.parse(JSON.parse(moved(JSON.stringify(Object.fromEntries(cells)))));
-      });
-
-      if (lowest !== 1) continue;
-
-      changed.push(numbered);
-
-      const renamed = new Map(Array.from(lowered, ([name, bytes]) => [moved(name), bytes]));
-
-      for (const fault of await faultsWhenTaken(renamed)) {
-        faults.push(`${numbered}: ${fault}`);
-      }
-    }
-
-    assert.ok(changed.includes("items") && changed.includes("media"), changed.join());
-    assert.deepEqual(faults, []);
   });
 
   it("counts a text file as missing when the file store refuses its name", async (t) => {
