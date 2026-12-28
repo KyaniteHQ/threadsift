@@ -7,7 +7,7 @@ import { instanceDatabase } from "./instance-database.ts";
 
 const LEASE_MS = 60_000;
 
-export async function claimedLease(db: Database) {
+async function claimedLease(db: Database) {
   const lease = await claimVaultLease(db, { started: Date.now(), deadlineMs: LEASE_MS });
 
   assert.ok(lease !== null, "the Vault lease is claimed");

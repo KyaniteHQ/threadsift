@@ -73,4 +73,3 @@ Then compare the old and the new code: `pnpm run compare:results <old commit> [t
 
 - `readJob` opens a Source only after it knows that there is no captured page, because opening an X post can already hand it to the bot.
 - An Item's old content is read after its images are stored, or the reading is seconds old when the new text replaces it.
-- A cold start applies migrations before it looks at old secrets.
