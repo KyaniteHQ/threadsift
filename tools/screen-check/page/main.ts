@@ -10,7 +10,6 @@ import { calm, latestPart, showLook, still } from "./look.ts";
 import { markFaults } from "./marks.ts";
 import {
   aimAt,
-  chooseOption,
   controls,
   fillForm,
   hasChanged,
@@ -25,7 +24,6 @@ import {
   lettersFor,
   markLayer,
   moved,
-  optionsOf,
   revealedControls,
 } from "./moves.ts";
 import { takeShifts } from "./shifts.ts";
@@ -35,7 +33,6 @@ const screenCheck = {
   boxFaults,
   calm,
   canvasFaults,
-  chooseOption,
   controlFaults,
   controls,
   dressed,
@@ -56,7 +53,6 @@ const screenCheck = {
   measure,
   measureLayer: (floors: Floors) => measure({ ...floors, within: LAYER }),
   moved,
-  optionsOf,
   rememberStates,
   revealedControls,
   ringFaults,

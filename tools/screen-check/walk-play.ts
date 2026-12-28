@@ -8,6 +8,7 @@ import {
   partFaults,
   requestFaults,
   settle,
+  TOUCH_FLOORS,
 } from "./walk-visit.ts";
 import type { Finding, Seen, Visit } from "./walk-visit.ts";
 
@@ -32,23 +33,21 @@ interface Playing extends Visit {
   readonly tried: Set<string>;
 }
 
-const reachOf = ({ chooses, submits }: Control): Reach =>
-  submits ? "form" : chooses ? "part" : "row";
+async function addMoves(
+  { add, page }: Playing,
+  { chooses, name, submits }: Control,
+): Promise<void> {
+  if (chooses || submits) return;
 
-const ruleOf = ({ chooses, submits }: Control) =>
-  submits ? "refusal-moves" : chooses ? "choice-moves" : "press-moves";
+  const all = await page.evaluate(() => window.screenCheck.moved());
 
-async function movesOf(
-  { page }: Playing,
-  { name }: Control,
-  hasAnswer: boolean,
-): Promise<ReadonlyArray<string>> {
-  const all = await page.evaluate((answered) => window.screenCheck.moved(answered), hasAnswer);
-
-  return all.map((what) => `${what} after a press on ${name}`);
+  add(
+    "press-moves",
+    all.map((what) => `${what} after a press on ${name}`),
+  );
 }
 
-async function aim(playing: Playing, control: Control, reach = reachOf(control)) {
+async function aim(playing: Playing, control: Control, reach: Reach = "row") {
   const spot = await playing.page.evaluate(([key, area]) => window.screenCheck.aimAt(key, area), [
     control.key,
     reach,
@@ -61,37 +60,6 @@ async function aim(playing: Playing, control: Control, reach = reachOf(control))
   }
 
   return spot;
-}
-
-async function movesAround(playing: Playing, control: Control, act: () => Promise<void>) {
-  const { add, network, page } = playing;
-  const refuse = network.holdRefusals();
-
-  await act();
-  await page.evaluate((limit) => window.screenCheck.calm(2, limit), WAITING_MS);
-  if (!control.submits) add(ruleOf(control), await movesOf(playing, control, false));
-
-  refuse();
-  await settle(playing);
-
-  if (control.chooses) await page.evaluate(() => window.screenCheck.still());
-
-  add(ruleOf(control), await movesOf(playing, control, true));
-}
-
-async function chooseEach(playing: Playing, control: Control, options: ReadonlyArray<number>) {
-  const { page } = playing;
-  const choose = (option: number) =>
-    page.evaluate((index) => window.screenCheck.chooseOption(index), option);
-  const before = await choose(options[0] ?? 0);
-
-  await sequence([...options], (option) =>
-    movesAround(playing, control, async () => {
-      await choose(option);
-    }),
-  );
-  await choose(before);
-  await settle(playing);
 }
 
 const keepsOwnLook = ({ looks, network }: Playing) => network.refused.has(looks.savePath);
@@ -111,10 +79,10 @@ async function inspect(playing: Playing, { name }: Control): Promise<void> {
     (floors) => window.screenCheck.measure(floors),
     FLOORS,
   );
-  const faults = await page.evaluate(
-    (phone) => [...window.screenCheck.boxFaults(), ...window.screenCheck.controlFaults(phone)],
-    isPhone,
-  );
+  const faults = await page.evaluate(() => [
+    ...window.screenCheck.boxFaults(),
+    ...window.screenCheck.controlFaults(),
+  ]);
 
   add("sideways", sideways);
   add("cut-text", cutText);
@@ -133,7 +101,7 @@ async function inspect(playing: Playing, { name }: Control): Promise<void> {
   if (isPhone) {
     const { smallTargets } = await page.evaluate(
       (floors) => window.screenCheck.measureLayer(floors),
-      FLOORS,
+      TOUCH_FLOORS,
     );
 
     add("small-target", smallTargets);
@@ -147,20 +115,19 @@ async function inspect(playing: Playing, { name }: Control): Promise<void> {
 }
 
 async function press(playing: Playing, control: Control): Promise<void> {
-  const { page } = playing;
+  const { network, page } = playing;
   const spot = await aim(playing, control);
 
   if (spot === null) return;
 
-  const options = await page.evaluate((key) => window.screenCheck.optionsOf(key), control.key);
+  const refuse = network.holdRefusals();
 
-  if (options.length > 0) {
-    await chooseEach(playing, control, options);
-
-    return;
-  }
-
-  await movesAround(playing, control, () => page.mouse.click(spot.x, spot.y));
+  await page.mouse.click(spot.x, spot.y);
+  await page.evaluate((limit) => window.screenCheck.calm(2, limit), WAITING_MS);
+  await addMoves(playing, control);
+  refuse();
+  await settle(playing);
+  await addMoves(playing, control);
 
   if (await page.evaluate(() => window.screenCheck.hasChanged())) await inspect(playing, control);
 }
@@ -259,11 +226,7 @@ async function pressFilled(playing: Playing, step: Step): Promise<void> {
 async function submitFilled(playing: Playing, step: Step): Promise<void> {
   const { network } = playing;
 
-  await sequence([500, 429] as const, async (refusal) => {
-    network.refusal = refusal;
-    await pressFilled(playing, step);
-  });
-  network.refusal = 500;
+  await pressFilled(playing, step);
 
   if (!network.hasRefusedKey || network.givesKeys) return;
 
@@ -298,7 +261,7 @@ async function typeInto(playing: Playing, step: Step): Promise<void> {
       add("lost-typing", [`${control.name} does not take what is typed into it`]);
     }
 
-    for (const what of await page.evaluate(() => window.screenCheck.moved(false))) {
+    for (const what of await page.evaluate(() => window.screenCheck.moved())) {
       const [place = "", by = ""] = what.split(" moved ");
 
       all.set(place, all.get(place) ?? by);

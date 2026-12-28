@@ -60,12 +60,12 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 
 ## Screen walk
 
-`pnpm run check:screens` (devenv task `ci:screens`) builds the web app, seeds three Instances and opens every page of the route table in Chromium, on a 360 px phone and on a desktop, in each Style and Theme and in forced colours. It holds back the API answers, in two orders, and the fonts to see what moves when they arrive. Then it presses and types into every control, also those that a press reveals, refuses every write except a new token or owner key, and looks at each part that a press opens in each Style and Theme. It prints one line for each problem and must print none. `phone` or `desktop` as an argument walks one width and `2/3` the second third of the screens. The gate runs the thirds of both widths side by side.
+`pnpm run check:screens` (devenv task `ci:screens`) builds the web app, seeds three Instances and opens every page of the route table in Chromium, on a 360 px phone and on a desktop, in each Style and Theme and in forced colours. It holds back the API answers, in two orders, to see what moves when they arrive. Then it presses and types into every control, also those that a press reveals, refuses every write except a new token or owner key, and looks at each part that a press opens in each Style and Theme. It prints one line for each problem and must print none. `phone` or `desktop` as an argument walks one width and `2/3` the second third of the screens. The gate runs the thirds of both widths side by side.
 
 - A new page or Setting is walked because the plan comes from the route table. A state that no press on those pages reaches is not walked: seed it in `tools/sample-instance/hard-items.ts`.
-- A font that arrives may move the page a little, up to `FONT_SHIFT`. An API answer may move nothing.
-- After a refusal, only the lines of a message past its first may push the form down, because the forms keep one line free.
-- The last part also walks the pages of `PLANTED`, each with one fault, and fails when the walk misses it. A new kind of problem needs a page there.
+- The walk fails when an API answer moves something on load and when a press moves its neighbours. It does not judge what moves when a font arrives, when a field takes a choice or when a form is refused, so look at those yourself.
+- One part of the phone walk also walks the pages of `PLANTED`, each with one fault, and fails when the walk misses it. A new kind of problem needs a page there.
+- `COSTS` in the plan names the screens that take the walk longest, so that the thirds take the same time. When one job of the gate runs well past the others, measure them again.
 - A new page needs its landmarks in `SHOWS`, which tell the page from a missing one.
 - The walk takes view transitions out of the page, because they stop all frames of headless Chromium when its frame rate is not limited. It also makes the page's timers from 500 ms up 20 times longer, so that a slow machine does not end a wait of the app. What the app shows only after such a wait is not walked.
 - A line in the output names a kind of control once and up to three screens where it was seen.

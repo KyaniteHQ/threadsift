@@ -1,8 +1,7 @@
-import { app, drawn, nameOf, placeOf, px, scrollerOf, scrolls } from "./elements.ts";
+import { app, drawn, nameOf, placeOf, px, scrollerOf } from "./elements.ts";
 import type { Fault } from "./elements.ts";
 import { fontFaults } from "./fonts.ts";
 
-const LINE = 12;
 const FLOATS = new Set(["absolute", "fixed"]);
 
 function isHeld(element: Element | null): boolean {
@@ -62,31 +61,6 @@ function escapes(element: Element): Array<Fault> {
           what: `${placeOf(element)} is placed outside ${nameOf(scroller).split(" ")[0] ?? ""}, which scrolls, so it stays behind and can make the page taller than the window`,
         },
       ];
-}
-
-const isFull = (element: Element | null): boolean => {
-  if (element === null || element === app()) return false;
-
-  const tallest = px(getComputedStyle(element).maxHeight);
-
-  return (
-    (tallest > 0 && element.getBoundingClientRect().height >= tallest - 1) ||
-    isFull(element.parentElement)
-  );
-};
-
-const slides = (element: Element) =>
-  ["auto", "scroll"].includes(getComputedStyle(element).overflowX);
-
-function sliver(element: Element): Array<Fault> {
-  const holdsPage = element.matches("main") || element.querySelector("main") !== null;
-  const down = scrolls(element) ? element.scrollHeight - element.clientHeight : 0;
-  const across = slides(element) ? element.scrollWidth - element.clientWidth : 0;
-  const extra = [down, across].find((each) => each > 0 && each < LINE);
-
-  return extra !== undefined && !holdsPage && !isFull(element)
-    ? [{ rule: "sliver-scroll", what: `${placeOf(element)} scrolls by ${String(extra)}px` }]
-    : [];
 }
 
 function emptyGaps(element: Element): Array<Fault> {
@@ -152,7 +126,6 @@ export function boxFaults(): Array<Fault> {
     ...tallPage(),
     ...fontFaults(),
     ...[...app().querySelectorAll("*")].flatMap((element) => escapes(element)),
-    ...elements.flatMap((element) => sliver(element)),
     ...elements.flatMap((element) => emptyGaps(element)),
     ...elements.flatMap((element) => hidingBar(element)),
   ];

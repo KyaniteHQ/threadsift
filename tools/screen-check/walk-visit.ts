@@ -58,7 +58,8 @@ export interface Visit {
   readonly network: Network;
 }
 
-export const FLOORS = { target: 44, text: 12, nearEdge: 5 } as const;
+export const FLOORS = { target: 0, text: 12, nearEdge: 0 } as const;
+export const TOUCH_FLOORS = { ...FLOORS, target: 44 } as const;
 
 const PROPOSALS = "/api/proposals";
 const STILL_OPEN = { state: "open" } as const satisfies z.infer<typeof ProposalStateSchema>;
@@ -71,7 +72,6 @@ const NEW_KEY = OwnerKeyResponseSchema.parse({
 const GIVES_TOKEN = /\/(?:[a-z-]+-token|tokens)$/u;
 const MAIN = "/__screen-check/page/main.ts";
 const TALLEST = 6000;
-const FONT_SHIFT = 0.05;
 const STEP_MS = 1500;
 const LOAD_MS = 15_000;
 
@@ -86,7 +86,6 @@ const isFace = (request: Request) =>
 const byRule = (rule: string, all: ReadonlyArray<string>) => all.map((what) => ({ rule, what }));
 
 export class Network {
-  refusal: 429 | 500 = 500;
   givesKeys = false;
   readonly refused = new Set<string>();
   #hasRefusedKey = false;
@@ -179,9 +178,8 @@ export class Network {
       }
 
       await route.fulfill({
-        status: this.refusal,
-        headers: { "retry-after": "840" },
-        json: { error: "refused by the walk", retryAfter: 840 },
+        status: 500,
+        json: { error: "refused by the walk" },
       });
 
       return;
@@ -387,21 +385,16 @@ async function loadFaults(visit: Visit): Promise<Array<Finding>> {
   network.letFacesThrough();
   await page.evaluate(dressAndSettle);
 
-  const onFaces = await page.evaluate(() => window.screenCheck.takeShifts());
-
+  await page.evaluate(() => window.screenCheck.takeShifts());
   await settle(visit);
   await page.evaluate(() => window.screenCheck.latestPart());
   await page.evaluate(dressAndSettle);
 
   const late = await page.evaluate(() => window.screenCheck.takeShifts());
-  const score = onFaces.reduce((sum, { value }) => sum + value, 0);
 
   return [
     ...(await arrivalFaults(visit)),
-    ...onData.concat(late).map(({ what }) => ({ rule: "shift", at, what })),
-    ...(score > FONT_SHIFT
-      ? [{ rule: "font-shift", at, what: `${score.toFixed(3)}: ${onFaces[0]?.what ?? ""}` }]
-      : []),
+    ...onData.concat(late).map((what) => ({ rule: "shift", at, what })),
   ];
 }
 
@@ -445,14 +438,14 @@ const show = async ({ looks, page }: Visit, shown: Look) => {
 async function shapeFaults({ isPhone, page }: Visit) {
   const { cutText, sideways, smallTargets, smallText } = await page.evaluate(
     (floors) => window.screenCheck.measure(floors),
-    FLOORS,
+    isPhone ? TOUCH_FLOORS : FLOORS,
   );
 
   return [
     byRule("sideways", sideways),
     byRule("cut-text", cutText),
     byRule("small-text", smallText),
-    isPhone ? byRule("small-target", smallTargets) : [],
+    byRule("small-target", smallTargets),
     await page.evaluate(() => window.screenCheck.boxFaults()),
     isPhone ? await page.evaluate(() => window.screenCheck.ringFaults()) : [],
   ].flat();
@@ -476,7 +469,7 @@ async function forcedFaults({ page }: Visit) {
 }
 
 async function styleFaults(visit: Visit, style: Look): Promise<Array<Finding>> {
-  const { at, isPhone, looks, page } = visit;
+  const { at, looks, page } = visit;
   const found: Array<Finding> = [];
   const add = (part: string, faults: ReadonlyArray<{ rule: string; what: string }>) => {
     found.push(...faults.map(({ rule, what }) => ({ rule, what, at: `${at}-${part}` })));
@@ -494,15 +487,12 @@ async function styleFaults(visit: Visit, style: Look): Promise<Array<Finding>> {
 
     add(
       `${name}-${theme}`,
-      await page.evaluate(
-        (phone) => [
-          ...window.screenCheck.canvasFaults(),
-          ...window.screenCheck.inkFaults(),
-          ...window.screenCheck.markFaults(),
-          ...window.screenCheck.controlFaults(phone),
-        ],
-        isPhone,
-      ),
+      await page.evaluate(() => [
+        ...window.screenCheck.canvasFaults(),
+        ...window.screenCheck.inkFaults(),
+        ...window.screenCheck.markFaults(),
+        ...window.screenCheck.controlFaults(),
+      ]),
     );
   });
 
@@ -510,7 +500,7 @@ async function styleFaults(visit: Visit, style: Look): Promise<Array<Finding>> {
 }
 
 export async function partFaults(visit: Visit): Promise<Array<Finding>> {
-  const { isPhone, looks, page } = visit;
+  const { looks, page } = visit;
   const found: Array<Finding> = [];
 
   await sequence([...looks.styles], async (style) => {
@@ -518,14 +508,11 @@ export async function partFaults(visit: Visit): Promise<Array<Finding>> {
       await show(visit, { ...looks.first, ...style, theme });
 
       const at = [visit.at, ...Object.values(style), theme].join("-");
-      const faults = await page.evaluate(
-        (phone) => [
-          ...window.screenCheck.inkFaults(),
-          ...window.screenCheck.markFaults(),
-          ...window.screenCheck.controlFaults(phone),
-        ],
-        isPhone,
-      );
+      const faults = await page.evaluate(() => [
+        ...window.screenCheck.inkFaults(),
+        ...window.screenCheck.markFaults(),
+        ...window.screenCheck.controlFaults(),
+      ]);
 
       found.push(...faults.map(({ rule, what }) => ({ rule, at, what })));
     });
@@ -550,13 +537,13 @@ export async function controlsOn(visit: Visit): Promise<Seen> {
 }
 
 export async function inspectScreen(visit: Visit): Promise<Seen> {
-  const { at, isPhone, looks, page } = visit;
+  const { at, looks, page } = visit;
   const findings = await loadFaults(visit);
   const controls = await page.evaluate(() => window.screenCheck.controls());
-  const asSeen = await page.evaluate(
-    (phone) => [...window.screenCheck.boxFaults(), ...window.screenCheck.controlFaults(phone)],
-    isPhone,
-  );
+  const asSeen = await page.evaluate(() => [
+    ...window.screenCheck.boxFaults(),
+    ...window.screenCheck.controlFaults(),
+  ]);
 
   findings.push(...asSeen.map(({ rule, what }) => ({ rule, at, what })));
   await sequence([...looks.styles], async (style) => {

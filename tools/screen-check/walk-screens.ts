@@ -66,10 +66,10 @@ export interface WalkScreen {
 
 export interface WalkPlan {
   readonly screens: ReadonlyArray<WalkScreen>;
+  readonly playedElsewhere: WalkScreen | null;
   readonly looks: Looks;
   readonly atOnce: number;
   readonly widths: ReadonlyArray<Width>;
-  readonly part: Part;
 }
 
 interface Stop {
@@ -205,7 +205,7 @@ const inParts = <Item>(all: ReadonlyArray<Item>): Array<ReadonlyArray<Item>> =>
 
 export async function walkScreens(
   browser: Browser,
-  { atOnce, looks, part, screens, widths }: WalkPlan,
+  { atOnce, looks, playedElsewhere, screens, widths }: WalkPlan,
 ): Promise<Array<Finding>> {
   if ([looks.styles, looks.themes, screens, widths].some(({ length }) => length === 0)) {
     throw new Error("The walk has no screen, width, Style or Theme to look at.");
@@ -213,15 +213,13 @@ export async function walkScreens(
 
   let hasPlayed = false;
   const turns = new Turns(atOnce);
-  const own = screens.filter((_screen, index) => index % part.of === part.at - 1);
-  const [lead] = screens;
   const found = await Promise.all(
     widths.map(async (width) => {
       const at = (screen: WalkScreen, work: (visit: Visit) => Promise<Seen>, isUrgent = false) =>
         turns.take(() => atStop(browser, { screen, width }, looks, work), isUrgent);
-      const before = lead === undefined || own.includes(lead) ? null : at(lead, controlsOn);
-      const seen = own.map((screen) => at(screen, inspectScreen));
-      const played = own.map(async (screen, index) => {
+      const before = playedElsewhere === null ? null : at(playedElsewhere, controlsOn);
+      const seen = screens.map((screen) => at(screen, inspectScreen));
+      const played = screens.map(async (screen, index) => {
         const known = new Set((await before)?.controls.map(({ key }) => key));
         const all = await Promise.all(seen.slice(0, index + 1));
 

@@ -75,7 +75,7 @@ await inScratch("threadsift-walk-", async (scratch, held) => {
     (running) => running.close(),
   );
   const problems = linesOf(await walkScreens(browser, plan)).concat(
-    part.at === part.of ? await plantedSurprises(browser, plan.atOnce) : [],
+    plan.isPlanted ? await plantedSurprises(browser, plan.atOnce) : [],
   );
 
   for (const problem of problems) process.stderr.write(`${problem}\n`);
