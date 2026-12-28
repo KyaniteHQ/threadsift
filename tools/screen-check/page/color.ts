@@ -51,6 +51,23 @@ export function contrast(one: Rgba, other: Rgba): number {
   return (Math.max(...levels) + 0.05) / (Math.min(...levels) + 0.05);
 }
 
+const PAPER: Rgba = [255, 255, 255, 1];
+
+export function groundOf(element: Element): Rgba | null {
+  const parent = element.parentElement;
+
+  if (parent === null) return PAPER;
+
+  const { backgroundColor, backgroundImage } = getComputedStyle(parent);
+  const fill = colorOf(backgroundColor);
+
+  if (fill[3] === 1 && backgroundImage === "none") return fill;
+
+  const behind = backgroundImage === "none" ? groundOf(parent) : null;
+
+  return behind === null ? null : over(fill, behind);
+}
+
 export function groundAt(element: Element, x: number, y: number): Rgba | null {
   const stack = document.elementsFromPoint(x, y);
   const start = stack.indexOf(element);

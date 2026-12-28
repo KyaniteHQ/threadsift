@@ -75,14 +75,16 @@ const isFull = (element: Element | null): boolean => {
   );
 };
 
-function sliver(element: Element): Array<Fault> {
-  const extra = element.scrollHeight - element.clientHeight;
+const slides = (element: Element) =>
+  ["auto", "scroll"].includes(getComputedStyle(element).overflowX);
 
-  return scrolls(element) &&
-    element.clientWidth < window.innerWidth / 2 &&
-    extra > 0 &&
-    extra < LINE &&
-    !isFull(element)
+function sliver(element: Element): Array<Fault> {
+  const holdsPage = element.matches("main") || element.querySelector("main") !== null;
+  const down = scrolls(element) ? element.scrollHeight - element.clientHeight : 0;
+  const across = slides(element) ? element.scrollWidth - element.clientWidth : 0;
+  const extra = [down, across].find((each) => each > 0 && each < LINE);
+
+  return extra !== undefined && !holdsPage && !isFull(element)
     ? [{ rule: "sliver-scroll", what: `${placeOf(element)} scrolls by ${String(extra)}px` }]
     : [];
 }

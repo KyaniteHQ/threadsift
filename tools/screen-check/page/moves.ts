@@ -5,6 +5,7 @@ import {
   drawnControls,
   FIELDS,
   hasText,
+  isChoice,
   holderOf,
   isDrawn,
   isOff,
@@ -23,6 +24,8 @@ const KINDS = { press: PRESSABLE, type: TYPED } as const;
 type Kind = keyof typeof KINDS;
 const GROUP =
   "[role='toolbar'], [role='group'], [role='radiogroup'], [role='dialog'], form, li, header, section, main";
+const PART = "form, dialog, [popover], [role='dialog'], section, main";
+const COLOURS_ONLY = "data-theme=";
 const ROW = "li, article";
 const LAYER_MARK = "data-screen-check-layer";
 const FLOATING = new Set(["absolute", "fixed"]);
@@ -67,7 +70,7 @@ interface Aimed {
   readonly texts: ReadonlyMap<Element, number>;
 }
 
-export type Reach = "form" | "group" | "row";
+export type Reach = "form" | "part" | "row";
 
 let aimed: Aimed | null = null;
 let changes = 0;
@@ -174,6 +177,8 @@ const allControls = () => [...shown("press"), ...shown("type"), ...drawnControls
 function areaOf(element: Element, reach: Reach): Element {
   if (reach === "form") return element.closest("form") ?? element.closest("main") ?? app();
 
+  if (reach === "part") return element.closest(PART) ?? app();
+
   return (reach === "row" ? element.parentElement : element.closest(GROUP)) ?? app();
 }
 
@@ -184,6 +189,7 @@ const messages = () => drawn().filter((element) => hasText(element));
 const lookNow = () =>
   [...app().attributes]
     .flatMap(({ name, value }) => (name.startsWith("data-") ? [`${name}=${value}`] : []))
+    .filter((setting) => !setting.startsWith(COLOURS_ONLY))
     .join(" ");
 
 export function aimAt(key: string, reach: Reach): Spot | null {
@@ -253,19 +259,36 @@ const furtherLines = (known: ReadonlyMap<Element, number>) =>
     .filter((element) => !known.has(element))
     .reduce((sum, element) => sum + Math.max(0, heightOf(element) - lineOf(element)), 0);
 
-const replacedLines = (known: ReadonlyMap<Element, number>) =>
+const isGone = (element: Element) => !element.isConnected || !hasText(element);
+
+const linesThat = (
+  known: ReadonlyMap<Element, number>,
+  changeOf: (element: Element, was: number) => number,
+) =>
   [...known]
     .filter(([element]) => element.closest(CONTROLS) === null)
-    .reduce((sum, [element, was]) => {
-      const isGone = !element.isConnected || !hasText(element);
+    .reduce((sum, [element, was]) => sum + changeOf(element, was), 0);
 
-      return sum + (isGone ? was + MESSAGE_GAP : Math.abs(was - heightOf(element)));
-    }, 0);
+const goneLines = (known: ReadonlyMap<Element, number>) =>
+  linesThat(known, (element, was) => (isGone(element) ? was + MESSAGE_GAP : 0));
 
-export function moved(): Array<string> {
+const replacedLines = (known: ReadonlyMap<Element, number>) =>
+  linesThat(known, (element, was) =>
+    isGone(element) ? was + MESSAGE_GAP : Math.abs(was - heightOf(element)),
+  );
+
+function roomForMessages({ element, texts }: Aimed, hasAnswer: boolean): number {
+  if (isChoice(element) && !hasAnswer) return goneLines(texts);
+
+  return isChoice(element) || element instanceof HTMLButtonElement
+    ? furtherLines(texts) + replacedLines(texts)
+    : 0;
+}
+
+export function moved(hasAnswer: boolean): Array<string> {
   if (aimed === null || aimed.address !== location.href) return [];
 
-  const { element: pressed, hasOtherParts, places, scope, scrolled, texts } = aimed;
+  const { element: pressed, hasOtherParts, places, scope, scrolled } = aimed;
   const hasScrolled = Math.abs(scrolledBy(pressed.parentElement) - scrolled) > EDGE;
 
   if (!pressed.isConnected || hasScrolled || (scope.isConnected && hasOtherParts())) {
@@ -277,8 +300,7 @@ export function moved(): Array<string> {
   const keepsOwnPlace = floatingParent(target) !== null && aimed.ownSize === sizeOf(target);
   const watched = hasNewLook ? (keepsOwnPlace ? [aimed.own] : []) : places;
   const edge = hasNewLook ? FLOAT_EDGE : EDGE;
-  const allowed =
-    edge + (pressed instanceof HTMLButtonElement ? furtherLines(texts) + replacedLines(texts) : 0);
+  const allowed = edge + roomForMessages(aimed, hasAnswer);
 
   return watched.flatMap(([element, was]) => {
     if (!element.isConnected || !isDrawn(element)) return [];

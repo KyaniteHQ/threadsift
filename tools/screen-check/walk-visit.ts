@@ -161,7 +161,10 @@ export class Network {
   async #answer(route: Route): Promise<void> {
     const { pathname } = new URL(route.request().url());
 
-    if (route.request().method() !== "GET" && !GIVES_TOKEN.test(pathname)) {
+    const method = route.request().method();
+    const makesToken = method === "POST" && GIVES_TOKEN.test(pathname);
+
+    if (method !== "GET" && !makesToken) {
       await this.#refusing;
       this.refused.add(pathname);
 
@@ -444,10 +447,7 @@ async function shapeFaults({ isPhone, page }: Visit) {
     byRule("cut-text", cutText),
     byRule("small-text", smallText),
     isPhone ? byRule("small-target", smallTargets) : [],
-    await page.evaluate(
-      (phone) => [...window.screenCheck.boxFaults(), ...window.screenCheck.controlFaults(phone)],
-      isPhone,
-    ),
+    await page.evaluate(() => window.screenCheck.boxFaults()),
     isPhone ? await page.evaluate(() => window.screenCheck.ringFaults()) : [],
   ].flat();
 }
@@ -470,7 +470,7 @@ async function forcedFaults({ page }: Visit) {
 }
 
 async function styleFaults(visit: Visit, style: Look): Promise<Array<Finding>> {
-  const { at, looks, page } = visit;
+  const { at, isPhone, looks, page } = visit;
   const found: Array<Finding> = [];
   const add = (part: string, faults: ReadonlyArray<{ rule: string; what: string }>) => {
     found.push(...faults.map(({ rule, what }) => ({ rule, what, at: `${at}-${part}` })));
@@ -488,11 +488,15 @@ async function styleFaults(visit: Visit, style: Look): Promise<Array<Finding>> {
 
     add(
       `${name}-${theme}`,
-      await page.evaluate(() => [
-        ...window.screenCheck.canvasFaults(),
-        ...window.screenCheck.inkFaults(),
-        ...window.screenCheck.markFaults(),
-      ]),
+      await page.evaluate(
+        (phone) => [
+          ...window.screenCheck.canvasFaults(),
+          ...window.screenCheck.inkFaults(),
+          ...window.screenCheck.markFaults(),
+          ...window.screenCheck.controlFaults(phone),
+        ],
+        isPhone,
+      ),
     );
   });
 

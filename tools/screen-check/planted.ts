@@ -110,6 +110,61 @@ const PLANTED: Readonly<Record<string, Planted>> = {
       <label class="tile fill-only"><input type="radio" name="faint" checked><span>Fourth</span></label>`,
     faults: ["state-lost: checked of "],
   },
+  "colour-only-place": {
+    body: `<p style="background: none"><a class="place" aria-current="page" href="#here">Here</a> <a class="place" href="#there">There</a></p>`,
+    faults: ['state-lost: aria-current="page" of p > a.place "Here"'],
+  },
+  "colour-only-dot": {
+    body: `<p>New <i class="dot" style="background: #777"></i></p>`,
+    faults: ["mark-lost: the dot p > i.dot"],
+  },
+  "faint-dot": {
+    body: `<p>New <i class="dot" style="background: #8888"></i></p>`,
+    faults: ["faint-mark: the dot p > i.dot"],
+  },
+  "faint-field": {
+    body: `<label>Pale field <input style="border: 1px solid #8884; background: transparent"></label>`,
+    faults: ['faint-mark: label > input "Pale field" has an edge of'],
+  },
+  "narrow-field": {
+    body: `<label>Tight field <input style="width: 40px; padding: 0"></label>`,
+    faults: ['narrow-field: label > input "Tight field" shows about 5 letters'],
+  },
+  "light-field-on-dark": {
+    body: `<label style="display: block; background: #000; color: #fff"><input type="checkbox"> Dark band</label>`,
+    faults: ['scheme-mismatch: label > input "Dark band"'],
+  },
+  "bare-button": {
+    body: `<div style="background: #99b; color: #000"><button style="border: 0; background: #99b">Bare press</button></div>`,
+    faults: ['lost-button: div > button "Bare press"'],
+  },
+  "cut-code": {
+    body: `<pre style="width: 100px; overflow: clip; text-overflow: ellipsis">pnpm run a-long-command --with=values</pre>`,
+    faults: ["value-cut: main > pre"],
+  },
+  "small-scroll": {
+    body: `<div style="height: 40px; overflow-y: auto"><p style="margin: 0; height: 46px">Nearly fits</p></div>`,
+    faults: ['sliver-scroll: main > div "Nearly fits" scrolls by 6px'],
+  },
+  "shared-edge": {
+    body: `<div><button>Upper press</button></div><a href="#lower" style="position: absolute; margin-top: -14px; width: 200px; height: 40px" aria-label="Lower link"></a>`,
+    faults: ['covered: div > button "Upper press" lies under a "Lower link"'],
+  },
+  "choice-moves": {
+    body: `
+      <label><input type="checkbox" onchange="this.parentElement.nextElementSibling.hidden = !this.checked">Hint</label>
+      <p hidden>A hint that needs a line of its own</p>
+      <p style="margin: 0"><button>Below the hint</button></p>`,
+    faults: ['choice-moves: p > button "Below the hint" moved 0,'],
+  },
+  "copy-after-submit": {
+    body: `
+      <form onsubmit="event.preventDefault(); this.nextElementSibling.hidden = !this.elements[0].value">
+        <label>Token name <input></label> <button>Create</button>
+      </form>
+      <p hidden><button onclick="this.textContent = 'Copied it'">Copy</button> <button>Close</button></p>`,
+    faults: ['press-moves: p > button "Close"'],
+  },
   "dark-icon": {
     body: `<button aria-label="Dark icon" style="background: #000"><svg width="20" height="20"><path d="M0 0h20v20H0z" fill="#000"/></svg></button>`,
     faults: ['faint-mark: main > button "Dark icon"'],
@@ -128,6 +183,8 @@ const pageOf = (body: string, face: string) => `<!doctype html>
     button { padding: 12px; border: 1px solid; background: transparent; color: inherit; }
     dialog { inset: 0 auto auto 0; background: inherit; color: inherit; }
     body, h1 { margin: 0; }
+    .place[aria-current] { background: #ccc; color: #000; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
     .tile { position: relative; display: inline-block; padding: 12px; }
     .tile input { position: absolute; inset: 0; margin: 0; opacity: 0; }
     .tile:has(:checked) { text-decoration: underline; }

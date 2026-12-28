@@ -33,13 +33,17 @@ interface Playing extends Visit {
 }
 
 const reachOf = ({ chooses, submits }: Control): Reach =>
-  submits ? "form" : chooses ? "group" : "row";
+  submits ? "form" : chooses ? "part" : "row";
 
 const ruleOf = ({ chooses, submits }: Control) =>
   submits ? "refusal-moves" : chooses ? "choice-moves" : "press-moves";
 
-async function movesOf({ page }: Playing, { name }: Control): Promise<ReadonlyArray<string>> {
-  const all = await page.evaluate(() => window.screenCheck.moved());
+async function movesOf(
+  { page }: Playing,
+  { name }: Control,
+  hasAnswer: boolean,
+): Promise<ReadonlyArray<string>> {
+  const all = await page.evaluate((answered) => window.screenCheck.moved(answered), hasAnswer);
 
   return all.map((what) => `${what} after a press on ${name}`);
 }
@@ -65,14 +69,14 @@ async function movesAround(playing: Playing, control: Control, act: () => Promis
 
   await act();
   await page.evaluate((limit) => window.screenCheck.calm(2, limit), WAITING_MS);
-  if (!control.submits) add(ruleOf(control), await movesOf(playing, control));
+  if (!control.submits) add(ruleOf(control), await movesOf(playing, control, false));
 
   refuse();
   await settle(playing);
 
   if (control.chooses) await page.evaluate(() => window.screenCheck.still());
 
-  add(ruleOf(control), await movesOf(playing, control));
+  add(ruleOf(control), await movesOf(playing, control, true));
 }
 
 async function chooseEach(playing: Playing, control: Control, options: ReadonlyArray<number>) {
@@ -182,7 +186,14 @@ async function reset(playing: Playing): Promise<void> {
 const isThere = ({ page }: Playing, { key }: Control) =>
   page.evaluate((wanted) => window.screenCheck.isThere(wanted), key);
 
+async function fill(playing: Playing, { key }: Control): Promise<void> {
+  await playing.page.evaluate((wanted) => window.screenCheck.fillForm(wanted), key);
+  await settle(playing);
+}
+
 async function pressOnly(playing: Playing, control: Control): Promise<void> {
+  if (control.submits) await fill(playing, control);
+
   const spot = await aim(playing, control);
 
   if (spot === null) return;
@@ -205,6 +216,8 @@ async function walkTo(playing: Playing, { control, way }: Step): Promise<boolean
 }
 
 async function bringBack(playing: Playing, step: Step): Promise<boolean> {
+  await playing.page.mouse.move(0, 0);
+
   if (await isFree(playing, step.control)) return true;
 
   if (step.way.length > 0) {
@@ -229,9 +242,9 @@ async function bringBack(playing: Playing, step: Step): Promise<boolean> {
 async function pressFilled(playing: Playing, step: Step): Promise<void> {
   if (!(await bringBack(playing, step))) return;
 
-  await playing.page.evaluate((key) => window.screenCheck.fillForm(key), step.control.key);
-  await settle(playing);
+  await fill(playing, step.control);
   await press(playing, step.control);
+  await tryRevealed(playing, step);
   await reset(playing);
 }
 
@@ -277,7 +290,7 @@ async function typeInto(playing: Playing, step: Step): Promise<void> {
       add("lost-typing", [`${control.name} does not take what is typed into it`]);
     }
 
-    for (const what of await page.evaluate(() => window.screenCheck.moved())) {
+    for (const what of await page.evaluate(() => window.screenCheck.moved(false))) {
       const [place = "", by = ""] = what.split(" moved ");
 
       all.set(place, all.get(place) ?? by);
@@ -289,8 +302,18 @@ async function typeInto(playing: Playing, step: Step): Promise<void> {
   );
 }
 
+async function tryRevealed(playing: Playing, { control, way }: Step): Promise<void> {
+  if (way.length >= DEEPEST) return;
+
+  const revealed = await playing.page.evaluate(() => window.screenCheck.revealedControls());
+
+  await sequence([...revealed], (next) =>
+    tryOut(playing, { control: next, way: [...way, control] }),
+  );
+}
+
 async function tryOut(playing: Playing, step: Step): Promise<void> {
-  const { page, tried } = playing;
+  const { tried } = playing;
   const { control, way } = step;
 
   if (tried.has(control.key)) return;
@@ -306,14 +329,7 @@ async function tryOut(playing: Playing, step: Step): Promise<void> {
   if (!(await bringBack(playing, step))) return;
 
   await press(playing, control);
-
-  if (way.length < DEEPEST) {
-    const revealed = await page.evaluate(() => window.screenCheck.revealedControls());
-
-    await sequence([...revealed], (next) =>
-      tryOut(playing, { control: next, way: [...way, control] }),
-    );
-  }
+  await tryRevealed(playing, step);
 
   if (way.length === 0 || control.submits) await reset(playing);
 

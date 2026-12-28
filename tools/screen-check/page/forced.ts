@@ -1,7 +1,8 @@
-import { colorOf, over } from "./color.ts";
-import type { Rgba } from "./color.ts";
+import { colorOf, groundOf, over } from "./color.ts";
 import { app, drawn, holderOf, isChoice, isDrawn, placeOf } from "./elements.ts";
 import type { Fault } from "./elements.ts";
+import { clearDots } from "./marks.ts";
+import type { Dot } from "./marks.ts";
 
 interface State {
   readonly element: Element;
@@ -19,7 +20,7 @@ const STATE_CLASS =
   /(?:^|-)(?:active|busy|checked|current|folded|invalid|on|open|over|pressed|read|selected|unread)$/u;
 const PSEUDO_BOXES = [undefined, "::before", "::after"];
 const PARTS_WATCHED = 40;
-const PAPER: Rgba = [255, 255, 255, 1];
+const SEEN = 1.2;
 const PAINT = [
   "background-color",
   "background-image",
@@ -40,16 +41,6 @@ const PAINT = [
 
 const edge = /^0px\b|\bnone\b/u;
 
-function groundOf(element: Element): Rgba {
-  const parent = element.parentElement;
-
-  if (parent === null) return PAPER;
-
-  const fill = colorOf(getComputedStyle(parent).backgroundColor);
-
-  return fill[3] === 1 ? fill : over(fill, groundOf(parent));
-}
-
 function paintOf(element: Element): string {
   const ground = groundOf(element);
 
@@ -62,7 +53,9 @@ function paintOf(element: Element): string {
         : PAINT.map((name) => {
             const value = style.getPropertyValue(name);
 
-            if (name === "background-color") return over(colorOf(value), ground).join(" ");
+            if (name === "background-color") {
+              return ground === null ? value : over(colorOf(value), ground).join(" ");
+            }
 
             return /^(?:border|outline)/u.test(name) && edge.test(value) ? "" : value;
           }).join(";"),
@@ -72,10 +65,11 @@ function paintOf(element: Element): string {
 
 function attributeStates(element: Element): Array<State> {
   return [...element.attributes].flatMap(({ name, value }) => {
-    const other =
-      ARIA_STATES.has(name) || name.startsWith("data-") ? OPPOSITE.get(value) : undefined;
+    const isAria = ARIA_STATES.has(name);
+    const known = isAria || name.startsWith("data-") ? OPPOSITE.get(value) : undefined;
+    const other = known === undefined && isAria ? null : known;
 
-    if (other === undefined || (value === "" && ARIA_STATES.has(name))) return [];
+    if (other === undefined || (value === "" && isAria)) return [];
 
     return [
       {
@@ -170,8 +164,11 @@ const kindOf = ({ element, label }: State) =>
   `${label} ${[element.parentElement, element].map((each) => `${each?.tagName ?? ""}.${each?.classList[0] ?? ""}`).join(">")}`;
 
 let shown: ReadonlyArray<State> = [];
+let dots: ReadonlyArray<Dot> = [];
 
 export function rememberStates(): void {
+  dots = clearDots();
+
   const states = drawn()
     .filter((element) => !(element instanceof SVGElement))
     .flatMap((element) => attributeStates(element).concat(classStates(element)))
@@ -183,7 +180,17 @@ export function rememberStates(): void {
 }
 
 export function lostStates(): Array<Fault> {
-  return shown.flatMap((state) =>
+  const lost = dots.flatMap((dot) =>
+    dot.element.isConnected && dot.ratio() < SEEN
+      ? [
+          {
+            rule: "mark-lost",
+            what: `the dot ${dot.name} has the colour of its ground in forced colours`,
+          },
+        ]
+      : [],
+  );
+  const same = shown.flatMap((state) =>
     state.element.isConnected && !isShown(state)
       ? [
           {
@@ -193,4 +200,6 @@ export function lostStates(): Array<Fault> {
         ]
       : [],
   );
+
+  return lost.concat(same);
 }
