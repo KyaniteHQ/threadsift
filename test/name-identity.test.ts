@@ -27,11 +27,9 @@ const inEachBlock = (kind: Readonly<RegExp>) =>
 
 const shown = (character: string) => `U+${(character.codePointAt(0) ?? 0).toString(16)}`;
 
-it("keeps no character in a name that nobody sees or that a later Unicode release can fold", () => {
-  const unseen = inEachBlock(UNSEEN);
-  const unassigned = inEachBlock(UNASSIGNED);
-  const kept = Object.entries(READ_BY).flatMap(([reader, { topic, tags }]) =>
-    [...unseen, ...unassigned].flatMap((character) => {
+const keptOf = (characters: ReadonlyArray<string>) =>
+  Object.entries(READ_BY).flatMap(([reader, { topic, tags }]) =>
+    characters.flatMap((character) => {
       const name = `ab${character}c`;
       const read = [topic.safeParse(name).data, ...(tags.safeParse([name]).data ?? [])];
 
@@ -41,6 +39,16 @@ it("keeps no character in a name that nobody sees or that a later Unicode releas
     }),
   );
 
-  assert.ok(unseen.length > 0 && unassigned.length > 0);
-  assert.deepEqual(kept, []);
+it("keeps no character in a name that nobody sees", () => {
+  const unseen = inEachBlock(UNSEEN);
+
+  assert.ok(unseen.length > 0);
+  assert.deepEqual(keptOf(unseen), []);
+});
+
+it("keeps no character in a name that a later Unicode release can give another key", () => {
+  const unassigned = inEachBlock(UNASSIGNED);
+
+  assert.ok(unassigned.length > 0);
+  assert.deepEqual(keptOf(unassigned), []);
 });
