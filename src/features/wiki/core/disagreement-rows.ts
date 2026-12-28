@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import { WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
-import { storedDigestIs } from "../../../core/digest-state/digest-stored.ts";
+import { hasAheadDigest, storedDigestIs } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digests, items, itemsDisagreeProposals } from "../../../core/schema/schema.ts";
 import { pairPinned } from "./disagreement-pins.ts";
@@ -25,9 +25,11 @@ function judged(sameTopic: boolean) {
 
 const pinned = pairPinned(itemsDisagreeProposals.fromItemId, itemsDisagreeProposals.intoItemId);
 
+const ahead = sql`(${hasAheadDigest(itemsDisagreeProposals.fromItemId)} or ${hasAheadDigest(itemsDisagreeProposals.intoItemId)})`;
+
 export const DISAGREEMENT = {
   accepts: judged(true),
-  listed: sql`(${judged(true)} and not ${pinned})`,
+  listed: sql`(${judged(true)} and not ${pinned} and not ${ahead})`,
   stale: sql`(not ${judged(false)} or ${pinned})`,
 } as const;
 
