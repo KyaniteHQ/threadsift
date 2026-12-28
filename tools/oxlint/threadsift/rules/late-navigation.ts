@@ -8,10 +8,13 @@ import {
   calledName,
   functionAround,
   isBefore,
+  leaves,
   memberName,
+  ownNodes,
 } from "../shared/node-walk.ts";
 import type { FunctionNode, Node } from "../shared/node-walk.ts";
 import { isGuardedAfter } from "../shared/state-setters.ts";
+import { localFunction } from "../shared/web-requests.ts";
 
 export const METHODS_WITHOUT_VISIT: ReadonlyMap<string, number> = new Map([
   ["leave", 0],
@@ -95,20 +98,116 @@ function answeredAt(owner: FunctionNode, call: Node): number | null {
     : null;
 }
 
+const SCROLLS = /^scroll(?:[A-Z]|$)/u;
+
+const SCROLL_PLACES = new Set(["scrollLeft", "scrollTop"]);
+
+const LATER = new Set([
+  "catch",
+  "finally",
+  "requestIdleCallback",
+  "setInterval",
+  "setTimeout",
+  "then",
+]);
+
+const NEXT_FRAME = new Set(["queueMicrotask", "requestAnimationFrame"]);
+
+const HELPERS_FOLLOWED = 2;
+
+function scrolls(node: Node): boolean {
+  if (node.type === "CallExpression") return SCROLLS.test(calledName(node) ?? "");
+
+  return node.type === "AssignmentExpression" && SCROLL_PLACES.has(memberName(node.left) ?? "");
+}
+
+function asksFirst(test: Node): boolean {
+  return ownNodes(test).some(
+    (node) => node.type === "CallExpression" || memberName(node) === "current",
+  );
+}
+
+function isAsked(node: Node, owner: FunctionNode): boolean {
+  for (let at = node.parent; at !== null && at !== owner; at = at.parent) {
+    if (at.type === "IfStatement" && asksFirst(at.test)) return true;
+  }
+
+  return bodyNodes(owner).some(
+    (each) =>
+      each.type === "IfStatement" &&
+      isBefore(each, node) &&
+      leaves(each.consequent) &&
+      asksFirst(each.test),
+  );
+}
+
+function scrollsBlindly(
+  context: Context,
+  owner: FunctionNode,
+  nodes: ReadonlyArray<Node>,
+  depth = HELPERS_FOLLOWED,
+): Array<Node> {
+  return nodes.filter((node) => {
+    if (isAsked(node, owner)) return false;
+
+    if (scrolls(node)) return true;
+
+    if (node.type !== "CallExpression" || depth === 0) return false;
+
+    const handed = NEXT_FRAME.has(calledName(node) ?? "") ? node.arguments[0] : node.callee;
+    const helper = handed === undefined ? null : localFunction(context, handed);
+
+    return (
+      helper !== null && scrollsBlindly(context, helper, bodyNodes(helper), depth - 1).length > 0
+    );
+  });
+}
+
+function scrollsWhenCalled(context: Context, handed: Node): boolean {
+  const callback = localFunction(context, handed);
+
+  if (callback !== null) {
+    return scrollsBlindly(context, callback, bodyNodes(callback)).length > 0;
+  }
+
+  const name = handed.type === "Identifier" ? handed.name : memberName(handed);
+
+  return SCROLLS.test(name ?? "");
+}
+
 export const lateNavigationRule = defineRule({
   meta: {
     type: "problem",
     docs: {
       description:
-        "Refuse to change the address after a wait without asking where the person is now: a late answer then leaves the page they have opened since.",
+        "Refuse to change the address or scroll after a wait without asking where the person is now: a late answer then leaves the page they have opened, or the place they have scrolled to, since.",
     },
     messages: {
+      scrolled:
+        "The person can have scrolled while this waited, and this scrolls them back. Ask first whether they have moved, and leave the page where it is when they have.",
       late: "The person can have opened another page while this waited, and this moves them away from it. Compare the open page with the one this started on, through useLatest or the visit number, before the address changes.",
     },
     schema: [],
   },
   createOnce(context) {
+    const scrolled = new Set<Node>();
+
     return {
+      before() {
+        scrolled.clear();
+      },
+      "Program:exit"() {
+        for (const node of scrolled) context.report({ node, messageId: "scrolled" });
+      },
+      AwaitExpression(waited) {
+        const owner = functionAround(waited);
+
+        if (owner === null) return;
+
+        const later = bodyNodes(owner).filter((node) => isBefore(waited, node));
+
+        for (const node of scrollsBlindly(context, owner, later)) scrolled.add(node);
+      },
       AssignmentExpression(assignment) {
         const { left } = assignment;
         const owner = functionAround(assignment);
@@ -122,6 +221,12 @@ export const lateNavigationRule = defineRule({
         }
       },
       CallExpression(call) {
+        if (LATER.has(calledName(call) ?? "")) {
+          for (const handed of call.arguments) {
+            if (scrollsWhenCalled(context, handed)) scrolled.add(call);
+          }
+        }
+
         const owner = functionAround(call);
 
         if (owner === null || !movesRoute(context, call)) return;

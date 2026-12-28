@@ -296,8 +296,17 @@ const PROBES = {
     valid: [
       "function useProbe() { const { leave } = useRoute(); const drop = async (id) => { await remove(id); if (opened.current === id) leave(); }; }",
       "async function save(route, visit) { await remove(1); route.replace(HOME, visit); }",
+      "async function restore(slot, movement) { await fonts.ready; if (movement.moved()) return; slot.scrollTop = 0; }",
+      "function open(section) { section.scrollIntoView(); }",
+      "function show(card) { load().then((rows) => { if (opened.current === rows.id) card.scrollIntoView(); }); }",
     ],
     invalid: [
+      "async function restore(slot) { await fonts.ready; slot.scrollTop = 0; }",
+      "function restore(slot) { setTimeout(() => { slot.scrollTo(0, 0); }, 300); }",
+      "const jump = () => anchor.scrollIntoView(); function watch() { fontsReady().then(jump); }",
+      "async function restore(slot) { await ready(); scrollToAnchor(slot); }",
+      "const place = (slot) => { slot.scrollLeft += 4; }; async function restore(slot) { await ready(); place(slot); }",
+      "async function restore(slot) { await ready(); requestAnimationFrame(() => { slot.scrollTop += 4; }); }",
       "async function drop(route, id, nextId) { await remove(id); route.step(nextId); }",
       "async function drop(page, id) { await remove(id); page.navigate(HOME); }",
       "function useProbe() { const navigate = useNavigate(); const drop = async (id) => { await remove(id); navigate(HOME); }; }",
