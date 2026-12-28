@@ -48,9 +48,10 @@ export function requireMagick(): void {
     });
 
     if (!/^\s*WEBP\b/mu.test(formats)) throw new Error("no WebP");
-  } catch {
+  } catch (error) {
     throw new Error(
       "ImageMagick with WebP support is missing: `magick -list format` must list WEBP. Install ImageMagick and run the tool again.",
+      { cause: error },
     );
   }
 }

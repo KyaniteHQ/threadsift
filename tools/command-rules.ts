@@ -1,3 +1,4 @@
+import { conditionalBuilds } from "./conditional-builds.ts";
 import { uncheckedDownloads } from "./download-rules.ts";
 import { asShell } from "./shell-view.ts";
 import type { Source } from "./workflow-files.ts";
@@ -139,6 +140,15 @@ function unitStarts(text: string, path: string): ReadonlyArray<number> {
   return [0, ...everyMatch(heads)(text)];
 }
 
+function staleBuilds(text: string, path: string): ReadonlyArray<number> {
+  const steps = path.startsWith(".github/") ? everyMatch(/^\s*- [\w-]+:/gmu)(text) : [];
+
+  return conditionalBuilds(
+    text,
+    [...unitStarts(text, path), ...steps].toSorted((one, other) => one - other),
+  );
+}
+
 function earlyMigrations(text: string, path: string): ReadonlyArray<number> {
   const starts = unitStarts(text, path);
 
@@ -262,6 +272,11 @@ const RULES: ReadonlyArray<CommandRule> = [
     files: isShell,
     found: longArguments,
     why: "one argument holds at most 128 KiB, and the text from stdin can be longer; pass it on with <<<",
+  },
+  {
+    files: (source) => AUTOMATION(source) && !isCode(source),
+    found: staleBuilds,
+    why: "this builds only when an earlier result is missing, so a later run uses what an earlier one left after the sources changed; build every time and let the build tool keep its own cache",
   },
   {
     files: AUTOMATION,

@@ -492,3 +492,114 @@ tester.run("loopback-server", loopbackServerRule, {
     invalid("open", "const server = await createServer({ server: { host: true } });"),
   ],
 });
+
+const send = "const send = (url) => fetch(url, { signal: AbortSignal.timeout(5000) });\n";
+const wait = 'import { setTimeout as pause } from "node:timers/promises";\n';
+const unanswered = (code: string) => invalid("unretried", `${wait}${send}${code}`);
+const retried = (code: string) => valid(`${wait}${send}${code}`);
+
+tester.run("tool-deadlines on a retry of a request", toolDeadlinesRule, {
+  valid: [
+    retried(
+      "const left = () => end - Date.now(); async function poll() { if (left() <= 0) return; await pause(500); return poll(); }",
+    ),
+    retried(
+      "while (Date.now() < end) { try { const r = await send(url); if (r.ok) return r; } catch { console.warn(url); } await pause(500); }",
+    ),
+    retried(
+      "while (Date.now() < end) { const r = await send(url).catch(() => undefined); if (r?.ok) return r; await pause(500); }",
+    ),
+    retried(
+      "async function up() { try { return (await send(url)).ok; } catch { return false; } } while (!(await up())) { if (Date.now() > end) throw late; await pause(500); }",
+    ),
+    retried(
+      "for (let page = 1; page <= 9; page += 1) { const r = await send(url); if (!r.ok) throw bad(r); const body = await r.json(); if (body.last) break; await pause(500); }",
+    ),
+    retried(
+      "async function call() { const r = await send(url); if (r.ok) return r; throw bad(r); }",
+    ),
+    retried(
+      "while (Date.now() < end) { try { const r = await send(url); if (r.ok) return r; } catch (error) { if (!(error instanceof TypeError)) throw error; } await pause(500); }",
+    ),
+    retried(
+      "async function call() { if (Date.now() > end) throw late; try { const r = await send(url); if (r.ok) return r; } catch { return call(); } await pause(500); return call(); }",
+    ),
+  ],
+  invalid: [
+    unanswered(
+      "while (Date.now() < end) { try { const r = await send(url); if (r.ok) return r; } catch (error) { console.warn(error); throw error; } await pause(500); }",
+    ),
+    unanswered(
+      "while (Date.now() < end) { try { const r = await send(url); if (r.ok) return r; } catch { return undefined; } await pause(500); }",
+    ),
+    unanswered(
+      "while (Date.now() < end) { try { const r = await send(url); if (r.ok) return r; } catch { break; } await pause(500); }",
+    ),
+    unanswered(
+      "while (Date.now() < end) { const r = await send(url).catch((error) => { throw error; }); if (r.ok) return r; await pause(500); }",
+    ),
+    unanswered(
+      "const rest = () => pause(500); while (Date.now() < end) { const r = await send(url); if (r.ok) return r; await rest(); }",
+    ),
+    unanswered(
+      "async function call() { const r = await send(url); if (fromApp(r) || Date.now() >= end) return r; await pause(500); return call(); }",
+    ),
+    unanswered(
+      "while (Date.now() < end) { const r = await send(url); if (r.status !== 503) return r; await pause(500); }",
+    ),
+    unanswered(
+      "while (!(await send(url)).ok) { if (Date.now() > end) throw late; await pause(500); }",
+    ),
+    unanswered(
+      "async function up() { return (await send(url)).ok; } while (!(await up())) { if (Date.now() > end) throw late; await pause(500); }",
+    ),
+    unanswered(
+      "while (Date.now() < end) { const { status } = await send(url); if (status === 200) break; await pause(500); }",
+    ),
+    unanswered(
+      "let r = await send(url); while (r.status === 429 && Date.now() < end) { await pause(500); r = await send(url); }",
+    ),
+    unanswered(
+      "for (let left = 5; left > 0; left -= 1) { try { const r = await send(url); const done = isDone(r); if (done) return r; } finally { count(); } await pause(500); }",
+    ),
+  ],
+});
+
+const FS =
+  'import { existsSync, readdirSync, statSync } from "node:fs";\nimport { access } from "node:fs/promises";\nimport { execFileSync, spawnSync } from "node:child_process";\n';
+const BUILD_APP = `const build = () => execFileSync("pnpm", ["run", "build:web"], { timeout: 1000 });\n`;
+const stale = (code: string) => invalid("stale", `${FS}${BUILD_APP}${code}`);
+const built = (code: string) => valid(`${FS}${BUILD_APP}${code}`);
+
+tester.run("tool-results on a build that an earlier result skips", toolResultsRule, {
+  valid: [
+    built("build();"),
+    built('if (process.env["BUILD"] === "1") build();'),
+    built('if (!existsSync("dist")) throw new Error("no"); build();'),
+    built('if (existsSync("Containerfile.local")) { build(); } else { build(); }'),
+    built(
+      'const args = existsSync("token") ? ["--secret", "token"] : []; execFileSync("podman", ["build", ...args, "."], { timeout: 1000 });',
+    ),
+  ],
+  invalid: [
+    stale(
+      'if (!existsSync("dist/web")) execFileSync("pnpm", ["run", "build:web"], { timeout: 1000 });',
+    ),
+    stale('if (!existsSync("dist")) { build(); }'),
+    stale('if (!existsSync("dist")) build(); else console.log("pnpm run build:web");'),
+    stale('const has = () => existsSync("dist/index.html"); has() || build();'),
+    stale('function serve() { if (existsSync("dist")) return; build(); } serve();'),
+    stale('if (readdirSync("dist").length === 0) build();'),
+    stale('export async function serve() { await access("dist").catch(() => build()); }'),
+    stale('export async function serve() { try { await access("dist"); } catch { build(); } }'),
+    stale(
+      'const found = statSync("dist", { throwIfNoEntry: false }); if (found === undefined) build();',
+    ),
+    stale(
+      'const ready = existsSync("dist"); if (ready) { console.log("kept"); } else { spawnSync("vite", ["build"], { timeout: 1000 }); }',
+    ),
+    stale(
+      'if (spawnSync("podman", ["image", "exists", tag], { timeout: 1000 }).status !== 0) execFileSync("podman", ["build", "-t", tag, "."], { timeout: 1000 });',
+    ),
+  ],
+});

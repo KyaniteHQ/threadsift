@@ -1,6 +1,7 @@
 import { createHash, createPrivateKey, createPublicKey, createSign } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
+import { errorClassOf } from "../src/core/kernel/failure-log.ts";
 import {
   committedPublicKey,
   crxFile,
@@ -58,8 +59,10 @@ function signingKey(pem: string): Signer {
   let key;
   try {
     key = createPrivateKey(pem);
-  } catch {
-    throw new ReleaseError("standard input does not hold a PEM private key");
+  } catch (error) {
+    throw new ReleaseError(
+      `standard input does not hold a PEM private key (${errorClassOf(error)})`,
+    );
   }
   if (key.asymmetricKeyType !== "rsa" || key.asymmetricKeyDetails?.modulusLength !== KEY_BITS) {
     throw new ReleaseError(`the signing key is not a ${String(KEY_BITS)}-bit RSA key`);

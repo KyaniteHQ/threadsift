@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 
 import { z } from "zod";
 
+import { errnoCodeOf } from "../src/core/kernel/failure-log.ts";
 import { ReleaseError } from "./release-versions.ts";
 
 export const ROOT = resolve(import.meta.dirname, "..");
@@ -38,7 +39,9 @@ export function committedPublicKey(): string {
   let pem: string;
   try {
     pem = readFileSync(PUBLIC_KEY_FILE, "utf8");
-  } catch {
+  } catch (error) {
+    if (errnoCodeOf(error) !== "ENOENT") throw error;
+
     throw new ReleaseError(
       `the public key file ${PUBLIC_KEY_FILE} is missing; commit the public key that the store's Verified CRX uploads form holds`,
     );

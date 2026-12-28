@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,6 +13,7 @@ import {
 } from "./extension-files.ts";
 import type { Release } from "./extension-files.ts";
 import { ReleaseError } from "./release-versions.ts";
+import { withFolder } from "./remove-folder.ts";
 
 const OPENSSL_DEADLINE_MS = 30_000;
 
@@ -102,15 +103,13 @@ export function verifyCrx(release: Readonly<Release>): void {
   size.writeUInt32LE(signedData.length);
   const signed = Buffer.concat([Buffer.from("CRX3 SignedData\0"), size, signedData, zip]);
   const work = mkdtempSync(join(tmpdir(), "threadsift-crx-verify-"));
-  try {
+  withFolder(work, () => {
     writeFileSync(join(work, "signature"), single(proof, 2, "signatures in its proof"));
     openssl(
       ["dgst", "-sha256", "-verify", PUBLIC_KEY_FILE, "-signature", join(work, "signature")],
       signed,
     );
-  } finally {
-    rmSync(work, { recursive: true, force: true });
-  }
+  });
   const text = `Verified the signed Chrome package of ${release.version}: CRX SHA-256 ${sha256(crx)}, public key SHA-256 ${sha256(committed)}, signature checked by openssl against the committed public key, payload identical to the Chrome zip.\n`;
   process.stdout.write(text);
   toRunFile("GITHUB_STEP_SUMMARY", `${text}\n`);
