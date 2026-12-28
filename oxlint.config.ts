@@ -317,6 +317,10 @@ export default defineConfig({
       },
     },
     {
+      files: ["tools/**"],
+      rules: { "threadsift/playwright-locator": ["error", { listsOnly: true }] },
+    },
+    {
       files: ["test/**", "test-worker/**", "smoke/**", "tools/**"],
       rules: { "eslint/no-await-in-loop": "off" },
     },
