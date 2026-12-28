@@ -34,7 +34,6 @@ function startedBookmarks(folder: ScriptFolder, { hex }: Names, url: string): st
   const run = {
     previous: [],
     revision: null,
-    legacy: "",
     origin: createHash("sha256").update(url).digest("hex"),
     pages: [["1999999999999999001"]],
     mode: "page",
@@ -53,9 +52,11 @@ export const EXAMPLES: Readonly<Record<string, Example>> = {
     "bookmarks-finish",
     startedBookmarks(folder, names, url),
   ],
-  "bookmarks-send": (folder) => [
+  "bookmarks-send": (folder, names, url) => [
     "bookmarks-send",
-    folder.tmpFile("ids", '{"ids":["1999999999999999001"]}'),
+    folder.tmpFile("ids", '{"ids":["1999999999999999002"]}'),
+    "page",
+    startedBookmarks(folder, names, url),
   ],
   check: () => ["check"],
   forget: (_, { hex }) => ["forget", hex],

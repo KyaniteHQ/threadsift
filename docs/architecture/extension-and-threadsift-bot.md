@@ -38,7 +38,7 @@ Reddit allows about 100 requests in 600 seconds. Read hidden replies by permalin
 
 - The change lands on `main` first, and then the owner pushes the tag `bot-v<N>`.
 - The seven released file names are fixed in every installed script (`RELEASED`). After adding or renaming one, install the bot again, because an installed script refuses the new list.
-- The bot never moves itself back to an older release.
+- The bot never moves back to an older release.
 - A routine run cannot save a skill. It stages the file, and the owner's next chat turn saves it, so for a while a new script runs under the previous release's skill.
 
 ### Hostile text
