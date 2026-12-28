@@ -52,7 +52,7 @@
 .tag-dot { flex: none; margin-block-start: calc((1lh - var(--mark)) / 2); width: var(--mark); height: var(--mark); background: var(--tag); }
 
 .pop-anchor { position: relative; display: flex; }
-.look-btn { padding: 0; }
+.look-btn { width: var(--ctl-h); padding: 0; }
 @supports (text-box: trim-both cap alphabetic) { .look-mark, .st-letter { text-box: trim-both cap alphabetic; } }
 .look-mark { font-family: var(--f-brand); font-size: calc(var(--t-meta) * 1.15); font-weight: var(--brand-w); letter-spacing: var(--brand-ls); line-height: var(--lh-display); }
 .look-btn[aria-expanded="true"] { background: var(--surface-2); }
