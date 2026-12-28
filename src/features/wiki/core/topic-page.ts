@@ -43,6 +43,7 @@ function overviewReads(db: Database, topicId: TopicRef) {
         provider: sql<number>`${providerSet()}`,
       })
       .from(sql`(select 1)`),
+    citedTitles(db, topicId, "current"),
   ] as const;
 }
 
@@ -54,14 +55,9 @@ interface TopicOverviewRead {
   readonly builtFrom: BuiltFrom;
 }
 
-async function overviewOf(
-  db: Database,
-  topicId: number,
-  [[page], [counts], [flags]]: Readonly<OverviewRows>,
-): Promise<TopicOverviewRead> {
+function overviewOf([[page], [counts], [flags], cited]: Readonly<OverviewRows>): TopicOverviewRead {
   const failure = page?.failure ?? null;
   const text = page?.overview ?? null;
-  const cited = await citedTitles(db, topicId, text, "current");
 
   return {
     total: counts?.total ?? 0,
@@ -78,7 +74,7 @@ async function overviewOf(
 }
 
 export async function readTopicOverview(db: Database, topicId: number): Promise<TopicOverviewRead> {
-  return overviewOf(db, topicId, await db.batch(overviewReads(db, topicId)));
+  return overviewOf(await db.batch(overviewReads(db, topicId)));
 }
 
 export async function readTopicPage(
@@ -100,7 +96,7 @@ export async function readTopicPage(
   if (topic === undefined) return undefined;
 
   const page = topicItems(rows);
-  const { overview, total, builtFrom } = await overviewOf(db, topic.id, overviewRows);
+  const { overview, total, builtFrom } = overviewOf(overviewRows);
   const built = new Map(builtFrom.map(({ item, digest }) => [item, digest]));
 
   return {
