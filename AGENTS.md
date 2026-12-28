@@ -70,7 +70,6 @@ A doc holds what code, tests, config and `git log` cannot show: a short rule, th
 | Topic pages, Index, Related Items, Log, Proposals, Pins | `docs/wiki.md` |
 | Screens | the `layout-check` skill, then `PRODUCT.md`, `DESIGN.md`, `design/system/tokens.css` (the one source of values) |
 | What is unbuilt, unverified or next | [the roadmap](roadmap.md) |
-| Which Instances exist, and what runs where | `docs/private/instances.md` (only on the owner's development machine) |
 | Which build an Instance runs | `docs/architecture/ci-releases-and-rollback.md`, Which build an Instance runs |
 
 ## Spending
