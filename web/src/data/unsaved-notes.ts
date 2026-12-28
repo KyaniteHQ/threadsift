@@ -1,6 +1,5 @@
 import { heldDraft, heldDraftKeys } from "../base/draft-memory.ts";
-import { local, storedKeys, tab } from "../base/storage-change.ts";
-import type { StorageOf } from "../base/storage-change.ts";
+import { storedKeys, tab } from "../base/storage-change.ts";
 
 export const NOTE_DRAFTS = "threadsift.note-draft.";
 
@@ -24,10 +23,6 @@ function hold(key: string): void {
     });
 }
 
-function noteKeysIn(storageOf: StorageOf): ReadonlyArray<string> | null {
-  return storedKeys(storageOf)?.filter((key) => key.startsWith(NOTE_DRAFTS)) ?? null;
-}
-
 function keysInMemory(): ReadonlyArray<string> {
   return heldDraftKeys().filter(
     (key) => key.startsWith(NOTE_DRAFTS) && (heldDraft(key)?.text ?? null) !== null,
@@ -35,9 +30,9 @@ function keysInMemory(): ReadonlyArray<string> {
 }
 
 function draftKeysHere(): ReadonlySet<string> | null {
-  const stored = noteKeysIn(tab);
+  const stored = storedKeys(tab)?.filter((key) => key.startsWith(NOTE_DRAFTS));
 
-  return stored === null ? null : new Set([...stored, ...keysInMemory()]);
+  return stored === undefined ? null : new Set([...stored, ...keysInMemory()]);
 }
 
 function releaseAbsent(present: ReadonlySet<string>): void {
@@ -81,11 +76,10 @@ async function lockedKeys(): Promise<ReadonlySet<string> | null> {
 export async function countUnsavedNotes(): Promise<UnsavedNotes> {
   const locked = await lockedKeys();
   const here = draftKeysHere();
-  const shared = noteKeysIn(local);
 
-  if (locked === null || here === null || shared === null) return "unknown";
+  if (locked === null || here === null) return "unknown";
 
   if ([...unlocked].some((key) => here.has(key))) return "unknown";
 
-  return new Set([...locked, ...here, ...shared]).size;
+  return new Set([...locked, ...here]).size;
 }

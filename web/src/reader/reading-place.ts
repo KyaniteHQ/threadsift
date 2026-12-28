@@ -28,22 +28,7 @@ const AnchorSchema = z.object({
 
 const PairsSchema = z.array(z.tuple([WholeCount, AnchorSchema]));
 
-const EarlierPlacesSchema = z
-  .union([
-    PairsSchema,
-    z
-      .record(z.string(), AnchorSchema)
-      .transform((record) =>
-        Object.entries(record).map(([id, anchor]): [number, Anchor] => [Number(id), anchor]),
-      )
-      .pipe(PairsSchema),
-  ])
-  .transform((places) => ({ database: null, places }));
-
-const PlacesSchema = z.union([
-  z.object({ database: z.string().min(1), places: PairsSchema }),
-  EarlierPlacesSchema,
-]);
+const PlacesSchema = z.object({ database: z.string().min(1), places: PairsSchema });
 
 export type Anchor = z.infer<typeof AnchorSchema>;
 
@@ -68,7 +53,7 @@ function placesIn(text: string, database: string): ReadonlyArray<Place> {
   try {
     const stored = PlacesSchema.parse(JSON.parse(text));
 
-    return stored.database === null || stored.database === database ? stored.places : [];
+    return stored.database === database ? stored.places : [];
   } catch {
     return [];
   }

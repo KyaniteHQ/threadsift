@@ -17,7 +17,7 @@ export function setReadingProgress(
 ): Promise<RevisionWrite> {
   const itemId = eq(items.id, id);
   const completes = percent === READING_PROGRESS_MAX || readToEnd === true;
-  const measurable = percent === null && !completes ? sql`1` : HOLDS_CONTENT;
+  const measurable = or(HOLDS_CONTENT, percent === null && !completes ? sql`1` : undefined);
   const changes = or(
     sql`${items.readingProgress} is not ${percent}`,
     completes ? eq(items.readToEnd, false) : undefined,
@@ -33,9 +33,7 @@ export function setReadingProgress(
           .where(and(itemId, changes)),
         itemRead(db, { id }),
       ] as const,
-      itemRevision === undefined
-        ? sql`0`
-        : sql`${unchangedSince(id, itemRevision, database)} and exists (select 1 from ${items} where ${itemId} and ${items.generation} = ${revision} and ${measurable})`,
+      sql`${unchangedSince(id, itemRevision, database)} and exists (select 1 from ${items} where ${itemId} and ${items.generation} = ${revision} and ${measurable})`,
     );
 
     return written?.[1][0] ?? null;

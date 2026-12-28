@@ -19,7 +19,6 @@ async function browserInstance(instance: Instance): Promise<BrowserInstance> {
   const separator = instance.cookie.indexOf("=");
   return {
     base: instance.base,
-    database: session.database,
     cookie: {
       name: instance.cookie.slice(0, separator),
       value: instance.cookie.slice(separator + 1),

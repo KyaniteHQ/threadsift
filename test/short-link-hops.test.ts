@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it, vi } from "vitest";
 
-import { BatchResponseSchema } from "../src/core/contract/batch-wire.ts";
 import { parseLink } from "../src/core/contract/links.ts";
 import { resolveShortLink } from "../src/features/fetch/core/short-link-resolve.ts";
+import { storedItems } from "./batch-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { outsideServer } from "./outside-server.ts";
 import { failedUnder, redditPost } from "./short-link-fixtures.ts";
@@ -85,12 +85,9 @@ describe("a short link that leads through other short links to a Reddit post", (
 
     assert.equal(answer.status, 200, answer.body);
 
-    const { results } = BatchResponseSchema.parse(JSON.parse(answer.body));
-
-    assert.deepEqual(
-      results.map((result) => "item" in result && [result.item.id, result.item.normalizedUrl]),
-      [[failed.item.id, parseLink(POST).normalizedUrl]],
-    );
+    assert.deepEqual(storedItems(instance), [
+      { id: failed.item.id, url: parseLink(POST).normalizedUrl },
+    ]);
     await instance.settledItem(failed.item.id);
   });
 });

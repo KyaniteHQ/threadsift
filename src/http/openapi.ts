@@ -4,6 +4,7 @@ import { DATABASE_HEADER, LIBRARY_CHANGED_CODE } from "../core/contract/access-c
 import { BUDGET_SPENT } from "../core/contract/agent-token-contract.ts";
 import type { Scope } from "../core/contract/agent-token-contract.ts";
 import {
+  BudgetRefusalSchema,
   LibraryChangedSchema,
   RequestRefusalSchema,
   UnavailableResponseSchema,
@@ -68,10 +69,10 @@ export function cacheHeaderList(kind: CacheKind): string {
   return codeList(Object.entries(cacheHeaders(kind)).map(([name, value]) => `${name}: ${value}`));
 }
 
-export function budgetRefusal<Schema extends ZodType>(whatIsSaved: string, schema: Schema) {
+export function budgetRefusal(whatIsSaved: string) {
   return {
     429: jsonBody(
-      schema,
+      BudgetRefusalSchema,
       `The agent token has added its daily budget of Items. ${whatIsSaved} \`code\` is \`${BUDGET_SPENT}\`, and \`Retry-After\` gives the seconds until 00:00 UTC, when the budget starts again. A link the library already holds is not counted and is still answered. The owner's session has no budget.`,
     ),
   };

@@ -18,19 +18,20 @@ export const ImportNameSchema = z
     error: "This name is reserved for the bookmark window",
   });
 
-export const ImportSchema = z.object({
-  name: ImportNameSchema,
+export const StoredCursorSchema = z.object({
   cursor: z.string().min(1).max(IMPORT_CURSOR_MAX),
 });
 
 const GuardedImportSchema = z.strictObject({
-  ...ImportSchema.shape,
+  name: ImportNameSchema,
+  ...StoredCursorSchema.shape,
   previous: z.string().min(1).max(IMPORT_CURSOR_MAX),
   previousUpdatedAt: z.number().int(),
 });
 
 const UnguardedImportSchema = z.strictObject({
-  ...ImportSchema.shape,
+  name: ImportNameSchema,
+  ...StoredCursorSchema.shape,
   previous: z.null().optional(),
 });
 
@@ -56,17 +57,16 @@ export const BookmarkWindowWrite = z.strictObject({
 });
 
 export const BookmarkWindowStateSchema = z.object({
-  name: z.literal(BOOKMARK_IMPORT),
   cursor: z.string(),
   updatedAt: z.number().int(),
 });
 
-export const ImportStateSchema = ImportSchema.extend({ updatedAt: z.number().int() });
+export const ImportStateSchema = StoredCursorSchema.extend({ updatedAt: z.number().int() });
 
 export type BookmarkWindowState = z.infer<typeof BookmarkWindowStateSchema>;
 
 export type ImportWrite = z.infer<typeof ImportWriteSchema>;
 
-export type ImportCursor = z.infer<typeof ImportSchema>;
+export type StoredCursor = z.infer<typeof StoredCursorSchema>;
 
 export type ImportState = z.infer<typeof ImportStateSchema>;

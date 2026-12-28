@@ -1,9 +1,8 @@
 import { z } from "zod";
 
 import { WholeCount } from "../../../src/core/contract/whole-count.ts";
-import type { OldCopy } from "../base/draft-memory.ts";
 import { readStorage } from "../base/storage-change.ts";
-import { changeDraft, readDrafts } from "../data/note-drafts.ts";
+import { changeDraft, readDraft } from "../data/note-drafts.ts";
 import type { DraftPlace } from "../data/note-drafts.ts";
 
 const DraftSchema = z.object({ body: z.string(), revision: WholeCount });
@@ -13,27 +12,20 @@ export type NoteDraft = z.infer<typeof DraftSchema>;
 export interface Recovery {
   readonly read: boolean;
   readonly draft: NoteDraft | null;
-  readonly old: OldCopy | null;
   readonly held: boolean;
 }
 
 export function recoverDraft(database: string, itemId: number): Recovery {
-  const { read, held, copies } = readDrafts(database, itemId);
+  const { read, held, text } = readDraft(database, itemId);
+  const draft = text === null ? null : readStorage(() => DraftSchema.parse(JSON.parse(text)), null);
 
-  for (const { text, old } of copies) {
-    const draft = readStorage(() => DraftSchema.parse(JSON.parse(text)), null);
-
-    if (draft !== null) return { read, draft, old, held };
-  }
-
-  return { read, draft: null, old: null, held: false };
+  return { read, draft, held: held && draft !== null };
 }
 
 export function keepDraft(
   database: string,
   itemId: number,
   draft: Readonly<NoteDraft> | null,
-  old: OldCopy | null,
 ): DraftPlace {
-  return changeDraft(database, itemId, draft === null ? null : JSON.stringify(draft), old);
+  return changeDraft(database, itemId, draft === null ? null : JSON.stringify(draft));
 }

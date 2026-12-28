@@ -211,13 +211,6 @@ it("refuses a mark and a measurement of another library, text or Item revision, 
     await refuses(instance, id, `${event}, other text`, send({ revision: 2 }), changed);
     await refuses(instance, id, `${event}, older revision`, send({ itemRevision: 4 }), changed);
     await refuses(instance, id, `${event}, newer revision`, send({ itemRevision: 6 }), changed);
-    await refuses(
-      instance,
-      id,
-      `${event}, no Item revision`,
-      send({ itemRevision: undefined }),
-      changed,
-    );
   });
   await inOrder([true, false], async (read) => {
     const send = (more: object) => () => marked(instance, id, { read, itemRevision: 5, ...more });

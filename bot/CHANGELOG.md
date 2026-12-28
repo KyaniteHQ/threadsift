@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## bot-v24
+
+- The bot never moves back to an older release, also when you say “update threadsift”. When the Instance expects an older release than the bot runs, `update` prints `older <tag>` and changes nothing.
+- Each bookmark sync and each Import all belongs to one run mark. `bookmarks-cursor` needs the mark, and `bookmarks-send` needs `page` or `all` with it. Import all ends with `bookmarks-finish` and stores no second cursor.
+- The setup and update steps are shorter. They cover only the current Bot setup page and the current files.
+
 ## bot-v23
 
 - The bot alerts you again when the X plugin is disconnected after it worked. Before, it alerted you only the first time, so a later bookmark sync stopped without a word.

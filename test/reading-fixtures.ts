@@ -118,7 +118,7 @@ export async function measured(
     percent: number | null;
     readToEnd?: true;
     revision?: number;
-    itemRevision?: number;
+    itemRevision: number;
     library?: string;
   }>,
 ) {
