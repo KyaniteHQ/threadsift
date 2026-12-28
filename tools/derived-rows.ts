@@ -4,7 +4,14 @@ import type { BOT_TASK_KINDS } from "../src/core/compose/bot-kinds.ts";
 import type { DigestFailure } from "../src/core/contract/digest-failure.ts";
 import type { WaitReason } from "../src/core/contract/job-contract.ts";
 import type * as schema from "../src/core/schema/schema.ts";
-import type { Exemptions, Making, QueueRule, Touched, UnitId } from "./stored-state-rules.ts";
+import type {
+  Derivation,
+  Exemptions,
+  Making,
+  QueueRule,
+  Touched,
+  UnitId,
+} from "./stored-state-rules.ts";
 
 type Schema = typeof schema;
 
@@ -24,6 +31,7 @@ interface DerivedRows<Table extends TableName> extends Omit<
   readonly because: string;
   readonly naming?: string;
   readonly unaffected?: Exemptions;
+  readonly completedBy?: Derivation["completedBy"];
 }
 
 const FAILED_READ = "a failed read brings no text, and the update sets only how it failed";
@@ -193,6 +201,10 @@ const REOPENED_JOBS = Object.entries(FAILURE_ENDS)
         unaffected: {
           "src/features/ai/core/openrouter-save.ts#committed":
             "reopenedWhileStored opens the Digests once the new key works",
+        },
+        completedBy: {
+          "src/features/ai/core/openrouter-save.ts#committed":
+            "src/features/ai/core/openrouter-stored.ts#reopenedWhileStored",
         },
       }) as const,
   );

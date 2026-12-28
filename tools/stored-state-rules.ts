@@ -18,6 +18,7 @@ export interface Derivation {
   readonly naming?: string;
   readonly because: string;
   readonly unaffected: Exemptions;
+  readonly completedBy?: Readonly<Record<UnitId, UnitId>> | undefined;
 }
 
 export interface QueueRule {
@@ -169,9 +170,33 @@ function judged(
   ];
 }
 
+function usedFrom({ units }: WriteGraph, start: string): ReadonlySet<string> {
+  const used = new Set([start]);
+
+  for (const id of used) for (const each of units.get(id)?.uses ?? []) used.add(each);
+
+  return used;
+}
+
+function uncompleted(
+  graph: WriteGraph,
+  completedBy: NonNullable<Derivation["completedBy"]>,
+  target: string,
+): ReadonlyArray<string> {
+  return Object.entries(completedBy).flatMap(([exempt, finisher]) =>
+    [...(graph.users.get(exempt) ?? [])].flatMap((user) =>
+      usedFrom(graph, user).has(finisher)
+        ? []
+        : [
+            `${user} calls ${exempt} and no longer reaches ${finisher}, which writes ${target} in its place`,
+          ],
+    ),
+  );
+}
+
 export function staleDerived(
   graph: WriteGraph,
-  { from, to, naming, because, unaffected }: Derivation,
+  { from, to, naming, because, unaffected, completedBy = {} }: Derivation,
 ): ReadonlyArray<string> {
   const target = targetOf(to, naming);
   const endsAt = ({ composes, runs }: Unit, id: string) =>
@@ -193,10 +218,20 @@ export function staleDerived(
 
   const findings = findingsOf(graph, search, from).filter(({ write }) => !carries(write, to));
 
-  return judged(findings, unaffected, {
-    rule: `The derivation of ${target}`,
-    repair: `and no statement beside it writes ${target}, which follows from it: ${because}. Add that write to the same batch, or list the function under unaffected in tools/derived-rows.ts with the reason why nothing goes stale`,
-  });
+  const unfinished = Object.values(completedBy).flatMap((finisher) =>
+    search.reaches(finisher)
+      ? []
+      : [`${finisher} no longer writes ${target}, which callers leave to it`],
+  );
+
+  return [
+    ...judged(findings, unaffected, {
+      rule: `The derivation of ${target}`,
+      repair: `and no statement beside it writes ${target}, which follows from it: ${because}. Add that write to the same batch, or list the function under unaffected in tools/derived-rows.ts with the reason why nothing goes stale`,
+    }),
+    ...uncompleted(graph, completedBy, target),
+    ...unfinished,
+  ];
 }
 
 export function untoldQueue(
