@@ -4,6 +4,7 @@ import { setTimeout as pause } from "node:timers/promises";
 
 import { z } from "zod";
 
+import { parsedJson } from "./answer-json.ts";
 import {
   CHROME,
   chromeUrl,
@@ -159,7 +160,7 @@ async function upload(session: Readonly<Session>): Promise<void> {
   const call = uploadCall(session);
   const answer = await attempted(call);
   if (!answer.ok) throw refusal(call, answer);
-  const stored = UploadSchema.parse(JSON.parse(answer.text));
+  const stored = parsedJson(CHROME, answer.text, UploadSchema);
   if (stored.uploadState === "IN_PROGRESS") {
     await waitForUpload(session);
     return;
@@ -175,7 +176,7 @@ async function upload(session: Readonly<Session>): Promise<void> {
 }
 
 async function publish(session: Readonly<Session>): Promise<string> {
-  const answer = PublishSchema.parse(JSON.parse(await sent(postCall(session, "publish"))));
+  const answer = parsedJson(CHROME, await sent(postCall(session, "publish")), PublishSchema);
   for (const warning of answer.warningInfo?.warnings ?? []) {
     say(`warning ${warning.reason}: ${warning.description}`);
   }

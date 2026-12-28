@@ -1,9 +1,12 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 
+const PART_MS = 5 * 60_000;
+
 const CHAINS: ReadonlyArray<ReadonlyArray<string>> = [
   ["fmt:check"],
   ["check:extension", "lint"],
+  ["check:automation"],
   ["check:doc-refs"],
   ["check:core-layout"],
   ["check:stored-state"],
@@ -24,7 +27,10 @@ const CHAINS: ReadonlyArray<ReadonlyArray<string>> = [
 ];
 
 async function failureOf(part: string): Promise<string | null> {
-  const child = spawn("pnpm", ["run", part], { stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn("pnpm", ["run", part], {
+    stdio: ["ignore", "pipe", "pipe"],
+    timeout: PART_MS,
+  });
   const output: Array<string> = [];
 
   for (const stream of [child.stdout, child.stderr]) {

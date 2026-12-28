@@ -182,7 +182,10 @@ in
       exec = containerBuild;
     };
     "image:build" = {
-      exec = "tools/image-build.sh localhost/threadsift:publish";
+      exec = ''
+        ${checkoutEnv}
+        tools/image-build.sh "localhost/threadsift:publish-$slot"
+      '';
     };
     "live:image" = {
       exec = ''
