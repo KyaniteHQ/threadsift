@@ -103,11 +103,12 @@ const PLACES = [
   "x_authors.display_name",
 ];
 
-const LINKED = { own: "\n\nSee [guide]", followUp: "\n\n[guide]: https://example.com/guide" };
+const LINK_OF_ANOTHER_POST = {
+  used: "\n\nSee [guide]",
+  defined: "\n\n[guide]: https://example.com/guide",
+};
 
-const UNLINKED = { own: "", followUp: "" };
-
-function answered(path: string, ends: Readonly<typeof LINKED>) {
+function answered(path: string) {
   const { own, quoted, followUp, kept, plain } = PARTS;
 
   if (path.startsWith("/2/tweets/search")) {
@@ -115,7 +116,7 @@ function answered(path: string, ends: Readonly<typeof LINKED>) {
       [
         post({
           id: followUp.id,
-          text: `${followUp.words}${ends.followUp}`,
+          text: `${followUp.words}${LINK_OF_ANOTHER_POST.defined}`,
           repliedTo: ROOT_ID,
         }),
         post({ id: kept.id, authorId: "81", text: kept.words, repliedTo: ROOT_ID, likes: 9 }),
@@ -138,7 +139,7 @@ function answered(path: string, ends: Readonly<typeof LINKED>) {
       ? quote
       : post({
           id: own.id,
-          text: `${own.words}${ends.own}`,
+          text: `${own.words}${LINK_OF_ANOTHER_POST.used}`,
           quotes: quoted.id,
           replyCount: 3,
           mediaKeys: ["own"],
@@ -195,9 +196,9 @@ function repeating({ input }: Readonly<{ input: string }>) {
   };
 }
 
-async function readAndDigested(t: TestContext, ends = UNLINKED) {
+async function readAndDigested(t: TestContext) {
   const server = await listening((request) =>
-    Response.json(answered(new URL(request.url).pathname, ends)),
+    Response.json(answered(new URL(request.url).pathname)),
   );
   const model = await chatModel(repeating);
   const instance = await Instance.start({ secretKey: SECRET_KEY, xApiOrigin: server.url });
@@ -400,23 +401,13 @@ describe("an X post that X reports gone", () => {
     assert.deepEqual(await removedAgainWith(instance), []);
   });
 
-  it("leaves no copy of a reply that the stored thread no longer holds", async (t) => {
-    const instance = await readAndDigested(t);
+  it("leaves no copy of a post that the stored thread no longer holds", async (t) => {
+    const instance = await readWithoutTheQuote(t);
 
     instance.database.exec("delete from thread_comments where source = 'x'");
     instance.database.exec(
       "update highlights set status = 'gone', start = null where comment_id is not null",
     );
-    assert.deepEqual(await faultsOf(instance, ["plain", "kept"]), []);
-  });
-
-  it("leaves no copy of a quoted post that a later read left out", async (t) => {
-    assert.deepEqual(await faultsOf(await readWithoutTheQuote(t), ["quoted"]), []);
-  });
-
-  it("keeps the Highlights on posts whose links another post defines", async (t) => {
-    const instance = await readAndDigested(t, LINKED);
-
-    assert.deepEqual(await faultsOf(instance, ["quoted", "followUp"]), []);
+    assert.deepEqual(await faultsOf(instance, ["quoted", "plain", "kept"]), []);
   });
 });
