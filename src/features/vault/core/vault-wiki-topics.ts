@@ -2,7 +2,6 @@ import { and, asc, eq, gt } from "drizzle-orm";
 
 import { overviewLine } from "../../../core/contract/topic-overview-contract.ts";
 import { VAULT_TEXT } from "../../../core/contract/vault-text.ts";
-import { digestOn } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { plainMarkdown } from "../../../core/kernel/markdown-escape.ts";
@@ -22,7 +21,7 @@ function topicItems(db: Database, topicId: number, cursor: number | null) {
   return db
     .select({ id: items.id, title: itemTitle() })
     .from(items)
-    .leftJoin(digests, digestOn("stored"))
+    .leftJoin(digests, eq(items.id, digests.itemId))
     .where(and(eq(items.topicId, topicId), cursor === null ? undefined : gt(items.id, cursor)))
     .orderBy(asc(items.id))
     .limit(WIKI_PAGE_ROWS);

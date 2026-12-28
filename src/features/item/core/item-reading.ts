@@ -1,7 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
-import type { FreshAddress } from "../../../core/contract/stored-address.ts";
 import { closeIntakeJobs } from "../../../core/jobs/job-close.ts";
 import { openingItemJob } from "../../../core/jobs/job-rows.ts";
 import type { ResultOf } from "../../../core/kernel/batch-results.ts";
@@ -27,7 +26,7 @@ export function readingStopped(
 export function readingRestarted(
   db: Database,
   itemId: number,
-  { address, now }: Readonly<{ address: FreshAddress; now: number }>,
+  { address, now }: Readonly<{ address: string; now: number }>,
 ) {
   const item = sql`${itemId}`;
   const { superseded, closed } = closeIntakeJobs(db, item);

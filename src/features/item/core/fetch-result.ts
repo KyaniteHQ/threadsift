@@ -1,7 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import type { FreshAddress } from "../../../core/contract/stored-address.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import { suppliedDropped } from "../../../core/digest-state/supplied-digest.ts";
 import { closeMatchingJobs } from "../../../core/jobs/job-close.ts";
@@ -29,7 +28,7 @@ export function withdrawnFetch(
 export function itemFetchedAgain(
   db: Database,
   itemId: number,
-  { address, now, onlyIf }: Readonly<{ address: FreshAddress; now: number; onlyIf: SQL }>,
+  { address, now, onlyIf }: Readonly<{ address: string; now: number; onlyIf: SQL }>,
 ): Change<OpenedJobs> {
   const where = onlyWhen(eq(items.id, itemId), onlyIf);
   const opening = openingItemJob(db, { kind: "fetch", address, now, where });

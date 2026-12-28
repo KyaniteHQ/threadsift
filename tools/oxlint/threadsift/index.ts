@@ -57,7 +57,6 @@ import { noClockInRenderRule } from "./rules/no-clock-in-render.ts";
 import { noCommentsRule } from "./rules/no-comments.ts";
 import { noEffectFanOutRule } from "./rules/no-effect-fan-out.ts";
 import { noExactScrollRule } from "./rules/no-exact-scroll.ts";
-import { noHandCaseFoldRule } from "./rules/no-hand-case-fold.ts";
 import { noHoverTitleRule } from "./rules/no-hover-title.ts";
 import { noItemInsertRule } from "./rules/no-item-insert.ts";
 import { noLaggingStateRefRule } from "./rules/no-lagging-state-ref.ts";
@@ -80,7 +79,6 @@ import { playwrightLocatorRule } from "./rules/playwright-locator.ts";
 import { playwrightMeasureRule } from "./rules/playwright-measure.ts";
 import { playwrightStepOrderRule } from "./rules/playwright-step-order.ts";
 import { pureUpdaterRule } from "./rules/pure-updater.ts";
-import { racedTimerRule } from "./rules/raced-timer.ts";
 import { regexLettersRule } from "./rules/regex-letters.ts";
 import { retryAfterReaderRule } from "./rules/retry-after-reader.ts";
 import { roundedSqlCastRule } from "./rules/rounded-sql-cast.ts";
@@ -91,7 +89,6 @@ import { settledQuestionRule } from "./rules/settled-question.ts";
 import { singleFlightRule } from "./rules/single-flight.ts";
 import { stablePagePartsRule } from "./rules/stable-page-parts.ts";
 import { stateOwnerRule } from "./rules/state-owner.ts";
-import { statedGenerationRule } from "./rules/stated-generation.ts";
 import { staticImportSourceRule } from "./rules/static-import-source.ts";
 import { stopIsFinalRule } from "./rules/stop-is-final.ts";
 import { stoppableWaitsRule } from "./rules/stoppable-waits.ts";
@@ -106,7 +103,6 @@ import { toolCleanupRule } from "./rules/tool-cleanup.ts";
 import { toolDeadlinesRule } from "./rules/tool-deadlines.ts";
 import { toolResultsRule } from "./rules/tool-results.ts";
 import { traversalMarksItselfRule } from "./rules/traversal-marks-itself.ts";
-import { typedJsonExtractRule } from "./rules/typed-json-extract.ts";
 import { wholeAnswerRule } from "./rules/whole-answer.ts";
 import { wholeStreamRule } from "./rules/whole-stream.ts";
 import { writeThenAwaitRule } from "./rules/write-then-await.ts";
@@ -171,7 +167,6 @@ export default eslintCompatPlugin({
     "no-comments": noCommentsRule,
     "no-effect-fan-out": noEffectFanOutRule,
     "no-exact-scroll": noExactScrollRule,
-    "no-hand-case-fold": noHandCaseFoldRule,
     "no-hover-title": noHoverTitleRule,
     "no-item-insert": noItemInsertRule,
     "no-lagging-state-ref": noLaggingStateRefRule,
@@ -194,7 +189,6 @@ export default eslintCompatPlugin({
     "playwright-measure": playwrightMeasureRule,
     "playwright-step-order": playwrightStepOrderRule,
     "pure-updater": pureUpdaterRule,
-    "raced-timer": racedTimerRule,
     "regex-letters": regexLettersRule,
     "retry-after-reader": retryAfterReaderRule,
     "rounded-sql-cast": roundedSqlCastRule,
@@ -205,7 +199,6 @@ export default eslintCompatPlugin({
     "single-flight": singleFlightRule,
     "stable-page-parts": stablePagePartsRule,
     "state-owner": stateOwnerRule,
-    "stated-generation": statedGenerationRule,
     "static-import-source": staticImportSourceRule,
     "stop-is-final": stopIsFinalRule,
     "stoppable-waits": stoppableWaitsRule,
@@ -220,7 +213,6 @@ export default eslintCompatPlugin({
     "tool-deadlines": toolDeadlinesRule,
     "tool-results": toolResultsRule,
     "traversal-marks-itself": traversalMarksItselfRule,
-    "typed-json-extract": typedJsonExtractRule,
     "whole-answer": wholeAnswerRule,
     "whole-stream": wholeStreamRule,
     "write-then-await": writeThenAwaitRule,

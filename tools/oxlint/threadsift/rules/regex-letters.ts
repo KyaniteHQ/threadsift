@@ -12,9 +12,17 @@ const LETTER = /\\[pP]\{(?:L|Letter|Alphabetic)\}/u;
 const EVERY_MARK = /\\p\{(?:M|Mark)\}/u;
 const BRACKET_IN_CLASS = /\[(?:[^\]\\]|\\[\s\S])*\[/u;
 
+const ESCAPE = /\\([\s\S])/gu;
+
 const COMPOSED_FORMS = new Set(["NFC", "NFKC"]);
 
 const LETTERS = [LETTER_CLASS, WHOLE_WORD];
+
+function withoutEscapedBrackets(pattern: string): string {
+  return pattern.replaceAll(ESCAPE, (escape, character: string) =>
+    "[]".includes(character) ? "." : escape,
+  );
+}
 
 function runsPastMarks(pattern: string): boolean {
   return [...pattern.matchAll(REPEATED)].some(
@@ -103,7 +111,8 @@ function onlyReadsComposed(context: Context, node: ESTree.Node): boolean {
   return uses.length > 0 && uses.every((use) => readsComposed(context, use));
 }
 
-function faultsOf(pattern: string, flags: string): ReadonlyArray<Fault> {
+function faultsOf(written: string, flags: string): ReadonlyArray<Fault> {
+  const pattern = withoutEscapedBrackets(written);
   const unicode = /[uv]/u.test(flags);
   const faults: Array<Fault> = [];
 
@@ -146,7 +155,11 @@ export const regexLettersRule = defineRule({
   },
   createOnce(context) {
     function check(node: ESTree.Node, pattern: string, flags: string): void {
-      if (flags.includes("u") && BRACKET_IN_CLASS.test(pattern) && checksSchema(context, node)) {
+      if (
+        flags.includes("u") &&
+        BRACKET_IN_CLASS.test(withoutEscapedBrackets(pattern)) &&
+        checksSchema(context, node)
+      ) {
         context.report({ node, messageId: "sets" });
       }
 

@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { digestOn, hasAheadDigest } from "../digest-state/digest-stored.ts";
+import { hasAheadDigest } from "../digest-state/digest-stored.ts";
 import { disagreementInTopic } from "../digest-state/disagreement-sql.ts";
 import type { Database } from "../kernel/database.ts";
 import { itemTitle } from "../kernel/item-title.ts";
@@ -107,7 +107,7 @@ export const STALE = {
     const changed = db
       .select({ id: items.id, topic: items.topicId })
       .from(items)
-      .leftJoin(digests, digestOn("stored"))
+      .leftJoin(digests, eq(digests.itemId, items.id))
       .where(sql`${item} and (${dropsDigest} or ${retitled})`)
       .as("changed_title");
 
@@ -124,7 +124,7 @@ export const STALE = {
     const oldTopic = topicOfItem(itemId);
     const nextTopic = sql`(select ${topics.id} from ${topics} where ${topics.key} = ${topicKey})`;
     const moved = sql`${oldTopic} is not ${nextTopic}`;
-    const titleChanged = sql`(select ${itemTitle()} from ${items} left join ${digests} on ${digestOn("stored")} where ${items.id} = ${itemId}) is not ${title}`;
+    const titleChanged = sql`(select ${itemTitle()} from ${items} left join ${digests} on ${digests.itemId} = ${items.id} where ${items.id} = ${itemId}) is not ${title}`;
     const agreementChanged = sql`exists (select 1 from ${disagreementPins} where ${disagreementInTopic(oldTopic)} and (${disagreementPins.lowItemId} = ${itemId} or ${disagreementPins.highItemId} = ${itemId}))`;
 
     return [

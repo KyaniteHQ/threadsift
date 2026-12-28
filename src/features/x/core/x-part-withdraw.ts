@@ -1,4 +1,3 @@
-import type { FreshAddress } from "../../../core/contract/stored-address.ts";
 import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -32,7 +31,7 @@ export async function onceUnmoved(
 }
 
 interface Part {
-  readonly address: FreshAddress;
+  readonly address: string;
   readonly revision: number;
   readonly dropped: Change;
   readonly dependents: Readonly<Record<string, Change<OpenedJobs | null>>>;

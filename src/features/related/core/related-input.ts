@@ -4,11 +4,7 @@ import { z } from "zod";
 
 import { fitsAiInput } from "../../../core/contract/ai-contract.ts";
 import { DigestIdSchema } from "../../../core/contract/digest-schema.ts";
-import {
-  digestOn,
-  linkedTagIds,
-  linkedTagNames,
-} from "../../../core/digest-state/digest-stored.ts";
+import { linkedTagIds, linkedTagNames } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digests, items, topics } from "../../../core/schema/schema.ts";
 import { similarItems } from "../../item/core/similar-items.ts";
@@ -68,7 +64,7 @@ function storedDigests(db: Database) {
       tagIds: linkedTagIds(digests.itemId),
     })
     .from(digests)
-    .innerJoin(items, digestOn("stored"))
+    .innerJoin(items, eq(items.id, digests.itemId))
     .leftJoin(topics, eq(topics.id, items.topicId));
 }
 

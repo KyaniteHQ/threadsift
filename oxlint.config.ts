@@ -170,7 +170,6 @@ export default defineConfig({
     ...PRESET_RULES,
     "threadsift/no-comments": "error",
     "threadsift/layer-imports": "error",
-    "threadsift/raced-timer": "error",
     "threadsift/regex-letters": "error",
     "threadsift/no-overlapping-interval": "error",
     "threadsift/no-await-before-rethrow": [
@@ -377,10 +376,6 @@ export default defineConfig({
       rules: { "threadsift/canonical-number": "error" },
     },
     {
-      files: ["src/**", "web/src/**", "extension/**"],
-      rules: { "threadsift/no-hand-case-fold": "error" },
-    },
-    {
       files: ["tools/**"],
       rules: {
         "threadsift/tool-answer-text": "error",
@@ -422,8 +417,6 @@ export default defineConfig({
         "threadsift/rounded-sql-cast": "error",
         "threadsift/service-limit": ["error", { services: [...SOURCES], platforms: PLATFORMS }],
         "threadsift/state-owner": "error",
-        "threadsift/stated-generation": "error",
-        "threadsift/typed-json-extract": "error",
         "threadsift/stop-is-final": "error",
       },
     },

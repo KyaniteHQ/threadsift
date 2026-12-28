@@ -5,7 +5,6 @@ import type { ItemSort } from "../../../core/contract/item-contract.ts";
 import { cursorAfter, formatCursor } from "../../../core/contract/item-cursor.ts";
 import type { ItemCursor } from "../../../core/contract/item-cursor.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
-import type { FreshAddress } from "../../../core/contract/stored-address.ts";
 import { DIGEST_VIEW_COLUMNS, digestOn } from "../../../core/digest-state/digest-stored.ts";
 import type { DigestRule } from "../../../core/digest-state/digest-stored.ts";
 import { STATUS_VIEW_COLUMNS } from "../../../core/jobs/item-status.ts";
@@ -99,8 +98,8 @@ export type ListedItemRow = Awaited<ReturnType<typeof listedItems>>[number];
 
 export type ItemKey =
   | { readonly id: number }
-  | { readonly normalizedUrl: FreshAddress }
-  | { readonly normalizedUrls: ReadonlyArray<FreshAddress> };
+  | { readonly normalizedUrl: string }
+  | { readonly normalizedUrls: ReadonlyArray<string> };
 
 function keyed(key: Readonly<ItemKey>): SQL {
   if ("id" in key) return eq(items.id, key.id);

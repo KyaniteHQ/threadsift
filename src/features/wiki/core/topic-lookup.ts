@@ -5,7 +5,6 @@ import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { MergeKind } from "../../../core/contract/proposal-contract.ts";
 import { citedIds } from "../../../core/contract/topic-overview-contract.ts";
 import { topicKeyOfSegment } from "../../../core/contract/topic-path.ts";
-import { digestOn } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { digests, items, pins, topics } from "../../../core/schema/schema.ts";
@@ -55,6 +54,6 @@ export function citedTitles(
   return db
     .select({ id: items.id, title: digests.title })
     .from(items)
-    .innerJoin(digests, digestOn("stored"))
+    .innerJoin(digests, eq(digests.itemId, items.id))
     .where(and(eq(items.topicId, topicId), among(items.id, ids)));
 }

@@ -99,7 +99,7 @@ export const canonicalNumberRule = defineRule({
     },
     messages: {
       coerce:
-        "z.coerce reads 0x10, 1e3, +16, spaces and the empty text as numbers, so one record gets several addresses. Parse an id or a cursor with CanonicalNumberTextSchema (src/core/contract/canonical-number.ts). A digit pattern alone is not enough for an id, because 016 passes it. For digits that name no record, check the text with a pattern first, then transform it.",
+        "z.coerce reads 0x10, 1e3, +16, spaces and the empty text as numbers, so one record gets several addresses. Parse an id or a cursor with CanonicalNumberTextSchema (src/core/contract/canonical-number.ts). A digit pattern alone is not enough for an id, because 016 passes it. For digits that name no record, check the text with a pattern first, then transform it. z.coerce.boolean reads the text false as true, so name the texts it takes with z.enum.",
       bare: "Number(), parseInt() and a unary plus read null, the empty text, 0x10, 1e3 and spaces as numbers. Parse this text with CanonicalNumberTextSchema (src/core/contract/canonical-number.ts). For digits that name no record, a pattern check before the conversion is enough.",
     },
   },

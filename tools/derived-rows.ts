@@ -40,8 +40,6 @@ const BOT_READS_NO_API = "a fetch that waits for the X API was not given to the 
 const DIGEST_AHEAD =
   "a Digest ahead of its Item exists only after a Restore, and the next Digest drops what was made from it";
 
-const STORED_DIGEST = "it reads the stored Digest, whatever its generation";
-
 const OWN_FACTS = [] as const;
 
 export const KEPT_BY_TRIGGERS = [] as const;
@@ -503,8 +501,6 @@ export const MADE_ROWS: ReadonlyArray<MadeRows> = [
     madeBy: ["src/features/related/core/related-input.ts#readPick"],
     alsoReads: {
       "items.savedAt": "it orders the candidates and never changes",
-      "digests.generation": STORED_DIGEST,
-      "items.generation": STORED_DIGEST,
       "searchParts.folded": "the search only finds the candidates",
       "searchParts.kind": "the search only finds the candidates",
     },
@@ -512,16 +508,12 @@ export const MADE_ROWS: ReadonlyArray<MadeRows> = [
   {
     table: "topicPages",
     madeBy: ["src/features/wiki/core/topic-overview-input.ts#readOverview"],
-    alsoReads: {
-      "digests.createdAt": "it only orders the Items, and changes with their Digest",
-      "digests.generation": STORED_DIGEST,
-      "items.generation": STORED_DIGEST,
-    },
+    alsoReads: { "digests.createdAt": "it only orders the Items, and changes with their Digest" },
   },
   {
     table: "mirrorNotes",
     madeBy: ["src/features/vault/core/vault-wiki.ts#vaultWikiContent"],
-    alsoReads: { "digests.generation": STORED_DIGEST, "items.generation": STORED_DIGEST },
+    alsoReads: {},
   },
 ];
 

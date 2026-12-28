@@ -2,7 +2,6 @@ import { and, asc, desc, eq, isNotNull, lte, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { DigestId } from "../../../core/contract/digest-schema.ts";
-import { digestOn } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { digests, items, topicChecks, topics } from "../../../core/schema/schema.ts";
@@ -55,7 +54,7 @@ function newestItemsOf(db: Database, topicIds: ReadonlyArray<number>) {
         ),
     })
     .from(items)
-    .innerJoin(digests, digestOn("stored"))
+    .innerJoin(digests, eq(digests.itemId, items.id))
     .where(and(isNotNull(items.topicId), among(items.topicId, topicIds)))
     .as("compared");
 
