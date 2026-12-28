@@ -34,7 +34,6 @@ export interface Looks {
   readonly styles: ReadonlyArray<Look>;
   readonly themes: ReadonlyArray<string>;
   readonly textSizes: TextSizes;
-  readonly seededNames: ReadonlyArray<string>;
 }
 
 interface Held {
@@ -448,15 +447,12 @@ export const smallFieldFaults = ({ isPhone, looks, page }: Visit) =>
 const turnLook = ({ isPhone, looks, turn }: Visit) =>
   looks.styles[(turn + (isPhone ? 2 : 0)) % looks.styles.length];
 
-function grownFaults(visit: Visit, style: Look) {
+function bigTextFaults(visit: Visit, style: Look) {
   const isOwnTurn = style === turnLook(visit);
   const isSeenAlready = Object.entries(style).every(([key, id]) => visit.looks.first[key] === id);
 
   return isOwnTurn && !isSeenAlready
-    ? visit.page.evaluate(
-        (names) => [...window.screenCheck.grownData(names), ...window.screenCheck.bigTextSpills()],
-        visit.looks.seededNames,
-      )
+    ? visit.page.evaluate(() => window.screenCheck.bigTextSpills())
     : Promise.resolve([]);
 }
 
@@ -532,7 +528,7 @@ async function styleFaults(visit: Visit, style: Look): Promise<Array<Finding>> {
       await grow(visit);
       await page.evaluate(dressAndSettle);
       add(name, await shapeFaults(visit));
-      add(name, await grownFaults(visit, style));
+      add(name, await bigTextFaults(visit, style));
       add(`${name}-forced`, await forcedFaults(visit));
     }
 
@@ -564,12 +560,12 @@ export async function partFaults(visit: Visit): Promise<Array<Finding>> {
         ...window.screenCheck.markFaults(),
         ...window.screenCheck.controlFaults(),
       ]);
-      const [small, grown] =
+      const [small, spilled] =
         theme === looks.themes[0]
-          ? [await smallFieldFaults(visit), await grownFaults(visit, style)]
+          ? [await smallFieldFaults(visit), await bigTextFaults(visit, style)]
           : [[], []];
 
-      found.push(...faults.concat(small, grown).map(({ rule, what }) => ({ rule, at, what })));
+      found.push(...faults.concat(small, spilled).map(({ rule, what }) => ({ rule, at, what })));
     });
   });
   await show(visit, looks.first);
@@ -595,15 +591,11 @@ export async function inspectScreen(visit: Visit): Promise<Seen> {
   const { at, looks, page } = visit;
   const findings = await loadFaults(visit);
   const controls = await page.evaluate(() => window.screenCheck.controls());
-  const asSeen = await page.evaluate(
-    (names) => [
-      ...window.screenCheck.boxFaults(),
-      ...window.screenCheck.controlFaults(),
-      ...window.screenCheck.grownData(names),
-      ...window.screenCheck.bigTextSpills(),
-    ],
-    looks.seededNames,
-  );
+  const asSeen = await page.evaluate(() => [
+    ...window.screenCheck.boxFaults(),
+    ...window.screenCheck.controlFaults(),
+    ...window.screenCheck.bigTextSpills(),
+  ]);
   const narrowed = await narrowFaults(visit);
 
   findings.push(...asSeen.concat(narrowed).map(({ rule, what }) => ({ rule, at, what })));

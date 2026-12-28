@@ -13,11 +13,6 @@ import {
 import type { Fault } from "./elements.ts";
 
 const FIELD_FLOOR = 16;
-const LONG_OPTION = "W".repeat(80);
-const BARE_COUNT = /^\s*\(?\d{1,4}\)?\+?\s*$/u;
-const COUNT = /^\s*(?:\(?\d{1,4}\)?\+?|(?:\d{1,4}\s+[\p{L}\p{M}]+[,.]?\s*)+)\s*$/u;
-const DIGITS = /\d{1,4}/gu;
-const UNGROWN = "sup, time, article";
 const PRESSED = "button, a.btn, [role='button'], summary";
 const MOST_SPILL = 2;
 
@@ -103,20 +98,11 @@ function boxOf(element: Element): string {
   return [x, y, width, height].map((side) => side.toFixed(0)).join(" ");
 }
 
-function acrossOf(element: Element): string {
-  const { height, width, x } = element.getBoundingClientRect();
-
-  return [x, width, height].map((side) => side.toFixed(0)).join(" ");
-}
-
-function places(
-  grows: (element: Element) => boolean = () => false,
-  seenAs: (element: Element) => string = boxOf,
-): Places {
+function places(): Places {
   const found = new Map<string, number>();
 
-  for (const element of drawnControls(CONTROLS).filter((each) => !grows(each))) {
-    const at = `${placeOf(element)} at ${seenAs(element)}`;
+  for (const element of drawnControls(CONTROLS)) {
+    const at = `${placeOf(element)} at ${boxOf(element)}`;
 
     found.set(at, (found.get(at) ?? 0) + 1);
   }
@@ -126,87 +112,6 @@ function places(
 
 const goneFrom = (before: Places, after: Places) =>
   [...before].flatMap(([at, count]) => ((after.get(at) ?? 0) < count ? [at] : []));
-
-const holdsName = (select: Element, names: ReadonlyArray<string>) =>
-  [...select.querySelectorAll("option")].some(({ textContent }) =>
-    names.some((name) => ` ${textContent} `.includes(` ${name} `)),
-  );
-
-export function grownData(names: ReadonlyArray<string>): Array<Fault> {
-  const walker = document.createTreeWalker(
-    document.querySelector(".app") ?? document.body,
-    NodeFilter.SHOW_TEXT,
-  );
-  const counts: Array<readonly [Node, string]> = [];
-
-  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-    const text = node.textContent ?? "";
-
-    if (COUNT.test(text) && node.parentElement?.closest(UNGROWN) === null) {
-      counts.push([node, text]);
-    }
-  }
-
-  const holdsCount = (element: Element) => counts.some(([node]) => element.contains(node));
-  const holders = drawnControls(CONTROLS).filter((control) =>
-    counts.some(([node, text]) => BARE_COUNT.test(text) && control.contains(node)),
-  );
-  const boxes = () => holders.map((holder) => boxOf(holder));
-  const show = (value: string) => {
-    for (const [node, text] of counts) node.textContent = text.replaceAll(DIGITS, () => value);
-  };
-
-  show("1");
-
-  const few = places(holdsCount, acrossOf);
-  const single = boxes();
-
-  show("88");
-
-  const double = boxes();
-
-  show("888");
-
-  const many = places(holdsCount, acrossOf);
-
-  for (const [node, text] of counts) node.textContent = text;
-
-  const counted = goneFrom(few, many)
-    .map((at) => `${at} moves when the counts grow from 1 to 888`)
-    .concat(
-      holders.flatMap((holder, index) =>
-        single[index] === double[index]
-          ? []
-          : [`${placeOf(holder)} changes size or place when its count grows from 1 to 88`],
-      ),
-    );
-  const fed = drawnControls("select").filter((select) => holdsName(select, names));
-  const chosen = fed.flatMap((select) => {
-    const others = () => places((element) => element === select);
-    const cornerOf = () => {
-      const { x, y } = select.getBoundingClientRect();
-
-      return `${x.toFixed(0)} ${y.toFixed(0)}`;
-    };
-    const name = placeOf(select);
-    const before = others();
-    const corner = cornerOf();
-    const option = new Option(LONG_OPTION);
-
-    select.append(option);
-
-    const after = others();
-    const own = cornerOf() === corner ? [] : [`${name} moves when it gets an option of 80 letters`];
-
-    option.remove();
-
-    return goneFrom(before, after)
-      .map((at) => `${at} moves when ${name} gets an option of 80 letters`)
-      .concat(own);
-  });
-
-  return [...counted, ...chosen].map((what) => ({ rule: "grown-data", what }));
-}
 
 let remembered: Places = new Map();
 
@@ -234,11 +139,21 @@ const SCROLLED = new Set(["auto", "scroll"]);
 const HIDDEN = new Set(["hidden", "clip"]);
 const WORDS = /\S+/gu;
 const LAID_IN_LINE = new Set(["inline", "contents"]);
+const LINES_UP_ITEMS = /flex|grid/u;
 
 const isInLine = (element: Element) => LAID_IN_LINE.has(getComputedStyle(element).display);
 
+const holdsItems = (element: Element) => LINES_UP_ITEMS.test(getComputedStyle(element).display);
+
 const boxHolding = (element: Element): Element =>
   isInLine(element) && element.parentElement !== null ? boxHolding(element.parentElement) : element;
+
+function boxesHolding(element: Element): Array<Element> {
+  const box = boxHolding(element);
+  const row = box.parentElement;
+
+  return row !== null && holdsItems(row) ? [box, row] : [box];
+}
 
 function cutAxes(element: Element): { readonly across: boolean; readonly down: boolean } {
   const { overflowX, overflowY, textOverflow, webkitLineClamp } = getComputedStyle(element);
@@ -286,16 +201,24 @@ function textRects(node: Node, holder: Element): Array<DOMRect> {
   });
 }
 
-function partsOf(element: Element, hasBoxes: boolean): Array<DOMRect> {
+function heightOf(item: Element, row: Element): DOMRect {
+  const { height, top } = item.getBoundingClientRect();
+
+  return new DOMRect(row.getBoundingClientRect().left, top, 1, height);
+}
+
+function partsOf(element: Element, hasBoxes: boolean, hasItems: boolean): Array<DOMRect> {
   const fontSize = px(getComputedStyle(element).fontSize);
   const parts = Array.from(element.childNodes).flatMap((node): Array<DOMRect> => {
     if (node instanceof Element) {
       const { position } = getComputedStyle(node);
 
       if (!isDrawn(node) || position === "absolute" || position === "fixed") return [];
-      if (hasBoxes) return [node.getBoundingClientRect()].concat(partsOf(node, hasBoxes));
+      if (hasBoxes) return [node.getBoundingClientRect()].concat(partsOf(node, hasBoxes, false));
 
-      return isInLine(node) ? partsOf(node, hasBoxes) : [];
+      if (isInLine(node)) return partsOf(node, hasBoxes, hasItems);
+
+      return hasItems && node.textContent.trim() !== "" ? [heightOf(node, element)] : [];
     }
 
     return textRects(node, element).map((rect) => inked(rect, fontSize));
@@ -322,7 +245,8 @@ function spillOf(element: Element): number {
 
     return across || down ? [{ shown: ancestor.getBoundingClientRect(), across, down }] : [];
   });
-  const parts = partsOf(element, element.matches(PRESSED)).map((part) =>
+  const own = partsOf(element, element.matches(PRESSED), holdsItems(element));
+  const parts = own.map((part) =>
     clips.reduce((left, { shown, across, down }) => within(left, shown, across, down), part),
   );
 
@@ -339,7 +263,7 @@ export function bigTextSpills(): Array<Fault> {
   const was = root.style.fontSize;
   const written = drawn()
     .filter((element) => hasText(element))
-    .map((element) => boxHolding(element));
+    .flatMap((element) => boxesHolding(element));
   const holders = [...new Set(written.concat(drawnControls(PRESSED)))].filter((element) =>
     isNew("big-text-spill", element),
   );

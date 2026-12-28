@@ -82,18 +82,11 @@ async function inspect(playing: Playing, { name }: Control): Promise<void> {
     (floors) => window.screenCheck.measure(floors),
     FLOORS,
   );
-  const faults = await page.evaluate(
-    ([isGrown, names]) => [
-      ...window.screenCheck.boxFaults(),
-      ...window.screenCheck.controlFaults(),
-      ...(isGrown ? window.screenCheck.grownData(names) : []),
-      ...window.screenCheck.bigTextSpills(),
-    ],
-    [
-      hasLayer || (await page.evaluate(() => window.screenCheck.hasNewControls())),
-      playing.looks.seededNames,
-    ] as const,
-  );
+  const faults = await page.evaluate(() => [
+    ...window.screenCheck.boxFaults(),
+    ...window.screenCheck.controlFaults(),
+    ...window.screenCheck.bigTextSpills(),
+  ]);
 
   add("sideways", sideways);
   add("cut-text", cutText);

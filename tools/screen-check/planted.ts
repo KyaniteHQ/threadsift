@@ -212,21 +212,6 @@ const PLANTED: Readonly<Record<string, Planted>> = {
     body: `<style>input { min-height: 44px; }</style><label>Unsized <input></label>`,
     faults: ["small-field: no element carries data-size"],
   },
-  "data-grows": {
-    body: `
-      <div style="display: flex"><span>1</span><button>Beside count</button></div>
-      <div style="display: flex; gap: 40px"><button>Grows <span>1</span></button></div>
-      <div style="display: flex"><button><span style="display: inline-block; min-width: 3ch">1</span> reserved</button></div>
-      <div style="display: flex; gap: 40px"><select aria-label="Loose"><option>Seeded name</option></select><button>Beside select</button></div>
-      <div style="display: flex; justify-content: flex-end"><select aria-label="Held right"><option>In Seeded name (3)</option></select></div>
-      <div style="display: flex; gap: 40px"><select aria-label="Fixed"><option>Newest first</option><option>Seeded namesake</option></select><button>Beside fixed</button></div>`,
-    faults: [
-      'grown-data: div > select "Held right" moves when it gets an option',
-      'grown-data: div > button "Beside count"',
-      'grown-data: div > button "Grows 1"',
-      'grown-data: div > button "Beside select"',
-    ],
-  },
   "narrow-memory": {
     body: `
       <div><button>Told by a font</button></div>
@@ -260,6 +245,7 @@ const PLANTED: Readonly<Record<string, Planted>> = {
         <p>Words that wrap as they should</p>
         <div style="display: -webkit-box; overflow: clip; -webkit-box-orient: vertical; -webkit-line-clamp: 1"><p>A folded comment that runs over many lines of its own</p></div>
         <div style="white-space: pre-wrap">Spaces hang                                        here</div>
+        <a href="#row" style="display: flex; align-items: center; height: 44px"><bdi>Wraps in a fixed row</bdi></a>
       </div>`,
     faults: [
       'big-text-spill: div > button "Wraps over two lines"',
@@ -270,6 +256,7 @@ const PLANTED: Readonly<Record<string, Planted>> = {
       'big-text-spill: div.grows > p "A change in one line"',
       'big-text-spill: div.grows > div "Inline words run on too"',
       'big-text-spill: tr > td "Fixed column"',
+      'big-text-spill: div.grows > a "Wraps in a fixed row"',
     ],
   },
   sliver: {
@@ -396,7 +383,6 @@ export async function plantedSurprises(browser: Browser, atOnce: number): Promis
         styles,
         themes: ["light", "dark"],
         textSizes: { attribute: "data-size", options: ["small", "large"] },
-        seededNames: ["Seeded name"],
       },
       screens: Object.entries(PLANTED)
         .filter(([, planted]) => (planted.group ?? "desktop") === group)

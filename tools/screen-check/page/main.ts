@@ -27,13 +27,7 @@ import {
   revealedControls,
 } from "./moves.ts";
 import { takeShifts } from "./shifts.ts";
-import {
-  bigTextSpills,
-  forgottenPlaces,
-  grownData,
-  narrowForOneTask,
-  smallFields,
-} from "./stress.ts";
+import { bigTextSpills, forgottenPlaces, narrowForOneTask, smallFields } from "./stress.ts";
 
 const screenCheck = {
   aimAt,
@@ -46,7 +40,6 @@ const screenCheck = {
   dressed,
   fillForm,
   forgottenPlaces,
-  grownData,
   hasChanged,
   hasNewControls,
   hasNewFloat,

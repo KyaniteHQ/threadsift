@@ -36,6 +36,15 @@ const HIDDEN_AS: ReadonlyArray<readonly [property: RegExp, hidden: RegExp]> = [
   [/^scale$/u, /^0$/u],
   [/^transform$/u, /scale\(\s*0\s*\)/u],
 ];
+const CSS_ESCAPE = /\\(?<code>[\da-f]{1,6})\s?/giu;
+const LITERAL_CONTENT = /^(?:"[^"]*"|'[^']*')$/u;
+const WORD_CHARACTER = /[\p{L}\p{N}]/u;
+const KEEPS_ITS_ROOM = /^(?:visibility|opacity)$/u;
+const TAKEN_OUT = /^(?:absolute|fixed)\b/u;
+const SIBLING_HOVERED = /:has\([^()]*:hover\b/u;
+const UNHOVERED = /:not\(\s*:hover\s*\)/u;
+const STATES =
+  /:(?:is|not|where|has)\((?:[^()]|\([^()]*\))*\)|:(?:hover|focus-visible|focus-within|focus|active)\b/gu;
 const OPENED =
   /\.(?:active|expanded|on|open|shown)\b|:checked|\[(?:aria-(?:expanded|pressed|selected|checked)|data-(?:state|selected|active|open|expanded))(?:="(?!false)[^"\]]*")?\]/u;
 const NO_CONTENT = /^(?:none|normal|""|'')$/u;
@@ -542,6 +551,53 @@ function takesTurnsWithFocus(
   );
 }
 
+const bareSubject = (selector: string) => subjectOf(selector).replaceAll(STATES, "");
+
+function yieldsToHoveredSibling(
+  rule: SheetRule,
+  selector: string,
+  { name }: Declaration,
+  rules: ReadonlyArray<SheetRule>,
+): boolean {
+  return rules
+    .slice(rules.indexOf(rule) + 1)
+    .some(
+      (other) =>
+        other.conditions.every((condition) => rule.conditions.includes(condition)) &&
+        other.declarations.some((hiding) => isHiddenBy(hiding, name, rules)) &&
+        other.selectors.some(
+          (partner) =>
+            SIBLING_HOVERED.test(withoutNegations(partner)) &&
+            UNHOVERED.test(subjectOf(partner)) &&
+            bareSubject(partner) === bareSubject(selector),
+        ),
+    );
+}
+
+const isWordless = (content: string) =>
+  LITERAL_CONTENT.test(content) &&
+  !WORD_CHARACTER.test(
+    content.replaceAll(CSS_ESCAPE, (_, code: string) =>
+      String.fromCodePoint(Number.parseInt(code, 16)),
+    ),
+  );
+
+function isMarkInItsOwnRoom(
+  selector: string,
+  { name }: Declaration,
+  atRest: ReadonlyArray<SheetRule>,
+): boolean {
+  const contents = declaredAs(atRest, "content");
+
+  return (
+    PSEUDO_ELEMENT.test(selector) &&
+    KEEPS_ITS_ROOM.test(name) &&
+    contents.length > 0 &&
+    contents.every((content) => isWordless(content)) &&
+    !declaredAs(atRest, "position").some((position) => TAKEN_OUT.test(position))
+  );
+}
+
 function shownOnHover(
   rule: SheetRule,
   selector: string,
@@ -557,7 +613,9 @@ function shownOnHover(
 
   if (
     opensByState(selector, declaration, rules) ||
-    takesTurnsWithFocus(selector, declaration, rules)
+    takesTurnsWithFocus(selector, declaration, rules) ||
+    yieldsToHoveredSibling(rule, selector, declaration, rules) ||
+    isMarkInItsOwnRoom(selector, declaration, atRest)
   ) {
     return false;
   }

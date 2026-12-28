@@ -58,8 +58,6 @@ const DIGEST = {
   keyPoints: [LONG_WORD, "A plain point."],
 };
 
-export const HARD_NAMES: ReadonlyArray<string> = [DIGEST.topic, ...DIGEST.tags];
-
 const HARD_ITEMS: ReadonlyArray<SeedItem> = [
   {
     key: "hard-page",
