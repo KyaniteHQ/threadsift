@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 
-import { it } from "vitest";
+import { it, onTestFinished, vi } from "vitest";
+import { z } from "zod";
 
 import { parseLink } from "../src/core/contract/links.ts";
+import { Instance } from "./instance.ts";
+import { outsideServer } from "./outside-server.ts";
 
 const PAGE = "https://example.com/guide?page=2";
 
@@ -43,3 +46,35 @@ it("gives every way to write the address of one thing one saved address, which r
     saved,
   );
 });
+
+it.each(["https://bit.ly/3AbCdE", "https://www.reddit.com/r/science/s/AbCdEfGhIj"])(
+  "saves no Item under %s, sent alone or with a page",
+  async (shortLink) => {
+    const site = await outsideServer((url) =>
+      url === shortLink
+        ? new Response(null, { status: 301, headers: { location: REDDIT_POST } })
+        : new Response("gone", { status: 404 }),
+    );
+
+    onTestFinished(() => site.stop());
+
+    const instance = await Instance.start();
+
+    onTestFinished(() => instance.close());
+    await instance.setUp();
+    vi.spyOn(instance.core.network, "get").mockImplementation(site.network.get);
+
+    const page = { title: "A page", markdown: "Text that somebody read in a tab.\n\n".repeat(20) };
+    const paged = await instance.send("POST", "/api/items", { url: shortLink, page });
+
+    assert.equal(paged.status, 400);
+    assert.ok((await instance.send("POST", "/api/items", { url: shortLink })).status < 300);
+    assert.deepEqual(
+      instance.database.rows(
+        z.object({ address: z.string() }),
+        "select normalized_url as address from items",
+      ),
+      [{ address: REDDIT_POST }],
+    );
+  },
+);
