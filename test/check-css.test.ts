@@ -82,6 +82,10 @@ const REFUSED = [
   ],
   [".tip { opacity: var(--shown, 0) }\n.row:hover .tip { --shown: 1 }", "a pointer alone"],
   ['.hint:hover::after { content: "More" }', "a pointer alone"],
+  [
+    '.key::before { content: "Save"; display: none }\n.key:is(:hover, :has(:focus-visible))::before { display: block }',
+    "a pointer alone",
+  ],
 ] as const;
 
 it.each(REFUSED)("refuses %s", (text, message) => {
@@ -116,6 +120,7 @@ const ACCEPTED = [
   ".tip { opacity: 0 }\n.row:hover .tip { opacity: 0 }",
   ".tip { display: none }\n.row[data-open] .tip { display: block }\n.row:hover .tip { color: red }",
   '.row::after { content: "x" }\n.row:hover::after { content: "y" }',
+  '.grip::after { content: ""; opacity: 0 }\n.grip:is(:hover, :focus-visible)::after { opacity: 1 }',
 ];
 
 it.each(ACCEPTED)("accepts %s", (text) => {

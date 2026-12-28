@@ -32,6 +32,7 @@ const HIDDEN_AS: ReadonlyArray<readonly [property: RegExp, hidden: RegExp]> = [
   [/^transform$/u, /scale\(\s*0\s*\)/u],
 ];
 const NO_CONTENT = /^(?:none|normal|""|'')$/u;
+const EMPTY_CONTENT = /^(?:""|'')$/u;
 const OFF_WAYS = [
   { off: /:disabled/u, guard: /:(?:disabled|enabled)\b/u },
   { off: /\[aria-disabled/u, guard: /\[aria-disabled/u },
@@ -436,6 +437,13 @@ function shownOnHover(
       !NO_CONTENT.test(value) &&
       !atRest.some((other) => valueOf(other, "content") !== undefined)
     );
+  }
+
+  if (
+    /::?(?:before|after)\b/u.test(selector) &&
+    atRest.some((other) => EMPTY_CONTENT.test(valueOf(other, "content") ?? ""))
+  ) {
+    return false;
   }
 
   return atRest.some((other) =>
