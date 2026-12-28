@@ -23,7 +23,7 @@ import {
   searchParts,
   topics,
 } from "../../../core/schema/schema.ts";
-import { facetCounts, facetQueries, itemConditions, searchSnapshot } from "./item-filters.ts";
+import { facetCounts, facetQueries, itemConditions } from "./item-filters.ts";
 import type { ItemFilters, ItemScope } from "./item-filters.ts";
 import { IMAGE_VIEW_COLUMNS } from "./media-reads.ts";
 import { partMatching } from "./search.ts";
@@ -192,15 +192,12 @@ export async function highlightsPage(
   cursor: PageCursor | null,
 ): Promise<HighlightsRead> {
   const scope = { ...filters, match: undefined, ...entryMatches(filters.terms) };
-  const searching = filters.terms.length > 0;
 
   if (cursor !== null) {
-    const [rows] = await searchSnapshot(db, searching, [pageQuery(db, scope, cursor)]);
-
-    return { ...pageOf(rows), counts: null };
+    return { ...pageOf(await pageQuery(db, scope, cursor)), counts: null };
   }
 
-  const [rows, [highlightTotal], [noteTotal], ...counted] = await searchSnapshot(db, searching, [
+  const [rows, [highlightTotal], [noteTotal], ...counted] = await db.batch([
     pageQuery(db, scope, null),
     ...entryTotals(db),
     ...facetQueries(db, { ...scope, match: holdsEntry(db, scope) }, (itemId) =>

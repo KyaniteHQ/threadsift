@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 
-import { deletedUndigestedTasks, supersededTasks } from "../ai-tasks/ai-task-lifecycle.ts";
+import { deletedTasks, supersededTasks } from "../ai-tasks/ai-task-lifecycle.ts";
 import { readsItem } from "../ai-tasks/ai-task-state.ts";
 import { sentTextCleared } from "../ai-tasks/ai-task-text.ts";
 import { wokenBotReaders, wokenBotWaits } from "../jobs/job-waiting.ts";
@@ -22,7 +22,7 @@ export function digestWithdrawn(db: Database, itemId: number) {
     db.delete(digests).where(eq(digests.itemId, itemId)),
     suppliedDropped(db, eq(items.id, itemId)),
     markerCleared(db, itemId),
-    deletedUndigestedTasks(db, eq(aiTasks.itemId, itemId)),
+    deletedTasks(db, eq(aiTasks.itemId, itemId)),
     ...sentTextCleared(db, itemId),
   ]);
 }

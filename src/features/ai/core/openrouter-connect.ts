@@ -68,7 +68,6 @@ async function sealedAttempt(
     model,
     expectedRevision: revision,
     publicOrigin: origin,
-    createdAt: DATABASE_NOW,
     expiresAt: sql<number>`${DATABASE_NOW} + ${CONNECT_LIFETIME_MS}`,
   };
 
@@ -117,20 +116,12 @@ export async function startOpenRouterConnect(
     [ports.db.insert(openrouterConnectTransactions).values(row)],
   );
 
-  if (!inserted) return { kind: "stale" };
-
-  const [stored] = await ports.db
-    .select({ expiresAt: openrouterConnectTransactions.expiresAt })
-    .from(openrouterConnectTransactions)
-    .where(eq(openrouterConnectTransactions.stateDigest, row.stateDigest));
-
-  return stored === undefined
-    ? { kind: "stale" }
-    : {
+  return inserted
+    ? {
         kind: "started",
         authorizationUrl: authorizationUrl(ready.origin, state, base64url(crypto.sha256(verifier))),
-        expiresAt: stored.expiresAt,
-      };
+      }
+    : { kind: "stale" };
 }
 
 export function sweepConnectTransactions(db: Database) {

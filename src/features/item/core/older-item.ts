@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, isNull, lt, ne, not, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, isNull, lt, ne, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import type { OlderSwapRequest, ShelfItem } from "../../../core/contract/shelf-contract.ts";
@@ -15,7 +15,7 @@ import {
 import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/library-identity.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
-import { IS_READ, databaseIdentity, items } from "../../../core/schema/schema.ts";
+import { databaseIdentity, items } from "../../../core/schema/schema.ts";
 import { HOLDS_CONTENT } from "./holds-content.ts";
 import { ORDER } from "./item-selection.ts";
 import { shelfItemOf, shelfItems } from "./shelf-item.ts";
@@ -48,7 +48,7 @@ export function isPick(db: Database, day: number) {
 }
 
 function eligible(day: number) {
-  return and(lt(items.savedAt, day), HOLDS_CONTENT, not(IS_READ));
+  return and(lt(items.savedAt, day), HOLDS_CONTENT, eq(items.readToEnd, false));
 }
 
 function notShownTheDayBefore(db: Database, day: number) {

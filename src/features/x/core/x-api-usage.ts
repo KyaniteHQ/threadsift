@@ -6,7 +6,7 @@ import { loggable, report } from "../../../core/kernel/failure-log.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { meteredUsageRead } from "./x-api-metered.ts";
 import type { ReadPorts } from "./x-api-send.ts";
-import { recordXPosts, spentOn, utcDayOf } from "./x-api-spend.ts";
+import { spentOn, utcDayOf } from "./x-api-spend.ts";
 import { loadXApi, tokenSaved } from "./x-api-token.ts";
 
 const USAGE_TASK = "x-api-usage";
@@ -65,6 +65,4 @@ export async function readXApiUsage(ports: Readonly<ReadPorts>, now: number): Pr
     countedUsers: counted.users,
     xPosts,
   });
-
-  if (xPosts !== null) await recordXPosts(ports.db, yesterday, xPosts);
 }

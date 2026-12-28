@@ -36,13 +36,11 @@ export const TokenBudgetSchema = z.discriminatedUnion("kind", [
     kind: z.literal("within"),
     limit: WholeCount,
     added: WholeCount,
-    left: WholeCount,
   }),
   z.object({
     kind: z.literal("spent"),
     limit: WholeCount,
     added: WholeCount,
-    until: z.number().int(),
   }),
 ]);
 

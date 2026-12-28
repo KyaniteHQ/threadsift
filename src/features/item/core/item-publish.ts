@@ -18,12 +18,11 @@ import type { ItemAt } from "./publish-sequence.ts";
 import type { ReplacedContent } from "./replaced-content.ts";
 import { fetchedRepository, repositoryWrites } from "./repositories.ts";
 import { settle } from "./settle.ts";
-import type { StoredConcluded } from "./store-media.ts";
 import { compared, comparedOf } from "./text-compared.ts";
 import { ownerOfItem, threadWrites } from "./thread-store.ts";
 
 export interface FetchedContent {
-  readonly concluded: StoredConcluded;
+  readonly concluded: Concluded;
   readonly columns: PlacedText["columns"];
   readonly images: ReadonlyArray<MediaRowValue>;
   readonly files: JobFiles;

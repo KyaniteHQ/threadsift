@@ -42,7 +42,7 @@ const usd = (micros: number) => (micros / MICROS_PER_USD).toFixed(3);
 const VIEW = [
   "The state of the X API Bearer token: `no-sealing-key` when the Instance has no usable sealing key, `none`, `saved`, or `unreadable` when the sealing key does not open the saved token.",
   "The spend limit for each Item on each UTC day and the one for each UTC day, in millionths of a US dollar.",
-  "What the counter holds for today (UTC): the counted micro-dollars, posts and users.",
+  "What the counter holds for today (UTC), in millionths of a US dollar.",
   `Posts and users count at X's prices of ${usd(X_API_POST_MICROS)} USD a post and ${usd(X_API_USER_MICROS)} USD a user.`,
   `Each Verify and daily usage read counts ${usd(X_API_USAGE_READ_MICROS)} USD, unless X refuses it with a 4xx.`,
   "The counter counts every post and user an answer returned, so it can be above X's bill, which normally counts a resource once a UTC day.",
@@ -92,7 +92,7 @@ const limitsRoute = createRoute({
     ...accessRefusals(OWNER),
     409: jsonBody(
       XApiLimitsConflictSchema,
-      "The stored limits changed since the supplied previous limits. Review the current limits before saving again.",
+      "The stored limits are not the ones in `previous`, or in the request itself. Review the current limits before saving again.",
     ),
     200: jsonBody(
       XApiSettingsViewSchema,

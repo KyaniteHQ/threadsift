@@ -1,10 +1,5 @@
-export interface OldCopy {
-  readonly holding: string | null;
-}
-
 interface HeldDraft {
   readonly text: string | null;
-  readonly old: OldCopy | null;
 }
 
 const held = new Map<string, HeldDraft>();

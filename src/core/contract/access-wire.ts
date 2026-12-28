@@ -7,7 +7,6 @@ import {
   SETUP_CODE_STATUSES,
 } from "./access-contract.ts";
 import {
-  DEFAULT_SCOPES,
   DailyBudgetSchema,
   ScopeListSchema,
   TokenBudgetSchema,
@@ -21,13 +20,12 @@ export const SessionStateSchema = z.discriminatedUnion("state", [
   LibrarySessionSchema.extend({ state: z.literal("demo") }),
   z.object({
     state: z.literal("signed-out"),
-    needsOwnerKey: z.boolean(),
     resetWay: z.enum(RESET_WAYS),
   }),
   LibrarySessionSchema.extend({
     state: z.literal("signed-in"),
     spentResetCodeIn: z.enum(CONFIG_HOMES).nullable(),
-    signIn: z.string().optional(),
+    signIn: z.string(),
   }),
 ]);
 
@@ -83,9 +81,7 @@ const TokenNameSchema = z.string().trim().min(1).max(TOKEN_NAME_MAX);
 
 export const CreateTokenRequestSchema = z.object({
   name: TokenNameSchema,
-  scopes: ScopeListSchema.min(1)
-    .readonly()
-    .default([...DEFAULT_SCOPES]),
+  scopes: ScopeListSchema.min(1).readonly(),
   dailyBudget: DailyBudgetSchema.optional(),
 });
 
@@ -98,10 +94,8 @@ export const ChangeBudgetRequestSchema = z.object({ dailyBudget: DailyBudgetSche
 const TokenFields = {
   id: z.number().int(),
   name: z.string(),
-  createdAt: z.number().int(),
   lastUsedAt: z.number().int().nullable(),
   budget: TokenBudgetSchema,
-  botInstall: z.boolean(),
 };
 
 const TokenSchema = z.object({ ...TokenFields, scopes: TokenScopesSchema });

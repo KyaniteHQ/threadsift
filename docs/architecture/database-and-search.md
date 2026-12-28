@@ -35,6 +35,8 @@ In a D1 batch, give repeated column names an alias (`.as()`), or D1 silently col
 - A rebuild of a table with AUTOINCREMENT carries over its mark in `sqlite_sequence`, or deleted ids are given out again.
 - A rebuild also drops the triggers of the table, so create them again.
 - SQLite's `length()` and `GLOB` stop at a NUL, so a migration that checks stored text measures a copy with the NULs replaced.
+- drizzle-kit ends a CHECK at its first `;` in the SQL it writes. Take the whole expression from the snapshot.
+- Give a column a DEFAULT only when an insert leaves it out. Otherwise the database accepts a row that forgot the value.
 
 ## Deploying beside the previous release
 
@@ -45,7 +47,7 @@ On Cloudflare the previous Worker serves the migrated database until the new one
 - An Item matches when every typed word starts a word of one part. A term of one code point matches a whole token only, because a one-letter prefix scans much of the index.
 - `i`, `I`, `ı` and `İ` count as one letter, so `kiz` finds `kız` on purpose. `ß` and `ss`, ligatures, fullwidth letters, and `ё` and `е` stay different letters. This is the owner's rule.
 - The folding runs in JavaScript, so the write that changes a text also writes its search part, body and folded copy, in the same batch.
-- While any part is pending, `q` answers 503 `search-indexing` and the Related Items job waits. Read that flag and the matches in one batch.
+- `node:sqlite` binds a JavaScript number as REAL, and FTS5 then ignores `rowid = ?` next to MATCH. Write `rowid = cast(? as integer)`.
 
 ## Identity
 

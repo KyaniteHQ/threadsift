@@ -6,7 +6,6 @@ import { z } from "zod";
 
 const BrowserInstanceSchema = z.object({
   base: z.string(),
-  database: z.string().min(1),
   cookie: z.object({ name: z.string(), value: z.string() }),
 });
 export type BrowserInstance = z.infer<typeof BrowserInstanceSchema>;
@@ -14,7 +13,7 @@ export type BrowserInstance = z.infer<typeof BrowserInstanceSchema>;
 const InfoSchema = z.union([
   BrowserInstanceSchema.extend({
     ids: z.record(z.string(), z.number()),
-    empty: BrowserInstanceSchema.optional(),
+    empty: BrowserInstanceSchema,
   }),
   z.object({ base: z.string(), code: z.string() }),
 ]);

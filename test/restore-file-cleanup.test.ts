@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, it } from "vitest";
 
 import { cleanFiles } from "../src/core/compose/file-cleanup.ts";
 import { Instance } from "./instance.ts";
-import { holdLibrary } from "./restore-fixtures.ts";
+import { holdLibrary, stagedRestore } from "./restore-fixtures.ts";
 
 describe("the file cleanup keeps the reserved files of a Restore that holds the library", () => {
   let instance: Instance;
@@ -22,13 +22,11 @@ describe("the file cleanup keeps the reserved files of a Restore that holds the 
 
   const reserved = () => instance.database.rowCount("item_file_objects");
   const cancelled = () => {
-    instance.database.exec("update restores set state = 'cancelled', finished_at = 2 where id = 1");
+    instance.database.exec("update restores set state = 'cancelled' where id = 1");
   };
 
-  const runningAgain = () => {
-    instance.database.exec(
-      "update restores set state = 'running', finished_at = null where id = 1",
-    );
+  const heldByAnother = () => {
+    stagedRestore(instance.database, { id: 2 });
   };
 
   async function deletesOfCleanup(onDelete = () => {}): Promise<number> {
@@ -62,7 +60,7 @@ describe("the file cleanup keeps the reserved files of a Restore that holds the 
   it("keeps the reservation when a Restore takes the library during the cleanup", async () => {
     cancelled();
 
-    assert.equal(await deletesOfCleanup(runningAgain), 1);
+    assert.equal(await deletesOfCleanup(heldByAnother), 1);
     assert.equal(reserved(), 1);
   });
 });

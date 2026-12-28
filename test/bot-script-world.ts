@@ -61,6 +61,7 @@ export class ScriptWorld {
 
     const { value } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
       name: "bot-script",
+      scopes: ["read", "add"],
     });
 
     const real = await listening((request) => instance.fetch(request));

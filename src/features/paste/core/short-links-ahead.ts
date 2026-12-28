@@ -1,9 +1,4 @@
-import {
-  isRefusedLink,
-  aliasAnswers,
-  needsResolving,
-  parseLink,
-} from "../../../core/contract/links.ts";
+import { isRefusedLink, needsResolving, parseLink } from "../../../core/contract/links.ts";
 import { FETCH_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { startedAhead } from "../../../core/kernel/in-order.ts";
@@ -44,13 +39,11 @@ async function unansweredLinks(
   if (short.size < 2) return [];
 
   const rows = await db
-    .select({ key: itemAliases.normalizedUrl, address: itemAliases.address })
+    .select({ key: itemAliases.normalizedUrl })
     .from(itemAliases)
     .where(among(itemAliases.normalizedUrl, [...short.keys()]));
 
-  for (const { key, address } of rows) {
-    if (aliasAnswers(address)) short.delete(key);
-  }
+  for (const { key } of rows) short.delete(key);
 
   return [...short.values()];
 }

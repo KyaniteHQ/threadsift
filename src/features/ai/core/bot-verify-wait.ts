@@ -96,12 +96,12 @@ function refusalOf(task: Readonly<AiTaskRow>): BotVerdict {
   return reason === "timeout" ? timeoutOf(task) : refusedAi(reason, task.status);
 }
 
-function answeredDigest(task: Readonly<Pick<AiTaskRow, "id" | "result">>): BotVerdict {
+function answeredDigest(task: Readonly<Pick<AiTaskRow, "result">>): BotVerdict {
   const parsed = parsedJson(ModelDigestSchema, task.result ?? "");
 
   return parsed === null
     ? refusedAi("no-json")
-    : { kind: "done", digest: { ...parsed, keptComments: [] }, taskId: task.id };
+    : { kind: "done", digest: { ...parsed, keptComments: [] } };
 }
 
 async function timedOut(db: Database, taskId: number): Promise<boolean> {

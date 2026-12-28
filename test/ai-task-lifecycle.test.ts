@@ -70,9 +70,9 @@ async function stage(name: Stage, staging: Staging = {}): Promise<AiTaskRow> {
     context: "context",
     inputRevision: 1,
     executor: BOT,
-    attempts: 1,
     deadline: NOW - 1,
     jobId: 7,
+    purpose: "work",
     ...staging,
     ...STAGES[name],
   });

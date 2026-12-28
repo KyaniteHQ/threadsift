@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { givenUpTasks, supersededTasks } from "../ai-tasks/ai-task-lifecycle.ts";
@@ -44,19 +44,17 @@ interface MatchingJobs {
   readonly kind: JobKind;
   readonly itemIds?: number | Readonly<SQLWrapper>;
   readonly topicId?: number;
-  readonly calledOnce?: true;
   readonly when?: Readonly<SQLWrapper>;
 }
 
 export function closeMatchingJobs(
   db: Database,
-  { kind, itemIds, topicId, calledOnce, when }: Readonly<MatchingJobs>,
+  { kind, itemIds, topicId, when }: Readonly<MatchingJobs>,
 ) {
   const which = and(
     eq(jobs.kind, kind),
     itemIds === undefined ? undefined : sql`${jobs.itemId} in (${itemIds})`,
     topicId === undefined ? undefined : eq(jobs.topicId, topicId),
-    calledOnce && isNotNull(jobs.singleCall),
     when && sql`(${when})`,
   );
 

@@ -179,7 +179,6 @@ export type ModelListRequest = z.infer<typeof ModelListRequestSchema>;
 export const VerifyResultSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("done"),
-    taskId: z.number().int(),
     digest: DigestSchema,
     answeredBy: z
       .array(z.string())

@@ -84,8 +84,6 @@ const QUERIES = /\.(?:select|selectDistinct|where|values|set)$/u;
 
 const EVERY_NAME = "*";
 
-const TABLE_MAKERS = /^(?:sqliteTable|declinedPairs)$/u;
-
 const OPERATIONS: ReadonlySet<string> = new Set(["insert", "update", "delete"]);
 
 const RAW_WRITE =
@@ -128,7 +126,7 @@ function isTable(node: Node): node is ESTree.CallExpression {
   return (
     node.type === "CallExpression" &&
     node.callee.type === "Identifier" &&
-    TABLE_MAKERS.test(node.callee.name)
+    node.callee.name === "sqliteTable"
   );
 }
 

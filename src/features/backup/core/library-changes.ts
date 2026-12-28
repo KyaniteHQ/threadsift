@@ -6,7 +6,7 @@ import { fileReferenceOf } from "../../../core/contract/file-references.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { JOB_DONE } from "../../../core/schema/job-tables.ts";
 import { exportRuns, libraryChanges } from "../../../core/schema/schema.ts";
-import { BACKUP_TABLES, CARRIED_TABLES, backupTable } from "./backup-tables.ts";
+import { BACKUP_TABLES, backupTable } from "./backup-tables.ts";
 import { SCHEMA_TABLES } from "./schema-tables.ts";
 
 export const FILE_CHANGES = "files";
@@ -87,14 +87,6 @@ export interface ChangeSource {
 
 const ITEM_TOUCH: Logged = { subject: ITEMS, columns: [ITEM_COLUMN], addedOnly: false };
 
-function carriedBy(carrier: string): ReadonlyArray<Logged> {
-  return CARRIED_TABLES.filter(({ parent }) => parent === carrier).map(({ table, column }) => ({
-    subject: table,
-    columns: [column],
-    addedOnly: false,
-  }));
-}
-
 function exportedSource(table: string): ChangeSource {
   const file = fileReferenceOf(table);
   const row: Logged = { subject: table, columns: rowKeyColumns(table), addedOnly: false };
@@ -105,7 +97,6 @@ function exportedSource(table: string): ChangeSource {
       row,
       ...(backupTable(table).orderedPerItem === true ? [{ ...row, sharing: ITEM_COLUMN }] : []),
       ...(backupTable(table).scope === "per-item" && !namesItemFirst(table) ? [ITEM_TOUCH] : []),
-      ...carriedBy(table),
       ...(file === null ? [] : [{ subject: FILE_CHANGES, columns: [file.key], addedOnly: true }]),
     ],
   };

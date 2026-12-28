@@ -1,6 +1,6 @@
 import type { BudgetSpent } from "../../../core/contract/agent-token-contract.ts";
 import type { BatchLink } from "../../../core/contract/batch-wire.ts";
-import type { ImportCursor, ImportWrite } from "../../../core/contract/import-contract.ts";
+import type { ImportWrite, StoredCursor } from "../../../core/contract/import-contract.ts";
 import { isRefusedLink, needsResolving, parseLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
 import { PAGE_SIZE } from "../../../core/contract/paging.ts";
@@ -23,7 +23,7 @@ import { saveItem } from "./save-link.ts";
 import { resolvedAhead } from "./short-links-ahead.ts";
 import type { Resolve } from "./short-links-ahead.ts";
 
-export type BatchEntry = RunEntry | { readonly outcome: "refused"; readonly url: string };
+type BatchEntry = RunEntry | { readonly outcome: "refused" };
 
 interface Entries {
   readonly kind: "done";
@@ -31,11 +31,11 @@ interface Entries {
 }
 
 interface BatchDone extends Entries {
-  readonly import: ImportCursor | null;
+  readonly import: StoredCursor | null;
 }
 
 export interface CutShort extends BudgetSpent {
-  readonly entries: ReadonlyArray<BatchEntry>;
+  readonly cutShort: true;
 }
 
 function prefixWhile<Value, Kept extends Value>(
@@ -74,7 +74,7 @@ async function pasteOne(
   if (saved.kind === "restoring") return saved;
 
   return saved.kind === "refused"
-    ? { outcome: "refused", url }
+    ? { outcome: "refused" }
     : { outcome: saved.created ? "added" : "known", item: saved.item };
 }
 
@@ -203,7 +203,7 @@ async function pasteEach(
     const entry = await savedEntry(ports, link, caller, resolve);
 
     if (!("kind" in entry)) entries.push(entry);
-    else if (entry.kind === "budget-spent") return { ...entry, entries };
+    else if (entry.kind === "budget-spent") return { ...entry, cutShort: true };
     else return entry;
   }
 

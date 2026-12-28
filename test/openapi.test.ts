@@ -176,7 +176,6 @@ describe("the served OpenAPI document", () => {
   it("refuses a signed-out caller on every route but the public ones, and a token of every scope on every owner route", async () => {
     const publicRoutes = new Set([
       "GET /api/session",
-      "POST /api/setup/code",
       "POST /api/setup",
       "POST /api/login",
       "POST /api/owner-key/activate",

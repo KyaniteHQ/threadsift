@@ -3,18 +3,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
 import { FILE_ROUTE, itemFileKey } from "../src/core/contract/file-keys.ts";
-import {
-  ITEM_NOTE_FORMAT,
-  itemNote,
-  noteFileName,
-} from "../src/features/item-note/core/item-note.ts";
+import { itemNote, noteFileName } from "../src/features/item-note/core/item-note.ts";
 
 const IMAGE = itemFileKey(7, "img-1-0-0.png");
 const OMITTED = itemFileKey(8, "img-1-0-0.png");
 
-const LAYOUTS: Readonly<Record<number, Readonly<{ full: string; sparse: string }>>> = {
-  2: {
-    full: `---
+const LAYOUT = {
+  full: `---
 id: 7
 aliases: ["A *plain* title"]
 source: "reddit"
@@ -65,7 +60,7 @@ The post.
 >
 > > *Not shown: The digest didn’t keep this comment.*
 `,
-    sparse: `---
+  sparse: `---
 id: 8
 source: "x"
 url: "https://x.com/i/status/1"
@@ -99,11 +94,10 @@ Topic: [[Threadsift/topics/topic-1|Storage]]
 
 > *Not shown: Further replies weren’t saved.*
 `,
-  },
 };
 
 describe("the layout of an Item note", () => {
-  it("changes only together with ITEM_NOTE_FORMAT, which has the Vault write its notes again", () => {
+  it("holds every part of a full Item and leaves out the parts that a sparse one lacks", () => {
     const full = itemNote(
       {
         id: 7,
@@ -137,7 +131,6 @@ describe("the layout of an Item note", () => {
             byAuthor: false,
             body: "A reply.",
             postedAt: null,
-            points: 5,
           },
           { kind: "stub", id: "b", parentId: "a", depth: 1, reason: "not-kept" },
         ],
@@ -174,7 +167,6 @@ describe("the layout of an Item note", () => {
             byAuthor: false,
             body: "See [[Index]].\n\nThe end.",
             postedAt: null,
-            likes: null,
           },
           { kind: "more", id: "b", parentId: null, depth: 0 },
         ],
@@ -182,11 +174,7 @@ describe("the layout of an Item note", () => {
       { links: ["Topic: [[Threadsift/topics/topic-1|Storage]]", ""], omittedImages: [OMITTED] },
     );
 
-    assert.deepEqual(
-      { full, sparse },
-      LAYOUTS[ITEM_NOTE_FORMAT],
-      "raise ITEM_NOTE_FORMAT and add its layouts here",
-    );
+    assert.deepEqual({ full, sparse }, LAYOUT);
   });
 });
 

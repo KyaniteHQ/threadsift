@@ -1,3 +1,4 @@
+import { CopyPhaseSchema } from "../../../core/contract/restore-contract.ts";
 import type { JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { checkUnit, verifiedRelease } from "./restore-check-unit.ts";
@@ -9,7 +10,6 @@ import { tablesUnit } from "./restore-records.ts";
 import { searchUnit } from "./restore-search.ts";
 import { finishedSingletons } from "./restore-singletons.ts";
 import type { Release } from "./restore-source.ts";
-import { copyPhase } from "./restore-state.ts";
 import { undoUnit } from "./restore-undo.ts";
 
 async function afterRelease(
@@ -30,7 +30,7 @@ export function phaseUnit(
 ): Promise<JobOutcome> {
   const { fence } = input;
   const { source } = input.zip;
-  const phase = run.phase === "undoing" ? "undoing" : copyPhase(run.phase);
+  const phase = run.phase === "undoing" ? "undoing" : CopyPhaseSchema.parse(run.phase);
 
   switch (phase) {
     case "check":

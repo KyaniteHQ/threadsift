@@ -7,15 +7,10 @@ import {
 } from "../../../core/contract/x-images.ts";
 import type { ClaimedIntakeJob, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { offsetAfter, scanMarkdown } from "../../../core/kernel/markdown-images.ts";
-import { PageReadTimeout } from "../../../core/kernel/page-read-timeout.ts";
 import type { Concluded, Content } from "../../source/core/details.ts";
 import { prepareMedia } from "./article-images.ts";
 import type { ImageRules, MediaPlan } from "./article-images.ts";
 import { savedImagesOf } from "./media-writes.ts";
-
-const COUNT_DEADLINE_MS = 30_000;
-
-const UNCOUNTED = 0;
 
 const X_ORIGIN = "https://x.com/";
 
@@ -26,16 +21,10 @@ const X_PHOTO_RULES: ImageRules = {
   unsaved: PHOTO_NOT_SAVED,
 };
 
-type StoredContent =
-  | Exclude<Content, { kind: "article" }>
-  | (Extract<Content, { kind: "article" }> & { readonly articleWords: number });
-
-export type StoredConcluded = Concluded<StoredContent>;
-
 type MediaFiles = Pick<MediaPlan, "rows" | "written">;
 
 interface StoredMedia extends MediaFiles {
-  readonly fetched: StoredConcluded;
+  readonly fetched: Concluded;
 }
 
 type Found = Extract<Concluded, { status: "ok" }>;
@@ -48,7 +37,7 @@ function imageSink(ports: JobPorts, job: Readonly<ClaimedIntakeJob>) {
 
 function withContent(
   fetched: Readonly<Found>,
-  content: Readonly<StoredContent> | null,
+  content: Readonly<Content> | null,
   { rows, written }: Readonly<MediaFiles>,
 ): StoredMedia {
   return { fetched: { ...fetched, found: { ...fetched.found, content } }, rows, written };
@@ -85,7 +74,6 @@ async function storeThreadMedia(
     job.imagePrefix,
     {
       postText,
-      videos: [],
       images,
       pictures,
       url: X_ORIGIN,
@@ -105,16 +93,6 @@ async function storeThreadMedia(
     { ...content, thread: { ...thread, postText: plan.postText, posts } },
     plan,
   );
-}
-
-async function countedWords(pages: JobPorts["pages"], postText: string): Promise<number> {
-  try {
-    return await pages.words(postText, AbortSignal.timeout(COUNT_DEADLINE_MS));
-  } catch (error) {
-    if (error instanceof PageReadTimeout) return UNCOUNTED;
-
-    throw error;
-  }
 }
 
 export async function storeMedia(
@@ -140,13 +118,5 @@ export async function storeMedia(
     deadline,
   );
 
-  const { postText } = plan;
-
-  return withContent(
-    fetched,
-    content.kind === "article"
-      ? { ...content, postText, articleWords: await countedWords(ports.pages, postText) }
-      : { ...content, postText },
-    plan,
-  );
+  return withContent(fetched, { ...content, postText: plan.postText }, plan);
 }

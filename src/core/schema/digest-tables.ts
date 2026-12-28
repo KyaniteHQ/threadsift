@@ -8,7 +8,6 @@ import {
 } from "drizzle-orm/sqlite-core";
 
 import type { DigestId } from "../contract/digest-schema.ts";
-import { aiTasks } from "./ai-task-tables.ts";
 import { items } from "./item-tables.ts";
 import { jsonArray } from "./schema-checks.ts";
 
@@ -23,9 +22,6 @@ export const digests = sqliteTable(
     summary: text("summary").notNull(),
     keyPoints: text("key_points", { mode: "json" }).$type<ReadonlyArray<string>>().notNull(),
     commentsRead: integer("comments_read"),
-    taskId: integer("task_id").references(() => aiTasks.id),
-    provider: text("provider"),
-    model: text("model"),
     generation: integer("generation").notNull(),
     createdAt: integer("created_at").notNull(),
   },

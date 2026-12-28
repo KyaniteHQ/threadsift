@@ -19,6 +19,5 @@ export function fetchJob(instance: Instance, itemId: number, address: string): C
     nextAttemptAt: 0,
     claimExpires: null,
     waitReason: null,
-    singleCall: null,
   };
 }

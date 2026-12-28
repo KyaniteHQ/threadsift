@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
-import { deletedUndigestedTasks } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
+import { deletedTasks } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
 import { endedExport } from "../../../core/export-runs/export-state.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -15,7 +15,7 @@ import { listsTooManyEntries, partSource } from "./restore-source.ts";
 
 export function clearedAtStart(db: Database, starting: Readonly<SQLWrapper>) {
   return [
-    deletedUndigestedTasks(db, starting),
+    deletedTasks(db, starting),
     vaultFileLogDropped(db, starting),
     endedExport(db, starting, "cancelled"),
     db.delete(restoreChanges).where(sql`${starting}`),

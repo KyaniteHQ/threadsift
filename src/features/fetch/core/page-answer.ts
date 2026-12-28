@@ -1,4 +1,3 @@
-import { articleWordCount } from "../../../core/contract/text-projection.ts";
 import type { ArticleReading } from "../../../core/kernel/article.ts";
 import type {
   PageAnswer,
@@ -7,7 +6,6 @@ import type {
 } from "../../../core/kernel/page-reader.ts";
 
 export function answerPage(request: Readonly<RequestsAnswering<string>>): Promise<string>;
-export function answerPage(request: Readonly<RequestsAnswering<number>>): Promise<number>;
 export function answerPage(
   request: Readonly<RequestsAnswering<ArticleReading>>,
 ): Promise<ArticleReading>;
@@ -23,8 +21,6 @@ export async function answerPage(request: Readonly<PageRequest>): Promise<PageAn
       return readArticle(request.html, request.url);
     case "page":
       return readSuppliedPage(request.page);
-    case "words":
-      return articleWordCount(request.markdown);
     default: {
       const exhaustive: never = request;
 

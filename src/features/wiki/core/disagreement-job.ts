@@ -49,7 +49,7 @@ function storedPairs(db: Database, sent: Sent, result: Readonly<DisagreementsRes
   const from = storedField("from");
   const into = storedField("into");
 
-  return insertedProposals(db, "items-disagree", Date.now(), {
+  return insertedProposals(db, "items-disagree", {
     reason: storedField("reason"),
     subjects: {
       fromItemId: from,
@@ -72,14 +72,13 @@ function checkedTopics(db: Database, sent: Sent): JobWrites {
           .select({
             topicId: storedField<number>("topic").as("topic_id"),
             members: storedField<string>("members").as("members"),
-            checkedAt: sql<number>`${Date.now()}`.as("checked_at"),
           })
           .from(sql`json_each(${readMembers(sent)}) as stored`)
           .where(sql`true`),
       )
       .onConflictDoUpdate({
         target: topicChecks.topicId,
-        set: { members: sql`excluded.members`, checkedAt: sql`excluded.checked_at` },
+        set: { members: sql`excluded.members` },
       }),
   ];
 }

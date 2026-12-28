@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { DigestFailureSchema } from "../../../core/contract/digest-failure.ts";
-import { ArticleWordsSchema, ReadingProgressSchema } from "../../../core/contract/item-wire.ts";
+import { ReadingProgressSchema } from "../../../core/contract/item-wire.ts";
 import {
   OPEN_WORK_FIELD,
   OpenOperationsSchema,
@@ -13,7 +13,6 @@ import { StatusIdSchema, XHandle, XNameSchema } from "../../../core/contract/x-w
 import { isStoredPage, takesPage } from "../../item/core/captured-page.ts";
 
 export const ITEM_CELLS = {
-  article_words: ArticleWordsSchema,
   digest_marker: DigestFailureSchema,
   reading_progress: ReadingProgressSchema,
   resurfaced_on: ResurfacedOnSchema,

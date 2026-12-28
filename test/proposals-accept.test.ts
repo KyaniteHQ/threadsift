@@ -12,7 +12,6 @@ import { headsOf, removeProposals } from "./proposal-seed.ts";
 
 const PinSchema = z.object({
   from_key: z.string(),
-  from_name: z.string(),
   into_tag_id: z.number(),
 });
 
@@ -30,6 +29,7 @@ describe("Accept merges a Tag into another and a Pin keeps it merged", () => {
     await paste(instance, "three", { title: "Three", tags: ["machine learning"] });
     ({ value: token } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
       name: "accept",
+      scopes: ["read", "add"],
     }));
   });
 
@@ -98,10 +98,9 @@ describe("Accept merges a Tag into another and a Pin keeps it merged", () => {
     assert.deepEqual(headsOf(instance), [[id, "accepted"]]);
     assert.equal(instance.database.count("select count(*) as n from merge_runs"), 0);
 
-    assert.deepEqual(
-      instance.database.rows(PinSchema, "select from_key, from_name, into_tag_id from pins"),
-      [{ from_key: "ml", from_name: "ml", into_tag_id: tagId(instance, "machine learning") }],
-    );
+    assert.deepEqual(instance.database.rows(PinSchema, "select from_key, into_tag_id from pins"), [
+      { from_key: "ml", into_tag_id: tagId(instance, "machine learning") },
+    ]);
   });
 
   it("links a caller-sent Digest that names the merged-away Tag in another spelling to the survivor", async () => {

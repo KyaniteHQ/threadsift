@@ -18,7 +18,7 @@ import { PageUnreadable } from "../../../core/kernel/page-unreadable.ts";
 import type { StoredThread } from "./stored-thread.ts";
 
 export interface PageText extends Readonly<
-  Pick<ArticleReading, "postText" | "postedAt" | "videos" | "images">
+  Pick<ArticleReading, "postText" | "postedAt" | "images">
 > {
   readonly url: string;
 }
@@ -85,7 +85,7 @@ function titleOnly(title: string, content: Content | null): Concluded {
 }
 
 function articleDetails(
-  { title, author, words, postText, postedAt, videos, images }: Readonly<ArticleReading>,
+  { title, author, words, postText, postedAt, images }: Readonly<ArticleReading>,
   url: string,
 ): Concluded {
   return titled(
@@ -95,22 +95,20 @@ function articleDetails(
       : {
           author,
           community: null,
-          content: { kind: "article", postText, postedAt, videos, images, url },
+          content: { kind: "article", postText, postedAt, images, url },
         },
   );
 }
 
 function redditPageDetails(
-  { title, author, words, postText, postedAt, videos, images }: Readonly<ArticleReading>,
+  { title, author, words, postText, postedAt, images }: Readonly<ArticleReading>,
   url: string,
 ): Concluded {
   return titled(title, {
     author,
     community: redditRefOf(url)?.community ?? null,
     content:
-      words < MIN_ARTICLE_WORDS
-        ? EMPTY_PAGE
-        : { kind: "page", postText, postedAt, videos, images, url },
+      words < MIN_ARTICLE_WORDS ? EMPTY_PAGE : { kind: "page", postText, postedAt, images, url },
   });
 }
 

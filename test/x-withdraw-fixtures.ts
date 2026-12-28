@@ -1,5 +1,7 @@
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 
+import type { Database } from "../src/core/kernel/database.ts";
 import type { Instance } from "./instance.ts";
 import { digestOf } from "./x-intake-bodies.ts";
 
@@ -7,8 +9,13 @@ export const WITHDRAWN_DIGEST = digestOf();
 
 const BYTES = new TextEncoder();
 
-export const HOLD_LIBRARY =
-  "insert into restores (id, state, phase, restored, bytes, parts, part_bytes, created_at, updated_at) values (1, 'running', 'tables', '{}', 1, 1, 1, 1, 1)";
+export const libraryHeld = (db: Database) =>
+  db.batch([
+    db.run(
+      sql`insert into restores (id, state, part_manifest, bytes, parts, created_at, updated_at) values (1, 'uploading', '{}', 1, 1, 1, 1)`,
+    ),
+    db.run(sql`update restores set state = 'running', phase = 'check' where id = 1`),
+  ]);
 
 export const RELEASE_LIBRARY = "delete from restores where id = 1";
 

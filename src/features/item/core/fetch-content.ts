@@ -12,16 +12,15 @@ import { replacedContent } from "./replaced-content.ts";
 import type { ReplacedContent } from "./replaced-content.ts";
 import { fetchedThread, postTextOf } from "./settle.ts";
 import { storeMedia } from "./store-media.ts";
-import type { StoredConcluded } from "./store-media.ts";
 
 const TEXT_KEPT = { kind: "unread" } as const;
 
 const TEXT_UNCHANGED: PlacedText = { columns: null, files: NO_FILES };
 
 function keepsHeldText(
-  { fetched }: Readonly<{ fetched: StoredConcluded }>,
+  { fetched }: Readonly<{ fetched: Concluded }>,
   replaced: Readonly<ReplacedContent> | undefined,
-): StoredConcluded | null {
+): Concluded | null {
   const [[item]] = replaced?.text ?? [[]];
 
   if (item?.held !== true || fetched.status !== "ok") return null;

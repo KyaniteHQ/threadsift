@@ -15,7 +15,6 @@ import {
   JOB_KINDS,
   JOB_STATES,
   JOB_SUBJECT,
-  SINGLE_CALLS,
   WAIT_REASONS,
   jobKindsAbout,
 } from "../contract/job-contract.ts";
@@ -27,8 +26,6 @@ import { restoreRuns } from "./restore-tables.ts";
 import { caseOf, listed, literal, subjectsForKind } from "./schema-checks.ts";
 
 export const JOB_DONE = "done" satisfies JobState;
-
-const RELATED_PICK = "related_pick" satisfies JobKind;
 
 const DIGEST = "digest" satisfies JobKind;
 
@@ -64,14 +61,13 @@ export const jobs = sqliteTable(
     restoreId: integer("restore_id").references(() => restoreRuns.id, { onDelete: "cascade" }),
     address: text("address"),
     state: text("state", { enum: JOB_STATES }).notNull(),
-    attempts: integer("attempts").notNull().default(0),
-    staleRequeues: integer("stale_requeues").notNull().default(0),
+    attempts: integer("attempts").notNull(),
+    staleRequeues: integer("stale_requeues").notNull(),
     attemptGeneration: integer("attempt_generation"),
     attemptSupplied: attemptSuppliedColumn("attempt_supplied"),
     nextAttemptAt: integer("next_attempt_at").notNull(),
     claimExpires: integer("claim_expires"),
     waitReason: text("wait_reason", { enum: WAIT_REASONS }),
-    singleCall: text("single_call", { enum: SINGLE_CALLS }),
   },
   (table) => [
     check(
@@ -94,10 +90,6 @@ export const jobs = sqliteTable(
     check(
       "jobs_address_check",
       sql`(${table.address} is not null) = (${table.kind} in (${listed(INTAKE_JOB_KINDS)}))`,
-    ),
-    check(
-      "jobs_single_call_check",
-      sql`${table.singleCall} is null or (${table.singleCall} in (${listed(SINGLE_CALLS)}) and ${table.kind} = ${literal(RELATED_PICK)})`,
     ),
     uniqueIndex("jobs_one_open_per_item_kind")
       .on(table.itemId, table.kind)

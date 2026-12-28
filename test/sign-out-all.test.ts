@@ -16,7 +16,7 @@ const { createElement } = await import("react");
 const { SignOutAllScreen } = await import("./screens-owner.ts");
 
 const typed = (item: number) =>
-  keepDraft(LIBRARY, item, { body: "A text the owner typed.", revision: 1 }, null);
+  keepDraft(LIBRARY, item, { body: "A text the owner typed.", revision: 1 });
 
 describe("Sign out of every browser", () => {
   const page = reactPage();

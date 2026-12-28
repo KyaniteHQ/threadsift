@@ -9,7 +9,7 @@ import { restoreGuard, whileOpen } from "../../../core/library-hold/restore-hold
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { partSelected, restoreCreated } from "./restore-lifecycle.ts";
 import { selectedParts } from "./restore-manifest.ts";
-import { libraryIsEmpty, restoreById, startedByOlderVersion } from "./restore-state.ts";
+import { libraryIsEmpty, restoreById } from "./restore-state.ts";
 
 const ONE_OPEN_RESTORE = /UNIQUE constraint failed: (?:index 'restores_one_open'|restores\.)/u;
 
@@ -53,7 +53,6 @@ export async function createRestore(
 type StoredPart =
   | { readonly kind: "stored" }
   | { readonly kind: "missing" }
-  | { readonly kind: "older-version" }
   | { readonly kind: "not-uploading" }
   | { readonly kind: "wrong-length" };
 
@@ -65,7 +64,6 @@ export async function storePart(
 
   if (run === null || part > run.parts) return { kind: "missing" };
 
-  if (startedByOlderVersion(run)) return { kind: "older-version" };
   if (run.state !== "uploading") return { kind: "not-uploading" };
 
   if (bytes.length !== partLength(run, part)) return { kind: "wrong-length" };

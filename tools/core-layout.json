@@ -50,15 +50,12 @@
     "mergeRuns": ["src/features/wiki/core/proposal-lifecycle.ts"],
     "tagMergeProposals": ["src/features/wiki/core/proposal-lifecycle.ts"],
     "topicMergeProposals": ["src/features/wiki/core/proposal-lifecycle.ts"],
-    "declinedTagPairs": ["src/features/wiki/core/"],
-    "declinedTopicPairs": ["src/features/wiki/core/"],
     "highlightLostProposals": ["src/features/wiki/core/proposal-lifecycle.ts"],
     "overviewGapProposals": ["src/features/wiki/core/proposal-lifecycle.ts"],
     "itemsDisagreeProposals": ["src/features/wiki/core/proposal-lifecycle.ts"],
     "jobs": [
       "src/core/jobs/job-close.ts",
       "src/core/jobs/job-rows.ts",
-      "src/core/jobs/job-single-call.ts",
       "src/core/jobs/job-waiting.ts",
       "src/core/jobs/job-engine.ts",
       "src/core/jobs/job-finish.ts"
@@ -93,12 +90,10 @@
   "tableReaders": {
     "sessions": ["ai"],
     "agentTokens": ["ai"],
-    "settings": ["kernel", "compose"],
+    "settings": ["kernel"],
     "aiTasks": ["jobs", "digest-state", "ai", "wiki", "digest"],
-    "grokBotSettings": ["kernel", "x", "compose"],
+    "grokBotSettings": ["kernel", "x"],
     "xSettings": ["ai"],
-    "openrouterConnectTransactions": ["compose"],
-    "threadsiftBot": ["access"],
     "items": [
       "kernel",
       "stored-files",
@@ -124,17 +119,7 @@
     "xPosts": ["x", "digest"],
     "digestXPosts": ["x"],
     "media": ["stored-files", "x", "backup"],
-    "digests": [
-      "kernel",
-      "ai-tasks",
-      "vault-queue",
-      "log",
-      "item",
-      "related",
-      "item-note",
-      "wiki",
-      "vault"
-    ],
+    "digests": ["kernel", "vault-queue", "log", "item", "related", "item-note", "wiki", "vault"],
     "suppliedDigests": ["digest", "backup"],
     "relatedItems": ["vault-queue", "item"],
     "topics": ["kernel", "jobs", "digest-state", "vault-queue", "log", "item", "related", "vault"],
@@ -150,11 +135,8 @@
     "restoreRuns": ["library-hold", "stored-files", "jobs"],
     "databaseIdentity": ["access", "item", "x", "backup"],
     "exportRuns": ["jobs", "backup"],
-    "githubSettings": ["compose"],
-    "redditAccount": ["compose"],
-    "vaultSettings": ["vault-queue", "compose"],
-    "mirrorNotes": ["vault"],
-    "xApiSettings": ["compose"]
+    "vaultSettings": ["vault-queue"],
+    "mirrorNotes": ["vault"]
   },
   "triggerWrites": {
     "ai_settings_revision": ["settings"],
@@ -178,11 +160,9 @@
       "tag_merge_proposals",
       "topic_merge_proposals"
     ],
-    "search_index": ["search_parts"],
     "search_words": ["search_parts"]
   },
   "unnamedTableWrites": [
-    "src/core/compose/sealed-reseal.ts",
     "src/features/backup/core/restore-rows.ts",
     "src/features/backup/core/restore-sequences.ts",
     "src/features/backup/core/restore-singletons.ts",
@@ -204,7 +184,6 @@
       "job-outcome.ts",
       "job-retry.ts",
       "job-rows.ts",
-      "job-single-call.ts",
       "job-spec.ts",
       "job-waiting.ts",
       "scheduled-run.ts"
@@ -276,7 +255,6 @@
       "pasted-item.ts",
       "post-text.ts",
       "revision-write.ts",
-      "search-index.ts",
       "search-rebuilt-after.ts",
       "search-tags.ts",
       "shelf-item.ts",

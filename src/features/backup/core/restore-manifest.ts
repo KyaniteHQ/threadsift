@@ -13,15 +13,13 @@ const Selection = z.record(
 );
 
 export function selectedParts(run: Upload): ReadonlyMap<number, string> {
-  const versions = run.partManifest === null ? null : Selection.parse(JSON.parse(run.partManifest));
+  const versions = Selection.parse(JSON.parse(run.partManifest));
   const parts = new Map<number, string>();
 
   for (let part = 1; part <= run.parts; part += 1) {
-    const version = versions?.[String(part)];
+    const version = versions[String(part)];
 
-    if (versions === null || version !== undefined) {
-      parts.set(part, restorePartKey(run.id, part, version));
-    }
+    if (version !== undefined) parts.set(part, restorePartKey(run.id, part, version));
   }
 
   return parts;

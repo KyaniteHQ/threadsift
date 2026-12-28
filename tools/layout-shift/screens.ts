@@ -2,7 +2,7 @@ import { STYLE } from "../../design/system/settings-table.ts";
 import type { Settings } from "../../design/system/settings-table.ts";
 import { choose, DEFAULTS } from "../../design/system/settings.ts";
 import { readInfo, sweepOutput } from "./info.ts";
-import type { BrowserInstance } from "./info.ts";
+import type { BrowserInstance, Info } from "./info.ts";
 import { changeLook, filterAndSearch, importRun, openAndClose, paste } from "./library-flows.ts";
 import { measureStyleApply } from "./look-apply.ts";
 import { modelRegionCase } from "./model-flows.ts";
@@ -135,7 +135,7 @@ const flows = (item: ItemPath): ReadonlyArray<Screen> => [
   screen("signed-out", "/", "sign-in refusals", signInRefusals),
 ];
 
-function seededScreens(ids: Readonly<Record<string, number>>): ReadonlyArray<Screen> {
+function seededScreens({ ids, empty }: Extract<Info, { ids: unknown }>): ReadonlyArray<Screen> {
   const item = (key: string) => {
     const id = ids[key];
 
@@ -144,21 +144,19 @@ function seededScreens(ids: Readonly<Record<string, number>>): ReadonlyArray<Scr
     return `/items/${String(id)}`;
   };
 
-  const empty = "empty" in info ? info.empty : undefined;
-  const returnVisit = empty
-    ? [
-        {
-          ...screen(
-            "signed-in",
-            empty.base,
-            "return to library after an Item arrives",
-            returnToLibrary,
-          ),
-          storageState: stateOf("signed-in", undefined, empty),
-        },
-      ]
-    : [];
-  return [...loads(item), ...flows(item), ...returnVisit];
+  return [
+    ...loads(item),
+    ...flows(item),
+    {
+      ...screen(
+        "signed-in",
+        empty.base,
+        "return to library after an Item arrives",
+        returnToLibrary,
+      ),
+      storageState: stateOf("signed-in", undefined, empty),
+    },
+  ];
 }
 
 function newInstanceWidth(): keyof typeof WIDTHS {
@@ -175,7 +173,7 @@ const width = newInstanceWidth();
 
 const screens =
   "ids" in info
-    ? seededScreens(info.ids)
+    ? seededScreens(info)
     : [screen("signed-out", "/", "set up a new Instance", setUp(info.code))];
 
 export default {

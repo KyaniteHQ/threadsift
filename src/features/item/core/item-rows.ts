@@ -36,19 +36,10 @@ export function namedFilesMissing(db: Database, missing: ReadonlyArray<Readonly<
   return missing.length === 0
     ? []
     : [
-        db
-          .update(items)
-          .set({ postTextKey: null, articleWords: null })
-          .where(named(items.id, items.postTextKey)),
+        db.update(items).set({ postTextKey: null }).where(named(items.id, items.postTextKey)),
         db
           .update(media)
-          .set({
-            outcome: "failed",
-            reason: "file-missing",
-            fileKey: null,
-            contentType: null,
-            size: null,
-          })
+          .set({ outcome: "failed", fileKey: null, contentType: null, size: null })
           .where(named(media.itemId, media.fileKey)),
       ];
 }

@@ -104,6 +104,13 @@ function served(folder: string) {
   writeFileSync(join(folder, "curl"), CURL, { mode: 0o755 });
 }
 
+const servedFrom = (release: string) => ({
+  PATH: `${release}:${process.env["PATH"] ?? ""}`,
+  SERVED: release,
+  THREADSIFT_URL: "https://instance.test",
+  THREADSIFT_AGENT_TOKEN: "synthetic-agent",
+});
+
 describe("the script updates itself only with files that match the release checksums", () => {
   it("refuses a release with one changed file and installs none of it", async (t) => {
     const script = new ScriptFolder();
@@ -117,15 +124,7 @@ describe("the script updates itself only with files that match the release check
     writeFileSync(join(script.path, "VERSION"), "bot-v14\n");
 
     const earlier = installedIn(script.path);
-    const update = async () =>
-      (
-        await script.run(["update"], {
-          PATH: `${release}:${process.env["PATH"] ?? ""}`,
-          SERVED: release,
-          THREADSIFT_URL: "https://instance.test",
-          THREADSIFT_AGENT_TOKEN: "synthetic-agent",
-        })
-      ).word;
+    const update = async () => (await script.run(["update"], servedFrom(release))).word;
 
     writeFileSync(join(release, "bot", "update.md"), "changed after the release\n");
     assert.equal(await update(), "refused bot-v15");
@@ -139,6 +138,24 @@ describe("the script updates itself only with files that match the release check
       Object.keys(INSTALLED).map((name) => `${name} of bot-v15\n`),
     );
     assert.equal(readFileSync(join(script.path, "VERSION"), "utf8"), "bot-v15\n");
+  });
+
+  it("never moves back to an older release, also when the owner asks for the update", async (t) => {
+    const script = new ScriptFolder();
+    const release = mkdtempSync(join(tmpdir(), "threadsift-served-"));
+
+    t.onTestFinished(() => {
+      script.remove();
+      rmSync(release, { recursive: true });
+    });
+    served(release);
+    writeFileSync(join(script.path, "VERSION"), "bot-v16\n");
+
+    const earlier = installedIn(script.path);
+
+    assert.equal((await script.run(["update"], servedFrom(release))).word, "older bot-v15");
+    assert.deepEqual(installedIn(script.path), earlier);
+    assert.equal(readFileSync(join(script.path, "VERSION"), "utf8"), "bot-v16\n");
   });
 });
 

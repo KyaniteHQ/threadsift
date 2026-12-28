@@ -7,7 +7,6 @@ import { literal } from "./schema-checks.ts";
 export const imports = sqliteTable("imports", {
   name: text("name").primaryKey(),
   cursor: text("cursor").notNull(),
-  createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
 });
 
@@ -16,7 +15,6 @@ export const bookmarkWindow = sqliteTable(
   {
     id: integer("id").primaryKey(),
     pages: text("pages").notNull(),
-    createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
   (table) => [

@@ -73,7 +73,6 @@ let
   installHooks = checkedScript "install-hooks" [
     config.git-hooks.gitPackage
     pkgs.coreutils
-    pkgs.gnugrep
   ] { };
 in
 {

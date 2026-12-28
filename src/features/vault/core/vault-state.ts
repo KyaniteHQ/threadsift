@@ -28,13 +28,12 @@ import type { PendingVaultNote } from "../../../core/vault-queue/vault-queue.ts"
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { backoffUntil } from "../../github/core/github-rate-limit.ts";
 import type { VaultBatch } from "./vault-files.ts";
-import { wholeLibraryStale } from "./vault-library.ts";
 
 export type VaultLease = Readonly<
-  Pick<
-    typeof vaultSettings.$inferSelect,
-    "scanPending" | "wikiPending" | "itemNoteFormat" | "rateFailures"
-  > & { saved: Readonly<SavedVault>; claim: string }
+  Pick<typeof vaultSettings.$inferSelect, "scanPending" | "rateFailures"> & {
+    saved: Readonly<SavedVault>;
+    claim: string;
+  }
 >;
 const REPEATED_LIMIT_DOUBLINGS = 5;
 
@@ -61,7 +60,7 @@ export function fencedVaultAfter(db: Database, write: BatchItem<"sqlite">) {
   return [write, fenced] as const;
 }
 
-export function vaultHolding(lease: Readonly<VaultLease>) {
+function vaultHolding(lease: Readonly<VaultLease>) {
   return and(
     eq(vaultSettings.leaseClaim, lease.claim),
     sameDestination(lease.saved),
@@ -73,7 +72,7 @@ function leaseHeld(lease: Readonly<VaultLease>) {
   return sql`exists (select 1 from ${vaultSettings} where ${vaultHolding(lease)})`;
 }
 
-export function activeVault(db: Database, lease: VaultLease) {
+function activeVault(db: Database, lease: VaultLease) {
   return sql`${leaseHeld(lease)} and ${holdsNoRestore(db)}`;
 }
 
@@ -128,12 +127,8 @@ export async function seedVaultInventory(
   subjects: ReadonlyArray<VaultSubject>,
 ): Promise<void> {
   await guardedBatch(db, activeVault(db, lease), [
-    ...(lease.wikiPending ? wholeLibraryStale(db) : []),
     queueUnqueuedSubjects(db, subjects),
-    db
-      .update(vaultSettings)
-      .set({ scanPending: false, wikiPending: false })
-      .where(vaultHolding(lease)),
+    db.update(vaultSettings).set({ scanPending: false }).where(vaultHolding(lease)),
   ]);
 }
 
@@ -219,13 +214,11 @@ export async function claimVaultLease(
     )
     .returning();
   if (row === undefined) return null;
-  const { leaseClaim: claim, scanPending, wikiPending, itemNoteFormat, rateFailures } = row;
+  const { leaseClaim: claim, scanPending, rateFailures } = row;
   return {
     saved: savedVault(row),
     claim,
     scanPending,
-    wikiPending,
-    itemNoteFormat,
     rateFailures,
   };
 }

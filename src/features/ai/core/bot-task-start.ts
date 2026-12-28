@@ -23,7 +23,7 @@ export interface BotTaskStart extends Readonly<
   readonly holds: Readonly<SQLWrapper>;
 }
 
-export interface BotOwner extends Readonly<Pick<AiTaskRow, "jobId" | "itemId" | "attempts">> {
+export interface BotOwner extends Readonly<Pick<AiTaskRow, "jobId" | "itemId">> {
   readonly claim: SQL | undefined;
   readonly purpose: TaskPurpose;
 }
@@ -34,11 +34,10 @@ export const ownerOf = (job: OwningJob): BotOwner => ({
   claim: holding(job),
   jobId: job.id,
   itemId: job.itemId ?? null,
-  attempts: job.attempts + 1,
   purpose: WORK,
 });
 
-const NO_JOB = { claim: undefined, jobId: null, itemId: null, attempts: 1 } as const;
+const NO_JOB = { claim: undefined, jobId: null, itemId: null } as const;
 
 export const VERIFY_OWNER: BotOwner = { ...NO_JOB, purpose: VERIFICATION };
 
@@ -82,11 +81,8 @@ export async function startBotTask(
       kind: start.kind,
       inputs: start.inputs,
       inputRevision: start.inputRevision,
-      attempts: owner.attempts,
       deadline,
       executor: GROK_BOT_EXECUTOR,
-      provider: null,
-      model: null,
       itemId: owner.itemId,
       jobId: owner.jobId,
       callbackHash: credential.hash,

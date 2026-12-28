@@ -12,9 +12,7 @@ export const vaultSettings = sqliteTable(
   "vault_settings",
   {
     id: integer("id").primaryKey(),
-    mode: text("mode", { enum: ["github", "folder"] })
-      .notNull()
-      .default("github"),
+    mode: text("mode", { enum: ["github", "folder"] }).notNull(),
     folder: text("folder"),
     repository: text("repository"),
     branch: text("branch"),
@@ -24,8 +22,6 @@ export const vaultSettings = sqliteTable(
     nextAttemptAt: integer("next_attempt_at").notNull().default(0),
     rateFailures: integer("rate_failures").notNull().default(0),
     scanPending: integer("scan_pending", { mode: "boolean" }).notNull().default(true),
-    wikiPending: integer("wiki_pending", { mode: "boolean" }).notNull().default(true),
-    itemNoteFormat: integer("item_note_format").notNull().default(0),
   },
   (table) => [
     check("vault_settings_one_row", sql`${table.id} = 1`),
@@ -97,7 +93,7 @@ export const mirrorNotes = sqliteTable(
     sequence: integer("sequence").primaryKey({ autoIncrement: true }),
     kind: text("kind", { enum: VAULT_KINDS }).notNull(),
     subjectKey: integer("subject_key").notNull(),
-    retryAt: integer("retry_at").notNull().default(0),
+    retryAt: integer("retry_at").notNull(),
     conflictPath: text("conflict_path"),
   },
   (table) => [

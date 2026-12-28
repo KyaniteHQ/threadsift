@@ -136,7 +136,6 @@ function queuedRow(
     nextAttemptAt: sql<number>`${nextAttemptAt}`.as("next_attempt_at"),
     claimExpires: sql<null>`null`.as("claim_expires"),
     waitReason: sql<WaitReason | null>`null`.as("wait_reason"),
-    singleCall: sql<null>`null`.as("single_call"),
   };
 }
 

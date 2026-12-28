@@ -1,6 +1,5 @@
 import { webUrlOf } from "../../../core/contract/addresses.ts";
 import { embedLinkOf } from "../../../core/contract/article-embed-links.ts";
-import type { EmbedLink } from "../../../core/contract/article-embed-links.ts";
 import { digestOf } from "../../../core/contract/encoding.ts";
 import { fileRouteOf, imageKey } from "../../../core/contract/file-keys.ts";
 import { collapsed } from "../../../core/contract/format.ts";
@@ -17,7 +16,6 @@ import type { PageText } from "../../source/core/details.ts";
 import { decoded, downloaded } from "./image-download.ts";
 import type { Downloaded } from "./image-download.ts";
 
-const MAX_VIDEOS = 20;
 const IMAGE_WIDTH = 2;
 const ALT_MAX = 300;
 
@@ -28,8 +26,6 @@ const NO_DETAILS = {
   alt: "",
   width: null,
   height: null,
-  finalUrl: null,
-  reason: null,
   fileKey: null,
   contentType: null,
   size: null,
@@ -47,7 +43,7 @@ export interface ImageRules {
   readonly unsaved: string | null;
 }
 
-interface ArticleMedia extends Pick<PageText, "postText" | "videos" | "images" | "url"> {
+interface ArticleMedia extends Pick<PageText, "postText" | "images" | "url"> {
   readonly pictures?: ReadonlyArray<string>;
   readonly rules: ImageRules;
 }
@@ -63,7 +59,7 @@ type Source =
   | { readonly id: string; readonly kind: "inline"; readonly dataUrl: string };
 
 type Classified =
-  | { readonly kind: "embed"; readonly link: EmbedLink }
+  | { readonly kind: "embed"; readonly url: string }
   | { readonly kind: "alt" }
   | { readonly kind: "leave" }
   | { readonly kind: "source"; readonly source: Source; readonly alt: string };
@@ -103,7 +99,7 @@ function classify({ destination, alt }: Readonly<MarkdownImage>, base: string): 
 
   const embed = embedLinkOf(URL.parse(address, base)?.href ?? "");
 
-  return embed === null ? remoteOf(address, base, alt) : { kind: "embed", link: embed };
+  return embed === null ? remoteOf(address, base, alt) : { kind: "embed", url: embed };
 }
 
 function rowOf(
@@ -117,9 +113,9 @@ function rowOf(
   const sourceUrl =
     source.kind === "remote" ? source.url : `inline:sha256:${digestOf(crypto, source.dataUrl)}`;
 
-  const row = { ...NO_DETAILS, kind: "image", role, sourceUrl } as const;
+  const row = { ...NO_DETAILS, role, sourceUrl } as const;
 
-  if (!fetched.ok) return { ...row, position, outcome: "failed", reason: fetched.reason };
+  if (!fetched.ok) return { ...row, position, outcome: "failed" };
 
   const size = imageSize(fetched.bytes, fetched.type);
 
@@ -128,7 +124,6 @@ function rowOf(
     alt: plainAlt(alt),
     width: size?.width ?? null,
     height: size?.height ?? null,
-    finalUrl: fetched.finalUrl,
     position,
     outcome: "stored",
     fileKey,
@@ -137,13 +132,18 @@ function rowOf(
   };
 }
 
+interface Attempt {
+  readonly row: MediaRowValue | null;
+  readonly lost: boolean;
+}
+
 async function stored(
   sink: Readonly<ImageSink>,
   prefix: string,
   candidate: Readonly<Candidate>,
   stopAt: ImageRules["stopAt"],
   deadline: AbortSignal,
-): Promise<MediaRowValue | null> {
+): Promise<Attempt> {
   const { source } = candidate;
 
   const fetched =
@@ -151,20 +151,25 @@ async function stored(
       ? await downloaded(sink.network, source.url, deadline, stopAt)
       : decoded(source.dataUrl);
 
-  if (!fetched.ok) return rowOf(sink.crypto, candidate, fetched, null);
+  if (!fetched.ok) {
+    return {
+      row: rowOf(sink.crypto, candidate, fetched, null),
+      lost: source.kind === "remote" && fetched.reason !== "refused",
+    };
+  }
 
   const key = imageKey(prefix, candidate.position, IMAGE_EXTENSIONS[fetched.type]);
 
   await sink.files.put(key, fetched.bytes);
 
-  return rowOf(sink.crypto, candidate, fetched, key);
+  return { row: rowOf(sink.crypto, candidate, fetched, key), lost: false };
 }
 
 async function storeAll(
   candidates: ReadonlyArray<Candidate>,
-  store: (candidate: Readonly<Candidate>) => Promise<MediaRowValue | null>,
-): Promise<ReadonlyMap<string, MediaRowValue | null>> {
-  const outcomes = new Map<string, MediaRowValue | null>();
+  store: (candidate: Readonly<Candidate>) => Promise<Attempt>,
+): Promise<ReadonlyMap<string, Attempt>> {
+  const outcomes = new Map<string, Attempt>();
   let next = 0;
 
   async function work(): Promise<void> {
@@ -182,21 +187,17 @@ async function storeAll(
   return outcomes;
 }
 
-function isLostDownload(row: Readonly<MediaRowValue> | null): boolean {
-  return row?.outcome === "failed" && row.reason !== "refused";
-}
-
 async function withSavedImages(
   sink: Readonly<ImageSink>,
-  outcomes: ReadonlyMap<string, MediaRowValue | null>,
+  attempted: ReadonlyMap<string, Attempt>,
 ): Promise<ReadonlyMap<string, MediaRowValue | null>> {
-  if (![...outcomes.values()].some((row) => isLostDownload(row))) return outcomes;
-
-  const saved = await sink.savedImages();
+  const saved: SavedImages = [...attempted.values()].some(({ lost }) => lost)
+    ? await sink.savedImages()
+    : new Map();
 
   return new Map(
-    [...outcomes].map(([id, row]) => {
-      const kept = row !== null && isLostDownload(row) ? saved.get(row.sourceUrl) : undefined;
+    [...attempted].map(([id, { row, lost }]) => {
+      const kept = row !== null && lost ? saved.get(row.sourceUrl) : undefined;
 
       return [
         id,
@@ -224,7 +225,7 @@ function candidatesOf(
   });
 }
 
-function embedMarkdown(image: Readonly<MarkdownImage>, { url }: Readonly<EmbedLink>): string {
+function embedMarkdown(image: Readonly<MarkdownImage>, url: string): string {
   return `[${altText(image.alt === "" ? url : image.alt)}](<${url}>)`;
 }
 
@@ -234,7 +235,7 @@ function replacementOf(
   pathOf: (id: string) => string | null,
   unsaved: string | null,
 ): string | undefined {
-  if (entry.kind === "embed") return embedMarkdown(image, entry.link);
+  if (entry.kind === "embed") return embedMarkdown(image, entry.url);
 
   if (entry.kind === "alt") return altText(image.alt);
 
@@ -247,17 +248,6 @@ function replacementOf(
   if (entry.source.kind === "inline") return altText(image.alt);
 
   return unsaved === null ? undefined : altText(unsaved);
-}
-
-function linkedRow(sourceUrl: string, position: number): MediaRowValue {
-  return { ...NO_DETAILS, kind: "video", sourceUrl, position, outcome: "linked" };
-}
-
-function videoRows(urls: ReadonlyArray<string>): ReadonlyArray<MediaRowValue> {
-  return [...new Set(urls)]
-    .filter((url) => fits(url))
-    .slice(0, MAX_VIDEOS)
-    .map((sourceUrl, position) => linkedRow(sourceUrl, position));
 }
 
 export async function prepareMedia(
@@ -286,7 +276,6 @@ export async function prepareMedia(
   };
 
   const edits: Array<Edit> = [];
-  const embedded: Array<string> = [];
 
   images.forEach((image, at) => {
     const entry = classified[at];
@@ -295,17 +284,13 @@ export async function prepareMedia(
       entry === undefined ? undefined : replacementOf(image, entry, pathOf, article.rules.unsaved);
 
     if (text !== undefined) edits.push({ image, text });
-
-    if (entry?.kind === "embed" && entry.link.video) embedded.push(entry.link.url);
   });
-
-  const results = [...outcomes.values()].flatMap((row) => (row === null ? [] : [row]));
 
   return {
     postText: rewriteImages(article.postText, edits),
     edits,
-    rows: [...results, ...videoRows([...article.videos, ...embedded])],
-    written: [...attempted.values()].flatMap((row) =>
+    rows: [...outcomes.values()].flatMap((row) => (row === null ? [] : [row])),
+    written: [...attempted.values()].flatMap(({ row }) =>
       row === null || row.fileKey === null ? [] : [row.fileKey],
     ),
   };

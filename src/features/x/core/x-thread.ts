@@ -202,7 +202,6 @@ export function parseXThreadValue(thread: XThreadValue, statusId: string): Threa
 export function parseJoinedXThread(
   { thread, posts, authorParts, quotes }: Readonly<JoinedPost>,
   statusId: string,
-  { xApiRead }: Readonly<{ xApiRead: boolean }>,
 ): ThreadParse<XThread> {
   return parsing(() => {
     const parsed = parseThread(thread, statusId, authorParts);
@@ -215,7 +214,6 @@ export function parseJoinedXThread(
       ...parsed,
       source: "x",
       posts,
-      xApiRead,
       authors: authorSources(thread.post, quotes, ordered),
     };
   });
@@ -268,7 +266,5 @@ export function parseXThread(answer: string, statusId: string): StoredParse {
 
   const everyReply = new Set(read.value.replies.map(({ id }) => id));
 
-  return parseJoinedXThread(joinedPost(read.value, everyReply, {}), statusId, {
-    xApiRead: false,
-  });
+  return parseJoinedXThread(joinedPost(read.value, everyReply, {}), statusId);
 }

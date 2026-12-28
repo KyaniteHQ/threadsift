@@ -26,7 +26,7 @@ it("refuses a delete pressed under another sign-in, and gives each sign-in a nam
 
   const session = SessionStateSchema.parse(await answer.json());
 
-  assert.ok(session.state === "signed-in" && session.signIn !== undefined);
+  assert.ok(session.state === "signed-in");
 
   const other = session.signIn;
   const own = await signInOf(instance);

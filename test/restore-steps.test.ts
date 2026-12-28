@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import type { TestContext } from "vitest";
 import { z } from "zod";
 
-import { RESTORE_JOB_MS, generationPhase } from "../src/core/contract/restore-contract.ts";
+import { RESTORE_JOB_MS } from "../src/core/contract/restore-contract.ts";
 import type { Database } from "../src/core/kernel/database.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
@@ -19,7 +19,7 @@ import { entriesOf, manifestOf } from "./zip-fixtures.ts";
 
 const PhaseSchema = z.object({ phase: z.string() });
 
-const SAVED_TABLES = generationPhase("files");
+const SAVED_TABLES = "files";
 
 type Between = (target: Instance) => Promise<void> | void;
 
@@ -87,7 +87,7 @@ describe("a Restore stopped between two of its steps", () => {
         Object.entries(tables).flatMap(([table, { rows }]) => (rows > 0 ? [[table, rows]] : [])),
       ),
     );
-    assert.equal(done.files, 1);
+    assert.equal(target.database.rowCount("item_file_objects", "published = 1 and absent = 0"), 1);
     assert.equal(target.database.rowCount("items"), 4);
   });
 

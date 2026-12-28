@@ -23,20 +23,10 @@ export const columnsOf = ({ database }: Instance, table: string) =>
     table,
   );
 
-type Cells = Readonly<Record<string, string | number>>;
-
-export function plantedRow(
-  instance: Instance,
-  table: string,
-  itemId = 1,
-  named: Cells = {},
-): number {
+export function plantedRow(instance: Instance, table: string, itemId = 1): number {
   const cells = new Map<string, string | number>(
     columnsOf(instance, table).flatMap(
       ({ name, type, notnull, pk, parent }): Array<[string, string | number]> => {
-        const given = named[name];
-
-        if (given !== undefined) return [[name, given]];
         if (notnull === 0 && pk !== 1) return [];
         if (name === "source") return [[name, "x"]];
         if (type.toLowerCase() !== "integer") return [[name, "[]"]];

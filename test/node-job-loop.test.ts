@@ -28,7 +28,7 @@ async function stoppedLibrary(modelUrl: string): Promise<Uint8Array> {
     const running = await storedItem(instance.core.db);
 
     instance.database.exec(
-      "insert into jobs (kind, item_id, state, next_attempt_at, claim_expires) values ('digest', ?, 'queued', 0, null), ('digest', ?, 'running', 0, ?)",
+      "insert into jobs (kind, item_id, state, next_attempt_at, claim_expires, attempts, stale_requeues) values ('digest', ?, 'queued', 0, null, 0, 0), ('digest', ?, 'running', 0, ?, 0, 0)",
       waiting,
       running,
       Date.now() + HOUR_MS,
@@ -76,7 +76,7 @@ describe("the job loop of the container", () => {
       const itemId = await storedItem(instance.core.db);
 
       instance.database.exec(
-        "insert into jobs (kind, item_id, state, next_attempt_at) values ('digest', ?, 'queued', 0)",
+        "insert into jobs (kind, item_id, state, next_attempt_at, attempts, stale_requeues) values ('digest', ?, 'queued', 0, 0, 0)",
         itemId,
       );
       const untouched = () =>

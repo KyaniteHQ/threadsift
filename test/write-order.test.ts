@@ -28,14 +28,9 @@ describe("writes of one batch that depend on the write before them", () => {
     const itemId = await namedItem(instance, POST, quoting(POST, QUOTED), true);
 
     instance.database.exec(
-      "insert into ai_tasks (kind, inputs, input_revision, executor, attempts, deadline, state, result, item_id) values ('digest', 'the post', 0, 'provider', 1, 1, 'done', 'its summary', ?)",
+      "insert into ai_tasks (kind, inputs, input_revision, executor, deadline, state, result, item_id, purpose) values ('digest', 'the post', 0, 'http', 1, 'done', 'its summary', ?, 'work')",
       itemId,
     );
-    instance.database.exec(
-      "update digests set task_id = (select max(id) from ai_tasks) where item_id = ?",
-      itemId,
-    );
-    assert.equal(instance.database.rowCount("digests", "task_id is not null"), 1);
     await appliedUnderLease(instance, [{ id: POST, action: "delete" }], Date.now());
     assert.equal(instance.database.rowCount("digests", "item_id = ?", itemId), 0);
     assert.equal(instance.database.rowCount("ai_tasks", "item_id = ?", itemId), 0);
@@ -65,7 +60,6 @@ describe("writes of one batch that depend on the write before them", () => {
                 nodes: [],
                 reported: null,
                 posts: [],
-                xApiRead: false,
                 authors: [{ handle: "someone", displayName: null, pictureSource: PICTURE }],
               },
             },
@@ -74,16 +68,13 @@ describe("writes of one batch that depend on the write before them", () => {
         columns: { postText: "The words.", postTextKey: null },
         images: [
           {
-            kind: "image",
             role: "author-picture",
             sourceUrl: PICTURE,
-            finalUrl: PICTURE,
             position: 0,
             alt: "",
             width: null,
             height: null,
             outcome: "failed",
-            reason: "timeout",
             fileKey: null,
             contentType: null,
             size: null,
@@ -97,7 +88,7 @@ describe("writes of one batch that depend on the write before them", () => {
 
     assert.ok(first !== undefined);
     await instance.core.db.batch([first, ...rest]);
-    assert.deepEqual((await picturesOf(instance, itemId)).rows, [["someone", null, "timeout"]]);
+    assert.deepEqual((await picturesOf(instance, itemId)).rows, [["someone", null, "failed"]]);
   });
 
   it("drops the Related Items that were picked from a Digest that a new one replaces", async () => {

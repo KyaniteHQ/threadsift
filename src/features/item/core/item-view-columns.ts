@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 
-import { COVER_CHARACTERS, FirstKeptSchema } from "../../../core/contract/item-wire.ts";
+import { COVER_CHARACTERS } from "../../../core/contract/item-wire.ts";
 import type { Item } from "../../../core/contract/item-wire.ts";
 import { DIGEST_SOURCE_COLUMNS, linkedTagNames } from "../../../core/digest-state/digest-stored.ts";
 import { WAIT_VIEW_COLUMNS } from "../../../core/jobs/job-waiting.ts";
@@ -22,9 +22,8 @@ export const COVER_COLUMNS = {
   description: githubRepos.description,
   excerpt: sql<string>`json_array(${items.kind}, ${COVER.postText})`.mapWith(coverExcerptOfPair),
   firstKept: COVER.firstKept.mapWith((value: string): Item["firstKept"] => {
-    const comment = FirstKeptSchema.parse(JSON.parse(value));
-    const text = coverExcerpt(comment.text, "reddit-comment");
-    return text === null ? null : { author: comment.author, text };
+    const text = coverExcerpt(value, "reddit-comment");
+    return text === null ? null : { text };
   }),
 };
 
@@ -36,7 +35,6 @@ export const LIST_CARD_COLUMNS = {
   ),
   summary: sql<string | null>`${digests.summary}`,
   tags: linkedTagNames(digests.itemId),
-  articleWords: items.articleWords,
   language: githubRepos.language,
   ...COVER_COLUMNS,
 };

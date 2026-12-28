@@ -1,16 +1,10 @@
 import assert from "node:assert/strict";
 
-import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
-import {
-  leftoverTextsCleared,
-  sentRepliesCleared,
-  sentTextCleared,
-} from "../src/core/ai-tasks/ai-task-text.ts";
-import { WEEKLY_TASK } from "../src/core/contract/proposal-contract.ts";
-import { aiTasks, digests } from "../src/core/schema/schema.ts";
+import { sentRepliesCleared, sentTextCleared } from "../src/core/ai-tasks/ai-task-text.ts";
+import { aiTasks } from "../src/core/schema/schema.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
 import { storedItem } from "./reading-fixtures.ts";
 
@@ -43,9 +37,9 @@ describe("the texts that AI tasks were sent", () => {
         inputs: "text",
         inputRevision: 0,
         executor: "grok-bot",
-        attempts: 1,
         deadline: 1,
         state: "running",
+        purpose: "work",
         ...given,
       })
       .returning({ id: aiTasks.id });
@@ -59,61 +53,6 @@ describe("the texts that AI tasks were sent", () => {
     databaseOf(stored.file).rows(TextSchema, "select inputs, context from ai_tasks order by id");
 
   const inputs = () => texts().map((row) => row.inputs);
-
-  it("are cleared oldest first and no more than asked, but stay with the Grok Bot until it answered", async () => {
-    await task({});
-    await task(ENDED);
-    await task({ answeredAt: 1 });
-    await task({ executor: "http" });
-    await task(ENDED);
-
-    await leftoverTextsCleared(stored.db, 2);
-    assert.deepEqual(inputs(), ["text", "", "", "text", "text"]);
-    await leftoverTextsCleared(stored.db, 2);
-    assert.deepEqual(inputs(), ["text", "", "", "", ""]);
-  });
-
-  it("are cleared from the context and the result of tasks that ended before, whose inputs are empty", async () => {
-    const overview = JSON.stringify({ current: "Old overview.", items: [] });
-    const cleared = JSON.stringify({ current: null, items: [] });
-    const answer = '{"overview":"Of many Items."}';
-    const old = [
-      { kind: "topic_overview", context: overview, ...ENDED, result: answer },
-      { kind: "topic_overview", context: overview, state: "failed" },
-      { kind: "topic_overview", context: overview, state: "reported" },
-      { kind: "topic_overview", context: overview, state: "running", result: answer },
-      { kind: WEEKLY_TASK["items-disagree"], context: "[1]", ...ENDED, result: answer },
-      { kind: WEEKLY_TASK["tag-merge"], context: "[1]", ...ENDED, result: answer },
-      { kind: "related_pick", context: "[1]", ...ENDED, result: answer },
-      { kind: "digest", context: "[1]", ...ENDED, result: answer },
-    ] as const;
-
-    for (const given of old) await task({ ...given, inputs: "" });
-
-    await leftoverTextsCleared(stored.db, 20);
-
-    const rows = await stored.db
-      .select({ context: aiTasks.context, result: aiTasks.result })
-      .from(aiTasks);
-
-    assert.deepEqual(
-      rows.map(({ context, result }) => [context, result]),
-      [
-        [cleared, null],
-        [cleared, null],
-        [overview, null],
-        [overview, answer],
-        [null, null],
-        [null, answer],
-        ["[1]", null],
-        ["[1]", answer],
-      ],
-    );
-
-    const left = await leftoverTextsCleared(stored.db, 20).returning({ id: aiTasks.id });
-
-    assert.deepEqual(left, []);
-  });
 
   it("lose the title and the Summary of a withdrawn Item, and stay whole for others and where they are no JSON", async () => {
     const id = await storedItem(stored.db);
@@ -141,23 +80,12 @@ describe("the texts that AI tasks were sent", () => {
     const id = await storedItem(stored.db);
     const other = await storedItem(stored.db);
 
-    const unlinked = await task({ ...ENDED, inputs: holding(STAYS) });
     await task({ itemId: id, inputs: holding(GONE) });
     await task({ itemId: id, inputs: holding(STAYS) });
     await task({ itemId: id, inputs: holding(STAYS), inputRevision: 7 });
     await task({ itemId: id, inputs: holding(GONE), kind: "related_pick" });
     await task({ itemId: other, inputs: holding(GONE) });
-    await stored.db.insert(digests).values({
-      itemId: id,
-      title: "Its Digest",
-      summary: "Short.",
-      keyPoints: [],
-      generation: 0,
-      createdAt: 1,
-      taskId: unlinked,
-    });
-    await stored.db.update(aiTasks).set({ result: "words" }).where(eq(aiTasks.state, "done"));
-    await task({ ...ENDED, itemId: id, inputs: "", result: "words of an older answer" });
+    await task({ ...ENDED, itemId: id, inputs: "", result: "words" });
     await task({ ...ENDED, itemId: other, inputs: "", result: "words" });
     await sentRepliesCleared(stored.db, id, [GONE]);
 
@@ -165,19 +93,8 @@ describe("the texts that AI tasks were sent", () => {
 
     assert.deepEqual(
       results.map(({ result }) => result),
-      ["words", null, null, null, null, null, null, "words"],
+      [null, null, null, null, null, null, "words"],
     );
-
-    await stored.db.update(digests).set({ taskId: null });
-    await stored.db.update(aiTasks).set({ result: "again" }).where(eq(aiTasks.state, "done"));
-    await sentRepliesCleared(stored.db, id, [GONE]);
-    assert.deepEqual(
-      databaseOf(stored.file).rows(
-        z.object({ item: z.number().nullable() }),
-        "select item_id as item from ai_tasks where result is not null order by id",
-      ),
-      [{ item: null }, { item: other }],
-    );
-    assert.deepEqual(inputs(), ["", "", holding(STAYS), "", holding(GONE), holding(GONE), "", ""]);
+    assert.deepEqual(inputs(), ["", holding(STAYS), "", holding(GONE), holding(GONE), "", ""]);
   });
 });

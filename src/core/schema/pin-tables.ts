@@ -13,10 +13,8 @@ export const pins = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     kind: text("kind", { enum: MERGE_KINDS }).notNull(),
     fromKey: text("from_key").notNull(),
-    fromName: text("from_name").notNull(),
     intoTagId: integer("into_tag_id").references(() => tags.id),
     intoTopicId: integer("into_topic_id").references(() => topics.id),
-    createdAt: integer("created_at").notNull(),
   },
   (table) => {
     const subject = subjectsForKind(table.kind, table, {

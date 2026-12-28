@@ -21,14 +21,12 @@ export interface Agents {
 export async function createAgentToken(
   instance: Instance,
   name: string,
-  scopes?: ReadonlyArray<string>,
+  scopes: ReadonlyArray<string> = ["read", "add"],
 ): Promise<AgentToken> {
-  const { token, value } = await instance.read(
-    "POST",
-    "/api/tokens",
-    CreatedTokenResponseSchema,
-    scopes === undefined ? { name } : { name, scopes: [...scopes] },
-  );
+  const { token, value } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
+    name,
+    scopes: [...scopes],
+  });
 
   return { id: token.id, value };
 }

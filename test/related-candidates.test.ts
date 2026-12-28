@@ -12,7 +12,7 @@ const MOST = 20;
 async function candidateIds(...read: Parameters<typeof candidateDigests>) {
   const candidates = await candidateDigests(...read);
 
-  return candidates === "indexing" ? candidates : candidates.map(({ id }) => id);
+  return candidates.map(({ id }) => id);
 }
 
 describe("the candidates for the Related Items of an Item", () => {
@@ -51,7 +51,6 @@ describe("the candidates for the Related Items of an Item", () => {
   it("are the matching Items first, then the newest of the same Topic, each once and 20 in all", async () => {
     const ids = await candidateIds(instance.core.db, source, ["quasar"]);
 
-    assert.ok(ids !== "indexing");
     assert.deepEqual(new Set(ids.slice(0, 2)), new Set(named));
     assert.deepEqual(ids.slice(2), neighbours.toReversed().slice(0, MOST - 2));
   });
@@ -60,7 +59,6 @@ describe("the candidates for the Related Items of an Item", () => {
     const newest = neighbours.at(-1) ?? source;
     const ids = await candidateIds(instance.core.db, newest, ["near"]);
 
-    assert.ok(ids !== "indexing");
     assert.equal(ids.includes(newest), false);
     assert.equal(new Set(ids).size, MOST);
   });
@@ -96,8 +94,6 @@ describe("the candidates for the Related Items of an Item", () => {
 
     const ids = async (...terms: ReadonlyArray<string>) => {
       const found = await candidateIds(instance.core.db, source, terms);
-
-      assert.ok(found !== "indexing");
 
       return found.filter((id) => !neighbours.includes(id) && !named.includes(id));
     };

@@ -89,7 +89,7 @@ describe("the library logs the key of every changed row of an exported table whi
     );
 
     instance.database.exec(
-      "insert into exports (state, created_at, updated_at) values ('running', 1, 1)",
+      "insert into exports (state, created_at, updated_at, tally, changes_from) values ('running', 1, 1, '{}', 0)",
     );
     assert.equal((await instance.send("DELETE", `/api/items/${String(id)}`)).status, 204);
     instance.database.exec("update exports set state = 'failed', failure = 'cancelled'");

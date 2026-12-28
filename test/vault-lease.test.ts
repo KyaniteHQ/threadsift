@@ -16,6 +16,7 @@ import {
 } from "../src/features/vault/core/vault-state.ts";
 import type { VaultLease } from "../src/features/vault/core/vault-state.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
+import { stagedRestore } from "./restore-fixtures.ts";
 
 const LEASE_MS = 60_000;
 const PATH = "Threadsift/items/1/note-1.md";
@@ -130,9 +131,7 @@ describe("a Vault sweep never marks as written what it did not write", () => {
   it("stops the running sweep and refuses a new one while a Restore holds the library", async () => {
     const lease = await claimed();
 
-    rows().exec(
-      "insert into restores (id, state, phase, bytes, parts, part_bytes, created_at, updated_at) values (1, 'running', 'tables', 1, 1, 1, 1, 1)",
-    );
+    stagedRestore(rows());
     assert.equal(await currentVaultLease(stored.db, lease), false);
 
     leaseRunsOut();
@@ -141,7 +140,7 @@ describe("a Vault sweep never marks as written what it did not write", () => {
       null,
     );
 
-    rows().exec("update restores set state = 'cancelled', finished_at = 2");
+    rows().exec("update restores set state = 'cancelled'");
     await claimed();
   });
 

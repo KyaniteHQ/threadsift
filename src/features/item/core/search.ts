@@ -1,4 +1,4 @@
-import { and, eq, isNull, not, sql } from "drizzle-orm";
+import { and, eq, not, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
@@ -6,13 +6,14 @@ import { codePointCount } from "../../../core/contract/code-points.ts";
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import type { Repository } from "../../../core/contract/item-detail-wire.ts";
+import { searchText } from "../../../core/contract/search-terms.ts";
 import { digestOn, hasAheadDigest } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { inArray, among } from "../../../core/kernel/sql-expressions.ts";
 import { digests, items, searchParts } from "../../../core/schema/schema.ts";
 import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
-import { partChunks, partFolded } from "./search-chunks.ts";
+import { partChunks } from "./search-chunks.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
 
 const JSON_PART_BYTES = 100_000;
@@ -98,7 +99,7 @@ function written(
 ) {
   return db.insert(searchParts).select(
     db
-      .select(partColumns(kind, sql`${body}`, sql`${partFolded(kind, body)}`))
+      .select(partColumns(kind, sql`${body}`, sql`${searchText(body)}`))
       .from(items)
       .where(and(sql`${scope}`, also)),
   );
@@ -133,15 +134,13 @@ function ownWrittenFromJson(db: Database, kind: SearchPartKind, json: string, al
   );
 }
 
-function bySize<Body extends PartBody>(kind: SearchPartKind, bodies: ReadonlyArray<Body>) {
+function bySize<Body extends PartBody>(bodies: ReadonlyArray<Body>) {
   const small = bodies.filter(({ body }) => utf8Length(body) <= JSON_PART_BYTES);
 
   return {
     large: bodies.filter(({ body }) => utf8Length(body) > JSON_PART_BYTES),
     jsons: jsonArrays(
-      small.map(({ itemId, body }) =>
-        JSON.stringify({ i: itemId, b: body, f: partFolded(kind, body) }),
-      ),
+      small.map(({ itemId, body }) => JSON.stringify({ i: itemId, b: body, f: searchText(body) })),
     ),
   };
 }
@@ -157,7 +156,7 @@ export function ownPartWrites(
     chunks.length === 1 ? chunks.map((body) => ({ itemId, body })) : [],
   );
   const split = held.filter(({ chunks }) => chunks.length > 1);
-  const { large, jsons } = bySize(kind, whole);
+  const { large, jsons } = bySize(whole);
 
   return [
     ...split.flatMap(({ itemId, chunks }) =>
@@ -185,7 +184,7 @@ export function manyWritten(
   bodies: ReadonlyArray<PartBody>,
   also?: SQL,
 ) {
-  const { large, jsons } = bySize(kind, bodies);
+  const { large, jsons } = bySize(bodies);
 
   return [
     ...large.map(({ itemId, body }) =>
@@ -260,23 +259,6 @@ export function digestPartWrites(
     ...(tagNames.length === 0
       ? []
       : writtenChunks(db, scope, "tags", tagNames.join("\n"), not(hasAheadDigest(items.id)))),
-  ];
-}
-
-export function chunkedPendingPart(
-  db: Database,
-  {
-    id,
-    itemId,
-    kind,
-    body,
-  }: Readonly<Pick<typeof searchParts.$inferSelect, "id" | "itemId" | "kind" | "body">>,
-) {
-  const pending = sql`exists (select 1 from ${searchParts} where ${searchParts.id} = ${id} and ${isNull(searchParts.folded)})`;
-
-  return [
-    ...writtenChunks(db, eq(items.id, itemId), kind, body, pending),
-    db.delete(searchParts).where(and(eq(searchParts.id, id), isNull(searchParts.folded))),
   ];
 }
 

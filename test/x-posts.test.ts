@@ -23,8 +23,8 @@ const headerOf = (quoted: string) =>
 const PostRow = z.object({
   id: z.string(),
   role: z.string(),
-  start: z.number().nullable(),
-  length: z.number().nullable(),
+  start: z.number(),
+  length: z.number(),
 });
 
 describe("the posts of an X Item are placed in its post text, and one that X reports gone leaves the rest of the Item", () => {
@@ -88,7 +88,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
         id,
         role,
         Array.from(text)
-          .slice(start ?? 0, (start ?? 0) + (length ?? 0))
+          .slice(start, start + length)
           .join(""),
       ]);
 
@@ -180,12 +180,12 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     await stored(value, quoted, photosOf(photo));
     await instance.core.files.put(key, new TextEncoder().encode("photo"));
     instance.database.exec(
-      "insert into media (item_id, kind, source_url, position, outcome, file_key, content_type, size) values (?, 'image', 'https://pbs.twimg.com/media/quoted.png', 0, 'stored', ?, 'image/png', 5)",
+      "insert into media (item_id, source_url, position, outcome, file_key, content_type, size, role, alt) values (?, 'https://pbs.twimg.com/media/quoted.png', 0, 'stored', ?, 'image/png', 5, 'photo', '')",
       itemId,
       key,
     );
     instance.database.exec(
-      "insert into media (item_id, kind, role, source_url, position, outcome, reason) values (?, 'image', 'photo', 'https://pbs.twimg.com/media/failed.png', 1, 'failed', 'too-large')",
+      "insert into media (item_id, role, source_url, position, outcome, alt) values (?, 'photo', 'https://pbs.twimg.com/media/failed.png', 1, 'failed', '')",
       itemId,
     );
     assert.deepEqual(await gone(quoted), { kind: "applied", removed: 1, refreshed: 0 });
@@ -207,7 +207,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     );
 
     instance.database.exec(
-      "insert into media (item_id, kind, role, source_url, position, outcome, reason) values (?, 'image', 'photo', 'https://pbs.twimg.com/media/own.png', 0, 'failed', 'too-large'), (?, 'image', 'photo', 'https://pbs.twimg.com/media/quoted.png', 1, 'failed', 'too-large')",
+      "insert into media (item_id, role, source_url, position, outcome, alt) values (?, 'photo', 'https://pbs.twimg.com/media/own.png', 0, 'failed', ''), (?, 'photo', 'https://pbs.twimg.com/media/quoted.png', 1, 'failed', '')",
       itemId,
       itemId,
     );
@@ -395,14 +395,14 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     assert.deepEqual(itemRows(instance, itemId), before);
   });
 
-  it("clears the Item and fetches it again when a stored post has no place in the post text", async () => {
+  it("clears the Item and fetches it again when the place of a stored post is outside the post text", async () => {
     const id = "1000000000000000161";
     const quoted = "1000000000000000095";
-    const first = await stored(thread([], { id, text: "A post stored without places." }), quoted);
+    const first = await stored(thread([], { id, text: "A short post." }), quoted);
     const opened = fetches(first.id);
 
     instance.database.exec(
-      "update x_posts set start = null, length = null where item_id = ? and role = 'quoted'",
+      "update x_posts set start = 1000000 where item_id = ? and role = 'quoted'",
       first.id,
     );
     assert.deepEqual(await gone(quoted), { kind: "applied", removed: 1, refreshed: 1 });

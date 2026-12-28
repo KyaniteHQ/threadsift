@@ -61,7 +61,7 @@ describe("the state of the Digests", () => {
 
   const queued = (itemId: number, nextAttemptAt: number, wait: string | null = null) => {
     rows().exec(
-      "insert into jobs (kind, item_id, state, next_attempt_at, wait_reason) values ('digest', ?, 'queued', ?, ?)",
+      "insert into jobs (kind, item_id, state, next_attempt_at, wait_reason, attempts, stale_requeues) values ('digest', ?, 'queued', ?, ?, 0, 0)",
       itemId,
       nextAttemptAt,
       wait,
@@ -168,7 +168,7 @@ describe("the state of the Digests", () => {
 
     for (const refusal of ["unreachable", "no-json"]) {
       rows().exec(
-        "insert into ai_tasks (kind, item_id, job_id, inputs, input_revision, executor, attempts, deadline, state, refusal) values ('digest', ?, ?, '{}', 1, 'openai-compatible', 1, 1, 'failed', ?)",
+        "insert into ai_tasks (kind, item_id, job_id, inputs, input_revision, executor, deadline, state, refusal, purpose) values ('digest', ?, ?, '{}', 1, 'openai-compatible', 1, 'failed', ?, 'work')",
         itemId,
         job,
         refusal,

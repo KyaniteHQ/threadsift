@@ -12,7 +12,6 @@ import { itemsOf, proposeTopics, topicId, topicMergeLines } from "./topic-accept
 
 const PinSchema = z.object({
   from_key: z.string(),
-  from_name: z.string(),
   into_topic_id: z.number(),
 });
 
@@ -48,7 +47,7 @@ describe("Accept of a Topic row moves everything the Topic owns in one batch", (
     proposeTopics(instance, ["ML", "Games"], "open", "Other.");
     proposeTopics(instance, ["Machine learning", "Games"], "open", "Kept.");
     instance.database.exec(
-      "insert into topic_pages (topic_id, overview, revision, built_from, updated_at) values (?, 'About ML.', 1, '[]', 1)",
+      "insert into topic_pages (topic_id, overview, revision, built_from) values (?, 'About ML.', 1, '[]')",
       loser,
     );
     versionBefore = instance.database.catalogVersion();
@@ -99,8 +98,8 @@ describe("Accept of a Topic row moves everything the Topic owns in one batch", (
 
   it("records the Pin, moves catalog_version by one and writes one merge-topic Log entry with the count", async () => {
     assert.deepEqual(
-      instance.database.rows(PinSchema, "select from_key, from_name, into_topic_id from pins"),
-      [{ from_key: "ml", from_name: "ML", into_topic_id: survivor }],
+      instance.database.rows(PinSchema, "select from_key, into_topic_id from pins"),
+      [{ from_key: "ml", into_topic_id: survivor }],
     );
     assert.equal(instance.database.catalogVersion(), versionBefore + 1);
     assert.deepEqual(await topicMergeLines(instance), ["ML into Machine learning | 2 Items"]);
@@ -193,13 +192,10 @@ describe("the Topic Pin an Accept records keeps a merged Topic merged and follow
     it("keeps every Topic Pin when an Item is deleted", async () => {
       assert.ok(original !== undefined);
       assert.deepEqual(
-        instance.database.rows(
-          PinSchema,
-          "select from_key, from_name, into_topic_id from pins order by id",
-        ),
+        instance.database.rows(PinSchema, "select from_key, into_topic_id from pins order by id"),
         [
-          { from_key: "alpha", from_name: "Alpha", into_topic_id: gamma },
-          { from_key: "beta", from_name: "Beta", into_topic_id: gamma },
+          { from_key: "alpha", into_topic_id: gamma },
+          { from_key: "beta", into_topic_id: gamma },
         ],
       );
       const pinsBefore = dump(instance, "select * from pins order by id");

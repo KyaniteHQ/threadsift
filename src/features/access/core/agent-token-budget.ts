@@ -4,7 +4,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { BUDGET_SPENT } from "../../../core/contract/agent-token-contract.ts";
 import type { BudgetSpent, TokenBudget } from "../../../core/contract/agent-token-contract.ts";
-import { aliasAnswers, isRefusedLink, parseLink } from "../../../core/contract/links.ts";
+import { isRefusedLink, parseLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
 import { DAY_MS, startOfNextUtcDay, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -24,12 +24,10 @@ export function retryAfterSeconds({ until }: Readonly<BudgetSpent>, now: number)
   return Math.max(1, Math.ceil((until - now) / 1000));
 }
 
-export function budgetOf(limit: number | null, added: number, now: number): TokenBudget {
+export function budgetOf(limit: number | null, added: number): TokenBudget {
   if (limit === null) return { kind: "unlimited", added };
 
-  return added < limit
-    ? { kind: "within", limit, added, left: limit - added }
-    : { kind: "spent", limit, added, until: startOfNextUtcDay(now) };
+  return { kind: added < limit ? "within" : "spent", limit, added };
 }
 
 function spentUntilMidnight(now: number): BudgetSpent {
@@ -158,17 +156,12 @@ async function possiblyNew(db: Database, urls: ReadonlyArray<string>): Promise<n
   const [stored, aliases] = await Promise.all([
     storedAddresses(db, [...links.values()]),
     db
-      .select({ key: itemAliases.normalizedUrl, address: itemAliases.address })
+      .select({ key: itemAliases.normalizedUrl })
       .from(itemAliases)
       .where(among(itemAliases.normalizedUrl, listed)),
   ]);
 
-  const known = new Set(stored.keys());
-
-  for (const { key, address } of aliases) {
-    if (aliasAnswers(address)) known.add(key);
-    else known.delete(key);
-  }
+  const known = new Set([...stored.keys(), ...aliases.map(({ key }) => key)]);
 
   return links.size - known.size;
 }

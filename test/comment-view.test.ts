@@ -38,13 +38,9 @@ describe("the Reader shows the comments that pass the script's first step until 
 
     const row = await listed(id);
 
-    assert.deepEqual(await view(id), {
-      filter: "kept",
-      count: { filter: "kept", shown: 1, kept: 1, total: 6 },
-    });
+    assert.deepEqual(await view(id), { filter: "kept" });
     assert.deepEqual(await nodes(id), ["stub:c2", "comment:c3"]);
     assert.deepEqual(row?.commentCount, { filter: "kept", shown: 1, kept: 1, total: 6 });
-    assert.equal((await instance.detail(id)).comments.kept, 1);
 
     const other = { digest: { ...DIGEST, keptComments: ["c6"] } };
 
@@ -64,7 +60,7 @@ describe("the Reader shows the comments that pass the script's first step until 
       shown: 3,
       total: 6,
     });
-    assert.partialDeepStrictEqual(detail.comments.nodes[0], { id: "c1", points: 3 });
+    assert.partialDeepStrictEqual(detail.comments.nodes[0], { id: "c1", kind: "comment" });
 
     const path = `/api/items/${String(id)}/highlights`;
     const revision = detail.highlights.revisions.comments;
@@ -129,7 +125,6 @@ describe("the Reader shows the comments that pass the script's first step until 
 });
 
 const COMMENT: CommentRow = {
-  source: "reddit",
   id: "c1",
   parentId: null,
   depth: 0,
@@ -140,13 +135,11 @@ const COMMENT: CommentRow = {
   author: null,
   byAuthor: false,
   body: "A comment.",
-  score: 1,
   postedAt: null,
 };
 
 const causeOf = (outcome: ThreadReport["digest"]["outcome"], stored: boolean, provider = true) => {
   const { view } = commentsViewOf([COMMENT], {
-    reported: null,
     archive: null,
     published: false,
     digest: { outcome, stored, provider, eligible: true },
@@ -157,7 +150,6 @@ const causeOf = (outcome: ThreadReport["digest"]["outcome"], stored: boolean, pr
 
 it("shows the place of a parent that was not saved before its reply", () => {
   const { nodes } = commentsViewOf([{ ...COMMENT, id: "b", parentId: "a" }], {
-    reported: null,
     archive: null,
     published: false,
     digest: { outcome: "none", stored: false, provider: true, eligible: true },

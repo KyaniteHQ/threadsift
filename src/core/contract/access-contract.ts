@@ -40,7 +40,6 @@ export const REFUSAL_CODES = [
   "setup-missing",
   "setup-short",
   "owner-key-changed",
-  "owner-key-required",
   "reset-missing",
   "reset-short",
   "reset-used",

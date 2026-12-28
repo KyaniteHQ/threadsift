@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
-import { ExportStatusSchema, StartedExportSchema } from "../src/core/contract/export-contract.ts";
+import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
 import { openJobOfKind } from "./bot-task-fixtures.ts";
 import { chatModel } from "./chat-model.ts";
 import { countedCalls } from "./database-calls.ts";
@@ -118,7 +118,7 @@ describe("the database calls of an action, each of which waits on Cloudflare", (
     await savedLibrary(instance, SAVED);
 
     using exporting = await countedCalls(instance);
-    await exporting.during(() => instance.read("POST", "/api/export", StartedExportSchema));
+    await exporting.during(() => instance.send("POST", "/api/export"));
 
     const { state } = await until(
       "the Export has stopped running",

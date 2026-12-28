@@ -50,7 +50,7 @@ export async function seedRightToLeft(instance: Readonly<Instance>): Promise<num
     revision: item.highlights.revisions.post,
     selector: { ...selectorAt(text, codePointCount(text, text.indexOf(exact)), exact.length) },
   });
-  await instance.send("POST", "/api/tokens", { name: topic });
+  await instance.send("POST", "/api/tokens", { name: topic, scopes: ["read"] });
 
   return id;
 }

@@ -13,6 +13,7 @@ import { guardHolds } from "../src/core/kernel/guards.ts";
 import { items } from "../src/core/schema/schema.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
+import { stagedRestore } from "./restore-fixtures.ts";
 import { DIGEST } from "./x-thread-client.ts";
 
 const ADDRESS = "https://example.com/1";
@@ -59,7 +60,7 @@ describe("a claim takes the next job that may run, and gives it to one runner", 
     const ofItem = kind !== "proposals" && kind !== "restore";
 
     rows().exec(
-      "insert into jobs (id, kind, item_id, restore_id, address, state, attempts, next_attempt_at, claim_expires, single_call) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "insert into jobs (id, kind, item_id, restore_id, address, state, attempts, next_attempt_at, claim_expires, stale_requeues) values (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
       id,
       kind,
       ofItem ? item : null,
@@ -69,7 +70,6 @@ describe("a claim takes the next job that may run, and gives it to one runner", 
       attempts,
       due,
       expires ?? null,
-      null,
     );
   };
 
@@ -115,9 +115,7 @@ describe("a claim takes the next job that may run, and gives it to one runner", 
   });
 
   it("runs only the Restore while a Restore holds the library", async () => {
-    rows().exec(
-      "insert into restores (id, state, phase, bytes, parts, part_bytes, created_at, updated_at) values (1, 'running', 'tables', 1, 1, 1, 1, 1)",
-    );
+    stagedRestore(rows());
     job(1, { due: 1 });
     job(2, { kind: "proposals", due: 2 });
     job(3, { kind: "restore", due: 3 });

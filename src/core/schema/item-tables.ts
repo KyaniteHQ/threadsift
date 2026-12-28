@@ -11,23 +11,12 @@ import {
 
 import { DIGEST_FAILURES } from "../contract/digest-failure.ts";
 import { FETCH_RESULTS } from "../contract/fetch-results.ts";
-import {
-  ARTICLE_KIND,
-  FAILURE_REASONS,
-  KINDS,
-  SOURCES,
-  SOURCE_OF_KIND,
-} from "../contract/item-contract.ts";
+import { FAILURE_REASONS, KINDS, SOURCES, SOURCE_OF_KIND } from "../contract/item-contract.ts";
 import { READING_PROGRESS_MAX, READING_PROGRESS_MIN } from "../contract/reading-progress.ts";
 import { DAY_MS } from "../contract/time-units.ts";
 import { X_READ_NOTES } from "../contract/x-read-note.ts";
 import { tags, topics } from "./catalog-tables.ts";
 import { caseOf, listed } from "./schema-checks.ts";
-
-const articleWordCount = customType<{ data: number; driverData: number }>({
-  dataType: () =>
-    `integer constraint items_article_words_check check (article_words is null or (kind = '${ARTICLE_KIND}' and typeof(article_words) = 'integer' and article_words > 0))`,
-});
 
 const digestMarkerColumn = customType<{
   data: (typeof DIGEST_FAILURES)[number];
@@ -59,7 +48,6 @@ export const items = sqliteTable(
     title: text("title"),
     author: text("author"),
     community: text("community"),
-    articleWords: articleWordCount("article_words"),
     postText: text("post_text"),
     postTextKey: text("post_text_key"),
     postedAt: integer("posted_at"),
@@ -79,6 +67,10 @@ export const items = sqliteTable(
     check("items_post_text_check", sql`${table.postText} is null or ${table.postTextKey} is null`),
     check("items_reason_check", sql`${table.reason} in (${listed(FAILURE_REASONS)})`),
     check(
+      "items_read_at_end_check",
+      sql`${table.readingProgress} is not ${sql.raw(String(READING_PROGRESS_MAX))} or ${table.readToEnd} = 1`,
+    ),
+    check(
       "items_source_kind_check",
       sql`${table.source} is (${caseOf(table.kind, SOURCE_OF_KIND)})`,
     ),
@@ -92,8 +84,6 @@ export const items = sqliteTable(
     index("items_post_text_key").on(table.postTextKey),
   ],
 );
-
-export const IS_READ = sql<boolean>`(${items.readToEnd} or coalesce(${items.readingProgress} = ${READING_PROGRESS_MAX}, 0))`;
 
 export const githubRepos = sqliteTable("github_repos", {
   itemId: integer("item_id")

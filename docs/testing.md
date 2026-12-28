@@ -85,7 +85,7 @@ The live check reaches the internet and blocks nothing. Run it by hand before a 
 
 ## Live deployment guard
 
-Only the `deploy` job of the gate workflow targets the live Worker, with `--mode live`. A machine signed in to `cf` may reach a live account, of this or another project. A `cf d1` command reaches the real database unless it has `--local`, so a local check passes it. `cf d1 query` has no local mode, so use `cf d1 raw`. The one exception is [moving the live database onto the baseline](architecture/ci-releases-and-rollback.md#moving-a-database-onto-the-baseline), which the owner or the orchestrator does by hand.
+Only the `deploy` job of the gate workflow targets the live Worker, with `--mode live`. A machine signed in to `cf` may reach a live account, of this or another project. A `cf d1` command reaches the real database unless it has `--local`, so a local check passes it. `cf d1 query` has no local mode, so use `cf d1 raw`.
 
 ## Layout shift sweep
 
@@ -108,6 +108,6 @@ Prove these by hand when your change touches them:
 - The answer of the Grok Bot's webhook, and the bot script's update path.
 - How workerd follows a redirect. The test of `originFetch` runs on Node.
 - `pnpm run deploy` past its check of the secrets file.
-- An Export over 4 GiB or 65,535 entries, one during a deploy that changes the table list, and one whose change pass goes on in the next slice.
+- An Export over 4 GiB or 65,535 entries, and one whose change pass goes on in the next slice.
 - A run of the Reddit archive fill.
 - The deployed copy, beyond the 200 of `/api/session` that the deploy waits for.

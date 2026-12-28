@@ -130,7 +130,6 @@ function ChoiceRows({
     <div
       ref={listRef}
       className={row.inline ? CHOICES : LIST}
-      data-choices
       role="radiogroup"
       aria-labelledby={labelledBy}
       aria-describedby={described}

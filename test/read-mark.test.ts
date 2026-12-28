@@ -17,14 +17,14 @@ import {
   vaultOn,
 } from "./reading-fixtures.ts";
 import { TARGETS } from "./reading-targets.ts";
-import { HOLD_LIBRARY, RELEASE_LIBRARY } from "./x-withdraw-fixtures.ts";
+import { RELEASE_LIBRARY, libraryHeld } from "./x-withdraw-fixtures.ts";
 
 const START = {
   unread: {},
   started: { readingProgress: 40 },
   read: { readingProgress: 70, readToEnd: true },
   "read without a percent": { readToEnd: true },
-  "a stored 100 without the mark": { readingProgress: 100 },
+  "read to the end": { readingProgress: 100, readToEnd: true },
   "link-only": { postText: null },
   "a started link-only Item": { postText: null, readingProgress: 40 },
 } as const;
@@ -51,8 +51,8 @@ const MEASUREMENTS: ReadonlyArray<
   ["read", "40%", "Read 40"],
   ["read", "100%", "Read 100"],
   ["read", "the top", "Read"],
-  ["a stored 100 without the mark", "40%", "Read 40"],
-  ["a stored 100 without the mark", "the top", "Read"],
+  ["read to the end", "40%", "Read 40"],
+  ["read to the end", "the top", "Read"],
   ["link-only", "40%", null],
   ["link-only", "100%", null],
   ["link-only", "the top after the end", null],
@@ -64,11 +64,11 @@ const MARKS: ReadonlyArray<readonly [keyof typeof START, boolean, string]> = [
   ["unread", true, "Read"],
   ["started", true, "Read 40"],
   ["read", true, "Read 70"],
-  ["a stored 100 without the mark", true, "Read 100"],
+  ["read to the end", true, "Read 100"],
   ["link-only", true, "Read"],
   ["read", false, "Unread"],
   ["read without a percent", false, "Unread"],
-  ["a stored 100 without the mark", false, "Unread"],
+  ["read to the end", false, "Unread"],
   ["unread", false, "Unread"],
   ["started", false, "Started 40"],
   ["link-only", false, "Unread"],
@@ -152,7 +152,7 @@ for (const target of TARGETS) {
       ],
     );
 
-    await db.run(sql.raw(HOLD_LIBRARY));
+    await libraryHeld(db);
     assert.deepEqual(
       await states([
         () => marked(instance, id, { read: true, itemRevision: 1 }),
@@ -211,13 +211,6 @@ it("refuses a mark and a measurement of another library, text or Item revision, 
     await refuses(instance, id, `${event}, other text`, send({ revision: 2 }), changed);
     await refuses(instance, id, `${event}, older revision`, send({ itemRevision: 4 }), changed);
     await refuses(instance, id, `${event}, newer revision`, send({ itemRevision: 6 }), changed);
-    await refuses(
-      instance,
-      id,
-      `${event}, no Item revision`,
-      send({ itemRevision: undefined }),
-      changed,
-    );
   });
   await inOrder([true, false], async (read) => {
     const send = (more: object) => () => marked(instance, id, { read, itemRevision: 5, ...more });
@@ -242,7 +235,7 @@ it("refuses a mark and a measurement of another library, text or Item revision, 
     other,
   );
 
-  await db.run(sql.raw(HOLD_LIBRARY));
+  await libraryHeld(db);
   const held = { status: 503, code: "restoring" };
 
   await refuses(

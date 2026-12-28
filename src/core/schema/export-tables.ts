@@ -18,10 +18,10 @@ export const exportRuns = sqliteTable(
     dirBytes: integer("dir_bytes").notNull().default(0),
     tailBytes: integer("tail_bytes").notNull().default(0),
     parts: integer("parts").notNull().default(0),
-    tally: text("tally").notNull().default("{}"),
+    tally: text("tally").notNull(),
     failure: text("failure", { enum: EXPORT_FAILURES }),
     updatedAt: integer("updated_at").notNull(),
-    changesFrom: integer("changes_from").notNull().default(0),
+    changesFrom: integer("changes_from").notNull(),
   },
   (table) => [
     check("exports_values_check", sql`${table.state} in (${listed(EXPORT_STATES)})`),

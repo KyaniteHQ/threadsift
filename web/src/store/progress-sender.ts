@@ -3,7 +3,7 @@ import { READING_PROGRESS_MAX } from "../../../src/core/contract/reading-progres
 import type { ReadingProgressRequest } from "../../../src/core/contract/reading-progress.ts";
 import type { ItemWrites, Origin, WriteAnswer } from "./item-writes.ts";
 
-export type Measurement = Readonly<ReadingProgressRequest> & { readonly itemRevision: number };
+export type Measurement = Readonly<ReadingProgressRequest>;
 
 export interface ProgressSender {
   readonly keep: (id: number, record: Measurement, refused: () => void) => void;

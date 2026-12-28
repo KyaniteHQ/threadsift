@@ -1,6 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
 
-import { BOOKMARK_IMPORT } from "../../../core/contract/import-contract.ts";
 import type {
   BookmarkWindow,
   BookmarkWindowState,
@@ -19,9 +18,7 @@ export async function readBookmarkWindow(db: Database): Promise<BookmarkWindowSt
     WINDOW_ID,
   );
 
-  return found === undefined
-    ? undefined
-    : { name: BOOKMARK_IMPORT, cursor: found.pages, updatedAt: found.updatedAt };
+  return found === undefined ? undefined : { cursor: found.pages, updatedAt: found.updatedAt };
 }
 
 function windowWrite(db: Database, pages: BookmarkWindow, previousUpdatedAt: number | null) {
@@ -30,7 +27,7 @@ function windowWrite(db: Database, pages: BookmarkWindow, previousUpdatedAt: num
   return previousUpdatedAt === null
     ? db
         .insert(bookmarkWindow)
-        .values({ id: WINDOW_ID, pages, createdAt: now, updatedAt: now })
+        .values({ id: WINDOW_ID, pages, updatedAt: now })
         .onConflictDoNothing()
         .returning({ id: bookmarkWindow.id })
     : db

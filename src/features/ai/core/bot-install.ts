@@ -31,12 +31,10 @@ function stateOf(expected: string, row: Readonly<BotRow> | undefined): BotState 
     return { state: "unreported" };
   }
 
-  const { version, skillVersion: skill, reportedAt } = row;
+  const { version, skillVersion, reportedAt } = row;
 
   if (version === expected) {
-    return skill === expected
-      ? { state: "current", version, reportedAt }
-      : { state: "skill-waits", version, reportedAt, skill };
+    return { state: skillVersion === expected ? "current" : "skill-waits", version, reportedAt };
   }
 
   if (releaseNumber(version) > releaseNumber(expected)) {
@@ -77,12 +75,12 @@ export async function saveBotUpdate(
   return viewOf(row);
 }
 
-export async function createBotToken(
+export function createBotToken(
   ports: Ports,
   sessionId: string,
   read: boolean,
 ): ReturnType<typeof createToken> {
-  const created = await createToken(ports, sessionId, {
+  return createToken(ports, sessionId, {
     name: BOT_TOKEN_NAME,
     scopes: botTokenScopes(read),
     alongside: (digest) => [
@@ -95,8 +93,6 @@ export async function createBotToken(
         .onConflictDoUpdate({ target: threadsiftBot.id, set: { tokenId: sql`excluded.token_id` } }),
     ],
   });
-
-  return created === null ? null : { ...created, token: { ...created.token, botInstall: true } };
 }
 
 export async function reportBotInstall(

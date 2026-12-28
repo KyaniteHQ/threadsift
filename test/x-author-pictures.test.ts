@@ -31,7 +31,7 @@ describe("the Daily check removes the picture of an author whose post X reports 
     assert.deepEqual(await gone(idAt(-10)), { kind: "applied", removed: 1, refreshed: 0 });
 
     assert.deepEqual(await picturesOf(instance, itemId), {
-      rows: [["someone", kept, null]],
+      rows: [["someone", kept, "stored"]],
       files: [kept],
       routes: ["someone"],
       mediaRows: 1,
@@ -51,7 +51,7 @@ describe("the Daily check removes the picture of an author whose post X reports 
       await namedItem(instance, id, { ...read, post });
       await instance.core.files.put(photo, new TextEncoder().encode("photo"));
       instance.database.exec(
-        "insert into media (item_id, kind, source_url, position, outcome, file_key, content_type, size) values (?, 'image', 'https://pbs.twimg.com/media/quoted.png', 0, 'stored', ?, 'image/png', 5)",
+        "insert into media (item_id, source_url, position, outcome, file_key, content_type, size, role, alt) values (?, 'https://pbs.twimg.com/media/quoted.png', 0, 'stored', ?, 'image/png', 5, 'photo', '')",
         itemId,
         photo,
       );
@@ -76,8 +76,8 @@ describe("the Daily check removes the picture of an author whose post X reports 
     assert.deepEqual(await gone(item.quoted), { kind: "applied", removed: 1, refreshed: 0 });
     assert.deepEqual(await picturesOf(instance, item.itemId), {
       rows: [
-        ["bob", item.bob, null],
-        ["someone", item.own, null],
+        ["bob", item.bob, "stored"],
+        ["someone", item.own, "stored"],
       ],
       files: [item.own, item.bob].toSorted(),
       routes: ["bob", "someone"],
@@ -86,7 +86,7 @@ describe("the Daily check removes the picture of an author whose post X reports 
 
     assert.deepEqual(await gone(item.answer), { kind: "applied", removed: 1, refreshed: 0 });
     assert.deepEqual(await picturesOf(instance, item.itemId), {
-      rows: [["someone", item.own, null]],
+      rows: [["someone", item.own, "stored"]],
       files: [item.own],
       routes: ["someone"],
       mediaRows: 1,

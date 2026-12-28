@@ -21,9 +21,10 @@ const SIGNED_IN = {
   database: LIBRARY,
   noItems: false,
   spentResetCodeIn: null,
+  signIn: "this-sign-in",
 } as const;
 
-const SIGNED_OUT = { state: "signed-out", needsOwnerKey: false, resetWay: "log" } as const;
+const SIGNED_OUT = { state: "signed-out", resetWay: "log" } as const;
 
 const READ_AT = { database: LIBRARY, itemId: ITEM } as const;
 
@@ -57,7 +58,7 @@ describe("the sign-out of the owner", () => {
     await drawn();
     assert.equal(lastDrawn(draws).view.state, "signed-in");
     openingOf(LIBRARY, ITEM).acted();
-    keepDraft(LIBRARY, ITEM, { body: "A text the owner typed.", revision: 1 }, null);
+    keepDraft(LIBRARY, ITEM, { body: "A text the owner typed.", revision: 1 });
     keepPlace(READ_AT, PLACE);
 
     const finish = lastDrawn(draws).signOut.start()?.finish;
@@ -104,7 +105,7 @@ describe("the sign-out of the owner", () => {
     onTestFinished(close);
 
     await drawn();
-    keepDraft(LIBRARY, ITEM, { body: "A text the owner typed.", revision: 1 }, null);
+    keepDraft(LIBRARY, ITEM, { body: "A text the owner typed.", revision: 1 });
 
     const finish = lastDrawn(draws).signOut.start()?.finish;
 

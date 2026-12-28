@@ -22,8 +22,13 @@ it("publishes mixed missing and stored pictures across successive file windows",
   entries.delete(name);
   const target = await fresh(t);
   const done = await restoredVersion(target, zipOf(entries));
-  assert.deepEqual([done.files, done.missingFiles], [5, 1]);
-  assert.equal(target.database.rowCount("item_file_objects", "published=1"), 6);
+  assert.equal(done.missingFiles, 1);
+  assert.deepEqual(
+    [0, 1].map((absent) =>
+      target.database.rowCount("item_file_objects", "published=1 and absent=?", absent),
+    ),
+    [5, 1],
+  );
   await cleanFiles(target.core);
   await Promise.all(
     staged.images.map(async (image) => {

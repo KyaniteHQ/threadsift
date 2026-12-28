@@ -26,7 +26,6 @@ const WRITTEN: Page = {
   revision: 3,
   builtFrom: BUILT,
   failure: null,
-  updatedAt: 1,
 };
 
 const PAGES = {
@@ -122,12 +121,10 @@ describe("a Topic overview changes only as its event says", () => {
 
     const [failed, other] = await stored();
 
-    assert.ok(failed !== undefined);
     assert.deepEqual(other, OTHER);
     assert.deepEqual(failed, {
       ...(page ?? { topicId: 1, overview: null, revision: 0, builtFrom: [] }),
       failure: "unreachable",
-      updatedAt: page?.updatedAt ?? failed.updatedAt,
     });
   });
 
@@ -140,8 +137,7 @@ describe("a Topic overview changes only as its event says", () => {
 
     const [written, ...others] = await stored();
 
-    assert.ok(written !== undefined && written.updatedAt > 1);
-    assert.deepEqual(written, { ...next, failure: null, updatedAt: written.updatedAt });
+    assert.deepEqual(written, { ...next, failure: null });
     assert.deepEqual(others, [OTHER]);
   });
 });

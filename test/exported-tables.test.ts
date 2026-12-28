@@ -4,11 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeAll, describe, it, vi } from "vitest";
 
 import { exportFilesPrefix } from "../src/core/contract/file-keys.ts";
-import {
-  BACKUP_TABLES,
-  CARRIED_TABLES,
-  backupTable,
-} from "../src/features/backup/core/backup-tables.ts";
+import { BACKUP_TABLES, backupTable } from "../src/features/backup/core/backup-tables.ts";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import { differencesIn, exportedRows, rowsNow } from "./exported-rows.ts";
 import { Instance } from "./instance.ts";
@@ -90,10 +86,6 @@ it("holds every row as it is at the end, also of each table that is written to w
       for (const table of Object.keys(BACKUP_TABLES)) {
         written.set(table, plantedRow(instance, table));
       }
-
-      for (const { table, parent, column } of CARRIED_TABLES) {
-        plantedRow(instance, parent, 1, { [column]: written.get(table) ?? 0 });
-      }
     }
 
     await put(key, bytes);
@@ -102,7 +94,6 @@ it("holds every row as it is at the end, also of each table that is written to w
   const entries = await entriesOf(await exportedZip(instance));
   const tables = Object.keys(BACKUP_TABLES);
   const read = tables.map((table) => {
-    const carrier = CARRIED_TABLES.find((carried) => carried.table === table);
     const { columns, leftOut } = backupTable(table);
 
     return {
@@ -110,11 +101,7 @@ it("holds every row as it is at the end, also of each table that is written to w
       columns,
       leftOut,
       inZip: exportedRows(instance, entries, table),
-      stored: rowsNow(
-        instance,
-        table,
-        carrier && `id in (select ${carrier.column} from ${carrier.parent})`,
-      ),
+      stored: rowsNow(instance, table),
     };
   });
 

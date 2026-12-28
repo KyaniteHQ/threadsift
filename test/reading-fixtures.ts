@@ -5,6 +5,7 @@ import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
+import { READING_PROGRESS_MAX } from "../src/core/contract/reading-progress.ts";
 import type { ReadMarkRequest } from "../src/core/contract/reading-progress.ts";
 import { itemRevisions, items, mirrorNotes, vaultSettings } from "../src/core/schema/schema.ts";
 import { publishFetched } from "../src/features/item/core/item-publish.ts";
@@ -70,7 +71,7 @@ export async function storedReading(db: Database, id: number) {
 
 export async function readingState(db: Database, id: number): Promise<string> {
   const { percent, read } = await storedReading(db, id);
-  const state = read || percent === 100 ? "Read" : percent === null ? "Unread" : "Started";
+  const state = read ? "Read" : percent === null ? "Unread" : "Started";
 
   return percent === null ? state : `${state} ${String(percent)}`;
 }
@@ -117,7 +118,7 @@ export async function measured(
     percent: number | null;
     readToEnd?: true;
     revision?: number;
-    itemRevision?: number;
+    itemRevision: number;
     library?: string;
   }>,
 ) {
@@ -135,9 +136,7 @@ type Found = Extract<FetchedContent["concluded"], { status: "ok" }>["found"];
 export const ARTICLE = {
   kind: "article",
   postText: "Other words.",
-  articleWords: 2,
   postedAt: null,
-  videos: [],
   images: [],
   url: "https://reading.invalid/other",
 } as const satisfies Found["content"];
@@ -175,5 +174,8 @@ export const queuedNote = (db: Database, id: number) =>
   db.$count(mirrorNotes, sql`kind = 'item' and subject_key = ${id}`);
 
 export function storePercent(db: Database, id: number, readingProgress: number) {
-  return db.update(items).set({ readingProgress }).where(eq(items.id, id));
+  return db
+    .update(items)
+    .set({ readingProgress, readToEnd: readingProgress === READING_PROGRESS_MAX })
+    .where(eq(items.id, id));
 }

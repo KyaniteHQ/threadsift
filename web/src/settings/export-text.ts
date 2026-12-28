@@ -31,7 +31,7 @@ export const EXPORT_TEXT = {
   downloading:
     "Your browser shows the download’s progress. An interrupted download has to start over.",
   refused:
-    "No instance can restore this zip, because it holds something an older version saved that a restore doesn’t take. This is usually a very long note, highlight or repository description. Shorten the note, or delete the highlight or the item, then export again.",
+    "No instance can restore this zip, because it holds something a restore doesn’t take. This is usually a very long repository description. Delete the item, then export again.",
   running: "Exporting…",
   ready: "Export ready",
   startFailed:
@@ -72,7 +72,6 @@ const WORKER_DOWNLOAD = "On Cloudflare, downloading a zip this large hasn’t be
 
 const FAILURE_TEXT = {
   "gave-up": `The export failed after ${String(MAX_ATTEMPTS)} tries on one step. Press Start export to run it from the beginning.`,
-  "list-changed": "The export stopped because this instance was updated while it ran.",
   "record-refused":
     "The export stopped because one item holds a saved page that a restore could not read back.",
   "library-busy":

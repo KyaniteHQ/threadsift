@@ -1,6 +1,5 @@
 import { webUrlOf } from "./addresses.ts";
 import { embedLinkOf } from "./article-embed-links.ts";
-import type { EmbedLink } from "./article-embed-links.ts";
 
 export function baseOf(document: Document, url: string): string {
   const declared = document.querySelector("base[href]")?.getAttribute("href");
@@ -26,12 +25,12 @@ function urlsOf(element: Element, base: string): ReadonlyArray<string> {
   return [...urls];
 }
 
-function linksOf(element: Element, base: string): ReadonlyArray<EmbedLink> {
-  const tag = element.tagName.toLowerCase();
+function linksOf(element: Element, base: string): ReadonlyArray<string> {
+  const urls = urlsOf(element, base);
 
-  return urlsOf(element, base).map(
-    (url) => (tag === "iframe" ? embedLinkOf(url) : null) ?? { url, video: tag === "video" },
-  );
+  return element.tagName.toLowerCase() === "iframe"
+    ? urls.map((url) => embedLinkOf(url) ?? url)
+    : urls;
 }
 
 function paragraphOf(document: Document, url: string): Element {
@@ -45,25 +44,8 @@ function paragraphOf(document: Document, url: string): Element {
   return paragraph;
 }
 
-export function replaceMedia(document: Document, base: string): ReadonlyArray<EmbedLink> {
-  const linked: Array<EmbedLink> = [];
-
+export function replaceMedia(document: Document, base: string): void {
   for (const element of document.querySelectorAll("video, audio, iframe")) {
-    const links = linksOf(element, base);
-
-    element.replaceWith(...links.map(({ url }) => paragraphOf(document, url)));
-    linked.push(...links);
+    element.replaceWith(...linksOf(element, base).map((url) => paragraphOf(document, url)));
   }
-
-  return linked;
-}
-
-export function retainedVideos(
-  linked: ReadonlyArray<EmbedLink>,
-  linkedAddresses: ReadonlyArray<string>,
-): ReadonlyArray<string> {
-  const videos = new Set(linked.flatMap(({ url, video }) => (video ? [url] : [])));
-  const retained = new Set(linkedAddresses.map((address) => URL.parse(address)?.href ?? ""));
-
-  return [...videos].filter((url) => retained.has(url));
 }

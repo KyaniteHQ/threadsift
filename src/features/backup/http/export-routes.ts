@@ -12,7 +12,6 @@ import {
   ExportStatusSchema,
   REFUSED_ITEMS_SHOWN,
   SETTLE_MS,
-  StartedExportSchema,
 } from "../../../core/contract/export-contract.ts";
 import { MAX_ATTEMPTS } from "../../../core/contract/job-contract.ts";
 import {
@@ -51,14 +50,13 @@ const startRoute = createRoute({
   middleware: OWNER,
   description: accessNote(OWNER, LEAK),
   responses: {
-    202: jsonBody(
-      StartedExportSchema,
-      `An export started and its first slice is queued; \`id\` names it. The export is a chain of job slices that survives a restart. A ready export that already exists is replaced and its objects are deleted.`,
+    202: noContent(
+      `An export started and its first slice is queued. \`GET /api/export\` answers its \`id\`. The export is a chain of job slices that survives a restart. A ready export that already exists is replaced and its objects are deleted.`,
     ),
     ...accessRefusals(OWNER),
     409: jsonBody(
       ErrorResponseSchema,
-      "An export is running already. Wait for it, or delete it with `DELETE /api/export`.",
+      "An export is running already. Wait for it, or delete it with `DELETE /api/export?id={id}`.",
     ),
     503: jsonBody(
       UnavailableResponseSchema,
@@ -81,7 +79,7 @@ const statusRoute = createRoute({
   responses: {
     200: jsonBody(
       ExportStatusSchema,
-      `The newest export that has not expired, or \`{ "state": "none" }\`. \`running\` carries \`entries\`, \`dataBytes\`, \`parts\` and \`openItems\`, the number of Items read so far that had an open fetch, Digest or X verification. \`ready\` adds \`finishedAt\`, \`zipBytes\`, the size of the download, \`suppliedDigests\`, which is true when an Item that a Restore of the zip brings back holds a Digest it was saved with and no Digest job has published yet, \`pendingPages\`, which is true when such an Item holds a page that the Extension sent and no fetch has published yet, \`directoryBytes\`, the size of the list of files in the zip, \`refusedRecords\`, how many written records a Restore of the zip refuses, because an older version saved them (a record that changed while the export ran can count more than once), and \`refusedItems\`, up to ${String(REFUSED_ITEMS_SHOWN)} Items that hold one. A Restore refuses the whole zip when \`refusedRecords\` is over 0, \`zipBytes\` is over ${String(RESTORE_MAX_BYTES)} or \`directoryBytes\` is over ${String(RESTORE_DIRECTORY_BYTES)}. Its \`openItems\`, \`suppliedDigests\` and \`pendingPages\` describe the library as it was when the export finished. It is kept ${String(EXPORT_KEEP_MS / HOUR_MS)} hours after \`finishedAt\`. \`failed\` carries a \`failure\` word: \`gave-up\` (a slice failed ${String(MAX_ATTEMPTS)} times), \`list-changed\` (a deploy changed the list of tables while it ran), \`x-post-removed\` (the export held a post X required Threadsift to remove, so its zip was deleted), \`record-refused\` (an Item holds a saved page that Restore could not read back) or \`library-busy\` (the library still changed after the export had written the changes made while it ran ${String(EXPORT_CHANGE_PASSES)} times). An export the owner stopped, or a newer export replaced, is never returned: the first reads as \`none\` and the second is never the newest. Times are in milliseconds.`,
+      `The newest export that has not expired, or \`{ "state": "none" }\`. \`running\` carries \`entries\`, \`dataBytes\` and \`openItems\`, the number of Items read so far that had an open fetch, Digest or X verification. \`ready\` carries \`entries\` and \`openItems\` too, \`zipBytes\`, the size of the download, \`suppliedDigests\`, which is true when an Item that a Restore of the zip brings back holds a Digest it was saved with and no Digest job has published yet, \`pendingPages\`, which is true when such an Item holds a page that the Extension sent and no fetch has published yet, \`directoryBytes\`, the size of the list of files in the zip, \`refusedRecords\`, how many written records a Restore of the zip refuses (a record that changed while the export ran can count more than once), and \`refusedItems\`, up to ${String(REFUSED_ITEMS_SHOWN)} Items that hold one. A Restore refuses the whole zip when \`refusedRecords\` is over 0, \`zipBytes\` is over ${String(RESTORE_MAX_BYTES)} or \`directoryBytes\` is over ${String(RESTORE_DIRECTORY_BYTES)}. Its \`openItems\`, \`suppliedDigests\` and \`pendingPages\` describe the library as it was when the export finished. It is kept ${String(EXPORT_KEEP_MS / HOUR_MS)} hours after it finished. \`failed\` carries a \`failure\` word: \`gave-up\` (a slice failed ${String(MAX_ATTEMPTS)} times), \`x-post-removed\` (the export held a post X required Threadsift to remove, so its zip was deleted), \`record-refused\` (an Item holds a saved page that Restore could not read back) or \`library-busy\` (the library still changed after the export had written the changes made while it ran ${String(EXPORT_CHANGE_PASSES)} times). An export the owner stopped, or a newer export replaced, is never returned: the first reads as \`none\` and the second is never the newest.`,
     ),
     ...accessRefusals(OWNER),
   },
@@ -111,15 +109,15 @@ const deleteRoute = createRoute({
   path: "/api/export",
   middleware: OWNER,
   description: accessNote(OWNER, LEAK),
-  request: { query: IdParamSchema.partial() },
+  request: { query: IdParamSchema },
   responses: {
     204: noContent(
-      `The newest export is gone from \`GET /api/export\`. With \`id\` in the query, only the export of that id is deleted, so a page that shows an older export cannot delete a newer one. A ready or failed export has its stored objects deleted at once. A running export stops, and the sweep deletes its objects ${String(SETTLE_MS / MINUTE_MS)} minutes later. A slice that a pause held past that point can still write afterwards, and a later sweep deletes what it wrote.`,
+      `The export that \`id\` names is gone from \`GET /api/export\`. Only the newest export can be named, so a page that shows an older export cannot delete a newer one. A ready or failed export has its stored objects deleted at once. A running export stops, and the sweep deletes its objects ${String(SETTLE_MS / MINUTE_MS)} minutes later. A slice that a pause held past that point can still write afterwards, and a later sweep deletes what it wrote.`,
     ),
     ...accessRefusals(OWNER),
     404: jsonBody(
       ErrorResponseSchema,
-      "There is no export to delete, or the newest one is not the one that `id` names.",
+      "The newest export is not the one that `id` names, or there is none.",
     ),
   },
 });
@@ -130,7 +128,7 @@ export function registerExportRoutes(app: OpenAPIHono, ports: Ports): void {
 
     switch (started.kind) {
       case "started":
-        return c.json({ id: started.id }, 202);
+        return c.body(null, 202);
       case "running":
         return c.json({ error: "An export is running already" }, 409);
       case "restoring":

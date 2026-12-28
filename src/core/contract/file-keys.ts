@@ -13,14 +13,13 @@ const FILE_NAME_MAX = FOLDER_NAME_MAX - temporaryPrefix("0".repeat(TEMPORARY_BYT
 
 const OWNER_ID = CANONICAL_NUMBER_SOURCE;
 
-const EXPORT_NAME =
-  /^(?:(?:part|dir)-[1-9][0-9]{0,9}-[0-9]{1,16}|tail-[0-9]{1,16}|(?:seen-items|seen-digests|task-runs|tasks)-[1-9][0-9]{0,9}-[1-9][0-9]{0,9}-[1-9][0-9]{0,15}-[0-9]{1,10})$/u;
+const EXPORT_NAME = /^(?:(?:part|dir)-[1-9][0-9]{0,9}-[0-9]{1,16}|tail-[0-9]{1,16})$/u;
 
 const ROOTS = [
   { root: "items", name: null },
   { root: "objects", name: /^[1-9][0-9]{0,15}-[0-9a-f]{32}$/u },
   { root: "exports", name: EXPORT_NAME },
-  { root: "restores", name: /^part-[1-9][0-9]{0,9}(?:-[0-9a-f]{32})?$/u },
+  { root: "restores", name: /^part-[1-9][0-9]{0,9}-[0-9a-f]{32}$/u },
 ] as const;
 
 export type StoreRoot = (typeof ROOTS)[number]["root"];
@@ -235,8 +234,8 @@ export function restoreFilesPrefix(restoreId: number | string): string {
   return `${RESTORE_FILES_ROOT}${restoreId}/`;
 }
 
-export function restorePartKey(restoreId: number | string, part: number, version?: string): string {
-  return `${restoreFilesPrefix(restoreId)}part-${String(part)}${version === undefined ? "" : "-" + version}`;
+export function restorePartKey(restoreId: number | string, part: number, version: string): string {
+  return `${restoreFilesPrefix(restoreId)}part-${String(part)}-${version}`;
 }
 
 export function parseFileKey(key: string): FileKey | null {

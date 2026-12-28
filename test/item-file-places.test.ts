@@ -11,13 +11,12 @@ import {
   abandonedObjects,
   copiesOf,
   resolvedFile,
-  unreferenced,
 } from "../src/core/stored-files/item-file-objects.ts";
 import { instanceDatabase } from "./instance-database.ts";
 import { storedItem } from "./reading-fixtures.ts";
 
 const KEY = "items/1/post-1-0.md";
-const SIZES = { bytes: 1, parts: 1, partBytes: 1, createdAt: 1, updatedAt: 1 };
+const SIZES = { bytes: 1, parts: 1, createdAt: 1, updatedAt: 1 };
 
 const objectId = (at: number) => String(at).padStart(32, "0");
 
@@ -48,11 +47,11 @@ describe("where the file of an Item is after a Restore", () => {
 
     await db
       .update(restoreRuns)
-      .set({ state: "running", phase: "generation-check", generationFiles: true })
+      .set({ state: "running", phase: "check" })
       .where(eq(restoreRuns.id, id));
     await db
       .update(restoreRuns)
-      .set({ state: "done", phase: "generation-finish", wrote, finishedAt: 1 })
+      .set({ state: "done", phase: "finish", wrote })
       .where(eq(restoreRuns.id, id));
 
     return id;
@@ -100,12 +99,6 @@ describe("where the file of an Item is after a Restore", () => {
       (await copiesOf(stored.db, 1)).map(({ key }) => key),
       [KEY],
     );
-  });
-
-  it("is not free to delete while a Restore of an older format writes there", async () => {
-    assert.deepEqual(await unreferenced(stored.db, [KEY]), [KEY]);
-    await stored.db.insert(restoreRuns).values({ ...SIZES, state: "running", phase: "tables" });
-    assert.deepEqual(await unreferenced(stored.db, [KEY]), []);
   });
 
   it("is cleaned up a page at a time, also when a page holds files still in use", async () => {

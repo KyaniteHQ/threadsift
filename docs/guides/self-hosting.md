@@ -29,8 +29,6 @@ When set, `SETUP_CODE` and `OWNER_RESET_CODE` must each be at least 32 character
 
 ## Reset a lost owner key
 
-If an upgrade asks for an owner key at sign-in, use the same reset. The upgrade keeps your library and the owner account.
-
 Choose **Reset owner key** on the sign-in screen. The screen shows the steps for your install. Save the new key, tick **This key is saved**, then choose **Activate key and open library** to activate it and sign out other browsers. Agent tokens keep working unless you check **Also revoke every agent token**.
 
 - **Container with `THREADSIFT_RESET_CODE_IN_LOG=true`.** Choose **Write reset code to log**, open the container in your container tool, choose **Logs**, and copy the code from the line that starts with `Owner reset code:` and ends with the time the screen names, or run `podman logs threadsift` in a terminal. A code works once and can start a reset for 15 minutes, and any unused code in the log that has not expired works. Activate the new key within 10 minutes of the reset. The screen shows the time left. When the screen says that the key was not activated, choose **Write a new reset code**. The README's quick start sets the variable. Remove it when people who must not run the Instance can read the container's log, such as a log shipper or a shared dashboard, because anyone who reads the log and opens the sign-in page can then reset the key. The reset screen then shows the next path.
@@ -213,7 +211,7 @@ Use a Cloudflare account on the Workers Paid plan with R2 turned on, Node 26 or 
 
 To update an Instance that you deployed from a checkout, run `git pull`, `pnpm install --frozen-lockfile` and `pnpm run deploy`. If your Worker is not called `threadsift`, save its name once in a file `.env` in the checkout, as the line `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME=<your Worker>`. `cf` reads that file on every deploy. Without the name you get a second, empty Worker.
 
-A deploy looks for a database with the name of the Worker and a bucket with that name and `-files`. **If yours have other names, name them on every deploy, or the Worker starts with an empty library**: put `THREADSIFT_DATABASE=<name>` and `THREADSIFT_BUCKET=<name>` in front of `pnpm run deploy`. These two do not work in `.env`, because `cf` reads only its own variables from it. The old resources stay in your account, so a deploy with the right names brings the library back. Sign in once with `pnpm exec cf auth login` if you signed in only with Wrangler before.
+A deploy looks for a database with the name of the Worker and a bucket with that name and `-files`. **If yours have other names, name them on every deploy, or the Worker starts with an empty library**: put `THREADSIFT_DATABASE=<name>` and `THREADSIFT_BUCKET=<name>` in front of `pnpm run deploy`. These two do not work in `.env`, because `cf` reads only its own variables from it. The old resources stay in your account, so a deploy with the right names brings the library back.
 
 An Instance that Cloudflare builds from your own GitHub copy updates through a pull request in that copy:
 
@@ -223,14 +221,4 @@ An Instance that Cloudflare builds from your own GitHub copy updates through a p
 2. Enable Actions and Issues in your GitHub copy. Create a fine-grained personal access token scoped to that repository. Give it read and write access to **Contents**, **Pull requests**, and **Workflows**, and read access to **Metadata**. Save it as a repository Actions secret named `UPDATE_TOKEN`. See how to [create a fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token) and [add a repository Actions secret](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets#creating-secrets-for-a-repository).
 3. If your GitHub copy has no update workflow, copy [the update workflow from the `release` branch](https://github.com/kyanitehq/threadsift/blob/release/.github/workflows/update-from-upstream.yml). Commit the file at the same path, `.github/workflows/update-from-upstream.yml`, on your GitHub copy's default branch.
 
-The **Update from upstream** workflow runs weekly. To check sooner, select it in Actions and choose **Run workflow**. In a public repository, GitHub disables scheduled runs after 60 days without repository activity, and **Enable workflow** resumes them. Before you merge an update, review any local edits it would remove. An update that replaces the migrations, such as the one that adds `migrations/0000_baseline.sql`, needs your database moved first by the steps of [Moving a database onto the baseline](../architecture/ci-releases-and-rollback.md#moving-a-database-onto-the-baseline); without them the updated Worker answers every request with an error. Workers Builds deploys the merge.
-
-### Move an older GitHub copy to `cf`
-
-A copy with the old Wrangler configuration, a file in its root whose name starts with "wrangler", cannot update by itself, because the release no longer has that file. Its update workflow fails, and the copy keeps running as it is. Move it once:
-
-1. Open your Worker in the Cloudflare dashboard and read the names under **Bindings**. When the database `DB` is not named exactly like the Worker, or the bucket `FILES` is not that name with `-files`, open **Settings**, then **Build**, and add the build variables `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` with the names you read. Without them the update starts with an empty library. Do not move a copy whose bucket has a jurisdiction, because the deploy cannot find that bucket.
-2. Replace `.github/workflows/update-from-upstream.yml` with [the one from the `release` branch](https://github.com/kyanitehq/threadsift/blob/release/.github/workflows/update-from-upstream.yml).
-3. Run **Update from upstream** in Actions, review its pull request and merge it. The pull request removes the Wrangler configuration. Keep the deploy command `pnpm run deploy`.
-
-The Worker keeps its secrets. It gets a Queue named after the Worker, such as `threadsift-jobs`. If yours had another name, delete the old Queue once the new Worker serves.
+The **Update from upstream** workflow runs weekly. To check sooner, select it in Actions and choose **Run workflow**. In a public repository, GitHub disables scheduled runs after 60 days without repository activity, and **Enable workflow** resumes them. Before you merge an update, review any local edits it would remove. Workers Builds deploys the merge.
