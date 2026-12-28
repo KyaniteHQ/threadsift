@@ -227,9 +227,16 @@ async function bringBack(playing: Playing, step: Step): Promise<boolean> {
     if (await walkTo(playing, step)) return true;
   }
 
+  const isBack = async () =>
+    (await walkTo(playing, step)) || (await isThere(playing, step.control));
+
   await openPlainly(playing);
 
-  if ((await walkTo(playing, step)) || (await isThere(playing, step.control))) return true;
+  if (await isBack()) return true;
+
+  await playing.page.evaluate(() => window.screenCheck.latestPart());
+
+  if (await isBack()) return true;
 
   const [opener] = step.way.toReversed();
 

@@ -49,6 +49,10 @@ export interface Topic {
   readonly name: string;
 }
 
+type KeyedName = {
+  [Name in PageName]: (typeof PAGE)[Name] extends { readonly path: string } ? never : Name;
+}[PageName];
+
 interface Instances extends Pick<WalkPlan, "part" | "widths"> {
   readonly full: Instance;
   readonly ids: Ids;
@@ -101,6 +105,10 @@ export function walkPlan({
     return "path" in page ? [on(full, name, page.path, SHOWS[name])] : [];
   });
 
+  const keyed: Readonly<Record<KeyedName, ReadonlyArray<WalkScreen>>> = {
+    topic: topics.map((topic, index) => onTopic(full, `topic-${String(index + 1)}`, topic)),
+  };
+
   return {
     atOnce: AT_ONCE,
     widths,
@@ -133,7 +141,7 @@ export function walkPlan({
       ...SETTING_IDS.map((id) =>
         on(full, `settings-${id}`, settingPath(id), [{ role: "region", name: SETTING_TITLES[id] }]),
       ),
-      ...topics.map((topic, index) => onTopic(full, `topic-${String(index + 1)}`, topic)),
+      ...Object.values(keyed).flat(),
       ...READ_ITEMS.map((key) => on(full, `item-${key}`, itemPath(idOf(ids, key)), ITEM_SHOWS)),
       onTopic(plain, "topic-without-overview", plainTopic),
       on(empty, "library-empty", PAGE.library.path, [{ role: "heading", name: "No items yet" }]),

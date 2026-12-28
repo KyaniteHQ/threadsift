@@ -12,6 +12,13 @@ const frame = () =>
     });
   });
 
+const LATEST_PART_MS = 320;
+
+export const latestPart = () =>
+  new Promise<void>((done) => {
+    setTimeout(done, LATEST_PART_MS);
+  });
+
 export function calm(frames: number, limit: number): Promise<void> {
   const end = performance.now() + limit;
   let left = frames;

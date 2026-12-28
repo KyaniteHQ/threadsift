@@ -156,15 +156,7 @@ function isCover(element: HTMLElement, hit: Element | null): hit is Element {
 function covered(element: HTMLElement): Array<Fault> {
   const [box] = element.getClientRects();
 
-  if (
-    box === undefined ||
-    box.top < 0 ||
-    box.left < 0 ||
-    box.bottom > window.innerHeight ||
-    box.right > window.innerWidth
-  ) {
-    return [];
-  }
+  if (box === undefined || box.top < 0 || box.bottom > window.innerHeight) return [];
 
   const { paddingLeft, paddingRight } = getComputedStyle(element);
   const start = box.left + px(paddingLeft);

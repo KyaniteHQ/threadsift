@@ -136,6 +136,18 @@ const PLANTED: Readonly<Record<string, Planted>> = {
     body: `<label>Tight field <input style="width: 40px; padding: 0"></label>`,
     faults: ['narrow-field: label > input "Tight field" shows about 5 letters'],
   },
+  "late-part": {
+    body: `
+      <p>Reading</p>
+      <script>
+        fetch("/api/part").then(() => {
+          setTimeout(() => {
+            document.querySelector("main").insertAdjacentHTML("beforeend", '<label><input style="width: 60px">Late field</label>');
+          }, 250);
+        });
+      </script>`,
+    faults: ['narrow-field: label > input "Late field" shows about'],
+  },
   "light-field-on-dark": {
     body: `<label style="display: block; background: #000; color: #fff"><input type="checkbox"> Dark band</label>`,
     faults: ['scheme-mismatch: label > input "Dark band"'],
@@ -158,7 +170,7 @@ const PLANTED: Readonly<Record<string, Planted>> = {
   },
   "choice-moves": {
     body: `
-      <label><input type="checkbox" onchange="this.parentElement.nextElementSibling.hidden = !this.checked">Hint</label>
+      <div role="group" aria-label="Hints" onchange="this.nextElementSibling.hidden = !event.target.checked"><label><input type="checkbox">Hint</label></div>
       <p hidden>A hint that needs a line of its own</p>
       <p style="margin: 0"><button>Below the hint</button></p>`,
     faults: ['choice-moves: p > button "Below the hint" moved 0,'],

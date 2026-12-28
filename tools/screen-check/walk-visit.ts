@@ -388,11 +388,17 @@ async function loadFaults(visit: Visit): Promise<Array<Finding>> {
   await page.evaluate(dressAndSettle);
 
   const onFaces = await page.evaluate(() => window.screenCheck.takeShifts());
+
+  await settle(visit);
+  await page.evaluate(() => window.screenCheck.latestPart());
+  await page.evaluate(dressAndSettle);
+
+  const late = await page.evaluate(() => window.screenCheck.takeShifts());
   const score = onFaces.reduce((sum, { value }) => sum + value, 0);
 
   return [
     ...(await arrivalFaults(visit)),
-    ...onData.map(({ what }) => ({ rule: "shift", at, what })),
+    ...onData.concat(late).map(({ what }) => ({ rule: "shift", at, what })),
     ...(score > FONT_SHIFT
       ? [{ rule: "font-shift", at, what: `${score.toFixed(3)}: ${onFaces[0]?.what ?? ""}` }]
       : []),

@@ -6,7 +6,7 @@ import { ringFaults } from "./focus.ts";
 import { dressed } from "./fonts.ts";
 import { lostStates, rememberStates } from "./forced.ts";
 import { canvasFaults, inkFaults } from "./ink.ts";
-import { calm, showLook, still } from "./look.ts";
+import { calm, latestPart, showLook, still } from "./look.ts";
 import { markFaults } from "./marks.ts";
 import {
   aimAt,
@@ -61,6 +61,7 @@ const screenCheck = {
   revealedControls,
   ringFaults,
   showLook,
+  latestPart,
   still,
   takeShifts,
 };
