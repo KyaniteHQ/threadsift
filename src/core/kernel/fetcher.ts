@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { SuppliedPageSchema } from "../contract/supplied-page.ts";
 
-export const PluginPageSchema = SuppliedPageSchema.omit({ videos: true }).strict();
+export const PluginPageSchema = SuppliedPageSchema.strict();
 
 export type PluginPage = Readonly<z.infer<typeof PluginPageSchema>>;
 

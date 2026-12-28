@@ -37,11 +37,11 @@ const StoredPostedAt = z.number().int().nullable();
 
 const Count = WholeCount.nullable();
 
-const PhotoUrls = z
-  .array(z.string())
-  .transform((addresses) => onlyXImages(addresses))
-  .default([])
-  .readonly();
+const PhotoUrls = z.array(z.string()).transform((addresses) => onlyXImages(addresses));
+
+const StoredPhotoUrls = PhotoUrls.readonly();
+
+const WirePhotoUrls = PhotoUrls.default([]).readonly();
 
 const PostText = z.string().refine((text) => text.trim() !== "", { error: "must not be empty" });
 
@@ -62,14 +62,11 @@ const StoredQuoted = z.strictObject({
   ...IDENTITY,
   text: z.string(),
   postedAt: StoredPostedAt,
-  images: PhotoUrls,
+  images: StoredPhotoUrls,
 });
 
 const quotedOf = <Quoted extends z.ZodType>(quoted: Quoted) =>
-  z
-    .array(quoted)
-    .max(X_QUOTES_MAX, { error: `more than ${String(X_QUOTES_MAX)} quoted posts` })
-    .default([]);
+  z.array(quoted).max(X_QUOTES_MAX, { error: `more than ${String(X_QUOTES_MAX)} quoted posts` });
 
 const XUserId = z.string().min(1);
 
@@ -82,7 +79,7 @@ const StoredReply = z.strictObject({
   text: z.string(),
   postedAt: StoredPostedAt,
   likes: Count,
-  images: PhotoUrls,
+  images: StoredPhotoUrls,
 });
 
 export const StoredXThreadSchema = z.strictObject({
@@ -95,7 +92,7 @@ export const StoredXThreadSchema = z.strictObject({
     text: z.string(),
     postedAt: StoredPostedAt,
     replies: Count,
-    images: PhotoUrls,
+    images: StoredPhotoUrls,
     quoted: quotedOf(StoredQuoted),
   }),
   replies: repliesArrayOf(StoredReply),
@@ -105,12 +102,17 @@ const NO_IDENTITY = { displayName: z.never().optional(), profileImageUrl: z.neve
 
 const NO_AUTHOR_ID = { authorId: z.never().optional() };
 
-const WireQuoted = StoredQuoted.extend({ ...NO_IDENTITY, postedAt: WirePostedAt });
+const WireQuoted = StoredQuoted.extend({
+  ...NO_IDENTITY,
+  postedAt: WirePostedAt,
+  images: WirePhotoUrls,
+});
 
 const WireReply = StoredReply.extend({
   ...NO_IDENTITY,
   ...NO_AUTHOR_ID,
   postedAt: WirePostedAt,
+  images: WirePhotoUrls,
 });
 
 export const XBotThreadSchema = StoredXThreadSchema.extend({
@@ -119,7 +121,8 @@ export const XBotThreadSchema = StoredXThreadSchema.extend({
     ...NO_IDENTITY,
     ...NO_AUTHOR_ID,
     postedAt: WirePostedAt,
-    quoted: quotedOf(WireQuoted),
+    images: WirePhotoUrls,
+    quoted: quotedOf(WireQuoted).default([]),
   }),
   replies: repliesArrayOf(WireReply),
 });
@@ -128,7 +131,7 @@ export const XThreadSchema = XBotThreadSchema.extend({
   post: XBotThreadSchema.shape.post.extend({
     text: PostText,
     images: NoPhotoUrls,
-    quoted: quotedOf(WireQuoted.extend({ images: NoPhotoUrls })),
+    quoted: quotedOf(WireQuoted.extend({ images: NoPhotoUrls })).default([]),
   }),
   replies: repliesArrayOf(WireReply.extend({ images: NoPhotoUrls })),
 });

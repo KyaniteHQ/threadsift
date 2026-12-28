@@ -90,10 +90,9 @@ describe("the parsers turn literal input into the values the library stores", ()
       "</article>",
       `<video src="${video}"></video><p>${PARAGRAPH}</p></article>`,
     );
-    const { postText, videos } = await readArticle(page, "https://example.com/backup");
+    const { postText } = await readArticle(page, "https://example.com/backup");
 
     assert.ok(postText.includes(video));
-    assert.deepEqual(videos, [video]);
   });
 
   it("gives Topics and Tags that differ only in case, spacing or accent encoding one key", () => {

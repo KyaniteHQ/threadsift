@@ -52,7 +52,7 @@ export async function pictured(instance: Instance, itemId: number, handle: strin
 
   await instance.core.files.put(key, PNG);
   instance.database.exec(
-    "insert into media (item_id, kind, role, source_url, position, outcome, file_key, content_type, size) values (?, 'image', 'author-picture', ?, ?, 'stored', ?, 'image/png', ?)",
+    "insert into media (item_id, role, source_url, position, outcome, file_key, content_type, size) values (?, 'author-picture', ?, ?, 'stored', ?, 'image/png', ?)",
     itemId,
     `https://pbs.twimg.com/profile_images/${handle}/face_normal.png`,
     ITEM_IMAGES_MAX + taken,
@@ -71,15 +71,15 @@ export async function pictured(instance: Instance, itemId: number, handle: strin
 
 export async function picturesOf(instance: Instance, itemId: number) {
   const rows = instance.database.rows(
-    z.object({ handle: z.string(), key: z.string().nullable(), reason: z.string().nullable() }),
-    "select handle, file_key as key, reason from x_authors left join media on media.id = picture_media_id where x_authors.item_id = ? order by handle",
+    z.object({ handle: z.string(), key: z.string().nullable(), outcome: z.string().nullable() }),
+    "select handle, file_key as key, outcome from x_authors left join media on media.id = picture_media_id where x_authors.item_id = ? order by handle",
     itemId,
   );
   const { keys } = await instance.core.files.list(`items/${String(itemId)}/`, null, 100);
   const attribution = (await instance.detail(itemId)).xAttribution ?? {};
 
   return {
-    rows: rows.map(({ handle, key, reason }) => [handle, key, reason]),
+    rows: rows.map(({ handle, key, outcome }) => [handle, key, outcome]),
     files: keys.toSorted(),
     routes: Object.entries(attribution).flatMap(([handle, { picture }]) =>
       picture === null ? [] : [handle],

@@ -87,7 +87,7 @@ const PLACES = [
   "items.post_text of x-post",
   "items.title of x-post",
   "log_entries.title",
-  "media.source_url of image",
+  "media.source_url",
   "related_items.reason",
   "search_index.body",
   "search_parts.body of comment",

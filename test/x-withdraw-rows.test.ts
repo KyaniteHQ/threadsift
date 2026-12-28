@@ -127,9 +127,9 @@ const REMOVALS = [
     },
   },
   {
-    name: "a quoted post without a place in the post text",
+    name: "a quoted post whose place is outside the post text",
     part: "quoted",
-    unplaced: true,
+    misplaced: true,
     lost: EMPTIED,
   },
   {
@@ -144,7 +144,7 @@ interface Removal {
   readonly name: string;
   readonly part: "id" | "quoted" | "followUp" | "kept" | "plain";
   readonly action?: "delete" | "rehydrate";
-  readonly unplaced?: boolean;
+  readonly misplaced?: boolean;
   readonly before?: (item: FullXItem) => string;
   readonly lost: {
     readonly marks?: ReadonlyArray<string>;
@@ -191,7 +191,7 @@ let post = 1_000_000_000_000_010_000n;
 
 it.each<Removal>(REMOVALS)(
   "removes only what belongs to it, and no row of another Item, when X reports $name",
-  async ({ part, action = "delete", unplaced = false, before, lost }) => {
+  async ({ part, action = "delete", misplaced = false, before, lost }) => {
     post += 100n;
 
     const item = await fullXItem(instance, post);
@@ -202,9 +202,9 @@ it.each<Removal>(REMOVALS)(
 
     assert.deepEqual(full.counts, COUNTED);
 
-    if (unplaced) {
+    if (misplaced) {
       instance.database.exec(
-        "update x_posts set start = null, length = null where item_id = ? and role = 'quoted'",
+        "update x_posts set start = 1000000 where item_id = ? and role = 'quoted'",
         itemId,
       );
     }

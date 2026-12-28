@@ -19,17 +19,14 @@ export const redditAccount = sqliteTable(
     busyAttempt: integer("busy_attempt"),
     queueHead: integer("queue_head"),
     lastRequestAt: integer("last_request_at"),
-    refusedCount: integer("refused_count").notNull().default(0),
     refusedThreads: text("refused_threads").notNull().default("[]"),
     refusalsClearedAt: integer("refusals_cleared_at"),
     windowRemaining: integer("window_remaining"),
     windowResetsAt: integer("window_resets_at"),
-    connectedAt: integer("connected_at").notNull(),
   },
   (table) => [
     check("reddit_account_is_one_row", sql`${table.id} = 1`),
     check("reddit_account_state", sql`${table.state} in (${listed(REDDIT_ACCOUNT_STATES)})`),
-    check("reddit_account_refused_count", sql`${table.refusedCount} >= 0`),
   ],
 );
 

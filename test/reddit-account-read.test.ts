@@ -128,7 +128,7 @@ describe("a fetch job that reads a Reddit post with the connected account", () =
 
     assert.ok(fetched.status === "ok" && fetched.found.content?.kind === "thread");
     assert.deepEqual(
-      account(instance).map(({ state, refused_count: refused }) => [state, refused]),
+      account(instance).map(({ state, refused }) => [state, refused]),
       [["connected", 0]],
     );
   });

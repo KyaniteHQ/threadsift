@@ -39,27 +39,6 @@ export const RedditAccountSaveResponseSchema = z.union([
   RedditAccountRefusedSchema,
 ]);
 
-export const RedditAccountStateSchema = z.union([
-  z.object({ state: z.enum(REDDIT_ACCOUNT_VIEW_STATES) }),
-  RedditAccountRefusedSchema,
-]);
-
-export const RedditAccountAnswerSchema = z.intersection(
-  RedditAccountViewSchema,
-  z.object({ secretReady: z.boolean() }),
-);
-
-export type RedditAccountAnswer = z.infer<typeof RedditAccountAnswerSchema>;
-
-export function redditAccountAnswer(view: RedditAccountView): RedditAccountAnswer {
-  return { ...view, secretReady: view.state !== "no-sealing-key" };
-}
-
-export const RedditAccountSaveAnswerSchema = z.union([
-  RedditAccountAnswerSchema,
-  RedditAccountRefusedSchema,
-]);
-
 const REDDIT_VERIFY_RESULTS = [
   "ok",
   "logged-out",

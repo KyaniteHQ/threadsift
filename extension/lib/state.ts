@@ -34,7 +34,6 @@ export const SaveStateSchema = z.discriminatedUnion("kind", [
       "delete-refused",
       "too-large",
       "private-link",
-      "unsupported-link",
       "thread-kept",
       "budget-spent",
       ...NAMED_FAILURES,

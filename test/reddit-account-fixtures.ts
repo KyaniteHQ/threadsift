@@ -30,7 +30,7 @@ const AccountRowSchema = z.object({
   busy_job: z.number().nullable(),
   queue_head: z.number().nullable(),
   last_request_at: z.number().nullable(),
-  refused_count: z.number(),
+  refused: z.number(),
   limited_until: z.number().nullable(),
   window_remaining: z.number().nullable(),
   window_resets_at: z.number().nullable(),
@@ -55,7 +55,7 @@ export const verified = async (instance: Instance) =>
 export const account = (instance: Instance) =>
   instance.database.rows(
     AccountRowSchema,
-    "select sealed_session, state, busy_until, busy_job, queue_head, last_request_at, refused_count, limited_until, window_remaining, window_resets_at from reddit_account",
+    "select sealed_session, state, busy_until, busy_job, queue_head, last_request_at, json_array_length(refused_threads) as refused, limited_until, window_remaining, window_resets_at from reddit_account",
   );
 
 const jobs = (instance: Instance) =>

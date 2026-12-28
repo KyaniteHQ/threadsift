@@ -90,11 +90,11 @@ describe("a fetched article whose pictures or word count are slow", () => {
 
     assert.deepEqual(
       instance.database.rows(
-        z.object({ outcome: z.string(), reason: z.string() }),
-        "select outcome, reason from media where item_id = ?",
+        z.object({ outcome: z.string() }),
+        "select outcome from media where item_id = ?",
         itemId,
       ),
-      Array.from({ length: 2 }, () => ({ outcome: "failed", reason: "timeout" })),
+      Array.from({ length: 2 }, () => ({ outcome: "failed" })),
     );
   });
 

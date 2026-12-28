@@ -28,8 +28,8 @@ const BESIDE = `
   insert into threads (item_id, source, generation) values (1, 'x', -1);
   insert into thread_comments (item_id, source, generation, position, id, depth, kind, author, body, eligible)
     select item_id, source, -1, position, id, depth, kind, author, 'Older.', eligible from thread_comments where item_id = 1;
-  insert into media (id, item_id, kind, role, source_url, position, outcome, file_key, content_type, size)
-    select id * 100, id, 'image', 'author-picture', 'https://pbs.twimg.com/a', 0, 'stored', 'items/' || id || '/a.png', 'image/png', 1 from items where id in (1, 3);
+  insert into media (id, item_id, role, source_url, position, outcome, file_key, content_type, size)
+    select id * 100, id, 'author-picture', 'https://pbs.twimg.com/a', 0, 'stored', 'items/' || id || '/a.png', 'image/png', 1 from items where id in (1, 3);
   insert into x_authors (item_id, handle, picture_media_id) select id, 'bob', id * 100 from items where id in (1, 3);
   delete from digest_x_posts;
   insert into digest_x_posts (item_id, id) select id, 'post-of-' || id from items where id in (1, 3);

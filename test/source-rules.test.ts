@@ -65,7 +65,6 @@ const readerOf = (title: string, words: number, deadlines: Array<AbortSignal> = 
       words,
       postText: "Many words.",
       postedAt: null,
-      videos: [],
       images: [],
     });
   };

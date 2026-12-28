@@ -69,7 +69,7 @@ export const XApiLimitsInputSchema = z
 export type XApiLimits = z.infer<typeof XApiLimitsInputSchema>;
 
 export const XApiLimitsWriteSchema = XApiLimitsInputSchema.safeExtend({
-  previous: XApiLimitsInputSchema.optional(),
+  previous: XApiLimitsInputSchema,
 });
 
 export type XApiLimitsWrite = z.infer<typeof XApiLimitsWriteSchema>;

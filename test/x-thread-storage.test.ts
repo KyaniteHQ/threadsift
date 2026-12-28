@@ -84,7 +84,6 @@ describe("an X thread is stored like a Reddit thread, read in the Reader and reb
 
     assert.equal(detail.author, "someone");
     assert.equal(detail.comments.archive, null);
-    assert.equal(detail.comments.reported, 6);
     assert.deepEqual(
       detail.comments.nodes.map((node) => [node.kind, node.id, node.depth]),
       [
