@@ -14,6 +14,7 @@ export function ConfiguredResetForm({
 }: Readonly<{ way: ConfigHome; issued: (ownerKey: string) => void }>) {
   const reset = useConfiguredReset(way, issued);
   const { attempt, ownCode, own } = reset;
+  const busy = attempt.kind !== "idle";
   const ownHelpId = useId();
   useFocusOnMount(own.ref, ownCode);
 
@@ -34,18 +35,13 @@ export function ConfiguredResetForm({
       ) : (
         <GeneratedCodeInstructions way={way} resetCode={reset.generated} />
       )}
-      <button
-        type="button"
-        className="btn btn-quiet"
-        disabled={attempt.kind !== "idle"}
-        onClick={reset.toggleOwn}
-      >
+      <button type="button" className="btn btn-quiet" disabled={busy} onClick={reset.toggleOwn}>
         {ownCode ? RESET.leaveOwn : RESET.enterOwn}
       </button>
-      <ResetChoices revokeBox={reset.revokeBox} disabled={attempt.kind !== "idle"} />
+      <ResetChoices revokeBox={reset.revokeBox} disabled={busy} />
       <ResetSubmit
         notice={attempt.kind === "idle" ? attempt.notice : null}
-        busy={attempt.kind !== "idle"}
+        busy={busy}
         busyLabel={attempt.kind === "waiting" ? RESET.secretWaiting : RESET.resetting}
       />
     </ResetFrame>

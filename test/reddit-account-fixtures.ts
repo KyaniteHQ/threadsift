@@ -7,16 +7,18 @@ import {
   RedditVerifySchema,
 } from "../src/core/contract/reddit-account-contract.ts";
 import type { ClaimedRow } from "../src/core/jobs/job-outcome.ts";
-import { Instance, SECRET_KEY } from "./instance.ts";
+import type { JobRow } from "../src/core/schema/schema.ts";
+import { preparedInstance, SECRET_KEY } from "./instance.ts";
+import type { Instance } from "./instance.ts";
 
 export const PATH = "/api/settings/reddit-account";
 
 export const SESSION = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0Ml9hYmMifQ.c2lnbmF0dXJl-A_B.c~d+e/f=g%3D";
 
-export async function accountInstance(): Promise<Instance> {
-  const instance = await Instance.start({ secretKey: SECRET_KEY });
-  await instance.setUp();
-  return instance;
+export function accountInstance(): Promise<Instance> {
+  return preparedInstance({ secretKey: SECRET_KEY }, async (instance) => {
+    await instance.setUp();
+  });
 }
 
 const FAR = 4_000_000_000_000;
@@ -71,13 +73,10 @@ export function fetchJob(
     dueAt,
     address = `http://127.0.0.1:9/${String(id)}`,
     attempts = 0,
-  }: Readonly<{
-    state: string;
-    waitReason: string | null;
-    dueAt: number;
-    address?: string;
-    attempts?: number;
-  }>,
+  }: Readonly<
+    Pick<JobRow, "state" | "waitReason"> &
+      Partial<Pick<JobRow, "attempts">> & { dueAt: number; address?: string }
+  >,
 ): void {
   instance.database.exec(
     "insert into items (id, source, kind, normalized_url, original_url, saved_at) values (?, 'article', 'article', ?, ?, 1)",

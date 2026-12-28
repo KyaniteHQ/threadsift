@@ -15,6 +15,7 @@ import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { anchorReads, snapshotOf } from "../../item/core/highlight-publish.ts";
 import { POST_TEXT_FILE } from "../../item/core/post-text.ts";
 import { commentsStored } from "../../item/core/thread-selection.ts";
+import type { ThreadAt } from "../../item/core/thread-selection.ts";
 
 export function digestInput(db: Database, id: number) {
   return db
@@ -61,7 +62,7 @@ export function promptCurrent({
   itemId,
   generation,
   submitted,
-}: Readonly<{ itemId: number; generation: number; submitted: ReadonlyArray<string> }>) {
+}: Readonly<ThreadAt & { submitted: ReadonlyArray<string> }>) {
   return sql`${generationCurrent({ id: itemId, generation, supplied: null })} and ${commentsStored({ itemId, generation }, submitted)}`;
 }
 

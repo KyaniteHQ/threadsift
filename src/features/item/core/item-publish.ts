@@ -12,6 +12,7 @@ import type { Concluded } from "../../source/core/details.ts";
 import type { MediaRowValue } from "./article-images.ts";
 import { pageDiscarded } from "./captured-page.ts";
 import { mediaWrites } from "./media-writes.ts";
+import type { PlacedText } from "./post-text-files.ts";
 import { settledSequence, storedSequence } from "./publish-sequence.ts";
 import type { ItemAt } from "./publish-sequence.ts";
 import type { ReplacedContent } from "./replaced-content.ts";
@@ -22,7 +23,7 @@ import { ownerOfItem, threadWrites } from "./thread-store.ts";
 
 export interface FetchedContent {
   readonly concluded: Concluded;
-  readonly columns: Readonly<{ postText: string | null; postTextKey: string | null }> | null;
+  readonly columns: PlacedText["columns"];
   readonly images: ReadonlyArray<MediaRowValue>;
   readonly files: JobFiles;
   readonly supplied: SuppliedDigest | null;

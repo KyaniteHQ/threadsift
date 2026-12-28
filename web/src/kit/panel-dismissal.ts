@@ -11,10 +11,7 @@ function isOutside(refs: PanelRefs, target: EventTarget | null): boolean {
   );
 }
 
-function isInside(
-  panel: HTMLElement,
-  point: Readonly<{ clientX: number; clientY: number }>,
-): boolean {
+function isInside(panel: HTMLElement, point: Pick<Press, "clientX" | "clientY">): boolean {
   const box = panel.getBoundingClientRect();
 
   return (

@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+
 import { z } from "zod";
 
 import { LogPageSchema } from "../src/core/contract/log-contract.ts";
@@ -67,12 +69,17 @@ const ItemTagsSchema = z.object({ tags: z.string() });
 export const accept = (instance: Instance, id: number) =>
   instance.send("POST", `/api/proposals/${String(id)}/accept`);
 
-export const tagsOfItem = (instance: Instance, itemId: number): string =>
-  instance.database.rows(
+export function tagsOfItem(instance: Instance, itemId: number): string {
+  const [row] = instance.database.rows(
     ItemTagsSchema,
     "select json_group_array(tags.name order by item_tags.rowid) as tags from item_tags join tags on tags.id = item_tags.tag_id where item_tags.item_id = ?",
     itemId,
-  )[0]?.tags ?? "";
+  );
+
+  assert.ok(row !== undefined);
+
+  return row.tags;
+}
 
 export const mergeLines = async (instance: Instance): Promise<ReadonlyArray<string>> =>
   (await instance.read("GET", "/api/log", LogPageSchema)).entries.flatMap((entry) =>

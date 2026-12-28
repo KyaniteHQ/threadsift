@@ -1,11 +1,10 @@
+import type { z } from "zod";
+
 import {
   HighlightResponseSchema,
   SelectorMismatchSchema,
 } from "../../../src/core/contract/highlight-contract.ts";
-import type {
-  CreateHighlightRequest,
-  Highlight,
-} from "../../../src/core/contract/highlight-contract.ts";
+import type { CreateHighlightRequest } from "../../../src/core/contract/highlight-contract.ts";
 import {
   NoteConflictSchema,
   NoteResponseSchema,
@@ -15,10 +14,10 @@ import { RevisedItemSchema } from "../../../src/core/contract/revised-item.ts";
 import { callOk, del, parsedBody, post, put, unexpected } from "../base/calls.ts";
 import { RESTORING, callUnlessRestoring, isRestoring } from "../base/unavailable.ts";
 import type { Restoring } from "../base/unavailable.ts";
-import { DATABASE_WRITE_DEADLINE_MS } from "../base/write-deadlines.ts";
+import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
 
 type KeepResult =
-  | { readonly kind: "kept"; readonly highlight: Highlight; readonly itemRevision: number }
+  | Readonly<{ kind: "kept" } & z.infer<typeof HighlightResponseSchema>>
   | { readonly kind: "changed" }
   | { readonly kind: "refused" }
   | Restoring;
@@ -28,7 +27,7 @@ export async function keepHighlight(
   request: Readonly<CreateHighlightRequest>,
   database: string,
 ): Promise<KeepResult> {
-  const method = post(DATABASE_WRITE_DEADLINE_MS);
+  const method = post(DATABASE_WRITE_DEADLINE);
   const path = `/api/items/${id}/highlights`;
   const response = await callUnlessRestoring(method, path, {
     json: request,
@@ -55,7 +54,7 @@ export async function dropHighlight(
   database: string,
 ): Promise<number | null> {
   const response = await callOk(
-    del(DATABASE_WRITE_DEADLINE_MS),
+    del(DATABASE_WRITE_DEADLINE),
     `/api/items/${id}/highlights/${highlightId}`,
     { tolerates: [404], database },
   );
@@ -66,7 +65,7 @@ export async function dropHighlight(
 }
 
 export type NoteSaveResult =
-  | { readonly kind: "saved"; readonly note: NoteView; readonly itemRevision: number }
+  | Readonly<{ kind: "saved" } & z.infer<typeof NoteResponseSchema>>
   | { readonly kind: "newer"; readonly note: NoteView }
   | { readonly kind: "library-changed" }
   | Restoring;
@@ -77,7 +76,7 @@ export async function putNote(
   database: string,
 ): Promise<NoteSaveResult> {
   const response = await callUnlessRestoring(
-    put(DATABASE_WRITE_DEADLINE_MS),
+    put(DATABASE_WRITE_DEADLINE),
     `/api/items/${id}/note`,
     { json: request, tolerates: [409, 412], database },
   );

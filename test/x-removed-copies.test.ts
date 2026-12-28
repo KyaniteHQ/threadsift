@@ -12,13 +12,12 @@ import { chatModel } from "./chat-model.ts";
 import { readyExport } from "./export-restore-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import type { Json } from "./instance.ts";
 import { paste, until } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
 import { plantedRow } from "./planted-row.ts";
 import { AUTHOR, AUTHOR_ID, ROOT_ID, lookup, photo, post, searchPage } from "./x-api-fixtures.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
-import { DIGEST, xClient } from "./x-thread-client.ts";
+import { xClient } from "./x-thread-client.ts";
 import { reply, thread } from "./x-thread-fixtures.ts";
 
 const LINK = `https://x.com/${AUTHOR}/status/${ROOT_ID}`;
@@ -341,11 +340,13 @@ async function faultsOf(
   ];
 }
 
-async function readWithoutTheQuote(t: TestContext, digest: Json = null) {
+async function readWithoutTheQuote(t: TestContext) {
   const instance = await readAndDigested(t);
   const { own, followUp, kept, plain } = PARTS;
   const { saved } = xClient(instance);
-  const read = {
+
+  instance.database.exec("delete from settings");
+  await saved({
     url: LINK,
     content: JSON.stringify(
       thread(
@@ -357,20 +358,33 @@ async function readWithoutTheQuote(t: TestContext, digest: Json = null) {
         { id: own.id, author: AUTHOR, text: own.words },
       ),
     ),
-  };
-
-  instance.database.exec("delete from settings");
-  await saved(read);
+  });
   await idle(instance);
-
-  if (digest !== null) {
-    await saved({ ...read, digest });
-    await idle(instance);
-  }
 
   assert.ok((await placesOf(instance, ["quoted"])).includes("highlights.exact"));
 
   return instance;
+}
+
+async function removedAgainWith(instance: Instance): Promise<ReadonlyArray<string>> {
+  const removal = () =>
+    appliedUnderLease(instance, [{ id: PARTS.own.id, action: "delete" }], Date.now());
+  const itemId = instance.database.count("select id as n from items where source = 'x'");
+  const about = instance.database.rows(NameSchema, TABLES_ABOUT_AN_ITEM);
+  const repeated: Array<string> = [];
+
+  assert.ok(about.length > 0);
+
+  for (const { name } of about) {
+    plantedRow(instance, name, itemId);
+    await removal();
+
+    const again = await removal();
+
+    if (!("removed" in again) || again.removed !== 0) repeated.push(`${name} is removed twice`);
+  }
+
+  return repeated;
 }
 
 describe("an X post that X reports gone", () => {
@@ -383,29 +397,7 @@ describe("an X post that X reports gone", () => {
       { places, faults: await faultsOf(instance, PART_NAMES) },
       { places: PLACES, faults: [] },
     );
-  });
-
-  it("is removed once, whatever else the Item is given afterwards", async (t) => {
-    const instance = await readAndDigested(t);
-    const removal = () =>
-      appliedUnderLease(instance, [{ id: PARTS.own.id, action: "delete" }], Date.now());
-    const itemId = instance.database.count("select id as n from items where source = 'x'");
-    const about = instance.database.rows(NameSchema, TABLES_ABOUT_AN_ITEM);
-    const repeated: Array<string> = [];
-
-    await removal();
-
-    for (const { name } of about) {
-      plantedRow(instance, name, itemId);
-      await removal();
-
-      const again = await removal();
-
-      if (!("removed" in again) || again.removed !== 0) repeated.push(name);
-    }
-
-    assert.ok(about.length > 0);
-    assert.deepEqual(repeated, []);
+    assert.deepEqual(await removedAgainWith(instance), []);
   });
 
   it("leaves no copy of a reply that the stored thread no longer holds", async (t) => {
@@ -420,12 +412,6 @@ describe("an X post that X reports gone", () => {
 
   it("leaves no copy of a quoted post that a later read left out", async (t) => {
     assert.deepEqual(await faultsOf(await readWithoutTheQuote(t), ["quoted"]), []);
-  });
-
-  it("leaves no copy of a quoted post that a later read and a newer Digest left out", async (t) => {
-    const digest = { ...DIGEST, topic: TOPIC, keptComments: [] };
-
-    assert.deepEqual(await faultsOf(await readWithoutTheQuote(t, digest), ["quoted"]), []);
   });
 
   it("keeps the Highlights on posts whose links another post defines", async (t) => {

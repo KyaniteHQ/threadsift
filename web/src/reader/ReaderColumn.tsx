@@ -8,6 +8,7 @@ import { SOURCE_LABELS } from "../base/text.ts";
 import { postedLabel } from "../data/item-text.ts";
 import { SourceLogo, hasLogo } from "../frame/SourceLogo.tsx";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
+import { Tooltip } from "../kit/Tooltip.tsx";
 import { readerFacts } from "../store/kept-strip.ts";
 import { DIGEST_PENDING, READER_LOADING, WHOLE_PICTURE, digestFailureNote } from "./reader-text.ts";
 import { HeadNote, Note } from "./ReaderNote.tsx";
@@ -37,14 +38,15 @@ function HeadPicture({ image: { url, alt } }: Readonly<{ image: NonNullable<Item
   return failed ? null : (
     <div className="rd-pic">
       <img src={url} alt={alt} decoding="async" onError={fail} />
-      <a
-        className="rd-whole"
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={WHOLE_PICTURE}
-        title={WHOLE_PICTURE}
-      />
+      <Tooltip text={WHOLE_PICTURE}>
+        <a
+          className="rd-whole"
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={WHOLE_PICTURE}
+        />
+      </Tooltip>
     </div>
   );
 }
@@ -119,7 +121,7 @@ export function Agent({
 }>) {
   const note = digestNote(item, detail.digest !== null);
 
-  if (detail.digest === null && note === DIGEST_PENDING && item.retry === null) {
+  if (detail.digest === null && item.digestOutcome === "pending" && item.retry === null) {
     return <DigestWait />;
   }
 

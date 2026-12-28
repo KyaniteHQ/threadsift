@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { inspect } from "node:util";
 
+import type { SuppliedDigest } from "../src/core/contract/digest-schema.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import type { Instance, Json } from "./instance.ts";
 
 export const SETTLE_DEADLINE_MS = 20_000;
 
-const POLL_MS = 25;
+const SLOWEST_POLL_MS = 25;
 
 const EXPIRED = Symbol("expired");
 
@@ -57,17 +58,16 @@ export const REDDIT_THREAD = [
   },
 ];
 
-interface Fixture {
-  readonly title: string;
-  readonly topic?: string;
-  readonly tags?: ReadonlyArray<string>;
-  readonly summary?: string;
+interface Fixture
+  extends
+    Readonly<Pick<SuppliedDigest, "title">>,
+    Readonly<Partial<Pick<SuppliedDigest, "topic" | "tags" | "summary">>> {
   readonly pageTitle?: string;
   readonly postText?: string;
   readonly content?: Json;
   readonly noDigest?: boolean;
   readonly unsettled?: boolean;
-  readonly kept?: ReadonlyArray<string>;
+  readonly kept?: NonNullable<SuppliedDigest["keptComments"]>;
   readonly url?: string;
 }
 
@@ -110,6 +110,7 @@ export async function until<Value>(
 ): Promise<Value> {
   let over = false;
   let last: { readonly value: Value } | null = null;
+  let pollMs = 1;
 
   const unmet = () =>
     `${what} did not happen before the deadline; the last state was ${last === null ? "never read" : inspect(last.value, LAST_STATE)}`;
@@ -135,7 +136,8 @@ export async function until<Value>(
 
       if (over) assert.fail(unmet());
 
-      await delay(POLL_MS);
+      await delay(pollMs);
+      pollMs = Math.min(pollMs * 2, SLOWEST_POLL_MS);
     }
   } finally {
     clearTimeout(timer);

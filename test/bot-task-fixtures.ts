@@ -2,15 +2,15 @@ import assert from "node:assert/strict";
 
 import { claimNextDue } from "../src/core/compose/jobs.ts";
 import { INTAKE_JOB_KINDS, JOB_SUBJECT } from "../src/core/contract/job-contract.ts";
-import type { JobKind, JobKindAbout } from "../src/core/contract/job-contract.ts";
+import type { JobKind } from "../src/core/contract/job-contract.ts";
 import type { ClaimOf, ClaimedRow } from "../src/core/jobs/job-outcome.ts";
-import { bestEffort } from "../src/core/kernel/failure-log.ts";
 import type { JobRow } from "../src/core/schema/schema.ts";
+import type { AiJob } from "../src/features/ai/core/ai-kind-types.ts";
 import { newCallbackCredential } from "../src/features/ai/core/callback-credential.ts";
 import { keepSentTexts } from "./bot-sent-texts.ts";
 import { KEY, PATH } from "./grok-bot-fixtures.ts";
-import { Instance, SECRET_KEY } from "./instance.ts";
-import type { Answer, Json } from "./instance.ts";
+import { SECRET_KEY, preparedInstance } from "./instance.ts";
+import type { Answer, Instance, Json } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { pairsOf } from "./related-fixtures.ts";
 
@@ -126,15 +126,14 @@ export function acceptedByBot(instance: Instance, taskId: number) {
   return { id: taskId, token: credential.value };
 }
 
-export type BotJobKind = JobKindAbout<"item" | "topic" | "library">;
+export type BotJobKind = AiJob["kind"];
 
-interface QueuedJob<Kind extends BotJobKind = BotJobKind> {
+interface QueuedJob<Kind extends BotJobKind = BotJobKind> extends Readonly<
+  Partial<Pick<JobRow, "attempts" | "staleRequeues" | "attemptGeneration">>
+> {
   readonly kind: Kind;
   readonly itemId: number;
   readonly address?: string;
-  readonly attempts?: number;
-  readonly staleRequeues?: number;
-  readonly attemptGeneration?: number | null;
 }
 
 const SUBJECT_OF_ITEM = {
@@ -217,17 +216,11 @@ export async function openJob(
   return job;
 }
 
-export async function botInstance(): Promise<Instance> {
-  const instance = await Instance.start({ secretKey: SECRET_KEY });
-
-  try {
+export function botInstance(): Promise<Instance> {
+  return preparedInstance({ secretKey: SECRET_KEY }, async (instance) => {
     await instance.setUp();
     await saveBot(instance);
-    return instance;
-  } catch (error) {
-    await bestEffort({ event: "test-setup-cleanup-failed", fields: {} }, () => instance.close());
-    throw error;
-  }
+  });
 }
 
 export function pastDeadline(instance: Instance, taskId: number): void {

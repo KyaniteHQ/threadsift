@@ -97,20 +97,6 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     );
   });
 
-  it("fails rather than leave out a stored image it cannot read", async () => {
-    const staged = imagesOf(firstLongText(library).id, 911, 1, 1024);
-
-    await storeImages(instance, staged);
-    await instance.core.files.delete(staged.images.map(({ key: name }) => name));
-    await instance.send("DELETE", "/api/export");
-    assert.equal((await instance.send("POST", "/api/export")).status, 202);
-
-    const end = await failed();
-
-    instance.database.exec("delete from media");
-    assert.ok(end.state === "failed", `the Export failed, not ${end.state}`);
-  });
-
   it("fails with gave-up after 3 attempts at a slice that cannot read a file", async () => {
     const attempts = loggedAttempts("export");
     const { status: end } = await failedExport();

@@ -4,6 +4,7 @@ import { useFocusOnMount } from "../base/use-form.ts";
 import { AuthShell } from "../kit/AuthShell.tsx";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { OwnerKeyField, UsernameHint } from "../kit/OwnerKeyField.tsx";
+import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
 import { SwapButton } from "../kit/SwapButton.tsx";
 import { useLogin } from "./use-login.ts";
 
@@ -24,12 +25,11 @@ export function LoginScreen({
     <AuthShell>
       <div className="stack">
         <h1 className="door-title door-lead">{LOGIN.heading}</h1>
-        {notice === undefined ? null : <output>{notice}</output>}
+        {notice === undefined ? null : <p>{notice}</p>}
+        <SettledAnnouncement text={needsKey ? LOGIN.needsKey : (notice ?? "")} />
         {needsKey ? (
           <>
-            <p aria-live="polite" aria-atomic="true">
-              {LOGIN.needsKey}
-            </p>
+            <p>{LOGIN.needsKey}</p>
             <div className="acts">
               <InternalLink className="btn btn-acc" to={RESET_PATH}>
                 {LOGIN.lost}

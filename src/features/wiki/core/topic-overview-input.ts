@@ -3,55 +3,40 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { fitsAiInput } from "../../../core/contract/ai-contract.ts";
 import type { DigestId } from "../../../core/contract/digest-schema.ts";
 import { ADDED_READ_LIMIT, citedIds } from "../../../core/contract/topic-overview-contract.ts";
-import type { BuiltFrom } from "../../../core/contract/topic-overview-contract.ts";
 import { digestOn } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { digests, items, topicPages, topics } from "../../../core/schema/schema.ts";
 import { notBuiltFrom, removedItemIds } from "./topic-coverage.ts";
+import type { OverviewContext } from "./topic-overview-context.ts";
 import { overviewWithout } from "./topic-overview-prune.ts";
 
 const REMOVED_LIMIT = 200;
 
 const KEY_POINTS_SENT = 3;
 
-interface AddedItem {
-  readonly id: number;
-  readonly digest: DigestId;
-  readonly title: string;
-  readonly summary: string;
-  readonly keyPoints: ReadonlyArray<string>;
+type AddedItem = Readonly<Awaited<ReturnType<typeof addedRows>>[number]>;
+
+type TopicPage = typeof topicPages.$inferSelect;
+
+export interface OverviewBasis extends Pick<OverviewContext, "removed" | "removedTotal"> {
+  readonly page: Readonly<Pick<TopicPage, "revision" | "builtFrom">> | null;
 }
 
-export interface OverviewRead {
+export interface OverviewRead extends OverviewBasis {
   readonly name: string;
-  readonly page: {
-    readonly overview: string | null;
-    readonly revision: number;
-    readonly builtFrom: BuiltFrom;
-  } | null;
+  readonly page: Readonly<Pick<TopicPage, "overview" | "revision" | "builtFrom">> | null;
   readonly added: ReadonlyArray<AddedItem>;
-  readonly removed: ReadonlyArray<number>;
-  readonly removedTotal: number;
 }
 
-export interface OverviewPrompt {
+export type OverviewSent = Pick<OverviewContext, "current" | "included">;
+
+export interface OverviewPrompt extends Pick<
+  OverviewContext,
+  "current" | "citable" | "mustChange"
+> {
   readonly input: string;
-  readonly current: string | null;
   readonly included: ReadonlyArray<AddedItem>;
-  readonly citable: ReadonlyArray<number>;
-  readonly mustChange: boolean;
-}
-
-export interface OverviewBasis {
-  readonly page: { readonly revision: number; readonly builtFrom: BuiltFrom } | null;
-  readonly removed: ReadonlyArray<number>;
-  readonly removedTotal: number;
-}
-
-export interface OverviewSent {
-  readonly current: string | null;
-  readonly included: ReadonlyArray<Readonly<Pick<AddedItem, "id" | "digest">>>;
 }
 
 function addedRows(db: Database, topicId: number) {
@@ -148,11 +133,7 @@ function fitted(
     current,
     included,
     item,
-  }: Readonly<{
-    current: string | null;
-    included: ReadonlyArray<AddedItem>;
-    item: AddedItem;
-  }>,
+  }: Pick<OverviewPrompt, "current" | "included"> & { readonly item: AddedItem },
 ): AddedItem | null {
   const fewest = included.length === 0 ? 0 : item.keyPoints.length;
 

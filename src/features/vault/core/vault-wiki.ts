@@ -2,6 +2,7 @@ import { utf8Length } from "../../../core/contract/encoding.ts";
 import { VAULT_FILE_BYTES } from "../../../core/contract/vault-contract.ts";
 import { VaultNoteFailure } from "../../../core/contract/vault-note-failure.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import type { VaultFile } from "../../../core/kernel/vault-target.ts";
 import type { LogMonth } from "../../../core/schema/vault-log-month.ts";
 import type { VaultSubject } from "../../../core/schema/vault-subject.ts";
 import { logLines, logMonthLines } from "./vault-wiki-log.ts";
@@ -26,7 +27,9 @@ function wikiLines(db: Database, subject: WikiSubject, months: LoadMonths): Asyn
   }
 }
 
-type WikiContent = Readonly<{ kind: "memory"; bytes: Uint8Array }> | Readonly<{ kind: "missing" }>;
+type WikiContent =
+  | Omit<Extract<VaultFile, { kind: "memory" }>, "path">
+  | Readonly<{ kind: "missing" }>;
 
 export async function vaultWikiContent(
   db: Database,

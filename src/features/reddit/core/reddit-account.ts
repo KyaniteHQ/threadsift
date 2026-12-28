@@ -95,9 +95,7 @@ export async function redditAccountState({
 export function savedAnswer(saved: Readonly<ConnectOutcome>):
   | {
       readonly status: 200;
-      readonly body:
-        | RedditAccountAnswer
-        | { readonly kind: "refused"; readonly reason: "secret-missing" };
+      readonly body: RedditAccountAnswer | Extract<ConnectOutcome, { readonly kind: "refused" }>;
     }
   | { readonly status: 400; readonly body: { readonly error: string } } {
   switch (saved.kind) {

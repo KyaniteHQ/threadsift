@@ -3,7 +3,7 @@ import { readEntry, READING_ITEM, writeEntry } from "../data/library-entries.ts"
 
 const SLOT = 1;
 
-function stored(database: string): string | null {
+function stored(database: string): string | null | undefined {
   return readEntry(READING_ITEM, database, SLOT);
 }
 
@@ -14,7 +14,7 @@ function storedWithMark(database: string, value: string): string | null {
   return writeEntry(READING_ITEM, database, SLOT, marked) ? marked : null;
 }
 
-function actionOf(value: string | null): string | null {
+function actionOf(value: string | null | undefined): string | null {
   return value?.split(".").slice(0, 2).join(".") ?? null;
 }
 
@@ -30,11 +30,13 @@ export interface Opening {
 }
 
 export function openingOf(database: string, id: number): Opening {
-  const before = actionOf(stored(database));
+  const first = stored(database);
+  const before = actionOf(first);
   const seen =
-    before === null ||
-    rememberedItem(database) === null ||
-    storedWithMark(database, before) !== null;
+    first !== undefined &&
+    (before === null ||
+      rememberedItem(database) === null ||
+      storedWithMark(database, before) !== null);
   let own: string | null = null;
 
   return {

@@ -1,6 +1,5 @@
 import { useCallback } from "react";
 
-import type { CreatedToken } from "../../../src/core/contract/access-wire.ts";
 import { SETTINGS } from "../base/access-text.ts";
 import { useFocusOnMount, useSubmit } from "../base/use-form.ts";
 import type { FieldState } from "../base/use-form.ts";
@@ -9,17 +8,17 @@ import { SwapButton } from "../kit/SwapButton.tsx";
 import { DEFAULT_BUDGET_TEXT, useBudgetField } from "./BudgetField.tsx";
 import { TokenFormFields } from "./TokenFormFields.tsx";
 import { useScopes, useTokenCreate } from "./use-token-create.ts";
-import type { Attempting } from "./use-token-create.ts";
+import type { Attempting, Creating } from "./use-token-create.ts";
 
-type TokenFormProps = Readonly<{
-  blocked: boolean;
-  creating: (pending: boolean) => void;
-  name: FieldState;
-  created: (token: CreatedToken, value: string) => void;
-  reread: () => void;
-  attempt: Attempting;
-  refocus: boolean;
-}>;
+type TokenFormProps = Readonly<
+  Pick<Creating, "created" | "reread"> & {
+    blocked: boolean;
+    creating: (pending: boolean) => void;
+    name: FieldState;
+    attempt: Attempting;
+    refocus: boolean;
+  }
+>;
 
 export function TokenForm({
   name,

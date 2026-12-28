@@ -23,11 +23,11 @@ import {
 } from "../../../design/system/settings.ts";
 import { knownLook } from "../../../src/core/contract/look-contract.ts";
 import { MATCH_SYSTEM_NOTES } from "../base/text.ts";
-import { cacheChoices, readCache } from "./look-storage.ts";
+import { cacheChoices, followLook, readCache } from "./look-storage.ts";
 import { useInstanceLook } from "./use-instance-look.ts";
 
 export function storedSettings(): Settings {
-  return parseStored(readCache());
+  return parseStored(readCache() ?? null);
 }
 
 function subscribeToDeviceScheme(notify: () => void): () => void {
@@ -61,13 +61,15 @@ function useStoredElsewhere(changed: () => void): void {
       if (persisted) changed();
     };
 
-    window.addEventListener("storage", changed);
-    window.addEventListener("pageshow", onPageShow);
+    const leaving = new AbortController();
+    const { signal } = leaving;
+
+    followLook(changed, signal);
+    window.addEventListener("pageshow", onPageShow, { signal });
     changed();
 
     return () => {
-      window.removeEventListener("storage", changed);
-      window.removeEventListener("pageshow", onPageShow);
+      leaving.abort();
     };
   }, [changed]);
 }
@@ -77,7 +79,7 @@ function useShownSettings(initial: Settings) {
   const shown = useRef(initial);
 
   const show = useCallback((choices: Readonly<Partial<Settings>>) => {
-    const next = withChoices(parseStored(readCache(), shown.current), choices);
+    const next = withChoices(parseStored(readCache() ?? null, shown.current), choices);
     if (serialize(next) === serialize(shown.current)) return;
 
     shown.current = next;

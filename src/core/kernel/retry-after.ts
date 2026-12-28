@@ -3,8 +3,9 @@ import { z } from "zod";
 import { DAY_MS, wholeMillisecondsOf } from "../contract/time-units.ts";
 
 const MAX_WAIT_MS = 365 * DAY_MS;
+const MAX_WINDOW_MS = DAY_MS;
 
-const OUTER_BLANKS = /^[ \t]+|[ \t]+$/gu;
+const OUTER_BLANKS = /^[ \t]+|(?<![ \t])[ \t]+$/gu;
 
 const IMF_FIXDATE =
   /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (?<day>\d{2}) (?<month>[A-Z][a-z]{2}) (?<year>\d{4}) (?<hour>\d{2}):(?<minute>\d{2}):(?<second>\d{2}) GMT$/u;
@@ -34,7 +35,10 @@ const TWO_DIGIT_YEAR_WINDOW = 50;
 
 const CENTURY = 100;
 
-const DigitsSchema = z.string().transform(Number);
+const DigitsSchema = z
+  .string()
+  .regex(/^ ?\d+$/u)
+  .transform(Number);
 
 const DateFieldsSchema = z.object({
   day: DigitsSchema.pipe(z.int().min(1).max(31)),
@@ -78,4 +82,10 @@ export function retryAfterMs(header: string | null, now: number): number | null 
   const wait = wholeMillisecondsOf(text) ?? (at === null ? null : Math.max(0, at - now));
 
   return wait === null ? null : Math.min(wait, MAX_WAIT_MS);
+}
+
+export function rateLimitResetAt(header: string | null, now: number): number | null {
+  const at = wholeMillisecondsOf(header);
+
+  return at === null || at <= now ? null : Math.min(at, now + MAX_WINDOW_MS);
 }

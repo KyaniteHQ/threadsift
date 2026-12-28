@@ -1,12 +1,17 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
+import { isReference, textOf, valueOf } from "../shared/values.ts";
+
 const ESCAPED = /\\u\{([\dA-Fa-f]+)\}|\\u([\dA-Fa-f]{4})/gu;
 const WHOLE_TEXT = /^\^[\s\S]*\$$/u;
-const LETTER_CLASS = /\[(?:[^\]\\]|\\[\s\S])*(?:a-z|A-Z)/u;
+const LETTER_CLASS = /\[(?:[^\]\\]|\\[\s\S])*(?:a-z|A-Z|\\w)/u;
+const WHOLE_WORD = /^\^\\w[*+{]/u;
 const RUN_OF_LETTERS = /\\p\{(?:L|Letter|Alphabetic)\}(?:[^\]\\]|\\[\s\S])*\]+[*+{]/u;
 const EVERY_MARK = /\\p\{(?:M|Mark)\}/u;
 const BRACKET_IN_CLASS = /\[(?:[^\]\\]|\\[\s\S])*\[/u;
+
+const LETTERS = [LETTER_CLASS, WHOLE_WORD];
 
 type Fault = "fold" | "marks" | "composed";
 
@@ -55,7 +60,12 @@ function faultsOf(pattern: string, flags: string): ReadonlyArray<Fault> {
   const marks = EVERY_MARK.test(pattern);
   const faults: Array<Fault> = [];
 
-  if (unicode && flags.includes("i") && WHOLE_TEXT.test(pattern) && LETTER_CLASS.test(pattern)) {
+  if (
+    unicode &&
+    flags.includes("i") &&
+    WHOLE_TEXT.test(pattern) &&
+    LETTERS.some((each) => each.test(pattern))
+  ) {
     faults.push("fold");
   }
 
@@ -63,6 +73,14 @@ function faultsOf(pattern: string, flags: string): ReadonlyArray<Fault> {
   if (!marks && missesDecomposed(pattern)) faults.push("composed");
 
   return faults;
+}
+
+function patternOf(context: Context, node: ESTree.Node): string | null {
+  const at = valueOf(context, node);
+
+  return at.type === "TaggedTemplateExpression" && at.quasi.expressions.length === 0
+    ? (at.quasi.quasis[0]?.value.raw ?? null)
+    : textOf(context, at);
 }
 
 export const regexLettersRule = defineRule({
@@ -80,20 +98,34 @@ export const regexLettersRule = defineRule({
     },
   },
   createOnce(context) {
+    function check(node: ESTree.Node, pattern: string, flags: string): void {
+      if (flags.includes("u") && BRACKET_IN_CLASS.test(pattern) && checksSchema(context, node)) {
+        context.report({ node, messageId: "sets" });
+      }
+
+      for (const messageId of faultsOf(pattern, flags)) context.report({ node, messageId });
+    }
+
+    function checkBuilt(node: ESTree.CallExpression | ESTree.NewExpression): void {
+      const [pattern, flags] = node.arguments;
+
+      if (!isReference(node.callee) || node.callee.name !== "RegExp" || pattern === undefined) {
+        return;
+      }
+
+      const source = patternOf(context, pattern);
+
+      if (source !== null) {
+        check(node, source, flags === undefined ? "" : (textOf(context, flags) ?? ""));
+      }
+    }
+
     return {
       Literal(node) {
-        if (!("regex" in node)) return;
-
-        const { pattern, flags } = node.regex;
-
-        if (flags.includes("u") && BRACKET_IN_CLASS.test(pattern) && checksSchema(context, node)) {
-          context.report({ node, messageId: "sets" });
-        }
-
-        for (const messageId of faultsOf(pattern, flags)) {
-          context.report({ node, messageId });
-        }
+        if ("regex" in node) check(node, node.regex.pattern, node.regex.flags);
       },
+      CallExpression: checkBuilt,
+      NewExpression: checkBuilt,
     };
   },
 });

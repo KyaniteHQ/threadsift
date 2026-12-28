@@ -18,13 +18,23 @@ export function signedOut(): void {
 
 type WriteMethod = "POST" | "PUT" | "PATCH" | "DELETE";
 
-export const NO_DEADLINE = "none";
+export const READ_DEADLINE_MS = 20_000;
 
-type Deadline = number | typeof NO_DEADLINE;
+export class WriteDeadline {
+  readonly #ms: number;
+
+  constructor(serverWaitMs: number, marginMs = READ_DEADLINE_MS) {
+    this.#ms = serverWaitMs + marginMs;
+  }
+
+  start(): AbortSignal {
+    return AbortSignal.timeout(this.#ms);
+  }
+}
 
 interface Write {
   readonly method: WriteMethod;
-  readonly deadline: Deadline;
+  readonly deadline: WriteDeadline;
 }
 
 export type Method = "GET" | Write;
@@ -46,25 +56,23 @@ export interface OkCall extends Call {
   readonly tolerates?: ReadonlyArray<number>;
 }
 
-export const READ_DEADLINE_MS = 20_000;
-
 const JSON_HEADERS = { "content-type": "application/json" } as const;
 
 const BYTES_HEADERS = { "content-type": "application/octet-stream" } as const;
 
-export function post(deadline: Deadline): Write {
+export function post(deadline: WriteDeadline): Write {
   return { method: "POST", deadline };
 }
 
-export function put(deadline: Deadline): Write {
+export function put(deadline: WriteDeadline): Write {
   return { method: "PUT", deadline };
 }
 
-export function patch(deadline: Deadline): Write {
+export function patch(deadline: WriteDeadline): Write {
   return { method: "PATCH", deadline };
 }
 
-export function del(deadline: Deadline): Write {
+export function del(deadline: WriteDeadline): Write {
   return { method: "DELETE", deadline };
 }
 
@@ -72,16 +80,11 @@ function methodOf(method: Method): string {
   return method === "GET" ? method : method.method;
 }
 
-function deadlineOf(method: Method): AbortSignal | undefined {
-  if (method === "GET") return AbortSignal.timeout(READ_DEADLINE_MS);
+function signalOf(method: Method, caller: AbortSignal | undefined): AbortSignal {
+  const deadline =
+    method === "GET" ? AbortSignal.timeout(READ_DEADLINE_MS) : method.deadline.start();
 
-  return method.deadline === NO_DEADLINE ? undefined : AbortSignal.timeout(method.deadline);
-}
-
-function signalOf(method: Method, caller: AbortSignal | undefined): AbortSignal | undefined {
-  const deadline = deadlineOf(method);
-
-  return deadline === undefined ? caller : within(caller, deadline);
+  return within(caller, deadline);
 }
 
 function bodyInit(json: JsonBody | undefined, bytes: Readonly<Blob> | undefined) {
@@ -129,8 +132,7 @@ async function asked(
 
   const init = { ...requestInit(verb, request), keepalive };
 
-  const limit = signalOf(method, signal);
-  const response = await fetch(path, limit === undefined ? init : { ...init, signal: limit });
+  const response = await fetch(path, { ...init, signal: signalOf(method, signal) });
 
   hearInstanceTime(response.headers);
 

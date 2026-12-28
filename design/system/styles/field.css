@@ -105,15 +105,15 @@
   --t-index: clamp(2rem, 3.2vw, 3rem);
   --t-lead: 2.875rem;
   --t-title-base: 1.3125rem;
-  --t-shelf: 1rem;
-  --t-shelf-older: 1rem;
-  --t-shelf-sum: 1.0625rem;
+  --t-shelf: max(var(--t-floor-ui), 1rem);
+  --t-shelf-older: max(var(--t-floor-ui), 1rem);
+  --t-shelf-sum: max(var(--t-floor-ui), 1.0625rem);
   --t-h2: max(var(--t-floor), 1.5rem);
-  --t-h3: 1.125rem;
-  --t-day: 1.125rem;
+  --t-h3: max(var(--t-floor-ui), 1.125rem);
+  --t-day: max(var(--t-floor-ui), 1.125rem);
   --t-quote: 1.5rem;
-  --t-lede: calc(1.3125rem * var(--tz));
-  --t-points: calc(1.0625rem * var(--tz));
+  --t-lede: max(var(--t-floor-ui), calc(1.3125rem * var(--tz)));
+  --t-points: max(var(--t-floor-ui), calc(1.0625rem * var(--tz)));
   --f-rel: var(--f-display);
   --t-rel: calc(var(--t-body) * 1.0625);
   --w-rel: var(--dw-soft);
@@ -121,7 +121,7 @@
   --t-read-base: 1.1875rem;
   --read-scale: 1;
   --char-width: 0.477;
-  --t-body-base: 1rem;
+  --t-body-base: max(var(--t-floor-ui), 1rem);
   --t-meta: max(var(--t-floor-ui), 0.9375rem);
   --t-label: max(var(--t-floor-ui), 0.875rem);
   --t-code: max(var(--t-floor-ui), 1rem);
@@ -160,7 +160,7 @@
 }
 
 [data-style="field"][data-bp~="wide"] {
-  --t-shelf-sum: 1rem;
+  --t-shelf-sum: max(var(--t-floor-ui), 1rem);
 }
 
 [data-style="field"][data-bp~="medium"] {
@@ -173,10 +173,10 @@
   --lh-display: 1.08;
   --display-base: 1.875rem;
   --t-page: 2.125rem;
-  --t-topic-title: 1.875rem;
+  --t-topic-title: max(var(--t-h2), 1.875rem);
   --t-index: 1.625rem;
-  --t-lead: 1.4375rem;
+  --t-lead: max(var(--t-floor-ui), 1.4375rem);
   --t-title-base: 1.1875rem;
-  --t-quote: 1.3125rem;
+  --t-quote: max(var(--t-floor-ui), 1.3125rem);
   --reading-h-lead: 16px;
 }

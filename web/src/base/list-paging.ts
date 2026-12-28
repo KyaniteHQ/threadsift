@@ -1,24 +1,16 @@
 import type { ItemSort } from "../../../src/core/contract/item-contract.ts";
+import type { CursorRow, SavedPosition } from "../../../src/core/contract/item-cursor.ts";
 
 export type More = "idle" | "loading" | "failed";
 
-interface Saved {
-  readonly id: number;
-  readonly savedAt: number;
-}
-
-interface Posted extends Saved {
-  readonly postedAt: number | null;
-}
-
 type Before<Row> = (left: Readonly<Row>, right: Readonly<Row>) => boolean;
 
-export const newerSaved: Before<Saved> = (left, right) =>
+export const newerSaved: Before<SavedPosition> = (left, right) =>
   left.savedAt > right.savedAt || (left.savedAt === right.savedAt && left.id > right.id);
 
-const olderSaved: Before<Saved> = (left, right) => newerSaved(right, left);
+const olderSaved: Before<SavedPosition> = (left, right) => newerSaved(right, left);
 
-const newerPosted: Before<Posted> = (left, right) =>
+const newerPosted: Before<CursorRow> = (left, right) =>
   left.postedAt === right.postedAt
     ? left.id > right.id
     : left.postedAt !== null && (right.postedAt === null || left.postedAt > right.postedAt);
@@ -27,9 +19,13 @@ const ORDER = {
   "saved-newest": newerSaved,
   "saved-oldest": olderSaved,
   "posted-newest": newerPosted,
-} as const satisfies Readonly<Record<ItemSort, Before<Posted>>>;
+} as const satisfies Readonly<Record<ItemSort, Before<CursorRow>>>;
 
-export function precedes(sort: ItemSort, left: Readonly<Posted>, right: Readonly<Posted>): boolean {
+export function precedes(
+  sort: ItemSort,
+  left: Readonly<CursorRow>,
+  right: Readonly<CursorRow>,
+): boolean {
   return ORDER[sort](left, right);
 }
 

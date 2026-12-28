@@ -126,7 +126,7 @@ describe("a Restore that the owner cancels", () => {
     const files = await listedKeys(target.core.files, "items/");
 
     assert.ok(files.length > 0);
-    assert.ok([202, 204].includes((await target.send("DELETE", path)).status));
+    assert.equal((await target.send("DELETE", path)).status, 204);
     await settledRestore(target, ["cancelled"]);
     assert.deepEqual(tablesOf(target), before);
     assert.deepEqual(await listedKeys(target.core.files, "items/"), files);

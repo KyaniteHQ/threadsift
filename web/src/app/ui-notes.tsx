@@ -2,6 +2,7 @@ import { Agentation } from "agentation";
 import { StrictMode, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 
+import { addressIn, pathOf } from "../base/address.ts";
 import { useTopmostModal } from "../base/topmost-modal.ts";
 
 function subscribeToRoute(notify: () => void): () => void {
@@ -13,7 +14,7 @@ function subscribeToRoute(notify: () => void): () => void {
 }
 
 function committedRoute(): string {
-  return location.pathname + location.hash;
+  return pathOf(addressIn(location)) + location.hash;
 }
 
 function UiNotes() {

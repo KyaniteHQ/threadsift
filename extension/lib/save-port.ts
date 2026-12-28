@@ -4,6 +4,7 @@ import type { Browser } from "wxt/browser";
 import { logFailure } from "./log.ts";
 import { newestRequest } from "./newest-request.ts";
 import { SAVE_STATE_FACTS } from "./save-state-facts.ts";
+import type { Badge } from "./save-state-facts.ts";
 import { savePage } from "./save.ts";
 import type { SaveState } from "./state.ts";
 import { TEXT } from "./text.ts";
@@ -11,9 +12,15 @@ import { TEXT } from "./text.ts";
 const trackSave = newestRequest();
 const unseenFailure = { shown: false };
 
-async function showBadge(text: string): Promise<void> {
+const BADGE_TEXT: Readonly<Record<Badge, string>> = {
+  none: "",
+  saved: TEXT.badgeSaved,
+  "not-saved": TEXT.badgeNotSaved,
+};
+
+async function showBadge(badge: Badge): Promise<void> {
   try {
-    await browser.action.setBadgeText({ text });
+    await browser.action.setBadgeText({ text: BADGE_TEXT[badge] });
   } catch (cause) {
     logFailure("save-badge-failed", cause);
   }
@@ -22,7 +29,7 @@ async function showBadge(text: string): Promise<void> {
 export async function serveSave(port: Browser.runtime.Port): Promise<void> {
   const isNewest = trackSave();
   unseenFailure.shown = false;
-  void showBadge("");
+  void showBadge("none");
   let popupOpen = true;
 
   port.onDisconnect.addListener(() => {
@@ -57,7 +64,7 @@ export async function serveSave(port: Browser.runtime.Port): Promise<void> {
 
   const { badge } = SAVE_STATE_FACTS[state.kind];
 
-  if (badge === TEXT.badgeNotSaved) unseenFailure.shown = true;
+  if (badge === "not-saved") unseenFailure.shown = true;
   else if (!isNewest() || unseenFailure.shown) return;
 
   await showBadge(badge);

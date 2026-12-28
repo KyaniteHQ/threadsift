@@ -1,15 +1,10 @@
 import type { SQLWrapper } from "drizzle-orm";
 
-import type { Link } from "../../../core/contract/links.ts";
 import { awaitsThread, holdsNoContent } from "../../item/core/address-conditions.ts";
 import { holdsAtLeastRepliesStoredAt } from "../../item/core/stored-x-replies.ts";
+import type { SuppliedPlace } from "../../item/core/supplied-publish.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
 import type { Invalid, NotWaiting } from "./paste-outcome.ts";
-
-export interface ThreadPlace extends Link {
-  readonly address: string;
-  readonly addedByToken: number | null;
-}
 
 export type NeedsDelete = { readonly kind: "needs-delete" };
 
@@ -32,7 +27,7 @@ const FEWER_REPLIES: Invalid<"content"> = {
 };
 
 export function requirementOf(
-  place: Readonly<ThreadPlace>,
+  place: Readonly<SuppliedPlace>,
   thread: Readonly<StoredThread>,
   policy: ThreadPolicy,
 ): Requirement | undefined {

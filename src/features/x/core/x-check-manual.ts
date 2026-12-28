@@ -1,3 +1,4 @@
+import { isLongAgo } from "../../../core/contract/time-units.ts";
 import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
@@ -22,7 +23,8 @@ import {
   recordedRun,
   checkRead,
 } from "./x-check-state.ts";
-import type { CheckRow, Fence } from "./x-check-state.ts";
+import type { CheckRow } from "./x-check-state.ts";
+import type { TimedHolding } from "./x-part-withdraw.ts";
 
 async function manualInputs(db: Database) {
   const [[identity], hold, [previous], rows] = await db.batch([
@@ -64,11 +66,8 @@ const MANUAL_BUDGET_MS = 20_000;
 
 const MANUAL_STALE_MS = 60_000;
 
-interface Looking {
+interface Looking extends TimedHolding {
   readonly ports: Readonly<CheckPorts>;
-  readonly fence: Fence;
-  readonly deadline: number;
-  readonly lease: Readonly<CheckLease>;
 }
 
 async function endedManual(
@@ -172,7 +171,7 @@ export async function continuedManual(
   now: number,
   lease: Readonly<CheckLease>,
 ): Promise<void> {
-  if (now - row.touchedAt < MANUAL_STALE_MS) return;
+  if (!isLongAgo(row.touchedAt, MANUAL_STALE_MS, now)) return;
 
   const fence = fenceOf(row);
 

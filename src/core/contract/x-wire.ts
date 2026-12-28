@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { codePointCount } from "./code-points.ts";
 import { COMMENT_ID_MAX } from "./comment-id.ts";
 import { X_QUOTES_MAX, X_REPLIES_MAX } from "./limits.ts";
 import { WholeCount } from "./whole-count.ts";
@@ -16,7 +17,9 @@ export const XHandle = z.string().regex(/^[A-Za-z0-9_]+$/u, {
   error: "must be the handle without @, with letters, digits and underscores only",
 });
 
-export const X_NAME_MAX = 100;
+const X_NAME_MAX = 100;
+
+export const XNameSchema = z.string().refine((name) => codePointCount(name) <= X_NAME_MAX);
 
 export function xDisplayName(value: string | undefined): string | null {
   const name = Array.from(value?.trim() ?? "")
@@ -138,8 +141,9 @@ export type XPost = Readonly<Omit<z.output<typeof StoredXThreadSchema>["post"], 
   readonly quoted: ReadonlyArray<XQuoted>;
 };
 
-export interface XThreadValue {
-  readonly leftOut?: number | undefined;
+export interface XThreadValue extends Readonly<
+  Pick<z.output<typeof StoredXThreadSchema>, "leftOut">
+> {
   readonly post: XPost;
   readonly replies: ReadonlyArray<XReply>;
 }

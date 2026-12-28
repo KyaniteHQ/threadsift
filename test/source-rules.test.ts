@@ -151,5 +151,5 @@ async function resultOf(error: Error): Promise<string> {
 it("a page that takes too long, or that the reader cannot open, is a result and not an error", async () => {
   assert.equal(await resultOf(new PageReadTimeout()), "timeout");
   assert.equal(await resultOf(new PageUnreadable()), "unreadable");
-  await assert.rejects(resultOf(new Error("Another failure")));
+  await assert.rejects(resultOf(new Error("Another failure")), /Another failure/u);
 });

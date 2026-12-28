@@ -45,7 +45,7 @@ The tool also prints what it measured: `sideways`, `smallTargets`, `smallText` a
 
 Fix the cause in the shared rule when more than one screen shows the fault. Rebuild, shoot, and look at every touched screen again, because a shared fix moves others. When a fix would change the value of a token that exists or replace a Style's look, show the owner both pictures and leave it out until he answers.
 
-Done when a full round over the touched screens finds nothing new, and `pnpm run check:lengths` and `pnpm run check:styles` pass.
+Done when a full round over the touched screens finds nothing new, and `pnpm run check:lengths`, `pnpm run check:styles` and `pnpm run check:type-scale` pass.
 
 ## 5. Finish
 

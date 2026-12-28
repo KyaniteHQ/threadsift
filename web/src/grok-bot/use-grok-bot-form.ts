@@ -30,7 +30,7 @@ const LABELS = {
 
 type Changed = (view: GrokBotView) => void;
 
-interface Fields {
+export interface Fields {
   readonly address: FieldState;
   readonly key: FieldState;
 }
@@ -147,6 +147,7 @@ export function useWebhookSave(view: GrokBotView, changed: Changed) {
         action: "save",
         ...LABELS.save,
         blocked: unavailable !== null,
+        reasonId: unavailable === null ? undefined : GROK_BOT_STATE_ID,
         tone: "outlined",
       },
     ],

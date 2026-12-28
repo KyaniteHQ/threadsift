@@ -76,7 +76,7 @@ export const TEXT = {
     "Settings saved. Couldn’t finish checking the address. Press Save settings again later.",
   checkStale:
     "Settings saved. You edited the fields during the check, so the result is out of date. Press Save settings again to save and check the current values.",
-  settingsNotSaved: "Couldn’t save the settings, so nothing changed. Try again.",
+  settingsNotSaved: "Couldn’t save the settings. Try again.",
   accessNotRemoved:
     "The browser couldn’t remove the extension’s access to the previous address. You can remove it in the browser’s extension settings.",
   accessKeptNotSaved:

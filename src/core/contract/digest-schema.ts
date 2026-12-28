@@ -1,15 +1,15 @@
 import { z } from "zod";
 
 import { CommentId, ModelCommentId, SentCommentId } from "./comment-id.ts";
-import { READABLE_TEXT, STORED_TEXT } from "./digest-text.ts";
+import { DIGEST_KEY_POINTS_MAX, LONG_TEXT_MAX, READABLE_TEXT, STORED_TEXT } from "./digest-text.ts";
 import { WholeCount } from "./whole-count.ts";
 
 const KEPT_COMMENTS_MAX = 2000;
 
 export const KeyPointsSchema = z
-  .array(z.string().trim().min(1).max(1200))
+  .array(z.string().trim().min(1).max(LONG_TEXT_MAX))
   .min(1)
-  .max(12)
+  .max(DIGEST_KEY_POINTS_MAX)
   .readonly();
 
 export const SuppliedCommentIdsSchema = z.array(CommentId).max(KEPT_COMMENTS_MAX).readonly();

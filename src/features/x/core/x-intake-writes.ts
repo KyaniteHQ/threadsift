@@ -5,7 +5,6 @@ import {
   failedAiTask,
 } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
 import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
-import type { XThreadValue } from "../../../core/contract/x-wire.ts";
 import type { JobPorts, JobWrites } from "../../../core/jobs/job-outcome.ts";
 import { jobIsOpen } from "../../../core/jobs/job-rows.ts";
 import { wakeJob } from "../../../core/jobs/job-waiting.ts";
@@ -16,6 +15,7 @@ import { countedRefusal } from "../../ai/core/bot-task-rows.ts";
 import { withdrawnFetch } from "../../item/core/fetch-result.ts";
 import { readingStopped } from "../../item/core/item-reading.ts";
 import { queuedVerification } from "./x-verify-store.ts";
+import type { VerifiedLater } from "./x-verify-store.ts";
 
 export type IntakeTask = Readonly<
   Pick<AiTaskRow, "id" | "callbackHash" | "inputRevision"> & {
@@ -48,11 +48,7 @@ function answeredIntake(
 export function storedIntake(
   db: Database,
   task: IntakeTask,
-  stored: Readonly<{
-    address: string;
-    thread: Readonly<XThreadValue>;
-    digest: string | null;
-  }>,
+  stored: Readonly<VerifiedLater>,
 ): JobWrites {
   return [
     ...answeredIntake(db, task, { unavailable: false }),

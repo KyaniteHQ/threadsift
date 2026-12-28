@@ -1,17 +1,15 @@
 import { useCallback, useRef } from "react";
+import type { ComponentProps } from "react";
 
 import { highlightsHeadText } from "../frame/head-label.ts";
 import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
-import type { Look } from "../look/look.ts";
 import { HighlightsBody } from "./HighlightsBody.tsx";
 import { HighlightsTools } from "./HighlightsTools.tsx";
-import type { PageFilters } from "./HighlightsTools.tsx";
-import type { Shown } from "./use-highlights-page.ts";
 
-interface HighlightsMainProps {
-  readonly look: Look;
-  readonly filtering: PageFilters;
-  readonly state: Shown;
+interface HighlightsMainProps extends Pick<
+  ComponentProps<typeof HighlightsTools>,
+  "look" | "filtering" | "state"
+> {
   readonly loadMore: () => boolean;
 }
 

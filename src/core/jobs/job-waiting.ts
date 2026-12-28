@@ -166,13 +166,13 @@ export async function enqueueOldestWaitingFetch(
   await enqueueRows(ports, due);
 }
 
-export function waitingFetches(reason: WaitReason): SQL {
-  return sql`(${eq(jobs.kind, "fetch")} and ${waitingFor(reason)})`;
+export function waitingFetches(...reasons: ReadonlyArray<WaitReason>): SQL {
+  return sql`(${eq(jobs.kind, "fetch")} and ${waitingFor()} and ${jobs.waitReason} in (${listed(reasons)}))`;
 }
 
 export async function writeWakingFetches(
   ports: Readonly<Pick<JobPorts, "db" | "jobs">>,
-  reason: WaitReason,
+  reasons: WaitReason | ReadonlyArray<WaitReason>,
   {
     writes,
     when,
@@ -185,7 +185,9 @@ export async function writeWakingFetches(
     now: number;
   }>,
 ): Promise<ResultOf | null> {
-  const woken = wokenJobs(ports.db, now, waitingFetches(reason), when).returning({ id: jobs.id });
+  const woken = wokenJobs(ports.db, now, waitingFetches(...[reasons].flat()), when).returning({
+    id: jobs.id,
+  });
   const batch = [...writes, woken];
   const results = await guardedResults(ports.db, held, batch);
 

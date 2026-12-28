@@ -13,6 +13,7 @@ import {
   hasAheadDigest,
   hasCurrentDigest,
 } from "../src/core/digest-state/digest-stored.ts";
+import type { DigestRule } from "../src/core/digest-state/digest-stored.ts";
 import { sweepDigests } from "../src/core/digest-state/digest-sweep.ts";
 import { wokenCallerDigests } from "../src/core/digest-state/digest-waiting.ts";
 import { disagreementInTopic } from "../src/core/digest-state/disagreement-sql.ts";
@@ -74,7 +75,7 @@ describe("the state of the Digests", () => {
     await stored.db.batch(digestSupplied(stored.db, eq(items.id, itemId), DIGEST));
   };
 
-  const shown = (rule: "current" | "stored") =>
+  const shown = (rule: DigestRule) =>
     stored.db.select({ id: items.id }).from(items).innerJoin(digests, digestOn(rule));
 
   it("lets one sweep open 20 owed Digests for the Grok Bot, oldest Items first", async () => {

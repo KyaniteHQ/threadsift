@@ -4,6 +4,7 @@ import type { CreatedToken, Token } from "../../../src/core/contract/access-wire
 import type { Loaded } from "../base/loaded.ts";
 import { useField } from "../base/use-form.ts";
 import { fetchTokens, revokeAllTokens } from "../data/access-api.ts";
+import type { RevealedToken } from "../kit/TokenReveal.tsx";
 import { markedIds } from "./token-marks.ts";
 import type { Attempt } from "./token-marks.ts";
 
@@ -91,12 +92,7 @@ function useBulkRevocation(
   return { pending: state === "pending", done: state === "done", run, created };
 }
 
-export interface Revealed {
-  readonly id: number;
-  readonly name: string;
-  readonly value: string;
-  readonly scopes: CreatedToken["scopes"];
-}
+export type Revealed = RevealedToken & Readonly<Pick<CreatedToken, "id">>;
 
 function useFailedAttempt(tokens: ReadonlyArray<Token>) {
   const pending = useRef<Attempt | null>(null);

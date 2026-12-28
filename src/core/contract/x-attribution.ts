@@ -1,16 +1,13 @@
 import { z } from "zod";
 
-import { XHandle, X_NAME_MAX } from "./x-wire.ts";
+import { XHandle, XNameSchema } from "./x-wire.ts";
 
 export const XAttributionSchema = z
   .record(
     XHandle,
     z
       .object({
-        displayName: z
-          .string()
-          .refine((value) => Array.from(value).length <= X_NAME_MAX)
-          .nullable(),
+        displayName: XNameSchema.nullable(),
         picture: z.string().nullable(),
       })
       .readonly(),

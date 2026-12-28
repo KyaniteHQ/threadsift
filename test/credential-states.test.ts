@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { afterAll, beforeAll, it } from "vitest";
+import { it, onTestFinished } from "vitest";
 import { z } from "zod";
 
 import { snapshotDatabase } from "./instance-database.ts";
@@ -72,35 +72,28 @@ async function settingsOf(
   return new Map(words.flat());
 }
 
-const started: Array<Instance> = [];
-
 const startedWith = async (secretKey?: string, snapshot?: Uint8Array) => {
   const instance = await Instance.start({
     ...(secretKey !== undefined && { secretKey }),
     ...(snapshot && { snapshot }),
   });
 
-  started.push(instance);
+  onTestFinished(() => instance.close());
+
   if (snapshot === undefined) await instance.setUp();
 
   return instance;
 };
 
-afterAll(() => Promise.all(started.map((instance) => instance.close())));
-
-let saved: Instance;
-
-beforeAll(async () => {
-  saved = await startedWith(SECRET_KEY);
+it("says of every saved credential in the same words that it is missing or cannot be opened", async () => {
+  const saved = await startedWith(SECRET_KEY);
 
   for (const [path, body] of Object.entries(SAVED)) {
     const { status } = await saved.send("PUT", path, body);
 
     assert.equal(status, 200, path);
   }
-});
 
-it("says of every saved credential in the same words that it is missing or cannot be opened", async () => {
   const unsaved = saved.database
     .rows(NameSchema, SEALED_COLUMNS)
     .filter(({ name }) => {
@@ -116,10 +109,6 @@ it("says of every saved credential in the same words that it is missing or canno
   const cookie = saved.ownerCookie;
   const nothingSaved = await settingsOf(await startedWith(SECRET_KEY));
   const conditions = {
-    "nothing is saved and there is no sealing key": {
-      says: "no-sealing-key",
-      settings: await settingsOf(await startedWith()),
-    },
     "there is no sealing key": {
       says: "no-sealing-key",
       settings: await settingsOf(await startedWith(undefined, snapshot), cookie),

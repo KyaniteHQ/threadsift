@@ -5,7 +5,6 @@ import {
   RESTORE_LINE_BYTES,
 } from "../../../core/contract/restore-contract.ts";
 import { crc32 } from "./crc32.ts";
-import type { Manifest } from "./export-format.ts";
 import { changeLine, heldTable, keyedRow } from "./restore-changes.ts";
 import type { ChangedKey } from "./restore-changes.ts";
 import { completeLines, parsedRow } from "./restore-lines.ts";
@@ -16,13 +15,12 @@ import { RestoreRefused } from "./restore-refusal.ts";
 import { lineVerdict, tableSpec } from "./restore-registry.ts";
 import type { TableSpec } from "./restore-registry.ts";
 import { isAbsent } from "./restore-rules.ts";
+import type { Release } from "./restore-source.ts";
 import { bytesAt, checkedCrc, entrySpan, spanIn } from "./zip-read.ts";
-import type { ZipDirectory, ZipEntry, ZipRegion, ZipSource } from "./zip-read.ts";
+import type { ZipEntry, ZipRegion, ZipSource } from "./zip-read.ts";
 
-export interface Env {
+export interface Env extends Release {
   readonly source: Readonly<ZipSource>;
-  readonly directory: Readonly<ZipDirectory>;
-  readonly manifest: Readonly<Manifest>;
   readonly layout: RecordLayout;
 }
 

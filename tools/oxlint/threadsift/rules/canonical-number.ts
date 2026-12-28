@@ -1,18 +1,81 @@
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
+
+import { definitionOf } from "../shared/bindings.ts";
+import { bare, constantOf, isReference, memberName, usesOf, valueOf } from "../shared/values.ts";
 
 const READERS = new Set(["get", "getItem", "header", "param", "query"]);
+const NUMBER_READERS = new Set(["Number", "parseFloat", "parseInt"]);
+const PATTERN_CHECKS = new Set(["exec", "match", "test"]);
 
 function propertyOf(node: ESTree.Node): string | null {
-  return node.type === "MemberExpression" && !node.computed && node.property.type === "Identifier"
-    ? node.property.name
-    : null;
+  return node.type === "MemberExpression" ? memberName(node) : null;
 }
 
-function isTextRead(node: ESTree.Node | undefined): boolean {
-  if (node?.type === "LogicalExpression") return isTextRead(node.left);
+function isPatternCheck(use: ESTree.Node): boolean {
+  const { parent } = use;
 
-  return node?.type === "CallExpression" && READERS.has(propertyOf(node.callee) ?? "");
+  if (parent?.type === "CallExpression") return PATTERN_CHECKS.has(propertyOf(parent.callee) ?? "");
+
+  return parent?.type === "MemberExpression" && PATTERN_CHECKS.has(propertyOf(parent) ?? "");
+}
+
+function isCheckedFirst(context: Context, node: ESTree.Node): boolean {
+  const at = bare(node);
+  const constant = isReference(at) ? constantOf(context, at) : null;
+
+  return (
+    constant?.id.type === "Identifier" &&
+    usesOf(context, constant.id).some((use) => isPatternCheck(use))
+  );
+}
+
+function isTextRead(context: Context, node: ESTree.Node | undefined): boolean {
+  if (node === undefined || isCheckedFirst(context, node)) return false;
+
+  const at = valueOf(context, node);
+
+  if (at.type === "LogicalExpression") return isTextRead(context, at.left);
+
+  return at.type === "CallExpression" && READERS.has(propertyOf(at.callee) ?? "");
+}
+
+function readsNumber(callee: ESTree.Node): boolean {
+  if (isReference(callee)) return NUMBER_READERS.has(callee.name);
+
+  return (
+    callee.type === "MemberExpression" &&
+    isReference(callee.object) &&
+    callee.object.name === "Number" &&
+    NUMBER_READERS.has(propertyOf(callee) ?? "")
+  );
+}
+
+function isZod(context: Context, node: ESTree.Node): boolean {
+  if (!isReference(node)) return false;
+
+  const declared = definitionOf(context, node)?.parent;
+
+  return (
+    node.name === "z" ||
+    (declared?.type === "ImportDeclaration" && /^zod(?:\/|$)/u.test(declared.source.value))
+  );
+}
+
+function isUncheckedTransform({ callee, arguments: [change] }: ESTree.CallExpression): boolean {
+  if (callee.type !== "MemberExpression" || propertyOf(callee) !== "transform") return false;
+  if (change === undefined || !readsNumber(change)) return false;
+
+  let at: ESTree.Node = callee.object;
+
+  while (at.type === "CallExpression" && at.callee.type === "MemberExpression") {
+    if (propertyOf(at.callee) === "regex") return false;
+    if (propertyOf(at.callee) === "string") return true;
+
+    at = at.callee.object;
+  }
+
+  return false;
 }
 
 export const canonicalNumberRule = defineRule({
@@ -25,25 +88,25 @@ export const canonicalNumberRule = defineRule({
     messages: {
       coerce:
         "z.coerce reads 0x10, 1e3, +16, spaces and the empty text as numbers, so one record gets several addresses. Parse an id or a cursor with CanonicalNumberTextSchema (src/core/contract/canonical-number.ts). For other digits check the text with a regex first, then transform it.",
-      bare: "Number() reads null, the empty text, 0x10, 1e3 and spaces as numbers. Parse this text with CanonicalNumberTextSchema (src/core/contract/canonical-number.ts), or check that it holds only digits first.",
+      bare: "Number(), parseInt() and a unary plus read null, the empty text, 0x10, 1e3 and spaces as numbers. Parse this text with CanonicalNumberTextSchema (src/core/contract/canonical-number.ts), or check that it holds only digits first.",
     },
   },
   createOnce(context) {
     return {
       MemberExpression(node) {
-        if (
-          propertyOf(node) === "coerce" &&
-          node.object.type === "Identifier" &&
-          node.object.name === "z"
-        ) {
+        if (propertyOf(node) === "coerce" && isZod(context, node.object)) {
           context.report({ node, messageId: "coerce" });
+        }
+      },
+      UnaryExpression(node) {
+        if (node.operator === "+" && isTextRead(context, node.argument)) {
+          context.report({ node, messageId: "bare" });
         }
       },
       CallExpression(node) {
         if (
-          node.callee.type === "Identifier" &&
-          node.callee.name === "Number" &&
-          isTextRead(node.arguments[0])
+          isUncheckedTransform(node) ||
+          (readsNumber(node.callee) && isTextRead(context, node.arguments[0]))
         ) {
           context.report({ node, messageId: "bare" });
         }

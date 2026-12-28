@@ -19,11 +19,9 @@ type StartedExport =
 
 type Started =
   | Exclude<StartedExport, { readonly kind: "started" }>
-  | {
-      readonly kind: "started";
-      readonly id: number;
+  | (Extract<StartedExport, { readonly kind: "started" }> & {
       readonly replaced: ReadonlyArray<number>;
-    };
+    });
 
 async function started(ports: JobPorts, now: number): Promise<Started> {
   const { db } = ports;

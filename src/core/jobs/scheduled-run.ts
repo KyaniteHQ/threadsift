@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../kernel/database.ts";
+import { longAgo } from "../kernel/sql-expressions.ts";
 import { scheduledRuns } from "../schema/schema.ts";
 
 export const SWEEP_TASK = "sweep";
@@ -27,7 +28,7 @@ export function claimingRun(
     .onConflictDoUpdate({
       target: scheduledRuns.task,
       set: { lastRunAt: now },
-      setWhere: sql`${scheduledRuns.lastRunAt} <= ${now - spacingMs} or ${scheduledRuns.lastRunAt} > ${now + spacingMs}`,
+      setWhere: longAgo(scheduledRuns.lastRunAt, spacingMs, now),
     })
     .returning({ task: scheduledRuns.task });
 }

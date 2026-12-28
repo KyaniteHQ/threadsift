@@ -63,7 +63,8 @@ describe("the Digest prompt carries the linked page inside the input cap", () =>
       assert.equal(linked?.text.isWellFormed(), true);
     }
 
-    assert.ok((quotes.linked?.text.length ?? 0) < 14_000 / 2);
+    assert.ok(quotes.linked);
+    assert.ok(quotes.linked.text.length > 0 && quotes.linked.text.length < 14_000 / 2);
   });
 
   it("still fits with a full catalog and keeps whole comments only", () => {

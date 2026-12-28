@@ -121,7 +121,7 @@ function Thread({ branch, load, source, count }: RowProps & Readonly<{ count: nu
 
 function CommentTree({
   item,
-  section: { note, action },
+  section: { note, action, running },
   announce,
   tryAgain,
   nodes,
@@ -146,6 +146,7 @@ function CommentTree({
         item={item}
         note={note}
         action={action}
+        running={running}
         heading={heading}
         announce={announce}
         tryAgain={tryAgain}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef } from "react";
 
 import { SETTINGS } from "../base/access-text.ts";
 import { useFlow } from "../base/use-flow.ts";
-import { useEscape, useFocusOnMount } from "../base/use-form.ts";
+import { useEscape, useFocusOnMount, useGuard } from "../base/use-form.ts";
 import { Alert } from "../kit/Alert.tsx";
 import { ASK, SETTING_ACTIONS } from "../kit/SettingParts.tsx";
 import { DANGER_BUTTON, QUIET_BUTTON } from "../kit/SwapButton.tsx";
@@ -24,14 +24,13 @@ function useConfirmation(act: Action, prepare: () => Promise<void>) {
       restoreFocus.current = false;
     }
   }, [flow.kind]);
+  const { guard } = useGuard();
   const ask = useCallback(() => {
-    const open = async () => {
+    guard(async () => {
       await prepare();
       send({ kind: "ask" });
-    };
-
-    void open();
-  }, [prepare, send]);
+    });
+  }, [guard, prepare, send]);
   const cancel = useCallback(() => {
     if (send({ kind: "cancel" })) restoreFocus.current = true;
   }, [send]);
@@ -60,11 +59,9 @@ function Answers({
   label,
   busyLabel,
   asked,
-}: Readonly<{
-  label: string;
-  busyLabel: string;
-  asked: Readonly<ReturnType<typeof useConfirmation>>;
-}>) {
+}: Readonly<
+  Pick<Texts, "label" | "busyLabel"> & { asked: Readonly<ReturnType<typeof useConfirmation>> }
+>) {
   const { cancelButton, cancel, confirm, pending } = asked;
 
   return (

@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import type { ComponentProps } from "react";
 
 import type { ConfigHome, ResetWay } from "../../../src/core/contract/access-contract.ts";
 import { OWNER_KEY, RESET } from "../base/access-text.ts";
@@ -6,7 +7,6 @@ import { LIBRARY_PATH } from "../base/address.ts";
 import { useNavigate } from "../base/navigate-context.ts";
 import { AuthShell } from "../kit/AuthShell.tsx";
 import { OwnerKeyReveal } from "../kit/OwnerKeyReveal.tsx";
-import type { KeyExpiry } from "../kit/OwnerKeyReveal.tsx";
 import { ConfiguredResetForm } from "./ConfiguredResetForm.tsx";
 import { LogResetForm } from "./LogResetForm.tsx";
 import { forgetResetCodes } from "./reset-code-memory.ts";
@@ -18,7 +18,8 @@ function ResetReveal({
   done,
   patient = false,
   expiry,
-}: Readonly<{ ownerKey: string; done: () => void; patient?: boolean; expiry?: KeyExpiry }>) {
+}: Pick<ComponentProps<typeof OwnerKeyReveal>, "done" | "patient" | "expiry"> &
+  Readonly<{ ownerKey: string }>) {
   return (
     <OwnerKeyReveal
       value={ownerKey}

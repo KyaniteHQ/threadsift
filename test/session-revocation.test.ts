@@ -116,6 +116,8 @@ describe("the Instance refuses a session cookie with 401 from the moment the ses
       const seenBy = async (cookie: string) => {
         const answer = await instance.fetch("/api/session", { headers: { cookie } });
 
+        assert.equal(answer.status, 200);
+
         return [
           await itemsStatusWith(instance, cookie),
           SessionStateSchema.parse(await answer.json()).state,

@@ -1,11 +1,11 @@
-type Refusal = "setItem" | "removeItem";
+type Refusal = "getItem" | "ownKeys" | "setItem" | "removeItem";
 
 export const refused = new Set<Refusal>();
 
-function answer(call: Refusal, change: () => void): void {
+function answer<Value>(call: Refusal, run: () => Value): Value {
   if (refused.has(call)) throw new Error("storage refuses");
 
-  change();
+  return run();
 }
 
 function browserStorage(): Storage {
@@ -20,7 +20,7 @@ function browserStorage(): Storage {
         values.clear();
       },
       key: (at) => [...values.keys()][at] ?? null,
-      getItem: (key) => values.get(key) ?? null,
+      getItem: (key) => answer("getItem", () => values.get(key) ?? null),
       setItem: (key, value) => {
         answer("setItem", () => {
           values.set(key, value);
@@ -33,7 +33,7 @@ function browserStorage(): Storage {
       },
     },
     {
-      ownKeys: () => [...values.keys()],
+      ownKeys: () => answer("ownKeys", () => [...values.keys()]),
       getOwnPropertyDescriptor: (_, key) => ({
         configurable: true,
         enumerable: true,

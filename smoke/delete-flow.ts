@@ -15,7 +15,7 @@ const DELETED = {
 export async function deleteWithUndo(page: Page): Promise<void> {
   const id = await readyItem(page.request, DELETED);
   const path = `/api/items/${String(id)}/delete`;
-  const row = page.locator(`article.it[data-key="${String(id)}"]`);
+  const row = page.locator(`article.it[data-key="${String(id)}"]:visible`);
   const notice = messages(page).filter({ hasText: `Deleting “${DELETED.page.title}”` });
   const sent: Array<string> = [];
 

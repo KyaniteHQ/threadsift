@@ -6,10 +6,11 @@ import {
   X_API_BATCH_ID_MICROS,
   X_API_USAGE_READ_MICROS,
 } from "../../../core/contract/x-api-contract.ts";
-import type { XCheckFailure, XCheckSlice } from "../../../core/contract/x-api-contract.ts";
+import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { complianceJobName } from "../../../core/contract/x-compliance-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedWrite } from "../../../core/kernel/guards.ts";
+import { longAgo } from "../../../core/kernel/sql-expressions.ts";
 import { xChecks } from "../../../core/schema/schema.ts";
 import { holdsOpenLibrary, openLibrary } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
@@ -26,25 +27,23 @@ const ROW_ID: Readonly<Record<Trigger, number>> = { schedule: 1, manual: 2 };
 
 const LIVE = ["claimed", "running"] as const;
 
-export interface Fence {
-  readonly trigger: Trigger;
-  readonly run: string;
-}
+export type Fence = Readonly<Pick<CheckRow, "trigger" | "run">>;
 
 export interface Holding {
   readonly fence: Readonly<Fence>;
   readonly lease: Readonly<CheckLease>;
 }
 
-export interface Claim extends Fence {
-  readonly jobName: string | null;
+export interface Claim
+  extends
+    Fence,
+    Readonly<
+      Pick<
+        CheckRow,
+        "jobName" | "ids" | "slice" | "bound" | "cursor" | "reservedMicros" | "reservedDay"
+      >
+    > {
   readonly now: number;
-  readonly ids: number;
-  readonly slice: XCheckSlice;
-  readonly bound: string | null;
-  readonly cursor: string | null;
-  readonly reservedMicros: number;
-  readonly reservedDay: string | null;
 }
 
 export function jobNameOf(previous: Readonly<CheckRow> | undefined): string {
@@ -59,7 +58,7 @@ export function checkRow(db: Database, trigger: Trigger): Promise<CheckRow | und
   return checkRead(db, trigger).then(([row]) => row);
 }
 
-export function fenceOf(row: Readonly<Pick<CheckRow, "trigger" | "run">>): Fence {
+export function fenceOf(row: Fence): Fence {
   return { trigger: row.trigger, run: row.run };
 }
 
@@ -114,7 +113,7 @@ export async function claimedRun(
       setWhere:
         owner.task === undefined
           ? sql`${xChecks.run} = ${owner.previousRun} and ${xChecks.state} in ('done', 'failed')`
-          : sql`${xChecks.state} in ('done', 'failed') or (${xChecks.state} = 'claimed' and ${xChecks.touchedAt} < ${claim.now - CLAIM_STALE_MS})`,
+          : sql`${xChecks.state} in ('done', 'failed') or (${xChecks.state} = 'claimed' and ${longAgo(xChecks.touchedAt, CLAIM_STALE_MS, claim.now)})`,
     })
     .returning({ id: xChecks.id });
   const guard =
@@ -125,12 +124,17 @@ export async function claimedRun(
   return written.length === 0 ? "busy" : "claimed";
 }
 
+export interface Reservation {
+  readonly micros: number;
+  readonly day: string;
+}
+
 interface Recorded {
   readonly now: number;
   readonly jobId?: string;
   readonly balanceMicros?: number | undefined;
   readonly attempts?: number | undefined;
-  readonly reservation?: Readonly<{ micros: number; day: string }>;
+  readonly reservation?: Reservation;
 }
 
 export async function recordedRun(

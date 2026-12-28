@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 
 import { chatModel } from "./chat-model.ts";
-import { Instance, SECRET_KEY } from "./instance.ts";
+import { preparedInstance } from "./instance.ts";
+import type { Instance } from "./instance.ts";
+import { SECRET_KEY } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
 import { moveClaimBack, nextSweep } from "./weekly-claim-fixtures.ts";
 
@@ -35,12 +37,10 @@ export async function mergeModel() {
 
 export type MergeModel = Awaited<ReturnType<typeof mergeModel>>;
 
-export async function libraryWithout(): Promise<Instance> {
-  const instance = await Instance.start({ secretKey: SECRET_KEY });
-
-  await instance.setUp();
-
-  return instance;
+export function libraryWithout(): Promise<Instance> {
+  return preparedInstance({ secretKey: SECRET_KEY }, async (instance) => {
+    await instance.setUp();
+  });
 }
 
 export async function saveModel(instance: Instance, model: MergeModel): Promise<void> {

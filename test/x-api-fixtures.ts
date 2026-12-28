@@ -1,4 +1,5 @@
 import type { XApiReads } from "../src/features/x/core/x-api-map.ts";
+import type { SearchStep } from "../src/features/x/core/x-api-plan.ts";
 import { parsedLookup, parsedPage } from "../src/features/x/core/x-api-posts.ts";
 import type { Json } from "./instance.ts";
 
@@ -131,7 +132,7 @@ export function reads(
   }: Readonly<{
     quotes?: ReadonlyArray<Json>;
     searches?: ReadonlyArray<
-      Readonly<{ step: "author" | "replies"; minLikes?: number; size?: number; page: Json }>
+      Readonly<{ step: SearchStep; minLikes?: number; size?: number; page: Json }>
     >;
   }> = {},
 ): XApiReads {

@@ -148,7 +148,7 @@ describe("the Related Items that the model picks", () => {
         source,
       );
       instance.database.exec("delete from ai_tasks where kind = 'related_pick'");
-      await instance.tick();
+      instance.core.jobs.wake();
       await until(
         "the pick is done again",
         () => pickJobs(instance, source),

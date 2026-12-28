@@ -7,19 +7,13 @@ import { GFM_PLUGINS } from "../../../core/contract/gfm-markdown.ts";
 import { ARTICLE_KIND, KINDS } from "../../../core/contract/item-contract.ts";
 import type { Kind } from "../../../core/contract/item-contract.ts";
 import { COVER_CHARACTERS } from "../../../core/contract/item-wire.ts";
+import type { MarkdownNode } from "../../../core/kernel/markdown-images.ts";
 
 export const COVER_SOURCE_WINDOW = 4096;
 
 const markdown = unified().use(remarkParse).use(GFM_PLUGINS);
 
-interface CoverNode {
-  readonly type: string;
-  readonly value?: string;
-  readonly alt?: string | null | undefined;
-  readonly children?: ReadonlyArray<CoverNode>;
-}
-
-function inline(node: Readonly<CoverNode>): string {
+function inline(node: Readonly<MarkdownNode>): string {
   switch (node.type) {
     case "text":
     case "inlineCode":
@@ -35,7 +29,7 @@ function inline(node: Readonly<CoverNode>): string {
   }
 }
 
-function* blocks(node: Readonly<CoverNode>, article: boolean): Generator<string> {
+function* blocks(node: Readonly<MarkdownNode>, article: boolean): Generator<string> {
   if (
     node.type === "paragraph" ||
     (!article && ["heading", "code", "tableCell"].includes(node.type))

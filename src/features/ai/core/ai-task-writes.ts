@@ -1,7 +1,11 @@
 import type { SQLWrapper } from "drizzle-orm";
 
 import { openedAiTask } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
-import type { GROK_BOT_EXECUTOR, TEXT_DROPPED } from "../../../core/ai-tasks/ai-task-state.ts";
+import type {
+  AiTaskRow,
+  GROK_BOT_EXECUTOR,
+  TEXT_DROPPED,
+} from "../../../core/ai-tasks/ai-task-state.ts";
 import type { AiConnection } from "../../../core/contract/ai-contract.ts";
 import type { Provider } from "../../../core/contract/provider-families.ts";
 import { spendCall } from "../../../core/jobs/job-single-call.ts";
@@ -21,19 +25,22 @@ type TextHolder =
   | { readonly executor: typeof GROK_BOT_EXECUTOR; readonly inputs: string }
   | ({ readonly executor: AiConnection["kind"] } & typeof TEXT_DROPPED);
 
-type NewTask = TaskPurpose &
-  TextHolder & {
-    readonly kind: string;
-    readonly inputRevision: number;
-    readonly attempts: number;
-    readonly deadline: number;
-    readonly provider: Provider | null;
-    readonly model: string | null;
-    readonly itemId: number | null;
-    readonly jobId: number | null;
-    readonly callbackHash: string | null;
-    readonly context: string | null;
-  };
+export type NewTask = TaskPurpose &
+  TextHolder &
+  Readonly<
+    Pick<
+      AiTaskRow,
+      | "kind"
+      | "inputRevision"
+      | "attempts"
+      | "deadline"
+      | "model"
+      | "itemId"
+      | "jobId"
+      | "callbackHash"
+      | "context"
+    >
+  > & { readonly provider: Provider | null };
 
 export async function insertTask(
   db: Database,

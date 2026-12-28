@@ -24,7 +24,7 @@ const MAX_LIMIT_MS = 3_600_000;
 const LIMIT_FLOOR_MS = 60_000;
 
 export function limitedUntilOf(
-  { reset, retryAfter }: Readonly<{ reset: string | null; retryAfter: string | null }>,
+  { reset, retryAfter }: Readonly<Pick<RedditAnswer, "reset" | "retryAfter">>,
   now: number,
 ): number {
   const wait = Math.max(
@@ -64,10 +64,8 @@ function stateOlderThan({ startedAt }: Readonly<AnswerOf>) {
   return lt(redditAccount.stateAt, startedAt);
 }
 
-export interface WindowRecord {
+export interface WindowRecord extends Pick<RedditAnswer, "reset" | "retryAfter"> {
   readonly left: number | null;
-  readonly reset: string | null;
-  readonly retryAfter: string | null;
   readonly limited: boolean;
 }
 

@@ -15,10 +15,15 @@ import type {
   JobWrites,
 } from "./job-outcome.ts";
 
+export interface InputColumn {
+  readonly key: SQLiteColumn;
+  readonly value: SQLiteColumn;
+}
+
 export interface InputFact {
   readonly key: SQLiteColumn;
   readonly version: SQLiteColumn;
-  readonly supplied?: Readonly<{ key: SQLiteColumn; value: SQLiteColumn }>;
+  readonly supplied?: InputColumn;
 }
 
 interface Declaration<Kind extends JobKind> {

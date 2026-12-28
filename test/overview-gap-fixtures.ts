@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { ProposalState } from "../src/core/contract/proposal-contract.ts";
+import type { topicPages } from "../src/core/schema/schema.ts";
 import type { Instance } from "./instance.ts";
 import { inOrder, pasteInOrder } from "./library-fixtures.ts";
 import { seedProposal } from "./proposal-seed.ts";
@@ -54,11 +55,11 @@ export function storePage(
     builtFrom,
     overview = "An overview.",
     failure = null,
-  }: Readonly<{
-    builtFrom: "all" | ReadonlyArray<number>;
-    failure?: string | null;
-    overview?: string | null;
-  }>,
+  }: Readonly<
+    Partial<Pick<typeof topicPages.$inferSelect, "overview" | "failure">> & {
+      builtFrom: "all" | ReadonlyArray<number>;
+    }
+  >,
 ): void {
   const only = builtFrom === "all" ? "" : `and digests.item_id in (${builtFrom.join(", ")})`;
 

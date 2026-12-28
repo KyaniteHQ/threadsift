@@ -8,7 +8,7 @@ import {
   BotUpdateViewSchema,
   releaseNumber,
 } from "../src/core/contract/bot-install-contract.ts";
-import type { BotState } from "../src/core/contract/bot-install-contract.ts";
+import type { BotInstallReport, BotState } from "../src/core/contract/bot-install-contract.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 
 const UPDATE_PATH = "/api/settings/bot-update";
@@ -53,9 +53,7 @@ describe("Settings shows what the bot last reported about its install", () => {
   });
 
   it("tells the six reports apart", async () => {
-    const reports: ReadonlyArray<
-      readonly [BotState["state"], { version: string; skill: string; refused: string | null }]
-    > = [
+    const reports: ReadonlyArray<readonly [BotState["state"], BotInstallReport]> = [
       ["current", { version: expected, skill: expected, refused: null }],
       ["skill-waits", { version: expected, skill: older, refused: null }],
       ["waits", { version: older, skill: older, refused: null }],

@@ -1,8 +1,12 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
+import { definitionOf } from "../shared/bindings.ts";
+import { usesOf, valueOf } from "../shared/values.ts";
+
 const LISTINGS = new Set(["list", "listedKeys"]);
 const PASSING = new Set(["map", "flatMap", "flat", "slice", "toSorted", "concat"]);
+const EACH = new Set(["flatMap", "forEach", "map"]);
 const MAX_STEPS = 12;
 
 function nameOf(node: ESTree.Node): string | null {
@@ -20,16 +24,50 @@ function picksByKind(predicate: ESTree.Node | undefined): boolean {
   return !(predicate.body.type === "UnaryExpression" && predicate.body.operator === "!");
 }
 
-function sourceOf(context: Context, node: ESTree.Node): ESTree.Node | null {
-  if (node.type === "AwaitExpression") return node.argument;
-  if (node.type === "MemberExpression") return node.object;
-  if (node.type !== "Identifier") return null;
+function pushedInto(context: Context, declared: ESTree.VariableDeclarator): Array<ESTree.Node> {
+  if (declared.id.type !== "Identifier") return [];
 
-  const declared = context.sourceCode
-    .getScope(node)
-    .references.find(({ identifier }) => identifier === node)?.resolved?.defs[0]?.node;
+  return usesOf(context, declared.id).flatMap((use) => {
+    const { parent } = use;
+    const call =
+      parent?.type === "MemberExpression" && parent.object === use ? parent.parent : null;
 
-  return declared?.type === "VariableDeclarator" ? declared.init : null;
+    return parent !== undefined &&
+      parent !== null &&
+      nameOf(parent) === "push" &&
+      call?.type === "CallExpression"
+      ? call.arguments
+      : [];
+  });
+}
+
+function eachOf(fn: ESTree.Node): ESTree.Node | null {
+  const call = fn.parent;
+
+  return call?.type === "CallExpression" &&
+    call.callee.type === "MemberExpression" &&
+    EACH.has(nameOf(call.callee) ?? "")
+    ? call.callee.object
+    : null;
+}
+
+function sourcesOf(context: Context, node: ESTree.Node): ReadonlyArray<ESTree.Node | null> {
+  if (node.type === "AwaitExpression") return [node.argument];
+  if (node.type === "MemberExpression") return [node.object];
+  if (node.type === "NewExpression") return node.arguments;
+  if (node.type === "SpreadElement") return [node.argument];
+  if (node.type !== "Identifier") return [];
+
+  const declared = definitionOf(context, node)?.node;
+
+  if (declared === undefined) return [];
+  if (declared.type !== "VariableDeclarator") return [eachOf(declared)];
+
+  const loop = declared.parent?.parent;
+
+  return loop?.type === "ForOfStatement"
+    ? [loop.right]
+    : [declared.init, ...pushedInto(context, declared)];
 }
 
 function isWholeListing(context: Context, node: ESTree.Node | null, steps = 0): boolean {
@@ -37,13 +75,10 @@ function isWholeListing(context: Context, node: ESTree.Node | null, steps = 0): 
 
   const follow = (next: ESTree.Node | null) => isWholeListing(context, next, steps + 1);
 
-  if (node.type === "ArrayExpression") {
-    return node.elements.some((element) =>
-      follow(element?.type === "SpreadElement" ? element.argument : element),
-    );
+  if (node.type === "ArrayExpression") return node.elements.some((element) => follow(element));
+  if (node.type !== "CallExpression") {
+    return sourcesOf(context, node).some((source) => follow(source));
   }
-
-  if (node.type !== "CallExpression") return follow(sourceOf(context, node));
 
   const method = nameOf(node.callee) ?? "";
 
@@ -75,7 +110,7 @@ export const listedFileDeletesRule = defineRule({
         if (
           callee.type === "MemberExpression" &&
           nameOf(callee) === "delete" &&
-          nameOf(callee.object) === "files" &&
+          nameOf(valueOf(context, callee.object)) === "files" &&
           keys !== undefined &&
           isWholeListing(context, keys)
         ) {

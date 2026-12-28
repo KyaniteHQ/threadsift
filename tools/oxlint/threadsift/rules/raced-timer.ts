@@ -1,25 +1,81 @@
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
+
+import { originalName } from "../shared/bindings.ts";
+import { isFunction } from "../shared/jsx.ts";
+import {
+  bare,
+  entriesOf,
+  functionNamed,
+  isReference,
+  memberName,
+  valueOf,
+} from "../shared/values.ts";
 
 const SIGNAL_POSITION = 2;
+const RACES = new Set(["any", "race"]);
+const CHAINED = new Set(["catch", "finally", "then"]);
 
 function isRace(callee: ESTree.Node): boolean {
   return (
     callee.type === "MemberExpression" &&
-    callee.object.type === "Identifier" &&
+    isReference(callee.object) &&
     callee.object.name === "Promise" &&
-    callee.property.type === "Identifier" &&
-    (callee.property.name === "race" || callee.property.name === "any")
+    RACES.has(memberName(callee) ?? "")
   );
 }
 
-function isKeptTimer(node: ESTree.Node | null): boolean {
+function isTimer(context: Context, callee: ESTree.Node): boolean {
+  if (isReference(callee)) return originalName(context, callee) === "setTimeout";
+
+  return callee.type === "MemberExpression" && memberName(callee) === "setTimeout";
+}
+
+function hasSignal(context: Context, options: ESTree.Node | undefined): boolean {
+  if (options === undefined) return false;
+
+  const at = valueOf(context, options);
+
   return (
-    node?.type === "CallExpression" &&
-    node.callee.type === "Identifier" &&
-    node.callee.name === "setTimeout" &&
-    node.arguments.length <= SIGNAL_POSITION
+    at.type !== "ObjectExpression" ||
+    entriesOf(at).has("signal") ||
+    at.properties.some(({ type }) => type === "SpreadElement")
   );
+}
+
+function onlyResultOf(fn: ESTree.Node | null): ESTree.Node | null {
+  if (fn === null || !isFunction(fn) || fn.body === null) return null;
+  if (fn.body.type !== "BlockStatement") return fn.body;
+
+  const [only, ...more] = fn.body.body;
+
+  if (only === undefined || more.length > 0) return null;
+  if (only.type === "ExpressionStatement") return only.expression;
+
+  return only.type === "ReturnStatement" ? only.argument : null;
+}
+
+function isKeptTimer(context: Context, node: ESTree.Node, inHelper = false): boolean {
+  const at = valueOf(context, node);
+
+  if (at.type === "NewExpression") {
+    const [executor] = at.arguments;
+    const started = executor === undefined ? null : onlyResultOf(bare(executor));
+
+    return started?.type === "CallExpression" && isTimer(context, started.callee);
+  }
+
+  if (at.type !== "CallExpression") return false;
+
+  if (at.callee.type === "MemberExpression" && CHAINED.has(memberName(at.callee) ?? "")) {
+    return isKeptTimer(context, at.callee.object, inHelper);
+  }
+
+  if (isTimer(context, at.callee)) return !hasSignal(context, at.arguments[SIGNAL_POSITION]);
+
+  const result = inHelper ? null : onlyResultOf(functionNamed(context, at.callee));
+
+  return result !== null && isKeptTimer(context, result, true);
 }
 
 export const racedTimerRule = defineRule({
@@ -37,12 +93,16 @@ export const racedTimerRule = defineRule({
   createOnce(context) {
     return {
       CallExpression(node) {
-        const [raced] = node.arguments;
+        const [contenders] = node.arguments;
 
-        if (!isRace(node.callee) || raced?.type !== "ArrayExpression") return;
+        if (!isRace(node.callee) || contenders === undefined) return;
+
+        const raced = valueOf(context, contenders);
+
+        if (raced.type !== "ArrayExpression") return;
 
         for (const element of raced.elements) {
-          if (element !== null && isKeptTimer(element)) {
+          if (element !== null && isKeptTimer(context, element)) {
             context.report({ node: element, messageId: "pending" });
           }
         }

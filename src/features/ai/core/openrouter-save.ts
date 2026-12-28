@@ -16,9 +16,15 @@ import { holdsSettings, reopenedWhileStored } from "./openrouter-stored.ts";
 
 type Prepared = Awaited<ReturnType<typeof prepareAiSettings>>;
 
+interface ConnectedKey {
+  readonly sessionId: string;
+  readonly claimed: Claimed;
+  readonly key: string;
+}
+
 async function prepareOrNull(
   ports: Ports,
-  { claimed, key }: Readonly<{ claimed: Claimed; key: string }>,
+  { claimed, key }: Pick<ConnectedKey, "claimed" | "key">,
 ): Promise<Prepared | null> {
   try {
     return await prepareAiSettings(ports, { provider: "openrouter", model: claimed.model, key });
@@ -35,11 +41,7 @@ async function committed(
     sessionId,
     claimed,
     prepared,
-  }: Readonly<{
-    sessionId: string;
-    claimed: Claimed;
-    prepared: Readonly<PreparedSave>;
-  }>,
+  }: Pick<ConnectedKey, "sessionId" | "claimed"> & { readonly prepared: Readonly<PreparedSave> },
 ): Promise<boolean> {
   try {
     const written = await whileOpen(() =>
@@ -50,7 +52,11 @@ async function committed(
       ),
     );
 
-    return !isClosed(written) && written !== null;
+    const saved = !isClosed(written) && written !== null;
+
+    if (saved) ports.jobs.wake();
+
+    return saved;
   } catch (error) {
     logFailure("openrouter-connect-commit-failed", {}, error);
 
@@ -76,7 +82,7 @@ async function afterActivation(
 
 export async function saveConnectedKey(
   ports: Ports,
-  { sessionId, claimed, key }: Readonly<{ sessionId: string; claimed: Claimed; key: string }>,
+  { sessionId, claimed, key }: Readonly<ConnectedKey>,
 ): Promise<ConnectNotice> {
   const prepared = await prepareOrNull(ports, { claimed, key });
 

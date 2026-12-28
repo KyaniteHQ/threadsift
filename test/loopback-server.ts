@@ -26,10 +26,8 @@ export function listening(fetch: Parameters<typeof serve>[0]["fetch"]): Promise<
   });
 }
 
-interface Silent {
-  readonly url: string;
+interface Silent extends Listening {
   readonly open: () => number;
-  readonly stop: () => Promise<void>;
 }
 
 export function silent(): Promise<Silent> {

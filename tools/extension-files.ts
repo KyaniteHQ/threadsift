@@ -19,10 +19,7 @@ export const STORE_FILES: ReadonlyArray<StoreFile> = ["chrome", "firefox", "sour
 
 const PackageSchema = z.object({ name: z.string().min(1), version: z.string().min(1) });
 
-export interface Release {
-  readonly name: string;
-  readonly version: string;
-}
+export type Release = Readonly<z.infer<typeof PackageSchema>>;
 
 export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

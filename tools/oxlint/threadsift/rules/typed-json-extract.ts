@@ -1,16 +1,18 @@
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
+
+import { isReference, memberName, valueOf } from "../shared/values.ts";
 
 const EXTRACT_NEXT = /\bjson_extract\(\s*$/iu;
 const TEXT = /\bstring\b/u;
+const ARROW_AFTER = /^\s*->>/u;
 const TYPE_NEXT = /\bjson_type\(\s*$/iu;
 
-function columnOf(node: ESTree.Expression | undefined): string | null {
-  return node?.type === "MemberExpression" &&
-    !node.computed &&
-    node.object.type === "Identifier" &&
-    node.property.type === "Identifier"
-    ? node.object.name + "." + node.property.name
+function columnOf(context: Context, node: ESTree.Expression): string | null {
+  const at = valueOf(context, node);
+
+  return at.type === "MemberExpression" && isReference(at.object) && memberName(at) !== null
+    ? at.object.name + "." + memberName(at)
     : null;
 }
 
@@ -38,15 +40,18 @@ export const typedJsonExtractRule = defineRule({
 
         const reads = node.expressions.map((expression, at) => ({
           expression,
-          column: columnOf(expression),
+          column: columnOf(context, expression),
           before: node.quasis[at]?.value.raw ?? "",
+          after: node.quasis[at + 1]?.value.raw ?? "",
         }));
         const typed = new Set(
           reads.flatMap(({ column, before }) => (TYPE_NEXT.test(before) ? [column] : [])),
         );
 
-        for (const { expression, column, before } of reads) {
-          if (column !== null && EXTRACT_NEXT.test(before) && !typed.has(column)) {
+        for (const { expression, column, before, after } of reads) {
+          if (column === null || typed.has(column)) continue;
+
+          if (EXTRACT_NEXT.test(before) || ARROW_AFTER.test(after)) {
             context.report({ node: expression, messageId: "untyped", data: { column } });
           }
         }

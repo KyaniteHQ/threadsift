@@ -29,8 +29,20 @@ export const FIELD_KINDS = {
     required: true,
     maxLength: AI_MODEL_MAX,
   },
-  effort: { name: "effort", type: "text", autoComplete: "off", maxLength: AI_EFFORT_MAX },
-  key: { name: "key", type: "password", autoComplete: "new-password", maxLength: SECRET_INPUT_MAX },
+  effort: {
+    name: "effort",
+    type: "text",
+    autoComplete: "off",
+    required: false,
+    maxLength: AI_EFFORT_MAX,
+  },
+  key: {
+    name: "key",
+    type: "password",
+    autoComplete: "new-password",
+    required: false,
+    maxLength: SECRET_INPUT_MAX,
+  },
 } as const;
 
 const OPTIONAL_MODEL_KIND = { ...FIELD_KINDS.model, required: false } as const;

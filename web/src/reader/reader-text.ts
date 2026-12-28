@@ -1,4 +1,4 @@
-import type { UnfilteredCause } from "../../../src/core/contract/comment-view.ts";
+import type { CommentsView, UnfilteredCause } from "../../../src/core/contract/comment-view.ts";
 import type { DigestFailure } from "../../../src/core/contract/digest-failure.ts";
 import { collapsed, groupedNumber } from "../../../src/core/contract/format.ts";
 import { CONTEXT_CODE_POINTS } from "../../../src/core/contract/highlight-anchor.ts";
@@ -146,7 +146,8 @@ const CODE_ONE = "Code block, 1 line";
 const CODE_MANY = "Code block, {count} lines";
 const TABLE_ONE = "Table, 1 column";
 const TABLE_MANY = "Table, {count} columns";
-const FOLD_SHOW = "Show all {count} lines";
+const FOLD_SHOW_ONE = "Show 1 line";
+const FOLD_SHOW_MANY = "Show all {count} lines";
 
 const REPLY_ONE = "1 reply";
 const REPLY_MANY = "{count} replies";
@@ -190,7 +191,7 @@ export function removeNamed(exact: string): string {
 }
 
 export function archiveNote(
-  { at, withPost }: Readonly<{ at: number; withPost: boolean }>,
+  { at, withPost }: Readonly<NonNullable<CommentsView["archive"]>>,
   now: number,
 ): string {
   return filled(withPost ? ARCHIVE_NOTE : ARCHIVE_COMMENTS_NOTE, { date: dateLabel(at, now) });
@@ -205,7 +206,7 @@ export function tableName(columns: number): string {
 }
 
 export function foldShowLabel(lines: number): string {
-  return filled(FOLD_SHOW, { count: String(lines) });
+  return plural(lines, FOLD_SHOW_ONE, FOLD_SHOW_MANY);
 }
 
 export function repliesLabel(count: number): string {

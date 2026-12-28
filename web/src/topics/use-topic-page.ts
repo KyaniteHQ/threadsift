@@ -9,7 +9,7 @@ import type { Ticket } from "../base/use-ticket.ts";
 import { useLoadedDatabase } from "../data/database-context.ts";
 import { fetchTopicPage, retryTopicOverview } from "./topic-api.ts";
 import { foundPage } from "./topic-state.ts";
-import type { SetTopicState, TopicReady, TopicState } from "./topic-state.ts";
+import type { HeldTopic, SetTopicState, TopicReady, TopicState } from "./topic-state.ts";
 import { useSurvivorAddress } from "./use-survivor-address.ts";
 import { useTopicRefresh } from "./use-topic-refresh.ts";
 
@@ -18,6 +18,16 @@ const LOADING: TopicState = { status: "loading" };
 const FAILED: TopicState = { status: "failed" };
 
 const MISSING: TopicState = { status: "missing" };
+
+function failedRead(now: TopicState, key: string): TopicState {
+  return now.status === "ready" && now.topic.key === key
+    ? {
+        ...now,
+        overview: { ...now.overview, state: "failed" },
+        more: now.more === "loading" ? "failed" : now.more,
+      }
+    : FAILED;
+}
 
 function readyFrom(page: Readonly<TopicPage>): TopicReady {
   return { status: "ready", ...page, more: "idle" };
@@ -42,19 +52,12 @@ function useFirstRead(key: string, setState: SetTopicState, ticket: Ticket) {
 
     if (signal.aborted) return;
 
-    if (read === null) setState(FAILED);
+    if (read === null) setState((now) => failedRead(now, key));
     else setState(read.outcome === "missing" ? MISSING : readyFrom(read.page));
   }, [key, setState, ticket]);
 }
 
-function useLoadMore(
-  key: string,
-  {
-    setState,
-    ticket,
-    state,
-  }: Readonly<{ setState: SetTopicState; ticket: Ticket; state: TopicState }>,
-) {
+function useLoadMore(key: string, { setState, ticket, state }: Readonly<HeldTopic>) {
   const latest = useLatest(state);
 
   return useCallback((): boolean => {
@@ -64,7 +67,7 @@ function useLoadMore(
       return false;
     }
 
-    const signal = ticket.current();
+    const signal = ticket.take();
     setState({ ...current, more: "loading" });
 
     void attempt(key, current.next, signal).then((read) => {
@@ -140,7 +143,7 @@ export function useTopicPage(key: string, route: Pick<Route, "replace" | "visit"
   }, [first]);
 
   const retry = useCallback((): void => {
-    setState(LOADING);
+    setState((now) => (now.status === "ready" ? now : LOADING));
     void first();
   }, [first]);
 

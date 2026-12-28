@@ -9,7 +9,7 @@ import { MERGE } from "./merge-kinds.ts";
 import type { Sent } from "./proposal-sent.ts";
 
 export interface ProposalsResult {
-  readonly merges: ReadonlyArray<Readonly<{ from: number; into: number; reason: string }>>;
+  readonly merges: ReadonlyArray<z.infer<typeof MergeSchema>>;
   readonly newestId?: number;
 }
 

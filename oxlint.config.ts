@@ -1,9 +1,10 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 
 import cloudflare from "@cloudflare/oxlint-config";
 import { defineConfig } from "oxlint";
 import type { DummyRuleMap } from "oxlint";
 
+import { SOURCES } from "./src/core/contract/item-contract.ts";
 import { PRESET_OVERRIDES, PRESET_RULES } from "./tools/oxlint/preset-adjustments.ts";
 import { requireTsconfigs } from "./tools/oxlint/require-tsconfigs.ts";
 requireTsconfigs();
@@ -49,6 +50,15 @@ const CORE_FETCH = {
   message:
     "The core sends requests through the network port (ports.network) or ports.ai.request, which hold the rules for hosts and redirects.",
 };
+const PLATFORMS = ["cloudflare", "worker", "d1", "r2", "container", "node"];
+const WORKER_ENTRY = /entrypoint: "(?<path>[^"]+)"/u.exec(
+  readFileSync(new URL("cloudflare.config.ts", import.meta.url), "utf8"),
+)?.groups?.["path"];
+
+if (WORKER_ENTRY === undefined) {
+  throw new Error("cloudflare.config.ts names no entrypoint, so its imports go unchecked");
+}
+
 const VAULT_QUEUE_PATTERN = {
   regex: String.raw`(^|/)vault-queue\.ts$`,
   message:
@@ -77,6 +87,13 @@ const WEB_FETCH = {
   message:
     "The web app calls the server through web/src/base/calls.ts, which gives every read its deadline and makes every write name one (docs/architecture/web-app.md, Read and write deadlines).",
 };
+
+const REACT_CLASSES =
+  "React writes the class of every element it draws, so a class added by hand disappears at the next render. Put it in className.";
+const REACT_TRANSITIONS =
+  "React decides when a state change reaches the page, so a view transition started by hand can show the old screen. Use ViewTransition from react.";
+
+const STORAGE_DOORS = ["web/src/base/storage-change.ts", "web/src/data/entered-library.ts"];
 
 export default defineConfig({
   extends: [cloudflare],
@@ -123,6 +140,7 @@ export default defineConfig({
     ],
     "unicorn/no-abusive-eslint-disable": "error",
     "jsx-a11y/no-redundant-roles": ["error", { ol: ["list"], ul: ["list"] }],
+    "jsx-a11y/label-has-associated-control": ["error", { assert: "htmlFor" }],
     "unicorn/prefer-node-protocol": "error",
     "eslint/no-inline-comments": [
       "error",
@@ -148,7 +166,81 @@ export default defineConfig({
         "unicorn/prefer-query-selector": ["error", { allowWithVariables: true }],
         "react-perf/jsx-no-new-object-as-prop": ["error", { nativeAllowList: ["style"] }],
         "react-perf/jsx-no-new-function-as-prop": ["error", { nativeAllowList: ["onClick"] }],
+        "threadsift/age-has-a-floor": "error",
+        "threadsift/browser-storage": ["error", STORAGE_DOORS],
+        "threadsift/error-boundary-recovers": "error",
+        "threadsift/in-page-link": "error",
+        "threadsift/input-typing-help": "error",
+        "threadsift/interval-pauses-hidden": "error",
+        "threadsift/leaving-expires": "error",
+        "threadsift/locked-while-sending": "error",
+        "threadsift/modal-aware-keys": "error",
+        "threadsift/module-suspense": "error",
+        "threadsift/no-clock-in-render": "error",
+        "threadsift/no-effect-fan-out": "error",
+        "threadsift/no-exact-scroll": "error",
+        "threadsift/no-lagging-state-ref": "error",
+        "threadsift/no-text-key": "error",
+        "threadsift/one-path-reader": "error",
+        "threadsift/paired-layout-cleanup": "error",
+        "threadsift/traversal-marks-itself": "error",
       },
+    },
+    {
+      files: ["web/src/**", "extension/entrypoints/**", "extension/lib/**"],
+      rules: {
+        "threadsift/blocked-says-why": "error",
+        "threadsift/code-in-pre": "error",
+        "threadsift/counted-text": "error",
+        "threadsift/focus-after-await": "error",
+        "threadsift/focus-place": "error",
+        "threadsift/id-reference": "error",
+        "threadsift/interface-text": "error",
+        "threadsift/key-handler": "error",
+        "threadsift/list-markup": "error",
+        "threadsift/live-region": "error",
+        "threadsift/native-refusal": "error",
+        "threadsift/no-hover-title": "error",
+        "threadsift/no-text-comparison": "error",
+      },
+    },
+    {
+      files: ["web/src/reader/StoredPicture.tsx"],
+      rules: { "threadsift/no-hover-title": ["error", { allowedOn: ["img"] }] },
+    },
+    {
+      files: ["web/src/**"],
+      rules: {
+        "threadsift/busy-button": "error",
+        "threadsift/checked-ready": "error",
+        "threadsift/cleared-result": "error",
+        "threadsift/followed-storage": "error",
+        "threadsift/frozen-outside-value": "error",
+        "threadsift/gone-subject": "error",
+        "threadsift/hidden-error": "error",
+        "threadsift/kept-answer": "error",
+        "threadsift/late-answer": "error",
+        "threadsift/late-navigation": "error",
+        "threadsift/named-field": "error",
+        "threadsift/pure-updater": "error",
+        "threadsift/settled-question": "error",
+        "threadsift/single-flight": "error",
+        "threadsift/ticketed-state": "error",
+        "threadsift/told-storage": "error",
+        "threadsift/whole-answer": "error",
+        "threadsift/write-then-await": "error",
+      },
+    },
+    {
+      files: ["web/src/**", "extension/entrypoints/**", "extension/lib/**"],
+      rules: {
+        "threadsift/fetch-deadline": "error",
+        "threadsift/kept-import": "error",
+      },
+    },
+    {
+      files: ["src/**", "web/src/**", "extension/**"],
+      rules: { "threadsift/one-pass-fill": "error" },
     },
     {
       files: ["web/src/paste/PasteCard.tsx", "web/src/reader/Tags.tsx"],
@@ -162,6 +254,23 @@ export default defineConfig({
         "vitest/expect-expect": "off",
         "vitest/no-conditional-in-test": "off",
         "vitest/valid-title": "off",
+      },
+    },
+    {
+      files: ["test/**", "test-worker/**", "smoke/**"],
+      rules: {
+        "threadsift/test-cleanup": "error",
+        "threadsift/test-clock": "error",
+        "threadsift/test-proof": "error",
+        "threadsift/test-wait": "error",
+      },
+    },
+    {
+      files: ["smoke/**"],
+      rules: {
+        "threadsift/playwright-locator": "error",
+        "threadsift/playwright-measure": "error",
+        "threadsift/playwright-step-order": "error",
       },
     },
     {
@@ -181,6 +290,14 @@ export default defineConfig({
       files: ["src/**"],
       rules: {
         "threadsift/listed-file-deletes": "error",
+        "threadsift/elapsed-clock": "error",
+        "threadsift/no-module-state": "error",
+        "threadsift/one-sided-age": "error",
+        "threadsift/no-route-pattern": "error",
+        "threadsift/no-sql-exclusion-list": "error",
+        "threadsift/retry-after-reader": "error",
+        "threadsift/rounded-sql-cast": "error",
+        "threadsift/service-limit": ["error", { services: [...SOURCES], platforms: PLATFORMS }],
         "threadsift/state-owner": "error",
         "threadsift/stated-generation": "error",
         "threadsift/typed-json-extract": "error",
@@ -196,8 +313,28 @@ export default defineConfig({
       rules: { "node/no-process-env": "error" },
     },
     {
+      files: [WORKER_ENTRY],
+      rules: { "threadsift/lazy-entry": "error" },
+    },
+    {
       files: ["web/src/**", "extension/entrypoints/**", "extension/lib/**"],
       rules: { "threadsift/no-server-value-import": ["error", { forbidden: SERVER_MODULES }] },
+    },
+    {
+      files: ["web/src/**", "extension/entrypoints/**", "extension/lib/**"],
+      rules: { "threadsift/followed-media-query": "error" },
+    },
+    {
+      files: ["extension/entrypoints/**", "extension/lib/**"],
+      rules: {
+        "threadsift/extension-waits": "error",
+        "threadsift/picked-answer-fields": "error",
+        "threadsift/stable-page-parts": "error",
+      },
+    },
+    {
+      files: ["extension/entrypoints/**"],
+      rules: { "threadsift/page-state-answers": "error" },
     },
     {
       files: ["src/core/**", "src/features/**", "src/http/**"],
@@ -251,6 +388,8 @@ export default defineConfig({
           })),
           { property: "toBase64", message: BASE64_BASELINE },
           { object: "Uint8Array", property: "fromBase64", message: BASE64_BASELINE },
+          { property: "classList", message: REACT_CLASSES },
+          { object: "document", property: "startViewTransition", message: REACT_TRANSITIONS },
         ],
       },
     },

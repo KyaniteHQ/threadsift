@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useId, useLayoutEffect } from "react";
+import { use, useCallback, useEffect, useId, useLayoutEffect } from "react";
 import type { ChangeEvent, ReactNode, RefObject } from "react";
 
+import { FieldVoiceContext } from "../base/field-voice-context.ts";
 import { useSettingShown } from "../base/setting-context.ts";
-import { Alert } from "../kit/Alert.tsx";
 import { joined } from "../kit/FormField.tsx";
 import { CHOICE, CHOICES, NamedPart, SETTING_ERROR, SETTING_NAME } from "../kit/SettingParts.tsx";
 import { checkedOrFirst } from "./use-focus-across-swap.ts";
@@ -44,9 +44,15 @@ function useShowChecked(list: RefObject<HTMLDivElement | null>) {
 }
 
 function useFocusOnError(error: string | null, list: RefObject<HTMLDivElement | null>) {
+  const announce = use(FieldVoiceContext)?.announce;
+
   useEffect(() => {
-    if (error !== null) checkedOrFirst(list.current)?.focus();
-  }, [error, list]);
+    if (error === null || list.current === null) return;
+
+    if (list.current.contains(document.activeElement)) announce?.(error, true);
+
+    checkedOrFirst(list.current)?.focus();
+  }, [announce, error, list]);
 }
 
 function useUnlessDisabled(
@@ -67,11 +73,8 @@ const LIST =
 const ROW =
   "flex min-h-target cursor-pointer items-center gap-s3 px-(--field-pad) py-s1 text-body hover:underline hover:underline-offset-[0.28em] has-focus-visible:outline-2 has-focus-visible:outline-offset-[-2px] has-focus-visible:outline-acc-ink";
 
-interface RowProps {
-  readonly name: string;
+interface RowProps extends Pick<ChoiceListProps, "name" | "disabled" | "change"> {
   readonly inline: boolean;
-  readonly disabled: boolean;
-  readonly change: (event: ChangeEvent<HTMLInputElement>) => void;
 }
 
 function ChoiceRow({
@@ -82,9 +85,12 @@ function ChoiceRow({
   disabled,
   change,
 }: RowProps & { readonly choice: Choice; readonly checked: boolean }) {
+  const id = useId();
+
   return (
-    <label className={inline ? CHOICE : ROW} data-choice>
+    <label className={inline ? CHOICE : ROW} htmlFor={id} data-choice>
       <input
+        id={id}
         type="radio"
         className={inline ? "st-in" : "m-0 flex-none"}
         name={name}
@@ -94,7 +100,7 @@ function ChoiceRow({
         onChange={change}
       />
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-s3 wrap-anywhere">
-        <span>{choice.name}</span>
+        <span>{choice.name}</span>{" "}
         {choice.detail === undefined ? null : (
           <span className="font-mono text-code text-muted">{choice.detail}</span>
         )}
@@ -113,10 +119,8 @@ function ChoiceRows({
   labelledBy,
   ...row
 }: RowProps &
+  Pick<ChoiceListProps, "choices" | "value" | "listRef"> &
   Readonly<{
-    choices: ReadonlyArray<Choice>;
-    value: string;
-    listRef: RefObject<HTMLDivElement | null>;
     described: string | undefined;
     invalid: boolean;
     required: boolean;
@@ -183,7 +187,11 @@ export function ChoiceList({
         required={required}
         labelledBy={id}
       />
-      {error === undefined ? null : <Alert id={errorId} className={SETTING_ERROR} text={error} />}
+      {error === undefined ? null : (
+        <p id={errorId} className={SETTING_ERROR}>
+          {error}
+        </p>
+      )}
     </div>
   );
 }

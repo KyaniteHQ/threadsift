@@ -127,7 +127,7 @@ interface PageRead {
   readonly budget: number;
 }
 
-interface ChangeSpan {
+export interface ChangeSpan {
   readonly from: number;
   readonly upto: number;
 }

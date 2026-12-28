@@ -26,9 +26,9 @@ import { reopenedFetch, settle, staleDigestCleared } from "./settle.ts";
 import type { Settled } from "./settle.ts";
 import { ownerOf } from "./thread-store.ts";
 
-type FailedFetch = Exclude<Concluded, { status: "ok" }>;
+export type FailedFetch = Exclude<Concluded, { status: "ok" }>;
 
-interface Pasted {
+export interface Pasted {
   readonly originalUrl: string;
   readonly address: string;
   readonly digest: Readonly<SuppliedDigest> | undefined;
@@ -149,21 +149,15 @@ function settledWhileIdle(db: Database, itemId: number, settled: Readonly<Settle
   ] as const;
 }
 
+export interface FailedItem extends Pick<Pasted, "address" | "addedByToken"> {
+  readonly link: Readonly<Link>;
+  readonly fetched: Readonly<FailedFetch>;
+  readonly now: number;
+}
+
 export function failedNewItem(
   db: Database,
-  {
-    link,
-    address,
-    addedByToken,
-    fetched,
-    now,
-  }: Readonly<{
-    link: Readonly<Link>;
-    address: string;
-    addedByToken: number | null;
-    fetched: Readonly<FailedFetch>;
-    now: number;
-  }>,
+  { link, address, addedByToken, fetched, now }: Readonly<FailedItem>,
 ): Change<ListedItemRow | undefined> {
   const itemKey = eq(items.normalizedUrl, link.normalizedUrl);
 

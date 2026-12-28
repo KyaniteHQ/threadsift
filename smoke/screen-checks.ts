@@ -15,6 +15,10 @@ export function shownText(
   return scope.getByText(text, options).and(scope.locator(":not(.vh, .vh *)"));
 }
 
+export async function fontsLoaded(page: Page): Promise<void> {
+  await page.evaluate(() => document.fonts.ready);
+}
+
 const MENU_NAME = new RegExp(`^${MENU_LABEL}\\b`, "u");
 
 export const messages = (page: Page) =>

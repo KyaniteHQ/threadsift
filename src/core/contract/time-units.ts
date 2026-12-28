@@ -16,6 +16,10 @@ export function startOfNextUtcDay(at: number): number {
   return startOfUtcDay(at) + DAY_MS;
 }
 
+export function isLongAgo(at: number, spanMs: number, now: number): boolean {
+  return at <= now - spanMs || at > now + spanMs;
+}
+
 const WHOLE_SECONDS = /^\d+$/u;
 
 export function millisecondsFrom(seconds: number): number {

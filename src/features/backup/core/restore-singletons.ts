@@ -7,6 +7,7 @@ import { restoreRuns } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { changeLine } from "./restore-changes.ts";
 import { restoreTallied } from "./restore-lifecycle.ts";
+import type { Tally } from "./restore-lifecycle.ts";
 import { completeLines, rowsOf } from "./restore-lines.ts";
 import type { Row } from "./restore-lines.ts";
 import { firstRecordFile } from "./restore-record-entries.ts";
@@ -17,7 +18,7 @@ import type { Release } from "./restore-source.ts";
 import { bytesAt, entrySpan } from "./zip-read.ts";
 import type { ZipSource } from "./zip-read.ts";
 
-function assigned(column: "restored" | "dropped", name: string, value: SQL): SQL {
+function assigned(column: Tally, name: string, value: SQL): SQL {
   const held = restoreRuns[column];
 
   return sql`json_set(${held}, ${sql.raw(`'$."${name}"'`)}, ${value})`;

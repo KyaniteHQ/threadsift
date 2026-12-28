@@ -2,7 +2,7 @@ import type { CommentNode } from "../../../core/contract/comment-view.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { keyOfFileRoute } from "../../../core/contract/file-keys.ts";
 import { collapsed, splitLines } from "../../../core/contract/format.ts";
-import type { Kind, Source } from "../../../core/contract/item-contract.ts";
+import type { Source } from "../../../core/contract/item-contract.ts";
 import {
   COMMENTS_TITLE,
   CONTEXT_LABEL,
@@ -17,6 +17,7 @@ import {
   handleOf,
 } from "../../../core/contract/reader-text.ts";
 import { plainMarkdown, yamlScalar } from "../../../core/kernel/markdown-escape.ts";
+import type { ItemDetail } from "../../item/core/item-detail.ts";
 import { noteMarkdown } from "./note-markdown.ts";
 
 export const ITEM_NOTE_FORMAT = 1;
@@ -40,16 +41,21 @@ interface NoteHighlight {
   readonly found: boolean;
 }
 
-export interface ItemNoteInput {
-  readonly id: number;
-  readonly source: Source;
-  readonly kind: Kind;
+export interface ItemNoteInput extends Readonly<
+  Pick<
+    ItemDetail,
+    | "id"
+    | "source"
+    | "kind"
+    | "author"
+    | "community"
+    | "postedAt"
+    | "savedAt"
+    | "fetchedAt"
+    | "postText"
+  >
+> {
   readonly url: string;
-  readonly author: string | null;
-  readonly community: string | null;
-  readonly postedAt: number | null;
-  readonly savedAt: number;
-  readonly fetchedAt: number | null;
   readonly topic: string | null;
   readonly tags: ReadonlyArray<string>;
   readonly title: string | null;
@@ -57,7 +63,6 @@ export interface ItemNoteInput {
   readonly keyPoints: ReadonlyArray<string>;
   readonly highlights: ReadonlyArray<NoteHighlight>;
   readonly note: string | null;
-  readonly postText: string | null;
   readonly storedImages: ReadonlyArray<string>;
   readonly comments: ReadonlyArray<CommentNode>;
 }
@@ -193,14 +198,14 @@ function sliced(slug: string): string {
 
   while (utf8Length(points.join("")) > SLUG_BYTES) points.pop();
 
-  return points.join("").replaceAll(/-+$/gu, "");
+  return points.join("").replaceAll(/(?<!-)-+$/gu, "");
 }
 
 function noteSlug(title: string | null): string {
   const lowered = (title ?? "")
     .toLowerCase()
     .replaceAll(/[^\p{L}\p{N}\p{M}]+/gu, "-")
-    .replaceAll(/^-+|-+$/gu, "");
+    .replaceAll(/^-+|(?<!-)-+$/gu, "");
 
   const slug = sliced(lowered);
 

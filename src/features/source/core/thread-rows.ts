@@ -1,21 +1,24 @@
+import type { CommentRow } from "../../../core/contract/comment-view.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { MAX_ROW_BYTES } from "../../../core/contract/limits.ts";
 
 const ESCAPED_UNIT_BYTES_MAX = 6;
 const OTHER_FIELD_BYTES_MAX = 1000;
 
-export interface ThreadNode {
-  readonly id: string;
-  readonly parentId: string | null;
+export interface ThreadNode extends Pick<
+  CommentRow,
+  | "id"
+  | "parentId"
+  | "depth"
+  | "kind"
+  | "author"
+  | "body"
+  | "score"
+  | "postedAt"
+  | "eligible"
+  | "byAuthor"
+> {
   readonly position: number;
-  readonly depth: number;
-  readonly kind: "comment" | "more";
-  readonly author: string | null;
-  readonly body: string | null;
-  readonly score: number | null;
-  readonly postedAt: number | null;
-  readonly eligible: boolean;
-  readonly byAuthor: boolean;
 }
 
 export function moreNode(position: number, parentId: string | null, depth: number): ThreadNode {

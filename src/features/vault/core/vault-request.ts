@@ -95,7 +95,7 @@ export function vaultRequest(
 ) {
   const root = `${GITHUB_API_ORIGIN}/repos/${input.repository}`;
   const headers = vaultHeaders(input.token);
-  let lastWrite = 0;
+  let lastWrite = -MUTATION_GAP_MS;
 
   async function exchange(request: Exchange): Promise<string> {
     const deadline = AbortSignal.any([signal, AbortSignal.timeout(DEADLINES_MS[request.method])]);
@@ -119,11 +119,11 @@ export function vaultRequest(
     read: async <Output>(path: string, schema: z.ZodType<Output>): Promise<Output> =>
       parsed(schema, await exchange({ method: "get", path })),
     mutate: async <Output>(request: Mutation<Output>): Promise<Output> => {
-      const delay = Math.max(0, lastWrite + MUTATION_GAP_MS - Date.now());
+      const delay = Math.max(0, lastWrite + MUTATION_GAP_MS - performance.now());
       if (delay > 0) await pause(delay);
       signal.throwIfAborted();
       if (request.current !== null && !(await request.current())) throw vaultFailure("stale");
-      lastWrite = Date.now();
+      lastWrite = performance.now();
       return parsed(request.schema, await exchange({ method: "post", body: request.body }));
     },
   };

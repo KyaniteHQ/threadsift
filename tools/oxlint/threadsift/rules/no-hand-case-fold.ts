@@ -1,26 +1,35 @@
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
 
-const CASE_CHANGES = new Set([
+import { memberName, valueOf } from "../shared/values.ts";
+
+const NORMALIZES: ReadonlySet<string> = new Set(["normalize"]);
+const CASE_CHANGES: ReadonlySet<string> = new Set([
   "toLowerCase",
   "toUpperCase",
   "toLocaleLowerCase",
   "toLocaleUpperCase",
 ]);
 
-function methodOf(node: ESTree.Node): string | null {
-  return node.type === "CallExpression" &&
-    node.callee.type === "MemberExpression" &&
-    !node.callee.computed &&
-    node.callee.property.type === "Identifier"
-    ? node.callee.property.name
-    : null;
-}
+function calls(
+  context: Context,
+  node: ESTree.CallExpression,
+  first: ReadonlySet<string>,
+  later: ReadonlySet<string>,
+): boolean {
+  if (node.callee.type !== "MemberExpression" || !later.has(memberName(node.callee) ?? "")) {
+    return false;
+  }
 
-function normalizesBefore(node: ESTree.Node): boolean {
-  if (node.type !== "CallExpression" || node.callee.type !== "MemberExpression") return false;
+  let at = valueOf(context, node.callee.object);
 
-  return methodOf(node) === "normalize" || normalizesBefore(node.callee.object);
+  while (at.type === "CallExpression" && at.callee.type === "MemberExpression") {
+    if (first.has(memberName(at.callee) ?? "")) return true;
+
+    at = valueOf(context, at.callee.object);
+  }
+
+  return false;
 }
 
 export const noHandCaseFoldRule = defineRule({
@@ -28,7 +37,7 @@ export const noHandCaseFoldRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Refuse a letter-case change in one chain with normalize(), which is a comparison key made by hand: lower case is not case folding.",
+        "Refuse a letter-case change of a text that also goes through normalize(), which is a comparison key made by hand: lower case is not case folding.",
     },
     messages: {
       key: 'Lower case is not case folding: "Straße" and "STRASSE", and "İstanbul" and "Istanbul", get different keys. Compare names through catalogKey (src/core/contract/catalog-key.ts), and other text through caseFold (src/core/contract/case-folding.ts).',
@@ -37,7 +46,10 @@ export const noHandCaseFoldRule = defineRule({
   createOnce(context) {
     return {
       CallExpression(node) {
-        if (CASE_CHANGES.has(methodOf(node) ?? "") && normalizesBefore(node)) {
+        if (
+          calls(context, node, NORMALIZES, CASE_CHANGES) ||
+          calls(context, node, CASE_CHANGES, NORMALIZES)
+        ) {
           context.report({ node, messageId: "key" });
         }
       },

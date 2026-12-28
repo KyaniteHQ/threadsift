@@ -48,7 +48,13 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
 
     return BatchResponseSchema.parse(JSON.parse(answer.body)).import?.cursor;
   };
-  const updatedAt = async () => (await importOf("guarded")).state?.updatedAt ?? 0;
+  const updatedAt = async () => {
+    const { state } = await importOf("guarded");
+
+    assert.ok(state !== null);
+
+    return state.updatedAt;
+  };
 
   beforeAll(async () => {
     instance = await Instance.start({

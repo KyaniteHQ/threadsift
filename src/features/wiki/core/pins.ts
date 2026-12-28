@@ -8,7 +8,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { pins, tags } from "../../../core/schema/schema.ts";
 import { MERGE, acrossKinds } from "./merge-kinds.ts";
-import type { Side } from "./merge-unit.ts";
+import type { MergeSides } from "./merge-unit.ts";
 
 interface Resolution {
   readonly kind: MergeKind;
@@ -22,11 +22,7 @@ interface PinnedDigest {
   readonly current: SQL;
 }
 
-export function mergePinWrites(
-  db: Database,
-  kind: MergeKind,
-  { from, into }: Readonly<{ from: Side; into: Side }>,
-) {
+export function mergePinWrites(db: Database, kind: MergeKind, { from, into }: MergeSides) {
   const { pin } = MERGE[kind];
   const target = pin.set(into.id);
 

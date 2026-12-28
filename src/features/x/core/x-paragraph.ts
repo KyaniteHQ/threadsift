@@ -166,3 +166,5 @@ export function paragraphOf(node: Parameters<typeof itemsOf>[0]) {
         cut: cutOf(items),
       };
 }
+
+export type Paragraph = Readonly<NonNullable<ReturnType<typeof paragraphOf>>>;

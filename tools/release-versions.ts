@@ -16,7 +16,7 @@ const SEMVER = new RegExp(
 
 export class ReleaseError extends Error {}
 
-const DigitsSchema = z.string().transform(Number).pipe(z.int());
+const DigitsSchema = z.string().regex(/^\d+$/u).transform(Number).pipe(z.int());
 
 const VersionSchema = z.object({
   major: DigitsSchema,

@@ -66,14 +66,10 @@ function anchorOf(
     : anchorNear(row, project(row.commentId, body));
 }
 
-interface Place {
-  readonly id: number;
-  readonly status: Anchor["status"];
-  readonly start: number | null;
-  readonly prefix?: string | undefined;
-  readonly suffix?: string | undefined;
-  readonly hint?: number | undefined;
-}
+type Place = Readonly<
+  Pick<HighlightRow, "id" | "status" | "start"> &
+    Partial<Pick<HighlightRow, "prefix" | "suffix" | "hint">>
+>;
 
 function placeOf(row: Readonly<HighlightRow>, anchor: Anchor): Place {
   return {

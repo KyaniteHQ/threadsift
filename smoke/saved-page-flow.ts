@@ -12,6 +12,7 @@ import {
 } from "../web/src/base/text.ts";
 import { HIGHLIGHT_LABEL, NOTE_SAVE } from "../web/src/reader/reader-text.ts";
 import { ARTICLE_LENGTH_FILLER, itemDetail, itemStatus, readyItem } from "./saved-item.ts";
+import { fontsLoaded } from "./screen-checks.ts";
 
 const ADD_BUTTON = new RegExp(`^(${ADD_LABEL}|${EMPTY_LIST.add})$`, "u");
 
@@ -60,7 +61,7 @@ async function openRow(page: Page, title: string): Promise<void> {
 }
 
 export async function closeReader(page: Page): Promise<void> {
-  await page.locator(".rd-back").click();
+  await page.locator(".rd-back:visible").click();
   await expect(page.locator(".reader-slot")).toHaveCount(0);
 }
 
@@ -88,7 +89,7 @@ export async function pasteXLink(page: Page): Promise<void> {
   await page.reload();
   await expect(row).toBeVisible();
   await pasteLink(page, X_LINK);
-  await expect(page.locator(".reader")).toContainText(X_ROW);
+  await expect(page.locator(".reader:visible")).toContainText(X_ROW);
   await closeReader(page);
   await expect(
     cardTitle(page, CARD_TITLES.unchanged).or(cardTitle(page, CARD_TITLES.refreshed)),
@@ -118,12 +119,12 @@ export async function keptNoteAndHighlight(page: Page): Promise<Kept> {
     url: SAVED_PAGE.url,
     page: { markdown: PARAGRAPHS.join("\n\n"), title: SAVED_PAGE.title, author: "Ada Example" },
   });
-  const highlights = page.locator(".reader .hl-entry");
+  const highlights = page.locator(".reader .hl-entry:visible");
   const field = page.getByRole("textbox", { name: NOTE_TITLE, exact: true });
 
   await page.goto("/?view=all");
   await openRow(page, SAVED_PAGE.title);
-  await expect(page.locator(".reader")).toContainText(removed);
+  await expect(page.locator(".reader:visible")).toContainText(removed);
   await field.fill(UNSAVED_NOTE);
   await page.reload();
   await expect(field, "the Note draft after a reload").toHaveValue(UNSAVED_NOTE);
@@ -154,7 +155,7 @@ export async function searchFindsNote(page: Page): Promise<void> {
 export async function readLongPage(page: Page): Promise<void> {
   const id = await readyItem(page.request, LONG_PAGE);
   const row = rowOf(page, id);
-  const slot = page.locator(".reader-slot");
+  const slot = page.locator(".reader-slot:visible");
   const text = slot.locator(".rd-orig .md");
   const progress = async () => (await itemStatus(page.request, id)).readingProgress;
   const place = () =>
@@ -163,6 +164,7 @@ export async function readLongPage(page: Page): Promise<void> {
   await page.goto("/?view=all");
   await row.getByRole("link").first().click();
   await expect(text).toBeVisible();
+  await fontsLoaded(page);
 
   const half = await slot.evaluate((element) =>
     Math.floor((element.scrollHeight - element.clientHeight) / 2),

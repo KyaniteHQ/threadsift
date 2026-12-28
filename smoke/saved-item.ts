@@ -15,6 +15,8 @@ export const ARTICLE_LENGTH_FILLER = Array.from(
   () => "A saved page needs enough words to be read as an article, and this sentence adds some.",
 ).join(" ");
 
+const READY_POLLS_MS = [10, 20, 40, 80, 160, 320];
+
 export async function savedItem(
   request: APIRequestContext,
   input: Readonly<SaveItemInput>,
@@ -32,6 +34,8 @@ async function readItem<Read>(
   schema: ZodType<{ item: Read }>,
 ): Promise<Read> {
   const read = await request.get(path);
+
+  expect(read.status(), path).toBe(200);
 
   return schema.parse(await read.json()).item;
 }
@@ -53,6 +57,7 @@ export async function readyItem(
   await expect
     .poll(async () => (await itemStatus(request, id)).status, {
       message: `${input.url} leaves processing`,
+      intervals: READY_POLLS_MS,
     })
     .toBe("ready");
 

@@ -21,7 +21,7 @@ export interface ReaderControls {
   readonly listed: boolean | null;
   readonly progress: Writes["progress"];
   readonly remove: (item: Item) => void;
-  readonly forget: (id: number) => void;
+  readonly forget: Writes["forget"];
   readonly announce: (text: string) => void;
   readonly steps: Readonly<{ previous: boolean; next: boolean }>;
   readonly step: (direction: keyof Steps) => void;

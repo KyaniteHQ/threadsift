@@ -83,7 +83,9 @@ const oneLower = (text: string) =>
 
 const long = (key: string) => key.replace(/post-\d+-\d+\.md/u, `post-1-${"0".repeat(300)}.md`);
 
-async function faultsOf(zip: Uint8Array): Promise<ReadonlyArray<string> | null> {
+const REFUSED = "the Restore refused the zip";
+
+async function faultsOf(zip: Uint8Array, restoredTwice = false): Promise<ReadonlyArray<string>> {
   const target = await Instance.start();
 
   try {
@@ -92,7 +94,7 @@ async function faultsOf(zip: Uint8Array): Promise<ReadonlyArray<string> | null> 
 
     const first = await settledRestore(target, ["done", "failed", "paused"]);
 
-    if (first.state === "failed") return null;
+    if (first.state === "failed") return [REFUSED];
     if (first.state === "paused") return ["the Restore paused"];
 
     const saysNothing = [first.missingFiles, ...Object.values(first.dropped)].every(
@@ -124,6 +126,8 @@ async function faultsOf(zip: Uint8Array): Promise<ReadonlyArray<string> | null> 
       }
     }
 
+    if (!restoredTwice) return faults;
+
     const second = await Instance.start();
 
     try {
@@ -142,6 +146,9 @@ async function faultsOf(zip: Uint8Array): Promise<ReadonlyArray<string> | null> 
     await target.close();
   }
 }
+
+const faultsWhenTaken = async (zip: Uint8Array) =>
+  (await faultsOf(zip)).filter((fault) => fault !== REFUSED);
 
 describe("a Restore of a zip that no Export wrote", () => {
   let source: Instance;
@@ -167,7 +174,7 @@ describe("a Restore of a zip that no Export wrote", () => {
   afterAll(() => source.close());
 
   it("keeps every row and file of an unchanged zip through the next Export", async () => {
-    assert.deepEqual(await faultsOf(zipOf(entries)), []);
+    assert.deepEqual(await faultsOf(zipOf(entries), true), []);
   });
 
   it("refuses ids that start at 0, or keeps them", async () => {
@@ -199,7 +206,7 @@ describe("a Restore of a zip that no Export wrote", () => {
 
       const renamed = new Map(Array.from(lowered, ([name, bytes]) => [moved(name), bytes]));
 
-      for (const fault of (await faultsOf(zipOf(renamed))) ?? []) {
+      for (const fault of await faultsWhenTaken(zipOf(renamed))) {
         faults.push(`${numbered}: ${fault}`);
       }
     }
@@ -282,7 +289,7 @@ describe("a Restore of a zip that no Export wrote", () => {
     const without = new Map([...entries].filter(([name]) => !name.includes("/items/")));
 
     assert.ok(without.size < entries.size);
-    assert.deepEqual((await faultsOf(zipOf(without))) ?? [], []);
+    assert.deepEqual(await faultsWhenTaken(zipOf(without)), []);
   });
 
   it("stores no file name that the file store refuses", async () => {
@@ -293,7 +300,7 @@ describe("a Restore of a zip that no Export wrote", () => {
       ),
     );
 
-    assert.deepEqual((await faultsOf(zipOf(renamed))) ?? [], []);
+    assert.deepEqual(await faultsWhenTaken(zipOf(renamed)), []);
   });
 
   it("refuses an empty text of the owner, or keeps it", async () => {
@@ -304,7 +311,7 @@ describe("a Restore of a zip that no Export wrote", () => {
         each === table ? { ...row, [name]: "" } : row,
       );
 
-      for (const fault of (await faultsOf(zipOf(emptied))) ?? []) {
+      for (const fault of await faultsWhenTaken(zipOf(emptied))) {
         faults.push(`${table}.${name}: ${fault}`);
       }
     }

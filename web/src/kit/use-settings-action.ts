@@ -28,10 +28,8 @@ export type RunAction<Action extends string> = (
   unavailable?: Unavailable,
 ) => Promise<void>;
 
-export interface ActionButton<Action extends string> {
+export interface ActionButton<Action extends string> extends Labels {
   readonly action: Action;
-  readonly label: string;
-  readonly busyLabel: string;
   readonly blocked: boolean;
   readonly hint?: string | undefined;
   readonly reasonId?: string | undefined;

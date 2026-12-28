@@ -4,7 +4,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
-import { among } from "../../../core/kernel/sql-expressions.ts";
+import { DATABASE_NOW, among } from "../../../core/kernel/sql-expressions.ts";
 import type { VaultChange, VaultProgress } from "../../../core/kernel/vault-target.ts";
 import { holdsNoRestore } from "../../../core/library-hold/restore-hold.ts";
 import { loggedVaultFile } from "../../../core/log/log-writes.ts";
@@ -30,17 +30,14 @@ import { backoffUntil } from "../../github/core/github-rate-limit.ts";
 import type { VaultBatch } from "./vault-files.ts";
 import { wholeLibraryStale } from "./vault-library.ts";
 
-export type VaultLease = Readonly<{
-  saved: Readonly<SavedVault>;
-  claim: string;
-  scanPending: boolean;
-  wikiPending: boolean;
-  itemNoteFormat: number;
-  rateFailures: number;
-}>;
+export type VaultLease = Readonly<
+  Pick<
+    typeof vaultSettings.$inferSelect,
+    "scanPending" | "wikiPending" | "itemNoteFormat" | "rateFailures"
+  > & { saved: Readonly<SavedVault>; claim: string }
+>;
 const REPEATED_LIMIT_DOUBLINGS = 5;
 
-export const VAULT_CLOCK = sql`cast(unixepoch('subsec') * 1000 as integer)`;
 export const NEW_VAULT_CLAIM = sql`lower(hex(randomblob(16)))`;
 
 function leaseLiveAt(at: number | Readonly<SQLWrapper>) {
@@ -68,7 +65,7 @@ export function vaultHolding(lease: Readonly<VaultLease>) {
   return and(
     eq(vaultSettings.leaseClaim, lease.claim),
     sameDestination(lease.saved),
-    gt(vaultSettings.leaseUntil, VAULT_CLOCK),
+    gt(vaultSettings.leaseUntil, DATABASE_NOW),
   );
 }
 
@@ -213,8 +210,8 @@ export async function claimVaultLease(
     })
     .where(
       and(
-        lte(vaultSettings.leaseUntil, VAULT_CLOCK),
-        lte(vaultSettings.nextAttemptAt, VAULT_CLOCK),
+        lte(vaultSettings.leaseUntil, DATABASE_NOW),
+        lte(vaultSettings.nextAttemptAt, DATABASE_NOW),
         holdsNoRestore(db),
       ),
     )

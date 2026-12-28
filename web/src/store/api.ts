@@ -22,7 +22,7 @@ import { queryOf } from "../base/filters.ts";
 import type { Filters, ListQuery } from "../base/filters.ts";
 import { RESTORING, callUnlessRestoring, isRestoring } from "../base/unavailable.ts";
 import type { Restoring } from "../base/unavailable.ts";
-import { DATABASE_WRITE_DEADLINE_MS, PASTE_DEADLINE_MS } from "../base/write-deadlines.ts";
+import { DATABASE_WRITE_DEADLINE, PASTE_DEADLINE } from "../base/write-deadlines.ts";
 import type { WriteAnswer } from "./item-writes.ts";
 import type { Measurement } from "./progress-sender.ts";
 
@@ -60,11 +60,11 @@ async function writeAnswerOf(response: Response): Promise<WriteAnswer> {
 }
 
 export async function putReadingProgress(id: number, record: Measurement): Promise<WriteAnswer> {
-  const response = await callOk(
-    put(DATABASE_WRITE_DEADLINE_MS),
-    `/api/items/${id}/reading-progress`,
-    { json: record, keepalive: true, tolerates: [409] },
-  );
+  const response = await callOk(put(DATABASE_WRITE_DEADLINE), `/api/items/${id}/reading-progress`, {
+    json: record,
+    keepalive: true,
+    tolerates: [409],
+  });
 
   return writeAnswerOf(response);
 }
@@ -97,7 +97,7 @@ export const { first: fetchHighlights, after: fetchHighlightsAfter } = filteredR
 );
 
 export async function saveLink(url: string): Promise<SaveResult> {
-  const response = await callUnlessRestoring(post(PASTE_DEADLINE_MS), "/api/items", {
+  const response = await callUnlessRestoring(post(PASTE_DEADLINE), "/api/items", {
     json: { url },
     tolerates: [400],
   });
@@ -119,7 +119,7 @@ export async function saveLink(url: string): Promise<SaveResult> {
 
 export async function regenerateDigest(id: number, database: string): Promise<SaveResult> {
   const response = await callUnlessRestoring(
-    post(DATABASE_WRITE_DEADLINE_MS),
+    post(DATABASE_WRITE_DEADLINE),
     `/api/items/${id}/digest`,
     { database },
   );

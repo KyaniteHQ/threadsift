@@ -1,8 +1,8 @@
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { TaskReadSchema } from "../src/features/ai/core/ai-task-read.ts";
-import { relatedLibrary, saveBot } from "./bot-task-fixtures.ts";
+import { botInstance, relatedLibrary } from "./bot-task-fixtures.ts";
 import type { BotLibrary } from "./bot-task-fixtures.ts";
-import { Instance, SECRET_KEY } from "./instance.ts";
+import type { Instance } from "./instance.ts";
 
 export interface ReadWorld {
   readonly instance: Instance;
@@ -11,16 +11,18 @@ export interface ReadWorld {
 }
 
 export async function readWorld(): Promise<ReadWorld> {
-  const instance = await Instance.start({ secretKey: SECRET_KEY });
+  await using cleanup = new AsyncDisposableStack();
+  const instance = await botInstance();
 
-  await instance.setUp();
-  await saveBot(instance);
+  cleanup.defer(() => instance.close());
 
   const library = await relatedLibrary(instance);
 
   const { value } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
     name: "task-read",
   });
+
+  cleanup.move();
 
   return { instance, library, agentToken: value };
 }

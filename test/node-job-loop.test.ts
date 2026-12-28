@@ -84,6 +84,7 @@ describe("the job loop of the container", () => {
           "state = 'queued' and attempts = 0 and next_attempt_at = 0",
         );
 
+      assert.equal(untouched(), 1);
       vi.advanceTimersByTime(4999);
       await setTimeout(EARLY_WORK_MS);
       assert.equal(untouched(), 1);
@@ -111,9 +112,10 @@ describe("the job loop of the container", () => {
         ["running", true],
         ["running", true],
       ]);
+      assert.equal(model.open(), 2);
       vi.advanceTimersByTime(5000);
       await setTimeout(EARLY_WORK_MS);
-      assert.equal(model.open(), 2, "no job is started twice");
+      assert.equal(model.open(), 2);
     } finally {
       await model.stop();
       await instance.close();

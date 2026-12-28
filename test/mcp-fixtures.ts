@@ -175,11 +175,11 @@ export async function seedLibrary(instance: Instance): Promise<Library> {
     digest: { ...DIGEST, keptComments: ["c1"] },
   });
 
-  const fillerIds = await Promise.all(
-    Array.from({ length: FILLER_COUNT }, (_, at) =>
-      paste(instance, `https://x.com/someone/status/${String(1_000_000 + at)}`),
-    ),
-  );
+  const fillerIds: Array<number> = [];
+
+  for (let at = 0; at < FILLER_COUNT; at += 1) {
+    fillerIds.push(await paste(instance, `https://x.com/someone/status/${String(1_000_000 + at)}`));
+  }
 
   return { keptId, lostId, threadId, fillerIds };
 }

@@ -5,6 +5,8 @@ import type { Context, Definition, ESTree, Scope } from "@oxlint/plugins";
 
 export type Trusted = ReadonlyMap<string, ReadonlySet<string>>;
 
+export type Name = Extract<ESTree.Node, { readonly type: "Identifier" }>;
+
 const MAX_ALIAS_DEPTH = 4;
 
 export const REPOSITORY_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -13,10 +15,7 @@ export function repositoryPath(file: string): string {
   return relative(REPOSITORY_ROOT, file).split(sep).join(posix.sep);
 }
 
-export function definitionOf(
-  context: Context,
-  identifier: ESTree.IdentifierReference,
-): Definition | null {
+export function definitionOf(context: Context, identifier: Name): Definition | null {
   let scope: Scope | null = context.sourceCode.getScope(identifier);
 
   while (scope !== null) {
@@ -28,6 +27,57 @@ export function definitionOf(
   }
 
   return null;
+}
+
+function keyTaken(pattern: ESTree.Node, local: string): string | null {
+  if (pattern.type !== "ObjectPattern") return null;
+
+  for (const property of pattern.properties) {
+    if (property.type !== "Property" || property.key.type !== "Identifier") continue;
+
+    const value =
+      property.value.type === "AssignmentPattern" ? property.value.left : property.value;
+
+    if (value.type === "Identifier" && value.name === local) return property.key.name;
+  }
+
+  return null;
+}
+
+export function originalName(
+  context: Context,
+  identifier: Extract<ESTree.Node, { type: "Identifier" }>,
+): string {
+  const { name } = identifier;
+  const node = definitionOf(context, identifier)?.node;
+
+  if (node?.type === "ImportSpecifier") {
+    return node.imported.type === "Identifier" ? node.imported.name : name;
+  }
+
+  if (node?.type === "VariableDeclarator") return keyTaken(node.id, name) ?? name;
+
+  if (node === undefined || !("params" in node) || !Array.isArray(node.params)) return name;
+
+  const patterns: ReadonlyArray<ESTree.Node> = node.params;
+
+  for (const pattern of patterns) {
+    const key = keyTaken(pattern.type === "AssignmentPattern" ? pattern.left : pattern, name);
+
+    if (key !== null) return key;
+  }
+
+  return name;
+}
+
+export function calledAs(context: Context, { callee }: ESTree.CallExpression): string {
+  if (callee.type === "Identifier") return originalName(context, callee);
+
+  return callee.type === "MemberExpression" &&
+    !callee.computed &&
+    callee.property.type === "Identifier"
+    ? callee.property.name
+    : "";
 }
 
 export function caughtBy(
@@ -54,11 +104,7 @@ export function caughtBy(
   return aliasing && node.init !== null ? caughtBy(context, node.init, depth + 1) : null;
 }
 
-export function isTrusted(
-  context: Context,
-  trusted: Trusted,
-  callee: ESTree.IdentifierReference,
-): boolean {
+export function isTrusted(context: Context, trusted: Trusted, callee: Name): boolean {
   const definition = definitionOf(context, callee);
 
   if (definition?.type === "FunctionName") {

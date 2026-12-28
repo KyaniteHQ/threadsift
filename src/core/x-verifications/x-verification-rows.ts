@@ -1,15 +1,15 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
-import type { Judged } from "../contract/x-verdict.ts";
-import type { XThreadValue } from "../contract/x-wire.ts";
 import type { Database } from "../kernel/database.ts";
 import { xVerifications } from "../schema/schema.ts";
+import type { Verification } from "./x-verification-read.ts";
 
-interface Progress {
-  readonly thread: Readonly<XThreadValue>;
-  readonly judged: Judged;
-}
+type Progress = Pick<Verification, "thread" | "judged">;
+
+export type VerificationAt = Readonly<
+  Pick<typeof xVerifications.$inferSelect, "itemId" | "revision">
+>;
 
 export function verificationStarted(
   db: Database,
@@ -29,7 +29,7 @@ export function verificationStarted(
 
 export function verificationAdvanced(
   db: Database,
-  { itemId, revision }: Readonly<{ itemId: number; revision: number }>,
+  { itemId, revision }: VerificationAt,
   { thread, judged }: Readonly<Progress>,
 ) {
   return db

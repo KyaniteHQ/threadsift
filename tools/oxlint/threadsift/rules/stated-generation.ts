@@ -2,9 +2,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
 
 import { REPOSITORY_ROOT } from "../shared/bindings.ts";
+import { isReference, memberName, valueOf } from "../shared/values.ts";
 
 const CORE = join(REPOSITORY_ROOT, "src/core");
 const TABLE = /^export const (?<name>\w+) = sqliteTable\(/gmu;
@@ -40,16 +41,36 @@ function isColumn(node: ESTree.Node | undefined, table: string, column: string):
   );
 }
 
-function joinsByItemAlone(condition: ESTree.Node | undefined, table: string): boolean {
-  if (condition?.type !== "CallExpression" || condition.callee.type !== "Identifier") return false;
+function conditionsIn(context: Context, condition: ESTree.Node): ReadonlyArray<ESTree.Node> {
+  const at = valueOf(context, condition);
 
-  const [one, other] = condition.arguments;
+  return at.type === "CallExpression" && isReference(at.callee) && at.callee.name === "and"
+    ? at.arguments.flatMap((each) => conditionsIn(context, each))
+    : [at];
+}
 
-  return (
-    condition.callee.name === "eq" &&
-    ((isColumn(one, table, "itemId") && isColumn(other, OWNER, "id")) ||
-      (isColumn(other, table, "itemId") && isColumn(one, OWNER, "id")))
-  );
+function versionedByItemAlone(context: Context, condition: ESTree.Node): string | null {
+  const conditions = conditionsIn(context, condition);
+
+  for (const each of conditions) {
+    if (each.type !== "CallExpression" || !isReference(each.callee)) continue;
+    if (each.callee.name !== "eq") continue;
+
+    const own = each.arguments.find((side) => !isColumn(side, OWNER, "id"));
+
+    if (own?.type !== "MemberExpression" || !isReference(own.object)) continue;
+
+    const { name } = own.object;
+
+    if (!VERSIONED.has(name) || !isColumn(own, name, "itemId")) continue;
+    if (!each.arguments.some((side) => isColumn(side, OWNER, "id"))) continue;
+
+    return conditions.some((other) => context.sourceCode.getText(other).includes("eneration"))
+      ? null
+      : name;
+  }
+
+  return null;
 }
 
 export const statedGenerationRule = defineRule({
@@ -68,17 +89,15 @@ export const statedGenerationRule = defineRule({
     return {
       CallExpression(node) {
         const { callee } = node;
-        const [table, condition] = node.arguments;
+        const [joined, condition] = node.arguments;
 
-        if (
-          callee.type === "MemberExpression" &&
-          callee.property.type === "Identifier" &&
-          JOINS.has(callee.property.name) &&
-          table?.type === "Identifier" &&
-          VERSIONED.has(table.name) &&
-          joinsByItemAlone(condition, table.name)
-        ) {
-          context.report({ node: table, messageId: "unstated", data: { table: table.name } });
+        if (callee.type !== "MemberExpression" || !JOINS.has(memberName(callee) ?? "")) return;
+        if (joined === undefined || condition === undefined) return;
+
+        const table = versionedByItemAlone(context, condition);
+
+        if (table !== null) {
+          context.report({ node: joined, messageId: "unstated", data: { table } });
         }
       },
     };

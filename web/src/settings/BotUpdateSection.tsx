@@ -20,16 +20,23 @@ const INSTALL_TEXT = {
 } as const;
 
 function factsOf({ bot, expected }: BotUpdateView, now: number) {
-  const target = { name: BOT_UPDATE_TEXT.expectedLabel, value: expected };
+  const target = { id: "expected", name: BOT_UPDATE_TEXT.expectedLabel, value: expected };
 
   if (bot.state === "unreported") {
-    return [{ name: BOT_UPDATE_TEXT.versionLabel, value: BOT_UPDATE_TEXT.unreported }, target];
+    return [
+      { id: "version", name: BOT_UPDATE_TEXT.versionLabel, value: BOT_UPDATE_TEXT.unreported },
+      target,
+    ];
   }
 
   return [
-    { name: BOT_UPDATE_TEXT.versionLabel, value: bot.version },
+    { id: "version", name: BOT_UPDATE_TEXT.versionLabel, value: bot.version },
     target,
-    { name: BOT_UPDATE_TEXT.reportedLabel, value: ageLabel(bot.reportedAt, now) },
+    {
+      id: "reported",
+      name: BOT_UPDATE_TEXT.reportedLabel,
+      value: ageLabel(bot.reportedAt, now),
+    },
   ];
 }
 

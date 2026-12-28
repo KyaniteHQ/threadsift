@@ -1,9 +1,8 @@
 import { z } from "zod";
 
-import { wholeMillisecondsOf } from "../../../core/contract/time-units.ts";
 import type { RateLimitHeaders } from "../../../core/kernel/network.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
-import { retryAfterMs } from "../../../core/kernel/retry-after.ts";
+import { rateLimitResetAt, retryAfterMs } from "../../../core/kernel/retry-after.ts";
 
 type RateLimitKind = "primary" | "secondary";
 
@@ -34,16 +33,6 @@ export function isLimitStatus(status: number): boolean {
   return LIMIT_STATUSES.has(status);
 }
 
-function laterThan(at: number, now: number): number | null {
-  return Number.isSafeInteger(at) && at > now ? at : null;
-}
-
-function resetAt(value: string | null, now: number): number | null {
-  const at = wholeMillisecondsOf(value);
-
-  return at === null ? null : laterThan(at, now);
-}
-
 function retryAfterAt(value: string | null, now: number): number | null {
   const delay = retryAfterMs(value, now);
 
@@ -59,13 +48,13 @@ export function rateLimitOf(answer: Readonly<LimitedAnswer>, now: number): RateL
   if (!primary && !secondary) return null;
 
   const times = [
-    primary ? resetAt(answer.headers.reset, now) : null,
+    primary ? rateLimitResetAt(answer.headers.reset, now) : null,
     retryAfterAt(answer.headers.retryAfter, now),
   ].filter((time) => time !== null);
 
   return {
     kind: primary ? "primary" : "secondary",
-    until: times.length === 0 ? null : Math.max(...times),
+    until: times.length === 0 ? null : Math.min(Math.max(...times), now + MAX_COOLDOWN_MS),
   };
 }
 

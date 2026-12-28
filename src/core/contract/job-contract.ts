@@ -84,13 +84,15 @@ export const REDDIT_WAIT = "reddit-limit";
 
 export const X_API_BUDGET_WAIT = "x-api-budget";
 
+export const X_API_RATE_WAIT = "x-api-rate";
+
 export const WAIT_REASONS = [
   GITHUB_WAIT,
   GROK_BOT_WAIT,
   REDDIT_WAIT,
   "x-verify",
   X_API_BUDGET_WAIT,
-  "x-api-rate",
+  X_API_RATE_WAIT,
 ] as const;
 
 export type JobState = (typeof JOB_STATES)[number];

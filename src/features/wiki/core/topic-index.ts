@@ -1,4 +1,4 @@
-import { asc, count, desc, eq, gt, sql } from "drizzle-orm";
+import { asc, desc, eq, gt, sql } from "drizzle-orm";
 
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import type { TopicIndex } from "../../../core/contract/topic-index-contract.ts";
@@ -48,11 +48,7 @@ function facesOfPage(db: Database, cursor: string | null) {
 
 export async function readTopicIndex(db: Database, cursor: string | null): Promise<TopicIndex> {
   const faces = facesOfPage(db, cursor);
-  const [rows, faceRows, [totals]] = await db.batch([
-    topicIndexRows(db, cursor, PAGE_SIZE + 1),
-    faces.rows,
-    db.select({ total: count() }).from(topics),
-  ]);
+  const [rows, faceRows] = await db.batch([topicIndexRows(db, cursor, PAGE_SIZE + 1), faces.rows]);
 
   const page = pageTail(rows, PAGE_SIZE, ({ key }) => key);
   const faceOf = new Map(faces.itemsOf(faceRows).map((item) => [item.digestTopicKey, item]));
@@ -78,7 +74,6 @@ export async function readTopicIndex(db: Database, cursor: string | null): Promi
         cover,
       };
     }),
-    total: totals?.total ?? 0,
     next: page.next,
   };
 }

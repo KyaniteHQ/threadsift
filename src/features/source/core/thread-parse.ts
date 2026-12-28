@@ -36,29 +36,23 @@ export type ThreadParse<Thread extends ParsedThread = ParsedThread> =
   | { readonly kind: "thread"; readonly thread: Thread }
   | ThreadRefusal;
 
-interface CommentEntry {
+interface CommentEntry extends Pick<
+  ThreadNode,
+  "id" | "parentId" | "depth" | "score" | "postedAt"
+> {
   readonly kind: "comment";
-  readonly id: string;
-  readonly parentId: string | null;
-  readonly depth: number;
   readonly author: string;
   readonly authorId?: string | undefined;
   readonly body: string;
-  readonly score: number | null;
-  readonly postedAt: number | null;
 }
 
-interface MoreEntry {
+interface MoreEntry extends Pick<ThreadNode, "parentId" | "depth"> {
   readonly kind: "more";
-  readonly parentId: string | null;
-  readonly depth: number;
 }
 
 export type NodeEntry = CommentEntry | MoreEntry;
 
-export function parsing<Thread>(
-  read: () => Thread,
-): { readonly kind: "thread"; readonly thread: Thread } | ThreadRefusal {
+export function parsing<Thread extends ParsedThread>(read: () => Thread): ThreadParse<Thread> {
   const parsed = refusing(read);
 
   return parsed.kind === "read" ? { kind: "thread", thread: parsed.value } : parsed;

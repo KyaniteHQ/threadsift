@@ -1,5 +1,5 @@
 import type { BudgetSpent } from "../../../core/contract/agent-token-contract.ts";
-import type { Digest } from "../../../core/contract/digest-schema.ts";
+import type { BatchLink } from "../../../core/contract/batch-wire.ts";
 import type { ImportCursor, ImportWrite } from "../../../core/contract/import-contract.ts";
 import { isRefusedLink, needsResolving, parseLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
@@ -15,23 +15,15 @@ import type { Budgeted } from "../../access/core/agent-token-budget.ts";
 import { tokenIdOf } from "../../access/core/caller.ts";
 import type { Caller } from "../../access/core/caller.ts";
 import { itemRead } from "../../item/core/item-selection.ts";
-import type { ListedItemRow } from "../../item/core/item-selection.ts";
 import { admitted } from "./admission.ts";
 import { saveImport } from "./import-cursor.ts";
-import type { RunLink } from "./item-queue.ts";
+import type { RunEntry, RunLink } from "./item-queue.ts";
 import { saveRun } from "./item-save.ts";
 import { saveItem } from "./save-link.ts";
 import { resolvedAhead } from "./short-links-ahead.ts";
 import type { Resolve } from "./short-links-ahead.ts";
 
-interface BatchLink {
-  readonly url: string;
-  readonly digest?: Digest | undefined;
-}
-
-export type BatchEntry =
-  | { readonly outcome: "added" | "known"; readonly item: ListedItemRow }
-  | { readonly outcome: "refused"; readonly url: string };
+export type BatchEntry = RunEntry | { readonly outcome: "refused"; readonly url: string };
 
 interface Entries {
   readonly kind: "done";

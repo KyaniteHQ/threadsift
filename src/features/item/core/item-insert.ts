@@ -3,6 +3,7 @@ import type { Link } from "../../../core/contract/links.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
+import type { ItemRow } from "../../../core/schema/schema.ts";
 import { addedWithinBudget } from "../../access/core/agent-token-budget.ts";
 import type { Settled } from "./settle.ts";
 
@@ -15,14 +16,12 @@ export function itemInsert(
     addedByToken,
     fetched,
     inGroup = false,
-  }: Readonly<{
-    link: Readonly<Link>;
-    originalUrl: string;
-    savedAt: number;
-    addedByToken: number | null;
-    fetched?: Readonly<Settled> | undefined;
-    inGroup?: boolean;
-  }>,
+  }: Readonly<Pick<ItemRow, "originalUrl" | "savedAt" | "addedByToken">> &
+    Readonly<{
+      link: Readonly<Link>;
+      fetched?: Readonly<Settled> | undefined;
+      inGroup?: boolean;
+    }>,
 ): Change<boolean> {
   const inserted = db
     .insert(items)

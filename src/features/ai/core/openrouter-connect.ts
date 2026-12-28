@@ -5,7 +5,10 @@ import {
   CONNECT_CALLBACK_PATH,
   CONNECT_LIFETIME_MS,
 } from "../../../core/contract/openrouter-contract.ts";
-import type { ConnectStartInput } from "../../../core/contract/openrouter-contract.ts";
+import type {
+  ConnectStartInput,
+  ConnectStartResponse,
+} from "../../../core/contract/openrouter-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
@@ -29,7 +32,7 @@ type StartRefusal =
   | { readonly kind: "unavailable" };
 
 type StartResult =
-  | { readonly kind: "started"; readonly authorizationUrl: string; readonly expiresAt: number }
+  | ({ readonly kind: "started" } & Readonly<ConnectStartResponse>)
   | { readonly kind: "stale" }
   | StartRefusal;
 

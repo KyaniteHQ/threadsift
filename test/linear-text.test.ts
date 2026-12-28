@@ -1,0 +1,212 @@
+import assert from "node:assert/strict";
+import { globSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { Visitor, parseSync } from "vite";
+import type { ESTree } from "vite";
+import { it } from "vitest";
+import { z } from "zod";
+
+const ROOT = join(import.meta.dirname, "..");
+
+const TEXT_TYPES: ReadonlySet<string> = new Set([
+  "TSStringKeyword",
+  "TSNullKeyword",
+  "TSUndefinedKeyword",
+]);
+
+const REPEATED = [" ", "\n", ".", "www.", "/", "&amp;", '"', "[", "*", "_", "`", "<b>"];
+
+const SIZES = [10_000, 100_000];
+
+const NOTICEABLE_MS = 30;
+
+const LINEAR_GROWTH_MAX = 3;
+
+const PARSES_MARKDOWN = /from "remark-parse"/u;
+
+type Reader = (text: string) => void;
+
+const ReaderSchema = z.custom<Reader>((value) => typeof value === "function");
+
+const shapesOf = (repeated: string): ReadonlyArray<(size: number) => string> => {
+  const filled = (size: number) => repeated.repeat(size / repeated.length);
+
+  return [
+    (size) => `${filled(size)}!`,
+    (size) => `https://${filled(size)}example.com/`,
+    (size) => `https://example.com/${filled(size)}!`,
+  ];
+};
+
+function spentMs(read: Reader, text: string): number {
+  const start = process.threadCpuUsage();
+
+  try {
+    read(text);
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+  }
+
+  return process.threadCpuUsage(start).user / 1000;
+}
+
+function growth(read: Reader, text: (size: number) => string): number {
+  for (const size of SIZES) {
+    const whole = spentMs(read, text(size));
+
+    if (whole >= NOTICEABLE_MS) return whole / spentMs(read, text(size / 2));
+  }
+
+  return 1;
+}
+
+function takesOnlyText([first, ...others]: ReadonlyArray<ESTree.ParamPattern>): boolean {
+  const type = first?.type === "Identifier" ? first.typeAnnotation?.typeAnnotation : null;
+  const parts = type?.type === "TSUnionType" ? type.types : [type];
+
+  return (
+    parts.some((part) => part?.type === "TSStringKeyword") &&
+    parts.every((part) => part !== null && part !== undefined && TEXT_TYPES.has(part.type)) &&
+    others.every(
+      (other) => other.type === "AssignmentPattern" || ("optional" in other && other.optional),
+    )
+  );
+}
+
+function textReadersOf(path: string, source: string): ReadonlyArray<string> {
+  const names: Array<string> = [];
+
+  new Visitor({
+    ExportNamedDeclaration({ declaration }) {
+      if (declaration?.type === "FunctionDeclaration") {
+        if (declaration.id !== null && takesOnlyText(declaration.params)) {
+          names.push(declaration.id.name);
+        }
+      } else if (declaration?.type === "VariableDeclaration") {
+        for (const { id, init } of declaration.declarations) {
+          const isFunction =
+            init?.type === "ArrowFunctionExpression" || init?.type === "FunctionExpression";
+
+          if (isFunction && id.type === "Identifier" && takesOnlyText(init.params)) {
+            names.push(id.name);
+          }
+        }
+      }
+    },
+  }).visit(parseSync(path, source).program);
+
+  return names;
+}
+
+it("finds the exported readers of one text in each form of a function", () => {
+  const source = `
+    export function first(text: string): string { return text; }
+    export const second = (text: string | null) => text;
+    export const third = function (text: string, max = 3) { return text; };
+    export const count = (size: number) => size;
+    export function both(text: string, other: string) { return text + other; }
+    const hidden = (text: string) => text;`;
+
+  assert.deepEqual(textReadersOf("a.ts", source), ["first", "second", "third"]);
+});
+
+async function readersOf(path: string): Promise<ReadonlyArray<readonly [string, Reader]>> {
+  const source = readFileSync(join(ROOT, path), "utf8");
+  const names = textReadersOf(path, source);
+
+  if (names.length === 0 || PARSES_MARKDOWN.test(source)) return [];
+
+  const loaded = z
+    .record(z.string(), z.unknown())
+    .parse({ ...(await import(pathToFileURL(join(ROOT, path)).href)) });
+
+  return names.map((name) => [`${path} ${name}`, ReaderSchema.parse(loaded[name])]);
+}
+
+const isSlow = (read: Reader, text: (size: number) => string) =>
+  growth(read, text) >= LINEAR_GROWTH_MAX && growth(read, text) >= LINEAR_GROWTH_MAX;
+
+it("reads a text of twice the length in about twice the time, whatever it repeats", async () => {
+  const paths = globSync("src/core/contract/**/*.ts", { cwd: ROOT });
+  const readers = (await Promise.all(paths.map((path) => readersOf(path)))).flat();
+  const texts = REPEATED.flatMap((repeated) => shapesOf(repeated));
+
+  const slow = readers.flatMap(([name, read]) =>
+    texts.flatMap((text) => (isSlow(read, text) ? [`${name} on ${text(20)}`] : [])),
+  );
+
+  assert.notEqual(readers.length, 0);
+  assert.deepEqual(slow, []);
+});
+
+const REGEX_SOURCES = [
+  "src/**/*.ts",
+  "web/src/**/*.{ts,tsx}",
+  "extension/{entrypoints,lib}/**/*.ts",
+];
+
+const STARTS = ["", "x", "https://", "[", "<"];
+
+const MORE_REPEATED = ["a", "0", "-", "ab ", "](", "#", "|", "\\"];
+
+const REGEX_SIZES = [4000, 8000] as const;
+
+const REGEX_NOTICEABLE_MS = 5;
+
+function regexesOf(path: string): ReadonlyArray<readonly [string, Reader]> {
+  const source = readFileSync(join(ROOT, path), "utf8");
+  const found: Array<readonly [string, Reader]> = [];
+
+  new Visitor({
+    Literal(node) {
+      if (!("regex" in node)) return;
+
+      const pattern = new RegExp(node.regex.pattern, node.regex.flags);
+      const line = source.slice(0, node.start).split("\n").length;
+
+      found.push([
+        `${path}:${String(line)} ${node.raw ?? ""}`,
+        (text) => void text.search(pattern),
+      ]);
+    },
+  }).visit(parseSync(path, source).program);
+
+  return found;
+}
+
+function repetitive(start: string, repeated: string) {
+  const [short, long] = REGEX_SIZES.map(
+    (size) => `${start}${repeated.repeat(size / repeated.length)}\u0001`,
+  );
+
+  return { short: short ?? "", long: long ?? "", shown: JSON.stringify(start + repeated) };
+}
+
+function isQuadratic(search: Reader, { short, long }: ReturnType<typeof repetitive>): boolean {
+  return (
+    spentMs(search, short) >= REGEX_NOTICEABLE_MS &&
+    spentMs(search, long) >= LINEAR_GROWTH_MAX * spentMs(search, short)
+  );
+}
+
+it("searches a repetitive text with each regex in linear time", () => {
+  const regexes = globSync(REGEX_SOURCES, { cwd: ROOT }).flatMap((path) => regexesOf(path));
+  const texts = STARTS.flatMap((start) =>
+    [...REPEATED, ...MORE_REPEATED].map((repeated) => repetitive(start, repeated)),
+  );
+
+  const slow = regexes.flatMap(([name, search]) => {
+    const text = texts.find((made) => isQuadratic(search, made) && isQuadratic(search, made));
+
+    return text === undefined
+      ? []
+      : [
+          `${name} on repeated ${text.shown}: start a trailing run with a lookbehind, as in (?<!-)-+$`,
+        ];
+  });
+
+  assert.notEqual(regexes.length, 0);
+  assert.deepEqual(slow, []);
+});

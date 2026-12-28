@@ -1,6 +1,5 @@
 import { REQUEST_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { X_API_POST_MICROS } from "../../../core/contract/x-api-contract.ts";
-import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import { utcDayOf } from "./x-api-spend.ts";
 import { loadXApi, missingToken } from "./x-api-token.ts";
@@ -11,7 +10,7 @@ import type { Looked } from "./x-check-lookup.ts";
 import { wireOf } from "./x-check-ports.ts";
 import type { CheckPorts } from "./x-check-ports.ts";
 import { checkReleased, checkReserved, checkRoomOn } from "./x-check-spend.ts";
-import type { Wire } from "./x-check-wire.ts";
+import type { Failed, Wire } from "./x-check-wire.ts";
 
 export const LOOKUP_RESERVE_MS = REQUEST_DEADLINE_MS;
 
@@ -21,7 +20,7 @@ type Chunked =
       readonly chunk: ReadonlyArray<string>;
       readonly absent: ReadonlyArray<string>;
     }
-  | { readonly kind: "failed"; readonly reason: XCheckFailure };
+  | Failed;
 
 async function lookedOrReleased(
   wire: Readonly<Wire>,

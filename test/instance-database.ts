@@ -49,17 +49,39 @@ export function openMigrated(file: string) {
   return opened;
 }
 
+let emptyTemplate: Uint8Array | undefined;
+
+function migratedDatabase(): Uint8Array {
+  if (emptyTemplate !== undefined) return emptyTemplate;
+
+  using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-test-"));
+  const file = join(folder.path, "threadsift.db");
+
+  openDatabase(file, MIGRATIONS).close();
+  emptyTemplate = readFileSync(file);
+
+  return emptyTemplate;
+}
+
+const NEW_LIBRARY = "update database_identity set value = lower(hex(randomblob(16)))";
+
 export function instanceDatabase(template?: Readonly<Uint8Array>) {
   using cleanup = new DisposableStack();
   const folder = cleanup.use(mkdtempDisposableSync(join(tmpdir(), "threadsift-test-"))).path;
   const file = join(folder, "threadsift.db");
 
-  if (template !== undefined) writeFileSync(file, template);
+  writeFileSync(file, template ?? migratedDatabase());
 
   const database = openMigrated(file);
   cleanup.defer(() => {
     database.close();
   });
+  cleanup.defer(() => {
+    closeConnections(file);
+  });
+
+  if (template === undefined) databaseOf(file).exec(NEW_LIBRARY);
+
   const resources = cleanup.move();
 
   return {
@@ -88,6 +110,7 @@ export function upgradedDatabase(from: string, seed: string, ...params: Readonly
 
   openDatabase(file, earlier).close();
   databaseOf(file).exec(seed, ...params);
+  closeConnections(file);
 
   return instanceDatabase(readFileSync(file));
 }
@@ -108,31 +131,65 @@ const MigrationSchema = z.object({ name: z.string() });
 
 const IdentitySchema = z.object({ value: z.string() });
 
+interface Connections {
+  reader?: DatabaseSync;
+  writer?: DatabaseSync;
+}
+
+const connections = new Map<string, Connections>();
+
+function connectionsOf(file: string): Connections {
+  const open = connections.get(file) ?? {};
+
+  connections.set(file, open);
+
+  return open;
+}
+
+function readerOf(file: string): DatabaseSync {
+  const open = connectionsOf(file);
+
+  open.reader ??= new DatabaseSync(file, { readOnly: true });
+
+  return open.reader;
+}
+
+function writerOf(file: string): DatabaseSync {
+  const open = connectionsOf(file);
+
+  open.writer ??= new DatabaseSync(file);
+
+  return open.writer;
+}
+
+function closeConnections(file: string): void {
+  const open = connections.get(file);
+
+  open?.reader?.close();
+  open?.writer?.close();
+  connections.delete(file);
+}
+
 export function databaseOf(file: string) {
   const exec = (query: string, ...params: ReadonlyArray<Param>): void => {
-    using database = new DatabaseSync(file);
-
-    database.prepare(query).run(...params);
+    writerOf(file)
+      .prepare(query)
+      .run(...params);
   };
 
   const script = (statements: string): void => {
-    using database = new DatabaseSync(file);
-
-    database.exec(statements);
+    writerOf(file).exec(statements);
   };
 
   const rows = <Schema extends z.ZodType>(
     schema: Schema,
     query: string,
     ...params: ReadonlyArray<Param>
-  ): Array<z.infer<Schema>> => {
-    using database = new DatabaseSync(file, { readOnly: true });
-
-    return database
+  ): Array<z.infer<Schema>> =>
+    readerOf(file)
       .prepare(query)
       .all(...params)
       .map((row) => schema.parse(row));
-  };
 
   const count = (query: string, ...params: ReadonlyArray<Param>): number => {
     const [row] = rows(CountSchema, query, ...params);
@@ -151,8 +208,13 @@ export function databaseOf(file: string) {
     catalogVersion: (): number => count("select version as n from catalog_version where id = 1"),
     latestMigration: (): string | undefined =>
       rows(MigrationSchema, "select max(name) as name from d1_migrations")[0]?.name,
-    libraryName: (): string =>
-      rows(IdentitySchema, "select value from database_identity where id = 1")[0]?.value ?? "",
+    libraryName: (): string => {
+      const [identity] = rows(IdentitySchema, "select value from database_identity where id = 1");
+
+      if (identity === undefined) throw new Error("the database has no name");
+
+      return identity.value;
+    },
   };
 }
 
@@ -174,6 +236,7 @@ export function snapshotBefore(migration: string, seed: string): Uint8Array {
 
   openDatabase(file, earlier).close();
   databaseOf(file).script(seed);
+  closeConnections(file);
 
   return readFileSync(file);
 }

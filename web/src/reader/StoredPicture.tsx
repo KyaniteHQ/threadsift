@@ -5,6 +5,7 @@ import { isImageRouteOf, keyOfFileRoute } from "../../../src/core/contract/file-
 import type { ImageSize } from "../../../src/core/contract/image-size.ts";
 import type { SizedImage } from "../../../src/core/contract/item-image.ts";
 import { Mark } from "./Mark.tsx";
+import type { PartProps } from "./MarkdownTree.tsx";
 import { Link } from "./ReaderLink.tsx";
 import { useFailedPicture } from "./use-failed-picture.ts";
 
@@ -42,12 +43,7 @@ export function usePictures(itemId: number | null, images: SizedImages): Picture
   );
 }
 
-interface PictureAttributes {
-  readonly src?: string | undefined;
-  readonly alt?: string | undefined;
-  readonly title?: string | undefined;
-  readonly "data-highlights"?: string | undefined;
-}
+type PictureAttributes = Pick<PartProps, "src" | "alt" | "title" | "data-highlights">;
 
 function pictureLabel(href: string, alt: string | undefined): string {
   return alt === undefined || alt === "" ? href : alt;

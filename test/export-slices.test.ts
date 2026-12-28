@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
+import { EXPORT_SLICE_ITEMS } from "../src/core/contract/export-contract.ts";
+import { seedVolume } from "./accept-fixtures.ts";
 import { assertKeptWhileExporting } from "./export-change-fixtures.ts";
 import {
   EXPORT_LIBRARY,
   downloadedZip,
+  exportedZip,
   readyExport,
   savedLibrary,
 } from "./export-restore-fixtures.ts";
@@ -103,4 +106,18 @@ describe("a change made while an Export runs is in its zip, and a Restore brings
   it("brings back a Highlight and a Note added after a slice read their tables", async () => {
     await assertKeptWhileExporting(instance);
   });
+});
+
+it("holds one note for every Item of a library with more Items than one slice takes", async (t) => {
+  const instance = await Instance.start();
+  const items = EXPORT_SLICE_ITEMS + 5;
+
+  t.onTestFinished(() => instance.close());
+  await instance.setUp();
+  seedVolume(instance, { items, from: 1 });
+
+  const entries = await entriesOf(await exportedZip(instance));
+  const notes = [...entries.keys()].filter((name) => /\/items\/\d+\/note-[^/]+\.md$/u.test(name));
+
+  assert.equal(notes.length, items);
 });

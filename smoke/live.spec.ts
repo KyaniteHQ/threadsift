@@ -68,6 +68,7 @@ async function setUpOwner(request: APIRequestContext): Promise<void> {
 
     const saved = await request.put("/api/settings/github", { data: { token: GITHUB_TOKEN } });
 
+    expect(saved.status()).toBe(200);
     expect(await saved.json()).toEqual({ token: "saved" });
   });
 }
@@ -78,6 +79,9 @@ async function expectCallerDigest(
   sent: Digest,
 ): Promise<void> {
   const answer = await request.get(`/api/items/${String(id)}`);
+
+  expect(answer.status()).toBe(200);
+
   const { item } = ItemDetailResponseSchema.parse(await answer.json());
 
   expect(
@@ -110,6 +114,7 @@ async function saveAndVerifyClaudeCode(request: APIRequestContext): Promise<void
   await test.step("Verify the Provider with one real Digest", async () => {
     const verified = await request.post("/api/settings/ai/verify", { data: {} });
 
+    expect(verified.status()).toBe(200);
     expect(VerifyResultSchema.parse(await verified.json())).toMatchObject({ kind: "done" });
   });
 }

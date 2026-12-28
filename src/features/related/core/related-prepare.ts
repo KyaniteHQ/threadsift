@@ -5,19 +5,14 @@ import type { JobOutcome } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { pickPrompt, readPick, versionOf } from "./related-input.ts";
-import type { PickItem, PickRead } from "./related-input.ts";
+import type { PickItem, PickPrompt, PickRead } from "./related-input.ts";
 import { closedOutcome, emptyOutcome, noDigestOutcome } from "./related-write.ts";
 
 type ReadyPick = Extract<PickRead, { kind: "read" }>;
 
 type RelatedPrepared =
   | { readonly kind: "settled"; readonly outcome: JobOutcome }
-  | {
-      readonly kind: "ask";
-      readonly source: PickItem;
-      readonly input: string;
-      readonly sent: ReadonlyArray<PickItem>;
-    };
+  | (Extract<PickPrompt, { kind: "ask" }> & { readonly source: PickItem });
 
 function deferred(seconds: number) {
   return {
@@ -30,7 +25,7 @@ function deferred(seconds: number) {
 
 function logRefused(
   { source, candidates }: Readonly<ReadyPick>,
-  reason: "source-over-cap" | "none-fit",
+  reason: Extract<PickPrompt, { kind: "refused" }>["reason"],
 ): void {
   report("related-input-refused", { itemId: source.id, reason, candidates: candidates.length });
 }

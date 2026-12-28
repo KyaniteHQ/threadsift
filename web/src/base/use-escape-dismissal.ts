@@ -10,7 +10,7 @@ export function useEscapeDismissal(
   const consuming = useRef(false);
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape" || event.defaultPrevented) return;
 
     if (shown()) {
       event.preventDefault();

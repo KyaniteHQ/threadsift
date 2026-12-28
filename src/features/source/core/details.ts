@@ -2,6 +2,7 @@ import type { SQLWrapper } from "drizzle-orm";
 
 import type { FetchFailure } from "../../../core/contract/fetch-results.ts";
 import { collapsed } from "../../../core/contract/format.ts";
+import type { Repository } from "../../../core/contract/item-detail-wire.ts";
 import type { WaitReason } from "../../../core/contract/job-contract.ts";
 import { MIN_ARTICLE_WORDS } from "../../../core/contract/limits.ts";
 import { isGitHubLink, isVideoLink, parseLink, redditRefOf } from "../../../core/contract/links.ts";
@@ -11,26 +12,14 @@ import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import type { ArticleReading } from "../../../core/kernel/article.ts";
 import { loggedFailureOf } from "../../../core/kernel/fetch-guard.ts";
 import type { GuardOutcome, Page } from "../../../core/kernel/fetch-guard.ts";
-import type { MarkdownImage } from "../../../core/kernel/markdown-images.ts";
 import { PageReadTimeout } from "../../../core/kernel/page-read-timeout.ts";
 import type { PageReader } from "../../../core/kernel/page-reader.ts";
 import { PageUnreadable } from "../../../core/kernel/page-unreadable.ts";
 import type { StoredThread } from "./stored-thread.ts";
 
-export interface Repository {
-  readonly description: string | null;
-  readonly stars: number;
-  readonly language: string | null;
-  readonly license: string | null;
-  readonly topics: ReadonlyArray<string>;
-  readonly pushedAt: number | null;
-}
-
-interface PageText {
-  readonly postText: string;
-  readonly postedAt: number | null;
-  readonly videos: ReadonlyArray<string>;
-  readonly images: ReadonlyArray<MarkdownImage>;
+export interface PageText extends Readonly<
+  Pick<ArticleReading, "postText" | "postedAt" | "videos" | "images">
+> {
   readonly url: string;
 }
 

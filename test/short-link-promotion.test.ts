@@ -6,6 +6,7 @@ import { z } from "zod";
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { parseLink } from "../src/core/contract/links.ts";
 import { Instance } from "./instance.ts";
+import { paste } from "./library-fixtures.ts";
 import {
   aliasRow,
   aliasesAt,
@@ -97,6 +98,9 @@ describe("a short link is kept as an alias of the Item it made or reached, and a
         z.object({ item: z.number(), revision: z.number() }),
         "select item_id as item, revision from item_revisions order by item_id",
       );
+
+    await paste(instance, "raised", { title: "Raised", url: target });
+
     const saved = await firstResolved(instance, first, target, target, "keep");
 
     assert.ok(saved !== null);

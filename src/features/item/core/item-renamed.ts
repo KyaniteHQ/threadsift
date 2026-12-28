@@ -54,11 +54,16 @@ export function itemPromoted(db: Database, item: Readonly<UnfetchedItem>, link: 
   return [...stopped, renamed] as const;
 }
 
+export interface FetchOpening {
+  readonly address: string;
+  readonly now: number;
+}
+
 export function itemPromotedAndFetching(
   db: Database,
   item: Readonly<UnfetchedItem>,
   link: Readonly<Link>,
-  { address, now }: Readonly<{ address: string; now: number }>,
+  { address, now }: FetchOpening,
 ): Change<OpenedJobs> {
   const where = promotable(db, item, link.normalizedUrl);
   const { stopped, renamed } = renamedSteps(db, where, link);

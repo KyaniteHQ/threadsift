@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm";
+
 import { statusIdOf } from "../../../core/contract/links.ts";
 import { HOUR_MS } from "../../../core/contract/time-units.ts";
 import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
@@ -41,9 +43,18 @@ async function readByApi(
 
   const fetched = await fetchedByXApi(ports, job, route, deadline);
 
-  return fetched.status === "x-api"
-    ? { kind: "settled", outcome: await apiPublished(ports, job, fetched, deadline) }
-    : { kind: "fetched", fetched };
+  if (fetched.status === "x-api") {
+    return { kind: "settled", outcome: await apiPublished(ports, job, fetched, deadline) };
+  }
+
+  if (fetched.status !== "waiting") return { kind: "fetched", fetched };
+
+  const { readyWhen = sql`0` } = fetched;
+
+  return {
+    kind: "fetched",
+    fetched: { ...fetched, readyWhen: sql`(${readyWhen}) or ${route.changed}` },
+  };
 }
 
 export const xReader: ClaimingReader = {

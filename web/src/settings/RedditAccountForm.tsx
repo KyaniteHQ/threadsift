@@ -3,6 +3,8 @@ import { createContext, use, useEffect, useRef, useState } from "react";
 import type { RedditAccountView } from "../../../src/core/contract/reddit-account-contract.ts";
 import { FIELD_TEXT } from "../base/text.ts";
 import { useLatest } from "../base/use-latest.ts";
+import { useTicket } from "../base/use-ticket.ts";
+import type { Ticket } from "../base/use-ticket.ts";
 import { fetchRedditAccount } from "../data/reddit-account-api.ts";
 import { FormField } from "../kit/FormField.tsx";
 import { KeyProblem, SettingGuide } from "../kit/SettingParts.tsx";
@@ -20,7 +22,7 @@ export const ArchiveFillPickContext = createContext<boolean | undefined>(undefin
 function useRereadAfterArchiveFillPick(
   view: RedditAccountView,
   changed: (view: RedditAccountView) => void,
-  result: Outcome | null,
+  { result, ticket }: Readonly<{ result: Outcome | null; ticket: Ticket }>,
 ): boolean {
   const picked = use(ArchiveFillPickContext);
   const seen = useRef<boolean | undefined>(undefined);
@@ -32,27 +34,27 @@ function useRereadAfterArchiveFillPick(
   const shown = useLatest(result);
 
   useEffect(() => {
-    const controller = new AbortController();
-
-    const reread = async () => {
+    const reread = async (signal: AbortSignal) => {
       try {
-        const read = await fetchRedditAccount(controller.signal);
+        const read = await fetchRedditAccount(signal);
 
-        if (controller.signal.aborted) return;
+        if (signal.aborted) return;
 
         seen.current = picked;
         changed(read);
       } catch {
-        if (!controller.signal.aborted) setFailed({ view, picked, result: shown.current });
+        if (!signal.aborted) setFailed({ view, picked, result: shown.current });
       }
     };
 
-    if (picked !== seen.current) void reread();
+    const taken = picked === seen.current ? null : ticket.take();
+
+    if (taken !== null) void reread(taken);
 
     return () => {
-      controller.abort();
+      if (taken?.aborted === false) ticket.take();
     };
-  }, [picked, view, changed, shown]);
+  }, [picked, view, changed, shown, ticket]);
 
   return failed?.view === view && failed.picked === picked && failed.result === result;
 }
@@ -63,6 +65,7 @@ const SESSION_KIND = {
   name: "session",
   type: "password",
   autoComplete: "off",
+  required: false,
 } as const;
 
 const SESSION_SAVED_KIND = {
@@ -74,8 +77,10 @@ export function RedditAccountForm({
   view,
   changed,
 }: Readonly<{ view: RedditAccountView; changed: (view: RedditAccountView) => void }>) {
-  const form = useRedditAccountForm(view, changed);
-  const rereadFailed = useRereadAfterArchiveFillPick(view, changed, form.result);
+  const ticket = useTicket();
+  const form = useRedditAccountForm(view, changed, ticket);
+  const { result } = form;
+  const rereadFailed = useRereadAfterArchiveFillPick(view, changed, { result, ticket });
 
   return (
     <>
@@ -99,7 +104,7 @@ export function RedditAccountForm({
         <KeyProblem id={REDDIT_ACCOUNT_STATE_ID} text={accountProblem(view)} />
         <SettingsActions running={form.running} buttons={form.buttons} />
       </SettingsForm>
-      <SettingsResult outcome={rereadFailed ? REREAD_FAILED : form.result} />
+      <SettingsResult outcome={rereadFailed ? REREAD_FAILED : result} />
       <SettingGuide to={REDDIT_ACCOUNT_GUIDE_URL}>{REDDIT_ACCOUNT_TEXT.guideLink}</SettingGuide>
     </>
   );

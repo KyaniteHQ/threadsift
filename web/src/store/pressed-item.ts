@@ -1,9 +1,7 @@
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../../src/core/contract/link-place.ts";
 
-export interface PressedItem {
-  readonly id: number;
-  readonly revision: number;
+export interface PressedItem extends Readonly<Pick<Item, "id" | "revision">> {
   readonly title: string;
   readonly processing: boolean;
 }

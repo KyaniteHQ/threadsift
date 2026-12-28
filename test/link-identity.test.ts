@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
 
-import { it } from "vitest";
+import { it, onTestFinished, vi } from "vitest";
+import { z } from "zod";
 
 import type { Kind } from "../src/core/contract/item-contract.ts";
-import { parseLink } from "../src/core/contract/links.ts";
+import { needsResolving, parseLink } from "../src/core/contract/links.ts";
+import type { SaveItemInput } from "../src/core/contract/save-wire.ts";
+import { Instance } from "./instance.ts";
+import type { Json } from "./instance.ts";
+import { REDDIT_THREAD } from "./library-fixtures.ts";
+import { outsideServer } from "./outside-server.ts";
 
 const PAGE = "https://example.com/guide?page=2";
 
@@ -102,6 +108,104 @@ it("reads a saved address as itself, however often it is read", () => {
       ? []
       : [address + " is saved as " + normalizedUrl + ", which reads as " + again];
   });
+
+  assert.deepEqual(faults, []);
+});
+
+const SENT_WITH: Readonly<Record<Exclude<keyof SaveItemInput, "url">, Json>> = {
+  content: { content: JSON.stringify(REDDIT_THREAD) },
+  digest: {
+    digest: {
+      title: "Copying a database",
+      topic: "Databases",
+      tags: ["backups"],
+      summary: "Use the online backup.",
+      keyPoints: ["A plain copy can tear"],
+      keptComments: [],
+    },
+  },
+  fill: { fill: true, content: JSON.stringify(REDDIT_THREAD) },
+  page: {
+    page: {
+      title: "A page",
+      markdown: "A page of text that somebody read in an open tab.\n\n".repeat(20),
+    },
+  },
+};
+
+const WAYS: Readonly<Record<string, (url: string) => readonly [path: string, body: Json]>> = {
+  "on its own": (url) => ["/api/items", { url }],
+  "in a batch": (url) => ["/api/items/batch", { links: [{ url }] }],
+  ...Object.fromEntries(
+    Object.entries(SENT_WITH).map(([field, sent]) => [
+      `with ${field}`,
+      (url: string) => ["/api/items", { url, ...z.record(z.string(), z.json()).parse(sent) }],
+    ]),
+  ),
+};
+
+const GUIDE = "https://example.com/a-guide";
+
+const PAGE_BODY = "<!doctype html><title>A guide</title><p>One page.</p>";
+
+const LEADS_TO: Readonly<Record<string, string>> = {
+  "https://bit.ly/3AbCdE": GUIDE,
+  "https://t.co/Xy12Z": "https://x.com/ada/status/1234567890123456789",
+  "https://www.tinyurl.com/q1thread": "https://www.reddit.com/r/science/comments/q1/a_thread/",
+  "https://www.reddit.com/r/science/s/AbCdEfGhIj":
+    "https://www.reddit.com/r/science/comments/q2/another_thread/",
+};
+
+const SavedSchema = z.object({ address: z.string() });
+
+it("saves no Item under a short link that leads somewhere, however it is sent", async () => {
+  const site = await outsideServer((url) => {
+    const location = LEADS_TO[url];
+
+    if (url === GUIDE) {
+      return new Response(PAGE_BODY, { headers: { "content-type": "text/html" } });
+    }
+
+    return typeof location === "string"
+      ? new Response(null, { status: 301, headers: { location } })
+      : new Response("gone", { status: 404 });
+  });
+
+  onTestFinished(() => site.stop());
+
+  const instance = await Instance.start();
+
+  onTestFinished(() => instance.close());
+  await instance.setUp();
+  vi.spyOn(instance.core.network, "get").mockImplementation(site.network.get);
+
+  const faults: Array<string> = [];
+
+  for (const [way, sentAs] of Object.entries(WAYS)) {
+    instance.database.exec("delete from items");
+    instance.database.exec("delete from item_aliases");
+
+    for (const [shortLink, target] of Object.entries(LEADS_TO)) {
+      assert.ok(needsResolving(shortLink), shortLink);
+
+      const { status } = await instance.send("POST", ...sentAs(shortLink));
+
+      if (status >= 500) faults.push(`${shortLink} ${way} answers ${String(status)}`);
+
+      assert.ok((await instance.send("POST", "/api/items", { url: target })).status < 300);
+    }
+
+    const saved = instance.database.rows(
+      SavedSchema,
+      "select normalized_url as address from items",
+    );
+    const short = saved.flatMap(({ address }) =>
+      needsResolving(address) ? [`an Item sent ${way} has the address ${address}`] : [],
+    );
+
+    assert.equal(saved.length, Object.keys(LEADS_TO).length + short.length);
+    faults.push(...short);
+  }
 
   assert.deepEqual(faults, []);
 });

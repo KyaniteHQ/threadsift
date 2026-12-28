@@ -11,6 +11,7 @@ const BUDGET_INPUT = {
   name: "token-budget",
   type: "text",
   autoComplete: "off",
+  required: false,
   inputMode: "numeric",
 } as const;
 

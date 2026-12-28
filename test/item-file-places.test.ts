@@ -155,10 +155,6 @@ describe("the pages of a file store", () => {
     };
   };
 
-  it("are all read", async () => {
-    assert.equal((await listedKeys(store(), "")).length, 2 * PAGES);
-  });
-
   it("are all read in order, however many there are", async () => {
     const keys = await listedKeys(store(MANY_PAGES), "");
 

@@ -4,6 +4,7 @@ import { settingPath } from "../base/address.ts";
 import type { SettingId } from "../base/address.ts";
 import type { Exception } from "../base/setting-exceptions.ts";
 import { SETTING_GROUPS, SETTING_TITLES, SETTINGS_PAGE } from "../base/settings-text.ts";
+import type { SettingGroup } from "../base/settings-text.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { entryId } from "../look/setting-ids.ts";
 import { SettingIcon } from "./SettingIcon.tsx";
@@ -30,7 +31,7 @@ function Entry({ id, shownId, exceptions }: Readonly<Listed & { id: SettingId }>
         <SettingIcon id={id} />
         <span className="st-name font-control" data-topic={current ? "3" : undefined}>
           {SETTING_TITLES[id]}
-        </span>
+        </span>{" "}
         {exception === null ? null : (
           <span className="ms-auto text-end font-control text-warn">{exception}</span>
         )}
@@ -41,11 +42,7 @@ function Entry({ id, shownId, exceptions }: Readonly<Listed & { id: SettingId }>
 
 const LIST = "m-0 list-none p-0";
 
-function Group({
-  name,
-  ids,
-  ...listed
-}: Readonly<Listed & { name: string; ids: ReadonlyArray<SettingId> }>) {
+function Group({ name, ids, ...listed }: Readonly<Listed & SettingGroup>) {
   const nameId = useId();
 
   return (

@@ -14,7 +14,7 @@ import { QUIET_BUTTON } from "./SwapButton.tsx";
 interface InputKind {
   readonly name: string;
   readonly type: "text" | "password" | "url";
-  readonly required?: boolean;
+  readonly required: boolean;
   readonly pattern?: string | undefined;
   readonly autoComplete: string;
   readonly mono?: true;
@@ -30,7 +30,7 @@ export function joined(...parts: ReadonlyArray<string | null | undefined>): stri
 }
 
 function checkedUnder(kind: InputKind, value: string) {
-  return `${kind.type} ${kind.required === true} ${kind.pattern ?? ""} ${value}`;
+  return `${kind.type} ${String(kind.required)} ${kind.pattern ?? ""} ${value}`;
 }
 
 const UNCHECKED = { under: null, missing: false } as const;
@@ -75,15 +75,15 @@ function Input({
   browser,
   voice,
   left,
-}: Readonly<{
-  field: FieldState;
-  id: string;
-  kind: InputKind;
-  described: string | undefined;
-  browser: BrowserCheck;
-  voice: ReturnType<typeof useRequiredVoice>;
-  left: (() => void) | undefined;
-}>) {
+}: Readonly<
+  Pick<FormFieldProps, "field" | "kind"> & {
+    id: string;
+    described: string | undefined;
+    browser: BrowserCheck;
+    voice: ReturnType<typeof useRequiredVoice>;
+    left: FormFieldProps["left"];
+  }
+>) {
   const { ref, value, error, change } = field;
   const sending = useSending();
   const { edit, blur } = useFieldEvents(browser, voice, change, field.left, left);
@@ -191,7 +191,7 @@ export function FormField({
         name={label}
         help={help}
         helpId={helpId}
-        marked={marked === true && kind.required === true}
+        marked={marked === true && kind.required}
       />
       <div className={inSetting ? `field ${SETTING_BOX}` : "field"}>
         <Input
@@ -233,7 +233,7 @@ function FieldFeedback({
 }
 
 export function isMixed(kinds: ReadonlyArray<InputKind>): boolean {
-  const required = kinds.filter((kind) => kind.required === true).length;
+  const required = kinds.filter((kind) => kind.required).length;
 
   return required > 0 && required < kinds.length;
 }

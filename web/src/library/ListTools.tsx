@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { LOADING_LABEL, SEARCH_LABEL, SEARCH_PLACEHOLDER } from "../base/text.ts";
 import { itemsHeadText } from "../frame/head-label.ts";
@@ -39,7 +39,7 @@ function Tools({
 export function ListTools({
   view,
   children,
-}: Readonly<{ view: LibraryView; children: ReactNode }>) {
+}: Pick<ComponentProps<typeof Tools>, "view" | "children">) {
   const { list, query } = view.library;
   const head = readFor(list, query) ? itemsHeadText(list) : null;
   const unread = list.status === "failed" && (view.counts?.total ?? 0) === 0;

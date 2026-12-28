@@ -60,7 +60,11 @@ describe("an Item that leaves its Topic", () => {
   it("keeps a rejected overview Proposal when X withdraws a post of the Topic", async () => {
     await paste(instance, "rejected-a", { title: "A", topic: "Rejected" });
 
-    const withdrawn = await paste(instance, "rejected-b", { title: "B", topic: "Rejected" });
+    const withdrawn = await paste(instance, "rejected-b", {
+      title: "B",
+      topic: "Rejected",
+      url: "https://withdrawn.test/b",
+    });
 
     proposeGap(instance, "Rejected", "rejected");
 

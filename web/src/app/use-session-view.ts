@@ -6,7 +6,8 @@ import { dropEarly } from "../base/early-reads.ts";
 import { useFlow } from "../base/use-flow.ts";
 import { fetchSession } from "../data/access-api.ts";
 import { useSessionDatabase } from "../data/database-context.ts";
-import { libraryEnteredSince } from "../data/entered-library.ts";
+import type { Publish } from "../data/database-context.ts";
+import { followLibrary, libraryEnteredSince } from "../data/entered-library.ts";
 import type { Observation } from "../data/entered-library.ts";
 import { resumeActivation, settleActivation, stopActivation } from "../data/held-activation.ts";
 import {
@@ -15,7 +16,7 @@ import {
   forgetTabNotesOfOtherLibraries,
 } from "../data/library-switch.ts";
 import { UNREACHABLE, libraryOf, reduceSession, startSession } from "../data/session-state.ts";
-import type { SessionEvent, View } from "../data/session-state.ts";
+import type { SessionEvent, SessionFlow } from "../data/session-state.ts";
 import { reconcileDrafts } from "../data/unsaved-notes.ts";
 import type { SignOutOwner, SignOutRun } from "../frame/shell-context.ts";
 
@@ -33,7 +34,7 @@ async function readSession(check: Readonly<AbortController>) {
 
 interface Flow {
   readonly send: (event: SessionEvent) => boolean;
-  readonly read: () => Readonly<{ view: View; signIn: number }>;
+  readonly read: () => Readonly<Pick<SessionFlow, "view" | "signIn">>;
   readonly live: RefObject<Readonly<AbortController> | null>;
   readonly askedAt: () => number;
 }
@@ -181,7 +182,7 @@ function useSigningOut(
 
 function useAdopt(flow: Readonly<Flow>) {
   return useCallback(
-    (observed: Readonly<Observation>, publish: (switching: () => boolean) => boolean) =>
+    (observed: Readonly<Observation>, publish: Publish) =>
       enterDatabase(observed, () =>
         publish(() => shows(flow, { kind: "adopt", ...observed }, observed.database)),
       ),
@@ -215,9 +216,8 @@ function useTabNotesFollowLibrary() {
 
     reconcileDrafts();
 
-    for (const kind of ["storage", "pageshow"] as const) {
-      addEventListener(kind, forgetTabNotesOfOtherLibraries, { signal: leaving.signal });
-    }
+    followLibrary(forgetTabNotesOfOtherLibraries, leaving.signal);
+    addEventListener("pageshow", forgetTabNotesOfOtherLibraries, { signal: leaving.signal });
 
     return () => {
       leaving.abort();

@@ -93,7 +93,7 @@
 .ti-name {
   margin: 0;
   font-family: var(--f-display);
-  font-size: calc(var(--t-title-base) * 1.12);
+  font-size: max(var(--t-floor-ui), calc(var(--t-title-base) * 1.12));
   font-weight: var(--dw);
   letter-spacing: var(--title-tracking);
   word-spacing: var(--display-word-spacing);

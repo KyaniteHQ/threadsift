@@ -3,7 +3,7 @@ import { vi } from "vitest";
 export async function withSteppedClock(
   work: (step: (milliseconds: number) => Promise<void>) => Promise<void>,
 ): Promise<void> {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
 
   const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((milliseconds) => {
     const controller = new AbortController();

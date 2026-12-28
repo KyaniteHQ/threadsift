@@ -2,10 +2,10 @@ import { useCallback, useMemo } from "react";
 
 import { redditSessionOf } from "../../../src/core/contract/reddit-account-contract.ts";
 import type { RedditAccountView } from "../../../src/core/contract/reddit-account-contract.ts";
-import type { RedditConnectState } from "../../../src/core/contract/reddit-relay-contract.ts";
 import type { SealedCredentialState } from "../../../src/core/contract/sealed-credential.ts";
 import { useField } from "../base/use-form.ts";
 import type { FieldState } from "../base/use-form.ts";
+import type { Ticket } from "../base/use-ticket.ts";
 import {
   fetchRedditAccount,
   removeRedditAccount,
@@ -22,6 +22,7 @@ import {
   RESULT_TEXT,
 } from "./reddit-account-text.ts";
 import { askExtension } from "./reddit-relay.ts";
+import type { ExtensionAnswer } from "./reddit-relay.ts";
 
 export const REDDIT_ACCOUNT_STATE_ID = "reddit-account-state";
 
@@ -31,10 +32,12 @@ const FAILED = {
   save: REDDIT_ACCOUNT_TEXT.connectFailed,
   verify: REDDIT_ACCOUNT_TEXT.verifyFailed,
   remove: REDDIT_ACCOUNT_TEXT.disconnectFailed,
-  reconnect: REDDIT_ACCOUNT_TEXT.extensionFailed,
+  reconnect: REDDIT_ACCOUNT_TEXT.extensionUnconfirmed,
 } as const satisfies Record<Action, string>;
 
 type Changed = (view: RedditAccountView) => void;
+
+type Reread = Readonly<{ changed: Changed; ticket: Ticket }>;
 
 const RECONNECTABLE: ReadonlySet<RedditAccountView["state"]> = new Set([
   "none",
@@ -89,39 +92,58 @@ function useConnect(session: FieldState, changed: Changed): Task {
   }, [fail, clear, value, changed]);
 }
 
-async function refreshed(changed: Changed, outcome: Outcome): Promise<Outcome> {
+async function refreshed({ changed, ticket }: Reread, outcome: Outcome): Promise<Outcome> {
+  const signal = ticket.take();
+
   try {
-    changed(await fetchRedditAccount());
+    const view = await fetchRedditAccount(signal);
+
+    if (!signal.aborted) changed(view);
 
     return outcome;
   } catch {
+    if (signal.aborted) return outcome;
+
     return { kind: "error", text: `${outcome.text} ${REDDIT_ACCOUNT_TEXT.loadFailed}` };
   }
 }
 
-function relayOutcome(state: RedditConnectState | null): Outcome {
-  if (state === null) return { kind: "error", text: REDDIT_ACCOUNT_TEXT.extensionMissing };
+function relayOutcome(answer: ExtensionAnswer): Outcome {
+  if (answer === "missing") return { kind: "error", text: REDDIT_ACCOUNT_TEXT.extensionMissing };
 
-  return { kind: state === "connected" ? "ok" : "error", text: relayText(state) };
+  if (answer === "unconfirmed") {
+    return { kind: "error", text: REDDIT_ACCOUNT_TEXT.extensionUnconfirmed };
+  }
+
+  return { kind: answer === "connected" ? "ok" : "error", text: relayText(answer) };
 }
 
-function useVerify(changed: Changed): Task {
+function useVerify(reread: Reread): Task {
   return useCallback(async () => {
     const result = await verifyRedditAccount();
 
-    return refreshed(changed, {
+    return refreshed(reread, {
       kind: result === "ok" ? "ok" : "error",
       text: RESULT_TEXT[result],
     });
-  }, [changed]);
+  }, [reread]);
 }
 
-function useReconnect(changed: Changed): Task {
+function useReconnect(reread: Reread): Task {
   return useCallback(async () => {
-    const state = await askExtension();
+    const answer = await askExtension();
 
-    return refreshed(changed, relayOutcome(state));
-  }, [changed]);
+    if (answer !== "unconfirmed") return refreshed(reread, relayOutcome(answer));
+
+    const signal = reread.ticket.take();
+    const view = await fetchRedditAccount(signal).catch(() => null);
+
+    if (view === null || signal.aborted) return relayOutcome("unconfirmed");
+
+    reread.changed(view);
+
+    return relayOutcome(view.state === "connected" ? "connected" : "unconfirmed");
+  }, [reread]);
 }
 
 function useDisconnect(changed: Changed): Task {
@@ -154,12 +176,12 @@ function unavailableOf({ state }: Readonly<RedditAccountView>) {
 function useExtensionButton(
   { state }: Readonly<RedditAccountView>,
   run: RunAction<Action>,
-  changed: Changed,
+  reread: Reread,
 ) {
   const reconnectNow = useAction({
     run,
     action: "reconnect",
-    task: useReconnect(changed),
+    task: useReconnect(reread),
   });
 
   const labels = state === "none" ? EXTENSION_FIRST : EXTENSION_AGAIN;
@@ -183,7 +205,8 @@ function useExtensionButton(
   return extension;
 }
 
-export function useRedditAccountForm(view: RedditAccountView, changed: Changed) {
+export function useRedditAccountForm(view: RedditAccountView, changed: Changed, ticket: Ticket) {
+  const reread = useMemo(() => ({ changed, ticket }), [changed, ticket]);
   const session = useField();
   const saved = view.state !== "none" && view.state !== "no-sealing-key";
 
@@ -192,7 +215,7 @@ export function useRedditAccountForm(view: RedditAccountView, changed: Changed) 
     failed: FAILED,
     tasks: {
       save: useConnect(session, changed),
-      verify: useVerify(changed),
+      verify: useVerify(reread),
       remove: useDisconnect(changed),
     },
     labels: LABELS,
@@ -201,7 +224,7 @@ export function useRedditAccountForm(view: RedditAccountView, changed: Changed) 
     saveTone: RECONNECTABLE.has(view.state) ? "outlined" : "main",
   });
 
-  const extension = useExtensionButton(view, form.run, changed);
+  const extension = useExtensionButton(view, form.run, reread);
 
   return { session, ...form, extension, saved };
 }

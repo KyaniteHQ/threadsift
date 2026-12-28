@@ -27,13 +27,8 @@ const TOPIC_PATH = "/topics/home%20servers";
 
 const itemPath = (key: string) => (ids: Ids) => `/items/${String(ids[key])}`;
 
-interface Place {
-  readonly name: string;
-  readonly path: Shot["path"];
-  readonly width: number;
-  readonly height: number;
-  readonly jumpToComments?: boolean;
-}
+type Place = Pick<Shot, "name" | "path" | "width" | "height"> &
+  Partial<Pick<Shot, "jumpToComments">>;
 
 const PAGES: ReadonlyArray<Place> = [
   { name: "library", path: () => "/", ...WINDOW },

@@ -8,6 +8,7 @@ import {
   ItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
 import type { Database } from "../src/core/kernel/database.ts";
+import type { Network } from "../src/core/kernel/network.ts";
 import { createApp } from "../src/http/app.ts";
 import { nodeEnvironment } from "../src/targets/node/environment.ts";
 import { startNode } from "../src/targets/node/ports.ts";
@@ -36,6 +37,7 @@ interface StartOptions {
   readonly xApiOrigin?: string;
   readonly variables?: Readonly<Record<string, string>>;
   readonly wrapDatabase?: (db: Database) => Database;
+  readonly network?: Network;
 }
 
 const UNSENT_X_API_ORIGIN = "http://127.0.0.1:9";
@@ -118,6 +120,7 @@ export class Instance {
     xApiOrigin = UNSENT_X_API_ORIGIN,
     variables = {},
     wrapDatabase = (db) => db,
+    network,
   }: StartOptions = {}): Promise<Instance> {
     const owned = fresh || snapshot !== undefined ? undefined : await templateDatabase();
     await using cleanup = new AsyncDisposableStack();
@@ -142,7 +145,10 @@ export class Instance {
       environment,
     );
     cleanup.defer(() => node.stop());
-    const app = createApp(node.ports, node.logRecovery);
+    const app = createApp(
+      network === undefined ? node.ports : { ...node.ports, network },
+      node.logRecovery,
+    );
     const resources = cleanup.move();
     const signedUp = owned !== undefined;
     return new Instance(app, node.ports, database.file, signedUp, () => resources.disposeAsync());
@@ -280,6 +286,19 @@ export class Instance {
 
     return item;
   }
+}
+
+export async function preparedInstance(
+  options: Readonly<StartOptions>,
+  prepare: (instance: Instance) => Promise<void>,
+): Promise<Instance> {
+  await using cleanup = new AsyncDisposableStack();
+  const instance = await Instance.start(options);
+  cleanup.defer(() => instance.close());
+  await prepare(instance);
+  cleanup.move();
+
+  return instance;
 }
 
 async function buildOwnerTemplate(): Promise<OwnerTemplate> {

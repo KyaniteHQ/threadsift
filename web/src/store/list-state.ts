@@ -207,7 +207,7 @@ export type Stale = "pages" | "counts";
 export type Change = Stale | "row";
 
 export interface Reads {
-  readonly more: () => void;
+  readonly more: () => boolean;
   readonly reload: () => void;
   readonly refresh: (change: Change) => void;
   readonly restated: (before: Item, after: Item) => void;
