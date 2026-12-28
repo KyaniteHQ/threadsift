@@ -74,7 +74,6 @@ export function PasteBox({
     <div
       ref={root}
       className="paste"
-      data-place={place}
       data-held={value !== "" || saving || undefined}
       data-pressed={pressed || undefined}
       onPointerDown={press}

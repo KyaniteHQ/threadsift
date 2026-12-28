@@ -26,15 +26,21 @@ const X_PHOTO_RULES: ImageRules = {
   unsaved: PHOTO_NOT_SAVED,
 };
 
-interface StoredMedia extends Pick<MediaPlan, "rows" | "written"> {
-  readonly fetched: Concluded;
+type StoredContent =
+  | Exclude<Content, { kind: "article" }>
+  | (Extract<Content, { kind: "article" }> & { readonly articleWords: number });
+
+export type StoredConcluded = Concluded<StoredContent>;
+
+type MediaFiles = Pick<MediaPlan, "rows" | "written">;
+
+interface StoredMedia extends MediaFiles {
+  readonly fetched: StoredConcluded;
 }
 
 type Found = Extract<Concluded, { status: "ok" }>;
 
-type PostTextPlan = Pick<MediaPlan, "postText" | "rows" | "written">;
-
-const nothing = (fetched: Concluded): StoredMedia => ({ fetched, rows: [], written: [] });
+const NO_MEDIA: MediaFiles = { rows: [], written: [] };
 
 function imageSink(ports: JobPorts, job: Readonly<ClaimedIntakeJob>) {
   return { ...ports, savedImages: () => savedImagesOf(ports.db, job.itemId) };
@@ -42,8 +48,8 @@ function imageSink(ports: JobPorts, job: Readonly<ClaimedIntakeJob>) {
 
 function withContent(
   fetched: Readonly<Found>,
-  content: Readonly<Content>,
-  { rows, written }: Readonly<PostTextPlan>,
+  content: Readonly<StoredContent> | null,
+  { rows, written }: Readonly<MediaFiles>,
 ): StoredMedia {
   return { fetched: { ...fetched, found: { ...fetched.found, content } }, rows, written };
 }
@@ -59,7 +65,7 @@ async function storeThreadMedia(
   const { postText } = thread;
 
   if (thread.source !== "x" || postText === null || statusIdOf(job.address) === null) {
-    return nothing(fetched);
+    return withContent(fetched, content, NO_MEDIA);
   }
 
   const images = scanMarkdown(postText, false).images.filter(({ destination }) =>
@@ -69,7 +75,10 @@ async function storeThreadMedia(
   const pictures = (thread.authors ?? [])
     .flatMap((author) => (author.pictureSource === null ? [] : [author.pictureSource]))
     .slice(0, X_AUTHOR_PICTURES_MAX);
-  if (images.length === 0 && pictures.length === 0) return nothing(fetched);
+
+  if (images.length === 0 && pictures.length === 0) {
+    return withContent(fetched, content, NO_MEDIA);
+  }
 
   const plan = await prepareMedia(
     imageSink(ports, job),
@@ -114,13 +123,15 @@ export async function storeMedia(
   fetched: Readonly<Concluded>,
   deadline: AbortSignal,
 ): Promise<StoredMedia> {
-  const content = fetched.status === "ok" ? fetched.found.content : null;
+  if (fetched.status !== "ok") return { fetched, ...NO_MEDIA };
 
-  if (fetched.status !== "ok" || content === null) return nothing(fetched);
+  const { content } = fetched.found;
 
-  if (content.kind === "thread") return storeThreadMedia(ports, job, fetched, content, deadline);
+  if (content?.kind === "thread") return storeThreadMedia(ports, job, fetched, content, deadline);
 
-  if (content.kind !== "article" && content.kind !== "page") return nothing(fetched);
+  if (content?.kind !== "article" && content?.kind !== "page") {
+    return withContent(fetched, content, NO_MEDIA);
+  }
 
   const plan = await prepareMedia(
     imageSink(ports, job),

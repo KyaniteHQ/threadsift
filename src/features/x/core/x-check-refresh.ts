@@ -58,7 +58,7 @@ export async function refreshedItems(
   { itemIds, digested }: Readonly<{ itemIds: ReadonlyArray<number>; digested: boolean }>,
   now: number,
   holding: Readonly<Holding>,
-  downloadedAt: number | null,
+  downloadedAt: number,
 ): Promise<Withdrawn> {
   const due = digested
     ? sql`(${unrefreshed(downloadedAt)}) and ${hasOlderDigest(items.id)}`

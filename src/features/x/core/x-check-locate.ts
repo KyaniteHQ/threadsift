@@ -45,9 +45,7 @@ export async function rootItemsOf(
   return found.map(({ itemId }) => itemId);
 }
 
-export function unrefreshed(downloadedAt: number | null) {
-  if (downloadedAt === null) return sql`1`;
-
+export function unrefreshed(downloadedAt: number) {
   return sql`(${items.fetchedAt} is null or ${items.fetchedAt} <= ${downloadedAt}) and not ${hasOpenJobOf(INTAKE_JOB_KINDS)}`;
 }
 

@@ -119,12 +119,12 @@ async function removedAll(
   );
 }
 
-export async function appliedResults(
+async function appliedPlan(
   ports: Readonly<WithdrawPorts>,
   results: ReadonlyArray<Readonly<ComplianceResult>>,
   now: number,
   holding: Readonly<TimedHolding>,
-  downloadedAt: number | null,
+  refreshes: (plan: Readonly<Plan>) => ReadonlyArray<() => Promise<Withdrawn>>,
 ): Promise<Applied> {
   const { db } = ports;
 
@@ -134,19 +134,7 @@ export async function appliedResults(
   if (!(await sameLibraryOpen(db, holding.lease))) return { kind: "held" };
 
   const deletions = results.filter(({ action }) => action === "delete");
-  const phases = [
-    () => removedAll(ports, plan, deletions, now, holding),
-    () =>
-      refreshedItems(ports, { itemIds: plan.edited, digested: false }, now, holding, downloadedAt),
-    () =>
-      refreshedItems(
-        ports,
-        { itemIds: plan.editedDigested, digested: true },
-        now,
-        holding,
-        downloadedAt,
-      ),
-  ];
+  const phases = [() => removedAll(ports, plan, deletions, now, holding), ...refreshes(plan)];
 
   if ((await inTurn(phases, (phase) => phase())) === "held") return { kind: "held" };
 
@@ -157,4 +145,35 @@ export async function appliedResults(
   }
 
   return { kind: "applied" };
+}
+
+export function appliedDeletions(
+  ports: Readonly<WithdrawPorts>,
+  ids: ReadonlyArray<string>,
+  now: number,
+  holding: Readonly<TimedHolding>,
+): Promise<Applied> {
+  const deletions = ids.map((id) => ({ id, action: "delete" }));
+
+  return appliedPlan(ports, deletions, now, holding, () => []);
+}
+
+export function appliedResults(
+  ports: Readonly<WithdrawPorts>,
+  results: ReadonlyArray<Readonly<ComplianceResult>>,
+  now: number,
+  holding: Readonly<TimedHolding>,
+  downloadedAt: number,
+): Promise<Applied> {
+  return appliedPlan(ports, results, now, holding, ({ edited, editedDigested }) => [
+    () => refreshedItems(ports, { itemIds: edited, digested: false }, now, holding, downloadedAt),
+    () =>
+      refreshedItems(
+        ports,
+        { itemIds: editedDigested, digested: true },
+        now,
+        holding,
+        downloadedAt,
+      ),
+  ]);
 }

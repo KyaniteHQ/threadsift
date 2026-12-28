@@ -13,7 +13,7 @@ import {
   staleDisagreements,
 } from "./disagreement-rows.ts";
 import type { ProposalKindSpec } from "./proposal-kind.ts";
-import { HEAD_COLUMNS, PAGE_ROWS, listedAfter } from "./proposal-rows.ts";
+import { PAGE_ROWS, REASONED_COLUMNS, listedAfter } from "./proposal-rows.ts";
 import { modelCheck } from "./weekly-check.ts";
 
 function sideColumns(
@@ -30,7 +30,7 @@ function sideColumns(
 function disagreePage(db: Database, cursor: number | null) {
   return db
     .select({
-      ...HEAD_COLUMNS,
+      ...REASONED_COLUMNS,
       topicKey: topics.key,
       topicName: topics.name,
       first: sideColumns("first", {
@@ -75,7 +75,7 @@ function disagreeOf(row: Readonly<DisagreeRow>) {
     id: row.id,
     kind: "items-disagree" as const,
     state: row.state,
-    reason: row.reason ?? "",
+    reason: row.reason,
     topic: { key: row.topicKey, name: row.topicName },
     first: row.first,
     second: row.second,
