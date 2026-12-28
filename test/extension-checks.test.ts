@@ -194,8 +194,11 @@ void browser.scripting.executeScript({ target, func: seen }).catch(fail);`,
 
     const sheets = {
       "design/system/system.css": '@import "./components.css" layer(components);',
+      "extension/lib/page-look.ts": 'import "../../design/system/system.css";',
+      "web/src/main.tsx": 'import "./app.css";',
       [shared]: "[hidden] { display: none !important; }\n.btn { display: inline-flex; }",
-      "web/src/app.css": "@media (width < 40rem) { .columns { display: grid; } }",
+      "web/src/app.css":
+        '@import "../../design/system/system.css";\n@media (width < 40rem) { .columns { display: grid; } }',
       [pages]: ".form { display: grid; }",
     };
 
