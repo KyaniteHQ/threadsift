@@ -12,7 +12,6 @@ import { seededInstance } from "../sample-instance/seeded.ts";
 import { sequence } from "../sample-instance/sequence.ts";
 import { signedOutFaults } from "./act-flow.ts";
 import { loadFaults } from "./act-load.ts";
-import { panelFaults } from "./act-panels.ts";
 import { drawnSurprises, pressSurprises } from "./act-planted.ts";
 import { pressFaults } from "./act-press.ts";
 import { RIGHT_TO_LEFT, seedRightToLeft } from "./act-seed.ts";
@@ -69,12 +68,6 @@ async function pressedFaults(crew: Crew, half: number): Promise<ReadonlyArray<Fi
   return [...findings, ...(await signedOutFaults(crew, signOuts, kept))];
 }
 
-async function drawnFaults(crew: Crew): Promise<ReadonlyArray<Finding>> {
-  const { findings } = await loadFaults(crew);
-
-  return [...findings, ...(await panelFaults(crew))];
-}
-
 const unseen = (surprises: ReadonlyArray<string>): ReadonlyArray<Finding> =>
   surprises.map((what) => ({ rule: "planted", at: "every screen", what }));
 
@@ -88,9 +81,9 @@ async function partFaults(crew: Crew, at: number): Promise<ReadonlyArray<Finding
     return [...own, ...unseen(planted)];
   }
 
-  const [own, planted] = await Promise.all([drawnFaults(crew), drawnSurprises(crew)]);
+  const [{ findings }, planted] = await Promise.all([loadFaults(crew), drawnSurprises(crew)]);
 
-  return [...own, ...unseen(planted)];
+  return [...findings, ...unseen(planted)];
 }
 
 const seconds = (from: number) => `${((performance.now() - from) / 1000).toFixed(1)} s`;

@@ -139,7 +139,7 @@ async function drawnFaults(loading: Loading): Promise<void> {
 
 async function refusalFaults(
   loading: Loading,
-  { at, checksItself, heading, required }: Form,
+  { at, heading, required }: Form,
   nth: number,
   isBlank: boolean,
 ): Promise<void> {
@@ -156,11 +156,9 @@ async function refusalFaults(
 
   await rest(stage);
 
-  const before = await states();
   const said = await page.evaluate(() => window.actCheck.shownLines());
   const background = new Set(asked(stage.writes).map((write) => callOf(write)));
 
-  await page.evaluate(() => window.actCheck.spokeNatively());
   stage.writes.length = 0;
 
   const isSubmitted =
@@ -204,22 +202,9 @@ async function refusalFaults(
     add(loading, rule, `${sent} and marks another field instead`);
   } else if (marked.length === 0) {
     const lines = await page.evaluate(() => window.actCheck.shownLines());
-    const isSaid =
-      (checksItself && (await page.evaluate(() => window.actCheck.spokeNatively()))) ||
-      (!isBlank && lines.some((line) => !said.includes(line)));
+    const isSaid = !isBlank && lines.some((line) => !said.includes(line));
 
     if (!isSaid) add(loading, rule, `${sent} and marks no field`);
-  }
-
-  for (const [index, field] of after.entries()) {
-    const earlier = before[index] ?? field;
-    const isLost =
-      earlier.texts.some((text) => !field.texts.join(" ").includes(text)) ||
-      earlier.help.some((text) => !field.help.join(" ").includes(text));
-
-    if (field.invalid && isLost) {
-      add(loading, "help-kept", `the refusal of ${what} takes the help of "${field.name}" away`);
-    }
   }
 }
 

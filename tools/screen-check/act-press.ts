@@ -97,6 +97,12 @@ async function fill(pressing: Pressing, key: string, edits = false): Promise<num
   );
 
   if (typed > 0) await rest(stage);
+
+  if (typed > 0 && edits) {
+    await stage.visit.page.evaluate((wanted) => window.actCheck.fillBeside(wanted, false), key);
+    await rest(stage);
+  }
+
   await stage.visit.page.evaluate(() => {
     window.actCheck.noteTyped();
   });
@@ -133,6 +139,7 @@ interface Pressed {
   readonly lost: ReadonlyArray<string>;
   readonly revealed: ReadonlyArray<Pressable>;
   readonly isDead: boolean;
+  readonly blocked: boolean;
 }
 
 const refused = (writes: ReadonlyArray<Write>) =>
@@ -187,6 +194,11 @@ async function pressAs(
 
   if (typed === null) return null;
 
+  const blocked = await stage.visit.page.evaluate(
+    (wanted) => window.actCheck.isBlocked(wanted),
+    control.key,
+  );
+
   const before = await lines(pressing);
   const known = new Set(await stage.visit.page.evaluate(() => window.actCheck.shapes()));
   const { pathname } = new URL(stage.visit.page.url());
@@ -217,7 +229,7 @@ async function pressAs(
   pressing.tally.typed += refused(writes).length > 0 ? typed : 0;
   pressing.isDirty = pressing.isDirty || !isDead;
 
-  return { writes, lost, revealed, isDead, said: after };
+  return { writes, lost, revealed, isDead, blocked, said: after };
 }
 
 const stateOf = ({ blocked, kind }: Pressable) => (blocked ? `${kind} blocked` : kind);
@@ -244,7 +256,7 @@ const exactly = ({ body, method, path }: Write) => `${method} ${path} ${body}`;
 function faultsOf(
   pressing: Pressing,
   chain: ReadonlyArray<Pressable>,
-  { isDead, writes }: Pressed,
+  { blocked, isDead, writes }: Pressed,
 ) {
   const name = titleOf(chain);
   const control = chain.at(-1);
@@ -260,7 +272,7 @@ function faultsOf(
     add(pressing, "dead-press", `pressing ${name} does nothing and no reason stands by it`);
   }
 
-  if (control?.blocked === true) {
+  if (blocked) {
     pressing.tally.blocked += 1;
 
     if (first !== undefined) {
@@ -276,13 +288,13 @@ function faultsOf(
 function refusalFaults(
   pressing: Pressing,
   chain: ReadonlyArray<Pressable>,
-  { lost, said, writes }: Pressed,
+  { blocked, lost, said, writes }: Pressed,
   as: string,
 ) {
   const [first] = refused(writes);
   const control = chain.at(-1);
 
-  if (first === undefined || control?.blocked === true) return;
+  if (first === undefined || blocked) return;
 
   if (said.length === 0 && callOf(first) === KEPT_AND_SENT_AGAIN) {
     pressing.tally.keptForLater += 1;

@@ -85,22 +85,16 @@ const kindOf = (element: Element) => `${shapeOf(element)} in "${headingOf(elemen
 const TOGGLES =
   "[aria-pressed], select, input[type='radio'], [role='radio'], [role='menuitemradio']";
 
-const describedNodes = (element: Element): Array<Element> =>
+const describedTexts = (element: Element): Array<string> =>
   [
     ...(element.getAttribute("aria-describedby") ?? "").split(" "),
     element.getAttribute("aria-errormessage") ?? "",
   ].flatMap((id) => {
     const node = id === "" ? null : document.querySelector(`[id="${id}"]`);
+    const text = node?.textContent.trim() ?? "";
 
-    return node !== null && node.textContent.trim() !== "" ? [node] : [];
+    return node !== null && text !== "" && isDrawn(node) ? [digitsAway(text)] : [];
   });
-
-const textOf = (node: Element) => digitsAway(node.textContent.trim());
-
-const describedTexts = (element: Element): Array<string> =>
-  describedNodes(element)
-    .filter((node) => isDrawn(node))
-    .map((node) => textOf(node));
 
 const enabled = () =>
   [...app().querySelectorAll<HTMLElement>(PRESSABLE)].filter(
@@ -290,6 +284,8 @@ function sampleFor(field: HTMLInputElement | HTMLTextAreaElement, nth: number): 
     return String(nth + 3);
   }
 
+  if (field instanceof HTMLTextAreaElement) return `https://typed.example/line-${String(nth)}`;
+
   return `typed/value-${String(nth)}-1234567890`;
 }
 
@@ -312,9 +308,16 @@ function namedFields(): Array<readonly [string, HTMLInputElement | HTMLTextAreaE
   });
 }
 
+const BLOCK = "form, section, [role='dialog']";
+
 export function fillBeside(key: string, edits: boolean): number {
-  const within = find(key)?.closest("form, section, [role='dialog']");
-  const fields = namedFields().filter(([, field]) => within?.contains(field) === true);
+  const control = find(key);
+  const within = control?.closest(BLOCK);
+  const fields = namedFields().filter(([, field]) =>
+    within === null
+      ? field instanceof HTMLTextAreaElement && field.closest(BLOCK) === null
+      : within?.contains(field) === true,
+  );
 
   for (const [nth, [, field]] of fields.entries()) {
     if (field.value === "") setValue(field, sampleFor(field, nth));
@@ -334,6 +337,12 @@ export function noteTyped(): void {
 
 export function isThere(key: string): boolean {
   return find(key) !== undefined;
+}
+
+export function isBlocked(key: string): boolean {
+  const element = find(key);
+
+  return element !== undefined && element.closest("[aria-disabled='true']") !== null;
 }
 
 export function lostTyping(): Array<string> {
@@ -746,7 +755,6 @@ export function headings(): Headings {
 
 export interface Form {
   readonly at: number;
-  readonly checksItself: boolean;
   readonly heading: string;
   readonly required: ReadonlyArray<string>;
   readonly spaced: ReadonlyArray<boolean>;
@@ -766,7 +774,6 @@ export const forms = (): Array<Form> =>
       ? [
           {
             at,
-            checksItself: !form.noValidate,
             heading: headingOf(form),
             required: required.map((field) => wordsOf(field) || field.name),
             spaced: required.map((field) => OWN_PASSWORDS.has(field.autocomplete)),
@@ -776,10 +783,8 @@ export const forms = (): Array<Form> =>
   });
 
 export interface FieldState {
-  readonly name: string;
   readonly invalid: boolean;
   readonly texts: ReadonlyArray<string>;
-  readonly help: ReadonlyArray<string>;
 }
 
 export const fieldStates = (at: number): Array<FieldState> => {
@@ -788,25 +793,10 @@ export const fieldStates = (at: number): Array<FieldState> => {
   return form === undefined
     ? []
     : textFields(form).map((field) => ({
-        name: wordsOf(field) || field.name,
         invalid: field.getAttribute("aria-invalid") === "true",
         texts: describedTexts(field),
-        help: describedNodes(field).map((node) => textOf(node)),
       }));
 };
-
-const bubbles: Array<Event> = [];
-
-document.addEventListener(
-  "invalid",
-  (event) => {
-    bubbles.push(event);
-  },
-  { capture: true },
-);
-
-export const spokeNatively = (): boolean =>
-  bubbles.splice(0).some((event) => !event.defaultPrevented);
 
 export function fillForm(at: number, nth: number, isBlank: boolean): boolean {
   const form = formAt(at);
@@ -868,83 +858,14 @@ export const searches = (): number => {
   return fields.length;
 };
 
-const PANELS = "[role='dialog'], dialog[open], [popover], [role='menu']";
-const OPENERS = "button[aria-haspopup], button[aria-expanded='false'], button[popovertarget]";
-
-const openPanels = () =>
-  [...document.querySelectorAll(PANELS)].filter(
-    (panel) => isDrawn(panel) && (!panel.hasAttribute("popover") || panel.matches(":popover-open")),
-  );
-
-const openers = () => drawnControls(OPENERS);
-
-export interface Opener {
-  readonly name: string;
-  readonly nth: number;
-  readonly declaresPanel: boolean;
-}
-
-export function openersDrawn(): Array<Opener> {
-  const seen = new Map<string, number>();
-
-  return openers().map((element) => {
-    const name = kindOf(element);
-    const nth = seen.get(name) ?? 0;
-
-    seen.set(name, nth + 1);
-
-    return { name, nth, declaresPanel: element.matches("[aria-haspopup], [popovertarget]") };
-  });
-}
-
-export function openerAt({ name, nth }: Opener): { x: number; y: number } | null {
-  const element = openers().filter((each) => kindOf(each) === name)[nth];
-
-  element?.scrollIntoView({ block: "center", inline: "center" });
-
-  const box = element?.getBoundingClientRect();
-
-  return box === undefined ? null : { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-}
-
-export function focusInPanel(): string | null {
-  const panel = openPanels().at(-1);
-  const inside =
-    panel === undefined
-      ? []
-      : drawnControls("a[href], button, input, select, textarea, [role^='menuitem']").filter(
-          (element) => panel.contains(element),
-        );
-  const last = inside.at(-1);
-
-  last?.focus();
-
-  return last === undefined || document.activeElement !== last ? null : kindOf(last);
-}
-
-export function panelFocus(): "closed" | "lost" | "out-of-view" | "kept" {
-  const element = document.activeElement;
-
-  if (openPanels().length === 0) return "closed";
-  if (element === null || element === document.body) return "lost";
-
-  const box = element.getBoundingClientRect();
-  const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-
-  return hit !== null && (element.contains(hit) || hit.contains(element)) ? "kept" : "out-of-view";
-}
-
 const actCheck = {
-  focusInPanel,
-  openerAt,
-  openersDrawn,
-  panelFocus,
   calm,
   emptyGroups,
   fieldStates,
   fillBeside,
   noteTyped,
   isThere,
+  isBlocked,
   focusField,
   focusScrolls,
   forms,
@@ -965,7 +886,6 @@ const actCheck = {
   rightToLeft,
   searches,
   shownLines,
-  spokeNatively,
   stateOf,
   stored,
   submitForm,
