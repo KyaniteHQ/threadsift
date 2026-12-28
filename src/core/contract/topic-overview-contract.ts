@@ -98,7 +98,6 @@ const OverviewSchema = z
     cited: z.array(z.object({ id: z.number().int(), title: z.string() }).readonly()).readonly(),
     builtFrom: z.number().int().min(0),
     provider: z.boolean(),
-    failure: OverviewFailureSchema.nullable(),
   })
   .readonly();
 
@@ -121,7 +120,6 @@ const TopicItemSchema = z
     summary: z.string(),
     image: ItemImageSchema.nullable(),
     savedAt: z.number().int(),
-    inOverview: z.boolean(),
   })
   .readonly();
 

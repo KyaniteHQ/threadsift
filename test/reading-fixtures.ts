@@ -135,7 +135,6 @@ type Found = Extract<FetchedContent["concluded"], { status: "ok" }>["found"];
 export const ARTICLE = {
   kind: "article",
   postText: "Other words.",
-  articleWords: 2,
   postedAt: null,
   videos: [],
   images: [],

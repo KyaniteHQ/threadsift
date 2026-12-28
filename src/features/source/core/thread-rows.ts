@@ -7,18 +7,10 @@ const OTHER_FIELD_BYTES_MAX = 1000;
 
 export interface ThreadNode extends Pick<
   CommentRow,
-  | "id"
-  | "parentId"
-  | "depth"
-  | "kind"
-  | "author"
-  | "body"
-  | "score"
-  | "postedAt"
-  | "eligible"
-  | "byAuthor"
+  "id" | "parentId" | "depth" | "kind" | "author" | "body" | "postedAt" | "eligible" | "byAuthor"
 > {
   readonly position: number;
+  readonly score: number | null;
 }
 
 export function moreNode(position: number, parentId: string | null, depth: number): ThreadNode {

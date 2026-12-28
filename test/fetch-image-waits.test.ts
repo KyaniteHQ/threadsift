@@ -1,25 +1,19 @@
 import assert from "node:assert/strict";
-import { setImmediate } from "node:timers/promises";
 
 import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import { z } from "zod";
 
 import { scanMarkdown } from "../src/core/kernel/markdown-images.ts";
 import type { Network } from "../src/core/kernel/network.ts";
-import { PageReadTimeout } from "../src/core/kernel/page-read-timeout.ts";
-import type { PageReader } from "../src/core/kernel/page-reader.ts";
 import { settledFetch } from "../src/features/item/core/fetch-content.ts";
 import { fetchJob } from "./fetch-job-fixture.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { ARTICLE } from "./reading-fixtures.ts";
-import { withSteppedClock } from "./stepped-clock.ts";
-
-const WORDS = 4321;
 
 const PICTURES = "![a](https://pictures.invalid/a.png) ![b](https://pictures.invalid/b.png)";
 
-describe("a fetched article whose pictures or word count are slow", () => {
+describe("a fetched article whose pictures are slow", () => {
   let instance: Instance;
   let itemId: number;
 
@@ -31,20 +25,12 @@ describe("a fetched article whose pictures or word count are slow", () => {
 
   afterAll(() => instance.close());
 
-  const settled = async (
-    postText: string,
-    { get, words }: Readonly<{ get?: Network["get"]; words?: PageReader["words"] }>,
-    deadline: AbortSignal,
-  ) => {
+  const settled = async (postText: string, get: Network["get"], deadline: AbortSignal) => {
     const { core } = instance;
-    const { network, pages } = core;
+    const { network } = core;
 
     const { writes } = await settledFetch(
-      {
-        ...core,
-        network: { ...network, get: get ?? network.get },
-        pages: { ...pages, words: words ?? pages.words },
-      },
+      { ...core, network: { ...network, get } },
       fetchJob(instance, itemId, ARTICLE.url),
       {
         status: "ok",
@@ -84,7 +70,7 @@ describe("a fetched article whose pictures or word count are slow", () => {
         }),
     );
 
-    await settled(PICTURES, { get }, fetchTime.signal);
+    await settled(PICTURES, get, fetchTime.signal);
 
     assert.equal(stoppedAtOnce.length, 2);
 
@@ -96,50 +82,5 @@ describe("a fetched article whose pictures or word count are slow", () => {
       ),
       Array.from({ length: 2 }, () => ({ outcome: "failed", reason: "timeout" })),
     );
-  });
-
-  it("keeps the word count of a long article, also when the time of the fetch is over", async () => {
-    const words = vi.fn<PageReader["words"]>(async (_markdown, signal) => {
-      await setImmediate();
-
-      if (signal.aborted) throw new PageReadTimeout();
-
-      return WORDS;
-    });
-
-    await settled("Many words.", { words }, AbortSignal.abort());
-
-    assert.equal(
-      instance.database.count("select article_words as n from items where id = ?", itemId),
-      WORDS,
-    );
-  });
-
-  it("waits 30 seconds for a word count, and saves the article without one after that", async () => {
-    const counted = async (milliseconds: number) => {
-      await withSteppedClock((step) =>
-        settled(
-          "Many words.",
-          {
-            words: async (_markdown, signal) => {
-              await step(milliseconds);
-
-              if (signal.aborted) throw new PageReadTimeout();
-
-              return WORDS;
-            },
-          },
-          new AbortController().signal,
-        ),
-      );
-
-      return instance.database.count(
-        "select coalesce(article_words, 0) as n from items where id = ?",
-        itemId,
-      );
-    };
-
-    assert.equal(await counted(29_999), WORDS);
-    assert.equal(await counted(30_000), 0);
   });
 });

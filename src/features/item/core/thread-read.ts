@@ -42,7 +42,6 @@ export function readableBody(
 function threadRows(db: Database, itemId: number) {
   return db
     .select({
-      source: threadComments.source,
       id: threadComments.id,
       parentId: threadComments.parentId,
       depth: threadComments.depth,
@@ -53,7 +52,6 @@ function threadRows(db: Database, itemId: number) {
       author: threadComments.author,
       byAuthor: threadComments.byAuthor,
       body: threadComments.body,
-      score: threadComments.score,
       postedAt: threadComments.postedAt,
     })
     .from(threadComments)
@@ -145,7 +143,6 @@ export function keptRowsOfItems(db: Database, itemIds: ReadonlyArray<number>) {
   return db
     .select({
       itemId: threadComments.itemId,
-      source: threadComments.source,
       id: threadComments.id,
       parentId: threadComments.parentId,
       depth: threadComments.depth,
@@ -155,7 +152,6 @@ export function keptRowsOfItems(db: Database, itemIds: ReadonlyArray<number>) {
       author: sql<string | null>`case when ${kept} then ${threadComments.author} end`,
       byAuthor: threadComments.byAuthor,
       body: sql<string | null>`case when ${kept} then ${threadComments.body} end`,
-      score: threadComments.score,
       postedAt: threadComments.postedAt,
     })
     .from(items)

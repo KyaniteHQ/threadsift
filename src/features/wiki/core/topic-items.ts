@@ -5,7 +5,6 @@ import type { SavedPosition } from "../../../core/contract/item-cursor.ts";
 import { itemImageOf } from "../../../core/contract/item-image.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { columnAs } from "../../../core/kernel/sql-expressions.ts";
 import { digests, items } from "../../../core/schema/schema.ts";
 import { IMAGE_VIEW_COLUMNS } from "../../item/core/media-reads.ts";
 import type { TopicRef } from "./topic-coverage.ts";
@@ -36,7 +35,6 @@ export function topicItemRows(
       savedAt: items.savedAt,
       title: digests.title,
       summary: digests.summary,
-      digest: columnAs(digests.id, "digest"),
       ...IMAGE_VIEW_COLUMNS,
     })
     .from(page)

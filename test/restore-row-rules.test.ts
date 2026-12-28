@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
+import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import { DIGEST_FAILURES } from "../src/core/contract/digest-failure.ts";
 import { HIGHLIGHT_STATUSES } from "../src/core/contract/highlight-contract.ts";
 import { FAILURE_REASONS, KINDS, SOURCES } from "../src/core/contract/item-contract.ts";
@@ -31,8 +32,6 @@ const NOT_COMPARED: Readonly<Record<string, string>> = {
   catalog_is_one_row: "checkedOneRow refuses the row",
 };
 
-const DECLINED: Groups = [{ low_id: [1, 2, 3], high_id: [1, 2, 3] }];
-
 const proposed = (from: string, into: string): Groups => [
   { kind: [...PROPOSAL_KINDS, UNKNOWN], [from]: [1, 2], [into]: [1, 2] },
 ];
@@ -41,8 +40,7 @@ const NAMED: Groups = [{ kind: [...PROPOSAL_KINDS, UNKNOWN] }];
 
 const GROUPS: Readonly<Partial<Record<TableName, Groups>>> = {
   items: [
-    { kind: [...KINDS, UNKNOWN], source: [...SOURCES, UNKNOWN], article_words: [null, 0, 1] },
-    { article_words: [-1, 1.5] },
+    { kind: [...KINDS, UNKNOWN], source: [...SOURCES, UNKNOWN] },
     { post_text: [null, "", "text"], post_text_key: [null, POST_TEXT_KEY] },
     { reason: [null, ...FAILURE_REASONS, UNKNOWN] },
     { digest_marker: [null, ...DIGEST_FAILURES, UNKNOWN] },
@@ -99,8 +97,6 @@ const GROUPS: Readonly<Partial<Record<TableName, Groups>>> = {
   highlight_lost_proposals: NAMED,
   overview_gap_proposals: NAMED,
   items_disagree_proposals: proposed("from_item_id", "into_item_id"),
-  declined_tag_pairs: DECLINED,
-  declined_topic_pairs: DECLINED,
   pins: [
     {
       kind: ["tag-merge", "topic-merge", UNKNOWN],
@@ -135,6 +131,7 @@ const TAKES_ANY_TEXT: Readonly<Partial<Record<TableName, ReadonlyArray<string>>>
   topic_checks: ["members"],
   log_entries: ["title", "topic", "merged_from", "merged_into"],
   proposals: ["reason"],
+  pins: ["from_key"],
   disagreement_pins: ["reason"],
   imports: ["name", "cursor"],
 };
@@ -159,6 +156,8 @@ const NamedSchema = z.object({ name: z.string() });
 
 const NUMBERED_TABLES =
   "select name from sqlite_master where type = 'table' and sql like '%autoincrement%'";
+
+const named = (name: string) => ({ name, key: catalogKey(name) });
 
 function verdictOf(table: TableName, row: Row) {
   return lineVerdict(knownTable(table), { ...TABLE_ROWS[table], ...row });
@@ -259,6 +258,32 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
 
     assert.deepEqual(verdictsOf(1), ["valid", "valid"]);
     assert.ok(!verdictsOf(Number.MAX_SAFE_INTEGER).includes("valid"));
+  });
+
+  it("refuses a name, a title, a Summary or a merge Pin key that Save would change or refuse", () => {
+    const digest = { title: "Title", summary: "One.\nTwo." };
+    const taken = [
+      verdictOf("tags", named("Caf\u00E9")),
+      verdictOf("supplied_digests", { ...digest, topic: "Topic", tags: '["Caf\u00E9"]' }),
+      verdictOf("pins", { from_key: "caf\u00E9" }),
+    ];
+    const refused = ["A\u0007b", " Tag", "T\u200Bag", "\uD800", ""].flatMap((text) => [
+      verdictOf("tags", named(text)),
+      verdictOf("topics", named(text)),
+      verdictOf("supplied_digests", { topic: text }),
+      verdictOf("supplied_digests", { tags: JSON.stringify([text]) }),
+      verdictOf("pins", { from_key: text }),
+    ]);
+    const altered = ["A\u0007b", " Text", "\uD800"].flatMap((text) =>
+      (["digests", "supplied_digests"] as const).flatMap((table) => [
+        verdictOf(table, { title: text }),
+        verdictOf(table, { summary: text }),
+      ]),
+    );
+
+    assert.deepEqual(new Set(taken), new Set(["valid"]));
+    assert.deepEqual(new Set([...refused, ...altered]), new Set(["format"]));
+    assert.equal(verdictOf("pins", { from_key: "Caf\u00E9" }), "format");
   });
 
   it("refuses a Highlight whose quote is empty or whose context has no end", () => {

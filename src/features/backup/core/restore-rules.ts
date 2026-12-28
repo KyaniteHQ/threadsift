@@ -1,18 +1,20 @@
 import { z } from "zod";
 
+import { CATALOG_KEY_MAX } from "../../../core/contract/catalog-key-limit.ts";
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
-import { ShortText } from "../../../core/contract/digest-text.ts";
-import { ARTICLE_KIND, KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
+import { KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
 import {
   PENDING_PAGE_ADDRESS_FIELD,
   PENDING_PAGE_FIELD,
 } from "../../../core/contract/open-work.ts";
+import { isReadableText } from "../../../core/contract/plain-text.ts";
 import { MERGE_KINDS } from "../../../core/contract/proposal-contract.ts";
 import type { ProposalKind } from "../../../core/contract/proposal-contract.ts";
 import { WholeCount } from "../../../core/contract/whole-count.ts";
 import { QuotedPostSchema, X_POST_ROLES } from "../../../core/contract/x-post-contract.ts";
 import { PATH_ACTIONS } from "../../../core/schema/log-tables.ts";
 import { capturesItem } from "../../item/core/captured-page.ts";
+import { CatalogNameCell } from "./restore-digest-cells.ts";
 
 const RuleRowSchema = z.record(z.string(), z.unknown()).readonly();
 
@@ -45,26 +47,22 @@ function validPage(row: RuleRow): boolean {
     : capturesItsItem(row);
 }
 
-function keyedByName(keyField: string, nameField: string): RowRule {
-  return (row) => {
-    const key = z.string().safeParse(row[keyField]);
-    const name = z.string().safeParse(row[nameField]);
+export const CATALOG_ENTRY_RULE: RowRule = (row) => {
+  const name = CatalogNameCell.safeParse(row["name"]);
 
-    return key.success && name.success && catalogKey(name.data) === key.data;
-  };
-}
-
-const keyedEntry = keyedByName("key", "name");
-
-export const CATALOG_ENTRY_RULE: RowRule = (row) =>
-  keyedEntry(row) && ShortText.safeParse(row["name"]).success;
+  return name.success && catalogKey(name.data) === row["key"];
+};
 
 const PIN_SUBJECT = { "tag-merge": "into_tag_id", "topic-merge": "into_topic_id" } as const;
 
-const keyedPin = keyedByName("from_key", "from_name");
+const CanonicalKey = z
+  .string()
+  .min(1)
+  .max(CATALOG_KEY_MAX)
+  .refine((key) => isReadableText(key) && catalogKey(key) === key);
 
 export const MERGE_PIN_RULE: RowRule = (row) =>
-  keyedPin(row) &&
+  CanonicalKey.safeParse(row["from_key"]).success &&
   Object.entries(PIN_SUBJECT).every(
     ([kind, subject]) => (row["kind"] === kind) !== isAbsent(row[subject]),
   );
@@ -77,8 +75,6 @@ function ascending(lowField: string, highField: string): RowRule {
     return low.success && high.success && low.data < high.data;
   };
 }
-
-export const DECLINED_PAIR_RULE: RowRule = ascending("low_id", "high_id");
 
 const inItemOrder = ascending("low_item_id", "high_item_id");
 
@@ -156,7 +152,6 @@ export const ITEM_RULE: RowRule = (row) => {
     validPage(row) &&
     kind.success &&
     SOURCE_OF_KIND[kind.data] === row["source"] &&
-    (row["article_words"] === null || kind.data === ARTICLE_KIND) &&
     (row["post_text"] === null || row["post_text_key"] === null)
   );
 };

@@ -30,7 +30,7 @@ function windowWrite(db: Database, pages: BookmarkWindow, previousUpdatedAt: num
   return previousUpdatedAt === null
     ? db
         .insert(bookmarkWindow)
-        .values({ id: WINDOW_ID, pages, createdAt: now, updatedAt: now })
+        .values({ id: WINDOW_ID, pages, updatedAt: now })
         .onConflictDoNothing()
         .returning({ id: bookmarkWindow.id })
     : db

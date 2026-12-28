@@ -116,10 +116,6 @@ _Avoid_: Event, Audit record
 A change the agent suggests in the weekly check, which the owner accepts or rejects.
 _Avoid_: Suggestion, lint, fix
 
-**Declined pair**:
-Two Tags, or two Topics, that an older build's check did not judge to be the same. Export and Restore carry the pair, and no check reads or adds one. The owner never sees it.
-_Avoid_: Declined Proposal, rejected pair, verdict
-
 **Proposals page**:
 The page, at `/proposals`, where the owner reads and decides the open Proposals.
 _Avoid_: Suggestions page, Inbox

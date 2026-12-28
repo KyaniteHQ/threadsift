@@ -11,23 +11,12 @@ import {
 
 import { DIGEST_FAILURES } from "../contract/digest-failure.ts";
 import { FETCH_RESULTS } from "../contract/fetch-results.ts";
-import {
-  ARTICLE_KIND,
-  FAILURE_REASONS,
-  KINDS,
-  SOURCES,
-  SOURCE_OF_KIND,
-} from "../contract/item-contract.ts";
+import { FAILURE_REASONS, KINDS, SOURCES, SOURCE_OF_KIND } from "../contract/item-contract.ts";
 import { READING_PROGRESS_MAX, READING_PROGRESS_MIN } from "../contract/reading-progress.ts";
 import { DAY_MS } from "../contract/time-units.ts";
 import { X_READ_NOTES } from "../contract/x-read-note.ts";
 import { tags, topics } from "./catalog-tables.ts";
 import { caseOf, listed } from "./schema-checks.ts";
-
-const articleWordCount = customType<{ data: number; driverData: number }>({
-  dataType: () =>
-    `integer constraint items_article_words_check check (article_words is null or (kind = '${ARTICLE_KIND}' and typeof(article_words) = 'integer' and article_words > 0))`,
-});
 
 const digestMarkerColumn = customType<{
   data: (typeof DIGEST_FAILURES)[number];
@@ -59,7 +48,6 @@ export const items = sqliteTable(
     title: text("title"),
     author: text("author"),
     community: text("community"),
-    articleWords: articleWordCount("article_words"),
     postText: text("post_text"),
     postTextKey: text("post_text_key"),
     postedAt: integer("posted_at"),

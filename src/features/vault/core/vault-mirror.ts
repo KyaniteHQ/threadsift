@@ -7,7 +7,6 @@ import { dueVaultNotes, dueVaultNotesOf } from "../../../core/vault-queue/vault-
 import type { PendingVaultNote } from "../../../core/vault-queue/vault-queue.ts";
 import { VaultFailure, failedFor, vaultFailure } from "./vault-failure.ts";
 import { vaultFiles } from "./vault-files.ts";
-import { requeueNotes } from "./vault-note-format.ts";
 import { openVaultTarget } from "./vault-open-target.ts";
 import {
   acknowledgeVault,
@@ -94,10 +93,9 @@ async function drain(
 ): Promise<void> {
   const target = await openVaultTarget(ports, lease, signal);
   await target.prepare(() => currentVaultLease(ports.db, lease));
-  if (lease.scanPending || lease.wikiPending) {
+  if (lease.scanPending) {
     await seedVaultInventory(ports.db, lease, await target.subjects());
   }
-  await requeueNotes(ports.db, lease);
   const input = { ports, lease, target, signal };
   const due = await dueVaultNotesOf(ports.db, {
     item: ITEM_NOTE_LIMITS[lease.saved.mode],

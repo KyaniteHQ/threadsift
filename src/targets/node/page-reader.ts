@@ -66,7 +66,6 @@ class PageThreads implements PageSource {
   }
 
   ask(request: Readonly<RequestsAnswering<string>>, deadline: AbortSignal): Promise<string>;
-  ask(request: Readonly<RequestsAnswering<number>>, deadline: AbortSignal): Promise<number>;
   ask(
     request: Readonly<RequestsAnswering<ArticleReading>>,
     deadline: AbortSignal,

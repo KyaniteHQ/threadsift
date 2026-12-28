@@ -25,7 +25,7 @@ const QUOTES_NOT_SAVED_START = sql`(select own.start + own.length from ${xPosts}
 const QUOTE_CHAIN_START = sql<number | null>`coalesce(${QUOTED_START}, ${QUOTES_NOT_SAVED_START})`;
 
 function firstKeptExcerpt(characters: number) {
-  return sql`(select json_object('author', ${threadComments.author}, 'text', substr(${threadComments.body}, 1, ${characters}))
+  return sql`(select substr(${threadComments.body}, 1, ${characters})
     from ${threadComments} where ${threadComments.itemId} = ${items.id} and ${threadComments.generation} = (${publishedGeneration(items.id)}) and ${threadComments.kind} = 'comment' and ${threadComments.kept} = 1 and ${threadComments.body} is not null
     order by ${threadComments.position} limit 1)`;
 }

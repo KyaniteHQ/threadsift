@@ -21,7 +21,6 @@ import {
   vaultSettings,
 } from "../../../core/schema/vault-tables.ts";
 import { conflictsForgotten, everyNoteUnqueued } from "../../../core/vault-queue/vault-queue.ts";
-import { ITEM_NOTE_FORMAT } from "../../item-note/core/item-note.ts";
 import { VaultFailure, refusalReason } from "./vault-failure.ts";
 import { vaultGithub } from "./vault-github.ts";
 import { wholeLibraryStale } from "./vault-library.ts";
@@ -29,7 +28,7 @@ import { NEW_VAULT_CLAIM, vaultFolderIdleAt } from "./vault-state.ts";
 
 type VaultPorts = Pick<Ports, "db" | "secrets" | "vaultFolder">;
 
-type GithubVerifyInput = Readonly<Exclude<VaultVerifyInput, { mode: "folder" }>>;
+type GithubVerifyInput = Readonly<Extract<VaultVerifyInput, { mode: "github" }>>;
 
 async function readSaved(db: Database) {
   const [row] = await db.select().from(vaultSettings);
@@ -94,7 +93,7 @@ async function settingRow({ secrets, vaultFolder }: VaultPorts, input: Readonly<
   }
   if (secrets === null) return refused("secret-missing");
   return {
-    mode: "github" as const,
+    mode: input.mode,
     folder: null,
     repository: input.repository,
     branch: input.branch,
@@ -106,7 +105,7 @@ export async function saveVaultSettings(ports: VaultPorts, input: Readonly<Vault
   const { db } = ports;
   const target = await settingRow(ports, input);
   if ("kind" in target) return target;
-  const row = { ...target, id: 1, wikiPending: false, itemNoteFormat: ITEM_NOTE_FORMAT };
+  const row = { ...target, id: 1 };
   const changed = sql`exists (select 1 from ${vaultSettings} where not (${sameDestination(savedVault(target))}))`;
   const saved = await guardedBatch(db, folderIdle, [
     db.delete(mirrorFiles).where(changed),

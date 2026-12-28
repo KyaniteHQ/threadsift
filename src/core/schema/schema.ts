@@ -51,8 +51,6 @@ export { disagreementPins, pins } from "./pin-tables.ts";
 
 export {
   SUBJECT_TABLE,
-  declinedTagPairs,
-  declinedTopicPairs,
   hasSubject,
   highlightLostProposals,
   itemsDisagreeProposals,

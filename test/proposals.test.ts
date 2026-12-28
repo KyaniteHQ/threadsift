@@ -8,7 +8,7 @@ import { ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { mergesOf } from "./lost-highlight-fixtures.ts";
-import { seedDeclined, seedProposal } from "./proposal-seed.ts";
+import { seedProposal } from "./proposal-seed.ts";
 import type { SeedState } from "./proposal-seed.ts";
 import { proposeTopics } from "./topic-accept-fixtures.ts";
 
@@ -80,7 +80,6 @@ describe("the Proposals routes", () => {
   it("lists open rows newest first with live Item counts and none that are decided", async () => {
     seedMerge(instance, [id("ml"), id("machine learning")], "open", "Short form of the name.");
     seedMerge(instance, [id("llms"), id("llm")], "open", "Plural of the same word.");
-    seedDeclined(instance, "tag-merge", [id("llm"), id("ml")]);
     seedMerge(instance, [id("llms"), id("ml")], "rejected", "Not the same.");
 
     const page = await instance.read("GET", "/api/proposals", ProposalPageSchema);

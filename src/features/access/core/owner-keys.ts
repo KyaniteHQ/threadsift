@@ -222,18 +222,13 @@ function activationWrites(
   session: ReturnType<typeof prepareSession>,
 ) {
   if (flow === "setup") {
-    return [
-      db.insert(owner).values({ id: 1, keyDigest, createdAt: Date.now() }),
-      ...sessionWrites(db, session),
-    ];
+    return [db.insert(owner).values({ id: 1, keyDigest }), ...sessionWrites(db, session)];
   }
 
   return [
     db.update(owner).set({ keyDigest }).where(eq(owner.id, 1)),
     ...replaceSessionWrites(db, session),
-    ...(flow === "reset"
-      ? [db.insert(spentResetCodes).values({ digest: proofDigest, spentAt: Date.now() })]
-      : []),
+    ...(flow === "reset" ? [db.insert(spentResetCodes).values({ digest: proofDigest })] : []),
     ...(revokeTokens ? [revokeAllTokens(db)] : []),
   ];
 }

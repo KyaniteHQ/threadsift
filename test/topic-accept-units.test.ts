@@ -23,7 +23,7 @@ async function applyingProposal(instance: Instance) {
   const survivor = topicId(instance, "Survivor");
   instance.database
     .script(`update merge_runs set moved = 2, revision = 1 where proposal_id = ${String(proposal)};
-     insert into pins (kind, from_key, from_name, into_topic_id, created_at) values ('topic-merge', 'loser', 'Loser', ${String(survivor)}, 1);`);
+     insert into pins (kind, from_key, into_topic_id) values ('topic-merge', 'loser', ${String(survivor)});`);
 
   return { proposal, loser };
 }

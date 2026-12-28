@@ -18,7 +18,7 @@ export async function readImport(db: Database, name: string) {
 function cursorWrite(db: Database, write: Readonly<ImportWrite>) {
   const { name, cursor } = write;
   const now = Date.now();
-  const row = { name, cursor, createdAt: now, updatedAt: now };
+  const row = { name, cursor, updatedAt: now };
   const moved = { cursor, updatedAt: sql`max(${now}, ${imports.updatedAt} + 1)` };
 
   if (!("previousUpdatedAt" in write)) {

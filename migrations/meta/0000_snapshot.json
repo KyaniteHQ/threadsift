@@ -296,13 +296,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "integer",
@@ -389,124 +382,6 @@
         "database_identity_is_one_row": {
           "name": "database_identity_is_one_row",
           "value": "\"database_identity\".\"id\" = 1"
-        }
-      }
-    },
-    "declined_tag_pairs": {
-      "name": "declined_tag_pairs",
-      "columns": {
-        "low_id": {
-          "name": "low_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "high_id": {
-          "name": "high_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "declined_tag_pairs_high": {
-          "name": "declined_tag_pairs_high",
-          "columns": ["high_id"],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "declined_tag_pairs_low_id_tags_id_fk": {
-          "name": "declined_tag_pairs_low_id_tags_id_fk",
-          "tableFrom": "declined_tag_pairs",
-          "tableTo": "tags",
-          "columnsFrom": ["low_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "declined_tag_pairs_high_id_tags_id_fk": {
-          "name": "declined_tag_pairs_high_id_tags_id_fk",
-          "tableFrom": "declined_tag_pairs",
-          "tableTo": "tags",
-          "columnsFrom": ["high_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "declined_tag_pairs_low_id_high_id_pk": {
-          "columns": ["low_id", "high_id"],
-          "name": "declined_tag_pairs_low_id_high_id_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "declined_tag_pairs_order": {
-          "name": "declined_tag_pairs_order",
-          "value": "\"declined_tag_pairs\".\"low_id\" < \"declined_tag_pairs\".\"high_id\""
-        }
-      }
-    },
-    "declined_topic_pairs": {
-      "name": "declined_topic_pairs",
-      "columns": {
-        "low_id": {
-          "name": "low_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "high_id": {
-          "name": "high_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "declined_topic_pairs_high": {
-          "name": "declined_topic_pairs_high",
-          "columns": ["high_id"],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "declined_topic_pairs_low_id_topics_id_fk": {
-          "name": "declined_topic_pairs_low_id_topics_id_fk",
-          "tableFrom": "declined_topic_pairs",
-          "tableTo": "topics",
-          "columnsFrom": ["low_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "declined_topic_pairs_high_id_topics_id_fk": {
-          "name": "declined_topic_pairs_high_id_topics_id_fk",
-          "tableFrom": "declined_topic_pairs",
-          "tableTo": "topics",
-          "columnsFrom": ["high_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "declined_topic_pairs_low_id_high_id_pk": {
-          "columns": ["low_id", "high_id"],
-          "name": "declined_topic_pairs_low_id_high_id_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "declined_topic_pairs_order": {
-          "name": "declined_topic_pairs_order",
-          "value": "\"declined_topic_pairs\".\"low_id\" < \"declined_topic_pairs\".\"high_id\""
         }
       }
     },
@@ -1306,13 +1181,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "integer",
@@ -1639,13 +1507,6 @@
         "community": {
           "name": "community",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "article_words": {
-          "name": "article_words",
-          "type": "integer constraint items_article_words_check check (article_words is null or (kind = 'article' and typeof(article_words) = 'integer' and article_words > 0))",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -2710,13 +2571,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "integer",
@@ -2904,13 +2758,6 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
         }
       },
       "indexes": {},
@@ -3042,13 +2889,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "from_name": {
-          "name": "from_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "into_tag_id": {
           "name": "into_tag_id",
           "type": "integer",
@@ -3061,13 +2901,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
           "autoincrement": false
         }
       },
@@ -3148,13 +2981,6 @@
         "state": {
           "name": "state",
           "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -3845,13 +3671,6 @@
           "primaryKey": true,
           "notNull": true,
           "autoincrement": false
-        },
-        "spent_at": {
-          "name": "spent_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
         }
       },
       "indexes": {},
@@ -4403,13 +4222,6 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
-        },
-        "checked_at": {
-          "name": "checked_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
         }
       },
       "indexes": {},
@@ -4551,13 +4363,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
         }
       },
       "indexes": {},
@@ -4698,22 +4503,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": true
-        },
-        "wiki_pending": {
-          "name": "wiki_pending",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": true
-        },
-        "item_note_format": {
-          "name": "item_note_format",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
         }
       },
       "indexes": {},

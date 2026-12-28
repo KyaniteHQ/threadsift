@@ -3,15 +3,12 @@ import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
-import { REFUSALS, REFUSED_AS, guards, refusedAs } from "../schema/guard-tables.ts";
+import { REFUSALS, guards, refusedAs } from "../schema/guard-tables.ts";
 import type { Refusal } from "../schema/guard-tables.ts";
 import type { Database } from "./database.ts";
 
 function failedCheck(refusal: Refusal): RegExp {
-  return new RegExp(
-    `CHECK constraint failed: (?:guards_${refusal}|ok <> ${REFUSED_AS[refusal]})(?:: SQLITE_[^\\n]*)?$`,
-    "u",
-  );
+  return new RegExp(`CHECK constraint failed: guards_${refusal}(?:: SQLITE_[^\\n]*)?$`, "u");
 }
 
 const MATCHED_AT: Readonly<Record<Refusal, number>> = {
