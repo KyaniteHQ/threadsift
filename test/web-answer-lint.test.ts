@@ -148,6 +148,8 @@ const PROBES = {
       "async function send() { const response = await ask(); if (response.status === 412) return CHANGED; switch (response.status) { case 200: return parsed(response); default: return 'failed'; } }",
       "function valid(result: { ok: boolean }) { return result.ok; }",
       "function read(value) { const checked = check(value); if (!checked.ok) return 'bad'; return checked.value; }",
+      "async function send() { const response = await ask(); if (response.status >= 500) return 'unreachable'; if (!response.ok) return 'failed'; return parsed(response); }",
+      "async function send() { const response = await ask(); if (response.status >= 400 && response.status < 500) return 'bad-input'; if (response.status >= 300) return 'failed'; return parsed(response); }",
     ],
     invalid: [
       "async function send() { const response = await ask(); if (!response.ok) return { kind: 'rejected' }; return parsed(response); }",
@@ -164,6 +166,11 @@ const PROBES = {
       "async function send() { const response = await ask(); log(response.status); if (!response.ok) return 'failed'; return parsed(response); }",
       "async function send() { const got = await fetch(PLACE); return got.ok; }",
       "function send(got: Response) { return got.ok; }",
+      "async function send() { const response = await ask(); const refused = !(response.status >= 200 && response.status < 300); if (refused) return 'refused'; return 'deleted'; }",
+      "async function send() { const response = await ask(); if (response.status < 200 || response.status > 299) return 'failed'; return parsed(response); }",
+      "async function send() { const response = await ask(); if (response.status >= 400) return 'failed'; return parsed(response); }",
+      "async function send() { const response = await ask(); const status = response.status; if (status !== 200) return 'failed'; return parsed(response); }",
+      "const DONE = 204; async function send() { const reply = await ask(); return reply.response.status === DONE ? 'marked' : 'failed'; }",
 
       'import { revokeAllTokens, changeBudget } from "../data/access-api.ts"; async function press() { await changeBudget(1, 2); }',
       'import { saveRedditAccount } from "../data/reddit-account-api.ts"; async function press(value) { await saveRedditAccount(value); }',

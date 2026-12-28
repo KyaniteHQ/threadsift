@@ -1,5 +1,6 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
+import { z } from "zod";
 
 import { definitionOf } from "../shared/bindings.ts";
 import { valueOf } from "../shared/browser-names.ts";
@@ -21,6 +22,8 @@ import {
   requestOf,
   settledCall,
 } from "../shared/web-requests.ts";
+
+const OptionsSchema = z.object({ refusalsOnly: z.boolean().default(false) });
 
 const PARSES = /\b(?:parsedFrom|parsedBody|resultFrom|parsedOrNull|safeParse|parse)\(|\.json\(\)/u;
 
@@ -78,13 +81,51 @@ function names(node: Node, name: string): boolean {
   return [...nodesIn(node)].some((each) => each.type === "Identifier" && each.name === name);
 }
 
-function isSuccess(value: Node): boolean {
-  return (
-    value.type === "Literal" &&
-    typeof value.value === "number" &&
-    value.value >= 200 &&
-    value.value < 300
-  );
+const FIRST_SUCCESS = 200;
+
+const PAST_SUCCESS = new Set([300, 400]);
+
+const ORDERED: ReadonlyMap<string, Readonly<{ atOrAbove: boolean; shift: number }>> = new Map([
+  [">=", { atOrAbove: true, shift: 0 }],
+  [">", { atOrAbove: true, shift: 1 }],
+  ["<", { atOrAbove: false, shift: 0 }],
+  ["<=", { atOrAbove: false, shift: 1 }],
+]);
+
+function isSuccess(context: Context, node: Node): boolean {
+  const given = numberOf(context, node);
+
+  return given !== null && given >= FIRST_SUCCESS && given < 300;
+}
+
+type Comparison = Extract<Node, { type: "BinaryExpression" }>;
+
+function numberOf(context: Context, node: Node): number | null {
+  const value = node.type === "Identifier" ? valueOf(context, node) : node;
+
+  return value.type === "Literal" && typeof value.value === "number" ? value.value : null;
+}
+
+function splits(context: Context, { operator, right }: Comparison): "success" | "refusal" | null {
+  const given = numberOf(context, right);
+
+  if (given === null) return null;
+
+  const order = ORDERED.get(operator);
+
+  if (order === undefined) {
+    if (given < FIRST_SUCCESS || given >= 300) return null;
+
+    return operator === "===" || operator === "==" ? "success" : "refusal";
+  }
+
+  const edge = given + order.shift;
+
+  if (edge === FIRST_SUCCESS) return order.atOrAbove ? "success" : "refusal";
+
+  if (!PAST_SUCCESS.has(edge)) return null;
+
+  return order.atOrAbove ? "refusal" : "success";
 }
 
 const ANSWER_NAME = /response|reply|answer/iu;
@@ -124,7 +165,19 @@ function isResponse(context: Context, object: Node): boolean {
   return namesAnswer(object) || (root.type === "Identifier" && comesFromRequest(context, root));
 }
 
-function askedOf(context: Context, node: Node, member: "ok" | "status"): string | null {
+function isName(node: Node): boolean {
+  const { parent } = node;
+
+  return (
+    (parent?.type === "MemberExpression" && parent.property === node && !parent.computed) ||
+    (parent?.type === "Property" && parent.key === node && !parent.shorthand) ||
+    (parent?.type === "VariableDeclarator" && parent.id === node)
+  );
+}
+
+function askedOf(context: Context, given: Node, member: "ok" | "status"): string | null {
+  const node = given.type === "Identifier" && !isName(given) ? valueOf(context, given) : given;
+
   if (node.type !== "MemberExpression" || memberName(node) !== member) return null;
 
   let { object } = node;
@@ -151,10 +204,7 @@ function testedResponse(context: Context, test: Node, refused: boolean): string 
 
   if (given.type !== "BinaryExpression") return refused ? null : askedOf(context, given, "ok");
 
-  const equals = given.operator === "===" || given.operator === "==";
-  const differs = given.operator === "!==" || given.operator === "!=";
-
-  return (refused ? differs : equals) && isSuccess(given.right)
+  return splits(context, given) === (refused ? "refusal" : "success")
     ? askedOf(context, given.left, "status")
     : null;
 }
@@ -211,6 +261,14 @@ function isWithin(node: Node, outer: Node): boolean {
   return node.range[0] >= outer.range[0] && node.range[1] <= outer.range[1];
 }
 
+function isAliased(node: Node): boolean {
+  return (
+    node.type === "MemberExpression" &&
+    node.parent.type === "VariableDeclarator" &&
+    node.parent.id.type === "Identifier"
+  );
+}
+
 function toldApart(
   context: Context,
   at: Node,
@@ -224,7 +282,8 @@ function toldApart(
     [...nodesIn(owner)].some(
       (node) =>
         askedOf(context, node, "status") === response &&
-        !(node.parent?.type === "BinaryExpression" && isSuccess(node.parent.right)) &&
+        !isAliased(node) &&
+        !(node.parent?.type === "BinaryExpression" && splits(context, node.parent) !== null) &&
         !answered.some((each) => isWithin(node, each)) &&
         decides(node),
     )
@@ -290,7 +349,7 @@ function collapsedAfter(context: Context, branch: ESTree.IfStatement): Node | nu
 function collapsedCase(context: Context, choice: ESTree.SwitchStatement) {
   const { discriminant, cases } = choice;
   const response = askedOf(context, discriminant, "status");
-  const tellsApart = cases.some(({ test }) => test !== null && !isSuccess(test));
+  const tellsApart = cases.some(({ test }) => test !== null && !isSuccess(context, test));
   const otherwise = cases.find(({ test }) => test === null)?.consequent.at(-1) ?? null;
   const result = endingOf(otherwise);
 
@@ -319,12 +378,21 @@ export const wholeAnswerRule = defineRule({
       refusal:
         "This gives the same result for every refusal and does not look at the response, so the person cannot tell a wrong input from a server that is down. Choose the result from response.status or from the code in the body.",
     },
-    schema: [],
+    schema: [
+      {
+        type: "object",
+        properties: { refusalsOnly: { type: "boolean" } },
+        additionalProperties: false,
+      },
+    ],
   },
   createOnce(context) {
     return {
       ExpressionStatement(statement) {
-        if (dropsBody(context, statement)) {
+        if (
+          !OptionsSchema.parse(context.options[0] ?? {}).refusalsOnly &&
+          dropsBody(context, statement)
+        ) {
           context.report({ node: statement, messageId: "discarded" });
         }
       },

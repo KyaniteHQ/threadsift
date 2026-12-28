@@ -260,6 +260,10 @@ export default defineConfig({
       files: ["web/src/paste/PasteCard.tsx", "web/src/reader/Tags.tsx"],
       rules: { "jsx-a11y/prefer-tag-over-role": "off" },
     },
+    {
+      files: ["src/**", "extension/**"],
+      rules: { "threadsift/whole-answer": ["error", { refusalsOnly: true }] },
+    },
     { files: ["*.config.ts", "tools/**"], env: { node: true } },
     {
       files: ["src/**", "web/**", "extension/**", "tools/**"],
