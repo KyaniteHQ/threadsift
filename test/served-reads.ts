@@ -4,10 +4,15 @@ import type { Client } from "@modelcontextprotocol/client";
 import { z } from "zod";
 
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
+import { proposeDisagreement } from "./disagreement-fixtures.ts";
+import { acceptStatus } from "./disagreement-pin-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import type { Answer, Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
+import { keepPassage, repaste, textHolding } from "./lost-highlight-fixtures.ts";
 import { connectBoth, createAgentToken } from "./mcp-client.ts";
+import { storePage } from "./overview-gap-fixtures.ts";
+import { seedProposal } from "./proposal-seed.ts";
 
 const ParameterSchema = z.object({
   in: z.string(),
@@ -25,7 +30,7 @@ const DocumentSchema = z.looseObject({
 });
 
 const ToolInputSchema = z.looseObject({
-  properties: z.record(z.string(), z.looseObject({ type: z.unknown().optional() })).default({}),
+  properties: z.record(z.string(), ParameterSchema.shape.schema).default({}),
   required: z.array(z.string()).default([]),
 });
 
@@ -44,8 +49,43 @@ const SEEDED: Readonly<Record<string, string>> = {
 
 export interface ServedRead {
   readonly name: string;
-  readonly path: string | null;
   readonly answer: () => Promise<Answer>;
+}
+
+const PASSAGE = "a passage that the next paste drops";
+
+async function seededWiki(instance: Instance, words: string): Promise<void> {
+  await paste(instance, "third", { title: "Third", topic: "Databases" });
+  await paste(instance, "second", {
+    title: `${words} second`,
+    topic: "Databases",
+    summary: `${words} second summary`,
+  });
+
+  for (const pinned of [
+    [1, 2],
+    [3, 4],
+  ] as const) {
+    const [status] = await acceptStatus(instance, proposeDisagreement(instance, pinned));
+
+    assert.equal(status, 200, `Items ${pinned.join(" and ")} are pinned`);
+  }
+
+  instance.database.exec(
+    "insert into related_items (item_id, related_id, position, reason) values (1, 4, 0, 'The same copy.')",
+  );
+  proposeDisagreement(instance, [1, 3]);
+  proposeDisagreement(instance, [2, 4]);
+  storePage(instance, "Databases", { builtFrom: "all", overview: "A copy can tear. [1][4]" });
+
+  const lost = await paste(instance, "lost", {
+    title: `${words} lost`,
+    postText: textHolding(PASSAGE),
+  });
+  const highlightId = await keepPassage(instance, lost, PASSAGE);
+
+  await repaste(instance, "lost", textHolding("something else"), `${words} lost`);
+  seedProposal(instance, "highlight-lost", { highlightId });
 }
 
 export async function seededLibrary(instance: Instance, words: string): Promise<void> {
@@ -92,6 +132,7 @@ export async function seededLibrary(instance: Instance, words: string): Promise<
   const noted = await instance.send("PUT", "/api/items/1/note", { body: "Kept.", revision: 0 });
 
   assert.equal(noted.status, 200, noted.body);
+  await seededWiki(instance, words);
 }
 
 function valuesOf(
@@ -127,7 +168,6 @@ async function routeReads(instance: Instance, words: string): Promise<ReadonlyAr
 
     return [filled, ...asked].map((url) => ({
       name: `GET ${url}`,
-      path,
       answer: () => instance.send("GET", url, null, library),
     }));
   });
@@ -140,28 +180,27 @@ async function toolReads(client: Client, words: string): Promise<ReadonlyArray<S
     if (annotations?.readOnlyHint !== true) return [];
 
     const { properties, required } = ToolInputSchema.parse(inputSchema);
-    const valueOf = (property: string) => {
-      if (property === "q") return words;
-      if (properties[property]?.type === "integer") return 1;
+    const valuesFor = (property: string) => {
+      const values = valuesOf(property, properties[property] ?? {}, words);
 
-      return SEEDED[property] ?? "a";
+      return properties[property]?.type === "integer" ? values.map(Number) : values;
     };
-    const needed = Object.fromEntries(required.map((each) => [each, valueOf(each)]));
-    const optional = Object.keys(properties).filter(
-      (each) => !required.includes(each) && each !== "cursor",
-    );
-
-    const widened = optional.map((each) =>
-      Object.fromEntries([...Object.entries(needed), [each, valueOf(each)]]),
-    );
+    const needed = Object.fromEntries(required.map((each) => [each, valuesFor(each)[0]]));
+    const widened = Object.keys(properties)
+      .filter((each) => !required.includes(each) && each !== "cursor")
+      .flatMap((each) =>
+        valuesFor(each).map((value) =>
+          Object.fromEntries([...Object.entries(needed), [each, value]]),
+        ),
+      );
 
     return [needed, ...widened].map((given) => ({
       name: `MCP ${name} ${JSON.stringify(given)}`,
-      path: null,
-      answer: async () => ({
-        status: 200,
-        body: JSON.stringify(await client.callTool({ name, arguments: given })),
-      }),
+      answer: async () => {
+        const result = await client.callTool({ name, arguments: given });
+
+        return { status: result.isError === true ? 400 : 200, body: JSON.stringify(result) };
+      },
     }));
   });
 }

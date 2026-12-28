@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 
-import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, it } from "vitest";
+import { z } from "zod";
 
-import { digests } from "../src/core/schema/schema.ts";
+import { ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
 import { searchRebuiltAfter } from "../src/features/item/core/search-rebuilt-after.ts";
 import { countedCalls } from "./database-calls.ts";
 import { Instance } from "./instance.ts";
@@ -24,17 +24,46 @@ const READ_IN_PARTS = [
   "GET /api/settings/x-api",
 ];
 
-const UNANSWERED = [
-  "/api/imports/x-bookmarks-marker",
-  "/api/imports/{name}",
-  "/api/export/{id}/download",
-  "/api/proposals/{id}",
-  "/api/files/items/{id}/{name}",
-  "/api/settings/ai/openrouter/callback",
-  "/api/ai-tasks/{id}",
-];
+const REFUSED = {
+  "GET /api/imports/x-bookmarks-marker": 404,
+  "GET /api/imports/x": 404,
+  "GET /api/export/1/download": 404,
+  "GET /api/files/items/1/x": 404,
+  "GET /api/settings/ai/openrouter/callback": 303,
+  "GET /api/ai-tasks/1": 403,
+};
 
 const HISTORY = ["GET /api/log"];
+
+const SHOWN_CURRENT = [
+  "GET /api/items",
+  "GET /api/items/1",
+  "GET /api/shelf",
+  "GET /api/highlights",
+  "GET /api/proposals",
+  "GET /api/topics/databases",
+  `MCP search {"q":"${WORDS}"}`,
+  'MCP read {"id":1}',
+];
+
+const TopicSchema = z.object({
+  overview: z.object({ cited: z.array(z.object({ id: z.number() })) }),
+  disagreements: z.array(z.unknown()),
+});
+
+async function wikiShown(instance: Instance) {
+  const topic = await instance.read("GET", "/api/topics/databases", TopicSchema);
+  const { proposals } = await instance.read("GET", "/api/proposals", ProposalPageSchema);
+
+  const { related } = await instance.detail(1);
+
+  return {
+    related: related.map(({ title }) => title),
+    cited: topic.overview.cited.map(({ id }) => id),
+    disagreements: topic.disagreements.length,
+    proposals: proposals.map(({ kind }) => kind).toSorted(),
+  };
+}
 
 describe("every GET route of the served document and every read-only tool", () => {
   let instance: Instance;
@@ -51,8 +80,7 @@ describe("every GET route of the served document and every read-only tool", () =
 
   it("reads with the session and one batch", async () => {
     const inParts: Array<string> = [];
-    const unanswered = new Set<string>();
-    const answered = new Set<string>();
+    const refused: Array<readonly [string, number]> = [];
 
     for (const read of reads) {
       using counted = await countedCalls(instance);
@@ -61,24 +89,25 @@ describe("every GET route of the served document and every read-only tool", () =
 
       assert.ok(made > 0, `${read.name}: its calls are counted`);
       if (made > SESSION_AND_ONE_BATCH) inParts.push(read.name);
-      if (read.path !== null) (status === 200 ? answered : unanswered).add(read.path);
+      if (status !== 200) refused.push([read.name, status]);
     }
 
+    assert.deepEqual(Object.fromEntries(refused), REFUSED);
     assert.deepEqual(inParts, READ_IN_PARTS);
-    assert.deepEqual(
-      [...unanswered].filter((path) => !answered.has(path)),
-      UNANSWERED,
-    );
   });
 
   it("shows no Digest that is ahead of its Item", async () => {
     const misses = await servedReads(instance, ABSENT);
     const showing = async () => {
       const shown: Array<string> = [];
+      const refused: Array<readonly [string, number]> = [];
 
       for (const [at, read] of reads.entries()) {
-        const [{ body }, miss] = await Promise.all([read.answer(), misses[at]?.answer()]);
+        const [{ status, body }, miss] = await Promise.all([read.answer(), misses[at]?.answer()]);
         const searched = read.name.includes(WORDS);
+
+        if (status !== 200) refused.push([read.name, status]);
+        assert.equal(miss?.status, status, read.name);
 
         if (
           body.includes(`${WORDS} `) ||
@@ -88,19 +117,28 @@ describe("every GET route of the served document and every read-only tool", () =
         }
       }
 
+      assert.deepEqual(Object.fromEntries(refused), REFUSED);
+
       return shown;
     };
 
     const current = await showing();
 
-    for (const name of ["GET /api/items/1", "GET /api/items", "GET /api/highlights"]) {
-      assert.ok(current.includes(name), `${name} shows a current Digest`);
-    }
+    assert.deepEqual(
+      SHOWN_CURRENT.filter((name) => !current.includes(name)),
+      [],
+    );
+    assert.deepEqual(await wikiShown(instance), {
+      related: [`${WORDS} second`],
+      cited: [1, 4],
+      disagreements: 2,
+      proposals: ["highlight-lost", "items-disagree", "items-disagree"],
+    });
 
-    await instance.core.db
-      .update(digests)
-      .set({ generation: sql`${digests.generation} + 1` })
-      .where(eq(digests.itemId, 1));
+    instance.database.exec(
+      "update digests set generation = generation + 1 where item_id in (select item_id from digests where title like ?)",
+      `${WORDS} %`,
+    );
 
     const rebuilt = await searchRebuiltAfter(instance.core, 0);
     const [first, ...rest] = rebuilt?.writes ?? [];
@@ -109,5 +147,12 @@ describe("every GET route of the served document and every read-only tool", () =
     await instance.core.db.batch([first, ...rest]);
 
     assert.deepEqual(await showing(), HISTORY);
+    assert.deepEqual(await wikiShown(instance), {
+      related: ["A page"],
+      cited: [],
+      disagreements: 0,
+      proposals: ["highlight-lost"],
+    });
+    assert.match((await instance.detail(1)).postText ?? "", /live database/u);
   });
 });
