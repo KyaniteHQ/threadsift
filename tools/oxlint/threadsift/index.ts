@@ -37,6 +37,7 @@ import { listMarkupRule } from "./rules/list-markup.ts";
 import { listedFileDeletesRule } from "./rules/listed-file-deletes.ts";
 import { liveRegionRule } from "./rules/live-region.ts";
 import { lockedWhileSendingRule } from "./rules/locked-while-sending.ts";
+import { loopbackServerRule } from "./rules/loopback-server.ts";
 import { modalAwareKeysRule } from "./rules/modal-aware-keys.ts";
 import { moduleSuspenseRule } from "./rules/module-suspense.ts";
 import { namedFieldRule } from "./rules/named-field.ts";
@@ -51,6 +52,7 @@ import { noHoverTitleRule } from "./rules/no-hover-title.ts";
 import { noItemInsertRule } from "./rules/no-item-insert.ts";
 import { noLaggingStateRefRule } from "./rules/no-lagging-state-ref.ts";
 import { noModuleStateRule } from "./rules/no-module-state.ts";
+import { noOverlappingIntervalRule } from "./rules/no-overlapping-interval.ts";
 import { noRestrictedImportTypesRule } from "./rules/no-restricted-import-types.ts";
 import { noRoutePatternRule } from "./rules/no-route-pattern.ts";
 import { noServerValueImportRule } from "./rules/no-server-value-import.ts";
@@ -84,6 +86,10 @@ import { testProofRule } from "./rules/test-proof.ts";
 import { testWaitRule } from "./rules/test-wait.ts";
 import { ticketedStateRule } from "./rules/ticketed-state.ts";
 import { toldStorageRule } from "./rules/told-storage.ts";
+import { toolAnswerTextRule } from "./rules/tool-answer-text.ts";
+import { toolCleanupRule } from "./rules/tool-cleanup.ts";
+import { toolDeadlinesRule } from "./rules/tool-deadlines.ts";
+import { toolResultsRule } from "./rules/tool-results.ts";
 import { traversalMarksItselfRule } from "./rules/traversal-marks-itself.ts";
 import { typedJsonExtractRule } from "./rules/typed-json-extract.ts";
 import { wholeAnswerRule } from "./rules/whole-answer.ts";
@@ -129,6 +135,7 @@ export default eslintCompatPlugin({
     "listed-file-deletes": listedFileDeletesRule,
     "live-region": liveRegionRule,
     "locked-while-sending": lockedWhileSendingRule,
+    "loopback-server": loopbackServerRule,
     "modal-aware-keys": modalAwareKeysRule,
     "module-suspense": moduleSuspenseRule,
     "named-field": namedFieldRule,
@@ -143,6 +150,7 @@ export default eslintCompatPlugin({
     "no-item-insert": noItemInsertRule,
     "no-lagging-state-ref": noLaggingStateRefRule,
     "no-module-state": noModuleStateRule,
+    "no-overlapping-interval": noOverlappingIntervalRule,
     "no-restricted-import-types": noRestrictedImportTypesRule,
     "no-route-pattern": noRoutePatternRule,
     "no-server-value-import": noServerValueImportRule,
@@ -176,6 +184,10 @@ export default eslintCompatPlugin({
     "test-wait": testWaitRule,
     "ticketed-state": ticketedStateRule,
     "told-storage": toldStorageRule,
+    "tool-answer-text": toolAnswerTextRule,
+    "tool-cleanup": toolCleanupRule,
+    "tool-deadlines": toolDeadlinesRule,
+    "tool-results": toolResultsRule,
     "traversal-marks-itself": traversalMarksItselfRule,
     "typed-json-extract": typedJsonExtractRule,
     "whole-answer": wholeAnswerRule,

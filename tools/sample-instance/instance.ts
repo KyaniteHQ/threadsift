@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import { DATABASE_HEADER } from "../../src/core/contract/access-contract.ts";
 import { OwnerKeyResponseSchema } from "../../src/core/contract/access-wire.ts";
-import { freePort } from "./loopback.ts";
+import { answerJson } from "../answer-json.ts";
 import type { Resources } from "./resources.ts";
 
 const SESSION_WAIT_MS = 30_000;
@@ -22,6 +22,8 @@ const SESSION_POLL_MS = 250;
 const STDERR_TAIL = 1500;
 
 const DATA_FOLDER = "data";
+
+const LISTENING = /"event":"http-listening".*"port":(?<port>\d+)[,}]/u;
 
 const SessionSchema = z.object({ state: z.string() });
 
@@ -47,6 +49,7 @@ export interface Instance {
 }
 
 interface Server {
+  readonly port: () => string | null;
   readonly exited: () => string | null;
   readonly stop: () => Promise<void>;
 }
@@ -63,14 +66,19 @@ async function answers(base: string, deadline: number): Promise<boolean> {
   }
 }
 
-async function waitForSession(base: string, server: Server, deadline: number): Promise<void> {
+async function answeringBase(server: Server, deadline: number): Promise<string> {
   const gone = server.exited();
 
   if (gone !== null) throw new Error(`The Instance exited before it answered. ${gone}`);
-  if (await answers(base, deadline)) return;
+
+  const port = server.port();
+  const base = `http://127.0.0.1:${port ?? ""}`;
+
+  if (port !== null && (await answers(base, deadline))) return base;
   if (Date.now() > deadline) throw new Error("The Instance did not answer /api/session in time.");
   await delay(SESSION_POLL_MS);
-  await waitForSession(base, server, deadline);
+
+  return answeringBase(server, deadline);
 }
 
 function withoutSetupCode(text: string): string {
@@ -83,21 +91,20 @@ function withoutSetupCode(text: string): string {
 function serverEnv(where: {
   readonly home: string;
   readonly dataDir: string;
-  readonly port: number;
   readonly code: string;
 }) {
   return {
     PATH: dirname(process.execPath),
     HOME: where.home,
     HOST: "127.0.0.1",
-    PORT: String(where.port),
+    PORT: "0",
     DATA_DIR: where.dataDir,
     SETUP_CODE: where.code,
     THREADSIFT_SECRET_KEY: randomBytes(32).toString("hex"),
   };
 }
 
-function spawnServer(root: string, scratch: string, port: number, code: string): Server {
+function spawnServer(root: string, scratch: string, code: string): Server {
   const dataDir = join(scratch, DATA_FOLDER);
   const home = join(scratch, "home");
 
@@ -107,29 +114,38 @@ function spawnServer(root: string, scratch: string, port: number, code: string):
   const child = spawn(process.execPath, ["src/targets/node/index.ts"], {
     cwd: root,
     stdio: ["ignore", "ignore", "pipe"],
-    env: serverEnv({ home, dataDir, port, code }),
+    env: serverEnv({ home, dataDir, code }),
   });
 
   let stderr = "";
+  let port: string | null = null;
+  let failure: string | null = null;
 
   child.stderr.setEncoding("utf8");
   child.stderr.on("data", (chunk: string) => {
     stderr = (stderr + chunk).slice(-STDERR_TAIL);
+    port ??= LISTENING.exec(stderr)?.groups?.["port"] ?? null;
   });
 
   const done = new Promise<void>((resolve) => {
     child.once("exit", () => {
       resolve();
     });
+    child.once("error", ({ message }) => {
+      failure = message;
+      resolve();
+    });
   });
 
   return {
+    port: () => port,
     exited: () =>
-      child.exitCode === null && child.signalCode === null
+      failure ??
+      (child.exitCode === null && child.signalCode === null
         ? null
-        : `Exit ${String(child.exitCode ?? child.signalCode)}. ${withoutSetupCode(stderr)}`,
+        : `Exit ${String(child.exitCode ?? child.signalCode)}. ${withoutSetupCode(stderr)}`),
     stop: async () => {
-      if (child.exitCode !== null || child.signalCode !== null) return;
+      if (failure !== null || child.exitCode !== null || child.signalCode !== null) return;
 
       child.kill("SIGTERM");
 
@@ -156,7 +172,7 @@ async function signIn(base: string, code: string): Promise<Pick<Instance, "cooki
 
   if (setup.status !== 200) throw new Error(`Setup answered ${String(setup.status)}.`);
 
-  const { ownerKey } = OwnerKeyResponseSchema.parse(await setup.json());
+  const { ownerKey } = await answerJson("POST /api/setup", setup, OwnerKeyResponseSchema);
   const activated = await fetch(`${base}/api/owner-key/activate`, {
     method: "POST",
     headers: { "content-type": "application/json", origin: base },
@@ -192,7 +208,7 @@ async function call(
 
   if (!response.ok) throw new Error(`${method} ${path} answered ${String(response.status)}.`);
 
-  return response.status === 204 ? null : AnswerSchema.parse(await response.json());
+  return response.status === 204 ? null : answerJson(`${method} ${path}`, response, AnswerSchema);
 }
 
 export interface NewInstance {
@@ -206,15 +222,11 @@ export async function startNewInstance(
   held: Resources,
 ): Promise<NewInstance> {
   const code = randomBytes(16).toString("hex");
-  const port = await freePort();
-  const base = `http://127.0.0.1:${String(port)}`;
-  const server = held.own(spawnServer(root, scratch, port, code), "Instance", (running) =>
+  const server = held.own(spawnServer(root, scratch, code), "Instance", (running) =>
     running.stop(),
   );
 
-  await waitForSession(base, server, Date.now() + SESSION_WAIT_MS);
-
-  return { base, code };
+  return { base: await answeringBase(server, Date.now() + SESSION_WAIT_MS), code };
 }
 
 export async function startInstance(

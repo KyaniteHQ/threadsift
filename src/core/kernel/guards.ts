@@ -49,6 +49,10 @@ export function insertGuard(
   );
 }
 
+export function evenIfOvertaken<Value>(value: Value): Value {
+  return value;
+}
+
 export function guardsCleared(db: Database) {
   return db.delete(guards);
 }

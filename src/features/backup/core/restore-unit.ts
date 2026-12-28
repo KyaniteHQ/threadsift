@@ -61,7 +61,7 @@ export function unitFence(
 
     if (deadline.passed()) throw refused("The unit reached its deadline", step);
 
-    seenAt = sentAt;
+    seenAt = Math.max(seenAt, sentAt);
   };
 }
 

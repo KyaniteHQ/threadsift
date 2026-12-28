@@ -8,6 +8,7 @@ import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { writeWakingFetches } from "../../../core/jobs/job-waiting.ts";
 import { rowById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import { retryAfterMs } from "../../../core/kernel/retry-after.ts";
 import { ACCOUNT_ROW, redditAccount } from "../../../core/schema/reddit-account-tables.ts";
 import type { AccountRow } from "../../../core/schema/reddit-account-tables.ts";
@@ -123,10 +124,12 @@ export async function connectAccount(
 
   await writeWakingFetches(ports, REDDIT_WAIT, {
     writes: [
-      ports.db
-        .insert(redditAccount)
-        .values({ id: ACCOUNT_ROW, ...fresh })
-        .onConflictDoUpdate({ target: redditAccount.id, set: fresh }),
+      evenIfOvertaken(
+        ports.db
+          .insert(redditAccount)
+          .values({ id: ACCOUNT_ROW, ...fresh })
+          .onConflictDoUpdate({ target: redditAccount.id, set: fresh }),
+      ),
     ],
     when: accountIdle(now),
     now,
@@ -183,7 +186,9 @@ export async function expireAccount(
 
 export async function disconnectAccount(ports: Readonly<WakePorts>, now: number): Promise<void> {
   await writeWakingFetches(ports, REDDIT_WAIT, {
-    writes: [ports.db.delete(redditAccount).where(eq(redditAccount.id, ACCOUNT_ROW))],
+    writes: [
+      evenIfOvertaken(ports.db.delete(redditAccount).where(eq(redditAccount.id, ACCOUNT_ROW))),
+    ],
     now,
   });
 }

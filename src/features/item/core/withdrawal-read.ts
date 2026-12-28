@@ -111,7 +111,11 @@ export async function replyWithdrawalRead(db: Database, itemId: number) {
       ...stateReads(db, itemId),
       ...markedCommentReads(db, itemId),
       db
-        .select({ id: threadComments.id, body: threadComments.body, kept: threadComments.kept })
+        .selectDistinct({
+          id: threadComments.id,
+          body: threadComments.body,
+          kept: threadComments.kept,
+        })
         .from(threadComments)
         .where(xRepliesOf(itemId))
         .orderBy(threadComments.position),

@@ -18,6 +18,7 @@ import { holding } from "../../../core/jobs/job-rows.ts";
 import { wokenJob, wokenWaits } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
+import { holdsNoRestore } from "../../../core/library-hold/restore-hold.ts";
 import { aiTasks } from "../../../core/schema/schema.ts";
 import type { JobClaim } from "../../../core/schema/schema.ts";
 import { TIMED_OUT, isRunning, resendRequested } from "./ai-task-progress.ts";
@@ -108,7 +109,7 @@ export async function countedRefusal(
   now: number,
 ) {
   const [counted] = await db.batch([
-    answerRefusedForResend(db, task.id, live, now),
+    answerRefusedForResend(db, task.id, sql`${live} and ${holdsNoRestore(db)}`, now),
     wokenJob(db, task.jobId, now, resendRequested(task.id, now)),
   ]);
 

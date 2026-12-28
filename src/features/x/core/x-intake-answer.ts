@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm";
+
 import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import { spellingOf } from "../../../core/contract/link-place.ts";
 import { statusIdOf } from "../../../core/contract/links.ts";
@@ -8,6 +10,7 @@ import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { enqueueItemJobs, enqueueQuietly } from "../../../core/jobs/job-rows.ts";
 import { logFailure, report } from "../../../core/kernel/failure-log.ts";
 import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
+import { holdsNoRestore } from "../../../core/library-hold/restore-hold.ts";
 import { acceptsAnswer } from "../../ai/core/ai-task-progress.ts";
 import {
   intakeItem,
@@ -103,7 +106,9 @@ export async function acceptIntake(
   if (!(await guardHolds(ports.db, intakeLive(intake)))) return refused(ports, intake);
 
   if ("unavailable" in answer) {
-    return (await guardedBatch(ports.db, intakeLive(intake), unavailableIntake(ports.db, intake)))
+    const live = sql`${intakeLive(intake)} and ${holdsNoRestore(ports.db)}`;
+
+    return (await guardedBatch(ports.db, live, unavailableIntake(ports.db, intake)))
       ? { kind: "accepted" }
       : refused(ports, intake);
   }

@@ -5,7 +5,7 @@ import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
 import { enqueueRows, openItemJobs } from "../../../core/jobs/job-rows.ts";
 import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { answeringRefusal, insertGuard } from "../../../core/kernel/guards.ts";
+import { evenIfOvertaken, answeringRefusal, insertGuard } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { commit, sequence, written } from "../../../core/library-hold/change.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
@@ -89,7 +89,7 @@ export function saveRun(
   const held = run.flatMap((each) => (each.kind === "held" ? [each.normalizedUrl] : []));
   const unchanged = and(
     holdsNoItems(db, added),
-    held.length === 0 ? undefined : holdsEveryItem(db, held),
+    held.length === 0 ? evenIfOvertaken(sql`1`) : holdsEveryItem(db, held),
   );
 
   return answeringRefusal(
@@ -115,7 +115,7 @@ export async function savePaged(
       ? holdsNoContent(normalizedUrl)
       : link.source === "reddit"
         ? hasNoThread(normalizedUrl)
-        : undefined;
+        : evenIfOvertaken(sql`1`);
   const shortLink = insertGuard(db, holdsShortAddress(db, normalizedUrl), "outcome");
   const saving = sequence({
     page: queuedPage(db, paste, link, JSON.stringify(page)),

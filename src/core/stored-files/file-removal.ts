@@ -4,6 +4,7 @@ import { FILE_LIST_LIMIT } from "../contract/file-keys.ts";
 import type { Database } from "../kernel/database.ts";
 import { bestEffort } from "../kernel/failure-log.ts";
 import type { FileStore } from "../kernel/file-store.ts";
+import { evenIfOvertaken } from "../kernel/guards.ts";
 import {
   abandonedObjects,
   objectsOfRun,
@@ -59,7 +60,7 @@ export async function removeAbandonedObjects(
 
   if (page.rows.length > 0) {
     await deleteObjects(files, page.rows);
-    await retireObjects(db, page.rows);
+    await evenIfOvertaken(retireObjects(db, page.rows));
   }
 
   return { kind: "removed", cursor: page.cursor };

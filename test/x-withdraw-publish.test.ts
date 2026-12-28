@@ -168,7 +168,7 @@ it("does not look again for a left-out quoted post that was removed between the 
 const readsWith = (start: string) => (queries: Queries) =>
   queries.some((query) => is(query, SQLiteSelectBase) && query.toSQL().sql.includes(start));
 
-const REPLIES_READ = readsWith('select "id", "body", "kept" from "thread_comments"');
+const REPLIES_READ = readsWith('select distinct "id", "body", "kept" from "thread_comments"');
 
 const PASSAGES_READ = readsWith('"digests"."generation" < "items"."generation"');
 

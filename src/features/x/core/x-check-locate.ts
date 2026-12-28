@@ -73,7 +73,7 @@ export interface Stored {
 
 function replies(db: Database, json: string) {
   return db
-    .select({ itemId: threadComments.itemId, id: threadComments.id })
+    .selectDistinct({ itemId: threadComments.itemId, id: threadComments.id })
     .from(threadComments)
     .where(
       and(

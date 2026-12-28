@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../kernel/database.ts";
+import { evenIfOvertaken } from "../kernel/guards.ts";
 import { xVerifications } from "../schema/schema.ts";
 import type { Verification } from "./x-verification-read.ts";
 
@@ -34,7 +35,10 @@ export function verificationAdvanced(
 ) {
   return db
     .update(xVerifications)
-    .set({ judged, thread: JSON.stringify(thread) })
+    .set({
+      judged: evenIfOvertaken(judged),
+      thread: evenIfOvertaken(JSON.stringify(thread)),
+    })
     .where(and(eq(xVerifications.itemId, itemId), eq(xVerifications.revision, revision)));
 }
 

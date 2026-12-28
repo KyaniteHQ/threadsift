@@ -8,7 +8,7 @@ import type { JobPorts, JobWrites } from "../../../core/jobs/job-outcome.ts";
 import { enqueueQuietly } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import { guardedBatch } from "../../../core/kernel/guards.ts";
+import { evenIfOvertaken, guardedBatch } from "../../../core/kernel/guards.ts";
 import { acceptsAnswer, awaitsAnswer } from "./ai-task-progress.ts";
 import type { BotResult } from "./bot-task-answering.ts";
 import { botKindOf } from "./bot-task-kinds.ts";
@@ -84,7 +84,9 @@ export async function acceptBotAnswer(
   const now = Date.now();
   const intake = intakeOf(ports.db, task, { tasks, answer, now });
 
-  if (intake.kind === "invalid" && task.jobId === null) await answerRefused(ports.db, task.id);
+  if (intake.kind === "invalid" && task.jobId === null) {
+    await evenIfOvertaken(answerRefused(ports.db, task.id));
+  }
 
   if (intake.kind !== "write") return intake;
 

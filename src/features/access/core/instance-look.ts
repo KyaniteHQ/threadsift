@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 
 import { storedLook } from "../../../core/contract/look-contract.ts";
 import type { LookValues } from "../../../core/contract/look-contract.ts";
+import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { instanceLook } from "../../../core/schema/schema.ts";
 
@@ -22,5 +23,10 @@ export async function writeLook(
   const insert = db.insert(instanceLook).values(rows);
   await (initialize
     ? insert.onConflictDoNothing()
-    : insert.onConflictDoUpdate({ target: instanceLook.key, set: { value: sql`excluded.value` } }));
+    : evenIfOvertaken(
+        insert.onConflictDoUpdate({
+          target: instanceLook.key,
+          set: { value: sql`excluded.value` },
+        }),
+      ));
 }

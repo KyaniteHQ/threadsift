@@ -9,6 +9,7 @@ import {
   SEARCH_LABEL,
   SOURCE_LABELS,
 } from "../../web/src/base/text.ts";
+import { answerJson } from "../answer-json.ts";
 import { sequence } from "../sample-instance/sequence.ts";
 import { measureStyleApply } from "./look-apply.ts";
 import { button, choose, fill, inTurn, select, wait } from "./presses.ts";
@@ -22,28 +23,18 @@ async function added(
   page: Page,
   marks: ReadonlyArray<string>,
 ): Promise<ReadonlyArray<{ id: number }>> {
-  const answer: unknown = await page.evaluate(async () => {
-    const response = await fetch("/api/items");
-    const body: unknown = await response.json();
+  const answer = await page.request.get(new URL("/api/items", page.url()).href);
+  const { items } = await answerJson("GET /api/items", answer, ItemsSchema);
 
-    return body;
-  });
-
-  return ItemsSchema.parse(answer).items.filter((item) =>
-    marks.some((mark) => JSON.stringify(item).includes(mark)),
-  );
+  return items.filter((item) => marks.some((mark) => JSON.stringify(item).includes(mark)));
 }
 
 async function removeItems(page: Page, marks: ReadonlyArray<string>): Promise<void> {
-  const headers = await libraryHeader(page.request, new URL("/api/session", page.url()).href);
+  const { href, origin } = new URL("/api/session", page.url());
+  const headers = { origin, ...(await libraryHeader(page.request, href)) };
 
   await sequence(await added(page, marks), async ({ id }) => {
-    await page.evaluate(
-      async ([path, library]) => {
-        await fetch(path, { method: "DELETE", headers: library });
-      },
-      [`/api/items/${String(id)}`, headers] as const,
-    );
+    await page.request.delete(`${origin}/api/items/${String(id)}`, { headers });
   });
 
   const left = await added(page, marks);

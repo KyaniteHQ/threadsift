@@ -45,16 +45,13 @@ export function openedZip(
   run: Readonly<RestoreRow>,
 ): OpenedZip {
   const source = partSource(files, run);
-  let held: { readonly migration: string | null; readonly release: Release } | null = null;
+  let held: { readonly migration: string | null; readonly release: Promise<Release> } | null = null;
 
   return {
     source,
-    releaseFor: async (migration) => {
+    releaseFor: (migration) => {
       if (held?.migration !== migration) {
-        held = {
-          migration,
-          release: await readRelease(source, config.restoreEntryLimit, migration),
-        };
+        held = { migration, release: readRelease(source, config.restoreEntryLimit, migration) };
       }
 
       return held.release;

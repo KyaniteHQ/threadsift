@@ -50,7 +50,7 @@ export function insertedXItem(instance: Instance, statusId: string): number {
   return row.id;
 }
 
-async function failedIntake(instance: Instance): Promise<IntakeTask> {
+export async function preparedIntake(instance: Instance) {
   nextStatus += 1n;
 
   const statusId = String(nextStatus);
@@ -58,8 +58,13 @@ async function failedIntake(instance: Instance): Promise<IntakeTask> {
   const job = await claimedFetchJob(instance, itemId, xAddressOf(statusId));
   const prepared = await xIntakeKind.prepare(instance.core, job);
   assert.equal(prepared.kind, "ask");
+  return { statusId, itemId, job, start: prepared.start };
+}
+
+async function failedIntake(instance: Instance): Promise<IntakeTask> {
+  const { statusId, itemId, job, start } = await preparedIntake(instance);
   const owner = ownerOf(job);
-  const started = await startBotTask(instance.core, owner, prepared.start);
+  const started = await startBotTask(instance.core, owner, start);
   assert.equal(started.kind, "started");
   const { task, token } = started;
   const send = await sendBotTask(instance.core, {

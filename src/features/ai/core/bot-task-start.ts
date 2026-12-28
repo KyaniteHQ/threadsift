@@ -20,7 +20,7 @@ export interface BotTaskStart extends Readonly<
   Pick<AiTaskRow, "kind" | "inputs" | "inputRevision" | "context">
 > {
   readonly deadlineMs?: number;
-  readonly holds?: Readonly<SQLWrapper>;
+  readonly holds: Readonly<SQLWrapper>;
 }
 
 export interface BotOwner extends Readonly<Pick<AiTaskRow, "jobId" | "itemId" | "attempts">> {
@@ -108,9 +108,7 @@ export async function startBotTask(
 
   if (claim !== undefined && !(await guardHolds(db, claim))) return { kind: "claim-lost" };
 
-  if (start.holds !== undefined && !(await guardHolds(db, start.holds))) {
-    return { kind: "lease-lost" };
-  }
+  if (!(await guardHolds(db, start.holds))) return { kind: "lease-lost" };
 
   return { kind: "full" };
 }

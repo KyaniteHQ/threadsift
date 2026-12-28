@@ -503,6 +503,8 @@ export const MADE_ROWS: ReadonlyArray<MadeRows> = [
     madeBy: ["src/features/related/core/related-input.ts#readPick"],
     alsoReads: {
       "items.savedAt": "it orders the candidates and never changes",
+      "digests.generation": STORED_DIGEST,
+      "items.generation": STORED_DIGEST,
       "searchParts.folded": "the search only finds the candidates",
       "searchParts.kind": "the search only finds the candidates",
     },

@@ -6,9 +6,11 @@ import { z } from "zod";
 import { HANDLERS } from "../src/core/compose/job-handlers.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { GITHUB_WAIT } from "../src/core/contract/job-contract.ts";
-import { HOUR_MS } from "../src/core/contract/time-units.ts";
+import { DAY_MS, HOUR_MS } from "../src/core/contract/time-units.ts";
 import { applyOutcome } from "../src/core/jobs/job-finish.ts";
+import { cooldownUntil } from "../src/features/github/core/github-cooldown.ts";
 import { fetchedOfRepository } from "../src/features/github/core/github-fetch.ts";
+import { MAX_COOLDOWN_MS } from "../src/features/github/core/github-rate-limit.ts";
 import { verifyGithubToken } from "../src/features/github/core/github-token.ts";
 import { openJobOfKind } from "./bot-task-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -321,6 +323,29 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
     assert.ok((await dueAfterWait()) <= Date.now());
     instance.database.exec("insert into github_cooldown (id, until) values (1, ?)", far);
     assert.equal(await dueAfterWait(), far);
+  });
+
+  it("keeps a cooldown that replaced an overlong one before it was cut back", async () => {
+    const now = Date.now();
+    const newer = now + MAX_COOLDOWN_MS + MINUTE_MS;
+    const { db } = instance.core;
+
+    instance.database.exec(
+      "insert or replace into github_cooldown (id, until) values (1, ?)",
+      now + DAY_MS,
+    );
+
+    const updating = db.update.bind(db);
+
+    vi.spyOn(db, "update").mockImplementationOnce((table) => {
+      instance.database.exec("update github_cooldown set until = ?", newer);
+
+      return updating(table);
+    });
+
+    await cooldownUntil(db, now);
+
+    assert.equal(instance.database.count("select until as n from github_cooldown"), newer);
   });
 
   it("counts a rate limit that the README of a renamed repository met", async () => {

@@ -63,7 +63,7 @@ export interface AiKindDeclaration<Context, Result, Basis, Job extends AiJob = A
   readonly label: string;
   readonly task: (context: Context) => AiTaskDefinition<Result>;
   readonly current: (context: Context) => SQLWrapper;
-  readonly holds?: ((context: Context) => SQLWrapper) | undefined;
+  readonly holds: (context: Context) => SQLWrapper;
   readonly prepare: Prepare<Asked<Context, Basis>, Job>;
   readonly publish: (
     db: Database,
@@ -81,6 +81,7 @@ export interface BotOnlyDeclaration<Context, Job extends AiJob = AiJob> {
   readonly kind: string;
   readonly context: z.ZodType<Context>;
   readonly current: (context: Context) => SQLWrapper;
+  readonly holds: (context: Context) => SQLWrapper;
   readonly describe: (context: Context) => BotInstructions;
   readonly prepare: Prepare<BotAsk<Context>, Job>;
 }
