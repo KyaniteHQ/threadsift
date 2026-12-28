@@ -357,6 +357,7 @@ async function walked(one: OneTask, seen: Map<string, Visited>): Promise<void> {
 
 async function explored(walk: Walk, seen: Map<string, Visited>): Promise<void> {
   const before = triedIn(seen);
+  walk.world.reset();
 
   await walked(new OneTask(walk, await KINDS[walk.kind](walk.world)), seen);
 
