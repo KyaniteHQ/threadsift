@@ -23,6 +23,7 @@ const FACE = join(
 );
 const STORAGE_KEY = "planted-look";
 const FIRST_LOADS = 2;
+const SLOW_FACE_MS = 500;
 const FIRST: Landmarks = [{ role: "heading", name: "Planted" }];
 
 interface Planted {
@@ -175,6 +176,12 @@ const PLANTED: Readonly<Record<string, Planted>> = {
       <p hidden><button onclick="this.textContent = 'Copied it'">Copy</button> <button>Close</button></p>`,
     faults: ['press-moves: p > button "Close"'],
   },
+  "slow-face": {
+    body: `
+      <style>@font-face { font-family: Slow; src: url("/slow.woff2"); }</style>
+      <button onclick="this.style.fontFamily = 'Slow, serif'">Slow face</button>`,
+    faults: [],
+  },
   "dark-icon": {
     body: `<button aria-label="Dark icon" style="background: #000"><svg width="20" height="20"><path d="M0 0h20v20H0z" fill="#000"/></svg></button>`,
     faults: ['faint-mark: main > button "Dark icon"'],
@@ -229,6 +236,10 @@ function answerer(face: Buffer) {
       response.destroy();
     } else if (pathname === "/face.woff2") {
       response.end(face);
+    } else if (pathname === "/slow.woff2") {
+      setTimeout(() => {
+        response.end(face);
+      }, SLOW_FACE_MS);
     } else {
       response.statusCode = { "/api/broken": 500, "/missing.woff2": 404 }[pathname] ?? 200;
       response.end("{}");
