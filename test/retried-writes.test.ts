@@ -70,12 +70,42 @@ interface Request {
   readonly path: string;
   readonly body: Json;
   readonly headers?: Readonly<Record<string, string>>;
-  readonly holds?: (answer: string) => void;
 }
 
-interface Retried {
-  readonly refused?: string;
+interface Answer {
+  readonly status: number;
+  readonly body: string;
+}
+
+type Repeat =
+  | { readonly refused: string }
+  | {
+      readonly answered: (repeat: Answer, first: Answer) => void;
+      readonly pendingAttemptsIn?: string;
+    };
+
+type Retried = Repeat & {
   readonly request: (instance: Instance) => Promise<Request>;
+};
+
+const asTheFirst = (repeat: Answer, first: Answer): void => {
+  assert.deepEqual(repeat, first);
+};
+
+const TablesSchema = z.object({ name: z.string() });
+
+const RowSchema = z.record(z.string(), z.unknown());
+
+function storedRows(instance: Instance, apart: string | undefined): ReadonlyMap<string, unknown> {
+  const tables = instance.database.rows(
+    TablesSchema,
+    "select name from sqlite_schema where type = 'table' and name is not ?",
+    apart ?? null,
+  );
+
+  return new Map(
+    tables.map(({ name }) => [name, instance.database.rows(RowSchema, `select * from "${name}"`)]),
+  );
 }
 
 async function itemOf(instance: Instance) {
@@ -100,6 +130,7 @@ const LIMITS = {
 
 const WRITES: Readonly<Record<string, Retried>> = {
   "PUT /api/items/{id}/reading-progress": {
+    answered: asTheFirst,
     request: async (instance) => {
       const { id, item } = await itemOf(instance);
 
@@ -127,6 +158,10 @@ const WRITES: Readonly<Record<string, Retried>> = {
     },
   },
   "POST /api/items/{id}/highlights": {
+    answered: (repeat, first) => {
+      assert.deepEqual([first.status, repeat.status], [201, 200]);
+      assert.equal(repeat.body, first.body);
+    },
     request: async (instance) => {
       const { id, item } = await itemOf(instance);
 
@@ -152,6 +187,9 @@ const WRITES: Readonly<Record<string, Retried>> = {
     },
   },
   "POST /api/items/{id}/delete": {
+    answered: (repeat) => {
+      assert.deepEqual(JSON.parse(repeat.body), { outcome: "gone" });
+    },
     request: async (instance) => {
       const { id, item } = await itemOf(instance);
       const { signIn } = await instance.read("GET", "/api/session", SessionSchema);
@@ -163,6 +201,10 @@ const WRITES: Readonly<Record<string, Retried>> = {
     },
   },
   "POST /api/items/batch": {
+    answered: (repeat, first) => {
+      asTheFirst(repeat, first);
+      assert.equal(ImportedSchema.parse(JSON.parse(repeat.body)).import.cursor, "2");
+    },
     request: async (instance) => {
       const links = [{ url: "http://localhost/private" }];
 
@@ -179,9 +221,6 @@ const WRITES: Readonly<Record<string, Retried>> = {
           links,
           import: { name: "retried", cursor: "2", previous: "1", previousUpdatedAt: updatedAt },
         },
-        holds: (answer) => {
-          assert.equal(ImportedSchema.parse(JSON.parse(answer)).import.cursor, "2");
-        },
       };
     },
   },
@@ -194,6 +233,7 @@ const WRITES: Readonly<Record<string, Retried>> = {
       }),
   },
   "PUT /api/settings/x-api/limits": {
+    answered: asTheFirst,
     request: () =>
       Promise.resolve({
         path: "/api/settings/x-api/limits",
@@ -214,6 +254,10 @@ const WRITES: Readonly<Record<string, Retried>> = {
     },
   },
   "POST /api/settings/ai/openrouter/start": {
+    answered: (repeat, first) => {
+      assert.deepEqual([first.status, repeat.status], [201, 201]);
+    },
+    pendingAttemptsIn: "openrouter_connect_transactions",
     request: () =>
       Promise.resolve({
         path: "/api/settings/ai/openrouter/start",
@@ -256,22 +300,22 @@ describe("a write that names what its writer last saw", () => {
 
   it.for(Object.entries(WRITES))(
     "answers the repeat of %s as its writer needs after a lost answer",
-    async ([route, { refused, request }]) => {
+    async ([route, retried]) => {
       const [method = ""] = route.split(" ");
-      const { path, body, headers, holds } = await request(instance);
+      const { path, body, headers } = await retried.request(instance);
+      const apart = "pendingAttemptsIn" in retried ? retried.pendingAttemptsIn : undefined;
       const first = await instance.send(method, path, body, headers);
+      const left = storedRows(instance, apart);
       const repeat = await instance.send(method, path, body, headers);
 
       assert.ok(first.status < 300, `${String(first.status)} ${first.body}`);
-      assert.equal(
-        repeat.status < 300,
-        refused === undefined,
-        `${String(repeat.status)} ${repeat.body}`,
-      );
-      if (refused === undefined) {
-        holds?.(repeat.body);
-      } else {
+      assert.deepEqual(storedRows(instance, apart), left, "the repeat writes nothing more");
+
+      if ("refused" in retried) {
         assert.equal(repeat.status, 409, repeat.body);
+      } else {
+        assert.ok(repeat.status < 300, `${String(repeat.status)} ${repeat.body}`);
+        retried.answered(repeat, first);
       }
     },
   );
