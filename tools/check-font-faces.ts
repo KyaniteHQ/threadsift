@@ -103,10 +103,10 @@ function missingFiles(load: string): Array<string> {
   });
 }
 
-function capsOffCentre(face: string, sheet: string): Array<string> {
+function capsOffCentre(sheet: string): Array<string> {
   if (!existsSync(new URL(sheet, import.meta.url))) return [];
 
-  return capProblems(`Face ${face}`, readSource(sheet), (path) => {
+  return capProblems(sheet.replace(/^\.\.\//u, ""), readSource(sheet), (path) => {
     const file = fileFrom(sheet, path);
 
     return existsSync(file) ? fontMetricsOf(readFileSync(file)) : null;
@@ -120,7 +120,7 @@ function declaredFamilies(face: string, load: string, entryImports: string): Fac
 
   const problems = [
     ...missingFiles(load),
-    ...sheets.flatMap((sheet) => capsOffCentre(face, sheet)),
+    ...sheets.flatMap((sheet) => capsOffCentre(sheet)),
     ...[...load.matchAll(STYLESHEET)].flatMap((match) =>
       match[2] === face
         ? []
@@ -196,7 +196,7 @@ function unlistedFaces(listed: ReadonlyArray<string>): Array<string> {
       ? []
       : [
           ...faceFileProblems(path, text, (file) => isFile(fileFrom(sheet, file))),
-          ...capsOffCentre(path, sheet),
+          ...capsOffCentre(sheet),
         ];
   });
 }
