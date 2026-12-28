@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
-import type { z } from "zod";
 
 import { BatchInvalidSchema, BatchResponseSchema } from "../src/core/contract/batch-wire.ts";
 import { ImportStateSchema } from "../src/core/contract/import-contract.ts";
+import { outcomesOf, storedItems } from "./batch-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { calls } from "./fetchers/batch.mts";
 import { Instance } from "./instance.ts";
@@ -16,9 +16,6 @@ const MANY = 60;
 const pageOf = (at: number): string => `https://first.test/many/${String(at)}`;
 
 const xLink = (id: number): string => `https://x.com/someone/status/${String(id)}`;
-
-const placed = (result: z.infer<typeof BatchResponseSchema>["results"][number]): string =>
-  "item" in result ? result.item.normalizedUrl : result.url;
 
 describe("a routine saves many links in one call and keeps a cursor on the Instance", () => {
   let instance: Instance;
@@ -36,9 +33,7 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
   };
 
   const savedAll = async (links: ReadonlyArray<{ readonly url: string; readonly digest?: Json }>) =>
-    BatchResponseSchema.parse(JSON.parse((await batch({ links: [...links] })).body)).results.map(
-      (result) => [result.outcome, "item" in result ? result.item.id : result.url] as const,
-    );
+    outcomesOf(await batch({ links: [...links] }));
 
   const moved = async (write: Readonly<Record<string, Json>>) => {
     const answer = await batch({
@@ -80,30 +75,26 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
 
     const body = {
       links: sent.map((url) => ({ url })),
-      import: { name: "x-bookmarks", cursor: "3000000002" },
+      import: { name: "saved-list", cursor: "3000000002" },
     };
 
     const first = BatchResponseSchema.parse(JSON.parse((await batch(body)).body));
 
-    assert.deepEqual(first.results.map(placed), [
-      "https://first.test/settled",
-      "http://localhost/private",
-      "https://x.com/i/status/3000000002",
-    ]);
+    assert.deepEqual(first, {
+      results: [{ outcome: "added" }, { outcome: "refused" }, { outcome: "added" }],
+      import: { cursor: "3000000002" },
+    });
+
+    const items = storedItems(instance);
+    const [firstItem] = items;
+
+    assert.ok(firstItem !== undefined);
     assert.deepEqual(
-      first.results.map((result) => result.outcome),
-      ["added", "refused", "added"],
+      items.map(({ url }) => url),
+      ["https://first.test/settled", "https://x.com/i/status/3000000002"],
     );
-    assert.deepEqual(first.import, body.import);
 
-    for (const result of first.results) {
-      if ("item" in result) {
-        assert.equal(result.url, `/items/${String(result.item.id)}`);
-        await instance.settledItem(result.item.id);
-      }
-    }
-
-    const itemsBefore = await instance.itemTotal();
+    for (const { id } of items) await instance.settledItem(id);
 
     const repeated = {
       ...body,
@@ -113,70 +104,59 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
       ],
     };
 
-    const again = BatchResponseSchema.parse(JSON.parse((await batch(repeated)).body));
+    assert.deepEqual(outcomesOf(await batch(repeated)), ["known", "refused", "known"]);
 
-    assert.deepEqual(again.results.map(placed), first.results.map(placed));
-    assert.deepEqual(
-      again.results.map((result) => result.outcome),
-      ["known", "refused", "known"],
-    );
+    for (const { id } of items) assert.equal((await instance.detail(id)).status, "ready");
 
-    const [firstItem] = first.results;
-
-    assert.ok(firstItem && "item" in firstItem);
-    await instance.settledItem(firstItem.item.id);
     assert.equal(calls.filter((url) => url === sent[0]).length, 1);
-    assert.equal((await instance.detail(firstItem.item.id)).digest, null);
-    for (const result of again.results) {
-      if ("item" in result) assert.equal(result.item.status, "ready");
-    }
-    assert.equal(await instance.itemTotal(), itemsBefore);
+    assert.equal((await instance.detail(firstItem.id)).digest, null);
+    assert.deepEqual(storedItems(instance), items);
   });
 
-  it("saves each new link of a long batch once, with its own Digest, and names the right Item for each link of a mixed one", async () => {
-    const itemsBefore = await instance.itemTotal();
+  it("saves each new link of a long batch once, with its own Digest, and answers each link of a mixed one in its place", async () => {
+    const last = storedItems(instance).at(-1)?.id;
     const added = await savedAll(
       Array.from({ length: MANY }, (_, at) => ({
         url: pageOf(at),
         digest: { ...DIGEST, summary: `Summary ${String(at)}` },
       })),
     );
-    const ids = added.map(([, id]) => Number(id));
+    const items = storedItems(instance, last);
+    const pages = Array.from({ length: MANY }, (_, at) => pageOf(at));
 
     assert.deepEqual(
-      added.map(([outcome]) => outcome),
-      ids.map(() => "added"),
+      added,
+      pages.map(() => "added"),
     );
-    assert.equal(new Set(ids).size, MANY);
+    assert.deepEqual(
+      items.map(({ url }) => url),
+      pages,
+    );
 
-    for (const [at, id] of ids.entries()) {
+    for (const [at, { id }] of items.entries()) {
       await instance.settledItem(id);
       assert.equal((await instance.detail(id)).digest?.summary, `Summary ${String(at)}`);
     }
 
-    const known = ids.map((id, at) => [pageOf(at), ["known", id]] as const);
-    const local = "http://localhost/private";
+    const known = pages.map((url) => [url, "known"] as const);
+    const fresh = pageOf(MANY);
     const mixed = [
       ...known.slice(0, 55),
-      [local, ["refused", local]] as const,
+      ["http://localhost/private", "refused"] as const,
       ...known.slice(10, 12),
+      [fresh, "added"] as const,
+      [fresh, "known"] as const,
+      ...known.slice(0, 1),
     ];
-    const fresh = pageOf(MANY);
-    const answered = await savedAll([
-      ...mixed.map(([url]) => ({ url })),
-      { url: fresh },
-      { url: fresh },
-      { url: pageOf(0) },
-    ]);
-    const freshId = answered[mixed.length]?.[1];
 
-    assert.deepEqual(answered, [
-      ...mixed.map(([, answer]) => answer),
-      ["added", freshId],
-      ["known", freshId],
-      ["known", ids[0]],
-    ]);
-    assert.equal(await instance.itemTotal(), itemsBefore + MANY + 1);
+    assert.deepEqual(
+      await savedAll(mixed.map(([url]) => ({ url }))),
+      mixed.map(([, outcome]) => outcome),
+    );
+    assert.deepEqual(
+      storedItems(instance, items.at(-1)?.id).map(({ url }) => url),
+      [fresh],
+    );
   });
 
   it("moves a cursor only from the value and the time its writer read", async () => {
@@ -200,13 +180,13 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
   });
 
   it("reads the cursor back, and a call without import leaves it alone", async () => {
-    const state = await importOf("x-bookmarks");
+    const state = await importOf("saved-list");
 
     assert.equal(state.state?.cursor, "3000000002");
 
     await batch({ links: [{ url: xLink(3_000_000_003) }] });
 
-    assert.deepEqual(await importOf("x-bookmarks"), state);
+    assert.deepEqual(await importOf("saved-list"), state);
     assert.equal((await importOf("never-called")).status, 404);
   });
 
@@ -223,7 +203,7 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
       bad.map((entry) =>
         batch({
           links: [{ url: xLink(3_000_000_007) }, entry],
-          import: { name: "x-bookmarks", cursor: "late" },
+          import: { name: "saved-list", cursor: "late" },
         }),
       ),
     );
@@ -236,6 +216,6 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
     }
 
     assert.equal(await instance.itemTotal(), itemsBefore);
-    assert.equal((await importOf("x-bookmarks")).state?.cursor, "3000000002");
+    assert.equal((await importOf("saved-list")).state?.cursor, "3000000002");
   });
 });

@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
-import { BatchBudgetRefusalSchema } from "../src/core/contract/batch-wire.ts";
 import { BudgetRefusalSchema } from "../src/core/contract/error-wire.ts";
+import { parseLink } from "../src/core/contract/links.ts";
+import { storedItems } from "./batch-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { bearer } from "./mcp-client.ts";
@@ -85,12 +86,13 @@ describe("an agent token adds up to its daily budget of Items and no more", () =
     assert.equal((await budgetOf(instance, token.id)).kind, "spent");
   });
 
-  it("answers what a batch saved before its budget ran out on the way, and leaves the import cursor", async () => {
+  it("keeps what a batch saved before its budget ran out on the way, and leaves the import cursor", async () => {
     const now = Date.now();
     await atClock(
       () => now,
       async () => {
         const token = await makeToken(instance, 3);
+        const last = storedItems(instance).at(-1)?.id;
 
         instance.database.exec(
           `create trigger budget_lowered after insert on items when new.added_by_token = ${String(token.id)}
@@ -105,12 +107,10 @@ describe("an agent token adds up to its daily budget of Items and no more", () =
         instance.database.exec("drop trigger budget_lowered");
 
         assert.equal(cut.status, 429, cut.body);
+        assert.equal(BudgetRefusalSchema.parse(JSON.parse(cut.body)).code, "budget-spent");
         assert.deepEqual(
-          BatchBudgetRefusalSchema.parse(JSON.parse(cut.body)).results?.map((result) => [
-            result.outcome,
-            "item" in result && result.item.normalizedUrl.endsWith(xLink(51).slice(-10)),
-          ]),
-          [["added", true]],
+          storedItems(instance, last).map(({ url }) => url),
+          [parseLink(xLink(51)).normalizedUrl],
         );
         assert.equal((await budgetOf(instance, token.id)).added, 1);
         assert.equal((await instance.send("GET", "/api/imports/cut")).status, 404);

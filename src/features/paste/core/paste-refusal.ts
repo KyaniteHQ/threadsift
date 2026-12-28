@@ -30,7 +30,7 @@ const BUDGET_SPENT_MESSAGE =
   "This agent token has added its daily budget of Items, so nothing was saved. The budget starts again at 00:00 UTC.";
 
 export const BATCH_CUT_SHORT =
-  "This agent token used up its daily budget of Items while the batch ran. `results` holds the links saved before that, and the import cursor stays. The budget starts again at 00:00 UTC.";
+  "This agent token used up its daily budget of Items while the batch ran. The links saved before that stay, and so does the import cursor. The budget starts again at 00:00 UTC.";
 
 const TOO_LARGE = {
   content: codedRefusal("too-large", `content: longer than ${byteSize(THREAD_CONTENT_BYTES)}`),

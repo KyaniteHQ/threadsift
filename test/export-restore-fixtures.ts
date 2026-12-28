@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 
-import { BatchResponseSchema } from "../src/core/contract/batch-wire.ts";
 import { ExportStatusSchema, StartedExportSchema } from "../src/core/contract/export-contract.ts";
 import { INLINE_TEXT_BYTES } from "../src/core/contract/limits.ts";
 import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
+import { outcomesOf, storedItems } from "./batch-fixtures.ts";
 import { movedToFile } from "./file-store-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { SETTLE_DEADLINE_MS, inOrder, pasteInOrder, until } from "./library-fixtures.ts";
@@ -76,15 +76,17 @@ async function linkedItems(instance: Instance, count: number): Promise<ReadonlyA
   if (count === 0) return [];
 
   const links = Array.from({ length: count }, (_, at) => ({ url: xLink(at) }));
+  const last = storedItems(instance).at(-1)?.id;
   const answer = await instance.send("POST", "/api/items/batch", { links });
 
   assert.equal(answer.status, 200, answer.body);
 
-  return BatchResponseSchema.parse(JSON.parse(answer.body)).results.map((result) => {
-    assert.ok("item" in result, "a link of the batch is saved");
+  assert.deepEqual(
+    outcomesOf(answer),
+    links.map(() => "added"),
+  );
 
-    return result.item.id;
-  });
+  return storedItems(instance, last).map(({ id }) => id);
 }
 
 export async function savedLibrary(

@@ -4,7 +4,7 @@ import { webUrlOf } from "./addresses.ts";
 import type { BatchRequestSchema } from "./batch-wire.ts";
 import { hex, utf8Length } from "./encoding.ts";
 import { splitLines } from "./format.ts";
-import type { ImportSchema, ImportState } from "./import-contract.ts";
+import type { ImportState, ImportWrite } from "./import-contract.ts";
 import { BODY_LIMIT_BYTES } from "./limits.ts";
 import { needsResolving } from "./links.ts";
 import { linkIn } from "./shared-link.ts";
@@ -42,12 +42,10 @@ type BatchRequest = z.input<typeof BatchRequestSchema>;
 export type ImportRequest = Readonly<{
   links: BatchRequest["links"];
   import: Readonly<
-    z.input<typeof ImportSchema> &
+    Pick<ImportWrite, "name" | "cursor"> &
       ({ previous: null } | { previous: string; previousUpdatedAt: number })
   >;
 }>;
-
-type SavedCursor = Readonly<Pick<ImportState, "cursor" | "updatedAt">>;
 
 export type Resume =
   | { readonly kind: "fresh" }
@@ -85,7 +83,7 @@ function importRequest(
   links: ReadonlyArray<string>,
   name: string,
   cursor: number,
-  previous: SavedCursor | null,
+  previous: Readonly<ImportState> | null,
 ): ImportRequest {
   const moving = { name, cursor: String(cursor) };
 
@@ -265,7 +263,7 @@ export function nextBatch(
   links: ReadonlyArray<string>,
   from: number,
   name: string,
-  previous: SavedCursor | null,
+  previous: Readonly<ImportState> | null,
   limit: Readonly<BatchLimit>,
 ): ImportRequest {
   let end = from;
