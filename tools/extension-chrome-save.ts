@@ -62,8 +62,10 @@ async function expectText(
     .filter({ hasText: /\S/u })
     .filter({ hasNotText: TEXT.saving })
     .waitFor({ timeout: STEP_MS })
-    .catch(() => {
-      throw new SaveCheckFailed(`${step} showed no result within ${String(STEP_MS)} ms`);
+    .catch((error: unknown) => {
+      throw new SaveCheckFailed(`${step} showed no result within ${String(STEP_MS)} ms`, {
+        cause: error,
+      });
     });
 
   const shown = (await status.textContent()) ?? "";

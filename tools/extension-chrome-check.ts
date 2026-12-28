@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { chromium } from "@playwright/test";
+import { chromium, errors } from "@playwright/test";
 import type { BrowserContext, Worker } from "@playwright/test";
 import { z } from "zod";
 
@@ -153,7 +153,11 @@ async function pageProblems(
     .getByRole(role, { name, exact: true })
     .waitFor({ timeout: PAGE_DRAW_MS })
     .then(() => true)
-    .catch(() => false);
+    .catch((error: unknown) => {
+      if (error instanceof errors.TimeoutError) return false;
+
+      throw error;
+    });
 
   if (!drawn) found.push(`${file} drew no ${role} named "${name}"`);
 
