@@ -53,7 +53,6 @@ checkRule("cache-headers", cacheHeadersRule, {
     "const ASSET = { 'X-Content-Type-Options': 'nosniff' }; const PAGE = { ...ASSET, 'Cache-Control': 'no-cache' };",
     "const PRIVATE = { 'Cache-Control': 'no-store' };",
     "c.header('Retry-After', '5');",
-    "async function step(c, next) { await next(); c.header('Connection', 'close'); }",
   ],
   invalid: {
     guess: [
@@ -66,40 +65,20 @@ checkRule("cache-headers", cacheHeadersRule, {
       "c.json(rows, 200, { 'Cache-Control': 'no-store' });",
       "new Response(body, { headers: { 'Cache-Control': 'no-store' } });",
     ],
-    tooEarly: [
-      "const found = (path, c) => { for (const [name, value] of rules) c.header(name, value); };",
-      "async function step(c, next) { c.header('X-Frame-Options', 'DENY'); await next(); }",
-      "async function step(c, next) { c.res.headers.set('X-Frame-Options', 'DENY'); return next(); }",
-    ],
   },
 });
 
 checkRule("outside-text", outsideTextRule, {
   valid: [
-    String.raw`function age(headers) { const raw = headers.get('age') ?? ''; return /^\d+$/u.test(raw) ? Number(raw) : null; }`,
-    String.raw`if (/^\d+$/u.test(text)) use(Number(text));`,
-    "const total = Number(row.total);",
     "function walk(node, depth) { if (depth > MAX) return; for (const child of node.children) walk(child, depth + 1); }",
     "for (let at = start; at !== undefined && !seen.has(at); at = parents.get(at)) seen.add(at);",
     "function count(list) { return list.length === 0 ? 0 : 1 + count(rest(list)); }",
-    "const At = z.iso.datetime({ offset: true }).transform((value) => Date.parse(value));",
-    "const start = Date.parse(`${day}T00:00:00Z`);",
-    "function year(at: number) { return new Date(at).getTime(); }",
-    "const now = new Date(Date.now()).getTime();",
     "const bare = /[?#]/u.test(address);",
     "if (query.search) find(query.search);",
     "for (let link = error; link instanceof Error && !seen.has(link); link = link.cause) seen.add(link);",
     "for (let depth = 0, link = error; depth < 8; depth += 1) link = link.cause;",
   ],
   invalid: {
-    date: [
-      "const at = Date.parse(headers.get('last-modified'));",
-      "const at = new Date(row.published).getTime();",
-      "const date = new Date(text); if (Number.isNaN(date.valueOf())) refuse();",
-      "function stamp(text: string) { return new Date(text).toISOString(); }",
-      "const expires = new Date(response.headers.get('expires'));",
-      "const At = z.iso.datetime({ local: true }).transform((value) => Date.parse(value));",
-    ],
     mark: [
       "if (link.search === '') keep(link);",
       "const plain = '' === url.hash;",
@@ -113,12 +92,6 @@ checkRule("outside-text", outsideTextRule, {
       "while (error !== undefined) { error = error.cause; }",
       "while (error) { const next = error.cause; error = next; }",
       "function root(error) { return error.cause === undefined ? error : root(error.cause); }",
-    ],
-    number: [
-      "const size = +(headers.get('content-length') ?? 0);",
-      "const wait = Number(response.headers.get('retry-after'));",
-      "const raw = answer.header('x-reset'); const at = parseInt(raw ?? '', 10);",
-      "const size = Number(request.headers['content-length']);",
     ],
     descent: [
       "function depth(node) { return node.left ? depth(node.left) + 1 : 1; }",

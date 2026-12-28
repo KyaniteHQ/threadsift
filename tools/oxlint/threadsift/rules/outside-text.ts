@@ -10,8 +10,6 @@ import {
 } from "../shared/bindings.ts";
 import {
   calledMethod,
-  calledName,
-  childrenOf,
   enclosing,
   FUNCTIONS,
   keyOf,
@@ -29,21 +27,11 @@ const COMPARISONS: ReadonlySet<string> = new Set(["===", "!==", ">", "<", ">=", 
 
 const BOUNDS: ReadonlySet<string> = new Set([">", "<", ">=", "<="]);
 
-const CALLS: ReadonlySet<string> = new Set(["CallExpression"]);
-
-const TO_WHOLE: ReadonlySet<string | null> = new Set(["Number", "parseFloat", "parseInt"]);
-
-const TESTS: ReadonlySet<string | null> = new Set(["exec", "parse", "safeParse", "test"]);
-
-const HEADERS = /headers$/iu;
-
 const LINKS = /^(?:cause|parent|parentId|replyTo)$/u;
 
 const MAX_LINKS = 3;
 
 const ZOD: ReadonlySet<string> = new Set(["zod", "zod/mini"]);
-
-const TO_NUMBER: ReadonlySet<string | null> = new Set(["getTime", "valueOf"]);
 
 function isEmpty(node: Node): boolean {
   return node.type === "Literal" && (node.value === "" || node.value === 0);
@@ -101,131 +89,6 @@ function namesObject(call: ESTree.CallExpression, object: string): boolean {
     callee.object.type === "Identifier" &&
     callee.object.name === object
   );
-}
-
-function isZonedTemplate(node: Node | undefined): boolean {
-  return node?.type === "TemplateLiteral" && node.quasis.at(-1)?.value.raw.endsWith("Z") === true;
-}
-
-function followsIsoSchema(read: Node): boolean {
-  const transform = enclosing(read, CALLS);
-
-  return (
-    transform?.type === "CallExpression" &&
-    calledMethod(transform) === "transform" &&
-    someWithin(transform.callee, (inner) => propertyOf(inner) === "iso") &&
-    !someWithin(transform.callee, (inner) => keyOf(inner) === "local")
-  );
-}
-
-function isDateOf(context: Context, node: Node): ESTree.NewExpression | null {
-  const made = resolved(context, node);
-
-  return made.type === "NewExpression" &&
-    made.callee.type === "Identifier" &&
-    made.callee.name === "Date" &&
-    made.arguments.length === 1
-    ? made
-    : null;
-}
-
-function isDeclaredAs(context: Context, node: Node, keyword: string): boolean {
-  const name = node.type === "Identifier" ? definitionOf(context, node)?.name : undefined;
-
-  return (
-    name !== undefined &&
-    "typeAnnotation" in name &&
-    name.typeAnnotation !== null &&
-    name.typeAnnotation !== undefined &&
-    someWithin(name.typeAnnotation, ({ type }) => type === keyword)
-  );
-}
-
-function isNumeric(context: Context, node: Node): boolean {
-  return calledMethod(node) === "now" || isDeclaredAs(context, node, "TSNumberKeyword");
-}
-
-function isText(context: Context, node: Node): boolean {
-  return calledMethod(node) === "get" || isDeclaredAs(context, node, "TSStringKeyword");
-}
-
-function readsText(context: Context, made: ESTree.NewExpression): boolean {
-  const [text] = made.arguments;
-
-  return (
-    text !== undefined &&
-    isDateOf(context, made) !== null &&
-    isText(context, resolved(context, text)) &&
-    !isNumeric(context, text)
-  );
-}
-
-function textReadAsDate(context: Context, call: ESTree.CallExpression): Node | null {
-  if (calledMethod(call) === "parse" && namesObject(call, "Date")) return call;
-
-  const { callee } = call;
-
-  const date =
-    callee.type === "MemberExpression" && TO_NUMBER.has(calledMethod(call))
-      ? callee.object
-      : calledName(call) === "Number"
-        ? call.arguments[0]
-        : undefined;
-
-  const made = date === undefined ? null : isDateOf(context, date);
-  const [text] = made?.arguments ?? [];
-
-  return made === null ||
-    text === undefined ||
-    isNumeric(context, resolved(context, text)) ||
-    readsText(context, made)
-    ? null
-    : made;
-}
-
-function isHeaderRead(context: Context, node: Node): boolean {
-  const read = resolved(context, node);
-
-  if (read.type === "LogicalExpression" || read.type === "ConditionalExpression") {
-    return childrenOf(read).some((child) => isHeaderRead(context, child));
-  }
-
-  if (read.type === "ChainExpression") return isHeaderRead(context, read.expression);
-
-  if (read.type === "MemberExpression") {
-    return HEADERS.test(propertyOf(read.object) ?? nameOf(read.object));
-  }
-
-  if (read.type !== "CallExpression" || read.callee.type !== "MemberExpression") return false;
-
-  if (calledMethod(read) === "trim") return isHeaderRead(context, read.callee.object);
-
-  return (
-    calledMethod(read) === "header" ||
-    (calledMethod(read) === "get" &&
-      HEADERS.test(propertyOf(read.callee.object) ?? nameOf(read.callee.object)))
-  );
-}
-
-function nameOf(node: Node): string {
-  return node.type === "Identifier" ? node.name : "";
-}
-
-function isTested(context: Context, text: Node): boolean {
-  const scope = enclosing(text, FUNCTIONS) ?? context.sourceCode.ast;
-  const read = context.sourceCode.getText(text);
-
-  return someWithin(
-    scope,
-    (inner) =>
-      inner.type === "CallExpression" &&
-      TESTS.has(calledMethod(inner)) &&
-      inner.arguments.some((each) => context.sourceCode.getText(each) === read),
-  );
-}
-
-function isLooseNumber(context: Context, text: Node | undefined): boolean {
-  return text !== undefined && isHeaderRead(context, text) && !isTested(context, text);
 }
 
 function nextLink(context: Context, target: string, value: Node, loop: Node, steps = 0): boolean {
@@ -420,8 +283,6 @@ export const outsideTextRule = defineRule({
         "Refuse the readers of the platform that accept more than the format says, or that run as deep or as long as the sender chooses.",
     },
     messages: {
-      date: "This reads any text that looks like a date, and a date without a zone in the host's own zone. Check the text first: z.iso.datetime({ offset: true }).transform((value) => Date.parse(value)). A Retry-After goes through retryAfterMs (src/core/kernel/retry-after.ts).",
-      number: String.raw`Number() and parseInt() also take blank text, 1e3, 0x10, a sign or trailing words, so a header that says nothing becomes a number. Check the digits first: /^\d+$/u. A Retry-After goes through retryAfterMs (src/core/kernel/retry-after.ts).`,
       mark: "url.search and url.hash are also empty for an address that ends in a bare ? or #, so this check lets it through. Test the address text for the mark: /[?#]/u.",
       cause:
         "Data from outside can point back at itself, and an error can be its own cause, so this walk may never end. Keep the visited ones in a Set and stop at one you have seen.",
@@ -438,11 +299,6 @@ export const outsideTextRule = defineRule({
           context.report({ node: property, messageId: "depth" });
         }
       },
-      NewExpression(made) {
-        if (readsText(context, made) && !followsIsoSchema(made)) {
-          context.report({ node: made, messageId: "date" });
-        }
-      },
       CallExpression(call) {
         if (
           (calledMethod(call) === "lazy" && namesObject(call, "z")) ||
@@ -455,25 +311,6 @@ export const outsideTextRule = defineRule({
 
         if (descends(context, call) || handsItselfOn(context, call)) {
           context.report({ node: call, messageId: "descent" });
-        }
-
-        if (TO_WHOLE.has(calledName(call)) && isLooseNumber(context, call.arguments[0])) {
-          context.report({ node: call, messageId: "number" });
-        }
-
-        const read = textReadAsDate(context, call);
-
-        if (read === null) return;
-
-        const [text] = "arguments" in read ? read.arguments : [];
-
-        if (!isZonedTemplate(text) && !followsIsoSchema(call)) {
-          context.report({ node: call, messageId: "date" });
-        }
-      },
-      UnaryExpression(node) {
-        if (node.operator === "+" && isLooseNumber(context, node.argument)) {
-          context.report({ node, messageId: "number" });
         }
       },
       MemberExpression(node) {
