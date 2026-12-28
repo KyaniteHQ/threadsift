@@ -5,11 +5,11 @@ import { join } from "node:path";
 import type { Browser, Route } from "@playwright/test";
 
 import type { ProposalPage } from "../../src/core/contract/proposal-contract.ts";
-import type { Control } from "./page/moves.ts";
+import { bestEffort, withCleanup } from "../../src/core/kernel/failure-log.ts";
+import { byDeadline } from "../sample-instance/rig.ts";
 import { play } from "./walk-play.ts";
-import type { Assigned } from "./walk-play.ts";
-import { inspectScreen, Network } from "./walk-visit.ts";
-import type { Finding, Looks, Seen, Visit } from "./walk-visit.ts";
+import { inspectScreen, keysOn, Network } from "./walk-visit.ts";
+import type { Finding, Landmarks, Looks, Visit } from "./walk-visit.ts";
 
 const WIDTHS = {
   phone: { width: 360, height: 780 },
@@ -20,7 +20,27 @@ export type Width = keyof typeof WIDTHS;
 
 const isWidth = (name: string): name is Width => Object.hasOwn(WIDTHS, name);
 
-export function widthsNamed(names: ReadonlyArray<string>): ReadonlyArray<Width> {
+const PART = /^(?<at>\d+)\/(?<of>\d+)$/u;
+
+export interface Part {
+  readonly at: number;
+  readonly of: number;
+}
+
+export function partNamed(names: ReadonlyArray<string>): Part {
+  const [{ at, of } = { at: 1, of: 1 }] = names.flatMap((name) => {
+    const groups = PART.exec(name)?.groups;
+
+    return groups === undefined ? [] : [{ at: Number(groups["at"]), of: Number(groups["of"]) }];
+  });
+
+  if (at < 1 || at > of) throw new Error(`The walk has no part ${String(at)}/${String(of)}.`);
+
+  return { at, of };
+}
+
+export function widthsNamed(all: ReadonlyArray<string>): ReadonlyArray<Width> {
+  const names = all.filter((name) => !PART.test(name));
   const wanted = names.length === 0 ? Object.keys(WIDTHS) : names;
 
   return wanted.map((name) => {
@@ -31,10 +51,14 @@ export function widthsNamed(names: ReadonlyArray<string>): ReadonlyArray<Width> 
 }
 
 const STEP_MS = 20_000;
+const STOP_MS = 150_000;
+const MOST_AT_A_STOP = 8;
+const CONTEXT_NOT_CLOSED = { event: "walk-context-not-closed", fields: {} } as const;
 
 export interface WalkScreen {
   readonly name: string;
   readonly path: string;
+  readonly shows: Landmarks;
   readonly base: string;
   readonly cookie: { readonly name: string; readonly value: string } | null;
   readonly proposals?: ProposalPage;
@@ -45,6 +69,7 @@ export interface WalkPlan {
   readonly looks: Looks;
   readonly atOnce: number;
   readonly widths: ReadonlyArray<Width>;
+  readonly part: Part;
 }
 
 interface Stop {
@@ -70,127 +95,157 @@ async function atStop<Result>(
 ): Promise<Result> {
   const size = WIDTHS[width];
   const isPhone = width === "phone";
-  const context = await browser.newContext({
-    baseURL: screen.base,
-    bypassCSP: true,
-    viewport: size,
-    isMobile: isPhone,
-    hasTouch: isPhone,
-    reducedMotion: "reduce",
-    timezoneId: "UTC",
-    locale: "en-US",
-    storageState: {
-      cookies:
-        screen.cookie === null
-          ? []
-          : [
-              {
-                ...screen.cookie,
-                domain: "127.0.0.1",
-                path: "/",
-                expires: -1,
-                httpOnly: true,
-                secure: true,
-                sameSite: "Lax",
-              },
-            ],
-      origins: [
-        {
-          origin: screen.base,
-          localStorage: [{ name: looks.storageKey, value: JSON.stringify(looks.first) }],
-        },
-      ],
-    },
-  });
+  const context = await byDeadline(() =>
+    browser.newContext({
+      baseURL: screen.base,
+      bypassCSP: true,
+      viewport: size,
+      isMobile: isPhone,
+      hasTouch: isPhone,
+      reducedMotion: "reduce",
+      timezoneId: "UTC",
+      locale: "en-US",
+      storageState: {
+        cookies:
+          screen.cookie === null
+            ? []
+            : [
+                {
+                  ...screen.cookie,
+                  domain: "127.0.0.1",
+                  path: "/",
+                  expires: -1,
+                  httpOnly: true,
+                  secure: true,
+                  sameSite: "Lax",
+                },
+              ],
+        origins: [],
+      },
+    }),
+  );
 
   context.setDefaultTimeout(STEP_MS);
 
-  try {
+  const overdue = setTimeout(() => {
+    void bestEffort(CONTEXT_NOT_CLOSED, () => context.close());
+  }, STOP_MS);
+  const visited = async (): Promise<Result> => {
+    await context.addInitScript(
+      ([key, look]) => {
+        if (window.location.protocol !== "about:") localStorage.setItem(key, look);
+      },
+      [looks.storageKey, JSON.stringify(looks.first)] as const,
+    );
     await context.grantPermissions(["clipboard-write"]);
     await context.route("**/__screen-check/**", serveOwnModule);
 
     const page = await context.newPage();
-    const network = new Network(screen.cookie !== null, screen.proposals);
+    const network = new Network(screen.base, screen.cookie !== null, screen.proposals);
+    const { path, shows } = screen;
     const at = `${screen.name}-${width}`;
 
     await network.watch(page);
 
     try {
-      return await work({ page, at, path: screen.path, isPhone, size, looks, network });
+      return await work({ page, at, path, shows, isPhone, size, looks, network });
     } catch (error) {
       throw new Error(`The walk stopped at ${at}.`, { cause: error });
     }
-  } finally {
-    await context.close();
+  };
+
+  return withCleanup(CONTEXT_NOT_CLOSED, visited, () => {
+    clearTimeout(overdue);
+
+    return context.close();
+  });
+}
+
+class Turns {
+  #free: number;
+  readonly #urgent: Array<() => void> = [];
+  readonly #waiting: Array<() => void> = [];
+
+  constructor(atOnce: number) {
+    this.#free = atOnce;
+  }
+
+  async take<Result>(work: () => Promise<Result>, isUrgent = false): Promise<Result> {
+    if (this.#free === 0) {
+      const { promise, resolve } = Promise.withResolvers<void>();
+
+      (isUrgent ? this.#urgent : this.#waiting).push(resolve);
+      await promise;
+    } else {
+      this.#free -= 1;
+    }
+
+    try {
+      return await work();
+    } finally {
+      const next = this.#urgent.shift() ?? this.#waiting.shift();
+
+      if (next === undefined) this.#free += 1;
+      else next();
+    }
   }
 }
 
-async function inTurns<Item, Result>(
-  items: ReadonlyArray<Item>,
-  atOnce: number,
-  work: (item: Item) => Promise<Result>,
-): Promise<Array<Result>> {
-  const results: Array<Promise<Result>> = [];
-  const waiting = items.values();
-
-  const next = async (): Promise<void> => {
-    const { done, value } = waiting.next();
-
-    if (done === true) return;
-
-    const result = work(value);
-
-    results[items.indexOf(value)] = result;
-    await result;
-    await next();
-  };
-
-  await Promise.all(Array.from({ length: atOnce }, next));
-
-  return Promise.all(results);
-}
-
-function firstSeen(all: ReadonlyArray<Stop & Seen>): Array<Stop & { readonly assigned: Assigned }> {
-  const taken = new Set<string>();
-  const assign = (width: Width, kind: string, controls: ReadonlyArray<Control>) =>
-    controls.filter(({ key }) => {
-      const id = `${width} ${kind} ${key}`;
-      const isNew = !taken.has(id);
-
-      taken.add(id);
-
-      return isNew;
-    });
-
-  return all.map(({ controls, screen, width }) => ({
-    screen,
-    width,
-    assigned: {
-      press: assign(width, "press", controls.press),
-      type: assign(width, "type", controls.type),
-    },
-  }));
-}
+const inParts = <Item>(all: ReadonlyArray<Item>): Array<ReadonlyArray<Item>> =>
+  all.length === 0 ? [] : [all.slice(0, MOST_AT_A_STOP), ...inParts(all.slice(MOST_AT_A_STOP))];
 
 export async function walkScreens(
   browser: Browser,
-  { atOnce, looks, screens, widths }: WalkPlan,
+  { atOnce, looks, part, screens, widths }: WalkPlan,
 ): Promise<Array<Finding>> {
-  const stops = screens.flatMap((screen) => widths.map((width) => ({ screen, width })));
-  const seen = await inTurns(stops, atOnce, async (stop) =>
-    Object.assign(await atStop(browser, stop, looks, inspectScreen), stop),
-  );
-  const toPlay = firstSeen(seen).filter(
-    ({ assigned: { press, type } }) => press.length + type.length > 0,
+  if ([looks.styles, looks.themes, screens, widths].some(({ length }) => length === 0)) {
+    throw new Error("The walk has no screen, width, Style or Theme to look at.");
+  }
+
+  const turns = new Turns(atOnce);
+  const own = screens.filter((_screen, index) => index % part.of === part.at - 1);
+  const [lead] = screens;
+  const found = await Promise.all(
+    widths.map(async (width) => {
+      const at = <Result>(
+        screen: WalkScreen,
+        work: (visit: Visit) => Promise<Result>,
+        isUrgent = false,
+      ) => turns.take(() => atStop(browser, { screen, width }, looks, work), isUrgent);
+      const before =
+        lead === undefined || own.includes(lead) ? Promise.resolve([]) : at(lead, keysOn);
+      const seen = own.map((screen) => at(screen, inspectScreen));
+      const played = own.map(async (screen, index) => {
+        const known = new Set(await before);
+        const all = await Promise.all(seen.slice(0, index + 1));
+
+        for (const { controls } of all.slice(0, -1)) for (const { key } of controls) known.add(key);
+
+        const fresh = (all.at(-1)?.controls ?? []).filter(({ key }) => !known.has(key));
+
+        for (const { key } of fresh) known.add(key);
+
+        return Promise.all(
+          inParts(fresh).map((controls) =>
+            at(screen, (visit) => play(visit, { controls, known }), true),
+          ),
+        );
+      });
+
+      const inspected = await Promise.all(seen);
+
+      return {
+        inspected: inspected.flatMap(({ findings }) => findings),
+        played: (await Promise.all(played)).flat(),
+      };
+    }),
   );
 
-  if (toPlay.length === 0) throw new Error("The walk found no screen with a control to press.");
+  if (found.every(({ played }) => played.length === 0)) {
+    throw new Error("The walk found no screen with a control to press.");
+  }
 
-  const played = await inTurns(toPlay, atOnce, ({ assigned, ...stop }) =>
-    atStop(browser, stop, looks, (visit) => play(visit, assigned)),
-  );
-
-  return [...seen.flatMap(({ findings }) => findings), ...played.flat()];
+  return found.flatMap(({ inspected, played }) => inspected.concat(played.flat()));
 }
 
 export function linesOf(findings: ReadonlyArray<Finding>): Array<string> {

@@ -4,7 +4,7 @@ import { CONTROLS, drawnControls, hasText, isDrawn, isOff, placeOf, px } from ".
 import type { Fault } from "./elements.ts";
 
 const MARK_FLOOR = 3;
-const PSEUDO_BOXES = [undefined, "::before", "::after"];
+const PSEUDO_BOXES = [undefined, "::before", "::after"] as const;
 const SIDES = ["top", "right", "bottom", "left"];
 const SHAPES = "path, circle, rect, line, polyline, polygon, ellipse, use";
 
@@ -24,20 +24,24 @@ function boxColors(style: CSSStyleDeclaration): Array<string> {
   return [...edges, style.backgroundColor];
 }
 
-function colorsOf(element: Element): Array<string> {
+type Box = "::after" | "::before" | undefined;
+
+function colorsOf(element: Element, pseudos: ReadonlyArray<Box> = PSEUDO_BOXES): Array<string> {
   if (element.matches(SHAPES)) {
     const { fill, stroke } = getComputedStyle(element);
 
     return [fill, stroke].filter((paint) => paint !== "none" && !paint.startsWith("url("));
   }
 
-  return PSEUDO_BOXES.flatMap((pseudo) => {
+  return pseudos.flatMap((pseudo) => {
     const style = getComputedStyle(element, pseudo);
     const isDrawnBox = pseudo === undefined || !["none", "normal"].includes(style.content);
 
     return isDrawnBox ? boxColors(style) : [];
   });
 }
+
+const shows = (color: string) => colorOf(color)[3] > 0;
 
 const best = (colors: ReadonlyArray<string>, ground: Rgba) =>
   Math.max(...colors.map((color) => contrast(over(colorOf(color), ground), ground)));
@@ -53,8 +57,12 @@ export function markFaults(): Array<Fault> {
 
     if (behind === null || own === null) return [];
 
-    const parts = [...element.querySelectorAll("*")].flatMap((part) => colorsOf(part));
-    const ratio = Math.max(best(colorsOf(element), behind), best(["transparent", ...parts], own));
+    const inside = [...element.querySelectorAll("*")]
+      .flatMap((part) => colorsOf(part))
+      .concat(colorsOf(element, ["::before", "::after"]))
+      .filter((color) => shows(color));
+    const ratio =
+      inside.length === 0 ? best(colorsOf(element, [undefined]), behind) : best(inside, own);
 
     return ratio < MARK_FLOOR
       ? [

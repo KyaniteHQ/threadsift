@@ -24,6 +24,12 @@ export const drawn = (): Array<Element> =>
 export const drawnControls = (wanted: string): Array<HTMLElement> =>
   [...app().querySelectorAll<HTMLElement>(wanted)].filter((element) => isDrawn(element));
 
+export const isChoice = (element: Element): element is HTMLInputElement =>
+  element instanceof HTMLInputElement && ["checkbox", "radio"].includes(element.type);
+
+export const holderOf = (element: Element): Element =>
+  isChoice(element) ? (element.closest("label") ?? element.labels?.[0] ?? element) : element;
+
 export const isOff = (element: Element) =>
   element.closest(":disabled, [aria-disabled='true']") !== null;
 

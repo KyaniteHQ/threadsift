@@ -1,20 +1,34 @@
 import { sequence } from "../sample-instance/sequence.ts";
 import type { Control, Reach } from "./page/moves.ts";
-import { FLOORS, openPlainly, partFaults, settle } from "./walk-visit.ts";
+import {
+  arrivalFaults,
+  dressAndSettle,
+  FLOORS,
+  openPlainly,
+  partFaults,
+  requestFaults,
+  settle,
+} from "./walk-visit.ts";
 import type { Finding, Visit } from "./walk-visit.ts";
 
 const SHORT_WINDOW = 420;
 const WAITING_MS = 500;
-const TYPED = ["h", "ttps:", "//", "a", ".example/b"] as const;
+const DEEPEST = 3;
 
 export interface Assigned {
-  readonly press: ReadonlyArray<Control>;
-  readonly type: ReadonlyArray<Control>;
+  readonly controls: ReadonlyArray<Control>;
+  readonly known: ReadonlySet<string>;
+}
+
+interface Step {
+  readonly control: Control;
+  readonly way: ReadonlyArray<Control>;
 }
 
 interface Playing extends Visit {
   readonly found: Array<Finding>;
   readonly add: (rule: string, all: ReadonlyArray<string>) => void;
+  readonly address: string;
   readonly tried: Set<string>;
 }
 
@@ -76,7 +90,9 @@ async function chooseEach(playing: Playing, control: Control, options: ReadonlyA
   await settle(playing);
 }
 
-async function inspect(playing: Playing, { name }: Control): Promise<boolean> {
+const keepsOwnLook = ({ looks, network }: Playing) => network.refused.has(looks.savePath);
+
+async function inspect(playing: Playing, { name }: Control): Promise<void> {
   const { add, isPhone, page, size } = playing;
   const hasLayer = await page.evaluate(() => window.screenCheck.markLayer());
   const outside = async (where: string) => {
@@ -100,11 +116,13 @@ async function inspect(playing: Playing, { name }: Control): Promise<boolean> {
   add("cut-text", cutText);
   for (const { rule, what } of faults) add(rule, [what]);
 
-  if (hasLayer || (await page.evaluate(() => window.screenCheck.hasNewControls()))) {
+  const hasNewParts = hasLayer || (await page.evaluate(() => window.screenCheck.hasNewControls()));
+
+  if (hasNewParts && !keepsOwnLook(playing)) {
     playing.found.push(...(await partFaults(playing)));
   }
 
-  if (!hasLayer) return false;
+  if (!hasLayer) return;
 
   await outside("");
 
@@ -122,108 +140,124 @@ async function inspect(playing: Playing, { name }: Control): Promise<boolean> {
   await outside(` in a window ${String(SHORT_WINDOW)}px high`);
   await page.setViewportSize(size);
   await settle(playing);
-
-  return true;
 }
 
-async function press(playing: Playing, control: Control): Promise<boolean> {
+async function press(playing: Playing, control: Control): Promise<void> {
   const { page } = playing;
   const spot = await aim(playing, control);
 
-  if (spot === null) return false;
+  if (spot === null) return;
 
   const options = await page.evaluate((key) => window.screenCheck.optionsOf(key), control.key);
 
   if (options.length > 0) {
     await chooseEach(playing, control, options);
 
-    return false;
+    return;
   }
 
   await movesAround(playing, control, () => page.mouse.click(spot.x, spot.y));
 
-  return (await page.evaluate(() => window.screenCheck.hasChanged())) && inspect(playing, control);
+  if (await page.evaluate(() => window.screenCheck.hasChanged())) await inspect(playing, control);
 }
 
-async function reset(playing: Playing, address: string): Promise<void> {
-  const { page } = playing;
+async function reset(playing: Playing): Promise<void> {
+  const { address, page } = playing;
 
   if (page.url() === address) {
     await page.keyboard.press("Escape");
     await settle(playing);
   }
 
-  if (page.url() !== address || (await page.evaluate(() => window.screenCheck.layerIsOpen()))) {
+  const isAsBefore =
+    page.url() === address &&
+    !keepsOwnLook(playing) &&
+    !(await page.evaluate(() => window.screenCheck.layerIsOpen()));
+
+  if (!isAsBefore) {
     await openPlainly(playing);
   }
 }
 
-async function bringBack(playing: Playing, { key, name }: Control): Promise<boolean> {
-  const { add, page } = playing;
-  const isThere = () => page.evaluate((wanted) => window.screenCheck.isThere(wanted), key);
+const isThere = ({ page }: Playing, { key }: Control) =>
+  page.evaluate((wanted) => window.screenCheck.isThere(wanted), key);
 
-  if (await isThere()) return true;
+async function pressOnly(playing: Playing, control: Control): Promise<void> {
+  const spot = await aim(playing, control);
+
+  if (spot === null) return;
+
+  await playing.page.mouse.click(spot.x, spot.y);
+  await settle(playing);
+  await playing.page.evaluate(dressAndSettle);
+  await playing.page.evaluate(() => window.screenCheck.markLayer());
+}
+
+const isFree = ({ page }: Playing, { key }: Control) =>
+  page.evaluate((wanted) => window.screenCheck.isFree(wanted), key);
+
+async function walkTo(playing: Playing, { control, way }: Step): Promise<boolean> {
+  await sequence([...way], async (step) => {
+    if (await isThere(playing, step)) await pressOnly(playing, step);
+  });
+
+  return isFree(playing, control);
+}
+
+async function bringBack(playing: Playing, step: Step): Promise<boolean> {
+  if (await isFree(playing, step.control)) return true;
+
+  if (step.way.length > 0) {
+    await reset(playing);
+
+    if (await walkTo(playing, step)) return true;
+  }
 
   await openPlainly(playing);
 
-  if (await isThere()) return true;
+  if ((await walkTo(playing, step)) || (await isThere(playing, step.control))) return true;
 
-  add("lost-control", [`${name} was there on the first load and is gone on another`]);
+  const [opener] = step.way.toReversed();
+
+  playing.add("lost-control", [
+    `${step.control.name} was there ${opener === undefined ? "on the first load" : `after a press on ${opener.name}`} and is gone on another`,
+  ]);
 
   return false;
 }
 
-async function pressFully(playing: Playing, control: Control, address: string): Promise<void> {
-  if (playing.tried.has(control.key)) return;
+async function pressFilled(playing: Playing, step: Step): Promise<void> {
+  if (!(await bringBack(playing, step))) return;
 
-  playing.tried.add(control.key);
-
-  if (!(await bringBack(playing, control))) return;
-
-  if (await press(playing, control)) {
-    const inside = await playing.page.evaluate(() => window.screenCheck.layerControls());
-
-    await sequence(
-      inside.filter(({ key }) => !playing.tried.has(key)),
-      async (choice) => {
-        playing.tried.add(choice.key);
-        await press(playing, choice);
-      },
-    );
-  }
-
-  await reset(playing, address);
-
-  if (!control.submits) return;
-
-  const pressFilled = async () => {
-    if (!(await bringBack(playing, control))) return;
-
-    await playing.page.evaluate((key) => window.screenCheck.fillForm(key), control.key);
-    await settle(playing);
-    await press(playing, control);
-    await reset(playing, address);
-  };
-
-  await sequence([500, 429] as const, async (refusal) => {
-    playing.network.refusal = refusal;
-    await pressFilled();
-  });
-  playing.network.refusal = 500;
-
-  if (!playing.network.hasRefusedKey || playing.network.givesKeys) return;
-
-  playing.network.givesKeys = true;
-  await pressFilled();
-  playing.network.givesKeys = false;
+  await playing.page.evaluate((key) => window.screenCheck.fillForm(key), step.control.key);
+  await settle(playing);
+  await press(playing, step.control);
+  await reset(playing);
 }
 
-async function typeInto(playing: Playing, control: Control): Promise<void> {
+async function submitFilled(playing: Playing, step: Step): Promise<void> {
+  const { network } = playing;
+
+  await sequence([500, 429] as const, async (refusal) => {
+    network.refusal = refusal;
+    await pressFilled(playing, step);
+  });
+  network.refusal = 500;
+
+  if (!network.hasRefusedKey || network.givesKeys) return;
+
+  network.givesKeys = true;
+  await pressFilled(playing, step);
+  network.givesKeys = false;
+}
+
+async function typeInto(playing: Playing, step: Step): Promise<void> {
   const { add, page } = playing;
+  const { control } = step;
 
   await openPlainly(playing);
 
-  const spot = (await bringBack(playing, control)) ? await aim(playing, control, "form") : null;
+  const spot = (await bringBack(playing, step)) ? await aim(playing, control, "form") : null;
 
   if (spot === null) return;
 
@@ -233,10 +267,16 @@ async function typeInto(playing: Playing, control: Control): Promise<void> {
   await page.keyboard.press("ControlOrMeta+A");
 
   const all = new Map<string, string>();
+  const letters = await page.evaluate((key) => window.screenCheck.lettersFor(key), control.key);
 
-  await sequence(TYPED, async (letter) => {
+  await sequence([...letters], async (letter) => {
     await page.keyboard.insertText(letter);
     await page.evaluate(() => window.screenCheck.calm(2, 200));
+
+    if (!(await page.evaluate((wanted) => window.screenCheck.hasTyped(wanted), letter))) {
+      add("lost-typing", [`${control.name} does not take what is typed into it`]);
+    }
+
     for (const what of await page.evaluate(() => window.screenCheck.moved())) {
       const [place = "", by = ""] = what.split(" moved ");
 
@@ -249,27 +289,56 @@ async function typeInto(playing: Playing, control: Control): Promise<void> {
   );
 }
 
-export async function play(
-  visit: Visit,
-  { press: presses, type }: Assigned,
-): Promise<Array<Finding>> {
+async function tryOut(playing: Playing, step: Step): Promise<void> {
+  const { page, tried } = playing;
+  const { control, way } = step;
+
+  if (tried.has(control.key)) return;
+
+  tried.add(control.key);
+
+  if (control.kind === "type") {
+    await typeInto(playing, step);
+
+    return;
+  }
+
+  if (!(await bringBack(playing, step))) return;
+
+  await press(playing, control);
+
+  if (way.length < DEEPEST) {
+    const revealed = await page.evaluate(() => window.screenCheck.revealedControls());
+
+    await sequence([...revealed], (next) =>
+      tryOut(playing, { control: next, way: [...way, control] }),
+    );
+  }
+
+  if (way.length === 0 || control.submits) await reset(playing);
+
+  if (control.submits) await submitFilled(playing, step);
+}
+
+export async function play(visit: Visit, { controls, known }: Assigned): Promise<Array<Finding>> {
   const { at, page } = visit;
-  const found: Array<Finding> = [];
+
+  await openPlainly(visit);
+
+  const found = await arrivalFaults(visit);
   const playing: Playing = {
     ...visit,
     found,
-    tried: new Set(),
+    address: page.url(),
+    tried: new Set(known),
     add: (rule, all) => {
       found.push(...all.map((what) => ({ rule, at, what })));
     },
   };
 
-  await openPlainly(visit);
+  for (const { key } of controls) playing.tried.delete(key);
 
-  const address = page.url();
+  await sequence([...controls], (control) => tryOut(playing, { control, way: [] }));
 
-  await sequence([...presses], (control) => pressFully(playing, control, address));
-  await sequence([...type], (control) => typeInto(playing, control));
-
-  return found;
+  return [...found, ...requestFaults(visit)];
 }

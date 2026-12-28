@@ -1,4 +1,4 @@
-import type { Page, Request, Route } from "@playwright/test";
+import type { Locator, Page, Request, Route } from "@playwright/test";
 import type { z } from "zod";
 
 import { OWNER_KEY_BYTES, OWNER_KEY_PREFIX } from "../../src/core/contract/access-contract.ts";
@@ -8,6 +8,7 @@ import type {
   ProposalStateSchema,
 } from "../../src/core/contract/proposal-contract.ts";
 import { sequence } from "../sample-instance/sequence.ts";
+import type { Fault } from "./page/elements.ts";
 import type { ScreenCheck } from "./page/main.ts";
 import type { Control } from "./page/moves.ts";
 
@@ -27,6 +28,7 @@ export interface Finding {
 
 export interface Looks {
   readonly storageKey: string;
+  readonly savePath: string;
   readonly first: Look;
   readonly styles: ReadonlyArray<Look>;
   readonly themes: ReadonlyArray<string>;
@@ -38,10 +40,18 @@ interface Held {
   readonly go: () => void;
 }
 
+export interface Landmark {
+  readonly role: Parameters<Page["getByRole"]>[0];
+  readonly name: string;
+}
+
+export type Landmarks = readonly [Landmark, ...Array<Landmark>];
+
 export interface Visit {
   readonly page: Page;
   readonly at: string;
   readonly path: string;
+  readonly shows: Landmarks;
   readonly isPhone: boolean;
   readonly size: { readonly width: number; readonly height: number };
   readonly looks: Looks;
@@ -65,23 +75,34 @@ const FONT_SHIFT = 0.05;
 const STEP_MS = 1500;
 const LOAD_MS = 15_000;
 
+const GIVEN_UP = "net::ERR_ABORTED";
+const NOT_SIGNED_IN = 401;
+const NOT_THERE = 404;
+const NEW_IMPORT = /^\/api\/imports\/list-/u;
+
+const isFace = (request: Request) =>
+  request.resourceType() === "font" || new URL(request.url()).pathname.endsWith(".woff2");
+
 const byRule = (rule: string, all: ReadonlyArray<string>) => all.map((what) => ({ rule, what }));
 
 export class Network {
   refusal: 429 | 500 = 500;
   givesKeys = false;
+  readonly refused = new Set<string>();
   #hasRefusedKey = false;
   #refusing = Promise.resolve();
   readonly #isSignedIn: boolean;
-  readonly #failedReads = new Set<string>();
+  readonly #failures = new Map<string, Fault>();
   readonly #open = new Set<Request>();
   readonly #waiting: Array<() => void> = [];
   #answers: Array<Held> | null = [];
   #faces: Array<Held> | null = [];
 
+  readonly #host: string;
   readonly #proposals: ProposalPage | undefined;
 
-  constructor(isSignedIn: boolean, proposals?: ProposalPage) {
+  constructor(base: string, isSignedIn: boolean, proposals?: ProposalPage) {
+    this.#host = new URL(base).host;
     this.#isSignedIn = isSignedIn;
     this.#proposals = proposals;
   }
@@ -90,25 +111,38 @@ export class Network {
     return this.#hasRefusedKey;
   }
 
-  get failedReads(): Array<string> {
-    return [...this.#failedReads];
+  get failures(): Array<Fault> {
+    return [...this.#failures.values()];
+  }
+
+  #fail(request: Request, why: string): void {
+    const { host, origin, pathname } = new URL(request.url());
+    const fault =
+      host === this.#host
+        ? { rule: isFace(request) ? "failed-font" : "failed-read", what: `${pathname} ${why}` }
+        : { rule: "outside-request", what: `the page asks ${origin}` };
+
+    this.#failures.set(fault.rule + fault.what, fault);
   }
 
   async watch(page: Page): Promise<void> {
     page.on("response", (response) => {
-      const { pathname } = new URL(response.url());
+      const request = response.request();
+      const isKnown =
+        (response.status() === NOT_SIGNED_IN && !this.#isSignedIn) ||
+        (response.status() === NOT_THERE && NEW_IMPORT.test(new URL(request.url()).pathname));
 
-      if (
-        this.#isSignedIn &&
-        !response.ok() &&
-        response.request().method() === "GET" &&
-        pathname.startsWith("/api/")
-      ) {
-        this.#failedReads.add(`${pathname} answered ${String(response.status())}`);
+      if (!response.ok() && request.method() === "GET" && !isKnown) {
+        this.#fail(request, `answered ${String(response.status())}`);
       }
     });
+    page.on("requestfailed", (request) => {
+      const why = request.failure()?.errorText ?? "an unknown error";
+
+      if (why !== GIVEN_UP) this.#fail(request, `got no answer, ${why}`);
+    });
     page.on("request", (request) => {
-      if (!request.url().endsWith(".woff2")) this.#open.add(request);
+      if (!isFace(request)) this.#open.add(request);
     });
     const close = (request: Request) => {
       this.#open.delete(request);
@@ -118,6 +152,10 @@ export class Network {
     page.on("requestfinished", close);
     page.on("requestfailed", close);
     await page.route(/\/api\/|\.woff2/u, (route) => this.#answer(route));
+    await page.route(
+      new RegExp(`^https?://(?!${this.#host.replaceAll(".", String.raw`\.`)}/)`, "u"),
+      (route) => route.abort("addressunreachable"),
+    );
   }
 
   async #answer(route: Route): Promise<void> {
@@ -125,6 +163,7 @@ export class Network {
 
     if (route.request().method() !== "GET" && !GIVES_TOKEN.test(pathname)) {
       await this.#refusing;
+      this.refused.add(pathname);
 
       if (GIVES_KEY.test(pathname)) {
         this.#hasRefusedKey = true;
@@ -145,7 +184,7 @@ export class Network {
       return;
     }
 
-    const line = pathname.endsWith(".woff2") ? this.#faces : this.#answers;
+    const line = isFace(route.request()) ? this.#faces : this.#answers;
 
     if (line !== null && pathname !== "/api/session") {
       await new Promise<void>((go) => {
@@ -199,6 +238,7 @@ export class Network {
   }
 
   forgetLastPage(): void {
+    this.refused.clear();
     this.#open.clear();
     if (this.#answers !== null) this.#answers = [];
     if (this.#faces !== null) this.#faces = [];
@@ -279,6 +319,11 @@ async function answersOneByOne(
   return [went, ...(await answersOneByOne(visit, order))];
 }
 
+export const dressAndSettle = async () => {
+  await window.screenCheck.dressed();
+  await window.screenCheck.still();
+};
+
 async function open(visit: Visit): Promise<void> {
   await visit.page.goto("about:blank");
   visit.network.forgetLastPage();
@@ -287,13 +332,30 @@ async function open(visit: Visit): Promise<void> {
   await visit.page.evaluate((from) => import(from), MAIN);
 }
 
+const isSeen = (locator: Locator) => locator.first().isVisible();
+
+export async function arrivalFaults({ at, page, path, shows }: Visit): Promise<Array<Finding>> {
+  const missing = await Promise.all(
+    shows.map(async ({ name, role }) =>
+      (await isSeen(page.getByRole(role, { name }))) ? [] : [`shows no ${role} "${name}"`],
+    ),
+  );
+  const { pathname, search } = new URL(page.url());
+
+  return byRule("wrong-screen", [
+    ...missing.flat(),
+    ...(pathname + search === path ? [] : [`went on to ${pathname}${search}`]),
+    ...((await isSeen(page.locator("main[aria-busy='true']"))) ? ["is still busy"] : []),
+  ]).map(({ rule, what }) => ({ rule, at, what: `${path} ${what}` }));
+}
+
 export async function openPlainly(visit: Visit): Promise<void> {
   visit.network.letAnswersThrough();
   visit.network.letFacesThrough();
   await visit.page.setViewportSize(visit.size);
   await open(visit);
   await settle(visit);
-  await visit.page.evaluate(() => window.screenCheck.still());
+  await visit.page.evaluate(dressAndSettle);
 }
 
 async function loadInOrder(visit: Visit, order: ReadonlyArray<string>) {
@@ -320,13 +382,13 @@ async function loadFaults(visit: Visit): Promise<Array<Finding>> {
   const onData = [...shifts, ...other.shifts];
 
   network.letFacesThrough();
-  await page.evaluate(() => window.screenCheck.still());
+  await page.evaluate(dressAndSettle);
 
   const onFaces = await page.evaluate(() => window.screenCheck.takeShifts());
   const score = onFaces.reduce((sum, { value }) => sum + value, 0);
 
   return [
-    ...network.failedReads.map((what) => ({ rule: "failed-read", at, what })),
+    ...(await arrivalFaults(visit)),
     ...onData.map(({ what }) => ({ rule: "shift", at, what })),
     ...(score > FONT_SHIFT
       ? [{ rule: "font-shift", at, what: `${score.toFixed(3)}: ${onFaces[0]?.what ?? ""}` }]
@@ -363,11 +425,13 @@ async function grow({ page, size }: Visit): Promise<void> {
   );
 }
 
-const show = ({ looks, page }: Visit, shown: Look) =>
-  page.evaluate(([key, next]) => window.screenCheck.showLook(key, next), [
+const show = async ({ looks, page }: Visit, shown: Look) => {
+  await page.evaluate(([key, next]) => window.screenCheck.showLook(key, next), [
     looks.storageKey,
     shown,
   ] as const);
+  await page.evaluate(dressAndSettle);
+};
 
 async function shapeFaults({ isPhone, page }: Visit) {
   const { cutText, sideways, smallTargets, smallText } = await page.evaluate(
@@ -461,21 +525,26 @@ export async function partFaults(visit: Visit): Promise<Array<Finding>> {
   return found;
 }
 
+export const requestFaults = ({ at, network }: Visit): Array<Finding> =>
+  network.failures.map(({ rule, what }) => ({ rule, at, what }));
+
 export interface Seen {
   readonly findings: ReadonlyArray<Finding>;
-  readonly controls: {
-    readonly press: ReadonlyArray<Control>;
-    readonly type: ReadonlyArray<Control>;
-  };
+  readonly controls: ReadonlyArray<Control>;
+}
+
+export async function keysOn(visit: Visit): Promise<Array<string>> {
+  await openPlainly(visit);
+
+  const controls = await visit.page.evaluate(() => window.screenCheck.controls());
+
+  return controls.map(({ key }) => key);
 }
 
 export async function inspectScreen(visit: Visit): Promise<Seen> {
   const { at, isPhone, looks, page } = visit;
   const findings = await loadFaults(visit);
-  const controls = await page.evaluate(() => ({
-    press: window.screenCheck.controls("press"),
-    type: window.screenCheck.controls("type"),
-  }));
+  const controls = await page.evaluate(() => window.screenCheck.controls());
   const asSeen = await page.evaluate(
     (phone) => [...window.screenCheck.boxFaults(), ...window.screenCheck.controlFaults(phone)],
     isPhone,
@@ -485,6 +554,7 @@ export async function inspectScreen(visit: Visit): Promise<Seen> {
   await sequence([...looks.styles], async (style) => {
     findings.push(...(await styleFaults(visit, style)));
   });
+  findings.push(...requestFaults(visit));
 
   return { findings, controls };
 }

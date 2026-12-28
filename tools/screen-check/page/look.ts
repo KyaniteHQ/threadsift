@@ -74,5 +74,4 @@ export async function showLook(key: string, look: Look): Promise<void> {
   localStorage.setItem(key, JSON.stringify(look));
   window.dispatchEvent(new StorageEvent("storage", { key }));
   await takeover(look);
-  await still();
 }

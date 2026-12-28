@@ -1,4 +1,6 @@
-import { drawn, placeOf } from "./elements.ts";
+import { colorOf, over } from "./color.ts";
+import type { Rgba } from "./color.ts";
+import { app, drawn, holderOf, isChoice, isDrawn, placeOf } from "./elements.ts";
 import type { Fault } from "./elements.ts";
 
 interface State {
@@ -17,6 +19,7 @@ const STATE_CLASS =
   /(?:^|-)(?:active|busy|checked|current|folded|invalid|on|open|over|pressed|read|selected|unread)$/u;
 const PSEUDO_BOXES = [undefined, "::before", "::after"];
 const PARTS_WATCHED = 40;
+const PAPER: Rgba = [255, 255, 255, 1];
 const PAINT = [
   "background-color",
   "background-image",
@@ -37,7 +40,19 @@ const PAINT = [
 
 const edge = /^0px\b|\bnone\b/u;
 
+function groundOf(element: Element): Rgba {
+  const parent = element.parentElement;
+
+  if (parent === null) return PAPER;
+
+  const fill = colorOf(getComputedStyle(parent).backgroundColor);
+
+  return fill[3] === 1 ? fill : over(fill, groundOf(parent));
+}
+
 function paintOf(element: Element): string {
+  const ground = groundOf(element);
+
   return [element, ...element.querySelectorAll("*")]
     .slice(0, PARTS_WATCHED)
     .flatMap((each) => PSEUDO_BOXES.map((pseudo) => getComputedStyle(each, pseudo)))
@@ -46,6 +61,8 @@ function paintOf(element: Element): string {
         ? ""
         : PAINT.map((name) => {
             const value = style.getPropertyValue(name);
+
+            if (name === "background-color") return over(colorOf(value), ground).join(" ");
 
             return /^(?:border|outline)/u.test(name) && edge.test(value) ? "" : value;
           }).join(";"),
@@ -99,36 +116,45 @@ function classStates(element: Element): Array<State> {
   });
 }
 
-function checkedStates(element: Element): Array<State> {
-  if (!(element instanceof HTMLInputElement) || !["checkbox", "radio"].includes(element.type)) {
-    return [];
-  }
+const groupOf = (choice: HTMLInputElement) =>
+  choice.type === "radio" && choice.name !== ""
+    ? [...document.querySelectorAll<HTMLInputElement>("input[type='radio']")].filter(
+        ({ form, name }) => name === choice.name && form === choice.form,
+      )
+    : [choice];
 
-  return [
-    {
-      element: element.closest("label") ?? element,
-      label: "checked",
-      flip: () => {
-        const before = element.checked;
+const checkedStates = (): Array<State> =>
+  [...app().querySelectorAll("input")].flatMap((choice) => {
+    const element = holderOf(choice);
 
-        element.checked = !before;
+    if (!isChoice(choice) || !isDrawn(element)) return [];
 
-        return () => {
-          element.checked = before;
-        };
+    return [
+      {
+        element,
+        label: "checked",
+        flip: () => {
+          const before = groupOf(choice).map((each) => [each, each.checked] as const);
+
+          choice.checked = !choice.checked;
+
+          return () => {
+            for (const [each, was] of before) each.checked = was;
+          };
+        },
       },
-    },
-  ];
-}
+    ];
+  });
 
 function isShown({ element, flip }: State): boolean {
   const before = paintOf(element);
   const back = flip();
-  const after = paintOf(element);
 
-  back();
-
-  return before !== after;
+  try {
+    return before !== paintOf(element);
+  } finally {
+    back();
+  }
 }
 
 const wordOf = (name: string) => name.split("-").at(-1) ?? name;
@@ -148,9 +174,8 @@ let shown: ReadonlyArray<State> = [];
 export function rememberStates(): void {
   const states = drawn()
     .filter((element) => !(element instanceof SVGElement))
-    .flatMap((element) =>
-      attributeStates(element).concat(classStates(element), checkedStates(element)),
-    );
+    .flatMap((element) => attributeStates(element).concat(classStates(element)))
+    .concat(checkedStates());
 
   shown = [...Map.groupBy(states, (state) => kindOf(state)).values()]
     .flatMap(([first]) => (first === undefined ? [] : [first]))

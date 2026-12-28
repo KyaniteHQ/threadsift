@@ -3,6 +3,7 @@ import type { Floors } from "../measure.ts";
 import { boxFaults } from "./boxes.ts";
 import { controlFaults } from "./controls.ts";
 import { ringFaults } from "./focus.ts";
+import { dressed } from "./fonts.ts";
 import { lostStates, rememberStates } from "./forced.ts";
 import { canvasFaults, inkFaults } from "./ink.ts";
 import { calm, showLook, still } from "./look.ts";
@@ -14,14 +15,17 @@ import {
   fillForm,
   hasChanged,
   hasNewControls,
+  hasTyped,
+  isFree,
   isThere,
   LAYER,
-  layerControls,
   layerFaults,
   layerIsOpen,
+  lettersFor,
   markLayer,
   moved,
   optionsOf,
+  revealedControls,
 } from "./moves.ts";
 import { takeShifts } from "./shifts.ts";
 
@@ -33,14 +37,17 @@ const screenCheck = {
   chooseOption,
   controlFaults,
   controls,
+  dressed,
   fillForm,
   hasChanged,
   hasNewControls,
+  hasTyped,
   inkFaults,
+  isFree,
   isThere,
-  layerControls,
   layerFaults,
   layerIsOpen,
+  lettersFor,
   lostStates,
   markFaults,
   markLayer,
@@ -49,6 +56,7 @@ const screenCheck = {
   moved,
   optionsOf,
   rememberStates,
+  revealedControls,
   ringFaults,
   showLook,
   still,

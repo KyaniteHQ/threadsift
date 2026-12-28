@@ -5,6 +5,7 @@ import {
   drawnControls,
   FIELDS,
   hasText,
+  holderOf,
   isDrawn,
   isOff,
   placeOf,
@@ -18,6 +19,8 @@ const PRESSABLE =
   "button, summary, select, [role='button'], [role='switch'], [role='tab'], [role='radio'], [role='menuitem'], input[type='checkbox'], input[type='radio']";
 const TYPED = `:is(${FIELDS}):not(select, [readonly])`;
 const KINDS = { press: PRESSABLE, type: TYPED } as const;
+
+type Kind = keyof typeof KINDS;
 const GROUP =
   "[role='toolbar'], [role='group'], [role='radiogroup'], [role='dialog'], form, li, header, section, main";
 const ROW = "li, article";
@@ -25,9 +28,11 @@ const LAYER_MARK = "data-screen-check-layer";
 const FLOATING = new Set(["absolute", "fixed"]);
 const FILLED_WITH = "Sample value for a field";
 const EDGE = 1;
+const FLOAT_EDGE = 2;
 const MESSAGE_GAP = 40;
 
 export interface Control {
+  readonly kind: Kind;
   readonly key: string;
   readonly name: string;
   readonly submits: boolean;
@@ -52,8 +57,10 @@ interface Aimed {
   readonly scope: Element;
   readonly hasOtherParts: () => boolean;
   readonly controls: ReadonlySet<Element>;
+  readonly keys: ReadonlySet<string>;
   readonly places: ReadonlyArray<readonly [Element, Place]>;
   readonly own: readonly [Element, Place];
+  readonly ownSize: string;
   readonly address: string;
   readonly look: string;
   readonly scrolled: number;
@@ -82,20 +89,19 @@ const formOf = (element: Element) =>
 const keyOf = (element: Element) =>
   `${tagPath(element)}#${wordsOf(element).replaceAll(/\d+/gu, "0")}#${formOf(element)}`;
 
-const holderOf = (element: Element): Element =>
-  element instanceof HTMLInputElement && ["checkbox", "radio"].includes(element.type)
-    ? (element.closest("label") ?? element)
-    : element;
-
-const shown = (kind: keyof typeof KINDS) =>
+const shown = (kind: Kind) =>
   [...app().querySelectorAll<HTMLElement>(KINDS[kind])].filter((element) =>
     isDrawn(holderOf(element)),
   );
 
-const usable = (kind: keyof typeof KINDS) => shown(kind).filter((element) => !isOff(element));
+const shownIn = (area: string) =>
+  [...shown("press"), ...shown("type")].filter((element) => element.closest(area) !== null);
 
-export function controls(kind: keyof typeof KINDS): Array<Control> {
+const usable = (kind: Kind) => shown(kind).filter((element) => !isOff(element));
+
+function controlsOf(kind: Kind): Array<Control> {
   const all = usable(kind).map((element) => ({
+    kind,
     key: keyOf(element),
     name: placeOf(element),
     submits:
@@ -108,10 +114,10 @@ export function controls(kind: keyof typeof KINDS): Array<Control> {
   ].toReversed();
 }
 
+export const controls = () => [...controlsOf("press"), ...controlsOf("type")];
+
 const find = (key: string) =>
   [...usable("press"), ...usable("type")].find((element) => keyOf(element) === key);
-
-export const isThere = (key: string) => find(key) !== undefined;
 
 const scrolledBy = (element: Element | null): number =>
   element === null ? 0 : element.scrollTop + scrolledBy(element.parentElement);
@@ -123,12 +129,30 @@ function placeNow(element: Element): Place {
 }
 
 const isOver = (target: Element, hit: Element | null) =>
-  hit !== null && (target.contains(hit) || hit.contains(target));
+  hit !== null && (target.contains(hit) || hit.closest("label")?.control === target);
 
 function middleOf(target: Element) {
   const box = target.getBoundingClientRect();
 
   return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+}
+
+export const isThere = (key: string) => find(key) !== undefined;
+
+export function isFree(key: string): boolean {
+  const element = find(key);
+
+  if (element === undefined) return false;
+
+  const target = holderOf(element);
+
+  bringIntoView(target);
+
+  const { x, y } = middleOf(target);
+  const hit = document.elementFromPoint(x, y);
+  const cover = isOver(target, hit) ? null : floatingParent(hit);
+
+  return cover === null || cover.contains(target);
 }
 
 function bringIntoView(target: Element): void {
@@ -192,11 +216,13 @@ export function aimAt(key: string, reach: Reach): Spot | null {
       );
     },
     controls: new Set(all),
+    keys: new Set(controls().map((control) => control.key)),
     places: [
       ...(element instanceof HTMLSelectElement || element.ariaExpanded !== null ? [] : [target]),
       ...beside.map((other) => holderOf(other)),
     ].map((each) => [each, placeNow(each)]),
     own: [target, placeNow(target)],
+    ownSize: sizeOf(target),
     address: location.href,
     look: lookNow(),
     scrolled: scrolledBy(element.parentElement),
@@ -213,6 +239,8 @@ export function aimAt(key: string, reach: Reach): Spot | null {
     under: isOver(target, hit) ? null : hit === null ? "nothing" : placeOf(hit),
   };
 }
+
+const sizeOf = (element: Element) => getComputedStyle(element).fontSize;
 
 const lineOf = (element: Element) => {
   const { fontSize, lineHeight } = getComputedStyle(element);
@@ -244,11 +272,13 @@ export function moved(): Array<string> {
     return [];
   }
 
+  const [target] = aimed.own;
+  const hasNewLook = aimed.look !== lookNow();
+  const keepsOwnPlace = floatingParent(target) !== null && aimed.ownSize === sizeOf(target);
+  const watched = hasNewLook ? (keepsOwnPlace ? [aimed.own] : []) : places;
+  const edge = hasNewLook ? FLOAT_EDGE : EDGE;
   const allowed =
-    EDGE + (pressed instanceof HTMLButtonElement ? furtherLines(texts) + replacedLines(texts) : 0);
-
-  const floats = floatingParent(aimed.own[0]) !== null;
-  const watched = aimed.look === lookNow() ? places : floats ? [aimed.own] : [];
+    edge + (pressed instanceof HTMLButtonElement ? furtherLines(texts) + replacedLines(texts) : 0);
 
   return watched.flatMap(([element, was]) => {
     if (!element.isConnected || !isDrawn(element)) return [];
@@ -257,7 +287,7 @@ export function moved(): Array<string> {
     const down = Math.min(Math.abs(now.top - was.top), Math.abs(now.inside - was.inside));
     const across = Math.abs(now.left - was.left);
 
-    return now.width > 0 && (across > EDGE || down > allowed)
+    return now.width > 0 && (across > edge || down > allowed)
       ? [
           `${placeOf(element)} moved ${(now.left - was.left).toFixed(0)},${(now.top - was.top).toFixed(0)}`,
         ]
@@ -286,7 +316,10 @@ export function markLayer(): boolean {
     }),
   );
 
-  for (const each of document.querySelectorAll(`[${LAYER_MARK}]`)) each.removeAttribute(LAYER_MARK);
+  for (const each of document.querySelectorAll(LAYER)) {
+    if (!isDrawn(each)) each.removeAttribute(LAYER_MARK);
+  }
+
   for (const each of layers) each.setAttribute(LAYER_MARK, "");
 
   return layers.size > 0;
@@ -319,18 +352,40 @@ export function layerFaults(): Array<Fault> {
   });
 }
 
-export const layerControls = () => {
-  const inside = new Set(drawnControls(`${LAYER} *`).map((element) => keyOf(element)));
+export function revealedControls(): Array<Control> {
+  if (aimed === null || aimed.address !== location.href) return [];
 
-  return controls("press").filter(({ chooses, key }) => chooses && inside.has(key));
-};
+  const { keys, look } = aimed;
+  const inLayer = new Set(shownIn(LAYER).map((element) => keyOf(element)));
+
+  return controls().filter(({ key }) => !keys.has(key) && (look === lookNow() || inLayer.has(key)));
+}
+
+const DIGITS = ["1", "2"];
+const LINK_PARTS = ["h", "ttps:", "//", "a", ".example/b"];
+
+const takesDigits = (field: HTMLInputElement | HTMLTextAreaElement) =>
+  field.type === "number" || ["decimal", "numeric"].includes(field.inputMode);
+
+const textField = (element: Element | null) =>
+  element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement ? element : null;
+
+export function lettersFor(key: string): ReadonlyArray<string> {
+  const field = textField(find(key) ?? null);
+
+  return field !== null && takesDigits(field) ? DIGITS : LINK_PARTS;
+}
+
+export function hasTyped(letter: string): boolean {
+  const field = textField(document.activeElement);
+
+  return field !== null && field === aimed?.element && field.value.includes(letter);
+}
 
 function sampleFor(field: HTMLInputElement | HTMLTextAreaElement): string {
   if (field.type === "url" || field.inputMode === "url") return "https://example.com/hook";
 
-  return field.type === "number" || ["decimal", "numeric"].includes(field.inputMode)
-    ? "1"
-    : FILLED_WITH;
+  return takesDigits(field) ? "1" : FILLED_WITH;
 }
 
 const isEmptyField = (field: Element): field is HTMLInputElement | HTMLTextAreaElement =>

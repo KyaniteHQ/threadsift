@@ -1,15 +1,6 @@
-import {
-  app,
-  drawn,
-  hasText,
-  FIELDS,
-  nameOf,
-  placeOf,
-  px,
-  scrollerOf,
-  scrolls,
-} from "./elements.ts";
+import { app, drawn, nameOf, placeOf, px, scrollerOf, scrolls } from "./elements.ts";
 import type { Fault } from "./elements.ts";
+import { fontFaults } from "./fonts.ts";
 
 const LINE = 12;
 const FLOATS = new Set(["absolute", "fixed"]);
@@ -152,32 +143,15 @@ function hidingBar(element: Element): Array<Fault> {
     : [];
 }
 
-function foreignFont(element: Element, families: ReadonlySet<string>): Array<Fault> {
-  if (!hasText(element) && !element.matches(FIELDS)) return [];
-
-  const { fontFamily } = getComputedStyle(element);
-
-  return fontFamily.includes(",") || families.has(fontFamily.replaceAll('"', ""))
-    ? []
-    : [
-        {
-          rule: "foreign-font",
-          what: `${placeOf(element)} shows ${fontFamily}, the browser's own face`,
-        },
-      ];
-}
-
 export function boxFaults(): Array<Fault> {
-  const families = new Set([...document.fonts].map(({ family }) => family.replaceAll('"', "")));
-
   const elements = drawn();
 
   return [
     ...tallPage(),
+    ...fontFaults(),
     ...[...app().querySelectorAll("*")].flatMap((element) => escapes(element)),
     ...elements.flatMap((element) => sliver(element)),
     ...elements.flatMap((element) => emptyGaps(element)),
     ...elements.flatMap((element) => hidingBar(element)),
-    ...elements.flatMap((element) => foreignFont(element, families)),
   ];
 }
