@@ -1,5 +1,4 @@
 import type { Digest } from "../../../core/contract/digest-schema.ts";
-import { aliasAnswers } from "../../../core/contract/links.ts";
 import { aliasedItem, namingOf } from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { tokenIdOf } from "../../access/core/caller.ts";
@@ -25,14 +24,14 @@ async function saveShortLink(
   const known = await aliasedItem(ports.db, shortLink);
 
   const saved =
-    known !== undefined && aliasAnswers(known.address)
-      ? await saveLinked(
+    known === undefined
+      ? await saveResolution(ports, paste, await resolve(pasted))
+      : await saveLinked(
           ports,
           { originalUrl: pasted, address: known.address, digest, addedByToken },
           known,
           existing,
-        )
-      : await saveResolution(ports, paste, await resolve(pasted), known);
+        );
 
   return saved ?? saveShortLink(ports, paste, shortLink, resolve);
 }

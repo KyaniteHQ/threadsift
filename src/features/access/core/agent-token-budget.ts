@@ -4,7 +4,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { BUDGET_SPENT } from "../../../core/contract/agent-token-contract.ts";
 import type { BudgetSpent, TokenBudget } from "../../../core/contract/agent-token-contract.ts";
-import { aliasAnswers, isRefusedLink, parseLink } from "../../../core/contract/links.ts";
+import { isRefusedLink, parseLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
 import { DAY_MS, startOfNextUtcDay, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -158,17 +158,12 @@ async function possiblyNew(db: Database, urls: ReadonlyArray<string>): Promise<n
   const [stored, aliases] = await Promise.all([
     storedAddresses(db, [...links.values()]),
     db
-      .select({ key: itemAliases.normalizedUrl, address: itemAliases.address })
+      .select({ key: itemAliases.normalizedUrl })
       .from(itemAliases)
       .where(among(itemAliases.normalizedUrl, listed)),
   ]);
 
-  const known = new Set(stored.keys());
-
-  for (const { key, address } of aliases) {
-    if (aliasAnswers(address)) known.add(key);
-    else known.delete(key);
-  }
+  const known = new Set([...stored.keys(), ...aliases.map(({ key }) => key)]);
 
   return links.size - known.size;
 }

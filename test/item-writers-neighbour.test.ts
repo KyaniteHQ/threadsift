@@ -153,14 +153,14 @@ const CASES: ReadonlyArray<Case> = [
   {
     name: "gives an unfetched Item its real address",
     script: UNFETCHED,
-    change: (db, { address }) => written(itemPromoted(db, { id: 1, normalizedUrl: address }, LINK)),
+    change: (db, { address }) => written(itemPromoted(db, address, LINK)),
     touched: [REVISED, "items.normalized_url", "pending_pages"],
   },
   {
-    name: "gives an unfetched Item, known by its address alone, its real address and opens its fetch",
+    name: "gives an unfetched Item its real address and opens its fetch",
     script: UNFETCHED,
     change: (db, { address }) =>
-      itemPromotedAndFetching(db, { id: undefined, normalizedUrl: address }, LINK, {
+      itemPromotedAndFetching(db, address, LINK, {
         address: LINK.normalizedUrl,
         now: 1,
       }),
@@ -168,20 +168,19 @@ const CASES: ReadonlyArray<Case> = [
   },
   {
     name: "gives a fetched Item another address",
-    change: (db, { address }) => written(itemPromoted(db, { id: 1, normalizedUrl: address }, LINK)),
+    change: (db, { address }) => written(itemPromoted(db, address, LINK)),
     touched: [],
   },
   {
     name: "gives an unfetched Item the address that another Item holds",
     script: UNFETCHED,
-    change: (db, { address, beside }) =>
-      written(itemPromoted(db, { id: 1, normalizedUrl: address }, parseLink(beside))),
+    change: (db, { address, beside }) => written(itemPromoted(db, address, parseLink(beside))),
     touched: [],
   },
   {
-    name: "gives an Item a new address when its known address is that of another Item",
+    name: "gives a new address to the Item at an address that no Item holds",
     script: UNFETCHED,
-    change: (db, { beside }) => written(itemPromoted(db, { id: 1, normalizedUrl: beside }, LINK)),
+    change: (db) => written(itemPromoted(db, "https://short.example/none", LINK)),
     touched: [],
   },
   {

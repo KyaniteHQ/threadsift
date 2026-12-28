@@ -3,6 +3,7 @@ import { z } from "zod";
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import { ShortText } from "../../../core/contract/digest-text.ts";
 import { ARTICLE_KIND, KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
+import { isRedditShareLink } from "../../../core/contract/links.ts";
 import {
   PENDING_PAGE_ADDRESS_FIELD,
   PENDING_PAGE_FIELD,
@@ -126,6 +127,12 @@ export const MEDIA_RULE: RowRule = (row) =>
   (row["outcome"] === "failed") !== isAbsent(row["reason"]) &&
   (row["outcome"] === "stored") ===
     (!isAbsent(row["file_key"]) && !isAbsent(row["content_type"]) && !isAbsent(row["size"]));
+
+export const ALIAS_RULE: RowRule = (row) => {
+  const address = z.string().safeParse(row["address"]);
+
+  return address.success && !(URL.canParse(address.data) && isRedditShareLink(address.data));
+};
 
 export const THREAD_RULE: RowRule = (row) =>
   (row["source"] === "reddit" ||

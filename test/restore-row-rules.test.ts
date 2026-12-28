@@ -263,6 +263,15 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
     assert.ok(!verdictsOf(Number.MAX_SAFE_INTEGER).includes("valid"));
   });
 
+  it("refuses a Short-link alias that ends at another link to resolve", () => {
+    const [post, share] = ["comments/abc/a_post/", "s/AbC123"].map((path) =>
+      verdictOf("item_aliases", { address: `https://www.reddit.com/r/library/${path}` }),
+    );
+
+    assert.equal(post, "valid");
+    assert.notEqual(share, "valid");
+  });
+
   it("refuses a Highlight whose quote is empty or whose context has no end", () => {
     const refused = [{ exact: "" }, { exact: " " }, { prefix: ENDLESS }, { suffix: ENDLESS }];
 

@@ -13,8 +13,7 @@ export type Naming =
   | { readonly kind: "alias"; readonly shortLink: string }
   | { readonly kind: "identity"; readonly link: Link; readonly addresses: ReadonlyArray<string> };
 
-export interface AliasedItem extends Link {
-  readonly id: number;
+interface AliasedItem extends Link {
   readonly address: string;
 }
 
@@ -25,7 +24,7 @@ export async function storedAddresses(
   links: ReadonlyArray<Link>,
 ): Promise<Map<string, string>> {
   const keys = links.map(({ normalizedUrl }) => normalizedUrl);
-  const paths = [...new Set(links.flatMap((link) => storedAddressPaths(link)))];
+  const paths = [...new Set(keys.flatMap((key) => storedAddressPaths(key)))];
   const matching = await matchingAddresses(db, keys, paths);
 
   return new Map(
@@ -62,7 +61,7 @@ async function matchingAddresses(
 }
 
 async function addressesOf(db: Database, link: Readonly<Link>): Promise<ReadonlyArray<string>> {
-  const paths = storedAddressPaths(link);
+  const paths = storedAddressPaths(link.normalizedUrl);
   if (paths.length === 0) return [];
 
   const known = await matchingAddresses(db, [link.normalizedUrl], paths);
@@ -98,7 +97,6 @@ export async function aliasedItem(
 ): Promise<AliasedItem | undefined> {
   const [found] = await db
     .select({
-      id: items.id,
       normalizedUrl: items.normalizedUrl,
       kind: items.kind,
       source: items.source,
