@@ -23,6 +23,14 @@ export function holdsRedditConnect(): Promise<boolean> {
   return browser.permissions.contains(REDDIT_PERMISSIONS);
 }
 
+export async function openSettings(): Promise<void> {
+  try {
+    await browser.runtime.openOptionsPage();
+  } catch (cause) {
+    logFailure("settings-open-failed", cause);
+  }
+}
+
 export async function requestAccess(
   request: () => Promise<boolean>,
   event: string,

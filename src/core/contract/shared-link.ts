@@ -1,6 +1,6 @@
 const LINK = /https?:\/\/\S+/iu;
 
-const TRAILING_PUNCTUATION = /[.,;:!?)\]}'"]+$/u;
+const TRAILING_PUNCTUATION = /(?<![.,;:!?)\]}'"])[.,;:!?)\]}'"]+$/u;
 
 interface SharedFields {
   readonly title: string;

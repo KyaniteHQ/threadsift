@@ -1,3 +1,4 @@
+import { CanonicalNumberTextSchema } from "../../../core/contract/canonical-number.ts";
 import { ITEM_FILES_ROOT, isSweptKey, itemFileKey } from "../../../core/contract/file-keys.ts";
 import type { VaultHeld } from "../../../core/kernel/vault-target.ts";
 import { logMonthFile, logMonthOfFile } from "../../../core/schema/vault-log-month.ts";
@@ -12,7 +13,6 @@ const LOG = "log";
 
 export const WIKI_FOLDERS = [ITEMS_FOLDER, TOPICS, LOG] as const;
 
-const ITEM_FOLDER = /^[1-9][0-9]*$/u;
 const TOPIC_NOTE = /^topic-([1-9][0-9]*)\.md$/u;
 
 export type VaultEntry =
@@ -66,7 +66,7 @@ export async function vaultLogMonths(listing: VaultListing): Promise<ReadonlyArr
 }
 
 export function isItemFolder(name: string): boolean {
-  return ITEM_FOLDER.test(name) && Number.isSafeInteger(Number(name));
+  return CanonicalNumberTextSchema.safeParse(name).success;
 }
 
 export async function vaultSubjects(listing: VaultListing): Promise<ReadonlyArray<VaultSubject>> {
@@ -83,10 +83,10 @@ export async function vaultSubjects(listing: VaultListing): Promise<ReadonlyArra
         : [],
     ),
     ...topics.flatMap(({ kind, name }) => {
-      const topic = Number(TOPIC_NOTE.exec(name)?.[1]);
+      const topic = CanonicalNumberTextSchema.safeParse(TOPIC_NOTE.exec(name)?.[1]);
 
-      return kind === "file" && Number.isSafeInteger(topic)
-        ? [{ kind: "topic" as const, topic }]
+      return kind === "file" && topic.success
+        ? [{ kind: "topic" as const, topic: topic.data }]
         : [];
     }),
     ...months.map((month) => ({ kind: "log-month" as const, month })),

@@ -1,10 +1,8 @@
 import { z } from "zod";
 
-import { AI_MODEL_MAX } from "../../core/contract/provider-families.ts";
+import { AI_MODEL_MAX, ANTHROPIC_EFFORTS } from "../../core/contract/provider-families.ts";
 import type { CliRunner } from "../../core/kernel/ai-runtime.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
-
-export const CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
 const ALIASES = ["fable", "opus", "sonnet", "haiku"] as const;
 const CLI_DEFAULT = "default";
@@ -33,7 +31,7 @@ export type ClaudeModels = Pick<CliRunner, "models" | "listSource">;
 
 export const DOCUMENTED_MODELS: ClaudeModels = {
   listSource: "fixed",
-  models: ALIASES.map((id) => ({ id, efforts: CLAUDE_EFFORTS })),
+  models: ALIASES.map((id) => ({ id, efforts: ANTHROPIC_EFFORTS })),
 };
 
 export const MODELS_REQUEST = `${JSON.stringify({
@@ -61,8 +59,8 @@ function optionOf({ value, resolvedModel, displayName, supportedEffortLevels }: 
     ...(resolvedModel === undefined ? null : { runs: resolvedModel }),
     efforts:
       supportedEffortLevels === undefined
-        ? CLAUDE_EFFORTS
-        : CLAUDE_EFFORTS.filter((level) => supportedEffortLevels.includes(level)),
+        ? ANTHROPIC_EFFORTS
+        : ANTHROPIC_EFFORTS.filter((level) => supportedEffortLevels.includes(level)),
   };
 }
 

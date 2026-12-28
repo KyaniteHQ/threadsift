@@ -13,7 +13,7 @@ import { scanMarkdown } from "../src/core/kernel/markdown-images.ts";
 import { networkResponseOf, wireResponseOf } from "../src/core/kernel/network.ts";
 import type { Network } from "../src/core/kernel/network.ts";
 import { readAgainOnce } from "../src/core/kernel/read-again.ts";
-import { retryAfterMs } from "../src/core/kernel/retry-after.ts";
+import { rateLimitResetAt, retryAfterMs } from "../src/core/kernel/retry-after.ts";
 import { items } from "../src/core/schema/schema.ts";
 import { instanceDatabase } from "./instance-database.ts";
 import { storedItem } from "./reading-fixtures.ts";
@@ -221,6 +221,17 @@ describe("the time a site asks to wait", () => {
 
     assert.equal(retryAfterMs("Sat, 26 Dec 2026 09:00:00 GMT", now), 0);
     assert.equal(retryAfterMs("soon", now), null);
+  });
+
+  it("holds a limited service until the reset it names, and never longer than a day", () => {
+    const now = Date.UTC(2026, 11, 26, 10);
+
+    assert.equal(rateLimitResetAt(String(now / 1000 + 60), now), now + 60_000);
+    assert.equal(rateLimitResetAt(String(now), now), now + 86_400_000);
+
+    for (const past of [String(now / 1000), "-1", "soon", "", null]) {
+      assert.equal(rateLimitResetAt(past, now), null);
+    }
   });
 });
 

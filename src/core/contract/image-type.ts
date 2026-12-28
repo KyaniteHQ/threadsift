@@ -27,6 +27,8 @@ const AVIF_BRANDS: ReadonlySet<string> = new Set(["avif", "avis"]);
 
 const BRAND_SCAN_BYTES = 64;
 
+const AVIF_HEAD_BYTES = 16;
+
 const ASCII = new TextDecoder("latin1");
 
 export function declaredImageType(contentType: string | null): ImageType | null {
@@ -72,5 +74,5 @@ export function sniffImageType(bytes: Uint8Array): ImageType | null {
 
   if (riff) return "image/webp";
 
-  return bytes.length >= 16 && isAvif(bytes) ? "image/avif" : null;
+  return bytes.length >= AVIF_HEAD_BYTES && isAvif(bytes) ? "image/avif" : null;
 }

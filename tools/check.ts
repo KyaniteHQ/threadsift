@@ -14,9 +14,15 @@ const CHAINS: ReadonlyArray<ReadonlyArray<string>> = [
   ["check:focus"],
   ["check:type-scale"],
   ["check:lengths"],
+  ["check:restated"],
   ["check:faces"],
   ["check:unicode"],
   ["check:versions"],
+  ["check:bot-shell"],
+  ["check:rejections"],
+  ["check:extension-state"],
+  ["check:store-listing"],
+  ["check:tab-code"],
 ];
 
 async function failureOf(part: string): Promise<string | null> {

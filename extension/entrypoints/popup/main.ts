@@ -1,5 +1,4 @@
-import { browser } from "wxt/browser";
-
+import { openSettings } from "../../lib/config.ts";
 import { logFailure } from "../../lib/log.ts";
 import { newestRequest } from "../../lib/newest-request.ts";
 import { button, element, mainButton, replaceControls, say } from "../../lib/page-look.ts";
@@ -21,6 +20,7 @@ import { TEXT } from "../../lib/text.ts";
 const SAVE_DEADLINE_MS = 240_000;
 
 let reddit: RedditView | null = null;
+let saving = false;
 
 const beginReddit = newestRequest();
 
@@ -52,7 +52,7 @@ function actions(state: Readonly<SaveState>): Array<HTMLElement> {
 
   switch (action) {
     case "settings":
-      return [mainButton(TEXT.openSettings, () => void browser.runtime.openOptionsPage())];
+      return [mainButton(TEXT.openSettings, () => void openSettings())];
     case "retry":
       return [mainButton(TEXT.tryAgain, () => void saveAndOffer())];
     case "none":
@@ -96,6 +96,8 @@ async function reconnect(): Promise<void> {
 }
 
 function hideReddit(): void {
+  if (redditBlock.contains(document.activeElement)) title.focus();
+
   reddit = null;
   redditBlock.hidden = true;
 }
@@ -140,9 +142,15 @@ async function save(): Promise<SaveState> {
 }
 
 async function saveAndOffer(): Promise<void> {
+  if (saving) return;
+
+  saving = true;
   withdrawReddit();
 
-  if (leavesRedditUnknown(await save())) await offerReconnect();
+  const saved = await save();
+  saving = false;
+
+  if (leavesRedditUnknown(saved)) await offerReconnect();
 }
 
 await saveAndOffer();

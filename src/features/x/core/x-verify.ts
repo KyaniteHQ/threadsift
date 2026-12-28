@@ -113,11 +113,11 @@ async function resolvedAll(
   hrefs: ReadonlyArray<string>,
   signal: AbortSignal,
   asking: Readonly<Asking>,
-  known: ReadonlyArray<readonly [string, string]> = [],
+  known = new Map<string, string>(),
 ): Promise<Resolved | null> {
   const [href, ...rest] = hrefs;
 
-  if (href === undefined) return new Map(known);
+  if (href === undefined) return known;
 
   if (asking.isStopped()) return null;
 
@@ -127,13 +127,9 @@ async function resolvedAll(
 
   if (found.kind === "unavailable") return null;
 
-  return resolvedAll(
-    network,
-    rest,
-    signal,
-    asking,
-    found.kind === "address" ? [...known, [href, found.address]] : known,
-  );
+  if (found.kind === "address") known.set(href, found.address);
+
+  return resolvedAll(network, rest, signal, asking, known);
 }
 
 async function checkedPost(

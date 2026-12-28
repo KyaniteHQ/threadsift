@@ -5,6 +5,7 @@ import { parseLink, redditRefOf } from "../../src/core/contract/links.ts";
 import { holdsInstanceAccess, instanceAnswer, instanceRequest } from "./config.ts";
 import type { Config } from "./config.ts";
 import { fillActive, loadConfig } from "./credentials.ts";
+import { logFailure } from "./log.ts";
 import { fetchThread } from "./reddit-thread.ts";
 import type { ThreadTab } from "./reddit-thread.ts";
 import { send } from "./save-request.ts";
@@ -72,6 +73,8 @@ export async function fillOpenedThread(tab: Readonly<ThreadTab>): Promise<void> 
     const config = await loadConfig();
 
     if (config !== null && (await mayFill(config))) await fillOnce(config, tab, controller.signal);
+  } catch (cause) {
+    logFailure("fill-failed", cause);
   } finally {
     filling.delete(key);
   }

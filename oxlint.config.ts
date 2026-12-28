@@ -1,9 +1,10 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 
 import cloudflare from "@cloudflare/oxlint-config";
 import { defineConfig } from "oxlint";
 import type { DummyRuleMap } from "oxlint";
 
+import { SOURCES } from "./src/core/contract/item-contract.ts";
 import { PRESET_OVERRIDES, PRESET_RULES } from "./tools/oxlint/preset-adjustments.ts";
 import { requireTsconfigs } from "./tools/oxlint/require-tsconfigs.ts";
 requireTsconfigs();
@@ -49,6 +50,15 @@ const CORE_FETCH = {
   message:
     "The core sends requests through the network port (ports.network) or ports.ai.request, which hold the rules for hosts and redirects.",
 };
+const PLATFORMS = ["cloudflare", "worker", "d1", "r2", "container", "node"];
+const WORKER_ENTRY = /entrypoint: "(?<path>[^"]+)"/u.exec(
+  readFileSync(new URL("cloudflare.config.ts", import.meta.url), "utf8"),
+)?.groups?.["path"];
+
+if (WORKER_ENTRY === undefined) {
+  throw new Error("cloudflare.config.ts names no entrypoint, so its imports go unchecked");
+}
+
 const VAULT_QUEUE_PATTERN = {
   regex: String.raw`(^|/)vault-queue\.ts$`,
   message:
@@ -315,6 +325,11 @@ export default defineConfig({
         "threadsift/elapsed-clock": "error",
         "threadsift/no-module-state": "error",
         "threadsift/one-sided-age": "error",
+        "threadsift/no-route-pattern": "error",
+        "threadsift/no-sql-exclusion-list": "error",
+        "threadsift/retry-after-reader": "error",
+        "threadsift/rounded-sql-cast": "error",
+        "threadsift/service-limit": ["error", { services: [...SOURCES], platforms: PLATFORMS }],
         "threadsift/state-owner": "error",
       },
     },
@@ -328,8 +343,28 @@ export default defineConfig({
       },
     },
     {
+      files: [WORKER_ENTRY],
+      rules: { "threadsift/lazy-entry": "error" },
+    },
+    {
       files: ["web/src/**", "extension/entrypoints/**", "extension/lib/**"],
       rules: { "threadsift/no-server-value-import": ["error", { forbidden: SERVER_MODULES }] },
+    },
+    {
+      files: ["web/src/**", "extension/entrypoints/**", "extension/lib/**"],
+      rules: { "threadsift/followed-media-query": "error" },
+    },
+    {
+      files: ["extension/entrypoints/**", "extension/lib/**"],
+      rules: {
+        "threadsift/extension-waits": "error",
+        "threadsift/picked-answer-fields": "error",
+        "threadsift/stable-page-parts": "error",
+      },
+    },
+    {
+      files: ["extension/entrypoints/**"],
+      rules: { "threadsift/page-state-answers": "error" },
     },
     {
       files: ["src/core/**", "src/features/**", "src/http/**"],

@@ -10,9 +10,11 @@ import { codeInPreRule } from "./rules/code-in-pre.ts";
 import { countedTextRule } from "./rules/counted-text.ts";
 import { elapsedClockRule } from "./rules/elapsed-clock.ts";
 import { errorBoundaryRecoversRule } from "./rules/error-boundary-recovers.ts";
+import { extensionWaitsRule } from "./rules/extension-waits.ts";
 import { fetchDeadlineRule } from "./rules/fetch-deadline.ts";
 import { focusAfterAwaitRule } from "./rules/focus-after-await.ts";
 import { focusPlaceRule } from "./rules/focus-place.ts";
+import { followedMediaQueryRule } from "./rules/followed-media-query.ts";
 import { followedStorageRule } from "./rules/followed-storage.ts";
 import { frozenOutsideValueRule } from "./rules/frozen-outside-value.ts";
 import { goneSubjectRule } from "./rules/gone-subject.ts";
@@ -28,6 +30,7 @@ import { keyHandlerRule } from "./rules/key-handler.ts";
 import { lateAnswerRule } from "./rules/late-answer.ts";
 import { lateNavigationRule } from "./rules/late-navigation.ts";
 import { layerImportsRule } from "./rules/layer-imports.ts";
+import { lazyEntryRule } from "./rules/lazy-entry.ts";
 import { leavingExpiresRule } from "./rules/leaving-expires.ts";
 import { listMarkupRule } from "./rules/list-markup.ts";
 import { liveRegionRule } from "./rules/live-region.ts";
@@ -47,19 +50,27 @@ import { noItemInsertRule } from "./rules/no-item-insert.ts";
 import { noLaggingStateRefRule } from "./rules/no-lagging-state-ref.ts";
 import { noModuleStateRule } from "./rules/no-module-state.ts";
 import { noRestrictedImportTypesRule } from "./rules/no-restricted-import-types.ts";
+import { noRoutePatternRule } from "./rules/no-route-pattern.ts";
 import { noServerValueImportRule } from "./rules/no-server-value-import.ts";
+import { noSqlExclusionListRule } from "./rules/no-sql-exclusion-list.ts";
 import { noTextComparisonRule } from "./rules/no-text-comparison.ts";
 import { noTextKeyRule } from "./rules/no-text-key.ts";
 import { onePassFillRule } from "./rules/one-pass-fill.ts";
 import { onePathReaderRule } from "./rules/one-path-reader.ts";
 import { oneSidedAgeRule } from "./rules/one-sided-age.ts";
+import { pageStateAnswersRule } from "./rules/page-state-answers.ts";
 import { pairedLayoutCleanupRule } from "./rules/paired-layout-cleanup.ts";
+import { pickedAnswerFieldsRule } from "./rules/picked-answer-fields.ts";
 import { playwrightLocatorRule } from "./rules/playwright-locator.ts";
 import { playwrightMeasureRule } from "./rules/playwright-measure.ts";
 import { playwrightStepOrderRule } from "./rules/playwright-step-order.ts";
 import { pureUpdaterRule } from "./rules/pure-updater.ts";
+import { retryAfterReaderRule } from "./rules/retry-after-reader.ts";
+import { roundedSqlCastRule } from "./rules/rounded-sql-cast.ts";
+import { serviceLimitRule } from "./rules/service-limit.ts";
 import { settledQuestionRule } from "./rules/settled-question.ts";
 import { singleFlightRule } from "./rules/single-flight.ts";
+import { stablePagePartsRule } from "./rules/stable-page-parts.ts";
 import { stateOwnerRule } from "./rules/state-owner.ts";
 import { staticImportSourceRule } from "./rules/static-import-source.ts";
 import { testCleanupRule } from "./rules/test-cleanup.ts";
@@ -89,9 +100,11 @@ export default eslintCompatPlugin({
     "counted-text": countedTextRule,
     "elapsed-clock": elapsedClockRule,
     "error-boundary-recovers": errorBoundaryRecoversRule,
+    "extension-waits": extensionWaitsRule,
     "fetch-deadline": fetchDeadlineRule,
     "focus-after-await": focusAfterAwaitRule,
     "focus-place": focusPlaceRule,
+    "followed-media-query": followedMediaQueryRule,
     "followed-storage": followedStorageRule,
     "frozen-outside-value": frozenOutsideValueRule,
     "gone-subject": goneSubjectRule,
@@ -107,6 +120,7 @@ export default eslintCompatPlugin({
     "late-answer": lateAnswerRule,
     "late-navigation": lateNavigationRule,
     "layer-imports": layerImportsRule,
+    "lazy-entry": lazyEntryRule,
     "leaving-expires": leavingExpiresRule,
     "list-markup": listMarkupRule,
     "live-region": liveRegionRule,
@@ -126,19 +140,27 @@ export default eslintCompatPlugin({
     "no-lagging-state-ref": noLaggingStateRefRule,
     "no-module-state": noModuleStateRule,
     "no-restricted-import-types": noRestrictedImportTypesRule,
+    "no-route-pattern": noRoutePatternRule,
     "no-server-value-import": noServerValueImportRule,
+    "no-sql-exclusion-list": noSqlExclusionListRule,
     "no-text-comparison": noTextComparisonRule,
     "no-text-key": noTextKeyRule,
     "one-pass-fill": onePassFillRule,
     "one-path-reader": onePathReaderRule,
     "one-sided-age": oneSidedAgeRule,
+    "page-state-answers": pageStateAnswersRule,
     "paired-layout-cleanup": pairedLayoutCleanupRule,
+    "picked-answer-fields": pickedAnswerFieldsRule,
     "playwright-locator": playwrightLocatorRule,
     "playwright-measure": playwrightMeasureRule,
     "playwright-step-order": playwrightStepOrderRule,
     "pure-updater": pureUpdaterRule,
+    "retry-after-reader": retryAfterReaderRule,
+    "rounded-sql-cast": roundedSqlCastRule,
+    "service-limit": serviceLimitRule,
     "settled-question": settledQuestionRule,
     "single-flight": singleFlightRule,
+    "stable-page-parts": stablePagePartsRule,
     "state-owner": stateOwnerRule,
     "static-import-source": staticImportSourceRule,
     "test-cleanup": testCleanupRule,
