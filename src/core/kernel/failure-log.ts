@@ -35,7 +35,7 @@ type LogText = z.output<typeof LogTextSchema>;
 
 const LOG_TEXT_MAX = 1000;
 
-const ADDRESS = /\b[a-z][a-z\d+.-]*:\/\/\S+/giu;
+const ADDRESS = /(?<![a-z\d+.-])[a-z\d+.-]+:\/\/\S+/giu;
 
 const QUERY = /\?\S+/gu;
 
