@@ -10,6 +10,7 @@ const FUNCTION = /(?<![\w$-])(?<name>\w+)\(\)\s*[({]/gu;
 const COMMAND_AHEAD = "(?<=(?:^|[;&|({!`]|\\b(?:then|do|else|if|while|until))[ \\t]*)";
 const VARIABLE = /^\$\{?(?<name>\w+)\}?(?:\/|$)/u;
 const POSITIONAL = /^\d+$/u;
+const EXPANSION = /\$\{?(?<name>\w+)\}?/gu;
 const STATE = /(?<![\w.-])state\/(?<name>(?:[\w-]|\.(?=[\w$])|\$\{?\w+\}?|\*)+)/gu;
 const IN_STATE =
   /(?<![\w$-])(?<variable>\w+)="?(?<value>[^"\s;]*(?<![\w.-])state(?:\/[^"\s;]*)?)"?(?=[\s;]|$)/gmu;
@@ -207,9 +208,48 @@ function followed(text: string): string {
   }, text);
 }
 
+function valuesIn(text: string, variable: string, index: number): ReadonlyArray<string> {
+  const name = functionAround(text, index);
+  const before = text.slice(0, index);
+  const listed = [
+    ...before.matchAll(
+      new RegExp(String.raw`\bfor[ \t]+${variable}[ \t]+in[ \t]+(?<words>[^;\n]+)`, "gu"),
+    ),
+  ].at(-1);
+
+  if (name === null) return listed?.groups?.["words"]?.trim().split(/\s+/u) ?? [];
+
+  const body = before.slice(before.lastIndexOf(`${name}()`));
+
+  if (listed !== undefined && body.includes(listed[0])) {
+    return listed.groups?.["words"]?.trim().split(/\s+/u) ?? [];
+  }
+
+  const position = new RegExp(String.raw`\b${variable}="?\$\{?(?<position>\d)`, "u").exec(body)
+    ?.groups?.["position"];
+
+  return position === undefined
+    ? []
+    : argumentsOf(text, name).map(([, words]) => words[Number(position) - 1] ?? "");
+}
+
+function namesOf(text: string, word: string, index: number): ReadonlyArray<string> {
+  return [...word.matchAll(EXPANSION)].reduce<ReadonlyArray<string>>(
+    (words, { 0: use, groups }) => {
+      const values = valuesIn(text, groups?.["name"] ?? "", index);
+      const known = values.length > 0 && values.every((value) => /^[\w-]+$/u.test(value));
+
+      return known
+        ? words.flatMap((each) => values.map((value) => each.replaceAll(use, () => value)))
+        : words;
+    },
+    [word],
+  );
+}
+
 function statesIn(word: string): ReadonlyArray<string> {
   return [...word.matchAll(STATE)].map(({ groups }) =>
-    (groups?.["name"] ?? "").replaceAll(/\$\{?\w+\}?/gu, "*"),
+    (groups?.["name"] ?? "").replaceAll(EXPANSION, "*"),
   );
 }
 
@@ -259,13 +299,18 @@ function markersIn(source: ShellText) {
     name,
     at: placeOf({ ...source, text }, index),
   });
+  const namedBy = (index: number, word: string) =>
+    namesOf(text, word, index).flatMap((each) => statesIn(each));
   const gates = [...testedWords(text), ...testedByCall(text)].flatMap(([index, word]) =>
-    statesIn(word).map(marker(index)),
+    namedBy(index, word).map(marker(index)),
   );
   const removed = [
-    ...argumentsOf(text, "rm").flatMap(([, words]) => words),
-    ...argumentsOf(text, "mv").flatMap(([, words]) => words.slice(0, -1)),
-  ].flatMap((word) => statesIn(word));
+    ...argumentsOf(text, "rm"),
+    ...argumentsOf(text, "mv").map(([index, words]): [number, ReadonlyArray<string>] => [
+      index,
+      words.slice(0, -1),
+    ]),
+  ].flatMap(([index, words]) => words.flatMap((word) => namedBy(index, word)));
 
   if (!source.path.endsWith(".md")) return { gates, removed };
 
@@ -285,13 +330,10 @@ function covers(removal: string, name: string): boolean {
   const literal = removal
     .split("*")
     .map((part) => part.replaceAll(/[$()+.?[\\\]^{|}]/gu, String.raw`\$&`));
-  const stem = name.split("*")[0] ?? "";
 
   return (
     removal === name ||
-    (!removal.startsWith("*") &&
-      (new RegExp(`^${literal.join(".*")}$`, "u").test(name) ||
-        (name.includes("*") && removal.startsWith(stem))))
+    (!removal.startsWith("*") && new RegExp(`^${literal.join(".*")}$`, "u").test(name))
   );
 }
 

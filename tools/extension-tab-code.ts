@@ -8,6 +8,7 @@ import {
   nodesIn,
   resolved,
   usedFrom,
+  valueAt,
 } from "./extension-modules.ts";
 import type { Found, Module, Node } from "./extension-modules.ts";
 
@@ -105,24 +106,81 @@ function madeAs(
   return init === null ? expression : madeAs(scopes, init, new Set([...followed, name]));
 }
 
-function signalsIn(scopes: ReadonlyArray<Node>, options: Node | null): ReadonlyArray<Node | null> {
+function signalIn(scopes: ReadonlyArray<Node>, options: Node | null): Node | null {
   const made = madeAs(scopes, options);
 
-  if (made === null) return [];
+  if (made === null) return null;
 
-  if (made.type !== "ObjectExpression") return [made];
+  if (made.type === "NewExpression" && called(made) === "Request") {
+    return signalIn(scopes, listAt(made, "arguments")[1] ?? null);
+  }
 
-  return listAt(made, "properties").flatMap((property) => {
-    if (property.type === "SpreadElement") return signalsIn(scopes, at(property, "argument"));
+  if (made.type !== "ObjectExpression") return made;
 
-    return nameOf(at(property, "key")) === "signal" ? [at(property, "value")] : [];
-  });
+  return listAt(made, "properties").reduce<Node | null>((signal, property) => {
+    if (property.type === "SpreadElement") {
+      return signalIn(scopes, at(property, "argument")) ?? signal;
+    }
+
+    return nameOf(at(property, "key")) === "signal" ? at(property, "value") : signal;
+  }, null);
+}
+
+function heardBy(node: Node): boolean {
+  if (node.type === "AssignmentExpression") {
+    return nameOf(at(at(node, "left"), "property")).startsWith("on");
+  }
+
+  return (
+    node.type === "CallExpression" && ["addEventListener", "addListener"].includes(called(node))
+  );
+}
+
+function neverAbortedFromOutside(scopes: ReadonlyArray<Node>, controller: string): boolean {
+  const nodes = scopes.flatMap((scope) => nodesIn(scope));
+  const made = nodes.some(
+    (node) =>
+      node.type === "VariableDeclarator" &&
+      nameOf(at(node, "id")) === controller &&
+      at(node, "init")?.type === "NewExpression" &&
+      called(at(node, "init") ?? node) === "AbortController",
+  );
+
+  const heard = new Set(nodes.filter((node) => heardBy(node)).flatMap((node) => nodesIn(node)));
+  const kept = new Set(
+    nodes.flatMap((node) => {
+      const object = node.type === "MemberExpression" ? at(node, "object") : null;
+      const property = nameOf(at(node, "property"));
+
+      return object !== null &&
+        (property === "signal" || (property === "abort" && !heard.has(node)))
+        ? [object]
+        : [];
+    }),
+  );
+  return (
+    made &&
+    nodes.every(
+      (node) =>
+        nameOf(node) !== controller ||
+        kept.has(node) ||
+        nodes.some((each) => each.type === "VariableDeclarator" && at(each, "id") === node),
+    )
+  );
 }
 
 function endsOnlyByItself(scopes: ReadonlyArray<Node>, signal: Node | null): boolean {
   const made = madeAs(scopes, signal);
 
-  if (made?.type !== "CallExpression") return made === null;
+  if (made === null || nameOf(made) === "undefined") return true;
+
+  if (made.type === "Literal") return valueAt(made, "value") === null;
+
+  if (made.type === "MemberExpression" && nameOf(at(made, "property")) === "signal") {
+    return neverAbortedFromOutside(scopes, nameOf(at(made, "object")));
+  }
+
+  if (made.type !== "CallExpression") return false;
 
   if (called(made) === "timeout") return true;
 
@@ -130,7 +188,9 @@ function endsOnlyByItself(scopes: ReadonlyArray<Node>, signal: Node | null): boo
 
   return (
     called(made) === "any" &&
-    listAt(joined ?? made, "elements").every((each) => endsOnlyByItself(scopes, each))
+    listAt(madeAs(scopes, joined ?? null) ?? made, "elements").every((each) =>
+      endsOnlyByItself(scopes, each),
+    )
   );
 }
 
@@ -155,8 +215,9 @@ function cannotBeCalledOff(scopes: ReadonlyArray<Node>, node: Node): boolean {
   const made = madeAs(scopes, request ?? null);
   const init = made?.type === "NewExpression" ? listAt(made, "arguments")[1] : undefined;
 
-  return [...signalsIn(scopes, options ?? null), ...signalsIn(scopes, init ?? null)].every((each) =>
-    endsOnlyByItself(scopes, each),
+  return endsOnlyByItself(
+    scopes,
+    signalIn(scopes, options ?? null) ?? signalIn(scopes, init ?? null),
   );
 }
 

@@ -192,9 +192,15 @@ void browser.scripting.executeScript({ target, func: seen }).catch(fail);`,
     const shared = "design/system/components.css";
     const pages = "extension/entrypoints/pages.css";
 
+    const look = "extension/lib/page-look.ts";
     const sheets = {
       "design/system/system.css": '@import "./components.css" layer(components);',
-      "extension/lib/page-look.ts": 'import "../../design/system/system.css";',
+      "index.html": '<script type="module" src="/web/src/main.tsx"></script>',
+      "extension/entrypoints/options/index.html": '<script type="module" src="./main.ts"></script>',
+      "extension/entrypoints/options/main.ts": 'import { draw } from "../../lib/page-look.ts";',
+      [look]: `import "../../design/system/system.css";
+import "../entrypoints/pages.css";
+export function draw() {}`,
       "web/src/main.tsx": 'import "./app.css";',
       [shared]: "[hidden] { display: none !important; }\n.btn { display: inline-flex; }",
       "web/src/app.css":
@@ -215,6 +221,15 @@ void browser.scripting.executeScript({ target, func: seen }).catch(fail);`,
       finds("check-hidden.ts", sheets, { [pages]: "#form { display: flex !important; }" }, [
         /pages\.css: "#form" sets an important display/u,
       ]),
+      finds(
+        "check-hidden.ts",
+        sheets,
+        { [look]: 'import "../entrypoints/pages.css"; export function draw() {}' },
+        [/pages\.css: "\.form" sets display, so it shows/u],
+      ),
+      finds("check-hidden.ts", sheets, { "index.html": "<main></main>" }, [
+        /index\.html starts no module/u,
+      ]),
     ]);
   });
 
@@ -227,6 +242,11 @@ void browser.scripting.executeScript({ target, func: seen }).catch(fail);`,
 export default defineContentScript({ main(ctx) {
   new MutationObserver(watched).observe(document, { childList: true });
   void fetch("/pins", { signal: AbortSignal.any([AbortSignal.timeout(5000), ctx.signal]) });
+  const cancelled = new AbortController();
+  window.addEventListener("pins-cancel", cancelled.abort.bind(cancelled), { signal: cancelled.signal });
+  const both = [AbortSignal.timeout(5000), cancelled.signal];
+  void fetch("/pins", { signal: AbortSignal.any(both) });
+  void fetch("/pins", { signal: AbortSignal.timeout(5000), ...{ signal: cancelled.signal } });
 } });`,
       },
       {
@@ -241,9 +261,21 @@ async function read(address, deadline) {
   await fetch(new Request(address, options));
   new XMLHttpRequest().open("GET", address);
 }
-void browser.scripting.executeScript({ target, func: read }).catch(fail);`,
+async function replaced(address, deadline) {
+  const cancelled = new AbortController();
+  const joined = { signal: cancelled.signal };
+  window.addEventListener("pins-cancel", () => cancelled.abort());
+  await fetch(address, { ...joined, signal: AbortSignal.timeout(deadline) });
+  await fetch(new Request(address, joined), { signal: null });
+  const unheard = new AbortController();
+  try {
+    await fetch(address, { signal: AbortSignal.any([AbortSignal.timeout(deadline), unheard.signal]) });
+  } finally { unheard.abort(); }
+}
+void browser.scripting.executeScript({ target, func: read }).catch(fail);
+void browser.scripting.executeScript({ target, func: replaced }).catch(fail);`,
       },
-      [9, 10, 11, 12, 13].map(
+      [9, 10, 11, 12, 13, 19, 20, 23].map(
         (line) =>
           new RegExp(String.raw`pins\.ts:${String(line)}: this runs in a tab and starts`, "u"),
       ),
@@ -324,7 +356,14 @@ Finds the pins.
         ...BOT,
         "bot/scripts/marks.sh": `: > "$HERE/state/told-$kind-$tag"
 [[ -e "$HERE/state/told-$kind-$tag" ]] || say
-rm -f -- "$HERE"/state/told-older-*
+rm -f -- "$HERE"/state/told-*
+told() {
+  local kind="$1" tag="$2"
+  [[ -e "$HERE/state/heard-$kind-$tag" ]] || say
+}
+told refused "$tag"
+told older "$tag"
+rm -f -- "$HERE"/state/heard-refused-* "$HERE"/state/heard-older-*
 seen="$HERE/state/seen"
 [[ -f "$seen" ]] || say
 rm -f -- "$seen"`,
@@ -337,7 +376,18 @@ rm -f -- "$seen"`,
 noted() { [[ -e "$1" ]]; }
 noted "$HERE/state/helped" || say
 kept "$HERE/state/moved" yes
-if test -s "$HERE/state/moved"; then mv -- "$HERE/tmp/one" "$HERE/state/moved"; fi`,
+if test -s "$HERE/state/moved"; then mv -- "$HERE/tmp/one" "$HERE/state/moved"; fi
+warned() {
+  local kind="$1" tag="$2"
+  [[ -e "$HERE/state/warned-$kind-$tag" ]] || say
+}
+warned refused "$tag"
+warned older "$tag"
+rm -f -- "$HERE"/state/warned-older-*
+for side in left right; do
+  [[ -e "$HERE/state/seen-$side-$tag" ]] || say
+done
+rm -f -- "$HERE"/state/seen-left-*`,
         "bot/marks.md": "When `state/alerted-$kind` exists, stay quiet.",
       },
       [
@@ -345,6 +395,8 @@ if test -s "$HERE/state/moved"; then mv -- "$HERE/tmp/one" "$HERE/state/moved"; 
         /marks\.sh:4: state\/helped decides/u,
         /marks\.sh:6: state\/moved decides/u,
         /marks\.md:1: state\/alerted-\* decides/u,
+        /marks\.sh:9: state\/warned-refused-\* decides/u,
+        /marks\.sh:15: state\/seen-right-\* decides/u,
       ],
     ));
 

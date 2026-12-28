@@ -1,14 +1,17 @@
 import { globSync, readFileSync } from "node:fs";
 import { posix } from "node:path";
 
+import { parseSync } from "vite";
+
 import { rulesOf } from "./css-cascade.ts";
 import type { Rule, Sheet } from "./css-cascade.ts";
 
-const SHARED = "design/system/";
-const PAGES = ["web/src/**/*.{ts,tsx}", "extension/{lib,entrypoints}/**/*.ts"];
+const PAGES = ["index.html", "extension/entrypoints/**/*.html"];
 const SHEETS = ["design/system/**/*.css", "web/src/**/*.css", "extension/entrypoints/**/*.css"];
 const IMPORT = /@import\s+(?:url\()?["'](?<path>\.[^"']+)["']/gu;
-const LOADS = /^import\s+["'](?<path>\.[^"']+\.css)["']/gmu;
+const SCRIPT = /<script\b[^>]*?\ssrc="(?<path>[^"]+)"/gu;
+const LINKED = /<link\b[^>]*?\shref="(?<path>[^"]+\.css)"/gu;
+const CARRIES = new Set(["ExportAllDeclaration", "ExportNamedDeclaration", "ImportDeclaration"]);
 const HIDDEN = "[hidden]";
 
 const root = new URL("../", import.meta.url);
@@ -31,14 +34,50 @@ function loaded(path: string, seen: Set<string>): void {
   for (const each of namedIn(path, IMPORT)) loaded(each, seen);
 }
 
-function loadedByPages(): Array<ReadonlySet<string>> {
-  return PAGES.flatMap((pattern) => globSync(pattern, { cwd: root })).flatMap((module) => {
-    const sheets = new Set<string>();
+function importedBy(module: string): Array<string> {
+  return parseSync(module, sheetAt(module).text).program.body.flatMap((statement) => {
+    if (!CARRIES.has(statement.type) || !("source" in statement)) return [];
 
-    for (const each of namedIn(module, LOADS)) loaded(each, sheets);
+    const typeOnly = [
+      "importKind" in statement ? statement.importKind : null,
+      "exportKind" in statement ? statement.exportKind : null,
+    ].includes("type");
+    const source = statement.source?.value;
 
-    return [...sheets].some((path) => path.startsWith(SHARED)) ? [sheets] : [];
+    return !typeOnly && source?.startsWith(".") === true
+      ? [posix.join(posix.dirname(module), source)]
+      : [];
   });
+}
+
+function sheetsOf(page: string): ReadonlySet<string> {
+  const from = (path: string) =>
+    path.startsWith("/") ? path.slice(1) : posix.join(posix.dirname(page), path);
+  const written = (pattern: RegExp) =>
+    [...sheetAt(page).text.matchAll(pattern)].map(({ groups }) => from(groups?.["path"] ?? ""));
+  const modules = new Set(written(SCRIPT));
+  const sheets = new Set<string>();
+
+  if (modules.size === 0) throw new Error(`${page} starts no module`);
+
+  for (const each of written(LINKED)) loaded(each, sheets);
+
+  for (const module of modules) {
+    for (const each of importedBy(module)) {
+      if (each.endsWith(".css")) loaded(each, sheets);
+      else modules.add(each);
+    }
+  }
+
+  return sheets;
+}
+
+function loadedByPages(): Array<ReadonlySet<string>> {
+  const pages = PAGES.flatMap((pattern) => globSync(pattern, { cwd: root }));
+
+  if (pages.length === 0) throw new Error("no page of the web app or the Extension was found");
+
+  return pages.map((page) => sheetsOf(page));
 }
 
 function shows({ declarations }: Rule): boolean {
@@ -63,8 +102,7 @@ function problemsIn(
   const rules = rulesOf(sheets);
   const rulesForAll = rules.filter((rule) => hidesAll(rule));
 
-  const everywhere =
-    pages.length > 0 && pages.every((page) => rulesForAll.some(({ path }) => page.has(path)));
+  const everywhere = pages.every((page) => rulesForAll.some(({ path }) => page.has(path)));
 
   const guarded = new Set(
     rules.flatMap(({ selector, within, declarations }) =>
@@ -95,6 +133,8 @@ function problemsIn(
 
 const paths = SHEETS.flatMap((pattern) => globSync(pattern, { cwd: root })).toSorted();
 const sheets = paths.map((path) => sheetAt(path));
+
+if (paths.length === 0) throw new Error("no stylesheet was found");
 const problems = [...new Set(problemsIn(sheets, loadedByPages()))];
 
 if (problems.length > 0) {
