@@ -5,6 +5,7 @@ import { delimiter, join, sep } from "node:path";
 
 import { z } from "zod";
 
+import { withCleanup } from "../src/core/kernel/failure-log.ts";
 import { loadInChromium } from "./extension-chrome-check.ts";
 import { saveInChromium } from "./extension-chrome-save.ts";
 import {
@@ -42,6 +43,8 @@ const LintSchema = z.object({
 
 class StepFailed extends Error {}
 
+const STEP_MS = 10 * 60_000;
+
 interface Spawn {
   readonly cwd: string;
   readonly env?: Readonly<Record<string, string>>;
@@ -59,6 +62,7 @@ function spawned(command: string, args: ReadonlyArray<string>, options: Spawn): 
   const result = spawnSync(command, args, {
     encoding: "utf8",
     maxBuffer: 64 * 1024 ** 2,
+    timeout: STEP_MS,
     ...options,
   });
 
@@ -272,7 +276,11 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 }
 
 try {
-  await packageExtension(work, held);
+  await withCleanup(
+    { event: "extension-package-not-cleaned", fields: {} },
+    () => packageExtension(work, held),
+    shutDown,
+  );
   process.stdout.write(`Store zips and the source archive are in ${join(ROOT, WXT_OUTPUT)}\n`);
 } catch (error) {
   removeStoreFiles();
@@ -280,6 +288,4 @@ try {
     `${messageOf(error)}\nThe store zips and the source archive were removed.\n`,
   );
   process.exitCode = 1;
-} finally {
-  await shutDown();
 }

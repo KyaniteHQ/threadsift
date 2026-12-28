@@ -15,13 +15,21 @@ const VITEST = "node_modules/vitest/vitest.mjs";
 
 const USAGE = "Usage: pnpm run compare:results <commit with the old code> [test file ...]";
 
+const RUN_MS = 30 * 60_000;
+
+const PREPARE_MS = 10 * 60_000;
+
 const LINE_SHOWN = 300;
 const LINE_BEFORE_CHANGE = 100;
 const LINES_SHOWN = 3;
 const DIFFERENCES_SHOWN = 40;
 
 function git(...args: ReadonlyArray<string>): void {
-  execFileSync("git", args, { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
+  execFileSync("git", args, {
+    cwd: ROOT,
+    stdio: ["ignore", "ignore", "inherit"],
+    timeout: PREPARE_MS,
+  });
 }
 
 function oldCheckout(commit: string, checkout: string): void {
@@ -29,6 +37,7 @@ function oldCheckout(commit: string, checkout: string): void {
   execFileSync("pnpm", ["install", "--frozen-lockfile", "--prefer-offline", "--ignore-scripts"], {
     cwd: checkout,
     stdio: ["ignore", process.stderr, "inherit"],
+    timeout: PREPARE_MS,
   });
 
   for (const folder of ["test", "tools/compare-results"]) {
@@ -44,6 +53,7 @@ async function recorded(checkout: string, results: string, tests: ReadonlyArray<
     cwd: checkout,
     env: { ...process.env, [RESULTS_FOLDER]: results },
     stdio: ["ignore", process.stderr, "inherit"],
+    timeout: RUN_MS,
   });
 
   await once(child, "close");

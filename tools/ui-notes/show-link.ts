@@ -7,6 +7,8 @@ import type { Stoppable } from "./stop-deadline.ts";
 
 const RUN_MS = 30_000;
 
+const STOP_GRACE_MS = 3000;
+
 const SHOW_LIFETIME_MS = 12 * 60 * 60 * 1000;
 
 const StatusSchema = z.object({ Self: z.object({ DNSName: z.string().min(1) }) });
@@ -22,7 +24,15 @@ function run(command: string, args: ReadonlyArray<string>, signal: AbortSignal):
     let stderr = "";
     const endGroup = (): void => {
       if (child.exitCode === null && child.signalCode === null && child.pid !== undefined) {
-        process.kill(-child.pid, "SIGTERM");
+        const group = -child.pid;
+        const forced = setTimeout(() => {
+          if (child.exitCode === null && child.signalCode === null) process.kill(group, "SIGKILL");
+        }, STOP_GRACE_MS);
+
+        child.once("close", () => {
+          clearTimeout(forced);
+        });
+        process.kill(group, "SIGTERM");
       }
     };
 

@@ -1,4 +1,3 @@
-import { createServer } from "node:net";
 import type { Server } from "node:net";
 
 import { z } from "zod";
@@ -19,16 +18,4 @@ export function onFreePort<Listener extends Server>(
       else reject(new Error("The server has no port."));
     });
   });
-}
-
-export async function freePort(): Promise<number> {
-  const { server, port } = await onFreePort(() => createServer());
-
-  await new Promise<void>((resolve) => {
-    server.close(() => {
-      resolve();
-    });
-  });
-
-  return port;
 }

@@ -3,6 +3,8 @@ import { dirname, resolve } from "node:path";
 
 import { chromium } from "@playwright/test";
 
+import { bestEffort, withCleanup } from "../src/core/kernel/failure-log.ts";
+
 const root = resolve(import.meta.dirname, "..");
 const SOURCE_FILE = "design/system/icon.svg";
 const MASKABLE_SIZE = 512;
@@ -71,8 +73,10 @@ function outputPath(file: string): string {
 
 const source = readFileSync(resolve(root, SOURCE_FILE), "utf8");
 const browser = await chromium.launch();
+const NOT_CLOSED = { event: "browser-not-closed", fields: {} } as const;
+const DRAW_MS = 2 * 60_000;
 
-try {
+const drawIcons = async (): Promise<void> => {
   const page = await browser.newPage();
   await page.setContent(filledPage(source));
 
@@ -104,6 +108,14 @@ try {
       );
     }),
   );
-} finally {
-  await browser.close();
-}
+};
+
+const overdue = setTimeout(() => {
+  void bestEffort(NOT_CLOSED, () => browser.close());
+}, DRAW_MS);
+
+await withCleanup(NOT_CLOSED, drawIcons, () => {
+  clearTimeout(overdue);
+
+  return browser.close();
+});

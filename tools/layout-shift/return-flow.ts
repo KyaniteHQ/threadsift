@@ -3,6 +3,8 @@ import type { Page } from "@playwright/test";
 import { libraryHeader } from "../../smoke/library-header.ts";
 import { mainPages } from "../../smoke/screen-checks.ts";
 import { SavedItemResponseSchema } from "../../src/core/contract/item-route-wire.ts";
+import { withCleanup } from "../../src/core/kernel/failure-log.ts";
+import { answerJson } from "../answer-json.ts";
 import { X_ITEMS } from "../sample-instance/library-x.ts";
 import type { Steps } from "./presses.ts";
 
@@ -37,8 +39,8 @@ export const returnToLibrary: Steps = async (page, tools) => {
   if (!response.ok()) {
     throw new Error(`Saving the synthetic Item answered ${String(response.status())}`);
   }
-  const { item } = SavedItemResponseSchema.parse(await response.json());
-  try {
+  const { item } = await answerJson("POST /api/items", response, SavedItemResponseSchema);
+  const measured = async () => {
     const layouts = await watchLibraryDraws(page);
     await page.goBack();
     await page.locator('.lib a[href^="/items/"]').first().waitFor();
@@ -50,7 +52,8 @@ export const returnToLibrary: Steps = async (page, tools) => {
     if (draws.length === 0 || draws.some(Boolean)) {
       throw new Error("Library drew an earlier visit's empty layout");
     }
-  } finally {
+  };
+  await withCleanup({ event: "synthetic-item-not-deleted", fields: {} }, measured, async () => {
     await page.request.delete(`${items}/${String(item.id)}`, {
       headers: {
         origin,
@@ -58,5 +61,5 @@ export const returnToLibrary: Steps = async (page, tools) => {
       },
       failOnStatusCode: true,
     });
-  }
+  });
 };

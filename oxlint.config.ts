@@ -95,6 +95,22 @@ const REACT_TRANSITIONS =
 
 const STORAGE_DOORS = ["web/src/base/storage-change.ts", "web/src/data/entered-library.ts"];
 
+const SILENT_SELECT = {
+  property: "selectOption",
+  message:
+    "The browser sees no input here, so it counts the shift that the choice causes as unexpected. Use select from tools/layout-shift/presses.ts, which presses keys.",
+};
+const SILENT_FILL = {
+  property: "fill",
+  message:
+    "The browser sees no input here, so it counts the shift that the text causes as unexpected. Use fill from tools/layout-shift/presses.ts, which presses keys.",
+};
+const SILENT_EVENTS = ["clear", "dispatchEvent"].map((property) => ({
+  property,
+  message:
+    "The browser sees no input here, so it counts the shift that the change causes as unexpected. Press the keys or the button with tools/layout-shift/presses.ts.",
+}));
+
 export default defineConfig({
   extends: [cloudflare],
   plugins: [
@@ -275,6 +291,30 @@ export default defineConfig({
       rules: { "eslint/no-await-in-loop": "off" },
     },
     {
+      files: ["tools/**"],
+      rules: {
+        "threadsift/tool-answer-text": "error",
+        "threadsift/tool-cleanup": "error",
+        "threadsift/tool-deadlines": "error",
+        "threadsift/tool-results": "error",
+      },
+    },
+    {
+      files: ["tools/layout-shift/**"],
+      rules: { "eslint/no-restricted-properties": ["error", SILENT_SELECT, ...SILENT_EVENTS] },
+    },
+    {
+      files: ["tools/layout-shift/**"],
+      excludeFiles: ["tools/layout-shift/presses.ts"],
+      rules: {
+        "eslint/no-restricted-properties": ["error", SILENT_SELECT, SILENT_FILL, ...SILENT_EVENTS],
+      },
+    },
+    {
+      files: ["test/**", "smoke/**", "tools/**"],
+      rules: { "threadsift/loopback-server": "error" },
+    },
+    {
       files: ["src/**"],
       excludeFiles: ["src/features/item/core/item-insert.ts"],
       rules: { "threadsift/no-item-insert": "error" },
@@ -291,6 +331,11 @@ export default defineConfig({
         "threadsift/rounded-sql-cast": "error",
         "threadsift/service-limit": ["error", { services: [...SOURCES], platforms: PLATFORMS }],
         "threadsift/state-owner": "error",
+      },
+    },
+    {
+      files: ["src/**", "tools/**"],
+      rules: {
         "threadsift/no-await-before-rethrow": [
           "error",
           { cannotThrow: CANNOT_THROW, finalizers: true },

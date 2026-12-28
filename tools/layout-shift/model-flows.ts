@@ -2,6 +2,8 @@ import type { Page } from "@playwright/test";
 
 import { AiSettingsViewSchema } from "../../src/core/contract/ai-settings-contract.ts";
 import type { AiSettingsView, ModelList } from "../../src/core/contract/ai-settings-contract.ts";
+import { withCleanup } from "../../src/core/kernel/failure-log.ts";
+import { answerJson } from "../answer-json.ts";
 import { button } from "./presses.ts";
 import type { Press, Steps } from "./presses.ts";
 
@@ -108,7 +110,7 @@ async function sample(
     await release.promise;
     await route.fulfill({ json: list });
   });
-  try {
+  const measured = async () => {
     await Promise.all([page.waitForRequest(path), page.reload()]);
     await page.locator('#ai [data-slot="model"] input[name="model"]').waitFor();
     const before = await offsets(page);
@@ -131,10 +133,11 @@ async function sample(
       throw new Error("Model answer moved a control");
     }
     checkControls(metrics, visit, name);
-  } finally {
+  };
+  await withCleanup({ event: "model-route-not-removed", fields: {} }, measured, async () => {
     release.resolve();
     await page.unroute(path);
-  }
+  });
 }
 
 export function modelRetryPresses(page: Page): ReadonlyArray<Press> {
@@ -166,7 +169,7 @@ export function modelRegionCase(name: keyof typeof CASES): Steps {
     const { settings } = CASES[name];
     await page.route("**/api/settings/ai", async (route) => {
       const response = await route.fetch();
-      const original = AiSettingsViewSchema.parse(await response.json());
+      const original = await answerJson("GET /api/settings/ai", response, AiSettingsViewSchema);
       await route.fulfill({
         response,
         json: {
