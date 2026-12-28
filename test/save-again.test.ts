@@ -6,7 +6,7 @@ import { z } from "zod";
 import { HighlightResponseSchema } from "../src/core/contract/highlight-contract.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { projectText } from "../src/core/contract/text-projection.ts";
-import { itemTextAt, postTextKey } from "./file-store-fixtures.ts";
+import { bytesOfKey, itemTextAt, postTextKey } from "./file-store-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
@@ -43,6 +43,11 @@ const OF_THE_ITEM =
 const NUMBER_OF_A_PICTURE = /\bimg\W\d+/gu;
 
 const SHOWN = 60;
+
+const PICTURES_OF_ITEM =
+  "select file_key as key from media where item_id = ? and file_key is not null order by position";
+
+const KeySchema = z.object({ key: z.string() });
 
 const OPEN_JOBS = "item_id = ? and state in ('queued', 'running')";
 
@@ -140,18 +145,33 @@ function changesOf(before: ReadonlyMap<string, string>, after: ReadonlyMap<strin
   });
 }
 
-const ANSWERS: Readonly<Record<string, (url: string) => Response>> = {
-  "a sign-in page": () =>
-    new Response("<!doctype html><title>Sign in</title><p>Sign in to go on.</p>", {
-      headers: { "content-type": "text/html" },
-    }),
-  "a page that is too long": () =>
-    new Response(`<!doctype html><title>The article</title><p>${"x".repeat(TOO_MANY_BYTES)}</p>`, {
-      headers: { "content-type": "text/html" },
-    }),
-  "a refusal": () => new Response("no", { status: 403 }),
-  "that nothing is there": () => new Response("gone", { status: 404 }),
-  "the same page": answered,
+interface Answered {
+  readonly answers: (url: string) => Response;
+  readonly fetch: "ok" | "status";
+}
+
+const ANSWERS: Readonly<Record<string, Answered>> = {
+  "a sign-in page": {
+    answers: () =>
+      new Response("<!doctype html><title>Sign in</title><p>Sign in to go on.</p>", {
+        headers: { "content-type": "text/html" },
+      }),
+    fetch: "ok",
+  },
+  "a page that is too long": {
+    answers: () =>
+      new Response(
+        `<!doctype html><title>The article</title><p>${"x".repeat(TOO_MANY_BYTES)}</p>`,
+        { headers: { "content-type": "text/html" } },
+      ),
+    fetch: "ok",
+  },
+  "a refusal": { answers: () => new Response("no", { status: 403 }), fetch: "status" },
+  "that nothing is there": {
+    answers: () => new Response("gone", { status: 404 }),
+    fetch: "status",
+  },
+  "the same page": { answers: answered, fetch: "ok" },
 };
 
 describe("a save of what an Item already holds", () => {
@@ -209,8 +229,12 @@ describe("a save of what an Item already holds", () => {
       .toSorted((one, other) => (JSON.stringify(one) < JSON.stringify(other) ? -1 : 1));
 
   const heldOf = async (id: number) => {
-    const { postText } = await instance.detail(id);
-    const cells = new Map([["the shown text", projectText(postText ?? "")]]);
+    const { postText, status, fetch } = await instance.detail(id);
+    const cells = new Map<string, string>([
+      ["the shown text", projectText(postText ?? "")],
+      ["the status", status],
+      ["the fetch", fetch ?? "none"],
+    ]);
     const named = instance.database.rows(NameSchema, TABLES_OF_ITEMS);
 
     for (const table of ["items", ...named.map(({ name }) => name)]) {
@@ -228,6 +252,14 @@ describe("a save of what an Item already holds", () => {
           );
         }
       }
+    }
+
+    const pictures = instance.database.rows(KeySchema, PICTURES_OF_ITEM, id);
+
+    for (const [at, { key }] of pictures.entries()) {
+      const { length } = await bytesOfKey(instance, key);
+
+      cells.set(`bytes of picture ${String(at + 1)}`, String(length));
     }
 
     return cells;
@@ -292,7 +324,7 @@ describe("a save of what an Item already holds", () => {
 
   it.each(Object.entries(ANSWERS))(
     "keeps an article when the site answers %s",
-    async (name, given) => {
+    async (name, { answers, fetch }) => {
       const url = `https://example.com/${encodeURIComponent(name)}`;
 
       answer = null;
@@ -303,9 +335,13 @@ describe("a save of what an Item already holds", () => {
 
       const before = await heldOf(id);
 
+      assert.equal(before.get("bytes of picture 1"), String(PICTURE.length));
+      assert.equal(before.get("highlights, rows"), "3");
+      before.set("the fetch", fetch);
+
       const asked = site.asked.length;
 
-      answer = given;
+      answer = answers;
       await refreshed(instance, id, url);
       answer = null;
       assert.ok(site.asked.length > asked, "the site is asked again");

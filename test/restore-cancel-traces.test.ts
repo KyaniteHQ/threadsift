@@ -1,14 +1,22 @@
 import assert from "node:assert/strict";
+import { isDeepStrictEqual } from "node:util";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
+import { BACKUP_TABLES } from "../src/features/backup/core/backup-tables.ts";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import { postTextKey } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { settledRestore, startedRestore, uploadedRestore } from "./restore-fixtures.ts";
+import { until } from "./library-fixtures.ts";
+import {
+  restoreStatus,
+  settledRestore,
+  startedRestore,
+  uploadedRestore,
+} from "./restore-fixtures.ts";
 
 const NameSchema = z.object({ name: z.string() });
 
@@ -82,7 +90,11 @@ async function cancelledAfterItsTables(t: TestContext, zip: Uint8Array) {
 
   assert.equal((await target.send("POST", `${path}/start`)).status, 202);
 
-  const settled = await settledRestore(target, ["cancelled", "failed", "done"]);
+  const settled = await until(
+    "the cancelled Restore has ended",
+    () => restoreStatus(target),
+    ({ state }) => state !== "running" && state !== "cancelling",
+  );
 
   assert.equal(settled.state, "cancelled", JSON.stringify(settled));
 
@@ -110,7 +122,13 @@ describe("a Restore that the owner cancels", () => {
   it("leaves nothing of the zip behind once its tables were written", async (t) => {
     const { before, after } = await cancelledAfterItsTables(t, zip);
 
-    assert.deepEqual(tracesOf(tablesOf(source), before, after), []);
+    const zipped = tablesOf(source);
+    const alike = Object.entries(BACKUP_TABLES).flatMap(([table, spec]) =>
+      "singleton" in spec && isDeepStrictEqual(zipped.get(table), before.get(table)) ? [table] : [],
+    );
+
+    assert.deepEqual(alike, []);
+    assert.deepEqual(tracesOf(zipped, before, after), []);
   });
 
   it("leaves every row and file that the owner saved after the zip was refused", async (t) => {
