@@ -5,6 +5,8 @@ import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { MergeKind } from "../../../core/contract/proposal-contract.ts";
 import { citedIds } from "../../../core/contract/topic-overview-contract.ts";
 import { topicKeyOfSegment } from "../../../core/contract/topic-path.ts";
+import { digestOn } from "../../../core/digest-state/digest-stored.ts";
+import type { DigestRule } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { digests, items, pins, topics } from "../../../core/schema/schema.ts";
@@ -46,6 +48,7 @@ export function citedTitles(
   db: Database,
   topicId: number,
   text: string | null,
+  rule: DigestRule,
 ): Promise<Array<Cited>> {
   const ids = text === null ? [] : citedIds(text);
 
@@ -54,6 +57,6 @@ export function citedTitles(
   return db
     .select({ id: items.id, title: digests.title })
     .from(items)
-    .innerJoin(digests, eq(digests.itemId, items.id))
+    .innerJoin(digests, digestOn(rule))
     .where(and(eq(items.topicId, topicId), among(items.id, ids)));
 }

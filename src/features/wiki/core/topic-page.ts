@@ -1,4 +1,4 @@
-import { count, eq, sql } from "drizzle-orm";
+import { count, sql } from "drizzle-orm";
 import type { BatchResponse } from "drizzle-orm/batch";
 
 import type { SavedPosition } from "../../../core/contract/item-cursor.ts";
@@ -9,6 +9,7 @@ import type {
   Overview,
   TopicPage,
 } from "../../../core/contract/topic-overview-contract.ts";
+import { digestOn } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { digests, items, topicPages } from "../../../core/schema/schema.ts";
@@ -34,7 +35,7 @@ function overviewReads(db: Database, topicId: TopicRef) {
         built: sql<number>`coalesce(sum(case when not (${notBuiltFrom(topicId, sql`${items.id}`, sql`${digests.id}`)}) then 1 else 0 end), 0)`,
       })
       .from(items)
-      .innerJoin(digests, eq(digests.itemId, items.id))
+      .innerJoin(digests, digestOn("current"))
       .where(sql`${items.topicId} = ${topicId}`),
     db
       .select({
@@ -60,7 +61,7 @@ async function overviewOf(
 ): Promise<TopicOverviewRead> {
   const failure = page?.failure ?? null;
   const text = page?.overview ?? null;
-  const cited = await citedTitles(db, topicId, text);
+  const cited = await citedTitles(db, topicId, text, "current");
 
   return {
     total: counts?.total ?? 0,

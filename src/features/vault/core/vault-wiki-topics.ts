@@ -36,7 +36,7 @@ export async function* topicLines(db: Database, topicId: number): AsyncGenerator
 
   if (topic === undefined) return;
 
-  yield topicWikiHeader(topic, await citedTitles(db, topicId, topic.overview));
+  yield topicWikiHeader(topic, await citedTitles(db, topicId, topic.overview, "stored"));
 
   yield* linesOf(
     (cursor: { readonly at: number; readonly id: number } | null) =>
