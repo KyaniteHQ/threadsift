@@ -24,10 +24,6 @@ const REFUSALS = {
     status: 409,
     error: "The owner key or session changed while this call ran",
   },
-  "owner-key-required": {
-    status: 403,
-    error: "Use OWNER_RESET_CODE to get an owner key for this Instance",
-  },
   "reset-missing": { status: 503, error: "This Instance has no reset code" },
   "reset-short": {
     status: 503,

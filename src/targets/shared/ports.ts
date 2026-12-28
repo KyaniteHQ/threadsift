@@ -1,4 +1,3 @@
-import { resealedOnce } from "../../core/compose/sealed-reseal.ts";
 import type { InstanceConfig } from "../../core/contract/instance-config.ts";
 import type { AiRuntime } from "../../core/kernel/ai-runtime.ts";
 import type { Ports } from "../../core/kernel/ports.ts";
@@ -23,7 +22,7 @@ export async function portsOf(
   }: Readonly<Settings>,
   { limits, ...adapters }: Readonly<TargetAdapters>,
 ): Promise<Ports> {
-  const ports: Ports = {
+  return {
     ...adapters,
     ai: {
       ...adapters.ai,
@@ -40,8 +39,4 @@ export async function portsOf(
       botReleaseOrigin: botReleaseOriginOf(botReleaseOrigin),
     },
   };
-
-  if (!ports.config.demoMode) await resealedOnce(ports);
-
-  return ports;
 }

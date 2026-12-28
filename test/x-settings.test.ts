@@ -21,6 +21,7 @@ describe("the X settings report the reader of X links and let the owner choose i
     await instance.setUp();
     ({ value: token } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
       name: "x-settings",
+      scopes: ["read", "add"],
     }));
   });
 

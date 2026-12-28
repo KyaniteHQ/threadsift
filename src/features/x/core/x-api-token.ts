@@ -103,7 +103,7 @@ export async function readXApiSettings(ports: Readonly<XApiPorts>): Promise<XApi
   return {
     token: tokenStateOf(auth, ports.secrets),
     ...limits,
-    today,
+    today: { micros: today.micros },
     check,
   };
 }

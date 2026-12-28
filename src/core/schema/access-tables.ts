@@ -9,7 +9,7 @@ export const owner = sqliteTable(
   "owner",
   {
     id: integer("id").primaryKey(),
-    keyDigest: text("key_digest"),
+    keyDigest: text("key_digest").notNull(),
     createdAt: integer("created_at").notNull(),
   },
   (table) => [check("owner_is_one_row", sql`${table.id} = 1`)],

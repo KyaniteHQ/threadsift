@@ -16,7 +16,6 @@ export type ConnectStartInput = z.infer<typeof ConnectStartInputSchema>;
 
 export const ConnectStartResponseSchema = z.object({
   authorizationUrl: z.url(),
-  expiresAt: z.number().int(),
 });
 
 export type ConnectStartResponse = z.infer<typeof ConnectStartResponseSchema>;

@@ -13,7 +13,7 @@ type Database = Instance["core"]["db"];
 
 export const SOON_MS = 30_000;
 
-const SignInSchema = z.object({ signIn: z.string().default("") });
+const SignInSchema = z.object({ signIn: z.string() });
 
 const AnswerSchema = z.object({
   outcome: z.string().optional(),

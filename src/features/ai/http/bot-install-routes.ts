@@ -33,7 +33,7 @@ const ONLY_BOT_TOKEN_REPORTS =
   "Only the agent token that Bot setup created reports the bot's install";
 
 const VIEW_TEXT =
-  "The bot release this Instance expects (`expected`), whether the bot installs it by itself (`autoInstall`, `true` when the owner never chose), and the bot's last report with its time in milliseconds since the epoch (`reportedAt`): `unreported`, `current` (it runs the expected release), `waits` (it runs an older release), `ahead` (it runs a newer release, which it keeps), `skill-waits` (it installed the expected release's files and its skill is still the one of `skill`) or `refused` (the files of the expected release did not match its hashes, so the bot installed nothing).";
+  "The bot release this Instance expects (`expected`), whether the bot installs it by itself (`autoInstall`, `true` when the owner never chose), and the bot's last report with its time in milliseconds since the epoch (`reportedAt`): `unreported`, `current` (it runs the expected release), `waits` (it runs an older release), `ahead` (it runs a newer release, which it keeps), `skill-waits` (it installed the expected release's files and its skill is still another release's) or `refused` (the files of the expected release did not match its hashes, so the bot installed nothing).";
 
 const reportRoute = createRoute({
   method: "put",

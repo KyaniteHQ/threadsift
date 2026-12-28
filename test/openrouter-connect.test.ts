@@ -101,6 +101,20 @@ describe("Connect with OpenRouter", () => {
     assert.equal(storedSettings(instance)[0]?.provider, "openrouter");
   });
 
+  it("changes nothing and asks OpenRouter nothing when the attempt has expired", async () => {
+    const path = await callbackPath();
+    const before = storedSettings(instance);
+    const asked = vi.spyOn(instance.core.ai, "request");
+
+    instance.database.exec("update openrouter_connect_transactions set expires_at = 1");
+
+    const response = await instance.request(path, { redirect: "manual" });
+
+    assert.equal(response.headers.get("location"), returnAddress("incomplete"));
+    assert.equal(asked.mock.calls.length, 0);
+    assert.deepEqual(storedSettings(instance), before);
+  });
+
   it("changes nothing when OpenRouter refuses the code", async () => {
     const path = await callbackPath();
     const before = storedSettings(instance);

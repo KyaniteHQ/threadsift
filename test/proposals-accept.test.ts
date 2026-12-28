@@ -30,6 +30,7 @@ describe("Accept merges a Tag into another and a Pin keeps it merged", () => {
     await paste(instance, "three", { title: "Three", tags: ["machine learning"] });
     ({ value: token } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
       name: "accept",
+      scopes: ["read", "add"],
     }));
   });
 

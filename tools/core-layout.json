@@ -93,12 +93,10 @@
   "tableReaders": {
     "sessions": ["ai"],
     "agentTokens": ["ai"],
-    "settings": ["kernel", "compose"],
+    "settings": ["kernel"],
     "aiTasks": ["jobs", "digest-state", "ai", "wiki", "digest"],
-    "grokBotSettings": ["kernel", "x", "compose"],
+    "grokBotSettings": ["kernel", "x"],
     "xSettings": ["ai"],
-    "openrouterConnectTransactions": ["compose"],
-    "threadsiftBot": ["access"],
     "items": [
       "kernel",
       "stored-files",
@@ -150,11 +148,8 @@
     "restoreRuns": ["library-hold", "stored-files", "jobs"],
     "databaseIdentity": ["access", "item", "x", "backup"],
     "exportRuns": ["jobs", "backup"],
-    "githubSettings": ["compose"],
-    "redditAccount": ["compose"],
-    "vaultSettings": ["vault-queue", "compose"],
-    "mirrorNotes": ["vault"],
-    "xApiSettings": ["compose"]
+    "vaultSettings": ["vault-queue"],
+    "mirrorNotes": ["vault"]
   },
   "triggerWrites": {
     "ai_settings_revision": ["settings"],
@@ -182,7 +177,6 @@
     "search_words": ["search_parts"]
   },
   "unnamedTableWrites": [
-    "src/core/compose/sealed-reseal.ts",
     "src/features/backup/core/restore-rows.ts",
     "src/features/backup/core/restore-sequences.ts",
     "src/features/backup/core/restore-singletons.ts",

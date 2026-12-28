@@ -21,9 +21,10 @@ const SIGNED_IN = {
   database: LIBRARY,
   noItems: false,
   spentResetCodeIn: null,
+  signIn: "this-sign-in",
 } as const;
 
-const SIGNED_OUT = { state: "signed-out", needsOwnerKey: false, resetWay: "log" } as const;
+const SIGNED_OUT = { state: "signed-out", resetWay: "log" } as const;
 
 const READ_AT = { database: LIBRARY, itemId: ITEM } as const;
 

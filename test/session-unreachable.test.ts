@@ -12,6 +12,7 @@ const LIBRARY: View = {
   database: "library",
   noItems: false,
   spentResetCodeIn: null,
+  signIn: "this-sign-in",
 };
 
 function answered(flow: Flow, view: View, at: number): Flow {

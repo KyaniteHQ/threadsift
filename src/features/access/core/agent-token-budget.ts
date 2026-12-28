@@ -24,12 +24,10 @@ export function retryAfterSeconds({ until }: Readonly<BudgetSpent>, now: number)
   return Math.max(1, Math.ceil((until - now) / 1000));
 }
 
-export function budgetOf(limit: number | null, added: number, now: number): TokenBudget {
+export function budgetOf(limit: number | null, added: number): TokenBudget {
   if (limit === null) return { kind: "unlimited", added };
 
-  return added < limit
-    ? { kind: "within", limit, added, left: limit - added }
-    : { kind: "spent", limit, added, until: startOfNextUtcDay(now) };
+  return { kind: added < limit ? "within" : "spent", limit, added };
 }
 
 function spentUntilMidnight(now: number): BudgetSpent {

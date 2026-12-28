@@ -38,21 +38,16 @@ export interface SignedIn {
 
 type OwnerKeyState =
   | { readonly kind: "no-owner" }
-  | { readonly kind: "needs-reset" }
   | { readonly kind: "has-key"; readonly digest: string };
 
 export async function ownerKeyState(db: Database): Promise<OwnerKeyState> {
   const [row] = await db.select({ digest: owner.keyDigest }).from(owner).limit(1);
 
-  if (row === undefined) {
-    return { kind: "no-owner" };
-  }
-
-  return row.digest === null ? { kind: "needs-reset" } : { kind: "has-key", digest: row.digest };
+  return row === undefined ? { kind: "no-owner" } : { kind: "has-key", digest: row.digest };
 }
 
-export function keyDigestIs(digest: string | null) {
-  return sql`exists (select 1 from ${owner} where ${owner.id} = 1 and ${owner.keyDigest} is ${digest})`;
+export function keyDigestIs(digest: string) {
+  return sql`exists (select 1 from ${owner} where ${owner.id} = 1 and ${owner.keyDigest} = ${digest})`;
 }
 
 export async function hasOwner(db: Database): Promise<boolean> {
@@ -71,11 +66,7 @@ export async function anonymousState(
 
   return state.kind === "no-owner"
     ? { state: "setup", code: checkConfiguredCode(ports.config.setupCode, SETUP_CODE_MIN).status }
-    : {
-        state: "signed-out",
-        needsOwnerKey: state.kind === "needs-reset",
-        resetWay: resetWayOf(ports, recovery),
-      };
+    : { state: "signed-out", resetWay: resetWayOf(ports, recovery) };
 }
 
 export async function spentResetCodeIn(ports: Ports): Promise<ConfigHome | null> {
@@ -126,12 +117,8 @@ export async function verifyOwnerKey<Wrong extends "wrong-owner-key" | "wrong-cu
   ports: Ports,
   submitted: string,
   wrong: Wrong,
-): Promise<
-  { readonly kind: "verified"; readonly digest: string } | Refused<Wrong | "owner-key-required">
-> {
+): Promise<{ readonly kind: "verified"; readonly digest: string } | Refused<Wrong>> {
   const stored = await ownerKeyState(ports.db);
-  if (stored.kind === "needs-reset") return refused("owner-key-required");
-
   const key = submitted.trim();
 
   return stored.kind === "has-key" &&
@@ -144,7 +131,7 @@ export async function verifyOwnerKey<Wrong extends "wrong-owner-key" | "wrong-cu
 export async function login(
   ports: Ports,
   key: string,
-): Promise<SignedIn | Refused<"wrong-owner-key" | "owner-key-required" | "owner-key-changed">> {
+): Promise<SignedIn | Refused<"wrong-owner-key" | "owner-key-changed">> {
   const verified = await verifyOwnerKey(ports, key, "wrong-owner-key");
 
   if (verified.kind === "refused") return verified;
