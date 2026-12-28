@@ -103,11 +103,13 @@ export class TestedFindings {
         const unnamed = this.unnamed(reached, tested, moves);
         const { site, write } = reached;
 
-        if (unnamed.length > 0 && !found.has(write.node)) {
+        const place = write.module === site.module ? write : site;
+
+        if (unnamed.length > 0 && !found.has(place.node)) {
           found.set(
-            write.node,
+            place.node,
             finding(
-              write.module === site.module ? write : site,
+              place,
               `this ${write.operation} of ${write.table?.variable ?? ""} follows a test of ${unnamed.join(", ")} that its condition does not name, so a row that changed since the read is still written; compare what was tested in the statement or in a guard, or wrap the write in evenIfOvertaken() when it is right in every case`,
             ),
           );
