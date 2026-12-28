@@ -80,7 +80,7 @@ const WAIT_ENDS: Readonly<Record<WaitReason, WaitEnd>> = {
     },
     from: [
       { table: "grokBotSettings" },
-      { table: "settings" },
+      { table: "settings", columns: ["provider"] },
       { table: "digests" },
       { table: "topicPages", columns: ["overview"] },
       {
@@ -235,7 +235,13 @@ export const DERIVED_ROWS: {
     ...WAITING_JOBS,
     {
       operations: ["insert"],
-      from: [{ table: "settings" }, { table: "grokBotSettings", operations: ["insert", "update"] }],
+      from: [
+        {
+          table: "settings",
+          columns: ["provider", "baseUrl", "model", "sealedKey", "effort", "cliChoice"],
+        },
+        { table: "grokBotSettings", operations: ["insert", "update"] },
+      ],
       because: "a Digest that failed for the old connection opens again",
       unaffected: {
         "src/features/ai/core/openrouter-save.ts#committed":
@@ -436,6 +442,7 @@ export const SOURCE_OF_NOTHING: SourceOfNothing = {
     "claimExpires",
     "waitReason",
   ],
+  settings: ["id"],
   redditAccount: [
     "id",
     "state",
