@@ -12,7 +12,7 @@ import { startNode } from "./ports.ts";
 import { answerAfterBody } from "./unread-body.ts";
 import { webRoutes } from "./web-routes.ts";
 
-const environment = nodeEnvironment(process.env);
+const environment = nodeEnvironment();
 
 const database = openDatabase(
   join(environment.dataDir, "threadsift.db"),

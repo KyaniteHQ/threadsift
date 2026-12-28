@@ -1,4 +1,4 @@
-import { count, eq, sql } from "drizzle-orm";
+import { count, sql } from "drizzle-orm";
 import type { BatchResponse } from "drizzle-orm/batch";
 
 import type { SavedPosition } from "../../../core/contract/item-cursor.ts";
@@ -9,6 +9,7 @@ import type {
   Overview,
   TopicPage,
 } from "../../../core/contract/topic-overview-contract.ts";
+import { digestOn } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { digests, items, topicPages } from "../../../core/schema/schema.ts";
@@ -34,7 +35,7 @@ function overviewReads(db: Database, topicId: TopicRef) {
         built: sql<number>`coalesce(sum(case when not (${notBuiltFrom(topicId, sql`${items.id}`, sql`${digests.id}`)}) then 1 else 0 end), 0)`,
       })
       .from(items)
-      .innerJoin(digests, eq(digests.itemId, items.id))
+      .innerJoin(digests, digestOn("current"))
       .where(sql`${items.topicId} = ${topicId}`),
     db
       .select({
@@ -42,6 +43,7 @@ function overviewReads(db: Database, topicId: TopicRef) {
         provider: sql<number>`${providerSet()}`,
       })
       .from(sql`(select 1)`),
+    citedTitles(db, topicId, "current"),
   ] as const;
 }
 
@@ -53,14 +55,9 @@ interface TopicOverviewRead {
   readonly builtFrom: BuiltFrom;
 }
 
-async function overviewOf(
-  db: Database,
-  topicId: number,
-  [[page], [counts], [flags]]: Readonly<OverviewRows>,
-): Promise<TopicOverviewRead> {
+function overviewOf([[page], [counts], [flags], cited]: Readonly<OverviewRows>): TopicOverviewRead {
   const failure = page?.failure ?? null;
   const text = page?.overview ?? null;
-  const cited = await citedTitles(db, topicId, text);
 
   return {
     total: counts?.total ?? 0,
@@ -77,7 +74,7 @@ async function overviewOf(
 }
 
 export async function readTopicOverview(db: Database, topicId: number): Promise<TopicOverviewRead> {
-  return overviewOf(db, topicId, await db.batch(overviewReads(db, topicId)));
+  return overviewOf(await db.batch(overviewReads(db, topicId)));
 }
 
 export async function readTopicPage(
@@ -99,7 +96,7 @@ export async function readTopicPage(
   if (topic === undefined) return undefined;
 
   const page = topicItems(rows);
-  const { overview, total, builtFrom } = await overviewOf(db, topic.id, overviewRows);
+  const { overview, total, builtFrom } = overviewOf(overviewRows);
   const built = new Map(builtFrom.map(({ item, digest }) => [item, digest]));
 
   return {
