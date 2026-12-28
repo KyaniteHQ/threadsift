@@ -17,7 +17,7 @@ export function setReadingProgress(
 ): Promise<RevisionWrite> {
   const itemId = eq(items.id, id);
   const completes = percent === READING_PROGRESS_MAX || readToEnd === true;
-  const measurable = percent === null && !completes ? sql`1` : HOLDS_CONTENT;
+  const measurable = or(HOLDS_CONTENT, percent === null && !completes ? sql`1` : undefined);
   const changes = or(
     sql`${items.readingProgress} is not ${percent}`,
     completes ? eq(items.readToEnd, false) : undefined,
