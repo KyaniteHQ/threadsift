@@ -37,6 +37,29 @@ function isLive(context: Context, element: ESTree.JSXElement): boolean {
   );
 }
 
+function saysLiterally(element: ESTree.JSXElement, name: string, value: string): boolean {
+  const expression = expressionOf(attributeOf(element, name));
+
+  return expression?.type === "Literal" && expression.value === value;
+}
+
+function alwaysInterrupts(node: ESTree.Node): boolean {
+  let at: ESTree.Node | null = node;
+
+  while (at !== null) {
+    if (
+      at.type === "JSXElement" &&
+      (saysLiterally(at, "role", "alert") || saysLiterally(at, "aria-live", "assertive"))
+    ) {
+      return true;
+    }
+
+    at = at.parent;
+  }
+
+  return false;
+}
+
 function returnsEarlier(from: ESTree.Node, body: ESTree.Node): boolean {
   return (
     body.type === "BlockStatement" &&
@@ -185,6 +208,8 @@ export const liveRegionRule = defineRule({
         "This live region is mounted together with its text, so a screen reader may never speak it. Render the region always and make only its children conditional, as AssertiveNote and AlertRegion do. When the text is there from the start, use a plain element.",
       fixed:
         "This live region holds a fixed text, so no change in it is ever spoken, or a note nobody asked for is. Use a plain element, or fill the region when the state changes.",
+      described:
+        "This element has an id and interrupts the screen reader, or sits in a region that does. An id is there to be referenced, so a described field speaks the text a second time. Drop role alert where a field or button refers to the text, or make the role conditional, as Alert does.",
       derived:
         "This live region holds a count that is worked out again on every render, so a screen reader speaks every step in between. Render the text in a plain element and speak it through SettledAnnouncement, which waits until it settles.",
     },
@@ -192,6 +217,12 @@ export const liveRegionRule = defineRule({
   createOnce(context) {
     return {
       JSXElement(node) {
+        const id = attributeOf(node, "id");
+
+        if (id !== null && alwaysInterrupts(node)) {
+          context.report({ node: id, messageId: "described" });
+        }
+
         if (!isLive(context, node)) return;
 
         if (comesAndGoes(context, node)) {
