@@ -218,6 +218,37 @@ void browser.scripting.executeScript({ target, func: seen }).catch(fail);`,
     ]);
   });
 
+  it("finds a request in a tab that nothing outside can call off, however it is written", () =>
+    finds(
+      "extension-tab-code.ts",
+      {
+        ...EXTENSION,
+        [TAB]: `import { watched } from "../lib/title.ts";
+export default defineContentScript({ main(ctx) {
+  new MutationObserver(watched).observe(document, { childList: true });
+  void fetch("/pins", { signal: AbortSignal.any([AbortSignal.timeout(5000), ctx.signal]) });
+} });`,
+      },
+      {
+        [LIB]: `${LIBRARY}
+async function read(address, deadline) {
+  const signal = AbortSignal.timeout(deadline);
+  const options = { signal };
+  const get = window.fetch.bind(window);
+  await fetch(address);
+  await fetch(address, { signal: AbortSignal.any([AbortSignal.timeout(deadline)]) });
+  await get(address, { ...options });
+  await fetch(new Request(address, options));
+  new XMLHttpRequest().open("GET", address);
+}
+void browser.scripting.executeScript({ target, func: read }).catch(fail);`,
+      },
+      [9, 10, 11, 12, 13].map(
+        (line) =>
+          new RegExp(String.raw`pins\.ts:${String(line)}: this runs in a tab and starts`, "u"),
+      ),
+    ));
+
   it("stops when the pages or the content scripts it reads have moved", async () => {
     const moved = await Promise.all([
       outcomeOf("extension-state.ts", {
