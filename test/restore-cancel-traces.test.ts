@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
+import { postTextKey } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { settledRestore, startedRestore, uploadedRestore } from "./restore-fixtures.ts";
 
@@ -120,7 +121,10 @@ describe("a Restore that the owner cancels", () => {
     const path = `/api/restore/${String(await startedRestore(target, NOT_A_ZIP))}`;
 
     await settledRestore(target, ["failed"]);
-    await savedLibrary(target, { inlineText: 1, fileText: 1 });
+
+    const { highlightedId } = await savedLibrary(target, { inlineText: 1, fileText: 0 });
+
+    await target.core.files.put(postTextKey(highlightedId), NOT_A_ZIP);
 
     const before = tablesOf(target);
     const files = await listedKeys(target.core.files, "items/");

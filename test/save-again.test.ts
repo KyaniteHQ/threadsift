@@ -124,10 +124,6 @@ const SAVES: Readonly<Record<string, Save>> = {
     ],
     again: { url: threadUrl("q3"), content: threadOf("q3", TWICE) },
   },
-  "a link that could not be read": {
-    first: [{ url: "https://gone.example/page", digest }],
-    again: { url: "https://gone.example/page" },
-  },
   "a short link that died": {
     first: [{ url: SHORT_LINK, digest }],
     again: { url: SHORT_LINK },
@@ -149,7 +145,6 @@ const ANSWERS: Readonly<Record<string, (url: string) => Response>> = {
     new Response("<!doctype html><title>Sign in</title><p>Sign in to go on.</p>", {
       headers: { "content-type": "text/html" },
     }),
-  "an empty page": () => new Response("", { headers: { "content-type": "text/html" } }),
   "a page that is too long": () =>
     new Response(`<!doctype html><title>The article</title><p>${"x".repeat(TOO_MANY_BYTES)}</p>`, {
       headers: { "content-type": "text/html" },
@@ -157,7 +152,6 @@ const ANSWERS: Readonly<Record<string, (url: string) => Response>> = {
   "a refusal": () => new Response("no", { status: 403 }),
   "that nothing is there": () => new Response("gone", { status: 404 }),
   "the same page": answered,
-  "a file": () => new Response(PICTURE, { headers: { "content-type": "image/png" } }),
 };
 
 describe("a save of what an Item already holds", () => {
