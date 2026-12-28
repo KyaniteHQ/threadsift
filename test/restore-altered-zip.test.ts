@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
 
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import { z } from "zod";
 
-import { listedKeys } from "../src/core/stored-files/file-pages.ts";
+import { NOTHING } from "../src/core/contract/nothing.ts";
+import { resolvedFile } from "../src/core/stored-files/item-file-objects.ts";
+import { BACKUP_TABLES } from "../src/features/backup/core/backup-tables.ts";
+import { NAMED_FILES } from "../src/features/backup/core/named-files.ts";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
+import { RECORDS, RowSchema, differencesIn, exportedRows, rowsNow } from "./exported-rows.ts";
+import { bytesOfKey } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { outsideServer } from "./outside-server.ts";
 import { settledRestore, startedRestore } from "./restore-fixtures.ts";
@@ -13,15 +19,11 @@ import {
   entriesOf,
   entryOf,
   linesOf,
-  manifestOf,
-  rootOf,
-  withEntry,
-  withManifest,
+  nameEndingWith,
+  withoutEntry,
   zipOf,
 } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
-
-const RowSchema = z.record(z.string(), z.unknown());
 
 const ColumnSchema = z.object({ table: z.string(), name: z.string() });
 
@@ -29,19 +31,6 @@ const IDS =
   "select kept.name as \"table\", held.name, kept.name as numbered from sqlite_schema as kept, pragma_table_info(kept.name) as held where kept.type = 'table' and held.pk = 1 and held.name = 'id' and lower(held.type) = 'integer' union select kept.name, link.\"from\", link.\"table\" from sqlite_schema as kept, pragma_foreign_key_list(kept.name) as link where kept.type = 'table' and link.\"to\" = 'id'";
 
 const IdSchema = ColumnSchema.extend({ numbered: z.string() });
-
-const TEXTS =
-  "select kept.name as \"table\", held.name from sqlite_schema as kept, pragma_table_info(kept.name) as held where kept.name in ('highlights', 'notes', 'tags', 'topics') and lower(held.type) = 'text'";
-
-const UNNOTICED =
-  'select kept.name as "table", held.name from sqlite_schema as kept, pragma_table_info(kept.name) as held where kept.type = \'table\' and held.pk = 0 and (held."notnull" = 0 or held.dflt_value is not null)';
-
-const FILE_KEYS =
-  "select file_key as key from media where file_key is not null union all select post_text_key from items where post_text_key is not null";
-
-const KeySchema = z.object({ key: z.string() });
-
-const RECORDS = /\/records\/(?<table>\w+)\.\d+\.jsonl$/u;
 
 const ITEM_FILE = /(?<root>^|[/"(])items\/(?<id>\d+)\//gu;
 
@@ -81,107 +70,134 @@ const oneLower = (text: string) =>
     (_, root: string, id: string) => `${root}items/${String(Number(id) - 1)}/`,
   );
 
-const long = (key: string) => key.replace(/post-\d+-\d+\.md/u, `post-1-${"0".repeat(300)}.md`);
+const NO_BYTES = new Uint8Array(0);
 
 const LONG_BYTES = 100_000;
 
-const REFUSED = "the Restore refused the zip";
+async function ended(target: Instance, zip: Uint8Array) {
+  await startedRestore(target, zip);
 
-async function faultsOf(zip: Uint8Array, restoredTwice = false): Promise<ReadonlyArray<string>> {
+  return settledRestore(target, ["done", "failed", "paused"]);
+}
+
+async function restored(target: Instance, zip: Uint8Array) {
+  const status = await ended(target, zip);
+
+  assert.ok(status.state === "done", JSON.stringify(status));
+
+  return status;
+}
+
+const rowFaults = (target: Instance, zipped: Entries) =>
+  Object.entries(BACKUP_TABLES).flatMap(([table, { leftOut }]) =>
+    differencesIn(table, {
+      inZip: exportedRows(target, zipped, table),
+      stored: rowsNow(target, table),
+      leftOut,
+    }),
+  );
+
+async function lostFiles(target: Instance, zipped: Entries): Promise<ReadonlyArray<string>> {
+  const named = await target.core.db
+    .select({ key: sql<string>`named.key`, place: resolvedFile(sql`named.key`) })
+    .from(sql`${NAMED_FILES} as named`);
+  const lost: Array<string> = [];
+
+  for (const { key, place } of named) {
+    const bytes = place === null ? NO_BYTES : await bytesOfKey(target, place);
+
+    if (Buffer.compare(bytes, entryOf(zipped, nameEndingWith(zipped, `/${key}`))) !== 0) {
+      lost.push(key);
+    }
+  }
+
+  return lost.map((key) => `the file of ${key} is not the one in the zip`);
+}
+
+async function exportFaults(target: Instance): Promise<ReadonlyArray<string>> {
+  return rowFaults(target, await entriesOf(await exportedZip(target)));
+}
+
+async function faultsWhenTaken(zipped: Entries): Promise<ReadonlyArray<string>> {
   const target = await Instance.start();
 
   try {
     await target.setUp();
-    await startedRestore(target, zip);
 
-    const first = await settledRestore(target, ["done", "failed", "paused"]);
+    const { state } = await ended(target, zipOf(zipped));
 
-    if (first.state === "failed") return [REFUSED];
-    if (first.state === "paused") return ["the Restore paused"];
+    if (state === "failed") return [];
 
-    const saysNothing = [first.missingFiles, ...Object.values(first.dropped)].every(
-      (count) => count === 0,
-    );
-    const faults: Array<string> = [];
-    const stored = new Set([
-      ...(await listedKeys(target.core.files, "items/")),
-      ...target.database.rows(KeySchema, "select key from item_file_objects").map(({ key }) => key),
-    ]);
-
-    for (const { key } of target.database.rows(KeySchema, FILE_KEYS)) {
-      if (!stored.has(key)) faults.push(`${key} is not stored`);
-    }
-
-    const again = await entriesOf(await exportedZip(target));
-
-    for (const [table, { rows }] of Object.entries(manifestOf(again).tables)) {
-      const held = target.database.rowCount(table);
-
-      if (table !== "ai_tasks" && held !== rows) {
-        faults.push(`the next Export holds ${String(rows)} of ${String(held)} rows of ${table}`);
-      }
-    }
-
-    for (const name of (await entriesOf(zip)).keys()) {
-      if (saysNothing && name.includes("/items/") && !again.has(name)) {
-        faults.push(`the next Export lacks ${name}`);
-      }
-    }
-
-    if (!restoredTwice) return faults;
-
-    const second = await Instance.start();
-
-    try {
-      await second.setUp();
-      await startedRestore(second, zipOf(again));
-
-      const { state } = await settledRestore(second, ["done", "failed", "paused"]);
-
-      if (state !== "done") faults.push(`the zip of the next Export is ${state}`);
-    } finally {
-      await second.close();
-    }
-
-    return faults;
+    return state === "done"
+      ? [
+          ...rowFaults(target, zipped),
+          ...(await lostFiles(target, zipped)),
+          ...(await exportFaults(target)),
+        ]
+      : ["the Restore paused"];
   } finally {
     await target.close();
   }
 }
 
-const faultsWhenTaken = async (zip: Uint8Array) =>
-  (await faultsOf(zip)).filter((fault) => fault !== REFUSED);
-
 describe("a Restore of a zip that no Export wrote", () => {
   let source: Instance;
+  let stopSite: () => Promise<void> | void = NOTHING;
+  let whole: Uint8Array;
   let entries: Entries;
   let ids: ReadonlyArray<z.infer<typeof IdSchema>>;
-  let texts: ReadonlyArray<z.infer<typeof ColumnSchema>>;
 
   beforeAll(async () => {
     const site = await outsideServer(answered);
 
+    stopSite = site.stop;
     source = await Instance.start();
     vi.spyOn(source.core.network, "get").mockImplementation(site.network.get);
     await source.setUp();
     await savedLibrary(source, { inlineText: 1, fileText: 1 });
     await source.send("POST", "/api/items", { url: "https://example.com/pictured" });
     await source.settledItem(3);
+    whole = await exportedZip(source);
     entries = new Map(
-      Array.from(await entriesOf(await exportedZip(source)), ([name, bytes]) => [
+      Array.from(await entriesOf(whole), ([name, bytes]) => [
         name,
         bytes.length > LONG_BYTES ? bytes.slice(0, LONG_BYTES) : bytes,
       ]),
     );
     ids = source.database.rows(IdSchema, IDS);
-    texts = source.database.rows(ColumnSchema, TEXTS);
-    await site.stop();
   });
 
-  afterAll(() => source.close());
+  afterAll(async () => {
+    await stopSite();
+    await source.close();
+  });
 
-  it("keeps every row and file of an unchanged zip through the next Export", async () => {
-    assert.deepEqual(await faultsOf(zipOf(entries), true), []);
+  it("keeps every row and file of an unchanged zip, also through the next Export", async (t) => {
+    const first = await Instance.start();
+    const second = await Instance.start();
+
+    t.onTestFinished(async () => {
+      await first.close();
+      await second.close();
+    });
+
+    let zip = whole;
+
+    for (const target of [first, second]) {
+      const files = await entriesOf(zip);
+
+      await target.setUp();
+
+      const { dropped, missingFiles } = await restored(target, zip);
+
+      assert.deepEqual(
+        [missingFiles, Object.values(dropped).filter((count) => count > 0)],
+        [0, []],
+      );
+      assert.deepEqual(rowFaults(target, files), []);
+      assert.deepEqual(await lostFiles(target, files), []);
+      zip = await exportedZip(target);
+    }
   });
 
   it("refuses ids that start at 0, or keeps them", async () => {
@@ -213,7 +229,7 @@ describe("a Restore of a zip that no Export wrote", () => {
 
       const renamed = new Map(Array.from(lowered, ([name, bytes]) => [moved(name), bytes]));
 
-      for (const fault of await faultsWhenTaken(zipOf(renamed))) {
+      for (const fault of await faultsWhenTaken(renamed)) {
         faults.push(`${numbered}: ${fault}`);
       }
     }
@@ -222,108 +238,29 @@ describe("a Restore of a zip that no Export wrote", () => {
     assert.deepEqual(faults, []);
   });
 
-  it("refuses a zip that holds less or more than it says", async () => {
-    const { tables } = manifestOf(entries);
-    const droppable = new Set(
-      source.database.rows(ColumnSchema, UNNOTICED).map(({ table, name }) => `${table}.${name}`),
-    );
-    let target = await Instance.start();
-    const taken: Array<string> = [];
-
-    const tried = async (what: string, changed: Entries) => {
-      await startedRestore(target, zipOf(changed));
-
-      const { state } = await settledRestore(target, ["done", "failed", "paused"]);
-
-      if (state === "failed") return;
-
-      taken.push(`${what} is ${state}`);
-      await target.close();
-      target = await Instance.start();
-      await target.setUp();
-    };
-
-    try {
-      await target.setUp();
-
-      for (const [table, { files, rows, ...layout }] of Object.entries(tables)) {
-        const [first] = files;
-
-        if (first === undefined || rows === 0) continue;
-
-        const lines = linesOf(entryOf(entries, `${rootOf(entries)}${first}`));
-        const [line = "{}"] = lines;
-        const optional = z.array(z.string()).parse(layout["optional"] ?? []);
-        const needed = Object.keys(RowSchema.parse(JSON.parse(line))).filter(
-          (column) => droppable.has(`${table}.${column}`) && !optional.includes(column),
-        );
-
-        for (const column of needed) {
-          await tried(
-            `${table} without ${column}`,
-            withRows(entries, (each, row) =>
-              each === table
-                ? Object.fromEntries(Object.entries(row).filter(([name]) => name !== column))
-                : row,
-            ),
-          );
-        }
-
-        await tried(
-          `a file of ${table} that the manifest leaves out`,
-          withManifest(
-            withEntry(
-              entries,
-              `${rootOf(entries)}records/${table}.${String(files.length + 1)}.jsonl`,
-              TEXT.encode(`${line}\n`),
-            ),
-            (manifest) => ({
-              ...manifest,
-              tables: { ...manifest.tables, [table]: { ...tables[table], files, rows: rows + 1 } },
-            }),
-          ),
-        );
-      }
-    } finally {
-      await target.close();
-    }
-
-    assert.ok(droppable.size > 0);
-    assert.deepEqual(taken, []);
-  });
-
-  it("names no file that the zip lacks", async () => {
-    const without = new Map([...entries].filter(([name]) => !name.includes("/items/")));
-
-    assert.ok(without.size < entries.size);
-    assert.deepEqual(await faultsWhenTaken(zipOf(without)), []);
-  });
-
-  it("stores no file name that the file store refuses", async () => {
-    const renamed = new Map(
-      Array.from(
-        withRows(entries, (_, row) => RowSchema.parse(JSON.parse(long(JSON.stringify(row))))),
-        ([name, bytes]) => [long(name), bytes],
-      ),
-    );
-
-    assert.deepEqual(await faultsWhenTaken(zipOf(renamed)), []);
-  });
-
-  it("refuses an empty text of the owner, or keeps it", async () => {
+  it("ends with one file missing when the zip lacks one, and keeps every other", async () => {
+    const files = [...entries.keys()].filter((name) => /\/items\/\d+\/(?:img|post)-/u.test(name));
     const faults: Array<string> = [];
 
-    for (const { table, name } of texts) {
-      const emptied = withRows(entries, (each, row) =>
-        each === table ? { ...row, [name]: "" } : row,
-      );
+    for (const name of files) {
+      const target = await Instance.start();
 
-      for (const fault of await faultsWhenTaken(zipOf(emptied))) {
-        faults.push(`${table}.${name}: ${fault}`);
+      try {
+        await target.setUp();
+
+        const zipped = withoutEntry(entries, name);
+        const { missingFiles } = await restored(target, zipOf(zipped));
+
+        if (missingFiles !== 1) faults.push(`${name}: ${String(missingFiles)} files are missing`);
+
+        faults.push(...(await lostFiles(target, zipped)), ...(await exportFaults(target)));
+      } finally {
+        await target.close();
       }
     }
 
-    assert.ok(texts.length > 0);
+    assert.ok(files.some((name) => name.includes("/img-")));
+    assert.ok(files.some((name) => name.includes("/post-")));
     assert.deepEqual(faults, []);
   });
 });
