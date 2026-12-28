@@ -25,9 +25,10 @@ export function useLogin(signedIn: () => void) {
       return;
     }
 
-    clear();
     hide();
-    fail(LOGIN_ERRORS[result.kind] ?? LOGIN.failed);
+    const refusal = LOGIN_ERRORS[result.kind];
+    if (refusal !== undefined) clear();
+    fail(refusal ?? LOGIN.failed);
   }, [clear, fail, hide, signedIn, value]);
 
   return { key, visibility, ...useSubmit(run) };

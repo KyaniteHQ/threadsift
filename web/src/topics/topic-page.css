@@ -108,6 +108,7 @@
   font-weight: 600;
 }
 .ti-sum {
+  max-inline-size: var(--measure);
   margin: 0;
   color: var(--muted);
   white-space: pre-line;
@@ -146,6 +147,9 @@ a.fl-link {
   > * {
     grid-column: 2;
     max-inline-size: 850px;
+  }
+  > .ti-sum {
+    max-inline-size: var(--measure);
   }
   > .ti-from {
     grid-column: 1;

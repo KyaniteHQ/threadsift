@@ -4,6 +4,8 @@ import type {
   ShelfItem,
 } from "../../../src/core/contract/shelf-contract.ts";
 import { createListeners } from "../base/listeners.ts";
+import { isRestoring } from "../base/unavailable.ts";
+import type { Restoring } from "../base/unavailable.ts";
 
 export type ShelfAnswer =
   | { readonly kind: "read"; readonly shelf: Shelf }
@@ -12,7 +14,7 @@ export type ShelfAnswer =
 
 export interface ShelfCalls {
   readonly read: (signal: AbortSignal) => Promise<ShelfAnswer>;
-  readonly swap: (request: Readonly<OlderSwapRequest>) => Promise<ShelfItem>;
+  readonly swap: (request: Readonly<OlderSwapRequest>) => Promise<ShelfItem | Restoring>;
   readonly replaced: () => void;
   readonly otherVersion: () => void;
 }
@@ -20,7 +22,7 @@ export interface ShelfCalls {
 export interface ShownShelf {
   readonly shelf: Shelf | null;
   readonly settled: boolean;
-  readonly another: "offered" | "swapping" | "none";
+  readonly another: "offered" | "swapping" | "failed" | "restoring" | "none";
 }
 
 export interface ShelfStore {
@@ -31,6 +33,12 @@ export interface ShelfStore {
 }
 
 const FAILED = { kind: "failed" } as const;
+
+function afterRead({ another, shelf }: ShownShelf, { day, older }: Shelf): ShownShelf["another"] {
+  const isRefused = another === "failed" || another === "restoring";
+
+  return isRefused && shelf?.day === day && shelf.older?.id === older?.id ? another : "offered";
+}
 
 class OwnerShelf implements ShelfStore {
   private readonly calls: ShelfCalls;
@@ -62,7 +70,9 @@ class OwnerShelf implements ShelfStore {
   readonly another: ShelfStore["another"] = () => {
     const { shelf, another } = this.view;
 
-    if (shelf === null || shelf.older === null || another !== "offered") return;
+    if (shelf === null || shelf.older === null || another === "swapping" || another === "none") {
+      return;
+    }
 
     this.reading?.abort();
     this.reading = null;
@@ -84,7 +94,11 @@ class OwnerShelf implements ShelfStore {
 
     switch (answer.kind) {
       case "read":
-        this.change({ shelf: answer.shelf, settled: true, another: "offered" });
+        this.change({
+          shelf: answer.shelf,
+          settled: true,
+          another: afterRead(this.view, answer.shelf),
+        });
         break;
       case "no-route":
         this.change({ shelf: null, settled: true });
@@ -106,11 +120,12 @@ class OwnerShelf implements ShelfStore {
     const older = await this.calls
       .swap({ replaces: replaced.id, day: shelf.day })
       .catch(() => null);
-    const reads = older === null || this.readAfterwards;
+    const reads = older === null || isRestoring(older) || this.readAfterwards;
 
     this.readAfterwards = false;
 
-    if (older === null) this.change({ another: "offered" });
+    if (older === null) this.change({ another: "failed" });
+    else if (isRestoring(older)) this.change({ another: "restoring" });
     else if (older.id === replaced.id) this.change({ another: "none" });
     else this.change({ shelf: { ...shelf, older }, another: "offered" });
 

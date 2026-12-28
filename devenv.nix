@@ -196,6 +196,10 @@ in
       after = [ "ci:install" ];
       exec = "pnpm run check:screens";
     };
+    "ci:actions" = {
+      after = [ "ci:install" ];
+      exec = "pnpm run check:actions";
+    };
     "smoke:worker" = {
       after = [ "worker:build" ];
       exec = playwright "THREADSIFT_TARGET=worker" "smoke";

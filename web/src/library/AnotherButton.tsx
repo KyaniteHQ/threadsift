@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useRef } from "react";
 
+import { Alert } from "../kit/Alert.tsx";
 import { SwapButton } from "../kit/SwapButton.tsx";
 import { useLibraryStore } from "../store/library-store.ts";
 import type { ShownShelf } from "../store/shelf.ts";
 import { SHELF_TEXT } from "./shelf-text.ts";
+
+function refusalOf(another: ShownShelf["another"]): string | null {
+  if (another === "restoring") return SHELF_TEXT.anotherRestoring;
+
+  return another === "failed" ? SHELF_TEXT.anotherFailed : null;
+}
 
 export function AnotherButton({ another }: Readonly<Pick<ShownShelf, "another">>) {
   const { shelf } = useLibraryStore();
@@ -29,13 +36,16 @@ export function AnotherButton({ another }: Readonly<Pick<ShownShelf, "another">>
       {SHELF_TEXT.noOther}
     </p>
   ) : (
-    <SwapButton
-      type="button"
-      tone="quiet"
-      label={SHELF_TEXT.another}
-      busyLabel={SHELF_TEXT.swapping}
-      busy={another === "swapping"}
-      onClick={press}
-    />
+    <div className="shelf-swap">
+      <SwapButton
+        type="button"
+        tone="quiet"
+        label={SHELF_TEXT.another}
+        busyLabel={SHELF_TEXT.swapping}
+        busy={another === "swapping"}
+        onClick={press}
+      />
+      <Alert text={refusalOf(another)} />
+    </div>
   );
 }

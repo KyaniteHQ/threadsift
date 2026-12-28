@@ -53,10 +53,10 @@ function useExit(narrow: boolean, onOpenChange: (open: boolean) => void) {
   return { exitRef, change, settle };
 }
 
-function ClickAway({ close }: Readonly<{ close: () => void }>) {
+function ClickAway({ shown, close }: Readonly<{ shown: boolean; close: () => void }>) {
   return (
     <Base.Portal container={PORTAL_ROOT}>
-      <Base.Backdrop className={BACKDROP_CLASS} onClick={close} />
+      <Base.Backdrop className={BACKDROP_CLASS} hidden={!shown} onClick={close} />
     </Base.Portal>
   );
 }
@@ -87,7 +87,7 @@ export function Menu({
       actionsRef={actionsRef}
     >
       <ExitContext value={exitRef}>
-        {narrow ? <ClickAway close={close} /> : null}
+        <ClickAway shown={narrow} close={close} />
         {children}
       </ExitContext>
     </Base.Root>
