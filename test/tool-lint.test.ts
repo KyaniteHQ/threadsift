@@ -492,3 +492,57 @@ tester.run("loopback-server", loopbackServerRule, {
     invalid("open", "const server = await createServer({ server: { host: true } });"),
   ],
 });
+
+const send = "const send = (url) => fetch(url, { signal: AbortSignal.timeout(5000) });\n";
+const wait = 'import { setTimeout as pause } from "node:timers/promises";\n';
+const unanswered = (code: string) => invalid("unretried", `${wait}${send}${code}`);
+const retried = (code: string) => valid(`${wait}${send}${code}`);
+
+tester.run("tool-deadlines on a retry of a request", toolDeadlinesRule, {
+  valid: [
+    retried(
+      "const left = () => end - Date.now(); async function poll() { if (left() <= 0) return; await pause(500); return poll(); }",
+    ),
+    retried(
+      "while (Date.now() < end) { try { const r = await send(url); if (r.ok) return r; } catch { console.warn(url); } await pause(500); }",
+    ),
+    retried(
+      "while (Date.now() < end) { const r = await send(url).catch(() => undefined); if (r?.ok) return r; await pause(500); }",
+    ),
+    retried(
+      "async function up() { try { return (await send(url)).ok; } catch { return false; } } while (!(await up())) { if (Date.now() > end) throw late; await pause(500); }",
+    ),
+    retried(
+      "for (let page = 1; page <= 9; page += 1) { const r = await send(url); if (!r.ok) throw bad(r); const body = await r.json(); if (body.last) break; await pause(500); }",
+    ),
+    retried(
+      "async function call() { const r = await send(url); if (r.ok) return r; throw bad(r); }",
+    ),
+  ],
+  invalid: [
+    unanswered(
+      "const rest = () => pause(500); while (Date.now() < end) { const r = await send(url); if (r.ok) return r; await rest(); }",
+    ),
+    unanswered(
+      "async function call() { const r = await send(url); if (fromApp(r) || Date.now() >= end) return r; await pause(500); return call(); }",
+    ),
+    unanswered(
+      "while (Date.now() < end) { const r = await send(url); if (r.status !== 503) return r; await pause(500); }",
+    ),
+    unanswered(
+      "while (!(await send(url)).ok) { if (Date.now() > end) throw late; await pause(500); }",
+    ),
+    unanswered(
+      "async function up() { return (await send(url)).ok; } while (!(await up())) { if (Date.now() > end) throw late; await pause(500); }",
+    ),
+    unanswered(
+      "while (Date.now() < end) { const { status } = await send(url); if (status === 200) break; await pause(500); }",
+    ),
+    unanswered(
+      "let r = await send(url); while (r.status === 429 && Date.now() < end) { await pause(500); r = await send(url); }",
+    ),
+    unanswered(
+      "for (let left = 5; left > 0; left -= 1) { try { const r = await send(url); const done = isDone(r); if (done) return r; } finally { count(); } await pause(500); }",
+    ),
+  ],
+});
