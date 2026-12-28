@@ -1,7 +1,10 @@
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { Context, Definition, ESTree, Scope } from "@oxlint/plugins";
+
+import { calledMethod, enclosing, keyOf, propertyOf, someWithin } from "./tree.ts";
 
 export type Trusted = ReadonlyMap<string, ReadonlySet<string>>;
 
@@ -27,6 +30,60 @@ export function definitionOf(context: Context, identifier: Name): Definition | n
   }
 
   return null;
+}
+
+const WRAPPERS: ReadonlySet<string> = new Set([
+  "TSAsExpression",
+  "TSNonNullExpression",
+  "TSSatisfiesExpression",
+]);
+
+export function resolved(context: Context, node: ESTree.Node, depth = 0): ESTree.Node {
+  if (WRAPPERS.has(node.type) && "expression" in node && typeof node.expression === "object") {
+    return resolved(context, node.expression, depth);
+  }
+
+  if (node.type !== "Identifier" || depth > MAX_ALIAS_DEPTH) return node;
+
+  const definition = definitionOf(context, node);
+
+  if (definition?.type === "FunctionName") return definition.node;
+
+  const { node: declared, parent } = definition ?? { node: null, parent: null };
+
+  return declared?.type === "VariableDeclarator" &&
+    declared.id.type === "Identifier" &&
+    declared.init !== null &&
+    parent?.type === "VariableDeclaration" &&
+    parent.kind === "const"
+    ? resolved(context, declared.init, depth + 1)
+    : node;
+}
+
+export function isParameter(context: Context, node: ESTree.Node): boolean {
+  return node.type === "Identifier" && definitionOf(context, node)?.type === "Parameter";
+}
+
+export function importedFrom(
+  context: Context,
+  callee: ESTree.Node,
+  modules: ReadonlySet<string>,
+): string | null {
+  const local = callee.type === "MemberExpression" ? callee.object : callee;
+
+  if (local.type !== "Identifier") return null;
+
+  const { node, parent } = definitionOf(context, local) ?? { node: null, parent: null };
+
+  if (parent?.type !== "ImportDeclaration" || !modules.has(parent.source.value)) return null;
+
+  if (callee.type === "MemberExpression") {
+    return callee.property.type === "Identifier" ? callee.property.name : null;
+  }
+
+  return node?.type === "ImportSpecifier" && node.imported.type === "Identifier"
+    ? node.imported.name
+    : null;
 }
 
 function keyTaken(pattern: ESTree.Node, local: string): string | null {
@@ -142,4 +199,120 @@ export function undeclaredNames(
   );
 
   return [...(names ?? [])].filter((name) => !declared.has(name));
+}
+
+function isReference(node: ESTree.Node): boolean {
+  const { parent } = node;
+
+  if (parent?.type === "MemberExpression") return parent.object === node || parent.computed;
+
+  return !(
+    parent !== null &&
+    "key" in parent &&
+    parent.key === node &&
+    "computed" in parent &&
+    !parent.computed &&
+    !("shorthand" in parent && parent.shorthand)
+  );
+}
+
+export function refersTo(context: Context, node: ESTree.Node, declared: ESTree.Node): boolean {
+  return someWithin(
+    node,
+    (inner) =>
+      inner.type === "Identifier" &&
+      isReference(inner) &&
+      definitionOf(context, inner)?.name === declared,
+  );
+}
+
+const CLASS_BODIES: ReadonlySet<string> = new Set(["ClassBody"]);
+
+export function functionOf(context: Context, callee: ESTree.Node): ESTree.Node | null {
+  if (callee.type !== "MemberExpression") {
+    const found = resolved(context, callee);
+
+    return "params" in found ? found : null;
+  }
+
+  if (callee.object.type !== "ThisExpression") return null;
+
+  const body = enclosing(callee, CLASS_BODIES);
+
+  const member =
+    body?.type === "ClassBody"
+      ? body.body.find((each) => keyOf(each) === propertyOf(callee))
+      : undefined;
+
+  if (member === undefined || !("value" in member)) return null;
+
+  return member.value !== null && "params" in member.value ? member.value : null;
+}
+
+const sources = new Map<string, string>();
+
+function sourceOf(module: string): string {
+  const known = sources.get(module);
+
+  if (known !== undefined) return known;
+
+  const text = existsSync(module) ? readFileSync(module, "utf8") : "";
+
+  sources.set(module, text);
+
+  return text;
+}
+
+function importedReturnsPromise(context: Context, callee: ESTree.Node): boolean {
+  if (callee.type !== "Identifier") return false;
+
+  const { node, parent } = definitionOf(context, callee) ?? { node: null, parent: null };
+
+  if (parent?.type !== "ImportDeclaration" || node?.type !== "ImportSpecifier") return false;
+
+  if (!parent.source.value.startsWith(".") || node.imported.type !== "Identifier") return false;
+
+  const text = sourceOf(resolve(dirname(context.filename), parent.source.value));
+  const { name } = node.imported;
+
+  return new RegExp(
+    String.raw`export (?:async function ${name}\b|const ${name} = async\b|function ${name}\b[^{]*?\): Promise<)`,
+    "u",
+  ).test(text);
+}
+
+export function returnsPromise(context: Context, callee: ESTree.Node): boolean {
+  const local = functionOf(context, callee);
+
+  if (local === null) return importedReturnsPromise(context, callee);
+
+  return (
+    ("async" in local && local.async && !("generator" in local && local.generator)) ||
+    ("returnType" in local &&
+      local.returnType !== null &&
+      local.returnType !== undefined &&
+      someWithin(
+        local.returnType.typeAnnotation,
+        (inner) =>
+          inner.type === "TSTypeReference" &&
+          inner.typeName.type === "Identifier" &&
+          inner.typeName.name === "Promise",
+      ))
+  );
+}
+
+export function isPromise(context: Context, value: ESTree.Node): boolean {
+  if (value.type === "ImportExpression") return true;
+
+  if (value.type === "NewExpression") {
+    return value.callee.type === "Identifier" && value.callee.name === "Promise";
+  }
+
+  if (value.type !== "CallExpression") return false;
+
+  return (
+    ["then", "catch", "finally"].includes(calledMethod(value) ?? "") ||
+    (value.callee.type === "Identifier" && value.callee.name === "fetch") ||
+    returnsPromise(context, value.callee)
+  );
 }

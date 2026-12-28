@@ -25,7 +25,7 @@ async function requests(tookMs: (deadlineMs: number) => number, deadlineMs: numb
       });
     },
     { addressFor: (id) => id, postId: "p1", first: FIRST, hidden: HIDDEN },
-    { deadlineMs },
+    { deadlineMs, signal: null },
   );
 
   await vi.runAllTimersAsync();

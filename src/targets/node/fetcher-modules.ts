@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { z } from "zod";
 
-import { errorClassOf, report } from "../../core/kernel/failure-log.ts";
+import { errorClassOf, loggable, report } from "../../core/kernel/failure-log.ts";
 import { isFetcher } from "../../core/kernel/fetcher.ts";
 import type { Fetcher, LoadedFetcher } from "../../core/kernel/fetcher.ts";
 import { NetworkFailure } from "../../core/kernel/network.ts";
@@ -17,6 +17,8 @@ function lookedUp(
   hostname: string,
   signal: AbortSignal,
 ): Promise<ReadonlyArray<LookupAddress> | null> {
+  if (signal.aborted) return Promise.resolve(null);
+
   return new Promise((resolve) => {
     const abandon = () => {
       resolve(null);
@@ -143,11 +145,14 @@ async function importedFetcher({ module, path }: Readonly<Entry>): Promise<Loade
 async function importedInOrder(
   entries: ReadonlyArray<Entry>,
 ): Promise<ReadonlyArray<LoadedFetcher>> {
-  const [first, ...rest] = entries;
+  const loaded: Array<LoadedFetcher> = [];
 
-  if (first === undefined) return [];
+  for (const entry of entries) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- The modules load in the order the owner names them.
+    loaded.push(await importedFetcher(entry));
+  }
 
-  return [await importedFetcher(first), ...(await importedInOrder(rest))];
+  return loaded;
 }
 
 function withoutRepeats(entries: ReadonlyArray<Entry>): ReadonlyArray<Entry> {
@@ -183,7 +188,7 @@ export async function loadFetchers(
 
   const loaded = await importedInOrder(entries);
 
-  for (const { module } of loaded) report("fetcher-loaded", { module });
+  for (const { module } of loaded) report("fetcher-loaded", { module: loggable(module) });
 
   return loaded;
 }

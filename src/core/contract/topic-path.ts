@@ -20,14 +20,20 @@ export function topicPath(key: string): string {
   return `/topics/${encodeURIComponent(topicSegment(key)).replaceAll(".", "%2E")}`;
 }
 
+function decodedSegment(encoded: string): string | null {
+  try {
+    return decodeURIComponent(encoded);
+  } catch {
+    return null;
+  }
+}
+
 export function topicKeyOf(pathname: string): string | null {
   const [, encoded] = TOPIC_PATH.exec(pathname) ?? [];
 
   if (encoded === undefined) return null;
 
-  try {
-    return topicKeyOfSegment(decodeURIComponent(encoded));
-  } catch {
-    return null;
-  }
+  const segment = decodedSegment(encoded);
+
+  return segment === null ? null : topicKeyOfSegment(segment);
 }

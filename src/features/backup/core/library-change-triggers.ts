@@ -10,14 +10,18 @@ function cells(row: RowAlias, columns: ReadonlyArray<string>): ReadonlyArray<str
   return columns.map((column) => `${row}.\`${column}\``);
 }
 
-function nullable(table: string, column: string): boolean {
-  const held = getTableConfig(changeLoggingTable(table)).columns.find(
-    ({ name }) => name === column,
+function nullableOf(table: string, columns: ReadonlyArray<string>): ReadonlyArray<string> {
+  const held = new Map(
+    getTableConfig(changeLoggingTable(table)).columns.map((column) => [column.name, column]),
   );
 
-  if (held === undefined) throw new Error(`${table} has no column ${column}`);
+  return columns.filter((name) => {
+    const column = held.get(name);
 
-  return !held.notNull && !held.primary;
+    if (column === undefined) throw new Error(`${table} has no column ${name}`);
+
+    return !column.notNull && !column.primary;
+  });
 }
 
 const LOG = "INSERT INTO `library_changes` (`table_name`, `row_key`)";
@@ -34,9 +38,7 @@ function logged(
     return `${LOG} SELECT '${subject}', json_array(${columns.map((column) => `\`${column}\``).join(", ")}) FROM \`${table}\` WHERE ${sharers.join(" AND ")} ORDER BY rowid;`;
   }
 
-  const present = columns
-    .filter((column) => nullable(table, column))
-    .map((column) => `${row}.\`${column}\` IS NOT NULL`);
+  const present = nullableOf(table, columns).map((column) => `${row}.\`${column}\` IS NOT NULL`);
   const where = [...present, ...conditions];
 
   return `${LOG} SELECT '${subject}', json_array(${cells(row, columns).join(", ")})${where.length === 0 ? "" : ` WHERE ${where.join(" AND ")}`};`;

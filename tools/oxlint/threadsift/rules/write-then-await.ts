@@ -40,7 +40,11 @@ function failureScope(node: Node, owner: FunctionNode): Node {
 }
 
 function pathUp(node: Node): Array<Node> {
-  return node.parent === null ? [node] : [node, ...pathUp(node.parent)];
+  const path = [node];
+
+  for (let at = node.parent; at !== null; at = at.parent) path.push(at);
+
+  return path;
 }
 
 function neverReaches(first: Node, second: Node): boolean {

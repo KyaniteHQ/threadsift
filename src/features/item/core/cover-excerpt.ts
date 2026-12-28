@@ -7,38 +7,42 @@ import { GFM_PLUGINS } from "../../../core/contract/gfm-markdown.ts";
 import { ARTICLE_KIND, KINDS } from "../../../core/contract/item-contract.ts";
 import type { Kind } from "../../../core/contract/item-contract.ts";
 import { COVER_CHARACTERS } from "../../../core/contract/item-wire.ts";
+import { treeNodes } from "../../../core/contract/tree-nodes.ts";
 import type { MarkdownNode } from "../../../core/kernel/markdown-images.ts";
 
 export const COVER_SOURCE_WINDOW = 4096;
 
 const markdown = unified().use(remarkParse).use(GFM_PLUGINS);
 
-function inline(node: Readonly<MarkdownNode>): string {
-  switch (node.type) {
+function inline({ type, value, alt }: Readonly<MarkdownNode>): string {
+  switch (type) {
     case "text":
     case "inlineCode":
     case "code":
-      return node.value ?? "";
+      return value ?? "";
     case "image":
     case "imageReference":
-      return node.alt ?? "";
+      return alt ?? "";
     case "break":
       return " ";
     default:
-      return node.children?.map(inline).join("") ?? "";
+      return "";
   }
 }
 
-function* blocks(node: Readonly<MarkdownNode>, article: boolean): Generator<string> {
-  if (
-    node.type === "paragraph" ||
-    (!article && ["heading", "code", "tableCell"].includes(node.type))
-  ) {
-    const text = inline(node).trim();
-    if (text) yield text;
-  } else {
-    for (const child of node.children ?? []) yield* blocks(child, article);
-  }
+function blocks(root: Readonly<MarkdownNode>, article: boolean): ReadonlyArray<string> {
+  const isBlock = ({ type }: Readonly<MarkdownNode>) =>
+    type === "paragraph" || (!article && ["heading", "code", "tableCell"].includes(type));
+
+  return treeNodes(root, (node) => !isBlock(node))
+    .filter((node) => isBlock(node))
+    .map((block) =>
+      treeNodes(block)
+        .map((node) => inline(node))
+        .join("")
+        .trim(),
+    )
+    .filter((text) => text !== "");
 }
 
 function windowEnd(source: string): number {

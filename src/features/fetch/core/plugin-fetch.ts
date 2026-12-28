@@ -1,6 +1,6 @@
 import type { FetchFailure } from "../../../core/contract/fetch-results.ts";
 import { PAGE_BYTES, pageBytes } from "../../../core/contract/supplied-page.ts";
-import { logFailure } from "../../../core/kernel/failure-log.ts";
+import { logFailure, loggable } from "../../../core/kernel/failure-log.ts";
 import { PluginPageSchema } from "../../../core/kernel/fetcher.ts";
 import type { LoadedFetcher, PluginPage } from "../../../core/kernel/fetcher.ts";
 import { NetworkFailure } from "../../../core/kernel/network.ts";
@@ -31,7 +31,11 @@ const TIMEOUT = { kind: "failed", status: "timeout" } as const;
 const EXPIRED = Symbol("the fetch deadline passed");
 
 function failed(module: string | null, stage: Stage, cause: unknown): PluginFailure {
-  logFailure("fetcher-failed", module === null ? { stage } : { module, stage }, cause);
+  logFailure(
+    "fetcher-failed",
+    module === null ? { stage } : { module: loggable(module), stage },
+    cause,
+  );
 
   return stage === "timeout" ? TIMEOUT : UNREADABLE;
 }

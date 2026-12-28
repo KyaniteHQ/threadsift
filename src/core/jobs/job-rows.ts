@@ -16,7 +16,7 @@ import type { FreshAddress } from "../contract/stored-address.ts";
 import { resultsOf } from "../kernel/batch-results.ts";
 import type { ResultOf } from "../kernel/batch-results.ts";
 import type { Database } from "../kernel/database.ts";
-import { bestEffort } from "../kernel/failure-log.ts";
+import { bestEffort, loggable } from "../kernel/failure-log.ts";
 import { guardedResults } from "../kernel/guards.ts";
 import { jobIs, jobOpen } from "../schema/job-tables.ts";
 import { literal } from "../schema/schema-checks.ts";
@@ -239,8 +239,9 @@ export async function enqueueQuietly(
 ): Promise<void> {
   if (jobIds.length === 0) return;
 
-  await bestEffort({ event: "jobs-not-queued", fields: { jobIds: jobIds.join(",") } }, () =>
-    ports.jobs.enqueue(jobIds, delayMs),
+  await bestEffort(
+    { event: "jobs-not-queued", fields: { jobIds: loggable(jobIds.join(",")) } },
+    () => ports.jobs.enqueue(jobIds, delayMs),
   );
 }
 

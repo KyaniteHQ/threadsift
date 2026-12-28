@@ -14,32 +14,35 @@ async function tableRecords(
   pass: Readonly<Pass>,
   table: string,
 ): Promise<Staged> {
-  if (!hasRoom(slice, 1)) return { changes: pass, paused: true };
+  let { after } = pass;
 
-  slice.writer.spend(1);
+  while (hasRoom(slice, 1)) {
+    slice.writer.spend(1);
 
-  const page = await changedPage(
-    slice.ports.db,
-    table,
-    {
-      after: pass.after,
-      limit: EXPORT_PAGE_ROWS,
-      budget: EXPORT_SLICE_BYTES - slice.writer.used(),
-    },
-    pass,
-  );
-
-  for (const { key, row } of page.rows) {
-    slice.writer.line(
-      { pass: pass.pass, table },
-      TEXT.encode(`${row === null ? key : JSON.stringify(row)}\n`),
-      row,
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each page starts after the last change of the one before it.
+    const page = await changedPage(
+      slice.ports.db,
+      table,
+      { after, limit: EXPORT_PAGE_ROWS, budget: EXPORT_SLICE_BYTES - slice.writer.used() },
+      pass,
     );
+
+    for (const { key, row } of page.rows) {
+      slice.writer.line(
+        { pass: pass.pass, table },
+        TEXT.encode(`${row === null ? key : JSON.stringify(row)}\n`),
+        row,
+      );
+    }
+
+    if (page.done) {
+      return { changes: { ...pass, table: pass.table + 1, after: pass.from }, paused: false };
+    }
+
+    after = page.last ?? after;
   }
 
-  return page.done
-    ? { changes: { ...pass, table: pass.table + 1, after: pass.from }, paused: false }
-    : tableRecords(slice, { ...pass, after: page.last ?? pass.after }, table);
+  return { changes: { ...pass, after }, paused: true };
 }
 
 async function records(

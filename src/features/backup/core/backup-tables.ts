@@ -7,8 +7,10 @@ import {
   BOOKMARK_WINDOW_CELLS,
   GITHUB_REPO_CELLS,
   HIGHLIGHT_CELLS,
+  LOG_ENTRY_CELLS,
   NOTE_CELLS,
   RELATED_CELLS,
+  TOPIC_PAGE_CELLS,
 } from "./restore-cell-schemas.ts";
 import { DIGEST_CELLS, SUPPLIED_DIGEST_CELLS } from "./restore-digest-cells.ts";
 import { DIGEST_X_POST_CELLS, X_AUTHOR_CELLS } from "./restore-item-cells.ts";
@@ -205,6 +207,7 @@ export const BACKUP_TABLES = {
     scope: "whole-table",
     columns: ["topic_id", "overview", "revision", "built_from", "failure", "updated_at"],
     leftOut: [],
+    cells: TOPIC_PAGE_CELLS,
   },
   topic_checks: {
     scope: "whole-table",
@@ -232,6 +235,7 @@ export const BACKUP_TABLES = {
     ],
     leftOut: [],
     mustBeEmpty: LIBRARY_LOG_ENTRY,
+    cells: LOG_ENTRY_CELLS,
     rule: LOG_ENTRY_RULE,
   },
   log_start: oneRow("keep", "id", "started_at"),

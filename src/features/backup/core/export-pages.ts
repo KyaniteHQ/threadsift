@@ -241,7 +241,7 @@ function tableRead(db: Database, table: string, request: Readonly<PageRead>) {
 function tablePageOf(table: string, request: Readonly<PageRead>, records: PageRecords): TablePage {
   const carried = carriedBy(table);
   const { found, last, done } = pageOf(records, request);
-  const optional = optionalOf(table);
+  const optional = new Set(optionalOf(table));
   const rows = found.map((row) => recordOf(cellsOf(row), optional));
 
   return {
@@ -291,7 +291,7 @@ export async function changedPage(
     carried: undefined,
   });
   const { found, last, done } = pageOf(records, request);
-  const optional = optionalOf(table);
+  const optional = new Set(optionalOf(table));
 
   return {
     rows: found.map((row) => ({

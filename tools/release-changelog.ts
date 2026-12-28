@@ -97,7 +97,7 @@ export function cutChangelog(
   }
   const heading = headline === undefined ? `## ${tag}` : `## ${tag}: ${headline.trim()}`;
   return {
-    after: changelog.replace(/^## Unreleased$/mu, `${UNRELEASED}\n\n${heading}`),
+    after: changelog.replace(/^## Unreleased$/mu, () => `${UNRELEASED}\n\n${heading}`),
     heading,
     notes,
   };

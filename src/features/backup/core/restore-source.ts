@@ -40,18 +40,23 @@ async function* readFrom(
   selected: Readonly<ReadonlyMap<number, string>>,
   { at, end }: Readonly<{ at: number; end: number }>,
 ): AsyncGenerator<Uint8Array> {
-  if (at >= end) return;
+  let next = at;
 
-  const part = Math.floor(at / zip.partBytes) + 1;
-  const offset = at - (part - 1) * zip.partBytes;
-  const length = Math.min(end - at, partLength(zip, part) - offset);
-  const key = selected.get(part);
-  const body = key === undefined ? null : await files.get(key, { offset, length });
+  while (next < end) {
+    const part = Math.floor(next / zip.partBytes) + 1;
+    const offset = next - (part - 1) * zip.partBytes;
+    const length = Math.min(end - next, partLength(zip, part) - offset);
+    const key = selected.get(part);
+    // oxlint-disable-next-line eslint/no-await-in-loop -- The parts are read in order, one at a time.
+    const body = key === undefined ? null : await files.get(key, { offset, length });
 
-  if (body === null) throw new RestoreRefused("incomplete-upload", "An uploaded part is missing");
+    if (body === null) {
+      throw new RestoreRefused("incomplete-upload", "An uploaded part is missing");
+    }
 
-  yield* complete(body, length);
-  yield* readFrom(files, zip, selected, { at: at + length, end });
+    yield* complete(body, length);
+    next += length;
+  }
 }
 
 export function partSource(files: Pick<FileStore, "get">, zip: Readonly<UploadedZip>): ZipSource {

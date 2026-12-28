@@ -1,7 +1,7 @@
 import { FileRefused, parseFileKey } from "../../../core/contract/file-keys.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { readWithin } from "../../../core/kernel/capped.ts";
-import { report } from "../../../core/kernel/failure-log.ts";
+import { loggable, report } from "../../../core/kernel/failure-log.ts";
 import { items } from "../../../core/schema/schema.ts";
 import type { ItemRow } from "../../../core/schema/schema.ts";
 import { resolvedFile } from "../../../core/stored-files/item-file-objects.ts";
@@ -16,8 +16,12 @@ type PostTextRead =
   | { readonly kind: "over" }
   | { readonly kind: "lost" };
 
-function unavailable(itemId: number, key: string, reason: string): PostTextRead {
-  report("post-text-unavailable", { itemId, reason, key });
+function unavailable(
+  itemId: number,
+  key: string,
+  reason: "refused-key" | "foreign-key" | "refused-file" | "missing",
+): PostTextRead {
+  report("post-text-unavailable", { itemId, reason, key: loggable(key) });
 
   return { kind: "lost" };
 }

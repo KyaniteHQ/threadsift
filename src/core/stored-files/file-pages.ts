@@ -25,17 +25,24 @@ export async function deleteMatching(
   files: Removal,
   prefix: string,
   matching: (keys: ReadonlyArray<string>) => Promise<ReadonlyArray<string>>,
-  cursor: string | null = null,
 ): Promise<number> {
-  const page = await files.list(prefix, cursor, FILE_LIST_LIMIT);
-  const doomed = await matching(page.keys);
+  let deleted = 0;
+  let cursor: string | null = null;
 
-  if (doomed.length > 0) await files.delete(doomed);
+  do {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each page starts at the cursor of the one before it.
+    const page: FilePage = await files.list(prefix, cursor, FILE_LIST_LIMIT);
+    // oxlint-disable-next-line eslint/no-await-in-loop -- the keys of one page are checked and deleted before the next is listed.
+    const doomed = await matching(page.keys);
 
-  return (
-    doomed.length +
-    (page.cursor === null ? 0 : await deleteMatching(files, prefix, matching, page.cursor))
-  );
+    // oxlint-disable-next-line eslint/no-await-in-loop -- the keys of one page are checked and deleted before the next is listed.
+    if (doomed.length > 0) await files.delete(doomed);
+
+    deleted += doomed.length;
+    cursor = page.cursor;
+  } while (cursor !== null);
+
+  return deleted;
 }
 
 export async function removeUnder(

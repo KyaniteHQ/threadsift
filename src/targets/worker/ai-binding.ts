@@ -2,8 +2,9 @@ import { z } from "zod";
 
 import { refusedAi } from "../../core/contract/ai-contract.ts";
 import type { AiExecution } from "../../core/contract/ai-contract.ts";
+import { parseJsonText } from "../../core/contract/json-text.ts";
 import type { RunnerTask } from "../../core/kernel/ai-runtime.ts";
-import { logFailure } from "../../core/kernel/failure-log.ts";
+import { logFailure, loggable } from "../../core/kernel/failure-log.ts";
 
 type Json =
   | string
@@ -50,13 +51,11 @@ function unfinishedJson(text: string): boolean {
 }
 
 function parsedOrText(text: string) {
-  try {
-    return z.json().parse(JSON.parse(text));
-  } catch {
-    if (unfinishedJson(text)) return INCOMPLETE_JSON;
+  const parsed = parseJsonText(z.json(), text);
 
-    return text;
-  }
+  if (parsed?.success === true) return parsed.data;
+
+  return unfinishedJson(text) ? INCOMPLETE_JSON : text;
 }
 
 const AnswerSchema = z.object({
@@ -85,7 +84,7 @@ function refusalOf(cause: unknown) {
   const refusal = REFUSALS.get(code);
 
   if (refusal === undefined) {
-    logFailure("ai-binding-unmapped", { code: code === "" ? "none" : code }, cause);
+    logFailure("ai-binding-unmapped", { code: code === "" ? "none" : loggable(code) }, cause);
   }
 
   return refusedAi(refusal ?? "unreachable");

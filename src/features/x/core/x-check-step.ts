@@ -20,10 +20,8 @@ const MAX_DOWNLOAD_ATTEMPTS = 6;
 
 const TRANSIENT = new Set<XCheckFailure>(["api-unreachable", "api-rate-limited"]);
 
-function passed(at: string | undefined, now: number): boolean {
-  const ms = at === undefined ? Number.NaN : Date.parse(at);
-
-  return ms < now;
+function passed(at: number | null | undefined, now: number): boolean {
+  return at !== null && at !== undefined && at < now;
 }
 
 async function retriedDownload(

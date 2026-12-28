@@ -45,13 +45,13 @@ function optionalCell(row: RecordRow, name: string, cell: string | number): stri
   return cell;
 }
 
-export function recordOf(row: RecordRow, optional: ReadonlyArray<string>) {
+export function recordOf(row: RecordRow, optional: ReadonlySet<string>) {
   const record: Record<string, string | number | null> = {};
 
   for (const name of Object.keys(row)) {
     const cell = row[name] ?? null;
 
-    if (!optional.includes(name)) record[name] = cell;
+    if (!optional.has(name)) record[name] = cell;
     else if (cell !== null) record[name] = optionalCell(row, name, cell);
   }
 

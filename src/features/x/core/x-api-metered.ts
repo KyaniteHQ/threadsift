@@ -1,6 +1,6 @@
 import { X_API_USAGE_READ_MICROS } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { bestEffort } from "../../../core/kernel/failure-log.ts";
+import { bestEffort, loggable } from "../../../core/kernel/failure-log.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { XApiAnswer } from "./x-api-answer.ts";
 import { microsOf } from "./x-api-plan.ts";
@@ -72,8 +72,9 @@ export async function meteredGet(
   const { answer, delivery } = await xApiSend(call);
   const charge = chargeOf(meter.price, delivery);
 
-  await bestEffort({ event: "x-api-charge-not-settled", fields: { day: reservation.day } }, () =>
-    settled(meter.db, reservation, charge),
+  await bestEffort(
+    { event: "x-api-charge-not-settled", fields: { day: loggable(reservation.day) } },
+    () => settled(meter.db, reservation, charge),
   );
 
   return { answer, charge };

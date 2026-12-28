@@ -26,7 +26,7 @@ interface FillStart {
 
 interface FillLimits {
   readonly deadlineMs: number;
-  readonly signal?: AbortSignal | undefined;
+  readonly signal: AbortSignal | null;
   readonly mayContinue?: (() => Promise<boolean>) | undefined;
 }
 
@@ -48,7 +48,7 @@ export function hiddenIn(
   return first.status === OK ? hiddenRepliesOf(first.text, postId) : null;
 }
 
-function stopped(signal: AbortSignal | undefined): boolean {
+function stopped(signal: AbortSignal | null): boolean {
   return signal?.aborted === true;
 }
 
@@ -56,7 +56,7 @@ function withinLimits(
   window: Readonly<RequestWindow>,
   held: number,
   giveUpAt: number,
-  signal: AbortSignal | undefined,
+  signal: AbortSignal | null,
 ): boolean {
   return (
     mayAsk(window) && performance.now() < giveUpAt && held <= ITEM_REQUEST_BYTES && !stopped(signal)
@@ -74,11 +74,11 @@ async function answerAfter(
   }: Readonly<{
     wait: number;
     giveUpAt: number;
-    signal: AbortSignal | undefined;
+    signal: AbortSignal | null;
     mayContinue: FillLimits["mayContinue"];
   }>,
 ): Promise<FillAnswer | null> {
-  await pause(wait);
+  await pause(wait, signal);
 
   if (mayContinue !== undefined && !(await mayContinue())) return null;
 

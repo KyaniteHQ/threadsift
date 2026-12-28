@@ -96,7 +96,7 @@ function replaceOnce(
   if (!pattern.test(text)) {
     throw new ReleaseError(`${where} has no line that matches ${pattern.source}`);
   }
-  return text.replace(pattern, replacement);
+  return text.replace(pattern, () => replacement);
 }
 
 const PackageSchema = z.object({ version: z.string() });

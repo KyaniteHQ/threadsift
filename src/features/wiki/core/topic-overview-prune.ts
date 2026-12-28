@@ -1,13 +1,13 @@
 import { overviewText, sourcedLine } from "../../../core/contract/topic-overview-contract.ts";
 
-function withoutGone(row: string, gone: ReadonlyArray<number>): ReadonlyArray<string> {
+function withoutGone(row: string, gone: ReadonlySet<number>): ReadonlyArray<string> {
   const sourced = sourcedLine(row);
 
   if (sourced === null) return [row];
 
   const { text, items } = sourced;
 
-  const remaining = items.filter((id) => !gone.includes(id));
+  const remaining = items.filter((id) => !gone.has(id));
 
   if (remaining.length === items.length) return [row];
 
@@ -20,7 +20,8 @@ export function overviewWithout(
 ): string | null {
   if (overview === null) return null;
 
-  const rows = overview.split("\n").flatMap((row) => withoutGone(row, gone));
+  const goneIds = new Set(gone);
+  const rows = overview.split("\n").flatMap((row) => withoutGone(row, goneIds));
 
   return rows.length === 0 ? null : rows.join("\n");
 }

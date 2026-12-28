@@ -1,4 +1,5 @@
 import remarkGfm from "remark-gfm";
+import { defaultHandlers } from "remark-rehype";
 import type { Data, Plugin } from "unified";
 
 type TextConstructs = NonNullable<NonNullable<Data["micromarkExtensions"]>[number]["text"]>;
@@ -64,11 +65,49 @@ const DELIMITER_OVERFLOW: Construct = {
   resolveTo: DATA_RUN.resolveTo,
 };
 
-const remarkDataRun: Plugin = function remarkDataRun() {
+const CONTAINER_COLUMN_CAP = 200;
+
+const CONTAINERS = ["blockQuote", "list"];
+
+const CONTAINER_STARTS = Array.from(">*+-0123456789", (mark) => mark.codePointAt(0) ?? 0);
+
+const CONTAINER_OVERFLOW: Construct = {
+  name: "containerOverflow",
+  add: "before",
+  tokenize(_effects, _ok, nok) {
+    if (this.now().column > CONTAINER_COLUMN_CAP) {
+      const { disable } = this.parser.constructs;
+
+      disable.null = [...(disable.null ?? []), ...CONTAINERS];
+    }
+
+    return nok;
+  },
+};
+
+const CONTAINER_OVERFLOW_END: Construct = {
+  name: "containerOverflowEnd",
+  add: "after",
+  tokenize(_effects, _ok, nok) {
+    if (this.now().column > CONTAINER_COLUMN_CAP) {
+      const { disable } = this.parser.constructs;
+
+      disable.null = disable.null?.filter((name) => !CONTAINERS.includes(name));
+    }
+
+    return nok;
+  },
+};
+
+const remarkParserLimits: Plugin = function remarkParserLimits() {
   const data = this.data();
 
   data.micromarkExtensions ??= [];
   data.micromarkExtensions.push({
+    document: {
+      null: CONTAINER_OVERFLOW_END,
+      ...Object.fromEntries(CONTAINER_STARTS.map((code) => [code, CONTAINER_OVERFLOW])),
+    },
     text: {
       null: DATA_RUN,
       33: DELIMITER_OVERFLOW,
@@ -81,4 +120,27 @@ const remarkDataRun: Plugin = function remarkDataRun() {
   });
 };
 
-export const GFM_PLUGINS = [remarkGfm, remarkDataRun];
+export const GFM_PLUGINS = [remarkGfm, remarkParserLimits];
+
+type ListItemHandler = typeof defaultHandlers.listItem;
+type List = Extract<NonNullable<Parameters<ListItemHandler>[2]>, { type: "list" }>;
+
+function spacingOf(list: List): List {
+  const loose = list.children.find((item) => item.spread ?? item.children.length > 1);
+
+  return { ...list, children: loose === undefined ? [] : [loose] };
+}
+
+const SPACINGS = new WeakMap<List, List>();
+
+const listItem: ListItemHandler = (state, item, parent) => {
+  if (parent?.type !== "list") return defaultHandlers.listItem(state, item, parent);
+
+  const spacing = SPACINGS.get(parent) ?? spacingOf(parent);
+
+  SPACINGS.set(parent, spacing);
+
+  return defaultHandlers.listItem(state, item, spacing);
+};
+
+export const HAST_HANDLERS = { listItem };

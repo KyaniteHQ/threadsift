@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { InstantSchema } from "../../../core/contract/instant.ts";
 import { X_API_PROBLEMS } from "../../../core/contract/x-api-contract.ts";
 import { StatusIdSchema } from "../../../core/contract/x-wire.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
@@ -35,7 +36,7 @@ const ApiPostSchema = z
     text: z.string(),
     author_id: z.string(),
     conversation_id: StatusIdSchema.optional(),
-    created_at: z.iso.datetime({ offset: true }).optional(),
+    created_at: InstantSchema.optional(),
     note_tweet: z
       .looseObject({ text: z.string(), entities: EntitiesSchema.optional() })
       .readonly()
@@ -225,5 +226,5 @@ export function shownText(post: ApiPost, quoteShown: boolean): string {
 }
 
 export function postedAtOf(post: ApiPost): number | null {
-  return post.created_at === undefined ? null : Date.parse(post.created_at);
+  return post.created_at ?? null;
 }

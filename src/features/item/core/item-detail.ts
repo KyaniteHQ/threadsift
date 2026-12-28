@@ -87,6 +87,7 @@ export async function getItem(ports: Readonly<Pick<Ports, "db" | "files">>, id: 
   const read = await readAgainOnce(
     () => readDetail(ports, id),
     (detail) => detail?.textLost === true,
+    null,
   );
 
   return read?.item;

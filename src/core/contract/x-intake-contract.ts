@@ -30,7 +30,7 @@ export const IntakeAnswerSchema = z.union([
 
 export type IntakeAnswer = z.output<typeof IntakeAnswerSchema>;
 
-const INTAKE_FIELDS = fieldNamesOf(IntakeAnswerSchema);
+const INTAKE_FIELDS = new Set(fieldNamesOf(IntakeAnswerSchema));
 
 export function refusedBodyOf(error: z.ZodError) {
   return { error: reasonsOf(error), logged: issueCodesOf(error, INTAKE_FIELDS) };

@@ -113,23 +113,23 @@ async function resolvedAll(
   hrefs: ReadonlyArray<string>,
   signal: AbortSignal,
   asking: Readonly<Asking>,
-  known = new Map<string, string>(),
 ): Promise<Resolved | null> {
-  const [href, ...rest] = hrefs;
+  const known = new Map<string, string>();
 
-  if (href === undefined) return known;
+  for (const href of hrefs) {
+    if (asking.isStopped()) return null;
 
-  if (asking.isStopped()) return null;
+    asking.counted();
 
-  asking.counted();
+    // oxlint-disable-next-line eslint/no-await-in-loop -- the links are asked one at a time, and the first that is unavailable ends the check.
+    const found = await resolution(network, href, signal);
 
-  const found = await resolution(network, href, signal);
+    if (found.kind === "unavailable") return null;
 
-  if (found.kind === "unavailable") return null;
+    if (found.kind === "address") known.set(href, found.address);
+  }
 
-  if (found.kind === "address") known.set(href, found.address);
-
-  return resolvedAll(network, rest, signal, asking, known);
+  return known;
 }
 
 async function checkedPost(

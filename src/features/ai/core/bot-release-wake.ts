@@ -85,7 +85,7 @@ async function checkRelease(ports: JobPorts, sample: SampleTask): Promise<void> 
   if (!(await botReachesRelease(ports))) return;
 
   await dispatch.supersede(holds);
-  await sendVerificationDigest(ports, sample, wakeOwner(RELEASE), { holds });
+  await sendVerificationDigest(ports, sample, wakeOwner(RELEASE), { holds }, null);
 }
 
 export function wakeBotForRelease(ports: JobPorts, sample: SampleTask): Promise<void> {

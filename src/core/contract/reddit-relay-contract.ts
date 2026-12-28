@@ -49,9 +49,9 @@ type RelayReply =
 
 function exactly(data: Readonly<Candidate>, names: ReadonlyArray<keyof Candidate>) {
   const copy: Candidate = { ...data };
-  const own = Object.keys(copy);
+  const own = new Set(Object.keys(copy));
 
-  return own.length === names.length && names.every((name) => own.includes(name)) ? copy : null;
+  return own.size === names.length && names.every((name) => own.has(name)) ? copy : null;
 }
 
 function stateOf(state: string | undefined): RedditConnectState | null {

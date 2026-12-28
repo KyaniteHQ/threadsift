@@ -1,10 +1,16 @@
 import { eslintCompatPlugin } from "@oxlint/plugins";
 
+import { abortCheckedRule } from "./rules/abort-checked.ts";
 import { ageHasAFloorRule } from "./rules/age-has-a-floor.ts";
+import { answerHeadersRule } from "./rules/answer-headers.ts";
 import { blockedSaysWhyRule } from "./rules/blocked-says-why.ts";
+import { boundEncryptionRule } from "./rules/bound-encryption.ts";
+import { boundedWaitsRule } from "./rules/bounded-waits.ts";
 import { browserStorageRule } from "./rules/browser-storage.ts";
 import { busyButtonRule } from "./rules/busy-button.ts";
+import { cacheHeadersRule } from "./rules/cache-headers.ts";
 import { canonicalNumberRule } from "./rules/canonical-number.ts";
+import { caughtErrorReadRule } from "./rules/caught-error-read.ts";
 import { checkedReadyRule } from "./rules/checked-ready.ts";
 import { clearedResultRule } from "./rules/cleared-result.ts";
 import { codeInPreRule } from "./rules/code-in-pre.ts";
@@ -27,6 +33,7 @@ import { interfaceTextRule } from "./rules/interface-text.ts";
 import { intervalPausesHiddenRule } from "./rules/interval-pauses-hidden.ts";
 import { keptAnswerRule } from "./rules/kept-answer.ts";
 import { keptImportRule } from "./rules/kept-import.ts";
+import { keptPromiseRule } from "./rules/kept-promise.ts";
 import { keyHandlerRule } from "./rules/key-handler.ts";
 import { lateAnswerRule } from "./rules/late-answer.ts";
 import { lateNavigationRule } from "./rules/late-navigation.ts";
@@ -35,8 +42,10 @@ import { lazyEntryRule } from "./rules/lazy-entry.ts";
 import { leavingExpiresRule } from "./rules/leaving-expires.ts";
 import { listMarkupRule } from "./rules/list-markup.ts";
 import { listedFileDeletesRule } from "./rules/listed-file-deletes.ts";
+import { literalReplacementRule } from "./rules/literal-replacement.ts";
 import { liveRegionRule } from "./rules/live-region.ts";
 import { lockedWhileSendingRule } from "./rules/locked-while-sending.ts";
+import { loopOverPagesRule } from "./rules/loop-over-pages.ts";
 import { loopbackServerRule } from "./rules/loopback-server.ts";
 import { modalAwareKeysRule } from "./rules/modal-aware-keys.ts";
 import { moduleSuspenseRule } from "./rules/module-suspense.ts";
@@ -62,6 +71,7 @@ import { noTextKeyRule } from "./rules/no-text-key.ts";
 import { onePassFillRule } from "./rules/one-pass-fill.ts";
 import { onePathReaderRule } from "./rules/one-path-reader.ts";
 import { oneSidedAgeRule } from "./rules/one-sided-age.ts";
+import { outsideTextRule } from "./rules/outside-text.ts";
 import { pageStateAnswersRule } from "./rules/page-state-answers.ts";
 import { pairedLayoutCleanupRule } from "./rules/paired-layout-cleanup.ts";
 import { pickedAnswerFieldsRule } from "./rules/picked-answer-fields.ts";
@@ -73,6 +83,8 @@ import { racedTimerRule } from "./rules/raced-timer.ts";
 import { regexLettersRule } from "./rules/regex-letters.ts";
 import { retryAfterReaderRule } from "./rules/retry-after-reader.ts";
 import { roundedSqlCastRule } from "./rules/rounded-sql-cast.ts";
+import { safeListenersRule } from "./rules/safe-listeners.ts";
+import { scanInLoopRule } from "./rules/scan-in-loop.ts";
 import { serviceLimitRule } from "./rules/service-limit.ts";
 import { settledQuestionRule } from "./rules/settled-question.ts";
 import { singleFlightRule } from "./rules/single-flight.ts";
@@ -80,6 +92,7 @@ import { stablePagePartsRule } from "./rules/stable-page-parts.ts";
 import { stateOwnerRule } from "./rules/state-owner.ts";
 import { statedGenerationRule } from "./rules/stated-generation.ts";
 import { staticImportSourceRule } from "./rules/static-import-source.ts";
+import { stoppableWaitsRule } from "./rules/stoppable-waits.ts";
 import { testCleanupRule } from "./rules/test-cleanup.ts";
 import { testClockRule } from "./rules/test-clock.ts";
 import { testProofRule } from "./rules/test-proof.ts";
@@ -93,16 +106,23 @@ import { toolResultsRule } from "./rules/tool-results.ts";
 import { traversalMarksItselfRule } from "./rules/traversal-marks-itself.ts";
 import { typedJsonExtractRule } from "./rules/typed-json-extract.ts";
 import { wholeAnswerRule } from "./rules/whole-answer.ts";
+import { wholeStreamRule } from "./rules/whole-stream.ts";
 import { writeThenAwaitRule } from "./rules/write-then-await.ts";
 
 export default eslintCompatPlugin({
   meta: { name: "threadsift" },
   rules: {
+    "abort-checked": abortCheckedRule,
     "age-has-a-floor": ageHasAFloorRule,
+    "answer-headers": answerHeadersRule,
     "blocked-says-why": blockedSaysWhyRule,
+    "bound-encryption": boundEncryptionRule,
+    "bounded-waits": boundedWaitsRule,
     "browser-storage": browserStorageRule,
     "busy-button": busyButtonRule,
     "canonical-number": canonicalNumberRule,
+    "cache-headers": cacheHeadersRule,
+    "caught-error-read": caughtErrorReadRule,
     "checked-ready": checkedReadyRule,
     "cleared-result": clearedResultRule,
     "code-in-pre": codeInPreRule,
@@ -125,6 +145,7 @@ export default eslintCompatPlugin({
     "interval-pauses-hidden": intervalPausesHiddenRule,
     "kept-answer": keptAnswerRule,
     "kept-import": keptImportRule,
+    "kept-promise": keptPromiseRule,
     "key-handler": keyHandlerRule,
     "late-answer": lateAnswerRule,
     "late-navigation": lateNavigationRule,
@@ -133,8 +154,10 @@ export default eslintCompatPlugin({
     "leaving-expires": leavingExpiresRule,
     "list-markup": listMarkupRule,
     "listed-file-deletes": listedFileDeletesRule,
+    "literal-replacement": literalReplacementRule,
     "live-region": liveRegionRule,
     "locked-while-sending": lockedWhileSendingRule,
+    "loop-over-pages": loopOverPagesRule,
     "loopback-server": loopbackServerRule,
     "modal-aware-keys": modalAwareKeysRule,
     "module-suspense": moduleSuspenseRule,
@@ -160,6 +183,7 @@ export default eslintCompatPlugin({
     "one-pass-fill": onePassFillRule,
     "one-path-reader": onePathReaderRule,
     "one-sided-age": oneSidedAgeRule,
+    "outside-text": outsideTextRule,
     "page-state-answers": pageStateAnswersRule,
     "paired-layout-cleanup": pairedLayoutCleanupRule,
     "picked-answer-fields": pickedAnswerFieldsRule,
@@ -171,6 +195,8 @@ export default eslintCompatPlugin({
     "regex-letters": regexLettersRule,
     "retry-after-reader": retryAfterReaderRule,
     "rounded-sql-cast": roundedSqlCastRule,
+    "safe-listeners": safeListenersRule,
+    "scan-in-loop": scanInLoopRule,
     "service-limit": serviceLimitRule,
     "settled-question": settledQuestionRule,
     "single-flight": singleFlightRule,
@@ -178,6 +204,7 @@ export default eslintCompatPlugin({
     "state-owner": stateOwnerRule,
     "stated-generation": statedGenerationRule,
     "static-import-source": staticImportSourceRule,
+    "stoppable-waits": stoppableWaitsRule,
     "test-cleanup": testCleanupRule,
     "test-clock": testClockRule,
     "test-proof": testProofRule,
@@ -191,6 +218,7 @@ export default eslintCompatPlugin({
     "traversal-marks-itself": traversalMarksItselfRule,
     "typed-json-extract": typedJsonExtractRule,
     "whole-answer": wholeAnswerRule,
+    "whole-stream": wholeStreamRule,
     "write-then-await": writeThenAwaitRule,
   },
 });

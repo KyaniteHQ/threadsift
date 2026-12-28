@@ -14,27 +14,27 @@ const NAME_PAGE = 1000;
 
 type UsedName = SentName & { readonly items: number };
 
-async function usedNames(
-  db: Database,
-  kind: MergeKind,
-  after = 0,
-): Promise<ReadonlyArray<UsedName>> {
+async function usedNames(db: Database, kind: MergeKind): Promise<ReadonlyArray<UsedName>> {
   const { table, itemLink } = MERGE[kind];
+  const names: Array<UsedName> = [];
+  let after: number | null = 0;
 
-  const page = await db
-    .select({ id: table.id, name: table.name, items: count(itemLink.item) })
-    .from(table)
-    .innerJoin(itemLink.entry.table, eq(itemLink.entry, table.id))
-    .where(gt(table.id, after))
-    .groupBy(table.id)
-    .orderBy(asc(table.id))
-    .limit(NAME_PAGE);
+  while (after !== null) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each page starts after the last name of the one before it.
+    const page = await db
+      .select({ id: table.id, name: table.name, items: count(itemLink.item) })
+      .from(table)
+      .innerJoin(itemLink.entry.table, eq(itemLink.entry, table.id))
+      .where(gt(table.id, after))
+      .groupBy(table.id)
+      .orderBy(asc(table.id))
+      .limit(NAME_PAGE);
 
-  const last = page.at(-1);
+    names.push(...page);
+    after = page.length < NAME_PAGE ? null : (page.at(-1)?.id ?? null);
+  }
 
-  if (last === undefined || page.length < NAME_PAGE) return page;
-
-  return [...page, ...(await usedNames(db, kind, last.id))];
+  return names;
 }
 
 async function newestCheckedId(db: Database, kind: MergeKind): Promise<number> {

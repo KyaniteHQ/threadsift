@@ -226,6 +226,8 @@ async function writeOutcome(
 
     if (state) throw error;
 
+    logFailure("job-write-refused-as-stale", { jobId: job.id, kind: job.kind }, error);
+
     return "stale";
   }
 

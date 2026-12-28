@@ -111,5 +111,9 @@ function itemTriggers(): ReadonlyArray<ChangeTrigger> {
 export function itemRevisionTriggers(tables?: ReadonlyArray<string>): ReadonlyArray<ChangeTrigger> {
   const triggers = [...itemTriggers(), ...PARTS.flatMap((part) => partTriggers(part))];
 
-  return tables === undefined ? triggers : triggers.filter(({ table }) => tables.includes(table));
+  if (tables === undefined) return triggers;
+
+  const wanted = new Set(tables);
+
+  return triggers.filter(({ table }) => wanted.has(table));
 }

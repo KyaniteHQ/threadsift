@@ -26,6 +26,8 @@ const CALLBACK_NEIGHBOURS: ReadonlyArray<readonly [string, string]> = [
   ["HEAD", "/api/ai-tasks/1/result"],
 ];
 
+const NO_TOKEN = [null, "", "Basic abc", "Bearer", "Bearer ", "Bearer a b", "bearer", "a"] as const;
+
 describe("the callback route is credential-only and every other route stays closed", () => {
   let instance: Instance;
 
@@ -36,7 +38,7 @@ describe("the callback route is credential-only and every other route stays clos
 
   afterAll(() => instance.close());
 
-  it("answers 401 with a Bearer challenge to every documented route that is not public and to the paths beside the task routes, and documents the result route once", async () => {
+  it("answers 401 with a Bearer challenge to every documented route that is not public and to the paths beside the task routes, whatever stands where a token belongs, and documents the result route once", async () => {
     const document = z
       .object({ paths: z.record(z.string(), z.record(z.string(), z.unknown())) })
       .parse(JSON.parse((await instance.send("GET", "/api/openapi.json")).body));
@@ -51,21 +53,33 @@ describe("the callback route is credential-only and every other route stays clos
     ];
 
     const answers = await Promise.all(
-      calls.map(async ([method, path]) => {
-        const response = await instance.fetch(path.replaceAll(/\{[^}]+\}/gu, "1"), {
-          method,
-          headers: { "content-type": "application/json" },
-        });
+      calls.flatMap(([method, path]) =>
+        NO_TOKEN.map(async (authorization) => {
+          const response = await instance.fetch(path.replaceAll(/\{[^}]+\}/gu, "1"), {
+            method,
+            headers: {
+              "content-type": "application/json",
+              ...(authorization === null ? null : { authorization }),
+            },
+          });
 
-        const dated = response.headers.has("threadsift-now");
+          const dated = response.headers.has("threadsift-now");
 
-        return [method, path, response.status, response.headers.get("www-authenticate"), dated];
-      }),
+          return [
+            method,
+            path,
+            authorization,
+            response.status,
+            response.headers.get("www-authenticate"),
+            dated,
+          ];
+        }),
+      ),
     );
 
     assert.deepEqual(
       answers.filter(
-        ([, , status, challenge, dated]) =>
+        ([, , , status, challenge, dated]) =>
           status !== 401 || challenge !== "Bearer" || dated !== true,
       ),
       [],
