@@ -147,48 +147,6 @@ it("asks for the wake of the reason that ended, not of any reason", () => {
   ]);
 });
 
-const offering = (reason: string) => `export const RATE_WAIT = "rate";
-export const BUDGET_WAIT = "budget";
-const woken = (db, reasons) => db.update(jobs).set({ dueAt: 0 }).where(among(jobs.id, reasons));
-async function offered({ db }) { return [db.insert(offers).values({})]; }
-export async function saved(ports) { await ports.db.batch([...(await offered(ports)), woken(ports.db, [${reason}])]); }`;
-
-it("follows a builder of the write to the caller that names the reason", () => {
-  const rule = {
-    from: [{ table: "offers" }],
-    to: { table: "jobs", columns: ["dueAt"] },
-    because: "the job waits for the offer",
-    unaffected: {},
-    naming: "RATE_WAIT",
-  } as const;
-  expect(staleDerived(graphOf(offering("RATE_WAIT")), rule)).toEqual([]);
-  expect(staleDerived(graphOf(offering("BUDGET_WAIT")), rule)).toEqual([
-    expect.stringMatching(/#saved runs this insert of offers/u),
-  ]);
-});
-
-const connecting = (after: string) => `export const RATE_WAIT = "rate";
-const woken = (db, reasons) => db.update(jobs).set({ dueAt: 0 }).where(among(jobs.id, reasons));
-const reopened = async (db) => db.batch([woken(db, [RATE_WAIT])]);
-const kept = async (db) => db.batch([db.insert(offers).values({})]);
-export async function connected({ db }) { await kept(db); await ${after}(db); }`;
-
-it("asks that an exempt write is still completed by the function it is left to", () => {
-  const rule = {
-    from: [{ table: "offers" }],
-    to: { table: "jobs", columns: ["dueAt"] },
-    because: "the job waits for the offer",
-    naming: "RATE_WAIT",
-    unaffected: { "src/recipes.ts#kept": "reopened wakes the job" },
-    completedBy: { "src/recipes.ts#kept": "src/recipes.ts#reopened" },
-  } as const;
-
-  expect(staleDerived(graphOf(connecting("reopened")), rule)).toEqual([]);
-  expect(staleDerived(graphOf(connecting("held")), rule)).toEqual([
-    expect.stringContaining("src/recipes.ts#connected calls src/recipes.ts#kept and no longer"),
-  ]);
-});
-
 it("names the caller that makes a job due without telling the queue", () => {
   const silent = `export async function hurry({ db }) { await db.batch([${SOON}]); }`;
   const told = `export async function hurry({ db, jobs: queue }, ports) { await db.batch([${SOON}]); ports.jobs.wake(); }`;

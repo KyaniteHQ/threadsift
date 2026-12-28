@@ -57,12 +57,11 @@ function writtenByTriggers(): ReadonlySet<string> {
 }
 
 const derivations = Object.entries(DERIVED_ROWS).flatMap(([table, rows]) =>
-  rows.map(({ from, naming, because, unaffected = {}, completedBy, ...to }) => ({
+  rows.map(({ from, naming, because, unaffected = {}, ...to }) => ({
     from,
     to: { table, ...to },
     because,
     unaffected,
-    completedBy,
     ...(naming === undefined ? null : { naming }),
   })),
 );

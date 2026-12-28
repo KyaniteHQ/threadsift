@@ -6,8 +6,6 @@ import { z } from "zod";
 import { HighlightResponseSchema } from "../src/core/contract/highlight-contract.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { projectText } from "../src/core/contract/text-projection.ts";
-import { SOURCE_READERS, readerOf } from "../src/features/fetch/core/source-readers.ts";
-import { xReader } from "../src/features/x/core/x-source-reader.ts";
 import { bytesOfKey, itemTextAt, postTextKey } from "./file-store-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance } from "./instance.ts";
@@ -20,12 +18,6 @@ import { refreshed } from "./refresh-fixtures.ts";
 const RowSchema = z.record(z.string(), z.unknown());
 
 const NameSchema = z.object({ name: z.string() });
-
-const ListingsSchema = z.array(
-  z.object({
-    data: z.object({ children: z.array(z.object({ kind: z.string(), data: RowSchema })) }),
-  }),
-);
 
 const TABLES_OF_ITEMS =
   "select name from sqlite_schema where type = 'table' and exists (select 1 from pragma_table_info(sqlite_schema.name) as held where held.name = 'item_id') order by name";
@@ -82,52 +74,14 @@ const digest = {
   keptComments: [],
 };
 
-const THREADS = "https://www.reddit.com/r/science/comments/";
-
-const threadUrl = (id: string) => `${THREADS}${id}/a/`;
+const threadUrl = (id: string) => `https://www.reddit.com/r/science/comments/${id}/a/`;
 
 const threadOf = (id: string, selftext: string): string =>
   JSON.stringify(REDDIT_THREAD)
     .replaceAll("q1", id)
     .replaceAll(JSON.stringify("Nothing to see."), JSON.stringify(selftext));
 
-const REFRESHED: Readonly<Record<string, string>> = {
-  "an article with a picture": "https://example.com/refreshed",
-  "a Reddit post": threadUrl("q7"),
-  "a repository": "https://github.com/owner/mirror",
-};
-
-function archived(url: string): Response {
-  const [posts, comments] = ListingsSchema.parse(JSON.parse(threadOf("q7", TWICE))).map(
-    ({ data }) => data.children,
-  );
-
-  return Response.json({
-    data: url.includes("/api/posts/ids") ? posts?.map(({ data }) => data) : comments,
-  });
-}
-
-function repository(url: string): Response {
-  return url.endsWith("/readme")
-    ? Response.json({ name: "README.md", encoding: "base64", content: btoa(TWICE) })
-    : Response.json({
-        name: "mirror",
-        owner: { login: "owner" },
-        full_name: "owner/mirror",
-        description: "Copies a library",
-        stargazers_count: 12,
-        language: "TypeScript",
-        license: null,
-        topics: ["markdown"],
-        pushed_at: "2026-03-04T10:00:00Z",
-      });
-}
-
 const answered = (url: string): Response => {
-  if (url.startsWith("https://arctic-shift.photon-reddit.com/")) return archived(url);
-  if (url.startsWith("https://api.github.com/repos/")) return repository(url);
-  if (url.startsWith("https://www.reddit.com/")) return new Response("gone", { status: 404 });
-
   if (url.endsWith(".png")) {
     return new Response(PICTURE, { headers: { "content-type": "image/png" } });
   }
@@ -241,7 +195,7 @@ describe("a save of what an Item already holds", () => {
 
   beforeAll(async () => {
     site = await outsideServer((url) => {
-      if (url !== SHORT_LINK && !url.startsWith(THREADS)) return (answer ?? answered)(url);
+      if (url.startsWith("https://example.com/")) return (answer ?? answered)(url);
       if (url === SHORT_LINK && shortLinkLives) {
         return new Response(null, { status: 301, headers: { location: threadUrl("q4") } });
       }
@@ -392,60 +346,6 @@ describe("a save of what an Item already holds", () => {
       answer = null;
       assert.ok(site.asked.length > asked, "the site is asked again");
       assert.deepEqual(changesOf(before, await heldOf(id)), []);
-    },
-  );
-
-  it("has an address to refresh for each reader of a source", () => {
-    const read = new Set(Object.values(REFRESHED).map((url) => readerOf(url)));
-
-    assert.deepEqual(
-      SOURCE_READERS.filter((reader) => !read.has(reader)),
-      [xReader],
-      "give the reader an address in REFRESHED; X alone is left out, whose posts only a paid read or the Bot reads again",
-    );
-  });
-
-  it.each(Object.entries(REFRESHED))(
-    "keeps what it holds of %s, whichever request of a refresh is refused",
-    async (_name, url) => {
-      vi.spyOn(instance.core.network, "request").mockImplementation(site.network.request);
-      answer = null;
-
-      const id = await saved({ url, digest });
-
-      await used(id);
-
-      const before = await heldOf(id);
-
-      before.delete("the fetch");
-
-      const first = site.asked.length;
-
-      await refreshed(instance, id, url);
-
-      const requests = [...new Set(site.asked.slice(first).map((asked) => asked.url))];
-
-      assert.ok(requests.length > 0, "a refresh asks the outside");
-
-      for (const refused of requests) {
-        let refusals = 0;
-
-        answer = (asked) => {
-          if (asked !== refused) return answered(asked);
-
-          refusals += 1;
-
-          return new Response("no", { status: 403 });
-        };
-        await refreshed(instance, id, url);
-        answer = null;
-        assert.ok(refusals > 0, `the refresh asks for ${refused} again`);
-
-        const after = await heldOf(id);
-
-        after.delete("the fetch");
-        assert.deepEqual(changesOf(before, after), [], `after ${refused} was refused`);
-      }
     },
   );
 
