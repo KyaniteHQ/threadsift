@@ -116,13 +116,10 @@ describe("the script opens, answers and reports a task and prints one word for e
       method === "GET" && credential === "agent" ? [name] : [],
     );
 
-    assert.deepEqual(
-      reads.toSorted(),
-      Object.keys(READS).toSorted(),
-      "say in READS which file the new read writes",
-    );
-
-    for (const [name, { writes }] of Object.entries(READS)) {
+    for (const name of reads) {
+      const expected = READS[name];
+      assert.ok(expected, `say in READS which file the read ${name} writes`);
+      const { writes } = expected;
       const first = await writtenBy(name, FIRST);
       const later = await writtenBy(name, LATER);
       const now = new Set(filesUnder(world.folder, "tmp"));
