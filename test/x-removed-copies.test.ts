@@ -57,15 +57,19 @@ const HIGHLIGHTED = [3, 6] as const;
 
 const markOf = (part: Part) => wordsIn(part, ...HIGHLIGHTED);
 
+const ADDRESS = /https?:\/\/[^\s"]+/gu;
+
+const handleOf = (part: Part) => (part === "own" || part === "followUp" ? AUTHOR : `by_${part}`);
+
 const nameOf = (part: Part) => `Name of ${part}`;
 
 const pictureOf = (part: Part) => `https://pbs.twimg.com/media/${part}.jpg`;
 
 const faceOf = (part: Part) => `https://pbs.twimg.com/profile_images/1/${part}.jpg`;
 
-const user = (id: string, username: string, part: Part) => ({
+const user = (id: string, part: Part) => ({
   id,
-  username,
+  username: handleOf(part),
   name: nameOf(part),
   profile_image_url: faceOf(part),
 });
@@ -79,6 +83,7 @@ const PLACES = [
   "highlights.exact",
   "highlights.prefix",
   "highlights.suffix",
+  "items.author of x-post",
   "items.post_text of x-post",
   "items.title of x-post",
   "log_entries.title",
@@ -125,7 +130,7 @@ function answered(path: string) {
         post({ id: kept.id, authorId: "81", text: kept.words, repliedTo: ROOT_ID, likes: 9 }),
         post({ id: plain.id, authorId: "82", text: plain.words, repliedTo: ROOT_ID }),
       ],
-      [user("81", "by_kept", "kept"), user("82", "by_plain", "plain")],
+      [user("81", "kept"), user("82", "plain")],
     );
   }
 
@@ -148,7 +153,7 @@ function answered(path: string) {
           mediaKeys: ["own"],
         }),
     {
-      users: [user(AUTHOR_ID, AUTHOR, "own"), user("83", "by_quoted", "quoted")],
+      users: [user(AUTHOR_ID, "own"), user("83", "quoted")],
       tweets: [quote],
       media: [photo("own", pictureOf("own")), photo("quoted", pictureOf("quoted"))],
     },
@@ -271,9 +276,11 @@ async function placesOf(
     nameOf(part),
     pictureOf(part),
     faceOf(part),
-    `by_${part}`,
   ]);
-  const holds = (text: string) => marks.some((mark) => text.includes(mark));
+  const handles = parts.flatMap((part) => (part === "followUp" ? [] : [handleOf(part)]));
+  const holds = (text: string) =>
+    marks.some((mark) => text.includes(mark)) ||
+    handles.some((handle) => text.replaceAll(ADDRESS, "").includes(handle));
   const cells = database
     .rows(NameSchema, "select name from sqlite_schema where type = 'table'")
     .flatMap(({ name }) =>
