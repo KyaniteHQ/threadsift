@@ -10,9 +10,11 @@ import { codeInPreRule } from "./rules/code-in-pre.ts";
 import { countedTextRule } from "./rules/counted-text.ts";
 import { elapsedClockRule } from "./rules/elapsed-clock.ts";
 import { errorBoundaryRecoversRule } from "./rules/error-boundary-recovers.ts";
+import { extensionWaitsRule } from "./rules/extension-waits.ts";
 import { fetchDeadlineRule } from "./rules/fetch-deadline.ts";
 import { focusAfterAwaitRule } from "./rules/focus-after-await.ts";
 import { focusPlaceRule } from "./rules/focus-place.ts";
+import { followedMediaQueryRule } from "./rules/followed-media-query.ts";
 import { followedStorageRule } from "./rules/followed-storage.ts";
 import { frozenOutsideValueRule } from "./rules/frozen-outside-value.ts";
 import { goneSubjectRule } from "./rules/gone-subject.ts";
@@ -52,13 +54,16 @@ import { noTextKeyRule } from "./rules/no-text-key.ts";
 import { onePassFillRule } from "./rules/one-pass-fill.ts";
 import { onePathReaderRule } from "./rules/one-path-reader.ts";
 import { oneSidedAgeRule } from "./rules/one-sided-age.ts";
+import { pageStateAnswersRule } from "./rules/page-state-answers.ts";
 import { pairedLayoutCleanupRule } from "./rules/paired-layout-cleanup.ts";
+import { pickedAnswerFieldsRule } from "./rules/picked-answer-fields.ts";
 import { playwrightLocatorRule } from "./rules/playwright-locator.ts";
 import { playwrightMeasureRule } from "./rules/playwright-measure.ts";
 import { playwrightStepOrderRule } from "./rules/playwright-step-order.ts";
 import { pureUpdaterRule } from "./rules/pure-updater.ts";
 import { settledQuestionRule } from "./rules/settled-question.ts";
 import { singleFlightRule } from "./rules/single-flight.ts";
+import { stablePagePartsRule } from "./rules/stable-page-parts.ts";
 import { stateOwnerRule } from "./rules/state-owner.ts";
 import { staticImportSourceRule } from "./rules/static-import-source.ts";
 import { testCleanupRule } from "./rules/test-cleanup.ts";
@@ -134,6 +139,11 @@ export default eslintCompatPlugin({
     "settled-question": settledQuestionRule,
     "single-flight": singleFlightRule,
     "state-owner": stateOwnerRule,
+    "page-state-answers": pageStateAnswersRule,
+    "extension-waits": extensionWaitsRule,
+    "stable-page-parts": stablePagePartsRule,
+    "followed-media-query": followedMediaQueryRule,
+    "picked-answer-fields": pickedAnswerFieldsRule,
     "static-import-source": staticImportSourceRule,
     "test-cleanup": testCleanupRule,
     "test-clock": testClockRule,

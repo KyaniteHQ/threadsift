@@ -5,10 +5,10 @@ import { loadFill, turnFill } from "../../lib/fill-setting.ts";
 import type { FillState } from "../../lib/fill-setting.ts";
 import { deferWhileWorking, newestRequest } from "../../lib/newest-request.ts";
 import { button, element, say } from "../../lib/page-look.ts";
-import { FILL_KEY } from "../../lib/stored-keys.ts";
+import { CONNECTION_KEYS, FILL_KEY } from "../../lib/stored-keys.ts";
 import { TEXT } from "../../lib/text.ts";
 import { redditSection, refreshReddit, refreshRedditUnlessPressing } from "./reddit-section.ts";
-import { loadSettingsForm, settingsForm } from "./settings-section.ts";
+import { followConnection, loadSettingsForm, settingsForm } from "./settings-section.ts";
 
 const root = document.querySelector("#root");
 
@@ -108,7 +108,9 @@ onPermissionsChanged(() => {
 });
 
 browser.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && FILL_KEY in changes) void followFill();
+  if (area !== "local") return;
+  if (FILL_KEY in changes) void followFill();
+  if (CONNECTION_KEYS.some((key) => key in changes)) followConnection();
 });
 
 const fillSection = element(

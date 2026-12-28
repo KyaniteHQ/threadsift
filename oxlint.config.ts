@@ -287,6 +287,22 @@ export default defineConfig({
       rules: { "threadsift/no-server-value-import": ["error", { forbidden: SERVER_MODULES }] },
     },
     {
+      files: ["web/src/**", "extension/entrypoints/**", "extension/lib/**"],
+      rules: { "threadsift/followed-media-query": "error" },
+    },
+    {
+      files: ["extension/entrypoints/**", "extension/lib/**"],
+      rules: {
+        "threadsift/extension-waits": "error",
+        "threadsift/picked-answer-fields": "error",
+        "threadsift/stable-page-parts": "error",
+      },
+    },
+    {
+      files: ["extension/entrypoints/**"],
+      rules: { "threadsift/page-state-answers": "error" },
+    },
+    {
       files: ["src/core/**", "src/features/**", "src/http/**"],
       rules: {
         "threadsift/static-import-source": "error",

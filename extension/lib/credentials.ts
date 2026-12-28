@@ -16,7 +16,13 @@ export async function stored(): Promise<Stored> {
   return read.success ? read.data : {};
 }
 
-function write(change: Readonly<Stored>): Promise<void> {
+type Address = "instance" | "token";
+
+type StoredChange =
+  | Readonly<Required<Pick<Stored, Address>>>
+  | (Readonly<Required<Omit<Stored, Address>>> & Readonly<Partial<Record<Address, never>>>);
+
+function write(change: StoredChange): Promise<void> {
   return browser.storage.local.set(change);
 }
 

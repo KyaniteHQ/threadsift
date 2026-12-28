@@ -5,7 +5,7 @@ import {
   MULTIPLE_REDDIT_SESSIONS,
 } from "../../src/core/contract/reddit-relay-contract.ts";
 import type { RedditConnectState } from "../../src/core/contract/reddit-relay-contract.ts";
-import { REDDIT_PERMISSIONS, holdsRedditConnect, requestAccess } from "./config.ts";
+import { REDDIT_PERMISSIONS, holdsRedditConnect, openSettings, requestAccess } from "./config.ts";
 import { logFailure } from "./log.ts";
 import type { Tone } from "./page-look.ts";
 import { REDDIT_PORT } from "./ports.ts";
@@ -101,8 +101,18 @@ export function redditActions({
   return access && !own.includes("disconnect") ? [...own, "disconnect"] : own;
 }
 
+async function connectGranted(): Promise<boolean> {
+  try {
+    return await holdsRedditConnect();
+  } catch (cause) {
+    logFailure("reddit-permission-read-failed", cause);
+
+    return false;
+  }
+}
+
 async function viewOf(kind: RedditConnectState, action?: RedditAction): Promise<RedditView> {
-  const access = await holdsRedditConnect();
+  const access = await connectGranted();
   if (kind === "failed") {
     return action === undefined ? { kind: "read-failed", access } : { kind, action, access };
   }
@@ -147,9 +157,9 @@ export function disconnectRedditFromPage(): Promise<RedditView> {
 }
 
 export async function reconnectFromPopup(): Promise<RedditView | null> {
-  if (await holdsRedditConnect()) return askReddit({ kind: "connect" }, "reconnect");
+  if (await connectGranted()) return askReddit({ kind: "connect" }, "reconnect");
 
-  await browser.runtime.openOptionsPage();
+  await openSettings();
 
   return null;
 }
