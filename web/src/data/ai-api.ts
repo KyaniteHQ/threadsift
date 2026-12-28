@@ -21,10 +21,10 @@ import { call, parsedBody, parsedFrom, post, put, unexpected } from "../base/cal
 import { RESTORING, callUnlessRestoring, isRestoring } from "../base/unavailable.ts";
 import type { Restoring } from "../base/unavailable.ts";
 import {
-  AI_SAVE_DEADLINE_MS,
-  AI_VERIFY_DEADLINE_MS,
-  DATABASE_WRITE_DEADLINE_MS,
-  MODEL_LIST_DEADLINE_MS,
+  AI_SAVE_DEADLINE,
+  AI_VERIFY_DEADLINE,
+  DATABASE_WRITE_DEADLINE,
+  MODEL_LIST_DEADLINE,
 } from "../base/write-deadlines.ts";
 
 export type AiView = z.infer<typeof AiSettingsViewSchema>;
@@ -44,7 +44,7 @@ type AiSave =
   | Restoring;
 
 export async function saveAiSettings(input: Readonly<AiSettingsInput>): Promise<AiSave> {
-  const method = put(AI_SAVE_DEADLINE_MS);
+  const method = put(AI_SAVE_DEADLINE);
   const response = await callUnlessRestoring(method, AI_SETTINGS_PATH, {
     json: input,
     tolerates: [400],
@@ -62,7 +62,7 @@ export async function saveAiSettings(input: Readonly<AiSettingsInput>): Promise<
 }
 
 export function listAiModels(input: Readonly<ModelListRequest>): Promise<ModelList> {
-  return parsedFrom(post(MODEL_LIST_DEADLINE_MS), "/api/settings/ai/models", ModelListSchema, {
+  return parsedFrom(post(MODEL_LIST_DEADLINE), "/api/settings/ai/models", ModelListSchema, {
     json: input,
   });
 }
@@ -70,10 +70,7 @@ export function listAiModels(input: Readonly<ModelListRequest>): Promise<ModelLi
 type Verification = z.infer<typeof VerifyResultSchema> | Restoring;
 
 export async function verifyAi(): Promise<Verification> {
-  const response = await callUnlessRestoring(
-    post(AI_VERIFY_DEADLINE_MS),
-    "/api/settings/ai/verify",
-  );
+  const response = await callUnlessRestoring(post(AI_VERIFY_DEADLINE), "/api/settings/ai/verify");
 
   if (isRestoring(response)) return RESTORING;
 
@@ -85,7 +82,7 @@ type ConnectStart =
   | { readonly kind: "stale" | "unavailable" | "failed" };
 
 export async function startConnect(input: Readonly<ConnectStartInput>): Promise<ConnectStart> {
-  const response = await call(post(DATABASE_WRITE_DEADLINE_MS), CONNECT_START_PATH, {
+  const response = await call(post(DATABASE_WRITE_DEADLINE), CONNECT_START_PATH, {
     json: input,
   });
 

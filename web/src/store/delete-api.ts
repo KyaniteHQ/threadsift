@@ -9,9 +9,11 @@ import {
   GuardedDeleteResponseSchema,
 } from "../../../src/core/contract/guarded-delete-contract.ts";
 import type { GuardedDeleteRequest } from "../../../src/core/contract/guarded-delete-contract.ts";
-import { call, parsedBody, post, unexpected } from "../base/calls.ts";
+import { WriteDeadline, call, parsedBody, post, unexpected } from "../base/calls.ts";
 import { DELETE_ANSWER_MS } from "./deletion.ts";
 import type { DeleteAnswer } from "./deletion.ts";
+
+const REPEATED_DELETE = new WriteDeadline(DELETE_ANSWER_MS, 0);
 
 async function refusalOf(response: Response): Promise<DeleteAnswer> {
   const refused = await parsedBody(response, DeleteRefusedSchema);
@@ -35,7 +37,7 @@ export async function deleteItem(
   id: number,
   request: Readonly<GuardedDeleteRequest>,
 ): Promise<DeleteAnswer> {
-  const method = post(DELETE_ANSWER_MS);
+  const method = post(REPEATED_DELETE);
   const path = `/api/items/${id}/delete`;
   const response = await call(method, path, { json: request, database, signsOut: false });
 

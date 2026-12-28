@@ -2,7 +2,7 @@ import { knownLook, LookRecord } from "../../../src/core/contract/look-contract.
 import type { LookValues } from "../../../src/core/contract/look-contract.ts";
 import { askEarly, callOk, parsedFrom, patch, post } from "../base/calls.ts";
 import { dropEarly } from "../base/early-reads.ts";
-import { DATABASE_WRITE_DEADLINE_MS } from "../base/write-deadlines.ts";
+import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
 
 const PATH = "/api/settings/look";
 const Answer = LookRecord.transform(knownLook);
@@ -20,12 +20,12 @@ export function dropEarlyLook(): void {
 }
 
 export function initializeLook(json: LookValues, signal: AbortSignal) {
-  return parsedFrom(post(DATABASE_WRITE_DEADLINE_MS), PATH + "/initialize", Answer, {
+  return parsedFrom(post(DATABASE_WRITE_DEADLINE), PATH + "/initialize", Answer, {
     json,
     signal,
   });
 }
 
 export function saveLook(json: LookValues, signal: AbortSignal) {
-  return callOk(patch(DATABASE_WRITE_DEADLINE_MS), PATH, { json, signal });
+  return callOk(patch(DATABASE_WRITE_DEADLINE), PATH, { json, signal });
 }

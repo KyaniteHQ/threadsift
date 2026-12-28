@@ -19,6 +19,16 @@ const FAILED: TopicState = { status: "failed" };
 
 const MISSING: TopicState = { status: "missing" };
 
+function failedRead(now: TopicState, key: string): TopicState {
+  return now.status === "ready" && now.topic.key === key
+    ? {
+        ...now,
+        overview: { ...now.overview, state: "failed" },
+        more: now.more === "loading" ? "failed" : now.more,
+      }
+    : FAILED;
+}
+
 function readyFrom(page: Readonly<TopicPage>): TopicReady {
   return { status: "ready", ...page, more: "idle" };
 }
@@ -42,7 +52,7 @@ function useFirstRead(key: string, setState: SetTopicState, ticket: Ticket) {
 
     if (signal.aborted) return;
 
-    if (read === null) setState(FAILED);
+    if (read === null) setState((now) => failedRead(now, key));
     else setState(read.outcome === "missing" ? MISSING : readyFrom(read.page));
   }, [key, setState, ticket]);
 }
@@ -57,7 +67,7 @@ function useLoadMore(key: string, { setState, ticket, state }: Readonly<HeldTopi
       return false;
     }
 
-    const signal = ticket.current();
+    const signal = ticket.take();
     setState({ ...current, more: "loading" });
 
     void attempt(key, current.next, signal).then((read) => {
@@ -133,7 +143,7 @@ export function useTopicPage(key: string, route: Pick<Route, "replace" | "visit"
   }, [first]);
 
   const retry = useCallback((): void => {
-    setState(LOADING);
+    setState((now) => (now.status === "ready" ? now : LOADING));
     void first();
   }, [first]);
 

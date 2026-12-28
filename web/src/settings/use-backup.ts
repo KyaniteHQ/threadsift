@@ -59,13 +59,12 @@ async function lostAnswer(refresh: Refresh, landed: Landed, text: string): Promi
 }
 
 async function refreshed(refresh: Refresh): Promise<Outcome | null> {
-  try {
-    await refresh();
+  const read = await refresh().then(
+    () => true,
+    () => false,
+  );
 
-    return null;
-  } catch {
-    return { kind: "error", text: EXPORT_TEXT.loadFailed };
-  }
+  return read ? null : { kind: "error", text: EXPORT_TEXT.loadFailed };
 }
 
 function startTask(

@@ -16,7 +16,9 @@ function ofAnotherLibraryThan(database: string | null) {
 }
 
 function removeEntriesWhere(removes: (key: string) => boolean): void {
-  const keys = new Set([...storedKeys(local), ...storedKeys(tab), ...heldDraftKeys()]);
+  const keys = new Set(
+    [local, tab].flatMap((storageOf) => storedKeys(storageOf) ?? []).concat(heldDraftKeys()),
+  );
 
   dropSavesWhere(removes);
 
@@ -87,7 +89,7 @@ export function forgetTabNotesOfOtherLibraries(): void {
   const noteOfAnotherLibrary = (key: string): boolean =>
     key.startsWith(NOTE_DRAFTS) && ofAnotherLibrary(key);
 
-  for (const key of storedKeys(tab)) {
+  for (const key of storedKeys(tab) ?? []) {
     if (noteOfAnotherLibrary(key) && !unstore(tab, key)) dropDraftText(key);
   }
 
