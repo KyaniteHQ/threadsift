@@ -1,7 +1,8 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
-import { abandonedRacers, handMadeRace } from "../shared/abandoned-timers.ts";
+import { leftPending, racedBy, settlingTimer } from "../shared/abandoned-timers.ts";
+import type { SettlingTimer } from "../shared/abandoned-timers.ts";
 import { childrenOf, enclosing, FUNCTIONS, keyOf, propertyOf } from "../shared/tree.ts";
 
 type Node = ESTree.Node;
@@ -76,19 +77,34 @@ export const stoppableWaitsRule = defineRule({
       never:
         "Nothing can abort this signal, so the call has no deadline. Take the caller's signal, or pass AbortSignal.timeout(...).",
       abandoned:
-        "This timer stays pending after the other side has won, so it holds the process and fires later. Pass { signal } and abort it, or clearTimeout its handle in a finally.",
+        "This timer stays pending after the other side has won, so it holds the process and fires later. Pass { signal } and abort it, clearTimeout its handle on every outcome, or wait with pause(ms, signal) from src/core/contract/pause.ts.",
     },
   },
   createOnce(context) {
+    const timers: Array<SettlingTimer> = [];
+    const raced = new Set<Node>();
+
     return {
-      CallExpression(call) {
-        for (const node of [...abandonedRacers(context, call), ...handMadeRace(context, call)]) {
-          context.report({ node, messageId: "abandoned" });
-        }
+      before() {
+        timers.length = 0;
+        raced.clear();
       },
-      NewExpression(made) {
-        for (const node of handMadeRace(context, made)) {
-          context.report({ node, messageId: "abandoned" });
+      CallExpression(call) {
+        const timer = settlingTimer(context, call);
+
+        if (timer !== null) timers.push(timer);
+
+        const { promises, endless } = racedBy(context, call);
+
+        for (const promise of promises) raced.add(promise);
+
+        for (const node of endless) context.report({ node, messageId: "abandoned" });
+      },
+      "Program:exit"() {
+        for (const timer of timers) {
+          if (leftPending(context, timer, raced)) {
+            context.report({ node: timer.call, messageId: "abandoned" });
+          }
         }
       },
       PropertyDefinition(node) {

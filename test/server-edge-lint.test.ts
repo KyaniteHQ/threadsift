@@ -188,6 +188,8 @@ checkRule("stoppable-waits", stoppableWaitsRule, {
     "function heard(port) { const { promise, resolve } = Promise.withResolvers(); const timer = setTimeout(() => resolve(null), 8000); port.once('message', (text) => { clearTimeout(timer); resolve(text); }); return promise; }",
     "async function written(work) { let timer; const late = new Promise((resolve) => { timer = setTimeout(resolve, 8000); }); try { await Promise.race([work, late]); clearTimeout(timer); } catch (error) { clearTimeout(timer); throw error; } }",
     "function paused(port) { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 8000); return promise; }",
+    "async function retried(work) { try { await work(); } catch { let timer; const late = new Promise((resolve) => { timer = setTimeout(resolve, 8000); }); try { await Promise.race([work(), late]); } finally { clearTimeout(timer); } } }",
+    "function doubled(work, items) { return new Promise((resolve) => { setTimeout(resolve, 8000); items.resolve(work); }); }",
   ],
   invalid: {
     abandoned: [
@@ -197,7 +199,11 @@ checkRule("stoppable-waits", stoppableWaitsRule, {
       "import { scheduler } from 'node:timers/promises'; async function settle(work) { await Promise.race([work, scheduler.wait(8000)]); }",
       "async function settle(work) { await Promise.race([work, new Promise((_, reject) => { setTimeout(() => reject(new Error('late')), 8000); })]); }",
       "const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)); async function settle(work) { await Promise.race([work, sleep(8000)]); }",
-      "async function late() { await pause(8000, null); return 'late'; } async function settle(work) { await Promise.race([work, late()]); }",
+      "import { pause as sleep } from '../../core/contract/pause.ts'; const none = null; async function settle(work) { const late = sleep(8000, none); await Promise.race([work, late]); }",
+      "function stop(timer) { clearTimeout(timer); } function run(work) { return new Promise((resolve) => { const timer = setTimeout(resolve, 8000); work.then(resolve); }); }",
+      "import { setTimeout } from 'node:timers/promises'; async function settle(work) { await Promise.race([work, setTimeout(8000, undefined, { signal: undefined })]); }",
+      "import { setTimeout } from 'node:timers/promises'; async function settle(work) { await Promise.race([work, setTimeout(8000, 'late', undefined)]); }",
+      "function first(port) { return new Promise((resolve, reject) => { const early = setTimeout(resolve, 10); setTimeout(reject, 8000); port.once('close', () => { clearTimeout(early); }); }); }",
       "async function settle(work) { await Promise.race([work, pause(8000, null)]); }",
       "class Loop { overdue() { let timer; return new Promise((resolve) => { timer = window.setTimeout(resolve, 8000); }); } async stop(work) { await Promise.race([work, this.overdue()]); } }",
       "function settle(work) { return new Promise((resolve) => { setTimeout(resolve, 8000); work.then(resolve); }); }",

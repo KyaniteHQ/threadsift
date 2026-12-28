@@ -1,6 +1,6 @@
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { definitionOf, functionOf, importedFrom, resolved } from "./bindings.ts";
+import { definitionOf, functionOf, importedFrom, originalName, resolved } from "./bindings.ts";
 import { variableOf } from "./test-syntax.ts";
 import {
   calledMethod,
@@ -18,29 +18,307 @@ const PROMISE_TIMERS: ReadonlySet<string> = new Set(["node:timers/promises", "ti
 
 const CALLBACK_TIMERS: ReadonlySet<string> = new Set(["node:timers", "timers"]);
 
+const GLOBALS: ReadonlySet<string> = new Set(["window", "globalThis"]);
+
 const OPTIONS_AT: ReadonlyMap<string, number> = new Map([
   ["setTimeout", 2],
   ["wait", 1],
 ]);
 
-const PAUSES = /^(?:delay|sleep|pause|wait)$/u;
-
-const STOPPERS = /signal|abort/iu;
+const SETTLERS: ReadonlySet<string> = new Set(["resolve", "reject"]);
 
 const CHAINS: ReadonlySet<string | null> = new Set(["then", "catch", "finally"]);
 
 const CLEARS: ReadonlySet<string | null> = new Set(["clearTimeout", "clearInterval"]);
 
-export function raced(call: ESTree.CallExpression): ReadonlyArray<Node> {
-  const { callee } = call;
-  const [list] = call.arguments;
-  const isRace =
-    callee.type === "MemberExpression" &&
-    callee.object.type === "Identifier" &&
-    callee.object.name === "Promise" &&
-    (propertyOf(callee) === "race" || propertyOf(callee) === "any");
+export interface SettlingTimer {
+  readonly call: ESTree.CallExpression;
+  readonly callback: Node;
+  readonly promise: Node;
+}
 
-  return isRace && list !== undefined ? [list] : [];
+interface Raced {
+  readonly promises: ReadonlyArray<Node>;
+  readonly endless: ReadonlyArray<Node>;
+}
+
+function isWithin(inner: Node, outer: Node): boolean {
+  return outer.range[0] <= inner.range[0] && inner.range[1] <= outer.range[1];
+}
+
+function isAbsent(node: Node): boolean {
+  return (
+    (node.type === "Identifier" && node.name === "undefined") ||
+    (node.type === "UnaryExpression" && node.operator === "void") ||
+    (node.type === "Literal" && node.value === null)
+  );
+}
+
+function isTimerCall(context: Context, { callee }: ESTree.CallExpression): boolean {
+  if (importedFrom(context, callee, CALLBACK_TIMERS) === "setTimeout") return true;
+
+  if (callee.type === "MemberExpression") {
+    return (
+      propertyOf(callee) === "setTimeout" &&
+      callee.object.type === "Identifier" &&
+      GLOBALS.has(callee.object.name)
+    );
+  }
+
+  return (
+    callee.type === "Identifier" &&
+    callee.name === "setTimeout" &&
+    definitionOf(context, callee) === null
+  );
+}
+
+function isWithResolvers(context: Context, node: Node): boolean {
+  return (
+    node.type === "CallExpression" &&
+    context.sourceCode.getText(node.callee) === "Promise.withResolvers"
+  );
+}
+
+function isExecutor(node: Node): boolean {
+  const { parent } = node;
+
+  return (
+    parent?.type === "NewExpression" &&
+    parent.callee.type === "Identifier" &&
+    parent.callee.name === "Promise" &&
+    parent.arguments[0] === node
+  );
+}
+
+function settledPromise(context: Context, node: Node): Node | null {
+  const root = node.type === "MemberExpression" ? node.object : node;
+  const { parent } = node;
+  const isPropertyName =
+    parent?.type === "MemberExpression" && parent.property === node && !parent.computed;
+
+  if (root.type !== "Identifier" || isPropertyName) return null;
+
+  const definition = definitionOf(context, root);
+
+  if (definition === null || definition.name === root) return null;
+
+  const { node: declared } = definition;
+
+  if (definition.type === "Parameter") {
+    return node.type === "Identifier" && isExecutor(declared) ? declared.parent : null;
+  }
+
+  if (declared.type !== "VariableDeclarator" || declared.init === null) return null;
+
+  if (!isWithResolvers(context, declared.init)) return null;
+
+  const settler = node.type === "MemberExpression" ? propertyOf(node) : originalName(context, root);
+
+  return settler !== null && SETTLERS.has(settler) ? declared.init : null;
+}
+
+export function settlingTimer(context: Context, call: ESTree.CallExpression): SettlingTimer | null {
+  const [given] = call.arguments;
+
+  if (given === undefined || !isTimerCall(context, call)) return null;
+
+  const callback = resolved(context, given);
+  let promise: Node | null = null;
+
+  someWithin(callback, (inner) => {
+    promise = settledPromise(context, inner);
+
+    return promise !== null;
+  });
+
+  return promise === null ? null : { call, callback, promise };
+}
+
+function settledElsewhere(context: Context, { call, callback, promise }: SettlingTimer): boolean {
+  const made = promise.type === "NewExpression";
+  const scope = made ? promise : (enclosing(promise, FUNCTIONS) ?? context.sourceCode.ast);
+  const declared = promise.parent?.type === "VariableDeclarator" ? promise.parent.id : null;
+
+  return someWithin(
+    scope,
+    (inner) =>
+      !isWithin(inner, call) &&
+      !isWithin(inner, callback) &&
+      (declared === null || !isWithin(inner, declared)) &&
+      settledPromise(context, inner) === promise,
+  );
+}
+
+function onFailureOnly(node: Node, timer: Node): boolean {
+  const { parent } = node;
+
+  if (parent === null || isWithin(timer, node)) return false;
+
+  const isHandler =
+    node.type === "CatchClause" ||
+    (parent.type === "CallExpression" &&
+      calledMethod(parent) === "catch" &&
+      parent.arguments.some((each) => each === node));
+
+  return isHandler || onFailureOnly(parent, timer);
+}
+
+function stops(use: Node, timer: Node): boolean {
+  const { parent } = use;
+
+  if (parent?.type === "MemberExpression") return propertyOf(parent) === "unref";
+
+  return (
+    parent?.type === "CallExpression" &&
+    CLEARS.has(calledName(parent)) &&
+    parent.arguments[0] === use &&
+    !isWithin(parent, timer) &&
+    !onFailureOnly(parent, timer)
+  );
+}
+
+function handleOf({ parent }: ESTree.CallExpression): Node | null {
+  if (parent.type === "VariableDeclarator") return parent.id;
+
+  return parent.type === "AssignmentExpression" ? parent.left : null;
+}
+
+function isStopped(context: Context, call: ESTree.CallExpression): boolean {
+  const { parent } = call;
+
+  if (parent.type === "MemberExpression") return propertyOf(parent) === "unref";
+
+  if (
+    parent.type === "VariableDeclarator" &&
+    parent.parent.type === "VariableDeclaration" &&
+    (parent.parent.kind === "using" || parent.parent.kind === "await using")
+  ) {
+    return true;
+  }
+
+  const handle = handleOf(call);
+
+  if (handle === null) {
+    return !(
+      parent.type === "ExpressionStatement" ||
+      parent.type === "ReturnStatement" ||
+      (parent.type === "ArrowFunctionExpression" && parent.body === call)
+    );
+  }
+
+  if (handle.type === "Identifier") {
+    return (variableOf(context, handle)?.references ?? []).some(({ identifier }) =>
+      stops(identifier, call),
+    );
+  }
+
+  const text = context.sourceCode.getText(handle);
+  const owner = enclosing(call, new Set(["ClassBody"])) ?? context.sourceCode.ast;
+
+  return someWithin(
+    owner,
+    (inner) =>
+      inner.type === "MemberExpression" &&
+      context.sourceCode.getText(inner) === text &&
+      stops(inner, call),
+  );
+}
+
+export function leftPending(
+  context: Context,
+  timer: SettlingTimer,
+  raced: ReadonlySet<Node>,
+): boolean {
+  return (
+    !isStopped(context, timer.call) &&
+    (raced.has(timer.promise) || settledElsewhere(context, timer))
+  );
+}
+
+function canBeStopped(context: Context, options: Node | undefined): boolean {
+  if (options === undefined) return false;
+
+  const given = resolved(context, options);
+
+  if (isAbsent(given)) return false;
+
+  if (given.type !== "ObjectExpression") return true;
+
+  return given.properties.some((property) => {
+    if (property.type === "SpreadElement") return true;
+
+    if (property.key.type !== "Identifier") return false;
+
+    const value = resolved(context, property.value);
+
+    if (property.key.name === "ref") return value.type === "Literal" && value.value === false;
+
+    return property.key.name === "signal" && !isAbsent(value);
+  });
+}
+
+function isEndlessWait(context: Context, call: ESTree.CallExpression): boolean {
+  const timer = importedFrom(context, call.callee, PROMISE_TIMERS);
+  const optionsAt = timer === null ? undefined : OPTIONS_AT.get(timer);
+
+  if (optionsAt !== undefined) return !canBeStopped(context, call.arguments[optionsAt]);
+
+  const [, signal] = call.arguments;
+
+  return (
+    call.callee.type === "Identifier" &&
+    originalName(context, call.callee) === "pause" &&
+    signal !== undefined &&
+    isAbsent(resolved(context, signal))
+  );
+}
+
+function ownNodes(node: Node): ReadonlyArray<Node> {
+  return childrenOf(node).flatMap((child) =>
+    FUNCTIONS.has(child.type) ? [] : [child].concat(ownNodes(child)),
+  );
+}
+
+function returnedBy(helper: Node): ReadonlyArray<Node> {
+  if (!("body" in helper) || helper.body === null || Array.isArray(helper.body)) return [];
+
+  const { body } = helper;
+
+  return body.type === "BlockStatement"
+    ? ownNodes(body).flatMap((each) =>
+        each.type === "ReturnStatement" && each.argument !== null ? [each.argument] : [],
+      )
+    : [body];
+}
+
+function sourcesOf(context: Context, value: Node, seen: Set<Node>): ReadonlyArray<Node> {
+  const node = resolved(context, value);
+
+  if (seen.has(node)) return [];
+
+  seen.add(node);
+
+  if (node.type === "Identifier") {
+    const declared = definitionOf(context, node)?.node;
+
+    return declared?.type === "VariableDeclarator" && declared.init !== null ? [declared.init] : [];
+  }
+
+  if (node.type === "MemberExpression" && propertyOf(node) === "promise") {
+    return sourcesOf(context, node.object, seen);
+  }
+
+  if (node.type !== "CallExpression") return [node];
+
+  if (CHAINS.has(calledMethod(node)) && node.callee.type === "MemberExpression") {
+    return sourcesOf(context, node.callee.object, seen);
+  }
+
+  const helper = functionOf(context, node.callee);
+
+  return helper === null
+    ? [node]
+    : returnedBy(helper).flatMap((each) => sourcesOf(context, each, seen));
 }
 
 function elementsOf(context: Context, list: Node): ReadonlyArray<Node> {
@@ -55,336 +333,30 @@ function elementsOf(context: Context, list: Node): ReadonlyArray<Node> {
   });
 }
 
-function isTimerCall(context: Context, call: ESTree.CallExpression): boolean {
+export function racedBy(context: Context, call: ESTree.CallExpression): Raced {
   const { callee } = call;
+  const [list] = call.arguments;
+  const isRace =
+    callee.type === "MemberExpression" &&
+    callee.object.type === "Identifier" &&
+    callee.object.name === "Promise" &&
+    (propertyOf(callee) === "race" || propertyOf(callee) === "any");
 
-  if (importedFrom(context, callee, CALLBACK_TIMERS) === "setTimeout") return true;
+  if (!isRace || list === undefined) return { promises: [], endless: [] };
 
-  if (callee.type === "MemberExpression") {
-    return (
-      propertyOf(callee) === "setTimeout" &&
-      callee.object.type === "Identifier" &&
-      (callee.object.name === "window" || callee.object.name === "globalThis")
-    );
-  }
-
-  return (
-    callee.type === "Identifier" &&
-    callee.name === "setTimeout" &&
-    definitionOf(context, callee) === null
-  );
-}
-
-function canBeStopped(context: Context, options: Node | undefined): boolean {
-  if (options === undefined) return false;
-
-  const given = resolved(context, options);
-
-  if (given.type !== "ObjectExpression") return true;
-
-  return given.properties.some(
-    (property) =>
-      property.type === "SpreadElement" ||
-      (property.key.type === "Identifier" &&
-        (property.key.name === "signal" ||
-          (property.key.name === "ref" &&
-            property.value.type === "Literal" &&
-            property.value.value === false))),
-  );
-}
-
-function namesStopper(node: Node): boolean {
-  return someWithin(node, (inner) => inner.type === "Identifier" && STOPPERS.test(inner.name));
-}
-
-function handleOf(context: Context, call: ESTree.CallExpression): string | null {
-  const { parent } = call;
-
-  if (parent.type === "VariableDeclarator") return context.sourceCode.getText(parent.id);
-
-  return parent.type === "AssignmentExpression" ? context.sourceCode.getText(parent.left) : null;
-}
-
-function isDropped({ parent }: ESTree.CallExpression): boolean {
-  return (
-    parent.type === "ExpressionStatement" ||
-    (parent.type === "ArrowFunctionExpression" && parent.body.type !== "BlockStatement")
-  );
-}
-
-function isDisposed({ parent }: ESTree.CallExpression): boolean {
-  return (
-    (parent.type === "VariableDeclarator" &&
-      parent.parent.type === "VariableDeclaration" &&
-      (parent.parent.kind === "using" || parent.parent.kind === "await using")) ||
-    (parent.type === "MemberExpression" && propertyOf(parent) === "unref")
-  );
-}
-
-function isOnFailureOnly(node: Node): boolean {
-  const { parent } = node;
-
-  if (parent === null) return false;
-
-  if (parent.type === "CatchClause") return true;
-
-  const caught =
-    parent.type === "CallExpression" &&
-    calledMethod(parent) === "catch" &&
-    parent.arguments.some((each) => each === node);
-
-  return caught || isOnFailureOnly(parent);
-}
-
-function isCleared(context: Context, call: ESTree.CallExpression): boolean {
-  const handle = handleOf(context, call);
-
-  if (isDisposed(call)) return true;
-
-  if (handle === null) return !isDropped(call);
-
-  return someWithin(context.sourceCode.ast, (inner) => {
-    if (inner.type !== "CallExpression") return false;
-
-    if (
-      inner.callee.type === "MemberExpression" &&
-      propertyOf(inner.callee) === "unref" &&
-      context.sourceCode.getText(inner.callee.object) === handle
-    ) {
-      return true;
-    }
-
-    if (!CLEARS.has(calledName(inner))) return false;
-
-    const [cleared] = inner.arguments;
-
-    return (
-      cleared !== undefined &&
-      context.sourceCode.getText(cleared) === handle &&
-      !isOnFailureOnly(inner)
-    );
-  });
-}
-
-function ownNodes(node: Node): ReadonlyArray<Node> {
-  return childrenOf(node).flatMap((child) =>
-    FUNCTIONS.has(child.type) ? [] : [child].concat(ownNodes(child)),
-  );
-}
-
-function returnedBy(helper: Node): ReadonlyArray<Node> {
-  if (!("body" in helper) || helper.body === null || Array.isArray(helper.body)) return [];
-
-  const { body } = helper;
-
-  if (body.type !== "BlockStatement") return [body];
-
-  const nodes = ownNodes(body);
-  const returned = nodes.flatMap((each) =>
-    each.type === "ReturnStatement" && each.argument !== null ? [each.argument] : [],
-  );
-  const onlyPauses = body.body.every(
-    (statement) =>
-      statement.type === "ThrowStatement" ||
-      (statement.type === "ReturnStatement" && statement.argument?.type !== "CallExpression") ||
-      (statement.type === "ExpressionStatement" && statement.expression.type === "AwaitExpression"),
-  );
-
-  return onlyPauses
-    ? [
-        ...returned,
-        ...nodes.flatMap((each) => (each.type === "AwaitExpression" ? [each.argument] : [])),
-      ]
-    : returned;
-}
-
-interface Executor {
-  readonly settles: ReadonlySet<string>;
-  readonly timers: ReadonlyArray<ESTree.CallExpression>;
-  readonly body: Node;
-  readonly declares: Node | null;
-}
-
-const SETTLERS: ReadonlyArray<string> = ["resolve", "reject"];
-
-function timersIn(context: Context, body: Node): ReadonlyArray<ESTree.CallExpression> {
-  const timers: Array<ESTree.CallExpression> = [];
-
-  someWithin(body, (inner) => {
-    if (inner.type === "CallExpression" && isTimerCall(context, inner)) timers.push(inner);
-
-    return false;
-  });
-
-  return timers;
-}
-
-function promiseExecutor(context: Context, made: ESTree.NewExpression): Executor | null {
-  const [given] = made.arguments;
-
-  if (made.callee.type !== "Identifier" || made.callee.name !== "Promise" || given === undefined) {
-    return null;
-  }
-
-  const executor = resolved(context, given);
-
-  if (!("params" in executor) || !("body" in executor)) return null;
-
-  const settles = new Set(
-    executor.params.flatMap((each) => (each.type === "Identifier" ? [each.name] : [])),
-  );
-
-  return { settles, timers: timersIn(context, executor), body: executor, declares: null };
-}
-
-function settlersIn(pattern: Node): ReadonlyArray<string> {
-  if (pattern.type === "Identifier") return SETTLERS.map((each) => `${pattern.name}.${each}`);
-
-  if (pattern.type !== "ObjectPattern") return [];
-
-  return pattern.properties.flatMap((each) =>
-    each.type === "Property" &&
-    each.key.type === "Identifier" &&
-    SETTLERS.includes(each.key.name) &&
-    each.value.type === "Identifier"
-      ? [each.value.name]
-      : [],
-  );
-}
-
-function withResolvers(context: Context, call: ESTree.CallExpression): Executor | null {
-  const { callee, parent } = call;
-
-  if (context.sourceCode.getText(callee) !== "Promise.withResolvers") return null;
-
-  if (parent.type !== "VariableDeclarator") return null;
-
-  const body = enclosing(parent, FUNCTIONS) ?? context.sourceCode.ast;
+  const racers = elementsOf(context, list).map((element) => ({
+    element,
+    sources: sourcesOf(context, element, new Set()),
+  }));
 
   return {
-    settles: new Set(settlersIn(parent.id)),
-    timers: timersIn(context, body),
-    body,
-    declares: parent.id,
+    promises: racers.flatMap(({ sources }) => sources),
+    endless: racers
+      .filter(({ sources }) =>
+        sources.some(
+          (source) => source.type === "CallExpression" && isEndlessWait(context, source),
+        ),
+      )
+      .map(({ element }) => element),
   };
-}
-
-function executorOf(context: Context, node: Node): Executor | null {
-  if (node.type === "NewExpression") return promiseExecutor(context, node);
-
-  return node.type === "CallExpression" ? withResolvers(context, node) : null;
-}
-
-function isSettler(context: Context, node: Node, settles: ReadonlySet<string>): boolean {
-  return (
-    (node.type === "Identifier" || node.type === "MemberExpression") &&
-    settles.has(context.sourceCode.getText(node))
-  );
-}
-
-function settlesFrom(context: Context, node: Node, settles: ReadonlySet<string>): boolean {
-  return [node, resolved(context, node)].some((from) =>
-    someWithin(from, (inner) => isSettler(context, inner, settles)),
-  );
-}
-
-function abandonedIn(context: Context, executor: Executor): Array<ESTree.CallExpression> {
-  return executor.timers.filter((timer) => {
-    const [callback] = timer.arguments;
-
-    return (
-      callback !== undefined &&
-      settlesFrom(context, callback, executor.settles) &&
-      !isCleared(context, timer)
-    );
-  });
-}
-
-function isWithin(inner: Node, outer: Node): boolean {
-  return outer.range[0] <= inner.range[0] && inner.range[1] <= outer.range[1];
-}
-
-export function handMadeRace(context: Context, node: Node): ReadonlyArray<ESTree.CallExpression> {
-  const executor = executorOf(context, node);
-
-  if (executor === null) return [];
-
-  const abandoned = abandonedIn(context, executor);
-  const { declares } = executor;
-  const timed: ReadonlyArray<Node> = executor.timers.flatMap((timer) => {
-    const [callback] = timer.arguments;
-
-    return callback === undefined ? [] : [timer, resolved(context, callback)];
-  });
-  const skipped = declares === null ? timed : [...timed, declares];
-  const otherwise = someWithin(
-    executor.body,
-    (inner) =>
-      isSettler(context, inner, executor.settles) &&
-      inner.parent !== null &&
-      inner.parent.type !== "ArrowFunctionExpression" &&
-      !FUNCTIONS.has(inner.parent.type) &&
-      !skipped.some((each) => isWithin(inner, each)),
-  );
-
-  return otherwise ? abandoned : [];
-}
-
-export function isAbandonedTimer(context: Context, value: Node, seen = new Set<Node>()): boolean {
-  const node = resolved(context, value);
-
-  if (seen.has(node)) return false;
-
-  seen.add(node);
-
-  const executor = executorOf(context, node);
-
-  if (executor !== null) return abandonedIn(context, executor).length > 0;
-
-  if (node.type === "MemberExpression" && propertyOf(node) === "promise") {
-    return isAbandonedTimer(context, node.object, seen);
-  }
-
-  if (node.type === "Identifier") {
-    return (variableOf(context, node)?.references ?? []).some(
-      ({ writeExpr }) =>
-        writeExpr !== null && writeExpr !== undefined && isAbandonedTimer(context, writeExpr, seen),
-    );
-  }
-
-  if (node.type !== "CallExpression") return false;
-
-  const lists = raced(node);
-
-  if (lists.length > 0) {
-    return lists.some((list) =>
-      elementsOf(context, list).some((each) => isAbandonedTimer(context, each, seen)),
-    );
-  }
-
-  if (CHAINS.has(calledMethod(node)) && node.callee.type === "MemberExpression") {
-    return isAbandonedTimer(context, node.callee.object, seen);
-  }
-
-  const timer = importedFrom(context, node.callee, PROMISE_TIMERS);
-  const optionsAt = timer === null ? undefined : OPTIONS_AT.get(timer);
-
-  if (optionsAt !== undefined) return !canBeStopped(context, node.arguments[optionsAt]);
-
-  const helper = functionOf(context, node.callee);
-
-  if (helper !== null) {
-    return returnedBy(helper).some((each) => isAbandonedTimer(context, each, seen));
-  }
-
-  return PAUSES.test(calledName(node) ?? "") && !node.arguments.some(namesStopper);
-}
-
-export function abandonedRacers(
-  context: Context,
-  call: ESTree.CallExpression,
-): ReadonlyArray<Node> {
-  return raced(call).flatMap((list) =>
-    elementsOf(context, list).filter((each) => isAbandonedTimer(context, each)),
-  );
 }
