@@ -109,7 +109,9 @@ function useRegionLayout({ target, savedTarget, view }: Readonly<RegionProps>, h
   const modelBox = useRef<HTMLDivElement>(null);
   const effortBox = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  const [settledHeight, setSettledHeight] = useState(0);
   const settled = view.kind === "listed" || view.kind === "unlisted";
+  const typing = view.kind === "idle";
   const persist = settled && !(view.kind === "unlisted" && view.reason === "refused");
   useLayoutEffect(() => {
     const modelNode = modelBox.current;
@@ -119,6 +121,7 @@ function useRegionLayout({ target, savedTarget, view }: Readonly<RegionProps>, h
       const currentWidth = modelNode.getBoundingClientRect().width;
       if (currentWidth === 0) return;
       setWidth(currentWidth);
+      if (settled) setSettledHeight(modelNode.getBoundingClientRect().height);
       if (!persist || target === null) return;
       remember(database, target, savedTarget, currentWidth, modelNode, effortNode);
     };
@@ -129,9 +132,9 @@ function useRegionLayout({ target, savedTarget, view }: Readonly<RegionProps>, h
     return () => {
       observer.disconnect();
     };
-  }, [database, target, savedTarget, persist, hasEffort]);
+  }, [database, target, savedTarget, settled, persist, hasEffort]);
 
-  return { modelBox, effortBox, remembered, width, settled };
+  return { modelBox, effortBox, remembered, width, settled, typing, settledHeight };
 }
 
 interface RegionProps {
@@ -148,11 +151,13 @@ interface RegionProps {
 export function ModelRegion(props: Readonly<RegionProps>) {
   const { model, effort, offersEffort, hasTarget, knownRows } = props;
   const hasEffort = effort !== undefined && effort !== null;
-  const { modelBox, effortBox, remembered, width, settled } = useRegionLayout(props, hasEffort);
+  const { modelBox, effortBox, remembered, width, settled, typing, settledHeight } =
+    useRegionLayout(props, hasEffort);
   const exact = remembered?.width === width;
-  const reserve = hasTarget && (remembered === undefined || !settled);
+  const reserve = hasTarget && !typing && (remembered === undefined || !settled);
   const reserveEffort = offersEffort && reserve && remembered?.hasEffort !== false;
-  const modelMin = reserve && exact ? { minBlockSize: remembered.modelHeight } : undefined;
+  const height = reserve && exact ? remembered.modelHeight : settledHeight;
+  const modelMin = typing || (reserve && exact) ? { minBlockSize: height } : undefined;
   const effortMin = reserveEffort && exact ? { minBlockSize: remembered.effortHeight } : undefined;
   return (
     <div className="grid content-start gap-s2">

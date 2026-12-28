@@ -4,6 +4,7 @@ import { OWNER_KEY } from "../base/access-text.ts";
 import { useInSetting } from "../base/setting-context.ts";
 import type { FieldState } from "../base/use-form.ts";
 import { FormField } from "./FormField.tsx";
+import { SwapText } from "./SwapText.tsx";
 
 export function useOwnerKeyVisibility() {
   const [shown, setShown] = useState(false);
@@ -39,11 +40,11 @@ function ShowToggle({ shown, toggle }: Visibility) {
   return (
     <button
       type="button"
-      className={`btn btn-quiet ${useInSetting() ? "-my-px min-h-target min-w-target" : ""}`}
+      className={`btn btn-quiet swap ${useInSetting() ? "-my-px min-h-target min-w-target" : ""}`}
       aria-label={shown ? OWNER_KEY.hide : OWNER_KEY.show}
       onClick={toggle}
     >
-      {shown ? OWNER_KEY.hideWord : OWNER_KEY.showWord}
+      <SwapText first={OWNER_KEY.showWord} second={OWNER_KEY.hideWord} swapped={shown} />
     </button>
   );
 }

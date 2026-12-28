@@ -5,6 +5,8 @@ import { X_API_TEXT as copy, xAmount } from "../base/x-api-text.ts";
 import { BOT_STATES, READER_HELP, READER_LABELS, X_TEXT } from "../base/x-text.ts";
 import { RadioChoice } from "../kit/RadioChoice.tsx";
 import { Choices, SETTING_FORM, SETTING_NOTE, SettingRow } from "../kit/SettingParts.tsx";
+import { SettingsResult } from "../kit/SettingsForm.tsx";
+import type { Outcome } from "../kit/use-settings-action.ts";
 import type { XSectionView } from "./x-api.ts";
 
 const LABEL_ID = "x-reader-label";
@@ -35,8 +37,14 @@ function problemOf({ reader, auto, bot }: Readonly<XSectionView>): string | null
 export function ReaderChoice({
   view,
   busy,
+  outcome,
   pick,
-}: Readonly<{ view: XSectionView; busy: boolean; pick: (reader: XReaderChoice) => void }>) {
+}: Readonly<{
+  view: XSectionView;
+  busy: boolean;
+  outcome: Outcome | null;
+  pick: (reader: XReaderChoice) => void;
+}>) {
   const problem = problemOf(view);
 
   return (
@@ -57,7 +65,10 @@ export function ReaderChoice({
           ))}
         </Choices>
       </SettingRow>
-      {problem === null ? null : <p className={SETTING_NOTE}>{problem}</p>}
+      <div className={`${SETTING_NOTE} min-h-[1lh]`}>
+        <SettingsResult outcome={outcome} />
+        {outcome === null ? problem : null}
+      </div>
     </div>
   );
 }

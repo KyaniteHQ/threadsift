@@ -90,7 +90,7 @@ function GhostNew() {
       <p className="shelf-heading">
         <i />
       </p>
-      <ul>
+      <ul role="list">
         {GHOST_LINKS.map((at) => (
           <li key={at}>
             <GhostTitle />

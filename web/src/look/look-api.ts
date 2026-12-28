@@ -4,27 +4,27 @@ import { askEarly, callOk, parsedFrom, patch, post } from "../base/calls.ts";
 import { dropEarly } from "../base/early-reads.ts";
 import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
 
-const PATH = "/api/settings/look";
+export const LOOK_PATH = "/api/settings/look";
 
 export function readLook(signal: AbortSignal) {
-  return parsedFrom("GET", PATH, LookValuesSchema, { signal });
+  return parsedFrom("GET", LOOK_PATH, LookValuesSchema, { signal });
 }
 
 export function askEarlyLook(database: string): void {
-  askEarly(database, PATH);
+  askEarly(database, LOOK_PATH);
 }
 
 export function dropEarlyLook(): void {
-  dropEarly((path) => path === PATH);
+  dropEarly((path) => path === LOOK_PATH);
 }
 
 export function initializeLook(json: LookValues, signal: AbortSignal) {
-  return parsedFrom(post(DATABASE_WRITE_DEADLINE), PATH + "/initialize", LookValuesSchema, {
+  return parsedFrom(post(DATABASE_WRITE_DEADLINE), LOOK_PATH + "/initialize", LookValuesSchema, {
     json,
     signal,
   });
 }
 
 export function saveLook(json: LookValues, signal: AbortSignal) {
-  return callOk(patch(DATABASE_WRITE_DEADLINE), PATH, { json, signal });
+  return callOk(patch(DATABASE_WRITE_DEADLINE), LOOK_PATH, { json, signal });
 }

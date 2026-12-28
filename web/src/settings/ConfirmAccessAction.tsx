@@ -6,6 +6,7 @@ import { useEscape, useFocusOnMount, useGuard } from "../base/use-form.ts";
 import { Alert } from "../kit/Alert.tsx";
 import { ASK, SETTING_ACTIONS } from "../kit/SettingParts.tsx";
 import { DANGER_BUTTON, QUIET_BUTTON } from "../kit/SwapButton.tsx";
+import { SwapText } from "../kit/SwapText.tsx";
 import { CLOSED, reduceConfirm } from "./confirm-flow.ts";
 
 type Action = () => Promise<void | "done" | "changed">;
@@ -68,11 +69,11 @@ function Answers({
     <div className={SETTING_ACTIONS}>
       <button
         type="button"
-        className={DANGER_BUTTON}
+        className={`${DANGER_BUTTON} swap`}
         aria-disabled={pending || undefined}
         onClick={confirm}
       >
-        {pending ? busyLabel : label}
+        <SwapText first={label} second={busyLabel} swapped={pending} />
       </button>
       <button
         ref={cancelButton}
@@ -110,8 +111,8 @@ export function ConfirmAccessAction({
           <p id={title} className="m-0 text-body">
             {question}
           </p>
-          <Alert text={flow.kind === "failed" ? failure : null} />
           <Answers label={label} busyLabel={busyLabel} asked={asked} />
+          <Alert text={flow.kind === "failed" ? failure : null} />
         </fieldset>
       )}
     </div>

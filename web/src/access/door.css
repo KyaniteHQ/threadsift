@@ -27,6 +27,7 @@
   gap: var(--s6);
   height: 100%;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: calc(var(--s9) + var(--s6)) var(--edge) var(--s6);
   background: var(--bg);
   color: var(--text);

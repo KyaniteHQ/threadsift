@@ -5,6 +5,7 @@ import { ageHasAFloorRule } from "./rules/age-has-a-floor.ts";
 import { answerHeadersRule } from "./rules/answer-headers.ts";
 import { blockedSaysWhyRule } from "./rules/blocked-says-why.ts";
 import { boundEncryptionRule } from "./rules/bound-encryption.ts";
+import { boundedStorageRule } from "./rules/bounded-storage.ts";
 import { boundedWaitsRule } from "./rules/bounded-waits.ts";
 import { browserStorageRule } from "./rules/browser-storage.ts";
 import { busyButtonRule } from "./rules/busy-button.ts";
@@ -42,6 +43,7 @@ import { layerImportsRule } from "./rules/layer-imports.ts";
 import { lazyEntryRule } from "./rules/lazy-entry.ts";
 import { leavingExpiresRule } from "./rules/leaving-expires.ts";
 import { listMarkupRule } from "./rules/list-markup.ts";
+import { listRoleRule } from "./rules/list-role.ts";
 import { listedFileDeletesRule } from "./rules/listed-file-deletes.ts";
 import { literalReplacementRule } from "./rules/literal-replacement.ts";
 import { liveRegionRule } from "./rules/live-region.ts";
@@ -103,6 +105,7 @@ import { toolDeadlinesRule } from "./rules/tool-deadlines.ts";
 import { toolResultsRule } from "./rules/tool-results.ts";
 import { traversalMarksItselfRule } from "./rules/traversal-marks-itself.ts";
 import { wholeAnswerRule } from "./rules/whole-answer.ts";
+import { wholePixelScrollRule } from "./rules/whole-pixel-scroll.ts";
 import { wholeStreamRule } from "./rules/whole-stream.ts";
 import { writeThenAwaitRule } from "./rules/write-then-await.ts";
 
@@ -113,6 +116,7 @@ export default eslintCompatPlugin({
     "age-has-a-floor": ageHasAFloorRule,
     "answer-headers": answerHeadersRule,
     "blocked-says-why": blockedSaysWhyRule,
+    "bounded-storage": boundedStorageRule,
     "bound-encryption": boundEncryptionRule,
     "bounded-waits": boundedWaitsRule,
     "browser-storage": browserStorageRule,
@@ -151,6 +155,7 @@ export default eslintCompatPlugin({
     "lazy-entry": lazyEntryRule,
     "leaving-expires": leavingExpiresRule,
     "list-markup": listMarkupRule,
+    "list-role": listRoleRule,
     "listed-file-deletes": listedFileDeletesRule,
     "literal-replacement": literalReplacementRule,
     "live-region": liveRegionRule,
@@ -212,6 +217,7 @@ export default eslintCompatPlugin({
     "tool-results": toolResultsRule,
     "traversal-marks-itself": traversalMarksItselfRule,
     "whole-answer": wholeAnswerRule,
+    "whole-pixel-scroll": wholePixelScrollRule,
     "whole-stream": wholeStreamRule,
     "write-then-await": writeThenAwaitRule,
   },

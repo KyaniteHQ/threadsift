@@ -200,6 +200,11 @@
 [data-style="marker"] .mh-dot {
   background: var(--text);
 }
+@media (forced-colors: active) {
+  .app .mh-dot {
+    background: CanvasText;
+  }
+}
 
 [data-style="field"] .masthead {
   --mh-bg: var(--band);
@@ -210,6 +215,7 @@
 }
 [data-style="field"] .masthead .paste-row {
   --muted: var(--band-muted);
+  color-scheme: dark;
 }
 
 .app[data-style="gallery"][data-bp~="narrow"] .masthead,
@@ -221,11 +227,13 @@
 
   & .paste-row {
     --muted: var(--band-muted);
+    color-scheme: dark;
   }
 }
 
 .pg {
   --frame-pad: var(--edge);
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -367,7 +375,7 @@
     inset-block-start: 0;
     align-self: start;
     height: var(--vh);
-    padding: max(calc(var(--s9) + var(--s6)), 14vh) var(--wall-pad) var(--s6);
+    padding: max(calc(var(--s9) + var(--s6)), calc(var(--vh) * 0.14)) var(--wall-pad) var(--s6);
     overflow-y: auto;
     scrollbar-width: none;
     background: var(--band);

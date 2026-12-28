@@ -192,6 +192,10 @@ in
         ${containerBuild}
       '';
     };
+    "ci:screens" = {
+      after = [ "ci:install" ];
+      exec = "pnpm run check:screens";
+    };
     "smoke:worker" = {
       after = [ "worker:build" ];
       exec = playwright "THREADSIFT_TARGET=worker" "smoke";

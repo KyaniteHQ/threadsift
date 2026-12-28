@@ -176,7 +176,7 @@ export function scrollToAnchor(slot: HTMLElement, anchor: Readonly<Anchor>): boo
   const point = box.top + anchor.fraction * box.height;
   const fold = block.closest(FOLDED)?.getBoundingClientRect();
   const target = fold !== undefined && point >= fold.bottom ? fold.top : point;
-  slot.scrollTop += target - anchor.offset - topOf(slot);
+  slot.scrollTop += Math.round(target - anchor.offset - topOf(slot));
 
   return true;
 }

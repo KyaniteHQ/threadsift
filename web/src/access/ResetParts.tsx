@@ -105,7 +105,7 @@ export function ResetSubmit({
         <SwapButton label={RESET.button} busyLabel={busyLabel} busy={busy} />
         <ResetBack />
       </div>
-      <AssertiveNote className={notice === null ? "vh" : "fld-err"}>{notice}</AssertiveNote>
+      <AssertiveNote className="fld-err min-h-[1lh]">{notice}</AssertiveNote>
     </>
   );
 }

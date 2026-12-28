@@ -67,10 +67,6 @@ export const HighlightList = memo(function HighlightList({
 
   return (
     <>
-      <AlertRegion
-        text={failure?.text ?? null}
-        retry={failure?.reloads === true ? reloadPage : null}
-      />
       {items.length === 0 && !selectable ? null : (
         <section className="rd-hl">
           <h3 className="rd-h">{HIGHLIGHTS_TITLE}</h3>
@@ -85,6 +81,10 @@ export const HighlightList = memo(function HighlightList({
           )}
         </section>
       )}
+      <AlertRegion
+        text={failure?.text ?? null}
+        retry={failure?.reloads === true ? reloadPage : null}
+      />
     </>
   );
 });
