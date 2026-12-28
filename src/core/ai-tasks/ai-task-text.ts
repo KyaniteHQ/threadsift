@@ -1,27 +1,9 @@
-import { and, asc, eq, isNotNull, not, or, sql } from "drizzle-orm";
+import { and, eq, not, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import type { Database } from "../kernel/database.ts";
-import { inArray } from "../kernel/sql-expressions.ts";
-import { aiTasks, digests, items } from "../schema/schema.ts";
-import {
-  ENDED,
-  LEFTOVER_DROPPED,
-  LEFTOVER_TEXT,
-  TEXT_DROPPED,
-  UNANSWERED,
-} from "./ai-task-state.ts";
-
-export function leftoverTextsCleared(db: Database, limit: number) {
-  const leftover = db
-    .select({ id: aiTasks.id })
-    .from(aiTasks)
-    .where(LEFTOVER_TEXT)
-    .orderBy(asc(aiTasks.id))
-    .limit(limit);
-
-  return db.update(aiTasks).set(LEFTOVER_DROPPED).where(inArray(aiTasks.id, leftover));
-}
+import { aiTasks, items } from "../schema/schema.ts";
+import { ENDED, TEXT_DROPPED, UNANSWERED } from "./ai-task-state.ts";
 
 type TextColumn = typeof aiTasks.inputs | typeof aiTasks.context;
 
@@ -62,10 +44,6 @@ export function holdsSentReply(itemId: number, replyIds: ReadonlyArray<string>):
 }
 
 export function sentRepliesCleared(db: Database, itemId: number, replyIds: ReadonlyArray<string>) {
-  const digested = db
-    .select({ id: digests.taskId })
-    .from(digests)
-    .where(and(eq(digests.itemId, itemId), isNotNull(digests.taskId)));
   const generation = db
     .select({ generation: items.generation })
     .from(items)
@@ -77,13 +55,7 @@ export function sentRepliesCleared(db: Database, itemId: number, replyIds: Reado
     .update(aiTasks)
     .set({
       ...TEXT_DROPPED,
-      result: sql`case when ${ENDED} and ${not(inArray(aiTasks.id, digested))} then null else ${aiTasks.result} end`,
+      result: sql`case when ${ENDED} then null else ${aiTasks.result} end`,
     })
-    .where(
-      and(
-        eq(aiTasks.kind, "digest"),
-        or(eq(aiTasks.itemId, itemId), inArray(aiTasks.id, digested)),
-        not(stillUsable),
-      ),
-    );
+    .where(and(eq(aiTasks.kind, "digest"), eq(aiTasks.itemId, itemId), not(stillUsable)));
 }

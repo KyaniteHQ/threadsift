@@ -10,15 +10,11 @@ import {
 import type { OpenWorkField } from "../../../core/contract/open-work.ts";
 import { openItemJobKinds } from "../../../core/jobs/job-rows.ts";
 import { capturedAddressOf, capturedPageOf } from "../../item/core/captured-page.ts";
-import { BACKUP_TABLES, CARRIED_TABLES, backupTable } from "./backup-tables.ts";
+import { BACKUP_TABLES, backupTable } from "./backup-tables.ts";
 
 export type RecordRow = Readonly<Record<string, string | number | null>>;
 
 const FIRST_TABLES = ["topics", "tags"] as const;
-
-export function carriedBy(table: string) {
-  return CARRIED_TABLES.find(({ parent }) => parent === table);
-}
 
 export function optionalOf(table: string): ReadonlyArray<OpenWorkField> {
   return backupTable(table).optional ?? [];
@@ -45,11 +41,7 @@ export function optionalSelect(table: string): SQL {
 
 export const STREAMS: ReadonlyArray<string> = [
   ...FIRST_TABLES,
-  ...Object.keys(BACKUP_TABLES).filter(
-    (name) =>
-      !CARRIED_TABLES.some(({ table }) => table === name) &&
-      !FIRST_TABLES.some((first) => first === name),
-  ),
+  ...Object.keys(BACKUP_TABLES).filter((name) => !FIRST_TABLES.some((first) => first === name)),
   ITEM_FILES_STREAM,
   CHANGES_STREAM,
 ];
@@ -57,18 +49,3 @@ export const STREAMS: ReadonlyArray<string> = [
 export function columnsOf(table: string): ReadonlyArray<string> {
   return backupTable(table).columns;
 }
-
-const recordStreams = STREAMS.flatMap((name) => {
-  const carried = carriedBy(name);
-  return carried === undefined ? [name] : [name, carried.table];
-});
-
-export const STREAM_LIST = recordStreams
-  .map((name) => {
-    if (name === ITEM_FILES_STREAM) return name;
-
-    return name === CHANGES_STREAM
-      ? `${name}@1`
-      : `${name}(${[...columnsOf(name), ...optionalOf(name)].join(" ")})`;
-  })
-  .join(",");

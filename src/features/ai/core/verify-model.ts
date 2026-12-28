@@ -33,7 +33,7 @@ export async function verifyAi(
     ports,
     ai,
     sample,
-    { text: VERIFY_INPUT, inputRevision: 1, attempts: 1, maxOutputTokens: BASE_OUTPUT_TOKENS },
+    { text: VERIFY_INPUT, inputRevision: 1, maxOutputTokens: BASE_OUTPUT_TOKENS },
     null,
     attempt,
   );

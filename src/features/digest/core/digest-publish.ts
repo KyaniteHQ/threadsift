@@ -27,9 +27,6 @@ type DigestSource =
   | { readonly executor: "caller" }
   | {
       readonly executor: "model";
-      readonly taskId: number;
-      readonly provider: string;
-      readonly model: string | null;
       readonly catalog: CatalogRule;
       readonly submitted: ReadonlyArray<string>;
     };
@@ -41,16 +38,7 @@ function storedDigest(
   {
     published,
     commentsRead,
-    taskId,
-    provider,
-    model,
-  }: Readonly<{
-    published: Readonly<Digest>;
-    commentsRead: number | null;
-    taskId: number | null;
-    provider: string | null;
-    model: string | null;
-  }>,
+  }: Readonly<{ published: Readonly<Digest>; commentsRead: number | null }>,
 ) {
   return {
     itemId: item.id,
@@ -58,9 +46,6 @@ function storedDigest(
     summary: published.summary,
     keyPoints: published.keyPoints,
     commentsRead,
-    taskId,
-    provider,
-    model,
     generation: item.generation,
     createdAt: Date.now(),
   };
@@ -148,18 +133,12 @@ function digestOrigin(
         published,
         catalog: sql`1`,
         commentsRead: null,
-        taskId: null,
-        provider: null,
-        model: null,
       };
     case "model":
       return {
         published,
         catalog: catalogGuard(source.catalog, placed),
         commentsRead: source.submitted.length,
-        taskId: source.taskId,
-        provider: source.provider,
-        model: source.model,
       };
     default:
       return source satisfies never;

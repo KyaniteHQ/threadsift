@@ -76,9 +76,6 @@ CREATE TABLE `ai_tasks` (
 	`inputs` text NOT NULL,
 	`input_revision` integer NOT NULL,
 	`executor` text NOT NULL,
-	`provider` text,
-	`model` text,
-	`attempts` integer NOT NULL,
 	`deadline` integer NOT NULL,
 	`state` text NOT NULL,
 	`result` text,
@@ -166,13 +163,9 @@ CREATE TABLE `digests` (
 	`summary` text NOT NULL,
 	`key_points` text NOT NULL,
 	`comments_read` integer,
-	`task_id` integer,
-	`provider` text,
-	`model` text,
 	`generation` integer NOT NULL,
 	`created_at` integer NOT NULL,
 	FOREIGN KEY (`item_id`) REFERENCES `items`(`id`) ON UPDATE no action ON DELETE cascade,
-	FOREIGN KEY (`task_id`) REFERENCES `ai_tasks`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "digests_key_points_check" CHECK(case when json_valid("digests"."key_points") then json_type("digests"."key_points") = 'array' else 0 end)
 );
 --> statement-breakpoint
@@ -436,7 +429,6 @@ CREATE TABLE `jobs` (
 	`next_attempt_at` integer NOT NULL,
 	`claim_expires` integer,
 	`wait_reason` text,
-	`single_call` text,
 	`attempt_supplied` integer constraint jobs_attempt_supplied_check check (attempt_supplied is null or kind = 'digest'),
 	FOREIGN KEY (`item_id`) REFERENCES `items`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`topic_id`) REFERENCES `topics`(`id`) ON UPDATE no action ON DELETE cascade,
@@ -444,8 +436,7 @@ CREATE TABLE `jobs` (
 	FOREIGN KEY (`restore_id`) REFERENCES `restores`(`id`) ON UPDATE no action ON DELETE cascade,
 	CONSTRAINT "jobs_values_check" CHECK("jobs"."kind" in ('fetch', 'digest', 'x_verify', 'topic_overview', 'related_pick', 'proposals', 'topic_proposals', 'disagreement_proposals', 'export', 'restore') and "jobs"."state" in ('queued', 'running', 'done')),
 	CONSTRAINT "jobs_subject_check" CHECK(case case "jobs"."kind" when 'fetch' then 'item' when 'digest' then 'item' when 'x_verify' then 'item' when 'related_pick' then 'item' when 'topic_overview' then 'topic' when 'proposals' then 'library' when 'topic_proposals' then 'library' when 'disagreement_proposals' then 'library' when 'export' then 'export' when 'restore' then 'restore' end when 'item' then ("jobs"."item_id" is not null and "jobs"."topic_id" is null and "jobs"."export_id" is null and "jobs"."restore_id" is null) when 'topic' then ("jobs"."item_id" is null and "jobs"."topic_id" is not null and "jobs"."export_id" is null and "jobs"."restore_id" is null) when 'library' then ("jobs"."item_id" is null and "jobs"."topic_id" is null and "jobs"."export_id" is null and "jobs"."restore_id" is null) when 'export' then ("jobs"."item_id" is null and "jobs"."topic_id" is null and "jobs"."export_id" is not null and "jobs"."restore_id" is null) when 'restore' then ("jobs"."item_id" is null and "jobs"."topic_id" is null and "jobs"."export_id" is null and "jobs"."restore_id" is not null) else 1 end),
-	CONSTRAINT "jobs_address_check" CHECK(("jobs"."address" is not null) = ("jobs"."kind" in ('fetch', 'x_verify'))),
-	CONSTRAINT "jobs_single_call_check" CHECK("jobs"."single_call" is null or ("jobs"."single_call" in ('unspent', 'spent') and "jobs"."kind" = 'related_pick'))
+	CONSTRAINT "jobs_address_check" CHECK(("jobs"."address" is not null) = ("jobs"."kind" in ('fetch', 'x_verify')))
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `jobs_one_open_per_item_kind` ON `jobs` (`item_id`,`kind`) WHERE "jobs"."state" <> 'done' and "jobs"."item_id" is not null;
@@ -828,7 +819,6 @@ CREATE TABLE `threadsift_bot` (
 	`refused` text,
 	`reported_at` integer,
 	`token_id` integer REFERENCES agent_tokens(id) ON DELETE set null,
-	`expected_release` integer,
 	CONSTRAINT "threadsift_bot_is_one_row" CHECK("threadsift_bot"."id" = 1),
 	CONSTRAINT "threadsift_bot_reported" CHECK(("threadsift_bot"."version" is null) = ("threadsift_bot"."skill_version" is null) and ("threadsift_bot"."version" is null) = ("threadsift_bot"."reported_at" is null) and ("threadsift_bot"."version" is not null or "threadsift_bot"."refused" is null))
 );
@@ -1052,19 +1042,6 @@ CREATE TRIGGER `item_revisions_items_linked` AFTER UPDATE OF `title`, `source`, 
 	UPDATE `item_revisions` SET `revision` = `revision` + 1 WHERE `item_id` IN (SELECT `item_id` FROM `related_items` WHERE `related_id` IN (NEW.`id`));
 END;
 --> statement-breakpoint
-CREATE TRIGGER `library_changes_ai_tasks_insert` AFTER INSERT ON `ai_tasks` WHEN EXISTS (SELECT 1 FROM `exports` WHERE `state` = 'running') BEGIN
-	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'ai_tasks', json_array(NEW.`id`);
-END;
---> statement-breakpoint
-CREATE TRIGGER `library_changes_ai_tasks_update` AFTER UPDATE ON `ai_tasks` WHEN EXISTS (SELECT 1 FROM `exports` WHERE `state` = 'running') BEGIN
-	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'ai_tasks', json_array(NEW.`id`);
-	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'ai_tasks', json_array(OLD.`id`) WHERE OLD.`id` IS NOT NEW.`id`;
-END;
---> statement-breakpoint
-CREATE TRIGGER `library_changes_ai_tasks_delete` AFTER DELETE ON `ai_tasks` WHEN EXISTS (SELECT 1 FROM `exports` WHERE `state` = 'running') BEGIN
-	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'ai_tasks', json_array(OLD.`id`);
-END;
---> statement-breakpoint
 CREATE TRIGGER `library_changes_bookmark_window_insert` AFTER INSERT ON `bookmark_window` WHEN EXISTS (SELECT 1 FROM `exports` WHERE `state` = 'running') BEGIN
 	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'bookmark_window', json_array(NEW.`id`);
 END;
@@ -1133,7 +1110,6 @@ END;
 CREATE TRIGGER `library_changes_digests_insert` AFTER INSERT ON `digests` WHEN EXISTS (SELECT 1 FROM `exports` WHERE `state` = 'running') BEGIN
 	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'digests', json_array(NEW.`id`);
 	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'items', json_array(NEW.`item_id`);
-	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'ai_tasks', json_array(NEW.`task_id`) WHERE NEW.`task_id` IS NOT NULL;
 END;
 --> statement-breakpoint
 CREATE TRIGGER `library_changes_digests_update` AFTER UPDATE ON `digests` WHEN EXISTS (SELECT 1 FROM `exports` WHERE `state` = 'running') BEGIN
@@ -1141,14 +1117,11 @@ CREATE TRIGGER `library_changes_digests_update` AFTER UPDATE ON `digests` WHEN E
 	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'digests', json_array(OLD.`id`) WHERE OLD.`id` IS NOT NEW.`id`;
 	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'items', json_array(NEW.`item_id`);
 	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'items', json_array(OLD.`item_id`) WHERE OLD.`item_id` IS NOT NEW.`item_id`;
-	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'ai_tasks', json_array(NEW.`task_id`) WHERE NEW.`task_id` IS NOT NULL;
-	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'ai_tasks', json_array(OLD.`task_id`) WHERE OLD.`task_id` IS NOT NULL AND OLD.`task_id` IS NOT NEW.`task_id`;
 END;
 --> statement-breakpoint
 CREATE TRIGGER `library_changes_digests_delete` AFTER DELETE ON `digests` WHEN EXISTS (SELECT 1 FROM `exports` WHERE `state` = 'running') BEGIN
 	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'digests', json_array(OLD.`id`);
 	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'items', json_array(OLD.`item_id`);
-	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'ai_tasks', json_array(OLD.`task_id`) WHERE OLD.`task_id` IS NOT NULL;
 END;
 --> statement-breakpoint
 CREATE TRIGGER `item_revisions_digests_insert` AFTER INSERT ON `digests` BEGIN

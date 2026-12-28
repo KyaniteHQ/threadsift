@@ -40,17 +40,6 @@ async function refusedOutcome<Context, Result, Basis, Job extends AiJob>(
   return outcome;
 }
 
-async function preparedForCall<Context, Result, Basis, Job extends AiJob>(
-  declaration: Readonly<AiKindDeclaration<Context, Result, Basis, Job>>,
-  ports: JobPorts,
-  job: Job,
-) {
-  const prepared = await declaration.prepare(ports, job);
-  return prepared.kind === "ask" && job.singleCall === "spent"
-    ? ({ kind: "settled", outcome: { writes: [] } } as const)
-    : prepared;
-}
-
 function attemptedTask<Context, Result, Basis, Job extends AiJob>(
   ports: JobPorts,
   ai: ModelAi & Readonly<{ revision: number }>,
@@ -62,7 +51,7 @@ function attemptedTask<Context, Result, Basis, Job extends AiJob>(
     declaration: Readonly<AiKindDeclaration<Context, Result, Basis, Job>>;
     prepared: Readonly<
       Extract<
-        Awaited<ReturnType<typeof preparedForCall<Context, Result, Basis, Job>>>,
+        Awaited<ReturnType<AiKindDeclaration<Context, Result, Basis, Job>["prepare"]>>,
         { kind: "ask" }
       >
     >;
@@ -75,12 +64,10 @@ function attemptedTask<Context, Result, Basis, Job extends AiJob>(
     {
       text: prepared.input,
       inputRevision: prepared.inputRevision,
-      attempts: job.attempts + 1,
       maxOutputTokens: prepared.maxOutputTokens,
     },
     {
       job,
-      singleCall: job.singleCall !== null,
       revision: ai.revision,
       holds: declaration.holds(prepared.context),
     },
@@ -100,7 +87,7 @@ export function modelAttempt<Context, Result, Basis, Job extends AiJob>(
     job: Job,
     ai: ModelAi & Readonly<{ revision: number }>,
   ): Promise<JobOutcome> => {
-    const prepared = await preparedForCall(declaration, ports, job);
+    const prepared = await declaration.prepare(ports, job);
 
     if (prepared.kind === "settled") return prepared.outcome;
 
@@ -126,7 +113,6 @@ export function modelAttempt<Context, Result, Basis, Job extends AiJob>(
       context,
       result: result.result,
       taskId: result.taskId,
-      by: { provider: result.provider, model: result.model },
       executor: "model",
       basis: prepared.basis,
     });

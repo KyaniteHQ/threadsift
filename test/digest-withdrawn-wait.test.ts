@@ -42,7 +42,7 @@ describe("a Digest that waits for the Grok Bot when X removes a post it was made
       item.itemId,
     );
     exec(
-      "insert into ai_tasks (kind, item_id, job_id, inputs, input_revision, executor, attempts, deadline, state, sent_at) select 'digest', item_id, id, '{}', 1, 'grok-bot', 1, ?, 'running', 1 from jobs where kind = 'digest' and state = 'queued'",
+      "insert into ai_tasks (kind, item_id, job_id, inputs, input_revision, executor, deadline, state, sent_at) select 'digest', item_id, id, '{}', 1, 'grok-bot', ?, 'running', 1 from jobs where kind = 'digest' and state = 'queued'",
       later,
     );
 

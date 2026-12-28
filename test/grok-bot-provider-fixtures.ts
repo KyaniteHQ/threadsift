@@ -107,7 +107,7 @@ export function occupyBot(instance: Instance, places: number): void {
 
   for (const slot of Array.from({ length: places }, (_, index) => index)) {
     instance.database.exec(
-      "insert into ai_tasks (kind, inputs, input_revision, executor, attempts, deadline, state, callback_hash, sent_at) values ('digest', '{}', 0, 'grok-bot', 1, ?, 'running', ?, 1)",
+      "insert into ai_tasks (kind, inputs, input_revision, executor, deadline, state, callback_hash, sent_at) values ('digest', '{}', 0, 'grok-bot', ?, 'running', ?, 1)",
       Date.now() + HOUR_MS,
       `occupied-${String(slot)}`,
     );

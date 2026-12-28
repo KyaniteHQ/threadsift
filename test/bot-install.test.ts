@@ -16,9 +16,6 @@ const REPORT_PATH = "/api/bot/install";
 
 const updateView = (instance: Instance) => instance.read("GET", UPDATE_PATH, BotUpdateViewSchema);
 
-const recorded = (instance: Instance) =>
-  instance.database.count("select coalesce(max(expected_release), 0) as n from threadsift_bot");
-
 async function botToken(instance: Instance): Promise<string> {
   const created = await instance.read(
     "POST",
@@ -103,26 +100,5 @@ describe("Settings shows what the bot last reported about its install", () => {
 
     assert.equal((await instance.sendWithToken(replaced, "PUT", REPORT_PATH, report)).status, 403);
     assert.equal((await instance.sendWithToken(token, "PUT", REPORT_PATH, report)).status, 200);
-  });
-});
-
-describe("the scheduled check of the bot release", () => {
-  it("records the release this build expects, and never goes back from a newer one", async () => {
-    const instance = await Instance.start({ secretKey: SECRET_KEY });
-
-    try {
-      await instance.setUp();
-
-      const release = releaseNumber((await updateView(instance)).expected);
-
-      await instance.tick();
-      assert.equal(recorded(instance), release);
-
-      instance.database.exec("update threadsift_bot set expected_release = ?", release + 1);
-      await instance.tick();
-      assert.equal(recorded(instance), release + 1);
-    } finally {
-      await instance.close();
-    }
   });
 });

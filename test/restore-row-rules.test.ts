@@ -26,7 +26,6 @@ const POST_TEXT_KEY = "items/1/post-1-0.md";
 const IMAGE_KEY = "items/1/img-1-0-0.png";
 
 const NOT_COMPARED: Readonly<Record<string, string>> = {
-  ai_tasks_purpose_check: "no zip carries purpose or release",
   log_start_is_one_row: "checkedOneRow refuses the row",
   reddit_settings_is_one_row: "checkedOneRow refuses the row",
   catalog_is_one_row: "checkedOneRow refuses the row",
@@ -127,12 +126,11 @@ const TAKES_ANY_TEXT: Readonly<Partial<Record<TableName, ReadonlyArray<string>>>
   x_posts: ["id", "author"],
   x_authors: ["display_name"],
   media: ["source_url", "final_url", "content_type", "alt"],
-  digests: ["title", "summary", "provider", "model"],
+  digests: ["title", "summary"],
   supplied_digests: ["title", "topic", "summary"],
   highlights: ["comment_id", "exact", "prefix", "suffix"],
   notes: ["body"],
   related_items: ["reason"],
-  ai_tasks: ["kind", "inputs", "executor", "result", "refusal", "provider", "model"],
   topic_pages: ["overview"],
   topic_checks: ["members"],
   log_entries: ["title", "topic", "merged_from", "merged_into"],

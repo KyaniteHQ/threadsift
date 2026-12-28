@@ -71,9 +71,9 @@ describe("a bot that runs an older release is woken once when the expected relea
   const wakes = () =>
     outside.asked.filter(({ url }) => url.includes("/automations/webhook/")).length;
 
-  it("sends one wake, and none again at the next check", async () => {
+  it("sends one wake when two checks run at once, and none again at the next check", async () => {
     await reported(expected - 1);
-    await wake();
+    await Promise.all([wake(), wake()]);
     assert.equal(wakes(), 1);
 
     await wake();

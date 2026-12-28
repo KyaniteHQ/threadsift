@@ -1,12 +1,7 @@
 import { and, eq } from "drizzle-orm";
 
-import {
-  NO_TALLY,
-  isShownFailure,
-  resumableTally,
-  tallyOf,
-} from "../../../core/contract/export-contract.ts";
-import type { ExportStatus, ExportTally } from "../../../core/contract/export-contract.ts";
+import { isShownFailure, tallyOf } from "../../../core/contract/export-contract.ts";
+import type { ExportStatus } from "../../../core/contract/export-contract.ts";
 import { removeExport } from "../../../core/export-runs/export-removal.ts";
 import { endedExport } from "../../../core/export-runs/export-state.ts";
 import { closeRunJobs } from "../../../core/jobs/job-close.ts";
@@ -17,7 +12,6 @@ import { exportRuns } from "../../../core/schema/schema.ts";
 import type { ExportRow } from "../../../core/schema/schema.ts";
 import { titledItems } from "../../item/core/digest-reads.ts";
 import { exportRootName } from "./export-format.ts";
-import { STREAM_LIST } from "./export-records.ts";
 import { storedZip, zipSize } from "./export-zip.ts";
 import type { StoredZip } from "./export-zip.ts";
 
@@ -57,10 +51,6 @@ async function readyStatus(db: Database, run: Readonly<ExportRow>): Promise<Expo
   };
 }
 
-function openItemsRecorded({ list, openItems }: Readonly<ExportTally>): number {
-  return list === STREAM_LIST ? openItems : 0;
-}
-
 export async function exportStatus(db: Database): Promise<ExportStatus> {
   const run = await rowWithHighestId(db, exportRuns);
 
@@ -77,7 +67,7 @@ export async function exportStatus(db: Database): Promise<ExportStatus> {
         entries: run.entries,
         dataBytes: run.dataBytes,
         parts: run.parts,
-        openItems: openItemsRecorded(resumableTally(run) ?? NO_TALLY),
+        openItems: tallyOf(run).openItems,
       };
     case "ready":
       return readyStatus(db, run);

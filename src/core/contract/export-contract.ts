@@ -37,7 +37,6 @@ export const EXPORT_FAILURES = [
   "gave-up",
   "cancelled",
   "replaced",
-  "list-changed",
   "x-post-removed",
   "record-refused",
   "library-busy",
@@ -47,7 +46,6 @@ export type ExportFailure = (typeof EXPORT_FAILURES)[number];
 
 const SHOWN_EXPORT_FAILURES = [
   "gave-up",
-  "list-changed",
   "x-post-removed",
   "record-refused",
   "library-busy",
@@ -117,11 +115,10 @@ const ExportTallySchema = z
       .readonly(),
     openItems: WholeCount,
     generations: z.array(WholeCount).readonly(),
-    list: z.string(),
     partial: PartialItemSchema.nullable(),
     changes: ChangesTallySchema,
     unfinished: UnfinishedSchema.nullable(),
-    refused: RefusedRecordsSchema.default(NO_REFUSED_RECORDS),
+    refused: RefusedRecordsSchema,
   })
   .readonly();
 
@@ -131,17 +128,10 @@ export function tallyOf({ tally }: Readonly<{ tally: string }>): ExportTally {
   return ExportTallySchema.parse(JSON.parse(tally));
 }
 
-export function resumableTally({ tally }: Readonly<{ tally: string }>): ExportTally | null {
-  const parsed = ExportTallySchema.safeParse(JSON.parse(tally));
-
-  return parsed.success ? parsed.data : null;
-}
-
 export const NO_TALLY: ExportTally = {
   tables: {},
   openItems: 0,
   generations: [],
-  list: "",
   partial: null,
   changes: {
     pass: 0,

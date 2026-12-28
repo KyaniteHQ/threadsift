@@ -174,7 +174,7 @@ it("ends the task of the Grok Bot when X removes a reply that was sent to it", a
     itemId,
   );
   exec(
-    "insert into ai_tasks (kind, item_id, job_id, inputs, input_revision, executor, attempts, deadline, state, sent_at, callback_hash) select 'digest', item_id, id, ?, attempt_generation, 'grok-bot', 1, ?, 'running', 1, ? from jobs where kind = 'digest' and state = 'queued'",
+    "insert into ai_tasks (kind, item_id, job_id, inputs, input_revision, executor, deadline, state, sent_at, callback_hash) select 'digest', item_id, id, ?, attempt_generation, 'grok-bot', ?, 'running', 1, ? from jobs where kind = 'digest' and state = 'queued'",
     JSON.stringify({ comments: [{ id: plain, body: "x" }] }),
     later,
     hash,

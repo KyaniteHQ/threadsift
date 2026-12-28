@@ -73,8 +73,6 @@ async function attemptSlice(ports: JobPorts, job: ClaimOf<"export">): Promise<Jo
     return { writes: [failure(db, run.id, built)] };
   }
 
-  if (built === null) return { writes: [failure(db, run.id, "list-changed")] };
-
   const generation = generationOf(job);
   const slice = {
     ...built,

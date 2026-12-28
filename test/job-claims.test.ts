@@ -59,7 +59,7 @@ describe("a claim takes the next job that may run, and gives it to one runner", 
     const ofItem = kind !== "proposals" && kind !== "restore";
 
     rows().exec(
-      "insert into jobs (id, kind, item_id, restore_id, address, state, attempts, next_attempt_at, claim_expires, single_call) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "insert into jobs (id, kind, item_id, restore_id, address, state, attempts, next_attempt_at, claim_expires) values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
       id,
       kind,
       ofItem ? item : null,
@@ -69,7 +69,6 @@ describe("a claim takes the next job that may run, and gives it to one runner", 
       attempts,
       due,
       expires ?? null,
-      null,
     );
   };
 

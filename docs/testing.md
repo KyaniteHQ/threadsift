@@ -87,6 +87,6 @@ Prove these by hand when your change touches them:
 - The answer of the Grok Bot's webhook, and the bot script's update path.
 - How workerd follows a redirect. The test of `originFetch` runs on Node.
 - `pnpm run deploy` past its check of the secrets file.
-- An Export over 4 GiB or 65,535 entries, one during a deploy that changes the table list, and one whose change pass goes on in the next slice.
+- An Export over 4 GiB or 65,535 entries, and one whose change pass goes on in the next slice.
 - A run of the Reddit archive fill.
 - The deployed copy, beyond the 200 of `/api/session` that the deploy waits for.

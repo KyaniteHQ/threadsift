@@ -72,8 +72,6 @@ export const MAX_ATTEMPTS = RETRY_DELAYS_MS.length + 1;
 
 export const RETRY_AFTER_MAX_MS = DAY_MS;
 
-export const SINGLE_CALLS = ["unspent", "spent"] as const;
-
 export const JOB_STATES = ["queued", "running", "done"] as const;
 
 export const GITHUB_WAIT = "github-rate-limit";

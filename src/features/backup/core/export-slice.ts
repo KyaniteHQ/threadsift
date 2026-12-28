@@ -4,7 +4,7 @@ import {
   EXPORT_SLICE_BYTES,
   EXPORT_SLICE_ITEMS,
   ITEM_FILES_STREAM,
-  resumableTally,
+  tallyOf,
 } from "../../../core/contract/export-contract.ts";
 import type { ExportTally, PartialItem } from "../../../core/contract/export-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -17,7 +17,7 @@ import { firstPages, tablePage } from "./export-pages.ts";
 import type { TablePage } from "./export-pages.ts";
 import { recordFiles, takenBytes, takenFrom } from "./export-record-files.ts";
 import type { Taken } from "./export-record-files.ts";
-import { STREAMS, STREAM_LIST } from "./export-records.ts";
+import { STREAMS } from "./export-records.ts";
 import type { ZipFile } from "./zip.ts";
 
 const FIRST_PAGE_ROWS = 20;
@@ -52,12 +52,14 @@ function resumedCursor(tally: Readonly<ExportTally>, position: number, cursor: n
   return position < ITEM_FILES && taken === 0 ? null : cursor;
 }
 
-function streamPosition(stream: string): number | null {
+function streamPosition(stream: string): number {
   if (stream === "") return 0;
 
   const at = STREAMS.indexOf(stream);
 
-  return at === -1 ? null : at;
+  if (at === -1) throw new Error(`The Export stopped in ${stream}, which is no stream`);
+
+  return at;
 }
 
 function rowsToRead({ bytes, perRow }: Readonly<Pick<Progress, "bytes" | "perRow">>): number {
@@ -97,9 +99,8 @@ async function takeRows(db: Database, before: Readonly<Progress>): Promise<Progr
       limit: rowsToRead(progress),
       budget: EXPORT_SLICE_BYTES - progress.bytes,
     }));
-  const taken = [takenFrom(table, page.rows)];
-  if (page.carried !== null) taken.push(takenFrom(page.carried.table, page.carried.rows));
-  const bytes = taken.reduce((sum, part) => sum + takenBytes(part), 0);
+  const taken = takenFrom(table, page.rows);
+  const bytes = takenBytes(taken);
 
   return {
     ...progress,
@@ -109,10 +110,8 @@ async function takeRows(db: Database, before: Readonly<Progress>): Promise<Progr
     openItems: progress.openItems + page.openItems,
     perRow: page.done ? 0 : Math.ceil(bytes / page.rows.length),
     calls: progress.calls + (held === undefined ? 1 : 0),
-    taken: [...progress.taken, ...taken],
-    finished: page.done
-      ? [...progress.finished, ...taken.map((part) => part.table)]
-      : progress.finished,
+    taken: [...progress.taken, taken],
+    finished: page.done ? [...progress.finished, table] : progress.finished,
   };
 }
 
@@ -186,7 +185,6 @@ function startOf({
 function countedTally(tally: Readonly<ExportTally>, progress: Readonly<Progress>): ExportTally {
   return {
     ...tally,
-    list: STREAM_LIST,
     openItems: tally.openItems + progress.openItems,
     partial: progress.partial,
   };
@@ -221,14 +219,10 @@ type SlicedRun = Pick<ExportRow, "createdAt" | "stream" | "cursor" | "tally" | "
 export async function buildSlice(
   ports: Readonly<Pick<Ports, "db" | "files">>,
   run: Readonly<SlicedRun>,
-): Promise<BuiltSlice | null> {
+): Promise<BuiltSlice> {
   const root = exportRootName(run.createdAt);
-  const before = resumableTally(run);
+  const before = tallyOf(run);
   const position = streamPosition(run.stream);
-
-  if (before === null || position === null || (before.list !== "" && before.list !== STREAM_LIST)) {
-    return null;
-  }
 
   const progress = await fill(ports, {
     root,

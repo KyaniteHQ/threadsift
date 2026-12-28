@@ -190,9 +190,8 @@ export async function manifestFile(
     ] as const;
   });
 
-  const manifest: Manifest & { readonly exportedAt: string } = {
+  const manifest: Manifest = {
     format: EXPORT_FORMAT,
-    exportedAt: new Date(createdAt).toISOString(),
     migration: await appliedMigration(db),
     tables: Object.fromEntries(tables),
     sequences: Object.fromEntries(sequences.map(({ name, seq }) => [name, seq] as const)),

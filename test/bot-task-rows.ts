@@ -19,7 +19,6 @@ const TaskRowSchema = z.object({
   sent_at: z.number().nullable(),
   answered_at: z.number().nullable(),
   deadline: z.number(),
-  attempts: z.number(),
   executor: z.string(),
   kind: z.string(),
 });
@@ -27,7 +26,7 @@ const TaskRowSchema = z.object({
 export function taskRows(instance: Instance, where = "1 = 1", ...params: ReadonlyArray<number>) {
   return instance.database.rows(
     TaskRowSchema,
-    `select id, state, refusal, status, result, callback_hash, job_id, context, sent_at, answered_at, deadline, attempts, executor, kind from ai_tasks where ${where} order by id`,
+    `select id, state, refusal, status, result, callback_hash, job_id, context, sent_at, answered_at, deadline, executor, kind from ai_tasks where ${where} order by id`,
     ...params,
   );
 }
@@ -45,7 +44,7 @@ export function insertedTask(
   { kind, executor, token }: Readonly<{ kind: string; executor: string; token: string }>,
 ): number {
   instance.database.exec(
-    "insert into ai_tasks (kind, inputs, input_revision, executor, attempts, deadline, state, callback_hash) values (?, '{}', 0, ?, 1, ?, 'running', ?)",
+    "insert into ai_tasks (kind, inputs, input_revision, executor, deadline, state, callback_hash) values (?, '{}', 0, ?, ?, 'running', ?)",
     kind,
     executor,
     Date.now() + HOUR_MS,

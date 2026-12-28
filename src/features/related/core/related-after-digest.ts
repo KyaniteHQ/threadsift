@@ -2,7 +2,6 @@ import { and, eq, lt, not, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { hasDigest } from "../../../core/digest-state/digest-stored.ts";
-import { closeMatchingJobs } from "../../../core/jobs/job-close.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { beforeWrites } from "../../../core/library-hold/change.ts";
 import {
@@ -58,7 +57,6 @@ export function relatedAfterDigest(db: Database, published: PublishedDigest) {
     ) ?? sql`0`;
 
   return beforeWrites([
-    ...closeMatchingJobs(db, { kind: "related_pick", itemIds: itemId, calledOnce: true }),
     ...STALE.itemChanged(db, linking),
     relatedRowsDropped(db, and(eq(relatedItems.relatedId, itemId), outdated)),
     relatedRowsDropped(db, and(eq(relatedItems.itemId, itemId), revised)),
