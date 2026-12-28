@@ -4,7 +4,7 @@ import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import { WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
-import { inArray } from "../../../core/kernel/sql-expressions.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
 import { scheduledRuns } from "../../../core/schema/schema.ts";
 import { PROPOSAL } from "./proposal-kinds.ts";
 
@@ -18,7 +18,7 @@ export async function readProposalPage(db: Database, cursor: number | null) {
     db
       .select({ at: max(scheduledRuns.lastRunAt) })
       .from(scheduledRuns)
-      .where(inArray(scheduledRuns.task, Object.values(WEEKLY_TASK))),
+      .where(among(scheduledRuns.task, Object.values(WEEKLY_TASK))),
     db.select({ set: sql<number>`${providerSet()}` }).from(sql`(select 1)`),
   ]);
 

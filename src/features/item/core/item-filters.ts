@@ -20,7 +20,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { namedItem, namingOf } from "../../../core/kernel/link-naming.ts";
 import type { Naming } from "../../../core/kernel/link-naming.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
-import { inArray } from "../../../core/kernel/sql-expressions.ts";
+import { inArray, among } from "../../../core/kernel/sql-expressions.ts";
 import {
   TOPIC_COLOR,
   IS_READ,
@@ -118,7 +118,7 @@ function facetConditions(filters: Readonly<ItemScope>): Readonly<Record<Facet, S
 export function shownIn(view: ItemView): SQL | undefined {
   const states = VIEW_STATES[view];
 
-  return states.length === READING_STATES.length ? undefined : inArray(READING_STATE, states);
+  return states.length === READING_STATES.length ? undefined : among(READING_STATE, states);
 }
 
 export function itemConditions(filters: Readonly<ItemScope>, skipping?: Facet): SQL | undefined {

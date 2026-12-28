@@ -30,19 +30,19 @@ export const UNSENT = sql`${UNANSWERED} and ${NOT_SENT}`;
 
 const OVERVIEW_TASK: JobKind = "topic_overview";
 
-const WEEKLY_KINDS: ReadonlyArray<JobKind> = [
+const WEEKLY_KINDS = [
   WEEKLY_TASK["tag-merge"],
   WEEKLY_TASK["topic-merge"],
   WEEKLY_TASK["items-disagree"],
-];
+] as const satisfies ReadonlyArray<JobKind>;
 
 const RELATED_TASK: JobKind = "related_pick";
 
-const ACROSS_ITEMS: ReadonlyArray<JobKind> = [
+const ACROSS_ITEMS = [
   OVERVIEW_TASK,
   RELATED_TASK,
   WEEKLY_TASK["items-disagree"],
-];
+] as const satisfies ReadonlyArray<JobKind>;
 
 const LISTS_ITEMS = inArray(aiTasks.kind, WEEKLY_KINDS);
 

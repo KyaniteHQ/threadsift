@@ -7,7 +7,7 @@ import { hasOpenJob } from "../jobs/job-rows.ts";
 import type { Database } from "../kernel/database.ts";
 import { report } from "../kernel/failure-log.ts";
 import { evenIfOvertaken } from "../kernel/guards.ts";
-import { inArray } from "../kernel/sql-expressions.ts";
+import { among } from "../kernel/sql-expressions.ts";
 import type { VaultProgress } from "../kernel/vault-target.ts";
 import { VAULT_KINDS, keyOf, subjectOf } from "../schema/vault-subject.ts";
 import type { VaultKind, VaultSubject } from "../schema/vault-subject.ts";
@@ -148,7 +148,7 @@ const SHARED_KINDS = VAULT_KINDS.filter((kind) => kind !== "item" && kind !== "t
 function dueNotes(db: Database, limit: number, scope: Scope | undefined) {
   const kind =
     scope === "shared"
-      ? inArray(mirrorNotes.kind, SHARED_KINDS)
+      ? among(mirrorNotes.kind, SHARED_KINDS)
       : scope === undefined
         ? undefined
         : eq(mirrorNotes.kind, scope);

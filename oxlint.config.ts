@@ -66,15 +66,26 @@ const VAULT_QUEUE_PATTERN = {
 };
 
 const LIST_MODULE = "src/core/kernel/sql-expressions.ts";
-const LIST_OPERATORS = [
-  "drizzle-orm",
-  "drizzle-orm/sql",
-  "drizzle-orm/sql/expressions",
-  "drizzle-orm/sql/expressions/conditions",
-].map((name) => ({
+const LIST_NAMES = ["inArray", "notInArray"];
+const OPERATOR_FACTORY = "getOperators";
+const LIST_SOURCES = [
+  { name: "drizzle-orm", importNames: [...LIST_NAMES, OPERATOR_FACTORY] },
+  { name: "drizzle-orm/relations", importNames: [OPERATOR_FACTORY] },
+  ...[
+    "sql",
+    "sql/expressions",
+    "sql/expressions/conditions",
+    "sqlite-core/expressions",
+    "pg-core/expressions",
+    "mysql-core/expressions",
+    "singlestore-core/expressions",
+    "gel-core/expressions",
+  ].map((path) => ({ name: `drizzle-orm/${path}`, importNames: LIST_NAMES })),
+];
+const LIST_OPERATORS = LIST_SOURCES.map(({ name, importNames }) => ({
   name,
-  importNames: ["inArray", "notInArray"],
-  message: `Import inArray and notInArray from ${LIST_MODULE}. drizzle binds one parameter for each value of a list, D1 takes 100, and only the type there refuses a list of any length.`,
+  importNames,
+  message: `Import inArray and notInArray from ${LIST_MODULE}, not from drizzle-orm, and not through its getOperators. drizzle binds one parameter for each value of a list, D1 takes 100, and only the type there refuses a list of any length.`,
 }));
 
 interface ImportPattern {

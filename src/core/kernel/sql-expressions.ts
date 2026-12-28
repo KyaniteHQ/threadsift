@@ -36,17 +36,12 @@ type MemberOf<Left> = Left extends { _: { data: infer Data } }
     ? Data
     : unknown;
 
-// oxlint-disable-next-line typescript/ban-types, typescript/no-empty-object-type -- only `{}` is assignable to the record of an open key set and to none with written keys.
-type NoKeys = {};
-
 interface OpenList {
   readonly "a list of any length goes through among()": never;
 }
 
 type WrittenOut<Values extends ReadonlyArray<unknown>> = number extends Values["length"]
-  ? NoKeys extends Record<Extract<Values[number], PropertyKey>, true>
-    ? OpenList
-    : unknown
+  ? OpenList
   : unknown;
 
 export function inArray(column: SQLWrapper, rows: SQLWrapper): SQL;
