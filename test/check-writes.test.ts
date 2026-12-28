@@ -430,6 +430,8 @@ const ACCEPTED = {
     "function done(db, job: JobClaim) { return guardedBatch(db, holding(job), [db.update(jobs).set({ state: 'done' }).where(eq(jobs.id, job.id))]); }",
   "one part of a key listed once by grouping":
     "function sources(db, ids) { return db.select({ from: links.from }).from(links).where(inArray(links.to, ids)).groupBy(links.from); }",
+  "rows of several generations counted once each":
+    "function many(db) { return db.select({ n: countDistinct(replies.itemId) }).from(replies); }",
   "rows counted in one generation":
     "function many(db, id, now) { return db.select({ n: sql`count(*)` }).from(replies).where(and(eq(replies.itemId, id), eq(replies.generation, now))); }",
   "reads that this check cannot follow":
