@@ -17,7 +17,7 @@ import { call, callOk, del, parsedFrom, patch, post } from "../base/calls.ts";
 import type { JsonBody } from "../base/calls.ts";
 import { attemptCreation } from "../base/creation-attempt.ts";
 import type { Creation } from "../base/creation-attempt.ts";
-import { DATABASE_WRITE_DEADLINE_MS } from "../base/write-deadlines.ts";
+import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
 
 export type Session = z.infer<typeof SessionStateSchema>;
 
@@ -45,7 +45,7 @@ async function postAccess<Result>(
   signal?: AbortSignal,
 ): Promise<Result | Refusal> {
   try {
-    const response = await call(post(DATABASE_WRITE_DEADLINE_MS), path, { json, signsOut, signal });
+    const response = await call(post(DATABASE_WRITE_DEADLINE), path, { json, signsOut, signal });
 
     return response.ok ? await accepted(response) : await refusalOf(response);
   } catch {
@@ -117,11 +117,11 @@ export function writeResetCode(signal: AbortSignal): Promise<ResetCodeAttempt> {
 }
 
 export async function logOut(): Promise<void> {
-  await callOk(post(DATABASE_WRITE_DEADLINE_MS), "/api/logout", { tolerates: [UNAUTHORIZED] });
+  await callOk(post(DATABASE_WRITE_DEADLINE), "/api/logout", { tolerates: [UNAUTHORIZED] });
 }
 
 export async function logOutEveryBrowser(): Promise<"ended" | "expired"> {
-  const response = await callOk(post(DATABASE_WRITE_DEADLINE_MS), "/api/logout/all", {
+  const response = await callOk(post(DATABASE_WRITE_DEADLINE), "/api/logout/all", {
     signsOut: false,
     tolerates: [UNAUTHORIZED],
   });
@@ -144,7 +144,7 @@ export function createToken(
 
 export async function changeBudget(id: number, dailyBudget: number | null): Promise<Token> {
   const { token } = await parsedFrom(
-    patch(DATABASE_WRITE_DEADLINE_MS),
+    patch(DATABASE_WRITE_DEADLINE),
     `/api/tokens/${id}`,
     TokenSummaryResponseSchema,
     {
@@ -156,7 +156,7 @@ export async function changeBudget(id: number, dailyBudget: number | null): Prom
 }
 
 export async function revokeAllTokens(ids: ReadonlyArray<number>): Promise<"revoked" | "changed"> {
-  const response = await callOk(del(DATABASE_WRITE_DEADLINE_MS), "/api/tokens", {
+  const response = await callOk(del(DATABASE_WRITE_DEADLINE), "/api/tokens", {
     json: { ids },
     tolerates: [409],
   });
@@ -164,5 +164,5 @@ export async function revokeAllTokens(ids: ReadonlyArray<number>): Promise<"revo
 }
 
 export async function revokeToken(id: number): Promise<void> {
-  await callOk(del(DATABASE_WRITE_DEADLINE_MS), `/api/tokens/${id}`, { tolerates: [NOT_FOUND] });
+  await callOk(del(DATABASE_WRITE_DEADLINE), `/api/tokens/${id}`, { tolerates: [NOT_FOUND] });
 }

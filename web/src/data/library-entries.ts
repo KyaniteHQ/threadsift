@@ -1,4 +1,4 @@
-import { local, readStorage } from "../base/storage-change.ts";
+import { local, storedText } from "../base/storage-change.ts";
 import { storeInLibrary } from "./entered-library.ts";
 import { NOTE_DRAFTS } from "./unsaved-notes.ts";
 
@@ -35,8 +35,8 @@ export function keyOf(prefix: StoragePrefix, database: string, id: number): stri
   return `${prefix}${database}.${String(id)}`;
 }
 
-export function readEntry(prefix: StoragePrefix, database: string, id: number): string | null {
-  return readStorage(() => localStorage.getItem(keyOf(prefix, database, id)), null);
+export function readEntry(prefix: StoragePrefix, database: string, id: number) {
+  return storedText(local, keyOf(prefix, database, id));
 }
 
 export function writeEntry(prefix: StoragePrefix, database: string, id: number, text: string) {

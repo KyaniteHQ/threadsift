@@ -1,13 +1,9 @@
 import { RESET_CODE_MIN } from "../../../src/core/contract/setup-code.ts";
-import { readStorage, storeForBrowser, tab, unstore } from "../base/storage-change.ts";
+import { storedText, storeForBrowser, tab, unstore } from "../base/storage-change.ts";
 
 const CODE_KEY = "threadsift.reset-code";
 const WRITTEN_KEY = "threadsift.reset-code-written";
 const CODE_BYTES = 32;
-
-function read(key: string): string | null {
-  return readStorage(() => sessionStorage.getItem(key), null);
-}
 
 function madeCode(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(CODE_BYTES));
@@ -26,13 +22,15 @@ export function replaceResetCode(): string {
 }
 
 export function savedResetCode(): string {
-  const kept = read(CODE_KEY);
+  const kept = storedText(tab, CODE_KEY);
+
+  if (kept === undefined) return madeCode();
 
   return kept !== null && kept.length >= RESET_CODE_MIN ? kept : replaceResetCode();
 }
 
 export function writtenResetCodeAt(): number | null {
-  const kept = Number(read(WRITTEN_KEY));
+  const kept = Number(storedText(tab, WRITTEN_KEY));
 
   return Number.isInteger(kept) && kept > 0 ? kept : null;
 }
