@@ -546,3 +546,41 @@ tester.run("tool-deadlines on a retry of a request", toolDeadlinesRule, {
     ),
   ],
 });
+
+const FS =
+  'import { existsSync, readdirSync, statSync } from "node:fs";\nimport { access } from "node:fs/promises";\nimport { execFileSync, spawnSync } from "node:child_process";\n';
+const BUILD_APP = `const build = () => execFileSync("pnpm", ["run", "build:web"], { timeout: 1000 });\n`;
+const stale = (code: string) => invalid("stale", `${FS}${BUILD_APP}${code}`);
+const built = (code: string) => valid(`${FS}${BUILD_APP}${code}`);
+
+tester.run("tool-results on a build that an earlier result skips", toolResultsRule, {
+  valid: [
+    built("build();"),
+    built('if (process.env["BUILD"] === "1") build();'),
+    built('if (!existsSync("dist")) throw new Error("no"); build();'),
+    built('if (existsSync("Containerfile.local")) { build(); } else { build(); }'),
+    built(
+      'const args = existsSync("token") ? ["--secret", "token"] : []; execFileSync("podman", ["build", ...args, "."], { timeout: 1000 });',
+    ),
+  ],
+  invalid: [
+    stale(
+      'if (!existsSync("dist/web")) execFileSync("pnpm", ["run", "build:web"], { timeout: 1000 });',
+    ),
+    stale('if (!existsSync("dist")) { build(); }'),
+    stale('const has = () => existsSync("dist/index.html"); has() || build();'),
+    stale('function serve() { if (existsSync("dist")) return; build(); } serve();'),
+    stale('if (readdirSync("dist").length === 0) build();'),
+    stale('export async function serve() { await access("dist").catch(() => build()); }'),
+    stale('export async function serve() { try { await access("dist"); } catch { build(); } }'),
+    stale(
+      'const found = statSync("dist", { throwIfNoEntry: false }); if (found === undefined) build();',
+    ),
+    stale(
+      'const ready = existsSync("dist"); if (ready) { console.log("kept"); } else { spawnSync("vite", ["build"], { timeout: 1000 }); }',
+    ),
+    stale(
+      'if (spawnSync("podman", ["image", "exists", tag], { timeout: 1000 }).status !== 0) execFileSync("podman", ["build", "-t", tag, "."], { timeout: 1000 });',
+    ),
+  ],
+});
