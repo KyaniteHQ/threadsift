@@ -23,10 +23,20 @@ export const columnsOf = ({ database }: Instance, table: string) =>
     table,
   );
 
-export function plantedRow(instance: Instance, table: string, itemId = 1): number {
+type Cells = Readonly<Record<string, string | number>>;
+
+export function plantedRow(
+  instance: Instance,
+  table: string,
+  itemId = 1,
+  named: Cells = {},
+): number {
   const cells = new Map<string, string | number>(
     columnsOf(instance, table).flatMap(
       ({ name, type, notnull, pk, parent }): Array<[string, string | number]> => {
+        const given = named[name];
+
+        if (given !== undefined) return [[name, given]];
         if (notnull === 0 && pk !== 1) return [];
         if (name === "source") return [[name, "x"]];
         if (type.toLowerCase() !== "integer") return [[name, "[]"]];
@@ -39,7 +49,9 @@ export function plantedRow(instance: Instance, table: string, itemId = 1): numbe
 
   using database = new DatabaseSync(instance.databaseFile);
 
-  database.exec("pragma foreign_keys = off; pragma ignore_check_constraints = on");
+  database.exec(
+    "pragma foreign_keys = off; pragma ignore_check_constraints = on; pragma recursive_triggers = on",
+  );
 
   return RowIdSchema.parse(
     database

@@ -2,23 +2,21 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 
 import { afterAll, beforeAll, describe, it, vi } from "vitest";
-import { z } from "zod";
 
 import { exportFilesPrefix } from "../src/core/contract/file-keys.ts";
-import { BACKUP_TABLES } from "../src/features/backup/core/backup-tables.ts";
+import {
+  BACKUP_TABLES,
+  CARRIED_TABLES,
+  backupTable,
+} from "../src/features/backup/core/backup-tables.ts";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
+import { differencesIn, exportedRows, rowsNow } from "./exported-rows.ts";
 import { Instance } from "./instance.ts";
 import { columnsOf, plantedRow } from "./planted-row.ts";
 import { settledRestore, uploadedRestore } from "./restore-fixtures.ts";
-import { entriesOf, linesOf } from "./zip-fixtures.ts";
+import { entriesOf } from "./zip-fixtures.ts";
 
 const EXPORT_ROOT = exportFilesPrefix(0).slice(0, -2);
-
-const RowSchema = z.record(z.string(), z.unknown());
-
-const LineSchema = z.union([z.array(z.unknown()), RowSchema]);
-
-const RECORDS = /\/records\/(?<table>\w+)\.\d+\.jsonl$/u;
 
 const NOT_A_ZIP = new TextEncoder().encode("this is not a zip");
 
@@ -76,7 +74,7 @@ describe("a Restore that starts on an Instance without Items", () => {
   });
 });
 
-it("holds a row that is written to any exported table while the Export runs", async (t) => {
+it("holds every row as it is at the end, also of each table that is written to while the Export runs", async (t) => {
   const instance = await Instance.start();
 
   t.onTestFinished(() => instance.close());
@@ -92,37 +90,45 @@ it("holds a row that is written to any exported table while the Export runs", as
       for (const table of Object.keys(BACKUP_TABLES)) {
         written.set(table, plantedRow(instance, table));
       }
+
+      for (const { table, parent, column } of CARRIED_TABLES) {
+        plantedRow(instance, parent, 1, { [column]: written.get(table) ?? 0 });
+      }
     }
 
     await put(key, bytes);
   });
 
   const entries = await entriesOf(await exportedZip(instance));
-  const lines = Array.from(entries, ([name, bytes]) => ({
-    table: RECORDS.exec(name)?.groups?.["table"],
-    bytes,
-  })).flatMap(({ table, bytes }) =>
-    table === undefined
-      ? []
-      : linesOf(bytes).map((line) => ({ table, line: LineSchema.parse(JSON.parse(line)) })),
-  );
-  const missing = [...written].flatMap(([table, id]) => {
-    const [row = {}] = instance.database.rows(
-      RowSchema,
-      `select * from ${table} where rowid = ?`,
-      id,
-    );
-    const held = lines.some(
-      ({ table: of, line }) =>
-        of === table &&
-        (Array.isArray(line)
-          ? line.includes(id)
-          : Object.entries(line).every(([column, cell]) => cell === row[column])),
-    );
+  const tables = Object.keys(BACKUP_TABLES);
+  const read = tables.map((table) => {
+    const carrier = CARRIED_TABLES.find((carried) => carried.table === table);
+    const { columns, leftOut } = backupTable(table);
 
-    return held ? [] : [table];
+    return {
+      table,
+      columns,
+      leftOut,
+      inZip: exportedRows(instance, entries, table),
+      stored: rowsNow(
+        instance,
+        table,
+        carrier && `id in (select ${carrier.column} from ${carrier.parent})`,
+      ),
+    };
   });
 
-  assert.ok(written.size > 0);
-  assert.deepEqual(missing, []);
+  assert.deepEqual([...written.keys()], tables);
+  assert.deepEqual(
+    {
+      empty: read.flatMap(({ table, stored }) => (stored.size === 0 ? [table] : [])),
+      withoutColumn: read.flatMap(({ table, columns, inZip }) =>
+        columns.flatMap((column) =>
+          [...inZip.values()].every((line) => column in line) ? [] : [`${table}.${column}`],
+        ),
+      ),
+      differences: read.flatMap(({ table, ...rows }) => differencesIn(table, rows)),
+    },
+    { empty: [], withoutColumn: [], differences: [] },
+  );
 });
