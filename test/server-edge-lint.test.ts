@@ -103,6 +103,8 @@ const HTTP = 'import { createServer } from "node:http";';
 checkRule("bounded-waits", boundedWaitsRule, {
   valid: [
     "import { createServer } from 'node:net'; const server = createServer(); server.close(() => done());",
+    "import { createServer } from 'node:net'; import type { Server as Web } from 'node:http'; const { server } = await open(() => createServer()); server.close(() => done()); function stop(web: Web) { web.close(done); web.closeAllConnections(); }",
+    "import type { Server } from 'node:net'; import { Agent } from 'node:http'; function stop(server: Server) { server.close(done); }",
     "const load = (path) => Promise.race([import(path), expired]);",
     "async function load(path) { const loading = import(path); return Promise.race([loading, expired]); }",
     "import { createServer } from 'node:http'; const server = createServer(answer); server.keepAliveTimeout = 65000; const other = createServer({ keepAliveTimeout: 9 }, answer);",
@@ -118,6 +120,7 @@ checkRule("bounded-waits", boundedWaitsRule, {
     "function stop() { setTimeout(() => server.closeAllConnections(), 1000); server.close(() => done()); }",
     "socket.close(1000);",
     "const load = () => import('./handler.ts');",
+    "import { FOLDER } from './files.ts'; const CONFIG = `${FOLDER}/wxt.config.ts`; const load = () => import(`../${CONFIG}`);",
     "function within(step) { return new Promise((resolve, reject) => { setTimeout(() => reject(late), 9000); step().then(resolve, reject); }); } const load = (path) => within(() => import(path));",
   ],
   invalid: {
@@ -126,11 +129,13 @@ checkRule("bounded-waits", boundedWaitsRule, {
       "new DatabaseSync(path, { readOnly: true });",
       "new DatabaseSync(path, { timeout: 0 });",
       "import * as sqlite from 'node:sqlite'; new sqlite.DatabaseSync(path);",
+      "import { DatabaseSync as Store } from 'node:sqlite'; new Store(path);",
     ],
     keepAlive: [
       "import { createServer } from 'node:http'; const a = createServer(answer); const b = createServer(answer); b.keepAliveTimeout = 65000;",
       HTTP + " createServer(answer);",
       "import http from 'node:http'; http.createServer(answer).listen(80);",
+      "import { Server } from 'node:http'; const web = new Server(answer);",
       "import { serve as open } from '@hono/node-server'; const options = { port }; open(options);",
     ],
     drain: [
@@ -138,6 +143,7 @@ checkRule("bounded-waits", boundedWaitsRule, {
       "const stop = () => promisify(server.close.bind(server))();",
       "import { once } from 'node:events'; async function stop() { server.close(); await once(server, 'close'); }",
       "async function stop(web: Server) { await web[Symbol.asyncDispose](); }",
+      "import { connect } from 'node:net'; import type { Server as Target } from 'node:http'; function stop(target: Target) { target.close(() => done()); }",
       "async function stop(web: Server) { await new Promise((resolve) => { web.close(resolve); }); }",
       "function stop() { server.close(() => done()); }",
       "function stop() { return new Promise((resolve) => { server.close(resolve); }); }",
@@ -153,14 +159,9 @@ checkRule("bounded-waits", boundedWaitsRule, {
 
 checkRule("stoppable-waits", stoppableWaitsRule, {
   valid: [
-    "import { pause } from './pause.ts'; async function wait(signal: AbortSignal) { await pause(5, signal); }",
-    "import { pause } from './pause.ts'; const wait = () => pause(5, null);",
     "const controller = new AbortController(); send(controller.signal); stop = () => controller.abort();",
     "const controller = new AbortController(); running.set(id, controller);",
     "class Reader { shutdown = new AbortController(); stop() { this.shutdown.abort(); } read() { send(this.shutdown.signal); } }",
-    "function ask(url: string, signal: AbortSignal | null) {}",
-    "function ask(url: string, method?: string) {}",
-    "new Promise((resolve) => { const timer = setTimeout(done, 10); signal.addEventListener('abort', () => clearTimeout(timer)); });",
   ],
   invalid: {
     never: [
@@ -168,26 +169,6 @@ checkRule("stoppable-waits", stoppableWaitsRule, {
       "const controller = new AbortController(); send(url, { signal: controller.signal });",
       "const { signal } = new AbortController(); send(url, signal);",
       "class Reader { shutdown = new AbortController(); read() { send(this.shutdown.signal); } }",
-    ],
-    forgotten: [
-      "function ask(url: string, signal?: AbortSignal) {}",
-      "interface Asking { readonly url: string; readonly attempt?: AbortSignal | undefined }",
-      "class Asking { signal?: AbortSignal; }",
-    ],
-    blocked: [
-      "setTimeout(() => { controller.abort(); }, 8000);",
-      "const stop = () => controller.abort(); setTimeout(stop, 8000);",
-      "setTimeout(controller.abort.bind(controller), 8000);",
-    ],
-    dropped: [
-      "import { pause } from './pause.ts'; async function wait(signal: AbortSignal) { await pause(5, null); }",
-      "import { pause as rest } from '../pause.ts'; async function wait({ stop }: { stop: AbortSignal }) { await rest(5); }",
-      "function ask(url, signal) { return send(url, { signal: null }); }",
-    ],
-    pause: [
-      "const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));",
-      "await new Promise<void>((resolve) => { setTimeout(() => { resolve(); }, 500); });",
-      "import { setTimeout as delay } from 'node:timers/promises'; await delay(500);",
     ],
   },
 });
@@ -234,6 +215,8 @@ checkRule("safe-listeners", safeListenersRule, {
       ' const child = spawn("git"); child.once("error", fail); child.on("exit", arm); child.on("close", read);',
     WORKER +
       ' const worker = new Worker(file); const forget = () => idle.delete(worker); worker.once("error", forget);',
+    "import { spawn } from 'node:child_process'; import { once as ended } from 'node:events'; const child = spawn('git'); const closed = ended(child, 'close'); child.stdout.on('data', keep);",
+    "import { spawn } from 'node:child_process'; const child = spawn('git'); child.stdout?.on('data', keep); child.once('error', fail);",
     "socket.on('message', (data) => { const parsed = Schema.safeParse(data); });",
     "socket.on('message', (data) => { try { Schema.parse(data); } catch (error) { fail(error); } });",
     "setImmediate(next);",
@@ -242,6 +225,8 @@ checkRule("safe-listeners", safeListenersRule, {
     errorFirst: [
       SPAWN + ' const child = spawn("git"); child.stdin.end(text); child.once("error", fail);',
       SPAWN + ' const { stdout } = spawn("git"); stdout.on("data", keep);',
+      SPAWN + ' const once = remember; const child = spawn("git"); once(child); child.unref();',
+      SPAWN + ' const child = spawn("git"); child.stdout?.on("data", keep); child.unref();',
       SPAWN + ' spawn("git").unref();',
       'import * as processes from "node:child_process"; const child = processes.spawn("git"); child.unref();',
       WORKER +

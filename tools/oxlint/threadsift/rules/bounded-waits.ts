@@ -16,6 +16,7 @@ import {
 type Node = ESTree.Node;
 
 const SERVER_MAKERS: ReadonlySet<string | null> = new Set([
+  "Server",
   "serve",
   "createServer",
   "createAdaptorServer",
@@ -27,6 +28,10 @@ const SERVER_MODULES: ReadonlySet<string> = new Set([
   "node:http2",
   "node:https",
 ]);
+
+const SOCKET_MODULES: ReadonlySet<string> = new Set(["node:net"]);
+
+const SQLITE_MODULES: ReadonlySet<string> = new Set(["node:sqlite"]);
 
 const EVENT_MODULES: ReadonlySet<string> = new Set(["node:events"]);
 
@@ -77,6 +82,18 @@ function setsLater(context: Context, made: Node, key: string): boolean {
         propertyOf(inner.left) === key &&
         context.sourceCode.getText(inner.left.object) === server,
     )
+  );
+}
+
+function isFixedText(context: Context, node: Node): boolean {
+  const text = resolved(context, node);
+
+  return (
+    text.type === "Literal" ||
+    (text.type === "Identifier" &&
+      definitionOf(context, text)?.parent?.type === "ImportDeclaration") ||
+    (text.type === "TemplateLiteral" &&
+      text.expressions.every((each) => isFixedText(context, each)))
   );
 }
 
@@ -155,42 +172,53 @@ function outermostOf(start: Node): Node {
   return outermost;
 }
 
-function importsFrom(context: Context, isModule: (name: string) => boolean): boolean {
+function importsFrom(context: Context, modules: ReadonlySet<string>): boolean {
   return context.sourceCode.ast.body.some(
-    (statement) => statement.type === "ImportDeclaration" && isModule(statement.source.value),
+    (statement) => statement.type === "ImportDeclaration" && modules.has(statement.source.value),
   );
 }
 
-function servesSockets(context: Context): boolean {
+function typeOf(context: Context, node: Node): Node | null {
+  const declared = node.type === "Identifier" ? definitionOf(context, node)?.name : undefined;
+
+  return declared?.type === "Identifier" ? (declared.typeAnnotation ?? null) : null;
+}
+
+function comesFrom(context: Context, node: Node, modules: ReadonlySet<string>): boolean {
+  const made = resolved(context, node);
+
+  if (made.type === "CallExpression" || made.type === "NewExpression") {
+    return SERVER_MAKERS.has(importedFrom(context, made.callee, modules));
+  }
+
+  const type = typeOf(context, node);
+
   return (
-    importsFrom(context, (name) => name === "node:net") &&
-    !importsFrom(context, (name) => SERVER_MODULES.has(name))
+    type !== null &&
+    someWithin(type, (inner) =>
+      /Server(?:Type)?$/u.test(importedFrom(context, inner, modules) ?? ""),
+    )
   );
 }
 
 function isServer(context: Context, node: Node): boolean {
-  if (servesSockets(context)) return false;
+  if (node.type === "Identifier") {
+    if (comesFrom(context, node, SERVER_MODULES)) return true;
 
-  if (node.type !== "Identifier") return /server$/iu.test(propertyOf(node) ?? "");
-
-  if (/server$/iu.test(node.name)) return true;
-
-  const made = resolved(context, node);
-
-  if (made.type === "CallExpression") {
-    return SERVER_MAKERS.has(importedFrom(context, made.callee, SERVER_MODULES));
+    if (comesFrom(context, node, SOCKET_MODULES)) return false;
   }
 
-  const declared = definitionOf(context, node)?.name;
+  const name = node.type === "Identifier" ? node.name : (propertyOf(node) ?? "");
+  const type = typeOf(context, node);
 
   return (
-    declared?.type === "Identifier" &&
-    declared.typeAnnotation !== null &&
-    declared.typeAnnotation !== undefined &&
-    someWithin(
-      declared.typeAnnotation,
-      (inner) => inner.type === "Identifier" && /Server(?:Type)?$/u.test(inner.name),
-    )
+    !importsFrom(context, SOCKET_MODULES) &&
+    (/server$/iu.test(name) ||
+      (type !== null &&
+        someWithin(
+          type,
+          (inner) => inner.type === "Identifier" && /Server(?:Type)?$/u.test(inner.name),
+        )))
   );
 }
 
@@ -268,6 +296,16 @@ export const boundedWaitsRule = defineRule({
     },
   },
   createOnce(context) {
+    const checkKeepAlive = (made: ESTree.CallExpression | ESTree.NewExpression) => {
+      if (
+        SERVER_MAKERS.has(importedFrom(context, made.callee, SERVER_MODULES)) &&
+        !made.arguments.some((passed) => setsKey(context, passed, "keepAliveTimeout")) &&
+        !setsLater(context, made, "keepAliveTimeout")
+      ) {
+        context.report({ node: made, messageId: "keepAlive" });
+      }
+    };
+
     const checkClose = (node: Node, server: Node) => {
       const name = context.sourceCode.getText(server);
 
@@ -278,9 +316,13 @@ export const boundedWaitsRule = defineRule({
 
     return {
       NewExpression(node) {
+        checkKeepAlive(node);
+
         const [file, options] = node.arguments;
+
         const maker =
-          node.callee.type === "Identifier" ? node.callee.name : propertyOf(node.callee);
+          importedFrom(context, node.callee, SQLITE_MODULES) ??
+          (node.callee.type === "Identifier" ? node.callee.name : null);
 
         if (maker !== "DatabaseSync") return;
 
@@ -289,18 +331,12 @@ export const boundedWaitsRule = defineRule({
         if (!setsKey(context, options, "timeout")) context.report({ node, messageId: "busy" });
       },
       ImportExpression(node) {
-        if (node.source.type !== "Literal" && !runsUnderDeadline(context, node)) {
+        if (!isFixedText(context, node.source) && !runsUnderDeadline(context, node)) {
           context.report({ node, messageId: "module" });
         }
       },
       CallExpression(call) {
-        if (
-          SERVER_MAKERS.has(importedFrom(context, call.callee, SERVER_MODULES)) &&
-          !call.arguments.some((passed) => setsKey(context, passed, "keepAliveTimeout")) &&
-          !setsLater(context, call, "keepAliveTimeout")
-        ) {
-          context.report({ node: call, messageId: "keepAlive" });
-        }
+        checkKeepAlive(call);
 
         const server = awaitedClose(context, call);
 

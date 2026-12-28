@@ -208,12 +208,12 @@ function usesOf(scope: Node, text: string, context: Context): Array<Node> {
   });
 }
 
-function isErrorListener(use: Node): boolean {
+function isErrorListener(context: Context, use: Node): boolean {
   const { parent } = use;
   const call = parent?.parent;
 
   if (parent?.type === "CallExpression" && parent.callee !== use) {
-    return parent.callee.type === "Identifier" && parent.callee.name === "once";
+    return importedFrom(context, parent.callee, EVENT_MODULES) === "once";
   }
 
   if (call?.type !== "CallExpression" || call.callee !== parent) return false;
@@ -223,6 +223,12 @@ function isErrorListener(use: Node): boolean {
 
 function readsPid(use: Node): boolean {
   return use.parent !== null && propertyOf(use.parent) === "pid";
+}
+
+function allowsNoPipe({ parent }: Node): boolean {
+  const next = parent?.parent;
+
+  return next?.type === "MemberExpression" && next.object === parent && next.optional;
 }
 
 function listensLate(context: Context, made: Node): boolean {
@@ -245,10 +251,10 @@ function listensLate(context: Context, made: Node): boolean {
   if (scope === null) return false;
 
   const [first] = usesOf(scope, text, context)
-    .filter((use) => use.range[0] > made.range[1] && !readsPid(use))
+    .filter((use) => use.range[0] > made.range[1] && !readsPid(use) && !allowsNoPipe(use))
     .toSorted((one, other) => one.range[0] - other.range[0]);
 
-  return first === undefined || !isErrorListener(first);
+  return first === undefined || !isErrorListener(context, first);
 }
 
 function throwsIn(node: Node): Node | null {
