@@ -42,7 +42,7 @@ export async function appliedUnderLease(
   instance: Instance,
   results: Parameters<typeof appliedResults>[1],
   now: number,
-  downloadedAt: number | null = null,
+  downloadedAt = now,
   existing: CountedRun | null = null,
   deadline = Date.now() + 20_000,
 ): Promise<Applied | (Applied & Counts)> {

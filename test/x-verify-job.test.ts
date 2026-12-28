@@ -22,7 +22,7 @@ import {
   storedForVerification,
   valueOf,
   withOneReply,
-} from "./x-verify-job-fixtures.ts";
+} from "./x-verify-stored-fixtures.ts";
 import { WITHDRAWN_DIGEST } from "./x-withdraw-fixtures.ts";
 
 const FRESH = "1000000000000000002";

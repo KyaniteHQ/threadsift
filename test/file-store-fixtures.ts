@@ -34,11 +34,7 @@ export function itemTextAt(instance: Instance, id: number, key: string): void {
 }
 
 export async function movedToFile(instance: Instance, id: number, text: string): Promise<void> {
-  const { columns } = await placePostText(
-    instance.core,
-    { itemId: id, attemptKey: postTextKey(id) },
-    text,
-  );
+  const { columns } = await placePostText(instance.core, { attemptKey: postTextKey(id) }, text, []);
   const key = columns?.postTextKey;
 
   assert.ok(columns !== null && key !== null && key !== undefined, "the text is placed in a file");

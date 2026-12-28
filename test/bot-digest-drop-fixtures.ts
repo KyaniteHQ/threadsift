@@ -16,7 +16,7 @@ import {
 import type { Instance } from "./instance.ts";
 import { insertedXItem } from "./x-intake-fixtures.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
-import { allJudged, storedForVerification, withOneReply } from "./x-verify-job-fixtures.ts";
+import { allJudged, storedForVerification, withOneReply } from "./x-verify-stored-fixtures.ts";
 
 const STATUS_ID = "1000000000000000002";
 

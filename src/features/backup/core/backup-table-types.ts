@@ -1,6 +1,7 @@
 import type { SQL } from "drizzle-orm";
 import type { z } from "zod";
 
+import type { OpenWorkField } from "../../../core/contract/open-work.ts";
 import type { Rewrite } from "./restore-rewrites.ts";
 import type { RowRule } from "./restore-rules.ts";
 
@@ -15,7 +16,7 @@ export interface BackupTable {
   readonly scope: BackupScope;
   readonly columns: ReadonlyArray<string>;
   readonly leftOut: ReadonlyArray<string>;
-  readonly optional?: ReadonlyArray<string>;
+  readonly optional?: ReadonlyArray<OpenWorkField>;
   readonly singleton?: Singleton;
   readonly mustBeEmpty?: true | SQL;
   readonly rewrites?: Readonly<Record<string, Rewrite>>;

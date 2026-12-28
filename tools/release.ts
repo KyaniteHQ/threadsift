@@ -128,7 +128,7 @@ function planRelease(input: PlanInput): ReleasePlan {
     version,
     lines: [
       `${tagOf(version)}: ${stable ? "stable release" : "release candidate"}${baseline === undefined ? "" : `, a patch of ${tagOf(baseline.version)} with no migration file changed since it`}`,
-      `  ${BOT_VERSION_FILE} and the bot skill's TAG pin stay at the bot's own number ${read(BOT_VERSION_FILE).trim()}, because an installed bot finds only bot-v tags until its update follows the Instance`,
+      `  ${BOT_VERSION_FILE} and the bot skill's TAG pin stay at the bot's own number ${read(BOT_VERSION_FILE).trim()}, because the bot is released on its own, under bot-v tags`,
     ],
     edits: [
       ...versionEdits(read, version),

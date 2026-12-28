@@ -24,7 +24,7 @@ export interface PageText extends Readonly<
 }
 
 export type Content =
-  | ({ readonly kind: "article"; readonly articleWords?: number } & PageText)
+  | ({ readonly kind: "article" } & PageText)
   | ({ readonly kind: "page" } & PageText)
   | { readonly kind: "empty-page" }
   | { readonly kind: "thread"; readonly thread: StoredThread }
@@ -36,15 +36,15 @@ export type Content =
   | { readonly kind: "link" }
   | { readonly kind: "unread" };
 
-interface Found {
+interface Found<Body extends Content = Content> {
   readonly title: string | null;
   readonly author: string | null;
   readonly community: string | null;
-  readonly content: Content | null;
+  readonly content: Body | null;
 }
 
-export type Concluded = (
-  | { readonly status: "ok"; readonly found: Found }
+export type Concluded<Body extends Content = Content> = (
+  | { readonly status: "ok"; readonly found: Found<Body> }
   | { readonly status: FetchFailure | "not-requested" }
 ) & { readonly note?: XReadNote };
 
