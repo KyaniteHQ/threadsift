@@ -58,7 +58,6 @@
     "jobs": [
       "src/core/jobs/job-close.ts",
       "src/core/jobs/job-rows.ts",
-      "src/core/jobs/job-single-call.ts",
       "src/core/jobs/job-waiting.ts",
       "src/core/jobs/job-engine.ts",
       "src/core/jobs/job-finish.ts"
@@ -122,17 +121,7 @@
     "xPosts": ["x", "digest"],
     "digestXPosts": ["x"],
     "media": ["stored-files", "x", "backup"],
-    "digests": [
-      "kernel",
-      "ai-tasks",
-      "vault-queue",
-      "log",
-      "item",
-      "related",
-      "item-note",
-      "wiki",
-      "vault"
-    ],
+    "digests": ["kernel", "vault-queue", "log", "item", "related", "item-note", "wiki", "vault"],
     "suppliedDigests": ["digest", "backup"],
     "relatedItems": ["vault-queue", "item"],
     "topics": ["kernel", "jobs", "digest-state", "vault-queue", "log", "item", "related", "vault"],
@@ -198,7 +187,6 @@
       "job-outcome.ts",
       "job-retry.ts",
       "job-rows.ts",
-      "job-single-call.ts",
       "job-spec.ts",
       "job-waiting.ts",
       "scheduled-run.ts"

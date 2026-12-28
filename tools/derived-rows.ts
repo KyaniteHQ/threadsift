@@ -396,16 +396,7 @@ type SourceOfNothing = { readonly [Table in TableName]?: ReadonlyArray<ColumnOf<
 
 export const SOURCE_OF_NOTHING: SourceOfNothing = {
   databaseIdentity: ["id", "noOlderOn"],
-  digests: [
-    "id",
-    "itemId",
-    "commentsRead",
-    "taskId",
-    "provider",
-    "model",
-    "generation",
-    "createdAt",
-  ],
+  digests: ["id", "itemId", "commentsRead", "generation", "createdAt"],
   items: [
     "id",
     "source",
@@ -452,7 +443,6 @@ export const SOURCE_OF_NOTHING: SourceOfNothing = {
     "nextAttemptAt",
     "claimExpires",
     "waitReason",
-    "singleCall",
   ],
   redditAccount: [
     "id",

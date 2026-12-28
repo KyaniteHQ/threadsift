@@ -141,27 +141,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "provider": {
-          "name": "provider",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "model": {
-          "name": "model",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "attempts": {
-          "name": "attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "deadline": {
           "name": "deadline",
           "type": "integer",
@@ -615,27 +594,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "task_id": {
-          "name": "task_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "provider": {
-          "name": "provider",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "model": {
-          "name": "model",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "generation": {
           "name": "generation",
           "type": "integer",
@@ -666,15 +624,6 @@
           "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "digests_task_id_ai_tasks_id_fk": {
-          "name": "digests_task_id_ai_tasks_id_fk",
-          "tableFrom": "digests",
-          "tableTo": "ai_tasks",
-          "columnsFrom": ["task_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
@@ -2077,13 +2026,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "single_call": {
-          "name": "single_call",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         }
       },
       "indexes": {
@@ -2168,10 +2110,6 @@
         "jobs_address_check": {
           "name": "jobs_address_check",
           "value": "(\"jobs\".\"address\" is not null) = (\"jobs\".\"kind\" in ('fetch', 'x_verify'))"
-        },
-        "jobs_single_call_check": {
-          "name": "jobs_single_call_check",
-          "value": "\"jobs\".\"single_call\" is null or (\"jobs\".\"single_call\" in ('unspent', 'spent') and \"jobs\".\"kind\" = 'related_pick')"
         }
       }
     },
@@ -4418,13 +4356,6 @@
         },
         "token_id": {
           "name": "token_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "expected_release": {
-          "name": "expected_release",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,

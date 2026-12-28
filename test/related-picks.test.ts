@@ -144,7 +144,7 @@ describe("the Related Items that the model picks", () => {
       picked = picks;
       instance.database.exec("delete from mirror_notes");
       instance.database.exec(
-        "update jobs set state = 'queued', next_attempt_at = 0, single_call = null where kind = 'related_pick' and item_id = ?",
+        "update jobs set state = 'queued', next_attempt_at = 0 where kind = 'related_pick' and item_id = ?",
         source,
       );
       instance.database.exec("delete from ai_tasks where kind = 'related_pick'");

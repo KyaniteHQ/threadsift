@@ -27,8 +27,8 @@ const LIBRARY = `
     (1, 'One', 'First.', '[]', 1, 1), (2, 'Two', 'Second.', '[]', 1, 1), (3, 'Three', 'Third.', '[]', 1, 1);
   insert into related_items (item_id, related_id, position, reason) values
     (1, 2, 0, 'r'), (2, 1, 0, 'r'), (2, 3, 1, 'r'), (3, 2, 0, 'r');
-  insert into jobs (id, kind, item_id, state, next_attempt_at, single_call) values
-    (1, 'related_pick', 1, 'queued', 1, 'unspent'), (2, 'related_pick', 2, 'queued', 1, 'unspent');
+  insert into jobs (id, kind, item_id, state, next_attempt_at) values
+    (1, 'related_pick', 1, 'queued', 1), (2, 'related_pick', 2, 'queued', 1);
   insert into topic_pages (topic_id, overview, revision, built_from, updated_at) values
     (1, 'About databases.', 1, '[{"item":1,"digest":1}]', 1);
 `;
@@ -100,16 +100,9 @@ it.each([
     assert.deepEqual(links(rows), left.toSorted());
     assert.equal(await queuedNote(db, 2), left.includes("2 to 1") ? 0 : 1);
     assert.equal(await queuedNote(db, 3), 0);
-    assert.equal(rows.rowCount("jobs", "id = 1 and state = 'done'"), 1);
-    assert.equal(rows.rowCount("jobs", "id = 2 and state = 'queued'"), 1);
+    assert.equal(rows.rowCount("jobs", "state = 'queued'"), 2);
   }, script),
 );
-
-it("leaves a pick of Related Items open that no model call belongs to", () =>
-  inLibrary(async (db, rows) => {
-    assert.ok((await commit(db, { related: relatedAfterDigest(db, SAME) })) !== null);
-    assert.equal(rows.rowCount("jobs", "id = 1 and state = 'queued'"), 1);
-  }, "update jobs set single_call = null where id = 1;"));
 
 const DIGEST = {
   title: "Uno",
@@ -236,6 +229,6 @@ it("withdraws the Digest of one Item, and its words from the texts sent for anot
         ],
       );
     },
-    `insert into ai_tasks (kind, item_id, job_id, inputs, context, input_revision, executor, attempts, deadline, state)
-      values ('related_pick', 2, 2, '${SENT}', '${SENT}', 1, 'grok-bot', 1, 9e15, 'running');`,
+    `insert into ai_tasks (kind, item_id, job_id, inputs, context, input_revision, executor, deadline, state)
+      values ('related_pick', 2, 2, '${SENT}', '${SENT}', 1, 'grok-bot', 9e15, 'running');`,
   ));

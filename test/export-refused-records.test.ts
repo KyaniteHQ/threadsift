@@ -34,7 +34,7 @@ describe("an Export names what Restore refuses", () => {
     );
   };
 
-  const oldRecords = {
+  const overLimit = {
     note: () => {
       longNote(first);
     },
@@ -92,9 +92,9 @@ describe("an Export names what Restore refuses", () => {
   });
 
   it.each(["note", "repository description", "highlight quote"] as const)(
-    "counts an old %s that is over the limit and names its Item",
+    "counts a %s that is over the limit and names its Item",
     async (name) => {
-      await oldRecords[name]();
+      await overLimit[name]();
       const { id, status } = await readyExport(instance);
 
       assert.deepEqual(

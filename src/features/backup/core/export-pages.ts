@@ -8,9 +8,8 @@ import type { OpenWorkField } from "../../../core/contract/open-work.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { items, libraryChanges, suppliedDigests } from "../../../core/schema/schema.ts";
 import { capturedAddressOf, capturedPageOf } from "../../item/core/captured-page.ts";
-import { CARRIED_TABLES } from "./backup-tables.ts";
 import { recordOf } from "./export-record-line.ts";
-import { carriedBy, columnsOf, itemIdOf, optionalOf, optionalSelect } from "./export-records.ts";
+import { columnsOf, itemIdOf, optionalOf, optionalSelect } from "./export-records.ts";
 import type { RecordRow } from "./export-records.ts";
 import { rowKeyColumns } from "./library-changes.ts";
 
@@ -78,7 +77,6 @@ interface Page {
 export interface TablePage extends Page {
   readonly rows: ReadonlyArray<RecordRow>;
   readonly openItems: number;
-  readonly carried: { readonly table: string; readonly rows: ReadonlyArray<RecordRow> } | null;
 }
 
 interface ChangedRow {
@@ -88,18 +86,6 @@ interface ChangedRow {
 
 interface ChangedPage extends Page {
   readonly rows: ReadonlyArray<ChangedRow>;
-}
-
-function carriedRows(
-  records: ReadonlyArray<{ readonly parent?: unknown }>,
-): ReadonlyArray<RecordRow> {
-  const parents = new Map<number, RecordRow>();
-  for (const record of records) {
-    const row = PageRowSchema.parse(record.parent);
-    const id = z.number().safeParse(row["id"]);
-    if (id.success) parents.set(id.data, row);
-  }
-  return [...parents.entries()].toSorted(([a], [b]) => a - b).map(([, row]) => row);
 }
 
 function measuredBytes(
@@ -143,14 +129,6 @@ function tableRows(table: string, { after, limit }: Readonly<PageRead>): SQL {
   return sql`rowid as ${sql.identifier(ROW)} from ${sql.identifier(table)}${bounds} order by rowid limit ${limit}`;
 }
 
-function inExport(table: string): SQL {
-  const carrier = CARRIED_TABLES.find((carried) => carried.table === table);
-
-  return carrier === undefined
-    ? sql``
-    : sql` and ${sql.identifier(table)}.id in (select ${sql.identifier(carrier.column)} from ${sql.identifier(carrier.parent)})`;
-}
-
 function changedRows(
   table: string,
   { after, limit }: Readonly<PageRead>,
@@ -162,22 +140,13 @@ function changedRows(
       sql`${sql.identifier(table)}.${sql.identifier(column)} = json_extract(changed.row_key, ${sql.raw(`'$[${String(at)}]'`)})`,
   );
 
-  return sql`changed.last as ${sql.identifier(ROW)}, changed.row_key as ${sql.identifier(KEY)}, ${sql.identifier(table)}.rowid is not null as ${sql.identifier(FOUND)} from ${changed} left join ${sql.identifier(table)} on ${sql.join(same, sql` and `)}${inExport(table)} order by changed.last`;
+  return sql`changed.last as ${sql.identifier(ROW)}, changed.row_key as ${sql.identifier(KEY)}, ${sql.identifier(table)}.rowid is not null as ${sql.identifier(FOUND)} from ${changed} left join ${sql.identifier(table)} on ${sql.join(same, sql` and `)} order by changed.last`;
 }
 
-interface PageExtras {
-  readonly marks: ReadonlyArray<string>;
-  readonly carried: Readonly<NonNullable<ReturnType<typeof carriedBy>>> | undefined;
-}
-
-function windowedRows(table: string, source: SQL, { marks, carried }: Readonly<PageExtras>): SQL {
+function windowedRows(table: string, source: SQL, marks: ReadonlyArray<string>): SQL {
   const columns = columnsOf(table);
   const optional = optionalOf(table);
-  const measured = measuredBytes(table, columns, optional);
-  const bytes =
-    carried === undefined
-      ? measured
-      : sql`${measured} + coalesce((select ${sizeOf(carried.columns)} from ${sql.identifier(carried.table)} where id = ${sql.identifier(table)}.${sql.identifier(carried.column)}), 0)`;
+  const bytes = measuredBytes(table, columns, optional);
 
   return sql`select ${identifiers([...columns, ...optional, ...marks])}, ${sql.identifier(OWN)}, sum(${sql.identifier(OWN)}) over (order by ${sql.identifier(ROW)}) as ${sql.identifier(RUNNING)}, count(*) over () as ${sql.identifier(COUNT)} from (select ${identifiers(columns)}, ${bytes} as ${sql.identifier(OWN)}${optionalSelect(table)}, ${source})`;
 }
@@ -187,25 +156,13 @@ function pageRead(
   table: string,
   { budget }: Readonly<Pick<PageRead, "budget">>,
   source: SQL,
-  extras: Readonly<PageExtras>,
+  marks: ReadonlyArray<string>,
 ) {
-  const { marks, carried } = extras;
-  const columns = columnsOf(table);
-  const optional = optionalOf(table);
-  const paged = sql`(${windowedRows(table, source, extras)}) as paged`;
-  const from =
-    carried === undefined
-      ? paged
-      : sql`${paged} left join ${sql.identifier(carried.table)} on ${sql.identifier(carried.table)}.id = paged.${sql.identifier(carried.column)}`;
-  const rowFields = fieldsOf("paged", [...columns, ...optional, ...marks, COUNT]);
-  const selection =
-    carried === undefined
-      ? { row: rowFields }
-      : { row: rowFields, parent: fieldsOf(carried.table, carried.columns) };
+  const fields = [...columnsOf(table), ...optionalOf(table), ...marks, COUNT];
 
   return db
-    .select(selection)
-    .from(from)
+    .select(fieldsOf("paged", fields))
+    .from(sql`(${windowedRows(table, source, marks)}) as paged`)
     .where(sql`${sql.identifier(RUNNING)} - ${sql.identifier(OWN)} < ${budget}`)
     .orderBy(sql`paged.${sql.identifier(ROW)}`);
 }
@@ -213,7 +170,7 @@ function pageRead(
 type PageRecords = Awaited<ReturnType<typeof pageRead>>;
 
 function pageOf(records: PageRecords, { after, limit }: Readonly<PageRead>) {
-  const found = records.map(({ row }) => PageRowSchema.parse(row));
+  const found = records.map((row) => PageRowSchema.parse(row));
   const last = z.number().safeParse(found.at(-1)?.[ROW]);
   const read = z.number().safeParse(found.at(-1)?.[COUNT]);
 
@@ -225,20 +182,15 @@ function pageOf(records: PageRecords, { after, limit }: Readonly<PageRead>) {
 }
 
 function tableRead(db: Database, table: string, request: Readonly<PageRead>) {
-  return pageRead(db, table, request, tableRows(table, request), {
-    marks: [ROW],
-    carried: carriedBy(table),
-  });
+  return pageRead(db, table, request, tableRows(table, request), [ROW]);
 }
 
 function tablePageOf(table: string, request: Readonly<PageRead>, records: PageRecords): TablePage {
-  const carried = carriedBy(table);
   const { found, last, done } = pageOf(records, request);
   const optional = new Set(optionalOf(table));
   const rows = found.map((row) => recordOf(cellsOf(row), optional));
 
   return {
-    carried: carried === undefined ? null : { table: carried.table, rows: carriedRows(records) },
     openItems: rows.filter((row) => OPEN_WORK_FIELD in row).length,
     rows,
     last,
@@ -279,10 +231,11 @@ export async function changedPage(
   request: Readonly<PageRead>,
   span: Readonly<ChangeSpan>,
 ): Promise<ChangedPage> {
-  const records = await pageRead(db, table, request, changedRows(table, request, span), {
-    marks: [ROW, KEY, FOUND],
-    carried: undefined,
-  });
+  const records = await pageRead(db, table, request, changedRows(table, request, span), [
+    ROW,
+    KEY,
+    FOUND,
+  ]);
   const { found, last, done } = pageOf(records, request);
   const optional = new Set(optionalOf(table));
 

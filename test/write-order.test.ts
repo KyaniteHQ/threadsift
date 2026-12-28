@@ -28,14 +28,9 @@ describe("writes of one batch that depend on the write before them", () => {
     const itemId = await namedItem(instance, POST, quoting(POST, QUOTED), true);
 
     instance.database.exec(
-      "insert into ai_tasks (kind, inputs, input_revision, executor, attempts, deadline, state, result, item_id) values ('digest', 'the post', 0, 'provider', 1, 1, 'done', 'its summary', ?)",
+      "insert into ai_tasks (kind, inputs, input_revision, executor, deadline, state, result, item_id) values ('digest', 'the post', 0, 'http', 1, 'done', 'its summary', ?)",
       itemId,
     );
-    instance.database.exec(
-      "update digests set task_id = (select max(id) from ai_tasks) where item_id = ?",
-      itemId,
-    );
-    assert.equal(instance.database.rowCount("digests", "task_id is not null"), 1);
     await appliedUnderLease(instance, [{ id: POST, action: "delete" }], Date.now());
     assert.equal(instance.database.rowCount("digests", "item_id = ?", itemId), 0);
     assert.equal(instance.database.rowCount("ai_tasks", "item_id = ?", itemId), 0);

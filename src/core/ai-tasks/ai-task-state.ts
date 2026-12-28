@@ -52,19 +52,9 @@ export const ENDED = sql`${aiTasks.state} in ('done', 'failed')`;
 
 export const ENDED_CONTEXT = sql`case when ${LISTS_ITEMS} then null when ${HOLDS_OVERVIEW} then json_set(${aiTasks.context}, '$.current', null) else ${aiTasks.context} end`;
 
-export function endedResult(result: string | typeof aiTasks.result) {
+export function endedResult(result: string) {
   return sql`case when ${inArray(aiTasks.kind, ACROSS_ITEMS)} then null else ${result} end`;
 }
-
-const LEFTOVER_INPUTS = sql`(${aiTasks.inputs} <> '' and not (${aiTasks.executor} = ${GROK_BOT_EXECUTOR} and ${UNANSWERED}))`;
-
-export const LEFTOVER_TEXT = sql`(${LEFTOVER_INPUTS} or (${ENDED} and ((${LISTS_ITEMS} and ${aiTasks.context} is not null) or ${HOLDS_OVERVIEW} or (${inArray(aiTasks.kind, ACROSS_ITEMS)} and ${aiTasks.result} is not null))))`;
-
-export const LEFTOVER_DROPPED = {
-  ...TEXT_DROPPED,
-  context: sql`case when ${ENDED} then ${ENDED_CONTEXT} else ${aiTasks.context} end`,
-  result: sql`case when ${ENDED} then ${endedResult(aiTasks.result)} else ${aiTasks.result} end`,
-};
 
 export function readsItem(itemId: number): SQL {
   return sql`(${OPEN} and case when json_valid(${aiTasks.context}) then exists (select 1 from json_tree(${aiTasks.context}) as named where named.key in ('id', 'item') and named.atom = ${itemId} and json_type(${aiTasks.context}, named.path || '.digest') is not null) else 0 end)`;

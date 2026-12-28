@@ -9,7 +9,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    - Give an agent token a stored count of the Items it added today, and let the Daily budget read it. Today a token that may also delete gets a place back for each Item it added and then deletes (`agent-token-budget.ts`). Then drop that limit from [the security model](docs/architecture/security-model.md).
    - List the file passes in the Export manifest, so Restore refuses a forged pass folder.
    - Let the `proposals_reason` CHECK measure a value past a NUL.
-   - Delete the code that serves older builds. The one-call cap of Related picks (`jobs.single_call`) can go once `select count(*) from jobs where single_call is not null and state <> 'done'` gives 0 on every Instance.
+   - Delete the code that serves older builds.
    - Let `digest_x_posts` reference `items` instead of `digests`. Today a removal of a Kept comment deletes the Digest and these rows with it, and a refresh of an Item without a Digest writes none. When X later removes a quoted post that such an Item no longer shows, a Highlight that lost its place can keep the quoted words.
    - Add a check to the gate that fails when `migrations/meta` holds more than one snapshot.
 

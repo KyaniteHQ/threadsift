@@ -14,7 +14,6 @@ import {
 } from "./restore-cell-schemas.ts";
 import { DIGEST_CELLS, SUPPLIED_DIGEST_CELLS } from "./restore-digest-cells.ts";
 import { DIGEST_X_POST_CELLS, X_AUTHOR_CELLS } from "./restore-item-cells.ts";
-import { AI_TASK_REWRITES } from "./restore-rewrites.ts";
 import {
   CATALOG_ENTRY_RULE,
   HIGHLIGHT_RULE,
@@ -113,9 +112,6 @@ export const BACKUP_TABLES = {
       "summary",
       "key_points",
       "comments_read",
-      "task_id",
-      "provider",
-      "model",
       "generation",
       "created_at",
     ],
@@ -158,36 +154,6 @@ export const BACKUP_TABLES = {
     ...ofItem("item_id", "related_id", "position", "reason"),
     cells: RELATED_CELLS,
     rule: RELATED_RULE,
-  },
-  ai_tasks: {
-    scope: { carriedBy: "digests", column: "task_id" },
-    columns: [
-      "id",
-      "kind",
-      "inputs",
-      "input_revision",
-      "executor",
-      "attempts",
-      "deadline",
-      "state",
-      "result",
-      "refusal",
-      "status",
-      "provider",
-      "model",
-      "item_id",
-    ],
-    leftOut: [
-      "callback_hash",
-      "job_id",
-      "context",
-      "sent_at",
-      "answered_at",
-      "answer_refusals",
-      "purpose",
-      "release",
-    ],
-    rewrites: AI_TASK_REWRITES,
   },
   topics: {
     scope: "whole-table",
@@ -256,12 +222,6 @@ export const BACKUP_TABLES = {
   reddit_settings: oneRow("reset", "id", "archive_fill"),
   catalog_version: oneRow("keep", "id", "version"),
 } as const satisfies Readonly<Record<string, BackupTable>>;
-
-export const CARRIED_TABLES = Object.entries(BACKUP_TABLES).flatMap(([table, spec]) =>
-  spec.scope !== "per-item" && spec.scope !== "whole-table"
-    ? [{ table, parent: spec.scope.carriedBy, column: spec.scope.column, columns: spec.columns }]
-    : [],
-);
 
 export function backupTable(name: string): BackupTable {
   const listed = Object.entries(BACKUP_TABLES).find(([table]) => table === name)?.[1];

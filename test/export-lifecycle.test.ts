@@ -116,6 +116,25 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     assert.deepEqual(attempts(), [1, 2, 3]);
   });
 
+  it("fails and gives no zip when its saved position is no part of an Export", async () => {
+    await removeShown();
+    instance.database.exec(
+      "create trigger misplaced after insert on exports begin update exports set stream = 'nowhere' where id = new.id; end",
+    );
+
+    assert.equal((await instance.send("POST", "/api/export")).status, 202);
+
+    const end = await failed();
+
+    instance.database.exec("drop trigger misplaced");
+    assert.ok(end.state === "failed", `the Export failed, not ${end.state}`);
+    assert.equal(end.failure, "gave-up");
+    assert.equal(
+      (await instance.request(`/api/export/${String(end.id)}/download`, { method: "HEAD" })).status,
+      404,
+    );
+  });
+
   it("fails rather than finish without a stored image it cannot read", async () => {
     const staged = imagesOf(firstLongText(library).id, 912, 1, 1024);
 
