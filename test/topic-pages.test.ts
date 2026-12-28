@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { afterAll, beforeAll, describe, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, it, vi, onTestFinished } from "vitest";
 
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
@@ -204,6 +204,7 @@ describe("a Topic page the owner reads", () => {
   it("keeps its Items when the Overview press and the read after it both fail", async (t) => {
     const answer = answering(t, () => Response.json(answerOf(1, "second")));
     const { shown, close } = await opened();
+    onTestFinished(close);
     const state = () => lastDrawn(shown).state;
 
     await until(() => state().status === "ready");
@@ -219,7 +220,6 @@ describe("a Topic page the owner reads", () => {
 
     assert.ok(kept.status === "ready");
     assert.deepEqual([kept.items.map(({ id }) => id), kept.next], [[1], "second"]);
-    await close();
   });
 
   it("offers the next page again when a failed read ended the first try", async (t) => {
@@ -229,6 +229,7 @@ describe("a Topic page the owner reads", () => {
         : Response.json(answerOf(2, "second")),
     );
     const { shown, close } = await opened();
+    onTestFinished(close);
     const state = () => lastDrawn(shown).state;
 
     await until(() => state().status === "ready");
@@ -262,7 +263,6 @@ describe("a Topic page the owner reads", () => {
       asked.map((path) => path.endsWith("cursor=second")),
       [true],
     );
-    await close();
   });
 
   it("adds each further page once, in order, until no page is left", async (t) => {
@@ -275,6 +275,7 @@ describe("a Topic page the owner reads", () => {
     });
 
     const { shown, close } = await opened();
+    onTestFinished(close);
     const listed = () => {
       const { state } = lastDrawn(shown);
 
@@ -289,6 +290,5 @@ describe("a Topic page the owner reads", () => {
 
     assert.deepEqual(listed(), [3, 2, 1]);
     assert.equal(lastDrawn(shown).loadMore(), false, "no page is left");
-    await close();
   });
 });

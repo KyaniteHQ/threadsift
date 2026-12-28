@@ -245,6 +245,7 @@ it("names a note file by its title in any script, cut at 80 characters and 240 b
     ["Backing up: SQLite, safely!", "backing-up-sqlite-safely"],
     ["Yedekleme ÇOK önemli", "yedekleme-çok-önemli"],
     ["バックアップの方法", "バックアップの方法"],
+    ["วิธีสำรองข้อมูล", "วิธีสำรองข้อมูล"],
     ["a".repeat(100), "a".repeat(80)],
     [`${"a".repeat(79)} b`, "a".repeat(79)],
     ["𠀋".repeat(70), "𠀋".repeat(60)],

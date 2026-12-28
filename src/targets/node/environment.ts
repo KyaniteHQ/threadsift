@@ -10,7 +10,12 @@ import type { OperatorCodeOptions } from "./operator-code.ts";
 export const REPOSITORY_ROOT = resolve(import.meta.dirname, "../../..");
 
 const ProcessSchema = z.object({
-  PORT: z.coerce.number().int().min(0).max(65_535).default(8080),
+  PORT: z
+    .string()
+    .regex(/^\d{1,5}$/u)
+    .transform(Number)
+    .pipe(z.int().max(65_535))
+    .default(8080),
   HOST: z.union([z.ipv4(), z.ipv6()]).optional(),
   DATA_DIR: z.string().default(join(REPOSITORY_ROOT, ".data")),
   PATH: z.string().default(""),

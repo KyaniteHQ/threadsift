@@ -1,6 +1,8 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
+import { z } from "zod";
 
+import { takesFirstOfList } from "../shared/first-match.ts";
 import {
   calledName,
   initOf,
@@ -13,6 +15,8 @@ import {
 } from "../shared/test-syntax.ts";
 
 type Node = ESTree.Node;
+
+const OptionsSchema = z.object({ listsOnly: z.boolean().default(false) });
 
 const BY_TEXT = new Set([
   "getByText",
@@ -181,15 +185,26 @@ export const playwrightLocatorRule = defineRule({
         "The screen reader announcement repeats a shown text a moment later, so getByText can match two elements. Use shownText (smoke/screen-checks.ts), or narrow it with .first() or .filter().",
       hiddenCopy:
         "React keeps the hidden loading copy of an element beside the shown one, so this selector can match two elements. End it in :visible, or narrow it with .first() or .filter({ visible: true }).",
+      firstOfList:
+        "A selector list matches any of its parts, and this takes the one that comes first in the page, which can be a hidden one. End every part in :visible, or add .filter({ visible: true }) before .first().",
     },
+    schema: [z.toJSONSchema(OptionsSchema, { target: "draft-4", io: "input" })],
   },
   createOnce(context) {
+    let listsOnly = false;
+
     return {
+      before() {
+        ({ listsOnly } = OptionsSchema.parse(context.options[0] ?? {}));
+      },
       CallExpression(node) {
         const name = methodOf(node);
         const receiver = receiverOf(node);
 
         if (name === null) return;
+
+        if (takesFirstOfList(context, node)) context.report({ node, messageId: "firstOfList" });
+        if (listsOnly) return;
 
         if (
           (name === "getByRole" || BY_TEXT.has(name)) &&

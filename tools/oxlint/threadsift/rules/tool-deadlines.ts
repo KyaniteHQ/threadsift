@@ -19,6 +19,7 @@ import {
   valueIn,
 } from "../shared/tool-calls.ts";
 import { endingOf, opensPage } from "../shared/tool-pages.ts";
+import { unretried } from "../shared/tool-retries.ts";
 import { endsByClock, isBounded, pausesIn } from "../shared/tool-waits.ts";
 import { calledMethod, enclosing, FUNCTIONS, someWithin } from "../shared/tree.ts";
 
@@ -230,11 +231,22 @@ export const toolDeadlinesRule = defineRule({
       late: "This opens before its deadline starts, so an opening that never finishes holds the tool. Open it inside byDeadline (tools/sample-instance/rig.ts), and end what runs in it from a timer as well.",
       endless:
         "Nothing ends this wait when what it waits for never comes. Compare Date.now() with a deadline and throw after it.",
+      unretried:
+        "This retry looks only at the answer, so a request that rejects (refused, reset or timed out) ends the tool on its first try. Catch the rejection here and try again until the deadline.",
     },
   },
   createOnce(context) {
+    const checkRetry = (scope: Node): void => {
+      for (const node of unretried(context, scope)) {
+        context.report({ node, messageId: "unretried" });
+      }
+    };
     const checkLoop = (loop: Loop): void => {
-      if (!pausesIn(context, loop.body) || endsByClock(context, loop)) return;
+      if (!pausesIn(context, loop.body)) return;
+
+      checkRetry(loop);
+
+      if (endsByClock(context, loop)) return;
       if (!isBounded(context, loop)) context.report({ node: loop, messageId: "endless" });
     };
 
@@ -256,7 +268,11 @@ export const toolDeadlinesRule = defineRule({
 
         const scope = isRecursion(context, call);
 
-        if (scope === null || !pausesIn(context, scope) || endsByClock(context, scope)) return;
+        if (scope === null || !pausesIn(context, scope)) return;
+
+        checkRetry(scope);
+
+        if (endsByClock(context, scope)) return;
 
         if (!isBounded(context, scope)) context.report({ node: call, messageId: "endless" });
       },

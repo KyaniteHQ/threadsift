@@ -126,7 +126,14 @@ const CASES: ReadonlyArray<Case> = [
   {
     name: "marks a missing photo",
     change: (db) => files(db, 1, "items/1/a.png"),
-    touched: [],
+    touched: [
+      REVISED,
+      "media.content_type",
+      "media.file_key",
+      "media.outcome",
+      "media.reason",
+      "media.size",
+    ],
   },
   {
     name: "fetches an Item again",

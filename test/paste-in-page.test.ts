@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { describe, it, vi } from "vitest";
+import { describe, it, vi, onTestFinished } from "vitest";
 
 import { FETCH_DEADLINE_MS, HOP_DEADLINE_MS } from "../src/core/contract/request-waits.ts";
 import { READ_DEADLINE_MS } from "../web/src/base/calls.ts";
@@ -36,12 +36,12 @@ describe("a link pasted in the web app", () => {
     answering(t, () => Response.json({ item: itemOf(9, 900), url: "/item/9" }, { status: 201 }));
 
     const { form, close } = await drawnHook(page, () => useSave(reads, () => {}));
+    onTestFinished(close);
     const saved = await form()({ kind: "paste", url: "https://example.com/slow" });
 
     assert.equal(saved.kind, "item");
     assert.deepEqual(timeout.mock.calls, [[FETCH_DEADLINE_MS + READ_DEADLINE_MS]]);
     assert.equal(reload.mock.calls.length, 1);
-    await close();
   });
 
   it("goes into an Import batch with only as many short links as two slow requests for each allow", () => {

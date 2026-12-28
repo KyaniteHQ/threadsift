@@ -17,7 +17,7 @@ import {
 
 const ASKS = /\[open\]|:modal/u;
 const SHORTCUT =
-  /^(?:[a-z\d/?.,[\]]|Key[A-Z]|Digit\d|Slash|Arrow(?:Up|Down|Left|Right)|Page(?:Up|Down)|Home|End)$/iu;
+  /^(?:[a-z\d/?.,[\]]|key[a-z]|digit\d|slash|arrow(?:up|down|left|right)|page(?:up|down)|home|end)$/u;
 const WHOLE_PAGE = /^(?:|document|document\.(?:body|documentElement)|body)$/u;
 
 function isKey(context: Context, given: Node): boolean {
@@ -33,7 +33,7 @@ function isKey(context: Context, given: Node): boolean {
 function isShortcut(context: Context, node: Node | null): boolean {
   const literal = literalOf(context, node);
 
-  return typeof literal === "string" && SHORTCUT.test(literal);
+  return typeof literal === "string" && SHORTCUT.test(literal.toLowerCase());
 }
 
 function takesShortcut(context: Context, node: Node): boolean {

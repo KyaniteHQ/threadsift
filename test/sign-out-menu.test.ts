@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { describe, it, vi } from "vitest";
+import { describe, it, vi, onTestFinished } from "vitest";
 
 import { useSignOut } from "../web/src/frame/use-sign-out.ts";
 import { answering, drawnHook } from "./hook-page.ts";
@@ -19,6 +19,7 @@ describe("the Sign out entry of the menu", () => {
     const { form, close } = await drawnHook(page, () =>
       useSignOut({ running: false, start: () => ({ finish, fail }) }),
     );
+    onTestFinished(close);
 
     form().send(0);
     await until(() => fail.mock.calls.length === 1);
@@ -26,6 +27,5 @@ describe("the Sign out entry of the menu", () => {
     answerWith(() => new Response(null, NO_CONTENT));
     form().send(0);
     await until(() => finish.mock.calls.length === 1);
-    await close();
   });
 });

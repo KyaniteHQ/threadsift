@@ -109,17 +109,16 @@ function rangeBefore(
 }
 
 function placesOf(ranges: ReadonlyArray<SourceRange | null>): ReadonlyArray<string | null> {
-  const seen = new Map<string, number>();
+  const seen = new Map<number, number>();
 
   return ranges.map((range) => {
     if (range === null) return null;
 
-    const node = `${String(range.start)}-${String(range.end)}`;
-    const index = seen.get(node) ?? 0;
+    const index = seen.get(range.start) ?? 0;
 
-    seen.set(node, index + 1);
+    seen.set(range.start, index + 1);
 
-    return `${node}:${String(index)}`;
+    return `${String(range.start)}:${String(index)}`;
   });
 }
 

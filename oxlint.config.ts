@@ -17,7 +17,9 @@ const NODE_GLOBALS = ["process", "Buffer", "global", "__dirname", "__filename", 
   }),
 );
 
-const CANNOT_THROW = { "src/core/kernel/failure-log.ts": ["bestEffort", "readOrAssume"] };
+const CANNOT_THROW = {
+  "src/core/kernel/failure-log.ts": ["bestEffort", "logFailure", "readOrAssume", "reportFailure"],
+};
 const SERVER_MODULES = ["^(drizzle-orm|hono)(/|$)", "^@hono/", "^node:", "^cloudflare:"];
 const HONO_PATTERN = {
   regex: "^(hono(/|$)|@hono/)",
@@ -65,16 +67,42 @@ const VAULT_QUEUE_PATTERN = {
     "A writer declares which Vault notes its change makes stale in STALE (src/core/vault-queue/vault-stale.ts); only the vault modules import vault-queue.ts (docs/architecture/vault-mirror.md, Queue).",
 };
 
+const LIST_MODULE = "src/core/kernel/sql-expressions.ts";
+const LIST_NAMES = ["inArray", "notInArray"];
+const OPERATOR_FACTORY = "getOperators";
+const LIST_SOURCES = [
+  { name: "drizzle-orm", importNames: [...LIST_NAMES, OPERATOR_FACTORY] },
+  { name: "drizzle-orm/relations", importNames: [OPERATOR_FACTORY] },
+  ...[
+    "sql",
+    "sql/expressions",
+    "sql/expressions/conditions",
+    "sqlite-core/expressions",
+    "pg-core/expressions",
+    "mysql-core/expressions",
+    "singlestore-core/expressions",
+    "gel-core/expressions",
+  ].map((path) => ({ name: `drizzle-orm/${path}`, importNames: LIST_NAMES })),
+];
+const LIST_OPERATORS = LIST_SOURCES.map(({ name, importNames }) => ({
+  name,
+  importNames,
+  message: `Import inArray and notInArray from ${LIST_MODULE}, not from drizzle-orm, and not through its getOperators. drizzle binds one parameter for each value of a list, D1 takes 100, and only the type there refuses a list of any length.`,
+}));
+
 interface ImportPattern {
   readonly regex: string;
   readonly message: string;
 }
 
-function restrictImports(patterns: ReadonlyArray<ImportPattern>): DummyRuleMap {
+function restrictImports(
+  patterns: ReadonlyArray<ImportPattern>,
+  paths: typeof LIST_OPERATORS = LIST_OPERATORS,
+): DummyRuleMap {
   const options = { patterns: patterns.map((pattern) => ({ ...pattern })) };
 
   return {
-    "eslint/no-restricted-imports": ["error", options],
+    "eslint/no-restricted-imports": ["error", { ...options, paths }],
     "threadsift/no-restricted-import-types": ["error", options],
   };
 }
@@ -94,6 +122,12 @@ const REACT_TRANSITIONS =
   "React decides when a state change reaches the page, so a view transition started by hand can show the old screen. Use ViewTransition from react.";
 
 const STORAGE_DOORS = ["web/src/base/storage-change.ts", "web/src/data/entered-library.ts"];
+
+const SKIPS = ["skip", "skipIf", "runIf", "todo", "fixme"].map((property) => ({
+  property,
+  message:
+    "A skipped test proves nothing and the run still passes. Assert what the test needs from the machine, so that it fails where it cannot run.",
+}));
 
 const SILENT_SELECT = {
   property: "selectOption",
@@ -136,6 +170,7 @@ export default defineConfig({
     ...PRESET_RULES,
     "threadsift/no-comments": "error",
     "threadsift/layer-imports": "error",
+    "threadsift/regex-letters": "error",
     "threadsift/no-overlapping-interval": "error",
     "threadsift/no-await-before-rethrow": [
       "error",
@@ -271,6 +306,7 @@ export default defineConfig({
         "threadsift/abort-checked": "error",
         "threadsift/bound-encryption": "error",
         "threadsift/bounded-waits": "error",
+        "threadsift/caught-error-read": "error",
         "threadsift/loop-over-pages": "error",
         "threadsift/safe-listeners": "error",
         "threadsift/whole-stream": "error",
@@ -282,11 +318,14 @@ export default defineConfig({
         "threadsift/answer-headers": "error",
         "threadsift/scan-in-loop": "error",
         "threadsift/cache-headers": "error",
-        "threadsift/caught-error-read": "error",
         "threadsift/stoppable-waits": "error",
         "threadsift/kept-promise": "error",
         "threadsift/outside-text": "error",
       },
+    },
+    {
+      files: ["extension/**"],
+      rules: { "threadsift/caught-error-read": "error" },
     },
     {
       files: ["test/**", "test-worker/**", "smoke/**"],
@@ -304,6 +343,16 @@ export default defineConfig({
         "threadsift/test-clock": "error",
         "threadsift/test-proof": "error",
         "threadsift/test-wait": "error",
+        "eslint/no-restricted-properties": [
+          "error",
+          ...SKIPS,
+          {
+            object: "process",
+            property: "platform",
+            message:
+              "A test that runs another way on another system proves less there. Assert what it needs from the machine, so that it fails where it cannot run.",
+          },
+        ],
       },
     },
     {
@@ -315,8 +364,16 @@ export default defineConfig({
       },
     },
     {
+      files: ["tools/**"],
+      rules: { "threadsift/playwright-locator": ["error", { listsOnly: true }] },
+    },
+    {
       files: ["test/**", "test-worker/**", "smoke/**", "tools/**"],
       rules: { "eslint/no-await-in-loop": "off" },
+    },
+    {
+      files: ["src/**", "web/src/**", "extension/**", "tools/**", "smoke/**"],
+      rules: { "threadsift/canonical-number": "error" },
     },
     {
       files: ["tools/**"],
@@ -350,6 +407,7 @@ export default defineConfig({
     {
       files: ["src/**"],
       rules: {
+        "threadsift/listed-file-deletes": "error",
         "threadsift/elapsed-clock": "error",
         "threadsift/no-module-state": "error",
         "threadsift/one-sided-age": "error",
@@ -359,16 +417,26 @@ export default defineConfig({
         "threadsift/rounded-sql-cast": "error",
         "threadsift/service-limit": ["error", { services: [...SOURCES], platforms: PLATFORMS }],
         "threadsift/state-owner": "error",
+        "threadsift/stop-is-final": "error",
       },
+    },
+    {
+      files: ["src/**", "tools/**", "smoke/**"],
+      rules: { "threadsift/finish-reason": "error" },
     },
     {
       files: ["src/**", "tools/**"],
       rules: {
         "threadsift/no-await-before-rethrow": [
           "error",
-          { cannotThrow: CANNOT_THROW, finalizers: true },
+          { cannotThrow: CANNOT_THROW, finalizers: true, helpers: true },
         ],
       },
+    },
+    {
+      files: ["src/targets/**"],
+      excludeFiles: ["src/targets/node/index.ts"],
+      rules: { "node/no-process-env": "error" },
     },
     {
       files: [WORKER_ENTRY],
@@ -393,6 +461,10 @@ export default defineConfig({
     {
       files: ["extension/entrypoints/**"],
       rules: { "threadsift/page-state-answers": "error" },
+    },
+    {
+      files: ["src/**"],
+      rules: restrictImports([]),
     },
     {
       files: ["src/core/**", "src/features/**", "src/http/**"],
@@ -459,6 +531,13 @@ export default defineConfig({
           message: "web/ runs in the browser, so it imports no runtime module.",
         },
       ]),
+    },
+    {
+      files: [LIST_MODULE],
+      rules: restrictImports(
+        [...PORT_PATTERNS, HONO_PATTERN, DATABASE_DRIVER_PATTERN, VAULT_QUEUE_PATTERN],
+        [],
+      ),
     },
   ],
   ignorePatterns: [...cloudflare.ignorePatterns, ".claude/**", ".agents/skills/impeccable/**"],

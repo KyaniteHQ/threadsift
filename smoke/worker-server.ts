@@ -5,7 +5,9 @@ import { preview } from "vite";
 import { z } from "zod";
 
 const { values } = parseArgs({ options: { port: { type: "string" }, state: { type: "string" } } });
-const { port, state } = z.object({ port: z.coerce.number(), state: z.string() }).parse(values);
+const { port, state } = z
+  .object({ port: z.string().regex(/^\d+$/u).transform(Number), state: z.string() })
+  .parse(values);
 
 await preview({
   configFile: false,

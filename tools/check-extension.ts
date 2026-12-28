@@ -14,7 +14,7 @@ const PAGES = `${EXTENSION}/entrypoints/**/*.html`;
 const TEXTS = `${EXTENSION}/lib/text.ts`;
 const SPOKEN = /\b(?:aria-label|aria-description|title|alt|placeholder)="(?<text>[^"]*)"/gu;
 const DESCRIBES = /\b(?:name|property)="[^"]*(?:description|title|application-name)"/u;
-const PHRASE = /\p{L}{2,}[,.]? \p{L}+/u;
+const PHRASE = /[\p{L}\p{M}]{2,}[,.]? \p{L}/u;
 const CONSENT_FROM = { gecko: 140, gecko_android: 142 } as const;
 
 const REASONS: Readonly<Record<Browser, string>> = {

@@ -5,8 +5,17 @@ import { existsSync, readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
 import { TaskReadSchema } from "../src/features/ai/core/ai-task-read.ts";
+import {
+  FIRST,
+  LATER,
+  argumentsOf,
+  filesUnder,
+  routesIn,
+  scriptOf,
+} from "./bot-script-commands.ts";
 import { ScriptWorld } from "./bot-script-world.ts";
 import { picksFor } from "./bot-task-fixtures.ts";
+import { everyOrder } from "./bot-task-orders.ts";
 import { taskRow } from "./bot-task-rows.ts";
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -79,6 +88,58 @@ describe("the script opens, answers and reports a task and prints one word for e
       await run(["task-answer", id, await world.folder.made("answer", answers)]),
       "bad-input",
     );
+  });
+
+  it("keeps its promises in every order of the task commands", async () => {
+    await everyOrder(world, routesIn(scriptOf(world.folder)));
+  });
+
+  const writtenBy = async (name: string, names: typeof FIRST) => {
+    const args = argumentsOf(world.folder, name, world.address, names);
+    const before = new Set(filesUnder(world.folder, "tmp"));
+
+    assert.equal(await run(args), READS[name]?.says, `${name} did not succeed`);
+
+    return filesUnder(world.folder, "tmp").filter((file) => !before.has(file));
+  };
+
+  const READS: Readonly<Record<string, { readonly says: string; readonly writes: RegExp | null }>> =
+    {
+      "bookmarks-cursor": { says: "ok", writes: /^\.bookmarks-[0-9a-f]+ /u },
+      check: { says: "ok", writes: null },
+      search: { says: "none", writes: /^search-[0-9a-f]+\.json /u },
+      topics: { says: "ok", writes: /^topics-[0-9a-f]+\.json /u },
+    };
+
+  it("keeps what one run of a read wrote when the same command runs again", async () => {
+    const reads = routesIn(scriptOf(world.folder)).flatMap(({ name, method, credential }) =>
+      method === "GET" && credential === "agent" ? [name] : [],
+    );
+
+    for (const name of reads) {
+      const expected = READS[name];
+      assert.ok(expected, `say in READS which file the read ${name} writes`);
+      const { writes } = expected;
+      const first = await writtenBy(name, FIRST);
+      const later = await writtenBy(name, LATER);
+      const now = new Set(filesUnder(world.folder, "tmp"));
+
+      for (const written of [first, later]) {
+        const made = writes === null ? written : written.filter((file) => writes.test(file));
+
+        assert.equal(
+          made.length,
+          writes === null ? 0 : 1,
+          `${name} wrote ${written.map((file) => file.split(" ")[0]).join(", ")}`,
+        );
+      }
+
+      assert.deepEqual(
+        first.filter((file) => !now.has(file)),
+        [],
+        `a second ${name} replaced a file`,
+      );
+    }
   });
 
   it("answers an X link task with an answer written in parts that are split inside an escape sequence and inside a multi-byte character", async () => {

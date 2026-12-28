@@ -35,13 +35,18 @@ const TWO_DIGIT_YEAR_WINDOW = 50;
 
 const CENTURY = 100;
 
+const DigitsSchema = z
+  .string()
+  .regex(/^ ?\d+$/u)
+  .transform(Number);
+
 const DateFieldsSchema = z.object({
-  day: z.coerce.number().int().min(1).max(31),
+  day: DigitsSchema.pipe(z.int().min(1).max(31)),
   month: z.enum(MONTHS).transform((name) => MONTHS.indexOf(name)),
   year: z.string(),
-  hour: z.coerce.number().int().max(23),
-  minute: z.coerce.number().int().max(59),
-  second: z.coerce.number().int().max(60),
+  hour: DigitsSchema.pipe(z.int().max(23)),
+  minute: DigitsSchema.pipe(z.int().max(59)),
+  second: DigitsSchema.pipe(z.int().max(60)),
 });
 
 function twoDigitYearOf(digits: string, instantIn: (year: number) => number, now: number): number {

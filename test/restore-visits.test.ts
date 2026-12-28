@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { afterEach, beforeAll, beforeEach, describe, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, it, onTestFinished } from "vitest";
 import type { TestContext } from "vitest";
 
 import { DatabaseContext } from "../web/src/data/database-context.ts";
@@ -68,6 +68,7 @@ describe("the Restore that Settings shows", () => {
       page,
       createElement(DatabaseContext, { value: database }, createElement(Probe)),
     );
+    onTestFinished(close);
     const flow = () => {
       assert.ok(latest !== null);
 
@@ -106,7 +107,6 @@ describe("the Restore that Settings shows", () => {
     held.resolve();
     await shownDone(second.flow);
     assert.deepEqual([second.flow().acting, second.flow().result], [null, null]);
-    await second.close();
   });
 
   it("follows a Restore whose start and next status got no answer", async (t: TestContext) => {
@@ -123,12 +123,12 @@ describe("the Restore that Settings shows", () => {
     });
 
     const { flow, close } = await settings();
+    onTestFinished(close);
 
     flow().choose(zip);
     await until(() => flow().result !== null);
     await settledRestore(instance, ["done"]);
     assert.equal((await restoreStatus(instance)).state, "done");
     await shownDone(flow);
-    await close();
   });
 });
