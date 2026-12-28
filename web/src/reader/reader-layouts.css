@@ -335,6 +335,7 @@
     max-height: var(--rd-toc-h);
   }
   .rd-contents:not([data-column]) ul {
+    max-height: calc(var(--rd-toc-h) + var(--s1));
     display: flex;
     flex-wrap: wrap;
     column-gap: var(--s4-5);

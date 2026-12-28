@@ -35,7 +35,7 @@
 .field input { --field-bleed: calc(var(--hw) * -1); flex: 1; align-self: stretch; min-width: 0; margin: var(--field-bleed) 0; padding: 0; border: 0; background: transparent; color: var(--text); font-size: var(--t-body); outline: none; }
 .field input::placeholder { color: var(--muted); opacity: 1; }
 .app .field input:focus-visible { outline: none; }
-.app[data-bp~="phone"] .field input, .app[data-bp~="phone"] .st-sel { font-size: max(var(--t-floor), var(--t-body)); }
+.app[data-bp~="phone"] .field input, .app[data-bp~="phone"] .st-sel, .app[data-bp~="phone"] .sel-box select { font-size: max(var(--t-floor), var(--t-body)); }
 .fld { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--s2); row-gap: var(--s1); min-width: 0; }
 .fld > * { grid-column: 1 / -1; }
 .fld > .field { grid-column: 1; color: var(--text); }
@@ -52,7 +52,7 @@
 .tag-dot { flex: none; margin-block-start: calc((1lh - var(--mark)) / 2); width: var(--mark); height: var(--mark); background: var(--tag); }
 
 .pop-anchor { position: relative; display: flex; }
-.look-btn { width: var(--ctl-h); padding: 0; }
+.look-btn { padding: 0; }
 @supports (text-box: trim-both cap alphabetic) { .look-mark, .st-letter { text-box: trim-both cap alphabetic; } }
 .look-mark { font-family: var(--f-brand); font-size: calc(var(--t-meta) * 1.15); font-weight: var(--brand-w); letter-spacing: var(--brand-ls); line-height: var(--lh-display); }
 .look-btn[aria-expanded="true"] { background: var(--surface-2); }
