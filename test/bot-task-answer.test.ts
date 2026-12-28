@@ -2,46 +2,53 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
-import { reclaimedJob, pickedFor } from "./bot-task-fixtures.ts";
-import { applied, step } from "./bot-task-lifecycle.ts";
-import {
-  ANSWERED_PICK,
-  RETAGGED_PICK,
-  jobRow,
-  picksAnsweredBeforeDigestColumns,
-  taskRow,
-} from "./bot-task-rows.ts";
-import { Instance } from "./instance.ts";
+import { answerOf, botInstance, pickedFor, picksFor, relatedLibrary } from "./bot-task-fixtures.ts";
+import type { BotLibrary } from "./bot-task-fixtures.ts";
+import { answered } from "./bot-task-http.ts";
+import { applied, sentRelatedTask, step } from "./bot-task-lifecycle.ts";
+import { jobRow, taskRow } from "./bot-task-rows.ts";
+import type { Instance } from "./instance.ts";
 
-describe("the update that stores a Digest in columns keeps a Related pick that the Grok Bot answered before it", () => {
+describe("a Related pick that the Grok Bot answered", () => {
   let instance: Instance;
+  let library: BotLibrary;
 
   beforeAll(async () => {
-    instance = await Instance.start({ snapshot: picksAnsweredBeforeDigestColumns() });
-    await instance.setUp();
+    instance = await botInstance();
+    library = await relatedLibrary(instance);
   });
 
   afterAll(() => instance.close());
 
-  const settled = async ({ job }: Readonly<typeof ANSWERED_PICK>) => {
-    const claimed = await reclaimedJob(instance, { id: job });
+  const answeredPick = async () => {
+    const task = await sentRelatedTask(instance, library.source);
+    const response = await answered(instance, task, answerOf(picksFor(library.candidates[0])));
 
-    assert.ok(claimed.kind === "related_pick");
-    await applied(instance, claimed, await step(instance, claimed));
+    assert.equal(response.status, 204, response.text);
+
+    return task;
   };
 
-  it("applies the saved answer, and not the answer to a pick whose source was sent with other Tags than it has", async () => {
-    await settled(ANSWERED_PICK);
-    await settled(RETAGGED_PICK);
+  it("is not applied when its source got another Tag after it was sent, and is applied when its Items stayed as they were sent", async () => {
+    const retagged = await answeredPick();
 
-    assert.deepEqual(pickedFor(instance, ANSWERED_PICK.library), [
-      ANSWERED_PICK.library.candidates[0],
-    ]);
-    assert.deepEqual(pickedFor(instance, RETAGGED_PICK.library), []);
-    assert.equal(jobRow(instance, ANSWERED_PICK.job).state, "done");
+    instance.database.script(`
+      insert into tags (id, key, name) values (900, 'decoder', 'decoder');
+      insert into item_tags (item_id, tag_id) values (${String(library.source)}, 900);`);
+    await applied(instance, retagged.job, await step(instance, retagged.job));
+
+    assert.deepEqual(pickedFor(instance, library), []);
     assert.deepEqual(
-      [ANSWERED_PICK, RETAGGED_PICK].map(({ task }) => taskRow(instance, task).state),
-      ["done", "failed"],
+      [taskRow(instance, retagged.id).state, taskRow(instance, retagged.id).refusal],
+      ["failed", "stale"],
     );
+
+    const unchanged = await answeredPick();
+
+    await applied(instance, unchanged.job, await step(instance, unchanged.job));
+
+    assert.deepEqual(pickedFor(instance, library), [library.candidates[0]]);
+    assert.equal(taskRow(instance, unchanged.id).state, "done");
+    assert.equal(jobRow(instance, unchanged.job.id).state, "done");
   });
 });
