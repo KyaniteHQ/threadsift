@@ -8,6 +8,8 @@ const CHOSEN =
 const TYPED = `:is(${FIELDS}):not(select, [readonly], [type='file'])`;
 const SECTION = "section, form, fieldset, [role='dialog'], nav, header, aside, main";
 const HEADING = "h1, h2, h3, legend";
+const OPENED = "header :is(h1, h2)[tabindex]";
+const IN_OPENED = "opened";
 const NAMED = "button, a[href], [role='button'], summary";
 const ROWS = "li, article, tr";
 const GROUPS =
@@ -50,8 +52,10 @@ const headingOf = (element: Element) => {
   const section = headedSection(element);
   const heading = section === null ? undefined : headingFor(section, element);
 
-  return heading === undefined || heading.tagName === "H1"
-    ? ""
+  if (heading === undefined || heading.tagName === "H1") return "";
+
+  return heading.closest(OPENED) === heading
+    ? IN_OPENED
     : digitsAway(heading.textContent.trim().slice(0, 40));
 };
 
@@ -105,6 +109,26 @@ const usable = () => enabled().filter((element) => !element.matches(CHOSEN));
 
 export const shapes = (): Array<string> => enabled().map((element) => shapeOf(element));
 
+const nextTask = () =>
+  new Promise<void>((done) => {
+    const { port1, port2 } = new MessageChannel();
+
+    port1.addEventListener("message", () => {
+      port1.close();
+      done();
+    });
+    port1.start();
+    port2.postMessage(null);
+  });
+
+export async function idle(): Promise<void> {
+  await window.actIdle();
+  await nextTask();
+  await nextTask();
+
+  if (window.actPending() > 0) await idle();
+}
+
 export const isHeld = (): boolean =>
   pressed !== null &&
   pressed.isConnected &&
@@ -132,6 +156,7 @@ export interface Pressable {
   readonly blocked: boolean;
   readonly opens: boolean;
   readonly submits: boolean;
+  readonly perScreen: boolean;
   readonly chosen: boolean;
   readonly shape: string;
   readonly group: string;
@@ -145,6 +170,7 @@ export const pressables = (): Array<Pressable> =>
     blocked: element.closest("[aria-disabled='true']") !== null,
     opens: element.matches(OPENERS_OWN),
     submits: element instanceof HTMLButtonElement,
+    perScreen: element.matches(OPENERS_OWN) && headingOf(element) === IN_OPENED,
     chosen: isOneOfSeveral(element),
     shape: shapeOf(element),
     group: element.matches(TOGGLES) ? `choice in "${headingOf(element)}"` : kindOf(element),
@@ -723,7 +749,7 @@ export function emptyGroups(): Looked {
 export const hasMain = (): boolean => document.querySelector("main") !== null;
 
 const openedHeadings = () =>
-  [...app().querySelectorAll("header :is(h1, h2)[tabindex]")].filter(
+  [...app().querySelectorAll(OPENED)].filter(
     (heading) =>
       isDrawn(heading) &&
       heading.closest("header")?.parentElement?.closest("main, section, article") !== null,
@@ -860,6 +886,7 @@ export const searches = (): number => {
 
 const actCheck = {
   calm,
+  idle,
   emptyGroups,
   fieldStates,
   fillBeside,

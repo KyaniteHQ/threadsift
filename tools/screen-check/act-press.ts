@@ -18,6 +18,7 @@ const SIGNS_OUT = "/api/logout";
 const SETS_A_VALUE = new Set(["PATCH"]);
 const DEEPEST = 4;
 const ANNOUNCED_MS = 700;
+const REVEALED_MS = 500;
 const HURRIES = [5000, 5000, 5000, 5000, 5000];
 const KEPT_AND_SENT_AGAIN = "PATCH /api/settings/look";
 
@@ -82,6 +83,8 @@ async function press(pressing: Pressing, key: string, times: 1 | 2): Promise<boo
   );
 
   if (isThere) {
+    await rest(stage);
+    await stage.visit.page.clock.runFor(REVEALED_MS);
     await rest(stage);
     await hurry(stage);
   }
@@ -234,9 +237,13 @@ async function pressAs(
 
 const stateOf = ({ blocked, kind }: Pressable) => (blocked ? `${kind} blocked` : kind);
 
-const claim = (claimed: Set<string>, controls: ReadonlyArray<Pressable>, opener = "") =>
+const claim = (
+  claimed: Set<string>,
+  controls: ReadonlyArray<Pressable>,
+  { opener = "", screen = "" } = {},
+) =>
   controls.filter((control) => {
-    const state = stateOf(control);
+    const state = control.perScreen ? `${screen} ${stateOf(control)}` : stateOf(control);
     const at = opener === "" ? state : `${opener} > ${state}`;
     const isNew = !claimed.has(state) && !claimed.has(at);
 
@@ -385,7 +392,7 @@ async function tryOut(
 
   const opener = chain.map(({ group }) => group).join(" then ");
 
-  await sequence(claim(pressing.claimed, once.revealed, opener), (next) =>
+  await sequence(claim(pressing.claimed, once.revealed, { opener }), (next) =>
     tryOut(pressing, taken, next),
   );
 }
@@ -415,9 +422,33 @@ async function typeEverywhere(
   }
 }
 
+export interface Share {
+  readonly at: number;
+  readonly of: number;
+}
+
+const WHOLE: Share = { at: 0, of: 1 };
+
+function sharedOut<Job extends { readonly screen: WalkScreen }>(
+  jobs: ReadonlyArray<Job>,
+  first: WalkScreen | undefined,
+  { at, of }: Share,
+): ReadonlyArray<Job> {
+  const loads = Array.from({ length: of }, () => 0);
+
+  return jobs.filter(({ screen }) => {
+    const taker = screen === first ? 0 : loads.indexOf(Math.min(...loads));
+
+    loads[taker] = (loads[taker] ?? 0) + 1;
+
+    return taker === at;
+  });
+}
+
 export async function pressFaults(
   crew: Crew,
   screens: ReadonlyArray<WalkScreen>,
+  share: Share = WHOLE,
 ): Promise<{
   findings: ReadonlyArray<Finding>;
   signOuts: ReadonlyArray<SignOut>;
@@ -437,42 +468,64 @@ export async function pressFaults(
   const surveyed: Array<ReadonlyArray<Pressable>> = [];
   const passages = new Set<string>();
   const held = new Map<string, Entry>();
-  const missed = await Promise.all(
-    screens.map((screen, index) =>
-      onScreen(crew, screen, async (stage) => {
-        await open(stage);
-        surveyed[index] = await stage.visit.page.evaluate(() => window.actCheck.pressables());
-        await typeEverywhere(stage, passages, held);
+  const onEveryScreen = (work: (stage: Stage, index: number) => Promise<void>) =>
+    Promise.all(
+      screens.map((screen, index) =>
+        onScreen(crew, screen, async (stage) => {
+          await open(stage);
+          await work(stage, index);
 
-        return [];
-      }),
-    ),
-  );
+          return [];
+        }),
+      ),
+    );
+  const missed = await onEveryScreen(async (stage, index) => {
+    surveyed[index] = await stage.visit.page.evaluate(() => window.actCheck.pressables());
+    if (share.at === 0) await typeEverywhere(stage, passages, held);
+  });
   const jobs = screens.flatMap((screen, index) =>
-    claim(claimed, surveyed[index] ?? []).map((control) => ({ screen, control })),
+    claim(claimed, surveyed[index] ?? [], { screen: screen.name }).map((control) => ({
+      screen,
+      control,
+    })),
   );
+  const pressJob = ({ control, screen }: (typeof jobs)[number]) =>
+    onScreen(crew, screen, async (stage) => {
+      const pressing: Pressing = {
+        crew,
+        screen,
+        stage,
+        found: [],
+        claimed,
+        tally,
+        signOuts,
+        isDirty: false,
+      };
+
+      await stage.visit.page.clock.install();
+      await open(stage);
+      await tryOut(pressing, [], control);
+
+      return pressing.found;
+    });
+  const inOrder = new Map<string, Promise<ReadonlyArray<Finding>>>();
   const found = await Promise.all(
-    jobs.map(({ control, screen }) =>
-      onScreen(crew, screen, async (stage) => {
-        const pressing: Pressing = {
-          crew,
-          screen,
-          stage,
-          found: [],
-          claimed,
-          tally,
-          signOuts,
-          isDirty: false,
-        };
+    sharedOut(jobs, screens[0], share).map((job) => {
+      const { kind, perScreen } = job.control;
 
-        await stage.visit.page.clock.install();
-        await open(stage);
-        await tryOut(pressing, [], control);
+      if (!perScreen) return pressJob(job);
 
-        return pressing.found;
-      }),
-    ),
+      const next = Promise.resolve(inOrder.get(kind)).then(() => pressJob(job));
+
+      inOrder.set(kind, next);
+
+      return next;
+    }),
   );
+  if (share.at > 0 && signOuts.length > 0) {
+    await onEveryScreen((stage) => typeEverywhere(stage, passages, held));
+  }
+
   const empty = [
     subjects("dead-press", tally.presses, "control to press"),
     subjects("sent-twice", tally.writes, "control that writes"),

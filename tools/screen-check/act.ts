@@ -62,28 +62,27 @@ async function screensOf(
 }
 
 async function pressedFaults(crew: Crew, half: number): Promise<ReadonlyArray<Finding>> {
-  const own = crew.screens.filter((_screen, index) => index % PRESS_PARTS === half);
-  const { findings, kept, signOuts } = await pressFaults(crew, own);
+  const share = { at: half, of: PRESS_PARTS };
+  const { findings, kept, signOuts } = await pressFaults(crew, crew.screens, share);
 
-  return [...findings, ...(await signedOutFaults(crew, signOuts, kept))];
+  const isJudged = half === 0 || signOuts.length > 0;
+
+  return [...findings, ...(isJudged ? await signedOutFaults(crew, signOuts, kept) : [])];
 }
 
 const unseen = (surprises: ReadonlyArray<string>): ReadonlyArray<Finding> =>
   surprises.map((what) => ({ rule: "planted", at: "every screen", what }));
 
 async function partFaults(crew: Crew, at: number): Promise<ReadonlyArray<Finding>> {
-  if (at <= PRESS_PARTS) {
-    const [own, planted] = await Promise.all([
-      pressedFaults(crew, at - 1),
-      at === PRESS_PARTS ? pressSurprises(crew) : [],
-    ]);
+  if (at <= PRESS_PARTS) return pressedFaults(crew, at - 1);
 
-    return [...own, ...unseen(planted)];
-  }
+  const [{ findings }, drawn, pressed] = await Promise.all([
+    loadFaults(crew),
+    drawnSurprises(crew),
+    pressSurprises(crew),
+  ]);
 
-  const [{ findings }, planted] = await Promise.all([loadFaults(crew), drawnSurprises(crew)]);
-
-  return [...findings, ...unseen(planted)];
+  return [...findings, ...unseen([...drawn, ...pressed])];
 }
 
 const seconds = (from: number) => `${((performance.now() - from) / 1000).toFixed(1)} s`;

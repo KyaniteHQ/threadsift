@@ -12,6 +12,8 @@ import type { Finding, Looks, Visit } from "./walk-visit.ts";
 declare global {
   interface Window {
     actCheck: ActCheck;
+    actPending: () => number;
+    actIdle: () => Promise<void>;
   }
 }
 
@@ -128,6 +130,64 @@ async function answer(crew: Crew, stage: Stage, route: Route): Promise<void> {
   );
 }
 
+function countWork(): void {
+  const waiting: Array<() => void> = [];
+  let pending = 0;
+  const begin = () => {
+    let isOpen = true;
+
+    pending += 1;
+
+    return () => {
+      if (!isOpen) return;
+      isOpen = false;
+      pending -= 1;
+      if (pending === 0) for (const tell of waiting.splice(0)) tell();
+    };
+  };
+  const during = <Result>(work: Promise<Result>) => work.finally(begin());
+  const watched = (response: Response): Response => {
+    const read = response.json.bind(response);
+    const copy = response.clone.bind(response);
+
+    response.json = () => during(read());
+    response.clone = () => watched(copy());
+
+    return response;
+  };
+  const send = window.fetch.bind(window);
+
+  window.fetch = async (...all) => watched(await during(send(...all)));
+  window.actPending = () => pending;
+  window.actIdle = () =>
+    new Promise<void>((tell) => {
+      if (pending === 0) tell();
+      else waiting.push(tell);
+    });
+
+  if (!window.isSecureContext) return;
+
+  const digest = crypto.subtle.digest.bind(crypto.subtle);
+  const ask = navigator.locks.request.bind(navigator.locks);
+
+  crypto.subtle.digest = (...all) => during(digest(...all));
+  Object.defineProperty(navigator.locks, "request", {
+    value: (
+      name: string,
+      ...given: [LockGrantedCallback<unknown>] | [LockOptions, LockGrantedCallback<unknown>]
+    ) => {
+      const [options, run] = given.length === 1 ? [{}, given[0]] : given;
+      const granted = begin();
+
+      return ask(name, options, (lock) => {
+        granted();
+
+        return run(lock);
+      }).finally(granted);
+    },
+  });
+}
+
 const ACT = "/__screen-check/page/act.ts";
 
 export async function inject({ visit }: Stage): Promise<void> {
@@ -146,7 +206,11 @@ export async function load({ visit, unanswered }: Stage, path: string): Promise<
 
 export async function rest({ visit }: Stage): Promise<void> {
   await visit.network.quiet();
-  await visit.page.evaluate((limit) => window.actCheck.calm(2, limit), CALM_MS);
+  await visit.page.evaluate(async (limit) => {
+    await window.actCheck.idle();
+    await window.actCheck.calm(2, limit);
+    await window.actCheck.idle();
+  }, CALM_MS);
 
   if (!visit.network.isQuiet) await visit.network.quiet();
 }
@@ -216,6 +280,7 @@ export function onScreen(
           missing: new Set(),
         };
 
+        await visit.page.addInitScript(countWork);
         await visit.page.route(/\/api\//u, (route) => answer(crew, stage, route));
         visit.page.on("request", (request: Request) => {
           const { pathname } = new URL(request.url());
