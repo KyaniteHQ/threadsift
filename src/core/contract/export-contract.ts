@@ -104,8 +104,6 @@ const RefusedRecordsSchema = z
 
 export type RefusedRecords = z.infer<typeof RefusedRecordsSchema>;
 
-export const NO_REFUSED_RECORDS: RefusedRecords = { count: 0, itemIds: [] };
-
 export const REFUSED_ITEMS_SHOWN = 5;
 
 const ExportTallySchema = z
@@ -144,7 +142,7 @@ export const NO_TALLY: ExportTally = {
     records: [],
   },
   unfinished: null,
-  refused: NO_REFUSED_RECORDS,
+  refused: { count: 0, itemIds: [] },
 };
 
 const RunningExportSchema = z.object({

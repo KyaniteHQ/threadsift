@@ -61,7 +61,7 @@ describe("each Worker has resources of its own, which a deploy finds again by na
     assert.deepEqual(resourcesOf(), named("reading-room"));
   });
 
-  it("keeps the database and bucket that an older Instance names", () => {
+  it("uses the database and bucket that the environment names", () => {
     vi.stubEnv("THREADSIFT_DATABASE", "old-library");
     vi.stubEnv("THREADSIFT_BUCKET", "old-files");
 

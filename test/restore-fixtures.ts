@@ -212,7 +212,7 @@ export function holdLibrary(
   stagedRestore(instance.database, { state, phase, failure, wrote });
 }
 
-export function releaseLibrary(instance: Instance): void {
+function releaseLibrary(instance: Instance): void {
   instance.database.exec("delete from restores where id = 1");
 }
 

@@ -21,7 +21,7 @@ describe("an Item keeps the address its reading started from", () => {
     assert.equal(here(leave(drawn(travel(leave(reading), -1)))), "/highlights?q=red");
   });
 
-  it("leads to the Library from a direct link and from an entry of an older release", () => {
+  it("leads to the Library from a direct link and from an entry that names no page to go back to", () => {
     assert.equal(here(leave(openTab("/items/4"))), "/");
     assert.equal(here(leave(openTab("/?refreshed=4"))), "/");
     assert.equal(here(leave(openTab("/items/4", "/items/2"))), "/");
