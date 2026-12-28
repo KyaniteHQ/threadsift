@@ -24,7 +24,7 @@ export const BotReleaseSchema = z.object({
 
 export const BOT_TOKEN_NAME = "Threadsift bot";
 
-export const BotTokenRequestSchema = z.object({ read: z.boolean().default(false) });
+export const BotTokenRequestSchema = z.object({ read: z.boolean() });
 
 export function botTokenScopes(read: boolean): ReadonlyArray<Scope> {
   return read ? DEFAULT_SCOPES : ["add"];
@@ -54,7 +54,7 @@ const BotStateSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("current"), ...Reported }),
   z.object({ state: z.literal("waits"), ...Reported }),
   z.object({ state: z.literal("ahead"), ...Reported }),
-  z.object({ state: z.literal("skill-waits"), ...Reported, skill: BotReleaseTagSchema }),
+  z.object({ state: z.literal("skill-waits"), ...Reported }),
   z.object({ state: z.literal("refused"), ...Reported }),
 ]);
 

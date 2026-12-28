@@ -53,10 +53,10 @@ const ADD: ReadonlyArray<Call> = ["paste", "batch"];
 const ALL = ["read", "add", "digest", "delete"];
 
 const TOKENS: ReadonlyArray<{
-  readonly scopes?: Array<string>;
+  readonly scopes: Array<string>;
   readonly allowed: ReadonlyArray<Call>;
 }> = [
-  { allowed: [...READ, ...ADD] },
+  { scopes: ["read", "add"], allowed: [...READ, ...ADD] },
   { scopes: ["read"], allowed: READ },
   { scopes: ["add"], allowed: ADD },
   { scopes: ["read", "digest"], allowed: [...READ, "digest", "overview"] },

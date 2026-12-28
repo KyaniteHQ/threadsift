@@ -53,7 +53,7 @@ describe("an agent token adds up to its daily budget of Items and no more", () =
           body: JSON.stringify({ url: xLink(12) }),
         });
 
-        assert.ok(state.kind === "spent" && state.until === nextMidnight(now));
+        assert.deepEqual(state, { kind: "spent", limit: 1, added: 1 });
         assert.equal(
           refused.headers.get("retry-after"),
           String(Math.ceil((nextMidnight(now) - now) / 1000)),
@@ -147,7 +147,6 @@ describe("an agent token adds up to its daily budget of Items and no more", () =
       kind: "within",
       limit: 1,
       added: 0,
-      left: 1,
     });
   });
 });

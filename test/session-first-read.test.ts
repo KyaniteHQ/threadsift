@@ -25,10 +25,15 @@ function Screen({ draws }: Readonly<{ draws: (session: Session) => void }>) {
 }
 
 const signedIn = (database: string) =>
-  Response.json({ state: "signed-in", database, noItems: false, spentResetCodeIn: null });
+  Response.json({
+    state: "signed-in",
+    database,
+    noItems: false,
+    spentResetCodeIn: null,
+    signIn: "this-sign-in",
+  });
 
-const signedOut = () =>
-  Response.json({ state: "signed-out", needsOwnerKey: false, resetWay: "log" });
+const signedOut = () => Response.json({ state: "signed-out", resetWay: "log" });
 
 const answered = (database: string, at: number) => (flow: ReturnType<typeof startSession>) => {
   const check = new AbortController();
@@ -36,7 +41,13 @@ const answered = (database: string, at: number) => (flow: ReturnType<typeof star
   return reduceSession(reduceSession(flow, { kind: "check", check }), {
     kind: "answer",
     check,
-    view: { state: "signed-in", database, noItems: false, spentResetCodeIn: null },
+    view: {
+      state: "signed-in",
+      database,
+      noItems: false,
+      spentResetCodeIn: null,
+      signIn: "this-sign-in",
+    },
     startedAt: at,
     arrivedAt: at + 1,
   });

@@ -127,6 +127,7 @@ describe("the Grok Bot key is for the owner only and is never stored unsealed", 
 
       const { value } = await owner.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
         name: "grok-bot-access",
+        scopes: ["read", "add"],
       });
       const calls = [
         ["GET", PATH],

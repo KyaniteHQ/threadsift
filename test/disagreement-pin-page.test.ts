@@ -23,6 +23,7 @@ describe("the Topic page lists the disagreement Pins that still hold", () => {
     ]);
     ({ value: token } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
       name: "disagreement-pin-page",
+      scopes: ["read", "add"],
     }));
     await acceptStatus(instance, proposeDisagreement(instance, [1, 2]));
   });

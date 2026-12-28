@@ -17,7 +17,7 @@ type Named<Name extends string> = { readonly name: Name };
 export type ScreenState =
   | Named<"loading">
   | Named<"unreachable">
-  | { readonly name: "login"; readonly needsOwnerKey: boolean }
+  | Named<"login">
   | { readonly name: "reset"; readonly way: ResetWay }
   | { readonly name: "setup"; readonly problem: SetupCodeProblem | null }
   | LibraryState;
@@ -33,9 +33,7 @@ export function screenOf(view: View, path: string): ScreenState {
     case "setup":
       return { name: "setup", problem: view.code === "set" ? null : view.code };
     case "signed-out":
-      return path === RESET_PAGE.path
-        ? { name: "reset", way: view.resetWay }
-        : { name: "login", needsOwnerKey: view.needsOwnerKey };
+      return path === RESET_PAGE.path ? { name: "reset", way: view.resetWay } : { name: "login" };
     case "demo":
       return isOwnerOnlyPath(path) ? { name: "library" } : pageAt(path);
     case "signed-in":

@@ -94,7 +94,7 @@ export async function changeOwnerKey(
   ports: Ports,
   sessionId: string,
   currentKey: string,
-): Promise<IssuedKey | Refused<"wrong-current-key" | "owner-key-required" | "owner-key-changed">> {
+): Promise<IssuedKey | Refused<"wrong-current-key" | "owner-key-changed">> {
   const verified = await verifyOwnerKey(ports, currentKey, "wrong-current-key");
 
   if (verified.kind === "refused") return verified;
@@ -158,7 +158,6 @@ export async function resetOwnerKey(
       : refused(`reset-${configured.status}`);
   }
 
-  const currentDigest = observed.kind === "has-key" ? observed.digest : null;
   const issued = await answeringRefusal(
     "outcome",
     () =>
@@ -166,7 +165,7 @@ export async function resetOwnerKey(
         ports,
         { flow: "reset", proofDigest, revokeTokens },
         unusedResetCode(proofDigest),
-        keyDigestIs(currentDigest),
+        keyDigestIs(observed.digest),
       ),
     refused("owner-key-changed"),
   );

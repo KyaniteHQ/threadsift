@@ -29,8 +29,6 @@ When set, `SETUP_CODE` and `OWNER_RESET_CODE` must each be at least 32 character
 
 ## Reset a lost owner key
 
-If an upgrade asks for an owner key at sign-in, use the same reset. The upgrade keeps your library and the owner account.
-
 Choose **Reset owner key** on the sign-in screen. The screen shows the steps for your install. Save the new key, tick **This key is saved**, then choose **Activate key and open library** to activate it and sign out other browsers. Agent tokens keep working unless you check **Also revoke every agent token**.
 
 - **Container with `THREADSIFT_RESET_CODE_IN_LOG=true`.** Choose **Write reset code to log**, open the container in your container tool, choose **Logs**, and copy the code from the line that starts with `Owner reset code:` and ends with the time the screen names, or run `podman logs threadsift` in a terminal. A code works once and can start a reset for 15 minutes, and any unused code in the log that has not expired works. Activate the new key within 10 minutes of the reset. The screen shows the time left. When the screen says that the key was not activated, choose **Write a new reset code**. The README's quick start sets the variable. Remove it when people who must not run the Instance can read the container's log, such as a log shipper or a shared dashboard, because anyone who reads the log and opens the sign-in page can then reset the key. The reset screen then shows the next path.

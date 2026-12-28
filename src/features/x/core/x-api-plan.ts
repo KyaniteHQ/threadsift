@@ -1,7 +1,7 @@
 import { X_QUOTES_MAX, X_REPLIES_KEPT_MAX } from "../../../core/contract/limits.ts";
 import { SECOND_MS } from "../../../core/contract/time-units.ts";
 import { X_API_LOOKUP_WORST, postsMicros } from "../../../core/contract/x-api-contract.ts";
-import type { XApiSpend } from "../../../core/contract/x-api-contract.ts";
+import type { Charge } from "./x-api-spend.ts";
 
 const POST_FIELDS =
   "created_at,author_id,conversation_id,referenced_tweets,note_tweet,public_metrics,attachments,entities";
@@ -62,7 +62,7 @@ export interface PlanFacts {
   readonly repliesByOthers: number;
 }
 
-export type Resources = Readonly<Pick<XApiSpend, "posts" | "users">>;
+export type Resources = Readonly<Pick<Charge, "posts" | "users">>;
 
 export type XApiRequest = {
   readonly path: string;

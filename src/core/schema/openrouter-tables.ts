@@ -14,13 +14,10 @@ export const openrouterConnectTransactions = sqliteTable(
     model: text("model").notNull(),
     expectedRevision: integer("expected_revision").notNull(),
     publicOrigin: text("public_origin").notNull(),
-    createdAt: integer("created_at").notNull(),
     expiresAt: integer("expires_at").notNull(),
   },
   (table) => [
     check("openrouter_connect_revision_not_negative", sql`${table.expectedRevision} >= 0`),
-    check("openrouter_connect_expires_after_created", sql`${table.expiresAt} > ${table.createdAt}`),
-    index("openrouter_connect_expires_at").on(table.expiresAt),
     index("openrouter_connect_session").on(table.sessionDigest),
   ],
 );

@@ -78,11 +78,7 @@ describe("Settings shows what the bot last reported about its install", () => {
 
     assert.deepEqual(
       seen,
-      reports.map(([state, { version, skill }]) =>
-        state === "skill-waits"
-          ? { state, version, reportedAt: 0, skill }
-          : { state, version, reportedAt: 0 },
-      ),
+      reports.map(([state, { version }]) => ({ state, version, reportedAt: 0 })),
     );
   });
 

@@ -30,7 +30,6 @@ export const LOGIN = {
   signingIn: "Signing in…",
   wrong: "That owner key is wrong.",
   changed: "The owner key changed. Sign in with the new key.",
-  needsKey: "This instance needs a new owner key before you sign in. Your library is unchanged.",
   failed: "Couldn’t sign in. Try again.",
   lost: "Reset owner key",
   signOutAllExpired:
@@ -50,8 +49,6 @@ export const OWNER_KEY = {
   changed: "New owner key",
   currentWrong: "That owner key is wrong.",
   failed: "Couldn’t create a new owner key. Try again.",
-  needsReset: "This instance needs a new owner key.",
-  resetAfterSignOut: "Sign out to open the reset page.",
   save: "Save this key in your password manager. You need it to sign in, and it’s shown only once.",
   keySaved: "This key is saved",
   activate: "Activate key",

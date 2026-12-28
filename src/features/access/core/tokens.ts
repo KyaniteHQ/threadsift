@@ -1,4 +1,4 @@
-import { and, desc, eq, exists, sql, isNull, or } from "drizzle-orm";
+import { and, desc, eq, sql, isNull, or } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { z } from "zod";
 
@@ -21,7 +21,7 @@ import { evenIfOvertaken, guardedWrite } from "../../../core/kernel/guards.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { listText, longAgo } from "../../../core/kernel/sql-expressions.ts";
-import { agentTokens, threadsiftBot } from "../../../core/schema/schema.ts";
+import { agentTokens } from "../../../core/schema/schema.ts";
 import type { AgentTokenRow } from "../../../core/schema/schema.ts";
 import { budgetOf, tokenItemsToday } from "./agent-token-budget.ts";
 import { sessionIsLive } from "./sessions.ts";
@@ -33,16 +33,12 @@ const LAST_USE_STEP_MS = 3_600_000;
 const summary = {
   id: agentTokens.id,
   name: agentTokens.name,
-  createdAt: agentTokens.createdAt,
   lastUsedAt: agentTokens.lastUsedAt,
   scopes: agentTokens.scopes,
   dailyBudget: agentTokens.dailyBudget,
 };
 
-type SummaryRow = Omit<AgentTokenRow, "digest"> & {
-  readonly added: number;
-  readonly botInstall: boolean;
-};
+type SummaryRow = Omit<AgentTokenRow, "digest" | "createdAt"> & { readonly added: number };
 
 function scopesOf(tokenId: number, stored: AgentTokenRow["scopes"]): ReadonlyArray<Scope> | null {
   const scopes = parsedJson(ScopeListSchema, stored);
@@ -52,37 +48,22 @@ function scopesOf(tokenId: number, stored: AgentTokenRow["scopes"]): ReadonlyArr
   return scopes;
 }
 
-function summaryOf(
-  { dailyBudget, added, ...row }: Readonly<SummaryRow>,
-  now: number,
-): Readonly<Token> {
+function summaryOf({ dailyBudget, added, ...row }: Readonly<SummaryRow>): Readonly<Token> {
   return {
     ...row,
     scopes: scopesOf(row.id, row.scopes) ?? UNREADABLE_SCOPES,
-    budget: budgetOf(dailyBudget, added, now),
+    budget: budgetOf(dailyBudget, added),
   };
 }
 
 function summaries(ports: Ports, now: number) {
   return ports.db
-    .select({
-      ...summary,
-      added: tokenItemsToday(ports.db, agentTokens.id, now),
-      botInstall: sql<boolean>`${exists(
-        ports.db
-          .select({ one: sql`1` })
-          .from(threadsiftBot)
-          .where(eq(threadsiftBot.tokenId, agentTokens.id)),
-      )}`.mapWith(Boolean),
-    })
+    .select({ ...summary, added: tokenItemsToday(ports.db, agentTokens.id, now) })
     .from(agentTokens);
 }
 
-function createdOf(
-  token: Readonly<Omit<SummaryRow, "added" | "botInstall">>,
-  scopes: ReadonlyArray<Scope>,
-) {
-  return { ...summaryOf({ ...token, added: 0, botInstall: false }, Date.now()), scopes };
+function createdOf(token: Readonly<Omit<SummaryRow, "added">>, scopes: ReadonlyArray<Scope>) {
+  return { ...summaryOf({ ...token, added: 0 }), scopes };
 }
 
 export async function createToken(
@@ -132,14 +113,12 @@ export async function createToken(
 }
 
 export async function listTokens(ports: Ports): Promise<Array<Readonly<Token>>> {
-  const now = Date.now();
-
-  const rows = await summaries(ports, now).orderBy(
+  const rows = await summaries(ports, Date.now()).orderBy(
     desc(agentTokens.createdAt),
     desc(agentTokens.id),
   );
 
-  return rows.map((row) => summaryOf(row, now));
+  return rows.map((row) => summaryOf(row));
 }
 
 export async function changeBudget(
@@ -166,7 +145,7 @@ export async function changeBudget(
 
   const [row] = await summaries(ports, now).where(eq(agentTokens.id, id));
 
-  return row === undefined ? undefined : summaryOf(row, now);
+  return row === undefined ? undefined : summaryOf(row);
 }
 
 export function revokeAllTokens(db: Database) {

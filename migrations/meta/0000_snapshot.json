@@ -2854,13 +2854,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "expires_at": {
           "name": "expires_at",
           "type": "integer",
@@ -2870,11 +2863,6 @@
         }
       },
       "indexes": {
-        "openrouter_connect_expires_at": {
-          "name": "openrouter_connect_expires_at",
-          "columns": ["expires_at"],
-          "isUnique": false
-        },
         "openrouter_connect_session": {
           "name": "openrouter_connect_session",
           "columns": ["session_digest"],
@@ -2898,10 +2886,6 @@
         "openrouter_connect_revision_not_negative": {
           "name": "openrouter_connect_revision_not_negative",
           "value": "\"openrouter_connect_transactions\".\"expected_revision\" >= 0"
-        },
-        "openrouter_connect_expires_after_created": {
-          "name": "openrouter_connect_expires_after_created",
-          "value": "\"openrouter_connect_transactions\".\"expires_at\" > \"openrouter_connect_transactions\".\"created_at\""
         }
       }
     },
@@ -2980,7 +2964,7 @@
           "name": "key_digest",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
         "created_at": {

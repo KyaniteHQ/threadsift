@@ -63,6 +63,7 @@ describe("the Proposals routes", () => {
     ids = tagIds(instance);
     ({ value: token } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
       name: "proposals",
+      scopes: ["read", "add"],
     }));
   });
 

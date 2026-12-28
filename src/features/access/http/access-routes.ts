@@ -17,7 +17,6 @@ import { activateOwnerKey, changeOwnerKey, resetOwnerKey, setUpOwner } from "../
 import type { IssuedKey } from "../core/owner-keys.ts";
 import {
   anonymousState,
-  checkSetupCode,
   librarySession,
   login,
   newestUnspentLogCode,
@@ -46,7 +45,6 @@ import {
   revokeAllTokensRoute,
   revokeTokenRoute,
   sessionRoute,
-  setupCodeRoute,
   setupRoute,
   writeResetCodeRoute,
 } from "./access-contract.ts";
@@ -89,12 +87,6 @@ function registerSetupRoutes(app: OpenAPIHono, ports: Ports, recovery: LogRecove
       200,
     ),
   );
-
-  app.openapi(setupCodeRoute, async (c) => {
-    const block = await checkSetupCode(ports, c.req.valid("json").code);
-
-    return block === null ? c.body(null, 204) : c.json(block.body, block.status);
-  });
 
   app.openapi(setupRoute, async (c) => {
     const result = await setUpOwner(ports, c.req.valid("json").code);
