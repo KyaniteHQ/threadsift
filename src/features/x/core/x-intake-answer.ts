@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm";
+
 import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import { spellingOf } from "../../../core/contract/link-place.ts";
 import { statusIdOf } from "../../../core/contract/links.ts";
@@ -6,8 +8,9 @@ import type { IntakeAnswer } from "../../../core/contract/x-intake-contract.ts";
 import { suppliedDigestOf } from "../../../core/digest-state/supplied-digest.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { enqueueItemJobs, enqueueQuietly } from "../../../core/jobs/job-rows.ts";
-import { logFailure, report } from "../../../core/kernel/failure-log.ts";
+import { logFailure, loggable, report } from "../../../core/kernel/failure-log.ts";
 import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
+import { holdsNoRestore } from "../../../core/library-hold/restore-hold.ts";
 import { acceptsAnswer } from "../../ai/core/ai-task-progress.ts";
 import {
   intakeItem,
@@ -28,8 +31,6 @@ type IntakeOutcome =
   | { readonly kind: "invalid"; readonly reasons: string; readonly logged: string };
 
 const CLOSED: IntakeOutcome = { kind: "closed" };
-
-const REFUSAL_LOGGED_MAX = 1000;
 
 function intakeTaskOf(task: Readonly<AiTaskRow>): IntakeTask | null {
   const { jobId, itemId } = task;
@@ -103,7 +104,9 @@ export async function acceptIntake(
   if (!(await guardHolds(ports.db, intakeLive(intake)))) return refused(ports, intake);
 
   if ("unavailable" in answer) {
-    return (await guardedBatch(ports.db, intakeLive(intake), unavailableIntake(ports.db, intake)))
+    const live = sql`${intakeLive(intake)} and ${holdsNoRestore(ports.db)}`;
+
+    return (await guardedBatch(ports.db, live, unavailableIntake(ports.db, intake)))
       ? { kind: "accepted" }
       : refused(ports, intake);
   }
@@ -132,7 +135,7 @@ export async function refusedIntake(
     taskId: intake.id,
     itemId: intake.itemId,
     refusals: counted.refusals,
-    issues: logged.slice(0, REFUSAL_LOGGED_MAX),
+    issues: loggable(logged),
   });
 
   if (counted.resend) await enqueueQuietly(ports, [intake.jobId], 0);

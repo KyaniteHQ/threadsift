@@ -1,4 +1,4 @@
-import { and, eq, exists, inArray, sql } from "drizzle-orm";
+import { and, eq, exists, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { ElapsedDeadline } from "../../../core/contract/deadline.ts";
@@ -6,6 +6,7 @@ import type { JobOutcome, JobWrites, SettledOutcome } from "../../../core/jobs/j
 import { openingRunJob } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { insertGuard } from "../../../core/kernel/guards.ts";
+import { inArray } from "../../../core/kernel/sql-expressions.ts";
 import { sequence, statementsOf, written } from "../../../core/library-hold/change.ts";
 import { restoreChanges, restoreRuns } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
@@ -61,7 +62,7 @@ export function unitFence(
 
     if (deadline.passed()) throw refused("The unit reached its deadline", step);
 
-    seenAt = sentAt;
+    seenAt = Math.max(seenAt, sentAt);
   };
 }
 

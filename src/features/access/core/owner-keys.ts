@@ -10,7 +10,12 @@ import {
   codeProof,
 } from "../../../core/contract/setup-code.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { answeringRefusal, guardedBatch, insertGuard } from "../../../core/kernel/guards.ts";
+import {
+  answeringRefusal,
+  evenIfOvertaken,
+  guardedBatch,
+  insertGuard,
+} from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { owner, pendingOwnerKeys, spentResetCodes } from "../../../core/schema/schema.ts";
 import { refused } from "./access-refusal.ts";
@@ -246,7 +251,8 @@ async function activatePending(
   if ("kind" in proof) return proof;
 
   const saved = sql`exists (select 1 from ${pendingOwnerKeys} where ${pendingOwnerKeys.keyDigest} = ${pending.keyDigest})`;
-  const retired = pending.flow === "change" ? eq(pendingOwnerKeys.flow, pending.flow) : undefined;
+  const retired =
+    pending.flow === "change" ? eq(pendingOwnerKeys.flow, pending.flow) : evenIfOvertaken(sql`1`);
   const committed = await guardedBatch(db, sql`${saved} and ${proof}`, [
     ...activationWrites(db, pending, session),
     db.delete(pendingOwnerKeys).where(retired),

@@ -1,8 +1,8 @@
-import { and, eq, getTableColumns, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, isNotNull, isNull, or, sql } from "drizzle-orm";
 
 import { suppliedRead } from "../../../core/digest-state/supplied-digest.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { among } from "../../../core/kernel/sql-expressions.ts";
+import { among, notInArray } from "../../../core/kernel/sql-expressions.ts";
 import { libraryHoldRead } from "../../../core/library-hold/restore-hold.ts";
 import {
   digestXPosts,
@@ -111,7 +111,11 @@ export async function replyWithdrawalRead(db: Database, itemId: number) {
       ...stateReads(db, itemId),
       ...markedCommentReads(db, itemId),
       db
-        .select({ id: threadComments.id, body: threadComments.body, kept: threadComments.kept })
+        .selectDistinct({
+          id: threadComments.id,
+          body: threadComments.body,
+          kept: threadComments.kept,
+        })
         .from(threadComments)
         .where(xRepliesOf(itemId))
         .orderBy(threadComments.position),
@@ -182,7 +186,8 @@ export function repliesStored(
   ids: ReadonlyArray<string>,
   passages: ReadonlyArray<string> = [],
 ) {
-  const counted = ids.filter((id) => !passages.includes(id));
+  const passing = new Set(passages);
+  const counted = ids.filter((id) => !passing.has(id));
 
   const stored = () =>
     db

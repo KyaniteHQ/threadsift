@@ -3,7 +3,7 @@
 ## Queue
 
 - A writer that changes data a note shows declares the note in `STALE`. The lint checks only the import.
-- A change to the layout of the Item note raises `ITEM_NOTE_FORMAT`. A migration cannot queue the notes again, because the previous Worker would write them in the old layout.
+- A change to the layout of a note of any kind raises `ITEM_NOTE_FORMAT`, which queues every note. A migration cannot queue the notes again, because the previous Worker would write them in the old layout.
 - Paths hold ids and never titles, so a new title moves no file.
 
 ## One writer

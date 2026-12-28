@@ -1,9 +1,10 @@
-import { and, eq, inArray, notExists, sql } from "drizzle-orm";
+import { and, eq, notExists, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
+import { inArray } from "../../../core/kernel/sql-expressions.ts";
 import { highlights, items, searchParts } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
 import type { SearchPartKind } from "../../../core/schema/search-tables.ts";

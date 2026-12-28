@@ -36,17 +36,20 @@ function run(command: string, args: ReadonlyArray<string>, signal: AbortSignal):
       }
     };
 
+    child.once("error", (error) => {
+      signal.removeEventListener("abort", endGroup);
+      reject(error);
+    });
     child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
       stdout += chunk;
     });
     child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
       stderr += chunk;
     });
-    signal.addEventListener("abort", endGroup, { once: true });
-    child.once("error", (error) => {
-      signal.removeEventListener("abort", endGroup);
-      reject(error);
-    });
+
+    if (signal.aborted) endGroup();
+    else signal.addEventListener("abort", endGroup, { once: true });
+
     child.once("close", (code) => {
       signal.removeEventListener("abort", endGroup);
 
@@ -79,7 +82,9 @@ export async function showPort(port: number, held: Resources): Promise<ShownLink
     "link being published",
     async (pending) => {
       publishing.abort();
-      await pending.catch(() => {});
+      await pending.catch((error: unknown) => {
+        console.warn(`The link was not published: ${String(error)}`);
+      });
     },
   );
   const link = printed.trim().split("\n").at(-1) ?? "";

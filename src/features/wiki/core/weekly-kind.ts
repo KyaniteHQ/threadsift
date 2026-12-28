@@ -8,7 +8,6 @@ import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { AiJob } from "../../ai/core/ai-kind-types.ts";
 import { defineAiKind } from "../../ai/core/ai-kind.ts";
-import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
 
 interface WeeklyRead<Sent> {
   readonly input: string;
@@ -25,7 +24,7 @@ export interface WeeklyRun<Sent, Result> {
   readonly read: (db: Database, job: AiJob) => Promise<WeeklyRead<Sent> | null>;
   readonly task: (sent: Sent) => AiTaskDefinition<Result>;
   readonly current?: ((sent: Sent) => SQL) | undefined;
-  readonly holds?: ((sent: Sent) => SQL) | undefined;
+  readonly holds: (sent: Sent) => SQL;
   readonly stored: (db: Database, done: Readonly<{ sent: Sent; result: Result }>) => JobWrites;
   readonly recorded?: (done: Readonly<{ sent: Sent; result: Result }>) => Result;
 }
@@ -45,7 +44,7 @@ export function weeklyKind<Sent, Result>(run: Readonly<WeeklyRun<Sent, Result>>)
     prepare: async ({ db }, job: AiJob) => {
       const read = await run.read(db, job);
 
-      if (read === null) return settled(guardedOutcome(db, sql`1`));
+      if (read === null) return settled({ writes: [] });
 
       return {
         kind: "ask",

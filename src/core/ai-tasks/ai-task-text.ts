@@ -1,7 +1,8 @@
-import { and, asc, eq, inArray, isNotNull, not, or, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, not, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import type { Database } from "../kernel/database.ts";
+import { inArray } from "../kernel/sql-expressions.ts";
 import { aiTasks, digests, items } from "../schema/schema.ts";
 import {
   ENDED,

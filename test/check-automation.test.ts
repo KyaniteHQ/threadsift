@@ -603,6 +603,59 @@ describe("the command rules", () => {
       '"deploy": "wrangler d1 execute db --file a.sql && build"',
     ],
     [/still asks the registry/u, "tools/a.ts", 'const env = { COREPACK_ENABLE_NETWORK: "0" };'],
+    [
+      /builds only when/u,
+      "devenv.nix",
+      'processes.worker.exec = "[ -d dist/web ] || ./node_modules/.bin/vite build";',
+    ],
+    [/builds only when/u, "tools/a.sh", "test -e dist/index.html || pnpm run build:web"],
+    [/builds only when/u, "tools/a.sh", "[[ ! -d dist ]] && pnpm build"],
+    [
+      /builds only when/u,
+      "tools/a.sh",
+      "if [ ! -f dist/index.html ]; then\n  echo building\n  cf build --mode live\nfi",
+    ],
+    [
+      /builds only when/u,
+      "tools/a.sh",
+      "if [ -d dist ]; then\n  echo built\nelse\n  vite build\nfi",
+    ],
+    [
+      /builds only when/u,
+      "tools/a.sh",
+      'podman image exists "$image" || podman build --tag "$image" .',
+    ],
+    [
+      /builds only when/u,
+      "tools/a.sh",
+      'docker image inspect "$image" >/dev/null 2>&1 || {\n  echo building\n  docker build --tag "$image" .\n}',
+    ],
+    [/builds only when/u, "tools/a.sh", "[ -d dist ] && exit 0\npnpm run build"],
+    [/builds only when/u, "tools/a.sh", "if ls dist/*.js >/dev/null; then exit 0; fi\nvite build"],
+    [/builds only when/u, "tools/a.sh", "bundle() {\n  vite build\n}\n[ -d dist ] || bundle"],
+    [/builds only when/u, "tools/a.sh", '[ -n "$(ls dist)" ] || vite build'],
+    [
+      /builds only when/u,
+      "package.json",
+      '"dev": "if [ ! -d dist/web ]; then pnpm run build:web; fi && node serve.ts",',
+    ],
+    [
+      /builds only when/u,
+      ".github/workflows/w.yml",
+      "jobs:\n  one:\n    steps:\n      - run: find dist -newer src | grep -q . || pnpm run build",
+    ],
+    [
+      /builds only when/u,
+      "devenv.nix",
+      '    "web:build" = {\n      exec = "pnpm run build:web";\n      status = "test -d dist/web";\n    };',
+    ],
+    [/builds only when/u, "tools/a.sh", "test -d dist ||\n  pnpm run build:web"],
+    [/builds only when/u, "tools/a.sh", "[ ! -d dist ] && # first run\n\n  vite build"],
+    [
+      /builds only when/u,
+      "tools/a.sh",
+      'if [ -d dist ]; then echo "pnpm run build:web"; else pnpm run build:web; fi',
+    ],
   ])("refuses %s in another form", (message, path, bad) => {
     const found = commandProblems([{ path, text: bad }]);
 
@@ -650,6 +703,35 @@ describe("the command rules allow", () => {
       "jobs:\n  two:\n    steps:\n      - run: cf build\n      - run: cf d1 migrations apply live",
     ],
     ["an answer kept as data", "tools/a.sh", "curl -fsS https://x.example/health > health.json"],
+    ["a hint that names the build", "tools/a.sh", '[ -d dist ] || echo "run pnpm run build first"'],
+    [
+      "a function that only names the build",
+      "tools/a.sh",
+      'hint() {\n  echo "run vite build"\n}\n[ -d dist ] || hint',
+    ],
+    ["a build that a setting turns off", "tools/a.sh", '[ -n "${SKIP_WEB:-}" ] || vite build'],
+    [
+      "a build for the mode asked for",
+      "tools/a.sh",
+      'if [ "$target" = live ]; then\n  cf build --mode live\nfi',
+    ],
+    [
+      "a build with another file when there is one",
+      "tools/a.sh",
+      "if [ -f Containerfile.local ]; then\n  podman build -f Containerfile.local .\nelse\n  podman build .\nfi",
+    ],
+    ["a build after a check that fails", "tools/a.sh", "[ -d web ] || exit 1\nvite build"],
+    [
+      "a build after an input is added",
+      "tools/a.sh",
+      '[ -f token ] && args+=(--secret token)\npodman build "${args[@]}" .',
+    ],
+    ["a check of what was built", "tools/a.sh", "pnpm run build\n[ -d dist ] || exit 1"],
+    [
+      "a build that another step left",
+      ".github/workflows/w.yml",
+      "jobs:\n  one:\n    steps:\n      - run: |\n          [ -f notes ] && exit 0\n      - run: pnpm run build",
+    ],
   ])("%s", (_name, path, good) => {
     assert.deepEqual(commandProblems([{ path, text: good }]), []);
   });

@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { OWNER_KEY_PATTERN } from "../../../core/contract/access-contract.ts";
 import type { ConfigHome, ResetWay } from "../../../core/contract/access-contract.ts";
@@ -13,6 +13,7 @@ import {
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
 import {
   UninitializedDatabase,
   databaseIdentity,
@@ -164,7 +165,7 @@ export async function newestUnspentLogCode(
     .select({ digest: spentResetCodes.digest })
     .from(spentResetCodes)
     .where(
-      inArray(
+      among(
         spentResetCodes.digest,
         live.map(({ proofDigest }) => proofDigest),
       ),

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { describe, it, vi } from "vitest";
+import { describe, it, vi, onTestFinished } from "vitest";
 
 import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
 import type { ExportStatus } from "../src/core/contract/export-contract.ts";
@@ -39,6 +39,7 @@ describe("a write whose answer was lost", () => {
   it("shows the Export that started, and then that it was deleted", async (t) => {
     const { instance } = await losingAnswersOf(t, ["/api/export"]);
     const { form, close } = await drawnHook(page, () => useExport(NONE));
+    onTestFinished(close);
 
     form().start();
     await until(() => form().busy === null && form().view.state !== "none");
@@ -51,7 +52,6 @@ describe("a write whose answer was lost", () => {
     form().remove();
     await until(() => form().busy === null && form().view.state === "none");
     assert.equal(form().result, null);
-    await close();
   });
 
   it("does not claim that an Export did not start when its status cannot be read either", async (t) => {
@@ -60,11 +60,11 @@ describe("a write whose answer was lost", () => {
     });
 
     const { form, close } = await drawnHook(page, () => useExport(NONE));
+    onTestFinished(close);
 
     form().start();
     await until(() => form().result !== null);
     assert.match(form().result?.text ?? "", /^Couldn’t confirm whether/u);
-    await close();
   });
 
   it("follows the Restore that started", async (t) => {
@@ -100,6 +100,7 @@ describe("a write whose answer was lost", () => {
   it("reads the X settings again and does not claim that no check started", async () => {
     const refresh = vi.fn<() => void>();
     const { form, close } = await drawnHook(page, () => useXActions(ignored, refresh));
+    onTestFinished(close);
 
     void form().run("check", () => Promise.reject(new TypeError("no answer")));
     await until(() => form().flow.kind === "done");
@@ -109,7 +110,6 @@ describe("a write whose answer was lost", () => {
       outcome: { kind: "error", text: X_API_TEXT.checkUnconfirmed },
     });
     assert.equal(refresh.mock.calls.length, 1);
-    await close();
   });
 
   it("still tells of a token revoke that failed after Cancel or another row was pressed", () => {

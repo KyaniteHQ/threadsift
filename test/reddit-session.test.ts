@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "vitest";
 
 import { THREAD_CONTENT_BYTES } from "../src/core/contract/limits.ts";
+import { SEALED_AS } from "../src/core/kernel/sealed-secret.ts";
 import {
   countRefusal,
   confirmAccount,
@@ -90,10 +91,11 @@ describe("answers of Reddit decide whether the saved session stays in use", () =
         return late();
       };
 
-      const { sealed_session: before } = saved();
-
       await verified();
-      assert.notEqual(saved().sealed_session, before);
+      assert.equal(
+        await instance.core.secrets?.open(saved().sealed_session ?? "", SEALED_AS.redditSession),
+        "a-newer-session",
+      );
       assert.deepEqual([saved().state, saved().limited_until], ["connected", null]);
     },
   );

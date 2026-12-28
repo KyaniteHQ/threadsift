@@ -38,13 +38,19 @@ export function openMigrated(file: string) {
   using _ = watchedStatements(({ database }) => {
     connections.add(database);
   });
+  using cleanup = new DisposableStack();
   const opened = openDatabase(file, MIGRATIONS);
+
+  cleanup.defer(() => {
+    opened.close();
+  });
 
   const [connection] = connections;
 
   if (connection === undefined) throw new Error("The database ran no statement when it opened");
 
   Object.assign(connection.limits, D1_LIMITS);
+  cleanup.move();
 
   return opened;
 }

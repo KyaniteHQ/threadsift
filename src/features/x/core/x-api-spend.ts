@@ -5,7 +5,7 @@ import { maxSpendBefore } from "../../../core/contract/x-api-contract.ts";
 import type { XApiSpend } from "../../../core/contract/x-api-contract.ts";
 import { fetchRunning, wokenWaits } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
+import { evenIfOvertaken, guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
 import { xApiItemSpend, xApiSpend } from "../../../core/schema/schema.ts";
 
 const DAY_LENGTH = "YYYY-MM-DD".length;
@@ -111,32 +111,38 @@ export async function settled(
 ): Promise<void> {
   const { day, worstMicros, item } = reservation;
   const change = charge.micros - worstMicros;
-  const dayWrite = db
-    .update(xApiSpend)
-    .set({
-      micros: sql`${xApiSpend.micros} + ${change}`,
-      posts: sql`${xApiSpend.posts} + ${charge.posts}`,
-      users: sql`${xApiSpend.users} + ${charge.users}`,
-    })
-    .where(eq(xApiSpend.day, day));
+  const dayWrite = evenIfOvertaken(
+    db
+      .update(xApiSpend)
+      .set({
+        micros: sql`${xApiSpend.micros} + ${change}`,
+        posts: sql`${xApiSpend.posts} + ${charge.posts}`,
+        users: sql`${xApiSpend.users} + ${charge.users}`,
+      })
+      .where(eq(xApiSpend.day, day)),
+  );
 
   await db.batch([
     dayWrite,
     ...(item === null
       ? []
       : [
-          db
-            .update(xApiItemSpend)
-            .set({ micros: sql`${xApiItemSpend.micros} + ${change}` })
-            .where(and(eq(xApiItemSpend.itemId, item.id), eq(xApiItemSpend.day, day))),
+          evenIfOvertaken(
+            db
+              .update(xApiItemSpend)
+              .set({ micros: sql`${xApiItemSpend.micros} + ${change}` })
+              .where(and(eq(xApiItemSpend.itemId, item.id), eq(xApiItemSpend.day, day))),
+          ),
         ]),
     ...(change < 0 ? [wokenWaits(db, X_API_BUDGET_WAIT, Date.now())] : []),
   ]);
 }
 
 export async function recordXPosts(db: Database, day: string, xPosts: number): Promise<void> {
-  await db
-    .insert(xApiSpend)
-    .values({ day, xPosts })
-    .onConflictDoUpdate({ target: xApiSpend.day, set: { xPosts } });
+  await evenIfOvertaken(
+    db
+      .insert(xApiSpend)
+      .values({ day, xPosts })
+      .onConflictDoUpdate({ target: xApiSpend.day, set: { xPosts } }),
+  );
 }

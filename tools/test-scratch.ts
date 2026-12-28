@@ -25,7 +25,11 @@ async function removeAbandonedScratch(root: string): Promise<void> {
         const { mtimeMs } = await stat(path);
         if (mtimeMs < cutoff) await rm(path, { recursive: true, force: true });
       })
-      .map((removal) => removal.catch(() => {})),
+      .map((removal) =>
+        removal.catch((error: unknown) => {
+          console.warn(`An abandoned scratch folder was not removed: ${String(error)}`);
+        }),
+      ),
   );
 }
 
@@ -39,7 +43,9 @@ async function scratchFolder(): Promise<string> {
   if (sharedMemoryFits()) {
     try {
       return await newFolder(SHARED_MEMORY);
-    } catch {
+    } catch (error) {
+      console.warn(`No scratch folder in ${SHARED_MEMORY}: ${String(error)}`);
+
       return newFolder(tmpdir());
     }
   }

@@ -124,9 +124,11 @@ function answerTo(raw: string): string {
   });
 }
 
+const KEEP_ALIVE_MS = 60_000;
+
 export async function startStubProvider(): Promise<StubProvider> {
   const { server, port } = await onFreePort(() =>
-    createServer((request, response) => {
+    createServer({ keepAliveTimeout: KEEP_ALIVE_MS }, (request, response) => {
       if (request.method === "GET" && request.url === "/v1/models") {
         response.writeHead(200, { "content-type": "application/json" });
         response.end(JSON.stringify({ data: [{ id: "stub" }] }));

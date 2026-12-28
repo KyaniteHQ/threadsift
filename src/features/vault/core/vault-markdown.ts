@@ -12,7 +12,7 @@ export function wikiLink(subject: VaultSubject, label: string | null): string {
   const text =
     label
       ?.replaceAll(/\p{Cc}/gu, " ")
-      .replaceAll(/<|!(?=\[)|%(?=%)|\[(?=\[)|\](?=\]|$)/gu, "$&\u2060") ?? "";
+      .replaceAll(/<|!(?=\[)|%(?=%)|\[(?=\[)|\](?=[\](]|$)/gu, "$&\u2060") ?? "";
 
   return text === "" ? `[[${path}]]` : `[[${path}|${text}]]`;
 }

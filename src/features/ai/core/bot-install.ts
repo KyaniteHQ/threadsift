@@ -11,6 +11,7 @@ import type {
   BotState,
   BotUpdateView,
 } from "../../../core/contract/bot-install-contract.ts";
+import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { AUTO_INSTALL_DEFAULT, agentTokens, threadsiftBot } from "../../../core/schema/schema.ts";
 import { createToken } from "../../access/core/tokens.ts";
@@ -65,11 +66,13 @@ export async function saveBotUpdate(
   { db }: Readonly<BotInstallPorts>,
   autoInstall: boolean,
 ): Promise<BotUpdateView> {
-  const [row] = await db
-    .insert(threadsiftBot)
-    .values({ id: 1, autoInstall })
-    .onConflictDoUpdate({ target: threadsiftBot.id, set: { autoInstall } })
-    .returning();
+  const [row] = await evenIfOvertaken(
+    db
+      .insert(threadsiftBot)
+      .values({ id: 1, autoInstall })
+      .onConflictDoUpdate({ target: threadsiftBot.id, set: { autoInstall } })
+      .returning(),
+  );
 
   return viewOf(row);
 }

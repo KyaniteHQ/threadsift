@@ -1,6 +1,7 @@
 import { within } from "../../../core/contract/deadline.ts";
 import type { GrokBotResult } from "../../../core/contract/grok-bot-contract.ts";
 import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
+import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import { NetworkFailure } from "../../../core/kernel/network.ts";
 import type { Network, NetworkFailureReason } from "../../../core/kernel/network.ts";
 import type { ReadyGrokBot } from "./grok-bot-ready.ts";
@@ -28,7 +29,7 @@ function resultOfStatus(status: number): GrokBotResult {
 
 function resultOfFailure(
   reason: NetworkFailureReason | null,
-  { deadline, signal }: Readonly<{ deadline: AbortSignal; signal: AbortSignal | undefined }>,
+  { deadline, signal }: Readonly<{ deadline: AbortSignal; signal: AbortSignal | null }>,
 ): GrokBotResult {
   if (deadline.aborted) return "timeout";
 
@@ -50,18 +51,25 @@ async function discarded(body: AsyncIterable<Uint8Array>): Promise<void> {
 export async function postToGrokBot(
   network: Network,
   { row, key }: Readonly<ReadyGrokBot>,
-  { body, signal }: Readonly<{ body: string; signal?: AbortSignal | undefined }>,
+  { body, signal }: Readonly<{ body: string; signal: AbortSignal | null }>,
 ): Promise<GrokBotPost> {
   const deadline = AbortSignal.timeout(HOP_DEADLINE_MS);
 
   try {
-    const response = await network.post(row.webhookUrl, body, within(signal, deadline), {
-      "content-type": "application/json",
-      authorization: `Bearer ${key}`,
-      "x-automation-key": key,
-    });
+    const response = await network.post(
+      row.webhookUrl,
+      body,
+      within(signal ?? undefined, deadline),
+      {
+        "content-type": "application/json",
+        authorization: `Bearer ${key}`,
+        "x-automation-key": key,
+      },
+    );
 
-    await discarded(response.body).catch(() => null);
+    await bestEffort({ event: "grok-bot-answer-not-discarded", fields: {} }, () =>
+      discarded(response.body),
+    );
 
     return { result: resultOfStatus(response.status), status: response.status };
   } catch (error) {

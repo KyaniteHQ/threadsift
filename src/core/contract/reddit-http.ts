@@ -64,9 +64,13 @@ export function spacingWaitMs(sinceLastRequestMs: number): number {
   return Math.min(Math.max(0, REQUEST_SPACING_MS - sinceLastRequestMs), REQUEST_SPACING_MS);
 }
 
-export function pauseForSpacing(stored: Readonly<{ lastRequestAt: number | null }>): Promise<void> {
+export function pauseForSpacing(
+  stored: Readonly<{ lastRequestAt: number | null }>,
+  signal: AbortSignal,
+): Promise<void> {
   return pause(
     stored.lastRequestAt === null ? 0 : spacingWaitMs(Date.now() - stored.lastRequestAt),
+    signal,
   );
 }
 

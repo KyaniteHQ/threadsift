@@ -1,5 +1,5 @@
 import type { ExportFailure } from "../../../core/contract/export-contract.ts";
-import { report } from "../../../core/kernel/failure-log.ts";
+import { loggable, report } from "../../../core/kernel/failure-log.ts";
 import { ExportLibraryBusy } from "./export-changes.ts";
 import { ExportRecordRefused } from "./export-record-line.ts";
 
@@ -20,7 +20,7 @@ export async function refusing<Built>(
 
     if (!(error instanceof ExportRecordRefused)) throw error;
 
-    report("export-record-refused", { itemId: error.itemId, reason: error.message });
+    report("export-record-refused", { itemId: error.itemId, reason: loggable(error.message) });
 
     return "record-refused";
   }

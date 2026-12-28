@@ -3,7 +3,7 @@ import { continueMerges } from "../../features/wiki/core/merge-accept.ts";
 import { weeklyStages } from "../../features/wiki/core/proposal-kinds.ts";
 import { sweepDigests } from "../digest-state/digest-sweep.ts";
 import type { JobPorts } from "../jobs/job-outcome.ts";
-import { logFailure } from "../kernel/failure-log.ts";
+import { logFailure, loggable } from "../kernel/failure-log.ts";
 import { restoreHoldsLibrary } from "../library-hold/restore-hold.ts";
 import { enqueueDue } from "./jobs.ts";
 import { cleanupStages } from "./sweep-cleanups.ts";
@@ -43,7 +43,7 @@ export async function sweep(ports: JobPorts): Promise<void> {
       // oxlint-disable-next-line eslint/no-await-in-loop -- the stages run in order, and a failed stage must not skip the next.
       await run();
     } catch (error) {
-      logFailure("sweep-stage-failed", { stage }, error);
+      logFailure("sweep-stage-failed", { stage: loggable(stage) }, error);
 
       first ??= { error };
     }

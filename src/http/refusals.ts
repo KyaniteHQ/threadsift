@@ -11,7 +11,7 @@ import {
   SEARCH_INDEXING_RETRY_SECONDS,
   SearchIndexing,
 } from "../core/contract/search-indexing.ts";
-import { logFailure } from "../core/kernel/failure-log.ts";
+import { logFailure, loggable } from "../core/kernel/failure-log.ts";
 import type { AdmissionRefusal, Refusal } from "../features/paste/core/paste-refusal.ts";
 import { challengeOf } from "./bearer.ts";
 
@@ -42,7 +42,7 @@ export function notAllowed(c: Context, methods: ReadonlyArray<string>) {
 }
 
 function logRequestFailure(path: string, cause: unknown): void {
-  logFailure("request-failed", { path }, cause);
+  logFailure("request-failed", { path: loggable(path) }, cause);
 }
 
 export async function answerFailure(
@@ -90,7 +90,7 @@ export function refusing(
 export function refusing(c: Context, refusal: Readonly<Refusal>) {
   switch (refusal.status) {
     case 401: {
-      return c.json(refusal.body, 401, challengeOf("unknown"));
+      return c.json(refusal.body, 401, challengeOf(refusal.challenge));
     }
 
     case 429: {

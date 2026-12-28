@@ -20,7 +20,7 @@ import { plainMarkdown, yamlScalar } from "../../../core/kernel/markdown-escape.
 import type { ItemDetail } from "../../item/core/item-detail.ts";
 import { noteMarkdown } from "./note-markdown.ts";
 
-export const ITEM_NOTE_FORMAT = 1;
+export const ITEM_NOTE_FORMAT = 2;
 
 const SLUG_CODE_POINTS = 80;
 
@@ -164,10 +164,11 @@ export function itemNote(
 ): string {
   const postText = input.postText === null || input.postText.trim() === "" ? null : input.postText;
 
+  const omitted = new Set(omittedImages);
   const images = new Map(
     input.storedImages.map((key) => [
       key,
-      omittedImages.includes(key) ? null : (imageLinks?.get(key) ?? key.split("/").at(-1)),
+      omitted.has(key) ? null : (imageLinks?.get(key) ?? key.split("/").at(-1)),
     ]),
   );
   const render = (text: string) =>

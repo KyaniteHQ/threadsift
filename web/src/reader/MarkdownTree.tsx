@@ -6,7 +6,7 @@ import type { Options } from "remark-rehype";
 import { unified } from "unified";
 import type { PluggableList } from "unified";
 
-import { GFM_PLUGINS } from "../../../src/core/contract/gfm-markdown.ts";
+import { GFM_PLUGINS, HAST_HANDLERS } from "../../../src/core/contract/gfm-markdown.ts";
 import { readerUrl } from "../../../src/core/contract/reader-url.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
 
@@ -108,7 +108,7 @@ export function MarkdownTree({
   const processor = unified()
     .use(remarkParse)
     .use(GFM_PLUGINS)
-    .use(remarkRehype, { ...footnotes, allowDangerousHtml: true })
+    .use(remarkRehype, { ...footnotes, allowDangerousHtml: true, handlers: HAST_HANDLERS })
     .use(rehypePlugins);
 
   const tree: HastNode = processor.runSync(processor.parse(text));

@@ -64,6 +64,7 @@ export type Refusal =
   | {
       readonly kind: "unknown-token";
       readonly status: 401;
+      readonly challenge: "unknown";
       readonly body: CodedRefusal<"unknown-token">;
     }
   | {
@@ -111,7 +112,7 @@ export function refusalOf(outcome: Readonly<Unsaved>): Refusal {
       return { kind: outcome.kind, status: 403, body: scopeRefusal("delete") };
 
     case "unknown-token":
-      return { kind: outcome.kind, status: 401, body: UNKNOWN_TOKEN_REFUSAL };
+      return { kind: outcome.kind, status: 401, challenge: "unknown", body: UNKNOWN_TOKEN_REFUSAL };
 
     case "budget-spent": {
       return {

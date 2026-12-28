@@ -8,6 +8,7 @@ import { NameListSchema } from "../../../core/contract/item-wire.ts";
 import { parseJsonText } from "../../../core/contract/json-text.ts";
 import { exceedsNoteLimit } from "../../../core/contract/note-contract.ts";
 import { RELATED_MAX } from "../../../core/contract/related-contract.ts";
+import { BuiltFromSchema } from "../../../core/contract/topic-overview-contract.ts";
 
 const DESCRIPTION_MAX_CODE_POINTS = 10_000;
 const TOPICS_MAX_BYTES = 100_000;
@@ -17,6 +18,18 @@ function isNameList(text: string): boolean {
     utf8Length(text) <= TOPICS_MAX_BYTES && parseJsonText(NameListSchema, text)?.success === true
   );
 }
+
+function storedJson(schema: z.ZodType) {
+  return z.string().refine((text) => parseJsonText(schema, text)?.success === true);
+}
+
+export const TOPIC_PAGE_CELLS = {
+  built_from: storedJson(BuiltFromSchema),
+} as const satisfies Readonly<Record<string, z.ZodType>>;
+
+export const LOG_ENTRY_CELLS = {
+  tags: storedJson(NameListSchema),
+} as const satisfies Readonly<Record<string, z.ZodType>>;
 
 export const HIGHLIGHT_CELLS = {
   exact: ExactSchema,

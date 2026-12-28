@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { parseHTML } from "linkedom";
-import { afterAll, beforeAll, describe, it } from "vitest";
+import { afterAll, beforeAll, describe, it, onTestFinished } from "vitest";
 
 import type { CommentNode } from "../src/core/contract/comment-view.ts";
 import { projectText } from "../src/core/contract/text-projection.ts";
@@ -62,9 +62,9 @@ describe("the text of the Reader", () => {
         createElement(HighlightsContext, { value: HIGHLIGHTS }, createElement(Probe)),
       ),
     );
+    onTestFinished(close);
 
     assert.deepEqual([counts.get("a"), counts.get("b"), counts.get("d")], [3, 1, undefined]);
-    await close();
   });
 
   it("places a selection in whole characters, also after an emoji", (t) => {

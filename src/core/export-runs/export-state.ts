@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
@@ -6,6 +6,7 @@ import { NO_TALLY } from "../contract/export-contract.ts";
 import type { ExportFailure } from "../contract/export-contract.ts";
 import { closeMatchingJobs } from "../jobs/job-close.ts";
 import type { Database } from "../kernel/database.ts";
+import { inArray } from "../kernel/sql-expressions.ts";
 import { exportRuns, libraryChanges } from "../schema/schema.ts";
 
 export function retiredExports(db: Database, now: number): ReadonlyArray<BatchItem<"sqlite">> {

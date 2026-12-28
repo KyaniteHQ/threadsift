@@ -60,8 +60,14 @@ async function answers(base: string, deadline: number): Promise<boolean> {
       signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
     });
 
-    return response.ok && SessionSchema.safeParse(await response.json()).success;
-  } catch {
+    if (!response.ok) return false;
+
+    await answerJson("The starting Instance", response, SessionSchema);
+
+    return true;
+  } catch (error) {
+    if (!(error instanceof TypeError || error instanceof DOMException)) throw error;
+
     return false;
   }
 }
@@ -121,20 +127,20 @@ function spawnServer(root: string, scratch: string, code: string): Server {
   let port: string | null = null;
   let failure: string | null = null;
 
-  child.stderr.setEncoding("utf8");
-  child.stderr.on("data", (chunk: string) => {
-    stderr = (stderr + chunk).slice(-STDERR_TAIL);
-    port ??= LISTENING.exec(stderr)?.groups?.["port"] ?? null;
-  });
-
   const done = new Promise<void>((resolve) => {
-    child.once("exit", () => {
-      resolve();
-    });
     child.once("error", ({ message }) => {
       failure = message;
       resolve();
     });
+    child.once("close", () => {
+      resolve();
+    });
+  });
+
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (chunk: string) => {
+    stderr = (stderr + chunk).slice(-STDERR_TAIL);
+    port ??= LISTENING.exec(stderr)?.groups?.["port"] ?? null;
   });
 
   return {

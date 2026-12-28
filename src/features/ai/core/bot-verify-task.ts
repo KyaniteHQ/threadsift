@@ -11,7 +11,7 @@ export async function sendVerificationDigest(
   sample: SampleTask,
   owner: Readonly<BotOwner>,
   limits: Readonly<Pick<BotTaskStart, "deadlineMs" | "holds">>,
-  signal?: AbortSignal,
+  signal: AbortSignal | null,
 ): Promise<number | null> {
   const started = await startBotTask(ports, owner, {
     kind: sample.kind,

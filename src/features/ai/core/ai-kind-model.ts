@@ -82,8 +82,9 @@ function attemptedTask<Context, Result, Basis, Job extends AiJob>(
       job,
       singleCall: job.singleCall !== null,
       revision: ai.revision,
-      holds: declaration.holds?.(prepared.context),
+      holds: declaration.holds(prepared.context),
     },
+    null,
   );
 }
 

@@ -120,10 +120,10 @@ export function vaultRequest(
       parsed(schema, await exchange({ method: "get", path })),
     mutate: async <Output>(request: Mutation<Output>): Promise<Output> => {
       const delay = Math.max(0, lastWrite + MUTATION_GAP_MS - performance.now());
-      if (delay > 0) await pause(delay);
+      if (delay > 0) await pause(delay, signal);
       signal.throwIfAborted();
       if (request.current !== null && !(await request.current())) throw vaultFailure("stale");
-      lastWrite = performance.now();
+      lastWrite = Math.max(lastWrite, performance.now());
       return parsed(request.schema, await exchange({ method: "post", body: request.body }));
     },
   };

@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { inArray as isListed, notInArray as isNotListed, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
@@ -22,8 +22,44 @@ export function amongJson(column: Readonly<SQLWrapper>, json: string) {
   return sql`${column} in (select value from json_each(${json}))`;
 }
 
+export function listText(values: ReadonlyArray<number | string>): string {
+  return JSON.stringify(values);
+}
+
 export function among(column: Readonly<SQLWrapper>, values: ReadonlyArray<number | string>) {
-  return amongJson(column, JSON.stringify(values));
+  return amongJson(column, listText(values));
+}
+
+type MemberOf<Left> = Left extends { _: { data: infer Data } }
+  ? Data
+  : Left extends { _: { type: infer Data } }
+    ? Data
+    : unknown;
+
+interface OpenList {
+  readonly "a list of any length goes through among()": never;
+}
+
+type WrittenOut<Values extends ReadonlyArray<unknown>> = number extends Values["length"]
+  ? OpenList
+  : unknown;
+
+export function inArray(column: SQLWrapper, rows: SQLWrapper): SQL;
+export function inArray<
+  Left extends SQLWrapper,
+  const Values extends ReadonlyArray<MemberOf<Left>>,
+>(column: Left, values: Values & WrittenOut<Values>): SQL;
+export function inArray(column: SQLWrapper, values: SQLWrapper | Array<unknown>): SQL {
+  return isListed(column, values);
+}
+
+export function notInArray(column: SQLWrapper, rows: SQLWrapper): SQL;
+export function notInArray<
+  Left extends SQLWrapper,
+  const Values extends ReadonlyArray<MemberOf<Left>>,
+>(column: Left, values: Values & WrittenOut<Values>): SQL;
+export function notInArray(column: SQLWrapper, values: SQLWrapper | Array<unknown>): SQL {
+  return isNotListed(column, values);
 }
 
 export function columnAs<Column extends SQLiteColumn>(column: Column, name: string) {

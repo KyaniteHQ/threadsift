@@ -332,7 +332,7 @@ async function open(visit: Visit): Promise<void> {
   visit.network.forgetLastPage();
   await visit.page.goto(visit.path, { waitUntil: "commit" });
   await visit.page.locator(".app").first().waitFor({ state: "attached" });
-  await visit.page.evaluate((from) => import(from), MAIN);
+  await visit.page.addScriptTag({ type: "module", url: MAIN });
 }
 
 const isSeen = (locator: Locator) => locator.first().isVisible();

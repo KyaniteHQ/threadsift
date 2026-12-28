@@ -81,9 +81,11 @@ export function functionAround(node: Node): FunctionNode | null {
 }
 
 export function functionsAround(node: Node): Array<FunctionNode> {
-  const inner = functionAround(node);
+  const around: Array<FunctionNode> = [];
 
-  return inner === null ? [] : [inner, ...functionsAround(inner)];
+  for (let at = functionAround(node); at !== null; at = functionAround(at)) around.push(at);
+
+  return around;
 }
 
 export function textOf(context: Context, node: Node): string {

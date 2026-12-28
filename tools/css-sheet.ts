@@ -127,7 +127,7 @@ function nested(parents: ReadonlyArray<string>, head: string): Array<string> {
     parents.length === 0
       ? [own]
       : parents.map((parent) =>
-          own.includes("&") ? own.replaceAll("&", parent) : `${parent} ${own}`,
+          own.includes("&") ? own.replaceAll("&", () => parent) : `${parent} ${own}`,
         ),
   );
 }

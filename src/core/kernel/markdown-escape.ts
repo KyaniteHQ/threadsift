@@ -52,12 +52,16 @@ export function spacedIndents(text: string, literal: LiteralLines): string {
     .join("");
 }
 
+function withoutOpening(text: string): string {
+  return text.replace(/[![]$/u, "$&\u2060");
+}
+
 export function joinNoteParts(parts: ReadonlyArray<string>): string {
   const joined: Array<string> = [];
   let previous = "";
   for (const part of parts) {
     if (part === "") continue;
-    joined.push(part.startsWith("[") ? previous.replace(/!$/u, "&#33;") : previous);
+    joined.push(part.startsWith("[") ? withoutOpening(previous) : previous);
     previous = part;
   }
   joined.push(previous);
@@ -68,6 +72,7 @@ export function plainMarkdown(text: string): string {
   return splitLines(text)
     .map((line) =>
       escapeInline(line)
+        .replaceAll(String.raw`\<`, "&lt;")
         .replaceAll(
           /%{2,}|={2,}|(?<![\p{L}\p{N}_])#(?=[\p{L}\p{N}_])|[$]{2,}|\$(?=[^\s$][^$]*?(?<=\S)\$(?!\d))/gu,
           (marks) => marks.replaceAll(/./gu, String.raw`\$&`),

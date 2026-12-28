@@ -23,7 +23,9 @@ export async function stateAfterWaiting(id: number): Promise<Held> {
 async function readThenPause(id: number, check: number): Promise<Held> {
   const state = await fetchProposalState(id).catch(() => null);
 
-  if ((state === "open" || state === null) && check < UNDECIDED_CHECKS - 1) await pause(POLL_MS);
+  if ((state === "open" || state === null) && check < UNDECIDED_CHECKS - 1) {
+    await pause(POLL_MS, null);
+  }
 
   return state;
 }

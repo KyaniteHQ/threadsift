@@ -44,7 +44,7 @@ export function registerFileRoutes(app: OpenAPIHono, ports: Ports): void {
 
     if (image === null) return notFound(c);
 
-    return c.body(image.body, 200, {
+    return c.body(ports.sizedBody(image.body, image.size), 200, {
       "content-type": image.contentType,
       "content-length": String(image.size),
       "content-disposition": `inline; filename="${image.filename}"`,

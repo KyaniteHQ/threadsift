@@ -192,7 +192,9 @@ class Turns {
 }
 
 const inParts = <Item>(all: ReadonlyArray<Item>): Array<ReadonlyArray<Item>> =>
-  all.length === 0 ? [] : [all.slice(0, MOST_AT_A_STOP), ...inParts(all.slice(MOST_AT_A_STOP))];
+  Array.from({ length: Math.ceil(all.length / MOST_AT_A_STOP) }, (_part, index) =>
+    all.slice(index * MOST_AT_A_STOP, (index + 1) * MOST_AT_A_STOP),
+  );
 
 export async function walkScreens(
   browser: Browser,

@@ -21,6 +21,7 @@ export function reasonsOf(error: z.ZodError): string {
 
       if (alternatives.length === 0) return `${where}: ${issue.message}`;
 
+      // oxlint-disable-next-line threadsift/outside-text -- The depth is that of the unions in our own schemas.
       const reasons = alternatives.map((nested) => `[${reasonsOf(nested)}]`);
 
       return `${where}: no accepted form fits, ${reasons.join(" or ")}`;
@@ -34,6 +35,7 @@ interface SchemaNode {
   readonly anyOf?: ReadonlyArray<SchemaNode> | undefined;
 }
 
+// oxlint-disable-next-line threadsift/outside-text -- The input is the JSON Schema that zod writes for our own contracts.
 const SchemaNodeSchema: z.ZodType<SchemaNode> = z.lazy(() =>
   z.looseObject({
     properties: z.record(z.string(), SchemaNodeSchema).optional(),
@@ -47,6 +49,7 @@ function namesIn(node: Readonly<SchemaNode>): ReadonlyArray<string> {
 
   if (node.items !== undefined) nested.push(node.items);
 
+  // oxlint-disable-next-line threadsift/outside-text -- The depth is that of our own schemas.
   return Object.keys(node.properties ?? {}).concat(nested.flatMap((child) => namesIn(child)));
 }
 
@@ -58,13 +61,13 @@ export function fieldNamesOf(...schemas: ReadonlyArray<z.ZodType>): ReadonlyArra
   );
 }
 
-function shown(key: string, known: ReadonlyArray<string>): string {
+function shown(key: string, known: ReadonlySet<string>): string {
   if (/^\d+$/u.test(key)) return "#";
 
-  return known.includes(key) ? key : "*";
+  return known.has(key) ? key : "*";
 }
 
-export function issueCodesOf(error: z.ZodError, known: ReadonlyArray<string>): string {
+export function issueCodesOf(error: z.ZodError, known: ReadonlySet<string>): string {
   return error.issues
     .map((issue, index) => {
       const where = issue.path.map((key) => shown(String(key), known)).join(".");
@@ -72,6 +75,7 @@ export function issueCodesOf(error: z.ZodError, known: ReadonlyArray<string>): s
 
       if (alternatives.length === 0) return `${issue.code}@${where}`;
 
+      // oxlint-disable-next-line threadsift/outside-text -- The depth is that of the unions in our own schemas.
       const codes = alternatives.map((nested) => issueCodesOf(nested, known));
 
       return `${issue.code}@${where}[${codes.join("|")}]`;

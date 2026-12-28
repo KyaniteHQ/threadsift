@@ -113,12 +113,17 @@ export const clearDots = () => allDots().filter(({ ratio }) => ratio() >= MARK_F
 
 function framesOf(field: Element): Array<Element> {
   const most = field.getBoundingClientRect().height + FRAME_ROOM;
-  const upwards = (element: Element | null): Array<Element> =>
-    element === null || element.getBoundingClientRect().height > most
-      ? []
-      : [element, ...upwards(element.parentElement)];
+  const frames: Array<Element> = [];
 
-  return upwards(field);
+  for (
+    let element: Element | null = field;
+    element !== null && element.getBoundingClientRect().height <= most;
+    element = element.parentElement
+  ) {
+    frames.push(element);
+  }
+
+  return frames;
 }
 
 function fieldEdges(): Array<Fault> {

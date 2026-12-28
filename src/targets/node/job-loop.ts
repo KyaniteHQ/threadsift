@@ -5,7 +5,7 @@ import { scheduledTick } from "../../core/compose/tick.ts";
 import { NOTHING } from "../../core/contract/nothing.ts";
 import { HOP_DEADLINE_MS } from "../../core/contract/request-waits.ts";
 import type { JobPorts } from "../../core/jobs/job-outcome.ts";
-import { logFailure } from "../../core/kernel/failure-log.ts";
+import { logFailure, loggable } from "../../core/kernel/failure-log.ts";
 import type { JobQueue } from "../../core/kernel/job-queue.ts";
 import { CAPACITY } from "./capacity.ts";
 
@@ -19,7 +19,7 @@ export const STOP_BUDGET_MS = CONTAINER_STOP_GRACE_MS - STOP_MARGIN_MS;
 const STOP_WAIT_MS = Math.min(HOP_DEADLINE_MS + STOP_MARGIN_MS, STOP_BUDGET_MS);
 
 function reportFailure(what: string, cause: unknown): void {
-  logFailure("job-loop-failed", { what }, cause);
+  logFailure("job-loop-failed", { what: loggable(what) }, cause);
 }
 
 export class JobLoop {
@@ -34,7 +34,7 @@ export class JobLoop {
     },
   };
 
-  private running = false;
+  private life: "idle" | "running" | "stopped" = "idle";
   private ticking = false;
   private draining = false;
   private woken = false;
@@ -51,7 +51,10 @@ export class JobLoop {
 
   async start(): Promise<void> {
     await abandonRunning(this.ports());
-    this.running = true;
+
+    if (this.life !== "idle") return;
+
+    this.life = "running";
     this.wake();
     this.timers.push(
       setInterval(() => {
@@ -64,7 +67,7 @@ export class JobLoop {
   }
 
   async stop(): Promise<void> {
-    this.running = false;
+    this.life = "stopped";
 
     for (const timer of this.timers) clearInterval(timer);
 
@@ -100,7 +103,7 @@ export class JobLoop {
   }
 
   private wake(): void {
-    if (!this.running) return;
+    if (this.life !== "running") return;
 
     if (this.draining) {
       this.woken = true;
@@ -141,7 +144,7 @@ export class JobLoop {
   }
 
   private async startJobs(ports: JobPorts): Promise<void> {
-    if (!this.running || this.runs.size >= CAPACITY.jobs) return;
+    if (this.life !== "running" || this.runs.size >= CAPACITY.jobs) return;
 
     const job = await startNextDue(ports, this.runPorts);
 

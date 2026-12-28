@@ -1,6 +1,15 @@
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { bindingOf, bodyOf, initOf, isPause, isSame, namesIn, reaches } from "./tool-calls.ts";
+import {
+  bindingOf,
+  bodyOf,
+  importedText,
+  initOf,
+  isPause,
+  isSame,
+  namesIn,
+  reaches,
+} from "./tool-calls.ts";
 import { calledMethod, FUNCTIONS, propertyOf, someWithin } from "./tree.ts";
 
 type Node = ESTree.Node;
@@ -10,12 +19,22 @@ const TAKES: ReadonlySet<string | null> = new Set(["clear", "delete", "pop", "sh
 const SIZES: ReadonlySet<string | null> = new Set(["length", "size"]);
 const STEPS: ReadonlySet<string> = new Set(["+", "-"]);
 const EQUALS: ReadonlySet<string> = new Set(["!==", "==="]);
+const IMPORTED_CLOCK = /\.now\(/u;
 const LEAVES = /^(?:abort|die|exit|fail|reject)/u;
 const COMPARISONS: ReadonlySet<string> = new Set(["<", "<=", ">", ">="]);
+
+function readsClock(context: Context, callee: Node): boolean {
+  const body = bodyOf(context, callee);
+
+  return body === null
+    ? IMPORTED_CLOCK.test(importedText(context, callee))
+    : someWithin(body, (part) => propertyOf(part) === "now");
+}
 
 const tellsTime = (context: Context, node: Node): boolean =>
   someWithin(node, (inner) => {
     if (propertyOf(inner) === "now") return true;
+    if (inner.type === "CallExpression") return readsClock(context, inner.callee);
 
     const init = inner.type === "Identifier" ? initOf(context, inner) : null;
 

@@ -15,14 +15,15 @@ async function stoppedMoving(element: Element): Promise<void> {
         resolve(element.getBoundingClientRect().top);
       });
     });
-  const settle = async (last: number, still: number): Promise<void> => {
-    if (still >= STILL_FRAMES) return;
+  let last = Number.NaN;
+  let still = 0;
+
+  while (still < STILL_FRAMES) {
     const top = await nextFrame();
 
-    await settle(top, top === last ? still + 1 : 0);
-  };
-
-  await settle(Number.NaN, 0);
+    still = top === last ? still + 1 : 0;
+    last = top;
+  }
 }
 
 export async function capture(

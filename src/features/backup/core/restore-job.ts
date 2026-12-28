@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { elapsedDeadline } from "../../../core/contract/deadline.ts";
 import type { ElapsedDeadline } from "../../../core/contract/deadline.ts";
@@ -17,6 +17,7 @@ import { defineJob } from "../../../core/jobs/job-spec.ts";
 import { resultsOf } from "../../../core/kernel/batch-results.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedResults } from "../../../core/kernel/guards.ts";
+import { inArray } from "../../../core/kernel/sql-expressions.ts";
 import { restoreRuns } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { migrationRead } from "./export-format.ts";

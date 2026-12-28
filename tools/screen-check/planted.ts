@@ -10,6 +10,8 @@ import { onFreePort } from "../sample-instance/loopback.ts";
 import { walkScreens } from "./walk-screens.ts";
 import type { Finding, Landmarks } from "./walk-visit.ts";
 
+const KEEP_ALIVE_MS = 60_000;
+
 const FACE = join(
   import.meta.dirname,
   "..",
@@ -246,7 +248,9 @@ function surprises(findings: ReadonlyArray<Finding>): Array<string> {
 
 export async function plantedSurprises(browser: Browser, atOnce: number): Promise<Array<string>> {
   const face = await readFile(FACE);
-  const { port, server } = await onFreePort(() => createServer(answerer(face)));
+  const { port, server } = await onFreePort(() =>
+    createServer({ keepAliveTimeout: KEEP_ALIVE_MS }, answerer(face)),
+  );
 
   return withCleanup(
     { event: "planted-pages-not-closed", fields: {} },

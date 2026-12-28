@@ -41,6 +41,22 @@ function checked(contentType: string | null, bytes: Uint8Array, cut: boolean): C
     : { ok: false, reason: "type-mismatch" };
 }
 
+function unescaped(payload: string): string | null {
+  try {
+    return decodeURIComponent(payload);
+  } catch {
+    return null;
+  }
+}
+
+function bytesOfBase64(base64: string): Uint8Array<ArrayBuffer> | null {
+  try {
+    return Uint8Array.fromBase64(base64);
+  } catch {
+    return null;
+  }
+}
+
 export function decoded(dataUrl: string): Downloaded {
   const comma = dataUrl.indexOf(",");
   const [type = "", ...parameters] = dataUrl.slice("data:".length, comma).split(";");
@@ -53,18 +69,19 @@ export function decoded(dataUrl: string): Downloaded {
 
   if (payload.length > PAYLOAD_CHARACTERS) return { ok: false, reason: "too-large" };
 
-  try {
-    const base64 = decodeURIComponent(payload).replaceAll(BASE64_WHITESPACE, "");
+  const base64 = unescaped(payload)?.replaceAll(BASE64_WHITESPACE, "") ?? null;
 
-    if (base64.length > BASE64_CHARACTERS) return { ok: false, reason: "too-large" };
-
-    const bytes = Uint8Array.fromBase64(base64);
-    const verdict = checked(type, bytes, bytes.length > IMAGE_MAX_BYTES);
-
-    return verdict.ok ? { ...verdict, bytes, finalUrl: null } : verdict;
-  } catch {
-    return { ok: false, reason: "not-an-image" };
+  if (base64 !== null && base64.length > BASE64_CHARACTERS) {
+    return { ok: false, reason: "too-large" };
   }
+
+  const bytes = base64 === null ? null : bytesOfBase64(base64);
+
+  if (bytes === null) return { ok: false, reason: "not-an-image" };
+
+  const verdict = checked(type, bytes, bytes.length > IMAGE_MAX_BYTES);
+
+  return verdict.ok ? { ...verdict, bytes, finalUrl: null } : verdict;
 }
 
 export async function downloaded(

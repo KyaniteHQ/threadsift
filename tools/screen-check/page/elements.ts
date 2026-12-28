@@ -35,8 +35,15 @@ export const isOff = (element: Element) =>
 
 export const px = (text: string): number => Number(text.replace("px", "")) || 0;
 
-export const parentsOf = (element: Element | null): Array<Element> =>
-  element === null || element === app() ? [] : [element, ...parentsOf(element.parentElement)];
+export function parentsOf(from: Element | null): Array<Element> {
+  const parents: Array<Element> = [];
+
+  for (let element = from; element !== null && element !== app(); element = element.parentElement) {
+    parents.push(element);
+  }
+
+  return parents;
+}
 
 export const hasText = (element: Element) =>
   [...element.childNodes].some(

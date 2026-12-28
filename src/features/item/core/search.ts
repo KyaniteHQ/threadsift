@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, not, sql } from "drizzle-orm";
+import { and, eq, isNull, not, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
@@ -9,6 +9,7 @@ import type { Repository } from "../../../core/contract/item-detail-wire.ts";
 import { digestOn, hasAheadDigest } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
+import { inArray, among } from "../../../core/kernel/sql-expressions.ts";
 import { digests, items, searchParts } from "../../../core/schema/schema.ts";
 import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
 import { partChunks, partFolded } from "./search-chunks.ts";
@@ -57,7 +58,7 @@ export function replacing(
 
   return db
     .delete(searchParts)
-    .where(and(inArray(searchParts.itemId, owners), inArray(searchParts.kind, kinds)));
+    .where(and(inArray(searchParts.itemId, owners), among(searchParts.kind, kinds)));
 }
 
 export function itemPartsDropped(
@@ -67,7 +68,7 @@ export function itemPartsDropped(
 ) {
   return db
     .delete(searchParts)
-    .where(and(eq(searchParts.itemId, itemId), inArray(searchParts.kind, kinds)));
+    .where(and(eq(searchParts.itemId, itemId), among(searchParts.kind, kinds)));
 }
 
 function partColumns(kind: SearchPartKind, body: SQL<string>, folded: SQL<string>) {

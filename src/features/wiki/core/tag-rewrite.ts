@@ -1,10 +1,11 @@
-import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gt, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { linkedTagIds } from "../../../core/digest-state/digest-stored.ts";
 import { itemTagsMerged } from "../../../core/digest-state/item-tags.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { inArray } from "../../../core/kernel/sql-expressions.ts";
 import { statementsOf, together, written } from "../../../core/library-hold/change.ts";
 import { items, itemTags, tags as tagRows } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";

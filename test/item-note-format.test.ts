@@ -13,7 +13,7 @@ const IMAGE = itemFileKey(7, "img-1-0-0.png");
 const OMITTED = itemFileKey(8, "img-1-0-0.png");
 
 const LAYOUTS: Readonly<Record<number, Readonly<{ full: string; sparse: string }>>> = {
-  1: {
+  2: {
     full: `---
 id: 7
 aliases: ["A *plain* title"]
@@ -223,7 +223,7 @@ it("shows the words of a summary and a post as words, not as formatting that Obs
     noteBodyOf("Uses *stars*, <b>tags</b> and [[a link]].", "Use %%cell magic%% in notebooks."),
     `## Summary
 
-Uses \\*stars\\*, \\<b\\>tags\\</b\\> and \\[\\[a link\\]\\].
+Uses \\*stars\\*, &lt;b\\>tags&lt;/b\\> and \\[\\[a link\\]\\].
 
 ## Page text
 

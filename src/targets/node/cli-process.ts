@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 
 import { PROBE_MS } from "../../core/contract/request-waits.ts";
-import { errnoCodeOf, withCleanup } from "../../core/kernel/failure-log.ts";
+import { errnoCodeOf, reportFailure, withCleanup } from "../../core/kernel/failure-log.ts";
 import { Capture } from "./cli-capture.ts";
 import { holdSlotUntil } from "./slots.ts";
 
@@ -118,7 +118,9 @@ class Execution {
     this.child.on("close", (code) => {
       this.closed(code);
     });
-    this.signal.addEventListener("abort", this.onAbort, { once: true });
+
+    if (this.signal.aborted) this.onAbort();
+    else this.signal.addEventListener("abort", this.onAbort, { once: true });
   }
 
   private overflowed(): void {
@@ -213,7 +215,8 @@ export function runProcess(spec: Readonly<ProcessSpec>, signal: AbortSignal): Pr
 
     try {
       execution = new Execution(spec, signal, { answer: resolve, free: freed.resolve });
-    } catch {
+    } catch (cause) {
+      reportFailure({ event: "cli-spawn-failed", fields: {} }, cause);
       resolve({ kind: "spawn-failed" });
 
       return;
@@ -229,7 +232,9 @@ async function isExecutable(path: string): Promise<boolean> {
     await access(path, constants.X_OK);
 
     return (await stat(path)).isFile();
-  } catch {
+  } catch (cause) {
+    if (errnoCodeOf(cause) === "none") throw cause;
+
     return false;
   }
 }
@@ -277,9 +282,16 @@ export function answerWithin<Answer>(
   unanswered: Answer,
 ): Promise<Answer> {
   const deadline = AbortSignal.any([AbortSignal.timeout(PROBE_MS), shutdown]);
+
+  if (deadline.aborted) return Promise.resolve(unanswered);
+
   const answer = new Promise<Answer>((resolve) => {
     resolve(probe(deadline));
-  }).catch(() => unanswered);
+  }).catch((cause: unknown) => {
+    reportFailure({ event: "cli-probe-failed", fields: {} }, cause);
+
+    return unanswered;
+  });
 
   const expired = new Promise<Answer>((resolve) => {
     deadline.addEventListener("abort", () => {

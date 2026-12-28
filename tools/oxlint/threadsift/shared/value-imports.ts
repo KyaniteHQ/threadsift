@@ -67,11 +67,7 @@ function specifiersOf(file: string): ReadonlyArray<string> {
 }
 
 function isSourceFile(path: string): boolean {
-  try {
-    return SOURCE_FILE.test(path) && statSync(path).isFile();
-  } catch {
-    return false;
-  }
+  return SOURCE_FILE.test(path) && statSync(path, { throwIfNoEntry: false })?.isFile() === true;
 }
 
 export function sourceFileOf(from: string, specifier: string): string | null {

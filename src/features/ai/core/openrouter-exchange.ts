@@ -49,7 +49,7 @@ async function activated(send: Fetch, key: string, deadline: number): Promise<bo
     return false;
   }
 
-  await pause(ACTIVATION_POLL_MS);
+  await pause(ACTIVATION_POLL_MS, null);
 
   return activated(send, key, deadline);
 }

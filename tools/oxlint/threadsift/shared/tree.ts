@@ -46,6 +46,38 @@ export function enclosing(start: Node, types: ReadonlySet<string>): Node | null 
   return null;
 }
 
+export function calledName(call: ESTree.CallExpression): string | null {
+  return call.callee.type === "Identifier" ? call.callee.name : calledMethod(call);
+}
+
+export function keyOf(property: Node): string | null {
+  if (!("key" in property) || !("computed" in property) || property.computed) return null;
+
+  if (property.key?.type === "Literal") return String(property.key.value);
+
+  return property.key?.type === "Identifier" ? property.key.name : null;
+}
+
+export function precedes(first: Node, second: Node): boolean {
+  return first.range[1] <= second.range[0];
+}
+
+export const LOOPS: ReadonlySet<string> = new Set([
+  "DoWhileStatement",
+  "ForInStatement",
+  "ForOfStatement",
+  "ForStatement",
+  "WhileStatement",
+]);
+
+export function bodyOf(node: Node): Node | null {
+  return node.type === "ArrowFunctionExpression" ||
+    node.type === "FunctionDeclaration" ||
+    node.type === "FunctionExpression"
+    ? node.body
+    : null;
+}
+
 export const FUNCTIONS: ReadonlySet<string> = new Set([
   "FunctionDeclaration",
   "FunctionExpression",

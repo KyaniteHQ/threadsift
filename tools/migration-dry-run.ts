@@ -5,7 +5,6 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
-  rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -13,7 +12,8 @@ import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
 
 import { openDatabase } from "../src/targets/node/database.ts";
-import { migrationLines, rolledBack } from "./migration-compare.ts";
+import { DATABASE_WAIT_MS, migrationLines, rolledBack } from "./migration-compare.ts";
+import { removeFolder, withFolder } from "./remove-folder.ts";
 
 const USAGE =
   "Usage: node tools/migration-dry-run.ts (<database file> | --seed <sql file>) [--migrations <dir>] [--rollback <sql file>]";
@@ -21,7 +21,7 @@ const USAGE =
 class Refused extends Error {}
 
 function snapshotOf(source: string, target: string): string {
-  const sqlite = new DatabaseSync(source, { readOnly: true });
+  const sqlite = new DatabaseSync(source, { readOnly: true, timeout: DATABASE_WAIT_MS });
 
   try {
     sqlite.prepare("vacuum into ?").run(target);
@@ -46,7 +46,7 @@ function seeded(directory: string, migrations: string, seed: string): string {
 
   openDatabase(file, earlier).close();
 
-  const sqlite = new DatabaseSync(file);
+  const sqlite = new DatabaseSync(file, { timeout: DATABASE_WAIT_MS });
 
   try {
     sqlite.exec(readFileSync(seed, "utf8"));
@@ -108,7 +108,7 @@ function dryRun(directory: string): ReadonlyArray<string> {
 const directory = mkdtempSync(join(tmpdir(), "threadsift-migration-dry-run-"));
 
 const removeCopies = () => {
-  rmSync(directory, { recursive: true, force: true });
+  removeFolder(directory);
 };
 
 for (const [signal, code] of [
@@ -122,12 +122,10 @@ for (const [signal, code] of [
 }
 
 try {
-  process.stdout.write(`${dryRun(directory).join("\n")}\n`);
+  withFolder(directory, () => process.stdout.write(`${dryRun(directory).join("\n")}\n`));
 } catch (error) {
   if (!(error instanceof Refused)) throw error;
 
   process.stderr.write(`migration-dry-run: ${error.message}\n${USAGE}\n`);
   process.exitCode = 2;
-} finally {
-  removeCopies();
 }

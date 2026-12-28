@@ -5,7 +5,7 @@ import { MINUTE_MS } from "../../../core/contract/time-units.ts";
 import { claimingRun, endedRuns } from "../../../core/jobs/scheduled-run.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
-import { guardHolds, holdsNoRow } from "../../../core/kernel/guards.ts";
+import { evenIfOvertaken, guardHolds, holdsNoRow } from "../../../core/kernel/guards.ts";
 import { longAgo } from "../../../core/kernel/sql-expressions.ts";
 import { libraryRead, showsLibrary } from "../../../core/library-hold/library-identity.ts";
 import { holdsNoRestore } from "../../../core/library-hold/restore-hold.ts";
@@ -72,7 +72,7 @@ export async function underCheckLease<Result>(
     throw error;
   } finally {
     await bestEffort({ event: "x-check-lease-not-released", fields: {} }, () =>
-      endedRuns(db, eq(scheduledRuns.task, task)),
+      evenIfOvertaken(endedRuns(db, eq(scheduledRuns.task, task))),
     );
   }
 }
