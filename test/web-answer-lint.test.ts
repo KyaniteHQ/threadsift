@@ -150,11 +150,16 @@ const PROBES = {
       "callOk(del(LIMIT), `/api/notes/${id}`, { tolerates: [404] });",
       "callOk(del(LIMIT), `/api/items/${id}/source`, { tolerates: [404] });",
       'callOk(del(LIMIT), "/api/github-token");',
+      'parsedOrNull("GET", `/api/notes/${id}`, NoteSchema, 404);',
+      'parsedFrom("GET", "/api/notes", NotesSchema);',
+      "parsedFrom(post(LIMIT), `/api/notes/${id}`, NoteSchema);",
     ],
     invalid: [
       "callOk(del(LIMIT), `/api/notes/${id}`);",
       "callOk(del(LIMIT), `/api/items/${id}/source`);",
       "callOk(del(LIMIT), `/api/notes/${id}`, { tolerates: [409] });",
+      'parsedFrom("GET", `/api/notes/${id}`, NoteSchema);',
+      'const read = "GET"; callOk(read, "/api/notes/" + String(id));',
     ],
   },
   "checked-ready": {

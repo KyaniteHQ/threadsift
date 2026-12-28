@@ -22,6 +22,10 @@ function isDelete(context: Context, method: Node): boolean {
     : method.type === "CallExpression" && calledAs(context, method) === "del";
 }
 
+function isRead(method: Node): boolean {
+  return method.type === "Literal" && method.value === "GET";
+}
+
 function piecesOf(context: Context, path: Node): ReadonlyArray<string | null> {
   const source = valueOf(context, path);
 
@@ -71,11 +75,12 @@ export const goneSubjectRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Require a deletion of one thing by its id to accept 404: another tab, an agent, a Restore or a first try whose answer was lost can have deleted it already.",
+        "Require a read or a deletion of one thing by its id to accept 404: another tab, an agent, a Restore or a first try whose answer was lost can have deleted it already.",
     },
     messages: {
       removal:
         "This deletion fails when the thing is gone already, although the person has what they asked for. Tolerate 404: { tolerates: [404] }.",
+      read: "This read treats a deleted thing as a failed read, so the screen keeps the old copy and offers to try again. Answer for 404 apart: parsedOrGone or parsedOrNull.",
     },
     schema: [],
   },
@@ -86,10 +91,13 @@ export const goneSubjectRule = defineRule({
 
         if (given === undefined || path === undefined) return;
 
-        if (!isDelete(context, valueOf(context, given))) return;
+        const method = valueOf(context, given);
+        const removes = isDelete(context, method);
+
+        if (!removes && !isRead(method)) return;
 
         if (namesOneThing(context, path) && !handlesGone(call)) {
-          context.report({ node: call, messageId: "removal" });
+          context.report({ node: call, messageId: removes ? "removal" : "read" });
         }
       },
     };
