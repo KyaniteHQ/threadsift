@@ -67,6 +67,7 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 - After a refusal, only the lines of a message past its first may push the form down, because the forms keep one line free.
 - The last part also walks the pages of `PLANTED`, each with one fault, and fails when the walk misses it. A new kind of problem needs a page there.
 - A new page needs its landmarks in `SHOWS`, which tell the page from a missing one.
+- The walk takes view transitions out of the page, because they stop all frames of headless Chromium when its frame rate is not limited. It also makes the page's timers from 500 ms up 20 times longer, so that a slow machine does not end a wait of the app. What the app shows only after such a wait is not walked.
 - A line in the output names a kind of control once and up to three screens where it was seen.
 
 ## Live check

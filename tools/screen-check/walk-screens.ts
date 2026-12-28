@@ -134,6 +134,12 @@ async function atStop(
     await context.addInitScript(
       ([key, look]) => {
         Reflect.deleteProperty(Document.prototype, "startViewTransition");
+
+        const start = window.setTimeout.bind(window);
+        const startLater = (run: () => void, wait = 0) =>
+          start(run, wait >= 500 ? wait * 20 : wait);
+
+        Object.defineProperty(window, "setTimeout", { value: startLater });
         if (window.location.protocol !== "about:") localStorage.setItem(key, look);
       },
       [looks.storageKey, JSON.stringify(looks.first)] as const,
