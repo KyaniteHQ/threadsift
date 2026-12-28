@@ -114,6 +114,7 @@ it("refuses a list of another row that each row of the statement parses again", 
     rescansOf(database, [
       missing("books.shelf_id"),
       "select id from books where exists (select 1 from json_each(books.title) as built where built.value = 1)",
+      "select id from books where exists (select 1 from json_each('[1, 2]') as built where instr(books.title, built.value) > 0)",
     ]),
     [],
   );

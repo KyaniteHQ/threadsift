@@ -138,6 +138,12 @@ function isTied(statement: string, table: string, rows: ReadonlyArray<string>): 
   );
 }
 
+function isLookedUp(statement: string, list: string): boolean {
+  const value = String.raw`(?:json_extract\(\s*)?"?\b${list}"?\."?(?:value|atom)\b"?(?:\s*,\s*'[^']*'\s*\))?`;
+
+  return new RegExp(String.raw`${value}\s*=|=\s*${value}`, "u").test(statement);
+}
+
 interface PerRow {
   readonly rows: ReadonlyArray<string>;
   readonly beside: ReadonlyArray<string>;
@@ -150,6 +156,7 @@ function isParsedAgain(statement: string, step: Step, { rows, beside, isNested }
   const tied = beside.filter((table) => isTied(statement, table, rows));
 
   return (
+    isLookedUp(statement, alias) &&
     !lists.some((list) => names(list, [...rows, ...tied])) &&
     (isNested || lists.some((list) => names(list, beside) || WRITTEN_OUT.test(list)))
   );
