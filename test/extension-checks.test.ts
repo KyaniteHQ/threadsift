@@ -188,6 +188,33 @@ void browser.scripting.executeScript({ target, func: seen }).catch(fail);`,
       [/lib\/title\.ts:2: this runs in a tab/u, /pins\.ts:5: this runs in a tab/u],
     ));
 
+  it("finds a stylesheet that shows what a page hid", async () => {
+    const shared = "design/system/components.css";
+    const pages = "extension/entrypoints/pages.css";
+
+    const sheets = {
+      "design/system/system.css": '@import "./components.css" layer(components);',
+      [shared]: "[hidden] { display: none !important; }\n.btn { display: inline-flex; }",
+      "web/src/app.css": "@media (width < 40rem) { .columns { display: grid; } }",
+      [pages]: ".form { display: grid; }",
+    };
+
+    await Promise.all([
+      finds(
+        "check-hidden.ts",
+        sheets,
+        {
+          [shared]: "@media print { [hidden] { display: none !important; } }",
+          "web/src/app.css": "[hidden] { display: none !important; }",
+        },
+        [/pages\.css: "\.form" sets display, so it shows/u],
+      ),
+      finds("check-hidden.ts", sheets, { [pages]: "#form { display: flex !important; }" }, [
+        /pages\.css: "#form" sets an important display/u,
+      ]),
+    ]);
+  });
+
   it("stops when the pages or the content scripts it reads have moved", async () => {
     const moved = await Promise.all([
       outcomeOf("extension-state.ts", {

@@ -23,6 +23,7 @@ export interface Rule {
   readonly weight: number;
   readonly order: number;
   readonly declarations: ReadonlyMap<string, string>;
+  readonly important: ReadonlySet<string>;
 }
 
 export type Place = Pick<Rule, "around" | "last" | "within">;
@@ -163,8 +164,19 @@ function declarationsIn(body: string): Map<string, string> {
   );
 }
 
+function importantIn(body: string): Set<string> {
+  return new Set(
+    segments(body).flatMap(({ head, body: nested }) =>
+      nested === undefined && /!\s*important$/iu.test(head)
+        ? [head.slice(0, head.indexOf(":")).trim()]
+        : [],
+    ),
+  );
+}
+
 function ruleOf(path: string, selector: string, body: string, within: string): Array<Rule> {
   const declarations = declarationsIn(body);
+  const important = importantIn(body);
 
   if (declarations.size === 0) return [];
 
@@ -181,6 +193,7 @@ function ruleOf(path: string, selector: string, body: string, within: string): A
       selector: text.replaceAll(/\s+/gu, " "),
       within,
       declarations,
+      important,
       weight: weightOf(weighed),
       order: 0,
       conditions: compounds

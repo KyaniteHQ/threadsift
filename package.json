@@ -26,6 +26,7 @@
     "check:store-listing": "node tools/check-extension.ts",
     "check:restated": "node tools/check-restated-rules.ts",
     "check:styles": "node tools/check-styles.ts",
+    "check:hidden": "node tools/check-hidden.ts",
     "check:type-scale": "node tools/check-type-scale.ts",
     "check:unicode": "node tools/check-unicode-version.ts",
     "check:versions": "node tools/release.ts check",
