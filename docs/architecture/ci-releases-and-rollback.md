@@ -61,7 +61,7 @@ Only collaborators can open a pull request (a repository setting), and no check 
 
 - It needs free room of about the table with its indexes, on the container's volume or under D1's limit (10 GB on Workers Paid, 500 MB on Free). `cf d1 get <database id>` prints the size now.
 - D1 gives a query 30 seconds. A copy of 500,000 comments took about 6 s on local D1.
-- D1 keeps foreign keys on. To rebuild a table that others reference, set `PRAGMA defer_foreign_keys = on`, set a copy aside, drop the table, create it under the same name with its unique index, and fill it, as migration 0023 does. A `__new_` table renamed over the dropped one fails at the commit.
+- D1 keeps foreign keys on. To rebuild a table that others reference, set `PRAGMA defer_foreign_keys = on`, set a copy aside, drop the table, create it under the same name with its unique index, and fill it. A `__new_` table renamed over the dropped one fails at the commit.
 - Renaming the old table in place keeps its old CHECK names, so the schema would differ from a fresh one.
 
 ### Dry run of a migration
@@ -171,41 +171,6 @@ Since 2026-12-07 Chrome accepts only a CRX signed with the key in the secret `CH
 
 - Never store the signed CRX as an artifact: the repository is public, so anyone could download it before the release.
 - When the key is lost, no update can be uploaded until the store's support replaces it, which takes up to a week. Then commit the new public key and set the new secret in one change. The next dry run (the release workflow, started by hand) shows the new SHA-256.
-
-## Moving a database onto the baseline
-
-`migrations/0000_baseline.sql` replaces the 29 migrations `0000_schema.sql` to `0028_x_reader_grok_cli_removed.sql` and builds the same schema. A database that applied the 29 needs only its `d1_migrations` ledger changed. Until then the new build fails with `table "agent_tokens" already exists`: the container exits, and a deploy stops before it publishes the Worker.
-
-Finish these steps before the new image starts or the deploy runs. Work from a checkout, with its packages installed, of the commit that adds the baseline, which `git log --diff-filter=A --format=%H -1 -- migrations/0000_baseline.sql` prints, because a later migration fails steps 2 and 5. The later migrations apply after step 6.
-
-The D1 commands take a database id and reach the real database unless they have `--local`. `npx cf@1.3.0 d1 list --name <database name>` prints the id as `uuid`. The checkout of that commit has no `cf` of its own, so `npx` fetches it. Sign in first with `npx cf@1.3.0 auth login`. Before step 4, check that the id is the database that the Instance's Worker binds in the Cloudflare dashboard, because a command that reaches another database rewrites that ledger.
-
-An older database first updates through the 29 files (step 1), which has three traps:
-- 0013 stops at a thread of `reddit_comments` that holds both `t1_x` and `x` (the container exits, D1 keeps the earlier files applied). Find such a pair first. The owner decides which comment goes.
-- 0026 drops the password, so the owner resets the owner key with the operator code. Agent tokens keep working.
-- An Export made before the update no longer restores. Export again afterwards.
-
-1. **Check the precondition.** The ledger lists exactly the 29 old names. `SELECT count(*), min(name), max(name) FROM d1_migrations` returns `29`, `0000_schema.sql` and `0028_x_reader_grok_cli_removed.sql`, and the names equal the output of `git ls-tree --name-only "$(git log --diff-filter=A --format=%H -1 -- migrations/0000_baseline.sql)^:migrations/" | grep '\.sql$'`. A database that lists fewer names runs an older release. Update it to the last commit before the one that adds `migrations/0000_baseline.sql`, so the 29 files apply, and then start here.
-2. **Compare it with the baseline.** Build a scratch database from the baseline: `sqlite3 baseline.sqlite < migrations/0000_baseline.sql`, or for D1 `npx cf@1.3.0 d1 migrations apply 00000000-0000-4000-8000-000000000000 --local --persist-to <folder>`. The `sqlite3` must be 3.42 or newer, because the baseline seeds `log_start` with `unixepoch('subsec')` and an older `sqlite3` fails at that row. Read both databases with this query and compare the output; the outputs must be equal.
-
-   ```sh
-   QUERY="SELECT type, name, tbl_name, sql FROM sqlite_master WHERE substr(name, 1, 7) <> 'sqlite_' AND substr(name, 1, 4) <> '_cf_' AND name <> 'd1_migrations' ORDER BY 1, 2"
-   ```
-
-   For a container, run `diff <(sqlite3 baseline.sqlite "$QUERY") <(sqlite3 <copy of the database file> "$QUERY")`. For D1, run `npx cf@1.3.0 d1 raw <database id> --sql "$QUERY" | jq -S '.[0].results'` once for the real database and once with the id of the scratch database and `--local --persist-to <folder>`, and `diff` the two outputs.
-3. **Stop every writer, then back it up.** Stop every writer: for a container, stop it; for a Worker, stop its HTTP requests, its Queue consumer and its cron trigger. Keep them stopped through step 5. For a container, run `sqlite3 <database file> "VACUUM INTO '<backup file>'"`. For D1, run `npx cf@1.3.0 d1 time-travel get-bookmark <database id>` and write down the bookmark. Then read the row counts with `SELECT (SELECT count(*) FROM items) AS items, (SELECT count(*) FROM digests) AS digests, (SELECT count(*) FROM highlights) AS highlights` and write them down.
-4. **Replace the ledger rows with the baseline name.** Save these two statements as `baseline-ledger.sql`:
-
-   ```sql
-   UPDATE d1_migrations SET name = '0000_baseline.sql' WHERE name = '0028_x_reader_grok_cli_removed.sql';
-   DELETE FROM d1_migrations WHERE name <> '0000_baseline.sql';
-   ```
-
-   For a container, run `sqlite3 -bail <database file> "BEGIN" ".read baseline-ledger.sql" "COMMIT"`. For D1, run `npx cf@1.3.0 d1 raw <database id> --sql="$(cat baseline-ledger.sql)"`. The `UPDATE` keeps the `applied_at` of the newest row, which the live deploy compares before it rolls back.
-5. **Check the result.** The ledger holds one row, `0000_baseline.sql`, and the row counts equal those of step 3. For a container, `node tools/migration-dry-run.ts <copy of the database file>` prints `applied: none`. For D1, `npx cf@1.3.0 d1 migrations list <database id>` prints `[]`.
-6. **Start the new build.** Let the writers run again once it has started.
-
-To undo the move, restore the backup of step 3: copy the backup file over the database file [without its old log](#copying-a-containers-database-file), or run `npx cf@1.3.0 d1 time-travel restore <database id> --bookmark <bookmark>`. Every write since then is lost. An older image, or a deploy from an older checkout, fails on a moved database, because it applies `0000_schema.sql` again.
 
 ## Rollback
 

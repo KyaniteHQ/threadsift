@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "dea03a1a-f5b5-4b1e-b80b-2d1cfe45d6f2",
-  "prevId": "a7a7160f-0f62-49b2-b3b6-66e835a34945",
+  "id": "3b3f3e03-d86a-473c-9ca9-ced6e08a2976",
+  "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "agent_tokens": {
       "name": "agent_tokens",
