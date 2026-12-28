@@ -174,7 +174,8 @@ export function staleDerived(
   { from, to, naming, because, unaffected }: Derivation,
 ): ReadonlyArray<string> {
   const target = targetOf(to, naming);
-  const endsAt = ({ composes }: Unit, id: string) => composes || Object.hasOwn(unaffected, id);
+  const endsAt = ({ composes, runs }: Unit, id: string) =>
+    (composes && (naming === undefined || runs)) || Object.hasOwn(unaffected, id);
   const writers = new Search(
     graph,
     ({ writes }) => writes.some((write) => touches(write, to)),

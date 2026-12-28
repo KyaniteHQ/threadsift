@@ -147,6 +147,26 @@ it("asks for the wake of the reason that ended, not of any reason", () => {
   ]);
 });
 
+const offering = (reason: string) => `export const RATE_WAIT = "rate";
+export const BUDGET_WAIT = "budget";
+const woken = (db, reasons) => db.update(jobs).set({ dueAt: 0 }).where(among(jobs.id, reasons));
+async function offered({ db }) { return [db.insert(offers).values({})]; }
+export async function saved(ports) { await ports.db.batch([...(await offered(ports)), woken(ports.db, [${reason}])]); }`;
+
+it("follows a builder of the write to the caller that names the reason", () => {
+  const rule = {
+    from: [{ table: "offers" }],
+    to: { table: "jobs", columns: ["dueAt"] },
+    because: "the job waits for the offer",
+    unaffected: {},
+    naming: "RATE_WAIT",
+  } as const;
+  expect(staleDerived(graphOf(offering("RATE_WAIT")), rule)).toEqual([]);
+  expect(staleDerived(graphOf(offering("BUDGET_WAIT")), rule)).toEqual([
+    expect.stringMatching(/#saved runs this insert of offers/u),
+  ]);
+});
+
 it("names the caller that makes a job due without telling the queue", () => {
   const silent = `export async function hurry({ db }) { await db.batch([${SOON}]); }`;
   const told = `export async function hurry({ db, jobs: queue }, ports) { await db.batch([${SOON}]); ports.jobs.wake(); }`;

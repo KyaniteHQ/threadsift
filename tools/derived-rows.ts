@@ -1,6 +1,7 @@
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import type { BOT_TASK_KINDS } from "../src/core/compose/bot-kinds.ts";
+import type { DigestFailure } from "../src/core/contract/digest-failure.ts";
 import type { WaitReason } from "../src/core/contract/job-contract.ts";
 import type * as schema from "../src/core/schema/schema.ts";
 import type { Exemptions, Making, QueueRule, Touched, UnitId } from "./stored-state-rules.ts";
@@ -157,6 +158,45 @@ const WAIT_ENDS: Readonly<Record<WaitReason, WaitEnd>> = {
   },
 };
 
+const SAVED_CONNECTION = [
+  { table: "settings" },
+  { table: "grokBotSettings", operations: ["insert", "update"] },
+] as const;
+
+const ASKED_AGAIN = [] as const;
+
+const NEW_TEXT = [] as const;
+
+const FAILURE_ENDS: Readonly<Record<DigestFailure, ReadonlyArray<Source>>> = {
+  "key-refused": SAVED_CONNECTION,
+  "model-unusable": SAVED_CONNECTION,
+  "provider-unset": SAVED_CONNECTION,
+  "provider-down": ASKED_AGAIN,
+  "text-refused": ASKED_AGAIN,
+  "answer-unusable": ASKED_AGAIN,
+  "gave-up": ASKED_AGAIN,
+  interrupted: ASKED_AGAIN,
+  "text-unreadable": NEW_TEXT,
+  "text-too-long": NEW_TEXT,
+  "text-empty": NEW_TEXT,
+};
+
+const REOPENED_JOBS = Object.entries(FAILURE_ENDS)
+  .filter(([, from]) => from.length > 0)
+  .map(
+    ([failure, from]) =>
+      ({
+        operations: ["insert"],
+        naming: failure,
+        because: "a Digest that failed this way opens again when its cause is gone",
+        from,
+        unaffected: {
+          "src/features/ai/core/openrouter-save.ts#committed":
+            "reopenedWhileStored opens the Digests once the new key works",
+        },
+      }) as const,
+  );
+
 const WAITING_JOBS = Object.entries(WAIT_ENDS).map(
   ([reason, { from, unaffected = {} }]) =>
     ({
@@ -231,22 +271,7 @@ export const DERIVED_ROWS: {
   githubRepos: OWN_FACTS,
   itemRevisions: KEPT_BY_TRIGGERS,
   itemTags: OWN_FACTS,
-  jobs: [
-    ...WAITING_JOBS,
-    {
-      operations: ["insert"],
-      from: [{ table: "settings" }, { table: "grokBotSettings", operations: ["insert", "update"] }],
-      because: "a Digest that failed for the old connection opens again",
-      unaffected: {
-        "src/features/ai/core/openrouter-save.ts#committed":
-          "reopenedWhileStored opens the Digests once the new key works",
-        "src/features/ai/core/bot-provider.ts#preparedBot":
-          "saveWithDigests opens the Digests in the batch that runs this write",
-        "src/features/ai/core/ai-settings.ts#preparedSave":
-          "saveWithDigests opens the Digests in the batch that runs this write",
-      },
-    },
-  ],
+  jobs: [...WAITING_JOBS, ...REOPENED_JOBS],
   scheduledRuns: OWN_FACTS,
   fileCleaning: OWN_FACTS,
   libraryChanges: KEPT_BY_TRIGGERS,
