@@ -1,4 +1,15 @@
-import { app, CONTROLS, drawnControls, FIELDS, isDrawn, placeOf, px } from "./elements.ts";
+import {
+  app,
+  CONTROLS,
+  drawn,
+  drawnControls,
+  FIELDS,
+  hasText,
+  isDrawn,
+  parentsOf,
+  placeOf,
+  px,
+} from "./elements.ts";
 import type { Fault } from "./elements.ts";
 
 const FIELD_FLOOR = 16;
@@ -116,7 +127,12 @@ function places(
 const goneFrom = (before: Places, after: Places) =>
   [...before].flatMap(([at, count]) => ((after.get(at) ?? 0) < count ? [at] : []));
 
-export function grownData(): Array<Fault> {
+const holdsName = (select: Element, names: ReadonlyArray<string>) =>
+  [...select.querySelectorAll("option")].some(({ textContent }) =>
+    names.some((name) => ` ${textContent} `.includes(` ${name} `)),
+  );
+
+export function grownData(names: ReadonlyArray<string>): Array<Fault> {
   const walker = document.createTreeWalker(
     document.querySelector(".app") ?? document.body,
     NodeFilter.SHOW_TEXT,
@@ -164,7 +180,8 @@ export function grownData(): Array<Fault> {
           : [`${placeOf(holder)} changes size or place when its count grows from 1 to 88`],
       ),
     );
-  const chosen = drawnControls("select").flatMap((select) => {
+  const fed = drawnControls("select").filter((select) => holdsName(select, names));
+  const chosen = fed.flatMap((select) => {
     const others = () => places((element) => element === select);
     const cornerOf = () => {
       const { x, y } = select.getBoundingClientRect();
@@ -193,14 +210,14 @@ export function grownData(): Array<Fault> {
 
 let remembered: Places = new Map();
 
-export function narrowForOneTask(share: number): void {
+export function narrowForOneTask(width: number): void {
   const shell = app();
 
   if (!(shell instanceof HTMLElement)) return;
   const was = shell.style.width;
 
   remembered = places();
-  shell.style.width = `${String(share)}px`;
+  shell.style.width = `${String(width)}px`;
   document.fonts.dispatchEvent(new Event("loadingdone"));
   window.dispatchEvent(new Event("resize"));
   shell.style.width = was;
@@ -213,12 +230,26 @@ export function forgottenPlaces(): Array<Fault> {
   }));
 }
 
+const SCROLLED = new Set(["auto", "scroll"]);
+const HIDDEN = new Set(["hidden", "clip"]);
+const WORDS = /\S+/gu;
+const LAID_IN_LINE = new Set(["inline", "contents"]);
+
+const isInLine = (element: Element) => LAID_IN_LINE.has(getComputedStyle(element).display);
+
+const boxHolding = (element: Element): Element =>
+  isInLine(element) && element.parentElement !== null ? boxHolding(element.parentElement) : element;
+
 function cutAxes(element: Element): { readonly across: boolean; readonly down: boolean } {
   const { overflowX, overflowY, textOverflow, webkitLineClamp } = getComputedStyle(element);
 
+  if (!element.matches(PRESSED)) {
+    return { across: overflowX !== "visible", down: overflowY !== "visible" };
+  }
+
   return {
-    across: overflowX !== "visible" && textOverflow === "ellipsis",
-    down: overflowY !== "visible" && webkitLineClamp !== "none",
+    across: SCROLLED.has(overflowX) || (overflowX !== "visible" && textOverflow === "ellipsis"),
+    down: SCROLLED.has(overflowY) || (overflowY !== "visible" && webkitLineClamp !== "none"),
   };
 }
 
@@ -237,24 +268,37 @@ function inked({ height, width, x, y }: DOMRect, fontSize: number): DOMRect {
   return new DOMRect(x, y + spare, width, height - spare * 2);
 }
 
-function partsOf(element: Element): Array<DOMRect> {
+function textRects(node: Node, holder: Element): Array<DOMRect> {
+  const text = node.textContent ?? "";
+  const isPreserved = getComputedStyle(holder)
+    .getPropertyValue("white-space-collapse")
+    .startsWith("preserve");
+  const spans = isPreserved
+    ? Array.from(text.matchAll(WORDS), ({ 0: word, index }) => [index, index + word.length])
+    : [[0, text.trim() === "" ? 0 : text.length]];
+  const range = document.createRange();
+
+  return spans.flatMap(([from = 0, to = 0]) => {
+    range.setStart(node, from);
+    range.setEnd(node, to);
+
+    return from === to ? [] : Array.from(range.getClientRects());
+  });
+}
+
+function partsOf(element: Element, hasBoxes: boolean): Array<DOMRect> {
   const fontSize = px(getComputedStyle(element).fontSize);
   const parts = Array.from(element.childNodes).flatMap((node): Array<DOMRect> => {
     if (node instanceof Element) {
       const { position } = getComputedStyle(node);
 
-      return !isDrawn(node) || position === "absolute" || position === "fixed"
-        ? []
-        : [node.getBoundingClientRect()].concat(partsOf(node));
+      if (!isDrawn(node) || position === "absolute" || position === "fixed") return [];
+      if (hasBoxes) return [node.getBoundingClientRect()].concat(partsOf(node, hasBoxes));
+
+      return isInLine(node) ? partsOf(node, hasBoxes) : [];
     }
 
-    const range = document.createRange();
-
-    range.selectNodeContents(node);
-
-    return node.textContent?.trim() === ""
-      ? []
-      : Array.from(range.getClientRects(), (rect) => inked(rect, fontSize));
+    return textRects(node, element).map((rect) => inked(rect, fontSize));
   });
 
   const { across, down } = cutAxes(element);
@@ -265,15 +309,27 @@ function partsOf(element: Element): Array<DOMRect> {
 
 function spillOf(element: Element): number {
   const box = element.getBoundingClientRect();
+  const trim = getComputedStyle(element).getPropertyValue("text-box-trim");
+  const isTrimmed = trim !== "" && trim !== "none";
+  const sides = ({ bottom, left, right, top }: DOMRect) =>
+    [box.left - left, right - box.right].concat(
+      isTrimmed ? [] : [box.top - top, bottom - box.bottom],
+    );
+  const clips = parentsOf(element.parentElement).flatMap((ancestor) => {
+    const { overflowX, overflowY } = getComputedStyle(ancestor);
+    const across = HIDDEN.has(overflowX);
+    const down = HIDDEN.has(overflowY);
+
+    return across || down ? [{ shown: ancestor.getBoundingClientRect(), across, down }] : [];
+  });
+  const parts = partsOf(element, element.matches(PRESSED)).map((part) =>
+    clips.reduce((left, { shown, across, down }) => within(left, shown, across, down), part),
+  );
 
   return Math.round(
     Math.max(
       0,
-      ...partsOf(element).flatMap(({ bottom, height, left, right, top, width }) =>
-        width === 0 || height === 0
-          ? []
-          : [box.left - left, right - box.right, box.top - top, bottom - box.bottom],
-      ),
+      ...parts.flatMap((part) => (part.width === 0 || part.height === 0 ? [] : sides(part))),
     ),
   );
 }
@@ -281,20 +337,25 @@ function spillOf(element: Element): number {
 export function bigTextSpills(): Array<Fault> {
   const root = document.documentElement;
   const was = root.style.fontSize;
-  const buttons = drawnControls(PRESSED).filter((element) => isNew("big-text-spill", element));
+  const written = drawn()
+    .filter((element) => hasText(element))
+    .map((element) => boxHolding(element));
+  const holders = [...new Set(written.concat(drawnControls(PRESSED)))].filter((element) =>
+    isNew("big-text-spill", element),
+  );
 
-  if (buttons.length === 0) return [];
+  if (holders.length === 0) return [];
 
   root.style.fontSize = "200%";
 
-  const found = buttons.flatMap((element) => {
+  const found = holders.flatMap((element) => {
     const over = spillOf(element);
 
     return over > MOST_SPILL
       ? [
           {
             rule: "big-text-spill",
-            what: `${placeOf(element)} has a label that leaves it by ${String(over)}px at 200 percent text`,
+            what: `${placeOf(element)} has text that leaves it by ${String(over)}px at 200 percent text`,
           },
         ]
       : [];

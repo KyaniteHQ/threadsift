@@ -217,8 +217,9 @@ const PLANTED: Readonly<Record<string, Planted>> = {
       <div style="display: flex"><span>1</span><button>Beside count</button></div>
       <div style="display: flex; gap: 40px"><button>Grows <span>1</span></button></div>
       <div style="display: flex"><button><span style="display: inline-block; min-width: 3ch">1</span> reserved</button></div>
-      <div style="display: flex; gap: 40px"><select aria-label="Loose"><option>a</option></select><button>Beside select</button></div>
-      <div style="display: flex; justify-content: flex-end"><select aria-label="Held right"><option>a</option></select></div>`,
+      <div style="display: flex; gap: 40px"><select aria-label="Loose"><option>Seeded name</option></select><button>Beside select</button></div>
+      <div style="display: flex; justify-content: flex-end"><select aria-label="Held right"><option>In Seeded name (3)</option></select></div>
+      <div style="display: flex; gap: 40px"><select aria-label="Fixed"><option>Newest first</option><option>Seeded namesake</option></select><button>Beside fixed</button></div>`,
     faults: [
       'grown-data: div > select "Held right" moves when it gets an option',
       'grown-data: div > button "Beside count"',
@@ -230,27 +231,45 @@ const PLANTED: Readonly<Record<string, Planted>> = {
     body: `
       <div><button>Told by a font</button></div>
       <div><button>Told by a size</button></div>
+      <div><button>Told at a phone width</button></div>
       <script>
-        const [byFont, bySize] = document.querySelectorAll("button");
+        const [byFont, bySize, byPhone] = document.querySelectorAll("button");
         const app = document.querySelector(".app");
         const indent = (button) => { if (app.clientWidth < 1000) button.style.marginInlineStart = "24px"; };
         document.fonts.addEventListener("loadingdone", () => indent(byFont));
         addEventListener("resize", () => { if (app.clientWidth >= 1000) byFont.style.marginInlineStart = ""; });
         new ResizeObserver(() => indent(bySize)).observe(app);
+        new ResizeObserver(() => { if (app.clientWidth < 400) byPhone.style.marginInlineStart = "24px"; }).observe(app);
       </script>`,
     faults: [
       'narrow-memory: div > button "Told by a font"',
       'narrow-memory: div > button "Told by a size"',
+      'narrow-memory: div > button "Told at a phone width"',
     ],
   },
   "large-text": {
-    body: `<div style="display: flex; flex-direction: column; align-items: start; gap: 40px"><button style="width: 160px; font-size: 1rem; white-space: nowrap">A label of words</button><button style="width: 120px; overflow: clip"><span style="display: block; overflow: clip; font-size: 1rem; white-space: nowrap; text-overflow: ellipsis">A name cut short</span></button><button style="width: 120px; font-size: 1rem"><span style="display: -webkit-box; overflow: clip; -webkit-box-orient: vertical; -webkit-line-clamp: 1">A quote cut after its first line</span></button><button style="height: 34px; padding: 0; font-size: 1rem">Tall</button><button style="height: 40px; padding: 0; width: 100px; font-size: 1rem">Words that wrap</button><button style="height: 44px; width: 120px; padding: 0; overflow: clip; text-overflow: ellipsis; font-size: 1rem; line-height: 1.2">Wraps over two lines</button></div>
-      <div style="display: flex; flex-direction: column; align-items: start; gap: 40px"><button style="width: 110px; font-size: 1rem">Twin save</button><button style="width: 110px; height: 34px; padding: 0; font-size: 1rem">Twin save</button></div>`,
+    body: `<div style="display: flex; flex-direction: column; align-items: start; gap: 40px"><button style="width: 160px; font-size: 1rem; white-space: nowrap">A label of words</button><button style="width: 120px; overflow: clip"><span style="display: block; overflow: clip; font-size: 1rem; line-height: 1.4; white-space: nowrap; text-overflow: ellipsis">A name cut short</span></button><button style="width: 120px; font-size: 1rem"><span style="display: -webkit-box; overflow: clip; -webkit-box-orient: vertical; -webkit-line-clamp: 1">A quote cut after its first line</span></button><button style="height: 34px; padding: 0; font-size: 1rem">Tall</button><button style="height: 40px; padding: 0; width: 100px; font-size: 1rem">Words that wrap</button><button style="height: 44px; width: 120px; padding: 0; overflow: clip; text-overflow: ellipsis; font-size: 1rem; line-height: 1.2">Wraps over two lines</button></div>
+      <div style="display: flex; flex-direction: column; align-items: start; gap: 40px"><button style="width: 110px; font-size: 1rem">Twin save</button><button style="width: 110px; height: 34px; padding: 0; font-size: 1rem">Twin save</button></div>
+      <style>.grows, .grows * { font-size: 1rem; line-height: 1.4; }</style>
+      <div class="grows" style="display: grid; grid-template-columns: repeat(2, 100px); gap: 40px"><a href="#tabs" style="display: flex; min-width: 0; min-height: 44px">Highlights</a><a href="#tabs" style="display: flex; min-width: 0; min-height: 44px">Log</a></div>
+      <div class="grows" style="display: flex; flex-direction: column; gap: 40px; width: 200px">
+        <p style="white-space: nowrap">A change in one line</p>
+        <div style="white-space: nowrap"><span>Inline words run on too</span></div>
+        <table style="table-layout: fixed; width: 200px"><tr><td style="white-space: nowrap">Fixed column</td><td>b</td></tr></table>
+        <div style="overflow: auto; white-space: nowrap">A long line that a reader scrolls</div>
+        <p>Words that wrap as they should</p>
+        <div style="display: -webkit-box; overflow: clip; -webkit-box-orient: vertical; -webkit-line-clamp: 1"><p>A folded comment that runs over many lines of its own</p></div>
+        <div style="white-space: pre-wrap">Spaces hang                                        here</div>
+      </div>`,
     faults: [
       'big-text-spill: div > button "Wraps over two lines"',
       'big-text-spill: div > button "Twin save"',
       'big-text-spill: div > button "A label of words"',
       'big-text-spill: div > button "Words that wrap"',
+      'big-text-spill: div.grows > a "Highlights"',
+      'big-text-spill: div.grows > p "A change in one line"',
+      'big-text-spill: div.grows > div "Inline words run on too"',
+      'big-text-spill: tr > td "Fixed column"',
     ],
   },
   sliver: {
@@ -377,6 +396,7 @@ export async function plantedSurprises(browser: Browser, atOnce: number): Promis
         styles,
         themes: ["light", "dark"],
         textSizes: { attribute: "data-size", options: ["small", "large"] },
+        seededNames: ["Seeded name"],
       },
       screens: Object.entries(PLANTED)
         .filter(([, planted]) => (planted.group ?? "desktop") === group)

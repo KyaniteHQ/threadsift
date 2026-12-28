@@ -9,9 +9,11 @@ import { isPageName, PAGE, RESET_PAGE } from "../../web/src/base/pages.ts";
 import type { PageName } from "../../web/src/base/pages.ts";
 import { SETTING_TITLES } from "../../web/src/base/settings-text.ts";
 import { LOOK_PATH } from "../../web/src/look/look-api.ts";
+import { HARD_NAMES } from "../sample-instance/hard-items.ts";
 import { openProposals } from "../sample-instance/hard-proposals.ts";
 import type { Instance } from "../sample-instance/instance.ts";
 import type { Ids } from "../sample-instance/seed-types.ts";
+import { SEEDED_NAMES } from "../sample-instance/seed.ts";
 import type { Part, WalkPlan, WalkScreen } from "./walk-screens.ts";
 import type { Landmarks } from "./walk-visit.ts";
 
@@ -210,6 +212,7 @@ export function walkPlan({
         attribute: textSize.attribute,
         options: textSize.options.map(({ id }) => id),
       },
+      seededNames: SEEDED_NAMES.concat(HARD_NAMES),
     },
     screens: share.screens,
     playedElsewhere: share.screens.some((screen) => screen === first) ? null : first,

@@ -27,6 +27,10 @@ const ITEMS: ReadonlyArray<SeedItem> = PASTE_ORDER.flatMap((key) =>
   LIBRARY.filter((item) => item.key === key),
 );
 
+export const SEEDED_NAMES: ReadonlyArray<string> = ITEMS.flatMap(({ digest, page }) =>
+  [digest.topic, ...digest.tags].concat(page?.author ?? []),
+);
+
 const TopicSchema = z.object({
   topic: z.object({ itemCount: z.number() }),
   overview: z.object({ state: z.string(), text: z.string().nullable(), builtFrom: z.number() }),

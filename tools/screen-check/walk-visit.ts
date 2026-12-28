@@ -34,6 +34,7 @@ export interface Looks {
   readonly styles: ReadonlyArray<Look>;
   readonly themes: ReadonlyArray<string>;
   readonly textSizes: TextSizes;
+  readonly seededNames: ReadonlyArray<string>;
 }
 
 interface Held {
@@ -77,7 +78,6 @@ const MAIN = "/__screen-check/page/main.ts";
 const TALLEST = 6000;
 const STEP_MS = 1500;
 const LOAD_MS = 15_000;
-const NARROW_SHARE = 0.55;
 const NARROWEST = 320;
 
 const GIVEN_UP = "net::ERR_ABORTED";
@@ -453,25 +453,24 @@ function grownFaults(visit: Visit, style: Look) {
   const isSeenAlready = Object.entries(style).every(([key, id]) => visit.looks.first[key] === id);
 
   return isOwnTurn && !isSeenAlready
-    ? visit.page.evaluate(() => [
-        ...window.screenCheck.grownData(),
-        ...window.screenCheck.bigTextSpills(),
-      ])
+    ? visit.page.evaluate(
+        (names) => [...window.screenCheck.grownData(names), ...window.screenCheck.bigTextSpills()],
+        visit.looks.seededNames,
+      )
     : Promise.resolve([]);
 }
 
 async function narrowFaults(visit: Visit) {
   const { page, size } = visit;
-  const narrow = Math.max(NARROWEST, Math.round(size.width * NARROW_SHARE));
 
-  await page.evaluate((share) => {
-    window.screenCheck.narrowForOneTask(share);
-  }, narrow);
+  await page.evaluate((width) => {
+    window.screenCheck.narrowForOneTask(width);
+  }, NARROWEST);
   await settle(visit);
 
   const afterOneTask = await page.evaluate(() => window.screenCheck.forgottenPlaces());
 
-  await page.setViewportSize({ width: narrow, height: size.height });
+  await page.setViewportSize({ width: NARROWEST, height: size.height });
   await settle(visit);
   await page.setViewportSize(size);
   await settle(visit);
@@ -596,12 +595,15 @@ export async function inspectScreen(visit: Visit): Promise<Seen> {
   const { at, looks, page } = visit;
   const findings = await loadFaults(visit);
   const controls = await page.evaluate(() => window.screenCheck.controls());
-  const asSeen = await page.evaluate(() => [
-    ...window.screenCheck.boxFaults(),
-    ...window.screenCheck.controlFaults(),
-    ...window.screenCheck.grownData(),
-    ...window.screenCheck.bigTextSpills(),
-  ]);
+  const asSeen = await page.evaluate(
+    (names) => [
+      ...window.screenCheck.boxFaults(),
+      ...window.screenCheck.controlFaults(),
+      ...window.screenCheck.grownData(names),
+      ...window.screenCheck.bigTextSpills(),
+    ],
+    looks.seededNames,
+  );
   const narrowed = await narrowFaults(visit);
 
   findings.push(...asSeen.concat(narrowed).map(({ rule, what }) => ({ rule, at, what })));
