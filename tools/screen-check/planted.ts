@@ -192,8 +192,14 @@ const PLANTED: Readonly<Record<string, Planted>> = {
   "data-grows": {
     body: `
       <div style="display: flex"><span>1</span><button>Beside count</button></div>
+      <div style="display: flex; gap: 40px"><button>Grows <span>1</span></button></div>
+      <div style="display: flex"><button><span style="display: inline-block; min-width: 3ch">1</span> reserved</button></div>
       <div style="display: flex; gap: 40px"><select aria-label="Loose"><option>a</option></select><button>Beside select</button></div>`,
-    faults: ['grown-data: div > button "Beside count"', 'grown-data: div > button "Beside select"'],
+    faults: [
+      'grown-data: div > button "Beside count"',
+      'grown-data: div > button "Grows 1"',
+      'grown-data: div > button "Beside select"',
+    ],
   },
   "narrow-memory": {
     body: `
@@ -204,6 +210,7 @@ const PLANTED: Readonly<Record<string, Planted>> = {
         const app = document.querySelector(".app");
         const indent = (button) => { if (app.clientWidth < 1000) button.style.marginInlineStart = "24px"; };
         document.fonts.addEventListener("loadingdone", () => indent(byFont));
+        addEventListener("resize", () => { if (app.clientWidth >= 1000) byFont.style.marginInlineStart = ""; });
         new ResizeObserver(() => indent(bySize)).observe(app);
       </script>`,
     faults: [

@@ -449,13 +449,20 @@ async function narrowFaults(visit: Visit) {
   await page.evaluate((share) => {
     window.screenCheck.narrowForOneTask(share);
   }, narrow);
+  await settle(visit);
+
+  const afterOneTask = await page.evaluate(() => window.screenCheck.forgottenPlaces());
+
   await page.setViewportSize({ width: narrow, height: size.height });
   await settle(visit);
   await page.setViewportSize(size);
   await settle(visit);
   await page.evaluate(dressAndSettle);
 
-  return page.evaluate(() => window.screenCheck.forgottenPlaces());
+  const afterResize = await page.evaluate(() => window.screenCheck.forgottenPlaces());
+  const told = new Set(afterOneTask.map(({ what }) => what));
+
+  return afterOneTask.concat(afterResize.filter(({ what }) => !told.has(what)));
 }
 
 async function shapeFaults(visit: Visit) {

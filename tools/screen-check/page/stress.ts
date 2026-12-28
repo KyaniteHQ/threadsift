@@ -4,6 +4,7 @@ import type { Fault } from "./elements.ts";
 const PHONE = '[data-bp~="phone"]';
 const FIELD_FLOOR = 16;
 const LONG_OPTION = "W".repeat(80);
+const BARE_COUNT = /^\s*\(?\d{1,4}\)?\+?\s*$/u;
 const COUNT = /^\s*(?:\(?\d{1,4}\)?\+?|(?:\d{1,4}\s+[\p{L}\p{M}]+[,.]?\s*)+)\s*$/u;
 const DIGITS = /\d{1,4}/gu;
 const UNGROWN = "sup, time, article";
@@ -74,12 +75,17 @@ export function smallFields({ attribute, options }: TextSizes): Array<Fault> {
 
 type Places = ReadonlyMap<string, number>;
 
+function boxOf(element: Element): string {
+  const { height, width, x, y } = element.getBoundingClientRect();
+
+  return [x, y, width, height].map((side) => side.toFixed(0)).join(" ");
+}
+
 function places(grows: (element: Element) => boolean = () => false): Places {
   const found = new Map<string, number>();
 
   for (const element of drawnControls(CONTROLS).filter((each) => !grows(each))) {
-    const { height, width, x, y } = element.getBoundingClientRect();
-    const at = `${placeOf(element)} at ${[x, y, width, height].map((side) => side.toFixed(0)).join(" ")}`;
+    const at = `${placeOf(element)} at ${boxOf(element)}`;
 
     found.set(at, (found.get(at) ?? 0) + 1);
   }
@@ -106,17 +112,38 @@ export function grownData(): Array<Fault> {
   }
 
   const holdsCount = (element: Element) => counts.some(([node]) => element.contains(node));
-  const showing = (value: string) => {
+  const holders = drawnControls(CONTROLS).filter((control) =>
+    counts.some(([node, text]) => BARE_COUNT.test(text) && control.contains(node)),
+  );
+  const boxes = () => holders.map((holder) => boxOf(holder));
+  const show = (value: string) => {
     for (const [node, text] of counts) node.textContent = text.replaceAll(DIGITS, () => value);
-
-    return places(holdsCount);
   };
-  const few = showing("1");
-  const many = showing("888");
+
+  show("1");
+
+  const few = places(holdsCount);
+  const single = boxes();
+
+  show("88");
+
+  const double = boxes();
+
+  show("888");
+
+  const many = places(holdsCount);
 
   for (const [node, text] of counts) node.textContent = text;
 
-  const counted = goneFrom(few, many).map((at) => `${at} moves when the counts grow from 1 to 888`);
+  const counted = goneFrom(few, many)
+    .map((at) => `${at} moves when the counts grow from 1 to 888`)
+    .concat(
+      holders.flatMap((holder, index) =>
+        single[index] === double[index]
+          ? []
+          : [`${placeOf(holder)} changes size or place when its count grows from 1 to 88`],
+      ),
+    );
   const chosen = drawnControls("select").flatMap((select) => {
     const others = () => places((element) => element === select);
     const before = others();
