@@ -35,7 +35,12 @@ export function ConfiguredResetForm({
       ) : (
         <GeneratedCodeInstructions way={way} resetCode={reset.generated} />
       )}
-      <button type="button" className="btn btn-quiet" disabled={busy} onClick={reset.toggleOwn}>
+      <button
+        type="button"
+        className="btn btn-quiet whitespace-normal"
+        disabled={busy}
+        onClick={reset.toggleOwn}
+      >
         {ownCode ? RESET.leaveOwn : RESET.enterOwn}
       </button>
       <ResetChoices revokeBox={reset.revokeBox} disabled={busy} />

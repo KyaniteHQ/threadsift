@@ -108,6 +108,9 @@
   padding-inline-end: calc(var(--rd-bar-side) - var(--s2));
 }
 .app[data-bp~="phone"] .rd-actions {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0;
 }
 .app[data-bp~="phone"] .rd-step {
@@ -225,7 +228,7 @@
 .rd-title {
   color: var(--text);
   font-family: var(--f-display);
-  font-size: var(--t-display);
+  font-size: max(var(--t-display), calc(var(--t-h2) * 1.1));
   font-weight: var(--dw);
   letter-spacing: var(--display-tracking);
   line-height: var(--lh-display);

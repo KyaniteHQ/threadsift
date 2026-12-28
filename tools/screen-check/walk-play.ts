@@ -82,10 +82,10 @@ async function inspect(playing: Playing, { name }: Control): Promise<void> {
     (floors) => window.screenCheck.measure(floors),
     FLOORS,
   );
-  const faults = await page.evaluate(() => [
+  const faults = await page.evaluate(async () => [
     ...window.screenCheck.boxFaults(),
     ...window.screenCheck.controlFaults(),
-    ...window.screenCheck.bigTextSpills(),
+    ...(await window.screenCheck.bigTextSpills()),
   ]);
 
   add("sideways", sideways);

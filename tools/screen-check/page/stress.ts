@@ -11,6 +11,7 @@ import {
   px,
 } from "./elements.ts";
 import type { Fault } from "./elements.ts";
+import { still } from "./look.ts";
 
 const FIELD_FLOOR = 16;
 const PRESSED = "button, a.btn, [role='button'], summary";
@@ -258,21 +259,59 @@ function spillOf(element: Element): number {
   );
 }
 
-export function bigTextSpills(): Array<Fault> {
-  const root = document.documentElement;
-  const was = root.style.fontSize;
-  const written = drawn()
-    .filter((element) => hasText(element))
-    .flatMap((element) => boxesHolding(element));
-  const holders = [...new Set(written.concat(drawnControls(PRESSED)))].filter((element) =>
-    isNew("big-text-spill", element),
+function pastPage(element: Element): number {
+  const { left, right, width } = element.getBoundingClientRect();
+  const isScrolledTo = parentsOf(element.parentElement).some(
+    (parent) =>
+      SCROLLED.has(getComputedStyle(parent).overflowX) &&
+      parent.scrollWidth > parent.clientWidth &&
+      parent.querySelector("main") === null &&
+      parent.closest("main") !== parent,
   );
 
-  if (holders.length === 0) return [];
+  return width === 0 || isScrolledTo
+    ? 0
+    : Math.round(Math.max(0, -left, right - document.documentElement.clientWidth));
+}
 
+const HELD_VIEWPORT = "width=device-width, initial-scale=1, minimum-scale=1";
+
+async function atBigText<Found>(look: () => Found): Promise<Found> {
+  const root = document.documentElement;
+  const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+  const was = { fontSize: root.style.fontSize, viewport: viewport?.content ?? "" };
+
+  if (viewport !== null) viewport.content = HELD_VIEWPORT;
   root.style.fontSize = "200%";
+  await still();
 
-  const found = holders.flatMap((element) => {
+  const found = look();
+
+  root.style.fontSize = was.fontSize;
+  if (viewport !== null) viewport.content = was.viewport;
+  await still();
+
+  return found;
+}
+
+function cutFaults(elements: ReadonlyArray<Element>): Array<Fault> {
+  const past = new Map(elements.map((element) => [element, pastPage(element)]));
+  const isCut = (element: Element) => (past.get(element) ?? 0) > MOST_SPILL;
+
+  return elements.flatMap((element) =>
+    isCut(element) && !parentsOf(element.parentElement).some((parent) => isCut(parent))
+      ? [
+          {
+            rule: "big-text-cut",
+            what: `${placeOf(element)} reaches ${String(past.get(element) ?? 0)}px past the page at 200 percent text`,
+          },
+        ]
+      : [],
+  );
+}
+
+function spillFaults(elements: ReadonlyArray<Element>): Array<Fault> {
+  return elements.flatMap((element) => {
     const over = spillOf(element);
 
     return over > MOST_SPILL
@@ -284,8 +323,19 @@ export function bigTextSpills(): Array<Fault> {
         ]
       : [];
   });
+}
 
-  root.style.fontSize = was;
+export function bigTextSpills(): Promise<Array<Fault>> {
+  const written = drawn()
+    .filter((element) => hasText(element))
+    .flatMap((element) => boxesHolding(element));
+  const holders = [...new Set(written.concat(drawnControls(PRESSED)))];
+  const holding = holders.filter((element) => isNew("big-text-spill", element));
+  const onPage = [...new Set(holders.concat(drawnControls(CONTROLS)))].filter(
+    (element) => isNew("big-text-cut", element) && pastPage(element) === 0,
+  );
 
-  return found;
+  return holding.length === 0 && onPage.length === 0
+    ? Promise.resolve([])
+    : atBigText(() => [...spillFaults(holding), ...cutFaults(onPage)]);
 }

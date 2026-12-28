@@ -259,6 +259,13 @@ const PLANTED: Readonly<Record<string, Planted>> = {
       'big-text-spill: div.grows > a "Wraps in a fixed row"',
     ],
   },
+  "past-page": {
+    body: `<style>.pushed, .pushed * { font-size: 1rem; line-height: 1.4; } .pushed { width: max-content; margin-inline-start: calc(100vw - 180px); white-space: nowrap; }</style>
+      <div><button class="pushed"><span style="display: block">Pushed off</span></button></div>
+      <div style="overflow: auto"><button class="pushed">Scrolled to</button></div>
+      <div style="display: flex; justify-content: flex-end"><button style="font-size: 1rem">Kept inside</button></div>`,
+    faults: ['big-text-cut: div > button.pushed "Pushed off"'],
+  },
   sliver: {
     body: `<div style="height: 48px; overflow: auto"><div style="height: 53px">Sliver</div></div>`,
     faults: ["sliver-scroll: main > div"],

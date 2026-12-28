@@ -41,9 +41,11 @@
 }
 .bs-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: var(--s4-5);
   max-width: 640px;
+  overflow-wrap: anywhere;
 
   > :not(.btn, .vh) {
     width: 100%;

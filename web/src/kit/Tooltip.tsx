@@ -6,8 +6,8 @@ import { FLOAT_CLASS, PORTAL_ROOT, floatGap } from "../base/float.ts";
 import { useOpenWhileShown } from "../base/setting-context.ts";
 import { useEscapeDismissal } from "../base/use-escape-dismissal.ts";
 
-const NAME_CLASS = "max-w-pop px-s2 py-s1 text-label leading-label";
-const HELP_CLASS = "max-w-help px-s4 py-s3 text-meta leading-ui";
+const NAME_CLASS = "max-w-[min(var(--pop-w),100vw-var(--s4))] px-s2 py-s1 text-label leading-label";
+const HELP_CLASS = "max-w-[min(var(--help-w),100vw-var(--s4))] px-s4 py-s3 text-meta leading-ui";
 
 export function Tooltip({
   text,
