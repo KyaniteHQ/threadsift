@@ -3,6 +3,7 @@ import { ComparisonFindings } from "./comparison-findings.ts";
 import { RevisionFindings } from "./revision-findings.ts";
 import type { SourceModel } from "./source-model.ts";
 import { SourceWrites } from "./source-writes.ts";
+import { TestedFindings } from "./tested-findings.ts";
 import { WriteFindings } from "./write-findings.ts";
 
 export function writeProblems(source: SourceModel): ReadonlyArray<string> {
@@ -11,7 +12,14 @@ export function writeProblems(source: SourceModel): ReadonlyArray<string> {
   const revisions = new RevisionFindings(writes);
   const comparisons = new ComparisonFindings(writes);
   const claims = new ClaimFindings(writes, conditions, comparisons);
-  const found = [...conditions.all(), ...claims.all(), ...revisions.all(), ...comparisons.all()];
+  const tested = new TestedFindings(writes, conditions);
+  const found = [
+    ...conditions.all(),
+    ...claims.all(),
+    ...revisions.all(),
+    ...comparisons.all(),
+    ...tested.all(),
+  ];
 
   return [
     ...[...conditions.absent(), ...revisions.absent(), ...claims.absent()].map(

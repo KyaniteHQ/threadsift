@@ -477,11 +477,54 @@ export function appliesNewest(page: Page, { fn, waitsAt }: Refresh, late: Node):
     .every((node) => onlyWhenNewest(settling, tickets, node));
 }
 
+function runsDeferred(page: Page, fn: FunctionNode): boolean {
+  const nodes = nodesIn(page.program);
+  const takes = (node: Node): boolean =>
+    calledMember(node) === "take" &&
+    node.type === "CallExpression" &&
+    node.callee.type === "MemberExpression" &&
+    page.deferrals.has(nameOf(node.callee.object));
+  const taken = new Set(
+    nodes.flatMap((node) =>
+      node.type === "VariableDeclarator" && node.init !== null && takes(node.init)
+        ? [nameOf(node.id)]
+        : [],
+    ),
+  );
+
+  return nodes.some((node) => {
+    const [test, run] =
+      node.type === "IfStatement"
+        ? [node.test, node.consequent]
+        : node.type === "LogicalExpression"
+          ? [node.left, node.right]
+          : [];
+
+    return (
+      test !== undefined &&
+      run !== undefined &&
+      nodesIn(test).some((each) => takes(each) || taken.has(nameOf(each))) &&
+      nodesIn(run).some((each) => calledFunction(page, each) === fn)
+    );
+  });
+}
+
+function listensTo(page: Page, fn: FunctionNode): boolean {
+  return nodesIn(page.program).some(
+    (node) =>
+      node.type === "CallExpression" &&
+      LISTENS.test(calledMember(node) ?? calledName(node) ?? "") &&
+      pressHandlers(node).length === 0 &&
+      node.arguments.some((argument) => page.functions.get(nameOf(argument)) === fn),
+  );
+}
+
 function answersEvents(page: Page, fn: FunctionNode): boolean {
   if (
-    page.deferrals.size > 0 ||
     page.listeners.includes(fn) ||
-    fn.parent.type === "ExportNamedDeclaration"
+    fn.parent.type === "ExportNamedDeclaration" ||
+    runsDeferred(page, fn) ||
+    listensTo(page, fn)
   ) {
     return true;
   }

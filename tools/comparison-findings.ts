@@ -31,7 +31,7 @@ const GENERATION = "generation";
 
 const READS = /^(?:from|\w*[jJ]oin)$/u;
 
-const DISTINCT = /\bselectDistinct\(|\bdistinct\b/iu;
+const DISTINCT = /\b(?:selectDistinct|countDistinct)\(|\bdistinct\b/iu;
 
 const TOTALS = /\b(?:count|sum|avg|total|group_concat|json_group_array)\(/iu;
 
