@@ -17,7 +17,7 @@ import {
   vaultOn,
 } from "./reading-fixtures.ts";
 import { TARGETS } from "./reading-targets.ts";
-import { HOLD_LIBRARY, RELEASE_LIBRARY } from "./x-withdraw-fixtures.ts";
+import { RELEASE_LIBRARY, libraryHeld } from "./x-withdraw-fixtures.ts";
 
 const START = {
   unread: {},
@@ -152,7 +152,7 @@ for (const target of TARGETS) {
       ],
     );
 
-    await db.run(sql.raw(HOLD_LIBRARY));
+    await libraryHeld(db);
     assert.deepEqual(
       await states([
         () => marked(instance, id, { read: true, itemRevision: 1 }),
@@ -242,7 +242,7 @@ it("refuses a mark and a measurement of another library, text or Item revision, 
     other,
   );
 
-  await db.run(sql.raw(HOLD_LIBRARY));
+  await libraryHeld(db);
   const held = { status: 503, code: "restoring" };
 
   await refuses(

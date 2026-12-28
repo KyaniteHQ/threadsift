@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { vi } from "vitest";
 import { z } from "zod";
 
-import { ExportStatusSchema, StartedExportSchema } from "../src/core/contract/export-contract.ts";
+import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
 import { exportFilesPrefix } from "../src/core/contract/file-keys.ts";
 import { downloadedZip } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -55,7 +55,8 @@ export async function exportChanging(
     });
 
   try {
-    const { id } = await instance.read("POST", "/api/export", StartedExportSchema);
+    assert.equal((await instance.send("POST", "/api/export")).status, 202);
+
     const status = await until(
       "the Export has stopped running",
       () => instance.read("GET", "/api/export", ExportStatusSchema),
@@ -63,7 +64,9 @@ export async function exportChanging(
       EXPORT_DEADLINE_MS,
     );
 
-    return { id, status, changes, tails };
+    assert.ok(status.state !== "none");
+
+    return { id: status.id, status, changes, tails };
   } finally {
     mocked.mockRestore();
   }

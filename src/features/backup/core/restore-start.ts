@@ -16,14 +16,12 @@ import {
   keepsEveryPart,
   libraryIsEmpty,
   restoreById,
-  startedByOlderVersion,
 } from "./restore-state.ts";
 import { openingRestoreJob } from "./restore-unit.ts";
 
 type StartedRestore =
   | { readonly kind: "started" }
   | { readonly kind: "missing" }
-  | { readonly kind: "older-version" }
   | { readonly kind: "not-uploading" }
   | { readonly kind: "library-not-empty" }
   | { readonly kind: "vault-busy" }
@@ -34,7 +32,6 @@ type ResumedRestore =
   | { readonly kind: "resumed" }
   | { readonly kind: "missing" }
   | { readonly kind: "superseded" }
-  | { readonly kind: "older-version" }
   | { readonly kind: "not-resumable" }
   | { readonly kind: "incomplete-upload" };
 
@@ -69,7 +66,6 @@ export async function startRestore(ports: JobPorts, id: number): Promise<Started
 
   if (run === null) return { kind: "missing" };
 
-  if (startedByOlderVersion(run)) return { kind: "older-version" };
   if (run.state !== "uploading") return { kind: "not-uploading" };
 
   if (!(await libraryIsEmpty(db))) {
@@ -106,8 +102,6 @@ async function resumeRefusal(ports: JobPorts, id: number): Promise<ResumedRestor
   if (run === null) return { kind: "missing" };
 
   if (!(await isNewestRestore(ports.db, id))) return { kind: "superseded" };
-
-  if (startedByOlderVersion(run)) return { kind: "older-version" };
 
   if (run.state !== "paused") return { kind: "not-resumable" };
 

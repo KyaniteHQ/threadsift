@@ -113,8 +113,6 @@ const REFUSAL_TEXT = {
     "This instance already holds items or other library records. A restore needs an empty library.",
   "restore-open":
     "Another restore is waiting for an upload, running, or stopped after a failed step. Reload the page to finish or cancel it first.",
-  "older-version":
-    "This restore was started by an older version of Threadsift, so it can’t continue. Press Cancel restore, then choose the zip again.",
   "not-uploading": "This restore no longer takes an upload. Check the restore status.",
   "vault-busy":
     "The vault mirror is still writing. Wait a moment, then choose the same zip again to start the restore.",
@@ -188,7 +186,6 @@ export function failureLabel(view: Readonly<RestoreStatus>): string | null {
     case "cancelling":
     case "done":
     case "cancelled":
-    case "older-version":
       return null;
     default:
       return view satisfies never;

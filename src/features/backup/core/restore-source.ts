@@ -1,3 +1,4 @@
+import { RESTORE_PART_BYTES } from "../../../core/contract/limits.ts";
 import { partLength, restoreDirectoryLimits } from "../../../core/contract/restore-contract.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
@@ -13,7 +14,7 @@ export interface Release {
   readonly manifest: Manifest;
 }
 
-type UploadedZip = Upload & Readonly<Pick<RestoreRow, "bytes" | "partBytes">>;
+type UploadedZip = Upload & Readonly<Pick<RestoreRow, "bytes">>;
 
 async function* complete(
   body: ReadableStream<Uint8Array>,
@@ -43,8 +44,8 @@ async function* readFrom(
   let next = at;
 
   while (next < end) {
-    const part = Math.floor(next / zip.partBytes) + 1;
-    const offset = next - (part - 1) * zip.partBytes;
+    const part = Math.floor(next / RESTORE_PART_BYTES) + 1;
+    const offset = next - (part - 1) * RESTORE_PART_BYTES;
     const length = Math.min(end - next, partLength(zip, part) - offset);
     const key = selected.get(part);
     // oxlint-disable-next-line eslint/no-await-in-loop -- The parts are read in order, one at a time.

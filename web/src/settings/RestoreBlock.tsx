@@ -17,7 +17,6 @@ import {
   droppedLabel,
   failureLabel,
   interruptedLabel,
-  refusalLabel,
   missingFilesLabel,
   openItemsLabel,
   queuedDigestsLabel,
@@ -47,8 +46,6 @@ function statusLine(view: RestoreStatus, progress: Progress | null, known: boole
       return view.libraryEmpty ? RESTORE_TEXT.cancelled : RESTORE_TEXT.cancelledKept;
     case "uploading":
       return known ? null : RESTORE_TEXT.unknownFile;
-    case "older-version":
-      return refusalLabel("older-version");
     case "none":
     case "paused":
     case "cancel-failed":
@@ -104,7 +101,6 @@ function Detail({
     case "cancel-failed":
     case "failed":
     case "cancelled":
-    case "older-version":
       return null;
     default:
       return view satisfies never;
@@ -119,8 +115,7 @@ function Actions({ view, acting, cancel, resume }: Ending) {
     view.state === "running" ||
     view.state === "paused" ||
     view.state === "cancel-failed" ||
-    view.state === "failed" ||
-    view.state === "older-version";
+    view.state === "failed";
 
   if (!canCancel) return null;
 
@@ -186,7 +181,6 @@ function offersPicker(view: RestoreStatus, known: boolean): boolean {
     case "paused":
     case "cancelling":
     case "cancel-failed":
-    case "older-version":
       return false;
     case "failed":
       return !view.holdsLibrary;

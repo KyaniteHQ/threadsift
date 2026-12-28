@@ -79,8 +79,8 @@ describe("a job that another runner took over, or that was given up, leaves noth
       ({ state }) => state === "ready",
     );
 
-    assert.ok(status.state === "ready");
-    assert.equal((await written()).length, 2 * status.parts + 1);
+    assert.equal(status.state, "ready");
+    assert.equal((await written()).length, 2 * parts() + 1);
     assert.equal(notesOf(await entriesOf(await downloadedZip(instance, 1)), id).length, 1);
   });
 

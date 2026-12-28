@@ -7,7 +7,6 @@ import { z } from "zod";
 
 import { ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
 import { RedditSettingsSchema } from "../src/core/contract/reddit-contract.ts";
-import { generationPhase } from "../src/core/contract/restore-contract.ts";
 import { propose } from "./accept-fixtures.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
 import { movedToFile } from "./file-store-fixtures.ts";
@@ -39,7 +38,6 @@ describe("a finished Restore leaves a library that carries on where the Export s
   let digesting = 0;
   let marked = 0;
   let merge = 0;
-  let done: Awaited<ReturnType<typeof restoredDone>>;
   let queued: ReadonlyArray<z.infer<typeof QueuedSchema>> = [];
   let duringRestore = "";
 
@@ -89,10 +87,10 @@ describe("a finished Restore leaves a library that carries on where the Export s
     );
     target.database.exec("create table seen_names (value text)");
     target.database.exec(
-      `create trigger seen_name after update of phase on restores when new.phase = '${generationPhase("finish")}' begin insert into seen_names select value from database_identity; end`,
+      `create trigger seen_name after update of phase on restores when new.phase = 'finish' begin insert into seen_names select value from database_identity; end`,
     );
     await startedRestore(target, zip);
-    done = await restoredDone(target);
+    await restoredDone(target);
     queued = target.database.rows(
       QueuedSchema,
       "select kind, count(*) as subjects from mirror_notes group by kind order by kind",
@@ -147,10 +145,9 @@ describe("a finished Restore leaves a library that carries on where the Export s
     );
   });
 
-  it("keeps a Highlight where it was, and counts it, when its text is too long to look through", async () => {
+  it("keeps a Highlight where it was when its text is too long to look through", async () => {
     const [before, after] = await Promise.all([source.detail(marked), target.detail(marked)]);
 
-    assert.equal(done.keptHighlights, 1);
     assert.equal(after.highlights.items[0]?.status, "attached");
     assert.deepEqual(after.highlights.items, before.highlights.items);
   });

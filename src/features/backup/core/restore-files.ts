@@ -4,7 +4,6 @@ import { parseFileKey } from "../../../core/contract/file-keys.ts";
 import {
   FilesCursorSchema,
   MISSING_FILES,
-  RESTORED_FILES,
   RESTORE_FILE_ENTRIES,
   entering,
 } from "../../../core/contract/restore-contract.ts";
@@ -85,7 +84,6 @@ export async function filesUnit(
 
   const progress = {
     cursor: JSON.stringify(window.last),
-    restored: tallied("restored", [[RESTORED_FILES, window.stored.length]]),
     dropped: tallied("dropped", [[MISSING_FILES, window.missing.length]]),
   };
   const repairs = namedFilesMissing(db, window.missing);

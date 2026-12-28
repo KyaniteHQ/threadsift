@@ -1,12 +1,6 @@
-import { byteSize } from "../../../core/contract/format.ts";
 import { MAX_ATTEMPTS } from "../../../core/contract/job-contract.ts";
-import {
-  COPY_RESTORE_PHASES,
-  RESTORE_ANCHOR_BYTES,
-  RESTORE_REFUSALS,
-  RUN_COUNTS,
-} from "../../../core/contract/restore-contract.ts";
-import type { RunningPhase } from "../../../core/contract/restore-contract.ts";
+import { COPY_RESTORE_PHASES, RESTORE_REFUSALS } from "../../../core/contract/restore-contract.ts";
+import type { RunningPhase, DONE_COUNTS } from "../../../core/contract/restore-contract.ts";
 import { codeList } from "../../../http/openapi.ts";
 
 const PHASE_WORK = {
@@ -22,17 +16,14 @@ const PHASE_WORK = {
 } satisfies Readonly<Record<RunningPhase, string>>;
 
 const COUNT_MEANING = {
-  queuedDigests: "the Digest jobs queued when the restore finished",
   restored: "the rows restored, for each table",
   dropped:
     "the rows left out, for each table, because a row had no parent row in the zip or repeated the key of an earlier row",
-  files: "the stored files put back",
   missingFiles: "the file names that rows hold and the zip has no usable entry for",
-  keptHighlights: `the Highlights that keep the status they were exported with, because the text to anchor them in was missing or above ${byteSize(RESTORE_ANCHOR_BYTES)}`,
-} satisfies Readonly<Record<keyof typeof RUN_COUNTS, string>>;
-
-const UNFINISHED_MEANING =
-  "the number of items that had an open job when the export read them, each restored with Try again. The restore starts no fetch and no Provider call for such an item. It is known only when the restore is done";
+  queuedDigests: "the Digest jobs queued when the restore finished",
+  unfinished:
+    "the items that had an open job when the export read them, each restored with Try again, because the restore starts no fetch and no Provider call for such an item",
+} satisfies Readonly<Record<keyof typeof DONE_COUNTS, string>>;
 
 const PHASE_NAMES = codeList(COPY_RESTORE_PHASES);
 
@@ -43,10 +34,7 @@ export const LEAK =
 
 const PHASES = `${PHASE_NAMES} in this order. ${COPY_RESTORE_PHASES.map((phase) => `\`${phase}\` ${PHASE_WORK[phase]}.`).join(" ")}`;
 
-const COUNT_ORDER = Object.keys(RUN_COUNTS);
-
 const COUNTS = Object.entries(COUNT_MEANING)
-  .toSorted(([first], [second]) => COUNT_ORDER.indexOf(first) - COUNT_ORDER.indexOf(second))
   .map(([name, meaning]) => `\`${name}\` (${meaning})`)
   .join(", ");
 
@@ -60,11 +48,6 @@ export const LIBRARY_HOLDS_RECORDS = {
 
 export const OPEN =
   "Another restore is waiting for its upload or holds the library: it is running, paused or cancelling, its cancel stopped, or it failed after it wrote records.";
-
-export const OLDER_VERSION = {
-  error: "An older version of Threadsift started this restore. Cancel it and upload the zip again.",
-  code: "older-version" as const,
-};
 
 export const PAST_UPLOAD = {
   error: "The restore is past its upload",
@@ -86,7 +69,7 @@ export const SUPERSEDED = {
   code: "superseded" as const,
 };
 
-export const STATUS_DESCRIPTION = `The newest restore, or \`{ "state": "none" }\`. \`libraryEmpty\` is true when the library holds no Item, Topic, Tag, Log entry, Proposal, Pin or Import cursor and no bookmark window of the Threadsift bot; a restore can start only then, and only while no other restore is open, which means it waits for its upload or holds the library. \`database\` is the library the Instance holds now, as in GET /api/session; it changes when a restore inserts its first records and again when it finishes (a cancel keeps it), so the browser that runs the restore sends it in \`threadsift-database\` from then on. \`uploading\` lists the \`received\` parts, so a client that reloaded sends the missing ones. \`running\` carries the \`phase\` (${PHASE_NAMES}) and the counts ${COUNTS}. \`cancelling\` has no counts. \`done\` carries the same counts and \`unfinished\` (${UNFINISHED_MEANING}). \`paused\` is a run that stopped after a unit failed ${String(MAX_ATTEMPTS)} times. It holds the library until it is resumed or cancelled, and \`resumable\` is true while every part of the zip is still stored. \`cancel-failed\` is a cancel that stopped the same way. It holds the library, and a cancel again continues it. \`failed\` is a refusal of the zip and carries a \`failure\` code (${REFUSAL_NAMES}). \`holdsLibrary\` is true while the failed run still holds the library, after a refusal that came once records were written; the library then takes no Paste and no second upload until the run is cancelled. A refusal leaves no part to resume from: its parts are deleted, at once or later by the restore sweep. \`cancelled\` has no counts. \`older-version\` is an open restore that an older version of Threadsift started. It cannot continue: it takes no part, start or resume, and no job writes for it. Cancel it, then upload the zip again.`;
+export const STATUS_DESCRIPTION = `The newest restore, or \`{ "state": "none" }\`. \`libraryEmpty\` is true when the library holds no Item, Topic, Tag, Log entry, Proposal, Pin or Import cursor and no bookmark window of the Threadsift bot; a restore can start only then, and only while no other restore is open, which means it waits for its upload or holds the library. \`database\` is the library the Instance holds now, as in GET /api/session; it changes when a restore inserts its first records and again when it finishes (a cancel keeps it), so the browser that runs the restore sends it in \`threadsift-database\` from then on. \`uploading\` lists the \`received\` parts, so a client that reloaded sends the missing ones. \`running\` carries the \`phase\` (${PHASE_NAMES}) and \`restored\` (${COUNT_MEANING.restored}). \`cancelling\` has no counts. \`done\` carries the counts ${COUNTS}. \`paused\` is a run that stopped after a unit failed ${String(MAX_ATTEMPTS)} times. It holds the library until it is resumed or cancelled, and \`resumable\` is true while every part of the zip is still stored. \`cancel-failed\` is a cancel that stopped the same way. It holds the library, and a cancel again continues it. \`failed\` is a refusal of the zip and carries a \`failure\` code (${REFUSAL_NAMES}). \`holdsLibrary\` is true while the failed run still holds the library, after a refusal that came once records were written; the library then takes no Paste and no second upload until the run is cancelled. A refusal leaves no part to resume from: its parts are deleted, at once or later by the restore sweep. \`cancelled\` has no counts.`;
 
 export const START_DESCRIPTION = `The restore was waiting for its start, the library is still empty and every part has arrived, so it is \`running\` in its \`check\` phase. Jobs go through the phases ${PHASES} \`POST /api/items\` and \`POST /api/items/batch\` answer 503 while it holds the library: while it is running, paused, cancelling or \`cancel-failed\`, and while it is \`failed\` after it wrote records, until it is resumed or cancelled.`;
 
