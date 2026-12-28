@@ -95,7 +95,7 @@ export const AiSettingsViewSchema = z.object({
       BotSettingsViewSchema,
     ])
     .nullable(),
-  providers: z.array(ProviderSchema).readonly(),
+  providers: z.array(ProviderSchema).min(1).readonly(),
   unavailable: z.array(CliUnavailableSchema).readonly(),
   signedIn: z.array(CliProviderSchema).readonly(),
   recommendations: z.partialRecord(CliProviderSchema, CliRecommendationSchema),

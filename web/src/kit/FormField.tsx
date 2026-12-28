@@ -133,7 +133,7 @@ function Status({ id, status }: Readonly<{ id: string; status: FieldStatus }>) {
   return (
     <SequencedAnnouncement text={status.kind === "loading" ? "" : status.text} phase={status.kind}>
       {(announced) => (
-        <div key={status.kind} className={STATUS_CLASS[status.kind]} data-kind={status.kind}>
+        <div key={status.kind} className={STATUS_CLASS[status.kind]}>
           <span id={`${id}-status`} aria-hidden={announced || undefined}>
             {status.text}
           </span>

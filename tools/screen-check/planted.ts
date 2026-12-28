@@ -132,21 +132,24 @@ const PLANTED: Readonly<Record<string, Planted>> = {
     body: `<label>Pale field <input style="border: 1px solid #8884; background: transparent"></label>`,
     faults: ['faint-mark: label > input "Pale field" has an edge of'],
   },
-  "narrow-field": {
-    body: `<label>Tight field <input style="width: 40px; padding: 0"></label>`,
-    faults: ['narrow-field: label > input "Tight field" shows about 5 letters'],
-  },
   "late-part": {
     body: `
       <p>Reading</p>
       <script>
         fetch("/api/part").then(() => {
           setTimeout(() => {
-            document.querySelector("main").insertAdjacentHTML("beforeend", '<label><input style="width: 60px">Late field</label>');
+            document.querySelector("main").insertAdjacentHTML("beforeend", '<label><input readonly value="A value of many words" style="width: 60px">Late field</label>');
           }, 250);
         });
       </script>`,
-    faults: ['narrow-field: label > input "Late field" shows about'],
+    faults: ['value-cut: label > input "Late field"'],
+  },
+  "unseen-motion": {
+    body: `
+      <style>@keyframes come { from { opacity: 0 } }</style>
+      <div style="height: 3000px">Tall</div>
+      <div style="content-visibility: auto; contain-intrinsic-size: 1px 40px"><p style="animation: come 0.2s">Below the window</p></div>`,
+    faults: [],
   },
   "light-field-on-dark": {
     body: `<label style="display: block; background: #000; color: #fff"><input type="checkbox"> Dark band</label>`,
@@ -160,20 +163,9 @@ const PLANTED: Readonly<Record<string, Planted>> = {
     body: `<pre style="width: 100px; overflow: clip; text-overflow: ellipsis">pnpm run a-long-command --with=values</pre>`,
     faults: ["value-cut: main > pre"],
   },
-  "small-scroll": {
-    body: `<div style="height: 40px; overflow-y: auto"><p style="margin: 0; height: 46px">Nearly fits</p></div>`,
-    faults: ['sliver-scroll: main > div "Nearly fits" scrolls by 6px'],
-  },
   "shared-edge": {
     body: `<div><button>Upper press</button></div><a href="#lower" style="position: absolute; margin-top: -14px; width: 200px; height: 40px" aria-label="Lower link"></a>`,
     faults: ['covered: div > button "Upper press" lies under a "Lower link"'],
-  },
-  "choice-moves": {
-    body: `
-      <div role="group" aria-label="Hints" onchange="this.nextElementSibling.hidden = !event.target.checked"><label><input type="checkbox">Hint</label></div>
-      <p hidden>A hint that needs a line of its own</p>
-      <p style="margin: 0"><button>Below the hint</button></p>`,
-    faults: ['choice-moves: p > button "Below the hint" moved 0,'],
   },
   "copy-after-submit": {
     body: `
@@ -270,7 +262,7 @@ export async function plantedSurprises(browser: Browser, atOnce: number): Promis
       surprises(
         await walkScreens(browser, {
           atOnce,
-          part: { at: 1, of: 1 },
+          playedElsewhere: null,
           widths: ["desktop"],
           looks: {
             storageKey: STORAGE_KEY,

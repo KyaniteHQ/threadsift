@@ -36,6 +36,7 @@ export interface Column {
 export interface Changed {
   readonly columns: ReadonlyArray<Column>;
   readonly whole: boolean;
+  readonly sure: ReadonlySet<string>;
 }
 
 export interface Batch {
@@ -424,9 +425,14 @@ export class SourceWrites {
   private columnsAt(placed: Placed, through: Through = [], depth = 0): Changed {
     const sources = this.source.sourcesOf(this.passedInto(placed, through));
     const columns: Array<Column> = [];
+    const assigned: Array<Set<string>> = [];
     let whole = true;
 
     for (const { module, node } of sources) {
+      const given = new Set<string>();
+
+      assigned.push(given);
+
       if (node.type !== "ObjectExpression" || depth > MAX_DEPTH) {
         whole = false;
         columns.push(...this.typedColumns({ module, node }));
@@ -436,6 +442,10 @@ export class SourceWrites {
 
       for (const property of node.properties) {
         if (property.type === "Property") {
+          if (property.value.type !== "Literal" || property.value.value !== null) {
+            given.add(keyName(property.key) ?? "");
+          }
+
           columns.push({
             name: keyName(property.key) ?? "",
             at: { module, node: property },
@@ -446,11 +456,15 @@ export class SourceWrites {
 
           whole &&= spread.whole;
           columns.push(...spread.columns);
+          for (const name of spread.sure) given.add(name);
         }
       }
     }
 
-    return { columns, whole };
+    const [first = new Set<string>(), ...rest] = assigned;
+    const sure = new Set([...first].filter((name) => rest.every((given) => given.has(name))));
+
+    return { columns, whole, sure };
   }
 
   isRaised({ value }: Column): boolean {

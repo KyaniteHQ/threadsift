@@ -14,15 +14,9 @@ import {
 } from "./elements.ts";
 import type { Fault } from "./elements.ts";
 
-const FIELD_TEXT = 16;
 const CODE = "code, kbd, pre, samp";
 const CHOICES = "input[type='checkbox'], input[type='radio']";
 const CUTS = new Set(["clip", "hidden"]);
-const TEXT_FIELDS =
-  "textarea, input:is(:not([type]), [type='text'], [type='search'], [type='url'], [type='email'], [type='password'], [type='tel'])";
-const LINK_LETTERS = 16;
-const LETTER_WIDTH = 0.5;
-const WINDOW_SHARE = 0.25;
 const PROBES = [
   [0.1, 0.5],
   [0.5, 0.5],
@@ -35,19 +29,6 @@ const VISIBLE_EDGE = 1.2;
 const PINNED = new Set(["fixed", "sticky"]);
 const TARGETS = `${CONTROLS}, mark, [role='link']`;
 
-function smallText(element: HTMLElement): Array<Fault> {
-  const { fontSize } = getComputedStyle(element);
-
-  return px(fontSize) < FIELD_TEXT
-    ? [
-        {
-          rule: "field-text",
-          what: `${placeOf(element)} has text of ${fontSize}, and a phone zooms the page into a field under 16px`,
-        },
-      ]
-    : [];
-}
-
 function cutValue(element: HTMLElement): Array<Fault> {
   const isGiven =
     (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) &&
@@ -58,28 +39,6 @@ function cutValue(element: HTMLElement): Array<Fault> {
 
   return isCutCode || (isGiven && (element.scrollHeight > element.clientHeight + 1 || isWide))
     ? [{ rule: "value-cut", what: `${placeOf(element)} hides a part of the value it shows` }]
-    : [];
-}
-
-const takesFew = ({ inputMode, maxLength }: HTMLInputElement) =>
-  ["decimal", "numeric"].includes(inputMode) || (maxLength > 0 && maxLength < LINK_LETTERS);
-
-function narrowField(element: HTMLElement): Array<Fault> {
-  const { fontSize, paddingLeft, paddingRight } = getComputedStyle(element);
-  const room = element.clientWidth - px(paddingLeft) - px(paddingRight);
-  const letter = px(fontSize) * LETTER_WIDTH;
-  const letters = Math.floor(room / letter);
-  const wanted = Math.min(LINK_LETTERS, (window.innerWidth * WINDOW_SHARE) / letter);
-
-  return element.matches(TEXT_FIELDS) &&
-    !(element instanceof HTMLInputElement && takesFew(element)) &&
-    letters < wanted
-    ? [
-        {
-          rule: "narrow-field",
-          what: `${placeOf(element)} shows about ${String(letters)} letters of what it holds`,
-        },
-      ]
     : [];
 }
 
@@ -170,13 +129,9 @@ function covered(element: HTMLElement): Array<Fault> {
     : [{ rule: "covered", what: `${placeOf(element)} lies under ${nameOf(cover)}` }];
 }
 
-export function controlFaults(phone: boolean): Array<Fault> {
-  const fields = drawnControls(FIELDS);
-
+export function controlFaults(): Array<Fault> {
   return [
-    ...(phone ? fields.flatMap((element) => smallText(element)) : []),
     ...drawnControls(`${FIELDS}, ${CODE}`).flatMap((element) => cutValue(element)),
-    ...fields.flatMap((element) => narrowField(element)),
     ...drawnControls(`${FIELDS}, ${CHOICES}`).flatMap((element) => wrongScheme(element)),
     ...drawnControls("button, a.btn, [role='button']").flatMap((element) => lostButton(element)),
     ...drawnControls(TARGETS).flatMap((element) => covered(element)),

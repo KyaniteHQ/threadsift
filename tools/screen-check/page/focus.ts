@@ -48,6 +48,7 @@ function ringFault(element: HTMLElement): Array<Fault> {
   if (document.activeElement !== element) return [];
 
   const changed = watched.filter((each, index) => ringOf(each) !== before[index]);
+  const isFaded = changed.every((each) => isMasked(each));
 
   element.blur();
 
@@ -55,7 +56,7 @@ function ringFault(element: HTMLElement): Array<Fault> {
     return [{ rule: "no-focus-ring", what: `${placeOf(element)} looks the same with the focus` }];
   }
 
-  return changed.every((each) => isMasked(each))
+  return isFaded
     ? [
         {
           rule: "masked-focus-ring",

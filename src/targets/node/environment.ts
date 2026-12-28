@@ -35,7 +35,9 @@ function withoutEmpty(source: Readonly<NodeJS.ProcessEnv>): Readonly<NodeJS.Proc
   return Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ""));
 }
 
-export function nodeEnvironment(environment: Readonly<NodeJS.ProcessEnv>): NodeEnvironment {
+export function nodeEnvironment(
+  environment: Readonly<NodeJS.ProcessEnv> = process.env,
+): NodeEnvironment {
   const source = withoutEmpty(environment);
   const {
     PORT: port,

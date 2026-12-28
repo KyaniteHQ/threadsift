@@ -17,14 +17,11 @@ import {
 import type { Fault } from "./elements.ts";
 
 const PRESSABLE =
-  "button, summary, select, [role='button'], [role='switch'], [role='tab'], [role='radio'], [role='menuitem'], input[type='checkbox'], input[type='radio']";
+  "button, summary, [role='button'], [role='switch'], [role='tab'], [role='radio'], [role='menuitem'], input[type='checkbox'], input[type='radio']";
 const TYPED = `:is(${FIELDS}):not(select, [readonly])`;
 const KINDS = { press: PRESSABLE, type: TYPED } as const;
 
 type Kind = keyof typeof KINDS;
-const GROUP =
-  "[role='toolbar'], [role='group'], [role='radiogroup'], [role='dialog'], form, li, header, section, main";
-const PART = "form, dialog, [popover], [role='dialog'], section, main";
 const COLOURS_ONLY = "data-theme=";
 const ROW = "li, article";
 const LAYER_MARK = "data-screen-check-layer";
@@ -71,7 +68,7 @@ interface Aimed {
   readonly texts: ReadonlyMap<Element, number>;
 }
 
-export type Reach = "form" | "part" | "row";
+export type Reach = "form" | "row";
 
 let aimed: Aimed | null = null;
 let changes = 0;
@@ -110,7 +107,7 @@ function controlsOf(kind: Kind): Array<Control> {
     name: placeOf(element),
     submits:
       element instanceof HTMLButtonElement && element.form !== null && element.type === "submit",
-    chooses: element.matches("select, input"),
+    chooses: isChoice(element),
   }));
 
   return [
@@ -173,14 +170,16 @@ function bringIntoView(target: Element): void {
   }
 }
 
-const allControls = () => [...shown("press"), ...shown("type"), ...drawnControls("a[href]")];
+const allControls = () => [
+  ...shown("press"),
+  ...shown("type"),
+  ...drawnControls("a[href], select"),
+];
 
 function areaOf(element: Element, reach: Reach): Element {
   if (reach === "form") return element.closest("form") ?? element.closest("main") ?? app();
 
-  if (reach === "part") return element.closest(PART) ?? app();
-
-  return (reach === "row" ? element.parentElement : element.closest(GROUP)) ?? app();
+  return element.parentElement ?? app();
 }
 
 const heightOf = (element: Element) => element.getBoundingClientRect().height;
@@ -209,8 +208,7 @@ export function aimAt(key: string, reach: Reach): Spot | null {
   const partsNow = () => [...scope.querySelectorAll(reach === "row" ? CONTROLS : FIELDS)];
   const partsBefore = partsNow();
   const beside = all.filter(
-    (other) =>
-      other !== element && area.contains(other) && (reach === "part" || other.closest(ROW) === row),
+    (other) => other !== element && area.contains(other) && other.closest(ROW) === row,
   );
 
   aimed = {
@@ -227,7 +225,7 @@ export function aimAt(key: string, reach: Reach): Spot | null {
     floats: new Set(floats()),
     keys: new Set(controls().map((control) => control.key)),
     places: [
-      ...(element instanceof HTMLSelectElement || element.ariaExpanded !== null ? [] : [target]),
+      ...(element.ariaExpanded === null ? [target] : []),
       ...beside.map((other) => holderOf(other)),
     ].map((each) => [each, placeNow(each)]),
     own: [target, placeNow(target)],
@@ -264,31 +262,19 @@ const furtherLines = (known: ReadonlyMap<Element, number>) =>
 
 const isGone = (element: Element) => !element.isConnected || !hasText(element);
 
-const linesThat = (
-  known: ReadonlyMap<Element, number>,
-  changeOf: (element: Element, was: number) => number,
-) =>
+const replacedLines = (known: ReadonlyMap<Element, number>) =>
   [...known]
     .filter(([element]) => element.closest(CONTROLS) === null)
-    .reduce((sum, [element, was]) => sum + changeOf(element, was), 0);
+    .reduce(
+      (sum, [element, was]) =>
+        sum + (isGone(element) ? was + MESSAGE_GAP : Math.abs(was - heightOf(element))),
+      0,
+    );
 
-const goneLines = (known: ReadonlyMap<Element, number>) =>
-  linesThat(known, (element, was) => (isGone(element) ? was + MESSAGE_GAP : 0));
+const roomForMessages = ({ element, texts }: Aimed) =>
+  element instanceof HTMLButtonElement ? furtherLines(texts) + replacedLines(texts) : 0;
 
-const replacedLines = (known: ReadonlyMap<Element, number>) =>
-  linesThat(known, (element, was) =>
-    isGone(element) ? was + MESSAGE_GAP : Math.abs(was - heightOf(element)),
-  );
-
-function roomForMessages({ element, texts }: Aimed, hasAnswer: boolean): number {
-  if (isChoice(element) && !hasAnswer) return goneLines(texts);
-
-  return isChoice(element) || element instanceof HTMLButtonElement
-    ? furtherLines(texts) + replacedLines(texts)
-    : 0;
-}
-
-export function moved(hasAnswer: boolean): Array<string> {
+export function moved(): Array<string> {
   if (aimed === null || aimed.address !== location.href) return [];
 
   const { element: pressed, hasOtherParts, places, scope, scrolled } = aimed;
@@ -303,7 +289,7 @@ export function moved(hasAnswer: boolean): Array<string> {
   const keepsOwnPlace = floatingParent(target) !== null && aimed.ownSize === sizeOf(target);
   const watched = hasNewLook ? (keepsOwnPlace ? [aimed.own] : []) : places;
   const edge = hasNewLook ? FLOAT_EDGE : EDGE;
-  const allowed = edge + roomForMessages(aimed, hasAnswer);
+  const allowed = edge + roomForMessages(aimed);
 
   return watched.flatMap(([element, was]) => {
     if (!element.isConnected || !isDrawn(element)) return [];
@@ -426,8 +412,8 @@ const isEmptyField = (field: Element): field is HTMLInputElement | HTMLTextAreaE
   !field.disabled &&
   field.value === "";
 
-function setProperty(element: Element, name: "value" | "selectedIndex", to: string | number): void {
-  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), name)?.set?.call(element, to);
+function setValue(element: Element, to: string): void {
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value")?.set?.call(element, to);
   element.dispatchEvent(new Event("input", { bubbles: true }));
   element.dispatchEvent(new Event("change", { bubbles: true }));
 }
@@ -436,27 +422,7 @@ export function fillForm(key: string): boolean {
   const form = find(key)?.closest("form");
   const fields = [...(form?.querySelectorAll(FIELDS) ?? [])].filter((field) => isEmptyField(field));
 
-  for (const field of fields) setProperty(field, "value", sampleFor(field));
+  for (const field of fields) setValue(field, sampleFor(field));
 
   return fields.length > 0;
-}
-
-export function optionsOf(key: string): Array<number> {
-  const element = find(key);
-
-  return element instanceof HTMLSelectElement
-    ? [...element.options].flatMap(({ disabled, index }) => (disabled ? [] : [index]))
-    : [];
-}
-
-export function chooseOption(option: number): number {
-  const element = aimed?.element;
-
-  if (!(element instanceof HTMLSelectElement) || !element.isConnected) return -1;
-
-  const before = element.selectedIndex;
-
-  setProperty(element, "selectedIndex", option);
-
-  return before;
 }

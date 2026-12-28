@@ -88,7 +88,7 @@ export function measure({ target, text, nearEdge, within = "*" }: Floors): Measu
     return steps.reduce((sum, far) => sum + far, 1);
   };
 
-  const smallTargets = all.flatMap((element) => {
+  const smallTargets = (target > 0 ? all : []).flatMap((element) => {
     const sentence = element.closest(sentences)?.textContent.trim() ?? "";
     const isWord =
       element.matches(inText) &&
@@ -174,7 +174,9 @@ export function measure({ target, text, nearEdge, within = "*" }: Floors): Measu
     return boxed(element) ? [written, Math.round(element.getBoundingClientRect().left)] : [written];
   };
 
-  const nearEdges = [...root.querySelectorAll(groups)].flatMap((group) => {
+  const grouped = nearEdge > 0 ? [...root.querySelectorAll(groups)] : [];
+
+  const nearEdges = grouped.flatMap((group) => {
     const placed = texts.flatMap((element) =>
       element.closest(groups) === group && element.closest(filled) === null
         ? [{ element, starts: startsOf(element) }]

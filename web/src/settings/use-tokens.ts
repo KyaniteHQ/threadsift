@@ -10,11 +10,13 @@ import type { Attempt } from "./token-marks.ts";
 
 const NO_TOKENS: ReadonlyArray<Token> = [];
 
+const NOT_READ = Promise.resolve(NO_TOKENS);
+
 function useTokens(initial: Loaded<ReadonlyArray<Token>>) {
   const [tokens, setList] = useState(initial.kind === "ready" ? initial.view : NO_TOKENS);
   const failed = initial.kind === "failed";
   const writes = useRef(0);
-  const newest = useRef<Promise<ReadonlyArray<Token>> | null>(null);
+  const newest = useRef(NOT_READ);
   const revoked = useRef(new Set<number>());
 
   const add = useCallback((token: Token) => {
@@ -44,7 +46,7 @@ function useTokens(initial: Loaded<ReadonlyArray<Token>>) {
     const mine: Promise<ReadonlyArray<Token>> = fetchTokens().then((list) => {
       if (writes.current !== before) return read();
 
-      return newest.current === mine ? list : (newest.current ?? list);
+      return newest.current === mine ? list : newest.current;
     });
 
     newest.current = mine;

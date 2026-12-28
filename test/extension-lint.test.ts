@@ -96,6 +96,11 @@ onPinsChanged(() => {
   if (busy) return;
   void load();
 });`,
+    `${PAGE}${PRESS}function withdraw() {
+  if (pins.kind === "working") return;
+  hide(section);
+}
+withdraw();`,
   ],
   {
     [`form.addEventListener("submit", async () => { show(await sendPin()); });`]: ["twice"],
@@ -129,6 +134,11 @@ async function send() {
   if (pins.kind === "working") return;
   void load();
 });`]: ["dropped"],
+    [`${PAGE}${PRESS}function withdraw() {
+  if (pins.kind === "working") return;
+  hide(section);
+}
+onPinsChanged(withdraw);`]: ["dropped"],
     [`let pins = [];
 browser.storage.onChanged.addListener(() => { void loadPins().then((next) => { pins = next; }); });`]:
       ["newest"],

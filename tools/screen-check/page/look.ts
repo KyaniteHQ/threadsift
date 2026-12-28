@@ -47,9 +47,7 @@ const ends = (animation: Animation) =>
 export async function still(): Promise<void> {
   await frame();
   await document.fonts.ready;
-  await Promise.allSettled(
-    document.getAnimations().flatMap((animation) => (ends(animation) ? [animation.finished] : [])),
-  );
+  for (const animation of document.getAnimations()) if (ends(animation)) animation.finish();
   await frame();
   await frame();
 }

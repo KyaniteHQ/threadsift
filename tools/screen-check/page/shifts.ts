@@ -1,10 +1,5 @@
 import { placeOf } from "./elements.ts";
 
-export interface Shift {
-  readonly value: number;
-  readonly what: string;
-}
-
 interface Source {
   readonly node: Node | null;
   readonly previousRect: DOMRectReadOnly;
@@ -12,7 +7,6 @@ interface Source {
 }
 
 interface ShiftEntry extends PerformanceEntry {
-  readonly value: number;
   readonly sources: ReadonlyArray<Source>;
 }
 
@@ -28,19 +22,12 @@ const movedBy = ({ currentRect, node, previousRect }: Source) => {
   return `${element === null ? "a removed element" : placeOf(element)} from ${boxOf(previousRect)} to ${boxOf(currentRect)}`;
 };
 
-const found: Array<Shift> = [];
+const found: Array<string> = [];
 
 const keep = (entries: ReadonlyArray<PerformanceEntry>) => {
   found.push(
     ...entries.flatMap((entry) =>
-      isShift(entry)
-        ? [
-            {
-              value: entry.value,
-              what: entry.sources.map((source) => movedBy(source)).join("; "),
-            },
-          ]
-        : [],
+      isShift(entry) ? [entry.sources.map((source) => movedBy(source)).join("; ")] : [],
     ),
   );
 };
@@ -55,7 +42,7 @@ if (!PerformanceObserver.supportedEntryTypes.includes("layout-shift")) {
 
 observer.observe({ type: "layout-shift", buffered: true });
 
-export function takeShifts(): Array<Shift> {
+export function takeShifts(): Array<string> {
   keep(observer.takeRecords());
 
   return found.splice(0);

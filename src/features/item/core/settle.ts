@@ -3,7 +3,6 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
 import { isRetryable } from "../../../core/contract/read-outcome.ts";
-import { articleWordCount } from "../../../core/contract/text-projection.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import { suppliedDropped } from "../../../core/digest-state/supplied-digest.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -13,6 +12,7 @@ import type { Concluded, Content } from "../../source/core/details.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { capturedPageOf } from "./captured-page.ts";
 import { HOLDS_CONTENT } from "./holds-content.ts";
+import type { StoredConcluded } from "./store-media.ts";
 
 export type Settled = Pick<ItemRow, "fetch" | "xNote"> &
   Readonly<{ reason: ItemRow["reason"] | SQL<ItemRow["reason"]> }> &
@@ -80,7 +80,7 @@ export function postTextOf(fetched: Readonly<Concluded>): string | null | undefi
 }
 
 export function settle(
-  fetched: Readonly<Concluded>,
+  fetched: Readonly<StoredConcluded>,
   now: number,
   row: "new" | "stored" = "stored",
 ): Settled {
@@ -100,10 +100,7 @@ export function settle(
       ...settled,
       ...found,
       ...contentFields(content),
-      articleWords:
-        content.kind === "article"
-          ? (content.articleWords ?? articleWordCount(content.postText)) || null
-          : null,
+      articleWords: content.kind === "article" ? content.articleWords || null : null,
     };
   }
 
@@ -124,7 +121,7 @@ export function settle(
 export function fetchedThread(
   thread: Readonly<StoredThread>,
   note: XReadNote | null = null,
-): Concluded {
+): Concluded<Extract<Content, { kind: "thread" }>> {
   const { title, author, community } = thread;
   const found = {
     title,

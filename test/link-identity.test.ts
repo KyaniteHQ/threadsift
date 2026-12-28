@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
@@ -22,6 +24,7 @@ const SAME_ITEM: ReadonlyArray<readonly [string, string]> = [
   [`${PAGE}&UTM_SOURCE=letter&FBCLID=1`, PAGE],
   ["https://owner:secret@www.example.com/guide?page=2", PAGE],
   ["https://www.www.EXAMPLE.com./guide?page=2", PAGE],
+  ["https://example.com../guide?page=2", PAGE],
   [`${REPOSITORY}.git`, REPOSITORY],
   [`${REPOSITORY}.git.git`, REPOSITORY],
   ["https://github.com./Owner/Mirror.GIT", REPOSITORY],
@@ -45,6 +48,86 @@ it("gives every way to write the address of one thing one saved address, which r
     saved.map((address) => parseLink(address).normalizedUrl),
     saved,
   );
+});
+
+const CONTRACT = join(import.meta.dirname, "../src/core/contract");
+
+const LITERAL = /"([^"\n]{1,40})"|\/((?:\\.|\[(?:\\.|[^\]])*\]|[^/\\\n])+)\/[a-z]*/gu;
+
+const IMPORTED = /from "\.\/([^"]+)"/gu;
+
+const PATTERN_SYNTAX = /\[(?:\\.|[^\]])*\]|\\[a-z]|\(\?[<=!:]+|\{\d*,?\d*\}/gu;
+
+const WORD = /[\w./-]*[A-Za-z][\w./-]*/gu;
+
+const HOST = /^[\w-]+(?:\.[\w-]+)+$/u;
+
+const PATHS = ["", "/aB", "/Ab/Cd", "/a/status/1", "/r/a/comments/b1/c/d", "/a?q=1"];
+
+function wordsOfTheParser(): ReadonlyArray<string> {
+  const parser = readFileSync(join(CONTRACT, "links.ts"), "utf8");
+  const read = [
+    parser,
+    ...Array.from(parser.matchAll(IMPORTED), ([, module = ""]) =>
+      readFileSync(join(CONTRACT, module), "utf8"),
+    ),
+  ]
+    .join("\n")
+    .replaceAll(/^(?:import|export)[^;]*? from "[^"]+";$/gmu, "");
+
+  return [
+    ...new Set(
+      Array.from(read.matchAll(LITERAL), ([, quoted, pattern = ""]) =>
+        (quoted ?? pattern.replaceAll(PATTERN_SYNTAX, " ").replaceAll("\\", "")).match(WORD),
+      ).flatMap((found) => found ?? []),
+    ),
+  ];
+}
+
+const READ = wordsOfTheParser();
+
+const READ_HOSTS = READ.flatMap((word) => {
+  const host = word.startsWith(".") ? `a${word}` : word;
+
+  return HOST.test(host) && !host.endsWith(".ts") ? [host] : [];
+});
+
+const HOSTS = [...new Set([...READ_HOSTS, "example.com"])];
+
+const SEGMENTS = [
+  ...new Set(READ.map((word) => word.replaceAll(/^\/+|\/+$/gu, "")).filter((word) => word !== "")),
+];
+
+function savedAs(written: string): string | null {
+  return URL.canParse(written) ? parseLink(written).normalizedUrl : null;
+}
+
+it("saves every standard way to write a host under one address", () => {
+  assert.ok(SEGMENTS.length >= 20 && HOSTS.length >= 8, "the parser's words are read");
+
+  for (const host of HOSTS) {
+    assert.notEqual(savedAs(`https://${host}/aB`), null, host);
+  }
+
+  const paths = [
+    ...PATHS,
+    ...SEGMENTS.flatMap((word) => [`/${word}`, `/${word}/aB`, `/Ab/${word}`]),
+  ];
+  const differing = HOSTS.flatMap((host) =>
+    paths.flatMap((path) => {
+      const plain = savedAs(`https://${host}${path}`);
+
+      return [
+        `https://${host}.${path}`,
+        `https://${host.toUpperCase()}${path}`,
+        `https://${host}:443${path}`,
+        `https://www.${host}${path}`,
+        `https://${host}${path}#Section`,
+      ].filter((written) => savedAs(written) !== plain);
+    }),
+  );
+
+  assert.deepEqual(differing.slice(0, 12), []);
 });
 
 it.each(["https://bit.ly/3AbCdE", "https://www.reddit.com/r/science/s/AbCdEfGhIj"])(

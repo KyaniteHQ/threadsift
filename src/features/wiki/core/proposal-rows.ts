@@ -19,6 +19,11 @@ export const HEAD_COLUMNS = {
   reason: proposals.reason,
 };
 
+export const REASONED_COLUMNS = {
+  ...HEAD_COLUMNS,
+  reason: sql<string>`${proposals.reason}`.as("reason"),
+};
+
 export function pageAfter(
   kind: ProposalKind,
   cursor: number | null,

@@ -4,19 +4,13 @@ import { z } from "zod";
 
 import type { Unfinished } from "../../../core/contract/export-contract.ts";
 import { OPEN_WORK_FIELD, PENDING_PAGE_FIELD } from "../../../core/contract/open-work.ts";
+import type { OpenWorkField } from "../../../core/contract/open-work.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { items, libraryChanges, suppliedDigests } from "../../../core/schema/schema.ts";
 import { capturedAddressOf, capturedPageOf } from "../../item/core/captured-page.ts";
 import { CARRIED_TABLES } from "./backup-tables.ts";
 import { recordOf } from "./export-record-line.ts";
-import {
-  carriedBy,
-  columnsOf,
-  itemIdOf,
-  optionalOf,
-  optionalSelect,
-  readOf,
-} from "./export-records.ts";
+import { carriedBy, columnsOf, itemIdOf, optionalOf, optionalSelect } from "./export-records.ts";
 import type { RecordRow } from "./export-records.ts";
 import { rowKeyColumns } from "./library-changes.ts";
 
@@ -111,14 +105,13 @@ function carriedRows(
 function measuredBytes(
   table: string,
   columns: ReadonlyArray<string>,
-  optional: ReadonlyArray<string>,
+  optional: ReadonlyArray<OpenWorkField>,
 ): SQL {
-  const stored = optional.filter((name) => readOf(name) === undefined);
   const captured = optional.includes(PENDING_PAGE_FIELD)
     ? sql` + ${escapedBytesOf(capturedPageOf(itemIdOf(table)))} + ${escapedBytesOf(capturedAddressOf(itemIdOf(table)))}`
     : sql``;
 
-  return sql`${sizeOf([...columns, ...stored])}${captured}`;
+  return sql`${sizeOf(columns)}${captured}`;
 }
 
 interface PageRead {
