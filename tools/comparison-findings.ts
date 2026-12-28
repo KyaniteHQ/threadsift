@@ -31,7 +31,11 @@ const GENERATION = "generation";
 
 const READS = /^(?:from|\w*[jJ]oin)$/u;
 
-const DISTINCT = /\bselectDistinct\(|\bdistinct\b|\.groupBy\(/iu;
+const DISTINCT = /\bselectDistinct\(|\bdistinct\b/iu;
+
+const TOTALS = /\b(?:count|sum|avg|total|group_concat|json_group_array)\(/iu;
+
+const BEFORE_TABLE = /\b(?:from|join)\s*$/iu;
 
 const GROUPED = /\.groupBy\(/u;
 
@@ -46,6 +50,10 @@ interface Equality {
 
 function nameOf({ table, column }: Readonly<{ table: Table; column: string }>): string {
   return `${table.name}.${column}`;
+}
+
+function repeated(table: Table): string {
+  return `${table.variable} can hold one row in several generations, so this reads and counts it more than once; name the generation in the where, or use selectDistinct`;
 }
 
 export class ComparisonFindings {
@@ -122,7 +130,24 @@ export class ComparisonFindings {
     return found;
   }
 
+  private risingNames(): ReadonlySet<string> {
+    const names = new Set<string>();
+
+    for (const { module, node } of this.writes.source.nodesOf("CallExpression")) {
+      const write = this.writes.writeOf(module, node);
+      const changed = write === null ? null : this.writes.changedColumns(write);
+
+      for (const column of changed?.columns ?? []) {
+        if (this.writes.isRaised(column)) names.add(column.name);
+      }
+    }
+
+    return names;
+  }
+
   private *returningValues(): Generator<string> {
+    const rising = this.risingNames();
+
     for (const { module, node } of this.writes.source.nodesOf("CallExpression")) {
       const write = this.writes.writeOf(module, node);
       const condition = write === null ? null : step(write, "where");
@@ -144,6 +169,7 @@ export class ComparisonFindings {
         only.value !== null &&
         unwrapped(only.value).type !== "Literal" &&
         !MOMENT.test(only.column) &&
+        !rising.has(only.column) &&
         changed.columns.some(
           (column) => column.name === only.column && !this.writes.isRaised(column),
         )
@@ -308,13 +334,37 @@ export class ComparisonFindings {
       const query = { module, node: this.wholeQuery(node) };
       const named = this.writes.tablesNamed(query);
 
-      if (!named.has(`${table.name}.${GENERATION}`) && !DISTINCT.test(textOf(query))) {
-        yield finding(
-          { module, node },
-          `${table.variable} can hold one row in several generations, so this reads and counts it more than once; name the generation in the where, or use selectDistinct`,
-        );
+      if (!named.has(`${table.name}.${GENERATION}`) && !this.isReadOnce(textOf(query))) {
+        yield finding({ module, node }, repeated(table));
       }
     }
+
+    for (const { module, node } of this.writes.source.nodesOf("TaggedTemplateExpression")) {
+      if (node.type !== "TaggedTemplateExpression") continue;
+
+      const text = node.quasi.quasis.map((part) => part.value.raw).join(" ");
+
+      if (!TOTALS.test(text) || DISTINCT.test(text)) continue;
+
+      const named = this.writes.tablesNamed({ module, node });
+
+      for (const { value, before } of sqlAround(node)) {
+        const table = BEFORE_TABLE.test(before) ? this.writes.tableOf(module, value) : null;
+
+        if (
+          table !== null &&
+          table.keys.some((key) => key.length > 1 && key.includes(GENERATION)) &&
+          !named.has(`${table.name}.${GENERATION}`) &&
+          !text.includes(`.${GENERATION}`)
+        ) {
+          yield finding({ module, node }, repeated(table));
+        }
+      }
+    }
+  }
+
+  private isReadOnce(query: string): boolean {
+    return DISTINCT.test(query) || (GROUPED.test(query) && !TOTALS.test(query));
   }
 
   private wholeQuery(call: Node): Node {

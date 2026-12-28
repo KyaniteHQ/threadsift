@@ -25,6 +25,8 @@ const BACKUP_REGISTRY = "BACKUP_TABLES";
 
 const STATE = "state";
 
+const FILES = "files";
+
 const COMPARED_WITH = /(?:=|\bin|\bis|[(,])\s*$/u;
 
 const ONLY_EQUALITY = /^(?:\s|=|\(|\)|,|\d|\b(?:and|or|in|is)\b)*$/u;
@@ -57,7 +59,7 @@ const JOBS = "jobs";
 
 const IDENTITY = "database_identity";
 
-const JOB_CLAIM = `${JOBS}.attempts`;
+export const JOB_CLAIM = `${JOBS}.attempts`;
 
 const SAFE_TO_ASK: Readonly<Record<Write["operation"], ReadonlyArray<string>>> = {
   insert: [RESTORES],
@@ -100,6 +102,19 @@ function isCondition(branch: Node): boolean {
 
 function isOff(branch: Node): boolean {
   return constantCondition(branch) || isNothing(branch);
+}
+
+function isWithoutWrites(result: Node): boolean {
+  return (
+    result.type === "ObjectExpression" &&
+    result.properties.some(
+      (property) =>
+        property.type === "Property" &&
+        keyName(property.key) === "writes" &&
+        property.value.type === "ArrayExpression" &&
+        property.value.elements.length === 0,
+    )
+  );
 }
 
 export class WriteFindings {
@@ -685,7 +700,8 @@ export class WriteFindings {
       if (
         held !== null &&
         results.length > 0 &&
-        results.every((result) => this.isConstant({ module: held.module, node: result }))
+        results.every((result) => this.isConstant({ module: held.module, node: result })) &&
+        (HOLDS.test(keyName(node.key) ?? "") || !this.writesNothing(node))
       ) {
         yield finding({ module, node }, problem);
       }
@@ -711,6 +727,20 @@ export class WriteFindings {
         }
       }
     }
+  }
+
+  private writesNothing(property: Node): boolean {
+    const owner = this.writes.source.parentOf(property);
+
+    return (
+      owner?.type === "ObjectExpression" &&
+      owner.properties.some((other) => {
+        const results =
+          other.type === "Property" && isFunction(other.value) ? resultsOf(other.value) : [];
+
+        return results.length > 0 && results.every((result) => isWithoutWrites(unwrapped(result)));
+      })
+    );
   }
 
   private isBound(property: Node): boolean {
@@ -788,24 +818,21 @@ export class WriteFindings {
       );
     }
 
-    if (write !== null) {
-      const changed = this.writes.changedColumns(write);
-
-      return (
-        !write.excused &&
-        this.isConditional(write) &&
-        (changed !== null || write.operation === "delete" || has(write, "returning"))
-      );
-    }
+    if (write !== null) return this.canRefuse(write);
 
     const type = callee?.node.returnType;
     const batch = this.writes.batchOf(module, call);
 
-    if (batch !== null && batch.guards.length > 0) {
-      return (
-        batch.guards.some((guard) => !this.writes.isHeldBy(RESTORES, guard)) &&
-        this.givesNothing(module, call)
-      );
+    if (batch !== null) {
+      if (batch.guards.some((guard) => !this.writes.isHeldBy(RESTORES, guard))) {
+        return this.givesNothing(module, call);
+      }
+
+      const writes = batch.statements
+        .flatMap((statement) => this.writes.elementsOf({ module, node: statement }).writes)
+        .filter(({ table }) => table?.name !== GUARDS);
+
+      return writes.length > 0 && writes.every((each) => this.canRefuse(each));
     }
 
     if (callee !== null && (type === null || type === undefined)) {
@@ -823,6 +850,16 @@ export class WriteFindings {
       type !== undefined &&
       /^:\s*Promise<boolean>/u.test(textOf({ module: callee.module, node: type })) &&
       this.writes.tablesNamed(callee).size > 0
+    );
+  }
+
+  private canRefuse(write: Write): boolean {
+    const changed = this.writes.changedColumns(write);
+
+    return (
+      !write.excused &&
+      this.isConditional(write) &&
+      (changed !== null || write.operation === "delete" || has(write, "returning"))
     );
   }
 
@@ -855,10 +892,10 @@ export class WriteFindings {
 
   private answersAfter(owner: FunctionNode, statement: Node, module: Module): boolean {
     const block = this.writes.source.parentOf(statement);
-    const following = block?.type === "BlockStatement" ? childrenOf(block) : [];
-    const next = following[following.indexOf(statement) + 1];
+    const siblings = block?.type === "BlockStatement" ? childrenOf(block) : [];
+    const following = siblings.slice(siblings.indexOf(statement) + 1);
 
-    if (next?.type === "ThrowStatement") return false;
+    if (following[0]?.type === "ThrowStatement") return false;
 
     const type = owner.returnType;
 
@@ -867,10 +904,33 @@ export class WriteFindings {
       type !== undefined &&
       /^:\s*Promise<void>/u.test(textOf({ module, node: type }))
     ) {
-      return false;
+      return following.some((each) => this.removesFiles(each));
     }
 
-    return resultsOf(owner).some((result) => result.start > statement.end);
+    return resultsOf(owner).some(
+      (result) =>
+        result.start > statement.end && !this.isKnownBefore({ module, node: result }, statement),
+    );
+  }
+
+  private removesFiles(node: Node): boolean {
+    return (
+      (node.type === "MemberExpression" &&
+        memberName(node) === "delete" &&
+        (memberName(node.object) ?? (node.object.type === "Identifier" ? node.object.name : "")) ===
+          FILES) ||
+      childrenOf(node).some((child) => this.removesFiles(child))
+    );
+  }
+
+  private isKnownBefore({ module, node }: Placed, statement: Node): boolean {
+    const held = node.type === "Identifier" ? this.writes.source.named(module, node) : null;
+
+    return (
+      held?.node.type === "VariableDeclarator" &&
+      held.node.init?.type === "AwaitExpression" &&
+      held.node.end < statement.start
+    );
   }
 
   private *ignoredRefusals(): Generator<string> {

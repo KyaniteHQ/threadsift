@@ -17,7 +17,9 @@ const KERNEL = {
     export const looks = sqliteTable("looks", { id: integer("id").primaryKey(), value: text("value"), seen: integer("seen") });
     export const jobs = sqliteTable("jobs", { id: integer("id").primaryKey(), state: text("state"), attempts: integer("attempts") });
     export const databaseIdentity = sqliteTable("database_identity", { id: integer("id").primaryKey() });
-    export const runs = sqliteTable("runs", { id: integer("id").primaryKey(), state: text("state"), claimedAt: integer("claimed_at") });
+    export const runs = sqliteTable("runs", { id: integer("id").primaryKey(), state: text("state"), claimedAt: integer("claimed_at"), leaseClaim: text("lease_claim") });
+    export const pages = sqliteTable("pages", { id: integer("id").primaryKey(), generation: integer("generation") });
+    export const copies = sqliteTable("copies", { id: integer("id").primaryKey(), generation: integer("generation") });
     export const replies = sqliteTable("replies", { itemId: integer("item_id"), position: integer("position"), generation: integer("generation") }, (table) => [primaryKey({ columns: [table.itemId, table.position, table.generation] })]);
     export const BACKUP_TABLES = { notes: {}, runs: {} };
   `,
@@ -35,7 +37,7 @@ const KERNEL = {
   `,
 };
 
-const IMPORTS = `import { guards, jobs, links, looks, notes, replies, restoreRuns, runs } from "./schema.ts";
+const IMPORTS = `import { copies, guards, jobs, links, looks, notes, pages, replies, restoreRuns, runs } from "./schema.ts";
 import * as doors from "./doors.ts";
 import { evenIfOvertaken, guardedBatch, heldBatch, holding, holdsNoRestore, plainBatch } from "./doors.ts";
 `;
@@ -290,9 +292,46 @@ const REFUSED = {
     "function many(db, id) { return db.select({ n: sql`count(*)` }).from(replies).where(eq(replies.itemId, id)); }",
     "several generations",
   ],
+  "rows counted in every generation for each group": [
+    "function many(db) { return db.select({ id: replies.itemId, n: count() }).from(replies).groupBy(replies.itemId); }",
+    "several generations",
+  ],
+  "rows counted in every generation inside a statement": [
+    "const total = sql`(select count(*) from ${replies} where ${replies.itemId} = ${looks.id})`;",
+    "several generations",
+  ],
+  "a write of a held batch that matches no row and is reported as done": [
+    "async function move(db, id, from) { await heldBatch(db, [db.update(looks).set({ value: 'b' }).where(and(eq(looks.id, id), lt(looks.seen, from)))]); return 'moved'; }",
+    "may match no row",
+  ],
+  "a write that matches no row before the files it frees go": [
+    "async function discard(db, files, id): Promise<void> { await heldBatch(db, [db.delete(looks).where(and(eq(looks.id, id), isNull(looks.value)))]); await files.delete(id); }",
+    "may match no row",
+  ],
+  "a constant condition for a task whose answer writes nothing": [
+    "const kind = { holds: () => sql`1`, publish: () => ({ writes: [] }) };",
+    "always holds",
+  ],
+  "a write that is handed a session and does not ask for it": [
+    "async function drop(db, sessionId, seen) { await db.delete(looks).where(and(eq(looks.id, 1), eq(looks.seen, seen))); }",
+    "asks nobody whether that claim or session still holds",
+  ],
+  "a write under another part of the lease it is handed": [
+    `const owned = (lease) => eq(runs.leaseClaim, lease.claim);
+     async function close(db, lease: Lease) { await guardedBatch(db, holdsNoRestore(db), [db.update(looks).set({ value: 'b' }).where(and(eq(looks.id, 1), eq(looks.seen, lease.place)))]); }`,
+    "asks nobody whether that claim or session still holds",
+  ],
 } as const;
 
 const ACCEPTED = {
+  "the row of a claim behind the claim of its job": `const same = (seen) => eq(notes.revision, seen.revision);
+     async function drop(db, job: JobClaim) { await guardedBatch(db, holding(job), [db.delete(notes).where(eq(notes.id, job.noteId))]); }`,
+  "an answer that was known before the write":
+    "async function check(db, seen) { const result = await verify(seen); await db.delete(looks).where(eq(looks.seen, seen)); return result; }",
+  "a number that is copied from a column that only rises": `const risen = (db, id) => db.update(pages).set({ generation: sql\`\${pages.generation} + 1\` }).where(and(eq(pages.id, id), sql\`\${pages.generation} > 0\`));
+     const carried = (db, id, from, to) => db.update(copies).set({ generation: to }).where(and(eq(copies.id, id), eq(copies.generation, from)));`,
+  "a constant condition for an answer that writes nothing":
+    "const kind = { current: () => sql`1`, publish: () => ({ writes: [] }) };",
   "an update that compares the revision it raises":
     "async function saved(db, id, seen) { const rows = await heldBatch(db, [db.update(notes).set({ body: 'a', revision: seen + 1 }).where(and(eq(notes.id, id), eq(notes.revision, seen)))]); return rows; }",
   "a value that the revision does not cover":

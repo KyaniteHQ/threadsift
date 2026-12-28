@@ -1,18 +1,28 @@
 import type { ComparisonFindings } from "./comparison-findings.ts";
-import { childrenOf, namesBound, textOf } from "./source-model.ts";
+import { childrenOf, memberName, namesBound, textOf } from "./source-model.ts";
 import type { Node, Placed } from "./source-model.ts";
 import { finding, step } from "./source-writes.ts";
 import type { SourceWrites, Through, Write } from "./source-writes.ts";
-import { NAMES_CLAIM } from "./write-findings.ts";
+import { JOB_CLAIM, NAMES_CLAIM } from "./write-findings.ts";
 import type { WriteFindings } from "./write-findings.ts";
 
 const READ_EARLIER = /\b(?:previous|expected)\w*\b/u;
 
-const HANDED_CLAIM = /:.*(?:Claim|Lease)\w*\b/su;
+const HANDED_CLAIM = /:.*(?:Claim|Lease)\w*\b|\bsessionId\b/su;
 
 const FENCE = /\.(?:attempt|revision|claim|lease)\w*$/iu;
 
+const CLAIM_PART = /(?:attempt|revision|claim|lease|job|holder)/iu;
+
 function uses(node: Node, names: ReadonlySet<string>): boolean {
+  if (
+    node.type === "MemberExpression" &&
+    node.object.type === "Identifier" &&
+    names.has(node.object.name)
+  ) {
+    return CLAIM_PART.test(memberName(node) ?? "");
+  }
+
   return (
     (node.type === "Identifier" && names.has(node.name)) ||
     childrenOf(node).some((child) => uses(child, names))
@@ -38,23 +48,28 @@ export class ClaimFindings {
     const found = new Set<string>();
 
     for (const { module, node, write, guards } of this.conditions.run()) {
-      if (this.leavesClaim({ module, node }, write, guards)) {
-        found.add(
-          finding(
-            { module, node },
-            "this function is handed a claim, and its write asks nobody whether the claim still holds; run it through guardedBatch with the condition of the claim",
-          ),
-        );
-      }
-
+      const at = { module, node };
+      const problem =
+        this.forgottenRow(at, write, guards) ??
+        (this.leavesClaim(at, write, guards)
+          ? finding(
+              at,
+              "this function is handed a claim or a session, and its write asks nobody whether that claim or session still holds; run it through guardedBatch with that condition",
+            )
+          : null);
       const condition = step(write, "where");
-      const fences = this.fencesOf(write);
 
-      if (condition === null || write.excused) continue;
+      if (problem !== null) found.add(problem);
 
-      const asked = { module: condition.module, node: condition.value };
-
-      if (this.forgetsEarlierRead(write) && this.conditions.namesOnlyKey(asked, write.through)) {
+      if (
+        condition !== null &&
+        !write.excused &&
+        this.forgetsEarlierRead(write) &&
+        this.conditions.namesOnlyKey(
+          { module: condition.module, node: condition.value },
+          write.through,
+        )
+      ) {
         found.add(
           finding(
             write,
@@ -62,24 +77,28 @@ export class ClaimFindings {
           ),
         );
       }
-
-      if (fences.length === 0) continue;
-
-      if (
-        this.namesClaim(asked, write.through) &&
-        !this.writes.asksAny(fences, asked, write.through) &&
-        !guards.some((guard) => this.writes.mayAsk(fences, guard))
-      ) {
-        found.add(
-          finding(
-            write.module === module ? write : { module, node },
-            `this ${write.operation} of ${write.table?.variable ?? ""} names the row of a claim and not the claim, so a holder that was overtaken still lands it; compare ${fences.join(" or ")} too`,
-          ),
-        );
-      }
     }
 
     return [...found].toSorted();
+  }
+
+  private forgottenRow(at: Placed, write: Write, guards: ReadonlyArray<Placed>): string | null {
+    const condition = step(write, "where");
+    const fences = this.fencesOf(write);
+
+    if (condition === null || write.excused || fences.length === 0) return null;
+
+    const asked = { module: condition.module, node: condition.value };
+    const claims = [...fences, JOB_CLAIM];
+
+    return this.namesClaim(asked, write.through) &&
+      !this.writes.asksAny(claims, asked, write.through) &&
+      !guards.some((guard) => this.writes.mayAsk(claims, guard))
+      ? finding(
+          write.module === at.module ? write : at,
+          `this ${write.operation} of ${write.table?.variable ?? ""} names the row of a claim and not the claim, so a holder that was overtaken still lands it; compare ${fences.join(" or ")} too`,
+        )
+      : null;
   }
 
   private leavesClaim(
