@@ -8,6 +8,7 @@ import { filled } from "../base/filled.ts";
 import { ageLabel } from "../base/saved-label.ts";
 import { scopeList } from "../base/scope-text.ts";
 import { useEscape, useFocusOnMount } from "../base/use-form.ts";
+import { Alert } from "../kit/Alert.tsx";
 import { ASK, SETTING_ACTIONS, SETTING_NOTE, SETTING_PROBLEM } from "../kit/SettingParts.tsx";
 import { DANGER_BUTTON, QUIET_BUTTON } from "../kit/SwapButton.tsx";
 import { BudgetEdit } from "./BudgetEdit.tsx";
@@ -43,9 +44,16 @@ function usedMeta({ lastUsedAt }: Token, now: number): string {
 function Confirm({
   token,
   revoking,
+  failure,
   cancel,
   revoke,
-}: Readonly<{ token: Token; revoking: boolean; cancel: () => void; revoke: () => void }>) {
+}: Readonly<{
+  token: Token;
+  revoking: boolean;
+  failure: string | null;
+  cancel: () => void;
+  revoke: () => void;
+}>) {
   const cancelButton = useRef<HTMLButtonElement>(null);
   const questionId = useId();
   useFocusOnMount(cancelButton);
@@ -77,6 +85,7 @@ function Confirm({
           {SETTINGS.cancel}
         </button>
       </div>
+      <Alert text={failure} />
     </fieldset>
   );
 }
@@ -173,6 +182,7 @@ function Aside({
   markId,
   asking,
   revoking,
+  failure,
   budget,
   revokeActions,
   budgetActions,
@@ -184,6 +194,7 @@ function Aside({
 > &
   Readonly<{
     asking: boolean;
+    failure: string | null;
     budget: RowBudget;
     revokeActions: RevokeActions;
     budgetActions: BudgetActions;
@@ -192,7 +203,15 @@ function Aside({
     useRowActions(token.id, revokeActions, budgetActions);
 
   if (asking) {
-    return <Confirm token={token} revoking={revoking} cancel={cancelThis} revoke={revokeThis} />;
+    return (
+      <Confirm
+        token={token}
+        revoking={revoking}
+        failure={failure}
+        cancel={cancelThis}
+        revoke={revokeThis}
+      />
+    );
   }
 
   return budget === "idle" ? (
@@ -249,6 +268,7 @@ export function TokenRow({
   now,
   asking,
   revoking,
+  failure,
   focusRevoke,
   focusBudget,
   budget,
@@ -256,7 +276,7 @@ export function TokenRow({
   budgetActions,
 }: Pick<
   ComponentProps<typeof Aside>,
-  "token" | "asking" | "revoking" | "budget" | "revokeActions" | "budgetActions"
+  "token" | "asking" | "revoking" | "failure" | "budget" | "revokeActions" | "budgetActions"
 > &
   Readonly<{ marked: boolean; now: number; focusRevoke: boolean; focusBudget: boolean }>) {
   const { budgetButton, revokeButton } = useRowFocus(
@@ -274,6 +294,7 @@ export function TokenRow({
         markId={mark}
         asking={asking}
         revoking={revoking}
+        failure={failure}
         budget={budget}
         revokeActions={revokeActions}
         budgetActions={budgetActions}

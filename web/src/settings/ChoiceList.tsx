@@ -68,7 +68,7 @@ function useUnlessDisabled(
 }
 
 const LIST =
-  "relative max-h-(--model-list-max) overflow-y-auto rounded-field border-(length:--field-edge) border-ctl-line aria-invalid:border-warn";
+  "relative max-h-(--model-list-max) overflow-y-auto [scrollbar-gutter:stable] rounded-field border-(length:--field-edge) border-ctl-line aria-invalid:border-warn";
 
 const ROW =
   "flex min-h-target cursor-pointer items-center gap-s3 px-(--field-pad) py-s1 text-body hover:underline hover:underline-offset-[0.28em] has-focus-visible:outline-2 has-focus-visible:outline-offset-[-2px] has-focus-visible:outline-acc-ink";

@@ -31,7 +31,7 @@ export const BACKDROP_CLASS = "fixed inset-0 z-(--z-popover)";
 export const FLOAT_CLASS =
   "border-(length:--float-edge) border-line-2 bg-surface font-ui text-text shadow-float";
 
-export const LIST_CLASS = `${FLOAT_CLASS} relative max-h-(--available-height) overflow-y-auto overscroll-contain rounded-r3 py-s1 text-meta leading-label outline-hidden`;
+export const LIST_CLASS = `${FLOAT_CLASS} relative max-h-(--available-height) overflow-y-auto [scrollbar-gutter:auto] overscroll-contain rounded-r3 py-s1 text-meta leading-label outline-hidden`;
 
 export const ROW_CLASS =
   "flex min-h-target cursor-pointer items-center outline-offset-[-2px] data-highlighted:bg-surface-2 active:bg-press";

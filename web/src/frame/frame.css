@@ -200,6 +200,11 @@
 [data-style="marker"] .mh-dot {
   background: var(--text);
 }
+@media (forced-colors: active) {
+  .app .mh-dot {
+    background: CanvasText;
+  }
+}
 
 [data-style="field"] .masthead {
   --mh-bg: var(--band);

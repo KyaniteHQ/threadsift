@@ -15,8 +15,12 @@ export function XForms(props: Readonly<Omit<XControls, "run" | "running">>) {
 
   return (
     <>
-      <ReaderChoice view={view} busy={running !== null} pick={pick} />
-      <SettingsResult outcome={outcomeFor("reader")} />
+      <ReaderChoice
+        view={view}
+        busy={running !== null}
+        outcome={outcomeFor("reader")}
+        pick={pick}
+      />
       <XTokenForm {...controls} />
       <SettingsResult outcome={outcomeFor("save", "remove", "verify")} />
       <XLimitForm {...controls} />
