@@ -35,7 +35,7 @@ const MIGRATIONS = join(REPOSITORY_ROOT, "migrations");
 
 const TriggersSchema = z.array(z.object({ name: z.string(), table: z.string() }));
 
-const CONFIG_ONLY = { config: { publicOrigin: null, demoMode: false } };
+const CONFIG_ONLY = z.custom<Ports>().parse({ config: { publicOrigin: null, demoMode: false } });
 
 const RESET_CODE_IN_LOG: LogRecovery = {
   request: () => ({ kind: "recent", nextAt: 0 }),
@@ -204,10 +204,6 @@ function fileNamesText(module: string): ReadonlyArray<string> {
   });
 }
 
-function isPorts(ports: object): ports is Ports {
-  return "config" in ports;
-}
-
 function keyOf({ method, path }: Readonly<{ method: string; path: string }>): string {
   return `${method} ${path}`;
 }
@@ -219,8 +215,6 @@ function registeredBy(stack: string): string {
 }
 
 function routesText(module: string): ReadonlyArray<string> {
-  if (!isPorts(CONFIG_ONLY)) return [];
-
   const app = new OpenAPIHono();
   const registrars = new Map<string, string>();
 
