@@ -89,7 +89,6 @@ const PLACES = [
   "log_entries.title",
   "media.source_url of image",
   "related_items.reason",
-  "search_index.body",
   "search_parts.body of comment",
   "search_parts.body of digest-title",
   "search_parts.body of highlight",

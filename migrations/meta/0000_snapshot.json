@@ -3782,7 +3782,7 @@
           "name": "folded",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         }
       },
@@ -3791,12 +3791,6 @@
           "name": "search_parts_item",
           "columns": ["item_id"],
           "isUnique": false
-        },
-        "search_parts_pending": {
-          "name": "search_parts_pending",
-          "columns": ["id"],
-          "isUnique": false,
-          "where": "\"search_parts\".\"folded\" is null"
         },
         "search_parts_highlight": {
           "name": "search_parts_highlight",

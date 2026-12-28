@@ -4,7 +4,6 @@ import { LIBRARY_CHANGED_CODE, REFUSAL_CODES } from "./access-contract.ts";
 import { BUDGET_SPENT, SCOPES, UNKNOWN_TOKEN, lacksScope } from "./agent-token-contract.ts";
 import type { Scope } from "./agent-token-contract.ts";
 import { RESTORING_CODE } from "./restore-contract.ts";
-import { SEARCH_INDEXING_CODE } from "./search-indexing.ts";
 
 export const NOT_FOUND = "Not found";
 
@@ -62,11 +61,6 @@ export const TooLargeResponseSchema = z.object({
 export const UnavailableResponseSchema = z.object({
   error: z.string(),
   code: z.literal(RESTORING_CODE),
-});
-
-export const SearchIndexingResponseSchema = z.object({
-  error: z.string(),
-  code: z.literal(SEARCH_INDEXING_CODE),
 });
 
 export const LibraryChangedSchema = z.object({

@@ -13,7 +13,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import { readItemPage } from "../../../http/item-read.ts";
 import { itemView } from "../../../http/item-view.ts";
-import { accessRefusals, gated, jsonBody, searchIndexingResponse } from "../../../http/openapi.ts";
+import { accessRefusals, gated, jsonBody } from "../../../http/openapi.ts";
 import { notFound } from "../../../http/refusals.ts";
 import { IdParamSchema, ItemQuerySchema, audienceOf } from "../../../http/route-input.ts";
 import { getListedItem } from "../core/item-selection.ts";
@@ -35,7 +35,6 @@ const listItemsRoute = createRoute({
       ErrorResponseSchema,
       `\`cursor\` is malformed: not \`<saved date>.<id>\` for \`saved-newest\`, \`oldest.<saved date>.<id>\` for \`saved-oldest\` or \`posted.<posted date, or none>.<id>\` for \`posted-newest\`, or a number in it is not a whole number in decimal digits with no leading zero: an \`id\` runs from 1 to ${String(Number.MAX_SAFE_INTEGER)}, and a saved date or a posted date from -${String(Number.MAX_SAFE_INTEGER)} to ${String(Number.MAX_SAFE_INTEGER)}, where only a date takes a leading minus sign. A cursor that another \`sort\` gave answers 400 too. A well-formed cursor that no page gave is accepted and answers the Items after that position.`,
     ),
-    503: searchIndexingResponse(),
   },
 });
 

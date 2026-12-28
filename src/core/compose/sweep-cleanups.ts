@@ -1,6 +1,5 @@
 import { cleanExports } from "../../features/backup/core/export-cleanup.ts";
 import { cleanRestoreParts } from "../../features/backup/core/restore-parts.ts";
-import { indexInBackground } from "../../features/item/core/search-index.ts";
 import type { JobPorts } from "../jobs/job-outcome.ts";
 import { cleanFiles } from "./file-cleanup.ts";
 import { cleanSentTexts } from "./sent-text-cleanup.ts";
@@ -8,11 +7,7 @@ import { cleanSentTexts } from "./sent-text-cleanup.ts";
 export type Stage = readonly [name: string, run: () => Promise<void>];
 
 export async function cleanupInDemo(ports: JobPorts): Promise<void> {
-  await Promise.all([
-    cleanFiles(ports),
-    cleanSentTexts(ports.db, Date.now()),
-    indexInBackground(ports.db),
-  ]);
+  await Promise.all([cleanFiles(ports), cleanSentTexts(ports.db, Date.now())]);
 }
 
 export function cleanupStages(ports: JobPorts): ReadonlyArray<Stage> {
@@ -21,6 +16,5 @@ export function cleanupStages(ports: JobPorts): ReadonlyArray<Stage> {
     ["restores", () => cleanRestoreParts(ports)],
     ["files", () => cleanFiles(ports)],
     ["sent-texts", () => cleanSentTexts(ports.db, Date.now())],
-    ["search", () => indexInBackground(ports.db)],
   ];
 }

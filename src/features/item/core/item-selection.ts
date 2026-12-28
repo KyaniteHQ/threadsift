@@ -18,13 +18,7 @@ import {
   itemRevisions,
   items,
 } from "../../../core/schema/schema.ts";
-import {
-  countQueries,
-  filterCounts,
-  itemConditions,
-  listScope,
-  searchSnapshot,
-} from "./item-filters.ts";
+import { countQueries, filterCounts, itemConditions, listScope } from "./item-filters.ts";
 import type { ItemFilters, ItemScope } from "./item-filters.ts";
 import { LIST_CARD_COLUMNS, VIEW_INPUT_COLUMNS } from "./item-view-columns.ts";
 import { FILLABLE_COLUMNS } from "./thread-view-columns.ts";
@@ -169,11 +163,7 @@ function pagesAfter(db: Database, filters: Readonly<ItemScope>, cursor: Readonly
 }
 
 async function rowsAfter(db: Database, filters: Readonly<ItemScope>, cursor: Readonly<ItemCursor>) {
-  const [dated, undated = []] = await searchSnapshot(
-    db,
-    filters.match !== undefined,
-    pagesAfter(db, filters, cursor),
-  );
+  const [dated, undated = []] = await db.batch(pagesAfter(db, filters, cursor));
 
   return [...dated, ...undated].slice(0, PAGE_SIZE + 1);
 }
@@ -193,7 +183,7 @@ export async function listItems(
     return { ...itemPage(await rowsAfter(db, scope, cursor), sort), counts: null };
   }
 
-  const [rows, ...counted] = await searchSnapshot(db, scope.match !== undefined, [
+  const [rows, ...counted] = await db.batch([
     pageQuery(db, scope, sort),
     ...countQueries(db, scope),
   ]);

@@ -45,7 +45,6 @@ On Cloudflare the previous Worker serves the migrated database until the new one
 - An Item matches when every typed word starts a word of one part. A term of one code point matches a whole token only, because a one-letter prefix scans much of the index.
 - `i`, `I`, `ı` and `İ` count as one letter, so `kiz` finds `kız` on purpose. `ß` and `ss`, ligatures, fullwidth letters, and `ё` and `е` stay different letters. This is the owner's rule.
 - The folding runs in JavaScript, so the write that changes a text also writes its search part, body and folded copy, in the same batch.
-- While any part is pending, `q` answers 503 `search-indexing` and the Related Items job waits. Read that flag and the matches in one batch.
 
 ## Identity
 

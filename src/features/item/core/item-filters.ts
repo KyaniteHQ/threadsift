@@ -1,6 +1,5 @@
 import { and, asc, count, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
-import type { BatchItem, BatchResponse } from "drizzle-orm/batch";
 import { unionAll } from "drizzle-orm/sqlite-core";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
@@ -13,7 +12,6 @@ import {
   VIEW_STATES,
 } from "../../../core/contract/item-contract.ts";
 import type { ItemView, ReadingState, Source } from "../../../core/contract/item-contract.ts";
-import { SearchIndexing } from "../../../core/contract/search-indexing.ts";
 import { searchTerms } from "../../../core/contract/search-terms.ts";
 import { TAG_USES, TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -29,7 +27,6 @@ import {
   tags,
   topics,
 } from "../../../core/schema/schema.ts";
-import { pendingRead } from "./search-index.ts";
 import { matching } from "./search.ts";
 
 export interface ItemFilters {
@@ -81,22 +78,6 @@ export function listScope(filters: Readonly<ItemFilters>): ItemScope {
     ...filters,
     match: filters.terms.length === 0 ? undefined : matching(filters.terms),
   };
-}
-
-type Reads = readonly [BatchItem<"sqlite">, ...Array<BatchItem<"sqlite">>];
-
-export async function searchSnapshot<Queries extends Reads>(
-  db: Database,
-  searching: boolean,
-  reads: Queries,
-): Promise<BatchResponse<Queries>> {
-  if (!searching) return db.batch(reads);
-
-  const [[row], ...rows] = await db.batch([pendingRead(db), ...reads]);
-
-  if (row?.pending === 1) throw new SearchIndexing();
-
-  return rows;
 }
 
 function facetConditions(filters: Readonly<ItemScope>): Readonly<Record<Facet, SQL | undefined>> {

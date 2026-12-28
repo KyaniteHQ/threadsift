@@ -70,7 +70,6 @@ function storedDigests(db: Database) {
 
 export type PickRead =
   | { readonly kind: "absent" }
-  | { readonly kind: "indexing" }
   | {
       readonly kind: "read";
       readonly source: PickItem;
@@ -88,10 +87,12 @@ export function candidateDigests(
   db: Database,
   sourceId: number,
   terms: ReadonlyArray<string>,
-): Promise<ReadonlyArray<PickItem> | "indexing"> {
-  return similarItems(db, { itemId: sourceId, terms, most: CANDIDATES_MAX }, (ranked) =>
-    storedDigests(db).innerJoin(ranked, eq(ranked.id, digests.itemId)).orderBy(asc(ranked.place)),
-  );
+): Promise<ReadonlyArray<PickItem>> {
+  const ranked = similarItems(db, { itemId: sourceId, terms, most: CANDIDATES_MAX });
+
+  return storedDigests(db)
+    .innerJoin(ranked, eq(ranked.id, digests.itemId))
+    .orderBy(asc(ranked.place));
 }
 
 export async function readPick(db: Database, itemId: number): Promise<PickRead> {
@@ -100,8 +101,6 @@ export async function readPick(db: Database, itemId: number): Promise<PickRead> 
   if (source === undefined) return { kind: "absent" };
 
   const candidates = await candidateDigests(db, itemId, relatedTerms(source));
-
-  if (candidates === "indexing") return { kind: "indexing" };
 
   return { kind: "read", source, candidates };
 }

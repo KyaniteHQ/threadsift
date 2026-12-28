@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 
-import { is } from "drizzle-orm";
-import { SQLiteSelectBase } from "drizzle-orm/sqlite-core";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
 import { candidateDigests } from "../src/features/related/core/related-input.ts";
 import { chatModel } from "./chat-model.ts";
+import { watchedStatements } from "./database-connection.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, pasteInOrder, saveProvider, until } from "./library-fixtures.ts";
 import { lines } from "./log-fixtures.ts";
@@ -18,9 +17,6 @@ const SOURCE = { title: "Quasar lattice", topic: "Stars" };
 const OLD = "An earlier reason";
 const LONG_ONES = 15;
 const MOST = 20;
-const MINUTE_MS = 60_000;
-
-const ranks = (query: unknown) => is(query, SQLiteSelectBase) && query.toSQL().sql.includes("bm25");
 
 const SentSchema = z.object({
   source: z.object({ id: z.number() }),
@@ -35,6 +31,7 @@ describe("the Related Items that the model picks", () => {
   let candidates: ReadonlyArray<number>;
   let duringCall: () => void;
   let afterRanking: () => Promise<void>;
+  let watching: Disposable;
 
   beforeEach(async () => {
     picked = [];
@@ -42,6 +39,10 @@ describe("the Related Items that the model picks", () => {
     candidates = [];
     duringCall = () => {};
     afterRanking = async () => {};
+    let ranked = false;
+    watching = watchedStatements(({ sql }) => {
+      ranked ||= sql.includes("bm25");
+    });
     model = await chatModel(({ input }) => {
       const sent = SentSchema.safeParse(JSON.parse(input));
 
@@ -62,11 +63,12 @@ describe("the Related Items that the model picks", () => {
         const batch = db.batch.bind(db);
 
         db.batch = async (queries) => {
-          const rows = await batch(queries);
+          if (ranked) {
+            ranked = false;
+            await afterRanking();
+          }
 
-          if (queries.some((query) => ranks(query))) await afterRanking();
-
-          return rows;
+          return batch(queries);
         };
 
         return db;
@@ -76,6 +78,7 @@ describe("the Related Items that the model picks", () => {
   });
 
   afterEach(async () => {
+    watching[Symbol.dispose]();
     await instance.close();
     await model.stop();
   });
@@ -91,8 +94,6 @@ describe("the Related Items that the model picks", () => {
 
   const candidatesNow = async (source: number) => {
     const found = await candidateDigests(instance.core.db, source, ["quasar"]);
-
-    assert.ok(found !== "indexing");
 
     return found.map(({ id }) => id);
   };
@@ -245,35 +246,5 @@ describe("the Related Items that the model picks", () => {
 
     assert.ok(!asked.includes(source));
     assert.deepEqual(pairsOf(instance, source), []);
-  });
-
-  it("wait one minute while the search is still indexing, which counts as no attempt", async () => {
-    const source = await paste(instance, "source", SOURCE);
-
-    const beside = await paste(instance, "beside", { title: "-", noDigest: true });
-
-    await saveProvider(instance, `${model.url}/v1`);
-    instance.database.exec(
-      "insert into search_parts (item_id, kind, body) values (?, 'note', 'Not indexed yet.')",
-      beside,
-    );
-
-    const before = Date.now();
-
-    await paste(instance, "source", SOURCE);
-
-    const wait = () =>
-      instance.database.count(
-        "select coalesce(max(next_attempt_at), 0) as n from jobs where kind = 'related_pick' and state = 'queued' and item_id = ?",
-        source,
-      );
-    const next = await until("the pick waits", wait, (at) => at > before + MINUTE_MS / 2);
-
-    assert.ok(next >= before + MINUTE_MS && next <= Date.now() + MINUTE_MS);
-    assert.deepEqual(
-      pickJobs(instance, source).map(({ attempts }) => attempts),
-      [0],
-    );
-    assert.deepEqual(asked, []);
   });
 });

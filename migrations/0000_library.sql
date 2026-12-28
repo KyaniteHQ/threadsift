@@ -715,7 +715,7 @@ CREATE TABLE `search_parts` (
 	`kind` text NOT NULL,
 	`body` text NOT NULL,
 	`highlight_id` integer,
-	`folded` text,
+	`folded` text NOT NULL,
 	FOREIGN KEY (`item_id`) REFERENCES `items`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`highlight_id`) REFERENCES `highlights`(`id`) ON UPDATE no action ON DELETE no action
 );
@@ -723,8 +723,6 @@ CREATE TABLE `search_parts` (
 CREATE UNIQUE INDEX `search_parts_highlight` ON `search_parts` (`highlight_id`);
 --> statement-breakpoint
 CREATE INDEX `search_parts_item` ON `search_parts` (`item_id`);
---> statement-breakpoint
-CREATE INDEX `search_parts_pending` ON `search_parts` (`id`) WHERE "search_parts"."folded" is null;
 --> statement-breakpoint
 CREATE TABLE `settings` (
 	`id` integer PRIMARY KEY NOT NULL,
@@ -996,13 +994,6 @@ CREATE TABLE `x_verifications` (
 	`digest` text,
 	`judged` text NOT NULL,
 	FOREIGN KEY (`item_id`) REFERENCES `items`(`id`) ON UPDATE no action ON DELETE cascade
-);
---> statement-breakpoint
-CREATE VIRTUAL TABLE `search_index` USING fts5(
-	body,
-	content = 'search_parts',
-	content_rowid = 'id',
-	tokenize = 'unicode61 remove_diacritics 2'
 );
 --> statement-breakpoint
 CREATE VIRTUAL TABLE `search_words` USING fts5(
@@ -1558,27 +1549,15 @@ CREATE TRIGGER `item_revisions_related_items_delete` AFTER DELETE ON `related_it
 	UPDATE `item_revisions` SET `revision` = `revision` + 1 WHERE `item_id` IN (OLD.`item_id`);
 END;
 --> statement-breakpoint
-CREATE TRIGGER `search_parts_delete` AFTER DELETE ON `search_parts` BEGIN
-	INSERT INTO `search_index`(`search_index`, rowid, body) VALUES ('delete', old.id, old.body);
+CREATE TRIGGER `search_parts_write_once` BEFORE UPDATE OF `body`, `folded` ON `search_parts` BEGIN
+	SELECT RAISE(ABORT, 'search_parts: a body and its folded text never change');
 END;
 --> statement-breakpoint
-CREATE TRIGGER `search_parts_insert` AFTER INSERT ON `search_parts` BEGIN
-	INSERT INTO `search_index`(rowid, body) VALUES (new.id, new.body);
-END;
---> statement-breakpoint
-CREATE TRIGGER `search_parts_write_once` BEFORE UPDATE OF `body`, `folded` ON `search_parts` WHEN new.`body` IS NOT old.`body` OR new.`folded` IS NULL OR old.`folded` IS NOT NULL BEGIN
-	SELECT RAISE(ABORT, 'search_parts: a body never changes, and only a part with no folded text gets it, once');
-END;
---> statement-breakpoint
-CREATE TRIGGER `search_parts_words_insert` AFTER INSERT ON `search_parts` WHEN new.`folded` IS NOT NULL BEGIN
+CREATE TRIGGER `search_parts_words_insert` AFTER INSERT ON `search_parts` BEGIN
 	INSERT INTO `search_words`(rowid, `folded`) VALUES (new.id, new.`folded`);
 END;
 --> statement-breakpoint
-CREATE TRIGGER `search_parts_words_fold` AFTER UPDATE OF `folded` ON `search_parts` BEGIN
-	INSERT INTO `search_words`(rowid, `folded`) VALUES (new.id, new.`folded`);
-END;
---> statement-breakpoint
-CREATE TRIGGER `search_parts_words_delete` AFTER DELETE ON `search_parts` WHEN old.`folded` IS NOT NULL BEGIN
+CREATE TRIGGER `search_parts_words_delete` AFTER DELETE ON `search_parts` BEGIN
 	INSERT INTO `search_words`(`search_words`, rowid, `folded`) VALUES ('delete', old.id, old.`folded`);
 END;
 --> statement-breakpoint

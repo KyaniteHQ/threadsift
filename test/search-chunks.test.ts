@@ -4,6 +4,8 @@ import { describe, it } from "vitest";
 
 import { searchText } from "../src/core/contract/search-terms.ts";
 import { partChunks } from "../src/features/item/core/search-chunks.ts";
+import { databaseOf, instanceDatabase } from "./instance-database.ts";
+import { storedItem } from "./reading-fixtures.ts";
 
 const WORDS = {
   plain: "reading ",
@@ -33,4 +35,27 @@ describe("a long text is cut for the search index between words", () => {
       [125_000, 4],
     );
   });
+});
+
+it("a search part is refused without its folded text, which is what a search reads", async () => {
+  using stored = instanceDatabase();
+  const database = databaseOf(stored.file);
+  const item = await storedItem(stored.db);
+  const written = (folded: string | null) => () => {
+    database.exec(
+      "insert into search_parts (item_id, kind, body, folded) values (?, 'title', 'Quartz', ?)",
+      item,
+      folded,
+    );
+  };
+
+  assert.throws(written(null), /NOT NULL constraint failed: search_parts\.folded/u);
+  written("quartz")();
+  assert.throws(() => {
+    database.exec("update search_parts set folded = 'other' where item_id = ?", item);
+  }, /a body and its folded text never change/u);
+  assert.equal(
+    database.count("select count(*) as n from search_words where search_words match 'quartz'"),
+    1,
+  );
 });
