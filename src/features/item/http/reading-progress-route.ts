@@ -23,7 +23,7 @@ const setReadingProgressRoute = createRoute({
       saved:
         "The Item with the reading progress it holds now, from 1 to 100 percent, or null for none. `database` is the Instance's identity from GET /api/session, `revision` is `highlights.revisions.post` of GET /api/items/{id} and `itemRevision` is the Item's own `revision`, the three the Reader measured against. A percent of 100, or `readToEnd: true`, which the Reader adds to a later measurement when it replaces a pending 100, makes the Item Read, and a smaller percent or null does not undo that. A write also marks an Item that already stored 100 without the mark, which an earlier release leaves. Setting the value an Item already has changes nothing, unless the request completes an Item that is not marked yet. A Reading progress does not raise the Item's `revision`.",
       changed:
-        "`itemRevision` is missing or is not the `revision` of the Item any more, because its content changed or the owner marked it as read or unread after the measurement, or `revision` is not the revision of its text any more, or a percent or `readToEnd` was sent for an Item that stores no text.",
+        "`itemRevision` is not the `revision` of the Item any more, because its content changed or the owner marked it as read or unread after the measurement, or `revision` is not the revision of its text any more, or a percent or `readToEnd` was sent for an Item that stores no text.",
       unsaved: "the reading progress is not saved.",
       libraryIn: "body",
     }),

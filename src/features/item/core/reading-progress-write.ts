@@ -33,9 +33,7 @@ export function setReadingProgress(
           .where(and(itemId, changes)),
         itemRead(db, { id }),
       ] as const,
-      itemRevision === undefined
-        ? sql`0`
-        : sql`${unchangedSince(id, itemRevision, database)} and exists (select 1 from ${items} where ${itemId} and ${items.generation} = ${revision} and ${measurable})`,
+      sql`${unchangedSince(id, itemRevision, database)} and exists (select 1 from ${items} where ${itemId} and ${items.generation} = ${revision} and ${measurable})`,
     );
 
     return written?.[1][0] ?? null;

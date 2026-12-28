@@ -16,19 +16,16 @@ export type StoragePrefix = (typeof PREFIXES)[number];
 
 const WHOLE_ID = /^\d+$/u;
 
-export function databaseOfKey(key: string): string | null | undefined {
+export function databaseOfKey(key: string): string | undefined {
   const prefix = PREFIXES.find((each) => key.startsWith(each));
 
   if (prefix === undefined) return undefined;
 
-  const parts = key.slice(prefix.length).split(".");
-  const [database, id] = parts.length === 1 ? [null, parts[0]] : parts;
+  const [database, id, ...rest] = key.slice(prefix.length).split(".");
 
-  if (parts.length > 2 || database === "" || id === undefined || !WHOLE_ID.test(id)) {
-    return undefined;
-  }
-
-  return database ?? null;
+  return database === "" || id === undefined || !WHOLE_ID.test(id) || rest.length > 0
+    ? undefined
+    : database;
 }
 
 export function keyOf(prefix: StoragePrefix, database: string, id: number): string {

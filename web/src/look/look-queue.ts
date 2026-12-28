@@ -16,7 +16,6 @@ import {
   knownCache,
   readCache,
   removeChoice,
-  removePreviousChoices,
   storeChoice,
   storedChoices,
 } from "./look-storage.ts";
@@ -42,7 +41,7 @@ async function accepts(choice: LookChoice, signal: AbortSignal): Promise<boolean
 
 async function initialized(values: LookValues, signal: AbortSignal): Promise<LookValues> {
   try {
-    return await initializeLook(values, signal);
+    return knownLook(await initializeLook(values, signal));
   } catch {
     return {};
   }
@@ -192,7 +191,7 @@ async function firstRead(
   const stored = await readLook(signal);
   const missing = sharedKeys.filter(
     (key) =>
-      start[key] !== undefined && !Object.hasOwn(stored, key) && refused.latest(key) === undefined,
+      start[key] !== undefined && stored[key] === undefined && refused.latest(key) === undefined,
   );
   const filled = await Promise.all(
     missing.map(async (key) => {
@@ -201,7 +200,7 @@ async function firstRead(
     }),
   );
   signal.throwIfAborted();
-  const found = knownLook({ ...stored, ...Object.fromEntries(filled) });
+  const found = { ...stored, ...Object.fromEntries(filled) };
   const open = unchanged().filter((key) => !refused.latest(key));
   return knownLook(Object.fromEntries(open.map((key) => [key, found[key]])));
 }
@@ -243,7 +242,6 @@ export function openLookQueue({
   changed: () => void;
   signal: AbortSignal;
 }>): LookQueue {
-  removePreviousChoices();
   dropChangedLook();
   const guard = guardFirstRead(signal);
   const refused = trackRefused(changed, signal);
