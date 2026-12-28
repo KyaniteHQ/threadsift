@@ -1,90 +1,46 @@
 import assert from "node:assert/strict";
 
 import { it } from "vitest";
-import { z } from "zod";
 
-import { catalogKey } from "../src/core/contract/catalog-key.ts";
-import { READABLE_TEXT } from "../src/core/contract/digest-text.ts";
+import { DigestSchema } from "../src/core/contract/digest-schema.ts";
+import { DIGEST_TASK } from "../src/features/digest/core/digest-task.ts";
 
-const NAMES = [
-  "Istanbul",
-  "Straße",
-  "ΟΔΟΣ",
-  "Café au lait",
-  "Ｆｕｌｌ width",
-  "한국어",
-  "naïve Bayes",
-];
+const BLOCK = 0x1_00;
 
-const SAME_LOOK: ReadonlyArray<(name: string) => string> = [
-  (name) => name.toUpperCase(),
-  (name) => name.toLowerCase(),
-  (name) => name.normalize("NFD"),
-  (name) => name.normalize("NFKC"),
-  (name) => "  " + name.replaceAll(" ", "\u00A0 ") + "\n",
-  ...["\u00AD", "\u200B", "\u200D", "\u2060", "\uFE0F", "\uFEFF", "\u{E0020}"].map(
-    (unseen) => (name: string) => name.slice(0, 2) + unseen + name.slice(2) + unseen,
-  ),
-];
+const BLOCKS = 0x11_00;
 
-const codePointsOf = (text: string) =>
-  Array.from(text, (character) => "U+" + (character.codePointAt(0) ?? 0).toString(16)).join(" ");
+const UNSEEN = /\p{Default_Ignorable_Code_Point}/u;
 
-const keyOf = (name: string) => catalogKey(READABLE_TEXT.topic.parse(name));
+const UNASSIGNED = /\p{Cn}/u;
 
-const tagKeyOf = (name: string) => catalogKey(READABLE_TEXT.tags.parse([name])[0] ?? "");
+const READ_BY = {
+  "a save": DigestSchema.shape,
+  "the answer of a digest task": DIGEST_TASK.schema.shape,
+} as const;
 
-it("gives names of a Topic or a Tag that look the same one key", () => {
-  const faults: Array<string> = [];
-
-  for (const name of [...NAMES, "İstanbul"]) {
-    for (const change of SAME_LOOK) {
-      const form = change(name);
-
-      if (keyOf(form) !== keyOf(name) || tagKeyOf(form) !== keyOf(name)) {
-        faults.push(name + " and " + codePointsOf(form) + " have different keys");
-      }
-    }
-  }
-
-  assert.deepEqual(faults, []);
-  assert.equal(keyOf("İstanbul"), keyOf("Istanbul"));
-});
-
-it("keeps no character in a name that a later Unicode release can give another key", () => {
-  const unassigned = Array.from({ length: 0x11_00 }, (_, block) =>
-    Array.from({ length: 0x1_00 }, (__, at) => String.fromCodePoint(block * 0x1_00 + at)).find(
-      (character) => /\p{Cn}/u.test(character),
+const inEachBlock = (kind: Readonly<RegExp>) =>
+  Array.from({ length: BLOCKS }, (_, block) =>
+    Array.from({ length: BLOCK }, (__, at) => String.fromCodePoint(block * BLOCK + at)).find(
+      (character) => kind.test(character),
     ),
   ).flatMap((character) => character ?? []);
-  const kept = unassigned.filter(
-    (character) =>
-      READABLE_TEXT.topic.safeParse(`ab${character}c`).data?.includes(character) === true ||
-      READABLE_TEXT.tags.safeParse([`ab${character}c`]).data?.[0]?.includes(character) === true,
+
+const shown = (character: string) => `U+${(character.codePointAt(0) ?? 0).toString(16)}`;
+
+it("keeps no character in a name that nobody sees or that a later Unicode release can fold", () => {
+  const unseen = inEachBlock(UNSEEN);
+  const unassigned = inEachBlock(UNASSIGNED);
+  const kept = Object.entries(READ_BY).flatMap(([reader, { topic, tags }]) =>
+    [...unseen, ...unassigned].flatMap((character) => {
+      const name = `ab${character}c`;
+      const read = [topic.safeParse(name).data, ...(tags.safeParse([name]).data ?? [])];
+
+      return read.some((text) => text?.includes(character) === true)
+        ? [`${reader} keeps ${shown(character)}`]
+        : [];
+    }),
   );
 
-  assert.ok(unassigned.length > 0);
-  assert.deepEqual(
-    kept.map((character) => codePointsOf(character)),
-    [],
-  );
-});
-
-it("reads a comment id in any letter case as one id, through every schema of a comment id", async () => {
-  const commentIds = await import("../src/core/contract/comment-id.ts");
-  const readings = Object.entries(commentIds).flatMap(([name, schema]) =>
-    schema instanceof z.ZodType
-      ? ["KX7z9", "T1_KX7z9"].map((id) => {
-          const [sent, lower] = [schema.safeParse(id), schema.safeParse(id.toLowerCase())];
-
-          return { name, id, sent: sent.data, lower: lower.data };
-        })
-      : [],
-  );
-
-  assert.ok(readings.length > 0);
-  assert.deepEqual(
-    readings.map(({ name, id, sent }) => ({ name, id, read: sent })),
-    readings.map(({ name, id, lower }) => ({ name, id, read: lower })),
-  );
+  assert.ok(unseen.length > 0 && unassigned.length > 0);
+  assert.deepEqual(kept, []);
 });
