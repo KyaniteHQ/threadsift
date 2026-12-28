@@ -3,7 +3,6 @@ import type { SQLWrapper } from "drizzle-orm";
 
 import {
   ItemsCursorSchema,
-  KEPT_HIGHLIGHTS,
   RESTORE_ANCHOR_BYTES,
   RESTORE_ANCHOR_READ_BYTES,
   RESTORE_ANCHOR_ITEMS,
@@ -15,8 +14,6 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { highlights, items } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { restoredHighlightsAnchored } from "../../item/core/highlight-restored.ts";
-import { tallied } from "./restore-lifecycle.ts";
-import type { RunProgress } from "./restore-lifecycle.ts";
 import { snapshotted, steppedUnit } from "./restore-unit.ts";
 
 function ownersAfter(db: Database, after: number) {
@@ -42,7 +39,6 @@ interface Anchored {
   readonly writes: JobWrites;
   readonly holds: ReadonlyArray<Readonly<SQLWrapper>>;
   readonly last: number;
-  readonly kept: number;
 }
 
 async function anchored(
@@ -52,7 +48,6 @@ async function anchored(
 ): Promise<Anchored> {
   const writes: Array<JobWrites[number]> = [];
   const holds: Array<Readonly<SQLWrapper>> = [];
-  let kept = 0;
   let read = 0;
   let last = after;
 
@@ -66,7 +61,6 @@ async function anchored(
     for (const item of placed) {
       writes.push(...item.writes);
       holds.push(item.holds);
-      kept += item.kept;
       read += item.bytes;
     }
 
@@ -75,7 +69,7 @@ async function anchored(
     if (read >= RESTORE_ANCHOR_READ_BYTES) break;
   }
 
-  return { writes, holds, last, kept };
+  return { writes, holds, last };
 }
 
 export async function highlightsUnit(
@@ -90,20 +84,12 @@ export async function highlightsUnit(
     return steppedUnit(db, run, entering("finish"));
   }
 
-  const { writes, holds, last, kept } = await anchored(ports, owners, after);
-  const progress: RunProgress = { cursor: JSON.stringify({ after: last }) };
+  const { writes, holds, last } = await anchored(ports, owners, after);
 
   return snapshotted(
     ports,
     run,
-    steppedUnit(
-      db,
-      run,
-      kept === 0
-        ? progress
-        : { ...progress, dropped: tallied("dropped", [[KEPT_HIGHLIGHTS, kept]]) },
-      writes,
-    ),
+    steppedUnit(db, run, { cursor: JSON.stringify({ after: last }) }, writes),
     holds,
     (current) => highlightsUnit(ports, current),
   );

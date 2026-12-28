@@ -1,7 +1,6 @@
 import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
-import { SEALED_CREDENTIAL_STATES } from "../../../core/contract/sealed-credential.ts";
 import {
   AUTO_REASONS,
   X_BOT_STATES,
@@ -24,7 +23,7 @@ const readRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       XSettingsViewSchema,
-      `Which reader the owner chose for X links (\`reader\`: ${codeList(X_READER_CHOICES)}), the state of the Grok Bot (\`bot\`: ${codeList(X_BOT_STATES)}), whether an X API Bearer token is saved (\`api\`: ${codeList(SEALED_CREDENTIAL_STATES)}), and which reader \`auto\` uses now and why (\`auto.reader\` and \`auto.because\`: ${codeList(AUTO_REASONS)}). With \`auto\`, a ready Grok Bot reads X links, otherwise the X API when its token is saved, otherwise the link stays Link-only. The X API spends the owner's X credit.`,
+      `Which reader the owner chose for X links (\`reader\`: ${codeList(X_READER_CHOICES)}), the state of the Grok Bot (\`bot\`: ${codeList(X_BOT_STATES)}), and why \`auto\` uses the reader it uses now (\`auto.because\`: ${codeList(AUTO_REASONS)}). With \`auto\`, a ready Grok Bot reads X links, otherwise the X API when its token is saved, otherwise the link stays Link-only. The X API spends the owner's X credit.`,
     ),
   },
 });

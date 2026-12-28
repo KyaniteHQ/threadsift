@@ -41,7 +41,6 @@ function withLongKeyItems(entries: Entries): Entries {
         original_url: url(id),
         title: null,
         topic_id: null,
-        article_words: null,
       }),
     ),
   ]);
@@ -50,13 +49,13 @@ function withLongKeyItems(entries: Entries): Entries {
 async function noTextStored(instance: Instance, id: number): Promise<void> {
   const columns = instance.database.rows(
     RowSchema,
-    "select post_text_key, article_words from items where id = ?",
+    "select post_text_key from items where id = ?",
     id,
   );
 
   assert.deepEqual(
     [columns, (await instance.detail(id)).postText],
-    [[{ post_text_key: null, article_words: null }], null],
+    [[{ post_text_key: null }], null],
   );
 }
 
@@ -86,7 +85,7 @@ function repairedInBoundUnits(instance: Instance, missingFiles: number): void {
 type Restore = (
   changed: Entries,
   prepare: (into: Instance) => Promise<void>,
-) => Promise<Readonly<Pick<SettledStatus<"done">, "missingFiles" | "files">>>;
+) => Promise<Readonly<Pick<SettledStatus<"done">, "missingFiles">>>;
 
 export async function missingTextRestored(
   entries: Entries,
@@ -110,7 +109,8 @@ export async function missingTextRestored(
   };
   const first = await restoredInto(withoutEntry(entries, `${rootOf(entries)}${postTextKey(id)}`));
 
-  assert.deepEqual([first.done.missingFiles, first.done.files], [1, 0]);
+  assert.equal(first.done.missingFiles, 1);
+  assert.equal(first.into.database.rowCount("item_file_objects", "absent = 0"), 0);
   await noTextStored(first.into, id);
 
   const second = await restoredInto(withLongKeyItems(entries));

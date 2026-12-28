@@ -1,10 +1,9 @@
-import { fits } from "../../../core/contract/image-rules.ts";
+import type { GuardFailure } from "../../../core/contract/fetch-results.ts";
 import { declaredImageType, sniffImageType } from "../../../core/contract/image-type.ts";
 import type { ImageType } from "../../../core/contract/image-type.ts";
 import { IMAGE_MAX_BYTES } from "../../../core/contract/limits.ts";
 import { guardedFetchBytes } from "../../../core/kernel/fetch-guard.ts";
 import type { Network } from "../../../core/kernel/network.ts";
-import type { MediaFailure } from "../../../core/schema/media-tables.ts";
 
 const BASE64_CHARACTERS = Math.ceil((IMAGE_MAX_BYTES * 4) / 3) + 4;
 
@@ -16,14 +15,15 @@ const BASE64_WHITESPACE = /[\t\n\f\r ]+/gu;
 
 const IMAGE_HEADERS = { accept: "image/avif,image/webp,image/png,image/jpeg,image/gif" } as const;
 
+type ImageFailure = GuardFailure | "too-large" | "not-an-image" | "type-mismatch";
+
 export type Downloaded =
   | {
       readonly ok: true;
       readonly type: ImageType;
       readonly bytes: Uint8Array;
-      readonly finalUrl: string | null;
     }
-  | { readonly ok: false; readonly reason: MediaFailure };
+  | { readonly ok: false; readonly reason: ImageFailure };
 
 type Checked =
   | Pick<Extract<Downloaded, { ok: true }>, "ok" | "type">
@@ -81,7 +81,7 @@ export function decoded(dataUrl: string): Downloaded {
 
   const verdict = checked(type, bytes, bytes.length > IMAGE_MAX_BYTES);
 
-  return verdict.ok ? { ...verdict, bytes, finalUrl: null } : verdict;
+  return verdict.ok ? { ...verdict, bytes } : verdict;
 }
 
 export async function downloaded(
@@ -110,7 +110,5 @@ export async function downloaded(
 
   const verdict = checked(outcome.contentType, outcome.bytes, outcome.cut);
 
-  return verdict.ok
-    ? { ...verdict, bytes: outcome.bytes, finalUrl: fits(outcome.url) ? outcome.url : null }
-    : verdict;
+  return verdict.ok ? { ...verdict, bytes: outcome.bytes } : verdict;
 }

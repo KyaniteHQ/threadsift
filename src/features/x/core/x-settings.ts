@@ -69,7 +69,9 @@ export async function readXSettings(ports: Readonly<SettingsPorts>): Promise<XSe
     xApiTokenState(ports),
   ]);
 
-  return { reader, bot, api, auto: autoReaderOf({ bot, apiSaved: api === "saved" }) };
+  const { because } = autoReaderOf({ bot, apiSaved: api === "saved" });
+
+  return { reader, bot, auto: { because } };
 }
 
 export async function chooseXReader(

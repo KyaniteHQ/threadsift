@@ -13,6 +13,12 @@ const PAGE = "https://example.com/guide?page=2";
 
 const REPOSITORY = "https://github.com/owner/mirror";
 
+const VIDEO = "https://youtube.com/watch?v=dQw4w9WgXcQ";
+
+const PLAYLIST = "https://youtube.com/playlist?list=PL1";
+
+const TRACK = "https://open.spotify.com/track/4uLU6hMC?context=album";
+
 const REDDIT_POST = "https://reddit.com/r/all/comments/1abc2d/";
 
 const REDDIT_COMMENT = "https://reddit.com/r/all/comments/1abc2d/_/kx7z9/";
@@ -29,6 +35,10 @@ const SAME_ITEM: ReadonlyArray<readonly [string, string]> = [
   [`${REPOSITORY}.git.git`, REPOSITORY],
   ["https://github.com./Owner/Mirror.GIT", REPOSITORY],
   [`${REPOSITORY}?tab=readme-ov-file#install`, REPOSITORY],
+  ["https://youtu.be/dQw4w9WgXcQ?si=token&t=42", VIDEO],
+  [`${VIDEO}&list=PL1`, VIDEO],
+  [`${PLAYLIST}&si=token`, PLAYLIST],
+  [`${TRACK}&si=token`, TRACK],
   ["https://www.reddit.com/r/homelab/comments/1abc2d/a_quiet_rack/", REDDIT_POST],
   ["https://old.reddit.com/user/ada/comments/1ABC2D", REDDIT_POST],
   ["https://www.reddit.com/r/homelab/comments/1abc2d/a_quiet_rack/kx7z9/", REDDIT_COMMENT],

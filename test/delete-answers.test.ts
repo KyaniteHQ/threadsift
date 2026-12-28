@@ -25,7 +25,7 @@ async function answered(page: Page): Promise<void> {
   const { press, deletions, id } = page;
 
   await enter(page.library);
-  keepDraft(page.library, id, DRAFT, null);
+  keepDraft(page.library, id, DRAFT);
   press();
   assert.equal(deletions.hidden().get(id), "sending");
   await until(

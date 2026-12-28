@@ -9,8 +9,7 @@ export const owner = sqliteTable(
   "owner",
   {
     id: integer("id").primaryKey(),
-    keyDigest: text("key_digest"),
-    createdAt: integer("created_at").notNull(),
+    keyDigest: text("key_digest").notNull(),
   },
   (table) => [check("owner_is_one_row", sql`${table.id} = 1`)],
 );
@@ -36,7 +35,6 @@ export const sessions = sqliteTable("sessions", {
 
 export const spentResetCodes = sqliteTable("spent_reset_codes", {
   digest: text("digest").primaryKey(),
-  spentAt: integer("spent_at").notNull(),
 });
 
 export const pendingOwnerKeys = sqliteTable(

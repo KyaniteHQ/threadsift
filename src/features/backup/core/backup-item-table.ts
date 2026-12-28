@@ -28,7 +28,6 @@ export const ITEMS_TABLE = {
     "read_to_end",
     "resurfaced_on",
     "post_text_key",
-    "article_words",
     "x_note",
   ],
   leftOut: ["added_by_token"],

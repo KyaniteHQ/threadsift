@@ -71,6 +71,7 @@ const signedInTo = (database: string) => ({
   database,
   noItems: false,
   spentResetCodeIn: null,
+  signIn: "this-sign-in",
 });
 
 const timesAsked = (asked: ReadonlyArray<string>, path: string): number =>
@@ -170,7 +171,7 @@ describe("the reads that the page asks for before the session answer", () => {
     { name: "drop the list of another Library", session: signedInTo("restored"), times: 2 },
     {
       name: "drop the list when the session is signed out",
-      session: { state: "signed-out", needsOwnerKey: false, resetWay: "log" },
+      session: { state: "signed-out", resetWay: "log" },
       times: 2,
     },
   ];

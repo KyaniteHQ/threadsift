@@ -76,7 +76,7 @@ export async function storeImages(
 
   for (const [at, { key, bytes }] of images.entries()) {
     instance.database.exec(
-      "insert into media (item_id, kind, source_url, position, outcome, file_key, content_type, size) values (?, 'image', ?, ?, 'stored', ?, 'image/png', ?)",
+      "insert into media (item_id, source_url, position, outcome, file_key, content_type, size, role, alt) values (?, ?, ?, 'stored', ?, 'image/png', ?, 'photo', '')",
       itemId,
       `https://example.com/${key}`,
       at,

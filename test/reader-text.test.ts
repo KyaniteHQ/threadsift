@@ -35,7 +35,6 @@ const node = (id: string, parentId: string | null, depth: number): CommentNode =
   body: "Words.",
   postedAt: null,
   byAuthor: false,
-  points: null,
 });
 function isRange(value: object): value is Range {
   return "intersectsNode" in value;

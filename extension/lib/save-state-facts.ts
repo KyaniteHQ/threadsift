@@ -78,7 +78,6 @@ export const SAVE_STATE_FACTS = {
   "scope-refused": notSaved(TEXT.scopeRefused, "settings", { leavesRedditUnknown: true }),
   "too-large": notSaved(TEXT.tooLarge, "none", { leavesRedditUnknown: true }),
   "private-link": notSaved(TEXT.privateLink, "none", { leavesRedditUnknown: true }),
-  "unsupported-link": notSaved(TEXT.unsupportedLink, "none", { leavesRedditUnknown: true }),
   "thread-kept": notSaved(TEXT.threadKept, "none", { leavesRedditUnknown: true }),
   "budget-spent": notSaved(TEXT.budgetSpent, "none", { leavesRedditUnknown: true }),
   "name-not-found": notSaved(TEXT.nameNotFound, "retry", { leavesRedditUnknown: false }),

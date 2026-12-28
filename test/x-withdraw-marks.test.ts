@@ -32,6 +32,13 @@ const SCHEDULED = {
   trigger: "schedule",
   run: "scheduled",
   jobName: "threadsift",
+  slice: "all",
+  ids: 0,
+  looked: 0,
+  removed: 0,
+  refreshed: 0,
+  attempts: 0,
+  reservedMicros: 0,
 } as const;
 
 const STARTS = {

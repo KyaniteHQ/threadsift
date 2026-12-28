@@ -1,38 +1,28 @@
 import { sql } from "drizzle-orm";
 
-import { parseLink, redditRefOf } from "../../../core/contract/links.ts";
+import { parseLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
 import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import { storedLink } from "../../../core/kernel/link-naming.ts";
-import type { AliasedItem } from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { commit, sequence, written } from "../../../core/library-hold/change.ts";
-import { heldBatch } from "../../../core/library-hold/restore-hold.ts";
 import type { ShortLinkResolution } from "../../fetch/core/short-link-resolve.ts";
+import {
+  holdsNoUnfetchedItem,
+  itemPromoted,
+  itemPromotedAndFetching,
+} from "../../item/core/item-renamed.ts";
 import { itemRead } from "../../item/core/item-selection.ts";
 import { alreadySaved, writeQueued } from "./item-queue.ts";
 import type { Existing, Paste, Saved } from "./item-queue.ts";
-import {
-  aliasRaised,
-  holdsAlias,
-  holdsNoRival,
-  holdsNoUnresolvedItem,
-  itemAddress,
-  promotionClosingJobs,
-  promotionMovingFirstRead,
-  recordAlias,
-} from "./short-link-aliases.ts";
-import type { ShortLinkAlias } from "./short-link-aliases.ts";
+import { aliasRaised, holdsNoRival, recordAlias } from "./short-link-aliases.ts";
 import { holdsNoItem, saveUnresolved } from "./unresolved-save.ts";
 
-export interface Resolved extends ShortLinkAlias {
+export interface Resolved {
+  readonly shortLink: string;
   readonly paste: Readonly<Paste>;
   readonly link: Readonly<Link>;
   readonly existing: Existing;
-}
-
-interface Kept extends Omit<Resolved, "link"> {
-  readonly stale: Readonly<AliasedItem>;
 }
 
 export interface ShortLinkPaste {
@@ -42,11 +32,12 @@ export interface ShortLinkPaste {
   readonly addedByToken: Paste["addedByToken"];
 }
 
-async function promotedAndKept(ports: Ports, resolved: Readonly<Resolved>): Promise<Saved | null> {
-  const { paste, link } = resolved;
+async function promotedAndKept(
+  ports: Ports,
+  { shortLink, paste, link }: Readonly<Resolved>,
+): Promise<Saved | null> {
   const { db } = ports;
-  const noRival = holdsNoRival(db, resolved, link);
-  const promotion = promotionMovingFirstRead(db, resolved, link, {
+  const promotion = itemPromotedAndFetching(db, shortLink, link, {
     address: paste.address,
     now: Date.now(),
   });
@@ -57,13 +48,13 @@ async function promotedAndKept(ports: Ports, resolved: Readonly<Resolved>): Prom
       paste: sequence({
         opened: promotion,
         alias: written([
-          aliasRaised(db, resolved, paste.address, link),
-          recordAlias(db, resolved, paste.address, link),
+          aliasRaised(db, shortLink, link),
+          recordAlias(db, shortLink, paste.address, link),
         ]),
         items: { before: [], writes: [read], read: (resultOf) => resultOf(read) },
       }),
     },
-    noRival,
+    holdsNoRival(db, shortLink, link),
   );
 
   if (promoted === null) return null;
@@ -75,70 +66,37 @@ async function promotedAndKept(ports: Ports, resolved: Readonly<Resolved>): Prom
   return alreadySaved(found[0]);
 }
 
-function promotedOnRefresh(ports: Ports, resolved: Readonly<Resolved>): Promise<Saved | null> {
-  const { paste, link } = resolved;
-  const { db } = ports;
-
-  return writeQueued(ports, paste, link, {
-    guard: holdsNoRival(db, resolved, link),
-    promoted: promotionClosingJobs(db, resolved, link),
-    recorded: [recordAlias(db, resolved, paste.address, link)],
-  });
-}
-
 export async function saveResolved(
   ports: Ports,
   resolved: Readonly<Resolved>,
 ): Promise<Saved | null> {
-  if (resolved.existing === "refresh") return promotedOnRefresh(ports, resolved);
-
   const { db } = ports;
-  const { paste, link } = resolved;
-  const noRival = holdsNoRival(db, resolved, link);
+  const { shortLink, paste, link, existing } = resolved;
+  const noRival = holdsNoRival(db, shortLink, link);
+  const recorded = [recordAlias(db, shortLink, paste.address, link)];
+
+  if (existing === "refresh") {
+    return writeQueued(ports, paste, link, {
+      guard: noRival,
+      promoted: itemPromoted(db, shortLink, link),
+      recorded,
+    });
+  }
 
   const added = await writeQueued(ports, paste, link, {
-    guard: sql`${noRival} and ${holdsNoItem(db, link.normalizedUrl)} and ${holdsNoUnresolvedItem(db, resolved)}`,
-    recorded: [recordAlias(db, resolved, paste.address, link)],
+    guard: sql`${noRival} and ${holdsNoItem(db, link.normalizedUrl)} and ${holdsNoUnfetchedItem(db, shortLink)}`,
+    recorded,
   });
 
   return added ?? promotedAndKept(ports, resolved);
-}
-
-async function saveKept(
-  ports: Ports,
-  { shortLink, paste, existing, stale }: Readonly<Kept>,
-): Promise<Saved | null> {
-  const { db } = ports;
-  const holds = holdsAlias(db, shortLink, stale);
-
-  if (existing === "refresh") {
-    return writeQueued(ports, paste, stale, { guard: holds });
-  }
-
-  const kept = await heldBatch(db, [itemRead(db, { id: stale.id })] as const, holds);
-
-  return alreadySaved(kept?.[0][0]);
 }
 
 export async function saveResolution(
   ports: Ports,
   { pasted, digest, existing, addedByToken }: Readonly<ShortLinkPaste>,
   resolution: Readonly<ShortLinkResolution>,
-  stale: Readonly<AliasedItem> | undefined,
 ): Promise<Saved | null> {
   const shortLink = parseLink(pasted);
-
-  if (
-    stale !== undefined &&
-    (resolution.kind === "failed" || redditRefOf(resolution.address) === null)
-  ) {
-    return saveKept(ports, {
-      shortLink: shortLink.normalizedUrl,
-      paste: { originalUrl: pasted, address: itemAddress(stale), digest, addedByToken },
-      existing,
-      stale,
-    });
-  }
 
   return resolution.kind === "failed"
     ? saveUnresolved(ports, {
@@ -152,6 +110,5 @@ export async function saveResolution(
         paste: { originalUrl: pasted, address: resolution.address, digest, addedByToken },
         link: await storedLink(ports.db, resolution.address),
         existing,
-        stale,
       });
 }

@@ -6,12 +6,6 @@ import type {
   ItemReadResponseSchema,
   SavedItemResponseSchema,
 } from "../core/contract/item-route-wire.ts";
-import {
-  SEARCH_INDEXING_CODE,
-  SEARCH_INDEXING_REFUSAL,
-  SEARCH_INDEXING_RETRY_SECONDS,
-  SearchIndexing,
-} from "../core/contract/search-indexing.ts";
 import { logFailure, loggable } from "../core/kernel/failure-log.ts";
 import { INTERNAL_ERROR } from "./refusals.ts";
 
@@ -53,13 +47,6 @@ export function guarded<Input>(
     try {
       return await run(input);
     } catch (error) {
-      if (error instanceof SearchIndexing) {
-        return refused(SEARCH_INDEXING_REFUSAL.error, {
-          code: SEARCH_INDEXING_CODE,
-          retryAfter: SEARCH_INDEXING_RETRY_SECONDS,
-        });
-      }
-
       logFailure("mcp-tool-failed", { tool: loggable(tool) }, error);
 
       return refused(INTERNAL_ERROR);

@@ -20,7 +20,7 @@ it("gives back the text file and the images of the content that a new fetch repl
 
   await movedToFile(instance, itemId, "A long text. ".repeat(80_000));
   instance.database.exec(
-    "insert into media (kind, item_id, role, position, source_url, alt, outcome, file_key, content_type, size) values ('image', ?, 'photo', 0, 'https://example.com/a.png', '', 'stored', ?, 'image/png', 1)",
+    "insert into media (item_id, role, position, source_url, alt, outcome, file_key, content_type, size) values (?, 'photo', 0, 'https://example.com/a.png', '', 'stored', ?, 'image/png', 1)",
     itemId,
     IMAGE(itemId),
   );

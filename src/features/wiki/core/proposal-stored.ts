@@ -44,7 +44,7 @@ export function storedMerges(
   const from = storedField("from");
   const into = storedField("into");
 
-  return insertedProposals(db, kind, Date.now(), {
+  return insertedProposals(db, kind, {
     reason: storedField("reason"),
     subjects: MERGE[kind].subjects(from, into),
     from: sql`json_each(${JSON.stringify(rows)}) as stored`,

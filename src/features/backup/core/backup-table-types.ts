@@ -5,10 +5,7 @@ import type { OpenWorkField } from "../../../core/contract/open-work.ts";
 import type { Rewrite } from "./restore-rewrites.ts";
 import type { RowRule } from "./restore-rules.ts";
 
-type BackupScope =
-  | "per-item"
-  | "whole-table"
-  | { readonly carriedBy: string; readonly column: string };
+type BackupScope = "per-item" | "whole-table";
 
 export type Singleton = "keep" | "reset";
 

@@ -39,10 +39,11 @@ const instanceChoices = z.strictObject(sharedChoices);
 
 export const LookValuesSchema = instanceChoices.partial();
 export type LookValues = Readonly<Partial<z.infer<typeof instanceChoices>>>;
-export const LookRecord = z.record(z.string(), z.unknown());
 export const sharedKeys = instanceChoices.keyof().options;
 
-export function knownLook(values: Readonly<z.infer<typeof LookRecord>>): LookValues {
+export function knownLook(
+  values: Readonly<Partial<Record<SharedKey, string | null | undefined>>>,
+): LookValues {
   return Object.fromEntries(
     sharedKeys.flatMap((key) => {
       const value = instanceChoices.shape[key].safeParse(values[key]);

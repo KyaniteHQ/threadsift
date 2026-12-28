@@ -38,8 +38,8 @@ describe("a job that another runner took over, or that was given up, leaves noth
 
     await db.batch(openedExport(db, Date.now()));
     instance.database.script(`
-      insert into jobs (id, kind, export_id, state, attempts, next_attempt_at, claim_expires)
-        values (${String(JOB)}, 'export', 1, 'running', ${String(attempts)}, 1, ${String(Date.now() + HOUR_MS)});
+      insert into jobs (id, kind, export_id, state, attempts, next_attempt_at, claim_expires, stale_requeues)
+        values (${String(JOB)}, 'export', 1, 'running', ${String(attempts)}, 1, ${String(Date.now() + HOUR_MS)}, 0);
     `);
   };
 
@@ -79,8 +79,8 @@ describe("a job that another runner took over, or that was given up, leaves noth
       ({ state }) => state === "ready",
     );
 
-    assert.ok(status.state === "ready");
-    assert.equal((await written()).length, 2 * status.parts + 1);
+    assert.equal(status.state, "ready");
+    assert.equal((await written()).length, 2 * parts() + 1);
     assert.equal(notesOf(await entriesOf(await downloadedZip(instance, 1)), id).length, 1);
   });
 
@@ -150,7 +150,7 @@ describe("a job that another runner took over, or that was given up, leaves noth
 
       database.exec("delete from jobs");
       database.exec(
-        "insert into jobs (id, kind, state, next_attempt_at) values (?, 'proposals', 'queued', ?)",
+        "insert into jobs (id, kind, state, next_attempt_at, attempts, stale_requeues) values (?, 'proposals', 'queued', ?, 0, 0)",
         JOB,
         later,
       );

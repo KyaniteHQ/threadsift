@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { z } from "zod";
 
-import { BatchBudgetRefusalSchema, BatchResponseSchema } from "../src/core/contract/batch-wire.ts";
+import { outcomesOf, storedItems } from "./batch-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { makeToken } from "./token-budget-fixtures.ts";
@@ -30,28 +30,17 @@ describe("a batch saves its new links together", () => {
 
   afterEach(() => instance.close());
 
-  const saved = async () => {
+  const batch = async (links: ReadonlyArray<string>) => {
     const answer = await instance.send("POST", "/api/items/batch", {
-      links: LINKS.map((url) => ({ url })),
+      links: links.map((url) => ({ url })),
     });
 
     assert.equal(answer.status, 200, answer.body);
 
-    return BatchResponseSchema.parse(JSON.parse(answer.body)).results.map((result) =>
-      "item" in result ? [result.outcome, result.item.normalizedUrl, result.item.id] : result,
-    );
+    return outcomesOf(answer);
   };
 
-  const outcomes = async () =>
-    (await saved()).map((result) => (Array.isArray(result) ? result.slice(0, 2) : result));
-
-  const hold = async () => {
-    const answer = await instance.send("POST", "/api/items/batch", {
-      links: HELD.map((url) => ({ url })),
-    });
-
-    assert.equal(answer.status, 200, answer.body);
-  };
+  const hold = () => batch(HELD);
 
   const stored = () =>
     instance.database.rows(
@@ -62,7 +51,7 @@ describe("a batch saves its new links together", () => {
   it("with few database calls, and queues the fetch of every link", async () => {
     const batches = vi.spyOn(instance.core.db, "batch");
     const enqueued = vi.spyOn(instance.core.jobs, "enqueue");
-    const answered = await saved();
+    const answered = await batch(LINKS);
 
     const made = batches.mock.calls.length;
 
@@ -73,7 +62,7 @@ describe("a batch saves its new links together", () => {
 
     assert.deepEqual(
       answered,
-      rows.map(({ url, itemId }) => ["added", url, itemId]),
+      LINKS.map(() => "added"),
     );
     assert.deepEqual(
       rows.map(({ url }) => url),
@@ -85,7 +74,10 @@ describe("a batch saves its new links together", () => {
   it("at one time for each group, so that its budget is counted on the day of its Items", async () => {
     let now = Date.now();
 
-    await atClock(() => (now += 1), saved);
+    await atClock(
+      () => (now += 1),
+      () => batch(LINKS),
+    );
 
     const times = instance.database.count("select count(distinct saved_at) as n from items");
 
@@ -94,7 +86,7 @@ describe("a batch saves its new links together", () => {
 
   it("and answers known for the one that another request saved in the meantime", async () => {
     const { db } = instance.core;
-    const batch = db.batch.bind(db);
+    const written = db.batch.bind(db);
     const late = pageOf(30);
 
     vi.spyOn(db, "batch").mockImplementationOnce((writes) => {
@@ -104,14 +96,12 @@ describe("a batch saves its new links together", () => {
         late,
       );
 
-      return batch(writes);
+      return written(writes);
     });
 
-    const answered = await saved();
-
     assert.deepEqual(
-      answered.map((result) => (Array.isArray(result) ? result.slice(0, 2) : result)),
-      LINKS.map((url) => [url === late ? "known" : "added", url]),
+      await batch(LINKS),
+      LINKS.map((url) => (url === late ? "known" : "added")),
     );
     assert.equal(await instance.itemTotal(), MANY);
     assert.equal(stored().length, MANY - 1);
@@ -123,27 +113,18 @@ describe("a batch saves its new links together", () => {
     const batches = vi.spyOn(instance.core.db, "batch");
     const [first = "", second = "", third = "", ...rest] = LINKS;
     const sent = [first, second, second, first, third, second, ...rest];
-    const answer = await instance.send("POST", "/api/items/batch", {
-      links: sent.map((url) => ({ url })),
-    });
-
-    assert.equal(answer.status, 200, answer.body);
-
-    const { results } = BatchResponseSchema.parse(JSON.parse(answer.body));
-    const idOf = new Map(stored().map(({ url, itemId }) => [url, itemId]));
+    const answered = await batch(sent);
 
     const made = batches.mock.calls.length;
 
     assert.ok(made > 0 && made < MANY / 5, `${String(made)} batches`);
     assert.deepEqual(
-      results.map((result) =>
-        "item" in result ? [result.outcome, result.item.normalizedUrl, result.item.id] : result,
-      ),
-      sent.map((url, at) => [
-        HELD.includes(url) || sent.indexOf(url) < at ? "known" : "added",
-        url,
-        idOf.get(url),
-      ]),
+      answered,
+      sent.map((url, at) => (HELD.includes(url) || sent.indexOf(url) < at ? "known" : "added")),
+    );
+    assert.deepEqual(
+      storedItems(instance).map(({ url }) => url),
+      [...HELD, ...LINKS.filter((url) => !HELD.includes(url))],
     );
     assert.equal(await instance.itemTotal(), MANY);
   });
@@ -152,23 +133,23 @@ describe("a batch saves its new links together", () => {
     await hold();
 
     const { db } = instance.core;
-    const batch = db.batch.bind(db);
+    const written = db.batch.bind(db);
     const gone = pageOf(10);
 
     vi.spyOn(db, "batch").mockImplementationOnce((writes) => {
       instance.database.exec("delete from items where normalized_url = ?", gone);
 
-      return batch(writes);
+      return written(writes);
     });
 
     assert.deepEqual(
-      await outcomes(),
-      LINKS.map((url) => [url !== gone && HELD.includes(url) ? "known" : "added", url]),
+      await batch(LINKS),
+      LINKS.map((url) => (url !== gone && HELD.includes(url) ? "known" : "added")),
     );
     assert.equal(await instance.itemTotal(), MANY);
   });
 
-  it("and stops at the first new one over a budget lowered on the way, with the known ones before it answered", async () => {
+  it("and stops at the first new one over a budget lowered on the way, with those before it saved", async () => {
     await hold();
 
     const token = await makeToken(instance, TOKEN_BUDGET);
@@ -185,11 +166,8 @@ describe("a batch saves its new links together", () => {
 
     assert.equal(cut.status, 429, cut.body);
     assert.deepEqual(
-      BatchBudgetRefusalSchema.parse(JSON.parse(cut.body)).results?.map((result) =>
-        "item" in result ? [result.outcome, result.item.normalizedUrl] : result,
-      ),
-      LINKS.slice(0, 2 * lowered + 1).map((url) => [HELD.includes(url) ? "known" : "added", url]),
+      storedItems(instance).map(({ url }) => url),
+      [...HELD, ...LINKS.filter((url) => !HELD.includes(url)).slice(0, lowered)],
     );
-    assert.equal(await instance.itemTotal(), HELD.length + lowered);
   });
 });

@@ -27,7 +27,6 @@ export interface XThread extends ParsedThread {
   readonly source: "x";
   readonly authors?: ReadonlyArray<AuthorSource>;
   readonly posts: ReadonlyArray<PlacedXPost>;
-  readonly xApiRead: boolean;
 }
 
 export type StoredThread = RedditThread | XThread;

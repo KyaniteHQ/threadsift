@@ -17,6 +17,7 @@ import {
 } from "../src/core/library-hold/restore-hold.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
 import { storedItem } from "./reading-fixtures.ts";
+import { stagedRestore } from "./restore-fixtures.ts";
 
 describe("the hold and the name of the library", () => {
   let stored: ReturnType<typeof instanceDatabase>;
@@ -29,23 +30,21 @@ describe("the hold and the name of the library", () => {
     stored[Symbol.dispose]();
   });
 
-  const restore = (id: number, state: string, wrote = 0) => {
-    databaseOf(stored.file).exec(
-      "insert into restores (id, state, phase, wrote, failure, bytes, parts, part_bytes, created_at, updated_at, finished_at) values (?, ?, 'tables', ?, ?, 1, 1, 1, 1, 1, ?)",
+  const restore = (id: number, state: "done" | "failed", wrote = false) => {
+    stagedRestore(databaseOf(stored.file), {
       id,
       state,
       wrote,
-      state === "failed" ? "other-release" : null,
-      state === "done" ? 1 : null,
-    );
+      failure: state === "failed" ? "other-release" : null,
+    });
   };
 
   it("counts only the newest Restore: one that failed after it wrote holds the library until a newer one ended", async () => {
-    restore(1, "failed", 1);
+    restore(1, "failed", true);
     assert.equal(await restoreHoldsLibrary(stored.db), true);
     assert.ok(isClosed(await whileOpen(() => heldBatch(stored.db, [libraryRenamed(stored.db)]))));
 
-    restore(2, "done", 1);
+    restore(2, "done", true);
     assert.equal(await restoreHoldsLibrary(stored.db), false);
 
     restore(3, "failed");

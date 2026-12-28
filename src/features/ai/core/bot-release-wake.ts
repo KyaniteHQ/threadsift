@@ -1,4 +1,4 @@
-import { exists, notExists, sql, and, eq, gt, isNotNull, lte, or } from "drizzle-orm";
+import { exists, sql, and, eq, gt, isNotNull, lte, or } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { supersededTasks } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
@@ -9,7 +9,7 @@ import { MINUTE_MS } from "../../../core/contract/time-units.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
-import { holdsNoRow } from "../../../core/kernel/guards.ts";
+import { guardHolds, holdsNoRow } from "../../../core/kernel/guards.ts";
 import { holdsNoRestore } from "../../../core/library-hold/restore-hold.ts";
 import { grokBotSettings } from "../../../core/schema/grok-bot-tables.ts";
 import { threadsiftBot, aiTasks } from "../../../core/schema/schema.ts";
@@ -46,7 +46,6 @@ function releaseDispatch(db: Database, release: number, now: number) {
 }
 
 const RELEASE = releaseNumber(EXPECTED_BOT_RELEASE.tag);
-const NEWEST_EXPECTED = sql`coalesce(${threadsiftBot.expectedRelease}, 0)`;
 const REPORTED_RELEASE = sql`cast(substr(${threadsiftBot.version}, length(${BOT_RELEASE_PREFIX}) + 1) as integer)`;
 
 async function checkRelease(ports: JobPorts, sample: SampleTask): Promise<void> {
@@ -57,31 +56,11 @@ async function checkRelease(ports: JobPorts, sample: SampleTask): Promise<void> 
       .select({ id: threadsiftBot.id })
       .from(threadsiftBot)
       .where(
-        sql`${REPORTED_RELEASE} < ${RELEASE} and ${NEWEST_EXPECTED} <= ${RELEASE} and ${dispatch.available} and ${holdsNoRestore(db)}`,
+        sql`${REPORTED_RELEASE} < ${RELEASE} and ${dispatch.available} and ${holdsNoRestore(db)}`,
       ),
   );
-  const expectsThisOrNewer = db
-    .select({ id: threadsiftBot.id })
-    .from(threadsiftBot)
-    .where(sql`${NEWEST_EXPECTED} >= ${RELEASE}`);
-  const [check] = await db
-    .select({
-      observe: sql<number>`${notExists(expectsThisOrNewer)}`,
-      send: sql<number>`${holds}`,
-    })
-    .from(sql`(select 1)`);
 
-  if (check?.observe === 1) {
-    await db
-      .insert(threadsiftBot)
-      .values({ id: 1, expectedRelease: RELEASE })
-      .onConflictDoUpdate({
-        target: threadsiftBot.id,
-        set: { expectedRelease: RELEASE },
-        setWhere: sql`${NEWEST_EXPECTED} < ${RELEASE}`,
-      });
-  }
-  if (check?.send !== 1) return;
+  if (!(await guardHolds(db, holds))) return;
   if (!(await botReachesRelease(ports))) return;
 
   await dispatch.supersede(holds);

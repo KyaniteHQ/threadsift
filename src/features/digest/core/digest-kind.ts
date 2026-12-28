@@ -75,9 +75,6 @@ export const digestKind = defineBasedAiKind({
       {
         source: {
           executor: "model",
-          taskId: answered.taskId,
-          provider: answered.by.provider,
-          model: answered.by.model,
           catalog:
             answered.executor === "model"
               ? { kind: "checked", ...answered.basis }

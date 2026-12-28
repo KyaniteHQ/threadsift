@@ -14,9 +14,6 @@ export const aiTasks = sqliteTable(
     inputs: text("inputs").notNull(),
     inputRevision: integer("input_revision").notNull(),
     executor: text("executor").notNull(),
-    provider: text("provider"),
-    model: text("model"),
-    attempts: integer("attempts").notNull(),
     deadline: integer("deadline").notNull(),
     state: text("state", { enum: ["running", "reported", "done", "failed"] }).notNull(),
     result: text("result"),
@@ -29,7 +26,7 @@ export const aiTasks = sqliteTable(
     sentAt: integer("sent_at"),
     answeredAt: integer("answered_at"),
     answerRefusals: integer("answer_refusals").notNull().default(0),
-    purpose: text("purpose", { enum: AI_TASK_PURPOSES }).notNull().default("work"),
+    purpose: text("purpose", { enum: AI_TASK_PURPOSES }).notNull(),
     release: integer("release"),
   },
   (table) => [

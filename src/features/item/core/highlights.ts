@@ -45,25 +45,20 @@ function targetOf(row: Readonly<HighlightRow>): HighlightTarget {
   return row.commentId === null ? { kind: "post" } : { kind: "comment", commentId: row.commentId };
 }
 
-function highlightOf(row: Readonly<HighlightRow>, revisions: Revisions): Highlight {
-  const revision = row.commentId === null ? revisions.post : revisions.comments;
-
+function highlightOf(row: Readonly<HighlightRow>): Highlight {
   const recorded = {
     id: row.id,
     target: targetOf(row),
-    selector: { exact: row.exact, prefix: row.prefix, suffix: row.suffix, hint: row.hint },
-    createdAt: row.createdAt,
+    selector: { exact: row.exact, prefix: row.prefix, suffix: row.suffix },
   };
 
-  if (row.status !== "attached") {
-    return { ...recorded, status: "unattached", reason: row.status, revision };
-  }
+  if (row.status !== "attached") return { ...recorded, status: "unattached" };
 
-  if (row.start === null || revision === null) {
+  if (row.start === null) {
     throw new Error(`Highlight ${String(row.id)} is attached and has no place`);
   }
 
-  return { ...recorded, status: "attached", revision, start: row.start };
+  return { ...recorded, status: "attached", start: row.start };
 }
 
 export function highlightRows(db: Database, itemId: number) {
@@ -78,15 +73,14 @@ export function highlightsViewOf(
   rows: ReadonlyArray<HighlightRow>,
   revisions: Revisions,
 ): HighlightsView {
-  return { revisions, items: rows.map((row) => highlightOf(row, revisions)) };
+  return { revisions, items: rows.map((row) => highlightOf(row)) };
 }
 
 function storedAs(
   kind: StoredHighlight["kind"],
   { row, itemRevision }: SavedHighlight,
-  revisions: Revisions,
 ): CreatedHighlight {
-  return { kind, highlight: highlightOf(row, revisions), itemRevision };
+  return { kind, highlight: highlightOf(row), itemRevision };
 }
 
 async function readCreateInputs(
@@ -144,14 +138,8 @@ export async function createHighlight(
 
   if (!selectorHolds(projectText(text ?? ""), selector, selector.hint)) return { kind: "mismatch" };
 
-  const revisions = { post: item.generation, comments: item.comments };
-
   if (known !== undefined) {
-    return storedAs(
-      "existing",
-      { row: known, itemRevision: revisionOf(itemId, revised) },
-      revisions,
-    );
+    return storedAs("existing", { row: known, itemRevision: revisionOf(itemId, revised) });
   }
 
   const saved = await unlessChangedWhileHeld(
@@ -162,5 +150,5 @@ export async function createHighlight(
 
   if (saved === null) return createHighlight(ports, itemId, request, shown);
 
-  return "kind" in saved ? saved : storedAs("created", saved, revisions);
+  return "kind" in saved ? saved : storedAs("created", saved);
 }

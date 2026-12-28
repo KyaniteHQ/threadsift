@@ -312,7 +312,7 @@ describe("a Digest that the model writes", () => {
   it("keeps a comment once that the model names twice, and hands the overview of its Topic to the queue", async () => {
     instance.database.exec("insert into topics (id, key, name) values (9, 'links', 'Links')");
     instance.database.exec(
-      "insert into jobs (id, kind, topic_id, state, next_attempt_at) values (900, 'topic_overview', 9, 'queued', 9000000000000)",
+      "insert into jobs (id, kind, topic_id, state, next_attempt_at, attempts, stale_requeues) values (900, 'topic_overview', 9, 'queued', 9000000000000, 0, 0)",
     );
 
     const sent = vi.spyOn(instance.core.jobs, "enqueue");

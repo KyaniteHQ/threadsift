@@ -37,12 +37,12 @@ describe("a Digest that waits for the Grok Bot when X removes a post it was made
 
     exec("update items set generation = generation + 1 where id = ?", item.itemId);
     exec(
-      "insert into jobs (kind, item_id, state, wait_reason, next_attempt_at, attempts, attempt_generation) select 'digest', id, 'queued', 'grok-bot', ?, 0, generation from items where id = ?",
+      "insert into jobs (kind, item_id, state, wait_reason, next_attempt_at, attempts, attempt_generation, stale_requeues) select 'digest', id, 'queued', 'grok-bot', ?, 0, generation, 0 from items where id = ?",
       later,
       item.itemId,
     );
     exec(
-      "insert into ai_tasks (kind, item_id, job_id, inputs, input_revision, executor, attempts, deadline, state, sent_at) select 'digest', item_id, id, '{}', 1, 'grok-bot', 1, ?, 'running', 1 from jobs where kind = 'digest' and state = 'queued'",
+      "insert into ai_tasks (kind, item_id, job_id, inputs, input_revision, executor, deadline, state, sent_at, purpose) select 'digest', item_id, id, '{}', 1, 'grok-bot', ?, 'running', 1, 'work' from jobs where kind = 'digest' and state = 'queued'",
       later,
     );
 

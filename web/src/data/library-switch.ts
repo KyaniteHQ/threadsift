@@ -16,19 +16,19 @@ function ofAnotherLibraryThan(database: string | null) {
 }
 
 function removeEntriesWhere(removes: (key: string) => boolean): void {
-  const keys = new Set(
-    [local, tab].flatMap((storageOf) => storedKeys(storageOf) ?? []).concat(heldDraftKeys()),
-  );
+  const drafts = new Set([...(storedKeys(tab) ?? []), ...heldDraftKeys()]);
 
   dropSavesWhere(removes);
 
-  for (const key of keys) {
+  for (const key of storedKeys(local) ?? []) {
+    if (removes(key)) unstore(local, key);
+  }
+
+  for (const key of drafts) {
     if (!removes(key)) continue;
 
-    const removed = [local, tab].map((storageOf) => unstore(storageOf, key));
-
-    if (!removed.includes(false)) releaseDraft(key);
-    else if (key.startsWith(NOTE_DRAFTS)) dropDraftText(key);
+    if (unstore(tab, key)) releaseDraft(key);
+    else dropDraftText(key);
   }
 
   reconcileDrafts();

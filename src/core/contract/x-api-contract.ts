@@ -69,7 +69,7 @@ export const XApiLimitsInputSchema = z
 export type XApiLimits = z.infer<typeof XApiLimitsInputSchema>;
 
 export const XApiLimitsWriteSchema = XApiLimitsInputSchema.safeExtend({
-  previous: XApiLimitsInputSchema.optional(),
+  previous: XApiLimitsInputSchema,
 });
 
 export type XApiLimitsWrite = z.infer<typeof XApiLimitsWriteSchema>;
@@ -77,15 +77,6 @@ export type XApiLimitsWrite = z.infer<typeof XApiLimitsWriteSchema>;
 export function maxSpendBefore(limitMicros: number, worstMicros: number): number {
   return limitMicros - worstMicros;
 }
-
-const XApiSpendSchema = z.object({
-  day: z.iso.date(),
-  micros: WholeCount,
-  posts: WholeCount,
-  users: WholeCount,
-});
-
-export type XApiSpend = z.infer<typeof XApiSpendSchema>;
 
 const X_API_REFUSALS = [
   "secret-missing",
@@ -129,7 +120,6 @@ export type XCheckFailure = (typeof X_CHECK_FAILURES)[number];
 
 const XCheckRunViewSchema = z.object({
   state: z.enum(X_CHECK_STATES),
-  startedAt: WholeCount.nullable(),
   endedAt: WholeCount.nullable(),
   slice: z.enum(X_CHECK_SLICES),
   ids: WholeCount,
@@ -157,7 +147,7 @@ export const XApiSettingsViewSchema = z.object({
   itemLimitMicros: WholeCount,
   dayLimitMicros: WholeCount,
   checkLimitMicros: WholeCount,
-  today: XApiSpendSchema,
+  today: z.object({ micros: WholeCount }),
   check: XCheckViewSchema,
 });
 

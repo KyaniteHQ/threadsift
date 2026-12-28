@@ -29,16 +29,10 @@ type PlainAsked<Context> = Omit<Asked<Context, undefined>, "basis">;
 
 type Prepared<Ask> = { readonly kind: "settled"; readonly outcome: JobOutcome } | Ask;
 
-interface Answerer {
-  readonly provider: string;
-  readonly model: string | null;
-}
-
 interface Answering<Context, Result> {
   readonly context: Context;
   readonly result: Result;
   readonly taskId: number;
-  readonly by: Answerer;
 }
 
 export type Answered<Context, Result, Basis> = Answering<Context, Result> &

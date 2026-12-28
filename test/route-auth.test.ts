@@ -7,7 +7,6 @@ import { Instance, SECRET_KEY } from "./instance.ts";
 
 const OPEN_CALLS: ReadonlySet<string> = new Set([
   "GET /api/session",
-  "POST /api/setup/code",
   "POST /api/setup",
   "POST /api/login",
   "POST /api/owner-key/reset",

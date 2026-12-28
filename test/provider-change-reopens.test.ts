@@ -169,12 +169,12 @@ it("ends the task of the Grok Bot when X removes a reply that was sent to it", a
   const later = Date.now() + HOUR_MS;
   const { hash } = newCallbackCredential(instance.core.crypto);
   exec(
-    "insert into jobs (kind, item_id, state, wait_reason, next_attempt_at, attempts, attempt_generation) select 'digest', id, 'queued', 'grok-bot', ?, 0, generation from items where id = ?",
+    "insert into jobs (kind, item_id, state, wait_reason, next_attempt_at, attempts, attempt_generation, stale_requeues) select 'digest', id, 'queued', 'grok-bot', ?, 0, generation, 0 from items where id = ?",
     later,
     itemId,
   );
   exec(
-    "insert into ai_tasks (kind, item_id, job_id, inputs, input_revision, executor, attempts, deadline, state, sent_at, callback_hash) select 'digest', item_id, id, ?, attempt_generation, 'grok-bot', 1, ?, 'running', 1, ? from jobs where kind = 'digest' and state = 'queued'",
+    "insert into ai_tasks (kind, item_id, job_id, inputs, input_revision, executor, deadline, state, sent_at, callback_hash, purpose) select 'digest', item_id, id, ?, attempt_generation, 'grok-bot', ?, 'running', 1, ?, 'work' from jobs where kind = 'digest' and state = 'queued'",
     JSON.stringify({ comments: [{ id: plain, body: "x" }] }),
     later,
     hash,

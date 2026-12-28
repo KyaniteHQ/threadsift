@@ -1,7 +1,6 @@
 import type { ProposalKind } from "../../../core/contract/proposal-contract.ts";
 import type { BackupTable } from "./backup-table-types.ts";
 import {
-  DECLINED_PAIR_RULE,
   DISAGREEMENT_PIN_RULE,
   MERGE_PIN_RULE,
   PROPOSAL_RULE,
@@ -27,17 +26,10 @@ function pairOfProposal(
   return { ...subjectOfProposal(kind, from, into, ...digests), rule: pairRule(kind, from, into) };
 }
 
-const DECLINED_PAIRS: BackupTable = {
-  scope: "whole-table",
-  columns: ["low_id", "high_id"],
-  leftOut: [],
-  rule: DECLINED_PAIR_RULE,
-};
-
 export const PROPOSAL_TABLES = {
   proposals: {
     scope: "whole-table",
-    columns: ["id", "kind", "reason", "state", "created_at"],
+    columns: ["id", "kind", "reason", "state"],
     leftOut: [],
     mustBeEmpty: true,
     rule: PROPOSAL_RULE,
@@ -53,11 +45,9 @@ export const PROPOSAL_TABLES = {
     "from_digest",
     "into_digest",
   ),
-  declined_tag_pairs: DECLINED_PAIRS,
-  declined_topic_pairs: DECLINED_PAIRS,
   pins: {
     scope: "whole-table",
-    columns: ["id", "kind", "from_key", "from_name", "into_tag_id", "into_topic_id", "created_at"],
+    columns: ["id", "kind", "from_key", "into_tag_id", "into_topic_id"],
     leftOut: [],
     mustBeEmpty: true,
     rule: MERGE_PIN_RULE,

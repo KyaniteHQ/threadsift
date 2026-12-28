@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { CommentNodeSchema } from "./comment-node.ts";
 import type { CommentNode } from "./comment-node.ts";
-import type { DigestOutcome, ThreadSource } from "./item-contract.ts";
+import type { DigestOutcome } from "./item-contract.ts";
 import type { COMMENT_KINDS } from "./reddit-contract.ts";
 import { WholeCount } from "./whole-count.ts";
 
@@ -30,7 +30,6 @@ const ViewSchema = z.discriminatedUnion("filter", [
       filter: z.literal("unfiltered"),
       cause: UnfilteredCauseSchema,
       action: z.enum(["digest", "provider"]).optional(),
-      count: UnfilteredCount,
     })
     .refine((view) => {
       if (view.action === undefined) return true;
@@ -38,17 +37,15 @@ const ViewSchema = z.discriminatedUnion("filter", [
       if (view.cause === "not-run") return view.action === "digest";
       return view.cause !== "no-provider" || view.action === "provider";
     }),
-  z.object({ filter: z.literal("kept"), count: KeptCount }),
-  z.object({ filter: z.literal("nothing-kept"), count: KeptCount }),
+  z.object({ filter: z.literal("kept") }),
+  z.object({ filter: z.literal("nothing-kept") }),
 ]);
 
 type CommentsFilter = z.infer<typeof ViewSchema>;
 
 export const CommentsViewSchema = z.object({
-  reported: WholeCount.nullable(),
   archive: z.object({ at: WholeCount, withPost: z.boolean() }).nullable(),
   received: WholeCount,
-  kept: WholeCount,
   nodes: z.array(CommentNodeSchema).readonly(),
   view: ViewSchema,
 });
@@ -58,7 +55,6 @@ export type { CommentNode };
 export type CommentsView = z.infer<typeof CommentsViewSchema>;
 
 export interface CommentRow {
-  readonly source: ThreadSource;
   readonly id: string;
   readonly parentId: string | null;
   readonly depth: number;
@@ -69,11 +65,10 @@ export interface CommentRow {
   readonly author: string | null;
   readonly byAuthor: boolean;
   readonly body: string | null;
-  readonly score: number | null;
   readonly postedAt: number | null;
 }
 
-export interface ThreadReport extends Readonly<Pick<CommentsView, "reported">> {
+export interface ThreadReport {
   readonly archive: Readonly<CommentsView["archive"]>;
   readonly published: boolean;
   readonly digest: {
@@ -85,10 +80,8 @@ export interface ThreadReport extends Readonly<Pick<CommentsView, "reported">> {
 }
 
 export const NO_COMMENTS: CommentsView = {
-  reported: null,
   archive: null,
   received: 0,
-  kept: 0,
   nodes: [],
   view: { filter: "absent" },
 };
@@ -140,7 +133,7 @@ function nodeOf(row: Readonly<CommentRow>): CommentNode {
     return { kind: "stub", id, parentId, depth, reason: row.eligible ? "not-kept" : "dropped" };
   }
 
-  const reply = {
+  return {
     kind: "comment",
     id,
     parentId,
@@ -149,9 +142,7 @@ function nodeOf(row: Readonly<CommentRow>): CommentNode {
     byAuthor: row.byAuthor,
     body: row.body ?? "",
     postedAt: row.postedAt,
-  } as const;
-
-  return row.source === "x" ? { ...reply, likes: row.score } : { ...reply, points: row.score };
+  };
 }
 
 function visibleNodes(rows: ReadonlyArray<CommentRow>): Array<CommentNode> {
@@ -175,8 +166,9 @@ function visibleNodes(rows: ReadonlyArray<CommentRow>): Array<CommentNode> {
   return nodes;
 }
 
-interface ThreadCounts extends Readonly<Pick<CommentsView, "received" | "kept" | "reported">> {
+interface ThreadCounts extends Readonly<Pick<CommentsView, "received">> {
   readonly shown: number;
+  readonly kept: number;
 }
 
 type Standing = "absent" | "removed" | "kept" | "unfiltered";
@@ -192,18 +184,6 @@ function standingOf(
   return shown === 0 ? "removed" : "unfiltered";
 }
 
-function visibleOf({ shown, reported, received }: Readonly<ThreadCounts>) {
-  return { shown, total: Math.max(reported ?? 0, received) };
-}
-
-function keptOf(counts: Readonly<ThreadCounts>) {
-  return { filter: "kept", ...visibleOf(counts), kept: counts.kept } as const;
-}
-
-function unfilteredOf(counts: Readonly<ThreadCounts>) {
-  return { filter: "unfiltered", ...visibleOf(counts) } as const;
-}
-
 function viewOf(
   { published, digest }: Readonly<Pick<ThreadReport, "published" | "digest">>,
   counts: Readonly<ThreadCounts>,
@@ -215,14 +195,11 @@ function viewOf(
       return { filter: "absent" };
     case "removed":
       return { filter: "removed" };
-    case "kept": {
-      const count = keptOf(counts);
-
-      return counts.kept === 0 ? { filter: "nothing-kept", count } : { filter: "kept", count };
-    }
+    case "kept":
+      return { filter: counts.kept === 0 ? "nothing-kept" : "kept" };
     case "unfiltered": {
       const cause = causeOf(digest);
-      const view = { filter: standing, cause, count: unfilteredOf(counts) } as const;
+      const view = { filter: standing, cause } as const;
       if (!digest.eligible || cause === "pending") return view;
       return { ...view, action: digest.provider ? "digest" : "provider" };
     }
@@ -233,7 +210,7 @@ function viewOf(
 
 export function commentsViewOf(
   rows: ReadonlyArray<CommentRow>,
-  { reported, archive, published, digest }: Readonly<ThreadReport>,
+  { archive, published, digest }: Readonly<ThreadReport>,
 ): CommentsView {
   const comments = rows.filter((row) => row.kind === "comment");
 
@@ -241,16 +218,13 @@ export function commentsViewOf(
     received: comments.length,
     shown: comments.filter((row) => row.readable).length,
     kept: comments.filter((row) => row.kept).length,
-    reported,
   };
 
   const view = viewOf({ published, digest }, counts);
 
   return {
-    reported,
     archive,
     received: counts.received,
-    kept: counts.kept,
     nodes: view.filter === "removed" ? [] : visibleNodes(rows),
     view,
   };
@@ -271,9 +245,9 @@ export function commentCountOf({
   commentsKept: kept,
   commentsReported: reported,
 }: Readonly<CountColumns>): CommentCount | null {
-  const counts = { received, shown, kept, reported };
-  const standing = standingOf(published, counts);
+  const standing = standingOf(published, { received, shown });
+  const visible = { shown, total: Math.max(reported ?? 0, received) };
 
-  if (standing === "kept") return keptOf(counts);
-  return standing === "unfiltered" ? unfilteredOf(counts) : null;
+  if (standing === "kept") return { filter: "kept", ...visible, kept };
+  return standing === "unfiltered" ? { filter: "unfiltered", ...visible } : null;
 }

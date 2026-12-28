@@ -42,13 +42,11 @@ export function exportedRows(instance: Instance, entries: Entries, table: string
   return held;
 }
 
-export function rowsNow(instance: Instance, table: string, where = "true"): Rows {
+export function rowsNow(instance: Instance, table: string): Rows {
   const keyOf = keyIn(instance, table);
 
   return new Map(
-    instance.database
-      .rows(RowSchema, `select * from ${table} where ${where}`)
-      .map((row) => [keyOf(row), row]),
+    instance.database.rows(RowSchema, `select * from ${table}`).map((row) => [keyOf(row), row]),
   );
 }
 

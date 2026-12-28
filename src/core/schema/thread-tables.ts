@@ -27,7 +27,6 @@ export const threads = sqliteTable(
     archivedAt: integer("archived_at"),
     linkedUrl: text("linked_url"),
     postLink: text("post_link"),
-    xApiRead: integer("x_api_read", { mode: "boolean" }).notNull().default(false),
   },
   (table) => [
     primaryKey({ columns: [table.itemId, table.generation] }),
@@ -40,7 +39,6 @@ export const threads = sqliteTable(
       "threads_reddit_columns",
       sql`${table.source} = ${literal("reddit")} or (${table.linkedUrl} is null and ${table.postLink} is null and ${table.archivedAt} is null)`,
     ),
-    check("threads_x_columns", sql`${table.source} = ${literal("x")} or ${table.xApiRead} = 0`),
   ],
 );
 
@@ -60,8 +58,8 @@ export const threadComments = sqliteTable(
     score: integer("score"),
     postedAt: integer("posted_at"),
     eligible: integer("eligible", { mode: "boolean" }).notNull(),
-    byAuthor: integer("by_author", { mode: "boolean" }).notNull().default(false),
-    kept: integer("kept", { mode: "boolean" }).notNull().default(false),
+    byAuthor: integer("by_author", { mode: "boolean" }).notNull(),
+    kept: integer("kept", { mode: "boolean" }).notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.itemId, table.generation, table.position] }),
@@ -85,16 +83,13 @@ export const xPosts = sqliteTable(
     position: integer("position").notNull(),
     author: text("author").notNull(),
     postedAt: integer("posted_at"),
-    start: integer("start"),
-    length: integer("length"),
+    start: integer("start").notNull(),
+    length: integer("length").notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.itemId, table.id] }),
     check("x_posts_role_check", sql`${table.role} in (${listed(X_POST_ROLES)})`),
-    check(
-      "x_posts_span",
-      sql`${table.start} >= 0 and ${table.length} >= 0 and (${table.length} is null or ${table.start} is not null)`,
-    ),
+    check("x_posts_span", sql`${table.start} >= 0 and ${table.length} >= 0`),
   ],
 );
 

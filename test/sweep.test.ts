@@ -47,7 +47,7 @@ describe("the sweep that runs beside the queue", () => {
         const id = String(at + 1);
 
         return `insert into items (id, source, kind, normalized_url, original_url, saved_at) values (${id}, 'other', 'link', 'https://example.com/${id}', 'https://example.com/${id}', 1);
-          insert into jobs (id, kind, item_id, address, state, next_attempt_at) values (${id}, 'fetch', ${id}, 'https://example.com/${id}', 'queued', ${String(FAR)});`;
+          insert into jobs (id, kind, item_id, address, state, next_attempt_at, attempts, stale_requeues) values (${id}, 'fetch', ${id}, 'https://example.com/${id}', 'queued', ${String(FAR)}, 0, 0);`;
       }).join("\n"),
     );
 
@@ -64,7 +64,7 @@ describe("the sweep that runs beside the queue", () => {
     const sent = sentTo();
 
     instance.database.exec(
-      "insert into jobs (id, kind, restore_id, state, next_attempt_at) values (7, 'restore', 1, 'queued', 0)",
+      "insert into jobs (id, kind, restore_id, state, next_attempt_at, attempts, stale_requeues) values (7, 'restore', 1, 'queued', 0, 0, 0)",
     );
     await sweep(instance.core);
     assert.deepEqual(sent, [[[7], 0]]);
@@ -82,7 +82,7 @@ describe("the sweep that runs beside the queue", () => {
     const stray = [`${folder}img-5-1-0.png`, `${folder}post-4-2.md`];
 
     instance.database.exec(
-      "insert into jobs (id, kind, item_id, address, state, attempts, next_attempt_at, claim_expires) values (5, 'fetch', ?, 'https://example.com/5', 'running', 2, 0, ?)",
+      "insert into jobs (id, kind, item_id, address, state, attempts, next_attempt_at, claim_expires, stale_requeues) values (5, 'fetch', ?, 'https://example.com/5', 'running', 2, 0, ?, 0)",
       id,
       FAR,
     );

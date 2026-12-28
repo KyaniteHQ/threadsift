@@ -2,7 +2,6 @@ import { and, eq, ne, sql } from "drizzle-orm";
 
 import { X_API_BUDGET_WAIT } from "../../../core/contract/job-contract.ts";
 import { maxSpendBefore } from "../../../core/contract/x-api-contract.ts";
-import type { XApiSpend } from "../../../core/contract/x-api-contract.ts";
 import { fetchRunning, wokenWaits } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { evenIfOvertaken, guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
@@ -10,19 +9,23 @@ import { xApiItemSpend, xApiSpend } from "../../../core/schema/schema.ts";
 
 const DAY_LENGTH = "YYYY-MM-DD".length;
 
-export type Charge = Readonly<Pick<XApiSpend, "micros" | "posts" | "users">>;
+export interface Charge {
+  readonly micros: number;
+  readonly posts: number;
+  readonly users: number;
+}
 
 export function utcDayOf(now: number): string {
   return new Date(now).toISOString().slice(0, DAY_LENGTH);
 }
 
-export async function spentOn(db: Database, day: string): Promise<XApiSpend> {
+export async function spentOn(db: Database, day: string): Promise<Charge> {
   const [row] = await db
     .select({ micros: xApiSpend.micros, posts: xApiSpend.posts, users: xApiSpend.users })
     .from(xApiSpend)
     .where(eq(xApiSpend.day, day));
 
-  return { day, micros: row?.micros ?? 0, posts: row?.posts ?? 0, users: row?.users ?? 0 };
+  return { micros: row?.micros ?? 0, posts: row?.posts ?? 0, users: row?.users ?? 0 };
 }
 
 export async function itemSpentOn(db: Database, itemId: number, day: string): Promise<number> {
@@ -136,13 +139,4 @@ export async function settled(
         ]),
     ...(change < 0 ? [wokenWaits(db, X_API_BUDGET_WAIT, Date.now())] : []),
   ]);
-}
-
-export async function recordXPosts(db: Database, day: string, xPosts: number): Promise<void> {
-  await evenIfOvertaken(
-    db
-      .insert(xApiSpend)
-      .values({ day, xPosts })
-      .onConflictDoUpdate({ target: xApiSpend.day, set: { xPosts } }),
-  );
 }

@@ -25,7 +25,6 @@ import { openedZip } from "./restore-check-unit.ts";
 import type { OpenedZip } from "./restore-check-unit.ts";
 import { attemptsExhausted } from "./restore-lifecycle.ts";
 import { phaseUnit } from "./restore-phase.ts";
-import { startedByOlderVersion } from "./restore-state.ts";
 import { openingRestoreJob, unitFence, working } from "./restore-unit.ts";
 
 type RestoreJob = ClaimOf<"restore">;
@@ -111,7 +110,7 @@ async function unitsFrom(turn: Turn, standing: Standing): Promise<JobOutcome> {
   const { ports } = turn;
   const { run, migration, deadline } = standing;
 
-  if (run === null || !working(run) || startedByOlderVersion(run)) return { writes: [] };
+  if (run === null || !working(run)) return { writes: [] };
 
   const outcome = await phaseUnit(ports, run, {
     zip: turn.zipOf(run),

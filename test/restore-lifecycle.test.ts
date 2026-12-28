@@ -27,7 +27,7 @@ import {
 import { resumeRestore, startRestore } from "../src/features/backup/core/restore-start.ts";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { settledRestore, startedRestore } from "./restore-fixtures.ts";
+import { settledRestore, stagedRestore, startedRestore } from "./restore-fixtures.ts";
 
 type State = RestoreRow["state"];
 
@@ -46,9 +46,9 @@ const STOPPABLE = ["running", "paused", "failed", "cancel-failed"] as const;
 
 const STAGED_AT = 1;
 
-const COPYING = { phase: "generation-tables", cursor: '{"staged":1}' } as const;
+const COPYING = { phase: "tables", cursor: '{"staged":1}' } as const;
 
-const UNDOING = { phase: "undoing", cursor: '{"units":4}' } as const;
+const UNDOING = { cursor: '{"units":4}' } as const;
 
 let instance: Instance;
 
@@ -59,33 +59,14 @@ interface Staging {
 }
 
 function stage(state: State, { id = 1, wrote = false, touchedAt = STAGED_AT }: Staging = {}): void {
-  const { database } = instance;
-
-  database.exec(
-    "insert into restores (id, state, part_manifest, bytes, parts, part_bytes, created_at, updated_at) values (?, 'uploading', '{}', 1, 1, 1, 1, ?)",
+  stagedRestore(instance.database, {
     id,
-    touchedAt,
-  );
-
-  if (state === "uploading") return;
-
-  database.exec(
-    "update restores set state = 'running', generation_files = 1, phase = 'generation-check' where id = ?",
-    id,
-  );
-
-  const { phase, cursor } = state === "cancelling" || state === "cancel-failed" ? UNDOING : COPYING;
-
-  database.exec(
-    "update restores set state = ?, phase = ?, cursor = ?, wrote = ?, failure = ?, finished_at = ? where id = ?",
     state,
-    phase,
-    cursor,
-    wrote ? 1 : 0,
-    state === "failed" ? "format" : null,
-    state === "done" || state === "cancelled" ? STAGED_AT : null,
-    id,
-  );
+    wrote,
+    touchedAt,
+    failure: state === "failed" ? "format" : null,
+    ...(state === "cancelling" || state === "cancel-failed" ? UNDOING : COPYING),
+  });
 }
 
 async function stored(id = 1): Promise<RestoreRow> {
@@ -111,7 +92,7 @@ const MOVES: ReadonlyArray<Move> = [
     event: "start",
     from: ["uploading"],
     send: (db, run) => restoreStarted(db, run, READY).write,
-    after: { state: "running", generationFiles: true, ...entering("check") },
+    after: { state: "running", ...entering("check") },
   },
   {
     event: "a refused start",
@@ -182,9 +163,6 @@ const MOVES: ReadonlyArray<Move> = [
   },
 ];
 
-const ended = ({ state }: Readonly<Pick<RestoreRow, "state">>): boolean =>
-  state === "done" || state === "cancelled";
-
 async function assertMoved(
   before: Readonly<RestoreRow>,
   after: Partial<RestoreRow>,
@@ -197,7 +175,6 @@ async function assertMoved(
     ...before,
     ...after,
     updatedAt: run.updatedAt,
-    finishedAt: ended(run) ? run.updatedAt : null,
   });
 }
 
@@ -236,6 +213,59 @@ describe("a Restore moves only from the states its event names", () => {
 
     if (move.does === "moves") await assertMoved(before, move.after, since);
     else assert.deepEqual(await stored(), before);
+  });
+});
+
+const CHANGES = STATES.flatMap((from) =>
+  STATES.flatMap((to) => {
+    if (to === from) return [];
+
+    const known = MOVES.some((move) => move.from.includes(from) && move.after.state === to);
+
+    return [{ from, to, does: known ? "saves" : "refuses" }];
+  }),
+);
+
+const REFUSED_BY_DATABASE = /A Restore cannot change this way/u;
+
+function phaseIn(state: State, phase: RestoreRow["phase"]): RestoreRow["phase"] {
+  if (state === "cancelling" || state === "cancel-failed") return "undoing";
+  if (state === "running" && phase === "upload") return "check";
+
+  return phase === "undoing" ? "tables" : phase;
+}
+
+describe("the database takes no change of a Restore that no event makes", () => {
+  it.each(CHANGES)("$does the change from $from to $to", async ({ from, to, does }) => {
+    stage(from);
+
+    const { phase } = await stored();
+    const change = () => {
+      instance.database.exec(
+        "update restores set state = ?, phase = ?, failure = ?, parts_released = ?",
+        to,
+        phaseIn(to, phase),
+        to === "failed" ? "format" : null,
+        to === "failed" ? 1 : 0,
+      );
+    };
+
+    if (does === "refuses") assert.throws(change, REFUSED_BY_DATABASE);
+    else change();
+
+    assert.equal((await stored()).state, does === "refuses" ? from : to);
+  });
+
+  it.each([
+    `part_manifest = '{"1":"x"}'`,
+    "phase = 'upload'",
+    "phase = 'unknown'",
+    "parts_released = 1",
+  ])("refuses a running Restore %s", (change) => {
+    stage("running");
+    assert.throws(() => {
+      instance.database.exec(`update restores set ${change}`);
+    }, REFUSED_BY_DATABASE);
   });
 });
 
@@ -334,7 +364,7 @@ describe("a refused event leaves the jobs, the noted changes and the library alo
     database.exec("insert or ignore into tags (id, key, name) values (1, 'sun', 'Sun')");
     stage(state, { wrote: true });
     database.exec(
-      "insert into jobs (kind, restore_id, state, next_attempt_at) values ('restore', 1, 'queued', ?)",
+      "insert into jobs (kind, restore_id, state, next_attempt_at, attempts, stale_requeues) values ('restore', 1, 'queued', ?, 0, 0)",
       Date.now() + 3_600_000,
     );
 

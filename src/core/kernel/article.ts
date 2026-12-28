@@ -1,8 +1,7 @@
 import { parseHTML } from "linkedom";
 import { z } from "zod";
 
-import type { EmbedLink } from "../contract/article-embed-links.ts";
-import { baseOf, replaceMedia, retainedVideos } from "../contract/article-media.ts";
+import { baseOf, replaceMedia } from "../contract/article-media.ts";
 import { collapsed } from "../contract/format.ts";
 import { MAX_ARTICLE_DEPTH, MAX_ARTICLE_IMAGES, MIN_ARTICLE_WORDS } from "../contract/limits.ts";
 import type { SuppliedPage } from "../contract/supplied-page.ts";
@@ -16,7 +15,6 @@ const ArticleReadingSchema = z.object({
   words: z.number(),
   postText: z.string(),
   postedAt: z.number().nullable(),
-  videos: z.array(z.string()).readonly(),
   images: z.array(MarkdownImageSchema).readonly(),
 });
 
@@ -74,20 +72,11 @@ interface Parts extends Readonly<
   Pick<ArticleReading, "title" | "postText" | "words" | "postedAt">
 > {
   readonly author: string;
-  readonly linked: ReadonlyArray<EmbedLink>;
 }
 
-function assembled({
-  title,
-  author,
-  postText,
-  words,
-  postedAt,
-  linked,
-}: Readonly<Parts>): ArticleReading {
+function assembled({ title, author, postText, words, postedAt }: Readonly<Parts>): ArticleReading {
   const isArticle = words >= MIN_ARTICLE_WORDS;
-  const wantsLinks = linked.some(({ video }) => video);
-  const scan = isArticle ? scanMarkdown(postText, wantsLinks) : NOTHING_SCANNED;
+  const { images } = isArticle ? scanMarkdown(postText, false) : NOTHING_SCANNED;
   const trimmedAuthor = author.trim();
 
   return {
@@ -96,8 +85,7 @@ function assembled({
     words,
     postText,
     postedAt,
-    videos: retainedVideos(linked, scan.links),
-    images: scan.images,
+    images,
   };
 }
 
@@ -126,7 +114,9 @@ export async function readArticle(html: string, url: string): Promise<ArticleRea
   checkPageStructure(document);
 
   const pageTitle = titleIn(document);
-  const linked = replaceMedia(document, baseOf(document, url));
+
+  replaceMedia(document, baseOf(document, url));
+
   const { extractArticle } = await import("./article-extractor.ts");
   const result = await extractArticle(document, url);
 
@@ -136,17 +126,10 @@ export async function readArticle(html: string, url: string): Promise<ArticleRea
     postText: (result.contentMarkdown ?? "").trim(),
     words: result.wordCount,
     postedAt: postedAtOf(result.published),
-    linked,
   });
 }
 
 export function readSuppliedPage(page: SuppliedPage): ArticleReading {
-  const linked = (page.videos ?? []).flatMap((video) => {
-    const url = URL.parse(video)?.href;
-
-    return url === undefined ? [] : [{ url, video: true }];
-  });
-
   const postText = page.markdown.trim();
 
   return assembled({
@@ -155,6 +138,5 @@ export function readSuppliedPage(page: SuppliedPage): ArticleReading {
     postText,
     words: articleWordCount(postText),
     postedAt: postedAtOf(page.published ?? ""),
-    linked,
   });
 }

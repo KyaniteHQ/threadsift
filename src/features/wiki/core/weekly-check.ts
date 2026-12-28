@@ -43,7 +43,7 @@ export function plainCheck<Kind extends PlainKind>(
     run: async ({ db }, now) => {
       await db.batch([
         claimingWeek(db, now, task),
-        ...insertedProposals(db, kind, now, { ...proposed(db), reason: null }, sql`changes() > 0`),
+        ...insertedProposals(db, kind, { ...proposed(db), reason: null }, sql`changes() > 0`),
         removedOpen(db, kind, claimedAt(task, now), whereSubject(kind, closedWhen(db))),
       ]);
     },

@@ -20,6 +20,7 @@ export async function readWorld(): Promise<ReadWorld> {
 
   const { value } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
     name: "task-read",
+    scopes: ["read", "add"],
   });
 
   cleanup.move();

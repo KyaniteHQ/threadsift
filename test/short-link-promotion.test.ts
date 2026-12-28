@@ -14,8 +14,6 @@ import {
   firstResolved,
   pasteVia,
   redditPost,
-  repasted,
-  resolvedTo,
 } from "./short-link-fixtures.ts";
 import { xLink } from "./token-budget-fixtures.ts";
 
@@ -90,7 +88,24 @@ describe("a short link is kept as an alias of the Item it made or reached, and a
     assert.equal(await instance.itemTotal(), total);
   });
 
-  it("raises the revision of the Item a kept short link reaches once for each new alias or address, and of no other Item", async () => {
+  it.each(["refresh", "keep"] as const)(
+    "stays with the Item it reached first when another %s Paste of it resolves elsewhere at the same time",
+    async (existing) => {
+      const short = `https://t.co/rival${existing}`;
+      const target = xLink(existing === "keep" ? 911 : 912);
+      const reached = await firstResolved(instance, short, target);
+
+      assert.ok(reached !== null);
+
+      const total = await instance.itemTotal();
+
+      assert.equal(await firstResolved(instance, short, xLink(913), xLink(913), existing), null);
+      assert.equal(await instance.itemTotal(), total);
+      assert.deepEqual(aliasesAt(instance, short), [aliasRow(short, target, reached.item.id)]);
+    },
+  );
+
+  it("raises the revision of the Item a kept short link reaches once for each new alias, and of no other Item", async () => {
     const [first, second] = ["https://t.co/firstname", "https://t.co/secondname"];
     const target = redditPost("raised");
     const revisions = () =>
@@ -116,22 +131,7 @@ describe("a short link is kept as an alias of the Item it made or reached, and a
     await firstResolved(instance, second, target, target, "keep");
     assert.deepEqual(revisions(), raisedBy(1));
 
-    await repasted(instance, second, resolvedTo(target), "keep");
     await firstResolved(instance, second, target, `${target}?observed=no`, "keep");
     assert.deepEqual(revisions(), raisedBy(1));
-
-    await repasted(instance, second, resolvedTo(`${target}?utm_source=share`), "keep");
-    assert.deepEqual(revisions(), raisedBy(2));
-
-    const other = before.find(({ item }) => item !== saved.item.id);
-
-    assert.ok(other !== undefined);
-    instance.database.exec(
-      "update item_aliases set item_id = ? where normalized_url = ?",
-      other.item,
-      parseLink(second).normalizedUrl,
-    );
-    await repasted(instance, second, resolvedTo(`${target}?utm_source=share`), "keep");
-    assert.deepEqual(revisions(), raisedBy(3));
   });
 });

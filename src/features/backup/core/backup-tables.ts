@@ -14,8 +14,8 @@ import {
 } from "./restore-cell-schemas.ts";
 import { DIGEST_CELLS, SUPPLIED_DIGEST_CELLS } from "./restore-digest-cells.ts";
 import { DIGEST_X_POST_CELLS, X_AUTHOR_CELLS } from "./restore-item-cells.ts";
-import { AI_TASK_REWRITES } from "./restore-rewrites.ts";
 import {
+  ALIAS_RULE,
   CATALOG_ENTRY_RULE,
   HIGHLIGHT_RULE,
   LOG_ENTRY_RULE,
@@ -35,7 +35,7 @@ function oneRow(singleton: Singleton, ...columns: ReadonlyArray<string>): Backup
 
 export const BACKUP_TABLES = {
   items: ITEMS_TABLE,
-  item_aliases: ofItem("normalized_url", "address", "item_id"),
+  item_aliases: { ...ofItem("normalized_url", "address", "item_id"), rule: ALIAS_RULE },
   github_repos: {
     scope: "per-item",
     columns: ["item_id", "description", "stars", "language", "license", "topics", "pushed_at"],
@@ -51,7 +51,6 @@ export const BACKUP_TABLES = {
       "archived_at",
       "linked_url",
       "post_link",
-      "x_api_read",
     ),
     rule: THREAD_RULE,
   },
@@ -88,13 +87,10 @@ export const BACKUP_TABLES = {
     ...ofItem(
       "id",
       "item_id",
-      "kind",
       "role",
       "source_url",
-      "final_url",
       "position",
       "outcome",
-      "reason",
       "file_key",
       "content_type",
       "size",
@@ -113,9 +109,6 @@ export const BACKUP_TABLES = {
       "summary",
       "key_points",
       "comments_read",
-      "task_id",
-      "provider",
-      "model",
       "generation",
       "created_at",
     ],
@@ -150,7 +143,7 @@ export const BACKUP_TABLES = {
   },
   notes: {
     scope: "per-item",
-    columns: ["item_id", "body", "revision", "created_at", "updated_at"],
+    columns: ["item_id", "body", "revision", "updated_at"],
     leftOut: [],
     cells: NOTE_CELLS,
   },
@@ -158,36 +151,6 @@ export const BACKUP_TABLES = {
     ...ofItem("item_id", "related_id", "position", "reason"),
     cells: RELATED_CELLS,
     rule: RELATED_RULE,
-  },
-  ai_tasks: {
-    scope: { carriedBy: "digests", column: "task_id" },
-    columns: [
-      "id",
-      "kind",
-      "inputs",
-      "input_revision",
-      "executor",
-      "attempts",
-      "deadline",
-      "state",
-      "result",
-      "refusal",
-      "status",
-      "provider",
-      "model",
-      "item_id",
-    ],
-    leftOut: [
-      "callback_hash",
-      "job_id",
-      "context",
-      "sent_at",
-      "answered_at",
-      "answer_refusals",
-      "purpose",
-      "release",
-    ],
-    rewrites: AI_TASK_REWRITES,
   },
   topics: {
     scope: "whole-table",
@@ -205,13 +168,13 @@ export const BACKUP_TABLES = {
   },
   topic_pages: {
     scope: "whole-table",
-    columns: ["topic_id", "overview", "revision", "built_from", "failure", "updated_at"],
+    columns: ["topic_id", "overview", "revision", "built_from", "failure"],
     leftOut: [],
     cells: TOPIC_PAGE_CELLS,
   },
   topic_checks: {
     scope: "whole-table",
-    columns: ["topic_id", "members", "checked_at"],
+    columns: ["topic_id", "members"],
     leftOut: [],
   },
   log_entries: {
@@ -242,13 +205,13 @@ export const BACKUP_TABLES = {
   ...PROPOSAL_TABLES,
   imports: {
     scope: "whole-table",
-    columns: ["name", "cursor", "created_at", "updated_at"],
+    columns: ["name", "cursor", "updated_at"],
     leftOut: [],
     mustBeEmpty: true,
   },
   bookmark_window: {
     scope: "whole-table",
-    columns: ["id", "pages", "created_at", "updated_at"],
+    columns: ["id", "pages", "updated_at"],
     leftOut: [],
     mustBeEmpty: true,
     cells: BOOKMARK_WINDOW_CELLS,
@@ -256,12 +219,6 @@ export const BACKUP_TABLES = {
   reddit_settings: oneRow("reset", "id", "archive_fill"),
   catalog_version: oneRow("keep", "id", "version"),
 } as const satisfies Readonly<Record<string, BackupTable>>;
-
-export const CARRIED_TABLES = Object.entries(BACKUP_TABLES).flatMap(([table, spec]) =>
-  spec.scope !== "per-item" && spec.scope !== "whole-table"
-    ? [{ table, parent: spec.scope.carriedBy, column: spec.scope.column, columns: spec.columns }]
-    : [],
-);
 
 export function backupTable(name: string): BackupTable {
   const listed = Object.entries(BACKUP_TABLES).find(([table]) => table === name)?.[1];

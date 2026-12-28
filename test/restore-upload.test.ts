@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { RESTORE_PART_BYTES } from "../src/core/contract/limits.ts";
-import { RestoreErrorSchema, StartedRestoreSchema } from "../src/core/contract/restore-contract.ts";
+import {
+  RestoreErrorSchema,
+  StartedRestoreSchema,
+  partsOf,
+} from "../src/core/contract/restore-contract.ts";
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { rememberFingerprint } from "../web/src/settings/restore-fingerprint.ts";
@@ -11,9 +15,11 @@ import { uploadZip } from "../web/src/settings/restore-upload.ts";
 import type { Progress } from "../web/src/settings/restore-upload.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { exportedZip, readyExport, savedLibrary } from "./export-restore-fixtures.ts";
+import { imagesOf, storeImages } from "./file-store-fixtures.ts";
 import { answering } from "./hook-page.ts";
 import { Instance } from "./instance.ts";
-import { putPart, restoreStatus, settledRestore, startedOnCloudflare } from "./restore-fixtures.ts";
+import { paste } from "./library-fixtures.ts";
+import { putPart, restoredDone, restoreStatus, startedOnCloudflare } from "./restore-fixtures.ts";
 
 const codeOf = (body: string) => RestoreErrorSchema.parse(JSON.parse(body)).code;
 
@@ -125,30 +131,28 @@ describe("an upload that is not whole or not allowed is refused before the check
   });
 
   it("accepts the same part twice, resumes the upload with the bytes of the parts it lacks and starts once", async (t) => {
-    const partBytes = Math.ceil(zip.length / 3);
-    const now = Date.now();
+    const itemId = await paste(source, "pictures", { title: "Pictures", noDigest: true });
+    const staged = imagesOf(itemId, 96, 17, 2 * 1024 * 1024);
 
-    target.database.exec(
-      "insert into restores (state, part_manifest, bytes, parts, part_bytes, created_at, updated_at) values ('uploading', '{}', ?, 3, ?, ?, ?)",
-      zip.length,
-      partBytes,
-      now,
-      now,
-    );
+    await storeImages(source, staged);
 
+    const large = await exportedZip(source);
+
+    assert.equal(partsOf(large.length), 2);
+
+    const { id } = await target.read("POST", "/api/restore", StartedRestoreSchema, {
+      bytes: large.length,
+      parts: 2,
+    });
     const view = await restoreStatus(target);
-
-    assert.ok(view.state === "uploading");
-
-    const { id } = view;
-    const first = zip.subarray(0, partBytes);
+    const first = large.subarray(0, RESTORE_PART_BYTES);
 
     assert.equal((await putPart(target, id, first)).status, 204);
     assert.equal((await putPart(target, id, first)).status, 204);
 
     assert.deepEqual(await receivedParts(), [1]);
 
-    const file = new File([zip.slice()], "export.zip");
+    const file = new File([large.slice()], "export.zip");
 
     answering(t, (path, init) => target.request(path, init));
     rememberFingerprint(view.database, id, file);
@@ -165,10 +169,16 @@ describe("an upload that is not whole or not allowed is refused before the check
 
     assert.equal(refused, null);
     assert.deepEqual(shown, [
-      ...[1, 2, 3].map((sent) => ({ kind: "sending", sent, parts: 3 })),
+      ...[1, 2].map((sent) => ({ kind: "sending", sent, parts: 2 })),
       { kind: "checking" },
     ]);
     assert.equal((await target.send("POST", `/api/restore/${String(id)}/start`)).status, 409);
-    assert.equal((await settledRestore(target, ["done"])).state, "done");
+    assert.equal((await restoredDone(target)).missingFiles, 0);
+
+    for (const { key, bytes } of staged.images) {
+      const answer = await target.request(`/api/files/${key}`);
+
+      assert.deepEqual(new Uint8Array(await answer.arrayBuffer()), bytes);
+    }
   });
 });

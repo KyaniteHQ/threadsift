@@ -19,7 +19,6 @@ import { container, readingState, storedItem } from "./reading-fixtures.ts";
 const STATES = [
   { readingProgress: null, readToEnd: false },
   { readingProgress: 40, readToEnd: false },
-  { readingProgress: 100, readToEnd: false },
   { readingProgress: null, readToEnd: true },
   { readingProgress: 40, readToEnd: true },
   { readingProgress: 100, readToEnd: true },

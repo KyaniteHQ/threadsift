@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 
 import type { RefusalCode } from "../../../src/core/contract/access-contract.ts";
 import { LOGIN } from "../base/access-text.ts";
@@ -16,7 +16,6 @@ export function useLogin(signedIn: () => void) {
   const visibility = useOwnerKeyVisibility();
   const { hide } = visibility;
   const { fail, clear, value } = key;
-  const [resetRequired, setResetRequired] = useState(false);
 
   const run = useCallback(async () => {
     fail(null);
@@ -28,12 +27,8 @@ export function useLogin(signedIn: () => void) {
 
     clear();
     hide();
-    if (result.kind === "owner-key-required") {
-      setResetRequired(true);
-    } else {
-      fail(LOGIN_ERRORS[result.kind] ?? LOGIN.failed);
-    }
+    fail(LOGIN_ERRORS[result.kind] ?? LOGIN.failed);
   }, [clear, fail, hide, signedIn, value]);
 
-  return { key, visibility, resetRequired, ...useSubmit(run) };
+  return { key, visibility, ...useSubmit(run) };
 }

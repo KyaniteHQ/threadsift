@@ -33,7 +33,7 @@ export async function verifyAi(
     ports,
     ai,
     sample,
-    { text: VERIFY_INPUT, inputRevision: 1, attempts: 1, maxOutputTokens: BASE_OUTPUT_TOKENS },
+    { text: VERIFY_INPUT, inputRevision: 1, maxOutputTokens: BASE_OUTPUT_TOKENS },
     null,
     attempt,
   );
@@ -51,14 +51,17 @@ export async function verifyAi(
 
   const completed = await completedVerify(ports, { taskId: result.taskId, result: digest });
 
-  if (completed === null) return failTask(ports, result.taskId);
+  if (completed === null) {
+    await failTask(ports, result.taskId);
 
-  if (!completed) return { ...refusedAi("timeout"), taskId: result.taskId };
+    return refusedAi("unreachable");
+  }
+
+  if (!completed) return refusedAi("timeout");
 
   return {
     kind: result.kind,
     digest,
-    taskId: result.taskId,
     ...(result.answeredBy === undefined ? null : { answeredBy: result.answeredBy }),
   };
 }

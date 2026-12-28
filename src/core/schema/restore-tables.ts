@@ -41,17 +41,14 @@ export const restoreRuns = sqliteTable(
     cursor: text("cursor").notNull().default("{}"),
     restored: text("restored").notNull().default("{}"),
     dropped: text("dropped").notNull().default("{}"),
-    partManifest: text("part_manifest"),
+    partManifest: text("part_manifest").notNull(),
     partsReleased: integer("parts_released", { mode: "boolean" }).notNull().default(false),
-    generationFiles: integer("generation_files", { mode: "boolean" }).notNull().default(false),
     wrote: integer("wrote", { mode: "boolean" }).notNull().default(false),
     bytes: integer("bytes").notNull(),
     parts: integer("parts").notNull(),
-    partBytes: integer("part_bytes").notNull(),
     failure: text("failure", { enum: RESTORE_REFUSALS }),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
-    finishedAt: integer("finished_at"),
   },
   (table) => [
     check("restores_values_check", sql`${table.state} in (${listed(RESTORE_STATES)})`),
@@ -59,10 +56,6 @@ export const restoreRuns = sqliteTable(
     check(
       "restores_failure_check",
       sql`(${table.failure} is not null) = (${table.state} = 'failed')`,
-    ),
-    check(
-      "restores_finished_check",
-      sql`(${table.finishedAt} is not null) = (${table.state} in ('done', 'cancelled'))`,
     ),
     check(
       "restores_phase_check",
@@ -84,7 +77,7 @@ export const itemFileObjects = sqliteTable(
       .notNull()
       .references(() => restoreRuns.id),
     key: text("key").notNull(),
-    published: integer("published", { mode: "boolean" }).notNull().default(false),
+    published: integer("published", { mode: "boolean" }).notNull(),
     absent: integer("absent", { mode: "boolean" }).notNull(),
   },
   (table) => [

@@ -5,7 +5,7 @@ export const REFUSALS = ["write", "restore", "outcome", "budget"] as const;
 
 export type Refusal = (typeof REFUSALS)[number];
 
-export const REFUSED_AS: Readonly<Record<Refusal, number>> = {
+const REFUSED_AS: Readonly<Record<Refusal, number>> = {
   write: 0,
   restore: 2,
   outcome: 3,

@@ -76,7 +76,6 @@ import { oneSidedAgeRule } from "./rules/one-sided-age.ts";
 import { outsideTextRule } from "./rules/outside-text.ts";
 import { pageStateAnswersRule } from "./rules/page-state-answers.ts";
 import { pairedLayoutCleanupRule } from "./rules/paired-layout-cleanup.ts";
-import { pickedAnswerFieldsRule } from "./rules/picked-answer-fields.ts";
 import { playwrightLocatorRule } from "./rules/playwright-locator.ts";
 import { playwrightMeasureRule } from "./rules/playwright-measure.ts";
 import { playwrightStepOrderRule } from "./rules/playwright-step-order.ts";
@@ -189,7 +188,6 @@ export default eslintCompatPlugin({
     "outside-text": outsideTextRule,
     "page-state-answers": pageStateAnswersRule,
     "paired-layout-cleanup": pairedLayoutCleanupRule,
-    "picked-answer-fields": pickedAnswerFieldsRule,
     "playwright-locator": playwrightLocatorRule,
     "playwright-measure": playwrightMeasureRule,
     "playwright-step-order": playwrightStepOrderRule,

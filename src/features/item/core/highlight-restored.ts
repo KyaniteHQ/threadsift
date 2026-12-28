@@ -4,7 +4,7 @@ import { anchoredOutcome, commentIdsOf } from "./highlight-publish.ts";
 import type { AnchorSnapshot } from "./highlight-publish.ts";
 import { shownComments, shownPostText } from "./shown-text.ts";
 
-type Note = (heldBack: number, read: number) => void;
+type Note = (read: number) => void;
 
 type Display = Readonly<{
   post?: string | null;
@@ -19,21 +19,15 @@ async function postDisplay(
   textMaxBytes: number,
   note: Note,
 ): Promise<Display> {
-  const wanting = snapshot.highlights.filter(({ commentId }) => commentId === null).length;
+  const wanted = snapshot.highlights.some(({ commentId }) => commentId === null);
 
-  if (wanting === 0 || snapshot.itemId === null) return {};
+  if (!wanted || snapshot.itemId === null) return {};
 
   const shown = await shownPostText(ports, snapshot.itemId, textMaxBytes);
 
-  if (shown.kind === "no-item") return {};
+  if (shown.kind !== "text") return {};
 
-  if (shown.kind === "withheld") {
-    note(wanting, 0);
-
-    return {};
-  }
-
-  note(0, utf8Length(shown.text ?? ""));
+  note(utf8Length(shown.text ?? ""));
 
   return { post: shown.text };
 }
@@ -51,13 +45,9 @@ async function commentDisplay(
   const comments = await shownComments(db, snapshot.itemId, ids);
   const size = comments.reduce((sum, { body }) => sum + utf8Length(body ?? ""), 0);
 
-  if (comments.some(({ body }) => utf8Length(body ?? "") > textMaxBytes)) {
-    note(snapshot.highlights.filter(({ commentId }) => commentId !== null).length, 0);
+  if (comments.some(({ body }) => utf8Length(body ?? "") > textMaxBytes)) return {};
 
-    return {};
-  }
-
-  note(0, size);
+  note(size);
 
   return { comments };
 }
@@ -67,11 +57,9 @@ export async function restoredHighlightsAnchored(
   itemId: number,
   textMaxBytes: number,
 ) {
-  let kept = 0;
   let bytes = 0;
 
-  const note: Note = (heldBack, read) => {
-    kept += heldBack;
+  const note: Note = (read) => {
     bytes += read;
   };
 
@@ -87,5 +75,5 @@ export async function restoredHighlightsAnchored(
     },
   );
 
-  return { writes, holds: precondition.holds, kept, bytes };
+  return { writes, holds: precondition.holds, bytes };
 }

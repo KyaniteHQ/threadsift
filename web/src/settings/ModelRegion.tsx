@@ -12,11 +12,9 @@ const MAX_MODEL_LAYOUT_TARGETS = 12;
 
 const Size = z.number().nonnegative();
 const LayoutSchema = z.object({
-  withMessageLine: z.literal(true).optional(),
   rows: Size.int(),
   filter: z.boolean(),
-  effort: z.enum(["none", "text", "list"]),
-  effortRows: Size.int(),
+  hasEffort: z.boolean(),
   modelHeight: Size,
   effortHeight: Size,
   width: Size,
@@ -62,25 +60,14 @@ function Reserve({
   );
 }
 
-function ReserveHeight({ height }: Readonly<{ height: number }>) {
-  return (
-    <div className={HIDDEN} aria-hidden="true">
-      <div style={{ blockSize: height }} />
-      <p className={SETTING_ERROR} />
-    </div>
-  );
-}
-
 function sameLayout(saved: Layout | undefined, layout: Layout): boolean {
   return (
     saved?.width === layout.width &&
-    saved.withMessageLine === layout.withMessageLine &&
     saved.modelHeight === layout.modelHeight &&
     saved.effortHeight === layout.effortHeight &&
     saved.rows === layout.rows &&
     saved.filter === layout.filter &&
-    saved.effort === layout.effort &&
-    saved.effortRows === layout.effortRows
+    saved.hasEffort === layout.hasEffort
   );
 }
 
@@ -96,18 +83,12 @@ function remember(
     return;
   }
   const layout: Layout = {
-    withMessageLine: true,
     width,
     modelHeight: modelNode.getBoundingClientRect().height,
     effortHeight: effortNode?.getBoundingClientRect().height ?? 0,
     rows: modelNode.querySelectorAll("[data-choice]").length,
     filter: modelNode.querySelector('input[type="search"]') !== null,
-    effort: effortNode?.querySelector("[data-choices]")
-      ? "list"
-      : effortNode?.firstElementChild
-        ? "text"
-        : "none",
-    effortRows: effortNode?.querySelectorAll("[data-choice]").length ?? 0,
+    hasEffort: (effortNode?.firstElementChild ?? null) !== null,
   };
   const layouts = new Map(Object.entries(stored(database)));
   if (layouts.size <= MAX_MODEL_LAYOUT_TARGETS && sameLayout(layouts.get(target), layout)) {
@@ -173,17 +154,14 @@ export function ModelRegion(props: Readonly<RegionProps>) {
   const { modelBox, effortBox, remembered, width, settled, typing, settledHeight } =
     useRegionLayout(props, hasEffort);
   const exact = remembered?.width === width;
-  const withLine = remembered?.withMessageLine === true || remembered?.rows === 0;
   const reserve = hasTarget && !typing && (remembered === undefined || !settled);
-  const reserveEffort = offersEffort && reserve && remembered?.effort !== "none";
-  const height = reserve && exact && withLine ? remembered.modelHeight : settledHeight;
-  const modelMin = typing || (reserve && exact && withLine) ? { minBlockSize: height } : undefined;
-  const legacyHeight = reserve && exact && !withLine ? remembered.modelHeight : undefined;
+  const reserveEffort = offersEffort && reserve && remembered?.hasEffort !== false;
+  const height = reserve && exact ? remembered.modelHeight : settledHeight;
+  const modelMin = typing || (reserve && exact) ? { minBlockSize: height } : undefined;
   const effortMin = reserveEffort && exact ? { minBlockSize: remembered.effortHeight } : undefined;
   return (
     <div className="grid content-start gap-s2">
       <div className="grid items-start *:[grid-area:1/1]" data-slot="model" style={modelMin}>
-        {legacyHeight === undefined ? null : <ReserveHeight height={legacyHeight} />}
         {reserve && !exact ? (
           <Reserve
             name={AI_TEXT.model}

@@ -14,6 +14,7 @@ import {
   replyWithdrawalRead,
 } from "../src/features/item/core/withdrawal-read.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+import { stagedRestore } from "./restore-fixtures.ts";
 import { fullXItem, sameIds } from "./x-withdraw-item.ts";
 import type { FullXItem } from "./x-withdraw-item.ts";
 
@@ -26,14 +27,13 @@ const LARGE = "x".repeat(RESTORE_ANCHOR_BYTES + 1);
 const BESIDE = `
   update thread_comments set body = 'Beside.' where item_id = 3;
   insert into threads (item_id, source, generation) values (1, 'x', -1);
-  insert into thread_comments (item_id, source, generation, position, id, depth, kind, author, body, eligible)
-    select item_id, source, -1, position, id, depth, kind, author, 'Older.', eligible from thread_comments where item_id = 1;
-  insert into media (id, item_id, kind, role, source_url, position, outcome, file_key, content_type, size)
-    select id * 100, id, 'image', 'author-picture', 'https://pbs.twimg.com/a', 0, 'stored', 'items/' || id || '/a.png', 'image/png', 1 from items where id in (1, 3);
+  insert into thread_comments (item_id, source, generation, position, id, depth, kind, author, body, eligible, by_author, kept)
+    select item_id, source, -1, position, id, depth, kind, author, 'Older.', eligible, 0, 0 from thread_comments where item_id = 1;
+  insert into media (id, item_id, role, source_url, position, outcome, file_key, content_type, size, alt)
+    select id * 100, id, 'author-picture', 'https://pbs.twimg.com/a', 0, 'stored', 'items/' || id || '/a.png', 'image/png', 1, '' from items where id in (1, 3);
   insert into x_authors (item_id, handle, picture_media_id) select id, 'bob', id * 100 from items where id in (1, 3);
   delete from digest_x_posts;
   insert into digest_x_posts (item_id, id) select id, 'post-of-' || id from items where id in (1, 3);
-  insert into restores (id, state, phase, restored, bytes, parts, part_bytes, created_at, updated_at, finished_at) values (1, 'done', 'finish', '{}', 1, 1, 1, 1, 1, 1);
   insert into item_file_objects (id, restore_id, key, published, absent) select printf('%032d', id), 1, 'items/' || id || '/a.png', 1, 0 from items where id in (1, 3);
 `;
 
@@ -52,6 +52,7 @@ describe("a read of one Item beside another with the same posts and replies", ()
     const beside = await fullXItem(instance, POST + 50n);
 
     assert.deepEqual([item.itemId, beside.itemId], [1, 3]);
+    stagedRestore(instance.database, { state: "done", phase: "finish" });
     instance.database.script(sameIds(item, beside) + BESIDE);
   });
 
@@ -119,13 +120,13 @@ describe("a read of one Item beside another with the same posts and replies", ()
   it("says that a Restore holds the library", async () => {
     const { db } = instance.core;
 
-    instance.database.exec("update restores set state = 'running', finished_at = null");
+    stagedRestore(instance.database, { id: 2 });
 
     try {
       assert.equal((await replyWithdrawalRead(db, 1)).restoring, true);
       assert.equal((await passageWithdrawalRead(db, 1)).restoring, true);
     } finally {
-      instance.database.exec("update restores set state = 'done', finished_at = 1");
+      instance.database.exec("delete from restores where id = 2");
     }
   });
 
@@ -163,7 +164,7 @@ describe("a read of one Item beside another with the same posts and replies", ()
     );
   });
 
-  it("counts the Highlights of a post whose text is too large for a Restore to read", async () => {
+  it("leaves the Highlights of a post whose text is too large for a Restore to read", async () => {
     const { db, files } = instance.core;
     const anchored = () => restoredHighlightsAnchored({ db, files }, 1, LARGE.length - 1);
     const ofPost = () =>
@@ -181,7 +182,6 @@ describe("a read of one Item beside another with the same posts and replies", ()
 
     const large = await anchored();
 
-    assert.deepEqual([short.kept, large.kept], [0, before.length]);
     assert.equal(short.bytes - large.bytes, "Short.".length);
 
     for (const write of large.writes) await db.batch([write]);
@@ -199,22 +199,16 @@ describe("a read of one Item beside another with the same posts and replies", ()
         "select item_id, status from highlights where comment_id is not null order by item_id, id",
       );
     const anchored = async () => {
-      const { writes, kept: heldBack } = await restoredHighlightsAnchored(
-        { db, files },
-        1,
-        LARGE.length - 1,
-      );
+      const { writes } = await restoredHighlightsAnchored({ db, files }, 1, LARGE.length - 1);
 
       for (const write of writes) await db.batch([write]);
-
-      return heldBack;
     };
     const before = statuses();
     const body = "update thread_comments set body = ? where item_id = 1 and id = ?";
 
     instance.database.exec("update items set post_text = ? where id = 1", LARGE);
     instance.database.exec(body, LARGE, kept);
-    assert.equal(await anchored(), 2 + 3);
+    await anchored();
     assert.deepEqual(statuses(), before);
 
     instance.database.exec(body, "Other.", kept);

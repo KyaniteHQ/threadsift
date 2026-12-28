@@ -31,8 +31,7 @@ describe("an Export of a library too big for one slice is one complete zip", () 
 
     const ready = await readyExport(instance);
     zip = await downloadedZip(instance, ready.id);
-    assert.equal(ready.status.state, "ready");
-    parts = ready.status.parts;
+    parts = instance.database.count("select parts as n from exports");
   });
 
   afterAll(() => instance.close());

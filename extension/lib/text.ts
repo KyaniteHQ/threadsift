@@ -25,8 +25,6 @@ export const TEXT = {
     "Couldn’t save this page because the agent token needs the Read and Add scopes. Create a token with both under Agent tokens in Threadsift’s Settings, then enter it in Threadsift extension settings.",
   tooLarge: "The text on this page is too long to save.",
   privateLink: "This page can’t be saved. Its address isn’t reachable from the public internet.",
-  unsupportedLink:
-    "The extension can’t save this page. It doesn’t save X pages, GitHub pages, short links or Reddit share links. On Reddit, it saves only posts and comments.",
   budgetSpent:
     "Couldn’t save this page because the agent token reached its daily budget. Raise it with Change budget under Agent tokens in Threadsift’s Settings, or wait until 00:00 UTC.",
   threadKept:

@@ -93,15 +93,22 @@ describe("the stored check of an X thread", () => {
     assert.deepEqual(await stateOf(), restarted, "a step of the old check");
   });
 
-  it("is unreadable when another version of the app wrote its thread or its verdicts", async () => {
-    for (const written of [{ thread: "{" }, { judged: sql`'{"1":"maybe"}'` }]) {
+  it("is unreadable when its stored thread or verdicts are not whole", async () => {
+    const { images: _images, ...bare } = FIRST.post;
+    const imageless = JSON.stringify({ ...FIRST, post: bare });
+
+    for (const written of [
+      { thread: "{" },
+      { thread: imageless },
+      { judged: sql`'{"1":"maybe"}'` },
+    ]) {
       await verificationStarted(stored.db, itemId, { thread: FIRST, judged: {}, digest: null });
       await stored.db.update(xVerifications).set(written).where(eq(xVerifications.itemId, itemId));
 
       assert.equal(await stateOf(), "unreadable");
     }
 
-    assert.deepEqual(await verificationOf(stored.db, itemId), { kind: "unreadable", revision: 2 });
+    assert.deepEqual(await verificationOf(stored.db, itemId), { kind: "unreadable", revision: 3 });
   });
 
   it("goes on without a Digest that it cannot read", async () => {

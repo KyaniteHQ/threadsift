@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { TestContext } from "vitest";
 
 import {
+  X_API_CHECK_LIMIT_MICROS,
   X_API_DAY_LIMIT_MICROS,
   X_API_ITEM_LIMIT_MICROS,
   X_API_POST_MICROS,
@@ -91,6 +92,11 @@ export async function limitedToOnePost(instance: Instance) {
     checkLimitMicros: X_API_POST_MICROS,
     itemLimitMicros: X_API_ITEM_LIMIT_MICROS,
     dayLimitMicros: X_API_DAY_LIMIT_MICROS,
+    previous: {
+      checkLimitMicros: X_API_CHECK_LIMIT_MICROS,
+      itemLimitMicros: X_API_ITEM_LIMIT_MICROS,
+      dayLimitMicros: X_API_DAY_LIMIT_MICROS,
+    },
   });
 
   assert.equal(saved.status, 200, saved.body);

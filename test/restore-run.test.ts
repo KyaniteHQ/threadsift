@@ -89,9 +89,11 @@ describe("a Restore of an Export that took several slices brings the library bac
 
       assert.deepEqual(done.restored, expected);
       assert.ok(Object.values(done.dropped).every((dropped) => dropped === 0));
-      assert.equal(done.files, library.longTexts.size - 1);
+      assert.equal(
+        target.database.rowCount("item_file_objects", "published = 1 and absent = 0"),
+        library.longTexts.size - 1,
+      );
       assert.equal(done.missingFiles, 0);
-      assert.equal(done.keptHighlights, 0);
       assert.equal(recordLines(entries, "items").length, library.ids.length - 1);
     });
 

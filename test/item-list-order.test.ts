@@ -120,10 +120,10 @@ describe("the Items the library shows", () => {
 
   it("hold the next Item that an address names when the first is deleted while the list is read", async () => {
     const { db } = instance.core;
-    const shared = "https://youtu.be/abc123?si=token";
-    const first = await storedItem(db, { normalizedUrl: `${shared}-z` });
-    const second = await storedItem(db, { normalizedUrl: shared });
-    const listed = async () => (await page({ url: shared })).items.map(({ id }) => id);
+    const mobile = "https://m.youtube.com/watch?v=abc123";
+    const first = await storedItem(db, { normalizedUrl: `${mobile}&z=1` });
+    const second = await storedItem(db, { normalizedUrl: mobile });
+    const listed = async () => (await page({ url: mobile })).items.map(({ id }) => id);
 
     assert.deepEqual(await listed(), [first]);
 

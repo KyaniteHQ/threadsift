@@ -248,33 +248,38 @@ it("a picture that the Markdown names twice is the first of the two", () => {
 });
 
 const VIDEO = "https://youtube.com/watch?v=abc123";
-const SHARED = "https://youtu.be/abc123?si=token";
+const MOBILE = "https://m.youtube.com/watch?v=abc123";
 
 describe("the Item that an address names", () => {
-  it("is the oldest of several stored under older ways to write it", async () => {
+  it("is the oldest of several stored under other ways to write it", async () => {
     using stored = instanceDatabase();
     const { db } = stored;
 
-    const oldest = `${SHARED}-z`;
+    const oldest = `${MOBILE}&z=1`;
 
     await storedItem(db, { normalizedUrl: oldest });
-    await storedItem(db, { normalizedUrl: SHARED });
+    await storedItem(db, { normalizedUrl: MOBILE });
 
     assert.equal((await storedLink(db, VIDEO)).normalizedUrl, oldest);
   });
 
-  it("is the one stored under that address, before an older way to write it", async () => {
+  it("is the one stored under that address, before another way to write it", async () => {
     using stored = instanceDatabase();
     const { db } = stored;
-    const named = async () => (await storedLink(db, SHARED)).normalizedUrl;
+    const named = async () => (await storedLink(db, MOBILE)).normalizedUrl;
 
-    assert.equal(parseLink(SHARED).normalizedUrl, VIDEO);
-    await storedItem(db, { normalizedUrl: SHARED });
-    assert.equal(await named(), SHARED);
+    assert.equal(
+      parseLink("https://m.youtube.com/watch?t=1&?v=abc123").normalizedUrl,
+      MOBILE,
+      "a Paste can store the mobile address",
+    );
+    assert.equal(parseLink(MOBILE).normalizedUrl, VIDEO);
+    await storedItem(db, { normalizedUrl: MOBILE });
+    assert.equal(await named(), MOBILE);
 
     for (const order of [
-      [VIDEO, SHARED],
-      [SHARED, VIDEO],
+      [VIDEO, MOBILE],
+      [MOBILE, VIDEO],
     ]) {
       await db.delete(items);
       for (const normalizedUrl of order) await storedItem(db, { normalizedUrl });

@@ -1,11 +1,10 @@
-import { and, eq, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { AiRefusal } from "../contract/ai-contract.ts";
 import { DAY_MS } from "../contract/time-units.ts";
 import type { Database } from "../kernel/database.ts";
-import { notInArray } from "../kernel/sql-expressions.ts";
-import { aiTasks, digests } from "../schema/schema.ts";
+import { aiTasks } from "../schema/schema.ts";
 import {
   ANSWERED,
   ENDED_CONTEXT,
@@ -246,8 +245,6 @@ export function expireAiTasks(db: Database, now: number) {
   return failed(db, "expire", sql`${due}`, TIMED_OUT);
 }
 
-export function deletedUndigestedTasks(db: Database, scope: Readonly<SQLWrapper>) {
-  const named = db.select({ id: digests.taskId }).from(digests).where(isNotNull(digests.taskId));
-
-  return db.delete(aiTasks).where(and(sql`${scope}`, notInArray(aiTasks.id, named)));
+export function deletedTasks(db: Database, scope: Readonly<SQLWrapper>) {
+  return db.delete(aiTasks).where(sql`${scope}`);
 }

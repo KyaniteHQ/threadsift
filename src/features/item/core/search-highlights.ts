@@ -2,13 +2,13 @@ import { and, eq, notExists, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
+import { searchText } from "../../../core/contract/search-terms.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { inArray } from "../../../core/kernel/sql-expressions.ts";
 import { highlights, items, searchParts } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
 import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
-import { partFolded } from "./search-chunks.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
 import { ownersIn } from "./search.ts";
 
@@ -56,7 +56,7 @@ export function highlightPartWrites(
             kind: sql<SearchPartKind>`'highlight'`.as("kind"),
             body: sql<string>`${exact}`.as("body"),
             highlightId: highlights.id,
-            folded: sql<string>`${partFolded("highlight", exact)}`.as("folded"),
+            folded: sql<string>`${searchText(exact)}`.as("folded"),
           })
           .from(highlights)
           .innerJoin(items, sql`${items.id} = ${highlights.itemId}`)
@@ -102,9 +102,7 @@ export function rebuiltHighlightParts(
   const large = texts.filter(({ exact }) => utf8Length(exact) > JSON_EXACT_BYTES);
   const small = texts.filter(({ exact }) => utf8Length(exact) <= JSON_EXACT_BYTES);
   const jsons = jsonArrays(
-    small.map(({ id, exact }) =>
-      JSON.stringify({ h: id, b: exact, f: partFolded("highlight", exact) }),
-    ),
+    small.map(({ id, exact }) => JSON.stringify({ h: id, b: exact, f: searchText(exact) })),
   );
 
   return [
@@ -114,7 +112,7 @@ export function rebuiltHighlightParts(
         from: sql`(select 1)`,
         id: sql`${id}`,
         exact: sql`${exact}`,
-        folded: sql`${partFolded("highlight", exact)}`,
+        folded: sql`${searchText(exact)}`,
       }),
     ),
     ...jsons.map((json) =>

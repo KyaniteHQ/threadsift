@@ -11,7 +11,7 @@ import { ITEM, LIBRARY, withFreshStorage } from "./note-storage.ts";
 const LOCK = "threadsift.unsaved.";
 
 const typed = (item: number) =>
-  keepDraft(LIBRARY, item, { body: "A text the owner typed.", revision: 1 }, null);
+  keepDraft(LIBRARY, item, { body: "A text the owner typed.", revision: 1 });
 
 function holdLockOf(key: string): () => void {
   const { promise, resolve } = Promise.withResolvers<void>();

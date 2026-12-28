@@ -24,16 +24,12 @@ import {
   TokenListResponseSchema,
   TokenSummaryResponseSchema,
 } from "../../../core/contract/access-wire.ts";
-import {
-  DEFAULT_SCOPES,
-  DEFAULT_TOKEN_BUDGET,
-} from "../../../core/contract/agent-token-contract.ts";
+import { DEFAULT_TOKEN_BUDGET } from "../../../core/contract/agent-token-contract.ts";
 import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import { access } from "../../../http/access.ts";
 import {
   accessRefusals,
   cacheHeaderList,
-  codeList,
   gated,
   jsonBody,
   jsonRequest,
@@ -49,12 +45,6 @@ const OWNER = access("owner");
 
 const READER = access("read");
 
-const SETUP_ERRORS = {
-  403: errorBody("The setup code is wrong; `code` is `wrong-setup-code`."),
-  409: errorBody("An owner exists already."),
-  503: errorBody("The Instance has no usable setup code; `code` says why."),
-};
-
 export const sessionRoute = createRoute({
   method: "get",
   path: "/api/session",
@@ -62,17 +52,9 @@ export const sessionRoute = createRoute({
   responses: {
     200: jsonBody(
       SessionStateSchema,
-      `\`demo\` with \`database\` on a read-only demo Instance. Both library states include \`noItems\`, true when the library holds no Items. Otherwise \`setup\` while no owner exists, with \`code\` saying whether the Instance has a usable setup code (\`set\`, \`missing\` or \`short\`), else \`signed-out\` with \`needsOwnerKey\` indicating that the operator must reset the owner key and \`resetWay\` naming how a reset proves the operator's control (\`log\` for a container whose reset code is written to its log, \`environment\` for the other container installs and \`secret\` for Cloudflare), or \`signed-in\` with \`spentResetCodeIn\`, which names where a configured reset code that a reset already spent still sits (\`environment\` or \`secret\`) or is null, \`signIn\`, which names this sign-in and signs nobody in, and \`database\`, a random value made when the database is created and made again when a Restore finishes, so the web app can keep its browser storage apart per database. Every answer carries ${cacheHeaderList("no-store")}.`,
+      `\`demo\` with \`database\` on a read-only demo Instance. Both library states include \`noItems\`, true when the library holds no Items. Otherwise \`setup\` while no owner exists, with \`code\` saying whether the Instance has a usable setup code (\`set\`, \`missing\` or \`short\`), else \`signed-out\` with \`resetWay\` naming how a reset proves the operator's control (\`log\` for a container whose reset code is written to its log, \`environment\` for the other container installs and \`secret\` for Cloudflare), or \`signed-in\` with \`spentResetCodeIn\`, which names where a configured reset code that a reset already spent still sits (\`environment\` or \`secret\`) or is null, \`signIn\`, which names this sign-in and signs nobody in, and \`database\`, a random value made when the database is created and made again when a Restore finishes, so the web app can keep its browser storage apart per database. Every answer carries ${cacheHeaderList("no-store")}.`,
     ),
   },
-});
-
-export const setupCodeRoute = createRoute({
-  method: "post",
-  path: "/api/setup/code",
-  middleware: access("anyone"),
-  request: { body: jsonRequest(SetupCodeRequestSchema) },
-  responses: { 204: noContent("The setup code is right."), ...SETUP_ERRORS },
 });
 
 const PUBLIC_KEY_ISSUE = {
@@ -88,7 +70,9 @@ export const setupRoute = createRoute({
   request: { body: jsonRequest(SetupCodeRequestSchema) },
   responses: {
     200: issuedKey("The pending owner key. Activate it to set up the owner and start a session."),
-    ...SETUP_ERRORS,
+    403: errorBody("The setup code is wrong; `code` is `wrong-setup-code`."),
+    409: errorBody("An owner exists already."),
+    503: errorBody("The Instance has no usable setup code; `code` says why."),
   },
 });
 
@@ -99,7 +83,7 @@ export const loginRoute = createRoute({
   request: { body: jsonRequest(LoginRequestSchema) },
   responses: {
     204: noContent("The owner key is right and the response sets the session cookie."),
-    403: errorBody("The owner key is wrong or an operator reset is required. The code says which."),
+    403: errorBody("The owner key is wrong."),
     409: errorBody("The owner key changed while this call ran."),
   },
 });
@@ -202,7 +186,7 @@ export const createTokenRoute = createRoute({
     ...accessRefusals(OWNER),
     201: jsonBody(
       CreatedTokenResponseSchema,
-      `The token, with the \`scopes\` it holds and its \`budget\`, and its value, which is never shown again. \`scopes\` in the request defaults to ${codeList(DEFAULT_SCOPES)}. \`dailyBudget\` is the number of new Items the token may add each UTC day; it defaults to ${String(DEFAULT_TOKEN_BUDGET)} and \`null\` means no budget.`,
+      `The token, with the \`scopes\` it holds and its \`budget\`, and its value, which is never shown again. \`dailyBudget\` is the number of new Items the token may add each UTC day; it defaults to ${String(DEFAULT_TOKEN_BUDGET)} and \`null\` means no budget.`,
     ),
   },
 });
@@ -215,7 +199,7 @@ export const listTokensRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       TokenListResponseSchema,
-      'Every token with its `scopes` (`{"kind":"unreadable"}` when the Instance cannot read them) and its `budget`, newest first, without its value. `botInstall` is `true` for the one token whose install report the Threadsift bot may send. `budget` is `unlimited` with the Items added today, `within` with the `limit`, the Items added today and how many are `left`, or `spent` with the `limit` and the time in milliseconds when the budget starts again.',
+      'Every token with its `scopes` (`{"kind":"unreadable"}` when the Instance cannot read them) and its `budget`, newest first, without its value. `budget` is `unlimited` with the Items added today, `within` with the `limit` and the Items added today, or `spent` with the same two when no Item is left until 00:00 UTC.',
     ),
   },
 });

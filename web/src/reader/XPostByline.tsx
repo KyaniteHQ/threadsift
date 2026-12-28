@@ -22,7 +22,7 @@ function XLogo() {
 
 interface Attribution {
   readonly itemId: number;
-  readonly profiles: XAttribution | null | undefined;
+  readonly profiles: XAttribution | null;
   readonly quotes: QuoteLines;
 }
 

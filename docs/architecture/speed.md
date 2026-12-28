@@ -31,13 +31,12 @@ Then compare the old and the new code: `pnpm run compare:results <old commit> [t
 - The counts beside the filters read `item_tags` without `items` when no filter needs it, and the Highlights page counts only the Items that hold an entry (`item-filters.ts`, `highlights-page.ts`).
 - A Topic page finds the Topic, also by the old name of a merged one, and reads its lists in one batch (`topic-page.ts`).
 - A Highlights search counts the entries of each Item by the Item, not by the list of matches: the `+` in front of the condition in `entryUnit` (`highlights-page.ts`) keeps SQLite from looking up every match again for every Item. Without it, 3,000 matches took over a second.
-- The candidates for Related Items are ranked and read in one statement (`similar-items.ts`), beside the flag for a pending index. Two reads cost one more call and can pair an old rank with a new Digest.
+- The candidates for Related Items are ranked and read in one statement (`similar-items.ts`). Two reads cost one more call and can pair an old rank with a new Digest.
 - The filter by web address passes every stored spelling of the address, best first, to the statements of the list (`namedItem`), so an Item deleted after the lookup does not leave the list empty and no call is added.
 - Whether an overview covers a Digest is one lookup in a list that is built once (`notBuiltFrom` in `topic-coverage.ts`), not a scan of `built_from` for every Item.
 - Whether a Digest covers a thread is decided once for each thread, not for each comment. A search counts Sources, Topics and Tags from one match.
 - An article's excerpt parses only the first paragraph, and `coverExcerptOfPair` keeps the newest results.
 - Look at a text's length before counting its bytes (`isLongerThan`). Long threads meet several size limits for each comment.
-- The words of an article are counted in the page thread with a deadline of their own, or a long page blocks the container. An article whose count fails is still saved.
 - The search box waits before it asks, and a term matches at the start of a word only. The Worker finishes a read the browser gave up, and repeated broad matches blocked Node for 12 seconds on 4,000 Items.
 - A reload of the library reads every loaded page again. Refreshing only the first page left stale, misordered and missing rows.
 
@@ -73,4 +72,3 @@ Then compare the old and the new code: `pnpm run compare:results <old commit> [t
 
 - `readJob` opens a Source only after it knows that there is no captured page, because opening an X post can already hand it to the bot.
 - An Item's old content is read after its images are stored, or the reading is seconds old when the new text replaces it.
-- A cold start applies migrations before it looks at old secrets.

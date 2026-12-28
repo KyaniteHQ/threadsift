@@ -113,7 +113,7 @@ if (theme === undefined || styles.length === 0 || widths.length === 0 || screens
 function stateOf({ from }: Screen, settings: Settings): SessionState {
   if (from === "signed-out") return signedOutOf(signedIn, settings);
 
-  return signedInWith(from === "empty" && empty !== undefined ? empty : signedIn, settings);
+  return signedInWith(from === "empty" ? empty : signedIn, settings);
 }
 
 async function still(page: Page): Promise<void> {
@@ -191,7 +191,7 @@ async function shoot(
   const { cookies, origins } = stateOf(screen, settings);
   const context = await byDeadline(() =>
     browser.newContext({
-      baseURL: screen.from === "empty" && empty !== undefined ? empty.base : info.base,
+      baseURL: (screen.from === "empty" ? empty : info).base,
       viewport: { width: across, height: tall },
       isMobile: width === "phone",
       hasTouch: width === "phone",

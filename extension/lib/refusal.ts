@@ -2,17 +2,12 @@ import { z } from "zod";
 
 import { SCOPES } from "../../src/core/contract/agent-token-contract.ts";
 import { REQUEST_REFUSAL_CODES } from "../../src/core/contract/error-wire.ts";
-import { SAVE_PAGE_REFUSALS } from "../../src/core/contract/save-wire.ts";
-
-const UNKNOWN_STRING_IS_ABSENT = z.string().transform((): undefined => undefined);
+import { PAGE_REFUSALS } from "../../src/core/contract/supplied-page.ts";
 
 export const RefusalSchema = z.object({
   error: z.string(),
-  code: z
-    .enum([...SAVE_PAGE_REFUSALS, ...REQUEST_REFUSAL_CODES])
-    .or(UNKNOWN_STRING_IS_ABSENT)
-    .optional(),
-  scope: z.enum(SCOPES).or(UNKNOWN_STRING_IS_ABSENT).optional(),
+  code: z.enum([...PAGE_REFUSALS, ...REQUEST_REFUSAL_CODES]).optional(),
+  scope: z.enum(SCOPES).optional(),
 });
 
 export type Refusal = z.output<typeof RefusalSchema>;
@@ -24,7 +19,6 @@ type RefusedSave = {
     | "unsupported-github"
     | "unsupported-x"
     | "unsupported-reddit"
-    | "unsupported-link"
     | "token-refused"
     | "delete-refused"
     | "scope-refused"
@@ -43,7 +37,6 @@ function refusedState(code: Refusal["code"]): RefusedSave {
     case "unsupported-github":
     case "unsupported-x":
     case "unsupported-reddit":
-    case "unsupported-link":
       return { kind: code };
     case undefined:
     case "unknown-token":

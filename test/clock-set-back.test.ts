@@ -58,7 +58,13 @@ it("starts a new Daily check when the clock was set back after a check that neve
     state: "claimed",
     startedAt: ahead,
     touchedAt: ahead,
+    slice: "all",
     ids: 0,
+    looked: 0,
+    removed: 0,
+    refreshed: 0,
+    attempts: 0,
+    reservedMicros: 0,
   });
 
   assert.equal(due(await checkRow(db, "schedule"), now), true);
@@ -126,7 +132,7 @@ it("keeps a ready Export and an upload that are dated ahead, because nobody know
   const ahead = Date.now() + DAY_MS + HOUR_MS;
 
   instance.database.exec(
-    "insert into exports (id, state, created_at, finished_at, updated_at) values (1, 'ready', ?, ?, ?)",
+    "insert into exports (id, state, created_at, finished_at, updated_at, tally, changes_from) values (1, 'ready', ?, ?, ?, '{}', 0)",
     ahead,
     ahead,
     ahead,

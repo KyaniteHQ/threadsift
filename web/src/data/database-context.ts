@@ -59,7 +59,7 @@ export function useSessionDatabase(
             recheck,
             adopt,
             noItems: session.noItems,
-            signIn: session.state === "signed-in" ? (session.signIn ?? null) : null,
+            signIn: session.state === "signed-in" ? session.signIn : null,
             spentResetCodeIn: session.state === "signed-in" ? session.spentResetCodeIn : null,
           },
     [session, mount, recheck, adopt],

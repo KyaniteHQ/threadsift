@@ -84,7 +84,6 @@ describe("an X thread is stored like a Reddit thread, read in the Reader and reb
 
     assert.equal(detail.author, "someone");
     assert.equal(detail.comments.archive, null);
-    assert.equal(detail.comments.reported, 6);
     assert.deepEqual(
       detail.comments.nodes.map((node) => [node.kind, node.id, node.depth]),
       [
@@ -95,10 +94,10 @@ describe("an X thread is stored like a Reddit thread, read in the Reader and reb
 
     const kept = detail.comments.nodes.find((node) => node.kind === "comment");
 
-    assert.deepEqual(
-      kept?.kind === "comment" && "likes" in kept ? [kept.author, kept.body, kept.likes] : [],
-      ["Someone", SECOND_FACT, null],
-    );
+    assert.deepEqual(kept?.kind === "comment" ? [kept.author, kept.body] : [], [
+      "Someone",
+      SECOND_FACT,
+    ]);
   });
 
   it("replaces the thread and advances the generation on a Paste with new content, and keeps it on a Paste of the link alone", async () => {

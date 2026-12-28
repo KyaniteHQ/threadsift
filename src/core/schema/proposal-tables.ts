@@ -5,7 +5,6 @@ import {
   foreignKey,
   index,
   integer,
-  primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
@@ -26,7 +25,6 @@ export const proposals = sqliteTable(
     kind: text("kind", { enum: PROPOSAL_KINDS }).notNull(),
     reason: text("reason"),
     state: text("state", { enum: PROPOSAL_STATES }).notNull(),
-    createdAt: integer("created_at").notNull(),
   },
   (table) => [
     check(
@@ -55,38 +53,15 @@ export const mergeRuns = sqliteTable(
     proposalId: integer("proposal_id").primaryKey(),
     kind: text("kind", { enum: MERGE_KINDS }).notNull(),
     cursor: integer("cursor"),
-    moved: integer("moved").notNull().default(0),
-    revision: integer("revision").notNull().default(0),
-    failedRuns: integer("failed_runs").notNull().default(0),
+    moved: integer("moved").notNull(),
+    revision: integer("revision").notNull(),
+    failedRuns: integer("failed_runs").notNull(),
   },
   (table) => [
     check("merge_runs_kind", sql`${table.kind} in (${listed(MERGE_KINDS)})`),
     foreignKey({ columns: [table.proposalId, table.kind], foreignColumns: PROPOSAL_PARENT }),
   ],
 );
-
-function declinedPairs<Name extends string>(name: Name, parent: typeof tags | typeof topics) {
-  return sqliteTable(
-    name,
-    {
-      lowId: integer("low_id")
-        .notNull()
-        .references(() => parent.id, { onDelete: "cascade" }),
-      highId: integer("high_id")
-        .notNull()
-        .references(() => parent.id, { onDelete: "cascade" }),
-    },
-    (table) => [
-      primaryKey({ columns: [table.lowId, table.highId] }),
-      check(`${name}_order`, sql`${table.lowId} < ${table.highId}`),
-      index(`${name}_high`).on(table.highId),
-    ],
-  );
-}
-
-export const declinedTagPairs = declinedPairs("declined_tag_pairs", tags);
-
-export const declinedTopicPairs = declinedPairs("declined_topic_pairs", topics);
 
 export const tagMergeProposals = sqliteTable(
   "tag_merge_proposals",

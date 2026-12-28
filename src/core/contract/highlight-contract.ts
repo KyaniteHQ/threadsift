@@ -7,9 +7,7 @@ import { CONTEXT_CODE_POINTS } from "./highlight-anchor.ts";
 import { RevisedItemSchema } from "./revised-item.ts";
 import { WholeCount } from "./whole-count.ts";
 
-const HIGHLIGHT_REASONS = ["gone", "ambiguous"] as const;
-
-export const HIGHLIGHT_STATUSES = ["attached", ...HIGHLIGHT_REASONS] as const;
+export const HIGHLIGHT_STATUSES = ["attached", "gone", "ambiguous"] as const;
 
 const HighlightTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("post") }),
@@ -51,23 +49,12 @@ export const CreateHighlightRequestSchema = z.object({
 const Recorded = {
   id: z.number().int().positive(),
   target: HighlightTargetSchema,
-  selector: SelectorSchema,
-  createdAt: z.number().int(),
+  selector: SelectorSchema.omit({ hint: true }),
 };
 
 const HighlightSchema = z.discriminatedUnion("status", [
-  z.object({
-    ...Recorded,
-    status: z.literal("attached"),
-    revision: WholeCount,
-    start: WholeCount,
-  }),
-  z.object({
-    ...Recorded,
-    status: z.literal("unattached"),
-    reason: z.enum(HIGHLIGHT_REASONS),
-    revision: WholeCount.nullable(),
-  }),
+  z.object({ ...Recorded, status: z.literal("attached"), start: WholeCount }),
+  z.object({ ...Recorded, status: z.literal("unattached") }),
 ]);
 
 export const HighlightsViewSchema = z.object({

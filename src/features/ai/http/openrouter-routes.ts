@@ -37,7 +37,7 @@ const startRoute = createRoute({
     ),
     201: jsonBody(
       ConnectStartResponseSchema,
-      "The OpenRouter authorization address to send the browser to, and when this attempt expires. Only the owner's page on this Instance's own public origin may call it: the `Origin` header must equal `THREADSIFT_PUBLIC_ORIGIN` and `Sec-Fetch-Site` must be `same-origin`.",
+      "The OpenRouter authorization address to send the browser to. Only the owner's page on this Instance's own public origin may call it: the `Origin` header must equal `THREADSIFT_PUBLIC_ORIGIN` and `Sec-Fetch-Site` must be `same-origin`.",
     ),
     409: jsonBody(
       ErrorResponseSchema,
@@ -78,10 +78,7 @@ function registerStart(app: OpenAPIHono, ports: Ports): void {
 
     switch (started.kind) {
       case "started":
-        return c.json(
-          { authorizationUrl: started.authorizationUrl, expiresAt: started.expiresAt },
-          201,
-        );
+        return c.json({ authorizationUrl: started.authorizationUrl }, 201);
       case "no-origin":
         return c.json({ error: "Connect needs THREADSIFT_PUBLIC_ORIGIN" }, 503);
       case "not-own-page":

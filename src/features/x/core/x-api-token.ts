@@ -103,7 +103,7 @@ export async function readXApiSettings(ports: Readonly<XApiPorts>): Promise<XApi
   return {
     token: tokenStateOf(auth, ports.secrets),
     ...limits,
-    today,
+    today: { micros: today.micros },
     check,
   };
 }
@@ -168,14 +168,7 @@ export async function saveXApiLimits(
   const saving = db
     .update(xApiSettings)
     .set(limits)
-    .where(
-      and(
-        eq(xApiSettings.id, 1),
-        previous === undefined
-          ? evenIfOvertaken(sql`1`)
-          : or(holdsLimits(previous), holdsLimits(limits)),
-      ),
-    )
+    .where(and(eq(xApiSettings.id, 1), or(holdsLimits(previous), holdsLimits(limits))))
     .returning({ id: xApiSettings.id });
 
   const resultOf = await writeWakingFetches(ports, X_API_BUDGET_WAIT, {

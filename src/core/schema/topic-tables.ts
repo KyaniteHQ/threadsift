@@ -12,7 +12,6 @@ export const topicPages = sqliteTable("topic_pages", {
   revision: integer("revision").notNull(),
   builtFrom: text("built_from", { mode: "json" }).$type<BuiltFrom>().notNull(),
   failure: text("failure", { enum: OVERVIEW_FAILURES }),
-  updatedAt: integer("updated_at").notNull(),
 });
 
 export const topicChecks = sqliteTable("topic_checks", {
@@ -20,5 +19,4 @@ export const topicChecks = sqliteTable("topic_checks", {
     .primaryKey()
     .references(() => topics.id, { onDelete: "cascade" }),
   members: text("members").notNull(),
-  checkedAt: integer("checked_at").notNull(),
 });

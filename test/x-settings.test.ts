@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
-import { XApiSettingsViewSchema } from "../src/core/contract/x-api-contract.ts";
+import {
+  X_API_CHECK_LIMIT_MICROS,
+  X_API_DAY_LIMIT_MICROS,
+  X_API_ITEM_LIMIT_MICROS,
+  XApiSettingsViewSchema,
+} from "../src/core/contract/x-api-contract.ts";
 import { XSettingsViewSchema } from "../src/core/contract/x-settings-contract.ts";
 import { SEALED_AS, sealedSecrets } from "../src/core/kernel/sealed-secret.ts";
 import { loadXApi } from "../src/features/x/core/x-api-token.ts";
@@ -11,6 +16,12 @@ import { autoReaderOf } from "../src/features/x/core/x-settings.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 
 const PATH = "/api/settings/x";
+
+const DEFAULT_LIMITS = {
+  checkLimitMicros: X_API_CHECK_LIMIT_MICROS,
+  itemLimitMicros: X_API_ITEM_LIMIT_MICROS,
+  dayLimitMicros: X_API_DAY_LIMIT_MICROS,
+};
 
 describe("the X settings report the reader of X links and let the owner choose it, to the signed-in owner only", () => {
   let instance: Instance;
@@ -21,6 +32,7 @@ describe("the X settings report the reader of X links and let the owner choose i
     await instance.setUp();
     ({ value: token } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
       name: "x-settings",
+      scopes: ["read", "add"],
     }));
   });
 
@@ -43,10 +55,8 @@ const seal = async (secretKey: string) => {
   return sealer.seal("synthetic-bearer-token", SEALED_AS.xApiToken);
 };
 
-const states = async (instance: Instance) => ({
-  token: (await instance.read("GET", "/api/settings/x-api", XApiSettingsViewSchema)).token,
-  api: (await instance.read("GET", PATH, XSettingsViewSchema)).api,
-});
+const tokenState = async (instance: Instance) =>
+  (await instance.read("GET", "/api/settings/x-api", XApiSettingsViewSchema)).token;
 
 describe("the X API token is reported by whether the Instance can open it", () => {
   it("reads no-sealing-key without a sealing key, unreadable under another key and saved under its own", async () => {
@@ -57,16 +67,16 @@ describe("the X API token is reported by whether the Instance can open it", () =
     try {
       await bare.setUp();
       await keyed.setUp();
-      assert.deepEqual(await states(bare), { token: "no-sealing-key", api: "no-sealing-key" });
+      assert.equal(await tokenState(bare), "no-sealing-key");
 
       bare.database.exec(insert, await seal("ab".repeat(32)));
-      assert.deepEqual(await states(bare), { token: "no-sealing-key", api: "no-sealing-key" });
+      assert.equal(await tokenState(bare), "no-sealing-key");
 
-      assert.deepEqual(await states(keyed), { token: "none", api: "none" });
+      assert.equal(await tokenState(keyed), "none");
       keyed.database.exec(insert, await seal("ab".repeat(32)));
-      assert.deepEqual(await states(keyed), { token: "unreadable", api: "unreadable" });
+      assert.equal(await tokenState(keyed), "unreadable");
       keyed.database.exec("update x_api_settings set sealed_token = ?", await seal(SECRET_KEY));
-      assert.deepEqual(await states(keyed), { token: "saved", api: "saved" });
+      assert.equal(await tokenState(keyed), "saved");
     } finally {
       await bare.close();
       await keyed.close();
@@ -102,16 +112,21 @@ it("keeps limits that another device changed, and answers 409, when they are sav
     itemLimitMicros: 2_000_000,
     dayLimitMicros: 3_000_000,
   };
+  const LIMITS = "/api/settings/x-api/limits";
   const saved = async (previous: typeof stored) =>
     (
-      await instance.send("PUT", "/api/settings/x-api/limits", {
+      await instance.send("PUT", LIMITS, {
         ...stored,
         dayLimitMicros: 4_000_000,
         previous,
       })
     ).status;
 
-  assert.equal((await instance.send("PUT", "/api/settings/x-api/limits", stored)).status, 200);
+  assert.equal((await instance.send("PUT", LIMITS, stored)).status, 400);
+  assert.equal(
+    (await instance.send("PUT", LIMITS, { ...stored, previous: DEFAULT_LIMITS })).status,
+    200,
+  );
 
   for (const field of ["checkLimitMicros", "itemLimitMicros", "dayLimitMicros"] as const) {
     assert.equal(await saved({ ...stored, [field]: 2_500_000 }), 409, field);
@@ -133,7 +148,9 @@ it("uses the X API token that was saved last, and keeps the limits that were sav
     dayLimitMicros: 3_000_000,
   };
 
-  assert.equal((await instance.send("PUT", "/api/settings/x-api/limits", limits)).status, 200);
+  const first = { ...limits, previous: DEFAULT_LIMITS };
+
+  assert.equal((await instance.send("PUT", "/api/settings/x-api/limits", first)).status, 200);
 
   for (const token of ["first-token", "second-token"]) {
     assert.equal((await instance.send("PUT", "/api/settings/x-api", { token })).status, 200);

@@ -1,7 +1,7 @@
-import type { z } from "zod";
+import { z } from "zod";
 
 import { STORAGE_KEY } from "../../../design/system/settings.ts";
-import { knownLook, LookRecord, sharedKeys } from "../../../src/core/contract/look-contract.ts";
+import { knownLook, LOOK_SETTINGS, sharedKeys } from "../../../src/core/contract/look-contract.ts";
 import type { LookValues, SharedKey } from "../../../src/core/contract/look-contract.ts";
 import {
   changeStorage,
@@ -11,10 +11,9 @@ import {
   storeForBrowser,
 } from "../base/storage-change.ts";
 
-type LookRecordValues = z.infer<typeof LookRecord>;
+const Cache = z.record(z.string(), z.unknown());
 
 const CHOICE_PREFIX = "threadsift.look-pending.";
-const PREVIOUS_PREFIX = "threadsift.pending-look.";
 
 export interface LookChoice {
   readonly key: SharedKey;
@@ -22,8 +21,14 @@ export interface LookChoice {
   readonly values: LookValues;
 }
 
-function cachedValues(text: string | null | undefined): LookRecordValues {
-  return readStorage(() => LookRecord.parse(JSON.parse(text ?? "{}")), null) ?? {};
+function cachedValues(text: string | null | undefined): Readonly<Record<string, string>> {
+  const cached = readStorage(() => Cache.parse(JSON.parse(text ?? "{}")), null) ?? {};
+  return Object.fromEntries(
+    Object.entries(LOOK_SETTINGS).flatMap(([key, { options }]) => {
+      const value = z.enum(options).safeParse(cached[key]);
+      return value.success ? [[key, value.data] as const] : [];
+    }),
+  );
 }
 
 export function knownCache(text: string | null | undefined): LookValues {
@@ -109,13 +114,5 @@ export function storeChoice(choice: LookChoice): boolean {
 export function removeChoice(choice: LookChoice): boolean {
   return changeStorage(() => {
     localStorage.removeItem(nameOf(choice));
-  });
-}
-
-export function removePreviousChoices(): void {
-  changeStorage(() => {
-    for (const name of Object.keys(localStorage)) {
-      if (name.startsWith(PREVIOUS_PREFIX)) localStorage.removeItem(name);
-    }
   });
 }

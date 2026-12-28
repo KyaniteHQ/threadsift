@@ -55,14 +55,6 @@ export async function sentTask(
 
   const { token } = acceptedByBot(instance, task.id);
 
-  if (lastAttempt) {
-    instance.database.exec(
-      "update ai_tasks set attempts = ? where id = ?",
-      job.attempts + 1,
-      task.id,
-    );
-  }
-
   instance.database.exec(
     "update jobs set attempts = ?, stale_requeues = ? where id = ?",
     job.attempts,

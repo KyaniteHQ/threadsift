@@ -4,11 +4,7 @@ import type { BatchResponse } from "drizzle-orm/batch";
 import type { SavedPosition } from "../../../core/contract/item-cursor.ts";
 import { topicColor } from "../../../core/contract/topic-color.ts";
 import { overviewState } from "../../../core/contract/topic-overview-contract.ts";
-import type {
-  BuiltFrom,
-  Overview,
-  TopicPage,
-} from "../../../core/contract/topic-overview-contract.ts";
+import type { Overview, TopicPage } from "../../../core/contract/topic-overview-contract.ts";
 import { digestOn } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
@@ -22,11 +18,7 @@ import { citedTitles, namedTopic, topicRow } from "./topic-lookup.ts";
 function overviewReads(db: Database, topicId: TopicRef) {
   return [
     db
-      .select({
-        overview: topicPages.overview,
-        builtFrom: topicPages.builtFrom,
-        failure: topicPages.failure,
-      })
+      .select({ overview: topicPages.overview, failure: topicPages.failure })
       .from(topicPages)
       .where(sql`${topicPages.topicId} = ${topicId}`),
     db
@@ -52,7 +44,6 @@ type OverviewRows = BatchResponse<ReturnType<typeof overviewReads>>;
 interface TopicOverviewRead {
   readonly overview: Overview;
   readonly total: number;
-  readonly builtFrom: BuiltFrom;
 }
 
 function overviewOf([[page], [counts], [flags], cited]: Readonly<OverviewRows>): TopicOverviewRead {
@@ -61,14 +52,12 @@ function overviewOf([[page], [counts], [flags], cited]: Readonly<OverviewRows>):
 
   return {
     total: counts?.total ?? 0,
-    builtFrom: text === null ? [] : (page?.builtFrom ?? []),
     overview: {
       state: overviewState({ open: flags?.pending === 1, failure }),
       text,
       cited,
       builtFrom: counts?.built ?? 0,
       provider: flags?.provider === 1,
-      failure,
     },
   };
 }
@@ -96,8 +85,7 @@ export async function readTopicPage(
   if (topic === undefined) return undefined;
 
   const page = topicItems(rows);
-  const { overview, total, builtFrom } = overviewOf(overviewRows);
-  const built = new Map(builtFrom.map(({ item, digest }) => [item, digest]));
+  const { overview, total } = overviewOf(overviewRows);
 
   return {
     topic: {
@@ -108,10 +96,7 @@ export async function readTopicPage(
     },
     overview,
     disagreements: shownDisagreements(pairs),
-    items: page.items.map(({ digest, ...item }) => ({
-      ...item,
-      inOverview: built.get(item.id) === digest,
-    })),
+    items: page.items,
     next: page.next,
   };
 }

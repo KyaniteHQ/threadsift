@@ -26,7 +26,7 @@ export function overviewStored(
     Pick<typeof topicPages.$inferSelect, "topicId" | "overview" | "revision" | "builtFrom">
   >,
 ) {
-  const stored = { ...page, failure: null, updatedAt: Date.now() };
+  const stored = { ...page, failure: null };
 
   return db
     .insert(topicPages)
@@ -58,7 +58,6 @@ export function overviewsFailed(db: Database, topicIds: TopicIds, failure: Overv
           revision: sql<number>`0`.as("revision"),
           builtFrom: sql<string>`'[]'`.as("built_from"),
           failure: sql<OverviewFailure>`${failure}`.as("failure"),
-          updatedAt: sql<number>`${Date.now()}`.as("updated_at"),
         })
         .from(topicIds)
         .where(sql`1`),

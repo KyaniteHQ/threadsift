@@ -37,7 +37,6 @@ export const EXPORT_FAILURES = [
   "gave-up",
   "cancelled",
   "replaced",
-  "list-changed",
   "x-post-removed",
   "record-refused",
   "library-busy",
@@ -47,7 +46,6 @@ export type ExportFailure = (typeof EXPORT_FAILURES)[number];
 
 const SHOWN_EXPORT_FAILURES = [
   "gave-up",
-  "list-changed",
   "x-post-removed",
   "record-refused",
   "library-busy",
@@ -106,8 +104,6 @@ const RefusedRecordsSchema = z
 
 export type RefusedRecords = z.infer<typeof RefusedRecordsSchema>;
 
-export const NO_REFUSED_RECORDS: RefusedRecords = { count: 0, itemIds: [] };
-
 export const REFUSED_ITEMS_SHOWN = 5;
 
 const ExportTallySchema = z
@@ -117,11 +113,10 @@ const ExportTallySchema = z
       .readonly(),
     openItems: WholeCount,
     generations: z.array(WholeCount).readonly(),
-    list: z.string(),
     partial: PartialItemSchema.nullable(),
     changes: ChangesTallySchema,
     unfinished: UnfinishedSchema.nullable(),
-    refused: RefusedRecordsSchema.default(NO_REFUSED_RECORDS),
+    refused: RefusedRecordsSchema,
   })
   .readonly();
 
@@ -131,17 +126,10 @@ export function tallyOf({ tally }: Readonly<{ tally: string }>): ExportTally {
   return ExportTallySchema.parse(JSON.parse(tally));
 }
 
-export function resumableTally({ tally }: Readonly<{ tally: string }>): ExportTally | null {
-  const parsed = ExportTallySchema.safeParse(JSON.parse(tally));
-
-  return parsed.success ? parsed.data : null;
-}
-
 export const NO_TALLY: ExportTally = {
   tables: {},
   openItems: 0,
   generations: [],
-  list: "",
   partial: null,
   changes: {
     pass: 0,
@@ -154,27 +142,21 @@ export const NO_TALLY: ExportTally = {
     records: [],
   },
   unfinished: null,
-  refused: NO_REFUSED_RECORDS,
+  refused: { count: 0, itemIds: [] },
 };
 
 const RunningExportSchema = z.object({
   state: z.literal("running"),
   id: z.number().int().positive(),
-  createdAt: z.number().int(),
   entries: WholeCount,
   dataBytes: WholeCount,
-  parts: WholeCount,
   openItems: WholeCount,
 });
 
 const ReadyExportSchema = z.object({
   state: z.literal("ready"),
   id: z.number().int().positive(),
-  createdAt: z.number().int(),
-  finishedAt: z.number().int(),
   entries: WholeCount,
-  dataBytes: WholeCount,
-  parts: WholeCount,
   openItems: WholeCount,
   suppliedDigests: z.boolean(),
   pendingPages: z.boolean(),
@@ -189,7 +171,6 @@ const ReadyExportSchema = z.object({
 const FailedExportSchema = z.object({
   state: z.literal("failed"),
   id: z.number().int().positive(),
-  createdAt: z.number().int(),
   failure: z.enum(SHOWN_EXPORT_FAILURES),
 });
 
@@ -201,5 +182,3 @@ export const ExportStatusSchema = z.discriminatedUnion("state", [
 ]);
 
 export type ExportStatus = z.infer<typeof ExportStatusSchema>;
-
-export const StartedExportSchema = z.object({ id: z.number().int().positive() });

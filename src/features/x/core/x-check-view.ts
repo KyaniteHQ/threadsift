@@ -9,7 +9,6 @@ import type { CheckRow } from "./x-check-state.ts";
 
 const NEVER: XCheckRunView = {
   state: "never",
-  startedAt: null,
   endedAt: null,
   slice: "all",
   ids: 0,
@@ -24,7 +23,6 @@ function runViewOf(row: Readonly<CheckRow> | undefined): XCheckRunView {
 
   return {
     state: row.state === "claimed" ? "running" : row.state,
-    startedAt: row.startedAt,
     endedAt: row.endedAt,
     slice: row.slice,
     ids: row.ids,

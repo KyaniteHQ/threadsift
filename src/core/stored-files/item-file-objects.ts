@@ -9,7 +9,7 @@ import {
 } from "../contract/file-keys.ts";
 import type { Database } from "../kernel/database.ts";
 import { among } from "../kernel/sql-expressions.ts";
-import { HOLDS_LIBRARY, holdsNoRestore } from "../library-hold/restore-hold.ts";
+import { holdsNoRestore } from "../library-hold/restore-hold.ts";
 import { itemFileObjects, items, media, restoreRuns } from "../schema/schema.ts";
 import type { RestoreRow } from "../schema/schema.ts";
 
@@ -31,7 +31,7 @@ function objectPath(key: SQLWrapper) {
 
 export function resolvedFile(key: SQLWrapper): SQL<string | null> {
   return sql<string | null>`(select case
-    when r.id is null or r.generation_files = 0 or r.state = 'cancelled' then ${key}
+    when r.id is null or r.state = 'cancelled' then ${key}
     when obj.absent = 1 then null
     when obj.id is not null then ${objectPath(key)}
     when r.state = 'done' then ${key} end
@@ -74,7 +74,7 @@ async function reservedFiles(
         })
         .from(sql`json_each(${JSON.stringify(entries)})`).where(sql`exists (
       select 1 from ${restoreRuns} where id = ${run.id} and state = 'running'
-      and phase = ${run.phase} and cursor = ${run.cursor} and generation_files = 1)`),
+      and phase = ${run.phase} and cursor = ${run.cursor})`),
     )
     .returning();
 
@@ -129,7 +129,7 @@ export async function restoredFiles<File extends Readonly<{ key: string }>>(
 }
 
 const ABANDONED = sql<number>`(published = 0 or restore_id is not (
-  select id from restores where id = ${CURRENT_RUN} and generation_files = 1 and state <> 'cancelled')
+  select id from restores where id = ${CURRENT_RUN} and state <> 'cancelled')
   or (not exists (select 1 from ${items} where ${items.postTextKey} = item_file_objects.key)
     and not exists (select 1 from ${media} where ${media.fileKey} = item_file_objects.key)))`;
 
@@ -168,9 +168,7 @@ export async function unreferenced(db: Database, keys: ReadonlyArray<string>) {
   const protectedKeys = await db
     .select({ key: sql<string>`listed.value` })
     .from(sql`json_each(${JSON.stringify(candidates)}) listed`)
-    .where(sql`${namedLocation(sql`listed.value`)} or (
-      substr(listed.value, 1, ${ITEM_FILES_ROOT.length}) = ${ITEM_FILES_ROOT} and exists
-        (select 1 from ${restoreRuns} where ${HOLDS_LIBRARY} and generation_files = 0))`);
+    .where(namedLocation(sql`listed.value`));
   const keep = new Set(protectedKeys.map(({ key }) => key));
 
   return keys.filter((key) => !keep.has(key));

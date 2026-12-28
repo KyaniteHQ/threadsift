@@ -1,7 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import { RESTORE_PART_BYTES } from "../../../core/contract/limits.ts";
 import { RESTORE_PARTS_KEEP_MS, entering } from "../../../core/contract/restore-contract.ts";
 import type { RestoreRefusal } from "../../../core/contract/restore-contract.ts";
 import { SWEEP_TASK } from "../../../core/jobs/scheduled-run.ts";
@@ -35,8 +34,6 @@ const MOVES = {
 
 type Move = keyof typeof MOVES;
 
-const ENDS: ReadonlySet<State> = new Set(["done", "cancelled"]);
-
 type Columns = typeof restoreRuns.$inferInsert;
 
 type Setting<Names extends keyof Columns> = Readonly<{
@@ -59,15 +56,12 @@ function awaits(move: Move, scope: Readonly<SQLWrapper>): SQL {
   return sql`exists (select 1 from ${restoreRuns} where ${movable(move, scope)})`;
 }
 
-type MoveSetting = Setting<"phase" | "cursor" | "failure" | "partsReleased" | "generationFiles">;
+type MoveSetting = Setting<"phase" | "cursor" | "failure" | "partsReleased">;
 
 function moved(db: Database, move: Move, scope: Readonly<SQLWrapper>, set: MoveSetting = {}) {
-  const { to } = MOVES[move];
-  const now = Date.now();
-
   return db
     .update(restoreRuns)
-    .set({ ...set, state: to, updatedAt: now, ...(ENDS.has(to) ? { finishedAt: now } : null) })
+    .set({ ...set, state: MOVES[move].to, updatedAt: Date.now() })
     .where(movable(move, scope));
 }
 
@@ -80,7 +74,7 @@ function sameRun({ id }: Run) {
 }
 
 function sameUpload(run: Readonly<RestoreRow>): SQL {
-  return sql`${sameRun(run)} and ${restoreRuns.createdAt} = ${run.createdAt} and ${restoreRuns.partManifest} is ${run.partManifest}`;
+  return sql`${sameRun(run)} and ${restoreRuns.createdAt} = ${run.createdAt} and ${restoreRuns.partManifest} = ${run.partManifest}`;
 }
 
 const SWEEP_CLAIMED_AT = sql`coalesce((select ${scheduledRuns.lastRunAt} from ${scheduledRuns} where ${scheduledRuns.task} = ${SWEEP_TASK}), 0)`;
@@ -100,7 +94,6 @@ export function restoreCreated(
       partManifest: "{}",
       bytes,
       parts,
-      partBytes: RESTORE_PART_BYTES,
       createdAt: now,
       updatedAt: now,
     })
@@ -124,7 +117,6 @@ export function partSelected(
         sameRun(run),
         eq(restoreRuns.createdAt, run.createdAt),
         eq(restoreRuns.state, "uploading"),
-        sql`${restoreRuns.partManifest} is not null`,
       ),
     )
     .returning({ id: restoreRuns.id });
@@ -137,7 +129,7 @@ export function restoreStarted(
 ) {
   return {
     holds: awaits("start", sql`${sameUpload(run)} and ${ready}`),
-    write: moved(db, "start", sameRun(run), { generationFiles: true, ...entering("check") }),
+    write: moved(db, "start", sameRun(run), entering("check")),
   };
 }
 

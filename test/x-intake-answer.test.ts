@@ -21,7 +21,7 @@ describe("an X link answer with the task's credential is stored once and only fo
       "POST",
       "/api/tokens",
       CreatedTokenResponseSchema,
-      { name: "x-intake" },
+      { name: "x-intake", scopes: ["read", "add"] },
     ));
   });
 

@@ -2,11 +2,6 @@ import { webUrlOf } from "./addresses.ts";
 import { X_HOSTS, hostOf } from "./links.ts";
 import { YOUTUBE_HOSTS } from "./share-addresses.ts";
 
-export interface EmbedLink {
-  readonly url: string;
-  readonly video: boolean;
-}
-
 const VIMEO_HOSTS: ReadonlySet<string> = new Set(["vimeo.com", "player.vimeo.com"]);
 
 const YOUTUBE_ID = /^[\w-]{11}$/u;
@@ -20,31 +15,27 @@ function youtube(host: string, path: string, query: (name: string) => string | n
       ? path.slice(1)
       : (YOUTUBE_PATH.exec(path)?.groups?.["id"] ?? (path === "/watch" ? query("v") : null));
 
-  return id !== null && YOUTUBE_ID.test(id)
-    ? { url: `https://www.youtube.com/watch?v=${id}`, video: true }
-    : null;
+  return id !== null && YOUTUBE_ID.test(id) ? `https://www.youtube.com/watch?v=${id}` : null;
 }
 
-function vimeo(path: string): EmbedLink | null {
+function vimeo(path: string): string | null {
   const id = VIMEO_PATH.exec(path)?.groups?.["id"];
 
-  return id === undefined ? null : { url: `https://vimeo.com/${id}`, video: true };
+  return id === undefined ? null : `https://vimeo.com/${id}`;
 }
 
-function xPost(path: string, query: (name: string) => string | null): EmbedLink | null {
+function xPost(path: string, query: (name: string) => string | null): string | null {
   const status = X_STATUS.exec(path)?.groups;
   const embedded = path === "/embed/Tweet.html" ? query("id") : null;
 
   if (status?.["user"] !== undefined) {
-    return { url: `https://x.com/${status["user"]}/status/${status["id"]}`, video: false };
+    return `https://x.com/${status["user"]}/status/${status["id"]}`;
   }
 
-  return embedded !== null && /^\d+$/u.test(embedded)
-    ? { url: `https://x.com/i/status/${embedded}`, video: false }
-    : null;
+  return embedded !== null && /^\d+$/u.test(embedded) ? `https://x.com/i/status/${embedded}` : null;
 }
 
-export function embedLinkOf(address: string): EmbedLink | null {
+export function embedLinkOf(address: string): string | null {
   const url = webUrlOf(address);
 
   if (url === null) return null;
