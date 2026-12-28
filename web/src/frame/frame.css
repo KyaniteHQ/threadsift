@@ -114,6 +114,9 @@
   font-size: inherit;
   font-weight: inherit;
 }
+.mh-end .look-btn {
+  width: var(--target);
+}
 .mh-end .look-mark {
   font-family: inherit;
   font-size: 1em;
