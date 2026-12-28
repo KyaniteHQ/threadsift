@@ -1,3 +1,4 @@
+import { lostNames } from "./extension-lost-names.ts";
 import {
   FUNCTIONS,
   at,
@@ -44,7 +45,7 @@ function reachedFrom(entries: ReadonlyArray<Module>): ReadonlySet<Module> {
 function injectedIn(module: Module): ReadonlyArray<Found> {
   return callsOf(module, (name) => name === "executeScript").flatMap((call) =>
     listAt(call, "arguments")
-      .flatMap((injection) => listAt(injection, "properties"))
+      .flatMap((injection) => listAt(objectOf(module, injection) ?? injection, "properties"))
       .flatMap((property) => {
         const value = nameOf(at(property, "key")) === "func" ? at(property, "value") : null;
 
@@ -52,7 +53,7 @@ function injectedIn(module: Module): ReadonlyArray<Found> {
 
         return FUNCTIONS.has(value.type)
           ? [{ module, value }]
-          : (resolved(module, nameOf(value)) ?? []);
+          : (resolved(module, nameOf(value)) ?? { module, value });
       }),
   );
 }
@@ -281,6 +282,20 @@ const problems = new Set(
     nodesIn(value).flatMap((node) => problemsAt([value, module.program], module, node)),
   ),
 );
+
+for (const { module, value } of all.flatMap((each) => injectedIn(each))) {
+  if (!FUNCTIONS.has(value.type)) {
+    problems.add(
+      `${module.path}:${String(lineOf(module, value))}: this check cannot follow the function that is injected here. Write it, or its name, at executeScript.`,
+    );
+  }
+
+  for (const name of lostNames(module.program, value)) {
+    problems.add(
+      `${module.path}:${String(lineOf(module, name))}: ${nameOf(name)} belongs to the module, and executeScript sends only the text of the function, so this throws a ReferenceError in the tab. Write it inside the function, or pass it in args.`,
+    );
+  }
+}
 
 if (problems.size > 0) {
   process.stderr.write(`${[...problems].join("\n")}\n`);

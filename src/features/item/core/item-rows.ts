@@ -49,7 +49,7 @@ export function namedFilesMissing(db: Database, missing: ReadonlyArray<Readonly<
             contentType: null,
             size: null,
           })
-          .where(and(eq(media.role, "author-picture"), named(media.itemId, media.fileKey))),
+          .where(named(media.itemId, media.fileKey)),
       ];
 }
 

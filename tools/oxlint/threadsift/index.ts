@@ -9,6 +9,7 @@ import { boundedWaitsRule } from "./rules/bounded-waits.ts";
 import { browserStorageRule } from "./rules/browser-storage.ts";
 import { busyButtonRule } from "./rules/busy-button.ts";
 import { cacheHeadersRule } from "./rules/cache-headers.ts";
+import { canonicalNumberRule } from "./rules/canonical-number.ts";
 import { caughtErrorReadRule } from "./rules/caught-error-read.ts";
 import { checkedReadyRule } from "./rules/checked-ready.ts";
 import { clearedResultRule } from "./rules/cleared-result.ts";
@@ -41,6 +42,7 @@ import { layerImportsRule } from "./rules/layer-imports.ts";
 import { lazyEntryRule } from "./rules/lazy-entry.ts";
 import { leavingExpiresRule } from "./rules/leaving-expires.ts";
 import { listMarkupRule } from "./rules/list-markup.ts";
+import { listedFileDeletesRule } from "./rules/listed-file-deletes.ts";
 import { literalReplacementRule } from "./rules/literal-replacement.ts";
 import { liveRegionRule } from "./rules/live-region.ts";
 import { lockedWhileSendingRule } from "./rules/locked-while-sending.ts";
@@ -77,6 +79,7 @@ import { playwrightLocatorRule } from "./rules/playwright-locator.ts";
 import { playwrightMeasureRule } from "./rules/playwright-measure.ts";
 import { playwrightStepOrderRule } from "./rules/playwright-step-order.ts";
 import { pureUpdaterRule } from "./rules/pure-updater.ts";
+import { regexLettersRule } from "./rules/regex-letters.ts";
 import { retryAfterReaderRule } from "./rules/retry-after-reader.ts";
 import { roundedSqlCastRule } from "./rules/rounded-sql-cast.ts";
 import { safeListenersRule } from "./rules/safe-listeners.ts";
@@ -115,6 +118,7 @@ export default eslintCompatPlugin({
     "bounded-waits": boundedWaitsRule,
     "browser-storage": browserStorageRule,
     "busy-button": busyButtonRule,
+    "canonical-number": canonicalNumberRule,
     "cache-headers": cacheHeadersRule,
     "caught-error-read": caughtErrorReadRule,
     "checked-ready": checkedReadyRule,
@@ -148,6 +152,7 @@ export default eslintCompatPlugin({
     "lazy-entry": lazyEntryRule,
     "leaving-expires": leavingExpiresRule,
     "list-markup": listMarkupRule,
+    "listed-file-deletes": listedFileDeletesRule,
     "literal-replacement": literalReplacementRule,
     "live-region": liveRegionRule,
     "locked-while-sending": lockedWhileSendingRule,
@@ -184,6 +189,7 @@ export default eslintCompatPlugin({
     "playwright-measure": playwrightMeasureRule,
     "playwright-step-order": playwrightStepOrderRule,
     "pure-updater": pureUpdaterRule,
+    "regex-letters": regexLettersRule,
     "retry-after-reader": retryAfterReaderRule,
     "rounded-sql-cast": roundedSqlCastRule,
     "safe-listeners": safeListenersRule,

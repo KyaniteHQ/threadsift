@@ -170,6 +170,7 @@ export default defineConfig({
     ...PRESET_RULES,
     "threadsift/no-comments": "error",
     "threadsift/layer-imports": "error",
+    "threadsift/regex-letters": "error",
     "threadsift/no-overlapping-interval": "error",
     "threadsift/no-await-before-rethrow": [
       "error",
@@ -371,6 +372,10 @@ export default defineConfig({
       rules: { "eslint/no-await-in-loop": "off" },
     },
     {
+      files: ["src/**", "web/src/**", "extension/**", "tools/**", "smoke/**"],
+      rules: { "threadsift/canonical-number": "error" },
+    },
+    {
       files: ["tools/**"],
       rules: {
         "threadsift/tool-answer-text": "error",
@@ -402,6 +407,7 @@ export default defineConfig({
     {
       files: ["src/**"],
       rules: {
+        "threadsift/listed-file-deletes": "error",
         "threadsift/elapsed-clock": "error",
         "threadsift/no-module-state": "error",
         "threadsift/one-sided-age": "error",
@@ -426,6 +432,11 @@ export default defineConfig({
           { cannotThrow: CANNOT_THROW, finalizers: true, helpers: true },
         ],
       },
+    },
+    {
+      files: ["src/targets/**"],
+      excludeFiles: ["src/targets/node/index.ts"],
+      rules: { "node/no-process-env": "error" },
     },
     {
       files: [WORKER_ENTRY],

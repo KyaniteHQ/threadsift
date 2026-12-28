@@ -193,6 +193,41 @@ void browser.scripting.executeScript({ target, func: seen }).catch(fail);`,
       [/lib\/title\.ts:2: this runs in a tab/u, /pins\.ts:5: this runs in a tab/u],
     ));
 
+  it("finds a name of its module in a function that is injected, and a function it cannot follow", () =>
+    finds(
+      "extension-tab-code.ts",
+      {
+        ...EXTENSION,
+        [LIB]: `${LIBRARY}
+const LIMIT = 4;
+function seen(limit, { mark } = {}): Pin { const LIMIT = limit; return { LIMIT, mark: mark.LIMIT as Pin }; }
+void browser.scripting.executeScript({ target, func: seen, args: [LIMIT] }).catch(fail);`,
+      },
+      {
+        [LIB]: `${LIBRARY}
+import { z } from "zod";
+import { TEXT } from "./text.ts";
+const LIMIT = 4;
+function near() { return 1; }
+async function seen(most = LIMIT) {
+  z.string().parse(document.title);
+  return [near(), () => TEXT.title];
+}
+const injection = { target, func: seen };
+void browser.scripting.executeScript(injection).catch(fail);
+void browser.scripting.executeScript({ target, func: () => LIMIT }).catch(fail);
+function run(func) { void browser.scripting.executeScript({ target, func }).catch(fail); }`,
+      },
+      [
+        /pins\.ts:9: LIMIT belongs to the module/u,
+        /pins\.ts:10: z belongs to the module/u,
+        /pins\.ts:11: near belongs to the module/u,
+        /pins\.ts:11: TEXT belongs to the module/u,
+        /pins\.ts:15: LIMIT belongs to the module/u,
+        /pins\.ts:16: this check cannot follow/u,
+      ],
+    ));
+
   it("finds a stylesheet that shows what a page hid", async () => {
     const shared = "design/system/components.css";
     const pages = "extension/entrypoints/pages.css";

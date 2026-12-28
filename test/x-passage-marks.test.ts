@@ -76,8 +76,9 @@ const CASES: ReadonlyArray<Case> = [
       "[g]: https://example.com/guide",
       "Last words.",
     ],
-    marks: [{ exact: "the guide" }, { exact: "Last words" }],
+    marks: [{ exact: "Before it" }, { exact: "the guide" }, { exact: "Last words" }],
     left: [
+      ["Before it", 0],
       ["the guide", null],
       ["Last words", 0],
     ],
