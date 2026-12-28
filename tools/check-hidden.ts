@@ -13,6 +13,8 @@ const SCRIPT = /<script\b[^>]*?\ssrc="(?<path>[^"]+)"/gu;
 const LINKED = /<link\b[^>]*?\shref="(?<path>[^"]+\.css)"/gu;
 const CARRIES = new Set(["ExportAllDeclaration", "ExportNamedDeclaration", "ImportDeclaration"]);
 const HIDDEN = "[hidden]";
+const COMBINATORS = new Set([" ", ">", "+", "~"]);
+const NEGATION = "not(";
 
 const root = new URL("../", import.meta.url);
 
@@ -80,10 +82,49 @@ function loadedByPages(): Array<ReadonlySet<string>> {
   return pages.map((page) => sheetsOf(page));
 }
 
-function shows({ declarations }: Rule): boolean {
+function outsideBrackets(selector: string, splits: (char: string) => boolean): Array<string> {
+  const parts: Array<string> = [];
+  let part = "";
+  let depth = 0;
+
+  for (const char of selector) {
+    if (char === "(") depth += 1;
+    if (char === ")") depth -= 1;
+
+    if (depth === 0 && splits(char)) {
+      parts.push(part);
+      part = "";
+    } else {
+      part += char;
+    }
+  }
+
+  return [...parts, part];
+}
+
+function namesHidden(pseudo: string): boolean {
+  return (
+    pseudo.startsWith(NEGATION) &&
+    outsideBrackets(pseudo.slice(NEGATION.length, -1), (char) => char === ",").some(
+      (each) => each.trim() === HIDDEN,
+    )
+  );
+}
+
+function leavesHiddenOut(selector: string): boolean {
+  const subject = outsideBrackets(selector, (char) => COMBINATORS.has(char)).findLast(
+    (part) => part !== "",
+  );
+
+  return outsideBrackets(subject ?? "", (char) => char === ":").some((pseudo) =>
+    namesHidden(pseudo),
+  );
+}
+
+function shows({ selector, declarations }: Rule): boolean {
   const display = declarations.get("display");
 
-  return display !== undefined && display !== "none";
+  return display !== undefined && display !== "none" && !leavesHiddenOut(selector);
 }
 
 function hidesAll({ selector, within, declarations, important }: Rule): boolean {

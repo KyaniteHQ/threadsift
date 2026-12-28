@@ -205,7 +205,8 @@ export function draw() {}`,
       [shared]: "[hidden] { display: none !important; }\n.btn { display: inline-flex; }",
       "web/src/app.css":
         '@import "../../design/system/system.css";\n@media (width < 40rem) { .columns { display: grid; } }',
-      [pages]: ".form { display: grid; }",
+      [pages]:
+        ".form { display: grid; }\n.hint:not(.done, [hidden]):hover { display: block !important; }",
     };
 
     await Promise.all([
@@ -221,6 +222,15 @@ export function draw() {}`,
       finds("check-hidden.ts", sheets, { [pages]: "#form { display: flex !important; }" }, [
         /pages\.css: "#form" sets an important display/u,
       ]),
+      finds(
+        "check-hidden.ts",
+        sheets,
+        {
+          [pages]:
+            ".form:not([hidden]) > main, .row:is(:not([hidden]), .x) { display: flex !important; }",
+        },
+        [/"\.form:not\(\[hidden\]\) > main" sets/u, /"\.row\.x" sets/u],
+      ),
       finds(
         "check-hidden.ts",
         sheets,
