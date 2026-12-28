@@ -66,6 +66,8 @@ const keepsOwnLook = ({ looks, network }: Playing) => network.refused.has(looks.
 
 async function inspect(playing: Playing, { name }: Control): Promise<void> {
   const { add, isPhone, page, size } = playing;
+  await page.evaluate(dressAndSettle);
+
   const hasLayer = await page.evaluate(() => window.screenCheck.markLayer());
   const outside = async (where: string) => {
     const faults = await page.evaluate(() => window.screenCheck.layerFaults());

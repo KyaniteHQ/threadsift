@@ -481,6 +481,7 @@ async function styleFaults(visit: Visit, style: Look): Promise<Array<Finding>> {
 
     if (theme === looks.themes[0]) {
       await grow(visit);
+      await page.evaluate(dressAndSettle);
       add(name, await shapeFaults(visit));
       add(`${name}-forced`, await forcedFaults(visit));
     }
