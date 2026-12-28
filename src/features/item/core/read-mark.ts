@@ -29,7 +29,7 @@ export function markItem(
         db
           .update(items)
           .set(read ? MARKED_READ : MARKED_UNREAD)
-          .where(and(itemId, eq(items.readToEnd, !read))),
+          .where(and(itemId, read ? eq(items.readToEnd, false) : eq(items.readToEnd, true))),
         revisionRaised(db, eq(itemRevisions.itemId, id)),
         itemRead(db, { id }),
       ] as const,
