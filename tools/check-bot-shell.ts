@@ -10,6 +10,14 @@ const FUNCTION = /(?<![\w$-])(?<name>\w+)\(\)\s*[({]/gu;
 const COMMAND_AHEAD = "(?<=(?:^|[;&|({!`]|\\b(?:then|do|else|if|while|until))[ \\t]*)";
 const VARIABLE = /^\$\{?(?<name>\w+)\}?(?:\/|$)/u;
 const POSITIONAL = /^\d+$/u;
+const STATE = /(?<![\w.-])state\/(?<name>(?:[\w-]|\.(?=[\w$])|\$\{?\w+\}?|\*)+)/gu;
+const IN_STATE =
+  /(?<![\w$-])(?<variable>\w+)="?(?<value>[^"\s;]*(?<![\w.-])state(?:\/[^"\s;]*)?)"?(?=[\s;]|$)/gmu;
+const TEST_AHEAD = String.raw`(?<=(?:\[|\btest|&&|\|\||!)[ \t]+)-[defrswx][ \t]+`;
+const SENTENCE_END = /\n|(?<=[.!?;])[ \t]/u;
+const REMOVES = /\b(?:rm|mv|delete|remove)\b/iu;
+const GATES = /\b(?:missing|absent|present|exists?|create|touch|make)\b/iu;
+const ONCE_EVER: ReadonlySet<string> = new Set(["told-no-flock"]);
 
 interface ShellText {
   readonly path: string;
@@ -186,7 +194,125 @@ function directDownloads(source: ShellText): Array<string> {
   );
 }
 
-const problems = texts.flatMap((source) => directDownloads(source));
+interface Marker {
+  readonly name: string;
+  readonly at: string;
+}
+
+function followed(text: string): string {
+  return [...text.matchAll(IN_STATE)].reduce((spelled, { groups }) => {
+    const use = new RegExp(String.raw`\$\{?${groups?.["variable"] ?? ""}\b\}?`, "gu");
+
+    return spelled.replaceAll(use, () => groups?.["value"] ?? "");
+  }, text);
+}
+
+function statesIn(word: string): ReadonlyArray<string> {
+  return [...word.matchAll(STATE)].map(({ groups }) =>
+    (groups?.["name"] ?? "").replaceAll(/\$\{?\w+\}?/gu, "*"),
+  );
+}
+
+function argumentsOf(
+  text: string,
+  command: string,
+): ReadonlyArray<[number, ReadonlyArray<string>]> {
+  const calls = new RegExp(String.raw`${COMMAND_AHEAD}${command}(?=[ \t])`, "gmu");
+
+  return [...text.matchAll(calls)].map((call) => [
+    call.index,
+    wordsFrom(text, call.index + call[0].length),
+  ]);
+}
+
+function testedWords(text: string): ReadonlyArray<[number, string]> {
+  return [...text.matchAll(new RegExp(TEST_AHEAD, "gu"))].map((test) => [
+    test.index,
+    wordsFrom(text, test.index + test[0].length)[0] ?? "",
+  ]);
+}
+
+function testedByCall(text: string): ReadonlyArray<[number, string]> {
+  return testedWords(text).flatMap(([index, word]) => {
+    const name = functionAround(text, index);
+    const position = Number(VARIABLE.exec(word)?.groups?.["name"]);
+
+    return name === null || Number.isNaN(position)
+      ? []
+      : argumentsOf(text, name).map(([at, words]): [number, string] => [
+          at,
+          words[position - 1] ?? "",
+        ]);
+  });
+}
+
+function sentenceAt(text: string, index: number, length: number) {
+  return {
+    before: text.slice(0, index).split(SENTENCE_END).at(-1) ?? "",
+    after: text.slice(index + length).split(SENTENCE_END)[0] ?? "",
+  };
+}
+
+function markersIn(source: ShellText) {
+  const text = followed(source.joined);
+  const marker = (index: number) => (name: string) => ({
+    name,
+    at: placeOf({ ...source, text }, index),
+  });
+  const gates = [...testedWords(text), ...testedByCall(text)].flatMap(([index, word]) =>
+    statesIn(word).map(marker(index)),
+  );
+  const removed = [
+    ...argumentsOf(text, "rm").flatMap(([, words]) => words),
+    ...argumentsOf(text, "mv").flatMap(([, words]) => words.slice(0, -1)),
+  ].flatMap((word) => statesIn(word));
+
+  if (!source.path.endsWith(".md")) return { gates, removed };
+
+  for (const found of text.matchAll(STATE)) {
+    const { before, after } = sentenceAt(text, found.index, found[0].length);
+
+    if (REMOVES.test(before)) removed.push(...statesIn(found[0]));
+    else if (GATES.test(`${before} ${after}`.replaceAll(STATE, ""))) {
+      gates.push(...statesIn(found[0]).map(marker(found.index)));
+    }
+  }
+
+  return { gates, removed };
+}
+
+function covers(removal: string, name: string): boolean {
+  const literal = removal
+    .split("*")
+    .map((part) => part.replaceAll(/[$()+.?[\\\]^{|}]/gu, String.raw`\$&`));
+  const stem = name.split("*")[0] ?? "";
+
+  return (
+    removal === name ||
+    (!removal.startsWith("*") &&
+      (new RegExp(`^${literal.join(".*")}$`, "u").test(name) ||
+        (name.includes("*") && removal.startsWith(stem))))
+  );
+}
+
+function latchedMarkers(sources: ReadonlyArray<ShellText>): Array<string> {
+  const found = sources.map((source) => markersIn(source));
+  const removed = found.flatMap((each) => each.removed);
+  const latched: ReadonlyArray<Marker> = found
+    .flatMap((each) => each.gates)
+    .filter(({ name }) => !ONCE_EVER.has(name) && !removed.some((each) => covers(each, name)));
+
+  return [
+    ...new Set(
+      latched.map(
+        ({ name, at }) =>
+          `${at}: state/${name} decides what happens next and nothing removes it, so what it silences stays silent for good. Remove it where its reason ends, or name it in ONCE_EVER when it is meant to stay.`,
+      ),
+    ),
+  ];
+}
+
+const problems = [...texts.flatMap((source) => directDownloads(source)), ...latchedMarkers(texts)];
 
 if (problems.length > 0) {
   process.stderr.write(`${problems.join("\n")}\n`);

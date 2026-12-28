@@ -286,6 +286,37 @@ Finds the pins.
       ],
     ));
 
+  it("finds a marker that silences the bot and that nothing removes", () =>
+    finds(
+      "check-bot-shell.ts",
+      {
+        ...BOT,
+        "bot/scripts/marks.sh": `: > "$HERE/state/told-$kind-$tag"
+[[ -e "$HERE/state/told-$kind-$tag" ]] || say
+rm -f -- "$HERE"/state/told-older-*
+seen="$HERE/state/seen"
+[[ -f "$seen" ]] || say
+rm -f -- "$seen"`,
+        "bot/marks.md":
+          "If `~/threadsift/state/alerted-x` is missing, create it and wake the owner once. When it works, run `rm -f ~/threadsift/state/alerted-x` so a later loss alerts again.",
+      },
+      {
+        "bot/scripts/marks.sh": `flag="$HERE/state/quiet"
+[[ -f "$flag" ]] && exit 0
+noted() { [[ -e "$1" ]]; }
+noted "$HERE/state/helped" || say
+kept "$HERE/state/moved" yes
+if test -s "$HERE/state/moved"; then mv -- "$HERE/tmp/one" "$HERE/state/moved"; fi`,
+        "bot/marks.md": "When `state/alerted-$kind` exists, stay quiet.",
+      },
+      [
+        /marks\.sh:2: state\/quiet decides/u,
+        /marks\.sh:4: state\/helped decides/u,
+        /marks\.sh:6: state\/moved decides/u,
+        /marks\.md:1: state\/alerted-\* decides/u,
+      ],
+    ));
+
   it("finds a download that lands, unpacks or runs before its check", () =>
     finds(
       "check-bot-shell.ts",
