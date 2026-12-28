@@ -4,7 +4,7 @@ import { boxFaults } from "./boxes.ts";
 import { controlFaults } from "./controls.ts";
 import { ringFaults } from "./focus.ts";
 import { lostStates, rememberStates } from "./forced.ts";
-import { inkFaults } from "./ink.ts";
+import { canvasFaults, inkFaults } from "./ink.ts";
 import { calm, showLook, still } from "./look.ts";
 import { markFaults } from "./marks.ts";
 import {
@@ -29,6 +29,7 @@ const screenCheck = {
   aimAt,
   boxFaults,
   calm,
+  canvasFaults,
   chooseOption,
   controlFaults,
   controls,

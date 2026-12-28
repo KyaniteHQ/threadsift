@@ -53,6 +53,7 @@ interface Aimed {
   readonly hasOtherParts: () => boolean;
   readonly controls: ReadonlySet<Element>;
   readonly places: ReadonlyArray<readonly [Element, Place]>;
+  readonly own: readonly [Element, Place];
   readonly address: string;
   readonly look: string;
   readonly scrolled: number;
@@ -195,6 +196,7 @@ export function aimAt(key: string, reach: Reach): Spot | null {
       ...(element instanceof HTMLSelectElement || element.ariaExpanded !== null ? [] : [target]),
       ...beside.map((other) => holderOf(other)),
     ].map((each) => [each, placeNow(each)]),
+    own: [target, placeNow(target)],
     address: location.href,
     look: lookNow(),
     scrolled: scrolledBy(element.parentElement),
@@ -245,11 +247,8 @@ export function moved(): Array<string> {
   const allowed =
     EDGE + (pressed instanceof HTMLButtonElement ? furtherLines(texts) + replacedLines(texts) : 0);
 
-  const target = holderOf(pressed);
-  const watched =
-    aimed.look === lookNow()
-      ? places
-      : places.filter(([element]) => element === target && floatingParent(element) !== null);
+  const floats = floatingParent(aimed.own[0]) !== null;
+  const watched = aimed.look === lookNow() ? places : floats ? [aimed.own] : [];
 
   return watched.flatMap(([element, was]) => {
     if (!element.isConnected || !isDrawn(element)) return [];

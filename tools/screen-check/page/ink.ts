@@ -1,5 +1,5 @@
 import { colorOf, contrast, groundAt, over } from "./color.ts";
-import { drawn, hasText, isOff, parentsOf, placeOf, px } from "./elements.ts";
+import { app, drawn, hasText, isOff, parentsOf, placeOf, px } from "./elements.ts";
 import type { Fault } from "./elements.ts";
 
 const TEXT_FLOOR = 4.5;
@@ -10,6 +10,28 @@ const BOLD = 700;
 
 const opacityOf = (element: Element) =>
   parentsOf(element).reduce((all, each) => all * Number(getComputedStyle(each).opacity), 1);
+
+const paintOf = (element: Element) => colorOf(getComputedStyle(element).backgroundColor);
+
+export function canvasFaults(): Array<Fault> {
+  const { height, width } = app().getBoundingClientRect();
+  const own = paintOf(app());
+  const behind = [document.documentElement, document.body]
+    .map((element) => paintOf(element))
+    .find(([, , , alpha]) => alpha > 0);
+
+  return width < window.innerWidth ||
+    height < window.innerHeight ||
+    own[3] < 1 ||
+    own.join() === (behind ?? [255, 255, 255, 1]).join()
+    ? []
+    : [
+        {
+          rule: "canvas",
+          what: `${placeOf(app())} is painted ${own.join(" ")} and the page behind it ${behind?.join(" ") ?? "nothing"}, which shows when the reader pulls past its end`,
+        },
+      ];
+}
 
 export function inkFaults(): Array<Fault> {
   const range = document.createRange();

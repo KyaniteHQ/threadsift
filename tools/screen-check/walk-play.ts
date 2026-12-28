@@ -196,17 +196,26 @@ async function pressFully(playing: Playing, control: Control, address: string): 
 
   if (!control.submits) return;
 
-  await sequence([500, 429] as const, async (refusal) => {
-    playing.network.refusal = refusal;
-
+  const pressFilled = async () => {
     if (!(await bringBack(playing, control))) return;
 
     await playing.page.evaluate((key) => window.screenCheck.fillForm(key), control.key);
     await settle(playing);
     await press(playing, control);
     await reset(playing, address);
+  };
+
+  await sequence([500, 429] as const, async (refusal) => {
+    playing.network.refusal = refusal;
+    await pressFilled();
   });
   playing.network.refusal = 500;
+
+  if (!playing.network.hasRefusedKey || playing.network.givesKeys) return;
+
+  playing.network.givesKeys = true;
+  await pressFilled();
+  playing.network.givesKeys = false;
 }
 
 async function typeInto(playing: Playing, control: Control): Promise<void> {
@@ -221,6 +230,7 @@ async function typeInto(playing: Playing, control: Control): Promise<void> {
   await page.mouse.click(spot.x, spot.y);
   await settle(playing);
   await aim(playing, control, "form");
+  await page.keyboard.press("ControlOrMeta+A");
 
   const all = new Map<string, string>();
 

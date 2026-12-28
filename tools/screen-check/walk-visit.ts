@@ -1,6 +1,8 @@
 import type { Page, Request, Route } from "@playwright/test";
 import type { z } from "zod";
 
+import { OWNER_KEY_BYTES, OWNER_KEY_PREFIX } from "../../src/core/contract/access-contract.ts";
+import { OwnerKeyResponseSchema } from "../../src/core/contract/access-wire.ts";
 import type {
   ProposalPage,
   ProposalStateSchema,
@@ -50,6 +52,12 @@ export const FLOORS = { target: 44, text: 12, nearEdge: 5 } as const;
 
 const PROPOSALS = "/api/proposals";
 const STILL_OPEN = { state: "open" } as const satisfies z.infer<typeof ProposalStateSchema>;
+const GIVES_KEY = /\/api\/owner-key(?:\/reset)?$/u;
+const NEW_KEY = OwnerKeyResponseSchema.parse({
+  ownerKey: OWNER_KEY_PREFIX.concat(
+    "aB3_".repeat(OWNER_KEY_BYTES).slice(0, Math.ceil((OWNER_KEY_BYTES * 8) / 6)),
+  ),
+});
 const GIVES_TOKEN = /\/(?:[a-z-]+-token|tokens)$/u;
 const MAIN = "/__screen-check/page/main.ts";
 const TALLEST = 6000;
@@ -61,6 +69,8 @@ const byRule = (rule: string, all: ReadonlyArray<string>) => all.map((what) => (
 
 export class Network {
   refusal: 429 | 500 = 500;
+  givesKeys = false;
+  #hasRefusedKey = false;
   #refusing = Promise.resolve();
   readonly #isSignedIn: boolean;
   readonly #failedReads = new Set<string>();
@@ -74,6 +84,10 @@ export class Network {
   constructor(isSignedIn: boolean, proposals?: ProposalPage) {
     this.#isSignedIn = isSignedIn;
     this.#proposals = proposals;
+  }
+
+  get hasRefusedKey(): boolean {
+    return this.#hasRefusedKey;
   }
 
   get failedReads(): Array<string> {
@@ -111,6 +125,17 @@ export class Network {
 
     if (route.request().method() !== "GET" && !GIVES_TOKEN.test(pathname)) {
       await this.#refusing;
+
+      if (GIVES_KEY.test(pathname)) {
+        this.#hasRefusedKey = true;
+
+        if (this.givesKeys) {
+          await route.fulfill({ json: NEW_KEY });
+
+          return;
+        }
+      }
+
       await route.fulfill({
         status: this.refusal,
         headers: { "retry-after": "840" },
@@ -400,6 +425,7 @@ async function styleFaults(visit: Visit, style: Look): Promise<Array<Finding>> {
     add(
       `${name}-${theme}`,
       await page.evaluate(() => [
+        ...window.screenCheck.canvasFaults(),
         ...window.screenCheck.inkFaults(),
         ...window.screenCheck.markFaults(),
       ]),

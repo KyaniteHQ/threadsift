@@ -1,8 +1,13 @@
 export type Look = Readonly<Record<string, string>>;
 
+const FROZEN_MS = 1000;
+
 const frame = () =>
   new Promise<void>((done) => {
+    const timer = setTimeout(done, FROZEN_MS);
+
     requestAnimationFrame(() => {
+      clearTimeout(timer);
       done();
     });
   });
