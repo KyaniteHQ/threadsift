@@ -649,6 +649,13 @@ describe("the command rules", () => {
       "devenv.nix",
       '    "web:build" = {\n      exec = "pnpm run build:web";\n      status = "test -d dist/web";\n    };',
     ],
+    [/builds only when/u, "tools/a.sh", "test -d dist ||\n  pnpm run build:web"],
+    [/builds only when/u, "tools/a.sh", "[ ! -d dist ] && # first run\n\n  vite build"],
+    [
+      /builds only when/u,
+      "tools/a.sh",
+      'if [ -d dist ]; then echo "pnpm run build:web"; else pnpm run build:web; fi',
+    ],
   ])("refuses %s in another form", (message, path, bad) => {
     const found = commandProblems([{ path, text: bad }]);
 
@@ -696,6 +703,12 @@ describe("the command rules allow", () => {
       "jobs:\n  two:\n    steps:\n      - run: cf build\n      - run: cf d1 migrations apply live",
     ],
     ["an answer kept as data", "tools/a.sh", "curl -fsS https://x.example/health > health.json"],
+    ["a hint that names the build", "tools/a.sh", '[ -d dist ] || echo "run pnpm run build first"'],
+    [
+      "a function that only names the build",
+      "tools/a.sh",
+      'hint() {\n  echo "run vite build"\n}\n[ -d dist ] || hint',
+    ],
     ["a build that a setting turns off", "tools/a.sh", '[ -n "${SKIP_WEB:-}" ] || vite build'],
     [
       "a build for the mode asked for",

@@ -518,8 +518,26 @@ tester.run("tool-deadlines on a retry of a request", toolDeadlinesRule, {
     retried(
       "async function call() { const r = await send(url); if (r.ok) return r; throw bad(r); }",
     ),
+    retried(
+      "while (Date.now() < end) { try { const r = await send(url); if (r.ok) return r; } catch (error) { if (!(error instanceof TypeError)) throw error; } await pause(500); }",
+    ),
+    retried(
+      "async function call() { if (Date.now() > end) throw late; try { const r = await send(url); if (r.ok) return r; } catch { return call(); } await pause(500); return call(); }",
+    ),
   ],
   invalid: [
+    unanswered(
+      "while (Date.now() < end) { try { const r = await send(url); if (r.ok) return r; } catch (error) { console.warn(error); throw error; } await pause(500); }",
+    ),
+    unanswered(
+      "while (Date.now() < end) { try { const r = await send(url); if (r.ok) return r; } catch { return undefined; } await pause(500); }",
+    ),
+    unanswered(
+      "while (Date.now() < end) { try { const r = await send(url); if (r.ok) return r; } catch { break; } await pause(500); }",
+    ),
+    unanswered(
+      "while (Date.now() < end) { const r = await send(url).catch((error) => { throw error; }); if (r.ok) return r; await pause(500); }",
+    ),
     unanswered(
       "const rest = () => pause(500); while (Date.now() < end) { const r = await send(url); if (r.ok) return r; await rest(); }",
     ),
@@ -568,6 +586,7 @@ tester.run("tool-results on a build that an earlier result skips", toolResultsRu
       'if (!existsSync("dist/web")) execFileSync("pnpm", ["run", "build:web"], { timeout: 1000 });',
     ),
     stale('if (!existsSync("dist")) { build(); }'),
+    stale('if (!existsSync("dist")) build(); else console.log("pnpm run build:web");'),
     stale('const has = () => existsSync("dist/index.html"); has() || build();'),
     stale('function serve() { if (existsSync("dist")) return; build(); } serve();'),
     stale('if (readdirSync("dist").length === 0) build();'),

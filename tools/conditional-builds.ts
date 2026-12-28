@@ -16,6 +16,9 @@ const OPENS_GROUP = /^(?<test>.*?)(?<operator>\|\||&&)\s*[{(](?![({])(?<rest>.*)
 const BEFORE_BUILD = /(?<operator>\|\||&&)\s*(?:\(\s*)?(?:(?:exec|command|env)\s+|\w+=\S*\s+)*$/u;
 const LEAVES = /(?<![\w-])(?:exit|return)(?:\s+0)?\s*["'}]?\s*$/u;
 const LEAVES_AFTER = /(?<operator>\|\||&&)\s*\{?\s*(?:exit|return)(?:\s+0)?\s*["'}]?\s*$/u;
+const PRINTED =
+  /(?:^\s*["']?|&&|\|\||\||\{|\b(?:then|do|else)\b|\brun:|=\s*["']{1,2}|":\s*")\s*(?:echo|printf|log|say|die|fail|warn|note|grep|sed)(?![\w-])(?:\s+-\w+)*\s+(?:"(?:(?!\$\()[^"`])*|'[^']*|[^&|;"'`$]*)$/u;
+const CONTINUED = /(\|\||&&|(?<!:[ \t]*)\|)(?:[ \t]*\n)+/gu;
 const STATUS = /\bstatus\s*=\s*(?:''|")(?<test>[^\n]*)/u;
 
 type Result = "missing" | "present" | null;
@@ -88,8 +91,14 @@ function noteLeaving(run: Run, statement: string): void {
   if (frame.result !== null && frame.branch === skipping) frame.leaves = true;
 }
 
+function ranBuilds(statement: string, build: RegExp): ReadonlyArray<number> {
+  return Array.from(statement.matchAll(build), ({ index }) => index).filter(
+    (index) => !PRINTED.test(statement.slice(0, index)),
+  );
+}
+
 function noteBuilds(run: Run, statement: string, at: number, build: RegExp): void {
-  for (const { index } of statement.matchAll(build)) {
+  for (const index of ranBuilds(statement, build)) {
     const before = BEFORE_BUILD.exec(statement.slice(0, index));
     const result = before === null ? null : resultOf(statement.slice(0, before.index));
     const frame = run.frames.at(-1);
@@ -152,7 +161,11 @@ function buildsOf(text: string): RegExp {
       /^\s*(?:function )?(?<name>[\w-]+)\s*\(\)\s*\{(?<body>[^\n]*\}|[\s\S]*?\n\s*\})/gmu,
     ),
   )
-    .filter(({ groups }) => new RegExp(BUILD, "u").test(groups?.["body"] ?? ""))
+    .filter(({ groups }) =>
+      (groups?.["body"] ?? "")
+        .split(/[\n;]/u)
+        .some((line) => ranBuilds(line, new RegExp(BUILD, "gu")).length > 0),
+    )
     .map(({ groups }) => String.raw`(?<![\w-])${groups?.["name"] ?? ""}(?![\w-]|\s*\()`);
 
   return new RegExp([BUILD, ...functions].join("|"), "gu");
@@ -170,7 +183,10 @@ export function conditionalBuilds(
   text: string,
   starts: ReadonlyArray<number>,
 ): ReadonlyArray<number> {
-  const shown = text.replaceAll(/^[ \t]*(?:#|-? ?if:)[^\n]*/gmu, (line) => " ".repeat(line.length));
+  const shown = text
+    .replaceAll(/^[ \t]*(?:#|-? ?if:)[^\n]*/gmu, (line) => " ".repeat(line.length))
+    .replaceAll(/(?<=(?:\|\||&&|\|)[ \t]*)#[^\n]*/gu, (comment) => " ".repeat(comment.length))
+    .replaceAll(CONTINUED, (found, operator: string) => operator.padEnd(found.length));
   const build = buildsOf(shown);
 
   return starts.flatMap((start, order) => {

@@ -18,7 +18,7 @@ import {
   unguarded,
 } from "../shared/failing-calls.ts";
 import type { Calls } from "../shared/failing-calls.ts";
-import { calledMethod, propertyOf } from "../shared/tree.ts";
+import { calledMethod, keyOf, propertyOf } from "../shared/tree.ts";
 
 const OptionsSchema = z.object({
   cannotThrow: z.record(z.string(), z.array(z.string())).default({}),
@@ -111,17 +111,27 @@ function worksOnFiles(context: Context, expression: ESTree.Node): boolean {
   return expression.type === "CallExpression" && doesFileWork(context, expression);
 }
 
+function rethrownValue(thrown: ESTree.Expression): ESTree.Expression {
+  if (thrown.type !== "NewExpression" && thrown.type !== "CallExpression") return thrown;
+
+  const cause = thrown.arguments
+    .flatMap((each) => (each.type === "ObjectExpression" ? each.properties : []))
+    .find((each) => keyOf(each) === "cause");
+
+  return cause?.type === "Property" ? cause.value : thrown;
+}
+
 function rethrownAt(handler: ESTree.ArrowFunctionExpression | ESTree.Function): number {
   const [first] = handler.params;
   const body = handler.body?.type === "BlockStatement" ? handler.body.body : [];
 
-  return body.findIndex(
-    (statement) =>
-      first?.type === "Identifier" &&
-      statement.type === "ThrowStatement" &&
-      statement.argument.type === "Identifier" &&
-      statement.argument.name === first.name,
-  );
+  return body.findIndex((statement) => {
+    if (first?.type !== "Identifier" || statement.type !== "ThrowStatement") return false;
+
+    const thrown = rethrownValue(statement.argument);
+
+    return thrown.type === "Identifier" && thrown.name === first.name;
+  });
 }
 
 function noteRejection(context: Context, found: Found, node: ESTree.Node): void {
@@ -138,9 +148,11 @@ function noteRejection(context: Context, found: Found, node: ESTree.Node): void 
 
   for (const statement of handler.body.body.slice(0, Math.max(0, rethrownAt(handler)))) {
     const awaits = unguarded(statement, (inner) => inner.type === "AwaitExpression");
-    const fails =
-      statement.type === "ExpressionStatement" &&
-      statementFails(callsOf(context, found), statement.expression);
+    const fails = unguarded(statement, (inner) =>
+      inner.type === "ExpressionStatement"
+        ? statementFails(callsOf(context, found), inner.expression)
+        : inner.type === "CallExpression" && doesFileWork(context, inner),
+    );
 
     if (awaits || fails) {
       report(context, found, statement, awaits ? "awaitBeforeRethrow" : "callBeforeRethrow");
@@ -243,7 +255,7 @@ export const noAwaitBeforeRethrowRule = defineRule({
         if (declaration.kind === "await using") noteAwait(context, found, declaration);
       },
       ThrowStatement(thrown) {
-        const clause = caughtBy(context, thrown.argument);
+        const clause = caughtBy(context, rethrownValue(thrown.argument));
 
         if (clause !== null) {
           found.throws.set(clause, [...(found.throws.get(clause) ?? []), thrown]);

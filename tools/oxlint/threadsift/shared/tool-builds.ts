@@ -26,6 +26,7 @@ const LOOKS: ReadonlySet<string | null> = new Set([
 const IMAGE_LOOKUP = /\bimage (?:exists|inspect)\b|\bmanifest inspect\b/u;
 const BUILD =
   /(?:^|[\s/])(?:vite(?:\.js)? build|cf build|(?:docker|podman)(?: buildx)? build|(?:pnpm|npm|yarn)(?: -\S+(?: [^\s-]\S*)?)*(?: run)? build(?::[\w-]+)?)(?=\s|$)|\bbuild\w*\.sh\b/u;
+const PRINTS = /^(?:console\.\w+|process\.std(?:err|out)\.write)$/u;
 const STARTS_CHILD = /\b(?:execFileSync|execSync|spawnSync|execFile|spawn)\(/u;
 const NAMES_BUILD = /["' ]build(?::[\w-]+)?["'`]/u;
 const EMPTY: ReadonlySet<unknown> = new Set([0, false, null, undefined]);
@@ -52,8 +53,29 @@ function commandOf(context: Context, call: Call): string {
   return [callee, ...call.arguments.flatMap((each) => wordsOf(context, each))].join(" ");
 }
 
+function runsCommand(context: Context, call: Call, depth = MAX_DEPTH): boolean {
+  if (childCall(context, call) !== null) return true;
+  if (PRINTS.test(context.sourceCode.getText(call.callee))) return false;
+
+  const body = bodyOf(context, call.callee);
+
+  if (body !== null) {
+    return (
+      depth > 0 &&
+      someWithin(
+        body,
+        (inner) => inner.type === "CallExpression" && runsCommand(context, inner, depth - 1),
+      )
+    );
+  }
+
+  const text = importedText(context, call.callee);
+
+  return text === "" || STARTS_CHILD.test(text);
+}
+
 function builds(context: Context, call: Call, depth = MAX_DEPTH): boolean {
-  if (BUILD.test(commandOf(context, call))) return true;
+  if (BUILD.test(commandOf(context, call)) && runsCommand(context, call)) return true;
 
   const body = bodyOf(context, call.callee);
 

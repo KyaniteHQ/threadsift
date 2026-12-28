@@ -12,6 +12,8 @@ const PRESENCE: ReadonlySet<string> = new Set(["attached", "detached", "hidden"]
 const PRESENCE_MATCHERS: ReadonlySet<string> = new Set(["toBeAttached", "toBeHidden"]);
 const VISIBLE_MEMBER = /:visible\b/u;
 const VISIBLE_ALL = />>\s*visible=true\s*$/u;
+const COMBINATORS: ReadonlySet<string> = new Set([" ", ">", "+", "~", "\n", "\t"]);
+const ALTERNATIVES = /^:(?:is|where)\((.*)\)$/su;
 const GROUPED = /:(?:is|where)\([^()]*,[^()]*\)/u;
 
 function memberOf(context: Context, node: ESTree.MemberExpression): Node | null {
@@ -87,6 +89,42 @@ function membersOf(selector: string): ReadonlyArray<string> {
   return members;
 }
 
+function selectedOf(member: string): string {
+  let selected = "";
+  let apart = false;
+  let open = 0;
+  let quote = "";
+
+  for (const character of member.trim()) {
+    const combines = quote === "" && open === 0 && COMBINATORS.has(character);
+
+    if (quote !== "") quote = character === quote ? "" : quote;
+    else if (character === '"' || character === "'") quote = character;
+    else if (character === "(" || character === "[") open += 1;
+    else if (character === ")" || character === "]") open -= 1;
+
+    if (!combines) selected = apart ? character : `${selected}${character}`;
+
+    apart = combines;
+  }
+
+  return selected;
+}
+
+function isShown(member: string): boolean {
+  let selected = selectedOf(member);
+  const [, alternatives] = ALTERNATIVES.exec(selected) ?? [];
+
+  if (alternatives !== undefined) return membersOf(alternatives).every((each) => isShown(each));
+
+  for (let before = ""; before !== selected;) {
+    before = selected;
+    selected = selected.replaceAll(/\([^()]*\)/gu, "");
+  }
+
+  return VISIBLE_MEMBER.test(selected);
+}
+
 function takesAnyOf(context: Context, selector: Node | undefined): boolean {
   const text = selector === undefined ? null : selectorText(context, selector);
 
@@ -94,10 +132,7 @@ function takesAnyOf(context: Context, selector: Node | undefined): boolean {
 
   const members = membersOf(text);
 
-  return (
-    (members.length > 1 || GROUPED.test(text)) &&
-    !members.every((member) => VISIBLE_MEMBER.test(member))
-  );
+  return (members.length > 1 || GROUPED.test(text)) && !members.every((member) => isShown(member));
 }
 
 function property(context: Context, node: Node | undefined, key: string): string | null {
@@ -151,7 +186,11 @@ function matchesHidden(context: Context, node: Node | null, depth = MAX_DEPTH): 
   if (method === "locator" && first !== undefined) {
     const text = selectorText(context, first);
 
-    return text !== null && !VISIBLE_MEMBER.test(text) && !VISIBLE_ALL.test(text);
+    return (
+      text !== null &&
+      !VISIBLE_ALL.test(text) &&
+      !membersOf(text).every((member) => isShown(member))
+    );
   }
 
   return matchesHidden(context, receiverOf(bare), depth - 1);

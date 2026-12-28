@@ -24,6 +24,10 @@ checkRule("caught-error-read", caughtErrorReadRule, {
     "async function read(signal) { try { return await file.get(); } catch (error) { if (signal.aborted) return 'timeout'; throw error; } }",
     "void sent.catch(() => {}); sent.catch(() => {});",
     "const forget = (error) => { report(error); }; save(row).catch(forget);",
+    "const text = new TextDecoder(); function named(bytes) { try { return text.decode(bytes); } catch { return null; } }",
+    "async function all() { const settled = await Promise.allSettled(work); return settled.map((result) => result.status === 'fulfilled' ? result.value : errorClassOf(result.reason)); }",
+    "async function all() { const settled = await Promise.allSettled(work); for (const { status, reason } of settled) { if (status === 'rejected') note(reason); } }",
+    "async function all() { await Promise.allSettled(work); }",
   ],
   invalid: {
     blind: [
@@ -38,6 +42,10 @@ checkRule("caught-error-read", caughtErrorReadRule, {
       "async function read() { try { await save(); } catch (error) { return result.error; } }",
       "save(row).catch((error) => ({ error: 'unsaved' }));",
       "void save(row).catch(() => {});",
+      "function read() { try { return file.decode(); } catch { return null; } }",
+    ],
+    dropped: [
+      "async function all() { const settled = await Promise.allSettled(work); return settled.map((result) => result.status === 'fulfilled' ? result.value : 'failed'); }",
     ],
   },
 });
@@ -340,6 +348,9 @@ tester.run("no-await-before-rethrow with a cleanup of this repository", noAwaitB
     "try { run(); } finally { clearTimeout(timer); controller.abort(); }",
     "function drop(at) { try { rmSync(at); } catch (cause) { console.error(cause); } } try { run(); } finally { drop(path); }",
     "run().finally(() => clearTimeout(timer));",
+    "import { removeFolder } from '../../../tools/remove-folder.ts'; try { run(); } finally { removeFolder(path); }",
+    "run().catch((error) => { if (path) { try { rmSync(path); } catch (cause) { console.error(cause); } } throw error; });",
+    "try { run(); } catch (error) { clearTimeout(timer); throw new Error('unrun', { cause: error }); }",
   ].map((code) => ({ code: FS + code, filename, options: [HELPERS] })),
   invalid: [
     [
@@ -360,6 +371,27 @@ tester.run("no-await-before-rethrow with a cleanup of this repository", noAwaitB
     ],
     ["callBeforeRethrow", "run().catch((error) => { rmSync(path); throw error; });"],
     ["callInFinally", "try { run(); } finally { rmSync(path); }"],
+    [
+      "callInFinally",
+      "import { buildApp } from '../../../tools/sample-instance/scratch.ts'; try { run(); } finally { buildApp(root); }",
+    ],
+    [
+      "callInFinally",
+      "import { buildApp as rebuild } from '../../../tools/sample-instance/scratch.ts'; run().finally(() => rebuild(root));",
+    ],
+    ["callBeforeRethrow", "run().catch((error) => { if (path) rmSync(path); throw error; });"],
+    [
+      "callBeforeRethrow",
+      "run().catch((error) => { for (const at of paths) { rmSync(at); } throw error; });",
+    ],
+    [
+      "callBeforeRethrow",
+      "try { run(); } catch (error) { rmSync(path); throw new Error('unrun', { cause: error }); }",
+    ],
+    [
+      "callBeforeRethrow",
+      "run().catch((error) => { rmSync(path); throw new Error('unrun', { cause: error }); });",
+    ],
     [
       "callInFinally",
       "const drop = () => { paths.forEach((at) => rmSync(at)); }; try { run(); } finally { drop(); }",

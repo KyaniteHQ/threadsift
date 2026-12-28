@@ -7,6 +7,7 @@ type Node = ESTree.Node;
 type Call = ESTree.CallExpression;
 
 const MAX_DEPTH = 3;
+const CHAINS: ReadonlySet<string | null> = new Set(["catch", "finally", "then"]);
 const VERDICTS: ReadonlySet<string | null> = new Set(["ok", "status"]);
 const ONWARD: ReadonlySet<string> = new Set([
   "BreakStatement",
@@ -21,24 +22,89 @@ interface Answers {
   readonly judged: ReadonlySet<string>;
 }
 
-function handlesRejection(chained: Call): boolean {
-  const method = calledMethod(chained);
-
-  return method === "catch" || (method === "then" && chained.arguments.length > 1);
+interface Loop {
+  readonly context: Context;
+  readonly scope: Node;
+  readonly retries: boolean;
 }
 
-function isHandled(call: Call, scope: Node): boolean {
+function leaves(loop: Loop, statement: Node, inside: boolean): boolean {
+  const { context, scope } = loop;
+
+  if (statement.type === "ThrowStatement") return true;
+  if (statement.type === "ExpressionStatement") {
+    const { expression } = statement;
+
+    return expression.type === "CallExpression" && propertyOf(expression.callee) === "exit";
+  }
+  if (statement.type === "BreakStatement") return inside;
+  if (statement.type === "ReturnStatement") {
+    return (
+      inside &&
+      !(
+        statement.argument !== null &&
+        someWithin(
+          statement.argument,
+          (inner) => inner.type === "CallExpression" && bodyOf(context, inner.callee) === scope,
+        )
+      )
+    );
+  }
+  if (statement.type === "IfStatement") {
+    return (
+      statement.alternate !== null &&
+      leaves(loop, statement.consequent, inside) &&
+      leaves(loop, statement.alternate, inside)
+    );
+  }
+  if (statement.type !== "BlockStatement") return false;
+
+  for (const each of statement.body) {
+    if (leaves(loop, each, inside)) return true;
+    if (someWithin(each, (inner) => ONWARD.has(inner.type))) return false;
+  }
+
+  return false;
+}
+
+function triesAgain(loop: Loop, handler: Node, inside: boolean): boolean {
+  return !leaves(loop, handler, inside);
+}
+
+function handlesRejection(loop: Loop, chained: Call): boolean {
+  const method = calledMethod(chained);
+  const [first, second] = chained.arguments;
+  const handler = method === "catch" ? first : method === "then" ? second : undefined;
+
+  if (handler === undefined) return false;
+
+  const body = bodyOf(loop.context, handler);
+
+  if (body === null || !("body" in body) || body.body === null) return true;
+
+  const block = body.body;
+
+  return Array.isArray(block) || typeof block !== "object" || !("type" in block)
+    ? true
+    : triesAgain(loop, block, false);
+}
+
+function isHandled(loop: Loop, call: Call): boolean {
   let awaited = false;
   let node: Node = call;
+  let nested = false;
 
-  while (node.parent !== null && !isSame(node, scope)) {
+  while (node.parent !== null && !isSame(node, loop.scope)) {
     const parent: Node = node.parent;
     const guards = parent.type === "TryStatement" && parent.handler !== null;
     const isCalled = parent.type === "CallExpression" && parent.callee === node;
 
+    if (FUNCTIONS.has(parent.type) && !isSame(parent, loop.scope)) nested = true;
     if (parent.type === "AwaitExpression") awaited = true;
-    if (guards && awaited && parent.block === node) return true;
-    if (isCalled && !awaited && handlesRejection(parent)) return true;
+    const caught = guards && awaited && parent.block === node ? parent.handler : null;
+
+    if (caught !== null && triesAgain(loop, caught.body, loop.retries && !nested)) return true;
+    if (isCalled && !awaited && handlesRejection(loop, parent)) return true;
     if (parent.type === "CallExpression" && calledMethod(parent) === "allSettled") return true;
 
     node = parent;
@@ -60,17 +126,29 @@ function canReject(context: Context, call: Call, scope: Node, depth = MAX_DEPTH)
 
   if (depth === 0 || isSame(body, scope)) return false;
 
+  const helper = { context, scope: body, retries: false };
+
   return someWithin(
     body,
     (inner) =>
       inner.type === "CallExpression" &&
-      !isHandled(inner, body) &&
+      !isHandled(helper, inner) &&
       canReject(context, inner, scope, depth - 1),
   );
 }
 
 function isAttempt(node: Node, call: Call): boolean {
   return someWithin(node, (inner) => isSame(inner, call));
+}
+
+function beforeChain(value: Node): Node {
+  const source = unwrapped(value);
+
+  return source.type === "CallExpression" &&
+    source.callee.type === "MemberExpression" &&
+    CHAINS.has(calledMethod(source))
+    ? beforeChain(source.callee.object)
+    : source;
 }
 
 function answersOf(context: Context, scope: Node, call: Call): Answers {
@@ -86,7 +164,7 @@ function answersOf(context: Context, scope: Node, call: Call): Answers {
     });
   };
   const bind = (target: Node, value: Node): void => {
-    const source = unwrapped(value);
+    const source = beforeChain(value);
 
     if (isSame(source, call)) {
       keep(target.type === "Identifier" ? held : judged, target);
@@ -173,9 +251,10 @@ function decides(context: Context, scope: Node, call: Call): boolean {
 
 export function unretried(context: Context, scope: Node): ReadonlyArray<Call> {
   const found: Array<Call> = [];
+  const loop = { context, scope, retries: true };
 
   someWithin(scope, (inner) => {
-    if (inner.type !== "CallExpression" || isHandled(inner, scope)) return false;
+    if (inner.type !== "CallExpression" || isHandled(loop, inner)) return false;
     if (canReject(context, inner, scope) && decides(context, scope, inner)) found.push(inner);
 
     return false;

@@ -330,6 +330,8 @@ tester.run("playwright-locator on a selector list", playwrightLocatorRule, {
     'await page.locator("main, form").first().waitFor({ state: "attached" });',
     'await expect(page.locator(".pg-ghost, .it-ghost").first()).toBeHidden();',
     'await expect(page.locator(".pg-ghost, .it-ghost")).toHaveCount(0);',
+    'await page.locator("main button:visible, form > button:visible").first().click();',
+    'await page.locator(":is(main:visible, form:visible)").first().waitFor();',
     'await page.getByRole("button", { name: "Save", exact: true }).or(page.getByRole("link", { name: "Keep", exact: true })).first().click();',
   ].map((code) => kept(code)),
   invalid: [
@@ -345,5 +347,8 @@ tester.run("playwright-locator on a selector list", playwrightLocatorRule, {
     'await page.locator("main").or(page.locator("form")).first().waitFor();',
     'const shell = (at) => at.locator("main, form"); await shell(page).first().waitFor();',
     'await page.waitForSelector("article, .empty");',
+    'await page.locator("main:visible button, form:visible button").first().click();',
+    'await page.locator("div:has(button:visible), form:visible").first().click();',
+    'await page.locator("main:visible >> button, form:visible").first().click();',
   ].map((code) => list(code)),
 });

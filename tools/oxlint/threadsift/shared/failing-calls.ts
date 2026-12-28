@@ -2,6 +2,7 @@ import type { Context, ESTree } from "@oxlint/plugins";
 
 import { definitionOf, importedFrom, isTrusted, resolved } from "./bindings.ts";
 import type { Trusted } from "./bindings.ts";
+import { importedDoesFileWork } from "./imported-work.ts";
 import { calledMethod, childrenOf, FUNCTIONS, propertyOf } from "./tree.ts";
 
 type Node = ESTree.Node;
@@ -88,6 +89,7 @@ function runsPerItem(call: Call): boolean {
 
 export function doesFileWork(context: Context, call: Call, seen = new Set<Node>()): boolean {
   if (isFileCall(context, call.callee)) return true;
+  if (importedDoesFileWork(context, resolved(context, call.callee))) return true;
 
   const inside = (node: Node | undefined): boolean => {
     const helper = functionIn(context, node);
