@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { MINUTE_MS } from "../../../core/contract/time-units.ts";
@@ -10,7 +10,7 @@ import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { complianceJobName } from "../../../core/contract/x-compliance-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedWrite } from "../../../core/kernel/guards.ts";
-import { longAgo } from "../../../core/kernel/sql-expressions.ts";
+import { longAgo, inArray } from "../../../core/kernel/sql-expressions.ts";
 import { xChecks } from "../../../core/schema/schema.ts";
 import { holdsOpenLibrary, openLibrary } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";

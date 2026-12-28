@@ -1,22 +1,11 @@
-import {
-  and,
-  asc,
-  eq,
-  getTableColumns,
-  inArray,
-  lt,
-  lte,
-  not,
-  notInArray,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, asc, eq, getTableColumns, lt, lte, not, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/sqlite-core";
 
 import { CLAIM_MARGIN_MS, JOB_KINDS, jobKindsAbout } from "../contract/job-contract.ts";
 import type { Database } from "../kernel/database.ts";
 import { logFailure } from "../kernel/failure-log.ts";
+import { inArray, notInArray } from "../kernel/sql-expressions.ts";
 import { heldOff, holdsNoRestore } from "../library-hold/restore-hold.ts";
 import { jobIs } from "../schema/job-tables.ts";
 import { jobs } from "../schema/schema.ts";

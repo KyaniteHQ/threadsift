@@ -1,8 +1,9 @@
-import { and, desc, eq, exists, inArray, ne, not, notExists, sql } from "drizzle-orm";
+import { and, desc, eq, exists, ne, not, notExists, sql } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
+import { inArray } from "../../../core/kernel/sql-expressions.ts";
 import { showsLibrary } from "../../../core/library-hold/library-identity.ts";
 import type { ShownLibrary } from "../../../core/library-hold/library-identity.ts";
 import {

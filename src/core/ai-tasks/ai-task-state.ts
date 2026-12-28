@@ -1,8 +1,9 @@
-import { inArray, isNotNull, sql } from "drizzle-orm";
+import { isNotNull, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { JobKind } from "../contract/job-contract.ts";
 import { WEEKLY_TASK } from "../contract/proposal-contract.ts";
+import { inArray } from "../kernel/sql-expressions.ts";
 import { aiTasks } from "../schema/schema.ts";
 
 export const GROK_BOT_EXECUTOR = "grok-bot";
@@ -29,7 +30,7 @@ export const UNSENT = sql`${UNANSWERED} and ${NOT_SENT}`;
 
 const OVERVIEW_TASK: JobKind = "topic_overview";
 
-const WEEKLY_KINDS: ReadonlyArray<string> = [
+const WEEKLY_KINDS: ReadonlyArray<JobKind> = [
   WEEKLY_TASK["tag-merge"],
   WEEKLY_TASK["topic-merge"],
   WEEKLY_TASK["items-disagree"],
@@ -37,7 +38,7 @@ const WEEKLY_KINDS: ReadonlyArray<string> = [
 
 const RELATED_TASK: JobKind = "related_pick";
 
-const ACROSS_ITEMS: ReadonlyArray<string> = [
+const ACROSS_ITEMS: ReadonlyArray<JobKind> = [
   OVERVIEW_TASK,
   RELATED_TASK,
   WEEKLY_TASK["items-disagree"],

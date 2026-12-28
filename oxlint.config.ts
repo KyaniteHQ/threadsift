@@ -65,16 +65,31 @@ const VAULT_QUEUE_PATTERN = {
     "A writer declares which Vault notes its change makes stale in STALE (src/core/vault-queue/vault-stale.ts); only the vault modules import vault-queue.ts (docs/architecture/vault-mirror.md, Queue).",
 };
 
+const LIST_MODULE = "src/core/kernel/sql-expressions.ts";
+const LIST_OPERATORS = [
+  "drizzle-orm",
+  "drizzle-orm/sql",
+  "drizzle-orm/sql/expressions",
+  "drizzle-orm/sql/expressions/conditions",
+].map((name) => ({
+  name,
+  importNames: ["inArray", "notInArray"],
+  message: `Import inArray and notInArray from ${LIST_MODULE}. drizzle binds one parameter for each value of a list, D1 takes 100, and only the type there refuses a list of any length.`,
+}));
+
 interface ImportPattern {
   readonly regex: string;
   readonly message: string;
 }
 
-function restrictImports(patterns: ReadonlyArray<ImportPattern>): DummyRuleMap {
+function restrictImports(
+  patterns: ReadonlyArray<ImportPattern>,
+  paths: typeof LIST_OPERATORS = LIST_OPERATORS,
+): DummyRuleMap {
   const options = { patterns: patterns.map((pattern) => ({ ...pattern })) };
 
   return {
-    "eslint/no-restricted-imports": ["error", options],
+    "eslint/no-restricted-imports": ["error", { ...options, paths }],
     "threadsift/no-restricted-import-types": ["error", options],
   };
 }
@@ -395,6 +410,10 @@ export default defineConfig({
       rules: { "threadsift/page-state-answers": "error" },
     },
     {
+      files: ["src/**"],
+      rules: restrictImports([]),
+    },
+    {
       files: ["src/core/**", "src/features/**", "src/http/**"],
       rules: {
         "threadsift/static-import-source": "error",
@@ -459,6 +478,13 @@ export default defineConfig({
           message: "web/ runs in the browser, so it imports no runtime module.",
         },
       ]),
+    },
+    {
+      files: [LIST_MODULE],
+      rules: restrictImports(
+        [...PORT_PATTERNS, HONO_PATTERN, DATABASE_DRIVER_PATTERN, VAULT_QUEUE_PATTERN],
+        [],
+      ),
     },
   ],
   ignorePatterns: [...cloudflare.ignorePatterns, ".claude/**", ".agents/skills/impeccable/**"],

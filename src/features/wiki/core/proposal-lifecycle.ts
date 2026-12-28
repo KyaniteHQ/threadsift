@@ -1,4 +1,4 @@
-import { and, eq, exists, getTableColumns, inArray, notExists, sql } from "drizzle-orm";
+import { and, eq, exists, getTableColumns, notExists, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper, Subquery } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
@@ -9,6 +9,7 @@ import type {
   ProposalState,
 } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { inArray } from "../../../core/kernel/sql-expressions.ts";
 import { SUBJECT_TABLE, hasSubject, mergeRuns, proposals } from "../../../core/schema/schema.ts";
 
 const MOVES = {

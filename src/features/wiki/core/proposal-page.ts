@@ -1,9 +1,10 @@
-import { inArray, max, sql } from "drizzle-orm";
+import { max, sql } from "drizzle-orm";
 
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import { WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
+import { inArray } from "../../../core/kernel/sql-expressions.ts";
 import { scheduledRuns } from "../../../core/schema/schema.ts";
 import { PROPOSAL } from "./proposal-kinds.ts";
 
