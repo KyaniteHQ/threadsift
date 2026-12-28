@@ -20,10 +20,15 @@ export function finalId(id: number): string {
   return `${rowId(id)}-final`;
 }
 
+export function stateId(id: number): string {
+  return `${rowId(id)}-state`;
+}
+
 export function rowDescription(proposal: Readonly<Proposal>): string | undefined {
   const ids = [
     ...(proposal.kind === "items-disagree" ? [sidesId(proposal.id), reasonId(proposal.id)] : []),
     ...(proposal.state === "open" ? [finalId(proposal.id)] : []),
+    ...(proposal.state === "applying" ? [stateId(proposal.id)] : []),
   ];
 
   return ids.length === 0 ? undefined : ids.join(" ");

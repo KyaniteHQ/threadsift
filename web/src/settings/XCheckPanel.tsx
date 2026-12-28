@@ -36,23 +36,34 @@ function RunLine({ run, trigger }: Readonly<{ run: XCheckRunView; trigger: Check
   );
 }
 
+function checkHint({ token, check }: XControls["view"]["spend"]): string | undefined {
+  if (token !== "saved") return copy.checkNoToken;
+
+  return check.manual.state === "running" ? copy.nowRunning : undefined;
+}
+
 function useCheckSubmit({
+  view,
   patch,
   run,
   reload,
-}: Readonly<Pick<XControls, "patch" | "run" | "reload">>) {
+}: Readonly<Pick<XControls, "view" | "patch" | "run" | "reload">>) {
   return () => {
-    void run("check", async () => {
-      const spend = await runXCheck();
-      if (spend === "restoring") return { kind: "error", text: copy.checkRestoring };
-      if (spend === "library-changed") {
-        reload();
-        return { kind: "error", text: copy.checkReplaced };
-      }
-      patch({ spend });
+    void run(
+      "check",
+      async () => {
+        const spend = await runXCheck();
+        if (spend === "restoring") return { kind: "error", text: copy.checkRestoring };
+        if (spend === "library-changed") {
+          reload();
+          return { kind: "error", text: copy.checkReplaced };
+        }
+        patch({ spend });
 
-      return null;
-    });
+        return null;
+      },
+      checkHint(view.spend) ?? null,
+    );
   };
 }
 
@@ -73,9 +84,8 @@ function needText({
   });
 }
 
-function buttonsOf({ token, check }: XControls["view"]["spend"]) {
-  const running = check.manual.state === "running" ? copy.nowRunning : undefined;
-  const hint = token === "saved" ? running : copy.checkNoToken;
+function buttonsOf(spend: XControls["view"]["spend"]) {
+  const hint = checkHint(spend);
 
   return [
     {
@@ -85,7 +95,7 @@ function buttonsOf({ token, check }: XControls["view"]["spend"]) {
       blocked: hint !== undefined,
       hint,
       tone: "outlined",
-      tip: `${needText(check)} ${ABOUT_CHECK}`,
+      tip: `${needText(spend.check)} ${ABOUT_CHECK}`,
     },
   ] as const satisfies ReadonlyArray<ActionButton<XAction>>;
 }

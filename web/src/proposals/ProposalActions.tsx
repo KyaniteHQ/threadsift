@@ -17,7 +17,7 @@ import type { Busy, Failure } from "../data/proposals-api.ts";
 import { AssertiveNote } from "../kit/Alert.tsx";
 import { HelpTip } from "../kit/HelpTip.tsx";
 import { PlaceLink } from "../kit/PlaceLink.tsx";
-import { REJECT_CLASS, finalId, rowDescription } from "./proposal-dom.ts";
+import { REJECT_CLASS, finalId, rowDescription, stateId } from "./proposal-dom.ts";
 import type { RowState } from "./use-proposal-presses.ts";
 
 export interface RowControls {
@@ -85,7 +85,9 @@ function Notes({
   return (
     <>
       <AssertiveNote className="rd-note">{alert}</AssertiveNote>
-      <output className="rd-note">{status}</output>
+      <output id={stateId(proposal.id)} className="rd-note">
+        {status}
+      </output>
       {row.kind === "busy" && row.busy === "no-provider" ? <PlaceLink to="ai-settings" /> : null}
       {applying && isMerge(proposal) && proposal.failedRuns > 0 && (
         <p className="rd-note">{applyFailedNote(proposal.failedRuns)}</p>

@@ -4,6 +4,7 @@ import type { MouseEvent } from "react";
 import type { Highlight } from "../../../src/core/contract/highlight-contract.ts";
 import { HIGHLIGHTS_TITLE, NOT_FOUND } from "../../../src/core/contract/reader-text.ts";
 import { reloadPage } from "../base/module-unavailable.ts";
+import { useGuard } from "../base/use-form.ts";
 import { OwnerOnly } from "../data/database-context.ts";
 import { AlertRegion } from "../frame/RetryRegions.tsx";
 import { Icon } from "../kit/Icon.tsx";
@@ -15,6 +16,7 @@ import { removeAndRefocus } from "./remove-and-refocus.ts";
 
 function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
   const { remove, show } = useHighlights();
+  const { guard } = useGuard();
   const { exact } = highlight.selector;
 
   const showIt = useCallback((): void => {
@@ -23,9 +25,11 @@ function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
 
   const removeIt = useCallback(
     (event: MouseEvent<HTMLButtonElement>): void => {
-      void removeAndRefocus(event.currentTarget.closest("li"), () => remove(highlight.id));
+      const entry = event.currentTarget.closest("li");
+
+      guard(() => removeAndRefocus(entry, () => remove(highlight.id)));
     },
-    [remove, highlight.id],
+    [guard, remove, highlight.id],
   );
 
   return (

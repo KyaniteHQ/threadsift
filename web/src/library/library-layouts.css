@@ -6,6 +6,7 @@
   --ctl-line: var(--band-ctl-line);
   --line-2: var(--band-ctl-line);
   --on-acc: var(--on-band-acc);
+  --warn: var(--band-warn);
   --skeleton: var(--band-skeleton);
   background: var(--band);
   color: var(--on-band);

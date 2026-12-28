@@ -4,7 +4,9 @@ import {
   ShelfResponseSchema,
 } from "../../../src/core/contract/shelf-contract.ts";
 import type { OlderSwapRequest, ShelfItem } from "../../../src/core/contract/shelf-contract.ts";
-import { callOk, parsedBody, parsedFrom, post } from "../base/calls.ts";
+import { callOk, parsedBody, post } from "../base/calls.ts";
+import { callUnlessRestoring, isRestoring } from "../base/unavailable.ts";
+import type { Restoring } from "../base/unavailable.ts";
 import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
 import { rememberedItem } from "./remembered-item.ts";
 import type { ShelfAnswer } from "./shelf.ts";
@@ -39,13 +41,14 @@ export async function readShelf(
 export async function swapOlder(
   database: string,
   request: Readonly<OlderSwapRequest>,
-): Promise<ShelfItem> {
-  const { older } = await parsedFrom(
-    post(DATABASE_WRITE_DEADLINE),
-    `${SHELF_PATH}/older`,
-    OlderSwapResponseSchema,
-    { json: request, database },
-  );
+): Promise<ShelfItem | Restoring> {
+  const answer = await callUnlessRestoring(post(DATABASE_WRITE_DEADLINE), `${SHELF_PATH}/older`, {
+    json: request,
+    database,
+  });
+  if (isRestoring(answer)) return answer;
+
+  const { older } = await parsedBody(answer, OlderSwapResponseSchema);
 
   return older;
 }

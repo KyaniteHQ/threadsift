@@ -37,6 +37,8 @@ const invalid = (...cases: ReadonlyArray<readonly [string, string]>) =>
 tester.run("live-region", liveRegionRule, {
   valid: valid(
     'const A = ({ text }) => <p role="alert">{text}</p>;',
+    "const A = ({ id, state }) => <output id={id}>{state}</output>;",
+    'const A = ({ id, quiet, text }) => <p id={id} role={quiet ? undefined : "alert"}>{text}</p>;',
     "const A = ({ busy }) => <output>{busy ? SAVING : null}</output>;",
     "const A = ({ open }) => (open ? <p>{TEXT}</p> : null);",
     "const A = ({ message }) => <output>{format(message)}</output>;",
@@ -47,6 +49,14 @@ tester.run("live-region", liveRegionRule, {
     [
       "mounted",
       "function A({ left }) { if (left === 0) return null; return <output>{left}</output>; }",
+    ],
+    [
+      "described",
+      'const A = ({ text }) => <div aria-live="assertive"><span id="port-error">{text}</span></div>;',
+    ],
+    [
+      "described",
+      'const A = ({ error }) => <><input aria-describedby="port-error" /><p id="port-error" role="alert">{error}</p></>;',
     ],
     ["fixed", 'const NOTE = "Saved"; const A = () => <p aria-live="polite">{NOTE}</p>;'],
     ["derived", "const A = ({ rows }) => <output>{countLabel(rows.length)}</output>;"],

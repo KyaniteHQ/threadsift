@@ -306,6 +306,7 @@ fieldset.fl-group {
   display: inline;
 }
 .it-sum {
+  max-inline-size: var(--measure);
   color: var(--muted);
   font-size: var(--t-body);
   line-height: var(--lh-text);
@@ -576,7 +577,14 @@ fieldset.fl-group {
     grid-area: t;
     min-width: 0;
   }
-  > :is(.btn, .shelf-end) {
+  > .shelf-swap {
+    display: grid;
+
+    & > .btn {
+      justify-items: start;
+    }
+  }
+  > :is(.shelf-swap, .shelf-end) {
     grid-area: b;
     align-self: start;
     justify-self: start;
