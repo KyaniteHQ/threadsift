@@ -1,8 +1,6 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
-import { leftPending, racedBy, settlingTimer } from "../shared/abandoned-timers.ts";
-import type { SettlingTimer } from "../shared/abandoned-timers.ts";
 import { childrenOf, enclosing, FUNCTIONS, keyOf, propertyOf } from "../shared/tree.ts";
 
 type Node = ESTree.Node;
@@ -71,42 +69,15 @@ export const stoppableWaitsRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Refuse a signal that nothing can abort, and a timer that nothing can stop once the wait it bounds is over.",
+        "Refuse a signal that nothing can abort, because the wait that gets it has no end.",
     },
     messages: {
       never:
         "Nothing can abort this signal, so the call has no deadline. Take the caller's signal, or pass AbortSignal.timeout(...).",
-      abandoned:
-        "This timer stays pending after the other side has won, so it holds the process and fires later. Pass { signal } and abort it, clearTimeout its handle on every outcome, or wait with pause(ms, signal) from src/core/contract/pause.ts.",
     },
   },
   createOnce(context) {
-    const timers: Array<SettlingTimer> = [];
-    const raced = new Set<Node>();
-
     return {
-      before() {
-        timers.length = 0;
-        raced.clear();
-      },
-      CallExpression(call) {
-        const timer = settlingTimer(context, call);
-
-        if (timer !== null) timers.push(timer);
-
-        const { promises, endless } = racedBy(context, call);
-
-        for (const promise of promises) raced.add(promise);
-
-        for (const node of endless) context.report({ node, messageId: "abandoned" });
-      },
-      "Program:exit"() {
-        for (const timer of timers) {
-          if (leftPending(context, timer, raced)) {
-            context.report({ node: timer.call, messageId: "abandoned" });
-          }
-        }
-      },
       PropertyDefinition(node) {
         if (isController(node.value) && isFieldNeverAborted(node)) {
           context.report({ node, messageId: "never" });

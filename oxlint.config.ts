@@ -326,13 +326,10 @@ export default defineConfig({
         "threadsift/answer-headers": "error",
         "threadsift/scan-in-loop": "error",
         "threadsift/cache-headers": "error",
+        "threadsift/stoppable-waits": "error",
         "threadsift/kept-promise": "error",
         "threadsift/outside-text": "error",
       },
-    },
-    {
-      files: ["src/**", "tools/**", "web/src/**", "extension/**"],
-      rules: { "threadsift/stoppable-waits": "error" },
     },
     {
       files: ["extension/**"],
