@@ -37,10 +37,10 @@ const FULL = `
   insert into topics (key, name) values ('other', 'Other');
   delete from pending_pages;
   insert into pending_pages (item_id, address, page) select id, normalized_url, '{}' from items;
-  insert into media (id, item_id, role, source_url, position, outcome, file_key, content_type, size)
-    select id * 100, id, 'photo', 'https://pbs.twimg.com/a', 0, 'stored', 'items/' || id || '/a.png', 'image/png', 1 from items
+  insert into media (id, item_id, role, source_url, position, outcome, file_key, content_type, size, alt)
+    select id * 100, id, 'photo', 'https://pbs.twimg.com/a', 0, 'stored', 'items/' || id || '/a.png', 'image/png', 1, '' from items
     union all
-    select id * 100 + 1, id, 'author-picture', 'https://pbs.twimg.com/b', 1, 'stored', 'items/' || id || '/b.png', 'image/png', 1 from items;
+    select id * 100 + 1, id, 'author-picture', 'https://pbs.twimg.com/b', 1, 'stored', 'items/' || id || '/b.png', 'image/png', 1, '' from items;
   update items set post_text = null, post_text_key = 'items/' || id || '/post-1-1.md', reason = 'gave-up';
 `;
 const UNFETCHED = "update items set fetched_at = null;";

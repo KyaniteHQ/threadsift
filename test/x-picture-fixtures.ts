@@ -52,7 +52,7 @@ export async function pictured(instance: Instance, itemId: number, handle: strin
 
   await instance.core.files.put(key, PNG);
   instance.database.exec(
-    "insert into media (item_id, role, source_url, position, outcome, file_key, content_type, size) values (?, 'author-picture', ?, ?, 'stored', ?, 'image/png', ?)",
+    "insert into media (item_id, role, source_url, position, outcome, file_key, content_type, size, alt) values (?, 'author-picture', ?, ?, 'stored', ?, 'image/png', ?, '')",
     itemId,
     `https://pbs.twimg.com/profile_images/${handle}/face_normal.png`,
     ITEM_IMAGES_MAX + taken,

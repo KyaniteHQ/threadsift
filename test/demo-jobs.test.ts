@@ -25,9 +25,9 @@ describe("a demo Instance runs no jobs, whichever target asks", () => {
       insert into items (id, source, kind, normalized_url, original_url, saved_at) values
         (1, 'other', 'link', 'https://example.com/1', 'https://example.com/1', 1),
         (2, 'other', 'link', 'https://example.com/2', 'https://example.com/2', 1);
-      insert into jobs (id, kind, item_id, address, state, attempts, next_attempt_at, claim_expires) values
-        (${String(DUE)}, 'fetch', 1, 'https://example.com/1', 'queued', 0, 0, null),
-        (${String(RUNNING)}, 'fetch', 2, 'https://example.com/2', 'running', 0, 0, ${String(FAR)});
+      insert into jobs (id, kind, item_id, address, state, attempts, next_attempt_at, claim_expires, stale_requeues) values
+        (${String(DUE)}, 'fetch', 1, 'https://example.com/1', 'queued', 0, 0, null, 0),
+        (${String(RUNNING)}, 'fetch', 2, 'https://example.com/2', 'running', 0, 0, ${String(FAR)}, 0);
     `);
   });
 

@@ -24,9 +24,9 @@ const TWO_ITEMS = `
 const CAPTURED = `insert into pending_pages (item_id, address, page) values (1, '${ADDRESS}', '{}'), (2, 'https://short.example/b', '{}');`;
 
 const OPEN_JOBS = `
-  insert into jobs (id, kind, item_id, address, state, next_attempt_at) values
-    (1, 'fetch', 1, '${ADDRESS}', 'queued', 1), (2, 'digest', 1, null, 'queued', 1),
-    (3, 'fetch', 2, 'https://short.example/b', 'queued', 1), (4, 'digest', 2, null, 'queued', 1);
+  insert into jobs (id, kind, item_id, address, state, next_attempt_at, attempts, stale_requeues) values
+    (1, 'fetch', 1, '${ADDRESS}', 'queued', 1, 0, 0), (2, 'digest', 1, null, 'queued', 1, 0, 0),
+    (3, 'fetch', 2, 'https://short.example/b', 'queued', 1, 0, 0), (4, 'digest', 2, null, 'queued', 1, 0, 0);
   insert into supplied_digests (item_id, title, topic, tags, summary, key_points, kept_comments) values
     (1, 't', 't', '[]', 's', '[]', '[]'), (2, 't', 't', '[]', 's', '[]', '[]');
 `;

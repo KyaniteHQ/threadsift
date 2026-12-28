@@ -19,10 +19,10 @@ export const media = sqliteTable(
     itemId: integer("item_id")
       .notNull()
       .references(() => items.id, { onDelete: "cascade" }),
-    role: text("role", { enum: MEDIA_ROLES }).notNull().default("photo"),
+    role: text("role", { enum: MEDIA_ROLES }).notNull(),
     sourceUrl: text("source_url").notNull(),
     position: integer("position").notNull(),
-    alt: text("alt").notNull().default(""),
+    alt: text("alt").notNull(),
     width: integer("width"),
     height: integer("height"),
     outcome: text("outcome", { enum: MEDIA_OUTCOMES }).notNull(),

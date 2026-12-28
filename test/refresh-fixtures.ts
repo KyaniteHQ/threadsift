@@ -15,7 +15,7 @@ export async function refreshed(
 ) {
   const later = Date.now() + 2 * HOUR_MS;
   instance.database.exec(
-    "insert into jobs (kind, item_id, address, state, attempts, next_attempt_at) values ('fetch', ?, ?, 'queued', 0, ?)",
+    "insert into jobs (kind, item_id, address, state, attempts, next_attempt_at, stale_requeues) values ('fetch', ?, ?, 'queued', 0, ?, 0)",
     id,
     address,
     later,

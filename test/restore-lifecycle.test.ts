@@ -364,7 +364,7 @@ describe("a refused event leaves the jobs, the noted changes and the library alo
     database.exec("insert or ignore into tags (id, key, name) values (1, 'sun', 'Sun')");
     stage(state, { wrote: true });
     database.exec(
-      "insert into jobs (kind, restore_id, state, next_attempt_at) values ('restore', 1, 'queued', ?)",
+      "insert into jobs (kind, restore_id, state, next_attempt_at, attempts, stale_requeues) values ('restore', 1, 'queued', ?, 0, 0)",
       Date.now() + 3_600_000,
     );
 

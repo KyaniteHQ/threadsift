@@ -12,7 +12,7 @@ CREATE UNIQUE INDEX `agent_tokens_digest_unique` ON `agent_tokens` (`digest`);
 --> statement-breakpoint
 CREATE TABLE `ai_settings_revision` (
 	`id` integer PRIMARY KEY NOT NULL,
-	`revision` integer DEFAULT 0 NOT NULL,
+	`revision` integer NOT NULL,
 	CONSTRAINT "ai_settings_revision_is_one_row" CHECK("ai_settings_revision"."id" = 1),
 	CONSTRAINT "ai_settings_revision_not_negative" CHECK("ai_settings_revision"."revision" >= 0)
 );
@@ -88,7 +88,7 @@ CREATE TABLE `ai_tasks` (
 	`sent_at` integer,
 	`answered_at` integer,
 	`answer_refusals` integer DEFAULT 0 NOT NULL,
-	`purpose` text DEFAULT 'work' NOT NULL,
+	`purpose` text NOT NULL,
 	`release` integer CONSTRAINT `ai_tasks_purpose_check` CHECK (`purpose` in ('work', 'verify', 'release-wake') and (`purpose` = 'release-wake') = (`release` is not null)),
 	FOREIGN KEY (`item_id`) REFERENCES `items`(`id`) ON UPDATE no action ON DELETE cascade
 );
@@ -114,7 +114,7 @@ CREATE TABLE `bookmark_window` (
 --> statement-breakpoint
 CREATE TABLE `catalog_version` (
 	`id` integer PRIMARY KEY NOT NULL,
-	`version` integer DEFAULT 0 NOT NULL,
+	`version` integer NOT NULL,
 	CONSTRAINT "catalog_is_one_row" CHECK("catalog_version"."id" = 1)
 );
 --> statement-breakpoint
@@ -185,10 +185,10 @@ CREATE TABLE `exports` (
 	`dir_bytes` integer DEFAULT 0 NOT NULL,
 	`tail_bytes` integer DEFAULT 0 NOT NULL,
 	`parts` integer DEFAULT 0 NOT NULL,
-	`tally` text DEFAULT '{}' NOT NULL,
+	`tally` text NOT NULL,
 	`failure` text,
 	`updated_at` integer NOT NULL,
-	`changes_from` integer DEFAULT 0 NOT NULL,
+	`changes_from` integer NOT NULL,
 	CONSTRAINT "exports_values_check" CHECK("exports"."state" in ('running', 'ready', 'failed', 'removing', 'expired'))
 );
 --> statement-breakpoint
@@ -333,7 +333,7 @@ CREATE TABLE `item_file_objects` (
 	`id` text PRIMARY KEY NOT NULL,
 	`restore_id` integer NOT NULL,
 	`key` text NOT NULL,
-	`published` integer DEFAULT false NOT NULL,
+	`published` integer NOT NULL,
 	`absent` integer NOT NULL,
 	FOREIGN KEY (`restore_id`) REFERENCES `restores`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "item_file_objects_id" CHECK(length("item_file_objects"."id") = 32 and "item_file_objects"."id" not glob '*[^0-9a-f]*'),
@@ -394,8 +394,8 @@ CREATE TABLE `jobs` (
 	`restore_id` integer,
 	`address` text,
 	`state` text NOT NULL,
-	`attempts` integer DEFAULT 0 NOT NULL,
-	`stale_requeues` integer DEFAULT 0 NOT NULL,
+	`attempts` integer NOT NULL,
+	`stale_requeues` integer NOT NULL,
 	`attempt_generation` integer,
 	`next_attempt_at` integer NOT NULL,
 	`claim_expires` integer,
@@ -465,10 +465,10 @@ CREATE TABLE `log_start` (
 CREATE TABLE `media` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`item_id` integer NOT NULL,
-	`role` text DEFAULT 'photo' NOT NULL,
+	`role` text NOT NULL,
 	`source_url` text NOT NULL,
 	`position` integer NOT NULL,
-	`alt` text DEFAULT '' NOT NULL,
+	`alt` text NOT NULL,
 	`width` integer,
 	`height` integer,
 	`outcome` text NOT NULL,
@@ -488,9 +488,9 @@ CREATE TABLE `merge_runs` (
 	`proposal_id` integer PRIMARY KEY NOT NULL,
 	`kind` text NOT NULL,
 	`cursor` integer,
-	`moved` integer DEFAULT 0 NOT NULL,
-	`revision` integer DEFAULT 0 NOT NULL,
-	`failed_runs` integer DEFAULT 0 NOT NULL,
+	`moved` integer NOT NULL,
+	`revision` integer NOT NULL,
+	`failed_runs` integer NOT NULL,
 	FOREIGN KEY (`proposal_id`,`kind`) REFERENCES `proposals`(`id`,`kind`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "merge_runs_kind" CHECK("merge_runs"."kind" in ('tag-merge', 'topic-merge'))
 );
@@ -509,7 +509,7 @@ CREATE TABLE `mirror_notes` (
 	`sequence` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`kind` text NOT NULL,
 	`subject_key` integer NOT NULL,
-	`retry_at` integer DEFAULT 0 NOT NULL,
+	`retry_at` integer NOT NULL,
 	`conflict_path` text,
 	CONSTRAINT "mirror_notes_kind" CHECK("mirror_notes"."kind" in ('item', 'topic', 'index', 'log', 'log-month')),
 	CONSTRAINT "mirror_notes_subject_key" CHECK(typeof("mirror_notes"."subject_key") = 'integer' and case "mirror_notes"."kind" when 'item' then "mirror_notes"."subject_key" > 0 when 'topic' then "mirror_notes"."subject_key" > 0 when 'index' then "mirror_notes"."subject_key" = 0 when 'log' then "mirror_notes"."subject_key" = 0 when 'log-month' then "mirror_notes"."subject_key" between 1 and 999912 and "mirror_notes"."subject_key" % 100 between 1 and 12 end),
@@ -611,7 +611,7 @@ CREATE TABLE `reddit_account` (
 	`busy_attempt` integer,
 	`queue_head` integer,
 	`last_request_at` integer,
-	`refused_threads` text DEFAULT '[]' NOT NULL,
+	`refused_threads` text NOT NULL,
 	`refusals_cleared_at` integer,
 	`window_remaining` integer,
 	`window_resets_at` integer,
@@ -737,8 +737,8 @@ CREATE TABLE `thread_comments` (
 	`score` integer,
 	`posted_at` integer,
 	`eligible` integer NOT NULL,
-	`kept` integer DEFAULT false NOT NULL,
-	`by_author` integer DEFAULT false NOT NULL,
+	`kept` integer NOT NULL,
+	`by_author` integer NOT NULL,
 	PRIMARY KEY(`item_id`, `generation`, `position`),
 	FOREIGN KEY (`item_id`,`source`) REFERENCES `items`(`id`,`source`) ON UPDATE no action ON DELETE cascade,
 	CONSTRAINT "thread_comments_source_check" CHECK("thread_comments"."source" in ('reddit', 'x'))
@@ -807,7 +807,7 @@ CREATE TABLE `topic_pages` (
 --> statement-breakpoint
 CREATE TABLE `vault_settings` (
 	`id` integer PRIMARY KEY NOT NULL,
-	`mode` text DEFAULT 'github' NOT NULL,
+	`mode` text NOT NULL,
 	`folder` text,
 	`repository` text,
 	`branch` text,
@@ -825,7 +825,7 @@ CREATE TABLE `vault_settings` (
 CREATE TABLE `x_api_item_spend` (
 	`item_id` integer NOT NULL,
 	`day` text NOT NULL,
-	`micros` integer DEFAULT 0 NOT NULL,
+	`micros` integer NOT NULL,
 	PRIMARY KEY(`item_id`, `day`),
 	FOREIGN KEY (`item_id`) REFERENCES `items`(`id`) ON UPDATE no action ON DELETE cascade,
 	CONSTRAINT "x_api_item_spend_micros" CHECK("x_api_item_spend"."micros" >= 0)
@@ -872,16 +872,16 @@ CREATE TABLE `x_checks` (
 	`started_at` integer NOT NULL,
 	`touched_at` integer NOT NULL,
 	`ended_at` integer,
-	`slice` text DEFAULT 'all' NOT NULL,
+	`slice` text NOT NULL,
 	`bound` text,
-	`ids` integer DEFAULT 0 NOT NULL,
-	`looked` integer DEFAULT 0 NOT NULL,
-	`removed` integer DEFAULT 0 NOT NULL,
-	`refreshed` integer DEFAULT 0 NOT NULL,
+	`ids` integer NOT NULL,
+	`looked` integer NOT NULL,
+	`removed` integer NOT NULL,
+	`refreshed` integer NOT NULL,
 	`cursor` text,
 	`downloaded_at` integer,
-	`attempts` integer DEFAULT 0 NOT NULL,
-	`reserved_micros` integer DEFAULT 0 NOT NULL,
+	`attempts` integer NOT NULL,
+	`reserved_micros` integer NOT NULL,
 	`reserved_day` text,
 	`balance_micros` integer,
 	`reason` text,

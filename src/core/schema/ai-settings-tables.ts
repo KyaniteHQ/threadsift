@@ -65,7 +65,7 @@ export const aiSettingsRevision = sqliteTable(
   "ai_settings_revision",
   {
     id: integer("id").primaryKey().notNull(),
-    revision: integer("revision").notNull().default(0),
+    revision: integer("revision").notNull(),
   },
   (table) => [
     check("ai_settings_revision_is_one_row", sql`${table.id} = 1`),

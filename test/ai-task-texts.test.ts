@@ -39,6 +39,7 @@ describe("the texts that AI tasks were sent", () => {
         executor: "grok-bot",
         deadline: 1,
         state: "running",
+        purpose: "work",
         ...given,
       })
       .returning({ id: aiTasks.id });

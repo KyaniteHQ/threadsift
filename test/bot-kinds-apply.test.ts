@@ -55,7 +55,7 @@ describe("an answered bot task of each kind applies once, and a run of the finis
         job,
         between: () => {
           instance.database.exec(
-            "insert into thread_comments (item_id, source, generation, position, id, parent_id, depth, kind, author, body, eligible) select item_id, source, generation, position + 1, 'unsent', parent_id, depth, kind, author, body, eligible from thread_comments where item_id = ? and id = 'c1'",
+            "insert into thread_comments (item_id, source, generation, position, id, parent_id, depth, kind, author, body, eligible, by_author, kept) select item_id, source, generation, position + 1, 'unsent', parent_id, depth, kind, author, body, eligible, 0, 0 from thread_comments where item_id = ? and id = 'c1'",
             owner,
           );
         },

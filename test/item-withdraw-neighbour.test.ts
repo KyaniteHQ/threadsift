@@ -24,15 +24,15 @@ import type { FullXItem } from "./x-withdraw-item.ts";
 const POST = 1_000_000_000_000_030_000n;
 
 const pictures = (itemId: number) => `
-  insert into media (id, item_id, role, source_url, position, outcome, file_key, content_type, size) values
-    (${String(itemId)}01, ${String(itemId)}, 'photo', 'https://pbs.twimg.com/a', 0, 'stored', 'items/${String(itemId)}/a.png', 'image/png', 1),
-    (${String(itemId)}02, ${String(itemId)}, 'author-picture', 'https://pbs.twimg.com/b', 1, 'stored', 'items/${String(itemId)}/b.png', 'image/png', 1),
-    (${String(itemId)}03, ${String(itemId)}, 'author-picture', 'https://pbs.twimg.com/c', 2, 'stored', 'items/${String(itemId)}/c.png', 'image/png', 1);
+  insert into media (id, item_id, role, source_url, position, outcome, file_key, content_type, size, alt) values
+    (${String(itemId)}01, ${String(itemId)}, 'photo', 'https://pbs.twimg.com/a', 0, 'stored', 'items/${String(itemId)}/a.png', 'image/png', 1, ''),
+    (${String(itemId)}02, ${String(itemId)}, 'author-picture', 'https://pbs.twimg.com/b', 1, 'stored', 'items/${String(itemId)}/b.png', 'image/png', 1, ''),
+    (${String(itemId)}03, ${String(itemId)}, 'author-picture', 'https://pbs.twimg.com/c', 2, 'stored', 'items/${String(itemId)}/c.png', 'image/png', 1, '');
   insert into x_authors (item_id, handle, picture_media_id) values
     (${String(itemId)}, 'someone', null), (${String(itemId)}, 'carol', ${String(itemId)}02), (${String(itemId)}, 'bob', ${String(itemId)}03);
   insert into threads (item_id, source, generation) values (${String(itemId)}, 'x', -1);
-  insert into thread_comments (item_id, source, generation, position, id, depth, kind, author, body, eligible)
-    select item_id, source, -1, position, id, depth, kind, author, body, eligible from thread_comments where item_id = ${String(itemId)};
+  insert into thread_comments (item_id, source, generation, position, id, depth, kind, author, body, eligible, by_author, kept)
+    select item_id, source, -1, position, id, depth, kind, author, body, eligible, 0, 0 from thread_comments where item_id = ${String(itemId)};
   update thread_comments set kept = 1 where item_id = ${String(itemId)} and author = 'bob';
 `;
 

@@ -64,8 +64,8 @@ describe("what a fetch job reads, and from whom", () => {
 
   const insertFetch = (itemId: number, address: string, later: number) => {
     instance.database.exec(
-      `insert into jobs (kind, item_id, address, state, attempts, next_attempt_at, claim_expires)
-         values ('fetch', ?, ?, 'running', 0, 1, ?)`,
+      `insert into jobs (kind, item_id, address, state, attempts, next_attempt_at, claim_expires, stale_requeues)
+         values ('fetch', ?, ?, 'running', 0, 1, ?, 0)`,
       itemId,
       address,
       later - HOUR_MS,

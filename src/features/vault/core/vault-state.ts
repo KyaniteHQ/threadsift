@@ -60,7 +60,7 @@ export function fencedVaultAfter(db: Database, write: BatchItem<"sqlite">) {
   return [write, fenced] as const;
 }
 
-export function vaultHolding(lease: Readonly<VaultLease>) {
+function vaultHolding(lease: Readonly<VaultLease>) {
   return and(
     eq(vaultSettings.leaseClaim, lease.claim),
     sameDestination(lease.saved),
@@ -72,7 +72,7 @@ function leaseHeld(lease: Readonly<VaultLease>) {
   return sql`exists (select 1 from ${vaultSettings} where ${vaultHolding(lease)})`;
 }
 
-export function activeVault(db: Database, lease: VaultLease) {
+function activeVault(db: Database, lease: VaultLease) {
   return sql`${leaseHeld(lease)} and ${holdsNoRestore(db)}`;
 }
 

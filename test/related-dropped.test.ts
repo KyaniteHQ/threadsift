@@ -29,9 +29,14 @@ describe("the Related Items that go when an Item changes", () => {
 
     for (const id of [1, 2, 3, 4]) {
       await storedItem(db, { id });
-      await db
-        .insert(jobs)
-        .values({ kind: "related_pick", itemId: id, state: "queued", nextAttemptAt: 0 });
+      await db.insert(jobs).values({
+        kind: "related_pick",
+        itemId: id,
+        state: "queued",
+        attempts: 0,
+        staleRequeues: 0,
+        nextAttemptAt: 0,
+      });
     }
 
     await db.insert(relatedItems).values(

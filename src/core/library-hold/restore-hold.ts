@@ -17,7 +17,7 @@ import { restoreRuns } from "../schema/schema.ts";
 
 export const NEWEST_RESTORE = sql`${restoreRuns.id} = (select max(${restoreRuns.id}) from ${restoreRuns})`;
 
-export const HOLDS_LIBRARY = sql`(${restoreRuns.state} in (${listed(HOLDING_RESTORE_STATES)}) or (${restoreRuns.state} = 'failed' and ${restoreRuns.wrote} = 1)) and ${NEWEST_RESTORE}`;
+const HOLDS_LIBRARY = sql`(${restoreRuns.state} in (${listed(HOLDING_RESTORE_STATES)}) or (${restoreRuns.state} = 'failed' and ${restoreRuns.wrote} = 1)) and ${NEWEST_RESTORE}`;
 
 export function libraryHoldRead(db: Database) {
   return db

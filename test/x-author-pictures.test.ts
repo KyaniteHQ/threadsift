@@ -51,7 +51,7 @@ describe("the Daily check removes the picture of an author whose post X reports 
       await namedItem(instance, id, { ...read, post });
       await instance.core.files.put(photo, new TextEncoder().encode("photo"));
       instance.database.exec(
-        "insert into media (item_id, source_url, position, outcome, file_key, content_type, size) values (?, 'https://pbs.twimg.com/media/quoted.png', 0, 'stored', ?, 'image/png', 5)",
+        "insert into media (item_id, source_url, position, outcome, file_key, content_type, size, role, alt) values (?, 'https://pbs.twimg.com/media/quoted.png', 0, 'stored', ?, 'image/png', 5, 'photo', '')",
         itemId,
         photo,
       );

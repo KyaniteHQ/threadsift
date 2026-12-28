@@ -53,9 +53,9 @@ export const mergeRuns = sqliteTable(
     proposalId: integer("proposal_id").primaryKey(),
     kind: text("kind", { enum: MERGE_KINDS }).notNull(),
     cursor: integer("cursor"),
-    moved: integer("moved").notNull().default(0),
-    revision: integer("revision").notNull().default(0),
-    failedRuns: integer("failed_runs").notNull().default(0),
+    moved: integer("moved").notNull(),
+    revision: integer("revision").notNull(),
+    failedRuns: integer("failed_runs").notNull(),
   },
   (table) => [
     check("merge_runs_kind", sql`${table.kind} in (${listed(MERGE_KINDS)})`),

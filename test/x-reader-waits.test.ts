@@ -40,7 +40,7 @@ const CASES = CHANGES.flatMap(([change, method, path, body]) =>
 
 function fetchWaitingFor(wait: string): void {
   instance.database.exec(
-    "insert into jobs (id, kind, item_id, address, state, next_attempt_at, wait_reason) values (?, 'fetch', 1, 'https://x.com/i/status/1', 'queued', ?, ?)",
+    "insert into jobs (id, kind, item_id, address, state, next_attempt_at, wait_reason, attempts, stale_requeues) values (?, 'fetch', 1, 'https://x.com/i/status/1', 'queued', ?, ?, 0, 0)",
     JOB,
     FAR,
     wait,

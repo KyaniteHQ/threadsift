@@ -28,7 +28,7 @@ describe("writes of one batch that depend on the write before them", () => {
     const itemId = await namedItem(instance, POST, quoting(POST, QUOTED), true);
 
     instance.database.exec(
-      "insert into ai_tasks (kind, inputs, input_revision, executor, deadline, state, result, item_id) values ('digest', 'the post', 0, 'http', 1, 'done', 'its summary', ?)",
+      "insert into ai_tasks (kind, inputs, input_revision, executor, deadline, state, result, item_id, purpose) values ('digest', 'the post', 0, 'http', 1, 'done', 'its summary', ?, 'work')",
       itemId,
     );
     await appliedUnderLease(instance, [{ id: POST, action: "delete" }], Date.now());

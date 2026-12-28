@@ -26,7 +26,7 @@ export const aiTasks = sqliteTable(
     sentAt: integer("sent_at"),
     answeredAt: integer("answered_at"),
     answerRefusals: integer("answer_refusals").notNull().default(0),
-    purpose: text("purpose", { enum: AI_TASK_PURPOSES }).notNull().default("work"),
+    purpose: text("purpose", { enum: AI_TASK_PURPOSES }).notNull(),
     release: integer("release"),
   },
   (table) => [

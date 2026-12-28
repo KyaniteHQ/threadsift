@@ -45,7 +45,7 @@ describe("the state of an Export", () => {
   const run = async (state: State) => {
     const [row] = await stored.db
       .insert(exportRuns)
-      .values({ state, createdAt: 1, updatedAt: 1 })
+      .values({ state, createdAt: 1, updatedAt: 1, tally: "{}", changesFrom: 0 })
       .returning({ id: exportRuns.id });
 
     assert.ok(row !== undefined);
@@ -133,9 +133,11 @@ describe("the state of an Export", () => {
     const exportId = await run("running");
     const itemId = await storedItem(db);
 
+    const queued = { state: "queued", attempts: 0, staleRequeues: 0, nextAttemptAt: 0 } as const;
+
     await db.insert(jobs).values([
-      { kind: "export", exportId, state: "queued", nextAttemptAt: 0 },
-      { kind: "related_pick", itemId, state: "queued", nextAttemptAt: 0 },
+      { ...queued, kind: "export", exportId },
+      { ...queued, kind: "related_pick", itemId },
     ]);
     for (const write of retiredExports(db, NOW)) await db.batch([write]);
 

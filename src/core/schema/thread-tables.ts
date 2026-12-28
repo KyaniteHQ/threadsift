@@ -58,8 +58,8 @@ export const threadComments = sqliteTable(
     score: integer("score"),
     postedAt: integer("posted_at"),
     eligible: integer("eligible", { mode: "boolean" }).notNull(),
-    byAuthor: integer("by_author", { mode: "boolean" }).notNull().default(false),
-    kept: integer("kept", { mode: "boolean" }).notNull().default(false),
+    byAuthor: integer("by_author", { mode: "boolean" }).notNull(),
+    kept: integer("kept", { mode: "boolean" }).notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.itemId, table.generation, table.position] }),

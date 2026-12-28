@@ -66,7 +66,7 @@ export function seedProposal<Kind extends ProposalKind>(
   if (state === "applying") {
     database
       .prepare(
-        "insert into merge_runs (proposal_id, kind, cursor, moved, revision) values (?, ?, ?, ?, ?)",
+        "insert into merge_runs (proposal_id, kind, cursor, moved, revision, failed_runs) values (?, ?, ?, ?, ?, 0)",
       )
       .run(proposalId, kind, run?.cursor ?? null, run?.moved ?? 0, run?.revision ?? 0);
   }

@@ -99,7 +99,7 @@ describe("the queue of Vault notes", () => {
 
     await queue(topic(busy), item(busy), item(idle));
     databaseOf(stored.file).exec(
-      "insert into jobs (kind, item_id, address, state, next_attempt_at) values ('fetch', ?, 'https://example.com/1', 'queued', 9000000000000)",
+      "insert into jobs (kind, item_id, address, state, next_attempt_at, attempts, stale_requeues) values ('fetch', ?, 'https://example.com/1', 'queued', 9000000000000, 0, 0)",
       busy,
     );
     assert.deepEqual(await due(), [topic(busy), item(idle)]);
