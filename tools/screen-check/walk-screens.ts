@@ -133,6 +133,7 @@ async function atStop(
   const visited = async (): Promise<Seen> => {
     await context.addInitScript(
       ([key, look]) => {
+        Reflect.deleteProperty(Document.prototype, "startViewTransition");
         if (window.location.protocol !== "about:") localStorage.setItem(key, look);
       },
       [looks.storageKey, JSON.stringify(looks.first)] as const,

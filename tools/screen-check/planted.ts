@@ -148,6 +148,13 @@ const PLANTED: Readonly<Record<string, Planted>> = {
       </script>`,
     faults: ['narrow-field: label > input "Late field" shows about'],
   },
+  "unseen-motion": {
+    body: `
+      <style>@keyframes come { from { opacity: 0 } }</style>
+      <div style="height: 3000px">Tall</div>
+      <div style="content-visibility: auto; contain-intrinsic-size: 1px 40px"><p style="animation: come 0.2s">Below the window</p></div>`,
+    faults: [],
+  },
   "light-field-on-dark": {
     body: `<label style="display: block; background: #000; color: #fff"><input type="checkbox"> Dark band</label>`,
     faults: ['scheme-mismatch: label > input "Dark band"'],
