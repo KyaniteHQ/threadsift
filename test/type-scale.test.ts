@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
 import { typeScaleProblems } from "../tools/type-scale.ts";
-import type { KnownInversion } from "../tools/type-scale.ts";
 
 const HEADINGS = `:root {
   --bp-phone: 480px; --bp-narrow: 760px;
@@ -15,8 +14,7 @@ const HEADINGS = `:root {
 .pg-title, .rd-title { font-size: calc(var(--t-section) + 0.5rem) }
 .md .h-2 { font-size: min(1.1em, var(--t-section)) }
 .md .h-3 { font-size: 1em }`;
-const problemsWith = (css: string, known: ReadonlyArray<KnownInversion> = []) =>
-  typeScaleProblems([{ path: "a.css", text: HEADINGS + css }], known);
+const problemsWith = (css: string) => typeScaleProblems([{ path: "a.css", text: HEADINGS + css }]);
 
 const RIGHT = [
   ".x { font-size: max(0.8rem, 12px) }",
@@ -88,15 +86,6 @@ describe("the type scale keeps its floors and the order of its headings", () => 
 
   it("refuses a size it cannot measure", () => {
     assert.match(problemsWith(".x { font-size: 1vh }").join(), /\.x has a size this check cannot/u);
-  });
-
-  it("allows a known inversion only while it exists and grows no further", () => {
-    const css = '.app[data-size="large"] .rd-title { font-size: max(1.2rem, 16px) }';
-    const known = { selector: '.app[data-size="large"] .rd-title', look: { "data-size": "large" } };
-
-    assert.deepEqual(problemsWith(css, [{ ...known, by: 0.8 }]), []);
-    assert.match(problemsWith(css, [{ ...known, by: 0.5 }]).join(), /smaller/u);
-    assert.match(problemsWith("", [{ ...known, by: 0.8 }]).join(), /keeps its place now/u);
   });
 
   it("fails when a band has no width", () => {

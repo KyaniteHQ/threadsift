@@ -591,10 +591,10 @@ export async function inspectScreen(visit: Visit): Promise<Seen> {
   const { at, looks, page } = visit;
   const findings = await loadFaults(visit);
   const controls = await page.evaluate(() => window.screenCheck.controls());
-  const asSeen = await page.evaluate(() => [
+  const asSeen = await page.evaluate(async () => [
     ...window.screenCheck.boxFaults(),
     ...window.screenCheck.controlFaults(),
-    ...window.screenCheck.bigTextSpills(),
+    ...(await window.screenCheck.bigTextSpills()),
   ]);
   const narrowed = await narrowFaults(visit);
 

@@ -42,6 +42,9 @@ interface Planted {
   readonly faults: ReadonlyArray<string>;
 }
 
+const PUSHED =
+  ".pushed, .pushed * { font-size: 1rem; line-height: 1.4; } .pushed { width: max-content; margin-inline-start: calc(100vw - 180px); white-space: nowrap; }";
+
 const PLANTED: Readonly<Record<string, Planted>> = {
   "all-sound": {
     body: `
@@ -257,6 +260,37 @@ const PLANTED: Readonly<Record<string, Planted>> = {
       'big-text-spill: div.grows > div "Inline words run on too"',
       'big-text-spill: tr > td "Fixed column"',
       'big-text-spill: div.grows > a "Wraps in a fixed row"',
+    ],
+  },
+  "past-page": {
+    body: `<style>${PUSHED} .late { display: none; } @container (max-width: 60rem) { .late { display: block; } }</style>
+      <div><button class="pushed"><span style="display: block">Pushed off</span></button></div>
+      <div style="width: 180px; margin-inline-start: calc(100vw - 200px); overflow: auto"><button class="pushed" style="margin: 0">Scrolled to</button></div>
+      <div style="overflow-y: auto"><section><button class="pushed">Pushes its page</button></section></div>
+      <div style="container-type: inline-size"><button class="pushed late">Comes with large text</button></div>
+      <div style="display: flex; justify-content: flex-end"><button style="font-size: 1rem">Kept inside</button></div>`,
+    faults: [
+      'big-text-cut: div > button.pushed "Pushed off"',
+      'big-text-cut: section > button.pushed "Pushes its page"',
+      'big-text-cut: div > button.pushed.late "Comes with large text"',
+    ],
+  },
+  "past-page-phone": {
+    group: "phone",
+    body: `<meta name="viewport" content="width=device-width, initial-scale=1">
+      <style>${PUSHED}</style>
+      <div style="position: fixed; inset: auto 0 0"><button style="width: 100%; font-size: 1rem; line-height: 1.4">Fixed bar</button></div>
+      <div><button class="pushed">Pushed off</button></div>`,
+    faults: ['big-text-cut: div > button.pushed "Pushed off"'],
+  },
+  "moved-along": {
+    body: `<style>.pushed { font-size: 1rem; line-height: 1.4; white-space: nowrap; }</style>
+      <button onclick="this.textContent = 'Pressed'" style="display: block">Press first</button>
+      <button onclick="this.nextElementSibling.firstElementChild.style.width = 'calc(100vw - 180px)'">Move it</button>
+      <div style="display: flex"><span style="flex: none"></span><button class="pushed" style="flex: none">Moved along</button></div>`,
+    faults: [
+      'press-moves: div > button.pushed "Moved along"',
+      'big-text-cut: div > button.pushed "Moved along"',
     ],
   },
   sliver: {

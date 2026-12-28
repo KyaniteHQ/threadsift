@@ -4,12 +4,6 @@ import { pixelsOf } from "./css-lengths.ts";
 
 type Choice = Readonly<Record<string, string>>;
 
-export interface KnownInversion {
-  readonly selector: string;
-  readonly look: Choice;
-  readonly by: number;
-}
-
 interface State {
   readonly choice: Choice;
   readonly width: number;
@@ -29,7 +23,6 @@ interface Winner {
 
 interface Finding {
   readonly kind: "floor" | "order" | "unknown";
-  readonly by: number;
   readonly problem: string;
 }
 
@@ -42,7 +35,6 @@ interface Screenful {
 
 const LABEL_FLOOR_PX = 12;
 const READING_FLOOR_PX = 16;
-const USUAL_FONT_PX = 16;
 const FONTS_PX = [16, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 22, 23, 24];
 const NARROWEST_PX = 320;
 const WIDEST_PX = 1920;
@@ -272,7 +264,7 @@ function judged(winner: Winner, measure: Measure): Array<Finding> {
   const inversion = inversionOf(text, size, limit);
 
   if (Number.isNaN(size)) {
-    return [{ kind: "unknown", by: 0, problem: "has a size this check cannot measure" }];
+    return [{ kind: "unknown", problem: "has a size this check cannot measure" }];
   }
 
   const findings: Array<Finding> = [];
@@ -280,7 +272,6 @@ function judged(winner: Winner, measure: Measure): Array<Finding> {
   if (size < floor - ROUNDING_PX) {
     findings.push({
       kind: "floor",
-      by: 0,
       problem: `is ${shown(size)}, under ${String(floor)}px`,
     });
   }
@@ -288,7 +279,6 @@ function judged(winner: Winner, measure: Measure): Array<Finding> {
   if (inversion !== null) {
     findings.push({
       kind: "order",
-      by: Math.abs(size - limit),
       problem: `is ${shown(size)}, ${inversion} than the section heading .rd-h (${shown(limit)})`,
     });
   }
@@ -338,26 +328,7 @@ function screensFor(
   });
 }
 
-function entryFor(
-  known: ReadonlyArray<KnownInversion>,
-  { rule }: Text,
-  by: number,
-  { choice, rem }: State,
-): KnownInversion | undefined {
-  const scale = Math.max(rem, USUAL_FONT_PX) / USUAL_FONT_PX;
-
-  return known.find(
-    (each) =>
-      each.selector === rule.selector &&
-      Object.entries(each.look).every(([name, value]) => choice[name] === value) &&
-      by <= each.by * scale + ROUNDING_PX,
-  );
-}
-
-export function typeScaleProblems(
-  sheets: ReadonlyArray<Sheet>,
-  known: ReadonlyArray<KnownInversion> = [],
-): Array<string> {
+export function typeScaleProblems(sheets: ReadonlyArray<Sheet>): Array<string> {
   const all = rulesOf(sheets);
   const needed = neededBy(all);
   const rules = all.filter(({ declarations }) =>
@@ -369,20 +340,14 @@ export function typeScaleProblems(
       : [],
   );
   const found = new Map<string, string>();
-  const met = new Set<KnownInversion>();
 
   const note = (winner: Winner, measure: Measure, state: State): void => {
     const at = `${winner.text.rule.path}: ${winner.text.rule.selector}`;
 
-    for (const { kind, by, problem } of judged(winner, measure)) {
+    for (const { kind, problem } of judged(winner, measure)) {
       const key = `${at} ${kind}`;
-      const entry = kind === "order" ? entryFor(known, winner.text, by, state) : undefined;
 
-      if (entry === undefined) {
-        found.set(key, found.get(key) ?? `${at} ${problem}, ${lookOf(state)}`);
-      } else if (state.rem === USUAL_FONT_PX) {
-        met.add(entry);
-      }
+      found.set(key, found.get(key) ?? `${at} ${problem}, ${lookOf(state)}`);
     }
   };
 
@@ -406,11 +371,6 @@ export function typeScaleProblems(
     ),
     ...[...bandsIn(rules)].flatMap(([band, limit]) =>
       Number.isFinite(limit) ? [] : [`no token --bp-${band} says how wide the band ${band} is`],
-    ),
-    ...known.flatMap((entry) =>
-      met.has(entry)
-        ? []
-        : [`${entry.selector} keeps its place now: remove it from tools/check-type-scale.ts`],
     ),
   ];
 }

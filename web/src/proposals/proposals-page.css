@@ -6,6 +6,7 @@
 }
 .pr-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s8);
 }
 .pr-notice {
@@ -50,6 +51,11 @@
 }
 .pr-row .acts p {
   margin: 0;
+}
+.pr-row .acts .btn {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .pr-sides {
   display: grid;

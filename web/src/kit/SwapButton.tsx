@@ -5,7 +5,7 @@ import { Icon } from "./Icon.tsx";
 import { Tooltip } from "./Tooltip.tsx";
 
 export const QUIET_BUTTON =
-  "btn btn-plain min-h-target min-w-target justify-items-start border-transparent px-0 text-body font-control underline underline-offset-[0.28em] [--button-over:transparent] hover:decoration-2";
+  "btn btn-plain min-h-target min-w-target justify-items-start whitespace-normal text-start border-transparent px-0 text-body font-control underline underline-offset-[0.28em] [--button-over:transparent] hover:decoration-2";
 
 export const DANGER_BUTTON =
   "btn min-h-target whitespace-normal border-warn px-s5 text-body font-control text-warn";
@@ -24,9 +24,9 @@ const SETTING_CLASS = {
 export type ButtonTone = keyof typeof SETTING_CLASS;
 
 const PAGE_CLASS = {
-  main: "btn btn-acc swap",
-  outlined: "btn swap",
-  quiet: "btn btn-quiet swap",
+  main: "btn btn-acc swap whitespace-normal",
+  outlined: "btn swap whitespace-normal",
+  quiet: "btn btn-quiet swap whitespace-normal",
 } as const satisfies Record<ButtonTone, string>;
 
 function Labels({
