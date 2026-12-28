@@ -16,6 +16,7 @@ import { still } from "./look.ts";
 const FIELD_FLOOR = 16;
 const PRESSED = "button, a.btn, [role='button'], summary";
 const MOST_SPILL = 2;
+const WHOLE_PAGE = 0.98;
 
 export interface TextSizes {
   readonly attribute: string;
@@ -24,7 +25,7 @@ export interface TextSizes {
 
 const measured = new WeakMap<Element, Set<string>>();
 
-function isNew(rule: string, element: Element): boolean {
+function isNew(rule: string, element: Element, place = ""): boolean {
   const look = document.querySelector<HTMLElement>("[data-style]")?.dataset["style"] ?? "";
   const { fontSize } = getComputedStyle(element);
   const state = [
@@ -34,6 +35,7 @@ function isNew(rule: string, element: Element): boolean {
     element.clientWidth,
     element.clientHeight,
     fontSize,
+    place,
   ].join("|");
   const seen = measured.get(element) ?? new Set<string>();
 
@@ -259,19 +261,26 @@ function spillOf(element: Element): number {
   );
 }
 
+const pageWidth = () => document.documentElement.clientWidth;
+
+function isScroller(element: Element): boolean {
+  const { left, right } = element.getBoundingClientRect();
+
+  return (
+    SCROLLED.has(getComputedStyle(element).overflowX) &&
+    element.scrollWidth > element.clientWidth &&
+    element.clientWidth < pageWidth() * WHOLE_PAGE &&
+    left >= -MOST_SPILL &&
+    right <= pageWidth() + MOST_SPILL
+  );
+}
+
 function pastPage(element: Element): number {
   const { left, right, width } = element.getBoundingClientRect();
-  const isScrolledTo = parentsOf(element.parentElement).some(
-    (parent) =>
-      SCROLLED.has(getComputedStyle(parent).overflowX) &&
-      parent.scrollWidth > parent.clientWidth &&
-      parent.querySelector("main") === null &&
-      parent.closest("main") !== parent,
-  );
 
-  return width === 0 || isScrolledTo
+  return width === 0 || parentsOf(element.parentElement).some((parent) => isScroller(parent))
     ? 0
-    : Math.round(Math.max(0, -left, right - document.documentElement.clientWidth));
+    : Math.round(Math.max(0, -left, right - pageWidth()));
 }
 
 const HELD_VIEWPORT = "width=device-width, initial-scale=1, minimum-scale=1";
@@ -283,12 +292,14 @@ async function atBigText<Found>(look: () => Found): Promise<Found> {
 
   if (viewport !== null) viewport.content = HELD_VIEWPORT;
   root.style.fontSize = "200%";
-  await still();
 
-  const found = look();
+  const found = await still()
+    .then(look)
+    .finally(() => {
+      root.style.fontSize = was.fontSize;
+      if (viewport !== null) viewport.content = was.viewport;
+    });
 
-  root.style.fontSize = was.fontSize;
-  if (viewport !== null) viewport.content = was.viewport;
   await still();
 
   return found;
@@ -325,17 +336,29 @@ function spillFaults(elements: ReadonlyArray<Element>): Array<Fault> {
   });
 }
 
-export function bigTextSpills(): Promise<Array<Fault>> {
+function textHolders(): Array<Element> {
   const written = drawn()
     .filter((element) => hasText(element))
     .flatMap((element) => boxesHolding(element));
-  const holders = [...new Set(written.concat(drawnControls(PRESSED)))];
-  const holding = holders.filter((element) => isNew("big-text-spill", element));
-  const onPage = [...new Set(holders.concat(drawnControls(CONTROLS)))].filter(
-    (element) => isNew("big-text-cut", element) && pastPage(element) === 0,
-  );
 
-  return holding.length === 0 && onPage.length === 0
+  return [...new Set(written.concat(drawnControls(PRESSED)))];
+}
+
+const textAndControls = () => [...new Set(textHolders().concat(drawnControls(CONTROLS)))];
+
+const placeAcross = (element: Element) =>
+  [element.getBoundingClientRect().x.toFixed(0), pageWidth()].join(" ");
+
+export function bigTextSpills(): Promise<Array<Fault>> {
+  const holding = textHolders().filter((element) => isNew("big-text-spill", element));
+  const before = textAndControls();
+  const changed = before.filter((element) => isNew("big-text-cut", element, placeAcross(element)));
+  const pastAlready = new Set(before.filter((element) => pastPage(element) > 0));
+
+  return holding.length === 0 && changed.length === 0
     ? Promise.resolve([])
-    : atBigText(() => [...spillFaults(holding), ...cutFaults(onPage)]);
+    : atBigText(() => [
+        ...spillFaults(holding),
+        ...cutFaults(textAndControls().filter((element) => !pastAlready.has(element))),
+      ]);
 }

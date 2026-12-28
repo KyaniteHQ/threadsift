@@ -644,8 +644,10 @@
   color: var(--text);
   cursor: pointer;
   font: inherit;
+  text-align: start;
   text-decoration: underline 1px;
   text-underline-offset: 0.28em;
+  white-space: normal;
 }
 :is(.cm-stub, .cm-hidden) {
   color: var(--muted);
