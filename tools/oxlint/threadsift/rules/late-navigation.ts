@@ -121,23 +121,76 @@ function scrolls(node: Node): boolean {
   return node.type === "AssignmentExpression" && SCROLL_PLACES.has(memberName(node.left) ?? "");
 }
 
+const ASKED_PLACES = new Set(["current", "scrollLeft", "scrollTop", "scrollX", "scrollY"]);
+
 function asksFirst(test: Node): boolean {
   return ownNodes(test).some(
-    (node) => node.type === "CallExpression" || memberName(node) === "current",
+    (node) => node.type === "CallExpression" || ASKED_PLACES.has(memberName(node) ?? ""),
   );
 }
 
+function rootOf(node: Node): string | null {
+  if (node.type === "MemberExpression") return rootOf(node.object);
+
+  if (node.type === "ChainExpression") return rootOf(node.expression);
+
+  return node.type === "Identifier" ? node.name : null;
+}
+
+function isNothing(node: Node): boolean {
+  return (
+    (node.type === "Literal" && node.value === null) ||
+    (node.type === "Identifier" && node.name === "undefined")
+  );
+}
+
+function onlyExists(test: Node, scrolled: ReadonlySet<string>): boolean {
+  if (test.type === "UnaryExpression") return onlyExists(test.argument, scrolled);
+
+  if (test.type === "LogicalExpression") {
+    return onlyExists(test.left, scrolled) && onlyExists(test.right, scrolled);
+  }
+
+  if (test.type === "BinaryExpression") {
+    if (isNothing(test.right)) return onlyExists(test.left, scrolled);
+
+    return isNothing(test.left) && onlyExists(test.right, scrolled);
+  }
+
+  return (
+    scrolled.has(rootOf(test) ?? "") &&
+    ownNodes(test).every(
+      (node) => node.type !== "CallExpression" && !SCROLL_PLACES.has(memberName(node) ?? ""),
+    )
+  );
+}
+
+function scrolledBy(node: Node): ReadonlySet<string> {
+  const places =
+    node.type === "AssignmentExpression"
+      ? [node.left]
+      : node.type === "CallExpression"
+        ? [node.callee.type === "MemberExpression" ? node.callee.object : null, ...node.arguments]
+        : [];
+
+  return new Set(places.flatMap((place) => (place === null ? [] : (rootOf(place) ?? []))));
+}
+
 function isAsked(node: Node, owner: FunctionNode): boolean {
+  const scrolled = scrolledBy(node);
+  const waited =
+    bodyNodes(owner).findLast((each) => each.type === "AwaitExpression" && isBefore(each, node))
+      ?.range[1] ?? owner.range[0];
+  const asks = ({ test }: ESTree.IfStatement) =>
+    test.range[1] >= waited && asksFirst(test) && !onlyExists(test, scrolled);
+
   for (let at = node.parent; at !== null && at !== owner; at = at.parent) {
-    if (at.type === "IfStatement" && asksFirst(at.test)) return true;
+    if (at.type === "IfStatement" && asks(at)) return true;
   }
 
   return bodyNodes(owner).some(
     (each) =>
-      each.type === "IfStatement" &&
-      isBefore(each, node) &&
-      leaves(each.consequent) &&
-      asksFirst(each.test),
+      each.type === "IfStatement" && isBefore(each, node) && leaves(each.consequent) && asks(each),
   );
 }
 

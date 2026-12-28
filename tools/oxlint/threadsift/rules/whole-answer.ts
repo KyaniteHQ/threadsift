@@ -87,10 +87,49 @@ function isSuccess(value: Node): boolean {
   );
 }
 
-function askedOf(node: Node, member: "ok" | "status"): string | null {
+const ANSWER_NAME = /response|reply|answer/iu;
+
+function namesAnswer(node: Node): boolean {
+  if (node.type === "MemberExpression") {
+    return ANSWER_NAME.test(memberName(node) ?? "") || namesAnswer(node.object);
+  }
+
+  return node.type === "Identifier" && ANSWER_NAME.test(node.name);
+}
+
+function comesFromRequest(context: Context, identifier: Identifier): boolean {
+  const definition = definitionOf(context, identifier);
+
+  if (definition?.type === "Parameter") {
+    return context.sourceCode.getText(definition.name).endsWith(": Response");
+  }
+
+  const made = definition?.node.type === "VariableDeclarator" ? definition.node.init : null;
+
+  if (made?.type !== "AwaitExpression" || made.argument.type !== "CallExpression") return false;
+
+  const { callee } = made.argument;
+
+  return (
+    (callee.type === "Identifier" && callee.name === "fetch") ||
+    requestOf(context, made.argument) !== null
+  );
+}
+
+function isResponse(context: Context, object: Node): boolean {
+  let root = object;
+
+  while (root.type === "MemberExpression") root = root.object;
+
+  return namesAnswer(object) || (root.type === "Identifier" && comesFromRequest(context, root));
+}
+
+function askedOf(context: Context, node: Node, member: "ok" | "status"): string | null {
   if (node.type !== "MemberExpression" || memberName(node) !== member) return null;
 
   let { object } = node;
+
+  if (member === "ok" && !isResponse(context, object)) return null;
 
   while (object.type === "MemberExpression") ({ object } = object);
 
@@ -110,13 +149,13 @@ function testedResponse(context: Context, test: Node, refused: boolean): string 
     );
   }
 
-  if (given.type !== "BinaryExpression") return refused ? null : askedOf(given, "ok");
+  if (given.type !== "BinaryExpression") return refused ? null : askedOf(context, given, "ok");
 
   const equals = given.operator === "===" || given.operator === "==";
   const differs = given.operator === "!==" || given.operator === "!=";
 
   return (refused ? differs : equals) && isSuccess(given.right)
-    ? askedOf(given.left, "status")
+    ? askedOf(context, given.left, "status")
     : null;
 }
 
@@ -149,30 +188,74 @@ function endingOf(statement: Node | null): Node | null {
   return last?.type === "ReturnStatement" || last?.type === "ThrowStatement" ? last.argument : null;
 }
 
-function toldApart(at: Node, response: string): boolean {
+function decides(node: Node): boolean {
+  for (let at = node; !isFunction(at) && at.parent !== null; at = at.parent) {
+    const { parent } = at;
+
+    if (
+      parent.type === "ReturnStatement" ||
+      parent.type === "ThrowStatement" ||
+      (parent.type === "VariableDeclarator" && parent.init === at) ||
+      (parent.type === "SwitchStatement" && parent.discriminant === at) ||
+      ((parent.type === "IfStatement" || parent.type === "ConditionalExpression") &&
+        parent.test === at)
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function isWithin(node: Node, outer: Node): boolean {
+  return node.range[0] >= outer.range[0] && node.range[1] <= outer.range[1];
+}
+
+function toldApart(
+  context: Context,
+  at: Node,
+  response: string,
+  answered: ReadonlyArray<Node>,
+): boolean {
   const owner = functionAround(at);
 
   return (
     owner !== null &&
     [...nodesIn(owner)].some(
       (node) =>
-        askedOf(node, "status") === response &&
-        !(node.parent?.type === "BinaryExpression" && isSuccess(node.parent.right)),
+        askedOf(context, node, "status") === response &&
+        !(node.parent?.type === "BinaryExpression" && isSuccess(node.parent.right)) &&
+        !answered.some((each) => isWithin(node, each)) &&
+        decides(node),
     )
   );
 }
 
-function hidesRefusal(context: Context, result: Node | null, response: string | null): boolean {
+function hidesRefusal(
+  context: Context,
+  result: Node | null,
+  response: string | null,
+  answered: ReadonlyArray<Node>,
+): boolean {
   return (
     result !== null &&
     response !== null &&
     isFixed(context, result) &&
     !names(result, response) &&
-    !toldApart(result, response)
+    !toldApart(context, result, response, answered)
   );
 }
 
-function collapsedBranch(context: Context, { test, consequent, alternate }: ESTree.IfStatement) {
+function after(statement: ESTree.IfStatement): ReadonlyArray<Node> {
+  const { parent } = statement;
+
+  return parent.type === "BlockStatement"
+    ? parent.body.filter((each) => isBefore(statement, each))
+    : [];
+}
+
+function collapsedBranch(context: Context, branch: ESTree.IfStatement) {
+  const { test, consequent, alternate } = branch;
   const refused = testedResponse(context, test, true);
   const answered = testedResponse(context, test, false);
   const [side, response] = refused === null ? [alternate, answered] : [consequent, refused];
@@ -180,8 +263,13 @@ function collapsedBranch(context: Context, { test, consequent, alternate }: ESTr
   if (side === null || response === null || names(side, response)) return null;
 
   const result = endingOf(side);
+  const other = refused === null ? consequent : alternate;
+  const success = [
+    ...(other === null ? [] : [other]),
+    ...(refused !== null && leaves(consequent) ? after(branch) : []),
+  ];
 
-  return hidesRefusal(context, result, response) ? result : null;
+  return hidesRefusal(context, result, response, success) ? result : null;
 }
 
 function collapsedAfter(context: Context, branch: ESTree.IfStatement): Node | null {
@@ -190,28 +278,30 @@ function collapsedAfter(context: Context, branch: ESTree.IfStatement): Node | nu
 
   if (response === null || parent.type !== "BlockStatement" || !leaves(consequent)) return null;
 
-  const rest = parent.body.filter((each) => isBefore(branch, each));
+  const rest = after(branch);
   const result = endingOf(rest.at(-1) ?? null);
 
-  return hidesRefusal(context, result, response) && !rest.some((each) => names(each, response))
+  return hidesRefusal(context, result, response, [consequent]) &&
+    !rest.some((each) => names(each, response))
     ? result
     : null;
 }
 
-function collapsedCase(context: Context, { discriminant, cases }: ESTree.SwitchStatement) {
-  const response = askedOf(discriminant, "status");
+function collapsedCase(context: Context, choice: ESTree.SwitchStatement) {
+  const { discriminant, cases } = choice;
+  const response = askedOf(context, discriminant, "status");
   const tellsApart = cases.some(({ test }) => test !== null && !isSuccess(test));
   const otherwise = cases.find(({ test }) => test === null)?.consequent.at(-1) ?? null;
   const result = endingOf(otherwise);
 
-  return !tellsApart && hidesRefusal(context, result, response) ? result : null;
+  return !tellsApart && hidesRefusal(context, result, response, [choice]) ? result : null;
 }
 
 function answersOnlyWhether(context: Context, argument: Node): boolean {
   const value = argument.type === "Identifier" ? valueOf(context, argument) : argument;
 
   return (
-    askedOf(value, "ok") !== null ||
+    askedOf(context, value, "ok") !== null ||
     (value.type === "BinaryExpression" && testedResponse(context, value, false) !== null)
   );
 }
@@ -246,8 +336,9 @@ export const wholeAnswerRule = defineRule({
       ConditionalExpression({ test, consequent, alternate }) {
         const refused = testedResponse(context, test, true);
         const node = refused === null ? alternate : consequent;
+        const other = refused === null ? consequent : alternate;
 
-        if (hidesRefusal(context, node, refused ?? testedResponse(context, test, false))) {
+        if (hidesRefusal(context, node, refused ?? testedResponse(context, test, false), [other])) {
           context.report({ node, messageId: "refusal" });
         }
       },
