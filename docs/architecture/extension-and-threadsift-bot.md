@@ -37,6 +37,7 @@ Reddit allows about 100 requests in 600 seconds. Read hidden replies by permalin
 ### Release
 
 - The change lands on `main` first, and then the owner pushes the tag `bot-v<N>`.
+- Until the new tag is pushed, `test/bot-release.test.ts` fails on a machine whose `origin` uses SSH. It passes in GitHub Actions.
 - The seven released file names are fixed in every installed script (`RELEASED`). After adding or renaming one, install the bot again, because an installed script refuses the new list.
 - The bot never moves back to an older release.
 - A routine run cannot save a skill. It stages the file, and the owner's next chat turn saves it, so for a while a new script runs under the previous release's skill.
