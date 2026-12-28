@@ -7,6 +7,8 @@ import { pageSourceReader } from "./page-source-reader.ts";
 
 const READERS: ReadonlyArray<ClaimingReader> = [redditReader, xReader, githubReader];
 
+export const SOURCE_READERS: ReadonlyArray<SourceReader> = [...READERS, pageSourceReader];
+
 export function readerOf(address: string): SourceReader {
   return READERS.find((reader) => reader.takes(address)) ?? pageSourceReader;
 }
