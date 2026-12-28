@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 
-import { afterAll, beforeAll, describe, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { SessionStateSchema } from "../src/core/contract/access-wire.ts";
 import { Instance } from "./instance.ts";
-import { paste } from "./library-fixtures.ts";
-import { bearer, callBoth, connectBoth, createAgentToken } from "./mcp-client.ts";
+import { bearer, createAgentToken } from "./mcp-client.ts";
 
 const NEIGHBOUR = "http://localhost:8080";
 
@@ -68,31 +67,5 @@ describe("what a request may do", () => {
       statuses,
       paths.map((path) => [path, 400]),
     );
-  });
-
-  it("is told when to search again while a part of the library is not indexed yet, over /mcp too", async () => {
-    const id = await paste(instance, "indexing", { title: "Indexing" });
-
-    const agents = await connectBoth(instance, await createAgentToken(instance, "searcher"));
-
-    instance.database.exec(
-      "insert into search_parts (item_id, kind, body) values (?, 'post-text', 'Not indexed yet')",
-      id,
-    );
-
-    const logged = vi.spyOn(console, "error");
-
-    try {
-      const answers = await callBoth(agents, "search", { q: "indexing" });
-
-      assert.deepEqual(
-        answers.map(({ isError, body }) => [isError, body]),
-        answers.map(() => [true, { code: "search-indexing", retryAfter: 60 }]),
-      );
-      assert.equal(logged.mock.calls.length, 0);
-    } finally {
-      await agents.legacy.close();
-      await agents.modern.close();
-    }
   });
 });

@@ -67,6 +67,10 @@ export const items = sqliteTable(
     check("items_post_text_check", sql`${table.postText} is null or ${table.postTextKey} is null`),
     check("items_reason_check", sql`${table.reason} in (${listed(FAILURE_REASONS)})`),
     check(
+      "items_read_at_end_check",
+      sql`${table.readingProgress} is not ${sql.raw(String(READING_PROGRESS_MAX))} or ${table.readToEnd} = 1`,
+    ),
+    check(
       "items_source_kind_check",
       sql`${table.source} is (${caseOf(table.kind, SOURCE_OF_KIND)})`,
     ),
@@ -80,8 +84,6 @@ export const items = sqliteTable(
     index("items_post_text_key").on(table.postTextKey),
   ],
 );
-
-export const IS_READ = sql<boolean>`(${items.readToEnd} or coalesce(${items.readingProgress} = ${READING_PROGRESS_MAX}, 0))`;
 
 export const githubRepos = sqliteTable("github_repos", {
   itemId: integer("item_id")

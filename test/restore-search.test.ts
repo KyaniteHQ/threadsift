@@ -17,7 +17,7 @@ const PartSchema = z.object({
   item: z.number(),
   kind: z.string(),
   body: z.string(),
-  folded: z.string().nullable(),
+  folded: z.string(),
   highlight: z.number().nullable(),
 });
 

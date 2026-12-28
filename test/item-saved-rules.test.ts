@@ -15,8 +15,6 @@ import { queuedNote, vaultOn } from "./reading-fixtures.ts";
 const ADDRESS = "https://short.example/a";
 const FULL = "https://www.reddit.com/r/sqlite/comments/abc123";
 
-const UNFETCHED = { id: 1, normalizedUrl: ADDRESS };
-
 const TWO_ITEMS = `
   insert into items (id, source, kind, normalized_url, original_url, saved_at) values
     (1, 'other', 'link', '${ADDRESS}', '${ADDRESS}', 1),
@@ -145,7 +143,7 @@ it.each([
     await vaultOn(db);
     database.exec("update items set fetch_result = ? where id = 1", fetched);
 
-    const change = itemPromotedAndFetching(db, UNFETCHED, link, { address: FULL, now: 1 });
+    const change = itemPromotedAndFetching(db, ADDRESS, link, { address: FULL, now: 1 });
 
     assert.ok((await commit(db, { change })) !== null);
     assert.deepEqual(
@@ -168,7 +166,7 @@ it.each([
 
 it("gives an Item its real address and only stops its reads", () =>
   withItems(OPEN_JOBS + CAPTURED, async (db, database) => {
-    const renamed = itemPromoted(db, UNFETCHED, LINK);
+    const renamed = itemPromoted(db, ADDRESS, LINK);
 
     assert.ok((await commit(db, { renamed: written(renamed) })) !== null);
     assert.deepEqual(opened(database), [{ id: 3, value: "https://short.example/b" }]);

@@ -15,6 +15,7 @@ import {
 import { DIGEST_CELLS, SUPPLIED_DIGEST_CELLS } from "./restore-digest-cells.ts";
 import { DIGEST_X_POST_CELLS, X_AUTHOR_CELLS } from "./restore-item-cells.ts";
 import {
+  ALIAS_RULE,
   CATALOG_ENTRY_RULE,
   HIGHLIGHT_RULE,
   LOG_ENTRY_RULE,
@@ -34,7 +35,7 @@ function oneRow(singleton: Singleton, ...columns: ReadonlyArray<string>): Backup
 
 export const BACKUP_TABLES = {
   items: ITEMS_TABLE,
-  item_aliases: ofItem("normalized_url", "address", "item_id"),
+  item_aliases: { ...ofItem("normalized_url", "address", "item_id"), rule: ALIAS_RULE },
   github_repos: {
     scope: "per-item",
     columns: ["item_id", "description", "stars", "language", "license", "topics", "pushed_at"],

@@ -1,5 +1,3 @@
-import type { Kind } from "./item-contract.ts";
-
 export const YOUTUBE_HOSTS: ReadonlySet<string> = new Set([
   "youtube.com",
   "m.youtube.com",
@@ -59,23 +57,17 @@ export function youtubeAddress(address: string): string {
   return url.href;
 }
 
-export function storedAddressPaths(
-  link: Readonly<{ normalizedUrl: string; kind: Kind }>,
-): ReadonlyArray<string> {
-  const url = new URL(link.normalizedUrl);
-  const root = link.kind === "github-repo" && /^\/[^/]+\/[^/]+$/u.test(url.pathname);
+export function storedAddressPaths(normalizedUrl: string): ReadonlyArray<string> {
+  const url = new URL(normalizedUrl);
 
-  if (!root && !hasShareToken(url.hostname)) return [];
+  if (!YOUTUBE_HOSTS.has(url.hostname)) return [];
 
-  const id = videoId(url);
+  const namesVideo = videoId(url) !== null;
   url.search = "";
   const paths = [url.href];
 
-  if (id !== null) {
+  if (namesVideo) {
     url.hostname = "m.youtube.com";
-    paths.push(url.href);
-    url.hostname = "youtu.be";
-    url.pathname = `/${id}`;
     paths.push(url.href);
   }
 

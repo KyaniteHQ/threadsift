@@ -3,6 +3,7 @@ import { z } from "zod";
 import { CATALOG_KEY_MAX } from "../../../core/contract/catalog-key-limit.ts";
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import { KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
+import { isRedditShareLink } from "../../../core/contract/links.ts";
 import {
   PENDING_PAGE_ADDRESS_FIELD,
   PENDING_PAGE_FIELD,
@@ -10,6 +11,7 @@ import {
 import { isReadableText } from "../../../core/contract/plain-text.ts";
 import { MERGE_KINDS } from "../../../core/contract/proposal-contract.ts";
 import type { ProposalKind } from "../../../core/contract/proposal-contract.ts";
+import { READING_PROGRESS_MAX } from "../../../core/contract/reading-progress.ts";
 import { WholeCount } from "../../../core/contract/whole-count.ts";
 import { QuotedPostSchema, X_POST_ROLES } from "../../../core/contract/x-post-contract.ts";
 import { PATH_ACTIONS } from "../../../core/schema/log-tables.ts";
@@ -119,6 +121,12 @@ export const MEDIA_RULE: RowRule = (row) =>
   (row["outcome"] === "stored") ===
   (!isAbsent(row["file_key"]) && !isAbsent(row["content_type"]) && !isAbsent(row["size"]));
 
+export const ALIAS_RULE: RowRule = (row) => {
+  const address = z.string().safeParse(row["address"]);
+
+  return address.success && !(URL.canParse(address.data) && isRedditShareLink(address.data));
+};
+
 export const THREAD_RULE: RowRule = (row) =>
   row["source"] === "reddit" ||
   (isAbsent(row["linked_url"]) && isAbsent(row["post_link"]) && isAbsent(row["archived_at"]));
@@ -146,6 +154,7 @@ export const ITEM_RULE: RowRule = (row) => {
     validPage(row) &&
     kind.success &&
     SOURCE_OF_KIND[kind.data] === row["source"] &&
-    (row["post_text"] === null || row["post_text_key"] === null)
+    (row["post_text"] === null || row["post_text_key"] === null) &&
+    (row["reading_progress"] !== READING_PROGRESS_MAX || row["read_to_end"] === 1)
   );
 };

@@ -44,7 +44,7 @@ const GROUPS: Readonly<Partial<Record<TableName, Groups>>> = {
     { post_text: [null, "", "text"], post_text_key: [null, POST_TEXT_KEY] },
     { reason: [null, ...FAILURE_REASONS, UNKNOWN] },
     { digest_marker: [null, ...DIGEST_FAILURES, UNKNOWN] },
-    { reading_progress: [null, 0, 1, 1.5, 100, 101] },
+    { reading_progress: [null, 0, 1, 1.5, 100, 101], read_to_end: [0, 1] },
     { resurfaced_on: [null, 0, 1, DAY_MS, DAY_MS + 1] },
   ],
   threads: [
@@ -278,6 +278,15 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
     assert.deepEqual(new Set(taken), new Set(["valid"]));
     assert.deepEqual(new Set([...refused, ...altered]), new Set(["format"]));
     assert.equal(verdictOf("pins", { from_key: "Caf\u00E9" }), "format");
+  });
+
+  it("refuses a Short-link alias that ends at another link to resolve", () => {
+    const [post, share] = ["comments/abc/a_post/", "s/AbC123"].map((path) =>
+      verdictOf("item_aliases", { address: `https://www.reddit.com/r/library/${path}` }),
+    );
+
+    assert.equal(post, "valid");
+    assert.notEqual(share, "valid");
   });
 
   it("refuses a Highlight whose quote is empty or whose context has no end", () => {

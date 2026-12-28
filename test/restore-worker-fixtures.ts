@@ -17,7 +17,7 @@ async function schema(binding: Env["DB"]) {
   assert.ok(migration !== undefined);
   const statements = source.rows(
     z.object({ sql: z.string() }),
-    "select sql from sqlite_master where sql is not null and name not like 'sqlite_%' and name not glob 'search_index_*' and name not glob 'search_words_*' order by case type when 'table' then 1 when 'index' then 2 else 3 end,rowid",
+    "select sql from sqlite_master where sql is not null and name not like 'sqlite_%' and name not glob 'search_words_*' order by case type when 'table' then 1 when 'index' then 2 else 3 end,rowid",
   );
   await binding.batch(
     [

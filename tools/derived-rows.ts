@@ -72,7 +72,6 @@ const WAIT_ENDS: Readonly<Record<WaitReason, WaitEnd>> = {
       "items.savedAt": "it never changes",
       "disagreementPins.highDigest": DECIDED_PAIR,
       "disagreementPins.lowDigest": DECIDED_PAIR,
-      "searchParts.folded": "the search only finds the candidates",
       "searchParts.kind": "the search only finds the candidates",
       "topicPages.revision": "it rises with each new overview",
       "topicPages.builtFrom": "it names the Digests of the overview",
@@ -473,7 +472,6 @@ export const MADE_ROWS: ReadonlyArray<MadeRows> = [
     madeBy: ["src/features/related/core/related-input.ts#readPick"],
     alsoReads: {
       "items.savedAt": "it orders the candidates and never changes",
-      "searchParts.folded": "the search only finds the candidates",
       "searchParts.kind": "the search only finds the candidates",
     },
   },

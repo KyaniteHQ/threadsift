@@ -1,11 +1,9 @@
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
 
 import { hasDigest } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { items, searchParts } from "../../../core/schema/schema.ts";
-import { pendingRead } from "./search-index.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
 
 interface Similar {
@@ -42,7 +40,7 @@ function neighbours(db: Database, { itemId, most }: Readonly<Similar>): SQL {
   return sql`select id as item_id, ${most} + row_number() over (order by saved_at desc, id desc) as place from ${newest}`;
 }
 
-function rankedItems(db: Database, similar: Readonly<Similar>) {
+export function similarItems(db: Database, similar: Readonly<Similar>) {
   const near = neighbours(db, similar);
   const found = similar.terms.length === 0 ? near : sql`${matches(similar)} union all ${near}`;
   const place = sql<number>`min(found.place)`.as("similar_place");
@@ -54,14 +52,4 @@ function rankedItems(db: Database, similar: Readonly<Similar>) {
     .orderBy(asc(place))
     .limit(similar.most)
     .as("similar");
-}
-
-export async function similarItems<Read extends BatchItem<"sqlite">>(
-  db: Database,
-  similar: Readonly<Similar>,
-  read: (ranked: ReturnType<typeof rankedItems>) => Read,
-): Promise<Read["_"]["result"] | "indexing"> {
-  const [[row], rows] = await db.batch([pendingRead(db), read(rankedItems(db, similar))]);
-
-  return row?.pending === 1 ? "indexing" : rows;
 }

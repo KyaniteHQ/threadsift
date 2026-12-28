@@ -14,31 +14,21 @@ import { readingStopped } from "./item-reading.ts";
 
 const holder = alias(items, "holder");
 
-export interface UnfetchedItem {
-  readonly id: number | undefined;
-  readonly normalizedUrl: string;
+function unfetchedAt(shortLink: string): SQL {
+  return sql`${eq(items.normalizedUrl, shortLink)} and ${isNull(items.fetchedAt)}`;
 }
 
-function unfetchedAt({ id, normalizedUrl }: Readonly<UnfetchedItem>): SQL {
-  const heldAt =
-    id === undefined
-      ? eq(items.normalizedUrl, normalizedUrl)
-      : sql`${eq(items.id, id)} and ${eq(items.normalizedUrl, normalizedUrl)}`;
-
-  return sql`(${heldAt}) and ${isNull(items.fetchedAt)}`;
+export function holdsNoUnfetchedItem(db: Database, shortLink: string) {
+  return holdsNoRow(db, items, unfetchedAt(shortLink));
 }
 
-export function holdsNoUnfetchedItem(db: Database, item: Readonly<UnfetchedItem>) {
-  return holdsNoRow(db, items, unfetchedAt(item));
-}
-
-function promotable(db: Database, item: Readonly<UnfetchedItem>, normalizedUrl: string): SQL {
+function promotable(db: Database, shortLink: string, normalizedUrl: string): SQL {
   const taken = db
     .select({ one: sql`1` })
     .from(holder)
     .where(eq(holder.normalizedUrl, normalizedUrl));
 
-  return sql`${unfetchedAt(item)} and ${notExists(taken)}`;
+  return sql`${unfetchedAt(shortLink)} and ${notExists(taken)}`;
 }
 
 function renamedSteps(db: Database, where: SQL, { normalizedUrl, kind, source }: Readonly<Link>) {
@@ -48,24 +38,28 @@ function renamedSteps(db: Database, where: SQL, { normalizedUrl, kind, source }:
   };
 }
 
-export function itemPromoted(db: Database, item: Readonly<UnfetchedItem>, link: Readonly<Link>) {
-  const { stopped, renamed } = renamedSteps(db, promotable(db, item, link.normalizedUrl), link);
+export function itemPromoted(db: Database, shortLink: string, link: Readonly<Link>) {
+  const { stopped, renamed } = renamedSteps(
+    db,
+    promotable(db, shortLink, link.normalizedUrl),
+    link,
+  );
 
   return [...stopped, renamed] as const;
 }
 
-export interface FetchOpening {
+interface FetchOpening {
   readonly address: string;
   readonly now: number;
 }
 
 export function itemPromotedAndFetching(
   db: Database,
-  item: Readonly<UnfetchedItem>,
+  shortLink: string,
   link: Readonly<Link>,
   { address, now }: FetchOpening,
 ): Change<OpenedJobs> {
-  const where = promotable(db, item, link.normalizedUrl);
+  const where = promotable(db, shortLink, link.normalizedUrl);
   const { stopped, renamed } = renamedSteps(db, where, link);
   const changed = sql`(${items.source}, ${items.kind}) is not (${link.source}, ${link.kind})`;
   const opening = openingItemJob(db, {

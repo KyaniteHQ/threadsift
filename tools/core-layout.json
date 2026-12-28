@@ -160,7 +160,6 @@
       "tag_merge_proposals",
       "topic_merge_proposals"
     ],
-    "search_index": ["search_parts"],
     "search_words": ["search_parts"]
   },
   "unnamedTableWrites": [
@@ -256,7 +255,6 @@
       "pasted-item.ts",
       "post-text.ts",
       "revision-write.ts",
-      "search-index.ts",
       "search-rebuilt-after.ts",
       "search-tags.ts",
       "shelf-item.ts",

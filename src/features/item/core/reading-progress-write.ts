@@ -4,7 +4,7 @@ import { READING_PROGRESS_MAX } from "../../../core/contract/reading-progress.ts
 import type { ReadingProgressRequest } from "../../../core/contract/reading-progress.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { heldBatch } from "../../../core/library-hold/restore-hold.ts";
-import { IS_READ, items } from "../../../core/schema/schema.ts";
+import { items } from "../../../core/schema/schema.ts";
 import { HOLDS_CONTENT } from "./holds-content.ts";
 import { itemRead } from "./item-selection.ts";
 import { unchangedSince, writtenAtRevision } from "./revision-write.ts";
@@ -29,7 +29,7 @@ export function setReadingProgress(
       [
         db
           .update(items)
-          .set({ readingProgress: percent, readToEnd: completes ? true : IS_READ })
+          .set({ readingProgress: percent, ...(completes ? { readToEnd: true } : null) })
           .where(and(itemId, changes)),
         itemRead(db, { id }),
       ] as const,

@@ -1,12 +1,12 @@
 import type { SQL } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { IS_READ, items } from "../../../core/schema/schema.ts";
+import { items } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 
 const READING_AFTER = {
   "other-text": { readingProgress: null, readToEnd: false },
-  "post-gone": { readingProgress: null, readToEnd: IS_READ },
+  "post-gone": { readingProgress: null },
 };
 
 export function itemTextReplaced(db: Database, where: SQL, by: keyof typeof READING_AFTER) {
