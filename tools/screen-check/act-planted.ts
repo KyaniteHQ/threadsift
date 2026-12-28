@@ -8,34 +8,243 @@ import { loadFaults } from "./act-load.ts";
 import { panelFaults } from "./act-panels.ts";
 import { pressFaults } from "./act-press.ts";
 import type { Crew } from "./act-stage.ts";
-import type { Landmarks } from "./walk-visit.ts";
+import type { WalkScreen } from "./walk-screens.ts";
+import type { Finding, Landmarks } from "./walk-visit.ts";
 
-const PLANTED = [
-  "blank-required",
-  "blocked-sends",
-  "dead-press",
-  "empty-group",
-  "focus-scrolls",
-  "glued-name",
-  "held-read",
-  "help-kept",
-  "label-in-name",
-  "left-to-right",
-  "long-line",
-  "required-said",
-  "resize-panel",
-  "restore-unsaid",
-  "same-name",
-  "sent-twice",
-  "signed-out",
-  "typing-lost",
-  "typing-reads",
-  "untitled",
+type Planted = readonly [rule: string, ...named: ReadonlyArray<string>];
+
+const PRESS_FAULTS: ReadonlyArray<Planted> = [
+  ["dead-press", '"Nothing happens"'],
+  ["dead-press", '"Counts quietly"'],
+  ["dead-press", '"Pinned"'],
+  ["dead-press", '"Remove note"'],
+  ["dead-press", '"Open second"', '"Confirm"'],
+  ["blocked-sends", '"Looks blocked"'],
+  ["blocked-sends", '"Manage step"', '"Final step"'],
+  ["unreached", '"Gone on the second visit"'],
+  ["sent-twice", '"Sends each press"'],
+  ["restore-unsaid", '"Refused alike"'],
+  ["silent-refusal", '"Save quietly"'],
+  ["silent-refusal", '"Retry only"', "for a Restore"],
+  ["silent-refusal", '"Check back quietly"'],
+  ["typing-lost", "Kept after a refusal"],
+  ["typing-lost", "Remounted after a refusal"],
+  ["typing-lost", "Cleared on failure only"],
+  ["signed-out", '"Leave" in', "still keeps"],
+  ["signed-out", '"Leave once"', "sends no sign-out"],
+  ["screen-missing", "/missing", "never shows"],
 ];
+const PRESS_SOUND: ReadonlyArray<Planted> = [
+  ["dead-press", '"Remove highlight"'],
+  ["sent-twice", '"Remove both"'],
+  ["silent-refusal", '"Check back and tell"'],
+  ["signed-out", '"Leave clean"'],
+];
+const DRAWN_FAULTS: ReadonlyArray<Planted> = [
+  ["blank-required", "Said by nobody"],
+  ["required-said", "Said by nobody"],
+  ["required-said", "Second of two", "marks another field"],
+  ["required-said", "Behind an input submit"],
+  ["required-said", "Sent while empty", "sends POST"],
+  ["help-kept", "Loses its help"],
+  ["empty-group", '"Group"'],
+  ["focus-scrolls", '"Jumps on focus"'],
+  ["glued-name", '"Unread0"'],
+  ["held-read", "/api/planted/page"],
+  ["label-in-name", '"shut"'],
+  ["left-to-right", "p.stored"],
+  ["long-line", "p.wide"],
+  ["resize-panel", '"Menu"'],
+  ["resize-panel", '"Low menu"'],
+  ["resize-panel", '"Narrow menu"'],
+  ["same-name", '"drop"'],
+  ["typing-reads", "Reads for each letter"],
+  ["untitled", "A heading the window title leaves out"],
+];
+const CACHED = "/api/planted/cached";
+const FIRSTS = new Map([["/api/planted/once", 2]]);
 const KEEP_ALIVE_MS = 60_000;
-const SHOWS: Landmarks = [{ role: "heading", name: "A heading the window title leaves out" }];
+const HEADING = "A heading the window title leaves out";
+const SHOWS: Landmarks = [{ role: "heading", name: HEADING }];
 const KEPT = "A line of saved text that sign-out should take away";
-const PAGE = `<!doctype html>
+
+const button = (name: string, act = "", more = "") =>
+  `<button type="button" data-act="${act}" ${more}>${name}</button>`;
+const sending = (name: string, to: string, says: string, more = "") =>
+  button(name, "send", `data-to="${to}" data-says="${says}" ${more}`);
+const field = (name: string, to: string, says: string, sends: string) =>
+  `<form><input aria-label="${name}">${sending(sends, to, says)}</form>`;
+const required = (name: string, more = "", submit = "<button>Send</button>") =>
+  `<form novalidate ${more}><input required aria-label="${name}">${submit}</form>`;
+
+const PAGES = new Map([
+  [
+    "/press-a",
+    [
+      button("Nothing happens"),
+      button("Counts quietly", "count"),
+      button("Pinned", "", 'aria-pressed="true"'),
+      `<ul><li>${button("Remove highlight", "say")}</li><li>${button("Remove note")}</li></ul>`,
+      button("Open first", "panel", 'data-inner="say"'),
+      button("Open second", "panel", 'data-inner=""'),
+      button("Menu step", "step"),
+      '<div class="later"></div>',
+    ].join(""),
+  ],
+  [
+    "/press-b",
+    [
+      sending("Looks blocked", "blocked", "always", 'aria-disabled="true"'),
+      sending("Sends each press", "twice", "always"),
+      sending("Refused alike", "restore", "always"),
+      sending("Save quietly", "quiet", "never"),
+      sending("Retry only", "half-restore", "failure"),
+      button("Remove both", "both"),
+      button("Check back and tell", "late", 'data-tells="yes"'),
+      button("Check back quietly", "late"),
+    ].join(""),
+  ],
+  [
+    "/press-c",
+    [
+      button("Leave once", "once"),
+      field("Kept after a refusal", "forget", "always", "Send and forget"),
+      field("Remounted after a refusal", "remount", "always", "Send and remount"),
+      field("Cleared on failure only", "clear-restore", "both", "Send and clear"),
+      button("Leave", "leave"),
+      button("Leave clean", "clean"),
+    ].join(""),
+  ],
+  [
+    "/drawn",
+    [
+      '<button type="button" aria-label="Shut">Open file</button>',
+      '<button type="button"><span>Unread</span><span style="margin-left: 8px">9</span></button>',
+      `<ul><li><h3>First row</h3>${button("Drop")}</li><li><h3>Second row</h3>${button("Drop")}</li></ul>`,
+      '<p class="stored">שלום עולם</p>',
+      `<p class="wide">${"Long saved text that runs far past a readable line. ".repeat(6)}</p>`,
+      `<div class="scrolls">${button("Jumps on focus").repeat(20)}</div>`,
+      '<input type="search" aria-label="Narrow the group">',
+      '<fieldset><legend>Group</legend><div class="choices"><button type="button">Choice</button></div></fieldset>',
+      required("Said by nobody"),
+      '<form novalidate data-mark="help"><input required aria-label="Loses its help" aria-describedby="help"><p id="help">Help that must stay</p><button>Send</button></form>',
+      '<form novalidate data-mark="first"><input required aria-label="First of two" aria-describedby="first-help"><p id="first-help">Help of the first</p><input required aria-label="Second of two"><button>Send</button></form>',
+      required("Behind an input submit", "", '<input type="submit" value="Send">'),
+      required("Sent while empty", 'data-mark="send"'),
+      '<input aria-label="Reads for each letter" class="eager">',
+      '<button type="button" aria-haspopup="menu" popovertarget="menu">Menu</button>',
+      '<div popover id="menu" role="menu"><button type="button">Inside</button></div>',
+      '<div class="narrow"><button type="button" aria-haspopup="menu" popovertarget="narrow">Narrow menu</button></div>',
+      '<div popover id="narrow" role="menu"><button type="button" class="narrow">Only when narrow</button></div>',
+      '<div class="low"><button type="button" aria-haspopup="menu" popovertarget="low">Low menu</button></div>',
+      '<div popover id="low" role="menu"><button type="button">Far below</button></div>',
+    ].join(""),
+  ],
+  ["/items/1", ""],
+]);
+
+const SCRIPT = `
+  const app = document.querySelector(".app");
+  let isFirstVisit = false;
+  const main = () => app.querySelector("main");
+  const say = (text) => {
+    const line = document.createElement("p");
+    line.textContent = text;
+    main().append(line);
+  };
+  const post = (to) => fetch(to.startsWith("/") ? to : "/api/planted/" + to, { method: "POST", body: "{}" });
+  const leave = () => post("/api/logout");
+  const acts = {
+    say: () => say("Done"),
+    count: (button) => { button.dataset.count = String(Number(button.dataset.count ?? 0) + 1); },
+    panel: (button) => {
+      let slot = button.nextElementSibling?.matches("section") ? button.nextElementSibling : null;
+      if (slot === null) { slot = document.createElement("section"); button.after(slot); }
+      slot.innerHTML = '<h2>Sure</h2><button type="button" data-act="' + button.dataset.inner + '">Confirm</button>';
+    },
+    step: () => {
+      app.querySelector(".later").innerHTML = '<button type="button" data-act="deeper">Manage step</button>';
+    },
+    deeper: (button) => {
+      button.insertAdjacentHTML("afterend", '<button type="button" data-act="send" data-to="final" data-says="always" aria-disabled="true">Final step</button>');
+    },
+    send: async (button) => {
+      const form = button.closest("form");
+      const { to, says } = button.dataset;
+      const { status } = await post(to);
+      const input = form?.querySelector("input");
+      if (to === "forget") input.value = "";
+      if (to === "remount") input.outerHTML = input.outerHTML;
+      if (to === "clear-restore" && status === 500) input.value = "";
+      if (says === "always") say("Could not save");
+      if (says === "both") say(status === 503 ? "A restore is running" : "Could not save");
+      if (says === "failure" && status === 500) say("Try again");
+    },
+    both: async (button) => {
+      button.disabled = true;
+      await Promise.all([12, 34].map((id) => fetch("/api/planted/" + id, { method: "DELETE" })));
+      say("Could not remove");
+    },
+    late: async (button) => {
+      button.setAttribute("aria-disabled", "true");
+      await post("late-" + button.textContent.length);
+      await fetch("/api/planted/state");
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      button.removeAttribute("aria-disabled");
+      if (button.dataset.tells === "yes") say("It was not accepted");
+    },
+    leave,
+    clean: () => { sessionStorage.removeItem("planted"); leave(); },
+    once: () => { if (isFirstVisit) leave(); },
+  };
+  app.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-act]");
+    if (button === null) return;
+    event.preventDefault();
+    acts[button.dataset.act]?.(button);
+  });
+  app.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const [first] = form.querySelectorAll("input");
+    if (form.dataset.mark === "help") {
+      first.setAttribute("aria-invalid", "true");
+      form.querySelector("p").textContent = "Fill this in";
+    }
+    if (form.dataset.mark === "first") first.setAttribute("aria-invalid", "true");
+    if (form.dataset.mark === "send") post("empty");
+  });
+  const wire = () => {
+    app.querySelector(".eager")?.addEventListener("input", (event) => {
+      fetch("/api/planted/search?q=" + encodeURIComponent(event.target.value));
+    });
+    app.querySelector(".scrolls")?.addEventListener("focusin", () => {
+      app.querySelector(".scrolls").scrollTop += 60;
+    });
+    app.querySelector("[type=search]")?.addEventListener("input", () => {
+      fetch("/api/planted/group").then(() => app.querySelector(".choices").replaceChildren());
+    });
+  };
+  const draw = () => {
+    app.append(document.querySelector("template").content.cloneNode(true));
+    sessionStorage.setItem("planted", "${KEPT}");
+    wire();
+    if (location.pathname === "/press-c") {
+      fetch("/api/planted/once").then((answer) => answer.json()).then(({ first }) => { isFirstVisit = first; });
+    }
+    if (location.pathname === "/press-a") {
+      fetch("/api/planted/visit").then((answer) => answer.json()).then(({ first }) => {
+        if (first) main().insertAdjacentHTML("beforeend", '<button type="button" data-act="say">Gone on the second visit</button>');
+      });
+    }
+    if (location.pathname === "/drawn" && sessionStorage.getItem("cached") === null) {
+      fetch("${CACHED}").then(() => sessionStorage.setItem("cached", "yes"));
+    }
+  };
+  if (location.pathname !== "/missing") fetch("/api/planted/page").then(draw);
+`;
+
+const pageOf = (path: string) => `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <title>Planted</title>
@@ -44,99 +253,55 @@ const PAGE = `<!doctype html>
   .wide { width: 1400px; }
   .scrolls { height: 120px; overflow: auto; }
   .scrolls > * { display: block; }
+  .low { margin-top: 1500px; }
   [popover] { position: fixed; inset: 10px auto auto 1200px; margin: 0; }
+  #narrow { inset: 10px auto auto 10px; }
+  @media (min-width: 600px) { .narrow { display: none; } }
 </style>
 <div class="app"></div>
-<template><main>
-  <h1>A heading the window title leaves out</h1>
-  <p>${KEPT}</p>
-  <section>
-    <h2>Presses</h2>
-    <button type="button">Nothing happens</button>
-    <button type="button" aria-disabled="true" data-send="blocked">Looks blocked</button>
-    <button type="button" data-send="twice">Sends each press</button>
-    <button type="button" data-send="restore">Refused alike</button>
-    <button type="button" data-send="/api/logout">Leave</button>
-    <form>
-      <input aria-label="Kept after a refusal">
-      <button data-send="lost" data-clears>Send and forget</button>
-    </form>
-  </section>
-  <button type="button" aria-label="Shut">Open file</button>
-  <button type="button"><span>Unread</span><span style="margin-left: 8px">9</span></button>
-  <ul>
-    <li><h3>First row</h3><button type="button">Drop</button></li>
-    <li><h3>Second row</h3><button type="button">Drop</button></li>
-  </ul>
-  <p class="stored">שלום עולם</p>
-  <p class="wide">${"Long saved text that runs far past a readable line. ".repeat(6)}</p>
-  <div class="scrolls">
-    ${'<button type="button">Jumps on focus</button>'.repeat(20)}
-  </div>
-  <input type="search" aria-label="Narrow the group">
-  <fieldset><legend>Group</legend><div class="choices"><button type="button">Choice</button></div></fieldset>
-  <form novalidate>
-    <input required aria-label="Said by nobody">
-    <button>Send one</button>
-  </form>
-  <form novalidate>
-    <input required aria-label="Loses its help" aria-describedby="help">
-    <p id="help">Help that must stay</p>
-    <button>Send two</button>
-  </form>
-  <input aria-label="Reads for each letter" class="eager">
-  <button type="button" aria-haspopup="menu" popovertarget="menu">Menu</button>
-  <div popover id="menu" role="menu"><button type="button">Inside</button></div>
-</main></template>
-<script>
-  const app = document.querySelector(".app");
-  const draw = () => {
-    app.append(document.querySelector("template").content.cloneNode(true));
-    sessionStorage.setItem("planted", "${KEPT}");
-    for (const form of app.querySelectorAll("form")) {
-      form.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const help = form.querySelector("#help");
-        if (help) {
-          form.querySelector("input").setAttribute("aria-invalid", "true");
-          help.textContent = "Fill this in";
-        }
-      });
-    }
-    app.querySelector(".eager").addEventListener("input", (event) => {
-      fetch("/api/planted/search?q=" + encodeURIComponent(event.target.value));
-    });
-    app.querySelector(".scrolls").addEventListener("focusin", () => {
-      app.querySelector(".scrolls").scrollTop += 60;
-    });
-    app.querySelector("[type=search]").addEventListener("input", () => {
-      fetch("/api/planted/group").then(() => app.querySelector(".choices").replaceChildren());
-    });
-    for (const button of app.querySelectorAll("[data-send]")) {
-      button.addEventListener("click", (event) => {
-        event.preventDefault();
-        const to = button.dataset.send;
-        fetch(to.startsWith("/") ? to : "/api/planted/" + to, { method: "POST", body: "{}" });
-        if ("clears" in button.dataset) button.form.querySelector("input").value = "";
-      });
-    }
-  };
-  fetch("/api/planted/page").then(draw);
-</script>
+<template><main><h1>${HEADING}</h1><p>${KEPT}</p>${PAGES.get(path) ?? ""}</main></template>
+<script>${SCRIPT}</script>
 </html>`;
 
-function answer({ url = "/" }: IncomingMessage, response: ServerResponse): void {
-  const isData = url.startsWith("/api/");
+function server() {
+  const asked = new Map<string, number>();
 
-  response.setHeader("content-type", isData ? "application/json" : "text/html");
-  response.end(isData ? "{}" : PAGE);
+  return createServer({ keepAliveTimeout: KEEP_ALIVE_MS }, answer);
+
+  function answer({ url = "/" }: IncomingMessage, response: ServerResponse): void {
+    const { pathname } = new URL(url, "http://planted");
+    const isData = pathname.startsWith("/api/");
+
+    response.setHeader("content-type", isData ? "application/json" : "text/html");
+    const before = asked.get(pathname) ?? 0;
+
+    asked.set(pathname, before + 1);
+    response.end(
+      isData ? JSON.stringify({ first: before < (FIRSTS.get(pathname) ?? 1) }) : pageOf(pathname),
+    );
+  }
 }
 
-export async function plantedSurprises(crew: Crew): Promise<ReadonlyArray<string>> {
-  const { port, server } = await onFreePort(() =>
-    createServer({ keepAliveTimeout: KEEP_ALIVE_MS }, answer),
-  );
-  const screens = ["/", "/items/1"].map((path) => ({
+const isNamed =
+  (found: ReadonlyArray<Finding>) =>
+  ([rule, ...named]: Planted) =>
+    found.some(
+      (finding) =>
+        finding.rule === rule &&
+        finding.at.startsWith("planted") &&
+        named.every((each) => finding.what.includes(each)),
+    );
+
+const told = (words: string, planted: ReadonlyArray<Planted>) =>
+  planted.map(([rule, ...named]) => `planted: ${words} for ${rule} at ${named.join(" ")}`);
+
+async function onPlanted<Result>(
+  crew: Crew,
+  paths: ReadonlyArray<string>,
+  work: (planted: Crew) => Promise<Result>,
+): Promise<Result> {
+  const { port, server: served } = await onFreePort(server);
+  const screens: ReadonlyArray<WalkScreen> = paths.map((path) => ({
     name: `planted${path}`,
     path,
     shows: SHOWS,
@@ -153,28 +318,49 @@ export async function plantedSurprises(crew: Crew): Promise<ReadonlyArray<string
 
   return withCleanup(
     { event: "planted-pages-not-closed", fields: {} },
-    async () => {
-      const pressed = await pressFaults(planted, screens.slice(0, 1));
-      const found = [
-        ...pressed.findings,
-        ...(await signedOutFaults(planted, pressed.signOuts)),
-        ...(await loadFaults(planted)),
-        ...(await panelFaults(planted)),
-      ];
-      const seen = new Set(
-        found.flatMap(({ at, rule }) => (at.startsWith("planted") ? [rule] : [])),
-      );
-
-      return PLANTED.flatMap((rule) =>
-        seen.has(rule) ? [] : [`planted: the walk does not see the fault planted for ${rule}`],
-      );
-    },
+    () => work(planted),
     () => {
-      server.closeAllConnections();
+      served.closeAllConnections();
 
       return new Promise((closed) => {
-        server.close(closed);
+        served.close(closed);
       });
     },
   );
+}
+
+export function pressSurprises(crew: Crew): Promise<ReadonlyArray<string>> {
+  const paths = ["/press-a", "/press-b", "/press-c", "/missing", "/items/1"];
+
+  return onPlanted(crew, paths, async (planted) => {
+    const pressed = await pressFaults(planted, planted.screens.slice(0, -1));
+    const found = [...pressed.findings, ...(await signedOutFaults(planted, pressed.signOuts))];
+    const sees = isNamed(found);
+
+    return [
+      ...told(
+        "the walk does not see the fault planted",
+        PRESS_FAULTS.filter((each) => !sees(each)),
+      ),
+      ...told(
+        "the walk reports sound behaviour",
+        PRESS_SOUND.filter((each) => sees(each)),
+      ),
+    ];
+  });
+}
+
+export function drawnSurprises(crew: Crew): Promise<ReadonlyArray<string>> {
+  return onPlanted(crew, ["/drawn"], async (planted) => {
+    const loaded = await loadFaults(planted);
+    const sees = isNamed([...loaded.findings, ...(await panelFaults(planted))]);
+    const unseen = told(
+      "the walk does not see the fault planted",
+      DRAWN_FAULTS.filter((each) => !sees(each)),
+    );
+
+    return loaded.notAsked.includes(CACHED)
+      ? unseen
+      : [...unseen, `planted: the walk counts the cached read ${CACHED} as held`];
+  });
 }

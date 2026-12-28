@@ -1,17 +1,21 @@
 import { sequence } from "../sample-instance/sequence.ts";
-import { isHeldForRestore, findingAt, onScreen, open, rest, subjects } from "./act-stage.ts";
+import { asked, isHeldForRestore, findingAt, onScreen, open, rest, subjects } from "./act-stage.ts";
 import type { Crew, Stage, Write } from "./act-stage.ts";
 import type { Pressable } from "./page/act.ts";
 import type { WalkScreen } from "./walk-screens.ts";
 import type { Finding } from "./walk-visit.ts";
 
-const SAVES_UNASKED = /^\/api\/items\/\d+\/reading-progress$/u;
 const SIGNS_OUT = "/api/logout";
 const SETS_A_VALUE = new Set(["PATCH"]);
+const DEEPEST = 4;
+const ANNOUNCED_MS = 700;
+const HURRIES = [5000, 5000, 5000, 5000, 5000];
+const KEPT_AND_SENT_AGAIN = "PATCH /api/settings/look";
 
 export interface SignOut {
   readonly screen: WalkScreen;
   readonly chain: ReadonlyArray<string>;
+  readonly title: string;
 }
 
 interface Tally {
@@ -21,7 +25,10 @@ interface Tally {
   refusedForRestore: number;
   typed: number;
   unasked: number;
+  keptForLater: number;
 }
+
+type Step = Pressable & { readonly times: 1 | 2 };
 
 interface Pressing {
   readonly crew: Crew;
@@ -37,6 +44,19 @@ interface Pressing {
 const pressables = ({ stage }: Pressing) =>
   stage.visit.page.evaluate(() => window.actCheck.pressables());
 
+async function hurry(stage: Stage): Promise<void> {
+  const isWaiting = () => stage.visit.page.evaluate(() => window.actCheck.isHeld());
+
+  if (refused(stage.writes).length === 0 || stage.reads.length === 0) return;
+
+  await sequence(HURRIES, async (ahead) => {
+    if (!(await isWaiting())) return;
+
+    await stage.visit.page.clock.runFor(ahead);
+    await rest(stage);
+  });
+}
+
 async function press(pressing: Pressing, key: string, times: 1 | 2): Promise<boolean> {
   const { stage } = pressing;
   const isThere = await stage.visit.page.evaluate(
@@ -44,22 +64,41 @@ async function press(pressing: Pressing, key: string, times: 1 | 2): Promise<boo
     [key, times] as const,
   );
 
-  if (isThere) await rest(stage);
+  if (isThere) {
+    await rest(stage);
+    await hurry(stage);
+  }
 
   return isThere;
 }
 
-async function bringTo(pressing: Pressing, chain: ReadonlyArray<Pressable>): Promise<boolean> {
+async function fill(pressing: Pressing, key: string): Promise<number> {
+  const { stage } = pressing;
+  const typed = await stage.visit.page.evaluate(
+    (wanted) => window.actCheck.fillBeside(wanted),
+    key,
+  );
+
+  if (typed > 0) await rest(stage);
+
+  return typed;
+}
+
+async function bringTo(pressing: Pressing, chain: ReadonlyArray<Step>): Promise<boolean> {
   const { stage } = pressing;
 
   if (pressing.isDirty) await open(stage);
   pressing.isDirty = false;
+  stage.refusal = "restore";
 
   let isThere = true;
 
-  await sequence(chain.slice(0, -1), async ({ key }) => {
+  await sequence(chain.slice(0, -1), async ({ key, times }) => {
     pressing.isDirty = true;
-    isThere &&= await press(pressing, key, 1);
+    if (!isThere) return;
+
+    await fill(pressing, key);
+    isThere = await press(pressing, key, times);
   });
 
   return isThere;
@@ -72,12 +111,34 @@ interface Pressed {
   readonly writes: ReadonlyArray<Write>;
   readonly said: ReadonlyArray<string>;
   readonly lost: ReadonlyArray<string>;
+  readonly revealed: ReadonlyArray<Pressable>;
   readonly isDead: boolean;
+}
+
+const refused = (writes: ReadonlyArray<Write>) =>
+  asked(writes).filter(({ path }) => !path.startsWith(SIGNS_OUT));
+
+async function newlySaid(
+  pressing: Pressing,
+  before: ReadonlyArray<string>,
+  isRefused: boolean,
+): Promise<ReadonlyArray<string>> {
+  const { page } = pressing.stage.visit;
+  const fresh = async () => (await lines(pressing)).filter((line) => !before.includes(line));
+  const seen = await fresh();
+
+  if (seen.length > 0 || !isRefused) return seen;
+
+  const heard = () => page.evaluate(() => window.actCheck.heard());
+
+  if ((await heard()).length === 0) await page.waitForTimeout(ANNOUNCED_MS);
+
+  return [...(await fresh()), ...(await heard())];
 }
 
 async function pressAs(
   pressing: Pressing,
-  chain: ReadonlyArray<Pressable>,
+  chain: ReadonlyArray<Step>,
   times: 1 | 2,
   refusal: Stage["refusal"],
 ): Promise<Pressed | null> {
@@ -86,14 +147,10 @@ async function pressAs(
 
   if (control === undefined || !(await bringTo(pressing, chain))) return null;
 
-  const typed = await stage.visit.page.evaluate(
-    (key) => window.actCheck.fillBeside(key),
-    control.key,
-  );
-
-  if (typed > 0) await rest(stage);
-
+  const typed = await fill(pressing, control.key);
   const before = await lines(pressing);
+  const known = new Set(await stage.visit.page.evaluate(() => window.actCheck.shapes()));
+  const { pathname } = new URL(stage.visit.page.url());
 
   stage.refusal = refusal;
   stage.writes.length = 0;
@@ -104,23 +161,35 @@ async function pressAs(
   const writes = [...stage.writes];
   const hadEffect = await stage.visit.page.evaluate(() => window.actCheck.hadEffect());
   const lost =
-    writes.length > 0 ? await stage.visit.page.evaluate(() => window.actCheck.lostTyping()) : [];
-  const after = await lines(pressing);
+    refused(writes).length > 0
+      ? await stage.visit.page.evaluate(() => window.actCheck.lostTyping())
+      : [];
+  const isAnswerDue = refused(writes).some((write) => callOf(write) !== KEPT_AND_SENT_AGAIN);
+  const after = await newlySaid(pressing, before, isAnswerDue);
   const isDead = writes.length === 0 && stage.reads.length === 0 && !hadEffect;
+  const stayed = new URL(stage.visit.page.url()).pathname === pathname;
+  const signedOut = writes.some(({ path }) => path.startsWith(SIGNS_OUT));
+  const revealed =
+    stayed && !isDead && !signedOut
+      ? (await pressables(pressing)).filter(({ shape }) => !known.has(shape))
+      : [];
 
   pressing.tally.presses += 1;
-  pressing.tally.typed += writes.length > 0 ? typed : 0;
+  pressing.tally.typed += refused(writes).length > 0 ? typed : 0;
   pressing.isDirty = pressing.isDirty || !isDead;
 
-  return { writes, lost, isDead, said: after.filter((line) => !before.includes(line)) };
+  return { writes, lost, revealed, isDead, said: after };
 }
 
-const claim = (claimed: Set<string>, controls: ReadonlyArray<Pressable>) =>
-  controls.filter(({ blocked, kind }) => {
-    const state = blocked ? `${kind} blocked` : kind;
-    const isNew = !claimed.has(state);
+const stateOf = ({ blocked, kind }: Pressable) => (blocked ? `${kind} blocked` : kind);
 
-    claimed.add(state);
+const claim = (claimed: Set<string>, controls: ReadonlyArray<Pressable>, opener = "") =>
+  controls.filter((control) => {
+    const state = stateOf(control);
+    const at = opener === "" ? state : `${opener} > ${state}`;
+    const isNew = !claimed.has(state) && !claimed.has(at);
+
+    claimed.add(at);
 
     return isNew;
   });
@@ -131,27 +200,26 @@ const add = ({ found, screen }: Pressing, rule: string, what: string) => {
   found.push(findingAt(screen, rule, what));
 };
 
-const asked = (writes: ReadonlyArray<Write>) =>
-  writes.filter(({ path }) => !SAVES_UNASKED.test(path));
-
 const callOf = ({ method, path }: Write) => `${method} ${path.replaceAll(/\d+/gu, "0")}`;
+
+const exactly = ({ body, method, path }: Write) => `${method} ${path} ${body}`;
 
 function faultsOf(
   pressing: Pressing,
   chain: ReadonlyArray<Pressable>,
-  { isDead, lost, writes }: Pressed,
+  { isDead, writes }: Pressed,
 ) {
   const name = titleOf(chain);
   const control = chain.at(-1);
   const [first] = asked(writes);
-  const sent = asked(writes).map((write) => callOf(write) + write.body);
+  const sent = asked(writes).map((write) => exactly(write));
   const again = asked(writes).find(
     (write) =>
       !SETS_A_VALUE.has(write.method) &&
-      sent.indexOf(callOf(write) + write.body) !== sent.lastIndexOf(callOf(write) + write.body),
+      sent.indexOf(exactly(write)) !== sent.lastIndexOf(exactly(write)),
   );
 
-  if (isDead) {
+  if (isDead && control?.chosen !== true) {
     add(pressing, "dead-press", `pressing ${name} does nothing and no reason stands by it`);
   }
 
@@ -166,28 +234,59 @@ function faultsOf(
   if (again !== undefined) {
     add(pressing, "sent-twice", `two presses of ${name} in one frame send ${callOf(again)} twice`);
   }
+}
+
+function refusalFaults(
+  pressing: Pressing,
+  chain: ReadonlyArray<Pressable>,
+  { lost, said, writes }: Pressed,
+  as: string,
+) {
+  const [first] = refused(writes);
+  const control = chain.at(-1);
+
+  if (first === undefined || control?.blocked === true) return;
+
+  if (said.length === 0 && callOf(first) === KEPT_AND_SENT_AGAIN) {
+    pressing.tally.keptForLater += 1;
+  } else if (said.length === 0) {
+    add(
+      pressing,
+      "silent-refusal",
+      `${titleOf(chain)} sends ${callOf(first)}, and the screen says nothing when it is refused ${as}`,
+    );
+  }
 
   for (const field of control?.submits === true ? lost : []) {
     add(
       pressing,
       "typing-lost",
-      `the refused press of ${name} changes what was typed into ${field}`,
+      `the refused press of ${titleOf(chain)} changes what was typed into ${field}`,
     );
   }
 }
 
-async function againFailing(pressing: Pressing, chain: ReadonlyArray<Pressable>, once: Pressed) {
-  const held = asked(once.writes).find((write) => isHeldForRestore(pressing.crew, write));
+async function againFailing(pressing: Pressing, chain: ReadonlyArray<Step>, once: Pressed) {
+  const held = refused(once.writes).find((write) => isHeldForRestore(pressing.crew, write));
+
+  refusalFaults(pressing, chain, once, held === undefined ? "as a failure" : "for a Restore");
 
   if (held === undefined) return;
 
   const failed = await pressAs(pressing, chain, 1, "failure");
 
-  if (failed === null) return;
+  if (failed === null || !failed.writes.some((write) => callOf(write) === callOf(held))) {
+    add(pressing, "unreached", `the walk cannot send ${callOf(held)} again from ${titleOf(chain)}`);
+
+    return;
+  }
 
   pressing.tally.refusedForRestore += 1;
+  refusalFaults(pressing, chain, failed, "as a failure");
 
-  if (once.said.join("\n") === failed.said.join("\n")) {
+  const distinct = ({ said }: Pressed) => [...new Set(said)].toSorted().join("\n");
+
+  if (distinct(once) === distinct(failed)) {
     add(
       pressing,
       "restore-unsaid",
@@ -196,40 +295,50 @@ async function againFailing(pressing: Pressing, chain: ReadonlyArray<Pressable>,
   }
 }
 
-async function tryOut(pressing: Pressing, chain: ReadonlyArray<Pressable>): Promise<void> {
-  const known =
-    chain.length === 1 ? new Set((await pressables(pressing)).map(({ kind }) => kind)) : null;
-  const times = chain.at(-1)?.opens === true ? 1 : 2;
+async function tryOut(
+  pressing: Pressing,
+  prefix: ReadonlyArray<Step>,
+  control: Pressable,
+): Promise<void> {
+  const times = control.opens ? 1 : 2;
+  const chain = [...prefix, { ...control, times }] as const;
   const pressed = await pressAs(pressing, chain, times, "restore");
 
-  if (pressed === null) return;
+  if (pressed === null) {
+    add(
+      pressing,
+      "unreached",
+      `the walk cannot press ${titleOf(chain)} on a freshly opened screen`,
+    );
+
+    return;
+  }
 
   const isUndone = pressed.isDead && times === 2;
   const once = isUndone ? ((await pressAs(pressing, chain, 1, "restore")) ?? pressed) : pressed;
+  const taken = [...prefix, { ...control, times: isUndone ? 1 : times }] as const;
 
   faultsOf(pressing, chain, once);
   pressing.tally.writes += asked(once.writes).length;
   pressing.tally.unasked += once.writes.length - asked(once.writes).length;
 
   if (once.writes.some(({ path }) => path.startsWith(SIGNS_OUT))) {
-    pressing.signOuts.push({ screen: pressing.screen, chain: chain.map(({ key }) => key) });
+    pressing.signOuts.push({
+      screen: pressing.screen,
+      chain: chain.map(({ key }) => key),
+      title: titleOf(chain),
+    });
   }
 
-  if (asked(once.writes).length > 0) {
-    await againFailing(pressing, chain, once);
+  if (asked(once.writes).length > 0) await againFailing(pressing, chain, once);
 
-    return;
-  }
+  if (chain.length >= DEEPEST) return;
 
-  if (known === null || once.isDead) return;
+  const opener = chain.map(({ group }) => group).join(" then ");
 
-  const now = await pressables(pressing);
-  const revealed = claim(
-    pressing.claimed,
-    now.filter(({ kind }) => !known.has(kind)),
+  await sequence(claim(pressing.claimed, once.revealed, opener), (next) =>
+    tryOut(pressing, taken, next),
   );
-
-  await sequence(revealed, (next) => tryOut(pressing, [...chain, next]));
 }
 
 export async function pressFaults(
@@ -245,10 +354,24 @@ export async function pressFaults(
     refusedForRestore: 0,
     typed: 0,
     unasked: 0,
+    keptForLater: 0,
   };
-  const turns = screens.map(() => Promise.withResolvers<boolean>());
-  const found = await Promise.all(
+  const surveyed: Array<ReadonlyArray<Pressable>> = [];
+  const missed = await Promise.all(
     screens.map((screen, index) =>
+      onScreen(crew, screen, async (stage) => {
+        await open(stage);
+        surveyed[index] = await stage.visit.page.evaluate(() => window.actCheck.pressables());
+
+        return [];
+      }),
+    ),
+  );
+  const jobs = screens.flatMap((screen, index) =>
+    claim(claimed, surveyed[index] ?? []).map((control) => ({ screen, control })),
+  );
+  const found = await Promise.all(
+    jobs.map(({ control, screen }) =>
       onScreen(crew, screen, async (stage) => {
         const pressing: Pressing = {
           crew,
@@ -261,20 +384,9 @@ export async function pressFaults(
           isDirty: false,
         };
 
-        try {
-          await open(stage);
-
-          const all = await pressables(pressing);
-
-          await turns[index - 1]?.promise;
-
-          const own = claim(claimed, all);
-
-          turns[index]?.resolve(true);
-          await sequence(own, (control) => tryOut(pressing, [control]));
-        } finally {
-          turns[index]?.resolve(true);
-        }
+        await stage.visit.page.clock.install();
+        await open(stage);
+        await tryOut(pressing, [], control);
 
         return pressing.found;
       }),
@@ -286,9 +398,11 @@ export async function pressFaults(
     subjects("blocked-sends", tally.blocked, "control shown as blocked"),
     subjects("restore-unsaid", tally.refusedForRestore, "write that a Restore refuses"),
     subjects("typing-lost", tally.typed, "field beside a control that writes"),
+    subjects("silent-refusal", tally.writes, "write to refuse"),
+    subjects("silent-refusal-exception", tally.keptForLater, "Look save that is refused silently"),
   ];
 
   process.stdout.write(`Pressed: ${JSON.stringify(tally)}.\n`);
 
-  return { findings: [...found.flat(), ...empty.flat()], signOuts };
+  return { findings: [...missed.flat(), ...found.flat(), ...empty.flat()], signOuts };
 }

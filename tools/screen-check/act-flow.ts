@@ -2,6 +2,7 @@ import { sequence } from "../sample-instance/sequence.ts";
 import type { SignOut } from "./act-press.ts";
 import { findingAt, inject, load, onScreen, open, rest, subjects } from "./act-stage.ts";
 import type { Crew, Stage } from "./act-stage.ts";
+import type { WalkScreen } from "./walk-screens.ts";
 import type { Finding } from "./walk-visit.ts";
 
 const SIGNS_OUT = "/api/logout";
@@ -63,44 +64,44 @@ async function signOut(stage: Stage, { chain, screen }: SignOut): Promise<void> 
   if (!hasLeft(stage)) await pressKeys(stage, chain.slice(-1));
 }
 
+function signedOutFault(
+  crew: Crew,
+  item: WalkScreen,
+  way: SignOut,
+): Promise<ReadonlyArray<Finding>> {
+  const at = (what: string) => findingAt(way.screen, "signed-out", what);
+
+  return onScreen(crew, item, async (stage) => {
+    const markers = await typeSomething(stage);
+    const before = await kept(stage, markers);
+
+    if (before.length === 0) {
+      return [at(`the walk finds nothing kept in the browser before it presses ${way.title}`)];
+    }
+
+    await signOut(stage, way);
+
+    if (!hasLeft(stage)) {
+      return [at(`pressing ${way.title} on a freshly opened screen sends no sign-out`)];
+    }
+
+    return (await kept(stage, markers)).map((entry) =>
+      at(`after ${way.title} the browser still keeps ${entry}`),
+    );
+  });
+}
+
 export async function signedOutFaults(
   crew: Crew,
   signOuts: ReadonlyArray<SignOut>,
 ): Promise<ReadonlyArray<Finding>> {
   const item = crew.screens.find(({ path }) => ITEM.test(path));
-  const [first] = signOuts;
 
-  if (item === undefined || first === undefined) {
+  if (item === undefined || signOuts.length === 0) {
     return subjects("signed-out", 0, "Item screen and control that signs out");
   }
 
-  let before = 0;
-  let left = 0;
-  const found = await onScreen(crew, item, async (stage) => {
-    const own: Array<Finding> = [];
+  const found = await Promise.all(signOuts.map((way) => signedOutFault(crew, item, way)));
 
-    await sequence(signOuts, async (way) => {
-      const markers = await typeSomething(stage);
-
-      before += (await kept(stage, markers)).length;
-      await signOut(stage, way);
-      left += hasLeft(stage) ? 1 : 0;
-
-      if (!hasLeft(stage)) return;
-
-      own.push(
-        ...(await kept(stage, markers)).map((entry) =>
-          findingAt(way.screen, "signed-out", `after sign-out the browser still keeps ${entry}`),
-        ),
-      );
-    });
-
-    return own;
-  });
-
-  return [
-    ...found,
-    ...subjects("signed-out", before, "text the browser keeps before sign-out"),
-    ...subjects("signed-out", left, "control that signs out"),
-  ];
+  return found.flat();
 }

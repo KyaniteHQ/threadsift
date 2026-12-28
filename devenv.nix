@@ -199,7 +199,7 @@ in
     };
     "ci:actions" = {
       after = [ "ci:install" ];
-      exec = "for part in 1/3 2/3 3/3; do pnpm run check:actions \"$part\"; done";
+      exec = "pnpm run check:actions";
     };
     "smoke:worker" = {
       after = [ "worker:build" ];

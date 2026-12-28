@@ -9,10 +9,11 @@ import { seedHardItems } from "../sample-instance/hard-items.ts";
 import type { Instance } from "../sample-instance/instance.ts";
 import { buildApp, inScratch } from "../sample-instance/scratch.ts";
 import { seededInstance } from "../sample-instance/seeded.ts";
+import { sequence } from "../sample-instance/sequence.ts";
 import { signedOutFaults } from "./act-flow.ts";
 import { loadFaults } from "./act-load.ts";
 import { panelFaults } from "./act-panels.ts";
-import { plantedSurprises } from "./act-planted.ts";
+import { drawnSurprises, pressSurprises } from "./act-planted.ts";
 import { pressFaults } from "./act-press.ts";
 import { RIGHT_TO_LEFT, seedRightToLeft } from "./act-seed.ts";
 import { restoringRoutes } from "./act-stage.ts";
@@ -23,7 +24,7 @@ import type { WalkScreen } from "./walk-screens.ts";
 import type { Finding } from "./walk-visit.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
-const AT_ONCE = 4;
+const AT_ONCE = 6;
 const PRESS_PARTS = 2;
 const LEFT_OUT = new Set(["library-empty", "topic-without-overview"]);
 
@@ -64,25 +65,32 @@ async function screensOf(
 async function pressedFaults(crew: Crew, half: number): Promise<ReadonlyArray<Finding>> {
   const own = crew.screens.filter((_screen, index) => index % PRESS_PARTS === half);
   const { findings, signOuts } = await pressFaults(crew, own);
-  const signedOut = half === 1 ? await signedOutFaults(crew, signOuts) : [];
 
-  return [...findings, ...signedOut];
+  return [...findings, ...(await signedOutFaults(crew, signOuts))];
 }
 
 async function drawnFaults(crew: Crew): Promise<ReadonlyArray<Finding>> {
-  const loaded = await loadFaults(crew);
-  const resized = await panelFaults(crew);
-  const unseen = await plantedSurprises(crew);
+  const { findings } = await loadFaults(crew);
 
-  return [
-    ...loaded,
-    ...resized,
-    ...unseen.map((what: string) => ({ rule: "planted", at: "every screen", what })),
-  ];
+  return [...findings, ...(await panelFaults(crew))];
 }
 
-function partFaults(crew: Crew, at: number): Promise<ReadonlyArray<Finding>> {
-  return at <= PRESS_PARTS ? pressedFaults(crew, at - 1) : drawnFaults(crew);
+const unseen = (surprises: ReadonlyArray<string>): ReadonlyArray<Finding> =>
+  surprises.map((what) => ({ rule: "planted", at: "every screen", what }));
+
+async function partFaults(crew: Crew, at: number): Promise<ReadonlyArray<Finding>> {
+  if (at <= PRESS_PARTS) {
+    const [own, planted] = await Promise.all([
+      pressedFaults(crew, at - 1),
+      at === PRESS_PARTS ? pressSurprises(crew) : [],
+    ]);
+
+    return [...own, ...unseen(planted)];
+  }
+
+  const [own, planted] = await Promise.all([drawnFaults(crew), drawnSurprises(crew)]);
+
+  return [...own, ...unseen(planted)];
 }
 
 const seconds = (from: number) => `${((performance.now() - from) / 1000).toFixed(1)} s`;
@@ -90,8 +98,10 @@ const seconds = (from: number) => `${((performance.now() - from) / 1000).toFixed
 const started = performance.now();
 const part = partNamed(process.argv.slice(2));
 
-if (part.of !== PRESS_PARTS + 1) {
-  throw new Error(`The action walk runs in ${String(PRESS_PARTS + 1)} parts.`);
+const PARTS = Array.from({ length: PRESS_PARTS + 1 }, (_part, index) => index + 1);
+
+if (part.of !== 1 && part.of !== PARTS.length) {
+  throw new Error(`The action walk runs whole or in ${String(PARTS.length)} parts.`);
 }
 
 buildApp(ROOT);
@@ -124,12 +134,14 @@ await inScratch("threadsift-actions-", async (scratch, held) => {
 
   process.stdout.write(`Seeded after ${seconds(started)}.\n`);
 
-  const problems = linesOf(await partFaults(crew, part.at));
+  await sequence(part.of === 1 ? PARTS : [part.at], async (at) => {
+    const problems = linesOf(await partFaults(crew, at));
 
-  for (const problem of problems) process.stderr.write(`${problem}\n`);
+    for (const problem of problems) process.stderr.write(`${problem}\n`);
 
-  process.stdout.write(
-    `Part ${String(part.at)} of ${String(part.of)} found ${String(problems.length)} problems after ${seconds(started)}.\n`,
-  );
-  process.exitCode = problems.length > 0 ? 1 : 0;
+    process.stdout.write(
+      `Part ${String(at)} of ${String(PARTS.length)} found ${String(problems.length)} problems after ${seconds(started)}.\n`,
+    );
+    if (problems.length > 0) process.exitCode = 1;
+  });
 });

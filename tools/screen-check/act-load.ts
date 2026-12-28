@@ -1,5 +1,6 @@
 import { sequence } from "../sample-instance/sequence.ts";
 import {
+  asked,
   findingAt,
   inject,
   load,
@@ -34,8 +35,10 @@ interface Seen {
   labels: number;
   searches: number;
   forms: number;
+  sends: number;
   fields: number;
   held: number;
+  readonly notAsked: Array<string>;
   blankForLook: number;
   headed: number;
 }
@@ -143,37 +146,67 @@ async function refusalFaults(
 
   await open(stage);
 
+  const isFilled = await page.evaluate(
+    ([form, field, blank]) => window.actCheck.fillForm(form, field, blank),
+    [at, nth, isBlank] as const,
+  );
+
+  await rest(stage);
+
   const before = await states();
   const said = await page.evaluate(() => window.actCheck.shownLines());
 
   await page.evaluate(() => window.actCheck.spokeNatively());
-  const isSubmitted = await page.evaluate(
-    ([form, field, blank]) => window.actCheck.submitWithout(form, field, blank),
-    [at, nth, isBlank] as const,
-  );
+  stage.writes.length = 0;
 
-  if (!isSubmitted) return;
+  const isSubmitted =
+    isFilled && (await page.evaluate((form) => window.actCheck.submitForm(form), at));
+  const what = `"${required[nth] ?? ""}" in the form under "${heading}"`;
+  const empty = isBlank ? "only spaces in" : "nothing in";
+
+  if (!isSubmitted) {
+    add(loading, "required-said", `the walk cannot send ${what}`);
+
+    return;
+  }
 
   await rest(stage);
+  loading.seen.sends += 1;
 
-  if (stage.writes.length > 0) return;
+  const [write] = asked(stage.writes);
+
+  if (write !== undefined) {
+    if (!isBlank) {
+      add(
+        loading,
+        "required-said",
+        `sending with ${empty} ${what} sends ${write.method} ${write.path}`,
+      );
+    }
+
+    return;
+  }
 
   const after = await states();
+  const own = await page.evaluate(([form, field]) => window.actCheck.stateOf(form, field), [
+    at,
+    nth,
+  ] as const);
   const marked = after.filter(({ invalid }) => invalid);
-  const what = `"${required[nth] ?? ""}" in the form under "${heading}"`;
-  const sent = `sending with ${isBlank ? "only spaces in" : "nothing in"} ${what} sends nothing`;
+  const sent = `sending with ${empty} ${what} sends nothing`;
+  const rule = isBlank ? "blank-required" : "required-said";
 
   if (marked.some(({ texts }) => texts.length === 0)) {
     add(loading, "required-said", `${sent} and marks a field with no text tied to it`);
+  } else if (own?.invalid !== true && marked.length > 0) {
+    add(loading, rule, `${sent} and marks another field instead`);
   } else if (marked.length === 0) {
     const lines = await page.evaluate(() => window.actCheck.shownLines());
     const isSaid =
       (checksItself && (await page.evaluate(() => window.actCheck.spokeNatively()))) ||
       (!isBlank && lines.some((line) => !said.includes(line)));
 
-    if (!isSaid) {
-      add(loading, isBlank ? "blank-required" : "required-said", `${sent} and marks no field`);
-    }
+    if (!isSaid) add(loading, rule, `${sent} and marks no field`);
   }
 
   for (const [index, field] of after.entries()) {
@@ -227,30 +260,31 @@ async function typingFaults(loading: Loading, fields: ReadonlyArray<string>): Pr
   });
 }
 
-async function isDrawnWithout(stage: Stage, path: string): Promise<boolean> {
+async function isDrawnWithout(stage: Stage, path: string): Promise<boolean | null> {
   stage.held = path;
   await load(stage, stage.visit.path);
   await inject(stage);
 
-  return drawsMain(stage, Date.now() + HELD_MS);
+  return drawsMain(stage, path, Date.now() + HELD_MS);
 }
 
-async function drawsMain(stage: Stage, end: number): Promise<boolean> {
+async function drawsMain(stage: Stage, path: string, end: number): Promise<boolean | null> {
   const { page } = stage.visit;
+  const isAsked = () => [...stage.unanswered.values()].includes(path);
 
-  if (await page.evaluate(() => window.actCheck.hasMain())) return true;
+  if (isAsked() && (await page.evaluate(() => window.actCheck.hasMain()))) return true;
 
-  const isWaiting = [...stage.unanswered.values()].some((path) => path !== stage.held);
+  const isWaiting = [...stage.unanswered.values()].some((each) => each !== path);
 
   if (!isWaiting || Date.now() > end) {
     await settledWithout(stage);
 
-    return page.evaluate(() => window.actCheck.hasMain());
+    return isAsked() ? page.evaluate(() => window.actCheck.hasMain()) : null;
   }
 
   await page.waitForTimeout(LOOK_AGAIN_MS);
 
-  return drawsMain(stage, end);
+  return drawsMain(stage, path, end);
 }
 
 const kindOfPage = ({ path }: WalkScreen) => new URL(path, "http://walk").pathname.split("/")[1];
@@ -263,6 +297,12 @@ async function heldFaults(loading: Loading, reads: ReadonlyArray<string>): Promi
 
   await sequence(own, async (path) => {
     const isDrawn = await isDrawnWithout(stage, path);
+
+    if (isDrawn === null) {
+      seen.notAsked.push(path);
+
+      return;
+    }
 
     seen.held += 1;
 
@@ -303,7 +343,9 @@ async function screenFaults(loading: Loading): Promise<void> {
   if (hasMain) await heldFaults(loading, reads);
 }
 
-export async function loadFaults(crew: Crew): Promise<ReadonlyArray<Finding>> {
+export async function loadFaults(
+  crew: Crew,
+): Promise<{ findings: ReadonlyArray<Finding>; notAsked: ReadonlyArray<string> }> {
   const claimed = new Set<string>();
   const seen: Seen = {
     named: 0,
@@ -313,8 +355,10 @@ export async function loadFaults(crew: Crew): Promise<ReadonlyArray<Finding>> {
     labels: 0,
     searches: 0,
     forms: 0,
+    sends: 0,
     fields: 0,
     held: 0,
+    notAsked: [],
     blankForLook: 0,
     headed: 0,
   };
@@ -335,7 +379,7 @@ export async function loadFaults(crew: Crew): Promise<ReadonlyArray<Finding>> {
     subjects("long-line", seen.paragraphs, "paragraph"),
     subjects("focus-scrolls", seen.scrolled, "control in a scrolled page"),
     subjects("empty-group", Math.min(seen.labels, seen.searches), "search field and group label"),
-    subjects("required-said", seen.forms, "form with a required field"),
+    subjects("required-said", seen.sends, "form with a required field to send"),
     subjects("typing-reads", seen.fields, "text field"),
     subjects("held-read", seen.held, "read to hold"),
     subjects("untitled", seen.headed, "page heading"),
@@ -344,5 +388,5 @@ export async function loadFaults(crew: Crew): Promise<ReadonlyArray<Finding>> {
 
   process.stdout.write(`Loaded: ${JSON.stringify(seen)}.\n`);
 
-  return [...found.flat(), ...empty.flat()];
+  return { findings: [...found.flat(), ...empty.flat()], notAsked: seen.notAsked };
 }

@@ -4,7 +4,7 @@ import { calm } from "./look.ts";
 const PRESSABLE =
   "button, summary, select, [role='button'], [role='switch'], [role='tab'], [role='radio'], [role='menuitem'], [role='menuitemradio'], input[type='checkbox'], input[type='radio']";
 const CHOSEN =
-  "[aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], [aria-current]:not([aria-current='false']), input:checked";
+  "input[type='radio']:checked, [role='radio'][aria-checked='true'], [role='menuitemradio'][aria-checked='true'], [role='tab'][aria-selected='true'], [aria-current]:not([aria-current='false'])";
 const TYPED = `:is(${FIELDS}):not(select, [readonly], [type='file'])`;
 const SECTION = "section, form, fieldset, [role='dialog'], nav, header, aside, main";
 const HEADING = "h1, h2, h3, legend";
@@ -25,19 +25,35 @@ const SLIP = 2;
 const TITLE_LETTERS = 30;
 const ROW_TITLE = "h1, h2, h3, h4, a[href]";
 const BLANK = "   ";
+const SUBMITS =
+  "button[type='submit'], button:not([type]), input[type='submit'], input[type='image']";
 
 const digitsAway = (text: string) => text.replaceAll(DIGITS, "0");
 
-function headedSection(element: Element | null): Element | null {
-  const section = element?.closest(SECTION) ?? null;
+const headingFor = (section: Element, element: Element) =>
+  [...section.querySelectorAll(HEADING)].find((heading) => {
+    const row = heading.closest(ROWS);
 
-  return section === null || section.querySelector(HEADING) !== null
-    ? section
-    : headedSection(section.parentElement);
+    return row === null || row.contains(element);
+  });
+
+function headedSection(element: Element, from: Element = element): Element | null {
+  const section = from.closest(SECTION);
+
+  if (section?.tagName === "MAIN") return null;
+  if (section === null || headingFor(section, element) !== undefined) return section;
+
+  return section.parentElement === null ? null : headedSection(element, section.parentElement);
 }
 
-const headingOf = (element: Element) =>
-  digitsAway(headedSection(element)?.querySelector(HEADING)?.textContent.trim().slice(0, 40) ?? "");
+const headingOf = (element: Element) => {
+  const section = headedSection(element);
+  const heading = section === null ? undefined : headingFor(section, element);
+
+  return heading === undefined || heading.tagName === "H1"
+    ? ""
+    : digitsAway(heading.textContent.trim().slice(0, 40));
+};
 
 const nameOf = (element: Element) => {
   const words = wordsOf(element);
@@ -46,19 +62,28 @@ const nameOf = (element: Element) => {
 };
 
 const OPENERS_OWN = "[aria-haspopup], [aria-expanded], [popovertarget], summary";
-const ROW = "li, article, tr";
-const CHOICE = "[aria-pressed], input[type='radio'], [role='radio'], [role='menuitemradio']";
+const CHOICE = "input[type='radio'], [role='radio'], [role='menuitemradio']";
 
 const labelOf = (element: Element) => {
   if (element.matches(CHOICE)) return "choice";
 
   const name = digitsAway(nameOf(element));
+  const title = element.closest(ROWS)?.querySelector(ROW_TITLE)?.textContent.trim() ?? "";
 
-  return element.closest(ROW) === null ? name : (name.split(" ")[0] ?? name);
+  return title === "" ? name : name.split(digitsAway(title)).join("").trim();
 };
 
-const kindOf = (element: Element) =>
-  `${element.tagName}.${element.classList[0] ?? ""} "${labelOf(element)}" in "${headingOf(element)}"`;
+const isOneOfSeveral = (element: Element) =>
+  element.matches("[aria-pressed='true']") &&
+  element.parentElement?.querySelector("[aria-pressed='false']") !== null;
+
+const shapeOf = (element: Element) =>
+  `${element.tagName}.${element.classList[0] ?? ""} "${labelOf(element)}"`;
+
+const kindOf = (element: Element) => `${shapeOf(element)} in "${headingOf(element)}"`;
+
+const TOGGLES =
+  "[aria-pressed], select, input[type='radio'], [role='radio'], [role='menuitemradio']";
 
 const describedTexts = (element: Element): Array<string> =>
   [
@@ -71,11 +96,19 @@ const describedTexts = (element: Element): Array<string> =>
     return node !== null && text !== "" && isDrawn(node) ? [digitsAway(text)] : [];
   });
 
-const usable = () =>
+const enabled = () =>
   [...app().querySelectorAll<HTMLElement>(PRESSABLE)].filter(
-    (element) =>
-      isDrawn(holderOf(element)) && !element.matches(":disabled") && !element.matches(CHOSEN),
+    (element) => isDrawn(holderOf(element)) && !element.matches(":disabled"),
   );
+
+const usable = () => enabled().filter((element) => !element.matches(CHOSEN));
+
+export const shapes = (): Array<string> => enabled().map((element) => shapeOf(element));
+
+export const isHeld = (): boolean =>
+  pressed !== null &&
+  pressed.isConnected &&
+  (pressed.matches(":disabled") || pressed.closest("[aria-disabled='true']") !== null);
 
 function keyed(): Array<readonly [string, HTMLElement]> {
   const seen = new Map<string, number>();
@@ -99,6 +132,9 @@ export interface Pressable {
   readonly blocked: boolean;
   readonly opens: boolean;
   readonly submits: boolean;
+  readonly chosen: boolean;
+  readonly shape: string;
+  readonly group: string;
 }
 
 export const pressables = (): Array<Pressable> =>
@@ -109,24 +145,108 @@ export const pressables = (): Array<Pressable> =>
     blocked: element.closest("[aria-disabled='true']") !== null,
     opens: element.matches(OPENERS_OWN),
     submits: element instanceof HTMLButtonElement,
+    chosen: isOneOfSeveral(element),
+    shape: shapeOf(element),
+    group: element.matches(TOGGLES) ? `choice in "${headingOf(element)}"` : kindOf(element),
   }));
 
 interface Before {
   readonly url: string;
   readonly scrolled: number;
   readonly active: Element | null;
+  readonly drawn: string;
+}
+
+interface Typed {
+  readonly id: string;
+  readonly name: string;
+  readonly value: string;
 }
 
 const counted = { effects: 0 };
 let pressed: HTMLElement | null = null;
-let before: Before = { url: "", scrolled: 0, active: null };
-let typed: Array<readonly [HTMLInputElement | HTMLTextAreaElement, string]> = [];
+let before: Before = { url: "", scrolled: 0, active: null, drawn: "" };
+let typed: ReadonlyArray<Typed> = [];
 
-const watch = new MutationObserver((records) => {
-  counted.effects += records.length;
+const PAINTED = [
+  "color",
+  "background-color",
+  "border-top-color",
+  "border-top-width",
+  "font-size",
+  "font-weight",
+  "text-decoration-line",
+  "opacity",
+  "outline-style",
+];
+const STATED = [
+  "aria-pressed",
+  "aria-expanded",
+  "aria-checked",
+  "aria-selected",
+  "aria-current",
+  "aria-disabled",
+  "aria-invalid",
+  "disabled",
+  "open",
+  "src",
+  "d",
+  "type",
+];
+
+const valueOf = (element: Element) => {
+  if (element instanceof HTMLInputElement) return `${element.value} ${String(element.checked)}`;
+
+  return element instanceof HTMLTextAreaElement || element instanceof HTMLSelectElement
+    ? element.value
+    : "";
+};
+
+function drawnState(): string {
+  const parts = [document.title];
+
+  for (const element of document.body.querySelectorAll("*")) {
+    const box = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+
+    if ((box.width === 0 && box.height === 0) || style.visibility === "hidden") continue;
+
+    parts.push(
+      [
+        element.tagName,
+        ...[box.x, box.y, box.width, box.height].map((side) => Math.round(side)),
+        ...PAINTED.map((property) => style.getPropertyValue(property)),
+        ...STATED.map((name) => element.getAttribute(name) ?? ""),
+        valueOf(element),
+        ...[...element.childNodes].map((node) =>
+          node.nodeType === Node.TEXT_NODE ? (node.textContent ?? "") : "",
+        ),
+      ].join("|"),
+    );
+  }
+
+  return parts.join("\n");
+}
+
+const ANNOUNCES = "[aria-live], [role='alert'], [role='status'], output";
+const spoken: Array<readonly [Element, string]> = [];
+
+const listen = new MutationObserver((records) => {
+  for (const { target } of records) {
+    const within = target instanceof Element ? target : target.parentElement;
+    const region = within?.closest(ANNOUNCES) ?? null;
+    const text = region?.textContent.trim() ?? "";
+
+    if (region !== null && text !== "") spoken.push([region, text]);
+  }
 });
 
-watch.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+listen.observe(document, { subtree: true, childList: true, characterData: true });
+
+export const heard = (): Array<string> =>
+  spoken.flatMap(([region, text]) =>
+    region.isConnected && region.textContent.trim() === text ? [digitsAway(text)] : [],
+  );
 
 const count = () => {
   counted.effects += 1;
@@ -172,25 +292,41 @@ function setValue(field: HTMLInputElement | HTMLTextAreaElement, value: string):
   field.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
+function namedFields(): Array<readonly [string, HTMLInputElement | HTMLTextAreaElement]> {
+  const seen = new Map<string, number>();
+
+  return textFields(app()).map((field) => {
+    const kind = kindOf(field);
+    const nth = seen.get(kind) ?? 0;
+
+    seen.set(kind, nth + 1);
+
+    return [`${kind} #${String(nth)}`, field] as const;
+  });
+}
+
 export function fillBeside(key: string): number {
   const within = find(key)?.closest("form, section, [role='dialog']");
-  const fields = within === null || within === undefined ? [] : textFields(within);
+  const fields = namedFields().filter(([, field]) => within?.contains(field) === true);
 
-  typed = fields.map((field, nth) => {
+  for (const [nth, [, field]] of fields.entries()) {
     if (field.value === "") setValue(field, sampleFor(field, nth));
+  }
 
-    return [field, field.value] as const;
-  });
+  typed = fields.map(([id, field]) => ({
+    id,
+    name: wordsOf(field) || field.name,
+    value: field.value,
+  }));
 
   return typed.length;
 }
 
-export const lostTyping = (): Array<string> =>
-  typed.flatMap(([field, value]) =>
-    field.isConnected && isDrawn(field) && field.value !== value
-      ? [wordsOf(field) || field.name]
-      : [],
-  );
+export function lostTyping(): Array<string> {
+  const now = new Map(namedFields());
+
+  return typed.flatMap(({ id, name, value }) => (now.get(id)?.value === value ? [] : [name]));
+}
 
 export function press(key: string, times: number): boolean {
   const element = find(key);
@@ -198,9 +334,15 @@ export function press(key: string, times: number): boolean {
   if (element === undefined) return false;
 
   pressed = element;
-  before = { url: location.href, scrolled: scrolled(), active: document.activeElement };
-  watch.takeRecords();
+  before = {
+    url: location.href,
+    scrolled: scrolled(),
+    active: document.activeElement,
+    drawn: drawnState(),
+  };
   counted.effects = 0;
+  listen.takeRecords();
+  spoken.length = 0;
 
   if (element instanceof HTMLSelectElement) {
     element.selectedIndex = (element.selectedIndex + 1) % Math.max(1, element.options.length);
@@ -219,7 +361,8 @@ export function hadEffect(): boolean {
   const now = document.activeElement;
 
   return (
-    counted.effects + watch.takeRecords().length > 0 ||
+    counted.effects > 0 ||
+    drawnState() !== before.drawn ||
     location.href !== before.url ||
     Math.abs(scrolled() - before.scrolled) > SLIP ||
     (now !== before.active && now !== pressed && now !== document.body) ||
@@ -601,7 +744,7 @@ document.addEventListener(
 export const spokeNatively = (): boolean =>
   bubbles.splice(0).some((event) => !event.defaultPrevented);
 
-export function submitWithout(at: number, nth: number, isBlank: boolean): boolean {
+export function fillForm(at: number, nth: number, isBlank: boolean): boolean {
   const form = formAt(at);
 
   if (form === undefined) return false;
@@ -614,11 +757,22 @@ export function submitWithout(at: number, nth: number, isBlank: boolean): boolea
 
   setValue(wanted, isBlank ? BLANK : "");
 
-  const submit = form.querySelector<HTMLButtonElement>("button[type='submit'], button:not([type])");
+  return true;
+}
 
-  submit?.click();
+export function submitForm(at: number): boolean {
+  const form = formAt(at);
 
-  return submit !== null;
+  if (form === undefined) return false;
+
+  const submit = [...form.elements].find((element): element is HTMLElement =>
+    element.matches(SUBMITS),
+  );
+
+  if (submit === undefined) form.requestSubmit();
+  else submit.click();
+
+  return true;
 }
 
 export const stateOf = (at: number, nth: number) => {
@@ -660,10 +814,31 @@ const openPanels = () =>
 
 const openers = () => drawnControls(OPENERS);
 
-export const openerNames = (): Array<string> => openers().map((element) => kindOf(element));
+export interface Opener {
+  readonly name: string;
+  readonly nth: number;
+  readonly declaresPanel: boolean;
+}
 
-export function openerAt(nth: number): { x: number; y: number } | null {
-  const box = openers()[nth]?.getBoundingClientRect();
+export function openersDrawn(): Array<Opener> {
+  const seen = new Map<string, number>();
+
+  return openers().map((element) => {
+    const name = kindOf(element);
+    const nth = seen.get(name) ?? 0;
+
+    seen.set(name, nth + 1);
+
+    return { name, nth, declaresPanel: element.matches("[aria-haspopup], [popovertarget]") };
+  });
+}
+
+export function openerAt({ name, nth }: Opener): { x: number; y: number } | null {
+  const element = openers().filter((each) => kindOf(each) === name)[nth];
+
+  element?.scrollIntoView({ block: "center", inline: "center" });
+
+  const box = element?.getBoundingClientRect();
 
   return box === undefined ? null : { x: box.left + box.width / 2, y: box.top + box.height / 2 };
 }
@@ -673,8 +848,8 @@ export function focusInPanel(): string | null {
   const inside =
     panel === undefined
       ? []
-      : drawnControls("a[href], button, input, select, textarea").filter((element) =>
-          panel.contains(element),
+      : drawnControls("a[href], button, input, select, textarea, [role^='menuitem']").filter(
+          (element) => panel.contains(element),
         );
   const last = inside.at(-1);
 
@@ -698,7 +873,7 @@ export function panelFocus(): "closed" | "lost" | "out-of-view" | "kept" {
 const actCheck = {
   focusInPanel,
   openerAt,
-  openerNames,
+  openersDrawn,
   panelFocus,
   calm,
   emptyGroups,
@@ -709,6 +884,9 @@ const actCheck = {
   forms,
   hadEffect,
   hasMain,
+  heard,
+  isHeld,
+  shapes,
   longLines,
   lostTyping,
   names,
@@ -721,7 +899,8 @@ const actCheck = {
   spokeNatively,
   stateOf,
   stored,
-  submitWithout,
+  submitForm,
+  fillForm,
   typedFields,
   untitled,
 };

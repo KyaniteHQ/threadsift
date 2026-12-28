@@ -16,8 +16,10 @@ declare global {
 }
 
 const CALM_MS = 1500;
+const ARRIVE_MS = 5000;
 const SESSION = "/api/session";
 const SIGNS_OUT = "/api/logout";
+const SAVES_UNASKED = /^\/api\/items\/\d+\/reading-progress$/u;
 const SIGNED_OUT = { state: "signed-out", needsOwnerKey: false, resetWay: "environment" } as const;
 
 const DescriptionSchema = z.object({
@@ -74,6 +76,7 @@ export interface Stage {
   refusal: "restore" | "failure";
   held: string | null;
   isSignedOut: boolean;
+  readonly missing: Set<string>;
 }
 
 export interface Crew {
@@ -83,6 +86,9 @@ export interface Crew {
   readonly restoring: ReadonlyArray<Route503>;
   readonly screens: ReadonlyArray<WalkScreen>;
 }
+
+export const asked = (writes: ReadonlyArray<Write>) =>
+  writes.filter(({ path }) => !SAVES_UNASKED.test(path));
 
 export const isHeldForRestore = (crew: Pick<Crew, "restoring">, { method, path }: Write) =>
   crew.restoring.some((route) => route.method === method && route.matches(path));
@@ -154,15 +160,17 @@ export async function open(stage: Stage): Promise<void> {
   await rest(stage);
 }
 
-async function arrived({ visit }: Stage): Promise<void> {
+async function arrived({ visit, missing }: Stage): Promise<void> {
   await Promise.all(
     visit.shows.map(({ name, role }) =>
       visit.page
         .getByRole(role, { name })
         .first()
-        .waitFor({ timeout: CALM_MS })
+        .waitFor({ timeout: ARRIVE_MS })
         .catch((error: unknown) => {
           if (!(error instanceof errors.TimeoutError)) throw error;
+
+          missing.add(`never shows the ${role} "${name}"`);
         }),
     ),
   );
@@ -203,6 +211,7 @@ export function onScreen(
           refusal: "restore",
           held: null,
           isSignedOut: false,
+          missing: new Set(),
         };
 
         await visit.page.route(/\/api\//u, (route) => answer(crew, stage, route));
@@ -221,7 +230,10 @@ export function onScreen(
         visit.page.on("requestfinished", answered);
         visit.page.on("requestfailed", answered);
 
-        return { controls: [], findings: [...(await work(stage))] };
+        const found = await work(stage);
+        const missing = [...stage.missing].map((what) => findingAt(screen, "screen-missing", what));
+
+        return { controls: [], findings: [...found, ...missing] };
       },
     );
 
