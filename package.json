@@ -27,6 +27,7 @@
     "check:store-listing": "node tools/check-extension.ts",
     "check:restated": "node tools/check-restated-rules.ts",
     "check:screens": "node tools/screen-check/walk.ts",
+    "check:actions": "node tools/screen-check/act.ts",
     "check:styles": "node tools/check-styles.ts",
     "check:hidden": "node tools/check-hidden.ts",
     "check:type-scale": "node tools/check-type-scale.ts",

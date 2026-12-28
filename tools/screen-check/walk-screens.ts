@@ -87,7 +87,7 @@ async function serveOwnModule(route: Route): Promise<void> {
   await route.fulfill({ contentType: "text/javascript", body: stripTypeScriptTypes(source) });
 }
 
-async function atStop(
+export async function atStop(
   browser: Browser,
   { screen, width }: Stop,
   looks: Looks,
@@ -161,7 +161,7 @@ async function atStop(
   });
 }
 
-class Turns {
+export class Turns {
   #free: number;
   readonly #urgent: Array<() => void> = [];
   readonly #waiting: Array<() => void> = [];

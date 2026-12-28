@@ -69,6 +69,14 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 - A new page needs its landmarks in `SHOWS`, which tell the page from a missing one.
 - A line in the output names a kind of control once and up to three screens where it was seen.
 
+## Action walk
+
+`pnpm run check:actions` (devenv task `ci:actions`) builds the web app, seeds one Instance with the hard Items and an Item in Hebrew, and asks of each screen on a desktop whether the owner can act on what it shows. `1/3` and `2/3` press every control of one half of the screens, with the writes answered in the browser: a press must do something or say why not, send once, keep what was typed and name a Restore apart from a failure, a blocked control sends nothing, and sign-out leaves nothing in the browser. `3/3` reads, types, sends each required field empty and blank, holds back each read, and resizes under each open panel. The gate runs the three parts side by side. A line names the rule, the screen and the control.
+
+- A screen, a control and a route come from the app: the walk plan, the drawn page and the API document. A rule that finds nothing to judge fails.
+- A new rule needs a fault in `act-planted.ts`, which part `3/3` walks and fails on when a rule misses its fault.
+- Three things are allowed by name: a Reading progress save that no press asked for, a repeated `PATCH`, which sets a value, and a page other than the Library that stays blank until the Look answers. The last fails the walk when no page does it any more.
+
 ## Live check
 
 The live check reaches the internet and blocks nothing. Run it by hand before a release: the workflow `live check`, or `devenv tasks run live:worker` and `devenv tasks run live:container`. The container run calls a real model and needs `CLAUDE_CODE_OAUTH_TOKEN`. The Worker run calls none. Set `GITHUB_TOKEN` to avoid GitHub's limit for anonymous requests.
