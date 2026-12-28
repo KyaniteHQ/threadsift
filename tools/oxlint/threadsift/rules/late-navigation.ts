@@ -121,11 +121,38 @@ function scrolls(node: Node): boolean {
   return node.type === "AssignmentExpression" && SCROLL_PLACES.has(memberName(node.left) ?? "");
 }
 
-const ASKED_PLACES = new Set(["current", "scrollLeft", "scrollTop", "scrollX", "scrollY"]);
+const ASKED_PLACES = new Set([
+  "aborted",
+  "current",
+  "scrollLeft",
+  "scrollTop",
+  "scrollX",
+  "scrollY",
+]);
 
-function asksFirst(test: Node): boolean {
+const MOVEMENT = /moved/iu;
+
+function asksOfItself(node: Node): boolean {
+  if (node.type === "CallExpression") return MOVEMENT.test(calledName(node) ?? "");
+
+  if (node.type === "MemberExpression") return ASKED_PLACES.has(memberName(node) ?? "");
+
+  return node.type === "Identifier" && MOVEMENT.test(node.name);
+}
+
+function namesMember(node: Node): boolean {
+  const { parent } = node;
+
+  return parent?.type === "MemberExpression" && parent.property === node && !parent.computed;
+}
+
+function asksFirst(context: Context, test: Node): boolean {
   return ownNodes(test).some(
-    (node) => node.type === "CallExpression" || ASKED_PLACES.has(memberName(node) ?? ""),
+    (node) =>
+      asksOfItself(node) ||
+      (node.type === "Identifier" &&
+        !namesMember(node) &&
+        ownNodes(valueOf(context, node)).some((each) => asksOfItself(each))),
   );
 }
 
@@ -176,13 +203,13 @@ function scrolledBy(node: Node): ReadonlySet<string> {
   return new Set(places.flatMap((place) => (place === null ? [] : (rootOf(place) ?? []))));
 }
 
-function isAsked(node: Node, owner: FunctionNode): boolean {
+function isAsked(context: Context, node: Node, owner: FunctionNode): boolean {
   const scrolled = scrolledBy(node);
   const waited =
     bodyNodes(owner).findLast((each) => each.type === "AwaitExpression" && isBefore(each, node))
       ?.range[1] ?? owner.range[0];
   const asks = ({ test }: ESTree.IfStatement) =>
-    test.range[1] >= waited && asksFirst(test) && !onlyExists(test, scrolled);
+    test.range[1] >= waited && asksFirst(context, test) && !onlyExists(test, scrolled);
 
   for (let at = node.parent; at !== null && at !== owner; at = at.parent) {
     if (at.type === "IfStatement" && asks(at)) return true;
@@ -201,7 +228,7 @@ function scrollsBlindly(
   depth = HELPERS_FOLLOWED,
 ): Array<Node> {
   return nodes.filter((node) => {
-    if (isAsked(node, owner)) return false;
+    if (isAsked(context, node, owner)) return false;
 
     if (scrolls(node)) return true;
 
