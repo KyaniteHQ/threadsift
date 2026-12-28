@@ -12,11 +12,6 @@ state=$HOME/.local/share/threadsift-orb
 profile=$state/nix-profile
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
-exclude=$(git rev-parse --git-path info/exclude)
-if [[ -f $exclude ]]; then
-  sed -i '\#^/\.agents/resume$#d' "$exclude"
-fi
-
 step() {
   local name=$1 started=$SECONDS
   shift
