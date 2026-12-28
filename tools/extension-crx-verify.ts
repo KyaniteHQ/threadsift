@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,6 +13,7 @@ import {
 } from "./extension-files.ts";
 import type { Release } from "./extension-files.ts";
 import { ReleaseError } from "./release-versions.ts";
+import { removeFolder } from "./remove-folder.ts";
 
 const OPENSSL_DEADLINE_MS = 30_000;
 
@@ -109,7 +110,7 @@ export function verifyCrx(release: Readonly<Release>): void {
       signed,
     );
   } finally {
-    rmSync(work, { recursive: true, force: true });
+    removeFolder(work);
   }
   const text = `Verified the signed Chrome package of ${release.version}: CRX SHA-256 ${sha256(crx)}, public key SHA-256 ${sha256(committed)}, signature checked by openssl against the committed public key, payload identical to the Chrome zip.\n`;
   process.stdout.write(text);

@@ -1,10 +1,11 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { call, git, remoteBranch } from "./release-git.ts";
 import { ReleaseError, format, tagOf } from "./release-versions.ts";
 import type { Version } from "./release-versions.ts";
+import { removeFolder } from "./remove-folder.ts";
 
 interface Edit {
   readonly path: string;
@@ -37,7 +38,7 @@ function commitRelease(plan: ReleasePlan, base: string, title: string): string {
       env: { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
     });
   } finally {
-    rmSync(folder, { recursive: true, force: true });
+    removeFolder(folder);
   }
 }
 

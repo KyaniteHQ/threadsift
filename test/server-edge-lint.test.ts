@@ -8,7 +8,12 @@ import { safeListenersRule } from "../tools/oxlint/threadsift/rules/safe-listene
 import { scanInLoopRule } from "../tools/oxlint/threadsift/rules/scan-in-loop.ts";
 import { stoppableWaitsRule } from "../tools/oxlint/threadsift/rules/stoppable-waits.ts";
 import { wholeStreamRule } from "../tools/oxlint/threadsift/rules/whole-stream.ts";
-import { checkRule } from "./lint-cases.ts";
+import { checkRule, filename, tester } from "./lint-cases.ts";
+
+const HELPERS = {
+  helpers: true,
+  cannotThrow: { "src/core/kernel/failure-log.ts": ["logFailure"] },
+};
 
 checkRule("caught-error-read", caughtErrorReadRule, {
   valid: [
@@ -322,4 +327,48 @@ checkRule("no-await-before-rethrow with a call that does not wait", noAwaitBefor
       "import { unlinkSync } from 'node:fs'; try { run(); } catch (error) { unlinkSync(path); throw error; }",
     ],
   },
+});
+
+const FS = "import { rmSync } from 'node:fs'; ";
+
+tester.run("no-await-before-rethrow with a cleanup of this repository", noAwaitBeforeRethrowRule, {
+  valid: [
+    "function drop(at) { try { rmSync(at); } catch (cause) { console.error(cause); } } try { run(); } catch (error) { drop(path); throw error; }",
+    "const note = (cause) => { console.error(cause); }; try { run(); } catch (error) { note(error); clearTimeout(timer); throw error; }",
+    "import { logFailure } from '../../core/kernel/failure-log.ts'; try { run(); } catch (error) { logFailure('unrun', {}, error); throw error; }",
+    "const stop = async () => { await server.close(); }; try { run(); } catch (error) { void stop(); throw error; }",
+    "try { run(); } finally { clearTimeout(timer); controller.abort(); }",
+    "function drop(at) { try { rmSync(at); } catch (cause) { console.error(cause); } } try { run(); } finally { drop(path); }",
+    "run().finally(() => clearTimeout(timer));",
+  ].map((code) => ({ code: FS + code, filename, options: [HELPERS] })),
+  invalid: [
+    [
+      "callBeforeRethrow",
+      "function drop(at) { rmSync(at); } try { run(); } catch (error) { drop(path); throw error; }",
+    ],
+    [
+      "callBeforeRethrow",
+      "const all = (paths) => { for (const at of paths) drop(at); }; const drop = (at) => rmSync(at); try { run(); } catch (error) { all(paths); throw error; }",
+    ],
+    [
+      "callBeforeRethrow",
+      "import { removeAll } from './remove.ts'; try { run(); } catch (error) { removeAll(folder); throw error; }",
+    ],
+    [
+      "callBeforeRethrow",
+      "const remove = rmSync; try { run(); } catch (error) { remove(path); throw error; }",
+    ],
+    ["callBeforeRethrow", "run().catch((error) => { rmSync(path); throw error; });"],
+    ["callInFinally", "try { run(); } finally { rmSync(path); }"],
+    [
+      "callInFinally",
+      "const drop = () => { paths.forEach((at) => rmSync(at)); }; try { run(); } finally { drop(); }",
+    ],
+    ["callInFinally", "run().finally(() => rmSync(path));"],
+  ].map(([messageId = "", code = ""]) => ({
+    code: FS + code,
+    filename,
+    options: [HELPERS],
+    errors: [{ messageId }],
+  })),
 });

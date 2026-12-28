@@ -17,7 +17,9 @@ const NODE_GLOBALS = ["process", "Buffer", "global", "__dirname", "__filename", 
   }),
 );
 
-const CANNOT_THROW = { "src/core/kernel/failure-log.ts": ["bestEffort", "readOrAssume"] };
+const CANNOT_THROW = {
+  "src/core/kernel/failure-log.ts": ["bestEffort", "logFailure", "readOrAssume", "reportFailure"],
+};
 const SERVER_MODULES = ["^(drizzle-orm|hono)(/|$)", "^@hono/", "^node:", "^cloudflare:"];
 const HONO_PATTERN = {
   regex: "^(hono(/|$)|@hono/)",
@@ -366,7 +368,7 @@ export default defineConfig({
       rules: {
         "threadsift/no-await-before-rethrow": [
           "error",
-          { cannotThrow: CANNOT_THROW, finalizers: true },
+          { cannotThrow: CANNOT_THROW, finalizers: true, helpers: true },
         ],
       },
     },

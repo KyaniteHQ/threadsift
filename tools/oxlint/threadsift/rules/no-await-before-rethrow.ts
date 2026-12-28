@@ -4,44 +4,38 @@ import { z } from "zod";
 
 import {
   caughtBy,
-  importedFrom,
   isTrusted,
   repositoryPath,
+  resolved,
   undeclaredNames,
 } from "../shared/bindings.ts";
 import type { Trusted } from "../shared/bindings.ts";
 import { canThrowAfter, catchesAround, finalizerAround } from "../shared/catch-paths.ts";
-import { calledMethod } from "../shared/tree.ts";
+import {
+  doesFileWork,
+  rejectsWhenCalled,
+  statementFails,
+  unguarded,
+} from "../shared/failing-calls.ts";
+import type { Calls } from "../shared/failing-calls.ts";
+import { calledMethod, propertyOf } from "../shared/tree.ts";
 
 const OptionsSchema = z.object({
   cannotThrow: z.record(z.string(), z.array(z.string())).default({}),
   finalizers: z.boolean().default(true),
+  helpers: z.boolean().default(false),
 });
-
-const FILE_MODULES: ReadonlySet<string> = new Set(["node:child_process", "node:fs"]);
-
-const IN_MEMORY: ReadonlySet<string> = new Set([
-  "abort",
-  "add",
-  "clear",
-  "delete",
-  "error",
-  "off",
-  "push",
-  "removeEventListener",
-  "set",
-  "warn",
-]);
 
 interface Found {
   trusted: Trusted;
   finalizers: boolean;
+  helpers: boolean;
   readonly awaits: Map<ESTree.CatchClause, Array<ESTree.Node>>;
   readonly throws: Map<ESTree.CatchClause, Array<ESTree.ThrowStatement>>;
   readonly reported: Set<ESTree.Node>;
 }
 
-type Message = "awaitBeforeRethrow" | "awaitInFinally" | "callBeforeRethrow";
+type Message = "awaitBeforeRethrow" | "awaitInFinally" | "callBeforeRethrow" | "callInFinally";
 
 function awaitedCallee(awaited: ESTree.Node): ESTree.IdentifierReference | null {
   if (awaited.type !== "AwaitExpression") return null;
@@ -60,6 +54,7 @@ function startOver(found: Found, options: ReadonlyArray<unknown>): void {
   found.throws.clear();
   found.reported.clear();
   found.finalizers = parsed.finalizers;
+  found.helpers = parsed.helpers;
   found.trusted = new Map(
     Object.entries(parsed.cannotThrow).map(([module, names]) => [module, new Set(names)]),
   );
@@ -86,24 +81,88 @@ function noteAwait(context: Context, found: Found, awaited: ESTree.Node): void {
   }
 }
 
-function mayThrow(context: Context, expression: ESTree.Node): boolean {
-  if (expression.type === "UnaryExpression") return mayThrow(context, expression.argument);
-
-  if (expression.type !== "CallExpression") return false;
-
-  const method = calledMethod(expression);
-
-  return (
-    (method !== null && !IN_MEMORY.has(method)) ||
-    importedFrom(context, expression.callee, FILE_MODULES)?.endsWith("Sync") === true
-  );
+function callsOf(context: Context, found: Found): Calls {
+  return { context, trusted: found.trusted, helpers: found.helpers };
 }
 
 function noteCall(context: Context, found: Found, statement: ESTree.ExpressionStatement): void {
-  if (!mayThrow(context, statement.expression)) return;
+  const { expression } = statement;
+
+  if (
+    found.helpers &&
+    found.finalizers &&
+    finalizerAround(statement) &&
+    worksOnFiles(context, expression)
+  ) {
+    report(context, found, statement, "callInFinally");
+  }
+
+  if (!statementFails(callsOf(context, found), expression)) return;
 
   for (const { clause, guarded } of catchesAround(statement)) {
     if (!guarded) found.awaits.set(clause, [...(found.awaits.get(clause) ?? []), statement]);
+  }
+}
+
+function worksOnFiles(context: Context, expression: ESTree.Node): boolean {
+  if (expression.type === "UnaryExpression") return worksOnFiles(context, expression.argument);
+  if (expression.type === "ChainExpression") return worksOnFiles(context, expression.expression);
+
+  return expression.type === "CallExpression" && doesFileWork(context, expression);
+}
+
+function rethrownAt(handler: ESTree.ArrowFunctionExpression | ESTree.Function): number {
+  const [first] = handler.params;
+  const body = handler.body?.type === "BlockStatement" ? handler.body.body : [];
+
+  return body.findIndex(
+    (statement) =>
+      first?.type === "Identifier" &&
+      statement.type === "ThrowStatement" &&
+      statement.argument.type === "Identifier" &&
+      statement.argument.name === first.name,
+  );
+}
+
+function noteRejection(context: Context, found: Found, node: ESTree.Node): void {
+  const handler = resolved(context, node);
+
+  if (
+    (handler.type !== "ArrowFunctionExpression" &&
+      handler.type !== "FunctionExpression" &&
+      handler.type !== "FunctionDeclaration") ||
+    handler.body?.type !== "BlockStatement"
+  ) {
+    return;
+  }
+
+  for (const statement of handler.body.body.slice(0, Math.max(0, rethrownAt(handler)))) {
+    const awaits = unguarded(statement, (inner) => inner.type === "AwaitExpression");
+    const fails =
+      statement.type === "ExpressionStatement" &&
+      statementFails(callsOf(context, found), statement.expression);
+
+    if (awaits || fails) {
+      report(context, found, statement, awaits ? "awaitBeforeRethrow" : "callBeforeRethrow");
+    }
+  }
+}
+
+function noteChain(context: Context, found: Found, call: ESTree.CallExpression): void {
+  if (!found.helpers || propertyOf(call.callee) === null) return;
+
+  const method = calledMethod(call);
+  const [first, second] = call.arguments;
+  const rejection = method === "catch" ? first : method === "then" ? second : undefined;
+
+  if (rejection !== undefined) noteRejection(context, found, rejection);
+
+  if (
+    found.finalizers &&
+    method === "finally" &&
+    rejectsWhenCalled(callsOf(context, found), first)
+  ) {
+    report(context, found, call, "callInFinally");
   }
 }
 
@@ -144,6 +203,8 @@ export const noAwaitBeforeRethrowRule = defineRule({
         "This await runs in a finally block, so a failure here replaces the error that ended the try block. Run the body and the cleanup through withCleanup (src/core/kernel/failure-log.ts), or the cleanup through bestEffort.",
       callBeforeRethrow:
         "This call runs before the catch block throws the caught error, so a failure here replaces that error. Put the cleanup in a function with its own try, whose catch reports the failure.",
+      callInFinally:
+        "This cleanup runs after the body whether it failed or not, so when the cleanup fails its error replaces the one that ended the body. Give the cleanup its own try, whose catch reports the failure.",
       staleCannotThrow:
         "oxlint.config.ts lists {{name}} as a function of this module that cannot throw, and the module declares no such function.",
     },
@@ -153,6 +214,7 @@ export const noAwaitBeforeRethrowRule = defineRule({
     const found: Found = {
       trusted: new Map(),
       finalizers: true,
+      helpers: false,
       awaits: new Map(),
       throws: new Map(),
       reported: new Set(),
@@ -170,6 +232,9 @@ export const noAwaitBeforeRethrowRule = defineRule({
       },
       ExpressionStatement(statement) {
         noteCall(context, found, statement);
+      },
+      CallExpression(call) {
+        noteChain(context, found, call);
       },
       ForOfStatement(loop) {
         if (loop.await) noteAwait(context, found, loop);
