@@ -14,6 +14,7 @@ import {
   receiverOf,
   valuesOf,
 } from "../shared/test-syntax.ts";
+import { isClockWindow, isClockWindowCall } from "../shared/test-windows.ts";
 
 type Node = ESTree.Node;
 
@@ -188,7 +189,7 @@ export const testClockRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Refuse a test that takes its result from the clock of the machine: an id from the time, a time read while the file loads, and an upper limit on elapsed time.",
+        "Refuse a test that takes its result from the clock of the machine: an id from the time, a time read while the file loads, an upper limit on elapsed time, and a window around a time that is read after the fact.",
     },
     messages: {
       id: "Two tests that start in the same millisecond get the same value. Use crypto.randomUUID() or a counter.",
@@ -196,6 +197,8 @@ export const testClockRule = defineRule({
         "This time is read while the file loads, so it is old when a test runs, and a run over midnight UTC sees another day. Read it inside the test, or set the clock with vi.setSystemTime.",
       elapsed:
         "A busy machine makes this fail without a defect. Set the clock (vi.useFakeTimers, atClock) and compare exact times, or limit process.cpuUsage() instead of elapsed time.",
+      window:
+        "This compares a stored or computed time with a clock that is read later, so the room it leaves is only as wide as the machine is fast. Set the clock and compare the exact time, or read the clock before and after the step and assert that the value lies between them.",
     },
   },
   createOnce(context) {
@@ -208,6 +211,8 @@ export const testClockRule = defineRule({
         if (runsAtCollection(node)) context.report({ node, messageId: "loaded" });
       },
       CallExpression(node) {
+        if (isClockWindowCall(context, node)) context.report({ node, messageId: "window" });
+
         if (isNow(node)) {
           if (isIdentityIn(context, node, false)) context.report({ node, messageId: "id" });
 
@@ -229,6 +234,8 @@ export const testClockRule = defineRule({
 
         if (smaller !== null && isElapsed(context, smaller) && isAsserted(node)) {
           context.report({ node, messageId: "elapsed" });
+        } else if (isClockWindow(context, node)) {
+          context.report({ node, messageId: "window" });
         }
       },
     };

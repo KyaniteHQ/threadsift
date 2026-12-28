@@ -19,6 +19,7 @@ import { elapsedClockRule } from "./rules/elapsed-clock.ts";
 import { errorBoundaryRecoversRule } from "./rules/error-boundary-recovers.ts";
 import { extensionWaitsRule } from "./rules/extension-waits.ts";
 import { fetchDeadlineRule } from "./rules/fetch-deadline.ts";
+import { finishReasonRule } from "./rules/finish-reason.ts";
 import { focusAfterAwaitRule } from "./rules/focus-after-await.ts";
 import { focusPlaceRule } from "./rules/focus-place.ts";
 import { followedMediaQueryRule } from "./rules/followed-media-query.ts";
@@ -92,6 +93,7 @@ import { stablePagePartsRule } from "./rules/stable-page-parts.ts";
 import { stateOwnerRule } from "./rules/state-owner.ts";
 import { statedGenerationRule } from "./rules/stated-generation.ts";
 import { staticImportSourceRule } from "./rules/static-import-source.ts";
+import { stopIsFinalRule } from "./rules/stop-is-final.ts";
 import { stoppableWaitsRule } from "./rules/stoppable-waits.ts";
 import { testCleanupRule } from "./rules/test-cleanup.ts";
 import { testClockRule } from "./rules/test-clock.ts";
@@ -131,6 +133,7 @@ export default eslintCompatPlugin({
     "error-boundary-recovers": errorBoundaryRecoversRule,
     "extension-waits": extensionWaitsRule,
     "fetch-deadline": fetchDeadlineRule,
+    "finish-reason": finishReasonRule,
     "focus-after-await": focusAfterAwaitRule,
     "focus-place": focusPlaceRule,
     "followed-media-query": followedMediaQueryRule,
@@ -204,6 +207,7 @@ export default eslintCompatPlugin({
     "state-owner": stateOwnerRule,
     "stated-generation": statedGenerationRule,
     "static-import-source": staticImportSourceRule,
+    "stop-is-final": stopIsFinalRule,
     "stoppable-waits": stoppableWaitsRule,
     "test-cleanup": testCleanupRule,
     "test-clock": testClockRule,

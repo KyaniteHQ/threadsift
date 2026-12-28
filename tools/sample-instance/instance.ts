@@ -60,8 +60,14 @@ async function answers(base: string, deadline: number): Promise<boolean> {
       signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
     });
 
-    return response.ok && SessionSchema.safeParse(await response.json()).success;
-  } catch {
+    if (!response.ok) return false;
+
+    await answerJson("The starting Instance", response, SessionSchema);
+
+    return true;
+  } catch (error) {
+    if (!(error instanceof TypeError || error instanceof DOMException)) throw error;
+
     return false;
   }
 }

@@ -129,6 +129,31 @@ const REFUSED: ReadonlyArray<Probe> = [
   })),
 ];
 
+const LIST_FORMS = {
+  "a named import of inArray":
+    'import { inArray } from "drizzle-orm";\nexport const held = inArray;',
+  "a renamed notInArray":
+    'import { notInArray as without } from "drizzle-orm";\nexport const held = without;',
+  "a re-export": 'export { inArray } from "drizzle-orm/sql/expressions";',
+  "the SQLite expressions": 'export { notInArray } from "drizzle-orm/sqlite-core/expressions";',
+  "the factory of the operators": 'export { getOperators } from "drizzle-orm";',
+  "the factory of the relations": 'export { getOperators } from "drizzle-orm/relations";',
+};
+
+const lists: ReadonlyArray<Probe> = serverModules.flatMap((module) =>
+  Object.entries(LIST_FORMS).map(([form, text], at) => ({
+    file: join(dirname(module), `list-${String(at)}.ts`),
+    label: `${form} from drizzle-orm in ${dirname(module)}`,
+    text,
+  })),
+);
+
+const otherOperators: ReadonlyArray<Probe> = serverModules.map((module) => ({
+  file: join(dirname(module), "list-open.ts"),
+  label: `another operator from drizzle-orm in ${dirname(module)}`,
+  text: 'export { eq } from "drizzle-orm";',
+}));
+
 const ALLOWED = BROWSER.flatMap((importer) =>
   probes(importer, [join(CONTRACT, firstModule(CONTRACT))], "open"),
 );
@@ -139,7 +164,7 @@ const PLAIN: ReadonlyArray<Probe> = [...new Set([...BROWSER, ...cores, FEATURE])
   text: "export const found = 1;",
 }));
 
-const EVERY_PROBE = [...REFUSED, ...ALLOWED, ...PLAIN];
+const EVERY_PROBE = [...REFUSED, ...lists, ...ALLOWED, ...otherOperators, ...PLAIN];
 
 const isKept = (path: string): boolean =>
   !["node_modules", ".output", "dist"].includes(basename(path));
@@ -147,6 +172,7 @@ const isKept = (path: string): boolean =>
 describe("the import bans of the lint", () => {
   let copy = "";
   let refused: ReadonlySet<string> = new Set();
+  let stopped: ReadonlySet<string> = new Set();
 
   beforeAll(() => {
     copy = mkdtempSync(join(tmpdir(), "threadsift-import-bans-"));
@@ -176,6 +202,7 @@ describe("the import bans of the lint", () => {
       ({ code, filename, message }) => ({
         filename,
         isBan: BANS.test(code),
+        isRestricted: code === "eslint(no-restricted-imports)",
         said: `${dirname(filename)} ${message.replaceAll(filename, "")}`,
       }),
     );
@@ -188,6 +215,9 @@ describe("the import bans of the lint", () => {
       findings.flatMap(({ filename, isBan, said }) =>
         isBan && !saidWithoutImport.has(said) ? [filename] : [],
       ),
+    );
+    stopped = new Set(
+      findings.flatMap(({ filename, isRestricted }) => (isRestricted ? [filename] : [])),
     );
   }, 90_000);
 
@@ -205,6 +235,17 @@ describe("the import bans of the lint", () => {
   it("refuse server code in every form, from every folder and through every alias", () => {
     assert.deepEqual(
       REFUSED.flatMap(({ file, label }) => (refused.has(file) ? [] : [label])),
+      [],
+    );
+  });
+
+  it("refuse the list operators of drizzle-orm in every server folder", () => {
+    assert.deepEqual(
+      lists.flatMap(({ file, label }) => (stopped.has(file) ? [] : [label])),
+      [],
+    );
+    assert.deepEqual(
+      otherOperators.flatMap(({ file, label }) => (stopped.has(file) ? [label] : [])),
       [],
     );
   });

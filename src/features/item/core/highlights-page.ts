@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/sqlite-core";
 
@@ -13,6 +13,7 @@ import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import { digestOn } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
+import { inArray } from "../../../core/kernel/sql-expressions.ts";
 import {
   TOPIC_COLOR,
   digests,

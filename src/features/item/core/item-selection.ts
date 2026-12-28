@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import type { ItemSort } from "../../../core/contract/item-contract.ts";
@@ -11,7 +11,7 @@ import type { DigestRule } from "../../../core/digest-state/digest-stored.ts";
 import { STATUS_VIEW_COLUMNS } from "../../../core/jobs/item-status.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
-import { among } from "../../../core/kernel/sql-expressions.ts";
+import { among, inArray } from "../../../core/kernel/sql-expressions.ts";
 import {
   IS_READ,
   digests,

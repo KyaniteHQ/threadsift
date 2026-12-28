@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { it, vi } from "vitest";
+import { it, vi, onTestFinished } from "vitest";
 
 import { useItemPolling } from "../web/src/store/item-polling.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
@@ -49,6 +49,7 @@ it("asks for a processing Item each second at first, and every 5 seconds after 1
   });
 
   const { close } = await openOn(page, createElement(Probe));
+  onTestFinished(close);
 
   while (reads.mock.calls.length < 12) {
     const asked = waits.length;
@@ -59,5 +60,4 @@ it("asks for a processing Item each second at first, and every 5 seconds after 1
 
   await drawn();
   assert.deepEqual(waits, [...Array.from({ length: 10 }, () => 1000), 5000, 5000, 5000]);
-  await close();
 });

@@ -88,7 +88,9 @@ function baseRootNames(): Array<string> {
     const base = runGit(["merge-base", "origin/main", "HEAD"]).trim();
 
     return runGit(["ls-tree", "--name-only", base]).split("\n");
-  } catch {
+  } catch (error) {
+    console.warn(`The root names of origin/main are unknown here: ${String(error)}`);
+
     return [];
   }
 }

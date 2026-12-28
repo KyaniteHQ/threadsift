@@ -1,9 +1,10 @@
-import { and, eq, isNotNull, isNull, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { AiRefusal } from "../contract/ai-contract.ts";
 import { DAY_MS } from "../contract/time-units.ts";
 import type { Database } from "../kernel/database.ts";
+import { notInArray } from "../kernel/sql-expressions.ts";
 import { aiTasks, digests } from "../schema/schema.ts";
 import {
   ANSWERED,

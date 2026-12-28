@@ -128,7 +128,11 @@ async function still(page: Page): Promise<void> {
             animation.timeline === document.timeline &&
             animation.effect?.getComputedTiming().endTime !== Infinity,
         )
-        .map((animation) => animation.finished.catch(() => null)),
+        .map((animation) =>
+          animation.finished.catch((error: unknown) => {
+            if (!(error instanceof DOMException) || error.name !== "AbortError") throw error;
+          }),
+        ),
     );
   });
 }

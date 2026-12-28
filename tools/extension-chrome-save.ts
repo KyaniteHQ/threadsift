@@ -2,6 +2,7 @@ import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
+import { errors } from "@playwright/test";
 import type { BrowserContext, Locator, Page, Worker } from "@playwright/test";
 import { z } from "zod";
 
@@ -62,8 +63,12 @@ async function expectText(
     .filter({ hasText: /\S/u })
     .filter({ hasNotText: TEXT.saving })
     .waitFor({ timeout: STEP_MS })
-    .catch(() => {
-      throw new SaveCheckFailed(`${step} showed no result within ${String(STEP_MS)} ms`);
+    .catch((error: unknown) => {
+      if (!(error instanceof errors.TimeoutError)) throw error;
+
+      throw new SaveCheckFailed(`${step} showed no result within ${String(STEP_MS)} ms`, {
+        cause: error,
+      });
     });
 
   const shown = (await status.textContent()) ?? "";

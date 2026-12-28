@@ -1,4 +1,4 @@
-import { and, asc, inArray, isNull, not, or, sql } from "drizzle-orm";
+import { and, asc, isNull, not, or, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { expireAiTasks } from "../ai-tasks/ai-task-lifecycle.ts";
@@ -6,6 +6,7 @@ import type { DigestFailure } from "../contract/digest-failure.ts";
 import { NOT_FAILED } from "../jobs/item-status.ts";
 import type { Database } from "../kernel/database.ts";
 import { grokBotChosen, providerSet } from "../kernel/provider-saved.ts";
+import { inArray } from "../kernel/sql-expressions.ts";
 import { heldBatch, holdsNoRestore, whileOpen } from "../library-hold/restore-hold.ts";
 import { items } from "../schema/schema.ts";
 import { eligibleDigest, openingDigest } from "./digest-opening.ts";

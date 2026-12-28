@@ -1,11 +1,11 @@
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { catalogKey, renamedTags } from "../../../core/contract/catalog-key.ts";
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import type { MergeKind } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { among } from "../../../core/kernel/sql-expressions.ts";
+import { among, inArray } from "../../../core/kernel/sql-expressions.ts";
 import { pins, tags } from "../../../core/schema/schema.ts";
 import { MERGE, acrossKinds } from "./merge-kinds.ts";
 import type { MergeSides } from "./merge-unit.ts";

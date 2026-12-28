@@ -1,10 +1,11 @@
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { givenUpTasks, supersededTasks } from "../ai-tasks/ai-task-lifecycle.ts";
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
 import type { JobKind } from "../contract/job-contract.ts";
 import type { Database } from "../kernel/database.ts";
+import { inArray } from "../kernel/sql-expressions.ts";
 import { jobOpen } from "../schema/job-tables.ts";
 import { aiTasks, jobs } from "../schema/schema.ts";
 import type { JobRow } from "../schema/schema.ts";

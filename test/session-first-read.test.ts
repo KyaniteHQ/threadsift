@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { describe, it, vi } from "vitest";
+import { describe, it, vi, onTestFinished } from "vitest";
 
 import { useSessionView } from "../web/src/app/use-session-view.ts";
 import { libraryOf, reduceSession, startSession } from "../web/src/data/session-state.ts";
@@ -55,6 +55,7 @@ describe("the first session read of a page load", () => {
     Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
 
     const { close } = await openOn(page, createElement(Screen, { draws }));
+    onTestFinished(close);
 
     await drawn();
     await drawn();
@@ -64,7 +65,6 @@ describe("the first session read of a page load", () => {
     held.resolve();
     await holder;
     assert.equal(state, "signed-out");
-    await close();
   });
 
   it("asks once when the clock was set back after the browser entered a Library", async (t) => {
@@ -81,12 +81,12 @@ describe("the first session read of a page load", () => {
     );
 
     const { close } = await openOn(page, createElement(Screen, { draws }));
+    onTestFinished(close);
 
     await drawn();
     await drawn();
     assert.equal(lastDrawn(draws).view.state, "signed-out");
     assert.equal(asked.mock.calls.length, 1);
-    await close();
   });
 
   it("takes the Library of a later Restore when the clock was set back since it entered", () => {
@@ -117,6 +117,7 @@ describe("the first session read of a page load", () => {
       noteLibraryAsAnotherTab("after-the-restore", Date.now() - 1);
 
       const { close } = await openOn(page, createElement(Screen, { draws }));
+      onTestFinished(close);
 
       await drawn();
       await drawn();
@@ -125,7 +126,6 @@ describe("the first session read of a page load", () => {
 
       assert.equal(view.state === "signed-in" && view.database, "after-the-restore");
       assert.equal(asked.mock.calls.length, 2);
-      await close();
     });
   }
 });

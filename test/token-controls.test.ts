@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { describe, it } from "vitest";
+import { describe, it, onTestFinished } from "vitest";
 import type { TestContext } from "vitest";
 
 import { SETTINGS } from "../web/src/base/access-text.ts";
@@ -37,6 +37,7 @@ describe("the screens that create an agent token", () => {
   it("marks the row that a lost answer left, then shows the value in place of the form", async (t) => {
     const { answerAgain } = await lost(t);
     const { close } = await openOn(page, createElement(TokensScreen));
+    onTestFinished(close);
     const name = page.querySelector<HTMLInputElement>("input[name=token-name]");
 
     assert.ok(name);
@@ -48,7 +49,6 @@ describe("the screens that create an agent token", () => {
     await until(() => shown(SETTINGS.revealPaste));
     assert.equal(page.querySelector("input[name=token-name]"), null);
     assert.equal(page.querySelector("form"), null);
-    await close();
   });
 
   it("list no token after all were revoked", async (t) => {
@@ -60,11 +60,11 @@ describe("the screens that create an agent token", () => {
 
     const initial = { kind: "ready", view: await fetchTokens() } as const;
     const { form, close } = await drawnHook(page, () => useTokenSection(initial));
+    onTestFinished(close);
 
     assert.equal(form().tokens.length, 2);
     await form().bulk.run();
     await until(() => form().bulk.done);
     assert.deepEqual(form().tokens, []);
-    await close();
   });
 });
