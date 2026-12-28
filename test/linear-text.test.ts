@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 
 import { Visitor, parseSync } from "vite";
 import type { ESTree } from "vite";
-import { it } from "vitest";
+import { it, vi } from "vitest";
 import { z } from "zod";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -26,9 +26,24 @@ const LINEAR_GROWTH_MAX = 3;
 
 const PARSES_MARKDOWN = /from "remark-parse"/u;
 
-type Reader = (text: string) => void;
+type Reader = (text: string) => Promise<void> | void;
 
-const ReaderSchema = z.custom<Reader>((value) => typeof value === "function");
+type Given = string | number | boolean;
+
+const GIVEN: Readonly<Record<string, Given>> = {
+  TSStringKeyword: "https://example.com/a/1",
+  TSNumberKeyword: 10,
+  TSBooleanKeyword: true,
+};
+
+interface Found {
+  readonly name: string;
+  readonly given: ReadonlyArray<Given>;
+}
+
+const ReaderSchema = z.custom<
+  (text: string, ...given: ReadonlyArray<Given>) => Promise<void> | void
+>((value) => typeof value === "function");
 
 const shapesOf = (repeated: string): ReadonlyArray<(size: number) => string> => {
   const filled = (size: number) => repeated.repeat(size / repeated.length);
@@ -62,42 +77,67 @@ function growth(read: Reader, text: (size: number) => string): number {
   return 1;
 }
 
-function takesOnlyText([first, ...others]: ReadonlyArray<ESTree.ParamPattern>): boolean {
-  const type = first?.type === "Identifier" ? first.typeAnnotation?.typeAnnotation : null;
-  const parts = type?.type === "TSUnionType" ? type.types : [type];
-
-  return (
-    parts.some((part) => part?.type === "TSStringKeyword") &&
-    parts.every((part) => part !== null && part !== undefined && TEXT_TYPES.has(part.type)) &&
-    others.every(
-      (other) => other.type === "AssignmentPattern" || ("optional" in other && other.optional),
-    )
-  );
+function typeOf(parameter: ESTree.ParamPattern | undefined) {
+  return parameter?.type === "Identifier" ? parameter.typeAnnotation?.typeAnnotation : null;
 }
 
-function textReadersOf(path: string, source: string): ReadonlyArray<string> {
-  const names: Array<string> = [];
+const isLeftOut = (parameter: ESTree.ParamPattern) =>
+  parameter.type === "AssignmentPattern" || ("optional" in parameter && parameter.optional);
+
+function givenAfterText([
+  first,
+  ...others
+]: ReadonlyArray<ESTree.ParamPattern>): ReadonlyArray<Given> | null {
+  const type = typeOf(first);
+  const parts = type?.type === "TSUnionType" ? type.types : [type];
+
+  if (
+    !parts.some((part) => part?.type === "TSStringKeyword") ||
+    !parts.every((part) => part !== null && part !== undefined && TEXT_TYPES.has(part.type))
+  ) {
+    return null;
+  }
+
+  const given: Array<Given> = [];
+
+  for (const other of others) {
+    if (isLeftOut(other)) break;
+
+    const value = GIVEN[typeOf(other)?.type ?? ""];
+
+    if (value === undefined) return null;
+
+    given.push(value);
+  }
+
+  return given;
+}
+
+function textReadersOf(path: string, source: string): ReadonlyArray<Found> {
+  const found: Array<Found> = [];
+
+  const add = (name: string, parameters: ReadonlyArray<ESTree.ParamPattern>) => {
+    const given = givenAfterText(parameters);
+
+    if (given !== null) found.push({ name, given });
+  };
 
   new Visitor({
     ExportNamedDeclaration({ declaration }) {
       if (declaration?.type === "FunctionDeclaration") {
-        if (declaration.id !== null && takesOnlyText(declaration.params)) {
-          names.push(declaration.id.name);
-        }
+        if (declaration.id !== null) add(declaration.id.name, declaration.params);
       } else if (declaration?.type === "VariableDeclaration") {
         for (const { id, init } of declaration.declarations) {
           const isFunction =
             init?.type === "ArrowFunctionExpression" || init?.type === "FunctionExpression";
 
-          if (isFunction && id.type === "Identifier" && takesOnlyText(init.params)) {
-            names.push(id.name);
-          }
+          if (isFunction && id.type === "Identifier") add(id.name, init.params);
         }
       }
     },
   }).visit(parseSync(path, source).program);
 
-  return names;
+  return found;
 }
 
 it("finds the exported readers of one text in each form of a function", () => {
@@ -106,31 +146,57 @@ it("finds the exported readers of one text in each form of a function", () => {
     export const second = (text: string | null) => text;
     export const third = function (text: string, max = 3) { return text; };
     export const count = (size: number) => size;
-    export function both(text: string, other: string) { return text + other; }
+    export function both(text: string, max: number, last?: string) { return text; }
+    export function held(text: string, options: object) { return text; }
     const hidden = (text: string) => text;`;
 
-  assert.deepEqual(textReadersOf("a.ts", source), ["first", "second", "third"]);
+  assert.deepEqual(textReadersOf("a.ts", source), [
+    { name: "first", given: [] },
+    { name: "second", given: [] },
+    { name: "third", given: [] },
+    { name: "both", given: [10] },
+  ]);
 });
 
-async function readersOf(path: string): Promise<ReadonlyArray<readonly [string, Reader]>> {
-  const source = readFileSync(join(ROOT, path), "utf8");
-  const names = textReadersOf(path, source);
+type Named = readonly [name: string, read: Reader];
 
-  if (names.length === 0 || PARSES_MARKDOWN.test(source)) return [];
+async function readersIn(
+  pattern: string | ReadonlyArray<string>,
+  isTaken: (source: string) => boolean = () => true,
+): Promise<ReadonlyArray<Named>> {
+  const paths = globSync([pattern].flat(), { cwd: ROOT });
+
+  return (await Promise.all(paths.map((path) => readersOf(path, isTaken)))).flat();
+}
+
+async function readersOf(
+  path: string,
+  isTaken: (source: string) => boolean,
+): Promise<ReadonlyArray<Named>> {
+  const source = readFileSync(join(ROOT, path), "utf8");
+  const found = textReadersOf(path, source);
+
+  if (found.length === 0 || !isTaken(source)) return [];
 
   const loaded = z
     .record(z.string(), z.unknown())
     .parse({ ...(await import(pathToFileURL(join(ROOT, path)).href)) });
 
-  return names.map((name) => [`${path} ${name}`, ReaderSchema.parse(loaded[name])]);
+  return found.map(({ name, given }) => {
+    const reader = ReaderSchema.parse(loaded[name]);
+
+    return [`${path} ${name}`, (text) => reader(text, ...given)];
+  });
 }
 
 const isSlow = (read: Reader, text: (size: number) => string) =>
   growth(read, text) >= LINEAR_GROWTH_MAX && growth(read, text) >= LINEAR_GROWTH_MAX;
 
 it("reads a text of twice the length in about twice the time, whatever it repeats", async () => {
-  const paths = globSync("src/core/contract/**/*.ts", { cwd: ROOT });
-  const readers = (await Promise.all(paths.map((path) => readersOf(path)))).flat();
+  const readers = await readersIn(
+    "src/core/contract/**/*.ts",
+    (source) => !PARSES_MARKDOWN.test(source),
+  );
   const texts = REPEATED.flatMap((repeated) => shapesOf(repeated));
 
   const slow = readers.flatMap(([name, read]) =>
@@ -210,3 +276,128 @@ it("searches a repetitive text with each regex in linear time", () => {
   assert.notEqual(regexes.length, 0);
   assert.deepEqual(slow, []);
 });
+
+const SMALL = 10_000;
+
+const LARGE = 100_000;
+
+const SMALL_LIMIT_MS = 1000;
+
+const LARGE_LIMIT_MS = 3000;
+
+const PIECES = [
+  "w w\n",
+  "- a b\n",
+  "[a]: b\n",
+  "|a|\n",
+  "> ",
+  "+ ",
+  "1. ",
+  "*a* ",
+  "**a* ",
+  "~a~",
+  "`",
+  "]",
+  "[a",
+  "![",
+  "<a",
+  "www.a ",
+  "<g>",
+  "<div>",
+  "a",
+  " ",
+  "\n",
+  "\\",
+  "/",
+  "a=b&",
+  "[",
+];
+
+type TextOf = (length: number) => string;
+
+const repeating =
+  (piece: string): TextOf =>
+  (length) =>
+    piece.repeat(Math.ceil(length / piece.length));
+
+const SHAPES: ReadonlyMap<string, TextOf> = new Map([
+  ...PIECES.map((piece) => [JSON.stringify(piece), repeating(piece)] as const),
+  ...["<g>", "<div>"].map(
+    (wrapper) =>
+      [
+        `titles inside ${wrapper}`,
+        (length: number) =>
+          `<svg>${repeating(wrapper)(2 * length)}${repeating("<title></title>")(2 * length)}`,
+      ] as const,
+  ),
+]);
+
+interface Cost {
+  readonly reader: Named;
+  readonly length: number;
+  readonly cost: number;
+}
+
+async function costOf([name, read]: Named, text: string): Promise<number> {
+  const before = process.threadCpuUsage();
+
+  try {
+    await read(text);
+  } catch (error) {
+    if (error instanceof RangeError && error.message.includes("call stack")) {
+      throw new Error(`${name} calls itself too deep`, { cause: error });
+    }
+  }
+
+  const { user, system } = process.threadCpuUsage(before);
+
+  return (user + system) / 1000;
+}
+
+async function costsOf(readers: ReadonlyArray<Named>, text: string): Promise<ReadonlyArray<Cost>> {
+  const costs: Array<Cost> = [];
+
+  for (const reader of readers) {
+    costs.push({ reader, length: text.length, cost: await costOf(reader, text) });
+  }
+
+  return costs;
+}
+
+const over = (limit: number, costs: ReadonlyArray<Cost>): ReadonlyArray<string> =>
+  costs.flatMap(({ reader: [name], length, cost }) =>
+    cost < limit ? [] : [`${name}: ${String(length)} characters took ${cost.toFixed(0)} ms`],
+  );
+
+const SERVER_READERS = await readersIn(["src/{core,http}/**/*.ts", "src/features/**/*.ts"]);
+
+it("finds the functions that read a page or a post", () => {
+  const names = new Set(SERVER_READERS.map(([name]) => name.split(" ").at(-1)));
+
+  assert.deepEqual(
+    ["markdownTree", "metaRefreshTarget", "projectText", "readArticle", "readTitle"].filter(
+      (name) => !names.has(name),
+    ),
+    [],
+  );
+});
+
+it.each(Array.from(SHAPES))(
+  "no server function is slow or runs out of stack on a text of %s",
+  async (_shape, textOf) => {
+    vi.spyOn(console, "error").mockReturnValue();
+
+    const small = await costsOf(SERVER_READERS, textOf(SMALL));
+
+    assert.deepEqual(over(SMALL_LIMIT_MS, small), []);
+
+    const slowest = small.toSorted((one, other) => other.cost - one.cost).slice(0, 1);
+    const large = await costsOf(
+      slowest.map(({ reader }) => reader),
+      textOf(LARGE),
+    );
+
+    assert.equal(large.length, 1);
+    assert.deepEqual(over(LARGE_LIMIT_MS, large), []);
+  },
+);
