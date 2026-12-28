@@ -112,7 +112,9 @@ async function answerFor(
   const cancel = (): void => {
     browser.scripting
       .executeScript({ target: { tabId }, func: cancelInTab, args: [cancelEvent] })
-      .catch(() => null);
+      .catch((cause: unknown) => {
+        logFailure("reddit-cancel-failed", cause);
+      });
   };
 
   signal.addEventListener("abort", cancel, { once: true });

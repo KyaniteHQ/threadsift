@@ -6,7 +6,7 @@ import { INSTANCE_CALL_DEADLINE_MS } from "../../src/core/contract/reddit-relay-
 import { callInstance } from "./instance-call.ts";
 import type { Call, CallOutcome } from "./instance-call.ts";
 import { hostPattern } from "./instance-origin.ts";
-import { logFailure } from "./log.ts";
+import { logFailure, logFailureClass } from "./log.ts";
 
 export const REDDIT_HOSTS = ["https://*.reddit.com/*"];
 
@@ -80,7 +80,11 @@ export async function instanceAnswer<Schema extends z.ZodType>(
   response: Response,
   schema: Schema,
 ): Promise<z.output<Schema> | null> {
-  const answer = schema.safeParse(await response.json().catch(() => null));
+  const body: unknown = await response.json().catch((cause: unknown) => {
+    logFailureClass("answer-read-failed", cause);
+    return null;
+  });
+  const answer = schema.safeParse(body);
 
   return answer.success ? answer.data : null;
 }

@@ -325,6 +325,10 @@ export default defineConfig({
       },
     },
     {
+      files: ["extension/**"],
+      rules: { "threadsift/caught-error-read": "error" },
+    },
+    {
       files: ["test/**", "test-worker/**", "smoke/**"],
       rules: {
         "typescript/no-floating-promises": "off",
