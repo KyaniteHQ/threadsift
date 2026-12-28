@@ -63,6 +63,9 @@ tester.run("tool-deadlines", toolDeadlinesRule, {
     valid(`${PAUSE}while (Date.now() < deadline) { await pause(500); }`),
     valid(`${PAUSE}for (let tried = 0; tried < TRIES; tried += 1) { await pause(500); }`),
     valid(
+      `${PAUSE}let waited = 0; while (waited < LIMIT) { await probe(); await pause(250); waited += 250; }`,
+    ),
+    valid(
       "const ending = new AbortController(); setTimeout(() => ending.abort(), 5000); await fetch(url, { signal: ending.signal });",
     ),
     valid("async function ask(signal) { return fetch(url, { signal }); }"),
@@ -80,10 +83,6 @@ tester.run("tool-deadlines", toolDeadlinesRule, {
   ],
   invalid: [
     invalid("request", "await fetch(url);"),
-    invalid(
-      "counted",
-      `${OWN_PAUSE}let left = LIMIT; do { await probe(); await rest(400); left = left - 400; } while (left > 0);`,
-    ),
     invalid("endless", `${OWN_PAUSE}while (!(await isUp())) await rest(400);`),
     invalid(
       "browser",
@@ -93,10 +92,6 @@ tester.run("tool-deadlines", toolDeadlinesRule, {
     invalid("child", `${SPAWN}spawn("vite", ["build"], { signal });`),
     invalid("stop", 'process.kill(-group, "SIGTERM");'),
     invalid("browser", "const context = await browser.newContext(); await context.newPage();"),
-    invalid(
-      "counted",
-      `${PAUSE}async function ready(spent = 0) { if (spent > LIMIT) throw late; await pause(STEP * 2); return ready(spent + STEP); }`,
-    ),
     invalid("request", "await fetch(url, { signal: undefined });"),
     invalid("request", "const init = { method }; await globalThis.fetch(url, { ...init });"),
     invalid(
@@ -159,10 +154,6 @@ tester.run("tool-deadlines", toolDeadlinesRule, {
       `${RACE} const context = await inTime(() => browser.newContext()); const page = await context.newPage(); await page.evaluate(measure);`,
     ),
     invalid("endless", `${PAUSE}while (queue.length > 0) { await pause(100); }`),
-    invalid(
-      "counted",
-      `${PAUSE}let left = LIMIT; while (left > 0) { await probe(); await pause(250); left -= 250; }`,
-    ),
     invalid("endless", `${PAUSE}do { await pause(100); } while (server.connections > 0);`),
     invalid(
       "endless",
@@ -170,14 +161,6 @@ tester.run("tool-deadlines", toolDeadlinesRule, {
     ),
     invalid("browser", "const seen = await chromium.launch(); const page = await seen.newPage();"),
     invalid("browser", "async function draw(from: Browser) { return from.newPage(); }"),
-    invalid(
-      "counted",
-      `${PAUSE}let waited = 0; while (waited < LIMIT) { await probe(); await pause(250); waited += 250; }`,
-    ),
-    invalid(
-      "counted",
-      "for (let at = 0; at < LIMIT / STEP; at += 1) { await new Promise((done) => setTimeout(done, STEP)); }",
-    ),
     invalid(
       "endless",
       "const sleep = (ms) => new Promise((done) => setTimeout(done, ms)); while (!(await isUp())) { await sleep(500); }",

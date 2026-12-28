@@ -148,14 +148,6 @@ describe("the workflow rules", () => {
       job("steps: []") + GATE + job("needs: gate\nsteps: []", "two"),
     ],
     [
-      /moves a shared branch for every tag/u,
-      job("steps:\n  - run: git push origin HEAD:refs/heads/stable"),
-      job(
-        "steps:\n  - if: steps.plan.outputs.move == 'true'\n    run: git push origin HEAD:refs/heads/stable",
-      ),
-      TAGS,
-    ],
-    [
       /uses a secret for every tag/u,
       job("steps:\n  - run: upload\n    env:\n      KEY: ${{ secrets.STORE_KEY }}"),
       job(
@@ -211,18 +203,6 @@ describe("the workflow rules", () => {
     [
       /opens a pull request with the workflow token/u,
       job("steps:\n  - uses: peter-evans/create-pull-request@v8"),
-    ],
-    [
-      /moves a shared branch for every tag/u,
-      job(
-        "steps:\n  - if: steps.cache.hit != 'true'\n    run: git push --force origin HEAD:stable",
-      ),
-      TAGS,
-    ],
-    [
-      /moves a shared branch for every tag/u,
-      job("steps:\n  - run: gh api -X PATCH repos/a/b/git/refs/heads/stable -f sha=$sha"),
-      TAGS,
     ],
     [
       /gives a secret to all its steps for every tag/u,
@@ -464,7 +444,6 @@ describe("the command rules", () => {
       'run(["d1", "migrations", "apply", name]);',
       'run(["run", "build"]);\nrun(["d1", "migrations", "apply", name]);',
     ],
-    [/always build/u, "devenv.nix", "[ -f dist/app.js ] || pnpm run build", "pnpm run build"],
     [/still asks the registry/u, "tools/a.sh", "COREPACK_ENABLE_NETWORK=0 pnpm -v", "pnpm -v"],
     [
       /outside model/u,
@@ -496,19 +475,7 @@ describe("the command rules", () => {
       '{ "workers_dev": true }',
       '{ "workers_dev": true, "preview_urls": false }',
     ],
-    [
-      /keep the query string/u,
-      "cloudflare.config.ts",
-      "logs: { enabled: true, invocationLogs: true }",
-      "logs: { enabled: true, invocationLogs: true }, redactQueryString: true",
-    ],
     [/bills the owner/u, "tools/a.ts", "env: { DB: db, AI: bindings.ai() }", "env: { DB: db }"],
-    [
-      /shares this port/u,
-      "bench.config.ts",
-      "const API_PORT = 4100;",
-      "const API_PORT = 4100;\nprobe.listen(API_PORT);\nif (code === 'EADDRINUSE') throw new Error('The port is in use.');",
-    ],
   ])("refuses %s", (message, path, bad, good) => {
     const found = commandProblems([{ path, text: bad }]);
 
@@ -519,7 +486,6 @@ describe("the command rules", () => {
 
   it.each<[RegExp, path: string, bad: string]>([
     [/shares this image name/u, "tools/a.sh", "podman build -t threadsift ."],
-    [/shares this port/u, "tools/a.sh", 'podman run --publish 127.0.0.1:8090:8080 "$image"'],
     [/unreachable remote/u, ".github/workflows/w.yml", "run: open=$(gh pr list --head x || true)"],
     [/unreachable remote/u, "tools/a.sh", 'refs=$(git ls-remote origin 2>/dev/null) || refs=""'],
     [
@@ -528,11 +494,6 @@ describe("the command rules", () => {
       'name = "relay"\ncompatibility_date = "2026-01-01"',
     ],
     [/preview address/u, "tools/a/cloudflare.config.ts", "worker: { previewUrls: isLive }"],
-    [
-      /adds up its pauses/u,
-      "tools/a.sh",
-      "while ((spent < 60)); do\n  probe && exit 0\n  sleep 5\n  spent=$((spent + 5))\ndone",
-    ],
     [
       /before the build/u,
       "package.json",
@@ -549,11 +510,6 @@ describe("the command rules", () => {
       '    "live:build" = {\n      exec = "cf build";\n    };\n    "live:deploy" = {\n      exec = "cf d1 migrations apply live && cf deploy";\n    };',
     ],
     [
-      /always build/u,
-      "tools/a.ts",
-      'if (!existsSync("dist/web")) {\n  run("pnpm", ["run", "build:web"]);\n}',
-    ],
-    [
       /outside model/u,
       "tools/a.sh",
       'at=$(mktemp -d)\ntrap \'rm -r "$at"\' EXIT\ncp -r . "$at"\ncd "$at"\ngrok -p "$prompt"',
@@ -565,20 +521,6 @@ describe("the command rules", () => {
     ],
     [/pnpm does not read/u, "tools/a.sh", "npm_config_store_dir=$store pnpm install"],
     [/shares this image name/u, "tools/a.ts", 'run("podman", ["run", "--name", "threadsift-db"]);'],
-    [/shares this port/u, "devenv.nix", "vite preview --port 4173"],
-    [/shares this port/u, "tools/a.sh", "PORT=8787 node server.js"],
-    [/shares this port/u, "tools/a.ts", "const previewPort = 4_173;"],
-    [
-      /shares this port/u,
-      "tools/a.ts",
-      'const API_PORT = 4100;\nserver.listen(API_PORT, "127.0.0.1");',
-    ],
-    [/shares this port/u, "tools/a.ts", 'server.listen(4100, "127.0.0.1");'],
-    [
-      /shares this port/u,
-      "tools/a.ts",
-      "const API_PORT = 4100;\nconst lock = await lockRuns(folder);",
-    ],
     [/pinned hash/u, "tools/a.sh", "npm pack tool@1\nnpm install --global tool-1.tgz"],
     [/pinned hash/u, "tools/a.sh", "npm install --global ./made/tool-1.tgz"],
     [
@@ -636,23 +578,15 @@ describe("the command rules", () => {
       "tools/a.ts",
       'say("no --dry-run here");\nrun([...CLI, "d1", "migrations", "apply", name, "--remote"]);\nrun(["run", "build"]);',
     ],
-    [/always build/u, "tools/a.sh", "if [[ ! -d dist/web ]]; then\n  pnpm run build:web\nfi"],
-    [
-      /always build/u,
-      "tools/a.sh",
-      'podman image exists "$image" || podman build --tag "$image" .',
-    ],
     [/outside model/u, "tools/a.ts", 'spawn("gemini", ["--prompt", text]);'],
     [/shares this image name/u, "tools/a.ts", 'const image = "threadsift-bench";'],
     [/shares this image name/u, "tools/a.sh", "podman volume create threadsift-data"],
-    [/shares this port/u, "playwright.config.ts", 'baseURL: "http://127.0.0.1:4173"'],
     [
       /another process can take this port/u,
       "devenv.nix",
       'while ss -ltn | grep -q ":$port "; do port=$((port + 1)); done',
     ],
     [/unreachable remote/u, "tools/a.sh", "curl -fsS https://x.example/v 2>/dev/null || echo none"],
-    [/keep the query string/u, "wrangler.jsonc", '"observability": { "enabled": true }'],
     [/bills the owner/u, "tools/a.sh", "cat > w.toml <<E\n[ai]\nE"],
     [/is in its conclusion/u, "tools/a.ts", '["failure", "cancelled"].includes(run.status);'],
     [/is in its conclusion/u, "tools/a.sh", "case $status in\n  success) publish ;;\nesac"],
@@ -668,7 +602,6 @@ describe("the command rules", () => {
       "package.json",
       '"deploy": "wrangler d1 execute db --file a.sql && build"',
     ],
-    [/always build/u, "tools/a.sh", "[[ -d dist ]] && exit 0\npnpm run build"],
     [/still asks the registry/u, "tools/a.ts", 'const env = { COREPACK_ENABLE_NETWORK: "0" };'],
   ])("refuses %s in another form", (message, path, bad) => {
     const found = commandProblems([{ path, text: bad }]);
@@ -697,11 +630,6 @@ describe("the command rules allow", () => {
     ],
     ["a setting of npm itself", "tools/a.sh", "npm_config_loglevel=error npm pack"],
     [
-      "a look at what the build wrote",
-      "tools/a.sh",
-      'pnpm run build\n[[ -f dist/a.js ]] || { echo "the build wrote nothing" >&2; exit 1; }\nif [[ ! -f dist/b.js ]]; then\n  echo "the build wrote no b" >&2\n  exit 1\nfi',
-    ],
-    [
       "an outside model in a scratch folder",
       "tools/a.sh",
       'at=$(mktemp -d)\ntrap \'rm -r "$at"\' EXIT\ngit archive HEAD | tar -x -C "$at"\ncodex exec -C "$at" "$prompt"',
@@ -722,11 +650,6 @@ describe("the command rules allow", () => {
       "jobs:\n  two:\n    steps:\n      - run: cf build\n      - run: cf d1 migrations apply live",
     ],
     ["an answer kept as data", "tools/a.sh", "curl -fsS https://x.example/health > health.json"],
-    [
-      "a lock on the port",
-      "tools/a.ts",
-      "const API_PORT = 4100;\nconst portOf = (slot) => API_PORT + slot;\nconst lock = await lockRuns(each((slot) => portOf(slot)));",
-    ],
   ])("%s", (_name, path, good) => {
     assert.deepEqual(commandProblems([{ path, text: good }]), []);
   });

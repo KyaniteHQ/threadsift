@@ -4,12 +4,10 @@ import { bindingOf, bodyOf, initOf, isPause, isSame, namesIn, reaches } from "./
 import { calledMethod, FUNCTIONS, propertyOf, someWithin } from "./tree.ts";
 
 type Node = ESTree.Node;
-type Loop = ESTree.DoWhileStatement | ESTree.ForStatement | ESTree.WhileStatement;
 const CLOCKS: ReadonlySet<string | null> = new Set(["aborted", "throwIfAborted"]);
 const EXITS: ReadonlySet<string> = new Set(["BreakStatement", "ReturnStatement", "ThrowStatement"]);
 const TAKES: ReadonlySet<string | null> = new Set(["clear", "delete", "pop", "shift", "splice"]);
 const SIZES: ReadonlySet<string | null> = new Set(["length", "size"]);
-const SUMS: ReadonlySet<string> = new Set(["+", "+=", "-", "-="]);
 const STEPS: ReadonlySet<string> = new Set(["+", "-"]);
 const EQUALS: ReadonlySet<string> = new Set(["!==", "==="]);
 const LEAVES = /^(?:abort|die|exit|fail|reject)/u;
@@ -74,48 +72,6 @@ export function endsByClock(context: Context, scope: Node, depth = 2): boolean {
 
 export const pausesIn = (context: Context, node: Node): boolean =>
   someWithin(node, (inner) => inner.type === "AwaitExpression" && isPause(context, inner.argument));
-
-export function pausesBy(context: Context, scope: Node, amount: Node): boolean {
-  const same = (part: Node): boolean =>
-    (amount.type === "Identifier" && part.type === "Identifier" && part.name === amount.name) ||
-    (amount.type === "Literal" && part.type === "Literal" && part.value === amount.value);
-
-  return someWithin(
-    scope,
-    (inner) =>
-      isPause(context, inner) &&
-      "arguments" in inner &&
-      inner.arguments.some((passed) => someWithin(passed, same)),
-  );
-}
-
-export function countedIn(context: Context, loop: Loop): Node | null {
-  const { test } = loop;
-
-  if (
-    test !== null &&
-    someWithin(test, (part) => part.type === "BinaryExpression" && part.operator === "/")
-  ) {
-    return test;
-  }
-
-  let counted: Node | null = null;
-
-  someWithin(loop, (inner) => {
-    if (inner.type !== "AssignmentExpression") return false;
-
-    const step =
-      inner.operator === "=" && inner.right.type === "BinaryExpression" ? inner.right : inner;
-
-    if (!SUMS.has(step.operator) || !pausesBy(context, loop, step.right)) return false;
-
-    counted = inner;
-
-    return true;
-  });
-
-  return counted;
-}
 
 function countersOf(context: Context, scope: Node): ReadonlySet<string> {
   const names = new Set<string>();

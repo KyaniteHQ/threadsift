@@ -12,8 +12,6 @@ const NOT_A_PULL_REQUEST =
   /github\.event_name (?:== '(?!pull_request)\w+'|!= 'pull_request')|github\.ref == 'refs\/heads\//u;
 const RUNNER_LIMIT_MINUTES = 360;
 const ONE_PER_RUN = /github\.(?:run_id|sha)\b/u;
-const SHARED_BRANCH =
-  /\bgit push\b(?!.*(?:refs\/tags\/|--tags|--delete|refs\/heads\/\S*(?:REF_NAME|ref_name|TAG|VERSION)\b|\s"?v?\d[\w.-]*"?\s*$))|\bgh api\b.*\bgit\/refs\/heads\//u;
 const OPENS_PULL_REQUEST =
   /\bhub pull-request\b|\bpulls\.create\(|\bgh pr create\b|\bcreate-pull-request\b|\bgh api\b[^\n]*(?:POST|--field|-[fF] )[^\n]*\/pulls\b|\bgh api\b[^\n]*\/pulls\b[^\n]*(?:POST|--field|-[fF] )/u;
 const JUDGES = /\btoJSON\(needs|\bneeds\.[\w*-]+\.result\b/iu;
@@ -260,15 +258,6 @@ const besideTheGate: Rule = (automation) =>
     });
 
 function tagEffect(placed: PlacedJob, step: Step, index: number): Problems {
-  if (
-    SHARED_BRANCH.test(step.run) &&
-    !/\b(?:needs|steps)\.[\w-]+\.outputs\./u.test(placed.job.if + step.if)
-  ) {
-    return [
-      `${atStep(placed, index)} moves a shared branch for every tag, also for a release candidate or an older tag; decide it in the release plan and test that output in the if of the step`,
-    ];
-  }
-
   return SECRET.test(JSON.stringify([step.env, step.with, step.run])) && !step.if.includes("steps.")
     ? [
         `${atStep(placed, index)} uses a secret for every tag; ask in an earlier step of this job whether a newer tag has replaced this one, and test that output in the if of the step`,

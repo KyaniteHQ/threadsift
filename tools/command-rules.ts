@@ -37,19 +37,6 @@ const MODEL =
 const SCRATCH_FOLDER =
   /\b(?<shell>\w+)=["']?\$\(mktemp -d|\bconst (?<code>\w+) = (?:await )?mkdtemp|\binScratch\b[^\n]*\((?<given>\w+)/gu;
 const WHOLE_COPY = /\bcp -\w*[aRr]|\brsync\b|\bcpSync\(|\bcp\([^\n]*recursive/u;
-const SAYS = String.raw`(?=\S)(?!(?:[({] ?)?(?:echo|printf|die|fail|stop|exit|throw|return|console|process)\b)`;
-const STALE_BUILD = new RegExp(
-  [
-    String.raw`(?:\[\[?|\btest) -[defs] \S+(?: \]\]?)? \|\| ${SAYS}[^\n]*\bbuild\b`,
-    String.raw`\bif (?:\[\[?|test) ! -[defs] [^\n]*?(?:;|\n)\s*then\s+${SAYS}[^\n]*\bbuild\b`,
-    String.raw`\bimage (?:exists|inspect) [^\n]*\|\| ${SAYS}[^\n]*\bbuild\b`,
-    String.raw`\bif \(!existsSync[ (][^\n{)]*\)+(?!\))\s*\{?\s*${SAYS}[^\n]*\bbuild`,
-    String.raw`-[defs] [^\n]*\b(?:build|dist)\b[^\n]* && (?:exit|return)\b`,
-  ].join("|"),
-  "gu",
-);
-const COUNTED_PAUSE =
-  /\bsleep ["']?\$?\{?(?<step>\w+)\}?["']?(?=\s)[\s\S]{0,300}?(?:\b\w+ ?\+= ?\$?\{?\k<step>\b|\$\(\([^\n]*[+-] ?\$?\{?\k<step>\b)/gu;
 const REMOTE = String.raw`\b(?:git\b[^\n]* (?:clone|fetch|ls-remote|pull|push)|gh (?:api|pr|release|repo|run) ?(?:list|view)?|skopeo inspect|imagetools inspect|manifest inspect|crane \w+|curl|wget)\b(?![^\n]*%\{http_code\})`;
 const HIDDEN_LOOKUP = new RegExp(
   String.raw`${REMOTE}[^\n]*(?:(?:2> ?(?:&1|\/dev\/null)|&> ?\/dev\/null)(?![^\n]*\|\| ?(?:\{|return\b|\w+=["']?\$\?))|\|\| ?(?:true\b|:(?=\s|\)|$)|echo\b|printf\b|\w+=(?!["']?\$\?)))`,
@@ -59,8 +46,6 @@ const PROBED_PORT =
   /\.listen\(0\b|\bbind\(\([^()\n]*, ?0\)\)|\bgetsockname\(\)|\bss -\w*l\w*\b|\blsof -\w*i/gu;
 const SHARED_IMAGE =
   /(?:--tag[ =]|\bimage ?= ?"?|\blocalhost\/)["']?(?:localhost\/)?[\w.-]+:[\w-]*\w\b(?![\w-]*\$)|\b(?:docker|podman) [^\n]*(?: -t | --(?:name|tag)[ =])["']?[\w./-]+(?::[\w.-]+)?(?![\w./:-]*\$)(?=["'\s])|"(?:--name|--tag|-t)",\s*"[^"]+"|\b(?:const|let) \w*[iI]mage\w* = "[\w.-]+"|\b(?:docker|podman) (?:network|pod|volume) create [\w-]+(?=\s|$)/gmu;
-const FIXED_PORT =
-  /\b(?:const|let) (?<name>\w*port\w*) = \d[\d_]{3,5};|\bport: \d{4,5}\b|^\s*(?:export |local )?\w*PORT=["']?\d{4,5}\b|--port[ =]["']?\d{4,5}\b|"--port",\s*"\d+"|\b(?:docker|podman) [^\n]* (?:-p|--publish)[ =]["']?(?:[\d.]+:)?\d{4,5}:|\bhttp\.server \d{4,5}\b|\.listen\(\d{4,5}\b|(?<!(?:\?\?|\|\||:-) ?["'`]?)\bhttps?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):\d{4,5}\b|\bPORT["']?\]?: ?["']\d{4,5}["']/gimu;
 const TEMPORARY =
   /^[ \t]*(?:(?:declare|export|local|readonly)(?: -\w+)? )?(?<name>\w+)=["']?(?:(?:\$\(|`)mktemp\b|\/tmp\/|\$\{?TMPDIR\b)/gmu;
 const UNNAMED_TEMPORARY = /(?<!=["']?)\$\(mktemp\b/gu;
@@ -125,50 +110,6 @@ function keptTemporaries(text: string): ReadonlyArray<number> {
   });
 
   return [...named, ...everyMatch(UNNAMED_TEMPORARY)(text)];
-}
-
-function argumentsAt(text: string, open: number): string {
-  let depth = 0;
-
-  for (let at = open; at < text.length; at += 1) {
-    if (text[at] === "(") depth += 1;
-    else if (text[at] === ")") {
-      depth -= 1;
-      if (depth === 0) return text.slice(open, at + 1);
-    }
-  }
-
-  return text.slice(open);
-}
-
-function claimsPort(text: string, name: string): boolean {
-  return Array.from(text.matchAll(new RegExp(String.raw`\.listen\([^\n;]*\b${name}\b`, "gu"))).some(
-    ({ index }) => text.slice(index).split("\n}", 1).join("").includes("EADDRINUSE"),
-  );
-}
-
-function locksPort(text: string, name: string): boolean {
-  const uses = new RegExp(String.raw`\b${name}\b`, "u");
-
-  return Array.from(text.matchAll(/\bawait lock\w*(?=\()/gu)).some(({ index, 0: called }) => {
-    const passed = argumentsAt(text, index + called.length);
-    const helpers = Array.from(passed.matchAll(/\b[a-z]\w*(?=\()/gu), ([helper]) =>
-      text
-        .split(new RegExp(String.raw`\b(?:const ${helper} =|function ${helper}\()`, "u"))[1]
-        ?.split(/\n(?:\}|\S)|;\n/u, 1)
-        .join(""),
-    );
-
-    return [passed, ...helpers].some((part) => part !== undefined && uses.test(part));
-  });
-}
-
-function fixedPorts(text: string): ReadonlyArray<number> {
-  return Array.from(text.matchAll(FIXED_PORT)).flatMap(({ index, groups }) => {
-    const name = groups?.["name"];
-
-    return name !== undefined && (claimsPort(text, name) || locksPort(text, name)) ? [] : [index];
-  });
 }
 
 function longArguments(text: string): ReadonlyArray<number> {
@@ -245,18 +186,6 @@ function openPreviews(text: string, path: string): ReadonlyArray<number> {
   return others.length > 0 ? others : open.length > 0 ? open : silent;
 }
 
-const MISSED_REDACTIONS = beforeAnother(
-  /\binvocation_?logs\b"?: true/giu,
-  /\bredact_?query_?string\b"?: true/giu,
-);
-
-function loggedQueries(text: string): ReadonlyArray<number> {
-  const byDefault = everyMatch(/\bobservability\b"?: \{\s*"?enabled"?: true/gu)(text);
-  const isSaid = /\binvocation_?logs\b|\bredact_?query_?string\b"?: true/iu.test(text);
-
-  return [...MISSED_REDACTIONS(text), ...(isSaid ? [] : byDefault)];
-}
-
 const RULES: ReadonlyArray<CommandRule> = [
   {
     files: SHARED_MACHINE,
@@ -264,19 +193,9 @@ const RULES: ReadonlyArray<CommandRule> = [
     why: "every checkout on this machine shares this image name, so one build replaces the image another run is about to start; put a hash of the checkout folder into the tag",
   },
   {
-    files: SHARED_MACHINE,
-    found: fixedPorts,
-    why: "every checkout on this machine shares this port, so a second run fails or reaches the first one; take port 0, or one from the environment of the checkout, or hold a lock on it for the run",
-  },
-  {
     files: SHELL_OR_JOB,
     found: everyMatch(PROBED_PORT),
     why: "another process can take this port between the look and the start that uses its number; start the server on port 0 and read the port it reports",
-  },
-  {
-    files: SHELL_OR_JOB,
-    found: everyMatch(COUNTED_PAUSE),
-    why: "this wait adds up its pauses and leaves out the time that each try takes, so it can run far past its limit; compare SECONDS with a deadline",
   },
   {
     files: SHELL_OR_JOB,
@@ -287,11 +206,6 @@ const RULES: ReadonlyArray<CommandRule> = [
     files: EVERY_FILE,
     found: openPreviews,
     why: "every old version of this Worker answers at its own preview address with the live data; set previewUrls to false, written out",
-  },
-  {
-    files: EVERY_FILE,
-    found: loggedQueries,
-    why: "invocation logs keep the query string, which can hold a shared link; set redactQueryString to true",
   },
   {
     files: TOOL,
@@ -353,11 +267,6 @@ const RULES: ReadonlyArray<CommandRule> = [
     files: AUTOMATION,
     found: earlyMigrations,
     why: "this migrates a real database before the build, so a failed build leaves the running Worker on a schema it does not know; build first and deploy with --prebuilt",
-  },
-  {
-    files: AUTOMATION,
-    found: everyMatch(STALE_BUILD),
-    why: "this builds only when no earlier build is there, so it goes on with an old one after a change; always build",
   },
   {
     files: AUTOMATION,

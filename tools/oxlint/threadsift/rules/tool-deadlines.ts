@@ -19,7 +19,7 @@ import {
   valueIn,
 } from "../shared/tool-calls.ts";
 import { endingOf, opensPage } from "../shared/tool-pages.ts";
-import { countedIn, endsByClock, isBounded, pausesBy, pausesIn } from "../shared/tool-waits.ts";
+import { endsByClock, isBounded, pausesIn } from "../shared/tool-waits.ts";
 import { calledMethod, enclosing, FUNCTIONS, someWithin } from "../shared/tree.ts";
 
 type Node = ESTree.Node;
@@ -228,8 +228,6 @@ export const toolDeadlinesRule = defineRule({
       browser:
         "page.evaluate and newPage have no timeout of their own, so a page that never settles holds the tool. Close this browser context from a timer in this module, or draw through launchRig (tools/sample-instance/rig.ts).",
       late: "This opens before its deadline starts, so an opening that never finishes holds the tool. Open it inside byDeadline (tools/sample-instance/rig.ts), and end what runs in it from a timer as well.",
-      counted:
-        "This wait adds up its pauses and leaves out the time that each try takes, so it can run far past its limit. Compare Date.now() with a deadline.",
       endless:
         "Nothing ends this wait when what it waits for never comes. Compare Date.now() with a deadline and throw after it.",
     },
@@ -237,11 +235,7 @@ export const toolDeadlinesRule = defineRule({
   createOnce(context) {
     const checkLoop = (loop: Loop): void => {
       if (!pausesIn(context, loop.body) || endsByClock(context, loop)) return;
-
-      const counted = countedIn(context, loop);
-
-      if (counted !== null) context.report({ node: counted, messageId: "counted" });
-      else if (!isBounded(context, loop)) context.report({ node: loop, messageId: "endless" });
+      if (!isBounded(context, loop)) context.report({ node: loop, messageId: "endless" });
     };
 
     return {
@@ -264,15 +258,7 @@ export const toolDeadlinesRule = defineRule({
 
         if (scope === null || !pausesIn(context, scope) || endsByClock(context, scope)) return;
 
-        const summed = call.arguments.find(
-          (passed) =>
-            passed.type === "BinaryExpression" &&
-            passed.operator === "+" &&
-            pausesBy(context, scope, passed.right),
-        );
-
-        if (summed !== undefined) context.report({ node: summed, messageId: "counted" });
-        else if (!isBounded(context, scope)) context.report({ node: call, messageId: "endless" });
+        if (!isBounded(context, scope)) context.report({ node: call, messageId: "endless" });
       },
       DoWhileStatement: checkLoop,
       ForStatement: checkLoop,
