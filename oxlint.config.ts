@@ -458,7 +458,12 @@ export default defineConfig({
     },
     {
       files: ["web/src/**", "extension/entrypoints/**", "extension/lib/**"],
-      rules: { "threadsift/no-server-value-import": ["error", { forbidden: SERVER_MODULES }] },
+      rules: {
+        "threadsift/no-server-value-import": ["error", { forbidden: SERVER_MODULES }],
+        "threadsift/bounded-storage": "error",
+        "threadsift/list-role": "error",
+        "threadsift/whole-pixel-scroll": "error",
+      },
     },
     {
       files: ["web/src/**", "extension/entrypoints/**", "extension/lib/**"],

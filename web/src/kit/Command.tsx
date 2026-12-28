@@ -2,6 +2,7 @@ import { useCallback, useId, useRef } from "react";
 
 import { SETTINGS } from "../base/access-text.ts";
 import { Alert } from "./Alert.tsx";
+import { SwapText } from "./SwapText.tsx";
 import { useCopyText } from "./use-copy-text.ts";
 
 const TOKEN = /\s+|\S+/gu;
@@ -43,8 +44,13 @@ export function Command({ text }: Readonly<{ text: string }>) {
           )}
         </code>
       </pre>
-      <button type="button" className="btn cmd-copy" aria-describedby={`${id}-text`} onClick={copy}>
-        {copied ? SETTINGS.copied : SETTINGS.copy}
+      <button
+        type="button"
+        className="btn cmd-copy swap"
+        aria-describedby={`${id}-text`}
+        onClick={copy}
+      >
+        <SwapText first={SETTINGS.copy} second={SETTINGS.copied} swapped={copied} />
       </button>
       <output className="vh">{announcement}</output>
       <Alert text={failed ? SETTINGS.commandCopyFailed : null} />

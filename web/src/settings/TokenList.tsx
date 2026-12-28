@@ -7,7 +7,6 @@ import { filled } from "../base/filled.ts";
 import { watchFocus } from "../base/focus-watch.ts";
 import { useFlow } from "../base/use-flow.ts";
 import { changeBudget, revokeToken } from "../data/access-api.ts";
-import { Alert } from "../kit/Alert.tsx";
 import { BUDGET_START, reduceBudget, rowBudget } from "./token-budget.ts";
 import { START, askedId, reduceRevoke } from "./token-revoke.ts";
 import type { RevokeFlow } from "./token-revoke.ts";
@@ -19,12 +18,8 @@ function neighbourOf(tokens: ReadonlyArray<Token>, id: number): number | null {
   return (tokens[index + 1] ?? tokens[index - 1])?.id ?? null;
 }
 
-function revokeFailure(tokens: ReadonlyArray<Token>, flow: Readonly<RevokeFlow>): string | null {
-  if (flow.kind !== "failed") return null;
-
-  const token = tokens.find(({ id }) => id === flow.id);
-
-  return token === undefined ? null : filled(SETTINGS.revokeFailed, { name: token.name });
+function revokeFailure({ id, name }: Token, flow: Readonly<RevokeFlow>): string | null {
+  return flow.kind === "failed" && flow.id === id ? filled(SETTINGS.revokeFailed, { name }) : null;
 }
 
 function useRevoke(
@@ -152,28 +147,24 @@ export function TokenList({
   const focusId = flow.kind === "idle" ? flow.focus : null;
   const focusBudgetId = budget.flow.kind === "idle" ? budget.flow.focus : null;
 
-  return (
-    <>
-      <Alert text={revokeFailure(tokens, flow)} />
-      {tokens.length === 0 ? null : (
-        <ul role="list" className="m-0 flex max-w-(--settings-form) list-none flex-col gap-s4 p-0">
-          {tokens.map((token) => (
-            <TokenRow
-              key={token.id}
-              token={token}
-              marked={marked.includes(token.id)}
-              now={now}
-              asking={asking === token.id}
-              revoking={flow.kind === "revoking"}
-              focusRevoke={focusId === token.id}
-              focusBudget={focusBudgetId === token.id}
-              budget={rowBudget(budget.flow, token.id)}
-              revokeActions={revoke.actions}
-              budgetActions={budget.actions}
-            />
-          ))}
-        </ul>
-      )}
-    </>
+  return tokens.length === 0 ? null : (
+    <ul role="list" className="m-0 flex max-w-(--settings-form) list-none flex-col gap-s4 p-0">
+      {tokens.map((token) => (
+        <TokenRow
+          key={token.id}
+          token={token}
+          marked={marked.includes(token.id)}
+          now={now}
+          asking={asking === token.id}
+          revoking={flow.kind === "revoking"}
+          failure={revokeFailure(token, flow)}
+          focusRevoke={focusId === token.id}
+          focusBudget={focusBudgetId === token.id}
+          budget={rowBudget(budget.flow, token.id)}
+          revokeActions={revoke.actions}
+          budgetActions={budget.actions}
+        />
+      ))}
+    </ul>
   );
 }

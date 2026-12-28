@@ -10,7 +10,7 @@ function DigestResult({ digest }: Readonly<{ digest: Readonly<Digest> }>) {
       <h3 className="m-0 font-display text-h3 leading-heading font-heading">{digest.title}</h3>
       <p className={SETTING_NOTE}>{[digest.topic, ...digest.tags].join(", ")}</p>
       <p className="m-0">{digest.summary}</p>
-      <ul className="m-0 ps-s5">
+      <ul role="list" className="m-0 ps-s5">
         {keyed(digest.keyPoints).map(({ key, text }) => (
           <li key={key}>{text}</li>
         ))}

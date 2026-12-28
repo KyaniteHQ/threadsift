@@ -48,7 +48,7 @@
     position: absolute;
     width: 1px;
     height: 1px;
-    overflow: hidden;
+    overflow: clip;
     clip-path: inset(50%);
   }
 
@@ -61,6 +61,7 @@
     margin-inline: calc(var(--s3) * -1);
     padding: var(--s3);
     overflow-y: auto;
+    scrollbar-gutter: stable;
     overscroll-behavior: contain;
 
     .fl {
@@ -237,7 +238,8 @@
   }
   .it-sum {
     display: -webkit-box;
-    overflow: hidden;
+    min-height: 0;
+    overflow: clip;
     margin-block-start: var(--s1);
     font-size: max(var(--t-floor-ui), calc(var(--t-body) * 0.9375));
     -webkit-box-orient: vertical;

@@ -68,7 +68,6 @@ export function OwnerKeyReveal({
       </Heading>
       <ShownOwnerKey value={value} />
       {blocked ? null : <CountdownLine id={timeId} countdown={countdown} />}
-      <Alert id={errorId} className={error === null ? "vh" : "fld-err"} text={error} />
       <ActivateKey
         label={label}
         busyLabel={waiting ? RESET.secretWaiting : OWNER_KEY.activating}
@@ -78,6 +77,7 @@ export function OwnerKeyReveal({
         setSaved={setSaved}
         describedBy={error === null ? (countdown === null ? undefined : timeId) : errorId}
       />
+      <Alert id={errorId} className={error === null ? "vh" : "fld-err"} text={error} />
     </form>
   );
 }

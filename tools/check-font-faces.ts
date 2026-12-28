@@ -1,9 +1,15 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 
 import { FACES, STYLE_FACES } from "../design/system/font-faces.ts";
 import type { FaceId } from "../design/system/font-faces.ts";
-import { faceFileProblems, rulesOf } from "./check-font-faces-css.ts";
+import {
+  capProblems,
+  faceFileProblems,
+  ownFamilyProblems,
+  rulesOf,
+} from "./check-font-faces-css.ts";
 import { smartFaceProblems, smartStacksOf } from "./check-smart-faces.ts";
+import { fontMetricsOf } from "./font-metrics.ts";
 
 const STACKS = [
   "--f-display",
@@ -82,19 +88,28 @@ function familiesIn(path: string): Array<string> | undefined {
     : undefined;
 }
 
-function hasPackageFile(path: string): boolean {
-  const url = new URL(`../node_modules/${path}`, import.meta.url);
+const fileFrom = (sheet: string, path: string) =>
+  new URL(path, new URL(path.startsWith(".") ? sheet : "../node_modules/", import.meta.url));
 
-  return statSync(url, { throwIfNoEntry: false })?.isFile() === true;
-}
+const isFile = (url: URL) => statSync(url, { throwIfNoEntry: false })?.isFile() === true;
 
 function missingFiles(load: string): Array<string> {
   return [...load.matchAll(OWN_STYLESHEET)].flatMap(([, sheet = ""]) => {
     const path = `../design/system/${sheet}`;
 
     return existsSync(new URL(path, import.meta.url))
-      ? faceFileProblems(sheet, readSource(path), hasPackageFile)
+      ? faceFileProblems(sheet, readSource(path), (file) => isFile(fileFrom(path, file)))
       : [];
+  });
+}
+
+function capsOffCentre(sheet: string): Array<string> {
+  if (!existsSync(new URL(sheet, import.meta.url))) return [];
+
+  return capProblems(sheet.replace(/^\.\.\//u, ""), readSource(sheet), (path) => {
+    const file = fileFrom(sheet, path);
+
+    return existsSync(file) ? fontMetricsOf(readFileSync(file)) : null;
   });
 }
 
@@ -105,6 +120,7 @@ function declaredFamilies(face: string, load: string, entryImports: string): Fac
 
   const problems = [
     ...missingFiles(load),
+    ...sheets.flatMap((sheet) => capsOffCentre(sheet)),
     ...[...load.matchAll(STYLESHEET)].flatMap((match) =>
       match[2] === face
         ? []
@@ -121,6 +137,11 @@ function declaredFamilies(face: string, load: string, entryImports: string): Fac
 
   return { families: [...families], problems };
 }
+
+const namesFamily = (sheet: string, family: string) =>
+  [...sheet.matchAll(/(?<!@font-face\s*\{[^}]*)font(?:-family)?:(?<value>[^;}]*)/gu)].some(
+    ({ groups }) => groups?.["value"]?.includes(`"${family}"`) === true,
+  );
 
 function missingStacks(choice: Choice, stacks: ReadonlyArray<string>): Array<string> {
   return stacks.flatMap((stack) =>
@@ -151,12 +172,33 @@ function unusedFaces(
   declared: Readonly<Record<string, ReadonlyArray<string>>>,
 ): Array<string> {
   const used = new Set(Object.values(choice.stacks).flat());
+  const isNamed = (family: string) =>
+    used.has(family) || OWN_SHEETS.some(({ text }) => namesFamily(text, family));
 
   return choice.faces.flatMap((face) =>
-    (declared[face] ?? []).some((family) => used.has(family))
+    (declared[face] ?? []).some((family) => isNamed(family))
       ? []
-      : [`${choice.label}: face "${face}" is in none of its stacks`],
+      : [`${choice.label}: face "${face}" is in none of its stacks and no rule names it`],
   );
+}
+
+const OWN_SHEETS = globSync("{web,design/system}/**/*.css", {
+  cwd: new URL("../", import.meta.url),
+})
+  .toSorted()
+  .map((path) => ({ path, text: readSource(`../${path}`) }));
+
+function unlistedFaces(listed: ReadonlyArray<string>): Array<string> {
+  return OWN_SHEETS.flatMap(({ path, text }) => {
+    const sheet = `../${path}`;
+
+    return !/@font-face[^}]*url\(/u.test(text) || sheet === SMART_SHEET || listed.includes(sheet)
+      ? []
+      : [
+          ...faceFileProblems(path, text, (file) => isFile(fileFrom(sheet, file))),
+          ...capsOffCentre(sheet),
+        ];
+  });
 }
 
 const css = readSource("../design/system/tokens.css").replaceAll(/\/\*[\s\S]*?\*\//gu, "");
@@ -186,6 +228,10 @@ const problems = [
         throwIfNoEntry: false,
       })?.isFile() === true,
   }),
+  ...unlistedFaces(
+    Object.entries(FACES).flatMap(([face, load]) => stylesheetsOf(face, String(load))),
+  ),
+  ...ownFamilyProblems(OWN_SHEETS, fallbacks),
   ...styles.flatMap((style) => missingStacks(style, STACKS)),
   ...[...styles, smartStacks].flatMap((choice) => missingFallbacks(choice, fallbacks)),
   ...styles.flatMap((choice) => wrongFirstFamilies(choice, declared)),

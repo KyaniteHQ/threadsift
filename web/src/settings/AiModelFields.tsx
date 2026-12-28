@@ -50,7 +50,7 @@ interface PickerProps {
 function statusOf(view: ListView, provider: Fields["provider"], retry: () => void): FieldStatus {
   if (view.kind === "loading") return { text: AI_TEXT.modelsLoading, kind: "loading" };
 
-  if (view.kind !== "unlisted") return { text: "", kind: "note" };
+  if (view.kind !== "unlisted") return { text: "", kind: "idle" };
 
   const text = view.reason === "redirected" ? redirectText(provider) : STATE_TEXT[view.reason];
 

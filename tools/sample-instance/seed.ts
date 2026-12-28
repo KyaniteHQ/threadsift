@@ -19,7 +19,7 @@ import type { StubProvider } from "./stub-provider.ts";
 
 const WIKI_WAIT_MS = 120_000;
 
-const POLL_MS = 500;
+const POLL_MS = 100;
 
 const LIBRARY: ReadonlyArray<SeedItem> = [...REDDIT_ITEMS, ...X_ITEMS, ...ARTICLE_ITEMS];
 
@@ -37,10 +37,13 @@ async function itemDetail(instance: Readonly<Instance>, id: number) {
     .item;
 }
 
-async function pasteAll(instance: Readonly<Instance>): Promise<Ids> {
+export async function pasteAll(
+  instance: Readonly<Instance>,
+  items: ReadonlyArray<SeedItem>,
+): Promise<Ids> {
   const ids: Record<string, number> = {};
 
-  await sequence(ITEMS, async ({ key, url, content, page, digest, picture: named }) => {
+  await sequence(items, async ({ key, url, content, page, digest, picture: named }) => {
     const art = named === undefined ? "" : `![${page?.title ?? ""}](${picture(named)})\n\n`;
     const body = {
       url,
@@ -109,7 +112,7 @@ export async function seedLibrary(
     model: "stub",
     key: "stub",
   });
-  const ids = await pasteAll(instance);
+  const ids = await pasteAll(instance, ITEMS);
 
   const started = startedId(ids);
 

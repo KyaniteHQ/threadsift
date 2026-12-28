@@ -9,6 +9,7 @@
   max-block-size: calc(var(--vh) - var(--msgs-end));
   padding: var(--s4) var(--s4) var(--s6);
   overflow-y: auto;
+  scrollbar-gutter: auto;
   pointer-events: none;
 }
 .msgs:empty {

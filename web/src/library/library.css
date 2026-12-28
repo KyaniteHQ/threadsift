@@ -1,4 +1,5 @@
 .lib {
+  position: relative;
   grid-row: 2;
   container-type: inline-size;
   overflow-y: auto;
@@ -212,6 +213,7 @@ fieldset.fl-group {
   display: inline-flex;
   align-items: center;
   gap: var(--s1-5);
+  min-width: var(--target);
   min-height: var(--target);
   padding: 0;
   border: 0;
@@ -315,7 +317,7 @@ fieldset.fl-group {
 
   > q {
     display: -webkit-box;
-    overflow: hidden;
+    overflow: clip;
     background: linear-gradient(var(--highlight) 0 0) no-repeat;
     color: var(--on-highlight);
     -webkit-box-orient: vertical;
@@ -538,7 +540,7 @@ fieldset.fl-group {
 }
 .shelf-sum {
   display: -webkit-box;
-  overflow: hidden;
+  overflow: clip;
   font-size: var(--t-shelf-sum);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -622,7 +624,7 @@ fieldset.fl-group {
   display: grid;
   justify-items: start;
   gap: var(--s4-5);
-  padding-block-start: 11vh;
+  padding-block-start: calc(var(--vh) * 0.11);
 
   h2 {
     font-size: var(--t-zero);
@@ -718,9 +720,11 @@ fieldset.fl-group {
   margin-inline-end: calc(var(--s3) * -1);
 }
 .sheet-body {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   margin-inline: calc(var(--s1) * -1);
   padding: var(--s2) var(--s1);

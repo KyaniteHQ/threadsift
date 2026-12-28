@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 
-import { LOOK_ROWS, STYLE } from "../../../design/system/settings-table.ts";
+import { LOOK_ROWS, STYLE, THEME } from "../../../design/system/settings-table.ts";
 import { RESET_LABEL, RESET_NOTE } from "../base/text.ts";
 import { HelpTip } from "../kit/HelpTip.tsx";
 import { RadioChoice } from "../kit/RadioChoice.tsx";
@@ -46,7 +46,7 @@ function LookRow(props: RowProps) {
           <LookChoice key={option.id} {...choiceOf(look, row, option, labelId)} />
         ))}
       </Choices>
-      <div className="col-start-2">
+      <div className={row === THEME ? "col-start-2 min-h-[1lh] text-meta" : "col-start-2"}>
         <LookNotes {...props} />
       </div>
     </div>
