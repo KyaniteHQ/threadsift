@@ -20,6 +20,7 @@ import {
   entryOf,
   linesOf,
   nameEndingWith,
+  rootOf,
   withoutEntry,
   zipOf,
 } from "./zip-fixtures.ts";
@@ -114,8 +115,21 @@ async function lostFiles(target: Instance, zipped: Entries): Promise<ReadonlyArr
   return lost.map((key) => `the file of ${key} is not the one in the zip`);
 }
 
-async function exportFaults(target: Instance): Promise<ReadonlyArray<string>> {
-  return rowFaults(target, await entriesOf(await exportedZip(target)));
+const itemFilesIn = (zipped: Entries) =>
+  Array.from(zipped.keys(), (name) => name.slice(rootOf(zipped).length)).filter((name) =>
+    name.startsWith("items/"),
+  );
+
+async function exportFaults(target: Instance, zipped: Entries): Promise<ReadonlyArray<string>> {
+  const again = await entriesOf(await exportedZip(target));
+  const named = new Set(itemFilesIn(again));
+
+  return [
+    ...rowFaults(target, again),
+    ...itemFilesIn(zipped).flatMap((name) =>
+      named.has(name) ? [] : [`the next Export lacks ${name}`],
+    ),
+  ];
 }
 
 async function faultsWhenTaken(zipped: Entries): Promise<ReadonlyArray<string>> {
@@ -132,7 +146,7 @@ async function faultsWhenTaken(zipped: Entries): Promise<ReadonlyArray<string>> 
       ? [
           ...rowFaults(target, zipped),
           ...(await lostFiles(target, zipped)),
-          ...(await exportFaults(target)),
+          ...(await exportFaults(target, zipped)),
         ]
       : ["the Restore paused"];
   } finally {
@@ -253,7 +267,7 @@ describe("a Restore of a zip that no Export wrote", () => {
 
         if (missingFiles !== 1) faults.push(`${name}: ${String(missingFiles)} files are missing`);
 
-        faults.push(...(await lostFiles(target, zipped)), ...(await exportFaults(target)));
+        faults.push(...(await lostFiles(target, zipped)), ...(await exportFaults(target, zipped)));
       } finally {
         await target.close();
       }
