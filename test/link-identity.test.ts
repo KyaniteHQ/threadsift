@@ -51,13 +51,19 @@ it("gives every way to write the address of one thing one saved address, which r
 
 const CONTRACT = join(import.meta.dirname, "../src/core/contract");
 
-const LITERAL = /"([^"\n]{1,20})"|\/((?:\\.|\[(?:\\.|[^\]])*\]|[^/\\\n])+)\/[a-z]*/gu;
+const LITERAL = /"([^"\n]{1,40})"|\/((?:\\.|\[(?:\\.|[^\]])*\]|[^/\\\n])+)\/[a-z]*/gu;
 
 const IMPORTED = /from "\.\/([^"]+)"/gu;
 
-const PATHS = ["", "/a", "/a/status/1", "/r/a/comments/b1/c/d", "/a?q=1"];
+const PATTERN_SYNTAX = /\[(?:\\.|[^\]])*\]|\\[a-z]|\(\?[<=!:]+|\{\d*,?\d*\}/gu;
 
-function literalsOfTheParser(): ReadonlyArray<string> {
+const WORD = /[\w./-]*[A-Za-z][\w./-]*/gu;
+
+const HOST = /^[\w-]+(?:\.[\w-]+)+$/u;
+
+const PATHS = ["", "/aB", "/Ab/Cd", "/a/status/1", "/r/a/comments/b1/c/d", "/a?q=1"];
+
+function wordsOfTheParser(): ReadonlyArray<string> {
   const parser = readFileSync(join(CONTRACT, "links.ts"), "utf8");
   const read = [
     parser,
@@ -68,83 +74,78 @@ function literalsOfTheParser(): ReadonlyArray<string> {
     .join("\n")
     .replaceAll(/^(?:import|export)[^;]*? from "[^"]+";$/gmu, "");
 
-  return Array.from(read.matchAll(LITERAL), ([, quoted, pattern = ""]) =>
-    (quoted ?? pattern).replaceAll(/\(\?[<=!:][^)]*\)|[$^]|\\(?=[./])/gu, ""),
-  );
-}
-
-const literals = literalsOfTheParser();
-
-const WORDS = [...new Set([...literals.filter((each) => /^[\w./-]+$/u.test(each)), ".", "/"])];
-
-const HOSTS = [
-  ...new Set([
-    ...literals.filter(
-      (each) => /^[\w-]+(?:\.[\w-]+)+$/u.test(each) && !/^[\d.]+$|\.ts$/u.test(each),
-    ),
-    ...literals.filter((each) => /^\.[\w-]+(?:\.[\w-]+)+$/u.test(each)).map((each) => `a${each}`),
-    "example.com",
-  ]),
-];
-
-function savedAs(written: string): string | null {
-  try {
-    return parseLink(written).normalizedUrl;
-  } catch {
-    return null;
-  }
-}
-
-function writtenWith(word: string, host: string, path: string): ReadonlyArray<string> {
-  const segment = word.replace(/^\/?/u, "/");
-
   return [
-    `https://${word}${host}${path}`,
-    `https://${host}${word}${path}`,
-    `https://${host}${path}${word}`,
-    `https://${host}${segment}${path}`,
-    `https://${host}${segment.replace(/\/$/u, "")}${path}`,
+    ...new Set(
+      Array.from(read.matchAll(LITERAL), ([, quoted, pattern = ""]) =>
+        (quoted ?? pattern.replaceAll(PATTERN_SYNTAX, " ").replaceAll("\\", "")).match(WORD),
+      ).flatMap((found) => found ?? []),
+    ),
   ];
 }
 
-function* builtAddresses() {
-  for (const word of WORDS) {
-    for (const host of HOSTS) {
-      for (const path of PATHS) {
-        for (const written of [
-          ...writtenWith(word, host, path),
-          ...writtenWith(word + word, host, path),
-        ]) {
-          yield { word, written };
-        }
-      }
-    }
-  }
+const READ = wordsOfTheParser();
+
+const READ_HOSTS = READ.flatMap((word) => {
+  const host = word.startsWith(".") ? `a${word}` : word;
+
+  return HOST.test(host) && !host.endsWith(".ts") ? [host] : [];
+});
+
+const HOSTS = [...new Set([...READ_HOSTS, "example.com"])];
+
+const WORDS = [...READ, ".", "/"];
+
+const SEGMENTS = [
+  ...new Set(READ.map((word) => word.replaceAll(/^\/+|\/+$/gu, "")).filter((word) => word !== "")),
+];
+
+function savedAs(written: string): string | null {
+  return URL.canParse(written) ? parseLink(written).normalizedUrl : null;
+}
+
+function writtenWith(word: string, host: string, path: string): ReadonlyArray<string> {
+  const segment = `/${word.replaceAll(/^\/+|\/+$/gu, "")}`;
+
+  return [word, word + word, segment, segment + segment].flatMap((piece) => [
+    `https://${piece}${host}${path}`,
+    `https://${host}${piece}${path}`,
+    `https://${host}${path}${piece}`,
+  ]);
 }
 
 it("reads its saved address as itself, for addresses built from the words of the parser", () => {
-  const unstable = new Map<string, string>();
-  let read = 0;
+  assert.ok(SEGMENTS.length >= 20 && HOSTS.length >= 8, "the parser's words are read");
 
-  for (const { word, written } of builtAddresses()) {
-    const saved = savedAs(written);
-
-    if (saved === null) continue;
-
-    read += 1;
-
-    const again = savedAs(saved);
-
-    if (again !== saved) unstable.set(word, `${written} -> ${saved} -> ${String(again)}`);
+  for (const host of HOSTS) {
+    assert.notEqual(savedAs(`https://${host}/aB`), null, host);
   }
 
-  assert.ok(read > WORDS.length * HOSTS.length, "the built addresses are links");
+  const unstable = new Map<string, string>();
+
+  for (const word of WORDS) {
+    for (const host of HOSTS) {
+      for (const written of PATHS.flatMap((path) => writtenWith(word, host, path))) {
+        const saved = savedAs(written);
+
+        if (saved === null) continue;
+
+        const again = savedAs(saved);
+
+        if (again !== saved) unstable.set(word, `${written} -> ${saved} -> ${String(again)}`);
+      }
+    }
+  }
+
   assert.deepEqual([...unstable.values()].slice(0, 12), []);
 });
 
 it("saves every standard way to write a host under one address", () => {
+  const paths = [
+    ...PATHS,
+    ...SEGMENTS.flatMap((word) => [`/${word}`, `/${word}/aB`, `/Ab/${word}`]),
+  ];
   const differing = HOSTS.flatMap((host) =>
-    PATHS.flatMap((path) => {
+    paths.flatMap((path) => {
       const plain = savedAs(`https://${host}${path}`);
 
       return [
@@ -152,7 +153,7 @@ it("saves every standard way to write a host under one address", () => {
         `https://${host.toUpperCase()}${path}`,
         `https://${host}:443${path}`,
         `https://www.${host}${path}`,
-        `https://${host}${path}#section`,
+        `https://${host}${path}#Section`,
       ].filter((written) => savedAs(written) !== plain);
     }),
   );
