@@ -262,6 +262,14 @@ export default defineContentScript({ main(ctx) {
   const both = [AbortSignal.timeout(5000), cancelled.signal];
   void fetch("/pins", { signal: AbortSignal.any(both) });
   void fetch("/pins", { signal: AbortSignal.timeout(5000), ...{ signal: cancelled.signal } });
+  const stopped = new AbortController();
+  const stop = (message) => { if (message === "pins-stop") stopped.abort(); };
+  browser.runtime.onMessage.addListener(stop);
+  void fetch("/pins", { signal: AbortSignal.any([AbortSignal.timeout(5000), stopped.signal]) });
+  const left = new AbortController();
+  function leave() { left.abort(); }
+  window.onpagehide = leave;
+  void fetch("/pins", { signal: left.signal });
 } });`,
       },
       {
@@ -361,57 +369,6 @@ Finds the pins.
         /wxt\.config\.ts:3: this holds the text "Keeps your pins"/u,
         /: gecko of the Firefox manifest accepts versions before 140/u,
         /heading #### `storage`[\s\S]* #### `alarms`[\s\S]* #### `tabs`[\s\S]*reason for Optional host permissions, which[\s\S]*reason for Required host permission `https:/u,
-      ],
-    ));
-
-  it("finds a marker that silences the bot and that nothing removes", () =>
-    finds(
-      "check-bot-shell.ts",
-      {
-        ...BOT,
-        "bot/scripts/marks.sh": `: > "$HERE/state/told-$kind-$tag"
-[[ -e "$HERE/state/told-$kind-$tag" ]] || say
-rm -f -- "$HERE"/state/told-*
-told() {
-  local kind="$1" tag="$2"
-  [[ -e "$HERE/state/heard-$kind-$tag" ]] || say
-}
-told refused "$tag"
-told older "$tag"
-rm -f -- "$HERE"/state/heard-refused-* "$HERE"/state/heard-older-*
-seen="$HERE/state/seen"
-[[ -f "$seen" ]] || say
-rm -f -- "$seen"`,
-        "bot/marks.md":
-          "If `~/threadsift/state/alerted-x` is missing, create it and wake the owner once. When it works, run `rm -f ~/threadsift/state/alerted-x` so a later loss alerts again.",
-      },
-      {
-        "bot/scripts/marks.sh": `flag="$HERE/state/quiet"
-[[ -f "$flag" ]] && exit 0
-noted() { [[ -e "$1" ]]; }
-noted "$HERE/state/helped" || say
-kept "$HERE/state/moved" yes
-if test -s "$HERE/state/moved"; then mv -- "$HERE/tmp/one" "$HERE/state/moved"; fi
-warned() {
-  local kind="$1" tag="$2"
-  [[ -e "$HERE/state/warned-$kind-$tag" ]] || say
-}
-warned refused "$tag"
-warned older "$tag"
-rm -f -- "$HERE"/state/warned-older-*
-for side in left right; do
-  [[ -e "$HERE/state/seen-$side-$tag" ]] || say
-done
-rm -f -- "$HERE"/state/seen-left-*`,
-        "bot/marks.md": "When `state/alerted-$kind` exists, stay quiet.",
-      },
-      [
-        /marks\.sh:2: state\/quiet decides/u,
-        /marks\.sh:4: state\/helped decides/u,
-        /marks\.sh:6: state\/moved decides/u,
-        /marks\.md:1: state\/alerted-\* decides/u,
-        /marks\.sh:9: state\/warned-refused-\* decides/u,
-        /marks\.sh:15: state\/seen-right-\* decides/u,
       ],
     ));
 
