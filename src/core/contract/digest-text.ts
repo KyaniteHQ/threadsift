@@ -22,9 +22,13 @@ const ReadableShortText = z
 
 const DROPPED_FROM_NAME = /[\p{Default_Ignorable_Code_Point}\p{Cn}]/gu;
 
+export function keptInName(name: string): string {
+  return name.replaceAll(DROPPED_FROM_NAME, "");
+}
+
 export const CatalogName = z
   .string()
-  .overwrite((name) => name.replaceAll(DROPPED_FROM_NAME, ""))
+  .overwrite(keptInName)
   .check(...SHORT_TEXT_CHECKS)
   .refine(isReadableText, UNREADABLE);
 

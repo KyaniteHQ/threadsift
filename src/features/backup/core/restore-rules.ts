@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { CATALOG_KEY_MAX } from "../../../core/contract/catalog-key-limit.ts";
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
+import { keptInName } from "../../../core/contract/digest-text.ts";
 import { KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
 import { isRedditShareLink } from "../../../core/contract/links.ts";
 import {
@@ -61,7 +62,7 @@ const CanonicalKey = z
   .string()
   .min(1)
   .max(CATALOG_KEY_MAX)
-  .refine((key) => isReadableText(key) && catalogKey(key) === key);
+  .refine((key) => isReadableText(key) && catalogKey(keptInName(key)) === key);
 
 export const MERGE_PIN_RULE: RowRule = (row) =>
   CanonicalKey.safeParse(row["from_key"]).success &&

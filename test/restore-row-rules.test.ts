@@ -261,7 +261,7 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
       verdictOf("supplied_digests", { ...digest, topic: "Topic", tags: '["Caf\u00E9"]' }),
       verdictOf("pins", { from_key: "caf\u00E9" }),
     ];
-    const refused = ["A\u0007b", " Tag", "T\u200Bag", "\uD800", ""].flatMap((text) => [
+    const refused = ["a\u0007b", " tag", "t\u200Bag", "\u200B", "\uD800", ""].flatMap((text) => [
       verdictOf("tags", named(text)),
       verdictOf("topics", named(text)),
       verdictOf("supplied_digests", { topic: text }),
