@@ -139,8 +139,23 @@ const PROBES = {
     ],
   },
   "whole-answer": {
-    valid: [WRITE + "async function press() { await revokeToken(1); }"],
+    valid: [
+      WRITE + "async function press() { await revokeToken(1); }",
+      "async function send() { const response = await ask(); if (!response.ok) return refusalOf(response); return parsed(response); }",
+      "async function send() { const response = await ask(); if (!response.ok) throw new Refused(response.status); return parsed(response); }",
+      "async function send() { const response = await ask(); if (response.status === 412) return CHANGED; if (!response.ok) return 'failed'; return parsed(response); }",
+      "async function send() { const response = await ask(); if (response.status === 201) return { added: true, item }; return { added: false, item }; }",
+    ],
     invalid: [
+      "async function send() { const response = await ask(); if (!response.ok) return { kind: 'rejected' }; return parsed(response); }",
+      "async function send() { const response = await ask(); if (!response.ok) throw new Error('refused'); return parsed(response); }",
+      "async function send() { const response = await ask(); if (response.status !== 200) return REJECTED; return parsed(response); }",
+      "async function send() { const response = await ask(); return response.ok ? { kind: 'saved' } : { kind: 'failed' }; }",
+      "async function send() { const response = await ask(); return response.ok; }",
+      "async function send() { const response = await ask(); const sent = response.status === 204; return sent; }",
+      "async function send() { const response = await ask(); const fine = response.ok; if (!fine) return 'failed'; return parsed(response); }",
+      "async function send() { const answer = await ask(); if (answer.response.ok) return parsed(answer); return 'failed'; }",
+
       'import { revokeAllTokens, changeBudget } from "../data/access-api.ts"; async function press() { await changeBudget(1, 2); }',
       'import { saveRedditAccount } from "../data/reddit-account-api.ts"; async function press(value) { await saveRedditAccount(value); }',
     ],

@@ -2,7 +2,17 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { definitionOf } from "../shared/bindings.ts";
-import { calledName, isFunction } from "../shared/node-walk.ts";
+import { valueOf } from "../shared/browser-names.ts";
+import {
+  calledName,
+  functionAround,
+  isBefore,
+  isFunction,
+  leaves,
+  memberName,
+  nodesIn,
+  unwrapped,
+} from "../shared/node-walk.ts";
 import type { Node } from "../shared/node-walk.ts";
 import {
   answersNothing,
@@ -62,16 +72,162 @@ function dropsBody(context: Context, { expression }: ESTree.ExpressionStatement)
   );
 }
 
+const CONSTANT = /^[A-Z][A-Z\d_]*$/u;
+
+function names(node: Node, name: string): boolean {
+  return [...nodesIn(node)].some((each) => each.type === "Identifier" && each.name === name);
+}
+
+function isSuccess(value: Node): boolean {
+  return (
+    value.type === "Literal" &&
+    typeof value.value === "number" &&
+    value.value >= 200 &&
+    value.value < 300
+  );
+}
+
+function askedOf(node: Node, member: "ok" | "status"): string | null {
+  if (node.type !== "MemberExpression" || memberName(node) !== member) return null;
+
+  let { object } = node;
+
+  while (object.type === "MemberExpression") ({ object } = object);
+
+  return object.type === "Identifier" ? object.name : null;
+}
+
+function testedResponse(context: Context, test: Node, refused: boolean): string | null {
+  const given = test.type === "Identifier" ? valueOf(context, test) : test;
+
+  if (given.type === "UnaryExpression" && given.operator === "!") {
+    return testedResponse(context, given.argument, !refused);
+  }
+
+  if (given.type === "LogicalExpression" && given.operator === (refused ? "||" : "&&")) {
+    return (
+      testedResponse(context, given.left, refused) ?? testedResponse(context, given.right, refused)
+    );
+  }
+
+  if (given.type !== "BinaryExpression") return refused ? null : askedOf(given, "ok");
+
+  const equals = given.operator === "===" || given.operator === "==";
+  const differs = given.operator === "!==" || given.operator === "!=";
+
+  return (refused ? differs : equals) && isSuccess(given.right)
+    ? askedOf(given.left, "status")
+    : null;
+}
+
+function isFixed(context: Context, given: Node): boolean {
+  const node = unwrapped(given);
+
+  if (node.type === "Identifier") {
+    return CONSTANT.test(node.name) || valueOf(context, node).type === "ObjectExpression";
+  }
+
+  if (node.type === "ConditionalExpression") {
+    return isFixed(context, node.consequent) && isFixed(context, node.alternate);
+  }
+
+  if (node.type === "ObjectExpression") {
+    return node.properties.every(
+      (property) => property.type === "Property" && isFixed(context, property.value),
+    );
+  }
+
+  return (
+    node.type === "NewExpression" ||
+    (node.type === "Literal" && (typeof node.value === "string" || typeof node.value === "boolean"))
+  );
+}
+
+function endingOf(statement: Node | null): Node | null {
+  const last = statement?.type === "BlockStatement" ? statement.body.at(-1) : statement;
+
+  return last?.type === "ReturnStatement" || last?.type === "ThrowStatement" ? last.argument : null;
+}
+
+function toldApart(at: Node, response: string): boolean {
+  const owner = functionAround(at);
+
+  return (
+    owner !== null &&
+    [...nodesIn(owner)].some(
+      (node) =>
+        askedOf(node, "status") === response &&
+        !(node.parent?.type === "BinaryExpression" && isSuccess(node.parent.right)),
+    )
+  );
+}
+
+function hidesRefusal(context: Context, result: Node | null, response: string | null): boolean {
+  return (
+    result !== null &&
+    response !== null &&
+    isFixed(context, result) &&
+    !names(result, response) &&
+    !toldApart(result, response)
+  );
+}
+
+function collapsedBranch(context: Context, { test, consequent, alternate }: ESTree.IfStatement) {
+  const refused = testedResponse(context, test, true);
+  const answered = testedResponse(context, test, false);
+  const [side, response] = refused === null ? [alternate, answered] : [consequent, refused];
+
+  if (side === null || response === null || names(side, response)) return null;
+
+  const result = endingOf(side);
+
+  return hidesRefusal(context, result, response) ? result : null;
+}
+
+function collapsedAfter(context: Context, branch: ESTree.IfStatement): Node | null {
+  const { parent, test, consequent } = branch;
+  const response = testedResponse(context, test, false);
+
+  if (response === null || parent.type !== "BlockStatement" || !leaves(consequent)) return null;
+
+  const rest = parent.body.filter((each) => isBefore(branch, each));
+  const result = endingOf(rest.at(-1) ?? null);
+
+  return hidesRefusal(context, result, response) && !rest.some((each) => names(each, response))
+    ? result
+    : null;
+}
+
+function collapsedCase(context: Context, { discriminant, cases }: ESTree.SwitchStatement) {
+  const response = askedOf(discriminant, "status");
+  const tellsApart = cases.some(({ test }) => test !== null && !isSuccess(test));
+  const otherwise = cases.find(({ test }) => test === null)?.consequent.at(-1) ?? null;
+  const result = endingOf(otherwise);
+
+  return !tellsApart && hidesRefusal(context, result, response) ? result : null;
+}
+
+function answersOnlyWhether(context: Context, argument: Node): boolean {
+  const value = argument.type === "Identifier" ? valueOf(context, argument) : argument;
+
+  return (
+    askedOf(value, "ok") !== null ||
+    (value.type === "BinaryExpression" && testedResponse(context, value, false) !== null)
+  );
+}
+
 export const wholeAnswerRule = defineRule({
   meta: {
     type: "problem",
     docs: {
       description:
-        "Refuse a write whose answer says what happened and whose caller throws that answer away.",
+        "Refuse code that throws away what an answer says: the reason of a refusal, or the body a write was asked for.",
     },
     messages: {
       discarded:
         "This write answers with a body that says what happened, and the caller throws it away. Use the answer, or call a request that expects no body.",
+      refusal:
+        "This gives the same result for every refusal and does not look at the response, so the person cannot tell a wrong input from a server that is down. Choose the result from response.status or from the code in the body.",
     },
     schema: [],
   },
@@ -80,6 +236,29 @@ export const wholeAnswerRule = defineRule({
       ExpressionStatement(statement) {
         if (dropsBody(context, statement)) {
           context.report({ node: statement, messageId: "discarded" });
+        }
+      },
+      IfStatement(branch) {
+        const node = collapsedBranch(context, branch) ?? collapsedAfter(context, branch);
+
+        if (node !== null) context.report({ node, messageId: "refusal" });
+      },
+      ConditionalExpression({ test, consequent, alternate }) {
+        const refused = testedResponse(context, test, true);
+        const node = refused === null ? alternate : consequent;
+
+        if (hidesRefusal(context, node, refused ?? testedResponse(context, test, false))) {
+          context.report({ node, messageId: "refusal" });
+        }
+      },
+      SwitchStatement(choice) {
+        const node = collapsedCase(context, choice);
+
+        if (node !== null) context.report({ node, messageId: "refusal" });
+      },
+      ReturnStatement({ argument }) {
+        if (argument !== null && answersOnlyWhether(context, argument)) {
+          context.report({ node: argument, messageId: "refusal" });
         }
       },
     };
