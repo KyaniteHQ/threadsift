@@ -7,6 +7,7 @@ import type { Dot } from "./marks.ts";
 interface State {
   readonly element: Element;
   readonly label: string;
+  readonly holds: () => boolean;
   readonly flip: () => () => void;
 }
 
@@ -75,6 +76,7 @@ function attributeStates(element: Element): Array<State> {
       {
         element,
         label: `${name}="${value}"`,
+        holds: () => element.getAttribute(name) === value,
         flip: () => {
           if (other === null) element.removeAttribute(name);
           else element.setAttribute(name, other);
@@ -96,6 +98,7 @@ function classStates(element: Element): Array<State> {
       {
         element,
         label: `.${name}`,
+        holds: () => element.classList.contains(name),
         flip: () => {
           const before = element.getAttribute("class") ?? "";
 
@@ -127,6 +130,7 @@ const checkedStates = (): Array<State> =>
       {
         element,
         label: "checked",
+        holds: () => choice.isConnected,
         flip: () => {
           const before = groupOf(choice).map((each) => [each, each.checked] as const);
 
@@ -191,7 +195,7 @@ export function lostStates(): Array<Fault> {
       : [],
   );
   const same = shown.flatMap((state) =>
-    state.element.isConnected && !isShown(state)
+    state.element.isConnected && state.holds() && !isShown(state)
       ? [
           {
             rule: "state-lost",

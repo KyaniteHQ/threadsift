@@ -60,6 +60,7 @@ interface Aimed {
   readonly scope: Element;
   readonly hasOtherParts: () => boolean;
   readonly controls: ReadonlySet<Element>;
+  readonly floats: ReadonlySet<Element>;
   readonly keys: ReadonlySet<string>;
   readonly places: ReadonlyArray<readonly [Element, Place]>;
   readonly own: readonly [Element, Place];
@@ -208,7 +209,8 @@ export function aimAt(key: string, reach: Reach): Spot | null {
   const partsNow = () => [...scope.querySelectorAll(reach === "row" ? CONTROLS : FIELDS)];
   const partsBefore = partsNow();
   const beside = all.filter(
-    (other) => other !== element && area.contains(other) && other.closest(ROW) === row,
+    (other) =>
+      other !== element && area.contains(other) && (reach === "part" || other.closest(ROW) === row),
   );
 
   aimed = {
@@ -222,6 +224,7 @@ export function aimAt(key: string, reach: Reach): Spot | null {
       );
     },
     controls: new Set(all),
+    floats: new Set(floats()),
     keys: new Set(controls().map((control) => control.key)),
     places: [
       ...(element instanceof HTMLSelectElement || element.ariaExpanded !== null ? [] : [target]),
@@ -346,6 +349,13 @@ export function markLayer(): boolean {
 
   return layers.size > 0;
 }
+
+const floats = () => drawn().filter((element) => FLOATING.has(getComputedStyle(element).position));
+
+export const hasNewFloat = () =>
+  floats().some((element) => !(aimed?.floats.has(element) ?? false) && hasWords(element));
+
+const hasWords = (element: Element) => element.textContent.trim() !== "";
 
 export const hasNewControls = () =>
   allControls().some((element) => !(aimed?.controls.has(element) ?? false));

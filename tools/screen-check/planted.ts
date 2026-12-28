@@ -73,6 +73,10 @@ const PLANTED: Readonly<Record<string, Planted>> = {
     face: "/broken.woff2?v=2",
     faults: ["failed-font: Face did not load", "foreign-font: "],
   },
+  "unknown-font": {
+    body: `<button onclick="this.style.fontFamily = 'Nowhere, serif'">Odd face</button>`,
+    faults: ['foreign-font: main > button "Odd face" asks for Nowhere'],
+  },
   "outside-request": {
     body: `<script>fetch("https://outside.example/api/x").catch(() => null)</script>`,
     faults: ["outside-request: the page asks https://outside.example"],

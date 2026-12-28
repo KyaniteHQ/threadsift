@@ -9,7 +9,7 @@ import {
   requestFaults,
   settle,
 } from "./walk-visit.ts";
-import type { Finding, Visit } from "./walk-visit.ts";
+import type { Finding, Seen, Visit } from "./walk-visit.ts";
 
 const SHORT_WINDOW = 420;
 const WAITING_MS = 500;
@@ -199,6 +199,7 @@ async function pressOnly(playing: Playing, control: Control): Promise<void> {
   if (spot === null) return;
 
   await playing.page.mouse.click(spot.x, spot.y);
+  await playing.page.mouse.move(0, 0);
   await settle(playing);
   await playing.page.evaluate(dressAndSettle);
   await playing.page.evaluate(() => window.screenCheck.markLayer());
@@ -329,14 +330,17 @@ async function tryOut(playing: Playing, step: Step): Promise<void> {
   if (!(await bringBack(playing, step))) return;
 
   await press(playing, control);
+
+  const leavesFloat = await playing.page.evaluate(() => window.screenCheck.hasNewFloat());
+
   await tryRevealed(playing, step);
 
-  if (way.length === 0 || control.submits) await reset(playing);
+  if (way.length === 0 || control.submits || leavesFloat) await reset(playing);
 
   if (control.submits) await submitFilled(playing, step);
 }
 
-export async function play(visit: Visit, { controls, known }: Assigned): Promise<Array<Finding>> {
+export async function play(visit: Visit, { controls, known }: Assigned): Promise<Seen> {
   const { at, page } = visit;
 
   await openPlainly(visit);
@@ -356,5 +360,5 @@ export async function play(visit: Visit, { controls, known }: Assigned): Promise
 
   await sequence([...controls], (control) => tryOut(playing, { control, way: [] }));
 
-  return [...found, ...requestFaults(visit)];
+  return { controls: [], findings: found.concat(requestFaults(visit)) };
 }

@@ -61,7 +61,7 @@ export function groundOf(element: Element): Rgba | null {
   const { backgroundColor, backgroundImage } = getComputedStyle(parent);
   const fill = colorOf(backgroundColor);
 
-  if (fill[3] === 1 && backgroundImage === "none") return fill;
+  if (fill[3] === 1) return fill;
 
   const behind = backgroundImage === "none" ? groundOf(parent) : null;
 

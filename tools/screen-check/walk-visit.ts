@@ -537,12 +537,10 @@ export interface Seen {
   readonly controls: ReadonlyArray<Control>;
 }
 
-export async function keysOn(visit: Visit): Promise<Array<string>> {
+export async function controlsOn(visit: Visit): Promise<Seen> {
   await openPlainly(visit);
 
-  const controls = await visit.page.evaluate(() => window.screenCheck.controls());
-
-  return controls.map(({ key }) => key);
+  return { findings: [], controls: await visit.page.evaluate(() => window.screenCheck.controls()) };
 }
 
 export async function inspectScreen(visit: Visit): Promise<Seen> {

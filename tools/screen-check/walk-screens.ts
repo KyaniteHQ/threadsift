@@ -8,8 +8,8 @@ import type { ProposalPage } from "../../src/core/contract/proposal-contract.ts"
 import { bestEffort, withCleanup } from "../../src/core/kernel/failure-log.ts";
 import { byDeadline } from "../sample-instance/rig.ts";
 import { play } from "./walk-play.ts";
-import { inspectScreen, keysOn, Network } from "./walk-visit.ts";
-import type { Finding, Landmarks, Looks, Visit } from "./walk-visit.ts";
+import { controlsOn, inspectScreen, Network } from "./walk-visit.ts";
+import type { Finding, Landmarks, Looks, Seen, Visit } from "./walk-visit.ts";
 
 const WIDTHS = {
   phone: { width: 360, height: 780 },
@@ -87,12 +87,12 @@ async function serveOwnModule(route: Route): Promise<void> {
   await route.fulfill({ contentType: "text/javascript", body: stripTypeScriptTypes(source) });
 }
 
-async function atStop<Result>(
+async function atStop(
   browser: Browser,
   { screen, width }: Stop,
   looks: Looks,
-  work: (visit: Visit) => Promise<Result>,
-): Promise<Result> {
+  work: (visit: Visit) => Promise<Seen>,
+): Promise<Seen> {
   const size = WIDTHS[width];
   const isPhone = width === "phone";
   const context = await byDeadline(() =>
@@ -130,7 +130,7 @@ async function atStop<Result>(
   const overdue = setTimeout(() => {
     void bestEffort(CONTEXT_NOT_CLOSED, () => context.close());
   }, STOP_MS);
-  const visited = async (): Promise<Result> => {
+  const visited = async (): Promise<Seen> => {
     await context.addInitScript(
       ([key, look]) => {
         if (window.location.protocol !== "about:") localStorage.setItem(key, look);
@@ -150,7 +150,7 @@ async function atStop<Result>(
     try {
       return await work({ page, at, path, shows, isPhone, size, looks, network });
     } catch (error) {
-      throw new Error(`The walk stopped at ${at}.`, { cause: error });
+      return { controls: [], findings: [{ rule: "walk-stopped", at, what: String(error) }] };
     }
   };
 
@@ -202,21 +202,18 @@ export async function walkScreens(
     throw new Error("The walk has no screen, width, Style or Theme to look at.");
   }
 
+  let hasPlayed = false;
   const turns = new Turns(atOnce);
   const own = screens.filter((_screen, index) => index % part.of === part.at - 1);
   const [lead] = screens;
   const found = await Promise.all(
     widths.map(async (width) => {
-      const at = <Result>(
-        screen: WalkScreen,
-        work: (visit: Visit) => Promise<Result>,
-        isUrgent = false,
-      ) => turns.take(() => atStop(browser, { screen, width }, looks, work), isUrgent);
-      const before =
-        lead === undefined || own.includes(lead) ? Promise.resolve([]) : at(lead, keysOn);
+      const at = (screen: WalkScreen, work: (visit: Visit) => Promise<Seen>, isUrgent = false) =>
+        turns.take(() => atStop(browser, { screen, width }, looks, work), isUrgent);
+      const before = lead === undefined || own.includes(lead) ? null : at(lead, controlsOn);
       const seen = own.map((screen) => at(screen, inspectScreen));
       const played = own.map(async (screen, index) => {
-        const known = new Set(await before);
+        const known = new Set((await before)?.controls.map(({ key }) => key));
         const all = await Promise.all(seen.slice(0, index + 1));
 
         for (const { controls } of all.slice(0, -1)) for (const { key } of controls) known.add(key);
@@ -224,6 +221,8 @@ export async function walkScreens(
         const fresh = (all.at(-1)?.controls ?? []).filter(({ key }) => !known.has(key));
 
         for (const { key } of fresh) known.add(key);
+
+        hasPlayed ||= fresh.length > 0;
 
         return Promise.all(
           inParts(fresh).map((controls) =>
@@ -236,16 +235,16 @@ export async function walkScreens(
 
       return {
         inspected: inspected.flatMap(({ findings }) => findings),
-        played: (await Promise.all(played)).flat(),
+        played: (await Promise.all(played)).flat().flatMap(({ findings }) => findings),
       };
     }),
   );
 
-  if (found.every(({ played }) => played.length === 0)) {
+  if (!hasPlayed) {
     throw new Error("The walk found no screen with a control to press.");
   }
 
-  return found.flatMap(({ inspected, played }) => inspected.concat(played.flat()));
+  return found.flatMap(({ inspected, played }) => inspected.concat(played));
 }
 
 export function linesOf(findings: ReadonlyArray<Finding>): Array<string> {

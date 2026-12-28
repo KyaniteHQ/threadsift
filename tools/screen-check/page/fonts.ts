@@ -4,6 +4,7 @@ import { calm } from "./look.ts";
 
 const DEVICE_FACE = /^(?:ui-|system-ui$)/u;
 const FACES_MS = 5000;
+const MISSED = "screen-check-missed-faces";
 
 const plainName = (family: string) => family.replaceAll(/["']/gu, "").trim();
 
@@ -26,8 +27,19 @@ function strange(): Array<readonly [element: Element, family: string]> {
   });
 }
 
+const missedFaces = () => (sessionStorage.getItem(MISSED) ?? "").split("|");
+
 export async function dressed(end = performance.now() + FACES_MS): Promise<void> {
-  if (facesThatAre("error").size > 0 || performance.now() > end || strange().length === 0) return;
+  const missed = missedFaces();
+  const awaited = strange().flatMap(([, family]) => (missed.includes(family) ? [] : [family]));
+
+  if (facesThatAre("error").size > 0 || awaited.length === 0) return;
+
+  if (performance.now() > end) {
+    sessionStorage.setItem(MISSED, [...new Set([...missed, ...awaited])].join("|"));
+
+    return;
+  }
 
   await calm(2, FACES_MS);
   await document.fonts.ready;
