@@ -71,6 +71,9 @@ const oneLower = (text: string) =>
     (_, root: string, id: string) => `${root}items/${String(Number(id) - 1)}/`,
   );
 
+const overlong = (text: string) =>
+  text.replaceAll(/post-\d+-\d+\.md/gu, `post-1-${"0".repeat(300)}.md`);
+
 const NO_BYTES = new Uint8Array(0);
 
 const LONG_BYTES = 100_000;
@@ -250,6 +253,29 @@ describe("a Restore of a zip that no Export wrote", () => {
 
     assert.ok(changed.includes("items") && changed.includes("media"), changed.join());
     assert.deepEqual(faults, []);
+  });
+
+  it("counts a text file as missing when the file store refuses its name", async (t) => {
+    const target = await Instance.start();
+
+    t.onTestFinished(() => target.close());
+    await target.setUp();
+
+    const { missingFiles } = await restored(
+      target,
+      zipOf(
+        new Map(
+          Array.from(
+            withRows(entries, (_, row) =>
+              RowSchema.parse(JSON.parse(overlong(JSON.stringify(row)))),
+            ),
+            ([name, bytes]) => [overlong(name), bytes],
+          ),
+        ),
+      ),
+    );
+
+    assert.equal(missingFiles, 1);
   });
 
   it("ends with one file missing when the zip lacks one, and keeps every other", async () => {
