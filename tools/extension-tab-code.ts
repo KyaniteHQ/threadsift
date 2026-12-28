@@ -136,6 +136,15 @@ function heardBy(node: Node): boolean {
   );
 }
 
+function handedTo(listener: Node): ReadonlyArray<string> {
+  const given =
+    listener.type === "AssignmentExpression"
+      ? [at(listener, "right")]
+      : listAt(listener, "arguments");
+
+  return given.map((each) => nameOf(each)).filter((name) => name !== "");
+}
+
 function neverAbortedFromOutside(scopes: ReadonlyArray<Node>, controller: string): boolean {
   const nodes = scopes.flatMap((scope) => nodesIn(scope));
   const made = nodes.some(
@@ -146,7 +155,14 @@ function neverAbortedFromOutside(scopes: ReadonlyArray<Node>, controller: string
       called(at(node, "init") ?? node) === "AbortController",
   );
 
-  const heard = new Set(nodes.filter((node) => heardBy(node)).flatMap((node) => nodesIn(node)));
+  const listeners = nodes.filter((node) => heardBy(node));
+  const named = new Set(listeners.flatMap((node) => handedTo(node)));
+  const declared = nodes.filter(
+    (node) =>
+      (node.type === "VariableDeclarator" || node.type === "FunctionDeclaration") &&
+      named.has(nameOf(at(node, "id"))),
+  );
+  const heard = new Set([...listeners, ...declared].flatMap((node) => nodesIn(node)));
   const kept = new Set(
     nodes.flatMap((node) => {
       const object = node.type === "MemberExpression" ? at(node, "object") : null;
