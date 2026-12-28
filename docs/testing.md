@@ -76,7 +76,7 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 
 - A screen, a control and a route come from the app: the walk plan, the drawn page and the API document. A rule that finds nothing to judge fails, and so does a screen that never shows its landmarks.
 - A new rule needs a fault in `act-planted.ts` that names its control, and a sound control beside it when the rule could mistake one. Part `2/3` walks the planted presses and part `3/3` the planted pages; a missed fault or a reported sound control fails.
-- Kinds of control are pressed once, so one fault that only a second Item or screen shows can pass. A control that appears only after typing, such as the Note's Save, is not pressed. A row's title is left out of its controls' names, and the radio buttons of one section count as one control.
+- Kinds of control are pressed once, so one fault that only a second Item or screen shows can pass. A control that appears only after typing, such as the Note's Save, is not pressed. Every write is refused, so a field that a write which succeeds wrongly clears is not seen. A row's title is left out of its controls' names, and the radio buttons of one section count as one control.
 - Four things are allowed by name: a Reading progress save that no press asked for; a repeated `PATCH`, which sets a value; a refused Look save, which the browser keeps and sends again; and a page other than the Library that stays blank until the Look answers. The last two fail the walk when no page does them any more.
 
 ## Live check
