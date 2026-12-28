@@ -453,6 +453,35 @@ tester.run("test-wait", testWaitRule, {
 tester.run("test-cleanup at the end", testCleanupRule, {
   valid: [
     {
+      code: "export async function ready() { await using stack = new AsyncDisposableStack(); const server = stack.use(await startServer()); await server.warm(); stack.move(); return server; }",
+      filename: inTest,
+    },
+    {
+      code: 'export function seeded() { const database = new DatabaseSync(":memory:"); database.exec(SCHEMA); return database; }',
+      filename: inTest,
+    },
+    {
+      code: 'export async function ran(tool) { const child = spawn(tool); await once(child, "close"); return { code: child.exitCode }; }',
+      filename: inTest,
+    },
+    {
+      code: "export async function opened() { const server = createServer(); return server; }",
+      filename: inTest,
+    },
+    {
+      code: 'it("a", async () => { const all = await list(); const before = await look(); assert.deepEqual(await look(), before); });',
+      filename: inTest,
+    },
+    { code: 'it("a", () => { cache["k"] = 1; run(); delete cache["k"]; });', filename: inTest },
+    {
+      code: 'it("a", async () => { const app = await start(); onTestFinished(() => stopServer(app)); await run(); await app.close(); });',
+      filename: inTest,
+    },
+    {
+      code: 'it("a", async () => { const app = await start(); onTestFinished(app.close); await run(); await app.close(); });',
+      filename: inTest,
+    },
+    {
       code: 'it("a", async () => { const app = await start(); onTestFinished(() => app.close()); await app.request(); await app.close(); });',
       filename: inTest,
     },
@@ -474,6 +503,51 @@ tester.run("test-cleanup at the end", testCleanupRule, {
     },
   ],
   invalid: [
+    {
+      code: "export async function signedIn() { const context = await browser.newContext(); await signIn(context); return context; }",
+      filename: inTest,
+      errors: [{ messageId: "unheld" }],
+    },
+    {
+      code: 'export async function served(folder) { const child = spawn("node", [folder]); await listeningLine(child); return { child, folder }; }',
+      filename: inTest,
+      errors: [{ messageId: "unheld" }],
+    },
+    {
+      code: "export async function library() { const instance = await Instance.start(); await instance.setUp(); return new Library(instance); }",
+      filename: inTest,
+      errors: [{ messageId: "unheld" }],
+    },
+    {
+      code: 'export function locked(file) { const holder = new DatabaseSync(file); holder.exec("begin immediate"); return () => { holder.close(); }; }',
+      filename: inTest,
+      errors: [{ messageId: "unheld" }],
+    },
+    {
+      code: 'it("a", () => { process.env.HOME = "/tmp/a"; assert.equal(home(), "/tmp/a"); delete process.env.HOME; });',
+      filename: inTest,
+      errors: [{ messageId: "atEnd" }],
+    },
+    {
+      code: 'it("a", async () => { const saved = await (await api.get("/look")).json(); await api.patch("/look", { data: dark }); await expect(page).toBeDark(); await api.patch("/look", { data: saved }); });',
+      filename: inTest,
+      errors: [{ messageId: "atEnd" }],
+    },
+    {
+      code: 'it("a", async () => { const previous = await readSettings(); await choose("b"); assert.equal(await chosen(), "b"); await writeSettings(previous); });',
+      filename: inTest,
+      errors: [{ messageId: "atEnd" }],
+    },
+    {
+      code: 'it("a", async () => { const app = await start(); onTestFinished(() => log(app.url)); await run(); await app.close(); });',
+      filename: inTest,
+      errors: [{ messageId: "atEnd" }],
+    },
+    {
+      code: 'it("a", async () => { try { const app = await start(); await run(); await app.close(); } finally { clearInterval(timer); } });',
+      filename: inTest,
+      errors: [{ messageId: "atEnd" }],
+    },
     {
       code: 'it("a", async () => { const folder = await mkdtemp("x-"); await run(folder); assert.ok(exists(folder)); await rm(folder, { recursive: true }); });',
       filename: inTest,
@@ -515,6 +589,14 @@ tester.run("test-cleanup at the end", testCleanupRule, {
 tester.run("test-clock windows", testClockRule, {
   valid: [
     {
+      code: 'describe("d", () => { beforeEach(() => { vi.useFakeTimers({ now: 0 }); }); it("b", () => { assert.ok(Date.now() - row.at < 1000); }); });',
+      filename: inTest,
+    },
+    {
+      code: 'it("a", async () => { const before = Date.now(); await act(); assert.ok(row.at - before >= 0); assert.ok(before - row.at <= 0); });',
+      filename: inTest,
+    },
+    {
       code: 'it("a", async () => { const before = Date.now(); await act(); expect(row.at).toBeGreaterThanOrEqual(before + 5); expect(row.at).toBeLessThanOrEqual(Date.now() + 5); });',
       filename: inTest,
     },
@@ -532,6 +614,21 @@ tester.run("test-clock windows", testClockRule, {
     },
   ],
   invalid: [
+    {
+      code: 'describe("d", () => { it("a", () => { vi.setSystemTime(0); vi.useRealTimers(); }); it("b", () => { assert.ok(Date.now() - row.at < 1000); }); });',
+      filename: inTest,
+      errors: [{ messageId: "window" }],
+    },
+    {
+      code: 'it("a", () => { vi.useFakeTimers(); vi.useRealTimers(); assert.ok(Date.now() - row.at < 1000); });',
+      filename: inTest,
+      errors: [{ messageId: "window" }],
+    },
+    {
+      code: 'it("b", () => { const now = Date.now(); assert.ok(now - row.at < 1000); });',
+      filename: inTest,
+      errors: [{ messageId: "window" }],
+    },
     {
       code: 'it("a", () => { assert.ok(Date.now() - row.savedAt < 2000); });',
       filename: inTest,
@@ -567,6 +664,22 @@ tester.run("test-clock windows", testClockRule, {
 
 tester.run("test-proof seals and skips", testProofRule, {
   valid: [
+    {
+      code: 'const names = () => db.rows("select name, sealed_key from keys")[0]?.name; const before = names(); await rename(); assert.notEqual(names().name, before.name);',
+      filename: inTest,
+    },
+    {
+      code: 'const opened = () => secrets.open(db.rows("select sealed_key from keys")[0]); const before = await opened(); await rotate(); assert.notEqual(await opened(), before);',
+      filename: inTest,
+    },
+    {
+      code: 'await expect.poll(() => page.evaluate(() => document.querySelector(".slot")?.scrollTop ?? 0)).toBeGreaterThan(0);',
+      filename: inTest,
+    },
+    {
+      code: "assert.notEqual(await secrets.open(a.sealed_key, SEALED_AS.key), await secrets.open(b.sealed_key, SEALED_AS.key));",
+      filename: inTest,
+    },
     { code: 'assert.notEqual(row.sealed_key, "sk-plaintext");', filename: inTest },
     { code: "assert.notEqual(row.sealed_key, row.key_digest);", filename: inTest },
     {
@@ -580,6 +693,26 @@ tester.run("test-proof seals and skips", testProofRule, {
     { code: 'it("a", { timeout: 5000 }, () => {});', filename: inTest },
   ],
   invalid: [
+    {
+      code: 'const kept = () => db.rows("select sealed_session as s from account")[0]?.s; const before = kept(); await connect(); assert.notEqual(kept(), before);',
+      filename: inTest,
+      errors: [{ messageId: "resealed" }],
+    },
+    {
+      code: 'function stored(instance) { return instance.database.rows(Row, "select sealed_token from settings"); } const first = stored(instance); await save(); assert.notDeepStrictEqual(stored(instance), first);',
+      filename: inTest,
+      errors: [{ messageId: "resealed" }],
+    },
+    {
+      code: 'it("a", ({ expect }) => { if (!ready) return; expect(result).toBe(1); });',
+      filename: inTest,
+      errors: [{ messageId: "skipped" }],
+    },
+    {
+      code: 'it("a", () => { if (flag) { assert.ok(one); } if (!ready) return; assert.ok(two); });',
+      filename: inTest,
+      errors: [{ messageId: "skipped" }],
+    },
     {
       code: "assert.notStrictEqual(after.sealedToken, before.sealedToken);",
       filename: inTest,
@@ -615,6 +748,23 @@ tester.run("test-proof seals and skips", testProofRule, {
 
 tester.run("test-wait polls and sleeps", testWaitRule, {
   valid: [
+    { code: 'for await (const line of lines) { if (line === "ready") break; }', filename: inTest },
+    {
+      code: 'it("a", async () => { const pending = run(); await Promise.race([pending, delay(5000).then(() => assert.fail())]); await pending; });',
+      filename: inTest,
+    },
+    {
+      code: "while (queue.length > 0) { samples.push(Date.now()); await handle(queue.shift()); }",
+      filename: inTest,
+    },
+    {
+      code: 'it("a", async () => { const saving = send(); while (!(await Promise.race([seen(), expired]))) await delay(10); await saving; });',
+      filename: inTest,
+    },
+    {
+      code: "async function retry() { await delay(50); return retry(); } await retry();",
+      filename: inTest,
+    },
     {
       code: "for (;;) { const value = await Promise.race([read(), expired]); if (value) break; await delay(10); }",
       filename: inTest,
@@ -637,6 +787,51 @@ tester.run("test-wait polls and sleeps", testWaitRule, {
     },
   ],
   invalid: [
+    {
+      code: "const end = Date.now() + 5000; for await (const chunk of body) { if (Date.now() > end) break; }",
+      filename: inTest,
+      errors: [{ messageId: "hangs" }],
+    },
+    {
+      code: "const reader = body.getReader(); while (Date.now() < deadline) { if ((await reader.read()).done) break; }",
+      filename: inTest,
+      errors: [{ messageId: "hangs" }],
+    },
+    {
+      code: "let seen = 0; while (seen === 0) { seen = await count(); if (performance.now() - from > 5000) throw late; }",
+      filename: inTest,
+      errors: [{ messageId: "hangs" }, { messageId: "retry" }],
+    },
+    {
+      code: 'it("a", async () => { const saving = send(); await Promise.race([saving, delay(300)]); release(); await saving; });',
+      filename: inTest,
+      errors: [{ messageId: "sleeps" }],
+    },
+    {
+      code: 'it("a", async () => { const saving = page.click(); await page.evaluate(() => new Promise((done) => setTimeout(done, 500))); release(); await saving; });',
+      filename: inTest,
+      errors: [{ messageId: "sleeps" }],
+    },
+    {
+      code: "for (let i = 0; i < 10; i++) { if ((await fetch(url)).ok) break; await delay(50); }",
+      filename: inTest,
+      errors: [{ messageId: "hangs" }],
+    },
+    {
+      code: "while (Date.now() < deadline) { if (await Promise.any([read(), delay(100).then(fail)])) break; await delay(50); }",
+      filename: inTest,
+      errors: [{ messageId: "hangs" }],
+    },
+    {
+      code: "while (Date.now() < deadline) { if (await status.read()) break; await delay(50); }",
+      filename: inTest,
+      errors: [{ messageId: "hangs" }],
+    },
+    {
+      code: 'it("a", async () => { for (const id of ids) { const pending = run(id); await delay(50); release(); await pending; } });',
+      filename: inTest,
+      errors: [{ messageId: "sleeps" }],
+    },
     {
       code: "const deadline = Date.now() + 5000; while (Date.now() < deadline) { if ((await fetch(url)).ok) return; await delay(100); }",
       filename: inTest,

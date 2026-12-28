@@ -68,6 +68,7 @@ describe("the Restore that Settings shows", () => {
       page,
       createElement(DatabaseContext, { value: database }, createElement(Probe)),
     );
+    onTestFinished(close);
     const flow = () => {
       assert.ok(latest !== null);
 
@@ -99,7 +100,6 @@ describe("the Restore that Settings shows", () => {
     await first.close();
 
     const second = await settings();
-    onTestFinished(() => second.close());
 
     assert.equal(second.flow().acting, "choose");
     assert.deepEqual(second.flow().progress, { kind: "sending", sent: 0, parts: 1 });

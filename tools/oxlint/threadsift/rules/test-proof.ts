@@ -7,6 +7,7 @@ import type { Claim, Known } from "../shared/test-claims.ts";
 import {
   comparesSeals,
   comparesSealsIn,
+  isAssertionCall,
   leavesEarly,
   skippedOption,
 } from "../shared/test-evidence.ts";
@@ -289,6 +290,25 @@ function limitsOf({ node, matcher, negated, subject, expected }: Claim): Limits 
     : { most: [limit], least: [] };
 }
 
+function failsOn(context: Context, node: Node, { value }: Known): boolean {
+  return ancestorsOf(node).some((each) => {
+    if (each.type !== "CallExpression" || methodOf(each) !== "toBeGreaterThan") return false;
+
+    const [bound] = each.arguments;
+    const least =
+      bound === undefined || bound.type === "SpreadElement"
+        ? undefined
+        : constantOf(context, bound);
+
+    return (
+      typeof value === "number" &&
+      typeof least === "number" &&
+      least >= value &&
+      !context.sourceCode.getText(each.callee).includes(".not.")
+    );
+  });
+}
+
 function acceptsZero(context: Context, { bound, isOpen }: Limit): boolean {
   const limit = constantOf(context, bound);
 
@@ -469,6 +489,7 @@ export const testProofRule = defineRule({
   },
   createOnce(context) {
     const claims: Array<Claim> = [];
+    const asserted: Array<ESTree.CallExpression> = [];
 
     function checkLimits(claim: Claim): void {
       const around = functionAround(claim.node);
@@ -520,7 +541,7 @@ export const testProofRule = defineRule({
     function checkFallback(node: ESTree.LogicalExpression): void {
       const held = emptyOf(node.right);
 
-      if (held === null || node.operator === "&&") return;
+      if (held === null || node.operator === "&&" || failsOn(context, node, held)) return;
 
       const { parent } = node;
 
@@ -541,6 +562,7 @@ export const testProofRule = defineRule({
     return {
       before() {
         claims.length = 0;
+        asserted.length = 0;
       },
       "Program:exit"() {
         for (const claim of claims) checkLimits(claim);
@@ -550,6 +572,8 @@ export const testProofRule = defineRule({
         const receiver = receiverOf(node);
 
         checkSeveral(node);
+
+        if (isAssertionCall(context, node)) asserted.push(node);
 
         if (comparesSeals(context, node)) context.report({ node, messageId: "resealed" });
 
@@ -616,7 +640,7 @@ export const testProofRule = defineRule({
         }
       },
       ReturnStatement(node) {
-        if (leavesEarly(context, node)) context.report({ node, messageId: "skipped" });
+        if (leavesEarly(node, asserted)) context.report({ node, messageId: "skipped" });
       },
       CatchClause(node) {
         if (node.param === null && marksOnly(context, node)) {

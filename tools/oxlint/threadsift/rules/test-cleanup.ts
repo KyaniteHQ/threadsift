@@ -2,7 +2,7 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { nodeReaches } from "../shared/called-source.ts";
-import { lateReleases } from "../shared/test-releases.ts";
+import { lateReleases, unheldOpens } from "../shared/test-releases.ts";
 import {
   ancestorsOf,
   calledName,
@@ -60,6 +60,8 @@ export const testCleanupRule = defineRule({
         "Nobody waits for this close, so the next step or test file starts while it still runs, and its failure is lost. Await or return it. For a node:http server, await a promise that its close callback resolves.",
       firstFailure:
         "The first failure ends this cleanup while the other removals still run. Use Promise.allSettled and throw what was rejected afterwards.",
+      unheld:
+        "A step after this can fail, and then nobody holds what was just opened, so it stays for the rest of the run. Put it on an AsyncDisposableStack and move the stack when every step has succeeded, or register its cleanup at once.",
       atEnd:
         "A step before this can fail, and then this cleanup never runs, so the handle, server or folder stays for the rest of the run and a test can hang on it. Declare it with using or await using, register the cleanup with onTestFinished right after it is opened, or move it into a finally block.",
     },
@@ -69,8 +71,14 @@ export const testCleanupRule = defineRule({
     const unlistens: Array<ESTree.CallExpression> = [];
 
     function checkEnd(node: ESTree.BlockStatement): void {
+      for (const open of unheldOpens(context, node.body)) {
+        context.report({ node: open, messageId: "unheld" });
+      }
+
       const { parent } = node;
-      const isBody = isFunction(parent) || (parent.type === "TryStatement" && !parent.finalizer);
+      const isBody =
+        isFunction(parent) ||
+        (parent.type === "TryStatement" && parent.block.range[0] === node.range[0]);
 
       if (!isBody) return;
 

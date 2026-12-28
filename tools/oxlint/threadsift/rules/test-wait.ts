@@ -3,7 +3,12 @@ import type { Context, ESTree } from "@oxlint/plugins";
 
 import { nodeReaches } from "../shared/called-source.ts";
 import { STATE_TABLE } from "../shared/marker-tables.ts";
-import { hungPollReads, hungRecursionReads, isOrderingSleep } from "../shared/test-pauses.ts";
+import {
+  hungPollReads,
+  hungRecursionReads,
+  hungStreamReads,
+  isOrderingSleep,
+} from "../shared/test-pauses.ts";
 import {
   ancestorsOf,
   calledName,
@@ -453,7 +458,9 @@ export const testWaitRule = defineRule({
 
         const hung = new Set(
           loops.flatMap((loop) =>
-            loop.type === "ForOfStatement" ? [] : hungPollReads(context, loop, awaits),
+            loop.type === "ForOfStatement"
+              ? hungStreamReads(context, loop)
+              : hungPollReads(context, loop, awaits),
           ),
         );
 

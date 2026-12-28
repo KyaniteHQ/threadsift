@@ -195,12 +195,19 @@ refuses("lazy-entry", lazyEntryRule, {
 
 refuses("stop-is-final", stopIsFinalRule, {
   valid: [
+    "export function watching() { const stopping = new AbortController(); let watcher; return { subscribe() { if (stopping.signal.aborted) throw new Error(); watcher ??= watch(); }, close() { stopping.abort(); watcher = undefined; } }; }",
+    "class Poller { #stop = new AbortController(); #timer = null; ask() { this.#stop.signal.throwIfAborted(); this.#timer ??= make(); } shutdown() { this.#stop.abort(); this.#timer = null; } }",
+    "class Pool { get() { if (this.stopped) throw new Error(); return (this.pool ??= make()); } stop() { this.pool = null; this.stopped = true; } }",
+    "class Pool { get() { if (!this.stopped) { this.pool ??= make(); } return this.pool; } stop() { this.pool = null; this.stopped = true; } }",
     "class Poller { private stopped = false; private timer: Timer | null = null; ask() { if (this.stopped) return; this.timer ??= make(); } stop() { this.stopped = true; this.timer = null; } }",
     "class Poller { private timer: Timer | null = null; start() { if (this.timer !== null) return; this.timer = make(); } stop() { this.timer = null; } }",
     "class Poller { private state: State = idle; ask() { if (this.state.kind === 'idle') this.state = make(); } stop() { this.state = stopped; } }",
     "class Draft { private text: string | null = null; save(value: string) { this.text = value; } close() { this.text = null; } }",
   ],
   invalid: [
+    "export function watching() { const stopping = new AbortController(); let watcher; return { subscribe() { watcher ??= watch(stopping.signal); }, close() { stopping.abort(); watcher = undefined; } }; }",
+    "class Pool { get() { this.pool ??= make(); if (this.stopped) throw new Error(); return this.pool; } stop() { this.pool = null; this.stopped = true; } }",
+    "class Pool { get() { if (this.stopped) this.note(); return (this.pool ??= make()); } stop() { this.pool = null; this.stopped = true; } }",
     "class Poller { #timer: Timer | null = null; read() { if (!this.#timer) this.#timer = make(); return this.#timer; } dispose() { this.#timer?.end(); this.#timer = null; } }",
     "function watching() { let watcher: Watcher | undefined; return { watch() { watcher ??= new Watcher(); }, close() { watcher?.close(); watcher = undefined; } }; }",
     "let pool: Pool | null = null; export function poolOf() { return (pool ??= new Pool()); } export async function closePool() { await pool?.drain(); pool = null; }",
@@ -210,11 +217,22 @@ refuses("stop-is-final", stopIsFinalRule, {
 
 refuses("finish-reason", finishReasonRule, {
   valid: [
+    "const Answer = z.object({ response: z.string(), finish_reason: z.string() }); async function ask(ai) { const { response, finish_reason } = Answer.parse(await ai.run(MODEL, { messages })); if (finish_reason === 'length') return cut; return response; }",
+    "async function ask(url) { const { choices } = Completion.parse(await (await request(url)).json()); if (choices[0]?.finish_reason !== 'stop') return cut; return choices[0]?.message.content; }",
+    "const first = choices[0]; statement.run(1, { name }); queue.run(task, { signal });",
+    "async function ask() { const first = await generateText({ model }); refuse(first.finishReason); const second = await generateText({ model }); refuse(second.finishReason); return second.text; }",
+    "async function ask() { const result = streamText({ model }); if ((await result.finishReason) !== 'stop') throw new Error(); return result.text; }",
     'const { text, finishReason } = await generateText({ model }); if (finishReason !== "stop") throw new Error("cut");',
     "export const wrap = { wrapGenerate: ({ doGenerate }) => doGenerate() };",
-    "async function ask() { const answer = await generateText({ model }); return refused(answer) ?? answer.text; } function refused(answer) { return answer.finishReason === 'stop' ? null : 'cut'; }",
+    "async function ask() { const answer = await generateText({ model }); return refused(answer) ?? answer.text; }\nfunction refused(answer) { return answer.finishReason === 'stop' ? null : 'cut'; }",
   ],
   invalid: [
+    "const Answer = z.object({ response: z.string(), finish_reason: z.string() }); async function ask(ai) { const raw = await ai.run(MODEL, { messages: [prompt], stream: false }); return Answer.parse(raw).response; }",
+    "async function ask(env) { const answer = await env.AI.run(MODEL, { prompt }); return answer.response; }",
+    "async function ask(url) { const { choices } = Completion.parse(await (await request(url)).json()); return choices[0]?.message.content ?? ''; }",
+    "async function ask(url) { const answer = await (await request(url)).json(); return answer.choices[0].delta.content; }",
+    'async function ask() { const a = await generateText({ model }); if (a.finishReason !== "stop") throw new Error(); const b = await generateText({ model }); return b.text; }',
+    'async function ask() { const { text, finishReason } = await generateText({ model }); if (finishReason !== "stop") throw new Error(); const more = (await generateText({ model })).text; return text + more; }',
     "async function ask() { const { text } = await generateText({ model }); return text; }",
     'import { generateObject as shaped } from "ai"; async function ask() { const { object } = await shaped({ model }); return object; }',
     "async function ask(model, options) { const answer = await model.doStream(options); return answer.stream; }",

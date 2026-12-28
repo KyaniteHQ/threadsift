@@ -4,6 +4,8 @@ import {
   ancestorsOf,
   calledName,
   functionAround,
+  isFunction,
+  isWithin,
   methodOf,
   nameOf,
   propertyOf,
@@ -25,9 +27,39 @@ const DECLARES = /^(?:it|test|describe|suite)$/u;
 
 const MAX_ORIGINS = 3;
 
+const OPENS = /^(?:open|unseal|decrypt|reveal)/u;
+
+const OPENS_INSIDE = /\.(?:open|unseal|decrypt|reveal)\w*\(/u;
+
+function isOpened(node: Node): boolean {
+  const bare = unwrapped(node);
+
+  if (bare.type === "MemberExpression") return isOpened(bare.object);
+
+  return bare.type === "CallExpression" && OPENS.test(calledName(bare) ?? "");
+}
+
+function helperOrigin(context: Context, call: ESTree.CallExpression): string {
+  const definition = variableOf(context, call.callee)?.defs[0];
+  const helper =
+    definition?.type === "FunctionName" || definition?.node.type === "VariableDeclarator"
+      ? definition.node
+      : null;
+  const text = helper === null ? "" : context.sourceCode.getText(helper);
+
+  return OPENS_INSIDE.test(text) ? "" : text;
+}
+
 function originOf(context: Context, node: Node, depth = 0): string {
   const bare = unwrapped(node);
+
+  if (isOpened(bare)) return "";
+
   const own = context.sourceCode.getText(bare);
+
+  if (depth < MAX_ORIGINS && bare.type === "CallExpression") {
+    return `${own} ${helperOrigin(context, bare)}`;
+  }
 
   if (depth >= MAX_ORIGINS || bare.type !== "Identifier") return own;
 
@@ -114,7 +146,35 @@ function isTestBody(node: Node): boolean {
   );
 }
 
-export function leavesEarly(context: Context, node: ESTree.ReturnStatement): boolean {
+function sidesOf(node: Node): ReadonlyArray<Node> {
+  if (node.type === "IfStatement" || node.type === "ConditionalExpression") {
+    return node.alternate === null ? [node.consequent] : [node.consequent, node.alternate];
+  }
+
+  return node.type === "LogicalExpression" ? [node.right] : [];
+}
+
+function isOwnWay(node: Node): boolean {
+  if (isFunction(node) || node.type === "SwitchCase" || node.type === "CatchClause") return true;
+
+  return node.parent !== null && sidesOf(node.parent).includes(node);
+}
+
+function isOnEveryWay(step: Node, exit: Node, body: Node): boolean {
+  const way = [step, ...ancestorsOf(step)];
+  const end = way.indexOf(body);
+
+  return end !== -1 && way.slice(0, end).every((each) => !isOwnWay(each) || isWithin(exit, each));
+}
+
+export function isAssertionCall(context: Context, node: ESTree.CallExpression): boolean {
+  return /\b(?:assert|expect)\b/u.test(context.sourceCode.getText(node.callee));
+}
+
+export function leavesEarly(
+  node: ESTree.ReturnStatement,
+  asserted: ReadonlyArray<ESTree.CallExpression>,
+): boolean {
   if (node.argument !== null) return false;
 
   const around = functionAround(node);
@@ -122,9 +182,7 @@ export function leavesEarly(context: Context, node: ESTree.ReturnStatement): boo
   return (
     around !== null &&
     isTestBody(around) &&
-    !/\b(?:assert|expect)\b/u.test(
-      context.sourceCode.getText(around).slice(0, node.range[0] - around.range[0]),
-    )
+    !asserted.some((each) => each.range[1] <= node.range[0] && isOnEveryWay(each, node, around))
   );
 }
 

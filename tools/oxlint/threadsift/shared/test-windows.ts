@@ -4,7 +4,7 @@ import {
   ancestorsOf,
   calledName,
   methodOf,
-  outerFunction,
+  isFunction,
   receiverOf,
   unwrapped,
   valuesOf,
@@ -17,7 +17,13 @@ const NOW = /\b(?:Date|performance)\.now\(\)|\bnew Date\(\)/u;
 const STARTS_NOW = /^(?:\(\s*)?(?:Date\.now\(\)|new Date\(\))/u;
 
 const SETS_CLOCK =
-  /useFakeTimers|setSystemTime|advanceTimers|atClock|SteppedClock|\bDate\.now\s*=|spyOn\(Date,|\bclock\.(?:install|setFixedTime|setSystemTime)\b/u;
+  /useFakeTimers|setSystemTime|advanceTimers|atClock|SteppedClock|\bDate\.now\s*=|spyOn\(Date,|\bclock\.(?:install|setFixedTime|setSystemTime)\b/gu;
+
+const RESTORES_CLOCK = /useRealTimers|\bclock\.uninstall\b/gu;
+
+const HOOKS = new Set(["beforeAll", "beforeEach", "before"]);
+
+const DECLARES = /^(?:it|test|describe|suite)$/u;
 
 const ASSERTS = /^(?:assert|expect)$/u;
 
@@ -104,6 +110,10 @@ function differenceOf(context: Context, node: Node): ESTree.BinaryExpression | n
   return null;
 }
 
+function isZero(node: Node): boolean {
+  return node.type === "Literal" && node.value === 0;
+}
+
 function isWindow(context: Context, { low, high }: Order): boolean {
   const reads = (node: Node): boolean => readsNow(context, node);
   const readsHere = (node: Node): boolean => NOW.test(context.sourceCode.getText(node));
@@ -119,9 +129,16 @@ function isWindow(context: Context, { low, high }: Order): boolean {
     readsHere(moved.left) &&
     !reads(moved.right);
   const spent = below !== null && !reads(below.left) && reads(below.right) && !reads(high);
+  const elapsed =
+    moved.type === "BinaryExpression" &&
+    moved.operator === "-" &&
+    moved.left.type === "Identifier" &&
+    NOW.test(context.sourceCode.getText(held(context, moved.left))) &&
+    !reads(moved.right) &&
+    !isZero(high);
   const remaining = above !== null && !reads(above.left) && readsHere(above.right);
 
-  return sinceLater || spent || remaining;
+  return sinceLater || elapsed || spent || remaining;
 }
 
 function isRoundedElapsed(context: Context, node: Node): boolean {
@@ -149,10 +166,64 @@ function isAsserted(node: Node): boolean {
   return isAssertion(node) || ancestorsOf(node).some((each) => isAssertion(each));
 }
 
-function setsClock(context: Context, node: Node): boolean {
-  const around = outerFunction(node) ?? node;
+function rootName(node: Node): string | null {
+  if (node.type === "Identifier") return node.name;
 
-  return SETS_CLOCK.test(context.sourceCode.getText(around));
+  if (node.type === "MemberExpression") return rootName(node.object);
+
+  return node.type === "CallExpression" ? rootName(node.callee) : null;
+}
+
+function isGroupBody(node: Node): boolean {
+  const call = node.parent;
+
+  return (
+    call?.type === "CallExpression" && /^(?:describe|suite)$/u.test(rootName(call.callee) ?? "")
+  );
+}
+
+function scopeOf(node: Node): Node {
+  const own = ancestorsOf(node).findLast((each) => isFunction(each) && !isGroupBody(each));
+
+  return own ?? node;
+}
+
+function lastOf(text: string, pattern: RegExp): number {
+  return [...text.matchAll(pattern)].at(-1)?.index ?? -1;
+}
+
+function isSharedSetup(context: Context, statement: Node): boolean {
+  const call = statement.type === "ExpressionStatement" ? statement.expression : null;
+  const isOwnTest =
+    statement.type === "FunctionDeclaration" ||
+    (call?.type === "CallExpression" &&
+      !HOOKS.has(calledName(call) ?? "") &&
+      DECLARES.test(rootName(call.callee) ?? ""));
+
+  return !isOwnTest && lastOf(context.sourceCode.getText(statement), SETS_CLOCK) !== -1;
+}
+
+function hasSharedSetup(context: Context, scope: Node): boolean {
+  return ancestorsOf(scope).some((each) => {
+    if (each.type !== "Program" && !(isFunction(each) && isGroupBody(each))) return false;
+
+    const body = each.type === "Program" ? each : each.body;
+
+    return (
+      (body?.type === "Program" || body?.type === "BlockStatement") &&
+      body.body.some((statement) => isSharedSetup(context, statement))
+    );
+  });
+}
+
+function setsClock(context: Context, node: Node): boolean {
+  const scope = scopeOf(node);
+  const before = context.sourceCode.getText(scope).slice(0, node.range[1] - scope.range[0]);
+  const set = lastOf(before, SETS_CLOCK);
+
+  if (lastOf(before, RESTORES_CLOCK) > set) return false;
+
+  return set !== -1 || hasSharedSetup(context, scope);
 }
 
 function expectedOf(node: ESTree.CallExpression): Node | null {

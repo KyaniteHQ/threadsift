@@ -13,6 +13,7 @@ import {
   namedBy,
   readsOf,
   receiverOf,
+  throughWrappers,
   unwrapped,
   variableOf,
 } from "./test-syntax.ts";
@@ -24,9 +25,14 @@ const SLEEP_NAMES = /^(?:delay|sleep|pause|wait|setTimeout|waitForTimeout)$/u;
 const STEP_NAMES =
   /^(?:setImmediate|step|advanceTimers\w*|runAllTimers\w*|runOnlyPendingTimers\w*)$/u;
 
-const BOUNDED = /Promise\.(?:race|any)\(|AbortSignal|\bsignal\b/u;
+const BOUNDED = /Promise\.race\(|AbortSignal|\bsignal\b/u;
 
 const DRAINS = /\.(?:read|next)\(\)/u;
+
+const EXITS = /\b(?:break|return)\b/u;
+
+const DEADLINE =
+  /\b(?:Date|performance)\.now\(\)(?:\s*-\s*[\w.]+)?\s*[<>]|[<>]=?\s*(?:Date|performance)\.now\(\)/u;
 
 const CLOCK = /\b(?:Date|performance)\.now\(\)/u;
 
@@ -73,12 +79,12 @@ function resolvesOnTimer(context: Context, node: Node): boolean {
   );
 }
 
-function sleepsOnly(context: Context, helper: Node): boolean {
+function sleepsOnly(context: Context, helper: Node, seen: Set<Node>): boolean {
   if (!isFunction(helper) || helper.body === null) return false;
 
   const { body } = helper;
 
-  if (body.type !== "BlockStatement") return isSleep(context, body);
+  if (body.type !== "BlockStatement") return isSleep(context, body, seen);
 
   return (
     body.body.length > 0 &&
@@ -90,7 +96,7 @@ function sleepsOnly(context: Context, helper: Node): boolean {
             ? statement.argument
             : null;
 
-      return inner !== null && isSleep(context, inner);
+      return inner !== null && isSleep(context, inner, seen);
     })
   );
 }
@@ -103,7 +109,22 @@ function localHelper(context: Context, callee: Node): Node | null {
   return definition?.node.type === "VariableDeclarator" ? definition.node.init : null;
 }
 
-export function isSleep(context: Context, wrapped: Node): boolean {
+function isGivenUp(context: Context, call: ESTree.CallExpression, seen: Set<Node>): boolean {
+  const { callee, parent } = call;
+  const [list] = call.arguments;
+
+  return (
+    context.sourceCode.getText(callee) === "Promise.race" &&
+    throughWrappers(call).parent?.type === "ExpressionStatement" &&
+    parent !== null &&
+    list?.type === "ArrayExpression" &&
+    list.elements.some(
+      (each) => each !== null && methodOf(each) !== "then" && isSleep(context, each, seen),
+    )
+  );
+}
+
+export function isSleep(context: Context, wrapped: Node, seen = new Set<Node>()): boolean {
   const node = unwrapped(wrapped);
 
   if (node.type !== "CallExpression") return resolvesOnTimer(context, node);
@@ -111,10 +132,18 @@ export function isSleep(context: Context, wrapped: Node): boolean {
   if (methodOf(node) === "then") {
     const receiver = receiverOf(node);
 
-    return receiver !== null && isSleep(context, receiver);
+    return receiver !== null && isSleep(context, receiver, seen);
   }
 
   if (methodOf(node) === "waitForTimeout" || isTimer(context, node.callee)) return true;
+
+  if (methodOf(node) === "evaluate") {
+    const [inPage] = node.arguments;
+
+    return inPage !== undefined && isFunction(inPage) && sleepsOnly(context, inPage, seen);
+  }
+
+  if (isGivenUp(context, node, seen)) return true;
 
   if (node.callee.type !== "Identifier") return false;
 
@@ -132,7 +161,15 @@ export function isSleep(context: Context, wrapped: Node): boolean {
 
   const helper = localHelper(context, node.callee);
 
-  return helper !== null && sleepsOnly(context, helper);
+  if (helper === null || seen.has(helper)) return false;
+
+  seen.add(helper);
+
+  const isOnly = sleepsOnly(context, helper, seen);
+
+  seen.delete(helper);
+
+  return isOnly;
 }
 
 function isStep(context: Context, awaited: ESTree.AwaitExpression): boolean {
@@ -151,9 +188,17 @@ function canHang(context: Context, awaited: ESTree.AwaitExpression): boolean {
   return (
     !isSleep(context, argument) &&
     !isStep(context, awaited) &&
-    !DRAINS.test(context.sourceCode.getText(argument)) &&
     !nodeReaches(context, argument, BOUNDED)
   );
+}
+
+function drains(
+  context: Context,
+  awaited: ESTree.AwaitExpression,
+  isPaused: boolean,
+  isClocked: boolean,
+): boolean {
+  return !isPaused && !isClocked && DRAINS.test(context.sourceCode.getText(awaited.argument));
 }
 
 export function hungPollReads(
@@ -167,6 +212,13 @@ export function hungPollReads(
   const { sourceCode } = context;
   const test = loop.test ?? null;
   const isEndless = test === null || (test.type === "Literal" && test.value === true);
+  const isPaused = inside.some((each) => isSleep(context, each.argument));
+  const isClocked =
+    (test !== null && CLOCK.test(sourceCode.getText(test))) ||
+    CLOCK.test(sourceCode.getText(loop.body));
+  const reads = inside.filter(
+    (each) => canHang(context, each) && !drains(context, each, isPaused, isClocked),
+  );
 
   const isCounted =
     loop.type === "ForStatement" &&
@@ -174,13 +226,25 @@ export function hungPollReads(
     /(?:\+\+|--|[+-]=\s*1)$/u.test(sourceCode.getText(loop.update));
 
   const isPoll =
-    (!isCounted && inside.some((each) => isSleep(context, each.argument))) ||
+    (isPaused && (!isCounted || EXITS.test(sourceCode.getText(loop.body)))) ||
     (test !== null &&
-      (CLOCK.test(sourceCode.getText(test)) ||
-        inside.some((each) => isWithin(each, test) && canHang(context, each)))) ||
-    (isEndless && CLOCK.test(sourceCode.getText(loop.body)));
+      (CLOCK.test(sourceCode.getText(test)) || reads.some((each) => isWithin(each, test)))) ||
+    DEADLINE.test(sourceCode.getText(loop.body)) ||
+    (isEndless && isClocked);
 
-  return isPoll ? inside.filter((each) => canHang(context, each)) : [];
+  return isPoll ? reads : [];
+}
+
+export function hungStreamReads(
+  context: Context,
+  loop: ESTree.ForOfStatement,
+): ReadonlyArray<Node> {
+  const isHung =
+    loop.await &&
+    DEADLINE.test(context.sourceCode.getText(loop.body)) &&
+    !nodeReaches(context, loop.right, BOUNDED);
+
+  return isHung ? [loop.right] : [];
 }
 
 export function hungRecursionReads(
@@ -200,20 +264,22 @@ export function hungRecursionReads(
   return inside.filter((each) => unwrapped(each) !== call && canHang(context, each));
 }
 
-function isPolled(context: Context, node: Node): boolean {
+function isRecursive(context: Context, around: Node): boolean {
+  const name = namedBy(around);
+
+  return name !== null && readsOf(context, name).some((read) => isWithin(read, around));
+}
+
+function isPolled(context: Context, node: Node, started: Node): boolean {
   const around = functionAround(node);
-
-  const isLooped = ancestorsOf(node).some(
-    (each) => LOOPS.has(each.type) && (around === null || isWithin(each, around)),
+  const isRepeated = ancestorsOf(node).some(
+    (each) =>
+      LOOPS.has(each.type) &&
+      (around === null || isWithin(each, around)) &&
+      !isWithin(started, each),
   );
 
-  const name = around === null ? null : namedBy(around);
-
-  return (
-    isLooped ||
-    (name !== null &&
-      readsOf(context, name).some((read) => around !== null && isWithin(read, around)))
-  );
+  return isRepeated || (around !== null && isRecursive(context, around));
 }
 
 function isWaitedFor(identifier: Node): boolean {
@@ -245,7 +311,7 @@ export function isOrderingSleep(
   awaited: ESTree.AwaitExpression,
   declarators: ReadonlyArray<ESTree.VariableDeclarator>,
 ): boolean {
-  if (!isSleep(context, awaited.argument) || isPolled(context, awaited)) return false;
+  if (!isSleep(context, awaited.argument)) return false;
 
   const around = functionAround(awaited);
 
@@ -258,6 +324,7 @@ export function isOrderingSleep(
       declarator.range[1] <= awaited.range[0] &&
       functionAround(declarator) === around &&
       !isSleep(context, init) &&
+      !isPolled(context, awaited, declarator) &&
       readsOf(context, id).some((read) => read.range[0] >= awaited.range[1] && isWaitedFor(read))
     );
   });
