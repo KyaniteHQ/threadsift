@@ -7,7 +7,7 @@ import { useFlow } from "../base/use-flow.ts";
 import { fetchSession } from "../data/access-api.ts";
 import { useSessionDatabase } from "../data/database-context.ts";
 import type { Publish } from "../data/database-context.ts";
-import { libraryEnteredSince } from "../data/entered-library.ts";
+import { followLibrary, libraryEnteredSince } from "../data/entered-library.ts";
 import type { Observation } from "../data/entered-library.ts";
 import { resumeActivation, settleActivation, stopActivation } from "../data/held-activation.ts";
 import {
@@ -216,9 +216,8 @@ function useTabNotesFollowLibrary() {
 
     reconcileDrafts();
 
-    for (const kind of ["storage", "pageshow"] as const) {
-      addEventListener(kind, forgetTabNotesOfOtherLibraries, { signal: leaving.signal });
-    }
+    followLibrary(forgetTabNotesOfOtherLibraries, leaving.signal);
+    addEventListener("pageshow", forgetTabNotesOfOtherLibraries, { signal: leaving.signal });
 
     return () => {
       leaving.abort();

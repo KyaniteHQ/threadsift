@@ -7,7 +7,7 @@ import {
 } from "../../../src/core/contract/reading-progress.ts";
 import type { ReadingProgress } from "../../../src/core/contract/reading-progress.ts";
 import { WholeCount } from "../../../src/core/contract/whole-count.ts";
-import { readStorage, tab } from "../base/storage-change.ts";
+import { storedText, tab } from "../base/storage-change.ts";
 import { storeInLibrary } from "../data/entered-library.ts";
 import { READING_PLACES } from "../data/library-entries.ts";
 import { atEnd, scrolledFraction } from "./reading-progress.ts";
@@ -64,12 +64,22 @@ export interface PlaceOwner {
   readonly itemId: number;
 }
 
-function readPlaces(database: string): ReadonlyArray<Place> {
-  return readStorage(() => {
-    const stored = PlacesSchema.parse(JSON.parse(sessionStorage.getItem(READING_PLACES) ?? "null"));
+function placesIn(text: string, database: string): ReadonlyArray<Place> {
+  try {
+    const stored = PlacesSchema.parse(JSON.parse(text));
 
     return stored.database === null || stored.database === database ? stored.places : [];
-  }, []);
+  } catch {
+    return [];
+  }
+}
+
+function readPlaces(database: string): ReadonlyArray<Place> | null {
+  const text = storedText(tab, READING_PLACES);
+
+  if (text === undefined) return null;
+
+  return text === null ? [] : placesIn(text, database);
 }
 
 function writePlaces(database: string, places: ReadonlyArray<Place>): void {
@@ -77,11 +87,14 @@ function writePlaces(database: string, places: ReadonlyArray<Place>): void {
 }
 
 export function placeOf({ database, itemId }: PlaceOwner): Anchor | null {
-  return readPlaces(database).find(([id]) => id === itemId)?.[1] ?? null;
+  return readPlaces(database)?.find(([id]) => id === itemId)?.[1] ?? null;
 }
 
 export function keepPlace({ database, itemId }: PlaceOwner, anchor: Readonly<Anchor> | null) {
-  const others = readPlaces(database).filter(([id]) => id !== itemId);
+  const others = readPlaces(database)?.filter(([id]) => id !== itemId);
+
+  if (others === undefined) return;
+
   const kept = anchor === null ? others : [...others, [itemId, anchor] as const];
 
   writePlaces(database, kept.slice(-PLACES_MAX));

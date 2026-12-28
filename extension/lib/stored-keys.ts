@@ -9,3 +9,4 @@ export const StoredSchema = z.object({
 export type Stored = z.infer<typeof StoredSchema>;
 
 export const FILL_KEY = "fill" satisfies keyof Stored;
+export const CONNECTION_KEYS = ["instance", "token"] as const satisfies ReadonlyArray<keyof Stored>;

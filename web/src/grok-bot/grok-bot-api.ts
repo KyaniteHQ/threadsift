@@ -13,9 +13,9 @@ import type {
 import { callOk, del, parsedBody, parsedFrom, post, resultFrom } from "../base/calls.ts";
 import { isRestoring, callUnlessRestoring } from "../base/unavailable.ts";
 import {
-  AI_VERIFY_DEADLINE_MS,
-  DATABASE_WRITE_DEADLINE_MS,
-  HOP_WRITE_DEADLINE_MS,
+  AI_VERIFY_DEADLINE,
+  DATABASE_WRITE_DEADLINE,
+  HOP_WRITE_DEADLINE,
 } from "../base/write-deadlines.ts";
 import { savedSetting } from "../data/setting-save.ts";
 
@@ -34,7 +34,7 @@ export function saveGrokBot(input: Readonly<GrokBotInput>) {
 }
 
 export async function removeGrokBot() {
-  const response = await callOk(del(DATABASE_WRITE_DEADLINE_MS), ENDPOINT, { tolerates: [409] });
+  const response = await callOk(del(DATABASE_WRITE_DEADLINE), ENDPOINT, { tolerates: [409] });
 
   if (response.status === 409) {
     await parsedBody(response, GrokBotInUseSchema);
@@ -46,7 +46,7 @@ export async function removeGrokBot() {
 }
 
 export function testGrokBot() {
-  return resultFrom(post(HOP_WRITE_DEADLINE_MS), `${ENDPOINT}/test`, GrokBotTestSchema);
+  return resultFrom(post(HOP_WRITE_DEADLINE), `${ENDPOINT}/test`, GrokBotTestSchema);
 }
 
 type TaskTest =
@@ -54,7 +54,7 @@ type TaskTest =
   | { readonly kind: "restoring" };
 
 export async function testGrokBotTask(): Promise<TaskTest> {
-  const response = await callUnlessRestoring(post(AI_VERIFY_DEADLINE_MS), `${ENDPOINT}/task-test`);
+  const response = await callUnlessRestoring(post(AI_VERIFY_DEADLINE), `${ENDPOINT}/task-test`);
 
   if (isRestoring(response)) return { kind: "restoring" };
 

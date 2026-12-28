@@ -5,7 +5,7 @@ import { beforeEach, describe, it, vi } from "vitest";
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
 import { askOpeningReads } from "../web/src/app/opening-reads.ts";
 import { useSessionView } from "../web/src/app/use-session-view.ts";
-import { call, post, setUnauthorizedListener } from "../web/src/base/calls.ts";
+import { WriteDeadline, call, post, setUnauthorizedListener } from "../web/src/base/calls.ts";
 import { dropEarly } from "../web/src/base/early-reads.ts";
 import { NO_FILTERS, listQueryOf } from "../web/src/base/filters.ts";
 import { readLook } from "../web/src/look/look-api.ts";
@@ -146,7 +146,7 @@ describe("the reads that the page asks for before the session answer", () => {
     const { asked } = standIn(answers);
 
     open();
-    await call(post(1000), "/api/login");
+    await call(post(new WriteDeadline(0)), "/api/login");
     await call("GET", LIST);
 
     assert.equal(timesAsked(asked, LIST), 2);

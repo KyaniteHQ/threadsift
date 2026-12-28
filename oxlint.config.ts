@@ -197,6 +197,40 @@ export default defineConfig({
       rules: { "threadsift/no-hover-title": ["error", { allowedOn: ["img"] }] },
     },
     {
+      files: ["web/src/**"],
+      rules: {
+        "threadsift/busy-button": "error",
+        "threadsift/checked-ready": "error",
+        "threadsift/cleared-result": "error",
+        "threadsift/followed-storage": "error",
+        "threadsift/frozen-outside-value": "error",
+        "threadsift/gone-subject": "error",
+        "threadsift/hidden-error": "error",
+        "threadsift/kept-answer": "error",
+        "threadsift/late-answer": "error",
+        "threadsift/late-navigation": "error",
+        "threadsift/named-field": "error",
+        "threadsift/pure-updater": "error",
+        "threadsift/settled-question": "error",
+        "threadsift/single-flight": "error",
+        "threadsift/ticketed-state": "error",
+        "threadsift/told-storage": "error",
+        "threadsift/whole-answer": "error",
+        "threadsift/write-then-await": "error",
+      },
+    },
+    {
+      files: ["web/src/**", "extension/entrypoints/**", "extension/lib/**"],
+      rules: {
+        "threadsift/fetch-deadline": "error",
+        "threadsift/kept-import": "error",
+      },
+    },
+    {
+      files: ["src/**", "web/src/**", "extension/**"],
+      rules: { "threadsift/one-pass-fill": "error" },
+    },
+    {
       files: ["web/src/paste/PasteCard.tsx", "web/src/reader/Tags.tsx"],
       rules: { "jsx-a11y/prefer-tag-over-role": "off" },
     },
@@ -253,6 +287,22 @@ export default defineConfig({
     {
       files: ["web/src/**", "extension/entrypoints/**", "extension/lib/**"],
       rules: { "threadsift/no-server-value-import": ["error", { forbidden: SERVER_MODULES }] },
+    },
+    {
+      files: ["web/src/**", "extension/entrypoints/**", "extension/lib/**"],
+      rules: { "threadsift/followed-media-query": "error" },
+    },
+    {
+      files: ["extension/entrypoints/**", "extension/lib/**"],
+      rules: {
+        "threadsift/extension-waits": "error",
+        "threadsift/picked-answer-fields": "error",
+        "threadsift/stable-page-parts": "error",
+      },
+    },
+    {
+      files: ["extension/entrypoints/**"],
+      rules: { "threadsift/page-state-answers": "error" },
     },
     {
       files: ["src/core/**", "src/features/**", "src/http/**"],
