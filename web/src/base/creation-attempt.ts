@@ -2,7 +2,7 @@ import type { ZodType } from "zod";
 
 import { call, parsedBody, post } from "./calls.ts";
 import type { JsonBody } from "./calls.ts";
-import { DATABASE_WRITE_DEADLINE_MS } from "./write-deadlines.ts";
+import { DATABASE_WRITE_DEADLINE } from "./write-deadlines.ts";
 
 export type Creation<Made> =
   | { readonly kind: "created"; readonly made: Made }
@@ -20,14 +20,14 @@ export async function attemptCreation<Made>(
   let response: Response;
 
   try {
-    response = await call(post(DATABASE_WRITE_DEADLINE_MS), path, { json });
+    response = await call(post(DATABASE_WRITE_DEADLINE), path, { json });
   } catch {
     return unconfirmed;
   }
 
-  if (response.status >= FIRST_SERVER_FAULT) return unconfirmed;
-
-  if (!response.ok) return { kind: "refused" };
+  if (!response.ok) {
+    return response.status >= FIRST_SERVER_FAULT ? unconfirmed : { kind: "refused" };
+  }
 
   try {
     return { kind: "created", made: await parsedBody(response, schema) };

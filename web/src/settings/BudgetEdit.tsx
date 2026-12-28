@@ -63,7 +63,12 @@ export function BudgetEdit({
             busy={saving}
             tone="outlined"
           />
-          <button type="button" className={QUIET_BUTTON} onClick={cancel}>
+          <button
+            type="button"
+            className={QUIET_BUTTON}
+            aria-disabled={saving ? true : undefined}
+            onClick={cancel}
+          >
             {SETTINGS.cancel}
           </button>
         </div>

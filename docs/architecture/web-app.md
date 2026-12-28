@@ -32,7 +32,7 @@
 
 ## Read and write deadlines
 
-Every write names a deadline, because Chromium keeps an unanswered POST open for minutes. After a write that got no answer, the change may be stored, not stored or, on Cloudflare, where a disconnect can cancel the handler, half done. So the screen claims none of these.
+Every write names a deadline, because Chromium keeps an unanswered POST open for minutes. Build it as a `WriteDeadline` from the time the Instance may take: it adds the margin that lets a late answer arrive. Only the guarded delete passes no margin, because it sends the same request again. After a write that got no answer, the change may be stored, not stored or, on Cloudflare, where a disconnect can cancel the handler, half done. So the screen claims none of these.
 
 ## Addresses and history
 
