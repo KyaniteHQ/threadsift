@@ -1,6 +1,8 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 
 import { DISAGREEMENTS_SHOWN } from "../../../core/contract/topic-overview-contract.ts";
+import { hasAheadDigest } from "../../../core/digest-state/digest-stored.ts";
+import type { DigestRule } from "../../../core/digest-state/digest-stored.ts";
 import { disagreementInTopic } from "../../../core/digest-state/disagreement-sql.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { columnAs } from "../../../core/kernel/sql-expressions.ts";
@@ -18,7 +20,12 @@ interface Page {
   readonly limit: number;
 }
 
-function disagreementRows(db: Database, topicId: TopicRef, { cursor, limit }: Readonly<Page>) {
+function disagreementRows(
+  db: Database,
+  topicId: TopicRef,
+  rule: DigestRule,
+  { cursor, limit }: Readonly<Page>,
+) {
   return db
     .select({
       id: disagreementPins.id,
@@ -37,6 +44,8 @@ function disagreementRows(db: Database, topicId: TopicRef, { cursor, limit }: Re
     .where(
       and(
         disagreementInTopic(topicId),
+        rule === "current" ? sql`not ${hasAheadDigest(firstItem.id)}` : undefined,
+        rule === "current" ? sql`not ${hasAheadDigest(secondItem.id)}` : undefined,
         cursor === null
           ? undefined
           : sql`(${disagreementPins.createdAt}, ${disagreementPins.id}) < (${cursor.at}, ${cursor.id})`,
@@ -56,7 +65,7 @@ function pairOf({ firstId, firstTitle, secondId, secondTitle }: Readonly<Disagre
 }
 
 export async function disagreementPage(db: Database, topicId: number, page: Readonly<Page>) {
-  const rows = await disagreementRows(db, topicId, page);
+  const rows = await disagreementRows(db, topicId, "stored", page);
 
   return rows.map((row) => ({
     id: row.id,
@@ -67,7 +76,7 @@ export async function disagreementPage(db: Database, topicId: number, page: Read
 }
 
 export function shownDisagreementRows(db: Database, topicId: TopicRef) {
-  return disagreementRows(db, topicId, { cursor: null, limit: DISAGREEMENTS_SHOWN });
+  return disagreementRows(db, topicId, "current", { cursor: null, limit: DISAGREEMENTS_SHOWN });
 }
 
 export function shownDisagreements(rows: ReadonlyArray<DisagreementRow>) {

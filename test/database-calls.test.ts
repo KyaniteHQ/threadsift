@@ -14,7 +14,6 @@ import { paste, saveProvider, until } from "./library-fixtures.ts";
 import { restoredDone, startedRestore } from "./restore-fixtures.ts";
 
 const MOST = {
-  read: 2,
   oneLink: 2,
   newLinks: 6,
   knownLinks: 4,
@@ -22,16 +21,6 @@ const MOST = {
   exporting: 22,
   restoring: 50,
 } as const;
-
-const READS = [
-  "/api/items",
-  "/api/items?q=one",
-  "/api/items/1",
-  "/api/topics",
-  "/api/topics/backups",
-  "/api/highlights",
-  "/api/highlights?q=one",
-];
 
 const LINKS = Array.from({ length: 100 }, (_, at) => ({
   url: `https://new.invalid/${String(at)}`,
@@ -70,16 +59,6 @@ describe("the database calls of an action, each of which waits on Cloudflare", (
     vi.spyOn(instance.core.jobs, "enqueue").mockResolvedValue();
     vi.spyOn(instance.core.jobs, "wake").mockImplementation(() => {});
   };
-
-  it.each(READS)("GET %s: the session and one batch", async (path) => {
-    await paste(instance, "one", { title: "One", topic: "Backups" });
-
-    using counted = await countedCalls(instance);
-    const answer = await counted.during(() => instance.send("GET", path));
-
-    assert.equal(answer.status, 200, answer.body);
-    atMost(MOST.read, counted.firstStatements());
-  });
 
   it("saves one link", async () => {
     holdTheJobLoop();

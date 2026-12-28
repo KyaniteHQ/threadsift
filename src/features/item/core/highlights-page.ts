@@ -10,6 +10,7 @@ import type {
 } from "../../../core/contract/highlights-page-contract.ts";
 import { itemImageOf } from "../../../core/contract/item-image.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
+import { digestOn } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { inArray } from "../../../core/kernel/sql-expressions.ts";
@@ -151,7 +152,7 @@ function pageQuery(
     })
     .from(page)
     .innerJoin(items, eq(items.id, page.itemId))
-    .leftJoin(digests, eq(digests.itemId, items.id))
+    .leftJoin(digests, digestOn("current"))
     .leftJoin(topics, eq(topics.id, items.topicId))
     .orderBy(desc(page.date), desc(page.kind), desc(page.id));
 }

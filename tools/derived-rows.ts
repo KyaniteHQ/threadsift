@@ -483,7 +483,10 @@ export const MADE_ROWS: ReadonlyArray<MadeRows> = [
   {
     table: "mirrorNotes",
     madeBy: ["src/features/vault/core/vault-wiki.ts#vaultWikiContent"],
-    alsoReads: {},
+    alsoReads: {
+      "digests.generation": "the Vault asks for the stored Digest, so no generation decides a note",
+      "items.generation": "the Vault asks for the stored Digest, so no generation decides a note",
+    },
   },
 ];
 

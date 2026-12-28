@@ -4,6 +4,7 @@ import { formatCursor } from "../../../core/contract/item-cursor.ts";
 import type { SavedPosition } from "../../../core/contract/item-cursor.ts";
 import { itemImageOf } from "../../../core/contract/item-image.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
+import { digestOn } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digests, items } from "../../../core/schema/schema.ts";
 import { IMAGE_VIEW_COLUMNS } from "../../item/core/media-reads.ts";
@@ -22,7 +23,7 @@ export function topicItemRows(
   const page = db
     .select({ id: items.id })
     .from(items)
-    .innerJoin(digests, eq(digests.itemId, items.id))
+    .innerJoin(digests, digestOn("current"))
     .where(and(sql`${items.topicId} = ${topicId}`, after))
     .orderBy(desc(items.savedAt), desc(items.id))
     .limit(PAGE_SIZE + 1)
@@ -39,7 +40,7 @@ export function topicItemRows(
     })
     .from(page)
     .innerJoin(items, eq(items.id, page.id))
-    .innerJoin(digests, eq(digests.itemId, items.id))
+    .innerJoin(digests, digestOn("current"))
     .orderBy(desc(items.savedAt), desc(items.id));
 }
 

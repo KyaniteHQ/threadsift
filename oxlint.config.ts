@@ -90,6 +90,14 @@ const LIST_OPERATORS = LIST_SOURCES.map(({ name, importNames }) => ({
   message: `Import inArray and notInArray from ${LIST_MODULE}, not from drizzle-orm, and not through its getOperators. drizzle binds one parameter for each value of a list, D1 takes 100, and only the type there refuses a list of any length.`,
 }));
 
+const ENVIRONMENT_OWNER =
+  "Only nodeEnvironment (src/targets/node/environment.ts) reads the container's environment, because it takes an empty variable for an unset one.";
+const PROCESS_ENVIRONMENT = {
+  name: "node:process",
+  importNames: ["default", "env"],
+  message: ENVIRONMENT_OWNER,
+};
+
 interface ImportPattern {
   readonly regex: string;
   readonly message: string;
@@ -97,7 +105,7 @@ interface ImportPattern {
 
 function restrictImports(
   patterns: ReadonlyArray<ImportPattern>,
-  paths: typeof LIST_OPERATORS = LIST_OPERATORS,
+  paths: typeof LIST_OPERATORS = [...LIST_OPERATORS, PROCESS_ENVIRONMENT],
 ): DummyRuleMap {
   const options = { patterns: patterns.map((pattern) => ({ ...pattern })) };
 
@@ -434,9 +442,15 @@ export default defineConfig({
       },
     },
     {
-      files: ["src/targets/**"],
-      excludeFiles: ["src/targets/node/index.ts"],
-      rules: { "node/no-process-env": "error" },
+      files: ["src/**"],
+      excludeFiles: ["src/targets/node/environment.ts"],
+      rules: {
+        "node/no-process-env": "error",
+        "eslint/no-restricted-properties": [
+          "error",
+          { object: "process", property: "env", message: ENVIRONMENT_OWNER },
+        ],
+      },
     },
     {
       files: [WORKER_ENTRY],
