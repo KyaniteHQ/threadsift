@@ -23,6 +23,7 @@
     "check:stored-state": "node tools/check-stored-state.ts",
     "check:rejections": "node tools/unhandled-rejections.ts",
     "check:store-listing": "node tools/check-extension.ts",
+    "check:restated": "node tools/check-restated-rules.ts",
     "check:styles": "node tools/check-styles.ts",
     "check:type-scale": "node tools/check-type-scale.ts",
     "check:unicode": "node tools/check-unicode-version.ts",

@@ -198,14 +198,14 @@ function sliced(slug: string): string {
 
   while (utf8Length(points.join("")) > SLUG_BYTES) points.pop();
 
-  return points.join("").replaceAll(/-+$/gu, "");
+  return points.join("").replaceAll(/(?<!-)-+$/gu, "");
 }
 
 function noteSlug(title: string | null): string {
   const lowered = (title ?? "")
     .toLowerCase()
     .replaceAll(/[^\p{L}\p{N}]+/gu, "-")
-    .replaceAll(/^-+|-+$/gu, "");
+    .replaceAll(/^-+|(?<!-)-+$/gu, "");
 
   const slug = sliced(lowered);
 

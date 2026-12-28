@@ -10,7 +10,7 @@ const GROUP_BITS = 16n;
 const GROUPS = 8;
 const OCTET = /^\d{1,3}$/u;
 const HEX_GROUP = /^[\da-f]{1,4}$/iu;
-const DOTTED_TAIL = /(?<quad>\d+\.\d+\.\d+\.\d+)$/u;
+const DOTTED_TAIL = /(?<!\d)(?<quad>\d+\.\d+\.\d+\.\d+)$/u;
 const IPV4_LITERAL = /^\d+\.\d+\.\d+\.\d+$/u;
 
 function parseIpv4(text: string): bigint | null {

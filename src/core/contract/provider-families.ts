@@ -21,6 +21,8 @@ function blankAsUnset(max: number) {
 const CliModel = blankAsUnset(AI_MODEL_MAX);
 const Effort = blankAsUnset(AI_EFFORT_MAX);
 
+export const ANTHROPIC_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+
 export const CLI_CHOICES = ["recommended", "cli-defaults", "custom"] as const;
 export const CliChoiceSchema = z.enum(CLI_CHOICES);
 export type CliChoice = z.infer<typeof CliChoiceSchema>;
@@ -230,7 +232,7 @@ export function hasKind<const Of extends Kind, Input extends { readonly provider
 }
 
 export function withoutTrailingSlashes(url: string): string {
-  return url.replace(/\/+$/u, "");
+  return url.replace(/(?<!\/)\/+$/u, "");
 }
 
 interface KeyScope {

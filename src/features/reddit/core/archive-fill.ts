@@ -2,12 +2,12 @@ import { ITEM_REQUEST_BYTES } from "../../../core/contract/limits.ts";
 import type { RedditRef } from "../../../core/contract/links.ts";
 import { pause } from "../../../core/contract/pause.ts";
 import { RATE_LIMITED } from "../../../core/contract/reddit-http.ts";
-import { wholeMillisecondsOf } from "../../../core/contract/time-units.ts";
 import { guardedFetch } from "../../../core/kernel/fetch-guard.ts";
 import type { FetchPolicy, GuardOutcome } from "../../../core/kernel/fetch-guard.ts";
 import { settledInOrder, startedAhead } from "../../../core/kernel/in-order.ts";
 import type { Network } from "../../../core/kernel/network.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { retryAfterMs } from "../../../core/kernel/retry-after.ts";
 import { holdsNoThread } from "../../item/core/address-conditions.ts";
 import type { RedditThread } from "../../source/core/stored-thread.ts";
 import { parseArchiveThread } from "./archive-thread.ts";
@@ -22,7 +22,7 @@ const ARCHIVE_POLICY: FetchPolicy<number> = {
   headers: () => ({ accept: "application/json" }),
   answerStatus: (response) =>
     Promise.resolve(
-      response.status === RATE_LIMITED ? wholeMillisecondsOf(response.rateLimit.reset) : null,
+      response.status === RATE_LIMITED ? retryAfterMs(response.rateLimit.reset, Date.now()) : null,
     ),
   htmlMaxBytes: ITEM_REQUEST_BYTES,
   dataMaxBytes: ITEM_REQUEST_BYTES,

@@ -39,7 +39,6 @@ export type IndexTopic = z.infer<typeof IndexTopicSchema>;
 export const TopicIndexSchema = z
   .object({
     topics: z.array(IndexTopicSchema).readonly(),
-    total: z.number().int().min(0),
     next: z.string().nullable(),
   })
   .readonly();

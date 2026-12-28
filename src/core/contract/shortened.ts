@@ -1,4 +1,4 @@
-const TRAILING_MARKS = /[\s,;:.–—-]+$/u;
+const TRAILING_MARKS = /(?<![\s,;:.–—-])[\s,;:.–—-]+$/u;
 
 export function shortened(text: string, characters: number): string {
   const whole = new RegExp(`^.{0,${characters}}$`, "su");

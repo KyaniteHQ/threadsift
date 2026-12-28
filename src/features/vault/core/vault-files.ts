@@ -41,7 +41,11 @@ export interface VaultBatch {
   readonly logMonthsChanged: boolean;
 }
 
-const EMPTY: Prepared = { changes: [], progress: [], bytes: 0, complete: true };
+interface Taken {
+  readonly changes: Array<VaultChange>;
+  readonly progress: Array<VaultProgress>;
+  bytes: number;
+}
 
 function inWriteOrder(
   files: ReadonlyArray<VaultFile>,
@@ -143,22 +147,25 @@ async function prepareFiles(
   reader: FileReader,
   files: ReadonlyArray<VaultFile>,
   budget: number,
-  taken: Prepared = EMPTY,
 ): Promise<Prepared> {
-  const [file, ...rest] = files;
-  if (file === undefined) return taken;
-  if (alreadyWritten(reader, file)) return prepareFiles(reader, rest, budget, taken);
-  const size = vaultFileSize(file);
-  if (size > VAULT_FILE_BYTES) throw new VaultNoteFailure("file-too-large");
-  if (taken.bytes + size > budget) return { ...taken, complete: false };
-  const result = await prepareFile(reader, file, VAULT_FILE_BYTES - budget + taken.bytes);
-  const next = {
-    changes: result.change === null ? taken.changes : [...taken.changes, result.change],
-    progress: [...taken.progress, result.progress],
-    bytes: taken.bytes + (result.change === null ? 0 : size),
-    complete: true,
+  const taken: Taken = { changes: [], progress: [], bytes: 0 };
+  const prepareFrom = async (at: number): Promise<boolean> => {
+    const file = files[at];
+    if (file === undefined) return true;
+    if (alreadyWritten(reader, file)) return prepareFrom(at + 1);
+    const size = vaultFileSize(file);
+    if (size > VAULT_FILE_BYTES) throw new VaultNoteFailure("file-too-large");
+    if (taken.bytes + size > budget) return false;
+    const result = await prepareFile(reader, file, VAULT_FILE_BYTES - budget + taken.bytes);
+    taken.progress.push(result.progress);
+    if (result.change !== null) {
+      taken.changes.push(result.change);
+      taken.bytes += size;
+    }
+    return prepareFrom(at + 1);
   };
-  return prepareFiles(reader, rest, budget, next);
+  const complete = await prepareFrom(0);
+  return { ...taken, complete };
 }
 
 async function prepareSubject(
@@ -202,24 +209,32 @@ async function preparedOrParked(
 async function take(
   reader: BatchReader,
   pending: ReadonlyArray<PendingVaultNote>,
-  taken: VaultBatch,
-  bytes: number,
 ): Promise<VaultBatch> {
-  const [note, ...rest] = pending;
-  if (note === undefined) return taken;
-  const prepared = await preparedOrParked(reader, note, VAULT_FILE_BYTES - bytes);
-  if (prepared === null) return take(reader, rest, taken, bytes);
-  const next = {
-    pending: [...taken.pending, note],
-    complete: prepared.complete ? [...taken.complete, note] : taken.complete,
-    files: [...taken.files, ...prepared.changes],
-    progress: [...taken.progress, ...prepared.progress],
-    oversized: [...taken.oversized, ...prepared.oversized],
-    logMonthsChanged: taken.logMonthsChanged || prepared.logMonthsChanged,
+  const taken = {
+    pending: new Array<PendingVaultNote>(),
+    complete: new Array<PendingVaultNote>(),
+    files: new Array<VaultChange>(),
+    progress: new Array<VaultProgress>(),
+    oversized: new Array<string>(),
+    logMonthsChanged: false,
   };
-  return prepared.complete && performance.now() < reader.readUntil
-    ? take(reader, rest, next, bytes + prepared.bytes)
-    : next;
+  let bytes = 0;
+  const takeFrom = async (at: number): Promise<void> => {
+    const note = pending[at];
+    if (note === undefined) return;
+    const prepared = await preparedOrParked(reader, note, VAULT_FILE_BYTES - bytes);
+    if (prepared === null) return takeFrom(at + 1);
+    taken.pending.push(note);
+    if (prepared.complete) taken.complete.push(note);
+    taken.files.push(...prepared.changes);
+    taken.progress.push(...prepared.progress);
+    taken.oversized.push(...prepared.oversized);
+    taken.logMonthsChanged ||= prepared.logMonthsChanged;
+    bytes += prepared.bytes;
+    return prepared.complete && performance.now() < reader.readUntil ? takeFrom(at + 1) : undefined;
+  };
+  await takeFrom(0);
+  return taken;
 }
 
 async function readyFiles(
@@ -282,15 +297,6 @@ export async function vaultFiles(
     return await take(
       { ...reader, ahead, savedOf, filesOf, readUntil: performance.now() + READING_MS },
       pending,
-      {
-        pending: [],
-        complete: [],
-        files: [],
-        progress: [],
-        oversized: [],
-        logMonthsChanged: false,
-      },
-      0,
     );
   } finally {
     ahead.stop();
