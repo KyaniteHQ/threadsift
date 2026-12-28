@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+
+import { z } from "zod";
+
+import type { createApp } from "../src/http/app.ts";
+import { servedDocument } from "../src/http/served-document.ts";
+
+type App = ReturnType<typeof createApp>;
+
+const DocumentSchema = z.object({
+  paths: z.record(
+    z.string(),
+    z.record(z.string(), z.object({ responses: z.record(z.string(), z.unknown()).optional() })),
+  ),
+});
+
+interface Route {
+  readonly template: string;
+  readonly pattern: RegExp;
+  readonly statuses: Readonly<Record<string, ReadonlyArray<string>>>;
+}
+
+const served = new Map<string, ReadonlyArray<Route>>();
+
+function parametersIn(template: string): number {
+  return template.split("{").length;
+}
+
+function routesOf(app: App, demo: boolean): ReadonlyArray<Route> {
+  const key = `${String(demo)} ${String(app.routes.length)}`;
+  const known = served.get(key);
+
+  if (known !== undefined) return known;
+
+  const { paths } = DocumentSchema.parse(JSON.parse(servedDocument(app, demo)));
+  const routes = Object.entries(paths)
+    .toSorted(([left], [right]) => parametersIn(left) - parametersIn(right))
+    .map(([template, operations]) => ({
+      template,
+      pattern: new RegExp(`^${template.replaceAll(/\{[^}]+\}/gu, "[^/]+")}$`, "u"),
+      statuses: Object.fromEntries(
+        Object.entries(operations).map(([method, { responses = {} }]) => [
+          method,
+          Object.keys(responses),
+        ]),
+      ),
+    }));
+
+  served.set(key, routes);
+
+  return routes;
+}
+
+function requireDeclared(routes: ReadonlyArray<Route>, request: Request, status: number): void {
+  const { pathname } = new URL(request.url);
+  const method = (request.method === "HEAD" ? "GET" : request.method).toLowerCase();
+  const route = routes.find(
+    ({ pattern, statuses }) => pattern.test(pathname) && method in statuses,
+  );
+
+  if (route === undefined || status === 500) return;
+
+  const declared = route.statuses[method] ?? [];
+
+  assert.ok(
+    declared.includes(String(status)) || declared.includes("default"),
+    `the API document declares no ${String(status)} for ${request.method} ${route.template}; declare it on the route`,
+  );
+}
+
+export function checkAnswers(app: App, demo: boolean): void {
+  const answer = app.fetch;
+
+  app.fetch = async (request, ...rest) => {
+    const response = await answer(request, ...rest);
+
+    requireDeclared(routesOf(app, demo), request, response.status);
+
+    return response;
+  };
+}

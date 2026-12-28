@@ -12,6 +12,7 @@ import type { Network } from "../src/core/kernel/network.ts";
 import { createApp } from "../src/http/app.ts";
 import { nodeEnvironment } from "../src/targets/node/environment.ts";
 import { startNode } from "../src/targets/node/ports.ts";
+import { checkAnswers } from "./declared-answers.ts";
 import {
   databaseOf,
   instanceDatabase,
@@ -149,6 +150,7 @@ export class Instance {
       network === undefined ? node.ports : { ...node.ports, network },
       node.logRecovery,
     );
+    checkAnswers(app, demo === true);
     const resources = cleanup.move();
     const signedUp = owned !== undefined;
     return new Instance(app, node.ports, database.file, signedUp, () => resources.disposeAsync());
