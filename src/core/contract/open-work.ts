@@ -14,6 +14,8 @@ export const OPEN_WORK_FIELDS = [
   PENDING_PAGE_ADDRESS_FIELD,
 ] as const;
 
+export type OpenWorkField = (typeof OPEN_WORK_FIELDS)[number];
+
 const OPERATION_SEPARATOR = ",";
 
 export const OpenOperationsSchema = z
