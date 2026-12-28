@@ -4,6 +4,7 @@ import type { Context, ESTree } from "@oxlint/plugins";
 import { nodeReaches } from "../shared/called-source.ts";
 import { claimOf, claimsReached, emptyOf, passesWithout } from "../shared/test-claims.ts";
 import type { Claim, Known } from "../shared/test-claims.ts";
+import { isAssertionCall, leavesEarly, skippedOption } from "../shared/test-evidence.ts";
 import {
   ancestorsOf,
   calledName,
@@ -283,6 +284,25 @@ function limitsOf({ node, matcher, negated, subject, expected }: Claim): Limits 
     : { most: [limit], least: [] };
 }
 
+function failsOn(context: Context, node: Node, { value }: Known): boolean {
+  return ancestorsOf(node).some((each) => {
+    if (each.type !== "CallExpression" || methodOf(each) !== "toBeGreaterThan") return false;
+
+    const [bound] = each.arguments;
+    const least =
+      bound === undefined || bound.type === "SpreadElement"
+        ? undefined
+        : constantOf(context, bound);
+
+    return (
+      typeof value === "number" &&
+      typeof least === "number" &&
+      least >= value &&
+      !context.sourceCode.getText(each.callee).includes(".not.")
+    );
+  });
+}
+
 function acceptsZero(context: Context, { bound, isOpen }: Limit): boolean {
   const limit = constantOf(context, bound);
 
@@ -442,7 +462,7 @@ export const testProofRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Refuse a test that can pass without proving anything: an unnamed error, one of several statuses, only an upper limit, a missing value that counts as an empty one, and an answer whose status nobody reads.",
+        "Refuse a test that can pass without proving anything: an unnamed error, one of several statuses, only an upper limit, a missing value that counts as an empty one, an answer whose status nobody reads, and a test that is skipped.",
     },
     messages: {
       anyError:
@@ -455,10 +475,13 @@ export const testProofRule = defineRule({
         "This check also passes when the thing it is about does not exist. Fail when the value is missing: assert it first, throw, or compare without a fallback.",
       unreadStatus:
         "This reads the body of an answer without its status, so a refusal can pass for the expected answer. Assert the status first.",
+      skipped:
+        "A skipped test proves nothing and the run still passes. Assert what the test needs from the machine, so that it fails where it cannot run.",
     },
   },
   createOnce(context) {
     const claims: Array<Claim> = [];
+    const asserted: Array<ESTree.CallExpression> = [];
 
     function checkLimits(claim: Claim): void {
       const around = functionAround(claim.node);
@@ -510,7 +533,7 @@ export const testProofRule = defineRule({
     function checkFallback(node: ESTree.LogicalExpression): void {
       const held = emptyOf(node.right);
 
-      if (held === null || node.operator === "&&") return;
+      if (held === null || node.operator === "&&" || failsOn(context, node, held)) return;
 
       const { parent } = node;
 
@@ -531,6 +554,7 @@ export const testProofRule = defineRule({
     return {
       before() {
         claims.length = 0;
+        asserted.length = 0;
       },
       "Program:exit"() {
         for (const claim of claims) checkLimits(claim);
@@ -540,6 +564,12 @@ export const testProofRule = defineRule({
         const receiver = receiverOf(node);
 
         checkSeveral(node);
+
+        if (isAssertionCall(context, node)) asserted.push(node);
+
+        const skipped = skippedOption(context, node);
+
+        if (skipped !== null) context.report({ node: skipped, messageId: "skipped" });
 
         const claim = claimOf(node);
 
@@ -599,12 +629,17 @@ export const testProofRule = defineRule({
           context.report({ node, messageId: "unreadStatus" });
         }
       },
+      ReturnStatement(node) {
+        if (leavesEarly(node, asserted)) context.report({ node, messageId: "skipped" });
+      },
       CatchClause(node) {
         if (node.param === null && marksOnly(context, node)) {
           context.report({ node, messageId: "anyError" });
         }
       },
-      BinaryExpression: checkSeveral,
+      BinaryExpression(node) {
+        checkSeveral(node);
+      },
       LogicalExpression(node) {
         checkSeveral(node);
         checkFallback(node);

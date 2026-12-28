@@ -4,6 +4,12 @@ import type { Context, ESTree } from "@oxlint/plugins";
 import { nodeReaches } from "../shared/called-source.ts";
 import { STATE_TABLE } from "../shared/marker-tables.ts";
 import {
+  hungPollReads,
+  hungRecursionReads,
+  hungStreamReads,
+  isOrderingSleep,
+} from "../shared/test-pauses.ts";
+import {
   ancestorsOf,
   calledName,
   functionAround,
@@ -68,7 +74,7 @@ export const testWaitRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Refuse a wait of a test that depends on how fast the machine is: a poll that writes, a retry without a pause, and saves that wait behind each other.",
+        "Refuse a wait of a test that depends on how fast the machine is: a poll that writes or can hang past its deadline, a retry without a pause, saves that wait behind each other, and a fixed sleep that orders started work.",
     },
     messages: {
       writes:
@@ -76,6 +82,10 @@ export const testWaitRule = defineRule({
       together:
         "Items saved together wait behind each other for a job slot, and the wait of the last one runs out under load. Save them one after another with inOrder or pasteInOrder.",
       retry: "All tries can fall into the same short outage. Pause between them, longer each time.",
+      hangs:
+        "A poll looks at its deadline only between reads, so a read that never answers hangs the test. Race it against the time that is left (Promise.race, as until in test/library-fixtures.ts does), or give it an AbortSignal.",
+      sleeps:
+        "This fixed time does not show that the started work has got far enough: a busy machine is slower. Wait for what the next step needs, such as a request that arrived, a row, an event or a promise, or set the clock.",
     },
   },
   createOnce(context) {
@@ -88,6 +98,7 @@ export const testWaitRule = defineRule({
     const loops: Array<Loop> = [];
     const tests: Array<{ readonly test: Node; readonly whole: Node }> = [];
     const tries: Array<ESTree.TryStatement> = [];
+    const declarators: Array<ESTree.VariableDeclarator> = [];
 
     function changesWithin(name: Node, outer: Node): boolean {
       const variable = variableOf(context, name);
@@ -376,6 +387,10 @@ export const testWaitRule = defineRule({
         loops.length = 0;
         tests.length = 0;
         tries.length = 0;
+        declarators.length = 0;
+      },
+      VariableDeclarator(node) {
+        declarators.push(node);
       },
       IfStatement(node) {
         tests.push({ test: node.test, whole: node });
@@ -433,7 +448,27 @@ export const testWaitRule = defineRule({
         if (name === "all" && receiverOf(node)?.type === "Identifier") checkBatch(node);
       },
       "Program:exit"() {
-        for (const each of awaits) checkRepeatedStep(each);
+        for (const each of awaits) {
+          checkRepeatedStep(each);
+
+          if (isOrderingSleep(context, each, declarators)) {
+            context.report({ node: each, messageId: "sleeps" });
+          }
+        }
+
+        const hung = new Set(
+          loops.flatMap((loop) =>
+            loop.type === "ForOfStatement"
+              ? hungStreamReads(context, loop)
+              : hungPollReads(context, loop, awaits),
+          ),
+        );
+
+        for (const call of calls) {
+          for (const read of hungRecursionReads(context, call, awaits)) hung.add(read);
+        }
+
+        for (const node of hung) context.report({ node, messageId: "hangs" });
 
         for (const loop of loops) {
           checkRetry(loop);

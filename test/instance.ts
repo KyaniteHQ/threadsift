@@ -12,6 +12,7 @@ import type { Network } from "../src/core/kernel/network.ts";
 import { createApp } from "../src/http/app.ts";
 import { nodeEnvironment } from "../src/targets/node/environment.ts";
 import { startNode } from "../src/targets/node/ports.ts";
+import { checkAnswers } from "./declared-answers.ts";
 import {
   databaseOf,
   instanceDatabase,
@@ -91,6 +92,7 @@ export class Instance {
 
   readonly databaseFile: string;
   readonly database: ReturnType<typeof databaseOf>;
+  readonly expectFault: () => void;
   private readonly ports: Ports;
 
   private constructor(
@@ -99,6 +101,7 @@ export class Instance {
     file: string,
     needsOwnerSession: boolean,
     shutdown: () => Promise<void>,
+    expectFault: () => void,
   ) {
     this.app = app;
     this.ports = ports;
@@ -106,6 +109,7 @@ export class Instance {
     this.database = databaseOf(file);
     this.needsOwnerSession = needsOwnerSession;
     this.shutdown = shutdown;
+    this.expectFault = expectFault;
   }
 
   static async start({
@@ -149,9 +153,11 @@ export class Instance {
       network === undefined ? node.ports : { ...node.ports, network },
       node.logRecovery,
     );
+    const expectFault = checkAnswers(app, demo === true);
     const resources = cleanup.move();
     const signedUp = owned !== undefined;
-    return new Instance(app, node.ports, database.file, signedUp, () => resources.disposeAsync());
+    const shutdown = () => resources.disposeAsync();
+    return new Instance(app, node.ports, database.file, signedUp, shutdown, expectFault);
   }
 
   fetch(input: Request | string, init?: RequestInit): Promise<Response> {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { beforeEach, describe, it } from "vitest";
+import { beforeEach, describe, it, onTestFinished } from "vitest";
 
 import { Instance } from "./instance.ts";
 import { enter } from "./note-storage.ts";
@@ -23,12 +23,12 @@ describe("a long page that the owner scrolls", () => {
 
     const network = new ReadingNetwork(instance);
     const reader = await openReader(page, instance);
+    onTestFinished(() => reader.close());
 
     reader.scrollTo(100);
     reader.pause();
     await network.quiet();
     assert.deepEqual(await reader.stored(), { percent: 100, read: true });
-    await reader.close();
   });
 
   it("keeps the place the owner left it at, also when an earlier one still waits to be sent", async (t) => {
