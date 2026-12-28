@@ -34,8 +34,10 @@ export interface ShelfStore {
 
 const FAILED = { kind: "failed" } as const;
 
-function afterRead(another: ShownShelf["another"]): ShownShelf["another"] {
-  return another === "failed" || another === "restoring" ? another : "offered";
+function afterRead({ another, shelf }: ShownShelf, { day, older }: Shelf): ShownShelf["another"] {
+  const isRefused = another === "failed" || another === "restoring";
+
+  return isRefused && shelf?.day === day && shelf.older?.id === older?.id ? another : "offered";
 }
 
 class OwnerShelf implements ShelfStore {
@@ -92,7 +94,11 @@ class OwnerShelf implements ShelfStore {
 
     switch (answer.kind) {
       case "read":
-        this.change({ shelf: answer.shelf, settled: true, another: afterRead(this.view.another) });
+        this.change({
+          shelf: answer.shelf,
+          settled: true,
+          another: afterRead(this.view, answer.shelf),
+        });
         break;
       case "no-route":
         this.change({ shelf: null, settled: true });
