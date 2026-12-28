@@ -83,6 +83,10 @@ const REFUSED = [
   [".tip { opacity: var(--shown, 0) }\n.row:hover .tip { --shown: 1 }", "a pointer alone"],
   ['.hint:hover::after { content: "More" }', "a pointer alone"],
   ['.hint::after { content: none }\n.hint:hover::after { content: "More" }', "a pointer alone"],
+  [
+    ".tip, .mark { display: none }\na:hover > .tip { display: block }\n.tabs:not(:has(a:hover)) a:focus-visible > .mark { display: block }",
+    "a pointer alone",
+  ],
   ['.hint::after { content: "" }\n.hint:hover::after { content: "More" }', "a pointer alone"],
   [".tip { opacity: 0 }\n.row:hover .action.tip { opacity: 1 }", "a pointer alone"],
   [".tip { opacity: 0 }\n.row:hover .tip.action { opacity: 1 }", "a pointer alone"],
@@ -136,6 +140,8 @@ const ACCEPTED = [
   ".tip { display: none }\n.row[data-open] .tip, .row:hover .tip { display: block }",
   '.tip { opacity: 0 }\n.key[aria-expanded="true"] + .tip { opacity: 1 }\n.key:hover + .tip { opacity: 1 }',
   ".row { --shown: 0 }\n.tip { --shown: 1; opacity: var(--shown) }\n.row:hover { --shown: 1 }",
+  ".tip { display: none }\n.tabs a:hover > .tip,\n.tabs:not(:has(a:hover)) a:focus-visible > .tip { display: block }",
+  '.key::after { content: "Save"; opacity: 0 }\n.key:hover::after { opacity: 1 }\n.bar:not(:has(.key:hover)) .key:focus-visible::after { opacity: 1 }',
   '.grip::after { content: ""; opacity: 0 }\n.grip:is(:hover, :focus-visible)::after { opacity: 1 }',
 ];
 

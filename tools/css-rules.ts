@@ -6,6 +6,7 @@ type Check = (rule: SheetRule, rules: ReadonlyArray<SheetRule>) => Array<Finding
 
 const FORCED = /forced-colors:\s*active/u;
 const PSEUDO_BOX = /::(?:before|after)$/u;
+const PSEUDO_ELEMENT = /::?(?:before|after)\b/u;
 const SCROLLS = /\b(?:auto|scroll)\b/u;
 const PLAIN_VH = /(?<![\w.-])\d*\.?\d+vh\b/iu;
 const FADES_THEME = /^(?:all|background(?:-color)?|color|fill|stroke)$/u;
@@ -20,6 +21,10 @@ const HOLDS_CHILDREN = /^(?:contain|transform|will-change)$/u;
 const PLACED = /^(?:relative|absolute|fixed|sticky)$/u;
 const PRESSED = /:(?:hover|active)\b/u;
 const HOVERED = /:hover\b/u;
+const FOCUSED_WHILE_UNHOVERED = [
+  /:focus(?:-visible|-within)?\b/u,
+  /:not\(\s*:has\([^()]*:hover\b/u,
+];
 const VARIABLE_USE = /var\(\s*(?<name>--[\w-]+)\s*(?:,\s*(?<fallback>[^)]*))?\)/u;
 const HIDDEN_AS: ReadonlyArray<readonly [property: RegExp, hidden: RegExp]> = [
   [/^display$/u, /^none\b/u],
@@ -84,6 +89,12 @@ const subjectOf = (selector: string) => compoundsOf(selector).at(-1) ?? "";
 
 const classesIn = (compound: string) =>
   [...compound.matchAll(CLASS)].map(({ groups }) => groups?.["name"] ?? "");
+
+const subjectKey = (selector: string) => {
+  const subject = subjectOf(selector);
+
+  return [...classesIn(subject), PSEUDO_ELEMENT.exec(subject)?.[0] ?? ""].join(".");
+};
 
 function appliesWith(other: SheetRule, rule: SheetRule, selector: string): boolean {
   if (!other.conditions.every((condition) => rule.conditions.includes(condition))) return false;
@@ -491,6 +502,46 @@ function opensByState(
   );
 }
 
+const hasPositiveHover = (selector: string) => HOVERED.test(withoutNegations(selector));
+
+function withoutNegations(selector: string): string {
+  const at = selector.indexOf(":not(");
+
+  if (at < 0) return selector;
+
+  let depth = 1;
+  let end = at + ":not(".length;
+
+  while (depth > 0 && end < selector.length) {
+    const char = selector.charAt(end);
+
+    if (char === "(") depth++;
+    if (char === ")") depth--;
+    end++;
+  }
+
+  return withoutNegations(selector.slice(0, at) + selector.slice(end));
+}
+
+function takesTurnsWithFocus(
+  selector: string,
+  { name, value }: Declaration,
+  rules: ReadonlyArray<SheetRule>,
+): boolean {
+  const subject = subjectKey(selector);
+
+  return rules.some(
+    (other) =>
+      valueOf(other, name) === value &&
+      other.selectors.some(
+        (partner) =>
+          FOCUSED_WHILE_UNHOVERED.every((part) => part.test(partner)) &&
+          !hasPositiveHover(partner) &&
+          subjectKey(partner) === subject,
+      ),
+  );
+}
+
 function shownOnHover(
   rule: SheetRule,
   selector: string,
@@ -504,7 +555,12 @@ function shownOnHover(
   );
   const isOnPseudo = /::?(?:before|after)\b/u.test(selector);
 
-  if (opensByState(selector, declaration, rules)) return false;
+  if (
+    opensByState(selector, declaration, rules) ||
+    takesTurnsWithFocus(selector, declaration, rules)
+  ) {
+    return false;
+  }
 
   if (name === "content") {
     return (
@@ -533,11 +589,11 @@ function shownOnHover(
 
 const hoverReveal: Check = (rule, rules) =>
   rule.selectors.flatMap((selector) => {
-    if (!HOVERED.test(selector)) return [];
+    if (!hasPositiveHover(selector)) return [];
 
     return rule.declarations.flatMap((declaration) =>
       variantsOf(selector)
-        .filter((variant) => HOVERED.test(variant))
+        .filter((variant) => hasPositiveHover(variant))
         .some((variant) => shownOnHover(rule, variant, declaration, rules))
         ? [
             valueFinding(
