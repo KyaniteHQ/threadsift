@@ -714,7 +714,7 @@ export function emptyGroups(): Looked {
 export const hasMain = (): boolean => document.querySelector("main") !== null;
 
 const openedHeadings = () =>
-  [...app().querySelectorAll("header :is(h1, h2)")].filter(
+  [...app().querySelectorAll("header :is(h1, h2)[tabindex]")].filter(
     (heading) =>
       isDrawn(heading) &&
       heading.closest("header")?.parentElement?.closest("main, section, article") !== null,

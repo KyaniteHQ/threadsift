@@ -69,6 +69,7 @@ const DRAWN_FAULTS: ReadonlyArray<Planted> = [
 const DRAWN_SOUND: ReadonlyArray<Planted> = [
   ["blank-required", "Own password"],
   ["help-kept", "Help that grows"],
+  ["untitled", "A section header the title need not name"],
 ];
 const CACHED = "/api/planted/cached";
 const FIRSTS = new Map([["/api/planted/once", 2]]);
@@ -147,7 +148,8 @@ const PAGES = new Map([
       '<form novalidate data-mark="blank"><input required aria-label="Own password" type="password" autocomplete="new-password"><button>Send</button></form>',
       '<form novalidate data-mark="grows"><input required aria-label="Help that grows" aria-describedby="grows grows-said"><span class="vh" id="grows">Name the repository.</span><p id="grows-said"></p><button>Send</button></form>',
       '<form novalidate data-mark="hidden"><input required aria-label="Hidden help" aria-describedby="tip"><span class="vh" id="tip">Help that only a reader hears</span><p id="said"></p><button>Send</button></form>',
-      "<section><header><h2>An opened thing the title leaves out</h2></header></section>",
+      '<section><header><h2 tabindex="-1">An opened thing the title leaves out</h2></header></section>',
+      "<section><header><h2>A section header the title need not name</h2></header></section>",
       '<input aria-label="Reads for each letter" class="eager">',
       '<button type="button" aria-haspopup="menu" popovertarget="menu">Menu</button>',
       '<div popover id="menu" role="menu"><button type="button">Inside</button></div>',
