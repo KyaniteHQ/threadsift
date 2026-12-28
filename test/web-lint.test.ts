@@ -54,6 +54,10 @@ tester.run("live-region", liveRegionRule, {
       "described",
       'const A = ({ text }) => <div aria-live="assertive"><span id="port-error">{text}</span></div>;',
     ],
+    [
+      "described",
+      'const A = ({ error }) => <><input aria-describedby="port-error" /><p id="port-error" role="alert">{error}</p></>;',
+    ],
     ["fixed", 'const NOTE = "Saved"; const A = () => <p aria-live="polite">{NOTE}</p>;'],
     ["derived", "const A = ({ rows }) => <output>{countLabel(rows.length)}</output>;"],
 
