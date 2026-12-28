@@ -38,7 +38,7 @@ In a D1 batch, give repeated column names an alias (`.as()`), or D1 silently col
 
 ## Deploying beside the previous release
 
-On Cloudflare the previous Worker serves the migrated database until the new one takes traffic. A dropped or renamed table, a new NOT NULL column with no default and a new foreign key break its writes in that window.
+On Cloudflare the previous Worker serves the migrated database until the new one takes traffic. A dropped or renamed table, a new NOT NULL column with no default and a new foreign key break its writes in that window. Until v1.0.0 a migration need not avoid that: it counts as a short downtime.
 
 ## Search
 

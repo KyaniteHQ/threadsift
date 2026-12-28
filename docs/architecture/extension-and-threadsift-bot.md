@@ -1,6 +1,6 @@
 # Extension and Threadsift bot
 
-Both are plain clients of the OpenAPI contract, and old copies stay installed. Keep the bookmark route's path, the `secretReady` field, and every command and word of the previous bot release, or remove them only with a release plan. The Extension reads the `code` and `scope` of a refusal, never its sentence. The bot script still matches the sentences of three 403 answers (`refused_with`), so those sentences must not change.
+Both are plain clients of the OpenAPI contract, and an installed copy changes only when it is updated. Until v1.0.0 no route, field or command stays for an older copy: a change that breaks one updates the owner's Extension and Grok Bot in the same step. The Extension reads the `code` and `scope` of a refusal, never its sentence. The bot script still matches the sentences of three 403 answers (`refused_with`), so those sentences must not change.
 
 ## The Extension
 
@@ -32,12 +32,12 @@ Reddit allows about 100 requests in 600 seconds. Read hidden replies by permalin
 
 - The template carries the setup skill only, under its own name (`threadsift-setup`), because a bot could not load the full skill from a template that held it under the name `threadsift`. It carries no routine, because an imported routine arrives paused and can carry the wrong schedule.
 - The exporting Bot's library must hold the saved setup skill during the export, or the template tool refuses it.
-- `SHA256SUMS` lists only the three files of the bootstrap line, because older bots check every file it lists. The skill pins the hash of `SHA256SUMS`, so `SHA256SUMS` cannot list the skill.
+- `SHA256SUMS` lists only the three files of the bootstrap line, because that line checks every file in the list. The skill pins the hash of `SHA256SUMS`, so `SHA256SUMS` cannot list the skill.
 
 ### Release
 
 - The change lands on `main` first, and then the owner pushes the tag `bot-v<N>`.
-- The seven released file names are fixed in every installed script (`RELEASED`). Adding or renaming one needs a bridge release that keeps the old list.
+- The seven released file names are fixed in every installed script (`RELEASED`). After adding or renaming one, install the bot again, because an installed script refuses the new list.
 - The bot never moves itself back to an older release.
 - A routine run cannot save a skill. It stages the file, and the owner's next chat turn saves it, so for a while a new script runs under the previous release's skill.
 
