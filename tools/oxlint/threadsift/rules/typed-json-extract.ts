@@ -6,7 +6,9 @@ import { isReference, memberName, valueOf } from "../shared/values.ts";
 const EXTRACT_NEXT = /\bjson_extract\(\s*$/iu;
 const TEXT = /\bstring\b/u;
 const ARROW_AFTER = /^\s*->>/u;
-const TYPE_NEXT = /\bjson_type\(\s*$/iu;
+const TYPE_NEXT = /\bcase\b[^;]*\bjson_type\(\s*$/iu;
+const PATH_AFTER = /^\s*(?:,|->>)\s*(?<path>'[^']*')?(?<rest>[\s\S]*)$/u;
+const IS_TEXT = /^\s*\)\s*=\s*'text'/iu;
 
 function columnOf(context: Context, node: ESTree.Expression): string | null {
   const at = valueOf(context, node);
@@ -38,20 +40,23 @@ export const typedJsonExtractRule = defineRule({
 
         if (!TEXT.test(types)) return;
 
-        const reads = node.expressions.map((expression, at) => ({
-          expression,
-          column: columnOf(context, expression),
-          before: node.quasis[at]?.value.raw ?? "",
-          after: node.quasis[at + 1]?.value.raw ?? "",
-        }));
-        const typed = new Set(
-          reads.flatMap(({ column, before }) => (TYPE_NEXT.test(before) ? [column] : [])),
-        );
+        const typed = new Set<string>();
 
-        for (const { expression, column, before, after } of reads) {
-          if (column === null || typed.has(column)) continue;
+        for (const [at, expression] of node.expressions.entries()) {
+          const column = columnOf(context, expression);
 
-          if (EXTRACT_NEXT.test(before) || ARROW_AFTER.test(after)) {
+          if (column === null) continue;
+
+          const before = node.quasis[at]?.value.raw ?? "";
+          const after = node.quasis[at + 1]?.value.raw ?? "";
+          const { path, rest } = PATH_AFTER.exec(after)?.groups ?? {};
+          const given = node.expressions[at + 1];
+          const place = `${column} ${path ?? (given === undefined ? "" : context.sourceCode.getText(given))}`;
+          const next = path === undefined ? node.quasis[at + 2]?.value.raw : rest;
+
+          if (TYPE_NEXT.test(before) && IS_TEXT.test(next ?? "")) typed.add(place);
+
+          if (!typed.has(place) && (EXTRACT_NEXT.test(before) || ARROW_AFTER.test(after))) {
             context.report({ node: expression, messageId: "untyped", data: { column } });
           }
         }

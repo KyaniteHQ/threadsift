@@ -136,7 +136,6 @@ export default defineConfig({
     ...PRESET_RULES,
     "threadsift/no-comments": "error",
     "threadsift/layer-imports": "error",
-    "threadsift/no-hand-case-fold": "error",
     "threadsift/raced-timer": "error",
     "threadsift/regex-letters": "error",
     "threadsift/no-overlapping-interval": "error",
@@ -324,6 +323,10 @@ export default defineConfig({
     {
       files: ["src/**", "web/src/**", "extension/**", "tools/**", "smoke/**"],
       rules: { "threadsift/canonical-number": "error" },
+    },
+    {
+      files: ["src/**", "web/src/**", "extension/**"],
+      rules: { "threadsift/no-hand-case-fold": "error" },
     },
     {
       files: ["tools/**"],

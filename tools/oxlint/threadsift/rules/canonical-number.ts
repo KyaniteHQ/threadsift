@@ -26,7 +26,15 @@ function isCheckedFirst(context: Context, node: ESTree.Node): boolean {
 
   return (
     constant?.id.type === "Identifier" &&
-    usesOf(context, constant.id).some((use) => isPatternCheck(use))
+    usesOf(context, constant.id).some((use) => use.range[0] < at.range[0] && isPatternCheck(use))
+  );
+}
+
+function isLocalMap(context: Context, callee: ESTree.Node): boolean {
+  const holder = callee.type === "MemberExpression" ? valueOf(context, callee.object) : null;
+
+  return (
+    holder?.type === "NewExpression" && isReference(holder.callee) && holder.callee.name === "Map"
   );
 }
 
@@ -37,7 +45,11 @@ function isTextRead(context: Context, node: ESTree.Node | undefined): boolean {
 
   if (at.type === "LogicalExpression") return isTextRead(context, at.left);
 
-  return at.type === "CallExpression" && READERS.has(propertyOf(at.callee) ?? "");
+  return (
+    at.type === "CallExpression" &&
+    READERS.has(propertyOf(at.callee) ?? "") &&
+    !isLocalMap(context, at.callee)
+  );
 }
 
 function readsNumber(callee: ESTree.Node): boolean {
@@ -87,8 +99,8 @@ export const canonicalNumberRule = defineRule({
     },
     messages: {
       coerce:
-        "z.coerce reads 0x10, 1e3, +16, spaces and the empty text as numbers, so one record gets several addresses. Parse an id or a cursor with CanonicalNumberTextSchema (src/core/contract/canonical-number.ts). For other digits check the text with a regex first, then transform it.",
-      bare: "Number(), parseInt() and a unary plus read null, the empty text, 0x10, 1e3 and spaces as numbers. Parse this text with CanonicalNumberTextSchema (src/core/contract/canonical-number.ts), or check that it holds only digits first.",
+        "z.coerce reads 0x10, 1e3, +16, spaces and the empty text as numbers, so one record gets several addresses. Parse an id or a cursor with CanonicalNumberTextSchema (src/core/contract/canonical-number.ts). A digit pattern alone is not enough for an id, because 016 passes it. For digits that name no record, check the text with a pattern first, then transform it.",
+      bare: "Number(), parseInt() and a unary plus read null, the empty text, 0x10, 1e3 and spaces as numbers. Parse this text with CanonicalNumberTextSchema (src/core/contract/canonical-number.ts). For digits that name no record, a pattern check before the conversion is enough.",
     },
   },
   createOnce(context) {

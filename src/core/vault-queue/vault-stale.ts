@@ -124,7 +124,7 @@ export const STALE = {
     const oldTopic = topicOfItem(itemId);
     const nextTopic = sql`(select ${topics.id} from ${topics} where ${topics.key} = ${topicKey})`;
     const moved = sql`${oldTopic} is not ${nextTopic}`;
-    const titleChanged = sql`(select ${itemTitle()} from ${items} left join ${digests} on ${digests.itemId} = ${items.id} where ${items.id} = ${itemId}) is not ${title}`;
+    const titleChanged = sql`(select ${itemTitle()} from ${items} left join ${digests} on ${digestOn("stored")} where ${items.id} = ${itemId}) is not ${title}`;
     const agreementChanged = sql`exists (select 1 from ${disagreementPins} where ${disagreementInTopic(oldTopic)} and (${disagreementPins.lowItemId} = ${itemId} or ${disagreementPins.highItemId} = ${itemId}))`;
 
     return [

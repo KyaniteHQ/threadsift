@@ -36,10 +36,14 @@ function hasSignal(context: Context, options: ESTree.Node | undefined): boolean 
 
   const at = valueOf(context, options);
 
-  return (
-    at.type !== "ObjectExpression" ||
-    entriesOf(at).has("signal") ||
-    at.properties.some(({ type }) => type === "SpreadElement")
+  if (at.type !== "ObjectExpression") return true;
+
+  const signal = entriesOf(at).get("signal");
+
+  if (signal !== undefined) return !(isReference(signal) && signal.name === "undefined");
+
+  return at.properties.some(
+    (property) => property.type === "SpreadElement" && hasSignal(context, property.argument),
   );
 }
 

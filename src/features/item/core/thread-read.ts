@@ -137,6 +137,7 @@ export const STORED_THREAD_COLUMNS = {
     .as("thread_published"),
 };
 
+// oxlint-disable-next-line threadsift/stated-generation -- the comments of every generation count, because the number bounds the bytes that a read can hold.
 export const STORED_COMMENTS = sql<number>`(select count(distinct ${threadComments.id}) from ${threadComments} where ${threadComments.itemId} = ${items.id})`;
 
 export function keptRowsOfItems(db: Database, itemIds: ReadonlyArray<number>) {

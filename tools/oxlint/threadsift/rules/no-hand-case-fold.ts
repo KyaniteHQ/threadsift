@@ -1,7 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { memberName, valueOf } from "../shared/values.ts";
+import { bare, isReference, memberName, valueOf, withoutCase } from "../shared/values.ts";
 
 const NORMALIZES: ReadonlySet<string> = new Set(["normalize"]);
 const CASE_CHANGES: ReadonlySet<string> = new Set([
@@ -10,6 +10,25 @@ const CASE_CHANGES: ReadonlySet<string> = new Set([
   "toLocaleLowerCase",
   "toLocaleUpperCase",
 ]);
+
+const GIVEN_NAME = /^(?:name|topic|tag|label|(?:topic|item|author)Name)$/u;
+const SQL_CASE_NEXT = /\b(?:lower|upper)\(\s*$/iu;
+
+function isGivenName(node: ESTree.Node): boolean {
+  const at = bare(node);
+
+  if (isReference(at)) return GIVEN_NAME.test(at.name);
+
+  return at.type === "MemberExpression" && GIVEN_NAME.test(memberName(at) ?? "");
+}
+
+function changesCaseOfName(node: ESTree.CallExpression): boolean {
+  return (
+    node.callee.type === "MemberExpression" &&
+    CASE_CHANGES.has(memberName(node.callee) ?? "") &&
+    isGivenName(withoutCase(node))
+  );
+}
 
 function calls(
   context: Context,
@@ -37,7 +56,7 @@ export const noHandCaseFoldRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Refuse a letter-case change of a text that also goes through normalize(), which is a comparison key made by hand: lower case is not case folding.",
+        "Refuse a letter-case change of a name that a person gave, or of a text that also goes through normalize(): both are a comparison key made by hand, and lower case is not case folding.",
     },
     messages: {
       key: 'Lower case is not case folding: "Straße" and "STRASSE", and "İstanbul" and "Istanbul", get different keys. Compare names through catalogKey (src/core/contract/catalog-key.ts), and other text through caseFold (src/core/contract/case-folding.ts).',
@@ -47,10 +66,18 @@ export const noHandCaseFoldRule = defineRule({
     return {
       CallExpression(node) {
         if (
+          changesCaseOfName(node) ||
           calls(context, node, NORMALIZES, CASE_CHANGES) ||
           calls(context, node, CASE_CHANGES, NORMALIZES)
         ) {
           context.report({ node, messageId: "key" });
+        }
+      },
+      TaggedTemplateExpression({ quasi }) {
+        for (const [at, expression] of quasi.expressions.entries()) {
+          if (SQL_CASE_NEXT.test(quasi.quasis[at]?.value.raw ?? "") && isGivenName(expression)) {
+            context.report({ node: expression, messageId: "key" });
+          }
         }
       },
     };
