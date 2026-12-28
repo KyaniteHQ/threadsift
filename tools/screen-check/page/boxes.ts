@@ -1,8 +1,9 @@
-import { app, drawn, nameOf, placeOf, px, scrollerOf } from "./elements.ts";
+import { app, drawn, nameOf, placeOf, px, scrollerOf, scrolls } from "./elements.ts";
 import type { Fault } from "./elements.ts";
 import { fontFaults } from "./fonts.ts";
 
 const FLOATS = new Set(["absolute", "fixed"]);
+const MOST_SLIVER = 12;
 
 function isHeld(element: Element | null): boolean {
   if (element === null || element === document.body) return false;
@@ -119,6 +120,20 @@ function hidingBar(element: Element): Array<Fault> {
     : [];
 }
 
+function sliver(element: Element): Array<Fault> {
+  if (element.matches("main") || element.querySelector("main") !== null) return [];
+
+  const down = scrolls(element) ? element.scrollHeight - element.clientHeight : 0;
+  const across = ["auto", "scroll"].includes(getComputedStyle(element).overflowX)
+    ? element.scrollWidth - element.clientWidth
+    : 0;
+  const extra = [down, across].find((each) => each > 0 && each < MOST_SLIVER);
+
+  return extra === undefined
+    ? []
+    : [{ rule: "sliver-scroll", what: `${placeOf(element)} scrolls by ${String(extra)}px` }];
+}
+
 export function boxFaults(): Array<Fault> {
   const elements = drawn();
 
@@ -128,5 +143,6 @@ export function boxFaults(): Array<Fault> {
     ...[...app().querySelectorAll("*")].flatMap((element) => escapes(element)),
     ...elements.flatMap((element) => emptyGaps(element)),
     ...elements.flatMap((element) => hidingBar(element)),
+    ...elements.flatMap((element) => sliver(element)),
   ];
 }

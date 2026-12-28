@@ -1,4 +1,4 @@
-import { SETTINGS, STYLE, THEME } from "../../design/system/settings-table.ts";
+import { LOOK_ROWS, SETTINGS, STYLE, THEME } from "../../design/system/settings-table.ts";
 import { DEFAULTS, STORAGE_KEY } from "../../design/system/settings.ts";
 import { ITEM_VIEWS } from "../../src/core/contract/item-contract.ts";
 import { itemPath } from "../../src/core/contract/item-path.ts";
@@ -16,6 +16,7 @@ import type { Part, WalkPlan, WalkScreen } from "./walk-screens.ts";
 import type { Landmarks } from "./walk-visit.ts";
 
 const AT_ONCE = 6;
+const TEXT_SIZE = "size";
 const SEARCH = { role: "searchbox", name: "Search items" } as const;
 const VIEWS = [SEARCH, { role: "navigation", name: "View" }] as const;
 const SHOWS = {
@@ -187,6 +188,9 @@ export function walkPlan({
   ];
   const share = shareOf(all, part, widths.includes("phone"));
   const [first = null] = all;
+  const textSize = LOOK_ROWS.find(({ key }) => key === TEXT_SIZE);
+
+  if (textSize === undefined) throw new Error("The Look has no Text size to walk.");
 
   return {
     atOnce: AT_ONCE,
@@ -199,6 +203,10 @@ export function walkPlan({
       themes: THEME.options.flatMap(({ followsDevice, id }) =>
         followsDevice === undefined ? [id] : [],
       ),
+      textSizes: {
+        attribute: textSize.attribute,
+        options: textSize.options.map(({ id }) => id),
+      },
     },
     screens: share.screens,
     playedElsewhere: share.screens.some((screen) => screen === first) ? null : first,

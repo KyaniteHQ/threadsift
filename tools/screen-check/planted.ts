@@ -23,6 +23,7 @@ const FACE = join(
 );
 const STORAGE_KEY = "planted-look";
 const FIRST_LOADS = 2;
+const SLOW_FACE_MS = 500;
 const FIRST: Landmarks = [{ role: "heading", name: "Planted" }];
 
 interface Planted {
@@ -175,6 +176,53 @@ const PLANTED: Readonly<Record<string, Planted>> = {
       <p hidden><button onclick="this.textContent = 'Copied it'">Copy</button> <button>Close</button></p>`,
     faults: ['press-moves: p > button "Close"'],
   },
+  "slow-face": {
+    body: `
+      <style>@font-face { font-family: Slow; src: url("/slow.woff2"); }</style>
+      <button onclick="this.style.fontFamily = 'Slow, serif'">Slow face</button>`,
+    faults: [],
+  },
+  "small-field": {
+    body: `
+      <style>.app[data-size="small"] input { font-size: 13px; }</style>
+      <label>Small field <input></label>
+      <script>Object.assign(document.querySelector(".app").dataset, { bp: "phone", size: "large" })</script>`,
+    faults: ['small-field: label > input "Small field" has text of 13px'],
+  },
+  "data-grows": {
+    body: `
+      <div style="display: flex"><span>1</span><button>Beside count</button></div>
+      <div style="display: flex; gap: 40px"><select aria-label="Loose"><option>a</option></select><button>Beside select</button></div>`,
+    faults: ['grown-data: div > button "Beside count"', 'grown-data: div > button "Beside select"'],
+  },
+  "narrow-memory": {
+    body: `
+      <div><button>Told by a font</button></div>
+      <div><button>Told by a size</button></div>
+      <script>
+        const [byFont, bySize] = document.querySelectorAll("button");
+        const app = document.querySelector(".app");
+        const indent = (button) => { if (app.clientWidth < 1000) button.style.marginInlineStart = "24px"; };
+        document.fonts.addEventListener("loadingdone", () => indent(byFont));
+        new ResizeObserver(() => indent(bySize)).observe(app);
+      </script>`,
+    faults: [
+      'narrow-memory: div > button "Told by a font"',
+      'narrow-memory: div > button "Told by a size"',
+    ],
+  },
+  "large-text": {
+    body: `<button style="width: 160px; font-size: 1rem; white-space: nowrap">A label of words</button><button style="width: 120px; overflow: clip"><span style="display: block; overflow: clip; font-size: 1rem; white-space: nowrap; text-overflow: ellipsis">A name cut short</span></button><button style="width: 120px; font-size: 1rem"><span style="display: -webkit-box; overflow: clip; -webkit-box-orient: vertical; -webkit-line-clamp: 1">A quote cut after its first line</span></button>`,
+    faults: ['big-text-spill: main > button "A label of words"'],
+  },
+  sliver: {
+    body: `<div style="height: 48px; overflow: auto"><div style="height: 53px">Sliver</div></div>`,
+    faults: ["sliver-scroll: main > div"],
+  },
+  "covered-edge": {
+    body: `<div><button style="height: 100px">Edge press</button></div><a href="#edge" style="position: absolute; margin-top: -4px; width: 200px; height: 24px" aria-label="Edge link"></a>`,
+    faults: ['covered: div > button "Edge press" lies under a "Edge link"'],
+  },
   "dark-icon": {
     body: `<button aria-label="Dark icon" style="background: #000"><svg width="20" height="20"><path d="M0 0h20v20H0z" fill="#000"/></svg></button>`,
     faults: ['faint-mark: main > button "Dark icon"'],
@@ -229,6 +277,10 @@ function answerer(face: Buffer) {
       response.destroy();
     } else if (pathname === "/face.woff2") {
       response.end(face);
+    } else if (pathname === "/slow.woff2") {
+      setTimeout(() => {
+        response.end(face);
+      }, SLOW_FACE_MS);
     } else {
       response.statusCode = { "/api/broken": 500, "/missing.woff2": 404 }[pathname] ?? 200;
       response.end("{}");
@@ -270,6 +322,7 @@ export async function plantedSurprises(browser: Browser, atOnce: number): Promis
             first: { style: "plain", theme: "light" },
             styles: [{ style: "plain" }],
             themes: ["light", "dark"],
+            textSizes: { attribute: "data-size", options: ["small", "large"] },
           },
           screens: Object.entries(PLANTED).map(([name, { shows = FIRST }]) => ({
             name,

@@ -27,9 +27,17 @@ import {
   revealedControls,
 } from "./moves.ts";
 import { takeShifts } from "./shifts.ts";
+import {
+  bigTextSpills,
+  forgottenPlaces,
+  grownData,
+  narrowForOneTask,
+  smallFields,
+} from "./stress.ts";
 
 const screenCheck = {
   aimAt,
+  bigTextSpills,
   boxFaults,
   calm,
   canvasFaults,
@@ -37,6 +45,8 @@ const screenCheck = {
   controls,
   dressed,
   fillForm,
+  forgottenPlaces,
+  grownData,
   hasChanged,
   hasNewControls,
   hasNewFloat,
@@ -53,10 +63,12 @@ const screenCheck = {
   measure,
   measureLayer: (floors: Floors) => measure({ ...floors, within: LAYER }),
   moved,
+  narrowForOneTask,
   rememberStates,
   revealedControls,
   ringFaults,
   showLook,
+  smallFields,
   latestPart,
   still,
   takeShifts,

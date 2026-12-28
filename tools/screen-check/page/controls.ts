@@ -23,6 +23,10 @@ const PROBES = [
   [0.9, 0.5],
   [0.5, 0.15],
   [0.5, 0.85],
+  [0.03, 0.5],
+  [0.97, 0.5],
+  [0.5, 0.03],
+  [0.5, 0.97],
 ] as const;
 const VISIBLE_FILL = 1.02;
 const VISIBLE_EDGE = 1.2;

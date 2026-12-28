@@ -72,6 +72,16 @@ const REFUSED = [
     ":root { --base: 15px; --note: calc(var(--base) * 1.2) }\n.note { font-size: var(--note) }",
     "a.css:2 stays the same size",
   ],
+  [".tip { opacity: 0 }\n.row:hover .tip { opacity: 1 }", "a pointer alone"],
+  [".act { visibility: hidden }\n.card:hover > .act { visibility: visible }", "a pointer alone"],
+  [".row { .menu { display: none } &:hover .menu { display: grid } }", "a pointer alone"],
+  [".cue { clip-path: inset(50%) }\n.key:hover .cue { clip-path: none }", "a pointer alone"],
+  [
+    ":root { --gone: 0 }\n.tip { opacity: var(--gone) }\n.row:hover .tip { opacity: 0.9 }",
+    "a pointer alone",
+  ],
+  [".tip { opacity: var(--shown, 0) }\n.row:hover .tip { --shown: 1 }", "a pointer alone"],
+  ['.hint:hover::after { content: "More" }', "a pointer alone"],
 ] as const;
 
 it.each(REFUSED)("refuses %s", (text, message) => {
@@ -102,6 +112,10 @@ const ACCEPTED = [
   ".row.unread .mark { border-color: CanvasText; background: red }",
   ":root { --floor: 12px; --note: max(var(--floor), 0.9rem) }\n.note { font-size: var(--note) }",
   ".key:disabled { opacity: 0.5 }\n.key { &:hover:where(:not(:disabled)) { opacity: 1 } }",
+  ".tip { opacity: 0.6 }\n.row:hover .tip { opacity: 1 }",
+  ".tip { opacity: 0 }\n.row:hover .tip { opacity: 0 }",
+  ".tip { display: none }\n.row[data-open] .tip { display: block }\n.row:hover .tip { color: red }",
+  '.row::after { content: "x" }\n.row:hover::after { content: "y" }',
 ];
 
 it.each(ACCEPTED)("accepts %s", (text) => {
@@ -123,6 +137,10 @@ it.each([
   ['const TALL = "max-h-[50vh]";', "50vh"],
   ['<p className="transition-[color,opacity]" />', "transition-"],
   ['<p style={{ transition: "background 1s" }} />', "transition"],
+  ['<p className="invisible group-hover:visible" />', "group-hover:visible"],
+  ['<p className="hidden peer-hover/row:block" />', "peer-hover/row:block"],
+  ['<p className="opacity-0 group-hover/card:opacity-100" />', "group-hover/card:opacity-100"],
+  ["<p className=\"hover:after:content-['More']\" />", "hover:after:content-"],
 ])("refuses %s in a component", (text, found) => {
   expect(cssProblems([], [{ path: "a.tsx", text }])).toStrictEqual([
     expect.stringContaining(`a.tsx:1: ${found}`),
@@ -150,6 +168,12 @@ it("tells of a reduced motion rule in another stylesheet that may lose", () => {
   ];
 
   expect(cssProblems(sheets, [])).toStrictEqual([expect.stringContaining("b.css:1")]);
+});
+
+it("accepts utilities that restyle what is already in view", () => {
+  const text = `<p className="group-hover:underline opacity-60 hover:opacity-100 group-hover:hidden" /><p className="peer-hover:opacity-0" />`;
+
+  expect(cssProblems([], [{ path: "a.tsx", text }])).toStrictEqual([]);
 });
 
 it("accepts the clip utilities and window units that follow the toolbars", () => {

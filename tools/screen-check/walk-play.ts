@@ -8,6 +8,7 @@ import {
   partFaults,
   requestFaults,
   settle,
+  smallFieldFaults,
   TOUCH_FLOORS,
 } from "./walk-visit.ts";
 import type { Finding, Seen, Visit } from "./walk-visit.ts";
@@ -66,6 +67,8 @@ const keepsOwnLook = ({ looks, network }: Playing) => network.refused.has(looks.
 
 async function inspect(playing: Playing, { name }: Control): Promise<void> {
   const { add, isPhone, page, size } = playing;
+  await page.evaluate(dressAndSettle);
+
   const hasLayer = await page.evaluate(() => window.screenCheck.markLayer());
   const outside = async (where: string) => {
     const faults = await page.evaluate(() => window.screenCheck.layerFaults());
@@ -79,14 +82,19 @@ async function inspect(playing: Playing, { name }: Control): Promise<void> {
     (floors) => window.screenCheck.measure(floors),
     FLOORS,
   );
-  const faults = await page.evaluate(() => [
-    ...window.screenCheck.boxFaults(),
-    ...window.screenCheck.controlFaults(),
-  ]);
+  const faults = await page.evaluate(
+    (isGrown) => [
+      ...window.screenCheck.boxFaults(),
+      ...window.screenCheck.controlFaults(),
+      ...(isGrown ? window.screenCheck.grownData() : []),
+      ...window.screenCheck.bigTextSpills(),
+    ],
+    hasLayer || (await page.evaluate(() => window.screenCheck.hasNewControls())),
+  );
 
   add("sideways", sideways);
   add("cut-text", cutText);
-  for (const { rule, what } of faults) add(rule, [what]);
+  for (const { rule, what } of faults.concat(await smallFieldFaults(playing))) add(rule, [what]);
 
   const hasNewParts = hasLayer || (await page.evaluate(() => window.screenCheck.hasNewControls()));
 

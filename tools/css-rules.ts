@@ -19,6 +19,19 @@ const GROUND = /^(?:none|transparent)$|\b(?:gradient|url)\(|^var\(--(?:bg|surfac
 const HOLDS_CHILDREN = /^(?:contain|transform|will-change)$/u;
 const PLACED = /^(?:relative|absolute|fixed|sticky)$/u;
 const PRESSED = /:(?:hover|active)\b/u;
+const HOVERED = /:hover\b/u;
+const VARIABLE_USE = /var\(\s*(?<name>--[\w-]+)\s*(?:,\s*(?<fallback>[^)]*))?\)/u;
+const HIDDEN_AS: ReadonlyArray<readonly [property: RegExp, hidden: RegExp]> = [
+  [/^display$/u, /^none\b/u],
+  [/^visibility$/u, /^(?:hidden|collapse)\b/u],
+  [/^content-visibility$/u, /^hidden\b/u],
+  [/^opacity$/u, /^0(?:\.0+)?%?$/u],
+  [/^clip-path$/u, /^inset\(\s*(?:50|100)%/u],
+  [/^(?:max-)?(?:height|width|block-size|inline-size)$/u, /^0(?:px|rem|em)?$/u],
+  [/^scale$/u, /^0$/u],
+  [/^transform$/u, /scale\(\s*0\s*\)/u],
+];
+const NO_CONTENT = /^(?:none|normal|""|'')$/u;
 const OFF_WAYS = [
   { off: /:disabled/u, guard: /:(?:disabled|enabled)\b/u },
   { off: /\[aria-disabled/u, guard: /\[aria-disabled/u },
@@ -53,6 +66,10 @@ const UTILITIES: ReadonlyArray<readonly [utility: RegExp, message: string]> = [
   [
     /(?<![\w-])transition-(?:all|colors)(?![\w-])|\btransition(?:Property)?:\s*["'`]?(?:all|background|color|fill|stroke)\b|\btransition-\[(?:all|background|color|fill|stroke)\b/gu,
     "fades a theme colour, so text and ground disagree while the Theme switches. Fade opacity, or a registered property that only hover changes",
+  ],
+  [
+    /(?<![\w-])(?:(?:group|peer)-hover(?:\/[\w-]+)?|(?:in-)?\[[^\]\s"'`]*:hover[^\]\s"'`]*\]):(?:(?:before|after):)?(?:block|inline|inline-block|flex|inline-flex|grid|contents|table|visible|content-\[[^\]]*\])(?![\w-])|(?<![\w-])hover:(?:before|after):(?:block|inline|inline-block|flex|inline-flex|grid|visible|content-\[[^\]]*\])(?![\w-])/gu,
+    "a pointer alone brings this into view, beside what the keyboard focus shows and never for touch. Show it with kit/Tooltip or from state",
   ],
 ];
 
@@ -373,6 +390,89 @@ const pressedWhileDisabled: Check = (rule, rules) => {
   });
 };
 
+const resolved = (value: string, rules: ReadonlyArray<SheetRule>): Array<string> => {
+  const use = VARIABLE_USE.exec(value)?.groups;
+
+  if (use === undefined) return [value];
+
+  const own = rules.flatMap(({ declarations, selectors }) =>
+    selectors.some((selector) => HOVERED.test(selector))
+      ? []
+      : declarations.filter(({ name }) => name === use["name"]).map((each) => each.value),
+  );
+  const fallback = use["fallback"]?.trim();
+
+  return [...own, ...(fallback === undefined ? [] : [fallback])];
+};
+
+function isHiddenBy(
+  { name, value }: Declaration,
+  property: string,
+  rules: ReadonlyArray<SheetRule>,
+): boolean {
+  const hidden = HIDDEN_AS.find(([each]) => each.test(property))?.[1];
+
+  return (
+    name === property &&
+    hidden !== undefined &&
+    resolved(value, rules).some((each) => hidden.test(each))
+  );
+}
+
+function shownOnHover(
+  rule: SheetRule,
+  selector: string,
+  { name, value }: Declaration,
+  rules: ReadonlyArray<SheetRule>,
+): boolean {
+  const atRest = rules.filter(
+    (other) =>
+      !other.selectors.some((each) => HOVERED.test(each)) && appliesWith(other, rule, selector),
+  );
+
+  if (name === "content") {
+    return (
+      /::?(?:before|after)\b/u.test(selector) &&
+      !NO_CONTENT.test(value) &&
+      !atRest.some((other) => valueOf(other, "content") !== undefined)
+    );
+  }
+
+  return atRest.some((other) =>
+    other.declarations.some((hiding) => {
+      const property = name.startsWith("--") ? hiding.name : name;
+
+      return (
+        isHiddenBy(hiding, property, rules) &&
+        (name.startsWith("--")
+          ? hiding.value.includes(`var(${name}`)
+          : !resolved(value, rules).some((each) =>
+              isHiddenBy({ ...hiding, value: each }, property, rules),
+            ))
+      );
+    }),
+  );
+}
+
+const hoverReveal: Check = (rule, rules) =>
+  rule.selectors.flatMap((selector) => {
+    if (!HOVERED.test(selector)) return [];
+
+    return rule.declarations.flatMap((declaration) =>
+      variantsOf(selector)
+        .filter((variant) => HOVERED.test(variant))
+        .some((variant) => shownOnHover(rule, variant, declaration, rules))
+        ? [
+            valueFinding(
+              { ...rule, selectors: [selector] },
+              declaration,
+              "a pointer alone brings this into view, beside what the keyboard focus shows and never for touch. Show it with kit/Tooltip or from state",
+            ),
+          ]
+        : [],
+    );
+  });
+
 const survives = ({ name, value }: Declaration) =>
   KEPT_IN_FORCED.test(name) &&
   !/^(?:none|0|transparent)$/u.test(value) &&
@@ -481,6 +581,7 @@ const CHECKS: ReadonlyArray<Check> = [
   lostOverride,
   defeatedStillness,
   pressedWhileDisabled,
+  hoverReveal,
 ];
 
 const LITERAL = /"[^"\n]*"|'[^'\n]*'|`[^`]*`/gu;
@@ -503,6 +604,14 @@ const PARTNERS: ReadonlyArray<readonly [utility: RegExp, partner: RegExp, messag
   ],
 ];
 
+const SHOWN_FROM_NOTHING: ReadonlyArray<readonly [utility: RegExp, hidden: RegExp]> = [
+  [
+    /(?<![\w-])(?:group|peer)-hover(?:\/[\w-]+)?:opacity-(?!0(?![\w.]))[\w.[\]%]+/u,
+    /(?<![\w:-])opacity-0(?![\w.])/u,
+  ],
+  [/(?<![\w-])hover:opacity-(?!0(?![\w.]))[\w.[\]%]+/u, /(?<![\w:-])opacity-0(?![\w.])/u],
+];
+
 const lineIn = (text: string, index: number) => String(text.slice(0, index).split("\n").length);
 
 const markupProblems = ({ path, text }: Source): Array<string> => [
@@ -518,6 +627,17 @@ const markupProblems = ({ path, text }: Source): Array<string> => [
       return found === undefined || partner.test(literal)
         ? []
         : [`${path}:${lineIn(text, index)}: ${found}: ${message}`];
+    }),
+  ),
+  ...[...text.matchAll(LITERAL)].flatMap(({ 0: literal, index }) =>
+    SHOWN_FROM_NOTHING.flatMap(([utility, hidden]) => {
+      const found = utility.exec(literal)?.[0];
+
+      return found === undefined || !hidden.test(literal)
+        ? []
+        : [
+            `${path}:${lineIn(text, index)}: ${found}: a pointer alone brings this into view. Show it with kit/Tooltip or from state`,
+          ];
     }),
   ),
 ];

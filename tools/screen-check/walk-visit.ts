@@ -11,6 +11,7 @@ import { sequence } from "../sample-instance/sequence.ts";
 import type { Fault } from "./page/elements.ts";
 import type { ScreenCheck } from "./page/main.ts";
 import type { Control } from "./page/moves.ts";
+import type { TextSizes } from "./page/stress.ts";
 
 declare global {
   interface Window {
@@ -32,6 +33,7 @@ export interface Looks {
   readonly first: Look;
   readonly styles: ReadonlyArray<Look>;
   readonly themes: ReadonlyArray<string>;
+  readonly textSizes: TextSizes;
 }
 
 interface Held {
@@ -74,6 +76,8 @@ const MAIN = "/__screen-check/page/main.ts";
 const TALLEST = 6000;
 const STEP_MS = 1500;
 const LOAD_MS = 15_000;
+const NARROW_SHARE = 0.55;
+const NARROWEST = 320;
 
 const GIVEN_UP = "net::ERR_ABORTED";
 const NOT_SIGNED_IN = 401;
@@ -435,7 +439,27 @@ const show = async ({ looks, page }: Visit, shown: Look) => {
   await page.evaluate(dressAndSettle);
 };
 
-async function shapeFaults({ isPhone, page }: Visit) {
+export const smallFieldFaults = ({ looks, page }: Visit) =>
+  page.evaluate((sizes) => window.screenCheck.smallFields(sizes), looks.textSizes);
+
+async function narrowFaults(visit: Visit) {
+  const { page, size } = visit;
+  const narrow = Math.max(NARROWEST, Math.round(size.width * NARROW_SHARE));
+
+  await page.evaluate((share) => {
+    window.screenCheck.narrowForOneTask(share);
+  }, narrow);
+  await page.setViewportSize({ width: narrow, height: size.height });
+  await settle(visit);
+  await page.setViewportSize(size);
+  await settle(visit);
+  await page.evaluate(dressAndSettle);
+
+  return page.evaluate(() => window.screenCheck.forgottenPlaces());
+}
+
+async function shapeFaults(visit: Visit) {
+  const { isPhone, page } = visit;
   const { cutText, sideways, smallTargets, smallText } = await page.evaluate(
     (floors) => window.screenCheck.measure(floors),
     isPhone ? TOUCH_FLOORS : FLOORS,
@@ -447,6 +471,7 @@ async function shapeFaults({ isPhone, page }: Visit) {
     byRule("small-text", smallText),
     byRule("small-target", smallTargets),
     await page.evaluate(() => window.screenCheck.boxFaults()),
+    await smallFieldFaults(visit),
     isPhone ? await page.evaluate(() => window.screenCheck.ringFaults()) : [],
   ].flat();
 }
@@ -481,6 +506,7 @@ async function styleFaults(visit: Visit, style: Look): Promise<Array<Finding>> {
 
     if (theme === looks.themes[0]) {
       await grow(visit);
+      await page.evaluate(dressAndSettle);
       add(name, await shapeFaults(visit));
       add(`${name}-forced`, await forcedFaults(visit));
     }
@@ -513,8 +539,9 @@ export async function partFaults(visit: Visit): Promise<Array<Finding>> {
         ...window.screenCheck.markFaults(),
         ...window.screenCheck.controlFaults(),
       ]);
+      const small = theme === looks.themes[0] ? await smallFieldFaults(visit) : [];
 
-      found.push(...faults.map(({ rule, what }) => ({ rule, at, what })));
+      found.push(...faults.concat(small).map(({ rule, what }) => ({ rule, at, what })));
     });
   });
   await show(visit, looks.first);
@@ -543,9 +570,12 @@ export async function inspectScreen(visit: Visit): Promise<Seen> {
   const asSeen = await page.evaluate(() => [
     ...window.screenCheck.boxFaults(),
     ...window.screenCheck.controlFaults(),
+    ...window.screenCheck.grownData(),
+    ...window.screenCheck.bigTextSpills(),
   ]);
+  const narrowed = await narrowFaults(visit);
 
-  findings.push(...asSeen.map(({ rule, what }) => ({ rule, at, what })));
+  findings.push(...asSeen.concat(narrowed).map(({ rule, what }) => ({ rule, at, what })));
   await sequence([...looks.styles], async (style) => {
     findings.push(...(await styleFaults(visit, style)));
   });
