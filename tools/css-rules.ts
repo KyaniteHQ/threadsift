@@ -23,7 +23,7 @@ const CLASS = /\.(?<name>[a-z][\w-]*)/gu;
 const SELECTOR_PART = /[.#]?[\w-]+|\[[^\]]*\]|:{1,2}[\w-]+(?:\([^)]*\))?/gu;
 
 const STATE =
-  /\.(?:open|on|active|current|selected|checked)\b|:checked|\[(?:aria-(?:current|pressed|selected|checked)|data-(?:state|selected|active|open))(?:="(?!false)[^"\]]*")?\]/gu;
+  /\.(?:active|checked|current|folded|invalid|on|open|over|pressed|read|selected|unread)\b|:checked|\[(?:aria-(?:current|pressed|selected|checked)|data-(?:state|selected|active|open))(?:="(?!false)[^"\]]*")?\]|\[data-[\w-]+="?(?:true|false)"?\]/gu;
 const KEPT_IN_FORCED = /^(?:border|outline|text-decoration|font-weight|content|display)\b/u;
 const VARIABLE = /var\((?<name>--[\w-]+)/gu;
 const SCALES =
@@ -297,7 +297,9 @@ const pressedWhileDisabled: Check = (rule, rules) => {
 };
 
 const survives = ({ name, value }: Declaration) =>
-  KEPT_IN_FORCED.test(name) && !/^(?:none|0|transparent)$/u.test(value);
+  KEPT_IN_FORCED.test(name) &&
+  !/^(?:none|0|transparent)$/u.test(value) &&
+  (!name.endsWith("-color") || SYSTEM_GROUND.test(value));
 
 const lostState: Check = (rule, rules) => {
   const mark = rule.declarations.find(
