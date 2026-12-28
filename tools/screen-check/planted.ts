@@ -212,8 +212,11 @@ const PLANTED: Readonly<Record<string, Planted>> = {
     ],
   },
   "large-text": {
-    body: `<button style="width: 160px; font-size: 1rem; white-space: nowrap">A label of words</button><button style="width: 120px; overflow: clip"><span style="display: block; overflow: clip; font-size: 1rem; white-space: nowrap; text-overflow: ellipsis">A name cut short</span></button><button style="width: 120px; font-size: 1rem"><span style="display: -webkit-box; overflow: clip; -webkit-box-orient: vertical; -webkit-line-clamp: 1">A quote cut after its first line</span></button>`,
-    faults: ['big-text-spill: main > button "A label of words"'],
+    body: `<div style="display: flex; flex-direction: column; align-items: start; gap: 40px"><button style="width: 160px; font-size: 1rem; white-space: nowrap">A label of words</button><button style="width: 120px; overflow: clip"><span style="display: block; overflow: clip; font-size: 1rem; white-space: nowrap; text-overflow: ellipsis">A name cut short</span></button><button style="width: 120px; font-size: 1rem"><span style="display: -webkit-box; overflow: clip; -webkit-box-orient: vertical; -webkit-line-clamp: 1">A quote cut after its first line</span></button><button style="height: 34px; padding: 0; font-size: 1rem">Tall</button><button style="height: 40px; padding: 0; width: 100px; font-size: 1rem">Words that wrap</button></div>`,
+    faults: [
+      'big-text-spill: div > button "A label of words"',
+      'big-text-spill: div > button "Words that wrap"',
+    ],
   },
   sliver: {
     body: `<div style="height: 48px; overflow: auto"><div style="height: 53px">Sliver</div></div>`,

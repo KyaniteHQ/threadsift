@@ -179,7 +179,14 @@ function within(part: DOMRect, box: DOMRect): DOMRect {
   );
 }
 
+function inked({ height, width, x, y }: DOMRect, fontSize: number): DOMRect {
+  const spare = Math.max(0, height - fontSize) / 2;
+
+  return new DOMRect(x, y + spare, width, height - spare * 2);
+}
+
 function partsOf(element: Element): Array<DOMRect> {
+  const fontSize = px(getComputedStyle(element).fontSize);
   const parts = Array.from(element.childNodes).flatMap((node): Array<DOMRect> => {
     if (node instanceof Element) {
       const { position } = getComputedStyle(node);
@@ -193,7 +200,9 @@ function partsOf(element: Element): Array<DOMRect> {
 
     range.selectNodeContents(node);
 
-    return node.textContent?.trim() === "" ? [] : Array.from(range.getClientRects());
+    return node.textContent?.trim() === ""
+      ? []
+      : Array.from(range.getClientRects(), (rect) => inked(rect, fontSize));
   });
 
   if (!truncates(element)) return parts;
