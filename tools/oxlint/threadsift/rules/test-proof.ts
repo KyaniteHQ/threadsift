@@ -5,6 +5,12 @@ import { nodeReaches } from "../shared/called-source.ts";
 import { claimOf, claimsReached, emptyOf, passesWithout } from "../shared/test-claims.ts";
 import type { Claim, Known } from "../shared/test-claims.ts";
 import {
+  comparesSeals,
+  comparesSealsIn,
+  leavesEarly,
+  skippedOption,
+} from "../shared/test-evidence.ts";
+import {
   ancestorsOf,
   calledName,
   constantOf,
@@ -442,7 +448,7 @@ export const testProofRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Refuse a test that can pass without proving anything: an unnamed error, one of several statuses, only an upper limit, a missing value that counts as an empty one, and an answer whose status nobody reads.",
+        "Refuse a test that can pass without proving anything: an unnamed error, one of several statuses, only an upper limit, a missing value that counts as an empty one, an answer whose status nobody reads, two seals that differ, and a test that is skipped.",
     },
     messages: {
       anyError:
@@ -455,6 +461,10 @@ export const testProofRule = defineRule({
         "This check also passes when the thing it is about does not exist. Fail when the value is missing: assert it first, throw, or compare without a fallback.",
       unreadStatus:
         "This reads the body of an answer without its status, so a refusal can pass for the expected answer. Assert the status first.",
+      resealed:
+        "Every seal gets its own random start value, so two seals differ also for the same secret, and this passes when the old secret was kept. Open both and compare the secrets.",
+      skipped:
+        "A skipped test proves nothing and the run still passes. Assert what the test needs from the machine, so that it fails where it cannot run.",
     },
   },
   createOnce(context) {
@@ -541,6 +551,12 @@ export const testProofRule = defineRule({
 
         checkSeveral(node);
 
+        if (comparesSeals(context, node)) context.report({ node, messageId: "resealed" });
+
+        const skipped = skippedOption(context, node);
+
+        if (skipped !== null) context.report({ node: skipped, messageId: "skipped" });
+
         const claim = claimOf(node);
 
         if (claim !== null) {
@@ -599,12 +615,19 @@ export const testProofRule = defineRule({
           context.report({ node, messageId: "unreadStatus" });
         }
       },
+      ReturnStatement(node) {
+        if (leavesEarly(context, node)) context.report({ node, messageId: "skipped" });
+      },
       CatchClause(node) {
         if (node.param === null && marksOnly(context, node)) {
           context.report({ node, messageId: "anyError" });
         }
       },
-      BinaryExpression: checkSeveral,
+      BinaryExpression(node) {
+        checkSeveral(node);
+
+        if (comparesSealsIn(context, node)) context.report({ node, messageId: "resealed" });
+      },
       LogicalExpression(node) {
         checkSeveral(node);
         checkFallback(node);

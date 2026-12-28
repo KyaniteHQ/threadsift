@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { describe, it, vi } from "vitest";
+import { describe, it, vi, onTestFinished } from "vitest";
 
 import { useSessionView } from "../web/src/app/use-session-view.ts";
 import { signedOutInAnotherTab } from "../web/src/data/entered-library.ts";
@@ -101,6 +101,7 @@ describe("the sign-out of the owner", () => {
     );
 
     const { close } = await openOn(page, createElement(Screen, { draws }));
+    onTestFinished(close);
 
     await drawn();
     keepDraft(LIBRARY, ITEM, { body: "A text the owner typed.", revision: 1 }, null);
@@ -115,6 +116,5 @@ describe("the sign-out of the owner", () => {
     await drawn();
     assert.equal(lastDrawn(draws).view.state, "signed-in");
     assert.equal(recoverDraft(LIBRARY, ITEM).draft?.body, "A text the owner typed.");
-    await close();
   });
 });

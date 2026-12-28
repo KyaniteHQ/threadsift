@@ -102,7 +102,7 @@ export async function exportDeleteRestore(page: Page): Promise<void> {
     expect(removed.filter((status) => status !== 204)).toEqual([]);
     expect(await savedLibrary(page.request)).toEqual([]);
   });
-  const other = await page.context().newPage();
+  await using other = await page.context().newPage();
 
   await test.step("restore the zip in a second tab: every Item and the Highlight are back", async () => {
     await restoredThroughScreen(other, zip);
@@ -124,5 +124,4 @@ export async function exportDeleteRestore(page: Page): Promise<void> {
     await expect(note).toHaveValue(TYPED_NOTE);
     expect((await itemDetail(page.request, first)).note.body, "the restored Note").toBeNull();
   });
-  await other.close();
 }

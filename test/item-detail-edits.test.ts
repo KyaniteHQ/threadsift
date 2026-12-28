@@ -90,12 +90,12 @@ describe("the open Item after an edit in its Reader", () => {
     fetchStandIn((path, init) => instance.request(path, init));
 
     const { close } = await draw();
+    onTestFinished(close);
 
     await until(() => detail() !== null);
     reattributed(instance, id, "Second");
     shown().actions.noteSaved(await noted(instance, id));
     await until(() => detail()?.author === "Second");
-    await close();
   });
 
   it("does not read again when only the Note changed", async () => {
@@ -109,6 +109,7 @@ describe("the open Item after an edit in its Reader", () => {
     });
 
     const { close } = await draw();
+    onTestFinished(close);
 
     await until(() => detail() !== null);
 
@@ -118,7 +119,6 @@ describe("the open Item after an edit in its Reader", () => {
     shown().actions.noteSaved(itemRevision);
     await until(() => detail()?.revision === itemRevision);
     assert.equal(reads, before);
-    await close();
   });
 
   it("reads again when the Item was opened anew and its answer is older than the Note saved before", async () => {
@@ -140,10 +140,10 @@ describe("the open Item after an edit in its Reader", () => {
     await sendNote(name, id, { body: "A note.", revision: 0 });
 
     const { close } = await draw();
+    onTestFinished(close);
 
     await until(() => detail() !== null);
     assert.equal(detail()?.note.body, "A note.");
-    await close();
   });
 
   it("drops an answer that was read before the Note was saved", async () => {
@@ -163,6 +163,7 @@ describe("the open Item after an edit in its Reader", () => {
     });
 
     const { close } = await draw();
+    onTestFinished(close);
 
     await until(() => detail() !== null);
     holding = true;
@@ -175,6 +176,5 @@ describe("the open Item after an edit in its Reader", () => {
     held.resolve();
     await until(() => detail()?.note.body === "A note.");
     assert.equal(detail()?.revision, itemRevision);
-    await close();
   });
 });

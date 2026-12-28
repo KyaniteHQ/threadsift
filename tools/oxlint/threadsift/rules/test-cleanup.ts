@@ -2,6 +2,7 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { nodeReaches } from "../shared/called-source.ts";
+import { lateReleases } from "../shared/test-releases.ts";
 import {
   ancestorsOf,
   calledName,
@@ -50,7 +51,7 @@ export const testCleanupRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Refuse a process listener of a test that stays when a step fails, a close that nobody waits for, and a cleanup that stops at its first failure.",
+        "Refuse a process listener of a test that stays when a step fails, a close that nobody waits for, a cleanup that stops at its first failure, and a cleanup that only runs when every step before it succeeds.",
     },
     messages: {
       listener:
@@ -59,17 +60,31 @@ export const testCleanupRule = defineRule({
         "Nobody waits for this close, so the next step or test file starts while it still runs, and its failure is lost. Await or return it. For a node:http server, await a promise that its close callback resolves.",
       firstFailure:
         "The first failure ends this cleanup while the other removals still run. Use Promise.allSettled and throw what was rejected afterwards.",
+      atEnd:
+        "A step before this can fail, and then this cleanup never runs, so the handle, server or folder stays for the rest of the run and a test can hang on it. Declare it with using or await using, register the cleanup with onTestFinished right after it is opened, or move it into a finally block.",
     },
   },
   createOnce(context) {
     const listens: Array<ESTree.CallExpression> = [];
     const unlistens: Array<ESTree.CallExpression> = [];
 
+    function checkEnd(node: ESTree.BlockStatement): void {
+      const { parent } = node;
+      const isBody = isFunction(parent) || (parent.type === "TryStatement" && !parent.finalizer);
+
+      if (!isBody) return;
+
+      for (const late of lateReleases(context, node.body)) {
+        context.report({ node: late, messageId: "atEnd" });
+      }
+    }
+
     return {
       before() {
         listens.length = 0;
         unlistens.length = 0;
       },
+      BlockStatement: checkEnd,
       CallExpression(node) {
         const name = methodOf(node);
         const receiver = receiverOf(node);

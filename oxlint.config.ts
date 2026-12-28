@@ -95,6 +95,12 @@ const REACT_TRANSITIONS =
 
 const STORAGE_DOORS = ["web/src/base/storage-change.ts", "web/src/data/entered-library.ts"];
 
+const SKIPS = ["skip", "skipIf", "runIf", "todo", "fixme"].map((property) => ({
+  property,
+  message:
+    "A skipped test proves nothing and the run still passes. Assert what the test needs from the machine, so that it fails where it cannot run.",
+}));
+
 const SILENT_SELECT = {
   property: "selectOption",
   message:
@@ -304,6 +310,16 @@ export default defineConfig({
         "threadsift/test-clock": "error",
         "threadsift/test-proof": "error",
         "threadsift/test-wait": "error",
+        "eslint/no-restricted-properties": [
+          "error",
+          ...SKIPS,
+          {
+            object: "process",
+            property: "platform",
+            message:
+              "A test that runs another way on another system proves less there. Assert what it needs from the machine, so that it fails where it cannot run.",
+          },
+        ],
       },
     },
     {
@@ -359,7 +375,12 @@ export default defineConfig({
         "threadsift/rounded-sql-cast": "error",
         "threadsift/service-limit": ["error", { services: [...SOURCES], platforms: PLATFORMS }],
         "threadsift/state-owner": "error",
+        "threadsift/stop-is-final": "error",
       },
+    },
+    {
+      files: ["src/**", "tools/**", "smoke/**"],
+      rules: { "threadsift/finish-reason": "error" },
     },
     {
       files: ["src/**", "tools/**"],

@@ -4,12 +4,14 @@ import type { Rule } from "@oxlint/plugins";
 import { RuleTester } from "oxlint/plugins-dev";
 import { it } from "vitest";
 
+import { finishReasonRule } from "../tools/oxlint/threadsift/rules/finish-reason.ts";
 import { lazyEntryRule } from "../tools/oxlint/threadsift/rules/lazy-entry.ts";
 import { noRoutePatternRule } from "../tools/oxlint/threadsift/rules/no-route-pattern.ts";
 import { noSqlExclusionListRule } from "../tools/oxlint/threadsift/rules/no-sql-exclusion-list.ts";
 import { retryAfterReaderRule } from "../tools/oxlint/threadsift/rules/retry-after-reader.ts";
 import { roundedSqlCastRule } from "../tools/oxlint/threadsift/rules/rounded-sql-cast.ts";
 import { serviceLimitRule } from "../tools/oxlint/threadsift/rules/service-limit.ts";
+import { stopIsFinalRule } from "../tools/oxlint/threadsift/rules/stop-is-final.ts";
 import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
 
 RuleTester.describe = (_name, run) => {
@@ -188,5 +190,34 @@ refuses("lazy-entry", lazyEntryRule, {
     'export * from "./room.ts";',
     'const handlers = import("./handlers.ts");',
     'const { handle } = await import("./handlers.ts");',
+  ],
+});
+
+refuses("stop-is-final", stopIsFinalRule, {
+  valid: [
+    "class Poller { private stopped = false; private timer: Timer | null = null; ask() { if (this.stopped) return; this.timer ??= make(); } stop() { this.stopped = true; this.timer = null; } }",
+    "class Poller { private timer: Timer | null = null; start() { if (this.timer !== null) return; this.timer = make(); } stop() { this.timer = null; } }",
+    "class Poller { private state: State = idle; ask() { if (this.state.kind === 'idle') this.state = make(); } stop() { this.state = stopped; } }",
+    "class Draft { private text: string | null = null; save(value: string) { this.text = value; } close() { this.text = null; } }",
+  ],
+  invalid: [
+    "class Poller { #timer: Timer | null = null; read() { if (!this.#timer) this.#timer = make(); return this.#timer; } dispose() { this.#timer?.end(); this.#timer = null; } }",
+    "function watching() { let watcher: Watcher | undefined; return { watch() { watcher ??= new Watcher(); }, close() { watcher?.close(); watcher = undefined; } }; }",
+    "let pool: Pool | null = null; export function poolOf() { return (pool ??= new Pool()); } export async function closePool() { await pool?.drain(); pool = null; }",
+    "class Poller { private timer: Timer | null = null; ask() { this.timer ||= make(); } private drop() { delete this.timer; } shutdown() { this.drop(); } }",
+  ],
+});
+
+refuses("finish-reason", finishReasonRule, {
+  valid: [
+    'const { text, finishReason } = await generateText({ model }); if (finishReason !== "stop") throw new Error("cut");',
+    "export const wrap = { wrapGenerate: ({ doGenerate }) => doGenerate() };",
+    "async function ask() { const answer = await generateText({ model }); return refused(answer) ?? answer.text; } function refused(answer) { return answer.finishReason === 'stop' ? null : 'cut'; }",
+  ],
+  invalid: [
+    "async function ask() { const { text } = await generateText({ model }); return text; }",
+    'import { generateObject as shaped } from "ai"; async function ask() { const { object } = await shaped({ model }); return object; }',
+    "async function ask(model, options) { const answer = await model.doStream(options); return answer.stream; }",
+    "const send = (prompt) => generateText({ model, prompt }); async function ask() { const { text } = await send('x'); return text; }",
   ],
 });

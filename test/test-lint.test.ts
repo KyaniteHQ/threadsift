@@ -449,3 +449,218 @@ tester.run("test-wait", testWaitRule, {
     },
   ],
 });
+
+tester.run("test-cleanup at the end", testCleanupRule, {
+  valid: [
+    {
+      code: 'it("a", async () => { const app = await start(); onTestFinished(() => app.close()); await app.request(); await app.close(); });',
+      filename: inTest,
+    },
+    {
+      code: 'it("a", () => { const db = open(); try { db.run(); } finally { db.close(); } });',
+      filename: inTest,
+    },
+    {
+      code: 'it("a", async () => { const server = await start(); await server.close(); assert.equal(await reached(server.url), false); });',
+      filename: inTest,
+    },
+    {
+      code: 'it("a", async () => { await using pool = await openPool(); await pool.query(); });',
+      filename: inTest,
+    },
+    {
+      code: 'it("a", async () => { const lock = await claim(); await work(lock); await lock.release(); });',
+      filename: inTest,
+    },
+  ],
+  invalid: [
+    {
+      code: 'it("a", async () => { const folder = await mkdtemp("x-"); await run(folder); assert.ok(exists(folder)); await rm(folder, { recursive: true }); });',
+      filename: inTest,
+      errors: [{ messageId: "atEnd" }],
+    },
+    {
+      code: 'it("a", () => { const spy = vi.spyOn(console, "warn"); run(); assert.equal(spy.mock.calls.length, 1); spy.mockRestore(); });',
+      filename: inTest,
+      errors: [{ messageId: "atEnd" }],
+    },
+    {
+      code: 'it("a", async () => { const { url, stop } = await launch(); assert.equal((await fetch(url)).status, 200); await stop(); });',
+      filename: inTest,
+      errors: [{ messageId: "atEnd" }],
+    },
+    {
+      code: 'it("a", () => { const unsubscribe = store.subscribe(seen); store.set(1); assert.equal(calls, 1); unsubscribe(); });',
+      filename: inTest,
+      errors: [{ messageId: "atEnd" }],
+    },
+    {
+      code: 'it("a", () => { vi.useFakeTimers(); run(); assert.equal(calls, 1); vi.useRealTimers(); });',
+      filename: inTest,
+      errors: [{ messageId: "atEnd" }],
+    },
+    {
+      code: 'it("a", () => { const saved = globalThis.fetch; globalThis.fetch = fake; run(); assert.equal(calls, 1); globalThis.fetch = saved; });',
+      filename: inTest,
+      errors: [{ messageId: "atEnd" }],
+    },
+    {
+      code: 'it("a", async () => { const server = listening(); await ask(server); server.close(); await once(server, "close"); });',
+      filename: inTest,
+      errors: [{ messageId: "atEnd" }],
+    },
+  ],
+});
+
+tester.run("test-clock windows", testClockRule, {
+  valid: [
+    {
+      code: 'it("a", async () => { const before = Date.now(); await act(); expect(row.at).toBeGreaterThanOrEqual(before + 5); expect(row.at).toBeLessThanOrEqual(Date.now() + 5); });',
+      filename: inTest,
+    },
+    {
+      code: 'it("a", async () => { vi.setSystemTime(0); await act(); assert.equal(row.at, Date.now() + 5000); });',
+      filename: inTest,
+    },
+    {
+      code: 'it("a", async () => { const notBefore = Date.now() - 1000; await act(); assert.ok(row.at > notBefore); });',
+      filename: inTest,
+    },
+    {
+      code: 'it("a", () => { assert.ok(row.expiresAt > Date.now()); assert.equal(row.expiresAt - row.createdAt, DAY_MS); });',
+      filename: inTest,
+    },
+  ],
+  invalid: [
+    {
+      code: 'it("a", () => { assert.ok(Date.now() - row.savedAt < 2000); });',
+      filename: inTest,
+      errors: [{ messageId: "window" }],
+    },
+    {
+      code: 'it("a", async () => { const before = Date.now(); await act(); assert.ok(row.expiresAt - before <= 60_100); });',
+      filename: inTest,
+      errors: [{ messageId: "window" }],
+    },
+    {
+      code: 'it("a", () => { expect(job.due).toBeGreaterThan(Date.now() + 29_000); });',
+      filename: inTest,
+      errors: [{ messageId: "window" }],
+    },
+    {
+      code: 'it("a", () => { expect(job.due).toBeCloseTo(Date.now() + 30_000, -3); });',
+      filename: inTest,
+      errors: [{ messageId: "window" }],
+    },
+    {
+      code: 'it("a", () => { const age = Date.now() - row.createdAt; assert.ok(age < 1000); });',
+      filename: inTest,
+      errors: [{ messageId: "window" }],
+    },
+    {
+      code: 'it("a", () => { const start = new Date(); run(); assert.equal(Math.round((start.getTime() - row.at) / 1000), 0); });',
+      filename: inTest,
+      errors: [{ messageId: "window" }],
+    },
+  ],
+});
+
+tester.run("test-proof seals and skips", testProofRule, {
+  valid: [
+    { code: 'assert.notEqual(row.sealed_key, "sk-plaintext");', filename: inTest },
+    { code: "assert.notEqual(row.sealed_key, row.key_digest);", filename: inTest },
+    {
+      code: 'it("a", () => { const state = run(); assert.equal(state.kind, "ready"); if (state.kind !== "ready") return; assert.ok(state.value); });',
+      filename: inTest,
+    },
+    {
+      code: 'test("a", async () => { await test.step("save", async () => { if (!token) return; await save(token); }); });',
+      filename: inTest,
+    },
+    { code: 'it("a", { timeout: 5000 }, () => {});', filename: inTest },
+  ],
+  invalid: [
+    {
+      code: "assert.notStrictEqual(after.sealedToken, before.sealedToken);",
+      filename: inTest,
+      errors: [{ messageId: "resealed" }],
+    },
+    {
+      code: "expect(row().sealed_api_key).not.toBe(first.sealed_api_key);",
+      filename: inTest,
+      errors: [{ messageId: "resealed" }],
+    },
+    {
+      code: "const { sealed_key: before } = saved(); await rotate(); assert.ok(saved().sealed_key !== before);",
+      filename: inTest,
+      errors: [{ messageId: "resealed" }],
+    },
+    {
+      code: 'it("a", { skip: !onLinux }, () => {});',
+      filename: inTest,
+      errors: [{ messageId: "skipped" }],
+    },
+    {
+      code: 'const options = { todo: true }; it("a", options, () => {});',
+      filename: inTest,
+      errors: [{ messageId: "skipped" }],
+    },
+    {
+      code: 'it("a", async () => { if (!(await resolves())) return; assert.ok(await refused()); });',
+      filename: inTest,
+      errors: [{ messageId: "skipped" }],
+    },
+  ],
+});
+
+tester.run("test-wait polls and sleeps", testWaitRule, {
+  valid: [
+    {
+      code: "for (;;) { const value = await Promise.race([read(), expired]); if (value) break; await delay(10); }",
+      filename: inTest,
+    },
+    {
+      code: "while (!done) { done = (await fetch(url, { signal: AbortSignal.timeout(500) })).ok; await delay(10); }",
+      filename: inTest,
+    },
+    {
+      code: "for (;;) { const { done } = await reader.read(); if (done) break; }",
+      filename: inTest,
+    },
+    {
+      code: 'it("a", async () => { vi.spyOn(net, "get").mockImplementation(async () => { await delay(10); return answer; }); });',
+      filename: inTest,
+    },
+    {
+      code: 'it("a", async () => { const pending = run(); await Promise.race([pending, delay(5000).then(fail)]); await pending; });',
+      filename: inTest,
+    },
+  ],
+  invalid: [
+    {
+      code: "const deadline = Date.now() + 5000; while (Date.now() < deadline) { if ((await fetch(url)).ok) return; await delay(100); }",
+      filename: inTest,
+      errors: [{ messageId: "hangs" }],
+    },
+    {
+      code: "async function waitFor(read) { const value = await read(); if (value) return value; await delay(20); return waitFor(read); }",
+      filename: inTest,
+      errors: [{ messageId: "hangs" }],
+    },
+    {
+      code: "for (let waited = 0; waited < 5000; waited += 50) { if (await isUp()) return; await delay(50); }",
+      filename: inTest,
+      errors: [{ messageId: "hangs" }],
+    },
+    {
+      code: 'it("a", async () => { const saving = send(); await new Promise((done) => setTimeout(done, 100)); release(); await saving; });',
+      filename: inTest,
+      errors: [{ messageId: "sleeps" }],
+    },
+    {
+      code: 'const settle = () => new Promise((done) => setTimeout(done, 50)); it("a", async () => { const pending = run(); await settle(); controller.abort(); await assert.rejects(pending, /abort/u); });',
+      filename: inTest,
+      errors: [{ messageId: "sleeps" }],
+    },
+  ],
+});
