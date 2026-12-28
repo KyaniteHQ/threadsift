@@ -5,6 +5,8 @@ import type { Context, Definition, ESTree, Scope } from "@oxlint/plugins";
 
 export type Trusted = ReadonlyMap<string, ReadonlySet<string>>;
 
+export type Name = Extract<ESTree.Node, { readonly type: "Identifier" }>;
+
 const MAX_ALIAS_DEPTH = 4;
 
 export const REPOSITORY_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -13,10 +15,7 @@ export function repositoryPath(file: string): string {
   return relative(REPOSITORY_ROOT, file).split(sep).join(posix.sep);
 }
 
-export function definitionOf(
-  context: Context,
-  identifier: ESTree.Node & { readonly name: string },
-): Definition | null {
+export function definitionOf(context: Context, identifier: Name): Definition | null {
   let scope: Scope | null = context.sourceCode.getScope(identifier);
 
   while (scope !== null) {
@@ -105,11 +104,7 @@ export function caughtBy(
   return aliasing && node.init !== null ? caughtBy(context, node.init, depth + 1) : null;
 }
 
-export function isTrusted(
-  context: Context,
-  trusted: Trusted,
-  callee: ESTree.IdentifierReference,
-): boolean {
+export function isTrusted(context: Context, trusted: Trusted, callee: Name): boolean {
   const definition = definitionOf(context, callee);
 
   if (definition?.type === "FunctionName") {

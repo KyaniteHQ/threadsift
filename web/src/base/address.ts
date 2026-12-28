@@ -129,7 +129,7 @@ function libraryForm(pathname: string, search: string): Form {
 
 function formOf(address: string): Form {
   const { pathname: written, search, hash } = partsOf(address);
-  const pathname = written.replace(/\/+$/u, "") || LIBRARY_PATH;
+  const pathname = written.replace(/(?<!\/)\/+$/u, "") || LIBRARY_PATH;
 
   if (PLAIN_PATHS.some((path) => path === pathname)) return only(pathname);
 

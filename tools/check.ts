@@ -11,6 +11,7 @@ const CHAINS: ReadonlyArray<ReadonlyArray<string>> = [
   ["check:focus"],
   ["check:type-scale"],
   ["check:lengths"],
+  ["check:restated"],
   ["check:faces"],
   ["check:unicode"],
   ["check:versions"],

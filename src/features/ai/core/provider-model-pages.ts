@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { ModelOption } from "../../../core/contract/ai-settings-contract.ts";
+import { ANTHROPIC_EFFORTS } from "../../../core/contract/provider-families.ts";
 import type { HttpProvider } from "../../../core/contract/provider-families.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 
@@ -18,7 +19,6 @@ const NOT_CHAT_PARTS: ReadonlySet<string> = new Set([
   "transcribe",
 ]);
 
-const ANTHROPIC_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 const XAI_EFFORTS: ReadonlySet<string> = new Set(["none", "low", "medium", "high", "xhigh"]);
 
 const Supported = z.object({ supported: z.boolean() });

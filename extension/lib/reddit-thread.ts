@@ -144,7 +144,7 @@ function withoutTrailingSlash({
   origin,
   pathname,
 }: Readonly<Pick<URL, "origin" | "pathname">>): string {
-  return `${origin}${pathname.replace(/\/+$/u, "")}`;
+  return `${origin}${pathname.replace(/(?<!\/)\/+$/u, "")}`;
 }
 
 function threadAddress({ url }: Readonly<ThreadTab>): string {

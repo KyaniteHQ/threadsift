@@ -1,4 +1,4 @@
-import { CANONICAL_NUMBER_SOURCE } from "./canonical-number.ts";
+import { CANONICAL_NUMBER_SOURCE, CanonicalNumberTextSchema } from "./canonical-number.ts";
 import { IMAGE_EXTENSIONS } from "./image-type.ts";
 
 export const FILE_LIST_LIMIT = 1000;
@@ -203,9 +203,9 @@ export function parseStoredKey(key: string): StoreKey | null {
 
 export function ownerIdOf(key: string, root: StoreRoot): number | null {
   const parsed = parseStoredKey(key);
-  const id = Number(parsed?.ownerId);
+  const id = CanonicalNumberTextSchema.safeParse(parsed?.ownerId);
 
-  return parsed?.root === root && Number.isSafeInteger(id) ? id : null;
+  return parsed?.root === root && id.success ? id.data : null;
 }
 
 export function exportFilesPrefix(exportId: number | string): string {

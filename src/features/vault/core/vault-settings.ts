@@ -12,6 +12,7 @@ import { guardedBatch } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
 import type { Sealer } from "../../../core/kernel/sealed-secret.ts";
+import { DATABASE_NOW } from "../../../core/kernel/sql-expressions.ts";
 import {
   mirrorFiles,
   mirrorNotes,
@@ -24,7 +25,7 @@ import { ITEM_NOTE_FORMAT } from "../../item-note/core/item-note.ts";
 import { VaultFailure, refusalReason } from "./vault-failure.ts";
 import { vaultGithub } from "./vault-github.ts";
 import { wholeLibraryStale } from "./vault-library.ts";
-import { NEW_VAULT_CLAIM, VAULT_CLOCK, vaultFolderIdleAt } from "./vault-state.ts";
+import { NEW_VAULT_CLAIM, vaultFolderIdleAt } from "./vault-state.ts";
 
 type VaultPorts = Pick<Ports, "db" | "secrets" | "vaultFolder">;
 
@@ -78,7 +79,7 @@ function refused(reason: VaultRefusal["reason"]): VaultRefusal {
   return { kind: "refused", reason };
 }
 
-const folderIdle = vaultFolderIdleAt(VAULT_CLOCK);
+const folderIdle = vaultFolderIdleAt(DATABASE_NOW);
 
 async function settingRow({ secrets, vaultFolder }: VaultPorts, input: Readonly<VaultInput>) {
   if (input.mode === "folder") {
