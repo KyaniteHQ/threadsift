@@ -48,7 +48,6 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 6. **Launch.** The owner writes and posts.
     - Show HN, r/selfhosted (check its current rules and disclose AI involvement) and the Grok Bot directory. awesome-selfhosted follows no earlier than four months after v1.0.0.
     - Put a short sourced comparison with Karakeep, Readwise Reader and Raindrop on the site.
-    - When both stores have published 1.0.0, check that an installed 0.9.0 updates without a permission warning.
 
     **Done when** the links are recorded here.
 

@@ -88,7 +88,7 @@ describe("the first session read of a page load", () => {
     Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
     localStorage.setItem(
       "threadsift.database",
-      JSON.stringify({ database: "before", askedAt: Date.now() + 3_600_000 }),
+      JSON.stringify({ database: "before", enteredAt: Date.now() + 3_600_000 }),
     );
 
     const { close } = await openOn(page, createElement(Screen, { draws }));

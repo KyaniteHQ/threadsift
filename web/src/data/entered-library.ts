@@ -7,12 +7,10 @@ const ENTERED = "threadsift.database";
 
 const CLOCK_SLACK_MS = 1000;
 
-const EnteredSchema = z
-  .object({ database: z.string().min(1).nullable(), askedAt: z.number() })
-  .transform(({ database, askedAt }) => ({
-    database,
-    enteredAt: askedAt > Date.now() + CLOCK_SLACK_MS ? 0 : askedAt,
-  }));
+const EnteredSchema = z.object({
+  database: z.string().min(1).nullable(),
+  enteredAt: z.number().transform((at) => (at > Date.now() + CLOCK_SLACK_MS ? 0 : at)),
+});
 
 type Entered = z.output<typeof EnteredSchema>;
 
@@ -55,7 +53,7 @@ export async function acrossTabs<Result>(step: () => Result): Promise<Result> {
 }
 
 export function markEntered(database: string | null, enteredAt: number): boolean {
-  return storeForBrowser(local, ENTERED, JSON.stringify({ database, askedAt: enteredAt }));
+  return storeForBrowser(local, ENTERED, JSON.stringify({ database, enteredAt }));
 }
 
 export function whenLater(

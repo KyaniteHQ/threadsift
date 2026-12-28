@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
-import { BatchBudgetRefusalSchema, BatchResponseSchema } from "../src/core/contract/batch-wire.ts";
 import { pause } from "../src/core/contract/pause.ts";
 import type { NetworkResponse } from "../src/core/kernel/network.ts";
+import { outcomesOf, storedItems } from "./batch-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { withSteppedClock } from "./stepped-clock.ts";
 import { makeToken } from "./token-budget-fixtures.ts";
@@ -41,17 +41,20 @@ describe("a batch with several short links", () => {
   let most: number;
 
   const batch = async (urls: ReadonlyArray<string>) => {
+    const last = storedItems(instance).at(-1)?.id;
     const answer = await instance.send("POST", "/api/items/batch", {
       links: urls.map((url) => ({ url })),
     });
 
     assert.equal(answer.status, 200, answer.body);
 
-    return BatchResponseSchema.parse(JSON.parse(answer.body)).results;
+    return {
+      outcomes: outcomesOf(answer),
+      saved: storedItems(instance, last).map(({ url }) => url),
+    };
   };
 
-  const savedAt = async (urls: ReadonlyArray<string>) =>
-    (await batch(urls)).map((result) => "item" in result && result.item.normalizedUrl);
+  const savedOf = async (...urls: ReadonlyArray<string>) => (await batch(urls)).saved;
 
   beforeEach(async () => {
     instance = await Instance.start();
@@ -88,31 +91,21 @@ describe("a batch with several short links", () => {
 
   it("resolves at most five at a time, and saves in the order sent", async () => {
     const sent = names(12);
-    const results = await batch(sent.map((name) => short(name)));
 
-    assert.deepEqual(
-      results.map((result) => "item" in result && [result.outcome, result.item.normalizedUrl]),
-      sent.map((name) => ["added", `${TARGET}${name}`]),
-    );
-
-    const ids = results.flatMap((result) => ("item" in result ? [result.item.id] : []));
-
-    assert.deepEqual(
-      ids,
-      ids.toSorted((a, b) => a - b),
-    );
+    assert.deepEqual(await batch(sent.map((name) => short(name))), {
+      outcomes: sent.map(() => "added"),
+      saved: sent.map((name) => `${TARGET}${name}`),
+    });
     assert.equal(most, 5);
     assert.deepEqual(asked.toSorted(), sent.toSorted());
   });
 
   it("waits for a short link that answers late, sent alone or beside another", async () => {
-    const alone = await batch([short("slow")]);
-    const beside = await batch([short("slow?again=1"), short("a")]);
-
-    assert.deepEqual(
-      [...alone, ...beside].map((result) => "item" in result && result.item.normalizedUrl),
-      [`${TARGET}slow`, `${TARGET}slow?again=1`, `${TARGET}a`],
-    );
+    assert.deepEqual(await savedOf(short("slow")), [`${TARGET}slow`]);
+    assert.deepEqual(await savedOf(short("slow?again=1"), short("a")), [
+      `${TARGET}slow?again=1`,
+      `${TARGET}a`,
+    ]);
   });
 
   it("gives a short link that leads through others 2 minutes in all, sent alone or beside another", async () => {
@@ -132,10 +125,10 @@ describe("a batch with several short links", () => {
         return answerOf(302, short(`${name}-${String(Number(left) - 1)}`));
       });
 
-      assert.deepEqual(await savedAt([short("a-17")]), [`${TARGET}a`]);
-      assert.deepEqual(await savedAt([short("b-18")]), [short("b-18")]);
-      assert.deepEqual(await savedAt([short("c-17"), short("d-0")]), [`${TARGET}c`, `${TARGET}d`]);
-      assert.deepEqual(await savedAt([short("e-18"), short("f-0")]), [short("e-18"), `${TARGET}f`]);
+      assert.deepEqual(await savedOf(short("a-17")), [`${TARGET}a`]);
+      assert.deepEqual(await savedOf(short("b-18")), [short("b-18")]);
+      assert.deepEqual(await savedOf(short("c-17"), short("d-0")), [`${TARGET}c`, `${TARGET}d`]);
+      assert.deepEqual(await savedOf(short("e-18"), short("f-0")), [short("e-18"), `${TARGET}f`]);
     });
   });
 
@@ -143,7 +136,7 @@ describe("a batch with several short links", () => {
     await batch([short("known")]);
     asked.length = 0;
 
-    const results = await batch([
+    const answered = await batch([
       short("known"),
       short("a"),
       short("dead"),
@@ -152,17 +145,10 @@ describe("a batch with several short links", () => {
       short("b"),
     ]);
 
-    assert.deepEqual(
-      results.map((result) => "item" in result && [result.outcome, result.item.normalizedUrl]),
-      [
-        ["known", `${TARGET}known`],
-        ["added", `${TARGET}a`],
-        ["added", short("dead")],
-        ["known", `${TARGET}a`],
-        ["added", `${TARGET}plain`],
-        ["added", `${TARGET}b`],
-      ],
-    );
+    assert.deepEqual(answered, {
+      outcomes: ["known", "added", "added", "known", "added", "added"],
+      saved: [`${TARGET}a`, short("dead"), `${TARGET}plain`, `${TARGET}b`],
+    });
     assert.deepEqual(asked.toSorted(), ["a", "b", "dead"]);
   });
 
@@ -183,7 +169,10 @@ describe("a batch with several short links", () => {
     });
 
     assert.equal(cut.status, 429, cut.body);
-    assert.equal(BatchBudgetRefusalSchema.parse(JSON.parse(cut.body)).results?.length, 1);
+    assert.deepEqual(
+      storedItems(instance).map(({ url }) => url),
+      [`${TARGET}first`],
+    );
     await vi.waitFor(() => {
       assert.equal(open, 0);
     });

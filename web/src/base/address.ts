@@ -40,7 +40,6 @@ export const SETTING_IDS = [
 export type SettingId = (typeof SETTING_IDS)[number];
 
 const SETTING_PREFIX = `${SETTINGS_PATH}/`;
-const OLD_REDDIT_ACCOUNT_ID = "reddit-account";
 
 const PLAIN_PATHS = [
   INDEX_PATH,
@@ -97,24 +96,18 @@ function only(address: string): Form {
 }
 
 function settingNamed(name: string): SettingId | null {
-  const known = name === OLD_REDDIT_ACCOUNT_ID ? "reddit" : name;
-
-  return SETTING_IDS.find((id) => id === known) ?? null;
+  return SETTING_IDS.find((id) => id === name) ?? null;
 }
 
-function settingsForm(name: string, search: string, hash: string): Form {
-  const notice = noticeIn(search);
-  const noticed = name === "" && notice !== null ? "ai" : null;
-  const setting = settingNamed(hash.slice(1)) ?? settingNamed(name) ?? noticed;
+function settingsForm(name: string, search: string): Form {
+  const setting = settingNamed(name);
 
   if (setting === null) return only(SETTINGS_PATH);
 
   const address = settingPath(setting);
+  const notice = setting === "ai" ? noticeIn(search) : null;
 
-  return {
-    settled: address,
-    arrived: notice !== null && setting === "ai" ? connectAddress(notice) : address,
-  };
+  return { settled: address, arrived: notice === null ? address : connectAddress(notice) };
 }
 
 function libraryForm(pathname: string, search: string): Form {
@@ -128,7 +121,7 @@ function libraryForm(pathname: string, search: string): Form {
 }
 
 function formOf(address: string): Form {
-  const { pathname: written, search, hash } = partsOf(address);
+  const { pathname: written, search } = partsOf(address);
   const pathname = written.replace(/(?<!\/)\/+$/u, "") || LIBRARY_PATH;
 
   if (PLAIN_PATHS.some((path) => path === pathname)) return only(pathname);
@@ -138,7 +131,7 @@ function formOf(address: string): Form {
   }
 
   if (pathname === SETTINGS_PATH || pathname.startsWith(SETTING_PREFIX)) {
-    return settingsForm(pathname.slice(SETTING_PREFIX.length), search, hash);
+    return settingsForm(pathname.slice(SETTING_PREFIX.length), search);
   }
 
   const item = itemIdOf(pathname);

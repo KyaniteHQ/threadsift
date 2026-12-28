@@ -18,7 +18,7 @@ export const ReadingProgressRequestSchema = z.object({
   readToEnd: z.literal(true).optional(),
   database: z.string().min(1),
   revision: WholeCount,
-  itemRevision: WholeCount.optional(),
+  itemRevision: WholeCount,
 });
 
 export type ReadingProgressRequest = z.infer<typeof ReadingProgressRequestSchema>;

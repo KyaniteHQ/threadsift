@@ -1,7 +1,7 @@
 import { afterEach, beforeEach } from "vitest";
 
 import { enterDatabase } from "../web/src/data/library-switch.ts";
-import { forgetDrafts } from "../web/src/data/note-drafts.ts";
+import { forgetDraft } from "../web/src/data/note-drafts.ts";
 import { freshStorage } from "./browser-storage.ts";
 import { keptGlobals } from "./kept-globals.ts";
 
@@ -14,8 +14,8 @@ export const enter = (database: string) =>
 
 const STORES = ["sessionStorage", "localStorage"] as const;
 
-export function noteLibraryAsAnotherTab(database: string | null, askedAt = Date.now()): void {
-  localStorage.setItem("threadsift.database", JSON.stringify({ database, askedAt }));
+export function noteLibraryAsAnotherTab(database: string | null, enteredAt = Date.now()): void {
+  localStorage.setItem("threadsift.database", JSON.stringify({ database, enteredAt }));
 }
 
 export function withFreshStorage(): void {
@@ -25,7 +25,7 @@ export function withFreshStorage(): void {
     freshStorage();
     await enter("other");
     await enter(LIBRARY);
-    forgetDrafts(LIBRARY, ITEM);
+    forgetDraft(LIBRARY, ITEM);
   });
 
   afterEach(restore);

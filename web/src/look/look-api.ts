@@ -1,14 +1,13 @@
-import { knownLook, LookRecord } from "../../../src/core/contract/look-contract.ts";
+import { LookValuesSchema } from "../../../src/core/contract/look-contract.ts";
 import type { LookValues } from "../../../src/core/contract/look-contract.ts";
 import { askEarly, callOk, parsedFrom, patch, post } from "../base/calls.ts";
 import { dropEarly } from "../base/early-reads.ts";
 import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
 
 const PATH = "/api/settings/look";
-const Answer = LookRecord.transform(knownLook);
 
 export function readLook(signal: AbortSignal) {
-  return parsedFrom("GET", PATH, LookRecord, { signal });
+  return parsedFrom("GET", PATH, LookValuesSchema, { signal });
 }
 
 export function askEarlyLook(database: string): void {
@@ -20,7 +19,7 @@ export function dropEarlyLook(): void {
 }
 
 export function initializeLook(json: LookValues, signal: AbortSignal) {
-  return parsedFrom(post(DATABASE_WRITE_DEADLINE), PATH + "/initialize", Answer, {
+  return parsedFrom(post(DATABASE_WRITE_DEADLINE), PATH + "/initialize", LookValuesSchema, {
     json,
     signal,
   });

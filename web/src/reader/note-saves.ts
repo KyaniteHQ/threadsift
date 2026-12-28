@@ -26,7 +26,7 @@ async function settled(
 
   if (answer?.kind === "saved") rememberSaved(key, answer.itemRevision);
   if (answer?.kind === "saved" && recoverDraft(database, itemId).draft?.body === sent.body) {
-    keepDraft(database, itemId, null, null);
+    keepDraft(database, itemId, null);
   }
 
   return answer;

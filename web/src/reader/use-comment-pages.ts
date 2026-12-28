@@ -102,15 +102,9 @@ export function useCommentPages(nodes: ReadonlyArray<CommentNode>, itemId: numbe
   const { reveal } = useHighlights();
   const thread = useMemo(() => commentPages(nodes), [nodes]);
   const counts = useMemo(() => replyCounts(nodes), [nodes]);
-  const [pages, setPages] = useState(() => {
-    const anchor = placeOf({ database, itemId });
-    const target =
-      anchor?.comment ??
-      (anchor !== null && anchor.text !== ""
-        ? nodes.find((node) => node.kind === "comment" && node.body.includes(anchor.text))?.id
-        : undefined);
-    return new Set([0, thread.pageOf(target ?? "")]);
-  });
+  const [pages, setPages] = useState(
+    () => new Set([0, thread.pageOf(placeOf({ database, itemId })?.comment ?? "")]),
+  );
 
   const load = useCallback(
     (id: string): void => {

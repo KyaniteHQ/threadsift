@@ -88,12 +88,11 @@ function useKeptDraft(
   itemId: number,
   { saved, draft }: Readonly<NoteState>,
   dirty: boolean,
-  { read, held, old }: Recovery,
+  { read, held }: Recovery,
 ): boolean {
   const database = useLoadedDatabase();
   const { revision } = saved;
   const removes = useRef(read);
-  const replaces = useRef(old);
   const [onlyHere, setOnlyHere] = useState(held);
 
   useEffect(() => {
@@ -104,10 +103,9 @@ function useKeptDraft(
     }
 
     const text = dirty ? { body: draft, revision } : null;
-    const place = keepDraft(database, itemId, text, replaces.current);
+    const place = keepDraft(database, itemId, text);
 
     if (place === "stored") removes.current = true;
-    replaces.current = null;
     setOnlyHere(place === "held");
   }, [database, itemId, dirty, draft, revision]);
 
