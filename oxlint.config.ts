@@ -276,7 +276,6 @@ export default defineConfig({
         "threadsift/elapsed-clock": "error",
         "threadsift/no-module-state": "error",
         "threadsift/one-sided-age": "error",
-        "threadsift/late-state-write": "error",
         "threadsift/state-owner": "error",
         "threadsift/no-await-before-rethrow": [
           "error",

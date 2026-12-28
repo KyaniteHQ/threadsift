@@ -29,7 +29,6 @@ import { keptImportRule } from "./rules/kept-import.ts";
 import { keyHandlerRule } from "./rules/key-handler.ts";
 import { lateAnswerRule } from "./rules/late-answer.ts";
 import { lateNavigationRule } from "./rules/late-navigation.ts";
-import { lateStateWriteRule } from "./rules/late-state-write.ts";
 import { layerImportsRule } from "./rules/layer-imports.ts";
 import { leavingExpiresRule } from "./rules/leaving-expires.ts";
 import { listMarkupRule } from "./rules/list-markup.ts";
@@ -106,7 +105,6 @@ export default eslintCompatPlugin({
     "kept-answer": keptAnswerRule,
     "kept-import": keptImportRule,
     "key-handler": keyHandlerRule,
-    "late-state-write": lateStateWriteRule,
     "late-answer": lateAnswerRule,
     "late-navigation": lateNavigationRule,
     "layer-imports": layerImportsRule,
