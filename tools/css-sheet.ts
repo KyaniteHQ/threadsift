@@ -7,6 +7,7 @@ export interface Declaration {
   readonly name: string;
   readonly value: string;
   readonly at: string;
+  readonly order: number;
 }
 
 export interface SheetRule {
@@ -150,6 +151,7 @@ export function sheetRulesOf({ path, text }: Source): Array<SheetRule> {
                 .trim()
                 .replaceAll(/\s+/gu, " "),
               at: placeOf(start),
+              order: start,
             },
           ]
         : [];

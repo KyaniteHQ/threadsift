@@ -50,6 +50,24 @@ const REFUSED = [
   [".row.unread .mark { border-color: red; background: red }", "marks this state"],
   ['.step[data-done="true"] { background: red; outline-color: blue }', "marks this state"],
   [".hint { font: 600 12PT / 1.4 serif }", "a larger font"],
+  [".hint { font: 16px/1.5em sans-serif }", "a larger font"],
+  [".hint { font: 700 13px / var(--lh) serif }\n:root { --lh: 1.2rem }", "a larger font"],
+  [".nav {\n@media (width < 40rem) { padding: 0 }\npadding: 1rem }", "a.css:3 sets it again"],
+  [".tab { transition: 150ms ease background-color }", "Theme switch"],
+  [".row button:hover { filter: brightness(1.1) }", "while the control is disabled"],
+  [
+    '.key:is(:disabled, [aria-disabled="true"]) { opacity: 0.5 }\n.key:hover:not([aria-disabled="true"]) { opacity: 1 }',
+    "while the control is disabled",
+  ],
+  [".box { select:active { opacity: 1 } }", "while the control is disabled"],
+  [
+    "@media (prefers-reduced-motion: reduce) { .row { transition: none } }\n.app .row { transition: translate 1s }",
+    "still moves",
+  ],
+  [
+    "@media (prefers-reduced-motion: reduce) { .row, .tab { animation: none } }\n.tab.on { animation: slide 1s }",
+    "still moves",
+  ],
   [
     ":root { --base: 15px; --note: calc(var(--base) * 1.2) }\n.note { font-size: var(--note) }",
     "a.css:2 stays the same size",
@@ -65,6 +83,14 @@ const ACCEPTED = [
   ".md pre { overflow-x: auto; overflow-y: clip }\n.md .folded pre { overflow-y: hidden }",
   ".hero { height: 60dvh; --vh-share: var(--vh) }",
   ".tab { transition: opacity 1s, --button-hover var(--dur-fade) }",
+  ".tab { transition: 150ms ease opacity, cubic-bezier(0, 0, 1, 1) 2s 1s translate }",
+  ".hint { font: 1rem/20px serif }",
+  ".nav { padding: 1rem; @media (width < 40rem) { padding: 0 } }",
+  ".row button:enabled:hover { filter: brightness(1.1) }",
+  ".row button:hover:where(:not(:disabled)) { opacity: 1 }",
+  "@media (prefers-reduced-motion: reduce) { .app .row { transition: none } }\n.row { transition: translate 1s }",
+  "@media (prefers-reduced-motion: reduce) { .row { animation: none !important } }\n.app .row { animation: slide 1s }",
+  "@media (prefers-reduced-motion: reduce) { .row { transition: none } }\n@media (prefers-reduced-motion: no-preference) { .app .row { transition: translate 1s } }",
   ".app :is(.side, .log) { position: sticky }\n.app[data-wide] .log { overflow-y: auto; scrollbar-gutter: auto }",
   ".strip { overflow-x: auto; overflow-y: clip }",
   "@media (forced-colors: active) { .tab.on { forced-color-adjust: none; background: Mark; color: MarkText } }",
@@ -103,8 +129,31 @@ it.each([
   ]);
 });
 
+it.each([
+  ['<ul className="max-h-80 overflow-y-auto [scrollbar-gutter:stable]" />', "relative"],
+  ['const LIST = "relative phone:overflow-auto";', "scrollbar-gutter"],
+  [
+    '<p className="forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]" />',
+    "forced-color-adjust-none",
+  ],
+])("asks %s for what belongs with it", (text, message) => {
+  expect(cssProblems([], [{ path: "a.tsx", text }])).toStrictEqual([
+    expect.stringContaining(message),
+  ]);
+});
+
+it("tells of a reduced motion rule in another stylesheet that may lose", () => {
+  const still = "@media (prefers-reduced-motion: reduce) { .row { animation: none } }";
+  const sheets = [
+    { path: "a.css", text: still },
+    { path: "b.css", text: ".row { animation: slide 1s }" },
+  ];
+
+  expect(cssProblems(sheets, [])).toStrictEqual([expect.stringContaining("b.css:1")]);
+});
+
 it("accepts the clip utilities and window units that follow the toolbars", () => {
-  const text = `<p className="overflow-x-clip min-h-[40dvh] transition-opacity" style={{ height: "4svh" }} />`;
+  const text = `<p className="overflow-x-clip min-h-[40dvh] transition-opacity relative overflow-y-auto [scrollbar-gutter:stable] forced-color-adjust-none forced-colors:bg-[Highlight]" style={{ height: "4svh" }} />`;
 
   expect(cssProblems([], [{ path: "a.tsx", text }])).toStrictEqual([]);
 });

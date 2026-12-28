@@ -1,4 +1,4 @@
-import { compoundsOf, listOf, sheetRulesOf, variantsOf } from "./css-sheet.ts";
+import { compoundsOf, listOf, partsOf, sheetRulesOf, variantsOf } from "./css-sheet.ts";
 import type { Declaration, SheetRule, Source } from "./css-sheet.ts";
 
 type Finding = readonly [at: string, subject: string, message: string];
@@ -8,8 +8,9 @@ const FORCED = /forced-colors:\s*active/u;
 const PSEUDO_BOX = /::(?:before|after)$/u;
 const SCROLLS = /\b(?:auto|scroll)\b/u;
 const PLAIN_VH = /(?<![\w.-])\d*\.?\d+vh\b/iu;
-const FADES_THEME =
-  /^(?:all|background(?:-color)?|color|fill|stroke)\b|^(?:var\(--(?:dur|ease)|\.?\d|ease|linear|cubic-bezier|steps)/u;
+const FADES_THEME = /^(?:all|background(?:-color)?|color|fill|stroke)$/u;
+const TIMING =
+  /^(?:var\(--(?:dur|ease)|[-+]?\.?\d|calc\(|ease|linear|cubic-bezier|step|allow-discrete$|normal$)/u;
 const HIDES = /^overflow(?:-(?:x|y|block|inline))?$/u;
 const REPAINTS = /^(?:background|border|outline|box-shadow|content|display|forced-color-adjust)\b/u;
 const SYSTEM_GROUND =
@@ -18,7 +19,17 @@ const GROUND = /^(?:none|transparent)$|\b(?:gradient|url)\(|^var\(--(?:bg|surfac
 const HOLDS_CHILDREN = /^(?:contain|transform|will-change)$/u;
 const PLACED = /^(?:relative|absolute|fixed|sticky)$/u;
 const PRESSED = /:(?:hover|active)\b/u;
-const DISABLED = /:disabled|\[aria-disabled/u;
+const OFF_WAYS = [
+  { off: /:disabled/u, guard: /:(?:disabled|enabled)\b/u },
+  { off: /\[aria-disabled/u, guard: /\[aria-disabled/u },
+] as const;
+const [OFF_NATIVE] = OFF_WAYS;
+const NATIVE_CONTROL = /^(?:button|input|select|textarea)\b/u;
+const REDUCED = /prefers-reduced-motion:\s*reduce/u;
+const MOTION = /^(?<kind>animation|transition)(?:-name|-duration|-property)?$/u;
+const STILL = /^(?:none|0m?s)$/u;
+const SPECIFIC = /[.#[]|(?<!:):(?!:|where\()/gu;
+const WHERE = /:where\((?:[^()]|\([^()]*\))*\)/gu;
 const CLASS = /\.(?<name>[a-z][\w-]*)/gu;
 const SELECTOR_PART = /[.#]?[\w-]+|\[[^\]]*\]|:{1,2}[\w-]+(?:\([^)]*\))?/gu;
 
@@ -125,10 +136,19 @@ const plainVh: Check = (rule) =>
       : [],
   );
 
+function fades(name: string, item: string): boolean {
+  const [property = "all"] =
+    name === "transition"
+      ? partsOf(item, (char) => char === " ").filter((part) => !TIMING.test(part))
+      : [item];
+
+  return FADES_THEME.test(property);
+}
+
 const fadedTheme: Check = (rule) =>
   rule.declarations.flatMap((declaration) =>
     /^transition(?:-property)?$/u.test(declaration.name) &&
-    listOf(declaration.value).some((part) => FADES_THEME.test(part))
+    listOf(declaration.value).some((item) => fades(declaration.name, item))
       ? [
           valueFinding(
             rule,
@@ -238,21 +258,18 @@ const setsAgain = (later: string, earlier: string) =>
 const lostOverride: Check = (rule, rules) => {
   if (rule.conditions.length === 0) return [];
 
-  const later = rules
-    .slice(rules.indexOf(rule) + 1)
-    .filter(
-      ({ path, conditions }) =>
-        path === rule.path &&
-        conditions.length < rule.conditions.length &&
-        conditions.every((condition) => rule.conditions.includes(condition)),
-    );
+  const others = rules.filter(
+    ({ path, conditions }) =>
+      path === rule.path &&
+      conditions.length < rule.conditions.length &&
+      conditions.every((condition) => rule.conditions.includes(condition)),
+  );
 
   return rule.declarations.flatMap((declaration) => {
-    const winner = later.find(
-      ({ selectors, declarations }) =>
-        selectors.some((selector) => rule.selectors.includes(selector)) &&
-        declarations.some(({ name }) => setsAgain(name, declaration.name)),
-    );
+    const winner = others
+      .filter(({ selectors }) => selectors.some((selector) => rule.selectors.includes(selector)))
+      .flatMap(({ declarations }) => declarations)
+      .find(({ name, order }) => order > declaration.order && setsAgain(name, declaration.name));
 
     return winner === undefined || declaration.value.endsWith("!important")
       ? []
@@ -266,34 +283,94 @@ const lostOverride: Check = (rule, rules) => {
   });
 };
 
+const specificityOf = (selector: string) =>
+  (selector.replaceAll(WHERE, "").match(SPECIFIC) ?? []).length;
+
+const movesOf = ({ declarations }: SheetRule, kind: string) =>
+  declarations.find(
+    ({ name, value }) => MOTION.exec(name)?.groups?.["kind"] === kind && !STILL.test(value),
+  );
+
+const defeatedStillness: Check = (rule, rules) => {
+  if (!rule.conditions.some((condition) => REDUCED.test(condition))) return [];
+
+  return rule.declarations.flatMap((declaration) => {
+    const kind = MOTION.exec(declaration.name)?.groups?.["kind"];
+
+    if (kind === undefined || !STILL.test(declaration.value)) return [];
+
+    return rule.selectors.flatMap((selector) => {
+      const subject = partsIn(subjectOf(selector));
+      const own = specificityOf(selector);
+
+      return rules.flatMap((other) => {
+        const move = other.conditions.some((condition) => condition.includes("reduced-motion"))
+          ? undefined
+          : movesOf(other, kind);
+        const wins = other.selectors.some((candidate) => {
+          const parts = partsIn(subjectOf(candidate));
+          const lead = specificityOf(candidate) - own;
+
+          return (
+            [...subject].every((part) => parts.has(part)) &&
+            (lead > 0 || (lead === 0 && other.path !== rule.path))
+          );
+        });
+
+        return move === undefined || !wins
+          ? []
+          : [
+              valueFinding(
+                other,
+                move,
+                `still moves for a reader who asked for less motion, because ${declaration.at} is weaker or in another stylesheet. Move this into @media (prefers-reduced-motion: no-preference)`,
+              ),
+            ];
+      });
+    });
+  });
+};
+
 const pressedWhileDisabled: Check = (rule, rules) => {
   if (!rule.selectors.some((selector) => PRESSED.test(selector))) return [];
 
-  const disabled = new Set(
-    rules.flatMap(({ selectors }) =>
-      selectors
-        .flatMap((selector) => compoundsOf(selector))
-        .flatMap((compound) =>
-          DISABLED.test(compound.replaceAll(/:not\(.*\)/gu, "")) ? classesIn(compound) : [],
-        ),
+  const waysOff = OFF_WAYS.map(({ guard, off }) => ({
+    guard,
+    off,
+    names: new Set(
+      rules.flatMap(({ selectors }) =>
+        selectors
+          .flatMap((selector) => compoundsOf(selector))
+          .flatMap((compound) =>
+            off.test(compound.replaceAll(/:not\(.*\)/gu, "")) ? classesIn(compound) : [],
+          ),
+      ),
     ),
-  );
-  const canBeDisabled = (name: string) =>
-    [...disabled].some((base) => name === base || name.startsWith(`${base}-`));
+  }));
 
-  return rule.selectors.flatMap((selector) =>
-    compoundsOf(selector).some(
-      (compound) =>
-        PRESSED.test(compound) && classesIn(compound).some((name) => canBeDisabled(name)),
-    ) && !DISABLED.test(selector)
-      ? [
+  return rule.selectors.flatMap((selector) => {
+    const missed = compoundsOf(selector)
+      .filter((compound) => PRESSED.test(compound))
+      .flatMap((compound) =>
+        waysOff.filter(
+          ({ guard, names, off }) =>
+            !guard.test(selector) &&
+            ((off === OFF_NATIVE.off && NATIVE_CONTROL.test(compound)) ||
+              classesIn(compound).some((name) =>
+                [...names].some((base) => name === base || name.startsWith(`${base}-`)),
+              )),
+        ),
+      );
+
+    return missed.length === 0
+      ? []
+      : [
           ruleFinding(
             { ...rule, selectors: [selector] },
             "also answers the pointer while the control is disabled. Add :not(:disabled, [aria-disabled])",
           ),
-        ]
-      : [],
-  );
+        ];
+  });
 };
 
 const survives = ({ name, value }: Declaration) =>
@@ -339,18 +416,20 @@ const lostState: Check = (rule, rules) => {
   });
 };
 
+const sizeIn = (value: string) => partsOf(value, (char) => char === "/")[0] ?? "";
+
 const fixedTextSize: Check = (rule, rules) => {
   if (rule !== rules[0]) return [];
 
   const definitionsOf = (value: string) =>
-    [...value.matchAll(VARIABLE)].map(({ groups }) =>
+    [...sizeIn(value).matchAll(VARIABLE)].map(({ groups }) =>
       rules.flatMap(({ declarations }) =>
         declarations.filter(({ name }) => name === groups?.["name"]),
       ),
     );
 
   const scales = (value: string, seen: ReadonlyArray<string>): boolean =>
-    SCALES.test(value) ||
+    SCALES.test(sizeIn(value)) ||
     definitionsOf(value).some(
       (definitions) =>
         definitions.length > 0 &&
@@ -367,7 +446,7 @@ const fixedTextSize: Check = (rule, rules) => {
     const known = [...seen, declaration.at + declaration.name];
 
     return [
-      ...(FIXED_LENGTH.test(declaration.value) ? [declaration] : []),
+      ...(FIXED_LENGTH.test(sizeIn(declaration.value)) ? [declaration] : []),
       ...definitionsOf(declaration.value).flatMap((definitions) =>
         definitions.flatMap((definition) => fixed(definition, known)),
       ),
@@ -400,16 +479,48 @@ const CHECKS: ReadonlyArray<Check> = [
   forcedGround,
   vanishingMark,
   lostOverride,
+  defeatedStillness,
   pressedWhileDisabled,
 ];
 
-const markupProblems = ({ path, text }: Source): Array<string> =>
-  UTILITIES.flatMap(([utility, message]) =>
+const LITERAL = /"[^"\n]*"|'[^'\n]*'|`[^`]*`/gu;
+
+const PARTNERS: ReadonlyArray<readonly [utility: RegExp, partner: RegExp, message: string]> = [
+  [
+    /(?<![\w-])overflow(?:-y)?-(?:auto|scroll)(?![\w-])/u,
+    /(?<![\w-])(?:relative|absolute|fixed|sticky)(?![\w-])/u,
+    "scrolls but is not positioned, so an absolutely placed child escapes it. Add relative",
+  ],
+  [
+    /(?<![\w-])overflow(?:-y)?-auto(?![\w-])/u,
+    /scrollbar-(?:gutter|width|none)/u,
+    "does not say what happens to its width when the scrollbar comes and goes. Add [scrollbar-gutter:stable], or auto when its content stays the same while it is open",
+  ],
+  [
+    /forced-colors:[^\s"'`]*bg-\[?(?:Highlight|Mark|SelectedItem|CanvasText|ButtonText)/u,
+    /forced-color-adjust-none/u,
+    "is painted under the browser's own backplate in forced colours. Add forced-color-adjust-none",
+  ],
+];
+
+const lineIn = (text: string, index: number) => String(text.slice(0, index).split("\n").length);
+
+const markupProblems = ({ path, text }: Source): Array<string> => [
+  ...UTILITIES.flatMap(([utility, message]) =>
     [...text.matchAll(utility)].map(
-      ({ 0: found, index }) =>
-        `${path}:${String(text.slice(0, index).split("\n").length)}: ${found}: ${message}`,
+      ({ 0: found, index }) => `${path}:${lineIn(text, index)}: ${found}: ${message}`,
     ),
-  );
+  ),
+  ...[...text.matchAll(LITERAL)].flatMap(({ 0: literal, index }) =>
+    PARTNERS.flatMap(([utility, partner, message]) => {
+      const found = utility.exec(literal)?.[0];
+
+      return found === undefined || partner.test(literal)
+        ? []
+        : [`${path}:${lineIn(text, index)}: ${found}: ${message}`];
+    }),
+  ),
+];
 
 export function cssProblems(
   sheets: ReadonlyArray<Source>,

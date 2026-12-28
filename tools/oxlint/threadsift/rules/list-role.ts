@@ -2,18 +2,32 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { constantOf, propertyOf, valueAt } from "../shared/constants.ts";
+import { entriesOf } from "../shared/values.ts";
 
 const LISTS = new Set<unknown>(["menu", "ol", "ul"]);
 const NOTHING = new Set<unknown>(["", "undefined", null]);
+const MARKED = /^list-(?!none$|inside$|outside$|image-none$)/u;
 
 const isList = (node: ESTree.Node): boolean =>
   node.type === "ConditionalExpression"
     ? isList(node.consequent) || isList(node.alternate)
     : node.type === "Literal" && LISTS.has(node.value);
 
-const isNothing = (node: ESTree.Node) =>
-  (node.type === "Literal" && NOTHING.has(node.value)) ||
-  (node.type === "Identifier" && NOTHING.has(node.name));
+function isNothing(context: Context, given: ESTree.Node): boolean {
+  const node = constantOf(context, given);
+
+  return (
+    (node.type === "Literal" && NOTHING.has(node.value)) ||
+    (node.type === "Identifier" && NOTHING.has(node.name))
+  );
+}
+
+function keepsMarkers(context: Context, given: ESTree.Node): boolean {
+  const node = constantOf(context, given);
+  const names = (node.type === "Literal" ? String(node.value) : "").split(/\s+/u);
+
+  return names.some((name) => MARKED.test(name)) && !names.includes("list-none");
+}
 
 function rendersList(context: Context, { name }: ESTree.JSXOpeningElement): boolean {
   if (name.type !== "JSXIdentifier") return false;
@@ -32,14 +46,18 @@ function attributeOf(element: ESTree.JSXOpeningElement, name: string) {
   );
 }
 
-function hasValue(element: ESTree.JSXOpeningElement, name: string): boolean {
+function valueOf(element: ESTree.JSXOpeningElement, name: string): ESTree.Node | null {
   const attribute = attributeOf(element, name);
+  const value = attribute?.type === "JSXAttribute" ? attribute.value : null;
 
-  if (attribute?.type !== "JSXAttribute" || attribute.value === null) return false;
+  return value?.type === "JSXExpressionContainer" ? value.expression : value;
+}
 
-  const { value } = attribute;
-
-  return !isNothing(value.type === "JSXExpressionContainer" ? value.expression : value);
+function isTold(context: Context, role: ESTree.Node | null, className: ESTree.Node | null) {
+  return (
+    (role !== null && !isNothing(context, role)) ||
+    (className !== null && keepsMarkers(context, className))
+  );
 }
 
 function isHidden(node: ESTree.Node | null): boolean {
@@ -60,17 +78,12 @@ function isHidden(node: ESTree.Node | null): boolean {
   );
 }
 
-function givesRole(properties: ESTree.Node | undefined): boolean {
-  return (
-    properties?.type === "ObjectExpression" &&
-    properties.properties.some(
-      (property) =>
-        property.type === "Property" &&
-        property.key.type === "Identifier" &&
-        property.key.name === "role" &&
-        !isNothing(property.value),
-    )
-  );
+function givesRole(context: Context, properties: ESTree.Node | undefined): boolean {
+  if (properties?.type !== "ObjectExpression") return false;
+
+  const given = entriesOf(properties);
+
+  return isTold(context, given.get("role") ?? null, given.get("className") ?? null);
 }
 
 export const listRoleRule = defineRule({
@@ -87,7 +100,11 @@ export const listRoleRule = defineRule({
   createOnce(context) {
     return {
       JSXOpeningElement(node) {
-        if (rendersList(context, node) && !hasValue(node, "role") && !isHidden(node.parent)) {
+        if (
+          rendersList(context, node) &&
+          !isTold(context, valueOf(node, "role"), valueOf(node, "className")) &&
+          !isHidden(node.parent)
+        ) {
           context.report({ node, messageId: "role" });
         }
       },
@@ -99,7 +116,7 @@ export const listRoleRule = defineRule({
           name === "createElement" &&
           type !== undefined &&
           isList(constantOf(context, type)) &&
-          !givesRole(properties)
+          !givesRole(context, properties)
         ) {
           context.report({ node, messageId: "role" });
         }

@@ -2,6 +2,7 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { constantOf, propertyOf } from "../shared/constants.ts";
+import { entriesOf } from "../shared/values.ts";
 
 const OFFSETS = new Set(["scrollLeft", "scrollTop"]);
 const ROUNDS = new Set(["ceil", "floor", "round", "trunc"]);
@@ -40,6 +41,8 @@ function isWhole(context: Context, given: ESTree.Node): boolean {
 
   if (node.type === "ConditionalExpression") return all([node.consequent, node.alternate]);
 
+  if (node.type === "LogicalExpression") return all([node.left, node.right]);
+
   if (node.type !== "CallExpression") return WHOLE.has(propertyOf(node));
 
   const name = propertyOf(node.callee);
@@ -52,8 +55,12 @@ function isWhole(context: Context, given: ESTree.Node): boolean {
 function readsOffset(context: Context, given: ESTree.Node): boolean {
   const node = constantOf(context, given);
 
-  if (node.type === "BinaryExpression") {
+  if (node.type === "BinaryExpression" || node.type === "LogicalExpression") {
     return readsOffset(context, node.left) || readsOffset(context, node.right);
+  }
+
+  if (node.type === "ConditionalExpression") {
+    return readsOffset(context, node.consequent) || readsOffset(context, node.alternate);
   }
 
   if (node.type === "CallExpression") {
@@ -69,13 +76,7 @@ function distancesOf(context: Context, { arguments: given }: ESTree.CallExpressi
 
   if (options?.type !== "ObjectExpression") return given;
 
-  return options.properties.flatMap((property) =>
-    property.type === "Property" &&
-    property.key.type === "Identifier" &&
-    SIDES.has(property.key.name)
-      ? [property.value]
-      : [],
-  );
+  return [...entriesOf(options)].flatMap(([name, value]) => (SIDES.has(name) ? [value] : []));
 }
 
 export const wholePixelScrollRule = defineRule({
