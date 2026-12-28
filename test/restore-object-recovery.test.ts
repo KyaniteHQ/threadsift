@@ -10,14 +10,15 @@ import {
   restoredDone,
   settledAfterRetries,
   settledRestore,
+  uploadedRestore,
 } from "./restore-fixtures.ts";
-import { fresh, savedText, text, versionedUpload } from "./restore-generation-fixtures.ts";
+import { fresh, savedText, text } from "./restore-generation-fixtures.ts";
 
 async function paused(t: TestContext) {
   const { zip, id: item } = await savedText(await fresh(t));
   const target = await fresh(t);
   await archiveOff(target);
-  const id = await versionedUpload(target, zip);
+  const id = await uploadedRestore(target, zip);
   const path = "/api/restore/" + String(id);
   const { files } = target.core;
   const put = files.put.bind(files);
@@ -43,7 +44,6 @@ it("resumes with fresh files after three lost acknowledgements and collects only
   const { target, path, item, names, files } = await paused(t);
   assert.equal((await target.send("POST", path + "/resume")).status, 202);
   const done = await restoredDone(target);
-  assert.equal(done.files, 1);
   assert.equal(done.missingFiles, 0);
   await cleanFiles(target.core);
   const keys = await listedKeys(files, "objects/");
@@ -98,7 +98,7 @@ async function restoredWithOnePutDisturbed(t: TestContext, disturbance: string) 
     if (names.length === 1) target.database.exec(disturbance);
   });
 
-  const id = await versionedUpload(target, zip);
+  const id = await uploadedRestore(target, zip);
 
   assert.equal((await target.send("POST", `/api/restore/${String(id)}/start`)).status, 202);
   await settledAfterRetries(target, "done");

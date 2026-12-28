@@ -22,7 +22,7 @@ const NameSchema = z.object({ name: z.string() });
 
 const RowSchema = z.record(z.string(), z.unknown());
 
-const TABLES_WRITTEN = "state = 'running' and phase not like '%check' and phase not like '%tables'";
+const TABLES_WRITTEN = "state = 'running' and phase not in ('check', 'tables')";
 
 const WORK_OF_THE_RUN = ["restores", "jobs", "sqlite_sequence"];
 

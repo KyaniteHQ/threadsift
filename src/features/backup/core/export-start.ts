@@ -12,10 +12,7 @@ import { openingExportJob } from "./export-job.ts";
 
 const ONE_LIVE_EXPORT = /UNIQUE constraint failed: (?:index 'exports_one_live'|exports\.)/u;
 
-type StartedExport =
-  | { readonly kind: "started"; readonly id: number }
-  | { readonly kind: "running" }
-  | Closed;
+type StartedExport = { readonly kind: "started" } | { readonly kind: "running" } | Closed;
 
 type Started =
   | Exclude<StartedExport, { readonly kind: "started" }>
@@ -39,7 +36,7 @@ async function started(ports: JobPorts, now: number): Promise<Started> {
 
     await enqueueRows(ports, [opened]);
 
-    return { kind: "started", id: run.id, replaced: replaced.map(({ id }) => id) };
+    return { kind: "started", replaced: replaced.map(({ id }) => id) };
   } catch (error) {
     if (refusedBy(error, ONE_LIVE_EXPORT)) return { kind: "running" };
 
@@ -54,5 +51,5 @@ export async function startExport(ports: JobPorts): Promise<StartedExport> {
 
   await Promise.all(outcome.replaced.map((id) => removeReplacedExport(ports, id)));
 
-  return { kind: "started", id: outcome.id };
+  return { kind: "started" };
 }

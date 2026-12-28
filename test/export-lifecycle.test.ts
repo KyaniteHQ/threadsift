@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { afterAll, afterEach, beforeAll, describe, it } from "vitest";
 
-import { ExportStatusSchema, StartedExportSchema } from "../src/core/contract/export-contract.ts";
+import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
 import {
   downloadedManifest,
   firstLongText,
@@ -24,8 +24,16 @@ describe("one Export exists at a time and a stopped slice is retried, then given
 
   const status = () => instance.read("GET", "/api/export", ExportStatusSchema);
 
+  const remove = (id: number) => instance.send("DELETE", `/api/export?id=${String(id)}`);
+
+  const removeShown = async () => {
+    const shown = await status();
+
+    if (shown.state !== "none") assert.equal((await remove(shown.id)).status, 204);
+  };
+
   const startedWithoutText = async () => {
-    await instance.send("DELETE", "/api/export");
+    await removeShown();
     await instance.core.files.delete([key()]);
 
     return instance.send("POST", "/api/export");
@@ -41,9 +49,13 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     );
 
   const failedExport = async () => {
-    const started = StartedExportSchema.parse(JSON.parse((await startedWithoutText()).body));
+    assert.equal((await startedWithoutText()).status, 202);
 
-    return { id: started.id, status: await failed() };
+    const end = await failed();
+
+    assert.ok(end.state === "failed", `the Export failed, not ${end.state}`);
+
+    return end;
   };
 
   beforeAll(async () => {
@@ -70,11 +82,11 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     assert.deepEqual([refusal(answer).body.code, held], ["restoring", ready.status]);
   });
 
-  it("stays when the owner deletes an older Export that another tab still shows", async () => {
+  it("stays when a delete names no Export, or an older one that another tab still shows", async () => {
     const older = await readyExport(instance);
     const newer = await readyExport(instance);
-    const remove = (id: number) => instance.send("DELETE", `/api/export?id=${String(id)}`);
 
+    assert.equal((await instance.send("DELETE", "/api/export")).status, 400);
     assert.equal((await remove(older.id)).status, 404);
     assert.deepEqual(await status(), newer.status);
     assert.equal((await remove(newer.id)).status, 204);
@@ -99,10 +111,8 @@ describe("one Export exists at a time and a stopped slice is retried, then given
 
   it("fails with gave-up after 3 attempts at a slice that cannot read a file", async () => {
     const attempts = loggedAttempts("export");
-    const { status: end } = await failedExport();
 
-    assert.ok(end.state === "failed", `the Export failed, not ${end.state}`);
-    assert.equal(end.failure, "gave-up");
+    assert.equal((await failedExport()).failure, "gave-up");
     assert.deepEqual(attempts(), [1, 2, 3]);
   });
 
@@ -111,7 +121,7 @@ describe("one Export exists at a time and a stopped slice is retried, then given
 
     await storeImages(instance, staged);
     await instance.core.files.delete(staged.images.map((image) => image.key));
-    await instance.send("DELETE", "/api/export");
+    await removeShown();
     assert.equal((await instance.send("POST", "/api/export")).status, 202);
 
     const end = await untilRetried(

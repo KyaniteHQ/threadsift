@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { BatchResponseSchema } from "../src/core/contract/batch-wire.ts";
-import { ExportStatusSchema, StartedExportSchema } from "../src/core/contract/export-contract.ts";
+import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
 import { INLINE_TEXT_BYTES } from "../src/core/contract/limits.ts";
 import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
 import { movedToFile } from "./file-store-fixtures.ts";
@@ -119,7 +119,7 @@ export async function savedLibrary(
 }
 
 export async function readyExport(instance: Instance, deadlineMs = SETTLE_DEADLINE_MS) {
-  const started = await instance.read("POST", "/api/export", StartedExportSchema);
+  assert.equal((await instance.send("POST", "/api/export")).status, 202);
 
   const status = await until(
     "the Export has stopped running",
@@ -128,9 +128,9 @@ export async function readyExport(instance: Instance, deadlineMs = SETTLE_DEADLI
     deadlineMs,
   );
 
-  assert.equal(status.state, "ready");
+  assert.ok(status.state === "ready", JSON.stringify(status));
 
-  return { id: started.id, status };
+  return { id: status.id, status };
 }
 
 export async function downloadedZip(instance: Instance, id: number): Promise<Uint8Array> {

@@ -3605,19 +3605,11 @@
           "name": "part_manifest",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
         "parts_released": {
           "name": "parts_released",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "generation_files": {
-          "name": "generation_files",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -3646,13 +3638,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "part_bytes": {
-          "name": "part_bytes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "failure": {
           "name": "failure",
           "type": "text",
@@ -3672,13 +3657,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false
-        },
-        "finished_at": {
-          "name": "finished_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
           "autoincrement": false
         }
       },
@@ -3705,10 +3683,6 @@
         "restores_failure_check": {
           "name": "restores_failure_check",
           "value": "(\"restores\".\"failure\" is not null) = (\"restores\".\"state\" = 'failed')"
-        },
-        "restores_finished_check": {
-          "name": "restores_finished_check",
-          "value": "(\"restores\".\"finished_at\" is not null) = (\"restores\".\"state\" in ('done', 'cancelled'))"
         },
         "restores_phase_check": {
           "name": "restores_phase_check",

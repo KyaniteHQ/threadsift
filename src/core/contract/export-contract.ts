@@ -160,21 +160,15 @@ export const NO_TALLY: ExportTally = {
 const RunningExportSchema = z.object({
   state: z.literal("running"),
   id: z.number().int().positive(),
-  createdAt: z.number().int(),
   entries: WholeCount,
   dataBytes: WholeCount,
-  parts: WholeCount,
   openItems: WholeCount,
 });
 
 const ReadyExportSchema = z.object({
   state: z.literal("ready"),
   id: z.number().int().positive(),
-  createdAt: z.number().int(),
-  finishedAt: z.number().int(),
   entries: WholeCount,
-  dataBytes: WholeCount,
-  parts: WholeCount,
   openItems: WholeCount,
   suppliedDigests: z.boolean(),
   pendingPages: z.boolean(),
@@ -189,7 +183,6 @@ const ReadyExportSchema = z.object({
 const FailedExportSchema = z.object({
   state: z.literal("failed"),
   id: z.number().int().positive(),
-  createdAt: z.number().int(),
   failure: z.enum(SHOWN_EXPORT_FAILURES),
 });
 
@@ -201,5 +194,3 @@ export const ExportStatusSchema = z.discriminatedUnion("state", [
 ]);
 
 export type ExportStatus = z.infer<typeof ExportStatusSchema>;
-
-export const StartedExportSchema = z.object({ id: z.number().int().positive() });

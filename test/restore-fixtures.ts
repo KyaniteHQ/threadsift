@@ -8,8 +8,9 @@ import {
   partsOf,
   RESTORE_DIRECTORY_ENTRIES,
 } from "../src/core/contract/restore-contract.ts";
-import type { RestoreStatus } from "../src/core/contract/restore-contract.ts";
+import type { RestoreStatus, RunningPhase } from "../src/core/contract/restore-contract.ts";
 import type { Database } from "../src/core/kernel/database.ts";
+import type { RestoreRow } from "../src/core/schema/schema.ts";
 import { startRestore } from "../src/features/backup/core/restore-start.ts";
 import type { Answer, Instance } from "./instance.ts";
 import { untilRetried } from "./job-fixtures.ts";
@@ -151,6 +152,55 @@ export async function restoredDone(instance: Instance) {
   return status;
 }
 
+interface Staging {
+  readonly id?: number;
+  readonly state?: RestoreRow["state"];
+  readonly phase?: RunningPhase;
+  readonly cursor?: string;
+  readonly failure?: RestoreRow["failure"];
+  readonly wrote?: boolean;
+  readonly touchedAt?: number;
+}
+
+export function stagedRestore(
+  database: Pick<Instance["database"], "exec">,
+  {
+    id = 1,
+    state = "running",
+    phase = "tables",
+    cursor = "{}",
+    failure = null,
+    wrote = false,
+    touchedAt = 1,
+  }: Staging = {},
+): void {
+  database.exec(
+    "insert into restores (id, state, part_manifest, bytes, parts, created_at, updated_at) values (?, 'uploading', '{}', 1, 1, 1, ?)",
+    id,
+    touchedAt,
+  );
+
+  if (state === "uploading") return;
+
+  database.exec("update restores set state = 'running', phase = 'check' where id = ?", id);
+
+  const undoing = state === "cancelling" || state === "cancel-failed";
+
+  if (undoing) {
+    database.exec("update restores set state = 'cancelling', phase = 'undoing' where id = ?", id);
+  }
+
+  database.exec(
+    "update restores set state = ?, phase = ?, cursor = ?, failure = ?, wrote = ? where id = ?",
+    state,
+    undoing ? "undoing" : phase,
+    cursor,
+    failure,
+    wrote ? 1 : 0,
+    id,
+  );
+}
+
 export function holdLibrary(
   instance: Instance,
   state: "running" | "paused" | "failed",
@@ -158,16 +208,11 @@ export function holdLibrary(
   phase: "check" | "tables" = "tables",
   wrote = false,
 ): void {
-  instance.database.exec(
-    "insert into restores (id, state, phase, failure, wrote, bytes, parts, part_bytes, created_at, updated_at) values (1, ?, ?, ?, ?, 1, 1, 1, 1, 1) on conflict (id) do update set state = excluded.state, phase = excluded.phase, failure = excluded.failure, wrote = excluded.wrote",
-    state,
-    phase,
-    failure,
-    wrote ? 1 : 0,
-  );
+  releaseLibrary(instance);
+  stagedRestore(instance.database, { state, phase, failure, wrote });
 }
 
-function releaseLibrary(instance: Instance): void {
+export function releaseLibrary(instance: Instance): void {
   instance.database.exec("delete from restores where id = 1");
 }
 

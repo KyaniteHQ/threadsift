@@ -20,7 +20,7 @@ const ROOTS = [
   { root: "items", name: null },
   { root: "objects", name: /^[1-9][0-9]{0,15}-[0-9a-f]{32}$/u },
   { root: "exports", name: EXPORT_NAME },
-  { root: "restores", name: /^part-[1-9][0-9]{0,9}(?:-[0-9a-f]{32})?$/u },
+  { root: "restores", name: /^part-[1-9][0-9]{0,9}-[0-9a-f]{32}$/u },
 ] as const;
 
 export type StoreRoot = (typeof ROOTS)[number]["root"];
@@ -235,8 +235,8 @@ export function restoreFilesPrefix(restoreId: number | string): string {
   return `${RESTORE_FILES_ROOT}${restoreId}/`;
 }
 
-export function restorePartKey(restoreId: number | string, part: number, version?: string): string {
-  return `${restoreFilesPrefix(restoreId)}part-${String(part)}${version === undefined ? "" : "-" + version}`;
+export function restorePartKey(restoreId: number | string, part: number, version: string): string {
+  return `${restoreFilesPrefix(restoreId)}part-${String(part)}-${version}`;
 }
 
 export function parseFileKey(key: string): FileKey | null {

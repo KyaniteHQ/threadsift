@@ -7,16 +7,14 @@ import { it } from "vitest";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { cleanRestoreParts } from "../src/features/backup/core/restore-parts.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
-import { fresh, versionedUpload } from "./restore-generation-fixtures.ts";
+import { uploadedRestore } from "./restore-fixtures.ts";
+import { fresh } from "./restore-generation-fixtures.ts";
 
 it("keeps temporary and selected parts of a running Restore until it is cancelled", async (t) => {
   const target = await fresh(t);
   const zip = await exportedZip(await fresh(t));
-  const id = await versionedUpload(target, zip);
-  target.database.exec(
-    "update restores set state='running',phase='generation-check',generation_files=1 where id=?",
-    id,
-  );
+  const id = await uploadedRestore(target, zip);
+  target.database.exec("update restores set state='running',phase='check' where id=?", id);
   const keys = () => listedKeys(target.core.files, "restores/");
   const selected = await keys();
   assert.equal(selected.length, 1);

@@ -21,15 +21,7 @@ export const CopyPhaseSchema = z.enum(COPY_RESTORE_PHASES);
 
 export const RUNNING_RESTORE_PHASES = [...COPY_RESTORE_PHASES, "undoing"] as const;
 
-export function generationPhase(phase: RunningPhase) {
-  return `generation-${phase}` as const;
-}
-
-export const RESTORE_PHASES = [
-  "upload",
-  ...RUNNING_RESTORE_PHASES,
-  ...COPY_RESTORE_PHASES.map((phase) => generationPhase(phase)),
-] as const;
+export const RESTORE_PHASES = ["upload", ...RUNNING_RESTORE_PHASES] as const;
 
 export const RESTORING_CODE = "restoring";
 
@@ -89,11 +81,7 @@ export const QUEUED_DIGESTS = "queued-digests";
 
 export const OPEN_RECORDED = "open-recorded";
 
-export const RESTORED_FILES = "files";
-
 export const MISSING_FILES = "missing-files";
-
-export const KEPT_HIGHLIGHTS = "highlights-as-exported";
 
 export const RESTORE_ANCHOR_BYTES = 256 * 1024;
 
@@ -152,7 +140,6 @@ const RESTORE_ERROR_CODES = [
   ...RESTORE_REFUSALS,
   "library-not-empty",
   "restore-open",
-  "older-version",
   "not-uploading",
   "vault-busy",
 ] as const;
@@ -224,27 +211,22 @@ const PHASE_STARTS = {
 
 export function entering(phase: keyof typeof PHASE_STARTS) {
   return {
-    phase: phase === "undoing" ? phase : generationPhase(phase),
+    phase,
     cursor: JSON.stringify(PHASE_STARTS[phase]),
   };
 }
 
 const Id = z.number().int().positive();
 
-export const FinishedAtSchema = z.number().int();
-
 const Library = { libraryEmpty: z.boolean(), database: z.string().min(1) };
 
-export const RUN_COUNTS = {
+export const DONE_COUNTS = {
   restored: CountsSchema,
   dropped: CountsSchema,
-  files: WholeCount,
   missingFiles: WholeCount,
-  keptHighlights: WholeCount,
   queuedDigests: WholeCount,
+  unfinished: WholeCount,
 };
-
-const DONE_COUNTS = { ...RUN_COUNTS, unfinished: WholeCount };
 
 export const RestoreStatusSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("none"), ...Library }),
@@ -262,9 +244,8 @@ export const RestoreStatusSchema = z.discriminatedUnion("state", [
     ...Library,
     id: Id,
     phase: CopyPhaseSchema,
-    ...RUN_COUNTS,
+    restored: CountsSchema,
   }),
-  z.object({ state: z.literal("older-version"), ...Library, id: Id }),
   z.object({ state: z.literal("paused"), ...Library, id: Id, resumable: z.boolean() }),
   z.object({ state: z.literal("cancelling"), ...Library, id: Id }),
   z.object({ state: z.literal("cancel-failed"), ...Library, id: Id }),
@@ -272,7 +253,6 @@ export const RestoreStatusSchema = z.discriminatedUnion("state", [
     state: z.literal("done"),
     ...Library,
     id: Id,
-    finishedAt: FinishedAtSchema,
     ...DONE_COUNTS,
   }),
   z.object({
@@ -298,9 +278,6 @@ export function partsOf(bytes: number, partBytes: number = RESTORE_PART_BYTES): 
   return Math.ceil(bytes / partBytes);
 }
 
-export function partLength(
-  { bytes, partBytes }: Readonly<{ bytes: number; partBytes: number }>,
-  part: number,
-): number {
-  return Math.min(partBytes, bytes - (part - 1) * partBytes);
+export function partLength({ bytes }: Readonly<{ bytes: number }>, part: number): number {
+  return Math.min(RESTORE_PART_BYTES, bytes - (part - 1) * RESTORE_PART_BYTES);
 }

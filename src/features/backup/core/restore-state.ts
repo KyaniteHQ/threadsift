@@ -1,18 +1,15 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 
+import { RESTORE_PART_BYTES } from "../../../core/contract/limits.ts";
 import {
   CountsSchema,
-  KEPT_HIGHLIGHTS,
+  CopyPhaseSchema,
   MISSING_FILES,
   OPEN_RECORDED,
   QUEUED_DIGESTS,
-  RESTORED_FILES,
-  COPY_RESTORE_PHASES,
-  generationPhase,
-  FinishedAtSchema,
   RestoreRefusalSchema,
 } from "../../../core/contract/restore-contract.ts";
-import type { RestoreStatus, RunningPhase } from "../../../core/contract/restore-contract.ts";
+import type { RestoreStatus } from "../../../core/contract/restore-contract.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { rowWithHighestId, rowById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -56,19 +53,6 @@ export function restoreById(db: Database, id: number): Promise<RestoreRow | null
   return rowById(db, restoreRuns, id);
 }
 
-export function startedByOlderVersion({
-  state,
-  partManifest,
-}: Readonly<Pick<RestoreRow, "state" | "partManifest">>): boolean {
-  return (
-    partManifest === null &&
-    (state === "uploading" ||
-      state === "running" ||
-      state === "paused" ||
-      state === "cancel-failed")
-  );
-}
-
 export async function keepsEveryPart(
   { db, files }: Pick<JobPorts, "db" | "files">,
   run: Upload,
@@ -94,28 +78,15 @@ function countsOf(run: Readonly<RestoreRow>) {
   const {
     [QUEUED_DIGESTS]: queuedDigests = 0,
     [OPEN_RECORDED]: unfinished = 0,
-    [RESTORED_FILES]: files = 0,
     [RENAMED_TALLY]: _renamed,
     ...restored
   } = CountsSchema.parse(JSON.parse(run.restored));
 
-  const {
-    [MISSING_FILES]: missingFiles = 0,
-    [KEPT_HIGHLIGHTS]: keptHighlights = 0,
-    ...dropped
-  } = CountsSchema.parse(JSON.parse(run.dropped));
+  const { [MISSING_FILES]: missingFiles = 0, ...dropped } = CountsSchema.parse(
+    JSON.parse(run.dropped),
+  );
 
-  return {
-    counts: {
-      restored,
-      dropped,
-      files,
-      missingFiles,
-      keptHighlights,
-      queuedDigests,
-    },
-    unfinished,
-  };
+  return { restored, dropped, missingFiles, queuedDigests, unfinished };
 }
 
 type StatusPorts = Pick<JobPorts, "db" | "files">;
@@ -151,17 +122,9 @@ async function uploadingStatus(
     id,
     bytes: run.bytes,
     parts: run.parts,
-    partBytes: run.partBytes,
+    partBytes: RESTORE_PART_BYTES,
     received: (await receivedParts(files, run)).toSorted((left, right) => left - right),
   };
-}
-
-export function copyPhase(phase: string): RunningPhase {
-  const match = COPY_RESTORE_PHASES.find((name) => phase === generationPhase(name));
-
-  if (match === undefined) throw new Error("The Restore phase is not a copy phase");
-
-  return match;
 }
 
 function runningStatus(run: Readonly<RestoreRow>, library: LibraryState): RestoreStatus {
@@ -169,22 +132,13 @@ function runningStatus(run: Readonly<RestoreRow>, library: LibraryState): Restor
     state: "running",
     ...library,
     id: run.id,
-    phase: copyPhase(run.phase),
-    ...countsOf(run).counts,
+    phase: CopyPhaseSchema.parse(run.phase),
+    restored: countsOf(run).restored,
   };
 }
 
 function doneStatus(run: Readonly<RestoreRow>, library: LibraryState): RestoreStatus {
-  const { counts, unfinished } = countsOf(run);
-
-  return {
-    state: "done",
-    ...library,
-    id: run.id,
-    finishedAt: FinishedAtSchema.parse(run.finishedAt),
-    ...counts,
-    unfinished,
-  };
+  return { state: "done", ...library, id: run.id, ...countsOf(run) };
 }
 
 export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> {
@@ -193,8 +147,6 @@ export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> 
   if (run === null) return { state: "none", ...library };
 
   const { id } = run;
-
-  if (startedByOlderVersion(run)) return { state: "older-version", ...library, id };
 
   switch (run.state) {
     case "uploading":

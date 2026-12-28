@@ -86,7 +86,7 @@ function repairedInBoundUnits(instance: Instance, missingFiles: number): void {
 type Restore = (
   changed: Entries,
   prepare: (into: Instance) => Promise<void>,
-) => Promise<Readonly<Pick<SettledStatus<"done">, "missingFiles" | "files">>>;
+) => Promise<Readonly<Pick<SettledStatus<"done">, "missingFiles">>>;
 
 export async function missingTextRestored(
   entries: Entries,
@@ -110,7 +110,8 @@ export async function missingTextRestored(
   };
   const first = await restoredInto(withoutEntry(entries, `${rootOf(entries)}${postTextKey(id)}`));
 
-  assert.deepEqual([first.done.missingFiles, first.done.files], [1, 0]);
+  assert.equal(first.done.missingFiles, 1);
+  assert.equal(first.into.database.rowCount("item_file_objects", "absent = 0"), 0);
   await noTextStored(first.into, id);
 
   const second = await restoredInto(withLongKeyItems(entries));

@@ -348,18 +348,14 @@ CREATE TABLE `restores` (
 	`wrote` integer DEFAULT false NOT NULL,
 	`bytes` integer NOT NULL,
 	`parts` integer NOT NULL,
-	`part_bytes` integer NOT NULL,
 	`failure` text,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
-	`finished_at` integer,
-	`part_manifest` text,
+	`part_manifest` text NOT NULL,
 	`parts_released` integer DEFAULT false NOT NULL,
-	`generation_files` integer DEFAULT false NOT NULL,
 	CONSTRAINT "restores_values_check" CHECK("restores"."state" in ('uploading', 'running', 'paused', 'cancelling', 'cancel-failed', 'failed', 'done', 'cancelled')),
 	CONSTRAINT "restores_wrote_check" CHECK("restores"."wrote" in (0, 1)),
 	CONSTRAINT "restores_failure_check" CHECK(("restores"."failure" is not null) = ("restores"."state" = 'failed')),
-	CONSTRAINT "restores_finished_check" CHECK(("restores"."finished_at" is not null) = ("restores"."state" in ('done', 'cancelled'))),
 	CONSTRAINT "restores_phase_check" CHECK("restores"."state" = 'cancelled' or ("restores"."phase" = 'undoing') = ("restores"."state" in ('cancelling', 'cancel-failed')))
 );
 --> statement-breakpoint
@@ -1306,35 +1302,33 @@ CREATE TRIGGER `library_changes_item_aliases_delete` AFTER DELETE ON `item_alias
 	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'items', json_array(OLD.`item_id`);
 END;
 --> statement-breakpoint
-CREATE TRIGGER restores_initial_layout
+CREATE TRIGGER restores_insert_guard
 BEFORE INSERT ON restores
-WHEN NEW.generation_files <> 0 OR NEW.parts_released <> 0 OR NEW.phase GLOB 'generation-*'
-  OR (NEW.part_manifest IS NOT NULL AND (NEW.state <> 'uploading' OR NEW.part_manifest <> '{}'))
+WHEN NEW.state <> 'uploading' OR NEW.phase <> 'upload' OR NEW.part_manifest <> '{}'
+  OR NEW.parts_released <> 0 OR NEW.wrote <> 0
 BEGIN
-  SELECT RAISE(ABORT, 'Invalid initial Restore layout');
+  SELECT RAISE(ABORT, 'A Restore starts as an empty upload');
 END;
 --> statement-breakpoint
-CREATE TRIGGER restores_frozen_upload
+CREATE TRIGGER restores_update_guard
 BEFORE UPDATE ON restores
-WHEN (OLD.state <> 'uploading' AND NEW.state = 'uploading')
-  OR (OLD.state <> 'uploading' AND (NEW.part_manifest IS NOT OLD.part_manifest OR NEW.generation_files <> OLD.generation_files))
-  OR (OLD.state = 'uploading' AND OLD.part_manifest IS NOT NULL AND NEW.state = 'failed' AND NEW.parts_released <> 1)
-  OR (OLD.state = 'uploading' AND NEW.state <> 'running' AND NEW.generation_files <> 0)
-  OR (OLD.state = 'uploading' AND NEW.state <> 'uploading' AND NEW.part_manifest IS NOT OLD.part_manifest)
-  OR (NEW.generation_files = 0 AND NEW.phase GLOB 'generation-*')
-  OR (NEW.generation_files = 1 AND NEW.state IN ('running','paused','done','failed')
-      AND NEW.phase NOT IN ('generation-check','generation-tables','generation-files','generation-search','generation-highlights','generation-finish'))
-  OR NEW.generation_files NOT IN (0, 1) OR NEW.parts_released NOT IN (0, 1)
-  OR (NEW.generation_files <> 0 AND NEW.part_manifest IS NULL)
-  OR (NEW.state = 'running' AND NEW.parts_released = 1)
-  OR ((OLD.part_manifest IS NULL) <> (NEW.part_manifest IS NULL))
-  OR (OLD.state = 'uploading' AND NEW.state = 'uploading' AND OLD.part_manifest IS NOT NULL AND NEW.part_manifest IS OLD.part_manifest)
-  OR (OLD.state = 'uploading' AND NEW.state = 'running' AND OLD.part_manifest IS NULL AND NEW.phase <> 'check')
-  OR (OLD.state = 'uploading' AND NEW.state = 'running' AND OLD.part_manifest IS NOT NULL
-      AND (NEW.generation_files <> 1 OR NEW.phase <> 'generation-check' OR NEW.part_manifest IS NOT OLD.part_manifest))
-  OR (OLD.parts_released = 1 AND NEW.parts_released <> 1)
+WHEN (OLD.state <> NEW.state AND OLD.state || ' to ' || NEW.state NOT IN (
+    'uploading to running', 'uploading to failed', 'uploading to cancelled',
+    'running to paused', 'running to done', 'running to failed', 'running to cancelling', 'running to cancelled',
+    'paused to running', 'paused to cancelling', 'paused to cancelled',
+    'failed to cancelling', 'failed to cancelled',
+    'cancelling to cancel-failed', 'cancelling to cancelled',
+    'cancel-failed to cancelling', 'cancel-failed to cancelled'))
+  OR (OLD.state = 'uploading' AND NEW.state = 'uploading' AND NEW.part_manifest = OLD.part_manifest)
+  OR ((OLD.state <> 'uploading' OR NEW.state <> 'uploading') AND NEW.part_manifest <> OLD.part_manifest)
+  OR NEW.phase NOT IN ('upload', 'check', 'tables', 'files', 'search', 'highlights', 'finish', 'undoing')
+  OR (OLD.state = 'uploading' AND NEW.phase <> iif(NEW.state = 'running', 'check', 'upload'))
+  OR (OLD.phase <> 'upload' AND NEW.phase = 'upload')
+  OR NEW.parts_released NOT IN (0, 1) OR NEW.parts_released < OLD.parts_released
+  OR (NEW.state IN ('uploading', 'running') AND NEW.parts_released = 1)
+  OR (OLD.state = 'uploading' AND NEW.state = 'failed' AND NEW.parts_released = 0)
 BEGIN
-  SELECT RAISE(ABORT, 'Restore upload is frozen');
+  SELECT RAISE(ABORT, 'A Restore cannot change this way');
 END;
 --> statement-breakpoint
 CREATE TRIGGER `library_changes_item_tags_insert` AFTER INSERT ON `item_tags` WHEN EXISTS (SELECT 1 FROM `exports` WHERE `state` = 'running') BEGIN
