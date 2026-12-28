@@ -144,6 +144,7 @@ jobs:
       fail-fast: false
       matrix:
         width: [phone, desktop]
+        part: [1/3, 2/3, 3/3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -151,7 +152,7 @@ jobs:
       - run: tools/docs-skip.sh delete
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm exec playwright install --only-shell chromium
-      - run: pnpm run check:screens ${{ matrix.width }}
+      - run: pnpm run check:screens ${{ matrix.width }} ${{ matrix.part }}
 
   gate:
     needs: [changes, docs, check, smoke, screens]
