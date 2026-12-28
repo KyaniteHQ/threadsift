@@ -17,7 +17,9 @@ const NODE_GLOBALS = ["process", "Buffer", "global", "__dirname", "__filename", 
   }),
 );
 
-const CANNOT_THROW = { "src/core/kernel/failure-log.ts": ["bestEffort", "readOrAssume"] };
+const CANNOT_THROW = {
+  "src/core/kernel/failure-log.ts": ["bestEffort", "logFailure", "readOrAssume", "reportFailure"],
+};
 const SERVER_MODULES = ["^(drizzle-orm|hono)(/|$)", "^@hono/", "^node:", "^cloudflare:"];
 const HONO_PATTERN = {
   regex: "^(hono(/|$)|@hono/)",
@@ -271,6 +273,7 @@ export default defineConfig({
         "threadsift/abort-checked": "error",
         "threadsift/bound-encryption": "error",
         "threadsift/bounded-waits": "error",
+        "threadsift/caught-error-read": "error",
         "threadsift/loop-over-pages": "error",
         "threadsift/safe-listeners": "error",
         "threadsift/whole-stream": "error",
@@ -282,7 +285,6 @@ export default defineConfig({
         "threadsift/answer-headers": "error",
         "threadsift/scan-in-loop": "error",
         "threadsift/cache-headers": "error",
-        "threadsift/caught-error-read": "error",
         "threadsift/stoppable-waits": "error",
         "threadsift/kept-promise": "error",
         "threadsift/outside-text": "error",
@@ -313,6 +315,10 @@ export default defineConfig({
         "threadsift/playwright-measure": "error",
         "threadsift/playwright-step-order": "error",
       },
+    },
+    {
+      files: ["tools/**"],
+      rules: { "threadsift/playwright-locator": ["error", { listsOnly: true }] },
     },
     {
       files: ["test/**", "test-worker/**", "smoke/**", "tools/**"],
@@ -366,7 +372,7 @@ export default defineConfig({
       rules: {
         "threadsift/no-await-before-rethrow": [
           "error",
-          { cannotThrow: CANNOT_THROW, finalizers: true },
+          { cannotThrow: CANNOT_THROW, finalizers: true, helpers: true },
         ],
       },
     },

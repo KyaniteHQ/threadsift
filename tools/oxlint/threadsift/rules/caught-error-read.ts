@@ -2,7 +2,14 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { refersTo, resolved } from "../shared/bindings.ts";
-import { calledMethod, propertyOf, someWithin } from "../shared/tree.ts";
+import {
+  calledMethod,
+  enclosing,
+  FUNCTIONS,
+  keyOf,
+  propertyOf,
+  someWithin,
+} from "../shared/tree.ts";
 
 type Node = ESTree.Node;
 
@@ -145,18 +152,86 @@ function pathOf(callee: Node): string {
     : "";
 }
 
-function mayThrowMore(node: Node): boolean {
+function decodesText(context: Context, call: ESTree.CallExpression): boolean {
+  if (calledMethod(call) !== "decode" || call.callee.type !== "MemberExpression") return false;
+
+  const receiver = resolved(context, call.callee.object);
+
+  return receiver.type === "NewExpression" && pathOf(receiver.callee) === "TextDecoder";
+}
+
+function mayThrowMore(context: Context, node: Node): boolean {
   if (node.type === "AwaitExpression" || node.type === "ThrowStatement") return true;
 
   if (node.type === "CallExpression") {
-    return calledMethod(node) !== "decode" && !DECODERS.has(pathOf(node.callee));
+    return !decodesText(context, node) && !DECODERS.has(pathOf(node.callee));
   }
 
   return node.type === "NewExpression" && !DECODERS.has(pathOf(node.callee));
 }
 
-function onlyDecodes(block: Node): boolean {
-  return !someWithin(block, mayThrowMore);
+function onlyDecodes(context: Context, block: Node): boolean {
+  return !someWithin(block, (node) => mayThrowMore(context, node));
+}
+
+const OUTCOMES: ReadonlySet<unknown> = new Set(["fulfilled", "rejected"]);
+
+function asksOutcome(node: Node): boolean {
+  if (node.type === "SwitchCase") {
+    return node.test?.type === "Literal" && OUTCOMES.has(node.test.value);
+  }
+
+  return (
+    node.type === "BinaryExpression" &&
+    [node.left, node.right].some((side) => side.type === "Literal" && OUTCOMES.has(side.value))
+  );
+}
+
+function readsReason(node: Node): boolean {
+  if (node.type === "MemberExpression") return propertyOf(node) === "reason";
+
+  return (
+    node.type === "ObjectPattern" &&
+    node.properties.some((each) => each.type === "Property" && keyOf(each) === "reason")
+  );
+}
+
+function handsOn(scope: Node, results: string): boolean {
+  return someWithin(scope, (inner) => {
+    const passed =
+      inner.type === "CallExpression"
+        ? inner.arguments
+        : inner.type === "ReturnStatement"
+          ? [inner.argument]
+          : [];
+
+    return passed.some((each) => each?.type === "Identifier" && each.name === results);
+  });
+}
+
+function unreadRejection(context: Context, call: ESTree.CallExpression): Node | null {
+  if (pathOf(call.callee) !== "Promise.allSettled") return null;
+
+  const scope = enclosing(call, FUNCTIONS) ?? context.sourceCode.ast;
+  const holder = call.parent.type === "AwaitExpression" ? call.parent.parent : null;
+
+  const results =
+    holder?.type === "VariableDeclarator" && holder.id.type === "Identifier"
+      ? holder.id.name
+      : null;
+
+  if (results !== null && handsOn(scope, results)) return null;
+  if (someWithin(scope, readsReason)) return null;
+
+  let asked: Node | null = null;
+
+  someWithin(scope, (inner) => {
+    if (asksOutcome(inner)) asked = inner;
+
+    return false;
+  });
+
+  return asked;
 }
 
 function isHeldElsewhere(call: ESTree.CallExpression): boolean {
@@ -192,6 +267,8 @@ export const caughtErrorReadRule = defineRule({
         "Refuse a catch that answers, falls through or throws something else on a path where it never looked at the error, so every failure looks like the expected one.",
     },
     messages: {
+      dropped:
+        "A rejected result is answered here without its reason, so every failure looks like the expected one. Read result.reason (errorClassOf), log it, or throw it.",
       blind:
         "This path ends the catch without looking at the error, so an unexpected failure gets the same answer as the expected one and leaves no trace. Test the error first (instanceof, errnoCodeOf, refusedBy) and rethrow what you did not expect, or log it through logFailure or reportFailure (src/core/kernel/failure-log.ts).",
     },
@@ -199,13 +276,19 @@ export const caughtErrorReadRule = defineRule({
   createOnce(context) {
     return {
       CatchClause(clause) {
-        if (clause.parent.type === "TryStatement" && onlyDecodes(clause.parent.block)) return;
+        if (clause.parent.type === "TryStatement" && onlyDecodes(context, clause.parent.block)) {
+          return;
+        }
 
         const blind = blindExit(context, clause.body, clause.param);
 
         if (blind !== null) context.report({ node: blind, messageId: "blind" });
       },
       CallExpression(call) {
+        const unread = unreadRejection(context, call);
+
+        if (unread !== null) context.report({ node: unread, messageId: "dropped" });
+
         const handler = rejectionHandler(context, call);
 
         if (

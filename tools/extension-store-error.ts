@@ -78,7 +78,9 @@ function parsedFields(text: string): Fields {
   try {
     const parsed = StoreErrorSchema.safeParse(JSON.parse(text));
     return parsed.success ? parsed.data : [];
-  } catch {
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+
     return [];
   }
 }

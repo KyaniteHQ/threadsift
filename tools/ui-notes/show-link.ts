@@ -82,7 +82,9 @@ export async function showPort(port: number, held: Resources): Promise<ShownLink
     "link being published",
     async (pending) => {
       publishing.abort();
-      await pending.catch(() => {});
+      await pending.catch((error: unknown) => {
+        console.warn(`The link was not published: ${String(error)}`);
+      });
     },
   );
   const link = printed.trim().split("\n").at(-1) ?? "";

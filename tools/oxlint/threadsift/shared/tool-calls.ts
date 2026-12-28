@@ -16,6 +16,7 @@ const CHILD_PROCESS: ReadonlySet<string> = new Set(["node:child_process"]);
 const STARTS_TIMER = /\bsetTimeout\(/u;
 const REJECTS = /\b(?:race|reject)\(|\bthrow\b/u;
 const PAUSES: ReadonlySet<string> = new Set(["node:timers/promises"]);
+const PAUSE_ALIAS = /\bsetTimeout as (\w+)[^;\n]*from "node:timers\/promises"/u;
 const WHOLE_MODULES: ReadonlySet<string> = new Set([
   "ImportDefaultSpecifier",
   "ImportNamespaceSpecifier",
@@ -335,21 +336,27 @@ function isPlainPause(node: Node): boolean {
   );
 }
 
-export function importedText(context: Context, name: Node): string {
+function importedModule(context: Context, name: Node): string {
   if (name.type !== "Identifier") return "";
 
-  const definition = definitionOf(context, name);
-  const from = definition?.parent;
+  const from = definitionOf(context, name)?.parent;
 
   if (from?.type !== "ImportDeclaration" || !from.source.value.startsWith(".")) return "";
 
   const module = resolve(dirname(context.filename), from.source.value);
+
+  return existsSync(module) ? readFileSync(module, "utf8") : "";
+}
+
+export function importedText(context: Context, name: Node): string {
+  if (name.type !== "Identifier") return "";
+
+  const definition = definitionOf(context, name);
   const imported =
     definition?.node.type === "ImportSpecifier" && definition.node.imported.type === "Identifier"
       ? definition.node.imported.name
       : name.name;
-  const text = existsSync(module) ? readFileSync(module, "utf8") : "";
-  const [, made = ""] = text.split(
+  const [, made = ""] = importedModule(context, name).split(
     new RegExp(String.raw`\b(?:function ${imported}\b|const ${imported}\b[^=\n]*=)`, "u"),
   );
 
@@ -358,8 +365,10 @@ export function importedText(context: Context, name: Node): string {
 
 function isImportedPause(context: Context, call: Call): boolean {
   const text = importedText(context, call.callee);
+  const [, alias] = PAUSE_ALIAS.exec(importedModule(context, call.callee)) ?? [];
+  const delays = alias !== undefined && new RegExp(String.raw`\b${alias}\(`, "u").test(text);
 
-  return STARTS_TIMER.test(text) && !REJECTS.test(text);
+  return (delays || STARTS_TIMER.test(text)) && !REJECTS.test(text);
 }
 
 export function isPause(context: Context, node: Node): boolean {
@@ -377,6 +386,11 @@ export function isPause(context: Context, node: Node): boolean {
     body.body !== null &&
     "type" in body.body &&
     (body.body.type !== "BlockStatement" || body.body.body.length === 1) &&
-    someWithin(body.body, (inner) => isPlainPause(inner))
+    someWithin(
+      body.body,
+      (inner) =>
+        isPlainPause(inner) ||
+        (inner.type === "CallExpression" && importedCall(context, inner, PAUSES) === "setTimeout"),
+    )
   );
 }
