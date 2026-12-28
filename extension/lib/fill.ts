@@ -29,7 +29,14 @@ async function isWaiting(config: Readonly<Config>, url: string): Promise<boolean
     event: "fill-lookup-failed",
   });
 
-  if (reply.kind === "failed" || !reply.response.ok) return false;
+  if (reply.kind === "failed") return false;
+
+  if (!reply.response.ok) {
+    const refused = new Error(`the Instance refused with ${reply.response.status}`);
+    logFailure("fill-lookup-failed", refused);
+
+    return false;
+  }
 
   const listed = await instanceAnswer(reply.response, ListedSchema);
 

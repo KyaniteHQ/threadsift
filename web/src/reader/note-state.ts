@@ -85,6 +85,10 @@ export function noteFlags(state: Readonly<NoteState>) {
   };
 }
 
+function refusedAttempt(state: Readonly<NoteState>): "restoring" | "idle" {
+  return noteFlags(state).dirty ? "restoring" : "idle";
+}
+
 function answered(
   state: Readonly<NoteState>,
   { answer, sent }: Readonly<Extract<NoteAction, { kind: "answer" }>>,
@@ -93,7 +97,7 @@ function answered(
 
   switch (answer.kind) {
     case "restoring":
-      return { ...state, attempt: "restoring" };
+      return { ...state, attempt: refusedAttempt(state) };
     case "library-changed":
       return { ...state, attempt: "replaced", newer: null, unanswered: null };
     case "newer":
@@ -105,12 +109,14 @@ function answered(
   }
 }
 
-function typedAttempt({ saved, attempt, unanswered }: Readonly<NoteState>, text: string) {
+function typedAttempt(state: Readonly<NoteState>, text: string) {
+  const { attempt } = state;
+
   switch (attempt) {
     case "saved":
       return "idle";
     case "restoring":
-      return unanswered === null && storedNoteBody(text) === saved.body ? "idle" : attempt;
+      return refusedAttempt({ ...state, draft: text });
     case "failed":
     case "idle":
     case "saving":
@@ -122,7 +128,11 @@ function typedAttempt({ saved, attempt, unanswered }: Readonly<NoteState>, text:
 }
 
 function afterRead(state: Readonly<NoteState>, note: Readonly<NoteView>): NoteState {
-  if (state.attempt === "saving" || note.revision <= sendRevision(state)) return state;
+  const { attempt } = state;
+
+  if (attempt === "saving" || attempt === "replaced" || note.revision <= sendRevision(state)) {
+    return state;
+  }
 
   if (state.unanswered !== null) return settledBy(state, note);
 
