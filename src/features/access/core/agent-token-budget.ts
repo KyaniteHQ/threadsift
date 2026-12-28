@@ -8,7 +8,7 @@ import { aliasAnswers, isRefusedLink, parseLink } from "../../../core/contract/l
 import type { Link } from "../../../core/contract/links.ts";
 import { DAY_MS, startOfNextUtcDay, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { insertGuard, refusedWith } from "../../../core/kernel/guards.ts";
+import { evenIfOvertaken, insertGuard, refusedWith } from "../../../core/kernel/guards.ts";
 import { startedAhead } from "../../../core/kernel/in-order.ts";
 import { storedAddresses } from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
@@ -81,7 +81,7 @@ function dailyBudgetGuard(
   db: Database,
   { addedByToken, normalizedUrl, savedAt }: Readonly<Adding & { normalizedUrl: string }>,
 ) {
-  if (addedByToken === null) return insertGuard(db, sql`1`, "budget");
+  if (addedByToken === null) return insertGuard(db, evenIfOvertaken(sql`1`), "budget");
 
   const held = exists(
     db

@@ -1,7 +1,12 @@
 import { sql } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { answeringRefusal, guardedBatch, insertGuard } from "../../../core/kernel/guards.ts";
+import {
+  answeringRefusal,
+  evenIfOvertaken,
+  guardedBatch,
+  insertGuard,
+} from "../../../core/kernel/guards.ts";
 import { xApiSpend } from "../../../core/schema/schema.ts";
 import { holdsOpenLibrary } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
@@ -51,8 +56,10 @@ export async function checkReserved(
 export async function checkReleased(db: Database, day: string, micros: number): Promise<void> {
   if (micros <= 0) return;
 
-  await db
-    .update(xApiSpend)
-    .set({ checkMicros: sql`max(0, ${xApiSpend.checkMicros} - ${micros})` })
-    .where(sql`${xApiSpend.day} = ${day}`);
+  await evenIfOvertaken(
+    db
+      .update(xApiSpend)
+      .set({ checkMicros: sql`max(0, ${xApiSpend.checkMicros} - ${micros})` })
+      .where(sql`${xApiSpend.day} = ${day}`),
+  );
 }

@@ -58,6 +58,7 @@ import { noHoverTitleRule } from "./rules/no-hover-title.ts";
 import { noItemInsertRule } from "./rules/no-item-insert.ts";
 import { noLaggingStateRefRule } from "./rules/no-lagging-state-ref.ts";
 import { noModuleStateRule } from "./rules/no-module-state.ts";
+import { noOverlappingIntervalRule } from "./rules/no-overlapping-interval.ts";
 import { noRestrictedImportTypesRule } from "./rules/no-restricted-import-types.ts";
 import { noRoutePatternRule } from "./rules/no-route-pattern.ts";
 import { noServerValueImportRule } from "./rules/no-server-value-import.ts";
@@ -162,6 +163,7 @@ export default eslintCompatPlugin({
     "no-item-insert": noItemInsertRule,
     "no-lagging-state-ref": noLaggingStateRefRule,
     "no-module-state": noModuleStateRule,
+    "no-overlapping-interval": noOverlappingIntervalRule,
     "no-restricted-import-types": noRestrictedImportTypesRule,
     "no-route-pattern": noRoutePatternRule,
     "no-server-value-import": noServerValueImportRule,

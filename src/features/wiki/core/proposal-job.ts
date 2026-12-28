@@ -7,7 +7,7 @@ import { MERGE } from "./merge-kinds.ts";
 import { readProposalNames } from "./proposal-input.ts";
 import { SentNamesSchema } from "./proposal-sent.ts";
 import type { Sent } from "./proposal-sent.ts";
-import { storedMerges } from "./proposal-stored.ts";
+import { namesStill, storedMerges } from "./proposal-stored.ts";
 import { proposalsTask } from "./proposal-task.ts";
 import type { ProposalsResult } from "./proposal-task.ts";
 import { weeklyKind } from "./weekly-kind.ts";
@@ -27,6 +27,7 @@ function runOf(kind: MergeKind): WeeklyRun<Sent, ProposalsResult> {
       return read === null ? null : { ...read, inputRevision };
     },
     task: (sent) => proposalsTask(kind, sent),
+    holds: (sent) => namesStill(kind, sent),
     stored: (db, { sent, result }) => storedMerges(db, kind, sent, result.merges),
     recorded: ({ sent, result }) => ({ ...result, newestId: sent.newestId }),
   };

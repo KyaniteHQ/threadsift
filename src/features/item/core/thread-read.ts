@@ -137,7 +137,7 @@ export const STORED_THREAD_COLUMNS = {
     .as("thread_published"),
 };
 
-export const STORED_COMMENTS = sql<number>`(select count(*) from ${threadComments} where ${threadComments.itemId} = ${items.id})`;
+export const STORED_COMMENTS = sql<number>`(select count(distinct ${threadComments.id}) from ${threadComments} where ${threadComments.itemId} = ${items.id})`;
 
 export function keptRowsOfItems(db: Database, itemIds: ReadonlyArray<number>) {
   const kept = keptByDigest("stored");

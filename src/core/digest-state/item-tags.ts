@@ -3,6 +3,7 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import type { Database } from "../kernel/database.ts";
+import { evenIfOvertaken } from "../kernel/guards.ts";
 import { amongJson } from "../kernel/sql-expressions.ts";
 import { itemTags, tags } from "../schema/schema.ts";
 
@@ -15,7 +16,12 @@ export function itemTagsRemoved(
 ) {
   return db
     .delete(itemTags)
-    .where(and(eq(itemTags.itemId, itemId), condition && sql`${condition}`));
+    .where(
+      and(
+        eq(itemTags.itemId, itemId),
+        condition === undefined ? evenIfOvertaken(sql`1`) : sql`${condition}`,
+      ),
+    );
 }
 
 export function itemTagsSet(db: Database, itemId: number, tagKeys: string) {

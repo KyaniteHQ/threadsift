@@ -8,6 +8,7 @@ import type {
   XBotState,
   XSettingsView,
 } from "../../../core/contract/x-settings-contract.ts";
+import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { xSettings } from "../../../core/schema/schema.ts";
 import { grokBotConnection } from "../../ai/core/grok-bot-ready.ts";
@@ -46,10 +47,12 @@ async function saveXReader(
 ): Promise<void> {
   await writeStartingXFetches(
     ports,
-    ports.db
-      .insert(xSettings)
-      .values({ id: 1, reader })
-      .onConflictDoUpdate({ target: xSettings.id, set: { reader } }),
+    evenIfOvertaken(
+      ports.db
+        .insert(xSettings)
+        .values({ id: 1, reader })
+        .onConflictDoUpdate({ target: xSettings.id, set: { reader } }),
+    ),
   );
 }
 

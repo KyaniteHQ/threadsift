@@ -193,7 +193,9 @@ export async function acknowledgeVault(
     ),
     ...fileWrites(db, sameSettings, files),
     ...pending.map((note) => noteMirrored(db, note, held)),
-    ...oversized.flatMap((path) => loggedVaultFile(db, "vault-file-skipped", path, held)),
+    ...oversized.flatMap((path) =>
+      loggedVaultFile(db, "vault-file-skipped", path, activeVault(db, lease)),
+    ),
     ...(logMonthsChanged ? STALE.monthNoteListed(db, held) : []),
   ]);
 }

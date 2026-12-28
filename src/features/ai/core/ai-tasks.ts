@@ -15,7 +15,7 @@ import { within } from "../../../core/contract/deadline.ts";
 import type { Provider } from "../../../core/contract/provider-families.ts";
 import { ownedCall } from "../../../core/jobs/job-single-call.ts";
 import { bestEffort, logFailure } from "../../../core/kernel/failure-log.ts";
-import { guardHolds } from "../../../core/kernel/guards.ts";
+import { evenIfOvertaken, guardHolds } from "../../../core/kernel/guards.ts";
 import type { AiPorts } from "../../../core/kernel/ports.ts";
 import { allowsUrl, providersOf, resolveCli, runAi } from "./ai-run.ts";
 import { CURRENT_REVISION } from "./ai-settings-revision.ts";
@@ -43,7 +43,7 @@ interface TaskOwner {
   readonly job: OwningJob;
   readonly singleCall: boolean;
   readonly revision: number;
-  readonly holds?: Readonly<SQLWrapper> | undefined;
+  readonly holds: Readonly<SQLWrapper>;
 }
 
 interface TaskOrigin extends Pick<NewTask, "provider" | "model"> {
@@ -96,7 +96,7 @@ export function settingsAsLoaded(revision: number): SQLWrapper {
 function modelTaskHolds(owner: Readonly<TaskOwner> | null): SQLWrapper {
   return owner === null
     ? sql`1`
-    : sql`${ownedCall(owner)} and ${settingsAsLoaded(owner.revision)} and ${owner.holds ?? sql`1`}`;
+    : sql`${ownedCall(owner)} and ${settingsAsLoaded(owner.revision)} and ${owner.holds}`;
 }
 
 async function notStarted(ports: AiPorts, owner: Readonly<TaskOwner> | null): Promise<NotStarted> {
@@ -204,7 +204,7 @@ async function execute<Result>(
     );
 
     if (result.kind !== "done") {
-      await failedAiTask(ports.db, taskId, result);
+      await evenIfOvertaken(failedAiTask(ports.db, taskId, result));
 
       return { ...result, taskId };
     }

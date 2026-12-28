@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { statusIdOf } from "../../../core/contract/links.ts";
@@ -14,11 +15,15 @@ import type { ClaimedItemJob } from "../../../core/jobs/job-outcome.ts";
 import { items } from "../../../core/schema/schema.ts";
 import { defineBotOnlyKind } from "../../ai/core/ai-kind.ts";
 
+function readStill({ itemId, generation }: Readonly<{ itemId: number; generation: number }>): SQL {
+  return sql`exists (select 1 from ${items} where ${items.id} = ${itemId} and ${items.generation} = ${generation})`;
+}
+
 export const xIntakeKind = defineBotOnlyKind({
   kind: X_INTAKE_TASK,
   context: IntakeContextSchema,
-  current: ({ itemId, generation }) =>
-    sql`exists (select 1 from ${items} where ${items.id} = ${itemId} and ${items.generation} = ${generation})`,
+  current: readStill,
+  holds: readStill,
   describe: () => ({
     instructions: X_INTAKE_INSTRUCTIONS,
     schema: z.toJSONSchema(IntakeAnswerSchema, { io: "input" }),

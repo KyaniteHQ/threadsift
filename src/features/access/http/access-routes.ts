@@ -1,6 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 
+import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import { startedAhead } from "../../../core/kernel/in-order.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { signInRequired } from "../../../http/bearer.ts";
@@ -109,7 +110,7 @@ function registerSessionRoutes(app: OpenAPIHono, ports: Ports): void {
   });
 
   app.openapi(logoutAllRoute, async (c) => {
-    await endAllSessions(ports.db);
+    await evenIfOvertaken(endAllSessions(ports.db));
     clearSession(c);
 
     return c.body(null, 204);

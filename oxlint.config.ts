@@ -136,6 +136,7 @@ export default defineConfig({
     ...PRESET_RULES,
     "threadsift/no-comments": "error",
     "threadsift/layer-imports": "error",
+    "threadsift/no-overlapping-interval": "error",
     "threadsift/no-await-before-rethrow": [
       "error",
       { cannotThrow: CANNOT_THROW, finalizers: false },
