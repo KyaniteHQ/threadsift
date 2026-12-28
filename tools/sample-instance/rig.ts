@@ -34,7 +34,7 @@ export interface LaunchedRig {
   readonly close: () => Promise<void>;
 }
 
-async function byDeadline<Result>(work: () => Promise<Result>): Promise<Result> {
+export async function byDeadline<Result>(work: () => Promise<Result>): Promise<Result> {
   const expired = Promise.withResolvers<never>();
   const timer = setTimeout(() => {
     expired.reject(
@@ -56,14 +56,16 @@ export async function launchRig(scratch: string): Promise<LaunchedRig> {
     rig: {
       scratch,
       inContext: async ({ width, height, scale, phone = false }, work) => {
-        const context = await browser.newContext({
-          viewport: { width, height },
-          deviceScaleFactor: scale,
-          isMobile: phone,
-          hasTouch: phone,
-          timezoneId: "UTC",
-          locale: "en-US",
-        });
+        const context = await byDeadline(() =>
+          browser.newContext({
+            viewport: { width, height },
+            deviceScaleFactor: scale,
+            isMobile: phone,
+            hasTouch: phone,
+            timezoneId: "UTC",
+            locale: "en-US",
+          }),
+        );
 
         context.setDefaultTimeout(WAIT_MS);
         context.setDefaultNavigationTimeout(WAIT_MS);

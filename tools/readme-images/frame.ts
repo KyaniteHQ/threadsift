@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 
 import { SCALE } from "../sample-instance/rig.ts";
 import type { Rig } from "../sample-instance/rig.ts";
+import { MAGICK_MS } from "./shrink.ts";
 import type { Theme } from "./views.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -41,7 +42,10 @@ function pageOf({ raws, theme, columns = 1, width }: Framed): string {
 
 export function requireMagick(): void {
   try {
-    const formats = execFileSync("magick", ["-list", "format"], { encoding: "utf8" });
+    const formats = execFileSync("magick", ["-list", "format"], {
+      encoding: "utf8",
+      timeout: MAGICK_MS,
+    });
 
     if (!/^\s*WEBP\b/mu.test(formats)) throw new Error("no WebP");
   } catch {
@@ -66,13 +70,9 @@ export async function frame(rig: Readonly<Rig>, framed: Framed, out: string): Pr
       await tab.locator("#stage").screenshot({ path: png });
     },
   );
-  execFileSync("magick", [
-    png,
-    "-strip",
-    "-quality",
-    QUALITY,
-    "-define",
-    "webp:use-sharp-yuv=true",
-    out,
-  ]);
+  execFileSync(
+    "magick",
+    [png, "-strip", "-quality", QUALITY, "-define", "webp:use-sharp-yuv=true", out],
+    { timeout: MAGICK_MS },
+  );
 }

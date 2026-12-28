@@ -21,6 +21,7 @@ export const ARTICLE_HOST = "article.test";
 const SENTENCE = "The Extension check saves this sentence from the tab it reads.";
 const TEXT_WAIT_MS = 30_000;
 const POLL_MS = 250;
+const FORWARD_MS = 60_000;
 const SAVE_ROUTE = "/api/items";
 const HOLD_MS = INSTANCE_CALL_DEADLINE_MS / 2;
 
@@ -72,7 +73,14 @@ async function listen(
 function forwarding(host: string, port: string): RequestListener {
   return (request, response) => {
     const sent = forwardRequest(
-      { host, port, method: request.method, path: request.url, headers: request.headers },
+      {
+        host,
+        port,
+        method: request.method,
+        path: request.url,
+        headers: request.headers,
+        signal: AbortSignal.timeout(FORWARD_MS),
+      },
       (answer) => {
         response.writeHead(answer.statusCode ?? 0, answer.headers);
         answer.pipe(response);

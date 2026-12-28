@@ -44,6 +44,7 @@ import { literalReplacementRule } from "./rules/literal-replacement.ts";
 import { liveRegionRule } from "./rules/live-region.ts";
 import { lockedWhileSendingRule } from "./rules/locked-while-sending.ts";
 import { loopOverPagesRule } from "./rules/loop-over-pages.ts";
+import { loopbackServerRule } from "./rules/loopback-server.ts";
 import { modalAwareKeysRule } from "./rules/modal-aware-keys.ts";
 import { moduleSuspenseRule } from "./rules/module-suspense.ts";
 import { namedFieldRule } from "./rules/named-field.ts";
@@ -91,6 +92,10 @@ import { testProofRule } from "./rules/test-proof.ts";
 import { testWaitRule } from "./rules/test-wait.ts";
 import { ticketedStateRule } from "./rules/ticketed-state.ts";
 import { toldStorageRule } from "./rules/told-storage.ts";
+import { toolAnswerTextRule } from "./rules/tool-answer-text.ts";
+import { toolCleanupRule } from "./rules/tool-cleanup.ts";
+import { toolDeadlinesRule } from "./rules/tool-deadlines.ts";
+import { toolResultsRule } from "./rules/tool-results.ts";
 import { traversalMarksItselfRule } from "./rules/traversal-marks-itself.ts";
 import { wholeAnswerRule } from "./rules/whole-answer.ts";
 import { wholeStreamRule } from "./rules/whole-stream.ts";
@@ -143,6 +148,7 @@ export default eslintCompatPlugin({
     "live-region": liveRegionRule,
     "locked-while-sending": lockedWhileSendingRule,
     "loop-over-pages": loopOverPagesRule,
+    "loopback-server": loopbackServerRule,
     "modal-aware-keys": modalAwareKeysRule,
     "module-suspense": moduleSuspenseRule,
     "named-field": namedFieldRule,
@@ -190,6 +196,10 @@ export default eslintCompatPlugin({
     "test-wait": testWaitRule,
     "ticketed-state": ticketedStateRule,
     "told-storage": toldStorageRule,
+    "tool-answer-text": toolAnswerTextRule,
+    "tool-cleanup": toolCleanupRule,
+    "tool-deadlines": toolDeadlinesRule,
+    "tool-results": toolResultsRule,
     "traversal-marks-itself": traversalMarksItselfRule,
     "whole-answer": wholeAnswerRule,
     "whole-stream": wholeStreamRule,

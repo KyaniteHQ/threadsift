@@ -3,6 +3,7 @@ import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const UNICODE_VERSION = "18.0.0";
+const DOWNLOAD_MS = 60_000;
 const SOURCE_URL = `https://www.unicode.org/Public/${UNICODE_VERSION}/ucd/CaseFolding.txt`;
 const SOURCE_SHA256 = "a004797658a457bec4dc11683e39f69249ea3b595b752dbea6721c4c9f587b0d";
 const COPYRIGHT_YEAR = 2026;
@@ -104,7 +105,7 @@ ${expansionRows}];
 `;
 }
 
-const response = await fetch(SOURCE_URL);
+const response = await fetch(SOURCE_URL, { signal: AbortSignal.timeout(DOWNLOAD_MS) });
 
 if (!response.ok) {
   throw new Error(`${SOURCE_URL} answered ${response.status}`);

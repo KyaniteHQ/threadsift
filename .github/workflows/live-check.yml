@@ -23,6 +23,7 @@ jobs:
       - uses: ./.github/actions/setup-devenv
         with:
           unprivileged-userns: "true"
+          cache-pnpm: "false"
       - env:
           GITHUB_TOKEN: ${{ github.token }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ matrix.target == 'container' && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
