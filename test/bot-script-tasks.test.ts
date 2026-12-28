@@ -5,8 +5,17 @@ import { existsSync, readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
 import { TaskReadSchema } from "../src/features/ai/core/ai-task-read.ts";
+import {
+  FIRST,
+  LATER,
+  argumentsOf,
+  filesUnder,
+  scriptOf,
+  taskCommandsIn,
+} from "./bot-script-commands.ts";
 import { ScriptWorld } from "./bot-script-world.ts";
 import { picksFor } from "./bot-task-fixtures.ts";
+import { DRIVEN, everyOrder } from "./bot-task-orders.ts";
 import { taskRow } from "./bot-task-rows.ts";
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -79,6 +88,41 @@ describe("the script opens, answers and reports a task and prints one word for e
       await run(["task-answer", id, await world.folder.made("answer", answers)]),
       "bad-input",
     );
+  });
+
+  it("keeps its promises in every order of the task commands", async () => {
+    assert.deepEqual(
+      taskCommandsIn(scriptOf(world.folder)).toSorted(),
+      Object.keys(DRIVEN).toSorted(),
+      "give the new task command an operation in bot-task-orders.ts",
+    );
+    await everyOrder(world);
+  });
+
+  const replacedByASecondRun = async (name: string): Promise<ReadonlyArray<string>> => {
+    await run(argumentsOf(world.folder, name, world.address, FIRST));
+
+    const written = filesUnder(world.folder, "tmp");
+    await run(argumentsOf(world.folder, name, world.address, LATER));
+
+    const now = new Set(filesUnder(world.folder, "tmp"));
+
+    return written.filter((file) => !now.has(file));
+  };
+
+  it("keeps what one run of a read wrote when the same command runs again", async () => {
+    const reads = Array.from(
+      scriptOf(world.folder).matchAll(
+        /^\s+(?<name>[a-z-]+)\) method=GET; template="[^\n]*"; credential=agent/gmu,
+      ),
+      ({ groups }) => groups?.["name"] ?? assert.fail("a route without a name"),
+    );
+
+    assert.ok(reads.includes("search"));
+
+    for (const name of reads) {
+      assert.deepEqual(await replacedByASecondRun(name), [], `a second ${name} replaced a file`);
+    }
   });
 
   it("answers an X link task with an answer written in parts that are split inside an escape sequence and inside a multi-byte character", async () => {
