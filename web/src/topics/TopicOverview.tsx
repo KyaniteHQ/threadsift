@@ -50,9 +50,9 @@ function Line({
   );
 }
 
-function Lines({ overview }: Readonly<{ overview: Overview }>) {
-  return keyed(shownOverview(overview.text ?? "")).map(({ key, text }) => (
-    <Line key={key} line={text} cited={overview.cited} />
+function Lines({ overview, cited }: Readonly<{ overview: string; cited: Overview["cited"] }>) {
+  return keyed(shownOverview(overview)).map(({ key, text }) => (
+    <Line key={key} line={text} cited={cited} />
   ));
 }
 
@@ -118,7 +118,7 @@ export function TopicOverview({
     <section className="tp-overview" aria-label={TOPIC_PAGE.overviewHeading}>
       {overview.text === null ? null : (
         <div className="tp-lines">
-          <Lines overview={overview} />
+          <Lines overview={overview.text} cited={overview.cited} />
         </div>
       )}
       <OwnerOnly>

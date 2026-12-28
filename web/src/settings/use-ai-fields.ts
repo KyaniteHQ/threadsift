@@ -2,7 +2,6 @@ import { useCallback, useState } from "react";
 import type { ChangeEvent } from "react";
 
 import {
-  PROVIDERS,
   ProviderSchema,
   CliChoiceSchema,
   isCliProvider,
@@ -224,7 +223,7 @@ export function useAiFields(view: AiView, stayOnPage: () => void) {
   const saved = savedOf(offered);
 
   const [provider, setProvider] = useState<Provider>(
-    offered?.provider ?? providers[0] ?? PROVIDERS["openai-compatible"].id,
+    () => offered?.provider ?? ProviderSchema.parse(providers[0]),
   );
 
   const savedBaseUrl = useField(saved.address);
