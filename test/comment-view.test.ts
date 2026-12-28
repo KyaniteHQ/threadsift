@@ -64,7 +64,7 @@ describe("the Reader shows the comments that pass the script's first step until 
       shown: 3,
       total: 6,
     });
-    assert.partialDeepStrictEqual(detail.comments.nodes[0], { id: "c1", points: 3 });
+    assert.partialDeepStrictEqual(detail.comments.nodes[0], { id: "c1", kind: "comment" });
 
     const path = `/api/items/${String(id)}/highlights`;
     const revision = detail.highlights.revisions.comments;
@@ -129,7 +129,6 @@ describe("the Reader shows the comments that pass the script's first step until 
 });
 
 const COMMENT: CommentRow = {
-  source: "reddit",
   id: "c1",
   parentId: null,
   depth: 0,
@@ -140,7 +139,6 @@ const COMMENT: CommentRow = {
   author: null,
   byAuthor: false,
   body: "A comment.",
-  score: 1,
   postedAt: null,
 };
 

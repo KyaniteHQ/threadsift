@@ -51,9 +51,9 @@ function libraryOf({ database: { rows } }: Instance) {
 
 const LINKED = `
   insert into related_items (item_id, related_id, position, reason) values (3, 1, 0, 'Same subject'), (1, 3, 0, 'Same subject');
-  insert into topic_pages (topic_id, overview, revision, built_from, updated_at)
-    select topic_id, 'About databases.', 1, json_array(json_object('item', 1, 'digest', 0), json_object('item', 3, 'digest', 0)), 1 from items where id = 1;
-  insert into proposals (id, kind, reason, state, created_at) values (1, 'items-disagree', 'They differ.', 'rejected', 1), (2, 'overview-gap', null, 'open', 1);
+  insert into topic_pages (topic_id, overview, revision, built_from)
+    select topic_id, 'About databases.', 1, json_array(json_object('item', 1, 'digest', 0), json_object('item', 3, 'digest', 0)) from items where id = 1;
+  insert into proposals (id, kind, reason, state) values (1, 'items-disagree', 'They differ.', 'rejected'), (2, 'overview-gap', null, 'open');
   insert into items_disagree_proposals (proposal_id, kind, from_item_id, into_item_id, from_digest, into_digest) values (1, 'items-disagree', 1, 3, 1, 1);
   insert into overview_gap_proposals (proposal_id, kind, topic_id) select 2, 'overview-gap', topic_id from items where id = 1;
   insert into disagreement_pins (low_item_id, high_item_id, low_digest, high_digest, reason, created_at) values (1, 3, 1, 1, 'They differ.', 1);

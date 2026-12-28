@@ -86,7 +86,7 @@ describe("one sweep of the Vault", () => {
     const id = await paste(instance, "cited", { title: "Cited", topic: "Reading" });
 
     instance.database.exec(
-      "insert into topic_pages (topic_id, overview, revision, built_from, updated_at) values (?, ?, 1, '{}', 0) on conflict (topic_id) do update set overview = excluded.overview",
+      "insert into topic_pages (topic_id, overview, revision, built_from) values (?, ?, 1, '{}') on conflict (topic_id) do update set overview = excluded.overview",
       topicId(instance, "Reading"),
       `Both agree [${String(id)}] [999].`,
     );

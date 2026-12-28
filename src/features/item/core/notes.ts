@@ -49,7 +49,7 @@ function noteUpsert(db: Database, itemId: number, { body, revision }: Readonly<N
 
   return db
     .insert(notes)
-    .values({ itemId, body, revision, createdAt: now, updatedAt: now })
+    .values({ itemId, body, revision, updatedAt: now })
     .onConflictDoUpdate({ target: notes.itemId, set: { body, revision, updatedAt: now } });
 }
 

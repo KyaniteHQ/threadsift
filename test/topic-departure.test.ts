@@ -49,12 +49,12 @@ describe("an Item that leaves its Topic", () => {
     const last = await paste(instance, "failed-last", { title: "Last", topic: "Failed" });
 
     await deleted(first);
-    assert.equal((await overviewOf("failed")).failure, "gave-up");
+    assert.equal((await overviewOf("failed")).state, "failed");
     await deleted(last);
 
-    const { failure, text } = await overviewOf("failed");
+    const { state, text } = await overviewOf("failed");
 
-    assert.deepEqual([failure, text], [null, "An overview."]);
+    assert.deepEqual([state, text], ["idle", "An overview."]);
   });
 
   it("keeps a rejected overview Proposal when X withdraws a post of the Topic", async () => {
@@ -115,10 +115,6 @@ describe("an Item that leaves its Topic", () => {
     const page = await instance.read("GET", "/api/topics/lost", TopicPageSchema);
 
     assert.equal(page.overview.builtFrom, 0);
-    assert.deepEqual(
-      page.items.map(({ inOverview }) => inOverview),
-      [false],
-    );
     assert.equal((await instance.send("POST", "/api/topics/lost/overview")).status, 202);
     assert.ok(
       await until(

@@ -45,7 +45,6 @@ CREATE TABLE `items` (
 	`fetch_result` text,
 	`x_note` text,
 	`added_by_token` integer,
-	`article_words` integer constraint items_article_words_check check (article_words is null or (kind = 'article' and typeof(article_words) = 'integer' and article_words > 0)),
 	`reading_progress` integer constraint items_reading_progress_check check (reading_progress is null or (typeof(reading_progress) = 'integer' and reading_progress between 1 and 100)),
 	`resurfaced_on` integer constraint items_resurfaced_on_check check (resurfaced_on is null or (typeof(resurfaced_on) = 'integer' and resurfaced_on % 86400000 = 0)),
 	`read_to_end` integer DEFAULT false NOT NULL,
@@ -105,7 +104,6 @@ CREATE INDEX `ai_tasks_job` ON `ai_tasks` (`job_id`);
 CREATE TABLE `bookmark_window` (
 	`id` integer PRIMARY KEY NOT NULL,
 	`pages` text NOT NULL,
-	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
 	CONSTRAINT "bookmark_window_is_one_row" CHECK("bookmark_window"."id" = 1),
 	CONSTRAINT "bookmark_window_pages" CHECK(length("bookmark_window"."pages") between 1 and 62000
@@ -136,28 +134,6 @@ CREATE TABLE `tags` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `tags_key_unique` ON `tags` (`key`);
---> statement-breakpoint
-CREATE TABLE `declined_tag_pairs` (
-	`low_id` integer NOT NULL,
-	`high_id` integer NOT NULL,
-	PRIMARY KEY(`low_id`, `high_id`),
-	FOREIGN KEY (`low_id`) REFERENCES `tags`(`id`) ON UPDATE no action ON DELETE cascade,
-	FOREIGN KEY (`high_id`) REFERENCES `tags`(`id`) ON UPDATE no action ON DELETE cascade,
-	CONSTRAINT "declined_tag_pairs_order" CHECK("declined_tag_pairs"."low_id" < "declined_tag_pairs"."high_id")
-);
---> statement-breakpoint
-CREATE INDEX `declined_tag_pairs_high` ON `declined_tag_pairs` (`high_id`);
---> statement-breakpoint
-CREATE TABLE `declined_topic_pairs` (
-	`low_id` integer NOT NULL,
-	`high_id` integer NOT NULL,
-	PRIMARY KEY(`low_id`, `high_id`),
-	FOREIGN KEY (`low_id`) REFERENCES `topics`(`id`) ON UPDATE no action ON DELETE cascade,
-	FOREIGN KEY (`high_id`) REFERENCES `topics`(`id`) ON UPDATE no action ON DELETE cascade,
-	CONSTRAINT "declined_topic_pairs_order" CHECK("declined_topic_pairs"."low_id" < "declined_topic_pairs"."high_id")
-);
---> statement-breakpoint
-CREATE INDEX `declined_topic_pairs_high` ON `declined_topic_pairs` (`high_id`);
 --> statement-breakpoint
 CREATE TABLE `digests` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -297,7 +273,6 @@ CREATE TABLE `proposals` (
 	`kind` text NOT NULL,
 	`reason` text,
 	`state` text NOT NULL,
-	`created_at` integer NOT NULL,
 	CONSTRAINT "proposals_values_check" CHECK("proposals"."kind" in ('tag-merge', 'topic-merge', 'highlight-lost', 'overview-gap', 'items-disagree') and "proposals"."state" in ('open', 'rejected', 'accepted')),
 	CONSTRAINT "proposals_reason" CHECK(case when "proposals"."kind" in ('tag-merge', 'topic-merge') or ("proposals"."kind" = 'items-disagree' and "proposals"."state" <> 'accepted') then length(coalesce("proposals"."reason", '')) > 0 else "proposals"."reason" is null end)
 );
@@ -320,7 +295,6 @@ CREATE UNIQUE INDEX `highlight_lost_proposals_highlight` ON `highlight_lost_prop
 CREATE TABLE `imports` (
 	`name` text PRIMARY KEY NOT NULL,
 	`cursor` text NOT NULL,
-	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL
 );
 --> statement-breakpoint
@@ -566,7 +540,6 @@ CREATE TABLE `notes` (
 	`item_id` integer PRIMARY KEY NOT NULL,
 	`body` text,
 	`revision` integer NOT NULL,
-	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
 	FOREIGN KEY (`item_id`) REFERENCES `items`(`id`) ON UPDATE no action ON DELETE cascade
 );
@@ -609,7 +582,6 @@ CREATE UNIQUE INDEX `overview_gap_proposals_topic` ON `overview_gap_proposals` (
 --> statement-breakpoint
 CREATE TABLE `owner` (
 	`id` integer PRIMARY KEY NOT NULL,
-	`created_at` integer NOT NULL,
 	`key_digest` text,
 	CONSTRAINT "owner_is_one_row" CHECK("owner"."id" = 1)
 );
@@ -636,10 +608,8 @@ CREATE TABLE `pins` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`kind` text NOT NULL,
 	`from_key` text NOT NULL,
-	`from_name` text NOT NULL,
 	`into_tag_id` integer,
 	`into_topic_id` integer,
-	`created_at` integer NOT NULL,
 	FOREIGN KEY (`into_tag_id`) REFERENCES `tags`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`into_topic_id`) REFERENCES `topics`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "pins_subject_check" CHECK(case "pins"."kind" when 'tag-merge' then ("pins"."into_tag_id" is not null and "pins"."into_topic_id" is null) when 'topic-merge' then ("pins"."into_tag_id" is null and "pins"."into_topic_id" is not null) else 1 end),
@@ -744,8 +714,7 @@ CREATE TABLE `settings` (
 );
 --> statement-breakpoint
 CREATE TABLE `spent_reset_codes` (
-	`digest` text PRIMARY KEY NOT NULL,
-	`spent_at` integer NOT NULL
+	`digest` text PRIMARY KEY NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE `supplied_digests` (
@@ -836,7 +805,6 @@ CREATE TABLE `threadsift_bot` (
 CREATE TABLE `topic_checks` (
 	`topic_id` integer PRIMARY KEY NOT NULL,
 	`members` text NOT NULL,
-	`checked_at` integer NOT NULL,
 	FOREIGN KEY (`topic_id`) REFERENCES `topics`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
@@ -864,7 +832,6 @@ CREATE TABLE `topic_pages` (
 	`revision` integer NOT NULL,
 	`built_from` text NOT NULL,
 	`failure` text,
-	`updated_at` integer NOT NULL,
 	FOREIGN KEY (`topic_id`) REFERENCES `topics`(`id`) ON UPDATE no action ON DELETE no action
 );
 --> statement-breakpoint
@@ -879,8 +846,6 @@ CREATE TABLE `vault_settings` (
 	`next_attempt_at` integer DEFAULT 0 NOT NULL,
 	`rate_failures` integer DEFAULT 0 NOT NULL,
 	`scan_pending` integer DEFAULT true NOT NULL,
-	`wiki_pending` integer DEFAULT true NOT NULL,
-	`item_note_format` integer DEFAULT 0 NOT NULL,
 	`lease_claim` text DEFAULT '' NOT NULL,
 	CONSTRAINT "vault_settings_one_row" CHECK("vault_settings"."id" = 1),
 	CONSTRAINT "vault_settings_target" CHECK(("vault_settings"."mode" = 'github' and "vault_settings"."repository" is not null and "vault_settings"."branch" is not null and "vault_settings"."sealed_token" is not null and "vault_settings"."folder" is null)
@@ -1044,7 +1009,7 @@ CREATE TRIGGER `item_revisions_items_insert` AFTER INSERT ON `items` BEGIN
 	INSERT INTO `item_revisions` (`item_id`) VALUES (NEW.`id`);
 END;
 --> statement-breakpoint
-CREATE TRIGGER `item_revisions_items_update` AFTER UPDATE OF `id`, `source`, `kind`, `normalized_url`, `original_url`, `saved_at`, `title`, `author`, `community`, `article_words`, `post_text`, `post_text_key`, `posted_at`, `fetched_at`, `topic_id`, `generation`, `digest_marker`, `reason`, `fetch_result`, `x_note`, `added_by_token` ON `items` BEGIN
+CREATE TRIGGER `item_revisions_items_update` AFTER UPDATE OF `id`, `source`, `kind`, `normalized_url`, `original_url`, `saved_at`, `title`, `author`, `community`, `post_text`, `post_text_key`, `posted_at`, `fetched_at`, `topic_id`, `generation`, `digest_marker`, `reason`, `fetch_result`, `x_note`, `added_by_token` ON `items` BEGIN
 	UPDATE `item_revisions` SET `revision` = `revision` + 1 WHERE `item_id` IN (OLD.`id`, NEW.`id`);
 END;
 --> statement-breakpoint
@@ -1102,32 +1067,6 @@ END;
 --> statement-breakpoint
 CREATE TRIGGER `library_changes_tags_delete` AFTER DELETE ON `tags` WHEN EXISTS (SELECT 1 FROM `exports` WHERE `state` = 'running') BEGIN
 	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'tags', json_array(OLD.`id`);
-END;
---> statement-breakpoint
-CREATE TRIGGER `library_changes_declined_tag_pairs_insert` AFTER INSERT ON `declined_tag_pairs` WHEN EXISTS (SELECT 1 FROM `exports` WHERE `state` = 'running') BEGIN
-	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'declined_tag_pairs', json_array(NEW.`low_id`, NEW.`high_id`);
-END;
---> statement-breakpoint
-CREATE TRIGGER `library_changes_declined_tag_pairs_update` AFTER UPDATE ON `declined_tag_pairs` WHEN EXISTS (SELECT 1 FROM `exports` WHERE `state` = 'running') BEGIN
-	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'declined_tag_pairs', json_array(NEW.`low_id`, NEW.`high_id`);
-	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'declined_tag_pairs', json_array(OLD.`low_id`, OLD.`high_id`) WHERE (OLD.`low_id` IS NOT NEW.`low_id` OR OLD.`high_id` IS NOT NEW.`high_id`);
-END;
---> statement-breakpoint
-CREATE TRIGGER `library_changes_declined_tag_pairs_delete` AFTER DELETE ON `declined_tag_pairs` WHEN EXISTS (SELECT 1 FROM `exports` WHERE `state` = 'running') BEGIN
-	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'declined_tag_pairs', json_array(OLD.`low_id`, OLD.`high_id`);
-END;
---> statement-breakpoint
-CREATE TRIGGER `library_changes_declined_topic_pairs_insert` AFTER INSERT ON `declined_topic_pairs` WHEN EXISTS (SELECT 1 FROM `exports` WHERE `state` = 'running') BEGIN
-	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'declined_topic_pairs', json_array(NEW.`low_id`, NEW.`high_id`);
-END;
---> statement-breakpoint
-CREATE TRIGGER `library_changes_declined_topic_pairs_update` AFTER UPDATE ON `declined_topic_pairs` WHEN EXISTS (SELECT 1 FROM `exports` WHERE `state` = 'running') BEGIN
-	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'declined_topic_pairs', json_array(NEW.`low_id`, NEW.`high_id`);
-	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'declined_topic_pairs', json_array(OLD.`low_id`, OLD.`high_id`) WHERE (OLD.`low_id` IS NOT NEW.`low_id` OR OLD.`high_id` IS NOT NEW.`high_id`);
-END;
---> statement-breakpoint
-CREATE TRIGGER `library_changes_declined_topic_pairs_delete` AFTER DELETE ON `declined_topic_pairs` WHEN EXISTS (SELECT 1 FROM `exports` WHERE `state` = 'running') BEGIN
-	INSERT INTO `library_changes` (`table_name`, `row_key`) SELECT 'declined_topic_pairs', json_array(OLD.`low_id`, OLD.`high_id`);
 END;
 --> statement-breakpoint
 CREATE TRIGGER `library_changes_digests_insert` AFTER INSERT ON `digests` WHEN EXISTS (SELECT 1 FROM `exports` WHERE `state` = 'running') BEGIN

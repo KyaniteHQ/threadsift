@@ -50,8 +50,6 @@
     "mergeRuns": ["src/features/wiki/core/proposal-lifecycle.ts"],
     "tagMergeProposals": ["src/features/wiki/core/proposal-lifecycle.ts"],
     "topicMergeProposals": ["src/features/wiki/core/proposal-lifecycle.ts"],
-    "declinedTagPairs": ["src/features/wiki/core/"],
-    "declinedTopicPairs": ["src/features/wiki/core/"],
     "highlightLostProposals": ["src/features/wiki/core/proposal-lifecycle.ts"],
     "overviewGapProposals": ["src/features/wiki/core/proposal-lifecycle.ts"],
     "itemsDisagreeProposals": ["src/features/wiki/core/proposal-lifecycle.ts"],

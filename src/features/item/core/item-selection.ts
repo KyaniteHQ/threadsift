@@ -52,7 +52,6 @@ export const READING_COLUMNS = {
 };
 
 const ITEM_FETCHED = {
-  fetchedAt: items.fetchedAt,
   ...READING_COLUMNS,
   reason: items.reason,
   fetch: items.fetch,

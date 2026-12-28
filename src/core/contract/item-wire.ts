@@ -22,9 +22,7 @@ export const HIGHLIGHT_LINE_DESCRIPTION = `\`highlightLine\` holds the first lin
 
 export const NameListSchema = z.array(z.string()).readonly();
 
-export const FirstKeptSchema = z
-  .object({ author: z.string().nullable(), text: z.string() })
-  .readonly();
+const FirstKeptSchema = z.object({ text: z.string() }).readonly();
 
 export const ItemBaseSchema = z.object({
   id: z.number().int(),
@@ -50,7 +48,6 @@ export const ItemBaseSchema = z.object({
   ...DIGEST_FIELDS,
   author: z.string().nullable(),
   community: z.string().nullable(),
-  fetchedAt: z.number().int().nullable(),
   revision: z
     .number()
     .int()
@@ -78,8 +75,6 @@ export const ItemBaseSchema = z.object({
     ),
 });
 
-export const ArticleWordsSchema = z.number().int().positive();
-
 export const ItemSchema = withShownStatus(
   ItemBaseSchema.extend({
     highlightLine: z.string().nullable().describe(HIGHLIGHT_LINE_DESCRIPTION),
@@ -89,9 +84,6 @@ export const ItemSchema = withShownStatus(
       .describe("The stored Digest's Summary, or null when the Item has no Digest."),
     tags: NameListSchema.describe(
       "Catalog Tag names in Reader order, or an empty array when the Item has no Digest.",
-    ),
-    articleWords: ArticleWordsSchema.nullable().describe(
-      "Word count of the saved Article text, or null when unavailable.",
     ),
     language: z.string().nullable(),
     description: z.string().nullable(),

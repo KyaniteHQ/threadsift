@@ -4,20 +4,14 @@ import { getTableColumns, getTableName } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import { MERGE_KINDS, PROPOSAL_KINDS } from "../src/core/contract/proposal-contract.ts";
-import type {
-  MergeKind,
-  ProposalKind,
-  ProposalState,
-} from "../src/core/contract/proposal-contract.ts";
+import type { ProposalKind, ProposalState } from "../src/core/contract/proposal-contract.ts";
 import { SUBJECT_TABLE } from "../src/core/schema/schema.ts";
 import type { proposals } from "../src/core/schema/schema.ts";
 import type { Instance } from "./instance.ts";
 
 export type SeedState = ProposalState | "applying";
 
-interface Seed extends Readonly<
-  Partial<Pick<typeof proposals.$inferSelect, "id" | "reason" | "createdAt">>
-> {
+interface Seed extends Readonly<Partial<Pick<typeof proposals.$inferSelect, "id" | "reason">>> {
   readonly state?: SeedState;
   readonly run?: Readonly<{ cursor: number; moved: number; revision: number }>;
 }
@@ -29,11 +23,6 @@ function seedReason(kind: ProposalKind, state: SeedState = "open"): string | nul
     ? "A reason."
     : null;
 }
-
-const DECLINED_TABLE = {
-  "tag-merge": "declined_tag_pairs",
-  "topic-merge": "declined_topic_pairs",
-} as const satisfies Readonly<Record<MergeKind, string>>;
 
 function subjectTable(kind: ProposalKind): string {
   return getTableName(SUBJECT_TABLE[kind]);
@@ -47,7 +36,7 @@ export function seedProposal<Kind extends ProposalKind>(
   instance: Instance,
   kind: Kind,
   subject: SubjectOf<Kind>,
-  { id, state = "open", reason = seedReason(kind, state), createdAt = 1, run }: Readonly<Seed> = {},
+  { id, state = "open", reason = seedReason(kind, state), run }: Readonly<Seed> = {},
 ): number {
   const given: Readonly<Partial<Record<string, number>>> = subject;
   const columns = Object.entries(getTableColumns<SQLiteTable>(SUBJECT_TABLE[kind])).flatMap(
@@ -63,10 +52,8 @@ export function seedProposal<Kind extends ProposalKind>(
   database.exec("begin immediate");
 
   const head = database
-    .prepare(
-      "insert into proposals (id, kind, reason, state, created_at) values (?, ?, ?, ?, ?) returning id",
-    )
-    .get(id ?? null, kind, reason, state === "applying" ? "accepted" : state, createdAt);
+    .prepare("insert into proposals (id, kind, reason, state) values (?, ?, ?, ?) returning id")
+    .get(id ?? null, kind, reason, state === "applying" ? "accepted" : state);
 
   const proposalId = Number(head?.["id"]);
 
@@ -89,18 +76,6 @@ export function seedProposal<Kind extends ProposalKind>(
   return proposalId;
 }
 
-export function seedDeclined(
-  instance: Instance,
-  kind: MergeKind,
-  [first, second]: readonly [number, number],
-): void {
-  instance.database.exec(
-    `insert into ${DECLINED_TABLE[kind]} (low_id, high_id) values (?, ?)`,
-    Math.min(first, second),
-    Math.max(first, second),
-  );
-}
-
 export function headsOf(instance: Instance): ReadonlyArray<readonly [number, string]> {
   using database = new DatabaseSync(instance.databaseFile, { readOnly: true });
 
@@ -116,7 +91,6 @@ export function removeProposals(instance: Instance): void {
       "delete from merge_runs;",
       ...PROPOSAL_KINDS.map((kind) => `delete from ${subjectTable(kind)};`),
       "delete from proposals;",
-      ...Object.values(DECLINED_TABLE).map((table) => `delete from ${table};`),
     ].join("\n"),
   );
 }

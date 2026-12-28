@@ -32,9 +32,7 @@ export function mergePinWrites(db: Database, kind: MergeKind, { from, into }: Me
       .values({
         kind,
         fromKey: from.key,
-        fromName: from.name,
         ...target,
-        createdAt: Date.now(),
       })
       .onConflictDoUpdate({ target: [pins.kind, pins.fromKey], set: target }),
     db.update(pins).set(target).where(eq(pin.column, from.id)),

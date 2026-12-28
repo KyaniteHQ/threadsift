@@ -17,12 +17,12 @@ type NotedItem = Readonly<
     | "community"
     | "postedAt"
     | "savedAt"
-    | "fetchedAt"
     | "digestTopic"
     | "shownTitle"
     | "postText"
   >
 > & {
+  readonly fetchedAt: number | null;
   readonly digest: Readonly<Pick<ReaderDigest, "summary" | "keyPoints" | "tags">> | null;
   readonly highlights: Readonly<{
     items: ReadonlyArray<Readonly<{ selector: Readonly<{ exact: string }>; status: string }>>;

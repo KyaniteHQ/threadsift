@@ -28,7 +28,7 @@ describe("an Export names what Restore refuses", () => {
 
   const longNote = (id: number) => {
     instance.database.exec(
-      "insert into notes (item_id, body, revision, created_at, updated_at) values (?, ?, 1, 1, 1)",
+      "insert into notes (item_id, body, revision, updated_at) values (?, ?, 1, 1)",
       id,
       LONG_NOTE,
     );

@@ -150,7 +150,7 @@ export const BACKUP_TABLES = {
   },
   notes: {
     scope: "per-item",
-    columns: ["item_id", "body", "revision", "created_at", "updated_at"],
+    columns: ["item_id", "body", "revision", "updated_at"],
     leftOut: [],
     cells: NOTE_CELLS,
   },
@@ -205,13 +205,13 @@ export const BACKUP_TABLES = {
   },
   topic_pages: {
     scope: "whole-table",
-    columns: ["topic_id", "overview", "revision", "built_from", "failure", "updated_at"],
+    columns: ["topic_id", "overview", "revision", "built_from", "failure"],
     leftOut: [],
     cells: TOPIC_PAGE_CELLS,
   },
   topic_checks: {
     scope: "whole-table",
-    columns: ["topic_id", "members", "checked_at"],
+    columns: ["topic_id", "members"],
     leftOut: [],
   },
   log_entries: {
@@ -242,13 +242,13 @@ export const BACKUP_TABLES = {
   ...PROPOSAL_TABLES,
   imports: {
     scope: "whole-table",
-    columns: ["name", "cursor", "created_at", "updated_at"],
+    columns: ["name", "cursor", "updated_at"],
     leftOut: [],
     mustBeEmpty: true,
   },
   bookmark_window: {
     scope: "whole-table",
-    columns: ["id", "pages", "created_at", "updated_at"],
+    columns: ["id", "pages", "updated_at"],
     leftOut: [],
     mustBeEmpty: true,
     cells: BOOKMARK_WINDOW_CELLS,

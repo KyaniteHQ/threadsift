@@ -29,8 +29,8 @@ const LIBRARY = `
     (1, 2, 0, 'r'), (2, 1, 0, 'r'), (2, 3, 1, 'r'), (3, 2, 0, 'r');
   insert into jobs (id, kind, item_id, state, next_attempt_at, single_call) values
     (1, 'related_pick', 1, 'queued', 1, 'unspent'), (2, 'related_pick', 2, 'queued', 1, 'unspent');
-  insert into topic_pages (topic_id, overview, revision, built_from, updated_at) values
-    (1, 'About databases.', 1, '[{"item":1,"digest":1}]', 1);
+  insert into topic_pages (topic_id, overview, revision, built_from) values
+    (1, 'About databases.', 1, '[{"item":1,"digest":1}]');
 `;
 
 async function inLibrary(run: (db: Database, rows: Rows) => Promise<void>, script = "") {
@@ -187,8 +187,7 @@ it.each([
   { name: "a Tag got another stored name", script: "update tags set name = 'Sqlite' where id = 1" },
   {
     name: "one of its Tags was merged away",
-    script:
-      "insert into pins (kind, from_key, from_name, into_tag_id, created_at) values ('tag-merge', 'pasta', 'Pasta', 2, 1)",
+    script: "insert into pins (kind, from_key, into_tag_id) values ('tag-merge', 'pasta', 2)",
   },
 ])("no longer holds a placed Digest once $name", ({ script }) =>
   inLibrary(async (db, rows) => {

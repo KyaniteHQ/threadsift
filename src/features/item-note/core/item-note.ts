@@ -20,8 +20,6 @@ import { plainMarkdown, yamlScalar } from "../../../core/kernel/markdown-escape.
 import type { ItemDetail } from "../../item/core/item-detail.ts";
 import { noteMarkdown } from "./note-markdown.ts";
 
-export const ITEM_NOTE_FORMAT = 2;
-
 const SLUG_CODE_POINTS = 80;
 
 const SLUG_BYTES = 240;
@@ -44,17 +42,10 @@ interface NoteHighlight {
 export interface ItemNoteInput extends Readonly<
   Pick<
     ItemDetail,
-    | "id"
-    | "source"
-    | "kind"
-    | "author"
-    | "community"
-    | "postedAt"
-    | "savedAt"
-    | "fetchedAt"
-    | "postText"
+    "id" | "source" | "kind" | "author" | "community" | "postedAt" | "savedAt" | "postText"
   >
 > {
+  readonly fetchedAt: number | null;
   readonly url: string;
   readonly topic: string | null;
   readonly tags: ReadonlyArray<string>;

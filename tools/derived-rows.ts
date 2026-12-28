@@ -25,8 +25,6 @@ interface DerivedRows<Table extends TableName> extends Omit<
   readonly unaffected?: Exemptions;
 }
 
-const NO_ARTICLE = "only an article counts its words, and this Item is an X post";
-
 const FAILED_READ = "a failed read brings no text, and the update sets only how it failed";
 
 const DECIDED_PAIR = "a decided pair is left out when the answer is stored";
@@ -230,16 +228,6 @@ export const DERIVED_ROWS: {
       from: [{ table: "items", columns: ["generation"], operations: ["update"] }],
       because: "the Reading progress is a place in the text that a new generation replaces",
     },
-    {
-      columns: ["articleWords"],
-      from: [{ table: "items", columns: ["postText", "postTextKey"], operations: ["update"] }],
-      because: "it counts the words of the text",
-      unaffected: {
-        "src/features/x/core/x-check-withdraw.ts#withdrawnPost": NO_ARTICLE,
-        "src/features/x/core/x-passage-withdraw.ts#attempted": NO_ARTICLE,
-        "src/features/x/core/x-reply-drop.ts#attempted": NO_ARTICLE,
-      },
-    },
   ],
   githubRepos: OWN_FACTS,
   itemRevisions: KEPT_BY_TRIGGERS,
@@ -274,8 +262,6 @@ export const DERIVED_ROWS: {
   disagreementPins: OWN_FACTS,
   proposals: OWN_FACTS,
   mergeRuns: OWN_FACTS,
-  declinedTagPairs: OWN_FACTS,
-  declinedTopicPairs: OWN_FACTS,
   tagMergeProposals: OWN_FACTS,
   topicMergeProposals: OWN_FACTS,
   highlightLostProposals: OWN_FACTS,
@@ -312,13 +298,21 @@ export const DERIVED_ROWS: {
     {
       from: [
         { table: "digests", columns: ["title", "summary", "keyPoints"] },
-        { table: "items", columns: ["title", "author", "postText"], operations: ["update"] },
+        {
+          table: "items",
+          columns: ["title", "author", "postText", "postTextKey"],
+          operations: ["update"],
+        },
         { table: "itemTags" },
         { table: "notes" },
         { table: "highlights", columns: ["exact"] },
       ],
       because: "the search index holds a copy of them",
-      unaffected: { "src/features/paste/core/unresolved-save.ts#refreshedFailure": FAILED_READ },
+      unaffected: {
+        "src/features/paste/core/unresolved-save.ts#refreshedFailure": FAILED_READ,
+        "src/features/backup/core/restore-files.ts#filesUnit":
+          "the search phase of the Restore comes next and indexes every Item again",
+      },
     },
   ],
   suppliedDigests: OWN_FACTS,
@@ -414,7 +408,6 @@ export const SOURCE_OF_NOTHING: SourceOfNothing = {
     "originalUrl",
     "savedAt",
     "community",
-    "articleWords",
     "postedAt",
     "fetchedAt",
     "digestMarker",
@@ -472,18 +465,9 @@ export const SOURCE_OF_NOTHING: SourceOfNothing = {
     "connectedAt",
   ],
   tags: ["id", "key"],
-  topicPages: ["topicId", "revision", "builtFrom", "failure", "updatedAt"],
+  topicPages: ["topicId", "revision", "builtFrom", "failure"],
   topics: ["id", "key"],
-  vaultSettings: [
-    "id",
-    "leaseClaim",
-    "leaseUntil",
-    "nextAttemptAt",
-    "rateFailures",
-    "scanPending",
-    "wikiPending",
-    "itemNoteFormat",
-  ],
+  vaultSettings: ["id", "leaseClaim", "leaseUntil", "nextAttemptAt", "rateFailures", "scanPending"],
   xApiSettings: ["id", "itemLimitMicros", "dayLimitMicros", "checkLimitMicros"],
   xApiSpend: ["day", "posts", "users", "xPosts", "checkMicros"],
 };

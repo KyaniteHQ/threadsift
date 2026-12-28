@@ -13,38 +13,28 @@ export const DIGEST_KEY_POINTS_MAX = 12;
 
 const SHORT_TEXT_CHECKS = [z.trim(), z.minLength(1), z.maxLength(SHORT_TEXT_MAX)] as const;
 
-export const ShortText = z.string().check(...SHORT_TEXT_CHECKS);
-
 const UNREADABLE = { error: "must not hold a control character or a lone surrogate" };
 
-const ReadableShortText = ShortText.refine(isReadableText, UNREADABLE);
+const ReadableShortText = z
+  .string()
+  .check(...SHORT_TEXT_CHECKS)
+  .refine(isReadableText, UNREADABLE);
 
 const DROPPED_FROM_NAME = /[\p{Default_Ignorable_Code_Point}\p{Cn}]/gu;
 
-const CatalogName = z
+export const CatalogName = z
   .string()
   .overwrite((name) => name.replaceAll(DROPPED_FROM_NAME, ""))
   .check(...SHORT_TEXT_CHECKS)
   .refine(isReadableText, UNREADABLE);
 
-const Summary = z
+const ReadableSummary = z
   .string()
   .trim()
   .min(1)
   .max(LONG_TEXT_MAX)
-  .refine((text) => splitLines(text).length <= 2, { error: "must have at most two lines" });
-
-const ReadableSummary = Summary.refine(
-  (text) => splitLines(text).every((line) => isReadableText(line)),
-  UNREADABLE,
-);
-
-export const STORED_TEXT = {
-  title: ShortText,
-  topic: ShortText,
-  tags: z.array(ShortText).max(DIGEST_TAGS_MAX).readonly(),
-  summary: Summary,
-};
+  .refine((text) => splitLines(text).length <= 2, { error: "must have at most two lines" })
+  .refine((text) => splitLines(text).every((line) => isReadableText(line)), UNREADABLE);
 
 export const READABLE_TEXT = {
   title: ReadableShortText,

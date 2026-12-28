@@ -243,7 +243,6 @@ function proposedRows<Kind extends ProposalKind>(
 function insertedHeads(
   db: Database,
   kind: ProposalKind,
-  createdAt: number,
   rows: Readonly<Proposed<ProposalKind>>,
   only: SQL | undefined,
 ) {
@@ -256,7 +255,6 @@ function insertedHeads(
         kind: sql<ProposalKind>`${kind}`.as("kind"),
         reason: proposed.reason,
         state: sql<ProposalState>`${MOVES.accept.from}`.as("state"),
-        createdAt: sql<number>`${createdAt}`.as("created_at"),
       })
       .from(proposed)
       .where(only)
@@ -301,9 +299,8 @@ function insertedSubjects(
 export function insertedProposals<Kind extends ProposalKind>(
   db: Database,
   kind: Kind,
-  createdAt: number,
   proposed: Readonly<Proposed<Kind>>,
   only?: SQL,
 ): ReadonlyArray<BatchItem<"sqlite">> {
-  return [insertedHeads(db, kind, createdAt, proposed, only), insertedSubjects(db, kind, proposed)];
+  return [insertedHeads(db, kind, proposed, only), insertedSubjects(db, kind, proposed)];
 }

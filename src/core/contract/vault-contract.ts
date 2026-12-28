@@ -6,7 +6,7 @@ import { HeaderSecretSchema } from "./secret-input.ts";
 export const VAULT_NAME_MAX = 240;
 
 const GithubInputSchema = z.strictObject({
-  mode: z.literal("github").optional(),
+  mode: z.literal("github"),
   repository: z
     .string()
     .trim()
@@ -116,7 +116,7 @@ export const VaultResultSchema = z.union([
   z.object({ kind: z.literal("verified") }),
 ]);
 
-export type GithubVaultInput = z.infer<typeof GithubInputSchema>;
+export type GithubVaultInput = Omit<z.infer<typeof GithubInputSchema>, "mode">;
 export type VaultInput = z.infer<typeof VaultInputSchema>;
 export type VaultView = z.infer<typeof VaultViewSchema>;
 export type VaultRefusal = z.infer<typeof VaultRefusalSchema>;

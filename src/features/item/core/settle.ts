@@ -12,22 +12,13 @@ import type { Concluded, Content } from "../../source/core/details.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { capturedPageOf } from "./captured-page.ts";
 import { HOLDS_CONTENT } from "./holds-content.ts";
-import type { StoredConcluded } from "./store-media.ts";
 
 export type Settled = Pick<ItemRow, "fetch" | "xNote"> &
   Readonly<{ reason: ItemRow["reason"] | SQL<ItemRow["reason"]> }> &
   Partial<
     Pick<
       ItemRow,
-      | "title"
-      | "author"
-      | "community"
-      | "fetchedAt"
-      | "source"
-      | "kind"
-      | "postText"
-      | "postedAt"
-      | "articleWords"
+      "title" | "author" | "community" | "fetchedAt" | "source" | "kind" | "postText" | "postedAt"
     >
   >;
 
@@ -80,7 +71,7 @@ export function postTextOf(fetched: Readonly<Concluded>): string | null | undefi
 }
 
 export function settle(
-  fetched: Readonly<StoredConcluded>,
+  fetched: Readonly<Concluded>,
   now: number,
   row: "new" | "stored" = "stored",
 ): Settled {
@@ -96,12 +87,7 @@ export function settle(
       return found.title === null ? settled : { ...settled, title: found.title };
     }
 
-    return {
-      ...settled,
-      ...found,
-      ...contentFields(content),
-      articleWords: content.kind === "article" ? content.articleWords || null : null,
-    };
+    return { ...settled, ...found, ...contentFields(content) };
   }
 
   const result = fetched.status;

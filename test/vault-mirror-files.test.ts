@@ -356,8 +356,8 @@ describe("the Folder Vault mirror holds every file of the library, and none that
     }
   });
 
-  it("writes every note again after an update changed the format of the notes", async () => {
-    await paste(instance, "format", { title: "Before", topic: "Rocks" });
+  it("writes every note again after the owner saves the same folder again", async () => {
+    await paste(instance, "again", { title: "Before", topic: "Rocks" });
     await connected();
     await mirrored();
 
@@ -365,13 +365,13 @@ describe("the Folder Vault mirror holds every file of the library, and none that
       path.endsWith(".md"),
     );
 
-    for (const note of notes) writeFileSync(`${vault.path}/${note}`, "the old layout");
-    instance.database.exec("update vault_settings set item_note_format = 0");
+    for (const note of notes) writeFileSync(`${vault.path}/${note}`, "other words");
+    await connected();
     await mirrored();
 
     assert.ok(notes.length >= VAULT_KINDS.length, notes.join(", "));
     assert.deepEqual(
-      notes.filter((note) => text(note) === "the old layout"),
+      notes.filter((note) => text(note) === "other words"),
       [],
     );
   });

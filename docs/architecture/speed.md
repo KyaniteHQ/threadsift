@@ -37,7 +37,6 @@ Then compare the old and the new code: `pnpm run compare:results <old commit> [t
 - Whether a Digest covers a thread is decided once for each thread, not for each comment. A search counts Sources, Topics and Tags from one match.
 - An article's excerpt parses only the first paragraph, and `coverExcerptOfPair` keeps the newest results.
 - Look at a text's length before counting its bytes (`isLongerThan`). Long threads meet several size limits for each comment.
-- The words of an article are counted in the page thread with a deadline of their own, or a long page blocks the container. An article whose count fails is still saved.
 - The search box waits before it asks, and a term matches at the start of a word only. The Worker finishes a read the browser gave up, and repeated broad matches blocked Node for 12 seconds on 4,000 Items.
 - A reload of the library reads every loaded page again. Refreshing only the first page left stale, misordered and missing rows.
 
