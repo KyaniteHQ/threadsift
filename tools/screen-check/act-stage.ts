@@ -262,6 +262,7 @@ export function onScreen(
   crew: Crew,
   screen: WalkScreen,
   work: (stage: Stage) => Promise<ReadonlyArray<Finding>>,
+  isUrgent = false,
 ): Promise<ReadonlyArray<Finding>> {
   return crew.turns.take(async () => {
     const { findings } = await atStop(
@@ -305,7 +306,7 @@ export function onScreen(
     );
 
     return findings;
-  });
+  }, isUrgent);
 }
 
 export const findingAt = (screen: WalkScreen, rule: string, what: string): Finding => ({

@@ -77,6 +77,9 @@ const labelOf = (element: Element) => {
   return title === "" ? name : name.split(digitsAway(title)).join("").trim();
 };
 
+const isDescribedIcon = (element: Element) =>
+  element.matches("button[aria-label][aria-describedby]") && element.textContent.trim() === "";
+
 const isOneOfSeveral = (element: Element) =>
   element.matches("[aria-pressed='true']") &&
   element.parentElement?.querySelector("[aria-pressed='false']") !== null;
@@ -157,6 +160,7 @@ export interface Pressable {
   readonly opens: boolean;
   readonly submits: boolean;
   readonly perScreen: boolean;
+  readonly component: string;
   readonly chosen: boolean;
   readonly shape: string;
   readonly group: string;
@@ -171,6 +175,7 @@ export const pressables = (): Array<Pressable> =>
     opens: element.matches(OPENERS_OWN),
     submits: element instanceof HTMLButtonElement,
     perScreen: element.matches(OPENERS_OWN) && headingOf(element) === IN_OPENED,
+    component: isDescribedIcon(element) ? `described icon ${element.className}` : kindOf(element),
     chosen: isOneOfSeveral(element),
     shape: shapeOf(element),
     group: element.matches(TOGGLES) ? `choice in "${headingOf(element)}"` : kindOf(element),

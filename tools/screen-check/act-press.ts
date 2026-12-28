@@ -235,7 +235,8 @@ async function pressAs(
   return { writes, lost, revealed, isDead, blocked, said: after };
 }
 
-const stateOf = ({ blocked, kind }: Pressable) => (blocked ? `${kind} blocked` : kind);
+const stateOf = ({ blocked, component }: Pressable) =>
+  blocked ? `${component} blocked` : component;
 
 const claim = (
   claimed: Set<string>,
@@ -489,8 +490,8 @@ export async function pressFaults(
       control,
     })),
   );
-  const pressJob = ({ control, screen }: (typeof jobs)[number]) =>
-    onScreen(crew, screen, async (stage) => {
+  const pressJob = ({ control, screen }: (typeof jobs)[number], isUrgent = false) => {
+    const run = async (stage: Stage) => {
       const pressing: Pressing = {
         crew,
         screen,
@@ -507,7 +508,10 @@ export async function pressFaults(
       await tryOut(pressing, [], control);
 
       return pressing.found;
-    });
+    };
+
+    return onScreen(crew, screen, run, isUrgent);
+  };
   const inOrder = new Map<string, Promise<ReadonlyArray<Finding>>>();
   const found = await Promise.all(
     sharedOut(jobs, screens[0], share).map((job) => {
@@ -515,7 +519,7 @@ export async function pressFaults(
 
       if (!perScreen) return pressJob(job);
 
-      const next = Promise.resolve(inOrder.get(kind)).then(() => pressJob(job));
+      const next = Promise.resolve(inOrder.get(kind)).then(() => pressJob(job, true));
 
       inOrder.set(kind, next);
 

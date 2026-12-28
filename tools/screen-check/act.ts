@@ -74,15 +74,18 @@ const unseen = (surprises: ReadonlyArray<string>): ReadonlyArray<Finding> =>
   surprises.map((what) => ({ rule: "planted", at: "every screen", what }));
 
 async function partFaults(crew: Crew, at: number): Promise<ReadonlyArray<Finding>> {
-  if (at <= PRESS_PARTS) return pressedFaults(crew, at - 1);
+  if (at <= PRESS_PARTS) {
+    const [own, planted] = await Promise.all([
+      pressedFaults(crew, at - 1),
+      at === PRESS_PARTS ? pressSurprises(crew) : [],
+    ]);
 
-  const [{ findings }, drawn, pressed] = await Promise.all([
-    loadFaults(crew),
-    drawnSurprises(crew),
-    pressSurprises(crew),
-  ]);
+    return [...own, ...unseen(planted)];
+  }
 
-  return [...findings, ...unseen([...drawn, ...pressed])];
+  const [{ findings }, planted] = await Promise.all([loadFaults(crew), drawnSurprises(crew)]);
+
+  return [...findings, ...unseen(planted)];
 }
 
 const seconds = (from: number) => `${((performance.now() - from) / 1000).toFixed(1)} s`;
