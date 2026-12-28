@@ -242,7 +242,9 @@ function Facts({
 }: Readonly<{ token: Token; now: number; markId: string | undefined }>) {
   return (
     <div className="min-w-0 flex-1 basis-[14rem]">
-      <p className="m-0 text-body font-control wrap-anywhere">{token.name}</p>
+      <p className="m-0 text-body font-control wrap-anywhere">
+        <bdi>{token.name}</bdi>
+      </p>
       {"kind" in token.scopes ? (
         <p className={SETTING_PROBLEM}>{SETTINGS.scopesNone}</p>
       ) : (

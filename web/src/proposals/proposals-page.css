@@ -35,7 +35,7 @@
 }
 .pr-reason,
 .pr-quote {
-  max-inline-size: 75ch;
+  max-inline-size: var(--measure);
   margin-block-start: var(--s2);
 }
 .pr-quote {

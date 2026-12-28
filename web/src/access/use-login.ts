@@ -26,13 +26,16 @@ export function useLogin(signedIn: () => void) {
       return;
     }
 
-    clear();
     hide();
     if (result.kind === "owner-key-required") {
+      clear();
       setResetRequired(true);
-    } else {
-      fail(LOGIN_ERRORS[result.kind] ?? LOGIN.failed);
+      return;
     }
+
+    const refusal = LOGIN_ERRORS[result.kind];
+    if (refusal !== undefined) clear();
+    fail(refusal ?? LOGIN.failed);
   }, [clear, fail, hide, signedIn, value]);
 
   return { key, visibility, resetRequired, ...useSubmit(run) };

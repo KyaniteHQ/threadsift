@@ -44,7 +44,7 @@ export function PageHead({
       )}
       <div className={titleHidden ? "vh" : "pg-name"}>
         <h1 ref={heading} className="pg-title" tabIndex={-1}>
-          {title}
+          <bdi>{title}</bdi>
         </h1>
         {help === undefined ? null : <HelpTip name={title} text={help} />}
       </div>
