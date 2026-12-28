@@ -43,9 +43,9 @@ const ITEM_SHOWS = [
   { role: "textbox", name: "Note" },
 ] as const;
 const COST = 5;
-const PLANTED_COST = 32;
+const PLANTED_COST = 28;
 const COSTS: Readonly<Record<string, number>> = {
-  library: 40,
+  library: 45,
   "settings-tokens": 24,
   "item-hard-page": 24,
   "settings-obsidian": 10,
