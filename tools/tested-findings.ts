@@ -5,7 +5,6 @@ import {
   memberName,
   namesBound,
   resultsOf,
-  textOf,
   unwrapped,
 } from "./source-model.ts";
 import type { FunctionNode, Module, Node, Placed } from "./source-model.ts";
@@ -21,11 +20,7 @@ const PICKS_ONE = /^(?:at|find|findLast|shift|pop)$/u;
 
 const TESTS_EACH = /^(?:every|filter|find|findIndex|findLast|some)$/u;
 
-const PREDICATE = /^:\s*(?:Promise<)?(?:boolean\b|\w+ is\b|asserts\b)/u;
-
 const MAX_HOPS = 8;
-
-const MAX_CALLS = 2;
 
 interface Read {
   readonly table: Table;
@@ -49,7 +44,19 @@ interface Reached {
   readonly seen: ReadonlySet<Node>;
 }
 
-type Moves = ReadonlyMap<string, ReadonlyArray<ReadonlySet<string>>>;
+interface Span {
+  readonly at: number;
+  readonly until: number;
+}
+
+type Tested = ReadonlyMap<string, ReadonlyArray<Span>>;
+
+interface Move {
+  readonly columns: ReadonlySet<string>;
+  readonly sure: ReadonlySet<string>;
+}
+
+type Moves = ReadonlyMap<string, ReadonlyArray<Move>>;
 
 function awaited(wrapped: Node): Node {
   const node = unwrapped(wrapped);
@@ -57,6 +64,24 @@ function awaited(wrapped: Node): Node {
   if (node.type === "AwaitExpression") return awaited(node.argument);
 
   return node.type === "ChainExpression" ? awaited(node.expression) : node;
+}
+
+function distinct(columns: ReadonlyArray<string>): ReadonlyArray<string> {
+  return [...new Set(columns)];
+}
+
+function exits(node: Node): boolean {
+  const last = node.type === "BlockStatement" ? node.body.at(-1) : node;
+
+  return ["ReturnStatement", "ThrowStatement", "ContinueStatement"].includes(last?.type ?? "");
+}
+
+function chainedResults(node: Node): ReadonlyArray<Node> {
+  if (node.type !== "CallExpression" || memberName(node.callee) !== "then") return [];
+
+  const [next] = node.arguments;
+
+  return next !== undefined && isFunction(next) ? resultsOf(next) : [];
 }
 
 function parametersBound(callable: FunctionNode): ReadonlyArray<Node> {
@@ -70,7 +95,7 @@ export class TestedFindings {
   private readonly conditions: WriteFindings;
   private readonly bindings = new Map<string, Bound | null>();
   private readonly tests = new Map<Node, ReadonlyArray<string>>();
-  private readonly batched = new Map<Node, Array<Placed & { guards: ReadonlyArray<Placed> }>>();
+  private readonly executions = new Map<Node, Array<Placed & { guards: ReadonlyArray<Placed> }>>();
 
   constructor(writes: SourceWrites, conditions: WriteFindings) {
     this.writes = writes;
@@ -83,9 +108,9 @@ export class TestedFindings {
     const found = new Map<Node, string>();
 
     for (const { module, node, write, guards } of this.conditions.run()) {
-      const known = this.batched.get(write.node) ?? [];
+      const known = this.executions.get(write.node) ?? [];
 
-      this.batched.set(write.node, [...known, { module, node, guards }]);
+      this.executions.set(write.node, [...known, { module, node, guards }]);
     }
 
     for (const { module, node } of [
@@ -121,7 +146,7 @@ export class TestedFindings {
   }
 
   private moves(): Moves {
-    const updates = new Map<string, Array<ReadonlySet<string>>>();
+    const updates = new Map<string, Array<Move>>();
 
     for (const { module, node } of this.writes.source.nodesOf("CallExpression")) {
       const write = this.writes.writeOf(module, node);
@@ -132,12 +157,15 @@ export class TestedFindings {
       if (step(write, "set") === null && step(write, "onConflictDoUpdate") === null) continue;
 
       const changed = this.writes.changedColumns(write);
-
+      const of = (name: string): string => `${table.name}.${name}`;
       const known = updates.get(table.name) ?? [];
 
       updates.set(table.name, [
         ...known,
-        new Set(changed?.columns.map(({ name }) => `${table.name}.${name}`) ?? []),
+        {
+          columns: new Set(changed?.columns.map(({ name }) => of(name)) ?? []),
+          sure: new Set(Array.from(changed?.sure ?? [], of)),
+        },
       ]);
     }
 
@@ -146,7 +174,7 @@ export class TestedFindings {
 
   private unnamed(
     { write, from, guards, through, seen }: Reached,
-    tested: ReadonlyMap<string, number>,
+    tested: Tested,
     updates: Moves,
   ): ReadonlyArray<string> {
     const { table } = write;
@@ -162,41 +190,43 @@ export class TestedFindings {
     const changes = updates.get(table.name) ?? [];
     const columns = Array.from(tested)
       .filter(
-        ([column, at]) =>
+        ([column, spans]) =>
           column.startsWith(`${table.name}.`) &&
-          at < from &&
-          changes.some((set) => set.has(column)),
+          changes.some((move) => move.columns.has(column)) &&
+          spans.some(({ at, until }) => at < from && from < until),
       )
       .map(([column]) => column);
 
     if (columns.length === 0) return [];
 
-    const conditions = [
-      ...this.conditionsOf(write),
-      ...guards,
-      ...(this.batched.get(write.node) ?? []).flatMap((batch) =>
-        seen.has(batch.node) ? batch.guards : [],
-      ),
-    ];
     const passed = [...through, ...write.through];
-    const names = new Set(
-      conditions.flatMap((condition) => [
-        ...this.writes.tablesNamed(condition, new Set(), { through: passed }),
-      ]),
-    );
+    const asked = (conditions: ReadonlyArray<Placed>): ((column: string) => boolean) => {
+      const names = new Set(
+        conditions.flatMap((condition) => [
+          ...this.writes.tablesNamed(condition, new Set(), { through: passed }),
+        ]),
+      );
+
+      return (column) =>
+        names.has(column) ||
+        conditions.some((condition) => this.writes.asksAny([column], condition, passed));
+    };
+    const here = asked([...this.conditionsOf(write), ...guards]);
+    const batches = (this.executions.get(write.node) ?? [])
+      .filter(({ node }) => seen.has(node))
+      .map((batch) => asked(batch.guards));
     const isNamed = (column: string): boolean =>
-      names.has(column) ||
-      conditions.some((condition) => this.writes.asksAny([column], condition, passed));
+      here(column) || (batches.length > 0 && batches.every((batch) => batch(column)));
 
     if (VERSIONS.some((version) => isNamed(`${table.name}.${version}`))) return [];
 
     const movesWith = (column: string): boolean => {
-      const moving = changes.filter((set) => set.has(column));
+      const moving = changes.filter((move) => move.columns.has(column));
 
       return (
         moving.length > 0 &&
         Array.from(table.columns, (other) => `${table.name}.${other}`).some(
-          (other) => moving.every((set) => set.has(other)) && isNamed(other),
+          (other) => moving.every((move) => move.sure.has(other)) && isNamed(other),
         )
       );
     };
@@ -230,7 +260,6 @@ export class TestedFindings {
       node: Node,
       route: Readonly<Pick<Reached, "guards" | "through">> & {
         readonly from: number | null;
-        readonly calls: number;
       },
     ): void => {
       const write =
@@ -256,7 +285,7 @@ export class TestedFindings {
         return;
       }
 
-      if (node.type === "CallExpression" && route.calls < MAX_CALLS) {
+      if (node.type === "CallExpression") {
         const callee = this.writes.source.functionOf(at, node.callee);
 
         if (
@@ -268,7 +297,6 @@ export class TestedFindings {
           entered.add(callee.node);
           visit(callee.module, callee.node.body, {
             from,
-            calls: route.calls + 1,
             guards: [...route.guards, ...this.guardsBeside({ module: at, node })],
             through: [...route.through, { callable: callee.node, call: { module: at, node } }],
           });
@@ -279,7 +307,7 @@ export class TestedFindings {
       for (const child of childrenOf(node)) visit(at, child, route);
     };
 
-    visit(module, body, { from: null, calls: 0, guards: [], through: [] });
+    visit(module, body, { from: null, guards: [], through: [] });
 
     return reached;
   }
@@ -344,23 +372,29 @@ export class TestedFindings {
     ];
   }
 
-  private testedIn(module: Module, body: Node): ReadonlyMap<string, number> {
-    const tested = new Map<string, number>();
+  private testedIn(module: Module, body: Node): Tested {
+    const tested = new Map<string, Array<Span>>();
 
-    const note = (columns: ReadonlyArray<string>, at: number): void => {
-      for (const column of columns) tested.set(column, Math.min(at, tested.get(column) ?? at));
-    };
-
-    const visit = (node: Node): void => {
+    const visit = (node: Node, until: number): void => {
       const columns = this.tests.get(node) ?? this.columnsTestedBy(module, node);
 
       this.tests.set(node, columns);
-      note(columns, node.start);
 
-      for (const child of childrenOf(node)) visit(child);
+      for (const column of columns) {
+        const spans = tested.get(column) ?? [];
+
+        spans.push({ at: node.start, until });
+        tested.set(column, spans);
+      }
+
+      for (const child of childrenOf(node)) {
+        const isLeft = node.type === "IfStatement" && child !== node.test && exits(child);
+
+        visit(child, isLeft ? Math.min(until, child.end) : until);
+      }
     };
 
-    visit(body);
+    visit(body, Number.POSITIVE_INFINITY);
 
     return tested;
   }
@@ -379,10 +413,12 @@ export class TestedFindings {
 
     if (node.type === "SwitchStatement") return read(node.discriminant);
 
+    if (node.type === "LogicalExpression") {
+      return node.right.type === "Literal" ? [] : read(node.left);
+    }
+
     if (node.type === "ExpressionStatement") {
       const expression = awaited(node.expression);
-
-      if (expression.type === "LogicalExpression") return read(expression.left);
 
       return expression.type === "CallExpression"
         ? this.columnsAsserted(module, expression, new Map(), 0)
@@ -480,7 +516,16 @@ export class TestedFindings {
   }
 
   private bindPattern(pattern: Node, held: Bound, into: Map<string, Bound>): void {
-    if (pattern.type === "Identifier") into.set(pattern.name, held);
+    if (pattern.type === "Identifier") {
+      const known = into.get(pattern.name);
+
+      into.set(
+        pattern.name,
+        known?.kind === "values" && held.kind === "values"
+          ? { kind: "values", columns: [...known.columns, ...held.columns] }
+          : held,
+      );
+    }
 
     if (pattern.type === "ArrayPattern" && held.kind === "row") {
       for (const element of pattern.elements) {
@@ -558,7 +603,13 @@ export class TestedFindings {
 
       if (rows !== null && property === "length") return rows.filtered;
 
-      if (rows !== null && property !== null) return this.columnsOf(rows, property);
+      if (rows !== null && property !== null) {
+        const columns = this.columnsOf(rows, property);
+
+        return node.optional && this.beyondKeys(rows.table, columns).length === 0
+          ? [...columns, ...rows.filtered]
+          : columns;
+      }
 
       return node.computed ? [...next(node.object), ...next(node.property)] : next(node.object);
     }
@@ -576,16 +627,17 @@ export class TestedFindings {
     if (node.type === "Property") return next(node.value);
 
     if (node.type === "CallExpression") {
-      return [
+      return distinct([
         ...this.columnsAnswered(module, node, environment, hops),
+        ...chainedResults(node).flatMap((result) => next(result)),
         ...(TESTS_EACH.test(memberName(node.callee) ?? "")
           ? this.columnsOfCallback(module, node, environment, hops)
           : []),
         ...childrenOf(node).flatMap((child) => (isFunction(child) ? [] : next(child))),
-      ];
+      ]);
     }
 
-    return isFunction(node) ? [] : childrenOf(node).flatMap((child) => next(child));
+    return isFunction(node) ? [] : distinct(childrenOf(node).flatMap((child) => next(child)));
   }
 
   private columnsAnswered(
@@ -600,11 +652,6 @@ export class TestedFindings {
     if (callee === null || callee.node.body === null) return [];
 
     const inside = this.passed(module, call, callee.node, environment, hops);
-    const type = callee.node.returnType;
-    const isPredicate =
-      type !== null &&
-      type !== undefined &&
-      PREDICATE.test(textOf({ module: callee.module, node: type }));
     const answers: Array<Node> = [...resultsOf(callee.node)];
 
     const visit = (node: Node): void => {
@@ -615,7 +662,7 @@ export class TestedFindings {
       for (const child of childrenOf(node)) visit(child);
     };
 
-    if (isPredicate) visit(callee.node.body);
+    visit(callee.node.body);
 
     return answers.flatMap((answer) =>
       this.rowsOf(callee.module, answer, inside, hops + 1) === null
@@ -665,10 +712,21 @@ export class TestedFindings {
       );
     }
 
-    return node.type === "CallExpression"
-      ? (this.queried(module, node, environment, hops) ??
-          this.answeredRows(module, node, environment, hops))
-      : null;
+    if (node.type !== "CallExpression") return null;
+
+    const chained = chainedResults(node);
+    const taken = chained
+      .map((result) => this.rowsOf(module, result, environment, hops + 1))
+      .find((read) => read !== null);
+
+    if (taken !== undefined) return taken;
+
+    return chained.some(
+      (result) => this.columnsRead(module, result, environment, hops + 1).length > 0,
+    )
+      ? null
+      : (this.queried(module, node, environment, hops) ??
+          this.answeredRows(module, node, environment, hops));
   }
 
   private answeredRows(
@@ -837,9 +895,9 @@ export class TestedFindings {
 
     for (const { module: at, node: call } of this.writes.source.callsOf(node)) {
       const argument = call.arguments[index];
-      const read = argument === undefined ? null : this.rowsOf(at, argument, new Map(), 0);
+      const held = argument === undefined ? null : this.heldBy(at, argument, new Map(), 0);
 
-      if (read !== null) this.bindPattern(pattern, { kind: "row", read }, bound);
+      if (held !== null) this.bindPattern(pattern, held, bound);
     }
 
     return bound.get(name) ?? null;
@@ -928,7 +986,10 @@ export class TestedFindings {
       if (property.type === "Property" && namesBound(property.value).includes(name)) {
         const key = keyName(property.key) ?? "";
 
-        return this.memberAnswered({ module, node: value }, key, environment, hops + 1);
+        return (
+          this.memberAnswered({ module, node: value }, key, environment, hops + 1) ??
+          this.heldBy(module, value, environment, hops + 1)
+        );
       }
     }
 

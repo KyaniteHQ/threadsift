@@ -359,6 +359,52 @@ const REFUSED = {
      function close(db, id) { return db.select().from(looks).where(eq(looks.id, id)).then(([look]) => look?.value === "open" ? db.batch([db.delete(looks).where(and(eq(looks.id, id), isNull(looks.seen)))]) : null); }`,
     "follows a test of looks.value",
   ],
+  "a write whose builder another call runs behind a guard": [
+    `${MOVED}
+     const drop = (db, id) => db.delete(looks).where(and(eq(looks.id, id), isNull(looks.seen)));
+     async function run(db, id) { const [row] = await db.select().from(looks).where(eq(looks.id, id)); if (row?.value !== "open") return; const same = exists(db.select().from(looks).where(and(eq(looks.id, id), eq(looks.value, "open")))); if (id === 1) return guardedBatch(db, same, [drop(db, id)]); return db.batch([drop(db, id)]); }`,
+    "follows a test of looks.value",
+  ],
+  "a tested value behind a column that one change of it leaves": [
+    `const moved = (db, value, flag) => evenIfOvertaken(db.update(looks).set(flag ? { value, seen: 1 } : { value }));
+     async function close(db, id) { const [row] = await db.select().from(looks).where(eq(looks.id, id)); if (row?.value !== "open") return; await db.delete(looks).where(and(eq(looks.id, id), isNull(looks.seen))); }`,
+    "follows a test of looks.value",
+  ],
+  "a value that the chain takes from the row": [
+    `${MOVED}
+     async function close(db, id) { const value = await db.select().from(looks).where(eq(looks.id, id)).then(([row]) => row?.value); if (value !== "open") return; await db.delete(looks).where(and(eq(looks.id, id), isNull(looks.seen))); }`,
+    "follows a test of looks.value",
+  ],
+  "the key of a row that the query only picks while it holds a value": [
+    `${MOVED}
+     async function close(db, id) { const [row] = await db.select().from(looks).where(and(eq(looks.id, id), eq(looks.value, "open"))); if (row?.id === undefined) return; await db.delete(looks).where(and(eq(looks.id, id), isNull(looks.seen))); }`,
+    "follows a test of looks.value",
+  ],
+  "a value that the writer takes and tests": [
+    `${MOVED}
+     async function drop(db, id, value) { if (value !== "open") return; await db.delete(looks).where(and(eq(looks.id, id), isNull(looks.seen))); }
+     async function close(db, id) { const [row] = await db.select().from(looks).where(eq(looks.id, id)); await drop(db, id, row?.value); }`,
+    "follows a test of looks.value",
+  ],
+  "a test on the left of a returned short circuit": [
+    `${MOVED}
+     async function close(db, id) { const [row] = await db.select().from(looks).where(eq(looks.id, id)); return row?.value === "open" && (await db.delete(looks).where(and(eq(looks.id, id), isNull(looks.seen)))); }`,
+    "follows a test of looks.value",
+  ],
+  "a write that is three calls away": [
+    `${MOVED}
+     async function close(db, id) { const [row] = await db.select().from(looks).where(eq(looks.id, id)); if (row?.value !== "open") return; await first(db, id); }
+     async function first(db, id) { await second(db, id); }
+     async function second(db, id) { await third(db, id); }
+     async function third(db, id) { await db.delete(looks).where(and(eq(looks.id, id), isNull(looks.seen))); }`,
+    "follows a test of looks.value",
+  ],
+  "a test that a helper turns into a word": [
+    `${MOVED}
+     const stateOf = (row) => { if (row?.value === "open") return { state: "again" }; return { state: "none" }; };
+     async function close(db, id) { const [row] = await db.select().from(looks).where(eq(looks.id, id)); const { state } = stateOf(row); if (state === "again") await db.delete(looks).where(and(eq(looks.id, id), isNull(looks.seen))); }`,
+    "follows a test of looks.value",
+  ],
 } as const;
 
 const ACCEPTED = {
@@ -432,6 +478,8 @@ const ACCEPTED = {
      async function close(db, id) { const [look] = await db.select().from(looks).where(eq(looks.id, id)); if (look?.value !== "open") return; await db.delete(looks).where(and(eq(looks.id, id), isNull(looks.seen))); }`,
   "a tested value that no update changes": `${MOVED}
      async function close(db, id, now) { const [look] = await db.select().from(looks).where(eq(looks.id, id)); if (look?.seen !== 0) return; await db.update(looks).set({ value: "done" }).where(and(eq(looks.id, id), isNull(looks.value))); }`,
+  "a test in a branch that ends before the write": `${MOVED}
+     async function close(db, id) { const [row] = await db.select().from(looks).where(eq(looks.id, id)); if (id === 1) { if (row?.value !== "open") return; return; } await db.delete(looks).where(and(eq(looks.id, id), isNull(looks.seen))); }`,
 } as const;
 
 describe("check:writes", () => {
