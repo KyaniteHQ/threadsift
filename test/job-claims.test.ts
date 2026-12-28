@@ -139,6 +139,7 @@ describe("a claim takes the next job that may run, and gives it to one runner", 
   it("gives an abandoned job out again after its deadline, or at once after a restart, and counts the lost attempt", async () => {
     job(1);
 
+    const asked = Date.now();
     const first = await claimDue(stored.db);
     const [{ expires } = { expires: 0 }] = rows().rows(
       ExpirySchema,
@@ -146,7 +147,7 @@ describe("a claim takes the next job that may run, and gives it to one runner", 
     );
 
     assert.equal(first?.attempts, 0);
-    assert.ok(expires > Date.now() + HANDLERS.fetch.deadlineMs);
+    assert.ok(expires >= asked + HANDLERS.fetch.deadlineMs);
     assert.equal(await claimed(), undefined);
 
     const second = await atClock(

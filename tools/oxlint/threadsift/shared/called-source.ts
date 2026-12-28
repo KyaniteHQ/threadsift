@@ -6,7 +6,7 @@ import { sourceFileOf } from "./value-imports.ts";
 
 const MAX_VISITS = 200;
 
-const CALLED = /(?<![.\w$])([A-Za-z_$][\w$]*)(?:\.\w+)?\(/gu;
+export const CALLED = /(?<![.\w$])([A-Za-z_$][\w$]*)(?:\.\w+)?\(/gu;
 
 const IMPORTED = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s+["']([^"']+)["']/gu;
 
@@ -17,7 +17,7 @@ interface Read {
 
 const files = new Map<string, Read>();
 
-function textOf(file: string): string {
+export function textOf(file: string): string {
   const { mtimeMs } = statSync(file);
   const known = files.get(file);
 
@@ -30,7 +30,7 @@ function textOf(file: string): string {
   return text;
 }
 
-function declarationIn(text: string, name: string): string | null {
+export function declarationIn(text: string, name: string): string | null {
   const start = new RegExp(
     String.raw`^(?:export )?(?:async )?(?:function|const|class) ${name.replaceAll("$", String.raw`\$`)}\b`,
     "mu",
@@ -44,7 +44,11 @@ function declarationIn(text: string, name: string): string | null {
   return end === null ? rest : rest.slice(0, end.index);
 }
 
-function importedFrom(file: string, text: string, name: string): readonly [string, string] | null {
+export function importedFrom(
+  file: string,
+  text: string,
+  name: string,
+): readonly [string, string] | null {
   for (const [, names = "", specifier = ""] of text.matchAll(IMPORTED)) {
     for (const member of names.split(",")) {
       const [original = "", local = original] = member.trim().split(/\s+as\s+/u);

@@ -122,9 +122,14 @@ export class ScriptFolder {
   }
 
   async lockedElsewhere(lock: string): Promise<() => void> {
+    using cleanup = new DisposableStack();
     const holder = spawn("flock", [lock, "sh", "-c", "echo held; read -r line"]);
 
+    cleanup.defer(() => {
+      holder.kill();
+    });
     await once(holder.stdout, "data");
+    cleanup.move();
 
     return () => {
       holder.stdin.end();

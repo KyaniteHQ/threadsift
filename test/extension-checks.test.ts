@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import {
   copyFileSync,
+  cpSync,
   globSync,
   mkdirSync,
   mkdtempSync,
@@ -100,6 +101,10 @@ async function outcomeOf(tool: string, files: Files): Promise<Outcome> {
 
     for (const path of globSync("tools/*.ts", { cwd: ROOT })) {
       copyFileSync(join(ROOT, path), join(folder, path));
+    }
+
+    for (const path of ["src/core/kernel", "src/core/contract"]) {
+      cpSync(join(ROOT, path), join(folder, path), { recursive: true });
     }
 
     for (const [path, content] of Object.entries(files)) {

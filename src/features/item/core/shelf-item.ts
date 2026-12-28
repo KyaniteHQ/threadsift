@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { coverTextOf } from "../../../core/contract/cover-text.ts";
@@ -7,6 +7,7 @@ import type { ShelfItem } from "../../../core/contract/shelf-contract.ts";
 import { DIGEST_VIEW_COLUMNS, digestOn } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
+import { inArray } from "../../../core/kernel/sql-expressions.ts";
 import { digests, githubRepos, items } from "../../../core/schema/schema.ts";
 import { READING_COLUMNS } from "./item-selection.ts";
 import { COVER_COLUMNS } from "./item-view-columns.ts";

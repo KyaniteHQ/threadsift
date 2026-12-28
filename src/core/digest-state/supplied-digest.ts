@@ -1,10 +1,11 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { SuppliedDigestSchema } from "../contract/digest-schema.ts";
 import type { SuppliedDigest } from "../contract/digest-schema.ts";
 import type { Database } from "../kernel/database.ts";
 import { parsedJson } from "../kernel/parsed-json.ts";
+import { inArray } from "../kernel/sql-expressions.ts";
 import { items, suppliedDigests } from "../schema/schema.ts";
 
 export type SuppliedChange =

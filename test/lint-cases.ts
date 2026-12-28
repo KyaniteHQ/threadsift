@@ -13,9 +13,9 @@ RuleTester.it = (name, run) => {
   it(name, run);
 };
 
-const filename = join(REPOSITORY_ROOT, "src/targets/node/example.ts");
+export const filename = join(REPOSITORY_ROOT, "src/targets/node/example.ts");
 
-const tester = new RuleTester({
+export const tester = new RuleTester({
   languageOptions: { sourceType: "module", parserOptions: { lang: "ts" } },
 });
 

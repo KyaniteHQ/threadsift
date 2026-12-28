@@ -313,3 +313,42 @@ tester.run("playwright-step-order", playwrightStepOrderRule, {
     },
   ],
 });
+
+const list = (code: string) => ({
+  code,
+  filename: inSmoke,
+  errors: [{ messageId: "firstOfList" }],
+});
+const kept = (code: string) => ({ code, filename: inSmoke });
+
+tester.run("playwright-locator on a selector list", playwrightLocatorRule, {
+  valid: [
+    'await page.locator("main:visible, .reader:visible").first().waitFor();',
+    'await page.locator("main, form").filter({ visible: true }).first().click();',
+    'await page.locator(".items article.it").first().click();',
+    "await page.locator('[data-title=\"a, b\"]').first().click();",
+    'await page.locator("main, form").first().waitFor({ state: "attached" });',
+    'await expect(page.locator(".pg-ghost, .it-ghost").first()).toBeHidden();',
+    'await expect(page.locator(".pg-ghost, .it-ghost")).toHaveCount(0);',
+    'await page.locator("main button:visible, form > button:visible").first().click();',
+    'await page.locator(":is(main:visible, form:visible)").first().waitFor();',
+    'await page.getByRole("button", { name: "Save", exact: true }).or(page.getByRole("link", { name: "Keep", exact: true })).first().click();',
+  ].map((code) => kept(code)),
+  invalid: [
+    'await page.locator("main, form").first().waitFor();',
+    'const SHELL = ".pg, .lib"; await page.locator(SHELL).first().click();',
+    'const main = page.locator("main, dialog"); await main.first().waitFor();',
+    'await page.locator([".rel", ".rd-comments"].join(", ")).first().click();',
+    'const READY = { shell: "main, .empty" }; await page.locator(READY.shell).nth(0).waitFor();',
+    "await page.locator(`#${id} .row, .empty`).first().click();",
+    'await page.locator(":is(main, form)").first().waitFor();',
+    'await page.locator("main:visible, form").first().waitFor();',
+    'await page.locator(".pg-head, .rd-bar").getByRole("button").first().click();',
+    'await page.locator("main").or(page.locator("form")).first().waitFor();',
+    'const shell = (at) => at.locator("main, form"); await shell(page).first().waitFor();',
+    'await page.waitForSelector("article, .empty");',
+    'await page.locator("main:visible button, form:visible button").first().click();',
+    'await page.locator("div:has(button:visible), form:visible").first().click();',
+    'await page.locator("main:visible >> button, form:visible").first().click();',
+  ].map((code) => list(code)),
+});

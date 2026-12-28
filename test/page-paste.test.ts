@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { describe, it, vi } from "vitest";
+import { describe, it, vi, onTestFinished } from "vitest";
 
 import { NOW_HEADER } from "../src/core/contract/access-contract.ts";
 import { hearInstanceTime } from "../web/src/base/instance-clock.ts";
@@ -66,17 +66,18 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
 
   it("keeps an Item that waits for its delete and opens it", async () => {
     const { route, store, close, answers } = await pasted();
+    onTestFinished(close);
 
     assert.equal(store.deletions.hidden().get(ITEM), "waiting");
     await answers(KNOWN);
     assert.equal(store.deletions.hidden().size, 0);
     assert.deepEqual(MESSAGES.shown(), []);
     assert.equal(route.now().address, "/items/7");
-    await close();
   });
 
   it("goes to the Library for a new Item, which shows its card once", async () => {
     const { route, close, answers } = await pasted();
+    onTestFinished(close);
 
     await answers(NEW);
 
@@ -85,6 +86,5 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
     assert.ok(card.kind === "item");
     assert.deepEqual([card.itemId, card.change], [ITEM, "added"]);
     assert.equal(route.now().address, "/");
-    await close();
   });
 });
