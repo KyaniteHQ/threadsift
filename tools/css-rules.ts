@@ -31,6 +31,8 @@ const HIDDEN_AS: ReadonlyArray<readonly [property: RegExp, hidden: RegExp]> = [
   [/^scale$/u, /^0$/u],
   [/^transform$/u, /scale\(\s*0\s*\)/u],
 ];
+const OPENED =
+  /\.(?:active|expanded|on|open|shown)\b|:checked|\[(?:aria-(?:expanded|pressed|selected|checked)|data-(?:state|selected|active|open|expanded))(?:="(?!false)[^"\]]*")?\]/u;
 const NO_CONTENT = /^(?:none|normal|""|'')$/u;
 const EMPTY_CONTENT = /^(?:""|'')$/u;
 const OFF_WAYS = [
@@ -68,10 +70,6 @@ const UTILITIES: ReadonlyArray<readonly [utility: RegExp, message: string]> = [
     /(?<![\w-])transition-(?:all|colors)(?![\w-])|\btransition(?:Property)?:\s*["'`]?(?:all|background|color|fill|stroke)\b|\btransition-\[(?:all|background|color|fill|stroke)\b/gu,
     "fades a theme colour, so text and ground disagree while the Theme switches. Fade opacity, or a registered property that only hover changes",
   ],
-  [
-    /(?<![\w-])(?:(?:group|peer)-hover(?:\/[\w-]+)?|(?:in-)?\[[^\]\s"'`]*:hover[^\]\s"'`]*\]):(?:(?:before|after):)?(?:block|inline|inline-block|flex|inline-flex|grid|contents|table|visible|content-\[[^\]]*\])(?![\w-])|(?<![\w-])hover:(?:before|after):(?:block|inline|inline-block|flex|inline-flex|grid|visible|content-\[[^\]]*\])(?![\w-])/gu,
-    "a pointer alone brings this into view, beside what the keyboard focus shows and never for touch. Show it with kit/Tooltip or from state",
-  ],
 ];
 
 const valueOf = ({ declarations }: SheetRule, name: string) =>
@@ -94,13 +92,17 @@ function appliesWith(other: SheetRule, rule: SheetRule, selector: string): boole
 
   return variantsOf(selector).every((variant) => {
     const parts = partsIn(variant);
-    const [subject] = classesIn(subjectOf(variant));
+    const subject = classesIn(subjectOf(variant));
 
-    return candidates.some(
-      (candidate) =>
-        classesIn(subjectOf(candidate))[0] === subject &&
-        [...partsIn(candidate)].every((part) => parts.has(part)),
-    );
+    return candidates.some((candidate) => {
+      const wanted = classesIn(subjectOf(candidate));
+
+      return (
+        (wanted.length === 0) === (subject.length === 0) &&
+        wanted.every((name) => subject.includes(name)) &&
+        [...partsIn(candidate)].every((part) => parts.has(part))
+      );
+    });
   });
 }
 
@@ -420,45 +422,112 @@ function isHiddenBy(
   );
 }
 
-function shownOnHover(
+const declaredAs = (rules: ReadonlyArray<SheetRule>, name: string) =>
+  rules.flatMap(({ declarations }) =>
+    declarations.filter((declaration) => declaration.name === name).map((each) => each.value),
+  );
+
+const usesVariable = (value: string, name: string) =>
+  new RegExp(`var\\(\\s*${name}(?![\\w-])`, "u").test(value);
+
+function unhidesThroughVariable(
   rule: SheetRule,
+  selector: string,
+  { name, value }: Declaration,
+  atRest: ReadonlyArray<SheetRule>,
+  rules: ReadonlyArray<SheetRule>,
+): boolean {
+  const resting = rules.filter(({ selectors }) => !selectors.some((each) => HOVERED.test(each)));
+
+  return resting.some((consumer) =>
+    consumer.declarations.some((use) => {
+      const uses = usesVariable(use.value, name);
+      const isSameElement = consumer.selectors.some((own) =>
+        appliesWith({ ...consumer, selectors: [own] }, rule, selector),
+      );
+      const overridesIt =
+        !isSameElement &&
+        consumer.selectors.every((own) =>
+          resting.some(
+            (other) =>
+              valueOf(other, name) !== undefined &&
+              appliesWith(other, { ...consumer, selectors: [own] }, own),
+          ),
+        );
+
+      if (!uses || overridesIt) return false;
+
+      const fallback = VARIABLE_USE.exec(use.value)?.groups?.["fallback"]?.trim();
+      const given = isSameElement ? declaredAs(atRest, name) : declaredAs(resting, name);
+      const before = given.length === 0 && fallback !== undefined ? [fallback] : given;
+      const isHidden = (each: string) => isHiddenBy({ ...use, value: each }, use.name, rules);
+
+      return (
+        before.some((each) => isHidden(each)) &&
+        !resolved(value, rules).some((each) => isHidden(each))
+      );
+    }),
+  );
+}
+
+function opensByState(
   selector: string,
   { name, value }: Declaration,
   rules: ReadonlyArray<SheetRule>,
 ): boolean {
+  const subject = classesIn(subjectOf(selector));
+
+  return rules.some(
+    (other) =>
+      valueOf(other, name) === value &&
+      other.selectors
+        .flatMap((each) => variantsOf(each))
+        .some(
+          (opened) =>
+            !HOVERED.test(opened) &&
+            OPENED.test(opened) &&
+            classesIn(subjectOf(opened)).join(".") === subject.join("."),
+        ),
+  );
+}
+
+function shownOnHover(
+  rule: SheetRule,
+  selector: string,
+  declaration: Declaration,
+  rules: ReadonlyArray<SheetRule>,
+): boolean {
+  const { name, value } = declaration;
   const atRest = rules.filter(
     (other) =>
       !other.selectors.some((each) => HOVERED.test(each)) && appliesWith(other, rule, selector),
   );
+  const isOnPseudo = /::?(?:before|after)\b/u.test(selector);
+
+  if (opensByState(selector, declaration, rules)) return false;
 
   if (name === "content") {
     return (
-      /::?(?:before|after)\b/u.test(selector) &&
+      isOnPseudo &&
       !NO_CONTENT.test(value) &&
-      !atRest.some((other) => valueOf(other, "content") !== undefined)
+      !atRest.some((other) => !NO_CONTENT.test(valueOf(other, "content") ?? "none"))
     );
   }
 
-  if (
-    /::?(?:before|after)\b/u.test(selector) &&
-    atRest.some((other) => EMPTY_CONTENT.test(valueOf(other, "content") ?? ""))
-  ) {
+  if (name.startsWith("--")) {
+    return unhidesThroughVariable(rule, selector, declaration, atRest, rules);
+  }
+
+  if (isOnPseudo && atRest.some((other) => EMPTY_CONTENT.test(valueOf(other, "content") ?? ""))) {
     return false;
   }
 
   return atRest.some((other) =>
-    other.declarations.some((hiding) => {
-      const property = name.startsWith("--") ? hiding.name : name;
-
-      return (
-        isHiddenBy(hiding, property, rules) &&
-        (name.startsWith("--")
-          ? hiding.value.includes(`var(${name}`)
-          : !resolved(value, rules).some((each) =>
-              isHiddenBy({ ...hiding, value: each }, property, rules),
-            ))
-      );
-    }),
+    other.declarations.some(
+      (hiding) =>
+        isHiddenBy(hiding, name, rules) &&
+        !resolved(value, rules).some((each) => isHiddenBy({ ...hiding, value: each }, name, rules)),
+    ),
   );
 }
 
@@ -612,7 +681,14 @@ const PARTNERS: ReadonlyArray<readonly [utility: RegExp, partner: RegExp, messag
   ],
 ];
 
+const OPENED_UTILITY =
+  /(?<![\w-])(?:(?:group|peer)-)?(?:data-\[?(?:open|state|selected|active|expanded)[^\s:]*|aria-(?:expanded|pressed|selected|checked)|open):(?:block|inline|inline-block|flex|inline-flex|grid|contents|table|visible|opacity-(?!0(?![\w.]))[\w.[\]%]+)(?![\w-])/u;
+
 const SHOWN_FROM_NOTHING: ReadonlyArray<readonly [utility: RegExp, hidden: RegExp]> = [
+  [
+    /(?<![\w-])(?:(?:group|peer)-hover(?:\/[\w-]+)?|(?:in-)?\[[^\]\s"'`]*:hover[^\]\s"'`]*\]):(?:(?:before|after):)?(?:block|inline|inline-block|flex|inline-flex|grid|contents|table|visible|content-\[[^\]]*\])(?![\w-])|(?<![\w-])hover:(?:before|after):(?:block|inline|inline-block|flex|inline-flex|grid|visible|content-\[[^\]]*\])(?![\w-])/u,
+    /(?:)/u,
+  ],
   [
     /(?<![\w-])(?:group|peer)-hover(?:\/[\w-]+)?:opacity-(?!0(?![\w.]))[\w.[\]%]+/u,
     /(?<![\w:-])opacity-0(?![\w.])/u,
@@ -641,7 +717,7 @@ const markupProblems = ({ path, text }: Source): Array<string> => [
     SHOWN_FROM_NOTHING.flatMap(([utility, hidden]) => {
       const found = utility.exec(literal)?.[0];
 
-      return found === undefined || !hidden.test(literal)
+      return found === undefined || !hidden.test(literal) || OPENED_UTILITY.test(literal)
         ? []
         : [
             `${path}:${lineIn(text, index)}: ${found}: a pointer alone brings this into view. Show it with kit/Tooltip or from state`,

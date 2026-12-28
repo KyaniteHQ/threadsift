@@ -92,7 +92,9 @@ function idOf(ids: Ids, key: string): number {
   return id;
 }
 
-const on = (instance: Instance, name: string, path: string, shows: Landmarks): WalkScreen => ({
+type Unturned = Omit<WalkScreen, "turn">;
+
+const on = (instance: Instance, name: string, path: string, shows: Landmarks): Unturned => ({
   name,
   path,
   shows,
@@ -149,11 +151,11 @@ export function walkPlan({
     return "path" in page ? [on(full, name, page.path, SHOWS[name])] : [];
   });
 
-  const keyed: Readonly<Record<KeyedName, ReadonlyArray<WalkScreen>>> = {
+  const keyed: Readonly<Record<KeyedName, ReadonlyArray<Unturned>>> = {
     topic: topics.map((topic, index) => onTopic(full, `topic-${String(index + 1)}`, topic)),
   };
 
-  const all: ReadonlyArray<WalkScreen> = [
+  const listed: ReadonlyArray<Unturned> = [
     ...pages,
     ...otherViews.map((view) =>
       on(full, `library-${view}`, withFilters(PAGE.library.path, inView(NO_FILTERS, view)), VIEWS),
@@ -186,6 +188,7 @@ export function walkPlan({
       cookie: null,
     },
   ];
+  const all = listed.map((screen, turn) => Object.assign({ turn }, screen));
   const share = shareOf(all, part, widths.includes("phone"));
   const [first = null] = all;
   const textSize = LOOK_ROWS.find(({ key }) => key === TEXT_SIZE);

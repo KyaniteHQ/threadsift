@@ -54,6 +54,7 @@ export interface Visit {
   readonly at: string;
   readonly path: string;
   readonly shows: Landmarks;
+  readonly turn: number;
   readonly isPhone: boolean;
   readonly size: { readonly width: number; readonly height: number };
   readonly looks: Looks;
@@ -439,8 +440,25 @@ const show = async ({ looks, page }: Visit, shown: Look) => {
   await page.evaluate(dressAndSettle);
 };
 
-export const smallFieldFaults = ({ looks, page }: Visit) =>
-  page.evaluate((sizes) => window.screenCheck.smallFields(sizes), looks.textSizes);
+export const smallFieldFaults = ({ isPhone, looks, page }: Visit) =>
+  isPhone
+    ? page.evaluate((sizes) => window.screenCheck.smallFields(sizes), looks.textSizes)
+    : Promise.resolve([]);
+
+const turnLook = ({ isPhone, looks, turn }: Visit) =>
+  looks.styles[(turn + (isPhone ? 2 : 0)) % looks.styles.length];
+
+function grownFaults(visit: Visit, style: Look) {
+  const isOwnTurn = style === turnLook(visit);
+  const isSeenAlready = Object.entries(style).every(([key, id]) => visit.looks.first[key] === id);
+
+  return isOwnTurn && !isSeenAlready
+    ? visit.page.evaluate(() => [
+        ...window.screenCheck.grownData(),
+        ...window.screenCheck.bigTextSpills(),
+      ])
+    : Promise.resolve([]);
+}
 
 async function narrowFaults(visit: Visit) {
   const { page, size } = visit;
@@ -515,6 +533,7 @@ async function styleFaults(visit: Visit, style: Look): Promise<Array<Finding>> {
       await grow(visit);
       await page.evaluate(dressAndSettle);
       add(name, await shapeFaults(visit));
+      add(name, await grownFaults(visit, style));
       add(`${name}-forced`, await forcedFaults(visit));
     }
 
@@ -546,9 +565,12 @@ export async function partFaults(visit: Visit): Promise<Array<Finding>> {
         ...window.screenCheck.markFaults(),
         ...window.screenCheck.controlFaults(),
       ]);
-      const small = theme === looks.themes[0] ? await smallFieldFaults(visit) : [];
+      const [small, grown] =
+        theme === looks.themes[0]
+          ? [await smallFieldFaults(visit), await grownFaults(visit, style)]
+          : [[], []];
 
-      found.push(...faults.concat(small).map(({ rule, what }) => ({ rule, at, what })));
+      found.push(...faults.concat(small, grown).map(({ rule, what }) => ({ rule, at, what })));
     });
   });
   await show(visit, looks.first);

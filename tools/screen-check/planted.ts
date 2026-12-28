@@ -26,7 +26,15 @@ const FIRST_LOADS = 2;
 const SLOW_FACE_MS = 500;
 const FIRST: Landmarks = [{ role: "heading", name: "Planted" }];
 
+const PLAIN = [{ style: "plain" }] as const;
+const GROUPS = {
+  desktop: { widths: ["desktop"], styles: PLAIN },
+  phone: { widths: ["phone"], styles: PLAIN },
+  styled: { widths: ["desktop"], styles: [...PLAIN, { style: "other" }] },
+} as const;
+
 interface Planted {
+  readonly group?: keyof typeof GROUPS;
   readonly body: string;
   readonly later?: string;
   readonly face?: string;
@@ -183,19 +191,36 @@ const PLANTED: Readonly<Record<string, Planted>> = {
     faults: [],
   },
   "small-field": {
+    group: "phone",
     body: `
-      <style>.app[data-size="small"] input { font-size: 13px; }</style>
+      <style>input { min-height: 44px; } .app[data-size="small"] input { font-size: 13px; }</style>
       <label>Small field <input></label>
-      <script>Object.assign(document.querySelector(".app").dataset, { bp: "phone", size: "large" })</script>`,
+      <script>document.querySelector(".app").dataset.size = "large"</script>`,
     faults: ['small-field: label > input "Small field" has text of 13px'],
+  },
+  "twin-field": {
+    group: "phone",
+    body: `
+      <style>input { min-height: 44px; } .app[data-size="small"] .far input { font-size: 13px; }</style>
+      <div><label>Twin <input></label></div>
+      <div class="far"><label>Twin <input></label></div>
+      <script>document.querySelector(".app").dataset.size = "large"</script>`,
+    faults: ['small-field: label > input "Twin" has text of 13px'],
+  },
+  "no-text-size": {
+    group: "phone",
+    body: `<style>input { min-height: 44px; }</style><label>Unsized <input></label>`,
+    faults: ["small-field: no element carries data-size"],
   },
   "data-grows": {
     body: `
       <div style="display: flex"><span>1</span><button>Beside count</button></div>
       <div style="display: flex; gap: 40px"><button>Grows <span>1</span></button></div>
       <div style="display: flex"><button><span style="display: inline-block; min-width: 3ch">1</span> reserved</button></div>
-      <div style="display: flex; gap: 40px"><select aria-label="Loose"><option>a</option></select><button>Beside select</button></div>`,
+      <div style="display: flex; gap: 40px"><select aria-label="Loose"><option>a</option></select><button>Beside select</button></div>
+      <div style="display: flex; justify-content: flex-end"><select aria-label="Held right"><option>a</option></select></div>`,
     faults: [
+      'grown-data: div > select "Held right" moves when it gets an option',
       'grown-data: div > button "Beside count"',
       'grown-data: div > button "Grows 1"',
       'grown-data: div > button "Beside select"',
@@ -219,8 +244,11 @@ const PLANTED: Readonly<Record<string, Planted>> = {
     ],
   },
   "large-text": {
-    body: `<div style="display: flex; flex-direction: column; align-items: start; gap: 40px"><button style="width: 160px; font-size: 1rem; white-space: nowrap">A label of words</button><button style="width: 120px; overflow: clip"><span style="display: block; overflow: clip; font-size: 1rem; white-space: nowrap; text-overflow: ellipsis">A name cut short</span></button><button style="width: 120px; font-size: 1rem"><span style="display: -webkit-box; overflow: clip; -webkit-box-orient: vertical; -webkit-line-clamp: 1">A quote cut after its first line</span></button><button style="height: 34px; padding: 0; font-size: 1rem">Tall</button><button style="height: 40px; padding: 0; width: 100px; font-size: 1rem">Words that wrap</button></div>`,
+    body: `<div style="display: flex; flex-direction: column; align-items: start; gap: 40px"><button style="width: 160px; font-size: 1rem; white-space: nowrap">A label of words</button><button style="width: 120px; overflow: clip"><span style="display: block; overflow: clip; font-size: 1rem; white-space: nowrap; text-overflow: ellipsis">A name cut short</span></button><button style="width: 120px; font-size: 1rem"><span style="display: -webkit-box; overflow: clip; -webkit-box-orient: vertical; -webkit-line-clamp: 1">A quote cut after its first line</span></button><button style="height: 34px; padding: 0; font-size: 1rem">Tall</button><button style="height: 40px; padding: 0; width: 100px; font-size: 1rem">Words that wrap</button><button style="height: 44px; width: 120px; padding: 0; overflow: clip; text-overflow: ellipsis; font-size: 1rem; line-height: 1.2">Wraps over two lines</button></div>
+      <div style="display: flex; flex-direction: column; align-items: start; gap: 40px"><button style="width: 110px; font-size: 1rem">Twin save</button><button style="width: 110px; height: 34px; padding: 0; font-size: 1rem">Twin save</button></div>`,
     faults: [
+      'big-text-spill: div > button "Wraps over two lines"',
+      'big-text-spill: div > button "Twin save"',
       'big-text-spill: div > button "A label of words"',
       'big-text-spill: div > button "Words that wrap"',
     ],
@@ -232,6 +260,23 @@ const PLANTED: Readonly<Record<string, Planted>> = {
   "covered-edge": {
     body: `<div><button style="height: 100px">Edge press</button></div><a href="#edge" style="position: absolute; margin-top: -4px; width: 200px; height: 24px" aria-label="Edge link"></a>`,
     faults: ['covered: div > button "Edge press" lies under a "Edge link"'],
+  },
+  "covered-side": {
+    body: `<div><button style="box-sizing: border-box; width: 100px; padding: 12px 20px">Side</button></div><a href="#side" style="position: absolute; margin-top: -40px; margin-left: 96px; width: 24px; height: 30px; border: 2px solid #000" aria-label="Side link">go</a>`,
+    faults: ['covered: div > button "Side" lies under a "Side link"'],
+  },
+  "turn-first": { group: "styled", body: `<button>Sound press</button>`, faults: [] },
+  "turn-second": {
+    group: "styled",
+    body: `
+      <style>[data-style="other"] .squat { box-sizing: border-box; height: 34px; padding: 0; width: 100px; font-size: 1rem; }</style>
+      <div><button class="squat">Words that wrap</button></div>
+      <button onclick="this.nextElementSibling.showModal()">Open squat dialog</button>
+      <dialog><div><button class="squat">Words inside wrap</button></div></dialog>`,
+    faults: [
+      'big-text-spill: div > button.squat "Words that wrap"',
+      'big-text-spill: div > button.squat "Words inside wrap"',
+    ],
   },
   "dark-icon": {
     body: `<button aria-label="Dark icon" style="background: #000"><svg width="20" height="20"><path d="M0 0h20v20H0z" fill="#000"/></svg></button>`,
@@ -318,30 +363,39 @@ export async function plantedSurprises(browser: Browser, atOnce: number): Promis
     createServer({ keepAliveTimeout: KEEP_ALIVE_MS }, answerer(face)),
   );
 
+  const walkGroup = (group: keyof typeof GROUPS) => {
+    const { styles, widths } = GROUPS[group];
+
+    return walkScreens(browser, {
+      atOnce,
+      playedElsewhere: null,
+      widths,
+      looks: {
+        storageKey: STORAGE_KEY,
+        savePath: "/api/look",
+        first: { style: "plain", theme: "light" },
+        styles,
+        themes: ["light", "dark"],
+        textSizes: { attribute: "data-size", options: ["small", "large"] },
+      },
+      screens: Object.entries(PLANTED)
+        .filter(([, planted]) => (planted.group ?? "desktop") === group)
+        .map(([name, { shows = FIRST }], turn) => ({
+          name,
+          turn,
+          path: `/${name}`,
+          shows,
+          base: `http://127.0.0.1:${String(port)}`,
+          cookie: null,
+        })),
+    });
+  };
+
   return withCleanup(
     { event: "planted-pages-not-closed", fields: {} },
     async () =>
       surprises(
-        await walkScreens(browser, {
-          atOnce,
-          playedElsewhere: null,
-          widths: ["desktop"],
-          looks: {
-            storageKey: STORAGE_KEY,
-            savePath: "/api/look",
-            first: { style: "plain", theme: "light" },
-            styles: [{ style: "plain" }],
-            themes: ["light", "dark"],
-            textSizes: { attribute: "data-size", options: ["small", "large"] },
-          },
-          screens: Object.entries(PLANTED).map(([name, { shows = FIRST }]) => ({
-            name,
-            path: `/${name}`,
-            shows,
-            base: `http://127.0.0.1:${String(port)}`,
-            cookie: null,
-          })),
-        }),
+        (await Promise.all([walkGroup("desktop"), walkGroup("phone"), walkGroup("styled")])).flat(),
       ),
     async () => {
       server.closeAllConnections();

@@ -68,7 +68,7 @@
       ". toc state mine ." auto
       ". toc main mine ." auto
       ". toc last mine ." 1fr
-      / var(--rd-edge) 184px minmax(0, var(--measure-read)) minmax(0, 1fr) var(--rd-edge);
+      / var(--rd-edge) 184px minmax(0, var(--measure-read)) minmax(10rem, 1fr) var(--rd-edge);
   }
   .rd-head {
     display: grid;

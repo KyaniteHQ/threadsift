@@ -82,6 +82,19 @@ const REFUSED = [
   ],
   [".tip { opacity: var(--shown, 0) }\n.row:hover .tip { --shown: 1 }", "a pointer alone"],
   ['.hint:hover::after { content: "More" }', "a pointer alone"],
+  ['.hint::after { content: none }\n.hint:hover::after { content: "More" }', "a pointer alone"],
+  ['.hint::after { content: "" }\n.hint:hover::after { content: "More" }', "a pointer alone"],
+  [".tip { opacity: 0 }\n.row:hover .action.tip { opacity: 1 }", "a pointer alone"],
+  [".tip { opacity: 0 }\n.row:hover .tip.action { opacity: 1 }", "a pointer alone"],
+  [
+    ".row { --shown: 0 }\n.tip { opacity: var(--shown) }\n.row:hover { --shown: 1 }",
+    "a pointer alone",
+  ],
+  [".tip { visibility: var(--see, hidden) }\n.card:hover { --see: visible }", "a pointer alone"],
+  [
+    ".tip { display: none }\n.row:focus-within .tip, .row:hover .tip { display: block }",
+    "a pointer alone",
+  ],
   [
     '.key::before { content: "Save"; display: none }\n.key:is(:hover, :has(:focus-visible))::before { display: block }',
     "a pointer alone",
@@ -120,6 +133,9 @@ const ACCEPTED = [
   ".tip { opacity: 0 }\n.row:hover .tip { opacity: 0 }",
   ".tip { display: none }\n.row[data-open] .tip { display: block }\n.row:hover .tip { color: red }",
   '.row::after { content: "x" }\n.row:hover::after { content: "y" }',
+  ".tip { display: none }\n.row[data-open] .tip, .row:hover .tip { display: block }",
+  '.tip { opacity: 0 }\n.key[aria-expanded="true"] + .tip { opacity: 1 }\n.key:hover + .tip { opacity: 1 }',
+  ".row { --shown: 0 }\n.tip { --shown: 1; opacity: var(--shown) }\n.row:hover { --shown: 1 }",
   '.grip::after { content: ""; opacity: 0 }\n.grip:is(:hover, :focus-visible)::after { opacity: 1 }',
 ];
 
@@ -176,7 +192,7 @@ it("tells of a reduced motion rule in another stylesheet that may lose", () => {
 });
 
 it("accepts utilities that restyle what is already in view", () => {
-  const text = `<p className="group-hover:underline opacity-60 hover:opacity-100 group-hover:hidden" /><p className="peer-hover:opacity-0" />`;
+  const text = `<p className="hidden group-hover:block data-[open]:block" /><p className="group-hover:underline opacity-60 hover:opacity-100 group-hover:hidden" /><p className="peer-hover:opacity-0" />`;
 
   expect(cssProblems([], [{ path: "a.tsx", text }])).toStrictEqual([]);
 });

@@ -1,7 +1,6 @@
 import { app, CONTROLS, drawnControls, FIELDS, isDrawn, placeOf, px } from "./elements.ts";
 import type { Fault } from "./elements.ts";
 
-const PHONE = '[data-bp~="phone"]';
 const FIELD_FLOOR = 16;
 const LONG_OPTION = "W".repeat(80);
 const BARE_COUNT = /^\s*\(?\d{1,4}\)?\+?\s*$/u;
@@ -16,15 +15,24 @@ export interface TextSizes {
   readonly options: ReadonlyArray<string>;
 }
 
-const measured = new Set<string>();
+const measured = new WeakMap<Element, Set<string>>();
 
 function isNew(rule: string, element: Element): boolean {
   const look = document.querySelector<HTMLElement>("[data-style]")?.dataset["style"] ?? "";
-  const key = [rule, look, placeOf(element), element.textContent, element.clientWidth].join("|");
+  const { fontSize } = getComputedStyle(element);
+  const state = [
+    rule,
+    look,
+    element.textContent,
+    element.clientWidth,
+    element.clientHeight,
+    fontSize,
+  ].join("|");
+  const seen = measured.get(element) ?? new Set<string>();
 
-  if (measured.has(key)) return false;
+  if (seen.has(state)) return false;
 
-  measured.add(key);
+  measured.set(element, seen.add(state));
 
   return true;
 }
@@ -39,13 +47,16 @@ function sizeAt(holder: Element, attribute: string, option: string, field: Eleme
 
 export function smallFields({ attribute, options }: TextSizes): Array<Fault> {
   const holder = document.querySelector(`[${attribute}]`);
-  const fields =
-    holder?.matches(PHONE) === true
-      ? drawnControls(FIELDS).filter((field) => isNew("small-field", field))
-      : [];
+  const fields = drawnControls(FIELDS).filter((field) => isNew("small-field", field));
   const [first] = fields;
 
-  if (holder === null || first === undefined) return [];
+  if (first === undefined) return [];
+
+  if (holder === null) {
+    const what = `no element carries ${attribute}, so the smallest Text size cannot be set`;
+
+    return [{ rule: "small-field", what }];
+  }
 
   const was = holder.getAttribute(attribute) ?? "";
 
@@ -81,11 +92,20 @@ function boxOf(element: Element): string {
   return [x, y, width, height].map((side) => side.toFixed(0)).join(" ");
 }
 
-function places(grows: (element: Element) => boolean = () => false): Places {
+function acrossOf(element: Element): string {
+  const { height, width, x } = element.getBoundingClientRect();
+
+  return [x, width, height].map((side) => side.toFixed(0)).join(" ");
+}
+
+function places(
+  grows: (element: Element) => boolean = () => false,
+  seenAs: (element: Element) => string = boxOf,
+): Places {
   const found = new Map<string, number>();
 
   for (const element of drawnControls(CONTROLS).filter((each) => !grows(each))) {
-    const at = `${placeOf(element)} at ${boxOf(element)}`;
+    const at = `${placeOf(element)} at ${seenAs(element)}`;
 
     found.set(at, (found.get(at) ?? 0) + 1);
   }
@@ -122,7 +142,7 @@ export function grownData(): Array<Fault> {
 
   show("1");
 
-  const few = places(holdsCount);
+  const few = places(holdsCount, acrossOf);
   const single = boxes();
 
   show("88");
@@ -131,7 +151,7 @@ export function grownData(): Array<Fault> {
 
   show("888");
 
-  const many = places(holdsCount);
+  const many = places(holdsCount, acrossOf);
 
   for (const [node, text] of counts) node.textContent = text;
 
@@ -146,18 +166,26 @@ export function grownData(): Array<Fault> {
     );
   const chosen = drawnControls("select").flatMap((select) => {
     const others = () => places((element) => element === select);
+    const cornerOf = () => {
+      const { x, y } = select.getBoundingClientRect();
+
+      return `${x.toFixed(0)} ${y.toFixed(0)}`;
+    };
+    const name = placeOf(select);
     const before = others();
+    const corner = cornerOf();
     const option = new Option(LONG_OPTION);
 
     select.append(option);
 
     const after = others();
+    const own = cornerOf() === corner ? [] : [`${name} moves when it gets an option of 80 letters`];
 
     option.remove();
 
-    return goneFrom(before, after).map(
-      (at) => `${at} moves when ${placeOf(select)} gets an option of 80 letters`,
-    );
+    return goneFrom(before, after)
+      .map((at) => `${at} moves when ${name} gets an option of 80 letters`)
+      .concat(own);
   });
 
   return [...counted, ...chosen].map((what) => ({ rule: "grown-data", what }));
@@ -185,25 +213,22 @@ export function forgottenPlaces(): Array<Fault> {
   }));
 }
 
-function truncates(element: Element): boolean {
+function cutAxes(element: Element): { readonly across: boolean; readonly down: boolean } {
   const { overflowX, overflowY, textOverflow, webkitLineClamp } = getComputedStyle(element);
 
-  return (
-    [overflowX, overflowY].some((overflow) => overflow !== "visible") &&
-    (textOverflow === "ellipsis" || webkitLineClamp !== "none")
-  );
+  return {
+    across: overflowX !== "visible" && textOverflow === "ellipsis",
+    down: overflowY !== "visible" && webkitLineClamp !== "none",
+  };
 }
 
-function within(part: DOMRect, box: DOMRect): DOMRect {
-  const left = Math.max(part.left, box.left);
-  const top = Math.max(part.top, box.top);
+function within(part: DOMRect, box: DOMRect, across: boolean, down: boolean): DOMRect {
+  const left = across ? Math.max(part.left, box.left) : part.left;
+  const right = across ? Math.min(part.right, box.right) : part.right;
+  const top = down ? Math.max(part.top, box.top) : part.top;
+  const bottom = down ? Math.min(part.bottom, box.bottom) : part.bottom;
 
-  return new DOMRect(
-    left,
-    top,
-    Math.max(0, Math.min(part.right, box.right) - left),
-    Math.max(0, Math.min(part.bottom, box.bottom) - top),
-  );
+  return new DOMRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
 }
 
 function inked({ height, width, x, y }: DOMRect, fontSize: number): DOMRect {
@@ -232,11 +257,10 @@ function partsOf(element: Element): Array<DOMRect> {
       : Array.from(range.getClientRects(), (rect) => inked(rect, fontSize));
   });
 
-  if (!truncates(element)) return parts;
-
+  const { across, down } = cutAxes(element);
   const box = element.getBoundingClientRect();
 
-  return parts.map((part) => within(part, box));
+  return across || down ? parts.map((part) => within(part, box, across, down)) : parts;
 }
 
 function spillOf(element: Element): number {
