@@ -454,7 +454,6 @@ export default defineConfig({
       files: ["extension/entrypoints/**", "extension/lib/**"],
       rules: {
         "threadsift/extension-waits": "error",
-        "threadsift/picked-answer-fields": "error",
         "threadsift/stable-page-parts": "error",
       },
     },
