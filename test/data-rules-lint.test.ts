@@ -260,6 +260,9 @@ tester.run("typed-json-extract", typedJsonExtractRule, {
     ),
     passes("sql<string>`json_extract(value, '$.name')`;"),
     passes("sql<number>`json_extract(${pages.body}, '$.size')`;"),
+    passes(
+      "sql<string>`case when ${IS_JSON} and json_type(${pages.body}, ${path}) = 'text' then json_extract(${pages.body}, ${path}) end`;",
+    ),
   ],
   invalid: [
     fails(

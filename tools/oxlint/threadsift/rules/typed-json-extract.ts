@@ -6,7 +6,7 @@ import { isReference, memberName, valueOf } from "../shared/values.ts";
 const EXTRACT_NEXT = /\bjson_extract\(\s*$/iu;
 const TEXT = /\bstring\b/u;
 const ARROW_AFTER = /^\s*->>/u;
-const TYPE_NEXT = /\bcase\b[^;]*\bjson_type\(\s*$/iu;
+const TYPE_NEXT = /\bcase\b[\s\S]*\bjson_type\(\s*$/iu;
 const PATH_AFTER = /^\s*(?:,|->>)\s*(?<path>'[^']*')?(?<rest>[\s\S]*)$/u;
 const IS_TEXT = /^\s*\)\s*=\s*'text'/iu;
 
@@ -41,20 +41,23 @@ export const typedJsonExtractRule = defineRule({
         if (!TEXT.test(types)) return;
 
         const typed = new Set<string>();
+        let read = "";
 
         for (const [at, expression] of node.expressions.entries()) {
           const column = columnOf(context, expression);
+          const before = node.quasis[at]?.value.raw ?? "";
+
+          read += before;
 
           if (column === null) continue;
 
-          const before = node.quasis[at]?.value.raw ?? "";
           const after = node.quasis[at + 1]?.value.raw ?? "";
           const { path, rest } = PATH_AFTER.exec(after)?.groups ?? {};
           const given = node.expressions[at + 1];
           const place = `${column} ${path ?? (given === undefined ? "" : context.sourceCode.getText(given))}`;
           const next = path === undefined ? node.quasis[at + 2]?.value.raw : rest;
 
-          if (TYPE_NEXT.test(before) && IS_TEXT.test(next ?? "")) typed.add(place);
+          if (TYPE_NEXT.test(read) && IS_TEXT.test(next ?? "")) typed.add(place);
 
           if (!typed.has(place) && (EXTRACT_NEXT.test(before) || ARROW_AFTER.test(after))) {
             context.report({ node: expression, messageId: "untyped", data: { column } });
