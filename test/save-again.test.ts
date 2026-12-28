@@ -428,10 +428,18 @@ describe("a save of what an Item already holds", () => {
       assert.ok(requests.length > 0, "a refresh asks the outside");
 
       for (const refused of requests) {
-        answer = (asked) =>
-          asked === refused ? new Response("no", { status: 403 }) : answered(asked);
+        let refusals = 0;
+
+        answer = (asked) => {
+          if (asked !== refused) return answered(asked);
+
+          refusals += 1;
+
+          return new Response("no", { status: 403 });
+        };
         await refreshed(instance, id, url);
         answer = null;
+        assert.ok(refusals > 0, `the refresh asks for ${refused} again`);
 
         const after = await heldOf(id);
 
@@ -440,6 +448,27 @@ describe("a save of what an Item already holds", () => {
       }
     },
   );
+
+  it("keeps the picture of an article that the site no longer sends", async () => {
+    const url = "https://example.com/pictured";
+
+    answer = null;
+
+    const id = await saved({ url, digest });
+
+    await used(id);
+
+    const before = await heldOf(id);
+
+    const asked = site.asked.length;
+
+    answer = (path) =>
+      path.endsWith(".png") ? new Response("no", { status: 404 }) : answered(path);
+    await refreshed(instance, id, url);
+    answer = null;
+    assert.ok(site.asked.length > asked, "the site is asked again");
+    assert.deepEqual(changesOf(before, await heldOf(id)), []);
+  });
 
   it("leaves nothing of the page that a thread replaced", async () => {
     const replaced = await saved({
