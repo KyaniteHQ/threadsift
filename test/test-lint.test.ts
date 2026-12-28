@@ -453,27 +453,6 @@ tester.run("test-wait", testWaitRule, {
 tester.run("test-cleanup at the end", testCleanupRule, {
   valid: [
     {
-      code: "export async function ready() { await using stack = new AsyncDisposableStack(); const server = stack.use(await startServer()); await server.warm(); stack.move(); return server; }",
-      filename: inTest,
-    },
-    {
-      code: 'export function seeded() { const database = new DatabaseSync(":memory:"); database.exec(SCHEMA); return database; }',
-      filename: inTest,
-    },
-    {
-      code: 'export async function ran(tool) { const child = spawn(tool); await once(child, "close"); return { code: child.exitCode }; }',
-      filename: inTest,
-    },
-    {
-      code: "export async function opened() { const server = createServer(); return server; }",
-      filename: inTest,
-    },
-    {
-      code: 'it("a", async () => { const all = await list(); const before = await look(); assert.deepEqual(await look(), before); });',
-      filename: inTest,
-    },
-    { code: 'it("a", () => { cache["k"] = 1; run(); delete cache["k"]; });', filename: inTest },
-    {
       code: 'it("a", async () => { const app = await start(); onTestFinished(() => stopServer(app)); await run(); await app.close(); });',
       filename: inTest,
     },
@@ -504,41 +483,6 @@ tester.run("test-cleanup at the end", testCleanupRule, {
   ],
   invalid: [
     {
-      code: "export async function signedIn() { const context = await browser.newContext(); await signIn(context); return context; }",
-      filename: inTest,
-      errors: [{ messageId: "unheld" }],
-    },
-    {
-      code: 'export async function served(folder) { const child = spawn("node", [folder]); await listeningLine(child); return { child, folder }; }',
-      filename: inTest,
-      errors: [{ messageId: "unheld" }],
-    },
-    {
-      code: "export async function library() { const instance = await Instance.start(); await instance.setUp(); return new Library(instance); }",
-      filename: inTest,
-      errors: [{ messageId: "unheld" }],
-    },
-    {
-      code: 'export function locked(file) { const holder = new DatabaseSync(file); holder.exec("begin immediate"); return () => { holder.close(); }; }',
-      filename: inTest,
-      errors: [{ messageId: "unheld" }],
-    },
-    {
-      code: 'it("a", () => { process.env.HOME = "/tmp/a"; assert.equal(home(), "/tmp/a"); delete process.env.HOME; });',
-      filename: inTest,
-      errors: [{ messageId: "atEnd" }],
-    },
-    {
-      code: 'it("a", async () => { const saved = await (await api.get("/look")).json(); await api.patch("/look", { data: dark }); await expect(page).toBeDark(); await api.patch("/look", { data: saved }); });',
-      filename: inTest,
-      errors: [{ messageId: "atEnd" }],
-    },
-    {
-      code: 'it("a", async () => { const previous = await readSettings(); await choose("b"); assert.equal(await chosen(), "b"); await writeSettings(previous); });',
-      filename: inTest,
-      errors: [{ messageId: "atEnd" }],
-    },
-    {
       code: 'it("a", async () => { const app = await start(); onTestFinished(() => log(app.url)); await run(); await app.close(); });',
       filename: inTest,
       errors: [{ messageId: "atEnd" }],
@@ -554,27 +498,12 @@ tester.run("test-cleanup at the end", testCleanupRule, {
       errors: [{ messageId: "atEnd" }],
     },
     {
-      code: 'it("a", () => { const spy = vi.spyOn(console, "warn"); run(); assert.equal(spy.mock.calls.length, 1); spy.mockRestore(); });',
-      filename: inTest,
-      errors: [{ messageId: "atEnd" }],
-    },
-    {
       code: 'it("a", async () => { const { url, stop } = await launch(); assert.equal((await fetch(url)).status, 200); await stop(); });',
       filename: inTest,
       errors: [{ messageId: "atEnd" }],
     },
     {
       code: 'it("a", () => { const unsubscribe = store.subscribe(seen); store.set(1); assert.equal(calls, 1); unsubscribe(); });',
-      filename: inTest,
-      errors: [{ messageId: "atEnd" }],
-    },
-    {
-      code: 'it("a", () => { vi.useFakeTimers(); run(); assert.equal(calls, 1); vi.useRealTimers(); });',
-      filename: inTest,
-      errors: [{ messageId: "atEnd" }],
-    },
-    {
-      code: 'it("a", () => { const saved = globalThis.fetch; globalThis.fetch = fake; run(); assert.equal(calls, 1); globalThis.fetch = saved; });',
       filename: inTest,
       errors: [{ messageId: "atEnd" }],
     },
@@ -588,6 +517,14 @@ tester.run("test-cleanup at the end", testCleanupRule, {
 
 tester.run("test-clock windows", testClockRule, {
   valid: [
+    {
+      code: 'it("a", async () => { const asked = Date.now(); await act(); const job = await queued(); assert.ok(job.dueAt >= asked + 55_000); });',
+      filename: inTest,
+    },
+    {
+      code: 'import { atClock } from "./clock.ts"; it("a", () => atClock(1, () => { assert.ok(Date.now() - row.savedAt < 2000); }));',
+      filename: inTest,
+    },
     {
       code: 'describe("d", () => { beforeEach(() => { vi.useFakeTimers({ now: 0 }); }); it("b", () => { assert.ok(Date.now() - row.at < 1000); }); });',
       filename: inTest,
@@ -614,6 +551,21 @@ tester.run("test-clock windows", testClockRule, {
     },
   ],
   invalid: [
+    {
+      code: 'import { atClock, SteppedClock } from "./clock.ts"; it("a", () => { assert.ok(Date.now() - row.savedAt < 2000); });',
+      filename: inTest,
+      errors: [{ messageId: "window" }],
+    },
+    {
+      code: 'it("a", async () => { const job = await queued(); const asked = Date.now(); assert.ok(job.dueAt > asked + 55_000); });',
+      filename: inTest,
+      errors: [{ messageId: "window" }],
+    },
+    {
+      code: 'it("a", async () => { const [row] = await stored(); const asked = Date.now(); expect(row.until - asked).toBeGreaterThan(500_000); });',
+      filename: inTest,
+      errors: [{ messageId: "window" }],
+    },
     {
       code: 'describe("d", () => { it("a", () => { vi.setSystemTime(0); vi.useRealTimers(); }); it("b", () => { assert.ok(Date.now() - row.at < 1000); }); });',
       filename: inTest,
@@ -662,26 +614,12 @@ tester.run("test-clock windows", testClockRule, {
   ],
 });
 
-tester.run("test-proof seals and skips", testProofRule, {
+tester.run("test-proof skips", testProofRule, {
   valid: [
-    {
-      code: 'const names = () => db.rows("select name, sealed_key from keys")[0]?.name; const before = names(); await rename(); assert.notEqual(names().name, before.name);',
-      filename: inTest,
-    },
-    {
-      code: 'const opened = () => secrets.open(db.rows("select sealed_key from keys")[0]); const before = await opened(); await rotate(); assert.notEqual(await opened(), before);',
-      filename: inTest,
-    },
     {
       code: 'await expect.poll(() => page.evaluate(() => document.querySelector(".slot")?.scrollTop ?? 0)).toBeGreaterThan(0);',
       filename: inTest,
     },
-    {
-      code: "assert.notEqual(await secrets.open(a.sealed_key, SEALED_AS.key), await secrets.open(b.sealed_key, SEALED_AS.key));",
-      filename: inTest,
-    },
-    { code: 'assert.notEqual(row.sealed_key, "sk-plaintext");', filename: inTest },
-    { code: "assert.notEqual(row.sealed_key, row.key_digest);", filename: inTest },
     {
       code: 'it("a", () => { const state = run(); assert.equal(state.kind, "ready"); if (state.kind !== "ready") return; assert.ok(state.value); });',
       filename: inTest,
@@ -694,16 +632,6 @@ tester.run("test-proof seals and skips", testProofRule, {
   ],
   invalid: [
     {
-      code: 'const kept = () => db.rows("select sealed_session as s from account")[0]?.s; const before = kept(); await connect(); assert.notEqual(kept(), before);',
-      filename: inTest,
-      errors: [{ messageId: "resealed" }],
-    },
-    {
-      code: 'function stored(instance) { return instance.database.rows(Row, "select sealed_token from settings"); } const first = stored(instance); await save(); assert.notDeepStrictEqual(stored(instance), first);',
-      filename: inTest,
-      errors: [{ messageId: "resealed" }],
-    },
-    {
       code: 'it("a", ({ expect }) => { if (!ready) return; expect(result).toBe(1); });',
       filename: inTest,
       errors: [{ messageId: "skipped" }],
@@ -712,21 +640,6 @@ tester.run("test-proof seals and skips", testProofRule, {
       code: 'it("a", () => { if (flag) { assert.ok(one); } if (!ready) return; assert.ok(two); });',
       filename: inTest,
       errors: [{ messageId: "skipped" }],
-    },
-    {
-      code: "assert.notStrictEqual(after.sealedToken, before.sealedToken);",
-      filename: inTest,
-      errors: [{ messageId: "resealed" }],
-    },
-    {
-      code: "expect(row().sealed_api_key).not.toBe(first.sealed_api_key);",
-      filename: inTest,
-      errors: [{ messageId: "resealed" }],
-    },
-    {
-      code: "const { sealed_key: before } = saved(); await rotate(); assert.ok(saved().sealed_key !== before);",
-      filename: inTest,
-      errors: [{ messageId: "resealed" }],
     },
     {
       code: 'it("a", { skip: !onLinux }, () => {});',

@@ -77,11 +77,37 @@ function isReturned(node: Node): boolean {
   );
 }
 
+function isStream(name: string | null): boolean {
+  return name === "stream" || name === "fullStream";
+}
+
+function fateOfStream(context: Context, use: Node): Fate {
+  const { parent } = use;
+
+  if (parent?.type === "ForOfStatement" && parent.right === use) {
+    return judged(nodeReaches(context, parent, REASON));
+  }
+
+  if (parent?.type === "MemberExpression" && parent.object === use) {
+    return judged(nodeReaches(context, functionAround(use) ?? context.sourceCode.ast, REASON));
+  }
+
+  if (parent?.type === "CallExpression" && parent.callee !== use) {
+    return judged(nodeReaches(context, parent, REASON));
+  }
+
+  const isPassedOn = parent?.type === "Property" && isReturned(parent.parent);
+
+  return isPassedOn || isReturned(use) ? "handed" : "unread";
+}
+
 function fateOfUse(context: Context, use: Node): Fate {
   const { parent } = use;
 
   if (parent?.type === "MemberExpression" && parent.object === use) {
-    return judged(nameOf(parent) === "finishReason");
+    const name = nameOf(parent);
+
+    return isStream(name) ? fateOfStream(context, parent) : judged(name === "finishReason");
   }
 
   if (parent?.type === "VariableDeclarator" && parent.id.type === "ObjectPattern") {
@@ -95,7 +121,12 @@ function fateOfUse(context: Context, use: Node): Fate {
   return isReturned(use) ? "handed" : "unread";
 }
 
-function fateOfValue(context: Context, held: Node, call: Node): Fate {
+function fateOfValue(
+  context: Context,
+  held: Node,
+  call: Node,
+  judge: (context: Context, use: Node) => Fate = fateOfUse,
+): Fate {
   const references = variableOf(context, held)?.references ?? [];
   const rewritten = references
     .filter((each) => each.isWrite() && each.identifier.range[0] > call.range[1])
@@ -110,12 +141,24 @@ function fateOfValue(context: Context, held: Node, call: Node): Fate {
           each.identifier.range[0] >= call.range[1] &&
           each.identifier.range[0] < end,
       )
-      .map((each) => fateOfUse(context, each.identifier)),
+      .map((each) => judge(context, each.identifier)),
   );
 
   if (fates.has("read")) return "read";
 
   return fates.has("handed") ? "handed" : "unread";
+}
+
+function fateOfPattern(context: Context, pattern: Node, call: Node): Fate {
+  if (REASON.test(context.sourceCode.getText(pattern))) return "read";
+
+  if (pattern.type !== "ObjectPattern") return "unread";
+
+  const [stream] = pattern.properties.flatMap((property) =>
+    property.type === "Property" && isStream(nameOf(property.key)) ? [property.value] : [],
+  );
+
+  return stream === undefined ? "unread" : fateOfValue(context, stream, call, fateOfStream);
 }
 
 function fateOf(context: Context, call: Node, around: Node): Fate {
@@ -133,13 +176,9 @@ function fateOf(context: Context, call: Node, around: Node): Fate {
 
     if (target.type === "Identifier") return fateOfValue(context, target, call);
 
-    const isTaken = target.type === "ObjectPattern";
-
-    return judged(
-      isTaken
-        ? REASON.test(context.sourceCode.getText(target))
-        : nodeReaches(context, around, REASON),
-    );
+    return target.type === "ObjectPattern"
+      ? fateOfPattern(context, target, call)
+      : judged(nodeReaches(context, around, REASON));
   }
 
   if (parent.type === "MemberExpression" && parent.object === whole) {
@@ -147,6 +186,8 @@ function fateOf(context: Context, call: Node, around: Node): Fate {
     const chained = parent.parent;
 
     if (name === "finishReason") return "read";
+
+    if (isStream(name)) return fateOfStream(context, parent);
 
     if (chained.type !== "CallExpression" || (name !== "then" && !SETTLING.has(name))) {
       return "unread";

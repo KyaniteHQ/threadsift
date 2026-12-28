@@ -14,33 +14,17 @@ import {
 type Node = ESTree.Node;
 
 const ENDS =
-  /^(?:close|stop|dispose|disconnect|terminate|kill|quit|destroy|shutdown|teardown|cleanup|cleanUp|unsubscribe|unmount|mockRestore|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync|asyncDispose)$/u;
+  /^(?:close|stop|dispose|disconnect|terminate|kill|quit|destroy|shutdown|teardown|cleanup|cleanUp|unsubscribe|unmount|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync|asyncDispose)$/u;
 
 const CLOSER =
   /^(?:close|stop|dispose|destroy|shutdown|teardown|cleanup|cleanUp|rm|rmSync|rmdir|rmdirSync|unlink|unlinkSync|clearInterval)(?:All|Server|Database|Instance|Browser|Context|Page|Folder|Directory)?$/u;
 
 const DISPOSER =
-  /^(?:stop|unsubscribe|unwatch|unlisten|unmount|dispose|cleanup|cleanUp|teardown|close|restore)(?:[A-Z]\w*)?$/u;
-
-const RESTORES = new Map([
-  ["useRealTimers", "useFakeTimers"],
-  ["restoreAllMocks", "spyOn"],
-  ["unstubAllGlobals", "stubGlobal"],
-  ["unstubAllEnvs", "stubEnv"],
-]);
+  /^(?:stop|unsubscribe|unwatch|unlisten|unmount|dispose|cleanup|cleanUp|teardown|close)(?:[A-Z]\w*)?$/u;
 
 const RUNS_ON_FAILURE = /^(?:defer|adopt|onTestFinished|afterEach|afterAll|after)$/u;
 
 const SHOWS = /^(?:console|logger|log|print|String|assert|expect|ok|equal|strictEqual|deepEqual)$/u;
-
-const WRITES_BACK =
-  /^(?:patch|put|post|send|exec|(?:set|write|restore|update|save)(?:[A-Z]\w*)?)$/u;
-
-const SAVED_BEFORE = /^(?:before|previous|original|saved|old|prior|initial)(?:[A-Z]\w*)?$/u;
-
-const SHARED_STATE = /^(?:process\.env\b|globalThis\.|window\.|document\.)/u;
-
-const SET_HERE = "set:";
 
 const ACQUIRES = new Set(["AwaitExpression", "CallExpression", "NewExpression"]);
 
@@ -48,7 +32,7 @@ const STEPS = /\bawait\b|[\w\]]\(/u;
 
 interface Release {
   readonly node: Node;
-  readonly held: Node | string;
+  readonly held: Node;
 }
 
 function rootOf(node: Node): Node | null {
@@ -61,43 +45,11 @@ function rootOf(node: Node): Node | null {
   return bare.type === "CallExpression" ? rootOf(bare.callee) : null;
 }
 
-function valuesGiven(argument: ESTree.Argument): ReadonlyArray<Node> {
-  if (argument.type === "SpreadElement") return [];
-
-  if (argument.type !== "ObjectExpression") return [argument];
-
-  const values: Array<Node> = [];
-
-  for (const property of argument.properties) {
-    if (property.type === "Property") values.push(property.value);
-  }
-
-  return values;
-}
-
-function savedIn(call: ESTree.CallExpression): Node | null {
-  return (
-    call.arguments
-      .flatMap((argument) => valuesGiven(argument))
-      .find((each) => each.type === "Identifier" && SAVED_BEFORE.test(each.name)) ?? null
-  );
-}
-
 function releasesOfCall(context: Context, call: ESTree.CallExpression): ReadonlyArray<Release> {
   const name = calledName(call) ?? "";
   const receiver = receiverOf(call);
   const release = (held: Node | null | undefined): ReadonlyArray<Release> =>
     held === null || held === undefined ? [] : [{ node: call, held }];
-
-  if (receiver?.type === "Identifier" && receiver.name === "vi") {
-    const fake = RESTORES.get(name);
-
-    return fake === undefined ? [] : [{ node: call, held: fake }];
-  }
-
-  const written = WRITES_BACK.test(name) ? savedIn(call) : null;
-
-  if (written !== null) return release(written);
 
   if (receiver !== null && (name === "catch" || name === "finally" || name === "then")) {
     return releasesIn(context, receiver);
@@ -169,23 +121,7 @@ function releasesIn(context: Context, wrapped: Node): ReadonlyArray<Release> {
       : releasesIn(context, body);
   }
 
-  if (node.type === "UnaryExpression" && node.operator === "delete") {
-    const member = context.sourceCode.getText(node.argument);
-
-    return SHARED_STATE.test(member) ? [{ node, held: `${SET_HERE}${member}` }] : [];
-  }
-
-  if (node.type !== "AssignmentExpression" || node.right.type !== "Identifier") return [];
-
-  const saved = variableOf(context, node.right)?.defs[0]?.node;
-  const { sourceCode } = context;
-
-  return saved?.type === "VariableDeclarator" &&
-    saved.init !== null &&
-    saved.init.type === "MemberExpression" &&
-    sourceCode.getText(saved.init) === sourceCode.getText(node.left)
-    ? [{ node, held: node.right }]
-    : [];
+  return [];
 }
 
 export function releasesOf(context: Context, statement: Node): ReadonlyArray<Release> {
@@ -243,8 +179,6 @@ function releasesAt(identifier: Node): boolean {
     return !isShown && handsOver(parent, held);
   }
 
-  if (parent.type === "AssignmentExpression") return parent.right === held;
-
   return (
     (parent.type === "ForOfStatement" && parent.right === held) ||
     (parent.type === "SpreadElement" && rootIs(parent, identifier))
@@ -268,25 +202,6 @@ function isReleasedOnFailure(variable: Variable): boolean {
   );
 }
 
-function isRestoredAnyway(
-  context: Context,
-  fake: string,
-  statements: ReadonlyArray<Node>,
-): boolean {
-  const [first] = statements;
-  const restore = [...RESTORES].find(([, faked]) => faked === fake)?.[0] ?? "";
-
-  return (
-    first !== undefined &&
-    ancestorsOf(first).some(
-      (each) =>
-        each.type === "TryStatement" &&
-        each.finalizer !== null &&
-        context.sourceCode.getText(each.finalizer).includes(`vi.${restore}(`),
-    )
-  );
-}
-
 function acquiredAt(context: Context, held: Node, statements: ReadonlyArray<Node>): number | null {
   const variable = variableOf(context, held);
   const definition = variable?.defs[0];
@@ -304,40 +219,6 @@ function acquiredAt(context: Context, held: Node, statements: ReadonlyArray<Node
   const at = statements.indexOf(declaration);
 
   return isAcquired && at !== -1 && !isReleasedOnFailure(variable) ? at : null;
-}
-
-function assignedAt(
-  context: Context,
-  member: string,
-  statements: ReadonlyArray<Node>,
-): number | null {
-  const at = statements.findIndex((statement) =>
-    context.sourceCode.getText(statement).includes(`${member} =`),
-  );
-  const isRestored = ancestorsOf(statements[0] ?? context.sourceCode.ast).some(
-    (each) =>
-      each.type === "TryStatement" &&
-      each.finalizer !== null &&
-      context.sourceCode.getText(each.finalizer).includes(member),
-  );
-
-  return at === -1 || isRestored ? null : at;
-}
-
-function heldAt(context: Context, held: Node | string, statements: ReadonlyArray<Node>) {
-  if (typeof held !== "string") return acquiredAt(context, held, statements);
-
-  return held.startsWith(SET_HERE)
-    ? assignedAt(context, held.slice(SET_HERE.length), statements)
-    : fakedAt(context, held, statements);
-}
-
-function fakedAt(context: Context, call: string, statements: ReadonlyArray<Node>): number | null {
-  const at = statements.findIndex((statement) =>
-    context.sourceCode.getText(statement).includes(`vi.${call}(`),
-  );
-
-  return at === -1 || isRestoredAnyway(context, call, statements) ? null : at;
 }
 
 export function lateReleases(
@@ -359,7 +240,7 @@ export function lateReleases(
 
   return released.slice(tail).flatMap((releases, offset) => {
     const late = releases.find(({ held }) => {
-      const from = heldAt(context, held, statements);
+      const from = acquiredAt(context, held, statements);
 
       return (
         from !== null &&
@@ -376,77 +257,12 @@ export function lateReleases(
     if (late === undefined) return [];
 
     const { held, node } = late;
-    const resource = typeof held === "string" ? held : (variableOf(context, held) ?? held.type);
+    const resource = variableOf(context, held) ?? held.type;
 
     if (reported.has(resource)) return [];
 
     reported.add(resource);
 
     return [node];
-  });
-}
-
-const OPENS =
-  /(?:\bnew DatabaseSync(?!\(\s*["']:memory:)|\bInstance\.start|\b(?:spawn|fork|newContext|newPage|serve|createServer|listen|mkdtemp|mkdtempSync)|\b(?:launch|start|open|boot)(?:ed)?(?:[A-Z]\w*)?(?:Instance|Server|Browser|Database))\(/u;
-
-const HELD = /\.(?:use|adopt|defer)\(|\bonTestFinished\(/u;
-
-function handsOut(identifier: Node, statement: Node): boolean {
-  if (!isWithin(identifier, statement)) return false;
-
-  const isClosedOver = ancestorsOf(identifier).some(
-    (each) => isFunction(each) && isWithin(each, statement),
-  );
-  const { parent } = identifier;
-
-  return isClosedOver || !(parent?.type === "MemberExpression" && parent.object === identifier);
-}
-
-function returnsIt(variable: Variable, statement: Node): boolean {
-  return (
-    statement.type === "ReturnStatement" &&
-    variable.references.some(({ identifier }) => handsOut(identifier, statement))
-  );
-}
-
-export function unheldOpens(
-  context: Context,
-  statements: ReadonlyArray<Node>,
-): ReadonlyArray<Node> {
-  const { sourceCode } = context;
-
-  return statements.filter((statement, at) => {
-    if (statement.type !== "VariableDeclaration" || statement.kind.includes("using")) return false;
-
-    const [declarator] = statement.declarations;
-    const id = declarator?.id;
-    const text = declarator?.init === null ? "" : sourceCode.getText(declarator?.init ?? statement);
-
-    if (id?.type !== "Identifier" || !OPENS.test(text) || HELD.test(text)) return false;
-
-    const variable = variableOf(context, id);
-
-    if (variable === null || isReleasedOnFailure(variable)) return false;
-
-    const rest = statements.slice(at + 1);
-    const end = rest.findIndex((later) => returnsIt(variable, later));
-
-    const isReleased = rest
-      .slice(0, Math.max(end, 0))
-      .some((step) =>
-        releasesOf(context, step).some(
-          ({ held }) => typeof held !== "string" && variableOf(context, held) === variable,
-        ),
-      );
-
-    return (
-      end > 0 &&
-      !isReleased &&
-      rest.slice(0, end).some((step) => {
-        const own = sourceCode.getText(step);
-
-        return STEPS.test(own) && !HELD.test(own) && step.type !== "TryStatement";
-      })
-    );
   });
 }

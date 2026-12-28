@@ -8,6 +8,7 @@ import {
   receiverOf,
   unwrapped,
   valuesOf,
+  variableOf,
 } from "./test-syntax.ts";
 
 type Node = ESTree.Node;
@@ -110,6 +111,25 @@ function differenceOf(context: Context, node: Node): ESTree.BinaryExpression | n
   return null;
 }
 
+function rootOf(node: Node): Node {
+  const bare = unwrapped(node);
+
+  return bare.type === "MemberExpression" ? rootOf(bare.object) : bare;
+}
+
+function isReadAfter(context: Context, clock: Node, stored: Node): boolean {
+  const declared = variableOf(context, unwrapped(clock))?.defs[0]?.node;
+  const known = variableOf(context, rootOf(stored))?.defs[0]?.node;
+
+  return (
+    declared?.type === "VariableDeclarator" &&
+    declared.init !== null &&
+    NOW.test(context.sourceCode.getText(declared.init)) &&
+    known?.type === "VariableDeclarator" &&
+    known.range[1] <= declared.range[0]
+  );
+}
+
 function isZero(node: Node): boolean {
   return node.type === "Literal" && node.value === 0;
 }
@@ -126,7 +146,7 @@ function isWindow(context: Context, { low, high }: Order): boolean {
   const sinceLater =
     moved.type === "BinaryExpression" &&
     /^[+-]$/u.test(moved.operator) &&
-    readsHere(moved.left) &&
+    (readsHere(moved.left) || isReadAfter(context, moved.left, high)) &&
     !reads(moved.right);
   const spent = below !== null && !reads(below.left) && reads(below.right) && !reads(high);
   const elapsed =
@@ -136,7 +156,10 @@ function isWindow(context: Context, { low, high }: Order): boolean {
     NOW.test(context.sourceCode.getText(held(context, moved.left))) &&
     !reads(moved.right) &&
     !isZero(high);
-  const remaining = above !== null && !reads(above.left) && readsHere(above.right);
+  const remaining =
+    above !== null &&
+    !reads(above.left) &&
+    (readsHere(above.right) || isReadAfter(context, above.right, above.left));
 
   return sinceLater || elapsed || spent || remaining;
 }
@@ -193,6 +216,8 @@ function lastOf(text: string, pattern: RegExp): number {
 }
 
 function isSharedSetup(context: Context, statement: Node): boolean {
+  if (statement.type === "ImportDeclaration") return false;
+
   const call = statement.type === "ExpressionStatement" ? statement.expression : null;
   const isOwnTest =
     statement.type === "FunctionDeclaration" ||

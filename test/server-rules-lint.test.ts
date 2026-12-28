@@ -217,6 +217,9 @@ refuses("stop-is-final", stopIsFinalRule, {
 
 refuses("finish-reason", finishReasonRule, {
   valid: [
+    "async function check(model) { const { stream } = await model.doStream({ prompt }); for await (const piece of stream) { if (piece.type === 'finish' && piece.finishReason.unified === 'length') return cut; } return ok; }",
+    "async function check(model) { const answer = await model.doStream({ prompt }); let reason; for await (const piece of answer.stream) { if (piece.type === 'finish') reason = piece.finishReason; } return reason; }",
+    "async function ask(model, options) { const { stream, request } = await model.doStream(options); return { stream, request }; }",
     "const Answer = z.object({ response: z.string(), finish_reason: z.string() }); async function ask(ai) { const { response, finish_reason } = Answer.parse(await ai.run(MODEL, { messages })); if (finish_reason === 'length') return cut; return response; }",
     "async function ask(url) { const { choices } = Completion.parse(await (await request(url)).json()); if (choices[0]?.finish_reason !== 'stop') return cut; return choices[0]?.message.content; }",
     "const first = choices[0]; statement.run(1, { name }); queue.run(task, { signal });",
@@ -235,7 +238,8 @@ refuses("finish-reason", finishReasonRule, {
     'async function ask() { const { text, finishReason } = await generateText({ model }); if (finishReason !== "stop") throw new Error(); const more = (await generateText({ model })).text; return text + more; }',
     "async function ask() { const { text } = await generateText({ model }); return text; }",
     'import { generateObject as shaped } from "ai"; async function ask() { const { object } = await shaped({ model }); return object; }',
-    "async function ask(model, options) { const answer = await model.doStream(options); return answer.stream; }",
+    "async function ask(model, options) { const { stream } = await model.doStream(options); let text = ''; for await (const part of stream) text += part.delta; return text; }",
+    "async function ask(model, options) { const answer = await model.doStream(options); for await (const part of answer.stream) out(part); }",
     "const send = (prompt) => generateText({ model, prompt }); async function ask() { const { text } = await send('x'); return text; }",
   ],
 });
