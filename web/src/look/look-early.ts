@@ -3,10 +3,10 @@ import { readStorage } from "../base/storage-change.ts";
 import { askEarlyLook, dropEarlyLook } from "./look-api.ts";
 import { readCache, storedChoices } from "./look-storage.ts";
 
-let cacheWhenAsked: string | null = null;
+let cacheWhenAsked: string | null | undefined = null;
 
 function choicesWait(): boolean {
-  return readStorage(() => sharedKeys.some((key) => storedChoices(key).length > 0), true);
+  return readStorage(() => sharedKeys.some((key) => storedChoices(key).length > 0), null) ?? true;
 }
 
 export function askLookEarly(database: string): void {

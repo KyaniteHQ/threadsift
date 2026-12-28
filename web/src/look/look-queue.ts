@@ -4,7 +4,7 @@ import { knownLook, sharedKeys } from "../../../src/core/contract/look-contract.
 import type { LookValues, SharedKey } from "../../../src/core/contract/look-contract.ts";
 import { READ_DEADLINE_MS } from "../base/calls.ts";
 import { readStorage } from "../base/storage-change.ts";
-import { DATABASE_WRITE_DEADLINE_MS } from "../base/write-deadlines.ts";
+import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
 import { initializeLook, readLook, saveLook } from "./look-api.ts";
 import { dropChangedLook } from "./look-early.ts";
 import {
@@ -12,6 +12,7 @@ import {
   choiceAfter,
   choiceNamed,
   choiceOrder,
+  followLook,
   knownCache,
   readCache,
   removeChoice,
@@ -48,7 +49,7 @@ async function initialized(values: LookValues, signal: AbortSignal): Promise<Loo
 }
 
 function waitingChoices(key: SharedKey): ReadonlyArray<LookChoice> | null {
-  return readStorage<ReadonlyArray<LookChoice> | null>(() => storedChoices(key), null);
+  return readStorage(() => storedChoices(key), null);
 }
 
 function removeBefore(choice: LookChoice): boolean {
@@ -117,40 +118,32 @@ function trackRefused(changed: () => void, signal: AbortSignal) {
 type Refused = Readonly<ReturnType<typeof trackRefused>>;
 
 function followOtherTabs(refused: Refused, changed: () => void, signal: AbortSignal): void {
-  window.addEventListener(
-    "storage",
-    ({ key: name, oldValue, newValue }) => {
-      const choice = choiceNamed(name, newValue ?? oldValue);
-      if (choice === null) return;
-      const mine = refused.kept(choice.key);
-      if (newValue === null || mine === undefined) refused.settle(choice);
-      else if (choiceOrder(mine, choice) <= 0) {
-        refused.forget(choice.key);
-        changed();
-      }
-    },
-    { signal },
-  );
+  followLook(({ key: name, oldValue, newValue }) => {
+    const choice = choiceNamed(name, newValue ?? oldValue);
+    if (choice === null) return;
+    const mine = refused.kept(choice.key);
+    if (newValue === null || mine === undefined) refused.settle(choice);
+    else if (choiceOrder(mine, choice) <= 0) {
+      refused.forget(choice.key);
+      changed();
+    }
+  }, signal);
 }
 
 function guardFirstRead(signal: AbortSignal) {
   const start = knownCache(readCache());
   const changed = new Set<SharedKey>();
 
-  window.addEventListener(
-    "storage",
-    ({ key: name, oldValue, newValue }) => {
-      const choice = choiceNamed(name, newValue);
-      if (choice !== null) changed.add(choice.key);
-      if (name !== STORAGE_KEY) return;
-      const before = knownCache(oldValue);
-      const after = knownCache(newValue);
-      for (const key of sharedKeys) {
-        if (after[key] !== undefined && after[key] !== before[key]) changed.add(key);
-      }
-    },
-    { signal },
-  );
+  followLook(({ key: name, oldValue, newValue }) => {
+    const choice = choiceNamed(name, newValue);
+    if (choice !== null) changed.add(choice.key);
+    if (name !== STORAGE_KEY) return;
+    const before = knownCache(oldValue);
+    const after = knownCache(newValue);
+    for (const key of sharedKeys) {
+      if (after[key] !== undefined && after[key] !== before[key]) changed.add(key);
+    }
+  }, signal);
 
   return {
     start,
@@ -259,12 +252,14 @@ export function openLookQueue({
   const startup = within(signal, AbortSignal.timeout(READ_DEADLINE_MS));
   const started = inTurn(startup, async () => {
     await sendWaiting(refused, startup, null);
-    adopt(await firstRead(guard, refused, startup));
+    const values = await firstRead(guard, refused, startup);
+
+    if (!startup.aborted) adopt(values);
   }).catch(() => {});
 
   function choose(key: SharedKey, values: LookValues): void {
     const { choice, place } = chosen(key, values, refused);
-    const limit = within(signal, AbortSignal.timeout(DATABASE_WRITE_DEADLINE_MS));
+    const limit = within(signal, DATABASE_WRITE_DEADLINE.start());
     guard.change(key);
     const fail = (): void => {
       refused.fail(choice);

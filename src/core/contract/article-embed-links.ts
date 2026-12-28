@@ -1,17 +1,11 @@
 import { webUrlOf } from "./addresses.ts";
 import { X_HOSTS, hostOf } from "./links.ts";
+import { YOUTUBE_HOSTS } from "./share-addresses.ts";
 
 export interface EmbedLink {
   readonly url: string;
   readonly video: boolean;
 }
-
-const YOUTUBE_HOSTS: ReadonlySet<string> = new Set([
-  "youtube.com",
-  "m.youtube.com",
-  "youtube-nocookie.com",
-  "youtu.be",
-]);
 
 const VIMEO_HOSTS: ReadonlySet<string> = new Set(["vimeo.com", "player.vimeo.com"]);
 

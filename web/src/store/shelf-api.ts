@@ -5,7 +5,7 @@ import {
 } from "../../../src/core/contract/shelf-contract.ts";
 import type { OlderSwapRequest, ShelfItem } from "../../../src/core/contract/shelf-contract.ts";
 import { callOk, parsedBody, parsedFrom, post } from "../base/calls.ts";
-import { DATABASE_WRITE_DEADLINE_MS } from "../base/write-deadlines.ts";
+import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
 import { rememberedItem } from "./remembered-item.ts";
 import type { ShelfAnswer } from "./shelf.ts";
 
@@ -41,7 +41,7 @@ export async function swapOlder(
   request: Readonly<OlderSwapRequest>,
 ): Promise<ShelfItem> {
   const { older } = await parsedFrom(
-    post(DATABASE_WRITE_DEADLINE_MS),
+    post(DATABASE_WRITE_DEADLINE),
     `${SHELF_PATH}/older`,
     OlderSwapResponseSchema,
     { json: request, database },

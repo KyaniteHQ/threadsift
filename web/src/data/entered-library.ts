@@ -22,6 +22,10 @@ export interface Observation {
   readonly arrivedAt: number;
 }
 
+export function followLibrary(changed: () => void, signal: AbortSignal): void {
+  addEventListener("storage", changed, { signal });
+}
+
 export function enteredBefore(): Entered | null {
   return readStorage(
     () => EnteredSchema.parse(JSON.parse(localStorage.getItem(ENTERED) ?? "null")),

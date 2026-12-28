@@ -4,17 +4,12 @@ import { z } from "zod";
 
 import { apiRefusal, refusedAi } from "../../core/contract/ai-contract.ts";
 import type { AiExecution } from "../../core/contract/ai-contract.ts";
-import { PROVIDERS } from "../../core/contract/provider-families.ts";
+import { ANTHROPIC_EFFORTS, PROVIDERS } from "../../core/contract/provider-families.ts";
 import { PROBE_MS } from "../../core/contract/request-waits.ts";
 import type { RunnerTask } from "../../core/kernel/ai-runtime.ts";
 import { readOrAssume, report } from "../../core/kernel/failure-log.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
-import {
-  CLAUDE_EFFORTS,
-  DOCUMENTED_MODELS,
-  MODELS_REQUEST,
-  claudeModelsOf,
-} from "./claude-models.ts";
+import { DOCUMENTED_MODELS, MODELS_REQUEST, claudeModelsOf } from "./claude-models.ts";
 import type { ClaudeModels } from "./claude-models.ts";
 import { findBinary, inEmptyFolder, runProcess } from "./cli-process.ts";
 import type { Slots } from "./slots.ts";
@@ -111,7 +106,7 @@ class ClaudeCode extends SlottedCli {
   readonly models;
   readonly listSource;
   readonly unset;
-  readonly typedEfforts = CLAUDE_EFFORTS;
+  readonly typedEfforts = ANTHROPIC_EFFORTS;
   private readonly binary: string;
   private readonly environment: Readonly<ClaudeEnvironment>;
 
@@ -129,11 +124,11 @@ class ClaudeCode extends SlottedCli {
 
     this.models = models;
     this.listSource = listSource;
-    this.unset = { id: recommendation?.model, efforts: CLAUDE_EFFORTS };
+    this.unset = { id: recommendation?.model, efforts: ANTHROPIC_EFFORTS };
   }
 
   protected modelChoice(slug: string | null) {
-    return { slug, levels: CLAUDE_EFFORTS } as const;
+    return { slug, levels: ANTHROPIC_EFFORTS } as const;
   }
 
   protected async probe(signal: AbortSignal): Promise<SignIn> {

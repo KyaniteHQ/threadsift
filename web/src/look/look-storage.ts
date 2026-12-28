@@ -3,7 +3,13 @@ import type { z } from "zod";
 import { STORAGE_KEY } from "../../../design/system/settings.ts";
 import { knownLook, LookRecord, sharedKeys } from "../../../src/core/contract/look-contract.ts";
 import type { LookValues, SharedKey } from "../../../src/core/contract/look-contract.ts";
-import { changeStorage, local, readStorage, storeForBrowser } from "../base/storage-change.ts";
+import {
+  changeStorage,
+  local,
+  readStorage,
+  storedText,
+  storeForBrowser,
+} from "../base/storage-change.ts";
 
 type LookRecordValues = z.infer<typeof LookRecord>;
 
@@ -16,24 +22,30 @@ export interface LookChoice {
   readonly values: LookValues;
 }
 
-function cachedValues(text: string | null) {
-  return readStorage<LookRecordValues>(() => LookRecord.parse(JSON.parse(text ?? "{}")), {});
+function cachedValues(text: string | null | undefined): LookRecordValues {
+  return readStorage(() => LookRecord.parse(JSON.parse(text ?? "{}")), null) ?? {};
 }
 
-export function knownCache(text: string | null): LookValues {
+export function knownCache(text: string | null | undefined): LookValues {
   return knownLook(cachedValues(text));
 }
 
-export function readCache(): string | null {
-  return readStorage(() => localStorage.getItem(STORAGE_KEY), null);
+export function readCache(): string | null | undefined {
+  return storedText(local, STORAGE_KEY);
+}
+
+export function followLook(changed: (event: StorageEvent) => void, signal: AbortSignal): void {
+  window.addEventListener("storage", changed, { signal });
 }
 
 export function cacheChoices(values: Readonly<Record<string, string>>): boolean {
   if (Object.keys(values).length === 0) return true;
+  const cached = readCache();
+  if (cached === undefined) return false;
   return storeForBrowser(
     local,
     STORAGE_KEY,
-    JSON.stringify({ ...cachedValues(readCache()), ...values }),
+    JSON.stringify({ ...cachedValues(cached), ...values }),
   );
 }
 

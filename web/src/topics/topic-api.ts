@@ -7,7 +7,7 @@ import { topicApiPath } from "../../../src/core/contract/topic-path.ts";
 import { parsedBody, parsedOrNull, post, withCursor } from "../base/calls.ts";
 import { RESTORING, callUnlessRestoring, isRestoring } from "../base/unavailable.ts";
 import type { Restoring } from "../base/unavailable.ts";
-import { DATABASE_WRITE_DEADLINE_MS } from "../base/write-deadlines.ts";
+import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
 
 export type TopicRead =
   | { readonly outcome: "found"; readonly page: TopicPage }
@@ -36,7 +36,7 @@ type OverviewRetry =
 
 export async function retryTopicOverview(key: string, database: string): Promise<OverviewRetry> {
   const response = await callUnlessRestoring(
-    post(DATABASE_WRITE_DEADLINE_MS),
+    post(DATABASE_WRITE_DEADLINE),
     `${topicApiPath(key)}/overview`,
     { tolerates: [409], database },
   );

@@ -12,9 +12,9 @@ import type { XReaderChoice } from "../../../src/core/contract/x-settings-contra
 import { callOk, parsedBody, del, parsedFrom, post, put } from "../base/calls.ts";
 import { callUnlessRestoring, isRestoring } from "../base/unavailable.ts";
 import {
-  DATABASE_WRITE_DEADLINE_MS,
-  REQUEST_WRITE_DEADLINE_MS,
-  PROBED_WRITE_DEADLINE_MS,
+  DATABASE_WRITE_DEADLINE,
+  REQUEST_WRITE_DEADLINE,
+  PROBED_WRITE_DEADLINE,
 } from "../base/write-deadlines.ts";
 import { savedSetting } from "../data/setting-save.ts";
 
@@ -37,7 +37,7 @@ export async function fetchXSettings(signal?: AbortSignal) {
 export type XSectionView = Awaited<ReturnType<typeof fetchXSettings>>;
 
 export function saveXReader(reader: XReaderChoice) {
-  return parsedFrom(put(PROBED_WRITE_DEADLINE_MS), ENDPOINT, XSettingsViewSchema, {
+  return parsedFrom(put(PROBED_WRITE_DEADLINE), ENDPOINT, XSettingsViewSchema, {
     json: { reader },
   });
 }
@@ -47,11 +47,11 @@ export function saveXToken(token: string) {
 }
 
 export function removeXToken() {
-  return parsedFrom(del(DATABASE_WRITE_DEADLINE_MS), X_API_SETTINGS, XApiSettingsViewSchema);
+  return parsedFrom(del(DATABASE_WRITE_DEADLINE), X_API_SETTINGS, XApiSettingsViewSchema);
 }
 
 export async function saveXLimits(limits: Readonly<XApiLimitsWrite>) {
-  const response = await callOk(put(DATABASE_WRITE_DEADLINE_MS), `${X_API_SETTINGS}/limits`, {
+  const response = await callOk(put(DATABASE_WRITE_DEADLINE), `${X_API_SETTINGS}/limits`, {
     json: limits,
     tolerates: [409],
   });
@@ -61,12 +61,12 @@ export async function saveXLimits(limits: Readonly<XApiLimitsWrite>) {
 }
 
 function postedTo<Parsed>(action: string, schema: ZodType<Parsed>) {
-  return parsedFrom(post(REQUEST_WRITE_DEADLINE_MS), `${X_API_SETTINGS}/${action}`, schema);
+  return parsedFrom(post(REQUEST_WRITE_DEADLINE), `${X_API_SETTINGS}/${action}`, schema);
 }
 
 export async function runXCheck() {
   const response = await callUnlessRestoring(
-    post(REQUEST_WRITE_DEADLINE_MS),
+    post(REQUEST_WRITE_DEADLINE),
     `${X_API_SETTINGS}/check`,
     { tolerates: [412] },
   );

@@ -1,5 +1,6 @@
 import { heldDraft, heldDraftKeys } from "../base/draft-memory.ts";
 import { local, storedKeys, tab } from "../base/storage-change.ts";
+import type { StorageOf } from "../base/storage-change.ts";
 
 export const NOTE_DRAFTS = "threadsift.note-draft.";
 
@@ -23,21 +24,23 @@ function hold(key: string): void {
     });
 }
 
-function draftKeysHere(): ReadonlySet<string> {
-  const keys = new Set(storedKeys(tab).filter((key) => key.startsWith(NOTE_DRAFTS)));
-
-  for (const key of heldDraftKeys()) {
-    if (key.startsWith(NOTE_DRAFTS) && (heldDraft(key)?.text ?? null) !== null) keys.add(key);
-  }
-
-  return keys;
+function noteKeysIn(storageOf: StorageOf): ReadonlyArray<string> | null {
+  return storedKeys(storageOf)?.filter((key) => key.startsWith(NOTE_DRAFTS)) ?? null;
 }
 
-export function reconcileDrafts(): void {
-  if (!("locks" in navigator)) return;
+function keysInMemory(): ReadonlyArray<string> {
+  return heldDraftKeys().filter(
+    (key) => key.startsWith(NOTE_DRAFTS) && (heldDraft(key)?.text ?? null) !== null,
+  );
+}
 
-  const present = draftKeysHere();
+function draftKeysHere(): ReadonlySet<string> | null {
+  const stored = noteKeysIn(tab);
 
+  return stored === null ? null : new Set([...stored, ...keysInMemory()]);
+}
+
+function releaseAbsent(present: ReadonlySet<string>): void {
   for (const [key, release] of holding) {
     if (present.has(key)) continue;
 
@@ -48,8 +51,16 @@ export function reconcileDrafts(): void {
   for (const key of unlocked) {
     if (!present.has(key)) unlocked.delete(key);
   }
+}
 
-  for (const key of present) {
+export function reconcileDrafts(): void {
+  if (!("locks" in navigator)) return;
+
+  const present = draftKeysHere();
+
+  if (present !== null) releaseAbsent(present);
+
+  for (const key of present ?? keysInMemory()) {
     if (!holding.has(key)) hold(key);
   }
 }
@@ -70,12 +81,11 @@ async function lockedKeys(): Promise<ReadonlySet<string> | null> {
 export async function countUnsavedNotes(): Promise<UnsavedNotes> {
   const locked = await lockedKeys();
   const here = draftKeysHere();
+  const shared = noteKeysIn(local);
 
-  if (locked === null || [...unlocked].some((key) => here.has(key))) return "unknown";
+  if (locked === null || here === null || shared === null) return "unknown";
 
-  return new Set([
-    ...locked,
-    ...here,
-    ...storedKeys(local).filter((key) => key.startsWith(NOTE_DRAFTS)),
-  ]).size;
+  if ([...unlocked].some((key) => here.has(key))) return "unknown";
+
+  return new Set([...locked, ...here, ...shared]).size;
 }

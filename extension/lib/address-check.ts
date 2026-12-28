@@ -8,6 +8,8 @@ import { RefusalSchema, addressCheckOfRefusal } from "./refusal.ts";
 import type { Refusal } from "./refusal.ts";
 import type { AddressCheck } from "./state.ts";
 
+const HeldScopesSchema = CallerScopesResponseSchema.pick({ scopes: true });
+
 const EXTENSION_SCOPES = ["read", "add"] as const satisfies NeededScopes;
 
 type Reply =
@@ -25,7 +27,7 @@ function replyOf(text: string): Reply {
     return { kind: "other" };
   }
 
-  const held = CallerScopesResponseSchema.safeParse(json);
+  const held = HeldScopesSchema.safeParse(json);
 
   if (held.success) return { kind: "scopes", scopes: held.data.scopes };
 

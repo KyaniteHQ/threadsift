@@ -6,18 +6,12 @@ import {
   StartedRestoreSchema,
 } from "../../../src/core/contract/restore-contract.ts";
 import type { RestoreErrorCode } from "../../../src/core/contract/restore-contract.ts";
+import { call, callOk, del, parsedBody, parsedFrom, post, put, unexpected } from "../base/calls.ts";
 import {
-  NO_DEADLINE,
-  call,
-  callOk,
-  del,
-  parsedBody,
-  parsedFrom,
-  post,
-  put,
-  unexpected,
-} from "../base/calls.ts";
-import { DATABASE_WRITE_DEADLINE_MS } from "../base/write-deadlines.ts";
+  DATABASE_WRITE_DEADLINE,
+  RESTORE_START_DEADLINE,
+  uploadDeadline,
+} from "../base/write-deadlines.ts";
 
 const ENDPOINT = "/api/restore";
 
@@ -39,7 +33,7 @@ export async function createRestore(
   bytes: number,
   parts: number,
 ): Promise<Readonly<{ kind: "created" } & z.infer<typeof StartedRestoreSchema>> | Refused> {
-  const response = await callOk(post(DATABASE_WRITE_DEADLINE_MS), ENDPOINT, {
+  const response = await callOk(post(DATABASE_WRITE_DEADLINE), ENDPOINT, {
     json: { bytes, parts },
     tolerates: [409],
   });
@@ -55,7 +49,7 @@ export async function sendPart(
   bytes: Readonly<Blob>,
 ): Promise<Readonly<{ kind: "sent" }> | Refused> {
   const response = await callOk(
-    put(NO_DEADLINE),
+    put(uploadDeadline(bytes.size)),
     `${ENDPOINT}/${String(id)}/parts/${String(part)}`,
     {
       bytes,
@@ -67,7 +61,7 @@ export async function sendPart(
 }
 
 export async function startRestore(id: number): Promise<Readonly<{ kind: "started" }> | Refused> {
-  const method = post(NO_DEADLINE);
+  const method = post(RESTORE_START_DEADLINE);
   const path = `${ENDPOINT}/${String(id)}/start`;
   const response = await call(method, path);
 
@@ -79,13 +73,13 @@ export async function startRestore(id: number): Promise<Readonly<{ kind: "starte
 }
 
 export async function cancelRestore(id: number): Promise<void> {
-  await callOk(del(DATABASE_WRITE_DEADLINE_MS), `${ENDPOINT}/${String(id)}`, {
+  await callOk(del(DATABASE_WRITE_DEADLINE), `${ENDPOINT}/${String(id)}`, {
     tolerates: [404, 409],
   });
 }
 
 export async function resumeRestore(id: number): Promise<void> {
-  await callOk(post(DATABASE_WRITE_DEADLINE_MS), `${ENDPOINT}/${String(id)}/resume`, {
+  await callOk(post(DATABASE_WRITE_DEADLINE), `${ENDPOINT}/${String(id)}/resume`, {
     tolerates: [400, 409],
   });
 }

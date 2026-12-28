@@ -5,6 +5,7 @@ import { describe, it } from "vitest";
 
 import { NOTE_DRAFTS, countUnsavedNotes } from "../web/src/data/unsaved-notes.ts";
 import { keepDraft } from "../web/src/reader/note-draft.ts";
+import { refused } from "./browser-storage.ts";
 import { ITEM, LIBRARY, withFreshStorage } from "./note-storage.ts";
 
 const LOCK = "threadsift.unsaved.";
@@ -32,5 +33,18 @@ describe("the Notes that signing out would remove", () => {
     release();
     await nextTurn();
     assert.equal(await countUnsavedNotes(), 1);
+  });
+
+  it("tells the other tabs of a draft that only the memory of this tab holds", async () => {
+    refused.add("setItem").add("ownKeys");
+    typed(ITEM);
+    refused.clear();
+
+    const { held = [] } = await navigator.locks.query();
+
+    assert.deepEqual(
+      held.map(({ name = "" }) => name).filter((name) => name.startsWith(LOCK)),
+      [`${LOCK}${NOTE_DRAFTS}${LIBRARY}.${String(ITEM)}`],
+    );
   });
 });

@@ -66,7 +66,7 @@ describe("the Index lists every Topic once, ascending by key, with its Item coun
   afterAll(() => instance.close());
 
   it("gives İstanbul and istanbul one row, in the order of the keys", async () => {
-    const { topics, total, next } = await read(instance);
+    const { topics, next } = await read(instance);
 
     assert.deepEqual(
       topics.map(({ key, name, itemCount }) => [key, name, itemCount]),
@@ -77,7 +77,7 @@ describe("the Index lists every Topic once, ascending by key, with its Item coun
         ["zebras", "Zebras", 1],
       ],
     );
-    assert.equal(total, 4);
+    assert.equal(topics.length, 4);
     assert.equal(next, null);
   });
 });

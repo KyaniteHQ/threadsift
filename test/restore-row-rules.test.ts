@@ -156,6 +156,15 @@ const CHECK = /\bcheck\s*\(/giu;
 const CHECK_NAME = /constraint\s+["`]?(\w+)["`]?\s+check/giu;
 const CHECK_FAILED = /^CHECK constraint failed: (\w+)/u;
 
+const NamedSchema = z.object({ name: z.string() });
+
+const NUMBERED_TABLES =
+  "select name from sqlite_master where type = 'table' and sql like '%autoincrement%'";
+
+function verdictOf(table: TableName, row: Row) {
+  return lineVerdict(knownTable(table), { ...TABLE_ROWS[table], ...row });
+}
+
 describe("Restore accepts a row exactly when the CHECKs of its table do", () => {
   const cleanup = new DisposableStack();
   let database: DatabaseSync;
@@ -225,6 +234,35 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
       [],
       "each CHECK needs a row here that it refuses",
     );
+  });
+
+  it("refuses an id in any table that leaves no next id", () => {
+    const numbered = z.array(NamedSchema).parse(database.prepare(NUMBERED_TABLES).all());
+    const names = new Set(numbered.map(({ name }) => name));
+    const verdicts = TABLES.filter((table) => names.has(table)).map((table) => [
+      table,
+      verdictOf(table, { id: 1 }),
+      verdictOf(table, { id: Number.MAX_SAFE_INTEGER }),
+    ]);
+
+    assert.notEqual(verdicts.length, 0);
+
+    assert.deepEqual(
+      verdicts.filter(([, small, largest]) => small !== "valid" || largest === "valid"),
+      [],
+    );
+  });
+
+  it("refuses a file name whose job id leaves no next id", () => {
+    const picture = { outcome: "stored", reason: null, content_type: "image/png", size: 1 };
+
+    const verdictsOf = (job: number) => [
+      verdictOf("items", { post_text_key: `items/1/post-${String(job)}-0.md` }),
+      verdictOf("media", { ...picture, file_key: `items/1/img-${String(job)}-0-0.png` }),
+    ];
+
+    assert.deepEqual(verdictsOf(1), ["valid", "valid"]);
+    assert.ok(!verdictsOf(Number.MAX_SAFE_INTEGER).includes("valid"));
   });
 });
 

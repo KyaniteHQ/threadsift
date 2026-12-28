@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-import { codePointCount } from "../../../core/contract/code-points.ts";
 import { DigestFailureSchema } from "../../../core/contract/digest-failure.ts";
 import { ArticleWordsSchema, ReadingProgressSchema } from "../../../core/contract/item-wire.ts";
 import {
@@ -10,7 +9,7 @@ import {
   PENDING_PAGE_FIELD,
 } from "../../../core/contract/open-work.ts";
 import { ResurfacedOnSchema } from "../../../core/contract/shelf-contract.ts";
-import { StatusIdSchema, XHandle, X_NAME_MAX } from "../../../core/contract/x-wire.ts";
+import { StatusIdSchema, XHandle, XNameSchema } from "../../../core/contract/x-wire.ts";
 import { isStoredPage, takesPage } from "../../item/core/captured-page.ts";
 
 export const ITEM_CELLS = {
@@ -25,7 +24,7 @@ export const ITEM_CELLS = {
 
 export const X_AUTHOR_CELLS = {
   handle: XHandle,
-  display_name: z.string().refine((text) => codePointCount(text) <= X_NAME_MAX),
+  display_name: XNameSchema,
 } as const satisfies Readonly<Record<string, z.ZodType>>;
 
 export const DIGEST_X_POST_CELLS = {

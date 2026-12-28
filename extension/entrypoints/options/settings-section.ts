@@ -1,10 +1,11 @@
 import { instanceOrigin } from "../../lib/instance-origin.ts";
+import { deferWhileWorking, newestRequest } from "../../lib/newest-request.ts";
 import { element, helpButton, say } from "../../lib/page-look.ts";
 import { loadSettings, saveSettings, tokenRefusal } from "../../lib/settings.ts";
 import type { Failure, Refusal, SettingsState } from "../../lib/settings.ts";
 import type { AddressCheck, ConfigView } from "../../lib/state.ts";
 import { TEXT } from "../../lib/text.ts";
-import { refreshReddit, withdrawReddit } from "./reddit-section.ts";
+import { refreshReddit, refreshRedditUnlessPressing, withdrawReddit } from "./reddit-section.ts";
 
 const REFUSAL_TEXT: Readonly<Record<Refusal, string>> = {
   address: TEXT.addressInvalid,
@@ -49,8 +50,11 @@ const fields: Readonly<Record<"address" | "token", SettingsField>> = {
 const saveButton = element("button", { type: "submit", class: "btn btn-acc" }, TEXT.saveSettings);
 
 let settings: SettingsState = { kind: "loading" };
+const beginSettings = newestRequest();
+const settingsDeferral = deferWhileWorking();
 let revision = 0;
 let submittedRevision = 0;
+let storedRevision = 0;
 
 function changedSinceSubmit(): boolean {
   return revision !== submittedRevision;
@@ -81,7 +85,13 @@ function showTokenKept({ hasToken }: Readonly<ConfigView>): void {
 function showStored(stored: Readonly<ConfigView>): void {
   address.value = stored.origin ?? "";
   token.value = "";
+  storedRevision = revision;
   showTokenKept(stored);
+}
+
+function showStoredUnlessTyped(stored: Readonly<ConfigView>): void {
+  if (revision === storedRevision) showStored(stored);
+  else showTokenKept(stored);
 }
 
 const READS_REDDIT: ReadonlySet<AddressCheck> = new Set(["works", "scope-refused"]);
@@ -94,6 +104,8 @@ function checkText({ check, accessKept }: Readonly<Saved>): string {
 
 function showSaved(state: Readonly<Saved>): void {
   const settled = state.check === "works" && !changedSinceSubmit();
+
+  storedRevision = submittedRevision;
 
   if (settled) showStored(state.stored);
   else showTokenKept(state.stored);
@@ -156,7 +168,7 @@ function renderSettings(state: Readonly<SettingsState>): void {
       say(result, TEXT.settingsUnreadable, "warn");
       break;
     case "idle":
-      showStored(state.stored);
+      showStoredUnlessTyped(state.stored);
       say(result, "", "plain");
       break;
     case "saving":
@@ -210,6 +222,8 @@ async function saveAndCheck(stored: Readonly<ConfigView>): Promise<void> {
   moveSettings(next);
   followReddit(next);
   restoreFocus(focused);
+
+  if (settingsDeferral.take()) void loadSettingsForm();
 }
 
 function submitSettings(): void {
@@ -218,6 +232,7 @@ function submitSettings(): void {
   if (isBusy(current)) return;
 
   submittedRevision = revision;
+  beginSettings();
   moveSettings({ kind: "saving", stored: current.stored });
 
   void saveAndCheck(current.stored);
@@ -250,6 +265,46 @@ renderSettings(settings);
 
 export const settingsForm = form;
 
+function showsOrDrafts({ origin }: Readonly<ConfigView>): boolean {
+  return revision !== storedRevision || instanceOrigin(address.value) === origin;
+}
+
+function showLoaded(loaded: SettingsState): void {
+  const current = settings;
+
+  if (current.kind !== "loading" && current.kind !== "unreadable") {
+    const { origin, hasToken } = current.stored;
+
+    if (
+      loaded.kind !== "idle" ||
+      (loaded.stored.origin === origin &&
+        loaded.stored.hasToken === hasToken &&
+        showsOrDrafts(loaded.stored))
+    ) {
+      return;
+    }
+
+    refreshRedditUnlessPressing();
+  }
+
+  moveSettings(loaded);
+}
+
 export async function loadSettingsForm(): Promise<void> {
-  moveSettings(await loadSettings());
+  if (settings.kind === "saving") {
+    settingsDeferral.defer();
+
+    return;
+  }
+
+  const isNewest = beginSettings();
+  const loaded = await loadSettings();
+
+  if (isNewest()) showLoaded(loaded);
+}
+
+export function followConnection(): void {
+  if (settings.kind !== "saving") refreshRedditUnlessPressing();
+
+  void loadSettingsForm();
 }
