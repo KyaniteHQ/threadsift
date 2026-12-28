@@ -13,7 +13,7 @@ import type {
 } from "../../../core/jobs/job-outcome.ts";
 import { isLastAttempt, retryAfterDue } from "../../../core/jobs/job-retry.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { insertGuard } from "../../../core/kernel/guards.ts";
+import { evenIfOvertaken, insertGuard } from "../../../core/kernel/guards.ts";
 import type { JobRow } from "../../../core/schema/schema.ts";
 
 interface Guarded {
@@ -48,10 +48,12 @@ function currency(
       ...(taskId === null
         ? []
         : [
-            failedAiTask(db, taskId, {
-              reason: cause === "error" ? "unreachable" : cause,
-              status: null,
-            }),
+            evenIfOvertaken(
+              failedAiTask(db, taskId, {
+                reason: cause === "error" ? "unreachable" : cause,
+                status: null,
+              }),
+            ),
           ]),
       ...alsoOnDiscard,
     ],

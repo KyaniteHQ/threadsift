@@ -10,6 +10,7 @@ import { ModelDigestSchema } from "../../../core/contract/digest-schema.ts";
 import { VERIFY_WAIT_MS } from "../../../core/contract/grok-bot-contract.ts";
 import { pause } from "../../../core/contract/pause.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { aiTasks } from "../../../core/schema/schema.ts";
 import { stateOf } from "./ai-task-progress.ts";
@@ -104,7 +105,9 @@ function answeredDigest(task: Readonly<Pick<AiTaskRow, "id" | "result">>): BotVe
 }
 
 async function timedOut(db: Database, taskId: number): Promise<boolean> {
-  const [failed] = await failedAiTask(db, taskId, { reason: "timeout", status: null }).returning();
+  const [failed] = await evenIfOvertaken(
+    failedAiTask(db, taskId, { reason: "timeout", status: null }).returning(),
+  );
 
   return failed !== undefined;
 }
