@@ -173,20 +173,28 @@ function listIn(name: string, value: string): Array<string> {
   return [family, ...rest].map((each) => plain(each));
 }
 
-const steadyFamilies = (sheets: ReadonlyArray<Source>) =>
-  new Set(
-    sheets.flatMap(({ text }) =>
-      declarationRulesOf(text.replaceAll(/\/\*[\s\S]*?\*\//gu, "")).flatMap((rule) =>
-        rule.selectors.includes("@font-face") &&
-        overrideOf(rule, "ascent-override") !== undefined &&
-        overrideOf(rule, "descent-override") !== undefined
-          ? rule.declarations.flatMap(([name, value]) =>
-              name === "font-family" ? [plain(value)] : [],
-            )
-          : [],
-      ),
+const isLoaded = ({ declarations }: DeclarationRule) =>
+  declarations.some(([name, value]) => name === "src" && value.includes("url("));
+
+const keepsPlace = (face: DeclarationRule) =>
+  !isLoaded(face) ||
+  (overrideOf(face, "ascent-override") !== undefined &&
+    overrideOf(face, "descent-override") !== undefined);
+
+function steadyFamilies(sheets: ReadonlyArray<Source>): ReadonlySet<string> {
+  const faces = sheets.flatMap(({ text }) =>
+    declarationRulesOf(text.replaceAll(/\/\*[\s\S]*?\*\//gu, "")).flatMap((rule) =>
+      rule.selectors.includes("@font-face")
+        ? rule.declarations.flatMap(([name, value]) =>
+            name === "font-family" ? [{ family: plain(value), isSteady: keepsPlace(rule) }] : [],
+          )
+        : [],
     ),
   );
+  const late = new Set(faces.flatMap(({ family, isSteady }) => (isSteady ? [] : [family])));
+
+  return new Set(faces.flatMap(({ family }) => (late.has(family) ? [] : [family])));
+}
 
 export function ownFamilyProblems(
   sheets: ReadonlyArray<Source>,
