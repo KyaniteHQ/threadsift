@@ -17,7 +17,9 @@ const NODE_GLOBALS = ["process", "Buffer", "global", "__dirname", "__filename", 
   }),
 );
 
-const CANNOT_THROW = { "src/core/kernel/failure-log.ts": ["bestEffort", "readOrAssume"] };
+const CANNOT_THROW = {
+  "src/core/kernel/failure-log.ts": ["bestEffort", "logFailure", "readOrAssume", "reportFailure"],
+};
 const SERVER_MODULES = ["^(drizzle-orm|hono)(/|$)", "^@hono/", "^node:", "^cloudflare:"];
 const HONO_PATTERN = {
   regex: "^(hono(/|$)|@hono/)",
@@ -120,6 +122,12 @@ const REACT_TRANSITIONS =
   "React decides when a state change reaches the page, so a view transition started by hand can show the old screen. Use ViewTransition from react.";
 
 const STORAGE_DOORS = ["web/src/base/storage-change.ts", "web/src/data/entered-library.ts"];
+
+const SKIPS = ["skip", "skipIf", "runIf", "todo", "fixme"].map((property) => ({
+  property,
+  message:
+    "A skipped test proves nothing and the run still passes. Assert what the test needs from the machine, so that it fails where it cannot run.",
+}));
 
 const SILENT_SELECT = {
   property: "selectOption",
@@ -297,6 +305,7 @@ export default defineConfig({
         "threadsift/abort-checked": "error",
         "threadsift/bound-encryption": "error",
         "threadsift/bounded-waits": "error",
+        "threadsift/caught-error-read": "error",
         "threadsift/loop-over-pages": "error",
         "threadsift/safe-listeners": "error",
         "threadsift/whole-stream": "error",
@@ -308,7 +317,6 @@ export default defineConfig({
         "threadsift/answer-headers": "error",
         "threadsift/scan-in-loop": "error",
         "threadsift/cache-headers": "error",
-        "threadsift/caught-error-read": "error",
         "threadsift/stoppable-waits": "error",
         "threadsift/kept-promise": "error",
         "threadsift/outside-text": "error",
@@ -330,6 +338,16 @@ export default defineConfig({
         "threadsift/test-clock": "error",
         "threadsift/test-proof": "error",
         "threadsift/test-wait": "error",
+        "eslint/no-restricted-properties": [
+          "error",
+          ...SKIPS,
+          {
+            object: "process",
+            property: "platform",
+            message:
+              "A test that runs another way on another system proves less there. Assert what it needs from the machine, so that it fails where it cannot run.",
+          },
+        ],
       },
     },
     {
@@ -339,6 +357,10 @@ export default defineConfig({
         "threadsift/playwright-measure": "error",
         "threadsift/playwright-step-order": "error",
       },
+    },
+    {
+      files: ["tools/**"],
+      rules: { "threadsift/playwright-locator": ["error", { listsOnly: true }] },
     },
     {
       files: ["test/**", "test-worker/**", "smoke/**", "tools/**"],
@@ -385,14 +407,19 @@ export default defineConfig({
         "threadsift/rounded-sql-cast": "error",
         "threadsift/service-limit": ["error", { services: [...SOURCES], platforms: PLATFORMS }],
         "threadsift/state-owner": "error",
+        "threadsift/stop-is-final": "error",
       },
+    },
+    {
+      files: ["src/**", "tools/**", "smoke/**"],
+      rules: { "threadsift/finish-reason": "error" },
     },
     {
       files: ["src/**", "tools/**"],
       rules: {
         "threadsift/no-await-before-rethrow": [
           "error",
-          { cannotThrow: CANNOT_THROW, finalizers: true },
+          { cannotThrow: CANNOT_THROW, finalizers: true, helpers: true },
         ],
       },
     },

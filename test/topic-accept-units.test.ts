@@ -47,6 +47,7 @@ describe("Accept of a Topic row hands back a failed first unit", () => {
         "create trigger test_on_pin before insert on pins begin select raise(abort, 'the unit fails'); end;",
       );
 
+      instance.expectFault();
       assert.deepEqual(await answerOf(instance, proposal), [500, { error: "Internal error" }]);
 
       assert.equal(

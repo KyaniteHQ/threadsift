@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { describe, it, vi } from "vitest";
+import { describe, it, vi, onTestFinished } from "vitest";
 
 import { SETTINGS } from "../web/src/base/access-text.ts";
 import { lossText } from "../web/src/frame/sign-out-ask.ts";
@@ -46,6 +46,7 @@ describe("Sign out of every browser", () => {
         signOut: { running: false, start: () => ({ finish, fail: () => {} }) },
       }),
     );
+    onTestFinished(close);
 
     press("trigger");
     await until(() => shown(`${SETTINGS.signOutAsk} ${lossText(1)}`));
@@ -57,6 +58,5 @@ describe("Sign out of every browser", () => {
     press("confirm");
     await until(() => finish.mock.calls.length === 1);
     assert.equal(logout.mock.calls.length, 1);
-    await close();
   });
 });

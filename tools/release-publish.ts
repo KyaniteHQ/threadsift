@@ -1,10 +1,11 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { call, git, remoteBranch } from "./release-git.ts";
 import { ReleaseError, format, tagOf } from "./release-versions.ts";
 import type { Version } from "./release-versions.ts";
+import { withFolder } from "./remove-folder.ts";
 
 interface Edit {
   readonly path: string;
@@ -21,7 +22,7 @@ export interface ReleasePlan {
 
 function commitRelease(plan: ReleasePlan, base: string, title: string): string {
   const folder = mkdtempSync(join(tmpdir(), "threadsift-release-"));
-  try {
+  return withFolder(folder, () => {
     const env = { GIT_INDEX_FILE: join(folder, "index") };
     call("git", ["read-tree", base], { env });
     for (const edit of plan.edits) {
@@ -36,9 +37,7 @@ function commitRelease(plan: ReleasePlan, base: string, title: string): string {
     return call("git", ["commit-tree", tree, "-p", base, "-m", title], {
       env: { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
     });
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
+  });
 }
 
 function pullRequestBody(plan: ReleasePlan): string {

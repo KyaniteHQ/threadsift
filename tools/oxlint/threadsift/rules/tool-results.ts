@@ -1,6 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
+import { buildsOnlyWhenMissing } from "../shared/tool-builds.ts";
 import {
   bindingOf,
   bodyOf,
@@ -249,6 +250,8 @@ export const toolResultsRule = defineRule({
         "The tool prints this failure and still exits with 0, so its caller takes it for a success. Set process.exitCode = 1, or throw.",
       hidden:
         'A remote that does not answer looks like an answer here, because the error of the call is dropped. Read the error and go on only for the one that means "not there"; throw every other one.',
+      stale:
+        "This builds only when an earlier result is missing, so a later run uses what an earlier one left after the sources changed. Build every time and let the build tool keep its own cache.",
       coloured:
         "This output is searched with a pattern, and FORCE_COLOR puts colour codes between its words. Pass it through stripVTControlCharacters (node:util) first.",
     },
@@ -339,6 +342,10 @@ export const toolResultsRule = defineRule({
       CallExpression(call) {
         const { ast } = context.sourceCode;
         const [run] = call.arguments;
+
+        if (buildsOnlyWhenMissing(context, call)) {
+          context.report({ node: call, messageId: "stale" });
+        }
         const handler =
           calledMethod(call) === "catch" && run !== undefined ? bodyOf(context, run) : null;
 
