@@ -1,6 +1,7 @@
 import { sequence } from "../sample-instance/sequence.ts";
 import {
   asked,
+  callOf,
   findingAt,
   inject,
   load,
@@ -41,6 +42,7 @@ interface Seen {
   readonly notAsked: Array<string>;
   blankForLook: number;
   headed: number;
+  opened: number;
 }
 
 interface Loading {
@@ -87,11 +89,12 @@ async function searched(stage: Stage, end: number): Promise<void> {
 async function drawnFaults(loading: Loading): Promise<void> {
   const { seen, stage } = loading;
   const { page, size } = stage.visit;
-  const heading = await page.evaluate(() => window.actCheck.untitled());
+  const headings = await page.evaluate(() => window.actCheck.headings());
 
-  seen.headed += await page.evaluate(() => window.actCheck.pageHeadings());
+  seen.headed += headings.pages;
+  seen.opened += headings.opened;
 
-  if (heading !== null) {
+  for (const heading of headings.untitled) {
     add(loading, "untitled", `the window title does not name the page headed "${heading}"`);
   }
 
@@ -155,6 +158,7 @@ async function refusalFaults(
 
   const before = await states();
   const said = await page.evaluate(() => window.actCheck.shownLines());
+  const background = new Set(asked(stage.writes).map((write) => callOf(write)));
 
   await page.evaluate(() => window.actCheck.spokeNatively());
   stage.writes.length = 0;
@@ -173,16 +177,14 @@ async function refusalFaults(
   await rest(stage);
   loading.seen.sends += 1;
 
-  const [write] = asked(stage.writes);
+  const write = asked(stage.writes).find((each) => !background.has(callOf(each)));
 
   if (write !== undefined) {
-    if (!isBlank) {
-      add(
-        loading,
-        "required-said",
-        `sending with ${empty} ${what} sends ${write.method} ${write.path}`,
-      );
-    }
+    add(
+      loading,
+      isBlank ? "blank-required" : "required-said",
+      `sending with ${empty} ${what} sends ${callOf(write)}`,
+    );
 
     return;
   }
@@ -210,9 +212,12 @@ async function refusalFaults(
   }
 
   for (const [index, field] of after.entries()) {
-    const earlier = before[index]?.texts ?? [];
+    const earlier = before[index] ?? field;
+    const isLost =
+      earlier.texts.some((text) => !field.texts.join(" ").includes(text)) ||
+      earlier.help.some((text) => !field.help.join(" ").includes(text));
 
-    if (field.invalid && earlier.some((text) => !field.texts.includes(text))) {
+    if (field.invalid && isLost) {
       add(loading, "help-kept", `the refusal of ${what} takes the help of "${field.name}" away`);
     }
   }
@@ -227,7 +232,7 @@ async function formFaults(loading: Loading, forms: ReadonlyArray<Form>): Promise
   await sequence(own, (form) =>
     sequence([...form.required.keys()], async (nth) => {
       await refusalFaults(loading, form, nth, false);
-      await refusalFaults(loading, form, nth, true);
+      if (form.spaced[nth] !== true) await refusalFaults(loading, form, nth, true);
     }),
   );
 }
@@ -361,6 +366,7 @@ export async function loadFaults(
     notAsked: [],
     blankForLook: 0,
     headed: 0,
+    opened: 0,
   };
   const found = await Promise.all(
     crew.screens.map((screen) =>
@@ -383,6 +389,7 @@ export async function loadFaults(
     subjects("typing-reads", seen.fields, "text field"),
     subjects("held-read", seen.held, "read to hold"),
     subjects("untitled", seen.headed, "page heading"),
+    subjects("untitled", seen.opened, "heading of something opened"),
     subjects("held-read-exception", seen.blankForLook, "page that still waits for the Look"),
   ];
 

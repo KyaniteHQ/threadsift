@@ -1,7 +1,16 @@
 import { sequence } from "../sample-instance/sequence.ts";
-import { asked, isHeldForRestore, findingAt, onScreen, open, rest, subjects } from "./act-stage.ts";
+import {
+  asked,
+  callOf,
+  isHeldForRestore,
+  findingAt,
+  onScreen,
+  open,
+  rest,
+  subjects,
+} from "./act-stage.ts";
 import type { Crew, Stage, Write } from "./act-stage.ts";
-import type { Pressable } from "./page/act.ts";
+import type { Entry, Pressable } from "./page/act.ts";
 import type { WalkScreen } from "./walk-screens.ts";
 import type { Finding } from "./walk-visit.ts";
 
@@ -11,6 +20,14 @@ const DEEPEST = 4;
 const ANNOUNCED_MS = 700;
 const HURRIES = [5000, 5000, 5000, 5000, 5000];
 const KEPT_AND_SENT_AGAIN = "PATCH /api/settings/look";
+
+export interface Kept {
+  readonly entries: ReadonlyArray<Entry>;
+  readonly passages: ReadonlyArray<string>;
+}
+
+export const TYPED_BY_OWNER = "https://typed.example/private-typed-line";
+export const PASSAGE = 24;
 
 export interface SignOut {
   readonly screen: WalkScreen;
@@ -72,14 +89,17 @@ async function press(pressing: Pressing, key: string, times: 1 | 2): Promise<boo
   return isThere;
 }
 
-async function fill(pressing: Pressing, key: string): Promise<number> {
+async function fill(pressing: Pressing, key: string, edits = false): Promise<number> {
   const { stage } = pressing;
   const typed = await stage.visit.page.evaluate(
-    (wanted) => window.actCheck.fillBeside(wanted),
-    key,
+    ([wanted, isEdit]) => window.actCheck.fillBeside(wanted, isEdit),
+    [key, edits] as const,
   );
 
   if (typed > 0) await rest(stage);
+  await stage.visit.page.evaluate(() => {
+    window.actCheck.noteTyped();
+  });
 
   return typed;
 }
@@ -136,6 +156,22 @@ async function newlySaid(
   return [...(await fresh()), ...(await heard())];
 }
 
+async function fillToPress(
+  pressing: Pressing,
+  chain: ReadonlyArray<Step>,
+  key: string,
+): Promise<number | null> {
+  const typed = await fill(pressing, key, true);
+
+  if (await pressing.stage.visit.page.evaluate((wanted) => window.actCheck.isThere(wanted), key)) {
+    return typed;
+  }
+
+  pressing.isDirty = true;
+
+  return (await bringTo(pressing, chain)) ? fill(pressing, key) : null;
+}
+
 async function pressAs(
   pressing: Pressing,
   chain: ReadonlyArray<Step>,
@@ -147,7 +183,10 @@ async function pressAs(
 
   if (control === undefined || !(await bringTo(pressing, chain))) return null;
 
-  const typed = await fill(pressing, control.key);
+  const typed = await fillToPress(pressing, chain, control.key);
+
+  if (typed === null) return null;
+
   const before = await lines(pressing);
   const known = new Set(await stage.visit.page.evaluate(() => window.actCheck.shapes()));
   const { pathname } = new URL(stage.visit.page.url());
@@ -199,8 +238,6 @@ const titleOf = (chain: ReadonlyArray<Pressable>) => chain.map(({ kind }) => kin
 const add = ({ found, screen }: Pressing, rule: string, what: string) => {
   found.push(findingAt(screen, rule, what));
 };
-
-const callOf = ({ method, path }: Write) => `${method} ${path.replaceAll(/\d+/gu, "0")}`;
 
 const exactly = ({ body, method, path }: Write) => `${method} ${path} ${body}`;
 
@@ -341,10 +378,39 @@ async function tryOut(
   );
 }
 
+async function typeEverywhere(
+  stage: Stage,
+  passages: Set<string>,
+  held: Map<string, Entry>,
+): Promise<void> {
+  const { page } = stage.visit;
+  const shown = await page.evaluate((letters) => window.actCheck.passages(letters), PASSAGE);
+  const fields = await page.evaluate(() => window.actCheck.typedFields());
+
+  for (const passage of shown) passages.add(passage);
+
+  await sequence([...fields.keys()], async (nth) => {
+    await page.evaluate((field) => {
+      window.actCheck.focusField(field);
+    }, nth);
+    await page.keyboard.insertText(TYPED_BY_OWNER);
+    await page.keyboard.press("Enter");
+    await rest(stage);
+  });
+
+  for (const entry of await page.evaluate(() => window.actCheck.entries())) {
+    held.set(`${String(entry[0])} ${entry[1]}`, entry);
+  }
+}
+
 export async function pressFaults(
   crew: Crew,
   screens: ReadonlyArray<WalkScreen>,
-): Promise<{ findings: ReadonlyArray<Finding>; signOuts: ReadonlyArray<SignOut> }> {
+): Promise<{
+  findings: ReadonlyArray<Finding>;
+  signOuts: ReadonlyArray<SignOut>;
+  kept: Kept;
+}> {
   const claimed = new Set<string>();
   const signOuts: Array<SignOut> = [];
   const tally: Tally = {
@@ -357,11 +423,14 @@ export async function pressFaults(
     keptForLater: 0,
   };
   const surveyed: Array<ReadonlyArray<Pressable>> = [];
+  const passages = new Set<string>();
+  const held = new Map<string, Entry>();
   const missed = await Promise.all(
     screens.map((screen, index) =>
       onScreen(crew, screen, async (stage) => {
         await open(stage);
         surveyed[index] = await stage.visit.page.evaluate(() => window.actCheck.pressables());
+        await typeEverywhere(stage, passages, held);
 
         return [];
       }),
@@ -404,5 +473,9 @@ export async function pressFaults(
 
   process.stdout.write(`Pressed: ${JSON.stringify(tally)}.\n`);
 
-  return { findings: [...missed.flat(), ...found.flat(), ...empty.flat()], signOuts };
+  return {
+    findings: [...missed.flat(), ...found.flat(), ...empty.flat()],
+    signOuts,
+    kept: { entries: [...held.values()], passages: [...passages] },
+  };
 }

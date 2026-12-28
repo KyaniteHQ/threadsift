@@ -64,9 +64,9 @@ async function screensOf(
 
 async function pressedFaults(crew: Crew, half: number): Promise<ReadonlyArray<Finding>> {
   const own = crew.screens.filter((_screen, index) => index % PRESS_PARTS === half);
-  const { findings, signOuts } = await pressFaults(crew, own);
+  const { findings, kept, signOuts } = await pressFaults(crew, own);
 
-  return [...findings, ...(await signedOutFaults(crew, signOuts))];
+  return [...findings, ...(await signedOutFaults(crew, signOuts, kept))];
 }
 
 async function drawnFaults(crew: Crew): Promise<ReadonlyArray<Finding>> {

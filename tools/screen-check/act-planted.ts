@@ -30,8 +30,10 @@ const PRESS_FAULTS: ReadonlyArray<Planted> = [
   ["typing-lost", "Kept after a refusal"],
   ["typing-lost", "Remounted after a refusal"],
   ["typing-lost", "Cleared on failure only"],
+  ["typing-lost", "Edits a stored value"],
   ["signed-out", '"Leave" in', "still keeps"],
   ["signed-out", '"Leave once"', "sends no sign-out"],
+  ["signed-out", '"Leave half"', "planted-search"],
   ["screen-missing", "/missing", "never shows"],
 ];
 const PRESS_SOUND: ReadonlyArray<Planted> = [
@@ -47,6 +49,8 @@ const DRAWN_FAULTS: ReadonlyArray<Planted> = [
   ["required-said", "Behind an input submit"],
   ["required-said", "Sent while empty", "sends POST"],
   ["help-kept", "Loses its help"],
+  ["help-kept", "Hidden help"],
+  ["blank-required", "Sent while blank", "sends POST"],
   ["empty-group", '"Group"'],
   ["focus-scrolls", '"Jumps on focus"'],
   ["glued-name", '"Unread0"'],
@@ -60,6 +64,11 @@ const DRAWN_FAULTS: ReadonlyArray<Planted> = [
   ["same-name", '"drop"'],
   ["typing-reads", "Reads for each letter"],
   ["untitled", "A heading the window title leaves out"],
+  ["untitled", "An opened thing the title leaves out"],
+];
+const DRAWN_SOUND: ReadonlyArray<Planted> = [
+  ["blank-required", "Own password"],
+  ["help-kept", "Help that grows"],
 ];
 const CACHED = "/api/planted/cached";
 const FIRSTS = new Map([["/api/planted/once", 2]]);
@@ -111,8 +120,11 @@ const PAGES = new Map([
       field("Kept after a refusal", "forget", "always", "Send and forget"),
       field("Remounted after a refusal", "remount", "always", "Send and remount"),
       field("Cleared on failure only", "clear-restore", "both", "Send and clear"),
+      `<form><input aria-label="Edits a stored value" value="stored">${sending("Send the edit", "stored", "always")}</form>`,
+      '<input aria-label="Remember this search" class="remembered">',
       button("Leave", "leave"),
       button("Leave clean", "clean"),
+      button("Leave half", "half"),
     ].join(""),
   ],
   [
@@ -131,6 +143,11 @@ const PAGES = new Map([
       '<form novalidate data-mark="first"><input required aria-label="First of two" aria-describedby="first-help"><p id="first-help">Help of the first</p><input required aria-label="Second of two"><button>Send</button></form>',
       required("Behind an input submit", "", '<input type="submit" value="Send">'),
       required("Sent while empty", 'data-mark="send"'),
+      required("Sent while blank", 'data-mark="blank"'),
+      '<form novalidate data-mark="blank"><input required aria-label="Own password" type="password" autocomplete="new-password"><button>Send</button></form>',
+      '<form novalidate data-mark="grows"><input required aria-label="Help that grows" aria-describedby="grows grows-said"><span class="vh" id="grows">Name the repository.</span><p id="grows-said"></p><button>Send</button></form>',
+      '<form novalidate data-mark="hidden"><input required aria-label="Hidden help" aria-describedby="tip"><span class="vh" id="tip">Help that only a reader hears</span><p id="said"></p><button>Send</button></form>',
+      "<section><header><h2>An opened thing the title leaves out</h2></header></section>",
       '<input aria-label="Reads for each letter" class="eager">',
       '<button type="button" aria-haspopup="menu" popovertarget="menu">Menu</button>',
       '<div popover id="menu" role="menu"><button type="button">Inside</button></div>',
@@ -174,6 +191,7 @@ const SCRIPT = `
       const { status } = await post(to);
       const input = form?.querySelector("input");
       if (to === "forget") input.value = "";
+      if (to === "stored") input.value = "stored";
       if (to === "remount") input.outerHTML = input.outerHTML;
       if (to === "clear-restore" && status === 500) input.value = "";
       if (says === "always") say("Could not save");
@@ -194,7 +212,8 @@ const SCRIPT = `
       if (button.dataset.tells === "yes") say("It was not accepted");
     },
     leave,
-    clean: () => { sessionStorage.removeItem("planted"); leave(); },
+    clean: () => { sessionStorage.clear(); localStorage.clear(); leave(); },
+    half: () => { sessionStorage.removeItem("planted"); leave(); },
     once: () => { if (isFirstVisit) leave(); },
   };
   app.addEventListener("click", (event) => {
@@ -213,6 +232,23 @@ const SCRIPT = `
     }
     if (form.dataset.mark === "first") first.setAttribute("aria-invalid", "true");
     if (form.dataset.mark === "send") post("empty");
+    if (form.dataset.mark === "blank") {
+      if (first.value === "") {
+        first.setAttribute("aria-invalid", "true");
+        first.setAttribute("aria-errormessage", "blank-error");
+        form.insertAdjacentHTML("beforeend", '<p id="blank-error">Fill this in</p>');
+      } else post("blank");
+    }
+    if (form.dataset.mark === "grows") {
+      first.setAttribute("aria-invalid", "true");
+      form.querySelector("#grows").textContent = "Name the repository. And its branch.";
+      form.querySelector("#grows-said").textContent = "Fill this in";
+    }
+    if (form.dataset.mark === "hidden") {
+      first.setAttribute("aria-invalid", "true");
+      first.setAttribute("aria-describedby", "said");
+      form.querySelector("#said").textContent = "Fill this in";
+    }
   });
   const wire = () => {
     app.querySelector(".eager")?.addEventListener("input", (event) => {
@@ -229,6 +265,10 @@ const SCRIPT = `
     app.append(document.querySelector("template").content.cloneNode(true));
     sessionStorage.setItem("planted", "${KEPT}");
     wire();
+    app.querySelector(".remembered")?.addEventListener("input", (event) => {
+      sessionStorage.setItem("planted-search", event.target.value);
+    });
+    if (location.pathname === "/drawn") post("background");
     if (location.pathname === "/press-c") {
       fetch("/api/planted/once").then((answer) => answer.json()).then(({ first }) => { isFirstVisit = first; });
     }
@@ -251,9 +291,10 @@ const pageOf = (path: string) => `<!doctype html>
 <style>
   .app { font: 16px/24px sans-serif; min-height: 100vh; }
   .wide { width: 1400px; }
-  .scrolls { height: 120px; overflow: auto; }
+  .scrolls { height: 120px; overflow: auto; margin-top: 300px; }
   .scrolls > * { display: block; }
   .low { margin-top: 1500px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   [popover] { position: fixed; inset: 10px auto auto 1200px; margin: 0; }
   #narrow { inset: 10px auto auto 10px; }
   @media (min-width: 600px) { .narrow { display: none; } }
@@ -334,7 +375,8 @@ export function pressSurprises(crew: Crew): Promise<ReadonlyArray<string>> {
 
   return onPlanted(crew, paths, async (planted) => {
     const pressed = await pressFaults(planted, planted.screens.slice(0, -1));
-    const found = [...pressed.findings, ...(await signedOutFaults(planted, pressed.signOuts))];
+    const signedOut = await signedOutFaults(planted, pressed.signOuts, pressed.kept);
+    const found = [...pressed.findings, ...signedOut];
     const sees = isNamed(found);
 
     return [
@@ -359,8 +401,16 @@ export function drawnSurprises(crew: Crew): Promise<ReadonlyArray<string>> {
       DRAWN_FAULTS.filter((each) => !sees(each)),
     );
 
+    const wrong = [
+      ...unseen,
+      ...told(
+        "the walk reports sound behaviour",
+        DRAWN_SOUND.filter((each) => sees(each)),
+      ),
+    ];
+
     return loaded.notAsked.includes(CACHED)
-      ? unseen
-      : [...unseen, `planted: the walk counts the cached read ${CACHED} as held`];
+      ? wrong
+      : [...wrong, `planted: the walk counts the cached read ${CACHED} as held`];
   });
 }

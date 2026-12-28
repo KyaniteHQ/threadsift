@@ -90,6 +90,8 @@ export interface Crew {
 export const asked = (writes: ReadonlyArray<Write>) =>
   writes.filter(({ path }) => !SAVES_UNASKED.test(path));
 
+export const callOf = ({ method, path }: Write) => `${method} ${path.replaceAll(/\d+/gu, "0")}`;
+
 export const isHeldForRestore = (crew: Pick<Crew, "restoring">, { method, path }: Write) =>
   crew.restoring.some((route) => route.method === method && route.matches(path));
 

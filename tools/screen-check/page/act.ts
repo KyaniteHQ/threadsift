@@ -85,16 +85,22 @@ const kindOf = (element: Element) => `${shapeOf(element)} in "${headingOf(elemen
 const TOGGLES =
   "[aria-pressed], select, input[type='radio'], [role='radio'], [role='menuitemradio']";
 
-const describedTexts = (element: Element): Array<string> =>
+const describedNodes = (element: Element): Array<Element> =>
   [
     ...(element.getAttribute("aria-describedby") ?? "").split(" "),
     element.getAttribute("aria-errormessage") ?? "",
   ].flatMap((id) => {
     const node = id === "" ? null : document.querySelector(`[id="${id}"]`);
-    const text = node?.textContent.trim() ?? "";
 
-    return node !== null && text !== "" && isDrawn(node) ? [digitsAway(text)] : [];
+    return node !== null && node.textContent.trim() !== "" ? [node] : [];
   });
+
+const textOf = (node: Element) => digitsAway(node.textContent.trim());
+
+const describedTexts = (element: Element): Array<string> =>
+  describedNodes(element)
+    .filter((node) => isDrawn(node))
+    .map((node) => textOf(node));
 
 const enabled = () =>
   [...app().querySelectorAll<HTMLElement>(PRESSABLE)].filter(
@@ -167,6 +173,7 @@ const counted = { effects: 0 };
 let pressed: HTMLElement | null = null;
 let before: Before = { url: "", scrolled: 0, active: null, drawn: "" };
 let typed: ReadonlyArray<Typed> = [];
+let filled: ReadonlySet<string> = new Set();
 
 const PAINTED = [
   "color",
@@ -305,21 +312,28 @@ function namedFields(): Array<readonly [string, HTMLInputElement | HTMLTextAreaE
   });
 }
 
-export function fillBeside(key: string): number {
+export function fillBeside(key: string, edits: boolean): number {
   const within = find(key)?.closest("form, section, [role='dialog']");
   const fields = namedFields().filter(([, field]) => within?.contains(field) === true);
 
   for (const [nth, [, field]] of fields.entries()) {
     if (field.value === "") setValue(field, sampleFor(field, nth));
+    else if (edits) setValue(field, `${field.value}1`);
   }
 
-  typed = fields.map(([id, field]) => ({
-    id,
-    name: wordsOf(field) || field.name,
-    value: field.value,
-  }));
+  filled = new Set(fields.map(([id]) => id));
 
-  return typed.length;
+  return filled.size;
+}
+
+export function noteTyped(): void {
+  typed = namedFields().flatMap(([id, field]) =>
+    filled.has(id) ? [{ id, name: wordsOf(field) || field.name, value: field.value }] : [],
+  );
+}
+
+export function isThere(key: string): boolean {
+  return find(key) !== undefined;
 }
 
 export function lostTyping(): Array<string> {
@@ -391,6 +405,28 @@ export const stored = (markers: ReadonlyArray<string>): Array<string> =>
         : [];
     }),
   );
+
+export type Entry = readonly [isSession: boolean, key: string, value: string];
+
+export const entries = (): Array<Entry> =>
+  [localStorage, sessionStorage].flatMap((storage) =>
+    Object.keys(storage).map(
+      (key) => [storage === sessionStorage, key, storage.getItem(key) ?? ""] as const,
+    ),
+  );
+
+export function keep(held: ReadonlyArray<Entry>): void {
+  for (const [isSession, key, value] of held) {
+    const storage = isSession ? sessionStorage : localStorage;
+
+    if (storage.getItem(key) === null) storage.setItem(key, value);
+  }
+}
+
+export const passages = (letters: number): Array<string> =>
+  document.body.innerText
+    .split("\n")
+    .flatMap((line) => (line.length >= letters ? [line.slice(0, letters)] : []));
 
 export interface Looked {
   readonly seen: number;
@@ -677,21 +713,46 @@ export function emptyGroups(): Looked {
 
 export const hasMain = (): boolean => document.querySelector("main") !== null;
 
-export function untitled(): string | null {
-  const heading = app().querySelector("h1")?.textContent.trim() ?? "";
-  const lead = heading.slice(0, TITLE_LETTERS).toLowerCase();
+const openedHeadings = () =>
+  [...app().querySelectorAll("header :is(h1, h2)")].filter(
+    (heading) =>
+      isDrawn(heading) &&
+      heading.closest("header")?.parentElement?.closest("main, section, article") !== null,
+  );
 
-  return lead === "" || document.title.toLowerCase().includes(lead) ? null : heading;
+export interface Headings {
+  readonly pages: number;
+  readonly opened: number;
+  readonly untitled: ReadonlyArray<string>;
 }
 
-export const pageHeadings = (): number => app().querySelectorAll("h1").length;
+export function headings(): Headings {
+  const page = app().querySelector("h1");
+  const opened = openedHeadings();
+  const title = document.title.toLowerCase();
+  const untitled = [...(page === null ? [] : [page]), ...opened].flatMap((heading) => {
+    const text = heading.textContent.trim();
+    const lead = text.slice(0, TITLE_LETTERS).toLowerCase();
+
+    return lead === "" || title.includes(lead) ? [] : [text];
+  });
+
+  return {
+    pages: page === null ? 0 : 1,
+    opened: opened.length,
+    untitled: [...new Set(untitled)],
+  };
+}
 
 export interface Form {
   readonly at: number;
   readonly checksItself: boolean;
   readonly heading: string;
   readonly required: ReadonlyArray<string>;
+  readonly spaced: ReadonlyArray<boolean>;
 }
+
+const OWN_PASSWORDS = new Set(["current-password", "new-password"]);
 
 const formAt = (at: number) => app().querySelectorAll("form")[at];
 
@@ -708,6 +769,7 @@ export const forms = (): Array<Form> =>
             checksItself: !form.noValidate,
             heading: headingOf(form),
             required: required.map((field) => wordsOf(field) || field.name),
+            spaced: required.map((field) => OWN_PASSWORDS.has(field.autocomplete)),
           },
         ]
       : [];
@@ -717,6 +779,7 @@ export interface FieldState {
   readonly name: string;
   readonly invalid: boolean;
   readonly texts: ReadonlyArray<string>;
+  readonly help: ReadonlyArray<string>;
 }
 
 export const fieldStates = (at: number): Array<FieldState> => {
@@ -728,6 +791,7 @@ export const fieldStates = (at: number): Array<FieldState> => {
         name: wordsOf(field) || field.name,
         invalid: field.getAttribute("aria-invalid") === "true",
         texts: describedTexts(field),
+        help: describedNodes(field).map((node) => textOf(node)),
       }));
 };
 
@@ -879,6 +943,8 @@ const actCheck = {
   emptyGroups,
   fieldStates,
   fillBeside,
+  noteTyped,
+  isThere,
   focusField,
   focusScrolls,
   forms,
@@ -890,7 +956,10 @@ const actCheck = {
   longLines,
   lostTyping,
   names,
-  pageHeadings,
+  headings,
+  entries,
+  keep,
+  passages,
   press,
   pressables,
   rightToLeft,
@@ -902,7 +971,6 @@ const actCheck = {
   submitForm,
   fillForm,
   typedFields,
-  untitled,
 };
 
 export type ActCheck = typeof actCheck;
