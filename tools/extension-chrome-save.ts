@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { hostPattern } from "../extension/lib/instance-origin.ts";
 import { TEXT } from "../extension/lib/text.ts";
+import { withCleanup } from "../src/core/kernel/failure-log.ts";
 import { STEP_MS, launchWithExtension, startedWorker, within } from "./extension-chrome-check.ts";
 import { followOtherPages } from "./extension-chrome-settings.ts";
 import { ARTICLE_HOST, startSaveTarget } from "./extension-save-target.ts";
@@ -209,9 +210,9 @@ export async function saveInChromium(
   work: string,
   held: Readonly<Resources>,
 ): Promise<void> {
-  try {
-    await saveThroughPopups(folder, work, held);
-  } finally {
-    await held.releaseAll();
-  }
+  await withCleanup(
+    { event: "save-check-not-released", fields: {} },
+    () => saveThroughPopups(folder, work, held),
+    () => held.releaseAll(),
+  );
 }

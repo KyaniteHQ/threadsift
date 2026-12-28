@@ -2,6 +2,7 @@ import { createHmac, createSign, randomUUID } from "node:crypto";
 
 import { z } from "zod";
 
+import { parsedJson } from "./answer-json.ts";
 import { describeAnswer } from "./extension-store-error.ts";
 import type { ErrorAnswer } from "./extension-store-error.ts";
 import { ReleaseError } from "./release-versions.ts";
@@ -75,7 +76,9 @@ const ChromeSignInSchema = z.union([
 
 const CHROME_SIGN_IN_NAMES = `${ACCESS_NAMES.chromeToken} (the Google sign-in step sets it from GCP_WORKLOAD_IDENTITY_PROVIDER and CHROME_SERVICE_ACCOUNT_EMAIL), or both ${ACCESS_NAMES.chromeEmail} and ${ACCESS_NAMES.chromeKey}`;
 
-export function storeAccess(): StoreAccess {
+const SIGNED_IN_COMMANDS = ["submit", "status"] as const;
+
+export function storeAccess(command: (typeof SIGNED_IN_COMMANDS)[number]): StoreAccess {
   const stores = StoresEnvSchema.safeParse(process.env);
   const chrome = ChromeSignInSchema.safeParse(process.env);
   if (!stores.success || !chrome.success) {
@@ -84,7 +87,7 @@ export function storeAccess(): StoreAccess {
       ...(chrome.success ? [] : [CHROME_SIGN_IN_NAMES]),
     ];
     throw new ReleaseError(
-      `sign-in: the ${ENVIRONMENT} environment does not give ${missing.join("; ")}`,
+      `sign-in: the ${ENVIRONMENT} environment does not give ${missing.join("; ")}, which ${command} needs`,
     );
   }
   return {
@@ -160,7 +163,7 @@ export async function found<T>(
   schema: z.ZodType<T>,
 ): Promise<T | undefined> {
   const answer = await answered(call);
-  return answer.status === 404 ? undefined : schema.parse(JSON.parse(answer.text));
+  return answer.status === 404 ? undefined : parsedJson(call.store, answer.text, schema);
 }
 
 export async function sent(call: Readonly<StoreCall>): Promise<string> {
@@ -168,7 +171,7 @@ export async function sent(call: Readonly<StoreCall>): Promise<string> {
 }
 
 export async function present<T>(call: Readonly<StoreCall>, schema: z.ZodType<T>): Promise<T> {
-  return schema.parse(JSON.parse((await required(call)).text));
+  return parsedJson(call.store, (await required(call)).text, schema);
 }
 
 export async function chromeAuthorization(

@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { stripVTControlCharacters } from "node:util";
 
 const LIMIT_MIB = 64;
+const BUILD_MS = 5 * 60_000;
 const UNITS_PER_MIB = { B: 1024 ** 2, KiB: 1024, MiB: 1, GiB: 1 / 1024 };
 const TOTAL_UPLOAD = /Total Upload: (?<amount>\d+(?:\.\d+)?) (?<unit>B|KiB|MiB|GiB)/u;
 
@@ -14,6 +15,7 @@ function mebibytesOf(output: string): number | null {
 
 const run = spawnSync("pnpm", ["exec", "cf", "deploy", "--dry-run"], {
   encoding: "utf8",
+  timeout: BUILD_MS,
   env: {
     ...process.env,
     CLOUDFLARE_CF_FETCH_ENABLED: "false",

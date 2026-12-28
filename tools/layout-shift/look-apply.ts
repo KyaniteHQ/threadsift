@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import type { Settings } from "../../design/system/settings-table.ts";
 import { knownLook, sharedKeys } from "../../src/core/contract/look-contract.ts";
+import { withCleanup } from "../../src/core/kernel/failure-log.ts";
 import { choiceAfter, choiceEntry } from "../../web/src/look/look-storage.ts";
 import type { Tools } from "./presses.ts";
 
@@ -61,7 +62,7 @@ export async function measureStyleApply(
 
   const watch = await watchApply(page, attribute, value);
 
-  try {
+  const measured = async () => {
     await pick();
     await tools.settle();
     const result = await watch.evaluate((finish) => finish());
@@ -74,7 +75,9 @@ export async function measureStyleApply(
       `${JSON.stringify({ value, width: page.viewportSize()?.width, applied, painted, before, atApply, later })}\n`,
     );
     if (later.length > 0) throw new Error(`Style ${value} shifted after its first paint`);
-  } finally {
-    await watch.dispose();
-  }
+  };
+
+  await withCleanup({ event: "style-watch-not-disposed", fields: {} }, measured, () =>
+    watch.dispose(),
+  );
 }

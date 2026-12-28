@@ -40,6 +40,7 @@ The `hooks:install` task links this repository's own hook scripts when the shell
 - `threadsift/no-module-state` allows a `WeakMap`, and a `Map` that only remembers what a synchronous function returned for the same arguments.
 - `check:rejections`, `check:extension-state` and `check:tab-code` follow calls by function name through `extension/lib` and `extension/entrypoints`. They do not follow a port into the worker or a method of an object, so check what happens behind those by hand.
 - `oxlint.config.ts` stops every Oxlint run, `--fix` included, while a `tsconfig.json` does not parse or the generated `.wxt` tsconfig is missing. `tsrs` would otherwise check with default settings without saying so, and the fixer would rewrite valid code. Keep `requireTsconfigs` until `tsrs` reports a broken tsconfig itself.
+- `check:automation` reads the workflows, the scripts, `devenv.nix`, the `Containerfile` and every `tsconfig.json`. Most of its rules match text, so a new way to write an old mistake can pass: add the form to `tools/workflow-rules.ts`, `tools/command-rules.ts` or `tools/setup-rules.ts`.
 - `check` does not run `typecheck`, because the lint already checks the types of every file.
 - A shell edit, and every Codex edit, is first linted at the commit hook.
 

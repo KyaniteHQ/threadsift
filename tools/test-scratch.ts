@@ -15,13 +15,13 @@ function sharedMemoryFits(): boolean {
   return type === TMPFS_MAGIC && bavail * bsize >= MIN_SHARED_MEMORY_BYTES;
 }
 
-async function removeAbandonedScratch(): Promise<void> {
+async function removeAbandonedScratch(root: string): Promise<void> {
   const cutoff = Date.now() - ABANDONED_SCRATCH_AGE_MS;
-  const names = (await readdir(SHARED_MEMORY)).filter((name) => name.startsWith(SCRATCH_PREFIX));
+  const names = (await readdir(root)).filter((name) => name.startsWith(SCRATCH_PREFIX));
   await Promise.all(
     names
       .map(async (name) => {
-        const path = join(SHARED_MEMORY, name);
+        const path = join(root, name);
         const { mtimeMs } = await stat(path);
         if (mtimeMs < cutoff) await rm(path, { recursive: true, force: true });
       })
@@ -29,16 +29,21 @@ async function removeAbandonedScratch(): Promise<void> {
   );
 }
 
+async function newFolder(root: string): Promise<string> {
+  await removeAbandonedScratch(root);
+  // oxlint-disable-next-line threadsift/tool-cleanup -- Vitest runs the teardown on a signal, and a later run removes what is left in this root.
+  return mkdtemp(join(root, SCRATCH_PREFIX));
+}
+
 async function scratchFolder(): Promise<string> {
   if (sharedMemoryFits()) {
     try {
-      await removeAbandonedScratch();
-      return await mkdtemp(join(SHARED_MEMORY, SCRATCH_PREFIX));
+      return await newFolder(SHARED_MEMORY);
     } catch {
-      return mkdtemp(join(tmpdir(), SCRATCH_PREFIX));
+      return newFolder(tmpdir());
     }
   }
-  return mkdtemp(join(tmpdir(), SCRATCH_PREFIX));
+  return newFolder(tmpdir());
 }
 
 export default async function setup(): Promise<() => Promise<void>> {
