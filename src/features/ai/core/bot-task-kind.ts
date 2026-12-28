@@ -31,7 +31,7 @@ function currentOf<Context>(
 function startOf<Context>(
   kind: string,
   { context, input, inputRevision }: Readonly<BotAsk<Context>>,
-): BotTaskStart {
+): Omit<BotTaskStart, "holds"> {
   return { kind, inputs: input, inputRevision, context: JSON.stringify(context) };
 }
 
@@ -51,7 +51,7 @@ function preparedFor<Context, Result, Basis, Job extends AiJob>(
       kind: "ask",
       start: {
         ...startOf(kind, prepared),
-        holds: and(holds?.(prepared.context), chosen) ?? chosen,
+        holds: and(holds(prepared.context), chosen) ?? chosen,
       },
       started: prepared.started,
     };
@@ -75,7 +75,7 @@ export function botFace<Context, Result, Basis, Job extends AiJob>(
 export function botOnlyFace<Context, Job extends AiJob>(
   declaration: Readonly<BotOnlyDeclaration<Context, Job>>,
 ): KindFace<Job> {
-  const { context, current, describe, kind, prepare } = declaration;
+  const { context, current, describe, holds, kind, prepare } = declaration;
 
   return {
     prepare: async (ports, job) => {
@@ -83,7 +83,10 @@ export function botOnlyFace<Context, Job extends AiJob>(
 
       if (prepared.kind === "settled") return prepared;
 
-      return { kind: "ask", start: startOf(kind, prepared) };
+      return {
+        kind: "ask",
+        start: { ...startOf(kind, prepared), holds: holds(prepared.context) },
+      };
     },
     current: currentOf(context, current),
     describe: (contextText) => {

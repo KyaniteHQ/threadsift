@@ -4,6 +4,7 @@ import { setTimeout } from "node:timers/promises";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { z } from "zod";
 
+import { JobLoop } from "../src/targets/node/job-loop.ts";
 import { snapshotDatabase } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { saveProvider, until } from "./library-fixtures.ts";
@@ -90,6 +91,24 @@ describe("the job loop of the container", () => {
       assert.equal(untouched(), 1);
       vi.advanceTimersByTime(1);
       await until("the due job was taken", untouched, (left) => left === 0);
+    } finally {
+      await instance.close();
+    }
+  });
+
+  it("stays stopped when the stop comes while it is still starting", async () => {
+    const instance = await Instance.start();
+
+    try {
+      const ports = () => instance.core;
+      const loop = new JobLoop(ports, ports);
+      const timers = vi.getTimerCount();
+      const starting = loop.start();
+
+      await loop.stop();
+      await starting;
+
+      assert.equal(vi.getTimerCount(), timers);
     } finally {
       await instance.close();
     }

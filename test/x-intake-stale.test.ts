@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
+import { ownerOf, startBotTask } from "../src/features/ai/core/bot-task-start.ts";
 import { botInstance } from "./bot-task-fixtures.ts";
 import { taskRow } from "./bot-task-rows.ts";
 import type { Instance } from "./instance.ts";
 import { jobRow } from "./job-fixtures.ts";
 import { answerOf, suppliedContent } from "./x-intake-bodies.ts";
-import { xAddressOf, intakeTo, sentIntake } from "./x-intake-fixtures.ts";
+import { intakeTo, preparedIntake, sentIntake, xAddressOf } from "./x-intake-fixtures.ts";
 import { PUBLISHED_TABLES, itemRow, stored } from "./x-intake-rows.ts";
 
 describe("an answer the task no longer takes publishes nothing, and an unavailable post closes the task with no thread", () => {
@@ -36,6 +37,16 @@ describe("an answer the task no longer takes publishes nothing, and an unavailab
     assert.equal(taskRow(instance, task.id).refusal, "stale");
     assert.equal(stored(instance, PUBLISHED_TABLES), unchanged);
     assert.equal((await instance.detail(task.itemId)).comments.received, 1);
+  });
+
+  it("asks nothing about an Item that was replaced after the question was written", async () => {
+    const { itemId, job, start } = await preparedIntake(instance);
+
+    instance.database.exec("update items set generation = generation + 1 where id = ?", itemId);
+
+    const started = await startBotTask(instance.core, ownerOf(job), start);
+
+    assert.equal(started.kind, "lease-lost");
   });
 
   it("settles the Item Link-only with the fetch result status when the bot says the post cannot be read", async () => {

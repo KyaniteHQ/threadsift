@@ -18,6 +18,13 @@ function stillNamed(kind: MergeKind, id: Readonly<SQLWrapper>, name: Readonly<SQ
   return sql`exists (select 1 from ${table} where ${table.id} = ${id} and ${table.name} = ${name})`;
 }
 
+export function namesStill(kind: MergeKind, { names }: Sent): SQL {
+  const held = sql`json_extract(sent.value, '$.id')`;
+  const name = sql`json_extract(sent.value, '$.name')`;
+
+  return sql`not exists (select 1 from json_each(${JSON.stringify(names)}) as sent where not ${stillNamed(kind, held, name)})`;
+}
+
 export function storedMerges(
   db: Database,
   kind: MergeKind,

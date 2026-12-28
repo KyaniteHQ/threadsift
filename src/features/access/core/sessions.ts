@@ -5,7 +5,7 @@ import { digestOf, randomSecret } from "../../../core/contract/encoding.ts";
 import type { SyncCrypto } from "../../../core/contract/sync-crypto.ts";
 import { DAY_MS } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { guardHolds } from "../../../core/kernel/guards.ts";
+import { evenIfOvertaken, guardHolds } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { sessions } from "../../../core/schema/schema.ts";
 
@@ -76,5 +76,7 @@ export function checkSession({ crypto, db }: Ports, id: string): Promise<boolean
 }
 
 export async function endSession(ports: Ports, id: string): Promise<void> {
-  await ports.db.delete(sessions).where(eq(sessions.digest, digestOf(ports.crypto, id)));
+  await evenIfOvertaken(
+    ports.db.delete(sessions).where(eq(sessions.digest, digestOf(ports.crypto, id))),
+  );
 }

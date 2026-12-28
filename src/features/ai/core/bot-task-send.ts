@@ -5,6 +5,7 @@ import type { AiRefusal } from "../../../core/contract/ai-contract.ts";
 import type { GrokBotResult, WebhookBody } from "../../../core/contract/grok-bot-contract.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
+import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import type { SentTask, KindFace } from "./ai-kind-types.ts";
 import { postToGrokBot } from "./grok-bot-post.ts";
 import { grokBotConnection } from "./grok-bot-ready.ts";
@@ -97,7 +98,7 @@ export async function sendBotTask(
 
   if (result !== "ok") return failedSend(ports, sending, { result, status });
 
-  await sentAiTask(ports.db, task.id, Date.now(), claim);
+  await evenIfOvertaken(sentAiTask(ports.db, task.id, Date.now(), claim));
 
   return { kind: "sent" };
 }

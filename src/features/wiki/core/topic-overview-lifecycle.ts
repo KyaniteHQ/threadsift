@@ -4,6 +4,7 @@ import type { SubqueryWithSelection } from "drizzle-orm/sqlite-core";
 
 import type { OverviewFailure } from "../../../core/contract/topic-overview-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import { topicPages } from "../../../core/schema/schema.ts";
 
 type Topic = number | Readonly<SQLWrapper>;
@@ -13,7 +14,10 @@ function pageOf(topicId: Topic, when: Readonly<SQLWrapper>) {
 }
 
 export function overviewOpened(db: Database, topicId: Topic, when: Readonly<SQLWrapper> = sql`1`) {
-  return db.update(topicPages).set({ failure: null }).where(pageOf(topicId, when));
+  return db
+    .update(topicPages)
+    .set({ failure: evenIfOvertaken(null) })
+    .where(pageOf(topicId, when));
 }
 
 export function overviewStored(
@@ -59,5 +63,5 @@ export function overviewsFailed(db: Database, topicIds: TopicIds, failure: Overv
         .from(topicIds)
         .where(sql`1`),
     )
-    .onConflictDoUpdate({ target: topicPages.topicId, set: { failure } });
+    .onConflictDoUpdate({ target: topicPages.topicId, set: { failure: evenIfOvertaken(failure) } });
 }
