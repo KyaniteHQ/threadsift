@@ -44,7 +44,7 @@ export function insertedTask(
   { kind, executor, token }: Readonly<{ kind: string; executor: string; token: string }>,
 ): number {
   instance.database.exec(
-    "insert into ai_tasks (kind, inputs, input_revision, executor, deadline, state, callback_hash) values (?, '{}', 0, ?, ?, 'running', ?)",
+    "insert into ai_tasks (kind, inputs, input_revision, executor, deadline, state, callback_hash, purpose) values (?, '{}', 0, ?, ?, 'running', ?, 'work')",
     kind,
     executor,
     Date.now() + HOUR_MS,

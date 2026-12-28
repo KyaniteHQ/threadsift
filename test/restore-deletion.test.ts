@@ -15,7 +15,7 @@ it("immediately removes every restored copy of a withdrawn X file, including an 
   assert.ok(stored !== undefined);
   const retry = "f".repeat(32);
   target.database.exec(
-    "insert into item_file_objects (id,restore_id,key,absent) select ?,restore_id,key,0 from item_file_objects where key=? and published=1",
+    "insert into item_file_objects (id,restore_id,key,absent,published) select ?,restore_id,key,0,0 from item_file_objects where key=? and published=1",
     retry,
     key,
   );

@@ -72,6 +72,7 @@ async function stage(name: Stage, staging: Staging = {}): Promise<AiTaskRow> {
     executor: BOT,
     deadline: NOW - 1,
     jobId: 7,
+    purpose: "work",
     ...staging,
     ...STAGES[name],
   });

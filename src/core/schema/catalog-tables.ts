@@ -21,7 +21,7 @@ export const catalogVersion = sqliteTable(
   "catalog_version",
   {
     id: integer("id").primaryKey(),
-    version: integer("version").notNull().default(0),
+    version: integer("version").notNull(),
   },
   (table) => [check("catalog_is_one_row", sql`${table.id} = 1`)],
 );

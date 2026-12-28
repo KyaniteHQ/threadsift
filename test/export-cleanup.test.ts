@@ -30,7 +30,7 @@ it("keeps the files of a failed Export until its last slice can no longer write,
   await Promise.all(
     RUNS.map(async ({ id, state, ended }) => {
       instance.database.exec(
-        "insert into exports (id, state, created_at, finished_at, updated_at) values (?, ?, 1, ?, ?)",
+        "insert into exports (id, state, created_at, finished_at, updated_at, tally, changes_from) values (?, ?, 1, ?, ?, '{}', 0)",
         id,
         state,
         now - ended,
@@ -69,7 +69,7 @@ async function storedExport(t: TestContext, state: string, failure: string | nul
 
   t.onTestFinished(() => instance.close());
   instance.database.exec(
-    "insert into exports (id, state, failure, created_at, updated_at) values (1, ?, ?, 1, ?)",
+    "insert into exports (id, state, failure, created_at, updated_at, tally, changes_from) values (1, ?, ?, 1, ?, '{}', 0)",
     state,
     failure,
     Date.now(),

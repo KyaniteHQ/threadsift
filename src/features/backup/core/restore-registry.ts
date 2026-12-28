@@ -1,7 +1,7 @@
 import { getTableName, is } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { SQLiteBaseInteger, getTableConfig } from "drizzle-orm/sqlite-core";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { fileReferenceOf, holdsFileReference } from "../../../core/contract/file-references.ts";
 import type { BackupTable, Singleton } from "./backup-table-types.ts";
@@ -15,8 +15,6 @@ import { isAbsent } from "./restore-rules.ts";
 import type { RowRule } from "./restore-rules.ts";
 import { SCHEMA_TABLES } from "./schema-tables.ts";
 
-type LeftOutColumnDefault = string | number | null;
-
 interface ColumnSpec {
   readonly name: string;
   readonly holds: CellRule;
@@ -28,7 +26,6 @@ export interface TableSpec {
   readonly columns: ReadonlyArray<ColumnSpec>;
   readonly optional: ReadonlyArray<ColumnSpec>;
   readonly names: ReadonlySet<string>;
-  readonly defaults: Readonly<Record<string, LeftOutColumnDefault>>;
   readonly rewrites: Readonly<Record<string, Rewrite>>;
   readonly rule: RowRule | null;
   readonly perItemMax: number | null;
@@ -44,39 +41,17 @@ export interface TableSpec {
   readonly rebuiltInto: ReadonlyArray<SQLiteTable>;
 }
 
-const Literal = z.union([z.number(), z.string(), z.boolean().transform((flag) => (flag ? 1 : 0))]);
-
-interface ColumnDefault {
-  readonly notNull: boolean;
-  readonly default: unknown;
-}
-
-function defaultValueOf(column: Readonly<ColumnDefault>): LeftOutColumnDefault | undefined {
-  const literal = Literal.safeParse(column.default);
-
-  if (literal.success) return literal.data;
-
-  return column.notNull ? undefined : null;
-}
-
-function defaultsOf(
+function refuseLeftOut(
   name: string,
-  columns: ReadonlyArray<Readonly<ColumnDefault & { name: string }>>,
+  columns: ReadonlyArray<Readonly<{ name: string; notNull: boolean }>>,
   exported: ReadonlyArray<string>,
-) {
+): void {
   const kept = new Set(exported);
+  const lost = columns.find((column) => column.notNull && !kept.has(column.name));
 
-  return Object.fromEntries(
-    columns.flatMap((column) => {
-      if (kept.has(column.name)) return [];
-
-      const defaultValue = defaultValueOf(column);
-
-      if (defaultValue !== undefined) return [[column.name, defaultValue] as const];
-
-      throw new Error(`${name}.${column.name} is left out of a backup and has no default`);
-    }),
-  );
+  if (lost !== undefined) {
+    throw new Error(`${name}.${lost.name} is left out of a backup and cannot be null`);
+  }
 }
 
 function rebuiltIntoOf(name: string, names: ReadonlyArray<string>) {
@@ -143,6 +118,8 @@ function specOf(name: string, table: SQLiteTable): TableSpec {
   const exported = backupTable(name);
   const declared = declaredCells(name, exported);
 
+  refuseLeftOut(name, columns, exported.columns);
+
   if (exported.perItemMax !== undefined && rowKeyColumns(name)[0] !== "item_id") {
     throw new Error(
       `${name} limits its rows for each Item but its key does not start with item_id`,
@@ -158,7 +135,6 @@ function specOf(name: string, table: SQLiteTable): TableSpec {
     columns: required,
     optional,
     names: new Set([...required, ...optional].map((column) => column.name)),
-    defaults: defaultsOf(name, columns, exported.columns),
     rewrites: exported.rewrites ?? {},
     rule: exported.rule ?? null,
     perItemMax: exported.perItemMax ?? null,

@@ -12,9 +12,7 @@ export const vaultSettings = sqliteTable(
   "vault_settings",
   {
     id: integer("id").primaryKey(),
-    mode: text("mode", { enum: ["github", "folder"] })
-      .notNull()
-      .default("github"),
+    mode: text("mode", { enum: ["github", "folder"] }).notNull(),
     folder: text("folder"),
     repository: text("repository"),
     branch: text("branch"),
@@ -95,7 +93,7 @@ export const mirrorNotes = sqliteTable(
     sequence: integer("sequence").primaryKey({ autoIncrement: true }),
     kind: text("kind", { enum: VAULT_KINDS }).notNull(),
     subjectKey: integer("subject_key").notNull(),
-    retryAt: integer("retry_at").notNull().default(0),
+    retryAt: integer("retry_at").notNull(),
     conflictPath: text("conflict_path"),
   },
   (table) => [

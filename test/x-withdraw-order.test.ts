@@ -57,10 +57,10 @@ const LINKED = `
   insert into items_disagree_proposals (proposal_id, kind, from_item_id, into_item_id, from_digest, into_digest) values (1, 'items-disagree', 1, 3, 1, 1);
   insert into overview_gap_proposals (proposal_id, kind, topic_id) select 2, 'overview-gap', topic_id from items where id = 1;
   insert into disagreement_pins (low_item_id, high_item_id, low_digest, high_digest, reason, created_at) values (1, 3, 1, 1, 'They differ.', 1);
-  insert into ai_tasks (kind, item_id, inputs, input_revision, executor, deadline, state, result) values ('digest', 1, '{}', 1, 'caller', 1, 'done', 'the words of the post');
-  insert into jobs (kind, item_id, address, state, next_attempt_at) values ('fetch', 1, 'https://x.com/i/status/1', 'queued', 1), ('related_pick', 1, null, 'queued', 1);
-  insert into ai_tasks (kind, item_id, job_id, inputs, input_revision, executor, deadline, state) select 'related_pick', 1, max(id), '{}', 1, 'grok-bot', 9e15, 'running' from jobs;
-  insert into exports (state, created_at, updated_at) values ('running', 1, 1);
+  insert into ai_tasks (kind, item_id, inputs, input_revision, executor, deadline, state, result, purpose) values ('digest', 1, '{}', 1, 'caller', 1, 'done', 'the words of the post', 'work');
+  insert into jobs (kind, item_id, address, state, next_attempt_at, attempts, stale_requeues) values ('fetch', 1, 'https://x.com/i/status/1', 'queued', 1, 0, 0), ('related_pick', 1, null, 'queued', 1, 0, 0);
+  insert into ai_tasks (kind, item_id, job_id, inputs, input_revision, executor, deadline, state, purpose) select 'related_pick', 1, max(id), '{}', 1, 'grok-bot', 9e15, 'running', 'work' from jobs;
+  insert into exports (state, created_at, updated_at, tally, changes_from) values ('running', 1, 1, '{}', 0);
   update items set post_text = null, post_text_key = 'items/1/post-1-1.md' where id = 1;
   delete from mirror_notes;
 `;

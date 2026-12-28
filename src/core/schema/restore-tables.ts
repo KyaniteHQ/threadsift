@@ -77,7 +77,7 @@ export const itemFileObjects = sqliteTable(
       .notNull()
       .references(() => restoreRuns.id),
     key: text("key").notNull(),
-    published: integer("published", { mode: "boolean" }).notNull().default(false),
+    published: integer("published", { mode: "boolean" }).notNull(),
     absent: integer("absent", { mode: "boolean" }).notNull(),
   },
   (table) => [

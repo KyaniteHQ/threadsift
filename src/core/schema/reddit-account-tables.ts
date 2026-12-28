@@ -19,7 +19,7 @@ export const redditAccount = sqliteTable(
     busyAttempt: integer("busy_attempt"),
     queueHead: integer("queue_head"),
     lastRequestAt: integer("last_request_at"),
-    refusedThreads: text("refused_threads").notNull().default("[]"),
+    refusedThreads: text("refused_threads").notNull(),
     refusalsClearedAt: integer("refusals_cleared_at"),
     windowRemaining: integer("window_remaining"),
     windowResetsAt: integer("window_resets_at"),

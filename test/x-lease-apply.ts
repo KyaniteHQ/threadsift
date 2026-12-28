@@ -31,7 +31,7 @@ export function startedRun(instance: Instance): CountedRun {
   const run = crypto.randomUUID();
 
   instance.database.exec(
-    "insert or replace into x_checks (id, trigger, run, state, started_at, touched_at) values (2, 'manual', ?, 'running', 1, 1)",
+    "insert or replace into x_checks (id, trigger, run, state, started_at, touched_at, slice, ids, looked, removed, refreshed, attempts, reserved_micros) values (2, 'manual', ?, 'running', 1, 1, 'all', 0, 0, 0, 0, 0, 0)",
     run,
   );
 

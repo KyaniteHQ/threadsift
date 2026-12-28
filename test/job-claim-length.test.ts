@@ -27,7 +27,7 @@ it.each([
     const id = await storedItem(instance.core.db);
 
     instance.database.exec(
-      "insert into jobs (kind, item_id, address, state, next_attempt_at) values (?, ?, ?, 'queued', 0)",
+      "insert into jobs (kind, item_id, address, state, next_attempt_at, attempts, stale_requeues) values (?, ?, ?, 'queued', 0, 0, 0)",
       kind,
       id,
       address,
