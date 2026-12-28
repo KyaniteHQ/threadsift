@@ -74,6 +74,7 @@ export async function cleanFiles({ db, files }: Readonly<Pick<JobPorts, "db" | "
   const kept = await protectedKeys(db, [...new Set(owned.map((key) => finalKeyOf(key)))]);
   const stray = owned.filter((key) => !kept.has(finalKeyOf(key)));
 
+  // oxlint-disable-next-line threadsift/listed-file-deletes -- a listing gives only names of the one kind that objects/ holds, and deleteUnreferenced keeps each named object.
   if (!(await deleteUnclaimed(db, files, [...stray, ...objects.keys]))) return;
 
   const removed = await removeAbandonedObjects(

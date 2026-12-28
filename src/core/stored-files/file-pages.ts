@@ -55,6 +55,7 @@ export async function removeUnder(
 
   if (page.keys.length > 0) {
     await beforeDelete();
+    // oxlint-disable-next-line threadsift/listed-file-deletes -- every caller gives the folder of one Export that has ended, and autoincrement gives its id to no other Export.
     await files.delete(page.keys);
     await removeUnder(files, prefix, beforeDelete);
   } else if (page.cursor !== null) {

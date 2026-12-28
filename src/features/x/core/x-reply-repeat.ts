@@ -1,3 +1,4 @@
+import { caseFold } from "../../../core/contract/case-folding.ts";
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 
 const REPEATED_WORDS = 8;
@@ -9,8 +10,7 @@ const CJK = String.raw`\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Sc
 const WORD = new RegExp(`[${CJK}]|[[\\p{L}\\p{M}\\p{N}]--[${CJK}]]+`, "gv");
 
 function runsOf(text: string): ReadonlySet<string> {
-  const words =
-    text.normalize("NFKC").replaceAll(ADDRESS, " address ").toLowerCase().match(WORD) ?? [];
+  const words = caseFold(text.normalize("NFKC").replaceAll(ADDRESS, " address ")).match(WORD) ?? [];
 
   return new Set(
     words

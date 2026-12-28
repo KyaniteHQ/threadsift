@@ -62,7 +62,9 @@ async function readInTab(
       return { status: response.status, text: "", remaining, failure: null };
     }
 
-    if (Number(response.headers.get("content-length")) > maxBytes) {
+    const announced = response.headers.get("content-length") ?? "";
+
+    if (/^\d+$/u.test(announced) && Number(announced) > maxBytes) {
       return { status: 0, text: "", remaining, failure: null };
     }
 
@@ -110,7 +112,9 @@ async function answerFor(
   const cancel = (): void => {
     browser.scripting
       .executeScript({ target: { tabId }, func: cancelInTab, args: [cancelEvent] })
-      .catch(() => null);
+      .catch((cause: unknown) => {
+        logFailure("reddit-cancel-failed", cause);
+      });
   };
 
   signal.addEventListener("abort", cancel, { once: true });
