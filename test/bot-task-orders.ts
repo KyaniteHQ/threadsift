@@ -3,22 +3,46 @@ import { readFileSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
+import { vi } from "vitest";
+
 import { taskFiles } from "./bot-script-commands.ts";
+import type { Route } from "./bot-script-commands.ts";
 import { until } from "./bot-script-run.ts";
 import type { ScriptWorld } from "./bot-script-world.ts";
 import { acceptedByBot, picksFor } from "./bot-task-fixtures.ts";
+import { taskRow } from "./bot-task-rows.ts";
 import { listening } from "./loopback-server.ts";
-
-export const DRIVEN: Readonly<Record<string, string>> = {
-  "task-open": "deliver",
-  "task-answer": "answer",
-  "task-intake": "the task-answer of an X link task",
-  "task-error": "error",
-};
 
 const OPERATIONS = ["deliver", "resend", "answer", "error", "twice", "overtaken"] as const;
 
 type Operation = (typeof OPERATIONS)[number];
+
+interface Sent {
+  readonly id: number;
+  readonly token: string;
+  readonly answer: string;
+}
+
+const KINDS = {
+  related_pick: async (world: ScriptWorld): Promise<Sent> => ({
+    ...(await world.result()),
+    answer: JSON.stringify(picksFor(world.candidate)),
+  }),
+  x_intake: async (world: ScriptWorld): Promise<Sent> => {
+    const { id, token, example } = await world.intake();
+
+    return { id, token, answer: example };
+  },
+} as const;
+
+type Kind = keyof typeof KINDS;
+
+const DRIVEN: Readonly<Record<string, Readonly<{ kind: Kind; operation: Operation }>>> = {
+  "task-open": { kind: "related_pick", operation: "deliver" },
+  "task-answer": { kind: "related_pick", operation: "answer" },
+  "task-intake": { kind: "x_intake", operation: "answer" },
+  "task-error": { kind: "related_pick", operation: "error" },
+};
 
 const LOST = "lost";
 const SLOW_ANSWER_MS = 2 * 3_600_000;
@@ -63,6 +87,7 @@ async function overlapped(
     const env = world.env(server.url);
     const early = world.folder.launched(first, env);
     await until(() => held > 0 || early.ended(), "the first run asked the Instance");
+    const reached = held > 0;
     const late = world.folder.launched(second(), env);
 
     await until(
@@ -73,11 +98,18 @@ async function overlapped(
 
     const words = [(await early.ran).word, (await late.ran).word];
 
-    return { words, held };
+    return { words, held, reached };
   } finally {
     gate.resolve(null);
     await server.stop();
   }
+}
+
+interface Walk {
+  readonly world: ScriptWorld;
+  readonly kind: Kind;
+  readonly broken: Map<string, string>;
+  readonly sent: Set<string>;
 }
 
 class OneTask {
@@ -86,19 +118,17 @@ class OneTask {
   private opened: string | null = null;
   private readonly answered = new Set<string>();
   private token: string;
+  private readonly walk: Walk;
   private readonly world: ScriptWorld;
   private readonly id: number;
-  private readonly broken: Map<string, string>;
+  private readonly answer: string;
 
-  constructor(
-    world: ScriptWorld,
-    task: Readonly<{ id: number; token: string }>,
-    broken: Map<string, string>,
-  ) {
-    this.broken = broken;
-    this.world = world;
+  constructor(walk: Walk, task: Sent) {
+    this.walk = walk;
+    this.world = walk.world;
     this.id = task.id;
     this.token = task.token;
+    this.answer = task.answer;
   }
 
   get state(): string {
@@ -110,7 +140,13 @@ class OneTask {
   }
 
   get applicable(): ReadonlyArray<Operation> {
-    return OPERATIONS.filter((each) => each !== "overtaken" || this.opened === this.token);
+    const filled = this.walk.kind === "x_intake" && this.answered.size > 0;
+
+    return OPERATIONS.filter((each) => {
+      if (each === "overtaken") return this.opened === this.token;
+
+      return !filled || (each !== "resend" && each !== "twice");
+    });
   }
 
   async run(operation: Operation): Promise<void> {
@@ -129,20 +165,33 @@ class OneTask {
       overtaken: () => this.overtaken(),
     };
 
+    const requests = vi.mocked(this.world.instance, { partial: true }).fetch.mock.calls;
+    const from = requests.length;
+
     await steps[operation]();
+
+    for (const [input] of requests.slice(from)) {
+      if (typeof input === "string") continue;
+
+      const path = new URL(input.url).pathname.replace(`/${String(this.id)}`, "/{id}");
+
+      this.walk.sent.add(`${this.walk.kind} ${operation} ${input.method} ${path}`);
+    }
   }
 
   private holds(actual: unknown, expected: unknown, promise: string): void {
-    const name = this.answered.size === 0 ? promise : `${promise}, on a task answered before`;
+    const { kind, broken } = this.walk;
+    const aged = this.answered.size === 0 ? promise : `${promise}, on a task answered before`;
+    const name = kind === "x_intake" ? `${aged}, on an X link task` : aged;
 
     if (isDeepStrictEqual(actual, expected)) return;
 
     this.lost = true;
 
-    if (!this.broken.has(name)) {
+    if (!broken.has(name)) {
       const got = `got ${String(actual)}, wanted ${String(expected)}`;
 
-      this.broken.set(name, `${this.trace.join(", ")}: ${got}`);
+      broken.set(name, `${this.trace.join(", ")}: ${got}`);
     }
   }
 
@@ -157,13 +206,15 @@ class OneTask {
   private delivery(): ReadonlyArray<string> {
     const task = { id: this.id, token: this.token };
 
-    return ["task-open", this.world.folder.event(this.world.eventOf(task, "related_pick"))];
+    return ["task-open", this.world.folder.event(this.world.eventOf(task, this.walk.kind))];
   }
 
   private answerFile(): string {
-    const answer = JSON.stringify(picksFor(this.world.candidate));
+    return this.world.folder.tmpFile("answer", this.answer);
+  }
 
-    return this.world.folder.tmpFile("answer", answer);
+  private get openedWord(): string {
+    return `ok ${String(this.id)} ${this.walk.kind}`;
   }
 
   private async wordOf(args: ReadonlyArray<string>): Promise<string> {
@@ -187,7 +238,7 @@ class OneTask {
       return;
     }
 
-    this.holds(word, `ok ${String(this.id)} related_pick`, "a new credential opens the task");
+    this.holds(word, this.openedWord, "a new credential opens the task");
     this.holds(this.storedToken(), this.token, "its credential is stored");
     this.opened = this.token;
     await this.delivered();
@@ -195,10 +246,12 @@ class OneTask {
 
   private async settled(args: ReadonlyArray<string>): Promise<void> {
     const before = taskFiles(this.world.folder, this.id);
-    const stale = this.opened === this.token ? "ok" : "unauthorized";
+    const sent = this.opened === this.token ? "ok" : "unauthorized";
+    const refused = this.walk.kind === "x_intake" && args[0] === "task-error";
     const word = await this.wordOf(args);
+    const expected = this.opened === null || refused ? "bad-input" : sent;
 
-    this.holds(word, this.opened === null ? "bad-input" : stale, "only an open task is answered");
+    this.holds(word, expected, "only an open task is answered");
 
     if (word !== "ok") {
       this.holds(taskFiles(this.world.folder, this.id), before, "a refused answer changes nothing");
@@ -218,9 +271,11 @@ class OneTask {
       this.delivery(),
     );
 
-    const opened = `ok ${String(this.id)} related_pick`;
-
-    this.holds(words.toSorted(), ["already-open", opened], "one of two runs opens the task");
+    this.holds(
+      words.toSorted(),
+      ["already-open", this.openedWord],
+      "one of two runs opens the task",
+    );
     this.holds(held, 1, "and only that one asks the Instance");
     this.opened = this.token;
   }
@@ -230,18 +285,22 @@ class OneTask {
     const asked = new Date(Date.now() - SLOW_ANSWER_MS);
     utimesSync(join(this.world.folder.taskFolder(this.id), "task.json"), asked, asked);
 
-    const { words } = await overlapped(
+    const { words, reached } = await overlapped(
       this.world,
       "POST",
       ["task-answer", String(this.id), this.answerFile()],
       () => {
+        const landed = taskRow(this.world.instance, this.id).answered_at !== null;
+
+        this.holds(landed, true, "the late answer reached the Instance before the resend");
         this.resent();
 
         return this.delivery();
       },
     );
 
-    this.holds(words, ["ok", `ok ${String(this.id)} related_pick`], "both runs finish");
+    this.holds(reached, true, "the first answer is still on its way back at the resend");
+    this.holds(words, ["ok", this.openedWord], "both runs finish");
     this.holds(this.storedToken(), this.token, "a late answer leaves the newer credential");
     this.answered.add(answered);
     this.opened = this.token;
@@ -296,24 +355,38 @@ async function walked(one: OneTask, seen: Map<string, Visited>): Promise<void> {
   if (!one.lost) await walked(one, seen);
 }
 
-async function explored(
-  world: ScriptWorld,
-  seen: Map<string, Visited>,
-  broken: Map<string, string>,
-): Promise<void> {
+async function explored(walk: Walk, seen: Map<string, Visited>): Promise<void> {
   const before = triedIn(seen);
 
-  await walked(new OneTask(world, await world.result(), broken), seen);
+  await walked(new OneTask(walk, await KINDS[walk.kind](walk.world)), seen);
 
-  if (untriedIn(seen) > 0 && triedIn(seen) > before) await explored(world, seen, broken);
+  if (untriedIn(seen) > 0 && triedIn(seen) > before) await explored(walk, seen);
 }
 
-export async function everyOrder(world: ScriptWorld): Promise<void> {
-  const seen = new Map<string, Visited>();
+export async function everyOrder(world: ScriptWorld, routes: ReadonlyArray<Route>): Promise<void> {
   const broken = new Map<string, string>();
+  const sent = new Set<string>();
+  const requests = vi.spyOn(world.instance, "fetch");
 
-  await explored(world, seen, broken);
+  for (const kind of ["related_pick", "x_intake"] as const) {
+    const seen = new Map<string, Visited>();
 
+    await explored({ world, kind, broken, sent }, seen);
+    assert.equal(untriedIn(seen), 0, "every operation ran in every state that was reached");
+  }
+
+  requests.mockRestore();
   assert.deepEqual(Object.fromEntries(broken), {}, "promises that an order of the commands broke");
-  assert.equal(untriedIn(seen), 0, "every operation ran in every state that was reached");
+
+  for (const { name, method, template, credential } of routes) {
+    if (credential !== "task") continue;
+
+    const driven = DRIVEN[name];
+
+    assert.ok(driven, `give the task command ${name} an operation in bot-task-orders.ts`);
+    assert.ok(
+      sent.has(`${driven.kind} ${driven.operation} ${method} ${template}`),
+      `no ${driven.operation} on a ${driven.kind} task sent the request of ${name}`,
+    );
+  }
 }

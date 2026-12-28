@@ -115,18 +115,35 @@ function labelsIn(script: string, ofRoutes: boolean): ReadonlyArray<string> {
   });
 }
 
-export function taskCommandsIn(script: string): ReadonlyArray<string> {
-  return Array.from(
-    script.matchAll(/^\s+(?<name>[a-z-]+)\) method=[A-Z]+; template="[^"]*"; credential=task/gmu),
-    ({ groups }) => {
-      const name = groups?.["name"];
+const ROUTE =
+  /^ +(?<name>[a-z-]+)\) method=(?<method>[A-Z]+); template="(?<template>[^"\n]*)"; credential=(?<credential>agent|task) ;;$/gmu;
 
-      assert.ok(name !== undefined);
-
-      return name;
-    },
-  );
+export interface Route {
+  readonly name: string;
+  readonly method: string;
+  readonly template: string;
+  readonly credential: string;
 }
+
+export function routesIn(script: string): ReadonlyArray<Route> {
+  const routes = Array.from(script.matchAll(ROUTE), ({ groups }) => ({
+    name: groups?.["name"] ?? "",
+    method: groups?.["method"] ?? "",
+    template: groups?.["template"] ?? "",
+    credential: groups?.["credential"] ?? "",
+  }));
+
+  assert.deepEqual(
+    routes.map(({ name }) => name).toSorted(),
+    [...routedIn(script)].toSorted(),
+    "write each route of route_of on one line: its method, template and credential",
+  );
+
+  return routes;
+}
+
+export const taskCommandsIn = (script: string) =>
+  routesIn(script).flatMap(({ name, credential }) => (credential === "task" ? [name] : []));
 
 export function filesUnder(folder: ScriptFolder, name: string): ReadonlyArray<string> {
   const path = join(folder.path, name);

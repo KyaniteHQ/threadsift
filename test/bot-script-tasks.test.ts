@@ -10,12 +10,12 @@ import {
   LATER,
   argumentsOf,
   filesUnder,
+  routesIn,
   scriptOf,
-  taskCommandsIn,
 } from "./bot-script-commands.ts";
 import { ScriptWorld } from "./bot-script-world.ts";
 import { picksFor } from "./bot-task-fixtures.ts";
-import { DRIVEN, everyOrder } from "./bot-task-orders.ts";
+import { everyOrder } from "./bot-task-orders.ts";
 import { taskRow } from "./bot-task-rows.ts";
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -91,37 +91,57 @@ describe("the script opens, answers and reports a task and prints one word for e
   });
 
   it("keeps its promises in every order of the task commands", async () => {
-    assert.deepEqual(
-      taskCommandsIn(scriptOf(world.folder)).toSorted(),
-      Object.keys(DRIVEN).toSorted(),
-      "give the new task command an operation in bot-task-orders.ts",
-    );
-    await everyOrder(world);
+    await everyOrder(world, routesIn(scriptOf(world.folder)));
   });
 
-  const replacedByASecondRun = async (name: string): Promise<ReadonlyArray<string>> => {
-    await run(argumentsOf(world.folder, name, world.address, FIRST));
+  const writtenBy = async (name: string, names: typeof FIRST) => {
+    const args = argumentsOf(world.folder, name, world.address, names);
+    const before = new Set(filesUnder(world.folder, "tmp"));
 
-    const written = filesUnder(world.folder, "tmp");
-    await run(argumentsOf(world.folder, name, world.address, LATER));
+    assert.equal(await run(args), READS[name]?.says, `${name} did not succeed`);
 
-    const now = new Set(filesUnder(world.folder, "tmp"));
-
-    return written.filter((file) => !now.has(file));
+    return filesUnder(world.folder, "tmp").filter((file) => !before.has(file));
   };
 
+  const READS: Readonly<Record<string, { readonly says: string; readonly writes: RegExp | null }>> =
+    {
+      "bookmarks-cursor": { says: "ok", writes: /^\.bookmarks-[0-9a-f]+ /u },
+      check: { says: "ok", writes: null },
+      search: { says: "none", writes: /^search-[0-9a-f]+\.json /u },
+      topics: { says: "ok", writes: /^topics-[0-9a-f]+\.json /u },
+    };
+
   it("keeps what one run of a read wrote when the same command runs again", async () => {
-    const reads = Array.from(
-      scriptOf(world.folder).matchAll(
-        /^\s+(?<name>[a-z-]+)\) method=GET; template="[^\n]*"; credential=agent/gmu,
-      ),
-      ({ groups }) => groups?.["name"] ?? assert.fail("a route without a name"),
+    const reads = routesIn(scriptOf(world.folder)).flatMap(({ name, method, credential }) =>
+      method === "GET" && credential === "agent" ? [name] : [],
     );
 
-    assert.ok(reads.includes("search"));
+    assert.deepEqual(
+      reads.toSorted(),
+      Object.keys(READS).toSorted(),
+      "say in READS which file the new read writes",
+    );
 
-    for (const name of reads) {
-      assert.deepEqual(await replacedByASecondRun(name), [], `a second ${name} replaced a file`);
+    for (const [name, { writes }] of Object.entries(READS)) {
+      const first = await writtenBy(name, FIRST);
+      const later = await writtenBy(name, LATER);
+      const now = new Set(filesUnder(world.folder, "tmp"));
+
+      for (const written of [first, later]) {
+        const made = writes === null ? written : written.filter((file) => writes.test(file));
+
+        assert.equal(
+          made.length,
+          writes === null ? 0 : 1,
+          `${name} wrote ${written.map((file) => file.split(" ")[0]).join(", ")}`,
+        );
+      }
+
+      assert.deepEqual(
+        first.filter((file) => !now.has(file)),
+        [],
+        `a second ${name} replaced a file`,
+      );
     }
   });
 

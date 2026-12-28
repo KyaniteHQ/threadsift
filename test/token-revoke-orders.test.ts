@@ -22,7 +22,12 @@ interface World {
   readonly requests: number;
 }
 
-type Move = readonly [string, World];
+interface Move {
+  readonly name: string;
+  readonly after: World;
+  readonly wrong?: string | false;
+  readonly ends?: string;
+}
 
 const reduced = (world: World, event: RevokeEvent): World => ({
   ...world,
@@ -35,37 +40,62 @@ function ended(world: World, { request }: Request): World {
   return { ...world, out: world.out.filter((one) => one.request !== request) };
 }
 
+function confirmed(world: World, id: number): Move {
+  const request = world.requests + 1;
+  const next = reduced(world, { kind: "begin", id, request });
+  const after =
+    next.flow === world.flow
+      ? world
+      : { ...next, out: [...world.out, { id, request }], requests: request };
+  const onScreen = askedId(world.flow) === id && world.out.length === 0;
+  const started = after.out.length === 1 && after.out[0]?.id === id;
+
+  return {
+    name: `confirm ${id}`,
+    after,
+    wrong:
+      onScreen &&
+      !(started && askedId(after.flow) === id && after.flow.kind === "revoking") &&
+      "confirming on the screen starts that revoke",
+  };
+}
+
 const MOVES: Record<RevokeEvent["kind"], (world: World) => ReadonlyArray<Move>> = {
   ask: (world) =>
-    listed(world).map((id) => [`press Revoke on ${id}`, reduced(world, { kind: "ask", id })]),
-  cancel: (world) =>
-    listed(world).map((id) => [`press Cancel on ${id}`, reduced(world, { kind: "cancel", id })]),
-  begin: (world) =>
     listed(world).map((id) => {
-      const request = world.requests + 1;
-      const next = reduced(world, { kind: "begin", id, request });
+      const after = reduced(world, { kind: "ask", id });
 
-      return [
-        `confirm ${id}`,
-        next.flow === world.flow
-          ? world
-          : { ...next, out: [...world.out, { id, request }], requests: request },
-      ];
+      return {
+        name: `press Revoke on ${id}`,
+        after,
+        wrong:
+          world.out.length === 0 &&
+          askedId(after.flow) !== id &&
+          "a press of Revoke asks about that token",
+      };
     }),
+  cancel: (world) =>
+    listed(world).map((id) => ({
+      name: `press Cancel on ${id}`,
+      after: reduced(world, { kind: "cancel", id }),
+    })),
+  begin: (world) => listed(world).map((id) => confirmed(world, id)),
   refuse: (world) =>
-    world.out.map((sent) => [
-      `the request for ${sent.id} fails`,
-      reduced(ended(world, sent), { kind: "refuse", ...sent }),
-    ]),
+    world.out.map((sent) => ({
+      name: `the request for ${sent.id} fails`,
+      after: reduced(ended(world, sent), { kind: "refuse", ...sent }),
+      ends: `${sent.id} refused`,
+    })),
   revoked: (world) =>
     world.out.map((sent) => {
       const gone = [...world.gone, sent.id];
       const next = TOKENS.find((id) => !gone.includes(id)) ?? null;
 
-      return [
-        `the request for ${sent.id} succeeds`,
-        reduced({ ...ended(world, sent), gone }, { kind: "revoked", ...sent, next }),
-      ];
+      return {
+        name: `the request for ${sent.id} succeeds`,
+        after: reduced({ ...ended(world, sent), gone }, { kind: "revoked", ...sent, next }),
+        ends: `${sent.id} revoked`,
+      };
     }),
 };
 
@@ -81,15 +111,6 @@ const PROMISES: Record<string, (after: World, before: World) => boolean> = {
         !after.out.some((one) => one.request === request) &&
         !(after.flow.kind === "failed" && after.flow.id === id),
     ),
-  "the confirmation on the screen starts a revoke": ({ flow, out, requests }) => {
-    const id = askedId(flow);
-
-    return (
-      id !== null &&
-      out.length === 0 &&
-      reduceRevoke(flow, { kind: "begin", id, request: requests + 1 }).kind !== "revoking"
-    );
-  },
   "a revoked token is no longer asked about": ({ flow, gone }) => {
     const asked = askedId(flow);
 
@@ -97,21 +118,28 @@ const PROMISES: Record<string, (after: World, before: World) => boolean> = {
   },
 };
 
-function brokenPromises(): Map<string, string> {
+function walked() {
   const first: World = { flow: START, out: [], gone: [], requests: 0 };
   const broken = new Map<string, string>();
+  const ends = new Set<string>();
   const seen = new Set([JSON.stringify(first)]);
   let layer: Array<readonly [World, ReadonlyArray<string>]> = [[first, []]];
 
   const walk = (before: World, trace: ReadonlyArray<string>) => {
     const reached: Array<readonly [World, ReadonlyArray<string>]> = [];
 
-    for (const [name, after] of Object.values(MOVES).flatMap((moves) => moves(before))) {
-      for (const [promise, breaks] of Object.entries(PROMISES)) {
-        if (!broken.has(promise) && breaks(after, before)) {
-          broken.set(promise, [...trace, name].join(" > "));
-        }
+    for (const { name, after, wrong, ends: end } of Object.values(MOVES).flatMap((moves) =>
+      moves(before),
+    )) {
+      const failed = Object.entries(PROMISES).flatMap(([promise, breaks]) =>
+        breaks(after, before) ? [promise] : [],
+      );
+
+      for (const promise of [...failed, ...(typeof wrong === "string" ? [wrong] : [])]) {
+        if (!broken.has(promise)) broken.set(promise, [...trace, name].join(" > "));
       }
+
+      if (end !== undefined) ends.add(end);
 
       if (!seen.has(JSON.stringify(after))) {
         seen.add(JSON.stringify(after));
@@ -126,11 +154,18 @@ function brokenPromises(): Map<string, string> {
     layer = layer.flatMap(([world, trace]) => walk(world, trace));
   }
 
-  return broken;
+  return { broken, ends };
 }
 
 describe("revoking a token", () => {
   it("keeps its promises in every order of presses and answers", () => {
-    assert.deepEqual(Object.fromEntries(brokenPromises()), {});
+    const { broken, ends } = walked();
+
+    assert.deepEqual(Object.fromEntries(broken), {});
+    assert.deepEqual(
+      [...ends].toSorted(),
+      TOKENS.flatMap((id) => [`${id} refused`, `${id} revoked`]),
+      "each token's revoke both failed and succeeded in the walk",
+    );
   });
 });
