@@ -7,7 +7,7 @@ import { mergeRuns, proposals } from "../../../core/schema/schema.ts";
 import { acceptMerge } from "./merge-accept.ts";
 import { MERGE, mergeSide } from "./merge-kinds.ts";
 import type { MergeKindSpec } from "./merge-unit.ts";
-import { HEAD_COLUMNS, PAGE_ROWS, pageAfter } from "./proposal-rows.ts";
+import { PAGE_ROWS, REASONED_COLUMNS, pageAfter } from "./proposal-rows.ts";
 import { modelCheck } from "./weekly-check.ts";
 
 function mergePage(kind: MergeKind, db: Database, cursor: number | null) {
@@ -17,7 +17,7 @@ function mergePage(kind: MergeKind, db: Database, cursor: number | null) {
 
   return db
     .select({
-      ...HEAD_COLUMNS,
+      ...REASONED_COLUMNS,
       state:
         sql<ListedState>`case when ${mergeRuns.proposalId} is null then 'open' else 'applying' end`.as(
           "state",
@@ -52,7 +52,7 @@ export function mergeProposal<Kind extends MergeKind>(kind: Kind) {
       id: row.id,
       kind,
       state: row.state,
-      reason: row.reason ?? "",
+      reason: row.reason,
       failedRuns: row.failedRuns,
       from: { id: row.fromId, name: row.fromName, items: row.fromItems },
       into: { id: row.intoId, name: row.intoName, items: row.intoItems },

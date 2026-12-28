@@ -229,11 +229,11 @@ function readingFace(item: Readonly<Item>): Face {
 }
 
 function failedFace(item: Readonly<Extract<Item, { status: "failed" }>>): Face {
-  const { reason, saved } = readResult(item);
+  const { saved } = readResult(item);
   return {
     icon: "warn",
     tone: "tone-warn",
-    title: reason ?? failureTitleOf(item),
+    title: failureTitleOf(item),
     name: nameOf(item),
     note: notes(saved, digestNotice(item)),
     wait: null,

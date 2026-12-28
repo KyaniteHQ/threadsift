@@ -49,7 +49,7 @@ it("refuses a planned root withdrawal after Restore reuses the Item id", async (
   });
 
   const remove = (status: string) =>
-    appliedUnderLease(target, [{ id: status, action: "delete" }], Date.now(), null, run);
+    appliedUnderLease(target, [{ id: status, action: "delete" }], Date.now(), Date.now(), run);
   const stale = await remove(original);
 
   assert.ok(replaced);

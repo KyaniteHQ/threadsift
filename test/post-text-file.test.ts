@@ -13,8 +13,8 @@ describe("a post text over 1,000,000 UTF-8 bytes is stored as a file, and a shor
 
   const attemptKey = () => `items/${String(itemId)}/post-7-1.md`;
 
-  const placed = (text?: string | null) =>
-    placePostText(instance.core, { itemId, attemptKey: attemptKey() }, text);
+  const placed = (text: string) =>
+    placePostText(instance.core, { attemptKey: attemptKey() }, text, []);
 
   beforeAll(async () => {
     instance = await Instance.start();

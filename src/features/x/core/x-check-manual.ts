@@ -7,7 +7,7 @@ import { libraryRead, libraryChanged } from "../../../core/library-hold/library-
 import { libraryHoldRead } from "../../../core/library-hold/restore-hold.ts";
 import { UninitializedDatabase } from "../../../core/schema/schema.ts";
 import { loadXApi, missingToken } from "./x-api-token.ts";
-import { appliedResults } from "./x-check-apply.ts";
+import { appliedDeletions } from "./x-check-apply.ts";
 import { LOOKUP_RESERVE_MS, lookedChunk } from "./x-check-chunk.ts";
 import { reportedEnd } from "./x-check-end.ts";
 import { afterCursor, storedIdRead, storedPostIds } from "./x-check-ids.ts";
@@ -97,13 +97,7 @@ async function lookedThrough(
 
   if (looked.kind === "failed") return endedManual(looking, looked);
 
-  const applied = await appliedResults(
-    ports,
-    looked.absent.map((id) => ({ id, action: "delete" })),
-    Date.now(),
-    looking,
-    null,
-  );
+  const applied = await appliedDeletions(ports, looked.absent, Date.now(), looking);
 
   if (applied.kind === "held") return;
 

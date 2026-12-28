@@ -41,7 +41,7 @@ A roadmap item can name one more. Decide every other approval yourself.
 - Every call that waits on something outside has a deadline, derived from the side that sets the wait.
 - On Cloudflare a queue job can run far from D1, at about 150 ms a call, so count a job's database calls; a local run hides this.
 - A write the screen may repeat accepts the answer of its own first try, because a timed-out call may have landed. A Note save is the exception: it keeps its first revision and shows the conflict.
-- A migration keeps every row the previous build accepted. Prove it with that build's edge values: empty, maximum length, a leading NUL, a lone surrogate, Unicode whitespace.
+- Until v1.0.0 nothing serves an older build, an older client or an older tab: a schema change converts the owner's own Instances once, and no code stays that reads the old form. A conversion loses no saved Item, Digest, Note or Highlight. Prove it with the edge values the old build accepted: empty, maximum length, a leading NUL, a lone surrogate, Unicode whitespace.
 - Parse outside data with Zod where it enters.
 - A cleanup in a `catch` or `finally` never replaces the error: use `bestEffort`, `readOrAssume` or `withCleanup`.
 - The lint refuses prose comments. A fact the code cannot show goes into the commit message or the doc that owns it.

@@ -7,6 +7,7 @@ import {
   PENDING_PAGE_ADDRESS_FIELD,
   PENDING_PAGE_FIELD,
 } from "../../../core/contract/open-work.ts";
+import type { OpenWorkField } from "../../../core/contract/open-work.ts";
 import { openItemJobKinds } from "../../../core/jobs/job-rows.ts";
 import { capturedAddressOf, capturedPageOf } from "../../item/core/captured-page.ts";
 import { BACKUP_TABLES, CARRIED_TABLES, backupTable } from "./backup-tables.ts";
@@ -19,7 +20,7 @@ export function carriedBy(table: string) {
   return CARRIED_TABLES.find(({ parent }) => parent === table);
 }
 
-export function optionalOf(table: string): ReadonlyArray<string> {
+export function optionalOf(table: string): ReadonlyArray<OpenWorkField> {
   return backupTable(table).optional ?? [];
 }
 
@@ -29,23 +30,15 @@ const READ_FOR_THE_ITEM = {
   [PENDING_PAGE_ADDRESS_FIELD]: capturedAddressOf,
 };
 
-export function readOf(name: string) {
-  return Object.entries(READ_FOR_THE_ITEM).find(([field]) => field === name)?.[1];
-}
-
 export function itemIdOf(table: string): SQL {
   return sql`${sql.identifier(table)}.${sql.identifier("id")}`;
 }
 
 export function optionalSelect(table: string): SQL {
   return sql.join(
-    optionalOf(table).map((name) => {
-      const read = readOf(name);
-
-      return read === undefined
-        ? sql`, ${sql.identifier(name)}`
-        : sql`, ${read(itemIdOf(table))} as ${sql.identifier(name)}`;
-    }),
+    optionalOf(table).map(
+      (name) => sql`, ${READ_FOR_THE_ITEM[name](itemIdOf(table))} as ${sql.identifier(name)}`,
+    ),
     sql``,
   );
 }
