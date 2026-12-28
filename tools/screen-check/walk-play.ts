@@ -8,6 +8,7 @@ import {
   partFaults,
   requestFaults,
   settle,
+  smallFieldFaults,
   TOUCH_FLOORS,
 } from "./walk-visit.ts";
 import type { Finding, Seen, Visit } from "./walk-visit.ts";
@@ -84,11 +85,12 @@ async function inspect(playing: Playing, { name }: Control): Promise<void> {
   const faults = await page.evaluate(() => [
     ...window.screenCheck.boxFaults(),
     ...window.screenCheck.controlFaults(),
+    ...window.screenCheck.bigTextSpills(),
   ]);
 
   add("sideways", sideways);
   add("cut-text", cutText);
-  for (const { rule, what } of faults) add(rule, [what]);
+  for (const { rule, what } of faults.concat(await smallFieldFaults(playing))) add(rule, [what]);
 
   const hasNewParts = hasLayer || (await page.evaluate(() => window.screenCheck.hasNewControls()));
 

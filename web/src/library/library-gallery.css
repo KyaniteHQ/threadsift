@@ -184,7 +184,8 @@
   }
   .it-dot {
     inset-block-start: var(--s1);
-    inset-inline-start: calc((var(--s5) - var(--target)) / 2);
+    inset-inline-start: 0;
+    width: var(--s5);
   }
   .it-meta {
     display: flex;

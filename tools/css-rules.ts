@@ -6,6 +6,7 @@ type Check = (rule: SheetRule, rules: ReadonlyArray<SheetRule>) => Array<Finding
 
 const FORCED = /forced-colors:\s*active/u;
 const PSEUDO_BOX = /::(?:before|after)$/u;
+const PSEUDO_ELEMENT = /::?(?:before|after)\b/u;
 const SCROLLS = /\b(?:auto|scroll)\b/u;
 const PLAIN_VH = /(?<![\w.-])\d*\.?\d+vh\b/iu;
 const FADES_THEME = /^(?:all|background(?:-color)?|color|fill|stroke)$/u;
@@ -19,6 +20,35 @@ const GROUND = /^(?:none|transparent)$|\b(?:gradient|url)\(|^var\(--(?:bg|surfac
 const HOLDS_CHILDREN = /^(?:contain|transform|will-change)$/u;
 const PLACED = /^(?:relative|absolute|fixed|sticky)$/u;
 const PRESSED = /:(?:hover|active)\b/u;
+const HOVERED = /:hover\b/u;
+const FOCUSED_WHILE_UNHOVERED = [
+  /:focus(?:-visible|-within)?\b/u,
+  /:not\(\s*:has\([^()]*:hover\b/u,
+];
+const VARIABLE_USE = /var\(\s*(?<name>--[\w-]+)\s*(?:,\s*(?<fallback>[^)]*))?\)/u;
+const HIDDEN_AS: ReadonlyArray<readonly [property: RegExp, hidden: RegExp]> = [
+  [/^display$/u, /^none\b/u],
+  [/^visibility$/u, /^(?:hidden|collapse)\b/u],
+  [/^content-visibility$/u, /^hidden\b/u],
+  [/^opacity$/u, /^0(?:\.0+)?%?$/u],
+  [/^clip-path$/u, /^inset\(\s*(?:50|100)%/u],
+  [/^(?:max-)?(?:height|width|block-size|inline-size)$/u, /^0(?:px|rem|em)?$/u],
+  [/^scale$/u, /^0$/u],
+  [/^transform$/u, /scale\(\s*0\s*\)/u],
+];
+const CSS_ESCAPE = /\\(?<code>[\da-f]{1,6})\s?/giu;
+const LITERAL_CONTENT = /^(?:"[^"]*"|'[^']*')$/u;
+const WORD_CHARACTER = /[\p{L}\p{N}]/u;
+const KEEPS_ITS_ROOM = /^(?:visibility|opacity)$/u;
+const TAKEN_OUT = /^(?:absolute|fixed)\b/u;
+const SIBLING_HOVERED = /:has\([^()]*:hover\b/u;
+const UNHOVERED = /:not\(\s*:hover\s*\)/u;
+const STATES =
+  /:(?:is|not|where|has)\((?:[^()]|\([^()]*\))*\)|:(?:hover|focus-visible|focus-within|focus|active)\b/gu;
+const OPENED =
+  /\.(?:active|expanded|on|open|shown)\b|:checked|\[(?:aria-(?:expanded|pressed|selected|checked)|data-(?:state|selected|active|open|expanded))(?:="(?!false)[^"\]]*")?\]/u;
+const NO_CONTENT = /^(?:none|normal|""|'')$/u;
+const EMPTY_CONTENT = /^(?:""|'')$/u;
 const OFF_WAYS = [
   { off: /:disabled/u, guard: /:(?:disabled|enabled)\b/u },
   { off: /\[aria-disabled/u, guard: /\[aria-disabled/u },
@@ -69,6 +99,12 @@ const subjectOf = (selector: string) => compoundsOf(selector).at(-1) ?? "";
 const classesIn = (compound: string) =>
   [...compound.matchAll(CLASS)].map(({ groups }) => groups?.["name"] ?? "");
 
+const subjectKey = (selector: string) => {
+  const subject = subjectOf(selector);
+
+  return [...classesIn(subject), PSEUDO_ELEMENT.exec(subject)?.[0] ?? ""].join(".");
+};
+
 function appliesWith(other: SheetRule, rule: SheetRule, selector: string): boolean {
   if (!other.conditions.every((condition) => rule.conditions.includes(condition))) return false;
 
@@ -76,13 +112,17 @@ function appliesWith(other: SheetRule, rule: SheetRule, selector: string): boole
 
   return variantsOf(selector).every((variant) => {
     const parts = partsIn(variant);
-    const [subject] = classesIn(subjectOf(variant));
+    const subject = classesIn(subjectOf(variant));
 
-    return candidates.some(
-      (candidate) =>
-        classesIn(subjectOf(candidate))[0] === subject &&
-        [...partsIn(candidate)].every((part) => parts.has(part)),
-    );
+    return candidates.some((candidate) => {
+      const wanted = classesIn(subjectOf(candidate));
+
+      return (
+        (wanted.length === 0) === (subject.length === 0) &&
+        wanted.every((name) => subject.includes(name)) &&
+        [...partsIn(candidate)].every((part) => parts.has(part))
+      );
+    });
   });
 }
 
@@ -373,6 +413,257 @@ const pressedWhileDisabled: Check = (rule, rules) => {
   });
 };
 
+const resolved = (value: string, rules: ReadonlyArray<SheetRule>): Array<string> => {
+  const use = VARIABLE_USE.exec(value)?.groups;
+
+  if (use === undefined) return [value];
+
+  const own = rules.flatMap(({ declarations, selectors }) =>
+    selectors.some((selector) => HOVERED.test(selector))
+      ? []
+      : declarations.filter(({ name }) => name === use["name"]).map((each) => each.value),
+  );
+  const fallback = use["fallback"]?.trim();
+
+  return [...own, ...(fallback === undefined ? [] : [fallback])];
+};
+
+function isHiddenBy(
+  { name, value }: Declaration,
+  property: string,
+  rules: ReadonlyArray<SheetRule>,
+): boolean {
+  const hidden = HIDDEN_AS.find(([each]) => each.test(property))?.[1];
+
+  return (
+    name === property &&
+    hidden !== undefined &&
+    resolved(value, rules).some((each) => hidden.test(each))
+  );
+}
+
+const declaredAs = (rules: ReadonlyArray<SheetRule>, name: string) =>
+  rules.flatMap(({ declarations }) =>
+    declarations.filter((declaration) => declaration.name === name).map((each) => each.value),
+  );
+
+const usesVariable = (value: string, name: string) =>
+  new RegExp(`var\\(\\s*${name}(?![\\w-])`, "u").test(value);
+
+function unhidesThroughVariable(
+  rule: SheetRule,
+  selector: string,
+  { name, value }: Declaration,
+  atRest: ReadonlyArray<SheetRule>,
+  rules: ReadonlyArray<SheetRule>,
+): boolean {
+  const resting = rules.filter(({ selectors }) => !selectors.some((each) => HOVERED.test(each)));
+
+  return resting.some((consumer) =>
+    consumer.declarations.some((use) => {
+      const uses = usesVariable(use.value, name);
+      const isSameElement = consumer.selectors.some((own) =>
+        appliesWith({ ...consumer, selectors: [own] }, rule, selector),
+      );
+      const overridesIt =
+        !isSameElement &&
+        consumer.selectors.every((own) =>
+          resting.some(
+            (other) =>
+              valueOf(other, name) !== undefined &&
+              appliesWith(other, { ...consumer, selectors: [own] }, own),
+          ),
+        );
+
+      if (!uses || overridesIt) return false;
+
+      const fallback = VARIABLE_USE.exec(use.value)?.groups?.["fallback"]?.trim();
+      const given = isSameElement ? declaredAs(atRest, name) : declaredAs(resting, name);
+      const before = given.length === 0 && fallback !== undefined ? [fallback] : given;
+      const isHidden = (each: string) => isHiddenBy({ ...use, value: each }, use.name, rules);
+
+      return (
+        before.some((each) => isHidden(each)) &&
+        !resolved(value, rules).some((each) => isHidden(each))
+      );
+    }),
+  );
+}
+
+function opensByState(
+  selector: string,
+  { name, value }: Declaration,
+  rules: ReadonlyArray<SheetRule>,
+): boolean {
+  const subject = classesIn(subjectOf(selector));
+
+  return rules.some(
+    (other) =>
+      valueOf(other, name) === value &&
+      other.selectors
+        .flatMap((each) => variantsOf(each))
+        .some(
+          (opened) =>
+            !HOVERED.test(opened) &&
+            OPENED.test(opened) &&
+            classesIn(subjectOf(opened)).join(".") === subject.join("."),
+        ),
+  );
+}
+
+const hasPositiveHover = (selector: string) => HOVERED.test(withoutNegations(selector));
+
+function withoutNegations(selector: string): string {
+  const at = selector.indexOf(":not(");
+
+  if (at < 0) return selector;
+
+  let depth = 1;
+  let end = at + ":not(".length;
+
+  while (depth > 0 && end < selector.length) {
+    const char = selector.charAt(end);
+
+    if (char === "(") depth++;
+    if (char === ")") depth--;
+    end++;
+  }
+
+  return withoutNegations(selector.slice(0, at) + selector.slice(end));
+}
+
+function takesTurnsWithFocus(
+  selector: string,
+  { name, value }: Declaration,
+  rules: ReadonlyArray<SheetRule>,
+): boolean {
+  const subject = subjectKey(selector);
+
+  return rules.some(
+    (other) =>
+      valueOf(other, name) === value &&
+      other.selectors.some(
+        (partner) =>
+          FOCUSED_WHILE_UNHOVERED.every((part) => part.test(partner)) &&
+          !hasPositiveHover(partner) &&
+          subjectKey(partner) === subject,
+      ),
+  );
+}
+
+const bareSubject = (selector: string) => subjectOf(selector).replaceAll(STATES, "");
+
+function yieldsToHoveredSibling(
+  rule: SheetRule,
+  selector: string,
+  { name }: Declaration,
+  rules: ReadonlyArray<SheetRule>,
+): boolean {
+  return rules
+    .slice(rules.indexOf(rule) + 1)
+    .some(
+      (other) =>
+        other.conditions.every((condition) => rule.conditions.includes(condition)) &&
+        other.declarations.some((hiding) => isHiddenBy(hiding, name, rules)) &&
+        other.selectors.some(
+          (partner) =>
+            SIBLING_HOVERED.test(withoutNegations(partner)) &&
+            UNHOVERED.test(subjectOf(partner)) &&
+            bareSubject(partner) === bareSubject(selector),
+        ),
+    );
+}
+
+const isWordless = (content: string) =>
+  LITERAL_CONTENT.test(content) &&
+  !WORD_CHARACTER.test(
+    content.replaceAll(CSS_ESCAPE, (_, code: string) =>
+      String.fromCodePoint(Number.parseInt(code, 16)),
+    ),
+  );
+
+function isMarkInItsOwnRoom(
+  selector: string,
+  { name }: Declaration,
+  atRest: ReadonlyArray<SheetRule>,
+): boolean {
+  const contents = declaredAs(atRest, "content");
+
+  return (
+    PSEUDO_ELEMENT.test(selector) &&
+    KEEPS_ITS_ROOM.test(name) &&
+    contents.length > 0 &&
+    contents.every((content) => isWordless(content)) &&
+    !declaredAs(atRest, "position").some((position) => TAKEN_OUT.test(position))
+  );
+}
+
+function shownOnHover(
+  rule: SheetRule,
+  selector: string,
+  declaration: Declaration,
+  rules: ReadonlyArray<SheetRule>,
+): boolean {
+  const { name, value } = declaration;
+  const atRest = rules.filter(
+    (other) =>
+      !other.selectors.some((each) => HOVERED.test(each)) && appliesWith(other, rule, selector),
+  );
+  const isOnPseudo = /::?(?:before|after)\b/u.test(selector);
+
+  if (
+    opensByState(selector, declaration, rules) ||
+    takesTurnsWithFocus(selector, declaration, rules) ||
+    yieldsToHoveredSibling(rule, selector, declaration, rules) ||
+    isMarkInItsOwnRoom(selector, declaration, atRest)
+  ) {
+    return false;
+  }
+
+  if (name === "content") {
+    return (
+      isOnPseudo &&
+      !NO_CONTENT.test(value) &&
+      !atRest.some((other) => !NO_CONTENT.test(valueOf(other, "content") ?? "none"))
+    );
+  }
+
+  if (name.startsWith("--")) {
+    return unhidesThroughVariable(rule, selector, declaration, atRest, rules);
+  }
+
+  if (isOnPseudo && atRest.some((other) => EMPTY_CONTENT.test(valueOf(other, "content") ?? ""))) {
+    return false;
+  }
+
+  return atRest.some((other) =>
+    other.declarations.some(
+      (hiding) =>
+        isHiddenBy(hiding, name, rules) &&
+        !resolved(value, rules).some((each) => isHiddenBy({ ...hiding, value: each }, name, rules)),
+    ),
+  );
+}
+
+const hoverReveal: Check = (rule, rules) =>
+  rule.selectors.flatMap((selector) => {
+    if (!hasPositiveHover(selector)) return [];
+
+    return rule.declarations.flatMap((declaration) =>
+      variantsOf(selector)
+        .filter((variant) => hasPositiveHover(variant))
+        .some((variant) => shownOnHover(rule, variant, declaration, rules))
+        ? [
+            valueFinding(
+              { ...rule, selectors: [selector] },
+              declaration,
+              "a pointer alone brings this into view, beside what the keyboard focus shows and never for touch. Show it with kit/Tooltip or from state",
+            ),
+          ]
+        : [],
+    );
+  });
+
 const survives = ({ name, value }: Declaration) =>
   KEPT_IN_FORCED.test(name) &&
   !/^(?:none|0|transparent)$/u.test(value) &&
@@ -481,6 +772,7 @@ const CHECKS: ReadonlyArray<Check> = [
   lostOverride,
   defeatedStillness,
   pressedWhileDisabled,
+  hoverReveal,
 ];
 
 const LITERAL = /"[^"\n]*"|'[^'\n]*'|`[^`]*`/gu;
@@ -503,6 +795,21 @@ const PARTNERS: ReadonlyArray<readonly [utility: RegExp, partner: RegExp, messag
   ],
 ];
 
+const OPENED_UTILITY =
+  /(?<![\w-])(?:(?:group|peer)-)?(?:data-\[?(?:open|state|selected|active|expanded)[^\s:]*|aria-(?:expanded|pressed|selected|checked)|open):(?:block|inline|inline-block|flex|inline-flex|grid|contents|table|visible|opacity-(?!0(?![\w.]))[\w.[\]%]+)(?![\w-])/u;
+
+const SHOWN_FROM_NOTHING: ReadonlyArray<readonly [utility: RegExp, hidden: RegExp]> = [
+  [
+    /(?<![\w-])(?:(?:group|peer)-hover(?:\/[\w-]+)?|(?:in-)?\[[^\]\s"'`]*:hover[^\]\s"'`]*\]):(?:(?:before|after):)?(?:block|inline|inline-block|flex|inline-flex|grid|contents|table|visible|content-\[[^\]]*\])(?![\w-])|(?<![\w-])hover:(?:before|after):(?:block|inline|inline-block|flex|inline-flex|grid|visible|content-\[[^\]]*\])(?![\w-])/u,
+    /(?:)/u,
+  ],
+  [
+    /(?<![\w-])(?:group|peer)-hover(?:\/[\w-]+)?:opacity-(?!0(?![\w.]))[\w.[\]%]+/u,
+    /(?<![\w:-])opacity-0(?![\w.])/u,
+  ],
+  [/(?<![\w-])hover:opacity-(?!0(?![\w.]))[\w.[\]%]+/u, /(?<![\w:-])opacity-0(?![\w.])/u],
+];
+
 const lineIn = (text: string, index: number) => String(text.slice(0, index).split("\n").length);
 
 const markupProblems = ({ path, text }: Source): Array<string> => [
@@ -518,6 +825,17 @@ const markupProblems = ({ path, text }: Source): Array<string> => [
       return found === undefined || partner.test(literal)
         ? []
         : [`${path}:${lineIn(text, index)}: ${found}: ${message}`];
+    }),
+  ),
+  ...[...text.matchAll(LITERAL)].flatMap(({ 0: literal, index }) =>
+    SHOWN_FROM_NOTHING.flatMap(([utility, hidden]) => {
+      const found = utility.exec(literal)?.[0];
+
+      return found === undefined || !hidden.test(literal) || OPENED_UTILITY.test(literal)
+        ? []
+        : [
+            `${path}:${lineIn(text, index)}: ${found}: a pointer alone brings this into view. Show it with kit/Tooltip or from state`,
+          ];
     }),
   ),
 ];

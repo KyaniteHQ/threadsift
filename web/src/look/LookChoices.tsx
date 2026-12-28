@@ -39,7 +39,7 @@ function LookRow(props: RowProps) {
   const { row, look, labelId } = props;
 
   return (
-    <div className="grid grid-cols-[6em_minmax(0,1fr)] items-baseline gap-x-s4 text-body phone:gap-x-s3">
+    <div className="grid grid-cols-[min(6em,40%)_minmax(0,1fr)] items-baseline gap-x-s4 text-body phone:gap-x-s3">
       <span id={labelId}>{row.label}</span>
       <Choices labelledBy={labelId} describedBy={describedBy(props)}>
         {row.options.map((option) => (

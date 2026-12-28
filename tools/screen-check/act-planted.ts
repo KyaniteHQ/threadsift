@@ -347,7 +347,8 @@ async function onPlanted<Result>(
   work: (planted: Crew) => Promise<Result>,
 ): Promise<Result> {
   const { port, server: served } = await onFreePort(server);
-  const screens: ReadonlyArray<WalkScreen> = paths.map((path) => ({
+  const screens: ReadonlyArray<WalkScreen> = paths.map((path, turn) => ({
+    turn,
     name: `planted${path}`,
     path,
     shows: SHOWS,

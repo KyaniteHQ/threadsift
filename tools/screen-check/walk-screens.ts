@@ -57,6 +57,7 @@ const CONTEXT_NOT_CLOSED = { event: "walk-context-not-closed", fields: {} } as c
 
 export interface WalkScreen {
   readonly name: string;
+  readonly turn: number;
   readonly path: string;
   readonly shows: Landmarks;
   readonly base: string;
@@ -149,13 +150,13 @@ export async function atStop(
 
     const page = await context.newPage();
     const network = new Network(screen.base, screen.cookie !== null, screen.proposals);
-    const { path, shows } = screen;
+    const { path, shows, turn } = screen;
     const at = `${screen.name}-${width}`;
 
     await network.watch(page);
 
     try {
-      return await work({ page, at, path, shows, isPhone, size, looks, network });
+      return await work({ page, at, turn, path, shows, isPhone, size, looks, network });
     } catch (error) {
       return { controls: [], findings: [{ rule: "walk-stopped", at, what: String(error) }] };
     }

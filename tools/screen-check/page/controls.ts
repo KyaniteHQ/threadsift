@@ -24,6 +24,7 @@ const PROBES = [
   [0.5, 0.15],
   [0.5, 0.85],
 ] as const;
+const EDGE_INSET = 2;
 const VISIBLE_FILL = 1.02;
 const VISIBLE_EDGE = 1.2;
 const PINNED = new Set(["fixed", "sticky"]);
@@ -120,9 +121,19 @@ function covered(element: HTMLElement): Array<Fault> {
   const { paddingLeft, paddingRight } = getComputedStyle(element);
   const start = box.left + px(paddingLeft);
   const width = box.width - px(paddingLeft) - px(paddingRight);
-  const cover = PROBES.map(([across, down]) =>
-    document.elementFromPoint(start + width * across, box.top + box.height * down),
-  ).find((hit) => isCover(element, hit));
+  const inner = PROBES.map(
+    ([across, down]) => [start + width * across, box.top + box.height * down] as const,
+  );
+  const [middle, level] = [box.left + box.width / 2, box.top + box.height / 2];
+  const edges = [
+    [box.left + EDGE_INSET, level],
+    [box.right - EDGE_INSET, level],
+    [middle, box.top + EDGE_INSET],
+    [middle, box.bottom - EDGE_INSET],
+  ] as const;
+  const cover = [...inner, ...edges]
+    .map(([x, y]) => document.elementFromPoint(x, y))
+    .find((hit) => isCover(element, hit));
 
   return cover === undefined || cover === null
     ? []

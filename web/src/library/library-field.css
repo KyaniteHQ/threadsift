@@ -117,7 +117,8 @@
   }
   .it-dot {
     inset-block-start: var(--s2);
-    inset-inline-start: calc((var(--dot) - var(--target)) / 2);
+    inset-inline-start: calc((var(--dot) - var(--ctl-h)) / 2);
+    width: var(--ctl-h);
   }
   .it-sum {
     margin-block-start: var(--s1);

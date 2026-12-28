@@ -7,11 +7,13 @@ import { Tooltip } from "./Tooltip.tsx";
 export const QUIET_BUTTON =
   "btn btn-plain min-h-target min-w-target justify-items-start border-transparent px-0 text-body font-control underline underline-offset-[0.28em] [--button-over:transparent] hover:decoration-2";
 
-export const DANGER_BUTTON = "btn min-h-target border-warn px-s5 text-body font-control text-warn";
+export const DANGER_BUTTON =
+  "btn min-h-target whitespace-normal border-warn px-s5 text-body font-control text-warn";
 
-export const MAIN_BUTTON = "btn btn-acc min-h-target px-s5 text-body font-control";
+export const MAIN_BUTTON =
+  "btn btn-acc min-h-target whitespace-normal px-s5 text-body font-control";
 
-export const OUTLINED_BUTTON = "btn min-h-target px-s5 text-body font-control";
+export const OUTLINED_BUTTON = "btn min-h-target whitespace-normal px-s5 text-body font-control";
 
 const SETTING_CLASS = {
   main: `${MAIN_BUTTON} swap`,

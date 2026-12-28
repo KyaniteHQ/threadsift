@@ -26,7 +26,15 @@ const FIRST_LOADS = 2;
 const SLOW_FACE_MS = 500;
 const FIRST: Landmarks = [{ role: "heading", name: "Planted" }];
 
+const PLAIN = [{ style: "plain" }] as const;
+const GROUPS = {
+  desktop: { widths: ["desktop"], styles: PLAIN },
+  phone: { widths: ["phone"], styles: PLAIN },
+  styled: { widths: ["desktop"], styles: [...PLAIN, { style: "other" }] },
+} as const;
+
 interface Planted {
+  readonly group?: keyof typeof GROUPS;
   readonly body: string;
   readonly later?: string;
   readonly face?: string;
@@ -182,6 +190,100 @@ const PLANTED: Readonly<Record<string, Planted>> = {
       <button onclick="this.style.fontFamily = 'Slow, serif'">Slow face</button>`,
     faults: [],
   },
+  "small-field": {
+    group: "phone",
+    body: `
+      <style>input { min-height: 44px; } .app[data-size="small"] input { font-size: 13px; }</style>
+      <label>Small field <input></label>
+      <script>document.querySelector(".app").dataset.size = "large"</script>`,
+    faults: ['small-field: label > input "Small field" has text of 13px'],
+  },
+  "twin-field": {
+    group: "phone",
+    body: `
+      <style>input { min-height: 44px; } .app[data-size="small"] .far input { font-size: 13px; }</style>
+      <div><label>Twin <input></label></div>
+      <div class="far"><label>Twin <input></label></div>
+      <script>document.querySelector(".app").dataset.size = "large"</script>`,
+    faults: ['small-field: label > input "Twin" has text of 13px'],
+  },
+  "no-text-size": {
+    group: "phone",
+    body: `<style>input { min-height: 44px; }</style><label>Unsized <input></label>`,
+    faults: ["small-field: no element carries data-size"],
+  },
+  "narrow-memory": {
+    body: `
+      <div><button>Told by a font</button></div>
+      <div><button>Told by a size</button></div>
+      <div><button>Told at a phone width</button></div>
+      <script>
+        const [byFont, bySize, byPhone] = document.querySelectorAll("button");
+        const app = document.querySelector(".app");
+        const indent = (button) => { if (app.clientWidth < 1000) button.style.marginInlineStart = "24px"; };
+        document.fonts.addEventListener("loadingdone", () => indent(byFont));
+        addEventListener("resize", () => { if (app.clientWidth >= 1000) byFont.style.marginInlineStart = ""; });
+        new ResizeObserver(() => indent(bySize)).observe(app);
+        new ResizeObserver(() => { if (app.clientWidth < 400) byPhone.style.marginInlineStart = "24px"; }).observe(app);
+      </script>`,
+    faults: [
+      'narrow-memory: div > button "Told by a font"',
+      'narrow-memory: div > button "Told by a size"',
+      'narrow-memory: div > button "Told at a phone width"',
+    ],
+  },
+  "large-text": {
+    body: `<div style="display: flex; flex-direction: column; align-items: start; gap: 40px"><button style="width: 160px; font-size: 1rem; white-space: nowrap">A label of words</button><button style="width: 120px; overflow: clip"><span style="display: block; overflow: clip; font-size: 1rem; line-height: 1.4; white-space: nowrap; text-overflow: ellipsis">A name cut short</span></button><button style="width: 120px; font-size: 1rem"><span style="display: -webkit-box; overflow: clip; -webkit-box-orient: vertical; -webkit-line-clamp: 1">A quote cut after its first line</span></button><button style="height: 34px; padding: 0; font-size: 1rem">Tall</button><button style="height: 40px; padding: 0; width: 100px; font-size: 1rem">Words that wrap</button><button style="height: 44px; width: 120px; padding: 0; overflow: clip; text-overflow: ellipsis; font-size: 1rem; line-height: 1.2">Wraps over two lines</button></div>
+      <div style="display: flex; flex-direction: column; align-items: start; gap: 40px"><button style="width: 110px; font-size: 1rem">Twin save</button><button style="width: 110px; height: 34px; padding: 0; font-size: 1rem">Twin save</button></div>
+      <style>.grows, .grows * { font-size: 1rem; line-height: 1.4; }</style>
+      <div class="grows" style="display: grid; grid-template-columns: repeat(2, 100px); gap: 40px"><a href="#tabs" style="display: flex; min-width: 0; min-height: 44px">Highlights</a><a href="#tabs" style="display: flex; min-width: 0; min-height: 44px">Log</a></div>
+      <div class="grows" style="display: flex; flex-direction: column; gap: 40px; width: 200px">
+        <p style="white-space: nowrap">A change in one line</p>
+        <div style="white-space: nowrap"><span>Inline words run on too</span></div>
+        <table style="table-layout: fixed; width: 200px"><tr><td style="white-space: nowrap">Fixed column</td><td>b</td></tr></table>
+        <div style="overflow: auto; white-space: nowrap">A long line that a reader scrolls</div>
+        <p>Words that wrap as they should</p>
+        <div style="display: -webkit-box; overflow: clip; -webkit-box-orient: vertical; -webkit-line-clamp: 1"><p>A folded comment that runs over many lines of its own</p></div>
+        <div style="white-space: pre-wrap">Spaces hang                                        here</div>
+        <a href="#row" style="display: flex; align-items: center; height: 44px"><bdi>Wraps in a fixed row</bdi></a>
+      </div>`,
+    faults: [
+      'big-text-spill: div > button "Wraps over two lines"',
+      'big-text-spill: div > button "Twin save"',
+      'big-text-spill: div > button "A label of words"',
+      'big-text-spill: div > button "Words that wrap"',
+      'big-text-spill: div.grows > a "Highlights"',
+      'big-text-spill: div.grows > p "A change in one line"',
+      'big-text-spill: div.grows > div "Inline words run on too"',
+      'big-text-spill: tr > td "Fixed column"',
+      'big-text-spill: div.grows > a "Wraps in a fixed row"',
+    ],
+  },
+  sliver: {
+    body: `<div style="height: 48px; overflow: auto"><div style="height: 53px">Sliver</div></div>`,
+    faults: ["sliver-scroll: main > div"],
+  },
+  "covered-edge": {
+    body: `<div><button style="height: 100px">Edge press</button></div><a href="#edge" style="position: absolute; margin-top: -4px; width: 200px; height: 24px" aria-label="Edge link"></a>`,
+    faults: ['covered: div > button "Edge press" lies under a "Edge link"'],
+  },
+  "covered-side": {
+    body: `<div><button style="box-sizing: border-box; width: 100px; padding: 12px 20px">Side</button></div><a href="#side" style="position: absolute; margin-top: -40px; margin-left: 96px; width: 24px; height: 30px; border: 2px solid #000" aria-label="Side link">go</a>`,
+    faults: ['covered: div > button "Side" lies under a "Side link"'],
+  },
+  "turn-first": { group: "styled", body: `<button>Sound press</button>`, faults: [] },
+  "turn-second": {
+    group: "styled",
+    body: `
+      <style>[data-style="other"] .squat { box-sizing: border-box; height: 34px; padding: 0; width: 100px; font-size: 1rem; }</style>
+      <div><button class="squat">Words that wrap</button></div>
+      <button onclick="this.nextElementSibling.showModal()">Open squat dialog</button>
+      <dialog><div><button class="squat">Words inside wrap</button></div></dialog>`,
+    faults: [
+      'big-text-spill: div > button.squat "Words that wrap"',
+      'big-text-spill: div > button.squat "Words inside wrap"',
+    ],
+  },
   "dark-icon": {
     body: `<button aria-label="Dark icon" style="background: #000"><svg width="20" height="20"><path d="M0 0h20v20H0z" fill="#000"/></svg></button>`,
     faults: ['faint-mark: main > button "Dark icon"'],
@@ -267,29 +369,39 @@ export async function plantedSurprises(browser: Browser, atOnce: number): Promis
     createServer({ keepAliveTimeout: KEEP_ALIVE_MS }, answerer(face)),
   );
 
+  const walkGroup = (group: keyof typeof GROUPS) => {
+    const { styles, widths } = GROUPS[group];
+
+    return walkScreens(browser, {
+      atOnce,
+      playedElsewhere: null,
+      widths,
+      looks: {
+        storageKey: STORAGE_KEY,
+        savePath: "/api/look",
+        first: { style: "plain", theme: "light" },
+        styles,
+        themes: ["light", "dark"],
+        textSizes: { attribute: "data-size", options: ["small", "large"] },
+      },
+      screens: Object.entries(PLANTED)
+        .filter(([, planted]) => (planted.group ?? "desktop") === group)
+        .map(([name, { shows = FIRST }], turn) => ({
+          name,
+          turn,
+          path: `/${name}`,
+          shows,
+          base: `http://127.0.0.1:${String(port)}`,
+          cookie: null,
+        })),
+    });
+  };
+
   return withCleanup(
     { event: "planted-pages-not-closed", fields: {} },
     async () =>
       surprises(
-        await walkScreens(browser, {
-          atOnce,
-          playedElsewhere: null,
-          widths: ["desktop"],
-          looks: {
-            storageKey: STORAGE_KEY,
-            savePath: "/api/look",
-            first: { style: "plain", theme: "light" },
-            styles: [{ style: "plain" }],
-            themes: ["light", "dark"],
-          },
-          screens: Object.entries(PLANTED).map(([name, { shows = FIRST }]) => ({
-            name,
-            path: `/${name}`,
-            shows,
-            base: `http://127.0.0.1:${String(port)}`,
-            cookie: null,
-          })),
-        }),
+        (await Promise.all([walkGroup("desktop"), walkGroup("phone"), walkGroup("styled")])).flat(),
       ),
     async () => {
       server.closeAllConnections();
