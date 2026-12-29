@@ -1,12 +1,6 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 
-import { NOTHING } from "../../../src/core/contract/nothing.ts";
-
-export function useEscapeDismissal(
-  shown: () => boolean,
-  dismiss: () => void,
-  listening = true,
-): void {
+export function useEscapeDismissal(shown: () => boolean, dismiss: () => void): void {
   const consuming = useRef(false);
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
@@ -24,8 +18,6 @@ export function useEscapeDismissal(
   });
 
   useEffect(() => {
-    if (!listening) return NOTHING;
-
     const press = (event: KeyboardEvent): void => {
       onKeyDown(event);
     };
@@ -40,5 +32,5 @@ export function useEscapeDismissal(
       document.removeEventListener("keydown", press, { capture: true });
       document.removeEventListener("keyup", release, { capture: true });
     };
-  }, [listening]);
+  }, []);
 }
