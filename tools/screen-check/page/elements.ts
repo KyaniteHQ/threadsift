@@ -27,6 +27,18 @@ export const drawnControls = (wanted: string): Array<HTMLElement> =>
 export const isChoice = (element: Element): element is HTMLInputElement =>
   element instanceof HTMLInputElement && ["checkbox", "radio"].includes(element.type);
 
+export const isTextField = (field: Element): field is HTMLInputElement | HTMLTextAreaElement =>
+  field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement;
+
+export const takesDigits = (field: HTMLInputElement | HTMLTextAreaElement) =>
+  field.type === "number" || ["decimal", "numeric"].includes(field.inputMode);
+
+export function setValue(field: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")?.set?.call(field, value);
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  field.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
 export const holderOf = (element: Element): Element =>
   isChoice(element) ? (element.closest("label") ?? element.labels?.[0] ?? element) : element;
 

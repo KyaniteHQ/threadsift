@@ -1,4 +1,15 @@
-import { app, drawnControls, FIELDS, holderOf, isDrawn, px, wordsOf } from "./elements.ts";
+import {
+  app,
+  drawnControls,
+  FIELDS,
+  holderOf,
+  isDrawn,
+  isTextField,
+  px,
+  setValue,
+  takesDigits,
+  wordsOf,
+} from "./elements.ts";
 import { calm } from "./look.ts";
 
 const PRESSABLE =
@@ -300,9 +311,6 @@ Object.defineProperty(navigator.clipboard, "writeText", {
 const scrolled = () =>
   [...document.querySelectorAll("*")].reduce((sum, element) => sum + element.scrollTop, 0);
 
-const isTextField = (field: Element): field is HTMLInputElement | HTMLTextAreaElement =>
-  field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement;
-
 const textFields = (within: Element) =>
   [...within.querySelectorAll(TYPED)].flatMap((field) =>
     isTextField(field) && isDrawn(field) ? [field] : [],
@@ -311,19 +319,11 @@ const textFields = (within: Element) =>
 function sampleFor(field: HTMLInputElement | HTMLTextAreaElement, nth: number): string {
   if (field.type === "url" || field.inputMode === "url") return "https://typed.example/hook";
 
-  if (field.type === "number" || ["decimal", "numeric"].includes(field.inputMode)) {
-    return String(nth + 3);
-  }
+  if (takesDigits(field)) return String(nth + 3);
 
   if (field instanceof HTMLTextAreaElement) return `https://typed.example/line-${String(nth)}`;
 
   return `typed/value-${String(nth)}-1234567890`;
-}
-
-function setValue(field: HTMLInputElement | HTMLTextAreaElement, value: string): void {
-  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")?.set?.call(field, value);
-  field.dispatchEvent(new Event("input", { bubbles: true }));
-  field.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
 function namedFields(): Array<readonly [string, HTMLInputElement | HTMLTextAreaElement]> {

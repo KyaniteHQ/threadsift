@@ -5,6 +5,7 @@ import {
   FIELDS,
   isChoice,
   isOff,
+  isTextField,
   layerOf,
   nameOf,
   parentsOf,
@@ -31,9 +32,7 @@ const PINNED = new Set(["fixed", "sticky"]);
 const TARGETS = `${CONTROLS}, mark, [role='link']`;
 
 function cutValue(element: HTMLElement): Array<Fault> {
-  const isGiven =
-    (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) &&
-    element.readOnly;
+  const isGiven = isTextField(element) && element.readOnly;
   const isWide = element.scrollWidth > element.clientWidth + 1;
   const isCutCode =
     element.matches(CODE) && CUTS.has(getComputedStyle(element).overflowX) && isWide;
