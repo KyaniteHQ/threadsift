@@ -1,9 +1,6 @@
 import { globSync, readFileSync } from "node:fs";
 
-interface Source {
-  readonly path: string;
-  readonly text: string;
-}
+import type { Source } from "./length-rules.ts";
 
 export function sourcesUnder(root: URL, pattern: string): Array<Source> {
   const paths = globSync(pattern, { cwd: root }).toSorted();
