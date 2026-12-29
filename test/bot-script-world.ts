@@ -10,23 +10,10 @@ import type { Listening } from "./loopback-server.ts";
 import { sentIntake } from "./x-intake-fixtures.ts";
 import type { IntakeTask } from "./x-intake-fixtures.ts";
 
-interface Servers {
-  readonly real: Listening;
-  readonly failing: Listening;
-}
-
 interface Library {
   readonly agentToken: string;
   readonly candidate: number;
   readonly source: number;
-}
-
-async function shutDown(): Promise<Listening> {
-  const down = await Instance.start({ secretKey: SECRET_KEY });
-
-  await down.close();
-
-  return listening((request) => down.fetch(request));
 }
 
 export class ScriptWorld {
@@ -35,15 +22,15 @@ export class ScriptWorld {
   readonly agentToken: string;
   readonly candidate: number;
   private readonly source: number;
-  private readonly servers: Servers;
+  private readonly real: Listening;
   private readonly resources = new AsyncDisposableStack();
 
-  private constructor(instance: Instance, library: Library, servers: Servers) {
+  private constructor(instance: Instance, library: Library, real: Listening) {
     this.instance = instance;
     this.agentToken = library.agentToken;
     this.candidate = library.candidate;
     this.source = library.source;
-    this.servers = servers;
+    this.real = real;
   }
 
   static async start(): Promise<ScriptWorld> {
@@ -68,14 +55,10 @@ export class ScriptWorld {
 
     cleanup.defer(() => real.stop());
 
-    const failing = await shutDown();
-
-    cleanup.defer(() => failing.stop());
-
     const world = new ScriptWorld(
       instance,
       { agentToken: value, candidate: library.candidates[0], source: library.source },
-      { real, failing },
+      real,
     );
 
     world.resources.use(cleanup.move());
@@ -87,11 +70,7 @@ export class ScriptWorld {
   }
 
   get address(): string {
-    return this.servers.real.url;
-  }
-
-  get failingAddress(): string {
-    return this.servers.failing.url;
+    return this.real.url;
   }
 
   env(url = this.address, token = this.agentToken) {
