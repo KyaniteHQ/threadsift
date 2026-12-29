@@ -1,10 +1,7 @@
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { definitionOf } from "../shared/bindings.ts";
+import { importedModule } from "../shared/bindings.ts";
 import {
   bindingOf,
   bodyOf,
@@ -63,22 +60,10 @@ function listensForSignals(context: Context): boolean {
   );
 }
 
-function fromHandler(context: Context, call: Call): boolean {
-  if (call.callee.type !== "Identifier") return false;
-
-  const parent = definitionOf(context, call.callee)?.parent;
-
-  if (parent?.type !== "ImportDeclaration" || !parent.source.value.startsWith(".")) return false;
-
-  const module = resolve(dirname(context.filename), parent.source.value);
-
-  return existsSync(module) && HANDLES_SIGNALS.test(readFileSync(module, "utf8"));
-}
-
 function givenToHolder(context: Context, start: Node): boolean {
   for (let call = enclosing(start, CALLS); call !== null; call = enclosing(call, CALLS)) {
     if (call.type !== "CallExpression") return false;
-    if (fromHandler(context, call)) return true;
+    if (HANDLES_SIGNALS.test(importedModule(context, call.callee))) return true;
 
     if (calledMethod(call) === "own" && call.callee.type === "MemberExpression") {
       const { object } = call.callee;

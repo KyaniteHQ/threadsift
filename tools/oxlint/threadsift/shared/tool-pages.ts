@@ -1,9 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { definitionOf, isParameter } from "./bindings.ts";
+import { definitionOf, importedModule, isParameter } from "./bindings.ts";
 import {
   bindingOf,
   bodyOf,
@@ -15,6 +12,7 @@ import {
   receiverOf,
   runsUnder,
   sourceOf,
+  STARTS_TIMER,
   timersOf,
   unwrapped,
 } from "./tool-calls.ts";
@@ -24,7 +22,6 @@ type Node = ESTree.Node;
 type Call = ESTree.CallExpression;
 const BROWSER_RUNS: ReadonlySet<string | null> = new Set(["launchPersistentContext", "newContext"]);
 const CLOSERS: ReadonlySet<string | null> = new Set(["close", "kill"]);
-const STARTS_TIMER = /\bsetTimeout\(/u;
 const REJECTS = /\breject\(/u;
 const PROMISES: ReadonlySet<string> = new Set(["NewExpression"]);
 
@@ -64,16 +61,9 @@ export function opensPage(context: Context, call: Call): boolean {
 }
 
 function isDeadline(context: Context, call: Call): boolean {
-  if (call.callee.type === "Identifier") {
-    const parent = definitionOf(context, call.callee)?.parent;
+  const text = importedModule(context, call.callee);
 
-    if (parent?.type === "ImportDeclaration" && parent.source.value.startsWith(".")) {
-      const module = resolve(dirname(context.filename), parent.source.value);
-      const text = existsSync(module) ? readFileSync(module, "utf8") : "";
-
-      return STARTS_TIMER.test(text) && REJECTS.test(text);
-    }
-  }
+  if (STARTS_TIMER.test(text) && REJECTS.test(text)) return true;
 
   const body = bodyOf(context, call.callee);
   const isRace = calledMethod(call) === "race" && receiverOf(call) === "Promise";

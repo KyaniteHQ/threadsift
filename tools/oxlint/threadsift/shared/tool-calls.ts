@@ -1,9 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { definitionOf } from "./bindings.ts";
+import { definitionOf, importedModule } from "./bindings.ts";
 import { calledMethod, enclosing, FUNCTIONS, propertyOf, someWithin } from "./tree.ts";
 
 type Node = ESTree.Node;
@@ -13,7 +10,7 @@ type Call = ESTree.CallExpression;
 const MAX_CALL_DEPTH = 3;
 const MAX_NAME_DEPTH = 4;
 const CHILD_PROCESS: ReadonlySet<string> = new Set(["node:child_process"]);
-const STARTS_TIMER = /\bsetTimeout\(/u;
+export const STARTS_TIMER = /\bsetTimeout\(/u;
 const REJECTS = /\b(?:race|reject)\(|\bthrow\b/u;
 const PAUSES: ReadonlySet<string> = new Set(["node:timers/promises"]);
 const PAUSE_ALIAS = /\bsetTimeout as (\w+)[^;\n]*from "node:timers\/promises"/u;
@@ -330,18 +327,6 @@ function isPlainPause(node: Node): boolean {
     only.callee.type === "Identifier" &&
     only.callee.name === "setTimeout"
   );
-}
-
-function importedModule(context: Context, name: Node): string {
-  if (name.type !== "Identifier") return "";
-
-  const from = definitionOf(context, name)?.parent;
-
-  if (from?.type !== "ImportDeclaration" || !from.source.value.startsWith(".")) return "";
-
-  const module = resolve(dirname(context.filename), from.source.value);
-
-  return existsSync(module) ? readFileSync(module, "utf8") : "";
 }
 
 export function importedText(context: Context, name: Node): string {

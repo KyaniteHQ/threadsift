@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { dirname, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -253,36 +253,43 @@ export function functionOf(context: Context, callee: ESTree.Node): ESTree.Node |
   return member.value !== null && "params" in member.value ? member.value : null;
 }
 
-const sources = new Map<string, string>();
+const sources = new Map<string, Readonly<{ mtimeMs: number; text: string }>>();
 
 function sourceOf(module: string): string {
+  const mtimeMs = statSync(module, { throwIfNoEntry: false })?.mtimeMs;
+
+  if (mtimeMs === undefined) return "";
+
   const known = sources.get(module);
 
-  if (known !== undefined) return known;
+  if (known?.mtimeMs === mtimeMs) return known.text;
 
-  const text = existsSync(module) ? readFileSync(module, "utf8") : "";
+  const text = readFileSync(module, "utf8");
 
-  sources.set(module, text);
+  sources.set(module, { mtimeMs, text });
 
   return text;
 }
 
+export function importedModule(context: Context, name: ESTree.Node): string {
+  const from = variableOf(context, name)?.defs[0]?.parent;
+
+  return from?.type === "ImportDeclaration" && from.source.value.startsWith(".")
+    ? sourceOf(resolve(dirname(context.filename), from.source.value))
+    : "";
+}
+
 function importedReturnsPromise(context: Context, callee: ESTree.Node): boolean {
-  if (callee.type !== "Identifier") return false;
+  const node = variableOf(context, callee)?.defs[0]?.node;
 
-  const { node, parent } = definitionOf(context, callee) ?? { node: null, parent: null };
+  if (node?.type !== "ImportSpecifier" || node.imported.type !== "Identifier") return false;
 
-  if (parent?.type !== "ImportDeclaration" || node?.type !== "ImportSpecifier") return false;
-
-  if (!parent.source.value.startsWith(".") || node.imported.type !== "Identifier") return false;
-
-  const text = sourceOf(resolve(dirname(context.filename), parent.source.value));
   const { name } = node.imported;
 
   return new RegExp(
     String.raw`export (?:async function ${name}\b|const ${name} = async\b|function ${name}\b[^{]*?\): Promise<)`,
     "u",
-  ).test(text);
+  ).test(importedModule(context, callee));
 }
 
 function returnsPromise(context: Context, callee: ESTree.Node): boolean {
