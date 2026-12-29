@@ -29,7 +29,11 @@ interface ChangeWriter {
   readonly untouched: () => boolean;
   readonly callsLeft: () => number;
   readonly spend: (calls: number) => void;
-  readonly line: (stream: Readonly<Stream>, bytes: Uint8Array, row: RecordRow | null) => void;
+  readonly line: (
+    stream: Readonly<Stream>,
+    bytes: Uint8Array,
+    change: Readonly<{ row: RecordRow | null; key: string }>,
+  ) => void;
   readonly refused: () => RefusedRecords;
   readonly file: (name: string, bytes: Uint8Array) => boolean;
   readonly take: (file: Readonly<ZipFile>) => boolean;
@@ -98,8 +102,10 @@ export function changeWriter(
   start: SliceSpent,
   {
     records: before,
+    rowLimit,
     refused: refusedBefore,
   }: Readonly<{
+    rowLimit: number;
     records: ReadonlyArray<ChangeRecords>;
     refused: RefusedRecords;
   }>,
@@ -127,7 +133,7 @@ export function changeWriter(
     spend: (spent) => {
       calls += spent;
     },
-    line: (stream, bytes, row) => {
+    line: (stream, bytes, { row, key }) => {
       const held = pending.find((each) => sameStream(each.stream, stream));
 
       if (held === undefined) pending.push({ stream, lines: [bytes] });
@@ -135,7 +141,7 @@ export function changeWriter(
 
       used += bytes.length;
 
-      if (row !== null) refused = withRefused(refused, [refusedRecord(stream.table, row, bytes)]);
+      refused = withRefused(refused, [refusedRecord({ ...stream, rowLimit, key }, row, bytes)]);
     },
     refused: () => refused,
     file: (name, bytes) => take({ name: `${root}/${name}`, bytes }),

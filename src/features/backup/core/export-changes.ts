@@ -92,7 +92,7 @@ interface ChangesOfSlice extends Ended {
 }
 
 export async function changesOfSlice(
-  ports: Readonly<Pick<Ports, "db" | "files">>,
+  ports: Readonly<Pick<Ports, "db" | "files" | "config">>,
   {
     root,
     createdAt,
@@ -108,6 +108,7 @@ export async function changesOfSlice(
 ): Promise<ChangesOfSlice> {
   const writer = changeWriter(root, spent, {
     records: tally.changes.records,
+    rowLimit: ports.config.restoreRowLimit,
     refused: tally.refused,
   });
   const ended = await advanced({ ports, writer, floor: changesFrom }, tally.changes, {

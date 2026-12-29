@@ -1,4 +1,7 @@
-import { RESTORE_DIRECTORY_ENTRIES } from "../../core/contract/restore-contract.ts";
+import {
+  RESTORE_DIRECTORY_ENTRIES,
+  RESTORE_ROW_BYTES,
+} from "../../core/contract/restore-contract.ts";
 import { report } from "../../core/kernel/failure-log.ts";
 import type { Ports } from "../../core/kernel/ports.ts";
 import type { LogRecovery } from "../../features/access/core/log-recovery.ts";
@@ -42,6 +45,7 @@ export async function startNode(
     {
       limits: {
         configHome: "environment",
+        restoreRowLimit: RESTORE_ROW_BYTES.container,
         restoreEntryLimit: RESTORE_DIRECTORY_ENTRIES.container,
       },
       db,

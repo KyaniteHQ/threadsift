@@ -55,6 +55,11 @@ export const RESTORE_UNDO_ROWS = 500;
 
 export const RESTORE_UNIT_BYTES = 1_500_000;
 
+export const RESTORE_ROW_BYTES = {
+  cloudflare: 2_000_000,
+  container: Number.POSITIVE_INFINITY,
+} as const;
+
 export const RESTORE_LINE_BYTES = 8 * 1024 * 1024;
 
 export const RESTORE_CHECK_BYTES = RESTORE_LINE_BYTES + 256 * 1024;

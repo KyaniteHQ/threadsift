@@ -40,7 +40,10 @@ function jsonSource(json: string): Source {
 function rowSource(row: Readonly<Row>): Source {
   return {
     from: sql`(select 1)`,
-    get: (column) => sql`${row[column] ?? null}`,
+    get: (column) => {
+      const value = row[column] ?? null;
+      return Number.isSafeInteger(value) ? sql`cast(${value} as integer)` : sql`${value}`;
+    },
   };
 }
 
@@ -62,7 +65,7 @@ function parentsPresent(spec: Readonly<TableSpec>, { get }: Readonly<Source>): S
 function valueOf(spec: Readonly<TableSpec>, name: string, source: Readonly<Source>): SQL {
   const rewrite = spec.rewrites[name];
 
-  if (rewrite !== undefined) return rewrite(source.get);
+  if (rewrite !== undefined) return rewrite.expression(source.get);
 
   return spec.names.has(name) ? source.get(name) : sql`null`;
 }

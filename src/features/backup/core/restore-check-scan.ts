@@ -14,12 +14,14 @@ import type { RecordFile, RecordLayout } from "./restore-record-entries.ts";
 import { RestoreRefused } from "./restore-refusal.ts";
 import { lineVerdict, tableSpec } from "./restore-registry.ts";
 import type { TableSpec } from "./restore-registry.ts";
+import { fitsRecord } from "./restore-row-size.ts";
 import { isAbsent } from "./restore-rules.ts";
 import type { Release } from "./restore-source.ts";
 import { bytesAt, checkedCrc, entrySpan, spanIn } from "./zip-read.ts";
 import type { ZipEntry, ZipRegion, ZipSource } from "./zip-read.ts";
 
 export interface Env extends Release {
+  readonly rowLimit: number;
   readonly source: Readonly<ZipSource>;
   readonly layout: RecordLayout;
 }
@@ -31,6 +33,7 @@ interface Scan {
 }
 
 interface Scanned {
+  readonly rowLimit: number;
   readonly spec: TableSpec;
   readonly stream: RecordFile;
 }
@@ -39,7 +42,9 @@ function scannedOf(env: Readonly<Env>, entry: Readonly<ZipEntry>): Scanned | und
   const stream = env.layout(entry);
   const spec = stream === null ? undefined : tableSpec(stream.table);
 
-  return spec === undefined || stream === null ? undefined : { spec, stream };
+  return spec === undefined || stream === null
+    ? undefined
+    : { spec, stream, rowLimit: env.rowLimit };
 }
 
 function countKey(stream: Readonly<Pick<RecordFile, "table" | "pass">>): string {
@@ -76,21 +81,28 @@ function heldKey(
     : [{ table: heldTable(spec.name), key, pass }];
 }
 
-function checkedLine(
-  { spec, stream }: Readonly<Scanned>,
-  line: Uint8Array,
-  number: number,
-): Checked {
+function checkedLine(record: Readonly<Scanned>, line: Uint8Array, number: number): Checked {
+  const { spec, stream, rowLimit } = record;
+  const checkSize = (row: Row | null, key: string | null) => {
+    if (!fitsRecord(spec, { row, key, pass: stream.pass, bytes: line.length, limit: rowLimit })) {
+      throw new RestoreRefused(
+        "format",
+        `The row on line ${String(number)} of ${stream.entry.name} exceeds the database limit of ${String(rowLimit)} bytes`,
+      );
+    }
+  };
   const where = `line ${String(number)} of a record file of the table ${spec.name}`;
   const fits = line.length <= RESTORE_LINE_BYTES;
 
   if (stream.pass === null) {
     const row = checkedRow(spec, fits ? parsedRow(line) : null, where);
+    const key = keyedRow(spec.name, row)?.key ?? null;
+    checkSize(row, key);
 
     return {
       open: isAbsent(row[OPEN_WORK_FIELD]) ? 0 : 1,
       changed: [],
-      held: heldKey(spec, keyedRow(spec.name, row)?.key ?? null, 0),
+      held: heldKey(spec, key, 0),
     };
   }
 
@@ -101,6 +113,7 @@ function checkedLine(
   }
 
   if (keyed.row !== null) checkedRow(spec, keyed.row, where);
+  checkSize(keyed.row, keyed.key);
 
   return {
     open: 0,
