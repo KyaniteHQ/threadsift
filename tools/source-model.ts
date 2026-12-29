@@ -90,18 +90,6 @@ export function memberName(node: Node): string | null {
     : null;
 }
 
-export function propertyOf(node: Node | undefined, name: string): Node | null {
-  const object = node === undefined ? null : unwrapped(node);
-
-  if (object?.type !== "ObjectExpression") return null;
-
-  for (const property of object.properties) {
-    if (property.type === "Property" && keyName(property.key) === name) return property.value;
-  }
-
-  return null;
-}
-
 export function namesBound(pattern: Node | null): ReadonlyArray<string> {
   if (pattern === null) return [];
 
