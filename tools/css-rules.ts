@@ -263,7 +263,7 @@ const forcedGround: Check = (rule) => {
 
 const vanishingMark: Check = (rule, rules) => {
   const ground = rule.declarations.find(({ name }) => /^background(?:-color)?$/u.test(name));
-  const isBox = /^(?:""|'')$/u.test(valueOf(rule, "content") ?? "");
+  const isBox = EMPTY_CONTENT.test(valueOf(rule, "content") ?? "");
 
   if (isForced(rule) || !isBox || ground === undefined || GROUND.test(ground.value)) return [];
 
@@ -600,7 +600,7 @@ function shownOnHover(
     (other) =>
       !other.selectors.some((each) => HOVERED.test(each)) && appliesWith(other, rule, selector),
   );
-  const isOnPseudo = /::?(?:before|after)\b/u.test(selector);
+  const isOnPseudo = PSEUDO_ELEMENT.test(selector);
 
   if (
     opensByState(selector, declaration, rules) ||
