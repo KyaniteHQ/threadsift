@@ -2,6 +2,7 @@ import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts"
 import { ScriptFolder } from "./bot-script-run.ts";
 import { intakeExample } from "./bot-skills-examples.ts";
 import { relatedLibrary, retireTasks, saveBot } from "./bot-task-fixtures.ts";
+import type { BotLibrary } from "./bot-task-fixtures.ts";
 import { taskAfterStart } from "./bot-task-lifecycle.ts";
 import { fetcherFile } from "./fetcher-record.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -10,26 +11,17 @@ import type { Listening } from "./loopback-server.ts";
 import { sentIntake } from "./x-intake-fixtures.ts";
 import type { IntakeTask } from "./x-intake-fixtures.ts";
 
-interface Library {
-  readonly agentToken: string;
-  readonly candidate: number;
-  readonly source: number;
-}
-
 export class ScriptWorld {
   readonly folder = new ScriptFolder();
   readonly instance: Instance;
   readonly agentToken: string;
-  readonly candidate: number;
-  private readonly source: number;
+  private related: Promise<BotLibrary> | null = null;
   private readonly real: Listening;
   private readonly resources = new AsyncDisposableStack();
 
-  private constructor(instance: Instance, library: Library, real: Listening) {
+  private constructor(instance: Instance, agentToken: string, real: Listening) {
     this.instance = instance;
-    this.agentToken = library.agentToken;
-    this.candidate = library.candidate;
-    this.source = library.source;
+    this.agentToken = agentToken;
     this.real = real;
   }
 
@@ -44,8 +36,6 @@ export class ScriptWorld {
     await instance.setUp();
     await saveBot(instance);
 
-    const library = await relatedLibrary(instance);
-
     const { value } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
       name: "bot-script",
       scopes: ["read", "add"],
@@ -55,11 +45,7 @@ export class ScriptWorld {
 
     cleanup.defer(() => real.stop());
 
-    const world = new ScriptWorld(
-      instance,
-      { agentToken: value, candidate: library.candidates[0], source: library.source },
-      real,
-    );
+    const world = new ScriptWorld(instance, value, real);
 
     world.resources.use(cleanup.move());
     world.resources.defer(() => {
@@ -96,8 +82,18 @@ export class ScriptWorld {
     return { ...task, example: intakeExample(task.statusId) };
   }
 
-  result(): Promise<{ readonly id: number; readonly token: string }> {
-    return taskAfterStart(this.instance, this.source);
+  private library(): Promise<BotLibrary> {
+    this.related ??= relatedLibrary(this.instance);
+
+    return this.related;
+  }
+
+  async candidate(): Promise<number> {
+    return (await this.library()).candidates[0];
+  }
+
+  async result(): Promise<{ readonly id: number; readonly token: string }> {
+    return taskAfterStart(this.instance, (await this.library()).source);
   }
 
   eventOf(task: Readonly<{ id: number; token: string }>, kind: string): string {

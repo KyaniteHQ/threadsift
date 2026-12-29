@@ -27,7 +27,7 @@ interface Sent {
 const KINDS = {
   related_pick: async (world: ScriptWorld): Promise<Sent> => ({
     ...(await world.result()),
-    answer: JSON.stringify(picksFor(world.candidate)),
+    answer: JSON.stringify(picksFor(await world.candidate())),
   }),
   x_intake: async (world: ScriptWorld): Promise<Sent> => {
     const { id, token, example } = await world.intake();

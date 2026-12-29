@@ -59,7 +59,7 @@ describe("the script opens, answers and reports a task and prints one word for e
   it("answers a result task, writes the server's reasons for an answer that does not fit, then marks the task done by its credential and answers already-done to the same event", async () => {
     const task = await world.result();
     const id = String(task.id);
-    const answers = JSON.stringify(picksFor(world.candidate));
+    const answers = JSON.stringify(picksFor(await world.candidate()));
 
     assert.equal(await world.opened(task, "related_pick"), `ok ${id} related_pick`);
     assert.equal(
