@@ -7,6 +7,7 @@ import { sendBotTask } from "../src/features/ai/core/bot-task-send.ts";
 import { ownerOf, startBotTask } from "../src/features/ai/core/bot-task-start.ts";
 import { xIntakeKind } from "../src/features/x/core/x-intake.ts";
 import { acceptedByBot, claimedNew } from "./bot-task-fixtures.ts";
+import { postToTask } from "./bot-task-http.ts";
 import type { Credential } from "./bot-task-http.ts";
 import type { Instance, Json } from "./instance.ts";
 
@@ -83,21 +84,8 @@ export async function sentIntake(instance: Instance): Promise<IntakeTask> {
   return { ...task, ...acceptedByBot(instance, task.id) };
 }
 
-export function intakeTo(
-  instance: Instance,
-  { id, token }: Readonly<Credential>,
-  body: Json,
-): Promise<Response> {
-  const headers = new Headers({ "content-type": "application/json" });
-
-  if (token !== null) headers.set("authorization", `Bearer ${token}`);
-
-  return instance.fetch(`/api/ai-tasks/${String(id)}/intake`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-  });
-}
+export const intakeTo = (instance: Instance, who: Readonly<Credential>, body: Json) =>
+  postToTask(instance, who, "intake", body);
 
 export async function waitingIntake(instance: Instance): Promise<IntakeTask> {
   const task = await sentIntake(instance);

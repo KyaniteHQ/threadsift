@@ -7,29 +7,21 @@ export interface Credential {
   readonly token: string | null;
 }
 
-function answerTo(
-  instance: Instance,
-  who: Readonly<Credential>,
-  body: Json,
-  extra: Readonly<Record<string, string>> = {},
-): Promise<Response> {
-  return rawAnswerTo(instance, who, JSON.stringify(body), extra);
-}
-
-function rawAnswerTo(
+export function postToTask(
   instance: Instance,
   { id, token }: Readonly<Credential>,
-  body: string,
+  route: "result" | "intake",
+  body: Json,
   extra: Readonly<Record<string, string>> = {},
 ): Promise<Response> {
   const headers = new Headers({ "content-type": "application/json", ...extra });
 
   if (token !== null) headers.set("authorization", `Bearer ${token}`);
 
-  return instance.fetch(`/api/ai-tasks/${String(id)}/result`, {
+  return instance.fetch(`/api/ai-tasks/${String(id)}/${route}`, {
     method: "POST",
     headers,
-    body,
+    body: JSON.stringify(body),
   });
 }
 
@@ -43,7 +35,7 @@ export async function answered(
   readonly text: string;
   readonly challenge: string | null;
 }> {
-  const response = await answerTo(instance, who, body, extra);
+  const response = await postToTask(instance, who, "result", body, extra);
 
   return {
     status: response.status,
