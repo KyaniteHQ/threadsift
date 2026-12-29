@@ -112,7 +112,7 @@
   --t-title: max(var(--t-floor-ui), calc(var(--t-title-base) * var(--tz)));
   --t-read-set: calc(var(--t-read-base) * var(--tz));
   --t-read: max(var(--t-floor), var(--t-read-set));
-  --t-display: max(var(--t-floor), calc(var(--display-base)));
+  --t-display: max(var(--t-floor), var(--display-base));
   --measure: calc(var(--chars) * var(--char-width) * 1em);
   --measure-read: calc(var(--chars) * var(--char-width) * var(--t-read));
   --measure-help: calc(var(--help-chars) * var(--char-width) * 1em);
