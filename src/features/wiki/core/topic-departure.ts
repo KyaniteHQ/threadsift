@@ -18,7 +18,7 @@ import {
 } from "./topic-coverage.ts";
 import { overviewOpened, overviewOutdated, overviewRemoved } from "./topic-overview-lifecycle.ts";
 
-export function topicOf(itemId: number) {
+function topicOf(itemId: number) {
   return sql`(select member.topic_id from ${items} as member where member.id = ${itemId})`;
 }
 

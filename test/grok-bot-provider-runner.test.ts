@@ -18,8 +18,6 @@ const FIRST_RETRY_MS = 30_000;
 
 const SECOND_RETRY_MS = 120_000;
 
-const noProposals = (instance: Instance) => instance.database.rowCount("proposals") === 0;
-
 const FAILURE_SHOWN = {
   digest: (instance: Instance, owner: number) =>
     instance.database.rowCount(
@@ -28,9 +26,6 @@ const FAILURE_SHOWN = {
     ) === 1,
   topic_overview: (instance: Instance) =>
     topicFailures(instance).some(({ failure }) => failure === "gave-up"),
-  proposals: noProposals,
-  topic_proposals: noProposals,
-  disagreement_proposals: noProposals,
 } as const satisfies Readonly<
   Record<KindCase["kind"], (instance: Instance, owner: number) => boolean>
 >;
@@ -106,10 +101,7 @@ describe("with Grok Bot saved as the Provider the production runner counts a kin
         assert.deepEqual([gaveUp.state, gaveUp.attempts], ["done", 3]);
         assert.equal(taskRow(instance, third.id).state, "failed");
         assert.ok(FAILURE_SHOWN[kindCase.kind](instance, owner));
-        assert.equal(
-          (await answered(instance, third, { result: kindCase.fits(third.context) })).status,
-          409,
-        );
+        assert.equal((await answered(instance, third, { result: kindCase.answer })).status, 409);
       } finally {
         await instance.close();
       }

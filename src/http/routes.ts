@@ -32,7 +32,6 @@ import { registerShareRoutes } from "../features/paste/http/share-routes.ts";
 import { registerRedditAccountRoutes } from "../features/reddit/http/reddit-account-routes.ts";
 import { registerRedditRoutes } from "../features/reddit/http/reddit-routes.ts";
 import { registerLogRoute } from "../features/wiki/http/log-route.ts";
-import { registerProposalRoutes } from "../features/wiki/http/proposal-routes.ts";
 import { registerTopicIndexRoute } from "../features/wiki/http/topic-index-route.ts";
 import { registerTopicRoutes } from "../features/wiki/http/topic-routes.ts";
 import { registerXApiRoutes } from "../features/x/http/x-api-routes.ts";
@@ -65,7 +64,6 @@ export function registerRoutes(
     registerExportRoutes,
     registerDailyCopyRoute,
     registerLogRoute,
-    registerProposalRoutes,
     registerRestoreRoutes,
     registerTopicIndexRoute,
     registerTopicRoutes,

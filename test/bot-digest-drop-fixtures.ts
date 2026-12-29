@@ -39,7 +39,7 @@ export async function replyDroppedAfterAnswer(instance: Instance): Promise<void>
   const sent = await answeredAs(instance, {
     kindCase: {
       ...digest,
-      fits: () => ({ ...DIGEST_ANSWER, summary: reply.text, keptComments: [] }),
+      answer: { ...DIGEST_ANSWER, summary: reply.text, keptComments: [] },
     },
     job,
     counters: { staleRequeues: 2 },

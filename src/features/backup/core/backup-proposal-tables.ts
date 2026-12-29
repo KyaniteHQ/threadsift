@@ -1,4 +1,4 @@
-import type { ProposalKind } from "../../../core/contract/proposal-contract.ts";
+import type { ProposalKind } from "../../../core/schema/proposal-tables.ts";
 import type { BackupTable } from "./backup-table-types.ts";
 import {
   DISAGREEMENT_PIN_RULE,

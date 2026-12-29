@@ -1,33 +1,38 @@
 import { z } from "zod";
 
-import type { ProposalState } from "../src/core/contract/proposal-contract.ts";
 import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
 import type { topicPages } from "../src/core/schema/schema.ts";
 import type { Instance } from "./instance.ts";
 import { inOrder, pasteInOrder } from "./library-fixtures.ts";
-import { seedProposal } from "./proposal-seed.ts";
-import { topicId } from "./topic-accept-fixtures.ts";
 
-const GapSchema = z.object({
-  id: z.number(),
-  topic_id: z.number(),
-  state: z.string(),
-  reason: z.string().nullable(),
-});
+const IdSchema = z.object({ id: z.number() });
 
-export const gapRows = (instance: Instance) =>
-  instance.database.rows(
-    GapSchema,
-    "select id, topic_id, state, reason from proposals join overview_gap_proposals on proposal_id = id order by id",
-  );
+export function topicId(instance: Instance, name: string): number {
+  const [row] = instance.database.rows(IdSchema, "select id from topics where name = ?", name);
 
-export function proposeGap(
-  instance: Instance,
-  topic: string,
-  state: ProposalState = "open",
-): number {
-  return seedProposal(instance, "overview-gap", { topicId: topicId(instance, topic) }, { state });
+  if (row === undefined) throw new Error(`no Topic named ${name}`);
+
+  return row.id;
 }
+
+export const seedTopicItems = (
+  instance: Instance,
+  {
+    topicId: topic,
+    from,
+    items,
+  }: Readonly<{ topicId: number | null; from: number; items: number }>,
+): void => {
+  const range = `with recursive n(i) as (select ${String(from)} union all select i + 1 from n where i < ${String(from + items - 1)})`;
+
+  instance.database.script(`
+    ${range}
+    insert into items (id, source, kind, normalized_url, original_url, saved_at, topic_id)
+    select i, 'other', 'link', 'https://example.com/' || i, 'https://example.com/' || i, i, ${String(topic)} from n;
+    ${range}
+    insert into digests (id, item_id, title, summary, key_points, generation, created_at)
+    select i, i, 'T', 'S', '["K"]', 0, 1 from n;`);
+};
 
 function pasteInto(instance: Instance, topic: string, slugs: ReadonlyArray<string>) {
   return pasteInOrder(
@@ -74,21 +79,8 @@ export function storePage(
   );
 }
 
-export const body = (error: string) => JSON.stringify({ error });
-
 export const overviewOf = async (instance: Instance, key: string) =>
   (await instance.read("GET", `/api/topics/${key}`, TopicPageSchema)).overview;
-
-export const jobTopics = (instance: Instance) =>
-  instance.database
-    .rows(
-      z.object({ name: z.string() }),
-      "select topics.name as name from jobs join topics on topics.id = jobs.topic_id where jobs.kind = 'topic_overview' order by jobs.id",
-    )
-    .map(({ name }) => name);
-
-export const rowStates = (instance: Instance) =>
-  gapRows(instance).map(({ id, state }) => [id, state]);
 
 export const overviewJobs = (instance: Instance) =>
   instance.database.rows(

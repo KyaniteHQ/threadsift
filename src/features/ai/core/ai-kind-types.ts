@@ -10,7 +10,7 @@ import type { BotAnswering, BotInstructions } from "./bot-task-answering.ts";
 import type { BotTaskStart } from "./bot-task-start.ts";
 import type { Stored } from "./guarded-outcome.ts";
 
-export type AiJob = ClaimOf<JobKindAbout<"item" | "topic" | "library">>;
+export type AiJob = ClaimOf<JobKindAbout<"item" | "topic">>;
 
 export interface BotAsk<Context> {
   readonly kind: "ask";

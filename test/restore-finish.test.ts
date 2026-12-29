@@ -3,14 +3,12 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
-import { ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
 import { RedditSettingsSchema } from "../src/core/contract/reddit-contract.ts";
-import { propose } from "./accept-fixtures.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
 import { movedToFile } from "./file-store-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider } from "./library-fixtures.ts";
-import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
+import { keepPassage, textHolding } from "./passage-fixtures.ts";
 import { archiveOff } from "./restore-fixtures.ts";
 import { restoredVersion } from "./restore-generation-fixtures.ts";
 import { databaseNameOf } from "./session-fixtures.ts";
@@ -33,7 +31,6 @@ describe("a finished Restore leaves a library that carries on where the Export s
   let fetching = 0;
   let digesting = 0;
   let marked = 0;
-  let merge = 0;
   let duringRestore = "";
 
   const openJob = (kind: "fetch" | "digest", itemId: number) => {
@@ -49,9 +46,7 @@ describe("a finished Restore leaves a library that carries on where the Export s
     source = await Instance.start();
     await source.setUp();
     fetching = await paste(source, "fetching", { title: "Fetching", topic: "Rocks" });
-    digesting = await paste(source, "digesting", { title: "Digesting", tags: ["quarz", "quartz"] });
-    merge = propose(source, ["quarz", "quartz"]);
-    source.database.exec("update proposals set state = 'accepted' where id = ?", merge);
+    digesting = await paste(source, "digesting", { title: "Digesting" });
     marked = await paste(source, "marked", { title: "Marked", postText: textHolding(PASSAGE) });
     await keepPassage(source, marked, PASSAGE);
     await movedToFile(
@@ -97,15 +92,6 @@ describe("a finished Restore leaves a library that carries on where the Export s
     assert.deepEqual(await target.read("GET", "/api/settings/reddit", RedditSettingsSchema), {
       archiveFill: false,
     });
-  });
-
-  it("opens a merge again that the Export caught half way", async () => {
-    const { proposals } = await target.read("GET", "/api/proposals", ProposalPageSchema);
-
-    assert.deepEqual(
-      proposals.map(({ id, kind }) => [id, kind]),
-      [[merge, "tag-merge"]],
-    );
   });
 
   it("says of an Item that its fetch or its Digest was interrupted", () => {

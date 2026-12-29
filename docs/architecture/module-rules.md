@@ -44,7 +44,6 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 - `loggedDigest` reads the new Topic and Tags and the old Digest, so it runs after the first and before the second.
 - `loggedTopic` takes the statement that it counts, `bumpVersion`, which itself counts the insert of the Topic. So these three stay together in that order.
 - `LIBRARY_LOG_ENTRY` leaves out the lines about Vault files, which an empty library can hold. The start of a Restore removes them with `vaultFileLogDropped`, because the ids in the zip can be the same.
-- `loggedMerge` reads the run of the merge, so it runs before the run is removed.
 
 ## export-runs
 

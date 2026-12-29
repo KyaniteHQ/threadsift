@@ -13,7 +13,6 @@ const LOAD = {
   library: null,
   index: once(() => import("../topics/IndexPage.tsx").then((m) => m.IndexPage)),
   highlights: once(() => import("../highlights/HighlightsPage.tsx").then((m) => m.HighlightsPage)),
-  proposals: once(() => import("../proposals/ProposalsPage.tsx").then((m) => m.ProposalsPage)),
   log: once(() => import("../log/LogPage.tsx").then((m) => m.LogPage)),
   import: once(() => import("../import/ImportPage.tsx").then((m) => m.ImportPage)),
   "bot-setup": once(() => import("../bot-setup/BotSetupPage.tsx").then((m) => m.BotSetupPage)),
@@ -68,8 +67,6 @@ export const ImportPage = page(LOAD.import);
 export const BotSetupPage = page(LOAD["bot-setup"]);
 
 export const LogPage = page(LOAD.log);
-
-export const ProposalsPage = page(LOAD.proposals);
 
 export const HighlightsPage = page(LOAD.highlights);
 

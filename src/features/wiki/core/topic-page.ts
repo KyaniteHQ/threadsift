@@ -9,7 +9,6 @@ import { digestOn } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { digests, items, topicPages } from "../../../core/schema/schema.ts";
-import { shownDisagreementRows, shownDisagreements } from "./known-disagreements.ts";
 import { hasOpenOverview, notBuiltFrom } from "./topic-coverage.ts";
 import type { TopicRef } from "./topic-coverage.ts";
 import { topicItemRows, topicItems } from "./topic-items.ts";
@@ -75,10 +74,9 @@ export async function readTopicPage(
 
   if (named === null) return undefined;
 
-  const [[topic], rows, pairs, ...overviewRows] = await db.batch([
+  const [[topic], rows, ...overviewRows] = await db.batch([
     topicRow(db, named),
     topicItemRows(db, named, cursor),
-    shownDisagreementRows(db, named),
     ...overviewReads(db, named),
   ]);
 
@@ -95,7 +93,6 @@ export async function readTopicPage(
       itemCount: total,
     },
     overview,
-    disagreements: shownDisagreements(pairs),
     items: page.items,
     next: page.next,
   };

@@ -23,7 +23,6 @@
 @import "./bot-setup/bot-setup-page.css" layer(components);
 @import "./topics/index-page.css" layer(components);
 @import "./log/log-page.css" layer(components);
-@import "./proposals/proposals-page.css" layer(components);
 @import "./kit/quote-text.css" layer(components);
 @import "./reader/reader.css" layer(components);
 @import "./reader/post-text.css" layer(components);

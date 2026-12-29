@@ -27,8 +27,6 @@ interface DerivedRows<Table extends TableName> extends Omit<
 
 const FAILED_READ = "a failed read brings no text, and the update sets only how it failed";
 
-const DECIDED_PAIR = "a decided pair is left out when the answer is stored";
-
 const OPEN_READ = "a job whose read the Grok Bot already does waits for that read";
 
 const OWN_LIMIT = "the limits of the owner change nothing about the rate that X allows";
@@ -42,15 +40,10 @@ const OWN_FACTS = [] as const;
 
 export const KEPT_BY_TRIGGERS = [] as const;
 
-const HOLDS_WHATEVER_CHANGES = null;
-
-const BOT_INPUTS: Readonly<Record<keyof typeof BOT_TASK_KINDS.work, UnitId | null>> = {
+const BOT_INPUTS: Readonly<Record<keyof typeof BOT_TASK_KINDS.work, UnitId>> = {
   digest: "src/features/digest/core/digest-input.ts#digestInput",
   topic_overview: "src/features/wiki/core/topic-overview-input.ts#readOverview",
   related_pick: "src/features/related/core/related-input.ts#readPick",
-  proposals: HOLDS_WHATEVER_CHANGES,
-  topic_proposals: HOLDS_WHATEVER_CHANGES,
-  disagreement_proposals: "src/features/wiki/core/disagreement-input.ts#readDisagreementInput",
 };
 
 interface WaitEnd {
@@ -66,17 +59,13 @@ const WAIT_ENDS: Readonly<Record<WaitReason, WaitEnd>> = {
     from: [{ table: "githubSettings" }, { table: "githubCooldown", operations: ["delete"] }],
   },
   "grok-bot": {
-    decidedBy: Object.values(BOT_INPUTS).filter((input) => input !== null),
+    decidedBy: Object.values(BOT_INPUTS),
     alsoReads: {
       "items.source": "it never changes",
       "items.savedAt": "it never changes",
-      "disagreementPins.highDigest": DECIDED_PAIR,
-      "disagreementPins.lowDigest": DECIDED_PAIR,
       "searchParts.kind": "the search only finds the candidates",
       "topicPages.revision": "it rises with each new overview",
       "topicPages.builtFrom": "it names the Digests of the overview",
-      "topicChecks.members": "the check itself writes it when it ends",
-      "proposals.kind": DECIDED_PAIR,
     },
     from: [
       { table: "grokBotSettings" },
@@ -100,8 +89,6 @@ const WAIT_ENDS: Readonly<Record<WaitReason, WaitEnd>> = {
       "src/features/item/core/thread-selection.ts#keptSelection":
         "the job that stores a Digest keeps its comments, so no other job waits for them",
       "src/features/paste/core/unresolved-save.ts#refreshedFailure": FAILED_READ,
-      "src/features/wiki/core/tag-rewrite.ts#readRewrite":
-        "planTagUnit, its only caller, wakes the jobs in the same unit",
     },
   },
   "reddit-limit": {

@@ -3,17 +3,14 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { LogPageSchema } from "../src/core/contract/log-contract.ts";
-import { ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
 import { TopicIndexSchema } from "../src/core/contract/topic-index-contract.ts";
 import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
 import { imagesOf, storeImages } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { seedTopicItems } from "./pin-fixtures.ts";
-import { seedProposal } from "./proposal-seed.ts";
+import { seedTopicItems } from "./topic-fixtures.ts";
 
 const TOPICS = 52;
 const ITEMS = 52;
-const PROPOSALS = 53;
 const LINES = 52;
 
 const cursorOf = (next: string | null) => `?cursor=${encodeURIComponent(next ?? "")}`;
@@ -46,28 +43,6 @@ describe("the pages of a wiki that holds more than one page of Topics and of Ite
     assert.deepEqual(
       [...first.topics, ...second.topics].map(({ name }) => name),
       Array.from({ length: TOPICS }, (_, at) => `Topic ${String(at + 1).padStart(2, "0")}`),
-    );
-  });
-
-  it("lists every open Proposal once over two pages, newest first", async () => {
-    instance.database.exec(
-      `with recursive n(i) as (select 1 union all select i + 1 from n where i < ${String(PROPOSALS)}) insert into tags (id, key, name) select i, 'tag ' || i, 'Tag ' || i from n`,
-    );
-
-    const ids = Array.from({ length: PROPOSALS - 1 }, (_, at) =>
-      seedProposal(instance, "tag-merge", { fromTagId: at + 2, intoTagId: 1 }),
-    );
-    const first = await instance.read("GET", "/api/proposals", ProposalPageSchema);
-    const second = await instance.read(
-      "GET",
-      `/api/proposals${cursorOf(first.next)}`,
-      ProposalPageSchema,
-    );
-
-    assert.equal(second.next, null);
-    assert.deepEqual(
-      [...first.proposals, ...second.proposals].map(({ id }) => id),
-      ids.toReversed(),
     );
   });
 

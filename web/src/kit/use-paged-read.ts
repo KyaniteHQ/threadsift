@@ -9,7 +9,6 @@ import type { Ticket } from "../base/use-ticket.ts";
 export type PagedReady<Page extends PagedPage> = Page & {
   readonly status: "ready";
   readonly more: More;
-  readonly rereading: boolean;
 };
 
 export type Paged<Page extends PagedPage> =
@@ -22,7 +21,7 @@ const LOADING = { status: "loading" } as const;
 const FAILED = { status: "failed" } as const;
 
 function readyFrom<Page extends PagedPage>(page: Readonly<Page>): PagedReady<Page> {
-  return { ...page, status: "ready", more: "idle", rereading: false };
+  return { ...page, status: "ready", more: "idle" };
 }
 
 type Read<Page> = (cursor: string | null, signal: AbortSignal) => Promise<Page>;
@@ -127,7 +126,7 @@ function useFirstRead<Page extends PagedPage>(
   }, [read, write, ticket]);
 
   return useCallback(async () => {
-    write((now) => (now.status === "ready" ? { ...now, rereading: true } : LOADING));
+    write(() => LOADING);
     await firstRead(read, ticket, write);
   }, [read, write, ticket]);
 }
@@ -145,7 +144,7 @@ export function usePagedRead<Page extends PagedPage, Added extends PagedPage>(
     async (covers: (shown: Readonly<Page>, loaded: Readonly<Page>) => boolean) => {
       const loaded = latest.current;
 
-      if (loaded.status !== "ready" || loaded.more === "loading" || loaded.rereading) return;
+      if (loaded.status !== "ready" || loaded.more === "loading") return;
 
       const signal = ticket.current();
       const page = await reloaded(reads, joined, {
@@ -163,12 +162,7 @@ export function usePagedRead<Page extends PagedPage, Added extends PagedPage>(
   const loadMore = useCallback((): boolean => {
     const current = latest.current;
 
-    if (
-      current.status !== "ready" ||
-      current.next === null ||
-      current.more === "loading" ||
-      current.rereading
-    ) {
+    if (current.status !== "ready" || current.next === null || current.more === "loading") {
       return false;
     }
 

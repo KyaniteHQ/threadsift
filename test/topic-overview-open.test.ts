@@ -7,7 +7,7 @@ import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts
 import { topicApiPath } from "../src/core/contract/topic-path.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { deleteItem, paste, saveProvider } from "./library-fixtures.ts";
-import { failureOf, storePage } from "./overview-gap-fixtures.ts";
+import { failureOf, storePage } from "./topic-fixtures.ts";
 
 describe("a published Digest opens the Topic overview run when a Provider is saved", () => {
   let instance: Instance;

@@ -10,7 +10,7 @@ import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
 import { fetcherFile } from "./fetcher-record.ts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
-import { keepPassage } from "./lost-highlight-fixtures.ts";
+import { keepPassage } from "./passage-fixtures.ts";
 
 interface Supplied {
   readonly page?: Json;

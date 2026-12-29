@@ -13,7 +13,6 @@ import type {
   WaitReason,
 } from "../contract/job-contract.ts";
 import { resultsOf } from "../kernel/batch-results.ts";
-import type { ResultOf } from "../kernel/batch-results.ts";
 import type { Database } from "../kernel/database.ts";
 import { bestEffort, loggable } from "../kernel/failure-log.ts";
 import { guardedResults } from "../kernel/guards.ts";
@@ -76,7 +75,7 @@ export function holding(job: JobClaim) {
 
 export type OpenedJobs = ReadonlyArray<Readonly<{ id: number }>>;
 
-export type OpeningWrite = ReturnType<typeof insertedJobs>;
+type OpeningWrite = ReturnType<typeof insertedJobs>;
 
 export async function guardedOpenings(
   db: Database,
@@ -94,10 +93,10 @@ export async function guardedOpenings(
   const writes = [...before, ...openings, ...after];
   const results = await guardedResults(db, condition, writes);
 
-  return results === null ? null : openedBy(openings, resultsOf(writes, results));
-}
+  if (results === null) return null;
 
-export function openedBy(openings: ReadonlyArray<OpeningWrite>, resultOf: ResultOf) {
+  const resultOf = resultsOf(writes, results);
+
   return openings.flatMap((opening) => resultOf(opening));
 }
 
@@ -189,22 +188,6 @@ export function openingTopicJob(
   return insertedJobs(db, {
     from: topics,
     subject: { topicId: topics.id },
-    queued: { kind, nextAttemptAt: now },
-    where,
-  });
-}
-
-export function openingLibraryJob(
-  db: Database,
-  {
-    kind,
-    now,
-    where,
-  }: Readonly<{ kind: JobKindAbout<"library">; now: number; where: Readonly<SQLWrapper> }>,
-) {
-  return insertedJobs(db, {
-    from: sql`(select 1)`,
-    subject: {},
     queued: { kind, nextAttemptAt: now },
     where,
   });

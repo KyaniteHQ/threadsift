@@ -1,6 +1,4 @@
 import { sweepConnectTransactions } from "../../features/ai/core/openrouter-connect.ts";
-import { continueMerges } from "../../features/wiki/core/merge-accept.ts";
-import { weeklyStages } from "../../features/wiki/core/proposal-kinds.ts";
 import { sweepDigests } from "../digest-state/digest-sweep.ts";
 import type { JobPorts } from "../jobs/job-outcome.ts";
 import { logFailure, loggable } from "../kernel/failure-log.ts";
@@ -21,8 +19,6 @@ function stagesOf(ports: JobPorts, now: number): ReadonlyArray<Stage> {
       },
     ],
     ["digests", () => sweepDigests(ports.db, now)],
-    ...weeklyStages(ports, now),
-    ["merges", () => continueMerges(ports)],
     ...cleanupStages(ports),
   ];
 }

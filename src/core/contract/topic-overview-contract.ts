@@ -14,8 +14,6 @@ export const OVERVIEW_TEXT_MAX = 1500;
 
 export const ADDED_READ_LIMIT = 40;
 
-export const DISAGREEMENTS_SHOWN = 20;
-
 export const OVERVIEW_LINES_MAX = 5;
 
 export const OVERVIEW_FAILURES = ["gave-up", ...AiRefusalSchema.options] as const;
@@ -125,18 +123,6 @@ const TopicItemSchema = z
 
 export type TopicItem = z.infer<typeof TopicItemSchema>;
 
-const KnownDisagreementItemSchema = z
-  .object({ id: z.number().int(), title: z.string() })
-  .readonly();
-
-const KnownDisagreementSchema = z
-  .object({
-    id: z.number().int(),
-    reason: z.string(),
-    items: z.tuple([KnownDisagreementItemSchema, KnownDisagreementItemSchema]).readonly(),
-  })
-  .readonly();
-
 export const TopicPageSchema = z
   .object({
     topic: z
@@ -148,7 +134,6 @@ export const TopicPageSchema = z
       })
       .readonly(),
     overview: OverviewSchema,
-    disagreements: z.array(KnownDisagreementSchema).readonly(),
     items: z.array(TopicItemSchema).readonly(),
     next: z.string().nullable(),
   })

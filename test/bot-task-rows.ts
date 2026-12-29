@@ -73,13 +73,7 @@ export function topicFailures(instance: Instance) {
   );
 }
 
-const LIBRARY_TABLES = [
-  "digests",
-  "topic_pages",
-  "proposals",
-  "topic_checks",
-  "log_entries",
-] as const;
+const LIBRARY_TABLES = ["digests", "topic_pages", "log_entries"] as const;
 
 export function libraryDump(instance: Instance, jobId: number): string {
   return JSON.stringify([

@@ -6,12 +6,12 @@ import { z } from "zod";
 
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import { JobLoop } from "../src/targets/node/job-loop.ts";
+import { claims, releaseClaim } from "./claim-fixtures.ts";
 import { snapshotDatabase } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { saveProvider, until } from "./library-fixtures.ts";
 import { silent } from "./loopback-server.ts";
 import { storedItem } from "./reading-fixtures.ts";
-import { claims, releaseClaim } from "./weekly-claim-fixtures.ts";
 
 const EARLY_WORK_MS = 200;
 
@@ -137,6 +137,42 @@ describe("the job loop of the container", () => {
       assert.equal(model.open(), 2);
     } finally {
       await model.stop();
+      await instance.close();
+    }
+  });
+
+  it("ends the stored jobs of kinds that ask for nothing any more, with their Grok Bot tasks, and goes on to the next job", async () => {
+    const instance = await Instance.start();
+
+    try {
+      await instance.setUp();
+
+      const itemId = await storedItem(instance.core.db);
+
+      instance.database.script(`
+        insert into jobs (id, kind, item_id, state, next_attempt_at, claim_expires, wait_reason, attempts, stale_requeues) values
+          (1, 'proposals', null, 'queued', 0, null, null, 0, 0),
+          (2, 'topic_proposals', null, 'running', 0, 1, null, 2, 0),
+          (3, 'disagreement_proposals', null, 'queued', 0, null, 'grok-bot', 1, 0),
+          (4, 'digest', ${String(itemId)}, 'queued', 0, null, null, 0, 0);
+        insert into ai_tasks (id, kind, job_id, inputs, context, input_revision, executor, sent_at, answered_at, result, deadline, state, purpose) values
+          (1, 'topic_proposals', 2, '', '{"names":[{"id":1,"name":"Boats"}]}', 0, 'grok-bot', 1, 2, '{"merges":[]}', 9e15, 'running', 'work'),
+          (2, 'disagreement_proposals', 3, '{"topics":[]}', '[]', 0, 'grok-bot', 1, null, null, 9e15, 'running', 'work');`);
+      instance.core.jobs.wake();
+      await until(
+        "every job ended",
+        () => instance.database.rowCount("jobs", "state <> 'done'"),
+        (left) => left === 0,
+      );
+
+      assert.equal(
+        instance.database.rowCount(
+          "ai_tasks",
+          "state = 'failed' and inputs = '' and context is null and result is null",
+        ),
+        2,
+      );
+    } finally {
       await instance.close();
     }
   });

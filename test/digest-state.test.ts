@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
@@ -16,11 +16,10 @@ import {
 import type { DigestRule } from "../src/core/digest-state/digest-stored.ts";
 import { sweepDigests } from "../src/core/digest-state/digest-sweep.ts";
 import { wokenCallerDigests } from "../src/core/digest-state/digest-waiting.ts";
-import { disagreementInTopic } from "../src/core/digest-state/disagreement-sql.ts";
 import { itemTagsSet } from "../src/core/digest-state/item-tags.ts";
 import { digestSupplied } from "../src/core/digest-state/supplied-digest.ts";
 import { guardHolds } from "../src/core/kernel/guards.ts";
-import { digests, disagreementPins, items } from "../src/core/schema/schema.ts";
+import { digests, items } from "../src/core/schema/schema.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
 import { storedItem } from "./reading-fixtures.ts";
 import { DIGEST } from "./x-thread-client.ts";
@@ -221,49 +220,5 @@ describe("the state of the Digests", () => {
         .map(({ id: tag }) => tag);
 
     assert.deepEqual([tagsOf(itemId), tagsOf(beside)], [[2, 3], [1]]);
-  });
-
-  it("counts a disagreement for a Topic only when both Items are in it, with the Digests it was found in", async () => {
-    rows().script("insert into topics (id, key, name) values (1, 'one', 'One'), (2, 'two', 'Two')");
-
-    const [low, high] = [await digested(1, { topicId: 1 }), await digested(1, { topicId: 1 })];
-    const [first, second] = await stored.db.select({ id: digests.id }).from(digests);
-
-    assert.ok(first !== undefined && second !== undefined);
-    await stored.db.insert(disagreementPins).values({
-      lowItemId: low,
-      highItemId: high,
-      lowDigest: first.id,
-      highDigest: second.id,
-      reason: "They disagree.",
-      createdAt: 1,
-    });
-
-    const counted = async (topicId: number) =>
-      (
-        await stored.db
-          .select({ one: sql<number>`1` })
-          .from(disagreementPins)
-          .where(disagreementInTopic(topicId))
-      ).length;
-
-    assert.deepEqual([await counted(1), await counted(2)], [1, 0]);
-    rows().exec("update items set topic_id = 2 where id = ?", high);
-    assert.deepEqual([await counted(1), await counted(2)], [0, 0]);
-    rows().exec("update items set topic_id = 1 where id = ?", high);
-
-    for (const [changed, digest] of [
-      [low, first.id],
-      [high, second.id],
-    ] as const) {
-      const named = (id: number) => {
-        rows().exec("update digests set id = ? where item_id = ?", id, changed);
-      };
-
-      named(digest + 100);
-      assert.equal(await counted(1), 0);
-      named(digest);
-      assert.equal(await counted(1), 1);
-    }
   });
 });

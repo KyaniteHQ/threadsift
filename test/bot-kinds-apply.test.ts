@@ -50,7 +50,7 @@ describe("an answered bot task of each kind applies once, and a run of the finis
       const sent = await answeredAs(instance, {
         kindCase: {
           ...digest,
-          fits: () => ({ ...DIGEST_ANSWER, keptComments: ["t1_c1", "t1_unsent"] }),
+          answer: { ...DIGEST_ANSWER, keptComments: ["t1_c1", "t1_unsent"] },
         },
         job,
         between: () => {

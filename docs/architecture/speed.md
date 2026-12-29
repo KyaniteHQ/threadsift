@@ -29,7 +29,7 @@ Then compare the answers, the stored rows and the files of the old and the new c
 
 - A list picks the ids of its page first and reads the card columns only for those. Otherwise a search builds every card of every match.
 - The counts beside the filters read `item_tags` without `items` when no filter needs it, and the Highlights page counts only the Items that hold an entry (`item-filters.ts`, `highlights-page.ts`).
-- A Topic page finds the Topic, also by the old name of a merged one, and reads its lists in one batch (`topic-page.ts`).
+- A Topic page finds the Topic and reads its lists in one batch (`topic-page.ts`).
 - A Highlights search counts the entries of each Item by the Item, not by the list of matches: the `+` in front of the condition in `entryUnit` (`highlights-page.ts`) keeps SQLite from looking up every match again for every Item. Without it, 3,000 matches took over a second.
 - The candidates for Related Items are ranked and read in one statement (`similar-items.ts`). Two reads cost one more call and can pair an old rank with a new Digest.
 - The filter by web address passes every stored spelling of the address, best first, to the statements of the list (`namedItem`), so an Item deleted after the lookup does not leave the list empty and no call is added.

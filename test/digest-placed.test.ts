@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import { it } from "vitest";
 import { z } from "zod";
 
+import type { Digest } from "../src/core/contract/digest-schema.ts";
 import { digestWithdrawn } from "../src/core/digest-state/digest-withdraw.ts";
 import type { Database } from "../src/core/kernel/database.ts";
 import { guardHolds } from "../src/core/kernel/guards.ts";
 import { commit, written } from "../src/core/library-hold/change.ts";
 import { relatedAfterDigest } from "../src/features/related/core/related-after-digest.ts";
-import { placedDigest } from "../src/features/wiki/core/digest-placed.ts";
+import { knownTags, placedDigest } from "../src/features/wiki/core/digest-placed.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
 
 type Rows = ReturnType<typeof databaseOf>;
@@ -108,6 +109,9 @@ const DIGEST = {
   keyPoints: [],
 };
 
+const placing = async (db: Database, digest: Readonly<Digest>) =>
+  placedDigest(db, digest, await knownTags(db, digest));
+
 const Entry = z.object({
   action: z.string(),
   topic: z.string().nullable(),
@@ -126,7 +130,7 @@ const tagsOf = (rows: Rows, itemId: number) =>
 
 it("places a Digest under a known Topic, with the stored names of known Tags, and leaves the old Topic", () =>
   inLibrary(async (db, rows) => {
-    const placed = await placedDigest(db, DIGEST);
+    const placed = await placing(db, DIGEST);
 
     assert.deepEqual(placed.tagNames, ["SQLite", "Pasta"]);
     assert.ok((await commit(db, { placed: written(placed.writes(1, "Uno")) })) !== null);
@@ -144,7 +148,7 @@ it("places a Digest under a known Topic, with the stored names of known Tags, an
 it("adds a new Topic to the log and the catalog when it places a Digest under one", () =>
   inLibrary(async (db, rows) => {
     const before = rows.catalogVersion();
-    const placed = await placedDigest(db, { ...DIGEST, topic: "Gardens", tags: ["SQLite"] });
+    const placed = await placing(db, { ...DIGEST, topic: "Gardens", tags: ["SQLite"] });
 
     assert.ok((await commit(db, { placed: written(placed.writes(1, "Uno")) })) !== null);
     assert.equal(rows.rowCount("topics", "key = 'gardens'"), 1);
@@ -160,39 +164,35 @@ it("adds a new Topic to the log and the catalog when it places a Digest under on
 it("makes the catalog a newer one for a new Tag, and leaves it for a known one", () =>
   inLibrary(async (db, rows) => {
     const before = rows.catalogVersion();
-    const placing = async (tags: ReadonlyArray<string>) => {
-      const placed = await placedDigest(db, { ...DIGEST, tags });
+    const versionsAfter = async (tags: ReadonlyArray<string>) => {
+      const placed = await placing(db, { ...DIGEST, tags });
 
       assert.ok((await commit(db, { placed: written(placed.writes(1, "Uno")) })) !== null);
 
       return rows.catalogVersion() - before;
     };
 
-    assert.deepEqual([await placing(["SQLite"]), await placing(["SQLite", "Pasta"])], [0, 1]);
+    assert.deepEqual(
+      [await versionsAfter(["SQLite"]), await versionsAfter(["SQLite", "Pasta"])],
+      [0, 1],
+    );
   }));
 
-it.each([
-  { name: "a Tag got another stored name", script: "update tags set name = 'Sqlite' where id = 1" },
-  {
-    name: "one of its Tags was merged away",
-    script: "insert into pins (kind, from_key, into_tag_id) values ('tag-merge', 'pasta', 2)",
-  },
-])("no longer holds a placed Digest once $name", ({ script }) =>
+it("no longer holds a placed Digest once a Tag got another stored name", () =>
   inLibrary(async (db, rows) => {
-    const { current } = await placedDigest(db, DIGEST);
+    const { current } = await placing(db, DIGEST);
 
     assert.equal(await guardHolds(db, current), true);
-    rows.exec(script);
+    rows.exec("update tags set name = 'Sqlite' where id = 1");
     assert.equal(await guardHolds(db, current), false);
-  }),
-);
+  }));
 
 it("accepts an older catalog only for a Digest whose Topic and Tags are all known", () =>
   inLibrary(async (db, rows) => {
     const version = rows.catalogVersion();
-    const known = await placedDigest(db, { ...DIGEST, tags: ["SQLite", "Backups"] });
-    const newTag = await placedDigest(db, DIGEST);
-    const newTopic = await placedDigest(db, { ...DIGEST, topic: "Gardens", tags: ["SQLite"] });
+    const known = await placing(db, { ...DIGEST, tags: ["SQLite", "Backups"] });
+    const newTag = await placing(db, DIGEST);
+    const newTopic = await placing(db, { ...DIGEST, topic: "Gardens", tags: ["SQLite"] });
     const held = (at: number) =>
       Promise.all([known, newTag, newTopic].map(({ knownAt }) => guardHolds(db, knownAt(at))));
 

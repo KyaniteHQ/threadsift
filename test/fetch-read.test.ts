@@ -18,8 +18,8 @@ import { atClock } from "./clock-fixtures.ts";
 import { recordingFetcher } from "./fetcher-record.ts";
 import { Instance } from "./instance.ts";
 import { paste, until } from "./library-fixtures.ts";
-import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
+import { keepPassage, textHolding } from "./passage-fixtures.ts";
 import { readerOf, redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
 import { withSteppedClock } from "./stepped-clock.ts";
 

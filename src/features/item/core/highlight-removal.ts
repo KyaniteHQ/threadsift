@@ -7,7 +7,7 @@ import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/li
 import { highlights, searchParts } from "../../../core/schema/schema.ts";
 import { revisionOf, revisionRead } from "./item-revision-read.ts";
 
-export function removalWrites(db: Database, itemId: number, highlightId: number) {
+function removalWrites(db: Database, itemId: number, highlightId: number) {
   const target = and(eq(highlights.id, highlightId), eq(highlights.itemId, itemId));
 
   return [

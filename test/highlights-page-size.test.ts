@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 import { keepEach, pageAfter, pageOf } from "./highlights-page-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
-import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
+import { keepPassage, textHolding } from "./passage-fixtures.ts";
 
 const tokens = (length: number) =>
   Array.from({ length }, (_, at) => `token${String(at).padStart(2, "0")}`);

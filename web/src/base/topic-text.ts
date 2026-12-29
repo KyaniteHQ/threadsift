@@ -15,8 +15,6 @@ export const TOPIC_PAGE = {
   emptyLine: "An item appears here when its digest puts it in this topic.",
   loadMoreFailed: "Couldn’t load more items.",
   openPage: "Open topic page",
-  disagreementsHeading: "Known disagreements",
-  disagreementsEntryLabel: "Items in this disagreement",
 } as const;
 
 const CITATION_LABEL = "Open item: {title}";

@@ -14,7 +14,6 @@ import {
   ImportPage,
   IndexPage,
   LogPage,
-  ProposalsPage,
   SettingsPage,
   TopicPage,
 } from "./lazy-pages.tsx";
@@ -41,8 +40,6 @@ function PageContent({
       return <IndexPage />;
     case "log":
       return <LogPage />;
-    case "proposals":
-      return <ProposalsPage />;
     case "topic":
       return <TopicPage key={screen.key} topicKey={screen.key} route={route} />;
     case "library":

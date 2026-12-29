@@ -1,4 +1,4 @@
-:is(.ix-list, .ti-list, .hp-list, .tp-dis-list) {
+:is(.ix-list, .ti-list, .hp-list) {
   margin: 0;
   padding: 0;
   list-style: none;

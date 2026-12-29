@@ -7,7 +7,7 @@ import { outcomesOf, storedItems } from "./batch-fixtures.ts";
 import { movedToFile } from "./file-store-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { SETTLE_DEADLINE_MS, inOrder, pasteInOrder, until } from "./library-fixtures.ts";
-import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
+import { keepPassage, textHolding } from "./passage-fixtures.ts";
 import { entriesOf, manifestOf } from "./zip-fixtures.ts";
 
 const MARKED_PASSAGE = "quartz seam";

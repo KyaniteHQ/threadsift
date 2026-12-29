@@ -1,10 +1,7 @@
 import { z } from "zod";
 
 import type { IntakeJobKind } from "../src/core/contract/job-contract.ts";
-import { SentTopicsSchema } from "../src/features/wiki/core/disagreement-task.ts";
-import { SentNamesSchema } from "../src/features/wiki/core/proposal-sent.ts";
 import type { BotJobKind } from "./bot-task-fixtures.ts";
-import { seedDigested, seedTopics } from "./disagreement-fixtures.ts";
 import type { Instance, Json } from "./instance.ts";
 import { REDDIT_THREAD, paste } from "./library-fixtures.ts";
 
@@ -13,7 +10,7 @@ export type BotKindName = Exclude<BotJobKind, IntakeJobKind | "related_pick">;
 export interface KindCase {
   readonly kind: BotKindName;
   readonly library: (instance: Instance) => Promise<number>;
-  readonly fits: (context: string) => Json;
+  readonly answer: Json;
   readonly wrote: (instance: Instance, owner: number) => boolean;
   readonly moves: ReadonlyArray<{
     readonly name: string;
@@ -31,50 +28,17 @@ export const DIGEST_ANSWER = {
   keyPoints: ["One point"],
 };
 
-const PROPOSAL_REASON = "Both names are one concept.";
+function seedTopicOfTwo(instance: Instance): number {
+  instance.database.script(`
+    insert into topics (id, key, name) values (1, 'alpha', 'Alpha');
+    insert into items (id, source, kind, normalized_url, original_url, saved_at, topic_id) values
+      (101, 'other', 'link', 'https://example.com/101', 'https://example.com/101', 101, 1),
+      (102, 'other', 'link', 'https://example.com/102', 'https://example.com/102', 102, 1);
+    insert into digests (id, item_id, title, summary, key_points, generation, created_at) values
+      (101, 101, 'Title 101', 'Summary 101.', '["K"]', 0, 101),
+      (102, 102, 'Title 102', 'Summary 102.', '["K"]', 0, 102);`);
 
-function firstPair(context: string) {
-  const [first, second] = SentNamesSchema.parse(JSON.parse(context)).names;
-
-  if (first === undefined || second === undefined) {
-    throw new Error("fewer than two names were sent");
-  }
-
-  return { from: first.id, into: second.id, reason: PROPOSAL_REASON };
-}
-
-function secondItemSent(context: string): number {
-  const [topic] = SentTopicsSchema.parse(JSON.parse(context));
-  const second = topic?.items[1];
-
-  if (second === undefined) throw new Error("fewer than two Items were sent");
-
-  return second.id;
-}
-
-function oneTopic(instance: Instance, items: readonly [number, ...Array<number>]): number {
-  seedTopics(instance, { 1: "Alpha" });
-  seedDigested(
-    instance,
-    items.map((id) => ({ id, topic: 1 })),
-  );
-
-  return items[0];
-}
-
-async function tagLibrary(instance: Instance): Promise<number> {
-  await paste(instance, "a", { title: "A", tags: ["machine learning", "ml"] });
-  await paste(instance, "b", { title: "B", tags: ["machine-learning"] });
-
-  return paste(instance, "c", { title: "C", tags: ["llm", "llms"] });
-}
-
-async function topicLibrary(instance: Instance): Promise<number> {
-  await paste(instance, "a", { title: "A", topic: "Machine learning" });
-  await paste(instance, "b", { title: "B", topic: "machine-learning" });
-  await paste(instance, "c", { title: "C", topic: "ML" });
-
-  return paste(instance, "d", { title: "D", topic: "Games" });
+  return 101;
 }
 
 export const KIND_CASES: ReadonlyArray<KindCase> = [
@@ -87,7 +51,7 @@ export const KIND_CASES: ReadonlyArray<KindCase> = [
         content: JSON.stringify(REDDIT_THREAD),
         noDigest: true,
       }),
-    fits: () => ({ ...DIGEST_ANSWER, keptComments: ["t1_c1"] }),
+    answer: { ...DIGEST_ANSWER, keptComments: ["t1_c1"] },
     wrote: (instance, owner) =>
       instance.database.count("select count(*) as n from digests where item_id = ?", owner) === 1,
     moves: [
@@ -104,11 +68,11 @@ export const KIND_CASES: ReadonlyArray<KindCase> = [
   },
   {
     kind: "topic_overview",
-    library: (instance) => Promise.resolve(oneTopic(instance, [101, 102])),
-    fits: () => ({
+    library: (instance) => Promise.resolve(seedTopicOfTwo(instance)),
+    answer: {
       lines: [{ text: "Alpha covers two lattices.", items: [101, 102] }],
       unchanged: false,
-    }),
+    },
     wrote: (instance) =>
       instance.database.count(
         "select count(*) as n from topic_pages where topic_id = 1 and revision = 1",
@@ -124,44 +88,6 @@ export const KIND_CASES: ReadonlyArray<KindCase> = [
         name: "a deleted sent Item",
         move: (instance) => {
           instance.database.exec("delete from items where id = 102");
-        },
-      },
-    ],
-  },
-  {
-    kind: "proposals",
-    library: tagLibrary,
-    fits: (context) => ({ merges: [firstPair(context)] }),
-    wrote: (instance) =>
-      instance.database.count("select count(*) as n from proposals where kind = 'tag-merge'") > 0,
-    moves: [],
-  },
-  {
-    kind: "topic_proposals",
-    library: topicLibrary,
-    fits: (context) => ({ merges: [firstPair(context)] }),
-    wrote: (instance) =>
-      instance.database.count("select count(*) as n from proposals where kind = 'topic-merge'") > 0,
-    moves: [],
-  },
-  {
-    kind: "disagreement_proposals",
-    library: (instance) => Promise.resolve(oneTopic(instance, [201, 202])),
-    fits: () => ({
-      disagreements: [{ a: 201, b: 202, reason: "They recommend opposite things." }],
-    }),
-    wrote: (instance) =>
-      instance.database.count(
-        "select count(*) as n from proposals where kind = 'items-disagree'",
-      ) === 1,
-    moves: [
-      {
-        name: "a changed membership text",
-        move: (instance, context) => {
-          instance.database.exec(
-            "update items set topic_id = null where id = ?",
-            secondItemSent(context),
-          );
         },
       },
     ],

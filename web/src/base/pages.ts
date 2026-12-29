@@ -6,7 +6,6 @@ import {
   INDEX_PATH,
   LIBRARY_PATH,
   LOG_PATH,
-  PROPOSALS_PATH,
   RESET_PATH,
   SETTINGS_PATH,
   pathOf,
@@ -16,7 +15,6 @@ import type { PagePath } from "./address.ts";
 import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
 import { INDEX_PAGE } from "./index-text.ts";
 import { LOG_PAGE } from "./log-text.ts";
-import { PROPOSALS_PAGE } from "./proposals-text.ts";
 import { BOT_SETUP_NAME, LIBRARY_LINK } from "./text.ts";
 
 export type NavPage = "library" | "index" | "highlights";
@@ -57,13 +55,6 @@ export const PAGE = {
     owner: false,
     label: HIGHLIGHTS_PAGE.masthead,
     place: "highlights",
-  },
-  proposals: {
-    path: PROPOSALS_PATH,
-    title: "Proposals",
-    owner: false,
-    label: PROPOSALS_PAGE.masthead,
-    place: null,
   },
   log: {
     path: LOG_PATH,

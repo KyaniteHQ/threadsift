@@ -156,7 +156,7 @@ export const SETTINGS = {
   scopeDelete: "Delete",
   scopeReddit: "Reddit",
   scopeHintRead:
-    "Searches and opens items, topic pages, the Index, the Log, the Proposals page, the Highlights page and stored images.",
+    "Searches and opens items, topic pages, the Index, the Log, the Highlights page and stored images.",
   scopeHintAdd: "Saves one link or a batch of links.",
   scopeHintDigest:
     "Runs a digest or topic page overview again. With Add, a token can also send its own digest with a link.",

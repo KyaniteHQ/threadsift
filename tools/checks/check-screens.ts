@@ -40,7 +40,6 @@ const SHOWS = {
   library: ["region", "Shelf"],
   index: ["heading", "Databases"],
   highlights: ["searchbox", "Search highlights and notes"],
-  proposals: ["heading", "No open proposals"],
   log: ["heading", "Today"],
   import: ["textbox", "Links"],
   "bot-setup": ["textbox", "Webhook address"],

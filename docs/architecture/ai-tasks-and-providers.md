@@ -9,7 +9,7 @@
 ## The task row
 
 - No prompt is kept (owner's decision): `ai_tasks.inputs` is emptied when the wait ends. A new task kind that sends an Item's Digest sends it as an object with `id` and `summary`, or the Daily check's withdrawal misses that copy.
-- A task about several Items keeps no answer and no texts in `context` once it ends, because a withdrawal of one Item could not find its words there. A new kind of that sort belongs in `ACROSS_ITEMS`, or in `WEEKLY_KINDS` when its `context` holds names.
+- A task about several Items keeps no answer and no texts in `context` once it ends, because a withdrawal of one Item could not find its words there. A new kind of that sort belongs in `ACROSS_ITEMS`.
 - A task that sends several Items lists each in `context` with its id and `digest`. `readsItem` finds the open tasks by that, and a withdrawal ends them, so a late answer of the Grok Bot is refused.
 - The insert of a task repeats the publish condition (`holds`, `promptCurrent`), so text that the Daily check removed is never sent afterwards.
 - `ai-task-lifecycle.ts` holds every change of a task's `state`. Its `MOVES` table names the states that each event may start from, and the write itself checks them, so a late event changes nothing.

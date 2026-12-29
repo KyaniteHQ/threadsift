@@ -19,13 +19,11 @@ export async function fontsLoaded(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
 }
 
-const MENU_NAME = new RegExp(`^${MENU_LABEL}\\b`, "u");
-
 export const messages = (page: Page) =>
   page.getByRole("region", { name: MESSAGES_LABEL, exact: true }).locator(":scope > div");
 
 export async function openOwnerMenu(page: Page): Promise<void> {
-  await page.getByRole("banner").getByRole("button", { name: MENU_NAME }).click();
+  await page.getByRole("banner").getByRole("button", { name: MENU_LABEL, exact: true }).click();
 }
 
 export const menuEntry = (page: Page, name: string) =>

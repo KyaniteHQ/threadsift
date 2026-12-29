@@ -88,9 +88,7 @@ export async function answeredAs(
 
   between?.(sent.context);
 
-  const result = kindCase.fits(sent.context);
-
-  await postResult(instance, sent, result);
+  await postResult(instance, sent, kindCase.answer);
   return sent;
 }
 

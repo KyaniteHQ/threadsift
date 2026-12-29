@@ -65,20 +65,15 @@
 }
 
 .mh-row > .paste {
-  --notice-room: calc(var(--s10) + var(--s4-5));
   flex: 0 1 340px;
   container-type: inline-size;
   min-width: 168px;
-  margin-inline: auto var(--notice-room);
+  margin-inline-start: auto;
   white-space: normal;
 
   + .mh-end {
     margin-inline-start: 0;
   }
-}
-.mh-row:not([data-compact]) > .paste + .mh-end > .mh-notice {
-  position: absolute;
-  inset-inline-end: calc(100% + var(--s3));
 }
 .paste {
   position: relative;

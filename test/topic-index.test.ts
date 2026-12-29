@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 import { TopicIndexSchema } from "../src/core/contract/topic-index-contract.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
-import { storePage } from "./overview-gap-fixtures.ts";
+import { storePage } from "./topic-fixtures.ts";
 
 const read = (instance: Instance) => instance.read("GET", "/api/topics", TopicIndexSchema);
 

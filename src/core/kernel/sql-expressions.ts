@@ -1,6 +1,5 @@
 import { inArray as isListed, notInArray as isNotListed, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
-import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import { DAY_MS } from "../contract/time-units.ts";
 
@@ -60,10 +59,6 @@ export function notInArray<
 >(column: Left, values: Values & WrittenOut<Values>): SQL;
 export function notInArray(column: SQLWrapper, values: SQLWrapper | Array<unknown>): SQL {
   return isNotListed(column, values);
-}
-
-export function columnAs<Column extends SQLiteColumn>(column: Column, name: string) {
-  return sql`${column}`.mapWith(column).as(name);
 }
 
 export function onlyWhen(own: Readonly<SQLWrapper>, onlyIf: Readonly<SQLWrapper>): SQL {

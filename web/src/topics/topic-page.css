@@ -59,26 +59,6 @@
   align-items: center;
   gap: var(--s2) var(--s5);
 }
-.tp-disagreements {
-  h2 {
-    margin: 0 0 var(--s2);
-    font-family: var(--f-display);
-    font-size: var(--t-h2);
-    font-weight: var(--dw);
-    letter-spacing: var(--heading-tracking);
-    word-spacing: var(--display-word-spacing);
-    line-height: var(--lh-heading);
-  }
-  p {
-    max-inline-size: 75ch;
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-}
-.tp-dis-list {
-  display: grid;
-  gap: var(--s5);
-}
 .ti-list {
   display: grid;
   gap: var(--s6);

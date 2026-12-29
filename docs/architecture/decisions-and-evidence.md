@@ -60,7 +60,7 @@ A full-archive search sends `start_time` set to the post's own time, because X o
 
 ## Trigger depth on D1
 
-D1 refuses a statement whose triggers nest deeper than 10, counted when it compiles the statement. `node:sqlite` does not refuse it, so container tests stay green. When you add a trigger or a cascade to a table that the delete of an Item, Tag, Topic or Highlight reaches, run those deletes on local D1. For this reason the subject tables of `proposals` have no cascade, and code that removes a Proposal deletes its subject row.
+D1 refuses a statement whose triggers nest deeper than 10, counted when it compiles the statement. `node:sqlite` does not refuse it, so container tests stay green. When you add a trigger or a cascade to a table that the delete of an Item, Tag, Topic or Highlight reaches, run those deletes on local D1. For this reason the subject tables of `proposals` have no cascade.
 
 ## Item revision
 

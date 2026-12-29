@@ -83,8 +83,6 @@ describe("the served OpenAPI document", () => {
       "/api/items/{id}/related-pick",
       "/api/highlights",
       "/api/log",
-      "/api/proposals",
-      "/api/proposals/{id}",
       "/api/topics",
       "/api/topics/{key}",
       "/api/files/items/{id}/{name}",
@@ -94,11 +92,7 @@ describe("the served OpenAPI document", () => {
     await Promise.all(
       [...publicGets].map(async (path) => {
         const response = await app.request(concrete(path));
-        const optional = [
-          "/api/files/items/{id}/{name}",
-          "/api/topics/{key}",
-          "/api/proposals/{id}",
-        ].includes(path);
+        const optional = ["/api/files/items/{id}/{name}", "/api/topics/{key}"].includes(path);
         assert.ok((optional ? [200, 400, 404] : [200]).includes(response.status), path);
         assert.equal(response.headers.get("cache-control"), "no-store", path);
         if (["/api/items", "/api/items/{id}", "/api/items/{id}/status"].includes(path)) {
@@ -191,8 +185,6 @@ describe("the served OpenAPI document", () => {
       "GET /api/imports/x-bookmarks-marker",
       "GET /api/imports/{name}",
       "GET /api/log",
-      "GET /api/proposals",
-      "GET /api/proposals/{id}",
       "GET /api/topics",
       "GET /api/topics/{key}",
       "GET /api/files/items/{id}/{name}",

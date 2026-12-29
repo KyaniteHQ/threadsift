@@ -7,7 +7,7 @@ import type { SaveNoteRequest } from "../src/core/contract/note-contract.ts";
 import { atClock } from "./clock-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
-import { keepPassage } from "./lost-highlight-fixtures.ts";
+import { keepPassage } from "./passage-fixtures.ts";
 
 export const keepNote = (
   instance: Instance,

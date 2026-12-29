@@ -4,9 +4,7 @@ import { z } from "zod";
 
 import { DATABASE_HEADER, LIBRARY_CHANGED_CODE } from "../src/core/contract/access-contract.ts";
 import { SessionStateSchema } from "../src/core/contract/access-wire.ts";
-import { propose } from "./accept-fixtures.ts";
 import type { Json, Instance } from "./instance.ts";
-import { proposeTopics } from "./topic-accept-fixtures.ts";
 
 export const WRONG_KEY = "tso_" + "x".repeat(43);
 
@@ -30,11 +28,4 @@ export async function sentFromLibrary(
   const answer = await instance.send(method, path, body, { [DATABASE_HEADER]: database });
 
   return { status: answer.status, code: CodeSchema.parse(JSON.parse(answer.body || "{}")).code };
-}
-
-export function proposedMerges(instance: Instance) {
-  return {
-    accepted: propose(instance, ["alpha", "beta"]),
-    rejected: proposeTopics(instance, ["Databases", "Networks"]),
-  };
 }

@@ -11,8 +11,8 @@ import { selectorIn } from "./highlight-selector.ts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
 import { REDDIT_THREAD, until } from "./library-fixtures.ts";
-import { textHolding } from "./lost-highlight-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
+import { textHolding } from "./passage-fixtures.ts";
 import { refreshed } from "./refresh-fixtures.ts";
 import { seedPair } from "./related-fixtures.ts";
 

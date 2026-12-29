@@ -182,7 +182,7 @@ One token is off the scale: `--link-pad`, which fills a link up to the size of a
 
 ### Controls
 
-- A page has at most one accent button. Proposals has none, because no choice there weighs more than another.
+- A page has at most one accent button.
 - An action that cannot work says why beside the control, tied with `aria-describedby`.
 - The danger button shows its press with an inner ring, because its mark loses contrast on the press fill.
 - In forced colours a checked segment uses `Highlight` and `HighlightText` with `forced-color-adjust` off, because Chromium otherwise draws a backplate behind its text.
