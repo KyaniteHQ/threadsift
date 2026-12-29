@@ -1,4 +1,5 @@
 import { segments } from "./check-font-faces-css.ts";
+import { listOf } from "./css-sheet.ts";
 
 export interface Sheet {
   readonly path: string;
@@ -79,8 +80,6 @@ function listed(text: string, separator: RegExp): Array<string> {
   });
 }
 
-const selectorsIn = (head: string) => listed(head, /,/u).filter((each) => each !== ",");
-
 function spelledOut({ text, weighed }: Written): Array<Written> {
   const found = /:(?<kind>is|where)\(/u.exec(text);
   const foundWeighed = /:(?:is|where)\(/u.exec(weighed);
@@ -91,7 +90,7 @@ function spelledOut({ text, weighed }: Written): Array<Written> {
   const to = closing(text, from);
   const weighedTo = closing(weighed, foundWeighed.index + foundWeighed[0].length);
 
-  return selectorsIn(text.slice(from, to - 1)).flatMap((each) =>
+  return listOf(text.slice(from, to - 1)).flatMap((each) =>
     spelledOut({
       text: text.slice(0, found.index) + each + text.slice(to),
       weighed:
@@ -116,7 +115,7 @@ function conditionOf(part: string, holds = true): Array<Condition> {
   const negated = /^:not\((?<given>.*)\)$/u.exec(part)?.groups?.["given"];
 
   if (negated !== undefined) {
-    return selectorsIn(negated).flatMap((each) => conditionOf(each, !holds));
+    return listOf(negated).flatMap((each) => conditionOf(each, !holds));
   }
 
   const { attribute, value } = ATTRIBUTE.exec(part)?.groups ?? {};
@@ -215,7 +214,7 @@ function rulesIn(path: string, css: string, around: string, within: string): Arr
       return ruleOf(path, around, body, inside).concat(rulesIn(path, body, around, inside));
     }
 
-    return selectorsIn(head).flatMap((written) => {
+    return listOf(head).flatMap((written) => {
       const selector = written.includes("&")
         ? written.replaceAll("&", () => around)
         : `${around} ${written}`.trim();
