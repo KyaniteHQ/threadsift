@@ -5,6 +5,7 @@ import { CHROME, holdsVersion, readChromeItem } from "./extension-chrome-item.ts
 import type { ChromeRevision } from "./extension-chrome-item.ts";
 import { messageOf, toRunFile } from "./extension-files.ts";
 import {
+  ACCESS_NAMES,
   chromeAuthorization,
   firefoxAuthorization,
   found,
@@ -15,7 +16,6 @@ import type { StoreAccess } from "./extension-store-access.ts";
 const BEHIND_LIMIT_DAYS = 21;
 const FIREFOX_API = "https://addons.mozilla.org/api/v5/addons/addon";
 const FIREFOX_REFUSED_ADDON = new Set(["deleted", "disabled", "rejected"]);
-const FIREFOX_EXTENSION_NAME = "FIREFOX_EXTENSION_ID";
 const FIREFOX = "Firefox Add-ons";
 
 export const STORES = [CHROME, FIREFOX] as const;
@@ -129,7 +129,7 @@ async function firefoxState(
       ...(addon.guid === GECKO_ID
         ? []
         : [
-            `${FIREFOX_EXTENSION_NAME} names the add-on ${addon.guid}, not the Extension's ${GECKO_ID}`,
+            `${ACCESS_NAMES.firefoxExtension} names the add-on ${addon.guid}, not the Extension's ${GECKO_ID}`,
           ]),
       ...(FIREFOX_REFUSED_ADDON.has(addon.status)
         ? [`the add-on's status is ${addon.status}`]
