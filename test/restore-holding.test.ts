@@ -21,7 +21,7 @@ describe("a Restore that failed with other-release holds the library once it tal
   afterEach(() => instance.close());
 
   it("refuses a Paste and a second upload into a library that looks empty, and takes the Paste after Cancel", async () => {
-    holdLibrary(instance, "failed", "other-release", "tables", true);
+    holdLibrary(instance, "failed", "other-release", true);
 
     const askedAt = Date.now();
 
