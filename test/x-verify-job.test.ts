@@ -13,6 +13,7 @@ import { atClock } from "./clock-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { jobRow } from "./job-fixtures.ts";
 import { until } from "./library-fixtures.ts";
+import { digestOf } from "./x-intake-bodies.ts";
 import { xAddressOf, insertedXItem } from "./x-intake-fixtures.ts";
 import { commentCount, itemRow, verificationRow, verifyJobStates } from "./x-intake-rows.ts";
 import { xClient } from "./x-thread-client.ts";
@@ -23,7 +24,6 @@ import {
   valueOf,
   withOneReply,
 } from "./x-verify-stored-fixtures.ts";
-import { WITHDRAWN_DIGEST } from "./x-withdraw-fixtures.ts";
 
 const FRESH = "1000000000000000002";
 const REFUSED = "1000000000000000003";
@@ -56,10 +56,11 @@ describe("a thread waits as stored state until every post of it was judged, and 
 
     const itemId = insertedXItem(verified, FRESH);
     const value = valueOf(FRESH);
+    const digest = digestOf();
     const [first] = value.replies;
     await storedForVerification(verified, itemId, FRESH, value, {
       judged: allJudged(value, { [first?.id ?? ""]: "rejected" }),
-      digest: JSON.stringify(WITHDRAWN_DIGEST),
+      digest: JSON.stringify(digest),
     });
 
     const detail = await until(
@@ -71,7 +72,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
     const item = itemRow(verified, itemId);
 
     assert.deepEqual([item.fetch_result, item.reason], ["ok", null]);
-    assert.equal(detail.digestTitle, WITHDRAWN_DIGEST.title);
+    assert.equal(detail.digestTitle, digest.title);
     assert.equal(detail.comments.received, value.replies.length - 1);
     assert.equal(detail.comments.nodes.at(-1)?.kind, "more");
     assert.equal(verificationRow(verified, itemId), undefined);

@@ -4,6 +4,7 @@ import { projectText } from "../src/core/contract/text-projection.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import type { Instance } from "./instance.ts";
 import { supplyDigest } from "./supplied-digest-fixtures.ts";
+import { digestOf } from "./x-intake-bodies.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
 import { reply, thread, withQuote } from "./x-thread-fixtures.ts";
@@ -61,7 +62,7 @@ export async function fullXItem(instance: Instance, post: bigint) {
   await marked(instance, itemId, PLAIN, "plain words", plain);
   await saved({ ...paste, digest: { ...DIGEST, keptComments: [kept] } });
   await instance.settledItem(itemId);
-  await supplyDigest(instance, itemId, { ...DIGEST, keptComments: [] });
+  await supplyDigest(instance, itemId, digestOf());
 
   const path = `/api/items/${String(itemId)}/note`;
 

@@ -3,9 +3,6 @@ import { z } from "zod";
 
 import type { Database } from "../src/core/kernel/database.ts";
 import type { Instance } from "./instance.ts";
-import { digestOf } from "./x-intake-bodies.ts";
-
-export const WITHDRAWN_DIGEST = digestOf();
 
 const BYTES = new TextEncoder();
 

@@ -4,9 +4,10 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { getListedItem } from "../src/features/item/core/item-selection.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+import { digestOf } from "./x-intake-bodies.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
 import { reportedGone } from "./x-lease-apply.ts";
-import { DIGEST, xClient } from "./x-thread-client.ts";
+import { xClient } from "./x-thread-client.ts";
 import { thread, withQuote } from "./x-thread-fixtures.ts";
 
 describe("the cover of an X Item shows the post's own words and leaves out the Quote chain", () => {
@@ -28,7 +29,7 @@ describe("the cover of an X Item shows the post's own words and leaves out the Q
       content: JSON.stringify(
         withQuote(thread([], { id, text: own }), quoted, "The quoted words.", null),
       ),
-      digest: { ...DIGEST, keptComments: [] },
+      digest: digestOf(),
     });
     const excerpt = async () => (await getListedItem(instance.core.db, itemId))?.excerpt;
 

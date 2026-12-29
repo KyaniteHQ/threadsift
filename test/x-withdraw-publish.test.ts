@@ -5,6 +5,7 @@ import { SQLiteInsertBase, SQLiteSelectBase } from "drizzle-orm/sqlite-core";
 import { it, vi } from "vitest";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
+import { digestOf } from "./x-intake-bodies.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
 import { reportedGone } from "./x-lease-apply.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
@@ -128,7 +129,7 @@ it("does not look again for a left-out quoted post that was removed between the 
     const paste = {
       url: xAddressOf(String(POST)),
       content: JSON.stringify(value),
-      digest: { ...DIGEST, keptComments: [] },
+      digest: digestOf(),
     };
     const { id } = await saved({
       ...paste,

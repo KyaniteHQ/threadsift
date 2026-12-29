@@ -8,6 +8,7 @@ import { restoredHighlightsAnchored } from "../src/features/item/core/highlight-
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { fetchJobsOf } from "./short-link-fixtures.ts";
+import { digestOf } from "./x-intake-bodies.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
 import { appliedUnderLease, reportedGone } from "./x-lease-apply.ts";
 import { passageRaces } from "./x-passage-race.ts";
@@ -43,7 +44,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     const item = await xClient(instance).saved({
       url: xAddressOf(value.post.id),
       content: JSON.stringify(quoted === null ? value : withQuote(value, quoted, words)),
-      digest: { ...DIGEST, keptComments: [] },
+      digest: digestOf(),
     });
 
     await instance.settledItem(item.id);
