@@ -12,7 +12,11 @@ import type { Stored } from "../../ai/core/guarded-outcome.ts";
 import { storedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { anchoredOnKeptComments } from "../../item/core/highlight-publish.ts";
 import type { AnchorSnapshot } from "../../item/core/highlight-publish.ts";
-import { commentsStored, eligibleAmong, keptSelection } from "../../item/core/thread-selection.ts";
+import {
+  commentsStored,
+  highlightedComments,
+  keptSelection,
+} from "../../item/core/thread-selection.ts";
 import { placedDigest } from "../../wiki/core/digest-placed.ts";
 import type { PlacedDigest } from "../../wiki/core/digest-placed.ts";
 import { generationCurrent } from "./digest-input.ts";
@@ -60,16 +64,20 @@ export async function digestStored(
   const placing = startedAhead(placedDigest(db, digest));
   const snapshot = { itemId: item.id, generation: item.generation };
 
-  const submitted =
-    source.executor === "model"
-      ? source.submitted
-      : await eligibleAmong(db, snapshot, digest.keptComments ?? []);
+  const sent = digest.keptComments ?? [];
+  const asked = source.executor === "model" ? submittedAmong(sent, source.submitted) : sent;
+  const comments = await highlightedComments(db, snapshot, asked);
 
-  const published = {
-    ...digest,
-    keptComments: submittedAmong(digest.keptComments ?? [], submitted),
-  };
-  const kept = await keptSelection(db, snapshot, published.keptComments);
+  const keptComments =
+    source.executor === "model"
+      ? asked
+      : submittedAmong(
+          sent,
+          comments.map(({ id }) => id),
+        );
+
+  const published = { ...digest, keptComments };
+  const kept = keptSelection(db, snapshot, keptComments, comments);
   const placed = await placing;
   const origin = digestOrigin(source, published, placed);
 

@@ -46,28 +46,6 @@ function commentsWhere(
     .orderBy(asc(threadComments.position));
 }
 
-async function bodiesWhere(
-  db: Database,
-  snapshot: Readonly<ThreadAt>,
-  condition: Readonly<SQLWrapper>,
-): Promise<ReadonlyArray<string>> {
-  const rows = await commentsWhere(db, snapshot, condition);
-
-  return rows.flatMap(({ body }) => (body === null ? [] : [body]));
-}
-
-export async function eligibleAmong(
-  db: Database,
-  snapshot: Readonly<ThreadAt>,
-  ids: ReadonlyArray<string>,
-): Promise<ReadonlyArray<string>> {
-  if (ids.length === 0) return [];
-
-  const rows = await commentsWhere(db, snapshot, selected(ids));
-
-  return rows.map(({ id }) => id);
-}
-
 export function keptBodiesOfItems(db: Database, itemIds: ReadonlyArray<number>) {
   return db
     .select({ itemId: threadComments.itemId, body: sql<string>`${threadComments.body}` })
@@ -138,12 +116,16 @@ function selectionWrites(
   ];
 }
 
-export async function keptSelection(
+export function keptSelection(
   db: Database,
   published: Readonly<ThreadAt>,
   kept: ReadonlyArray<string>,
+  read: Awaited<ReturnType<typeof highlightedComments>>,
 ) {
-  const comments = kept.length === 0 ? [] : await bodiesWhere(db, published, selected(kept));
+  const keptIds = new Set(kept);
+  const comments = read.flatMap(({ id, body }) =>
+    body === null || !keptIds.has(id) ? [] : [body],
+  );
 
   return (digest: Readonly<IndexedDigest>): ReadonlyArray<BatchItem<"sqlite">> => [
     ...selectionWrites(db, published, kept),
