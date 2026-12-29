@@ -83,7 +83,7 @@ function listedItems(db: Database) {
 
 export type ListedItemRow = Awaited<ReturnType<typeof listedItems>>[number];
 
-export type ItemKey =
+type ItemKey =
   | { readonly id: number }
   | { readonly normalizedUrl: string }
   | { readonly normalizedUrls: ReadonlyArray<string> };
@@ -161,7 +161,7 @@ async function rowsAfter(db: Database, filters: Readonly<ItemScope>, cursor: Rea
   return [...dated, ...undated].slice(0, PAGE_SIZE + 1);
 }
 
-export type ItemPlace = ItemCursor | { readonly sort: ItemSort };
+type ItemPlace = ItemCursor | { readonly sort: ItemSort };
 
 export async function listItems(
   db: Database,

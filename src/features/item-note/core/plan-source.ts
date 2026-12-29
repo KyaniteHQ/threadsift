@@ -81,7 +81,7 @@ function plannedReads(db: Database, itemIds: ReadonlyArray<number>) {
 
 type PlannedRows = Awaited<ReturnType<typeof plannedReads>>;
 
-export interface PlannedItem {
+interface PlannedItem {
   readonly links: Readonly<
     Pick<PlannedRows[0][number], "topicId" | "digestTopic"> & { related: PlannedRows[5] }
   >;
@@ -148,7 +148,7 @@ const PLANNED_BYTES = 1024 * 1024;
 
 const COMMENT_BYTES = 256;
 
-export interface SizedItem {
+interface SizedItem {
   readonly id: number;
   readonly bytes: number;
 }

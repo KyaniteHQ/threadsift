@@ -139,7 +139,7 @@ function digestOutputTokens(submitted: ReadonlyArray<string>): number {
   return Math.min(MAX_OUTPUT_TOKENS, BASE_OUTPUT_TOKENS + utf8Length(JSON.stringify(submitted)));
 }
 
-export function submittedOf(input: string): ReadonlyArray<string> {
+function submittedOf(input: string): ReadonlyArray<string> {
   const parsed = z
     .object({ comments: z.array(z.object({ id: z.string() })) })
     .parse(JSON.parse(input.slice(input.indexOf("\n") + 1)));
