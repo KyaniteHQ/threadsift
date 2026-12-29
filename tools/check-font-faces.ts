@@ -224,10 +224,7 @@ const problems = [
   ...smartFaceProblems({
     tokens: css,
     sheet: readSource(SMART_SHEET),
-    hasFile: (path) =>
-      statSync(new URL(path, new URL(SMART_SHEET, import.meta.url)), {
-        throwIfNoEntry: false,
-      })?.isFile() === true,
+    hasFile: (path) => isFile(new URL(path, new URL(SMART_SHEET, import.meta.url))),
   }),
   ...unlistedFaces(
     Object.entries(FACES).flatMap(([face, load]) => stylesheetsOf(face, String(load))),
