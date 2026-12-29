@@ -10,8 +10,6 @@ import { ReadingProgressSchema } from "./reading-progress.ts";
 import { withShownStatus } from "./shown-status.ts";
 import { X_READ_NOTES } from "./x-read-note.ts";
 
-export { ReadingProgressSchema };
-
 export const HttpUrlSchema = z.url({ protocol: /^https?$/u });
 
 export const WaitSchema = z.object({ reason: z.enum(WAIT_REASONS), retryAt: z.number().int() });
