@@ -3,21 +3,13 @@ import type { ReactNode } from "react";
 
 import { itemPath } from "../../../src/core/contract/item-path.ts";
 import type { LogEntry } from "../../../src/core/contract/log-contract.ts";
-import { topicPath } from "../../../src/core/contract/topic-path.ts";
 import { LOG_CHANGES, mergeLabel } from "../base/log-text.ts";
+import { TopicLink } from "../frame/TopicLink.tsx";
 import { InternalLink } from "../kit/InternalLink.tsx";
 
 const FOCUS_CLASS = "lg-focus";
 
 export const ROW_FOCUS = `.rl-open, .${FOCUS_CLASS}`;
-
-function Linked({ to, name }: Readonly<{ to: string; name: string }>) {
-  return (
-    <InternalLink className="rl-open" to={to}>
-      <bdi dir="auto">{name}</bdi>
-    </InternalLink>
-  );
-}
 
 function Plain({ children }: Readonly<{ children: ReactNode }>) {
   return (
@@ -32,10 +24,14 @@ function Subject({ entry }: Readonly<{ entry: LogEntry }>) {
     case "ingest":
     case "digest":
     case "related":
-      return <Linked to={itemPath(entry.item.id)} name={entry.item.title} />;
+      return (
+        <InternalLink className="rl-open" to={itemPath(entry.item.id)}>
+          <bdi dir="auto">{entry.item.title}</bdi>
+        </InternalLink>
+      );
     case "topic":
     case "overview":
-      return <Linked to={topicPath(entry.topic.key)} name={entry.topic.name} />;
+      return <TopicLink className="rl-open" name={entry.topic.name} topicKey={entry.topic.key} />;
     case "merge":
     case "merge-topic":
       return (

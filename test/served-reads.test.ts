@@ -2,16 +2,9 @@ import assert from "node:assert/strict";
 
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, it } from "vitest";
-import { z } from "zod";
 
 import { searchRebuiltAfter } from "../src/features/item/core/search-rebuilt-after.ts";
 import { readPick, versionsHold, versionOf } from "../src/features/related/core/related-input.ts";
-import {
-  digestedCount,
-  inputsHold,
-  uncoveredCount,
-} from "../src/features/wiki/core/topic-coverage.ts";
-import { readOverview } from "../src/features/wiki/core/topic-overview-input.ts";
 import { countedCalls } from "./database-calls.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
@@ -50,22 +43,10 @@ const SHOWN_CURRENT = [
   "GET /api/items/1",
   "GET /api/shelf",
   "GET /api/highlights",
-  "GET /api/topics/databases",
 ];
 
-const TopicSchema = z.object({
-  overview: z.object({ cited: z.array(z.object({ id: z.number() })) }),
-});
-
-async function wikiShown(instance: Instance) {
-  const topic = await instance.read("GET", "/api/topics/databases", TopicSchema);
-  const { related } = await instance.detail(1);
-
-  return {
-    related: related.map(({ title }) => title),
-    cited: topic.overview.cited.map(({ id }) => id),
-  };
-}
+const relatedShown = async (instance: Instance) =>
+  (await instance.detail(1)).related.map(({ title }) => title);
 
 describe("every GET route of the served document", () => {
   let instance: Instance;
@@ -130,10 +111,7 @@ describe("every GET route of the served document", () => {
       SHOWN_CURRENT.filter((name) => !current.includes(name)),
       [],
     );
-    assert.deepEqual(await wikiShown(instance), {
-      related: [`${WORDS} second`],
-      cited: [1, 4],
-    });
+    assert.deepEqual(await relatedShown(instance), [`${WORDS} second`]);
 
     instance.database.exec(
       "update digests set generation = generation + 1 where item_id in (select item_id from digests where title like ?)",
@@ -147,10 +125,7 @@ describe("every GET route of the served document", () => {
     await instance.core.db.batch([first, ...rest]);
 
     assert.deepEqual(await showing(), HISTORY);
-    assert.deepEqual(await wikiShown(instance), {
-      related: ["A page"],
-      cited: [],
-    });
+    assert.deepEqual(await relatedShown(instance), ["A page"]);
     assert.match((await instance.detail(1)).postText ?? "", /live database/u);
   });
 });
@@ -161,15 +136,12 @@ it("keeps a restored Digest ahead of its Item out of AI tasks until replaced", a
   const b = await paste(source, "second", { title: "Second" });
   const c = await paste(source, "third", { title: "Third" });
   const pick = await readPick(source.core.db, a);
-  assert.ok(pick.kind === "read" && pick.source.topicId !== null);
-  const topic = pick.source.topicId;
-  const overview = await readOverview(source.core.db, topic);
-  assert.ok(overview);
+  assert.ok(pick.kind === "read");
   const guards = (instance: Instance) =>
-    instance.core.db.all(sql`select
-    ${inputsHold(topic, { revision: overview.page?.revision ?? 0, included: overview.added, removed: [], removedTotal: 0 })},
-    ${versionsHold({ source: versionOf(pick.source), sent: pick.candidates.map(versionOf) })}`);
-  assert.deepEqual(await guards(source), [[1, 1]]);
+    instance.core.db.all(
+      sql`select ${versionsHold({ source: versionOf(pick.source), sent: pick.candidates.map(versionOf) })}`,
+    );
+  assert.deepEqual(await guards(source), [[1]]);
   source.database.exec("update digests set generation = generation + 1 where item_id = ?", c);
   source.database.exec("update items set generation = generation + 1 where id = ?", b);
   const target = await fresh(t);
@@ -179,28 +151,12 @@ it("keeps a restored Digest ahead of its Item out of AI tasks until replaced", a
     const related = await readPick(db, a);
     assert.ok(related.kind === "read");
     return {
-      overview: (await readOverview(db, topic))?.added
-        .map(({ id }) => id)
-        .toSorted((left, right) => left - right),
       candidates: related.candidates.map(({ id }) => id).toSorted((left, right) => left - right),
       source: (await readPick(db, c)).kind,
-      counts: await db.all(sql`select ${uncoveredCount(topic)}, ${digestedCount(topic)}`),
       guards: await guards(target),
     };
   };
-  assert.deepEqual(await inputs(), {
-    overview: [a, b],
-    candidates: [b],
-    source: "absent",
-    counts: [[2, 2]],
-    guards: [[0, 0]],
-  });
+  assert.deepEqual(await inputs(), { candidates: [b], source: "absent", guards: [[0]] });
   assert.equal(await paste(target, "third", { title: "Replacement" }), c);
-  assert.deepEqual(await inputs(), {
-    overview: [a, b, c],
-    candidates: [b, c],
-    source: "read",
-    counts: [[3, 3]],
-    guards: [[0, 0]],
-  });
+  assert.deepEqual(await inputs(), { candidates: [b, c], source: "read", guards: [[0]] });
 });

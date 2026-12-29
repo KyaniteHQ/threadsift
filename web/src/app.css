@@ -18,10 +18,8 @@
 @import "./settings/settings.css" layer(components);
 @import "./highlights/highlights-page.css" layer(components);
 @import "./frame/row-list.css" layer(components);
-@import "./topics/topic-page.css" layer(components);
 @import "./import/import-page.css" layer(components);
 @import "./bot-setup/bot-setup-page.css" layer(components);
-@import "./topics/index-page.css" layer(components);
 @import "./log/log-page.css" layer(components);
 @import "./kit/quote-text.css" layer(components);
 @import "./reader/reader.css" layer(components);

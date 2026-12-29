@@ -42,7 +42,6 @@ export const KEPT_BY_TRIGGERS = [] as const;
 
 const BOT_INPUTS: Readonly<Record<keyof typeof BOT_TASK_KINDS.work, UnitId>> = {
   digest: "src/features/digest/core/digest-input.ts#digestInput",
-  topic_overview: "src/features/wiki/core/topic-overview-input.ts#readOverview",
   related_pick: "src/features/related/core/related-input.ts#readPick",
 };
 
@@ -64,14 +63,11 @@ const WAIT_ENDS: Readonly<Record<WaitReason, WaitEnd>> = {
       "items.source": "it never changes",
       "items.savedAt": "it never changes",
       "searchParts.kind": "the search only finds the candidates",
-      "topicPages.revision": "it rises with each new overview",
-      "topicPages.builtFrom": "it names the Digests of the overview",
     },
     from: [
       { table: "grokBotSettings" },
       { table: "settings", columns: ["provider"] },
       { table: "digests" },
-      { table: "topicPages", columns: ["overview"] },
       {
         table: "items",
         columns: ["generation", "title", "postText", "topicId"],
@@ -313,20 +309,7 @@ export const DERIVED_ROWS: {
   xPosts: OWN_FACTS,
   xAuthors: OWN_FACTS,
   threadsiftBot: OWN_FACTS,
-  topicPages: [
-    {
-      from: [
-        { table: "items", columns: ["topicId"], operations: ["update", "delete"] },
-        { table: "digests", columns: ["title", "summary", "keyPoints"] },
-        { table: "topics", columns: ["name"], operations: ["update"] },
-      ],
-      because: "a Topic overview is written from the Digests of the Items of its Topic",
-      unaffected: {
-        "src/features/item/core/item-publish.ts#publishFetched": DIGEST_AHEAD,
-        "src/features/item/core/publish-sequence.ts#storedSequence": DIGEST_AHEAD,
-      },
-    },
-  ],
+  topicPages: OWN_FACTS,
   topicChecks: OWN_FACTS,
   vaultSettings: OWN_FACTS,
   mirrorNotes: OWN_FACTS,
@@ -412,7 +395,6 @@ export const SOURCE_OF_NOTHING: SourceOfNothing = {
     "windowResetsAt",
   ],
   tags: ["id", "key"],
-  topicPages: ["topicId", "revision", "builtFrom", "failure"],
   topics: ["id", "key"],
   xApiSettings: ["id", "itemLimitMicros", "dayLimitMicros", "checkLimitMicros"],
   xApiSpend: ["day", "posts", "users", "checkMicros"],
@@ -425,28 +407,16 @@ export const DECIDED_WAITS: ReadonlyArray<Omit<Making, "to">> = Object.entries(W
 
 type MadeRows = Omit<Making, "from" | "to"> & { readonly table: TableName };
 
-const CURRENT_DIGEST_READS = {
-  "items.generation": "advancing the Item keeps every previously eligible Digest current",
-  "digests.generation":
-    "a replacement has a new Digest id and the answer checks the id and generation",
-};
-
 export const MADE_ROWS: ReadonlyArray<MadeRows> = [
   {
     table: "relatedItems",
     madeBy: ["src/features/related/core/related-input.ts#readPick"],
     alsoReads: {
-      ...CURRENT_DIGEST_READS,
+      "items.generation": "advancing the Item keeps every previously eligible Digest current",
+      "digests.generation":
+        "a replacement has a new Digest id and the answer checks the id and generation",
       "items.savedAt": "it orders the candidates and never changes",
       "searchParts.kind": "the search only finds the candidates",
-    },
-  },
-  {
-    table: "topicPages",
-    madeBy: ["src/features/wiki/core/topic-overview-input.ts#readOverview"],
-    alsoReads: {
-      ...CURRENT_DIGEST_READS,
-      "digests.createdAt": "it only orders the Items, and changes with their Digest",
     },
   },
 ];
@@ -463,8 +433,6 @@ export const DUE_JOBS: QueueRule = {
     "src/features/ai/core/bot-task-rows.ts#countedRefusal":
       "the caller enqueues the job when the task is sent again",
     "src/features/backup/core/restore-start.ts#opened": "startRestore enqueues the job it returns",
-    "src/features/wiki/core/digest-placed.ts#placedDigest":
-      "it only builds the writes, and the job engine enqueues what they open",
     "src/features/x/core/x-api-spend.ts#settled":
       "a fetch that waits for the X API budget can wait for the next minute tick",
     "src/core/digest-state/digest-sweep.ts#sweepDigests":

@@ -5,7 +5,7 @@ export type More = "idle" | "loading" | "failed";
 
 type Before<Row> = (left: Readonly<Row>, right: Readonly<Row>) => boolean;
 
-export const newerSaved: Before<SavedPosition> = (left, right) =>
+const newerSaved: Before<SavedPosition> = (left, right) =>
   left.savedAt > right.savedAt || (left.savedAt === right.savedAt && left.id > right.id);
 
 const olderSaved: Before<SavedPosition> = (left, right) => newerSaved(right, left);

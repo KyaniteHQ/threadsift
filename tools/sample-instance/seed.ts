@@ -1,8 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
 
-import { z } from "zod";
-
-import { catalogKey } from "../../src/core/contract/catalog-key.ts";
 import { codePointCount } from "../../src/core/contract/code-points.ts";
 import { selectorAt } from "../../src/core/contract/highlight-anchor.ts";
 import {
@@ -20,7 +17,7 @@ import type { Ids, SeedItem } from "./seed-types.ts";
 import { sequence } from "./sequence.ts";
 import type { StubProvider } from "./stub-provider.ts";
 
-const WIKI_WAIT_MS = 120_000;
+const SEED_WAIT_MS = 120_000;
 
 const POLL_MS = 100;
 
@@ -29,11 +26,6 @@ const LIBRARY: ReadonlyArray<SeedItem> = [...REDDIT_ITEMS, ...X_ITEMS, ...ARTICL
 const ITEMS: ReadonlyArray<SeedItem> = PASTE_ORDER.flatMap((key) =>
   LIBRARY.filter((item) => item.key === key),
 );
-
-const TopicSchema = z.object({
-  topic: z.object({ itemCount: z.number() }),
-  overview: z.object({ state: z.string(), text: z.string().nullable(), builtFrom: z.number() }),
-});
 
 export async function itemDetail(instance: Readonly<Instance>, id: number) {
   return ItemDetailResponseSchema.parse(await instance.send("GET", `/api/items/${String(id)}`))
@@ -81,7 +73,7 @@ export async function pasteAll(
 
         return item.status === "ready" && item.digest !== null;
       },
-      Date.now() + WIKI_WAIT_MS,
+      Date.now() + SEED_WAIT_MS,
       `the published Digest for ${key}`,
     );
   });
@@ -94,20 +86,6 @@ async function until(done: () => Promise<boolean>, deadline: number, what: strin
   if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}.`);
   await delay(POLL_MS);
   await until(done, deadline, what);
-}
-
-async function overviewsWritten(instance: Readonly<Instance>): Promise<boolean> {
-  const topics = [...new Set(ITEMS.map(({ digest }) => catalogKey(digest.topic)))];
-  const pages = await Promise.all(
-    topics.map(async (key) =>
-      TopicSchema.parse(await instance.send("GET", `/api/topics/${encodeURIComponent(key)}`)),
-    ),
-  );
-
-  return pages.every(
-    ({ topic, overview }) =>
-      overview.state === "idle" && overview.text !== null && overview.builtFrom === topic.itemCount,
-  );
 }
 
 async function relatedPicked(instance: Readonly<Instance>, ids: Ids): Promise<boolean> {
@@ -138,12 +116,11 @@ export async function seedLibrary(
   const started = startedId(ids);
 
   saveEarlier(instance, ids);
-  const deadline = Date.now() + WIKI_WAIT_MS;
+  const deadline = Date.now() + SEED_WAIT_MS;
 
   await sequence([...NOTES], async ([key, body]) => {
     await instance.send("PUT", `/api/items/${String(ids[key])}/note`, { body, revision: 0 });
   });
-  await until(() => overviewsWritten(instance), deadline, "the Topic overviews");
   await until(() => relatedPicked(instance, ids), deadline, "the Related Items");
   await startReading(instance, await itemDetail(instance, started));
 

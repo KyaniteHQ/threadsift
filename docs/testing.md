@@ -15,10 +15,10 @@ Read this page before you write, change or delete a test. It overrides broader t
 
 In the 30 days before 27 December 2026 these stopped a real mistake, in CI or on the owner's machine. Do not delete or narrow one without a test that fails for the same mistake.
 
-- `bot-kinds-apply.test.ts`, the Digest row: a job lost to the job loop.
+- `bot-kinds-apply.test.ts`, the Digest that applies once: a job lost to the job loop.
 - `bot-release.test.ts`: released bot files that did not match their hashes.
 - `openapi.test.ts`: routes that differed from the served document.
-- Both browser smoke tests: Export and Restore, a session title, and a Topic page that shifted.
+- Both browser smoke tests: Export and Restore, and a session title.
 
 ## State transitions
 

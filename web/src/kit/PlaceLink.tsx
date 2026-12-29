@@ -1,5 +1,4 @@
-import { INDEX_PATH, LIBRARY_PATH, settingPath } from "../base/address.ts";
-import { INDEX_PAGE } from "../base/index-text.ts";
+import { LIBRARY_PATH, settingPath } from "../base/address.ts";
 import { AI_SETTINGS_LINK, LIBRARY_LINK } from "../base/text.ts";
 import { OwnerOnly } from "../data/database-context.ts";
 import { InternalLink } from "./InternalLink.tsx";
@@ -7,7 +6,6 @@ import { InternalLink } from "./InternalLink.tsx";
 const PLACES = {
   library: { path: LIBRARY_PATH, text: LIBRARY_LINK },
   "ai-settings": { path: settingPath("ai"), text: AI_SETTINGS_LINK },
-  index: { path: INDEX_PATH, text: INDEX_PAGE.masthead },
 } as const;
 
 export type Place = keyof typeof PLACES;

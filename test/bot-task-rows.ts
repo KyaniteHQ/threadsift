@@ -66,14 +66,7 @@ export function digestOfToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-export function topicFailures(instance: Instance) {
-  return instance.database.rows(
-    z.object({ topic_id: z.number(), failure: z.string().nullable() }),
-    "select topic_id, failure from topic_pages order by topic_id",
-  );
-}
-
-const LIBRARY_TABLES = ["digests", "topic_pages", "log_entries"] as const;
+const LIBRARY_TABLES = ["digests", "log_entries"] as const;
 
 export function libraryDump(instance: Instance, jobId: number): string {
   return JSON.stringify([

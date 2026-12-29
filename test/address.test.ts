@@ -24,7 +24,7 @@ describe("every address has one canonical form, which the Instance serves", () =
 });
 
 describe("a return address is a canonical page of the app and no Item", () => {
-  for (const address of ["/", "/?q=red", "/highlights?q=a", "/topics/web%2Edev", "/log"]) {
+  for (const address of ["/", "/?q=red", "/highlights?q=a", "/log"]) {
     it("accepts " + address, () => {
       assert.equal(returnAddress(address), address);
     });
@@ -40,6 +40,8 @@ describe("a return address is a canonical page of the app and no Item", () => {
     "/?refreshed=4",
     "/?saved=4",
     "/log/",
+    "/topics",
+    "/topics/web%2Edev",
     "/unknown",
   ]) {
     it("refuses " + JSON.stringify(address), () => {

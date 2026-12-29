@@ -3,7 +3,7 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { jobKindsAbout } from "../contract/job-contract.ts";
 import type { JobKind } from "../contract/job-contract.ts";
-import { among, inArray } from "../kernel/sql-expressions.ts";
+import { among } from "../kernel/sql-expressions.ts";
 import { aiTasks } from "../schema/schema.ts";
 
 export const GROK_BOT_EXECUTOR = "grok-bot";
@@ -28,22 +28,16 @@ export const NOT_SENT = sql`${aiTasks.sentAt} is null`;
 
 export const UNSENT = sql`${UNANSWERED} and ${NOT_SENT}`;
 
-const OVERVIEW_TASK: JobKind = "topic_overview";
+const ENDS_WITHOUT_ASKING = [...jobKindsAbout("topic"), ...jobKindsAbout("library")];
 
-const RELATED_TASK: JobKind = "related_pick";
-
-const ACROSS_ITEMS = [OVERVIEW_TASK, RELATED_TASK] as const;
-
-const LISTS_NAMES = among(aiTasks.kind, jobKindsAbout("library"));
-
-const HOLDS_OVERVIEW = sql`(${aiTasks.kind} = ${OVERVIEW_TASK} and case when json_valid(${aiTasks.context}) then json_type(${aiTasks.context}, '$.current') = 'text' else 0 end)`;
+const ENDS_WITHOUT_RESULT: ReadonlyArray<JobKind> = ["related_pick", ...ENDS_WITHOUT_ASKING];
 
 export const ENDED = sql`${aiTasks.state} in ('done', 'failed')`;
 
-export const ENDED_CONTEXT = sql`case when ${LISTS_NAMES} then null when ${HOLDS_OVERVIEW} then json_set(${aiTasks.context}, '$.current', null) else ${aiTasks.context} end`;
+export const ENDED_CONTEXT = sql`case when ${among(aiTasks.kind, ENDS_WITHOUT_ASKING)} then null else ${aiTasks.context} end`;
 
 export function endedResult(result: string) {
-  return sql`case when ${inArray(aiTasks.kind, ACROSS_ITEMS)} then null else ${result} end`;
+  return sql`case when ${among(aiTasks.kind, ENDS_WITHOUT_RESULT)} then null else ${result} end`;
 }
 
 export function readsItem(itemId: number): SQL {

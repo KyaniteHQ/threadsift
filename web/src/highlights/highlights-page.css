@@ -1,4 +1,7 @@
 .hp-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   columns: 2;
   column-gap: var(--s8);
 }
@@ -129,4 +132,24 @@
 }
 .app[data-bp~="narrow"] .hp-quote {
   font-size: var(--t-quote-narrow);
+}
+
+.bones .hp-group {
+  min-width: 0;
+}
+.bones :is(.hp-quote, .hp-item) {
+  display: block;
+  margin-block: 0;
+}
+.app .bones .hp-quote {
+  background: none;
+}
+.app .bones .it-pic::after {
+  content: none;
+}
+.bones .hp-item {
+  flex: 1;
+}
+.bones :is(.hp-quote, .hp-item) i:last-child {
+  width: 60%;
 }

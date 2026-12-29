@@ -13,8 +13,6 @@ const ROWS = 101;
 
 const NUMBERS = `with recursive n(i) as (select 1 union all select i + 1 from n where i < ${String(ROWS)})`;
 
-const VALUES: Readonly<Record<string, string>> = { key: "topic 1" };
-
 const ParametersSchema = z
   .array(
     z.object({
@@ -109,16 +107,10 @@ describe("a page of a long list costs a page, not the library", () => {
     const slow: Array<string> = [];
 
     for (const { route, orders } of lists) {
-      const path = route.replaceAll(/\{(?<name>\w+)\}/gu, (_, name: string) => {
-        const value = VALUES[name];
-
-        assert.ok(value !== undefined, `${route}: give {${name}} a value in VALUES`);
-
-        return encodeURIComponent(value);
-      });
+      assert.doesNotMatch(route, /\{/u, `${route}: give its parameter a value`);
 
       for (const order of orders) {
-        const asked = `${path}?${order}`;
+        const asked = `${route}?${order}`;
         const first = await pageOf(asked);
         const { next } = first.page;
 

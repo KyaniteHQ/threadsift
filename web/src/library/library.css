@@ -192,12 +192,6 @@ fieldset.fl-group {
 .fl-group .sel > .label {
   font-size: var(--t-body);
 }
-.fl .fl-link {
-  min-height: var(--target);
-  padding: 0;
-  color: inherit;
-  font-size: var(--t-body);
-}
 .fl-empty {
   color: var(--muted);
 }

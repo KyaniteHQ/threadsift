@@ -23,8 +23,6 @@ const STYLE_WINDOW = { width: 1440, height: 900 } as const;
 
 const PHONE = { width: 390, height: 844 } as const;
 
-const TOPIC_PATH = "/topics/home%20servers";
-
 const itemPath = (key: string) => (ids: Ids) => `/items/${String(ids[key])}`;
 
 type Place = Pick<Shot, "name" | "path" | "width" | "height"> &
@@ -34,7 +32,6 @@ const PAGES: ReadonlyArray<Place> = [
   { name: "library", path: () => "/", ...WINDOW },
   { name: "reader", path: itemPath("four-bay"), ...WINDOW, jumpToComments: true },
   { name: "highlights", path: () => "/highlights", ...NARROW_PAGE },
-  { name: "topic", path: () => TOPIC_PATH, ...NARROW_PAGE },
 ];
 
 const inMarker = (place: Place, theme: Theme): Shot => ({
@@ -76,5 +73,5 @@ const onPhone = (style: Settings["style"], theme: Theme, path: Shot["path"]): Sh
 export const PHONE_SHOTS: ReadonlyArray<Shot> = [
   onPhone("marker", "light", () => "/"),
   onPhone("field", "dark", itemPath("ups")),
-  onPhone("gallery", "sepia", () => TOPIC_PATH),
+  onPhone("gallery", "sepia", () => "/?view=all&topic=home+servers"),
 ];

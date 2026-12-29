@@ -8,7 +8,6 @@ import { ANY_SOURCE, CLEAR_FILTERS, SOURCE_LABELS } from "../base/text.ts";
 import { ChoiceGroup, TagSelect, TopicGroup } from "./FilterGroups.tsx";
 import { LoadingFilters } from "./LoadingFilters.tsx";
 import { hasLogo } from "./SourceLogo.tsx";
-import { TopicPageLink } from "./TopicLink.tsx";
 
 type PanelCounts = Pick<FilterCounts, "sources" | "topics" | "tags">;
 
@@ -59,10 +58,7 @@ function TopicFacet({ counts, filters, searching, choose }: Filtering) {
   );
 
   return (
-    <>
-      <TopicGroup rows={counts.topics} chosen={filters.topic} searching={searching} pick={pick} />
-      {filters.topic === null ? null : <TopicPageLink topicKey={filters.topic} />}
-    </>
+    <TopicGroup rows={counts.topics} chosen={filters.topic} searching={searching} pick={pick} />
   );
 }
 

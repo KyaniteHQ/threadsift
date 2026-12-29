@@ -17,32 +17,23 @@ interface Head {
   readonly titleHidden?: boolean;
   readonly ready?: boolean;
   readonly back?: Back | undefined;
-  readonly topic?: number | "none" | undefined;
 }
 
-export function PageHead({
-  title,
-  titleHidden = false,
-  ready = true,
-  back,
-  topic,
-  children = null,
-}: Readonly<Head & { children?: ReactNode }>) {
+export function PageHead({ title, titleHidden = false, ready = true, back }: Readonly<Head>) {
   const heading = useRef<HTMLHeadingElement>(null);
 
   useArrivalFocus(heading, ready);
 
   return (
-    <div className="pg-head" data-topic={topic}>
+    <div className="pg-head">
       {back === undefined ? null : (
-        <InternalLink className="fl-link pg-back inline-flex items-center gap-s2 px-0" to={back.to}>
+        <InternalLink className="fl-link pg-back gap-s2 px-0" to={back.to}>
           {back.label}
         </InternalLink>
       )}
       <h1 ref={heading} className={titleHidden ? "pg-title vh" : "pg-title"} tabIndex={-1}>
         <bdi>{title}</bdi>
       </h1>
-      {children}
     </div>
   );
 }

@@ -13,7 +13,7 @@ import type { keptSelection } from "../../item/core/thread-selection.ts";
 import { relatedAfterDigest } from "../../related/core/related-after-digest.ts";
 import type { PlacedDigest } from "../../wiki/core/digest-placed.ts";
 
-function wikiAfterDigest(db: Database, itemId: number) {
+function pickOpened(db: Database, itemId: number) {
   const now = Date.now();
 
   return [
@@ -49,7 +49,7 @@ export function digestWrites(db: Database, { stored, placed, kept }: Readonly<Di
       digest: sequence({
         placedAgainstOldDigest: written(placed.writes(itemId, title)),
         digest: written(digestReplaced(db, stored)),
-        wiki: written(wikiAfterDigest(db, itemId)),
+        pick: written(pickOpened(db, itemId)),
         kept: written(kept({ title, summary, tagNames: placed.tagNames })),
         supplied: written([suppliedDropped(db, eq(items.id, itemId))]),
         marker: written([markDigest(db, itemId, null)]),

@@ -1,11 +1,9 @@
 import { expect, test } from "@playwright/test";
 import type { APIRequestContext } from "@playwright/test";
 
-import { catalogKey } from "../src/core/contract/catalog-key.ts";
+import { ItemPageResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import type { Item } from "../src/core/contract/item-wire.ts";
 import type { SaveItemInput } from "../src/core/contract/save-wire.ts";
-import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
-import { topicApiPath } from "../src/core/contract/topic-path.ts";
 import { itemDetail, itemStatus, savedItem } from "./saved-item.ts";
 
 export function digestStates(request: APIRequestContext, ids: ReadonlyArray<number>) {
@@ -18,12 +16,13 @@ export function digestStates(request: APIRequestContext, ids: ReadonlyArray<numb
   );
 }
 
-export async function readTopicPage(request: APIRequestContext, topic: string) {
-  const answer = await request.get(topicApiPath(catalogKey(topic)));
+export async function readTopicItems(request: APIRequestContext, topic: string) {
+  const query = new URLSearchParams({ view: "all", topic });
+  const answer = await request.get(`/api/items?${query.toString()}`);
 
-  expect(answer.status(), `the Topic page of ${topic}`).toBe(200);
+  expect(answer.status(), `the Items of the Topic ${topic}`).toBe(200);
 
-  return TopicPageSchema.parse(await answer.json());
+  return ItemPageResponseSchema.parse(await answer.json()).items;
 }
 
 async function pasteAndSettle(

@@ -1,63 +1,125 @@
 import assert from "node:assert/strict";
 
-import { afterAll, beforeAll, describe, it } from "vitest";
+import { it } from "vitest";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
-import { replyDroppedAfterAnswer } from "./bot-digest-drop-fixtures.ts";
-import { KIND_CASES } from "./bot-kinds-cases.ts";
-import { answeredAs, botInstance, openJobOf } from "./bot-kinds-fixtures.ts";
+import { applyOutcome } from "../src/core/jobs/job-finish.ts";
+import { latestTask } from "../src/features/ai/core/bot-task-rows.ts";
+import { digestHandler } from "../src/features/digest/core/digest-job.ts";
+import { digestKind } from "../src/features/digest/core/digest-kind.ts";
+import {
+  DIGEST_ANSWER,
+  THREAD_ANSWER,
+  answeredAs,
+  applyBotResult,
+  digestCount,
+  sentTask,
+  undigestedThread,
+} from "./bot-kinds-fixtures.ts";
+import { botInstance, openJobOfKind } from "./bot-task-fixtures.ts";
 import { jobRow, taskRow } from "./bot-task-rows.ts";
 import { atClock } from "./clock-fixtures.ts";
-import type { Instance } from "./instance.ts";
+import { insertedXItem } from "./x-intake-fixtures.ts";
+import { appliedUnderLease } from "./x-lease-apply.ts";
+import { allJudged, storedForVerification, withOneReply } from "./x-verify-stored-fixtures.ts";
 
-describe("an answer whose guard moved between the send and the answer is accepted and then fails the task as stale", () => {
-  for (const kindCase of KIND_CASES) {
-    for (const { name, move } of kindCase.moves) {
-      describe(`${kindCase.kind} after ${name}`, () => {
-        let instance: Instance;
+const STATUS_ID = "1000000000000000002";
 
-        beforeAll(async () => {
-          instance = await botInstance();
-        });
+it("accepts a Digest whose Item got new content between the send and the answer, writes nothing, fails the task as stale and requeues the job for 30 seconds later without an attempt", async (t) => {
+  const instance = await botInstance();
 
-        afterAll(() => instance.close());
+  t.onTestFinished(() => instance.close());
 
-        it("writes nothing, fails the task stale and requeues the job for 30 seconds later without an attempt", async () => {
-          const owner = await kindCase.library(instance);
+  const owner = await undigestedThread(instance);
+  const job = await openJobOfKind(instance, { kind: "digest", itemId: owner });
+  const sent = await answeredAs(instance, {
+    answer: THREAD_ANSWER,
+    job,
+    counters: { staleRequeues: 2 },
+    between: () => {
+      instance.database.exec("update items set generation = generation + 1 where id = ?", owner);
+    },
+  });
 
-          const job = await openJobOf(instance, { kind: kindCase.kind, itemId: owner });
+  const before = Date.now();
 
-          const sent = await answeredAs(instance, {
-            kindCase,
-            job,
-            counters: { staleRequeues: 2 },
-            between: (context) => {
-              move(instance, context);
-            },
-          });
+  await atClock(
+    () => before,
+    () => executeClaimed(instance.core, sent.job),
+  );
 
-          const before = Date.now();
+  const task = taskRow(instance, sent.id);
+  const queued = jobRow(instance, job.id);
 
-          await atClock(
-            () => before,
-            () => executeClaimed(instance.core, sent.job),
-          );
+  assert.equal(queued.next_attempt_at, before + 30_000);
+  assert.deepEqual([task.state, task.refusal], ["failed", "stale"]);
+  assert.deepEqual([queued.state, queued.attempts, queued.stale_requeues], ["queued", 0, 3]);
+  assert.equal(digestCount(instance, owner), 0);
+});
 
-          assert.equal(jobRow(instance, job.id).next_attempt_at, before + 30_000);
+it("throws away an answer whose reply an X check removed before the answer was written, and asks again without that reply", async (t) => {
+  const instance = await botInstance();
 
-          const task = taskRow(instance, sent.id);
-          const queued = jobRow(instance, job.id);
+  t.onTestFinished(() => instance.close());
 
-          assert.deepEqual([task.state, task.refusal], ["failed", "stale"]);
-          assert.deepEqual(
-            [queued.state, queued.attempts, queued.stale_requeues],
-            ["queued", 0, 3],
-          );
-          assert.equal(kindCase.wrote(instance, owner), false);
+  const owner = insertedXItem(instance, STATUS_ID);
+  const capture = withOneReply(STATUS_ID);
+  const [reply] = capture.replies;
 
-          if (kindCase.kind === "digest") await replyDroppedAfterAnswer(instance);
-        });
-      });
-    }
-  }
+  assert.ok(reply !== undefined);
+  await storedForVerification(instance, owner, STATUS_ID, capture, { judged: allJudged(capture) });
+
+  const generation = () =>
+    instance.database.count("select generation as n from items where id = ?", owner);
+  const before = generation();
+  const job = await openJobOfKind(instance, { kind: "digest", itemId: owner });
+
+  const sent = await answeredAs(instance, {
+    answer: { ...DIGEST_ANSWER, summary: reply.text, keptComments: [] },
+    job,
+    counters: { staleRequeues: 2 },
+  });
+
+  assert.deepEqual(JSON.parse(sent.context), {
+    itemId: owner,
+    generation: before,
+    submitted: [reply.id],
+  });
+
+  const task = await latestTask(instance.core.db, job.id);
+
+  assert.equal(task?.id, sent.id);
+
+  assert.ok(sent.job.kind === "digest");
+
+  const outcome = await digestKind.apply(instance.core, sent.job, task);
+
+  assert.ok("currency" in outcome);
+  assert.equal(await outcome.currency.current(), true);
+
+  const dropped = await appliedUnderLease(
+    instance,
+    [{ id: reply.id, action: "delete" }],
+    Date.now(),
+  );
+
+  assert.deepEqual(dropped, { kind: "applied", removed: 1, refreshed: 0 });
+  assert.equal(generation(), before);
+  assert.equal(await outcome.currency.current(), false);
+
+  await applyOutcome(instance.core, sent.job, outcome, digestHandler);
+
+  const refused = taskRow(instance, sent.id);
+  const queued = jobRow(instance, job.id);
+
+  assert.deepEqual([refused.state, refused.refusal], ["failed", "stale"]);
+  assert.deepEqual([queued.state, queued.attempts, queued.stale_requeues], ["queued", 0, 3]);
+  assert.equal(digestCount(instance, owner), 0);
+
+  const again = await sentTask(instance, job);
+
+  assert.deepEqual(JSON.parse(again.context), { itemId: owner, generation: before, submitted: [] });
+  await applyBotResult(instance, again, { ...DIGEST_ANSWER, keptComments: [] });
+  assert.equal(taskRow(instance, again.id).state, "done");
+  assert.equal(digestCount(instance, owner), 1);
 });

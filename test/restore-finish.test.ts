@@ -120,11 +120,4 @@ describe("a finished Restore leaves a library that carries on where the Export s
     assert.equal(after.highlights.items[0]?.status, "attached");
     assert.deepEqual(after.highlights.items, before.highlights.items);
   });
-
-  it("queues the overview of a Topic whose Items no overview covers", () => {
-    assert.equal(
-      target.database.rowCount("jobs", "kind = 'topic_overview'"),
-      target.database.rowCount("topics"),
-    );
-  });
 });

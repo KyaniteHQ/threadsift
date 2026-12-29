@@ -1,8 +1,11 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import { SETTINGS } from "../web/src/base/access-text.ts";
+import { topicItemsPath } from "../web/src/base/address.ts";
 import { PAGE } from "../web/src/base/pages.ts";
+import { topicLinkLabel } from "../web/src/base/text.ts";
 import { IMPORT } from "../web/src/import/import-text.ts";
 import { THREAD_TITLE, THREAD_TOPIC } from "./reader-items.ts";
 import type { Kept } from "./saved-page-flow.ts";
@@ -48,8 +51,12 @@ export async function everyPage(page: Page, kept: Readonly<Kept>): Promise<void>
   const heading = (name: string) => page.getByRole("heading", { level: 1, name, exact: true });
 
   await openedWithOneList(page);
-  await fromMainPages(page, PAGE.index.label, titled(PAGE.index.title));
-  await expect(main.getByRole("link", { name: THREAD_TOPIC })).toBeVisible();
+  await main
+    .getByRole("link", { name: topicLinkLabel(THREAD_TOPIC) })
+    .first()
+    .click();
+  await expect(page).toHaveURL(topicItemsPath(catalogKey(THREAD_TOPIC)));
+  await expect(main).toContainText(THREAD_TITLE);
   await fromMainPages(page, PAGE.highlights.label, titled(PAGE.highlights.title));
   await expect(main).toContainText(kept.quote);
   await expect(main).toContainText(kept.note);

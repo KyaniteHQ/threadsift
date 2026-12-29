@@ -1,20 +1,28 @@
 import { eq, or, sql } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { disagreementPins, itemsDisagreeProposals } from "../../../core/schema/schema.ts";
-import { departingOverview } from "./topic-departure.ts";
+import { beforeWrites } from "../../../core/library-hold/change.ts";
+import {
+  disagreementPins,
+  itemsDisagreeProposals,
+  topicPages,
+} from "../../../core/schema/schema.ts";
+
+export function overviewsDropped(db: Database, itemId: number) {
+  return db
+    .delete(topicPages)
+    .where(
+      sql`exists (select 1 from json_each(${topicPages.builtFrom}) as built where json_extract(built.value, '$.item') = ${itemId})`,
+    );
+}
 
 export function wikiWithdrawn(db: Database, itemId: number) {
-  const { before, ...departure } = departingOverview(db, itemId, sql`null`);
   const { fromItemId, intoItemId } = itemsDisagreeProposals;
   const { lowItemId, highItemId } = disagreementPins;
 
-  return {
-    ...departure,
-    before: [
-      ...before,
-      db.delete(itemsDisagreeProposals).where(or(eq(fromItemId, itemId), eq(intoItemId, itemId))),
-      db.delete(disagreementPins).where(or(eq(lowItemId, itemId), eq(highItemId, itemId))),
-    ],
-  };
+  return beforeWrites([
+    overviewsDropped(db, itemId),
+    db.delete(itemsDisagreeProposals).where(or(eq(fromItemId, itemId), eq(intoItemId, itemId))),
+    db.delete(disagreementPins).where(or(eq(lowItemId, itemId), eq(highItemId, itemId))),
+  ]);
 }

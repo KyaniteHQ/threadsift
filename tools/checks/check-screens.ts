@@ -3,11 +3,9 @@ import { join } from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { catalogKey } from "../../src/core/contract/catalog-key.ts";
 import { itemPath } from "../../src/core/contract/item-path.ts";
-import { topicPath } from "../../src/core/contract/topic-path.ts";
 import { SETTING_IDS, settingPath } from "../../web/src/base/address.ts";
-import { PAGE, RESET_PAGE, isPageName } from "../../web/src/base/pages.ts";
+import { PAGE, PAGE_NAMES, RESET_PAGE } from "../../web/src/base/pages.ts";
 import type { PageName } from "../../web/src/base/pages.ts";
 import { SETTING_TITLES } from "../../web/src/base/settings-text.ts";
 import { REPOSITORY_ROOT } from "../repository.ts";
@@ -35,25 +33,14 @@ const VIEWS = [
   { width: 1440, height: 900, scale: 1 },
 ];
 const AT_ONCE = 8;
-const TOPIC = "Home servers";
 const SHOWS = {
   library: ["region", "Shelf"],
-  index: ["heading", "Databases"],
   highlights: ["searchbox", "Search highlights and notes"],
   log: ["heading", "Today"],
   import: ["textbox", "Links"],
   "bot-setup": ["textbox", "Webhook address"],
   settings: ["navigation", PAGE.settings.title],
-  topic: ["region", "Overview"],
 } as const satisfies Readonly<Record<PageName, Landmark>>;
-
-const PAGE_NAMES = Object.keys(PAGE).filter((name) => isPageName(name));
-
-const pathOf = (name: PageName): string => {
-  const page = PAGE[name];
-
-  return "path" in page ? page.path : topicPath(catalogKey(TOPIC));
-};
 
 function screensOf(
   full: Instance,
@@ -68,7 +55,7 @@ function screensOf(
   });
 
   return [
-    ...PAGE_NAMES.map((name) => on(pathOf(name), SHOWS[name])),
+    ...PAGE_NAMES.map((name) => on(PAGE[name].path, SHOWS[name])),
     ...SETTING_IDS.map((id) => on(settingPath(id), ["region", SETTING_TITLES[id]])),
     ...items.map((id) => on(itemPath(id), ["textbox", "Note"])),
     on(PAGE.library.path, ["heading", "No items yet"], empty),

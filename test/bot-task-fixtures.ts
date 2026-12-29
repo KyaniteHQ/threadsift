@@ -3,12 +3,11 @@ import assert from "node:assert/strict";
 import { vi } from "vitest";
 
 import { claimNextDue } from "../src/core/compose/jobs.ts";
-import { INTAKE_JOB_KINDS, JOB_SUBJECT } from "../src/core/contract/job-contract.ts";
-import type { JobKind } from "../src/core/contract/job-contract.ts";
+import { INTAKE_JOB_KINDS } from "../src/core/contract/job-contract.ts";
+import type { JobKind, JobKindAbout } from "../src/core/contract/job-contract.ts";
 import { NOTHING } from "../src/core/contract/nothing.ts";
 import type { ClaimOf, ClaimedRow } from "../src/core/jobs/job-outcome.ts";
 import type { JobRow } from "../src/core/schema/schema.ts";
-import type { AiJob } from "../src/features/ai/core/ai-kind-types.ts";
 import { newCallbackCredential } from "../src/features/ai/core/callback-credential.ts";
 import { KEY, PATH } from "./grok-bot-fixtures.ts";
 import { SECRET_KEY, preparedInstance } from "./instance.ts";
@@ -138,7 +137,7 @@ export function acceptedByBot(instance: Instance, taskId: number) {
   return { id: taskId, token: credential.value };
 }
 
-export type BotJobKind = AiJob["kind"];
+type BotJobKind = JobKindAbout<"item">;
 
 interface QueuedJob<Kind extends BotJobKind = BotJobKind> extends Readonly<
   Partial<Pick<JobRow, "attempts" | "staleRequeues" | "attemptGeneration">>
@@ -147,12 +146,6 @@ interface QueuedJob<Kind extends BotJobKind = BotJobKind> extends Readonly<
   readonly itemId: number;
   readonly address?: string;
 }
-
-const SUBJECT_OF_ITEM = {
-  item: "id, null",
-  topic: "null, topic_id",
-  library: "null, null",
-} as const;
 
 const LAST_JOB = "select coalesce(max(id), 0) as n from jobs";
 
@@ -170,7 +163,7 @@ function queuedJob(
   const last = instance.database.count(LAST_JOB);
 
   instance.database.exec(
-    `insert into jobs (kind, item_id, topic_id, address, state, attempts, stale_requeues, attempt_generation, next_attempt_at) select ?, ${SUBJECT_OF_ITEM[JOB_SUBJECT[kind]]}, ?, 'queued', ?, ?, ?, 0 from items where id = ?`,
+    "insert into jobs (kind, item_id, address, state, attempts, stale_requeues, attempt_generation, next_attempt_at) select ?, id, ?, 'queued', ?, ?, ?, 0 from items where id = ?",
     kind,
     INTAKE_JOB_KINDS.some((intake) => intake === kind) ? address : null,
     attempts,
@@ -200,9 +193,8 @@ export function openJobOfKind<Kind extends BotJobKind>(
   const { kind, itemId } = options;
 
   instance.database.exec(
-    "update jobs set state = 'done', claim_expires = null where kind = ? and (item_id = ? or topic_id = (select topic_id from items where id = ?) or (item_id is null and topic_id is null))",
+    "update jobs set state = 'done', claim_expires = null where kind = ? and item_id = ?",
     kind,
-    itemId,
     itemId,
   );
 

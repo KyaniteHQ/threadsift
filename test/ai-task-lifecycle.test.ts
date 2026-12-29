@@ -297,10 +297,9 @@ async function keptTexts() {
 
 describe("an AI task about several Items keeps no text of them when it ends", () => {
   const OVERVIEW = JSON.stringify({ current: "The old overview.", items: [{ id: 1, digest: 2 }] });
-  const CLEARED = JSON.stringify({ current: null, items: [{ id: 1, digest: 2 }] });
 
   it.each([
-    { kind: "topic_overview", context: OVERVIEW, left: { context: CLEARED, result: null } },
+    { kind: "topic_overview", context: OVERVIEW, left: { context: null, result: null } },
     { kind: "related_pick", context: "[]", left: { context: "[]", result: null } },
   ] as const)("for the task $kind", async ({ kind, context, left }) => {
     const { db } = instance.core;

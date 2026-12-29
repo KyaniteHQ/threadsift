@@ -5,7 +5,6 @@ import type { z } from "zod";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { grokBotChosen } from "../../../core/kernel/provider-saved.ts";
 import type {
-  AiJob,
   AiKindDeclaration,
   BotAsk,
   BotOnlyDeclaration,
@@ -35,9 +34,9 @@ function startOf<Context>(
   return { kind, inputs: input, inputRevision, context: JSON.stringify(context) };
 }
 
-function preparedFor<Context, Result, Basis, Job extends AiJob>(
-  declaration: Readonly<AiKindDeclaration<Context, Result, Basis, Job>>,
-): KindFace<Job>["prepare"] {
+function preparedFor<Context, Result, Basis>(
+  declaration: Readonly<AiKindDeclaration<Context, Result, Basis>>,
+): KindFace["prepare"] {
   const { holds, prepare, kind } = declaration;
 
   return async (ports, job) => {
@@ -58,9 +57,9 @@ function preparedFor<Context, Result, Basis, Job extends AiJob>(
   };
 }
 
-export function botFace<Context, Result, Basis, Job extends AiJob>(
-  declaration: Readonly<AiKindDeclaration<Context, Result, Basis, Job>>,
-): ResultFace<Job> {
+export function botFace<Context, Result, Basis>(
+  declaration: Readonly<AiKindDeclaration<Context, Result, Basis>>,
+): ResultFace {
   const { describe, parse } = botAnswering(declaration);
 
   return {
@@ -72,9 +71,7 @@ export function botFace<Context, Result, Basis, Job extends AiJob>(
   };
 }
 
-export function botOnlyFace<Context, Job extends AiJob>(
-  declaration: Readonly<BotOnlyDeclaration<Context, Job>>,
-): KindFace<Job> {
+export function botOnlyFace<Context>(declaration: Readonly<BotOnlyDeclaration<Context>>): KindFace {
   const { context, describe, holds, kind, prepare } = declaration;
 
   return {

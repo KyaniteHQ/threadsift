@@ -18,7 +18,7 @@ import { bestEffort, loggable } from "../kernel/failure-log.ts";
 import { guardedResults } from "../kernel/guards.ts";
 import { jobIs, jobOpen } from "../schema/job-tables.ts";
 import { literal } from "../schema/schema-checks.ts";
-import { exportRuns, items, jobs, restoreRuns, topics } from "../schema/schema.ts";
+import { exportRuns, items, jobs, restoreRuns } from "../schema/schema.ts";
 import type { JobClaim } from "../schema/schema.ts";
 import type { ClaimedRow, JobPorts, JobWrites } from "./job-outcome.ts";
 
@@ -90,7 +90,6 @@ export type RunJobKind = JobKindAbout<"export" | "restore">;
 
 interface Subject {
   readonly itemId?: Readonly<SQLWrapper>;
-  readonly topicId?: Readonly<SQLWrapper>;
   readonly exportId?: Readonly<SQLWrapper>;
   readonly restoreId?: Readonly<SQLWrapper>;
 }
@@ -102,14 +101,14 @@ interface Queued {
 }
 
 function queuedRow(
-  { itemId, topicId, exportId, restoreId }: Readonly<Subject>,
+  { itemId, exportId, restoreId }: Readonly<Subject>,
   { kind, nextAttemptAt, address }: Readonly<Queued>,
 ) {
   return {
     id: sql<null>`null`.as("id"),
     kind: sql<JobKind>`${kind}`.as("kind"),
     itemId: sql<number | null>`${itemId ?? null}`.as("item_id"),
-    topicId: sql<number | null>`${topicId ?? null}`.as("topic_id"),
+    topicId: sql<null>`null`.as("topic_id"),
     exportId: sql<number | null>`${exportId ?? null}`.as("export_id"),
     restoreId: sql<number | null>`${restoreId ?? null}`.as("restore_id"),
     address: sql<string | null>`${address ?? null}`.as("address"),
@@ -163,22 +162,6 @@ export function openingItemJob(
   });
 }
 
-export function openingTopicJob(
-  db: Database,
-  {
-    kind,
-    now,
-    where,
-  }: Readonly<{ kind: JobKindAbout<"topic">; now: number; where: Readonly<SQLWrapper> }>,
-) {
-  return insertedJobs(db, {
-    from: topics,
-    subject: { topicId: topics.id },
-    queued: { kind, nextAttemptAt: now },
-    where,
-  });
-}
-
 const RUN_JOBS = {
   export: { run: exportRuns, column: jobs.exportId, subject: { exportId: exportRuns.id } },
   restore: { run: restoreRuns, column: jobs.restoreId, subject: { restoreId: restoreRuns.id } },
@@ -225,8 +208,6 @@ export function enqueueRows(
 
 function sharingSubject(job: ClaimedRow): SQL | null {
   if ("itemId" in job) return eq(jobs.itemId, job.itemId);
-
-  if ("topicId" in job) return eq(jobs.topicId, job.topicId);
 
   if ("exportId" in job) return eq(jobs.exportId, job.exportId);
 

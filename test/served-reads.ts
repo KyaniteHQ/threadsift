@@ -8,7 +8,6 @@ import type { Answer, Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { listing, postListing } from "./reader-thread-fixtures.ts";
 import { seedPair } from "./related-fixtures.ts";
-import { storePage } from "./topic-fixtures.ts";
 
 const ParameterSchema = z.object({
   in: z.string(),
@@ -29,7 +28,6 @@ export const SAVED_PAGE = "https://example.com/related/pages";
 
 const SEEDED: Readonly<Record<string, string>> = {
   id: "1",
-  key: "databases",
   topic: "databases",
   tag: "backups",
   name: "x",
@@ -52,7 +50,6 @@ async function seededWiki(instance: Instance, words: string): Promise<void> {
   });
 
   seedPair(instance, 1, 4, 0, "The same copy.");
-  storePage(instance, "Databases", { builtFrom: "all", overview: "A copy can tear. [1][4]" });
 }
 
 export async function seededLibrary(instance: Instance, words: string): Promise<void> {

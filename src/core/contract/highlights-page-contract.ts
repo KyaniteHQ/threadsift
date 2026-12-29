@@ -14,7 +14,6 @@ const ItemRefSchema = z.object({
   id: z.number().int(),
   source: z.enum(SOURCES),
   title: z.string().nullable(),
-  topicKey: z.string().nullable(),
   topicColor: TopicColorSchema.nullable(),
   image: ItemImageSchema.nullable(),
   savedAt: z.number().int(),

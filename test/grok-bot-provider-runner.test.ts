@@ -1,41 +1,26 @@
 import assert from "node:assert/strict";
 
-import { describe, it } from "vitest";
+import { it } from "vitest";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { MINUTE_MS } from "../src/core/contract/time-units.ts";
-import { KIND_CASES } from "./bot-kinds-cases.ts";
-import type { KindCase } from "./bot-kinds-cases.ts";
-import { botInstance, openJobOf, selectGrokBot } from "./bot-kinds-fixtures.ts";
-import { GROK_BOT_IN_FLIGHT, openJob, relatedLibrary } from "./bot-task-fixtures.ts";
+import { THREAD_ANSWER, undigestedThread } from "./bot-kinds-fixtures.ts";
+import {
+  GROK_BOT_IN_FLIGHT,
+  botInstance,
+  openJob,
+  openJobOfKind,
+  relatedLibrary,
+  selectGrokBot,
+} from "./bot-task-fixtures.ts";
 import { answered } from "./bot-task-http.ts";
-import { jobRow, taskRow, topicFailures } from "./bot-task-rows.ts";
+import { jobRow, taskRow } from "./bot-task-rows.ts";
 import { generationOf, occupyBot } from "./grok-bot-provider-fixtures.ts";
 import { claimedAgain, retryAfterTimeout, unansweredClaim } from "./grok-bot-provider-walk.ts";
-import type { Instance } from "./instance.ts";
 
 const FIRST_RETRY_MS = 30_000;
 
 const SECOND_RETRY_MS = 120_000;
-
-const FAILURE_SHOWN = {
-  digest: (instance: Instance, owner: number) =>
-    instance.database.rowCount(
-      "items",
-      `id = ${String(owner)} and digest_marker = 'provider-down'`,
-    ) === 1,
-  topic_overview: (instance: Instance) =>
-    topicFailures(instance).some(({ failure }) => failure === "gave-up"),
-} as const satisfies Readonly<
-  Record<KindCase["kind"], (instance: Instance, owner: number) => boolean>
->;
-
-async function libraryOnBot(instance: Instance, kindCase: KindCase): Promise<number> {
-  const owner = await kindCase.library(instance);
-  await selectGrokBot(instance);
-
-  return owner;
-}
 
 it("asks again a minute later while the bot holds as many tasks as it may", async (t) => {
   const instance = await botInstance();
@@ -58,53 +43,52 @@ it("asks again a minute later while the bot holds as many tasks as it may", asyn
   assert.ok(due >= before + MINUTE_MS && due <= Date.now() + MINUTE_MS);
 });
 
-describe("with Grok Bot saved as the Provider the production runner counts a kind's attempts as the lifecycle says", () => {
-  for (const kindCase of KIND_CASES) {
-    it(`${kindCase.kind}: one job goes through three unanswered claims, 30 s then 2 minutes apart, and gives up with the kind's failure`, async () => {
-      const instance = await botInstance();
+it("sends a Digest job through three unanswered claims, 30 s then 2 minutes apart, and gives up with the Provider marked down", async (t) => {
+  const instance = await botInstance();
 
-      try {
-        const owner = await libraryOnBot(instance, kindCase);
+  t.onTestFinished(() => instance.close());
 
-        const job = await openJobOf(instance, {
-          kind: kindCase.kind,
-          itemId: owner,
-          attemptGeneration: generationOf(instance, owner),
-        });
+  const owner = await undigestedThread(instance);
 
-        const first = await unansweredClaim(instance, job);
+  await selectGrokBot(instance);
 
-        assert.deepEqual(await retryAfterTimeout(instance, first.job), {
-          state: "queued",
-          attempts: 1,
-          delay: FIRST_RETRY_MS,
-        });
-        assert.equal(taskRow(instance, first.id).refusal, "timeout");
+  const job = await openJobOfKind(instance, {
+    kind: "digest",
+    itemId: owner,
+    attemptGeneration: generationOf(instance, owner),
+  });
 
-        const secondClaim = await claimedAgain(instance, job);
-        const second = await unansweredClaim(instance, secondClaim);
+  const first = await unansweredClaim(instance, job);
 
-        assert.deepEqual(await retryAfterTimeout(instance, second.job), {
-          state: "queued",
-          attempts: 2,
-          delay: SECOND_RETRY_MS,
-        });
-        assert.equal(taskRow(instance, second.id).refusal, "timeout");
+  assert.deepEqual(await retryAfterTimeout(instance, first.job), {
+    state: "queued",
+    attempts: 1,
+    delay: FIRST_RETRY_MS,
+  });
+  assert.equal(taskRow(instance, first.id).refusal, "timeout");
 
-        const thirdClaim = await claimedAgain(instance, job);
-        const third = await unansweredClaim(instance, thirdClaim);
+  const secondClaim = await claimedAgain(instance, job);
+  const second = await unansweredClaim(instance, secondClaim);
 
-        await executeClaimed(instance.core, third.job);
+  assert.deepEqual(await retryAfterTimeout(instance, second.job), {
+    state: "queued",
+    attempts: 2,
+    delay: SECOND_RETRY_MS,
+  });
+  assert.equal(taskRow(instance, second.id).refusal, "timeout");
 
-        const gaveUp = jobRow(instance, job.id);
+  const thirdClaim = await claimedAgain(instance, job);
+  const third = await unansweredClaim(instance, thirdClaim);
 
-        assert.deepEqual([gaveUp.state, gaveUp.attempts], ["done", 3]);
-        assert.equal(taskRow(instance, third.id).state, "failed");
-        assert.ok(FAILURE_SHOWN[kindCase.kind](instance, owner));
-        assert.equal((await answered(instance, third, { result: kindCase.answer })).status, 409);
-      } finally {
-        await instance.close();
-      }
-    });
-  }
+  await executeClaimed(instance.core, third.job);
+
+  const gaveUp = jobRow(instance, job.id);
+
+  assert.deepEqual([gaveUp.state, gaveUp.attempts], ["done", 3]);
+  assert.equal(taskRow(instance, third.id).state, "failed");
+  assert.equal(
+    instance.database.rowCount("items", "id = ? and digest_marker = 'provider-down'", owner),
+    1,
+  );
+  assert.equal((await answered(instance, third, { result: THREAD_ANSWER })).status, 409);
 });

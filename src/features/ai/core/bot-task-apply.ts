@@ -5,12 +5,12 @@ import { GROK_BOT_EXECUTOR } from "../../../core/ai-tasks/ai-task-state.ts";
 import { holding } from "../../../core/jobs/job-rows.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { publishedOutcome } from "./ai-kind-publish.ts";
-import type { AiJob, AiKindDeclaration, ResultFace } from "./ai-kind-types.ts";
+import type { AiKindDeclaration, ResultFace } from "./ai-kind-types.ts";
 import { answerOf } from "./bot-task-answering.ts";
 
-export function appliedFor<Context, Result, Basis, Job extends AiJob>(
-  declaration: Readonly<AiKindDeclaration<Context, Result, Basis, Job>>,
-): ResultFace<Job>["apply"] {
+export function appliedFor<Context, Result, Basis>(
+  declaration: Readonly<AiKindDeclaration<Context, Result, Basis>>,
+): ResultFace["apply"] {
   return async ({ db }, job, task) => {
     const answer = answerOf(declaration, task.context ?? "", {
       result: parsedJson(z.json(), task.result ?? ""),

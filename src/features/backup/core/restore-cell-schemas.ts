@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { codePointCount } from "../../../core/contract/code-points.ts";
+import { DigestIdSchema } from "../../../core/contract/digest-schema.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { ExactSchema, HighlightContextSchema } from "../../../core/contract/highlight-contract.ts";
 import { BookmarkWindowSchema } from "../../../core/contract/import-contract.ts";
@@ -8,7 +9,6 @@ import { NameListSchema } from "../../../core/contract/item-wire.ts";
 import { parseJsonText } from "../../../core/contract/json-text.ts";
 import { exceedsNoteLimit } from "../../../core/contract/note-contract.ts";
 import { RELATED_MAX } from "../../../core/contract/related-contract.ts";
-import { BuiltFromSchema } from "../../../core/contract/topic-overview-contract.ts";
 
 const DESCRIPTION_MAX_CODE_POINTS = 10_000;
 const TOPICS_MAX_BYTES = 100_000;
@@ -24,7 +24,9 @@ function storedJson(schema: z.ZodType) {
 }
 
 export const TOPIC_PAGE_CELLS = {
-  built_from: storedJson(BuiltFromSchema),
+  built_from: storedJson(
+    z.array(z.object({ item: z.number().int().positive(), digest: DigestIdSchema })),
+  ),
 } as const satisfies Readonly<Record<string, z.ZodType>>;
 
 export const LOG_ENTRY_CELLS = {

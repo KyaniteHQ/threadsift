@@ -5,8 +5,12 @@ import { isEmptyResult } from "../base/filters.ts";
 import { daysOf, localDate } from "../base/log-date.ts";
 import { LOG_PAGE, logEmptyLine } from "../base/log-text.ts";
 import { dayLabel } from "../base/saved-label.ts";
-import { ListPage, ListRows } from "../frame/ListPage.tsx";
+import { Ghosts } from "../frame/Ghosts.tsx";
+import { PageFrame } from "../frame/PageFrame.tsx";
+import { PageNotLoaded } from "../frame/Unreachable.tsx";
 import { EmptyState } from "../kit/EmptyState.tsx";
+import { LoadMore } from "../kit/LoadMore.tsx";
+import { useLoadMoreFocus } from "../kit/use-load-more-focus.ts";
 import type { PagedReady } from "../kit/use-paged-read.ts";
 import { useShownRows } from "../store/use-hidden.ts";
 import { LogRow, ROW_FOCUS } from "./LogRow.tsx";
@@ -35,32 +39,54 @@ function LogList({
 }: Readonly<{ state: PagedReady<LogRead>; loadMore: () => boolean }>) {
   const entries = useShownRows(state.entries, itemOf);
 
-  return isEmptyResult(entries.length, state.next) ? (
-    <EmptyState
-      heading={LOG_PAGE.emptyHeading}
-      line={logEmptyLine(localDate(state.startedAt))}
-      link="library"
-    />
-  ) : (
-    <ListRows
-      ready={state}
-      loadMore={loadMore}
-      text={LOG_PAGE}
-      count={entries.length}
-      link={ROW_FOCUS}
-      row=".lg-row"
-    >
+  const { list, more } = useLoadMoreFocus<HTMLDivElement>(loadMore, {
+    count: entries.length,
+    more: state.more,
+    row: ".lg-row",
+    link: ROW_FOCUS,
+  });
+
+  if (isEmptyResult(entries.length, state.next)) {
+    return (
+      <EmptyState
+        heading={LOG_PAGE.emptyHeading}
+        line={logEmptyLine(localDate(state.startedAt))}
+        link="library"
+      />
+    );
+  }
+
+  return (
+    <div ref={list}>
       <Days entries={entries} />
-    </ListRows>
+      {state.next === null ? null : (
+        <LoadMore
+          more={state.more}
+          failedText={LOG_PAGE.loadMoreFailed}
+          disabled={state.more === "loading"}
+          loadMore={more}
+        />
+      )}
+    </div>
   );
 }
 
 export function LogPage() {
-  const source = useLogPage();
+  const { state, retry, loadMore } = useLogPage();
+
+  if (state.status === "failed") return <PageNotLoaded retry={retry} />;
+
+  const loading = state.status === "loading";
 
   return (
-    <ListPage source={source} text={LOG_PAGE} rows="days">
-      {(state) => <LogList state={state} loadMore={source.loadMore} />}
-    </ListPage>
+    <PageFrame title={LOG_PAGE.title} ready={!loading}>
+      <main className="pg-col" data-rows="days" aria-busy={loading}>
+        {loading ? (
+          <Ghosts label={LOG_PAGE.loading} />
+        ) : (
+          <LogList state={state} loadMore={loadMore} />
+        )}
+      </main>
+    </PageFrame>
   );
 }

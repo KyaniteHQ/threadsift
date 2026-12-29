@@ -10,19 +10,11 @@ import type {
 } from "../../../core/contract/highlights-page-contract.ts";
 import { itemImageOf } from "../../../core/contract/item-image.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
-import { digestOn } from "../../../core/digest-state/digest-stored.ts";
+import { DIGEST_VIEW_COLUMNS, digestOn } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { inArray } from "../../../core/kernel/sql-expressions.ts";
-import {
-  TOPIC_COLOR,
-  digests,
-  highlights,
-  items,
-  notes,
-  searchParts,
-  topics,
-} from "../../../core/schema/schema.ts";
+import { digests, highlights, items, notes, searchParts } from "../../../core/schema/schema.ts";
 import { facetCounts, facetQueries, itemConditions } from "./item-filters.ts";
 import type { ItemFilters, ItemScope } from "./item-filters.ts";
 import { IMAGE_VIEW_COLUMNS } from "./media-reads.ts";
@@ -146,14 +138,12 @@ function pageQuery(
       source: items.source,
       title: itemTitle(),
       savedAt: items.savedAt,
-      topicKey: topics.key,
-      topicColor: TOPIC_COLOR,
+      topicColor: DIGEST_VIEW_COLUMNS.digestTopicColor,
       ...IMAGE_VIEW_COLUMNS,
     })
     .from(page)
     .innerJoin(items, eq(items.id, page.itemId))
     .leftJoin(digests, digestOn("current"))
-    .leftJoin(topics, eq(topics.id, items.topicId))
     .orderBy(desc(page.date), desc(page.kind), desc(page.id));
 }
 
@@ -164,7 +154,6 @@ function entryOf(row: Readonly<Row>): Entry {
     id: row.itemId,
     source: row.source,
     title: row.title,
-    topicKey: row.topicKey,
     topicColor: row.topicColor,
     image: itemImageOf(row),
     savedAt: row.savedAt,

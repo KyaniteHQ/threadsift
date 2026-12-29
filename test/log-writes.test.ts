@@ -6,11 +6,10 @@ import { readLog } from "../src/core/log/log-read.ts";
 import {
   itemLogDropped,
   loggedDigest,
-  loggedOverview,
   loggedRelated,
   loggedTopic,
 } from "../src/core/log/log-writes.ts";
-import { digests, topics } from "../src/core/schema/schema.ts";
+import { digests, logEntries, topics } from "../src/core/schema/schema.ts";
 import { instanceDatabase } from "./instance-database.ts";
 import { storedItem } from "./reading-fixtures.ts";
 
@@ -54,9 +53,16 @@ describe("the Log", () => {
     assert.deepEqual(await shown(), once);
   });
 
-  it("tells the Items added to an overview from the ones removed", async () => {
+  it("still shows a stored entry about a Topic overview", async () => {
     await topicAdded();
-    await loggedOverview(stored.db, TOPIC.id, { added: 3, removed: 1 });
+    await stored.db.insert(logEntries).values({
+      at: 1,
+      action: "overview",
+      topic: TOPIC.name,
+      topicId: TOPIC.id,
+      added: 3,
+      removed: 1,
+    });
 
     assert.deepEqual(await shown(), [
       {

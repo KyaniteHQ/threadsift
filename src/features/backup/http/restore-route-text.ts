@@ -11,8 +11,7 @@ const PHASE_WORK = {
   files: "puts the stored files back",
   search: "rebuilds the search index",
   highlights: "anchors each Highlight again in the restored text",
-  finish:
-    "sets each table's id counter and queues missing Digests and Topic overviews when a Provider is saved",
+  finish: "sets each table's id counter and queues missing Digests when a Provider is saved",
 } satisfies Readonly<Record<RunningPhase, string>>;
 
 const COUNT_MEANING = {

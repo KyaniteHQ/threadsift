@@ -11,13 +11,11 @@ import type { ReaderComponent } from "../reader/Reader.tsx";
 
 const LOAD = {
   library: null,
-  index: once(() => import("../topics/IndexPage.tsx").then((m) => m.IndexPage)),
   highlights: once(() => import("../highlights/HighlightsPage.tsx").then((m) => m.HighlightsPage)),
   log: once(() => import("../log/LogPage.tsx").then((m) => m.LogPage)),
   import: once(() => import("../import/ImportPage.tsx").then((m) => m.ImportPage)),
   "bot-setup": once(() => import("../bot-setup/BotSetupPage.tsx").then((m) => m.BotSetupPage)),
   settings: once(() => import("../settings/SettingsPage.tsx").then((m) => m.SettingsPage)),
-  topic: once(() => import("../topics/TopicPage.tsx").then((m) => m.TopicPage)),
 } as const satisfies Readonly<Record<PageName, (() => Promise<object>) | null>>;
 
 const loadReader = () => import("../reader/Reader.tsx").then((m) => m.Reader);
@@ -35,7 +33,7 @@ const readerChunk = once(() => {
 });
 
 export function preloadPage(path: string): void {
-  const load = itemIdOf(path) === null ? LOAD[pageAt(path).name] : readerChunk;
+  const load = itemIdOf(path) === null ? LOAD[pageAt(path)] : readerChunk;
 
   load?.().catch(NOTHING);
 }
@@ -69,7 +67,3 @@ export const BotSetupPage = page(LOAD["bot-setup"]);
 export const LogPage = page(LOAD.log);
 
 export const HighlightsPage = page(LOAD.highlights);
-
-export const IndexPage = page(LOAD.index);
-
-export const TopicPage = page(LOAD.topic);

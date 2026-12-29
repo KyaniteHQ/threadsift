@@ -14,8 +14,6 @@ interface Leaves {
   readonly item: Readonly<{ id: number; title: SQLWrapper | string }>;
   readonly topic: Readonly<{ id: SQLWrapper; name: SQLWrapper }>;
   readonly tags: SQL;
-  readonly added: number;
-  readonly removed: number;
   readonly picks: number;
 }
 
@@ -43,8 +41,8 @@ function appended<Action extends LogAction>(
         path: sql<null>`null`.as("path"),
         topic: sql`${values.topic?.name ?? null}`.as("topic"),
         tags: sql`${values.tags ?? null}`.as("tags"),
-        added: sql`${values.added ?? null}`.as("added"),
-        removed: sql`${values.removed ?? null}`.as("removed"),
+        added: sql<null>`null`.as("added"),
+        removed: sql<null>`null`.as("removed"),
         picks: sql`${values.picks ?? null}`.as("picks"),
         mergedFrom: sql<null>`null`.as("merged_from"),
         mergedInto: sql<null>`null`.as("merged_into"),
@@ -110,19 +108,6 @@ export function loggedTopic(db: Database, topicKey: string, added: BatchItem<"sq
   );
 
   return [added, logged] as const;
-}
-
-export function loggedOverview(
-  db: Database,
-  topicId: number,
-  { added, removed }: Readonly<Pick<Leaves, "added" | "removed">>,
-) {
-  return appended(
-    db,
-    "overview",
-    { from: topics, where: eq(topics.id, topicId) },
-    { topic: TOPIC_ROW, added, removed },
-  );
 }
 
 export function loggedRelated(db: Database, itemId: number, picks: number) {

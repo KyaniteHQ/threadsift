@@ -34,7 +34,7 @@ interface Part {
   readonly address: string;
   readonly revision: number;
   readonly dropped: Change;
-  readonly dependents: Readonly<Record<string, Change<OpenedJobs | null>>>;
+  readonly dependents: Readonly<Record<string, Change>>;
   readonly redigest: Change<OpenedJobs> | null;
   readonly counted: Counted;
 }
@@ -75,11 +75,7 @@ export async function partWithdrawn(
 
   const { fetch, digest } = committed.part;
 
-  await enqueueRows(ports, [
-    ...Object.values(committed.dependents).flatMap((opened) => opened ?? []),
-    ...fetch,
-    ...(digest ?? []),
-  ]);
+  await enqueueRows(ports, [...fetch, ...(digest ?? [])]);
 
   return "withdrawn";
 }

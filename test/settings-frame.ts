@@ -29,7 +29,6 @@ export function inSettings(
   const shell = {
     look: LOOK,
     screen: "settings",
-    place: null,
     path: "/settings",
     signOut,
     announce: () => {},

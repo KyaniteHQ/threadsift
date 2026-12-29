@@ -40,7 +40,7 @@
     "tags": ["src/features/wiki/core/"],
     "catalogVersion": ["src/features/wiki/core/"],
     "itemTags": ["src/core/digest-state/item-tags.ts"],
-    "topicPages": ["src/features/wiki/core/topic-overview-lifecycle.ts"],
+    "topicPages": ["src/features/wiki/core/item-withdrawn.ts"],
     "topicChecks": ["src/features/backup/core/restore-rows.ts"],
     "pins": ["src/features/backup/core/restore-rows.ts"],
     "disagreementPins": ["src/features/wiki/core/item-withdrawn.ts"],

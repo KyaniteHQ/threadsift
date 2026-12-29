@@ -209,7 +209,6 @@
 }
 .pg-title {
   min-width: 0;
-  min-block-size: 1lh;
   margin: 0;
   overflow-wrap: anywhere;
   font-family: var(--f-display);
@@ -303,15 +302,12 @@
   --wall: clamp(230px, 24vw, 400px);
   --wall-pad: var(--wall-gutter);
 
-  & .pg-head:not([data-topic]) {
+  & .pg-head {
     --acc-ink: var(--on-band);
     container-type: inline-size;
   }
-  & .pg-head:not([data-topic]) .pg-title {
+  & .pg-head .pg-title {
     font-size: min(var(--t-page), 22cqi);
-  }
-  &:has(.pg-head[data-topic]) {
-    --wall: var(--wall-w);
   }
   > .pg[data-column="page"] {
     grid-row: 1 / -1;

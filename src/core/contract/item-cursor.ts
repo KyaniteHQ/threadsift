@@ -70,9 +70,3 @@ export function formatCursor(cursor: Readonly<ItemCursor>): string {
 export function parseCursor(text: string): ItemCursor | null {
   return parseFields(text, ItemCursorSchema);
 }
-
-export function parseSavedCursor(text: string): SavedPosition | null {
-  const cursor = parseCursor(text);
-
-  return cursor?.sort === "saved-newest" ? cursor : null;
-}

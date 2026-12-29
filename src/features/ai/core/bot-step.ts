@@ -1,9 +1,14 @@
 import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import { GROK_BOT_WAIT } from "../../../core/contract/job-contract.ts";
-import type { DeferredOutcome, JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
+import type {
+  ClaimedItemJob,
+  DeferredOutcome,
+  JobOutcome,
+  JobPorts,
+} from "../../../core/jobs/job-outcome.ts";
 import { holding } from "../../../core/jobs/job-rows.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
-import type { AiJob, KindFace } from "./ai-kind-types.ts";
+import type { KindFace } from "./ai-kind-types.ts";
 import { stepOf } from "./ai-task-progress.ts";
 import type { BotStep } from "./ai-task-progress.ts";
 import { chargedReport, latestTask, renewedCredential, timedOutTask } from "./bot-task-rows.ts";
@@ -29,9 +34,9 @@ function waiting(kind: Pick<KindFace, "current">, task: Waiting): DeferredOutcom
   };
 }
 
-async function sentOutcome<Job extends AiJob>(
+async function sentOutcome(
   ports: JobPorts,
-  context: Readonly<{ kind: KindFace<Job>; job: Job; task: StartedTask; token: string }>,
+  context: Readonly<{ kind: KindFace; job: ClaimedItemJob; task: StartedTask; token: string }>,
 ): Promise<JobOutcome> {
   const { kind, job, task, token } = context;
   const sent = await sendBotTask(ports, { kind, task, token, claim: holding(job), signal: null });
@@ -41,15 +46,15 @@ async function sentOutcome<Job extends AiJob>(
   return waiting(kind, context.task);
 }
 
-async function startedOutcome<Job extends AiJob>(
+async function startedOutcome(
   ports: JobPorts,
-  job: Job,
+  job: ClaimedItemJob,
   {
     kind,
     start,
     started: logStarted,
   }: Readonly<{
-    kind: KindFace<Job>;
+    kind: KindFace;
     start: BotTaskStart;
     started: ((taskId: number) => void) | undefined;
   }>,
@@ -81,10 +86,10 @@ async function startedOutcome<Job extends AiJob>(
   }
 }
 
-async function startStep<Job extends AiJob>(
+async function startStep(
   ports: JobPorts,
-  job: Job,
-  kind: KindFace<Job>,
+  job: ClaimedItemJob,
+  kind: KindFace,
 ): Promise<JobOutcome> {
   const prepared = await kind.prepare(ports, job);
 
@@ -97,9 +102,9 @@ async function startStep<Job extends AiJob>(
   });
 }
 
-async function resendStep<Job extends AiJob>(
+async function resendStep(
   ports: JobPorts,
-  context: Readonly<{ kind: KindFace<Job>; job: Job; task: StartedTask }>,
+  context: Readonly<{ kind: KindFace; job: ClaimedItemJob; task: StartedTask }>,
 ): Promise<JobOutcome> {
   const { job, task } = context;
   const credential = newCallbackCredential(ports.crypto);
@@ -114,10 +119,10 @@ async function resendStep<Job extends AiJob>(
   return sentOutcome(ports, { ...context, token: credential.value });
 }
 
-async function expireStep<Job extends AiJob>(
+async function expireStep(
   ports: JobPorts,
-  job: Job,
-  { kind, task }: Readonly<{ kind: KindFace<Job>; task: AiTaskRow }>,
+  job: ClaimedItemJob,
+  { kind, task }: Readonly<{ kind: KindFace; task: AiTaskRow }>,
 ): Promise<JobOutcome> {
   const timedOut = await timedOutTask(ports.db, job, { taskId: task.id, now: Date.now() });
 
@@ -133,10 +138,10 @@ async function expireStep<Job extends AiJob>(
   }
 }
 
-export async function botStep<Job extends AiJob>(
+export async function botStep(
   ports: JobPorts,
-  job: Job,
-  kind: KindFace<Job>,
+  job: ClaimedItemJob,
+  kind: KindFace,
 ): Promise<JobOutcome> {
   const task = await latestTask(ports.db, job.id);
   const step = stepOf(task, Date.now());

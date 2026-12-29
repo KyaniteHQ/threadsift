@@ -1,6 +1,6 @@
 # Threadsift
 
-Threadsift is a reading library you host yourself. Paste a link to something you saved, and an agent keeps the useful parts and grows a small wiki of your library. You read, search and filter everything on one page.
+Threadsift is a reading library you host yourself. Paste a link to something you saved, and an agent keeps the useful parts and links it to related Items in your library. You read, search and filter everything on one page.
 
 v1 is not released, so do not use Threadsift for real yet.
 
@@ -48,14 +48,9 @@ In the Reader, select a passage from the post text or a comment to keep it as a 
   <img src="docs/assets/highlights-light.webp" alt="The Highlights page: two Highlights and two Notes, each under the title of its Item.">
 </picture>
 
-### Let the agent keep a wiki of the library
+### See what belongs together
 
-As Items arrive, the agent writes an overview for each Topic page and picks up to five Related Items for each new Item. The Index lists the Topics, and the Log lists the library's changes, such as published Digests and Topic overviews. Read how these parts fit together in the [library wiki guide](docs/wiki.md).
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/topic-dark.webp">
-  <img src="docs/assets/topic-light.webp" alt="A Topic page named Home servers: the agent's overview with links to the Items it came from, then the list of the Topic's Items with their Summaries.">
-</picture>
+The agent picks up to five Related Items for each new Item and gives a one-line reason for each. The name of a Topic opens the library filtered by that Topic. The Log lists the library's changes, such as published Digests.
 
 ### Choose a look
 
@@ -70,9 +65,9 @@ Settings has 4 Styles. Each has its own layout, type and colours.
 
 <img src="docs/assets/styles.webp" alt="The library in Light in four Styles. From the top left: Marker, Desk, Field and Gallery.">
 
-The 4 Themes are Light, Dark, Sepia and System, which follows your device. You can also set the text size, the text width and the card images. Every page fits a phone, where Library, Index and Highlights stand in a bar at the bottom.
+The 4 Themes are Light, Dark, Sepia and System, which follows your device. You can also set the text size, the text width and the card images. Every page fits a phone, where Library and Highlights stand in a bar at the bottom.
 
-<img src="docs/assets/phone.webp" alt="Three phone screens: the library in Marker with Light, an article in Field with Dark, and the Home servers Topic page in Gallery with Sepia.">
+<img src="docs/assets/phone.webp" alt="Three phone screens: the library in Marker with Light, an article in Field with Dark, and the Items of the Topic Home servers in Gallery with Sepia.">
 
 ## Ways to save a link
 

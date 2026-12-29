@@ -11,7 +11,7 @@ export const DIGEST_FIELDS = {
     .string()
     .nullable()
     .describe(
-      "The key the Instance stores the Item's Topic under, which is the address of its Topic page, or null when the Item has no Topic.",
+      "The key the Instance stores the Item's Topic under, which the `topic` filter takes, or null when the Item has no Topic.",
     ),
   digestTopicColor: TopicColorSchema.nullable(),
   digestOutcome: z.enum(DIGEST_OUTCOMES),

@@ -1,6 +1,6 @@
 import { createContext, use } from "react";
 
-import type { NavPage, LibraryState } from "../base/pages.ts";
+import type { PageName } from "../base/pages.ts";
 import { provided } from "../base/provided.ts";
 import type { Look } from "../look/look.ts";
 
@@ -16,8 +16,7 @@ export interface SignOutOwner {
 
 export interface Shell {
   readonly look: Look;
-  readonly screen: LibraryState["name"];
-  readonly place: NavPage | null;
+  readonly screen: PageName;
   readonly path: string;
   readonly signOut: SignOutOwner;
   readonly announce: (text: string) => void;

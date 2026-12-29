@@ -19,7 +19,7 @@ Run these in the checkout, through `direnv exec .` when Node is not on the path:
 
 ```sh
 node tools/screenshots/serve.ts <scratch>/info.json   # runs until stopped, so start it in the background
-node tools/screenshots/shoot.ts --info <scratch>/info.json --out <scratch>/before --only '^(topic|index)$'
+node tools/screenshots/shoot.ts --info <scratch>/info.json --out <scratch>/before --only '^(library|log)$'
 ```
 
 The Instance is ready when the info file exists. It holds made-up Items, needs no login, and serves `dist/web`, so after an edit run `pnpm run build:web` and shoot again without a restart. The info file holds a session cookie: leave it in scratch.

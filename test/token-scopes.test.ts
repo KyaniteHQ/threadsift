@@ -19,14 +19,13 @@ type Send = (method: string, path: string, body?: Json) => Promise<Answer>;
 const CALLS = [
   "list",
   "head",
-  "topic",
+  "topics",
   "paste",
   "batch",
   "replacePage",
   "pasteWithDigest",
   "batchWithDigest",
   "digest",
-  "overview",
   "delete",
 ] as const;
 
@@ -35,18 +34,17 @@ type Call = (typeof CALLS)[number];
 const OWNER_STATUS = {
   list: 200,
   head: 200,
-  topic: 200,
+  topics: 200,
   paste: 201,
   batch: 200,
   replacePage: 200,
   pasteWithDigest: 201,
   batchWithDigest: 200,
   digest: 200,
-  overview: 202,
   delete: 204,
 } as const satisfies Record<Call, number>;
 
-const READ: ReadonlyArray<Call> = ["list", "head", "topic"];
+const READ: ReadonlyArray<Call> = ["list", "head", "topics"];
 
 const ADD: ReadonlyArray<Call> = ["paste", "batch"];
 
@@ -59,7 +57,7 @@ const TOKENS: ReadonlyArray<{
   { scopes: ["read", "add"], allowed: [...READ, ...ADD] },
   { scopes: ["read"], allowed: READ },
   { scopes: ["add"], allowed: ADD },
-  { scopes: ["read", "digest"], allowed: [...READ, "digest", "overview"] },
+  { scopes: ["read", "digest"], allowed: [...READ, "digest"] },
   { scopes: ["read", "delete"], allowed: [...READ, "delete"] },
   {
     scopes: ["read", "add", "digest"],
@@ -89,11 +87,11 @@ async function callsOf(instance: Instance, send: Send, tag: string) {
     page: { title: "Revised page", markdown: "Revised text." },
   });
 
-  const [list, head, topic, added, batch, addedWithDigest, batchWithDigest, digest, overview, del] =
+  const [list, head, topics, added, batch, addedWithDigest, batchWithDigest, digest, del] =
     await Promise.all([
       send("GET", "/api/items"),
       send("HEAD", "/api/items"),
-      send("GET", "/api/topics/scopes"),
+      send("GET", "/api/topics"),
       send("POST", "/api/items", { url: link(`${tag}3`) }),
       send("POST", "/api/items/batch", { links: [{ url: link(`${tag}4`) }], import: cursor }),
       send("POST", "/api/items", { url: link(`${tag}5`), digest: DIGEST }),
@@ -102,7 +100,6 @@ async function callsOf(instance: Instance, send: Send, tag: string) {
         import: { ...cursor, name: `digest${tag}` },
       }),
       send("POST", `/api/items/${String(kept)}/digest`),
-      send("POST", "/api/topics/scopes/overview"),
       send("DELETE", `/api/items/${String(gone)}`),
     ]);
 
@@ -110,14 +107,13 @@ async function callsOf(instance: Instance, send: Send, tag: string) {
     statuses: {
       list: list.status,
       head: head.status,
-      topic: topic.status,
+      topics: topics.status,
       paste: added.status,
       batch: batch.status,
       replacePage: replacement.status,
       pasteWithDigest: addedWithDigest.status,
       batchWithDigest: batchWithDigest.status,
       digest: digest.status,
-      overview: overview.status,
       delete: del.status,
     } satisfies Record<Call, number>,
     saves: [
@@ -172,7 +168,6 @@ describe("an agent token calls only what its scopes allow", () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
     await saveProvider(instance);
-    await paste(instance, "topic", { title: "A Topic page to read", topic: "Scopes" });
   });
 
   afterAll(() => instance.close());

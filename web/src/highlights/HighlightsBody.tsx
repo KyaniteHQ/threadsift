@@ -2,11 +2,11 @@ import { isEmptyResult, isFiltered } from "../base/filters.ts";
 import { HIGHLIGHTS_PAGE } from "../base/highlights-page-text.ts";
 import { DEMO_TEXT } from "../base/text.ts";
 import { Ghosts } from "../frame/Ghosts.tsx";
-import { LoadingHighlights } from "../frame/LoadingPages.tsx";
 import { EmptyState } from "../kit/EmptyState.tsx";
 import { useShownRows } from "../store/use-hidden.ts";
 import { HighlightsList } from "./HighlightsList.tsx";
 import type { ListedProps } from "./HighlightsList.tsx";
+import { LoadingHighlights } from "./LoadingHighlights.tsx";
 import type { Ready, Shown } from "./use-highlights-page.ts";
 
 const itemOf = ({ item }: Readonly<Ready["entries"][number]>) => [item.id];
