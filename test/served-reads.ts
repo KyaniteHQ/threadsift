@@ -13,6 +13,8 @@ import { keepPassage, repaste, textHolding } from "./lost-highlight-fixtures.ts"
 import { connectBoth, createAgentToken } from "./mcp-client.ts";
 import { storePage } from "./overview-gap-fixtures.ts";
 import { seedProposal } from "./proposal-seed.ts";
+import { listing, postListing } from "./reader-thread-fixtures.ts";
+import { seedPair } from "./related-fixtures.ts";
 
 const ParameterSchema = z.object({
   in: z.string(),
@@ -71,9 +73,7 @@ async function seededWiki(instance: Instance, words: string): Promise<void> {
     assert.equal(status, 200, `Items ${pinned.join(" and ")} are pinned`);
   }
 
-  instance.database.exec(
-    "insert into related_items (item_id, related_id, position, reason) values (1, 4, 0, 'The same copy.')",
-  );
+  seedPair(instance, 1, 4, 0, "The same copy.");
   proposeDisagreement(instance, [1, 3]);
   proposeDisagreement(instance, [2, 4]);
   storePage(instance, "Databases", { builtFrom: "all", overview: "A copy can tear. [1][4]" });
@@ -92,26 +92,14 @@ export async function seededLibrary(instance: Instance, words: string): Promise<
   await paste(instance, "thread", {
     url: "https://www.reddit.com/r/science/comments/q1/a_thread/",
     content: JSON.stringify([
-      {
-        kind: "Listing",
-        data: {
-          children: [
-            {
-              kind: "t3",
-              data: {
-                id: "q1",
-                title: "Copying a database",
-                author: "asker",
-                subreddit: "science",
-                selftext: "A plain copy of a live database can tear.",
-                created_utc: 1_700_000_000,
-                num_comments: 0,
-              },
-            },
-          ],
-        },
-      },
-      { kind: "Listing", data: { children: [] } },
+      postListing("q1", {
+        title: "Copying a database",
+        author: "asker",
+        subreddit: "science",
+        selftext: "A plain copy of a live database can tear.",
+        num_comments: 0,
+      }),
+      listing([]),
     ]),
     title: `${words} title`,
     topic: "Databases",

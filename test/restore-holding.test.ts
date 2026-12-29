@@ -5,9 +5,7 @@ import { afterEach, beforeEach, describe, it } from "vitest";
 import { RestoreErrorSchema, RestoreStatusSchema } from "../src/core/contract/restore-contract.ts";
 import { Instance } from "./instance.ts";
 import { holdLibrary, settledRestore } from "./restore-fixtures.ts";
-import { refusal } from "./restoring-fixtures.ts";
-
-const xLink = (id: number): string => `https://x.com/someone/status/${String(id)}`;
+import { refusal, xLink } from "./restoring-fixtures.ts";
 
 describe("a Restore that failed with other-release holds the library once it tallied a record, until the owner cancels it", () => {
   let instance: Instance;
