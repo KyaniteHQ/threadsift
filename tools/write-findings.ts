@@ -19,7 +19,7 @@ import {
 } from "./source-writes.ts";
 import type { Batch, SourceWrites, Table, Through, Write } from "./source-writes.ts";
 
-export const RESTORES = "restores";
+const RESTORES = "restores";
 
 const BACKUP_REGISTRY = "BACKUP_TABLES";
 
