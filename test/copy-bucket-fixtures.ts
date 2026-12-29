@@ -15,7 +15,7 @@ type Answer = (
 
 const NORMAL: Answer = () => null;
 
-export async function copyBucket(t: TestContext) {
+export async function fakeBucket(t: TestContext) {
   const objects = new Map<string, Uint8Array>();
   const requests: Array<string> = [];
   const unsigned: Array<string> = [];
@@ -61,9 +61,9 @@ export async function copyBucket(t: TestContext) {
   return bucket;
 }
 
-export type CopyBucket = Awaited<ReturnType<typeof copyBucket>>;
+export type FakeBucket = Awaited<ReturnType<typeof fakeBucket>>;
 
-export function heldOnce(bucket: CopyBucket, held: string) {
+export function heldOnce(bucket: FakeBucket, held: string) {
   const reached = Promise.withResolvers<void>();
   const released = Promise.withResolvers<void>();
 
@@ -80,7 +80,7 @@ export function heldOnce(bucket: CopyBucket, held: string) {
   return { reached: reached.promise, release: released.resolve };
 }
 
-export async function instanceCopyingTo(t: TestContext, { url }: Pick<CopyBucket, "url">) {
+export async function instanceCopyingTo(t: TestContext, { url }: Pick<FakeBucket, "url">) {
   const instance = await Instance.start({
     secretKey: SECRET_KEY,
     variables: {

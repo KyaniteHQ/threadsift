@@ -153,7 +153,7 @@ Open **Settings**, then **Obsidian**. Choose **Folder** and enter `/vault`. Use 
 
 ## Keep a daily copy in a bucket
 
-Threadsift can put an Export of the whole library, pictures included, in a bucket of your own once a day. It works with a service that speaks the S3 protocol and accepts the bucket name in the path, such as Cloudflare R2, Amazon S3 or Backblaze B2. It keeps the newest 7 good copies and deletes older ones. An update that changes the database starts a new copy at once.
+Threadsift can put an Export of the whole library, pictures included, in a bucket of your own once a day. The steps use Cloudflare R2 as the example. Another service must speak the S3 protocol, take the bucket name in the path after an address that has no path of its own, accept AWS signature version 4 for the region `us-east-1`, and accept an upload whose content is not signed. Threadsift keeps the newest 7 good copies and deletes older ones. An update that changes the database starts a new copy at once.
 
 1. Create a private bucket for these copies only, in another place than the Instance if you can. The zips are not encrypted, and they hold your whole library, but no Provider key, owner key or agent token.
 2. Create an access key that can read, write, delete and list objects in that bucket and nothing else. Without the right to list, some services answer "forbidden" for an object that does not exist yet, and the copy fails.
@@ -161,7 +161,7 @@ Threadsift can put an Export of the whole library, pictures included, in a bucke
 
    | Name | Value |
    |---|---|
-   | `THREADSIFT_BACKUP_ENDPOINT` | The address of the service without the bucket, such as `https://<account id>.r2.cloudflarestorage.com` or `https://s3.eu-central-1.amazonaws.com`. It must start with `https://`, except on the machine itself |
+   | `THREADSIFT_BACKUP_ENDPOINT` | The address of the service without the bucket and without a path, such as `https://<account id>.r2.cloudflarestorage.com`. It must start with `https://`, except on the machine itself |
    | `THREADSIFT_BACKUP_BUCKET` | The name of the bucket |
    | `THREADSIFT_BACKUP_ACCESS_KEY_ID` | The ID of the access key |
    | `THREADSIFT_BACKUP_SECRET_ACCESS_KEY` | Its secret |
@@ -170,13 +170,13 @@ Threadsift can put an Export of the whole library, pictures included, in a bucke
    - **Cloudflare.** Open your Worker's **Settings**, then **Runtime variables and secrets**, add each one as a **Secret** and deploy. From a checkout you can instead run `pnpm exec cf workers secrets update <name> --worker <your Worker> --type secret_text` for each and enter the value at the prompt.
 4. Open **Settings**, then **Backup**. The first copy starts within a minute. **Daily copy** then shows when the last good copy was made and how big it is.
 
-Settings says so when a copy fails or when the last good one is more than 2 days old. After a failure Threadsift tries again every hour, and the good copies stay.
+Settings says so when a copy fails or when the last good one is more than 2 days old. After a failure Threadsift tries again an hour later, and the good copies stay.
 
 A copy goes up in one request of at most 9 minutes, and most services take at most 5 GB in one request. A library with a larger zip gets no Daily copy.
 
-**Bring a copy back.** Download the zip from the bucket and upload it under **Settings**, **Backup**, **Restore** of an Instance with an empty library. The Instance must run a build with the same database as the one that made the copy, so note which version you run, and restore first and update afterwards.
+**Bring a copy back.** Download the zip from the bucket and upload it under **Settings**, **Backup**, **Restore** of an Instance with an empty library. The Instance must run a build with the same database as the one that made the copy, so note which version you run, and restore first and update afterwards. Give a new Instance the four values only after the Restore. With them it copies its empty library within a minute, and the newest zip in the bucket is then an empty one: take the zip that was made before the new Instance started.
 
-**After a move.** When you change the bucket, or restore into a new Instance, Threadsift does not touch the copies it made before. Wait for the first good copy in the new place, then delete the old ones yourself.
+**After a move.** When you change the bucket, or restore into a new Instance, Threadsift does not touch the copies it made before. Delete nothing of the old ones until Settings shows a good copy that the new place made after the Restore had finished. Then delete them yourself.
 
 **Deleted X posts.** The Daily check removes a deleted X post from the library, and the copies that still hold it go as newer ones arrive, usually within a week. While copying or deleting fails, they stay longer.
 

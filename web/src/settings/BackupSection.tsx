@@ -26,11 +26,11 @@ export function BackupSection({
   const [saved, setSaved] = useState<ExportStatus | null>(null);
   const view = saved ?? (initial?.kind === "ready" ? initial.view : null);
   const copy = dailyCopy?.kind === "ready" ? dailyCopy.view : null;
-  const copyFailed = copy !== null && dailyCopyProblems(copy).length > 0;
+  const copyProblems = dailyCopyProblems(copy);
 
   return (
     <SettingsSection id="backup" pending={initial === undefined || dailyCopy === undefined}>
-      <SettingException exception={backupException(restore.view, view, copyFailed)} />
+      <SettingException exception={backupException(restore.view, view, copyProblems.length > 0)} />
       <div className="grid grid-cols-2 items-start gap-x-s6 gap-y-s5 medium:grid-cols-1">
         <div className={BACKUP_PART}>
           <SettingHeading name={EXPORT_TEXT.partTitle} help={EXPORT_TEXT.help} />
@@ -41,7 +41,7 @@ export function BackupSection({
           )}
         </div>
         <RestoreBlock restore={restore} />
-        <DailyCopyBlock view={copy} />
+        <DailyCopyBlock view={copy} problems={copyProblems} />
       </div>
     </SettingsSection>
   );

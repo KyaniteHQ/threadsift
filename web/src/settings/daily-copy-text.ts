@@ -1,9 +1,10 @@
 import {
   COPY_OVERDUE_MS,
+  COPY_RETRY_MS,
   GOOD_COPIES_KEPT,
 } from "../../../src/core/contract/daily-copy-contract.ts";
 import type { CopyProblem, DailyCopy } from "../../../src/core/contract/daily-copy-contract.ts";
-import { DAY_MS } from "../../../src/core/contract/time-units.ts";
+import { DAY_MS, HOUR_MS } from "../../../src/core/contract/time-units.ts";
 import { filled } from "../base/filled.ts";
 import { ageLabel } from "../base/saved-label.ts";
 import { byteLabel } from "./export-text.ts";
@@ -30,11 +31,10 @@ const PROBLEM_TEXT = {
   refused: "The bucket refused the copy. Check the endpoint, the bucket name and both keys.",
   "not-restorable":
     "The copy wasn’t stored, because this instance couldn’t restore it. Start an export to see why.",
-  failed:
-    "The last copy failed. Threadsift tries again every hour. If it keeps failing, check the endpoint and the bucket name.",
+  failed: `The last copy failed. Threadsift tries again after ${String(COPY_RETRY_MS / HOUR_MS)} hour. If it keeps failing, check the endpoint and the bucket name.`,
 } as const satisfies Record<CopyProblem, string>;
 
-const OVERDUE = `The last good copy is more than ${String(COPY_OVERDUE_MS / DAY_MS)} days old.`;
+const OVERDUE = `The last good copy is more than ${String(COPY_OVERDUE_MS / DAY_MS)} days old. Start an export and download it until a new copy is made.`;
 
 const UNDELETED = "Old copies couldn’t be deleted. Check that the key may delete objects.";
 
@@ -49,8 +49,8 @@ export function dailyCopyLabel(view: DailyCopy, now: number): string {
       });
 }
 
-export function dailyCopyProblems(view: DailyCopy): ReadonlyArray<string> {
-  if (view.state === "not-set-up") return [];
+export function dailyCopyProblems(view: DailyCopy | null): ReadonlyArray<string> {
+  if (view?.state !== "set-up") return [];
 
   return [
     ...(view.problem === null ? [] : [PROBLEM_TEXT[view.problem]]),

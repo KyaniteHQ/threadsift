@@ -1,16 +1,14 @@
 import { z } from "zod";
 
-import { isHttpsOrLoopback, resolveUrl } from "../../core/contract/addresses.ts";
+import { isHttpsOrLoopback } from "../../core/contract/addresses.ts";
 import { COPY_SETTINGS } from "../../core/contract/daily-copy-contract.ts";
 import type { CopyDestination, CopySetting } from "../../core/contract/daily-copy-contract.ts";
-import { withoutTrailingSlashes } from "../../core/contract/provider-families.ts";
+import { originOnlyUrl } from "./public-origin.ts";
 
 function endpointOf(configured: string): string | null {
-  const url = resolveUrl(configured);
+  const url = originOnlyUrl(configured);
 
-  return url !== null && url.href === `${url.origin}${url.pathname}` && isHttpsOrLoopback(url)
-    ? withoutTrailingSlashes(url.href)
-    : null;
+  return url !== null && isHttpsOrLoopback(url) ? url.origin : null;
 }
 
 const BucketSettingsSchema = z.object({

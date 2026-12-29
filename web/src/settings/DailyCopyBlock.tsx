@@ -10,20 +10,17 @@ import {
   SettingGuide,
   SettingHeading,
 } from "../kit/SettingParts.tsx";
-import {
-  DAILY_COPY_GUIDE_URL,
-  DAILY_COPY_TEXT,
-  dailyCopyLabel,
-  dailyCopyProblems,
-} from "./daily-copy-text.ts";
+import { DAILY_COPY_GUIDE_URL, DAILY_COPY_TEXT, dailyCopyLabel } from "./daily-copy-text.ts";
 
-function Status({ view }: Readonly<{ view: DailyCopy }>) {
+type Problems = Readonly<{ problems: ReadonlyArray<string> }>;
+
+function Status({ view, problems }: Problems & Readonly<{ view: DailyCopy }>) {
   const [now] = useState(Date.now);
 
   return (
     <>
       <p className={`${SETTING_NOTE} wrap-anywhere`}>{dailyCopyLabel(view, now)}</p>
-      {keyed(dailyCopyProblems(view)).map(({ key, text }) => (
+      {keyed(problems).map(({ key, text }) => (
         <p key={key} className={SETTING_PROBLEM}>
           {text}
         </p>
@@ -35,11 +32,18 @@ function Status({ view }: Readonly<{ view: DailyCopy }>) {
   );
 }
 
-export function DailyCopyBlock({ view }: Readonly<{ view: DailyCopy | null }>) {
+export function DailyCopyBlock({
+  view,
+  problems,
+}: Problems & Readonly<{ view: DailyCopy | null }>) {
   return (
     <div className={BACKUP_PART}>
       <SettingHeading name={DAILY_COPY_TEXT.partTitle} help={DAILY_COPY_TEXT.help} />
-      {view === null ? <Alert text={DAILY_COPY_TEXT.loadFailed} /> : <Status view={view} />}
+      {view === null ? (
+        <Alert text={DAILY_COPY_TEXT.loadFailed} />
+      ) : (
+        <Status view={view} problems={problems} />
+      )}
     </div>
   );
 }

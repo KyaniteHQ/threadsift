@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { logFailure, readOrAssume } from "../../core/kernel/failure-log.ts";
-import { newestMigrationOf } from "../shared/newest-migration.ts";
 
 interface Statement {
   readonly bind: (...values: ReadonlyArray<string>) => Statement;
@@ -19,8 +18,6 @@ const FOLDER = "../../../migrations/";
 const MIGRATIONS = Object.entries(
   import.meta.glob<string>("../../../migrations/*.sql", { query: "?raw", import: "default" }),
 ).map(([path, read]) => ({ name: path.slice(FOLDER.length), read }));
-
-export const NEWEST_MIGRATION = newestMigrationOf(MIGRATIONS.map(({ name }) => name));
 
 const LEDGER = `CREATE TABLE IF NOT EXISTS d1_migrations(
   id         INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -1,20 +1,24 @@
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 
 import { describe, it } from "vitest";
 
 import { COPY_SETTINGS } from "../src/core/contract/daily-copy-contract.ts";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
+import { NEWEST_MIGRATION } from "../src/features/backup/core/daily-copy-rules.ts";
 import { runDailyCopy } from "../src/features/backup/core/daily-copy.ts";
 import { copyDestinationOf } from "../src/targets/shared/copy-destination.ts";
 import {
   copiedAfter,
   copiesIn,
-  copyBucket,
+  fakeBucket,
   copyStatus,
   instanceCopyingTo,
   tickAfter,
   untilCopyEnds,
 } from "./copy-bucket-fixtures.ts";
+import type { FakeBucket } from "./copy-bucket-fixtures.ts";
 import { savedLibrary } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { loggedAttempts } from "./job-fixtures.ts";
@@ -29,9 +33,21 @@ const FULL_SETTINGS = {
   THREADSIFT_BACKUP_SECRET_ACCESS_KEY: "secret",
 };
 
+it("knows the newest migration of the build from the journal", () => {
+  const files = readdirSync(join(import.meta.dirname, "../migrations"));
+
+  assert.equal(
+    NEWEST_MIGRATION,
+    files
+      .filter((name) => name.endsWith(".sql"))
+      .toSorted()
+      .at(-1),
+  );
+});
+
 describe("the daily copy", () => {
   it("puts the whole library in the bucket, says so, and a Restore of the stored file brings it back", async (t) => {
-    const bucket = await copyBucket(t);
+    const bucket = await fakeBucket(t);
     const instance = await instanceCopyingTo(t, bucket);
     const library = await savedLibrary(instance, { inlineText: 2, fileText: 1 });
 
@@ -67,7 +83,7 @@ describe("the daily copy", () => {
   });
 
   it("starts the next copy after a day, after an update of the database or for a new bucket, and also when the clock was set back", async (t) => {
-    const bucket = await copyBucket(t);
+    const bucket = await fakeBucket(t);
     const instance = await instanceCopyingTo(t, bucket);
     const { core, database } = instance;
     const count = () => copiesIn(instance).length;
@@ -109,7 +125,7 @@ describe("the daily copy", () => {
   });
 
   it("keeps the last 7 good copies, and a copy that fails removes none", async (t) => {
-    const bucket = await copyBucket(t);
+    const bucket = await fakeBucket(t);
     const instance = await instanceCopyingTo(t, bucket);
 
     for (let day = 0; day < 8; day += 1) {
@@ -135,21 +151,28 @@ describe("the daily copy", () => {
   it.for([
     [
       "the bucket refuses the key",
-      () => new Response(null, { status: 403 }),
+      () => () => new Response(null, { status: 403 }),
       "copy-refused",
       "refused",
       [],
     ],
     [
       "the upload breaks",
-      (method: string) => (method === "PUT" ? new Response(null, { status: 500 }) : null),
+      () => (method: string) => (method === "PUT" ? new Response(null, { status: 500 }) : null),
       "gave-up",
       "failed",
       [1, 2, 3],
     ],
     [
       "the bucket stored less than it was sent",
-      (method: string) => (method === "PUT" ? new Response(null) : null),
+      ({ objects }: FakeBucket) =>
+        (method: string, path: string, body: Uint8Array) => {
+          if (method !== "PUT") return null;
+
+          objects.set(path, body.subarray(1));
+
+          return new Response(null);
+        },
       "gave-up",
       "failed",
       [1, 2, 3],
@@ -157,11 +180,11 @@ describe("the daily copy", () => {
   ] as const)(
     "counts no copy as good when %s, tries again after an hour and says so",
     async ([, instead, failure, problem, tries], t) => {
-      const bucket = await copyBucket(t);
+      const bucket = await fakeBucket(t);
       const instance = await instanceCopyingTo(t, bucket);
       const attempts = loggedAttempts("export");
 
-      bucket.instead = instead;
+      bucket.instead = instead(bucket);
       await tickAfter(instance, 0);
       assert.equal(await untilCopyEnds(instance), `failed open ${failure}`);
       assert.deepEqual(attempts(), tries);
@@ -182,7 +205,7 @@ describe("the daily copy", () => {
   );
 
   it("sends no export that a Restore would refuse", async (t) => {
-    const bucket = await copyBucket(t);
+    const bucket = await fakeBucket(t);
     const instance = await instanceCopyingTo(t, bucket);
 
     instance.database.script(
@@ -194,32 +217,67 @@ describe("the daily copy", () => {
     assert.deepEqual(bucket.requests, []);
   });
 
-  it("goes on deleting the other old copies when one cannot be deleted, and says so after 2 days", async (t) => {
-    const bucket = await copyBucket(t);
+  it("says nothing of old copies when a wrong key stored none for days", async (t) => {
+    const bucket = await fakeBucket(t);
     const instance = await instanceCopyingTo(t, bucket);
-    const undeleted = async () => {
-      const status = await copyStatus(instance);
 
-      return status.state === "set-up" && [status.undeleted, status.overdue];
-    };
-
-    for (let day = 0; day < 3; day += 1) {
-      await copiedAfter(instance, DAY_MS);
-    }
-
-    const [stuck] = bucket.objects.keys();
-
-    instance.database.exec("update exports set copy_state = 'removing'");
-    bucket.instead = (method, path) =>
-      method === "DELETE" && path === stuck ? new Response(null, { status: 403 }) : null;
-    await tickAfter(instance, MINUTE_MS);
-    assert.equal(bucket.objects.has(String(stuck)), true);
-    assert.equal(copiesIn(instance).filter((copy) => copy.endsWith("removed")).length, 2);
+    bucket.instead = () => new Response(null, { status: 403 });
+    await copiedAfter(instance);
     await copiedAfter(instance, HOUR_MS);
-    assert.deepEqual(await undeleted(), [false, false]);
-    bucket.instead = () => new Response(null, { status: 500 });
-    await tickAfter(instance, 2 * DAY_MS);
-    assert.deepEqual(await undeleted(), [true, true]);
+    await copiedAfter(instance, 2 * DAY_MS + HOUR_MS);
+    assert.deepEqual(await copyStatus(instance), {
+      state: "set-up",
+      lastGood: null,
+      problem: "refused",
+      overdue: false,
+      undeleted: false,
+    });
+  });
+
+  it.for([403, 404])(
+    "goes on deleting the other old copies when one deletion is answered with %i, and says so after 2 days",
+    async (refusal, t) => {
+      const bucket = await fakeBucket(t);
+      const instance = await instanceCopyingTo(t, bucket);
+      const undeleted = async () => {
+        const status = await copyStatus(instance);
+
+        return status.state === "set-up" && [status.undeleted, status.overdue];
+      };
+
+      for (let day = 0; day < 3; day += 1) {
+        await copiedAfter(instance, DAY_MS);
+      }
+
+      const [stuck] = bucket.objects.keys();
+
+      instance.database.exec("update exports set copy_state = 'removing'");
+      bucket.instead = (method, path) =>
+        method === "DELETE" && path === stuck ? new Response(null, { status: refusal }) : null;
+      await tickAfter(instance, MINUTE_MS);
+      assert.equal(bucket.objects.has(String(stuck)), true);
+      assert.equal(copiesIn(instance).filter((copy) => copy.endsWith("removed")).length, 2);
+      await copiedAfter(instance, HOUR_MS);
+      assert.deepEqual(await undeleted(), [false, false]);
+      bucket.instead = () => new Response(null, { status: 500 });
+      await tickAfter(instance, 2 * DAY_MS);
+      assert.deepEqual(await undeleted(), [true, true]);
+    },
+  );
+
+  it("deletes a replaced copy before the leftovers of a long outage", async (t) => {
+    const bucket = await fakeBucket(t);
+    const instance = await instanceCopyingTo(t, bucket);
+
+    await copiedAfter(instance);
+    instance.database.script(`
+      update exports set copy_state = 'removing';
+      with recursive leftover (n) as (select 1 union all select n + 1 from leftover where n < 200)
+        insert into exports (state, created_at, finished_at, updated_at, tally, changes_from, failure, copy_url, copy_layout, copy_state)
+        select 'expired', created_at, finished_at, updated_at, tally, 0, 'gave-up', copy_url || n, copy_layout, 'open' from exports, leftover;
+    `);
+    await tickAfter(instance, MINUTE_MS);
+    assert.equal(bucket.objects.size, 0);
   });
 
   it("copies nothing and runs on when the endpoint would send the zip in clear text", async (t) => {
@@ -247,6 +305,11 @@ describe("the daily copy", () => {
         THREADSIFT_BACKUP_SECRET_ACCESS_KEY: undefined,
       },
       ["THREADSIFT_BACKUP_ACCESS_KEY_ID", "THREADSIFT_BACKUP_SECRET_ACCESS_KEY"],
+    ],
+    [
+      "an endpoint with a path, which could hold another bucket's address",
+      { ...FULL_SETTINGS, THREADSIFT_BACKUP_ENDPOINT: "https://s3.invalid/team" },
+      ["THREADSIFT_BACKUP_ENDPOINT"],
     ],
     [
       "a bucket name with a path in it",

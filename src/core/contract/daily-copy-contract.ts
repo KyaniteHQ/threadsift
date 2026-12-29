@@ -1,13 +1,19 @@
 import { z } from "zod";
 
-import { DAY_MS } from "./time-units.ts";
+import { DAY_MS, HOUR_MS } from "./time-units.ts";
 import { WholeCount } from "./whole-count.ts";
 
 export const COPY_STATES = ["open", "good", "removing", "removed"] as const;
 
 export const GOOD_COPIES_KEPT = 7;
 
+export const COPY_EVERY_MS = DAY_MS;
+
+export const COPY_RETRY_MS = HOUR_MS;
+
 export const COPY_OVERDUE_MS = 2 * DAY_MS;
+
+export const LATE_UPLOAD_MS = DAY_MS;
 
 export const COPY_SETTINGS = [
   "THREADSIFT_BACKUP_ENDPOINT",

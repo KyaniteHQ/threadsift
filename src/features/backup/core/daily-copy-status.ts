@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { COPY_OVERDUE_MS } from "../../../core/contract/daily-copy-contract.ts";
@@ -10,7 +10,7 @@ import { EXPORT_ENDED } from "../../../core/export-runs/export-state.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { keptLongEnough } from "../../../core/kernel/sql-expressions.ts";
 import { exportRuns } from "../../../core/schema/schema.ts";
-import { inBucket, owedDeletion } from "./daily-copy-rules.ts";
+import { inBucket } from "./daily-copy-rules.ts";
 import { zipSize } from "./export-zip.ts";
 
 const PROBLEMS: Readonly<Record<ExportFailure, CopyProblem | null>> = {
@@ -24,11 +24,11 @@ const PROBLEMS: Readonly<Record<ExportFailure, CopyProblem | null>> = {
   replaced: null,
 };
 
-function newestCopy(db: Database, bucketHolds: Readonly<SQL>, which: Readonly<SQL>) {
+function newestCopy(db: Database, among: SQL | undefined, which: Readonly<SQL>) {
   return db
     .select()
     .from(exportRuns)
-    .where(and(bucketHolds, which))
+    .where(and(among, which))
     .orderBy(desc(exportRuns.id))
     .limit(1);
 }
@@ -41,9 +41,14 @@ export async function dailyCopyStatus(
   if (dailyCopy.kind === "none") return { state: "not-set-up", missing: dailyCopy.missing };
 
   const here = inBucket(dailyCopy);
-  const owedLong = sql`${owedDeletion(dailyCopy, now)} and ${keptLongEnough(exportRuns.updatedAt, COPY_OVERDUE_MS, now)}`;
+  const ofThisLibrary = and(here, ne(exportRuns.copyLayout, ""));
+  const owedLong = and(
+    here,
+    eq(exportRuns.copyState, "removing"),
+    keptLongEnough(exportRuns.updatedAt, COPY_OVERDUE_MS, now),
+  );
   const [[good], [ended], undeleted] = await db.batch([
-    newestCopy(db, here, eq(exportRuns.copyState, "good")),
+    newestCopy(db, ofThisLibrary, eq(exportRuns.copyState, "good")),
     newestCopy(db, here, EXPORT_ENDED),
     db.select({ id: exportRuns.id }).from(exportRuns).where(owedLong).limit(1),
   ] as const);

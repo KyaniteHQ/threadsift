@@ -13,7 +13,8 @@ import { runDailyCopy } from "../src/features/backup/core/daily-copy.ts";
 import {
   copiedAfter,
   copiesIn,
-  copyBucket,
+  copyStatus,
+  fakeBucket,
   heldOnce,
   instanceCopyingTo,
   tickAfter,
@@ -21,7 +22,7 @@ import {
 } from "./copy-bucket-fixtures.ts";
 import { downloadedZip, exportedZip, readyExport } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { jobLoopIdle, paste, until } from "./library-fixtures.ts";
+import { jobLoopIdle, paste } from "./library-fixtures.ts";
 import { restoredDone, startedRestore } from "./restore-fixtures.ts";
 
 const GOOD = "removing good";
@@ -40,7 +41,7 @@ const ownExport = (instance: Instance) => instance.read("GET", "/api/export", Ex
 
 describe("a daily copy that something overtakes", () => {
   it("is sent once when the answer to the upload is lost", async (t) => {
-    const bucket = await copyBucket(t);
+    const bucket = await fakeBucket(t);
     const instance = await instanceCopyingTo(t, bucket);
 
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -56,8 +57,8 @@ describe("a daily copy that something overtakes", () => {
     assert.equal(bucket.requests.filter((line) => line.startsWith("PUT")).length, 1);
   });
 
-  it("leaves nothing in the bucket when X removes a post while it is on its way, also when its deletion came first", async (t) => {
-    const bucket = await copyBucket(t);
+  it("leaves nothing in the bucket when X removes a post while it is on its way, also when it lands after its deletion and nobody is left to say so", async (t) => {
+    const bucket = await fakeBucket(t);
     const instance = await instanceCopyingTo(t, bucket);
     const { db } = instance.core;
     const upload = heldOnce(bucket, "PUT");
@@ -70,24 +71,21 @@ describe("a daily copy that something overtakes", () => {
 
     await tickAfter(instance, HOUR_MS);
     await tickAfter(instance, HOUR_MS);
-    assert.equal(first(), "expired removed x-post-removed");
 
     const path = bucket.requests.find((line) => line.startsWith("PUT"))?.slice("PUT ".length) ?? "";
 
-    upload.release();
-    await until(
-      "the late upload marks its copy",
-      () => Promise.resolve(first()),
-      (copy) => copy === "expired removing x-post-removed",
-    );
-    assert.ok(bucket.objects.has(path));
+    assert.ok(bucket.requests.includes(`DELETE ${path}`));
+    bucket.objects.set(path, new Uint8Array(1));
     await tickAfter(instance, HOUR_MS);
-    assert.equal(first(), "expired removed x-post-removed");
     assert.equal(bucket.objects.has(path), false);
+    assert.equal(first(), "expired open x-post-removed");
+    await tickAfter(instance, DAY_MS);
+    assert.equal(first(), "expired removed x-post-removed");
+    upload.release();
   });
 
   it("runs beside the owner's Export in either order, and neither replaces, shows or ends the other", async (t) => {
-    const bucket = await copyBucket(t);
+    const bucket = await fakeBucket(t);
     const instance = await instanceCopyingTo(t, bucket);
     const { core } = instance;
     const put = core.files.put.bind(core.files);
@@ -138,7 +136,7 @@ describe("a daily copy that something overtakes", () => {
     await paste(source, "moved", { title: "Moved" });
 
     const zip = await exportedZip(source);
-    const bucket = await copyBucket(t);
+    const bucket = await fakeBucket(t);
     const instance = await instanceCopyingTo(t, bucket);
     const upload = heldOnce(bucket, "PUT");
 
@@ -154,12 +152,40 @@ describe("a daily copy that something overtakes", () => {
     assert.deepEqual(await ownExport(instance), status);
     await jobLoopIdle(instance);
     await copiedAfter(instance, MINUTE_MS);
-    assert.deepEqual(copiesIn(instance), ["failed removed cancelled", GOOD]);
+    assert.deepEqual(copiesIn(instance), ["failed open cancelled", GOOD]);
+    assert.equal(bucket.objects.size, 1);
+  });
+
+  it("is not shown as the last good one after a Restore brought another library", async (t) => {
+    const source = await Instance.start();
+
+    t.onTestFinished(() => source.close());
+    await source.setUp();
+    await paste(source, "moved", { title: "Moved" });
+
+    const zip = await exportedZip(source);
+    const bucket = await fakeBucket(t);
+    const instance = await instanceCopyingTo(t, bucket);
+
+    await copiedAfter(instance);
+    assert.deepEqual(copiesIn(instance), [GOOD]);
+    bucket.instead = () => new Response(null, { status: 403 });
+    await startedRestore(instance, zip);
+    await restoredDone(instance);
+    await jobLoopIdle(instance);
+    await copiedAfter(instance, MINUTE_MS);
+    assert.deepEqual(await copyStatus(instance), {
+      state: "set-up",
+      lastGood: null,
+      problem: "refused",
+      overdue: false,
+      undeleted: false,
+    });
     assert.equal(bucket.objects.size, 1);
   });
 
   it("is not finished by another build than the one that started it", async (t) => {
-    const bucket = await copyBucket(t);
+    const bucket = await fakeBucket(t);
     const instance = await instanceCopyingTo(t, bucket);
 
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -177,7 +203,7 @@ describe("a daily copy that something overtakes", () => {
   });
 
   it("is not counted as good, and starts no other, by a build that is older than the database", async (t) => {
-    const bucket = await copyBucket(t);
+    const bucket = await fakeBucket(t);
     const instance = await instanceCopyingTo(t, bucket);
     const upload = heldOnce(bucket, "PUT");
 
@@ -185,7 +211,7 @@ describe("a daily copy that something overtakes", () => {
     await upload.reached;
     instance.database.exec("insert into d1_migrations (name) values ('9999_next.sql')");
     upload.release();
-    assert.equal(await untilCopyEnds(instance), "failed removing replaced");
+    assert.equal(await untilCopyEnds(instance), "failed open replaced");
     await copiedAfter(instance, DAY_MS);
     assert.deepEqual(copiesIn(instance), ["expired removed replaced"]);
     assert.equal(bucket.objects.size, 0);

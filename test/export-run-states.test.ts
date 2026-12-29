@@ -6,8 +6,6 @@ import { afterEach, beforeEach, describe, it } from "vitest";
 
 import { NO_TALLY } from "../src/core/contract/export-contract.ts";
 import {
-  copyRemoved,
-  copyRemoving,
   endedExport,
   exportAdvanced,
   exportExpired,
@@ -150,21 +148,6 @@ describe("the state of an Export", () => {
         { kind: "related_pick", state: "queued" },
       ],
     );
-  });
-
-  it("stays marked for deletion when a late upload marked it again while its object was deleted", async () => {
-    const { db } = stored;
-    const id = await run("failed");
-    await db
-      .update(exportRuns)
-      .set({ copyUrl: "https://s3.invalid/copies/a.zip", copyLayout: "", copyState: "removing" })
-      .where(eq(exportRuns.id, id));
-    await copyRemoving(db, id);
-    await copyRemoved(db, { id, updatedAt: 1 });
-
-    const [row] = await db.select().from(exportRuns).where(eq(exportRuns.id, id));
-
-    assert.equal(row?.copyState, "removing");
   });
 
   it("holds the time a running Export was ended for a removed X post, so the next Daily copy waits its hour", async () => {

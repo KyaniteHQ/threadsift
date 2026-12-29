@@ -3,16 +3,16 @@ import type { SQLWrapper } from "drizzle-orm";
 
 import { EXPORT_SLICE_DEADLINE_MS } from "../../../core/contract/export-contract.ts";
 import type { ExportFailure } from "../../../core/contract/export-contract.ts";
-import { copyRemoving, endedExport } from "../../../core/export-runs/export-state.ts";
+import { endedExport } from "../../../core/export-runs/export-state.ts";
 import type { ClaimOf, JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { openingRunJob } from "../../../core/jobs/job-rows.ts";
 import { defineJob } from "../../../core/jobs/job-spec.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { bestEffort, report } from "../../../core/kernel/failure-log.ts";
+import { report } from "../../../core/kernel/failure-log.ts";
 import { exportRuns } from "../../../core/schema/schema.ts";
 import type { ExportRow } from "../../../core/schema/schema.ts";
 import { uploadCopy } from "./copy-upload.ts";
-import { isCopy, runOf } from "./daily-copy-rules.ts";
+import { isCopy, runWithCopyCheck } from "./daily-copy-rules.ts";
 import { atParts, checkpoint, sliceHolds } from "./export-checkpoint.ts";
 import { refusing } from "./export-refusal.ts";
 import { buildSlice } from "./export-slice.ts";
@@ -86,14 +86,14 @@ async function attemptSlice(
 
 async function attemptExport(ports: JobPorts, job: ClaimOf<"export">): Promise<JobOutcome> {
   const { db, config } = ports;
-  const [found] = await runOf(ports, job.exportId);
+  const [found] = await runWithCopyCheck(ports, job.exportId);
 
   if (found === undefined) return { writes: [] };
 
   const { run, copyIsCurrent } = found;
 
   if (isCopy(run)) {
-    if (config.dailyCopy.kind === "none" || copyIsCurrent !== 1) {
+    if (config.dailyCopy.kind === "none" || !copyIsCurrent) {
       return { writes: [failure(db, run.id, "replaced")] };
     }
 
@@ -107,11 +107,4 @@ export const exportHandler = defineJob("export", {
   deadlineMs: EXPORT_SLICE_DEADLINE_MS,
   attempt: attemptExport,
   exhausted: (db, { exportId }) => [failure(db, exportId, "gave-up")],
-  afterClosed: async ({ db }, { exportId }, closed) => {
-    if (closed) return;
-
-    await bestEffort({ event: "daily-copy-not-marked", fields: { exportId } }, () =>
-      copyRemoving(db, exportId),
-    );
-  },
 });

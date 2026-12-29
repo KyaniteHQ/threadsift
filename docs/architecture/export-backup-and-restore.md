@@ -23,13 +23,13 @@ Keep `fitting` a `findIndex` scan. On Node 26 the optimising compiler got a `whi
 ## The Daily copy
 
 - A Daily copy is a run in `exports` with a `copy_url`. The three `copy_` columns are null for an Export the owner starts, and a unique index allows one live run of each kind, so neither replaces or blocks the other.
-- `copy_layout` is the hash of the newest migration, `EXPORT_FORMAT` and the columns of `BACKUP_TABLES`. A copy of another layout does not count as today's copy, so an update that changes any of them brings a new one at once. The start of a Restore empties the field, because the older copies hold another library.
+- `copy_layout` is the hash of the newest migration, `EXPORT_FORMAT` and the columns of `BACKUP_TABLES`. A copy of another layout does not count as today's copy, so an update that changes any of them brings a new one at once. The start of a Restore empties the field, because the older copies hold another library: Settings no longer shows one of them as the last good copy, and a new one starts at once.
 - `copy_url` is saved before the first byte is sent, so every object that can be in the bucket has a row. An upload that a second try repeats asks for the object's size first and sends nothing when it is there.
 - A copy is `good` only when no record was refused, this install could restore the zip, and the bucket reports the size of the zip. The same batch marks the good copies beyond the newest 7 for deletion.
-- Only the hourly round deletes objects. An upload that finds its run ended marks its object `removing`, also when the row already says `removed`, because the round may have deleted before the upload landed.
+- Only the hourly round deletes objects. A bucket can store an upload after it answered the DELETE, and the process that sent it can be gone by then. So a run that never became good stays owed for 24 hours after it ended, and each round deletes its object again.
 - The body of the upload is not signed, so the endpoint must be `https`, or `http` on loopback.
 - A copy is one PUT, which most services limit to 5 GB. A larger library needs a multipart upload, which the app does not have.
-- The bucket's address identifies it. After a change of endpoint or bucket the app starts afresh there and never touches the old one.
+- The endpoint and the bucket name identify the bucket, and the endpoint has no path, so the address of one bucket never begins with that of another. After a change of endpoint or bucket the app starts afresh there and never touches the old one.
 
 ## Restore
 

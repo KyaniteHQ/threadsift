@@ -1,9 +1,10 @@
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
+import { COPY_EVERY_MS, COPY_RETRY_MS } from "../../../core/contract/daily-copy-contract.ts";
 import type { CopyBucket } from "../../../core/contract/daily-copy-contract.ts";
 import { randomSecret } from "../../../core/contract/encoding.ts";
-import { DAY_MS, HOUR_MS } from "../../../core/contract/time-units.ts";
+import { HOUR_MS } from "../../../core/contract/time-units.ts";
 import {
   DAILY_COPY,
   EXPORT_ENDED,
@@ -20,12 +21,7 @@ import { longAgo } from "../../../core/kernel/sql-expressions.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import { exportRuns } from "../../../core/schema/schema.ts";
 import { deleteObject } from "./copy-bucket.ts";
-import {
-  currentLayout,
-  databaseIsOfThisBuild,
-  inBucket,
-  owedDeletion,
-} from "./daily-copy-rules.ts";
+import { DATABASE_IS_OF_THIS_BUILD, currentLayout, inBucket } from "./daily-copy-rules.ts";
 import { exportRootName } from "./export-format.ts";
 import { openingExportJob } from "./export-job.ts";
 
@@ -40,7 +36,8 @@ async function deleteOwedCopies(
   bucket: CopyBucket,
   now: number,
 ): Promise<void> {
-  const owed = owedDeletion(bucket, now);
+  const { copyState } = exportRuns;
+  const owed = sql`${inBucket(bucket)} and (${copyState} = 'removing' or (${copyState} = 'open' and ${EXPORT_ENDED}))`;
   const claimed = await claimingRun(
     db,
     DELETION_TASK,
@@ -52,28 +49,28 @@ async function deleteOwedCopies(
   if (claimed.length === 0) return;
 
   const copies = await db
-    .select({ id: exportRuns.id, url: exportRuns.copyUrl, updatedAt: exportRuns.updatedAt })
+    .select({ id: exportRuns.id, url: exportRuns.copyUrl })
     .from(exportRuns)
     .where(owed)
-    .orderBy(sql`random()`)
+    .orderBy(sql`${copyState} = 'open'`, sql`random()`)
     .limit(DELETIONS_TOGETHER);
 
   await Promise.all(
-    copies.map(({ url, ...copy }) =>
-      bestEffort({ event: "daily-copy-not-deleted", fields: { exportId: copy.id } }, async () => {
+    copies.map(({ id, url }) =>
+      bestEffort({ event: "daily-copy-not-deleted", fields: { exportId: id } }, async () => {
         if (url !== null) await deleteObject(network, bucket, url);
 
-        await copyRemoved(db, copy);
+        await copyRemoved(db, id, now);
       }),
     ),
   );
 }
 
-function dueCondition(ports: JobPorts, bucket: CopyBucket, layout: string, now: number): SQL {
-  const good = sql`${exportRuns.copyState} = 'good' and not ${longAgo(exportRuns.createdAt, DAY_MS, now)}`;
-  const failed = sql`${exportRuns.failure} <> 'replaced' and not ${longAgo(exportRuns.finishedAt, HOUR_MS, now)}`;
+function dueCondition(bucket: CopyBucket, layout: string, now: number): SQL {
+  const good = sql`${exportRuns.copyState} = 'good' and not ${longAgo(exportRuns.createdAt, COPY_EVERY_MS, now)}`;
+  const failed = sql`${exportRuns.failure} <> 'replaced' and not ${longAgo(exportRuns.finishedAt, COPY_RETRY_MS, now)}`;
 
-  return sql`${databaseIsOfThisBuild(ports.config)}
+  return sql`${DATABASE_IS_OF_THIS_BUILD}
     and not exists (select 1 from ${exportRuns} where ${DAILY_COPY} and not (${EXPORT_ENDED}))
     and not exists (select 1 from ${exportRuns} where ${inBucket(bucket)} and ${exportRuns.copyLayout} = ${layout} and ((${good}) or (${failed})))`;
 }
@@ -81,7 +78,7 @@ function dueCondition(ports: JobPorts, bucket: CopyBucket, layout: string, now: 
 async function startDueCopy(ports: JobPorts, bucket: CopyBucket, now: number): Promise<void> {
   const { db } = ports;
   const layout = currentLayout(ports);
-  const due = dueCondition(ports, bucket, layout, now);
+  const due = dueCondition(bucket, layout, now);
 
   if (!(await guardHolds(db, due))) return;
 

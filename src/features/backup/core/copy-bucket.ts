@@ -1,10 +1,11 @@
 import { AwsV4Signer } from "aws4fetch";
 
 import type { CopyBucket } from "../../../core/contract/daily-copy-contract.ts";
+import { EXPORT_SLICE_DEADLINE_MS } from "../../../core/contract/export-contract.ts";
 import { REQUEST_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import type { Network } from "../../../core/kernel/network.ts";
 
-const UPLOAD_DEADLINE_MS = 540_000;
+const UPLOAD_DEADLINE_MS = EXPORT_SLICE_DEADLINE_MS - 4 * REQUEST_DEADLINE_MS;
 
 const REFUSED_STATUSES: ReadonlySet<number> = new Set([401, 403]);
 
@@ -51,7 +52,7 @@ async function answered(
     throw new CopyRefused(`The bucket refused ${method} with ${String(response.status)}`);
   }
 
-  if (!response.ok && response.status !== NOT_FOUND) {
+  if (!response.ok && !(method === "HEAD" && response.status === NOT_FOUND)) {
     throw new Error(`The bucket answered ${method} with ${String(response.status)}`);
   }
 

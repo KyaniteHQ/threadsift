@@ -1,16 +1,15 @@
-import { and, desc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { GOOD_COPIES_KEPT } from "../contract/daily-copy-contract.ts";
+import { GOOD_COPIES_KEPT, LATE_UPLOAD_MS } from "../contract/daily-copy-contract.ts";
 import { ENDED_EXPORT_STATES, NO_TALLY } from "../contract/export-contract.ts";
 import type { ExportFailure } from "../contract/export-contract.ts";
 import { closeMatchingJobs } from "../jobs/job-close.ts";
 import type { Database } from "../kernel/database.ts";
 import { evenIfOvertaken } from "../kernel/guards.ts";
-import { inArray, notInArray } from "../kernel/sql-expressions.ts";
+import { inArray, keptLongEnough, notInArray } from "../kernel/sql-expressions.ts";
 import { exportRuns, libraryChanges } from "../schema/schema.ts";
-import type { ExportRow } from "../schema/schema.ts";
 
 export const OWN_EXPORT = isNull(exportRuns.copyUrl);
 
@@ -145,18 +144,22 @@ export function copyStored(
   ] as const;
 }
 
-export function copyRemoving(db: Database, id: number) {
-  return db
-    .update(exportRuns)
-    .set({ copyState: "removing", updatedAt: Date.now() })
-    .where(and(eq(exportRuns.id, id), ne(exportRuns.copyState, "good"), EXPORT_ENDED));
-}
-
-export function copyRemoved(db: Database, { id, updatedAt }: Pick<ExportRow, "id" | "updatedAt">) {
+export function copyRemoved(db: Database, id: number, now: number) {
   return db
     .update(exportRuns)
     .set({ copyState: "removed" })
-    .where(and(eq(exportRuns.id, id), eq(exportRuns.updatedAt, updatedAt)));
+    .where(
+      and(
+        eq(exportRuns.id, id),
+        or(
+          eq(exportRuns.copyState, "removing"),
+          and(
+            eq(exportRuns.copyState, "open"),
+            keptLongEnough(exportRuns.finishedAt, LATE_UPLOAD_MS, now),
+          ),
+        ),
+      ),
+    );
 }
 
 export function exportRemoving(db: Database, id: number) {

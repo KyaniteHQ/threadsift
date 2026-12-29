@@ -18,7 +18,7 @@ function invalidOrigin(variable: OriginVariable): OriginInvalid {
   );
 }
 
-function originOnlyUrl(configured: string): URL | null {
+export function originOnlyUrl(configured: string): URL | null {
   const url = URL.canParse(configured) ? new URL(configured) : null;
 
   return url !== null && url.href === `${url.origin}/` ? url : null;

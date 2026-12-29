@@ -209,7 +209,7 @@ The Export that Threadsift makes by itself once a day and keeps in the owner's b
 _Avoid_: Automatic backup, snapshot, sync
 
 **Backup**:
-The setting where the owner starts an Export or a Restore and sees the Daily copy, never the zip. `backup` in the code names the module that holds both, and the list of tables an Export holds.
+The setting where the owner starts an Export or a Restore and sees the Daily copy, never the zip. `backup` in the code names the module that holds Export, the Daily copy and Restore, and the list of tables an Export holds.
 _Avoid_: Export setting, Backups page
 
 **Restore**:

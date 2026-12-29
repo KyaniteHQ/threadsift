@@ -25,7 +25,7 @@ interface NodeRuntime {
 }
 
 export async function startNode(
-  { db, jobsDb, newestMigration }: Omit<OpenDatabase, "close">,
+  { db, jobsDb }: Pick<OpenDatabase, "db" | "jobsDb">,
   { dataDir, variables, resetCodeInLog, operator: operatorOptions }: Readonly<NodeEnvironment>,
 ): Promise<NodeRuntime> {
   const settings = settingsOf(variables);
@@ -45,7 +45,6 @@ export async function startNode(
     {
       limits: {
         configHome: "environment",
-        newestMigration,
         restoreRowLimit: RESTORE_ROW_BYTES.container,
         restoreEntryLimit: RESTORE_DIRECTORY_ENTRIES.container,
       },
