@@ -12,6 +12,7 @@ import { postTextKey } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
 import {
+  afterEachBatch,
   archiveOff,
   restoreStatus,
   settledRestore,
@@ -72,18 +73,12 @@ async function cancelledAfterItsTables(t: TestContext, zip: Uint8Array) {
 
   const before = tablesOf(target);
   const path = `/api/restore/${String(await uploadedRestore(target, zip))}`;
-  const { db } = target.core;
-  const batch = db.batch.bind(db);
 
-  db.batch = async (statements) => {
-    const answer = await batch(statements);
-
+  afterEachBatch(target.core.db, async () => {
     if (target.database.rowCount("restores", TABLES_WRITTEN) > 0) {
       assert.equal((await target.send("DELETE", path)).status, 202);
     }
-
-    return answer;
-  };
+  });
 
   assert.equal((await target.send("POST", `${path}/start`)).status, 202);
 

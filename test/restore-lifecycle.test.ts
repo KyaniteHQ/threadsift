@@ -27,7 +27,12 @@ import {
 import { resumeRestore, startRestore } from "../src/features/backup/core/restore-start.ts";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { settledRestore, stagedRestore, startedRestore } from "./restore-fixtures.ts";
+import {
+  afterEachBatch,
+  settledRestore,
+  stagedRestore,
+  startedRestore,
+} from "./restore-fixtures.ts";
 import { fresh } from "./restore-generation-fixtures.ts";
 
 type State = RestoreRow["state"];
@@ -385,26 +390,16 @@ it("saves with the first record that the library holds records, and undoes it al
   let seen = 0;
 
   const target = await Instance.start({
-    wrapDatabase: (db) => {
-      const batch = db.batch.bind(db);
-
-      db.batch = async (statements) => {
-        const answer = await batch(statements);
+    wrapDatabase: (db) =>
+      afterEachBatch(db, async () => {
         const [watched] = targets;
 
-        if (watched === undefined || seen > 0 || watched.database.rowCount("items") === 0) {
-          return answer;
-        }
+        if (watched === undefined || seen > 0 || watched.database.rowCount("items") === 0) return;
 
         seen += 1;
         assert.equal(watched.database.rowCount("restores", "wrote = 1"), 1);
         assert.equal((await watched.send("DELETE", "/api/restore/1")).status, 202);
-
-        return answer;
-      };
-
-      return db;
-    },
+      }),
   });
   t.onTestFinished(() => target.close());
   await target.setUp();

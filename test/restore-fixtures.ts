@@ -126,22 +126,32 @@ const StepReadSchema = z
   .tuple([z.array(z.object({ id: z.number(), extras: z.string() })).min(1)])
   .rest(z.unknown());
 
-export function watchedSearchSteps(
+export function afterEachBatch(
   db: Database,
-  onStep: (ids: ReadonlyArray<number>) => Promise<void> | void,
+  check: (answer: unknown) => Promise<void> | void,
 ): Database {
   const batch = db.batch.bind(db);
 
   db.batch = async (statements) => {
     const answer = await batch(statements);
-    const read = StepReadSchema.safeParse(answer);
 
-    if (read.success) await onStep(read.data[0].map(({ id }) => id));
+    await check(answer);
 
     return answer;
   };
 
   return db;
+}
+
+export function watchedSearchSteps(
+  db: Database,
+  onStep: (ids: ReadonlyArray<number>) => Promise<void> | void,
+): Database {
+  return afterEachBatch(db, async (answer) => {
+    const read = StepReadSchema.safeParse(answer);
+
+    if (read.success) await onStep(read.data[0].map(({ id }) => id));
+  });
 }
 
 export async function restoredDone(instance: Instance) {
