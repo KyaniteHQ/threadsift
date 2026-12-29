@@ -1,4 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import {
   answeredAndCompletedAiTask,
@@ -24,8 +25,15 @@ export type IntakeTask = Readonly<
   }
 >;
 
+export function itemAtGeneration({
+  itemId,
+  generation,
+}: Readonly<{ itemId: number; generation: number }>): SQL {
+  return sql`exists (select 1 from ${items} where ${items.id} = ${itemId} and ${items.generation} = ${generation})`;
+}
+
 export function intakeLive(task: IntakeTask) {
-  return sql`${acceptsAnswer(task)} and ${jobIsOpen(task.jobId)} and exists (select 1 from ${items} where ${items.id} = ${task.itemId} and ${items.generation} = ${task.inputRevision})`;
+  return sql`${acceptsAnswer(task)} and ${jobIsOpen(task.jobId)} and ${itemAtGeneration({ itemId: task.itemId, generation: task.inputRevision })}`;
 }
 
 export async function liveIntakeItem(db: Database, task: IntakeTask) {
