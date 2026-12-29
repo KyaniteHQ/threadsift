@@ -2,6 +2,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { SessionStateSchema } from "../../src/core/contract/access-wire.ts";
+import { REPOSITORY_ROOT } from "../oxlint/threadsift/shared/bindings.ts";
 import { startInstance, startNewInstance } from "../sample-instance/instance.ts";
 import type { Instance } from "../sample-instance/instance.ts";
 import type { Resources } from "../sample-instance/resources.ts";
@@ -9,8 +10,6 @@ import { buildApp, inScratch, untilStopped } from "../sample-instance/scratch.ts
 import { seededInstance } from "../sample-instance/seeded.ts";
 import { cookieOf } from "../sample-instance/signed-in-page.ts";
 import type { BrowserInstance, Info } from "./info.ts";
-
-const ROOT = join(import.meta.dirname, "..", "..");
 
 const [infoFile, kind] = process.argv.slice(2);
 
@@ -21,7 +20,7 @@ async function browserInstance(instance: Instance): Promise<BrowserInstance> {
 }
 
 async function seededInfo(scratch: string, held: Resources): Promise<Info> {
-  const { instance, ids } = await seededInstance(ROOT, scratch, held);
+  const { instance, ids } = await seededInstance(REPOSITORY_ROOT, scratch, held);
 
   await instance.send("POST", "/api/tokens", { name: "Layout sweep", scopes: ["read"] });
 
@@ -29,7 +28,7 @@ async function seededInfo(scratch: string, held: Resources): Promise<Info> {
 
   mkdirSync(emptyFolder);
 
-  const empty = await startInstance(ROOT, emptyFolder, held);
+  const empty = await startInstance(REPOSITORY_ROOT, emptyFolder, held);
 
   return { ...(await browserInstance(instance)), ids, empty: await browserInstance(empty) };
 }
@@ -39,11 +38,13 @@ if (infoFile === undefined || (kind !== undefined && kind !== "new")) {
   process.exit(2);
 }
 
-buildApp(ROOT);
+buildApp(REPOSITORY_ROOT);
 
 await inScratch("threadsift-layout-shift-", async (scratch, held) => {
   const info: Info =
-    kind === "new" ? await startNewInstance(ROOT, scratch, held) : await seededInfo(scratch, held);
+    kind === "new"
+      ? await startNewInstance(REPOSITORY_ROOT, scratch, held)
+      : await seededInfo(scratch, held);
 
   rmSync(infoFile, { force: true });
   held.own(infoFile, "info file", (written) => {

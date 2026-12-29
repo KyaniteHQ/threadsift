@@ -13,6 +13,7 @@ import { parseArgs } from "node:util";
 
 import { openDatabase } from "../src/targets/node/database.ts";
 import { DATABASE_WAIT_MS, migrationLines, rolledBack } from "./migration-compare.ts";
+import { REPOSITORY_ROOT } from "./oxlint/threadsift/shared/bindings.ts";
 import { removeFolder, withFolder } from "./remove-folder.ts";
 
 const USAGE =
@@ -83,8 +84,7 @@ function dryRun(directory: string): ReadonlyArray<string> {
   }
 
   const migrations =
-    present(values.migrations, "migrations folder") ??
-    join(import.meta.dirname, "..", "migrations");
+    present(values.migrations, "migrations folder") ?? join(REPOSITORY_ROOT, "migrations");
   const rollback = present(values.rollback, "rollback file");
   const seed = present(values.seed, "seed file");
   const source =

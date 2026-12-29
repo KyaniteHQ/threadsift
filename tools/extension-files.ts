@@ -1,12 +1,13 @@
 import { appendFileSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
 import { z } from "zod";
 
 import { errnoCodeOf } from "../src/core/kernel/failure-log.ts";
-import { ReleaseError } from "./release-versions.ts";
+import { ROOT, ReleaseError } from "./release-versions.ts";
 
-export const ROOT = resolve(import.meta.dirname, "..");
+export { ROOT } from "./release-versions.ts";
+
 export const EXTENSION = "extension";
 export const WXT_OUTPUT = join(EXTENSION, ".output");
 

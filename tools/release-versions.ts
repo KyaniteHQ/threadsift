@@ -1,10 +1,10 @@
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { ParseArgsOptionsConfig } from "node:util";
 
 import { z } from "zod";
 
-export const ROOT = fileURLToPath(new URL("..", import.meta.url));
+export const ROOT = resolve(import.meta.dirname, "..");
 export const TAG_PREFIX = "v";
 export const MAIN_REF = "refs/heads/main";
 export const FIRST_STABLE = "1.0.0";
