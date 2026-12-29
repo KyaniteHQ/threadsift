@@ -24,10 +24,8 @@ type NotedItem = Readonly<
 > & {
   readonly fetchedAt: number | null;
   readonly digest: Readonly<Pick<ReaderDigest, "summary" | "keyPoints" | "tags">> | null;
-  readonly highlights: Readonly<{
-    items: ReadonlyArray<Readonly<{ selector: Readonly<{ exact: string }>; status: string }>>;
-  }>;
-  readonly note: Readonly<{ body: string | null }>;
+  readonly highlights: ReadonlyArray<Readonly<{ exact: string; status: string }>>;
+  readonly note: string | null;
 };
 
 interface PlannedRead {
@@ -79,11 +77,11 @@ function noteInputOf(
     title: item.shownTitle,
     summary: item.digest?.summary ?? null,
     keyPoints: item.digest?.keyPoints ?? [],
-    highlights: item.highlights.items.map(({ selector, status }) => ({
-      exact: selector.exact,
+    highlights: item.highlights.map(({ exact, status }) => ({
+      exact,
       found: status === "attached",
     })),
-    note: item.note.body,
+    note: item.note,
     postText: item.postText,
     comments,
     storedImages: stored.flatMap(({ key }) => (itemFileOf(key)?.kind === "image" ? [key] : [])),

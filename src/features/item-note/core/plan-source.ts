@@ -125,13 +125,8 @@ async function readItemPlans(
                     keyPoints: row.keyPoints,
                     tags: (tagsOf.get(row.id) ?? []).map(({ name }) => name),
                   },
-            highlights: {
-              items: (highlightsOf.get(row.id) ?? []).map(({ exact, status }) => ({
-                selector: { exact },
-                status,
-              })),
-            },
-            note: { body: row.noteBody },
+            highlights: highlightsOf.get(row.id) ?? [],
+            note: row.noteBody,
           },
           keptNodes: () =>
             row.hasThread ? keptNodesOfItem(commentsOf.get(row.id) ?? [], row.threadPublished) : [],
