@@ -12,7 +12,6 @@ export function InternalLink({
   to: string;
   id?: string;
   className: string;
-  title?: string;
   "aria-label"?: string | undefined;
   "aria-describedby"?: string | undefined;
   "aria-current"?: "page" | "true" | undefined;
