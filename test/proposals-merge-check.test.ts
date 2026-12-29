@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
+import { tagId } from "./accept-fixtures.ts";
 import { signedInInstance } from "./instance.ts";
 import type { Instance } from "./instance.ts";
 import { paste, saveProvider, until } from "./library-fixtures.ts";
-import { addTag, dueCheck, mergeModel, openMerges, tagId, weeklyCheck } from "./merge-model.ts";
+import { addTag, dueCheck, mergeModel, openMerges, weeklyCheck } from "./merge-model.ts";
 import type { Merge, MergeModel } from "./merge-model.ts";
 import { seedProposal } from "./proposal-seed.ts";
 import { nextSweep } from "./weekly-claim-fixtures.ts";

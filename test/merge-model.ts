@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { tagId } from "./accept-fixtures.ts";
 import { chatModel } from "./chat-model.ts";
 import type { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
@@ -32,9 +33,6 @@ export async function mergeModel() {
 }
 
 export type MergeModel = Awaited<ReturnType<typeof mergeModel>>;
-
-export const tagId = (instance: Instance, name: string): number =>
-  instance.database.count("select id as n from tags where name = ?", name);
 
 export function addTag(instance: Instance, name: string, items = 1): void {
   instance.database.exec("insert into tags (key, name) values (?, ?)", name, name);

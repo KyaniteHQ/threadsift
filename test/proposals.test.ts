@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
+import { tagId } from "./accept-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { mergesOf } from "./lost-highlight-fixtures.ts";
@@ -12,17 +13,7 @@ import { seedProposal } from "./proposal-seed.ts";
 import type { SeedState } from "./proposal-seed.ts";
 import { proposeTopics } from "./topic-accept-fixtures.ts";
 
-const TagSchema = z.object({ id: z.number(), name: z.string() });
-
 const StateSchema = z.object({ state: z.string() });
-
-function tagIds(instance: Instance): ReadonlyMap<string, number> {
-  return new Map(
-    instance.database
-      .rows(TagSchema, "select id, name from tags")
-      .map(({ id, name }) => [name, id]),
-  );
-}
 
 function seedMerge(
   instance: Instance,
@@ -41,15 +32,8 @@ const states = (instance: Instance) =>
 describe("the Proposals routes", () => {
   let instance: Instance;
   let token: string;
-  let ids: ReadonlyMap<string, number>;
 
-  const id = (name: string): number => {
-    const found = ids.get(name);
-
-    assert.ok(found !== undefined, name);
-
-    return found;
-  };
+  const id = (name: string) => tagId(instance, name);
 
   beforeAll(async () => {
     instance = await Instance.start();
@@ -60,7 +44,6 @@ describe("the Proposals routes", () => {
       topic: "Readings",
       tags: ["machine learning", "llm", "llms"],
     });
-    ids = tagIds(instance);
     ({ value: token } = await createAgentToken(instance, "proposals"));
   });
 
