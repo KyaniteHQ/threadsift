@@ -6,11 +6,15 @@ import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/resto
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { imports } from "../../../core/schema/schema.ts";
 
-export async function readImport(db: Database, name: string) {
-  const [found] = await db
+function importRead(db: Database, name: string) {
+  return db
     .select({ cursor: imports.cursor, updatedAt: imports.updatedAt })
     .from(imports)
     .where(eq(imports.name, name));
+}
+
+export async function readImport(db: Database, name: string) {
+  const [found] = await importRead(db, name);
 
   return found;
 }
@@ -43,14 +47,15 @@ export async function saveImport(
   db: Database,
   write: Readonly<ImportWrite>,
 ): Promise<StoredCursor | null | Closed> {
-  const outcome = await whileOpen(() => heldBatch(db, [cursorWrite(db, write)] as const));
-  if (isClosed(outcome)) return outcome;
-
   const { name, cursor, previous } = write;
+  const outcome = await whileOpen(() =>
+    heldBatch(db, [cursorWrite(db, write), importRead(db, name)] as const),
+  );
+  if (isClosed(outcome)) return outcome;
 
   if (previous === undefined) return { cursor };
 
-  const stored = await readImport(db, name);
+  const stored = outcome?.[1][0];
 
   return stored === undefined ? null : { cursor: stored.cursor };
 }
