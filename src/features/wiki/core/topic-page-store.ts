@@ -1,10 +1,9 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
 import { overviewLine } from "../../../core/contract/topic-overview-contract.ts";
 import { wokenBotWaits } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { loggedOverview } from "../../../core/log/log-writes.ts";
-import { topicPages } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import type { OverviewBasis, OverviewSent } from "./topic-overview-input.ts";
 import { overviewStored } from "./topic-overview-lifecycle.ts";
@@ -36,26 +35,22 @@ function revisedPage(
   };
 }
 
-export async function storedPage(
+export function storedPage(
   db: Database,
   {
     topicId,
     read,
     prompt,
     overview,
+    previous,
   }: Readonly<{
     topicId: number;
     read: Readonly<OverviewBasis>;
     prompt: Readonly<OverviewSent>;
     overview: string | null;
+    previous: string | null;
   }>,
 ) {
-  const [page] = await db
-    .select({ overview: topicPages.overview })
-    .from(topicPages)
-    .where(eq(topicPages.topicId, topicId));
-  const previous = page?.overview ?? null;
-
   return {
     writes: [
       overviewStored(db, revisedPage(topicId, read, prompt, overview)),

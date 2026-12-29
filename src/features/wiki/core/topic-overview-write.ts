@@ -1,13 +1,14 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { overviewText } from "../../../core/contract/topic-overview-contract.ts";
 import type { SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { topicPages } from "../../../core/schema/schema.ts";
 import type { Stored } from "../../ai/core/guarded-outcome.ts";
 import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { inputsHold, removedItemIds, uncoveredCount } from "./topic-coverage.ts";
 import type { OverviewContext } from "./topic-overview-context.ts";
-import type { OverviewBasis, OverviewSent } from "./topic-overview-input.ts";
+import type { OverviewBasis, OverviewRead, OverviewSent } from "./topic-overview-input.ts";
 import type { OverviewResult } from "./topic-overview-task.ts";
 import { storedPage } from "./topic-page-store.ts";
 
@@ -30,16 +31,17 @@ function currentInputs(
   });
 }
 
-export async function keptOutcome(
+export function keptOutcome(
   db: Database,
   topicId: number,
-  { read, prompt }: Readonly<{ read: Readonly<OverviewBasis>; prompt: Readonly<OverviewSent> }>,
-): Promise<SettledOutcome> {
-  const stored = await storedPage(db, {
+  { read, prompt }: Readonly<{ read: Readonly<OverviewRead>; prompt: Readonly<OverviewSent> }>,
+): SettledOutcome {
+  const stored = storedPage(db, {
     topicId,
     read,
     prompt,
     overview: prompt.current,
+    previous: read.page?.overview ?? null,
   });
 
   return {
@@ -56,7 +58,12 @@ export async function revisedStored(
 ): Promise<Stored> {
   const overview = result.unchanged ? context.current : overviewText(result);
 
-  const stored = await storedPage(db, {
+  const [page] = await db
+    .select({ overview: topicPages.overview })
+    .from(topicPages)
+    .where(eq(topicPages.topicId, context.topicId));
+
+  const stored = storedPage(db, {
     topicId: context.topicId,
     read: {
       page: { revision: context.revision, builtFrom: context.builtFrom },
@@ -65,6 +72,7 @@ export async function revisedStored(
     },
     prompt: { current: context.current, included: context.included },
     overview,
+    previous: page?.overview ?? null,
   });
 
   return { writes: stored.writes, continuation: stored.continuation };
