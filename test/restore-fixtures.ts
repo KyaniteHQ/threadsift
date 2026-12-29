@@ -12,7 +12,7 @@ import type { RestoreStatus, RunningPhase } from "../src/core/contract/restore-c
 import type { Database } from "../src/core/kernel/database.ts";
 import type { RestoreRow } from "../src/core/schema/schema.ts";
 import { startRestore } from "../src/features/backup/core/restore-start.ts";
-import type { Answer, Instance } from "./instance.ts";
+import type { Instance } from "./instance.ts";
 import { untilRetried } from "./job-fixtures.ts";
 import { until } from "./library-fixtures.ts";
 import { zipOfFiles } from "./zip-fixtures.ts";
@@ -233,10 +233,4 @@ export async function whileHeld<Seen>(
   } finally {
     releaseLibrary(instance);
   }
-}
-
-const RefusalBodySchema = z.object({ error: z.string(), code: z.string() });
-
-export function refusal(answer: Answer) {
-  return { status: answer.status, body: RefusalBodySchema.parse(JSON.parse(answer.body)) };
 }
