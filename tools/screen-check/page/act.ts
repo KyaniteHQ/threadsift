@@ -149,10 +149,12 @@ export const isHeld = (): boolean =>
   pressed.isConnected &&
   (pressed.matches(":disabled") || pressed.closest("[aria-disabled='true']") !== null);
 
-function keyed(): Array<readonly [string, HTMLElement]> {
+function numbered<Each extends Element>(
+  elements: ReadonlyArray<Each>,
+): Array<readonly [string, Each]> {
   const seen = new Map<string, number>();
 
-  return usable().map((element) => {
+  return elements.map((element) => {
     const kind = kindOf(element);
     const nth = seen.get(kind) ?? 0;
 
@@ -161,6 +163,8 @@ function keyed(): Array<readonly [string, HTMLElement]> {
     return [`${kind} #${String(nth)}`, element] as const;
   });
 }
+
+const keyed = () => numbered(usable());
 
 const find = (key: string) => keyed().find(([each]) => each === key)?.[1];
 
@@ -327,18 +331,7 @@ function sampleFor(field: HTMLInputElement | HTMLTextAreaElement, nth: number): 
   return `typed/value-${String(nth)}-1234567890`;
 }
 
-function namedFields(): Array<readonly [string, HTMLInputElement | HTMLTextAreaElement]> {
-  const seen = new Map<string, number>();
-
-  return textFields(app()).map((field) => {
-    const kind = kindOf(field);
-    const nth = seen.get(kind) ?? 0;
-
-    seen.set(kind, nth + 1);
-
-    return [`${kind} #${String(nth)}`, field] as const;
-  });
-}
+const namedFields = () => numbered(textFields(app()));
 
 const BLOCK = "form, section, [role='dialog']";
 
