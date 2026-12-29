@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { fetchJobsOf } from "./short-link-fixtures.ts";
+import { xAddressOf } from "./x-intake-fixtures.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
 import { reply, thread, withQuote } from "./x-thread-fixtures.ts";
@@ -49,7 +50,7 @@ describe("a quoted post that a newer version of the post left out", () => {
     const replies = answer === "none" ? [] : [reply(next + 1n, id)];
     const value = thread(replies, { id, text: OWN });
     const digest = { ...DIGEST, keptComments: answer === "kept" ? [answered] : [] };
-    const paste = { url: `https://x.com/someone/status/${id}`, content: JSON.stringify(value) };
+    const paste = { url: xAddressOf(id), content: JSON.stringify(value) };
     const { saved } = xClient(instance);
     const { id: itemId } = await saved({
       ...paste,

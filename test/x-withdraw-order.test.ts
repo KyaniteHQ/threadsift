@@ -18,6 +18,7 @@ import { itemFileKeys } from "../src/features/x/core/x-withdraw-files.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { saveProvider } from "./library-fixtures.ts";
 import { vaultOn } from "./reading-fixtures.ts";
+import { xAddressOf } from "./x-intake-fixtures.ts";
 import { fullXItem } from "./x-withdraw-item.ts";
 
 const POST = 1_000_000_000_000_020_000n;
@@ -104,7 +105,7 @@ function reversed(changes: Changes): Changes {
   return Object.fromEntries(Object.entries(changes).toReversed());
 }
 
-const ADDRESS = `https://x.com/someone/status/${String(POST)}`;
+const ADDRESS = xAddressOf(String(POST));
 
 const whole = (after: Parameters<typeof postDataWithdrawn>[2]) => (db: Database) => ({
   files: itemFileKeys(db, 1),

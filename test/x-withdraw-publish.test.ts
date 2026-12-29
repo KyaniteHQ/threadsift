@@ -5,6 +5,7 @@ import { SQLiteInsertBase, SQLiteSelectBase } from "drizzle-orm/sqlite-core";
 import { it, vi } from "vitest";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
+import { xAddressOf } from "./x-intake-fixtures.ts";
 import { reportedGone } from "./x-lease-apply.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
 import { reply, thread, withQuote } from "./x-thread-fixtures.ts";
@@ -81,7 +82,7 @@ it.each([
       beforePublishing(() => remove(instance));
 
       const { id } = await xClient(instance).saved({
-        url: `https://x.com/someone/status/${String(POST)}`,
+        url: xAddressOf(String(POST)),
         content: JSON.stringify(
           thread(
             [
@@ -125,7 +126,7 @@ it("does not look again for a left-out quoted post that was removed between the 
     const quoted = String(POST - 1n);
     const value = thread([], { id: String(POST), text: own });
     const paste = {
-      url: `https://x.com/someone/status/${String(POST)}`,
+      url: xAddressOf(String(POST)),
       content: JSON.stringify(value),
       digest: { ...DIGEST, keptComments: [] },
     };
@@ -191,7 +192,7 @@ it.each([
       const { saved } = xClient(instance);
       const paste = async (replies: ReadonlyArray<typeof OLDER>, keptComments: Array<string>) => {
         const { id } = await saved({
-          url: `https://x.com/someone/status/${String(POST)}`,
+          url: xAddressOf(String(POST)),
           content: JSON.stringify(thread(replies, { id: String(POST), text: "The first post." })),
           digest: { ...DIGEST, keptComments },
         });

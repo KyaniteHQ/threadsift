@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 import { claimedNew } from "./bot-task-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { fetchJobsOf, firstResolved } from "./short-link-fixtures.ts";
+import { xAddressOf } from "./x-intake-fixtures.ts";
 import { appliedUnderLease, reportedGone } from "./x-lease-apply.ts";
 import { xClient } from "./x-thread-client.ts";
 import { thread, withQuote } from "./x-thread-fixtures.ts";
@@ -20,7 +21,7 @@ describe("the Daily check fetches an Item saved through a short link again at th
   afterAll(() => instance.close());
 
   const savedThrough = async (short: string, id: string, quoted: string) => {
-    const url = `https://x.com/someone/status/${id}`;
+    const url = xAddressOf(id);
     const made = await firstResolved(instance, short, url);
 
     assert.ok(made !== null);
@@ -89,7 +90,7 @@ describe("the Daily check fetches an Item saved through a short link again at th
     const id = "1000000000000000203";
     const quoted = "1000000000000000073";
     const saved = await savedThrough("https://t.co/restarted", id, quoted);
-    const address = `https://x.com/someone/status/${id}`;
+    const address = xAddressOf(id);
 
     await claimedNew(instance, { kind: "fetch", itemId: saved.itemId, address });
     assert.deepEqual(await reportedGone(instance, quoted), {

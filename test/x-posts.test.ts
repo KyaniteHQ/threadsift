@@ -8,6 +8,7 @@ import { restoredHighlightsAnchored } from "../src/features/item/core/highlight-
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { fetchJobsOf } from "./short-link-fixtures.ts";
+import { xAddressOf } from "./x-intake-fixtures.ts";
 import { appliedUnderLease, reportedGone } from "./x-lease-apply.ts";
 import { passageRaces } from "./x-passage-race.ts";
 import { storedPhoto } from "./x-picture-fixtures.ts";
@@ -40,7 +41,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
 
   const stored = async (value: ReturnType<typeof thread>, quoted: string | null, words = "q") => {
     const item = await xClient(instance).saved({
-      url: `https://x.com/someone/status/${value.post.id}`,
+      url: xAddressOf(value.post.id),
       content: JSON.stringify(quoted === null ? value : withQuote(value, quoted, words)),
       digest: { ...DIGEST, keptComments: [] },
     });
@@ -319,7 +320,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
 
   it("says a Highlight is no longer found when its comment was only in the thread that a cut drops", async () => {
     const id = "1000000000000000181";
-    const url = `https://x.com/someone/status/${id}`;
+    const url = xAddressOf(id);
     const followUp = reply(BigInt(id) + 1n, id, { author: "someone", text: "A second part." });
     const answer = reply(BigInt(id) + 2n, id);
     const { saved } = xClient(instance);

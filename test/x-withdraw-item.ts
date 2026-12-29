@@ -4,6 +4,7 @@ import { projectText } from "../src/core/contract/text-projection.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import type { Instance } from "./instance.ts";
 import { supplyDigest } from "./supplied-digest-fixtures.ts";
+import { xAddressOf } from "./x-intake-fixtures.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
 import { reply, thread, withQuote } from "./x-thread-fixtures.ts";
 
@@ -46,7 +47,7 @@ export async function fullXItem(instance: Instance, post: bigint) {
     { id, text: OWN },
   );
   const paste = {
-    url: `https://x.com/someone/status/${id}`,
+    url: xAddressOf(id),
     content: JSON.stringify(withQuote(value, quoted, QUOTED)),
   };
   const { saved } = xClient(instance);

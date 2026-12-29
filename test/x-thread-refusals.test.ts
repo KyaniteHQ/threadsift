@@ -14,7 +14,7 @@ const SHORTENED = "1000000000000000010";
 
 const POST = "1000000000000000003";
 
-const LINK = `https://x.com/someone/status/${POST}`;
+const LINK = xAddressOf(POST);
 
 const one = (replies: ReturnType<typeof thread>["replies"], fields: Record<string, string> = {}) =>
   JSON.stringify(thread(replies, { id: POST, ...fields }));

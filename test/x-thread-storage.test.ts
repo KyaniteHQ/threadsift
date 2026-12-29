@@ -5,12 +5,13 @@ import { z } from "zod";
 
 import { ItemReadResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+import { xAddressOf } from "./x-intake-fixtures.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
 import { SECOND_FACT, authored, reply, thread } from "./x-thread-fixtures.ts";
 
 const STORED = "1000000000000000005";
 
-const STORED_LINK = `https://x.com/someone/status/${STORED}`;
+const STORED_LINK = xAddressOf(STORED);
 
 const PARENT = "1000000000000000011";
 
