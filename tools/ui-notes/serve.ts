@@ -25,11 +25,9 @@ await inScratch("threadsift-ui-notes-", async (scratch, owned) => {
 
   writeFileSync(keyFile, instance.ownerKey, { flag: "wx", mode: 0o600 });
 
-  held.own(await startDevServer(ROOT, instance, host), "dev server", (dev) => dev.stop());
+  held.own(await startDevServer(ROOT, instance, host), "dev server", (dev) => dev.close());
 
-  const shown = await showPort(APP_PORT, held);
-  process.stdout.write(
-    `${[look, `Owner key file: ${keyFile}`, `UI notes: ${shown.link}`].join("\n")}\n`,
-  );
+  const link = await showPort(APP_PORT, held);
+  process.stdout.write(`${[look, `Owner key file: ${keyFile}`, `UI notes: ${link}`].join("\n")}\n`);
   await untilStopped();
 });

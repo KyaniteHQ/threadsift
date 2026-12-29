@@ -3,7 +3,6 @@ import { spawn } from "node:child_process";
 import { z } from "zod";
 
 import type { Resources } from "../sample-instance/resources.ts";
-import type { Stoppable } from "./stop-deadline.ts";
 
 const RUN_MS = 30_000;
 
@@ -12,10 +11,6 @@ const STOP_GRACE_MS = 3000;
 const SHOW_LIFETIME_MS = 12 * 60 * 60 * 1000;
 
 const StatusSchema = z.object({ Self: z.object({ DNSName: z.string().min(1) }) });
-
-export interface ShownLink extends Stoppable {
-  readonly link: string;
-}
 
 function run(command: string, args: ReadonlyArray<string>, signal: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -75,7 +70,7 @@ async function stopLink(link: string, port: string, shownAt: number): Promise<vo
   }
 }
 
-export async function showPort(port: number, held: Resources): Promise<ShownLink> {
+export async function showPort(port: number, held: Resources): Promise<string> {
   const publishing = new AbortController();
   const printed = await held.own(
     run("show", [String(port)], AbortSignal.any([publishing.signal, AbortSignal.timeout(RUN_MS)])),
@@ -94,7 +89,5 @@ export async function showPort(port: number, held: Resources): Promise<ShownLink
 
   const shownAt = Date.now();
 
-  return held.own({ link, stop: () => stopLink(link, url.port, shownAt) }, "link", (shown) =>
-    shown.stop(),
-  );
+  return held.own(link, "link", (shown) => stopLink(shown, url.port, shownAt));
 }
