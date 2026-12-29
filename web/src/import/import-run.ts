@@ -24,7 +24,7 @@ export type Outcome = Progress & { readonly ending: Ending; readonly seen: Resum
 
 export type Position = Omit<Progress, "done"> & { readonly seen: Resume };
 
-export interface Run {
+interface Run {
   readonly report: (progress: Progress) => void;
   readonly waiting: (waiting: boolean) => void;
   readonly signal: AbortSignal;

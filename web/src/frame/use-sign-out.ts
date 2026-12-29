@@ -6,13 +6,13 @@ import type { UnsavedNotes } from "../data/unsaved-notes.ts";
 import type { SignOutOwner } from "./shell-context.ts";
 import { useRecount } from "./sign-out-ask.ts";
 
-export type Ask =
+type Ask =
   | Readonly<{ kind: "ready" }>
   | Readonly<{ kind: "asking"; unsaved: UnsavedNotes }>
   | Readonly<{ kind: "cancelled" }>
   | Readonly<{ kind: "failed" }>;
 
-export const READY: Ask = { kind: "ready" };
+const READY: Ask = { kind: "ready" };
 
 export function useSignOut({ running, start }: Readonly<SignOutOwner>) {
   const [ask, setAsk] = useState<Ask>(READY);

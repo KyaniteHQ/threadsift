@@ -15,7 +15,7 @@ export type Countdown =
   | { readonly phase: "running" | "warning" | "unknown"; readonly text: string }
   | { readonly phase: "ended" };
 
-export interface CountdownWords {
+interface CountdownWords {
   readonly running: string;
   readonly warning: string;
   readonly unknown: string;

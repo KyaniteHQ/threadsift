@@ -13,7 +13,7 @@ import type { Look } from "../look/look.ts";
 import type { useFilters } from "../store/use-filters.ts";
 import type { Shown } from "./use-highlights-page.ts";
 
-export type PageFilters = Readonly<ReturnType<typeof useFilters>>;
+type PageFilters = Readonly<ReturnType<typeof useFilters>>;
 
 function useFiltering(state: Shown, { filters, choose, clearChosen }: PageFilters): Filtering {
   return useMemo(

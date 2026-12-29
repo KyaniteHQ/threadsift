@@ -6,17 +6,17 @@ import { useTicket } from "../base/use-ticket.ts";
 import { countUnsavedNotes } from "../data/unsaved-notes.ts";
 import type { UnsavedNotes } from "../data/unsaved-notes.ts";
 
-export function shouldAsk(asked: UnsavedNotes, now: UnsavedNotes): boolean {
+function shouldAsk(asked: UnsavedNotes, now: UnsavedNotes): boolean {
   return asked !== "unknown" && (now === "unknown" || now > asked);
 }
 
-export async function askAgain(asked: UnsavedNotes): Promise<UnsavedNotes | null> {
+async function askAgain(asked: UnsavedNotes): Promise<UnsavedNotes | null> {
   const now = await countUnsavedNotes();
 
   return shouldAsk(asked, now) ? now : null;
 }
 
-export type Recount =
+type Recount =
   | Readonly<{ kind: "void" }>
   | Readonly<{ kind: "clear" }>
   | Readonly<{ kind: "more"; unsaved: UnsavedNotes }>;

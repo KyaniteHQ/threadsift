@@ -20,7 +20,7 @@ type ActionEvent<Action extends string> =
 
 export type Task = () => Promise<Outcome | null>;
 
-export type Unavailable = string | null;
+type Unavailable = string | null;
 
 export type RunAction<Action extends string> = (
   action: Action,
