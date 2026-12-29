@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { REPOSITORY_ROOT } from "../checks/repository.ts";
+import { REPOSITORY_ROOT } from "../repository.ts";
 import { SCALE } from "../sample-instance/rig.ts";
 import type { Rig } from "../sample-instance/rig.ts";
 import { MAGICK_MS } from "./shrink.ts";

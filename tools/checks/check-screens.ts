@@ -10,6 +10,7 @@ import { SETTING_IDS, settingPath } from "../../web/src/base/address.ts";
 import { PAGE, RESET_PAGE, isPageName } from "../../web/src/base/pages.ts";
 import type { PageName } from "../../web/src/base/pages.ts";
 import { SETTING_TITLES } from "../../web/src/base/settings-text.ts";
+import { REPOSITORY_ROOT } from "../repository.ts";
 import { seedHardItems } from "../sample-instance/hard-items.ts";
 import { startInstance } from "../sample-instance/instance.ts";
 import type { Instance } from "../sample-instance/instance.ts";
@@ -19,7 +20,6 @@ import { buildApp, inScratch } from "../sample-instance/scratch.ts";
 import { seeded } from "../sample-instance/seeded.ts";
 import { browserCookie, cookieOf } from "../sample-instance/signed-in-page.ts";
 import { measure } from "../screenshots/measure.ts";
-import { REPOSITORY_ROOT } from "./repository.ts";
 
 type Landmark = readonly [role: Parameters<Page["getByRole"]>[0], name: string];
 
@@ -39,7 +39,7 @@ const TOPIC = "Home servers";
 const SHOWS = {
   library: ["region", "Shelf"],
   index: ["heading", "Databases"],
-  highlights: ["searchbox", "Search highlights"],
+  highlights: ["searchbox", "Search highlights and notes"],
   proposals: ["heading", "No open proposals"],
   log: ["heading", "Today"],
   import: ["textbox", "Links"],
@@ -93,7 +93,7 @@ async function look(
   await page.goto(new URL(path, base).href);
 
   try {
-    await page.getByRole(role, { name }).first().waitFor();
+    await page.getByRole(role, { name, exact: true }).first().waitFor();
     await page.waitForLoadState("networkidle");
   } catch {
     problems.push(`shows no ${role} named ${name}`);

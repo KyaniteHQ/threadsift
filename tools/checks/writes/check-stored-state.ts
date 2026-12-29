@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import { z } from "zod";
 
-import { textsAt } from "../repository.ts";
+import { textsAt } from "../../repository.ts";
 import { ownsTable, tableOwners, unnamedTableWrites } from "../tables.ts";
 import {
   DECIDED_WAITS,

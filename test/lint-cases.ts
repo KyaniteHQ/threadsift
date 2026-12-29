@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { RuleTester } from "oxlint/plugins-dev";
 import { it } from "vitest";
 
-import { REPOSITORY_ROOT } from "../tools/checks/repository.ts";
+import { REPOSITORY_ROOT } from "../tools/repository.ts";
 
 RuleTester.describe = (_name, run) => {
   run();

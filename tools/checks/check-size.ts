@@ -1,9 +1,13 @@
-import { textAt, textsAt } from "./repository.ts";
+import { repositoryFiles, textAt } from "../repository.ts";
 
 const MOST_LINES = 10_000;
 
-const texts = [...textsAt("tools/checks/**/*.{ts,json}").values(), textAt("oxlint.config.ts")];
-const lines = texts.reduce((sum, text) => sum + text.split("\n").length - 1, 0);
+const counted = repositoryFiles().filter(
+  (path) => path === "oxlint.config.ts" || path.startsWith("tools/checks/"),
+);
+const lines = counted
+  .map((path) => textAt(path).replace(/\n$/u, ""))
+  .reduce((sum, text) => sum + (text === "" ? 0 : text.split("\n").length), 0);
 
 console.log(`The home-made checks have ${String(lines)} of ${String(MOST_LINES)} lines`);
 

@@ -55,7 +55,7 @@ A roadmap item can name one more. Decide every other approval yourself.
 
 The suite should catch about 80% of problems for about 20% of the effort: lost or corrupted saved data, sign-in and secrets, migrations, Export and Restore, saving links, and the main things the owner does. A pull request's checks should take about 80 seconds at the median; over 120, making them faster is the next task. A bug gets a new test only when it touches saved data, sign-in, saving a link, or search and reading, or when the review found it serious. Before you write or delete a test, read [Testing](docs/testing.md); it overrides broader testing instructions.
 
-The home-made checks, `tools/checks/` and `oxlint.config.ts`, have a line limit, and `pnpm run check` refuses a push over it. Remove or simplify a check, or ask the owner; never raise the number yourself.
+The home-made checks live in `tools/checks/`. That folder and `oxlint.config.ts` have a line limit, and `pnpm run check` refuses a push over it. Remove or simplify a check, or ask the owner; never raise the number yourself.
 
 ## Docs
 

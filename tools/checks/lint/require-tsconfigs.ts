@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { textAt } from "../repository.ts";
+import { textAt } from "../../repository.ts";
 
 const GeneratedTsconfig = z.looseObject({
   compilerOptions: z.looseObject({ noEmit: z.literal(true) }),

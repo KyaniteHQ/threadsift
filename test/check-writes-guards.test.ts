@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { textsAt } from "../tools/checks/repository.ts";
 import { SourceModel, childrenOf, lineOf, textOf } from "../tools/checks/writes/source-model.ts";
 import type { Placed } from "../tools/checks/writes/source-model.ts";
 import { SourceWrites, step } from "../tools/checks/writes/source-writes.ts";
 import { WriteFindings } from "../tools/checks/writes/write-findings.ts";
 import { writeProblems } from "../tools/checks/writes/write-rules.ts";
+import { textsAt } from "../tools/repository.ts";
 
 const TEXTS = textsAt("src/**/*.ts");
 

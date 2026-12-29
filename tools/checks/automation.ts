@@ -8,8 +8,18 @@ export type Texts = ReadonlyMap<string, string>;
 type Problems = ReadonlyArray<string>;
 
 const SECRET = /\bsecrets(?:\.(?!GITHUB_TOKEN\b)\w+|\[|\))/u;
-const NOT_A_PULL_REQUEST =
-  /github\.event_name (?:== '(?!pull_request)\w+'|!= 'pull_request')|github\.ref == 'refs\/heads\//u;
+const WORKFLOW = /^\.github\/workflows\/[^/]+\.ya?ml$/u;
+const RUNS_COMMANDS = [
+  WORKFLOW,
+  /^\.github\/actions\/.+\.ya?ml$/u,
+  /^(?:bot|smoke|tools)\/(?:.+\/)?(?:[\w-]+|[^/]+\.(?:sh|[cm]?[jt]sx?))$/u,
+  /(?:^|\/)package\.json$/u,
+  /^devenv\.nix$/u,
+];
+const GITIGNORE = /(?:^|\/)\.gitignore$/u;
+const IS_CODE = /\.[cm]?[jt]sx?$/u;
+const EVENT_IS = /^\(*github\.event_name (?<sign>==|!=) '(?<name>\w+)'\)*$/u;
+const ON_BRANCH = /^\(*github\.ref == 'refs\/heads\/[^']+'\)*$/u;
 const PLACED_BUILD =
   /\bcf build\b|\brun build(?![\w:])|\brun build:(?:local|worker)\b|\bdeploy\b[^\n]*--dry-run\b/u;
 const MIGRATION =
@@ -34,36 +44,50 @@ const WorkflowSchema = z.object({
   ),
 });
 
-const excludesPullRequests = (condition: string): boolean =>
-  condition
-    .split("||")
-    .every((way) => way.split("&&").some((part) => NOT_A_PULL_REQUEST.test(part.trim())));
+function excludes(part: string, event: string): boolean {
+  const { sign, name } = EVENT_IS.exec(part)?.groups ?? {};
+
+  return name === undefined
+    ? event !== "pull_request_target" && ON_BRANCH.test(part)
+    : (name === event) === (sign === "!=");
+}
+
+function neverRunsFor(condition: string, event: string): boolean {
+  const ways = condition.replaceAll(/\$\{\{|\}\}/gu, "").split("||");
+
+  return (
+    !condition.includes("!(") &&
+    ways.every((way) => way.split("&&").some((part) => excludes(part.trim(), event)))
+  );
+}
 
 export function pullRequestSecrets(texts: Texts): Problems {
-  const workflows = Array.from(texts, ([path, text]) => ({
-    path,
-    ...WorkflowSchema.parse(parse(text)),
-  }));
-  const reached = new Set(
-    workflows.flatMap(({ on, path }) =>
-      on.some((event) => event.startsWith("pull_request")) ? [path] : [],
-    ),
+  const workflows = new Map(
+    Array.from(texts, ([path, text]) => [
+      path,
+      { ...WorkflowSchema.parse(parse(text)), events: new Set<string>() },
+    ]),
   );
 
-  for (const path of reached) {
-    for (const { uses } of Object.values(
-      workflows.find((workflow) => workflow.path === path)?.jobs ?? {},
-    )) {
-      if (uses.startsWith("./")) reached.add(uses.slice(2));
-    }
+  const reach = (path: string, event: string): void => {
+    const workflow = workflows.get(path);
+
+    if (workflow === undefined || workflow.events.has(event)) return;
+
+    workflow.events.add(event);
+
+    for (const { uses } of Object.values(workflow.jobs)) reach(uses.replace(/^\.\//u, ""), event);
+  };
+
+  for (const [path, { on }] of workflows) {
+    for (const event of on) if (event.startsWith("pull_request")) reach(path, event);
   }
 
-  return workflows.flatMap(({ path, env, jobs }) =>
+  return Array.from(workflows).flatMap(([path, { env, events, jobs }]) =>
     Object.entries(jobs).flatMap(([name, job]) =>
-      reached.has(path) &&
       (job.secrets === "inherit" || SECRET.test(JSON.stringify([env, job]))) &&
       job.environment === undefined &&
-      !excludesPullRequests(job.if)
+      [...events].some((event) => !neverRunsFor(job.if, event))
         ? [
             `${path}: job ${name} reads a secret and also runs for a pull request, whose code nobody has merged; keep the secret in an environment that only main can use`,
           ]
@@ -71,6 +95,18 @@ export function pullRequestSecrets(texts: Texts): Problems {
     ),
   );
 }
+
+function commandsOf(path: string, text: string): string {
+  return IS_CODE.test(path)
+    ? text
+        .replaceAll(/^\s*(?:\/\/|\/?\*).*$/gmu, "")
+        .replaceAll(/,\s*\n\s*/gu, ", ")
+        .replaceAll(/["'`]\s*,\s*["'`]/gu, " ")
+    : text.replaceAll(/^\s*#.*$/gmu, "").replaceAll("\\\n", "  ");
+}
+
+const withoutRemarks = (path: string, text: string): string =>
+  text.replaceAll(IS_CODE.test(path) ? /\s\/\/.*$/gmu : /\s#.*$/gmu, "");
 
 function unitsOf(path: string, text: string): ReadonlyArray<string> {
   if (path.endsWith("package.json")) return text.split("\n");
@@ -81,9 +117,9 @@ function unitsOf(path: string, text: string): ReadonlyArray<string> {
 
 export function earlyMigrations(texts: Texts): Problems {
   return Array.from(texts).flatMap(([path, text]) =>
-    unitsOf(path, text.replaceAll("\\\n", "  ")).flatMap((unit) =>
+    unitsOf(path, commandsOf(path, text)).flatMap((unit) =>
       Array.from(unit.matchAll(MIGRATION)).flatMap(({ 0: command, index }) =>
-        PLACED_BUILD.test(unit.slice(0, index)) ||
+        PLACED_BUILD.test(withoutRemarks(path, unit.slice(0, index))) ||
         (path.endsWith("package.json") && !/\b(?:build|deploy)\b/u.test(unit))
           ? []
           : [
@@ -169,4 +205,25 @@ export function privateFilesInImage(
       ([pattern, path]) =>
         `.dockerignore: git ignores ${pattern}, and the Containerfile copies the folder that holds it, so a build puts those private files into a cached layer (${path}); add them here, with **/ in front of a name that can be in any folder`,
     );
+}
+
+export function automationProblems(
+  paths: ReadonlyArray<string>,
+  textOf: (path: string) => string,
+): Problems {
+  const found = (kind: RegExp): Texts => {
+    const texts = new Map(
+      paths.flatMap((path) => (kind.test(path) ? [[path, textOf(path)] as const] : [])),
+    );
+
+    if (texts.size === 0) throw new Error(`${String(kind)} names no file, so nothing checks one`);
+
+    return texts;
+  };
+
+  return [
+    ...pullRequestSecrets(found(WORKFLOW)),
+    ...RUNS_COMMANDS.flatMap((kind) => earlyMigrations(found(kind))),
+    ...privateFilesInImage(textOf("Containerfile"), found(GITIGNORE), textOf(".dockerignore")),
+  ];
 }

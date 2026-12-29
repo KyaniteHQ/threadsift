@@ -12,6 +12,40 @@ import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
 
 const PASSAGE = "quartz seam";
 
+const TRIGGER_WRITE =
+  /\b(?:insert(?:\s+or\s+\w+)?\s+into|replace\s+into|update(?:\s+or\s+\w+)?|delete\s+from)\s+(?:main\.)?["`]?(?!set\b)(\w+)/giu;
+
+const APPROVED_WRITES = {
+  ai_settings_revision: ["settings"],
+  item_revisions: [
+    "digests",
+    "github_repos",
+    "highlights",
+    "item_tags",
+    "items",
+    "media",
+    "notes",
+    "related_items",
+    "thread_comments",
+    "threads",
+  ],
+  library_changes: [...Object.keys(BACKUP_TABLES), "jobs", "pending_pages"].toSorted(),
+  proposals: [
+    "highlight_lost_proposals",
+    "items_disagree_proposals",
+    "overview_gap_proposals",
+    "tag_merge_proposals",
+    "topic_merge_proposals",
+  ],
+  search_words: ["search_parts"],
+};
+
+function tablesWritten(trigger: string): ReadonlyArray<string> {
+  const body = trigger.slice(trigger.search(/\bbegin\b/iu));
+
+  return Array.from(body.matchAll(TRIGGER_WRITE), ([, written = ""]) => written);
+}
+
 const TriggerSchema = z.object({ name: z.string(), table: z.string(), sql: z.string() });
 
 const ChangeSchema = z.object({ table_name: z.string(), row_key: z.string() });
@@ -96,6 +130,26 @@ describe("the library logs the key of every changed row of an exported table whi
       [],
     );
   });
+});
+
+it("writes by trigger only the approved tables, each after a change of an approved table", () => {
+  const triggers = instance.database.rows(
+    TriggerSchema,
+    "select name, tbl_name as \"table\", sql from sqlite_master where type = 'trigger'",
+  );
+  const sources = Map.groupBy(
+    triggers.flatMap(({ table, sql }) => tablesWritten(sql).map((written) => ({ written, table }))),
+    ({ written }) => written,
+  );
+  assert.deepEqual(
+    Object.fromEntries(
+      Array.from(sources, ([written, from]) => [
+        written,
+        [...new Set(from.map(({ table }) => table))].toSorted(),
+      ]),
+    ),
+    APPROVED_WRITES,
+  );
 });
 
 describe("the database raises an Item's revision with each stored change to what the Item shows", () => {

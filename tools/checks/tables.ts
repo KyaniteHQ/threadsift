@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { textAt } from "./repository.ts";
+import { textAt } from "../repository.ts";
 
 const Names = z.array(z.string().min(1)).min(1);
 

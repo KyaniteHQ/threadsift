@@ -3,7 +3,7 @@ import { posix } from "node:path";
 import { defineRule } from "@oxlint/plugins";
 import type { Context, Definition, ESTree } from "@oxlint/plugins";
 
-import { repositoryPath } from "../repository.ts";
+import { repositoryPath } from "../../repository.ts";
 import { ownsTable, tableOwners, unnamedTableWrites } from "../tables.ts";
 import { definitionOf, memberName, valueOf } from "./syntax.ts";
 

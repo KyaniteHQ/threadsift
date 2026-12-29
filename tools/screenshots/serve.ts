@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { REPOSITORY_ROOT } from "../checks/repository.ts";
+import { REPOSITORY_ROOT } from "../repository.ts";
 import { startInstance } from "../sample-instance/instance.ts";
 import type { Instance } from "../sample-instance/instance.ts";
 import type { Resources } from "../sample-instance/resources.ts";

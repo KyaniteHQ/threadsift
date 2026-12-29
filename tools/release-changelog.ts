@@ -1,6 +1,6 @@
-import { escapeRegExp } from "./checks/repository.ts";
 import { ReleaseError, tagOf } from "./release-versions.ts";
 import type { Version } from "./release-versions.ts";
+import { escapeRegExp } from "./repository.ts";
 
 export const CHANGELOG = "CHANGELOG.md";
 const UNRELEASED = "## Unreleased";

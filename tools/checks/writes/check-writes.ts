@@ -1,4 +1,4 @@
-import { REPOSITORY_ROOT, textsAt } from "../repository.ts";
+import { REPOSITORY_ROOT, textsAt } from "../../repository.ts";
 import { SourceModel } from "./source-model.ts";
 import { writeProblems } from "./write-rules.ts";
 

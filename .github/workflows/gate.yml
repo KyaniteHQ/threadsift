@@ -161,14 +161,14 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           jq --exit-status '
-            [.docs.result, .check.result, .smoke.result, .screens.result] as $jobs |
+            (del(.changes, .docs) | [.[].result]) as $full |
             if .changes.result != "success" or .changes.outputs.mode == "full" then
-              $jobs == ["skipped", "success", "success", "success"]
+              .docs.result == "skipped" and ($full | all(. == "success"))
             elif .changes.outputs.mode == "docs" then
-              $jobs == ["success", "skipped", "skipped", "skipped"]
+              .docs.result == "success" and ($full | all(. == "skipped"))
             else
               .changes.outputs.mode == "tested" and env.GITHUB_EVENT_NAME == "push" and
-              $jobs == ["skipped", "skipped", "skipped", "skipped"]
+              ($full + [.docs.result] | all(. == "skipped"))
             end
           ' <<<"$RESULTS"
       - name: Report how long the checks take

@@ -1,9 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { join, posix } from "node:path";
+import { posix } from "node:path";
 import { unescape as decodePath } from "node:querystring";
 
-import { REPOSITORY_ROOT, escapeRegExp, textAt } from "./repository.ts";
+import { REPOSITORY_ROOT, escapeRegExp, listedFiles, textAt } from "../repository.ts";
 
 const GIT_MS = 30_000;
 const NOT_CHECKED = /(?:^|\/)(?:CHANGELOG|UPSTREAM)\.md$/u;
@@ -29,26 +28,8 @@ interface PathRef {
   readonly lines: readonly [from: number, to: number] | null;
 }
 
-function git(...args: ReadonlyArray<string>): string {
-  const { status, stdout, stderr } = spawnSync("git", args, {
-    cwd: REPOSITORY_ROOT,
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
-    timeout: GIT_MS,
-  });
-
-  if (status !== 0) throw new Error(`git ${args.join(" ")} failed: ${stderr.trim()}`);
-
-  return stdout;
-}
-
-const listed = (...options: ReadonlyArray<string>): ReadonlyArray<string> =>
-  git("ls-files", ...options, "-z")
-    .split("\0")
-    .filter((path) => path !== "" && existsSync(join(REPOSITORY_ROOT, path)));
-
-const tracked = new Set(listed("--cached"));
-const files = new Set([...tracked, ...listed("--others", "--exclude-standard")]);
+const tracked = new Set(listedFiles("--cached"));
+const files = new Set([...tracked, ...listedFiles("--others", "--exclude-standard")]);
 const directories = new Set<string>();
 const failures: Array<string> = [];
 

@@ -19,7 +19,7 @@ The `hooks:install` task links this repository's own hook scripts when the shell
 
 ## Lint and format
 
-- All home-made checks and lint rules live in `tools/checks/`. They have a line limit, because they once grew to 52,000 lines, most of which guarded style and not saved data.
+- The home-made checks and lint rules live in `tools/checks/`, and `check:size` counts every file there and `oxlint.config.ts`. They have a line limit, because they once grew to 52,000 lines, most of which guarded style and not saved data. Four parts stand outside it: the plan guard of the tests (`test/plan-guard.ts`), the reporter that fails a test file in which no test passes (`tools/test-passed-per-file.ts`), the check of the built Worker (`tools/check-worker-build.ts`) and the measuring code that the screen check shares with the screenshots (`tools/screenshots/measure.ts`).
 - oxfmt skips Markdown, so `oxfmt --check` on a doc alone checks nothing and exits 2.
 - Oxlint also does the type check. It hands it to `tsrs`, a Rust port of the TypeScript compiler, which it finds because the package is installed. `tsrs` follows a TypeScript release some days later, so a new `typescript` can be ahead of it. If the two disagree, `typescript` is right: put `oxlint-tsgolint` back and take `tsrs` out, with no other change.
 - A preset update can silently turn a rule off. Compare `pnpm exec oxlint --print-config` before and after it, and restore each removed or loosened rule in `tools/checks/lint/preset-adjustments.ts`.

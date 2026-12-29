@@ -13,8 +13,8 @@ import { parseArgs } from "node:util";
 
 import { openDatabase } from "../../src/targets/node/database.ts";
 import { removeFolder, withFolder } from "../remove-folder.ts";
+import { REPOSITORY_ROOT } from "../repository.ts";
 import { DATABASE_WAIT_MS, migrationLines, rolledBack } from "./migration-compare.ts";
-import { REPOSITORY_ROOT } from "./repository.ts";
 
 const USAGE =
   "Usage: node tools/checks/migration-dry-run.ts (<database file> | --seed <sql file>) [--migrations <dir>] [--rollback <sql file>]";
