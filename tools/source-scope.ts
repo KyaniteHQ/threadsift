@@ -1,6 +1,8 @@
 import { parseSync } from "vite";
 import type { ESTree } from "vite";
 
+import { childrenOf } from "./source-model.ts";
+
 export interface SourceFile {
   readonly path: string;
   readonly text: string;
@@ -9,16 +11,6 @@ export interface SourceFile {
 }
 
 const MAX_ALIAS_DEPTH = 4;
-
-function isNode(value: unknown): value is ESTree.Node {
-  return typeof value === "object" && value !== null && "type" in value && "start" in value;
-}
-
-function childrenOf(node: ESTree.Node): ReadonlyArray<ESTree.Node> {
-  return Object.values(node)
-    .flat()
-    .filter((value) => isNode(value));
-}
 
 function declaredIn(scope: ESTree.Node, name: string): ESTree.Node | null | undefined {
   const statements = scope.type === "Program" || scope.type === "BlockStatement" ? scope.body : [];

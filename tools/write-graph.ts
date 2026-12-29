@@ -3,6 +3,8 @@ import { posix } from "node:path";
 import { parseSync } from "vite";
 import type { ESTree } from "vite";
 
+import { childrenOf, isFunction, isNode, keyName, memberName, unwrapped } from "./source-model.ts";
+
 type Node = ESTree.Node;
 
 export type Operation = "insert" | "update" | "delete";
@@ -93,53 +95,12 @@ const STATEMENTS = /\b(?:BatchItem|JobWrites)\b/u;
 
 const MAX_DEPTH = 12;
 
-function isNode(value: unknown): value is Node {
-  return (
-    typeof value === "object" && value !== null && "type" in value && typeof value.type === "string"
-  );
-}
-
-function childrenOf(node: Node): ReadonlyArray<Node> {
-  return Object.values(node)
-    .flat()
-    .filter((value: unknown) => isNode(value));
-}
-
-function unwrapped(node: Node): Node {
-  return node.type === "TSAsExpression" ||
-    node.type === "TSSatisfiesExpression" ||
-    node.type === "TSNonNullExpression" ||
-    node.type === "ParenthesizedExpression"
-    ? unwrapped(node.expression)
-    : node;
-}
-
-function isFunction(node: Node): node is ESTree.Function | ESTree.ArrowFunctionExpression {
-  return (
-    node.type === "FunctionDeclaration" ||
-    node.type === "FunctionExpression" ||
-    node.type === "ArrowFunctionExpression"
-  );
-}
-
 function isTable(node: Node): node is ESTree.CallExpression {
   return (
     node.type === "CallExpression" &&
     node.callee.type === "Identifier" &&
     node.callee.name === "sqliteTable"
   );
-}
-
-function memberName(node: Node): string | null {
-  return node.type === "MemberExpression" && !node.computed && node.property.type === "Identifier"
-    ? node.property.name
-    : null;
-}
-
-function keyName(key: Node): string | null {
-  if (key.type === "Identifier") return key.name;
-
-  return key.type === "Literal" ? String(key.value) : null;
 }
 
 function boundNames(pattern: Node): ReadonlyArray<string> {

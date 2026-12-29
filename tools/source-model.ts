@@ -39,7 +39,7 @@ const MAX_SOURCES = 8;
 
 const ADDS_TO_LIST = /^(?:push|unshift)$/u;
 
-function isNode(value: unknown): value is Node {
+export function isNode(value: unknown): value is Node {
   return (
     typeof value === "object" && value !== null && "type" in value && typeof value.type === "string"
   );
