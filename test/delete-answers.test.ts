@@ -3,19 +3,15 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "vitest";
 
 import { MINUTE_MS } from "../src/core/contract/time-units.ts";
-import { keepDraft, recoverDraft } from "../web/src/reader/note-draft.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { deletingPage } from "./deleting-page.ts";
 import type { Way } from "./deleting-page.ts";
 import { isStored } from "./guarded-delete-fixtures.ts";
 import { until } from "./library-fixtures.ts";
-import { enter, withFreshStorage } from "./note-storage.ts";
 import { storedItem } from "./reading-fixtures.ts";
 import { closeMessages, shownTexts } from "./shown-messages.ts";
 
 type Page = Awaited<ReturnType<typeof deletingPage>>;
-
-const DRAFT = { body: "A text the owner typed.", revision: 0 };
 
 const TIME_TO_PRESS_MS = 5000;
 
@@ -24,8 +20,6 @@ const FAILED = "Couldn’t delete “Private title”.";
 async function answered(page: Page): Promise<void> {
   const { press, deletions, id } = page;
 
-  await enter(page.library);
-  keepDraft(page.library, id, DRAFT);
   press();
   assert.equal(deletions.hidden().get(id), "sending");
   await until(
@@ -45,8 +39,6 @@ const markedElsewhere = async ({ instance, id }: Page) => {
 };
 
 describe("what the page does with the answer of the Instance to a delete", () => {
-  withFreshStorage();
-
   afterEach(closeMessages);
 
   it("deletes the pressed Item and never the one the owner pressed Undo on", async (t) => {
@@ -69,7 +61,7 @@ describe("what the page does with the answer of the Instance to a delete", () =>
     );
   });
 
-  it("closes the message and drops the Note draft when the Instance deletes the Item", async (t) => {
+  it("closes the message when the Instance deletes the Item", async (t) => {
     const page = await deletingPage(t);
 
     await answered(page);
@@ -77,7 +69,6 @@ describe("what the page does with the answer of the Instance to a delete", () =>
     assert.equal(page.deletions.hidden().get(page.id), "gone");
     assert.deepEqual(page.events, ["reads the list again"]);
     assert.equal(await isStored(page.instance.core.db, page.id), false);
-    assert.equal(recoverDraft(page.library, page.id).draft, null);
   });
 
   it("deletes the Item also when the clock of the device is a minute behind", async (t) => {
@@ -127,7 +118,7 @@ describe("what the page does with the answer of the Instance to a delete", () =>
   ];
 
   for (const { when, way, before, says, does } of REFUSALS) {
-    it(`keeps the Item and its Note draft and says so when ${when}`, async (t) => {
+    it(`keeps the Item and says so when ${when}`, async (t) => {
       const page = await deletingPage(t, way);
 
       await before?.(page);
@@ -136,7 +127,6 @@ describe("what the page does with the answer of the Instance to a delete", () =>
       assert.equal(page.deletions.hidden().size, 0);
       assert.deepEqual(page.events, does);
       assert.equal(await isStored(page.instance.core.db, page.id), true);
-      assert.deepEqual(recoverDraft(page.library, page.id).draft, DRAFT);
     });
   }
 });

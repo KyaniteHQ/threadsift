@@ -4,6 +4,7 @@ import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts"
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
 import { useLoadedDatabase } from "../data/database-context.ts";
 import { fetchItemDetail } from "./api.ts";
+import { useLibraryStore } from "./library-store.ts";
 
 type EarlyAnswer = ItemDetail | "gone" | null;
 
@@ -27,6 +28,7 @@ export function takeEarlyDetail(database: string, id: number): Promise<EarlyAnsw
 
 export function useEarlyDetail(openId: number | null): void {
   const database = useLoadedDatabase();
+  const { noteWrites } = useLibraryStore();
   const arrived = useRef(false);
 
   useEffect(() => {
@@ -39,7 +41,10 @@ export function useEarlyDetail(openId: number | null): void {
     arrived.current = true;
 
     const controller = new AbortController();
-    const answer = fetchItemDetail(openId, controller.signal).catch(() => null);
+    const answer = noteWrites
+      .quiet(openId)
+      .then(() => fetchItemDetail(openId, controller.signal))
+      .catch(() => null);
 
     early = { database, id: openId, answer };
 
@@ -47,5 +52,5 @@ export function useEarlyDetail(openId: number | null): void {
       controller.abort();
       early = null;
     };
-  }, [database, openId]);
+  }, [database, noteWrites, openId]);
 }

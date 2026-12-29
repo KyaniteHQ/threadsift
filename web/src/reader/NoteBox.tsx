@@ -11,7 +11,6 @@ import {
   NOTE_KEEP_MINE,
   NOTE_NEWER_EMPTY,
   NOTE_NEWER_LABEL,
-  NOTE_ONLY_HERE,
   NOTE_PLACEHOLDER,
   NOTE_REPLACED,
   NOTE_RESTORING,
@@ -21,6 +20,7 @@ import {
   NOTE_USE_NEWER,
 } from "./reader-text.ts";
 import { useNote } from "./use-note.ts";
+import type { NamedItem } from "./use-note.ts";
 
 function Newer({
   note,
@@ -142,12 +142,12 @@ function useNoteField({ edit }: Readonly<{ edit: (text: string) => void }>) {
 }
 
 function useNoteBox({
-  itemId,
+  item,
   read,
   saved,
-}: Readonly<{ itemId: number; read: NoteView; saved: (itemRevision: number) => void }>) {
+}: Readonly<{ item: NamedItem; read: NoteView; saved: (itemRevision: number) => void }>) {
   const field = useRef<HTMLTextAreaElement>(null);
-  const note = useNote(itemId, read, { field, saved });
+  const note = useNote(item, read, { field, saved });
   const offered = note.dirty && !note.pending && !note.replaced;
   const change = useNoteField(note);
   const saveFromButton = useSaveButton(note, offered, field);
@@ -181,7 +181,6 @@ export function NoteBox(props: Parameters<typeof useNoteBox>[0]) {
         justSaved={note.justSaved}
         save={saveFromButton}
       />
-      {note.onlyHere ? <p className="nt-msg">{NOTE_ONLY_HERE}</p> : null}
       <Refusals note={note} />
     </section>
   );

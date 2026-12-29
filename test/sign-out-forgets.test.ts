@@ -4,12 +4,11 @@ import { describe, it, vi, onTestFinished } from "vitest";
 
 import { useSessionView } from "../web/src/app/use-session-view.ts";
 import { signedOutInAnotherTab } from "../web/src/data/entered-library.ts";
-import { forgetTabNotesOfOtherLibraries } from "../web/src/data/library-switch.ts";
-import { recoverDraft } from "../web/src/reader/note-draft.ts";
+import { forgetPlacesOnceSignedOut } from "../web/src/data/library-switch.ts";
 import { keepPlace, placeOf } from "../web/src/reader/reading-place.ts";
 import { openingOf, rememberedItem } from "../web/src/store/remembered-item.ts";
 import { keptGlobals } from "./kept-globals.ts";
-import { ITEM, LIBRARY, enter, noteLibraryAsAnotherTab, typed } from "./note-storage.ts";
+import { ITEM, LIBRARY, enter, noteLibraryAsAnotherTab } from "./library-storage.ts";
 import { drawn, lastDrawn, openOn, reactPage } from "./react-page.ts";
 
 const { createElement, useLayoutEffect } = await import("react");
@@ -45,7 +44,7 @@ function Screen({ draws }: Readonly<{ draws: (session: Session) => void }>) {
 describe("the sign-out of the owner", () => {
   const page = reactPage();
 
-  it("makes this browser forget the Item last read, its place in it and the Note drafts of the library", async (t) => {
+  it("makes this browser forget the Item last read and its place in it", async (t) => {
     const draws = vi.fn<(session: Session) => void>();
     let session: object = SIGNED_IN;
 
@@ -58,7 +57,6 @@ describe("the sign-out of the owner", () => {
     await drawn();
     assert.equal(lastDrawn(draws).view.state, "signed-in");
     openingOf(LIBRARY, ITEM).acted();
-    typed(ITEM);
     keepPlace(READ_AT, PLACE);
 
     const finish = lastDrawn(draws).signOut.start()?.finish;
@@ -79,20 +77,19 @@ describe("the sign-out of the owner", () => {
     await close();
     await enter(LIBRARY);
     assert.equal(rememberedItem(LIBRARY), null);
-    assert.equal(recoverDraft(LIBRARY, ITEM).draft, null);
   });
 
   it("makes the other tabs forget the places too", async () => {
     await enter(LIBRARY);
     keepPlace(READ_AT, PLACE);
-    forgetTabNotesOfOtherLibraries();
+    forgetPlacesOnceSignedOut();
     assert.deepEqual(placeOf(READ_AT), PLACE);
     noteLibraryAsAnotherTab(null);
-    forgetTabNotesOfOtherLibraries();
+    forgetPlacesOnceSignedOut();
     assert.equal(sessionStorage.length, 0);
   });
 
-  it("leaves the Note drafts alone when a later sign-in has replaced the session its answer belongs to", async (t) => {
+  it("leaves the Item last read alone when a later sign-in has replaced the session its answer belongs to", async (t) => {
     const draws = vi.fn<(session: Session) => void>();
 
     t.onTestFinished(keptGlobals(["addEventListener"]));
@@ -105,7 +102,7 @@ describe("the sign-out of the owner", () => {
     onTestFinished(close);
 
     await drawn();
-    typed(ITEM);
+    openingOf(LIBRARY, ITEM).acted();
 
     const finish = lastDrawn(draws).signOut.start()?.finish;
 
@@ -116,6 +113,6 @@ describe("the sign-out of the owner", () => {
     finish();
     await drawn();
     assert.equal(lastDrawn(draws).view.state, "signed-in");
-    assert.equal(recoverDraft(LIBRARY, ITEM).draft?.body, "A text the owner typed.");
+    assert.equal(rememberedItem(LIBRARY), ITEM);
   });
 });
