@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { snapshotDatabase } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import type { Json } from "./instance.ts";
+import { SAVED_CREDENTIALS, SEALED_COLUMNS } from "./saved-credentials.ts";
 
 const OTHER_KEY = "1".repeat(64);
 
@@ -15,31 +15,9 @@ const DocumentSchema = z.looseObject({
 
 const NameSchema = z.object({ name: z.string() });
 
-const SAVED: Readonly<Record<string, Json>> = {
-  "/api/settings/ai": {
-    provider: "openai-compatible",
-    baseUrl: "http://127.0.0.1:9/v1",
-    model: "offline",
-    key: "synthetic",
-  },
-  "/api/settings/github": { token: "github_pat_synthetic" },
-  "/api/settings/grok-bot": { webhookUrl: "https://bot.example.com/hook", key: "synthetic" },
-  "/api/settings/obsidian": {
-    mode: "github",
-    repository: "owner/notes",
-    branch: "main",
-    token: "github_pat_synthetic",
-  },
-  "/api/settings/reddit-account": { session: "synthetic.session.value" },
-  "/api/settings/x-api": { token: "synthetic" },
-};
-
 const SAVED_WORDS = new Set(["saved", "connected"]);
 
 const HELD_FOR_ONE_SIGN_IN = "openrouter_connect_transactions.sealed_verifier";
-
-const SEALED_COLUMNS =
-  "select tables.name || '.' || columns.name as name from sqlite_schema as tables, pragma_table_info(tables.name) as columns where tables.type = 'table' and columns.name like 'sealed%' order by 1";
 
 function wordsIn(value: unknown, at: string): ReadonlyArray<readonly [at: string, word: string]> {
   if (typeof value === "string") return [[at, value]];
@@ -93,8 +71,8 @@ const startedWith = async (secretKey?: string, snapshot?: Uint8Array) => {
 it("says of every saved credential in the same words that it is missing or cannot be opened", async () => {
   const saved = await startedWith(SECRET_KEY);
 
-  for (const [path, body] of Object.entries(SAVED)) {
-    const { status } = await saved.send("PUT", path, body);
+  for (const { path, settings } of SAVED_CREDENTIALS) {
+    const { status } = await saved.send("PUT", path, settings);
 
     assert.equal(status, 200, path);
   }
@@ -131,7 +109,7 @@ it("says of every saved credential in the same words that it is missing or canno
 
   assert.deepEqual(
     {
-      unseen: Object.keys(SAVED).filter(
+      unseen: SAVED_CREDENTIALS.map(({ path }) => path).filter(
         (path) => !credentials.some((at) => at.startsWith(`${path} `)),
       ),
       misnamed: Object.entries(conditions).flatMap(([when, condition]) =>

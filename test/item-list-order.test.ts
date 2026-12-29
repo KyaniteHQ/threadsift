@@ -68,7 +68,10 @@ describe("the Items the library shows", () => {
       [...first.items, ...rest.items].map(({ id }) => id),
       [newest, second, oldest, ...undated.toReversed()],
     );
-    assert.equal(rest.next, null);
+    assert.deepEqual(
+      [first.counts?.total, rest.counts, rest.next],
+      [PAGE_SIZE + 13, undefined, null],
+    );
   });
 
   it("go on with those without a posted date on the page where the posted dates end", async () => {

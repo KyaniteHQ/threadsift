@@ -4,6 +4,7 @@ import { posix } from "node:path";
 import { afterEach, beforeEach, describe, it } from "vitest";
 
 import { assertRestoredAlike, exportChanging, readyEntries } from "./export-change-run.ts";
+import { savedNote } from "./export-restore-fixtures.ts";
 import { imagesOf, notesOf, storeImages } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste, pasteInOrder } from "./library-fixtures.ts";
@@ -24,6 +25,7 @@ const ROWS = [
   "select item_id, title, summary from digests order by item_id",
   "select id, item_id, exact from highlights order by id",
   "select item_id, file_key, size from media order by item_id, position",
+  "select item_id, body from notes order by item_id",
 ];
 
 describe("changes made while an Export runs are in its zip, however many there are", () => {
@@ -69,6 +71,7 @@ describe("changes made while an Export runs are in its zip, however many there a
         HIGHLIGHTS,
         marked,
       );
+      await savedNote(instance, marked, "A Note saved while the Export ran.");
       instance.database.exec("update digests set title = 'After ' || item_id");
       instance.database.exec(
         "update items set post_text = ? where id in (select id from items order by id desc limit ?)",

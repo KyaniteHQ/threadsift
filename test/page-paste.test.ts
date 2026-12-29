@@ -86,5 +86,15 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
     assert.ok(card.kind === "item");
     assert.deepEqual([card.itemId, card.change], [ITEM, "added"]);
     assert.equal(route.now().address, "/");
+
+    route.navigate("/topics");
+    await settledPage();
+    cardDrawn.mockClear();
+    lastDrawn(tabDrawn).route.navigate("/");
+    await settledPage();
+    assert.deepEqual(
+      cardDrawn.mock.calls.map(([again]) => again),
+      [null],
+    );
   });
 });

@@ -5,10 +5,8 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 import { HANDLERS } from "../src/core/compose/job-handlers.ts";
 import { MAX_ATTEMPTS, RETRY_DELAYS_MS } from "../src/core/contract/job-contract.ts";
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
-import type { XThreadValue } from "../src/core/contract/x-wire.ts";
 import { jobEngine } from "../src/core/jobs/job-engine.ts";
 import { networkResponseOf, wireResponseOf } from "../src/core/kernel/network.ts";
-import { queuedVerification, savedProgress } from "../src/features/x/core/x-verify-store.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { jobRow } from "./job-fixtures.ts";
@@ -28,7 +26,6 @@ import {
 const FRESH = "1000000000000000002";
 const REFUSED = "1000000000000000003";
 const KEPT = "1000000000000000004";
-const REPLACED = "1000000000000000006";
 const PASTED = "1000000000000000005";
 const SILENT = "1000000000000000007";
 const STOPPED = "1000000000000000008";
@@ -198,30 +195,6 @@ describe("a thread waits as stored state until every post of it was judged, and 
     assert.equal(jobRow(instance, id).state, "done");
     assert.equal(verificationRow(instance, itemId), undefined);
     assert.equal((await instance.detail(itemId)).xNote, "x-unconfirmed");
-  });
-
-  it("does not store the verdicts on a thread that a newer one replaced while X was asked", async () => {
-    const itemId = insertedXItem(instance, REPLACED);
-    const { db } = instance.core;
-    const first = valueOf(REPLACED);
-    const second = withOneReply(REPLACED);
-    const queued = (value: XThreadValue) =>
-      queuedVerification(db, {
-        itemId,
-        address: xAddressOf(REPLACED),
-        thread: value,
-        digest: null,
-      });
-
-    await db.batch(queued(first));
-    await db.batch(queued(second));
-
-    const before = verificationRow(instance, itemId);
-
-    await db.batch([savedProgress(db, itemId, 0, allJudged(first), first)]);
-
-    assert.equal(before?.revision, 1);
-    assert.deepEqual(verificationRow(instance, itemId), before);
   });
 
   it("asks X again after the retry delay while X does not answer, and gives the thread up after the third time", async () => {

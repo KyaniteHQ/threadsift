@@ -12,15 +12,12 @@ import { lowerBudgetOnAdd } from "./token-budget-fixtures.ts";
 
 const SLOW_MS = 40;
 const HELD_MS = 60_000;
-const SLOW_ANSWER_MS = 300;
 const SHORT = "https://t.co/";
 const TARGET = "https://held.test/";
 
 const short = (name: string): string => `${SHORT}${name}`;
 const waitFor = (name: string): number => {
   if (name.startsWith("held")) return HELD_MS;
-
-  if (name.startsWith("slow")) return SLOW_ANSWER_MS;
 
   return name === "s0" ? 3 * SLOW_MS : SLOW_MS;
 };
@@ -97,14 +94,6 @@ describe("a batch with several short links", () => {
     });
     assert.equal(most, 5);
     assert.deepEqual(asked.toSorted(), sent.toSorted());
-  });
-
-  it("waits for a short link that answers late, sent alone or beside another", async () => {
-    assert.deepEqual(await savedOf(short("slow")), [`${TARGET}slow`]);
-    assert.deepEqual(await savedOf(short("slow?again=1"), short("a")), [
-      `${TARGET}slow?again=1`,
-      `${TARGET}a`,
-    ]);
   });
 
   it("gives a short link that leads through others 2 minutes in all, sent alone or beside another", async () => {

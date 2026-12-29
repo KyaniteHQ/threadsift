@@ -110,7 +110,7 @@ export async function warningsDuring<Value>(
   }
 }
 
-export const hopLines = (warnings: ReadonlyArray<string>) =>
+const hopLines = (warnings: ReadonlyArray<string>) =>
   warnings.filter((line) => line.includes('"digest-hop"'));
 
 export function seedGithubCooldown(instance: Instance): void {

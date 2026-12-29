@@ -24,6 +24,8 @@ const NOTICEABLE_MS = 30;
 
 const LINEAR_GROWTH_MAX = 3;
 
+const MEASUREMENTS = 5;
+
 const PARSES_MARKDOWN = /from "remark-parse"/u;
 
 type Reader = (text: string) => Promise<void> | void;
@@ -67,14 +69,14 @@ function spentMs(read: Reader, text: string): number {
   return process.threadCpuUsage(start).user / 1000;
 }
 
+function leastMs(read: Reader, text: string): number {
+  return Math.min(...Array.from({ length: MEASUREMENTS }, () => spentMs(read, text)));
+}
+
 function growth(read: Reader, text: (size: number) => string): number {
-  for (const size of SIZES) {
-    const whole = spentMs(read, text(size));
+  const size = SIZES.find((each) => spentMs(read, text(each)) >= NOTICEABLE_MS);
 
-    if (whole >= NOTICEABLE_MS) return whole / spentMs(read, text(size / 2));
-  }
-
-  return 1;
+  return size === undefined ? 1 : leastMs(read, text(size)) / leastMs(read, text(size / 2));
 }
 
 function typeOf(parameter: ESTree.ParamPattern | undefined) {
@@ -189,9 +191,6 @@ async function readersOf(
   });
 }
 
-const isSlow = (read: Reader, text: (size: number) => string) =>
-  growth(read, text) >= LINEAR_GROWTH_MAX && growth(read, text) >= LINEAR_GROWTH_MAX;
-
 it("reads a text of twice the length in about twice the time, whatever it repeats", async () => {
   const readers = await readersIn(
     "src/core/contract/**/*.ts",
@@ -200,7 +199,9 @@ it("reads a text of twice the length in about twice the time, whatever it repeat
   const texts = REPEATED.flatMap((repeated) => shapesOf(repeated));
 
   const slow = readers.flatMap(([name, read]) =>
-    texts.flatMap((text) => (isSlow(read, text) ? [`${name} on ${text(20)}`] : [])),
+    texts.flatMap((text) =>
+      growth(read, text) >= LINEAR_GROWTH_MAX ? [`${name} on ${text(20)}`] : [],
+    ),
   );
 
   assert.notEqual(readers.length, 0);
@@ -277,13 +278,11 @@ it("searches a repetitive text with each regex in linear time", () => {
   assert.deepEqual(slow, []);
 });
 
-const SMALL = 10_000;
+const SMALL = { length: 10_000, noticeableMs: 1000 };
 
-const LARGE = 100_000;
+const LARGE = { length: 100_000, noticeableMs: 3000 };
 
-const SMALL_LIMIT_MS = 1000;
-
-const LARGE_LIMIT_MS = 3000;
+const PARTS = 10;
 
 const PIECES = [
   "w w\n",
@@ -332,12 +331,6 @@ const SHAPES: ReadonlyMap<string, TextOf> = new Map([
   ),
 ]);
 
-interface Cost {
-  readonly reader: Named;
-  readonly length: number;
-  readonly cost: number;
-}
-
 async function costOf([name, read]: Named, text: string): Promise<number> {
   const before = process.threadCpuUsage();
 
@@ -354,20 +347,48 @@ async function costOf([name, read]: Named, text: string): Promise<number> {
   return (user + system) / 1000;
 }
 
+async function outgrowsText(
+  { reader, cost }: Readonly<Cost>,
+  textOf: TextOf,
+  length: number,
+): Promise<boolean> {
+  return cost >= LINEAR_GROWTH_MAX * PARTS * (await costOf(reader, textOf(length / PARTS)));
+}
+
+interface Cost {
+  readonly reader: Named;
+  readonly cost: number;
+}
+
 async function costsOf(readers: ReadonlyArray<Named>, text: string): Promise<ReadonlyArray<Cost>> {
   const costs: Array<Cost> = [];
 
-  for (const reader of readers) {
-    costs.push({ reader, length: text.length, cost: await costOf(reader, text) });
-  }
+  for (const reader of readers) costs.push({ reader, cost: await costOf(reader, text) });
 
   return costs;
 }
 
-const over = (limit: number, costs: ReadonlyArray<Cost>): ReadonlyArray<string> =>
-  costs.flatMap(({ reader: [name], length, cost }) =>
-    cost < limit ? [] : [`${name}: ${String(length)} characters took ${cost.toFixed(0)} ms`],
-  );
+async function slowOf(
+  costs: ReadonlyArray<Cost>,
+  textOf: TextOf,
+  { length, noticeableMs }: Readonly<typeof SMALL>,
+): Promise<ReadonlyArray<string>> {
+  const slow: Array<string> = [];
+
+  for (const measured of costs) {
+    const { reader, cost } = measured;
+
+    if (cost < noticeableMs || !(await outgrowsText(measured, textOf, length))) continue;
+
+    const again = { reader, cost: await costOf(reader, textOf(length)) };
+
+    if (await outgrowsText(again, textOf, length)) {
+      slow.push(`${reader[0]}: ${String(length)} characters took ${cost.toFixed(0)} ms`);
+    }
+  }
+
+  return slow;
+}
 
 const SERVER_READERS = await readersIn(["src/{core,http}/**/*.ts", "src/features/**/*.ts"]);
 
@@ -387,17 +408,17 @@ it.each(Array.from(SHAPES))(
   async (_shape, textOf) => {
     vi.spyOn(console, "error").mockReturnValue();
 
-    const small = await costsOf(SERVER_READERS, textOf(SMALL));
+    const small = await costsOf(SERVER_READERS, textOf(SMALL.length));
 
-    assert.deepEqual(over(SMALL_LIMIT_MS, small), []);
+    assert.deepEqual(await slowOf(small, textOf, SMALL), []);
 
     const slowest = small.toSorted((one, other) => other.cost - one.cost).slice(0, 1);
     const large = await costsOf(
       slowest.map(({ reader }) => reader),
-      textOf(LARGE),
+      textOf(LARGE.length),
     );
 
     assert.equal(large.length, 1);
-    assert.deepEqual(over(LARGE_LIMIT_MS, large), []);
+    assert.deepEqual(await slowOf(large, textOf, LARGE), []);
   },
 );

@@ -4,7 +4,6 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { EXPORT_SLICE_ITEMS } from "../src/core/contract/export-contract.ts";
 import { seedVolume } from "./accept-fixtures.ts";
-import { assertKeptWhileExporting } from "./export-change-fixtures.ts";
 import {
   EXPORT_LIBRARY,
   downloadedZip,
@@ -90,21 +89,6 @@ describe("an Export of a library too big for one slice is one complete zip", () 
       linesOf(entryOf(entries, `${root}records/items.1.jsonl`)).length,
       library.ids.length,
     );
-  });
-});
-
-describe("a change made while an Export runs is in its zip, and a Restore brings it back", () => {
-  let instance: Instance;
-
-  beforeAll(async () => {
-    instance = await Instance.start();
-    await instance.setUp();
-  });
-
-  afterAll(() => instance.close());
-
-  it("brings back a Highlight and a Note added after a slice read their tables", async () => {
-    await assertKeptWhileExporting(instance);
   });
 });
 

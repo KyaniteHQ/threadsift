@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
+import { z } from "zod";
 
 import { BACKUP_TABLES, backupTable } from "../src/features/backup/core/backup-tables.ts";
 import { exportChanging, readyEntries } from "./export-change-run.ts";
@@ -11,6 +12,8 @@ import { Instance } from "./instance.ts";
 import { columnsOf, plantedRow } from "./planted-row.ts";
 import { container } from "./reading-fixtures.ts";
 import { settledRestore, uploadedRestore } from "./restore-fixtures.ts";
+
+const RefusalSchema = z.object({ code: z.string() });
 
 const NOT_A_ZIP = new TextEncoder().encode("this is not a zip");
 
@@ -34,20 +37,23 @@ describe("a Restore that starts on an Instance without Items", () => {
     database.prepare(`delete from ${table} where rowid = ?`).run(id);
   };
 
-  const staysBeside = async (table: string) => {
+  const foundOrEmptied = async (table: string) => {
     const restore = await uploadedRestore(instance, NOT_A_ZIP);
     const path = `/api/restore/${String(restore)}`;
     const id = plantedRow(instance, table);
-    const { status } = await instance.send("POST", `${path}/start`);
-    const stays = holds(table, id);
+    const answer = await instance.send("POST", `${path}/start`);
+    const started = answer.status === 202;
+    const found = started
+      ? !holds(table, id)
+      : RefusalSchema.parse(JSON.parse(answer.body)).code === "library-not-empty";
 
-    if (status === 202) await settledRestore(instance, ["failed"]);
+    if (started) await settledRestore(instance, ["failed"]);
 
     await instance.send("DELETE", path);
     await settledRestore(instance, ["cancelled"]);
     removed(table, id);
 
-    return status === 202 && stays;
+    return found;
   };
 
   it("finds each table that can hold a row empty, or empties it", async () => {
@@ -57,14 +63,14 @@ describe("a Restore that starts on an Instance without Items", () => {
         ? []
         : [table],
     );
-    const left: Array<string> = [];
+    const missed: Array<string> = [];
 
     for (const table of free) {
-      if (await staysBeside(table)) left.push(table);
+      if (!(await foundOrEmptied(table))) missed.push(table);
     }
 
     assert.ok(free.length > 0);
-    assert.deepEqual(left, []);
+    assert.deepEqual(missed, []);
   });
 });
 

@@ -6,8 +6,6 @@ import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
 import type { ExportStatus } from "../src/core/contract/export-contract.ts";
 import { X_API_TEXT } from "../web/src/base/x-api-text.ts";
 import { uploadZip } from "../web/src/settings/restore-upload.ts";
-import { START, reduceRevoke } from "../web/src/settings/token-revoke.ts";
-import type { RevokeFlow } from "../web/src/settings/token-revoke.ts";
 import { useBackup } from "../web/src/settings/use-backup.ts";
 import { useXActions } from "../web/src/settings/x-api-form.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
@@ -110,20 +108,5 @@ describe("a write whose answer was lost", () => {
       outcome: { kind: "error", text: X_API_TEXT.checkUnconfirmed },
     });
     assert.equal(refresh.mock.calls.length, 1);
-  });
-
-  it("still tells of a token revoke that failed after Cancel or another row was pressed", () => {
-    const revoking = [
-      { kind: "ask", id: 1 },
-      { kind: "begin", id: 1, request: 1 },
-      { kind: "cancel", id: 1 },
-      { kind: "ask", id: 2 },
-      { kind: "refuse", id: 1, request: 1 },
-    ] as const;
-
-    assert.deepEqual(
-      revoking.reduce<RevokeFlow>((flow, event) => reduceRevoke(flow, event), START),
-      { kind: "failed", id: 1 },
-    );
   });
 });

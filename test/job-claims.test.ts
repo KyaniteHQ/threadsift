@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
 import { HANDLERS } from "../src/core/compose/job-handlers.ts";
+import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { digestSupplied } from "../src/core/digest-state/supplied-digest.ts";
 import { closeMatchingJobs } from "../src/core/jobs/job-close.ts";
 import { claimsAbandoned, jobEngine } from "../src/core/jobs/job-engine.ts";
@@ -145,7 +146,7 @@ describe("a claim takes the next job that may run, and gives it to one runner", 
     );
 
     assert.equal(first?.attempts, 0);
-    assert.ok(expires >= asked + HANDLERS.fetch.deadlineMs);
+    assert.ok(expires >= asked + HANDLERS.fetch.deadlineMs + 2 * MINUTE_MS);
     assert.equal(await claimed(), undefined);
 
     const second = await atClock(

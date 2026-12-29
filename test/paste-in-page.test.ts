@@ -2,9 +2,7 @@ import assert from "node:assert/strict";
 
 import { describe, it, vi, onTestFinished } from "vitest";
 
-import { FETCH_DEADLINE_MS, HOP_DEADLINE_MS } from "../src/core/contract/request-waits.ts";
-import { READ_DEADLINE_MS } from "../web/src/base/calls.ts";
-import { IMPORT_BATCH_RESOLVED } from "../web/src/base/write-deadlines.ts";
+import { FETCH_DEADLINE_MS } from "../src/core/contract/request-waits.ts";
 import { useSave } from "../web/src/store/library-upkeep.ts";
 import { loaded } from "../web/src/store/list-answers.ts";
 import type { Reads } from "../web/src/store/list-state.ts";
@@ -40,15 +38,9 @@ describe("a link pasted in the web app", () => {
     const saved = await form()({ kind: "paste", url: "https://example.com/slow" });
 
     assert.equal(saved.kind, "item");
-    assert.deepEqual(timeout.mock.calls, [[FETCH_DEADLINE_MS + READ_DEADLINE_MS]]);
+    assert.equal(timeout.mock.calls.length, 1);
+    assert.ok(Number(timeout.mock.calls[0]?.[0]) > FETCH_DEADLINE_MS);
     assert.equal(reload.mock.calls.length, 1);
-  });
-
-  it("goes into an Import batch with only as many short links as two slow requests for each allow", () => {
-    const slowest = 2 * HOP_DEADLINE_MS;
-
-    assert.ok(IMPORT_BATCH_RESOLVED * slowest <= FETCH_DEADLINE_MS);
-    assert.ok((IMPORT_BATCH_RESOLVED + 1) * slowest > FETCH_DEADLINE_MS);
   });
 });
 

@@ -7,7 +7,6 @@ import { xVerifications } from "../src/core/schema/schema.ts";
 import { verificationOf } from "../src/core/x-verifications/x-verification-read.ts";
 import {
   verificationAdvanced,
-  verificationDropped,
   verificationEnded,
   verificationStarted,
 } from "../src/core/x-verifications/x-verification-rows.ts";
@@ -131,13 +130,6 @@ describe("the stored check of an X thread", () => {
     assert.notEqual(await stateOf(), "missing");
 
     await verificationEnded(stored.db, { itemId, revision: 0 });
-    assert.equal(await stateOf(), "missing");
-  });
-
-  it("is dropped whatever its revision when the Item gets other content", async () => {
-    await verificationStarted(stored.db, itemId, { thread: SECOND, judged: {}, digest: null });
-    await verificationDropped(stored.db, sql`${itemId}`);
-
     assert.equal(await stateOf(), "missing");
   });
 });

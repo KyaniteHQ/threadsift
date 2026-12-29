@@ -112,4 +112,8 @@ it("does not wait for room that no running read will free", async () => {
     (rows) => rows.every(({ state }) => state === "done"),
     10_000,
   );
+  assert.deepEqual(
+    reads().map(({ x_note, fetch_result }) => [x_note, fetch_result]),
+    [[null, "ok"]],
+  );
 });

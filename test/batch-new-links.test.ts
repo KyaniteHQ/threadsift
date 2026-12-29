@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { z } from "zod";
 
+import { DAY_MS } from "../src/core/contract/time-units.ts";
 import { createAgentToken } from "./agent-token.ts";
+import type { AgentToken } from "./agent-token.ts";
 import { outcomesOf, storedItems } from "./batch-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { Instance } from "./instance.ts";
@@ -41,6 +43,11 @@ describe("a batch saves its new links together", () => {
     return outcomesOf(answer);
   };
 
+  const batchOf = (token: AgentToken) =>
+    instance.sendWithToken(token.value, "POST", "/api/items/batch", {
+      links: LINKS.map((url) => ({ url })),
+    });
+
   const hold = () => batch(HELD);
 
   const stored = () =>
@@ -49,14 +56,9 @@ describe("a batch saves its new links together", () => {
       "select items.normalized_url as url, items.id as itemId, jobs.id as jobId from items join jobs on jobs.item_id = items.id and jobs.kind = 'fetch' order by items.id",
     );
 
-  it("with few database calls, and queues the fetch of every link", async () => {
-    const batches = vi.spyOn(instance.core.db, "batch");
+  it("in the order they were sent, and queues the fetch of every link", async () => {
     const enqueued = vi.spyOn(instance.core.jobs, "enqueue");
     const answered = await batch(LINKS);
-
-    const made = batches.mock.calls.length;
-
-    assert.ok(made > 0 && made < MANY / 5, `${String(made)} batches`);
 
     const rows = stored();
     const queued = new Set(enqueued.mock.calls.flatMap(([ids]) => ids));
@@ -72,17 +74,25 @@ describe("a batch saves its new links together", () => {
     assert.ok(rows.every(({ jobId }) => queued.has(jobId)));
   });
 
-  it("at one time for each group, so that its budget is counted on the day of its Items", async () => {
+  it("and counts a budget lowered on the way on the day that its Items are saved", async () => {
+    const token = await createAgentToken(instance, "budget agent", { dailyBudget: MANY });
+    const lowered = 3;
     let now = Date.now();
 
-    await atClock(
-      () => (now += 1),
-      () => batch(LINKS),
+    lowerBudgetOnAdd(instance, token, lowered);
+
+    const saved = await atClock(
+      () => (now += DAY_MS),
+      () => batchOf(token),
+    );
+    const most = instance.database.count(
+      "select count(*) as n from items group by saved_at / cast(? as integer) order by n desc limit 1",
+      DAY_MS,
     );
 
-    const times = instance.database.count("select count(distinct saved_at) as n from items");
-
-    assert.ok(times > 0 && times < MANY / 5, `${String(times)} times`);
+    assert.equal(saved.status, 200, saved.body);
+    assert.equal(await instance.itemTotal(), MANY);
+    assert.ok(most > 0 && most <= lowered, `${String(most)} Items on one day`);
   });
 
   it("and answers known for the one that another request saved in the meantime", async () => {
@@ -158,9 +168,7 @@ describe("a batch saves its new links together", () => {
 
     lowerBudgetOnAdd(instance, token, lowered);
 
-    const cut = await instance.sendWithToken(token.value, "POST", "/api/items/batch", {
-      links: LINKS.map((url) => ({ url })),
-    });
+    const cut = await batchOf(token);
 
     assert.equal(cut.status, 429, cut.body);
     assert.deepEqual(

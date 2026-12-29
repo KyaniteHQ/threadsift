@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { it } from "vitest";
 import type { TestContext } from "vitest";
 
+import { ItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider } from "./library-fixtures.ts";
 
@@ -48,6 +49,7 @@ it("answers a retried Digest with its Item when the address of the Item changes 
   const retried = await instance.send("POST", `/api/items/${String(id)}/digest`, {});
 
   assert.equal(retried.status, 200);
+  assert.equal(ItemResponseSchema.parse(JSON.parse(retried.body)).item.id, id);
   assert.equal(
     instance.database.rowCount("items", "id = ? and normalized_url like '%/renamed'", id),
     1,

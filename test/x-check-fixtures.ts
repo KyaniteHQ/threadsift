@@ -25,6 +25,8 @@ export const X_API_DEFAULT_LIMITS = {
   dayLimitMicros: X_API_DAY_LIMIT_MICROS,
 };
 
+export const removalOf = (id: string) => JSON.stringify({ id, action: "delete" });
+
 export async function xAnswering(
   t: TestContext,
   instance: Instance,
@@ -55,7 +57,7 @@ export async function xAnswering(
     }
 
     if (url.pathname === "/results") {
-      return new Response(removed.map((id) => JSON.stringify({ id, action: "delete" })).join("\n"));
+      return new Response(removed.map((id) => removalOf(id)).join("\n"));
     }
 
     return url.pathname === `/2/compliance/jobs/${JOB}`

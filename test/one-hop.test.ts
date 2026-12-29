@@ -2,13 +2,16 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
-import { Instance } from "./instance.ts";
+import { Instance, signedInInstance } from "./instance.ts";
+import type { Json } from "./instance.ts";
+import { saveProvider, until } from "./library-fixtures.ts";
 import {
   DIGEST,
   LINKED,
   hopThreadOf,
   toolsOf,
-  hopLines,
+  hopResults,
+  seedGithubCooldown,
   warningsDuring,
 } from "./one-hop-fixtures.ts";
 import { redditAddressOf } from "./reader-thread-fixtures.ts";
@@ -57,20 +60,33 @@ describe("a Reddit post that links to a page stores one candidate link for the D
       "https://example.com/private",
     );
   });
+});
 
-  it("publishes a caller-sent Digest without a model call and without a hop", async () => {
-    const { warnings, value: caller } = await warningsDuring(async () => {
-      const { item } = await tools.paste(
-        redditAddressOf("caller1"),
-        hopThreadOf("caller1", { url: LINKED, selftext: "Some text." }),
-        DIGEST,
-      );
+it("publishes a caller-sent Digest without a model call and without a hop", async (t) => {
+  const instance = await signedInInstance();
+  t.onTestFinished(() => instance.close());
+  const tools = toolsOf(instance);
+  const linking = (id: string, digest: Json = null) =>
+    tools.paste(redditAddressOf(id), hopThreadOf(id, { url: LINKED, selftext: "Text." }), digest);
 
-      return { id: item.id, settled: await instance.settledItem(item.id) };
-    });
+  seedGithubCooldown(instance);
+  await saveProvider(instance);
 
-    assert.equal(caller.settled.digestTitle, DIGEST.title);
-    assert.deepEqual(tools.aiTasks(caller.id), []);
-    assert.deepEqual(hopLines(warnings), []);
+  const { value: hops } = await warningsDuring(async (seen) => {
+    const { item } = await linking("caller1", DIGEST);
+    const settled = await instance.settledItem(item.id);
+
+    assert.equal(settled.digestTitle, DIGEST.title);
+    assert.deepEqual(tools.aiTasks(item.id), []);
+    assert.deepEqual(hopResults(seen), []);
+    await linking("alone1");
+
+    return until(
+      "the Digest of a post sent alone follows its link",
+      () => hopResults(seen),
+      (results) => results.length > 0,
+    );
   });
+
+  assert.equal(hops[0], "waiting");
 });

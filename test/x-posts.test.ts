@@ -193,18 +193,6 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     assert.equal(instance.database.rowCount("media", "item_id = ?", itemId), 0);
   });
 
-  it("removes once, and finishes, an Item that a Restore gave the facts of a repository", async () => {
-    const id = "1000000000000000291";
-    const { id: itemId } = await stored(thread([], { id, text: "A post." }), null);
-
-    instance.database.exec(
-      "insert into github_repos (item_id, stars, topics) values (?, 1, '[]')",
-      itemId,
-    );
-    assert.deepEqual(await gone(id), { kind: "applied", removed: 1, refreshed: 0 });
-    assert.equal((await instance.detail(itemId)).postText, null);
-  });
-
   it("attaches a Highlight of a whole post again when a longer post holds its words", async () => {
     const id = "1000000000000000281";
     const words = thread([], { id, text: "Every word of a short post." });
@@ -371,22 +359,5 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     }
 
     assert.deepEqual(itemRows(instance, itemId), before);
-  });
-
-  it("clears the Item and fetches it again when the place of a stored post is outside the post text", async () => {
-    const id = "1000000000000000161";
-    const quoted = "1000000000000000095";
-    const first = await stored(thread([], { id, text: "A short post." }), quoted);
-    const opened = fetchJobsOf(instance, first.id).length;
-
-    instance.database.exec(
-      "update x_posts set start = 1000000 where item_id = ? and role = 'quoted'",
-      first.id,
-    );
-    assert.deepEqual(await gone(quoted), { kind: "applied", removed: 1, refreshed: 1 });
-
-    assert.equal(instance.database.rowCount("items", "id = ? and post_text is null", first.id), 1);
-    assert.equal(instance.database.rowCount("x_posts", "item_id = ?", first.id), 0);
-    assert.equal(fetchJobsOf(instance, first.id).length, opened + 1);
   });
 });

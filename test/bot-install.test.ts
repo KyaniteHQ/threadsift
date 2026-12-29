@@ -45,11 +45,9 @@ describe("Settings shows what the bot last reported about its install", () => {
 
   afterAll(() => instance.close());
 
-  it("starts as unreported", async () => {
+  it("starts as unreported, and then tells the six reports apart", async () => {
     assert.deepEqual((await updateView(instance)).bot, { state: "unreported" });
-  });
 
-  it("tells the six reports apart", async () => {
     const reports: ReadonlyArray<readonly [BotState["state"], BotInstallReport]> = [
       ["current", { version: expected, skill: expected, refused: null }],
       ["skill-waits", { version: expected, skill: older, refused: null }],

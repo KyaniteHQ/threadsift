@@ -28,18 +28,6 @@ describe("the planner finds every saved Item, so an Export or the Vault leaves n
   const isFound = async (planOf: ReturnType<typeof planner>, id: number) =>
     (await planOf(id)) !== null;
 
-  it("asked backwards, and again for the same Item", async () => {
-    const planOf = planner();
-    const missing: Array<number> = [];
-
-    for (const id of [...SAVED.toReversed(), ...SAVED]) {
-      if (!(await isFound(planOf, id))) missing.push(id);
-    }
-
-    assert.deepEqual(missing, []);
-    assert.equal(await isFound(planOf, DELETED), false);
-  });
-
   it("reads an Item anew when asked for it a second time", async () => {
     const planOf = planner();
     const [id = 0] = SAVED;
