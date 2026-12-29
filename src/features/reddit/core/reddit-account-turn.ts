@@ -9,7 +9,7 @@ import type { TurnRun } from "./reddit-account-queue.ts";
 import { accountRow } from "./reddit-account-states.ts";
 import { openedSession } from "./reddit-account.ts";
 
-export type AccountTurn =
+type AccountTurn =
   | { readonly kind: "unused" }
   | { readonly kind: "waiting"; readonly until: number }
   | { readonly kind: "held"; readonly held: HeldAccount };

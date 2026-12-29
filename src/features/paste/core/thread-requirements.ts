@@ -13,7 +13,7 @@ export type ThreadPolicy = ContentPolicy | "fill";
 
 export type Refusal = NeedsDelete | NotWaiting | Invalid<"content">;
 
-export interface Requirement {
+interface Requirement {
   readonly holds: Readonly<SQLWrapper>;
   readonly refusal: Refusal;
 }

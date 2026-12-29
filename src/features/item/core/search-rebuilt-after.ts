@@ -161,7 +161,7 @@ async function readItems(ports: Readonly<SearchPorts>, ids: ReadonlyArray<number
   return { rebuilt, holds: rows.map((row) => snapshotHolds(row)) };
 }
 
-export interface SearchRebuilt {
+interface SearchRebuilt {
   readonly last: number;
   readonly writes: JobWrites;
   readonly holds: ReadonlyArray<SQL>;
