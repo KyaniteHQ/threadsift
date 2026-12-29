@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { Browser, Route } from "@playwright/test";
 
 import type { ProposalPage } from "../../src/core/contract/proposal-contract.ts";
+import { batchesOf } from "../../src/core/kernel/batches.ts";
 import { bestEffort, withCleanup } from "../../src/core/kernel/failure-log.ts";
 import { byDeadline } from "../sample-instance/rig.ts";
 import { browserCookie } from "../sample-instance/signed-in-page.ts";
@@ -187,11 +188,6 @@ export class Turns {
   }
 }
 
-const inParts = <Item>(all: ReadonlyArray<Item>): Array<ReadonlyArray<Item>> =>
-  Array.from({ length: Math.ceil(all.length / MOST_AT_A_STOP) }, (_part, index) =>
-    all.slice(index * MOST_AT_A_STOP, (index + 1) * MOST_AT_A_STOP),
-  );
-
 export async function walkScreens(
   browser: Browser,
   { atOnce, looks, playedElsewhere, screens, widths }: WalkPlan,
@@ -221,7 +217,7 @@ export async function walkScreens(
         hasPlayed ||= fresh.length > 0;
 
         return Promise.all(
-          inParts(fresh).map((controls) =>
+          batchesOf(fresh, MOST_AT_A_STOP).map((controls) =>
             at(screen, (visit) => play(visit, { controls, known }), true),
           ),
         );
