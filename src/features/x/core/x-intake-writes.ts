@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import {
   answeredAndCompletedAiTask,
@@ -28,11 +28,11 @@ export function intakeLive(task: IntakeTask) {
   return sql`${acceptsAnswer(task)} and ${jobIsOpen(task.jobId)} and exists (select 1 from ${items} where ${items.id} = ${task.itemId} and ${items.generation} = ${task.inputRevision})`;
 }
 
-export async function intakeItem(db: Database, task: IntakeTask) {
+export async function liveIntakeItem(db: Database, task: IntakeTask) {
   const [item] = await db
     .select({ normalizedUrl: items.normalizedUrl, originalUrl: items.originalUrl })
     .from(items)
-    .where(eq(items.id, task.itemId));
+    .where(and(eq(items.id, task.itemId), intakeLive(task)));
 
   return item ?? null;
 }
