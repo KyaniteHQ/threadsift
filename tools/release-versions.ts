@@ -4,6 +4,7 @@ import { z } from "zod";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const TAG_PREFIX = "v";
+export const MAIN_REF = "refs/heads/main";
 export const FIRST_STABLE = "1.0.0";
 
 export const MAX_DIGITS = 9;
