@@ -156,12 +156,6 @@ export function migrationRead(db: Database) {
   return db.select({ name: sql<string | null>`max(name)` }).from(sql`d1_migrations`);
 }
 
-async function appliedMigration(db: Database): Promise<string | null> {
-  const [migration] = await migrationRead(db);
-
-  return migration?.name ?? null;
-}
-
 export interface Manifested {
   readonly createdAt: number;
   readonly tally: ExportTally;
@@ -171,10 +165,13 @@ export async function manifestFile(
   db: Database,
   { createdAt, tally }: Manifested,
 ): Promise<ZipFile> {
-  const counters = await db
-    .select({ name: sql<string>`name`, seq: sql<number>`seq` })
-    .from(sql`sqlite_sequence`)
-    .orderBy(sql`name`);
+  const [counters, [migration]] = await db.batch([
+    db
+      .select({ name: sql<string>`name`, seq: sql<number>`seq` })
+      .from(sql`sqlite_sequence`)
+      .orderBy(sql`name`),
+    migrationRead(db),
+  ]);
 
   const sequences = counters.filter(({ name }) => Object.hasOwn(BACKUP_TABLES, name));
   const tables = Object.keys(BACKUP_TABLES).map((table) => {
@@ -192,7 +189,7 @@ export async function manifestFile(
 
   const manifest: Manifest = {
     format: EXPORT_FORMAT,
-    migration: await appliedMigration(db),
+    migration: migration?.name ?? null,
     tables: Object.fromEntries(tables),
     sequences: Object.fromEntries(sequences.map(({ name, seq }) => [name, seq] as const)),
     openItems: tally.openItems,
