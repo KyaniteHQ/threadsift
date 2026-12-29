@@ -145,7 +145,11 @@ export class Instance {
     });
 
     const node = await startNode(
-      { db: wrapDatabase(database.db), jobsDb: wrapDatabase(database.jobsDb) },
+      {
+        db: wrapDatabase(database.db),
+        jobsDb: wrapDatabase(database.jobsDb),
+        newestMigration: database.newestMigration,
+      },
       environment,
     );
     cleanup.defer(() => node.stop());

@@ -17,6 +17,7 @@ export type JobPorts = Pick<
   Ports,
   | "db"
   | "files"
+  | "sizedBody"
   | "network"
   | "vaultFolder"
   | "pages"

@@ -8,7 +8,10 @@ import type { Settings } from "./settings.ts";
 
 export interface TargetAdapters extends Omit<Ports, "config" | "secrets" | "crypto" | "ai"> {
   readonly ai: Omit<AiRuntime, "zeroOpenRouterPrice">;
-  readonly limits: Pick<InstanceConfig, "configHome" | "restoreEntryLimit" | "restoreRowLimit">;
+  readonly limits: Pick<
+    InstanceConfig,
+    "configHome" | "newestMigration" | "restoreEntryLimit" | "restoreRowLimit"
+  >;
 }
 
 export async function portsOf(

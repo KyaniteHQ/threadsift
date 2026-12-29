@@ -96,7 +96,7 @@ function scaled(value: number, unit: number): string {
   return `${unit === 0 ? String(value) : rounded(value).toFixed(1)} ${UNITS[unit] ?? "B"}`;
 }
 
-function byteLabel(bytes: number): string {
+export function byteLabel(bytes: number): string {
   return scaled(bytes, 0);
 }
 

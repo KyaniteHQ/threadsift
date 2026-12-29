@@ -7,6 +7,8 @@ import { WholeCount } from "./whole-count.ts";
 
 export const EXPORT_STATES = ["running", "ready", "failed", "removing", "expired"] as const;
 
+export const ENDED_EXPORT_STATES = ["failed", "removing", "expired"] as const;
+
 export const EXPORT_DOWNLOAD_PATH = "/api/export/{id}/download";
 
 export const EXPORT_SLICE_DEADLINE_MS = 600_000;
@@ -40,6 +42,8 @@ export const EXPORT_FAILURES = [
   "x-post-removed",
   "record-refused",
   "library-busy",
+  "copy-refused",
+  "copy-not-restorable",
 ] as const;
 
 export type ExportFailure = (typeof EXPORT_FAILURES)[number];

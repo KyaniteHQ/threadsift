@@ -91,6 +91,7 @@ export function instanceDatabase(template?: Readonly<Uint8Array>) {
   return {
     db: database.db,
     jobsDb: database.jobsDb,
+    newestMigration: database.newestMigration,
     file,
     dataDir: join(folder, "data"),
     [Symbol.dispose]: () => {

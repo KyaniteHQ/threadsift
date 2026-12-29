@@ -23,6 +23,7 @@ const EXCEPTION_TEXT = {
   restoreFailed: "Restore failed",
   restoreStopped: "Restore stopped",
   exportFailed: "Export failed",
+  dailyCopyFailed: "Daily copy failed",
 } as const;
 
 export type Exception = (typeof EXCEPTION_TEXT)[keyof typeof EXCEPTION_TEXT];
@@ -79,6 +80,7 @@ export function obsidianException(
 export function backupException(
   restore: RestoreStatus | null,
   exported: ExportStatus | null,
+  copyFailed: boolean,
 ): Exception | null {
   const state = restore?.state;
 
@@ -86,5 +88,7 @@ export function backupException(
 
   if (state === "paused") return EXCEPTION_TEXT.restoreStopped;
 
-  return exported?.state === "failed" ? EXCEPTION_TEXT.exportFailed : null;
+  if (exported?.state === "failed") return EXCEPTION_TEXT.exportFailed;
+
+  return copyFailed ? EXCEPTION_TEXT.dailyCopyFailed : null;
 }

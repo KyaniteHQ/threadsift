@@ -1,13 +1,10 @@
-import { eq } from "drizzle-orm";
-
 import { removeReplacedExport } from "../../../core/export-runs/export-removal.ts";
-import { openedExport } from "../../../core/export-runs/export-state.ts";
+import { NEWEST_EXPORT, openedExport } from "../../../core/export-runs/export-state.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import { refusedBy } from "../../../core/kernel/guards.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
-import { exportRuns } from "../../../core/schema/schema.ts";
 import { openingExportJob } from "./export-job.ts";
 
 const ONE_LIVE_EXPORT = /UNIQUE constraint failed: (?:index 'exports_one_live'|exports\.)/u;
@@ -26,7 +23,7 @@ async function started(ports: JobPorts, now: number): Promise<Started> {
   try {
     const written = await heldBatch(db, [
       ...openedExport(db, now),
-      openingExportJob(db, eq(exportRuns.state, "running")),
+      openingExportJob(db, NEWEST_EXPORT),
     ] as const);
     const [replaced, [run], [opened]] = written ?? [[], [], []];
 

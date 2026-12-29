@@ -1,4 +1,8 @@
-import { LOOPBACK_HOSTNAMES, isRefusedHost } from "../../core/contract/addresses.ts";
+import {
+  LOOPBACK_HOSTNAMES,
+  isHttpsOrLoopback,
+  isRefusedHost,
+} from "../../core/contract/addresses.ts";
 import { BOT_RELEASE_ORIGIN } from "../../core/contract/bot-install-contract.ts";
 import { X_API_ORIGIN } from "../../core/contract/x-api-contract.ts";
 
@@ -22,12 +26,8 @@ function originOnlyUrl(configured: string): URL | null {
 
 function originOf(configured: string, variable: OriginVariable): string {
   const url = originOnlyUrl(configured);
-  const allowed =
-    url !== null &&
-    (url.protocol === "https:" ||
-      (url.protocol === "http:" && LOOPBACK_HOSTNAMES.has(url.hostname)));
 
-  if (!allowed) throw invalidOrigin(variable);
+  if (url === null || !isHttpsOrLoopback(url)) throw invalidOrigin(variable);
 
   return url.origin;
 }

@@ -56,6 +56,8 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 
 - A run goes from `running` to `ready` or `failed`. A `ready` one becomes `failed` when a new Export replaces it or an X post is removed. The last states are `removing` and `expired`. `removeExport` saves `removing` before it deletes the files, so nobody downloads an Export that is going.
 - `openedExport` and the job of the run go into one batch. A unique index refuses a second live Export.
+- A Daily copy in `ready` still has its upload ahead, so `endedExport` ends it too, and leaves alone a `ready` Export that the owner started.
+- `copyStored` goes into one batch with its guard: the run is `ready`, its copy `open`, and the newest migration is that of the build.
 - `retiredExports` runs in the batch that removes the content of X, so no Export that holds it stays downloadable.
 
 ## access

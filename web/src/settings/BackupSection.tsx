@@ -1,10 +1,13 @@
 import { useState } from "react";
 
+import type { DailyCopy } from "../../../src/core/contract/daily-copy-contract.ts";
 import type { ExportStatus } from "../../../src/core/contract/export-contract.ts";
 import type { Loaded } from "../base/loaded.ts";
 import { backupException } from "../base/setting-exceptions.ts";
 import { Alert } from "../kit/Alert.tsx";
 import { BACKUP_PART, SettingHeading } from "../kit/SettingParts.tsx";
+import { dailyCopyProblems } from "./daily-copy-text.ts";
+import { DailyCopyBlock } from "./DailyCopyBlock.tsx";
 import { EXPORT_TEXT } from "./export-text.ts";
 import { ExportForm } from "./ExportForm.tsx";
 import { SettingException } from "./LoadedSection.tsx";
@@ -14,14 +17,20 @@ import { SettingsSection } from "./SettingsSection.tsx";
 
 export function BackupSection({
   initial,
-}: Readonly<{ initial: Loaded<ExportStatus> | undefined }>) {
+  dailyCopy,
+}: Readonly<{
+  initial: Loaded<ExportStatus> | undefined;
+  dailyCopy: Loaded<DailyCopy> | undefined;
+}>) {
   const restore = useRestoreFlow();
   const [saved, setSaved] = useState<ExportStatus | null>(null);
   const view = saved ?? (initial?.kind === "ready" ? initial.view : null);
+  const copy = dailyCopy?.kind === "ready" ? dailyCopy.view : null;
+  const copyFailed = copy !== null && dailyCopyProblems(copy).length > 0;
 
   return (
-    <SettingsSection id="backup" pending={initial === undefined}>
-      <SettingException exception={backupException(restore.view, view)} />
+    <SettingsSection id="backup" pending={initial === undefined || dailyCopy === undefined}>
+      <SettingException exception={backupException(restore.view, view, copyFailed)} />
       <div className="grid grid-cols-2 items-start gap-x-s6 gap-y-s5 medium:grid-cols-1">
         <div className={BACKUP_PART}>
           <SettingHeading name={EXPORT_TEXT.partTitle} help={EXPORT_TEXT.help} />
@@ -32,6 +41,7 @@ export function BackupSection({
           )}
         </div>
         <RestoreBlock restore={restore} />
+        <DailyCopyBlock view={copy} />
       </div>
     </SettingsSection>
   );

@@ -134,6 +134,12 @@ function layoutOf(table: string): TableLayout {
   return { columns, optional };
 }
 
+export function buildLayout(newestMigration: string): string {
+  const tables = Object.keys(BACKUP_TABLES).map((table) => [table, layoutOf(table)] as const);
+
+  return JSON.stringify([newestMigration, EXPORT_FORMAT, tables]);
+}
+
 function sameNames(held: ReadonlyArray<string>, built: ReadonlyArray<string>): boolean {
   const names = new Set(held);
 
@@ -152,8 +158,10 @@ export function tableOfOtherBuild({ tables }: Readonly<Pick<Manifest, "tables">>
   return other?.[0] ?? null;
 }
 
+export const NEWEST_APPLIED = sql<string | null>`(select max(name) from d1_migrations)`;
+
 export function migrationRead(db: Database) {
-  return db.select({ name: sql<string | null>`max(name)` }).from(sql`d1_migrations`);
+  return db.select({ name: NEWEST_APPLIED }).from(sql`(select 1)`);
 }
 
 export interface Manifested {

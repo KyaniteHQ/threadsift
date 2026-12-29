@@ -170,6 +170,10 @@ export function withoutTrailingDot(hostname: string): string {
 
 export const LOOPBACK_HOSTNAMES: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
+export function isHttpsOrLoopback({ protocol, hostname }: Readonly<URL>): boolean {
+  return protocol === "https:" || (protocol === "http:" && LOOPBACK_HOSTNAMES.has(hostname));
+}
+
 function isLocalhostName(hostname: string): boolean {
   const name = withoutTrailingDot(hostname.toLowerCase());
 

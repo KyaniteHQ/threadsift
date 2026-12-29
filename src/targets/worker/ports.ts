@@ -14,6 +14,7 @@ import { bindingRunner } from "./ai-binding.ts";
 import type { AiBinding } from "./ai-binding.ts";
 import { r2FileStore } from "./file-store.ts";
 import type { FilesBucket } from "./file-store.ts";
+import { NEWEST_MIGRATION } from "./migrate.ts";
 import type { MigratedDatabase } from "./migrate.ts";
 import { workerNetwork } from "./network.ts";
 import { workerPageReader } from "./page-reader.ts";
@@ -57,6 +58,7 @@ export function workerAdapters(env: Env): TargetAdapters {
   return {
     limits: {
       configHome: "secret",
+      newestMigration: NEWEST_MIGRATION,
       restoreRowLimit: RESTORE_ROW_BYTES.cloudflare,
       restoreEntryLimit: RESTORE_DIRECTORY_ENTRIES.cloudflare,
     },

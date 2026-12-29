@@ -10,6 +10,7 @@ import { z } from "zod";
 
 import type { Database } from "../../core/kernel/database.ts";
 import { reportFailure } from "../../core/kernel/failure-log.ts";
+import { newestMigrationOf } from "../shared/newest-migration.ts";
 
 const SqlParamsSchema = z.array(
   z.union([z.null(), z.number(), z.bigint(), z.string(), z.instanceof(Uint8Array)]),
@@ -18,6 +19,7 @@ const SqlParamsSchema = z.array(
 export interface OpenDatabase {
   readonly db: Database;
   readonly jobsDb: Database;
+  readonly newestMigration: string;
   close(): void;
 }
 
@@ -46,7 +48,7 @@ function inTransaction<T>(sqlite: DatabaseSync, work: () => T): T {
   }
 }
 
-function applyMigrations(sqlite: DatabaseSync, migrationsDir: string): void {
+function applyMigrations(sqlite: DatabaseSync, migrationsDir: string): string {
   sqlite.exec(`CREATE TABLE IF NOT EXISTS d1_migrations(
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     name       TEXT UNIQUE,
@@ -60,16 +62,16 @@ function applyMigrations(sqlite: DatabaseSync, migrationsDir: string): void {
       .map((row) => row["name"]),
   );
 
-  const pending = readdirSync(migrationsDir)
-    .filter((name) => name.endsWith(".sql") && !applied.has(name))
-    .toSorted();
+  const all = readdirSync(migrationsDir).filter((name) => name.endsWith(".sql"));
 
-  for (const name of pending) {
+  for (const name of all.filter((migration) => !applied.has(migration)).toSorted()) {
     inTransaction(sqlite, () => {
       sqlite.exec(readFileSync(join(migrationsDir, name), "utf8"));
       sqlite.prepare("INSERT INTO d1_migrations (name) VALUES (?)").run(name);
     });
   }
+
+  return newestMigrationOf(all);
 }
 
 interface RemoteQuery {
@@ -223,13 +225,14 @@ export function openDatabase(file: string, migrationsDir: string): OpenDatabase 
   mkdirSync(dirname(file), { recursive: true });
   const sqlite = new DatabaseSync(file, { timeout: BUSY_TIMEOUT_MS });
   sqlite.exec(CONNECTION_SETTINGS);
-  applyMigrations(sqlite, migrationsDir);
+  const newestMigration = applyMigrations(sqlite, migrationsDir);
   const connection = new Connection(sqlite);
   const databaseOf = (take: Take) => drizzle(proxyTo(connection, take), batchTo(connection, take));
 
   return {
     db: databaseOf(atOnce),
     jobsDb: databaseOf(sharingTheThread()),
+    newestMigration,
     close: () => {
       sqlite.close();
     },

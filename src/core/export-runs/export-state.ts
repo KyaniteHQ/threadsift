@@ -1,19 +1,34 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { NO_TALLY } from "../contract/export-contract.ts";
+import { GOOD_COPIES_KEPT } from "../contract/daily-copy-contract.ts";
+import { ENDED_EXPORT_STATES, NO_TALLY } from "../contract/export-contract.ts";
 import type { ExportFailure } from "../contract/export-contract.ts";
 import { closeMatchingJobs } from "../jobs/job-close.ts";
 import type { Database } from "../kernel/database.ts";
-import { inArray } from "../kernel/sql-expressions.ts";
+import { evenIfOvertaken } from "../kernel/guards.ts";
+import { inArray, notInArray } from "../kernel/sql-expressions.ts";
 import { exportRuns, libraryChanges } from "../schema/schema.ts";
+import type { ExportRow } from "../schema/schema.ts";
+
+export const OWN_EXPORT = isNull(exportRuns.copyUrl);
+
+export const DAILY_COPY = isNotNull(exportRuns.copyUrl);
+
+export const EXPORT_ENDED = inArray(exportRuns.state, ENDED_EXPORT_STATES);
+
+export const NEWEST_EXPORT = sql`${exportRuns.id} = (select max(${exportRuns.id}) from ${exportRuns})`;
+
+function failedAs(failure: ExportFailure, now: number) {
+  return { state: "failed", failure, finishedAt: now, updatedAt: now } as const;
+}
 
 export function retiredExports(db: Database, now: number): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     db
       .update(exportRuns)
-      .set({ state: "failed", failure: "x-post-removed", updatedAt: now })
+      .set(failedAs("x-post-removed", now))
       .where(inArray(exportRuns.state, ["ready", "running"])),
     ...closeMatchingJobs(db, { kind: "export" }),
   ];
@@ -26,24 +41,39 @@ export function retiredExportRuns(db: Database) {
     .where(and(eq(exportRuns.state, "failed"), eq(exportRuns.failure, "x-post-removed")));
 }
 
+type CopyColumns = Pick<typeof exportRuns.$inferInsert, "copyUrl" | "copyLayout" | "copyState">;
+
+function openedRun(db: Database, now: number, copy: Readonly<CopyColumns> = {}) {
+  return db
+    .insert(exportRuns)
+    .values({
+      ...copy,
+      state: "running",
+      createdAt: now,
+      updatedAt: now,
+      tally: JSON.stringify(NO_TALLY),
+      changesFrom: sql`(select coalesce(max(${libraryChanges.seq}), 0) from ${libraryChanges})`,
+    })
+    .returning({ id: exportRuns.id });
+}
+
 export function openedExport(db: Database, now: number) {
   return [
     db
       .update(exportRuns)
-      .set({ state: "failed", failure: "replaced", updatedAt: now })
-      .where(eq(exportRuns.state, "ready"))
+      .set(failedAs("replaced", now))
+      .where(and(eq(exportRuns.state, "ready"), OWN_EXPORT))
       .returning({ id: exportRuns.id }),
-    db
-      .insert(exportRuns)
-      .values({
-        state: "running",
-        createdAt: now,
-        updatedAt: now,
-        tally: JSON.stringify(NO_TALLY),
-        changesFrom: sql`(select coalesce(max(${libraryChanges.seq}), 0) from ${libraryChanges})`,
-      })
-      .returning({ id: exportRuns.id }),
+    openedRun(db, now),
   ] as const;
+}
+
+export function openedCopy(
+  db: Database,
+  now: number,
+  { url, layout }: Readonly<{ url: string; layout: string }>,
+) {
+  return openedRun(db, now, { copyUrl: url, copyLayout: layout, copyState: "open" });
 }
 
 type Progress = Pick<
@@ -71,8 +101,62 @@ export function exportAdvanced(
 export function endedExport(db: Database, which: Readonly<SQLWrapper>, reason: ExportFailure) {
   return db
     .update(exportRuns)
-    .set({ state: "failed", failure: reason, updatedAt: Date.now() })
-    .where(and(sql`${which}`, eq(exportRuns.state, "running")));
+    .set(failedAs(reason, Date.now()))
+    .where(
+      and(
+        sql`${which}`,
+        or(eq(exportRuns.state, "running"), and(eq(exportRuns.state, "ready"), DAILY_COPY)),
+      ),
+    );
+}
+
+export function copiesNoLongerCurrent(db: Database, when: Readonly<SQLWrapper>) {
+  return db
+    .update(exportRuns)
+    .set({ copyLayout: "" })
+    .where(and(DAILY_COPY, sql`${when}`));
+}
+
+export function copyStored(
+  db: Database,
+  which: Readonly<SQLWrapper>,
+  sameBucket: Readonly<SQLWrapper>,
+) {
+  const now = Date.now();
+  const good = and(eq(exportRuns.copyState, "good"), sql`${sameBucket}`);
+  const kept = db
+    .select({ id: exportRuns.id })
+    .from(exportRuns)
+    .where(good)
+    .orderBy(desc(exportRuns.id))
+    .limit(GOOD_COPIES_KEPT);
+
+  return [
+    db
+      .update(exportRuns)
+      .set({ state: "removing", copyState: "good", updatedAt: now })
+      .where(sql`${which}`),
+    evenIfOvertaken(
+      db
+        .update(exportRuns)
+        .set({ copyState: "removing", updatedAt: now })
+        .where(and(good, notInArray(exportRuns.id, kept))),
+    ),
+  ] as const;
+}
+
+export function copyRemoving(db: Database, id: number) {
+  return db
+    .update(exportRuns)
+    .set({ copyState: "removing", updatedAt: Date.now() })
+    .where(and(eq(exportRuns.id, id), ne(exportRuns.copyState, "good"), EXPORT_ENDED));
+}
+
+export function copyRemoved(db: Database, { id, updatedAt }: Pick<ExportRow, "id" | "updatedAt">) {
+  return db
+    .update(exportRuns)
+    .set({ copyState: "removed" })
+    .where(and(eq(exportRuns.id, id), eq(exportRuns.updatedAt, updatedAt)));
 }
 
 export function exportRemoving(db: Database, id: number) {

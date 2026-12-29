@@ -2,15 +2,43 @@ const PARAGRAPH = "A saved sentence about the quokka that the article keeps. ".r
 
 const ARTICLE = `<html><head><title>A quokka article</title></head><body><article><h1>A quokka article</h1><p>${PARAGRAPH}</p></article></body></html>`;
 
-const received: Array<{ url: string; authorization: string | null }> = [];
+const received: Array<{
+  method: string;
+  url: string;
+  authorization: string | null;
+  length: string | null;
+}> = [];
 
-export function answerFromOutside(request: Request): Response {
+const stored = new Map<string, string>();
+
+async function answerFromBucket(request: Request): Promise<Response> {
+  if (request.method === "PUT") {
+    stored.set(request.url, String((await request.arrayBuffer()).byteLength));
+
+    return new Response(null);
+  }
+
+  const length = stored.get(request.url);
+
+  return length === undefined
+    ? new Response(null, { status: 404 })
+    : new Response(null, { headers: { "content-length": length } });
+}
+
+export function answerFromOutside(request: Request): Promise<Response> | Response {
   const url = new URL(request.url);
   const authorization = request.headers.get("authorization");
 
   if (url.host === "recorder.test") return Response.json(received);
 
-  received.push({ url: request.url, authorization });
+  received.push({
+    method: request.method,
+    url: request.url,
+    authorization,
+    length: request.headers.get("content-length"),
+  });
+
+  if (url.host === "bucket.test") return answerFromBucket(request);
 
   if (url.host === "article.test") {
     return new Response(ARTICLE, { headers: { "content-type": "text/html; charset=utf-8" } });
