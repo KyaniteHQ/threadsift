@@ -22,7 +22,7 @@ node tools/screenshots/serve.ts <scratch>/info.json   # runs until stopped, so s
 node tools/screenshots/shoot.ts --info <scratch>/info.json --out <scratch>/before --only '^(library|highlights)$'
 ```
 
-The Instance is ready when the info file exists. It holds made-up Items, needs no login, and serves `dist/web`, so after an edit run `pnpm run build:web` and shoot again without a restart. The info file holds a session cookie: leave it in scratch.
+The Instance is ready when the info file exists. It holds made-up Items, needs no login, and serves `dist/web`, so after an edit run `pnpm run build:web` and shoot again without a restart. The info file holds a session cookie: leave it in scratch. Give each server its own info file: a server deletes the file when it stops, also when a newer server wrote it.
 
 `--only` is a regular expression over the names in `SCREENS` of `shoot.ts`. Leave it out when every screen is touched; that takes about 30 seconds. Add a page that has no entry there, and give an entry an `open` step for a state behind a press, such as a dialog.
 

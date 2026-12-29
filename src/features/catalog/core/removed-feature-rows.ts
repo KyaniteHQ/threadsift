@@ -17,7 +17,7 @@ export function overviewsDropped(db: Database, itemId: number) {
     );
 }
 
-export function olderCopiesDropped(db: Database, itemId: number) {
+export function removedFeatureRowsDropped(db: Database, itemId: number) {
   const { fromItemId, intoItemId } = itemsDisagreeProposals;
   const { lowItemId, highItemId } = disagreementPins;
 

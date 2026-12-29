@@ -40,13 +40,13 @@
     "tags": ["src/features/catalog/core/"],
     "catalogVersion": ["src/features/catalog/core/"],
     "itemTags": ["src/core/digest-state/item-tags.ts"],
-    "topicPages": ["src/features/catalog/core/older-copies.ts"],
+    "topicPages": ["src/features/catalog/core/removed-feature-rows.ts"],
     "topicChecks": ["src/features/backup/core/restore-rows.ts"],
     "pins": ["src/features/backup/core/restore-rows.ts"],
-    "disagreementPins": ["src/features/catalog/core/older-copies.ts"],
+    "disagreementPins": ["src/features/catalog/core/removed-feature-rows.ts"],
     "logEntries": [
       "src/features/backup/core/restore-start-clearing.ts",
-      "src/features/catalog/core/older-copies.ts"
+      "src/features/catalog/core/removed-feature-rows.ts"
     ],
     "logStart": ["src/features/backup/core/restore-rows.ts"],
     "proposals": ["src/features/backup/core/restore-rows.ts"],
@@ -55,7 +55,7 @@
     "topicMergeProposals": ["src/features/backup/core/restore-rows.ts"],
     "highlightLostProposals": ["src/features/backup/core/restore-rows.ts"],
     "overviewGapProposals": ["src/features/backup/core/restore-rows.ts"],
-    "itemsDisagreeProposals": ["src/features/catalog/core/older-copies.ts"],
+    "itemsDisagreeProposals": ["src/features/catalog/core/removed-feature-rows.ts"],
     "jobs": [
       "src/core/jobs/job-close.ts",
       "src/core/jobs/job-rows.ts",
