@@ -11,7 +11,7 @@ import {
 } from "../src/core/contract/restore-contract.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
 import { paste } from "./library-fixtures.ts";
-import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
+import { keepPassage, textHolding } from "./passage-fixtures.ts";
 import { fresh, restoredVersion } from "./restore-generation-fixtures.ts";
 
 const PlaceSchema = z.object({

@@ -17,8 +17,6 @@
   --on-acc: #1a1206;
   --ok: var(--text);
   --warn: light-dark(#a01c2a, #ff9aa5);
-  --notice: light-dark(#963c00, #ff9a55);
-  --notice-bg: transparent;
   --reading: light-dark(#cc5200, #ff8a3a);
   --reading-track: light-dark(#e3e0d5, #4a5659);
   --highlight: light-dark(#ffcf9e, #8a4a12);
@@ -148,7 +146,6 @@
   --text: #31271a;
   --muted: #5f4f39;
   --warn: #981b28;
-  --notice: #8c3800;
   --reading: #c24e00;
   --reading-track: #ecdfc3;
   --on-highlight: #31271a;

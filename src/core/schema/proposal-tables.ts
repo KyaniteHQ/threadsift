@@ -1,5 +1,4 @@
 import { sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
 import {
   check,
   foreignKey,
@@ -12,11 +11,23 @@ import {
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import type { DigestId } from "../contract/digest-schema.ts";
-import { MERGE_KINDS, PROPOSAL_KINDS, PROPOSAL_STATES } from "../contract/proposal-contract.ts";
 import { tags, topics } from "./catalog-tables.ts";
 import { highlights } from "./highlight-tables.ts";
 import { items } from "./item-tables.ts";
 import { listed, literal } from "./schema-checks.ts";
+
+export const MERGE_KINDS = ["tag-merge", "topic-merge"] as const;
+
+export const PROPOSAL_KINDS = [
+  ...MERGE_KINDS,
+  "highlight-lost",
+  "overview-gap",
+  "items-disagree",
+] as const;
+
+export type ProposalKind = (typeof PROPOSAL_KINDS)[number];
+
+export const PROPOSAL_STATES = ["open", "rejected", "accepted"] as const;
 
 export const proposals = sqliteTable(
   "proposals",
@@ -154,23 +165,3 @@ export const itemsDisagreeProposals = sqliteTable(
     index("items_disagree_proposals_into").on(table.intoItemId),
   ],
 );
-
-export const SUBJECT_TABLE = {
-  "tag-merge": tagMergeProposals,
-  "topic-merge": topicMergeProposals,
-  "highlight-lost": highlightLostProposals,
-  "overview-gap": overviewGapProposals,
-  "items-disagree": itemsDisagreeProposals,
-} as const;
-
-export function hasSubject(): SQL {
-  const tables = Object.values(SUBJECT_TABLE).map(
-    (table) => sql`select ${table.proposalId} from ${table}`,
-  );
-
-  return sql`${proposals.id} in (${sql.join(tables, sql` union all `)})`;
-}
-
-export function proposalExists(): SQL {
-  return sql`(${proposals.state} = ${literal("accepted")} or ${hasSubject()})`;
-}

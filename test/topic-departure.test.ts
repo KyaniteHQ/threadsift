@@ -1,22 +1,11 @@
 import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
-import { z } from "zod";
 
 import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
-import { commit } from "../src/core/library-hold/change.ts";
-import { postDataWithdrawn } from "../src/features/x/core/x-check-withdraw.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { deleteItem, paste, saveProvider, until } from "./library-fixtures.ts";
-import {
-  gapRows,
-  overviewJobs,
-  overviewOf,
-  proposeGap,
-  storePage,
-} from "./overview-gap-fixtures.ts";
-
-const AddressSchema = z.object({ address: z.string() });
+import { overviewJobs, overviewOf, storePage } from "./topic-fixtures.ts";
 
 describe("an Item that leaves its Topic", () => {
   let instance: Instance;
@@ -54,37 +43,6 @@ describe("an Item that leaves its Topic", () => {
     const { state, text } = await overviewOf(instance, "failed");
 
     assert.deepEqual([state, text], ["idle", "An overview."]);
-  });
-
-  it("keeps a rejected overview Proposal when X withdraws a post of the Topic", async () => {
-    await paste(instance, "rejected-a", { title: "A", topic: "Rejected" });
-
-    const withdrawn = await paste(instance, "rejected-b", {
-      title: "B",
-      topic: "Rejected",
-      url: "https://withdrawn.test/b",
-    });
-
-    proposeGap(instance, "Rejected", "rejected");
-
-    const rejected = gapRows(instance);
-    const [row] = instance.database.rows(
-      AddressSchema,
-      "select original_url as address from items where id = ?",
-      withdrawn,
-    );
-
-    assert.ok(row !== undefined && rejected.length === 1);
-    await commit(
-      instance.core.db,
-      postDataWithdrawn(
-        instance.core.db,
-        withdrawn,
-        { kind: "refresh", address: row.address, revision: 1 },
-        Date.now(),
-      ),
-    );
-    assert.deepEqual(gapRows(instance), rejected);
   });
 
   it("clears the overview and opens a run when the overview was made from it", async () => {

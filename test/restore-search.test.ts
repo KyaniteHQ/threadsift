@@ -8,7 +8,7 @@ import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
-import { keepPassage } from "./lost-highlight-fixtures.ts";
+import { keepPassage } from "./passage-fixtures.ts";
 import { readerOf, threadOf } from "./reader-thread-fixtures.ts";
 import { watchedSearchSteps } from "./restore-fixtures.ts";
 import { fresh, restoredVersion } from "./restore-generation-fixtures.ts";

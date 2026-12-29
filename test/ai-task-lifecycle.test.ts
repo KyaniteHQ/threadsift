@@ -21,7 +21,6 @@ import {
   timedOutAiTask,
 } from "../src/core/ai-tasks/ai-task-lifecycle.ts";
 import type { AiTaskRow } from "../src/core/ai-tasks/ai-task-state.ts";
-import { MERGE_KINDS, WEEKLY_TASK } from "../src/core/contract/proposal-contract.ts";
 import { DAY_MS } from "../src/core/contract/time-units.ts";
 import { rowById } from "../src/core/kernel/database.ts";
 import type { Database } from "../src/core/kernel/database.ts";
@@ -290,18 +289,6 @@ describe("an AI task stays as it is when only the state fits the event", () => {
   });
 });
 
-describe("an AI task drops the names it was given when it ends", () => {
-  it.each(MERGE_KINDS)("for the weekly task of %s", async (kind) => {
-    const { db } = instance.core;
-    const task = await stage("sent", { kind: WEEKLY_TASK[kind] });
-
-    await answeredAiTask(db, task, NOW, "[]");
-    assert.equal((await stored()).context, "context");
-    await completedAiTask(db, { taskId: 1, result: [] });
-    assert.equal((await stored()).context, null);
-  });
-});
-
 async function keptTexts() {
   const { context, result } = await stored();
 
@@ -315,16 +302,6 @@ describe("an AI task about several Items keeps no text of them when it ends", ()
   it.each([
     { kind: "topic_overview", context: OVERVIEW, left: { context: CLEARED, result: null } },
     { kind: "related_pick", context: "[]", left: { context: "[]", result: null } },
-    {
-      kind: WEEKLY_TASK["items-disagree"],
-      context: "[]",
-      left: { context: null, result: null },
-    },
-    {
-      kind: WEEKLY_TASK["tag-merge"],
-      context: "[]",
-      left: { context: null, result: '{"newestId":9}' },
-    },
   ] as const)("for the task $kind", async ({ kind, context, left }) => {
     const { db } = instance.core;
     const given = async (name: Stage) => {

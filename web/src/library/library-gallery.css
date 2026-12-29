@@ -40,15 +40,7 @@
     gap: var(--s5);
   }
   > .masthead .paste {
-    --notice-room: 0px;
     flex-basis: 280px;
-  }
-  > .masthead .mh-notice {
-    display: none;
-  }
-  > .masthead .mh-row:not([data-compact]) .mh-dot {
-    display: block;
-    inset-inline-end: calc(var(--s3) * -1);
   }
   > .lib {
     grid-row: 1 / -1;

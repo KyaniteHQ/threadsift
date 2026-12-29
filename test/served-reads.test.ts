@@ -4,10 +4,8 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
-import { ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
 import { searchRebuiltAfter } from "../src/features/item/core/search-rebuilt-after.ts";
 import { readPick, versionsHold, versionOf } from "../src/features/related/core/related-input.ts";
-import { readDisagreementInput, membersOf } from "../src/features/wiki/core/disagreement-input.ts";
 import {
   digestedCount,
   inputsHold,
@@ -52,26 +50,20 @@ const SHOWN_CURRENT = [
   "GET /api/items/1",
   "GET /api/shelf",
   "GET /api/highlights",
-  "GET /api/proposals",
   "GET /api/topics/databases",
 ];
 
 const TopicSchema = z.object({
   overview: z.object({ cited: z.array(z.object({ id: z.number() })) }),
-  disagreements: z.array(z.unknown()),
 });
 
 async function wikiShown(instance: Instance) {
   const topic = await instance.read("GET", "/api/topics/databases", TopicSchema);
-  const { proposals } = await instance.read("GET", "/api/proposals", ProposalPageSchema);
-
   const { related } = await instance.detail(1);
 
   return {
     related: related.map(({ title }) => title),
     cited: topic.overview.cited.map(({ id }) => id),
-    disagreements: topic.disagreements.length,
-    proposals: proposals.map(({ kind }) => kind).toSorted(),
   };
 }
 
@@ -141,8 +133,6 @@ describe("every GET route of the served document", () => {
     assert.deepEqual(await wikiShown(instance), {
       related: [`${WORDS} second`],
       cited: [1, 4],
-      disagreements: 2,
-      proposals: ["highlight-lost", "items-disagree", "items-disagree"],
     });
 
     instance.database.exec(
@@ -160,8 +150,6 @@ describe("every GET route of the served document", () => {
     assert.deepEqual(await wikiShown(instance), {
       related: ["A page"],
       cited: [],
-      disagreements: 0,
-      proposals: ["highlight-lost"],
     });
     assert.match((await instance.detail(1)).postText ?? "", /live database/u);
   });
@@ -177,14 +165,11 @@ it("keeps a restored Digest ahead of its Item out of AI tasks until replaced", a
   const topic = pick.source.topicId;
   const overview = await readOverview(source.core.db, topic);
   assert.ok(overview);
-  const sent = (await readDisagreementInput(source.core.db))?.sent[0];
-  assert.ok(sent);
   const guards = (instance: Instance) =>
     instance.core.db.all(sql`select
     ${inputsHold(topic, { revision: overview.page?.revision ?? 0, included: overview.added, removed: [], removedTotal: 0 })},
-    ${versionsHold({ source: versionOf(pick.source), sent: pick.candidates.map(versionOf) })},
-    ${membersOf(sql`${topic}`)} is ${sent.members}`);
-  assert.deepEqual(await guards(source), [[1, 1, 1]]);
+    ${versionsHold({ source: versionOf(pick.source), sent: pick.candidates.map(versionOf) })}`);
+  assert.deepEqual(await guards(source), [[1, 1]]);
   source.database.exec("update digests set generation = generation + 1 where item_id = ?", c);
   source.database.exec("update items set generation = generation + 1 where id = ?", b);
   const target = await fresh(t);
@@ -197,9 +182,6 @@ it("keeps a restored Digest ahead of its Item out of AI tasks until replaced", a
       overview: (await readOverview(db, topic))?.added
         .map(({ id }) => id)
         .toSorted((left, right) => left - right),
-      disagreement: (await readDisagreementInput(db))?.sent[0]?.items
-        .map(({ id }) => id)
-        .toSorted((left, right) => left - right),
       candidates: related.candidates.map(({ id }) => id).toSorted((left, right) => left - right),
       source: (await readPick(db, c)).kind,
       counts: await db.all(sql`select ${uncoveredCount(topic)}, ${digestedCount(topic)}`),
@@ -208,19 +190,17 @@ it("keeps a restored Digest ahead of its Item out of AI tasks until replaced", a
   };
   assert.deepEqual(await inputs(), {
     overview: [a, b],
-    disagreement: [a, b],
     candidates: [b],
     source: "absent",
     counts: [[2, 2]],
-    guards: [[0, 0, 0]],
+    guards: [[0, 0]],
   });
   assert.equal(await paste(target, "third", { title: "Replacement" }), c);
   assert.deepEqual(await inputs(), {
     overview: [a, b, c],
-    disagreement: [a, b, c],
     candidates: [b, c],
     source: "read",
     counts: [[3, 3]],
-    guards: [[0, 0, 0]],
+    guards: [[0, 0]],
   });
 });

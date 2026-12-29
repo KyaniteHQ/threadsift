@@ -39,11 +39,11 @@ function intakeOf(
   task: Readonly<AiTaskRow>,
   { tasks, answer, now }: Readonly<{ tasks: BotTaskKinds; answer: StoredAnswer; now: number }>,
 ): Intake {
+  if (!awaitsAnswer(task, now)) return CLOSED;
+
   const kind = botKindOf(tasks, task);
 
   if (task.executor !== GROK_BOT_EXECUTOR || kind === null) return { kind: "unsupported" };
-
-  if (!awaitsAnswer(task, now)) return CLOSED;
 
   if (answer.kind === "error") {
     report("grok-bot-error", { taskId: task.id, jobId: task.jobId ?? 0 });

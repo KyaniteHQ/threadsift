@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { candidateDigests } from "../src/features/related/core/related-input.ts";
+import { nextSweep } from "./claim-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { pasteInOrder } from "./library-fixtures.ts";
-import { nextSweep } from "./weekly-claim-fixtures.ts";
 
 const MOST = 20;
 

@@ -131,7 +131,7 @@ export function withdrawnReplies(
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     ...commentHighlightsDropped(db, itemId, gone),
-    ...commentPartWrites(db, eq(items.id, itemId), keptBodies),
+    ...commentPartWrites(db, itemId, keptBodies),
   ];
 }
 

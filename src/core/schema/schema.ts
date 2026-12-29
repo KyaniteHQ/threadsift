@@ -50,13 +50,10 @@ export { pendingPages } from "./pending-page-tables.ts";
 export { disagreementPins, pins } from "./pin-tables.ts";
 
 export {
-  SUBJECT_TABLE,
-  hasSubject,
   highlightLostProposals,
   itemsDisagreeProposals,
   mergeRuns,
   overviewGapProposals,
-  proposalExists,
   proposals,
   tagMergeProposals,
   topicMergeProposals,

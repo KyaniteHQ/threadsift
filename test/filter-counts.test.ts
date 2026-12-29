@@ -7,7 +7,7 @@ import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts"
 import { keepNote, pageOf } from "./highlights-page-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste, REDDIT_THREAD } from "./library-fixtures.ts";
-import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
+import { keepPassage, textHolding } from "./passage-fixtures.ts";
 
 const counted = (named: ReadonlyArray<Readonly<Pick<CountedName, "name" | "count">>>) =>
   named.flatMap(({ name, count }) => (count > 0 ? [`${name} ${String(count)}`] : [])).toSorted();

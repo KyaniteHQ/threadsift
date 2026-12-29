@@ -284,7 +284,6 @@ export const DEMO_TEXT = {
   notice: "This is a read-only demo.",
   library: "This read-only demo has no items.",
   highlights: "This read-only demo has no highlights or notes.",
-  proposals: "This read-only demo has no proposals.",
 } as const;
 
 export const OTHER_VERSION = {

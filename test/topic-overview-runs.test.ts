@@ -3,21 +3,11 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
-import { accept } from "./accept-fixtures.ts";
 import { chatModel } from "./chat-model.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { saveProvider, until } from "./library-fixtures.ts";
 import type { Listening } from "./loopback-server.ts";
-import {
-  gapRows,
-  overviewOf,
-  pasteTopics,
-  proposeGap,
-  storePage,
-} from "./overview-gap-fixtures.ts";
-import { seedTopicItems } from "./pin-fixtures.ts";
-import { proposeTopics, topicId } from "./topic-accept-fixtures.ts";
-import { nextSweep } from "./weekly-claim-fixtures.ts";
+import { overviewOf, pasteTopics, seedTopicItems, storePage, topicId } from "./topic-fixtures.ts";
 
 const SentSchema = z.object({ topic: z.string(), added: z.array(z.object({ id: z.number() })) });
 
@@ -87,41 +77,5 @@ describe("the overview of a Topic", () => {
 
     assert.equal(text, `Stays [${String(kept)}]\nShared [${String(kept)}]`);
     assert.ok(asked.every(({ topic }) => topic !== "Kept"));
-  });
-
-  it("covers the Items that a Topic merge moved in", async () => {
-    const { Loser: [moved] = [] } = await pasteTopics(instance, {
-      Loser: ["loser"],
-      Survivor: ["survivor"],
-    });
-
-    storePage(instance, "Loser", { builtFrom: "all" });
-    storePage(instance, "Survivor", { builtFrom: "all" });
-    await saveProvider(instance, `${model.url}/v1`);
-
-    const decided = await accept(instance, proposeTopics(instance, ["Loser", "Survivor"]));
-
-    assert.equal(decided.status, 200);
-    await until(
-      "the overview covers both Items",
-      () => overviewOf(instance, "survivor"),
-      ({ builtFrom }) => builtFrom === 2,
-    );
-    assert.deepEqual(asked, [{ topic: "Survivor", added: [moved] }]);
-  });
-
-  it("closes an open Proposal in the weekly check when the overview has caught up, and leaves the others", async () => {
-    await pasteTopics(instance, { Behind: ["behind"], Current: ["current"] });
-    proposeGap(instance, "Behind");
-    proposeGap(instance, "Current");
-    storePage(instance, "Current", { builtFrom: "all" });
-    await saveProvider(instance);
-    instance.database.exec("update jobs set state = 'done', claim_expires = null");
-    await nextSweep(instance);
-
-    assert.deepEqual(
-      gapRows(instance).map(({ topic_id, state }) => [topic_id, state]),
-      [[topicId(instance, "Behind"), "open"]],
-    );
   });
 });

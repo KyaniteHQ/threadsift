@@ -13,7 +13,6 @@ export interface TopicReady {
   readonly status: "ready";
   readonly topic: TopicPage["topic"];
   readonly overview: Overview;
-  readonly disagreements: TopicPage["disagreements"];
   readonly items: ReadonlyArray<TopicItem>;
   readonly next: string | null;
   readonly more: More;

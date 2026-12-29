@@ -77,10 +77,6 @@ export function digestStillOwed(): SQL {
   return or(not(hasCurrentDigest(items.id)), isNotNull(items.digestMarker)) ?? sql`0`;
 }
 
-export function storedDigestIs(itemId: Readonly<SQLWrapper>, digestId: Readonly<SQLWrapper>): SQL {
-  return sql`${digestId} = (select ${digests.id} ${digestOf(itemId)})`;
-}
-
 export function linkedTagIds(itemId: Readonly<SQLWrapper>): SQL<string> {
   return sql<string>`(select coalesce(json_group_array(tag_id), '[]') from (select ${itemTags.tagId} as tag_id from ${itemTags} where ${itemTags.itemId} = ${itemId} order by ${itemTags.tagId}))`;
 }

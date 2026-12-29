@@ -13,14 +13,9 @@ import type { HighlightRow } from "../src/core/schema/schema.ts";
 import { itemFetchedAgain } from "../src/features/item/core/fetch-result.ts";
 import { anchoredOutcome } from "../src/features/item/core/highlight-publish.ts";
 import { itemPromoted, itemPromotedAndFetching } from "../src/features/item/core/item-renamed.ts";
-import {
-  itemPlaced,
-  namedFilesMissing,
-  topicItemsMoved,
-} from "../src/features/item/core/item-rows.ts";
+import { itemPlaced, namedFilesMissing } from "../src/features/item/core/item-rows.ts";
 import { revisionRaisedAt } from "../src/features/item/core/revision-write.ts";
 import { digestIndexed } from "../src/features/item/core/search-digest.ts";
-import { itemTagsIndexed } from "../src/features/item/core/search-tags.ts";
 import { snapshotDatabase } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { itemRows } from "./x-withdraw-fixtures.ts";
@@ -48,7 +43,6 @@ const UNFETCHED = "update items set fetched_at = null;";
 interface Seeded {
   readonly address: string;
   readonly beside: string;
-  readonly topic: number;
   readonly held: ReadonlyArray<HighlightRow>;
 }
 
@@ -86,19 +80,6 @@ const CASES: ReadonlyArray<Case> = [
   {
     name: "gives an unknown Item a Topic",
     change: (db) => written([itemPlaced(db, NOBODY, OTHER_TOPIC)]),
-    touched: [],
-  },
-  {
-    name: "moves a listed Item out of a merged Topic",
-    change: (db, { topic }) =>
-      written([topicItemsMoved(db, { loser: topic, survivor: topic + 1, itemIds: [1] })]),
-    touched: [REVISED, "items.topic_id"],
-  },
-  {
-    name: "moves an Item that already left the merged Topic",
-    script: "update items set topic_id = null where id = 1;",
-    change: (db, { topic }) =>
-      written([topicItemsMoved(db, { loser: topic, survivor: topic + 1, itemIds: [1] })]),
     touched: [],
   },
   {
@@ -190,16 +171,6 @@ const CASES: ReadonlyArray<Case> = [
     touched: ["search_parts"],
   },
   {
-    name: "indexes other Tags under a condition that also names another Item",
-    change: (db) => written(itemTagsIndexed(db, [{ itemId: 1, names: ["other"] }], EITHER)),
-    touched: ["search_parts"],
-  },
-  {
-    name: "indexes other Tags under a condition that does not hold",
-    change: (db) => written(itemTagsIndexed(db, [{ itemId: 1, names: ["other"] }], NEVER)),
-    touched: [],
-  },
-  {
     name: "places the Highlights of an Item again, handed those of both Items",
     change: (db, seeded) => reanchored(db, 1, seeded),
     touched: ["highlights.start", "highlights.status", REVISED],
@@ -253,7 +224,7 @@ it.each(CASES)("$name and leaves the Item beside it alone", async ({ script, cha
     database.script(FULL + (script ?? ""));
 
     const [one, beside] = await db
-      .select({ id: items.id, address: items.normalizedUrl, topic: items.topicId })
+      .select({ id: items.id, address: items.normalizedUrl })
       .from(items)
       .where(EITHER)
       .orderBy(items.id);
@@ -264,7 +235,6 @@ it.each(CASES)("$name and leaves the Item beside it alone", async ({ script, cha
     const seeded = {
       address: one.address,
       beside: beside.address,
-      topic: one.topic ?? 1,
       held: await db.select().from(highlights),
     };
     const [before, untouched] = [itemRows(instance, 1), itemRows(instance, 3)];

@@ -42,19 +42,14 @@ function closeJobs(db: Database, which: Readonly<SQLWrapper> | undefined) {
 
 interface MatchingJobs {
   readonly kind: JobKind;
-  readonly itemIds?: number | Readonly<SQLWrapper>;
-  readonly topicId?: number;
+  readonly itemId?: number;
   readonly when?: Readonly<SQLWrapper>;
 }
 
-export function closeMatchingJobs(
-  db: Database,
-  { kind, itemIds, topicId, when }: Readonly<MatchingJobs>,
-) {
+export function closeMatchingJobs(db: Database, { kind, itemId, when }: Readonly<MatchingJobs>) {
   const which = and(
     eq(jobs.kind, kind),
-    itemIds === undefined ? undefined : sql`${jobs.itemId} in (${itemIds})`,
-    topicId === undefined ? undefined : eq(jobs.topicId, topicId),
+    itemId === undefined ? undefined : eq(jobs.itemId, itemId),
     when && sql`(${when})`,
   );
 

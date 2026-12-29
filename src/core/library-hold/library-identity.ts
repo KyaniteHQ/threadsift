@@ -1,10 +1,9 @@
 import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
 
 import { LIBRARY_CHANGED_CODE } from "../contract/access-contract.ts";
 import type { Database } from "../kernel/database.ts";
-import { guardHolds, guardedResults } from "../kernel/guards.ts";
+import { guardHolds } from "../kernel/guards.ts";
 import { NEW_DATABASE_IDENTITY, databaseIdentity } from "../schema/schema.ts";
 import { isClosed } from "./restore-hold.ts";
 
@@ -45,14 +44,6 @@ export async function unlessChangedWhileHeld<Outcome>(
 
 export function isLibraryChanged(outcome: unknown): outcome is LibraryChanged {
   return outcome === LIBRARY_CHANGED;
-}
-
-export async function showingLibrary(
-  db: Database,
-  shown: ShownLibrary,
-  writes: ReadonlyArray<BatchItem<"sqlite">>,
-): Promise<ReadonlyArray<unknown> | LibraryChanged> {
-  return (await guardedResults(db, showsLibrary(shown), writes)) ?? LIBRARY_CHANGED;
 }
 
 export function libraryRenamed(db: Database, when?: SQL) {

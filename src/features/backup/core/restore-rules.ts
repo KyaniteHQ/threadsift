@@ -10,12 +10,12 @@ import {
   PENDING_PAGE_FIELD,
 } from "../../../core/contract/open-work.ts";
 import { isReadableText } from "../../../core/contract/plain-text.ts";
-import { MERGE_KINDS } from "../../../core/contract/proposal-contract.ts";
-import type { ProposalKind } from "../../../core/contract/proposal-contract.ts";
 import { READING_PROGRESS_MAX } from "../../../core/contract/reading-progress.ts";
 import { WholeCount } from "../../../core/contract/whole-count.ts";
 import { QuotedPostSchema, X_POST_ROLES } from "../../../core/contract/x-post-contract.ts";
 import { PATH_ACTIONS } from "../../../core/schema/log-tables.ts";
+import { MERGE_KINDS } from "../../../core/schema/proposal-tables.ts";
+import type { ProposalKind } from "../../../core/schema/proposal-tables.ts";
 import { capturesItem } from "../../item/core/captured-page.ts";
 import { CatalogNameCell } from "./restore-digest-cells.ts";
 

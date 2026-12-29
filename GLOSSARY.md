@@ -93,7 +93,7 @@ _Avoid_: Label, keyword
 ### The library wiki
 
 **Topic page**:
-The page for one Topic: the agent's overview, the Known disagreements (accepted pairs of Items that disagree) and the Items.
+The page for one Topic: the agent's overview and the Items.
 _Avoid_: Category page, wiki page
 
 **Related Item**:
@@ -111,18 +111,6 @@ _Avoid_: History, activity feed, audit trail
 **Log entry**:
 One line of the Log, with the names as they were when the change committed.
 _Avoid_: Event, Audit record
-
-**Proposal**:
-A change the agent suggests in the weekly check, which the owner accepts or rejects.
-_Avoid_: Suggestion, lint, fix
-
-**Proposals page**:
-The page, at `/proposals`, where the owner reads and decides the open Proposals.
-_Avoid_: Suggestions page, Inbox
-
-**Pin**:
-An accepted correction that a later regeneration cannot undo.
-_Avoid_: Override, lock
 
 ### Reading
 

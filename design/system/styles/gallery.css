@@ -17,8 +17,6 @@
   --on-acc: light-dark(#f6f1f0, #2a1f22);
   --ok: var(--text);
   --warn: light-dark(#a01c2a, #ff9aa5);
-  --notice: var(--text);
-  --notice-bg: transparent;
   --reading: var(--text);
   --reading-track: light-dark(#cdc2c2, #4a3d42);
   --highlight: light-dark(#e2cf9f, #6b572c);

@@ -9,14 +9,14 @@ import { storedOutcome } from "./guarded-outcome.ts";
 
 export async function publishedOutcome<Context, Result, Basis>(
   db: Database,
-  declaration: Readonly<Pick<AiKindDeclaration<Context, Result, Basis>, "current" | "publish">>,
+  declaration: Readonly<Pick<AiKindDeclaration<Context, Result, Basis>, "holds" | "publish">>,
   answered: Readonly<Answered<Context, Result, Basis>>,
 ): Promise<JobOutcome> {
   const { taskId } = answered;
   const stored = await declaration.publish(db, answered);
 
   return storedOutcome(db, stored, {
-    current: sql`${declaration.current(answered.context)} and ${aiTaskRunning(taskId)}`,
+    current: sql`${declaration.holds(answered.context)} and ${aiTaskRunning(taskId)}`,
     taskId,
     closing: [completedAiTask(db, { taskId, result: stored.result ?? answered.result })],
   });

@@ -7,7 +7,7 @@ import type { OverviewContext } from "./topic-overview-context.ts";
 
 export type TopicRef = number | Readonly<SQLWrapper>;
 
-export const CURRENT_MEMBER_DIGEST = sql`join ${digests} as kept on kept.item_id = member.id and kept.generation <= member.generation`;
+const CURRENT_MEMBER_DIGEST = sql`join ${digests} as kept on kept.item_id = member.id and kept.generation <= member.generation`;
 
 function builtFrom(topicId: TopicRef) {
   return sql`json_each(coalesce((select ${topicPages.builtFrom} from ${topicPages} where ${topicPages.topicId} = ${topicId}), '[]'))`;
@@ -68,7 +68,7 @@ export function hasUncoveredBeside(topicId: TopicRef, itemId: number): SQL {
   return sql`exists (select 1 from (${uncoveredMembers(topicId)}) as uncovered where uncovered.item <> ${itemId})`;
 }
 
-export function hasUncovered(topicId: TopicRef): SQL {
+function hasUncovered(topicId: TopicRef): SQL {
   return sql`exists (${uncoveredMembers(topicId)})`;
 }
 
@@ -86,10 +86,6 @@ export function openOverviewJob(topicId: TopicRef): SQL {
 
 export function hasOpenOverview(topicId: TopicRef): SQL {
   return sql`(${openOverviewJob(topicId)} is not null)`;
-}
-
-export function overviewGap(topicId: TopicRef): SQL {
-  return sql`${hasUncovered(topicId)} and not ${hasOpenOverview(topicId)}`;
 }
 
 export function coverageGaps(topicId: TopicRef): SQL {

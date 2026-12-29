@@ -3,7 +3,6 @@ import type { Page } from "@playwright/test";
 
 import { SETTINGS } from "../web/src/base/access-text.ts";
 import { PAGE } from "../web/src/base/pages.ts";
-import { PROPOSALS_PAGE } from "../web/src/base/proposals-text.ts";
 import { IMPORT } from "../web/src/import/import-text.ts";
 import { THREAD_TITLE, THREAD_TOPIC } from "./reader-items.ts";
 import type { Kept } from "./saved-page-flow.ts";
@@ -56,8 +55,6 @@ export async function everyPage(page: Page, kept: Readonly<Kept>): Promise<void>
   await expect(main).toContainText(kept.note);
   await fromMainPages(page, PAGE.library.label, PAGE.library.title);
   await expect(main).toContainText(THREAD_TITLE);
-  await fromMenu(page, PROPOSALS_PAGE.masthead);
-  await expect(heading(PROPOSALS_PAGE.title)).toBeVisible();
   await fromMenu(page, PAGE.log.label);
   await expect(main).toContainText(THREAD_TITLE);
   await fromMenu(page, IMPORT.title);

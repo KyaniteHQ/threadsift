@@ -1,16 +1,11 @@
 import assert from "node:assert/strict";
 
-import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
 import { commit } from "../src/core/library-hold/change.ts";
 import { jobs, relatedItems } from "../src/core/schema/schema.ts";
-import {
-  relatedAroundItemsDropped,
-  relatedOfItemsDropped,
-  relatedWithdrawn,
-} from "../src/features/related/core/related-links-dropped.ts";
+import { relatedWithdrawn } from "../src/features/related/core/related-links-dropped.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
 import { storedItem } from "./reading-fixtures.ts";
 
@@ -64,24 +59,6 @@ describe("the Related Items that go when an Item changes", () => {
   const state = () => ({
     links: listed("select item_id || ' to ' || related_id as link from related_items order by 1"),
     picks: listed("select item_id || '' as link from jobs where state <> 'done' order by 1"),
-  });
-
-  it("are its own when only its picks are outdated", async () => {
-    await commit(stored.db, { related: relatedOfItemsDropped(stored.db, sql`select 1`) });
-
-    assert.deepEqual(state(), {
-      links: ["2 to 1", "2 to 3", "3 to 1", "4 to 3"],
-      picks: ["2", "3", "4"],
-    });
-  });
-
-  it("are its own and the links to it when it moves, and the Items that lost one get no pick of before", async () => {
-    await commit(stored.db, { related: relatedAroundItemsDropped(stored.db, sql`select 1`) });
-
-    assert.deepEqual(state(), {
-      links: ["2 to 3", "4 to 3"],
-      picks: ["4"],
-    });
   });
 
   it("are its own and the links to it when its post is withdrawn", async () => {

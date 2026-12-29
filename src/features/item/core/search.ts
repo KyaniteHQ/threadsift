@@ -20,12 +20,10 @@ const JSON_PART_BYTES = 100_000;
 
 type Part = Readonly<Pick<typeof searchParts.$inferSelect, "kind" | "body">>;
 
-interface PartBody {
-  readonly itemId?: number;
+export interface OwnBody {
+  readonly itemId: number;
   readonly body: string;
 }
-
-export type OwnBody = Required<PartBody>;
 
 function termQueries(terms: ReadonlyArray<string>): ReadonlyArray<string> {
   return terms.map((term) => (codePointCount(term) === 1 ? `"${term}"` : `"${term}"*`));
@@ -105,25 +103,6 @@ function written(
   );
 }
 
-function writtenFromJson(
-  db: Database,
-  scope: Readonly<SQLWrapper>,
-  kind: SearchPartKind,
-  json: string,
-  also?: SQL,
-) {
-  return db.insert(searchParts).select(
-    db
-      .select(jsonPartColumns(kind))
-      .from(items)
-      .innerJoin(
-        sql`json_each(${json}) as part`,
-        sql`coalesce(json_extract(part.value, '$.i'), ${items.id}) = ${items.id}`,
-      )
-      .where(and(sql`${scope}`, also)),
-  );
-}
-
 function ownWrittenFromJson(db: Database, kind: SearchPartKind, json: string, also?: SQL) {
   return db.insert(searchParts).select(
     db
@@ -149,7 +128,7 @@ export function bySize<Body extends Readonly<{ body: string }>>(
   return { large, jsons: jsonArrays(small) };
 }
 
-function partJson({ itemId, body }: Readonly<PartBody>): string {
+function partJson({ itemId, body }: Readonly<OwnBody>): string {
   return JSON.stringify({ i: itemId, b: body, f: searchText(body) });
 }
 
@@ -185,28 +164,6 @@ function writtenChunks(
   return partChunks(kind, body).map((chunk) => written(db, scope, { kind, body: chunk }, also));
 }
 
-export function manyWritten(
-  db: Database,
-  scope: Readonly<SQLWrapper>,
-  kind: SearchPartKind,
-  bodies: ReadonlyArray<PartBody>,
-  also?: SQL,
-) {
-  const { large, jsons } = bySize(bodies, partJson);
-
-  return [
-    ...large.map(({ itemId, body }) =>
-      written(
-        db,
-        scope,
-        { kind, body },
-        itemId === undefined ? also : and(also, eq(items.id, itemId)),
-      ),
-    ),
-    ...jsons.map((json) => writtenFromJson(db, scope, kind, json, also)),
-  ];
-}
-
 export function fetchedPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
@@ -234,16 +191,15 @@ export function fetchedPartWrites(
 
 export function commentPartWrites(
   db: Database,
-  scope: Readonly<SQLWrapper>,
+  itemId: number,
   bodies: ReadonlyArray<string>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [
-    replacing(db, scope, PART_GROUPS.comments),
-    ...manyWritten(
+    replacing(db, eq(items.id, itemId), PART_GROUPS.comments),
+    ...ownPartWrites(
       db,
-      scope,
       "comment",
-      bodies.flatMap((body) => partChunks("comment", body)).map((body) => ({ body })),
+      bodies.map((body) => ({ itemId, body })),
     ),
   ];
 }

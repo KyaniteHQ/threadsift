@@ -13,7 +13,7 @@ import { exportChanging, restoredCopy } from "./export-change-run.ts";
 import { downloadedZip, readyExport } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { pasteInOrder } from "./library-fixtures.ts";
-import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
+import { keepPassage, textHolding } from "./passage-fixtures.ts";
 import { settledRestore, startedRestore } from "./restore-fixtures.ts";
 import { entriesOf, zipOf } from "./zip-fixtures.ts";
 

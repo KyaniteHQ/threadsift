@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
-import { HelpTip } from "../kit/HelpTip.tsx";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { useArrivalFocus } from "../kit/use-arrival-focus.ts";
 import { PagePaste } from "../paste/PagePaste.tsx";
@@ -18,7 +17,6 @@ interface Head {
   readonly titleHidden?: boolean;
   readonly ready?: boolean;
   readonly back?: Back | undefined;
-  readonly help?: string | undefined;
   readonly topic?: number | "none" | undefined;
 }
 
@@ -27,7 +25,6 @@ export function PageHead({
   titleHidden = false,
   ready = true,
   back,
-  help,
   topic,
   children = null,
 }: Readonly<Head & { children?: ReactNode }>) {
@@ -42,12 +39,9 @@ export function PageHead({
           {back.label}
         </InternalLink>
       )}
-      <div className={titleHidden ? "vh" : "pg-name"}>
-        <h1 ref={heading} className="pg-title" tabIndex={-1}>
-          <bdi>{title}</bdi>
-        </h1>
-        {help === undefined ? null : <HelpTip name={title} text={help} />}
-      </div>
+      <h1 ref={heading} className={titleHidden ? "pg-title vh" : "pg-title"} tabIndex={-1}>
+        <bdi>{title}</bdi>
+      </h1>
       {children}
     </div>
   );

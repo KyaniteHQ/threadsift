@@ -1,10 +1,9 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import { TAG_USES, TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
 import { selectById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { CatalogTable } from "../../../core/schema/catalog-tables.ts";
 import {
   UninitializedDatabase,
   catalogVersion,
@@ -25,10 +24,6 @@ function versionOf(rows: ReadonlyArray<Readonly<{ version: number }>>): number {
   if (row === undefined) throw new UninitializedDatabase("catalog_version");
 
   return row.version;
-}
-
-export async function readCatalogVersion(db: Database): Promise<number> {
-  return versionOf(await catalogVersionRow(db));
 }
 
 function topNames(db: Database, table: Readonly<SQLWrapper>, uses: Readonly<SQLWrapper>) {
@@ -67,17 +62,9 @@ export async function readCatalog(db: Database): Promise<Catalog> {
   return catalogOf(await db.batch(catalogReads(db)));
 }
 
-function bumpedWhen(db: Database, when: SQL, by: SQL) {
+export function bumpVersion(db: Database) {
   return db
     .update(catalogVersion)
-    .set({ version: sql`${catalogVersion.version} + ${by}` })
-    .where(and(eq(catalogVersion.id, 1), when));
-}
-
-export function bumpVersion(db: Database) {
-  return bumpedWhen(db, sql`changes() > 0`, sql`changes()`);
-}
-
-export function retired(db: Database, table: CatalogTable, id: number, gone: SQL) {
-  return [bumpedWhen(db, gone, sql`1`), db.delete(table).where(and(eq(table.id, id), gone))];
+    .set({ version: sql`${catalogVersion.version} + changes()` })
+    .where(and(eq(catalogVersion.id, 1), sql`changes() > 0`));
 }

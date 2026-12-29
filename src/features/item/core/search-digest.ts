@@ -16,10 +16,8 @@ export function digestIndexed(
   { title, summary, tagNames }: Readonly<IndexedDigest>,
   comments: ReadonlyArray<string>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
-  const scope = eq(items.id, itemId);
-
   return [
-    ...digestPartWrites(db, scope, { title, summary }, tagNames),
-    ...commentPartWrites(db, scope, comments),
+    ...digestPartWrites(db, eq(items.id, itemId), { title, summary }, tagNames),
+    ...commentPartWrites(db, itemId, comments),
   ];
 }

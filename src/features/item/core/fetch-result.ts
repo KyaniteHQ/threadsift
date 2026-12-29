@@ -66,6 +66,6 @@ export function gaveUpFetch(
 
   return [
     ...failedFetch(db, itemId, "gave-up", xNote, held),
-    ...closeMatchingJobs(db, { kind: "digest", itemIds: itemId, when: held }),
+    ...closeMatchingJobs(db, { kind: "digest", itemId, when: held }),
   ];
 }

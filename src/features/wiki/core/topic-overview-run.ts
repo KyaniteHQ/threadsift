@@ -1,9 +1,8 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { GROK_BOT_EXECUTOR } from "../../../core/ai-tasks/ai-task-state.ts";
 import type { OverviewFailure } from "../../../core/contract/topic-overview-contract.ts";
-import { closeMatchingJobs } from "../../../core/jobs/job-close.ts";
 import type { ClaimedTopicJob } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { aiTasks, topicPages, topics } from "../../../core/schema/schema.ts";
@@ -12,12 +11,8 @@ import { openingOverview } from "./topic-departure.ts";
 import { overviewContextField } from "./topic-overview-context.ts";
 import { overviewsFailed } from "./topic-overview-lifecycle.ts";
 
-export function continuingOverview(db: Database, topicId: number, when: Readonly<SQLWrapper>) {
-  return openingOverview(db, topicId, sql`${coverageGaps(topicId)} and ${when}`);
-}
-
-export function overviewJobsClosed(db: Database, topicId: number, when: Readonly<SQLWrapper>) {
-  return closeMatchingJobs(db, { kind: "topic_overview", topicId, when });
+export function continuingOverview(db: Database, topicId: number) {
+  return openingOverview(db, topicId, coverageGaps(topicId));
 }
 
 function failingTopic(db: Database, where: SQL | undefined) {

@@ -23,7 +23,6 @@ export const topicOverviewKind = defineAiKind({
   context: ContextSchema,
   label: "Overview",
   task: topicOverviewTask,
-  current: overviewCurrent,
   holds: overviewCurrent,
   prepare: async (ports, job: ClaimedTopicJob) => {
     const prepared = await preparedOverview(ports.db, job);
@@ -51,7 +50,7 @@ export const topicOverviewKind = defineAiKind({
       maxOutputTokens: OVERVIEW_OUTPUT_TOKENS,
     };
   },
-  refused: (db, { topicId }, reason) => ({ writes: [overviewRefused(db, topicId, reason)] }),
+  refused: (db, { topicId }, reason) => [overviewRefused(db, topicId, reason)],
   publish: (db, { context, result }) => revisedStored(db, { context, result }),
 });
 

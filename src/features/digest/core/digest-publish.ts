@@ -17,7 +17,7 @@ import {
   highlightedComments,
   keptSelection,
 } from "../../item/core/thread-selection.ts";
-import { placedDigest } from "../../wiki/core/digest-placed.ts";
+import { knownTags, placedDigest } from "../../wiki/core/digest-placed.ts";
 import type { PlacedDigest } from "../../wiki/core/digest-placed.ts";
 import { generationCurrent } from "./digest-input.ts";
 import type { DigestInput } from "./digest-input.ts";
@@ -61,7 +61,7 @@ export async function digestStored(
   digest: Readonly<Digest>,
   { source, anchors }: Readonly<{ source: DigestSource; anchors?: Readonly<AnchorSnapshot> }>,
 ) {
-  const placing = startedAhead(placedDigest(db, digest));
+  const tagsRead = startedAhead(knownTags(db, digest));
   const snapshot = { itemId: item.id, generation: item.generation };
 
   const sent = digest.keptComments ?? [];
@@ -78,7 +78,7 @@ export async function digestStored(
 
   const published = { ...digest, keptComments };
   const kept = keptSelection(db, snapshot, keptComments, comments);
-  const placed = await placing;
+  const placed = placedDigest(db, digest, await tagsRead);
   const origin = digestOrigin(source, published, placed);
 
   return {

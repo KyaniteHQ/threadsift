@@ -10,7 +10,7 @@ import { useLoadedDatabase } from "../data/database-context.ts";
 import { fetchTopicPage, retryTopicOverview } from "./topic-api.ts";
 import { foundPage } from "./topic-state.ts";
 import type { HeldTopic, SetTopicState, TopicReady, TopicState } from "./topic-state.ts";
-import { useSurvivorAddress } from "./use-survivor-address.ts";
+import { useCanonicalAddress } from "./use-canonical-address.ts";
 import { useTopicRefresh } from "./use-topic-refresh.ts";
 
 const LOADING: TopicState = { status: "loading" };
@@ -148,7 +148,7 @@ export function useTopicPage(key: string, route: Pick<Route, "replace" | "visit"
   }, [first]);
 
   useTopicRefresh(key, { setState, ticket, state });
-  useSurvivorAddress(state.status === "ready" ? state.topic.key : null, key, route);
+  useCanonicalAddress(state.status === "ready" ? state.topic.key : null, key, route);
 
   return { state, retry, loadMore, writeOverview, writeRefused };
 }

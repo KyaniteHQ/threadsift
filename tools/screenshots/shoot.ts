@@ -78,7 +78,6 @@ const SCREENS: ReadonlyArray<Screen> = [
   { name: "index", path: "/topics" },
   { name: "topic", path: "/topics/home%20servers" },
   { name: "highlights", path: "/highlights" },
-  { name: "proposals", path: "/proposals" },
   { name: "log", path: "/log" },
   { name: "import", path: "/import" },
   { name: "bot-setup", path: "/bot-setup" },

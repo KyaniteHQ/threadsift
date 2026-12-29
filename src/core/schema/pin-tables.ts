@@ -2,9 +2,9 @@ import { sql } from "drizzle-orm";
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 import type { DigestId } from "../contract/digest-schema.ts";
-import { MERGE_KINDS } from "../contract/proposal-contract.ts";
 import { tags, topics } from "./catalog-tables.ts";
 import { items } from "./item-tables.ts";
+import { MERGE_KINDS } from "./proposal-tables.ts";
 import { listed, subjectsForKind } from "./schema-checks.ts";
 
 export const pins = sqliteTable(

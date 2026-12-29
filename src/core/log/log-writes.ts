@@ -5,11 +5,10 @@ import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { z } from "zod";
 
 import type { LogAction, FieldOf, LOG } from "../contract/log-actions.ts";
-import type { LogEntry } from "../contract/log-contract.ts";
 import { hasDigest } from "../digest-state/digest-stored.ts";
 import type { Database } from "../kernel/database.ts";
-import { among, inArray } from "../kernel/sql-expressions.ts";
-import { digests, logEntries, logStart, mergeRuns, tags, topics } from "../schema/schema.ts";
+import { inArray } from "../kernel/sql-expressions.ts";
+import { digests, logEntries, logStart, tags, topics } from "../schema/schema.ts";
 
 interface Leaves {
   readonly item: Readonly<{ id: number; title: SQLWrapper | string }>;
@@ -18,9 +17,6 @@ interface Leaves {
   readonly added: number;
   readonly removed: number;
   readonly picks: number;
-  readonly from: string;
-  readonly into: string;
-  readonly items: SQLWrapper | number;
 }
 
 type Written<Action extends LogAction> = {
@@ -50,9 +46,9 @@ function appended<Action extends LogAction>(
         added: sql`${values.added ?? null}`.as("added"),
         removed: sql`${values.removed ?? null}`.as("removed"),
         picks: sql`${values.picks ?? null}`.as("picks"),
-        mergedFrom: sql`${values.from ?? null}`.as("merged_from"),
-        mergedInto: sql`${values.into ?? null}`.as("merged_into"),
-        moved: sql`${values.items ?? null}`.as("moved"),
+        mergedFrom: sql<null>`null`.as("merged_from"),
+        mergedInto: sql<null>`null`.as("merged_into"),
+        moved: sql<null>`null`.as("moved"),
         itemId: sql`${values.item?.id ?? null}`.as("item_id"),
         topicId: sql`${values.topic?.id ?? null}`.as("topic_id"),
       })
@@ -140,38 +136,4 @@ export function loggedRelated(db: Database, itemId: number, picks: number) {
       { item: { id: itemId, title: digests.title }, picks },
     ),
   ];
-}
-
-export function loggedMerge(
-  db: Database,
-  {
-    action,
-    proposalId,
-    mergedFrom,
-    mergedInto,
-    when,
-  }: Readonly<{
-    action: Extract<LogEntry, { from: unknown }>["action"];
-    proposalId: number;
-    mergedFrom: string;
-    mergedInto: string;
-    when: Readonly<SQLWrapper>;
-  }>,
-) {
-  return appended(
-    db,
-    action,
-    { from: mergeRuns, where: sql`${mergeRuns.proposalId} = ${proposalId} and ${when}` },
-    { from: mergedFrom, into: mergedInto, items: mergeRuns.moved },
-  );
-}
-
-export function topicLogMoved(
-  db: Database,
-  { from, into, ids }: Readonly<{ from: number; into: number; ids: ReadonlyArray<number> }>,
-) {
-  return db
-    .update(logEntries)
-    .set({ topicId: into })
-    .where(and(eq(logEntries.topicId, from), among(logEntries.id, ids)));
 }

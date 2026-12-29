@@ -45,7 +45,7 @@ export function keptOutcome(
         overview: prompt.current,
       }),
     }),
-    continuation: [continuingOverview(db, topicId, sql`1`)],
+    continuation: [continuingOverview(db, topicId)],
   };
 }
 
@@ -66,5 +66,5 @@ export function revisedStored(
     overview,
   });
 
-  return { writes, continuation: [continuingOverview(db, context.topicId, sql`1`)] };
+  return { writes, continuation: [continuingOverview(db, context.topicId)] };
 }

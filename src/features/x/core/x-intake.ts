@@ -18,7 +18,6 @@ import { itemAtGeneration } from "./x-intake-writes.ts";
 export const xIntakeKind = defineBotOnlyKind({
   kind: X_INTAKE_TASK,
   context: IntakeContextSchema,
-  current: itemAtGeneration,
   holds: itemAtGeneration,
   describe: () => ({
     instructions: X_INTAKE_INSTRUCTIONS,

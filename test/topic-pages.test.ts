@@ -83,19 +83,6 @@ describe("a Topic page lists the Items of one Topic with their Summary lines, wh
     assert.deepEqual([topic.name, items.map(({ id }) => id)], ["Caf\u00E9", [saved["cafe"]]]);
     assert.deepEqual(await page("Cafe\u0301"), await page("caf\u00E9"));
   });
-
-  it("answers for the old name of a merged Topic, also when a merged Tag had that name", async () => {
-    instance.database.script(`
-      insert into tags (key, name) values ('ferries', 'Ferries');
-      insert into pins (kind, from_key, into_tag_id)
-        select 'tag-merge', old, tags.id from tags, (select 'boats' as old union select 'ships') where key = 'ferries';
-      insert into pins (kind, from_key, into_topic_id)
-        select 'topic-merge', 'boats', id from topics where key = 'istanbul';
-    `);
-
-    assert.deepEqual(await page("Boats"), await page("istanbul"));
-    assert.equal((await instance.send("GET", topicApiPath("ships"))).status, 404);
-  });
 });
 
 const answerOf = (id: number, next: string | null) =>
@@ -108,7 +95,6 @@ const answerOf = (id: number, next: string | null) =>
       builtFrom: 0,
       provider: true,
     },
-    disagreements: [],
     items: [
       {
         id,

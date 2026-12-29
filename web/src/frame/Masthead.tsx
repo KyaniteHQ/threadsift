@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { useMastheadPanels } from "../kit/use-panel.ts";
 import { MastheadBrand } from "../kit/Wordmark.tsx";
 import { LookPanel } from "../look/LookPanel.tsx";
-import { ProposalsNotice } from "./OpenProposals.tsx";
 import { PagesMenu } from "./PagesMenu.tsx";
 import { PrimaryNav } from "./PrimaryNav.tsx";
 import { useShell } from "./shell-context.ts";
@@ -30,11 +29,10 @@ export function Masthead({
           <PrimaryNav className="mh-nav" />
           {children}
           <div ref={end} className="mh-end">
-            <ProposalsNotice />
             {look.narrow || screen === "settings" ? null : (
               <LookPanel look={look} panel={panels.look} masthead={end} />
             )}
-            <PagesMenu compact={compact} menu={panels.menu} />
+            <PagesMenu menu={panels.menu} />
           </div>
         </div>
       </header>

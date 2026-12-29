@@ -8,7 +8,8 @@ import { MissingPage } from "../frame/MissingPage.tsx";
 import { Page, PageHead } from "../frame/PageFrame.tsx";
 import { titleOf } from "../frame/screens.ts";
 import { PageNotLoaded } from "../frame/Unreachable.tsx";
-import { TopicHead, TopicMain } from "./TopicParts.tsx";
+import { TopicItemsSection } from "./TopicItemsSection.tsx";
+import { TopicHead } from "./TopicParts.tsx";
 import { useTopicPage } from "./use-topic-page.ts";
 
 type Read = Readonly<ReturnType<typeof useTopicPage>>;
@@ -47,7 +48,7 @@ function Topic({ page }: Readonly<{ page: Read }>) {
         {ready === null ? (
           <LoadingTopicItems />
         ) : (
-          <TopicMain ready={ready} loadMore={page.loadMore} />
+          <TopicItemsSection state={ready} loadMore={page.loadMore} />
         )}
       </main>
     </Page>

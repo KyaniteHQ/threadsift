@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
 
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { enqueueRows } from "../../../core/jobs/job-rows.ts";
@@ -47,15 +46,7 @@ async function refusalOf(
 export async function startOverview(
   ports: JobPorts,
   topicId: number,
-  {
-    library = sql`1`,
-    when = sql`1`,
-    after = () => [],
-  }: Readonly<{
-    library?: Readonly<SQLWrapper>;
-    when?: Readonly<SQLWrapper>;
-    after?: (opened: SQL) => ReadonlyArray<BatchItem<"sqlite">>;
-  }> = {},
+  library: Readonly<SQLWrapper>,
 ): Promise<OverviewStart> {
   const { db } = ports;
 
@@ -63,12 +54,8 @@ export async function startOverview(
     return await whileOpen(async (): Promise<OverviewStart> => {
       const written = await heldBatch(
         db,
-        [
-          openingOverview(db, topicId),
-          ...after(sql`changes() > 0`),
-          overviewOpened(db, topicId),
-        ] as const,
-        sql`${library} and ${overviewStartable(topicId)} and ${when}`,
+        [openingOverview(db, topicId), overviewOpened(db, topicId)] as const,
+        sql`${library} and ${overviewStartable(topicId)}`,
       );
 
       if (written === null) return refusalOf(ports, topicId, library);

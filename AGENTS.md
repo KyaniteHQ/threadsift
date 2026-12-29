@@ -34,13 +34,13 @@ A roadmap item can name one more. Decide every other approval yourself.
 
 ## Traps
 
-- One module owns the writes of a state; call it. A job closes only through `job-close.ts`. A Restore changes only through `restore-lifecycle.ts`. A Proposal changes only through the proposal lifecycle module, except that triggers remove one that is not accepted when its subject is deleted. The lint refuses a write it cannot match to an owner, except in the modules of `unnamedTableWrites`, such as Restore.
+- One module owns the writes of a state; call it. A job closes only through `job-close.ts`. A Restore changes only through `restore-lifecycle.ts`. The lint refuses a write it cannot match to an owner, except in the modules of `unnamedTableWrites`, such as Restore.
 - A write that follows an answer names the session, claim or revision the answer was about, in the same statement, so a late answer changes nothing (`ofSession`, `atRevision`).
 - Guard the effect itself. A read goes stale before the write, retry or cleanup that trusts it: Restore can put a new file under a name you checked.
 - States that exclude each other are one discriminated union.
 - Every call that waits on something outside has a deadline, derived from the side that sets the wait.
 - On Cloudflare a queue job can run far from D1, at about 150 ms a call, so count a job's database calls; a local run hides this.
-- Start independent reads together (`Promise.all`) only after a timing run shows a gain ([Speed](docs/architecture/speed.md)). A `db.batch` is one call and needs none.
+- Start independent reads together (`Promise.all`) only after a timing run shows a gain ([Speed](docs/architecture/speed.md)). A `db.batch` is one call and needs none. A Drizzle query runs each time it is awaited. To start one ahead, call an async function that awaits it; a bare query given to `startedAhead` runs twice.
 - A write the screen may repeat accepts the answer of its own first try, because a timed-out call may have landed. A Note save is the exception: it keeps its first revision and shows the conflict.
 - Until v1.0.0 nothing serves an older build, an older client or an older tab: a schema change converts the owner's own Instances once, and no code stays that reads the old form. A conversion loses no saved Item, Digest, Note or Highlight. Prove it with the edge values the old build accepted: empty, maximum length, a leading NUL, a lone surrogate, Unicode whitespace.
 - Parse outside data with Zod where it enters.
@@ -70,7 +70,7 @@ A doc holds what code, tests, config and `git log` cannot show: a short rule, th
 | Which order and checks a batch of several modules needs, before you rewrite or call one | `docs/architecture/module-rules.md` |
 | What makes a module fast, before you change its queries, batches or limits | `docs/architecture/speed.md` |
 | Workflows, deploy, releases, rollback | `docs/architecture/ci-releases-and-rollback.md` |
-| Topic pages, Index, Related Items, Log, Proposals, Pins | `docs/wiki.md` |
+| Topic pages, Index, Related Items, Log | `docs/wiki.md` |
 | Screens | the `layout-check` skill, then `PRODUCT.md`, `DESIGN.md`, `design/system/tokens.css` (the one source of values) |
 | What is unbuilt, unverified or next | [the roadmap](roadmap.md) |
 | Which build an Instance runs | `docs/architecture/ci-releases-and-rollback.md`, Which build an Instance runs |

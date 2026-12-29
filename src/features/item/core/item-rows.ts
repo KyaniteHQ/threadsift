@@ -1,26 +1,11 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { among } from "../../../core/kernel/sql-expressions.ts";
 import { items, media } from "../../../core/schema/schema.ts";
 
 export function itemPlaced(db: Database, itemId: number, topicId: SQL) {
   return db.update(items).set({ topicId }).where(eq(items.id, itemId));
-}
-
-export function topicItemsMoved(
-  db: Database,
-  {
-    loser,
-    survivor,
-    itemIds,
-  }: Readonly<{ loser: number; survivor: number; itemIds: ReadonlyArray<number> }>,
-) {
-  return db
-    .update(items)
-    .set({ topicId: survivor })
-    .where(and(eq(items.topicId, loser), among(items.id, itemIds)));
 }
 
 export interface NamedFile {

@@ -30,7 +30,6 @@
   --mh-bg: var(--bg);
   --mh-ink: var(--text);
   --mh-current: var(--mh-ink);
-  --mh-notice: var(--notice);
   position: relative;
   z-index: var(--z-mast);
   min-width: 0;
@@ -123,52 +122,21 @@
   font-weight: inherit;
   letter-spacing: 0;
 }
-.mh-notice {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-block-size: calc(var(--target) - var(--s2) * 2);
-  padding-inline: var(--s2);
-  background: var(--notice-bg);
-  color: var(--mh-notice);
-  font-weight: var(--w-ctl);
-  text-decoration: none;
-  text-underline-offset: 0.22em;
-}
-.mh-notice::after {
-  content: "";
-  position: absolute;
-  inset: calc(var(--s2) * -1) 0;
-}
 @media (hover: hover) {
-  .mh-link:not([aria-current]):hover,
-  .mh-notice:hover {
+  .mh-link:not([aria-current]):hover {
     text-decoration: underline 1px;
   }
 }
-.mh-menu {
-  position: relative;
-}
-.mh-lines,
-.mh-dot {
+.mh-lines {
   display: none;
-}
-.mh-dot {
-  position: absolute;
-  inset-block-start: var(--s2);
-  inset-inline-end: var(--s2);
-  width: var(--s2);
-  height: var(--s2);
-  border-radius: 50%;
-  background: var(--mh-notice);
 }
 .mh-row[data-compact] {
   justify-content: space-between;
 }
-.mh-row[data-compact] :is(.mh-nav, .mh-notice, .mh-word) {
+.mh-row[data-compact] :is(.mh-nav, .mh-word) {
   display: none;
 }
-.mh-row[data-compact] :is(.mh-lines, .mh-dot) {
+.mh-row[data-compact] .mh-lines {
   display: block;
 }
 .app[data-bp~="narrow"] .mh-row {
@@ -200,20 +168,11 @@
   background-position: 50% 68%;
   background-size: 5.5em 0.42em;
 }
-[data-style="marker"] .mh-dot {
-  background: var(--text);
-}
-@media (forced-colors: active) {
-  .app .mh-dot {
-    background: CanvasText;
-  }
-}
 
 [data-style="field"] .masthead {
   --mh-bg: var(--band);
   --mh-ink: var(--on-band);
   --mh-current: var(--band-acc);
-  --mh-notice: var(--band-acc);
   --mh-line: var(--band-ctl-line);
 }
 [data-style="field"] .masthead .paste-row {
@@ -225,7 +184,6 @@
 .app[data-style="gallery"][data-bp~="single"] .frame:has(> .lib) > .masthead {
   --mh-bg: var(--band);
   --mh-ink: var(--on-band);
-  --mh-notice: var(--on-band);
   --mh-line: var(--band-ctl-line);
 
   & .paste-row {
@@ -248,11 +206,6 @@
   flex-direction: column;
   gap: var(--s4);
   padding: var(--s6) var(--edge) var(--s5);
-}
-.pg-name {
-  display: flex;
-  align-items: center;
-  gap: var(--s1);
 }
 .pg-title {
   min-width: 0;
@@ -350,19 +303,12 @@
   --wall: clamp(230px, 24vw, 400px);
   --wall-pad: var(--wall-gutter);
 
-  & .pg-name {
-    flex-wrap: wrap;
-    row-gap: var(--s3);
-  }
   & .pg-head:not([data-topic]) {
     --acc-ink: var(--on-band);
     container-type: inline-size;
   }
   & .pg-head:not([data-topic]) .pg-title {
     font-size: min(var(--t-page), 22cqi);
-  }
-  & .pg-title + button {
-    margin-inline-start: calc(var(--s1-5) * -1);
   }
   &:has(.pg-head[data-topic]) {
     --wall: var(--wall-w);

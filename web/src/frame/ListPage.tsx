@@ -24,15 +24,13 @@ interface Source<Page extends PagedPage> {
 export function ListPage<Page extends PagedPage>({
   source,
   text,
-  help,
   rows,
   ghost: Ghost,
   children,
 }: Readonly<{
   source: Source<Page>;
   text: ListText;
-  help?: string | undefined;
-  rows?: "days" | "proposals";
+  rows?: "days";
   ghost?: () => ReactNode;
   children: (ready: PagedReady<Page>) => ReactNode;
 }>) {
@@ -46,7 +44,7 @@ export function ListPage<Page extends PagedPage>({
   if (state.status === "failed") return <PageNotLoaded retry={retryLoad} />;
 
   return (
-    <PageFrame title={text.title} ready={!loading} help={help}>
+    <PageFrame title={text.title} ready={!loading}>
       <main className="pg-col" data-rows={rows} aria-busy={loading}>
         {state.status === "loading" ? (
           <Ghosts label={text.loading}>{Ghost === undefined ? null : <Ghost />}</Ghosts>
@@ -89,7 +87,7 @@ export function ListRows({
         <LoadMore
           more={ready.more}
           failedText={text.loadMoreFailed}
-          disabled={ready.more === "loading" || ready.rereading}
+          disabled={ready.more === "loading"}
           loadMore={more}
         />
       )}

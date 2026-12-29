@@ -78,9 +78,6 @@
 .pg-col[data-rows="days"] > :nth-child(1 of :not(.vh, .empty)) {
   padding-block-start: var(--s5);
 }
-.pg-col[data-rows="proposals"] > :nth-child(1 of :not(.vh, .empty)) {
-  padding-block-start: var(--s7);
-}
 .pg-col[data-rows="steps"] {
   padding-block-start: var(--s7);
 }

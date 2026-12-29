@@ -19,12 +19,12 @@ import { lostOutcome } from "./guarded-outcome.ts";
 
 function currentOf<Context>(
   schema: z.ZodType<Context>,
-  current: (context: Context) => Readonly<SQLWrapper>,
+  holds: (context: Context) => Readonly<SQLWrapper>,
 ): KindFace["current"] {
   return (contextText) => {
     const parsed = parsedJson(schema, contextText);
 
-    return parsed === null ? sql`0` : current(parsed);
+    return parsed === null ? sql`0` : holds(parsed);
   };
 }
 
@@ -65,7 +65,7 @@ export function botFace<Context, Result, Basis, Job extends AiJob>(
 
   return {
     prepare: preparedFor(declaration),
-    current: currentOf(declaration.context, declaration.current),
+    current: currentOf(declaration.context, declaration.holds),
     describe,
     parse,
     apply: appliedFor(declaration),
@@ -75,7 +75,7 @@ export function botFace<Context, Result, Basis, Job extends AiJob>(
 export function botOnlyFace<Context, Job extends AiJob>(
   declaration: Readonly<BotOnlyDeclaration<Context, Job>>,
 ): KindFace<Job> {
-  const { context, current, describe, holds, kind, prepare } = declaration;
+  const { context, describe, holds, kind, prepare } = declaration;
 
   return {
     prepare: async (ports, job) => {
@@ -88,7 +88,7 @@ export function botOnlyFace<Context, Job extends AiJob>(
         start: { ...startOf(kind, prepared), holds: holds(prepared.context) },
       };
     },
-    current: currentOf(context, current),
+    current: currentOf(context, holds),
     describe: (contextText) => {
       const parsed = parsedJson(context, contextText);
 

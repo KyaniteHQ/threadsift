@@ -13,7 +13,6 @@ import type {
   WaitReason,
 } from "../contract/job-contract.ts";
 import { resultsOf } from "../kernel/batch-results.ts";
-import type { ResultOf } from "../kernel/batch-results.ts";
 import type { Database } from "../kernel/database.ts";
 import { bestEffort, loggable } from "../kernel/failure-log.ts";
 import { guardedResults } from "../kernel/guards.ts";
@@ -76,29 +75,15 @@ export function holding(job: JobClaim) {
 
 export type OpenedJobs = ReadonlyArray<Readonly<{ id: number }>>;
 
-export type OpeningWrite = ReturnType<typeof insertedJobs>;
-
-export async function guardedOpenings(
+export async function guardedOpening(
   db: Database,
   condition: Readonly<SQLWrapper>,
-  {
-    before,
-    opening: openings,
-    after = [],
-  }: Readonly<{
-    before: JobWrites;
-    opening: ReadonlyArray<OpeningWrite>;
-    after?: JobWrites;
-  }>,
+  { before, opening }: Readonly<{ before: JobWrites; opening: ReturnType<typeof insertedJobs> }>,
 ): Promise<OpenedJobs | null> {
-  const writes = [...before, ...openings, ...after];
+  const writes = [...before, opening];
   const results = await guardedResults(db, condition, writes);
 
-  return results === null ? null : openedBy(openings, resultsOf(writes, results));
-}
-
-export function openedBy(openings: ReadonlyArray<OpeningWrite>, resultOf: ResultOf) {
-  return openings.flatMap((opening) => resultOf(opening));
+  return results === null ? null : resultsOf(writes, results)(opening);
 }
 
 export type RunJobKind = JobKindAbout<"export" | "restore">;
@@ -189,22 +174,6 @@ export function openingTopicJob(
   return insertedJobs(db, {
     from: topics,
     subject: { topicId: topics.id },
-    queued: { kind, nextAttemptAt: now },
-    where,
-  });
-}
-
-export function openingLibraryJob(
-  db: Database,
-  {
-    kind,
-    now,
-    where,
-  }: Readonly<{ kind: JobKindAbout<"library">; now: number; where: Readonly<SQLWrapper> }>,
-) {
-  return insertedJobs(db, {
-    from: sql`(select 1)`,
-    subject: {},
     queued: { kind, nextAttemptAt: now },
     where,
   });

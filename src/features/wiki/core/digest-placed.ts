@@ -6,12 +6,12 @@ import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import { itemTagsSet } from "../../../core/digest-state/item-tags.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { amongJson } from "../../../core/kernel/sql-expressions.ts";
 import { statementsOf } from "../../../core/library-hold/change.ts";
 import { loggedDigest, loggedTopic } from "../../../core/log/log-writes.ts";
 import { tags, topics } from "../../../core/schema/schema.ts";
 import { itemPlaced } from "../../item/core/item-rows.ts";
 import { CATALOG_VERSION, bumpVersion } from "./catalog.ts";
-import { pinReads, pinnedDigest } from "./pins.ts";
 import { departingOverview, openingOverview } from "./topic-departure.ts";
 
 type NamedTag = Readonly<Pick<typeof tags.$inferSelect, "key" | "name">>;
@@ -34,9 +34,20 @@ function catalogEntries(digest: Readonly<Digest>) {
 
 type CatalogEntries = Readonly<ReturnType<typeof catalogEntries>>;
 
-function storedTagNames(known: ReadonlyArray<NamedTag>, entries: CatalogEntries) {
-  const named = new Map(known.map(({ key, name }) => [key, name]));
-  const wanted = entries.tags.map(({ key, name }) => ({ key, name: named.get(key) ?? name }));
+export async function knownTags(
+  db: Database,
+  digest: Readonly<Digest>,
+): Promise<ReadonlyMap<string, string>> {
+  const known = await db
+    .select({ key: tags.key, name: tags.name })
+    .from(tags)
+    .where(amongJson(tags.key, catalogEntries(digest).tagKeys));
+
+  return new Map(known.map(({ key, name }) => [key, name]));
+}
+
+function storedTagNames(known: ReadonlyMap<string, string>, entries: CatalogEntries) {
+  const wanted = entries.tags.map(({ key, name }) => ({ key, name: known.get(key) ?? name }));
 
   return {
     names: wanted.map(({ name }) => name),
@@ -100,19 +111,21 @@ export interface PlacedDigest {
   readonly writes: (itemId: number, title: string) => ReadonlyArray<BatchItem<"sqlite">>;
 }
 
-export async function placedDigest(db: Database, digest: Readonly<Digest>): Promise<PlacedDigest> {
-  const [pins, knownTags] = await db.batch(pinReads(db, digest));
-  const pinned = pinnedDigest(digest, pins);
-  const entries = catalogEntries({ ...digest, tags: pinned.tags, topic: pinned.topic });
-  const tagNames = storedTagNames(knownTags, entries);
+export function placedDigest(
+  db: Database,
+  digest: Readonly<Digest>,
+  known: ReadonlyMap<string, string>,
+): PlacedDigest {
+  const entries = catalogEntries(digest);
   const topicKey = entries.topic.key;
   const { tagKeys } = entries;
+  const tagNames = storedTagNames(known, entries);
 
   return {
     topicKey,
     tagKeys,
     tagNames: tagNames.names,
-    current: sql`${pinned.current} and ${tagNames.current}`,
+    current: tagNames.current,
     knownAt: (version) => catalogCurrent(version, entries),
     writes: (itemId, title) => [
       ...linkingWrites(db, itemId, entries),

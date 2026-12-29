@@ -15,16 +15,25 @@ import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, unrevised } from "./library-fixtures.ts";
 import { restoreStatus, restoredDone, startedRestore } from "./restore-fixtures.ts";
-import {
-  LIBRARY_CHANGED,
-  databaseNameOf,
-  proposedMerges,
-  sentFromLibrary,
-} from "./session-fixtures.ts";
+import { LIBRARY_CHANGED, databaseNameOf, sentFromLibrary } from "./session-fixtures.ts";
 import { entriesOf, manifestOf, recordLines } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
 
 const AnswerSchema = restoreAnswerSchema("finished", "not-resumable");
+
+const OLD_DECISIONS = `
+  begin;
+  insert into tags (id, key, name) values (901, 'quay', 'Quay'), (902, 'quays', 'Quays');
+  insert into topics (id, key, name) values (901, 'dock', 'Dock'), (902, 'docks', 'Docks');
+  insert into proposals (id, kind, reason, state) values
+    (1, 'tag-merge', 'Same.', 'accepted'), (2, 'topic-merge', 'Same.', 'open'), (3, 'overview-gap', null, 'rejected');
+  insert into tag_merge_proposals (proposal_id, kind, from_tag_id, into_tag_id) values (1, 'tag-merge', 901, 902);
+  insert into topic_merge_proposals (proposal_id, kind, from_topic_id, into_topic_id) values (2, 'topic-merge', 901, 902);
+  insert into overview_gap_proposals (proposal_id, kind, topic_id) values (3, 'overview-gap', 901);
+  insert into merge_runs (proposal_id, kind, cursor, moved, revision, failed_runs) values (1, 'tag-merge', 1, 1, 0, 0);
+  insert into pins (kind, from_key, into_tag_id) values ('tag-merge', 'kade', 901);
+  commit;
+`;
 
 const idsFound = async (instance: Instance, query: string) =>
   (await instance.read("GET", `/api/items${query}`, ItemListResponseSchema)).items
@@ -45,7 +54,7 @@ describe("a Restore of an Export that took several slices brings the library bac
     topId = Math.max(...library.ids);
     assert.equal((await source.send("DELETE", `/api/items/${String(topId)}`)).status, 204);
     assert.equal((await source.send("PATCH", "/api/settings/look", { theme: "dark" })).status, 204);
-    proposedMerges(source);
+    source.database.script(OLD_DECISIONS);
     source.database.exec("update items set read_to_end = 1 where id = ?", library.highlightedId);
     zip = await exportedZip(source);
     entries = await entriesOf(zip);

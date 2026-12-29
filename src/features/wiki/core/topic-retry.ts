@@ -5,9 +5,8 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { libraryChanged, showsLibrary } from "../../../core/library-hold/library-identity.ts";
 import type { ShownLibrary } from "../../../core/library-hold/library-identity.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
-import type { Side } from "./merge-unit.ts";
 import { startOverview } from "./overview-start.ts";
-import { topicOfKey } from "./topic-lookup.ts";
+import { topicIdOf } from "./topic-lookup.ts";
 import { overviewOpened } from "./topic-overview-lifecycle.ts";
 import { readTopicOverview } from "./topic-page.ts";
 
@@ -32,11 +31,11 @@ async function refusedAs(
 
 async function retryingTopic(
   ports: Ports,
-  topic: Readonly<Side>,
+  topicId: number,
   shown: ShownLibrary,
 ): Promise<OverviewRetry> {
   const { db } = ports;
-  const result = await startOverview(ports, topic.id, { library: showsLibrary(shown) });
+  const result = await startOverview(ports, topicId, showsLibrary(shown));
 
   switch (result.kind) {
     case "no-provider":
@@ -46,12 +45,12 @@ async function retryingTopic(
     case "restoring":
       return refusedAs("restoring", db, shown);
     case "stale":
-      return retryingTopic(ports, topic, shown);
+      return retryingTopic(ports, topicId, shown);
     case "open": {
       const retried = await whileOpen(() =>
         heldBatch(
           db,
-          [overviewOpened(db, topic.id, jobIsOpen(result.jobId))] as const,
+          [overviewOpened(db, topicId, jobIsOpen(result.jobId))] as const,
           showsLibrary(shown),
         ),
       );
@@ -69,7 +68,7 @@ async function retryingTopic(
     }
   }
 
-  return { outcome: "started", overview: (await readTopicOverview(db, topic.id)).overview };
+  return { outcome: "started", overview: (await readTopicOverview(db, topicId)).overview };
 }
 
 export async function retryOverview(
@@ -77,9 +76,9 @@ export async function retryOverview(
   keyText: string,
   shown: ShownLibrary,
 ): Promise<OverviewRetry> {
-  const topic = await topicOfKey(ports.db, keyText);
+  const topicId = await topicIdOf(ports.db, keyText);
 
-  if (topic !== null) return retryingTopic(ports, topic, shown);
+  if (topicId !== null) return retryingTopic(ports, topicId, shown);
 
   return refusedAs("unknown-topic", ports.db, shown);
 }

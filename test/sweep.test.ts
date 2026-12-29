@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
 import { sweep } from "../src/core/compose/sweep.ts";
 import { temporaryPrefix } from "../src/core/contract/file-keys.ts";
+import { claims, holdClaim } from "./claim-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { storedItem } from "./reading-fixtures.ts";
 import { holdLibrary } from "./restore-fixtures.ts";
-import { claims, holdClaim } from "./weekly-claim-fixtures.ts";
 
 const NOW = 1_800_000_000_000;
 const FAR = 9_000_000_000_000;

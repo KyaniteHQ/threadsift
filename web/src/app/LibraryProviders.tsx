@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import { OpenProposalsProvider } from "../frame/OpenProposals.tsx";
 import { ShellContext } from "../frame/shell-context.ts";
 import type { Shell } from "../frame/shell-context.ts";
 import { LibraryStoreContext, useNewLibraryStore } from "../store/library-store.ts";
@@ -13,9 +12,7 @@ export function LibraryProviders({
 
   return (
     <ShellContext value={shell}>
-      <LibraryStoreContext value={store}>
-        <OpenProposalsProvider>{children}</OpenProposalsProvider>
-      </LibraryStoreContext>
+      <LibraryStoreContext value={store}>{children}</LibraryStoreContext>
     </ShellContext>
   );
 }

@@ -18,7 +18,6 @@ export const relatedKind = defineAiKind({
   context: ContextSchema,
   label: "Related pick",
   task: ({ sent }) => relatedPickTask(sent.map(({ id }) => id)),
-  current: versionsHold,
   holds: versionsHold,
   prepare: async ({ db }, job: ClaimedItemJob) => {
     const prepared = await preparedRelated(db, job.itemId);

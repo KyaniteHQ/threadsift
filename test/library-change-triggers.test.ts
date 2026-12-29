@@ -8,7 +8,7 @@ import { libraryChangeTriggers } from "../src/features/backup/core/library-chang
 import { itemRevisionTriggers } from "../src/features/item/core/item-revision-triggers.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
-import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
+import { keepPassage, textHolding } from "./passage-fixtures.ts";
 
 const PASSAGE = "quartz seam";
 

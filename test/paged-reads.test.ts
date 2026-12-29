@@ -6,9 +6,8 @@ import { z } from "zod";
 
 import { watchedStatements } from "./database-connection.ts";
 import { Instance } from "./instance.ts";
-import { seedTopicItems } from "./pin-fixtures.ts";
-import { seedProposal } from "./proposal-seed.ts";
 import { sortedReadsOf } from "./statement-plans.ts";
+import { seedTopicItems } from "./topic-fixtures.ts";
 
 const ROWS = 101;
 
@@ -45,16 +44,11 @@ const READ = /^\s*(?:select|with)\b/iu;
 function seed(instance: Instance): void {
   instance.database.script(`
     ${NUMBERS} insert into topics (id, key, name) select i, 'topic ' || i, 'Topic ' || i from n;
-    ${NUMBERS} insert into tags (id, key, name) select i, 'tag ' || i, 'Tag ' || i from n;
     ${NUMBERS} insert into log_entries (action, at, path) select 'vault-file-skipped', i, i || '.md' from n;`);
   seedTopicItems(instance, { topicId: 1, from: 1, items: ROWS });
   instance.database.script(`
     ${NUMBERS} insert into highlights (item_id, exact, prefix, suffix, hint, created_at, status)
     select i, 'kept', '', '', 0, i, 'lost' from n;`);
-
-  for (let from = 2; from <= ROWS; from += 1) {
-    seedProposal(instance, "tag-merge", { fromTagId: from, intoTagId: 1 });
-  }
 }
 
 type Parameter = z.infer<typeof ParametersSchema>[number];

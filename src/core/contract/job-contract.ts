@@ -40,9 +40,9 @@ export const AI_WORK = {
   x_verify: false,
   related_pick: true,
   topic_overview: true,
-  proposals: true,
-  topic_proposals: true,
-  disagreement_proposals: true,
+  proposals: false,
+  topic_proposals: false,
+  disagreement_proposals: false,
   export: false,
   restore: false,
 } as const satisfies Readonly<Record<JobKind, boolean>>;
