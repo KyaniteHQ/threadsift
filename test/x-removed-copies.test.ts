@@ -12,7 +12,7 @@ import { chatModel } from "./chat-model.ts";
 import { readyExport } from "./export-restore-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { paste, until } from "./library-fixtures.ts";
+import { paste, saveProvider, until } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
 import { plantedRow } from "./planted-row.ts";
 import { AUTHOR, AUTHOR_ID, ROOT_ID, lookup, photo, post, searchPage } from "./x-api-fixtures.ts";
@@ -224,12 +224,7 @@ async function readAndDigested(t: TestContext) {
 
   await idle(instance);
   await highlighted(instance, id);
-  await instance.send("PUT", "/api/settings/ai", {
-    provider: "openai-compatible",
-    baseUrl: `${model.url}/v1`,
-    model: "offline",
-    key: "not-used",
-  });
+  await saveProvider(instance, `${model.url}/v1`);
   await idle(instance);
   await paste(instance, "later", { title: "Later", topic: TOPIC, tags: ["backups"] });
   await idle(instance);

@@ -6,8 +6,8 @@ import { z } from "zod";
 import { AI_INPUT_BYTES } from "../src/core/contract/ai-contract.ts";
 import { utf8Length } from "../src/core/contract/encoding.ts";
 import type { Instance } from "./instance.ts";
-import { paste } from "./library-fixtures.ts";
-import { addTag, libraryWithout, mergeModel, saveModel, weeklyCheck } from "./merge-model.ts";
+import { paste, saveProvider } from "./library-fixtures.ts";
+import { addTag, libraryWithout, mergeModel, weeklyCheck } from "./merge-model.ts";
 import type { MergeModel } from "./merge-model.ts";
 
 const longName = (index: number) => `a long tag name ${String(index).padStart(4, "0")}`;
@@ -20,7 +20,7 @@ describe("a library whose names fit one request", () => {
     model = await mergeModel();
     instance = await libraryWithout();
     await paste(instance, "one", { title: "One", tags: ["postgres", "postgresql"] });
-    await saveModel(instance, model);
+    await saveProvider(instance, `${model.url}/v1`);
   });
 
   afterAll(async () => {
@@ -57,7 +57,7 @@ describe("a library whose names do not fit one request", () => {
       "insert into item_tags (item_id, tag_id) select i.id, t.id from items as i join tags as t on i.id = (select min(id) from items) or t.name >= ?",
       longName(400),
     );
-    await saveModel(instance, model);
+    await saveProvider(instance, `${model.url}/v1`);
   });
 
   afterAll(async () => {

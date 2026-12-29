@@ -4,14 +4,13 @@ import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
 import type { Instance } from "./instance.ts";
-import { paste, until } from "./library-fixtures.ts";
+import { paste, saveProvider, until } from "./library-fixtures.ts";
 import {
   addTag,
   dueCheck,
   libraryWithout,
   mergeModel,
   openMerges,
-  saveModel,
   tagId,
   weeklyCheck,
 } from "./merge-model.ts";
@@ -34,7 +33,7 @@ describe("the weekly Tag check checks the merges it gets back", () => {
 
     for (const name of fillers) addTag(instance, name);
 
-    await saveModel(instance, model);
+    await saveProvider(instance, `${model.url}/v1`);
   });
 
   beforeEach(() => {

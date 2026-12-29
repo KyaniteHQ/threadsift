@@ -7,6 +7,7 @@ import { VerifyResultSchema } from "../src/core/contract/ai-settings-contract.ts
 import { chatReply } from "./chat-model.ts";
 import { VERIFY_ANSWER, VERIFY_PATH } from "./grok-bot-provider-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+import { saveProvider } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
 
 const TaskSchema = z.object({ state: z.string(), refusal: z.string().nullable() });
@@ -27,14 +28,7 @@ async function verifiedWith(answer: () => Response) {
 
   cleanup.defer(model.stop);
 
-  const saved = await instance.send("PUT", "/api/settings/ai", {
-    provider: "openai-compatible",
-    baseUrl: `${model.url}/v1`,
-    model: "offline",
-    key: "not-used",
-  });
-
-  assert.equal(saved.status, 200, saved.body);
+  await saveProvider(instance, `${model.url}/v1`);
 
   const verified = await instance.read("POST", VERIFY_PATH, VerifyResultSchema);
 

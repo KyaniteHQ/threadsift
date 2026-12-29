@@ -1,5 +1,3 @@
-import assert from "node:assert/strict";
-
 import { z } from "zod";
 
 import { chatModel } from "./chat-model.ts";
@@ -41,17 +39,6 @@ export function libraryWithout(): Promise<Instance> {
   return preparedInstance({ secretKey: SECRET_KEY }, async (instance) => {
     await instance.setUp();
   });
-}
-
-export async function saveModel(instance: Instance, model: MergeModel): Promise<void> {
-  const saved = await instance.send("PUT", "/api/settings/ai", {
-    provider: "openai-compatible",
-    baseUrl: `${model.url}/v1`,
-    model: "offline",
-    key: "not-used",
-  });
-
-  assert.equal(saved.status, 200);
 }
 
 export const tagId = (instance: Instance, name: string): number =>
