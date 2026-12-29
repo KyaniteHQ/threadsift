@@ -28,6 +28,16 @@ async function applyingProposal(instance: Instance) {
   return { proposal, loser };
 }
 
+const failPins = (instance: Instance): void => {
+  instance.database.script(
+    "create trigger test_on_pin before insert on pins begin select raise(abort, 'the unit fails'); end;",
+  );
+};
+
+const allowPins = (instance: Instance): void => {
+  instance.database.script("drop trigger test_on_pin");
+};
+
 const unchanged = ({ instance, loser }: Library): void => {
   assert.equal(itemsOf(instance, loser), 3);
   assert.equal(instance.database.count("select count(*) as n from pins"), 0);
@@ -43,9 +53,7 @@ describe("Accept of a Topic row hands back a failed first unit", () => {
     withLibrary(async (library) => {
       const { instance, proposal } = library;
 
-      instance.database.script(
-        "create trigger test_on_pin before insert on pins begin select raise(abort, 'the unit fails'); end;",
-      );
+      failPins(instance);
 
       instance.expectFault();
       assert.deepEqual(await answerOf(instance, proposal), [500, { error: "Internal error" }]);
@@ -55,7 +63,7 @@ describe("Accept of a Topic row hands back a failed first unit", () => {
         1,
       );
       unchanged(library);
-      instance.database.script("drop trigger test_on_pin");
+      allowPins(instance);
       await acceptsAtOnce(library);
     }));
 });
@@ -72,9 +80,7 @@ describe("the sweep stage records failed Topic merge units", () => {
 
   it("counts each run of the merges stage whose unit fails, shows the count on the Proposals page, and finishes once the cause is gone", async () => {
     const { proposal: second } = await applyingProposal(instance);
-    instance.database.script(
-      "create trigger test_on_pin before insert on pins begin select raise(abort, 'the unit fails'); end;",
-    );
+    failPins(instance);
 
     const failedRuns = (): number =>
       instance.database.count(
@@ -98,7 +104,7 @@ describe("the sweep stage records failed Topic merge units", () => {
       mergesOf(page).map(({ id, state, failedRuns: shown }) => [id, state, shown]),
       [[second, "applying", 3]],
     );
-    instance.database.script("drop trigger test_on_pin");
+    allowPins(instance);
     await nextSweep(instance);
 
     assert.deepEqual(headsOf(instance), [[second, "accepted"]]);
