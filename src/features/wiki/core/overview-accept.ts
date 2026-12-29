@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
-import { libraryChanged, showsLibrary } from "../../../core/library-hold/library-identity.ts";
+import { showsLibrary } from "../../../core/library-hold/library-identity.ts";
 import type { ShownLibrary } from "../../../core/library-hold/library-identity.ts";
 import { overviewGapProposals, proposals } from "../../../core/schema/schema.ts";
 import { startOverview } from "./overview-start.ts";
@@ -27,8 +27,6 @@ export async function acceptOverviewGap(
 ): Promise<OverviewGapAcceptance> {
   const { db } = ports;
 
-  if (await libraryChanged(db, shown)) return "not-current";
-
   const [row] = await db
     .select({ state: proposals.state, topicId: overviewGapProposals.topicId })
     .from(proposals)
@@ -40,7 +38,8 @@ export async function acceptOverviewGap(
   if (row.state !== "open") return "not-open";
 
   const started = await startOverview(ports, row.topicId, {
-    when: sql`${showsLibrary(shown)} and ${stillOpen(id, row.topicId)}`,
+    library: showsLibrary(shown),
+    when: stillOpen(id, row.topicId),
     after: (opened) => proposalAccepted(db, "overview-gap", id, opened),
   });
 
