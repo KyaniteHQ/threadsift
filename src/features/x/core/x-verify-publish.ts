@@ -5,8 +5,9 @@ import { verificationOf } from "../../../core/x-verifications/x-verification-rea
 import type { Verification } from "../../../core/x-verifications/x-verification-read.ts";
 import { settledThread } from "../../item/core/fetch-content.ts";
 import {
-  fewerXRepliesThanStored,
+  fewerXRepliesThan,
   holdsAtLeastStoredXReplies,
+  storedReplyCounts,
 } from "../../item/core/stored-x-replies.ts";
 import { progressOf } from "./x-verify-state.ts";
 import type { Progress } from "./x-verify-state.ts";
@@ -66,7 +67,10 @@ async function published(
   row: Readonly<Verification>,
   ready: Readonly<Ready>,
 ): Promise<SettledOutcome> {
-  const thread = await publishableThread(ports.db, job.itemId, ready);
+  const [thread, stored] = await Promise.all([
+    publishableThread(ports.db, job.itemId, ready),
+    storedReplyCounts(ports.db, job.itemId),
+  ]);
 
   if (thread === null) {
     report("x-fetch-refused", { category: "answer-refused" });
@@ -74,7 +78,7 @@ async function published(
     return withdrawn(ports, job, row.revision, "x-answer-refused");
   }
 
-  if (await fewerXRepliesThanStored(ports.db, job.itemId, thread)) {
+  if (fewerXRepliesThan(stored, thread)) {
     report("x-fetch-refused", { category: "fewer-replies" });
 
     return withdrawn(ports, job, row.revision, "x-fewer-replies");
