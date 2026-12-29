@@ -106,9 +106,9 @@ interface Quoted {
   readonly author: string;
 }
 
-function chainOf(root: ApiPost, known: Readonly<Known>): ReadonlyArray<Quoted> {
+function chainOf(root: ApiPost | undefined, known: Readonly<Known>): ReadonlyArray<Quoted> {
   const chain: Array<Quoted> = [];
-  let next = referenced(root, "quoted");
+  let next = root === undefined ? null : referenced(root, "quoted");
 
   while (next !== null && chain.length < X_QUOTES_MAX) {
     const post = known.posts.get(next);
@@ -185,14 +185,16 @@ function replyOf(
   };
 }
 
-export function threadOf(reads: Readonly<XApiReads>): XReadThread | null {
+function threadFrom(
+  reads: Readonly<XApiReads>,
+  chain: ReadonlyArray<Quoted>,
+  known: Readonly<Known>,
+): XReadThread | null {
   const root = reads.root?.data;
-  const known = knownOf(reads);
   const author = root === undefined ? null : handleOf(root.author_id, known);
 
   if (root === undefined || author === null) return null;
 
-  const chain = chainOf(root, known);
   const candidates = candidatesOf(reads, { post: root, author }, chain, known);
 
   return {
@@ -211,12 +213,17 @@ export function threadOf(reads: Readonly<XApiReads>): XReadThread | null {
   };
 }
 
+export function threadOf(reads: Readonly<XApiReads>): XReadThread | null {
+  const known = knownOf(reads);
+
+  return threadFrom(reads, chainOf(reads.root?.data, known), known);
+}
+
 function quoteToExpand(
   reads: Readonly<XApiReads>,
-  root: ApiPost,
+  chain: ReadonlyArray<Quoted>,
   known: Readonly<Known>,
 ): string | null {
-  const chain = chainOf(root, known);
   const last = chain.at(-1)?.post;
 
   if (last === undefined || chain.length >= X_QUOTES_MAX) return null;
@@ -229,7 +236,9 @@ function quoteToExpand(
 
 export function factsOf(reads: Readonly<XApiReads>): PlanFacts {
   const root = reads.root?.data;
-  const thread = threadOf(reads);
+  const known = knownOf(reads);
+  const chain = chainOf(root, known);
+  const thread = threadFrom(reads, chain, known);
 
   return {
     statusId: reads.statusId,
@@ -242,7 +251,7 @@ export function factsOf(reads: Readonly<XApiReads>): PlanFacts {
             replyCount: root.public_metrics?.reply_count ?? 0,
             postedAt: thread.post.postedAt,
           },
-    quoteToExpand: root === undefined ? null : quoteToExpand(reads, root, knownOf(reads)),
+    quoteToExpand: quoteToExpand(reads, chain, known),
     quoteLookups: reads.quoteLookups.length,
     searches: reads.searches.map(({ step, minLikes, size, page }) => {
       const nextToken = page.meta.next_token ?? null;
