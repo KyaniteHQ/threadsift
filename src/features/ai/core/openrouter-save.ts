@@ -7,7 +7,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { DATABASE_NOW } from "../../../core/kernel/sql-expressions.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import { sessionIsLive } from "../../access/core/sessions.ts";
-import { CURRENT_REVISION } from "./ai-settings-revision.ts";
+import { settingsAsLoaded } from "./ai-settings-revision.ts";
 import { prepareAiSettings, providerWrites } from "./ai-settings.ts";
 import type { PreparedSave } from "./ai-settings.ts";
 import type { Claimed } from "./openrouter-claim.ts";
@@ -48,7 +48,7 @@ async function committed(
       heldBatch(
         ports.db,
         providerWrites(ports.db, prepared),
-        sql`${sessionIsLive(ports.crypto, sessionId, DATABASE_NOW)} and ${CURRENT_REVISION} = ${claimed.expectedRevision} and ${DATABASE_NOW} < ${claimed.expiresAt}`,
+        sql`${sessionIsLive(ports.crypto, sessionId, DATABASE_NOW)} and ${settingsAsLoaded(claimed.expectedRevision)} and ${DATABASE_NOW} < ${claimed.expiresAt}`,
       ),
     );
 

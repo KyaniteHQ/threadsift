@@ -17,7 +17,7 @@ import { bestEffort, logFailure } from "../../../core/kernel/failure-log.ts";
 import { evenIfOvertaken, guardHolds } from "../../../core/kernel/guards.ts";
 import type { AiPorts } from "../../../core/kernel/ports.ts";
 import { allowsUrl, providersOf, resolveCli, runAi } from "./ai-run.ts";
-import { CURRENT_REVISION } from "./ai-settings-revision.ts";
+import { settingsAsLoaded } from "./ai-settings-revision.ts";
 import { VERIFICATION, WORK, insertTask } from "./ai-task-writes.ts";
 import type { OwningJob } from "./bot-task-start.ts";
 
@@ -72,10 +72,6 @@ function startTask(
     },
     modelTaskHolds(owner),
   );
-}
-
-export function settingsAsLoaded(revision: number): SQLWrapper {
-  return sql`${CURRENT_REVISION} = ${revision}`;
 }
 
 function modelTaskHolds(owner: Readonly<TaskOwner> | null): SQLWrapper {

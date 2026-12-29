@@ -1,4 +1,3 @@
-import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import type { AiRefused } from "../../../core/contract/ai-contract.ts";
@@ -20,7 +19,7 @@ import type { LoadedAi } from "./ai-load.ts";
 import { nextSettings } from "./ai-next-settings.ts";
 import type { ModelSettingsInput } from "./ai-next-settings.ts";
 import { providersOf, recommendationsOf, signedIn } from "./ai-run.ts";
-import { CURRENT_REVISION } from "./ai-settings-revision.ts";
+import { settingsAsLoaded } from "./ai-settings-revision.ts";
 import { leaveGrokBotWrites, preparedBot } from "./bot-provider.ts";
 import type { BotFirst } from "./bot-provider.ts";
 
@@ -79,7 +78,7 @@ async function preparedSave(ports: SettingsPorts, input: Readonly<AiSettingsInpu
   if ("kind" in prepared) return prepared;
 
   return {
-    guard: sql`${CURRENT_REVISION} = ${prepared.revision}`,
+    guard: settingsAsLoaded(prepared.revision),
     writes: providerWrites(ports.db, prepared),
   };
 }

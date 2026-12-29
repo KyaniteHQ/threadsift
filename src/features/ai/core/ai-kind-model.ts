@@ -8,7 +8,8 @@ import { report } from "../../../core/kernel/failure-log.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import { publishedOutcome } from "./ai-kind-publish.ts";
 import type { AiJob, AiKindDeclaration } from "./ai-kind-types.ts";
-import { runAiTask, settingsAsLoaded } from "./ai-tasks.ts";
+import { settingsAsLoaded } from "./ai-settings-revision.ts";
+import { runAiTask } from "./ai-tasks.ts";
 import type { RefusedTask } from "./ai-tasks.ts";
 import { lostClaim, refusalOutcome } from "./guarded-outcome.ts";
 
