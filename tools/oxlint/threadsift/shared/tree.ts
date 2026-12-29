@@ -36,8 +36,8 @@ export function propertyOf(node: Node): string | null {
   return node.property.type === "Identifier" ? node.property.name : null;
 }
 
-export function calledMethod(node: Node): string | null {
-  return node.type === "CallExpression" ? propertyOf(node.callee) : null;
+export function calledMethod(node: Node | null | undefined): string | null {
+  return node?.type === "CallExpression" ? propertyOf(node.callee) : null;
 }
 
 export function enclosing(start: Node, types: ReadonlySet<string>): Node | null {
@@ -48,8 +48,10 @@ export function enclosing(start: Node, types: ReadonlySet<string>): Node | null 
   return null;
 }
 
-export function calledName(call: ESTree.CallExpression): string | null {
-  return call.callee.type === "Identifier" ? call.callee.name : calledMethod(call);
+export function calledName(node: Node | null | undefined): string | null {
+  if (node?.type !== "CallExpression") return null;
+
+  return node.callee.type === "Identifier" ? node.callee.name : propertyOf(node.callee);
 }
 
 export function keyOf(property: Node): string | null {

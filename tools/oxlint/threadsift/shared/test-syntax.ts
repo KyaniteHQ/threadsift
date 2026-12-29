@@ -3,6 +3,7 @@ import type { Context, ESTree, Scope, Variable } from "@oxlint/plugins";
 import { functionAround, isFunction } from "./tree.ts";
 
 export { functionAround, isFunction };
+export { calledMethod as methodOf, calledName } from "./tree.ts";
 
 type Node = ESTree.Node;
 
@@ -44,22 +45,8 @@ export function unwrapped(node: Node): Node {
   return node;
 }
 
-export function methodOf(node: Node | null | undefined): string | null {
-  if (node?.type !== "CallExpression" || node.callee.type !== "MemberExpression") return null;
-
-  const { computed, property } = node.callee;
-
-  return !computed && property.type === "Identifier" ? property.name : null;
-}
-
 export function receiverOf(call: ESTree.CallExpression): Node | null {
   return call.callee.type === "MemberExpression" ? call.callee.object : null;
-}
-
-export function calledName(node: Node | null | undefined): string | null {
-  if (node?.type !== "CallExpression") return null;
-
-  return node.callee.type === "Identifier" ? node.callee.name : methodOf(node);
 }
 
 export function ancestorsOf(node: Node): Array<Node> {

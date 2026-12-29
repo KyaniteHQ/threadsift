@@ -4,6 +4,7 @@ import { functionAround, isFunction } from "./tree.ts";
 import type { FunctionNode } from "./tree.ts";
 
 export { functionAround, isFunction };
+export { calledName, propertyOf as memberName } from "./tree.ts";
 export type { FunctionNode };
 
 export type Node = ESTree.Node;
@@ -82,22 +83,12 @@ export function textOf(context: Context, node: Node): string {
   return context.sourceCode.getText(node).replaceAll(/\s+/gu, " ");
 }
 
-export function memberName(node: Node): string | null {
-  return node.type === "MemberExpression" && !node.computed && node.property.type === "Identifier"
-    ? node.property.name
-    : null;
-}
-
 export function unwrapped(node: Node): Node {
   return node.type === "TSAsExpression" ||
     node.type === "TSSatisfiesExpression" ||
     node.type === "ParenthesizedExpression"
     ? unwrapped(node.expression)
     : node;
-}
-
-export function calledName({ callee }: ESTree.CallExpression): string | null {
-  return callee.type === "Identifier" ? callee.name : memberName(callee);
 }
 
 const EXITS = new Set(["ReturnStatement", "ThrowStatement", "ContinueStatement", "BreakStatement"]);

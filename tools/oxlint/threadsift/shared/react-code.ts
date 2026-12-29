@@ -1,9 +1,9 @@
 import type { Context, ESTree, Variable } from "@oxlint/plugins";
 
-import { functionAround, isFunction } from "./tree.ts";
+import { calledName as calleeName, functionAround, isFunction } from "./tree.ts";
 import type { FunctionNode } from "./tree.ts";
 
-export { functionAround, isFunction };
+export { calleeName, functionAround, isFunction };
 export type { FunctionNode };
 
 export type Node = ESTree.Node;
@@ -70,20 +70,6 @@ export function nameOfFunction(node: FunctionNode): string | null {
 
   return parent?.type === "VariableDeclarator" && parent.id.type === "Identifier"
     ? parent.id.name
-    : null;
-}
-
-export function calleeName(node: Node): string | null {
-  if (node.type !== "CallExpression") return null;
-
-  const { callee } = node;
-
-  if (callee.type === "Identifier") return callee.name;
-
-  return callee.type === "MemberExpression" &&
-    !callee.computed &&
-    callee.property.type === "Identifier"
-    ? callee.property.name
     : null;
 }
 
