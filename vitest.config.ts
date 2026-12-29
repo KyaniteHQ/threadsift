@@ -12,7 +12,7 @@ export default defineConfig({
     dir: "test",
     include: ["**/*.test.*", "**/*[-_]test.*", "**/test-*.*"],
     isolate: false,
-    maxWorkers: "100%",
+    maxWorkers: process.env["CI"] === undefined ? "50%" : "100%",
     execArgv: ["--disable-warning=ExperimentalWarning"],
     allowOnly: false,
     restoreMocks: true,

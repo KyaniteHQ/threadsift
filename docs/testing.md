@@ -27,6 +27,7 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 ## Commands
 
 - One file: `pnpm test test/<file>.test.ts`. All core tests: `pnpm test`. The built Worker: `pnpm run test:worker`.
+- The core tests take every thread on GitHub and half of them elsewhere, because agents run suites side by side there: on 16 threads one suite alone then takes 27 s instead of 24 s with a quarter less CPU time, and two at once end sooner and need 12 GB of memory instead of 18.
 - `devenv tasks run ci:gate` is the gate without the browser smoke and the built Worker tests. `devenv test` is not the gate, because it starts the dev processes.
 - A test or hook ends after 120 seconds. A test stuck in a loop ends only at the time limit of the CI job. A test file in which no test passes fails the run, except under `-t`.
 
