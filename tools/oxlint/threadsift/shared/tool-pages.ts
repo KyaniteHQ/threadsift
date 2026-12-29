@@ -3,12 +3,11 @@ import { dirname, resolve } from "node:path";
 
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { definitionOf } from "./bindings.ts";
+import { definitionOf, isParameter } from "./bindings.ts";
 import {
   bindingOf,
   bodyOf,
   holderOf,
-  isParameter,
   isSame,
   namesIn,
   reaches,

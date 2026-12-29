@@ -197,10 +197,6 @@ export function bindingOf(context: Context, node: Node | null | undefined): stri
   return definition === null ? bare.name : `${bare.name} ${String(definition.name.range[0])}`;
 }
 
-export function isParameter(context: Context, node: Node | null): boolean {
-  return node?.type === "Identifier" && definitionOf(context, node)?.type === "Parameter";
-}
-
 export function receiverNode(call: Call): Node | null {
   return call.callee.type === "MemberExpression" ? unwrapped(call.callee.object) : null;
 }

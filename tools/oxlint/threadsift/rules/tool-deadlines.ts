@@ -1,7 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { definitionOf } from "../shared/bindings.ts";
+import { definitionOf, isParameter } from "../shared/bindings.ts";
 import {
   bindingOf,
   bodyOf,
@@ -10,7 +10,6 @@ import {
   importedCall,
   isGlobalCall,
   isKill,
-  isParameter,
   namesIn,
   receiverNode,
   receiverOf,
