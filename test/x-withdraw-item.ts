@@ -5,7 +5,7 @@ import { selectorIn } from "./highlight-selector.ts";
 import type { Instance } from "./instance.ts";
 import { supplyDigest } from "./supplied-digest-fixtures.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
-import { reply, thread } from "./x-thread-fixtures.ts";
+import { reply, thread, withQuote } from "./x-thread-fixtures.ts";
 
 const OWN = "The own words of the post.";
 const QUOTED = "The quoted words of carol.";
@@ -47,13 +47,7 @@ export async function fullXItem(instance: Instance, post: bigint) {
   );
   const paste = {
     url: `https://x.com/someone/status/${id}`,
-    content: JSON.stringify({
-      ...value,
-      post: {
-        ...value.post,
-        quoted: [{ id: quoted, author: "carol", text: QUOTED, postedAt: "2026-03-04T08:00:00Z" }],
-      },
-    }),
+    content: JSON.stringify(withQuote(value, quoted, QUOTED)),
   };
   const { saved } = xClient(instance);
   const { id: itemId } = await saved(paste);

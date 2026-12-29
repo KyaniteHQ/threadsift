@@ -8,7 +8,7 @@ import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
-import { reply, thread } from "./x-thread-fixtures.ts";
+import { reply, thread, withQuote } from "./x-thread-fixtures.ts";
 import { marked } from "./x-withdraw-item.ts";
 
 const POST = 1_000_000_000_000_050_000n;
@@ -125,12 +125,6 @@ it("does not look again for a left-out quoted post that was removed between the 
     const own = "The own words of the post.";
     const quoted = String(POST - 1n);
     const value = thread([], { id: String(POST), text: own });
-    const quote = {
-      id: quoted,
-      author: "carol",
-      text: "Quoted.",
-      postedAt: "2026-03-04T08:00:00Z",
-    };
     const paste = {
       url: `https://x.com/someone/status/${String(POST)}`,
       content: JSON.stringify(value),
@@ -138,7 +132,7 @@ it("does not look again for a left-out quoted post that was removed between the 
     };
     const { id } = await saved({
       ...paste,
-      content: JSON.stringify({ ...value, post: { ...value.post, quoted: [quote] } }),
+      content: JSON.stringify(withQuote(value, quoted, "Quoted.")),
     });
     const rows = () => instance.database.rowCount("digest_x_posts");
 

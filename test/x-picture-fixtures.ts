@@ -6,7 +6,7 @@ import type { XThreadValue } from "../src/core/contract/x-wire.ts";
 import type { Instance } from "./instance.ts";
 import { digestOf } from "./x-intake-bodies.ts";
 import { insertedXItem } from "./x-intake-fixtures.ts";
-import { thread } from "./x-thread-fixtures.ts";
+import { thread, withQuote } from "./x-thread-fixtures.ts";
 import { allJudged, storedForVerification } from "./x-verify-stored-fixtures.ts";
 
 const PNG_BASE64 =
@@ -89,13 +89,5 @@ export async function picturesOf(instance: Instance, itemId: number) {
 }
 
 export function quoting(statusId: string, quoted: string, text = "The quoted words.") {
-  const read = thread([], { id: statusId });
-
-  return XThreadSchema.parse({
-    ...read,
-    post: {
-      ...read.post,
-      quoted: [{ id: quoted, author: "carol", text, postedAt: null }],
-    },
-  });
+  return XThreadSchema.parse(withQuote(thread([], { id: statusId }), quoted, text, null));
 }

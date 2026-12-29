@@ -10,10 +10,8 @@ import { Instance, SECRET_KEY } from "./instance.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
 import { passageRaces, withdrawnQuote } from "./x-passage-race.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
-import { reply, thread } from "./x-thread-fixtures.ts";
+import { reply, thread, withQuote } from "./x-thread-fixtures.ts";
 import { itemRows } from "./x-withdraw-fixtures.ts";
-
-const POSTED = "2026-03-04T08:00:00Z";
 
 const NOT_CONFIRMED = "Author follow-up posts that X did not confirm were not saved.";
 
@@ -40,14 +38,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
   const stored = async (value: ReturnType<typeof thread>, quoted: string | null, words = "q") => {
     const item = await xClient(instance).saved({
       url: `https://x.com/someone/status/${value.post.id}`,
-      content: JSON.stringify({
-        ...value,
-        post: {
-          ...value.post,
-          quoted:
-            quoted === null ? [] : [{ id: quoted, author: "carol", text: words, postedAt: POSTED }],
-        },
-      }),
+      content: JSON.stringify(quoted === null ? value : withQuote(value, quoted, words)),
       digest: { ...DIGEST, keptComments: [] },
     });
 

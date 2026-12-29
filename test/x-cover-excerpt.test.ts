@@ -6,7 +6,7 @@ import { getListedItem } from "../src/features/item/core/item-selection.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { withdrawnQuote } from "./x-passage-race.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
-import { thread } from "./x-thread-fixtures.ts";
+import { thread, withQuote } from "./x-thread-fixtures.ts";
 
 describe("the cover of an X Item shows the post's own words and leaves out the Quote chain", () => {
   let instance: Instance;
@@ -22,16 +22,11 @@ describe("the cover of an X Item shows the post's own words and leaves out the Q
     const id = "1000000000000000122";
     const quoted = "1000000000000000121";
     const own = "The post's own words, before the quote.";
-    const value = thread([], { id, text: own });
     const { id: itemId } = await xClient(instance).saved({
       url: `https://x.com/someone/status/${id}`,
-      content: JSON.stringify({
-        ...value,
-        post: {
-          ...value.post,
-          quoted: [{ id: quoted, author: "carol", text: "The quoted words.", postedAt: null }],
-        },
-      }),
+      content: JSON.stringify(
+        withQuote(thread([], { id, text: own }), quoted, "The quoted words.", null),
+      ),
       digest: { ...DIGEST, keptComments: [] },
     });
     const excerpt = async () => (await getListedItem(instance.core.db, itemId))?.excerpt;
