@@ -9,6 +9,7 @@ import {
   readsTable,
   resolveSpecifier,
 } from "../shared/core-layout.ts";
+import { memberName } from "../shared/values.ts";
 
 const TABLES_ROOT = "src/core/schema/";
 
@@ -26,14 +27,6 @@ const RAW_WRITE_AFTER_WITH =
 const HOLE = "?";
 
 const RAW_RUNNERS = new Set(["all", "exec", "get", "prepare", "raw", "run", "values"]);
-
-function keyOf(member: ESTree.MemberExpression): string | null {
-  const { property, computed } = member;
-
-  if (!computed && property.type === "Identifier") return property.name;
-  if (property.type === "Literal") return String(property.value);
-  return null;
-}
 
 function declaresTable({ type, ...init }: ESTree.Expression): boolean {
   return (
@@ -53,7 +46,7 @@ function tableOf(
   if (seen.has(expression)) return null;
   seen.add(expression);
   if (expression.type === "MemberExpression" && member === null) {
-    const key = keyOf(expression);
+    const key = memberName(expression);
     return key === null || expression.object.type === "Super"
       ? null
       : tableOf(context, expression.object, key, seen);
@@ -152,12 +145,12 @@ function isTypedDatabase(definition: Definition | null, name: string): boolean {
 }
 
 function isDatabase(context: Context, receiver: ESTree.Expression | ESTree.Super): boolean {
-  if (receiver.type === "MemberExpression") return keyOf(receiver) === DATABASE_NAME;
+  if (receiver.type === "MemberExpression") return memberName(receiver) === DATABASE_NAME;
   if (receiver.type !== "Identifier") return false;
   if (receiver.name === DATABASE_NAME) return true;
   if (isTypedDatabase(definitionOf(context, receiver), receiver.name)) return true;
   const held = constantOf(context, receiver);
-  return held?.type === "MemberExpression" && keyOf(held) === DATABASE_NAME;
+  return held?.type === "MemberExpression" && memberName(held) === DATABASE_NAME;
 }
 
 function isListedHere(context: Context): boolean {
@@ -221,7 +214,7 @@ export const stateOwnerRule = defineRule({
         ) {
           return;
         }
-        const method = keyOf(callee) ?? "";
+        const method = memberName(callee) ?? "";
         if (RAW_RUNNERS.has(method) && writesRaw(rawText(constantOf(context, first) ?? first))) {
           if (!isListedHere(context)) context.report({ node, messageId: "raw" });
           return;

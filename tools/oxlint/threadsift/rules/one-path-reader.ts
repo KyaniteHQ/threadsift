@@ -3,6 +3,7 @@ import type { Context } from "@oxlint/plugins";
 
 import type { Node } from "../shared/react-code.ts";
 import { calleeName, globalPathOf, valueOf } from "../shared/react-code.ts";
+import { memberName } from "../shared/values.ts";
 
 const PAGE = /^(?:location(?:\.href)?|document\.(?:URL|baseURI|documentURI))$/u;
 
@@ -36,15 +37,11 @@ export const onePathReaderRule = defineRule({
   createOnce(context) {
     return {
       MemberExpression(node) {
-        const { property } = node;
-        const name =
-          property.type === "Identifier" && !node.computed
-            ? property.name
-            : property.type === "Literal"
-              ? property.value
-              : null;
-
-        if (name === "pathname" && isPage(context, node.object) && !isNormalized(node)) {
+        if (
+          memberName(node) === "pathname" &&
+          isPage(context, node.object) &&
+          !isNormalized(node)
+        ) {
           context.report({ node, messageId: "raw" });
         }
       },
