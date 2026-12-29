@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { deletedTasks } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
-import { endedExport } from "../../../core/export-runs/export-state.ts";
+import { copiesNoLongerCurrent, endedExport } from "../../../core/export-runs/export-state.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort, report } from "../../../core/kernel/failure-log.ts";
@@ -18,6 +18,7 @@ export function clearedAtStart(db: Database, starting: Readonly<SQLWrapper>) {
     deletedTasks(db, starting),
     vaultFileLogDropped(db, starting),
     endedExport(db, starting, "cancelled"),
+    copiesNoLongerCurrent(db, starting),
     db.delete(restoreChanges).where(sql`${starting}`),
   ] as const;
 }

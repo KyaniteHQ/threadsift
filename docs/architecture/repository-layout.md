@@ -16,7 +16,7 @@ Before you rewrite the inside of a module, list what must stay: the names that o
 
 `item` owns the content of an Item: its text, thread, media, Highlights, note, search text and the page a Paste captured. `x` decides which parts of an X post leave, and `content-withdraw.ts` in `item` holds the writes that remove them. `source` holds no state: it is the contract between `item` and the readers of Reddit, X, GitHub and web pages, and says what a reader may find.
 
-`backup` holds Export and Restore, with what one writes and the other reads: the zip, the format, and the list of tables with their rules. `item-note` plans the Markdown file of an Item for Export and the Vault mirror.
+`backup` holds Export, the Daily copy and Restore, with what one writes and the other reads: the zip, the format, and the list of tables with their rules. `item-note` plans the Markdown file of an Item for Export and the Vault mirror.
 
 ## The tree under web/src
 

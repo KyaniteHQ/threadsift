@@ -1,7 +1,9 @@
 import type { ConfigHome } from "./access-contract.ts";
+import type { CopyDestination } from "./daily-copy-contract.ts";
 
 export interface InstanceConfig {
   readonly configHome: ConfigHome;
+  readonly dailyCopy: CopyDestination;
   readonly restoreRowLimit: number;
   readonly restoreEntryLimit: number;
   readonly demoMode: boolean;

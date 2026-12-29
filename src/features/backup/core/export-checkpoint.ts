@@ -2,17 +2,12 @@ import { and, eq, exists, gt, notExists, sql } from "drizzle-orm";
 
 import { exportAdvanced } from "../../../core/export-runs/export-state.ts";
 import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
-import { rowById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { exportRuns, libraryChanges } from "../../../core/schema/schema.ts";
 import type { ExportRow } from "../../../core/schema/schema.ts";
 import type { BuiltSlice } from "./export-slice.ts";
 import type { PackedSlice } from "./export-zip.ts";
 import { clearedLibraryChanges } from "./library-changes.ts";
-
-export function runOf(db: Database, exportId: number): Promise<ExportRow | null> {
-  return rowById(db, exportRuns, exportId);
-}
 
 export function atParts(run: Readonly<ExportRow>) {
   return (

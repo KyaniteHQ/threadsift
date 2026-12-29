@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+import { COPY_SETTINGS } from "../../core/contract/daily-copy-contract.ts";
+import type { CopyDestination } from "../../core/contract/daily-copy-contract.ts";
+import { copyDestinationOf } from "./copy-destination.ts";
+
 const SETTING_NAMES = [
   "THREADSIFT_DEMO_MODE",
   "SETUP_CODE",
@@ -9,6 +13,7 @@ const SETTING_NAMES = [
   "THREADSIFT_X_API_ORIGIN",
   "THREADSIFT_BOT_RELEASE_ORIGIN",
   "THREADSIFT_OPENROUTER_MAX_PRICE_ZERO",
+  ...COPY_SETTINGS,
 ] as const;
 
 export type SettingVariables = Readonly<
@@ -28,6 +33,7 @@ export interface Settings {
   readonly botReleaseOrigin: string | undefined;
   readonly secretKey: string | undefined;
   readonly zeroOpenRouterPrice: boolean;
+  readonly dailyCopy: CopyDestination;
 }
 
 export const FlagSchema = z.enum(["true", "false"]);
@@ -50,5 +56,6 @@ export function settingsOf(variables: SettingVariables): Settings {
     botReleaseOrigin: variables.THREADSIFT_BOT_RELEASE_ORIGIN,
     secretKey: variables.THREADSIFT_SECRET_KEY,
     zeroOpenRouterPrice: isOn(variables.THREADSIFT_OPENROUTER_MAX_PRICE_ZERO),
+    dailyCopy: copyDestinationOf(variables),
   };
 }

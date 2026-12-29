@@ -20,7 +20,7 @@ Provider spend and job capacity are protected, but they are not critical.
 
 ## Calls that carry a credential
 
-They skip `guardedFetch`. Reddit, X and GitHub calls go to fixed hosts. The Grok Bot webhook and the base URL of an OpenAI-compatible Provider are addresses the owner saves, so they are checked at Save. A POST also refuses a literal private address before it sends.
+They skip `guardedFetch`. Reddit, X and GitHub calls go to fixed hosts. The Grok Bot webhook and the base URL of an OpenAI-compatible Provider are addresses the owner saves, so they are checked at Save. A POST also refuses a literal private address before it sends. The endpoint of the Daily copy comes from the operator's variables, not from Settings, so a stolen owner session cannot point it elsewhere; its secret key signs each request and is never sent.
 
 ## Known limits
 
@@ -30,6 +30,7 @@ The owner accepts these limits and no others.
 - A plug-in runs with the rights of the Instance.
 - A public address that NAT routes back to the host stays reachable.
 - The Worker cannot check the address that a name resolves to.
+- A Daily copy is not encrypted. Whoever can read the bucket reads the whole library, and whoever holds its access key can delete every copy.
 - Deleting an Item frees its place, so a token with `add` and `delete` can save more new Items in a day than its Daily budget.
 - On the container, someone with a stolen owner session can point the OpenAI-compatible Provider at services on the host or its private network.
 - With `THREADSIFT_RESET_CODE_IN_LOG` on, anyone who reads the container's log can reset the owner key.

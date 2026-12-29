@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -27,10 +27,25 @@ const VerifiedSchema = z.object({
 
 const ReceivedSchema = z.array(z.object({ url: z.string(), authorization: z.string().nullable() }));
 
+const SentSchema = z.array(
+  z.object({
+    method: z.string(),
+    url: z.string(),
+    authorization: z.string().nullable(),
+    length: z.string().nullable(),
+  }),
+);
+
+const CopySchema = z.object({ lastGood: z.object({ bytes: z.number() }).nullable() });
+
 async function receivedBy(host: string) {
   const all = await answerOf(await fetch("https://recorder.test/"), ReceivedSchema);
 
   return all.filter(({ url }) => new URL(url).host === host);
+}
+
+async function lastGoodCopy(call: Call) {
+  return (await answerOf(await call("GET", "/api/daily-copy"), CopySchema)).lastGood;
 }
 
 async function verifiedXApiToken(call: Call, token: string) {
@@ -107,6 +122,22 @@ describe("the built Worker", () => {
     await expect(receivedBy("article.test")).resolves.toStrictEqual([
       { url: ARTICLE_URL, authorization: null },
     ]);
+  });
+
+  it("streams the daily copy to the bucket in one signed upload of a known length", async () => {
+    await exports.default.scheduled({ cron: "* * * * *" });
+
+    await expect.poll(() => lastGoodCopy(call), { timeout: JOB_WAIT_MS }).not.toBeNull();
+
+    const sent = await answerOf(await fetch("https://recorder.test/"), SentSchema);
+    const toBucket = sent.filter(({ url }) => new URL(url).host === "bucket.test");
+    const upload = toBucket.find(({ method }) => method === "PUT");
+
+    expect(toBucket.map(({ method }) => method)).toStrictEqual(["HEAD", "PUT", "HEAD"]);
+    expect(upload?.length).toBe(String((await lastGoodCopy(call))?.bytes));
+    expect(upload?.authorization).toMatch(
+      /^AWS4-HMAC-SHA256 Credential=copy-key-id\/\d{8}\/us-east-1\/s3\/aws4_request, /u,
+    );
   });
 
   it("does not follow a redirect, so a token never reaches the second host", async () => {

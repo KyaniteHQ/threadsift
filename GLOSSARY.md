@@ -201,11 +201,15 @@ The Markdown copy of the library in the owner's Obsidian vault, updated by Threa
 _Avoid_: Sync, Obsidian export
 
 **Export**:
-The zip of the whole library that the owner starts and downloads.
+The zip of the whole library that the owner starts and downloads, or that a Daily copy puts in the bucket.
 _Avoid_: Dump, archive
 
+**Daily copy**:
+The Export that Threadsift makes by itself once a day and keeps in the owner's bucket.
+_Avoid_: Automatic backup, snapshot, sync
+
 **Backup**:
-The setting where the owner starts an Export or a Restore, never the zip. `backup` in the code names the module that holds both, and the list of tables an Export holds.
+The setting where the owner starts an Export or a Restore and sees the Daily copy, never the zip. `backup` in the code names the module that holds Export, the Daily copy and Restore, and the list of tables an Export holds.
 _Avoid_: Export setting, Backups page
 
 **Restore**:

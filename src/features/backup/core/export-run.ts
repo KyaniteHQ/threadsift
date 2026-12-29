@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { isShownFailure, tallyOf } from "../../../core/contract/export-contract.ts";
 import type { ExportStatus } from "../../../core/contract/export-contract.ts";
 import { removeExport } from "../../../core/export-runs/export-removal.ts";
-import { endedExport } from "../../../core/export-runs/export-state.ts";
+import { OWN_EXPORT, endedExport } from "../../../core/export-runs/export-state.ts";
 import { closeRunJobs } from "../../../core/jobs/job-close.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { rowWithHighestId } from "../../../core/kernel/database.ts";
@@ -14,6 +14,10 @@ import { titledItems } from "../../item/core/digest-reads.ts";
 import { exportRootName } from "./export-format.ts";
 import { storedZip, zipSize } from "./export-zip.ts";
 import type { StoredZip } from "./export-zip.ts";
+
+function newestOwnExport(db: Database): Promise<ExportRow | null> {
+  return rowWithHighestId(db, exportRuns, OWN_EXPORT);
+}
 
 function shown(run: Readonly<ExportRow>): boolean {
   return (
@@ -46,7 +50,7 @@ async function readyStatus(db: Database, run: Readonly<ExportRow>): Promise<Expo
 }
 
 export async function exportStatus(db: Database): Promise<ExportStatus> {
-  const run = await rowWithHighestId(db, exportRuns);
+  const run = await newestOwnExport(db);
 
   if (run === null) return { state: "none" };
 
@@ -80,7 +84,7 @@ type DeletedExport = "deleted" | "none";
 
 export async function deleteExport(ports: JobPorts, id: number): Promise<DeletedExport> {
   const { db } = ports;
-  const run = await rowWithHighestId(db, exportRuns);
+  const run = await newestOwnExport(db);
 
   if (run === null || !shown(run) || run.id !== id) return "none";
 
@@ -106,7 +110,7 @@ export async function readyExport(db: Database, id: number): Promise<ReadyExport
   const [run] = await db
     .select()
     .from(exportRuns)
-    .where(and(eq(exportRuns.id, id), eq(exportRuns.state, "ready")));
+    .where(and(eq(exportRuns.id, id), eq(exportRuns.state, "ready"), OWN_EXPORT));
 
   if (run === undefined) return null;
 

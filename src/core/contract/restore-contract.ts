@@ -104,21 +104,19 @@ export function restoreDirectoryLimits(entries: number) {
   return { bytes: RESTORE_DIRECTORY_BYTES, entries } as const;
 }
 
-export function restoringTargets({
-  bytes,
-  entries,
-  directoryBytes,
-}: Readonly<{
-  bytes: number;
-  entries: number;
-  directoryBytes: number;
-}>): ReadonlyArray<InstallTarget> {
-  return INSTALL_TARGETS.filter(
-    (target) =>
-      bytes <= RESTORE_MAX_BYTES &&
-      directoryBytes <= RESTORE_DIRECTORY_BYTES &&
-      entries <= RESTORE_DIRECTORY_ENTRIES[target],
+type ZipSizes = Readonly<{ bytes: number; entries: number; directoryBytes: number }>;
+
+export function fitsRestore(
+  { bytes, entries, directoryBytes }: ZipSizes,
+  entryLimit: number,
+): boolean {
+  return (
+    bytes <= RESTORE_MAX_BYTES && directoryBytes <= RESTORE_DIRECTORY_BYTES && entries <= entryLimit
   );
+}
+
+export function restoringTargets(zip: ZipSizes): ReadonlyArray<InstallTarget> {
+  return INSTALL_TARGETS.filter((target) => fitsRestore(zip, RESTORE_DIRECTORY_ENTRIES[target]));
 }
 
 export const RESTORE_REFUSALS = [

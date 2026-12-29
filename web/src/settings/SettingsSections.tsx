@@ -25,7 +25,7 @@ export function SettingsSections({ loaded }: Readonly<{ loaded: SettingsLoad }>)
       <RedditSection archive={loaded.reddit} account={loaded.redditAccount} />
       <GithubSection initial={loaded.github} />
       <ObsidianSection initial={loaded.obsidian} />
-      <BackupSection initial={loaded.backup} />
+      <BackupSection initial={loaded.backup} dailyCopy={loaded.dailyCopy} />
       <OwnerKeySection />
       <TokensSection initial={loaded.tokens} />
     </>

@@ -4,7 +4,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 
 ## Before the release candidate
 
-1. **Finish the one baseline of the migrations.** The code holds one migration and serves no older build. What is open changes the schema or the Export, so make it one change, because any new migration makes every earlier Export impossible to restore. It rewrites the migration records of every real database, so it needs the owner's yes, and a fresh Export has to restore before the old one is thrown away.
+1. **Finish the one baseline of the migrations.** The code holds two migrations, the library and the Daily copy, and serves no older build. What is open changes the schema or the Export, so make it one change, because any new migration makes every earlier Export impossible to restore. It rewrites the migration records of every real database, so it needs the owner's yes, and a fresh Export has to restore before the old one is thrown away.
    - Give an agent token a stored count of the Items it added today, and let the Daily budget read it. Today a token that may also delete gets a place back for each Item it added and then deletes (`agent-token-budget.ts`). Then drop that limit from [the security model](docs/architecture/security-model.md).
    - List the file passes in the Export manifest, so Restore refuses a forged pass folder.
    - Let the `proposals_reason` CHECK measure a value past a NUL.

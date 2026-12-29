@@ -151,6 +151,35 @@ Use these options with rootless Podman. The user namespace maps your host user t
 
 Open **Settings**, then **Obsidian**. Choose **Folder** and enter `/vault`. Use **Verify** to check write access, then **Save**. Keep the vault on a local disk with a filesystem that supports hard links, not on a network share: while a share stops answering, the whole Instance stops answering too ([Vault mirror](../architecture/vault-mirror.md#one-writer)). If the vault is a checkout of the GitHub mirror, move the existing `Threadsift/` files out of the way before switching. If a sync tool moves files between machines, exclude the `.written` directory under `Threadsift/` from sync, so the container keeps its local ownership records. Do not let another program move or rename folders under `Threadsift/` while the container writes the vault, because a folder renamed at the wrong moment can send one write outside the vault.
 
+## Keep a daily copy in a bucket
+
+Threadsift can put an Export of the whole library, pictures included, in a bucket of your own once a day. The steps use Cloudflare R2 as the example. Another service must speak the S3 protocol, take the bucket name in the path after an address that has no path of its own, accept AWS signature version 4 for the region `us-east-1`, and accept an upload whose content is not signed. Threadsift keeps the newest 7 good copies and deletes older ones. An update that changes the database starts a new copy at once.
+
+1. Create a private bucket for these copies only, in another place than the Instance if you can. The zips are not encrypted, and they hold your whole library, but no Provider key, owner key or agent token.
+2. Create an access key that can read, write, delete and list objects in that bucket and nothing else. Without the right to list, some services answer "forbidden" for an object that does not exist yet, and the copy fails.
+3. Give the Instance these four values:
+
+   | Name | Value |
+   |---|---|
+   | `THREADSIFT_BACKUP_ENDPOINT` | The address of the service without the bucket and without a path, such as `https://<account id>.r2.cloudflarestorage.com`. It must start with `https://`, except on the machine itself |
+   | `THREADSIFT_BACKUP_BUCKET` | The name of the bucket |
+   | `THREADSIFT_BACKUP_ACCESS_KEY_ID` | The ID of the access key |
+   | `THREADSIFT_BACKUP_SECRET_ACCESS_KEY` | Its secret |
+
+   - **Container.** Add them to `~/threadsift.env`, one `NAME=value` on each line, and recreate the container.
+   - **Cloudflare.** Open your Worker's **Settings**, then **Runtime variables and secrets**, add each one as a **Secret** and deploy. From a checkout you can instead run `pnpm exec cf workers secrets update <name> --worker <your Worker> --type secret_text` for each and enter the value at the prompt.
+4. Open **Settings**, then **Backup**. The first copy starts within a minute. **Daily copy** then shows when the last good copy was made and how big it is.
+
+Settings says so when a copy fails or when the last good one is more than 2 days old. After a failure Threadsift tries again an hour later, and the good copies stay.
+
+A copy goes up in one request of at most 9 minutes, and most services take at most 5 GB in one request. A library with a larger zip gets no Daily copy.
+
+**Bring a copy back.** Download the zip from the bucket and upload it under **Settings**, **Backup**, **Restore** of an Instance with an empty library. The Instance must run a build with the same database as the one that made the copy, so note which version you run, and restore first and update afterwards. Give a new Instance the four values only after the Restore. With them it copies its empty library within a minute, and the newest zip in the bucket is then an empty one: take the zip that was made before the new Instance started.
+
+**After a move.** When you change the bucket, or restore into a new Instance, Threadsift does not touch the copies it made before. Delete nothing of the old ones until Settings shows a good copy that the new place made after the Restore had finished. Then delete them yourself.
+
+**Deleted X posts.** The Daily check removes a deleted X post from the library, and the copies that still hold it go as newer ones arrive, usually within a week. While copying or deleting fails, they stay longer.
+
 ## Deploy with the Cloudflare button
 
 Follow the [README's Cloudflare steps](../../README.md#deploy-on-cloudflare), then [set up updates](#update-an-instance-on-cloudflare).
