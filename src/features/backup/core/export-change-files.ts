@@ -3,6 +3,7 @@ import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { EXPORT_SLICE_ITEMS } from "../../../core/contract/export-contract.ts";
+import { guardHolds } from "../../../core/kernel/guards.ts";
 import { items, libraryChanges, media } from "../../../core/schema/schema.ts";
 import { resolvedFile } from "../../../core/stored-files/item-file-objects.ts";
 import { plansOfChosen } from "../../item-note/core/plan-source.ts";
@@ -149,11 +150,9 @@ async function namedBytes(
 
   slice.writer.spend(1);
 
-  const [still] = await slice.ports.db
-    .select({ named: namedBy(sql`${key}`) })
-    .from(sql`(select 1)`);
-
-  if (still?.named === 1) throw missingFile(key, read.itemId);
+  if (await guardHolds(slice.ports.db, namedBy(sql`${key}`))) {
+    throw missingFile(key, read.itemId);
+  }
 
   return null;
 }
