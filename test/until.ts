@@ -4,7 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 export async function until(
   done: () => boolean,
   what = "the condition",
-  leftMs = 3000,
+  leftMs = 5000,
 ): Promise<void> {
   if (done()) return;
 

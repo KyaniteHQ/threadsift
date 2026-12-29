@@ -27,8 +27,6 @@ interface Ran {
   readonly code: number;
 }
 
-export const SCRIPT_WAIT_MS = 5000;
-
 interface Launched {
   readonly pid: () => number;
   readonly signal: (name: NodeJS.Signals) => void;
