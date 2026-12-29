@@ -50,22 +50,7 @@ it("starts a new Daily check when the clock was set back after a check that neve
   const now = Date.now();
   const ahead = now + DAY_MS;
 
-  await db.insert(xChecks).values({
-    id: 1,
-    trigger: "schedule",
-    run: "before",
-    jobName: "threadsift",
-    state: "claimed",
-    startedAt: ahead,
-    touchedAt: ahead,
-    slice: "all",
-    ids: 0,
-    looked: 0,
-    removed: 0,
-    refreshed: 0,
-    attempts: 0,
-    reservedMicros: 0,
-  });
+  await db.insert(xChecks).values({ ...CHECK, startedAt: ahead, touchedAt: ahead });
 
   assert.equal(due(await checkRow(db, "schedule"), now), true);
   assert.equal(
