@@ -171,3 +171,21 @@ it.each(["https://bit.ly/3AbCdE", "https://www.reddit.com/r/science/s/AbCdEfGhIj
     );
   },
 );
+
+it("saves a YouTube video once when dropping the timestamp reveals its id", async () => {
+  const instance = await Instance.start();
+  onTestFinished(() => instance.close());
+  await instance.setUp();
+  const page = { title: "Video", markdown: "Text that somebody read in a tab.\n\n".repeat(20) };
+  for (const url of [VIDEO, "https://m.youtube.com/watch?t=1&?v=dQw4w9WgXcQ"]) {
+    const response = await instance.send("POST", "/api/items", { url, page });
+    assert.ok(response.status < 300);
+  }
+  assert.deepEqual(
+    instance.database.rows(
+      z.object({ address: z.string() }),
+      "select normalized_url as address from items",
+    ),
+    [{ address: VIDEO }],
+  );
+});

@@ -270,8 +270,8 @@ describe("the Item that an address names", () => {
 
     assert.equal(
       parseLink("https://m.youtube.com/watch?t=1&?v=abc123").normalizedUrl,
-      MOBILE,
-      "a Paste can store the mobile address",
+      VIDEO,
+      "dropping the timestamp reveals the video id",
     );
     assert.equal(parseLink(MOBILE).normalizedUrl, VIDEO);
     await storedItem(db, { normalizedUrl: MOBILE });
