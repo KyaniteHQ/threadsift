@@ -92,12 +92,8 @@ function shown(value: string): string {
     : characters.join("");
 }
 
-export function storeErrorFields(answer: Readonly<ErrorAnswer>): Fields {
-  return parsedFields(answer.text);
-}
-
 export function describeAnswer(answer: Readonly<ErrorAnswer>): string {
-  const known = storeErrorFields(answer);
+  const known = parsedFields(answer.text);
   if (known.length > 0) {
     return `status ${String(answer.status)}: ${known.map((field) => `${shown(field.name)} "${shown(field.value)}"`).join(", ")}`;
   }
