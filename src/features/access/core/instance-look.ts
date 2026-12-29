@@ -6,27 +6,37 @@ import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { instanceLook } from "../../../core/schema/schema.ts";
 
-export async function readLook({ db }: Pick<Ports, "db">) {
-  const values = new Map(
-    (await db.select().from(instanceLook)).map(({ key, value }) => [key, value]),
-  );
-  return storedLook(values);
+type LookRow = typeof instanceLook.$inferSelect;
+
+function lookOf(rows: ReadonlyArray<LookRow>) {
+  return storedLook(new Map(rows.map(({ key, value }) => [key, value])));
 }
 
-export async function writeLook(
-  { db }: Pick<Ports, "db">,
-  values: Readonly<LookValues>,
-  initialize: boolean,
-) {
-  const rows = Object.entries(values).map(([key, value]) => ({ key, value }));
+function rowsOf(values: Readonly<LookValues>) {
+  return Object.entries(values).map(([key, value]) => ({ key, value }));
+}
+
+export async function readLook({ db }: Pick<Ports, "db">) {
+  return lookOf(await db.select().from(instanceLook));
+}
+
+export async function initializedLook({ db }: Pick<Ports, "db">, values: Readonly<LookValues>) {
+  const rows = rowsOf(values);
+  if (rows.length === 0) return readLook({ db });
+  const [, stored] = await db.batch([
+    db.insert(instanceLook).values(rows).onConflictDoNothing(),
+    db.select().from(instanceLook),
+  ]);
+  return lookOf(stored);
+}
+
+export async function writeLook({ db }: Pick<Ports, "db">, values: Readonly<LookValues>) {
+  const rows = rowsOf(values);
   if (rows.length === 0) return;
-  const insert = db.insert(instanceLook).values(rows);
-  await (initialize
-    ? insert.onConflictDoNothing()
-    : evenIfOvertaken(
-        insert.onConflictDoUpdate({
-          target: instanceLook.key,
-          set: { value: sql`excluded.value` },
-        }),
-      ));
+  await evenIfOvertaken(
+    db
+      .insert(instanceLook)
+      .values(rows)
+      .onConflictDoUpdate({ target: instanceLook.key, set: { value: sql`excluded.value` } }),
+  );
 }

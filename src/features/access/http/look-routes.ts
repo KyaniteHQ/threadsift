@@ -5,7 +5,7 @@ import { knownLook, LookValuesSchema } from "../../../core/contract/look-contrac
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import { accessRefusals, gated, jsonBody, jsonRequest, noContent } from "../../../http/openapi.ts";
-import { readLook, writeLook } from "../core/instance-look.ts";
+import { initializedLook, readLook, writeLook } from "../core/instance-look.ts";
 
 const OWNER = access("owner", { cache: "no-store" });
 const look = {
@@ -28,10 +28,7 @@ export function registerLookRoutes(app: OpenAPIHono, ports: Ports): void {
       path: "/api/settings/look/initialize",
       request: { body: jsonRequest(LookValuesSchema) },
     }),
-    async (c) => {
-      await writeLook(ports, knownLook(c.req.valid("json")), true);
-      return c.json(await readLook(ports), 200);
-    },
+    async (c) => c.json(await initializedLook(ports, knownLook(c.req.valid("json"))), 200),
   );
   app.openapi(
     createRoute({
@@ -41,7 +38,7 @@ export function registerLookRoutes(app: OpenAPIHono, ports: Ports): void {
       request: { body: jsonRequest(LookValuesSchema) },
     }),
     async (c) => {
-      await writeLook(ports, knownLook(c.req.valid("json")), false);
+      await writeLook(ports, knownLook(c.req.valid("json")));
       return c.body(null, 204);
     },
   );
