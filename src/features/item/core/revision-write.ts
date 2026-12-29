@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
@@ -14,11 +14,12 @@ import {
 import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/library-identity.ts";
 import { isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
-import { itemRevisions, items } from "../../../core/schema/schema.ts";
+import { itemRevisions } from "../../../core/schema/schema.ts";
 import { atRevision } from "./item-revision-read.ts";
 import { itemRead } from "./item-selection.ts";
 import type { ListedItemRow } from "./item-selection.ts";
 import { revisionRaised } from "./revision-raised.ts";
+import { ownerOf } from "./thread-store.ts";
 
 export type RevisionWrite =
   | { readonly kind: "saved"; readonly item: ListedItemRow }
@@ -28,12 +29,10 @@ export type RevisionWrite =
   | Closed;
 
 export function revisionRaisedAt(db: Database, normalizedUrl: string, onlyIf: SQL) {
-  const owner = db
-    .select({ id: items.id })
-    .from(items)
-    .where(eq(items.normalizedUrl, normalizedUrl));
-
-  return revisionRaised(db, onlyWhen(sql`${itemRevisions.itemId} = (${owner})`, onlyIf));
+  return revisionRaised(
+    db,
+    onlyWhen(sql`${itemRevisions.itemId} = ${ownerOf(normalizedUrl).id}`, onlyIf),
+  );
 }
 
 export function unchangedSince(id: number, itemRevision: number, shown: ShownLibrary): SQL {
