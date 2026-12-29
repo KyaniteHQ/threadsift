@@ -1,4 +1,6 @@
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import type { ParseArgsOptionsConfig } from "node:util";
 
 import { z } from "zod";
 
@@ -16,6 +18,17 @@ const SEMVER = new RegExp(
 );
 
 export class ReleaseError extends Error {}
+
+export function parsedOrUsage<const Options extends ParseArgsOptionsConfig>(
+  options: Options,
+  usage: string,
+) {
+  try {
+    return parseArgs({ options, allowPositionals: true });
+  } catch (error) {
+    throw new ReleaseError(usage, { cause: error });
+  }
+}
 
 const DigitsSchema = z.string().regex(/^\d+$/u).transform(Number).pipe(z.int());
 
