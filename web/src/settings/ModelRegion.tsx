@@ -160,7 +160,7 @@ export function ModelRegion(props: Readonly<RegionProps>) {
   const effortMin = reserveEffort && exact ? { minBlockSize: remembered.effortHeight } : undefined;
   return (
     <div className="grid content-start gap-s2">
-      <div className="grid items-start *:[grid-area:1/1]" data-slot="model" style={modelMin}>
+      <div className="grid items-start *:[grid-area:1/1]" style={modelMin}>
         {reserve && !exact ? (
           <Reserve
             name={AI_TEXT.model}
@@ -173,7 +173,7 @@ export function ModelRegion(props: Readonly<RegionProps>) {
         </div>
       </div>
       {hasEffort || reserveEffort ? (
-        <div className="grid items-start *:[grid-area:1/1]" data-slot="effort" style={effortMin}>
+        <div className="grid items-start *:[grid-area:1/1]" style={effortMin}>
           {reserveEffort && !exact ? <Reserve name={AI_TEXT.effort} rows={1} /> : null}
           <div className="grid content-start gap-s2" ref={effortBox}>
             {effort}

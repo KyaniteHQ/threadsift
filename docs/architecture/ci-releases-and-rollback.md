@@ -69,7 +69,7 @@ Only collaborators can open a pull request (a repository setting), and no check 
 
 ### Dry run of a migration
 
-`node tools/migration-dry-run.ts <database file>` applies the pending migrations to a copy. `--rollback <sql file>` also checks that this file gives the copy back.
+`node tools/checks/migration-dry-run.ts <database file>` applies the pending migrations to a copy. `--rollback <sql file>` also checks that this file gives the copy back.
 
 - `--seed` tests the newest file of the migration folder. For an older one, pass `--migrations` with a folder that ends at that file.
 - Equal results say nothing about the files that Items store.

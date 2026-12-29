@@ -8,8 +8,8 @@ import {
   unlistedReads,
   unreadEndTimes,
   untoldQueue,
-} from "../tools/stored-state-rules.ts";
-import { writeGraph } from "../tools/write-graph.ts";
+} from "../tools/checks/writes/stored-state-rules.ts";
+import { writeGraph } from "../tools/checks/writes/write-graph.ts";
 
 const TABLES = `export const recipes = sqliteTable("recipes", { id: text(), title: text(), rating: integer() });
 export const cards = sqliteTable("cards", { id: text(), front: text() });

@@ -217,30 +217,16 @@ async function call(
   return response.status === 204 ? null : answerJson(`${method} ${path}`, response, AnswerSchema);
 }
 
-interface NewInstance {
-  readonly base: string;
-  readonly code: string;
-}
-
-export async function startNewInstance(
-  root: string,
-  scratch: string,
-  held: Resources,
-): Promise<NewInstance> {
-  const code = randomBytes(16).toString("hex");
-  const server = held.own(spawnServer(root, scratch, code), "Instance", (running) =>
-    running.stop(),
-  );
-
-  return { base: await answeringBase(server, Date.now() + SESSION_WAIT_MS), code };
-}
-
 export async function startInstance(
   root: string,
   scratch: string,
   held: Resources,
 ): Promise<Instance> {
-  const { base, code } = await startNewInstance(root, scratch, held);
+  const code = randomBytes(16).toString("hex");
+  const server = held.own(spawnServer(root, scratch, code), "Instance", (running) =>
+    running.stop(),
+  );
+  const base = await answeringBase(server, Date.now() + SESSION_WAIT_MS);
   const { cookie, ownerKey } = await signIn(base, code);
   const { database } = LibrarySchema.parse(await call(base, { cookie }, "GET", "/api/session"));
   const session = { cookie, [DATABASE_HEADER]: database };

@@ -1,6 +1,6 @@
 # Rules of the modules that share a batch
 
-On Cloudflare a write of several modules is one batch, because [a second database call](speed.md) costs a job about 150 ms and would not be all or nothing. So these modules give statements and conditions to their callers. The types do not show the rules below. Keep them when you rewrite the inside of a module, and when you call one. `pnpm run surface <module>` lists the names.
+On Cloudflare a write of several modules is one batch, because [a second database call](speed.md) costs a job about 150 ms and would not be all or nothing. So these modules give statements and conditions to their callers. The types do not show the rules below. Keep them when you rewrite the inside of a module, and when you call one.
 
 ## All of them
 
