@@ -12,6 +12,7 @@ import { postTextKey } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
 import {
+  archiveOff,
   restoreStatus,
   settledRestore,
   startedRestore,
@@ -68,10 +69,7 @@ async function cancelledAfterItsTables(t: TestContext, zip: Uint8Array) {
   const target = await Instance.start();
   t.onTestFinished(() => target.close());
   await target.setUp();
-  assert.equal(
-    (await target.send("PUT", "/api/settings/reddit", { archiveFill: false })).status,
-    200,
-  );
+  await archiveOff(target);
 
   const before = tablesOf(target);
   const path = `/api/restore/${String(await uploadedRestore(target, zip))}`;

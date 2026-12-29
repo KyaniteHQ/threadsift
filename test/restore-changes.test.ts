@@ -6,7 +6,7 @@ import { z } from "zod";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { restoredDone, startedRestore } from "./restore-fixtures.ts";
+import { restoredVersion } from "./restore-generation-fixtures.ts";
 import { entriesOf, recordLines, withChangeLines, zipOf } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
 
@@ -52,9 +52,7 @@ describe("a Restore brings back each record as the last pass of the Export wrote
       entries,
     );
 
-    await startedRestore(target, zipOf(zip));
-
-    const done = await restoredDone(target);
+    const done = await restoredVersion(target, zipOf(zip));
 
     assert.deepEqual(
       [

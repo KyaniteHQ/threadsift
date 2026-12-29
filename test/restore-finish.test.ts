@@ -13,7 +13,8 @@ import { movedToFile } from "./file-store-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
-import { archiveOff, restoredDone, startedRestore } from "./restore-fixtures.ts";
+import { archiveOff } from "./restore-fixtures.ts";
+import { restoredVersion } from "./restore-generation-fixtures.ts";
 import { databaseNameOf } from "./session-fixtures.ts";
 
 const PASSAGE = "quartz seam";
@@ -89,8 +90,7 @@ describe("a finished Restore leaves a library that carries on where the Export s
     target.database.exec(
       `create trigger seen_name after update of phase on restores when new.phase = 'finish' begin insert into seen_names select value from database_identity; end`,
     );
-    await startedRestore(target, zip);
-    await restoredDone(target);
+    await restoredVersion(target, zip);
     queued = target.database.rows(
       QueuedSchema,
       "select kind, count(*) as subjects from mirror_notes group by kind order by kind",

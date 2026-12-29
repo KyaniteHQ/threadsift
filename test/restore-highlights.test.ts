@@ -14,7 +14,7 @@ import { exportedZip } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
-import { restoredDone, startedRestore } from "./restore-fixtures.ts";
+import { restoredVersion } from "./restore-generation-fixtures.ts";
 
 const PlaceSchema = z.object({
   item: z.number(),
@@ -64,8 +64,7 @@ it("places every Highlight again, also after a step that stopped at its limit of
   const zip = await exportedZip(source);
   const target = await started(t);
 
-  await startedRestore(target, zip);
-  await restoredDone(target);
+  await restoredVersion(target, zip);
 
   assert.equal(placed.length, slugs.length);
   assert.ok(placed.every(({ status, start }) => status === "attached" && start !== 0));

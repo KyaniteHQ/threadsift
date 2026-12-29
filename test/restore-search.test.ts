@@ -10,7 +10,8 @@ import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { keepPassage } from "./lost-highlight-fixtures.ts";
 import { readerOf, threadOf } from "./reader-thread-fixtures.ts";
-import { restoredDone, startedRestore, watchedSearchSteps } from "./restore-fixtures.ts";
+import { watchedSearchSteps } from "./restore-fixtures.ts";
+import { restoredVersion } from "./restore-generation-fixtures.ts";
 import { DIGEST } from "./x-thread-client.ts";
 
 const PartSchema = z.object({
@@ -57,8 +58,7 @@ describe("a Restore builds the search index in steps of many Items", () => {
         }),
     });
     await target.setUp();
-    await startedRestore(target, zip);
-    const done = await restoredDone(target);
+    const done = await restoredVersion(target, zip);
 
     assert.ok(Object.values(done.dropped).every((dropped) => dropped === 0));
 

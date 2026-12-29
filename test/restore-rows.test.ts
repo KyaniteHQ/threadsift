@@ -10,7 +10,7 @@ import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider } from "./library-fixtures.ts";
 import { missingTextRestored } from "./missing-text-fixtures.ts";
 import { readerOf, threadOf } from "./reader-thread-fixtures.ts";
-import { restoredDone, startedRestore } from "./restore-fixtures.ts";
+import { archiveOff, restoredDone, startedRestore } from "./restore-fixtures.ts";
 import { DIGEST } from "./x-thread-client.ts";
 import { entriesOf, manifestOf, withRecordLines, zipOf } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
@@ -33,10 +33,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     });
     await source.settledItem(threadId);
     waitingId = await paste(source, "waiting", { title: "unused", noDigest: true });
-    assert.equal(
-      (await source.send("PUT", "/api/settings/reddit", { archiveFill: false })).status,
-      200,
-    );
+    await archiveOff(source);
     entries = await entriesOf(await exportedZip(source));
   });
 

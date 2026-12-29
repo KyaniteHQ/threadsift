@@ -10,6 +10,7 @@ import {
   restoredDone,
   settledAfterRetries,
   settledRestore,
+  startedRestore,
   uploadedRestore,
 } from "./restore-fixtures.ts";
 import { fresh, savedText, text } from "./restore-generation-fixtures.ts";
@@ -98,9 +99,7 @@ async function restoredWithOnePutDisturbed(t: TestContext, disturbance: string) 
     if (names.length === 1) target.database.exec(disturbance);
   });
 
-  const id = await uploadedRestore(target, zip);
-
-  assert.equal((await target.send("POST", `/api/restore/${String(id)}/start`)).status, 202);
+  await startedRestore(target, zip);
   await settledAfterRetries(target, "done");
 
   return { target, item, names, files };
