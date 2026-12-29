@@ -14,7 +14,7 @@ import { listAiModels } from "../data/ai-api.ts";
 
 type ModelAnswer = ModelList | { readonly kind: "failed" };
 
-export interface LiveRequest {
+interface LiveRequest {
   readonly provider: Provider;
   readonly baseUrl: string;
   readonly key: string;

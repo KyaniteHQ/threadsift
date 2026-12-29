@@ -12,7 +12,7 @@ export function parseBudget(text: string): { readonly dailyBudget: number | null
   return limit.success && limit.data !== null ? { dailyBudget: limit.data } : undefined;
 }
 
-export type BudgetFlow =
+type BudgetFlow =
   | { readonly kind: "idle"; readonly focus: number | null }
   | { readonly kind: "editing"; readonly id: number }
   | { readonly kind: "saving"; readonly id: number; readonly request: number }

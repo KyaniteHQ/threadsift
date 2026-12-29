@@ -19,7 +19,7 @@ export interface Reading {
 
 export const NO_READING: Reading = { back: null, start: null, decided: false, order: null };
 
-export interface OpenAt {
+interface OpenAt {
   readonly openId: number | null;
   readonly back: string | null;
   readonly query: string;
