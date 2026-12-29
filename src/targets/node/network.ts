@@ -91,9 +91,8 @@ function exchange({
   url,
   headers,
   signal,
-  lookup: connectLookup,
   body,
-}: Readonly<Exchange<AddressLookup>>): Promise<WireResponse> {
+}: Readonly<Exchange>): Promise<WireResponse> {
   return new Promise<WireResponse>((resolve, reject) => {
     assertPublicHost(url, ownAddresses);
 
@@ -104,7 +103,7 @@ function exchange({
       {
         method,
         headers,
-        lookup: connectLookup,
+        lookup: globalAddressesOnly,
         ...CONNECT_OPTIONS,
         signal,
         agent: false,
@@ -139,6 +138,5 @@ const withEncodings = (caller: RequestHeaders): RequestHeaders =>
 
 export const nodeNetwork: Network = networkOver({
   getHeaders: withEncodings,
-  lookup: globalAddressesOnly,
   send: exchange,
 });
