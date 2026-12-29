@@ -135,29 +135,47 @@ function calledIn(found: Module, body: string): ReadonlySet<string> {
   );
 }
 
+interface Resolved {
+  readonly file: string;
+  readonly body: string;
+  readonly called: ReadonlySet<string>;
+  readonly path: ReadonlySet<string>;
+}
+
+function bodyAt(file: string, name: string, seen: ReadonlySet<string>): Resolved | null {
+  const key = `${file}#${name}`;
+  const found = seen.has(key) || seen.size > MAX_CALL_DEPTH ? null : moduleAt(file);
+
+  if (found === null) return null;
+
+  const body = found.functions.get(name) ?? found.inner.get(name);
+  const path = new Set([...seen, key]);
+
+  if (body !== undefined) return { file, body, called: calledIn(found, body), path };
+
+  const imported = found.imports.get(name);
+
+  return imported === undefined ? null : bodyAt(imported.file, imported.name, path);
+}
+
+function strongest(kinds: ReadonlyArray<Request | null>): Request | null {
+  if (kinds.includes("write")) return "write";
+
+  return kinds.includes("read") ? "read" : null;
+}
+
 export function mentions(
   file: string,
   name: string,
   wanted: RegExp,
   seen: ReadonlySet<string> = new Set(),
 ): boolean {
-  const key = `${file}#${name}`;
-  const found = seen.has(key) || seen.size > MAX_CALL_DEPTH ? null : moduleAt(file);
-
-  if (found === null) return false;
-
-  const body = found.functions.get(name) ?? found.inner.get(name);
-  const path = new Set([...seen, key]);
-
-  if (body === undefined) {
-    const imported = found.imports.get(name);
-
-    return imported !== undefined && mentions(imported.file, imported.name, wanted, path);
-  }
+  const at = bodyAt(file, name, seen);
 
   return (
-    wanted.test(body) ||
-    [...calledIn(found, body)].some((called) => mentions(file, called, wanted, path))
+    at !== null &&
+    (wanted.test(at.body) ||
+      [...at.called].some((called) => mentions(at.file, called, wanted, at.path)))
   );
 }
 
@@ -172,33 +190,17 @@ function requestThrough(
   name: string,
   seen: ReadonlySet<string> = new Set(),
 ): Request | null {
-  const key = `${file}#${name}`;
-  const found = seen.has(key) || seen.size > MAX_CALL_DEPTH ? null : moduleAt(file);
+  const at = bodyAt(file, name, seen);
 
-  if (found === null) return null;
+  if (at === null) return null;
 
-  const body = found.functions.get(name) ?? found.inner.get(name);
-  const path = new Set([...seen, key]);
+  if (WRITES.test(at.body)) return "write";
 
-  if (body === undefined) {
-    const imported = found.imports.get(name);
+  if (READS.test(at.body)) return "read";
 
-    return imported === undefined ? null : requestThrough(imported.file, imported.name, path);
-  }
+  if (SENDS.test(at.body)) return GIVEN_METHOD.test(at.body) ? null : "read";
 
-  if (WRITES.test(body)) return "write";
-
-  if (READS.test(body)) return "read";
-
-  if (SENDS.test(body)) return GIVEN_METHOD.test(body) ? null : "read";
-
-  const calls = new Set(
-    [...calledIn(found, body)].map((called) => requestThrough(file, called, path)),
-  );
-
-  if (calls.has("write")) return "write";
-
-  return calls.has("read") ? "read" : null;
+  return strongest([...at.called].map((called) => requestThrough(at.file, called, at.path)));
 }
 
 export function importedFrom(
@@ -321,15 +323,11 @@ function requestOfFunction(
 
   if (seen.has(local) || seen.size > MAX_CALL_DEPTH) return null;
 
-  const kinds = new Set(
+  return strongest(
     bodyNodes(local).map((node) =>
       node.type === "CallExpression" ? requestOf(context, node, new Set([...seen, local])) : null,
     ),
   );
-
-  if (kinds.has("write")) return "write";
-
-  return kinds.has("read") ? "read" : null;
 }
 
 const METHODS: ReadonlyMap<unknown, Request> = new Map([
@@ -365,13 +363,7 @@ export function requestOf(
 
   if (importedFrom(context, definitionOf(context, call.callee)) === null) return null;
 
-  const given = new Set(
-    call.arguments.map((argument) => requestOfArgument(context, argument, seen)),
-  );
-
-  if (given.has("write")) return "write";
-
-  return given.has("read") ? "read" : null;
+  return strongest(call.arguments.map((argument) => requestOfArgument(context, argument, seen)));
 }
 
 export function requestIn(
