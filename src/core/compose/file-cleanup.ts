@@ -64,16 +64,17 @@ async function deleteUnclaimed(
 
 export async function cleanFiles({ db, files }: Readonly<Pick<JobPorts, "db" | "files">>) {
   const [saved] = await db.select().from(fileCleaning).where(eq(fileCleaning.id, 1));
-
-  const [page, objects] = await Promise.all([
-    files.list(ITEM_FILES_ROOT, saved?.cursor ?? null, CLEANUP_PAGE_KEYS),
-    files.list(ITEM_OBJECTS_ROOT, saved?.objectCursor ?? null, CLEANUP_PAGE_KEYS),
-  ]);
-
+  const page = await files.list(ITEM_FILES_ROOT, saved?.cursor ?? null, CLEANUP_PAGE_KEYS);
+  const objects = await files.list(
+    ITEM_OBJECTS_ROOT,
+    saved?.objectCursor ?? null,
+    CLEANUP_PAGE_KEYS,
+  );
   const owned = page.keys.filter((key) => isSweptKey(finalKeyOf(key)));
   const kept = await protectedKeys(db, [...new Set(owned.map((key) => finalKeyOf(key)))]);
   const stray = owned.filter((key) => !kept.has(finalKeyOf(key)));
 
+  // oxlint-disable-next-line threadsift/listed-file-deletes -- a listing gives only names of the one kind that objects/ holds, and deleteUnreferenced keeps each named object.
   if (!(await deleteUnclaimed(db, files, [...stray, ...objects.keys]))) return;
 
   const removed = await removeAbandonedObjects(
