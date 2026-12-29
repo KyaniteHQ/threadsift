@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { ITEM_REQUEST_BYTES } from "../src/core/contract/limits.ts";
-import { ScriptFolder } from "./bot-script-run.ts";
+import { SCRIPT_WAIT, ScriptFolder } from "./bot-script-run.ts";
 import { ScriptWorld } from "./bot-script-world.ts";
 import { silent } from "./loopback-server.ts";
 import { until } from "./until.ts";
@@ -290,7 +290,11 @@ describe("the script takes a webhook event only as a file it parses itself, and 
     const exposed: Array<string> = [];
     const runs = [["check"], ["task-open", event]].map((args) => world.folder.launched(args, env));
     try {
-      await until(() => server.open() === runs.length, "both curl requests reached the listener");
+      await until(
+        () => server.open() === runs.length,
+        "both curl requests reached the listener",
+        ...SCRIPT_WAIT,
+      );
       for (const running of runs) {
         const commands = childCommands(String(running.pid()));
         assert.ok(commands.some((command) => /(?:^|\/)curl\0/u.test(command)));

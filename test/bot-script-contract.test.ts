@@ -16,7 +16,7 @@ import {
   taskCommandsIn,
   taskFiles,
 } from "./bot-script-commands.ts";
-import { ScriptFolder } from "./bot-script-run.ts";
+import { SCRIPT_WAIT, ScriptFolder } from "./bot-script-run.ts";
 import { silent } from "./loopback-server.ts";
 import { until } from "./until.ts";
 
@@ -68,7 +68,11 @@ async function stoppedAtRequest(folder: ScriptFolder, command: string) {
 
     if (!routedIn(scriptOf(folder)).has(command)) return await running.ran;
 
-    await until(() => running.ended() || server.open() > 0, `${command} asked or ended`);
+    await until(
+      () => running.ended() || server.open() > 0,
+      `${command} asked or ended`,
+      ...SCRIPT_WAIT,
+    );
     assert.ok(!running.ended(), `${command} ended before it asked the Instance`);
     running.signal("SIGTERM");
 
