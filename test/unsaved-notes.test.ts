@@ -4,14 +4,10 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 import { describe, it } from "vitest";
 
 import { NOTE_DRAFTS, countUnsavedNotes } from "../web/src/data/unsaved-notes.ts";
-import { keepDraft } from "../web/src/reader/note-draft.ts";
 import { refused } from "./browser-storage.ts";
-import { ITEM, LIBRARY, withFreshStorage } from "./note-storage.ts";
+import { ITEM, LIBRARY, typed, withFreshStorage } from "./note-storage.ts";
 
 const LOCK = "threadsift.unsaved.";
-
-const typed = (item: number) =>
-  keepDraft(LIBRARY, item, { body: "A text the owner typed.", revision: 1 });
 
 function holdLockOf(key: string): () => void {
   const { promise, resolve } = Promise.withResolvers<void>();

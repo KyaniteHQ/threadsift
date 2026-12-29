@@ -5,11 +5,11 @@ import { describe, it, vi, onTestFinished } from "vitest";
 import { useSessionView } from "../web/src/app/use-session-view.ts";
 import { signedOutInAnotherTab } from "../web/src/data/entered-library.ts";
 import { forgetTabNotesOfOtherLibraries } from "../web/src/data/library-switch.ts";
-import { keepDraft, recoverDraft } from "../web/src/reader/note-draft.ts";
+import { recoverDraft } from "../web/src/reader/note-draft.ts";
 import { keepPlace, placeOf } from "../web/src/reader/reading-place.ts";
 import { openingOf, rememberedItem } from "../web/src/store/remembered-item.ts";
 import { keptGlobals } from "./kept-globals.ts";
-import { ITEM, LIBRARY, enter, noteLibraryAsAnotherTab } from "./note-storage.ts";
+import { ITEM, LIBRARY, enter, noteLibraryAsAnotherTab, typed } from "./note-storage.ts";
 import { drawn, lastDrawn, openOn, reactPage } from "./react-page.ts";
 
 const { createElement, useLayoutEffect } = await import("react");
@@ -58,7 +58,7 @@ describe("the sign-out of the owner", () => {
     await drawn();
     assert.equal(lastDrawn(draws).view.state, "signed-in");
     openingOf(LIBRARY, ITEM).acted();
-    keepDraft(LIBRARY, ITEM, { body: "A text the owner typed.", revision: 1 });
+    typed(ITEM);
     keepPlace(READ_AT, PLACE);
 
     const finish = lastDrawn(draws).signOut.start()?.finish;
@@ -105,7 +105,7 @@ describe("the sign-out of the owner", () => {
     onTestFinished(close);
 
     await drawn();
-    keepDraft(LIBRARY, ITEM, { body: "A text the owner typed.", revision: 1 });
+    typed(ITEM);
 
     const finish = lastDrawn(draws).signOut.start()?.finish;
 
