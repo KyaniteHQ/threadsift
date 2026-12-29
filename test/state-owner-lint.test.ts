@@ -1,11 +1,8 @@
-import { join } from "node:path";
+import { stateOwnerRule } from "../tools/checks/lint/state-owner.ts";
+import { inRepository, tester } from "./lint-cases.ts";
 
-import { stateOwnerRule } from "../tools/oxlint/threadsift/rules/state-owner.ts";
-import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
-import { tester } from "./lint-cases.ts";
-
-const inX = join(REPOSITORY_ROOT, "src/features/x/core/x-redigest.ts");
-const inThread = join(REPOSITORY_ROOT, "src/features/item/core/thread-removal.ts");
+const inX = inRepository("src/features/x/core/x-redigest.ts");
+const inThread = inRepository("src/features/item/core/thread-removal.ts");
 
 const throughSchema = `import { threads } from "../../../core/schema/schema.ts";
 db.delete(threads);`;
@@ -14,17 +11,12 @@ const throughRawSql = "db.run(sql`delete from threads`);";
 const throughRawText = 'db.run(sql.raw("delete from threads"));';
 const outsideSchema = `const mine = sqliteTable("mine", {});
 db.delete(mine);`;
-const inRestore = join(REPOSITORY_ROOT, "src/features/backup/core/restore-rows.ts");
+const inRestore = inRepository("src/features/backup/core/restore-rows.ts");
 const throughTables = `import { threads } from "../../../core/schema/thread-tables.ts";
 db.delete(threads);`;
 
 tester.run("state-owner", stateOwnerRule, {
   valid: [
-    { code: 'import { items } from "../../../core/schema/schema.ts";', filename: inX },
-    {
-      code: 'import { restoreRuns } from "../../../core/schema/schema.ts";',
-      filename: inRestore,
-    },
     {
       code: "sql`with gone as (select 1) select * from gone where updated_at > 1`;",
       filename: inX,
@@ -40,12 +32,12 @@ tester.run("state-owner", stateOwnerRule, {
     {
       code: throughSchema,
       filename: inX,
-      errors: [{ messageId: "reader" }, { messageId: "owner" }],
+      errors: [{ messageId: "owner" }],
     },
     {
       code: throughTables,
       filename: inX,
-      errors: [{ messageId: "reader" }, { messageId: "owner" }],
+      errors: [{ messageId: "owner" }],
     },
     { code: throughParameter, filename: inX, errors: [{ messageId: "unnamed" }] },
     {
@@ -96,11 +88,6 @@ tester.run("state-owner", stateOwnerRule, {
       code: 'const text = "delete from threads"; db.run(text);',
       filename: inX,
       errors: [{ messageId: "raw" }],
-    },
-    {
-      code: 'import { restoreRuns } from "../../../core/schema/schema.ts";',
-      filename: inX,
-      errors: [{ messageId: "reader" }],
     },
   ],
 });

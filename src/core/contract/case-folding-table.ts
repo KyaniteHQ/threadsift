@@ -2,8 +2,6 @@
  * SPDX-License-Identifier: Unicode-3.0
  * Copyright © 2026 Unicode®, Inc.
  */
-export const CASE_FOLDING_UNICODE_VERSION = "18.0.0";
-
 export const CASE_FOLDING_RUNS: ReadonlyArray<readonly [number, number, number, number]> = [
   [65, 90, 1, 32],
   [181, 181, 1, 775],

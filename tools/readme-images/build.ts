@@ -1,7 +1,7 @@
 import { copyFileSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { REPOSITORY_ROOT } from "../oxlint/threadsift/shared/bindings.ts";
+import { REPOSITORY_ROOT } from "../repository.ts";
 import { requireDaysInYear } from "../sample-instance/clock.ts";
 import { buildApp, inScratch } from "../sample-instance/scratch.ts";
 import { requireMagick } from "./frame.ts";

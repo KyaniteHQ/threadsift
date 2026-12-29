@@ -25,9 +25,9 @@ export const FACES = {
     ]),
 } as const;
 
-export type FaceId = keyof typeof FACES;
+type FaceId = keyof typeof FACES;
 
-export const STYLE_FACES: Readonly<Record<Settings["style"], ReadonlyArray<FaceId>>> = {
+const STYLE_FACES: Readonly<Record<Settings["style"], ReadonlyArray<FaceId>>> = {
   marker: ["besley", "atkinson-hyperlegible-next"],
   desk: ["cutive", "libre-franklin"],
   field: ["national-park", "literata"],

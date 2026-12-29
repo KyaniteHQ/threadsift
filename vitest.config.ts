@@ -20,7 +20,7 @@ export default defineConfig({
     testTimeout: TEST_LIMIT_MS,
     hookTimeout: TEST_LIMIT_MS,
     globalSetup: "./tools/test-scratch.ts",
-    setupFiles: ["./tools/test-network-guard.ts", "./test/plan-guard.ts"],
+    setupFiles: ["./tools/checks/test-network-guard.ts", "./test/plan-guard.ts"],
     reporters: [
       "minimal",
       "./tools/test-passed-per-file.ts",

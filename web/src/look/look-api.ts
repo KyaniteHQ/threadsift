@@ -4,7 +4,7 @@ import { askEarly, callOk, parsedFrom, patch, post } from "../base/calls.ts";
 import { dropEarly } from "../base/early-reads.ts";
 import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
 
-export const LOOK_PATH = "/api/settings/look";
+const LOOK_PATH = "/api/settings/look";
 
 export function readLook(signal: AbortSignal) {
   return parsedFrom("GET", LOOK_PATH, LookValuesSchema, { signal });

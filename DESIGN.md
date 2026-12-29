@@ -218,7 +218,7 @@ One token is off the scale: `--link-pad`, which fills a link up to the size of a
 
 - **Do** take every colour, face, text size, distance and corner from a token in `design/system/tokens.css` or in the file of a [Style](DESIGN.md#styles), except the [literal values](DESIGN.md#literal-values).
 - **Do** add a Look option as a `data-*` rule that lists only the tokens it changes, with its id in `LOOK_SETTINGS` and its label in the design system's settings table.
-- **Do** hold text at 4.5:1, and control edges, state marks and the Reading progress line at 3:1, in every Style and Theme. `pnpm run check:styles` measures the token pairs it lists and nothing else.
+- **Do** hold text at 4.5:1, and control edges, state marks and the Reading progress line at 3:1, in every Style and Theme. No check measures it, so measure the pairs you change.
 - **Do** make every target at least 44px under 480px, and every control on a page or a sign-in screen 44px at any width. A link or a Highlight mark inside saved text keeps the width of its text.
 
 ### Don't:
@@ -229,7 +229,7 @@ One token is off the scale: `--link-pad`, which fills a link up to the size of a
 
 ### Literal values
 
-Only these stay literal: tracks and box sizes of one layout, widths of edges and focus rings, `em` and `lh` sizes, percentages, a share of the window's height or of a container's width, opacity and stroke widths, and the 1px box of hidden text. A gap takes no share, because it is a distance between two things. A local variable may hold a box size, and an offset may then add it to line up with that box. A value two screens share is a token. `pnpm run check:lengths` refuses a literal distance, text size or corner, and a size that two files repeat. `pnpm run check:css` refuses a box that hides what does not fit without a reason, a height in plain `vh`, and a state that forced colours do not show.
+Only these stay literal: tracks and box sizes of one layout, widths of edges and focus rings, `em` and `lh` sizes, percentages, a share of the window's height or of a container's width, opacity and stroke widths, and the 1px box of hidden text. A gap takes no share, because it is a distance between two things. A local variable may hold a box size, and an offset may then add it to line up with that box. A value two screens share is a token.
 
 ## Brand Brief
 

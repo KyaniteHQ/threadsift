@@ -1,5 +1,4 @@
 import type { Instance } from "./instance.ts";
-import { ARTICLE_ITEMS } from "./library-articles.ts";
 import type { Comment, Ids, SeedItem } from "./seed-types.ts";
 import { reddit } from "./seed-wire.ts";
 import { highlightPost, itemDetail, pasteAll } from "./seed.ts";
@@ -10,8 +9,8 @@ const DEEPEST_REPLY = 9;
 const long = (word: string, length: number) =>
   word.repeat(Math.ceil(length / word.length)).slice(0, length);
 
-export const LONG_WORD = long("Donaudampfschifffahrtsgesellschaft", 120);
-export const LONG_NAME = long("Rechtsschutzversicherungsgesellschaften", 80);
+const LONG_WORD = long("Donaudampfschifffahrtsgesellschaft", 120);
+const LONG_NAME = long("Rechtsschutzversicherungsgesellschaften", 80);
 const FENCE = "`".repeat(3);
 
 const lines = (count: number, line: (index: number) => string, between: string) =>
@@ -76,12 +75,6 @@ const HARD_ITEMS: ReadonlyArray<SeedItem> = [
     digest: { ...DIGEST, keptComments: ["hz0", "hz3", "hz9"] },
   },
 ];
-
-export const seedPlainItem = (instance: Readonly<Instance>): Promise<Ids> =>
-  pasteAll(
-    instance,
-    ARTICLE_ITEMS.filter(({ key }) => key === "ups"),
-  );
 
 export async function seedHardItems(instance: Readonly<Instance>): Promise<Ids> {
   const ids = await pasteAll(instance, HARD_ITEMS);

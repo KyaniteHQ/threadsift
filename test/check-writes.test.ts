@@ -5,8 +5,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { SourceModel } from "../tools/source-model.ts";
-import { writeProblems } from "../tools/write-rules.ts";
+import { SourceModel } from "../tools/checks/writes/source-model.ts";
+import { writeProblems } from "../tools/checks/writes/write-rules.ts";
 
 const KERNEL = {
   "src/schema.ts": `
@@ -495,7 +495,8 @@ describe("check:writes", () => {
 
   it("fails when the source no longer holds what its rules look for", () => {
     const root = mkdtempSync(join(tmpdir(), "check-writes-"));
-    const run = () => spawnSync("node", ["tools/check-writes.ts", root], { encoding: "utf8" });
+    const run = () =>
+      spawnSync("node", ["tools/checks/writes/check-writes.ts", root], { encoding: "utf8" });
 
     try {
       expect(run().status).toBe(1);
