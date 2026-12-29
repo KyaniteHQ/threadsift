@@ -1,7 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { definitionOf } from "../shared/bindings.ts";
+import { valueAt } from "../shared/constants.ts";
 
 type Direction = "past" | "ahead";
 
@@ -57,20 +57,6 @@ interface Age {
 
 function flipped(sign: 1 | -1): 1 | -1 {
   return sign === 1 ? -1 : 1;
-}
-
-function initOf(context: Context, node: ESTree.Node): ESTree.Node | null {
-  if (node.type !== "Identifier") return null;
-
-  const definition = definitionOf(context, node);
-
-  return definition?.type === "Variable" &&
-    definition.node.type === "VariableDeclarator" &&
-    definition.node.id.type === "Identifier" &&
-    definition.parent?.type === "VariableDeclaration" &&
-    definition.parent.kind === "const"
-    ? definition.node.init
-    : null;
 }
 
 function convertedIn(node: ESTree.CallExpression): ESTree.Node | undefined {
@@ -131,7 +117,10 @@ function termsOf(
     ];
   }
 
-  const init = isNow(node) || depth > MAX_DEPTH ? null : initOf(context, node);
+  const init =
+    node.type !== "Identifier" || isNow(node) || depth > MAX_DEPTH
+      ? null
+      : valueAt(context, node, node.name);
   const value = init === null ? null : bare(init);
 
   return value !== null &&
