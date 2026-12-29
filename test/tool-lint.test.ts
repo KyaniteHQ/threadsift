@@ -482,9 +482,8 @@ tester.run("loopback-server", loopbackServerRule, {
 });
 
 const send = "const send = (url) => fetch(url, { signal: AbortSignal.timeout(5000) });\n";
-const wait = 'import { setTimeout as pause } from "node:timers/promises";\n';
-const unanswered = (code: string) => invalid("unretried", `${wait}${send}${code}`);
-const retried = (code: string) => valid(`${wait}${send}${code}`);
+const unanswered = (code: string) => invalid("unretried", `${PAUSE}${send}${code}`);
+const retried = (code: string) => valid(`${PAUSE}${send}${code}`);
 
 tester.run("tool-deadlines on a retry of a request", toolDeadlinesRule, {
   valid: [
