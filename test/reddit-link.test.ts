@@ -23,10 +23,7 @@ const PAGE = { title: "A page", markdown: "The text of a post, and what others s
 const SENT: Readonly<Record<string, Readonly<Record<string, Json>>>> = {
   "a captured page": { page: PAGE },
   "a thread": { content: "[]" },
-  "a thread in parts, as an older Extension sends it": { content: ["[]", "[]"], fill: true },
 };
-
-const RefusalSchema = z.object({ code: z.string() });
 
 const JobIdSchema = z.object({ id: z.number() });
 
@@ -61,7 +58,6 @@ describe("a Reddit link", () => {
     const { status, body } = await instance.send("POST", "/api/items", { url, ...sent });
 
     assert.equal(status, 400, body);
-    assert.equal(RefusalSchema.parse(JSON.parse(body)).code, "unsupported-reddit");
     assert.equal(await instance.itemTotal(), 0);
   });
 

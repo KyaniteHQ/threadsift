@@ -7,7 +7,6 @@ export const redditAddressOf = (id: string) =>
 interface OldPost {
   readonly text?: string;
   readonly reply?: string;
-  readonly linkedUrl?: string;
   readonly postLink?: string;
 }
 
@@ -29,15 +28,14 @@ export function oldRedditItem({ database }: Readonly<Instance>, id: string, text
 export function oldRedditThread(
   instance: Readonly<Instance>,
   id: string,
-  { text, reply, linkedUrl, postLink }: OldPost,
+  { text, reply, postLink }: OldPost,
 ): number {
   const itemId = oldRedditItem(instance, id, text);
   const { database } = instance;
 
   database.exec(
-    "insert into threads (item_id, source, generation, reported, linked_url, post_link) values (?, 'reddit', 0, 1, ?, ?)",
+    "insert into threads (item_id, source, generation, reported, post_link) values (?, 'reddit', 0, 1, ?)",
     itemId,
-    linkedUrl ?? null,
     postLink ?? null,
   );
 

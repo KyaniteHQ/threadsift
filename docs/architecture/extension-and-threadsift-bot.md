@@ -12,7 +12,7 @@ Both are plain clients of the OpenAPI contract, and an installed copy changes on
 ### Secrets
 
 - The stored token never goes to a new host.
-- The Extension's ports check the page address and the frame, because a content script passes a check of `sender.id` alone.
+- The Extension's ports check the page address, because a content script passes a check of `sender.id` alone.
 
 ### Packages
 

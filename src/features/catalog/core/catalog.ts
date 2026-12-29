@@ -56,12 +56,6 @@ export function catalogOf([version, topicNames, tagNames]: readonly [
   };
 }
 
-export type Catalog = ReturnType<typeof catalogOf>;
-
-export async function readCatalog(db: Database): Promise<Catalog> {
-  return catalogOf(await db.batch(catalogReads(db)));
-}
-
 export function bumpVersion(db: Database) {
   return db
     .update(catalogVersion)

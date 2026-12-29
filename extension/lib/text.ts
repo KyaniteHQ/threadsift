@@ -1,8 +1,7 @@
 export const TEXT = {
   saving: "Saving…",
   saved: "Saved",
-  savedLink:
-    "Saved the link. The extension doesn’t read Reddit pages, so the item has no post text or comments.",
+  savedLink: "Saved the link only. The extension doesn’t read Reddit pages.",
   openItem: "Open in Threadsift",
   notConfigured: "Add your Threadsift address and agent token to save pages.",
   openSettings: "Open settings",

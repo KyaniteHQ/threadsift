@@ -6,7 +6,7 @@ import { HttpUrlSchema } from "./item-wire.ts";
 import { SuppliedPageSchema, PAGE_REFUSALS } from "./supplied-page.ts";
 
 export const SaveItemRequestSchema = z.object({
-  content: z.union([z.string(), z.array(z.string())]).optional(),
+  content: z.string().optional(),
   digest: DigestSchema.optional(),
   page: SuppliedPageSchema.optional(),
   url: z.string().trim().pipe(HttpUrlSchema),

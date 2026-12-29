@@ -1,17 +1,13 @@
 import assert from "node:assert/strict";
-import { setImmediate } from "node:timers/promises";
 
-import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { MAX_STALE_REQUEUES } from "../src/core/jobs/job-retry.ts";
-import { networkResponseOf, wireResponseOf } from "../src/core/kernel/network.ts";
-import { hoppedPage } from "../src/features/digest/core/digest-hop.ts";
-import { digestInput } from "../src/features/digest/core/digest-input.ts";
 import { DIGEST_INSTRUCTIONS } from "../src/features/digest/core/digest-prompt.ts";
-import { claimedNew, openJobOfKind } from "./bot-task-fixtures.ts";
+import { openJobOfKind } from "./bot-task-fixtures.ts";
 import { chatModel } from "./chat-model.ts";
 import { generationOf } from "./grok-bot-provider-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -19,16 +15,9 @@ import { jobRow, untilRetried } from "./job-fixtures.ts";
 import { jobLoopIdle, saveProvider, until } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
 import type { Listening } from "./loopback-server.ts";
-import { oldRedditThread } from "./old-reddit-fixtures.ts";
-import { outsideServer } from "./outside-server.ts";
 import { pastedThread, readerOf, replyOf, threadOf } from "./reader-thread-fixtures.ts";
-import { withSteppedClock } from "./stepped-clock.ts";
 
 const POST = "1000000000000001000";
-
-const LINKED = "https://example.com/linked";
-
-const LINKED_PAGE = `<!doctype html><title>The linked page</title><article>${"<p>What the page behind the link says about backups.</p>".repeat(20)}</article>`;
 
 const DIGEST = {
   title: "A Digest of the model",
@@ -47,7 +36,6 @@ describe("a Digest that the model writes", () => {
   let whileWriting: () => Promise<void> | void;
   let asked: number;
   let busy: boolean;
-  let outside: Awaited<ReturnType<typeof outsideServer>>;
 
   beforeEach(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
@@ -61,18 +49,12 @@ describe("a Digest that the model writes", () => {
 
       return busy ? null : DIGEST;
     });
-    outside = await outsideServer(
-      () => new Response(LINKED_PAGE, { headers: { "content-type": "text/html" } }),
-    );
-    vi.spyOn(instance.core.network, "get").mockImplementation(outside.network.get);
     await saveProvider(instance, `${model.url}/v1`);
   });
 
   afterEach(async () => {
-    vi.restoreAllMocks();
     await instance.close();
     await model.stop();
-    await outside.stop();
   });
 
   const digestOf = (id: number) =>
@@ -155,18 +137,6 @@ describe("a Digest that the model writes", () => {
     }
   });
 
-  it("covers the linked page of a post that has no text and no comments of its own", async () => {
-    const itemId = oldRedditThread(instance, "model1", { linkedUrl: LINKED });
-
-    await instance.send("POST", `/api/items/${String(itemId)}/digest`, {});
-
-    assert.equal((await digestOf(itemId))?.summary, DIGEST.summary);
-    assert.deepEqual(
-      outside.asked.map(({ url }) => url),
-      [LINKED],
-    );
-  });
-
   it("is not asked for when the caller sent one with the post", async () => {
     const itemId = await pastedThread(instance, POST, { digest: DIGEST });
 
@@ -239,52 +209,6 @@ describe("a Digest that the model writes", () => {
       ({ length }) => length === 1,
     );
     assert.equal(asked, MAX_STALE_REQUEUES + 1);
-  });
-
-  it("waits for a linked page that answers slowly over several redirects", async () => {
-    const answers = [
-      () => Response.redirect("https://example.com/second", 302),
-      () => Response.redirect(LINKED, 302),
-      () => new Response(LINKED_PAGE, { headers: { "content-type": "text/html" } }),
-    ];
-    const itemId = oldRedditThread(instance, "slow", {
-      text: "Text.",
-      linkedUrl: "https://example.com/first",
-    });
-    const [input] = await digestInput(instance.core.db, itemId);
-
-    assert.ok(input !== undefined);
-
-    const network = vi.spyOn(instance.core.network, "get");
-
-    network.mockImplementation(async (_url, signal) => {
-      await new Promise((resolve, reject) => {
-        setTimeout(resolve, 6000);
-        signal.addEventListener("abort", () => {
-          reject(new Error("aborted"));
-        });
-      });
-
-      return networkResponseOf(wireResponseOf(answers.shift()?.() ?? new Response(null)));
-    });
-
-    const job = await claimedNew(instance, { kind: "digest", itemId });
-    const reading: Array<ReturnType<typeof hoppedPage>> = [];
-
-    await withSteppedClock(async (step) => {
-      reading.push(hoppedPage(instance.core, job, input));
-
-      for (let requests = 1; requests <= 3; requests += 1) {
-        while (network.mock.calls.length < requests) await setImmediate();
-
-        await step(6000);
-      }
-    });
-
-    const [hopped] = await Promise.all(reading);
-
-    assert.ok(hopped !== undefined && "page" in hopped);
-    assert.equal(hopped.page?.title, "The linked page");
   });
 
   it("keeps a comment once that the model names twice", async () => {

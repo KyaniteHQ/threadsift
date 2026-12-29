@@ -23,7 +23,7 @@ describe("every way a token adds an Item draws on the same daily budget", () => 
   const withContent = (token: AgentToken, postId: string) =>
     instance.sendWithToken(token.value, "POST", "/api/items", {
       url: `https://x.com/someone/status/${postId}`,
-      content: [JSON.stringify(authored(postId))],
+      content: JSON.stringify(authored(postId)),
     });
 
   beforeAll(async () => {
