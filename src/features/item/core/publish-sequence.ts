@@ -10,7 +10,6 @@ import type { AnchoredOutcome, JobFiles, SettledOutcome } from "../../../core/jo
 import type { Database } from "../../../core/kernel/database.ts";
 import { items } from "../../../core/schema/schema.ts";
 import type { ItemRow } from "../../../core/schema/schema.ts";
-import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { anchoredOutcomeAt, displayedBesideThread } from "./highlight-anchoring.ts";
 import type { AnchorSnapshot } from "./highlight-anchoring.ts";
@@ -53,14 +52,12 @@ function textWrites(
     unchanged: keptAt !== null,
   });
 
-  if (!isReplaced(compared)) return [...digest, ...STALE.itemChanged(db, where)];
+  if (!isReplaced(compared)) return digest;
 
   return [
     ...(keptAt === null ? [] : [digestCarried(db, owner, keptAt)]),
     ...digest,
-    ...(compared.at !== null && compared.held
-      ? itemTextReplaced(db, where, "other-text")
-      : STALE.itemChanged(db, where)),
+    ...(compared.at !== null && compared.held ? [itemTextReplaced(db, where, "other-text")] : []),
   ];
 }
 
@@ -77,9 +74,6 @@ function sequenced(
 
   return {
     writes: [
-      ...(title === undefined && !stores
-        ? []
-        : STALE.fetchedTitle(db, where, { title, replaces: stores })),
       ...closing,
       ...(stores ? aheadDigestDeletes(db, owner) : []),
       db
@@ -93,7 +87,6 @@ function sequenced(
         : fetchedPartWrites(db, where, { title, postText: text?.postText })),
       ...afterParts,
       ...(text === null ? [] : textWrites(db, at, text)),
-      ...(fields.fetch === "ok" && !stores ? STALE.itemChanged(db, where) : []),
     ],
     files,
   };

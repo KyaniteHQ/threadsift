@@ -52,8 +52,7 @@ export async function applyUnit(
     ...mergePinWrites(db, row.kind, { from, into }),
     ...plan.moves,
     unitAdvanced(db, id, plan.cursor, revision),
-    ...plan.before,
-    ...loggedMerge(db, {
+    loggedMerge(db, {
       action: spec.log,
       proposalId: id,
       mergedFrom: from.name,

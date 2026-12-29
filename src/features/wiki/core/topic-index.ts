@@ -11,10 +11,9 @@ import { shelfItemsRead } from "../../item/core/shelf-item.ts";
 
 const after = (cursor: string | null) => (cursor === null ? undefined : gt(topics.key, cursor));
 
-export function topicIndexRows(db: Database, cursor: string | null, limit: number) {
+function topicIndexRows(db: Database, cursor: string | null) {
   return db
     .select({
-      id: topics.id,
       key: topics.key,
       name: topics.name,
       color: TOPIC_COLOR,
@@ -25,7 +24,7 @@ export function topicIndexRows(db: Database, cursor: string | null, limit: numbe
     .leftJoin(topicPages, eq(topicPages.topicId, topics.id))
     .where(after(cursor))
     .orderBy(asc(topics.key))
-    .limit(limit);
+    .limit(PAGE_SIZE + 1);
 }
 
 function facesOfPage(db: Database, cursor: string | null) {
@@ -48,7 +47,7 @@ function facesOfPage(db: Database, cursor: string | null) {
 
 export async function readTopicIndex(db: Database, cursor: string | null): Promise<TopicIndex> {
   const faces = facesOfPage(db, cursor);
-  const [rows, faceRows] = await db.batch([topicIndexRows(db, cursor, PAGE_SIZE + 1), faces.rows]);
+  const [rows, faceRows] = await db.batch([topicIndexRows(db, cursor), faces.rows]);
 
   const page = pageTail(rows, PAGE_SIZE, ({ key }) => key);
   const faceOf = new Map(faces.itemsOf(faceRows).map((item) => [item.digestTopicKey, item]));

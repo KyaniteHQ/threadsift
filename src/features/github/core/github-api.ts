@@ -6,11 +6,17 @@ import { guardedFetch } from "../../../core/kernel/fetch-guard.ts";
 import type { FetchPolicy, GuardOutcome } from "../../../core/kernel/fetch-guard.ts";
 import type { NetworkResponse, RequestHeaders } from "../../../core/kernel/network.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { GITHUB_API_HEADERS, GITHUB_API_ORIGIN } from "./github-api-wire.ts";
 import { cooldownUntil, startCooldown } from "./github-cooldown.ts";
 import type { GithubAuth } from "./github-credential.ts";
 import { isLimitStatus, limitedUntil, rateLimitOf } from "./github-rate-limit.ts";
 import type { RateLimit } from "./github-rate-limit.ts";
+
+const GITHUB_API_ORIGIN = "https://api.github.com";
+
+const GITHUB_API_HEADERS: RequestHeaders = {
+  accept: "application/vnd.github+json",
+  "x-github-api-version": "2022-11-28",
+};
 
 const UNAUTHORIZED = 401;
 
@@ -45,16 +51,13 @@ async function limitOf(
 
   if (!isLimitStatus(status) || new URL(url).origin !== GITHUB_API_ORIGIN) return null;
 
-  const byHeaders = rateLimitOf({ status, headers: rateLimit, body: "" }, Date.now());
+  const byHeaders = rateLimitOf({ headers: rateLimit, body: "" }, Date.now());
 
   if (byHeaders !== null) return byHeaders;
 
   const { bytes } = await readCapped(response.body, ERROR_BODY_BYTES);
 
-  return rateLimitOf(
-    { status, headers: rateLimit, body: new TextDecoder().decode(bytes) },
-    Date.now(),
-  );
+  return rateLimitOf({ headers: rateLimit, body: new TextDecoder().decode(bytes) }, Date.now());
 }
 
 export function apiPolicy(token: string | null): FetchPolicy<RateLimit> {

@@ -10,11 +10,9 @@ import {
   container,
   marked,
   measured,
-  queuedNote,
   readingState,
   storedItem,
   storedReading,
-  vaultOn,
 } from "./reading-fixtures.ts";
 import { TARGETS } from "./reading-targets.ts";
 import { RELEASE_LIBRARY, libraryHeld } from "./x-withdraw-fixtures.ts";
@@ -99,8 +97,6 @@ for (const target of TARGETS) {
     const { instance } = await target(t);
     const { db } = instance.core;
 
-    await vaultOn(db);
-
     await inOrder(MARKS, async ([start, read, want]) => {
       const what = `${start}, marked ${read ? "read" : "unread"}`;
       const id = await storedItem(db, START[start]);
@@ -110,7 +106,6 @@ for (const target of TARGETS) {
       assert.equal(await readingState(db, id), want, what);
       assert.partialDeepStrictEqual(item, { id, revision: 1, readToEnd: read }, what);
       assert.equal((await storedReading(db, id)).revision, 1, what);
-      assert.equal(await queuedNote(db, id), 0, `${what} queues no Vault note`);
       assert.equal(await db.$count(logEntries, eq(logEntries.itemId, id)), 0, what);
     });
   });

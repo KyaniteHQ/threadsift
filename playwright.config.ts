@@ -29,7 +29,6 @@ function nodeCommand(port: number, state: string): string {
   return [
     `rm -rf ${state}/node`,
     "umask 077",
-    `mkdir -p ${state}/node/vault`,
     `exec env NODE_ENV=production HOST=127.0.0.1 PORT=${port} DATA_DIR=${state}/node node src/targets/node/index.ts`,
   ].join(" && ");
 }

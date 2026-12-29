@@ -7,7 +7,7 @@ import { items } from "./item-tables.ts";
 import { listed } from "./schema-checks.ts";
 
 export const PATH_ACTIONS = LOG_ACTIONS.filter((action) =>
-  LOG[action].schema
+  LOG[action]
     .unwrap()
     .keyof()
     .options.some((key) => key === "path"),

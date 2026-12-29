@@ -12,7 +12,6 @@ import {
   tags,
   topics,
 } from "../../../core/schema/schema.ts";
-import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { relatedRowsDropped } from "./related-links-dropped.ts";
 
 type PublishedDigest = Readonly<
@@ -50,14 +49,8 @@ export function relatedAfterDigest(db: Database, published: PublishedDigest) {
   const replaced = sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId} and ${lt(digests.generation, generation)})`;
   const outdated = or(unverified, replaced, explanationChanged(published, "candidate")) ?? sql`0`;
   const revised = or(unverified, explanationChanged(published, "source")) ?? sql`0`;
-  const linking =
-    and(
-      sql`${items.id} in (select ${relatedItems.itemId} from ${relatedItems} where ${relatedItems.relatedId} = ${itemId})`,
-      outdated,
-    ) ?? sql`0`;
 
   return beforeWrites([
-    ...STALE.itemChanged(db, linking),
     relatedRowsDropped(db, and(eq(relatedItems.relatedId, itemId), outdated)),
     relatedRowsDropped(db, and(eq(relatedItems.itemId, itemId), revised)),
   ]);

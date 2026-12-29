@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it, vi } from "vitest";
 
-import { itemPlanner, sizedItemPlanner } from "../src/features/item-note/core/plan-source.ts";
+import { itemPlanner } from "../src/features/item-note/core/plan-source.ts";
 import { Instance } from "./instance.ts";
 
 const SAVED = Array.from({ length: 30 }, (_, at) => at + 1);
 const DELETED = 31;
 
-describe("the planner finds every saved Item, so an Export or the Vault leaves none out", () => {
+describe("the planner finds every saved Item, so an Export leaves none out", () => {
   let instance: Instance;
 
   beforeAll(async () => {
@@ -23,7 +23,11 @@ describe("the planner finds every saved Item, so an Export or the Vault leaves n
 
   afterAll(() => instance.close());
 
-  const planner = () => itemPlanner(instance.core, [...SAVED, DELETED]);
+  const planner = () =>
+    itemPlanner(
+      instance.core,
+      [...SAVED, DELETED].map((id) => ({ id, bytes: id % 3 === 0 ? 2_000_000 : 1000 })),
+    );
 
   const isFound = async (planOf: ReturnType<typeof planner>, id: number) =>
     (await planOf(id)) !== null;
@@ -31,30 +35,20 @@ describe("the planner finds every saved Item, so an Export or the Vault leaves n
   it("reads an Item anew when asked for it a second time", async () => {
     const planOf = planner();
     const [id = 0] = SAVED;
-    const before = await planOf(id);
+    const titleNow = async () => {
+      const read = await planOf(id);
 
-    instance.database.script(
-      `insert into topics (id, key, name) values (1, 'later', 'Later'); update items set topic_id = 1 where id = ${String(id)};`,
-    );
+      return read?.kind === "planned" ? read.plan.note.title : undefined;
+    };
+    const before = await titleNow();
 
-    assert.deepEqual([before?.links.topicId, (await planOf(id))?.links.topicId], [null, 1]);
+    instance.database.exec("update items set title = 'Later' where id = ?", id);
+
+    assert.deepEqual([before, await titleNow()], [null, "Later"]);
   });
 
-  it("asked for all at once", async () => {
+  it("asked at once for Items larger than one read, small ones and a deleted one", async () => {
     const planOf = planner();
-    const found = await Promise.all(SAVED.map((id) => isFound(planOf, id)));
-
-    assert.deepEqual(
-      SAVED.filter((_, at) => found[at] !== true),
-      [],
-    );
-  });
-
-  it("given sizes, asked for Items larger than one read, small ones and a deleted one", async () => {
-    const planOf = sizedItemPlanner(
-      instance.core,
-      [...SAVED, DELETED].map((id) => ({ id, bytes: id % 3 === 0 ? 2_000_000 : 1000 })),
-    );
     const found = await Promise.all([...SAVED, DELETED].map((id) => isFound(planOf, id)));
 
     assert.deepEqual(found, [...SAVED.map(() => true), false]);

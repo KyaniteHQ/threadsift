@@ -77,7 +77,7 @@ const FAILURE_TEXT = {
   "library-busy":
     "The export stopped because the library kept changing while it ran. Wait until imports and digests have finished, then press Start export.",
   "x-post-removed":
-    "The export was deleted because it included a post X required Threadsift to remove. Copies you already downloaded and the vault mirror’s Git history still hold it. You can start a new export without it.",
+    "The export was deleted because it included a post X required Threadsift to remove. Copies you already downloaded still hold it. You can start a new export without it.",
 } as const satisfies Record<ShownExportFailure, string>;
 
 const UNITS = ["B", "kB", "MB", "GB", "TB"] as const;

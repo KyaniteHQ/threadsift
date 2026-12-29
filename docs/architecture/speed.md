@@ -55,13 +55,12 @@ Then compare the answers, the stored rows and the files of the old and the new c
 - A page or a thread that comes with a link is answered from one read of the Item and its open jobs, inside the saving batch for a page (`item-save.ts`).
 - An Import holds few links that must be resolved in each batch, because a Worker on Cloudflare's free plan may make 50 outside requests. Its batches go one after the other, because the saved cursor is the last finished batch.
 
-## Export, Restore and Vault
+## Export and Restore
 
 - Export groups Items by the size of their texts. `fitting` stops at the first file that does not fit, because the callers take that many files from the front.
 - Export and Restore touch each cell of each row, so the check of a row is one plain loop there and not a Zod schema for each cell (`export-pages.ts`, `export-record-line.ts`, `restore-lines.ts`, `restore-cells.ts`). `crc32` reads eight bytes at a time.
 - Restore reads byte ranges of the zip, never the whole file for one step. One job does many steps, but a retry does one, so a step that always fails is still reported.
 - A search step of a Restore checks its Items in small groups, each with its own guard, because D1 allows 100 bound parameters a statement.
-- A Vault sweep writes the files and the note of an Item together, files first. Ending the sweep after the files sent out one Item a minute. Images read ahead count towards the bytes of the sweep.
 
 ## Web app
 

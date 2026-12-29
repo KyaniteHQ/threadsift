@@ -59,7 +59,6 @@ On Cloudflare the previous Worker serves the migrated database until the new one
 ## Deleting an Item
 
 - The delete is guarded on the library, the session, the Item revision and a deadline, because the page cannot tell whether a request without an answer ran.
-- Queue the Item's Vault notes before the delete, because the writer needs the Item's rows to know which files to remove.
 - Titles and Summaries copied into the `inputs` of an open Grok Bot task outlive the Item. Only a withdrawal by the Daily check removes them.
 
 ## Files

@@ -37,7 +37,6 @@ export interface UnitPlan {
   readonly moving: SQL;
   readonly moves: Writes;
   readonly cursor: number | null;
-  readonly before: Writes;
   readonly wakes: ReadonlyArray<OpeningWrite>;
 }
 

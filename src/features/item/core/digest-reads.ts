@@ -34,21 +34,6 @@ export function relatedRows(db: Database, itemId: number) {
     .orderBy(asc(relatedItems.position));
 }
 
-export function relatedOfItems(db: Database, itemIds: ReadonlyArray<number>) {
-  return db
-    .select({
-      itemId: relatedItems.itemId,
-      id: items.id,
-      title: itemTitle(),
-      reason: relatedItems.reason,
-    })
-    .from(relatedItems)
-    .innerJoin(items, eq(items.id, relatedItems.relatedId))
-    .leftJoin(digests, digestOn("stored"))
-    .where(among(relatedItems.itemId, itemIds))
-    .orderBy(asc(relatedItems.itemId), asc(relatedItems.position));
-}
-
 export function openRelatedPick(db: Database, itemId: number) {
   return openItemJob(db, "related_pick", itemId);
 }

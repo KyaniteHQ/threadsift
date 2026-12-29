@@ -12,7 +12,6 @@ import { heldBatch, whileOpen } from "../../../core/library-hold/restore-hold.ts
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { highlights, items } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
-import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { revisionOf, revisionRead } from "./item-revision-read.ts";
 import { highlightPartWrites } from "./search-highlights.ts";
 import { readGeneration } from "./thread-generation.ts";
@@ -76,7 +75,6 @@ export function saveHighlight(
         highlightInsert(db, itemId, request).returning(),
         revisionRead(db, itemId),
         ...highlightPartWrites(db, item, [request.selector.exact]),
-        ...STALE.itemChanged(db, item),
       ] as const,
       sql`${showsLibrary(shown)} and ${revisionHolds(itemId, request.target, request.revision)} and not exists ${existingHighlight(db, itemId, request)}`,
     );

@@ -35,7 +35,7 @@ function overviewReads(db: Database, topicId: TopicRef) {
         provider: sql<number>`${providerSet()}`,
       })
       .from(sql`(select 1)`),
-    citedTitles(db, topicId, "current"),
+    citedTitles(db, topicId),
   ] as const;
 }
 

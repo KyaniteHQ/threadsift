@@ -10,7 +10,6 @@ import { holdsNoContent } from "../src/features/item/core/address-conditions.ts"
 import { gaveUpFetch, rateLimitedFetch } from "../src/features/item/core/fetch-result.ts";
 import { itemPromoted, itemPromotedAndFetching } from "../src/features/item/core/item-renamed.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
-import { queuedNote, vaultOn } from "./reading-fixtures.ts";
 
 const ADDRESS = "https://short.example/a";
 const FULL = "https://www.reddit.com/r/sqlite/comments/abc123";
@@ -125,25 +124,17 @@ const opened = (database: ReturnType<typeof databaseOf>) =>
   );
 
 it.each([
-  { name: "opens a fetch for an Item that has none yet", fetched: null, opens: 1, link: LINK },
+  { name: "opens a fetch for an Item that has none yet", fetched: null, opens: 1 },
   {
     name: "opens no fetch for an Item that a fetch settled",
     fetched: "timeout",
     opens: 0,
-    link: LINK,
   },
-  {
-    name: "queues no Vault note when only the address changes",
-    fetched: null,
-    opens: 1,
-    link: { ...LINK, source: "other", kind: "link" } as const,
-  },
-])("gives an Item its real address, stops its reads and $name", ({ fetched, opens, link }) =>
+])("gives an Item its real address, stops its reads and $name", ({ fetched, opens }) =>
   withItems(OPEN_JOBS + CAPTURED, async (db, database) => {
-    await vaultOn(db);
     database.exec("update items set fetch_result = ? where id = 1", fetched);
 
-    const change = itemPromotedAndFetching(db, ADDRESS, link, { address: FULL, now: 1 });
+    const change = itemPromotedAndFetching(db, ADDRESS, LINK, { address: FULL, now: 1 });
 
     assert.ok((await commit(db, { change })) !== null);
     assert.deepEqual(
@@ -159,8 +150,6 @@ it.each([
     ]);
     assert.equal(database.rowCount("pending_pages", "item_id = 1"), 0);
     assert.equal(database.rowCount("pending_pages", "item_id = 2"), 1);
-    assert.equal(await queuedNote(db, 1), link.source === "reddit" ? 1 : 0);
-    assert.equal(await queuedNote(db, 2), 0);
   }),
 );
 

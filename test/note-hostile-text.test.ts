@@ -4,7 +4,6 @@ import { it } from "vitest";
 
 import { markdownTree } from "../src/core/kernel/markdown-images.ts";
 import type { MarkdownNode } from "../src/core/kernel/markdown-images.ts";
-import type { VaultSubject } from "../src/core/schema/vault-subject.ts";
 import { itemNote } from "../src/features/item-note/core/item-note.ts";
 import { drawing, hostileText } from "./hostile-text.ts";
 import { notedLibrary } from "./noted-library.ts";
@@ -24,16 +23,12 @@ const SHOWN_AT_LEAST = [
   "digests.key_points",
   "digests.summary",
   "digests.title",
-  "disagreement_pins.reason",
   "highlights.exact",
   "items.post_text",
   "items.title",
-  "log_entries.title",
   "notes.body",
-  "related_items.reason",
   "thread_comments.author",
   "thread_comments.body",
-  "topic_pages.overview",
   "topics.name",
 ];
 
@@ -58,8 +53,6 @@ function rawTexts(note: string): string {
   return text;
 }
 
-const OWN_LINK = /(?<!!)\[\[Threadsift\/[^\]|]*(?:\|(?<label>[^\n]*?))?\]\]/gu;
-
 const ACTING_ADDRESS = /^(?!https?:|mailto:)[a-z][\d+.a-z-]*:/iu;
 
 const DANGERS = {
@@ -68,9 +61,9 @@ const DANGERS = {
   "a link that starts another program": ["link", "definition"],
 } as const;
 
-const OBSIDIAN = "Obsidian syntax";
+const NOTE_APP_SYNTAX = "syntax of a note app";
 
-const OBSIDIAN_MARKS = /\[\[|%%/u;
+const NOTE_APP_MARKS = /\[\[|%%/u;
 
 const ESCAPE = "an escape that the reader sees";
 
@@ -82,15 +75,12 @@ function acts({ type, url }: MarkdownNode, types: ReadonlyArray<string>): boolea
 
 function dangersIn(note: string): ReadonlyArray<string> {
   const { nodes } = markdownTree(note);
-  const linksAsLabels = note.replaceAll(OWN_LINK, (_link, label?: string) => label ?? "");
 
   return [
     ...Object.entries(DANGERS)
       .filter(([, types]) => nodes.some((node) => acts(node, types)))
       .map(([danger]) => danger),
-    ...(OBSIDIAN_MARKS.test(linksAsLabels) && OBSIDIAN_MARKS.test(rawTexts(linksAsLabels))
-      ? [OBSIDIAN]
-      : []),
+    ...(NOTE_APP_MARKS.test(note) && NOTE_APP_MARKS.test(rawTexts(note)) ? [NOTE_APP_SYNTAX] : []),
     ...(nodes.some(({ type, value }) => type === "text" && /&#\d+;/u.test(value ?? ""))
       ? [ESCAPE]
       : []),
@@ -100,7 +90,7 @@ function dangersIn(note: string): ReadonlyArray<string> {
 type Library = Awaited<ReturnType<typeof notedLibrary>>;
 
 async function shownColumns(library: Library) {
-  const shown = new Map<string, ReadonlyArray<VaultSubject>>();
+  const shown = new Map<string, ReadonlyArray<number>>();
 
   for (const column of library.textColumns) {
     library.write(column, () => MARKER);
@@ -111,7 +101,7 @@ async function shownColumns(library: Library) {
     if (holding.length > 0) {
       shown.set(
         column,
-        holding.map(({ subject }) => subject),
+        holding.map(({ id }) => id),
       );
     }
 
@@ -121,7 +111,7 @@ async function shownColumns(library: Library) {
   return shown;
 }
 
-async function dangersOf(library: Library, column: string, subjects: ReadonlyArray<VaultSubject>) {
+async function dangersOf(library: Library, column: string, itemIds: ReadonlyArray<number>) {
   const draw = drawing(7);
   const found = new Map<string, string>();
 
@@ -136,13 +126,9 @@ async function dangersOf(library: Library, column: string, subjects: ReadonlyArr
       return text;
     });
 
-    const notes = await library.notes(subjects);
-
-    assert.equal(notes.length, subjects.length, `${column} hides a note: ${JSON.stringify(texts)}`);
-
-    for (const note of notes) {
+    for (const note of await library.notes(itemIds)) {
       for (const danger of dangersIn(withoutFrontMatter(note.text))) {
-        const place = `${column} in the ${note.subject.kind} note becomes ${danger}`;
+        const place = `${column} becomes ${danger}`;
 
         if (!found.has(place)) found.set(place, JSON.stringify(texts));
       }
@@ -154,7 +140,7 @@ async function dangersOf(library: Library, column: string, subjects: ReadonlyArr
   return found;
 }
 
-it("text of a stranger in any column that a note shows stays text", async () => {
+it("text of a stranger in any column that a note of the Export shows stays text", async () => {
   await using library = await notedLibrary();
   const shown = await shownColumns(library);
 
@@ -166,8 +152,8 @@ it("text of a stranger in any column that a note shows stays text", async () => 
 
   const found: Array<readonly [string, string]> = [];
 
-  for (const [column, subjects] of shown) {
-    found.push(...(await dangersOf(library, column, subjects)));
+  for (const [column, itemIds] of shown) {
+    found.push(...(await dangersOf(library, column, itemIds)));
   }
 
   assert.deepEqual(Object.fromEntries(found), {});
@@ -208,7 +194,7 @@ const noteOf = (postText: string) =>
       storedImages: [],
       comments: [],
     },
-    { links: [], omittedImages: [] },
+    (image) => image.split("/").at(-1),
   );
 
 it("a post keeps its lists, quotes and code when its raw HTML becomes text", () => {

@@ -19,7 +19,6 @@ export type JobPorts = Pick<
   | "files"
   | "sizedBody"
   | "network"
-  | "vaultFolder"
   | "pages"
   | "jobs"
   | "ai"

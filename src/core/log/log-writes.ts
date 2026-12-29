@@ -10,9 +10,6 @@ import { hasDigest } from "../digest-state/digest-stored.ts";
 import type { Database } from "../kernel/database.ts";
 import { among, inArray } from "../kernel/sql-expressions.ts";
 import { digests, logEntries, logStart, mergeRuns, tags, topics } from "../schema/schema.ts";
-import { STALE } from "../vault-queue/vault-stale.ts";
-
-type VaultFileAction = Extract<LogEntry, { path: unknown }>["action"];
 
 interface Leaves {
   readonly item: Readonly<{ id: number; title: SQLWrapper | string }>;
@@ -24,31 +21,30 @@ interface Leaves {
   readonly from: string;
   readonly into: string;
   readonly items: SQLWrapper | number;
-  readonly path: string;
 }
 
 type Written<Action extends LogAction> = {
   readonly [
-    Field in Exclude<FieldOf<z.infer<(typeof LOG)[Action]["schema"]>>, "id" | "at" | "action">
+    Field in Exclude<FieldOf<z.infer<(typeof LOG)[Action]>>, "id" | "at" | "action">
   ]: Field extends keyof Leaves ? Leaves[Field] : never;
 };
 
 function appended<Action extends LogAction>(
   db: Database,
   action: Action | SQL<Action>,
-  source: Readonly<{ from: SQLiteTable | SQL; where: SQL | undefined }>,
+  source: Readonly<{ from: SQLiteTable; where: SQL | undefined }>,
   written: Written<Action>,
 ) {
   const values: Readonly<Partial<Leaves>> = written;
-  const at = Date.now();
-  const write = db.insert(logEntries).select(
+
+  return db.insert(logEntries).select(
     db
       .select({
         id: sql<null>`null`.as("id"),
-        at: sql<number>`${at}`.as("at"),
+        at: sql<number>`${Date.now()}`.as("at"),
         action: sql`${action}`.as("action"),
         title: sql`${values.item?.title ?? null}`.as("title"),
-        path: sql`${values.path ?? null}`.as("path"),
+        path: sql<null>`null`.as("path"),
         topic: sql`${values.topic?.name ?? null}`.as("topic"),
         tags: sql`${values.tags ?? null}`.as("tags"),
         added: sql`${values.added ?? null}`.as("added"),
@@ -63,14 +59,12 @@ function appended<Action extends LogAction>(
       .from(source.from)
       .where(source.where),
   );
-
-  return [write, ...STALE.logAppended(db, at)] as const;
 }
 
 const VAULT_FILE_ACTIONS = [
   "vault-file-skipped",
   "vault-file-conflict",
-] as const satisfies ReadonlyArray<VaultFileAction>;
+] as const satisfies ReadonlyArray<LogAction>;
 
 const ofVaultFile = inArray(logEntries.action, [...VAULT_FILE_ACTIONS]);
 
@@ -119,7 +113,7 @@ export function loggedTopic(db: Database, topicKey: string, added: BatchItem<"sq
     { topic: TOPIC_ROW },
   );
 
-  return [added, ...logged] as const;
+  return [added, logged] as const;
 }
 
 export function loggedOverview(
@@ -138,12 +132,14 @@ export function loggedOverview(
 export function loggedRelated(db: Database, itemId: number, picks: number) {
   if (picks === 0) return [];
 
-  return appended(
-    db,
-    "related",
-    { from: digests, where: eq(digests.itemId, itemId) },
-    { item: { id: itemId, title: digests.title }, picks },
-  );
+  return [
+    appended(
+      db,
+      "related",
+      { from: digests, where: eq(digests.itemId, itemId) },
+      { item: { id: itemId, title: digests.title }, picks },
+    ),
+  ];
 }
 
 export function loggedMerge(
@@ -167,23 +163,6 @@ export function loggedMerge(
     action,
     { from: mergeRuns, where: sql`${mergeRuns.proposalId} = ${proposalId} and ${when}` },
     { from: mergedFrom, into: mergedInto, items: mergeRuns.moved },
-  );
-}
-
-export function loggedVaultFile(
-  db: Database,
-  action: VaultFileAction,
-  path: string,
-  held: Readonly<SQLWrapper>,
-) {
-  return appended(
-    db,
-    action,
-    {
-      from: sql`(select 1)`,
-      where: sql`${held} and not exists (select 1 from ${logEntries} where ${logEntries.action} = ${action} and ${logEntries.path} = ${path})`,
-    },
-    { path },
   );
 }
 

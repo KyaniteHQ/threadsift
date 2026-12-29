@@ -2,8 +2,6 @@ import { CheckCursorSchema } from "../../../core/contract/restore-check-contract
 import { entering } from "../../../core/contract/restore-contract.ts";
 import type { JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { logFailure, loggable } from "../../../core/kernel/failure-log.ts";
-import { keptUntilRejected } from "../../../core/kernel/kept-promise.ts";
-import type { KeptPromise } from "../../../core/kernel/kept-promise.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { tableOfOtherBuild } from "./export-format.ts";
 import { changeWrites, tablesOverItemLimit } from "./restore-changes.ts";
@@ -48,23 +46,25 @@ export function openedZip(
   run: Readonly<RestoreRow>,
 ): OpenedZip {
   const source = partSource(files, run);
-  let held: { readonly migration: string | null; readonly release: KeptPromise<Release> } | null =
-    null;
+  let held: { readonly migration: string | null; readonly release: Promise<Release> } | null = null;
 
   return {
     source,
     rowLimit: config.restoreRowLimit,
     releaseFor: (migration) => {
-      if (held?.migration !== migration) {
-        held = {
-          migration,
-          release: keptUntilRejected(() =>
-            readRelease(source, config.restoreEntryLimit, migration),
-          ),
-        };
-      }
+      if (held?.migration === migration) return held.release;
 
-      return held.release.get();
+      const opened = {
+        migration,
+        release: readRelease(source, config.restoreEntryLimit, migration),
+      };
+
+      held = opened;
+      opened.release.catch(() => {
+        if (held === opened) held = null;
+      });
+
+      return opened.release;
     },
   };
 }

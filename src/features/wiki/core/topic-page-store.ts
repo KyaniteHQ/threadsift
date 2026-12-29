@@ -1,14 +1,8 @@
-import { overviewLine } from "../../../core/contract/topic-overview-contract.ts";
 import { wokenBotWaits } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { loggedOverview } from "../../../core/log/log-writes.ts";
-import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import type { OverviewBasis, OverviewSent } from "./topic-overview-input.ts";
 import { overviewStored } from "./topic-overview-lifecycle.ts";
-
-function lineOf(overview: string | null): string | null {
-  return overview === null ? null : overviewLine(overview);
-}
 
 function revisedPage(
   topicId: number,
@@ -39,23 +33,19 @@ export function storedPage(
     read,
     prompt,
     overview,
-    previous,
   }: Readonly<{
     topicId: number;
     read: Readonly<OverviewBasis>;
     prompt: Readonly<OverviewSent>;
     overview: string | null;
-    previous: string | null;
   }>,
 ) {
   return [
     overviewStored(db, revisedPage(topicId, read, prompt, overview)),
     wokenBotWaits(db, { moved: { kind: "library" }, now: Date.now() }),
-    ...loggedOverview(db, topicId, {
+    loggedOverview(db, topicId, {
       added: prompt.included.length,
       removed: read.removed.length,
     }),
-    ...(overview === previous ? [] : STALE.overviewText(db, topicId)),
-    ...(lineOf(overview) === lineOf(previous) ? [] : STALE.overviewLine(db)),
   ];
 }

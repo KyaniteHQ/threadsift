@@ -4,7 +4,6 @@ import { BotUpdateSection } from "./BotUpdateSection.tsx";
 import { GithubSection } from "./GithubSection.tsx";
 import { GrokBotSection } from "./GrokBotSection.tsx";
 import { LookSection } from "./LookSection.tsx";
-import { ObsidianSection } from "./ObsidianSection.tsx";
 import { OwnerKeySection } from "./OwnerKeySection.tsx";
 import { RedditSection } from "./RedditSection.tsx";
 import type { SettingsLoad } from "./settings-load-types.ts";
@@ -24,7 +23,6 @@ export function SettingsSections({ loaded }: Readonly<{ loaded: SettingsLoad }>)
       <XSection {...x} />
       <RedditSection archive={loaded.reddit} account={loaded.redditAccount} />
       <GithubSection initial={loaded.github} />
-      <ObsidianSection initial={loaded.obsidian} />
       <BackupSection initial={loaded.backup} dailyCopy={loaded.dailyCopy} />
       <OwnerKeySection />
       <TokensSection initial={loaded.tokens} />

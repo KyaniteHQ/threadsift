@@ -114,8 +114,6 @@ const REFUSAL_TEXT = {
   "restore-open":
     "Another restore is waiting for an upload, running, or stopped after a failed step. Reload the page to finish or cancel it first.",
   "not-uploading": "This restore no longer takes an upload. Check the restore status.",
-  "vault-busy":
-    "The vault mirror is still writing. Wait a moment, then choose the same zip again to start the restore.",
 } as const satisfies Record<RestoreErrorCode, string>;
 
 const GAVE_UP = `The restore stopped after a step failed ${String(MAX_ATTEMPTS)} times. Some records are already restored. Resume restore continues from the last finished step. Cancel restore removes those records.`;

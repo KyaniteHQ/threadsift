@@ -10,7 +10,6 @@ export const SEALED_AS = {
   providerKey: "provider-key",
   grokBotKey: "grok-bot-key",
   githubToken: "github-token",
-  vaultToken: "vault-token",
   xApiToken: "x-api-token",
   redditSession: "reddit-session",
   openRouterVerifier: "openrouter-verifier",

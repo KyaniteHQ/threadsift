@@ -14,9 +14,11 @@ export async function planTagUnit({
 
   return {
     moving: unit.moving,
-    moves: unit.writes,
+    moves: [
+      ...unit.writes,
+      wokenBotWaits(db, { moved: { kind: "library" }, now: Date.now(), when: gone }),
+    ],
     cursor: reachedEnd ? 0 : unit.last,
-    before: [wokenBotWaits(db, { moved: { kind: "library" }, now: Date.now(), when: gone })],
     wakes: [],
   };
 }

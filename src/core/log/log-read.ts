@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lt } from "drizzle-orm";
+import { desc, eq, lt } from "drizzle-orm";
 
 import type { FieldOf } from "../contract/log-actions.ts";
 import { LogEntrySchema } from "../contract/log-contract.ts";
@@ -40,12 +40,7 @@ function entryOf(row: Row) {
   } satisfies { readonly [Field in FieldOf<LogEntry>]: Stored<FieldType<Field>> });
 }
 
-interface LogRange {
-  readonly start: number;
-  readonly end: number;
-}
-
-function logRows(db: Database, cursor: number | null, limit: number, range?: LogRange) {
+function logRows(db: Database, cursor: number | null) {
   return db
     .select({
       id: logEntries.id,
@@ -66,30 +61,14 @@ function logRows(db: Database, cursor: number | null, limit: number, range?: Log
     })
     .from(logEntries)
     .leftJoin(topics, eq(topics.id, logEntries.topicId))
-    .where(
-      and(
-        cursor === null ? undefined : lt(logEntries.id, cursor),
-        range === undefined
-          ? undefined
-          : and(gte(logEntries.at, range.start), lt(logEntries.at, range.end)),
-      ),
-    )
+    .where(cursor === null ? undefined : lt(logEntries.id, cursor))
     .orderBy(desc(logEntries.id))
-    .limit(limit);
-}
-
-export async function readLogEntries(
-  db: Database,
-  cursor: number | null,
-  limit: number,
-  range: LogRange,
-) {
-  return (await logRows(db, cursor, limit, range)).map((row) => entryOf(row));
+    .limit(PAGE_SIZE + 1);
 }
 
 export async function readLog(db: Database, cursor: number | null): Promise<LogPage> {
   const [rows, [start]] = await db.batch([
-    logRows(db, cursor, PAGE_SIZE + 1),
+    logRows(db, cursor),
     db.select({ startedAt: logStart.startedAt }).from(logStart).where(eq(logStart.id, 1)),
   ]);
 

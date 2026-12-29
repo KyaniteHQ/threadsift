@@ -10,7 +10,6 @@ import { commit, written } from "../src/core/library-hold/change.ts";
 import { relatedAfterDigest } from "../src/features/related/core/related-after-digest.ts";
 import { placedDigest } from "../src/features/wiki/core/digest-placed.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
-import { queuedNote, vaultOn } from "./reading-fixtures.ts";
 
 type Rows = ReturnType<typeof databaseOf>;
 
@@ -38,7 +37,6 @@ async function inLibrary(run: (db: Database, rows: Rows) => Promise<void>, scrip
   const rows = databaseOf(instance.file);
 
   rows.script(LIBRARY + script);
-  await vaultOn(instance.db);
   await run(instance.db, rows);
 }
 
@@ -98,8 +96,6 @@ it.each([
   inLibrary(async (db, rows) => {
     assert.ok((await commit(db, { related: relatedAfterDigest(db, now) })) !== null);
     assert.deepEqual(links(rows), left.toSorted());
-    assert.equal(await queuedNote(db, 2), left.includes("2 to 1") ? 0 : 1);
-    assert.equal(await queuedNote(db, 3), 0);
     assert.equal(rows.rowCount("jobs", "state = 'queued'"), 2);
   }, script),
 );
@@ -143,7 +139,6 @@ it("places a Digest under a known Topic, with the stored names of known Tags, an
     assert.deepEqual(rows.rows(Entry, "select action, topic, tags from log_entries"), [
       { action: "digest", topic: "Cooking", tags: '["SQLite","Pasta"]' },
     ]);
-    assert.equal(rows.rowCount("mirror_notes", "kind = 'topic' and subject_key in (1, 2)"), 2);
   }));
 
 it("adds a new Topic to the log and the catalog when it places a Digest under one", () =>

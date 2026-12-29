@@ -1,9 +1,8 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
 import { overviewText } from "../../../core/contract/topic-overview-contract.ts";
 import type { SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { topicPages } from "../../../core/schema/schema.ts";
 import type { Stored } from "../../ai/core/guarded-outcome.ts";
 import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { inputsHold, removedItemIds, uncoveredCount } from "./topic-coverage.ts";
@@ -44,23 +43,17 @@ export function keptOutcome(
         read,
         prompt,
         overview: prompt.current,
-        previous: read.page?.overview ?? null,
       }),
     }),
     continuation: [continuingOverview(db, topicId, sql`1`)],
   };
 }
 
-export async function revisedStored(
+export function revisedStored(
   db: Database,
   { context, result }: Readonly<{ context: OverviewContext; result: Readonly<OverviewResult> }>,
-): Promise<Stored> {
+): Stored {
   const overview = result.unchanged ? context.current : overviewText(result);
-
-  const [page] = await db
-    .select({ overview: topicPages.overview })
-    .from(topicPages)
-    .where(eq(topicPages.topicId, context.topicId));
 
   const writes = storedPage(db, {
     topicId: context.topicId,
@@ -71,7 +64,6 @@ export async function revisedStored(
     },
     prompt: { current: context.current, included: context.included },
     overview,
-    previous: page?.overview ?? null,
   });
 
   return { writes, continuation: [continuingOverview(db, context.topicId, sql`1`)] };

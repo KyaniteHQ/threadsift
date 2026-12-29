@@ -7,13 +7,11 @@ import {
   ITEM_TAG_ORDER,
   digestOn,
 } from "../../../core/digest-state/digest-stored.ts";
-import { batchesOf } from "../../../core/kernel/batches.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { digests, highlights, itemTags, items, notes, tags } from "../../../core/schema/schema.ts";
-import { relatedOfItems } from "../../item/core/digest-reads.ts";
 import { storedFilesOfItems } from "../../item/core/media-reads.ts";
 import { POST_TEXT_FILE, postTextOf } from "../../item/core/post-text.ts";
 import {
@@ -42,7 +40,6 @@ function plannedItems(db: Database, itemIds: ReadonlyArray<number>) {
       postText: items.postText,
       ...POST_TEXT_FILE,
       shownTitle: itemTitle().as("shown_title"),
-      topicId: items.topicId,
       digestTopic: DIGEST_VIEW_COLUMNS.digestTopic,
       summary: digests.summary,
       keyPoints: digests.keyPoints,
@@ -75,45 +72,26 @@ function plannedReads(db: Database, itemIds: ReadonlyArray<number>) {
       .orderBy(asc(highlights.itemId), asc(highlights.id)),
     keptRowsOfItems(db, itemIds),
     storedFilesOfItems(db, itemIds),
-    relatedOfItems(db, itemIds),
   ] as const);
 }
 
-type PlannedRows = Awaited<ReturnType<typeof plannedReads>>;
-
-interface PlannedItem {
-  readonly links: Readonly<
-    Pick<PlannedRows[0][number], "topicId" | "digestTopic"> & { related: PlannedRows[5] }
-  >;
-  readonly files: PlannedItemFiles;
-}
-
-type ItemPlans = ReadonlyMap<number, () => Promise<PlannedItem>>;
+type ItemPlans = ReadonlyMap<number, () => Promise<PlannedItemFiles>>;
 
 async function readItemPlans(
   { db, files }: PlanPorts,
   itemIds: ReadonlyArray<number>,
 ): Promise<ItemPlans> {
-  const [rows, tagRows, highlightRows, commentRows, fileRows, relatedRows] = await plannedReads(
-    db,
-    itemIds,
-  );
+  const [rows, tagRows, highlightRows, commentRows, fileRows] = await plannedReads(db, itemIds);
   const tagsOf = Map.groupBy(tagRows, ({ itemId }) => itemId);
   const highlightsOf = Map.groupBy(highlightRows, ({ itemId }) => itemId);
   const commentsOf = Map.groupBy(commentRows, ({ itemId }) => itemId);
   const filesOf = Map.groupBy(fileRows, ({ itemId }) => itemId);
-  const relatedOf = Map.groupBy(relatedRows, ({ itemId }) => itemId);
 
   return new Map(
     rows.map((row) => [
       row.id,
-      async () => ({
-        links: {
-          topicId: row.topicId,
-          digestTopic: row.digestTopic,
-          related: relatedOf.get(row.id) ?? [],
-        },
-        files: itemFilePlan({
+      async () =>
+        itemFilePlan({
           item: {
             ...row,
             postText: await postTextOf(files, row.id, row),
@@ -133,16 +111,13 @@ async function readItemPlans(
           postTextKey: row.postTextKey,
           storedFiles: filesOf.get(row.id) ?? [],
         }),
-      }),
     ]),
   );
 }
 
-export type ItemPlanner = (itemId: number) => Promise<PlannedItem | null>;
+export type ItemPlanner = (itemId: number) => Promise<PlannedItemFiles | null>;
 
-const PLANS_AT_ONCE = 12;
-
-const SIZED_PLANS_AT_ONCE = 100;
+const PLANS_AT_ONCE = 100;
 
 const PLANNED_BYTES = 1024 * 1024;
 
@@ -164,11 +139,7 @@ function bySize(sized: ReadonlyArray<SizedItem>): ReadonlyArray<Group> {
   for (const item of sized) {
     const open = groups.at(-1);
 
-    if (
-      open === undefined ||
-      open.length === SIZED_PLANS_AT_ONCE ||
-      bytes + item.bytes > PLANNED_BYTES
-    ) {
+    if (open === undefined || open.length === PLANS_AT_ONCE || bytes + item.bytes > PLANNED_BYTES) {
       groups.push([item.id]);
       bytes = item.bytes;
     } else {
@@ -180,13 +151,14 @@ function bySize(sized: ReadonlyArray<SizedItem>): ReadonlyArray<Group> {
   return groups;
 }
 
-async function planAlone(ports: PlanPorts, itemId: number): Promise<PlannedItem | null> {
+async function planAlone(ports: PlanPorts, itemId: number): Promise<PlannedItemFiles | null> {
   const plans = await readItemPlans(ports, [itemId]);
 
   return (await plans.get(itemId)?.()) ?? null;
 }
 
-function plannerOf(ports: PlanPorts, groups: ReadonlyArray<Group>): ItemPlanner {
+export function itemPlanner(ports: PlanPorts, sized: ReadonlyArray<SizedItem>): ItemPlanner {
+  const groups = bySize(sized);
   const groupOf = new Map(groups.flatMap((group) => group.map((id) => [id, group] as const)));
   let held: { readonly group: Group; readonly plans: Promise<ItemPlans> } | null = null;
   const asked = new Set<number>();
@@ -212,14 +184,6 @@ function plannerOf(ports: PlanPorts, groups: ReadonlyArray<Group>): ItemPlanner 
   };
 }
 
-export function itemPlanner(ports: PlanPorts, itemIds: ReadonlyArray<number>): ItemPlanner {
-  return plannerOf(ports, batchesOf(itemIds, PLANS_AT_ONCE));
-}
-
-export function sizedItemPlanner(ports: PlanPorts, sized: ReadonlyArray<SizedItem>): ItemPlanner {
-  return plannerOf(ports, bySize(sized));
-}
-
 type ChosenItems = SubqueryWithSelection<{ id: SQL.Aliased<number> }, "chosen">;
 
 interface ChosenPlans {
@@ -235,5 +199,5 @@ export async function plansOfChosen(ports: PlanPorts, chosen: ChosenItems): Prom
     .leftJoin(items, eq(items.id, itemId))
     .orderBy(itemId);
 
-  return { itemIds: sized.map(({ id }) => id), planOf: sizedItemPlanner(ports, sized) };
+  return { itemIds: sized.map(({ id }) => id), planOf: itemPlanner(ports, sized) };
 }

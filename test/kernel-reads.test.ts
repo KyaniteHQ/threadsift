@@ -60,22 +60,13 @@ describe("a read that may miss a row that is just being written", () => {
       answering("found"),
     ];
 
-    assert.equal(await readAgainOnce(second, missed, null), "found");
-    assert.equal(await readAgainOnce(never, missed, null), "missed");
-    assert.equal(await readAgainOnce(first, missed, null), "found");
+    assert.equal(await readAgainOnce(second, missed), "found");
+    assert.equal(await readAgainOnce(never, missed), "missed");
+    assert.equal(await readAgainOnce(first, missed), "found");
     assert.deepEqual(
       [second, never, first].map(({ mock }) => mock.calls.length),
       [2, 2, 1],
     );
-  });
-
-  it("is not tried again once the work was cancelled", async () => {
-    const read = answering("missed", "found");
-
-    await assert.rejects(readAgainOnce(read, missed, AbortSignal.abort()), {
-      name: "AbortError",
-    });
-    assert.equal(read.mock.calls.length, 1);
   });
 });
 

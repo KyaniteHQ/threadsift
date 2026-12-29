@@ -124,8 +124,8 @@ const startRoute = createRoute({
     ...accessRefusals(OWNER),
     404: jsonBody(ErrorResponseSchema, "No restore has this id."),
     409: jsonBody(
-      restoreAnswerSchema("library-not-empty", "not-uploading", "vault-busy"),
-      `\`code\` is \`library-not-empty\`: ${LIBRARY_NOT_EMPTY} Or \`not-uploading\`: the restore is past its upload, because it is running, paused, cancelling, failed, cancelled or done. Or \`vault-busy\`: the Vault mirror holds a write lease. The uploaded parts stay available for retry.`,
+      restoreAnswerSchema("library-not-empty", "not-uploading"),
+      `\`code\` is \`library-not-empty\`: ${LIBRARY_NOT_EMPTY} Or \`not-uploading\`: the restore is past its upload, because it is running, paused, cancelling, failed, cancelled or done.`,
     ),
   },
 });
@@ -232,8 +232,6 @@ function registerRunRoutes(app: OpenAPIHono, ports: Ports): void {
         return c.json(PAST_UPLOAD, 409);
       case "library-not-empty":
         return c.json(LIBRARY_HOLDS_RECORDS, 409);
-      case "vault-busy":
-        return c.json({ error: "The Vault mirror holds a write lease", code: started.kind }, 409);
       case "incomplete-upload":
         return c.json(PARTS_MISSING, 400);
       case "too-many-entries":

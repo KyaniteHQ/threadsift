@@ -100,9 +100,6 @@ describe("the Related Items that the model picks", () => {
 
   const pickedAgain = async (source: number) => {
     await saveProvider(instance, `${model.url}/v1`);
-    instance.database.exec(
-      "insert into vault_settings (id, mode, folder, next_attempt_at) values (1, 'folder', '/vault', 9000000000000)",
-    );
     await paste(instance, "source", SOURCE);
     await until(
       "the pick is done",
@@ -131,40 +128,6 @@ describe("the Related Items that the model picks", () => {
       })),
     );
     assert.deepEqual(await logged(), [`related | ${SOURCE.title} | 5 picks`]);
-  });
-
-  it("queue the Vault note of the Item only when they differ from the old ones", async () => {
-    const source = await paste(instance, "source", SOURCE);
-    const [old = 0, next = 0] = await others(2);
-
-    seedPair(instance, source, old, 0, `Reason ${String(old)}`);
-    picked = [old];
-    await pickedAgain(source);
-
-    const queuedBy = async (picks: ReadonlyArray<number>) => {
-      picked = picks;
-      instance.database.exec("delete from mirror_notes");
-      instance.database.exec(
-        "update jobs set state = 'queued', next_attempt_at = 0 where kind = 'related_pick' and item_id = ?",
-        source,
-      );
-      instance.database.exec("delete from ai_tasks where kind = 'related_pick'");
-      instance.core.jobs.wake();
-      await until(
-        "the pick is done again",
-        () => pickJobs(instance, source),
-        (jobs) => jobs.every(({ state }) => state === "done"),
-      );
-
-      return instance.database.rowCount(
-        "mirror_notes",
-        "kind = 'item' and subject_key = ?",
-        source,
-      );
-    };
-
-    assert.equal(await queuedBy([old]), 0);
-    assert.equal(await queuedBy([next]), 1);
   });
 
   it("are asked for again when a candidate got another Digest while the model answered", async () => {

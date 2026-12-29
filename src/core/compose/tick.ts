@@ -2,7 +2,6 @@ import { sql } from "drizzle-orm";
 
 import { wakeBotForRelease } from "../../features/ai/core/bot-release-wake.ts";
 import { runDailyCopy } from "../../features/backup/core/daily-copy.ts";
-import { mirrorVault } from "../../features/vault/core/vault-mirror.ts";
 import { readXApiUsage } from "../../features/x/core/x-api-usage.ts";
 import { runXCheck } from "../../features/x/core/x-check.ts";
 import type { JobPorts } from "../jobs/job-outcome.ts";
@@ -25,7 +24,6 @@ async function sweepWhenDue(ports: JobPorts): Promise<void> {
     try {
       await sweep(ports);
     } finally {
-      await bestEffort({ event: "vault-tick-failed", fields: {} }, () => mirrorVault(ports));
       await bestEffort({ event: "x-api-usage-failed", fields: {} }, () =>
         readXApiUsage(ports, Date.now()),
       );

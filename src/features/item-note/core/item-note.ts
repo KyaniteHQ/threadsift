@@ -143,32 +143,18 @@ function commentSection(
   return [`## ${COMMENTS_TITLE}`, "", ...lines, ""];
 }
 
-interface ItemNoteOptions {
-  readonly links: ReadonlyArray<string>;
-  readonly omittedImages: ReadonlyArray<string>;
-  readonly imageLinks?: Readonly<ReadonlyMap<string, string>>;
-}
+export type LinkOf = (image: string) => string | undefined;
 
-export function itemNote(
-  input: Readonly<ItemNoteInput>,
-  { links, omittedImages, imageLinks }: ItemNoteOptions,
-): string {
+export function itemNote(input: Readonly<ItemNoteInput>, linkOf: LinkOf): string {
   const postText = input.postText === null || input.postText.trim() === "" ? null : input.postText;
 
-  const omitted = new Set(omittedImages);
-  const images = new Map(
-    input.storedImages.map((key) => [
-      key,
-      omitted.has(key) ? null : (imageLinks?.get(key) ?? key.split("/").at(-1)),
-    ]),
-  );
+  const images = new Map(input.storedImages.map((key) => [key, linkOf(key)]));
   const render = (text: string) =>
     noteMarkdown(text, (url) => images.get(keyOfFileRoute(url) ?? ""));
 
   const body = [
     `# ${titleOf(input)}`,
     "",
-    ...links,
     ...(input.summary === null
       ? []
       : [`## ${SUMMARY_LABEL}`, "", plainMarkdown(input.summary), ""]),

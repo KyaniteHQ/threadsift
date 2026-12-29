@@ -13,7 +13,6 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { eachOf, sequence, written } from "../../../core/library-hold/change.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { itemRevisions, items } from "../../../core/schema/schema.ts";
-import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { groupWithinBudget } from "../../access/core/agent-token-budget.ts";
 import type { Concluded } from "../../source/core/details.ts";
 import { pageCaptured } from "./captured-page.ts";
@@ -100,7 +99,6 @@ function queuedSteps(
     writes: [
       reopenedFetch(db, itemKey),
       opening,
-      ...STALE.itemChanged(db, itemKey),
       ...suppliedChanged(db, itemKey, suppliedChangeOf(digest)),
     ],
     read: (resultOf) => resultOf(opening),
@@ -159,8 +157,6 @@ export function failedNewItem(
   db: Database,
   { link, address, addedByToken, fetched, now }: Readonly<FailedItem>,
 ): Change<ListedItemRow | undefined> {
-  const itemKey = eq(items.normalizedUrl, link.normalizedUrl);
-
   const read = itemRead(db, { normalizedUrl: link.normalizedUrl });
   const insert = itemInsert(db, {
     link,
@@ -172,7 +168,7 @@ export function failedNewItem(
 
   return {
     before: [],
-    writes: [...insert.writes, read, ...STALE.itemChanged(db, itemKey)],
+    writes: [...insert.writes, read],
     read: (resultOf) => resultOf(read)[0],
   };
 }

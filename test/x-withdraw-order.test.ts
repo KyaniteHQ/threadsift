@@ -17,7 +17,6 @@ import { redigested } from "../src/features/x/core/x-redigest.ts";
 import { itemFileKeys } from "../src/features/x/core/x-withdraw-files.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { saveProvider } from "./library-fixtures.ts";
-import { vaultOn } from "./reading-fixtures.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
 import { fullXItem } from "./x-withdraw-item.ts";
 
@@ -63,7 +62,6 @@ const LINKED = `
   insert into ai_tasks (kind, item_id, job_id, inputs, input_revision, executor, deadline, state, purpose) select 'related_pick', 1, max(id), '{}', 1, 'grok-bot', 9e15, 'running', 'work' from jobs;
   insert into exports (state, created_at, updated_at, tally, changes_from) values ('running', 1, 1, '{}', 0);
   update items set post_text = null, post_text_key = 'items/1/post-1-1.md' where id = 1;
-  delete from mirror_notes;
 `;
 
 async function linkedLibrary(instance: Instance) {
@@ -75,7 +73,6 @@ async function linkedLibrary(instance: Instance) {
   assert.equal(item.itemId, 1);
   instance.database.exec("update jobs set state = 'done', claim_expires = null");
   await saveProvider(instance);
-  await vaultOn(instance.core.db);
   instance.database.script(LINKED);
 
   return item;

@@ -31,7 +31,7 @@ The name is Threadsift. The [design system](DESIGN.md#brand-brief) holds the vis
 
 ### Interface voice
 
-For every text a person reads: web app, Extension, Threadsift bot, landing page, store listings and Vault mirror notes. The voice is plain, exact and quiet, like a catalogue note.
+For every text a person reads: web app, Extension, Threadsift bot, landing page and store listings. The voice is plain, exact and quiet, like a catalogue note.
 
 1. **Use the glossary's word every time,** lowercase in the middle of a sentence ("Search items", not "Search saved posts"). Never show a term's Avoid word or an internal term, such as "context stub".
 2. **Name a count, a state or the next action** ("6 items").

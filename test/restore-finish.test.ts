@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { mkdtempDisposableSync } from "node:fs";
-import { tmpdir } from "node:os";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
@@ -23,8 +21,6 @@ const SENT_PAGE = JSON.stringify({ markdown: "What the browser saw.", title: "Fe
 
 const NameSchema = z.object({ value: z.string() });
 
-const QueuedSchema = z.object({ kind: z.string(), subjects: z.number() });
-
 const ReasonSchema = z.object({
   id: z.number(),
   reason: z.string().nullable(),
@@ -34,12 +30,10 @@ const ReasonSchema = z.object({
 describe("a finished Restore leaves a library that carries on where the Export stopped", () => {
   let source: Instance;
   let target: Instance;
-  let folder: ReturnType<typeof mkdtempDisposableSync>;
   let fetching = 0;
   let digesting = 0;
   let marked = 0;
   let merge = 0;
-  let queued: ReadonlyArray<z.infer<typeof QueuedSchema>> = [];
   let duringRestore = "";
 
   const openJob = (kind: "fetch" | "digest", itemId: number) => {
@@ -52,7 +46,6 @@ describe("a finished Restore leaves a library that carries on where the Export s
   };
 
   beforeAll(async () => {
-    folder = mkdtempDisposableSync(`${tmpdir()}/threadsift-restored-`);
     source = await Instance.start();
     await source.setUp();
     fetching = await paste(source, "fetching", { title: "Fetching", topic: "Rocks" });
@@ -81,20 +74,11 @@ describe("a finished Restore leaves a library that carries on where the Export s
     target = await Instance.start({ secretKey: SECRET_KEY });
     await target.setUp();
     await saveProvider(target);
-    assert.equal(
-      (await target.send("PUT", "/api/settings/obsidian", { mode: "folder", folder: folder.path }))
-        .status,
-      200,
-    );
     target.database.exec("create table seen_names (value text)");
     target.database.exec(
       `create trigger seen_name after update of phase on restores when new.phase = 'finish' begin insert into seen_names select value from database_identity; end`,
     );
     await restoredVersion(target, zip);
-    queued = target.database.rows(
-      QueuedSchema,
-      "select kind, count(*) as subjects from mirror_notes group by kind order by kind",
-    );
     duringRestore =
       target.database.rows(NameSchema, "select value from seen_names").at(-1)?.value ?? "";
   });
@@ -102,7 +86,6 @@ describe("a finished Restore leaves a library that carries on where the Export s
   afterAll(async () => {
     await source.close();
     await target.close();
-    folder.remove();
   });
 
   it("names the library anew, so that a page opened during the Restore cannot write into it", async () => {
@@ -150,18 +133,6 @@ describe("a finished Restore leaves a library that carries on where the Export s
 
     assert.equal(after.highlights.items[0]?.status, "attached");
     assert.deepEqual(after.highlights.items, before.highlights.items);
-  });
-
-  it("queues every note of the restored library for the Vault mirror", () => {
-    const held = target.database.rowCount("topics");
-
-    assert.deepEqual(queued, [
-      { kind: "index", subjects: 1 },
-      { kind: "item", subjects: 3 },
-      { kind: "log", subjects: 1 },
-      { kind: "log-month", subjects: 1 },
-      { kind: "topic", subjects: held },
-    ]);
   });
 
   it("queues the overview of a Topic whose Items no overview covers", () => {

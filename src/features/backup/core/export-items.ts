@@ -11,6 +11,7 @@ import { readAgainOnce } from "../../../core/kernel/read-again.ts";
 import { items } from "../../../core/schema/schema.ts";
 import type { ItemFilePlan, StoredFile } from "../../item-note/core/item-files.ts";
 import { itemNote, noteFileName } from "../../item-note/core/item-note.ts";
+import type { LinkOf } from "../../item-note/core/item-note.ts";
 import { plansOfChosen } from "../../item-note/core/plan-source.ts";
 import type { ItemPlanner } from "../../item-note/core/plan-source.ts";
 import type { ZipFile } from "./zip.ts";
@@ -68,14 +69,12 @@ interface Chosen {
   readonly written: ReadonlyArray<string> | null;
 }
 
-type ImageLinks = Readonly<ReadonlyMap<string, string>>;
+const besideTheNote: LinkOf = (image) => parseFileKey(image)?.name;
 
-const BESIDE_THE_NOTE: ImageLinks = new Map();
-
-function noteFile(note: ItemFilePlan["note"], imageLinks: ImageLinks): ZipFile {
+function noteFile(note: ItemFilePlan["note"], linkOf: LinkOf): ZipFile {
   return {
     name: itemFileKey(note.id, noteFileName(note.title)),
-    bytes: TEXT.encode(itemNote(note, { links: [], omittedImages: [], imageLinks })),
+    bytes: TEXT.encode(itemNote(note, linkOf)),
   };
 }
 
@@ -85,7 +84,7 @@ function headOf({ note, postText }: Readonly<ItemFilePlan>, { noteDue, written }
       ? []
       : [{ name: postText.key, bytes: TEXT.encode(postText.text) }];
 
-  return noteDue ? [noteFile(note, BESIDE_THE_NOTE), ...post] : post;
+  return noteDue ? [noteFile(note, besideTheNote), ...post] : post;
 }
 
 function fitting(sizes: ReadonlyArray<number>, used: number): number {
@@ -139,11 +138,9 @@ async function gather(
   itemId: number,
   place: Readonly<Place>,
 ): Promise<Gathered> {
-  const item = await planOf(itemId);
+  const planned = await planOf(itemId);
 
-  if (item === null) return { kind: "gone" };
-
-  const { files: planned } = item;
+  if (planned === null) return { kind: "gone" };
 
   if (planned.kind === "missing") return planned;
 
@@ -164,7 +161,6 @@ async function itemEntries(
   const settled = await readAgainOnce(
     () => gather(ports, planOf, itemId, place),
     ({ kind }) => kind === "missing",
-    null,
   );
 
   if (settled.kind === "missing") throw missingFile(settled.key, itemId);
@@ -175,20 +171,17 @@ async function itemEntries(
 export async function currentNote(
   planOf: ItemPlanner,
   itemId: number,
-  linkOf: (image: string) => string,
+  linkOf: LinkOf,
 ): Promise<ZipFile | null> {
   const settled = await readAgainOnce(
     () => planOf(itemId),
-    (read) => read?.files.kind === "missing",
-    null,
+    (read) => read?.kind === "missing",
   );
 
   if (settled === null) return null;
-  if (settled.files.kind === "missing") throw missingFile(settled.files.key, itemId);
+  if (settled.kind === "missing") throw missingFile(settled.key, itemId);
 
-  const { note } = settled.files.plan;
-
-  return noteFile(note, new Map(note.storedImages.map((key) => [key, linkOf(key)])));
+  return noteFile(settled.plan.note, linkOf);
 }
 
 type StoredRead =
