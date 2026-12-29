@@ -81,30 +81,27 @@ it("reads again at once when the reader was changed while the X API answered tha
     return new Response("{}", { status: 429 });
   });
 
-  const reading = await Instance.start({ secretKey: SECRET_KEY, xApiOrigin: server.url });
-
   t.onTestFinished(async () => {
     answerNow(null);
-    await reading.close();
     await server.stop();
   });
 
-  await reading.setUp();
-  await reading.send("PUT", "/api/settings/x-api", { token: "synthetic" });
-  await reading.send("POST", "/api/items", { url: "https://x.com/reader_one/status/20" });
+  Object.assign(instance.core.config, { xApiOrigin: server.url });
+  await instance.send("PUT", "/api/settings/x-api", { token: "synthetic" });
+  await instance.send("POST", "/api/items", { url: "https://x.com/reader_one/status/20" });
   await until(
     "the X API was asked",
     () => asked,
     (times) => times === 1,
   );
 
-  const answer = await reading.send("PUT", "/api/settings/x", { reader: "grok-bot" });
+  const answer = await instance.send("PUT", "/api/settings/x", { reader: "grok-bot" });
 
   assert.equal(answer.status, 200, answer.body);
   answerNow(null);
   await until(
     "the fetch ended with the new reader",
-    () => reading.database.rowCount("items", "x_note = 'bot-not-set-up'"),
+    () => instance.database.rowCount("items", "x_note = 'bot-not-set-up'"),
     (items) => items === 1,
     5000,
   );
