@@ -1,13 +1,9 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { getTableName, is } from "drizzle-orm";
 import { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
-import { readRepository } from "./doc-lines.ts";
+import { readRepository, readText } from "./doc-lines.ts";
 import { importCycles } from "./import-cycles.ts";
-import { REPOSITORY_ROOT } from "./oxlint/threadsift/shared/bindings.ts";
 import {
   FEATURES,
   isMisplaced,
@@ -26,6 +22,7 @@ const repository = readRepository();
 const failures: Array<string> = [];
 const modules = [...layout.coreModules, ...FEATURES];
 const places = new Map<string, Place>();
+const texts = new Map<string, string>();
 
 for (const path of repository.files) {
   const place = placeOf(path);
@@ -34,7 +31,11 @@ for (const path of repository.files) {
 }
 
 function textOf(path: string): string {
-  return readFileSync(join(REPOSITORY_ROOT, path), "utf8");
+  const text = texts.get(path) ?? readText(path);
+
+  texts.set(path, text);
+
+  return text;
 }
 
 function pathsOfSide(sideKinds: ReadonlyArray<Place["kind"]>): Map<string, Array<string>> {
@@ -248,9 +249,8 @@ const CHECKED_FOR_CYCLES = /^(?:src|web\/src|extension\/(?:lib|entrypoints))\/.+
 
 function checkCycles(): void {
   const paths = [...repository.files].filter((path) => CHECKED_FOR_CYCLES.test(path));
-  const texts = new Map(paths.map((path) => [path, textOf(path)]));
 
-  for (const cycle of importCycles(texts)) {
+  for (const cycle of importCycles(new Map(paths.map((path) => [path, textOf(path)])))) {
     failures.push(`${cycle.join(" imports ")}; move what they share into a module below both`);
   }
 }
