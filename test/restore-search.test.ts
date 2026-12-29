@@ -31,10 +31,10 @@ function partsOf(instance: Instance): ReadonlyArray<Part> {
   );
 }
 
-async function deleted(instance: Instance, path: string): Promise<void> {
+async function deleted(instance: Instance, path: string, answer: 200 | 204): Promise<void> {
   const { status, body } = await instance.send("DELETE", path);
 
-  assert.equal(status, 204, body);
+  assert.equal(status, answer, body);
 }
 
 type AfterRead = (target: Instance, step: number) => Promise<void> | void;
@@ -154,12 +154,13 @@ describe("a Restore builds the search index in steps of many Items", () => {
           deleted(
             into,
             `/api/items/${String(marked.itemId)}/highlights/${String(marked.highlightId)}`,
+            200,
           ),
         (part) => (part.highlight === marked.highlightId ? [] : [part]),
       ],
       [
         "the owner deletes an Item",
-        (into) => deleted(into, `/api/items/${String(marked.itemId)}`),
+        (into) => deleted(into, `/api/items/${String(marked.itemId)}`, 204),
         (part) => (part.item === marked.itemId ? [] : [part]),
       ],
       [
@@ -187,9 +188,14 @@ describe("a Restore builds the search index in steps of many Items", () => {
     ])(
       "builds a step again when %s after the step read it, whichever guard holds the Item",
       async (_, change, expected) => {
+        let isChanged = false;
         const { steps, parts } = await restoredSteps(zip, async (into, step) => {
-          if (step === 1) await change(into);
+          if (step !== 1) return;
+          await change(into);
+          isChanged = true;
         });
+
+        assert.ok(isChanged, "the change failed, and the step ran again for that reason");
 
         assert.equal(steps.length, 5);
         assert.deepEqual(steps[0], small);
