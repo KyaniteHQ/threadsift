@@ -253,7 +253,7 @@ export function EffortPicker({ fields, kind, disabled, help }: PickerProps) {
       label={AI_TEXT.effort}
       choices={effortChoices(levels)}
       value={effortToSend(fields)}
-      change={fields.changeEffort}
+      change={fields.effort.change}
       disabled={disabled}
       help={help}
       error={null}
