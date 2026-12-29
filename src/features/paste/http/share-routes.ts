@@ -19,7 +19,7 @@ async function savedFrom(ports: Ports, link: string): Promise<ShareArrival> {
     return prefillOf(link, "invalid");
   }
 
-  const saved = await pasteLink(ports, request.data.url, { kind: "owner" });
+  const saved = await pasteLink(ports, request.data.url);
 
   switch (saved.kind) {
     case "refused": {

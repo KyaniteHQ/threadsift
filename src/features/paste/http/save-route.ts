@@ -3,11 +3,12 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { pasteScopes } from "../../../core/contract/agent-token-contract.ts";
 import { RequestRefusalSchema } from "../../../core/contract/error-wire.ts";
+import { itemPath } from "../../../core/contract/item-path.ts";
 import { SavedItemResponseSchema } from "../../../core/contract/item-route-wire.ts";
 import { SaveItemRequestSchema, SaveRefusalSchema } from "../../../core/contract/save-wire.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { ITEM_CAP, access } from "../../../http/access.ts";
-import { savedView } from "../../../http/item-view.ts";
+import { itemView } from "../../../http/item-view.ts";
 import {
   PASTE_SCOPES,
   accessNote,
@@ -73,6 +74,8 @@ export function registerSaveRoute(app: OpenAPIHono, ports: Ports): void {
 
     if (saved.kind !== "saved") return refusing(c, refusalOf(saved));
 
-    return c.json(savedView(saved.item, audienceOf(c)), saved.created ? 201 : 200);
+    const view = { item: itemView(saved.item, audienceOf(c)), url: itemPath(saved.item.id) };
+
+    return c.json(view, saved.created ? 201 : 200);
   });
 }

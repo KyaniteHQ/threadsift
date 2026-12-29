@@ -238,15 +238,12 @@ importers:
       '@mixmark-io/domino':
         specifier: 2.3.0
         version: 2.3.0
-      '@modelcontextprotocol/server':
-        specifier: 2.6.0
-        version: 2.6.0
       defuddle:
         specifier: 'catalog:'
         version: 0.19.13
       drizzle-orm:
         specifier: 0.45.4
-        version: 0.45.4(patch_hash=d3c73ed26e354315779bc58bd762debaca28ad02e3ddb2c67fcdae2493779e0c)(@cloudflare/workers-types@5.20261217.1)(@opentelemetry/api@1.9.1)
+        version: 0.45.4(patch_hash=d3c73ed26e354315779bc58bd762debaca28ad02e3ddb2c67fcdae2493779e0c)(@cloudflare/workers-types@5.20261217.1)
       hono:
         specifier: 5.0.6
         version: 5.0.6
@@ -286,7 +283,7 @@ importers:
         version: 2.2.3(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(workerd@1.20261217.1)
       '@cloudflare/vitest-plugin':
         specifier: 1.13.2
-        version: 1.13.2(@types/node@26.6.12)(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))
+        version: 1.13.2(@types/node@26.6.12)(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))
       '@fontsource-variable/atkinson-hyperlegible-next':
         specifier: 5.3.1
         version: 5.3.1
@@ -311,9 +308,6 @@ importers:
       '@fontsource/cutive':
         specifier: 5.3.1
         version: 5.3.1
-      '@modelcontextprotocol/client':
-        specifier: 2.6.0
-        version: 2.6.0
       '@oxlint/plugins':
         specifier: 1.99.0
         version: 1.99.0
@@ -370,7 +364,7 @@ importers:
         version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       yaml:
         specifier: 2.9.1
         version: 2.9.1
@@ -1231,18 +1225,6 @@ packages:
   '@mixmark-io/domino@2.3.0':
     resolution: {integrity: sha512-O6F8Yv5+hw4yegCsSNg52Jc7r3JSL1S5ZnO6uY5AHtEMz0ujWQOwpT43l0TAzW/HoK3HokTsZD32fPqnDl0l7w==}
 
-  '@modelcontextprotocol/client@2.6.0':
-    resolution: {integrity: sha512-I7lOxh0EitQQ8NkzuA7uQ5iF2adnJerxi0TVoLm5ARl7SnlrzpxeO6oH5QjedITWgndGT/j1gJJeUDLbqPOY3A==}
-    engines: {node: '>=20'}
-
-  '@modelcontextprotocol/core@2.6.0':
-    resolution: {integrity: sha512-FQ6rdYfD52Nn+wQCUYi+QpHNvFfiBobEcWyUYsWCo4gbmwHoaDwaTTjRQccRW7d4MtfQgdG1JlNlkGh5OzR5bA==}
-    engines: {node: '>=20'}
-
-  '@modelcontextprotocol/server@2.6.0':
-    resolution: {integrity: sha512-pNAHpwuJ7EhB70XxG3EQOiRSe7/LMA70OaHzK38xnoUaSl/tVxTlqE2OR3fHDcwJsPyS6wNqLMlT4pvWiG7iFg==}
-    engines: {node: '>=20'}
-
   '@nkzw/eslint-plugin@3.0.0':
     resolution: {integrity: sha512-J6Ms/OzUxx7BNBggCKOqFWbESgAJYjvXvekCjjpxVJA2fBv5xOsC5P+2WDYqQUMCvDOU3GxBgG/jrmbqf+/wQA==}
     peerDependencies:
@@ -1267,10 +1249,6 @@ packages:
         optional: true
       vite-plus:
         optional: true
-
-  '@opentelemetry/api@1.9.1':
-    resolution: {integrity: sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q==}
-    engines: {node: '>=8.0.0'}
 
   '@oxc-project/types@0.164.0':
     resolution: {integrity: sha512-1JjEcP70HexWwqyVcprAljkmeuPuX455ayiUrqnbXEt3NeN/N0+qxCkln3Gywccyd625TfmrqY3nwoLyKO6r6g==}
@@ -2684,10 +2662,6 @@ packages:
     resolution: {integrity: sha512-EKN1vKAMcZ8MlYMpaNuxN6R9yakzH6uajHcHVTqWJzvu5pWw9DyhbP35HH8MVBQ+dZjAfDxk+A8NiR9KWaXiyQ==}
     engines: {node: '>=18.0.0'}
 
-  eventsource@3.0.7:
-    resolution: {integrity: sha512-CRT1WTyuQoD771GW56XEZFQ/ZoSfWid1alKGDYMmkt2yl8UXrVR4pspqWNEcqKvVIzg6PAltWjxcSSPrboA4iA==}
-    engines: {node: '>=18.0.0'}
-
   expect-type@1.4.0:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
     engines: {node: '>=12.0.0'}
@@ -2938,9 +2912,6 @@ packages:
 
   jose@6.2.19:
     resolution: {integrity: sha512-NnThKzdK4dJTUQOBoMB0bF3Xmw4EtbFTo4xzeLaoBwcuOdBVDQcKB3/86DUTWjVMXkZOdaqZVo2OU6DllhS+9Q==}
-
-  jose@6.3.1:
-    resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
 
   js-tokens@10.0.2:
     resolution: {integrity: sha512-DXL98F5NsFBwDz7kcb4UUlrg9ePDgBCPjK4inUYi5gahxsTrKNW8Oh6F3WAuh7hntbP41EL/DkUYccRsDfLQLQ==}
@@ -3465,10 +3436,6 @@ packages:
   pino@10.4.0:
     resolution: {integrity: sha512-bk1ZMTwG/Vymx+zPoa28MhNzucFvXJWp3csrSuxuHPSMeUettaCoQ5Jvg07mtC4JGNpcfTwz41oVCnNgBK9+vA==}
     hasBin: true
-
-  pkce-challenge@5.0.2:
-    resolution: {integrity: sha512-vCc54+qyIfKC5e2UN28AZKElwqjLINgiIV3RKI8pDu93TjaAJoB3QrgMzEBouy8yOKsXVXdAinO1QArJf9x5WA==}
-    engines: {node: '>=16.20.0'}
 
   pkg-types@1.3.1:
     resolution: {integrity: sha512-/Jm5M4RvtBFVkKWRu2BLUTNP8/M2a+UwuAX+ae4770q1qVGtfjG+WTCupoZixokjmHiry8uI+dlY8KXYV5HVVQ==}
@@ -4345,12 +4312,12 @@ snapshots:
       - utf-8-validate
       - workerd
 
-  '@cloudflare/vitest-plugin@1.13.2(@types/node@26.6.12)(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))':
+  '@cloudflare/vitest-plugin@1.13.2(@types/node@26.6.12)(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))':
     dependencies:
       cjs-module-lexer: 1.2.3
       esbuild: 0.28.2
       miniflare: 5.20261217.1(@types/node@26.6.12)
-      vitest: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       zod: 4.6.6
     transitivePeerDependencies:
       - '@types/node'
@@ -4820,27 +4787,6 @@ snapshots:
 
   '@mixmark-io/domino@2.3.0': {}
 
-  '@modelcontextprotocol/client@2.6.0':
-    dependencies:
-      '@modelcontextprotocol/core': 2.6.0
-      '@opentelemetry/api': 1.9.1
-      cross-spawn: 7.1.2
-      eventsource: 3.0.7
-      eventsource-parser: 3.1.1
-      jose: 6.3.1
-      pkce-challenge: 5.0.2
-      zod: 4.6.7
-
-  '@modelcontextprotocol/core@2.6.0':
-    dependencies:
-      zod: 4.6.7
-
-  '@modelcontextprotocol/server@2.6.0':
-    dependencies:
-      '@modelcontextprotocol/core': 2.6.0
-      '@opentelemetry/api': 1.9.1
-      zod: 4.6.7
-
   '@nkzw/eslint-plugin@3.0.0': {}
 
   '@nkzw/oxlint-config@4.2.1(oxlint@1.99.0)(tsrs@7.1.0)':
@@ -4852,8 +4798,6 @@ snapshots:
       tsrs: 7.1.0
     transitivePeerDependencies:
       - eslint
-
-  '@opentelemetry/api@1.9.1': {}
 
   '@oxc-project/types@0.164.0': {}
 
@@ -5734,10 +5678,9 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.15
 
-  drizzle-orm@0.45.4(patch_hash=d3c73ed26e354315779bc58bd762debaca28ad02e3ddb2c67fcdae2493779e0c)(@cloudflare/workers-types@5.20261217.1)(@opentelemetry/api@1.9.1):
+  drizzle-orm@0.45.4(patch_hash=d3c73ed26e354315779bc58bd762debaca28ad02e3ddb2c67fcdae2493779e0c)(@cloudflare/workers-types@5.20261217.1):
     optionalDependencies:
       '@cloudflare/workers-types': 5.20261217.1
-      '@opentelemetry/api': 1.9.1
 
   ecdsa-sig-formatter@1.0.11:
     dependencies:
@@ -5924,10 +5867,6 @@ snapshots:
   esutils@2.0.3: {}
 
   eventsource-parser@3.1.1: {}
-
-  eventsource@3.0.7:
-    dependencies:
-      eventsource-parser: 3.1.1
 
   expect-type@1.4.0: {}
 
@@ -6118,8 +6057,6 @@ snapshots:
   jiti@2.7.0: {}
 
   jose@6.2.19: {}
-
-  jose@6.3.1: {}
 
   js-tokens@10.0.2: {}
 
@@ -6855,8 +6792,6 @@ snapshots:
       sonic-boom: 4.2.1
       thread-stream: 4.2.1
 
-  pkce-challenge@5.0.2: {}
-
   pkg-types@1.3.1:
     dependencies:
       confbox: 0.1.8
@@ -7396,7 +7331,7 @@ snapshots:
       tsx: 4.23.15
       yaml: 2.9.1
 
-  vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)):
+  vitest@5.1.2(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.2(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -7413,7 +7348,6 @@ snapshots:
       vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       why-is-node-running: 3.2.1
     optionalDependencies:
-      '@opentelemetry/api': 1.9.1
       '@types/node': 26.6.12
     transitivePeerDependencies:
       - msw

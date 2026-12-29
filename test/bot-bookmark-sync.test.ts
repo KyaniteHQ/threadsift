@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { afterEach, beforeEach, describe, it } from "vitest";
 
+import { createAgentToken } from "./agent-token.ts";
 import {
   bookmarkSync,
   descending,
@@ -11,7 +12,6 @@ import {
   postUrl,
 } from "./bot-bookmark-sync-harness.ts";
 import { ScriptWorld } from "./bot-script-world.ts";
-import { makeToken } from "./token-budget-fixtures.ts";
 
 describe("the Threadsift bot syncs synthetic bookmark pages into a real Instance", () => {
   let world: ScriptWorld;
@@ -46,7 +46,7 @@ describe("the Threadsift bot syncs synthetic bookmark pages into a real Instance
   it("keeps the clean revision after the Instance refuses a page for lack of budget", async () => {
     await bookmarkPages([[post(0)]], "all");
     const before = await marker();
-    const token = await makeToken(world.instance, 1, "limited");
+    const token = await createAgentToken(world.instance, "limited", { dailyBudget: 1 });
     const env = world.env(world.address, token.value);
     const hex = await beginBookmarks(env);
     assert.equal(

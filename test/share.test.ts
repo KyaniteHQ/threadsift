@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
+import { createAgentToken } from "./agent-token.ts";
 import { Instance, ORIGIN } from "./instance.ts";
-import { createAgentToken } from "./mcp-client.ts";
 import { xLink } from "./token-budget-fixtures.ts";
 
 const addressOf = (query: Readonly<Record<string, string>>) =>
@@ -22,7 +22,7 @@ describe("a share from the installed app saves the link only for a signed-in own
     instance = await Instance.start();
     await instance.setUp();
     ownerCookie = instance.ownerCookie;
-    tokenValue = (await createAgentToken(instance, "shares", ["read", "add"])).value;
+    tokenValue = (await createAgentToken(instance, "shares", { scopes: ["read", "add"] })).value;
   });
 
   afterAll(() => instance.close());

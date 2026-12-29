@@ -7,6 +7,5 @@ export function senderOf(c: Context): Sender {
     origin: c.req.header("origin"),
     fetchSite: c.req.header("sec-fetch-site"),
     urlHost: new URL(c.req.url).host,
-    headerHost: c.req.header("host"),
   };
 }

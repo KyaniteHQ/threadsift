@@ -1,13 +1,12 @@
-import type { Digest } from "../../../core/contract/digest-schema.ts";
 import type { SaveItemInput } from "../../../core/contract/save-wire.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
 import type { ThreadAnswers } from "../../../core/contract/thread-answers.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import type { Budgeted } from "../../access/core/agent-token-budget.ts";
 import type { Caller } from "../../access/core/caller.ts";
 import { admitted } from "./admission.ts";
-import type { OwnerCaller } from "./admission.ts";
 import { pageLinkRefusal, savePage } from "./page-save.ts";
 import type { PageSaveResult } from "./page-save.ts";
 import { saveItem } from "./save-link.ts";
@@ -52,27 +51,8 @@ function savedBy(
   });
 }
 
-export function pasteLink(
-  ports: Ports,
-  absoluteUrl: string,
-  caller: Readonly<OwnerCaller>,
-  digest?: Digest,
-): Promise<SaveResult | Closed>;
-export function pasteLink(
-  ports: Ports,
-  absoluteUrl: string,
-  caller: Readonly<Caller>,
-  digest?: Digest,
-): Promise<Budgeted<SaveResult> | Closed>;
-export function pasteLink(
-  ports: Ports,
-  absoluteUrl: string,
-  caller: Readonly<Caller>,
-  digest?: Digest,
-): Promise<Budgeted<SaveResult> | Closed> {
-  return admitted(ports, caller, [absoluteUrl], () =>
-    saveItem(ports, absoluteUrl, digest, "refresh", caller),
-  );
+export function pasteLink(ports: Ports, absoluteUrl: string): Promise<SaveResult | Closed> {
+  return whileOpen(() => saveItem(ports, absoluteUrl, undefined, "refresh", { kind: "owner" }));
 }
 
 export function paste(

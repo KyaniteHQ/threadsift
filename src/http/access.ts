@@ -72,7 +72,7 @@ export type Gate<E extends object, W extends string> = MiddlewareHandler<E> & {
 
 interface GateFacts {
   readonly who: string;
-  readonly body?: Cap;
+  readonly body: Cap;
   readonly demoRead: boolean;
   readonly cache: CacheKind | null;
 }
@@ -159,13 +159,9 @@ function signedOutAnswer(
   return navigating ? new Response(null, { status: 303, headers: { location: address } }) : answer;
 }
 
-function demoRefusal(c: Ctx): Response {
-  return c.json({ error: DEMO_REFUSAL }, 403);
-}
-
 async function demoAnswer(c: Ctx, plan: Readonly<Plan>, next: Next): Promise<Response | undefined> {
   if (plan.demo !== "read" || c.req.method !== "GET") {
-    return demoRefusal(c);
+    return c.json({ error: DEMO_REFUSAL }, 403);
   }
   c.set("principal", { kind: "visitor" });
   await next();
@@ -173,7 +169,7 @@ async function demoAnswer(c: Ctx, plan: Readonly<Plan>, next: Next): Promise<Res
 }
 
 function gated<E extends Env>(
-  facts: Readonly<Required<GateFacts>>,
+  facts: Readonly<GateFacts>,
   planAt: (c: Ctx) => Plan,
   signedOutNavigation?: string,
 ): MiddlewareHandler<E> {
@@ -247,16 +243,6 @@ export function unrouted(app: OpenAPIHono): Gate<BlankEnv, "unrouted"> {
   );
 
   return Object.assign(middleware, { who: "unrouted" as const });
-}
-
-export function ownCheck<E extends Env>(check: MiddlewareHandler<E>): Gate<E, "self"> {
-  const middleware = defineMiddleware<E>((c, next) =>
-    c.get("ports").config.demoMode ? Promise.resolve(demoRefusal(c)) : check(c, next),
-  );
-
-  GATES.set(middleware, { who: "self", demoRead: false, cache: null });
-
-  return Object.assign(middleware, { who: "self" as const });
 }
 
 export function withPorts(ports: Ports): MiddlewareHandler {

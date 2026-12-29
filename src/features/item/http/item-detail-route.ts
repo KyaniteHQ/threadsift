@@ -8,11 +8,12 @@ import {
 } from "../../../core/contract/item-route-wire.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
-import { readItem } from "../../../http/item-read.ts";
+import { itemView } from "../../../http/item-view.ts";
 import { gated, jsonBody, accessRefusals } from "../../../http/openapi.ts";
 import { notFound } from "../../../http/refusals.ts";
 import { IdParamSchema, audienceOf } from "../../../http/route-input.ts";
 import { relatedPickPending } from "../core/digest-reads.ts";
+import { getItem } from "../core/item-detail.ts";
 
 const READER = access("read", { demoRead: true });
 
@@ -48,9 +49,9 @@ const getRelatedPickRoute = createRoute({
 
 export function registerItemDetailRoute(app: OpenAPIHono, ports: Ports): void {
   app.openapi(getItemRoute, async (c) => {
-    const read = await readItem(ports, c.req.valid("param").id, audienceOf(c));
+    const item = await getItem(ports, c.req.valid("param").id);
 
-    return read === undefined ? notFound(c) : c.json(read, 200);
+    return item === undefined ? notFound(c) : c.json({ item: itemView(item, audienceOf(c)) }, 200);
   });
 
   app.openapi(getRelatedPickRoute, async (c) => {

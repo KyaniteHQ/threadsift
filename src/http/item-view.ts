@@ -4,7 +4,6 @@ import { commentCountOf } from "../core/contract/comment-view.ts";
 import type { CountColumns } from "../core/contract/comment-view.ts";
 import { itemImageOf } from "../core/contract/item-image.ts";
 import type { ImageColumns } from "../core/contract/item-image.ts";
-import { itemPath } from "../core/contract/item-path.ts";
 import type { Item, WaitSchema } from "../core/contract/item-wire.ts";
 import type { WaitReason } from "../core/contract/job-contract.ts";
 import { itemAddressFor } from "../core/contract/link-place.ts";
@@ -55,8 +54,4 @@ export function itemView<Row extends StatusRow>(
     commentCount: commentCountOf(inputs),
     linkOnly: inputs.linkOnly,
   };
-}
-
-export function savedView<Row extends StatusRow>(row: Readonly<Row>, audience: Audience) {
-  return { item: itemView(row, audience), url: itemPath(row.id) };
 }

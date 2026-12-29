@@ -8,11 +8,11 @@ import {
   ItemReadResponseSchema,
   SavedItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
+import { createAgentToken } from "./agent-token.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import type { Answer, Json } from "./instance.ts";
 import { paste, saveProvider } from "./library-fixtures.ts";
-import { createAgentToken } from "./mcp-client.ts";
-import { DIGEST } from "./mcp-fixtures.ts";
+import { DIGEST } from "./supplied-digest-fixtures.ts";
 
 type Send = (method: string, path: string, body?: Json) => Promise<Answer>;
 
@@ -143,7 +143,7 @@ describe("an agent token calls only what its scopes allow", () => {
 
   const tokenCases = ({ scopes, allowed }: (typeof TOKENS)[number], index: number): void => {
     it(`gives a token with ${scopes?.join(" and ") ?? "no scopes in its request"} exactly the calls those scopes cover, and a refused call stores nothing`, async () => {
-      const { value } = await createAgentToken(instance, `token ${String(index)}`, scopes);
+      const { value } = await createAgentToken(instance, `token ${String(index)}`, { scopes });
 
       const { statuses, saves } = await callsOf(
         instance,
@@ -192,9 +192,9 @@ describe("an agent token calls only what its scopes allow", () => {
     );
 
     await createAgentToken(instance, "listed default");
-    await createAgentToken(instance, "listed two", ["read", "delete"]);
-    await createAgentToken(instance, "listed digest", ["digest"]);
-    await createAgentToken(instance, "listed reddit", ["read", "reddit"]);
+    await createAgentToken(instance, "listed two", { scopes: ["read", "delete"] });
+    await createAgentToken(instance, "listed digest", { scopes: ["digest"] });
+    await createAgentToken(instance, "listed reddit", { scopes: ["read", "reddit"] });
 
     const { tokens } = await instance.read("GET", "/api/tokens", TokenListResponseSchema);
 
@@ -222,7 +222,7 @@ describe("a token whose stored scopes are unreadable", () => {
   afterAll(() => instance.close());
 
   it("lists its scopes as unreadable, and each call answers the 403 of a token that lacks the scope", async () => {
-    const lacking = await createAgentToken(instance, "lacks read", ["add"]);
+    const lacking = await createAgentToken(instance, "lacks read", { scopes: ["add"] });
     const expected = await instance.sendWithToken(lacking.value, "GET", "/api/items");
 
     assert.equal(expected.status, 403);

@@ -20,6 +20,7 @@ export default defineConfig({
         queueConsumers: { jobs: { maxBatchSize: 1 } },
         bindings: {
           SETUP_CODE: "s".repeat(32),
+          THREADSIFT_PUBLIC_ORIGIN: "https://instance.test",
           THREADSIFT_SECRET_KEY: "0".repeat(64),
           THREADSIFT_X_API_ORIGIN: "https://x-api.test",
         },

@@ -3,9 +3,6 @@ import { z } from "zod";
 import { SOURCES } from "./item-contract.ts";
 import { TopicColorSchema } from "./topic-color.ts";
 
-export const PROVIDER_SAVED_DESCRIPTION =
-  "For the whole library, `counts.providerSaved` is true when Provider settings are saved or Grok Bot is selected as the Provider. Search and filters do not affect it.";
-
 const CountedNameSchema = z.object({
   key: z.string(),
   name: z.string(),

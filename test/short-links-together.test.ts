@@ -4,10 +4,11 @@ import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
 import { pause } from "../src/core/contract/pause.ts";
 import { networkResponseOf, wireResponseOf } from "../src/core/kernel/network.ts";
+import { createAgentToken } from "./agent-token.ts";
 import { outcomesOf, storedItems } from "./batch-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { withSteppedClock } from "./stepped-clock.ts";
-import { lowerBudgetOnAdd, makeToken } from "./token-budget-fixtures.ts";
+import { lowerBudgetOnAdd } from "./token-budget-fixtures.ts";
 
 const SLOW_MS = 40;
 const HELD_MS = 60_000;
@@ -151,7 +152,7 @@ describe("a batch with several short links", () => {
   });
 
   it("stops asking when the budget of a token runs out on the way", async () => {
-    const token = await makeToken(instance, 20);
+    const token = await createAgentToken(instance, "budget agent", { dailyBudget: 20 });
 
     lowerBudgetOnAdd(instance, token, 1);
 

@@ -245,7 +245,6 @@
       "highlight-removal.ts",
       "highlight-restored.ts",
       "item-detail.ts",
-      "item-filters.ts",
       "item-reading.ts",
       "item-renamed.ts",
       "item-revision-read.ts",
@@ -302,7 +301,7 @@
     "reddit": ["reddit-json.ts", "reddit-reader.ts"],
     "fetch": ["fetch-job.ts", "page-answer.ts", "short-link-resolve.ts", "source-readers.ts"],
     "digest": ["digest-job.ts", "digest-kind.ts", "digest-task.ts"],
-    "paste": ["paste-refusal.ts", "paste.ts"],
+    "paste": ["paste-refusal.ts"],
     "backup": ["export-cleanup.ts", "export-job.ts", "restore-job.ts", "restore-parts.ts"]
   },
   "coreModules": [

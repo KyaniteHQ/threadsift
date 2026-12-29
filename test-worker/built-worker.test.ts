@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { answerOf, signedInOwner } from "./instance.ts";
+import { ORIGIN, answerOf, signedInOwner, statusAt } from "./instance.ts";
 import type { Call } from "./instance.ts";
 
 const JOB_WAIT_MS = 15_000;
@@ -53,6 +53,32 @@ describe("the built Worker", () => {
 
     expect(env.AI).toBeUndefined();
     expect(settings.providers).not.toContain("workers-ai");
+  });
+
+  it("answers only requests for the host of its public origin", async () => {
+    const session = `${ORIGIN}/api/session`;
+    const own = ["instance.test", "INSTANCE.test", "instance.test:443"];
+    const foreign = ["evil.example", "instance.test:8443", "instance.test@evil.example"];
+    const elsewhere = [
+      "https://evil.example/api/session",
+      "https://evil.example/share",
+      "https://evil.example/",
+      "https://sub.instance.test/api/session",
+      "https://instance.test.evil.example/api/session",
+      "https://instance.test:8443/api/session",
+      "http://localhost/api/session",
+    ];
+
+    await expect(Promise.all(own.map((host) => statusAt(session, host)))).resolves.toStrictEqual(
+      own.map(() => 200),
+    );
+    await expect(
+      Promise.all([
+        ...foreign.map((host) => statusAt(session, host)),
+        ...elsewhere.map((url) => statusAt(url)),
+        ...elsewhere.map((url) => statusAt(url, "instance.test")),
+      ]),
+    ).resolves.toStrictEqual([...foreign, ...elsewhere, ...elsewhere].map(() => 403));
   });
 
   it("saves a pasted link, fetching it in a job that goes through the queue", async () => {

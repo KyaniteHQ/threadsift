@@ -75,7 +75,7 @@ Only the owner promotes one.
 
 - Keep one of the four Styles, then use more Tailwind CSS.
 - Desktop and mobile apps.
-- Grok Bot plugin listing, which needs OAuth on MCP.
+- Grok Bot plugin listing, which needs an MCP server with OAuth.
 - Raindrop, Pocket and Karakeep imports.
 - Two-way Obsidian sync.
 - Vault mirror for other Git hosts.

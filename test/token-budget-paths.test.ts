@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { BudgetRefusalSchema } from "../src/core/contract/error-wire.ts";
+import { createAgentToken } from "./agent-token.ts";
+import type { AgentToken } from "./agent-token.ts";
 import { Instance } from "./instance.ts";
-import { addBatch, addLink, makeToken } from "./token-budget-fixtures.ts";
+import { addBatch, addLink } from "./token-budget-fixtures.ts";
 import { authored } from "./x-thread-fixtures.ts";
 
 const PAGE = {
@@ -15,10 +17,10 @@ const PAGE = {
 describe("every way a token adds an Item draws on the same daily budget", () => {
   let instance: Instance;
 
-  const withPage = (token: Awaited<ReturnType<typeof makeToken>>, address: string) =>
+  const withPage = (token: AgentToken, address: string) =>
     instance.sendWithToken(token.value, "POST", "/api/items", { url: address, page: PAGE });
 
-  const withContent = (token: Awaited<ReturnType<typeof makeToken>>, postId: string) =>
+  const withContent = (token: AgentToken, postId: string) =>
     instance.sendWithToken(token.value, "POST", "/api/items", {
       url: `https://x.com/someone/status/${postId}`,
       content: [JSON.stringify(authored(postId))],
@@ -32,7 +34,7 @@ describe("every way a token adds an Item draws on the same daily budget", () => 
   afterAll(() => instance.close());
 
   it("refuses a link, a page, a thread and a batch of new links with 429 once the budget is spent, and saves none", async () => {
-    const token = await makeToken(instance, 1);
+    const token = await createAgentToken(instance, "budget agent", { dailyBudget: 1 });
 
     await addLink(instance, token, 11);
 

@@ -54,8 +54,6 @@ const SHOWN_CURRENT = [
   "GET /api/highlights",
   "GET /api/proposals",
   "GET /api/topics/databases",
-  `MCP search {"q":"${WORDS}"}`,
-  'MCP read {"id":1}',
 ];
 
 const TopicSchema = z.object({
@@ -77,7 +75,7 @@ async function wikiShown(instance: Instance) {
   };
 }
 
-describe("every GET route of the served document and every read-only tool", () => {
+describe("every GET route of the served document", () => {
   let instance: Instance;
   let reads: ReadonlyArray<ServedRead>;
 

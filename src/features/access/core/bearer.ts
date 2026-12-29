@@ -16,7 +16,7 @@ type Bearer =
 
 export type PresentedToken =
   | { readonly kind: "empty" | "malformed" | "unknown" }
-  | { readonly kind: "token"; readonly token: VerifiedToken; readonly value: string };
+  | { readonly kind: "token"; readonly token: VerifiedToken };
 
 function laxValue(authorization: string): string | undefined {
   const value =
@@ -46,5 +46,5 @@ export async function presentedToken(
 
   const token = await verifyToken(ports, bearer.value);
 
-  return token === undefined ? { kind: "unknown" } : { kind: "token", token, value: bearer.value };
+  return token === undefined ? { kind: "unknown" } : { kind: "token", token };
 }

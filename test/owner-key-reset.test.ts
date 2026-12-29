@@ -10,8 +10,8 @@ import {
 import { ErrorResponseSchema } from "../src/core/contract/error-wire.ts";
 import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { withCleanup } from "../src/core/kernel/failure-log.ts";
+import { createAgentToken } from "./agent-token.ts";
 import { Instance, ORIGIN } from "./instance.ts";
-import { createAgentToken } from "./mcp-client.ts";
 import { WRONG_KEY } from "./session-fixtures.ts";
 
 const RESET_CODE = "r".repeat(32);
@@ -63,8 +63,8 @@ async function resetKey(instance: Instance): Promise<string> {
 describe("a one-use reset code replaces the owner key, ends old sessions and keeps agent tokens by default", () => {
   it("revokes every agent token when the owner selects revocation during reset", () =>
     withResetInstance(async (instance) => {
-      const first = await createAgentToken(instance, "library reader", ["read"]);
-      const second = await createAgentToken(instance, "reading companion", ["read"]);
+      const first = await createAgentToken(instance, "library reader", { scopes: ["read"] });
+      const second = await createAgentToken(instance, "reading companion", { scopes: ["read"] });
       const key = await issueResetKey(instance, true);
       assert.equal((await instance.sendWithToken(first.value, "GET", "/api/items")).status, 200);
       assert.equal((await activate(instance, key)).status, 204);
@@ -90,7 +90,7 @@ describe("a one-use reset code replaces the owner key, ends old sessions and kee
 
   it("ends the owner's session and keeps the agent token", () =>
     withResetInstance(async (instance) => {
-      const token = await createAgentToken(instance, "survives the reset", ["read"]);
+      const token = await createAgentToken(instance, "survives the reset", { scopes: ["read"] });
       const { ownerCookie } = instance;
       await resetKey(instance);
 

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 
-import type { Client } from "@modelcontextprotocol/client";
 import { z } from "zod";
 
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
@@ -10,7 +9,6 @@ import { selectorIn } from "./highlight-selector.ts";
 import type { Answer, Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { keepPassage, repaste, textHolding } from "./lost-highlight-fixtures.ts";
-import { connectBoth, createAgentToken } from "./mcp-client.ts";
 import { storePage } from "./overview-gap-fixtures.ts";
 import { seedProposal } from "./proposal-seed.ts";
 import { listing, postListing } from "./reader-thread-fixtures.ts";
@@ -29,11 +27,6 @@ const DocumentSchema = z.looseObject({
       get: z.looseObject({ parameters: z.array(ParameterSchema).default([]) }).optional(),
     }),
   ),
-});
-
-const ToolInputSchema = z.looseObject({
-  properties: z.record(z.string(), ParameterSchema.shape.schema).default({}),
-  required: z.array(z.string()).default([]),
 });
 
 export const SAVED_PAGE = "https://example.com/related/pages";
@@ -134,7 +127,10 @@ function valuesOf(
   return [SEEDED[name] ?? (type === "integer" ? "1" : "a")];
 }
 
-async function routeReads(instance: Instance, words: string): Promise<ReadonlyArray<ServedRead>> {
+export async function servedReads(
+  instance: Instance,
+  words: string,
+): Promise<ReadonlyArray<ServedRead>> {
   const served = await instance.send("GET", "/api/openapi.json");
 
   assert.equal(served.status, 200, served.body);
@@ -159,46 +155,4 @@ async function routeReads(instance: Instance, words: string): Promise<ReadonlyAr
       answer: () => instance.send("GET", url, null, library),
     }));
   });
-}
-
-async function toolReads(client: Client, words: string): Promise<ReadonlyArray<ServedRead>> {
-  const { tools } = await client.listTools();
-
-  return tools.flatMap(({ name, annotations, inputSchema }) => {
-    if (annotations?.readOnlyHint !== true) return [];
-
-    const { properties, required } = ToolInputSchema.parse(inputSchema);
-    const valuesFor = (property: string) => {
-      const values = valuesOf(property, properties[property] ?? {}, words);
-
-      return properties[property]?.type === "integer" ? values.map(Number) : values;
-    };
-    const needed = Object.fromEntries(required.map((each) => [each, valuesFor(each)[0]]));
-    const widened = Object.keys(properties)
-      .filter((each) => !required.includes(each) && each !== "cursor")
-      .flatMap((each) =>
-        valuesFor(each).map((value) =>
-          Object.fromEntries([...Object.entries(needed), [each, value]]),
-        ),
-      );
-
-    return [needed, ...widened].map((given) => ({
-      name: `MCP ${name} ${JSON.stringify(given)}`,
-      answer: async () => {
-        const result = await client.callTool({ name, arguments: given });
-
-        return { status: result.isError === true ? 400 : 200, body: JSON.stringify(result) };
-      },
-    }));
-  });
-}
-
-export async function servedReads(
-  instance: Instance,
-  words: string,
-): Promise<ReadonlyArray<ServedRead>> {
-  const token = await createAgentToken(instance, `reader of ${words}`);
-  const { modern } = await connectBoth(instance, token);
-
-  return [...(await routeReads(instance, words)), ...(await toolReads(modern, words))];
 }

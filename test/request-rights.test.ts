@@ -3,17 +3,18 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { SessionStateSchema } from "../src/core/contract/access-wire.ts";
+import { createAgentToken } from "./agent-token.ts";
 import { Instance } from "./instance.ts";
-import { bearer, createAgentToken } from "./mcp-client.ts";
 
 const NEIGHBOUR = "http://localhost:8080";
 
 describe("what a request may do", () => {
   let instance: Instance;
+  let ownerKey: string;
 
   beforeAll(async () => {
     instance = await Instance.start();
-    await instance.setUp();
+    ownerKey = await instance.setUp();
   });
 
   afterAll(() => instance.close());
@@ -35,13 +36,13 @@ describe("what a request may do", () => {
     );
   });
 
-  it("follows the agent token and not the owner's session when a request carries both", async () => {
-    const reader = await createAgentToken(instance, "reader", ["read"]);
+  it("follows the bearer value and not the owner's session when a request carries both", async () => {
+    const reader = await createAgentToken(instance, "reader", { scopes: ["read"] });
     const revoked = await createAgentToken(instance, "revoked");
-    const statusWith = async (token: typeof reader) => {
+    const statusWith = async (value: string) => {
       const answer = await instance.request("/api/items", {
         method: "POST",
-        headers: { ...bearer(token), "content-type": "application/json" },
+        headers: { authorization: `Bearer ${value}`, "content-type": "application/json" },
         body: JSON.stringify({ url: "https://example.com/both" }),
       });
 
@@ -49,7 +50,8 @@ describe("what a request may do", () => {
     };
 
     assert.equal((await instance.send("DELETE", `/api/tokens/${String(revoked.id)}`)).status, 204);
-    assert.deepEqual([await statusWith(reader), await statusWith(revoked)], [403, 401]);
+    assert.deepEqual([await statusWith(reader.value), await statusWith(revoked.value)], [403, 401]);
+    assert.deepEqual([await statusWith("tsa_unknown"), await statusWith(ownerKey)], [401, 401]);
     assert.equal(instance.database.rowCount("items"), 0);
   });
 

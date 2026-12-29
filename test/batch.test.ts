@@ -9,8 +9,8 @@ import { atClock } from "./clock-fixtures.ts";
 import { calls } from "./fetchers/batch.mts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
-import { DIGEST } from "./mcp-fixtures.ts";
 import { xLink } from "./restoring-fixtures.ts";
+import { DIGEST } from "./supplied-digest-fixtures.ts";
 
 const MANY = 60;
 

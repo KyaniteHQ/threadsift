@@ -15,7 +15,7 @@ import { itemTextAt, postTextKey } from "./file-store-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
-import { DIGEST } from "./mcp-fixtures.ts";
+import { DIGEST } from "./supplied-digest-fixtures.ts";
 
 interface Supplied {
   readonly page?: Json;
@@ -33,6 +33,10 @@ const ARTICLE = "https://example.com/guides/backing-up-sqlite";
 const SECRET_WORD = "quokkafruit";
 
 const DELETED_WORD = "wombatplum";
+
+const NOTE_WORD = "marmotnote";
+
+const NOTE_BODY = `Try this on the home server, ${NOTE_WORD}`;
 
 const READ_AS_TYPED = "Co\u00ADoperate with q\u200Bq and Işık, ᲐᲑᲒ, สัวสดี and हाथ दिन.";
 
@@ -271,10 +275,10 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
       "PUT",
       `/api/items/${String(saved.id)}/note`,
       NoteResponseSchema,
-      { body: "Try this on the home server", revision: reader.note.revision },
+      { body: NOTE_BODY, revision: reader.note.revision },
     );
 
-    assert.equal(note.body, "Try this on the home server");
+    assert.equal(note.body, NOTE_BODY);
 
     const kept = await instance.detail(saved.id);
 
@@ -283,6 +287,7 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
       [[highlight.id, "attached"]],
     );
     assert.equal(kept.note.body, note.body);
+    assert.deepEqual(await listed(`?q=${NOTE_WORD}`), [saved.id]);
     assert.deepEqual(await listed(`?q=${DELETED_WORD}`), [saved.id]);
 
     const key = postTextKey(saved.id);
@@ -295,6 +300,7 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     assert.equal((await instance.send("DELETE", `/api/items/${String(saved.id)}`)).status, 204);
     assert.equal((await instance.send("GET", `/api/items/${String(saved.id)}`)).status, 404);
     assert.equal((await listed("")).includes(saved.id), false);
+    assert.deepEqual(await listed(`?q=${NOTE_WORD}`), []);
     assert.deepEqual(await listed(`?q=${DELETED_WORD}`), []);
     assert.deepEqual(await itemFiles(), [key]);
 

@@ -4,10 +4,10 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { ItemDetailResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { NoteConflictSchema, NoteResponseSchema } from "../src/core/contract/note-contract.ts";
+import { createAgentToken } from "./agent-token.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
-import { createAgentToken } from "./mcp-client.ts";
 
 describe("a Note is saved against the revision the owner loaded, and a save of a stale revision is refused with the current Note", () => {
   let instance: Instance;
@@ -91,12 +91,9 @@ describe("a Note is saved against the revision the owner loaded, and a save of a
   });
 
   it("is closed to an agent token, which reads the Note with the Item", async () => {
-    const token = await createAgentToken(instance, "all scopes", [
-      "read",
-      "add",
-      "digest",
-      "delete",
-    ]);
+    const token = await createAgentToken(instance, "all scopes", {
+      scopes: ["read", "add", "digest", "delete"],
+    });
 
     const { revision } = await noteOf();
     const owned = await put(itemId, "A Note the agent reads", revision);

@@ -1,4 +1,4 @@
-# Access: owner login, agent tokens, MCP
+# Access: owner login, agent tokens
 
 ## Read-only demo
 
@@ -29,7 +29,3 @@ Demo mode publishes the whole library, with Notes, Highlights, addresses and vau
 
 - A sealed value is bound to its column. The Provider key and the Grok Bot key are also bound to their address, so someone who can write the database cannot send a key to another host. For the same reason a Save keeps a stored key only when the Provider and the address stay the same.
 - The Reddit cookie never enters a job, a log or an error, and follows no redirect.
-
-## MCP
-
-Each request gets a fresh server. The SDK checks no token, `Host` or `Origin`, so the app's gate and body cap run in front of it.
