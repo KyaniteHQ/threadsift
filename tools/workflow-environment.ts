@@ -195,7 +195,7 @@ function leftForLater({ scripts }: Automation, { run }: Step): Names {
 }
 
 const writtenNames = (text: string): Names =>
-  [SAID, /<</u.test(text) ? HERE_LINE : SAID].flatMap((pattern) =>
+  [SAID, ...(text.includes("<<") ? [HERE_LINE] : [])].flatMap((pattern) =>
     groupsOf(text, pattern).map(({ name = "" }) => name),
   );
 
