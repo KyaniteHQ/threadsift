@@ -57,6 +57,10 @@ function ownedBy(run: Readonly<Pick<TurnRun, "id" | "attempts">>): SQL | undefin
   return and(eq(redditAccount.busyJob, run.id), eq(redditAccount.busyAttempt, run.attempts));
 }
 
+export function turnHeldBy(run: TurnRun): SQL | undefined {
+  return and(eq(redditAccount.state, "connected"), ownedBy(run), holding(run));
+}
+
 export async function holdsTurn(
   db: Database,
   run: TurnRun,
@@ -69,9 +73,7 @@ export async function holdsTurn(
       and(
         eq(redditAccount.id, ACCOUNT_ROW),
         eq(redditAccount.sealedSession, sealedSession),
-        eq(redditAccount.state, "connected"),
-        ownedBy(run),
-        holding(run),
+        turnHeldBy(run),
       ),
     );
 
