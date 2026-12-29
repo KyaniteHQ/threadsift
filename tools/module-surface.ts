@@ -86,11 +86,14 @@ function importsOf(path: string): ReadonlyArray<Readonly<{ target: string; name:
   });
 }
 
-function usesOf(module: string, isUser: (path: string) => boolean): Uses {
-  const uses: Uses = new Map();
+function usesOf(module: string): Readonly<{ offered: Uses; tested: Uses }> {
+  const offered: Uses = new Map();
+  const tested: Uses = new Map();
 
   for (const path of sources) {
-    if (!isUser(path) || userOf(path) === module) continue;
+    if (userOf(path) === module) continue;
+
+    const uses = path.startsWith("test/") ? tested : offered;
 
     for (const { target, name } of importsOf(path)) {
       if (moduleOf(target) !== module) continue;
@@ -102,7 +105,7 @@ function usesOf(module: string, isUser: (path: string) => boolean): Uses {
     }
   }
 
-  return uses;
+  return { offered, tested };
 }
 
 function usesText(uses: Uses): ReadonlyArray<string> {
@@ -121,6 +124,8 @@ function ownedTables(module: string) {
   );
 }
 
+type OwnedTables = ReturnType<typeof ownedTables>;
+
 const definitions = new Map(
   sources
     .filter((path) => path.startsWith(SCHEMA_FOLDER))
@@ -132,8 +137,8 @@ const definitions = new Map(
     ),
 );
 
-function tablesText(module: string): ReadonlyArray<string> {
-  return ownedTables(module).map(([table, owners]) => {
+function tablesText(module: string, tables: OwnedTables): ReadonlyArray<string> {
+  return tables.map(([table, owners]) => {
     const others = owners.filter((owner) => !isOwnedBy(module, owner));
     const readers = layout.tableReaders[table] ?? [];
 
@@ -163,10 +168,10 @@ function migratedTriggers(): ReadonlyArray<Readonly<{ name: string; table: strin
   );
 }
 
-function triggersText(module: string): ReadonlyArray<string> {
+function triggersText(tables: OwnedTables): ReadonlyArray<string> {
   const triggers = Map.groupBy(migratedTriggers(), ({ table }) => table);
 
-  return ownedTables(module).flatMap(([table]) => {
+  return tables.flatMap(([table]) => {
     const name = definitions.get(table)?.name ?? "";
     const own = (triggers.get(name) ?? []).map((trigger) => trigger.name);
     const sourceTables = layout.triggerWrites[name];
@@ -185,8 +190,8 @@ function ownSources(module: string): ReadonlyArray<string> {
   return sources.filter((path) => path.startsWith("src/") && moduleOf(path) === module);
 }
 
-function jobsText(module: string): ReadonlyArray<string> {
-  return ownSources(module).flatMap((path) =>
+function jobsText(paths: ReadonlyArray<string>): ReadonlyArray<string> {
+  return paths.flatMap((path) =>
     Array.from(
       (texts.get(path) ?? "").matchAll(JOB_KIND),
       ({ groups }) => `  ${groups?.["kind"] ?? ""}: ${path}`,
@@ -194,8 +199,8 @@ function jobsText(module: string): ReadonlyArray<string> {
   );
 }
 
-function fileNamesText(module: string): ReadonlyArray<string> {
-  return ownSources(module).flatMap((path) => {
+function fileNamesText(paths: ReadonlyArray<string>): ReadonlyArray<string> {
+  return paths.flatMap((path) => {
     const names = importsOf(path).flatMap(({ target, name }) =>
       target === FILE_KEYS && !name.startsWith("type ") ? [name] : [],
     );
@@ -239,17 +244,20 @@ function section(title: string, lines: ReadonlyArray<string>): string {
 
 const module = process.argv[2] ?? "";
 
-if (!sources.some((path) => path.startsWith("src/") && moduleOf(path) === module)) {
+const modulePaths = ownSources(module);
+
+if (modulePaths.length === 0) {
   process.stderr.write(
     `Name one module: ${layout.order.filter((name) => name !== "schema").join(", ")}, http or targets\n`,
   );
   process.exit(1);
 }
 
-const offered = usesOf(module, (path) => !path.startsWith("test/"));
+const { offered, tested } = usesOf(module);
+const moduleTables = ownedTables(module);
 
 const testedInside = new Map(
-  [...usesOf(module, (path) => path.startsWith("test/"))].flatMap(([file, names]) => {
+  [...tested].flatMap(([file, names]) => {
     const inner = new Map([...names].filter(([name]) => offered.get(file)?.has(name) !== true));
 
     return inner.size === 0 ? [] : [[file, inner] as const];
@@ -261,12 +269,12 @@ process.stdout.write(
     section("Names that other code imports", usesText(offered)),
     section("Names that only tests import", usesText(testedInside)),
     section("Routes", routesText(module)),
-    section("Kinds of job it runs", jobsText(module)),
+    section("Kinds of job it runs", jobsText(modulePaths)),
     section("Tables it writes, with the file that defines the stored columns", [
-      ...tablesText(module),
+      ...tablesText(module, moduleTables),
       ...unnamedWritesText(module),
     ]),
-    section("Database triggers on its tables", triggersText(module)),
-    section(`Names of stored files it uses, from ${FILE_KEYS}`, fileNamesText(module)),
+    section("Database triggers on its tables", triggersText(moduleTables)),
+    section(`Names of stored files it uses, from ${FILE_KEYS}`, fileNamesText(modulePaths)),
   ].join("\n"),
 );
