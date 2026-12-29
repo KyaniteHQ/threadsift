@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import { z } from "zod";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
+import { fetchJobsOf } from "./short-link-fixtures.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
 import { reply, thread, withQuote } from "./x-thread-fixtures.ts";
@@ -163,9 +164,6 @@ describe("a quoted post that a newer version of the post left out", () => {
     assert.deepEqual(counts(itemId), [1, 0]);
   });
 
-  const fetches = (itemId: number) =>
-    instance.database.rowCount("jobs", "kind = 'fetch' and item_id = ?", itemId);
-
   it.each([
     { digest: "the Digest that read it", again: false, refreshed: 1 },
     { digest: "a newer Digest", again: true, refreshed: 0 },
@@ -176,21 +174,21 @@ describe("a quoted post that a newer version of the post left out", () => {
 
       if (again) await digestedAgain();
 
-      const opened = fetches(itemId);
+      const opened = fetchJobsOf(instance, itemId).length;
 
       assert.deepEqual(await reported(quoted, "rehydrate"), {
         kind: "applied",
         removed: 0,
         refreshed,
       });
-      assert.equal(fetches(itemId), opened + refreshed);
+      assert.equal(fetchJobsOf(instance, itemId).length, opened + refreshed);
       assert.equal(marks(itemId).length, 1);
     },
   );
 
   it("opens no read for an edit when a newer Digest lands before the read is opened", async () => {
     const { itemId, quoted } = await leftOut([]);
-    const opened = fetches(itemId);
+    const opened = fetchJobsOf(instance, itemId).length;
     const { db } = instance.core;
     const batch = db.batch.bind(db);
     let digested = false;
@@ -211,6 +209,6 @@ describe("a quoted post that a newer version of the post left out", () => {
 
     assert.ok(digested);
     assert.deepEqual(result, { kind: "applied", removed: 0, refreshed: 0 });
-    assert.equal(fetches(itemId), opened);
+    assert.equal(fetchJobsOf(instance, itemId).length, opened);
   });
 });

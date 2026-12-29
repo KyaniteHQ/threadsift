@@ -7,6 +7,7 @@ import { projectText } from "../src/core/contract/text-projection.ts";
 import { restoredHighlightsAnchored } from "../src/features/item/core/highlight-restored.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+import { fetchJobsOf } from "./short-link-fixtures.ts";
 import { appliedUnderLease, reportedGone } from "./x-lease-apply.ts";
 import { passageRaces } from "./x-passage-race.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
@@ -56,9 +57,6 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
 
   const gone = (id: string) => reportedGone(instance, id);
 
-  const fetches = (itemId: number) =>
-    instance.database.rowCount("jobs", "kind = 'fetch' and item_id = ?", itemId);
-
   const placed = (itemId: number, text: string) =>
     instance.database
       .rows(
@@ -91,7 +89,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
       quoted,
       words,
     );
-    const opened = fetches(first.id);
+    const opened = fetchJobsOf(instance, first.id).length;
 
     assert.equal(first.postText, `${own}\n\n${headerOf(quoted)}\n>\n> ${words}\n\n${followUp}`);
     await marked(first, "own words");
@@ -125,7 +123,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     );
     assert.deepEqual([cut.digest, cut.xNote], [null, null]);
     assert.equal(instance.database.rowCount("thread_comments", "item_id = ?", first.id), 1);
-    assert.equal(fetches(first.id), opened);
+    assert.equal(fetchJobsOf(instance, first.id).length, opened);
     assert.equal(
       instance.database.rowCount(
         "items",
@@ -350,7 +348,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     );
   });
 
-  passageRaces(() => instance, stored, marked, fetches);
+  passageRaces(() => instance, stored, marked);
 
   it("leaves an Item of another Source alone that holds a row with the id of the gone post", async () => {
     const itemId = 9001;
@@ -381,7 +379,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     const id = "1000000000000000161";
     const quoted = "1000000000000000095";
     const first = await stored(thread([], { id, text: "A short post." }), quoted);
-    const opened = fetches(first.id);
+    const opened = fetchJobsOf(instance, first.id).length;
 
     instance.database.exec(
       "update x_posts set start = 1000000 where item_id = ? and role = 'quoted'",
@@ -391,6 +389,6 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
 
     assert.equal(instance.database.rowCount("items", "id = ? and post_text is null", first.id), 1);
     assert.equal(instance.database.rowCount("x_posts", "item_id = ?", first.id), 0);
-    assert.equal(fetches(first.id), opened + 1);
+    assert.equal(fetchJobsOf(instance, first.id).length, opened + 1);
   });
 });

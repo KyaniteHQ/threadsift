@@ -5,6 +5,7 @@ import { SQLiteSelectBase } from "drizzle-orm/sqlite-core";
 import { it, vi } from "vitest";
 
 import type { Instance } from "./instance.ts";
+import { fetchJobsOf } from "./short-link-fixtures.ts";
 import { reportedGone } from "./x-lease-apply.ts";
 import { thread } from "./x-thread-fixtures.ts";
 
@@ -20,14 +21,13 @@ export function passageRaces(
   current: () => Instance,
   stored: (value: ReturnType<typeof thread>, quoted: string | null) => Promise<Detail>,
   marked: (detail: Detail, passage: string) => Promise<void>,
-  fetches: (id: number) => number,
 ): void {
   it("keeps a replacement Highlight when Paste lands during the removal of a quoted post", async () => {
     const instance = current();
     const id = "1000000000000000190";
     const quoted = "1000000000000000080";
     const first = await stored(thread([], { id, text: "First edition." }), quoted);
-    const opened = fetches(first.id);
+    const opened = fetchJobsOf(instance, first.id).length;
     const { db } = instance.core;
     const batch = db.batch.bind(db);
     let replaced = false;
@@ -61,6 +61,6 @@ export function passageRaces(
     );
     assert.equal((await instance.detail(first.id)).postText, "A new passage.");
     assert.deepEqual(result, { kind: "applied", removed: 0, refreshed: 0 });
-    assert.equal(fetches(first.id), opened);
+    assert.equal(fetchJobsOf(instance, first.id).length, opened);
   });
 }
