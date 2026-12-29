@@ -94,10 +94,11 @@ export async function readOverview(db: Database, topicId: number): Promise<Overv
 
   if (topic === undefined) return null;
 
-  const removed = await withCitedRemoved(db, topicId, {
-    read: gone.map(({ id }) => id),
-    overview: page?.overview ?? null,
-  });
+  const read = gone.map(({ id }) => id);
+  const removed =
+    read.length < REMOVED_LIMIT
+      ? read
+      : await withCitedRemoved(db, topicId, { read, overview: page?.overview ?? null });
 
   return {
     name: topic.name,
