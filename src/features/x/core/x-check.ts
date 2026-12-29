@@ -10,7 +10,7 @@ import { steppedBatch } from "./x-check-step.ts";
 export { startedManual as checkNow } from "./x-check-manual.ts";
 export { resetCheckProgress } from "./x-check-state.ts";
 
-export async function checkedUnderLease(
+async function checkedUnderLease(
   ports: Readonly<CheckPorts>,
   now: number,
   lease: Readonly<CheckLease>,
