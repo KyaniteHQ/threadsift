@@ -1,9 +1,11 @@
-import type { Context, ESTree, Variable } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
 
+import { variableOf } from "./bindings.ts";
 import { calledName as calleeName, functionAround, isFunction } from "./tree.ts";
 import type { FunctionNode } from "./tree.ts";
+import { bare as plain, constantOf, isReference } from "./values.ts";
 
-export { calleeName, functionAround, isFunction };
+export { calleeName, functionAround, isFunction, plain, variableOf };
 export type { FunctionNode };
 
 export type Node = ESTree.Node;
@@ -81,23 +83,6 @@ export function names(context: Context, root: Node, name: string): boolean {
   return nodesIn(context, root).some((node) => node.type === "Identifier" && node.name === name);
 }
 
-export function variableOf(context: Context, identifier: Node): Variable | null {
-  if (identifier.type !== "Identifier") return null;
-
-  for (
-    let scope: ReturnType<typeof context.sourceCode.getScope> | null =
-      context.sourceCode.getScope(identifier);
-    scope !== null;
-    scope = scope.upper
-  ) {
-    const variable = scope.set.get(identifier.name);
-
-    if (variable !== undefined) return variable;
-  }
-
-  return null;
-}
-
 export function functionOf(context: Context, node: Node | null | undefined): FunctionNode | null {
   if (node === undefined || node === null) return null;
 
@@ -160,35 +145,11 @@ export function stateHeldAround(context: Context, start: Node): ReadonlyArray<St
   return held;
 }
 
-const WRAPPERS = new Set<string>([
-  "ChainExpression",
-  "ParenthesizedExpression",
-  "TSAsExpression",
-  "TSNonNullExpression",
-  "TSSatisfiesExpression",
-]);
-
-export function plain(node: Node): Node {
-  return WRAPPERS.has(node.type) && "expression" in node && isNode(node.expression)
-    ? plain(node.expression)
-    : node;
-}
-
-function constantOf(context: Context, node: Node): ESTree.VariableDeclarator | null {
-  const definition = variableOf(context, node)?.defs[0];
-
-  return definition?.node.type === "VariableDeclarator" &&
-    definition.parent?.type === "VariableDeclaration" &&
-    definition.parent.kind === "const"
-    ? definition.node
-    : null;
-}
-
 export function valueOf(context: Context, node: Node): Node {
   let at = plain(node);
 
   for (let depth = 0; depth < DEPTH_MAX; depth++) {
-    const constant = constantOf(context, at);
+    const constant = isReference(at) ? constantOf(context, at) : null;
 
     if (constant?.id.type !== "Identifier" || constant.init === null) return at;
 
@@ -250,7 +211,7 @@ export function pathOf(context: Context, node: Node, depth = 0): string | null {
     return object === null || key === null ? null : `${object}.${key}`;
   }
 
-  if (at.type !== "Identifier") return null;
+  if (!isReference(at)) return null;
 
   const constant = depth < DEPTH_MAX ? constantOf(context, at) : null;
 

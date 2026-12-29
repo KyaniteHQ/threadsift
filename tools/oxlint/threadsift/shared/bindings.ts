@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { Context, Definition, ESTree, Scope } from "@oxlint/plugins";
+import type { Context, Definition, ESTree, Scope, Variable } from "@oxlint/plugins";
 
 import { calledMethod, CLASSES, enclosing, keyOf, propertyOf, someWithin } from "./tree.ts";
 
@@ -18,18 +18,24 @@ export function repositoryPath(file: string): string {
   return relative(REPOSITORY_ROOT, file).split(sep).join(posix.sep);
 }
 
-export function definitionOf(context: Context, identifier: Name): Definition | null {
+export function variableOf(context: Context, identifier: ESTree.Node): Variable | null {
+  if (identifier.type !== "Identifier") return null;
+
   let scope: Scope | null = context.sourceCode.getScope(identifier);
 
   while (scope !== null) {
     const variable = scope.set.get(identifier.name);
 
-    if (variable !== undefined) return variable.defs[0] ?? null;
+    if (variable !== undefined) return variable;
 
     scope = scope.upper;
   }
 
   return null;
+}
+
+export function definitionOf(context: Context, identifier: Name): Definition | null {
+  return variableOf(context, identifier)?.defs[0] ?? null;
 }
 
 const WRAPPERS: ReadonlySet<string> = new Set([

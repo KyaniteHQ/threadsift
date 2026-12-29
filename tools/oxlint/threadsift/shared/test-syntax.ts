@@ -1,8 +1,9 @@
-import type { Context, ESTree, Scope, Variable } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
 
+import { variableOf } from "./bindings.ts";
 import { functionAround, isFunction } from "./tree.ts";
 
-export { functionAround, isFunction };
+export { functionAround, isFunction, variableOf };
 export { calledMethod as methodOf, calledName } from "./tree.ts";
 
 type Node = ESTree.Node;
@@ -12,22 +13,6 @@ const MAX_RESOLVED = 4;
 const WRAPPERS = new Set(["AwaitExpression", "ChainExpression", "TSNonNullExpression"]);
 
 export const IN_PAGE = new Set(["evaluate", "evaluateAll", "$eval", "$$eval"]);
-
-export function variableOf(context: Context, identifier: Node): Variable | null {
-  if (identifier.type !== "Identifier") return null;
-
-  let scope: Scope | null = context.sourceCode.getScope(identifier);
-
-  while (scope !== null) {
-    const variable = scope.set.get(identifier.name);
-
-    if (variable !== undefined) return variable;
-
-    scope = scope.upper;
-  }
-
-  return null;
-}
 
 export function initOf(context: Context, identifier: Node): Node | null {
   const node = variableOf(context, identifier)?.defs[0]?.node;
