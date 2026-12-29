@@ -47,20 +47,20 @@
     "typecheck": "tsrs --noEmit -p tsconfig.json && tsrs --noEmit -p extension/tsconfig.json"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "4.0.127",
-    "@ai-sdk/openai": "4.0.143",
-    "@ai-sdk/openai-compatible": "3.0.111",
+    "@ai-sdk/anthropic": "4.0.128",
+    "@ai-sdk/openai": "4.0.144",
+    "@ai-sdk/openai-compatible": "3.0.112",
     "@ai-sdk/provider": "4.0.43",
-    "@ai-sdk/provider-utils": "5.0.98",
-    "@ai-sdk/xai": "5.0.69",
+    "@ai-sdk/provider-utils": "5.0.99",
+    "@ai-sdk/xai": "5.0.70",
     "@base-ui/react": "1.10.0",
-    "@hono/node-server": "2.1.13",
-    "@hono/zod-openapi": "1.6.5",
+    "@hono/node-server": "2.2.0",
+    "@hono/zod-openapi": "1.7.0",
     "@mixmark-io/domino": "2.3.0",
     "@modelcontextprotocol/server": "2.6.0",
     "defuddle": "catalog:",
     "drizzle-orm": "0.45.4",
-    "hono": "5.0.5",
+    "hono": "5.0.6",
     "linkedom": "0.18.15",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -72,8 +72,8 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@cloudflare/oxlint-config": "0.3.0",
-    "@cloudflare/vite-plugin": "2.2.2",
+    "@cloudflare/oxlint-config": "0.4.0",
+    "@cloudflare/vite-plugin": "2.2.3",
     "@cloudflare/vitest-plugin": "1.13.2",
     "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
     "@fontsource-variable/besley": "5.3.1",
@@ -90,9 +90,9 @@
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.1",
+    "@vitejs/plugin-react": "6.4.0",
     "agentation": "3.1.2",
-    "cf": "1.3.0",
+    "cf": "1.4.0",
     "drizzle-kit": "0.31.11",
     "lightningcss": "1.33.0",
     "miniflare": "5.20261217.1",
@@ -101,12 +101,12 @@
     "tailwindcss": "4.3.5",
     "tsrs": "7.1.0",
     "typescript": "7.1.2",
-    "vite": "8.4.5",
+    "vite": "8.4.6",
     "vitest": "5.1.2",
     "yaml": "2.9.1"
   },
   "engines": {
     "node": ">=26"
   },
-  "packageManager": "pnpm@12.30.1+sha512.d097715d3b7b03933428fe0674dbcebd8feba73d08a05d9e0280138846b4aefecf56d8bf809fca0cd7e7362f28e16cb5fdd5fcd9effd5b44269da9895d4ac7a9"
+  "packageManager": "pnpm@12.31.0+sha512.90cdfee8c65ef9820815252693b0ca14d16bb15283fb5729d82b37dc33c46f69a0dc2539c0cca8a7f737a5a1e20a351d630611ce0809504f824daa7e36f4b9d0"
 }

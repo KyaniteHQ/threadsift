@@ -34,6 +34,7 @@ const TYPE_SAFETY_THE_PRESET_TURNS_OFF_IN_TESTS_AND_JAVASCRIPT = [
 
 export const PRESET_RULES: DummyRuleMap = {
   "@nkzw/no-instanceof": "off",
+  "eslint/no-console": "error",
   "eslint/no-unused-vars": "error",
   "eslint/no-warning-comments": "error",
   "typescript/await-thenable": "error",
