@@ -3,9 +3,12 @@ import type { Context, ESTree } from "@oxlint/plugins";
 import {
   ancestorsOf,
   calledName,
+  DECLARES,
   methodOf,
   isFunction,
   receiverOf,
+  rootName,
+  rootOf,
   unwrapped,
   valuesOf,
   variableOf,
@@ -23,8 +26,6 @@ const SETS_CLOCK =
 const RESTORES_CLOCK = /useRealTimers|\bclock\.uninstall\b/gu;
 
 const HOOKS = new Set(["beforeAll", "beforeEach", "before"]);
-
-const DECLARES = /^(?:it|test|describe|suite)$/u;
 
 const ASSERTS = /^(?:assert|expect)$/u;
 
@@ -111,12 +112,6 @@ function differenceOf(context: Context, node: Node): ESTree.BinaryExpression | n
   return null;
 }
 
-function rootOf(node: Node): Node {
-  const bare = unwrapped(node);
-
-  return bare.type === "MemberExpression" ? rootOf(bare.object) : bare;
-}
-
 function isReadAfter(context: Context, clock: Node, stored: Node): boolean {
   const declared = variableOf(context, unwrapped(clock))?.defs[0]?.node;
   const known = variableOf(context, rootOf(stored))?.defs[0]?.node;
@@ -187,14 +182,6 @@ function isAssertion(node: Node): boolean {
 
 function isAsserted(node: Node): boolean {
   return isAssertion(node) || ancestorsOf(node).some((each) => isAssertion(each));
-}
-
-function rootName(node: Node): string | null {
-  if (node.type === "Identifier") return node.name;
-
-  if (node.type === "MemberExpression") return rootName(node.object);
-
-  return node.type === "CallExpression" ? rootName(node.callee) : null;
 }
 
 function isGroupBody(node: Node): boolean {

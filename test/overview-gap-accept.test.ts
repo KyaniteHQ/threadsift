@@ -30,9 +30,6 @@ describe("Accept of an overview-gap row", () => {
     made = await pasteTopics(instance, {
       Started: ["a1", "a2"],
       Providerless: ["p1"],
-      Busy: ["b1", "b2"],
-      Done: ["d1", "d2"],
-      Decided: ["x1"],
     });
   });
 

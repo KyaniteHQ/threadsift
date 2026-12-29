@@ -81,7 +81,7 @@ function plannedReads(db: Database, itemIds: ReadonlyArray<number>) {
 
 type PlannedRows = Awaited<ReturnType<typeof plannedReads>>;
 
-export interface PlannedItem {
+interface PlannedItem {
   readonly links: Readonly<
     Pick<PlannedRows[0][number], "topicId" | "digestTopic"> & { related: PlannedRows[5] }
   >;
@@ -125,13 +125,8 @@ async function readItemPlans(
                     keyPoints: row.keyPoints,
                     tags: (tagsOf.get(row.id) ?? []).map(({ name }) => name),
                   },
-            highlights: {
-              items: (highlightsOf.get(row.id) ?? []).map(({ exact, status }) => ({
-                selector: { exact },
-                status,
-              })),
-            },
-            note: { body: row.noteBody },
+            highlights: highlightsOf.get(row.id) ?? [],
+            note: row.noteBody,
           },
           keptNodes: () =>
             row.hasThread ? keptNodesOfItem(commentsOf.get(row.id) ?? [], row.threadPublished) : [],
@@ -153,7 +148,7 @@ const PLANNED_BYTES = 1024 * 1024;
 
 const COMMENT_BYTES = 256;
 
-export interface SizedItem {
+interface SizedItem {
   readonly id: number;
   readonly bytes: number;
 }

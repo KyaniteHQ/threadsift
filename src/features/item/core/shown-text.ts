@@ -9,7 +9,7 @@ import { POST_TEXT_FILE, readPostTextWithin } from "./post-text.ts";
 import { readGeneration } from "./thread-generation.ts";
 import { commentReadable } from "./thread-store.ts";
 
-export type ShownPostText =
+type ShownPostText =
   | { readonly kind: "no-item" }
   | { readonly kind: "text"; readonly text: string | null }
   | { readonly kind: "withheld" };

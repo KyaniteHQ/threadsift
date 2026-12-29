@@ -66,9 +66,6 @@ export function useSessionDatabase(
   );
 }
 
-export function OwnerOnly({
-  children,
-  fallback = null,
-}: Readonly<{ children: ReactNode; fallback?: ReactNode }>) {
-  return useVisitor() ? fallback : children;
+export function OwnerOnly({ children }: Readonly<{ children: ReactNode }>) {
+  return useVisitor() ? null : children;
 }

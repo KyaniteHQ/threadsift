@@ -1,6 +1,7 @@
 import { browser } from "wxt/browser";
 import { z } from "zod";
 
+import { within } from "../../src/core/contract/deadline.ts";
 import { THREAD_CONTENT_BYTES } from "../../src/core/contract/limits.ts";
 import { redditRefOf } from "../../src/core/contract/links.ts";
 import { unfilledStubsOf } from "../../src/core/contract/reddit-tree.ts";
@@ -180,7 +181,7 @@ export async function fetchThread(
   if (ref === null) return null;
 
   const tabLost = new AbortController();
-  const stop = signal === undefined ? tabLost.signal : AbortSignal.any([signal, tabLost.signal]);
+  const stop = within(signal, tabLost.signal);
 
   const read = async (address: string, deadlineMs: number): Promise<TabAnswer> => {
     const answer = await answerFor(tab.id, address, deadlineMs, stop);

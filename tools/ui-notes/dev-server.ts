@@ -8,7 +8,6 @@ import type { Plugin, ProxyOptions, ViteDevServer } from "vite";
 
 import { errnoCodeOf } from "../../src/core/kernel/failure-log.ts";
 import type { Instance } from "../sample-instance/instance.ts";
-import type { Stoppable } from "./stop-deadline.ts";
 
 export const APP_PORT = 5174;
 
@@ -123,7 +122,7 @@ export async function startDevServer(
   root: string,
   instance: Pick<Instance, "base" | "cookie">,
   allowedHost: string,
-): Promise<Stoppable> {
+): Promise<ViteDevServer> {
   const server = await withoutExitHook(() =>
     createServer({
       configFile: join(root, "vite.web.config.ts"),
@@ -134,15 +133,14 @@ export async function startDevServer(
         port: APP_PORT,
         strictPort: true,
         allowedHosts: [allowedHost],
-        proxy: {
-          "/api": instanceProxy(instance.base, instance.cookie),
-          "/share": instanceProxy(instance.base, instance.cookie),
-        },
+        proxy: Object.fromEntries(
+          PROXIED_PATHS.map((path) => [path, instanceProxy(instance.base, instance.cookie)]),
+        ),
       },
     }),
   );
 
   await server.listen();
 
-  return { stop: () => server.close() };
+  return server;
 }

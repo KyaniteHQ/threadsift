@@ -9,7 +9,7 @@ interface Scanned {
   readonly specifiers: ReadonlyArray<string>;
 }
 
-export interface ServerReach {
+interface ServerReach {
   readonly files: ReadonlyArray<string>;
   readonly module: string;
 }

@@ -2,11 +2,10 @@ import { join } from "node:path";
 
 import { chromium, errors } from "@playwright/test";
 import type { BrowserContext, Worker } from "@playwright/test";
-import { z } from "zod";
 
 import { TEXT } from "../extension/lib/text.ts";
 import { bestEffort, logFailure } from "../src/core/kernel/failure-log.ts";
-import { messageOf } from "./extension-files.ts";
+import { ManifestSchema, messageOf } from "./extension-files.ts";
 import type { Resources } from "./sample-instance/resources.ts";
 
 export const STEP_MS = 30_000;
@@ -19,11 +18,9 @@ const PAGES = [
   { file: "popup.html", role: "heading", name: "Threadsift" },
 ] as const;
 
-const ManifestSchema = z.object({ version: z.string().min(1) });
-
 class ChromeCheckFailed extends Error {}
 
-export interface ExtensionBrowser {
+interface ExtensionBrowser {
   readonly context: BrowserContext;
   readonly close: () => Promise<void>;
 }

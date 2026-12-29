@@ -10,12 +10,11 @@ import { calls } from "./fetchers/batch.mts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
 import { DIGEST } from "./mcp-fixtures.ts";
+import { xLink } from "./restoring-fixtures.ts";
 
 const MANY = 60;
 
 const pageOf = (at: number): string => `https://first.test/many/${String(at)}`;
-
-const xLink = (id: number): string => `https://x.com/someone/status/${String(id)}`;
 
 describe("a routine saves many links in one call and keeps a cursor on the Instance", () => {
   let instance: Instance;

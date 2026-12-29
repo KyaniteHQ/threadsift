@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
-import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { proposeDisagreement, seedDigested, seedTopics } from "./disagreement-fixtures.ts";
 import { acceptStatus, pinRows, topicDisagreements } from "./disagreement-pin-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+import { createAgentToken } from "./mcp-client.ts";
 
 describe("the Topic page lists the disagreement Pins that still hold", () => {
   let instance: Instance;
@@ -21,10 +21,7 @@ describe("the Topic page lists the disagreement Pins that still hold", () => {
       { id: 2, topic: 1, title: "Second title" },
       { id: 3, topic: 2 },
     ]);
-    ({ value: token } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
-      name: "disagreement-pin-page",
-      scopes: ["read", "add"],
-    }));
+    ({ value: token } = await createAgentToken(instance, "disagreement-pin-page"));
     await acceptStatus(instance, proposeDisagreement(instance, [1, 2]));
   });
 

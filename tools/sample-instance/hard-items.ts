@@ -1,12 +1,8 @@
-import { codePointCount } from "../../src/core/contract/code-points.ts";
-import { selectorAt } from "../../src/core/contract/highlight-anchor.ts";
-import { ItemDetailResponseSchema } from "../../src/core/contract/item-route-wire.ts";
-import { projectText } from "../../src/core/contract/text-projection.ts";
 import type { Instance } from "./instance.ts";
 import { ARTICLE_ITEMS } from "./library-articles.ts";
 import type { Comment, Ids, SeedItem } from "./seed-types.ts";
 import { reddit } from "./seed-wire.ts";
-import { pasteAll } from "./seed.ts";
+import { highlightPost, itemDetail, pasteAll } from "./seed.ts";
 import { sequence } from "./sequence.ts";
 
 const DEEPEST_REPLY = 9;
@@ -95,21 +91,10 @@ export async function seedHardItems(instance: Readonly<Instance>): Promise<Ids> 
 
     await instance.send("PUT", `${path}/note`, { body: `A kept note. ${LONG_WORD}`, revision: 0 });
 
-    const { item } = ItemDetailResponseSchema.parse(await instance.send("GET", path));
+    const item = await itemDetail(instance, id);
 
     await instance.send("PUT", `${path}/read`, { read: true, itemRevision: item.revision });
-
-    const text = projectText(item.postText ?? "");
-
-    await sequence(MARKED, async (exact) => {
-      const start = codePointCount(text, text.indexOf(exact));
-
-      await instance.send("POST", `${path}/highlights`, {
-        target: { kind: "post" },
-        revision: item.highlights.revisions.post,
-        selector: { ...selectorAt(text, start, exact.length) },
-      });
-    });
+    await highlightPost(instance, item, MARKED);
   });
 
   return ids;

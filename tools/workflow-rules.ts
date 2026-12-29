@@ -1,5 +1,5 @@
 import { environmentProblems } from "./workflow-environment.ts";
-import { atStep, jobsOf } from "./workflow-files.ts";
+import { actionOf, atJob, atStep, canWrite, jobsOf } from "./workflow-files.ts";
 import type { Automation, Job, PlacedJob, Step, Workflow } from "./workflow-files.ts";
 import { publicationProblems } from "./workflow-publications.ts";
 import { tokenProblems } from "./workflow-tokens.ts";
@@ -20,17 +20,12 @@ const CACHE_INPUT = /^(?:cache|enable-cache|package-manager-cache)$/u;
 const CACHES_BY_DEFAULT =
   /^(?:actions\/setup-go|astral-sh\/setup-uv|gradle\/actions\/setup-gradle)@/u;
 const LIVE = /\btasks run live:|--project[= ]live\b|\brun [\w:]*\blive\b|\bTHREADSIFT_LIVE\b/u;
-const atJob = ({ workflow, name }: PlacedJob): string =>
-  `${workflow.path}:${String(workflow.lineOf(["jobs", name]))}: job ${name}`;
 
 const textOf = ({ env, steps, with: given, secrets }: Job): string =>
   JSON.stringify({ env, steps, given, secrets });
 
 const holdsSecret = ({ workflow, job }: Pick<PlacedJob, "job" | "workflow">): boolean =>
   job.secrets === "inherit" || SECRET.test(textOf(job) + JSON.stringify(workflow.env));
-
-const writes = (permissions: unknown): boolean =>
-  JSON.stringify(permissions ?? null).includes("write");
 
 const groupOf = (concurrency: unknown): string =>
   typeof concurrency === "object" && concurrency !== null && "group" in concurrency
@@ -151,8 +146,7 @@ function cachesOf(
     return isDefault ? [step.uses] : asked.filter((given) => !/^(?:|false)$/iu.test(given));
   }
 
-  const folder = step.uses.replace(/^\.\//u, "");
-  const action = automation.actions.find(({ path }) => path.startsWith(`${folder}/`));
+  const action = actionOf(automation, step.uses);
 
   if (action === undefined) return [];
 
@@ -174,7 +168,7 @@ const cachesBesideSecrets: Rule = (automation) =>
   jobsOf(automation)
     .filter(
       ({ workflow, job }) =>
-        holdsSecret({ workflow, job }) || writes(job.permissions ?? workflow.permissions),
+        holdsSecret({ workflow, job }) || canWrite(job.permissions ?? workflow.permissions),
     )
     .flatMap((placed) =>
       placed.job.steps.flatMap((step, index) =>

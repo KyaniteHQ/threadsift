@@ -30,7 +30,7 @@ export function menuNameWith(open: OpenProposals): string {
   return filled(MENU_NAME, { notice: noticeText(open) });
 }
 
-export interface ProposalsReport {
+interface ProposalsReport {
   readonly open: OpenProposals | null;
   readonly report: (open: OpenProposals) => void;
 }

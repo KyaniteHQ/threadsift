@@ -3,12 +3,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { REPOSITORY_ROOT } from "../oxlint/threadsift/shared/bindings.ts";
 import { SCALE } from "../sample-instance/rig.ts";
 import type { Rig } from "../sample-instance/rig.ts";
 import { MAGICK_MS } from "./shrink.ts";
 import type { Theme } from "./views.ts";
-
-const ROOT = join(import.meta.dirname, "..", "..");
 
 const PNG_WIDTH_AT = 16;
 
@@ -20,7 +19,7 @@ function cssWidth(raw: string): number {
   return readFileSync(raw).readUInt32BE(PNG_WIDTH_AT) / SCALE;
 }
 
-export interface Framed {
+interface Framed {
   readonly raws: ReadonlyArray<string>;
   readonly theme: Theme;
   readonly columns?: number;
@@ -28,7 +27,7 @@ export interface Framed {
 }
 
 function pageOf({ raws, theme, columns = 1, width }: Framed): string {
-  const system = pathToFileURL(join(ROOT, "design", "system", "system.css")).href;
+  const system = pathToFileURL(join(REPOSITORY_ROOT, "design", "system", "system.css")).href;
   const style = pathToFileURL(join(import.meta.dirname, "frame.css")).href;
   const windows = raws
     .map(

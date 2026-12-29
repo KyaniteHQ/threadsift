@@ -3,9 +3,6 @@ import { z } from "zod";
 
 import type { Database } from "../src/core/kernel/database.ts";
 import type { Instance } from "./instance.ts";
-import { digestOf } from "./x-intake-bodies.ts";
-
-export const WITHDRAWN_DIGEST = digestOf();
 
 const BYTES = new TextEncoder();
 
@@ -19,26 +16,15 @@ export const libraryHeld = (db: Database) =>
 
 export const RELEASE_LIBRARY = "delete from restores where id = 1";
 
-function filesOf(instance: Instance, itemId: number) {
-  const folder = `items/${String(itemId)}/`;
-
-  return {
-    text: `${folder}post-1-1.md`,
-    nameText: (key: string) => {
-      instance.database.exec(
-        "update items set post_text = null, post_text_key = ? where id = ?",
-        key,
-        itemId,
-      );
-    },
-  };
-}
-
 export async function filedXItem(instance: Instance, itemId: number): Promise<number> {
-  const keys = filesOf(instance, itemId);
+  const key = `items/${String(itemId)}/post-1-1.md`;
 
-  await instance.core.files.put(keys.text, BYTES.encode(keys.text));
-  keys.nameText(keys.text);
+  await instance.core.files.put(key, BYTES.encode(key));
+  instance.database.exec(
+    "update items set post_text = null, post_text_key = ? where id = ?",
+    key,
+    itemId,
+  );
   instance.database.exec("update items set title = 'Saved', author = 'saver' where id = ?", itemId);
 
   return itemId;

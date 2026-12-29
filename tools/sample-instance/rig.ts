@@ -29,7 +29,7 @@ export interface Rig {
   ) => Promise<Result>;
 }
 
-export interface LaunchedRig {
+interface LaunchedRig {
   readonly rig: Rig;
   readonly close: () => Promise<void>;
 }

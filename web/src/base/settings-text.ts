@@ -6,7 +6,6 @@ export const SECRET_KEY_MISSING =
 export const SETTINGS_PAGE = {
   title: "Settings",
   show: "Show",
-  about: "About {name}",
   keyReady: "Your new owner key is ready",
   keyUnconfirmed: "Couldn’t confirm the new owner key",
   tokenReady: "Your new agent token is ready",

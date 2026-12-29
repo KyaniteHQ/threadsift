@@ -12,11 +12,14 @@ import { postTextKey } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
 import {
+  afterEachBatch,
+  archiveOff,
   restoreStatus,
   settledRestore,
   startedRestore,
   uploadedRestore,
 } from "./restore-fixtures.ts";
+import { fresh } from "./restore-generation-fixtures.ts";
 
 const NameSchema = z.object({ name: z.string() });
 
@@ -65,28 +68,17 @@ function tracesOf(source: Tables, before: Tables, after: Tables): ReadonlyArray<
 }
 
 async function cancelledAfterItsTables(t: TestContext, zip: Uint8Array) {
-  const target = await Instance.start();
-  t.onTestFinished(() => target.close());
-  await target.setUp();
-  assert.equal(
-    (await target.send("PUT", "/api/settings/reddit", { archiveFill: false })).status,
-    200,
-  );
+  const target = await fresh(t);
+  await archiveOff(target);
 
   const before = tablesOf(target);
   const path = `/api/restore/${String(await uploadedRestore(target, zip))}`;
-  const { db } = target.core;
-  const batch = db.batch.bind(db);
 
-  db.batch = async (statements) => {
-    const answer = await batch(statements);
-
+  afterEachBatch(target.core.db, async () => {
     if (target.database.rowCount("restores", TABLES_WRITTEN) > 0) {
       assert.equal((await target.send("DELETE", path)).status, 202);
     }
-
-    return answer;
-  };
+  });
 
   assert.equal((await target.send("POST", `${path}/start`)).status, 202);
 
@@ -132,9 +124,7 @@ describe("a Restore that the owner cancels", () => {
   });
 
   it("leaves every row and file that the owner saved after the zip was refused", async (t) => {
-    const target = await Instance.start();
-    t.onTestFinished(() => target.close());
-    await target.setUp();
+    const target = await fresh(t);
 
     const path = `/api/restore/${String(await startedRestore(target, NOT_A_ZIP))}`;
 

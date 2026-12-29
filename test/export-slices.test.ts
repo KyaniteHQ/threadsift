@@ -15,6 +15,7 @@ import {
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { notesOf, postTextKey } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
+import { container } from "./reading-fixtures.ts";
 import { assertSameBytes, entriesOf, entryOf, linesOf, rootOf } from "./zip-fixtures.ts";
 import { readStoredZip } from "./zip-read.ts";
 
@@ -108,11 +109,9 @@ describe("a change made while an Export runs is in its zip, and a Restore brings
 });
 
 it("holds one note for every Item of a library with more Items than one slice takes", async (t) => {
-  const instance = await Instance.start();
+  const { instance } = await container(t);
   const items = EXPORT_SLICE_ITEMS + 5;
 
-  t.onTestFinished(() => instance.close());
-  await instance.setUp();
   seedVolume(instance, { items, from: 1 });
 
   const entries = await entriesOf(await exportedZip(instance));

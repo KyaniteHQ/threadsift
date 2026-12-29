@@ -27,7 +27,7 @@ export const ACCESS_NAMES = {
   firefoxSecret: "FIREFOX_JWT_SECRET",
 } as const;
 
-export type ChromeSignIn =
+type ChromeSignIn =
   | { readonly kind: "token"; readonly token: string }
   | { readonly kind: "key"; readonly email: string; readonly key: string };
 
@@ -125,7 +125,7 @@ export function firefoxAuthorization(access: Readonly<StoreAccess>): string {
   return `JWT ${token}`;
 }
 
-export interface StoreAnswer extends ErrorAnswer {
+interface StoreAnswer extends ErrorAnswer {
   readonly ok: boolean;
 }
 

@@ -4,13 +4,13 @@ import { it, vi } from "vitest";
 import type { TestContext } from "vitest";
 import { z } from "zod";
 
+import { DAY_MS } from "../src/core/contract/time-units.ts";
 import { removeRetiredExportFiles } from "../src/core/export-runs/export-removal.ts";
 import { cleanExports } from "../src/features/backup/core/export-cleanup.ts";
 import { Instance } from "./instance.ts";
 import { holdLibrary, whileHeld } from "./restore-fixtures.ts";
 
 const SLICE_CAN_WRITE_MS = 12 * 60_000;
-const DAY_MS = 24 * 60 * 60_000;
 const SOON_MS = 30_000;
 
 const RUNS = [

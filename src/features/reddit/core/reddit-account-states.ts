@@ -92,6 +92,7 @@ export async function recordWindow(
   session: AccountSession,
   { left, reset, retryAfter, limited }: Readonly<WindowRecord>,
   now: number,
+  onlyIf?: SQL,
 ): Promise<void> {
   const windowRemaining = limited ? 0 : left === null ? undefined : Math.floor(left);
 
@@ -103,7 +104,7 @@ export async function recordWindow(
       limitedUntil: limited ? limitedUntilOf({ reset, retryAfter }, now) : undefined,
       windowResetsAt: windowResetOf(usableResetMs(reset), !limited && windowRemaining === 0, now),
     })
-    .where(ofSession(session));
+    .where(and(ofSession(session), onlyIf));
 }
 
 export async function connectAccount(

@@ -3,7 +3,7 @@ import type { Context, ESTree } from "@oxlint/plugins";
 import { definitionOf, importedFrom, isTrusted, resolved } from "./bindings.ts";
 import type { Trusted } from "./bindings.ts";
 import { importedDoesFileWork } from "./imported-work.ts";
-import { calledMethod, childrenOf, FUNCTIONS, propertyOf } from "./tree.ts";
+import { calledMethod, childrenOf, FUNCTIONS, PRINTS, propertyOf } from "./tree.ts";
 
 type Node = ESTree.Node;
 type Call = ESTree.CallExpression;
@@ -45,8 +45,6 @@ const HARMLESS: ReadonlySet<string> = new Set([
   "setInterval",
   "setTimeout",
 ]);
-
-const PRINTS = /^(?:console\.\w+|process\.std(?:err|out)\.write)$/u;
 
 function isFileCall(context: Context, callee: Node): boolean {
   const target = resolved(context, callee);

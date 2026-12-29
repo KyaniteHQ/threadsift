@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import type { HttpAiConnection } from "../src/core/contract/ai-contract.ts";
 import { runHttp } from "../src/features/ai/core/ai-executor.ts";
+import { chatReply } from "./chat-model.ts";
 import { listening } from "./loopback-server.ts";
 
 const AnswerSchema = z.object({ title: z.string(), tags: z.array(z.object({ name: z.string() })) });
@@ -48,13 +49,7 @@ const responses = (text: string) => ({
   usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
 });
 
-const chat = (content: string) => ({
-  id: "reply",
-  created: 0,
-  model: "answering-model",
-  choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
-  usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
-});
+const chat = (content: string) => chatReply(content, "answering-model");
 
 const PROVIDERS = [
   ["anthropic", anthropic],

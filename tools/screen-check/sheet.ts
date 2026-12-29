@@ -8,7 +8,7 @@ import { byDeadline } from "../sample-instance/rig.ts";
 const SHEET_MS = 60_000;
 const SHEET_NOT_CLOSED = { event: "sheet-not-closed", fields: {} } as const;
 
-export interface Tile {
+interface Tile {
   readonly label: string;
   readonly file: string;
 }

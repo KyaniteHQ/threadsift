@@ -13,7 +13,8 @@ import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { bytesOfKey, imagesOf, postTextKey, storeImages } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { loggedAttempts, untilRetried } from "./job-fixtures.ts";
-import { refusal, whileHeld } from "./restore-fixtures.ts";
+import { whileHeld } from "./restore-fixtures.ts";
+import { refusal } from "./restoring-fixtures.ts";
 
 describe("one Export exists at a time and a stopped slice is retried, then given up", () => {
   let instance: Instance;

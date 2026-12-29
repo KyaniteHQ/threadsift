@@ -1,7 +1,7 @@
 import { base64url, fromBase64url } from "../contract/encoding.ts";
 import type { SealedCredentialState } from "../contract/sealed-credential.ts";
 
-export const SECRET_KEY_PATTERN = /^[\da-f]{64}$/iu;
+const SECRET_KEY_PATTERN = /^[\da-f]{64}$/iu;
 const IV_BYTES = 12;
 
 const SEAL_TAG = "v2";

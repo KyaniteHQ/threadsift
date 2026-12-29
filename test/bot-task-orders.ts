@@ -7,11 +7,12 @@ import { vi } from "vitest";
 
 import { taskFiles } from "./bot-script-commands.ts";
 import type { Route } from "./bot-script-commands.ts";
-import { until } from "./bot-script-run.ts";
+import { SCRIPT_WAIT } from "./bot-script-run.ts";
 import type { ScriptWorld } from "./bot-script-world.ts";
 import { acceptedByBot, picksFor } from "./bot-task-fixtures.ts";
 import { taskRow } from "./bot-task-rows.ts";
 import { listening } from "./loopback-server.ts";
+import { until } from "./until.ts";
 
 const OPERATIONS = ["deliver", "resend", "answer", "error", "twice", "overtaken"] as const;
 
@@ -26,7 +27,7 @@ interface Sent {
 const KINDS = {
   related_pick: async (world: ScriptWorld): Promise<Sent> => ({
     ...(await world.result()),
-    answer: JSON.stringify(picksFor(world.candidate)),
+    answer: JSON.stringify(picksFor(await world.candidate())),
   }),
   x_intake: async (world: ScriptWorld): Promise<Sent> => {
     const { id, token, example } = await world.intake();
@@ -86,13 +87,18 @@ async function overlapped(
   try {
     const env = world.env(server.url);
     const early = world.folder.launched(first, env);
-    await until(() => held > 0 || early.ended(), "the first run asked the Instance");
+    await until(
+      () => held > 0 || early.ended(),
+      "the first run asked the Instance",
+      ...SCRIPT_WAIT,
+    );
     const reached = held > 0;
     const late = world.folder.launched(second(), env);
 
     await until(
       () => held > 1 || late.ended() || waitsForLock(late.pid()),
       "the second run ran beside the first",
+      ...SCRIPT_WAIT,
     );
     gate.resolve(null);
 

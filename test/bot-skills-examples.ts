@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 
+import { z } from "zod";
+
 import { DigestSchema } from "../src/core/contract/digest-schema.ts";
 import { IntakeAnswerSchema } from "../src/core/contract/x-intake-contract.ts";
 import { XBotThreadSchema } from "../src/core/contract/x-wire.ts";
@@ -8,11 +10,13 @@ import {
   parseXThreadValue,
   readXBotThreadValue,
 } from "../src/features/x/core/x-thread.ts";
-import { JsonSchema } from "./bot-skills-fields.ts";
-import type { JsonValue } from "./bot-skills-fields.ts";
 import { SKILL_PATH, botFile, fencesOf } from "./bot-skills-reader.ts";
 
 const EXAMPLE_POST_ID = "1000000000000000001";
+
+const JsonSchema = z.json();
+
+type JsonValue = z.infer<typeof JsonSchema>;
 
 function jsonFence(label: string): JsonValue {
   const skill = botFile(SKILL_PATH);

@@ -30,7 +30,7 @@ function wikiAfterDigest(db: Database, itemId: number) {
 interface DigestWriteInput {
   readonly stored: Parameters<typeof digestReplaced>[1];
   readonly placed: Readonly<PlacedDigest>;
-  readonly kept: Awaited<ReturnType<typeof keptSelection>>;
+  readonly kept: ReturnType<typeof keptSelection>;
 }
 
 export function digestWrites(db: Database, { stored, placed, kept }: Readonly<DigestWriteInput>) {

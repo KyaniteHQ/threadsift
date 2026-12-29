@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { it } from "vitest";
+import { beforeAll, it } from "vitest";
 import { z } from "zod";
 
 import type { Database } from "../src/core/kernel/database.ts";
@@ -16,6 +16,7 @@ import {
 } from "../src/features/item/core/content-withdraw.ts";
 import { withdrawnFetch } from "../src/features/item/core/fetch-result.ts";
 import { replyWithdrawalRead } from "../src/features/item/core/withdrawal-read.ts";
+import { snapshotDatabase } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { itemRows } from "./x-withdraw-fixtures.ts";
 import { fullXItem, sameIds } from "./x-withdraw-item.ts";
@@ -124,21 +125,33 @@ const WITHDRAWALS: Readonly<Record<string, Case>> = {
 
 const Generations = z.object({ generation: z.number(), kept: z.number().optional() });
 
+let twoItems: Uint8Array;
+let item: FullXItem;
+let beside: FullXItem;
+
+beforeAll(async () => {
+  const instance = await Instance.start({ secretKey: SECRET_KEY });
+
+  try {
+    await instance.setUp();
+    item = await fullXItem(instance, POST);
+    beside = await fullXItem(instance, POST + 50n);
+    assert.deepEqual([item.itemId, beside.itemId], [1, 3]);
+    instance.database.script(pictures(1) + pictures(3) + sameIds(item, beside));
+    twoItems = await snapshotDatabase(instance.databaseFile);
+  } finally {
+    await instance.close();
+  }
+});
+
 it.each(Object.entries(WITHDRAWALS))(
   "removes %s from one Item and changes nothing in another with the same posts, replies and authors",
   async (what, { change, left, placed }) => {
-    const instance = await Instance.start({ secretKey: SECRET_KEY });
+    const instance = await Instance.start({ snapshot: twoItems, secretKey: SECRET_KEY });
 
     try {
-      await instance.setUp();
-
-      const item = await fullXItem(instance, POST);
-      const beside = await fullXItem(instance, POST + 50n);
       const { database } = instance;
       const { db } = instance.core;
-
-      assert.deepEqual([item.itemId, beside.itemId], [1, 3]);
-      database.script(pictures(1) + pictures(3) + sameIds(item, beside));
 
       const counts = () =>
         Object.fromEntries(

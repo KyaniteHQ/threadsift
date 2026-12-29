@@ -1,10 +1,10 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { dirname, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { Context, Definition, ESTree, Scope } from "@oxlint/plugins";
+import type { Context, Definition, ESTree, Scope, Variable } from "@oxlint/plugins";
 
-import { calledMethod, enclosing, keyOf, propertyOf, someWithin } from "./tree.ts";
+import { calledMethod, CLASSES, enclosing, keyOf, propertyOf, someWithin } from "./tree.ts";
 
 export type Trusted = ReadonlyMap<string, ReadonlySet<string>>;
 
@@ -18,18 +18,24 @@ export function repositoryPath(file: string): string {
   return relative(REPOSITORY_ROOT, file).split(sep).join(posix.sep);
 }
 
-export function definitionOf(context: Context, identifier: Name): Definition | null {
+export function variableOf(context: Context, identifier: ESTree.Node): Variable | null {
+  if (identifier.type !== "Identifier") return null;
+
   let scope: Scope | null = context.sourceCode.getScope(identifier);
 
   while (scope !== null) {
     const variable = scope.set.get(identifier.name);
 
-    if (variable !== undefined) return variable.defs[0] ?? null;
+    if (variable !== undefined) return variable;
 
     scope = scope.upper;
   }
 
   return null;
+}
+
+export function definitionOf(context: Context, identifier: Name): Definition | null {
+  return variableOf(context, identifier)?.defs[0] ?? null;
 }
 
 const WRAPPERS: ReadonlySet<string> = new Set([
@@ -226,8 +232,6 @@ export function refersTo(context: Context, node: ESTree.Node, declared: ESTree.N
   );
 }
 
-const CLASS_BODIES: ReadonlySet<string> = new Set(["ClassBody"]);
-
 export function functionOf(context: Context, callee: ESTree.Node): ESTree.Node | null {
   if (callee.type !== "MemberExpression") {
     const found = resolved(context, callee);
@@ -237,7 +241,7 @@ export function functionOf(context: Context, callee: ESTree.Node): ESTree.Node |
 
   if (callee.object.type !== "ThisExpression") return null;
 
-  const body = enclosing(callee, CLASS_BODIES);
+  const body = enclosing(callee, CLASSES);
 
   const member =
     body?.type === "ClassBody"
@@ -249,39 +253,46 @@ export function functionOf(context: Context, callee: ESTree.Node): ESTree.Node |
   return member.value !== null && "params" in member.value ? member.value : null;
 }
 
-const sources = new Map<string, string>();
+const sources = new Map<string, Readonly<{ mtimeMs: number; text: string }>>();
 
 function sourceOf(module: string): string {
+  const mtimeMs = statSync(module, { throwIfNoEntry: false })?.mtimeMs;
+
+  if (mtimeMs === undefined) return "";
+
   const known = sources.get(module);
 
-  if (known !== undefined) return known;
+  if (known?.mtimeMs === mtimeMs) return known.text;
 
-  const text = existsSync(module) ? readFileSync(module, "utf8") : "";
+  const text = readFileSync(module, "utf8");
 
-  sources.set(module, text);
+  sources.set(module, { mtimeMs, text });
 
   return text;
 }
 
+export function importedModule(context: Context, name: ESTree.Node): string {
+  const from = variableOf(context, name)?.defs[0]?.parent;
+
+  return from?.type === "ImportDeclaration" && from.source.value.startsWith(".")
+    ? sourceOf(resolve(dirname(context.filename), from.source.value))
+    : "";
+}
+
 function importedReturnsPromise(context: Context, callee: ESTree.Node): boolean {
-  if (callee.type !== "Identifier") return false;
+  const node = variableOf(context, callee)?.defs[0]?.node;
 
-  const { node, parent } = definitionOf(context, callee) ?? { node: null, parent: null };
+  if (node?.type !== "ImportSpecifier" || node.imported.type !== "Identifier") return false;
 
-  if (parent?.type !== "ImportDeclaration" || node?.type !== "ImportSpecifier") return false;
-
-  if (!parent.source.value.startsWith(".") || node.imported.type !== "Identifier") return false;
-
-  const text = sourceOf(resolve(dirname(context.filename), parent.source.value));
   const { name } = node.imported;
 
   return new RegExp(
     String.raw`export (?:async function ${name}\b|const ${name} = async\b|function ${name}\b[^{]*?\): Promise<)`,
     "u",
-  ).test(text);
+  ).test(importedModule(context, callee));
 }
 
-export function returnsPromise(context: Context, callee: ESTree.Node): boolean {
+function returnsPromise(context: Context, callee: ESTree.Node): boolean {
   const local = functionOf(context, callee);
 
   if (local === null) return importedReturnsPromise(context, callee);

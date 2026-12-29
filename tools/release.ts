@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseArgs } from "node:util";
 
 import { CHANGELOG, checkHeadline, cutChangelog, unreleasedNotes } from "./release-changelog.ts";
 import { fetchTag, fileAt, git, migrationChanges, remoteTags } from "./release-git.ts";
@@ -19,6 +18,7 @@ import {
   format,
   newest,
   parseTag,
+  parsedOrUsage,
   tagOf,
   versionDifferences,
 } from "./release-versions.ts";
@@ -195,22 +195,11 @@ function release(tag: string, dryRun: boolean, headline: string | undefined): vo
   publish(plan, base);
 }
 
-function parsedArguments() {
-  try {
-    return parseArgs({
-      options: {
-        "dry-run": { type: "boolean", default: false },
-        headline: { type: "string" },
-      },
-      allowPositionals: true,
-    });
-  } catch (error) {
-    throw new ReleaseError(USAGE, { cause: error });
-  }
-}
-
 try {
-  const { values, positionals } = parsedArguments();
+  const { values, positionals } = parsedOrUsage(
+    { "dry-run": { type: "boolean", default: false }, headline: { type: "string" } },
+    USAGE,
+  );
   const [command] = positionals;
   if (positionals.length !== 1 || command === undefined) {
     throw new ReleaseError(USAGE);

@@ -27,7 +27,13 @@ import {
 import { resumeRestore, startRestore } from "../src/features/backup/core/restore-start.ts";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { settledRestore, stagedRestore, startedRestore } from "./restore-fixtures.ts";
+import {
+  afterEachBatch,
+  settledRestore,
+  stagedRestore,
+  startedRestore,
+} from "./restore-fixtures.ts";
+import { fresh } from "./restore-generation-fixtures.ts";
 
 type State = RestoreRow["state"];
 
@@ -376,9 +382,7 @@ describe("a refused event leaves the jobs, the noted changes and the library alo
 });
 
 it("saves with the first record that the library holds records, and undoes it all on Cancel", async (t) => {
-  const source = await Instance.start();
-  t.onTestFinished(() => source.close());
-  await source.setUp();
+  const source = await fresh(t);
   await savedLibrary(source, { inlineText: 2, linkOnly: 0, fileText: 0 });
 
   const zip = await exportedZip(source);
@@ -386,26 +390,16 @@ it("saves with the first record that the library holds records, and undoes it al
   let seen = 0;
 
   const target = await Instance.start({
-    wrapDatabase: (db) => {
-      const batch = db.batch.bind(db);
-
-      db.batch = async (statements) => {
-        const answer = await batch(statements);
+    wrapDatabase: (db) =>
+      afterEachBatch(db, async () => {
         const [watched] = targets;
 
-        if (watched === undefined || seen > 0 || watched.database.rowCount("items") === 0) {
-          return answer;
-        }
+        if (watched === undefined || seen > 0 || watched.database.rowCount("items") === 0) return;
 
         seen += 1;
         assert.equal(watched.database.rowCount("restores", "wrote = 1"), 1);
         assert.equal((await watched.send("DELETE", "/api/restore/1")).status, 202);
-
-        return answer;
-      };
-
-      return db;
-    },
+      }),
   });
   t.onTestFinished(() => target.close());
   await target.setUp();

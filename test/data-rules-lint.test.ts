@@ -1,24 +1,12 @@
 import { join } from "node:path";
 
-import { RuleTester } from "oxlint/plugins-dev";
-import { it } from "vitest";
-
 import { canonicalNumberRule } from "../tools/oxlint/threadsift/rules/canonical-number.ts";
 import { listedFileDeletesRule } from "../tools/oxlint/threadsift/rules/listed-file-deletes.ts";
 import { regexLettersRule } from "../tools/oxlint/threadsift/rules/regex-letters.ts";
 import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
-
-RuleTester.describe = (_name, run) => {
-  run();
-};
-RuleTester.it = (name, run) => {
-  it(name, run);
-};
+import { tester } from "./lint-cases.ts";
 
 const filename = join(REPOSITORY_ROOT, "src/features/item/core/example.ts");
-const tester = new RuleTester({
-  languageOptions: { sourceType: "module", parserOptions: { lang: "ts" } },
-});
 const passes = (code: string) => ({ code, filename });
 const fails = (code: string, ...messageIds: ReadonlyArray<string>) => ({
   code,

@@ -2,18 +2,11 @@ import type { Context, ESTree } from "@oxlint/plugins";
 
 import { definitionOf } from "./bindings.ts";
 import type { Name } from "./bindings.ts";
+import { bare as withoutTypes } from "./values.ts";
+
+export { withoutTypes };
 
 const MAX_ALIAS_DEPTH = 4;
-
-export function withoutTypes(node: ESTree.Node): ESTree.Node {
-  return node.type === "TSAsExpression" ||
-    node.type === "TSSatisfiesExpression" ||
-    node.type === "TSNonNullExpression" ||
-    node.type === "ChainExpression" ||
-    node.type === "ParenthesizedExpression"
-    ? withoutTypes(node.expression)
-    : node;
-}
 
 export function sourceOf(context: Context, node: ESTree.Node, depth = 0): ESTree.Node {
   const bare = withoutTypes(node);

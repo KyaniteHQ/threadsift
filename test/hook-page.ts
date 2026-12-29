@@ -1,8 +1,8 @@
 import type { TestContext } from "vitest";
 
 import { fetchStandIn } from "./fetch-stand-in.ts";
-import { Instance } from "./instance.ts";
 import { DATABASE, openOn } from "./react-page.ts";
+import { container } from "./reading-fixtures.ts";
 
 const { createElement } = await import("react");
 const { DatabaseContext } = await import("../web/src/data/database-context.ts");
@@ -65,19 +65,9 @@ export function answering(t: TestContext, answer: Plain) {
   };
 }
 
-async function behind(t: TestContext) {
-  const instance = await Instance.start();
-
-  t.onTestFinished(() => instance.close());
-  await instance.setUp();
-
-  return { instance, swap: standIn(t, (path, init) => instance.request(path, init)) };
-}
-
 export async function losingAnswersOf(t: TestContext, writes: ReadonlyArray<string>) {
-  const { instance, swap } = await behind(t);
-
-  swap(async (path, init) => {
+  const { instance } = await container(t);
+  const swap = standIn(t, async (path, init) => {
     const answer = await instance.request(path, init);
 
     if (init.method !== "GET" && writes.includes(path)) throw new TypeError("the answer was lost");

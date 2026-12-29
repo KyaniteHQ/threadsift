@@ -9,6 +9,7 @@ import {
   isDrawn,
   isOff,
   placeOf,
+  PSEUDO_BOXES,
   px,
 } from "./elements.ts";
 import type { Fault } from "./elements.ts";
@@ -18,7 +19,6 @@ const DOT = { least: 4, most: 16 } as const;
 const FRAME_ROOM = 32;
 const COLOUR_CODED = "[data-topic]";
 const EMPTY_FIELDS = ":not(select, [readonly])";
-const PSEUDO_BOXES = [undefined, "::before", "::after"] as const;
 const SIDES = ["top", "right", "bottom", "left"];
 const SHAPES = "path, circle, rect, line, polyline, polygon, ellipse, use";
 

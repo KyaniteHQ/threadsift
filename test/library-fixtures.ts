@@ -88,6 +88,10 @@ export async function saveProvider(instance: Instance, baseUrl = REFUSED_ADDRESS
   assert.equal(saved.status, 200);
 }
 
+export async function deleteItem(instance: Instance, id: number): Promise<void> {
+  assert.equal((await instance.send("DELETE", `/api/items/${String(id)}`)).status, 204);
+}
+
 const LAST_STATE = { depth: 3, maxArrayLength: 10, maxStringLength: 200, breakLength: Infinity };
 
 export function until<Value, Done extends Value>(
@@ -143,6 +147,17 @@ export async function until<Value>(
     clearTimeout(timer);
   }
 }
+
+export const jobLoopIdle = (instance: Instance) =>
+  until(
+    "no job is left that the job loop could run now",
+    () =>
+      instance.database.rowCount(
+        "jobs",
+        `state = 'running' or (state = 'queued' and next_attempt_at <= ${String(Date.now())})`,
+      ),
+    (due) => due === 0,
+  );
 
 export function inOrder<Item>(
   items: ReadonlyArray<Item>,

@@ -8,7 +8,7 @@ const AGES = [
 
 const TODAY = "Today";
 
-export interface AgeGroup<Row> {
+interface AgeGroup<Row> {
   readonly label: string;
   readonly items: ReadonlyArray<Row>;
 }

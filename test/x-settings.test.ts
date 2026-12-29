@@ -3,25 +3,15 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
-import {
-  X_API_CHECK_LIMIT_MICROS,
-  X_API_DAY_LIMIT_MICROS,
-  X_API_ITEM_LIMIT_MICROS,
-  XApiSettingsViewSchema,
-} from "../src/core/contract/x-api-contract.ts";
+import { XApiSettingsViewSchema } from "../src/core/contract/x-api-contract.ts";
 import { XSettingsViewSchema } from "../src/core/contract/x-settings-contract.ts";
 import { SEALED_AS, sealedSecrets } from "../src/core/kernel/sealed-secret.ts";
 import { loadXApi } from "../src/features/x/core/x-api-token.ts";
 import { autoReaderOf } from "../src/features/x/core/x-settings.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+import { X_API_DEFAULT_LIMITS } from "./x-check-fixtures.ts";
 
 const PATH = "/api/settings/x";
-
-const DEFAULT_LIMITS = {
-  checkLimitMicros: X_API_CHECK_LIMIT_MICROS,
-  itemLimitMicros: X_API_ITEM_LIMIT_MICROS,
-  dayLimitMicros: X_API_DAY_LIMIT_MICROS,
-};
 
 describe("the X settings report the reader of X links and let the owner choose it, to the signed-in owner only", () => {
   let instance: Instance;
@@ -124,7 +114,7 @@ it("keeps limits that another device changed, and answers 409, when they are sav
 
   assert.equal((await instance.send("PUT", LIMITS, stored)).status, 400);
   assert.equal(
-    (await instance.send("PUT", LIMITS, { ...stored, previous: DEFAULT_LIMITS })).status,
+    (await instance.send("PUT", LIMITS, { ...stored, previous: X_API_DEFAULT_LIMITS })).status,
     200,
   );
 
@@ -148,7 +138,7 @@ it("uses the X API token that was saved last, and keeps the limits that were sav
     dayLimitMicros: 3_000_000,
   };
 
-  const first = { ...limits, previous: DEFAULT_LIMITS };
+  const first = { ...limits, previous: X_API_DEFAULT_LIMITS };
 
   assert.equal((await instance.send("PUT", "/api/settings/x-api/limits", first)).status, 200);
 

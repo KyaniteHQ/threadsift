@@ -61,7 +61,7 @@ interface Slot {
   readonly key: string;
 }
 
-export interface Elements {
+interface Elements {
   readonly writes: Array<Write>;
   readonly slots: Array<Slot>;
   readonly awaited: Array<Node>;
@@ -793,17 +793,28 @@ export class SourceWrites {
     const placed = { module, node };
     const conditions = this.conditions.get(callee.node) ?? new Set<string>();
     const statements = Array.from(slots, (key) => this.argumentAt(placed, key)?.node ?? null);
-    const passed = Array.from(conditions, (key) => this.argumentAt(placed, key));
+    const passed = this.conditionsPassed(callee, placed);
 
     return {
       statements: statements.filter((statement) => statement !== null),
       guards: [
-        ...passed.filter((condition) => condition !== null),
+        ...passed,
         ...this.guardsInside(callee).filter(
           (guard) => !this.namesCondition(callee.node, guard, conditions),
         ),
       ],
     };
+  }
+
+  private conditionsPassed(
+    callee: Placed<FunctionNode>,
+    call: Placed<ESTree.CallExpression>,
+  ): ReadonlyArray<Placed> {
+    const conditions = this.conditions.get(callee.node) ?? [];
+
+    return Array.from(conditions, (key) => this.argumentAt(call, key)).filter(
+      (condition) => condition !== null,
+    );
   }
 
   private guardsInside(callable: Placed<FunctionNode>): ReadonlyArray<Placed> {
@@ -883,9 +894,7 @@ export class SourceWrites {
     return inside.length === 0
       ? []
       : [
-          ...Array.from(conditions, (key) => this.argumentAt({ module, node }, key)).filter(
-            (condition) => condition !== null,
-          ),
+          ...this.conditionsPassed(callee, { module, node }),
           ...inside.filter((guard) => !this.namesCondition(callee.node, guard, conditions)),
         ];
   }
@@ -902,11 +911,8 @@ export class SourceWrites {
     }
 
     const callee = this.source.functionOf(module, node.callee);
-    const conditions = callee === null ? undefined : this.conditions.get(callee.node);
 
-    return Array.from(conditions ?? [], (key) => this.argumentAt({ module, node }, key)).filter(
-      (condition) => condition !== null,
-    );
+    return callee === null ? [] : this.conditionsPassed(callee, { module, node });
   }
 
   private asksOf({ module, node: query }: Placed): ReadonlyArray<Placed> {

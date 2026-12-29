@@ -82,21 +82,12 @@ function useModelFields(provider: Provider, savedModel: string, savedEffort: str
     [clearError, setModel],
   );
 
-  const changeEffort = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      clearError();
-      setEffort(event.target.value);
-    },
-    [clearError, setEffort],
-  );
-
   return {
     model: useClearing(modelField, typing),
     effort: useClearing(effortField, clearError),
     modelTyped,
     setModelTyped,
     changeModel,
-    changeEffort,
     clearError,
   };
 }
@@ -227,8 +218,11 @@ export function useAiFields(view: AiView, stayOnPage: () => void) {
   );
 
   const savedBaseUrl = useField(saved.address);
-  const { model, effort, modelTyped, setModelTyped, changeModel, changeEffort, clearError } =
-    useModelFields(provider, saved.model, saved.effort);
+  const { model, effort, modelTyped, setModelTyped, changeModel, clearError } = useModelFields(
+    provider,
+    saved.model,
+    saved.effort,
+  );
   const resetModel = useResetModel(saved, model, effort, setModelTyped);
   const { setChoice, ...cli } = useCliChoice(saved.choice, provider, recommendations, clearError);
   const typedKey = useField();
@@ -259,7 +253,6 @@ export function useAiFields(view: AiView, stayOnPage: () => void) {
     effort,
     modelTyped,
     changeModel,
-    changeEffort,
     key,
     sendable,
     keyDropped,

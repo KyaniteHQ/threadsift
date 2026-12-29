@@ -2,7 +2,7 @@ import { createListeners } from "../base/listeners.ts";
 import type { Outcome } from "../kit/use-settings-action.ts";
 import type { Progress, UploadSteps } from "./restore-upload.ts";
 
-export interface RunningUpload {
+interface RunningUpload {
   readonly database: string;
   readonly id: number | null;
   readonly progress: Progress | null;

@@ -1,5 +1,5 @@
 import { colorOf, groundOf, over } from "./color.ts";
-import { app, drawn, holderOf, isChoice, isDrawn, placeOf } from "./elements.ts";
+import { app, drawn, holderOf, isChoice, isDrawn, placeOf, PSEUDO_BOXES } from "./elements.ts";
 import type { Fault } from "./elements.ts";
 import { clearDots } from "./marks.ts";
 import type { Dot } from "./marks.ts";
@@ -19,7 +19,6 @@ const OPPOSITE = new Map<string, string | null>([
 ]);
 const STATE_CLASS =
   /(?:^|-)(?:active|busy|checked|current|folded|invalid|on|open|over|pressed|read|selected|unread)$/u;
-const PSEUDO_BOXES = [undefined, "::before", "::after"];
 const PARTS_WATCHED = 40;
 const SEEN = 1.2;
 const PAINT = [

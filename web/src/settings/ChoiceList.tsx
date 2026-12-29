@@ -55,12 +55,9 @@ function useFocusOnError(error: string | null, list: RefObject<HTMLDivElement | 
   }, [announce, error, list]);
 }
 
-function useUnlessDisabled(
-  disabled: boolean,
-  change: (event: ChangeEvent<HTMLInputElement>) => void,
-) {
+export function useUnlessDisabled<Changed>(disabled: boolean, change: (event: Changed) => void) {
   return useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
+    (event: Changed) => {
       if (!disabled) change(event);
     },
     [disabled, change],

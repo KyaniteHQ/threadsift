@@ -7,8 +7,8 @@ import { VaultResultSchema, VaultViewSchema } from "../src/core/contract/vault-c
 import { networkResponseOf, wireResponseOf } from "../src/core/kernel/network.ts";
 import { SEALED_AS, sealedSecrets } from "../src/core/kernel/sealed-secret.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+import { VAULT_SETTINGS } from "./vault-fixtures.ts";
 
-const SETTINGS = "/api/settings/obsidian";
 const TARGET = { mode: "github", repository: "owner/notes", branch: "main" } as const;
 
 const answered = () => Promise.resolve(networkResponseOf(wireResponseOf(new Response("{}"))));
@@ -19,7 +19,7 @@ describe("a GitHub Vault token saved in Settings", () => {
   beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
-    await instance.read("PUT", SETTINGS, VaultResultSchema, {
+    await instance.read("PUT", VAULT_SETTINGS, VaultResultSchema, {
       ...TARGET,
       token: "github_pat_typed",
     });
@@ -42,7 +42,7 @@ describe("a GitHub Vault token saved in Settings", () => {
       "github_pat_typed",
     );
 
-    const answer = await instance.send("GET", SETTINGS);
+    const answer = await instance.send("GET", VAULT_SETTINGS);
 
     assert.equal(answer.status, 200);
     assert.equal(VaultViewSchema.parse(JSON.parse(answer.body)).token, "saved");
@@ -58,7 +58,7 @@ describe("a GitHub Vault token saved in Settings", () => {
 
     for (const other of [{ repository: "owner/another" }, { branch: "another" }]) {
       assert.deepEqual(
-        await instance.read("POST", `${SETTINGS}/verify`, VaultResultSchema, {
+        await instance.read("POST", `${VAULT_SETTINGS}/verify`, VaultResultSchema, {
           ...TARGET,
           ...other,
         }),
@@ -70,7 +70,7 @@ describe("a GitHub Vault token saved in Settings", () => {
       asked.map(({ mock }) => mock.calls.length),
       [0, 0],
     );
-    await instance.read("POST", `${SETTINGS}/verify`, VaultResultSchema, TARGET);
+    await instance.read("POST", `${VAULT_SETTINGS}/verify`, VaultResultSchema, TARGET);
     assert.notEqual(asked[0]?.mock.calls.length, 0);
   });
 });

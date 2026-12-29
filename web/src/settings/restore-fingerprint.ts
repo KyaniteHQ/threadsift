@@ -2,7 +2,7 @@ import { readEntry, RESTORE_FINGERPRINTS, writeEntry } from "../data/library-ent
 
 type Chosen = Readonly<Pick<File, "name" | "size" | "lastModified">>;
 
-export type FingerprintMatch = "match" | "other" | "unknown";
+type FingerprintMatch = "match" | "other" | "unknown";
 
 const inPage = new Map<string, string>();
 

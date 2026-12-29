@@ -12,7 +12,7 @@ import { SETTING_REVEAL } from "./SettingParts.tsx";
 import { ShownOwnerKey } from "./ShownOwnerKey.tsx";
 import { useKeyActivation } from "./use-key-activation.ts";
 
-export interface KeyExpiry {
+interface KeyExpiry {
   readonly deadline: Deadline;
   readonly restart: () => void;
 }

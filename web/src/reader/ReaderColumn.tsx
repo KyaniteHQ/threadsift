@@ -5,7 +5,7 @@ import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../../src/core/contract/link-place.ts";
 import { isDate, savedLabel } from "../base/saved-label.ts";
 import { SOURCE_LABELS } from "../base/text.ts";
-import { postedLabel } from "../data/item-text.ts";
+import { itemNameOf, postedLabel } from "../data/item-text.ts";
 import { SourceLogo, hasLogo } from "../frame/SourceLogo.tsx";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
 import { Tooltip } from "../kit/Tooltip.tsx";
@@ -69,7 +69,6 @@ export function ReaderHead({
   tryAgain: RetryOpened;
 }>) {
   const title = useRef<HTMLHeadingElement>(null);
-  const name = item.shownTitle;
   const link = detail?.link ?? null;
 
   useEffect(() => {
@@ -80,7 +79,7 @@ export function ReaderHead({
     <header className="rd-head" inert={loading}>
       <div className="rd-head-text">
         <h2 ref={title} id={titleId} className="rd-title" dir="auto" tabIndex={-1}>
-          {name ?? shownUrl(item.normalizedUrl)}
+          {itemNameOf(item)}
         </h2>
         <ReaderMeta item={item} now={now} />
         <ReaderFiled

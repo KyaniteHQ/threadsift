@@ -1,7 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { definitionOf } from "../shared/bindings.ts";
+import { definitionOf, isParameter } from "../shared/bindings.ts";
 import {
   bindingOf,
   bodyOf,
@@ -10,7 +10,6 @@ import {
   importedCall,
   isGlobalCall,
   isKill,
-  isParameter,
   namesIn,
   receiverNode,
   receiverOf,
@@ -121,7 +120,11 @@ function killsChild(context: Context, kill: Call, child: string | null): boolean
   const [group] = kill.arguments;
   const names = group === undefined ? new Set<string>() : namesIn(context, group);
 
-  return names.has(child) || ![...names].some((name) => startedNames(context).has(name));
+  if (names.has(child) || names.size === 0) return true;
+
+  const started = startedNames(context);
+
+  return ![...names].some((name) => started.has(name));
 }
 
 function startedNames(context: Context): ReadonlySet<string> {

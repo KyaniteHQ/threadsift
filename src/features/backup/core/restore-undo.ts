@@ -30,17 +30,19 @@ function cancelledUnit(db: Database, run: Readonly<RestoreRow>): JobOutcome {
   return endedUnit(db, run, { move: "undone" }, run.wrote ? [logStartedNow(db)] : []);
 }
 
-async function nextTable(db: Database, remaining: ReadonlyArray<Undone>): Promise<Undone | null> {
-  const [spec, ...rest] = remaining;
+async function nextTable(db: Database): Promise<Undone | null> {
+  const [first, ...rest] = UNDO_TABLES.map((spec) =>
+    db
+      .select({ one: sql<number>`1` })
+      .from(spec.table)
+      .limit(1),
+  );
 
-  if (spec === undefined) return null;
+  if (first === undefined) return null;
 
-  const [found] = await db
-    .select({ one: sql<number>`1` })
-    .from(spec.table)
-    .limit(1);
+  const found = await db.batch([first, ...rest]);
 
-  return found === undefined ? nextTable(db, rest) : spec;
+  return UNDO_TABLES.find((_, at) => (found[at] ?? []).length > 0) ?? null;
 }
 
 export async function undoUnit(
@@ -52,7 +54,7 @@ export async function undoUnit(
 
   const units = UndoCursorSchema.parse(JSON.parse(run.cursor)).units + 1;
   const stepped = steppedUnit(db, run, { cursor: JSON.stringify({ units }) });
-  const table = await nextTable(db, UNDO_TABLES);
+  const table = await nextTable(db);
 
   if (table !== null) {
     return {

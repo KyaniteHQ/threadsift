@@ -5,20 +5,19 @@ import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import { EXPORT_FILES_ROOT, ITEM_FILES_ROOT } from "../src/core/contract/file-keys.ts";
-import { projectText } from "../src/core/contract/text-projection.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { storedPostIds } from "../src/features/x/core/x-check-ids.ts";
 import { chatModel } from "./chat-model.ts";
 import { readyExport } from "./export-restore-fixtures.ts";
-import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { paste, until } from "./library-fixtures.ts";
+import { jobLoopIdle, paste, saveProvider } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
 import { plantedRow } from "./planted-row.ts";
 import { AUTHOR, AUTHOR_ID, ROOT_ID, lookup, photo, post, searchPage } from "./x-api-fixtures.ts";
-import { appliedUnderLease } from "./x-lease-apply.ts";
+import { reportedGone } from "./x-lease-apply.ts";
 import { xClient } from "./x-thread-client.ts";
 import { reply, thread } from "./x-thread-fixtures.ts";
+import { marked } from "./x-withdraw-item.ts";
 
 const LINK = `https://x.com/${AUTHOR}/status/${ROOT_ID}`;
 
@@ -222,32 +221,16 @@ async function readAndDigested(t: TestContext) {
 
   const { id } = await xClient(instance).saved({ url: LINK });
 
-  await idle(instance);
+  await jobLoopIdle(instance);
   await highlighted(instance, id);
-  await instance.send("PUT", "/api/settings/ai", {
-    provider: "openai-compatible",
-    baseUrl: `${model.url}/v1`,
-    model: "offline",
-    key: "not-used",
-  });
-  await idle(instance);
+  await saveProvider(instance, `${model.url}/v1`);
+  await jobLoopIdle(instance);
   await paste(instance, "later", { title: "Later", topic: TOPIC, tags: ["backups"] });
-  await idle(instance);
+  await jobLoopIdle(instance);
   await readyExport(instance);
 
   return instance;
 }
-
-const idle = (instance: Instance) =>
-  until(
-    "no job is due",
-    () =>
-      instance.database.rowCount(
-        "jobs",
-        `state = 'running' or (state = 'queued' and next_attempt_at <= ${String(Date.now())})`,
-      ),
-    (due) => due === 0,
-  );
 
 async function highlighted(instance: Instance, itemId: number) {
   const { postText } = await instance.detail(itemId);
@@ -255,14 +238,9 @@ async function highlighted(instance: Instance, itemId: number) {
   for (const part of PART_NAMES) {
     const { id, words } = PARTS[part];
     const comment = part === "kept" || part === "plain";
-    const { revisions } = (await instance.detail(itemId)).highlights;
-    const answer = await instance.send("POST", `/api/items/${String(itemId)}/highlights`, {
-      target: comment ? { kind: "comment", commentId: id } : { kind: "post" },
-      revision: comment ? revisions.comments : revisions.post,
-      selector: selectorIn(projectText(comment ? words : (postText ?? "")), markOf(part)),
-    });
+    const text = comment ? words : (postText ?? "");
 
-    assert.equal(answer.status, 201, answer.body);
+    await marked(instance, itemId, text, markOf(part), comment ? id : undefined);
   }
 }
 
@@ -345,12 +323,12 @@ async function faultsOf(
   const marks = marksOf(instance);
   const records = await ownRecordsOf(instance, rest);
 
-  const failed = await appliedUnderLease(instance, [{ id, action: "delete" }], Date.now()).then(
+  const failed = await reportedGone(instance, id).then(
     () => [],
     (error: unknown) => [`the removal of ${part} failed with ${String(error)}`],
   );
 
-  await idle(instance);
+  await jobLoopIdle(instance);
 
   const kept = marksOf(instance);
   const left = await ownRecordsOf(instance, rest);
@@ -390,7 +368,7 @@ async function readWithoutTheQuote(t: TestContext) {
       ),
     ),
   });
-  await idle(instance);
+  await jobLoopIdle(instance);
 
   assert.ok((await placesOf(instance, ["quoted"])).includes("highlights.exact"));
 
@@ -398,8 +376,7 @@ async function readWithoutTheQuote(t: TestContext) {
 }
 
 async function removedAgainWith(instance: Instance): Promise<ReadonlyArray<string>> {
-  const removal = () =>
-    appliedUnderLease(instance, [{ id: PARTS.own.id, action: "delete" }], Date.now());
+  const removal = () => reportedGone(instance, PARTS.own.id);
   const itemId = instance.database.count("select id as n from items where source = 'x'");
   const about = instance.database.rows(NameSchema, TABLES_ABOUT_AN_ITEM);
   const repeated: Array<string> = [];

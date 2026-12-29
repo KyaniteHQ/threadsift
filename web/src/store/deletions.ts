@@ -20,7 +20,7 @@ export type DeletionNotice =
   | "asleep"
   | "unknown";
 
-export interface DeletionOutcome {
+interface DeletionOutcome {
   readonly signIn: () => string | null;
   readonly hides: () => void;
   readonly gone: (id: number) => void;

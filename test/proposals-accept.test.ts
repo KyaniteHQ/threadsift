@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
-import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
 import { accept, mergeLines, propose, tagId, tagNames, tagsOfItem } from "./accept-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
+import { createAgentToken } from "./mcp-client.ts";
 import { headsOf, removeProposals } from "./proposal-seed.ts";
 
 const PinSchema = z.object({
@@ -27,10 +27,7 @@ describe("Accept merges a Tag into another and a Pin keeps it merged", () => {
     one = await paste(instance, "one", { title: "One", tags: ["machine learning", "ml"] });
     two = await paste(instance, "two", { title: "Two", tags: ["ml", "ai", "ML"] });
     await paste(instance, "three", { title: "Three", tags: ["machine learning"] });
-    ({ value: token } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
-      name: "accept",
-      scopes: ["read", "add"],
-    }));
+    ({ value: token } = await createAgentToken(instance, "accept"));
   });
 
   afterAll(() => instance.close());

@@ -1,9 +1,12 @@
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
+import { parseArgs } from "node:util";
+import type { ParseArgsOptionsConfig } from "node:util";
 
 import { z } from "zod";
 
-export const ROOT = fileURLToPath(new URL("..", import.meta.url));
+export const ROOT = resolve(import.meta.dirname, "..");
 export const TAG_PREFIX = "v";
+export const MAIN_REF = "refs/heads/main";
 export const FIRST_STABLE = "1.0.0";
 
 export const MAX_DIGITS = 9;
@@ -16,6 +19,17 @@ const SEMVER = new RegExp(
 
 export class ReleaseError extends Error {}
 
+export function parsedOrUsage<const Options extends ParseArgsOptionsConfig>(
+  options: Options,
+  usage: string,
+) {
+  try {
+    return parseArgs({ options, allowPositionals: true });
+  } catch (error) {
+    throw new ReleaseError(usage, { cause: error });
+  }
+}
+
 const DigitsSchema = z.string().regex(/^\d+$/u).transform(Number).pipe(z.int());
 
 const VersionSchema = z.object({
@@ -27,7 +41,7 @@ const VersionSchema = z.object({
 
 export type Version = Readonly<z.infer<typeof VersionSchema>>;
 
-export interface VersionFile {
+interface VersionFile {
   readonly path: string;
   readonly read: (text: string) => Version;
   readonly write: (text: string, version: Version) => string;

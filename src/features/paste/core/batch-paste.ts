@@ -34,7 +34,7 @@ interface BatchDone extends Entries {
   readonly import: StoredCursor | null;
 }
 
-export interface CutShort extends BudgetSpent {
+interface CutShort extends BudgetSpent {
   readonly cutShort: true;
 }
 

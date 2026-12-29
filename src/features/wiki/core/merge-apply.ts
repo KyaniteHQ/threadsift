@@ -38,18 +38,20 @@ export async function applyUnit(
   ports: JobPorts,
   id: number,
   row: Readonly<MergeRow>,
-): Promise<void> {
+): Promise<MergeRow | "ended" | null> {
   const { db } = ports;
   const spec = MERGE[row.kind];
   const { from, into } = row;
   const gone = unlinked(db, spec, from.id);
   const plan = await spec.plan({ db, from, into, cursor: row.cursor, gone });
+  const revision = row.revision + 1;
+  const ending = runEnded(db, id, gone);
 
   const writes = [
     unitApplied(db, id, plan.moving),
     ...mergePinWrites(db, row.kind, { from, into }),
     ...plan.moves,
-    unitAdvanced(db, id, plan.cursor, row.revision + 1),
+    unitAdvanced(db, id, plan.cursor, revision),
     ...plan.before,
     ...loggedMerge(db, {
       action: spec.log,
@@ -58,14 +60,18 @@ export async function applyUnit(
       mergedInto: into.name,
       when: gone,
     }),
-    runEnded(db, id, gone),
+    ending,
     ...plan.wakes,
     ...retired(db, spec.table, from.id, gone),
   ];
 
   const written = await heldBatch(db, writes, unitGuard(id, row));
 
-  if (written !== null) {
-    await enqueueRows(ports, openedBy(plan.wakes, resultsOf(writes, written)));
-  }
+  if (written === null) return null;
+
+  const resultOf = resultsOf(writes, written);
+
+  await enqueueRows(ports, openedBy(plan.wakes, resultOf));
+
+  return resultOf(ending).length > 0 ? "ended" : { ...row, cursor: plan.cursor, revision };
 }

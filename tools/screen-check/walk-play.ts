@@ -2,6 +2,7 @@ import { sequence } from "../sample-instance/sequence.ts";
 import type { Control, Reach } from "./page/moves.ts";
 import {
   arrivalFaults,
+  drawnFaults,
   dressAndSettle,
   FLOORS,
   openPlainly,
@@ -17,7 +18,7 @@ const SHORT_WINDOW = 420;
 const WAITING_MS = 500;
 const DEEPEST = 3;
 
-export interface Assigned {
+interface Assigned {
   readonly controls: ReadonlyArray<Control>;
   readonly known: ReadonlySet<string>;
 }
@@ -82,11 +83,7 @@ async function inspect(playing: Playing, { name }: Control): Promise<void> {
     (floors) => window.screenCheck.measure(floors),
     FLOORS,
   );
-  const faults = await page.evaluate(async () => [
-    ...window.screenCheck.boxFaults(),
-    ...window.screenCheck.controlFaults(),
-    ...(await window.screenCheck.bigTextSpills()),
-  ]);
+  const faults = await page.evaluate(drawnFaults);
 
   add("sideways", sideways);
   add("cut-text", cutText);

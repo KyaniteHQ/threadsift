@@ -1,8 +1,9 @@
 import type { Context, ESTree } from "@oxlint/plugins";
 
+import { leaves } from "./jsx.ts";
+import { CONSTANT_NAME } from "./tree.ts";
 import { bare, memberName, valueOf } from "./values.ts";
 
-const CONSTANT = /^[A-Z][A-Z\d_]*$/u;
 const GLOBALS = new Set(["Math", "Number", "String", "groupedNumber", "null", "undefined"]);
 const COUNT_NAME =
   /^(?:n|left|found|done|shown|size|length)$|(?:count|total|amount|number)s?$|^(?:count|num|total)[A-Z]/iu;
@@ -12,7 +13,7 @@ const NOT_NOUNS = new Set(["always", "does", "has", "needs", "plus", "was", "yes
 export function mayBeOne(context: Context, value: ESTree.Node): boolean {
   const names = context.sourceCode.getText(value).match(/(?<![.\w"'])[A-Za-z_$][\w$]*/gu) ?? [];
 
-  return names.some((name) => !CONSTANT.test(name) && !GLOBALS.has(name));
+  return names.some((name) => !CONSTANT_NAME.test(name) && !GLOBALS.has(name));
 }
 
 export function pluralAfter(text: string): string | null {
@@ -36,7 +37,7 @@ export function countIn(context: Context, node: ESTree.Node): ESTree.Node | null
     return COUNT_NAME.test(memberName(at) ?? "") ? at : null;
   }
 
-  if (at.type !== "Identifier" || CONSTANT.test(at.name)) return null;
+  if (at.type !== "Identifier" || CONSTANT_NAME.test(at.name)) return null;
 
   const isNumber = new RegExp(String.raw`\b${at.name}\??: number\b`, "u").test(
     context.sourceCode.text,
@@ -105,12 +106,6 @@ function holdsAtOne(context: Context, test: ESTree.Node, count: string): boolean
   return at.left.type === "Literal" && typeof at.left.value === "number" && isCount(at.right)
     ? atOne(at.left.value, at.operator, 1)
     : null;
-}
-
-function leaves(statement: ESTree.Node): boolean {
-  if (statement.type === "BlockStatement") return statement.body.some((each) => leaves(each));
-
-  return statement.type === "ReturnStatement" || statement.type === "ThrowStatement";
 }
 
 export function excludesOne(context: Context, node: ESTree.Node, counted: ESTree.Node): boolean {

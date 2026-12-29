@@ -19,6 +19,12 @@ import { reply, thread, withQuote } from "./x-thread-fixtures.ts";
 
 export const JOB = "7";
 
+export const X_API_DEFAULT_LIMITS = {
+  checkLimitMicros: X_API_CHECK_LIMIT_MICROS,
+  itemLimitMicros: X_API_ITEM_LIMIT_MICROS,
+  dayLimitMicros: X_API_DAY_LIMIT_MICROS,
+};
+
 export async function xAnswering(
   t: TestContext,
   instance: Instance,
@@ -89,14 +95,9 @@ export async function checkedInstance(
 
 export async function limitedToOnePost(instance: Instance) {
   const saved = await instance.send("PUT", "/api/settings/x-api/limits", {
+    ...X_API_DEFAULT_LIMITS,
     checkLimitMicros: X_API_POST_MICROS,
-    itemLimitMicros: X_API_ITEM_LIMIT_MICROS,
-    dayLimitMicros: X_API_DAY_LIMIT_MICROS,
-    previous: {
-      checkLimitMicros: X_API_CHECK_LIMIT_MICROS,
-      itemLimitMicros: X_API_ITEM_LIMIT_MICROS,
-      dayLimitMicros: X_API_DAY_LIMIT_MICROS,
-    },
+    previous: X_API_DEFAULT_LIMITS,
   });
 
   assert.equal(saved.status, 200, saved.body);

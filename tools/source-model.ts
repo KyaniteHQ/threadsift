@@ -39,7 +39,7 @@ const MAX_SOURCES = 8;
 
 const ADDS_TO_LIST = /^(?:push|unshift)$/u;
 
-function isNode(value: unknown): value is Node {
+export function isNode(value: unknown): value is Node {
   return (
     typeof value === "object" && value !== null && "type" in value && typeof value.type === "string"
   );
@@ -88,18 +88,6 @@ export function memberName(node: Node): string | null {
   return node.type === "MemberExpression" && !node.computed && node.property.type === "Identifier"
     ? node.property.name
     : null;
-}
-
-export function propertyOf(node: Node | undefined, name: string): Node | null {
-  const object = node === undefined ? null : unwrapped(node);
-
-  if (object?.type !== "ObjectExpression") return null;
-
-  for (const property of object.properties) {
-    if (property.type === "Property" && keyName(property.key) === name) return property.value;
-  }
-
-  return null;
 }
 
 export function namesBound(pattern: Node | null): ReadonlyArray<string> {

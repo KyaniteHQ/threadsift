@@ -3,6 +3,7 @@ import { within } from "../../../src/core/contract/deadline.ts";
 import { knownLook, sharedKeys } from "../../../src/core/contract/look-contract.ts";
 import type { LookValues, SharedKey } from "../../../src/core/contract/look-contract.ts";
 import { READ_DEADLINE_MS } from "../base/calls.ts";
+import { serialQueue } from "../base/serial-queue.ts";
 import { readStorage } from "../base/storage-change.ts";
 import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
 import { initializeLook, readLook, saveLook } from "./look-api.ts";
@@ -206,15 +207,13 @@ async function firstRead(
 }
 
 function oneAtATime() {
-  let tail = Promise.resolve();
+  const queue = serialQueue();
   return async (limit: AbortSignal, work: () => Promise<void>): Promise<void> => {
     if ("locks" in navigator) {
       await navigator.locks.request(LOCK, { signal: limit }, work);
       return;
     }
-    const turn = tail.then(work);
-    tail = turn.catch(() => {});
-    await turn;
+    await queue(work);
   };
 }
 

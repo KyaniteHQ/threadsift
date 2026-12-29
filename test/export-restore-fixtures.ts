@@ -89,6 +89,15 @@ async function linkedItems(instance: Instance, count: number): Promise<ReadonlyA
   return storedItems(instance, last).map(({ id }) => id);
 }
 
+export async function savedNote(instance: Instance, id: number, body: string): Promise<void> {
+  const { note } = await instance.detail(id);
+
+  await instance.read("PUT", `/api/items/${String(id)}/note`, NoteResponseSchema, {
+    body,
+    revision: note.revision,
+  });
+}
+
 export async function savedLibrary(
   instance: Instance,
   { inlineText, linkOnly = 0, fileText }: LibraryCounts,
@@ -101,12 +110,7 @@ export async function savedLibrary(
   assert.ok(highlightedId !== undefined, "the library holds an Item with an inline post text");
   await keepPassage(instance, highlightedId, MARKED_PASSAGE);
 
-  const { note } = await instance.detail(highlightedId);
-
-  await instance.read("PUT", `/api/items/${String(highlightedId)}/note`, NoteResponseSchema, {
-    body: NOTE_BODY,
-    revision: note.revision,
-  });
+  await savedNote(instance, highlightedId, NOTE_BODY);
 
   const longTexts = new Map(filed.map((id) => [id, longPostText(`item-${String(id)}`)] as const));
 
@@ -120,15 +124,18 @@ export async function savedLibrary(
   };
 }
 
-export async function readyExport(instance: Instance, deadlineMs = SETTLE_DEADLINE_MS) {
-  assert.equal((await instance.send("POST", "/api/export")).status, 202);
-
-  const status = await until(
+export const stoppedExport = (instance: Instance, deadlineMs = SETTLE_DEADLINE_MS) =>
+  until(
     "the Export has stopped running",
     () => instance.read("GET", "/api/export", ExportStatusSchema),
     ({ state }) => state !== "running",
     deadlineMs,
   );
+
+export async function readyExport(instance: Instance, deadlineMs = SETTLE_DEADLINE_MS) {
+  assert.equal((await instance.send("POST", "/api/export")).status, 202);
+
+  const status = await stoppedExport(instance, deadlineMs);
 
   assert.ok(status.state === "ready", JSON.stringify(status));
 

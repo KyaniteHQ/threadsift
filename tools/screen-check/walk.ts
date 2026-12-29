@@ -1,10 +1,8 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { chromium } from "@playwright/test";
-import { z } from "zod";
-
 import { catalogKey } from "../../src/core/contract/catalog-key.ts";
+import { TopicIndexSchema } from "../../src/core/contract/topic-index-contract.ts";
 import { seedHardItems, seedPlainItem } from "../sample-instance/hard-items.ts";
 import { startInstance } from "../sample-instance/instance.ts";
 import type { Instance } from "../sample-instance/instance.ts";
@@ -12,18 +10,21 @@ import { buildApp, inScratch } from "../sample-instance/scratch.ts";
 import { seededInstance } from "../sample-instance/seeded.ts";
 import { plantedSurprises } from "./planted.ts";
 import { walkPlan } from "./walk-plan.ts";
-import { linesOf, partNamed, walkScreens, widthsNamed } from "./walk-screens.ts";
+import {
+  launchBrowser,
+  linesOf,
+  partNamed,
+  seconds,
+  walkScreens,
+  widthsNamed,
+} from "./walk-screens.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const PLAIN_NAME = "Home servers";
 const PLAIN_TOPIC = { key: catalogKey(PLAIN_NAME), name: PLAIN_NAME };
 
-const TopicsSchema = z.object({ topics: z.array(z.object({ key: z.string(), name: z.string() })) });
-
-const seconds = (from: number) => `${((performance.now() - from) / 1000).toFixed(1)} s`;
-
 const shownTopics = async (instance: Instance) => {
-  const { topics } = TopicsSchema.parse(await instance.send("GET", "/api/topics"));
+  const { topics } = TopicIndexSchema.parse(await instance.send("GET", "/api/topics"));
   const [longest] = topics.toSorted((one, other) => other.key.length - one.key.length);
 
   if (longest === undefined) throw new Error("The seeds hold no Topic to walk.");
@@ -66,14 +67,7 @@ await inScratch("threadsift-walk-", async (scratch, held) => {
     widths,
     part,
   });
-  const browser = held.own(
-    await chromium.launch({
-      ignoreDefaultArgs: ["--hide-scrollbars"],
-      args: ["--disable-frame-rate-limit", "--disable-gpu", "--disable-gpu-vsync"],
-    }),
-    "browser",
-    (running) => running.close(),
-  );
+  const browser = await launchBrowser(held);
   const problems = linesOf(await walkScreens(browser, plan)).concat(
     plan.isPlanted ? await plantedSurprises(browser, plan.atOnce) : [],
   );

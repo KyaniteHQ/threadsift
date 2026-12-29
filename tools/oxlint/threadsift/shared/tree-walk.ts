@@ -1,16 +1,13 @@
 import type { ESTree } from "@oxlint/plugins";
 
+import { functionAround, isFunction } from "./tree.ts";
+import type { FunctionNode } from "./tree.ts";
+
+export { functionAround, isFunction };
+export { calledMethod as calledMember, propertyOf as memberName } from "./tree.ts";
+export type { FunctionNode };
+
 type Node = ESTree.Node;
-
-export type FunctionNode = ESTree.Function | ESTree.ArrowFunctionExpression;
-
-export function isFunction(node: Node): node is FunctionNode {
-  return (
-    node.type === "FunctionDeclaration" ||
-    node.type === "FunctionExpression" ||
-    node.type === "ArrowFunctionExpression"
-  );
-}
 
 function isNode(value: unknown): value is Node {
   return typeof value === "object" && value !== null && "type" in value && "range" in value;
@@ -42,14 +39,6 @@ export function ownNodesOf(scope: Node): Array<Node> {
   return collected(scope, [], (child) => !isFunction(child));
 }
 
-export function functionAround(node: Node): FunctionNode | null {
-  for (let { parent } = node; parent !== null; { parent } = parent) {
-    if (isFunction(parent)) return parent;
-  }
-
-  return null;
-}
-
 export function moduleFunctions(program: ESTree.Program): ReadonlyMap<string, FunctionNode> {
   const found = new Map<string, FunctionNode>();
 
@@ -74,14 +63,4 @@ export function calledName(node: Node): string | null {
   return node.type === "CallExpression" && node.callee.type === "Identifier"
     ? node.callee.name
     : null;
-}
-
-export function memberName(node: Node): string | null {
-  return node.type === "MemberExpression" && !node.computed && node.property.type === "Identifier"
-    ? node.property.name
-    : null;
-}
-
-export function calledMember(node: Node): string | null {
-  return node.type === "CallExpression" ? memberName(node.callee) : null;
 }

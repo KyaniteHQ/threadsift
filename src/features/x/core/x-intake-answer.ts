@@ -13,8 +13,8 @@ import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
 import { holdsNoRestore } from "../../../core/library-hold/restore-hold.ts";
 import { acceptsAnswer } from "../../ai/core/ai-task-progress.ts";
 import {
-  intakeItem,
   intakeLive,
+  liveIntakeItem,
   refusedAnswer,
   staleIntake,
   storedIntake,
@@ -29,6 +29,8 @@ type IntakeOutcome =
   | { readonly kind: "unsupported" }
   | { readonly kind: "closed" }
   | { readonly kind: "invalid"; readonly reasons: string; readonly logged: string };
+
+type IntakeItem = Readonly<NonNullable<Awaited<ReturnType<typeof liveIntakeItem>>>>;
 
 const CLOSED: IntakeOutcome = { kind: "closed" };
 
@@ -47,13 +49,13 @@ async function refused(ports: JobPorts, task: IntakeTask): Promise<IntakeOutcome
 async function stored(
   ports: JobPorts,
   task: IntakeTask,
+  item: IntakeItem,
   answer: Extract<IntakeAnswer, { content: string }>,
 ): Promise<IntakeOutcome> {
   const { db } = ports;
-  const item = await intakeItem(db, task);
-  const statusId = item === null ? null : statusIdOf(item.normalizedUrl);
+  const statusId = statusIdOf(item.normalizedUrl);
 
-  if (item === null || statusId === null) return CLOSED;
+  if (statusId === null) return CLOSED;
 
   const read = readXBotThreadValue(answer.content);
 
@@ -101,7 +103,9 @@ export async function acceptIntake(
 
   if (intake === null) return CLOSED;
 
-  if (!(await guardHolds(ports.db, intakeLive(intake)))) return refused(ports, intake);
+  const item = await liveIntakeItem(ports.db, intake);
+
+  if (item === null) return refused(ports, intake);
 
   if ("unavailable" in answer) {
     const live = sql`${intakeLive(intake)} and ${holdsNoRestore(ports.db)}`;
@@ -111,7 +115,7 @@ export async function acceptIntake(
       : refused(ports, intake);
   }
 
-  return stored(ports, intake, answer);
+  return stored(ports, intake, item, answer);
 }
 
 export async function refusedIntake(

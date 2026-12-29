@@ -19,7 +19,7 @@ import { openrouterConnectTransactions, sessions } from "../../../core/schema/sc
 import { sentByOwnPage } from "../../access/core/own-origin.ts";
 import type { Sender } from "../../access/core/own-origin.ts";
 import { sessionIsLive } from "../../access/core/sessions.ts";
-import { CURRENT_REVISION } from "./ai-settings-revision.ts";
+import { settingsAsLoaded } from "./ai-settings-revision.ts";
 
 const AUTHORIZATION_URL = "https://openrouter.ai/auth";
 const KEY_LABEL = "Threadsift";
@@ -112,7 +112,7 @@ export async function startOpenRouterConnect(
 
   const inserted = await guardedBatch(
     ports.db,
-    sql`${sessionIsLive(crypto, ready.sessionId)} and ${CURRENT_REVISION} = ${input.revision}`,
+    sql`${sessionIsLive(crypto, ready.sessionId)} and ${settingsAsLoaded(input.revision)}`,
     [ports.db.insert(openrouterConnectTransactions).values(row)],
   );
 

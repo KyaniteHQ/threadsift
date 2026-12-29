@@ -6,7 +6,7 @@ import { z } from "zod";
 import { HANDLERS } from "../src/core/compose/job-handlers.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { GITHUB_WAIT } from "../src/core/contract/job-contract.ts";
-import { DAY_MS, HOUR_MS } from "../src/core/contract/time-units.ts";
+import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { applyOutcome } from "../src/core/jobs/job-finish.ts";
 import { cooldownUntil } from "../src/features/github/core/github-cooldown.ts";
 import { fetchedOfRepository } from "../src/features/github/core/github-fetch.ts";
@@ -23,7 +23,6 @@ const ELSEWHERE = "https://elsewhere.example";
 const TOKEN = "github_pat_token_of_the_owner";
 const BEARER = `Bearer ${TOKEN}`;
 const DEADLINE_MS = 10_000;
-const MINUTE_MS = 60_000;
 
 let resetSeconds = 0;
 

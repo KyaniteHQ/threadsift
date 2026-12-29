@@ -12,7 +12,7 @@ import type { SettingsPorts } from "../../../core/kernel/ports.ts";
 import { grokBotSaved } from "../../../core/kernel/provider-saved.ts";
 import { settings } from "../../../core/schema/schema.ts";
 import { holdsBot, loadAiConfig } from "./ai-load.ts";
-import { CURRENT_REVISION } from "./ai-settings-revision.ts";
+import { settingsAsLoaded } from "./ai-settings-revision.ts";
 import { grokBotConnection, unreadyAsSave } from "./grok-bot-ready.ts";
 
 export interface BotFirst {
@@ -56,7 +56,7 @@ export async function preparedBot(ports: SettingsPorts): Promise<PreparedBot> {
   const loaded = await loadAiConfig(ports);
 
   return {
-    guard: sql`${CURRENT_REVISION} = ${loaded.revision} and ${grokBotSaved()}`,
+    guard: sql`${settingsAsLoaded(loaded.revision)} and ${grokBotSaved()}`,
     writes: holdsBot(loaded.saved) ? [] : [grokBotChosenWrite(ports.db)],
   };
 }

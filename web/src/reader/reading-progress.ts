@@ -1,3 +1,5 @@
+import { clamp } from "../base/clamp.ts";
+
 function scrollRange(slot: HTMLElement): number {
   return slot.scrollHeight - slot.clientHeight;
 }
@@ -17,7 +19,7 @@ export function atEnd(slot: HTMLElement): boolean {
 export function scrolledFraction(slot: HTMLElement): number {
   const range = scrollRange(slot);
 
-  return range > 0 ? Math.min(1, Math.max(0, slot.scrollTop / range)) : 0;
+  return range > 0 ? clamp(slot.scrollTop / range, 0, 1) : 0;
 }
 
 export function followProgress(slot: HTMLElement, bar: HTMLElement): (() => void) | undefined {

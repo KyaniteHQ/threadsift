@@ -3,7 +3,7 @@ import { z } from "zod";
 import { INSTALL_TARGETS } from "./access-contract.ts";
 import type { InstallTarget } from "./access-contract.ts";
 import { RESTORE_PART_BYTES, STATEMENT_JSON_BYTES } from "./limits.ts";
-import { START_CHECK } from "./restore-check-contract.ts";
+import { CountsSchema, START_CHECK } from "./restore-check-contract.ts";
 import type { CheckCursor } from "./restore-check-contract.ts";
 import { DAY_MS } from "./time-units.ts";
 import { WholeCount } from "./whole-count.ts";
@@ -19,7 +19,7 @@ export const COPY_RESTORE_PHASES = [
 
 export const CopyPhaseSchema = z.enum(COPY_RESTORE_PHASES);
 
-export const RUNNING_RESTORE_PHASES = [...COPY_RESTORE_PHASES, "undoing"] as const;
+const RUNNING_RESTORE_PHASES = [...COPY_RESTORE_PHASES, "undoing"] as const;
 
 export const RESTORE_PHASES = ["upload", ...RUNNING_RESTORE_PHASES] as const;
 
@@ -159,7 +159,7 @@ export function restoreAnswerSchema<
   return z.object({ error: z.string(), code: z.enum(codes) });
 }
 
-export const CountsSchema = z.record(z.string(), WholeCount).readonly();
+export { CountsSchema };
 
 export type Counts = z.infer<typeof CountsSchema>;
 

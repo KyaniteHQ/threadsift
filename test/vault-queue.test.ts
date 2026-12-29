@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, it } from "vitest";
 
+import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { VaultNoteFailure } from "../src/core/contract/vault-note-failure.ts";
 import type { VaultSubject } from "../src/core/schema/vault-subject.ts";
 import { vaultSettings } from "../src/core/schema/vault-tables.ts";
@@ -16,7 +17,6 @@ import {
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
 import { storedItem } from "./reading-fixtures.ts";
 
-const MINUTE_MS = 60_000;
 const ALWAYS = sql`1`;
 
 const item = (id: number): VaultSubject => ({ kind: "item", item: id });

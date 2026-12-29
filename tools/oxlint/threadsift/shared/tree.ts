@@ -2,6 +2,8 @@ import type { ESTree } from "@oxlint/plugins";
 
 type Node = ESTree.Node;
 
+export type FunctionNode = ESTree.Function | ESTree.ArrowFunctionExpression;
+
 function isNode(value: unknown): value is Node {
   return typeof value === "object" && value !== null && "type" in value && "range" in value;
 }
@@ -34,8 +36,8 @@ export function propertyOf(node: Node): string | null {
   return node.property.type === "Identifier" ? node.property.name : null;
 }
 
-export function calledMethod(node: Node): string | null {
-  return node.type === "CallExpression" ? propertyOf(node.callee) : null;
+export function calledMethod(node: Node | null | undefined): string | null {
+  return node?.type === "CallExpression" ? propertyOf(node.callee) : null;
 }
 
 export function enclosing(start: Node, types: ReadonlySet<string>): Node | null {
@@ -46,8 +48,10 @@ export function enclosing(start: Node, types: ReadonlySet<string>): Node | null 
   return null;
 }
 
-export function calledName(call: ESTree.CallExpression): string | null {
-  return call.callee.type === "Identifier" ? call.callee.name : calledMethod(call);
+export function calledName(node: Node | null | undefined): string | null {
+  if (node?.type !== "CallExpression") return null;
+
+  return node.callee.type === "Identifier" ? node.callee.name : propertyOf(node.callee);
 }
 
 export function keyOf(property: Node): string | null {
@@ -62,6 +66,16 @@ export function precedes(first: Node, second: Node): boolean {
   return first.range[1] <= second.range[0];
 }
 
+export function contains(outer: Node, inner: Node): boolean {
+  return outer.range[0] <= inner.range[0] && inner.range[1] <= outer.range[1];
+}
+
+export function exits(statement: Node | null): boolean {
+  const last = statement?.type === "BlockStatement" ? statement.body.at(-1) : statement;
+
+  return last?.type === "ReturnStatement" || last?.type === "ThrowStatement";
+}
+
 export const LOOPS: ReadonlySet<string> = new Set([
   "DoWhileStatement",
   "ForInStatement",
@@ -71,15 +85,36 @@ export const LOOPS: ReadonlySet<string> = new Set([
 ]);
 
 export function bodyOf(node: Node): Node | null {
-  return node.type === "ArrowFunctionExpression" ||
-    node.type === "FunctionDeclaration" ||
-    node.type === "FunctionExpression"
-    ? node.body
-    : null;
+  return isFunction(node) ? node.body : null;
 }
+
+export const PRINTS = /^(?:console\.\w+|process\.std(?:err|out)\.write)$/u;
 
 export const FUNCTIONS: ReadonlySet<string> = new Set([
   "FunctionDeclaration",
   "FunctionExpression",
   "ArrowFunctionExpression",
 ]);
+
+export function isFunction(node: Node): node is FunctionNode {
+  return FUNCTIONS.has(node.type);
+}
+
+export function functionAround(node: Node): FunctionNode | null {
+  for (let at = node.parent; at !== null; at = at.parent) if (isFunction(at)) return at;
+
+  return null;
+}
+
+export const HOLDERS: ReadonlySet<string> = new Set([...FUNCTIONS, "Program"]);
+
+export const CLASSES: ReadonlySet<string> = new Set(["ClassBody"]);
+
+export const CONSTANT_NAME = /^[A-Z][A-Z\d_]*$/u;
+
+export function isNothing(node: Node): boolean {
+  return (
+    (node.type === "Literal" && node.value === null) ||
+    (node.type === "Identifier" && node.name === "undefined")
+  );
+}

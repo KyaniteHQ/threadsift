@@ -3,7 +3,6 @@ import type { SharedKey } from "../../../src/core/contract/look-contract.ts";
 
 export interface Look {
   readonly ready: boolean;
-  readonly phone: boolean;
   readonly narrow: boolean;
   readonly single: boolean;
   readonly wide: boolean;

@@ -9,9 +9,12 @@ import {
   holderOf,
   isDrawn,
   isOff,
+  isTextField,
   placeOf,
   px,
   scrollerOf,
+  setValue,
+  takesDigits,
   wordsOf,
 } from "./elements.ts";
 import type { Fault } from "./elements.ts";
@@ -382,22 +385,18 @@ export function revealedControls(): Array<Control> {
 const DIGITS = ["1", "2"];
 const LINK_PARTS = ["h", "ttps:", "//", "a", ".example/b"];
 
-const takesDigits = (field: HTMLInputElement | HTMLTextAreaElement) =>
-  field.type === "number" || ["decimal", "numeric"].includes(field.inputMode);
-
-const textField = (element: Element | null) =>
-  element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement ? element : null;
-
 export function lettersFor(key: string): ReadonlyArray<string> {
-  const field = textField(find(key) ?? null);
+  const field = find(key);
 
-  return field !== null && takesDigits(field) ? DIGITS : LINK_PARTS;
+  return field !== undefined && isTextField(field) && takesDigits(field) ? DIGITS : LINK_PARTS;
 }
 
 export function hasTyped(letter: string): boolean {
-  const field = textField(document.activeElement);
+  const field = document.activeElement;
 
-  return field !== null && field === aimed?.element && field.value.includes(letter);
+  return (
+    field !== null && isTextField(field) && field === aimed?.element && field.value.includes(letter)
+  );
 }
 
 function sampleFor(field: HTMLInputElement | HTMLTextAreaElement): string {
@@ -407,16 +406,7 @@ function sampleFor(field: HTMLInputElement | HTMLTextAreaElement): string {
 }
 
 const isEmptyField = (field: Element): field is HTMLInputElement | HTMLTextAreaElement =>
-  (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) &&
-  field.matches(TYPED) &&
-  !field.disabled &&
-  field.value === "";
-
-function setValue(element: Element, to: string): void {
-  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value")?.set?.call(element, to);
-  element.dispatchEvent(new Event("input", { bubbles: true }));
-  element.dispatchEvent(new Event("change", { bubbles: true }));
-}
+  isTextField(field) && field.matches(TYPED) && !field.disabled && field.value === "";
 
 export function fillForm(key: string): boolean {
   const form = find(key)?.closest("form");

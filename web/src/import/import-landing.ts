@@ -7,7 +7,7 @@ import { readImportState } from "./import-api.ts";
 
 export type Landing = "landed" | "stopped" | "lost" | "unreachable";
 
-export interface Attempt {
+interface Attempt {
   readonly name: string;
   readonly through: number;
   readonly before: Readonly<ImportState> | null;

@@ -7,6 +7,7 @@ import type { Fetched } from "../../source/core/details.ts";
 import { factsOf } from "./x-api-map.ts";
 import type { XApiReads } from "./x-api-map.ts";
 import { nextRequest } from "./x-api-plan.ts";
+import type { PlanFacts } from "./x-api-plan.ts";
 import { roomFor, sent, spentBy } from "./x-api-send.ts";
 import type { ReadPorts, Room, Run, Tally } from "./x-api-send.ts";
 import { appliedStep, stoppedNoteOf, unaffordable } from "./x-api-steps.ts";
@@ -27,10 +28,7 @@ interface Source {
 
 type Next = Step | { readonly kind: "wait" };
 
-function gainsBySettling(reads: Readonly<XApiReads>, { left, leftOnceSettled }: Readonly<Room>) {
-  if (reads.root === null) return false;
-
-  const facts = factsOf(reads);
+function gainsBySettling(facts: Readonly<PlanFacts>, { left, leftOnceSettled }: Readonly<Room>) {
   const now = nextRequest(facts, left);
   const later = nextRequest(facts, leftOnceSettled);
 
@@ -48,9 +46,13 @@ async function stepOf(
 ): Promise<{ readonly step: Next; readonly tally: Tally }> {
   const room = await roomFor(run);
 
-  if (mayWait && gainsBySettling(reads, room)) return { step: { kind: "wait" }, tally };
+  const facts = factsOf(reads);
 
-  const next = nextRequest(factsOf(reads), room.left);
+  if (mayWait && reads.root !== null && gainsBySettling(facts, room)) {
+    return { step: { kind: "wait" }, tally };
+  }
+
+  const next = nextRequest(facts, room.left);
 
   if (next.kind === "done") return { step: { kind: "finished", why: "done" }, tally };
 

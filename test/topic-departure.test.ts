@@ -7,20 +7,19 @@ import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts
 import { commit } from "../src/core/library-hold/change.ts";
 import { postDataWithdrawn } from "../src/features/x/core/x-check-withdraw.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { paste, saveProvider, until } from "./library-fixtures.ts";
-import { gapRows, overviewJobs, proposeGap, storePage } from "./overview-gap-fixtures.ts";
+import { deleteItem, paste, saveProvider, until } from "./library-fixtures.ts";
+import {
+  gapRows,
+  overviewJobs,
+  overviewOf,
+  proposeGap,
+  storePage,
+} from "./overview-gap-fixtures.ts";
 
 const AddressSchema = z.object({ address: z.string() });
 
 describe("an Item that leaves its Topic", () => {
   let instance: Instance;
-
-  const overviewOf = async (key: string) =>
-    (await instance.read("GET", `/api/topics/${key}`, TopicPageSchema)).overview;
-
-  const deleted = async (id: number) => {
-    assert.equal((await instance.send("DELETE", `/api/items/${String(id)}`)).status, 204);
-  };
 
   beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
@@ -34,11 +33,11 @@ describe("an Item that leaves its Topic", () => {
 
     storePage(instance, "Unused", { builtFrom: "all", overview: `Matters [${String(kept)}]` });
 
-    const before = await overviewOf("unused");
+    const before = await overviewOf(instance, "unused");
     const later = await paste(instance, "unused-later", { title: "Later", topic: "Unused" });
 
-    await deleted(later);
-    assert.deepEqual(await overviewOf("unused"), before);
+    await deleteItem(instance, later);
+    assert.deepEqual(await overviewOf(instance, "unused"), before);
   });
 
   it("clears a failed run when the only Item that the overview lacks leaves", async () => {
@@ -48,11 +47,11 @@ describe("an Item that leaves its Topic", () => {
     const first = await paste(instance, "failed-first", { title: "First", topic: "Failed" });
     const last = await paste(instance, "failed-last", { title: "Last", topic: "Failed" });
 
-    await deleted(first);
-    assert.equal((await overviewOf("failed")).state, "failed");
-    await deleted(last);
+    await deleteItem(instance, first);
+    assert.equal((await overviewOf(instance, "failed")).state, "failed");
+    await deleteItem(instance, last);
 
-    const { state, text } = await overviewOf("failed");
+    const { state, text } = await overviewOf(instance, "failed");
 
     assert.deepEqual([state, text], ["idle", "An overview."]);
   });
@@ -98,7 +97,7 @@ describe("an Item that leaves its Topic", () => {
 
     const before = overviewJobs(instance).length;
 
-    await deleted(used);
+    await deleteItem(instance, used);
     assert.equal(
       instance.database.count(
         "select count(*) as n from topic_pages join topics on topics.id = topic_pages.topic_id where topics.key = 'built' and overview is not null",

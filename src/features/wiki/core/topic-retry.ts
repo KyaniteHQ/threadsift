@@ -46,9 +46,7 @@ async function retryingTopic(
     case "restoring":
       return refusedAs("restoring", db, shown);
     case "stale":
-      return (await libraryChanged(db, shown))
-        ? { outcome: "library-changed" }
-        : retryingTopic(ports, topic, shown);
+      return retryingTopic(ports, topic, shown);
     case "open": {
       const retried = await whileOpen(() =>
         heldBatch(

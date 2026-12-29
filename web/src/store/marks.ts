@@ -13,7 +13,7 @@ export type MarkAnswer =
 
 export type MarkTrouble = "not-marked" | "unanswered" | "no-route";
 
-export interface MarkOutcome {
+interface MarkOutcome {
   readonly answered: (item: Item, origin: Origin) => void;
   readonly missing: () => void;
   readonly replaced: () => void;

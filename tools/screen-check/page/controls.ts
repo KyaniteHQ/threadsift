@@ -1,10 +1,12 @@
 import { colorOf, contrast, groundOf, isLight, over } from "./color.ts";
 import {
+  CLIPS,
   CONTROLS,
   drawnControls,
   FIELDS,
   isChoice,
   isOff,
+  isTextField,
   layerOf,
   nameOf,
   parentsOf,
@@ -16,7 +18,6 @@ import type { Fault } from "./elements.ts";
 
 const CODE = "code, kbd, pre, samp";
 const CHOICES = "input[type='checkbox'], input[type='radio']";
-const CUTS = new Set(["clip", "hidden"]);
 const PROBES = [
   [0.1, 0.5],
   [0.5, 0.5],
@@ -31,12 +32,10 @@ const PINNED = new Set(["fixed", "sticky"]);
 const TARGETS = `${CONTROLS}, mark, [role='link']`;
 
 function cutValue(element: HTMLElement): Array<Fault> {
-  const isGiven =
-    (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) &&
-    element.readOnly;
+  const isGiven = isTextField(element) && element.readOnly;
   const isWide = element.scrollWidth > element.clientWidth + 1;
   const isCutCode =
-    element.matches(CODE) && CUTS.has(getComputedStyle(element).overflowX) && isWide;
+    element.matches(CODE) && CLIPS.has(getComputedStyle(element).overflowX) && isWide;
 
   return isCutCode || (isGiven && (element.scrollHeight > element.clientHeight + 1 || isWide))
     ? [{ rule: "value-cut", what: `${placeOf(element)} hides a part of the value it shows` }]

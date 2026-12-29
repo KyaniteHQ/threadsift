@@ -17,6 +17,7 @@ import {
   unwrapped,
   variableOf,
 } from "./test-syntax.ts";
+import { LOOPS } from "./tree.ts";
 
 type Node = ESTree.Node;
 
@@ -35,14 +36,6 @@ const DEADLINE =
   /\b(?:Date|performance)\.now\(\)(?:\s*-\s*[\w.]+)?\s*[<>]|[<>]=?\s*(?:Date|performance)\.now\(\)/u;
 
 const CLOCK = /\b(?:Date|performance)\.now\(\)/u;
-
-const LOOPS = new Set([
-  "ForStatement",
-  "ForOfStatement",
-  "ForInStatement",
-  "WhileStatement",
-  "DoWhileStatement",
-]);
 
 const SETTLES = new Set(["rejects", "doesNotReject"]);
 
@@ -124,7 +117,7 @@ function isGivenUp(context: Context, call: ESTree.CallExpression, seen: Set<Node
   );
 }
 
-export function isSleep(context: Context, wrapped: Node, seen = new Set<Node>()): boolean {
+function isSleep(context: Context, wrapped: Node, seen = new Set<Node>()): boolean {
   const node = unwrapped(wrapped);
 
   if (node.type !== "CallExpression") return resolvesOnTimer(context, node);

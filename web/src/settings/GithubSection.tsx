@@ -1,8 +1,6 @@
 import type { GithubSettingsView } from "../../../src/core/contract/github-contract.ts";
-import { SECRET_INPUT_MAX } from "../../../src/core/contract/secret-input.ts";
 import type { Loaded } from "../base/loaded.ts";
 import { githubException } from "../base/setting-exceptions.ts";
-import { FIELD_TEXT } from "../base/text.ts";
 import { FormField } from "../kit/FormField.tsx";
 import { KeyProblem, SettingGuide } from "../kit/SettingParts.tsx";
 import { SettingsActions, SettingsForm, SettingsResult } from "../kit/SettingsForm.tsx";
@@ -14,18 +12,10 @@ import {
   TOKEN_PROBLEMS,
 } from "./github-text.ts";
 import { LoadedSection } from "./LoadedSection.tsx";
+import { SAVED_TOKEN, TOKEN } from "./token-kinds.ts";
 import { GITHUB_STATE_ID, useGithubForm } from "./use-github-form.ts";
 
-const TOKEN_KIND = {
-  name: "token",
-  type: "password",
-  autoComplete: "off",
-  required: true,
-  maxLength: SECRET_INPUT_MAX,
-  placeholder: TOKEN_PLACEHOLDER,
-} as const;
-
-const SAVED_TOKEN_KIND = { ...TOKEN_KIND, placeholder: FIELD_TEXT.saved } as const;
+const NEW_TOKEN = { ...TOKEN, placeholder: TOKEN_PLACEHOLDER } as const;
 
 function GithubForm({
   view,
@@ -39,7 +29,7 @@ function GithubForm({
         <FormField
           field={form.token}
           label={GITHUB_TEXT.fieldLabel}
-          kind={view.token === "saved" ? SAVED_TOKEN_KIND : TOKEN_KIND}
+          kind={view.token === "saved" ? SAVED_TOKEN : NEW_TOKEN}
           help={GITHUB_TEXT.fieldHelp}
         />
         <KeyProblem id={GITHUB_STATE_ID} text={TOKEN_PROBLEMS[view.token]} />

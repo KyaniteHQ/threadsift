@@ -1,6 +1,14 @@
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { bindingOf, bodyOf, importedText, isGlobalCall, isSame, unwrapped } from "./tool-calls.ts";
+import {
+  bindingOf,
+  bodyOf,
+  importedText,
+  isGlobalCall,
+  isSame,
+  namesIn,
+  unwrapped,
+} from "./tool-calls.ts";
 import { calledMethod, FUNCTIONS, propertyOf, someWithin } from "./tree.ts";
 
 type Node = ESTree.Node;
@@ -155,13 +163,7 @@ function answersOf(context: Context, scope: Node, call: Call): Answers {
   const held = new Set<string>();
   const judged = new Set<string>();
   const keep = (names: Set<string>, pattern: Node): void => {
-    someWithin(pattern, (inner) => {
-      const name = bindingOf(context, inner);
-
-      if (name !== null) names.add(name);
-
-      return false;
-    });
+    for (const name of namesIn(context, pattern)) names.add(name);
   };
   const bind = (target: Node, value: Node): void => {
     const source = beforeChain(value);

@@ -10,7 +10,7 @@ import {
   namesIn,
   reaches,
 } from "./tool-calls.ts";
-import { calledMethod, FUNCTIONS, propertyOf, someWithin } from "./tree.ts";
+import { calledMethod, calledName, FUNCTIONS, propertyOf, someWithin } from "./tree.ts";
 
 type Node = ESTree.Node;
 const CLOCKS: ReadonlySet<string | null> = new Set(["aborted", "throwIfAborted"]);
@@ -47,7 +47,7 @@ function goesOut(context: Context, way: Node): boolean {
     if (inner.type !== "CallExpression") return false;
 
     const body = bodyOf(context, inner.callee);
-    const name = inner.callee.type === "Identifier" ? inner.callee.name : calledMethod(inner);
+    const name = calledName(inner);
 
     return body === null
       ? LEAVES.test(name ?? "")

@@ -1,21 +1,12 @@
 import assert from "node:assert/strict";
 
-import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
 import { assertRestoredAlike, exportChanging, readyEntries } from "./export-change-run.ts";
+import { savedNote } from "./export-restore-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
 
 const PASSAGE = "quartz seam";
-
-async function savedNote(instance: Instance, id: number, body: string): Promise<void> {
-  const { note } = await instance.detail(id);
-
-  await instance.read("PUT", `/api/items/${String(id)}/note`, NoteResponseSchema, {
-    body,
-    revision: note.revision,
-  });
-}
 
 const KEPT_ROWS = [
   "select id from items order by id",

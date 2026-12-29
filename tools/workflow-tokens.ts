@@ -1,4 +1,4 @@
-import { atStep, jobsOf, stepsOf } from "./workflow-files.ts";
+import { atJob, atStep, canWrite, jobsOf, stepsOf } from "./workflow-files.ts";
 import type { Automation, PlacedJob, Step } from "./workflow-files.ts";
 import { reachedBy } from "./workflow-programs.ts";
 
@@ -14,8 +14,6 @@ const CHECKOUT = /^actions\/checkout@/u;
 const WITHOUT_TOKEN = /^actions\/(?:cache|(?:up|down)load-artifact)(?:\/\w+)?@/u;
 const READS_ONLY = /^(?:actions\/setup-[\w-]+|cachix\/[\w-]+|docker\/setup-[\w-]+)@/u;
 
-const canWrite = (permissions: unknown): boolean =>
-  JSON.stringify(permissions ?? null).includes("write");
 const isNothing = (permissions: unknown): boolean =>
   typeof permissions === "object" &&
   permissions !== null &&
@@ -24,8 +22,8 @@ const isNothing = (permissions: unknown): boolean =>
 const isAction = ({ uses }: Step): boolean => uses !== "" && !uses.startsWith("./");
 
 function unusedTokens(automation: Automation, placed: PlacedJob): Problems {
-  const { workflow, name, job } = placed;
-  const at = `${workflow.path}:${String(workflow.lineOf(["jobs", name]))}: job ${name}`;
+  const { workflow, job } = placed;
+  const at = atJob(placed);
   const steps = stepsOf(automation, placed);
   const texts = steps.map(({ step }) => reachedBy(automation.scripts, step.run));
   const granted = job.permissions ?? workflow.permissions;

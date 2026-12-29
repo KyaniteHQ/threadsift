@@ -65,6 +65,7 @@ function attributesOf(created: Node): ReadonlyMap<string, Node> {
 }
 
 interface Parts {
+  readonly nodes: ReadonlyArray<Node>;
   readonly values: ReadonlyMap<string, Node>;
   readonly functions: ReadonlyMap<string, FunctionNode>;
   readonly fills: ReadonlyMap<string, ReadonlyArray<Node>>;
@@ -91,7 +92,7 @@ function partsOf(program: ESTree.Program): Parts {
 
   if (before !== undefined) return before;
 
-  const nodes = nodesIn(program);
+  const nodes = program.body.flatMap((statement) => nodesIn(statement));
   const fills = Map.groupBy(
     nodes.flatMap((node) => {
       const [name, children] = filled(node) ?? ["", []];
@@ -101,6 +102,7 @@ function partsOf(program: ESTree.Program): Parts {
     ({ name }) => name,
   );
   const parts: Parts = {
+    nodes,
     values: new Map(
       nodes.flatMap((node) =>
         node.type === "VariableDeclarator" && node.id.type === "Identifier" && node.init !== null
@@ -258,7 +260,7 @@ function isHint(program: ESTree.Program, node: Node): boolean {
 }
 
 function hasHint(program: ESTree.Program, input: string): boolean {
-  return nodesIn(program).some((node) => {
+  return partsOf(program).nodes.some((node) => {
     if (node.type !== "CallExpression") return false;
 
     const together = node.arguments.flatMap((argument) =>
@@ -292,7 +294,7 @@ function isRefused(program: ESTree.Program, input: string): boolean {
     nodesIn(scope).some((node) => memberName(node) === "value" && targetOf(node) === input);
   const values = valuesOf(program);
 
-  return nodesIn(program).some(
+  return partsOf(program).nodes.some(
     (node) =>
       node.type === "IfStatement" &&
       refuses(node) &&
@@ -304,9 +306,9 @@ function isRefused(program: ESTree.Program, input: string): boolean {
   );
 }
 
-function targetsOf(program: Node, attribute: string): ReadonlySet<string> {
+function targetsOf(program: ESTree.Program, attribute: string): ReadonlySet<string> {
   return new Set(
-    nodesIn(program).flatMap((node) => {
+    partsOf(program).nodes.flatMap((node) => {
       if (node.type !== "CallExpression" || node.callee.type !== "MemberExpression") return [];
 
       const [name] = node.arguments;
@@ -331,7 +333,7 @@ function isTied(program: ESTree.Program, input: string, attribute: string): bool
 
   return (
     targets.has(input) ||
-    nodesIn(program).some(
+    partsOf(program).nodes.some(
       (node) =>
         node.type === "Property" &&
         node.value.type === "Identifier" &&
@@ -373,7 +375,7 @@ export const stablePagePartsRule = defineRule({
         }
       },
       Program(program) {
-        for (const node of program.body.flatMap((statement) => nodesIn(statement))) {
+        for (const node of partsOf(program).nodes) {
           const scope = functionAround(node);
 
           if (scope !== null && lostWith(program, node) && !keepsFocus(scope, node)) {

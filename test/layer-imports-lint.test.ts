@@ -1,17 +1,8 @@
 import { join } from "node:path";
 
-import { RuleTester } from "oxlint/plugins-dev";
-import { it } from "vitest";
-
 import { layerImportsRule } from "../tools/oxlint/threadsift/rules/layer-imports.ts";
 import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
-
-RuleTester.describe = (_name, run) => {
-  run();
-};
-RuleTester.it = (name, run) => {
-  it(name, run);
-};
+import { RuleTester } from "./lint-cases.ts";
 
 const inLog = join(REPOSITORY_ROOT, "web/src/log/LogPage.tsx");
 const inBase = join(REPOSITORY_ROOT, "web/src/base/pages.ts");

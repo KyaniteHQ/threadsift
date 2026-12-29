@@ -1,4 +1,16 @@
-import { app, drawnControls, FIELDS, holderOf, isDrawn, px, wordsOf } from "./elements.ts";
+import {
+  app,
+  drawnControls,
+  FIELDS,
+  holderOf,
+  isDrawn,
+  isTextField,
+  px,
+  scrolls,
+  setValue,
+  takesDigits,
+  wordsOf,
+} from "./elements.ts";
 import { calm } from "./look.ts";
 
 const PRESSABLE =
@@ -137,10 +149,12 @@ export const isHeld = (): boolean =>
   pressed.isConnected &&
   (pressed.matches(":disabled") || pressed.closest("[aria-disabled='true']") !== null);
 
-function keyed(): Array<readonly [string, HTMLElement]> {
+function numbered<Each extends Element>(
+  elements: ReadonlyArray<Each>,
+): Array<readonly [string, Each]> {
   const seen = new Map<string, number>();
 
-  return usable().map((element) => {
+  return elements.map((element) => {
     const kind = kindOf(element);
     const nth = seen.get(kind) ?? 0;
 
@@ -149,6 +163,8 @@ function keyed(): Array<readonly [string, HTMLElement]> {
     return [`${kind} #${String(nth)}`, element] as const;
   });
 }
+
+const keyed = () => numbered(usable());
 
 const find = (key: string) => keyed().find(([each]) => each === key)?.[1];
 
@@ -300,9 +316,6 @@ Object.defineProperty(navigator.clipboard, "writeText", {
 const scrolled = () =>
   [...document.querySelectorAll("*")].reduce((sum, element) => sum + element.scrollTop, 0);
 
-const isTextField = (field: Element): field is HTMLInputElement | HTMLTextAreaElement =>
-  field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement;
-
 const textFields = (within: Element) =>
   [...within.querySelectorAll(TYPED)].flatMap((field) =>
     isTextField(field) && isDrawn(field) ? [field] : [],
@@ -311,33 +324,14 @@ const textFields = (within: Element) =>
 function sampleFor(field: HTMLInputElement | HTMLTextAreaElement, nth: number): string {
   if (field.type === "url" || field.inputMode === "url") return "https://typed.example/hook";
 
-  if (field.type === "number" || ["decimal", "numeric"].includes(field.inputMode)) {
-    return String(nth + 3);
-  }
+  if (takesDigits(field)) return String(nth + 3);
 
   if (field instanceof HTMLTextAreaElement) return `https://typed.example/line-${String(nth)}`;
 
   return `typed/value-${String(nth)}-1234567890`;
 }
 
-function setValue(field: HTMLInputElement | HTMLTextAreaElement, value: string): void {
-  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")?.set?.call(field, value);
-  field.dispatchEvent(new Event("input", { bubbles: true }));
-  field.dispatchEvent(new Event("change", { bubbles: true }));
-}
-
-function namedFields(): Array<readonly [string, HTMLInputElement | HTMLTextAreaElement]> {
-  const seen = new Map<string, number>();
-
-  return textFields(app()).map((field) => {
-    const kind = kindOf(field);
-    const nth = seen.get(kind) ?? 0;
-
-    seen.set(kind, nth + 1);
-
-    return [`${kind} #${String(nth)}`, field] as const;
-  });
-}
+const namedFields = () => numbered(textFields(app()));
 
 const BLOCK = "form, section, [role='dialog']";
 
@@ -662,8 +656,7 @@ export function focusScrolls(): Looked {
   const scrollers = [...document.querySelectorAll("*")].filter(
     (element) =>
       element.scrollHeight > element.clientHeight + PARAGRAPH &&
-      (element === document.scrollingElement ||
-        ["auto", "scroll"].includes(getComputedStyle(element).overflowY)),
+      (element === document.scrollingElement || scrolls(element)),
   );
   const starts = scrollers.map((scroller) => scroller.scrollTop);
   let seen = 0;
@@ -760,7 +753,7 @@ const openedHeadings = () =>
       heading.closest("header")?.parentElement?.closest("main, section, article") !== null,
   );
 
-export interface Headings {
+interface Headings {
   readonly pages: number;
   readonly opened: number;
   readonly untitled: ReadonlyArray<string>;

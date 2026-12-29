@@ -92,16 +92,19 @@ async function runUnit(
 
   if (isClosed(outcome)) return "applying";
 
-  return runUnits(ports, id, run.kind, units + 1);
+  if (outcome === "ended") return answerOf(ports.db, id, AFTER_RUN);
+
+  return runUnits(ports, id, run.kind, units + 1, outcome);
 }
 
 async function runUnits(
   ports: JobPorts,
   id: number,
   kind: MergeKind,
-  units: number,
+  units = 0,
+  advanced: Readonly<MergeRow> | null = null,
 ): Promise<RunAnswer> {
-  const run = await readRun(ports.db, id, kind);
+  const run = advanced ?? (await readRun(ports.db, id, kind));
 
   if (run === undefined) return answerOf(ports.db, id, AFTER_RUN);
 
@@ -125,7 +128,7 @@ export async function acceptMerge(
 
   const [claim] = claimed?.[0] ?? [];
 
-  return claim === undefined ? answerOf(db, id, UNCLAIMED) : runUnits(ports, id, kind, 0);
+  return claim === undefined ? answerOf(db, id, UNCLAIMED) : runUnits(ports, id, kind);
 }
 
 export async function continueMerges(ports: JobPorts): Promise<void> {
@@ -136,6 +139,6 @@ export async function continueMerges(ports: JobPorts): Promise<void> {
 
   await runs.reduce(async (earlier, { id, kind }) => {
     await earlier;
-    await runUnits(ports, id, kind, 0);
+    await runUnits(ports, id, kind);
   }, Promise.resolve());
 }

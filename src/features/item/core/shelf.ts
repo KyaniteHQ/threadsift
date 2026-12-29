@@ -17,7 +17,7 @@ import type { ShelfQuery } from "./shelf-reads.ts";
 
 const READS = 3;
 
-export type ShelfUnsettled = { readonly kind: "day-changing" };
+type ShelfUnsettled = { readonly kind: "day-changing" };
 
 const UNSETTLED: ShelfUnsettled = { kind: "day-changing" };
 

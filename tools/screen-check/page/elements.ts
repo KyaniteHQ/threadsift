@@ -9,6 +9,8 @@ export const CONTROLS =
 export const FIELDS =
   "select, textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='submit'], [type='button'])";
 
+export const PSEUDO_BOXES = [undefined, "::before", "::after"] as const;
+
 const UNSEEN = ".vh, .skip, [inert]";
 const LABEL_LENGTH = 32;
 
@@ -26,6 +28,18 @@ export const drawnControls = (wanted: string): Array<HTMLElement> =>
 
 export const isChoice = (element: Element): element is HTMLInputElement =>
   element instanceof HTMLInputElement && ["checkbox", "radio"].includes(element.type);
+
+export const isTextField = (field: Element): field is HTMLInputElement | HTMLTextAreaElement =>
+  field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement;
+
+export const takesDigits = (field: HTMLInputElement | HTMLTextAreaElement) =>
+  field.type === "number" || ["decimal", "numeric"].includes(field.inputMode);
+
+export function setValue(field: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")?.set?.call(field, value);
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  field.dispatchEvent(new Event("change", { bubbles: true }));
+}
 
 export const holderOf = (element: Element): Element =>
   isChoice(element) ? (element.closest("label") ?? element.labels?.[0] ?? element) : element;
@@ -92,7 +106,9 @@ export function placeOf(element: Element): string {
     : `${classesOf(parent)} > ${nameOf(element)}`;
 }
 
-const SCROLLS = new Set(["auto", "scroll"]);
+export const CLIPS = new Set(["clip", "hidden"]);
+
+export const SCROLLS = new Set(["auto", "scroll"]);
 
 export const scrolls = (element: Element) => SCROLLS.has(getComputedStyle(element).overflowY);
 

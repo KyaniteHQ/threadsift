@@ -4,10 +4,6 @@ import type { Resources } from "../sample-instance/resources.ts";
 
 const STOP_MS = 5000;
 
-export interface Stoppable {
-  readonly stop: () => Promise<void>;
-}
-
 async function within(release: () => Promise<void>): Promise<void> {
   const timer = new AbortController();
   const expired = delay(STOP_MS, undefined, { signal: timer.signal }).then(() => {

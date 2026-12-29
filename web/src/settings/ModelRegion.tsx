@@ -75,19 +75,18 @@ function remember(
   database: string,
   target: string,
   savedTarget: string | null,
-  width: number,
+  { width, height }: Readonly<{ width: number; height: number }>,
   modelNode: HTMLElement,
   effortNode: HTMLElement | null,
 ) {
-  if ((modelNode.querySelector<HTMLInputElement>('input[type="search"]')?.value ?? "") !== "") {
-    return;
-  }
+  const search = modelNode.querySelector<HTMLInputElement>('input[type="search"]');
+  if ((search?.value ?? "") !== "") return;
   const layout: Layout = {
     width,
-    modelHeight: modelNode.getBoundingClientRect().height,
+    modelHeight: height,
     effortHeight: effortNode?.getBoundingClientRect().height ?? 0,
     rows: modelNode.querySelectorAll("[data-choice]").length,
-    filter: modelNode.querySelector('input[type="search"]') !== null,
+    filter: search !== null,
     hasEffort: (effortNode?.firstElementChild ?? null) !== null,
   };
   const layouts = new Map(Object.entries(stored(database)));
@@ -118,12 +117,12 @@ function useRegionLayout({ target, savedTarget, view }: Readonly<RegionProps>, h
     const effortNode = hasEffort ? effortBox.current : null;
     if (!modelNode) throw new Error("Missing mounted Model control");
     const measure = () => {
-      const currentWidth = modelNode.getBoundingClientRect().width;
-      if (currentWidth === 0) return;
-      setWidth(currentWidth);
-      if (settled) setSettledHeight(modelNode.getBoundingClientRect().height);
+      const box = modelNode.getBoundingClientRect();
+      if (box.width === 0) return;
+      setWidth(box.width);
+      if (settled) setSettledHeight(box.height);
       if (!persist || target === null) return;
-      remember(database, target, savedTarget, currentWidth, modelNode, effortNode);
+      remember(database, target, savedTarget, box, modelNode, effortNode);
     };
     measure();
     const observer = new ResizeObserver(measure);

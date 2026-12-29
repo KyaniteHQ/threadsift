@@ -1,12 +1,13 @@
 import { appendFileSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
 import { z } from "zod";
 
 import { errnoCodeOf } from "../src/core/kernel/failure-log.ts";
-import { ReleaseError } from "./release-versions.ts";
+import { ROOT, ReleaseError } from "./release-versions.ts";
 
-export const ROOT = resolve(import.meta.dirname, "..");
+export { ROOT } from "./release-versions.ts";
+
 export const EXTENSION = "extension";
 export const WXT_OUTPUT = join(EXTENSION, ".output");
 
@@ -14,11 +15,13 @@ export const BROWSERS = ["chrome", "firefox"] as const;
 
 export type Browser = (typeof BROWSERS)[number];
 
-export type StoreFile = Browser | "sources";
+type StoreFile = Browser | "sources";
 
 export const STORE_FILES: ReadonlyArray<StoreFile> = ["chrome", "firefox", "sources"];
 
 const PackageSchema = z.object({ name: z.string().min(1), version: z.string().min(1) });
+
+export const ManifestSchema = z.object({ version: z.string().min(1) });
 
 export type Release = Readonly<z.infer<typeof PackageSchema>>;
 
@@ -57,6 +60,11 @@ export function committedPublicKey(): string {
 export function toRunFile(name: "GITHUB_STEP_SUMMARY" | "GITHUB_OUTPUT", text: string): void {
   const file = process.env[name];
   if (file !== undefined && file !== "") appendFileSync(file, text);
+}
+
+export function toRunSummary(text: string): void {
+  process.stdout.write(text);
+  toRunFile("GITHUB_STEP_SUMMARY", text);
 }
 
 export function crxFile({ name, version }: Release): string {

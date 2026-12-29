@@ -7,7 +7,8 @@ import { accept, linkVolume, propose, seedVolume, tagId, tagNames } from "./acce
 import { exportedZip } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, until } from "./library-fixtures.ts";
-import { archiveOff, restoredDone, startedRestore } from "./restore-fixtures.ts";
+import { archiveOff } from "./restore-fixtures.ts";
+import { restoredVersion } from "./restore-generation-fixtures.ts";
 
 const ITEMS = 5200;
 
@@ -31,8 +32,7 @@ describe("a merge that the Export caught after its first unit", () => {
 
     target = await Instance.start({ secretKey: SECRET_KEY });
     await target.setUp();
-    await startedRestore(target, zip);
-    await restoredDone(target);
+    await restoredVersion(target, zip);
   });
 
   afterAll(async () => {

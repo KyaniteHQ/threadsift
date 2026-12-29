@@ -45,7 +45,7 @@ type SessionVerdict = Exclude<
   "not-configured" | "secret-missing" | "unreadable"
 >;
 
-export interface SessionCheck {
+interface SessionCheck {
   readonly verdict: SessionVerdict;
   readonly answer: RedditAnswer | null;
 }

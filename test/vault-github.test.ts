@@ -9,18 +9,15 @@ import { VaultResultSchema } from "../src/core/contract/vault-contract.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import type { Json } from "./instance.ts";
 import { pasteInOrder } from "./library-fixtures.ts";
+import { VAULT_SETTINGS, itemNote } from "./vault-fixtures.ts";
 import { BRANCH, GithubRepository, REPOSITORY, TOKEN } from "./vault-github-fixtures.ts";
 import { nextSweep } from "./weekly-claim-fixtures.ts";
-
-const SETTINGS = "/api/settings/obsidian";
 
 const GITHUB = { mode: "github", repository: REPOSITORY, branch: BRANCH, token: TOKEN };
 
 const SWEEPS_MAX = 12;
 
 const FOLDER_RECORDS = "/.written";
-
-const itemNote = (id: number) => `Threadsift/items/${String(id)}/note-${String(id)}.md`;
 
 const GONE_ITEM = itemNote(999);
 const FOREIGN = {
@@ -68,7 +65,7 @@ describe("the GitHub Vault mirror", () => {
 
   afterEach(() => instance.close());
 
-  const connect = (vault: Json) => instance.read("PUT", SETTINGS, VaultResultSchema, vault);
+  const connect = (vault: Json) => instance.read("PUT", VAULT_SETTINGS, VaultResultSchema, vault);
 
   const waiting = () => instance.database.rowCount("mirror_notes");
 

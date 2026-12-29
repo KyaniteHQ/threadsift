@@ -43,6 +43,10 @@ function limitNames(context: Context, node: ESTree.Node, depth = 0): ReadonlyArr
   ];
 }
 
+function serviceIn(limit: string, judged: ReadonlySet<string>): string | undefined {
+  return limit.split(/[_.]/u).find((word) => judged.has(word.toLowerCase()));
+}
+
 export const serviceLimitRule = defineRule({
   meta: {
     type: "problem",
@@ -64,13 +68,12 @@ export const serviceLimitRule = defineRule({
     },
   },
   createOnce(context) {
-    const judge = (node: ESTree.Node): void => {
-      const path = repositoryPath(context.filename);
-      const [{ services, platforms }] = OptionsSchema.parse(context.options);
-      const judged = new Set(ADAPTERS.test(path) ? services : [...services, ...platforms]);
+    let path = "";
+    let judged: ReadonlySet<string> = new Set();
 
+    const judge = (node: ESTree.Node): void => {
       for (const limit of limitNames(context, node)) {
-        const service = limit.split(/[_.]/u).find((word) => judged.has(word.toLowerCase()));
+        const service = serviceIn(limit, judged);
 
         if (service === undefined || !LIMIT.test(limit)) continue;
         if (path.split(/[/.-]/u).includes(service.toLowerCase())) continue;
@@ -82,6 +85,12 @@ export const serviceLimitRule = defineRule({
     };
 
     return {
+      before() {
+        const [{ services, platforms }] = OptionsSchema.parse(context.options);
+
+        path = repositoryPath(context.filename);
+        judged = new Set(ADAPTERS.test(path) ? services : [...services, ...platforms]);
+      },
       BinaryExpression(node) {
         if (!COMPARED.has(node.operator)) return;
 

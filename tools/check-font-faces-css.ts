@@ -16,10 +16,12 @@ export interface DeclarationRule {
   readonly declarations: ReadonlyArray<Declaration>;
 }
 
-export interface Rule {
+interface Rule {
   readonly selectors: ReadonlyArray<string>;
   readonly stacks: ReadonlyArray<Stack>;
 }
+
+export const withoutComments = (css: string) => css.replaceAll(/\/\*[\s\S]*?\*\//gu, "");
 
 export function segments(css: string): Array<Segment> {
   const found: Array<Segment> = [];
@@ -60,8 +62,10 @@ export function segments(css: string): Array<Segment> {
   return last === "" ? found : [...found, { head: last, body: undefined }];
 }
 
+const plain = (family: string) => family.replace(/^(['"])(.*)\1$/u, "$2");
+
 function familiesOf(value: string): Array<string> {
-  return value.split(",").map((family) => family.trim().replace(/^(['"])(.*)\1$/u, "$2"));
+  return value.split(",").map((family) => plain(family.trim()));
 }
 
 function declarationsIn(body: string): Array<Declaration> {
@@ -87,23 +91,24 @@ export function declarationRulesOf(css: string): Array<DeclarationRule> {
   );
 }
 
+export const fontFacesOf = (css: string) =>
+  declarationRulesOf(css).filter(({ selectors }) => selectors.includes("@font-face"));
+
 export function faceFileProblems(
   name: string,
   sheet: string,
   hasFile: (path: string) => boolean,
 ): Array<string> {
-  return declarationRulesOf(sheet)
-    .filter(({ selectors }) => selectors.includes("@font-face"))
-    .flatMap(({ declarations }) => {
-      const source = declarations.find(([property]) => property === "src")?.[1] ?? "";
-      const files = [...source.matchAll(/url\((["']?)(?<path>[^"')]+)\1\)/gu)].map(
-        ({ groups }) => groups?.["path"] ?? "",
-      );
+  return fontFacesOf(sheet).flatMap(({ declarations }) => {
+    const source = declarations.find(([property]) => property === "src")?.[1] ?? "";
+    const files = [...source.matchAll(/url\((["']?)(?<path>[^"')]+)\1\)/gu)].map(
+      ({ groups }) => groups?.["path"] ?? "",
+    );
 
-      return files.length === 0
-        ? [`${name}: an @font-face names no file`]
-        : files.flatMap((path) => (hasFile(path) ? [] : [`${name}: ${path} does not exist`]));
-    });
+    return files.length === 0
+      ? [`${name}: an @font-face names no file`]
+      : files.flatMap((path) => (hasFile(path) ? [] : [`${name}: ${path} does not exist`]));
+  });
 }
 
 const CAPS_OFF_CENTRE = 0.1;
@@ -119,20 +124,18 @@ export function capProblems(
   sheet: string,
   metricsOf: (path: string) => FontMetrics | null,
 ): Array<string> {
-  const heights = declarationRulesOf(sheet.replaceAll(/\/\*[\s\S]*?\*\//gu, ""))
-    .filter(({ selectors }) => selectors.includes("@font-face"))
-    .flatMap((face) => {
-      const source = face.declarations.find(([property]) => property === "src")?.[1] ?? "";
-      const path = /url\((["']?)(?<path>[^"')]+)\1\)/u.exec(source)?.groups?.["path"];
-      const metrics = path === undefined ? null : metricsOf(path);
+  const heights = fontFacesOf(withoutComments(sheet)).flatMap((face) => {
+    const source = face.declarations.find(([property]) => property === "src")?.[1] ?? "";
+    const path = /url\((["']?)(?<path>[^"')]+)\1\)/u.exec(source)?.groups?.["path"];
+    const metrics = path === undefined ? null : metricsOf(path);
 
-      if (metrics === null) return [];
+    if (metrics === null) return [];
 
-      const ascent = overrideOf(face, "ascent-override") ?? metrics.ascent;
-      const descent = overrideOf(face, "descent-override") ?? metrics.descent;
+    const ascent = overrideOf(face, "ascent-override") ?? metrics.ascent;
+    const descent = overrideOf(face, "descent-override") ?? metrics.descent;
 
-      return [(metrics.capHeight - ascent + descent) / 2];
-    });
+    return [(metrics.capHeight - ascent + descent) / 2];
+  });
   const worst = heights.toSorted((one, other) => Math.abs(other) - Math.abs(one))[0];
 
   if (worst === undefined) {
@@ -160,8 +163,6 @@ export function rulesOf(css: string, names: ReadonlyArray<string>): Array<Rule> 
 const GENERIC =
   /^(?:var\(|ui-|system-ui$|(?:sans-serif|serif|monospace|cursive|fantasy|math|emoji|inherit|initial|unset|revert|revert-layer)$)/u;
 
-const plain = (family: string) => family.replace(/^(['"])(.*)\1$/u, "$2");
-
 function listIn(name: string, value: string): Array<string> {
   const [first = "", ...rest] = listOf(value);
 
@@ -183,12 +184,10 @@ const keepsPlace = (face: DeclarationRule) =>
 
 function steadyFamilies(sheets: ReadonlyArray<Source>): ReadonlySet<string> {
   const faces = sheets.flatMap(({ text }) =>
-    declarationRulesOf(text.replaceAll(/\/\*[\s\S]*?\*\//gu, "")).flatMap((rule) =>
-      rule.selectors.includes("@font-face")
-        ? rule.declarations.flatMap(([name, value]) =>
-            name === "font-family" ? [{ family: plain(value), isSteady: keepsPlace(rule) }] : [],
-          )
-        : [],
+    fontFacesOf(withoutComments(text)).flatMap((rule) =>
+      rule.declarations.flatMap(([name, value]) =>
+        name === "font-family" ? [{ family: plain(value), isSteady: keepsPlace(rule) }] : [],
+      ),
     ),
   );
   const late = new Set(faces.flatMap(({ family, isSteady }) => (isSteady ? [] : [family])));

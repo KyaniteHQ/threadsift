@@ -6,7 +6,7 @@ import type { XThreadValue } from "../src/core/contract/x-wire.ts";
 import type { Instance } from "./instance.ts";
 import { digestOf } from "./x-intake-bodies.ts";
 import { insertedXItem } from "./x-intake-fixtures.ts";
-import { thread } from "./x-thread-fixtures.ts";
+import { thread, withQuote } from "./x-thread-fixtures.ts";
 import { allJudged, storedForVerification } from "./x-verify-stored-fixtures.ts";
 
 const PNG_BASE64 =
@@ -69,6 +69,15 @@ export async function pictured(instance: Instance, itemId: number, handle: strin
   return key;
 }
 
+export async function storedPhoto(instance: Instance, itemId: number, key: string): Promise<void> {
+  await instance.core.files.put(key, new TextEncoder().encode("photo"));
+  instance.database.exec(
+    "insert into media (item_id, source_url, position, outcome, file_key, content_type, size, role, alt) values (?, 'https://pbs.twimg.com/media/quoted.png', 0, 'stored', ?, 'image/png', 5, 'photo', '')",
+    itemId,
+    key,
+  );
+}
+
 export async function picturesOf(instance: Instance, itemId: number) {
   const rows = instance.database.rows(
     z.object({ handle: z.string(), key: z.string().nullable(), outcome: z.string().nullable() }),
@@ -89,13 +98,5 @@ export async function picturesOf(instance: Instance, itemId: number) {
 }
 
 export function quoting(statusId: string, quoted: string, text = "The quoted words.") {
-  const read = thread([], { id: statusId });
-
-  return XThreadSchema.parse({
-    ...read,
-    post: {
-      ...read.post,
-      quoted: [{ id: quoted, author: "carol", text, postedAt: null }],
-    },
-  });
+  return XThreadSchema.parse(withQuote(thread([], { id: statusId }), quoted, text, null));
 }

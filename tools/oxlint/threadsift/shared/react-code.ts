@@ -1,8 +1,15 @@
-import type { Context, ESTree, Variable } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
+
+import { variableOf } from "./bindings.ts";
+import { calledName as calleeName, functionAround, isFunction } from "./tree.ts";
+import type { FunctionNode } from "./tree.ts";
+import { bare as plain, constantOf, isReference } from "./values.ts";
+
+export { calleeName, functionAround, isFunction, plain, variableOf };
+export { exits } from "./tree.ts";
+export type { FunctionNode };
 
 export type Node = ESTree.Node;
-
-export type FunctionNode = ESTree.Function | ESTree.ArrowFunctionExpression;
 
 interface StateFlag {
   readonly value: string;
@@ -22,14 +29,6 @@ function isNode(value: unknown): value is Node {
     "type" in value &&
     typeof value.type === "string" &&
     "range" in value
-  );
-}
-
-export function isFunction(node: Node): node is FunctionNode {
-  return (
-    node.type === "FunctionDeclaration" ||
-    node.type === "FunctionExpression" ||
-    node.type === "ArrowFunctionExpression"
   );
 }
 
@@ -64,14 +63,6 @@ export function nodesIn(
   return found;
 }
 
-export function functionAround(start: Node): FunctionNode | null {
-  for (let node = start.parent; node !== null; node = node.parent) {
-    if (isFunction(node)) return node;
-  }
-
-  return null;
-}
-
 export function nameOfFunction(node: FunctionNode): string | null {
   if (node.type !== "ArrowFunctionExpression" && node.id !== null) return node.id.name;
 
@@ -85,43 +76,12 @@ export function nameOfFunction(node: FunctionNode): string | null {
     : null;
 }
 
-export function calleeName(node: Node): string | null {
-  if (node.type !== "CallExpression") return null;
-
-  const { callee } = node;
-
-  if (callee.type === "Identifier") return callee.name;
-
-  return callee.type === "MemberExpression" &&
-    !callee.computed &&
-    callee.property.type === "Identifier"
-    ? callee.property.name
-    : null;
-}
-
 export function isEffect(node: Node): node is ESTree.CallExpression {
   return node.type === "CallExpression" && EFFECTS.has(calleeName(node) ?? "");
 }
 
 export function names(context: Context, root: Node, name: string): boolean {
   return nodesIn(context, root).some((node) => node.type === "Identifier" && node.name === name);
-}
-
-export function variableOf(context: Context, identifier: Node): Variable | null {
-  if (identifier.type !== "Identifier") return null;
-
-  for (
-    let scope: ReturnType<typeof context.sourceCode.getScope> | null =
-      context.sourceCode.getScope(identifier);
-    scope !== null;
-    scope = scope.upper
-  ) {
-    const variable = scope.set.get(identifier.name);
-
-    if (variable !== undefined) return variable;
-  }
-
-  return null;
 }
 
 export function functionOf(context: Context, node: Node | null | undefined): FunctionNode | null {
@@ -186,35 +146,11 @@ export function stateHeldAround(context: Context, start: Node): ReadonlyArray<St
   return held;
 }
 
-const WRAPPERS = new Set<string>([
-  "ChainExpression",
-  "ParenthesizedExpression",
-  "TSAsExpression",
-  "TSNonNullExpression",
-  "TSSatisfiesExpression",
-]);
-
-export function plain(node: Node): Node {
-  return WRAPPERS.has(node.type) && "expression" in node && isNode(node.expression)
-    ? plain(node.expression)
-    : node;
-}
-
-function constantOf(context: Context, node: Node): ESTree.VariableDeclarator | null {
-  const definition = variableOf(context, node)?.defs[0];
-
-  return definition?.node.type === "VariableDeclarator" &&
-    definition.parent?.type === "VariableDeclaration" &&
-    definition.parent.kind === "const"
-    ? definition.node
-    : null;
-}
-
 export function valueOf(context: Context, node: Node): Node {
   let at = plain(node);
 
   for (let depth = 0; depth < DEPTH_MAX; depth++) {
-    const constant = constantOf(context, at);
+    const constant = isReference(at) ? constantOf(context, at) : null;
 
     if (constant?.id.type !== "Identifier" || constant.init === null) return at;
 
@@ -276,7 +212,7 @@ export function pathOf(context: Context, node: Node, depth = 0): string | null {
     return object === null || key === null ? null : `${object}.${key}`;
   }
 
-  if (at.type !== "Identifier") return null;
+  if (!isReference(at)) return null;
 
   const constant = depth < DEPTH_MAX ? constantOf(context, at) : null;
 
@@ -354,12 +290,6 @@ export function reached(
   }
 
   return found;
-}
-
-export function exits(statement: Node): boolean {
-  const last = statement.type === "BlockStatement" ? statement.body.at(-1) : statement;
-
-  return last?.type === "ReturnStatement" || last?.type === "ThrowStatement";
 }
 
 export function cleanupOf(context: Context, effect: Node): FunctionNode | null {

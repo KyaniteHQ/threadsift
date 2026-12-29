@@ -8,8 +8,8 @@ import { items, searchParts } from "../src/core/schema/schema.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { notePartWrites } from "../src/features/item/core/search.ts";
 import { savedLibrary } from "./export-restore-fixtures.ts";
-import { restoredDone, uploadedRestore, watchedSearchSteps } from "./restore-fixtures.ts";
-import { fresh, savedX } from "./restore-generation-fixtures.ts";
+import { watchedSearchSteps } from "./restore-fixtures.ts";
+import { fresh, restoredVersion, savedX } from "./restore-generation-fixtures.ts";
 import { workerRestore } from "./restore-worker-fixtures.ts";
 
 const wholeParts = (db: Database) =>
@@ -41,9 +41,7 @@ it("restores a file-backed Item and more Items than one guard holds on D1 and R2
     ...notePartWrites(source.core.db, eq(items.id, highlightedId), body),
   ]);
   const { zip, key, id: itemId } = await savedX(source);
-  const id = await uploadedRestore(target, zip);
-  assert.equal((await target.send("POST", "/api/restore/" + String(id) + "/start")).status, 202);
-  await restoredDone(target);
+  await restoredVersion(target, zip);
   assert.deepEqual(steps, [ids, [itemId]]);
   await refresh();
   assert.equal((await target.detail(itemId)).postText, key);

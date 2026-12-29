@@ -51,7 +51,7 @@ export function fetchRelatedPick(id: number, signal: AbortSignal): Promise<boole
   );
 }
 
-async function writeAnswerOf(response: Response): Promise<WriteAnswer> {
+export async function writeAnswerOf(response: Response): Promise<WriteAnswer> {
   if (response.status === 409) {
     return { kind: "changed", item: (await parsedBody(response, ItemChangedSchema)).item };
   }

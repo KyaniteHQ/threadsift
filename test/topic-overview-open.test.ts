@@ -6,7 +6,7 @@ import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
 import { topicApiPath } from "../src/core/contract/topic-path.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { paste, saveProvider } from "./library-fixtures.ts";
+import { deleteItem, paste, saveProvider } from "./library-fixtures.ts";
 import { failureOf, storePage } from "./overview-gap-fixtures.ts";
 
 describe("a published Digest opens the Topic overview run when a Provider is saved", () => {
@@ -37,10 +37,6 @@ const topicPage = (instance: Instance) => instance.read("GET", TOPIC_PATH, Topic
 
 const saveAndPublish = (instance: Instance, slug: string) =>
   paste(instance, slug, { title: slug, topic: TOPIC });
-
-async function deleteItem(instance: Instance, id: number): Promise<void> {
-  assert.equal((await instance.send("DELETE", `/api/items/${String(id)}`)).status, 204);
-}
 
 describe("deleting an Item with no Provider saved", () => {
   let instance: Instance;

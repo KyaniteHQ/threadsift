@@ -6,19 +6,27 @@ import { knownLook } from "../../src/core/contract/look-contract.ts";
 import type { Instance } from "./instance.ts";
 import type { Rig, View } from "./rig.ts";
 
-function cookieOf(instance: Readonly<Instance>) {
-  const at = instance.cookie.indexOf("=");
-
-  return {
-    name: instance.cookie.slice(0, at),
-    value: instance.cookie.slice(at + 1),
-    domain: "127.0.0.1",
-    path: "/",
-    secure: true,
-    httpOnly: true,
-    sameSite: "Lax" as const,
-  };
+interface Cookie {
+  readonly name: string;
+  readonly value: string;
 }
+
+export function cookieOf({ cookie }: Pick<Instance, "cookie">): Cookie {
+  const at = cookie.indexOf("=");
+
+  return { name: cookie.slice(0, at), value: cookie.slice(at + 1) };
+}
+
+export const browserCookie = ({ name, value }: Cookie) => ({
+  name,
+  value,
+  domain: "127.0.0.1",
+  path: "/",
+  expires: -1,
+  httpOnly: true,
+  secure: true,
+  sameSite: "Lax" as const,
+});
 
 function withoutScrollbarRoom(): void {
   const sheet = new CSSStyleSheet();
@@ -49,7 +57,7 @@ export function dropFocus(): void {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 }
 
-export interface SignedInPage {
+interface SignedInPage {
   readonly page: Readonly<
     Pick<Page, "evaluate" | "getByRole" | "getByText" | "goto" | "locator" | "screenshot">
   >;
@@ -67,7 +75,7 @@ export async function onSignedInPage<Result>(
 
   return rig.inContext(view, async (context) => {
     await context.route(/\/api\/items\/\d+\/(?:read|reading-progress)$/u, (route) => route.abort());
-    await context.addCookies([cookieOf(instance)]);
+    await context.addCookies([browserCookie(cookieOf(instance))]);
     await context.addInitScript(
       ([key, value]) => {
         localStorage.setItem(key ?? "", value ?? "");

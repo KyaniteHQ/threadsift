@@ -13,7 +13,7 @@ import { Status, rowIds } from "./ItemRowParts.tsx";
 import { RowTitle } from "./ItemRowTitle.tsx";
 import { ReadDot } from "./ReadDot.tsx";
 
-export type RowActions = Readonly<{
+type RowActions = Readonly<{
   attended: () => void;
   tryAgain: (item: Item) => void;
   open: (id: number) => void;

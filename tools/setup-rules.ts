@@ -4,7 +4,7 @@ import type { Source } from "./workflow-files.ts";
 
 type Problems = ReadonlyArray<string>;
 
-export interface TypeProject {
+interface TypeProject {
   readonly path: string;
   readonly extends?: string | undefined;
   readonly include: ReadonlyArray<string>;

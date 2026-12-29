@@ -7,9 +7,9 @@ import {
   VerifyResultSchema,
 } from "../src/core/contract/ai-settings-contract.ts";
 import { DigestSchema } from "../src/core/contract/digest-schema.ts";
-import { ItemDetailResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { SETUP_CODE_MIN } from "../src/core/contract/setup-code.ts";
 import { digestStates, pasteStep, readTopicPage } from "./live-reads.ts";
+import { itemDetail } from "./saved-item.ts";
 import { savedXThreadThroughIntake, setUpLiveOwner } from "./x-live-flow.ts";
 import type { LiveOwner } from "./x-live-flow.ts";
 
@@ -78,11 +78,7 @@ async function expectCallerDigest(
   id: number,
   sent: Digest,
 ): Promise<void> {
-  const answer = await request.get(`/api/items/${String(id)}`);
-
-  expect(answer.status()).toBe(200);
-
-  const { item } = ItemDetailResponseSchema.parse(await answer.json());
+  const item = await itemDetail(request, id);
 
   expect(
     { topic: item.digestTopic, digest: item.digest },

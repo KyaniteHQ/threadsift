@@ -6,10 +6,8 @@ import { ImportStateSchema } from "../src/core/contract/import-contract.ts";
 import { Instance } from "./instance.ts";
 import { createAgentToken } from "./mcp-client.ts";
 import { redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
-import { holdLibrary, refusal } from "./restore-fixtures.ts";
-import { PASTE_HELD } from "./restoring-fixtures.ts";
-
-const xLink = (id: number): string => `https://x.com/someone/status/${String(id)}`;
+import { holdLibrary } from "./restore-fixtures.ts";
+import { PASTE_HELD, refusal, xLink } from "./restoring-fixtures.ts";
 
 describe("a batch refused while a Restore holds the library keeps its old cursor", () => {
   let instance: Instance;

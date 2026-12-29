@@ -10,6 +10,7 @@ import { eachOf } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
 import { itemFetchedAgain } from "../../item/core/fetch-result.ts";
 import { unrefreshed, unrefreshedItemsOf } from "./x-check-locate.ts";
+import type { Unrefreshed } from "./x-check-locate.ts";
 import type { Holding } from "./x-check-state.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
 import { committedUnlessHeld, inTurn } from "./x-reply-withdraw.ts";
@@ -19,21 +20,16 @@ const REFRESH_BATCH_ITEMS = 20;
 
 async function refreshedBatch(
   ports: Readonly<WithdrawPorts>,
-  itemIds: ReadonlyArray<number>,
+  rows: ReadonlyArray<Unrefreshed>,
   now: number,
   holding: Readonly<Holding>,
   due: SQL,
 ): Promise<Withdrawn> {
   const { db } = ports;
-  const listed = among(items.id, itemIds);
-  const rows = await db
-    .select({
-      itemId: items.id,
-      normalizedUrl: items.normalizedUrl,
-      originalUrl: items.originalUrl,
-    })
-    .from(items)
-    .where(listed);
+  const listed = among(
+    items.id,
+    rows.map(({ itemId }) => itemId),
+  );
   const refreshes = rows.map((row) =>
     itemFetchedAgain(db, row.itemId, {
       address: spellingOf(row),
@@ -65,7 +61,7 @@ export async function refreshedItems(
     : unrefreshed(downloadedAt);
   const pending = await unrefreshedItemsOf(ports.db, itemIds, due);
 
-  return inTurn(batchesOf(pending, REFRESH_BATCH_ITEMS), (ids) =>
-    refreshedBatch(ports, ids, now, holding, due),
+  return inTurn(batchesOf(pending, REFRESH_BATCH_ITEMS), (rows) =>
+    refreshedBatch(ports, rows, now, holding, due),
   );
 }

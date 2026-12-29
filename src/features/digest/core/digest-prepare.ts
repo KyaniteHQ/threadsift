@@ -50,7 +50,7 @@ export async function preparedDigest(
   ports: JobPorts,
   job: Readonly<ClaimedItemJob>,
   item: Readonly<DigestInput>,
-  read?: Catalog,
+  read: Catalog,
 ): Promise<DigestPrepared> {
   const filed = await readDigestText(ports, job, item);
 
@@ -66,8 +66,7 @@ export async function preparedDigest(
     );
   }
 
-  const catalog =
-    read !== undefined && item.linkedUrl === null ? read : await readCatalog(ports.db);
+  const catalog = item.linkedUrl === null ? read : await readCatalog(ports.db);
   const prompt = await modelInput(ports.db, item, filed.text, catalog, hop.page);
 
   if (prompt.kind === "too-large") {

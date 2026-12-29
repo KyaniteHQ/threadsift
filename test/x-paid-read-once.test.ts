@@ -4,16 +4,13 @@ import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { z } from "zod";
 
 import { DAY_MS, startOfUtcDay } from "../src/core/contract/time-units.ts";
-import {
-  X_API_CHECK_LIMIT_MICROS,
-  X_API_DAY_LIMIT_MICROS,
-  X_API_ITEM_LIMIT_MICROS,
-} from "../src/core/contract/x-api-contract.ts";
+import { X_API_DAY_LIMIT_MICROS } from "../src/core/contract/x-api-contract.ts";
 import { itemSpentOn, utcDayOf } from "../src/features/x/core/x-api-spend.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
 import { ROOT_ID, lookup, post, searchPage } from "./x-api-fixtures.ts";
+import { X_API_DEFAULT_LIMITS } from "./x-check-fixtures.ts";
 
 const LINK = `https://x.com/reader_one/status/${ROOT_ID}`;
 
@@ -144,19 +141,18 @@ describe("a paid read of an X post whose answer was not saved", () => {
     );
     assert.deepEqual(asked, []);
 
-    const limits = {
-      itemLimitMicros: X_API_ITEM_LIMIT_MICROS,
-      dayLimitMicros: X_API_DAY_LIMIT_MICROS,
-      checkLimitMicros: X_API_CHECK_LIMIT_MICROS,
-    };
-    const raised = { ...limits, dayLimitMicros: 2 * X_API_DAY_LIMIT_MICROS };
-    const saved = (previous: typeof limits) =>
+    const raised = { ...X_API_DEFAULT_LIMITS, dayLimitMicros: 2 * X_API_DAY_LIMIT_MICROS };
+    const saved = (previous: typeof raised) =>
       instance.send("PUT", "/api/settings/x-api/limits", { ...raised, previous });
 
     assert.equal((await saved(raised)).status, 409);
     assert.equal(instance.database.rowCount("jobs", "wait_reason = 'x-api-budget'"), 1);
-    assert.equal((await saved(limits)).status, 200);
-    assert.equal((await saved(limits)).status, 200, "the same save again after a lost answer");
+    assert.equal((await saved(X_API_DEFAULT_LIMITS)).status, 200);
+    assert.equal(
+      (await saved(X_API_DEFAULT_LIMITS)).status,
+      200,
+      "the same save again after a lost answer",
+    );
     await until("the post was read", fetchJob, (job) => job?.state === "done");
     assert.ok(asked.length > 0);
   });

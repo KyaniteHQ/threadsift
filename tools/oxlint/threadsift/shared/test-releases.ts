@@ -124,7 +124,7 @@ function releasesIn(context: Context, wrapped: Node): ReadonlyArray<Release> {
   return [];
 }
 
-export function releasesOf(context: Context, statement: Node): ReadonlyArray<Release> {
+function releasesOf(context: Context, statement: Node): ReadonlyArray<Release> {
   if (statement.type === "ExpressionStatement") return releasesIn(context, statement.expression);
 
   if (statement.type === "BlockStatement") {

@@ -1,9 +1,11 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import type { Highlight, HighlightsView } from "../../../src/core/contract/highlight-contract.ts";
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
+import { serialQueue } from "../base/serial-queue.ts";
+import type { Serial } from "../base/serial-queue.ts";
 import { useVisitor, useLoadedDatabase } from "../data/database-context.ts";
 import { dropHighlight, keepHighlight } from "../data/keeping-api.ts";
 import { HighlightsContext, PanelContext, useSpanIndex } from "./highlights-context.ts";
@@ -39,19 +41,6 @@ function added(view: HighlightsView, highlight: Readonly<Highlight>): Highlights
 function without(view: HighlightsView, id: number): HighlightsView {
   return { ...view, items: view.items.filter((item) => item.id !== id) };
 }
-
-function useSerial() {
-  const tail = useRef<Promise<unknown>>(Promise.resolve());
-
-  return useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
-    const run = tail.current.then(task);
-    tail.current = run.catch(NOTHING);
-
-    return run;
-  }, []);
-}
-
-type Serial = ReturnType<typeof useSerial>;
 
 type WrittenItem = Readonly<{ id: number; database: string }>;
 
@@ -146,7 +135,7 @@ function useRemove(item: WrittenItem, serial: Serial, actions: DetailActions, ou
 }
 
 function useHighlightWrites(itemId: number, actions: DetailActions, outcome: Outcome) {
-  const serial = useSerial();
+  const [serial] = useState(serialQueue);
   const database = useLoadedDatabase();
   const item = useMemo(() => ({ id: itemId, database }), [itemId, database]);
 

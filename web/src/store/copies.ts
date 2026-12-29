@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
-import type { ItemRead } from "./item-reads.ts";
+import { lookUp } from "./item-reads.ts";
 import type { Origin } from "./item-writes.ts";
 import { knownRow, newerCopy, staleAfter, withCopy } from "./list-state.ts";
 import type { ListState, Reads } from "./list-state.ts";
@@ -19,7 +19,6 @@ interface Held {
 export function createCopies(
   { latest, setList }: Held,
   reads: Pick<Reads, "refresh" | "restated" | "reload" | "writes">,
-  readStatus: (id: number) => Promise<ItemRead | "failed">,
 ): Copies {
   const take = (copy: Item, origin: Origin): void => {
     const held = knownRow(latest.current, copy.id);
@@ -38,7 +37,7 @@ export function createCopies(
     confirm: async (id) => {
       await reads.writes.quiet(id);
       const written = reads.writes.since();
-      const copy = await readStatus(id);
+      const copy = await lookUp(id);
 
       if (written(id)) return false;
 

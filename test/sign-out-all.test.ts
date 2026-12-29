@@ -4,19 +4,15 @@ import { describe, it, vi, onTestFinished } from "vitest";
 
 import { SETTINGS } from "../web/src/base/access-text.ts";
 import { lossText } from "../web/src/frame/sign-out-ask.ts";
-import { keepDraft } from "../web/src/reader/note-draft.ts";
 import { givenElement } from "./given-element.ts";
 import { answering } from "./hook-page.ts";
-import { ITEM, LIBRARY } from "./note-storage.ts";
+import { ITEM, typed } from "./note-storage.ts";
 import { openOn, reactPage } from "./react-page.ts";
 import { until } from "./until.ts";
 
 const { createElement } = await import("react");
 
 const { SignOutAllScreen } = await import("./screens-owner.ts");
-
-const typed = (item: number) =>
-  keepDraft(LIBRARY, item, { body: "A text the owner typed.", revision: 1 });
 
 describe("Sign out of every browser", () => {
   const page = reactPage();

@@ -4,11 +4,12 @@ import { is } from "drizzle-orm";
 import { SQLiteInsertBase, SQLiteSelectBase } from "drizzle-orm/sqlite-core";
 import { it, vi } from "vitest";
 
-import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { appliedUnderLease } from "./x-lease-apply.ts";
+import { digestOf } from "./x-intake-bodies.ts";
+import { xAddressOf } from "./x-intake-fixtures.ts";
+import { reportedGone } from "./x-lease-apply.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
-import { reply, thread } from "./x-thread-fixtures.ts";
+import { reply, thread, withQuote } from "./x-thread-fixtures.ts";
 import { marked } from "./x-withdraw-item.ts";
 
 const POST = 1_000_000_000_000_050_000n;
@@ -59,7 +60,7 @@ it.each([
   {
     name: "by the Daily check",
     remove: async (instance: Instance) => {
-      await appliedUnderLease(instance, [{ id: GONE, action: "delete" }], Date.now());
+      await reportedGone(instance, GONE);
     },
     digests: 0,
   },
@@ -82,7 +83,7 @@ it.each([
       beforePublishing(() => remove(instance));
 
       const { id } = await xClient(instance).saved({
-        url: `https://x.com/someone/status/${String(POST)}`,
+        url: xAddressOf(String(POST)),
         content: JSON.stringify(
           thread(
             [
@@ -125,20 +126,14 @@ it("does not look again for a left-out quoted post that was removed between the 
     const own = "The own words of the post.";
     const quoted = String(POST - 1n);
     const value = thread([], { id: String(POST), text: own });
-    const quote = {
-      id: quoted,
-      author: "carol",
-      text: "Quoted.",
-      postedAt: "2026-03-04T08:00:00Z",
-    };
     const paste = {
-      url: `https://x.com/someone/status/${String(POST)}`,
+      url: xAddressOf(String(POST)),
       content: JSON.stringify(value),
-      digest: { ...DIGEST, keptComments: [] },
+      digest: digestOf(),
     };
     const { id } = await saved({
       ...paste,
-      content: JSON.stringify({ ...value, post: { ...value.post, quoted: [quote] } }),
+      content: JSON.stringify(withQuote(value, quoted, "Quoted.")),
     });
     const rows = () => instance.database.rowCount("digest_x_posts");
 
@@ -149,7 +144,7 @@ it("does not look again for a left-out quoted post that was removed between the 
     assert.equal(rows(), 1);
 
     beforePublishing(async () => {
-      await appliedUnderLease(instance, [{ id: quoted, action: "delete" }], Date.now());
+      await reportedGone(instance, quoted);
       assert.equal(rows(), 0);
       assert.equal(instance.database.rowCount("digests"), 1);
     });
@@ -198,7 +193,7 @@ it.each([
       const { saved } = xClient(instance);
       const paste = async (replies: ReadonlyArray<typeof OLDER>, keptComments: Array<string>) => {
         const { id } = await saved({
-          url: `https://x.com/someone/status/${String(POST)}`,
+          url: xAddressOf(String(POST)),
           content: JSON.stringify(thread(replies, { id: String(POST), text: "The first post." })),
           digest: { ...DIGEST, keptComments },
         });
@@ -208,14 +203,8 @@ it.each([
         return id;
       };
       const id = await paste([OLDER, NEWER], [GONE]);
-      const { highlights } = await instance.detail(id);
-      const answer = await instance.send("POST", `/api/items/${String(id)}/highlights`, {
-        target: { kind: "comment", commentId: GONE },
-        revision: highlights.revisions.comments,
-        selector: selectorIn("Words that X removed.", "that X"),
-      });
 
-      assert.equal(answer.status, 201, answer.body);
+      await marked(instance, id, "Words that X removed.", "that X", GONE);
 
       const { db } = instance.core;
       const batch = db.batch.bind(db);
@@ -237,11 +226,7 @@ it.each([
         return batch(...args);
       });
 
-      const result = await appliedUnderLease(
-        instance,
-        [{ id: GONE, action: "delete" }],
-        Date.now(),
-      );
+      const result = await reportedGone(instance, GONE);
       const { postText } = await instance.detail(id);
 
       assert.deepEqual(due, []);

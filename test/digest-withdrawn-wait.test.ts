@@ -3,12 +3,11 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
+import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import { saveBot, selectGrokBot } from "./bot-task-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
 import { fullXItem } from "./x-withdraw-item.ts";
-
-const HOUR_MS = 3_600_000;
 
 const JobSchema = z.object({ due: z.number(), wait: z.string().nullable() });
 

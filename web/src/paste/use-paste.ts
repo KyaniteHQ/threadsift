@@ -177,7 +177,7 @@ function useCloseCard({
   return { close, dismiss };
 }
 
-export type PasteOptions = Readonly<{
+type PasteOptions = Readonly<{
   save: Save;
   focusOnMount: boolean;
   items: ReadonlyArray<Item>;

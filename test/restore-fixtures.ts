@@ -12,7 +12,7 @@ import type { RestoreStatus, RunningPhase } from "../src/core/contract/restore-c
 import type { Database } from "../src/core/kernel/database.ts";
 import type { RestoreRow } from "../src/core/schema/schema.ts";
 import { startRestore } from "../src/features/backup/core/restore-start.ts";
-import type { Answer, Instance } from "./instance.ts";
+import type { Instance } from "./instance.ts";
 import { untilRetried } from "./job-fixtures.ts";
 import { until } from "./library-fixtures.ts";
 import { zipOfFiles } from "./zip-fixtures.ts";
@@ -126,22 +126,32 @@ const StepReadSchema = z
   .tuple([z.array(z.object({ id: z.number(), extras: z.string() })).min(1)])
   .rest(z.unknown());
 
-export function watchedSearchSteps(
+export function afterEachBatch(
   db: Database,
-  onStep: (ids: ReadonlyArray<number>) => Promise<void> | void,
+  check: (answer: unknown) => Promise<void> | void,
 ): Database {
   const batch = db.batch.bind(db);
 
   db.batch = async (statements) => {
     const answer = await batch(statements);
-    const read = StepReadSchema.safeParse(answer);
 
-    if (read.success) await onStep(read.data[0].map(({ id }) => id));
+    await check(answer);
 
     return answer;
   };
 
   return db;
+}
+
+export function watchedSearchSteps(
+  db: Database,
+  onStep: (ids: ReadonlyArray<number>) => Promise<void> | void,
+): Database {
+  return afterEachBatch(db, async (answer) => {
+    const read = StepReadSchema.safeParse(answer);
+
+    if (read.success) await onStep(read.data[0].map(({ id }) => id));
+  });
 }
 
 export async function restoredDone(instance: Instance) {
@@ -205,38 +215,27 @@ export function holdLibrary(
   instance: Instance,
   state: "running" | "paused" | "failed",
   failure: "no-manifest" | "other-release" | null,
-  phase: "check" | "tables" = "tables",
   wrote = false,
 ): void {
   releaseLibrary(instance);
-  stagedRestore(instance.database, { state, phase, failure, wrote });
+  stagedRestore(instance.database, { state, failure, wrote });
 }
 
 function releaseLibrary(instance: Instance): void {
   instance.database.exec("delete from restores where id = 1");
 }
 
-export async function whileHeld<Seen>(
-  instance: Instance,
-  run: () => Promise<Seen>,
-  state: "running" | "paused" = "running",
-): Promise<Seen> {
+export async function whileHeld<Seen>(instance: Instance, run: () => Promise<Seen>): Promise<Seen> {
   assert.equal(
     instance.database.rowCount("restores"),
     0,
     "whileHeld stages Restore 1 on an Instance that holds no Restore",
   );
-  holdLibrary(instance, state, null);
+  holdLibrary(instance, "running", null);
 
   try {
     return await run();
   } finally {
     releaseLibrary(instance);
   }
-}
-
-const RefusalBodySchema = z.object({ error: z.string(), code: z.string() });
-
-export function refusal(answer: Answer) {
-  return { status: answer.status, body: RefusalBodySchema.parse(JSON.parse(answer.body)) };
 }

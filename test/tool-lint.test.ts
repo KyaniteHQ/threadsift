@@ -1,26 +1,14 @@
 import { join } from "node:path";
 
-import { RuleTester } from "oxlint/plugins-dev";
-import { it } from "vitest";
-
 import { loopbackServerRule } from "../tools/oxlint/threadsift/rules/loopback-server.ts";
 import { toolAnswerTextRule } from "../tools/oxlint/threadsift/rules/tool-answer-text.ts";
 import { toolCleanupRule } from "../tools/oxlint/threadsift/rules/tool-cleanup.ts";
 import { toolDeadlinesRule } from "../tools/oxlint/threadsift/rules/tool-deadlines.ts";
 import { toolResultsRule } from "../tools/oxlint/threadsift/rules/tool-results.ts";
 import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
-
-RuleTester.describe = (_name, run) => {
-  run();
-};
-RuleTester.it = (name, run) => {
-  it(name, run);
-};
+import { tester } from "./lint-cases.ts";
 
 const filename = join(REPOSITORY_ROOT, "tools/example.ts");
-const tester = new RuleTester({
-  languageOptions: { sourceType: "module", parserOptions: { lang: "ts" } },
-});
 
 const valid = (code: string) => ({ code, filename });
 const invalid = (messageId: string, code: string) => ({ code, filename, errors: [{ messageId }] });
@@ -494,9 +482,8 @@ tester.run("loopback-server", loopbackServerRule, {
 });
 
 const send = "const send = (url) => fetch(url, { signal: AbortSignal.timeout(5000) });\n";
-const wait = 'import { setTimeout as pause } from "node:timers/promises";\n';
-const unanswered = (code: string) => invalid("unretried", `${wait}${send}${code}`);
-const retried = (code: string) => valid(`${wait}${send}${code}`);
+const unanswered = (code: string) => invalid("unretried", `${PAUSE}${send}${code}`);
+const retried = (code: string) => valid(`${PAUSE}${send}${code}`);
 
 tester.run("tool-deadlines on a retry of a request", toolDeadlinesRule, {
   valid: [

@@ -13,7 +13,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 
 import { z } from "zod";
 
@@ -28,12 +27,7 @@ interface Ran {
   readonly code: number;
 }
 
-export const until = async (reached: () => boolean, what: string, tries = 250): Promise<void> => {
-  if (reached()) return;
-  if (tries === 0) throw new Error(`${what} did not happen`);
-  await delay(20);
-  await until(reached, what, tries - 1);
-};
+export const SCRIPT_WAIT = [5000, 20] as const;
 
 interface Launched {
   readonly pid: () => number;

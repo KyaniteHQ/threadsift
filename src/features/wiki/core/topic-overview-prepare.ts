@@ -31,7 +31,7 @@ export async function preparedOverview(
   }
 
   if (prompt.included.length === 0) {
-    return settled(await keptOutcome(db, topicId, { read, prompt }));
+    return settled(keptOutcome(db, topicId, { read, prompt }));
   }
 
   return { kind: "ask", topicId, read, prompt };

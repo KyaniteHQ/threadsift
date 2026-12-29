@@ -1,13 +1,13 @@
 import { z } from "zod";
 
 import { DigestFailureSchema } from "../../../core/contract/digest-failure.ts";
-import { ReadingProgressSchema } from "../../../core/contract/item-wire.ts";
 import {
   OPEN_WORK_FIELD,
   OpenOperationsSchema,
   PENDING_PAGE_ADDRESS_FIELD,
   PENDING_PAGE_FIELD,
 } from "../../../core/contract/open-work.ts";
+import { ReadingProgressSchema } from "../../../core/contract/reading-progress.ts";
 import { ResurfacedOnSchema } from "../../../core/contract/shelf-contract.ts";
 import { StatusIdSchema, XHandle, XNameSchema } from "../../../core/contract/x-wire.ts";
 import { isStoredPage, takesPage } from "../../item/core/captured-page.ts";

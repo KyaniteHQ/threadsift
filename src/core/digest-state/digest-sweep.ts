@@ -53,14 +53,16 @@ function openingOwedDigests(
 }
 
 export async function sweepDigests(db: Database, now: number): Promise<void> {
-  await whileOpen(() => heldBatch(db, [expireAiTasks(db, now)] as const));
-  await db.batch([
-    openingOwedDigests(db, {
-      provider: grokBotChosen(),
-      limit: OWED_DIGESTS_PER_SWEEP,
-      retried: sql`0`,
-    }),
-  ]);
+  await whileOpen(() =>
+    heldBatch(db, [
+      expireAiTasks(db, now),
+      openingOwedDigests(db, {
+        provider: grokBotChosen(),
+        limit: OWED_DIGESTS_PER_SWEEP,
+        retried: sql`0`,
+      }),
+    ] as const),
+  );
 }
 
 const CURED_BY_SETTINGS = [

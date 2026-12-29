@@ -6,6 +6,7 @@ import {
   ancestorsOf,
   calledName,
   functionAround,
+  IN_PAGE,
   initOf,
   isFunction,
   isWithin,
@@ -43,8 +44,6 @@ const IMAGE = new Set(["currentSrc", "naturalWidth", "naturalHeight"]);
 const MEASURES = new RegExp(String.raw`\b(?:${[...GEOMETRY].join("|")})\b(?!\s*=[^=])`, "u");
 
 const POSITION = /[.{,]\s*(?:x|y|top|left|right|bottom)\b(?!\s*:)/u;
-
-const IN_PAGE = new Set(["evaluate", "evaluateAll", "$eval", "$$eval"]);
 
 const ACTS =
   /\.(?:click|dblclick|press|pressSequentially|type|tap|fill|clear|check|uncheck|setChecked|hover|focus|blur|dragTo|selectOption|setInputFiles|dispatchEvent|goto|reload|goBack|goForward|runFor|fastForward)\(/u;

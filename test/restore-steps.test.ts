@@ -5,11 +5,11 @@ import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import { RESTORE_JOB_MS } from "../src/core/contract/restore-contract.ts";
-import type { Database } from "../src/core/kernel/database.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
 import {
+  afterEachBatch,
   restoreStatus,
   settledAfterRetries,
   settledRestore,
@@ -27,30 +27,21 @@ async function restoringWith(t: TestContext, zip: Uint8Array, between: Between) 
   const started: Array<Instance> = [];
   let met = false;
 
-  const watched = (db: Database): Database => {
-    const batch = db.batch.bind(db);
+  const target = await Instance.start({
+    wrapDatabase: (db) =>
+      afterEachBatch(db, async () => {
+        const [running] = started;
 
-    db.batch = async (statements) => {
-      const answer = await batch(statements);
+        if (met || running === undefined) return;
 
-      const [target] = started;
+        const [run] = running.database.rows(PhaseSchema, "select phase from restores");
 
-      if (met || target === undefined) return answer;
-
-      const [run] = target.database.rows(PhaseSchema, "select phase from restores");
-
-      if (run?.phase === SAVED_TABLES) {
-        met = true;
-        await between(target);
-      }
-
-      return answer;
-    };
-
-    return db;
-  };
-
-  const target = await Instance.start({ wrapDatabase: watched });
+        if (run?.phase === SAVED_TABLES) {
+          met = true;
+          await between(running);
+        }
+      }),
+  });
   t.onTestFinished(() => target.close());
   await target.setUp();
   started.push(target);

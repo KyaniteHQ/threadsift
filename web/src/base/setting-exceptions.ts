@@ -9,7 +9,7 @@ import type { RestoreStatus } from "../../../src/core/contract/restore-contract.
 import type { VaultView } from "../../../src/core/contract/vault-contract.ts";
 import type { XApiSettingsView } from "../../../src/core/contract/x-api-contract.ts";
 
-export const EXCEPTION_TEXT = {
+const EXCEPTION_TEXT = {
   keyUnreadable: "Key unreadable",
   notSetUp: "Not set up",
   tokenRefused: "Token refused",

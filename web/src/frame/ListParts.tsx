@@ -133,12 +133,11 @@ export function Notice({
   text,
   action,
   label,
-  disabled = false,
-}: Readonly<{ text: string | null; action: () => void; label: string; disabled?: boolean }>) {
+}: Readonly<{ text: string; action: () => void; label: string }>) {
   return (
     <div className="noresults">
-      {text === null ? null : <p>{text}</p>}
-      <button type="button" className="btn" disabled={disabled} onClick={action}>
+      <p>{text}</p>
+      <button type="button" className="btn" onClick={action}>
         {label}
       </button>
     </div>

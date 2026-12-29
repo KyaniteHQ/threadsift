@@ -7,6 +7,8 @@ import { z } from "zod";
 
 import { ScriptWorld } from "./bot-script-world.ts";
 import { pasteThread } from "./bot-skills-examples.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
+import { listening } from "./loopback-server.ts";
 
 const STATUS_ID = "1999999999999999001";
 
@@ -72,7 +74,7 @@ describe("the script checks the connection, saves, searches and lists topics, an
     );
   });
 
-  it("saves a new link as ok with the Item's id and its path in the library, and no part of THREADSIFT_URL, answers duplicate with the same id and path for the same link, invalid with the reasons for a link the Instance refuses and bad-input for text that is not a link, and deletes every file it was given", async () => {
+  it("saves a new link as ok with the Item's id and its path in the library, and no part of THREADSIFT_URL, answers duplicate with the same id and path for the same link, invalid with the reasons for a link the Instance refuses and bad-input for text that is not a link, and deletes every file it was given", async (t) => {
     const saved = "https://first.test/threadsift-script";
     const first = await world.folder.made("link", saved, "txt");
 
@@ -94,10 +96,15 @@ describe("the script checks the connection, saves, searches and lists topics, an
     assert.equal(refused.word, "invalid");
     assert.notEqual(refused.reasons, "");
     assert.equal(await run(["save", link("text", "not a link")]), "bad-input");
-    assert.equal(
-      await run(["save", link("failing", saved)], world.env(world.failingAddress)),
-      "failed",
-    );
+
+    const closed = await Instance.start({ secretKey: SECRET_KEY });
+
+    await closed.close();
+
+    const failing = await listening((request) => closed.fetch(request));
+
+    t.onTestFinished(() => failing.stop());
+    assert.equal(await run(["save", link("failing", saved)], world.env(failing.url)), "failed");
     assert.deepEqual(
       world.folder.tree().filter((entry) => entry.startsWith("tmp/")),
       [],

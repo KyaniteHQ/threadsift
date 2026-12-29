@@ -6,6 +6,7 @@ import { utf8Length } from "../../../core/contract/encoding.ts";
 import { RESTORE_BIND_BYTES } from "../../../core/contract/restore-contract.ts";
 import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { amongJson } from "../../../core/kernel/sql-expressions.ts";
 import { restoreChanges } from "../../../core/schema/schema.ts";
 import { rowKeyColumns } from "./library-changes.ts";
 import { RowSchema, parsedJsonBytes, parsedRow } from "./restore-lines.ts";
@@ -189,12 +190,7 @@ async function lastPasses(
       db
         .select({ key: restoreChanges.rowKey, pass: restoreChanges.pass })
         .from(restoreChanges)
-        .where(
-          and(
-            eq(restoreChanges.tableName, table),
-            sql`${restoreChanges.rowKey} in (select value from json_each(${list}))`,
-          ),
-        ),
+        .where(and(eq(restoreChanges.tableName, table), amongJson(restoreChanges.rowKey, list))),
     ),
   );
 

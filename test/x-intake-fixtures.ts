@@ -7,10 +7,9 @@ import { sendBotTask } from "../src/features/ai/core/bot-task-send.ts";
 import { ownerOf, startBotTask } from "../src/features/ai/core/bot-task-start.ts";
 import { xIntakeKind } from "../src/features/x/core/x-intake.ts";
 import { acceptedByBot, claimedNew } from "./bot-task-fixtures.ts";
+import { postToTask } from "./bot-task-http.ts";
 import type { Credential } from "./bot-task-http.ts";
 import type { Instance, Json } from "./instance.ts";
-
-export { supplyDigest } from "./supplied-digest-fixtures.ts";
 
 export interface IntakeTask {
   readonly itemId: number;
@@ -23,14 +22,6 @@ export interface IntakeTask {
 let nextStatus = 2_000_000_000_000_000_000n;
 
 export const xAddressOf = (statusId: string) => `https://x.com/someone/status/${statusId}`;
-
-function claimedFetchJob(
-  instance: Instance,
-  itemId: number,
-  address: string,
-): Promise<ClaimOf<"fetch">> {
-  return claimedNew(instance, { kind: "fetch", itemId, address });
-}
 
 export function insertedXItem(instance: Instance, statusId: string): number {
   instance.database.exec(
@@ -55,7 +46,11 @@ export async function preparedIntake(instance: Instance) {
 
   const statusId = String(nextStatus);
   const itemId = insertedXItem(instance, statusId);
-  const job = await claimedFetchJob(instance, itemId, xAddressOf(statusId));
+  const job = await claimedNew(instance, {
+    kind: "fetch",
+    itemId,
+    address: xAddressOf(statusId),
+  });
   const prepared = await xIntakeKind.prepare(instance.core, job);
   assert.equal(prepared.kind, "ask");
   return { statusId, itemId, job, start: prepared.start };
@@ -83,21 +78,8 @@ export async function sentIntake(instance: Instance): Promise<IntakeTask> {
   return { ...task, ...acceptedByBot(instance, task.id) };
 }
 
-export function intakeTo(
-  instance: Instance,
-  { id, token }: Readonly<Credential>,
-  body: Json,
-): Promise<Response> {
-  const headers = new Headers({ "content-type": "application/json" });
-
-  if (token !== null) headers.set("authorization", `Bearer ${token}`);
-
-  return instance.fetch(`/api/ai-tasks/${String(id)}/intake`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-  });
-}
+export const intakeTo = (instance: Instance, who: Readonly<Credential>, body: Json) =>
+  postToTask(instance, who, "intake", body);
 
 export async function waitingIntake(instance: Instance): Promise<IntakeTask> {
   const task = await sentIntake(instance);

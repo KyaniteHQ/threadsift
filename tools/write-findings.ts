@@ -19,7 +19,7 @@ import {
 } from "./source-writes.ts";
 import type { Batch, SourceWrites, Table, Through, Write } from "./source-writes.ts";
 
-export const RESTORES = "restores";
+const RESTORES = "restores";
 
 const BACKUP_REGISTRY = "BACKUP_TABLES";
 
@@ -120,6 +120,8 @@ function isWithoutWrites(result: Node): boolean {
 export class WriteFindings {
   private readonly writes: SourceWrites;
   private readonly backedUp: ReadonlySet<string>;
+  private loneWrites: ReadonlyArray<Alone> | null = null;
+  private madeBatches: ReadonlyArray<Batch & Placed> | null = null;
 
   constructor(writes: SourceWrites) {
     this.writes = writes;
@@ -329,7 +331,13 @@ export class WriteFindings {
     );
   }
 
-  private *alone(): Generator<Alone> {
+  private alone(): ReadonlyArray<Alone> {
+    this.loneWrites ??= [...this.findAlone()];
+
+    return this.loneWrites;
+  }
+
+  private *findAlone(): Generator<Alone> {
     const { source } = this.writes;
 
     const starts = [
@@ -445,7 +453,13 @@ export class WriteFindings {
     );
   }
 
-  private *batches(): Generator<Batch & Placed> {
+  private batches(): ReadonlyArray<Batch & Placed> {
+    this.madeBatches ??= [...this.findBatches()];
+
+    return this.madeBatches;
+  }
+
+  private *findBatches(): Generator<Batch & Placed> {
     for (const { module, node } of this.writes.source.nodesOf("CallExpression")) {
       const batch = this.writes.batchOf(module, node);
 
@@ -602,8 +616,8 @@ export class WriteFindings {
     if (this.backedUp.size === 0) return;
 
     const found = [
-      ...Array.from(this.alone(), ({ module, node, write }) => ({ at: { module, node }, write })),
-      ...Array.from(this.batches()).flatMap(({ module, node, guards, statements }) =>
+      ...this.alone().map(({ module, node, write }) => ({ at: { module, node }, write })),
+      ...this.batches().flatMap(({ module, node, guards, statements }) =>
         this.withoutOwnHold(
           statements.flatMap(
             (statement) => this.writes.elementsOf({ module, node: statement }).writes,

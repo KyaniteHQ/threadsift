@@ -11,16 +11,7 @@ function failedCheck(refusal: Refusal): RegExp {
   return new RegExp(`CHECK constraint failed: guards_${refusal}(?:: SQLITE_[^\\n]*)?$`, "u");
 }
 
-const MATCHED_AT: Readonly<Record<Refusal, number>> = {
-  write: 0,
-  restore: 1,
-  budget: 2,
-  outcome: 3,
-};
-
-const FAILED_CHECKS = REFUSALS.toSorted(
-  (first, second) => MATCHED_AT[first] - MATCHED_AT[second],
-).map((refusal) => [refusal, failedCheck(refusal)] as const);
+const FAILED_CHECKS = REFUSALS.map((refusal) => [refusal, failedCheck(refusal)] as const);
 
 export function holdsNoRow(db: Database, table: SQLiteTable, matching: Readonly<SQLWrapper>) {
   return notExists(

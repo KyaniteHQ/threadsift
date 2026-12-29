@@ -7,7 +7,7 @@ import { postHeadingElements } from "./post-headings.ts";
 import { needsColumn } from "./reader-sections.ts";
 import type { ContentsEntry, SectionIds } from "./reader-sections.ts";
 import { CONTENTS_TITLE } from "./reader-text.ts";
-import { READER_SECTIONS, useSectionInView } from "./use-section-in-view.ts";
+import { useSectionInView } from "./use-section-in-view.ts";
 import type { Located } from "./use-section-in-view.ts";
 
 const CURRENT = "[aria-current]";
@@ -96,7 +96,7 @@ export function Contents({
   const list = useRef<HTMLUListElement>(null);
   const heading = useId();
   const locate = useCallback(() => locateEntries(entries, ids), [entries, ids]);
-  const current = useSectionInView(nav, locate, READER_SECTIONS);
+  const current = useSectionInView(nav, locate);
 
   useKeptInView(list, current);
 

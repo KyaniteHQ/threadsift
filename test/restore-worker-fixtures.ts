@@ -67,5 +67,5 @@ export async function workerRestore(t: TestContext) {
     const row = await db.get(sql`select value from database_identity where id=1`);
     identity = z.object({ value: z.string() }).parse(row).value;
   }
-  return { target, refresh, bucket: env.FILES };
+  return { target, refresh };
 }

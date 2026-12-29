@@ -32,26 +32,16 @@ const PLAIN_PROPERTY_KEYS: ReadonlySet<string> = new Set(["type", "description"]
 
 const FAILING_PARAMS = new WeakMap<z.ZodType, boolean>();
 
-function failingParams(app: OpenAPIHono): ReadonlySet<z.ZodType> {
-  const failing = new Set<z.ZodType>();
+function paramsCanFail(params: z.ZodType): boolean {
+  const known =
+    FAILING_PARAMS.get(params) ??
+    Object.values(z.toJSONSchema(params, INPUT_SCHEMA).properties ?? {}).some((property) =>
+      Object.keys(property).some((key) => !PLAIN_PROPERTY_KEYS.has(key)),
+    );
 
-  for (const definition of app.openAPIRegistry.definitions) {
-    const params = definition.type === "route" ? definition.route.request?.params : undefined;
+  FAILING_PARAMS.set(params, known);
 
-    if (params === undefined) continue;
-
-    const known =
-      FAILING_PARAMS.get(params) ??
-      Object.values(z.toJSONSchema(params, INPUT_SCHEMA).properties ?? {}).some((property) =>
-        Object.keys(property).some((key) => !PLAIN_PROPERTY_KEYS.has(key)),
-      );
-
-    FAILING_PARAMS.set(params, known);
-
-    if (known) failing.add(params);
-  }
-
-  return failing;
+  return known;
 }
 
 const INPUT_SCHEMA = { io: "input", unrepresentable: "any" } as const;
@@ -120,7 +110,6 @@ function answerSchema(route: string, status: string, text: string, listed: z.Zod
 
 export function describeDerivedRefusals(app: OpenAPIHono): void {
   const handlers = handlersByRoute(app.routes);
-  const failing = failingParams(app);
 
   for (const definition of app.openAPIRegistry.definitions) {
     if (definition.type !== "route") continue;
@@ -134,7 +123,7 @@ export function describeDerivedRefusals(app: OpenAPIHono): void {
       handlers: handlers.get(name.replaceAll(/\/\{(.+?)\}/gu, "/:$1")) ?? [],
       bodyTypes: Object.keys(body?.content ?? {}),
       query: query !== undefined,
-      params: params !== undefined && failing.has(params),
+      params: params !== undefined && paramsCanFail(params),
     });
 
     const current = route.responses;

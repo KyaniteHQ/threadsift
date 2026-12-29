@@ -16,7 +16,6 @@ export function useRoot(initial: Settings, database: string | null) {
       ...attributes,
       "data-bp": bands.join(" "),
     },
-    phone: bands.includes("phone"),
     narrow,
     single: bands.includes("single"),
     wide: bands.includes("wide"),

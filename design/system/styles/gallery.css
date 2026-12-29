@@ -95,7 +95,6 @@
   --lh-read: 1.58;
 
   --t-brand: 1.875rem;
-  --display-scale: 1;
   --display-base: clamp(1.875rem, 2.75vw, 2.875rem);
   --t-page: 3.25rem;
   --t-topic-title: clamp(3rem, 5vw, 5rem);
@@ -116,7 +115,6 @@
   --w-rel: var(--dw-soft);
   --rel-tracking: var(--title-tracking);
   --t-read-base: 1.3125rem;
-  --read-scale: 1;
   --char-width: 0.426;
   --t-body-base: max(var(--t-floor-ui), 1.125rem);
   --t-meta: max(var(--t-floor-ui), 1rem);

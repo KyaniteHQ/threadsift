@@ -1,11 +1,8 @@
-import assert from "node:assert/strict";
-
 import { z } from "zod";
 
+import { tagId } from "./accept-fixtures.ts";
 import { chatModel } from "./chat-model.ts";
-import { preparedInstance } from "./instance.ts";
 import type { Instance } from "./instance.ts";
-import { SECRET_KEY } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
 import { moveClaimBack, nextSweep } from "./weekly-claim-fixtures.ts";
 
@@ -36,26 +33,6 @@ export async function mergeModel() {
 }
 
 export type MergeModel = Awaited<ReturnType<typeof mergeModel>>;
-
-export function libraryWithout(): Promise<Instance> {
-  return preparedInstance({ secretKey: SECRET_KEY }, async (instance) => {
-    await instance.setUp();
-  });
-}
-
-export async function saveModel(instance: Instance, model: MergeModel): Promise<void> {
-  const saved = await instance.send("PUT", "/api/settings/ai", {
-    provider: "openai-compatible",
-    baseUrl: `${model.url}/v1`,
-    model: "offline",
-    key: "not-used",
-  });
-
-  assert.equal(saved.status, 200);
-}
-
-export const tagId = (instance: Instance, name: string): number =>
-  instance.database.count("select id as n from tags where name = ?", name);
 
 export function addTag(instance: Instance, name: string, items = 1): void {
   instance.database.exec("insert into tags (key, name) values (?, ?)", name, name);

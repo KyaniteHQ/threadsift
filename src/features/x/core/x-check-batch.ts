@@ -9,8 +9,8 @@ import type { CheckLease } from "./x-check-lease.ts";
 import { wireOf } from "./x-check-ports.ts";
 import type { CheckPorts } from "./x-check-ports.ts";
 import { scopeAfter } from "./x-check-slice.ts";
-import { checkRow, claimedRun, jobNameOf, recordedRun } from "./x-check-state.ts";
-import type { Claim } from "./x-check-state.ts";
+import { claimedRun, jobNameOf, recordedRun } from "./x-check-state.ts";
+import type { CheckRow, Claim } from "./x-check-state.ts";
 import { activeOwnJob, createdJob, openedOf } from "./x-check-wire.ts";
 import type { Created } from "./x-check-wire.ts";
 
@@ -59,6 +59,7 @@ async function openedBatch(
 
 export async function startedBatch(
   ports: Readonly<CheckPorts>,
+  previous: Readonly<CheckRow> | undefined,
   now: number,
   lease: Readonly<CheckLease>,
 ): Promise<void> {
@@ -67,7 +68,6 @@ export async function startedBatch(
 
   if (auth.kind !== "token" || !(await sameLibraryOpen(db, lease))) return;
 
-  const previous = await checkRow(db, "schedule");
   const scope = scopeAfter(previous, now);
   const jobName = jobNameOf(previous);
   const ids = await storedPostIds(db, scope);

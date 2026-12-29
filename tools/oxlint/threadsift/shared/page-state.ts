@@ -11,6 +11,7 @@ import {
   ownNodesOf,
 } from "./tree-walk.ts";
 import type { FunctionNode } from "./tree-walk.ts";
+import { contains, exits, precedes } from "./tree.ts";
 
 type Node = ESTree.Node;
 
@@ -24,12 +25,13 @@ const SWITCHES_OFF = new Set(["disabled", "inert"]);
 const HARMLESS_TWICE = new Set(["openOptionsPage", "writeText"]);
 
 export interface Page {
-  readonly program: ESTree.Program;
+  readonly nodes: ReadonlyArray<Node>;
   readonly states: Keys;
   readonly functions: ReadonlyMap<string, FunctionNode>;
   readonly listeners: ReadonlyArray<FunctionNode>;
   readonly counters: Keys;
   readonly deferrals: Keys;
+  readonly taken: Keys;
 }
 
 export interface Press {
@@ -70,24 +72,53 @@ function madeBy(program: ESTree.Program, maker: string): Keys {
   return moduleNames(program, (_, init) => init !== null && calledName(init) === maker);
 }
 
-function listenersIn(program: ESTree.Program): ReadonlyArray<FunctionNode> {
-  return nodesIn(program).flatMap((node) =>
+function isPlainListener(node: Node): node is ESTree.CallExpression {
+  return (
     node.type === "CallExpression" &&
     LISTENS.test(calledMember(node) ?? calledName(node) ?? "") &&
     pressHandlers(node).length === 0
-      ? node.arguments.filter((argument) => isFunction(argument))
-      : [],
+  );
+}
+
+function listenersIn(nodes: ReadonlyArray<Node>): ReadonlyArray<FunctionNode> {
+  return nodes.flatMap((node) =>
+    isPlainListener(node) ? node.arguments.filter((argument) => isFunction(argument)) : [],
+  );
+}
+
+function takesDeferral(deferrals: Keys, node: Node): boolean {
+  return (
+    calledMember(node) === "take" &&
+    node.type === "CallExpression" &&
+    node.callee.type === "MemberExpression" &&
+    deferrals.has(nameOf(node.callee.object))
+  );
+}
+
+function takenIn(nodes: ReadonlyArray<Node>, deferrals: Keys): Keys {
+  return new Set(
+    nodes.flatMap((node) =>
+      node.type === "VariableDeclarator" &&
+      node.init !== null &&
+      takesDeferral(deferrals, node.init)
+        ? [nameOf(node.id)]
+        : [],
+    ),
   );
 }
 
 export function pageOf(program: ESTree.Program): Page {
+  const nodes = program.body.flatMap((statement) => nodesIn(statement));
+  const deferrals = madeBy(program, "deferWhileWorking");
+
   return {
-    program,
+    nodes,
     states: moduleNames(program, ({ kind }) => kind === "let"),
     functions: moduleFunctions(program),
-    listeners: listenersIn(program),
+    listeners: listenersIn(nodes),
     counters: madeBy(program, "newestRequest"),
-    deferrals: madeBy(program, "deferWhileWorking"),
+    deferrals,
+    taken: takenIn(nodes, deferrals),
   };
 }
 
@@ -168,22 +199,6 @@ function read(page: Page, scope: Node, test: Node, depth = 0): Keys {
   );
 }
 
-function covers(outer: Node, inner: Node): boolean {
-  return outer.range[0] <= inner.range[0] && inner.range[1] <= outer.range[1];
-}
-
-function isBefore(node: Node, limit: Node): boolean {
-  return node.range[1] <= limit.range[0];
-}
-
-function exits(statement: ESTree.Statement | null): boolean {
-  if (statement === null) return false;
-
-  const last = statement.type === "BlockStatement" ? statement.body.at(-1) : statement;
-
-  return last?.type === "ReturnStatement" || last?.type === "ThrowStatement";
-}
-
 function ifsOf(fn: FunctionNode): ReadonlyArray<ESTree.IfStatement> {
   return ownNodesOf(fn).filter((node): node is ESTree.IfStatement => node.type === "IfStatement");
 }
@@ -215,7 +230,7 @@ function firstWait(page: Page, fn: FunctionNode): Node | null {
 
   if (first?.type !== "AwaitExpression") return first ?? null;
 
-  return found.find((node) => node !== first && covers(first, node) && !isWait(node)) ?? first;
+  return found.find((node) => node !== first && contains(first, node) && !isWait(node)) ?? first;
 }
 
 function switchesOff(page: Page, node: Node, seen: ReadonlySet<FunctionNode> = new Set()): boolean {
@@ -240,12 +255,12 @@ function switchesOff(page: Page, node: Node, seen: ReadonlySet<FunctionNode> = n
 }
 
 function refusesSecond(page: Page, fn: FunctionNode, wait: Node): boolean {
-  const before = ownNodesOf(fn).filter((node) => isBefore(node, wait));
+  const before = ownNodesOf(fn).filter((node) => precedes(node, wait));
   const marks = new Set(before.flatMap((node) => written(page, node)));
   const tests = ifsOf(fn).filter(
     ({ consequent, range, test }) =>
       test.range[1] <= wait.range[0] &&
-      (exits(consequent) ? range[1] <= wait.range[0] : covers(consequent, wait)),
+      (exits(consequent) ? range[1] <= wait.range[0] : contains(consequent, wait)),
   );
 
   return (
@@ -282,7 +297,7 @@ function pressOf(
 
   if (wait === null) return null;
 
-  const before = ownNodesOf(fn).filter((node) => isBefore(node, wait));
+  const before = ownNodesOf(fn).filter((node) => precedes(node, wait));
   const own = {
     path: [...passed.path, fn],
     guarded:
@@ -300,7 +315,7 @@ function pressOf(
 }
 
 function handlersIn(page: Page): ReadonlyArray<FunctionNode> {
-  return nodesIn(page.program).flatMap((node) => {
+  return page.nodes.flatMap((node) => {
     const given = pressHandlers(node);
 
     return given.flatMap((handler) => {
@@ -323,7 +338,7 @@ function pressHandlers(node: Node): ReadonlyArray<Node> {
   const [event, handler, options] = node.arguments;
   const once = nodesIn(node).some(
     (each) =>
-      each.type === "Property" && covers(options ?? each, each) && nameOf(each.key) === "once",
+      each.type === "Property" && contains(options ?? each, each) && nameOf(each.key) === "once",
   );
 
   return calledMember(node) === "addEventListener" &&
@@ -365,7 +380,7 @@ function lateIn(page: Page, fn: FunctionNode, wait: Node): ReadonlyArray<Node> {
 
   return ownNodesOf(fn).filter(
     (node) =>
-      (node.range[0] >= wait.range[1] || (node !== wait && covers(node, wait))) &&
+      (node.range[0] >= wait.range[1] || (node !== wait && contains(node, wait))) &&
       writesState(page, node),
   );
 }
@@ -388,7 +403,7 @@ export function refreshesOf(page: Page, presses: ReadonlyArray<Press>): Readonly
         ? nodesIn(settledBy(page, node) ?? node)
         : [node],
     );
-    const before = ownNodesOf(fn).filter((node) => isBefore(node, wait));
+    const before = ownNodesOf(fn).filter((node) => precedes(node, wait));
 
     return late.length === 0
       ? []
@@ -454,13 +469,13 @@ function onlyWhenNewest(own: ReadonlyArray<Node>, tickets: Keys, late: Node): bo
         each.range[0] >= testedAt &&
         each.range[0] < late.range[1],
     );
-    const inside = (branch: Node | null): boolean => branch !== null && covers(branch, late);
+    const inside = (branch: Node | null): boolean => branch !== null && contains(branch, late);
 
     return (
       !waitsAgain &&
       ((says(node.test, true, tickets) && inside(node.consequent)) ||
         (says(node.test, false, tickets) &&
-          (inside(node.alternate) || (exits(node.consequent) && isBefore(node, late)))))
+          (inside(node.alternate) || (exits(node.consequent) && precedes(node, late)))))
     );
   });
 }
@@ -478,21 +493,7 @@ export function appliesNewest(page: Page, { fn, waitsAt }: Refresh, late: Node):
 }
 
 function runsDeferred(page: Page, fn: FunctionNode): boolean {
-  const nodes = nodesIn(page.program);
-  const takes = (node: Node): boolean =>
-    calledMember(node) === "take" &&
-    node.type === "CallExpression" &&
-    node.callee.type === "MemberExpression" &&
-    page.deferrals.has(nameOf(node.callee.object));
-  const taken = new Set(
-    nodes.flatMap((node) =>
-      node.type === "VariableDeclarator" && node.init !== null && takes(node.init)
-        ? [nameOf(node.id)]
-        : [],
-    ),
-  );
-
-  return nodes.some((node) => {
+  return page.nodes.some((node) => {
     const [test, run] =
       node.type === "IfStatement"
         ? [node.test, node.consequent]
@@ -503,18 +504,18 @@ function runsDeferred(page: Page, fn: FunctionNode): boolean {
     return (
       test !== undefined &&
       run !== undefined &&
-      nodesIn(test).some((each) => takes(each) || taken.has(nameOf(each))) &&
+      nodesIn(test).some(
+        (each) => takesDeferral(page.deferrals, each) || page.taken.has(nameOf(each)),
+      ) &&
       nodesIn(run).some((each) => calledFunction(page, each) === fn)
     );
   });
 }
 
 function listensTo(page: Page, fn: FunctionNode): boolean {
-  return nodesIn(page.program).some(
+  return page.nodes.some(
     (node) =>
-      node.type === "CallExpression" &&
-      LISTENS.test(calledMember(node) ?? calledName(node) ?? "") &&
-      pressHandlers(node).length === 0 &&
+      isPlainListener(node) &&
       node.arguments.some((argument) => page.functions.get(nameOf(argument)) === fn),
   );
 }
@@ -529,31 +530,29 @@ function answersEvents(page: Page, fn: FunctionNode): boolean {
     return true;
   }
 
-  return page.program.body
-    .flatMap((statement) => nodesIn(statement))
-    .some((node) => {
-      const around = functionAround(node);
+  return page.nodes.some((node) => {
+    const around = functionAround(node);
 
-      return (
-        calledFunction(page, node) === fn &&
-        around !== null &&
-        around.parent.type === "CallExpression" &&
-        pressHandlers(around.parent).length === 0
-      );
-    });
+    return (
+      calledFunction(page, node) === fn &&
+      around !== null &&
+      around.parent.type === "CallExpression" &&
+      pressHandlers(around.parent).length === 0
+    );
+  });
 }
 
 function runsAlways(fn: FunctionNode, node: Node): boolean {
   return ifsOf(fn).every(
     ({ consequent, alternate }) =>
-      !covers(consequent, node) && !(alternate !== null && covers(alternate, node)),
+      !contains(consequent, node) && !(alternate !== null && contains(alternate, node)),
   );
 }
 
 function readAgainBy(page: Page, { fn, wait }: Press): ReadonlySet<FunctionNode> {
   return new Set(
     ownNodesOf(fn).flatMap((node) =>
-      isBefore(wait, node) && runsAlways(fn, node) ? (calledFunction(page, node) ?? []) : [],
+      precedes(wait, node) && runsAlways(fn, node) ? (calledFunction(page, node) ?? []) : [],
     ),
   );
 }

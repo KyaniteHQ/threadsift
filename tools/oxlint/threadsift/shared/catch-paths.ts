@@ -1,20 +1,12 @@
 import type { ESTree } from "@oxlint/plugins";
 
+import { FUNCTIONS, LOOPS } from "./tree.ts";
+
 type Node = ESTree.Node;
-
-const FUNCTIONS = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]);
-
-const LOOPS = new Set([
-  "ForStatement",
-  "ForInStatement",
-  "ForOfStatement",
-  "WhileStatement",
-  "DoWhileStatement",
-]);
 
 const EXITS = new Set(["ReturnStatement", "BreakStatement", "ContinueStatement", "ThrowStatement"]);
 
-export interface AroundCatch {
+interface AroundCatch {
   readonly clause: ESTree.CatchClause;
   readonly guarded: boolean;
 }

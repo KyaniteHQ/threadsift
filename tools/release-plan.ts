@@ -1,6 +1,5 @@
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseArgs } from "node:util";
 
 import { extensionRelease, zipName } from "./extension-files.ts";
 import { CHANGELOG, checkHeadline, releaseSection } from "./release-changelog.ts";
@@ -13,6 +12,7 @@ import {
   format,
   newest,
   parseTag,
+  parsedOrUsage,
   tagOf,
 } from "./release-versions.ts";
 import type { Version } from "./release-versions.ts";
@@ -151,22 +151,11 @@ function planOf(
   };
 }
 
-function parsedArguments() {
-  try {
-    return parseArgs({
-      options: {
-        outputs: { type: "string" },
-        notes: { type: "string" },
-      },
-      allowPositionals: true,
-    });
-  } catch (error) {
-    throw new ReleaseError(USAGE, { cause: error });
-  }
-}
-
 try {
-  const { values, positionals } = parsedArguments();
+  const { values, positionals } = parsedOrUsage(
+    { outputs: { type: "string" }, notes: { type: "string" } },
+    USAGE,
+  );
   const [tag] = positionals;
   if (positionals.length !== 1 || tag === undefined) {
     throw new ReleaseError(USAGE);

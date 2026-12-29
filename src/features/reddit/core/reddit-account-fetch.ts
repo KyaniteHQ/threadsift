@@ -21,7 +21,7 @@ import {
 import { loggable, report, reportFailure } from "../../../core/kernel/failure-log.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { RedditThread } from "../../source/core/stored-thread.ts";
-import { WAIT_CHECK_MS, holdsTurn } from "./reddit-account-queue.ts";
+import { WAIT_CHECK_MS, holdsTurn, turnHeldBy } from "./reddit-account-queue.ts";
 import type { TurnRun } from "./reddit-account-queue.ts";
 import {
   clearRefusals,
@@ -92,8 +92,8 @@ function holds({ ports, held }: Readonly<Run>): Promise<boolean> {
   return holdsTurn(ports.db, held.run, held);
 }
 
-async function record(run: Readonly<Run>, change: Readonly<WindowRecord>): Promise<void> {
-  if (await holds(run)) await recordWindow(run.ports.db, run.held, change, Date.now());
+function record({ ports, held }: Readonly<Run>, change: Readonly<WindowRecord>): Promise<void> {
+  return recordWindow(ports.db, held, change, Date.now(), turnHeldBy(held.run));
 }
 
 function limitedAtFirst(run: Readonly<Run>, first: Readonly<RedditAnswer>): AccountThread {

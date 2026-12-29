@@ -248,13 +248,13 @@ const others = reachedFrom(
 
 if (entries.length === 0) throw new Error("no content script of the Extension was found");
 
+const injected = all.flatMap((module) => injectedIn(module));
+
 const inTab = new Map([
   ...entries.flatMap((entry) =>
     Array.from(usedFrom({ module: entry, value: entry.program }, true)),
   ),
-  ...all.flatMap((module) =>
-    injectedIn(module).flatMap((found) => Array.from(usedFrom(found, true))),
-  ),
+  ...injected.flatMap((found) => Array.from(usedFrom(found, true))),
   ...[...reachedFrom(entries)].flatMap((module) =>
     others.has(module) ? [] : [[module.program, module] as const],
   ),
@@ -283,7 +283,7 @@ const problems = new Set(
   ),
 );
 
-for (const { module, value } of all.flatMap((each) => injectedIn(each))) {
+for (const { module, value } of injected) {
   if (!FUNCTIONS.has(value.type)) {
     problems.add(
       `${module.path}:${String(lineOf(module, value))}: this check cannot follow the function that is injected here. Write it, or its name, at executeScript.`,

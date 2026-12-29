@@ -10,6 +10,7 @@ import {
   calledName,
   constantOf,
   functionAround,
+  IN_PAGE,
   initOf,
   isFunction,
   isWithin,
@@ -51,8 +52,6 @@ const REFUSES = /\bfail\(|\bthrow\b/u;
 const MOST_STATUS = 599;
 
 const HAS_ONE = new Set(["includes", "has"]);
-
-const IN_PAGE = new Set(["evaluate", "evaluateAll", "$eval", "$$eval"]);
 
 const NOT_COUNTED =
   /\bMath\.|\.now\(|\bcpuUsage\b|\b(?:evaluate|evaluateAll|boundingBox|getBoundingClientRect)\(|status/iu;

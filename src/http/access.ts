@@ -70,17 +70,18 @@ export type Gate<E extends object, W extends string> = MiddlewareHandler<E> & {
   readonly who: W;
 };
 
-const GATES = new WeakMap<object, string>();
-
-const DEMO_READS = new WeakSet<object>();
-
-export function demoReadOf(handler: H): boolean {
-  return DEMO_READS.has(handler);
+interface GateFacts {
+  readonly who: string;
+  readonly body?: Cap;
+  readonly demoRead: boolean;
+  readonly cache: CacheKind | null;
 }
 
-const CAPS = new WeakMap<object, Cap>();
+const GATES = new WeakMap<object, GateFacts>();
 
-const CACHES = new WeakMap<object, CacheKind>();
+export function demoReadOf(handler: H): boolean {
+  return GATES.get(handler)?.demoRead ?? false;
+}
 
 const PORTS = new WeakSet<object>();
 
@@ -91,7 +92,7 @@ function originCheck(who: string): OriginCheck {
 }
 
 export function originCheckOf(handler: H): OriginCheck {
-  const who = GATES.get(handler);
+  const who = whoOf(handler);
 
   return who === undefined ? "none" : originCheck(who);
 }
@@ -172,12 +173,11 @@ async function demoAnswer(c: Ctx, plan: Readonly<Plan>, next: Next): Promise<Res
 }
 
 function gated<E extends Env>(
-  who: string,
-  body: Cap,
+  facts: Readonly<Required<GateFacts>>,
   planAt: (c: Ctx) => Plan,
   signedOutNavigation?: string,
 ): MiddlewareHandler<E> {
-  const cap = capOf(body);
+  const cap = capOf(facts.body);
 
   const middleware = defineMiddleware<E>(async (c, next) => {
     const plan = planAt(c);
@@ -193,19 +193,15 @@ function gated<E extends Env>(
     return answer;
   });
 
-  GATES.set(middleware, who);
-  CAPS.set(middleware, body);
+  GATES.set(middleware, facts);
 
   return middleware;
 }
 
 function gateOf<E extends Env, W extends Who>(who: W, limits: Limits): Gate<E, W> {
-  const { body = DEFAULT_CAP, cache, signedOutNavigation } = limits;
+  const { body = DEFAULT_CAP, demoRead = false, cache = null, signedOutNavigation } = limits;
   const plan = planOf(who, limits);
-  const middleware = gated<E>(who, body, () => plan, signedOutNavigation);
-
-  if (plan.demo === "read") DEMO_READS.add(middleware);
-  if (cache !== undefined) CACHES.set(middleware, cache);
+  const middleware = gated<E>({ who, body, demoRead, cache }, () => plan, signedOutNavigation);
 
   return Object.assign(middleware, { who });
 }
@@ -228,9 +224,9 @@ function routeCacheAt(
 ): CacheKind | null {
   for (const method of methods) {
     for (const [[handler]] of app.router.match(method, path)[0]) {
-      const kind = CACHES.get(handler);
+      const kind = GATES.get(handler)?.cache ?? null;
 
-      if (kind !== undefined) return kind;
+      if (kind !== null) return kind;
     }
   }
 
@@ -240,24 +236,25 @@ function routeCacheAt(
 export function unrouted(app: OpenAPIHono): Gate<BlankEnv, "unrouted"> {
   let methods: ReadonlyArray<string> | undefined;
 
-  const middleware = gated<BlankEnv>("unrouted", DEFAULT_CAP, (c) =>
-    unroutedPlan(c.req.path, (path) => {
-      methods ??= [...new Set(app.routes.map((route) => route.method))];
+  const middleware = gated<BlankEnv>(
+    { who: "unrouted", body: DEFAULT_CAP, demoRead: false, cache: null },
+    (c) =>
+      unroutedPlan(c.req.path, (path) => {
+        methods ??= [...new Set(app.routes.map((route) => route.method))];
 
-      return routeCacheAt(app, methods, path);
-    }),
+        return routeCacheAt(app, methods, path);
+      }),
   );
 
   return Object.assign(middleware, { who: "unrouted" as const });
 }
 
 export function ownCheck<E extends Env>(check: MiddlewareHandler<E>): Gate<E, "self"> {
-  const plan = planOf("self", {});
   const middleware = defineMiddleware<E>((c, next) =>
-    c.get("ports").config.demoMode ? demoAnswer(c, plan, next) : check(c, next),
+    c.get("ports").config.demoMode ? Promise.resolve(demoRefusal(c)) : check(c, next),
   );
 
-  GATES.set(middleware, "self");
+  GATES.set(middleware, { who: "self", demoRead: false, cache: null });
 
   return Object.assign(middleware, { who: "self" as const });
 }
@@ -276,11 +273,11 @@ export function withPorts(ports: Ports): MiddlewareHandler {
 }
 
 export function whoOf(handler: H): string | undefined {
-  return GATES.get(handler);
+  return GATES.get(handler)?.who;
 }
 
 export function tooLargeOf(handler: H): string | undefined {
-  const cap = CAPS.get(handler);
+  const cap = GATES.get(handler)?.body;
 
   return cap === undefined ? undefined : tooLarge(cap);
 }

@@ -10,7 +10,7 @@ import {
   storeFile,
 } from "./extension-files.ts";
 import type { Release } from "./extension-files.ts";
-import { ReleaseError, TAG_PREFIX, parseVersion } from "./release-versions.ts";
+import { MAIN_REF, ReleaseError, TAG_PREFIX, parseVersion } from "./release-versions.ts";
 
 const MAGIC = Buffer.from("Cr24");
 const CRX_VERSION = 3;
@@ -24,7 +24,6 @@ const CRX_ID_BYTES = 16;
 const KEY_BITS = 2048;
 const SIGNATURE_CONTEXT = Buffer.from("CRX3 SignedData\0");
 const LENGTH_DELIMITED = 2;
-const MAIN_REF = "refs/heads/main";
 
 interface Signer {
   readonly publicKey: Uint8Array;

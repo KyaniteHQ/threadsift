@@ -7,8 +7,7 @@ import { FILL_DATA } from "./fill-access.ts";
 import { hostPattern, instanceOrigin } from "./instance-origin.ts";
 import { logFailure } from "./log.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
-
-type AccessResult = "reconciled" | "kept";
+import type { ChangeAnswer } from "./state.ts";
 
 export const exclusive = oneAtATime();
 
@@ -56,7 +55,7 @@ async function drop(remove: () => Promise<boolean>): Promise<boolean> {
   }
 }
 
-async function reconcile(): Promise<AccessResult> {
+async function reconcile(): Promise<ChangeAnswer["access"]> {
   await settleFill();
 
   const [needed, held] = await Promise.all([neededOrigins(), browser.permissions.getAll()]);
@@ -78,7 +77,7 @@ async function reconcile(): Promise<AccessResult> {
   return dropped.every(Boolean) ? "reconciled" : "kept";
 }
 
-export async function reconcileAccess(): Promise<AccessResult> {
+export async function reconcileAccess(): Promise<ChangeAnswer["access"]> {
   try {
     return await reconcile();
   } catch (cause) {

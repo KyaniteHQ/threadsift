@@ -7,26 +7,23 @@ import { libraryDeletions } from "../web/src/store/library-deletions.ts";
 import type { PressedItem } from "../web/src/store/pressed-item.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { signInOf } from "./guarded-delete-fixtures.ts";
-import { Instance } from "./instance.ts";
+import type { Instance } from "./instance.ts";
 import { keptGlobals } from "./kept-globals.ts";
 import { listening } from "./loopback-server.ts";
-import { storedItem } from "./reading-fixtures.ts";
+import { container, storedItem } from "./reading-fixtures.ts";
 
 const TITLE = "Private title";
 
 export interface Way {
   readonly library?: string;
-  readonly signIn?: string;
   readonly cookie?: string;
-  readonly route?: string;
   readonly aheadMs?: number;
-  readonly processing?: true;
 }
 
 async function reachedBy(
   t: TestContext,
   instance: Instance,
-  { cookie = instance.ownerCookie, route = "delete" }: Way,
+  { cookie = instance.ownerCookie }: Way,
 ): Promise<void> {
   const server = await listening((request) => instance.fetch(request));
   const send = globalThis.fetch;
@@ -38,7 +35,7 @@ async function reachedBy(
     headers.set("cookie", cookie);
     headers.set("origin", server.url);
 
-    return send(`${server.url}${path.replace(/delete$/u, route)}`, { ...init, headers });
+    return send(`${server.url}${path}`, { ...init, headers });
   });
 }
 
@@ -68,13 +65,9 @@ function pageTimers(t: TestContext) {
 }
 
 export async function deletingPage(t: TestContext, way: Way = {}) {
-  const instance = await Instance.start();
-
-  t.onTestFinished(() => instance.close());
-  await instance.setUp();
-
+  const { instance } = await container(t);
   const id = await storedItem(instance.core.db, { title: TITLE });
-  const signIn = way.signIn ?? (await signInOf(instance));
+  const signIn = await signInOf(instance);
   const library = way.library ?? instance.database.libraryName();
   const events: Array<string> = [];
   const notes = (event: string) => () => {
@@ -105,7 +98,7 @@ export async function deletingPage(t: TestContext, way: Way = {}) {
     id,
     revision: 0,
     title: TITLE,
-    processing: way.processing ?? false,
+    processing: false,
   };
 
   return {

@@ -3,18 +3,11 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
+import { tagId } from "./accept-fixtures.ts";
+import { signedInInstance } from "./instance.ts";
 import type { Instance } from "./instance.ts";
-import { paste, until } from "./library-fixtures.ts";
-import {
-  addTag,
-  dueCheck,
-  libraryWithout,
-  mergeModel,
-  openMerges,
-  saveModel,
-  tagId,
-  weeklyCheck,
-} from "./merge-model.ts";
+import { paste, saveProvider, until } from "./library-fixtures.ts";
+import { addTag, dueCheck, mergeModel, openMerges, weeklyCheck } from "./merge-model.ts";
 import type { Merge, MergeModel } from "./merge-model.ts";
 import { seedProposal } from "./proposal-seed.ts";
 import { nextSweep } from "./weekly-claim-fixtures.ts";
@@ -28,13 +21,13 @@ describe("the weekly Tag check checks the merges it gets back", () => {
 
   beforeAll(async () => {
     model = await mergeModel();
-    instance = await libraryWithout();
+    instance = await signedInInstance();
     await paste(instance, "one", { title: "One", tags: ["ml", "machine learning", "llm"] });
     await paste(instance, "two", { title: "Two", tags: ["llms", "postgres", "postgresql"] });
 
     for (const name of fillers) addTag(instance, name);
 
-    await saveModel(instance, model);
+    await saveProvider(instance, `${model.url}/v1`);
   });
 
   beforeEach(() => {

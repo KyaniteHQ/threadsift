@@ -7,6 +7,7 @@ import {
 } from "../../../src/core/contract/reading-progress.ts";
 import type { ReadingProgress } from "../../../src/core/contract/reading-progress.ts";
 import { WholeCount } from "../../../src/core/contract/whole-count.ts";
+import { clamp } from "../base/clamp.ts";
 import { storedText, tab } from "../base/storage-change.ts";
 import { storeInLibrary } from "../data/entered-library.ts";
 import { READING_PLACES } from "../data/library-entries.ts";
@@ -151,10 +152,7 @@ export function progressAt(slot: HTMLElement): ReadingProgress | null {
 
   if (atEnd(slot)) return READING_PROGRESS_MAX;
 
-  return Math.min(
-    READING_PROGRESS_MAX - 1,
-    Math.max(READING_PROGRESS_MIN, Math.round(fraction * 100)),
-  );
+  return clamp(Math.round(fraction * 100), READING_PROGRESS_MIN, READING_PROGRESS_MAX - 1);
 }
 
 export function scrollToAnchor(slot: HTMLElement, anchor: Readonly<Anchor>): boolean {

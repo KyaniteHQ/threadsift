@@ -15,6 +15,7 @@ import { itemTextAt, postTextKey } from "./file-store-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
+import { DIGEST } from "./mcp-fixtures.ts";
 
 interface Supplied {
   readonly page?: Json;
@@ -32,15 +33,6 @@ const ARTICLE = "https://example.com/guides/backing-up-sqlite";
 const SECRET_WORD = "quokkafruit";
 
 const DELETED_WORD = "wombatplum";
-
-const DIGEST = {
-  title: "Backing up SQLite safely",
-  topic: "Databases",
-  tags: ["sqlite", "backups"],
-  summary:
-    "Use the online backup command, not a file copy.\nCheck the copy opens before trusting it.",
-  keyPoints: ["A file copy can tear a page", "The backup command is safe while writers run"],
-};
 
 const READ_AS_TYPED = "Co\u00ADoperate with q\u200Bq and Işık, ᲐᲑᲒ, สัวสดี and हाथ दिन.";
 

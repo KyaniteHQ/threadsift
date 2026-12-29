@@ -3,14 +3,13 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
-import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
 import { openJobOfKind } from "./bot-task-fixtures.ts";
 import { chatModel } from "./chat-model.ts";
 import { countedCalls } from "./database-calls.ts";
-import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
+import { exportedZip, savedLibrary, stoppedExport } from "./export-restore-fixtures.ts";
 import { generationOf } from "./grok-bot-provider-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { paste, saveProvider, until } from "./library-fixtures.ts";
+import { paste, saveProvider } from "./library-fixtures.ts";
 import { restoredDone, startedRestore } from "./restore-fixtures.ts";
 
 const MOST = {
@@ -120,11 +119,7 @@ describe("the database calls of an action, each of which waits on Cloudflare", (
     using exporting = await countedCalls(instance);
     await exporting.during(() => instance.send("POST", "/api/export"));
 
-    const { state } = await until(
-      "the Export has stopped running",
-      () => instance.read("GET", "/api/export", ExportStatusSchema),
-      (status) => status.state !== "running",
-    );
+    const { state } = await stoppedExport(instance);
 
     assert.equal(state, "ready");
     atMost(MOST.exporting, exporting.firstStatements());

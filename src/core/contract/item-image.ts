@@ -4,7 +4,7 @@ import { fileRouteOf } from "./file-keys.ts";
 
 export const ItemImageSchema = z.object({ url: z.string(), alt: z.string() });
 
-export type ItemImage = z.infer<typeof ItemImageSchema>;
+type ItemImage = z.infer<typeof ItemImageSchema>;
 
 export interface ImageColumns {
   readonly imageKey: string | null;

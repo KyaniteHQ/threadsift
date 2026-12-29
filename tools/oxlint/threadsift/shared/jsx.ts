@@ -1,14 +1,7 @@
 import type { ESTree } from "@oxlint/plugins";
 
-export type FunctionNode = ESTree.Function | ESTree.ArrowFunctionExpression;
-
-export function isFunction(node: ESTree.Node): node is FunctionNode {
-  return (
-    node.type === "FunctionDeclaration" ||
-    node.type === "FunctionExpression" ||
-    node.type === "ArrowFunctionExpression"
-  );
-}
+export { isFunction } from "./tree.ts";
+export type { FunctionNode } from "./tree.ts";
 
 export function tagOf(element: ESTree.JSXElement): string | null {
   const { name } = element.openingElement;
@@ -57,6 +50,12 @@ export function branchesOf(expression: ESTree.Expression): Array<ESTree.Expressi
   return expression.type === "LogicalExpression"
     ? [...branchesOf(expression.left), ...branchesOf(expression.right)]
     : [expression];
+}
+
+export function leaves(statement: ESTree.Node): boolean {
+  if (statement.type === "BlockStatement") return statement.body.some((each) => leaves(each));
+
+  return statement.type === "ReturnStatement" || statement.type === "ThrowStatement";
 }
 
 export function isBlank(child: ESTree.JSXChild): boolean {

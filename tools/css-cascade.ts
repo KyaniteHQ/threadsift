@@ -1,11 +1,13 @@
-import { segments } from "./check-font-faces-css.ts";
+import { segments, withoutComments } from "./check-font-faces-css.ts";
+import type { Segment } from "./check-font-faces-css.ts";
+import { closing, listOf } from "./css-sheet.ts";
 
 export interface Sheet {
   readonly path: string;
   readonly text: string;
 }
 
-export interface Condition {
+interface Condition {
   readonly attribute: string;
   readonly value: string;
   readonly holds: boolean;
@@ -33,27 +35,12 @@ interface Written {
   readonly weighed: string;
 }
 
-const COMMENT = /\/\*[\s\S]*?\*\//gu;
 const SIMPLE =
   /::?[\w-]+(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?|\[[^\]]*\]|[.#](?:[\w-]|\\.)+|[\w-]+|\*/gu;
 const ATTRIBUTE = /^\[(?<attribute>[\w-]+)(?:~?="?(?<value>[^"\]]+)"?)?\]$/u;
 const ROOT = /^(?::root|\.app|html|\*)$/u;
 const SIZE_IN_FONT =
   /(?:^|\s)(?<size>(?:[a-z-]*\((?:[^()]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*\)|[\d.]+[a-z%]+))\s*(?:\/|\s)/u;
-
-function closing(text: string, start: number): number {
-  let depth = 1;
-  let at = start;
-
-  while (depth > 0 && at < text.length) {
-    const char = text.charAt(at++);
-
-    if (char === "(") depth++;
-    if (char === ")") depth--;
-  }
-
-  return at;
-}
 
 function listed(text: string, separator: RegExp): Array<string> {
   const found: Array<string> = [];
@@ -79,8 +66,6 @@ function listed(text: string, separator: RegExp): Array<string> {
   });
 }
 
-const selectorsIn = (head: string) => listed(head, /,/u).filter((each) => each !== ",");
-
 function spelledOut({ text, weighed }: Written): Array<Written> {
   const found = /:(?<kind>is|where)\(/u.exec(text);
   const foundWeighed = /:(?:is|where)\(/u.exec(weighed);
@@ -91,7 +76,7 @@ function spelledOut({ text, weighed }: Written): Array<Written> {
   const to = closing(text, from);
   const weighedTo = closing(weighed, foundWeighed.index + foundWeighed[0].length);
 
-  return selectorsIn(text.slice(from, to - 1)).flatMap((each) =>
+  return listOf(text.slice(from, to - 1)).flatMap((each) =>
     spelledOut({
       text: text.slice(0, found.index) + each + text.slice(to),
       weighed:
@@ -116,7 +101,7 @@ function conditionOf(part: string, holds = true): Array<Condition> {
   const negated = /^:not\((?<given>.*)\)$/u.exec(part)?.groups?.["given"];
 
   if (negated !== undefined) {
-    return selectorsIn(negated).flatMap((each) => conditionOf(each, !holds));
+    return listOf(negated).flatMap((each) => conditionOf(each, !holds));
   }
 
   const { attribute, value } = ATTRIBUTE.exec(part)?.groups ?? {};
@@ -142,42 +127,40 @@ function isRoot(compound: ReadonlyArray<string>): boolean {
   );
 }
 
-function declarationsIn(body: string): Map<string, string> {
-  return new Map(
-    segments(body).flatMap(({ head, body: nested }) => {
-      const colon = head.indexOf(":");
+function declaredIn(body: ReadonlyArray<Segment>): Pick<Rule, "declarations" | "important"> {
+  const declarations = new Map<string, string>();
+  const important = new Set<string>();
 
-      if (nested !== undefined || colon <= 0) return [];
+  for (const { head, body: nested } of body) {
+    if (nested !== undefined) continue;
 
-      const name = head.slice(0, colon).trim();
-      const value = head
-        .slice(colon + 1)
-        .replace(/!important$/u, "")
-        .trim();
+    const colon = head.indexOf(":");
 
-      if (name !== "font") return [[name, value] as const];
+    if (/!\s*important$/iu.test(head)) important.add(head.slice(0, colon).trim());
+    if (colon <= 0) continue;
 
-      const size = SIZE_IN_FONT.exec(value + " ")?.groups?.["size"];
+    const name = head.slice(0, colon).trim();
+    const value = head
+      .slice(colon + 1)
+      .replace(/!important$/u, "")
+      .trim();
 
-      return [["font-size", size ?? value] as const];
-    }),
-  );
+    if (name === "font") {
+      declarations.set("font-size", SIZE_IN_FONT.exec(value + " ")?.groups?.["size"] ?? value);
+    } else {
+      declarations.set(name, value);
+    }
+  }
+
+  return { declarations, important };
 }
 
-function importantIn(body: string): Set<string> {
-  return new Set(
-    segments(body).flatMap(({ head, body: nested }) =>
-      nested === undefined && /!\s*important$/iu.test(head)
-        ? [head.slice(0, head.indexOf(":")).trim()]
-        : [],
-    ),
-  );
-}
-
-function ruleOf(path: string, selector: string, body: string, within: string): Array<Rule> {
-  const declarations = declarationsIn(body);
-  const important = importantIn(body);
-
+function ruleOf(
+  path: string,
+  selector: string,
+  { declarations, important }: Pick<Rule, "declarations" | "important">,
+  within: string,
+): Array<Rule> {
   if (declarations.size === 0) return [];
 
   return spelledOut({ text: selector, weighed: selector }).map(({ text, weighed }) => {
@@ -205,29 +188,39 @@ function ruleOf(path: string, selector: string, body: string, within: string): A
   });
 }
 
-function rulesIn(path: string, css: string, around: string, within: string): Array<Rule> {
-  return segments(css).flatMap(({ head, body }) => {
+function rulesIn(
+  path: string,
+  css: ReadonlyArray<Segment>,
+  around: string,
+  within: string,
+): Array<Rule> {
+  return css.flatMap(({ head, body }) => {
     if (body === undefined || /^@(?:font-face|keyframes|property)/u.test(head)) return [];
+
+    const parts = segments(body);
+    const declared = declaredIn(parts);
 
     if (head.startsWith("@")) {
       const inside = /^@(?:layer|theme)/u.test(head) ? within : `${within} ${head}`.trim();
 
-      return ruleOf(path, around, body, inside).concat(rulesIn(path, body, around, inside));
+      return ruleOf(path, around, declared, inside).concat(rulesIn(path, parts, around, inside));
     }
 
-    return selectorsIn(head).flatMap((written) => {
+    return listOf(head).flatMap((written) => {
       const selector = written.includes("&")
         ? written.replaceAll("&", () => around)
         : `${around} ${written}`.trim();
 
-      return ruleOf(path, selector, body, within).concat(rulesIn(path, body, selector, within));
+      return ruleOf(path, selector, declared, within).concat(
+        rulesIn(path, parts, selector, within),
+      );
     });
   });
 }
 
 export function rulesOf(sheets: ReadonlyArray<Sheet>): Array<Rule> {
   return sheets
-    .flatMap(({ path, text }) => rulesIn(path, text.replaceAll(COMMENT, ""), "", ""))
+    .flatMap(({ path, text }) => rulesIn(path, segments(withoutComments(text)), "", ""))
     .map((rule, order) => Object.assign(rule, { order }));
 }
 

@@ -49,19 +49,27 @@ export function unrefreshed(downloadedAt: number) {
   return sql`(${items.fetchedAt} is null or ${items.fetchedAt} <= ${downloadedAt}) and not ${hasOpenJobOf(INTAKE_JOB_KINDS)}`;
 }
 
-export async function unrefreshedItemsOf(
+export interface Unrefreshed {
+  readonly itemId: number;
+  readonly normalizedUrl: string;
+  readonly originalUrl: string;
+}
+
+export function unrefreshedItemsOf(
   db: Database,
   itemIds: ReadonlyArray<number>,
   due: SQL,
-): Promise<ReadonlyArray<number>> {
-  const found = await inChunks(itemIds, (json) =>
+): Promise<ReadonlyArray<Unrefreshed>> {
+  return inChunks(itemIds, (json) =>
     db
-      .select({ itemId: items.id })
+      .select({
+        itemId: items.id,
+        normalizedUrl: items.normalizedUrl,
+        originalUrl: items.originalUrl,
+      })
       .from(items)
       .where(and(amongJson(items.id, json), due)),
   );
-
-  return found.map(({ itemId }) => itemId);
 }
 
 export interface Stored {

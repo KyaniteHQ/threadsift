@@ -16,19 +16,12 @@ import {
   reached,
   stateHeldAround,
 } from "../shared/react-code.ts";
+import { outerFunction } from "../shared/test-syntax.ts";
 
 const LEAVES = /^location\.(?:assign|replace)$/u;
 const TIMERS = new Set(["setTimeout", "useAfter"]);
 const SETTLED = /done|error|fail|ok$|saved|signed|success/iu;
 const RESTS = new Set<unknown>([false, null, "", "idle"]);
-
-function outermost(start: Node): Node | null {
-  let owner = functionAround(start);
-
-  for (let next = owner; next !== null; next = functionAround(next)) owner = next;
-
-  return owner;
-}
 
 function inFinally(node: Node): boolean {
   for (let at = node; at.parent !== null; at = at.parent) {
@@ -73,7 +66,7 @@ export const leavingExpiresRule = defineRule({
 
     const check = (node: Node): void => {
       const run = functionAround(node);
-      const owner = outermost(node);
+      const owner = outerFunction(node);
 
       if (run === null || owner === null) return;
 

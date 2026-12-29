@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 
-export const pause = (ms: number) => delay(ms);
-
-export async function until(done: () => boolean, waited = 0): Promise<void> {
+export async function until(
+  done: () => boolean,
+  what = "the condition",
+  leftMs = 3000,
+  everyMs = 5,
+): Promise<void> {
   if (done()) return;
 
-  assert.ok(waited < 3000, "the condition did not hold in time");
-  await delay(5);
+  assert.ok(leftMs > 0, `${what} did not hold in time`);
+  await delay(everyMs);
 
-  return until(done, waited + 5);
+  return until(done, what, leftMs - everyMs, everyMs);
 }

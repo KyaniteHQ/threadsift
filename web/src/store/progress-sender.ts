@@ -10,7 +10,7 @@ export interface ProgressSender {
   readonly flush: (id: number, record: Measurement | null, refused: () => void) => void;
 }
 
-export interface ProgressOutcome {
+interface ProgressOutcome {
   readonly answered: (item: Item, origin: Origin) => void;
   readonly lost: () => void;
   readonly confirm: (id: number) => Promise<boolean>;

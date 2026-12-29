@@ -2,6 +2,7 @@ import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
 import { definitionOf } from "../shared/bindings.ts";
+import { nodesIn, ownNodesOf } from "../shared/tree-walk.ts";
 
 type Callable = ESTree.Function | ESTree.ArrowFunctionExpression;
 
@@ -24,18 +25,6 @@ const MAX_ALIAS_DEPTH = 4;
 const CONTINUATIONS: ReadonlySet<string> = new Set(["then", "catch", "finally"]);
 
 const CHANGES: ReadonlySet<string> = new Set(["add", "clear", "delete", "set"]);
-
-function isNode(value: unknown): value is ESTree.Node {
-  return (
-    typeof value === "object" && value !== null && "type" in value && typeof value.type === "string"
-  );
-}
-
-function childrenOf(node: ESTree.Node): ReadonlyArray<ESTree.Node> {
-  return Object.entries(node)
-    .flatMap(([key, value]: [string, unknown]) => (key === "parent" ? [] : [value].flat()))
-    .filter((value) => isNode(value));
-}
 
 function isCallable(node: ESTree.Node | null | undefined): node is Callable {
   return (
@@ -65,20 +54,9 @@ function calledName(callee: ESTree.Node): string | null {
     : null;
 }
 
-function outsideFunctions(node: ESTree.Node): ReadonlyArray<ESTree.Node> {
-  return [
-    node,
-    ...childrenOf(node).flatMap((child) => (isCallable(child) ? [] : outsideFunctions(child))),
-  ];
-}
-
-function everyNode(node: ESTree.Node): ReadonlyArray<ESTree.Node> {
-  return [node, ...childrenOf(node).flatMap((child) => everyNode(child))];
-}
-
 function boundIn(pattern: ESTree.Node): ReadonlySet<string> {
   return new Set(
-    everyNode(pattern).flatMap((node) => (node.type === "Identifier" ? [node.name] : [])),
+    nodesIn(pattern).flatMap((node) => (node.type === "Identifier" ? [node.name] : [])),
   );
 }
 
@@ -106,7 +84,7 @@ function statementsOf(node: ESTree.Statement): ReadonlyArray<ESTree.Statement> {
 
 function marksBefore(statements: ReadonlyArray<ESTree.Statement>, asked: ESTree.Node): boolean {
   const names = new Set(
-    everyNode(asked).flatMap((node) => {
+    nodesIn(asked).flatMap((node) => {
       const name = nameOf(node);
 
       return name === null ? [] : [name];
@@ -114,7 +92,9 @@ function marksBefore(statements: ReadonlyArray<ESTree.Statement>, asked: ESTree.
   );
 
   for (const statement of statements) {
-    if (outsideFunctions(statement).some((node) => waitedFor(node) !== null)) return false;
+    if ([statement, ...ownNodesOf(statement)].some((node) => waitedFor(node) !== null)) {
+      return false;
+    }
 
     const change =
       statement.type === "ExpressionStatement" ? changedIn(statement.expression) : null;
@@ -225,7 +205,7 @@ export const noOverlappingIntervalRule = defineRule({
     const overlaps = (work: Callable, seen: ReadonlySet<Callable>): boolean => {
       if (seen.has(work) || work.body === null || marksItself(work)) return false;
 
-      return outsideFunctions(work.body).some((node) => {
+      return [work.body, ...ownNodesOf(work.body)].some((node) => {
         const waited = waitedFor(node);
         const call = waited ?? node;
         const { callables, promised } =

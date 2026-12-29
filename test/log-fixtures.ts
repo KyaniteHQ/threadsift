@@ -2,14 +2,6 @@ import { LogPageSchema } from "../src/core/contract/log-contract.ts";
 import type { LogEntry } from "../src/core/contract/log-contract.ts";
 import type { Instance } from "./instance.ts";
 
-function readLog(instance: Instance, query = "") {
-  return instance.read("GET", `/api/log${query}`, LogPageSchema);
-}
-
-async function allEntries(instance: Instance): Promise<ReadonlyArray<LogEntry>> {
-  return (await readLog(instance)).entries;
-}
-
 function lineOf(entry: Readonly<LogEntry>): string {
   switch (entry.action) {
     case "ingest":
@@ -34,7 +26,9 @@ function lineOf(entry: Readonly<LogEntry>): string {
 }
 
 export async function lines(instance: Instance): Promise<Array<string>> {
-  return (await allEntries(instance)).map((entry) => lineOf(entry));
+  const { entries } = await instance.read("GET", "/api/log", LogPageSchema);
+
+  return entries.map((entry) => lineOf(entry));
 }
 
 export function entryCount(instance: Instance, action: string): number {

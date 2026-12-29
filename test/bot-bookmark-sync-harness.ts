@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { z } from "zod";
 
+import { BookmarkWindowStateSchema } from "../src/core/contract/import-contract.ts";
 import type { ScriptWorld } from "./bot-script-world.ts";
 import { makeToken } from "./token-budget-fixtures.ts";
 
@@ -10,7 +11,6 @@ export const descendingId = (n: number) => String(4_000_000_000 + n);
 export const descending = (start: number, length: number) =>
   Array.from({ length }, (_, index) => descendingId(start - index));
 
-const Cursor = z.object({ cursor: z.string(), updatedAt: z.number() });
 const Items = z.object({ items: z.array(z.object({ id: z.number(), originalUrl: z.string() })) });
 
 export const pagesOf = (list: ReadonlyArray<string>) =>
@@ -24,7 +24,8 @@ export function bookmarkSync(current: () => ScriptWorld) {
     (await current().folder.run(args, env)).word;
   const ids = (list: ReadonlyArray<string>) =>
     current().folder.made("bookmarks", JSON.stringify({ ids: list }));
-  const marker = () => current().instance.read("GET", "/api/imports/x-bookmarks-marker", Cursor);
+  const marker = () =>
+    current().instance.read("GET", "/api/imports/x-bookmarks-marker", BookmarkWindowStateSchema);
   const idOf = async (url: string) =>
     (
       await current().instance.read("GET", `/api/items?url=${encodeURIComponent(url)}`, Items)

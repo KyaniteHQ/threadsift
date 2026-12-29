@@ -12,7 +12,7 @@ export type ShelfAnswer =
   | { readonly kind: "library-changed" }
   | { readonly kind: "no-route" };
 
-export interface ShelfCalls {
+interface ShelfCalls {
   readonly read: (signal: AbortSignal) => Promise<ShelfAnswer>;
   readonly swap: (request: Readonly<OlderSwapRequest>) => Promise<ShelfItem | Restoring>;
   readonly replaced: () => void;

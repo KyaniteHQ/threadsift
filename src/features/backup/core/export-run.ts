@@ -48,7 +48,7 @@ async function readyStatus(db: Database, run: Readonly<ExportRow>): Promise<Expo
 export async function exportStatus(db: Database): Promise<ExportStatus> {
   const run = await rowWithHighestId(db, exportRuns);
 
-  if (run === null || !shown(run)) return { state: "none" };
+  if (run === null) return { state: "none" };
 
   const { id } = run;
 
@@ -64,14 +64,10 @@ export async function exportStatus(db: Database): Promise<ExportStatus> {
     case "ready":
       return readyStatus(db, run);
 
-    case "failed": {
-      if (!isShownFailure(run.failure)) {
-        throw new Error(`Export ${String(id)} failed with a reason the status never shows`);
-      }
-
-      return { state: "failed", id, failure: run.failure };
-    }
-
+    case "failed":
+      return isShownFailure(run.failure)
+        ? { state: "failed", id, failure: run.failure }
+        : { state: "none" };
     case "removing":
     case "expired":
       return { state: "none" };

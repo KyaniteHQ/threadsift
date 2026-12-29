@@ -13,8 +13,10 @@ import {
   readsOf,
   receiverOf,
   resolved,
+  rootOf,
   unwrapped,
 } from "./test-syntax.ts";
+import type { Constant } from "./test-syntax.ts";
 
 type Node = ESTree.Node;
 
@@ -191,8 +193,6 @@ function compared(operator: string, left: Held, right: Constant): boolean | null
 
   return operator === ">=" ? left >= limit : null;
 }
-
-type Constant = ReturnType<typeof constantOf>;
 
 const MIRRORED: Readonly<Record<string, string>> = { "<": ">", "<=": ">=", ">": "<", ">=": "<=" };
 
@@ -391,12 +391,6 @@ function outcomesOf(
   if (next !== null) return outcomesOf(context, next[0], next[1], depth);
 
   return parent.type.endsWith("Expression") ? outcomesOf(context, parent, null, depth) : [];
-}
-
-function rootOf(node: Node): Node {
-  const bare = unwrapped(node);
-
-  return bare.type === "MemberExpression" ? rootOf(bare.object) : bare;
 }
 
 export function passesWithout(context: Context, node: Node, missing: Node, held: Known): boolean {

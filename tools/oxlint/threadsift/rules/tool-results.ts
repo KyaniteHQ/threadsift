@@ -18,6 +18,7 @@ import {
   childrenOf,
   enclosing,
   FUNCTIONS,
+  PRINTS as SAYS,
   propertyOf,
   someWithin,
 } from "../shared/tree.ts";
@@ -51,7 +52,6 @@ const LOOPS: ReadonlySet<string> = new Set([
 const UTIL: ReadonlySet<string> = new Set(["node:util"]);
 const EXPRESSION = /Expression(?:Statement)?$/u;
 const PRINTS = /^(?:console\.(?:error|warn)|process\.stderr\.write)$/u;
-const SAYS = /^(?:console\.\w+|process\.std(?:err|out)\.write)$/u;
 
 const REMOTE =
   /(?:^|\s)(?:gh|skopeo|crane|curl|wget) \S|\bmanifest inspect\b|\bimagetools inspect\b|(?:^|\s)git (?:\S+ )*(?:clone|fetch|ls-remote|pull|push)\b/u;

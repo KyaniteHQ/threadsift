@@ -1,4 +1,4 @@
-import { declarationRulesOf, rulesOf } from "./check-font-faces-css.ts";
+import { fontFacesOf, rulesOf, withoutComments } from "./check-font-faces-css.ts";
 import type { DeclarationRule } from "./check-font-faces-css.ts";
 
 interface SmartFace {
@@ -6,7 +6,7 @@ interface SmartFace {
   readonly file: string;
 }
 
-export interface SmartSources {
+interface SmartSources {
   readonly tokens: string;
   readonly sheet: string;
   readonly hasFile: (path: string) => boolean;
@@ -18,18 +18,15 @@ const SMART_FACES: Readonly<Record<string, SmartFace>> = {
   "--f-note": { family: "Geist Markdown", file: "./fonts/GeistMarkdown.woff2" },
 };
 
-function withoutComments(css: string): string {
-  return css.replaceAll(/\/\*[\s\S]*?\*\//gu, "");
-}
-
 function valuesOf({ declarations }: DeclarationRule, wanted: string): string {
   return declarations.flatMap(([name, value]) => (name === wanted ? [value] : [])).join();
 }
 
 function facesIn(sheet: string): Array<{ family: string; source: string }> {
-  return declarationRulesOf(withoutComments(sheet))
-    .filter(({ selectors }) => selectors.includes("@font-face"))
-    .map((rule) => ({ family: valuesOf(rule, "font-family"), source: valuesOf(rule, "src") }));
+  return fontFacesOf(withoutComments(sheet)).map((rule) => ({
+    family: valuesOf(rule, "font-family"),
+    source: valuesOf(rule, "src"),
+  }));
 }
 
 export function smartStacksOf(tokens: string): Record<string, ReadonlyArray<string>> {

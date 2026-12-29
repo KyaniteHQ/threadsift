@@ -10,7 +10,7 @@ import { HOLDS_CONTENT } from "./holds-content.ts";
 import { POST_TEXT_FILE, postTextOf as storedTextOf } from "./post-text.ts";
 import { captureCompared, captureReads } from "./thread-read.ts";
 
-export type Fresh = Readonly<{
+type Fresh = Readonly<{
   postText: string | null;
   thread: Readonly<StoredThread> | null;
   description: string | null;

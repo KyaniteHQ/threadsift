@@ -7,12 +7,7 @@ import type { Instance } from "./instance.ts";
 
 const JobId = z.object({ id: z.number() });
 
-export async function refreshed(
-  instance: Instance,
-  id: number,
-  address: string,
-  network: Instance["core"]["network"] = instance.core.network,
-) {
+export async function refreshed(instance: Instance, id: number, address: string) {
   const later = Date.now() + 2 * HOUR_MS;
   instance.database.exec(
     "insert into jobs (kind, item_id, address, state, attempts, next_attempt_at, stale_requeues) values ('fetch', ?, ?, 'queued', 0, ?, 0)",
@@ -28,7 +23,7 @@ export async function refreshed(
 
   await atClock(
     () => later,
-    () => runJob({ ...instance.core, network }, job?.id ?? 0),
+    () => runJob(instance.core, job?.id ?? 0),
   );
   await instance.settledItem(id);
 

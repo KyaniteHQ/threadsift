@@ -1,6 +1,4 @@
-import { FIRST_STABLE, beforeFirstStable, parseVersion } from "./release-versions.ts";
-
-const MAIN_REF = "refs/heads/main";
+import { FIRST_STABLE, MAIN_REF, beforeFirstStable, parseVersion } from "./release-versions.ts";
 
 interface AloneUpload {
   readonly event: string | undefined;

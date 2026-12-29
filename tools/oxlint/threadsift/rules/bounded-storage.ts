@@ -2,8 +2,8 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree, Variable } from "@oxlint/plugins";
 
 import { constantOf, propertyOf, variableAt } from "../shared/constants.ts";
-import { isFunction } from "../shared/jsx.ts";
-import type { FunctionNode } from "../shared/jsx.ts";
+import { functionAround, isFunction } from "../shared/tree.ts";
+import type { FunctionNode } from "../shared/tree.ts";
 import { bare, functionNamed } from "../shared/values.ts";
 
 const ADDS = new Set(["add", "push", "set", "unshift"]);
@@ -79,14 +79,6 @@ function isCut(given: ESTree.Node): boolean {
 }
 
 const objectOf = (node: ESTree.Node) => (node.type === "MemberExpression" ? node.object : null);
-
-function functionAround(node: ESTree.Node): FunctionNode | null {
-  const { parent } = node;
-
-  if (parent === null) return null;
-
-  return isFunction(parent) ? parent : functionAround(parent);
-}
 
 function placeOf(context: Context, given: ESTree.Node): Place {
   const node = bare(given);

@@ -1,5 +1,6 @@
 import {
   app,
+  CLIPS,
   CONTROLS,
   drawn,
   drawnControls,
@@ -9,6 +10,7 @@ import {
   parentsOf,
   placeOf,
   px,
+  SCROLLS,
 } from "./elements.ts";
 import type { Fault } from "./elements.ts";
 import { still } from "./look.ts";
@@ -138,8 +140,6 @@ export function forgottenPlaces(): Array<Fault> {
   }));
 }
 
-const SCROLLED = new Set(["auto", "scroll"]);
-const HIDDEN = new Set(["hidden", "clip"]);
 const WORDS = /\S+/gu;
 const LAID_IN_LINE = new Set(["inline", "contents"]);
 const LINES_UP_ITEMS = /flex|grid/u;
@@ -166,8 +166,8 @@ function cutAxes(element: Element): { readonly across: boolean; readonly down: b
   }
 
   return {
-    across: SCROLLED.has(overflowX) || (overflowX !== "visible" && textOverflow === "ellipsis"),
-    down: SCROLLED.has(overflowY) || (overflowY !== "visible" && webkitLineClamp !== "none"),
+    across: SCROLLS.has(overflowX) || (overflowX !== "visible" && textOverflow === "ellipsis"),
+    down: SCROLLS.has(overflowY) || (overflowY !== "visible" && webkitLineClamp !== "none"),
   };
 }
 
@@ -243,8 +243,8 @@ function spillOf(element: Element): number {
     );
   const clips = parentsOf(element.parentElement).flatMap((ancestor) => {
     const { overflowX, overflowY } = getComputedStyle(ancestor);
-    const across = HIDDEN.has(overflowX);
-    const down = HIDDEN.has(overflowY);
+    const across = CLIPS.has(overflowX);
+    const down = CLIPS.has(overflowY);
 
     return across || down ? [{ shown: ancestor.getBoundingClientRect(), across, down }] : [];
   });
@@ -267,7 +267,7 @@ function isScroller(element: Element): boolean {
   const { left, right } = element.getBoundingClientRect();
 
   return (
-    SCROLLED.has(getComputedStyle(element).overflowX) &&
+    SCROLLS.has(getComputedStyle(element).overflowX) &&
     element.scrollWidth > element.clientWidth &&
     element.clientWidth < pageWidth() * WHOLE_PAGE &&
     left >= -MOST_SPILL &&

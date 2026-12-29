@@ -1,4 +1,4 @@
-import { compoundsOf, listOf, partsOf, sheetRulesOf, variantsOf } from "./css-sheet.ts";
+import { closing, compoundsOf, listOf, partsOf, sheetRulesOf, variantsOf } from "./css-sheet.ts";
 import type { Declaration, SheetRule, Source } from "./css-sheet.ts";
 
 type Finding = readonly [at: string, subject: string, message: string];
@@ -263,7 +263,7 @@ const forcedGround: Check = (rule) => {
 
 const vanishingMark: Check = (rule, rules) => {
   const ground = rule.declarations.find(({ name }) => /^background(?:-color)?$/u.test(name));
-  const isBox = /^(?:""|'')$/u.test(valueOf(rule, "content") ?? "");
+  const isBox = EMPTY_CONTENT.test(valueOf(rule, "content") ?? "");
 
   if (isForced(rule) || !isBox || ground === undefined || GROUND.test(ground.value)) return [];
 
@@ -518,16 +518,7 @@ function withoutNegations(selector: string): string {
 
   if (at < 0) return selector;
 
-  let depth = 1;
-  let end = at + ":not(".length;
-
-  while (depth > 0 && end < selector.length) {
-    const char = selector.charAt(end);
-
-    if (char === "(") depth++;
-    if (char === ")") depth--;
-    end++;
-  }
+  const end = closing(selector, at + ":not(".length);
 
   return withoutNegations(selector.slice(0, at) + selector.slice(end));
 }
@@ -609,7 +600,7 @@ function shownOnHover(
     (other) =>
       !other.selectors.some((each) => HOVERED.test(each)) && appliesWith(other, rule, selector),
   );
-  const isOnPseudo = /::?(?:before|after)\b/u.test(selector);
+  const isOnPseudo = PSEUDO_ELEMENT.test(selector);
 
   if (
     opensByState(selector, declaration, rules) ||

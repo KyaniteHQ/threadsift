@@ -1,5 +1,3 @@
-import type { Json } from "./instance.ts";
-
 const POST_ID = "1000000000000000001";
 
 const SQLITE_FACT =
@@ -75,10 +73,12 @@ export const authored = (postId = POST_ID): ReturnType<typeof thread> =>
 
 const QUOTE_ID = "1000000000000000100";
 
-export const withQuote = (value: ReturnType<typeof thread>, id = QUOTE_ID): Json => ({
+export const withQuote = (
+  value: ReturnType<typeof thread>,
+  id = QUOTE_ID,
+  text = "q",
+  postedAt: string | null = "2026-03-04T08:00:00Z",
+) => ({
   ...value,
-  post: {
-    ...value.post,
-    quoted: [{ id, author: "carol", text: "q", postedAt: "2026-03-04T08:00:00Z" }],
-  },
+  post: { ...value.post, quoted: [{ id, author: "carol", text, postedAt }] },
 });

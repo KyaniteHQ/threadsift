@@ -201,12 +201,7 @@ function repositoryRootPath([owner = "", repo = ""]: ReadonlyArray<string>): str
   return `/${owner}/${withoutGitSuffix(repo)}`.toLowerCase();
 }
 
-interface ParsedLink {
-  readonly link: Link;
-  readonly reddit: RedditRef | null;
-}
-
-export function parsedLinkOf(absoluteUrl: string): ParsedLink {
+export function parseLink(absoluteUrl: string): Link {
   const url = new URL(absoluteUrl);
   const host = canonicalHost(url.hostname);
   url.hostname = host;
@@ -218,13 +213,13 @@ export function parsedLinkOf(absoluteUrl: string): ParsedLink {
   const reddit = redditRef(host, segments);
 
   if (reddit !== null) {
-    return { link: redditLink(reddit), reddit };
+    return redditLink(reddit);
   }
 
   const statusId = statusIdIn(host, url.pathname);
 
   if (statusId !== null) {
-    return { link: xLink(statusId), reddit: null };
+    return xLink(statusId);
   }
 
   const kind = host === GITHUB_HOST ? githubKind(segments) : "link";
@@ -236,11 +231,7 @@ export function parsedLinkOf(absoluteUrl: string): ParsedLink {
     url.href = youtubeAddress(url.href);
   }
 
-  return { link: { normalizedUrl: url.href, kind, source: SOURCE_OF_KIND[kind] }, reddit: null };
-}
-
-export function parseLink(absoluteUrl: string): Link {
-  return parsedLinkOf(absoluteUrl).link;
+  return { normalizedUrl: url.href, kind, source: SOURCE_OF_KIND[kind] };
 }
 
 export function redditRefOf(absoluteUrl: string): RedditRef | null {

@@ -6,21 +6,14 @@ import { pixelsOf } from "../base/css-length.ts";
 
 const READING_LINE = 0.2;
 
-interface SectionFrame {
-  readonly scroller: string;
-  readonly column: string;
-}
-
-export const READER_SECTIONS: SectionFrame = {
-  scroller: ".reader-slot",
-  column: ".rd-col",
-};
+const SCROLLER = ".reader-slot";
+const COLUMN = ".rd-col";
 
 const pixels = (length: string): number => pixelsOf(length) ?? 0;
 
 export type Located = readonly [key: string, section: HTMLElement];
 
-export type Locate = () => ReadonlyArray<Located>;
+type Locate = () => ReadonlyArray<Located>;
 
 function landing(scroller: HTMLElement, section: Element): number {
   return (
@@ -85,19 +78,18 @@ function watchSections(
 export function useSectionInView(
   anchor: RefObject<HTMLElement | null>,
   locate: Locate,
-  frame: SectionFrame,
 ): string | null {
   const [current, setCurrent] = useState<string | null>(null);
 
   useEffect(() => {
     const nav = anchor.current;
-    const scroller = nav?.closest<HTMLElement>(frame.scroller) ?? null;
-    const column = scroller?.querySelector(frame.column) ?? null;
+    const scroller = nav?.closest<HTMLElement>(SCROLLER) ?? null;
+    const column = scroller?.querySelector(COLUMN) ?? null;
 
     if (scroller === null || column === null) return NOTHING;
 
     return watchSections(scroller, column, locate, setCurrent);
-  }, [anchor, locate, frame]);
+  }, [anchor, locate]);
 
   return current;
 }

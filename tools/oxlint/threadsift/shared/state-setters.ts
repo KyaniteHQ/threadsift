@@ -15,7 +15,7 @@ import {
 import type { FunctionNode, Node } from "./node-walk.ts";
 import { importedFrom, localFunction, mentions, requestIn } from "./web-requests.ts";
 
-export type Setter =
+type Setter =
   | Readonly<{ kind: "state"; owner: ESTree.VariableDeclarator }>
   | Readonly<{ kind: "given" }>;
 

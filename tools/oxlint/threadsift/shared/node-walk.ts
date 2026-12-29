@@ -1,22 +1,19 @@
 import type { Context, ESTree } from "@oxlint/plugins";
 
-export type Node = ESTree.Node;
+import { functionAround, isFunction } from "./tree.ts";
+import type { FunctionNode } from "./tree.ts";
 
-export type FunctionNode = ESTree.Function | ESTree.ArrowFunctionExpression;
+export { functionAround, isFunction };
+export { calledName, contains, precedes as isBefore, propertyOf as memberName } from "./tree.ts";
+export type { FunctionNode };
+
+export type Node = ESTree.Node;
 
 const TYPE_POSITIONS = new Set(["parent", "typeAnnotation", "returnType", "typeArguments"]);
 
 function isNode(value: unknown): value is Node {
   return (
     typeof value === "object" && value !== null && "type" in value && typeof value.type === "string"
-  );
-}
-
-export function isFunction(node: Node): node is FunctionNode {
-  return (
-    node.type === "FunctionDeclaration" ||
-    node.type === "FunctionExpression" ||
-    node.type === "ArrowFunctionExpression"
   );
 }
 
@@ -74,12 +71,6 @@ export function bodyNodes(owner: FunctionNode): Array<Node> {
   return owner.body === null ? [] : ownNodes(owner.body);
 }
 
-export function functionAround(node: Node): FunctionNode | null {
-  for (let at = node.parent; at !== null; at = at.parent) if (isFunction(at)) return at;
-
-  return null;
-}
-
 export function functionsAround(node: Node): Array<FunctionNode> {
   const around: Array<FunctionNode> = [];
 
@@ -92,22 +83,12 @@ export function textOf(context: Context, node: Node): string {
   return context.sourceCode.getText(node).replaceAll(/\s+/gu, " ");
 }
 
-export function memberName(node: Node): string | null {
-  return node.type === "MemberExpression" && !node.computed && node.property.type === "Identifier"
-    ? node.property.name
-    : null;
-}
-
 export function unwrapped(node: Node): Node {
   return node.type === "TSAsExpression" ||
     node.type === "TSSatisfiesExpression" ||
     node.type === "ParenthesizedExpression"
     ? unwrapped(node.expression)
     : node;
-}
-
-export function calledName({ callee }: ESTree.CallExpression): string | null {
-  return callee.type === "Identifier" ? callee.name : memberName(callee);
 }
 
 const EXITS = new Set(["ReturnStatement", "ThrowStatement", "ContinueStatement", "BreakStatement"]);
@@ -119,12 +100,4 @@ export function leaves(statement: Node | null): boolean {
     EXITS.has(statement.type) ||
     (statement.type === "BlockStatement" && statement.body.some((each) => leaves(each)))
   );
-}
-
-export function isBefore(first: Node, second: Node): boolean {
-  return first.range[1] <= second.range[0];
-}
-
-export function contains(outer: Node, inner: Node): boolean {
-  return outer.range[0] <= inner.range[0] && inner.range[1] <= outer.range[1];
 }

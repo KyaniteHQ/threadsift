@@ -175,7 +175,10 @@ export function unitFailed(db: Database, id: number, revision: number) {
 }
 
 export function runEnded(db: Database, id: number, when: Readonly<SQLWrapper>) {
-  return db.delete(mergeRuns).where(and(eq(mergeRuns.proposalId, id), sql`${when}`));
+  return db
+    .delete(mergeRuns)
+    .where(and(eq(mergeRuns.proposalId, id), sql`${when}`))
+    .returning({ id: mergeRuns.proposalId });
 }
 
 export function removedOpen<Kind extends ProposalKind>(

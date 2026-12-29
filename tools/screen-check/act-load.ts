@@ -3,13 +3,17 @@ import {
   asked,
   callOf,
   findingAt,
+  HELD_MS,
   inject,
   load,
+  LOOK_AGAIN_MS,
   onScreen,
   open,
   rest,
+  SESSION,
   settledWithout,
   subjects,
+  withoutNumbers,
 } from "./act-stage.ts";
 import type { Crew, Stage } from "./act-stage.ts";
 import type { Form, Looked } from "./page/act.ts";
@@ -18,15 +22,12 @@ import type { Finding } from "./walk-visit.ts";
 
 const NARROW = { width: 390, height: 844 };
 const WIDE = { width: 1920, height: 1080 };
-const SESSION = "/api/session";
 const FILES = "/api/files/";
 const LOOK_READ = "/api/settings/look";
 const DRAWS_AT_ONCE = "/";
 const TYPED = "zzqqxxzzqqxx";
 const MOST_READS = 3;
-const HELD_MS = 3000;
 const SEARCH_MS = 1000;
-const LOOK_AGAIN_MS = 25;
 
 interface Seen {
   named: number;
@@ -236,7 +237,7 @@ async function typingFaults(loading: Loading, fields: ReadonlyArray<string>): Pr
     await page.keyboard.type(TYPED);
     await rest(stage);
 
-    const worst = Map.groupBy(stage.reads, (path) => path.replaceAll(/\d+/gu, "0"));
+    const worst = Map.groupBy(stage.reads, (path) => withoutNumbers(path));
 
     for (const [path, reads] of worst) {
       if (reads.length > MOST_READS) {
@@ -282,7 +283,7 @@ const kindOfPage = ({ path }: WalkScreen) => new URL(path, "http://walk").pathna
 async function heldFaults(loading: Loading, reads: ReadonlyArray<string>): Promise<void> {
   const { screen, seen, stage } = loading;
   const own = reads.filter((path) =>
-    claim(loading, `held ${kindOfPage(screen) ?? ""} ${path.replaceAll(/\d+/gu, "0")}`),
+    claim(loading, `held ${kindOfPage(screen) ?? ""} ${withoutNumbers(path)}`),
   );
 
   await sequence(own, async (path) => {
@@ -307,7 +308,7 @@ async function heldFaults(loading: Loading, reads: ReadonlyArray<string>): Promi
     add(
       loading,
       "held-read",
-      `the page has no main part while GET ${path.replaceAll(/\d+/gu, "0")} is unanswered`,
+      `the page has no main part while GET ${withoutNumbers(path)} is unanswered`,
     );
   });
   stage.held = null;

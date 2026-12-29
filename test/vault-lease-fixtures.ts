@@ -3,16 +3,17 @@ import assert from "node:assert/strict";
 import type { Database } from "../src/core/kernel/database.ts";
 import { vaultSettings } from "../src/core/schema/vault-tables.ts";
 import { claimVaultLease, currentVaultLease } from "../src/features/vault/core/vault-state.ts";
+import type { VaultLease } from "../src/features/vault/core/vault-state.ts";
 import { instanceDatabase } from "./instance-database.ts";
 
-const LEASE_MS = 60_000;
+export const LEASE_MS = 60_000;
 
-async function claimedLease(db: Database) {
+export async function claimedLease(db: Database): Promise<VaultLease> {
   const lease = await claimVaultLease(db, { started: Date.now(), deadlineMs: LEASE_MS });
 
   assert.ok(lease !== null, "the Vault lease is claimed");
 
-  return { current: () => currentVaultLease(db, lease) };
+  return lease;
 }
 
 export async function heldFolderLease(folder: string) {
@@ -25,7 +26,7 @@ export async function heldFolderLease(folder: string) {
   const held = cleanup.move();
 
   return {
-    ...lease,
+    current: () => currentVaultLease(stored.db, lease),
     [Symbol.dispose]: () => {
       held.dispose();
     },

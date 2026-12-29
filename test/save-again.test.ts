@@ -14,6 +14,7 @@ import { REDDIT_THREAD, until } from "./library-fixtures.ts";
 import { textHolding } from "./lost-highlight-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
 import { refreshed } from "./refresh-fixtures.ts";
+import { seedPair } from "./related-fixtures.ts";
 
 const RowSchema = z.record(z.string(), z.unknown());
 
@@ -289,11 +290,7 @@ describe("a save of what an Item already holds", () => {
       id,
     );
     instance.database.exec("delete from related_items where item_id = ?", id);
-    instance.database.exec(
-      "insert into related_items (item_id, related_id, position, reason) values (?, ?, 0, 'Both are about reading.')",
-      id,
-      neighbour,
-    );
+    seedPair(instance, id, neighbour, 0, "Both are about reading.");
   };
 
   it.each(Object.entries(SAVES))("changes nothing of %s", async (_name, save) => {

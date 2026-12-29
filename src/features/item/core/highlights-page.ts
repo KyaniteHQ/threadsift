@@ -28,7 +28,7 @@ import type { ItemFilters, ItemScope } from "./item-filters.ts";
 import { IMAGE_VIEW_COLUMNS } from "./media-reads.ts";
 import { partMatching } from "./search.ts";
 
-export interface HighlightsRead {
+interface HighlightsRead {
   readonly entries: ReadonlyArray<Entry>;
   readonly next: string | null;
   readonly counts:

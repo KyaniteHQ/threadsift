@@ -30,22 +30,22 @@ const ChangeSchema = z.object({ table_name: z.string(), row_key: z.string() });
 
 const WrittenSchema = z.object({ itemRevision: z.number() });
 
+let instance: Instance;
+
+beforeAll(async () => {
+  instance = await Instance.start();
+  await instance.setUp();
+});
+
+afterAll(() => instance.close());
+
+const loggedChanges = () =>
+  instance.database.rows(
+    ChangeSchema,
+    "select distinct table_name, row_key from library_changes order by table_name, row_key",
+  );
+
 describe("the library logs the key of every changed row of an exported table while an Export runs", () => {
-  let instance: Instance;
-
-  const logged = () =>
-    instance.database.rows(
-      ChangeSchema,
-      "select distinct table_name, row_key from library_changes order by table_name, row_key",
-    );
-
-  beforeAll(async () => {
-    instance = await Instance.start();
-    await instance.setUp();
-  });
-
-  afterAll(() => instance.close());
-
   it("has the generated triggers on every exported table, on pending_pages and on jobs, and no other trigger that logs a change", () => {
     const generated = libraryChangeTriggers().toSorted((left, right) =>
       left.name.localeCompare(right.name),
@@ -75,7 +75,7 @@ describe("the library logs the key of every changed row of an exported table whi
       body: "A note.",
       revision: note.revision,
     });
-    assert.deepEqual(logged(), []);
+    assert.deepEqual(loggedChanges(), []);
 
     const [tag] = instance.database.rows(
       z.object({ tag_id: z.number() }),
@@ -94,7 +94,7 @@ describe("the library logs the key of every changed row of an exported table whi
     assert.equal((await instance.send("DELETE", `/api/items/${String(id)}`)).status, 204);
     instance.database.exec("update exports set state = 'failed', failure = 'cancelled'");
 
-    const keys = new Set(logged().map((change) => `${change.table_name} ${change.row_key}`));
+    const keys = new Set(loggedChanges().map((change) => `${change.table_name} ${change.row_key}`));
     const item = `[${String(id)}]`;
 
     assert.deepEqual(
@@ -111,15 +111,6 @@ describe("the library logs the key of every changed row of an exported table whi
 });
 
 describe("the database raises an Item's revision with each stored change to what the Item shows", () => {
-  let instance: Instance;
-
-  beforeAll(async () => {
-    instance = await Instance.start();
-    await instance.setUp();
-  });
-
-  afterAll(() => instance.close());
-
   it("writes by trigger only the tables that triggerWrites lists, after changes of the tables it lists", () => {
     const triggers = instance.database.rows(
       TriggerSchema,

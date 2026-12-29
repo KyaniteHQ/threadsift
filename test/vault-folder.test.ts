@@ -8,15 +8,12 @@ import { VaultResultSchema, VaultViewSchema } from "../src/core/contract/vault-c
 import { Instance } from "./instance.ts";
 import { paste, pasteInOrder, until } from "./library-fixtures.ts";
 import { lines } from "./log-fixtures.ts";
+import { VAULT_SETTINGS, itemNote } from "./vault-fixtures.ts";
 import { nextSweep, nextSweepAt } from "./weekly-claim-fixtures.ts";
-
-const SETTINGS = "/api/settings/obsidian";
 
 const OWNER_NOTE = "A note the owner wrote at a path the mirror also uses.";
 
 const SAVED_NOTE = "A Note that reaches the vault.";
-
-const noteOf = (id: number) => `Threadsift/items/${String(id)}/note-${String(id)}.md`;
 
 const swept = <Value>(
   what: string,
@@ -44,7 +41,7 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
 
   const at = (path: string) => `${vault}/${path}`;
   const text = (path: string) => readFileSync(at(path), "utf8");
-  const view = () => instance.read("GET", SETTINGS, VaultViewSchema);
+  const view = () => instance.read("GET", VAULT_SETTINGS, VaultViewSchema);
 
   const conflicts = async () => {
     const seen = await view();
@@ -83,11 +80,11 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
 
   const connectedToFolder = async () => {
     mkdirSync(at(`Threadsift/items/${String(conflicted)}`), { recursive: true });
-    writeFileSync(at(noteOf(conflicted)), OWNER_NOTE);
+    writeFileSync(at(itemNote(conflicted)), OWNER_NOTE);
     writeFileSync(at("Owner.md"), "Outside the mirror folder.");
     writeFileSync(at("Threadsift/mine.md"), "Inside it, and not the mirror's.");
 
-    const saved = await instance.read("PUT", SETTINGS, VaultResultSchema, {
+    const saved = await instance.read("PUT", VAULT_SETTINGS, VaultResultSchema, {
       mode: "folder",
       folder: `${vault}/`,
     });
@@ -105,11 +102,11 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
     await swept(
       "the Item note and the Index are written",
       instance,
-      () => absent([noteOf(mirrored), "Threadsift/Index.md"]),
+      () => absent([itemNote(mirrored), "Threadsift/Index.md"]),
       (paths) => paths.length === 0,
     );
 
-    const note = text(noteOf(mirrored));
+    const note = text(itemNote(mirrored));
     const topicPage = /\[\[(Threadsift\/topics\/topic-\d+)\|Reading\]\]/u.exec(note)?.[1];
 
     assert.ok(topicPage !== undefined, "the note links its Topic page");
@@ -146,17 +143,17 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
       (seen) => seen.mode === "folder" && seen.conflicts.length > 0,
     );
 
-    assert.deepEqual(await conflicts(), [noteOf(conflicted)]);
-    assert.equal(text(noteOf(conflicted)), OWNER_NOTE);
-    assert.ok(existsSync(at(noteOf(mirrored))));
+    assert.deepEqual(await conflicts(), [itemNote(conflicted)]);
+    assert.equal(text(itemNote(conflicted)), OWNER_NOTE);
+    assert.ok(existsSync(at(itemNote(mirrored))));
 
     const parkedUntil = retryAt();
 
     await nextSweepAt(instance, parkedUntil - 1);
 
     assert.equal(retryAt(), parkedUntil);
-    assert.deepEqual(await conflicts(), [noteOf(conflicted)]);
-    assert.deepEqual(await conflictLines(), [`vault-file-conflict | ${noteOf(conflicted)}`]);
+    assert.deepEqual(await conflicts(), [itemNote(conflicted)]);
+    assert.deepEqual(await conflictLines(), [`vault-file-conflict | ${itemNote(conflicted)}`]);
   };
 
   const followedNote = async () => {
@@ -170,7 +167,7 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
     await swept(
       "the Item note holds the saved Note",
       instance,
-      () => text(noteOf(mirrored)),
+      () => text(itemNote(mirrored)),
       (written) => written.includes(SAVED_NOTE),
     );
   };
@@ -181,18 +178,18 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
     await swept(
       "the note of the deleted Item is gone",
       instance,
-      () => existsSync(at(noteOf(mirrored))),
+      () => existsSync(at(itemNote(mirrored))),
       (exists) => !exists,
     );
 
     assert.equal(existsSync(at(`Threadsift/items/${String(mirrored)}`)), false);
-    assert.equal(text(noteOf(conflicted)), OWNER_NOTE);
+    assert.equal(text(itemNote(conflicted)), OWNER_NOTE);
     assert.equal(text("Owner.md"), "Outside the mirror folder.");
     assert.equal(text("Threadsift/mine.md"), "Inside it, and not the mirror's.");
   };
 
   const disconnected = async () => {
-    assert.equal((await instance.read("DELETE", SETTINGS, VaultViewSchema)).mode, "none");
+    assert.equal((await instance.read("DELETE", VAULT_SETTINGS, VaultViewSchema)).mode, "none");
     assert.ok(existsSync(at("Threadsift/Index.md")));
     assert.ok(existsSync(at("Threadsift/log")));
   };
@@ -221,11 +218,11 @@ describe("a sweep of a Folder Vault", () => {
         slugs.map((slug) => [slug, { title: slug, noDigest: true }] as const),
       );
 
-      await instance.send("PUT", SETTINGS, { mode: "folder", folder: scratch.path });
+      await instance.send("PUT", VAULT_SETTINGS, { mode: "folder", folder: scratch.path });
       await nextSweep(instance);
 
       assert.deepEqual(
-        saved.filter((id) => !existsSync(`${scratch.path}/${noteOf(id)}`)),
+        saved.filter((id) => !existsSync(`${scratch.path}/${itemNote(id)}`)),
         [],
       );
     } finally {

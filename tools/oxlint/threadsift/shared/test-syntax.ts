@@ -1,28 +1,20 @@
-import type { Context, ESTree, Scope, Variable } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
+
+import { variableOf } from "./bindings.ts";
+import { contains, functionAround, isFunction } from "./tree.ts";
+
+export { functionAround, isFunction, variableOf };
+export { calledMethod as methodOf, calledName } from "./tree.ts";
 
 type Node = ESTree.Node;
 
 const MAX_RESOLVED = 4;
 
-const FUNCTIONS = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]);
-
 const WRAPPERS = new Set(["AwaitExpression", "ChainExpression", "TSNonNullExpression"]);
 
-export function variableOf(context: Context, identifier: Node): Variable | null {
-  if (identifier.type !== "Identifier") return null;
+export const DECLARES = /^(?:it|test|describe|suite)$/u;
 
-  let scope: Scope | null = context.sourceCode.getScope(identifier);
-
-  while (scope !== null) {
-    const variable = scope.set.get(identifier.name);
-
-    if (variable !== undefined) return variable;
-
-    scope = scope.upper;
-  }
-
-  return null;
-}
+export const IN_PAGE = new Set(["evaluate", "evaluateAll", "$eval", "$$eval"]);
 
 export function initOf(context: Context, identifier: Node): Node | null {
   const node = variableOf(context, identifier)?.defs[0]?.node;
@@ -40,26 +32,22 @@ export function unwrapped(node: Node): Node {
   return node;
 }
 
-export function methodOf(node: Node | null | undefined): string | null {
-  if (node?.type !== "CallExpression" || node.callee.type !== "MemberExpression") return null;
+export function rootOf(node: Node): Node {
+  const bare = unwrapped(node);
 
-  const { computed, property } = node.callee;
+  return bare.type === "MemberExpression" ? rootOf(bare.object) : bare;
+}
 
-  return !computed && property.type === "Identifier" ? property.name : null;
+export function rootName(node: Node): string | null {
+  if (node.type === "Identifier") return node.name;
+
+  if (node.type === "MemberExpression") return rootName(node.object);
+
+  return node.type === "CallExpression" ? rootName(node.callee) : null;
 }
 
 export function receiverOf(call: ESTree.CallExpression): Node | null {
   return call.callee.type === "MemberExpression" ? call.callee.object : null;
-}
-
-export function calledName(node: Node | null | undefined): string | null {
-  if (node?.type !== "CallExpression") return null;
-
-  return node.callee.type === "Identifier" ? node.callee.name : methodOf(node);
-}
-
-export function isFunction(node: Node): node is ESTree.Function | ESTree.ArrowFunctionExpression {
-  return FUNCTIONS.has(node.type);
 }
 
 export function ancestorsOf(node: Node): Array<Node> {
@@ -70,16 +58,12 @@ export function ancestorsOf(node: Node): Array<Node> {
   return found;
 }
 
-export function functionAround(node: Node): Node | null {
-  return ancestorsOf(node).find((each) => isFunction(each)) ?? null;
-}
-
 export function outerFunction(node: Node): Node | null {
   return ancestorsOf(node).findLast((each) => isFunction(each)) ?? null;
 }
 
 export function isWithin(node: Node, outer: Node): boolean {
-  return node.range[0] >= outer.range[0] && node.range[1] <= outer.range[1];
+  return contains(outer, node);
 }
 
 export function siblingsOf(node: Node): {

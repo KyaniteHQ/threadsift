@@ -7,13 +7,16 @@ import { projectText } from "../src/core/contract/text-projection.ts";
 import { restoredHighlightsAnchored } from "../src/features/item/core/highlight-restored.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { appliedUnderLease } from "./x-lease-apply.ts";
-import { passageRaces, withdrawnQuote } from "./x-passage-race.ts";
+import { fetchJobsOf } from "./short-link-fixtures.ts";
+import { digestOf } from "./x-intake-bodies.ts";
+import { xAddressOf } from "./x-intake-fixtures.ts";
+import { appliedUnderLease, reportedGone } from "./x-lease-apply.ts";
+import { passageRaces } from "./x-passage-race.ts";
+import { storedPhoto } from "./x-picture-fixtures.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
-import { reply, thread } from "./x-thread-fixtures.ts";
+import { reply, thread, withQuote } from "./x-thread-fixtures.ts";
 import { itemRows } from "./x-withdraw-fixtures.ts";
-
-const POSTED = "2026-03-04T08:00:00Z";
+import { marked as markedIn } from "./x-withdraw-item.ts";
 
 const NOT_CONFIRMED = "Author follow-up posts that X did not confirm were not saved.";
 
@@ -39,16 +42,9 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
 
   const stored = async (value: ReturnType<typeof thread>, quoted: string | null, words = "q") => {
     const item = await xClient(instance).saved({
-      url: `https://x.com/someone/status/${value.post.id}`,
-      content: JSON.stringify({
-        ...value,
-        post: {
-          ...value.post,
-          quoted:
-            quoted === null ? [] : [{ id: quoted, author: "carol", text: words, postedAt: POSTED }],
-        },
-      }),
-      digest: { ...DIGEST, keptComments: [] },
+      url: xAddressOf(value.post.id),
+      content: JSON.stringify(quoted === null ? value : withQuote(value, quoted, words)),
+      digest: digestOf(),
     });
 
     await instance.settledItem(item.id);
@@ -56,26 +52,13 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     return instance.detail(item.id);
   };
 
-  const marked = async (
-    detail: Awaited<ReturnType<typeof stored>>,
+  const marked = (
+    { id, postText }: Awaited<ReturnType<typeof stored>>,
     passage: string,
-    comment: Readonly<{ id: string; text: string }> | null = null,
-    from = 0,
-  ) => {
-    const { post, comments } = detail.highlights.revisions;
-    const answer = await instance.send("POST", `/api/items/${String(detail.id)}/highlights`, {
-      target: comment === null ? { kind: "post" } : { kind: "comment", commentId: comment.id },
-      revision: comment === null ? post : comments,
-      selector: selectorIn(projectText(comment?.text ?? detail.postText ?? ""), passage, from),
-    });
+    comment?: Readonly<{ id: string; text: string }>,
+  ) => markedIn(instance, id, comment?.text ?? postText ?? "", passage, comment?.id);
 
-    assert.equal(answer.status, 201, answer.body);
-  };
-
-  const gone = (id: string) => withdrawnQuote(instance, id);
-
-  const fetches = (itemId: number) =>
-    instance.database.rowCount("jobs", "kind = 'fetch' and item_id = ?", itemId);
+  const gone = (id: string) => reportedGone(instance, id);
 
   const placed = (itemId: number, text: string) =>
     instance.database
@@ -109,7 +92,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
       quoted,
       words,
     );
-    const opened = fetches(first.id);
+    const opened = fetchJobsOf(instance, first.id).length;
 
     assert.equal(first.postText, `${own}\n\n${headerOf(quoted)}\n>\n> ${words}\n\n${followUp}`);
     await marked(first, "own words");
@@ -143,7 +126,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     );
     assert.deepEqual([cut.digest, cut.xNote], [null, null]);
     assert.equal(instance.database.rowCount("thread_comments", "item_id = ?", first.id), 1);
-    assert.equal(fetches(first.id), opened);
+    assert.equal(fetchJobsOf(instance, first.id).length, opened);
     assert.equal(
       instance.database.rowCount(
         "items",
@@ -178,12 +161,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     const photo = `![a photo](/api/files/${key})`;
 
     await stored(value, quoted, photosOf(photo));
-    await instance.core.files.put(key, new TextEncoder().encode("photo"));
-    instance.database.exec(
-      "insert into media (item_id, source_url, position, outcome, file_key, content_type, size, role, alt) values (?, 'https://pbs.twimg.com/media/quoted.png', 0, 'stored', ?, 'image/png', 5, 'photo', '')",
-      itemId,
-      key,
-    );
+    await storedPhoto(instance, itemId, key);
     instance.database.exec(
       "insert into media (item_id, role, source_url, position, outcome, alt) values (?, 'photo', 'https://pbs.twimg.com/media/failed.png', 1, 'failed', '')",
       itemId,
@@ -343,7 +321,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
 
   it("says a Highlight is no longer found when its comment was only in the thread that a cut drops", async () => {
     const id = "1000000000000000181";
-    const url = `https://x.com/someone/status/${id}`;
+    const url = xAddressOf(id);
     const followUp = reply(BigInt(id) + 1n, id, { author: "someone", text: "A second part." });
     const answer = reply(BigInt(id) + 2n, id);
     const { saved } = xClient(instance);
@@ -368,7 +346,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     );
   });
 
-  passageRaces(() => instance, stored, marked, fetches);
+  passageRaces(() => instance, stored, marked);
 
   it("leaves an Item of another Source alone that holds a row with the id of the gone post", async () => {
     const itemId = 9001;
@@ -399,7 +377,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     const id = "1000000000000000161";
     const quoted = "1000000000000000095";
     const first = await stored(thread([], { id, text: "A short post." }), quoted);
-    const opened = fetches(first.id);
+    const opened = fetchJobsOf(instance, first.id).length;
 
     instance.database.exec(
       "update x_posts set start = 1000000 where item_id = ? and role = 'quoted'",
@@ -409,6 +387,6 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
 
     assert.equal(instance.database.rowCount("items", "id = ? and post_text is null", first.id), 1);
     assert.equal(instance.database.rowCount("x_posts", "item_id = ?", first.id), 0);
-    assert.equal(fetches(first.id), opened + 1);
+    assert.equal(fetchJobsOf(instance, first.id).length, opened + 1);
   });
 });

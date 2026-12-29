@@ -109,7 +109,7 @@ function swapWrites(db: Database, day: number, replaced: number) {
   ] as const;
 }
 
-export type OlderSwap =
+type OlderSwap =
   | { readonly kind: "swapped"; readonly older: ShelfItem }
   | { readonly kind: "older-changed" }
   | LibraryChanged

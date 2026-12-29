@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it, vi, onTestFinished } from "vitest";
 
-import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
 import { topicApiPath } from "../src/core/contract/topic-path.ts";
 import { DatabaseContext } from "../web/src/data/database-context.ts";
@@ -10,90 +9,43 @@ import { LibraryStoreContext, useNewLibraryStore } from "../web/src/store/librar
 import { useTopicPage } from "../web/src/topics/use-topic-page.ts";
 import { answering } from "./hook-page.ts";
 import { Instance } from "./instance.ts";
-import type { Json } from "./instance.ts";
+import { pasteInOrder } from "./library-fixtures.ts";
 import { DATABASE, lastDrawn, openOn, reactPage } from "./react-page.ts";
 import { until } from "./until.ts";
 
 const { createElement } = await import("react");
 
-function digestFor(topic: string, title: string, summary: string): Json {
-  return { title, topic, tags: ["notes"], summary, keyPoints: [`${title} in one line`] };
-}
-
-const ISTANBUL_ONE = "https://example.com/istanbul/ferries";
-
-const ISTANBUL_TWO = "https://example.com/istanbul/bridges";
-
-const SLASH_TOPIC = "https://example.com/ml/embeddings";
-
-const DOT_TOPIC = "https://example.com/dots/one";
-
-const DOTS_TOPIC = "https://example.com/dots/two";
-
-const ACCENT_TOPIC = "https://example.com/places/cafe";
-
-const TILDE_DOTS_TOPIC = "https://example.com/dots/three";
-
-const SENTENCE =
-  "Copying the database file while the writer is busy can tear a page, so take the copy with the online backup command instead.";
-
-const PAGE = {
-  markdown: Array.from({ length: 6 }, () => SENTENCE).join("\n\n"),
-  title: "A page",
-};
-
-type Row = readonly [string, string, string, string];
-
-async function saveInOrder(
-  instance: Instance,
-  rows: ReadonlyArray<Row>,
-): Promise<Record<string, number>> {
-  const [first, ...rest] = rows;
-
-  if (first === undefined) return {};
-
-  const [url, topic, title, summary] = first;
-
-  const { item } = await instance.read("POST", "/api/items", SavedItemResponseSchema, {
-    url,
-    page: PAGE,
-    digest: digestFor(topic, title, summary),
-  });
-
-  await instance.settledItem(item.id);
-
-  return { [url]: item.id, ...(await saveInOrder(instance, rest)) };
-}
+type Row = readonly [slug: string, topic: string, title: string, summary: string];
 
 describe("a Topic page lists the Items of one Topic with their Summary lines, whichever way the Topic is spelled", () => {
   let instance: Instance;
-  const saved: Record<string, number> = {};
+  let saved: Readonly<Record<string, number | undefined>> = {};
 
   beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
 
-    const digests: ReadonlyArray<Row> = [
+    const rows: ReadonlyArray<Row> = [
       [
-        ISTANBUL_ONE,
+        "ferries",
         "İstanbul",
         "Ferries across the Bosphorus",
         "Ferries cross the strait all day.\nThey cost less than a taxi.",
       ],
-      [
-        ISTANBUL_TWO,
-        "istanbul",
-        "Bridges over the Bosphorus",
-        "Three bridges join the two shores.",
-      ],
-      [SLASH_TOPIC, "AI/ML", "Embeddings explained", "Embeddings map text to vectors."],
-      [DOT_TOPIC, ".", "A single dot", "The Topic is one dot."],
-      [DOTS_TOPIC, "..", "Two dots", "The Topic is two dots."],
-      [ACCENT_TOPIC, "Caf\u00E9", "Where to sit", "A place to read."],
-      [TILDE_DOTS_TOPIC, "~..", "A tilde and two dots", "The Topic is a tilde and two dots."],
+      ["bridges", "istanbul", "Bridges over the Bosphorus", "Three bridges join the two shores."],
+      ["embeddings", "AI/ML", "Embeddings explained", "Embeddings map text to vectors."],
+      ["one-dot", ".", "A single dot", "The Topic is one dot."],
+      ["two-dots", "..", "Two dots", "The Topic is two dots."],
+      ["cafe", "Caf\u00E9", "Where to sit", "A place to read."],
+      ["tilde-dots", "~..", "A tilde and two dots", "The Topic is a tilde and two dots."],
     ];
 
-    Object.assign(saved, await saveInOrder(instance, digests));
+    const ids = await pasteInOrder(
+      instance,
+      rows.map(([slug, topic, title, summary]) => [slug, { title, topic, summary }] as const),
+    );
+
+    saved = Object.fromEntries(rows.map(([slug], at) => [slug, ids[at]]));
   });
 
   afterAll(() => instance.close());
@@ -107,9 +59,9 @@ describe("a Topic page lists the Items of one Topic with their Summary lines, wh
     assert.deepEqual(
       items.map(({ id, title, summary }) => [id, title, summary]),
       [
-        [saved[ISTANBUL_TWO], "Bridges over the Bosphorus", "Three bridges join the two shores."],
+        [saved["bridges"], "Bridges over the Bosphorus", "Three bridges join the two shores."],
         [
-          saved[ISTANBUL_ONE],
+          saved["ferries"],
           "Ferries across the Bosphorus",
           "Ferries cross the strait all day.\nThey cost less than a taxi.",
         ],
@@ -128,7 +80,7 @@ describe("a Topic page lists the Items of one Topic with their Summary lines, wh
   it("gives a letter with an accent one page, written as one character or as two", async () => {
     const { topic, items } = await page("caf\u00E9");
 
-    assert.deepEqual([topic.name, items.map(({ id }) => id)], ["Caf\u00E9", [saved[ACCENT_TOPIC]]]);
+    assert.deepEqual([topic.name, items.map(({ id }) => id)], ["Caf\u00E9", [saved["cafe"]]]);
     assert.deepEqual(await page("Cafe\u0301"), await page("caf\u00E9"));
   });
 

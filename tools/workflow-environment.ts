@@ -186,8 +186,12 @@ function exportedBefore({ before }: Program): Names {
   ].map(({ name = "" }) => name);
 }
 
-function leftForLater({ scripts }: Automation, { run }: Step): Names {
-  const texts = programsIn(scripts, run).map(({ path }) => scripts.get(path) ?? "");
+function leftForLater(
+  { scripts }: Automation,
+  { run }: Step,
+  programs: ReadonlyArray<Program>,
+): Names {
+  const texts = programs.map(({ path }) => scripts.get(path) ?? "");
 
   return run.includes(TO_LATER_STEPS)
     ? [...writtenNames(run), ...texts.flatMap((text) => text.match(/\b[A-Z][A-Z0-9_]+\b/gu) ?? [])]
@@ -195,7 +199,7 @@ function leftForLater({ scripts }: Automation, { run }: Step): Names {
 }
 
 const writtenNames = (text: string): Names =>
-  [SAID, /<</u.test(text) ? HERE_LINE : SAID].flatMap((pattern) =>
+  [SAID, ...(text.includes("<<") ? [HERE_LINE] : [])].flatMap((pattern) =>
     groupsOf(text, pattern).map(({ name = "" }) => name),
   );
 
@@ -206,9 +210,10 @@ function missingIn(automation: Automation, placed: PlacedJob): Names {
   return stepsOf(automation, placed).flatMap(({ step, index }) => {
     const missing = new Map<string, string>();
     const own: Program = { path: "this step", before: "", words: [] };
+    const programs = programsIn(automation.scripts, step.run);
     const asked = [
       { run: own, needs: shellNeeds(step.run) },
-      ...programsIn(automation.scripts, step.run).map((run) => ({
+      ...programs.map((run) => ({
         run,
         needs: needsOf(automation.scripts, run),
       })),
@@ -226,7 +231,7 @@ function missingIn(automation: Automation, placed: PlacedJob): Names {
         if (ways.every((names) => names.length > 0)) missing.set(named, run.path);
       }
     }
-    for (const name of leftForLater(automation, step)) lasting.add(name);
+    for (const name of leftForLater(automation, step, programs)) lasting.add(name);
 
     return Array.from(
       missing,

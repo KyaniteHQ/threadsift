@@ -1,8 +1,6 @@
 import { join } from "node:path";
 
 import type { Rule } from "@oxlint/plugins";
-import { RuleTester } from "oxlint/plugins-dev";
-import { it } from "vitest";
 
 import { finishReasonRule } from "../tools/oxlint/threadsift/rules/finish-reason.ts";
 import { lazyEntryRule } from "../tools/oxlint/threadsift/rules/lazy-entry.ts";
@@ -13,19 +11,9 @@ import { roundedSqlCastRule } from "../tools/oxlint/threadsift/rules/rounded-sql
 import { serviceLimitRule } from "../tools/oxlint/threadsift/rules/service-limit.ts";
 import { stopIsFinalRule } from "../tools/oxlint/threadsift/rules/stop-is-final.ts";
 import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
-
-RuleTester.describe = (_name, run) => {
-  run();
-};
-RuleTester.it = (name, run) => {
-  it(name, run);
-};
+import { tester } from "./lint-cases.ts";
 
 const IN_JOBS = { filename: join(REPOSITORY_ROOT, "src/core/jobs/job-rows.ts") };
-
-const tester = new RuleTester({
-  languageOptions: { sourceType: "module", parserOptions: { lang: "ts" } },
-});
 
 function refuses(
   name: string,

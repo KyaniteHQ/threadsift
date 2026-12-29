@@ -3,11 +3,9 @@ import assert from "node:assert/strict";
 import { vi } from "vitest";
 import { z } from "zod";
 
-import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
 import { exportFilesPrefix } from "../src/core/contract/file-keys.ts";
-import { downloadedZip } from "./export-restore-fixtures.ts";
+import { downloadedZip, stoppedExport } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { until } from "./library-fixtures.ts";
 import { settledRestore, startedRestore } from "./restore-fixtures.ts";
 import { entriesOf, zipOf } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
@@ -57,12 +55,7 @@ export async function exportChanging(
   try {
     assert.equal((await instance.send("POST", "/api/export")).status, 202);
 
-    const status = await until(
-      "the Export has stopped running",
-      () => instance.read("GET", "/api/export", ExportStatusSchema),
-      ({ state }) => state !== "running",
-      EXPORT_DEADLINE_MS,
-    );
+    const status = await stoppedExport(instance, EXPORT_DEADLINE_MS);
 
     assert.ok(status.state !== "none");
 
@@ -80,16 +73,17 @@ export async function readyEntries(instance: Instance, { id, status }: Changed):
   return entriesOf(await downloadedZip(instance, id));
 }
 
-async function restoredCopy(
-  entries: Entries,
-  check: (into: Instance, status: Settled) => Promise<void> | void,
-): Promise<void> {
+export async function restoredCopy<Result>(
+  zip: Uint8Array,
+  check: (into: Instance, status: Settled) => Promise<Result> | Result,
+): Promise<Result> {
   const into = await Instance.start({ secretKey: SECRET_KEY });
 
   try {
     await into.setUp();
-    await startedRestore(into, zipOf(entries));
-    await check(into, await settledRestore(into, ["done", "failed"]));
+    await startedRestore(into, zip);
+
+    return await check(into, await settledRestore(into, ["done", "failed"]));
   } finally {
     await into.close();
   }
@@ -105,7 +99,7 @@ export async function assertRestoredAlike(
 ): Promise<void> {
   const held = rowsOf(source, queries);
 
-  await restoredCopy(entries, (into, status) => {
+  await restoredCopy(zipOf(entries), (into, status) => {
     assert.equal(status.state, "done", JSON.stringify(status));
     assert.deepEqual(rowsOf(into, queries), held);
   });

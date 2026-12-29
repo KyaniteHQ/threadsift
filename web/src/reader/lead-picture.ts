@@ -1,7 +1,7 @@
 import { TEXT, projectTree } from "../../../src/core/contract/text-projection.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
 
-export const LEAD_PICTURE = "md-lead";
+const LEAD_PICTURE = "md-lead";
 
 const SHORT_LINE = 80;
 

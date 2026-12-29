@@ -17,8 +17,8 @@ import {
 import type { VaultLease } from "../src/features/vault/core/vault-state.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
 import { stagedRestore } from "./restore-fixtures.ts";
+import { LEASE_MS, claimedLease } from "./vault-lease-fixtures.ts";
 
-const LEASE_MS = 60_000;
 const PATH = "Threadsift/items/1/note-1.md";
 const SUBJECT = { kind: "item", item: 1 } as const;
 const NO_WAIT = { until: null, limited: false };
@@ -46,13 +46,7 @@ describe("a Vault sweep never marks as written what it did not write", () => {
     await queueVaultNote(stored.db, SUBJECT, sql`1`);
   }
 
-  async function claimed(): Promise<VaultLease> {
-    const lease = await claimVaultLease(stored.db, { started: Date.now(), deadlineMs: LEASE_MS });
-
-    assert.ok(lease !== null, "the Vault lease is claimed");
-
-    return lease;
-  }
+  const claimed = () => claimedLease(stored.db);
 
   const due = () => dueVaultNotes(stored.db, 10);
 

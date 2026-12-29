@@ -4,7 +4,7 @@ import { it } from "vitest";
 
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { fresh, restoredVersion, savedX } from "./restore-generation-fixtures.ts";
-import { appliedUnderLease } from "./x-lease-apply.ts";
+import { reportedGone } from "./x-lease-apply.ts";
 
 it("immediately removes every restored copy of a withdrawn X file, including an unpublished retry", async (t) => {
   const { zip, status, key } = await savedX(await fresh(t));
@@ -22,7 +22,7 @@ it("immediately removes every restored copy of a withdrawn X file, including an 
   await files.put(stored.slice(0, -32) + retry, new Uint8Array([5]));
   await files.put(key, new Uint8Array([6]));
   assert.equal((await listedKeys(files, "objects/")).length, 2);
-  await appliedUnderLease(target, [{ id: status, action: "delete" }], Date.now());
+  await reportedGone(target, status);
   assert.deepEqual(await listedKeys(files, "objects/"), []);
   assert.equal(await files.get(key), null);
 });

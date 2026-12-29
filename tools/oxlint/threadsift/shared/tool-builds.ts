@@ -1,7 +1,7 @@
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { bodyOf, childCall, importedCall, importedText, sourceOf } from "./tool-calls.ts";
-import { calledMethod, FUNCTIONS, propertyOf, someWithin } from "./tree.ts";
+import { calledMethod, FUNCTIONS, PRINTS, propertyOf, someWithin } from "./tree.ts";
 
 type Node = ESTree.Node;
 type Call = ESTree.CallExpression;
@@ -26,7 +26,6 @@ const LOOKS: ReadonlySet<string | null> = new Set([
 const IMAGE_LOOKUP = /\bimage (?:exists|inspect)\b|\bmanifest inspect\b/u;
 const BUILD =
   /(?:^|[\s/])(?:vite(?:\.js)? build|cf build|(?:docker|podman)(?: buildx)? build|(?:pnpm|npm|yarn)(?: -\S+(?: [^\s-]\S*)?)*(?: run)? build(?::[\w-]+)?)(?=\s|$)|\bbuild\w*\.sh\b/u;
-const PRINTS = /^(?:console\.\w+|process\.std(?:err|out)\.write)$/u;
 const STARTS_CHILD = /\b(?:execFileSync|execSync|spawnSync|execFile|spawn)\(/u;
 const NAMES_BUILD = /["' ]build(?::[\w-]+)?["'`]/u;
 const EMPTY: ReadonlySet<unknown> = new Set([0, false, null, undefined]);

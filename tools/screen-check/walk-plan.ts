@@ -12,6 +12,7 @@ import { LOOK_PATH } from "../../web/src/look/look-api.ts";
 import { openProposals } from "../sample-instance/hard-proposals.ts";
 import type { Instance } from "../sample-instance/instance.ts";
 import type { Ids } from "../sample-instance/seed-types.ts";
+import { cookieOf } from "../sample-instance/signed-in-page.ts";
 import type { Part, WalkPlan, WalkScreen } from "./walk-screens.ts";
 import type { Landmarks } from "./walk-visit.ts";
 
@@ -76,12 +77,6 @@ interface Instances extends Pick<WalkPlan, "widths"> {
   readonly plain: Instance;
   readonly plainTopic: Topic;
   readonly empty: Instance;
-}
-
-function cookieOf({ cookie }: Instance) {
-  const at = cookie.indexOf("=");
-
-  return { name: cookie.slice(0, at), value: cookie.slice(at + 1) };
 }
 
 function idOf(ids: Ids, key: string): number {

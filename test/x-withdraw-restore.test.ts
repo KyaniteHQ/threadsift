@@ -8,7 +8,7 @@ import { exportedZip } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { restoredDone, startedRestore } from "./restore-fixtures.ts";
 import { insertedXItem } from "./x-intake-fixtures.ts";
-import { appliedUnderLease, startedRun } from "./x-lease-apply.ts";
+import { appliedUnderLease, reportedGone, startedRun } from "./x-lease-apply.ts";
 import { filedXItem } from "./x-withdraw-fixtures.ts";
 
 it("refuses a planned root withdrawal after Restore reuses the Item id", async (t) => {
@@ -56,8 +56,9 @@ it("refuses a planned root withdrawal after Restore reuses the Item id", async (
   assert.equal(target.database.rowCount("items", "id = ? and post_text_key is not null", id), 1);
   assert.deepEqual(stale, { kind: "held" });
   assert.equal(target.database.rowCount("x_checks", "id = 2"), 0);
-  assert.deepEqual(
-    await appliedUnderLease(target, [{ id: replacement, action: "delete" }], Date.now()),
-    { kind: "applied", removed: 1, refreshed: 0 },
-  );
+  assert.deepEqual(await reportedGone(target, replacement), {
+    kind: "applied",
+    removed: 1,
+    refreshed: 0,
+  });
 });

@@ -5,9 +5,12 @@ import { functionOf, importedFrom, resolved } from "../shared/bindings.ts";
 import {
   bodyOf,
   calledMethod,
+  calledName,
   childrenOf,
+  CLASSES,
   enclosing,
   FUNCTIONS,
+  HOLDERS,
   propertyOf,
   someWithin,
 } from "../shared/tree.ts";
@@ -26,10 +29,6 @@ const PROCESS_MODULES: ReadonlySet<string> = new Set(["node:child_process", "nod
 const MAKERS: ReadonlySet<string | null> = new Set(["spawn", "fork", "Worker"]);
 
 const TURNS: ReadonlySet<string | null> = new Set(["setImmediate", "queueMicrotask", "nextTick"]);
-
-const HOLDERS: ReadonlySet<string> = new Set([...FUNCTIONS, "Program"]);
-
-const CLASSES: ReadonlySet<string> = new Set(["ClassBody"]);
 
 const MAX_CALLS = 3;
 
@@ -181,7 +180,7 @@ function readsTooSoon(context: Context, call: ESTree.CallExpression): boolean {
 }
 
 function waitsOneTurn(call: ESTree.CallExpression): boolean {
-  const name = call.callee.type === "Identifier" ? call.callee.name : propertyOf(call.callee);
+  const name = calledName(call);
   const [, delay] = call.arguments;
 
   return (

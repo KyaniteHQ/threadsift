@@ -1,23 +1,10 @@
 import { join } from "node:path";
 
-import { RuleTester } from "oxlint/plugins-dev";
-import { it } from "vitest";
-
 import { playwrightLocatorRule } from "../tools/oxlint/threadsift/rules/playwright-locator.ts";
 import { playwrightMeasureRule } from "../tools/oxlint/threadsift/rules/playwright-measure.ts";
 import { playwrightStepOrderRule } from "../tools/oxlint/threadsift/rules/playwright-step-order.ts";
 import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
-
-RuleTester.describe = (_name, run) => {
-  run();
-};
-RuleTester.it = (name, run) => {
-  it(name, run);
-};
-
-const tester = new RuleTester({
-  languageOptions: { sourceType: "module", parserOptions: { lang: "ts" } },
-});
+import { tester } from "./lint-cases.ts";
 
 const inSmoke = join(REPOSITORY_ROOT, "smoke/any-flow.ts");
 

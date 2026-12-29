@@ -61,12 +61,14 @@ export function watchOwnerScroll(slot: HTMLElement, signal: AbortSignal): Moveme
   slot.addEventListener(
     "scroll",
     () => {
+      const key = layoutKeyOf(slot);
+      const same = key === layoutKey;
       moving = scrolledByOwner();
       moved ||= moving;
-      driven = scrolledInPlace() || (driven && sameLayout());
-      armed &&= sameLayout();
+      driven = same && (moving || driven);
+      armed &&= same;
       seenAt = slot.scrollTop;
-      layoutKey = layoutKeyOf(slot);
+      layoutKey = key;
     },
     { passive: true, signal },
   );

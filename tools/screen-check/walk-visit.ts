@@ -8,6 +8,7 @@ import type {
   ProposalStateSchema,
 } from "../../src/core/contract/proposal-contract.ts";
 import { sequence } from "../sample-instance/sequence.ts";
+import { hiddenHeight, stretchApp } from "./measure.ts";
 import type { Fault } from "./page/elements.ts";
 import type { ScreenCheck } from "./page/main.ts";
 import type { Control } from "./page/moves.ts";
@@ -42,7 +43,7 @@ interface Held {
   readonly go: () => void;
 }
 
-export interface Landmark {
+interface Landmark {
   readonly role: Parameters<Page["getByRole"]>[0];
   readonly name: string;
 }
@@ -329,6 +330,12 @@ export const dressAndSettle = async () => {
   await window.screenCheck.still();
 };
 
+export const drawnFaults = async () => [
+  ...window.screenCheck.boxFaults(),
+  ...window.screenCheck.controlFaults(),
+  ...(await window.screenCheck.bigTextSpills()),
+];
+
 async function open(visit: Visit): Promise<void> {
   await visit.page.goto("about:blank");
   visit.network.forgetLastPage();
@@ -403,32 +410,14 @@ async function loadFaults(visit: Visit): Promise<Array<Finding>> {
 }
 
 async function grow({ page, size }: Visit): Promise<void> {
-  const hidden = await page.evaluate(() =>
-    Math.max(
-      0,
-      ...[...document.querySelectorAll("*")].map((element) =>
-        ["auto", "scroll"].includes(getComputedStyle(element).overflowY) &&
-        element.clientWidth > window.innerWidth / 2
-          ? element.scrollHeight - element.clientHeight
-          : 0,
-      ),
-    ),
-  );
+  const hidden = await page.evaluate(hiddenHeight);
   const now = page.viewportSize()?.height ?? size.height;
   const height = Math.min(TALLEST, now + hidden);
 
   if (height === now) return;
 
   await page.setViewportSize({ width: size.width, height });
-  await page.evaluate(
-    ([visible, full]) => {
-      const app = document.querySelector<HTMLElement>(".app");
-
-      app?.style.setProperty("--vh", `${String(visible)}px`);
-      app?.style.setProperty("height", `${String(full)}px`);
-    },
-    [size.height, height],
-  );
+  await page.evaluate(stretchApp, [size.height, height] as const);
 }
 
 const show = async ({ looks, page }: Visit, shown: Look) => {
@@ -591,11 +580,7 @@ export async function inspectScreen(visit: Visit): Promise<Seen> {
   const { at, looks, page } = visit;
   const findings = await loadFaults(visit);
   const controls = await page.evaluate(() => window.screenCheck.controls());
-  const asSeen = await page.evaluate(async () => [
-    ...window.screenCheck.boxFaults(),
-    ...window.screenCheck.controlFaults(),
-    ...(await window.screenCheck.bigTextSpills()),
-  ]);
+  const asSeen = await page.evaluate(drawnFaults);
   const narrowed = await narrowFaults(visit);
 
   findings.push(...asSeen.concat(narrowed).map(({ rule, what }) => ({ rule, at, what })));

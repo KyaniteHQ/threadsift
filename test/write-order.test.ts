@@ -7,7 +7,7 @@ import { publishFetched } from "../src/features/item/core/item-publish.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { pairsOf, seedPair } from "./related-fixtures.ts";
-import { appliedUnderLease } from "./x-lease-apply.ts";
+import { reportedGone } from "./x-lease-apply.ts";
 import { namedItem, picturesOf, quoting } from "./x-picture-fixtures.ts";
 
 const POST = "1900000000000000301";
@@ -31,7 +31,7 @@ describe("writes of one batch that depend on the write before them", () => {
       "insert into ai_tasks (kind, inputs, input_revision, executor, deadline, state, result, item_id, purpose) values ('digest', 'the post', 0, 'http', 1, 'done', 'its summary', ?, 'work')",
       itemId,
     );
-    await appliedUnderLease(instance, [{ id: POST, action: "delete" }], Date.now());
+    await reportedGone(instance, POST);
     assert.equal(instance.database.rowCount("digests", "item_id = ?", itemId), 0);
     assert.equal(instance.database.rowCount("ai_tasks", "item_id = ?", itemId), 0);
   });
