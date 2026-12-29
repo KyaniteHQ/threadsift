@@ -16,8 +16,9 @@ import {
   taskCommandsIn,
   taskFiles,
 } from "./bot-script-commands.ts";
-import { ScriptFolder, until } from "./bot-script-run.ts";
+import { SCRIPT_WAIT_MS, ScriptFolder } from "./bot-script-run.ts";
 import { silent } from "./loopback-server.ts";
+import { until } from "./until.ts";
 
 const PAST_EVERY_LIMIT_MS = 8 * 24 * 3_600_000;
 
@@ -67,7 +68,11 @@ async function stoppedAtRequest(folder: ScriptFolder, command: string) {
 
     if (!routedIn(scriptOf(folder)).has(command)) return await running.ran;
 
-    await until(() => running.ended() || server.open() > 0, `${command} asked or ended`);
+    await until(
+      () => running.ended() || server.open() > 0,
+      `${command} asked or ended`,
+      SCRIPT_WAIT_MS,
+    );
     assert.ok(!running.ended(), `${command} ended before it asked the Instance`);
     running.signal("SIGTERM");
 
