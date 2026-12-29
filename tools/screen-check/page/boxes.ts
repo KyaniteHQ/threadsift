@@ -1,4 +1,4 @@
-import { app, drawn, nameOf, placeOf, px, scrollerOf, scrolls } from "./elements.ts";
+import { app, drawn, nameOf, placeOf, px, scrollerOf, SCROLLS, scrolls } from "./elements.ts";
 import type { Fault } from "./elements.ts";
 import { fontFaults } from "./fonts.ts";
 
@@ -124,7 +124,7 @@ function sliver(element: Element): Array<Fault> {
   if (element.matches("main") || element.querySelector("main") !== null) return [];
 
   const down = scrolls(element) ? element.scrollHeight - element.clientHeight : 0;
-  const across = ["auto", "scroll"].includes(getComputedStyle(element).overflowX)
+  const across = SCROLLS.has(getComputedStyle(element).overflowX)
     ? element.scrollWidth - element.clientWidth
     : 0;
   const extra = [down, across].find((each) => each > 0 && each < MOST_SLIVER);

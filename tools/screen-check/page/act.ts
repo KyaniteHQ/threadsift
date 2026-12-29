@@ -6,6 +6,7 @@ import {
   isDrawn,
   isTextField,
   px,
+  scrolls,
   setValue,
   takesDigits,
   wordsOf,
@@ -662,8 +663,7 @@ export function focusScrolls(): Looked {
   const scrollers = [...document.querySelectorAll("*")].filter(
     (element) =>
       element.scrollHeight > element.clientHeight + PARAGRAPH &&
-      (element === document.scrollingElement ||
-        ["auto", "scroll"].includes(getComputedStyle(element).overflowY)),
+      (element === document.scrollingElement || scrolls(element)),
   );
   const starts = scrollers.map((scroller) => scroller.scrollTop);
   let seen = 0;

@@ -106,7 +106,9 @@ export function placeOf(element: Element): string {
     : `${classesOf(parent)} > ${nameOf(element)}`;
 }
 
-const SCROLLS = new Set(["auto", "scroll"]);
+export const CLIPS = new Set(["clip", "hidden"]);
+
+export const SCROLLS = new Set(["auto", "scroll"]);
 
 export const scrolls = (element: Element) => SCROLLS.has(getComputedStyle(element).overflowY);
 
