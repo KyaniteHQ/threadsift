@@ -197,11 +197,10 @@ export function graftAll(
   later: ReadonlyArray<string>,
   postId: string,
 ): ReadonlyArray<Walked> {
-  return later.reduce<ReadonlyArray<Walked>>((into, text) => {
-    const answer = readAnswer(text, postId).children;
-
-    return graft(ids, into, walk(answer, firstParentOf(answer), postId));
-  }, first);
+  return later.reduce<ReadonlyArray<Walked>>(
+    (into, text) => graft(ids, into, walkedAnswer(text, postId)),
+    first,
+  );
 }
 
 export function checkedIds(ids: Readonly<Set<string>>, walked: ReadonlyArray<Walked>): void {
@@ -252,6 +251,12 @@ export function firstParentOf(children: ReadonlyArray<WireChild>): string {
   return children[0]?.data.parent_id ?? "";
 }
 
+function walkedAnswer(content: string, postId: string): ReadonlyArray<Walked> {
+  const { children } = readAnswer(content, postId);
+
+  return walk(children, firstParentOf(children), postId);
+}
+
 function hiddenIdsOf(walked: ReadonlyArray<Walked>): ReadonlyArray<string> {
   return walked.flatMap(({ comment, children, parentId }) => {
     if (comment !== null) return [];
@@ -261,11 +266,7 @@ function hiddenIdsOf(walked: ReadonlyArray<Walked>): ReadonlyArray<string> {
 }
 
 export function hiddenRepliesOf(content: string, postId: string): ReadonlyArray<string> | null {
-  const read = refusing(() => {
-    const { children } = readAnswer(content, postId);
-
-    return hiddenIdsOf(walk(children, firstParentOf(children), postId));
-  });
+  const read = refusing(() => hiddenIdsOf(walkedAnswer(content, postId)));
 
   return read.kind === "read" ? read.value : null;
 }
@@ -274,9 +275,8 @@ export function unfilledStubsOf(answers: ThreadAnswers, postId: string): number 
   const [content, ...later] = answers;
 
   const read = refusing(() => {
-    const { children } = readAnswer(content, postId);
     const ids = new Set<string>();
-    const first = walk(children, firstParentOf(children), postId);
+    const first = walkedAnswer(content, postId);
 
     checkedIds(ids, first);
 
