@@ -11,7 +11,6 @@ import {
   NOTE_KEEP_MINE,
   NOTE_NEWER_EMPTY,
   NOTE_NEWER_LABEL,
-  NOTE_ONLY_HERE,
   NOTE_PLACEHOLDER,
   NOTE_REPLACED,
   NOTE_RESTORING,
@@ -181,7 +180,6 @@ export function NoteBox(props: Parameters<typeof useNoteBox>[0]) {
         justSaved={note.justSaved}
         save={saveFromButton}
       />
-      {note.onlyHere ? <p className="nt-msg">{NOTE_ONLY_HERE}</p> : null}
       <Refusals note={note} />
     </section>
   );

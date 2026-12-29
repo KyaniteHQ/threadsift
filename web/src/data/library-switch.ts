@@ -1,54 +1,28 @@
-import { heldDraftKeys, releaseDraft } from "../base/draft-memory.ts";
-import { local, storedKeys, tab, unstore } from "../base/storage-change.ts";
-import { acrossTabs, enteredBefore, laterThan, markEntered } from "./entered-library.ts";
+import { local, readStorage, tab, unstore } from "../base/storage-change.ts";
+import {
+  acrossTabs,
+  enteredBefore,
+  laterThan,
+  markEntered,
+  signedOutInAnotherTab,
+} from "./entered-library.ts";
 import type { Observation } from "./entered-library.ts";
 import { PREFIXES, READING_PLACES, databaseOfKey } from "./library-entries.ts";
-import { dropDraftText } from "./note-drafts.ts";
-import { dropSavesWhere } from "./save-memory.ts";
-import { NOTE_DRAFTS, reconcileDrafts } from "./unsaved-notes.ts";
-
-function ofAnotherLibraryThan(database: string | null) {
-  return (key: string): boolean => {
-    const owner = databaseOfKey(key);
-
-    return owner !== undefined && owner !== database;
-  };
-}
 
 function removeEntriesWhere(removes: (key: string) => boolean): void {
-  const drafts = new Set([...(storedKeys(tab) ?? []), ...heldDraftKeys()]);
-
-  dropSavesWhere(removes);
-
-  for (const key of storedKeys(local) ?? []) {
+  for (const key of readStorage(() => Object.keys(localStorage), null) ?? []) {
     if (removes(key)) unstore(local, key);
   }
-
-  for (const key of drafts) {
-    if (!removes(key)) continue;
-
-    if (unstore(tab, key)) releaseDraft(key);
-    else dropDraftText(key);
-  }
-
-  reconcileDrafts();
 }
 
 function entering({ database, arrivedAt }: Readonly<Observation>): void {
-  const ofAnotherLibrary = ofAnotherLibraryThan(database);
+  if (!markEntered(database, arrivedAt)) return;
 
-  if (markEntered(database, arrivedAt)) removeEntriesWhere(ofAnotherLibrary);
-  else forgetHeldWhere(ofAnotherLibrary);
-}
+  removeEntriesWhere((key) => {
+    const owner = databaseOfKey(key);
 
-function forgetHeldWhere(releases: (key: string) => boolean): void {
-  dropSavesWhere(releases);
-
-  for (const key of heldDraftKeys()) {
-    if (releases(key)) dropDraftText(key);
-  }
-
-  reconcileDrafts();
+    return owner !== undefined && owner !== database;
+  });
 }
 
 export function enterDatabase(
@@ -78,20 +52,6 @@ export function forgetLibraryEntries(signedOut: () => boolean): Promise<void> {
   });
 }
 
-export function forgetTabNotesOfOtherLibraries(): void {
-  const entered = enteredBefore();
-
-  if (entered === null) return;
-
-  if (entered.database === null) unstore(tab, READING_PLACES);
-
-  const ofAnotherLibrary = ofAnotherLibraryThan(entered.database);
-  const noteOfAnotherLibrary = (key: string): boolean =>
-    key.startsWith(NOTE_DRAFTS) && ofAnotherLibrary(key);
-
-  for (const key of storedKeys(tab) ?? []) {
-    if (noteOfAnotherLibrary(key) && !unstore(tab, key)) dropDraftText(key);
-  }
-
-  forgetHeldWhere(noteOfAnotherLibrary);
+export function forgetPlacesOnceSignedOut(): void {
+  if (signedOutInAnotherTab()) unstore(tab, READING_PLACES);
 }

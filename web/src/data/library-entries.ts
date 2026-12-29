@@ -1,6 +1,5 @@
 import { local, storedText } from "../base/storage-change.ts";
 import { storeInLibrary } from "./entered-library.ts";
-import { NOTE_DRAFTS } from "./unsaved-notes.ts";
 
 export const RESTORE_FINGERPRINTS = "threadsift.restore.";
 
@@ -10,7 +9,7 @@ export const READING_ITEM = "threadsift.reading.";
 
 export const READING_PLACES = "threadsift:reading-places";
 
-export const PREFIXES = [NOTE_DRAFTS, RESTORE_FINGERPRINTS, MODEL_LAYOUTS, READING_ITEM] as const;
+export const PREFIXES = [RESTORE_FINGERPRINTS, MODEL_LAYOUTS, READING_ITEM] as const;
 
 type StoragePrefix = (typeof PREFIXES)[number];
 

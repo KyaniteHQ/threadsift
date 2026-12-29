@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it, onTestFinished } from "vitest";
 
 import { Instance } from "./instance.ts";
-import { enter } from "./note-storage.ts";
+import { enter } from "./library-storage.ts";
 import { reactPage } from "./react-page.ts";
 import { ReadingNetwork, openReader } from "./reading-tab.ts";
 

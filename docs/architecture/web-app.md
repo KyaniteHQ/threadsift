@@ -42,15 +42,15 @@ Every write names a deadline, because Chromium keeps an unanswered POST open for
 
 ## Freshness
 
-A tab gets copies of one Item out of order, so keep the copy with the higher Item revision. Reading progress raises no revision. An Item opened anew can also get an answer from before a Note that this tab saved, so the save keeps its Item revision and an older answer is read again.
+A tab gets copies of one Item out of order, so keep the copy with the higher Item revision. Reading progress raises no revision. An Item opened anew while this tab still saves its Note is read after that save ends, or it could show the Note from before.
 
 ## Delete and Undo
 
 A delete waits 8 seconds in the tab before the Instance hears of it. So a closed tab or a sign-out keeps the Item, and no deleted state exists on the Instance. A delete that got no answer is settled only by an answer about that Item: deleted, gone, changed or too late.
 
-## Note drafts
+## Notes
 
-Drafts live in `sessionStorage`, one set for each tab. A sign-out asks before it drops unsaved drafts, and a change of sign-in never shows one person's text to the next. After a save with no answer, the text counts as unsaved until a read shows a higher revision.
+Typed text that is not saved lives only in the Note field, so it goes when the Item closes, the page reloads or the session ends. A save that fails while the session lasts keeps it in the field and says so. After a save with no answer, the text counts as unsaved until a read shows a higher revision.
 
 ## Settings page
 

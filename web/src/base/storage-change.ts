@@ -42,7 +42,3 @@ export function unstore(storageOf: StorageOf, key: string): boolean {
     storageOf().removeItem(key);
   });
 }
-
-export function storedKeys(storageOf: StorageOf): ReadonlyArray<string> | null {
-  return readStorage(() => Object.keys(storageOf()), null);
-}

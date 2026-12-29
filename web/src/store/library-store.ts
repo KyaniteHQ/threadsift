@@ -18,6 +18,7 @@ import type { ShelfStore } from "./shelf.ts";
 
 interface LibraryStore {
   readonly writes: ItemWrites;
+  readonly noteWrites: ItemWrites;
   readonly marks: Marks;
   readonly deletions: Deletions;
   readonly shelf: ShelfStore;
@@ -48,6 +49,7 @@ function createLibraryStore(
 
   return {
     writes,
+    noteWrites: createItemWrites(),
     marks,
     deletions,
     shelf,

@@ -5,7 +5,7 @@ import { describe, it, vi, onTestFinished } from "vitest";
 import { useSessionView } from "../web/src/app/use-session-view.ts";
 import { libraryOf, reduceSession, startSession } from "../web/src/data/session-state.ts";
 import { keptGlobals } from "./kept-globals.ts";
-import { noteLibraryAsAnotherTab } from "./note-storage.ts";
+import { noteLibraryAsAnotherTab } from "./library-storage.ts";
 import { drawn, lastDrawn, openOn, reactPage } from "./react-page.ts";
 
 const { createElement, useLayoutEffect } = await import("react");

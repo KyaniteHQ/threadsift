@@ -2,11 +2,10 @@ import assert from "node:assert/strict";
 
 import { describe, it } from "vitest";
 
-import type { NoteView } from "../src/core/contract/note-contract.ts";
+import type { NoteView, SaveNoteRequest } from "../src/core/contract/note-contract.ts";
 import { storedNoteBody } from "../src/core/contract/note-contract.ts";
 import type { NoteSaveResult } from "../web/src/data/keeping-api.ts";
-import type { NoteDraft } from "../web/src/reader/note-draft.ts";
-import { noteFlags, noteReducer, noteStart, sendRevision } from "../web/src/reader/note-state.ts";
+import { cleanNote, noteFlags, noteReducer, sendRevision } from "../web/src/reader/note-state.ts";
 import type { NoteAction, NoteState } from "../web/src/reader/note-state.ts";
 
 const DEPTH = 9;
@@ -15,8 +14,7 @@ interface World {
   readonly state: NoteState;
   readonly server: NoteView;
   readonly unseen: string | null;
-  readonly open: { readonly sent: NoteDraft; readonly flying: boolean } | null;
-  readonly lost: NoteDraft | null;
+  readonly flying: SaveNoteRequest | null;
   readonly read: NoteView | null;
 }
 
@@ -34,7 +32,7 @@ const next = ({ revision }: NoteView, body: string): NoteView => ({
 
 const SERVED: Record<
   NoteSaveResult["kind"] | "lost" | "dropped",
-  (server: NoteView, sent: NoteDraft) => Served | null
+  (server: NoteView, sent: SaveNoteRequest) => Served | null
 > = {
   saved: (server, sent) => {
     if (sent.revision !== server.revision) return null;
@@ -55,44 +53,34 @@ const SERVED: Record<
   dropped: (server) => ({ server, answer: null }),
 };
 
-function reduced(world: World, action: NoteAction): World {
-  const state = noteReducer(world.state, action);
-  const forgotten =
-    state.unanswered === null && state.attempt !== "saving" && world.open?.flying === false;
-
-  return { ...world, state, open: forgotten ? null : world.open };
-}
+const reduced = (world: World, action: NoteAction): World => ({
+  ...world,
+  state: noteReducer(world.state, action),
+});
 
 function sending(world: World, revision: number): World {
-  const sent = { body: world.state.draft, revision };
+  const flying = { body: world.state.draft, revision };
 
-  return { ...reduced(world, { kind: "send" }), open: { sent, flying: true } };
+  return { ...reduced(world, { kind: "send" }), flying };
 }
 
 const served =
   (serve: (typeof SERVED)[keyof typeof SERVED]): Step =>
   (world) => {
-    if (world.open?.flying !== true) return null;
+    const { flying } = world;
 
-    const { sent } = world.open;
-    const result = serve(world.server, sent);
+    if (flying === null) return null;
+
+    const result = serve(world.server, flying);
 
     if (result === null) return null;
 
     const { server, answer } = result;
-    const keptLost = answer?.kind === "restoring" ? world.lost : null;
-    const unanswered = answer === null ? sent : keptLost;
     const wrote = server.revision !== world.server.revision;
 
     return reduced(
-      {
-        ...world,
-        server,
-        unseen: wrote ? null : world.unseen,
-        open: unanswered === null ? null : { sent: unanswered, flying: false },
-        lost: unanswered,
-      },
-      { kind: "answer", answer, sent },
+      { ...world, server, unseen: wrote ? null : world.unseen, flying: null },
+      { kind: "answer", answer, revision: flying.revision },
     );
   };
 
@@ -150,17 +138,6 @@ const STEPS: Record<string, Step> = {
 
     return { ...world, server, unseen: server.body };
   },
-  "the Note is opened again": (world) => {
-    const { dirty, pending } = noteFlags(world.state);
-    const kept =
-      dirty || pending ? { body: world.state.draft, revision: world.state.saved.revision } : null;
-    const open =
-      world.open === null
-        ? null
-        : { ...world.open.sent, answer: world.open.flying ? Promise.resolve(null) : null };
-
-    return { ...world, state: noteStart(world.server, kept, open), unseen: null, read: null };
-  },
 };
 
 const idle = ({ state }: World) => {
@@ -193,9 +170,9 @@ const PROMISES: Record<string, (after: World, before: World, step: string) => bo
     after.server.body !== before.server.body &&
     after.state.attempt !== "replaced",
   "a screen waits while its save is out": (after) =>
-    after.open?.flying === true && after.state.attempt !== "saving",
+    after.flying !== null && after.state.attempt !== "saving",
   "a save with no answer is not shown as done": ({ state }) =>
-    state.unanswered !== null && (state.attempt === "idle" || state.attempt === "saved"),
+    state.unansweredRevision !== null && (state.attempt === "idle" || state.attempt === "saved"),
   "typed text goes only when the owner drops it": (after, before, step) =>
     noteFlags(before.state).dirty &&
     !ACTIONS.type[step] &&
@@ -205,11 +182,10 @@ const PROMISES: Record<string, (after: World, before: World, step: string) => bo
 };
 
 const FIRST: World = {
-  state: noteStart({ body: null, revision: 1 }, null, null),
+  state: cleanNote({ body: null, revision: 1 }),
   server: { body: null, revision: 1 },
   unseen: null,
-  open: null,
-  lost: null,
+  flying: null,
   read: null,
 };
 

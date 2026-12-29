@@ -118,7 +118,6 @@ export const NOTE_NEWER_EMPTY = "The newer version is empty.";
 export const NOTE_KEEP_MINE = "Save your version";
 export const NOTE_USE_NEWER = "Use newer version";
 export const NOTE_NEWER_LABEL = "Newer version";
-export const NOTE_ONLY_HERE = "This draft is kept only while this page is open.";
 
 export const FOOTNOTES_LABEL = "Footnotes";
 const FOOTNOTE_BACK = "Back to text, footnote {reference}";

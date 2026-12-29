@@ -4,7 +4,6 @@ import { signedOut } from "../base/calls.ts";
 import { instanceNow } from "../base/instance-clock.ts";
 import { showOtherVersion } from "../base/version-message.ts";
 import type { LibraryDatabase } from "../data/database-context.ts";
-import { forgetDraft } from "../data/note-drafts.ts";
 import type { Copies } from "./copies.ts";
 import { deleteItem } from "./delete-api.ts";
 import { closeDeletionMessage, tellDeletion } from "./deletion-messages.ts";
@@ -65,8 +64,7 @@ export function libraryDeletions(
     {
       signIn: () => signIn.current,
       hides,
-      gone: (id) => {
-        forgetDraft(name, id);
+      gone: () => {
         drawn()?.reload();
       },
       kept: (item) => {

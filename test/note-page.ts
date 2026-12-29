@@ -1,9 +1,9 @@
 import { vi } from "vitest";
 
 import type { NoteView } from "../src/core/contract/note-contract.ts";
-import { DatabaseContext } from "../web/src/data/database-context.ts";
 import { useNote } from "../web/src/reader/use-note.ts";
-import { DATABASE, lastDrawn, openOn } from "./react-page.ts";
+import { inLibrary } from "./library-frame.ts";
+import { lastDrawn, openOn } from "./react-page.ts";
 
 const { createElement, useLayoutEffect, useRef } = await import("react");
 
@@ -39,11 +39,7 @@ function Editor({
 }
 
 const editorAt = ({ library, item, read }: Place, beforeEffects: Draw) =>
-  createElement(
-    DatabaseContext,
-    { value: { ...DATABASE, name: library } },
-    createElement(Editor, { item, read, beforeEffects }),
-  );
+  inLibrary(library, createElement(Editor, { item, read, beforeEffects }));
 
 export async function openNote(page: Readonly<Element>, place: Place) {
   const draws = vi.fn<Draw>();

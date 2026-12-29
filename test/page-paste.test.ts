@@ -5,8 +5,8 @@ import { describe, it, vi, onTestFinished } from "vitest";
 import { NOW_HEADER } from "../src/core/contract/access-contract.ts";
 import { hearInstanceTime } from "../web/src/base/instance-clock.ts";
 import { MESSAGES } from "../web/src/base/messages.ts";
+import { ITEM } from "./library-storage.ts";
 import { itemOf } from "./list-fixtures.ts";
-import { ITEM } from "./note-storage.ts";
 import { cardDrawn, pasteDrawn, tabAt, tabDrawn } from "./pasting-tab.ts";
 import { drawn, lastDrawn, openOn, reactPage } from "./react-page.ts";
 

@@ -3,23 +3,13 @@ import assert from "node:assert/strict";
 import { describe, it, onTestFinished } from "vitest";
 import type { TestContext } from "vitest";
 
-import { refused } from "./browser-storage.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { Instance } from "./instance.ts";
 import { openNote } from "./note-page.ts";
-import { enter } from "./note-storage.ts";
 import { drawn, reactPage } from "./react-page.ts";
 import { storedItem } from "./reading-fixtures.ts";
-import { holdLibrary } from "./restore-fixtures.ts";
 
 const STORED = "stored before";
-
-const DRAFTS = "threadsift.note-draft.";
-
-const storedDrafts = () =>
-  [sessionStorage, localStorage].flatMap((storage) =>
-    Object.keys(storage).filter((key) => key.startsWith(DRAFTS)),
-  );
 
 async function library(t: TestContext) {
   const instance = await Instance.start();
@@ -34,7 +24,6 @@ async function library(t: TestContext) {
   let late: RequestInit | null = null;
   let loses = false;
 
-  await enter(name);
   fetchStandIn((_, init) => {
     if (loses) {
       loses = false;
@@ -61,9 +50,6 @@ async function library(t: TestContext) {
     },
     open: async (page: Readonly<Element>) =>
       openNote(page, { library: name, item, read: await noteNow() }),
-    restores: () => {
-      holdLibrary(instance, "running", null);
-    },
     losesNext: () => {
       loses = true;
     },
@@ -79,79 +65,45 @@ async function library(t: TestContext) {
   };
 }
 
-type Library = Awaited<ReturnType<typeof library>>;
-
-type Opened = Awaited<ReturnType<typeof openNote>>;
-
-async function asksAfterTheLateSave(page: Readonly<Element>, world: Library, first: Opened) {
-  assert.equal(first.note().failed, true);
-  assert.equal(first.note().newer, null);
-  first.note().edit(STORED);
-  await drawn();
-  await first.close();
-
-  const again = await world.open(page);
-  onTestFinished(() => again.close());
-
-  assert.equal(again.note().draft, STORED);
-  await world.storesLate();
-  await again.reads(await world.noteNow());
-  assert.equal(again.note().draft, STORED);
-  assert.equal(again.note().newer?.body, "sent");
-  again.note().keepMine();
-  await world.answered();
-  assert.equal((await world.noteNow()).body, STORED);
-  assert.equal(again.note().dirty, false);
-}
-
-describe("a Note save whose answer was lost and that the Instance stores after the Reader opened again", () => {
+describe("a Note save whose answer was lost and that the Instance stores later", () => {
   const page = reactPage();
 
-  it("asks in the same way after Keep mine, which withdraws the version it was to replace", async (t) => {
+  it("asks which text to keep, also when it was itself sent by Keep mine", async (t) => {
     const world = await library(t);
 
     await world.keptElsewhere(STORED);
 
-    const first = await world.open(page);
+    const editor = await world.open(page);
+    onTestFinished(() => editor.close());
 
     await world.keptElsewhere("of another device");
-    first.note().edit("sent");
+    editor.note().edit("sent");
     await drawn();
-    first.note().save();
+    editor.note().save();
     await world.answered();
-    assert.equal(first.note().newer?.body, "of another device");
+    assert.equal(editor.note().newer?.body, "of another device");
     world.losesNext();
-    first.note().keepMine();
+    editor.note().keepMine();
     await drawn();
-    await asksAfterTheLateSave(page, world, first);
-  });
-});
-
-describe("a Note save that the Instance refused because it is restoring", () => {
-  const page = reactPage();
-
-  it("is a draft in the next editor, not a save without an answer", async (t) => {
-    const world = await library(t);
-    const first = await world.open(page);
-
-    world.restores();
-    first.note().edit("typed");
+    assert.equal(editor.note().failed, true);
+    assert.equal(editor.note().newer, null);
+    editor.note().edit(STORED);
     await drawn();
-    first.note().save();
+    await world.storesLate();
+    await editor.reads(await world.noteNow());
+    assert.equal(editor.note().draft, STORED);
+    assert.equal(editor.note().newer?.body, "sent");
+    editor.note().keepMine();
     await world.answered();
-    await first.close();
-
-    const again = await world.open(page);
-    onTestFinished(() => again.close());
-
-    assert.deepEqual([again.note().draft, again.note().failed], ["typed", false]);
+    assert.equal((await world.noteNow()).body, STORED);
+    assert.equal(editor.note().dirty, false);
   });
 });
 
 describe("Note text the owner typed and did not save", () => {
   const page = reactPage();
 
-  it("stays when a read brings a Note that another device saved", async (t) => {
+  it("stays when a read brings the Note of another device, and does not write over that Note unasked", async (t) => {
     const world = await library(t);
     const editor = await world.open(page);
     onTestFinished(() => editor.close());
@@ -161,79 +113,11 @@ describe("Note text the owner typed and did not save", () => {
     await world.keptElsewhere("of another device");
     await editor.reads(await world.noteNow());
     assert.equal(editor.note().draft, "typed");
-  });
-
-  it("comes back in the next editor after its save was refused", async (t) => {
-    const world = await library(t);
-    const first = await world.open(page);
-
-    first.note().edit("typed");
-    await drawn();
-    await world.keptElsewhere("of another device");
-    first.note().save();
-    await world.answered();
-    await first.close();
-
-    const again = await world.open(page);
-    onTestFinished(() => again.close());
-
-    assert.equal(again.note().draft, "typed");
-  });
-
-  it("is saved against the revision it was typed on, so a Note of another device is not overwritten", async (t) => {
-    const world = await library(t);
-    const first = await world.open(page);
-
-    first.note().edit("typed");
-    await drawn();
-    await first.close();
-    await world.keptElsewhere("of another device");
-
-    const again = await world.open(page);
-    onTestFinished(() => again.close());
-
-    again.note().save();
+    editor.note().save();
     await world.answered();
     assert.deepEqual(
-      [(await world.noteNow()).body, again.note().newer?.body],
-      ["of another device", "of another device"],
+      [(await world.noteNow()).body, editor.note().draft, editor.note().newer?.body],
+      ["of another device", "typed", "of another device"],
     );
-  });
-});
-
-describe("a Note draft that the browser refuses to store", () => {
-  const page = reactPage();
-
-  it("says so, comes back in the next editor, and is gone with the stored one once it is saved", async (t) => {
-    const world = await library(t);
-    const first = await world.open(page);
-
-    first.note().edit("stored");
-    await drawn();
-    assert.equal(storedDrafts().length, 1);
-    refused.add("setItem");
-    first.note().edit("refused");
-    await drawn();
-    assert.equal(first.note().onlyHere, true);
-    await first.close();
-
-    const again = await world.open(page);
-
-    assert.equal(again.note().draft, "refused");
-    assert.equal(again.note().onlyHere, true);
-    refused.clear();
-    again.note().save();
-    await world.answered();
-    assert.equal((await world.noteNow()).body, "refused");
-    assert.equal(again.note().onlyHere, false);
-    assert.deepEqual(storedDrafts(), []);
-    await again.close();
-    await world.keptElsewhere("newer");
-
-    const last = await world.open(page);
-    onTestFinished(() => last.close());
-
-    assert.equal(last.note().draft, "newer");
-    assert.equal(last.note().dirty, false);
   });
 });

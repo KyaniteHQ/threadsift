@@ -3,15 +3,13 @@ import assert from "node:assert/strict";
 import { describe, it, onTestFinished, vi } from "vitest";
 import type { TestContext } from "vitest";
 
-import { DatabaseContext } from "../web/src/data/database-context.ts";
 import { NoteBox } from "../web/src/reader/NoteBox.tsx";
 import { NOTE_CHANGED, NOTE_FAILED, NOTE_RESTORING } from "../web/src/reader/reader-text.ts";
-import { refused } from "./browser-storage.ts";
 import { savedNote } from "./export-restore-fixtures.ts";
 import { answering } from "./hook-page.ts";
 import type { Instance } from "./instance.ts";
-import { enter } from "./note-storage.ts";
-import { DATABASE, openOn, reactPage } from "./react-page.ts";
+import { inLibrary } from "./library-frame.ts";
+import { openOn, reactPage } from "./react-page.ts";
 import { container, storedItem } from "./reading-fixtures.ts";
 import { holdLibrary } from "./restore-fixtures.ts";
 import { typeInto } from "./typing.ts";
@@ -62,7 +60,7 @@ const REFUSALS: ReadonlyArray<Refusal> = [
   },
 ];
 
-describe("a Note whose save is refused, in a browser that can store no draft", () => {
+describe("a Note whose save is refused", () => {
   const page = reactPage();
 
   async function opened(t: TestContext) {
@@ -73,14 +71,10 @@ describe("a Note whose save is refused, in a browser that can store no draft", (
     const { note } = await instance.detail(item);
     const name = instance.database.libraryName();
 
-    await enter(name);
-    refused.add("getItem").add("setItem").add("ownKeys");
-
     const { close } = await openOn(
       page,
-      createElement(
-        DatabaseContext,
-        { value: { ...DATABASE, name } },
+      inLibrary(
+        name,
         createElement(NoteBox, { itemId: item, read: note, saved: vi.fn<() => void>() }),
       ),
     );
