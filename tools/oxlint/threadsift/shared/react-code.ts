@@ -6,6 +6,7 @@ import type { FunctionNode } from "./tree.ts";
 import { bare as plain, constantOf, isReference } from "./values.ts";
 
 export { calleeName, functionAround, isFunction, plain, variableOf };
+export { exits } from "./tree.ts";
 export type { FunctionNode };
 
 export type Node = ESTree.Node;
@@ -289,12 +290,6 @@ export function reached(
   }
 
   return found;
-}
-
-export function exits(statement: Node): boolean {
-  const last = statement.type === "BlockStatement" ? statement.body.at(-1) : statement;
-
-  return last?.type === "ReturnStatement" || last?.type === "ThrowStatement";
 }
 
 export function cleanupOf(context: Context, effect: Node): FunctionNode | null {

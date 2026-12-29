@@ -70,6 +70,12 @@ export function contains(outer: Node, inner: Node): boolean {
   return outer.range[0] <= inner.range[0] && inner.range[1] <= outer.range[1];
 }
 
+export function exits(statement: Node | null): boolean {
+  const last = statement?.type === "BlockStatement" ? statement.body.at(-1) : statement;
+
+  return last?.type === "ReturnStatement" || last?.type === "ThrowStatement";
+}
+
 export const LOOPS: ReadonlySet<string> = new Set([
   "DoWhileStatement",
   "ForInStatement",

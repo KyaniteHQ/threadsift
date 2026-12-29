@@ -11,7 +11,7 @@ import {
   ownNodesOf,
 } from "./tree-walk.ts";
 import type { FunctionNode } from "./tree-walk.ts";
-import { contains, precedes } from "./tree.ts";
+import { contains, exits, precedes } from "./tree.ts";
 
 type Node = ESTree.Node;
 
@@ -167,14 +167,6 @@ function read(page: Page, scope: Node, test: Node, depth = 0): Keys {
       return fn === null ? [] : Array.from(read(page, fn, fn, depth + 1));
     }),
   );
-}
-
-function exits(statement: ESTree.Statement | null): boolean {
-  if (statement === null) return false;
-
-  const last = statement.type === "BlockStatement" ? statement.body.at(-1) : statement;
-
-  return last?.type === "ReturnStatement" || last?.type === "ThrowStatement";
 }
 
 function ifsOf(fn: FunctionNode): ReadonlyArray<ESTree.IfStatement> {
