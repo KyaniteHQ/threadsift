@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 
-export const pause = (ms: number) => delay(ms);
-
 export async function until(done: () => boolean, waited = 0): Promise<void> {
   if (done()) return;
 
