@@ -156,9 +156,14 @@ interface PlacedStep {
   readonly index: number;
 }
 
+export function actionOf({ actions }: Automation, uses: string): Action | undefined {
+  const folder = uses.replace(/^\.\//u, "");
+
+  return actions.find(({ path }) => path.startsWith(`${folder}/action.y`));
+}
+
 function opened(automation: Automation, { step, index }: PlacedStep): ReadonlyArray<PlacedStep> {
-  const folder = step.uses.replace(/^\.\//u, "");
-  const action = automation.actions.find(({ path }) => path.startsWith(`${folder}/action.y`));
+  const action = actionOf(automation, step.uses);
 
   return [
     { step, index },

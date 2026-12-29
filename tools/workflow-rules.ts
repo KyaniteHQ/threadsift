@@ -1,5 +1,5 @@
 import { environmentProblems } from "./workflow-environment.ts";
-import { atJob, atStep, canWrite, jobsOf } from "./workflow-files.ts";
+import { actionOf, atJob, atStep, canWrite, jobsOf } from "./workflow-files.ts";
 import type { Automation, Job, PlacedJob, Step, Workflow } from "./workflow-files.ts";
 import { publicationProblems } from "./workflow-publications.ts";
 import { tokenProblems } from "./workflow-tokens.ts";
@@ -146,8 +146,7 @@ function cachesOf(
     return isDefault ? [step.uses] : asked.filter((given) => !/^(?:|false)$/iu.test(given));
   }
 
-  const folder = step.uses.replace(/^\.\//u, "");
-  const action = automation.actions.find(({ path }) => path.startsWith(`${folder}/`));
+  const action = actionOf(automation, step.uses);
 
   if (action === undefined) return [];
 
