@@ -36,7 +36,6 @@ const AT_ONCE = 8;
 const SHOWS = {
   library: ["region", "Shelf"],
   highlights: ["searchbox", "Search highlights and notes"],
-  log: ["heading", "Today"],
   import: ["textbox", "Links"],
   "bot-setup": ["textbox", "Webhook address"],
   settings: ["navigation", PAGE.settings.title],

@@ -191,10 +191,15 @@ function repeating({ input }: Readonly<{ input: string }>) {
   };
 }
 
-function overviewStored({ database }: Instance) {
+function textOfOlderBuildStored({ database }: Instance) {
   database.exec(
     `insert or replace into topic_pages (topic_id, overview, revision, built_from)
      select items.topic_id, digests.key_points, 1, json_array(json_object('item', items.id, 'digest', digests.id))
+     from items join digests on digests.item_id = items.id where items.source = 'x'`,
+  );
+  database.exec(
+    `insert into log_entries (at, action, title, item_id)
+     select 1, 'digest', digests.key_points, items.id
      from items join digests on digests.item_id = items.id where items.source = 'x'`,
   );
 }
@@ -224,7 +229,7 @@ async function readAndDigested(t: TestContext, answer = repeating) {
   await jobLoopIdle(instance);
   await paste(instance, "later", { title: "Later", topic: TOPIC, tags: ["backups"] });
   await jobLoopIdle(instance);
-  overviewStored(instance);
+  textOfOlderBuildStored(instance);
   await readyExport(instance);
 
   return instance;
@@ -316,7 +321,7 @@ async function faultsOf(
   const { id } = PARTS[part];
   const asked = (await storedPostIds(instance.core.db)).includes(id);
 
-  overviewStored(instance);
+  textOfOlderBuildStored(instance);
   await readyExport(instance);
 
   const marks = marksOf(instance);
@@ -421,7 +426,7 @@ describe("an X post that X reports gone", () => {
     assert.deepEqual(await faultsOf(instance, ["quoted", "plain", "kept"]), []);
   });
 
-  it("leaves no copy of a reply in a Topic overview made from an earlier Digest that repeated it", async (t) => {
+  it("leaves no copy of a reply in a stored Topic overview or Log line made from an earlier Digest that repeated it", async (t) => {
     let used = true;
     const instance = await readAndDigested(t, ({ input }) =>
       repeating({ input: used ? input : input.replaceAll(PARTS.plain.words, "") }),
@@ -433,6 +438,7 @@ describe("an X post that X reports gone", () => {
     const before = await placesOf(instance, ["plain"]);
 
     assert.ok(before.includes("topic_pages.overview"));
+    assert.ok(before.includes("log_entries.title"));
     assert.ok(!before.includes("digests.key_points"));
     await reportedGone(instance, PARTS.plain.id);
     await jobLoopIdle(instance);

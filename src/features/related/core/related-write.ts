@@ -3,14 +3,17 @@ import { eq, not, sql } from "drizzle-orm";
 import { hasCurrentDigest } from "../../../core/digest-state/digest-stored.ts";
 import type { JobWrites, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { loggedRelated } from "../../../core/log/log-writes.ts";
 import { relatedItems } from "../../../core/schema/schema.ts";
 import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { versionsHold } from "./related-input.ts";
 import type { Version } from "./related-input.ts";
 import type { RelatedResult } from "./related-task.ts";
 
-function replacedSet(db: Database, sourceId: number, picks: RelatedResult["picks"]): JobWrites {
+export function pickedWrites(
+  db: Database,
+  sourceId: number,
+  picks: RelatedResult["picks"],
+): JobWrites {
   const next = JSON.stringify(picks.map(({ item, reason }) => ({ item, reason })));
 
   return [
@@ -38,14 +41,6 @@ export function closedOutcome(db: Database, source: Version): SettledOutcome {
 
 export function emptyOutcome(db: Database, source: Version): SettledOutcome {
   return guardedOutcome(db, versionsHold({ source, sent: [] }), {
-    writes: replacedSet(db, source.id, []),
+    writes: pickedWrites(db, source.id, []),
   });
-}
-
-export function pickedWrites(
-  db: Database,
-  sourceId: number,
-  picks: RelatedResult["picks"],
-): JobWrites {
-  return [...replacedSet(db, sourceId, picks), ...loggedRelated(db, sourceId, picks.length)];
 }

@@ -32,7 +32,6 @@ const RECORDS_OF_A_FETCH = new Set([
   "items.post_text",
   "items.post_text_key",
   "jobs",
-  "log_entries",
   "media.file_key",
   "media.id",
   "search_parts.id",

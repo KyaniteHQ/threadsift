@@ -480,7 +480,7 @@ fieldset.fl-group {
   letter-spacing: var(--day-tracking);
   line-height: 1.2;
 }
-.items .rl-more {
+.items .load-more {
   padding-block: var(--s5);
 }
 

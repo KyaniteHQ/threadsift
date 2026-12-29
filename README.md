@@ -50,7 +50,7 @@ In the Reader, select a passage from the post text or a comment to keep it as a 
 
 ### See what belongs together
 
-The agent picks up to five Related Items for each new Item and gives a one-line reason for each. The name of a Topic opens the library filtered by that Topic. The Log lists the library's changes, such as published Digests.
+The agent picks up to five Related Items for each new Item and gives a one-line reason for each. The name of a Topic opens the library filtered by that Topic.
 
 ### Choose a look
 

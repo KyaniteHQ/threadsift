@@ -45,7 +45,7 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
 
     vi.spyOn(globalThis, "fetch").mockImplementation(() => answer.promise);
 
-    const { close } = await openOn(page, tabAt("/log", [itemOf(ITEM, 1)]));
+    const { close } = await openOn(page, tabAt("/import", [itemOf(ITEM, 1)]));
     const { route, store } = lastDrawn(tabDrawn);
 
     store.deletions.press(waited);
@@ -87,7 +87,7 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
     assert.deepEqual([card.itemId, card.change], [ITEM, "added"]);
     assert.equal(route.now().address, "/");
 
-    route.navigate("/log");
+    route.navigate("/import");
     await settledPage();
     cardDrawn.mockClear();
     lastDrawn(tabDrawn).route.navigate("/");

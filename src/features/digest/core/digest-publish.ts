@@ -10,6 +10,8 @@ import { startedAhead } from "../../../core/kernel/in-order.ts";
 import { aiTasks } from "../../../core/schema/schema.ts";
 import type { Stored } from "../../ai/core/guarded-outcome.ts";
 import { storedOutcome } from "../../ai/core/guarded-outcome.ts";
+import { knownTags, placedDigest } from "../../catalog/core/digest-placed.ts";
+import type { PlacedDigest } from "../../catalog/core/digest-placed.ts";
 import { anchoredOnKeptComments } from "../../item/core/highlight-publish.ts";
 import type { AnchorSnapshot } from "../../item/core/highlight-publish.ts";
 import {
@@ -17,8 +19,6 @@ import {
   highlightedComments,
   keptSelection,
 } from "../../item/core/thread-selection.ts";
-import { knownTags, placedDigest } from "../../wiki/core/digest-placed.ts";
-import type { PlacedDigest } from "../../wiki/core/digest-placed.ts";
 import { generationCurrent } from "./digest-input.ts";
 import type { DigestInput } from "./digest-input.ts";
 import { digestWrites } from "./digest-writes.ts";

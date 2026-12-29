@@ -82,7 +82,6 @@ describe("the served OpenAPI document", () => {
       "/api/items/{id}/status",
       "/api/items/{id}/related-pick",
       "/api/highlights",
-      "/api/log",
       "/api/topics",
       "/api/files/items/{id}/{name}",
     ]);
@@ -183,7 +182,6 @@ describe("the served OpenAPI document", () => {
       "GET /api/highlights",
       "GET /api/imports/x-bookmarks-marker",
       "GET /api/imports/{name}",
-      "GET /api/log",
       "GET /api/topics",
       "GET /api/files/items/{id}/{name}",
       "GET /api/reddit-account",

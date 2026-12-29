@@ -17,7 +17,6 @@ export const SETTINGS_PATH = "/settings";
 export const HIGHLIGHTS_PATH = "/highlights";
 export const IMPORT_PATH = "/import";
 export const BOT_SETUP_PATH = "/bot-setup";
-export const LOG_PATH = "/log";
 export const RESET_PATH = "/reset";
 
 export const SETTING_IDS = [
@@ -37,7 +36,7 @@ export type SettingId = (typeof SETTING_IDS)[number];
 
 const SETTING_PREFIX = `${SETTINGS_PATH}/`;
 
-const PLAIN_PATHS = [LOG_PATH, IMPORT_PATH, BOT_SETUP_PATH, RESET_PATH] as const;
+const PLAIN_PATHS = [IMPORT_PATH, BOT_SETUP_PATH, RESET_PATH] as const;
 
 export type PagePath =
   | (typeof PLAIN_PATHS)[number]

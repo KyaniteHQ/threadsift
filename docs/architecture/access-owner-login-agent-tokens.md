@@ -2,7 +2,7 @@
 
 ## Read-only demo
 
-Demo mode publishes the whole library, with Notes, Highlights, addresses and the vault paths in old Log lines, and has no rate limit of its own. It runs no jobs: `claimNextDue`, `runJob` and `abandonRunning` do nothing in a demo, whichever target asks.
+Demo mode publishes the whole library, with Notes, Highlights and addresses, and has no rate limit of its own. It runs no jobs: `claimNextDue`, `runJob` and `abandonRunning` do nothing in a demo, whichever target asks.
 
 ## Owner login and sessions
 

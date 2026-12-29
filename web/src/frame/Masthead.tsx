@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import type { ReactNode } from "react";
 
+import { OwnerOnly } from "../data/database-context.ts";
 import { useMastheadPanels } from "../kit/use-panel.ts";
 import { MastheadBrand } from "../kit/Wordmark.tsx";
 import { LookPanel } from "../look/LookPanel.tsx";
@@ -32,7 +33,9 @@ export function Masthead({
             {look.narrow || screen === "settings" ? null : (
               <LookPanel look={look} panel={panels.look} masthead={end} />
             )}
-            <PagesMenu menu={panels.menu} />
+            <OwnerOnly>
+              <PagesMenu menu={panels.menu} />
+            </OwnerOnly>
           </div>
         </div>
       </header>

@@ -3,16 +3,14 @@ import { holdsSentReply, sentRepliesCleared } from "../../../core/ai-tasks/ai-ta
 import { retiredExports } from "../../../core/export-runs/export-state.ts";
 import { wokenTaskJobs } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { beforeWrites, written } from "../../../core/library-hold/change.ts";
-import { itemLogDropped } from "../../../core/log/log-writes.ts";
+import { beforeWrites } from "../../../core/library-hold/change.ts";
+import { olderCopiesDropped } from "../../catalog/core/older-copies.ts";
 import { relatedWithdrawn } from "../../related/core/related-links-dropped.ts";
-import { overviewsDropped, wikiWithdrawn } from "../../wiki/core/item-withdrawn.ts";
 
 export function dependentsWithdrawn(db: Database, itemId: number, now: number) {
   return {
-    wiki: wikiWithdrawn(db, itemId),
+    olderCopies: olderCopiesDropped(db, itemId),
     exports: beforeWrites(retiredExports(db, now)),
-    log: written([itemLogDropped(db, itemId)]),
     related: relatedWithdrawn(db, itemId),
   };
 }
@@ -26,7 +24,7 @@ export function replyCopiesWithdrawn(
   const lost = holdsSentReply(itemId, gone);
 
   return {
-    wiki: beforeWrites([overviewsDropped(db, itemId)]),
+    olderCopies: olderCopiesDropped(db, itemId),
     exports: beforeWrites(retiredExports(db, now)),
     sent: beforeWrites([
       wokenTaskJobs(db, lost, now),

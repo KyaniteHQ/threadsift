@@ -34,6 +34,10 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     await source.settledItem(threadId);
     waitingId = await paste(source, "waiting", { title: "unused", noDigest: true });
     await archiveOff(source);
+    source.database.script(`
+      insert into log_entries (at, action, topic, topic_id) select 1, 'topic', name, id from topics;
+      insert into log_entries (at, action, title, item_id) select 2, 'ingest', title, item_id from digests;
+    `);
     entries = await entriesOf(await exportedZip(source));
   });
 

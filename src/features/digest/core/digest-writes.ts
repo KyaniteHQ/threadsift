@@ -9,9 +9,9 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { sequence, statementsOf, together, written } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
+import type { PlacedDigest } from "../../catalog/core/digest-placed.ts";
 import type { keptSelection } from "../../item/core/thread-selection.ts";
 import { relatedAfterDigest } from "../../related/core/related-after-digest.ts";
-import type { PlacedDigest } from "../../wiki/core/digest-placed.ts";
 
 function pickOpened(db: Database, itemId: number) {
   const now = Date.now();
@@ -47,7 +47,7 @@ export function digestWrites(db: Database, { stored, placed, kept }: Readonly<Di
     together({
       related: relatedAfterDigest(db, published),
       digest: sequence({
-        placedAgainstOldDigest: written(placed.writes(itemId, title)),
+        placed: written(placed.writes(itemId)),
         digest: written(digestReplaced(db, stored)),
         pick: written(pickOpened(db, itemId)),
         kept: written(kept({ title, summary, tagNames: placed.tagNames })),

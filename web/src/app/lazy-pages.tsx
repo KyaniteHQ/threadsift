@@ -12,7 +12,6 @@ import type { ReaderComponent } from "../reader/Reader.tsx";
 const LOAD = {
   library: null,
   highlights: once(() => import("../highlights/HighlightsPage.tsx").then((m) => m.HighlightsPage)),
-  log: once(() => import("../log/LogPage.tsx").then((m) => m.LogPage)),
   import: once(() => import("../import/ImportPage.tsx").then((m) => m.ImportPage)),
   "bot-setup": once(() => import("../bot-setup/BotSetupPage.tsx").then((m) => m.BotSetupPage)),
   settings: once(() => import("../settings/SettingsPage.tsx").then((m) => m.SettingsPage)),
@@ -63,7 +62,5 @@ export const SettingsPage = page(LOAD.settings);
 export const ImportPage = page(LOAD.import);
 
 export const BotSetupPage = page(LOAD["bot-setup"]);
-
-export const LogPage = page(LOAD.log);
 
 export const HighlightsPage = page(LOAD.highlights);

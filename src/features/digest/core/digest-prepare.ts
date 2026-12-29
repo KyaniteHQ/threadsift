@@ -5,8 +5,8 @@ import type { ClaimedItemJob, JobOutcome, JobPorts } from "../../../core/jobs/jo
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
-import { readCatalog } from "../../wiki/core/catalog.ts";
-import type { Catalog } from "../../wiki/core/catalog.ts";
+import { readCatalog } from "../../catalog/core/catalog.ts";
+import type { Catalog } from "../../catalog/core/catalog.ts";
 import { hoppedPage } from "./digest-hop.ts";
 import { generationCurrent } from "./digest-input.ts";
 import type { DigestInput } from "./digest-input.ts";

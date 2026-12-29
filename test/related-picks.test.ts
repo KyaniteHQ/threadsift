@@ -8,7 +8,6 @@ import { chatModel } from "./chat-model.ts";
 import { watchedStatements } from "./database-connection.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, pasteInOrder, saveProvider, until } from "./library-fixtures.ts";
-import { lines } from "./log-fixtures.ts";
 import type { Listening } from "./loopback-server.ts";
 import { pairsOf, seedPair } from "./related-fixtures.ts";
 import { pickJobs } from "./related-pick-tasks.ts";
@@ -108,9 +107,7 @@ describe("the Related Items that the model picks", () => {
     );
   };
 
-  const logged = async () => (await lines(instance)).filter((line) => line.startsWith("related"));
-
-  it("replace the old ones in the order of the answer, up to 5, and write one Log entry with their number", async () => {
+  it("replace the old ones in the order of the answer, up to 5", async () => {
     const source = await paste(instance, "source", SOURCE);
     const [old = 0, ...rest] = await others(6);
 
@@ -127,7 +124,6 @@ describe("the Related Items that the model picks", () => {
         reason: `Reason ${String(id)}`,
       })),
     );
-    assert.deepEqual(await logged(), [`related | ${SOURCE.title} | 5 picks`]);
   });
 
   it("are asked for again when a candidate got another Digest while the model answered", async () => {
@@ -187,7 +183,7 @@ describe("the Related Items that the model picks", () => {
     assert.ok(candidates.length > 1 && candidates.length < long.length);
   });
 
-  it("are none when the model picks none, and then the old ones go without a Log entry", async () => {
+  it("are none when the model picks none, and then the old ones go", async () => {
     const source = await paste(instance, "source", SOURCE);
     const [old = 0] = await others(1);
 
@@ -196,7 +192,6 @@ describe("the Related Items that the model picks", () => {
 
     assert.ok(asked.includes(source));
     assert.deepEqual(pairsOf(instance, source), []);
-    assert.deepEqual(await logged(), []);
   });
 
   it("are none when no other Item has a Digest, and the model is not asked", async () => {
