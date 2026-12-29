@@ -2,6 +2,7 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { definitionOf, importedFrom, isParameter, resolved } from "../shared/bindings.ts";
+import { outerFunction } from "../shared/test-syntax.ts";
 import {
   calledMethod,
   calledName,
@@ -158,20 +159,6 @@ function runsUnderDeadline(context: Context, start: Node): boolean {
   return false;
 }
 
-function outermostOf(start: Node): Node {
-  let outermost = start;
-
-  for (
-    let scope = enclosing(start, FUNCTIONS);
-    scope !== null;
-    scope = enclosing(scope, FUNCTIONS)
-  ) {
-    outermost = scope;
-  }
-
-  return outermost;
-}
-
 function importsFrom(context: Context, modules: ReadonlySet<string>): boolean {
   return context.sourceCode.ast.body.some(
     (statement) => statement.type === "ImportDeclaration" && modules.has(statement.source.value),
@@ -309,7 +296,7 @@ export const boundedWaitsRule = defineRule({
     const checkClose = (node: Node, server: Node) => {
       const name = context.sourceCode.getText(server);
 
-      if (!dropsConnections(context, outermostOf(node), name, node)) {
+      if (!dropsConnections(context, outerFunction(node) ?? node, name, node)) {
         context.report({ node, messageId: "drain" });
       }
     };
