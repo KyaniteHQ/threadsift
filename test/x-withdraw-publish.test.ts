@@ -4,7 +4,6 @@ import { is } from "drizzle-orm";
 import { SQLiteInsertBase, SQLiteSelectBase } from "drizzle-orm/sqlite-core";
 import { it, vi } from "vitest";
 
-import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
@@ -202,14 +201,8 @@ it.each([
         return id;
       };
       const id = await paste([OLDER, NEWER], [GONE]);
-      const { highlights } = await instance.detail(id);
-      const answer = await instance.send("POST", `/api/items/${String(id)}/highlights`, {
-        target: { kind: "comment", commentId: GONE },
-        revision: highlights.revisions.comments,
-        selector: selectorIn("Words that X removed.", "that X"),
-      });
 
-      assert.equal(answer.status, 201, answer.body);
+      await marked(instance, id, "Words that X removed.", "that X", GONE);
 
       const { db } = instance.core;
       const batch = db.batch.bind(db);

@@ -12,6 +12,7 @@ import { passageRaces, withdrawnQuote } from "./x-passage-race.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
 import { reply, thread, withQuote } from "./x-thread-fixtures.ts";
 import { itemRows } from "./x-withdraw-fixtures.ts";
+import { marked as markedIn } from "./x-withdraw-item.ts";
 
 const NOT_CONFIRMED = "Author follow-up posts that X did not confirm were not saved.";
 
@@ -47,21 +48,11 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     return instance.detail(item.id);
   };
 
-  const marked = async (
-    detail: Awaited<ReturnType<typeof stored>>,
+  const marked = (
+    { id, postText }: Awaited<ReturnType<typeof stored>>,
     passage: string,
-    comment: Readonly<{ id: string; text: string }> | null = null,
-    from = 0,
-  ) => {
-    const { post, comments } = detail.highlights.revisions;
-    const answer = await instance.send("POST", `/api/items/${String(detail.id)}/highlights`, {
-      target: comment === null ? { kind: "post" } : { kind: "comment", commentId: comment.id },
-      revision: comment === null ? post : comments,
-      selector: selectorIn(projectText(comment?.text ?? detail.postText ?? ""), passage, from),
-    });
-
-    assert.equal(answer.status, 201, answer.body);
-  };
+    comment?: Readonly<{ id: string; text: string }>,
+  ) => markedIn(instance, id, comment?.text ?? postText ?? "", passage, comment?.id);
 
   const gone = (id: string) => withdrawnQuote(instance, id);
 

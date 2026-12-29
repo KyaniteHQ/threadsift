@@ -5,12 +5,10 @@ import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import { EXPORT_FILES_ROOT, ITEM_FILES_ROOT } from "../src/core/contract/file-keys.ts";
-import { projectText } from "../src/core/contract/text-projection.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { storedPostIds } from "../src/features/x/core/x-check-ids.ts";
 import { chatModel } from "./chat-model.ts";
 import { readyExport } from "./export-restore-fixtures.ts";
-import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider, until } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
@@ -19,6 +17,7 @@ import { AUTHOR, AUTHOR_ID, ROOT_ID, lookup, photo, post, searchPage } from "./x
 import { appliedUnderLease } from "./x-lease-apply.ts";
 import { xClient } from "./x-thread-client.ts";
 import { reply, thread } from "./x-thread-fixtures.ts";
+import { marked } from "./x-withdraw-item.ts";
 
 const LINK = `https://x.com/${AUTHOR}/status/${ROOT_ID}`;
 
@@ -250,14 +249,9 @@ async function highlighted(instance: Instance, itemId: number) {
   for (const part of PART_NAMES) {
     const { id, words } = PARTS[part];
     const comment = part === "kept" || part === "plain";
-    const { revisions } = (await instance.detail(itemId)).highlights;
-    const answer = await instance.send("POST", `/api/items/${String(itemId)}/highlights`, {
-      target: comment ? { kind: "comment", commentId: id } : { kind: "post" },
-      revision: comment ? revisions.comments : revisions.post,
-      selector: selectorIn(projectText(comment ? words : (postText ?? "")), markOf(part)),
-    });
+    const text = comment ? words : (postText ?? "");
 
-    assert.equal(answer.status, 201, answer.body);
+    await marked(instance, itemId, text, markOf(part), comment ? id : undefined);
   }
 }
 
