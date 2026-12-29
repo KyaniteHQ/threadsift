@@ -3,7 +3,7 @@ import { z } from "zod";
 import { GECKO_ID } from "../extension/lib/gecko-id.ts";
 import { CHROME, holdsVersion, readChromeItem } from "./extension-chrome-item.ts";
 import type { ChromeRevision } from "./extension-chrome-item.ts";
-import { messageOf, toRunFile } from "./extension-files.ts";
+import { messageOf, toRunSummary } from "./extension-files.ts";
 import {
   ACCESS_NAMES,
   chromeAuthorization,
@@ -185,7 +185,6 @@ export function reportStores(
     ...reads.map((read) => row(read)),
     "",
   ].join("\n");
-  process.stdout.write(text);
-  toRunFile("GITHUB_STEP_SUMMARY", text);
+  toRunSummary(text);
   return reads.every((read) => read.kind === "read" && read.state.problems.length === 0);
 }

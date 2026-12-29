@@ -61,6 +61,11 @@ export function toRunFile(name: "GITHUB_STEP_SUMMARY" | "GITHUB_OUTPUT", text: s
   if (file !== undefined && file !== "") appendFileSync(file, text);
 }
 
+export function toRunSummary(text: string): void {
+  process.stdout.write(text);
+  toRunFile("GITHUB_STEP_SUMMARY", text);
+}
+
 export function crxFile({ name, version }: Release): string {
   return join(ROOT, WXT_OUTPUT, `${name}-${version}-chrome.crx`);
 }

@@ -15,6 +15,7 @@ import {
   messageOf,
   storeFile,
   toRunFile,
+  toRunSummary,
 } from "./extension-files.ts";
 import type { Release } from "./extension-files.ts";
 import { ACCESS_NAMES, storeAccess } from "./extension-store-access.ts";
@@ -219,8 +220,7 @@ async function submit(target: string | undefined): Promise<boolean> {
 function reportNewest(): void {
   const tag = newestStableTag();
   const text = `Newest stable release tag: ${tag ?? "none, so no store holds a release of this workflow yet"}\n`;
-  process.stdout.write(text);
-  toRunFile("GITHUB_STEP_SUMMARY", text);
+  toRunSummary(text);
   toRunFile("GITHUB_OUTPUT", `tag=${tag ?? ""}\n`);
 }
 
@@ -229,8 +229,7 @@ function reportSuperseded(tag: string): void {
   toRunFile("GITHUB_OUTPUT", `superseded=${String(newer !== undefined)}\n`);
   if (newer === undefined) return;
   const text = `${tag} is no longer the newest stable tag on origin, ${newer} is, so this run uploaded nothing to a store\n`;
-  process.stdout.write(text);
-  toRunFile("GITHUB_STEP_SUMMARY", text);
+  toRunSummary(text);
 }
 
 async function main(): Promise<boolean> {
