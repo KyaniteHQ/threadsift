@@ -9,7 +9,6 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { statementsOf } from "../../../core/library-hold/change.ts";
 import { loggedDigest, loggedTopic } from "../../../core/log/log-writes.ts";
 import { tags, topics } from "../../../core/schema/schema.ts";
-import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { itemPlaced } from "../../item/core/item-rows.ts";
 import { CATALOG_VERSION, bumpVersion } from "./catalog.ts";
 import { pinReads, pinnedDigest } from "./pins.ts";
@@ -64,7 +63,7 @@ function newTopic(db: Database, { key, name }: CatalogEntries["topic"]) {
   );
 }
 
-function linkingWrites(db: Database, itemId: number, entries: CatalogEntries, title: string) {
+function linkingWrites(db: Database, itemId: number, entries: CatalogEntries) {
   const keys = entries.tagKeys;
   const nextTopic = sql`(select id from ${topics} where key = ${entries.topic.key})`;
 
@@ -72,7 +71,6 @@ function linkingWrites(db: Database, itemId: number, entries: CatalogEntries, ti
     newTopic(db, entries.topic),
     ...loggedTopic(db, entries.topic.key, bumpVersion(db)),
     ...statementsOf(departingOverview(db, itemId, nextTopic)),
-    ...STALE.digestLinked(db, { itemId, title, topicKey: entries.topic.key }),
     db
       .insert(tags)
       .select(
@@ -117,8 +115,8 @@ export async function placedDigest(db: Database, digest: Readonly<Digest>): Prom
     current: sql`${pinned.current} and ${tagNames.current}`,
     knownAt: (version) => catalogCurrent(version, entries),
     writes: (itemId, title) => [
-      ...linkingWrites(db, itemId, entries, title),
-      ...loggedDigest(db, { itemId, title, topicKey, tagKeys }),
+      ...linkingWrites(db, itemId, entries),
+      loggedDigest(db, { itemId, title, topicKey, tagKeys }),
     ],
   };
 }

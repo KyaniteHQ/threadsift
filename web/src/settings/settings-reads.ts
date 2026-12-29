@@ -8,7 +8,6 @@ import { fetchBotUpdate } from "./bot-update-api.ts";
 import { fetchDailyCopy } from "./daily-copy-api.ts";
 import { fetchExportStatus } from "./export-api.ts";
 import { fetchGithubSettings } from "./github-api.ts";
-import { fetchObsidian } from "./obsidian-api.ts";
 import { fetchRedditSettings } from "./reddit-api.ts";
 import type { SettingsViews } from "./settings-load-types.ts";
 import { fetchXSettings } from "./x-api.ts";
@@ -24,7 +23,6 @@ const SETTINGS_READS: SettingsReads = {
   dailyCopy: fetchDailyCopy,
   github: fetchGithubSettings,
   grokBot: fetchGrokBotSettings,
-  obsidian: fetchObsidian,
   reddit: fetchRedditSettings,
   redditAccount: fetchRedditAccount,
   tokens: fetchTokens,

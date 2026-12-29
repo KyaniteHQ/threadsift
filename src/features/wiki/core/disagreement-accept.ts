@@ -11,7 +11,6 @@ import {
   itemsDisagreeProposals,
   proposals,
 } from "../../../core/schema/schema.ts";
-import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { DISAGREEMENT } from "./disagreement-rows.ts";
 import { proposalAccepted } from "./proposal-lifecycle.ts";
 
@@ -91,10 +90,7 @@ export async function acceptDisagreement(
   const accepted = await whileOpen(() =>
     heldBatch(
       db,
-      [
-        ...STALE.disagreementAccepted(db, sides[0].item, keptPair(db, reason, sides)),
-        ...proposalAccepted(db, "items-disagree", id),
-      ],
+      [keptPair(db, reason, sides), ...proposalAccepted(db, "items-disagree", id)],
       sql`${showsLibrary(shown)} and ${stillCurrent(id)}`,
     ),
   );

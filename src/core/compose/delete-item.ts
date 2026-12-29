@@ -12,7 +12,6 @@ import { statementsOf } from "../library-hold/change.ts";
 import { LIBRARY_CHANGED, showsLibrary } from "../library-hold/library-identity.ts";
 import type { LibraryChanged, ShownLibrary } from "../library-hold/library-identity.ts";
 import { items } from "../schema/schema.ts";
-import { STALE } from "../vault-queue/vault-stale.ts";
 
 export async function deletedWhile(
   ports: Readonly<Pick<Ports, "db" | "jobs">>,
@@ -24,7 +23,6 @@ export async function deletedWhile(
   const deleting = deletedItem(db, id);
   const writes = [
     ...statementsOf(departure),
-    ...STALE.itemDeleted(db, id),
     wokenBotWaits(db, {
       moved: { kind: "library" },
       now: Date.now(),

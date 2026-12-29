@@ -170,7 +170,7 @@ export const stateOwnerRule = defineRule({
           context.report({
             node,
             messageId: "owner",
-            data: { table, owners: owners.join(", ") },
+            data: { table, owners: owners.join(", ") || "nobody" },
           });
         }
       },

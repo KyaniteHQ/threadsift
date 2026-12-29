@@ -9,7 +9,6 @@ export function RadioChoice<Value>({
   label,
   checked,
   busy = false,
-  disabled,
   inputValue,
   focusKey,
   pick,
@@ -20,7 +19,6 @@ export function RadioChoice<Value>({
   label: string;
   checked: boolean;
   busy?: boolean;
-  disabled?: boolean;
   inputValue?: string;
   focusKey?: string;
   pick: (value: Value) => void;
@@ -39,7 +37,6 @@ export function RadioChoice<Value>({
         value={inputValue}
         data-focus-key={focusKey}
         checked={checked}
-        disabled={disabled}
         aria-disabled={busy || undefined}
         onChange={choose}
       />

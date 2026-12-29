@@ -6,7 +6,6 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { guardedWrite } from "../../../core/kernel/guards.ts";
 import { restoreRuns } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
-import { fencedVaultAfter, vaultIdleAt } from "../../vault/core/vault-state.ts";
 import { restoreResumed, restoreStarted } from "./restore-lifecycle.ts";
 import { clearedAtStart, endedOverEntryLimit } from "./restore-start-clearing.ts";
 import {
@@ -24,7 +23,6 @@ type StartedRestore =
   | { readonly kind: "missing" }
   | { readonly kind: "not-uploading" }
   | { readonly kind: "library-not-empty" }
-  | { readonly kind: "vault-busy" }
   | { readonly kind: "incomplete-upload" }
   | { readonly kind: "too-many-entries" };
 
@@ -36,15 +34,11 @@ type ResumedRestore =
   | { readonly kind: "incomplete-upload" };
 
 function opened(db: Database, run: Readonly<RestoreRow>) {
-  const { holds, write } = restoreStarted(
-    db,
-    run,
-    sql`${EMPTY_LIBRARY} and ${vaultIdleAt(Date.now())}`,
-  );
+  const { holds, write } = restoreStarted(db, run, EMPTY_LIBRARY);
 
   return guardedWrite(db, holds, openingRestoreJob(db, eq(restoreRuns.id, run.id)), [
     ...clearedAtStart(db, sql`true`),
-    ...fencedVaultAfter(db, write),
+    write,
   ]);
 }
 
@@ -86,9 +80,8 @@ export async function startRestore(ports: JobPorts, id: number): Promise<Started
     if (current === null) return { kind: "missing" };
     if (current.state !== "uploading") return { kind: "not-uploading" };
     if (current.partManifest !== run.partManifest) return { kind: "incomplete-upload" };
-    if (!(await libraryIsEmpty(db))) return { kind: "library-not-empty" };
 
-    return { kind: "vault-busy" };
+    return { kind: "library-not-empty" };
   }
 
   await enqueueRows(ports, result);

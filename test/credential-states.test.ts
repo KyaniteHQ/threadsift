@@ -20,7 +20,10 @@ const NameSchema = z.object({ name: z.string() });
 
 const SAVED_WORDS = new Set(["saved", "connected"]);
 
-const HELD_FOR_ONE_SIGN_IN = "openrouter_connect_transactions.sealed_verifier";
+const NOT_IN_SETTINGS = [
+  "openrouter_connect_transactions.sealed_verifier",
+  "vault_settings.sealed_token",
+];
 
 function wordsIn(value: unknown, at: string): ReadonlyArray<readonly [at: string, word: string]> {
   if (typeof value === "string") return [[at, value]];
@@ -89,7 +92,7 @@ it("says of every saved credential in the same words that it is missing or canno
     })
     .map(({ name }) => name);
 
-  assert.deepEqual(unsaved, [HELD_FOR_ONE_SIGN_IN]);
+  assert.deepEqual(unsaved, NOT_IN_SETTINGS);
 
   const snapshot = await snapshotDatabase(saved.databaseFile);
   const cookie = saved.ownerCookie;

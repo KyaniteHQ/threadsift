@@ -12,7 +12,6 @@ export interface RateLimit {
 }
 
 interface LimitedAnswer {
-  readonly status: number;
   readonly headers: Readonly<RateLimitHeaders>;
   readonly body: string;
 }
@@ -22,9 +21,7 @@ export const MAX_COOLDOWN_MS = 3_600_000;
 const RATE_LIMIT_BASE_MS = 60_000;
 const FALLBACK_DOUBLINGS = 1;
 
-const TOO_MANY_REQUESTS = 429;
-
-const LIMIT_STATUSES: ReadonlySet<number> = new Set([403, TOO_MANY_REQUESTS]);
+const LIMIT_STATUSES: ReadonlySet<number> = new Set([403, 429]);
 const SECONDARY_MESSAGE = /secondary rate limit/iu;
 
 const ErrorBodySchema = z.object({ message: z.string() });
@@ -40,8 +37,6 @@ function retryAfterAt(value: string | null, now: number): number | null {
 }
 
 export function rateLimitOf(answer: Readonly<LimitedAnswer>, now: number): RateLimit | null {
-  if (!isLimitStatus(answer.status)) return null;
-
   const primary = answer.headers.remaining?.trim() === "0";
   const secondary = SECONDARY_MESSAGE.test(parsedJson(ErrorBodySchema, answer.body)?.message ?? "");
 
@@ -58,32 +53,6 @@ export function rateLimitOf(answer: Readonly<LimitedAnswer>, now: number): RateL
   };
 }
 
-export function backoffUntil(now: number, attempts: number, doublings: number): number {
-  const until = now + RATE_LIMIT_BASE_MS * 2 ** Math.min(attempts, doublings);
-
-  return Math.min(until, now + MAX_COOLDOWN_MS);
-}
-
-function waitUntil(until: number | null, now: number, attempts: number): number {
-  return until === null
-    ? backoffUntil(now, attempts, FALLBACK_DOUBLINGS)
-    : Math.min(until, now + MAX_COOLDOWN_MS);
-}
-
 export function limitedUntil(limit: Readonly<RateLimit>, now: number, attempts: number): number {
-  return waitUntil(limit.until, now, attempts);
-}
-
-export function rateLimitWait(answer: Readonly<LimitedAnswer>, now: number): number | null {
-  const limit = rateLimitOf(answer, now);
-
-  if (limit !== null) return limitedUntil(limit, now, 0);
-
-  if (!isLimitStatus(answer.status)) return null;
-
-  const { retryAfter } = answer.headers;
-
-  return retryAfter !== null || answer.status === TOO_MANY_REQUESTS
-    ? waitUntil(retryAfterAt(retryAfter, now), now, 0)
-    : null;
+  return limit.until ?? now + RATE_LIMIT_BASE_MS * 2 ** Math.min(attempts, FALLBACK_DOUBLINGS);
 }

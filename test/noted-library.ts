@@ -3,30 +3,17 @@ import assert from "node:assert/strict";
 import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
-import { LOG_ACTIONS } from "../src/core/contract/log-actions.ts";
-import type { VaultTarget } from "../src/core/kernel/vault-target.ts";
-import { logMonthAt } from "../src/core/schema/vault-log-month.ts";
-import type { VaultSubject } from "../src/core/schema/vault-subject.ts";
+import { currentNote } from "../src/features/backup/core/export-items.ts";
 import { SCHEMA_TABLES } from "../src/features/backup/core/schema-tables.ts";
-import { vaultFiles } from "../src/features/vault/core/vault-files.ts";
+import { itemPlanner } from "../src/features/item-note/core/plan-source.ts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
 import { TABLE_ROWS, TABLES } from "./table-rows.ts";
 import type { Row, TableName } from "./table-rows.ts";
 
-const MONTH = logMonthAt(1);
+const ITEM_IDS = [1, 2, 3];
 
-const SUBJECTS: ReadonlyArray<VaultSubject> = [
-  { kind: "item", item: 1 },
-  { kind: "item", item: 2 },
-  { kind: "item", item: 3 },
-  { kind: "topic", topic: 1 },
-  { kind: "index" },
-  { kind: "log" },
-  { kind: "log-month", month: MONTH },
-];
-
-const { items, thread_comments: comment, digests, log_entries: logged } = TABLE_ROWS;
+const { items, thread_comments: comment, digests } = TABLE_ROWS;
 
 const item = (id: number, kind: string, source: string): Row => ({
   ...items,
@@ -40,26 +27,6 @@ const item = (id: number, kind: string, source: string): Row => ({
   post_text: "Words",
 });
 
-const VAULT_FILE = /^vault-file/u;
-
-const logRow = (action: string, id: number): Row => ({
-  ...logged,
-  id,
-  action,
-  path: VAULT_FILE.test(action) ? "a.md" : null,
-  title: "Words",
-  topic: "Words",
-  topic_id: 1,
-  item_id: 1,
-  tags: '["words"]',
-  added: 1,
-  removed: 1,
-  picks: 1,
-  merged_from: "Words",
-  merged_into: "Words",
-  moved: 1,
-});
-
 const ROWS: Readonly<Partial<Record<TableName, ReadonlyArray<Row>>>> = {
   items: [item(1, "reddit-post", "reddit"), item(2, "article", "article"), item(3, "x-post", "x")],
   thread_comments: [
@@ -67,21 +34,6 @@ const ROWS: Readonly<Partial<Record<TableName, ReadonlyArray<Row>>>> = {
     { ...comment, id: "c2", position: 1, parent_id: "c1", depth: 1, kept: 1, body: "Words" },
   ],
   digests: [digests, { ...digests, id: 2, item_id: 2 }],
-  topic_pages: [{ ...TABLE_ROWS.topic_pages, overview: "Words [1]. More [2]." }],
-  log_entries: LOG_ACTIONS.map((action, at) => logRow(action, at + 1)),
-};
-
-const unused = (): never => assert.fail("writing the text of a note asked the vault for this");
-
-const TARGET: VaultTarget = {
-  skipAbove: null,
-  verify: unused,
-  prepare: unused,
-  subjects: unused,
-  logMonths: () => Promise.resolve([MONTH]),
-  files: () => Promise.resolve([]),
-  versionOf: () => Promise.resolve(""),
-  write: unused,
 };
 
 interface TextColumn {
@@ -196,18 +148,20 @@ export async function notedLibrary() {
       fill(textColumn(path).table, (row) => row);
     },
 
-    async notes(subjects: ReadonlyArray<VaultSubject> = SUBJECTS) {
-      const { files } = await vaultFiles({
-        ports: instance.core,
-        target: TARGET,
-        signal: new AbortController().signal,
-        pending: subjects.map((subject, sequence) => ({ subject, sequence })),
-      });
+    notes(itemIds: ReadonlyArray<number> = ITEM_IDS) {
+      const planOf = itemPlanner(
+        instance.core,
+        itemIds.map((id) => ({ id, bytes: 1 })),
+      );
 
-      return files.flatMap((file) =>
-        file.kind === "put"
-          ? [{ subject: file.subject, text: new TextDecoder().decode(file.bytes) }]
-          : [],
+      return Promise.all(
+        itemIds.map(async (id) => {
+          const note = await currentNote(planOf, id, (image) => image);
+
+          assert.ok(note !== null, `Item ${String(id)} has no note`);
+
+          return { id, text: new TextDecoder().decode(note.bytes) };
+        }),
       );
     },
 

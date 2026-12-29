@@ -105,7 +105,7 @@ The page that lists every Topic with its overview line.
 _Avoid_: Home, dashboard, catalogue
 
 **Log**:
-The list of committed library changes and of files the Vault mirror skipped, newest first.
+The list of committed library changes, newest first.
 _Avoid_: History, activity feed, audit trail
 
 **Log entry**:
@@ -195,10 +195,6 @@ _Avoid_: Comment, annotation, memo
 **Highlights page**:
 The page that lists every Highlight and Note across the library.
 _Avoid_: Clippings, journal, notebook
-
-**Vault mirror**:
-The Markdown copy of the library in the owner's Obsidian vault, updated by Threadsift and never read back.
-_Avoid_: Sync, Obsidian export
 
 **Export**:
 The zip of the whole library that the owner starts and downloads, or that a Daily copy puts in the bucket.

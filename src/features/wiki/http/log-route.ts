@@ -2,12 +2,10 @@ import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { z } from "zod";
 
-import { byteSize } from "../../../core/contract/format.ts";
 import { LOG_ACTIONS } from "../../../core/contract/log-actions.ts";
 import type { LogAction } from "../../../core/contract/log-actions.ts";
 import { LogPageSchema } from "../../../core/contract/log-contract.ts";
 import { PAGE_SIZE, parseNumberCursor } from "../../../core/contract/paging.ts";
-import { GITHUB_FILE_BYTES } from "../../../core/contract/vault-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { readLog } from "../../../core/log/log-read.ts";
 import { access } from "../../../http/access.ts";
@@ -24,6 +22,9 @@ const DIGESTED_FIELDS =
 const mergedFields = (kind: "Tag" | "Topic") =>
   `\`from\` and \`into\`, the two ${kind} names as written when the merge finished, and \`items\`, the number of Items that carried \`from\``;
 
+const VAULT_FILE_FIELDS =
+  "`path`, a file that the Vault mirror of an earlier version left out. No new entry has this action";
+
 const FIELDS_OF = {
   ingest: DIGESTED_FIELDS,
   digest: DIGESTED_FIELDS,
@@ -32,9 +33,8 @@ const FIELDS_OF = {
   related: "`item` and `picks`",
   merge: mergedFields("Tag"),
   "merge-topic": mergedFields("Topic"),
-  "vault-file-skipped": `\`path\`, a file that the Vault mirror skipped because it exceeds GitHub's ${byteSize(GITHUB_FILE_BYTES)} limit`,
-  "vault-file-conflict":
-    "`path`, a path in a Folder mode vault where a file that Threadsift did not write blocks the mirror",
+  "vault-file-skipped": VAULT_FILE_FIELDS,
+  "vault-file-conflict": VAULT_FILE_FIELDS,
 } satisfies Readonly<Record<LogAction, string>>;
 
 const ENTRY_FIELDS = [...Map.groupBy(LOG_ACTIONS, (action) => FIELDS_OF[action])]

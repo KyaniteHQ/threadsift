@@ -341,42 +341,8 @@ export const DERIVED_ROWS: {
     },
   ],
   topicChecks: OWN_FACTS,
-  vaultSettings: [
-    {
-      columns: ["nextAttemptAt", "rateFailures"],
-      from: [
-        {
-          table: "vaultSettings",
-          columns: ["sealedToken", "repository", "branch", "mode", "folder"],
-        },
-      ],
-      because: "the pause belongs to the credential and the place that met the limit",
-    },
-  ],
-  mirrorNotes: [
-    {
-      from: [
-        { table: "digests", columns: ["title", "summary", "keyPoints"] },
-        { table: "items", columns: ["title", "topicId"] },
-        { table: "itemTags" },
-        { table: "notes" },
-        { table: "highlights" },
-        { table: "relatedItems" },
-        { table: "topicPages", columns: ["overview"] },
-        { table: "topics", columns: ["name"], operations: ["update", "delete"] },
-        { table: "logEntries" },
-        { table: "disagreementPins" },
-      ],
-      because: "a Vault note repeats them",
-      unaffected: {
-        "src/features/paste/core/unresolved-save.ts#refreshedFailure": FAILED_READ,
-        "src/features/item/core/highlight-anchoring.ts#anchoredAttempt":
-          "the outcome that it extends queues the note of the Item",
-        "src/features/backup/core/restore-start.ts#startRestore":
-          "the end of the Restore queues every note",
-      },
-    },
-  ],
+  vaultSettings: OWN_FACTS,
+  mirrorNotes: OWN_FACTS,
   mirrorFiles: OWN_FACTS,
   xApiSettings: OWN_FACTS,
   xApiSpend: OWN_FACTS,
@@ -461,7 +427,6 @@ export const SOURCE_OF_NOTHING: SourceOfNothing = {
   tags: ["id", "key"],
   topicPages: ["topicId", "revision", "builtFrom", "failure"],
   topics: ["id", "key"],
-  vaultSettings: ["id", "leaseClaim", "leaseUntil", "nextAttemptAt", "rateFailures", "scanPending"],
   xApiSettings: ["id", "itemLimitMicros", "dayLimitMicros", "checkLimitMicros"],
   xApiSpend: ["day", "posts", "users", "checkMicros"],
 };
@@ -495,14 +460,6 @@ export const MADE_ROWS: ReadonlyArray<MadeRows> = [
     alsoReads: {
       ...CURRENT_DIGEST_READS,
       "digests.createdAt": "it only orders the Items, and changes with their Digest",
-    },
-  },
-  {
-    table: "mirrorNotes",
-    madeBy: ["src/features/vault/core/vault-wiki.ts#vaultWikiContent"],
-    alsoReads: {
-      "digests.generation": "the Vault asks for the stored Digest, so no generation decides a note",
-      "items.generation": "the Vault asks for the stored Digest, so no generation decides a note",
     },
   },
 ];

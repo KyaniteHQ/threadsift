@@ -15,7 +15,6 @@ import { nodeNetwork } from "./network.ts";
 import { startOperatorCode } from "./operator-code.ts";
 import { threadPageReader } from "./page-reader.ts";
 import { logRecoveryOf, setupCodeOf } from "./setup-code.ts";
-import { vaultFolder } from "./vault-folder.ts";
 
 interface NodeRuntime {
   readonly ports: Ports;
@@ -52,7 +51,6 @@ export async function startNode(
       files: dataFileStore(dataDir),
       sizedBody: (body) => body,
       network: nodeNetwork,
-      vaultFolder,
       pages,
       jobs: loop.queue,
       fetchers: operator?.fetchers ?? [],

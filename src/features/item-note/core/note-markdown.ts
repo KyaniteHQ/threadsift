@@ -16,11 +16,10 @@ import {
 } from "../../../core/kernel/markdown-images.ts";
 import type { MarkdownImage, MarkdownNode } from "../../../core/kernel/markdown-images.ts";
 
-type BesideNote = (destination: string) => string | null | undefined;
+type BesideNote = (destination: string) => string | undefined;
 
 function noteImage(image: Readonly<MarkdownImage>, beside: BesideNote): string {
   const name = beside(image.destination);
-  if (name === null) return "";
   if (name !== undefined) return inlineImage(image, name);
   if (!isReadableUrl(image.destination)) return plainMarkdown(collapsed(image.alt));
 

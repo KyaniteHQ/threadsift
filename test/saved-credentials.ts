@@ -24,12 +24,6 @@ export const SAVED_CREDENTIALS: ReadonlyArray<SavedCredential> = [
     webhookUrl: "https://bot.example.com/hook",
     key,
   })),
-  savedAt("/api/settings/obsidian", "github_pat_synthetic_notes", (token) => ({
-    mode: "github",
-    repository: "owner/notes",
-    branch: "main",
-    token,
-  })),
   savedAt("/api/settings/reddit-account", "synthetic.session.value", (session) => ({ session })),
   savedAt("/api/settings/x-api", "synthetic-x-token", (token) => ({ token })),
 ];

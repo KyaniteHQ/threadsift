@@ -4,8 +4,7 @@ import { hasCurrentDigest } from "../../../core/digest-state/digest-stored.ts";
 import type { JobWrites, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { loggedRelated } from "../../../core/log/log-writes.ts";
-import { items, relatedItems } from "../../../core/schema/schema.ts";
-import { STALE } from "../../../core/vault-queue/vault-stale.ts";
+import { relatedItems } from "../../../core/schema/schema.ts";
 import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { versionsHold } from "./related-input.ts";
 import type { Version } from "./related-input.ts";
@@ -15,10 +14,6 @@ function replacedSet(db: Database, sourceId: number, picks: RelatedResult["picks
   const next = JSON.stringify(picks.map(({ item, reason }) => ({ item, reason })));
 
   return [
-    ...STALE.itemChanged(
-      db,
-      sql`${items.id} = ${sourceId} and (select json_group_array(json_object('item', ${relatedItems.relatedId}, 'reason', ${relatedItems.reason}) order by ${relatedItems.position}) from ${relatedItems} where ${relatedItems.itemId} = ${sourceId}) <> ${next}`,
-    ),
     db.delete(relatedItems).where(eq(relatedItems.itemId, sourceId)),
     db.insert(relatedItems).select(
       db

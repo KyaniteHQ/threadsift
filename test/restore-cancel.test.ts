@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 
-import { sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
-import { loggedVaultFile } from "../src/core/log/log-writes.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { exportedZip, firstLongText, savedLibrary } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
@@ -14,6 +12,15 @@ const LogSchema = z.object({ id: z.number(), action: z.string(), title: z.string
 
 const logLines = (instance: Instance) =>
   instance.database.rows(LogSchema, "select id, action, title from log_entries order by id");
+
+const MIRROR_ROWS = `
+  insert into vault_settings (id, mode, repository, branch, sealed_token, lease_claim, lease_until)
+    values (1, 'github', 'owner/notes', 'main', 'sealed', 'held', ${String(Number.MAX_SAFE_INTEGER)});
+  insert into mirror_notes (kind, subject_key, retry_at) values ('item', 1, 0), ('index', 0, 0);
+  insert into mirror_files (path, kind, subject_key, sequence) values ('Threadsift/Index.md', 'index', 0, 1);
+  insert into log_entries (at, action, path)
+    values (1, 'vault-file-conflict', 'Threadsift/Index.md'), (1, 'vault-file-skipped', 'Threadsift/Log.md');
+`;
 
 describe("the owner cancels, resumes and undoes a Restore", () => {
   let source: Instance;
@@ -57,11 +64,8 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
     assert.equal((await target.send("POST", "/api/restore", { bytes: 1, parts: 1 })).status, 201);
   });
 
-  it("restores into a library whose Log holds only Vault file lines, and drops those lines", async () => {
-    await target.core.db.batch([
-      ...loggedVaultFile(target.core.db, "vault-file-conflict", "Threadsift/index.md", sql`1`),
-      ...loggedVaultFile(target.core.db, "vault-file-skipped", "Threadsift/log.md", sql`1`),
-    ]);
+  it("restores into a library that holds only rows of the Vault mirror, also of a write under way, and drops their Log lines", async () => {
+    target.database.script(MIRROR_ROWS);
     assert.equal(target.database.rowCount("log_entries"), 2);
 
     const id = await uploadedRestore(target, zip);
@@ -75,15 +79,13 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
   });
 
   it("refuses a library whose Log holds another line beside a Vault file line", async () => {
-    await target.core.db.batch([
-      ...loggedVaultFile(target.core.db, "vault-file-conflict", "Threadsift/index.md", sql`1`),
-    ]);
+    target.database.script(MIRROR_ROWS);
 
     const id = await uploadedRestore(target, zip);
 
     target.database.exec("insert into log_entries (at, action) values (1, 'merge')");
 
     assert.equal((await send("POST", id, "/start")).status, 409);
-    assert.equal(target.database.rowCount("log_entries"), 2);
+    assert.equal(target.database.rowCount("log_entries"), 3);
   });
 });

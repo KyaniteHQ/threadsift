@@ -6,7 +6,7 @@ import { FILE_ROUTE, itemFileKey } from "../src/core/contract/file-keys.ts";
 import { itemNote, noteFileName } from "../src/features/item-note/core/item-note.ts";
 
 const IMAGE = itemFileKey(7, "img-1-0-0.png");
-const OMITTED = itemFileKey(8, "img-1-0-0.png");
+const OTHER_IMAGE = itemFileKey(8, "img-1-0-0.png");
 
 const LAYOUT = {
   full: `---
@@ -75,8 +75,6 @@ tags: []
 
 # Untitled
 
-Topic: [[Threadsift/topics/topic-1|Storage]]
-
 ## Key points
 
 - One point
@@ -84,7 +82,7 @@ Topic: [[Threadsift/topics/topic-1|Storage]]
 
 ## Original post
 
-
+![other](img-1-0-0.png)
 
 ## Comments
 
@@ -135,7 +133,7 @@ describe("the layout of an Item note", () => {
           { kind: "stub", id: "b", parentId: "a", depth: 1, reason: "not-kept" },
         ],
       },
-      { links: [], omittedImages: [] },
+      (image) => image.split("/").at(-1),
     );
     const sparse = itemNote(
       {
@@ -155,8 +153,8 @@ describe("the layout of an Item note", () => {
         keyPoints: ["One point\non two lines"],
         highlights: [],
         note: null,
-        postText: `![gone](${FILE_ROUTE}${OMITTED})`,
-        storedImages: [OMITTED],
+        postText: `![other](${FILE_ROUTE}${OTHER_IMAGE})`,
+        storedImages: [OTHER_IMAGE],
         comments: [
           {
             kind: "comment",
@@ -171,7 +169,7 @@ describe("the layout of an Item note", () => {
           { kind: "more", id: "b", parentId: null, depth: 0 },
         ],
       },
-      { links: ["Topic: [[Threadsift/topics/topic-1|Storage]]", ""], omittedImages: [OMITTED] },
+      (image) => image.split("/").at(-1),
     );
 
     assert.deepEqual({ full, sparse }, LAYOUT);
@@ -201,12 +199,12 @@ const noteBodyOf = (summary: string, postText: string) =>
       storedImages: [],
       comments: [],
     },
-    { links: [], omittedImages: [] },
+    (image) => image.split("/").at(-1),
   )
     .split("# A title\n\n")
     .at(-1);
 
-it("shows the words of a summary and a post as words, not as formatting that Obsidian hides or draws", () => {
+it("shows the words of a summary and a post as words, not as formatting that a note app hides or draws", () => {
   assert.equal(
     noteBodyOf("Uses *stars*, <b>tags</b> and [[a link]].", "Use %%cell magic%% in notebooks."),
     `## Summary

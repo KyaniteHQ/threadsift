@@ -31,7 +31,6 @@ export const SETTING_IDS = [
   "x-posts",
   "reddit",
   "github",
-  "obsidian",
   "backup",
   "owner-key",
   "tokens",

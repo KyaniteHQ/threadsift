@@ -16,7 +16,6 @@ import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/li
 import { heldBatch, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { items, notes } from "../../../core/schema/schema.ts";
-import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { revisionOf, revisionRead } from "./item-revision-read.ts";
 import { notePartWrites } from "./search.ts";
 
@@ -74,14 +73,8 @@ async function writtenNote(
 ): Promise<SavedNote> {
   const item = eq(items.id, itemId);
   const next: NoteView = { body: storedNoteBody(body), revision: revision + 1 };
-  const changed = sql`(select ${notes.body} from ${notes} where ${notes.itemId} = ${itemId}) is not ${next.body}`;
   const raised = revisionRead(db, itemId);
-  const writes = [
-    ...STALE.itemChanged(db, sql`${item} and ${changed}`),
-    noteUpsert(db, itemId, next),
-    raised,
-    ...notePartWrites(db, item, next.body),
-  ];
+  const writes = [noteUpsert(db, itemId, next), raised, ...notePartWrites(db, item, next.body)];
   const written = await heldBatch(db, writes, revisionHolds(itemId, revision, shown));
 
   if (written !== null) {

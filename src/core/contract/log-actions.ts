@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-import { VAULT_TEXT } from "./vault-text.ts";
-
 export const LOG_ACTIONS = [
   "ingest",
   "digest",
@@ -30,10 +28,7 @@ function entry<const Action extends LogAction, Fields extends Readonly<Record<st
   action: Action,
   fields: Fields,
 ) {
-  return {
-    schema: z.object({ ...STAMPED, action: z.literal(action), ...fields }).readonly(),
-    word: action,
-  };
+  return z.object({ ...STAMPED, action: z.literal(action), ...fields }).readonly();
 }
 
 const VAULT_FILE = z
@@ -56,18 +51,16 @@ const RECORDS = {
   related: entry("related", { item: ITEM, picks: z.number().int().min(1) }),
   merge: entry("merge", MERGED),
   "merge-topic": entry("merge-topic", MERGED),
-  "vault-file-skipped": { schema: VAULT_FILE, word: VAULT_TEXT.skipped },
-  "vault-file-conflict": { schema: VAULT_FILE, word: VAULT_TEXT.conflict },
+  "vault-file-skipped": VAULT_FILE,
+  "vault-file-conflict": VAULT_FILE,
 } as const;
 
 type Tied<
   Records extends {
-    readonly [Action in LogAction]: {
-      readonly schema: z.ZodType<{ readonly action: LogAction }>;
-    };
+    readonly [Action in LogAction]: z.ZodType<{ readonly action: LogAction }>;
   },
 > = {
-  readonly [Action in LogAction]: Action extends z.infer<Records[Action]["schema"]>["action"]
+  readonly [Action in LogAction]: Action extends z.infer<Records[Action]>["action"]
     ? Records[Action]
     : never;
 };

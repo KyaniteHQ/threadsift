@@ -63,6 +63,10 @@ it("a downloaded Export holds the Notes of the owner, and no secret or sign-in d
     assert.equal(status, 200, body);
   }
 
+  instance.database.exec(
+    "insert into vault_settings (id, mode, repository, branch, sealed_token) values (1, 'github', 'owner/notes', 'main', 'synthetic-sealed-token')",
+  );
+
   const connecting = await instance.send(
     "POST",
     CONNECT_START_PATH,

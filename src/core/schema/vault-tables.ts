@@ -1,12 +1,8 @@
 import { sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import { check, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
-import { z } from "zod";
 
 import { listed, literal } from "./schema-checks.ts";
-import { isLogMonthColumn } from "./vault-log-month.ts";
-import { VAULT_KINDS } from "./vault-subject.ts";
-import type { VaultKind } from "./vault-subject.ts";
 
 export const vaultSettings = sqliteTable(
   "vault_settings",
@@ -33,51 +29,17 @@ export const vaultSettings = sqliteTable(
   ],
 );
 
-const GithubDestinationSchema = z.object({
-  mode: z.literal("github"),
-  repository: z.string(),
-  branch: z.string(),
-});
-const FolderDestinationSchema = z.object({
-  mode: z.literal("folder"),
-  folder: z.string().startsWith("/"),
-});
-
-type VaultDestination =
-  | z.infer<typeof GithubDestinationSchema>
-  | z.infer<typeof FolderDestinationSchema>;
-
-const SavedVaultSchema = z.discriminatedUnion("mode", [
-  GithubDestinationSchema.extend({ sealedToken: z.string() }),
-  FolderDestinationSchema,
-]);
-
-export type SavedVault = z.infer<typeof SavedVaultSchema>;
-
-export function savedVault(
-  row: Readonly<
-    Pick<
-      typeof vaultSettings.$inferSelect,
-      "mode" | "folder" | "repository" | "branch" | "sealedToken"
-    >
-  >,
-): SavedVault {
-  return SavedVaultSchema.parse(row);
-}
-
-export function sameDestination(destination: Readonly<VaultDestination>) {
-  return destination.mode === "folder"
-    ? sql`${vaultSettings.mode} = 'folder' and ${vaultSettings.folder} = ${destination.folder}`
-    : sql`${vaultSettings.mode} = 'github' and ${vaultSettings.repository} = ${destination.repository} and ${vaultSettings.branch} = ${destination.branch}`;
-}
+const VAULT_KINDS = ["item", "topic", "index", "log", "log-month"] as const;
 
 const KEY_RULE = {
   item: (key) => sql`${key} > 0`,
   topic: (key) => sql`${key} > 0`,
   index: (key) => sql`${key} = 0`,
   log: (key) => sql`${key} = 0`,
-  "log-month": isLogMonthColumn,
-} as const satisfies Readonly<Record<VaultKind, (key: Readonly<SQLWrapper>) => SQL>>;
+  "log-month": (key) => sql`${key} between 1 and 999912 and ${key} % 100 between 1 and 12`,
+} as const satisfies Readonly<
+  Record<(typeof VAULT_KINDS)[number], (key: Readonly<SQLWrapper>) => SQL>
+>;
 
 function keyMatchesKind(kind: Readonly<SQLWrapper>, key: Readonly<SQLWrapper>) {
   const branches = VAULT_KINDS.map(

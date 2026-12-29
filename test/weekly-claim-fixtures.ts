@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { WEEK_MS } from "../src/core/contract/time-units.ts";
-import { atClock } from "./clock-fixtures.ts";
 import type { Instance } from "./instance.ts";
 
 export function releaseClaim(instance: Instance, task: string): void {
@@ -20,12 +19,6 @@ export async function nextSweep(instance: Instance): Promise<void> {
   releaseClaim(instance, "sweep");
   await instance.tick();
 }
-
-export const nextSweepAt = (instance: Instance, now: number): Promise<void> =>
-  atClock(
-    () => now,
-    () => nextSweep(instance),
-  );
 
 const RunSchema = z.object({ last_run_at: z.number() });
 

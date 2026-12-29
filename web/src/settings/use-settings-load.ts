@@ -16,7 +16,6 @@ const READS: ReadonlyArray<readonly [Read, SettingId]> = [
   ["reddit", "reddit"],
   ["redditAccount", "reddit"],
   ["github", "github"],
-  ["obsidian", "obsidian"],
   ["backup", "backup"],
   ["dailyCopy", "backup"],
   ["tokens", "tokens"],

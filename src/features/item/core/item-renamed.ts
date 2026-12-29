@@ -9,7 +9,6 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
-import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { readingStopped } from "./item-reading.ts";
 
 const holder = alias(items, "holder");
@@ -61,7 +60,6 @@ export function itemPromotedAndFetching(
 ): Change<OpenedJobs> {
   const where = promotable(db, shortLink, link.normalizedUrl);
   const { stopped, renamed } = renamedSteps(db, where, link);
-  const changed = sql`(${items.source}, ${items.kind}) is not (${link.source}, ${link.kind})`;
   const opening = openingItemJob(db, {
     kind: "fetch",
     address,
@@ -71,7 +69,7 @@ export function itemPromotedAndFetching(
 
   return {
     before: [],
-    writes: [...STALE.itemChanged(db, sql`${where} and ${changed}`), ...stopped, opening, renamed],
+    writes: [...stopped, opening, renamed],
     read: (resultOf) => resultOf(opening),
   };
 }

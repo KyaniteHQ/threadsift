@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
@@ -7,7 +7,6 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { written } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
-import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { reanchoredPost } from "./highlight-places.ts";
 import { HOLDS_POST } from "./holds-content.ts";
 import {
@@ -178,7 +177,6 @@ export function leftOutWithdrawn(
     ...(kept.length === 0
       ? []
       : reanchoredPost(db, itemId, kept, postText === null ? "" : projectText(postText))),
-    ...STALE.itemChanged(db, eq(items.id, itemId)),
   ];
 }
 

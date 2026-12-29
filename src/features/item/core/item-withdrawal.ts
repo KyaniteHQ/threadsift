@@ -6,7 +6,6 @@ import { among } from "../../../core/kernel/sql-expressions.ts";
 import { highlights, items, searchParts } from "../../../core/schema/schema.ts";
 import type { HighlightRow, ItemRow } from "../../../core/schema/schema.ts";
 import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
-import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { reanchoredComments, reanchoredPost } from "./highlight-places.ts";
 import type { DisplayedAfter } from "./highlight-places.ts";
 import { itemTextReplaced } from "./item-text-replaced.ts";
@@ -92,7 +91,7 @@ export function emptiedItem(db: Database, itemId: number, after: EmptiedFor) {
 
   return [
     clearedItem(db, itemId, absent ? "x-post-absent" : null),
-    ...itemTextReplaced(db, eq(items.id, itemId), absent ? "post-gone" : "other-text"),
+    itemTextReplaced(db, eq(items.id, itemId), absent ? "post-gone" : "other-text"),
   ] as const;
 }
 
@@ -116,7 +115,7 @@ export function redigestedItem(
     itemPartsDropped(db, itemId, DIGESTED_PARTS),
     ...reanchoredComments(db, itemId, comments.held, comments.staying),
     regeneratedItem(db, itemId, generation, fetched),
-    ...itemTextReplaced(db, eq(items.id, itemId), "other-text"),
+    itemTextReplaced(db, eq(items.id, itemId), "other-text"),
   ];
 }
 
@@ -131,7 +130,6 @@ export function withdrawnReplies(
   { gone, keptBodies }: Readonly<RepliesGone>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [
-    ...STALE.itemChanged(db, eq(items.id, itemId)),
     ...commentHighlightsDropped(db, itemId, gone),
     ...commentPartWrites(db, eq(items.id, itemId), keptBodies),
   ];

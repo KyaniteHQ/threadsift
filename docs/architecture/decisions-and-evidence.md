@@ -6,7 +6,6 @@ Why Threadsift is built this way, and the vendor facts behind it, where the code
 
 - **Licence.** AGPL-3.0-only, so a rival hosted copy must publish its changes. Check licences with `pnpm licenses list --dev` as well as `--prod`, because the web assets ship the fonts of the Fontsource packages, which are development dependencies. No package lists the fonts in `design/system/fonts`; their licence is the file beside them. No check runs this for you.
 - **Its own app.** Karakeep, Linkwarden, Shiori and Raindrop keep no comment thread as a tree, so a saved thread would become flat text.
-- **The Vault mirror is one-way.** The owner reads in Obsidian and edits in Threadsift.
 - **An Export start during a Restore is refused, not queued.** Cancel empties the restored tables, so a queued Export would zip an empty library.
 - **No crawler reads an Instance.** `/robots.txt` answers 404 on purpose: a crawler that robots.txt keeps out never reads the `noindex` header.
 

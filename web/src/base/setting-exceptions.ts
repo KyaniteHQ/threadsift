@@ -6,7 +6,6 @@ import type { GithubSettingsView } from "../../../src/core/contract/github-contr
 import type { GrokBotView } from "../../../src/core/contract/grok-bot-contract.ts";
 import type { RedditAccountView } from "../../../src/core/contract/reddit-account-contract.ts";
 import type { RestoreStatus } from "../../../src/core/contract/restore-contract.ts";
-import type { VaultView } from "../../../src/core/contract/vault-contract.ts";
 import type { XApiSettingsView } from "../../../src/core/contract/x-api-contract.ts";
 
 const EXCEPTION_TEXT = {
@@ -19,7 +18,6 @@ const EXCEPTION_TEXT = {
   sessionUnreadable: "Session unreadable",
   sessionExpired: "Session expired",
   resetCodeSet: "Reset code still set",
-  filesSkipped: "Files skipped",
   restoreFailed: "Restore failed",
   restoreStopped: "Restore stopped",
   exportFailed: "Export failed",
@@ -66,15 +64,6 @@ export function redditException({ state }: RedditAccountView): Exception | null 
 
 export function ownerKeyException(spentResetCodeIn: ConfigHome | null): Exception | null {
   return spentResetCodeIn === null ? null : EXCEPTION_TEXT.resetCodeSet;
-}
-
-export function obsidianException(
-  { token }: VaultView,
-  conflicts: ReadonlyArray<string>,
-): Exception | null {
-  if (token === "unreadable") return EXCEPTION_TEXT.keyUnreadable;
-
-  return conflicts.length === 0 ? null : EXCEPTION_TEXT.filesSkipped;
 }
 
 export function backupException(

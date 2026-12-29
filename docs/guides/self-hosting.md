@@ -139,18 +139,6 @@ jq '.result | del(.id, .uid, .created_at, .updated_at, .reusable)' policy-before
 
 Run step 10. The step is done when the diff shows only `updated_at`.
 
-## Mount an Obsidian vault
-
-Add a second mount to the [container command](../../README.md#try-it-on-your-machine). Keep the existing `threadsift-data` volume for `/data`. Replace `/absolute/path/to/your/vault` with the existing vault on the host.
-
-```sh
---userns=keep-id:uid=1000,gid=1000 --volume threadsift-data:/data:U --volume /absolute/path/to/your/vault:/vault
-```
-
-Use these options with rootless Podman. The user namespace maps your host user to the image's `node` user (UID and GID 1000), so the container can write files you own. The first `--volume` option replaces the README's `/data` mount, and its `:U` suffix lets Podman adjust ownership in the data volume for the new mapping. Keep `:U` off the vault mount. On SELinux, append `:z` to the vault mount to relabel it with a shared label, or `:Z` if this container alone should have access. With Docker, keep the original data mount, omit the Podman user namespace option, and grant write access to the host UID and GID that map to the container's `node` user.
-
-Open **Settings**, then **Obsidian**. Choose **Folder** and enter `/vault`. Use **Verify** to check write access, then **Save**. Keep the vault on a local disk with a filesystem that supports hard links, not on a network share: while a share stops answering, the whole Instance stops answering too ([Vault mirror](../architecture/vault-mirror.md#one-writer)). If the vault is a checkout of the GitHub mirror, move the existing `Threadsift/` files out of the way before switching. If a sync tool moves files between machines, exclude the `.written` directory under `Threadsift/` from sync, so the container keeps its local ownership records. Do not let another program move or rename folders under `Threadsift/` while the container writes the vault, because a folder renamed at the wrong moment can send one write outside the vault.
-
 ## Keep a daily copy in a bucket
 
 Threadsift can put an Export of the whole library, pictures included, in a bucket of your own once a day. The steps use Cloudflare R2 as the example. Another service must speak the S3 protocol, take the bucket name in the path after an address that has no path of its own, accept AWS signature version 4 for the region `us-east-1`, and accept an upload whose content is not signed. Threadsift keeps the newest 7 good copies and deletes older ones. An update that changes the database starts a new copy at once.

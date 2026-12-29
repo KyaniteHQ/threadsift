@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
 import { READING_PROGRESS_MAX } from "../src/core/contract/reading-progress.ts";
 import type { ReadMarkRequest } from "../src/core/contract/reading-progress.ts";
-import { itemRevisions, items, mirrorNotes, vaultSettings } from "../src/core/schema/schema.ts";
+import { itemRevisions, items } from "../src/core/schema/schema.ts";
 import { publishFetched } from "../src/features/item/core/item-publish.ts";
 import type { FetchedContent } from "../src/features/item/core/item-publish.ts";
 import { Instance } from "./instance.ts";
@@ -165,12 +165,6 @@ export async function published(
   assert.ok(first !== undefined);
   await core.db.batch([first, ...rest]);
 }
-
-export const vaultOn = (db: Database) =>
-  db.insert(vaultSettings).values({ id: 1, mode: "folder", folder: "/nowhere" });
-
-export const queuedNote = (db: Database, id: number) =>
-  db.$count(mirrorNotes, sql`kind = 'item' and subject_key = ${id}`);
 
 export function storePercent(db: Database, id: number, readingProgress: number) {
   return db

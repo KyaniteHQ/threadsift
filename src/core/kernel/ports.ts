@@ -8,7 +8,6 @@ import type { JobQueue } from "./job-queue.ts";
 import type { Network } from "./network.ts";
 import type { PageReader } from "./page-reader.ts";
 import type { Sealer } from "./sealed-secret.ts";
-import type { VaultFolder } from "./vault-target.ts";
 
 export interface Ports {
   readonly db: Database;
@@ -18,7 +17,6 @@ export interface Ports {
     size: number,
   ) => ReadableStream<Uint8Array>;
   readonly network: Network;
-  readonly vaultFolder: VaultFolder | null;
   readonly pages: PageReader;
   readonly jobs: JobQueue;
   readonly crypto: SyncCrypto;

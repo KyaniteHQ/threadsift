@@ -7,10 +7,8 @@ import { openingRunJob } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { insertGuard } from "../../../core/kernel/guards.ts";
 import { inArray } from "../../../core/kernel/sql-expressions.ts";
-import { sequence, statementsOf, written } from "../../../core/library-hold/change.ts";
 import { restoreChanges, restoreRuns } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
-import { wholeLibraryStale } from "../../vault/core/vault-library.ts";
 import { restoreEnded, restoreStepped } from "./restore-lifecycle.ts";
 import type { Ending, RunProgress } from "./restore-lifecycle.ts";
 import { selectedParts } from "./restore-manifest.ts";
@@ -19,10 +17,6 @@ import { restoreById } from "./restore-state.ts";
 const FENCE_MS = 2000;
 
 const HOLDS_IN_A_GUARD = 6;
-
-function mirrorAfter(db: Database, ending: Ending["move"]) {
-  return ending === "refuse" ? [] : wholeLibraryStale(db);
-}
 
 export type UnitFence = (step: string) => Promise<void>;
 
@@ -117,14 +111,7 @@ export function endedUnit(
   after: JobWrites = [],
 ): JobOutcome {
   return {
-    writes: statementsOf(
-      sequence({
-        holdReleased: written([restoreEnded(db, run, ending)]),
-        after: written(after),
-        changes: written([db.delete(restoreChanges)]),
-        mirror: written(mirrorAfter(db, ending.move)),
-      }),
-    ),
+    writes: [restoreEnded(db, run, ending), ...after, db.delete(restoreChanges)],
     precondition: precondition(db, run),
     files: { written: [], superseded: Array.from(selectedParts(run).values()) },
   };

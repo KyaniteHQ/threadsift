@@ -64,7 +64,6 @@ export function workerAdapters(env: Env): TargetAdapters {
     files: r2FileStore(env.FILES),
     sizedBody: (body, size) => body.pipeThrough(new FixedLengthStream(size)),
     network: workerNetwork,
-    vaultFolder: null,
     pages: workerPageReader,
     jobs: {
       wake: NOTHING,

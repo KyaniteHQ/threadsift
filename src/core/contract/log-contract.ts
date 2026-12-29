@@ -2,13 +2,11 @@ import { z } from "zod";
 
 import { LOG_ACTIONS, LOG } from "./log-actions.ts";
 
-const FIRST_SCHEMA = LOG[LOG_ACTIONS[0]].schema;
+const FIRST_SCHEMA = LOG[LOG_ACTIONS[0]];
 
 export const LogEntrySchema = z.discriminatedUnion("action", [
   FIRST_SCHEMA,
-  ...new Set(
-    LOG_ACTIONS.map((action) => LOG[action].schema).filter((schema) => schema !== FIRST_SCHEMA),
-  ),
+  ...new Set(LOG_ACTIONS.map((action) => LOG[action]).filter((schema) => schema !== FIRST_SCHEMA)),
 ]);
 
 export type LogEntry = z.infer<typeof LogEntrySchema>;

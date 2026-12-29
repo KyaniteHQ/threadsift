@@ -8,7 +8,6 @@ import {
   REQUEST_DEADLINE_MS,
 } from "../../../src/core/contract/request-waits.ts";
 import { RESTORE_UNIT_DEADLINE_MS } from "../../../src/core/contract/restore-contract.ts";
-import { VAULT_DEADLINE_MS } from "../../../src/core/contract/vault-contract.ts";
 import { READ_DEADLINE_MS, WriteDeadline } from "./calls.ts";
 
 export const DATABASE_WRITE_DEADLINE = new WriteDeadline(0);
@@ -38,8 +37,6 @@ export const AI_SAVE_DEADLINE = new WriteDeadline(2 * PROBE_MS);
 export const AI_VERIFY_DEADLINE = new WriteDeadline(Math.max(AI_DEADLINE_MS, VERIFY_DEADLINE_MS));
 
 export const MODEL_LIST_DEADLINE = new WriteDeadline(MODEL_LIST_PAGES * HOP_DEADLINE_MS);
-
-export const VAULT_VERIFY_DEADLINE = new WriteDeadline(VAULT_DEADLINE_MS);
 
 export const RESTORE_START_DEADLINE = new WriteDeadline(RESTORE_UNIT_DEADLINE_MS);
 

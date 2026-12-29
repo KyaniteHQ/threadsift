@@ -5,7 +5,6 @@ import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { MergeKind } from "../../../core/contract/proposal-contract.ts";
 import { topicKeyOfSegment } from "../../../core/contract/topic-path.ts";
 import { digestOn } from "../../../core/digest-state/digest-stored.ts";
-import type { DigestRule } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digests, items, pins, topicPages, topics } from "../../../core/schema/schema.ts";
 import type { Side } from "./merge-unit.ts";
@@ -37,15 +36,11 @@ export async function topicOfKey(db: Database, text: string): Promise<Side | nul
   return topic ?? null;
 }
 
-export function citedTitles(
-  db: Database,
-  topicId: number | Readonly<SQLWrapper>,
-  rule: DigestRule,
-) {
+export function citedTitles(db: Database, topicId: number | Readonly<SQLWrapper>) {
   return db
     .select({ id: items.id, title: digests.title })
     .from(items)
-    .innerJoin(digests, digestOn(rule))
+    .innerJoin(digests, digestOn("current"))
     .where(
       and(
         sql`${items.topicId} = ${topicId}`,

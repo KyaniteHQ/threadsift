@@ -144,7 +144,6 @@ const RESTORE_ERROR_CODES = [
   "library-not-empty",
   "restore-open",
   "not-uploading",
-  "vault-busy",
 ] as const;
 
 export const RestoreErrorSchema = z.object({

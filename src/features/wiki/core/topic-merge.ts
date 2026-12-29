@@ -3,7 +3,6 @@ import { sql } from "drizzle-orm";
 import { wokenBotWaits } from "../../../core/jobs/job-waiting.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { items } from "../../../core/schema/schema.ts";
-import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import type { UnitContext, UnitPlan } from "./merge-unit.ts";
 import { topicLinked, topicMoves } from "./topic-moves.ts";
 import { overviewRemoved } from "./topic-overview-lifecycle.ts";
@@ -23,12 +22,9 @@ export async function planTopicUnit({
       ...topicMoves(db, from.id, into.id, linked),
       overviewRemoved(db, from.id, gone),
       ...overviewJobsClosed(db, from.id, gone),
-    ],
-    cursor: null,
-    before: [
-      ...STALE.topicMerged(db, { from: from.id, gone }),
       wokenBotWaits(db, { moved: { kind: "library" }, now: Date.now(), when: gone }),
     ],
+    cursor: null,
     wakes: [continuingOverview(db, into.id, gone)],
   };
 }
