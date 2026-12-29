@@ -31,9 +31,11 @@ export async function accountTurn(
   const taken = await takeTurn(db, run, now);
 
   if (taken === null) {
-    const [claimed, current] = await settledInOrder([guardHolds(db, holding(run)), accountRow(db)]);
+    if (!(await guardHolds(db, holding(run)))) return { kind: "unused" };
 
-    return claimed && current?.state === "connected"
+    const current = await accountRow(db);
+
+    return current?.state === "connected"
       ? { kind: "waiting", until: resumeAt(current, now) }
       : { kind: "unused" };
   }
