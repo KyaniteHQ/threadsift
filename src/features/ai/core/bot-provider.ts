@@ -47,11 +47,13 @@ function grokBotChosenWrite(db: Database) {
 type PreparedBot = BotFirst | { readonly guard: SQL; readonly writes: JobWrites };
 
 export async function preparedBot(ports: SettingsPorts): Promise<PreparedBot> {
-  const [connection, loaded] = await Promise.all([grokBotConnection(ports), loadAiConfig(ports)]);
+  const connection = await grokBotConnection(ports);
 
   if (connection.kind === "unready") {
     return { kind: "bot-first", code: unreadyAsSave(connection.reason) };
   }
+
+  const loaded = await loadAiConfig(ports);
 
   return {
     guard: sql`${settingsAsLoaded(loaded.revision)} and ${grokBotSaved()}`,
