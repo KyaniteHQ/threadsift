@@ -129,24 +129,29 @@ async function outcomeOf(tool: string, files: Files): Promise<Outcome> {
 async function finds(
   tool: string,
   files: Files,
-  mistakes: Files,
-  found: ReadonlyArray<RegExp>,
+  ...cases: ReadonlyArray<readonly [mistakes: Files, found: ReadonlyArray<RegExp>]>
 ): Promise<void> {
-  const [clean, { code, said }] = await Promise.all([
+  const [clean, outcomes] = await Promise.all([
     outcomeOf(tool, files),
-    outcomeOf(tool, { ...files, ...mistakes }),
+    Promise.all(
+      cases.map(async ([mistakes, found]) => ({
+        found,
+        outcome: await outcomeOf(tool, { ...files, ...mistakes }),
+      })),
+    ),
   ]);
 
   assert.deepEqual(clean, CLEAN);
-  for (const each of found) assert.match(said, each);
-  assert.equal(code, 1);
+
+  for (const { found, outcome } of outcomes) {
+    for (const each of found) assert.match(outcome.said, each);
+    assert.equal(outcome.code, 1);
+  }
 }
 
 describe("the static checks of the Extension and the bot find each mistake they name and accept the right shape beside it", () => {
   it("finds a started promise whose rejection nobody sees, through another module", () =>
-    finds(
-      "unhandled-rejections.ts",
-      EXTENSION,
+    finds("unhandled-rejections.ts", EXTENSION, [
       {
         [WORKER]: `import { readPins } from "../lib/pins.ts";
 void readPins();
@@ -156,12 +161,10 @@ void browser.tabs.create({}).catch(() => browser.tabs.create({}));
 void browser.tabs.create({}).then(show, (cause) => { throw cause; });`,
       },
       [2, 3, 4, 5, 6].map((line) => new RegExp(String.raw`background\.ts:${String(line)}: `, "u")),
-    ));
+    ]));
 
   it("finds a page that writes itself and a page that goes stale, from the script its HTML names", () =>
-    finds(
-      "extension-state.ts",
-      EXTENSION,
+    finds("extension-state.ts", EXTENSION, [
       {
         "extension/entrypoints/options/index.html":
           '<script type="module" src="./start.ts"></script>',
@@ -177,12 +180,10 @@ show(await readPins());`,
         /start\.ts:3: [^\n]*\n[^\n]* on browser\.permissions\.onRemoved\./u,
         /pins-section\.ts:1: [^\n]*\n[^\n]* on browser\.storage\.onChanged\./u,
       ],
-    ));
+    ]));
 
   it("finds an object of functions that code in a tab hands to the page, through another module", () =>
-    finds(
-      "extension-tab-code.ts",
-      EXTENSION,
+    finds("extension-tab-code.ts", EXTENSION, [
       {
         "extension/lib/title.ts":
           "const sink = { write(part) { show(part); } };\nexport function watched() { void body.pipeTo(new WritableStream(sink)); }",
@@ -191,7 +192,7 @@ function seen() { button.addEventListener("click", { handleEvent() { mark(); } }
 void browser.scripting.executeScript({ target, func: seen }).catch(fail);`,
       },
       [/lib\/title\.ts:2: this runs in a tab/u, /pins\.ts:5: this runs in a tab/u],
-    ));
+    ]));
 
   it("finds a name of its module in a function that is injected, and a function it cannot follow", () =>
     finds(
@@ -203,8 +204,9 @@ const LIMIT = 4;
 function seen(limit, { mark } = {}): Pin { const LIMIT = limit; return { LIMIT, mark: mark.LIMIT as Pin }; }
 void browser.scripting.executeScript({ target, func: seen, args: [LIMIT] }).catch(fail);`,
       },
-      {
-        [LIB]: `${LIBRARY}
+      [
+        {
+          [LIB]: `${LIBRARY}
 import { z } from "zod";
 import { TEXT } from "./text.ts";
 const LIMIT = 4;
@@ -217,14 +219,15 @@ const injection = { target, func: seen };
 void browser.scripting.executeScript(injection).catch(fail);
 void browser.scripting.executeScript({ target, func: () => LIMIT }).catch(fail);
 function run(func) { void browser.scripting.executeScript({ target, func }).catch(fail); }`,
-      },
-      [
-        /pins\.ts:9: LIMIT belongs to the module/u,
-        /pins\.ts:10: z belongs to the module/u,
-        /pins\.ts:11: near belongs to the module/u,
-        /pins\.ts:11: TEXT belongs to the module/u,
-        /pins\.ts:15: LIMIT belongs to the module/u,
-        /pins\.ts:16: this check cannot follow/u,
+        },
+        [
+          /pins\.ts:9: LIMIT belongs to the module/u,
+          /pins\.ts:10: z belongs to the module/u,
+          /pins\.ts:11: near belongs to the module/u,
+          /pins\.ts:11: TEXT belongs to the module/u,
+          /pins\.ts:15: LIMIT belongs to the module/u,
+          /pins\.ts:16: this check cannot follow/u,
+        ],
       ],
     ));
 
@@ -249,38 +252,33 @@ export function draw() {}`,
         ".form { display: grid; }\n.hint:not(.done, [hidden]):hover { display: block !important; }",
     };
 
-    await Promise.all([
-      finds(
-        "check-hidden.ts",
-        sheets,
+    await finds(
+      "check-hidden.ts",
+      sheets,
+      [
         {
           [shared]: "@media print { [hidden] { display: none !important; } }",
           "web/src/app.css": "[hidden] { display: none !important; }",
         },
         [/pages\.css: "\.form" sets display, so it shows/u],
-      ),
-      finds("check-hidden.ts", sheets, { [pages]: "#form { display: flex !important; }" }, [
-        /pages\.css: "#form" sets an important display/u,
-      ]),
-      finds(
-        "check-hidden.ts",
-        sheets,
+      ],
+      [
+        { [pages]: "#form { display: flex !important; }" },
+        [/pages\.css: "#form" sets an important display/u],
+      ],
+      [
         {
           [pages]:
             ".form:not([hidden]) > main, .row:is(:not([hidden]), .x) { display: flex !important; }",
         },
         [/"\.form:not\(\[hidden\]\) > main" sets/u, /"\.row\.x" sets/u],
-      ),
-      finds(
-        "check-hidden.ts",
-        sheets,
+      ],
+      [
         { [look]: 'import "../entrypoints/pages.css"; export function draw() {}' },
         [/pages\.css: "\.form" sets display, so it shows/u],
-      ),
-      finds("check-hidden.ts", sheets, { "index.html": "<main></main>" }, [
-        /index\.html starts no module/u,
-      ]),
-    ]);
+      ],
+      [{ "index.html": "<main></main>" }, [/index\.html starts no module/u]],
+    );
   });
 
   it("finds a request in a tab that nothing outside can call off, however it is written", () =>
@@ -307,8 +305,9 @@ export default defineContentScript({ main(ctx) {
   void fetch("/pins", { signal: left.signal });
 } });`,
       },
-      {
-        [LIB]: `${LIBRARY}
+      [
+        {
+          [LIB]: `${LIBRARY}
 async function read(address, deadline) {
   const signal = AbortSignal.timeout(deadline);
   const options = { signal };
@@ -332,11 +331,12 @@ async function replaced(address, deadline) {
 }
 void browser.scripting.executeScript({ target, func: read }).catch(fail);
 void browser.scripting.executeScript({ target, func: replaced }).catch(fail);`,
-      },
-      [9, 10, 11, 12, 13, 19, 20, 23].map(
-        (line) =>
-          new RegExp(String.raw`pins\.ts:${String(line)}: this runs in a tab and starts`, "u"),
-      ),
+        },
+        [9, 10, 11, 12, 13, 19, 20, 23].map(
+          (line) =>
+            new RegExp(String.raw`pins\.ts:${String(line)}: this runs in a tab and starts`, "u"),
+        ),
+      ],
     ));
 
   it("stops when the pages or the content scripts it reads have moved", async () => {
@@ -357,9 +357,7 @@ void browser.scripting.executeScript({ target, func: replaced }).catch(fail);`,
   });
 
   it("finds copied product text, a permission without its reason and a Firefox that installs without consent", () =>
-    finds(
-      "check-extension.ts",
-      EXTENSION,
+    finds("check-extension.ts", EXTENSION, [
       {
         "extension/entrypoints/popup/index.html":
           '<meta name="description" content="Keeps pins" /><h1>Pins</h1><button aria-label="Pin it"></button>',
@@ -405,12 +403,10 @@ Finds the pins.
         /: gecko of the Firefox manifest accepts versions before 140/u,
         /heading #### `storage`[\s\S]* #### `alarms`[\s\S]* #### `tabs`[\s\S]*reason for Optional host permissions, which[\s\S]*reason for Required host permission `https:/u,
       ],
-    ));
+    ]));
 
   it("finds a download that lands, unpacks or runs before its check", () =>
-    finds(
-      "check-bot-shell.ts",
-      BOT,
+    finds("check-bot-shell.ts", BOT, [
       {
         [SYNC]: `${FETCHED}
 stage="$(mktemp -d)"
@@ -426,5 +422,5 @@ fetched "$tag/$(path_of "$name")" "$HERE/$name"`,
         /two\.sh:1: curl writes \$1/u,
         /skill\.md:1: curl writes ~\/threadsift\/skill\.md/u,
       ],
-    ));
+    ]));
 });
