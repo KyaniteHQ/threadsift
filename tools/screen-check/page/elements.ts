@@ -9,6 +9,8 @@ export const CONTROLS =
 export const FIELDS =
   "select, textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='submit'], [type='button'])";
 
+export const PSEUDO_BOXES = [undefined, "::before", "::after"] as const;
+
 const UNSEEN = ".vh, .skip, [inert]";
 const LABEL_LENGTH = 32;
 

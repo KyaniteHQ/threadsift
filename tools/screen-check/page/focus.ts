@@ -1,7 +1,6 @@
-import { CONTROLS, drawnControls, isOff, parentsOf, placeOf } from "./elements.ts";
+import { CONTROLS, drawnControls, isOff, parentsOf, placeOf, PSEUDO_BOXES } from "./elements.ts";
 import type { Fault } from "./elements.ts";
 
-const PSEUDO_BOXES = [undefined, "::before", "::after"];
 const RING = [
   "background-color",
   "border-bottom-color",
