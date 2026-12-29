@@ -4,6 +4,7 @@ import { setTimeout } from "node:timers/promises";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { z } from "zod";
 
+import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import { JobLoop } from "../src/targets/node/job-loop.ts";
 import { snapshotDatabase } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -12,7 +13,6 @@ import { silent } from "./loopback-server.ts";
 import { storedItem } from "./reading-fixtures.ts";
 import { claims, releaseClaim } from "./weekly-claim-fixtures.ts";
 
-const HOUR_MS = 3_600_000;
 const EARLY_WORK_MS = 200;
 
 const JobSchema = z.object({ state: z.string(), claim_expires: z.number().nullable() });

@@ -3,12 +3,10 @@ import assert from "node:assert/strict";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, it } from "vitest";
 
-import { HOUR_MS } from "../src/core/contract/time-units.ts";
+import { HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { agentTokens } from "../src/core/schema/schema.ts";
 import { Instance } from "./instance.ts";
 import { makeToken } from "./token-budget-fixtures.ts";
-
-const MINUTE_MS = 60_000;
 
 describe("the last use of an agent token", () => {
   let instance: Instance;

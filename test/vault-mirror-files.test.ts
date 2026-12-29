@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { z } from "zod";
 
 import { pause } from "../src/core/contract/pause.ts";
-import { DAY_MS } from "../src/core/contract/time-units.ts";
+import { DAY_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { VAULT_FILE_BYTES } from "../src/core/contract/vault-contract.ts";
 import { VAULT_KINDS } from "../src/core/schema/vault-subject.ts";
 import { accept } from "./accept-fixtures.ts";
@@ -33,8 +33,6 @@ import { nextSweep } from "./weekly-claim-fixtures.ts";
 const SETTINGS = "/api/settings/obsidian";
 
 const IMAGE_BYTES = 2 * 1024 * 1024;
-
-const MINUTE_MS = 60_000;
 
 const MONTH_MS = 31 * DAY_MS;
 
