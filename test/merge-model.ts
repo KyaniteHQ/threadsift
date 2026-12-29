@@ -1,9 +1,7 @@
 import { z } from "zod";
 
 import { chatModel } from "./chat-model.ts";
-import { preparedInstance } from "./instance.ts";
 import type { Instance } from "./instance.ts";
-import { SECRET_KEY } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
 import { moveClaimBack, nextSweep } from "./weekly-claim-fixtures.ts";
 
@@ -34,12 +32,6 @@ export async function mergeModel() {
 }
 
 export type MergeModel = Awaited<ReturnType<typeof mergeModel>>;
-
-export function libraryWithout(): Promise<Instance> {
-  return preparedInstance({ secretKey: SECRET_KEY }, async (instance) => {
-    await instance.setUp();
-  });
-}
 
 export const tagId = (instance: Instance, name: string): number =>
   instance.database.count("select id as n from tags where name = ?", name);
