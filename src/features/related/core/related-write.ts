@@ -1,6 +1,6 @@
 import { eq, not, sql } from "drizzle-orm";
 
-import { hasDigest } from "../../../core/digest-state/digest-stored.ts";
+import { hasCurrentDigest } from "../../../core/digest-state/digest-stored.ts";
 import type { JobWrites, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { loggedRelated } from "../../../core/log/log-writes.ts";
@@ -34,7 +34,7 @@ function replacedSet(db: Database, sourceId: number, picks: RelatedResult["picks
 }
 
 export function noDigestOutcome(db: Database, itemId: number): SettledOutcome {
-  return guardedOutcome(db, not(hasDigest(itemId)));
+  return guardedOutcome(db, not(hasCurrentDigest(itemId)));
 }
 
 export function closedOutcome(db: Database, source: Version): SettledOutcome {

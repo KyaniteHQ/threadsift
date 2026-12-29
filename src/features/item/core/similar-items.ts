@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
-import { hasDigest } from "../../../core/digest-state/digest-stored.ts";
+import { hasCurrentDigest } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { items, searchParts } from "../../../core/schema/schema.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
@@ -20,7 +20,7 @@ function scoredParts(sourceId: number, terms: ReadonlyArray<string>) {
     sql`, `,
   );
 
-  return sql`(with scored as materialized (select ${searchParts.itemId} as item_id, bm25(search_words) as score from search_words join ${searchParts} on ${searchParts.id} = search_words.rowid where search_words match ${query} and ${searchParts.kind} in (${kinds}) and ${searchParts.itemId} <> ${sourceId} and ${hasDigest(searchParts.itemId)}) select item_id, score from scored) as ranked`;
+  return sql`(with scored as materialized (select ${searchParts.itemId} as item_id, bm25(search_words) as score from search_words join ${searchParts} on ${searchParts.id} = search_words.rowid where search_words match ${query} and ${searchParts.kind} in (${kinds}) and ${searchParts.itemId} <> ${sourceId} and ${hasCurrentDigest(searchParts.itemId)}) select item_id, score from scored) as ranked`;
 }
 
 function matches({ itemId, terms, most }: Readonly<Similar>): SQL {
@@ -33,7 +33,7 @@ function neighbours(db: Database, { itemId, most }: Readonly<Similar>): SQL {
   const newest = db
     .select({ id: items.id, savedAt: items.savedAt })
     .from(items)
-    .where(and(eq(items.topicId, topic), ne(items.id, itemId), hasDigest(items.id)))
+    .where(and(eq(items.topicId, topic), ne(items.id, itemId), hasCurrentDigest(items.id)))
     .orderBy(desc(items.savedAt), desc(items.id))
     .limit(most);
 

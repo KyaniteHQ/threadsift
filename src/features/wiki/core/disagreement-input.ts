@@ -2,6 +2,7 @@ import { and, asc, desc, eq, isNotNull, lte, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { DigestId } from "../../../core/contract/digest-schema.ts";
+import { digestOn } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { digests, items, topicChecks, topics } from "../../../core/schema/schema.ts";
@@ -15,17 +16,17 @@ import {
 import type { DisagreementFill, ReadTopic } from "./disagreement-fill.ts";
 import { decidedPairs } from "./disagreement-pins.ts";
 import { DISAGREEMENT_ITEMS } from "./disagreement-task.ts";
-import { digestedCount } from "./topic-coverage.ts";
+import { CURRENT_MEMBER_DIGEST, digestedCount } from "./topic-coverage.ts";
 
 const FIRST_TOPICS = 20;
 const TOPICS_PAGE = 250;
 
 export function membersOf(topicId: Readonly<SQLWrapper>): SQL<string | null> {
-  return sql`(select group_concat(newest.id || ':' || newest.digest, ',' order by newest.id) from (select member.id as id, kept.id as digest from ${items} as member join ${digests} as kept on kept.item_id = member.id where member.topic_id = ${topicId} order by member.saved_at desc, member.id desc limit ${DISAGREEMENT_ITEMS}) as newest)`;
+  return sql`(select group_concat(newest.id || ':' || newest.digest, ',' order by newest.id) from (select member.id as id, kept.id as digest from ${items} as member ${CURRENT_MEMBER_DIGEST} where member.topic_id = ${topicId} order by member.saved_at desc, member.id desc limit ${DISAGREEMENT_ITEMS}) as newest)`;
 }
 
 function newestDigestAt(topicId: Readonly<SQLWrapper>): SQL<number> {
-  return sql`(select max(kept.created_at) from ${items} as member join ${digests} as kept on kept.item_id = member.id where member.topic_id = ${topicId})`;
+  return sql`(select max(kept.created_at) from ${items} as member ${CURRENT_MEMBER_DIGEST} where member.topic_id = ${topicId})`;
 }
 
 function touched(topicId: Readonly<SQLWrapper>): SQL {
@@ -54,7 +55,7 @@ function newestItemsOf(db: Database, topicIds: ReadonlyArray<number>) {
         ),
     })
     .from(items)
-    .innerJoin(digests, eq(digests.itemId, items.id))
+    .innerJoin(digests, digestOn("current"))
     .where(and(isNotNull(items.topicId), among(items.topicId, topicIds)))
     .as("compared");
 
