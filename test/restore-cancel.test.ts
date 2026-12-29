@@ -6,7 +6,7 @@ import { z } from "zod";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { exportedZip, firstLongText, savedLibrary } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { restoreStatus, settledRestore, uploadedRestore } from "./restore-fixtures.ts";
+import { archiveFill, restoreStatus, settledRestore, uploadedRestore } from "./restore-fixtures.ts";
 
 const LogSchema = z.object({ id: z.number(), action: z.string(), title: z.string().nullable() });
 
@@ -32,10 +32,7 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
     await source.setUp();
 
     firstLongText(await savedLibrary(source, { inlineText: 1, fileText: 1 }));
-    assert.equal(
-      (await source.send("PUT", "/api/settings/reddit", { archiveFill: true })).status,
-      200,
-    );
+    archiveFill(source, true);
     source.database.exec(
       "insert into log_entries (at, action, title, item_id) select 2, 'ingest', title, item_id from digests",
     );

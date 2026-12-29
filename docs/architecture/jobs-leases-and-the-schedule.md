@@ -6,6 +6,5 @@
 - Queues delays a message 24 hours at most. The sweep delivers a row that is due later.
 - Attempts start again when the content or a caller-sent Digest changes, but never for `x_verify`, because its file keys name the attempt and must not repeat.
 - After `MAX_STALE_REQUEUES` a Digest publishes even when the lists of Topics and Tags changed meanwhile. That can add a near-duplicate name, and without it a busy library could hold a Digest back forever.
-- Fills through the Reddit account run one at a time, so two jobs never double the request rate that Reddit sees for the owner.
 - A container stop waits for one fetch hop and a second more, inside the 10 seconds Podman gives.
 - Two containers on one volume are unsupported, and nothing prevents them.

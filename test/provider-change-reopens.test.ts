@@ -13,12 +13,14 @@ import { generationOf } from "./grok-bot-provider-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { saveProvider, until } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
-import { DIGEST, hopThreadOf, toolsOf } from "./one-hop-fixtures.ts";
-import { redditAddressOf } from "./reader-thread-fixtures.ts";
+import { pastedThread } from "./reader-thread-fixtures.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
+import { DIGEST } from "./x-thread-client.ts";
 import { fullXItem } from "./x-withdraw-item.ts";
 
 const ANSWER = { ...DIGEST, keptComments: [] };
+
+const POST = "1000000000000001000";
 
 let instance: Instance;
 
@@ -47,16 +49,6 @@ const workingModel = () =>
   served(
     chatModel(({ instructions }) => (instructions.startsWith(DIGEST_INSTRUCTIONS) ? ANSWER : null)),
   );
-
-async function pasted(id: string, selftext = "Text.", digest: typeof DIGEST | null = null) {
-  const { item } = await toolsOf(instance).paste(
-    redditAddressOf(id),
-    hopThreadOf(id, { selftext }),
-    digest,
-  );
-
-  return item.id;
-}
 
 const openDigests = (itemId: number) =>
   instance.database.rowCount("jobs", "kind = 'digest' and state <> 'done' and item_id = ?", itemId);
@@ -90,7 +82,7 @@ it("asks the new Provider when the refusal of the old key arrives after the save
     }),
   );
   await saveProvider(instance, `${old.url}/v1`);
-  const itemId = await pasted("latekey");
+  const itemId = await pastedThread(instance, POST);
 
   await digested(itemId);
 
@@ -103,7 +95,7 @@ it("does not wait out the pause of the old Provider after another is saved", asy
     listening(() => Response.json({}, { status: 429, headers: { "retry-after": "86400" } })),
   );
   await saveProvider(instance, `${old.url}/v1`);
-  const itemId = await pasted("pause");
+  const itemId = await pastedThread(instance, POST);
   await until(
     "the pause of the old Provider",
     () =>
@@ -121,9 +113,9 @@ it("does not wait out the pause of the old Provider after another is saved", asy
 });
 
 it("makes the Digest of a text that changed while no Provider was saved", async () => {
-  const itemId = await pasted("unset", "Text.", DIGEST);
+  const itemId = await pastedThread(instance, POST, { digest: DIGEST });
   await instance.settledItem(itemId);
-  await pasted("unset", "Another text altogether.");
+  await pastedThread(instance, POST, { text: "Another text altogether." });
   await instance.settledItem(itemId);
   expect(marker(itemId)).toBe("provider-unset");
 
@@ -135,7 +127,7 @@ it("makes the Digest of a text that changed while no Provider was saved", async 
 });
 
 it("opens the refused Digests again when a new Grok Bot key is saved", async () => {
-  const itemId = await pasted("botkey", "Text.", DIGEST);
+  const itemId = await pastedThread(instance, POST, { digest: DIGEST });
   await instance.settledItem(itemId);
   await saveBot(instance);
   await selectGrokBot(instance);

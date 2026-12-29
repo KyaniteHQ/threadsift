@@ -2,8 +2,7 @@ import { z } from "zod";
 
 import { CommentNodeSchema } from "./comment-node.ts";
 import type { CommentNode } from "./comment-node.ts";
-import type { DigestOutcome } from "./item-contract.ts";
-import type { COMMENT_KINDS } from "./reddit-contract.ts";
+import type { COMMENT_KINDS, DigestOutcome } from "./item-contract.ts";
 import { WholeCount } from "./whole-count.ts";
 
 const UnfilteredCauseSchema = z.enum(["pending", "failed", "no-provider", "not-run", "older"]);

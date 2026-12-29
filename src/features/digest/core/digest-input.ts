@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 
 import { AI_INPUT_BYTES } from "../../../core/contract/ai-contract.ts";
-import { candidateLink, hasDigestContent } from "../../../core/digest-state/digest-source.ts";
+import { hasDigestSource } from "../../../core/digest-state/digest-source.ts";
 import {
   suppliedIdOf,
   suppliedOf,
@@ -25,10 +25,9 @@ export function digestInput(db: Database, id: number) {
       source: items.source,
       generation: items.generation,
       supplied: suppliedIdOf(),
-      linkedUrl: candidateLink(),
       ...POST_TEXT_FILE,
       postText: sql<string | null>`substr(${items.postText}, 1, ${AI_INPUT_BYTES})`,
-      hasContent: sql<boolean>`${hasDigestContent()}`.mapWith(Boolean),
+      hasContent: sql<boolean>`${hasDigestSource()}`.mapWith(Boolean),
     })
     .from(items)
     .where(eq(items.id, id));

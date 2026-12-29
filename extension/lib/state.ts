@@ -1,8 +1,6 @@
 import { browser } from "wxt/browser";
 import { z } from "zod";
 
-import { REDDIT_CONNECT_STATES } from "../../src/core/contract/reddit-relay-contract.ts";
-
 const NAMED_FAILURES = [
   "name-not-found",
   "connection-refused",
@@ -16,9 +14,11 @@ export type CallFailure = NamedFailure | "unknown";
 
 export const ERROR_EVENT_WAIT_MS = 1000;
 
+export const CAPTURE_DEADLINE_MS = 60_000;
+
 export const SaveStateSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("saving") }),
-  z.object({ kind: z.enum(["saved", "saved-incomplete", "saved-page"]), itemUrl: z.string() }),
+  z.object({ kind: z.enum(["saved", "saved-link"]), itemUrl: z.string() }),
   z.object({
     kind: z.enum([
       "not-configured",
@@ -28,13 +28,11 @@ export const SaveStateSchema = z.discriminatedUnion("kind", [
       "unsupported-short",
       "unsupported-github",
       "unsupported-x",
-      "unsupported-reddit",
       "token-refused",
       "scope-refused",
       "delete-refused",
       "too-large",
       "private-link",
-      "thread-kept",
       "budget-spent",
       ...NAMED_FAILURES,
       "unreachable",
@@ -50,15 +48,14 @@ export const ANSWER_DEADLINE_MS = 10_000;
 export const ConfigViewSchema = z.object({
   origin: z.string().nullable(),
   hasToken: z.boolean(),
-  fill: z.boolean(),
 });
 
 export type ConfigView = z.infer<typeof ConfigViewSchema>;
 
-export const SettingsRequestSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("save"), origin: z.string(), token: z.string().nullable() }),
-  z.object({ kind: z.literal("fill"), on: z.boolean() }),
-]);
+export const SettingsRequestSchema = z.object({
+  origin: z.string(),
+  token: z.string().nullable(),
+});
 
 export type SettingsRequest = z.infer<typeof SettingsRequestSchema>;
 
@@ -81,7 +78,7 @@ export const ChangeAnswerSchema = z.discriminatedUnion("write", [
     write: z.literal("done"),
     stored: ConfigViewSchema,
     access: AccessResultSchema,
-    check: z.enum(ADDRESS_CHECKS).nullable(),
+    check: z.enum(ADDRESS_CHECKS),
   }),
   z.object({
     write: z.enum(["failed", "token-needed"]),
@@ -92,21 +89,9 @@ export const ChangeAnswerSchema = z.discriminatedUnion("write", [
 
 export type ChangeAnswer = z.infer<typeof ChangeAnswerSchema>;
 
-export const RedditRequestSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("read") }),
-  z.object({ kind: z.literal("connect") }),
-  z.object({ kind: z.literal("disconnect") }),
-]);
-
-export type RedditRequest = z.infer<typeof RedditRequestSchema>;
-
-export const RedditAnswerSchema = z.object({ state: z.enum(REDDIT_CONNECT_STATES) });
-
-export type RedditAnswer = z.infer<typeof RedditAnswerSchema>;
-
 interface AskOptions {
   readonly deadlineMs: number;
-  readonly request?: SettingsRequest | RedditRequest;
+  readonly request?: SettingsRequest;
 }
 
 export function ask<Schema extends z.ZodType>(

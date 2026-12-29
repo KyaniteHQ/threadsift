@@ -18,11 +18,9 @@ type RefusedSave = {
     | "unsupported-short"
     | "unsupported-github"
     | "unsupported-x"
-    | "unsupported-reddit"
     | "token-refused"
     | "delete-refused"
     | "scope-refused"
-    | "thread-kept"
     | "too-large"
     | "failed";
 };
@@ -36,13 +34,11 @@ function refusedState(code: Refusal["code"]): RefusedSave {
     case "unsupported-short":
     case "unsupported-github":
     case "unsupported-x":
-    case "unsupported-reddit":
       return { kind: code };
     case undefined:
     case "unknown-token":
     case "too-large":
-    case "not-waiting":
-    case "thread-kept":
+    case "unsupported-reddit":
       return { kind: "failed" };
     default:
       return code satisfies never;
@@ -57,8 +53,6 @@ export function saveStateOfRefusal(status: number, refusal: Readonly<Refusal> | 
       return { kind: "token-refused" };
     case 403:
       return { kind: refusal?.scope === "delete" ? "delete-refused" : "scope-refused" };
-    case 409:
-      return { kind: refusal?.code === "thread-kept" ? "thread-kept" : "failed" };
     case 413:
       return { kind: "too-large" };
     default:

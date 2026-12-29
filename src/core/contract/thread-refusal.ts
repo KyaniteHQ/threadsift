@@ -19,10 +19,10 @@ export function checkedText(text: string, what: string): void {
   }
 }
 
-export function checkedMetadata(fields: Readonly<Record<string, string>>, owner = ""): void {
+export function checkedMetadata(fields: Readonly<Record<string, string>>): void {
   for (const [what, text] of Object.entries(fields)) {
     if (isLongerThan(text, METADATA_BYTES)) {
-      refuse(`${what}${owner} is longer than ${String(METADATA_BYTES)} bytes`);
+      refuse(`${what} is longer than ${String(METADATA_BYTES)} bytes`);
     }
   }
 }

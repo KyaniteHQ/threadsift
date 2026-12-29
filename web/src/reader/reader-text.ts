@@ -41,9 +41,6 @@ export function digestFailureNote(failure: DigestFailure, hasDigest: boolean): s
 
 export const NO_POST_TEXT = "This item has no post text.";
 
-export const FILL_NOTE =
-  "The post and comments aren’t saved yet. Open the post on Reddit in a browser with the Threadsift extension and Fill saved Reddit items turned on.";
-
 const ARCHIVE_NOTE = "The post and comments were saved from the Arctic Shift archive on {date}.";
 
 const ARCHIVE_COMMENTS_NOTE =

@@ -97,7 +97,7 @@ async function finish(
     return precondition;
   }
 
-  await afterClose(ports, job, opened, files, closing);
+  await afterClose(ports, job, opened, files);
 
   return opened === null ? "lost" : "done";
 }
@@ -107,13 +107,10 @@ async function afterClose(
   job: Readonly<ClaimedRow>,
   opened: OpenedJobs | null,
   files: JobFiles,
-  closing: JobClosing,
 ): Promise<void> {
   const wrote = opened !== null;
 
   await (wrote ? enqueueRows(ports, opened) : enqueueSubjectJobs(ports, job));
-
-  await closing.afterClosed?.(ports, job, wrote);
 
   await deleteQuietly(ports, wrote ? files.superseded : files.written);
 
@@ -123,7 +120,7 @@ async function afterClose(
 export async function exhaust(
   ports: JobPorts,
   job: Readonly<ClaimedRow>,
-  spec: Readonly<Pick<JobSpec, "exhausted" | "inputCurrent" | "closing" | "afterClosed">>,
+  spec: Readonly<Pick<JobSpec, "exhausted" | "inputCurrent" | "closing">>,
   attempts: number,
 ): Promise<void> {
   const { db } = ports;
@@ -145,7 +142,7 @@ export async function exhaust(
     return;
   }
 
-  await afterClose(ports, job, opened, NO_FILES, spec);
+  await afterClose(ports, job, opened, NO_FILES);
 }
 
 export async function queueLater(
@@ -190,7 +187,6 @@ export async function queueLater(
 
   if (results === null) {
     logClaimLost(job);
-    await closing.afterClosed?.(ports, job, false);
 
     return;
   }

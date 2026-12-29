@@ -8,7 +8,6 @@ import type { ThreadNode } from "./thread-rows.ts";
 export interface ParsedThread {
   readonly title: string | null;
   readonly author: string | null;
-  readonly community: string | null;
   readonly postText: string | null;
   readonly postedAt: number | null;
   readonly reported: number | null;
@@ -16,7 +15,7 @@ export interface ParsedThread {
 }
 
 interface Writer {
-  readonly author: string | null;
+  readonly author: string;
   readonly authorId?: string | undefined;
 }
 
@@ -25,32 +24,21 @@ export function isByAuthor(post: Readonly<Writer>, comment: Readonly<Writer>): b
     return post.authorId === comment.authorId;
   }
 
-  return (
-    post.author !== null &&
-    comment.author !== null &&
-    post.author.toLowerCase() === comment.author.toLowerCase()
-  );
+  return post.author.toLowerCase() === comment.author.toLowerCase();
 }
 
 export type ThreadParse<Thread extends ParsedThread = ParsedThread> =
   | { readonly kind: "thread"; readonly thread: Thread }
   | ThreadRefusal;
 
-interface CommentEntry extends Pick<
+export interface ReplyEntry extends Pick<
   ThreadNode,
   "id" | "parentId" | "depth" | "score" | "postedAt"
 > {
-  readonly kind: "comment";
   readonly author: string;
   readonly authorId?: string | undefined;
   readonly body: string;
 }
-
-interface MoreEntry extends Pick<ThreadNode, "parentId" | "depth"> {
-  readonly kind: "more";
-}
-
-export type NodeEntry = CommentEntry | MoreEntry;
 
 export function parsing<Thread extends ParsedThread>(read: () => Thread): ThreadParse<Thread> {
   const parsed = refusing(read);
@@ -58,15 +46,8 @@ export function parsing<Thread extends ParsedThread>(read: () => Thread): Thread
   return parsed.kind === "read" ? { kind: "thread", thread: parsed.value } : parsed;
 }
 
-function nodeOf(
-  entry: Readonly<NodeEntry>,
-  position: number,
-  post: Readonly<Writer>,
-  named: (id: string) => string,
-): ThreadNode {
-  if (entry.kind === "more") return moreNode(position, entry.parentId, entry.depth);
-
-  const eligible = !isPlainCodeDrop(entry.author, entry.body);
+function nodeOf(entry: Readonly<ReplyEntry>, position: number, post: Readonly<Writer>): ThreadNode {
+  const eligible = !isPlainCodeDrop(entry.body);
 
   const node: ThreadNode = {
     id: entry.id,
@@ -84,7 +65,7 @@ function nodeOf(
 
   if (!rowFits(node)) {
     refuse(
-      `the stored row of ${named(entry.id)} is longer than ${String(MAX_ROW_BYTES)} bytes once escaped`,
+      `the stored row of reply ${entry.id} is longer than ${String(MAX_ROW_BYTES)} bytes once escaped`,
     );
   }
 
@@ -92,9 +73,11 @@ function nodeOf(
 }
 
 export function threadNodesOf(
-  entries: ReadonlyArray<NodeEntry>,
+  entries: ReadonlyArray<ReplyEntry>,
   post: Readonly<Writer>,
-  named: (id: string) => string,
+  missing: boolean,
 ): ReadonlyArray<ThreadNode> {
-  return entries.map((entry, position) => nodeOf(entry, position, post, named));
+  const nodes = entries.map((entry, position) => nodeOf(entry, position, post));
+
+  return missing ? [...nodes, moreNode(nodes.length)] : nodes;
 }

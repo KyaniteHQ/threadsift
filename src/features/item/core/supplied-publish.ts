@@ -94,10 +94,7 @@ export async function threadSupplied(
   ports: Readonly<Pick<Ports, "db" | "files">>,
   place: Readonly<SuppliedPlace>,
   thread: Readonly<StoredThread>,
-  {
-    supplied,
-    requires,
-  }: Readonly<{ supplied: SuppliedChange; requires: Readonly<SQLWrapper> | undefined }>,
+  { supplied, requires }: Readonly<{ supplied: SuppliedChange; requires: Readonly<SQLWrapper> }>,
 ): Promise<SuppliedThread> {
   const { db } = ports;
   const insert = itemInsert(db, {
@@ -111,17 +108,15 @@ export async function threadSupplied(
     writes,
     precondition,
   }: Readonly<AnchoredOutcome>): Promise<SuppliedThread> => {
-    const holds =
-      requires === undefined ? precondition.holds : onlyWhen(precondition.holds, requires);
     const saved = await commit(
       db,
       { thread: sequence({ created: insert, published: written(writes) }) },
-      holds,
+      onlyWhen(precondition.holds, requires),
     );
 
     if (saved !== null) return { kind: "published", created: saved.thread.created };
 
-    if (requires !== undefined && !(await guardHolds(db, requires))) return { kind: "refused" };
+    if (!(await guardHolds(db, requires))) return { kind: "refused" };
 
     return published(await precondition.rebuild());
   };

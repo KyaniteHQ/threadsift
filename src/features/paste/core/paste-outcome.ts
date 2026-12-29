@@ -15,11 +15,3 @@ export interface TooLarge<Field extends string> {
   readonly kind: "too-large";
   readonly field: Field;
 }
-
-export interface ThreadKept {
-  readonly kind: "thread-kept";
-}
-
-export interface NotWaiting {
-  readonly kind: "not-waiting";
-}

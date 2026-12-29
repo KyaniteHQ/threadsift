@@ -9,11 +9,13 @@ import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider } from "./library-fixtures.ts";
 import { missingTextRestored } from "./missing-text-fixtures.ts";
-import { readerOf, threadOf } from "./reader-thread-fixtures.ts";
-import { archiveOff, restoredDone, startedRestore } from "./restore-fixtures.ts";
+import { readerOf, replyOf, threadOf } from "./reader-thread-fixtures.ts";
+import { archiveFill, restoredDone, startedRestore } from "./restore-fixtures.ts";
 import { DIGEST } from "./x-thread-client.ts";
 import { entriesOf, manifestOf, withRecordLines, zipOf } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
+
+const THREAD = "1000000000000001000";
 
 describe("a Restore counts the rows and the files it leaves out, and anchors Highlights again in the restored text", () => {
   let source: Instance;
@@ -27,13 +29,13 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     source = await Instance.start();
     await source.setUp();
     library = await savedLibrary(source, { inlineText: 3, fileText: 1 });
-    threadId = await readerOf(() => source).paste("kept", {
-      content: threadOf("kept"),
-      digest: { ...DIGEST, keptComments: ["c6"] },
+    threadId = await readerOf(() => source).paste(THREAD, {
+      content: threadOf(THREAD),
+      digest: { ...DIGEST, keptComments: [replyOf(THREAD, 6)] },
     });
     await source.settledItem(threadId);
     waitingId = await paste(source, "waiting", { title: "unused", noDigest: true });
-    await archiveOff(source);
+    archiveFill(source, false);
     source.database.script(`
       insert into log_entries (at, action, topic, topic_id) select 1, 'topic', name, id from topics;
       insert into log_entries (at, action, title, item_id) select 2, 'ingest', title, item_id from digests;

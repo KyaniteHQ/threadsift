@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 
 import { it, vi } from "vitest";
 
-import { spacingWaitMs } from "../src/core/contract/reddit-http.ts";
 import { DAY_MS, HOUR_MS } from "../src/core/contract/time-units.ts";
 import { xChecks } from "../src/core/schema/schema.ts";
 import { cleanExports } from "../src/features/backup/core/export-cleanup.ts";
@@ -156,8 +155,4 @@ it.for([
   };
 
   assert.equal(due(row, noon), isDue);
-});
-
-it("never waits longer than one gap between two Reddit requests", () => {
-  assert.equal(spacingWaitMs(-HOUR_MS), spacingWaitMs(0));
 });

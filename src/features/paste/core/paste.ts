@@ -1,6 +1,5 @@
 import type { SaveItemInput } from "../../../core/contract/save-wire.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
-import type { ThreadAnswers } from "../../../core/contract/thread-answers.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
@@ -11,13 +10,12 @@ import { pageLinkRefusal, savePage } from "./page-save.ts";
 import type { PageSaveResult } from "./page-save.ts";
 import { saveItem } from "./save-link.ts";
 import type { SaveResult } from "./save-link.ts";
-import { FILL_NEEDS_CONTENT, saveThread } from "./thread-paste.ts";
+import { saveThread } from "./thread-paste.ts";
 import type { ThreadPasteResult } from "./thread-paste.ts";
 import type { ContentPolicy } from "./thread-requirements.ts";
 
-interface Supplied extends Readonly<Pick<SaveItemInput, "digest" | "fill">> {
+interface Supplied extends Readonly<Pick<SaveItemInput, "content" | "digest">> {
   readonly policy: ContentPolicy;
-  readonly content?: ThreadAnswers | undefined;
   readonly page?: SuppliedPage | undefined;
 }
 
@@ -29,12 +27,8 @@ function savedBy(
   ports: Ports,
   absoluteUrl: string,
   caller: Caller,
-  { digest, content, page, fill, policy }: Readonly<Supplied>,
+  { digest, content, page, policy }: Readonly<Supplied>,
 ): Promise<Pasted> {
-  if (fill === true && content === undefined) {
-    return Promise.resolve(FILL_NEEDS_CONTENT);
-  }
-
   if (page !== undefined) {
     return content === undefined
       ? savePage(ports, absoluteUrl, digest, page, caller, policy)
@@ -43,12 +37,7 @@ function savedBy(
 
   if (content === undefined) return saveItem(ports, absoluteUrl, digest, "refresh", caller);
 
-  return saveThread(ports, absoluteUrl, {
-    digest,
-    answers: content,
-    policy: fill === true ? "fill" : policy,
-    caller,
-  });
+  return saveThread(ports, absoluteUrl, { digest, content, policy, caller });
 }
 
 export function pasteLink(ports: Ports, absoluteUrl: string): Promise<SaveResult | Closed> {

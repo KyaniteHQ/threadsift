@@ -15,16 +15,9 @@ export function element<Tag extends keyof HTMLElementTagNameMap>(
   return created;
 }
 
-export function button(label: string, onClick: () => void): HTMLButtonElement {
-  const created = element("button", { type: "button", class: "btn" }, label);
-  created.addEventListener("click", onClick);
-
-  return created;
-}
-
 export function mainButton(label: string, onClick: () => void): HTMLButtonElement {
-  const created = button(label, onClick);
-  created.classList.add("btn-acc");
+  const created = element("button", { type: "button", class: "btn btn-acc" }, label);
+  created.addEventListener("click", onClick);
 
   return created;
 }

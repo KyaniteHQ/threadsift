@@ -18,14 +18,6 @@ function fetchClosing(db: Database, job: Readonly<ClaimedIntakeJob>, how: Closin
   return readerOf(job.address).closing?.(db, job, how) ?? [];
 }
 
-async function fetchClosed(
-  ports: JobPorts,
-  job: Readonly<ClaimedIntakeJob>,
-  closed: boolean,
-): Promise<void> {
-  await readerOf(job.address).closed?.(ports, job, closed);
-}
-
 function exhaustedFetch(db: Database, job: Readonly<ClaimedIntakeJob>): JobWrites {
   return gaveUpFetch(db, job.itemId, readerOf(job.address).gaveUpNote?.(job) ?? null);
 }
@@ -45,5 +37,4 @@ export const fetchHandler = defineItemJob("fetch", {
   attempt: attemptFetch,
   exhausted: exhaustedFetch,
   closing: fetchClosing,
-  afterClosed: fetchClosed,
 });

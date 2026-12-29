@@ -10,11 +10,13 @@ import { bytesOfKey, itemTextAt, postTextKey } from "./file-store-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
-import { REDDIT_THREAD, until } from "./library-fixtures.ts";
+import { until } from "./library-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
 import { textHolding } from "./passage-fixtures.ts";
 import { refreshed } from "./refresh-fixtures.ts";
 import { seedPair } from "./related-fixtures.ts";
+import { xAddressOf } from "./x-intake-fixtures.ts";
+import { reply, thread } from "./x-thread-fixtures.ts";
 
 const RowSchema = z.record(z.string(), z.unknown());
 
@@ -36,9 +38,6 @@ const RECORDS_OF_A_FETCH = new Set([
   "media.id",
   "search_parts.id",
 ]);
-
-const OF_THE_ITEM =
-  /^(?:items\.(?:id|normalized_url|original_url|saved_at)|\w+\.(?:item_id|generation)) /u;
 
 const NUMBER_OF_A_PICTURE = /\bimg\W\d+/gu;
 
@@ -74,12 +73,19 @@ const digest = {
   keptComments: [],
 };
 
-const threadUrl = (id: string) => `https://www.reddit.com/r/science/comments/${id}/a/`;
-
-const threadOf = (id: string, selftext: string): string =>
-  JSON.stringify(REDDIT_THREAD)
-    .replaceAll("q1", id)
-    .replaceAll(JSON.stringify("Nothing to see."), JSON.stringify(selftext));
+const sentThread = (id: string, word = "lattice") => ({
+  url: xAddressOf(id),
+  content: JSON.stringify(
+    thread(
+      [
+        reply(BigInt(id) + 1n, id, {
+          text: `A quasar decoder remark that explains the ${word} trick.`,
+        }),
+      ],
+      { id, text: TWICE },
+    ),
+  ),
+});
 
 const answered = (url: string): Response => {
   if (url.endsWith(".png")) {
@@ -106,28 +112,20 @@ const SAVES: Readonly<Record<string, Save>> = {
     again: { url: "https://example.com/sent", page: { title: "Sent", markdown: TWICE }, digest },
   },
   "a thread": {
-    first: [{ url: threadUrl("q1"), content: threadOf("q1", TWICE), digest }],
-    again: {
-      url: threadUrl("q1"),
-      content: threadOf("q1", TWICE),
-      digest: { ...digest, tags: ["ai", "papers"] },
-    },
+    first: [{ ...sentThread("1000000000000001000"), digest }],
+    again: { ...sentThread("1000000000000001000"), digest: { ...digest, tags: ["ai", "papers"] } },
   },
   "a thread whose text is in a file": {
-    first: [{ url: threadUrl("q2"), content: threadOf("q2", TWICE), digest }],
-    again: { url: threadUrl("q2"), content: threadOf("q2", TWICE), digest },
+    first: [{ ...sentThread("1000000000000001100"), digest }],
+    again: { ...sentThread("1000000000000001100"), digest },
     inFile: true,
   },
   "a thread that is newer than its Digest": {
     first: [
-      {
-        url: threadUrl("q3"),
-        content: threadOf("q3", TWICE).replace("lattice trick", "older trick"),
-        digest,
-      },
-      { url: threadUrl("q3"), content: threadOf("q3", TWICE) },
+      { ...sentThread("1000000000000001200", "older"), digest },
+      sentThread("1000000000000001200"),
     ],
-    again: { url: threadUrl("q3"), content: threadOf("q3", TWICE) },
+    again: sentThread("1000000000000001200"),
   },
   "a short link that died": {
     first: [{ url: SHORT_LINK, digest }],
@@ -197,7 +195,10 @@ describe("a save of what an Item already holds", () => {
     site = await outsideServer((url) => {
       if (url.startsWith("https://example.com/")) return (answer ?? answered)(url);
       if (url === SHORT_LINK && shortLinkLives) {
-        return new Response(null, { status: 301, headers: { location: threadUrl("q4") } });
+        return new Response(null, {
+          status: 301,
+          headers: { location: "https://www.reddit.com/r/science/comments/q4/a/" },
+        });
       }
 
       return new Response("gone", { status: 404 });
@@ -364,29 +365,5 @@ describe("a save of what an Item already holds", () => {
     answer = null;
     assert.ok(site.asked.length > asked, "the site is asked again");
     assert.deepEqual(changesOf(before, await heldOf(id)), []);
-  });
-
-  it("leaves nothing of the page that a thread replaced", async () => {
-    const replaced = await saved({
-      url: threadUrl("q5"),
-      page: {
-        title: "A page",
-        markdown: `${"What the page says about it. ".repeat(60)}\n\n![A plan](https://example.com/p.png)`,
-      },
-    });
-
-    assert.ok(instance.database.rowCount("media", "item_id = ?", replaced) > 0);
-    assert.equal(
-      await saved({ url: threadUrl("q5"), content: threadOf("q5", TWICE), digest }),
-      replaced,
-    );
-
-    const first = await saved({ url: threadUrl("q6"), content: threadOf("q6", TWICE), digest });
-    const changes = changesOf(await heldOf(first), await heldOf(replaced));
-
-    assert.deepEqual(
-      changes.filter((change) => !OF_THE_ITEM.test(change)),
-      [],
-    );
   });
 });

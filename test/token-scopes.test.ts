@@ -64,7 +64,6 @@ const TOKENS: ReadonlyArray<{
     allowed: CALLS.filter((call) => call !== "delete" && call !== "replacePage"),
   },
   { scopes: ALL, allowed: CALLS },
-  { scopes: ["read", "reddit"], allowed: READ },
 ];
 
 const link = (tag: string): string => `https://x.com/someone/status/${tag}`;
@@ -189,20 +188,19 @@ describe("an agent token calls only what its scopes allow", () => {
     await createAgentToken(instance, "listed default");
     await createAgentToken(instance, "listed two", { scopes: ["read", "delete"] });
     await createAgentToken(instance, "listed digest", { scopes: ["digest"] });
-    await createAgentToken(instance, "listed reddit", { scopes: ["read", "reddit"] });
 
     const { tokens } = await instance.read("GET", "/api/tokens", TokenListResponseSchema);
 
     assert.deepEqual(
-      ["listed default", "listed two", "listed digest", "listed reddit"].map(
+      ["listed default", "listed two", "listed digest"].map(
         (name) => tokens.find((each) => each.name === name)?.scopes,
       ),
-      [["read", "add"], ["read", "delete"], ["digest"], ["read", "reddit"]],
+      [["read", "add"], ["read", "delete"], ["digest"]],
     );
   });
 });
 
-describe("a token whose stored scopes are unreadable", () => {
+describe("a token with stored scopes that the instance does not know", () => {
   let instance: Instance;
 
   const store = (id: number, scopes: string): void => {

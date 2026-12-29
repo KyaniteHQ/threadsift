@@ -13,12 +13,12 @@ export interface ThreadNode extends Pick<
   readonly score: number | null;
 }
 
-export function moreNode(position: number, parentId: string | null, depth: number): ThreadNode {
+export function moreNode(position: number): ThreadNode {
   return {
     id: `more_${String(position)}`,
-    parentId,
+    parentId: null,
     position,
-    depth,
+    depth: 0,
     kind: "more",
     author: null,
     body: null,

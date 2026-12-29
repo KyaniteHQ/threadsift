@@ -137,7 +137,7 @@ describe("a claim takes the next job that may run, and gives it to one runner", 
 
   it.each([
     { kind: "fetch", work: "2 minutes of reading", minutes: 4 },
-    { kind: "digest", work: "a linked page and a model call", minutes: 14 },
+    { kind: "digest", work: "a model call", minutes: 12 },
     { kind: "related_pick", work: "a model call", minutes: 12 },
   ] as const)("holds a $kind job for $work and 2 minutes more", async ({ kind, minutes }) => {
     job(1, { kind });

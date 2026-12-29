@@ -1,17 +1,13 @@
 import assert from "node:assert/strict";
-import { setImmediate } from "node:timers/promises";
 
-import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { MAX_STALE_REQUEUES } from "../src/core/jobs/job-retry.ts";
-import { networkResponseOf, wireResponseOf } from "../src/core/kernel/network.ts";
-import { hoppedPage } from "../src/features/digest/core/digest-hop.ts";
-import { digestInput } from "../src/features/digest/core/digest-input.ts";
 import { DIGEST_INSTRUCTIONS } from "../src/features/digest/core/digest-prompt.ts";
-import { claimedNew, openJobOfKind } from "./bot-task-fixtures.ts";
+import { openJobOfKind } from "./bot-task-fixtures.ts";
 import { chatModel } from "./chat-model.ts";
 import { generationOf } from "./grok-bot-provider-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -19,14 +15,9 @@ import { jobRow, untilRetried } from "./job-fixtures.ts";
 import { jobLoopIdle, saveProvider, until } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
 import type { Listening } from "./loopback-server.ts";
-import { hopThreadOf, toolsOf, withoutComments } from "./one-hop-fixtures.ts";
-import { outsideServer } from "./outside-server.ts";
-import { redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
-import { withSteppedClock } from "./stepped-clock.ts";
+import { pastedThread, readerOf, replyOf, threadOf } from "./reader-thread-fixtures.ts";
 
-const LINKED = "https://example.com/linked";
-
-const LINKED_PAGE = `<!doctype html><title>The linked page</title><article>${"<p>What the page behind the link says about backups.</p>".repeat(20)}</article>`;
+const POST = "1000000000000001000";
 
 const DIGEST = {
   title: "A Digest of the model",
@@ -34,7 +25,7 @@ const DIGEST = {
   tags: ["links"],
   summary: "What the page says.",
   keyPoints: ["One point"],
-  keptComments: ["c1", "c1"],
+  keptComments: [replyOf(POST, 1), replyOf(POST, 1)],
 };
 
 const TaskSchema = z.object({ result: z.string() });
@@ -45,7 +36,6 @@ describe("a Digest that the model writes", () => {
   let whileWriting: () => Promise<void> | void;
   let asked: number;
   let busy: boolean;
-  let outside: Awaited<ReturnType<typeof outsideServer>>;
 
   beforeEach(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
@@ -59,18 +49,12 @@ describe("a Digest that the model writes", () => {
 
       return busy ? null : DIGEST;
     });
-    outside = await outsideServer(
-      () => new Response(LINKED_PAGE, { headers: { "content-type": "text/html" } }),
-    );
-    vi.spyOn(instance.core.network, "get").mockImplementation(outside.network.get);
     await saveProvider(instance, `${model.url}/v1`);
   });
 
   afterEach(async () => {
-    vi.restoreAllMocks();
     await instance.close();
     await model.stop();
-    await outside.stop();
   });
 
   const digestOf = (id: number) =>
@@ -86,14 +70,10 @@ describe("a Digest that the model writes", () => {
       .map(({ title }) => title);
 
   it("asks a busy Provider three times, and only then says that it is down", async () => {
-    const { item } = await toolsOf(instance).paste(
-      redditAddressOf("model7"),
-      hopThreadOf("model7", { selftext: "Text." }),
-      DIGEST,
-    );
+    const itemId = await pastedThread(instance, POST, { digest: DIGEST });
 
     await jobLoopIdle(instance);
-    instance.database.exec("delete from digests where item_id = ?", item.id);
+    instance.database.exec("delete from digests where item_id = ?", itemId);
     busy = true;
 
     const states = [];
@@ -101,9 +81,9 @@ describe("a Digest that the model writes", () => {
     for (const attempts of [0, 1, 2]) {
       const job = await openJobOfKind(instance, {
         kind: "digest",
-        itemId: item.id,
+        itemId,
         attempts,
-        attemptGeneration: generationOf(instance, item.id),
+        attemptGeneration: generationOf(instance, itemId),
       });
 
       await executeClaimed(instance.core, job);
@@ -115,7 +95,7 @@ describe("a Digest that the model writes", () => {
         made,
         instance.database.rowCount(
           "items",
-          `id = ${String(item.id)} and digest_marker = 'provider-down'`,
+          `id = ${String(itemId)} and digest_marker = 'provider-down'`,
         ),
       ]);
     }
@@ -136,17 +116,14 @@ describe("a Digest that the model writes", () => {
       await saveProvider(instance, `${provider.url}/v1`);
 
       const started = Date.now();
-      const { item } = await toolsOf(instance).paste(
-        redditAddressOf("model8"),
-        hopThreadOf("model8", { selftext: "Text." }),
-      );
+      const itemId = await pastedThread(instance, POST);
       const [job] = await until(
         "the Digest job waits",
         () =>
           instance.database.rows(
             z.object({ due: z.number(), attempts: z.number() }),
             "select next_attempt_at as due, attempts from jobs where kind = 'digest' and state = 'queued' and item_id = ? and next_attempt_at > ?",
-            item.id,
+            itemId,
             Date.now() + MINUTE_MS,
           ),
         (jobs) => jobs.length > 0,
@@ -160,33 +137,24 @@ describe("a Digest that the model writes", () => {
     }
   });
 
-  it("covers the linked page of a post that has no text and no comments of its own", async () => {
-    const { item } = await toolsOf(instance).paste(
-      redditAddressOf("model1"),
-      withoutComments("model1", { url: LINKED }),
-    );
+  it("is not asked for when the caller sent one with the post", async () => {
+    const itemId = await pastedThread(instance, POST, { digest: DIGEST });
 
-    assert.equal((await digestOf(item.id))?.summary, DIGEST.summary);
-    assert.deepEqual(
-      outside.asked.map(({ url }) => url),
-      [LINKED],
-    );
+    await jobLoopIdle(instance);
+    assert.deepEqual([titlesOf(itemId), asked], [[DIGEST.title], 0]);
   });
 
   it("clears what was said about a refused key when the next key works", async () => {
-    const { item } = await toolsOf(instance).paste(
-      redditAddressOf("model3"),
-      hopThreadOf("model3", { selftext: "Text." }),
-    );
+    const itemId = await pastedThread(instance, POST);
 
-    await digestOf(item.id);
+    await digestOf(itemId);
     instance.database.exec(
       "update items set generation = generation + 1, digest_marker = 'key-refused' where id = ?",
-      item.id,
+      itemId,
     );
     instance.database.exec(
       "update threads set generation = generation + 1 where item_id = ?",
-      item.id,
+      itemId,
     );
     await saveProvider(instance, `${model.url}/v1`);
     await until(
@@ -195,37 +163,35 @@ describe("a Digest that the model writes", () => {
         instance.database.rowCount(
           "digests",
           "item_id = ? and generation = (select generation from items where id = item_id)",
-          item.id,
+          itemId,
         ),
       (current) => current === 1,
     );
     assert.equal(
-      instance.database.rowCount("items", "id = ? and digest_marker is null", item.id),
+      instance.database.rowCount("items", "id = ? and digest_marker is null", itemId),
       1,
     );
   });
 
   it("says how many comments it was sent, not how many it kept", async () => {
-    const { item } = await toolsOf(instance).paste(redditAddressOf("model4"), threadOf("model4"));
-    const digest = await digestOf(item.id);
+    const id = await readerOf(() => instance).paste(POST, { content: threadOf(POST) });
+    const digest = await digestOf(id);
 
     assert.equal(digest?.commentsRead, 3);
   });
 
   it("gives way to a Digest that a caller sends meanwhile", async () => {
-    const content = hopThreadOf("model5", { selftext: "Text." });
-    const url = redditAddressOf("model5");
     const sent = { ...DIGEST, title: "A Digest of the caller", keptComments: [] };
 
     whileWriting = async () => {
       whileWriting = () => {};
-      await toolsOf(instance).paste(url, content, sent);
+      await pastedThread(instance, POST, { digest: sent });
     };
 
-    const { item } = await toolsOf(instance).paste(url, content);
+    const itemId = await pastedThread(instance, POST);
 
     await jobLoopIdle(instance);
-    assert.deepEqual(titlesOf(item.id), [sent.title]);
+    assert.deepEqual(titlesOf(itemId), [sent.title]);
   });
 
   it("is saved in the end although the Topics change each time while it is written", async () => {
@@ -233,88 +199,32 @@ describe("a Digest that the model writes", () => {
       instance.database.exec("update catalog_version set version = version + 1");
     };
 
-    const { item } = await toolsOf(instance).paste(
-      redditAddressOf("model6"),
-      hopThreadOf("model6", { selftext: "Text." }),
-    );
+    const itemId = await pastedThread(instance, POST);
 
     await untilRetried(
       instance,
       "digest",
       "the Item has a Digest",
-      () => Promise.resolve(titlesOf(item.id)),
+      () => Promise.resolve(titlesOf(itemId)),
       ({ length }) => length === 1,
     );
     assert.equal(asked, MAX_STALE_REQUEUES + 1);
   });
 
-  it("waits for a linked page that answers slowly over several redirects", async () => {
-    const answers = [
-      () => Response.redirect("https://example.com/second", 302),
-      () => Response.redirect(LINKED, 302),
-      () => new Response(LINKED_PAGE, { headers: { "content-type": "text/html" } }),
-    ];
-    const { item } = await toolsOf(instance).paste(
-      redditAddressOf("model7"),
-      hopThreadOf("model7", { selftext: "Text.", url: "https://example.com/first" }),
-      DIGEST,
-    );
-
-    await jobLoopIdle(instance);
-
-    const [input] = await digestInput(instance.core.db, item.id);
-
-    assert.ok(input !== undefined);
-
-    const network = vi.spyOn(instance.core.network, "get");
-
-    network.mockImplementation(async (_url, signal) => {
-      await new Promise((resolve, reject) => {
-        setTimeout(resolve, 6000);
-        signal.addEventListener("abort", () => {
-          reject(new Error("aborted"));
-        });
-      });
-
-      return networkResponseOf(wireResponseOf(answers.shift()?.() ?? new Response(null)));
-    });
-
-    const job = await claimedNew(instance, { kind: "digest", itemId: item.id });
-    const reading: Array<ReturnType<typeof hoppedPage>> = [];
-
-    await withSteppedClock(async (step) => {
-      reading.push(hoppedPage(instance.core, job, input));
-
-      for (let requests = 1; requests <= 3; requests += 1) {
-        while (network.mock.calls.length < requests) await setImmediate();
-
-        await step(6000);
-      }
-    });
-
-    const [hopped] = await Promise.all(reading);
-
-    assert.ok(hopped !== undefined && "page" in hopped);
-    assert.equal(hopped.page?.title, "The linked page");
-  });
-
   it("keeps a comment once that the model names twice", async () => {
-    const { item } = await toolsOf(instance).paste(
-      redditAddressOf("model2"),
-      hopThreadOf("model2", { selftext: "Text." }),
-    );
+    const itemId = await pastedThread(instance, POST);
 
-    await digestOf(item.id);
+    await digestOf(itemId);
 
     const [task] = instance.database.rows(
       TaskSchema,
       "select result from ai_tasks where kind = 'digest' and item_id = ?",
-      item.id,
+      itemId,
     );
 
     assert.deepEqual(
       z.object({ keptComments: z.array(z.string()) }).parse(JSON.parse(task?.result ?? "")),
-      { keptComments: ["c1"] },
+      { keptComments: [replyOf(POST, 1)] },
     );
   });
 });

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 import { ImportStateSchema } from "../src/core/contract/import-contract.ts";
 import { createAgentToken } from "./agent-token.ts";
 import { Instance } from "./instance.ts";
-import { redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
+import { threadOf } from "./reader-thread-fixtures.ts";
 import { holdLibrary } from "./restore-fixtures.ts";
 import { PASTE_HELD, refusal, xLink } from "./restoring-fixtures.ts";
 
@@ -76,15 +76,11 @@ describe("an Item is refused through every door while a Restore holds the librar
         send: () => instance.send("POST", "/api/items", { url: "https://held.test/page", page }),
       },
       {
-        door: "Paste with a Reddit page",
-        send: () => instance.send("POST", "/api/items", { url: redditAddressOf("held2"), page }),
-      },
-      {
         door: "Paste with content",
         send: () =>
           instance.send("POST", "/api/items", {
-            url: redditAddressOf("held3"),
-            content: threadOf("held3"),
+            url: xLink(3_600_000_099),
+            content: threadOf("3600000099"),
           }),
       },
       {

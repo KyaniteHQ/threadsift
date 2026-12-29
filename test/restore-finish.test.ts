@@ -3,13 +3,12 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
-import { RedditSettingsSchema } from "../src/core/contract/reddit-contract.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
 import { movedToFile } from "./file-store-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./passage-fixtures.ts";
-import { archiveOff } from "./restore-fixtures.ts";
+import { archiveFill } from "./restore-fixtures.ts";
 import { restoredVersion } from "./restore-generation-fixtures.ts";
 import { databaseNameOf } from "./session-fixtures.ts";
 
@@ -62,13 +61,14 @@ describe("a finished Restore leaves a library that carries on where the Export s
     );
     openJob("digest", digesting);
 
-    await archiveOff(source);
+    archiveFill(source, false);
 
     const zip = await exportedZip(source);
 
     target = await Instance.start({ secretKey: SECRET_KEY });
     await target.setUp();
     await saveProvider(target);
+    archiveFill(target, true);
     target.database.exec("create table seen_names (value text)");
     target.database.exec(
       `create trigger seen_name after update of phase on restores when new.phase = 'finish' begin insert into seen_names select value from database_identity; end`,
@@ -88,10 +88,8 @@ describe("a finished Restore leaves a library that carries on where the Export s
     assert.notEqual(await databaseNameOf(target), duringRestore);
   });
 
-  it("brings the Reddit setting back in place of the one the new library started with", async () => {
-    assert.deepEqual(await target.read("GET", "/api/settings/reddit", RedditSettingsSchema), {
-      archiveFill: false,
-    });
+  it("brings a table of one row back in place of the row that the new library held", () => {
+    assert.equal(target.database.rowCount("reddit_settings", "archive_fill = 0"), 1);
   });
 
   it("says of an Item that its fetch or its Digest was interrupted", () => {

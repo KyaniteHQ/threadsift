@@ -9,7 +9,7 @@ import { readCapped, readExactly } from "../src/core/kernel/capped.ts";
 import { guardedFetch } from "../src/core/kernel/fetch-guard.ts";
 import { jsonArrays } from "../src/core/kernel/json-arrays.ts";
 import { storedLink } from "../src/core/kernel/link-naming.ts";
-import { scanMarkdown } from "../src/core/kernel/markdown-images.ts";
+import { imagesIn } from "../src/core/kernel/markdown-images.ts";
 import { networkResponseOf, wireResponseOf } from "../src/core/kernel/network.ts";
 import type { Network } from "../src/core/kernel/network.ts";
 import { readAgainOnce } from "../src/core/kernel/read-again.ts";
@@ -227,10 +227,7 @@ describe("the time a site asks to wait", () => {
 });
 
 it("a picture that the Markdown names twice is the first of the two", () => {
-  const { images } = scanMarkdown(
-    "![p][a]\n\n[a]: https://e.com/1.png\n\n[a]: https://e.com/2.png",
-    false,
-  );
+  const images = imagesIn("![p][a]\n\n[a]: https://e.com/1.png\n\n[a]: https://e.com/2.png");
 
   assert.deepEqual(
     images.map(({ destination }) => destination),

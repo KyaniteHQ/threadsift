@@ -13,7 +13,7 @@ import {
 import { shortened } from "../contract/shortened.ts";
 import type { SuppliedPage } from "../contract/supplied-page.ts";
 import { articleWordCount } from "../contract/text-projection.ts";
-import { MarkdownImageSchema, NOTHING_SCANNED, scanMarkdown } from "./markdown-images.ts";
+import { MarkdownImageSchema, imagesIn } from "./markdown-images.ts";
 import { PageUnreadable } from "./page-unreadable.ts";
 
 const ArticleReadingSchema = z.object({
@@ -83,7 +83,7 @@ interface Parts extends Readonly<
 
 function assembled({ title, author, postText, words, postedAt }: Readonly<Parts>): ArticleReading {
   const isArticle = words >= MIN_ARTICLE_WORDS;
-  const { images } = isArticle ? scanMarkdown(postText, false) : NOTHING_SCANNED;
+  const images = isArticle ? imagesIn(postText) : [];
   const trimmedAuthor = author.trim();
 
   return {

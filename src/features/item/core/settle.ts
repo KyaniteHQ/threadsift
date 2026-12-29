@@ -29,14 +29,12 @@ const NO_TEXT = { postText: null, postedAt: null } as const;
 function textFields(content: Readonly<ReadContent>) {
   switch (content.kind) {
     case "article":
-    case "page":
       return { postText: content.postText, postedAt: content.postedAt };
     case "thread":
       return { postText: content.thread.postText, postedAt: content.thread.postedAt };
     case "github-repo":
       return { postText: content.readme, postedAt: null };
     case "link":
-    case "empty-page":
       return NO_TEXT;
     default: {
       const exhaustive: never = content;
@@ -48,8 +46,6 @@ function textFields(content: Readonly<ReadContent>) {
 
 function contentFields(content: Readonly<ReadContent>) {
   switch (content.kind) {
-    case "page":
-    case "empty-page":
     case "thread":
       return textFields(content);
     case "article":
@@ -108,11 +104,11 @@ export function fetchedThread(
   thread: Readonly<StoredThread>,
   note: XReadNote | null = null,
 ): Concluded<Extract<Content, { kind: "thread" }>> {
-  const { title, author, community } = thread;
+  const { title, author } = thread;
   const found = {
     title,
     author,
-    community,
+    community: null,
     content: { kind: "thread", thread },
   } as const;
 

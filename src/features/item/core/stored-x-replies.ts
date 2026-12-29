@@ -3,11 +3,11 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { threadComments, xPosts } from "../../../core/schema/schema.ts";
-import type { StoredThread, XThread } from "../../source/core/stored-thread.ts";
+import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { latestGeneration } from "./thread-generation.ts";
 import { ownerOf } from "./thread-store.ts";
 
-type Compared = Pick<XThread, "nodes" | "posts">;
+type Compared = Pick<StoredThread, "nodes" | "posts">;
 
 type Replies = "all" | "others";
 

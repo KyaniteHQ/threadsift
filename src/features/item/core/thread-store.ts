@@ -82,31 +82,7 @@ function supersededDeletes(db: Database, owner: Readonly<Owner>) {
   ];
 }
 
-type HeaderColumns = Readonly<
-  Pick<typeof threads.$inferSelect, "linkedUrl" | "postLink" | "archivedAt">
->;
-
-function headerColumnsOf(thread: Readonly<StoredThread>): HeaderColumns {
-  switch (thread.source) {
-    case "reddit": {
-      const { linkedUrl, postLink, archivedAt } = thread;
-
-      return { linkedUrl, postLink, archivedAt };
-    }
-
-    case "x": {
-      return { linkedUrl: null, postLink: null, archivedAt: null };
-    }
-
-    default: {
-      return thread satisfies never;
-    }
-  }
-}
-
 function headerInsert(db: Database, owner: Readonly<Owner>, thread: Readonly<StoredThread>) {
-  const { linkedUrl, postLink, archivedAt } = headerColumnsOf(thread);
-
   return db.insert(threads).select(
     db
       .select({
@@ -114,9 +90,9 @@ function headerInsert(db: Database, owner: Readonly<Owner>, thread: Readonly<Sto
         source: sql<ThreadSource>`${owner.source}`.as("source"),
         generation: sql<number>`${owner.generation}`.as("generation"),
         reported: sql<number | null>`${thread.reported}`.as("reported"),
-        archivedAt: sql<number | null>`${archivedAt}`.as("archived_at"),
-        linkedUrl: sql<string | null>`${linkedUrl}`.as("linked_url"),
-        postLink: sql<string | null>`${postLink}`.as("post_link"),
+        archivedAt: sql<number | null>`null`.as("archived_at"),
+        linkedUrl: sql<string | null>`null`.as("linked_url"),
+        postLink: sql<string | null>`null`.as("post_link"),
       })
       .from(sql`(select 1)`)
       .where(sql`1`),
@@ -154,12 +130,7 @@ function commentInsert(db: Database, owner: Readonly<Owner>, json: string) {
 
 const REFRESHED_HEADER = {
   target: [threads.itemId, threads.generation],
-  set: {
-    reported: sql`excluded.reported`,
-    archivedAt: sql`excluded.archived_at`,
-    linkedUrl: sql`excluded.linked_url`,
-    postLink: sql`excluded.post_link`,
-  },
+  set: { reported: sql`excluded.reported` },
 };
 
 const REFRESHED_COMMENT = {
@@ -189,8 +160,7 @@ export function threadWrites(
     ...jsonArrays(thread.nodes.map((node) => JSON.stringify(node))).map((json) =>
       commentInsert(db, owner, json).onConflictDoUpdate(REFRESHED_COMMENT),
     ),
-    ...(thread.source === "x"
-      ? [...postWrites(db, owner.id, thread), ...authorWrites(db, owner.id, thread)]
-      : []),
+    ...postWrites(db, owner.id, thread),
+    ...authorWrites(db, owner.id, thread),
   ];
 }

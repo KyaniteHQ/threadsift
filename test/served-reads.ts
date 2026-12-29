@@ -6,8 +6,8 @@ import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import type { Answer, Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
-import { listing, postListing } from "./reader-thread-fixtures.ts";
 import { seedPair } from "./related-fixtures.ts";
+import { thread } from "./x-thread-fixtures.ts";
 
 const ParameterSchema = z.object({
   in: z.string(),
@@ -23,6 +23,8 @@ const DocumentSchema = z.looseObject({
     }),
   ),
 });
+
+const POST = "1000000000000001000";
 
 export const SAVED_PAGE = "https://example.com/related/pages";
 
@@ -54,17 +56,10 @@ async function seededRelated(instance: Instance, words: string): Promise<void> {
 
 export async function seededLibrary(instance: Instance, words: string): Promise<void> {
   await paste(instance, "thread", {
-    url: "https://www.reddit.com/r/science/comments/q1/a_thread/",
-    content: JSON.stringify([
-      postListing("q1", {
-        title: "Copying a database",
-        author: "asker",
-        subreddit: "science",
-        selftext: "A plain copy of a live database can tear.",
-        num_comments: 0,
-      }),
-      listing([]),
-    ]),
+    url: `https://x.com/asker/status/${POST}`,
+    content: JSON.stringify(
+      thread([], { id: POST, author: "asker", text: "A plain copy of a live database can tear." }),
+    ),
     title: `${words} title`,
     topic: "Databases",
     tags: ["backups"],

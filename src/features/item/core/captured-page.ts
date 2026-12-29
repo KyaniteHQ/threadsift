@@ -24,7 +24,7 @@ export function takesPage(address: string): boolean {
     utf8Length(address) <= PAGE_LINK_BYTES &&
     HttpUrlSchema.safeParse(address).success &&
     !isRefusedLink(address) &&
-    pageRefusal(address) === null
+    (pageRefusal(address) === null || parseLink(address).source === "reddit")
   );
 }
 
@@ -73,7 +73,7 @@ export async function capturedPage(db: Database, itemId: number): Promise<Captur
     .from(pendingPages)
     .where(eq(pendingPages.itemId, itemId));
 
-  return held === undefined
+  return held === undefined || pageRefusal(held.address) !== null
     ? null
     : { address: held.address, page: SuppliedPageSchema.parse(JSON.parse(held.page)) };
 }

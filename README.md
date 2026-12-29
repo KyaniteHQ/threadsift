@@ -28,11 +28,11 @@ that costs money or changes something I already have.
 
 ### Read the Summary and Kept comments
 
-An agent writes a Digest for each Item that has text: a clean title, a Topic, up to 3 Tags, a two-line Summary and Key points. For a Reddit or X thread, the agent also keeps only the comments that add something. A Kept comment adds a fact, a fix, a working link or command, first-hand experience or a real counterargument. Once a thread has a Digest, its Item in the library counts them, such as `64 comments, 5 kept`. Comments you highlighted stay visible even if the agent skipped them.
+An agent writes a Digest for each Item that has text: a clean title, a Topic, up to 3 Tags, a two-line Summary and Key points. For an X thread, the agent also keeps only the comments that add something. A Kept comment adds a fact, a fix, a working link or command, first-hand experience or a real counterargument. Once a thread has a Digest, its Item in the library counts them, such as `64 comments, 5 kept`. Comments you highlighted stay visible even if the agent skipped them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/reader-dark.webp">
-  <img src="docs/assets/reader-light.webp" alt="The Reader of a Reddit thread, scrolled to its comments. Five Kept comments show, and a line marks a comment the Digest did not keep.">
+  <img src="docs/assets/reader-light.webp" alt="The Reader of an X thread, scrolled to its comments. Four Kept comments show, and a line marks a comment the Digest did not keep.">
 </picture>
 
 ### Search and filter the library
@@ -74,7 +74,7 @@ The 4 Themes are Light, Dark, Sepia and System, which follows your device. You c
 - Paste a link into the box at the top of the library. Pasting a link you already saved refreshes that Item.
 - Import a pasted or uploaded list of links at `/import`.
 - Share a link from your phone. You can install Threadsift as a web app, and the Android Share menu sends the link into the same Paste.
-- Save a Reddit thread or a web page from your own browser tab with the Extension. The Extension works in desktop Chrome and Firefox. For a Reddit thread, it reads the post and its comments through your signed-in tab.
+- Save a web page from your own browser tab with the Extension, also one that needs your sign-in. The Extension works in desktop Chrome and Firefox. In a Reddit tab it saves only the link, because Threadsift reads no Reddit text: a Reddit Item holds the title and the link.
 - Let a script or an agent search, read and add Items with the HTTP API and an agent token you create in Settings. `/api/openapi.json` on your Instance describes the REST routes.
 - Send X links to your Threadsift bot. The bot reads each post, its replies, its photos and the posts it quotes, and saves them back to Threadsift. The [Threadsift bot guide](bot/README.md) says how to install the bot, and the Bot setup page of the app walks through it.
 

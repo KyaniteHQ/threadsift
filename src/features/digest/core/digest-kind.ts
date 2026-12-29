@@ -27,7 +27,7 @@ export const digestKind = defineAiKind({
   task: () => DIGEST_TASK,
   holds: promptCurrent,
   prepare: async (ports, job: ClaimedItemJob) => {
-    const [[item], ...read] = await ports.db.batch([
+    const [[item], ...reads] = await ports.db.batch([
       digestInput(ports.db, job.itemId),
       ...catalogReads(ports.db),
     ]);
@@ -36,11 +36,12 @@ export const digestKind = defineAiKind({
       return settled({ writes: keptNotUpdated(ports.db, job.itemId, "text-empty") });
     }
 
-    const prepared = await preparedDigest(ports, job, item, catalogOf(read));
+    const catalog = catalogOf(reads);
+    const prepared = await preparedDigest(ports, job, item, catalog);
 
     if (prepared.kind === "settled") return prepared;
 
-    const { catalog, prompt } = prepared;
+    const { prompt } = prepared;
 
     return {
       kind: "ask",

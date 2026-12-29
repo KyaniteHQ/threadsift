@@ -12,13 +12,14 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    - Drop the tables of the Log that is gone, `log_entries` and `log_start`, and take Log entries out of the Restore texts. Only Restore writes them. The start of a Restore and the removal of an X post delete from `log_entries`.
    - Drop the tables of the Proposals and Pins that are gone (`proposals`, its five subject tables, `merge_runs`, `pins`, `disagreement_pins` and `topic_checks`) with their triggers, the job kinds `proposals`, `topic_proposals` and `disagreement_proposals`, and the `scheduled_runs` rows of the weekly checks. Only Restore writes the tables, and the removal of an X post deletes from two of them. Take Proposals and Pins out of the Restore texts. The same change makes `tableOwners` need an owner for each table again, and removes what `tools/checks` and its docs hold for an empty list.
    - Drop what is left of the Topic overviews that are gone: the table `topic_pages` and the job kind `topic_overview` with the column `topic_id` of `jobs`. Only Restore writes the table. The delete of an Item and the removal of an X post delete from it.
+   - Drop what is left of the Reddit reading that is gone: the tables `reddit_account`, with the sealed Reddit session in it, and `reddit_settings`, the columns `archived_at`, `linked_url` and `post_link` of `threads`, and the wait reason `reddit-limit`. Only Restore writes them. Delete the saved text and comments of the older Reddit threads with the code that shows them, the condition in `hasDigestSource` that keeps them from the AI, the waiting Reddit pages in `pending_pages` with the Reddit clauses of `takesPage` and `capturedPage`, and the `t1_` prefix in the comment ids.
    - Add a check to the gate that fails when `migrations/meta` holds more than one snapshot.
 
    **Done when** both targets migrate a populated database, a word search finds its Item, and a token that deletes an Item it added today gets no place back.
 
 2. **Publish the read-only demo** at `https://demo.threadsift.app/`, so people can try it without an install. It has its own database and files, an owner key and no Provider.
    - Name the demo in the X developer app description first, and check X's policy on the oEmbed check.
-   - Seed only the approved [demo library](docs/demo-library.md): X posts through the X API reader, each Paste with its own Digest, and the invented Reddit sample thread pasted directly.
+   - Seed only the approved [demo library](docs/demo-library.md): X posts through the X API reader, each Paste with its own Digest.
    - Before demo mode goes on, the owner looks at the seeded Items, and `/api/settings/ai` with the owner session shows no Provider, because demo mode publishes the library.
    - Allow only GET and HEAD at the zone and limit anonymous reads per address. Change only the demo's own zone rules: the zone's rate rule covers `/api/` on every proxied host, the owner's home server included. The home server's token rule, the Free Managed Ruleset and Browser Integrity Check stay on. Keep Bot Fight Mode off, because it challenges API calls.
    - Link it from the README.
@@ -30,7 +31,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    - Fix four faults of the bot's script and skill in that same bot release (`bot/scripts/threadsift.sh` and the skill): a task that closed while the bot worked does not start the next one, `update` deletes its pending mark before the update is certain, a late report of an older install replaces a newer one, and a revoked token raises no alert. Take the kinds `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, which no Instance sends any more, out of the skill.
    - Then publish the Bot template by [Publish the template](bot/README.md#publish-the-template). It changes the owner's Bot, so it needs his yes.
    - Tag, update the demo and run the live check on that commit.
-   - On real Providers: one Digest and one pick of Related Items each, Workers AI only within [Spending](AGENTS.md#spending); one X link through each reader; one Reddit thread through the Extension in Chrome and in Firefox.
+   - On real Providers: one Digest and one pick of Related Items each, Workers AI only within [Spending](AGENTS.md#spending); one X link through each reader; one web page through the Extension in Chrome and in Firefox.
 
    **Done when** each has a recorded result, the image and a prerelease with three Extension files exist, `release` has not moved, and `node tools/checks/doc-refs.ts` exits 0.
 

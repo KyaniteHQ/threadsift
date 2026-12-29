@@ -40,6 +40,11 @@ const REFUSALS: ReadonlyArray<Refusal> = [
     reason: /is longer than 1000000 bytes/u,
   },
   {
+    name: "a reply whose stored row is too long, though its text is not",
+    body: body(one([reply(2n, POST, { text: "\u0001".repeat(400_000) })])),
+    reason: /the stored row of reply 2 is longer than \d+ bytes once escaped/u,
+  },
+  {
     name: "a cycle",
     body: body(one([reply(2n, 3n), reply(3n, 2n)])),
     reason: /forms a cycle/u,

@@ -8,7 +8,7 @@ import { answered } from "./bot-task-http.ts";
 import { taskRow, taskRows } from "./bot-task-rows.ts";
 import type { Instance, Json } from "./instance.ts";
 import { requeued } from "./job-fixtures.ts";
-import { REDDIT_THREAD, paste } from "./library-fixtures.ts";
+import { SAVED_REPLY, SAVED_THREAD, paste } from "./library-fixtures.ts";
 
 export const DIGEST_ANSWER = {
   title: "Quasar lattice",
@@ -18,13 +18,12 @@ export const DIGEST_ANSWER = {
   keyPoints: ["One point"],
 };
 
-export const THREAD_ANSWER = { ...DIGEST_ANSWER, keptComments: ["t1_c1"] };
+export const THREAD_ANSWER = { ...DIGEST_ANSWER, keptComments: [SAVED_REPLY] };
 
 export const undigestedThread = (instance: Instance): Promise<number> =>
   paste(instance, "thread", {
     title: "A thread",
-    url: "https://www.reddit.com/r/science/comments/q1/a_thread/",
-    content: JSON.stringify(REDDIT_THREAD),
+    ...SAVED_THREAD,
     noDigest: true,
   });
 

@@ -154,15 +154,12 @@ export const SETTINGS = {
   scopeAdd: "Add",
   scopeDigest: "Digest",
   scopeDelete: "Delete",
-  scopeReddit: "Reddit",
   scopeHintRead:
     "Searches and opens items, and reads the list of topics, the Highlights page and stored images.",
   scopeHintAdd: "Saves one link or a batch of links.",
   scopeHintDigest:
     "Runs a digest again. With Add, a token can also send its own digest with a link.",
   scopeHintDelete: "Deletes an item or replaces its saved content.",
-  scopeHintReddit:
-    "Connects and disconnects your Reddit account for the browser extension. A token can never read the saved session.",
   scopesRequired: "Choose at least one scope.",
   scopesNone:
     "This token has no access because its scopes can’t be read. Revoke it and create a new one.",

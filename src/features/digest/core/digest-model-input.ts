@@ -6,7 +6,7 @@ import { xPosts } from "../../../core/schema/schema.ts";
 import { commentCandidates } from "../../item/core/thread-selection.ts";
 import type { DigestInput } from "./digest-input.ts";
 import { digestPrompt } from "./digest-prompt.ts";
-import type { CatalogNames, DigestPrompt, LinkedPage } from "./digest-prompt.ts";
+import type { CatalogNames, DigestPrompt } from "./digest-prompt.ts";
 
 async function joinsFollowUps(db: Database, itemId: number): Promise<boolean> {
   const followUps = await db.$count(
@@ -22,7 +22,6 @@ export async function modelInput(
   item: Readonly<DigestInput>,
   postText: string | null,
   catalog: Readonly<CatalogNames>,
-  page: Readonly<LinkedPage> | null,
 ): Promise<DigestPrompt> {
   const [comments, authorThread] = await Promise.all([
     isThreadSource(item.source)
@@ -40,6 +39,5 @@ export async function modelInput(
     },
     comments,
     catalog,
-    page,
   );
 }

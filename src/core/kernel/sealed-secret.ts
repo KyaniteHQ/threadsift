@@ -11,7 +11,6 @@ export const SEALED_AS = {
   grokBotKey: "grok-bot-key",
   githubToken: "github-token",
   xApiToken: "x-api-token",
-  redditSession: "reddit-session",
   openRouterVerifier: "openrouter-verifier",
 } as const;
 

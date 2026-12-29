@@ -6,7 +6,7 @@ import {
   isXProfileImage,
 } from "../../../core/contract/x-images.ts";
 import type { ClaimedIntakeJob, JobPorts } from "../../../core/jobs/job-outcome.ts";
-import { offsetAfter, scanMarkdown } from "../../../core/kernel/markdown-images.ts";
+import { imagesIn, offsetAfter } from "../../../core/kernel/markdown-images.ts";
 import type { Concluded, Content } from "../../source/core/details.ts";
 import { prepareMedia } from "./article-images.ts";
 import type { ImageRules, MediaPlan } from "./article-images.ts";
@@ -53,13 +53,11 @@ async function storeThreadMedia(
   const { thread } = content;
   const { postText } = thread;
 
-  if (thread.source !== "x" || postText === null || statusIdOf(job.address) === null) {
+  if (postText === null || statusIdOf(job.address) === null) {
     return withContent(fetched, content, NO_MEDIA);
   }
 
-  const images = scanMarkdown(postText, false).images.filter(({ destination }) =>
-    isXImageUrl(destination),
-  );
+  const images = imagesIn(postText).filter(({ destination }) => isXImageUrl(destination));
 
   const pictures = (thread.authors ?? [])
     .flatMap((author) => (author.pictureSource === null ? [] : [author.pictureSource]))
@@ -107,9 +105,7 @@ export async function storeMedia(
 
   if (content?.kind === "thread") return storeThreadMedia(ports, job, fetched, content, deadline);
 
-  if (content?.kind !== "article" && content?.kind !== "page") {
-    return withContent(fetched, content, NO_MEDIA);
-  }
+  if (content?.kind !== "article") return withContent(fetched, content, NO_MEDIA);
 
   const plan = await prepareMedia(
     imageSink(ports, job),

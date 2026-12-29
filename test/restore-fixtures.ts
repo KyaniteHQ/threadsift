@@ -19,10 +19,11 @@ import { zipOfFiles } from "./zip-fixtures.ts";
 
 const RESTORE_DEADLINE_MS = 600_000;
 
-export async function archiveOff(instance: Instance): Promise<void> {
-  const saved = await instance.send("PUT", "/api/settings/reddit", { archiveFill: false });
-
-  assert.equal(saved.status, 200);
+export function archiveFill({ database }: Instance, on: boolean): void {
+  database.exec(
+    "insert or replace into reddit_settings (id, archive_fill) values (1, ?)",
+    Number(on),
+  );
 }
 
 export function putPart(

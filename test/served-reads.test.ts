@@ -19,13 +19,7 @@ const ABSENT = "Qqqabsent";
 
 const SESSION_AND_ONE_BATCH = 2;
 
-const READ_IN_PARTS = [
-  "GET /api/shelf",
-  "GET /api/settings/reddit-account",
-  "GET /api/reddit-account",
-  "GET /api/settings/x",
-  "GET /api/settings/x-api",
-];
+const READ_IN_PARTS = ["GET /api/shelf", "GET /api/settings/x", "GET /api/settings/x-api"];
 
 const REFUSED = {
   "GET /api/imports/x-bookmarks-marker": 404,

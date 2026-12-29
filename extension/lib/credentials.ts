@@ -1,37 +1,28 @@
 import { browser } from "wxt/browser";
+import { z } from "zod";
 
 import type { Config } from "./config.ts";
-import { holdsFillAccess } from "./fill-access.ts";
 import { instanceOrigin } from "./instance-origin.ts";
 import { logFailure } from "./log.ts";
 import type { ConfigView } from "./state.ts";
-import { StoredSchema } from "./stored-keys.ts";
-import type { Stored } from "./stored-keys.ts";
 
-const STORED_KEYS = StoredSchema.keyof().options;
+const StoredSchema = z.object({
+  instance: z.string().optional(),
+  token: z.string().optional(),
+});
+
+type Stored = z.infer<typeof StoredSchema>;
 
 export async function stored(): Promise<Stored> {
-  const read = StoredSchema.safeParse(await browser.storage.local.get([...STORED_KEYS]));
+  const read = StoredSchema.safeParse(
+    await browser.storage.local.get(StoredSchema.keyof().options),
+  );
 
   return read.success ? read.data : {};
 }
 
-type Address = "instance" | "token";
-
-type StoredChange =
-  | Readonly<Required<Pick<Stored, Address>>>
-  | (Readonly<Required<Omit<Stored, Address>>> & Readonly<Partial<Record<Address, never>>>);
-
-function write(change: StoredChange): Promise<void> {
-  return browser.storage.local.set(change);
-}
-
 export function storeConfig({ origin, token }: Readonly<Config>): Promise<void> {
-  return write({ instance: origin, token });
-}
-
-export function storeFill(on: boolean): Promise<void> {
-  return write({ fill: on });
+  return browser.storage.local.set({ instance: origin, token } satisfies Required<Stored>);
 }
 
 export async function restrictStorage(): Promise<void> {
@@ -42,22 +33,6 @@ export async function restrictStorage(): Promise<void> {
   } catch (cause) {
     logFailure("storage-restrict-failed", cause);
   }
-}
-
-async function fillWanted(): Promise<boolean> {
-  return (await stored()).fill === true;
-}
-
-export async function fillActive(): Promise<boolean> {
-  return (await holdsFillAccess()) && (await fillWanted());
-}
-
-export async function settleFill(): Promise<void> {
-  const { fill } = await stored();
-  const granted = await holdsFillAccess();
-  const settled = fill === true && granted;
-
-  if (settled !== fill) await storeFill(settled);
 }
 
 export async function loadConfig(): Promise<Config | null> {
@@ -73,6 +48,5 @@ export async function loadConfigView(): Promise<ConfigView> {
   return {
     origin: instanceOrigin(instance ?? ""),
     hasToken: token !== undefined && token !== "",
-    fill: await fillActive(),
   };
 }

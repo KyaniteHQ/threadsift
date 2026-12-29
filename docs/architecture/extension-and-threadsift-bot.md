@@ -8,23 +8,17 @@ Both are plain clients of the OpenAPI contract, and an installed copy changes on
 
 - `permissions.request` is the first await of the Save click, because the browser accepts it only inside the user's gesture.
 - `webRequest` is a fixed permission, because a late grant delivers no events to a worker that already runs.
-- `fill.js` is an unlisted script. As a WXT runtime content script it would ask for Reddit access at install.
 
 ### Secrets
 
-- The Reddit session cookie goes only to the Instance, and the stored token never goes to a new host.
-- The Extension's ports check the page address and the frame, because a content script passes a check of `sender.id` alone.
+- The stored token never goes to a new host.
+- The Extension's ports check the page address, because a content script passes a check of `sender.id` alone.
 
 ### Packages
 
-- The relay content script imports no zod, because zod adds a warning to the store's lint.
 - The build writes non-ASCII characters as escapes (`charset`), because Chrome refuses to inject a script file that holds the raw character U+FFFF, and the bundler can fold one out of a dependency's regular expression.
 - A release candidate never reaches a store: WXT writes `1.0.0-rc.1` as `1.0.0`, and Chrome then refuses the real 1.0.0, because a version must rise.
 - The version is committed, so a Firefox reviewer builds the same files from the source.
-
-### Reddit
-
-Reddit allows about 100 requests in 600 seconds. Read hidden replies by permalink, because `/api/morechildren` answers 403 even to a signed-in browser.
 
 ## The Threadsift bot
 

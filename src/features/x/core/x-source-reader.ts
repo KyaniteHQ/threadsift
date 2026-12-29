@@ -6,7 +6,6 @@ import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
 import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
 import type { ClaimedIntakeJob, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { NOT_REQUESTED } from "../../source/core/details.ts";
-import { pluginsAlwaysFirst } from "../../source/core/source-reader.ts";
 import type { ClaimingReader, SourceRead } from "../../source/core/source-reader.ts";
 import { apiPublished } from "./x-api-publish.ts";
 import { fetchedByXApi } from "./x-api-read.ts";
@@ -60,23 +59,18 @@ async function readByApi(
 export const xReader: ClaimingReader = {
   takes: (address) => statusIdOf(address) !== null,
   details: () => Promise.resolve(NOT_REQUESTED),
-  opened: async (ports, job) => {
+  read: async (ports, job, deadline) => {
     const route = await xRouteOf(ports, job);
 
     if (route.kind === X_READER_BOT) {
       return { kind: "settled", outcome: await xIntakeKind.attempt(ports, job) };
     }
 
+    if (route.kind === X_READER_API) return readByApi(ports, job, route, deadline);
+
     return {
-      kind: "readable",
-      pluginsFirst: pluginsAlwaysFirst,
-      read: (deadline) =>
-        route.kind === X_READER_API
-          ? readByApi(ports, job, route, deadline)
-          : Promise.resolve({
-              kind: "fetched",
-              fetched: route.note === null ? NOT_REQUESTED : { ...NOT_REQUESTED, note: route.note },
-            }),
+      kind: "fetched",
+      fetched: route.note === null ? NOT_REQUESTED : { ...NOT_REQUESTED, note: route.note },
     };
   },
   gaveUpNote: ({ id }) => botFailureNote(id),

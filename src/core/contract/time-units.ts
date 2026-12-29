@@ -20,10 +20,6 @@ export function isLongAgo(at: number, spanMs: number, now: number): boolean {
 
 const WHOLE_SECONDS = /^\d+$/u;
 
-export function millisecondsFrom(seconds: number): number {
-  return Math.round(seconds * SECOND_MS);
-}
-
 export function wholeMillisecondsOf(seconds: string | null): number | null {
-  return seconds !== null && WHOLE_SECONDS.test(seconds) ? millisecondsFrom(Number(seconds)) : null;
+  return seconds !== null && WHOLE_SECONDS.test(seconds) ? Number(seconds) * SECOND_MS : null;
 }

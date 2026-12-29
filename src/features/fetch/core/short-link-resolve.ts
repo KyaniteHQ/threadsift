@@ -2,7 +2,7 @@ import {
   isRedditOrXLink,
   isRedditShareLink,
   isShortLink,
-  redditRefOf,
+  parseLink,
 } from "../../../core/contract/links.ts";
 import { guardedFetch, loggedFailureOf } from "../../../core/kernel/fetch-guard.ts";
 import type { FetchPolicy } from "../../../core/kernel/fetch-guard.ts";
@@ -47,7 +47,7 @@ async function resolvedHop(
     return { kind: "failed", fetched: { status: loggedFailureOf(outcome) } };
   }
 
-  return shareLink && redditRefOf(outcome.url) === null
+  return shareLink && parseLink(outcome.url).source !== "reddit"
     ? NOT_A_POST_OR_COMMENT
     : { kind: "resolved", address: outcome.url };
 }

@@ -41,7 +41,6 @@ export const itemOf = (id: number, savedAt: number): Item =>
     commentCount: null,
     wait: null,
     image: null,
-    fillable: false,
     linkOnly: false,
     status: "ready",
     reason: null,

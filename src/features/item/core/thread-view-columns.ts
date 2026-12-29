@@ -1,10 +1,8 @@
 import { and, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
-import { REDDIT_KINDS } from "../../../core/contract/item-contract.ts";
-import { listed } from "../../../core/schema/schema-checks.ts";
 import { items, threadComments, threads } from "../../../core/schema/schema.ts";
-import { digestCoversThread, noThreadFor, readGeneration } from "./thread-generation.ts";
+import { digestCoversThread, readGeneration } from "./thread-generation.ts";
 import { HIGHLIGHTED_COMMENT } from "./thread-store.ts";
 
 const OF_READ_THREAD = sql`${threadComments.itemId} = ${items.id} and ${threadComments.generation} = (${readGeneration(items.id)}) and ${threadComments.kind} = 'comment'`;
@@ -34,10 +32,4 @@ export const COMMENT_COUNT_COLUMNS = {
   >`(select ${threads.reported} from ${threads} where ${threads.itemId} = ${items.id} and ${threads.generation} = (${readGeneration(items.id)}))`.as(
     "comments_reported",
   ),
-};
-
-export const FILLABLE_COLUMNS = {
-  fillable: sql<boolean>`(${items.kind} in (${listed(REDDIT_KINDS)}) and ${noThreadFor(items.id)})`
-    .mapWith(Boolean)
-    .as("fillable"),
 };

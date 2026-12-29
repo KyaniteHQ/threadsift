@@ -1,7 +1,7 @@
 import type { SettingId } from "../base/address.ts";
 import { SourceLogo } from "../frame/SourceLogo.tsx";
 
-const LOGO_SOURCES = { "x-posts": "x", reddit: "reddit", github: "github" } as const;
+const LOGO_SOURCES = { "x-posts": "x", github: "github" } as const;
 
 const STROKES = {
   look: "M4 19L10 5l6 14M6 15h8M17 19v-7",

@@ -50,17 +50,13 @@ const saveItemRoute = createRoute({
     ),
     400: jsonBody(SaveRefusalSchema, SAVE_ITEM_REFUSED),
     413: jsonBody(RequestRefusalSchema, SAVE_ITEM_TOO_LARGE),
-    409: jsonBody(
-      RequestRefusalSchema,
-      "`page` for a Reddit post or comment whose Item already holds a saved thread from `content`, which is a thread header and so also a thread with no comments or with no published Digest (`code` is `thread-kept`). The saved thread stays, with its Kept comments, and nothing changes. Also `fill: true` for a link whose Item holds a saved thread in that sense or does not exist (`code` is `not-waiting`).",
-    ),
     503: restoringResponse("the link is not saved."),
   },
 });
 
 export function registerSaveRoute(app: OpenAPIHono, ports: Ports): void {
   app.openapi(saveItemRoute, async (c) => {
-    const { url, digest, content, page, fill } = c.req.valid("json");
+    const { url, digest, content, page } = c.req.valid("json");
 
     requireScopes(c, pasteScopes(digest !== undefined));
 
@@ -68,7 +64,6 @@ export function registerSaveRoute(app: OpenAPIHono, ports: Ports): void {
       digest,
       content,
       page,
-      fill,
       policy: heldScopes(c).includes("delete") ? "replace" : "only-without-content",
     });
 

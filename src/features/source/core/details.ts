@@ -5,7 +5,7 @@ import { collapsed } from "../../../core/contract/format.ts";
 import type { Repository } from "../../../core/contract/item-detail-wire.ts";
 import type { WaitReason } from "../../../core/contract/job-contract.ts";
 import { MIN_ARTICLE_WORDS } from "../../../core/contract/limits.ts";
-import { isGitHubLink, isVideoLink, parseLink, redditRefOf } from "../../../core/contract/links.ts";
+import { isGitHubLink, isVideoLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
@@ -25,8 +25,6 @@ export interface PageText extends Readonly<
 
 export type Content =
   | ({ readonly kind: "article" } & PageText)
-  | ({ readonly kind: "page" } & PageText)
-  | { readonly kind: "empty-page" }
   | { readonly kind: "thread"; readonly thread: StoredThread }
   | {
       readonly kind: "github-repo";
@@ -64,8 +62,6 @@ const NOT_AN_ARTICLE: Content = { kind: "link" };
 
 const TOO_LARGE_TO_READ: Content = { kind: "unread" };
 
-const EMPTY_PAGE: Content = { kind: "empty-page" };
-
 const NO_BYLINE = { author: null, community: null } as const;
 
 function isArticleAddress(url: string): boolean {
@@ -100,30 +96,12 @@ function articleDetails(
   );
 }
 
-function redditPageDetails(
-  { title, author, words, postText, postedAt, images }: Readonly<ArticleReading>,
-  url: string,
-): Concluded {
-  return titled(title, {
-    author,
-    community: redditRefOf(url)?.community ?? null,
-    content:
-      words < MIN_ARTICLE_WORDS ? EMPTY_PAGE : { kind: "page", postText, postedAt, images, url },
-  });
-}
-
 export async function detailsOfSuppliedPage(
   pages: Readonly<PageReader>,
   page: SuppliedPage,
   url: string,
   deadline: AbortSignal,
 ): Promise<Concluded> {
-  const { kind } = parseLink(url);
-
-  if (kind === "reddit-post" || kind === "reddit-comment") {
-    return redditPageDetails(await pages.page(page, deadline), url);
-  }
-
   if (!isArticleAddress(url)) {
     return titleOnly(collapsed(page.title), NOT_AN_ARTICLE);
   }

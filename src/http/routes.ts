@@ -30,8 +30,6 @@ import { registerBookmarkWindowRoute } from "../features/paste/http/bookmark-win
 import { registerImportRoute } from "../features/paste/http/import-route.ts";
 import { registerSaveRoute } from "../features/paste/http/save-route.ts";
 import { registerShareRoutes } from "../features/paste/http/share-routes.ts";
-import { registerRedditAccountRoutes } from "../features/reddit/http/reddit-account-routes.ts";
-import { registerRedditRoutes } from "../features/reddit/http/reddit-routes.ts";
 import { registerXApiRoutes } from "../features/x/http/x-api-routes.ts";
 import { registerXIntakeRoute } from "../features/x/http/x-intake-route.ts";
 import { registerXRoutes } from "../features/x/http/x-routes.ts";
@@ -71,8 +69,6 @@ export function registerRoutes(
     registerAiTaskRoutes,
     registerGrokBotRoutes,
     registerBotInstallRoutes,
-    registerRedditRoutes,
-    registerRedditAccountRoutes,
     registerXRoutes,
     registerXApiRoutes,
     registerShareRoutes,

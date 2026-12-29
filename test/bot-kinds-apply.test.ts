@@ -13,6 +13,9 @@ import {
 } from "./bot-kinds-fixtures.ts";
 import { botInstance, openJobOfKind } from "./bot-task-fixtures.ts";
 import { jobRow, libraryDump, taskRow } from "./bot-task-rows.ts";
+import { SAVED_REPLY } from "./library-fixtures.ts";
+
+const UNSENT = "1000000000000003002";
 
 it("applies an answered bot Digest task once: it completes the task, closes the job, and a second run of that job writes nothing", async (t) => {
   const instance = await botInstance();
@@ -44,12 +47,14 @@ it("keeps no comment that the bot did not get, although the thread holds it", as
   const owner = await undigestedThread(instance);
   const job = await openJobOfKind(instance, { kind: "digest", itemId: owner });
   const sent = await answeredAs(instance, {
-    answer: { ...DIGEST_ANSWER, keptComments: ["t1_c1", "t1_unsent"] },
+    answer: { ...DIGEST_ANSWER, keptComments: [SAVED_REPLY, UNSENT] },
     job,
     between: () => {
       instance.database.exec(
-        "insert into thread_comments (item_id, source, generation, position, id, parent_id, depth, kind, author, body, eligible, by_author, kept) select item_id, source, generation, position + 1, 'unsent', parent_id, depth, kind, author, body, eligible, 0, 0 from thread_comments where item_id = ? and id = 'c1'",
+        "insert into thread_comments (item_id, source, generation, position, id, parent_id, depth, kind, author, body, eligible, by_author, kept) select item_id, source, generation, position + 1, ?, parent_id, depth, kind, author, body, eligible, 0, 0 from thread_comments where item_id = ? and id = ?",
+        UNSENT,
         owner,
+        SAVED_REPLY,
       );
     },
   });
@@ -63,8 +68,8 @@ it("keeps no comment that the bot did not get, although the thread holds it", as
       owner,
     ),
     [
-      { id: "c1", kept: 1 },
-      { id: "unsent", kept: 0 },
+      { id: SAVED_REPLY, kept: 1 },
+      { id: UNSENT, kept: 0 },
     ],
   );
 });

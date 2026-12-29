@@ -18,14 +18,6 @@ export type SourceRead =
   | { readonly kind: "fetched"; readonly fetched: Fetched }
   | { readonly kind: "settled"; readonly outcome: JobOutcome };
 
-export type SourceOpening =
-  | Extract<SourceRead, { kind: "settled" }>
-  | {
-      readonly kind: "readable";
-      readonly pluginsFirst: () => Promise<boolean>;
-      readonly read: (deadline: AbortSignal) => Promise<SourceRead>;
-    };
-
 export interface SourceReader {
   readonly details: (
     ports: DetailPorts,
@@ -33,20 +25,15 @@ export interface SourceReader {
     attempts: number,
     deadline: AbortSignal,
   ) => Promise<Fetched>;
-  readonly opened?: (ports: JobPorts, job: Readonly<ClaimedIntakeJob>) => Promise<SourceOpening>;
-  readonly closing?: (db: Database, job: Readonly<ClaimedIntakeJob>, how: Closing) => JobWrites;
-  readonly closed?: (
+  readonly read?: (
     ports: JobPorts,
     job: Readonly<ClaimedIntakeJob>,
-    closed: boolean,
-  ) => Promise<void>;
+    deadline: AbortSignal,
+  ) => Promise<SourceRead>;
+  readonly closing?: (db: Database, job: Readonly<ClaimedIntakeJob>, how: Closing) => JobWrites;
   readonly gaveUpNote?: (job: Readonly<ClaimedIntakeJob>) => SQL<XReadNote | null>;
 }
 
 export interface ClaimingReader extends SourceReader {
   readonly takes: (address: string) => boolean;
-}
-
-export function pluginsAlwaysFirst(): Promise<boolean> {
-  return Promise.resolve(true);
 }

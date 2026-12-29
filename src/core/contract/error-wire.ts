@@ -9,13 +9,7 @@ export const NOT_FOUND = "Not found";
 
 export const DEMO_REFUSAL = "This Instance is a read-only demo";
 
-export const REQUEST_REFUSAL_CODES = [
-  "unknown-token",
-  "too-large",
-  "refused-host",
-  "not-waiting",
-  "thread-kept",
-] as const;
+export const REQUEST_REFUSAL_CODES = ["unknown-token", "too-large", "refused-host"] as const;
 
 type RequestRefusalCode = (typeof REQUEST_REFUSAL_CODES)[number];
 
