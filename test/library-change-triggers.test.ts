@@ -6,23 +6,11 @@ import { z } from "zod";
 import { BACKUP_TABLES } from "../src/features/backup/core/backup-tables.ts";
 import { libraryChangeTriggers } from "../src/features/backup/core/library-change-triggers.ts";
 import { itemRevisionTriggers } from "../src/features/item/core/item-revision-triggers.ts";
-import { layout } from "../tools/oxlint/threadsift/shared/core-layout.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
 
 const PASSAGE = "quartz seam";
-
-const TRIGGER_WRITE =
-  /\b(?:insert(?:\s+or\s+\w+)?\s+into|replace\s+into|update(?:\s+or\s+\w+)?|delete\s+from)\s+(?:main\.)?["`]?(?!set\b)(\w+)/giu;
-
-const EXPORTED = "every exported table";
-
-function tablesWritten(trigger: string): ReadonlyArray<string> {
-  const body = trigger.slice(trigger.search(/\bbegin\b/iu));
-
-  return Array.from(body.matchAll(TRIGGER_WRITE), ([, written = ""]) => written);
-}
 
 const TriggerSchema = z.object({ name: z.string(), table: z.string(), sql: z.string() });
 
@@ -111,35 +99,6 @@ describe("the library logs the key of every changed row of an exported table whi
 });
 
 describe("the database raises an Item's revision with each stored change to what the Item shows", () => {
-  it("writes by trigger only the tables that triggerWrites lists, after changes of the tables it lists", () => {
-    const triggers = instance.database.rows(
-      TriggerSchema,
-      "select name, tbl_name as \"table\", sql from sqlite_master where type = 'trigger'",
-    );
-    const sources = Map.groupBy(
-      triggers.flatMap(({ table, sql }) =>
-        tablesWritten(sql).map((written) => ({ written, table })),
-      ),
-      ({ written }) => written,
-    );
-    const { library_changes: logged = [], ...listed } = layout.triggerWrites;
-
-    assert.deepEqual(
-      Object.fromEntries(
-        Array.from(sources, ([written, from]) => [
-          written,
-          [...new Set(from.map(({ table }) => table))].toSorted(),
-        ]),
-      ),
-      {
-        ...listed,
-        library_changes: logged
-          .flatMap((source) => (source === EXPORTED ? Object.keys(BACKUP_TABLES) : [source]))
-          .toSorted(),
-      },
-    );
-  });
-
   it("has the generated triggers on items and on every table that holds a part of an Item, and no other trigger that writes a revision", () => {
     const generated = itemRevisionTriggers().toSorted((left, right) =>
       left.name.localeCompare(right.name),

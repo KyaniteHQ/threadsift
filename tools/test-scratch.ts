@@ -35,7 +35,6 @@ async function removeAbandonedScratch(root: string): Promise<void> {
 
 async function newFolder(root: string): Promise<string> {
   await removeAbandonedScratch(root);
-  // oxlint-disable-next-line threadsift/tool-cleanup -- Vitest runs the teardown on a signal, and a later run removes what is left in this root.
   return mkdtemp(join(root, SCRATCH_PREFIX));
 }
 

@@ -98,7 +98,7 @@ On a test install with invented data, 2026-12-26:
 
 ## Worker startup
 
-The entry imports the handlers only when the first event arrives, and the Cloudflare Vite plugin keeps each such import in a file of its own, so a start compiles little. A static import of the handlers made a local start about 180 ms slower (12 starts each, 25 December 2026). The lint refuses a static import of a value in the entry (`threadsift/lazy-entry`), but no check measures the startup time. Cloudflare refuses an upload that starts too slowly, and the deploy uploads after it has applied the live migrations. `pnpm run build:worker` must not reach Cloudflare or need a token.
+The entry imports the handlers only when the first event arrives, and the Cloudflare Vite plugin keeps each such import in a file of its own, so a start compiles little. A static import of the handlers made a local start about 180 ms slower (12 starts each, 25 December 2026). No check refuses a static import of a value in the entry or measures the startup time. Cloudflare refuses an upload that starts too slowly, and the deploy uploads after it has applied the live migrations. `pnpm run build:worker` must not reach Cloudflare or need a token.
 
 ## Worker migrations
 

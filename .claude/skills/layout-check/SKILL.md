@@ -18,8 +18,8 @@ Done when you can name, for each distance you will write, the step and the row o
 Run these in the checkout, through `direnv exec .` when Node is not on the path:
 
 ```sh
-node tools/layout-shift/serve.ts <scratch>/info.json   # runs until stopped, so start it in the background
-node tools/screen-check/shoot.ts --info <scratch>/info.json --out <scratch>/before --only '^(topic|index)$'
+node tools/screenshots/serve.ts <scratch>/info.json   # runs until stopped, so start it in the background
+node tools/screenshots/shoot.ts --info <scratch>/info.json --out <scratch>/before --only '^(topic|index)$'
 ```
 
 The Instance is ready when the info file exists. It holds made-up Items, needs no login, and serves `dist/web`, so after an edit run `pnpm run build:web` and shoot again without a restart. The info file holds a session cookie: leave it in scratch.
@@ -45,7 +45,7 @@ The tool also prints what it measured: `sideways`, `smallTargets`, `smallText` a
 
 Fix the cause in the shared rule when more than one screen shows the fault. Rebuild, shoot, and look at every touched screen again, because a shared fix moves others. When a fix would change the value of a token that exists or replace a Style's look, show the owner both pictures and leave it out until he answers.
 
-Done when a full round over the touched screens finds nothing new, and `pnpm run check:lengths`, `pnpm run check:styles`, `pnpm run check:type-scale`, `pnpm run check:css` and `pnpm run check:screens` pass. The last one walks every screen and takes about a minute; it fails on what can be measured, so it does not replace looking. Do not start two parts of the walk at the same moment in one worktree: each builds `dist/web`.
+Done when a full round over the touched screens finds nothing new, and `pnpm run check:screens` passes. It opens every page and sees only an error, a missing landmark and a sideways scroll, so it does not replace looking. No check measures contrast, literal values or focus marks: compare those with `DESIGN.md` yourself.
 
 ## 5. Finish
 

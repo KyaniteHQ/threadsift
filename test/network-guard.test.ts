@@ -7,7 +7,7 @@ import { basename, join } from "node:path";
 import { beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
-import { reachOfHost } from "../tools/host-reach.ts";
+import { reachOfHost } from "../tools/checks/host-reach.ts";
 
 const CASES = join(import.meta.dirname, "network-guard-cases", "vitest.config.ts");
 const VITEST = join(import.meta.dirname, "..", "node_modules", "vitest", "vitest.mjs");

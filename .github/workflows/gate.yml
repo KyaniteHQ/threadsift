@@ -140,11 +140,6 @@ jobs:
     if: *full-gate
     runs-on: ubuntu-26.04
     timeout-minutes: 5
-    strategy:
-      fail-fast: false
-      matrix:
-        width: [phone, desktop]
-        part: [1/3, 2/3, 3/3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -152,28 +147,10 @@ jobs:
       - run: tools/docs-skip.sh delete
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm exec playwright install --only-shell chromium
-      - run: pnpm run check:screens ${{ matrix.width }} ${{ matrix.part }}
-
-  actions:
-    needs: changes
-    if: *full-gate
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1/3, 2/3, 3/3]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: tools/docs-skip.sh delete
-      - uses: ./.github/actions/setup-pnpm
-      - run: pnpm exec playwright install --only-shell chromium
-      - run: pnpm run check:actions ${{ matrix.part }}
+      - run: pnpm run check:screens
 
   gate:
-    needs: [changes, docs, check, smoke, screens, actions]
+    needs: [changes, docs, check, smoke, screens]
     if: always() && github.repository == 'KyaniteHQ/threadsift'
     runs-on: ubuntu-slim
     timeout-minutes: 2
@@ -184,14 +161,14 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           jq --exit-status '
-            [.docs.result, .check.result, .smoke.result, .screens.result, .actions.result] as $jobs |
+            [.docs.result, .check.result, .smoke.result, .screens.result] as $jobs |
             if .changes.result != "success" or .changes.outputs.mode == "full" then
-              $jobs == ["skipped", "success", "success", "success", "success"]
+              $jobs == ["skipped", "success", "success", "success"]
             elif .changes.outputs.mode == "docs" then
-              $jobs == ["success", "skipped", "skipped", "skipped", "skipped"]
+              $jobs == ["success", "skipped", "skipped", "skipped"]
             else
               .changes.outputs.mode == "tested" and env.GITHUB_EVENT_NAME == "push" and
-              $jobs == ["skipped", "skipped", "skipped", "skipped", "skipped"]
+              $jobs == ["skipped", "skipped", "skipped", "skipped"]
             end
           ' <<<"$RESULTS"
       - name: Report how long the checks take

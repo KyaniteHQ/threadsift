@@ -1,4 +1,4 @@
-import { escapeRegExp } from "./doc-lines.ts";
+import { escapeRegExp } from "./checks/repository.ts";
 import { ReleaseError, tagOf } from "./release-versions.ts";
 import type { Version } from "./release-versions.ts";
 

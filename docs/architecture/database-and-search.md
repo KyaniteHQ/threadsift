@@ -53,7 +53,7 @@ On Cloudflare the previous Worker serves the migrated database until the new one
 
 - Ids from a Source are `text`, because X ids exceed 2^53.
 - The unique index `items_id_source` looks redundant and must stay: the composite foreign keys of the thread tables need it.
-- A change to a rule of `parseLink` or `catalogKey` changes the identity of stored rows. Existing duplicates stay, and a Restore refuses a key that differs from `catalogKey(name)`. `check:unicode` guards the folding table.
+- A change to a rule of `parseLink` or `catalogKey` changes the identity of stored rows. Existing duplicates stay, and a Restore refuses a key that differs from `catalogKey(name)`. So the folding table changes only on purpose.
 - A Highlight on a comment names the Source's comment id, not a row, so it survives a refresh. Highlights quote the projected text, so a Reader component that redraws a Markdown element writes its projection marker.
 
 ## Deleting an Item

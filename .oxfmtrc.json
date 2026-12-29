@@ -2,11 +2,5 @@
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "printWidth": 100,
   "sortImports": true,
-  "ignorePatterns": [
-    "**/*.md",
-    "design/system/*.css",
-    ".claude/skills/**",
-    ".agents/skills/impeccable/**",
-    "pnpm-lock.yaml"
-  ]
+  "ignorePatterns": ["**/*.md", "design/system/*.css", ".claude/skills/**", "pnpm-lock.yaml"]
 }

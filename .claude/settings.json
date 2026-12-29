@@ -19,7 +19,7 @@
     }
   },
   "enabledPlugins": {
-    "impeccable@impeccable": false,
+    "impeccable@impeccable": true,
     "modern-web-guidance@googlechrome": true
   },
   "enabledMcpjsonServers": ["x-docs"],

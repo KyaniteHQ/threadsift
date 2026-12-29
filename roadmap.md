@@ -29,7 +29,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    - Tag, update the demo and run the live check on that commit.
    - On real Providers: one Digest and one Topic overview each, Workers AI only within [Spending](AGENTS.md#spending); one X link through each reader; one Reddit thread through the Extension in Chrome and in Firefox.
 
-   **Done when** each has a recorded result, the image and a prerelease with three Extension files exist, `release` has not moved, and `node tools/doc-refs.ts` exits 0.
+   **Done when** each has a recorded result, the image and a prerelease with three Extension files exist, `release` has not moved, and `node tools/checks/doc-refs.ts` exits 0.
 
 ## Release and launch
 

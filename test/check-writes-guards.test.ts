@@ -1,16 +1,13 @@
-import { globSync, readFileSync } from "node:fs";
-
 import { describe, expect, it } from "vitest";
 
-import { SourceModel, childrenOf, lineOf, textOf } from "../tools/source-model.ts";
-import type { Placed } from "../tools/source-model.ts";
-import { SourceWrites, step } from "../tools/source-writes.ts";
-import { WriteFindings } from "../tools/write-findings.ts";
-import { writeProblems } from "../tools/write-rules.ts";
+import { textsAt } from "../tools/checks/repository.ts";
+import { SourceModel, childrenOf, lineOf, textOf } from "../tools/checks/writes/source-model.ts";
+import type { Placed } from "../tools/checks/writes/source-model.ts";
+import { SourceWrites, step } from "../tools/checks/writes/source-writes.ts";
+import { WriteFindings } from "../tools/checks/writes/write-findings.ts";
+import { writeProblems } from "../tools/checks/writes/write-rules.ts";
 
-const TEXTS = new Map(
-  globSync("src/**/*.ts").map((path) => [path, readFileSync(path, "utf8")] as const),
-);
+const TEXTS = textsAt("src/**/*.ts");
 
 const MODEL = new SourceModel(TEXTS);
 

@@ -95,8 +95,6 @@ function moduleText(runs: ReadonlyArray<Run>, full: ReadonlyArray<Mapping>): str
  * SPDX-License-Identifier: Unicode-3.0
  * Copyright © ${COPYRIGHT_YEAR} Unicode®, Inc.
  */
-export const CASE_FOLDING_UNICODE_VERSION = "${UNICODE_VERSION}";
-
 export const CASE_FOLDING_RUNS: readonly (readonly [number, number, number, number])[] = [
 ${runRows}];
 
