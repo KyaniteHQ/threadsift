@@ -1,5 +1,3 @@
-import { listOf } from "./css-sheet.ts";
-
 export type Tokens = Readonly<Record<string, string>>;
 
 type Scheme = "light" | "dark";
@@ -15,6 +13,26 @@ const TRANSPARENT: Color = { red: 0, green: 0, blue: 0, alpha: 0 };
 const HEX = /^#(?<red>[\da-f]{2})(?<green>[\da-f]{2})(?<blue>[\da-f]{2})$/u;
 const CALL = /^(?<name>[a-z-]+)\((?<args>[\s\S]*)\)$/u;
 const SHARE = /^(?<color>[\s\S]+?)\s+(?<percent>\d+)%$/u;
+
+function argumentsOf(text: string): Array<string> {
+  const found: Array<string> = [];
+  let depth = 0;
+  let start = 0;
+
+  for (let at = 0; at < text.length; at++) {
+    const char = text.charAt(at);
+
+    if (char === "(") depth++;
+    if (char === ")") depth--;
+
+    if (char === "," && depth === 0) {
+      found.push(text.slice(start, at).trim());
+      start = at + 1;
+    }
+  }
+
+  return [...found, text.slice(start).trim()];
+}
 
 function mixed(first: Color, second: Color, share: number): Color {
   const alpha = first.alpha * share + second.alpha * (1 - share);
@@ -44,7 +62,7 @@ export function resolvedColor(value: string, tokens: Tokens, scheme: Scheme): Co
   }
 
   const call = CALL.exec(value)?.groups;
-  const [first = "", second = "", third = ""] = listOf(call?.["args"] ?? "");
+  const [first = "", second = "", third = ""] = argumentsOf(call?.["args"] ?? "");
   const colorOf = (text: string) => resolvedColor(text, tokens, scheme);
 
   if (call?.["name"] === "var") {
