@@ -1,8 +1,7 @@
 import { fileRouteOf } from "../../../core/contract/file-keys.ts";
 import { PHOTO_NOT_SAVED } from "../../../core/contract/x-images.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { xPosts } from "../../../core/schema/schema.ts";
-import type { HighlightRow } from "../../../core/schema/schema.ts";
+import type { HighlightRow, xPosts } from "../../../core/schema/schema.ts";
 import { leftOutWithdrawn, passageWithdrawn } from "../../item/core/content-withdraw.ts";
 import type { AuthorsShown, ContentGone } from "../../item/core/content-withdraw.ts";
 import { postTitle } from "./x-joined-post.ts";
