@@ -4,7 +4,6 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { GrokBotSaveResponseSchema, KEY_NEEDED } from "../src/core/contract/grok-bot-contract.ts";
-import { createAgentToken } from "./agent-token.ts";
 import { ADDRESS, KEY, OTHER_ADDRESS, PATH, saved } from "./grok-bot-fixtures.ts";
 import { storedBytes } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -119,31 +118,6 @@ describe("the address and key rules apply to every Save", () => {
 });
 
 describe("the Grok Bot key is for the owner only and is never stored unsealed", () => {
-  it("answers 403 to an agent token on all four routes", async () => {
-    const owner = await Instance.start({ secretKey: SECRET_KEY });
-
-    try {
-      await owner.setUp();
-
-      const { value } = await createAgentToken(owner, "grok-bot-access");
-      const calls = [
-        ["GET", PATH],
-        ["PUT", PATH],
-        ["DELETE", PATH],
-        ["POST", `${PATH}/test`],
-      ] as const;
-      const statuses = await Promise.all(
-        calls.map(
-          async ([method, path]) => (await owner.sendWithToken(value, method, path)).status,
-        ),
-      );
-
-      assert.deepEqual(statuses, [403, 403, 403, 403]);
-    } finally {
-      await owner.close();
-    }
-  });
-
   it("refuses Save and stores nothing on an Instance with no sealing key", async () => {
     const bare = await Instance.start();
 

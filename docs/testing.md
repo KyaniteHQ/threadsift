@@ -15,7 +15,7 @@ Read this page before you write, change or delete a test. It overrides broader t
 
 In the 30 days before 27 December 2026 these stopped a real mistake, in CI or on the owner's machine. Do not delete or narrow one without a test that fails for the same mistake.
 
-- `proposals-merge-bot.test.ts`: a job lost to the job loop.
+- `bot-kinds-apply.test.ts`, the Digest row: a job lost to the job loop.
 - `bot-release.test.ts`: released bot files that did not match their hashes.
 - `openapi.test.ts`: routes that differed from the served document.
 - Both browser smoke tests: Export and Restore, a session title, and a Topic page that shifted.
@@ -39,6 +39,7 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 - A test file can fail after its last test, when `plan-guard.ts` refuses the plan of a statement that ran in it ([Speed](architecture/speed.md)). The message says how to rewrite the statement.
 - A test database has the limits of D1, so a query that Cloudflare would refuse fails here too.
 - An Instance of `test/instance.ts` fails a request that is answered with a status its served API document does not declare, so declare a new refusal on its route. A test that injects an internal error calls `expectFault` first.
+- Judge the speed of a function by how its cost grows with its input. A limit in milliseconds measures the other work of the machine, also with CPU time.
 - A test that needs an open job holds it open until the test acts, because polling can miss a short job.
 - Use the route when a caller can supply the input and see the result there. Call production code directly only for literal input to a parser or rule, for an adapter no route reaches, for a step that would contact an outside service, and to stage a race.
 - Reach no working Provider and no internet host. `tools/checks/test-network-guard.ts` refuses each connection of a test process to another machine, also one in the same network, and then fails the test or its file. Use a `.test` or `.invalid` name, which the guard reports as not found, for a link that nobody has to answer, and `outsideServer` for one that needs an answer. The guard also refuses X's public oEmbed endpoint, but fails no test for it, because every saved X thread asks it. A child process inherits proxy variables that send `curl`, Git over HTTPS and Node to a closed port. One that gets its own `env` is free of them, and so is a program that ignores proxies. The bot release test passes its own `env`, because it asks `origin` for a tag that the clone lacks.

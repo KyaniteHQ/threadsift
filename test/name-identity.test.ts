@@ -29,16 +29,20 @@ const byBlock = (kind: Readonly<RegExp>) =>
 const shown = (character: string) => `U+${(character.codePointAt(0) ?? 0).toString(16)}`;
 
 const keptOf = (characters: ReadonlyArray<string>) =>
-  Object.entries(READ_BY).flatMap(([reader, { topic, tags }]) =>
-    characters.flatMap((character) => {
-      const name = `a${character}b${character}c`;
-      const read = [topic.safeParse(name).data, ...(tags.safeParse([name]).data ?? [])];
+  Object.entries(READ_BY).flatMap(([reader, { topic, tags }]) => {
+    const read = (name: string) => [
+      topic.safeParse(name).data,
+      ...(tags.safeParse([name]).data ?? []),
+    ];
 
-      return read.some((text) => text?.includes(character) === true)
+    assert.deepEqual(read("a-b-c"), ["a-b-c", "a-b-c"]);
+
+    return characters.flatMap((character) =>
+      read(`a${character}b${character}c`).some((text) => text?.includes(character) === true)
         ? [`${reader} keeps ${shown(character)}`]
-        : [];
-    }),
-  );
+        : [],
+    );
+  });
 
 it("keeps no character in a name that nobody sees", () => {
   const unseen = byBlock(UNSEEN).flat();

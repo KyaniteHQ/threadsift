@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 
 import { it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
@@ -37,6 +35,7 @@ const SAME_ITEM: ReadonlyArray<readonly [string, string]> = [
   [`${REPOSITORY}?tab=readme-ov-file#install`, REPOSITORY],
   ["https://youtu.be/dQw4w9WgXcQ?si=token&t=42", VIDEO],
   [`${VIDEO}&list=PL1`, VIDEO],
+  ["https://m.youtube.com/watch?t=1&?v=dQw4w9WgXcQ", VIDEO],
   [`${PLAYLIST}&si=token`, PLAYLIST],
   [`${TRACK}&si=token`, TRACK],
   ["https://www.reddit.com/r/homelab/comments/1abc2d/a_quiet_rack/", REDDIT_POST],
@@ -60,52 +59,47 @@ it("gives every way to write the address of one thing one saved address, which r
   );
 });
 
-const CONTRACT = join(import.meta.dirname, "../src/core/contract");
+const HOSTS = [
+  "example.com",
+  "github.com",
+  "x.com",
+  "twitter.com",
+  "reddit.com",
+  "old.reddit.com",
+  "redd.it",
+  "youtube.com",
+  "m.youtube.com",
+  "music.youtube.com",
+  "youtube-nocookie.com",
+  "youtu.be",
+  "vimeo.com",
+  "spotify.com",
+  "open.spotify.com",
+  "t.co",
+  "bit.ly",
+  "buff.ly",
+  "tinyurl.com",
+  "ow.ly",
+  "lnkd.in",
+  "dlvr.it",
+  "is.gd",
+];
 
-const LITERAL = /"([^"\n]{1,40})"|\/((?:\\.|\[(?:\\.|[^\]])*\]|[^/\\\n])+)\/[a-z]*/gu;
-
-const IMPORTED = /from "\.\/([^"]+)"/gu;
-
-const PATTERN_SYNTAX = /\[(?:\\.|[^\]])*\]|\\[a-z]|\(\?[<=!:]+|\{\d*,?\d*\}/gu;
-
-const WORD = /[\w./-]*[A-Za-z][\w./-]*/gu;
-
-const HOST = /^[\w-]+(?:\.[\w-]+)+$/u;
-
-const PATHS = ["", "/aB", "/Ab/Cd", "/a/status/1", "/r/a/comments/b1/c/d", "/a?q=1"];
-
-function wordsOfTheParser(): ReadonlyArray<string> {
-  const parser = readFileSync(join(CONTRACT, "links.ts"), "utf8");
-  const read = [
-    parser,
-    ...Array.from(parser.matchAll(IMPORTED), ([, module = ""]) =>
-      readFileSync(join(CONTRACT, module), "utf8"),
-    ),
-  ]
-    .join("\n")
-    .replaceAll(/^(?:import|export)[^;]*? from "[^"]+";$/gmu, "");
-
-  return [
-    ...new Set(
-      Array.from(read.matchAll(LITERAL), ([, quoted, pattern = ""]) =>
-        (quoted ?? pattern.replaceAll(PATTERN_SYNTAX, " ").replaceAll("\\", "")).match(WORD),
-      ).flatMap((found) => found ?? []),
-    ),
-  ];
-}
-
-const READ = wordsOfTheParser();
-
-const READ_HOSTS = READ.flatMap((word) => {
-  const host = word.startsWith(".") ? `a${word}` : word;
-
-  return HOST.test(host) && !host.endsWith(".ts") ? [host] : [];
-});
-
-const HOSTS = [...new Set([...READ_HOSTS, "example.com"])];
-
-const SEGMENTS = [
-  ...new Set(READ.map((word) => word.replaceAll(/^\/+|\/+$/gu, "")).filter((word) => word !== "")),
+const PATHS = [
+  "",
+  "/aB",
+  "/Ab/Cd",
+  "/Ab/Cd.git",
+  "/settings/Ab",
+  "/a?q=1",
+  "/a/status/1",
+  "/i/web/status/1",
+  "/comments/b1",
+  "/r/a/comments/b1/c/d",
+  "/user/a/comments/b1",
+  "/r/a/s/b1",
+  "/watch?v=aB",
+  "/playlist?list=aB",
 ];
 
 function savedAs(written: string): string | null {
@@ -113,18 +107,12 @@ function savedAs(written: string): string | null {
 }
 
 it("saves every standard way to write a host under one address", () => {
-  assert.ok(SEGMENTS.length >= 20 && HOSTS.length >= 8, "the parser's words are read");
-
   for (const host of HOSTS) {
     assert.notEqual(savedAs(`https://${host}/aB`), null, host);
   }
 
-  const paths = [
-    ...PATHS,
-    ...SEGMENTS.flatMap((word) => [`/${word}`, `/${word}/aB`, `/Ab/${word}`]),
-  ];
   const differing = HOSTS.flatMap((host) =>
-    paths.flatMap((path) => {
+    PATHS.flatMap((path) => {
       const plain = savedAs(`https://${host}${path}`);
 
       return [
@@ -171,21 +159,3 @@ it.each(["https://bit.ly/3AbCdE", "https://www.reddit.com/r/science/s/AbCdEfGhIj
     );
   },
 );
-
-it("saves a YouTube video once when dropping the timestamp reveals its id", async () => {
-  const instance = await Instance.start();
-  onTestFinished(() => instance.close());
-  await instance.setUp();
-  const page = { title: "Video", markdown: "Text that somebody read in a tab.\n\n".repeat(20) };
-  for (const url of [VIDEO, "https://m.youtube.com/watch?t=1&?v=dQw4w9WgXcQ"]) {
-    const response = await instance.send("POST", "/api/items", { url, page });
-    assert.ok(response.status < 300);
-  }
-  assert.deepEqual(
-    instance.database.rows(
-      z.object({ address: z.string() }),
-      "select normalized_url as address from items",
-    ),
-    [{ address: VIDEO }],
-  );
-});

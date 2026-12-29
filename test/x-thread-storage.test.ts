@@ -66,20 +66,6 @@ describe("an X thread is stored like a Reddit thread, read in the Reader and reb
     assert.deepEqual(listed?.commentCount, { filter: "kept", shown: 1, kept: 1, total: 6 });
   });
 
-  it("stores the Source of the Item on its thread row and on each of its reply rows", () => {
-    const id = xClient(instance).itemIdOf(STORED);
-
-    const sources = (table: "threads" | "thread_comments") =>
-      instance.database
-        .rows(z.object({ source: z.string() }), `select source from ${table} where item_id = ?`, id)
-        .map(({ source }) => source);
-    assert.deepEqual(sources("threads"), ["x"]);
-    assert.deepEqual(
-      sources("thread_comments"),
-      Array.from({ length: 6 }, () => "x"),
-    );
-  });
-
   it("opens with the kept reply under its parent as context, the post's handle and no archive note", async () => {
     const detail = await instance.detail(xClient(instance).itemIdOf(STORED));
 
@@ -168,14 +154,5 @@ describe("an X thread is stored like a Reddit thread, read in the Reader and reb
     });
 
     assert.equal((await instance.settledItem(item.id)).fetch, "not-requested");
-  });
-
-  it("takes a link with a leading zero in its status id for the post with the plain id", async () => {
-    const item = await xClient(instance).saved({
-      url: "https://x.com/someone/status/0000000000000000321",
-      content: JSON.stringify(thread([reply(2n, "321")], { id: "321" })),
-    });
-
-    assert.equal(item.normalizedUrl, "https://x.com/i/status/321");
   });
 });

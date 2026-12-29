@@ -9,7 +9,7 @@ import { Instance, SECRET_KEY } from "./instance.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
 import { fullXItem } from "./x-withdraw-item.ts";
 
-const JobSchema = z.object({ due: z.number(), wait: z.string().nullable() });
+const DueSchema = z.object({ due: z.number() });
 
 describe("a Digest that waits for the Grok Bot when X removes a post it was made from", () => {
   let instance: Instance;
@@ -47,22 +47,16 @@ describe("a Digest that waits for the Grok Bot when X removes a post it was made
 
     await appliedUnderLease(instance, [{ action: "delete", id: item[part] }], Date.now());
 
-    const waiting = rows(
-      JobSchema,
-      "select next_attempt_at as due, wait_reason as wait from jobs where kind = 'digest' and item_id = ? and state <> 'done'",
+    const open = rows(
+      DueSchema,
+      "select next_attempt_at as due from jobs where kind = 'digest' and item_id = ? and state <> 'done'",
       item.itemId,
     );
+    const now = Date.now();
 
-    assert.ok(waiting.every(({ due }) => due <= Date.now()));
-    assert.ok(
-      waiting.length > 0 ||
-        instance.database.rowCount("digests", "item_id = ?", item.itemId) > 0 ||
-        instance.database.rowCount(
-          "jobs",
-          "kind = 'digest' and item_id = ? and next_attempt_at < ?",
-          item.itemId,
-          later,
-        ) > 0,
+    assert.deepEqual(
+      open.map(({ due }) => due <= now),
+      [true],
     );
   });
 });

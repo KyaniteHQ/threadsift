@@ -80,8 +80,8 @@ async function filled(instance: Instance) {
     Array.from({ length: LIBRARY }, (_, at) => at),
     async (at) => {
       const dates = {
-        savedAt: 1000 + ((at * 7) % 41),
-        postedAt: at % 3 === 0 ? null : 500 + ((at * 11) % 31),
+        savedAt: 1000 + (at % 2),
+        postedAt: at % 3 === 0 ? null : 500 + (at % 2),
       };
       const id = await storedItem(db, {
         ...dates,
@@ -179,11 +179,11 @@ it("container pages a view in each order and under each filter, and skips and re
     assert.ok(first !== undefined);
     await db.batch([first, ...rest]);
   };
-  const walks = FILTERS.map((filters) => ({
-    view: ITEM_VIEWS[0],
-    sort: ITEM_SORTS[0],
-    filters,
-  }));
+  const walks = [
+    ...FILTERS.map((filters) => ({ view: ITEM_VIEWS[0], sort: ITEM_SORTS[0], filters })),
+    ...ITEM_SORTS.slice(1).map((sort) => ({ view: ITEM_VIEWS[0], sort, filters: {} })),
+    ...ITEM_VIEWS.slice(1).map((view) => ({ view, sort: ITEM_SORTS[0], filters: {} })),
+  ];
   let reads = 0;
 
   await inOrder(walks, async ({ view, sort, filters }) => {

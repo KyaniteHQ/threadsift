@@ -279,7 +279,7 @@ for (const [name, { trigger, start }] of Object.entries(STARTS)) {
     const { instance } = await container(t);
     const { db } = instance.core;
 
-    await xAnswering(t, instance, REMOVED);
+    await xAnswering(t, instance, { removed: REMOVED });
 
     const gone = await savedPost(instance, GONE);
     const busy = await savedPost(instance, BUSY.post, BUSY);

@@ -15,6 +15,10 @@ const WORDS = {
   "behind a hidden point": "\u200Bzero, ",
 };
 
+const FIRST_HAN = 0x4e_00;
+
+const HAN = 20_000;
+
 describe("a long text is cut for the search index between words", () => {
   it.each(Object.entries(WORDS))("%s", (_name, word) => {
     for (let shift = 0; shift < word.length; shift += 1) {
@@ -28,12 +32,14 @@ describe("a long text is cut for the search index between words", () => {
   });
 
   it("and a word that is longer than a cut keeps its start", () => {
-    const chunks = partChunks("post-text", `${"漢".repeat(300_000)} end`);
+    const word = Array.from({ length: 300_000 }, (_, at) =>
+      String.fromCodePoint(FIRST_HAN + (at % HAN)),
+    ).join("");
+    const [start = "", ...rest] = partChunks("post-text", `${word} end`);
 
-    assert.deepEqual(
-      chunks.map((chunk) => chunk.length),
-      [125_000, 4],
-    );
+    assert.equal(start.length, 125_000);
+    assert.ok(word.startsWith(start));
+    assert.deepEqual(rest, [" end"]);
   });
 });
 

@@ -214,6 +214,7 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
       "192.168.1.20",
       "169.254.169.254",
       "[::1]",
+      "2130706433",
     ];
 
     const answers = await Promise.all(

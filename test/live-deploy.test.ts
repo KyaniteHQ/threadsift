@@ -31,10 +31,13 @@ case "$*" in
     deployment a 'GitHub Actions 0/1' ${EARLIER}
     printf ']}' ;;
   *"cf build"*) [ -z "$BROKEN_BUILD" ] || exit 1 ;;
+  *"d1 migrations apply"*) [ -z "$BROKEN_MIGRATION" ] || exit 1 ;;
   *"cf deploy"*)
+    [ "$BROKEN_DEPLOY" != "before it is live" ] || exit 1
     touch live
     [ -z "$WRANGLER_OUTPUT_FILE_PATH" ] ||
-      echo '{"type":"deploy","targets":["https://live.example"]}' > "$WRANGLER_OUTPUT_FILE_PATH" ;;
+      echo '{"type":"deploy","targets":["https://live.example"]}' > "$WRANGLER_OUTPUT_FILE_PATH"
+    [ -z "$BROKEN_DEPLOY" ] || exit 1 ;;
 esac
 `;
 
@@ -51,6 +54,8 @@ function deployed(
     noDatabase = "",
     otherDeploy = "",
     brokenBuild = "",
+    brokenMigration = "",
+    brokenDeploy = "",
   } = {},
 ) {
   const calls = join(folder, "calls");
@@ -68,6 +73,8 @@ function deployed(
       NO_DATABASE: noDatabase,
       OTHER_DEPLOY: otherDeploy,
       BROKEN_BUILD: brokenBuild,
+      BROKEN_MIGRATION: brokenMigration,
+      BROKEN_DEPLOY: brokenDeploy,
       MIGRATED_AT: String(Date.parse(migratedAt) / 1000),
       PATH: `${folder}:${process.env["PATH"] ?? ""}`,
       GITHUB_RUN_ID: "1",
@@ -89,6 +96,14 @@ describe("a live deploy that cannot finish leaves the database as it is", () => 
 
     assert.equal(status, 1);
     assert.equal(migrated, -1);
+    assert.equal(published, -1);
+  });
+
+  it("publishes nothing when a migration fails", () => {
+    const { status, migrated, published } = live({ brokenMigration: "yes" });
+
+    assert.equal(status, 1);
+    assert.ok(migrated >= 0);
     assert.equal(published, -1);
   });
 
@@ -122,6 +137,23 @@ describe("the live deploy puts the earlier Worker back when the new one does not
 
     assert.equal(status, 1);
     assert.match(stderr, /Restored the earlier Worker version and \/api\/session answered 200/u);
+    assert.match(restored ?? "", new RegExp(`"version_id":"${EARLIER}","percentage":100`, "u"));
+  });
+
+  it("fails, and puts nothing back, when the deploy itself fails before the new Worker is live", () => {
+    const { status, stderr, published, restored } = live({ brokenDeploy: "before it is live" });
+
+    assert.equal(status, 1);
+    assert.ok(published >= 0);
+    assert.match(stderr, /cf did not report a usable deploy target/u);
+    assert.equal(restored, undefined);
+  });
+
+  it("puts the earlier version back when the deploy fails after the new Worker is live, although that one answers", () => {
+    const { status, stderr, restored } = live({ brokenDeploy: "after it is live" });
+
+    assert.equal(status, 1);
+    assert.match(stderr, /cf deploy failed/u);
     assert.match(restored ?? "", new RegExp(`"version_id":"${EARLIER}","percentage":100`, "u"));
   });
 

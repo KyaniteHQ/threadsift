@@ -158,23 +158,14 @@ describe("the pages of a file store", () => {
     );
   });
 
-  it("are searched to the last one, also after a page without a file to delete", async () => {
-    const files = store();
-
-    await deleteMatching(files, "", (keys) =>
-      Promise.resolve(keys.filter((key) => key === "2-drop")),
-    );
-    assert.deepEqual(files.deleted, ["2-drop"]);
-  });
-
-  it("are all searched for files to delete, and only the deleted ones are counted", async () => {
+  it("are all searched for files to delete, also after a page without one, and only the deleted ones are counted", async () => {
     const files = store();
     const count = await deleteMatching(files, "", (keys) =>
-      Promise.resolve(keys.filter((key) => key.endsWith("drop"))),
+      Promise.resolve(keys.filter((key) => /^[12]-drop$/u.test(key))),
     );
 
-    assert.equal(count, PAGES);
-    assert.deepEqual(files.deleted, ["0-drop", "1-drop", "2-drop"]);
+    assert.equal(count, 2);
+    assert.deepEqual(files.deleted, ["1-drop", "2-drop"]);
   });
 
   it("are all removed, also when the first page holds no key", async () => {

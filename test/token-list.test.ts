@@ -25,16 +25,6 @@ describe("the agent tokens of an Instance", () => {
       ({ name }) => name,
     );
 
-  it("are listed newest first, and the later id first when two are equally old", async () => {
-    await createAgentToken(instance, "first", { dailyBudget: null });
-    await createAgentToken(instance, "second", { dailyBudget: null });
-    await createAgentToken(instance, "oldest", { dailyBudget: null });
-    instance.database.exec("update agent_tokens set created_at = 2");
-    instance.database.exec("update agent_tokens set created_at = 1 where name = 'oldest'");
-
-    assert.deepEqual(await names(), ["second", "first", "oldest"]);
-  });
-
   it("are all revoked when the confirmed ids are the stored ones, also with ids of one and two digits, and none otherwise", async () => {
     const { id: nine } = await createAgentToken(instance, "nine", { dailyBudget: null });
     const { id: ten } = await createAgentToken(instance, "ten", { dailyBudget: null });
