@@ -4,10 +4,9 @@ import { afterAll, beforeAll, it } from "vitest";
 import { z } from "zod";
 
 import { claimNextDue } from "../src/core/compose/jobs.ts";
+import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { Instance } from "./instance.ts";
 import { storedItem } from "./reading-fixtures.ts";
-
-const MINUTE_MS = 60_000;
 
 let instance: Instance;
 
