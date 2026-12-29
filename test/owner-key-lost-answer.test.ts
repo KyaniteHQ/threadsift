@@ -41,14 +41,12 @@ describe("the activation of an owner key", () => {
 describe("an owner key whose activation answer was lost", () => {
   const page = reactPage();
 
-  async function lostAnswer(t: TestContext, lost = 1) {
-    const { instance, current, fresh } = await owner(t);
-    const answers = quiet(lost);
-    const jar = browserOf(t, instance, answers);
+  async function lostAnswer(t: TestContext) {
+    const { instance, fresh } = await owner(t);
+    const jar = browserOf(t, instance, quiet(1));
     const draws = vi.fn<(seen: Seen) => void>();
     const done = vi.fn<() => void>();
-    const props = { draws, ownerKey: fresh, done };
-    const { draw, close } = await openOn(page, createElement(Screen, props));
+    const { close } = await openOn(page, createElement(Screen, { draws, ownerKey: fresh, done }));
 
     t.onTestFinished(close);
     await drawn();
@@ -58,7 +56,7 @@ describe("an owner key whose activation answer was lost", () => {
     await drawn();
     assert.equal(lastDrawn(draws).activation?.activation, "unconfirmed");
 
-    return { instance, current, fresh, jar, draws, done, answers, draw, props };
+    return { instance, fresh, jar, draws, done };
   }
 
   it("keeps the tab signed in when the next request answers 401", async (t) => {
