@@ -1,16 +1,8 @@
 import type { ESTree } from "@oxlint/plugins";
 
-import { FUNCTIONS } from "./tree.ts";
+import { FUNCTIONS, LOOPS } from "./tree.ts";
 
 type Node = ESTree.Node;
-
-const LOOPS = new Set([
-  "ForStatement",
-  "ForInStatement",
-  "ForOfStatement",
-  "WhileStatement",
-  "DoWhileStatement",
-]);
 
 const EXITS = new Set(["ReturnStatement", "BreakStatement", "ContinueStatement", "ThrowStatement"]);
 

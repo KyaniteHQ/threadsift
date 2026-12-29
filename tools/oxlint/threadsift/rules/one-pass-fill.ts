@@ -10,17 +10,10 @@ import {
   isFunction,
 } from "../shared/node-walk.ts";
 import type { FunctionNode, Node } from "../shared/node-walk.ts";
+import { LOOPS } from "../shared/tree.ts";
 import { localFunction } from "../shared/web-requests.ts";
 
 const REPLACES = new Set(["replace", "replaceAll"]);
-
-const LOOPS = new Set([
-  "ForStatement",
-  "ForInStatement",
-  "ForOfStatement",
-  "WhileStatement",
-  "DoWhileStatement",
-]);
 
 function usesOnlyMatch(context: Context, replacer: FunctionNode): boolean {
   return bodyNodes(replacer).every((node) => {

@@ -88,6 +88,8 @@ export function bodyOf(node: Node): Node | null {
   return isFunction(node) ? node.body : null;
 }
 
+export const PRINTS = /^(?:console\.\w+|process\.std(?:err|out)\.write)$/u;
+
 export const FUNCTIONS: ReadonlySet<string> = new Set([
   "FunctionDeclaration",
   "FunctionExpression",
