@@ -150,6 +150,17 @@ describe("the state of an Export", () => {
     );
   });
 
+  it("holds the time a running Export was ended for a removed X post, so the next Daily copy waits its hour", async () => {
+    const { db } = stored;
+    const id = await run("running");
+
+    for (const write of retiredExports(db, NOW)) await db.batch([write]);
+
+    const [row] = await db.select().from(exportRuns).where(eq(exportRuns.id, id));
+
+    assert.equal(row?.finishedAt, NOW);
+  });
+
   it("is marked before its files go, and expired only after that", async () => {
     const { db } = stored;
     const id = await run("ready");

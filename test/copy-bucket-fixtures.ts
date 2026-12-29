@@ -1,0 +1,135 @@
+import type { TestContext } from "vitest";
+import { z } from "zod";
+
+import { DailyCopySchema } from "../src/core/contract/daily-copy-contract.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
+import { untilRetried } from "./job-fixtures.ts";
+import { jobLoopIdle } from "./library-fixtures.ts";
+import { listening } from "./loopback-server.ts";
+
+type Answer = (
+  method: string,
+  path: string,
+  body: Uint8Array,
+) => Promise<Response | null> | Response | null;
+
+const NORMAL: Answer = () => null;
+
+export async function fakeBucket(t: TestContext) {
+  const objects = new Map<string, Uint8Array>();
+  const requests: Array<string> = [];
+  const unsigned: Array<string> = [];
+  const bucket = { objects, requests, unsigned, instead: NORMAL, url: "" };
+  const server = await listening(async (request) => {
+    const { method, headers } = request;
+    const { pathname } = new URL(request.url);
+    const line = `${method} ${pathname}`;
+
+    requests.push(line);
+
+    if (headers.get("authorization")?.startsWith("AWS4-HMAC-SHA256 ") !== true) unsigned.push(line);
+
+    const body = new Uint8Array(await request.arrayBuffer());
+    const instead = await bucket.instead(method, pathname, body);
+
+    if (instead !== null) return instead;
+
+    if (method === "PUT") {
+      if (headers.get("content-length") === null) return new Response(null, { status: 411 });
+
+      objects.set(pathname, body);
+
+      return new Response(null);
+    }
+
+    if (method === "DELETE") {
+      objects.delete(pathname);
+
+      return new Response(null, { status: 204 });
+    }
+
+    const held = objects.get(pathname);
+
+    return held === undefined
+      ? new Response(null, { status: 404 })
+      : new Response(null, { headers: { "content-length": String(held.length) } });
+  });
+
+  bucket.url = server.url;
+  t.onTestFinished(() => server.stop());
+
+  return bucket;
+}
+
+export type FakeBucket = Awaited<ReturnType<typeof fakeBucket>>;
+
+export function heldOnce(bucket: FakeBucket, held: string) {
+  const reached = Promise.withResolvers<void>();
+  const released = Promise.withResolvers<void>();
+
+  bucket.instead = async (method) => {
+    if (method === held) {
+      bucket.instead = NORMAL;
+      reached.resolve();
+      await released.promise;
+    }
+
+    return null;
+  };
+
+  return { reached: reached.promise, release: released.resolve };
+}
+
+export async function instanceCopyingTo(t: TestContext, { url }: Pick<FakeBucket, "url">) {
+  const instance = await Instance.start({
+    secretKey: SECRET_KEY,
+    variables: {
+      THREADSIFT_BACKUP_ENDPOINT: url,
+      THREADSIFT_BACKUP_BUCKET: "copies",
+      THREADSIFT_BACKUP_ACCESS_KEY_ID: "copy-key-id",
+      THREADSIFT_BACKUP_SECRET_ACCESS_KEY: "copy-secret-key",
+    },
+  });
+
+  t.onTestFinished(() => instance.close());
+  await instance.setUp();
+
+  return instance;
+}
+
+const CopySchema = z
+  .object({ state: z.string(), copy_state: z.string(), failure: z.string().nullable() })
+  .transform(({ state, copy_state: copy, failure }) =>
+    failure === null ? `${state} ${copy}` : `${state} ${copy} ${failure}`,
+  );
+
+export const copiesIn = ({ database }: Instance) =>
+  database.rows(
+    CopySchema,
+    "select state, copy_state, failure from exports where copy_url is not null order by id",
+  );
+
+export const copyStatus = (instance: Instance) =>
+  instance.read("GET", "/api/daily-copy", DailyCopySchema);
+
+export async function tickAfter(instance: Instance, ms: number): Promise<void> {
+  instance.database.script(`
+    update exports set created_at = created_at - ${String(ms)}, finished_at = finished_at - ${String(ms)}, updated_at = updated_at - ${String(ms)};
+    update scheduled_runs set last_run_at = last_run_at - ${String(ms)};
+  `);
+  await instance.tick();
+}
+
+export async function copiedAfter(instance: Instance, ms = 0): Promise<void> {
+  await tickAfter(instance, ms);
+  await jobLoopIdle(instance);
+}
+
+export const untilCopyEnds = (instance: Instance) =>
+  untilRetried(
+    instance,
+    "export",
+    "the copy has ended",
+    () => Promise.resolve(copiesIn(instance).at(-1) ?? ""),
+    (copy) => /^(?:failed|removing|expired) /u.test(copy),
+  );

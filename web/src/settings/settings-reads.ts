@@ -5,6 +5,7 @@ import { fetchAiSettings } from "../data/ai-api.ts";
 import { fetchRedditAccount } from "../data/reddit-account-api.ts";
 import { fetchGrokBotSettings } from "../grok-bot/grok-bot-api.ts";
 import { fetchBotUpdate } from "./bot-update-api.ts";
+import { fetchDailyCopy } from "./daily-copy-api.ts";
 import { fetchExportStatus } from "./export-api.ts";
 import { fetchGithubSettings } from "./github-api.ts";
 import { fetchObsidian } from "./obsidian-api.ts";
@@ -20,6 +21,7 @@ const SETTINGS_READS: SettingsReads = {
   ai: fetchAiSettings,
   backup: fetchExportStatus,
   botUpdate: fetchBotUpdate,
+  dailyCopy: fetchDailyCopy,
   github: fetchGithubSettings,
   grokBot: fetchGrokBotSettings,
   obsidian: fetchObsidian,

@@ -11,7 +11,9 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { exportRuns } from "../../../core/schema/schema.ts";
 import type { ExportRow } from "../../../core/schema/schema.ts";
-import { atParts, checkpoint, runOf, sliceHolds } from "./export-checkpoint.ts";
+import { uploadCopy } from "./copy-upload.ts";
+import { isCopy, runWithCopyCheck } from "./daily-copy-rules.ts";
+import { atParts, checkpoint, sliceHolds } from "./export-checkpoint.ts";
 import { refusing } from "./export-refusal.ts";
 import { buildSlice } from "./export-slice.ts";
 import type { BuiltSlice } from "./export-slice.ts";
@@ -48,7 +50,8 @@ async function committed(
   return {
     writes: checkpoint(db, run, slice, packed),
     files: { written, superseded: [] },
-    continuation: slice.finished ? [] : [openingExportJob(db, eq(exportRuns.id, run.id))],
+    continuation:
+      slice.finished && !isCopy(run) ? [] : [openingExportJob(db, eq(exportRuns.id, run.id))],
     precondition: {
       holds: sliceHolds(db, run, slice.quietAfter),
       rebuild: async () => {
@@ -60,12 +63,12 @@ async function committed(
   };
 }
 
-async function attemptSlice(ports: JobPorts, job: ClaimOf<"export">): Promise<JobOutcome> {
+async function attemptSlice(
+  ports: JobPorts,
+  run: Readonly<ExportRow>,
+  job: ClaimOf<"export">,
+): Promise<JobOutcome> {
   const { db } = ports;
-  const run = await runOf(db, job.exportId);
-
-  if (run?.state !== "running") return { writes: [] };
-
   const started = performance.now();
   const built = await refusing(run.id, () => buildSlice(ports, run));
 
@@ -81,8 +84,27 @@ async function attemptSlice(ports: JobPorts, job: ClaimOf<"export">): Promise<Jo
   return committed(ports, generation, { run, slice, started });
 }
 
+async function attemptExport(ports: JobPorts, job: ClaimOf<"export">): Promise<JobOutcome> {
+  const { db, config } = ports;
+  const [found] = await runWithCopyCheck(ports, job.exportId);
+
+  if (found === undefined) return { writes: [] };
+
+  const { run, copyIsCurrent } = found;
+
+  if (isCopy(run)) {
+    if (config.dailyCopy.kind === "none" || !copyIsCurrent) {
+      return { writes: [failure(db, run.id, "replaced")] };
+    }
+
+    if (run.state === "ready") return uploadCopy(ports, config.dailyCopy, run);
+  }
+
+  return run.state === "running" ? attemptSlice(ports, run, job) : { writes: [] };
+}
+
 export const exportHandler = defineJob("export", {
   deadlineMs: EXPORT_SLICE_DEADLINE_MS,
-  attempt: attemptSlice,
+  attempt: attemptExport,
   exhausted: (db, { exportId }) => [failure(db, exportId, "gave-up")],
 });

@@ -1,5 +1,6 @@
 import type { Token } from "../../../src/core/contract/access-wire.ts";
 import type { BotUpdateView } from "../../../src/core/contract/bot-install-contract.ts";
+import type { DailyCopy } from "../../../src/core/contract/daily-copy-contract.ts";
 import type { ExportStatus } from "../../../src/core/contract/export-contract.ts";
 import type { GithubSettingsView } from "../../../src/core/contract/github-contract.ts";
 import type { GrokBotView } from "../../../src/core/contract/grok-bot-contract.ts";
@@ -14,6 +15,7 @@ export interface SettingsViews {
   readonly ai: AiView;
   readonly backup: ExportStatus;
   readonly botUpdate: BotUpdateView;
+  readonly dailyCopy: DailyCopy;
   readonly github: GithubSettingsView;
   readonly grokBot: GrokBotView;
   readonly obsidian: VaultView;

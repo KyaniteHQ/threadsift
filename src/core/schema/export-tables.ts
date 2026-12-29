@@ -1,8 +1,26 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  check,
+  customType,
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
+import { COPY_STATES } from "../contract/daily-copy-contract.ts";
 import { EXPORT_FAILURES, EXPORT_STATES } from "../contract/export-contract.ts";
 import { listed } from "./schema-checks.ts";
+
+type CopyState = (typeof COPY_STATES)[number];
+
+const NO_COPY = "(copy_state is null)";
+
+const copyStateColumn = customType<{ data: CopyState; driverData: string }>({
+  dataType: () =>
+    `text constraint exports_copy_check check ((copy_url is null) = ${NO_COPY} and (copy_layout is null) = ${NO_COPY} and (copy_state is null or copy_state in (${COPY_STATES.map((state) => `'${state}'`).join(", ")})))`,
+});
 
 export const exportRuns = sqliteTable(
   "exports",
@@ -22,11 +40,14 @@ export const exportRuns = sqliteTable(
     failure: text("failure", { enum: EXPORT_FAILURES }),
     updatedAt: integer("updated_at").notNull(),
     changesFrom: integer("changes_from").notNull(),
+    copyUrl: text("copy_url"),
+    copyLayout: text("copy_layout"),
+    copyState: copyStateColumn("copy_state"),
   },
   (table) => [
     check("exports_values_check", sql`${table.state} in (${listed(EXPORT_STATES)})`),
     uniqueIndex("exports_one_live")
-      .on(sql`1`)
+      .on(sql`${table.copyUrl} is null`)
       .where(sql`${table.state} in ('running', 'ready')`),
     index("exports_state").on(table.state),
   ],

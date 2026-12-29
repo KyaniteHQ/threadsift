@@ -9,6 +9,7 @@ import { registerAiTaskRoutes } from "../features/ai/http/ai-task-routes.ts";
 import { registerBotInstallRoutes } from "../features/ai/http/bot-install-routes.ts";
 import { registerGrokBotRoutes } from "../features/ai/http/grok-bot-routes.ts";
 import { registerOpenRouterRoutes } from "../features/ai/http/openrouter-routes.ts";
+import { registerDailyCopyRoute } from "../features/backup/http/daily-copy-route.ts";
 import { registerExportRoutes } from "../features/backup/http/export-routes.ts";
 import { registerRestoreRoutes } from "../features/backup/http/restore-routes.ts";
 import { registerDigestRetryRoute } from "../features/digest/http/digest-retry-route.ts";
@@ -63,6 +64,7 @@ export function registerRoutes(
     registerDeleteItemRoute,
     registerGuardedDeleteRoute,
     registerExportRoutes,
+    registerDailyCopyRoute,
     registerLogRoute,
     registerProposalRoutes,
     registerRestoreRoutes,

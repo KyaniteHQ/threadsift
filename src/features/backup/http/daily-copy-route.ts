@@ -1,0 +1,31 @@
+import { createRoute } from "@hono/zod-openapi";
+import type { OpenAPIHono } from "@hono/zod-openapi";
+
+import { DailyCopySchema } from "../../../core/contract/daily-copy-contract.ts";
+import type { Ports } from "../../../core/kernel/ports.ts";
+import { access } from "../../../http/access.ts";
+import { accessNote, accessRefusals, jsonBody } from "../../../http/openapi.ts";
+import { dailyCopyStatus } from "../core/daily-copy-status.ts";
+
+const OWNER = access("owner");
+
+const statusRoute = createRoute({
+  method: "get",
+  path: "/api/daily-copy",
+  middleware: OWNER,
+  description: accessNote(
+    OWNER,
+    " It names no key, address or bucket, and nothing over HTTP starts, lists or reads a copy.",
+  ),
+  responses: {
+    200: jsonBody(
+      DailyCopySchema,
+      "The Daily copy. `lastGood` is the newest copy of this library that the bucket confirmed at its full size. `problem` says why the last copy failed: the bucket `refused` the key, the export was `not-restorable`, or it `failed` in another way. `undeleted` is true when a copy that newer ones replaced is still in the bucket.",
+    ),
+    ...accessRefusals(OWNER),
+  },
+});
+
+export function registerDailyCopyRoute(app: OpenAPIHono, { db, config }: Ports): void {
+  app.openapi(statusRoute, async (c) => c.json(await dailyCopyStatus(db, config, Date.now()), 200));
+}

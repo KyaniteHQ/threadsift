@@ -40,6 +40,7 @@
     "@hono/node-server": "2.2.0",
     "@hono/zod-openapi": "1.7.0",
     "@mixmark-io/domino": "2.3.0",
+    "aws4fetch": "1.0.20",
     "defuddle": "catalog:",
     "drizzle-orm": "0.45.4",
     "hono": "5.0.6",
