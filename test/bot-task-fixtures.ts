@@ -7,7 +7,6 @@ import type { ClaimOf, ClaimedRow } from "../src/core/jobs/job-outcome.ts";
 import type { JobRow } from "../src/core/schema/schema.ts";
 import type { AiJob } from "../src/features/ai/core/ai-kind-types.ts";
 import { newCallbackCredential } from "../src/features/ai/core/callback-credential.ts";
-import { keepSentTexts } from "./bot-sent-texts.ts";
 import { KEY, PATH } from "./grok-bot-fixtures.ts";
 import { SECRET_KEY, preparedInstance } from "./instance.ts";
 import type { Answer, Instance, Json } from "./instance.ts";
@@ -21,6 +20,13 @@ export const UNREACHABLE_ADDRESS = "https://no-such-host.invalid/automations/web
 export interface BotLibrary {
   readonly source: number;
   readonly candidates: readonly [number, number];
+}
+
+function keepSentTexts(instance: Instance): void {
+  instance.database.script(`
+    create table if not exists sent_texts (task_id integer primary key, text text not null, context text);
+    create trigger if not exists sent_texts_kept after insert on ai_tasks when new.executor = 'grok-bot'
+      begin insert or replace into sent_texts values (new.id, new.inputs, new.context); end;`);
 }
 
 export async function saveBot(instance: Instance): Promise<void> {
