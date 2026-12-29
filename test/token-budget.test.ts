@@ -7,7 +7,6 @@ import { parseLink } from "../src/core/contract/links.ts";
 import { storedItems } from "./batch-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { bearer } from "./mcp-client.ts";
 import {
   addBatch,
   addLink,
@@ -51,7 +50,7 @@ describe("an agent token adds up to its daily budget of Items and no more", () =
         const state = await budgetOf(instance, token.id);
         const refused = await instance.fetch("/api/items", {
           method: "POST",
-          headers: { ...bearer(token), "content-type": "application/json" },
+          headers: { authorization: `Bearer ${token.value}`, "content-type": "application/json" },
           body: JSON.stringify({ url: xLink(12) }),
         });
 

@@ -5,9 +5,9 @@ import { z } from "zod";
 
 import { ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
 import { accept, mergeLines, propose, tagId, tagNames, tagsOfItem } from "./accept-fixtures.ts";
+import { createAgentToken } from "./agent-token.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
-import { createAgentToken } from "./mcp-client.ts";
 import { headsOf, removeProposals } from "./proposal-seed.ts";
 
 const PinSchema = z.object({

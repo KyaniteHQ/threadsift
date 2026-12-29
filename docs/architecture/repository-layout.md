@@ -52,6 +52,6 @@ Take the first that fits.
 
 When two features need each other, move the shared declaration to the lowest module that owns it, or to `kernel` or `contract`.
 
-A route module goes in its feature's `http/`, or in `src/http/` when the gate, MCP, several features, a target, a tool or a test imports it.
+A route module goes in its feature's `http/`, or in `src/http/` when the gate, several features, a target, a tool or a test imports it.
 
 A basename is unique within the core side and within the http side. `check:core-layout` refuses an import cycle, also one of types only. So a table module never imports the schema module.

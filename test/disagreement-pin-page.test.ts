@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
+import { createAgentToken } from "./agent-token.ts";
 import { proposeDisagreement, seedDigested, seedTopics } from "./disagreement-fixtures.ts";
 import { acceptStatus, pinRows, topicDisagreements } from "./disagreement-pin-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { createAgentToken } from "./mcp-client.ts";
 
 describe("the Topic page lists the disagreement Pins that still hold", () => {
   let instance: Instance;

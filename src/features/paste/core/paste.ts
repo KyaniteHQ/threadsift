@@ -1,4 +1,3 @@
-import type { Digest } from "../../../core/contract/digest-schema.ts";
 import type { SaveItemInput } from "../../../core/contract/save-wire.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
 import type { ThreadAnswers } from "../../../core/contract/thread-answers.ts";
@@ -23,6 +22,8 @@ interface Supplied extends Readonly<Pick<SaveItemInput, "digest" | "fill">> {
 }
 
 type Pasted = ThreadPasteResult | PageSaveResult | SaveResult;
+
+const OWNER: OwnerCaller = { kind: "owner" };
 
 const ONE_OF_TWO = "a link takes content or a page, not both";
 
@@ -52,26 +53,9 @@ function savedBy(
   });
 }
 
-export function pasteLink(
-  ports: Ports,
-  absoluteUrl: string,
-  caller: Readonly<OwnerCaller>,
-  digest?: Digest,
-): Promise<SaveResult | Closed>;
-export function pasteLink(
-  ports: Ports,
-  absoluteUrl: string,
-  caller: Readonly<Caller>,
-  digest?: Digest,
-): Promise<Budgeted<SaveResult> | Closed>;
-export function pasteLink(
-  ports: Ports,
-  absoluteUrl: string,
-  caller: Readonly<Caller>,
-  digest?: Digest,
-): Promise<Budgeted<SaveResult> | Closed> {
-  return admitted(ports, caller, [absoluteUrl], () =>
-    saveItem(ports, absoluteUrl, digest, "refresh", caller),
+export function pasteLink(ports: Ports, absoluteUrl: string): Promise<SaveResult | Closed> {
+  return admitted(ports, OWNER, [absoluteUrl], () =>
+    saveItem(ports, absoluteUrl, undefined, "refresh", OWNER),
   );
 }
 

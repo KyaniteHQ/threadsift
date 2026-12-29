@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { ImportStateSchema } from "../src/core/contract/import-contract.ts";
+import { createAgentToken } from "./agent-token.ts";
 import { Instance } from "./instance.ts";
-import { createAgentToken } from "./mcp-client.ts";
 import { redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
 import { holdLibrary } from "./restore-fixtures.ts";
 import { PASTE_HELD, refusal, xLink } from "./restoring-fixtures.ts";

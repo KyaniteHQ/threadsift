@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
+import { createAgentToken } from "./agent-token.ts";
 import { Instance, ORIGIN } from "./instance.ts";
-import { createAgentToken } from "./mcp-client.ts";
 import { xLink } from "./token-budget-fixtures.ts";
 
 const addressOf = (query: Readonly<Record<string, string>>) =>

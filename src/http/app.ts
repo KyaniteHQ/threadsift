@@ -5,7 +5,6 @@ import type { Ports } from "../core/kernel/ports.ts";
 import type { LogRecovery } from "../features/access/core/log-recovery.ts";
 import { access, unrouted, withPorts } from "./access.ts";
 import { describeDerivedRefusals } from "./derived-refusals.ts";
-import { registerMcpRoute } from "./mcp-route.ts";
 import { refusingMethods } from "./method-refusals.ts";
 import { verifyPolicies } from "./policy-check.ts";
 import { answerFailure, notFound } from "./refusals.ts";
@@ -23,8 +22,6 @@ export function createApp(ports: Ports, logRecovery: LogRecovery | null = null):
   registerRoutes(app, ports, logRecovery);
 
   describeDerivedRefusals(app);
-
-  registerMcpRoute(app, ports);
 
   let document: string | undefined;
 

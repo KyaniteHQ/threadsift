@@ -10,8 +10,8 @@ import {
 import { ErrorResponseSchema } from "../src/core/contract/error-wire.ts";
 import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { withCleanup } from "../src/core/kernel/failure-log.ts";
+import { createAgentToken } from "./agent-token.ts";
 import { Instance, ORIGIN } from "./instance.ts";
-import { createAgentToken } from "./mcp-client.ts";
 import { WRONG_KEY } from "./session-fixtures.ts";
 
 const RESET_CODE = "r".repeat(32);

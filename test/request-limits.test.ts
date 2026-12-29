@@ -6,7 +6,6 @@ import { z } from "zod";
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
 import { isStored } from "./guarded-delete-fixtures.ts";
 import { Instance, ORIGIN } from "./instance.ts";
-import { callBoth, connectBoth, createAgentToken } from "./mcp-client.ts";
 import { redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
 import { storedItem } from "./reading-fixtures.ts";
 
@@ -136,19 +135,5 @@ describe("the limits and refusals of the HTTP API", () => {
     assert.deepEqual([root.status, missing.status], [404, 404]);
     assert.deepEqual(headersOf(root), headersOf(missing));
     assert.notEqual(root.headers.get("cache-control"), null);
-  });
-
-  it("answers a tool that found nothing with an error that says so", async () => {
-    const agents = await connectBoth(instance, await createAgentToken(instance, "limits"));
-
-    try {
-      const refusal = { isError: true, content: [{ type: "text", text: "Not found" }] };
-      const answers = await callBoth(agents, "read", { id: 999_999 });
-
-      assert.partialDeepStrictEqual(answers, [refusal, refusal]);
-    } finally {
-      await agents.legacy.close();
-      await agents.modern.close();
-    }
   });
 });

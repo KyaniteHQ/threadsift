@@ -10,7 +10,7 @@ import { logFailure, loggable } from "../core/kernel/failure-log.ts";
 import type { AdmissionRefusal, Refusal } from "../features/paste/core/paste-refusal.ts";
 import { challengeOf } from "./bearer.ts";
 
-export const INTERNAL_ERROR = "Internal error";
+const INTERNAL_ERROR = "Internal error";
 
 const METHOD_NOT_ALLOWED = "Method not allowed";
 

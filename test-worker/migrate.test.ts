@@ -1,12 +1,13 @@
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
+
+import { ORIGIN, statusAt } from "./instance.ts";
 
 const MIGRATIONS = Object.keys(import.meta.glob("../migrations/*.sql")).map((path) =>
   path.slice("../migrations/".length),
 );
 
-const session = async () =>
-  (await exports.default.fetch(new Request("https://instance.test/api/session"))).status;
+const session = () => statusAt(`${ORIGIN}/api/session`);
 
 it("applies each migration once when the first requests reach an empty database together", async () => {
   await expect(Promise.all([session(), session(), session()])).resolves.toStrictEqual([

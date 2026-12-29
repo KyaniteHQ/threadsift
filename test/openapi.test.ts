@@ -118,9 +118,6 @@ describe("the served OpenAPI document", () => {
       "GET /api/unknown",
       "POST /unknown",
     ]);
-    for (const method of ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
-      refused.add(method + " /mcp");
-    }
     for (const path of [...Object.keys(document.paths), "/api/openapi.json"]) {
       refused.add("HEAD " + concrete(path));
       for (const verb of Object.keys(document.paths[path] ?? {})) {

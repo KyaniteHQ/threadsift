@@ -152,7 +152,7 @@ export const SPENT_RESET_CODE = {
 
 export const SETTINGS = {
   tokensHelp:
-    "Create a separate token for each program, such as the browser extension, Grok Bot or an MCP client. Tokens let programs use the library without your owner key, within the scopes you choose.",
+    "Create a separate token for each program, such as the browser extension, Grok Bot or a script. Tokens let programs use the library without your owner key, within the scopes you choose.",
   tokenName: "Token name",
   tokenNameRequired: "Enter a token name.",
   scopesLabel: "Scopes",

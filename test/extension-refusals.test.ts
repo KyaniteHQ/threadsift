@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { RefusalSchema, saveStateOfRefusal } from "../extension/lib/refusal.ts";
+import { createAgentToken } from "./agent-token.ts";
+import type { AgentToken } from "./agent-token.ts";
 import { Instance } from "./instance.ts";
 import type { Answer, Json } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
-import { createAgentToken } from "./mcp-client.ts";
-import type { AgentToken } from "./mcp-client.ts";
 import { readerOf, redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
 
 const ARTICLE = "https://example.com/extension-refusals";

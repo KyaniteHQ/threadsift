@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
+import { createAgentToken } from "./agent-token.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
-import { createAgentToken } from "./mcp-client.ts";
 
 const PNG = new Uint8Array(
   Buffer.from(

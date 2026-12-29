@@ -29,7 +29,7 @@ export default defineConfig(({ mode }) => {
       compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
       ...(live ? { workersDev: true } : null),
       previewUrls: false,
-      assets: { runWorkerFirst: ["/api/*", "/share", "/mcp"] },
+      assets: { runWorkerFirst: ["/api/*", "/share"] },
       env: {
         DB: bindings.d1({ name: database }),
         FILES: bindings.r2({ name: bucket }),

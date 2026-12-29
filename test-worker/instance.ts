@@ -1,7 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { z } from "zod";
 
-const ORIGIN = "https://instance.test";
+export const ORIGIN = "https://instance.test";
 
 const OwnerKeySchema = z.object({ ownerKey: z.string() });
 
@@ -14,6 +14,10 @@ export async function answerOf<Answer>(
   schema: z.ZodType<Answer>,
 ): Promise<Answer> {
   return schema.parse(await response.json());
+}
+
+export async function statusAt(url: string, host = new URL(url).host): Promise<number> {
+  return (await exports.default.fetch(new Request(url, { headers: { host } }))).status;
 }
 
 export async function signedInOwner(): Promise<Call> {

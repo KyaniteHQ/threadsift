@@ -1,5 +1,3 @@
-import { originPolicyOf, unlistedPart } from "../../features/access/core/own-origin.ts";
-import type { OriginPolicy } from "../../features/access/core/own-origin.ts";
 import { isDocumentPath } from "../../http/document-path.ts";
 import { applyHeaders } from "../../http/response-headers.ts";
 import { NO_INDEX_HEADERS } from "../../http/web-headers.ts";
@@ -7,33 +5,24 @@ import { publicOriginOf } from "../shared/public-origin.ts";
 import { settingVariablesOf } from "../shared/settings.ts";
 import type { Env } from "./ports.ts";
 
-const POLICIES = new WeakMap<Env, OriginPolicy>();
+function hostsOf(publicOrigin: string): ReadonlySet<string> {
+  const { host, hostname, port, protocol } = new URL(publicOrigin);
+  const defaultPort = protocol === "https:" ? "443" : "80";
 
-function policyOf(env: Env): OriginPolicy {
-  const known = POLICIES.get(env);
-
-  if (known !== undefined) return known;
-
-  const created = originPolicyOf(publicOriginOf(settingVariablesOf(env).THREADSIFT_PUBLIC_ORIGIN));
-
-  POLICIES.set(env, created);
-
-  return created;
+  return new Set([host, `${hostname}:${port === "" ? defaultPort : port}`]);
 }
 
 export function refusedHost(request: Request, env: Env, urlHost: string): Response | null {
-  const policy = policyOf(env);
+  const publicOrigin = publicOriginOf(settingVariablesOf(env).THREADSIFT_PUBLIC_ORIGIN);
 
-  const other =
-    policy.publicOrigin !== null &&
-    unlistedPart(policy, {
-      origin: undefined,
-      fetchSite: undefined,
-      urlHost,
-      headerHost: request.headers.get("host") ?? undefined,
-    }) === "host";
+  if (publicOrigin === null) return null;
 
-  return other ? Response.json({ error: "Host not allowed" }, { status: 403 }) : null;
+  const own = hostsOf(publicOrigin);
+  const named = [urlHost, request.headers.get("host") ?? urlHost];
+
+  return named.every((host) => own.has(host.toLowerCase()))
+    ? null
+    : Response.json({ error: "Host not allowed" }, { status: 403 });
 }
 
 export function serveDocument(request: Request, env: Env): Response | Promise<Response> {

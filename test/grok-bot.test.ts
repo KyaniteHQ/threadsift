@@ -4,10 +4,10 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { GrokBotSaveResponseSchema, KEY_NEEDED } from "../src/core/contract/grok-bot-contract.ts";
+import { createAgentToken } from "./agent-token.ts";
 import { ADDRESS, KEY, OTHER_ADDRESS, PATH, saved } from "./grok-bot-fixtures.ts";
 import { storedBytes } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { createAgentToken } from "./mcp-client.ts";
 
 describe("Save seals the key, never returns it, and asks for a new key with a new address", () => {
   let instance: Instance;

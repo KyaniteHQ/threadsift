@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { SEALED_AS } from "../src/core/kernel/sealed-secret.ts";
+import { createAgentToken } from "./agent-token.ts";
 import type { Answer, Instance, Json } from "./instance.ts";
-import { createAgentToken } from "./mcp-client.ts";
 import {
   PATH,
   accountInstance,

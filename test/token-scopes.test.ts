@@ -8,11 +8,11 @@ import {
   ItemReadResponseSchema,
   SavedItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
+import { createAgentToken } from "./agent-token.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import type { Answer, Json } from "./instance.ts";
 import { paste, saveProvider } from "./library-fixtures.ts";
-import { createAgentToken } from "./mcp-client.ts";
-import { DIGEST } from "./mcp-fixtures.ts";
+import { DIGEST } from "./supplied-digest-fixtures.ts";
 
 type Send = (method: string, path: string, body?: Json) => Promise<Answer>;
 

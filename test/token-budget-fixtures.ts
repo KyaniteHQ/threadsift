@@ -1,28 +1,20 @@
-import {
-  CreatedTokenResponseSchema,
-  TokenListResponseSchema,
-} from "../src/core/contract/access-wire.ts";
+import { TokenListResponseSchema } from "../src/core/contract/access-wire.ts";
+import { createAgentToken } from "./agent-token.ts";
+import type { AgentToken } from "./agent-token.ts";
 import type { Instance, Json } from "./instance.ts";
-import type { AgentToken } from "./mcp-client.ts";
 
 const FIRST_STATUS = 5_000_000_000;
 
 export const xLink = (number: number): string =>
   `https://x.com/someone/status/${String(FIRST_STATUS + number)}`;
 
-export async function makeToken(
+export function makeToken(
   instance: Instance,
   dailyBudget: number | null,
   name = "budget agent",
-  scopes: ReadonlyArray<string> = ["read", "add"],
+  scopes?: ReadonlyArray<string>,
 ): Promise<AgentToken> {
-  const { token, value } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
-    name,
-    scopes: [...scopes],
-    dailyBudget,
-  });
-
-  return { id: token.id, value };
+  return createAgentToken(instance, name, scopes, { dailyBudget });
 }
 
 export async function budgetOf(instance: Instance, id: number) {
