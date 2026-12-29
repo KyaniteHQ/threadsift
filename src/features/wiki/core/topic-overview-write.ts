@@ -9,6 +9,7 @@ import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { inputsHold, removedItemIds, uncoveredCount } from "./topic-coverage.ts";
 import type { OverviewContext } from "./topic-overview-context.ts";
 import type { OverviewBasis, OverviewRead, OverviewSent } from "./topic-overview-input.ts";
+import { continuingOverview } from "./topic-overview-run.ts";
 import type { OverviewResult } from "./topic-overview-task.ts";
 import { storedPage } from "./topic-page-store.ts";
 
@@ -36,19 +37,17 @@ export function keptOutcome(
   topicId: number,
   { read, prompt }: Readonly<{ read: Readonly<OverviewRead>; prompt: Readonly<OverviewSent> }>,
 ): SettledOutcome {
-  const stored = storedPage(db, {
-    topicId,
-    read,
-    prompt,
-    overview: prompt.current,
-    previous: read.page?.overview ?? null,
-  });
-
   return {
     ...guardedOutcome(db, currentInputs(topicId, read, prompt.included), {
-      writes: stored.writes,
+      writes: storedPage(db, {
+        topicId,
+        read,
+        prompt,
+        overview: prompt.current,
+        previous: read.page?.overview ?? null,
+      }),
     }),
-    continuation: stored.continuation,
+    continuation: [continuingOverview(db, topicId, sql`1`)],
   };
 }
 
@@ -63,7 +62,7 @@ export async function revisedStored(
     .from(topicPages)
     .where(eq(topicPages.topicId, context.topicId));
 
-  const stored = storedPage(db, {
+  const writes = storedPage(db, {
     topicId: context.topicId,
     read: {
       page: { revision: context.revision, builtFrom: context.builtFrom },
@@ -75,5 +74,5 @@ export async function revisedStored(
     previous: page?.overview ?? null,
   });
 
-  return { writes: stored.writes, continuation: stored.continuation };
+  return { writes, continuation: [continuingOverview(db, context.topicId, sql`1`)] };
 }
