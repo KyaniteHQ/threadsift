@@ -2,6 +2,8 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { definitionOf } from "../shared/bindings.ts";
+import { functionAround, isFunction } from "../shared/tree.ts";
+import type { FunctionNode } from "../shared/tree.ts";
 
 const CHANGING_CALL =
   /^(?:set|add|delete|clear|push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin|append|assign|defineProperty)$/u;
@@ -12,24 +14,6 @@ const SETS_OWN_FIELD =
   /\bthis(?:\??\.#?\w+)+\s*(?:(?:[-+*/|&?]{1,2})?=(?!=)|\+\+|--|\.(?:set|add|delete|clear|push|pop|shift|splice)\()/u;
 
 type Variable = ReturnType<Context["sourceCode"]["getScope"]>["variables"][number];
-
-function isFunction(
-  node: ESTree.Node | null,
-): node is ESTree.Function | ESTree.ArrowFunctionExpression {
-  return (
-    node?.type === "FunctionDeclaration" ||
-    node?.type === "FunctionExpression" ||
-    node?.type === "ArrowFunctionExpression"
-  );
-}
-
-function functionAround(start: ESTree.Node): ESTree.Node | null {
-  let node: ESTree.Node | null = start.parent;
-
-  while (node !== null && !isFunction(node)) node = node.parent;
-
-  return node;
-}
 
 function changes(identifier: ESTree.Node): boolean {
   let held: ESTree.Node = identifier;
@@ -87,7 +71,7 @@ function valueOf(context: Context, node: ESTree.Node): ESTree.Node {
 function remembersPureResult(context: Context, { references }: Variable, at: ESTree.Node): boolean {
   const around = functionAround(at);
 
-  if (!isFunction(around) || around.async || around.params.length === 0) return false;
+  if (around === null || around.async || around.params.length === 0) return false;
 
   return references.some(({ identifier }) => {
     const { parent } = identifier;
@@ -126,7 +110,7 @@ function isHeldByKey(init: ESTree.Node | null): boolean {
   );
 }
 
-function calledFunction(context: Context, init: ESTree.Node | null): ESTree.Node | null {
+function calledFunction(context: Context, init: ESTree.Node | null): FunctionNode | null {
   if (init?.type !== "CallExpression") return null;
 
   const callee =
@@ -138,11 +122,11 @@ function calledFunction(context: Context, init: ESTree.Node | null): ESTree.Node
   const declared =
     definition?.node.type === "VariableDeclarator" ? definition.node.init : definition?.node;
 
-  return declared !== undefined && isFunction(declared) ? declared : null;
+  return declared !== undefined && declared !== null && isFunction(declared) ? declared : null;
 }
 
-function keepsState(context: Context, called: ESTree.Node | null): boolean {
-  if (!isFunction(called) || called.body === null) return false;
+function keepsState(context: Context, called: FunctionNode | null): boolean {
+  if (called === null || called.body === null) return false;
 
   const { variables } = context.sourceCode.getScope(called.body);
 

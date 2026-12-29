@@ -1,19 +1,12 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { isFunction, leaves } from "../shared/jsx.ts";
-import type { FunctionNode } from "../shared/jsx.ts";
+import { leaves } from "../shared/jsx.ts";
+import { functionAround } from "../shared/tree.ts";
+import type { FunctionNode } from "../shared/tree.ts";
 import { functionNamed, memberName, valueOf } from "../shared/values.ts";
 
 const LOOKS = /\bactiveElement\b|\bunmoved\(|:focus\b/u;
-
-function functionOf(node: ESTree.Node): FunctionNode | null {
-  let at = node.parent;
-
-  while (at !== null && !isFunction(at)) at = at.parent;
-
-  return at;
-}
 
 function isDeferred({ parent }: FunctionNode): boolean {
   return (
@@ -103,7 +96,7 @@ export const focusAfterAwaitRule = defineRule({
         return !isGuarded(context, node, owner);
       }
 
-      const outer = isDeferred(owner) ? functionOf(owner) : null;
+      const outer = isDeferred(owner) ? functionAround(owner) : null;
 
       return outer !== null && !isGuarded(context, node, owner) && isLate(owner, outer);
     };
@@ -131,12 +124,12 @@ export const focusAfterAwaitRule = defineRule({
         waits = new Map();
       },
       AwaitExpression(node) {
-        const owner = functionOf(node);
+        const owner = functionAround(node);
 
         if (owner !== null && !waits.has(owner)) waits.set(owner, node.range[1]);
       },
       "CallExpression:exit"(node) {
-        const owner = functionOf(node);
+        const owner = functionAround(node);
 
         if (owner !== null && movesFocus(node) && isLate(node, owner)) {
           context.report({ node, messageId: "stolen" });

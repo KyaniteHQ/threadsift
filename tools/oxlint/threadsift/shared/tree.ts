@@ -2,6 +2,8 @@ import type { ESTree } from "@oxlint/plugins";
 
 type Node = ESTree.Node;
 
+export type FunctionNode = ESTree.Function | ESTree.ArrowFunctionExpression;
+
 function isNode(value: unknown): value is Node {
   return typeof value === "object" && value !== null && "type" in value && "range" in value;
 }
@@ -71,11 +73,7 @@ export const LOOPS: ReadonlySet<string> = new Set([
 ]);
 
 export function bodyOf(node: Node): Node | null {
-  return node.type === "ArrowFunctionExpression" ||
-    node.type === "FunctionDeclaration" ||
-    node.type === "FunctionExpression"
-    ? node.body
-    : null;
+  return isFunction(node) ? node.body : null;
 }
 
 export const FUNCTIONS: ReadonlySet<string> = new Set([
@@ -83,6 +81,16 @@ export const FUNCTIONS: ReadonlySet<string> = new Set([
   "FunctionExpression",
   "ArrowFunctionExpression",
 ]);
+
+export function isFunction(node: Node): node is FunctionNode {
+  return FUNCTIONS.has(node.type);
+}
+
+export function functionAround(node: Node): FunctionNode | null {
+  for (let at = node.parent; at !== null; at = at.parent) if (isFunction(at)) return at;
+
+  return null;
+}
 
 export const HOLDERS: ReadonlySet<string> = new Set([...FUNCTIONS, "Program"]);
 

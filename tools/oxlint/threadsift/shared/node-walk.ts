@@ -1,22 +1,18 @@
 import type { Context, ESTree } from "@oxlint/plugins";
 
-export type Node = ESTree.Node;
+import { functionAround, isFunction } from "./tree.ts";
+import type { FunctionNode } from "./tree.ts";
 
-export type FunctionNode = ESTree.Function | ESTree.ArrowFunctionExpression;
+export { functionAround, isFunction };
+export type { FunctionNode };
+
+export type Node = ESTree.Node;
 
 const TYPE_POSITIONS = new Set(["parent", "typeAnnotation", "returnType", "typeArguments"]);
 
 function isNode(value: unknown): value is Node {
   return (
     typeof value === "object" && value !== null && "type" in value && typeof value.type === "string"
-  );
-}
-
-export function isFunction(node: Node): node is FunctionNode {
-  return (
-    node.type === "FunctionDeclaration" ||
-    node.type === "FunctionExpression" ||
-    node.type === "ArrowFunctionExpression"
   );
 }
 
@@ -72,12 +68,6 @@ export function ownNodes(node: Node): Array<Node> {
 
 export function bodyNodes(owner: FunctionNode): Array<Node> {
   return owner.body === null ? [] : ownNodes(owner.body);
-}
-
-export function functionAround(node: Node): FunctionNode | null {
-  for (let at = node.parent; at !== null; at = at.parent) if (isFunction(at)) return at;
-
-  return null;
 }
 
 export function functionsAround(node: Node): Array<FunctionNode> {

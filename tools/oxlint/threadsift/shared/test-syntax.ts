@@ -1,10 +1,12 @@
 import type { Context, ESTree, Scope, Variable } from "@oxlint/plugins";
 
+import { functionAround, isFunction } from "./tree.ts";
+
+export { functionAround, isFunction };
+
 type Node = ESTree.Node;
 
 const MAX_RESOLVED = 4;
-
-const FUNCTIONS = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]);
 
 const WRAPPERS = new Set(["AwaitExpression", "ChainExpression", "TSNonNullExpression"]);
 
@@ -60,20 +62,12 @@ export function calledName(node: Node | null | undefined): string | null {
   return node.callee.type === "Identifier" ? node.callee.name : methodOf(node);
 }
 
-export function isFunction(node: Node): node is ESTree.Function | ESTree.ArrowFunctionExpression {
-  return FUNCTIONS.has(node.type);
-}
-
 export function ancestorsOf(node: Node): Array<Node> {
   const found: Array<Node> = [];
 
   for (let parent = node.parent; parent !== null; parent = parent.parent) found.push(parent);
 
   return found;
-}
-
-export function functionAround(node: Node): Node | null {
-  return ancestorsOf(node).find((each) => isFunction(each)) ?? null;
 }
 
 export function outerFunction(node: Node): Node | null {

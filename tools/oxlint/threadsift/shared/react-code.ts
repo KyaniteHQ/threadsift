@@ -1,8 +1,12 @@
 import type { Context, ESTree, Variable } from "@oxlint/plugins";
 
-export type Node = ESTree.Node;
+import { functionAround, isFunction } from "./tree.ts";
+import type { FunctionNode } from "./tree.ts";
 
-export type FunctionNode = ESTree.Function | ESTree.ArrowFunctionExpression;
+export { functionAround, isFunction };
+export type { FunctionNode };
+
+export type Node = ESTree.Node;
 
 interface StateFlag {
   readonly value: string;
@@ -22,14 +26,6 @@ function isNode(value: unknown): value is Node {
     "type" in value &&
     typeof value.type === "string" &&
     "range" in value
-  );
-}
-
-export function isFunction(node: Node): node is FunctionNode {
-  return (
-    node.type === "FunctionDeclaration" ||
-    node.type === "FunctionExpression" ||
-    node.type === "ArrowFunctionExpression"
   );
 }
 
@@ -62,14 +58,6 @@ export function nodesIn(
   }
 
   return found;
-}
-
-export function functionAround(start: Node): FunctionNode | null {
-  for (let node = start.parent; node !== null; node = node.parent) {
-    if (isFunction(node)) return node;
-  }
-
-  return null;
 }
 
 export function nameOfFunction(node: FunctionNode): string | null {

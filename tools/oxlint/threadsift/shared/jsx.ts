@@ -1,14 +1,7 @@
 import type { ESTree } from "@oxlint/plugins";
 
-export type FunctionNode = ESTree.Function | ESTree.ArrowFunctionExpression;
-
-export function isFunction(node: ESTree.Node): node is FunctionNode {
-  return (
-    node.type === "FunctionDeclaration" ||
-    node.type === "FunctionExpression" ||
-    node.type === "ArrowFunctionExpression"
-  );
-}
+export { isFunction } from "./tree.ts";
+export type { FunctionNode } from "./tree.ts";
 
 export function tagOf(element: ESTree.JSXElement): string | null {
   const { name } = element.openingElement;
