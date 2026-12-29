@@ -3,11 +3,9 @@ import assert from "node:assert/strict";
 import { vi } from "vitest";
 import { z } from "zod";
 
-import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
 import { exportFilesPrefix } from "../src/core/contract/file-keys.ts";
-import { downloadedZip } from "./export-restore-fixtures.ts";
+import { downloadedZip, stoppedExport } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { until } from "./library-fixtures.ts";
 import { settledRestore, startedRestore } from "./restore-fixtures.ts";
 import { entriesOf, zipOf } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
@@ -57,12 +55,7 @@ export async function exportChanging(
   try {
     assert.equal((await instance.send("POST", "/api/export")).status, 202);
 
-    const status = await until(
-      "the Export has stopped running",
-      () => instance.read("GET", "/api/export", ExportStatusSchema),
-      ({ state }) => state !== "running",
-      EXPORT_DEADLINE_MS,
-    );
+    const status = await stoppedExport(instance, EXPORT_DEADLINE_MS);
 
     assert.ok(status.state !== "none");
 

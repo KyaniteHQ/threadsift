@@ -120,15 +120,18 @@ export async function savedLibrary(
   };
 }
 
-export async function readyExport(instance: Instance, deadlineMs = SETTLE_DEADLINE_MS) {
-  assert.equal((await instance.send("POST", "/api/export")).status, 202);
-
-  const status = await until(
+export const stoppedExport = (instance: Instance, deadlineMs = SETTLE_DEADLINE_MS) =>
+  until(
     "the Export has stopped running",
     () => instance.read("GET", "/api/export", ExportStatusSchema),
     ({ state }) => state !== "running",
     deadlineMs,
   );
+
+export async function readyExport(instance: Instance, deadlineMs = SETTLE_DEADLINE_MS) {
+  assert.equal((await instance.send("POST", "/api/export")).status, 202);
+
+  const status = await stoppedExport(instance, deadlineMs);
 
   assert.ok(status.state === "ready", JSON.stringify(status));
 
