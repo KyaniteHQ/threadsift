@@ -6,7 +6,7 @@ import { XThreadSchema } from "../src/core/contract/x-wire.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { insertedXItem } from "./x-intake-fixtures.ts";
 import { reportedGone } from "./x-lease-apply.ts";
-import { namedItem, pictured, picturesOf, quoting } from "./x-picture-fixtures.ts";
+import { namedItem, pictured, picturesOf, quoting, storedPhoto } from "./x-picture-fixtures.ts";
 import { reply, thread } from "./x-thread-fixtures.ts";
 
 const idAt = (offset: number) => String(1_900_000_000_000_000_100n + BigInt(offset));
@@ -49,12 +49,7 @@ describe("the Daily check removes the picture of an author whose post X reports 
       const read = XThreadSchema.parse(thread([reply(BigInt(answer), id)], { id }));
 
       await namedItem(instance, id, { ...read, post });
-      await instance.core.files.put(photo, new TextEncoder().encode("photo"));
-      instance.database.exec(
-        "insert into media (item_id, source_url, position, outcome, file_key, content_type, size, role, alt) values (?, 'https://pbs.twimg.com/media/quoted.png', 0, 'stored', ?, 'image/png', 5, 'photo', '')",
-        itemId,
-        photo,
-      );
+      await storedPhoto(instance, itemId, photo);
 
       return {
         itemId,

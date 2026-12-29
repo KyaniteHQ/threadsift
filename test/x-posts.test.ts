@@ -10,6 +10,7 @@ import { Instance, SECRET_KEY } from "./instance.ts";
 import { fetchJobsOf } from "./short-link-fixtures.ts";
 import { appliedUnderLease, reportedGone } from "./x-lease-apply.ts";
 import { passageRaces } from "./x-passage-race.ts";
+import { storedPhoto } from "./x-picture-fixtures.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
 import { reply, thread, withQuote } from "./x-thread-fixtures.ts";
 import { itemRows } from "./x-withdraw-fixtures.ts";
@@ -158,12 +159,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     const photo = `![a photo](/api/files/${key})`;
 
     await stored(value, quoted, photosOf(photo));
-    await instance.core.files.put(key, new TextEncoder().encode("photo"));
-    instance.database.exec(
-      "insert into media (item_id, source_url, position, outcome, file_key, content_type, size, role, alt) values (?, 'https://pbs.twimg.com/media/quoted.png', 0, 'stored', ?, 'image/png', 5, 'photo', '')",
-      itemId,
-      key,
-    );
+    await storedPhoto(instance, itemId, key);
     instance.database.exec(
       "insert into media (item_id, role, source_url, position, outcome, alt) values (?, 'photo', 'https://pbs.twimg.com/media/failed.png', 1, 'failed', '')",
       itemId,
