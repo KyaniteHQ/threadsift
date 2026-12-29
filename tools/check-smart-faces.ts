@@ -1,4 +1,4 @@
-import { declarationRulesOf, rulesOf } from "./check-font-faces-css.ts";
+import { fontFacesOf, rulesOf } from "./check-font-faces-css.ts";
 import type { DeclarationRule } from "./check-font-faces-css.ts";
 
 interface SmartFace {
@@ -27,9 +27,10 @@ function valuesOf({ declarations }: DeclarationRule, wanted: string): string {
 }
 
 function facesIn(sheet: string): Array<{ family: string; source: string }> {
-  return declarationRulesOf(withoutComments(sheet))
-    .filter(({ selectors }) => selectors.includes("@font-face"))
-    .map((rule) => ({ family: valuesOf(rule, "font-family"), source: valuesOf(rule, "src") }));
+  return fontFacesOf(withoutComments(sheet)).map((rule) => ({
+    family: valuesOf(rule, "font-family"),
+    source: valuesOf(rule, "src"),
+  }));
 }
 
 export function smartStacksOf(tokens: string): Record<string, ReadonlyArray<string>> {
