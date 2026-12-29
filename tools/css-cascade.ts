@@ -1,5 +1,5 @@
 import { segments } from "./check-font-faces-css.ts";
-import { listOf } from "./css-sheet.ts";
+import { closing, listOf } from "./css-sheet.ts";
 
 export interface Sheet {
   readonly path: string;
@@ -41,20 +41,6 @@ const ATTRIBUTE = /^\[(?<attribute>[\w-]+)(?:~?="?(?<value>[^"\]]+)"?)?\]$/u;
 const ROOT = /^(?::root|\.app|html|\*)$/u;
 const SIZE_IN_FONT =
   /(?:^|\s)(?<size>(?:[a-z-]*\((?:[^()]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*\)|[\d.]+[a-z%]+))\s*(?:\/|\s)/u;
-
-function closing(text: string, start: number): number {
-  let depth = 1;
-  let at = start;
-
-  while (depth > 0 && at < text.length) {
-    const char = text.charAt(at++);
-
-    if (char === "(") depth++;
-    if (char === ")") depth--;
-  }
-
-  return at;
-}
 
 function listed(text: string, separator: RegExp): Array<string> {
   const found: Array<string> = [];

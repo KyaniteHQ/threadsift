@@ -1,4 +1,4 @@
-import { compoundsOf, listOf, partsOf, sheetRulesOf, variantsOf } from "./css-sheet.ts";
+import { closing, compoundsOf, listOf, partsOf, sheetRulesOf, variantsOf } from "./css-sheet.ts";
 import type { Declaration, SheetRule, Source } from "./css-sheet.ts";
 
 type Finding = readonly [at: string, subject: string, message: string];
@@ -518,16 +518,7 @@ function withoutNegations(selector: string): string {
 
   if (at < 0) return selector;
 
-  let depth = 1;
-  let end = at + ":not(".length;
-
-  while (depth > 0 && end < selector.length) {
-    const char = selector.charAt(end);
-
-    if (char === "(") depth++;
-    if (char === ")") depth--;
-    end++;
-  }
+  const end = closing(selector, at + ":not(".length);
 
   return withoutNegations(selector.slice(0, at) + selector.slice(end));
 }

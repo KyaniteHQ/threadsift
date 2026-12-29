@@ -98,6 +98,20 @@ export const listOf = (text: string) => partsOf(text, (char) => char === ",");
 
 export const compoundsOf = (selector: string) => partsOf(selector, (char) => /[\s>+~]/u.test(char));
 
+export function closing(text: string, start: number): number {
+  let depth = 1;
+  let at = start;
+
+  while (depth > 0 && at < text.length) {
+    const char = text.charAt(at++);
+
+    if (char === "(") depth++;
+    if (char === ")") depth--;
+  }
+
+  return at;
+}
+
 const CHOICE = /:(?:is|where)\(/u;
 
 export function variantsOf(selector: string): Array<string> {
@@ -106,16 +120,7 @@ export function variantsOf(selector: string): Array<string> {
   if (choice === null) return [selector];
 
   const start = choice.index + choice[0].length;
-  let depth = 1;
-  let end = start;
-
-  while (depth > 0 && end < selector.length) {
-    const char = selector.charAt(end);
-
-    if (char === "(") depth++;
-    if (char === ")") depth--;
-    end++;
-  }
+  const end = closing(selector, start);
 
   return listOf(selector.slice(start, end - 1)).flatMap((option) =>
     variantsOf(selector.slice(0, choice.index) + option + selector.slice(end)),
