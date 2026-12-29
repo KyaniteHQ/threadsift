@@ -23,7 +23,10 @@ function Editor({
   beforeEffects,
 }: Readonly<Pick<Place, "item" | "read"> & { beforeEffects: Draw }>) {
   const field = useRef(null);
-  const note = useNote(item, read, { field, saved: ignored });
+  const note = useNote({ id: item, shownTitle: null, normalizedUrl: "" }, read, {
+    field,
+    saved: ignored,
+  });
   const { draft, pending, failed } = note;
 
   useLayoutEffect(() => {

@@ -37,8 +37,8 @@ export function storeForBrowser(storageOf: StorageOf, key: string, text: string)
   });
 }
 
-export function unstore(storageOf: StorageOf, key: string): boolean {
-  return changeStorage(() => {
+export function unstore(storageOf: StorageOf, key: string): void {
+  changeStorage(() => {
     storageOf().removeItem(key);
   });
 }

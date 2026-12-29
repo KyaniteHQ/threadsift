@@ -27,7 +27,7 @@ export function databaseOfKey(key: string): string | undefined {
     : database;
 }
 
-export function keyOf(prefix: StoragePrefix, database: string, id: number): string {
+function keyOf(prefix: StoragePrefix, database: string, id: number): string {
   return `${prefix}${database}.${String(id)}`;
 }
 

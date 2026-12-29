@@ -5,6 +5,7 @@ import { describe, it, onTestFinished } from "vitest";
 import { putNote } from "../web/src/data/keeping-api.ts";
 import { NoteBox } from "../web/src/reader/NoteBox.tsx";
 import { useItemDetail } from "../web/src/reader/use-item-detail.ts";
+import { useEarlyDetail } from "../web/src/store/item-detail-early.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
@@ -57,14 +58,21 @@ describe("the open Item after an edit in its Reader", () => {
 
       return state.status === "ready"
         ? createElement(NoteBox, {
-            itemId: id,
+            item: { id, shownTitle: null, normalizedUrl: "" },
             read: state.detail.note,
             saved: actions.noteSaved,
           })
         : null;
     }
 
+    function ArrivingPage({ listed }: Readonly<{ listed: boolean }>) {
+      useEarlyDetail(id);
+
+      return listed ? createElement(Reader) : null;
+    }
+
     const reader = inLibrary(name, createElement(Reader));
+    const arriving = (listed: boolean) => inLibrary(name, createElement(ArrivingPage, { listed }));
     const draw = () => openOn(page, reader);
     const shown = () => {
       assert.ok(latest !== null);
@@ -77,7 +85,32 @@ describe("the open Item after an edit in its Reader", () => {
       return state.status === "ready" ? state.detail : null;
     };
 
-    return { instance, id, reader, closed: inLibrary(name, null), draw, shown, detail };
+    const closedDuringSave = async () => {
+      const held = Promise.withResolvers<void>();
+
+      fetchStandIn(async (path, init) => {
+        if (path.endsWith("/note")) await held.promise;
+
+        return instance.request(path, init);
+      });
+
+      const { draw: redraw, close } = await draw();
+      onTestFinished(close);
+
+      await until(() => page.querySelector("textarea") !== null);
+
+      const field = page.querySelector("textarea");
+
+      assert.ok(field !== null);
+      typeInto(field, "A note.");
+      await until(() => page.querySelector("button") !== null);
+      page.querySelector("button")?.dispatchEvent(new window.Event("click", { bubbles: true }));
+      await redraw(inLibrary(name, null));
+
+      return { redraw, saves: held.resolve };
+    };
+
+    return { instance, id, reader, arriving, closedDuringSave, draw, shown, detail };
   }
 
   it("reads the Item again when it changed elsewhere before the Note was saved", async () => {
@@ -118,31 +151,26 @@ describe("the open Item after an edit in its Reader", () => {
   });
 
   it("shows the new Note when the Item is opened anew while its save is still out", async () => {
-    const { instance, id, reader, closed, draw, detail } = await opened();
-    const held = Promise.withResolvers<void>();
+    const { instance, id, reader, closedDuringSave, detail } = await opened();
+    const { redraw, saves } = await closedDuringSave();
 
-    fetchStandIn(async (path, init) => {
-      if (path.endsWith("/note")) await held.promise;
-
-      return instance.request(path, init);
-    });
-
-    const { draw: redraw, close } = await draw();
-    onTestFinished(close);
-
-    await until(() => page.querySelector("textarea") !== null);
-
-    const field = page.querySelector("textarea");
-
-    assert.ok(field !== null);
-    typeInto(field, "A note.");
-    await until(() => page.querySelector("button") !== null);
-    page.querySelector("button")?.dispatchEvent(new window.Event("click", { bubbles: true }));
-    await redraw(closed);
     await redraw(reader);
     await instance.detail(id);
     await drawn();
-    held.resolve();
+    saves();
+    await until(() => detail() !== null);
+    assert.equal(detail()?.note.body, "A note.");
+  });
+
+  it("shows the new Note when another page leads back to the Item while its save is still out", async () => {
+    const { instance, id, arriving, closedDuringSave, detail } = await opened();
+    const { redraw, saves } = await closedDuringSave();
+
+    await redraw(arriving(false));
+    await instance.detail(id);
+    await drawn();
+    await redraw(arriving(true));
+    saves();
     await until(() => detail() !== null);
     assert.equal(detail()?.note.body, "A note.");
   });

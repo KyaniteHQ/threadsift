@@ -58,8 +58,8 @@ const reduced = (world: World, action: NoteAction): World => ({
   state: noteReducer(world.state, action),
 });
 
-function sending(world: World, revision: number): World {
-  const flying = { body: world.state.draft, revision };
+function sending(world: World): World {
+  const flying = { body: world.state.draft, revision: sendRevision(world.state) };
 
   return { ...reduced(world, { kind: "send" }), flying };
 }
@@ -80,7 +80,7 @@ const served =
 
     return reduced(
       { ...world, server, unseen: wrote ? null : world.unseen, flying: null },
-      { kind: "answer", answer, revision: flying.revision },
+      { kind: "answer", answer },
     );
   };
 
@@ -97,13 +97,12 @@ const ACTIONS: Record<NoteAction["kind"], Record<string, Step>> = {
     "type the saved text back": typed(({ state }) => state.saved.body ?? ""),
   },
   send: {
-    save: (world) =>
-      noteFlags(world.state).canSave ? sending(world, sendRevision(world.state)) : null,
+    save: (world) => (noteFlags(world.state).canSave ? sending(world) : null),
     "keep mine": (world) => {
       const { newer } = world.state;
       const { pending, tooLong } = noteFlags(world.state);
 
-      return newer === null || pending || tooLong ? null : sending(world, newer.revision);
+      return newer === null || pending || tooLong ? null : sending(world);
     },
   },
   answer: Object.fromEntries(

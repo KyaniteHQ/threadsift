@@ -34,7 +34,7 @@ export function ReaderMine({
       {visitor ? (
         detail.note.body !== null && <PublicNote body={detail.note.body} />
       ) : (
-        <NoteBox key={item.id} itemId={item.id} read={detail.note} saved={noteSaved} />
+        <NoteBox key={item.id} item={item} read={detail.note} saved={noteSaved} />
       )}
     </div>
   );

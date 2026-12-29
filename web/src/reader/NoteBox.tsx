@@ -20,6 +20,7 @@ import {
   NOTE_USE_NEWER,
 } from "./reader-text.ts";
 import { useNote } from "./use-note.ts";
+import type { NamedItem } from "./use-note.ts";
 
 function Newer({
   note,
@@ -141,12 +142,12 @@ function useNoteField({ edit }: Readonly<{ edit: (text: string) => void }>) {
 }
 
 function useNoteBox({
-  itemId,
+  item,
   read,
   saved,
-}: Readonly<{ itemId: number; read: NoteView; saved: (itemRevision: number) => void }>) {
+}: Readonly<{ item: NamedItem; read: NoteView; saved: (itemRevision: number) => void }>) {
   const field = useRef<HTMLTextAreaElement>(null);
-  const note = useNote(itemId, read, { field, saved });
+  const note = useNote(item, read, { field, saved });
   const offered = note.dirty && !note.pending && !note.replaced;
   const change = useNoteField(note);
   const saveFromButton = useSaveButton(note, offered, field);

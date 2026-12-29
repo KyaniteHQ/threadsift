@@ -15,11 +15,7 @@ export interface NoteState {
 export type NoteAction =
   | { readonly kind: "type"; readonly text: string }
   | { readonly kind: "send" }
-  | {
-      readonly kind: "answer";
-      readonly answer: NoteSaveResult | null;
-      readonly revision: number;
-    }
+  | { readonly kind: "answer"; readonly answer: NoteSaveResult | null }
   | { readonly kind: "take-newer" }
   | { readonly kind: "read"; readonly note: NoteView };
 
@@ -33,8 +29,8 @@ function settledBy(state: Readonly<NoteState>, note: Readonly<NoteView>): NoteSt
     : { ...state, newer: note, attempt: "idle", unansweredRevision: null };
 }
 
-export function sendRevision({ saved, unansweredRevision }: Readonly<NoteState>): number {
-  return unansweredRevision ?? saved.revision;
+export function sendRevision({ saved, newer, unansweredRevision }: Readonly<NoteState>): number {
+  return newer?.revision ?? unansweredRevision ?? saved.revision;
 }
 
 export function noteFlags(state: Readonly<NoteState>) {
@@ -57,10 +53,10 @@ function refusedAttempt(state: Readonly<NoteState>): "restoring" | "idle" {
 
 function answered(
   state: Readonly<NoteState>,
-  { answer, revision }: Readonly<Extract<NoteAction, { kind: "answer" }>>,
+  { answer }: Readonly<Extract<NoteAction, { kind: "answer" }>>,
 ): NoteState {
   if (answer === null) {
-    return { ...state, attempt: "failed", newer: null, unansweredRevision: revision };
+    return { ...state, attempt: "failed", newer: null, unansweredRevision: sendRevision(state) };
   }
 
   switch (answer.kind) {
