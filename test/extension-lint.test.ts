@@ -1,26 +1,15 @@
 import { join } from "node:path";
 
 import type { Rule } from "@oxlint/plugins";
-import { RuleTester } from "oxlint/plugins-dev";
-import { it } from "vitest";
 
 import { extensionWaitsRule } from "../tools/oxlint/threadsift/rules/extension-waits.ts";
 import { followedMediaQueryRule } from "../tools/oxlint/threadsift/rules/followed-media-query.ts";
 import { pageStateAnswersRule } from "../tools/oxlint/threadsift/rules/page-state-answers.ts";
 import { stablePagePartsRule } from "../tools/oxlint/threadsift/rules/stable-page-parts.ts";
 import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
-
-RuleTester.describe = (_name, run) => {
-  run();
-};
-RuleTester.it = (name, run) => {
-  it(name, run);
-};
+import { tester } from "./lint-cases.ts";
 
 const filename = join(REPOSITORY_ROOT, "extension/entrypoints/options/pins-section.ts");
-const tester = new RuleTester({
-  languageOptions: { sourceType: "module", parserOptions: { lang: "ts" } },
-});
 
 function check(
   name: string,

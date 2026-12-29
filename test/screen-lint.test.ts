@@ -1,22 +1,9 @@
-import { RuleTester } from "oxlint/plugins-dev";
-import { it } from "vitest";
-
 import { boundedStorageRule } from "../tools/oxlint/threadsift/rules/bounded-storage.ts";
 import { listRoleRule } from "../tools/oxlint/threadsift/rules/list-role.ts";
 import { wholePixelScrollRule } from "../tools/oxlint/threadsift/rules/whole-pixel-scroll.ts";
+import { tsxTester } from "./lint-cases.ts";
 
-RuleTester.describe = (_name, run) => {
-  run();
-};
-RuleTester.it = (name, run) => {
-  it(name, run);
-};
-
-const tester = new RuleTester({
-  languageOptions: { sourceType: "module", parserOptions: { lang: "tsx" } },
-});
-
-tester.run("list-role", listRoleRule, {
+tsxTester.run("list-role", listRoleRule, {
   valid: [
     '<ol role="list" className="steps"><li /></ol>',
     '<div aria-hidden="true"><ul>{rows}</ul></div>',
@@ -48,7 +35,7 @@ tester.run("list-role", listRoleRule, {
   ],
 });
 
-tester.run("whole-pixel-scroll", wholePixelScrollRule, {
+tsxTester.run("whole-pixel-scroll", wholePixelScrollRule, {
   valid: [
     "pane.scrollTop -= Math.floor(top - box.top);",
     "pane.scrollLeft += pane.clientWidth; pane.scrollTop += -1;",
@@ -87,7 +74,7 @@ tester.run("whole-pixel-scroll", wholePixelScrollRule, {
 const saves = (value: string) =>
   `${value}\nexport const save = (all) => localStorage.setItem("seen", JSON.stringify(all));`;
 
-tester.run("bounded-storage", boundedStorageRule, {
+tsxTester.run("bounded-storage", boundedStorageRule, {
   valid: [
     "export const add = (seen, id) => [...seen, id];",
     saves("const next = [...seen, id];\nsave(next.slice(-20));"),

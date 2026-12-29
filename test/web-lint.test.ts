@@ -1,8 +1,5 @@
 import { join } from "node:path";
 
-import { RuleTester } from "oxlint/plugins-dev";
-import { it } from "vitest";
-
 import { blockedSaysWhyRule } from "../tools/oxlint/threadsift/rules/blocked-says-why.ts";
 import { codeInPreRule } from "../tools/oxlint/threadsift/rules/code-in-pre.ts";
 import { countedTextRule } from "../tools/oxlint/threadsift/rules/counted-text.ts";
@@ -17,24 +14,15 @@ import { nativeRefusalRule } from "../tools/oxlint/threadsift/rules/native-refus
 import { noHoverTitleRule } from "../tools/oxlint/threadsift/rules/no-hover-title.ts";
 import { noTextComparisonRule } from "../tools/oxlint/threadsift/rules/no-text-comparison.ts";
 import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
-
-RuleTester.describe = (_name, run) => {
-  run();
-};
-RuleTester.it = (name, run) => {
-  it(name, run);
-};
+import { tsxTester } from "./lint-cases.ts";
 
 const filename = join(REPOSITORY_ROOT, "web/src/library/Sample.tsx");
-const tester = new RuleTester({
-  languageOptions: { sourceType: "module", parserOptions: { lang: "tsx" } },
-});
 
 const valid = (...codes: ReadonlyArray<string>) => codes.map((code) => ({ code, filename }));
 const invalid = (...cases: ReadonlyArray<readonly [string, string]>) =>
   cases.map(([messageId, code]) => ({ code, filename, errors: [{ messageId }] }));
 
-tester.run("live-region", liveRegionRule, {
+tsxTester.run("live-region", liveRegionRule, {
   valid: valid(
     'const A = ({ text }) => <p role="alert">{text}</p>;',
     "const A = ({ id, state }) => <output id={id}>{state}</output>;",
@@ -77,7 +65,7 @@ tester.run("live-region", liveRegionRule, {
   ),
 });
 
-tester.run("id-reference", idReferenceRule, {
+tsxTester.run("id-reference", idReferenceRule, {
   valid: valid(
     "const A = ({ id, open }) => <><button aria-controls={open ? id : undefined} />{open ? <div id={id} /> : null}</>;",
     "const A = ({ id }) => <><input aria-describedby={id} /><p id={id}>{HELP}</p></>;",
@@ -108,7 +96,7 @@ tester.run("id-reference", idReferenceRule, {
   ),
 });
 
-tester.run("key-handler", keyHandlerRule, {
+tsxTester.run("key-handler", keyHandlerRule, {
   valid: valid(
     'const close = (event) => { if (event.key !== "Escape" || event.defaultPrevented) return; event.preventDefault(); leave(); };',
     'const move = (event) => { if (hasModifier(event)) return; if (event.key === "End") last(); };',
@@ -149,7 +137,7 @@ tester.run("key-handler", keyHandlerRule, {
   ),
 });
 
-tester.run("focus-after-await", focusAfterAwaitRule, {
+tsxTester.run("focus-after-await", focusAfterAwaitRule, {
   valid: valid(
     "async function save() { const watch = watchFocus(); await send(); if (watch.unmoved()) field.focus(); }",
     "async function save() { field.focus(); await send(); }",
@@ -175,7 +163,7 @@ tester.run("focus-after-await", focusAfterAwaitRule, {
   ),
 });
 
-tester.run("focus-place", focusPlaceRule, {
+tsxTester.run("focus-place", focusPlaceRule, {
   valid: valid(
     "const at = rows.findIndex((row) => row.contains(document.activeElement));",
     "const lost = document.activeElement === document.body;",
@@ -201,7 +189,7 @@ tester.run("focus-place", focusPlaceRule, {
   ),
 });
 
-tester.run("native-refusal", nativeRefusalRule, {
+tsxTester.run("native-refusal", nativeRefusalRule, {
   valid: valid(
     'const A = () => <input type="number" min={0} onInvalid={reject} aria-invalid={rejected} />;',
     'const A = () => <input type="text" value={value} onChange={change} />;',
@@ -215,7 +203,7 @@ tester.run("native-refusal", nativeRefusalRule, {
   ),
 });
 
-tester.run("no-text-comparison", noTextComparisonRule, {
+tsxTester.run("no-text-comparison", noTextComparisonRule, {
   valid: valid(
     'import { LABELS } from "../base/text.ts"; const wide = LABELS[kind] === undefined;',
     'import { KINDS } from "./kinds.ts"; const saved = kind === KINDS.saved;',
@@ -238,7 +226,7 @@ tester.run("no-text-comparison", noTextComparisonRule, {
   ),
 });
 
-tester.run("counted-text", countedTextRule, {
+tsxTester.run("counted-text", countedTextRule, {
   valid: valid(
     'const MANY = "{count} topics"; const label = (count) => plural(count, "1 topic", MANY);',
     'const DAYS = "{days} days"; const label = filled(DAYS, { days: String(LIMIT_DAYS) });',
@@ -262,7 +250,7 @@ tester.run("counted-text", countedTextRule, {
   ),
 });
 
-tester.run("interface-text", interfaceTextRule, {
+tsxTester.run("interface-text", interfaceTextRule, {
   valid: valid(
     'const TEXT = { apply: "Install it in the container, then restart the container." };',
     'const TEXT = { title: "Delete this item?", stateAhead: "It is newer. It stays as it is." };',
@@ -291,7 +279,7 @@ tester.run("interface-text", interfaceTextRule, {
   ),
 });
 
-tester.run("code-in-pre", codeInPreRule, {
+tsxTester.run("code-in-pre", codeInPreRule, {
   valid: valid(
     "const A = () => <pre>\n<code>{COMMAND}</code>\n</pre>;",
     "const A = () => <pre><samp>{output}</samp></pre>;",
@@ -303,7 +291,7 @@ tester.run("code-in-pre", codeInPreRule, {
   ),
 });
 
-tester.run("list-markup", listMarkupRule, {
+tsxTester.run("list-markup", listMarkupRule, {
   valid: valid(
     "const A = ({ tags }) => <ul>{tags.map((tag) => <li key={tag}>{tag}</li>)}</ul>;",
     'const A = () => <div className="bones" aria-hidden="true"><div>{LINES.map((at) => <p key={at} />)}</div></div>;',
@@ -320,7 +308,7 @@ tester.run("list-markup", listMarkupRule, {
   ),
 });
 
-tester.run("no-hover-title", noHoverTitleRule, {
+tsxTester.run("no-hover-title", noHoverTitleRule, {
   valid: [
     ...valid(
       'const A = () => <iframe title="Sign in" src={URL} />;',
@@ -344,7 +332,7 @@ tester.run("no-hover-title", noHoverTitleRule, {
   ),
 });
 
-tester.run("blocked-says-why", blockedSaysWhyRule, {
+tsxTester.run("blocked-says-why", blockedSaysWhyRule, {
   valid: valid(
     "const A = ({ sending }) => <button aria-disabled={sending}>{SAVE}</button>;",
     "const A = ({ why, id }) => <button aria-disabled={why !== null} aria-describedby={why === null ? undefined : id}>{SAVE}</button>;",

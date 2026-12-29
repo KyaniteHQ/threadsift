@@ -2,20 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { RuleTester } from "oxlint/plugins-dev";
 import { it } from "vitest";
 
 import plugin from "../tools/oxlint/threadsift/index.ts";
 import { METHODS_WITHOUT_VISIT } from "../tools/oxlint/threadsift/rules/late-navigation.ts";
 import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
+import { tsxTester } from "./lint-cases.ts";
 import { FORMS } from "./web-answer-forms.ts";
-
-RuleTester.describe = (_name, run) => {
-  run();
-};
-RuleTester.it = (name, run) => {
-  it(name, run);
-};
 
 const filename = join(REPOSITORY_ROOT, "web/src/settings/Probe.tsx");
 
@@ -436,16 +429,12 @@ it("knows each method of Route that no visit protects", () => {
   assert.deepEqual(Object.fromEntries(unprotected), Object.fromEntries(METHODS_WITHOUT_VISIT));
 });
 
-const tester = new RuleTester({
-  languageOptions: { sourceType: "module", parserOptions: { lang: "tsx" } },
-});
-
 for (const [name, { valid, invalid }] of Object.entries(PROBES)) {
   const rule = Object.entries(plugin.rules).find(([each]) => each === name)?.[1];
 
   if (rule === undefined) throw new Error(`The plugin has no rule ${name}`);
 
-  tester.run(name, rule, {
+  tsxTester.run(name, rule, {
     valid: valid.map((code) => ({ code, filename })),
     invalid: [
       ...invalid,

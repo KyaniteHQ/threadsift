@@ -1,24 +1,11 @@
 import { join } from "node:path";
 
-import { RuleTester } from "oxlint/plugins-dev";
-import { it } from "vitest";
-
 import { testCleanupRule } from "../tools/oxlint/threadsift/rules/test-cleanup.ts";
 import { testClockRule } from "../tools/oxlint/threadsift/rules/test-clock.ts";
 import { testProofRule } from "../tools/oxlint/threadsift/rules/test-proof.ts";
 import { testWaitRule } from "../tools/oxlint/threadsift/rules/test-wait.ts";
 import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
-
-RuleTester.describe = (_name, run) => {
-  run();
-};
-RuleTester.it = (name, run) => {
-  it(name, run);
-};
-
-const tester = new RuleTester({
-  languageOptions: { sourceType: "module", parserOptions: { lang: "ts" } },
-});
+import { tester } from "./lint-cases.ts";
 
 const inTest = join(REPOSITORY_ROOT, "test/any.test.ts");
 

@@ -5,20 +5,13 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { RuleTester } from "oxlint/plugins-dev";
 import { expect, it } from "vitest";
 
 import config from "../oxlint.config.ts";
 import plugin from "../tools/oxlint/threadsift/index.ts";
 import { browserStorageRule } from "../tools/oxlint/threadsift/rules/browser-storage.ts";
 import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
-
-RuleTester.describe = (_name, run) => {
-  run();
-};
-RuleTester.it = (name, run) => {
-  it(name, run);
-};
+import { tsxTester } from "./lint-cases.ts";
 
 interface Cases {
   readonly right: ReadonlyArray<string>;
@@ -319,17 +312,13 @@ const CASES: Readonly<Record<string, Cases>> = {
   },
 };
 
-const tester = new RuleTester({
-  languageOptions: { sourceType: "module", parserOptions: { lang: "tsx" } },
-});
-
 const { rules } = plugin;
 
 for (const [name, { right, wrong }] of Object.entries(CASES)) {
   const rule = Object.entries(rules).find(([each]) => each === name)?.[1];
 
   assert.ok(rule, `${name} is no rule`);
-  tester.run(name, rule, {
+  tsxTester.run(name, rule, {
     valid: [...right],
     invalid: Object.entries(wrong).flatMap(([messageId, codes]) =>
       codes.map((code) => ({ code, errors: [{ messageId }] })),
@@ -341,7 +330,7 @@ const door = join(REPOSITORY_ROOT, "web/src/base/door.ts");
 const page = join(REPOSITORY_ROOT, "web/src/app/page.ts");
 const options = [["web/src/base/door.ts"]];
 
-tester.run("browser-storage", browserStorageRule, {
+tsxTester.run("browser-storage", browserStorageRule, {
   valid: [
     { code: "storage.setItem(key, text);", filename: door, options },
     { code: "storeInLibrary(key, text); cache.setItem(entry);", filename: page, options },

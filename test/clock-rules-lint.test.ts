@@ -1,20 +1,7 @@
-import { RuleTester } from "oxlint/plugins-dev";
-import { it } from "vitest";
-
 import { elapsedClockRule } from "../tools/oxlint/threadsift/rules/elapsed-clock.ts";
 import { noModuleStateRule } from "../tools/oxlint/threadsift/rules/no-module-state.ts";
 import { oneSidedAgeRule } from "../tools/oxlint/threadsift/rules/one-sided-age.ts";
-
-RuleTester.describe = (_name, run) => {
-  run();
-};
-RuleTester.it = (name, run) => {
-  it(name, run);
-};
-
-const tester = new RuleTester({
-  languageOptions: { sourceType: "module", parserOptions: { lang: "ts" } },
-});
+import { tester } from "./lint-cases.ts";
 
 tester.run("one-sided-age", oneSidedAgeRule, {
   valid: [
