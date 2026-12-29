@@ -138,7 +138,7 @@ function calledIn(found: Module, body: string): ReadonlySet<string> {
 interface Resolved {
   readonly file: string;
   readonly body: string;
-  readonly called: ReadonlySet<string>;
+  readonly found: Module;
   readonly path: ReadonlySet<string>;
 }
 
@@ -151,7 +151,7 @@ function bodyAt(file: string, name: string, seen: ReadonlySet<string>): Resolved
   const body = found.functions.get(name) ?? found.inner.get(name);
   const path = new Set([...seen, key]);
 
-  if (body !== undefined) return { file, body, called: calledIn(found, body), path };
+  if (body !== undefined) return { file, body, found, path };
 
   const imported = found.imports.get(name);
 
@@ -175,7 +175,7 @@ export function mentions(
   return (
     at !== null &&
     (wanted.test(at.body) ||
-      [...at.called].some((called) => mentions(at.file, called, wanted, at.path)))
+      [...calledIn(at.found, at.body)].some((called) => mentions(at.file, called, wanted, at.path)))
   );
 }
 
@@ -200,7 +200,9 @@ function requestThrough(
 
   if (SENDS.test(at.body)) return GIVEN_METHOD.test(at.body) ? null : "read";
 
-  return strongest([...at.called].map((called) => requestThrough(at.file, called, at.path)));
+  return strongest(
+    [...calledIn(at.found, at.body)].map((called) => requestThrough(at.file, called, at.path)),
+  );
 }
 
 export function importedFrom(
