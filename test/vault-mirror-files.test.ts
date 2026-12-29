@@ -78,6 +78,24 @@ describe("the Folder Vault mirror holds every file of the library, and none that
       Date.now(),
     );
 
+  const staged = async (slugs: ReadonlyArray<string>, count: number, size: number) => {
+    const ids = await pasteInOrder(
+      instance,
+      slugs.map((slug) => [slug, { title: slug }] as const),
+    );
+    const sets = ids.map((id) => imagesOf(id, 1, count, size));
+
+    await Promise.all(sets.map((images) => storeImages(instance, images)));
+
+    return sets;
+  };
+
+  const assertImages = ({ images }: Awaited<ReturnType<typeof staged>>[number]) => {
+    for (const { key, bytes } of images) {
+      assert.ok(readFileSync(`${vault.path}/${pathOf(key)}`).equals(bytes), key);
+    }
+  };
+
   it("writes the images of an Item before its note, over more than one sweep when they are large", async () => {
     const large = await paste(instance, "large", { title: "Large" });
     const small = await paste(instance, "small", { title: "Small" });
@@ -93,30 +111,21 @@ describe("the Folder Vault mirror holds every file of the library, and none that
     assert.equal(holds(itemNote(large)), false);
 
     await mirrored();
-
-    for (const { key, bytes } of images) {
-      assert.ok(readFileSync(`${vault.path}/${pathOf(key)}`).equals(bytes), key);
-    }
-
+    assertImages({ itemId: large, images });
     assert.ok(holds(itemNote(large)));
     assert.ok(holds(itemNote(small)));
   });
 
   it("writes the images and the notes of several Items in one sweep", async () => {
-    const ids = await pasteInOrder(
-      instance,
-      ["one", "two", "three"].map((slug) => [slug, { title: slug }] as const),
-    );
-    const staged = ids.map((id) => imagesOf(id, 1, 2, 1000));
+    const sets = await staged(["one", "two", "three"], 2, 1000);
 
-    await Promise.all(staged.map((images) => storeImages(instance, images)));
     await connected();
     await nextSweep(instance);
 
-    const paths = staged.flatMap(({ images }) => images.map(({ key }) => pathOf(key)));
+    const paths = sets.flatMap(({ images }) => images.map(({ key }) => pathOf(key)));
 
     assert.deepEqual(
-      [...paths, ...ids.map((id) => itemNote(id))].filter((path) => !holds(path)),
+      [...paths, ...sets.map(({ itemId }) => itemNote(itemId))].filter((path) => !holds(path)),
       [],
     );
   });
@@ -141,24 +150,6 @@ describe("the Folder Vault mirror holds every file of the library, and none that
     });
 
     return { asked, most: () => most };
-  };
-
-  const staged = async (slugs: ReadonlyArray<string>, count: number, size: number) => {
-    const ids = await pasteInOrder(
-      instance,
-      slugs.map((slug) => [slug, { title: slug }] as const),
-    );
-    const sets = ids.map((id) => imagesOf(id, 1, count, size));
-
-    await Promise.all(sets.map((images) => storeImages(instance, images)));
-
-    return sets;
-  };
-
-  const assertImages = ({ images }: Awaited<ReturnType<typeof staged>>[number]) => {
-    for (const { key, bytes } of images) {
-      assert.ok(readFileSync(`${vault.path}/${pathOf(key)}`).equals(bytes), key);
-    }
   };
 
   it("reads six images at once, and in one sweep no more than the bytes it may write", async () => {
