@@ -120,7 +120,11 @@ function killsChild(context: Context, kill: Call, child: string | null): boolean
   const [group] = kill.arguments;
   const names = group === undefined ? new Set<string>() : namesIn(context, group);
 
-  return names.has(child) || ![...names].some((name) => startedNames(context).has(name));
+  if (names.has(child) || names.size === 0) return true;
+
+  const started = startedNames(context);
+
+  return ![...names].some((name) => started.has(name));
 }
 
 function startedNames(context: Context): ReadonlySet<string> {
