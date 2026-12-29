@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 
+import { resolvedColor } from "../tools/check-styles-color.ts";
 import { cssProblems } from "../tools/css-rules.ts";
 
 const problemsOf = (text: string) => cssProblems([{ path: "a.css", text }], []);
@@ -169,6 +170,12 @@ const ACCEPTED = [
 
 it.each(ACCEPTED)("accepts %s", (text) => {
   expect(problemsOf(text)).toStrictEqual([]);
+});
+
+it("refuses a colour function with an empty argument", () => {
+  expect(() => resolvedColor("light-dark(#1f2423,, #f1efe7)", {}, "dark")).toThrow(
+    "the check cannot read the colour",
+  );
 });
 
 it("names the line and the whole selector of a nested rule", () => {
