@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { WholeCount } from "./whole-count.ts";
 
-const Counts = z.record(z.string(), WholeCount).readonly();
+export const CountsSchema = z.record(z.string(), WholeCount).readonly();
 
 export const CheckCursorSchema = z
   .object({
@@ -10,7 +10,7 @@ export const CheckCursorSchema = z
     offset: WholeCount,
     line: WholeCount,
     crc: WholeCount,
-    rows: Counts,
+    rows: CountsSchema,
     open: WholeCount,
   })
   .readonly();
