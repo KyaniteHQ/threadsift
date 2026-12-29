@@ -3,13 +3,18 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
-import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
 import { accept } from "./accept-fixtures.ts";
 import { chatModel } from "./chat-model.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { saveProvider, until } from "./library-fixtures.ts";
 import type { Listening } from "./loopback-server.ts";
-import { gapRows, pasteTopics, proposeGap, storePage } from "./overview-gap-fixtures.ts";
+import {
+  gapRows,
+  overviewOf,
+  pasteTopics,
+  proposeGap,
+  storePage,
+} from "./overview-gap-fixtures.ts";
 import { seedTopicItems } from "./pin-fixtures.ts";
 import { proposeTopics, topicId } from "./topic-accept-fixtures.ts";
 import { nextSweep } from "./weekly-claim-fixtures.ts";
@@ -40,15 +45,12 @@ describe("the overview of a Topic", () => {
     await model.stop();
   });
 
-  const overviewOf = async (key: string) =>
-    (await instance.read("GET", `/api/topics/${key}`, TopicPageSchema)).overview;
-
   const written = async (key: string) => {
     assert.equal((await instance.send("POST", `/api/topics/${key}/overview`)).status, 202);
 
     return until(
       "the overview is written",
-      () => overviewOf(key),
+      () => overviewOf(instance, key),
       ({ state }) => state === "idle",
     );
   };
@@ -102,7 +104,7 @@ describe("the overview of a Topic", () => {
     assert.equal(decided.status, 200);
     await until(
       "the overview covers both Items",
-      () => overviewOf("survivor"),
+      () => overviewOf(instance, "survivor"),
       ({ builtFrom }) => builtFrom === 2,
     );
     assert.deepEqual(asked, [{ topic: "Survivor", added: [moved] }]);

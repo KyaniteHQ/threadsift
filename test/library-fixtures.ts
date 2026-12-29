@@ -88,6 +88,10 @@ export async function saveProvider(instance: Instance, baseUrl = REFUSED_ADDRESS
   assert.equal(saved.status, 200);
 }
 
+export async function deleteItem(instance: Instance, id: number): Promise<void> {
+  assert.equal((await instance.send("DELETE", `/api/items/${String(id)}`)).status, 204);
+}
+
 const LAST_STATE = { depth: 3, maxArrayLength: 10, maxStringLength: 200, breakLength: Infinity };
 
 export function until<Value, Done extends Value>(

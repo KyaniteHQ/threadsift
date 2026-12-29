@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { ProposalState } from "../src/core/contract/proposal-contract.ts";
+import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
 import type { topicPages } from "../src/core/schema/schema.ts";
 import type { Instance } from "./instance.ts";
 import { inOrder, pasteInOrder } from "./library-fixtures.ts";
@@ -74,6 +75,9 @@ export function storePage(
 }
 
 export const body = (error: string) => JSON.stringify({ error });
+
+export const overviewOf = async (instance: Instance, key: string) =>
+  (await instance.read("GET", `/api/topics/${key}`, TopicPageSchema)).overview;
 
 export const jobTopics = (instance: Instance) =>
   instance.database
