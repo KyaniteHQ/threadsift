@@ -5,6 +5,7 @@ import { definitionOf, isParameter } from "../shared/bindings.ts";
 import {
   calledMethod,
   childrenOf,
+  contains,
   enclosing,
   FUNCTIONS,
   keyOf,
@@ -226,10 +227,7 @@ function startsOutside(context: Context, name: Node, loop: Node): boolean {
 
   const declared = definitionOf(context, name)?.node;
 
-  return (
-    declared !== undefined &&
-    !(loop.range[0] <= declared.range[0] && declared.range[1] <= loop.range[1])
-  );
+  return declared !== undefined && !contains(loop, declared);
 }
 
 function growsByCopy(context: Context, { left, right }: ESTree.AssignmentExpression): boolean {

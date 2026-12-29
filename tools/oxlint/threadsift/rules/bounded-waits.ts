@@ -6,6 +6,7 @@ import { outerFunction } from "../shared/test-syntax.ts";
 import {
   calledMethod,
   calledName,
+  contains,
   enclosing,
   FUNCTIONS,
   keyOf,
@@ -211,7 +212,7 @@ function isServer(context: Context, node: Node): boolean {
 
 function dropsConnections(context: Context, scope: Node, server: string, wait: Node): boolean {
   return someWithin(scope, (inner) => {
-    if (inner.type !== "CallExpression" || isWithin(inner, wait)) return false;
+    if (inner.type !== "CallExpression" || contains(wait, inner)) return false;
 
     if (inner.callee.type === "MemberExpression") {
       return (
@@ -230,10 +231,6 @@ function dropsConnections(context: Context, scope: Node, server: string, wait: N
       dropsConnections(context, helper, parameter.name, wait)
     );
   });
-}
-
-function isWithin(inner: Node, outer: Node): boolean {
-  return outer.range[0] <= inner.range[0] && inner.range[1] <= outer.range[1];
 }
 
 function closedServer(context: Context, node: ESTree.MemberExpression): Node | null {

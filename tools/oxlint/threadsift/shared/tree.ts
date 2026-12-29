@@ -66,6 +66,10 @@ export function precedes(first: Node, second: Node): boolean {
   return first.range[1] <= second.range[0];
 }
 
+export function contains(outer: Node, inner: Node): boolean {
+  return outer.range[0] <= inner.range[0] && inner.range[1] <= outer.range[1];
+}
+
 export const LOOPS: ReadonlySet<string> = new Set([
   "DoWhileStatement",
   "ForInStatement",

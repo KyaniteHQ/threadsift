@@ -4,7 +4,7 @@ import { functionAround, isFunction } from "./tree.ts";
 import type { FunctionNode } from "./tree.ts";
 
 export { functionAround, isFunction };
-export { calledName, propertyOf as memberName } from "./tree.ts";
+export { calledName, contains, precedes as isBefore, propertyOf as memberName } from "./tree.ts";
 export type { FunctionNode };
 
 export type Node = ESTree.Node;
@@ -100,12 +100,4 @@ export function leaves(statement: Node | null): boolean {
     EXITS.has(statement.type) ||
     (statement.type === "BlockStatement" && statement.body.some((each) => leaves(each)))
   );
-}
-
-export function isBefore(first: Node, second: Node): boolean {
-  return first.range[1] <= second.range[0];
-}
-
-export function contains(outer: Node, inner: Node): boolean {
-  return outer.range[0] <= inner.range[0] && inner.range[1] <= outer.range[1];
 }

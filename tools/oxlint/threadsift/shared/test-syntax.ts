@@ -1,7 +1,7 @@
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { variableOf } from "./bindings.ts";
-import { functionAround, isFunction } from "./tree.ts";
+import { contains, functionAround, isFunction } from "./tree.ts";
 
 export { functionAround, isFunction, variableOf };
 export { calledMethod as methodOf, calledName } from "./tree.ts";
@@ -47,7 +47,7 @@ export function outerFunction(node: Node): Node | null {
 }
 
 export function isWithin(node: Node, outer: Node): boolean {
-  return node.range[0] >= outer.range[0] && node.range[1] <= outer.range[1];
+  return contains(outer, node);
 }
 
 export function siblingsOf(node: Node): {
