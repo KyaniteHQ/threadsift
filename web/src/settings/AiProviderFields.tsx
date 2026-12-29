@@ -1,4 +1,4 @@
-import { useCallback, useId } from "react";
+import { useId } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 
 import {
@@ -13,6 +13,7 @@ import { joined } from "../kit/FormField.tsx";
 import { Icon } from "../kit/Icon.tsx";
 import { SETTING_BOX } from "../kit/SettingParts.tsx";
 import { AI_TEXT, CLI_TEXT, unavailableSentence } from "./ai-text.ts";
+import { useUnlessDisabled } from "./ChoiceList.tsx";
 import type { useAiForm } from "./use-ai-form.ts";
 
 type Fields = ReturnType<typeof useAiForm>["fields"];
@@ -36,12 +37,7 @@ function AiSelect({
 }>) {
   const id = useId();
   const helpId = `${id}-help`;
-  const guarded = useCallback(
-    (event: ChangeEvent<HTMLSelectElement>) => {
-      if (!disabled) change(event);
-    },
-    [disabled, change],
-  );
+  const guarded = useUnlessDisabled(disabled, change);
 
   return (
     <div className="fld mb-[1lh]">
