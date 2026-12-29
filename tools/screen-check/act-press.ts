@@ -422,7 +422,7 @@ async function typeEverywhere(
   }
 }
 
-export interface Share {
+interface Share {
   readonly at: number;
   readonly of: number;
 }

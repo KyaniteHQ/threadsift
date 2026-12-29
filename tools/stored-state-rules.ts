@@ -12,7 +12,7 @@ export type UnitId = `src/${string}.ts#${string}`;
 
 export type Exemptions = Readonly<Record<UnitId, string>>;
 
-export interface Derivation {
+interface Derivation {
   readonly from: ReadonlyArray<Touched>;
   readonly to: Touched;
   readonly naming?: string;

@@ -18,7 +18,7 @@ const SHORT_WINDOW = 420;
 const WAITING_MS = 500;
 const DEEPEST = 3;
 
-export interface Assigned {
+interface Assigned {
   readonly controls: ReadonlyArray<Control>;
   readonly known: ReadonlySet<string>;
 }

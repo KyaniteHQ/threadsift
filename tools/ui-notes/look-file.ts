@@ -5,7 +5,7 @@ import type { z } from "zod";
 import { LookValuesSchema, sharedKeys } from "../../src/core/contract/look-contract.ts";
 import type { Instance } from "../sample-instance/instance.ts";
 
-export interface LookFile {
+interface LookFile {
   readonly file: string;
   readonly wanted: z.infer<typeof LookValuesSchema>;
 }

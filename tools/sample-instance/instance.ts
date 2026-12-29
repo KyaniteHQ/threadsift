@@ -217,7 +217,7 @@ async function call(
   return response.status === 204 ? null : answerJson(`${method} ${path}`, response, AnswerSchema);
 }
 
-export interface NewInstance {
+interface NewInstance {
   readonly base: string;
   readonly code: string;
 }

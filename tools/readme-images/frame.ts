@@ -19,7 +19,7 @@ function cssWidth(raw: string): number {
   return readFileSync(raw).readUInt32BE(PNG_WIDTH_AT) / SCALE;
 }
 
-export interface Framed {
+interface Framed {
   readonly raws: ReadonlyArray<string>;
   readonly theme: Theme;
   readonly columns?: number;

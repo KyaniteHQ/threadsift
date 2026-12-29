@@ -32,7 +32,7 @@ const OperationSchema = z.object({ responses: z.record(z.string(), z.unknown()) 
 const SCHEMA_NAME = /#\/components\/schemas\/(?<name>[^"]+)/gu;
 const PARAMETER = /\{[^}]+\}/gu;
 
-export interface Route503 {
+interface Route503 {
   readonly method: string;
   readonly template: string;
   readonly matches: (path: string) => boolean;

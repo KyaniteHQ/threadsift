@@ -753,7 +753,7 @@ const openedHeadings = () =>
       heading.closest("header")?.parentElement?.closest("main, section, article") !== null,
   );
 
-export interface Headings {
+interface Headings {
   readonly pages: number;
   readonly opened: number;
   readonly untitled: ReadonlyArray<string>;

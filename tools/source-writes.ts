@@ -61,7 +61,7 @@ interface Slot {
   readonly key: string;
 }
 
-export interface Elements {
+interface Elements {
   readonly writes: Array<Write>;
   readonly slots: Array<Slot>;
   readonly awaited: Array<Node>;

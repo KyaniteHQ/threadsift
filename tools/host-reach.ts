@@ -6,7 +6,7 @@ import { ownAddresses } from "../src/targets/node/network.ts";
 const RESERVED_NAME = /\.(?:invalid|test)\.?$/iu;
 const LOCAL_NAME = /^(?:.+\.)?localhost\.?$/iu;
 
-export type HostReach = "local" | "reserved" | "outside";
+type HostReach = "local" | "reserved" | "outside";
 
 const REFUSING_PROXY = "http://a-test-asked-another-machine.localhost:9";
 

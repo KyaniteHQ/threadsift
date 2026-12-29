@@ -41,7 +41,7 @@ const VersionSchema = z.object({
 
 export type Version = Readonly<z.infer<typeof VersionSchema>>;
 
-export interface VersionFile {
+interface VersionFile {
   readonly path: string;
   readonly read: (text: string) => Version;
   readonly write: (text: string, version: Version) => string;

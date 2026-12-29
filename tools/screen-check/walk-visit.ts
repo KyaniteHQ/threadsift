@@ -43,7 +43,7 @@ interface Held {
   readonly go: () => void;
 }
 
-export interface Landmark {
+interface Landmark {
   readonly role: Parameters<Page["getByRole"]>[0];
   readonly name: string;
 }

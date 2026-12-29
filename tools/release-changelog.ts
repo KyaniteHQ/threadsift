@@ -11,7 +11,7 @@ interface ReleaseSection {
   readonly notes: string;
 }
 
-export interface ChangelogCut {
+interface ChangelogCut {
   readonly after: string;
   readonly heading: string;
   readonly notes: string;
