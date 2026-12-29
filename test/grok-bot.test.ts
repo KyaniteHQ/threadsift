@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
-import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { GrokBotSaveResponseSchema, KEY_NEEDED } from "../src/core/contract/grok-bot-contract.ts";
 import { ADDRESS, KEY, OTHER_ADDRESS, PATH, saved } from "./grok-bot-fixtures.ts";
 import { storedBytes } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+import { createAgentToken } from "./mcp-client.ts";
 
 describe("Save seals the key, never returns it, and asks for a new key with a new address", () => {
   let instance: Instance;
@@ -125,10 +125,7 @@ describe("the Grok Bot key is for the owner only and is never stored unsealed", 
     try {
       await owner.setUp();
 
-      const { value } = await owner.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
-        name: "grok-bot-access",
-        scopes: ["read", "add"],
-      });
+      const { value } = await createAgentToken(owner, "grok-bot-access");
       const calls = [
         ["GET", PATH],
         ["PUT", PATH],

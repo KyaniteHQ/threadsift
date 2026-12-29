@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
-import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { mergesOf } from "./lost-highlight-fixtures.ts";
+import { createAgentToken } from "./mcp-client.ts";
 import { seedProposal } from "./proposal-seed.ts";
 import type { SeedState } from "./proposal-seed.ts";
 import { proposeTopics } from "./topic-accept-fixtures.ts";
@@ -61,10 +61,7 @@ describe("the Proposals routes", () => {
       tags: ["machine learning", "llm", "llms"],
     });
     ids = tagIds(instance);
-    ({ value: token } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
-      name: "proposals",
-      scopes: ["read", "add"],
-    }));
+    ({ value: token } = await createAgentToken(instance, "proposals"));
   });
 
   afterAll(() => instance.close());
