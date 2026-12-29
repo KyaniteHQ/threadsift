@@ -174,13 +174,11 @@ export function measure({ target, text, nearEdge, within = "*" }: Floors): Measu
     return boxed(element) ? [written, Math.round(element.getBoundingClientRect().left)] : [written];
   };
 
-  const grouped = nearEdge > 0 ? [...root.querySelectorAll(groups)] : [];
+  const grouped = Map.groupBy(nearEdge > 0 ? texts : [], (element) => element.closest(groups));
 
-  const nearEdges = grouped.flatMap((group) => {
-    const placed = texts.flatMap((element) =>
-      element.closest(groups) === group && element.closest(filled) === null
-        ? [{ element, starts: startsOf(element) }]
-        : [],
+  const nearEdges = [...root.querySelectorAll(groups)].flatMap((group) => {
+    const placed = (grouped.get(group) ?? []).flatMap((element) =>
+      element.closest(filled) === null ? [{ element, starts: startsOf(element) }] : [],
     );
 
     return placed.flatMap(({ element, starts }, index) => {
