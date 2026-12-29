@@ -473,11 +473,18 @@ export const DECIDED_WAITS: ReadonlyArray<Omit<Making, "to">> = Object.entries(W
 
 type MadeRows = Omit<Making, "from" | "to"> & { readonly table: TableName };
 
+const CURRENT_DIGEST_READS = {
+  "items.generation": "advancing the Item keeps every previously eligible Digest current",
+  "digests.generation":
+    "a replacement has a new Digest id and the answer checks the id and generation",
+};
+
 export const MADE_ROWS: ReadonlyArray<MadeRows> = [
   {
     table: "relatedItems",
     madeBy: ["src/features/related/core/related-input.ts#readPick"],
     alsoReads: {
+      ...CURRENT_DIGEST_READS,
       "items.savedAt": "it orders the candidates and never changes",
       "searchParts.kind": "the search only finds the candidates",
     },
@@ -485,7 +492,10 @@ export const MADE_ROWS: ReadonlyArray<MadeRows> = [
   {
     table: "topicPages",
     madeBy: ["src/features/wiki/core/topic-overview-input.ts#readOverview"],
-    alsoReads: { "digests.createdAt": "it only orders the Items, and changes with their Digest" },
+    alsoReads: {
+      ...CURRENT_DIGEST_READS,
+      "digests.createdAt": "it only orders the Items, and changes with their Digest",
+    },
   },
   {
     table: "mirrorNotes",
