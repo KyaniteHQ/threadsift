@@ -1,10 +1,8 @@
 import { join } from "node:path";
 
-import { chromium } from "@playwright/test";
-import { z } from "zod";
-
 import { catalogKey } from "../../src/core/contract/catalog-key.ts";
 import { itemPath } from "../../src/core/contract/item-path.ts";
+import { TopicIndexSchema } from "../../src/core/contract/topic-index-contract.ts";
 import { seedHardItems } from "../sample-instance/hard-items.ts";
 import type { Instance } from "../sample-instance/instance.ts";
 import { buildApp, inScratch } from "../sample-instance/scratch.ts";
@@ -18,7 +16,7 @@ import { RIGHT_TO_LEFT, seedRightToLeft } from "./act-seed.ts";
 import { restoringRoutes } from "./act-stage.ts";
 import type { Crew } from "./act-stage.ts";
 import { walkPlan } from "./walk-plan.ts";
-import { linesOf, partNamed, Turns } from "./walk-screens.ts";
+import { launchBrowser, linesOf, partNamed, seconds, Turns } from "./walk-screens.ts";
 import type { WalkPlan } from "./walk-screens.ts";
 import type { Finding } from "./walk-visit.ts";
 
@@ -27,14 +25,12 @@ const AT_ONCE = 6;
 const PRESS_PARTS = 2;
 const LEFT_OUT = new Set(["library-empty", "topic-without-overview"]);
 
-const TopicsSchema = z.object({ topics: z.array(z.object({ key: z.string(), name: z.string() })) });
-
 async function planOf(
   instance: Instance,
   ids: Readonly<Record<string, number>>,
   rightToLeft: number,
 ): Promise<Pick<WalkPlan, "looks" | "screens">> {
-  const { topics } = TopicsSchema.parse(await instance.send("GET", "/api/topics"));
+  const { topics } = TopicIndexSchema.parse(await instance.send("GET", "/api/topics"));
   const key = catalogKey(RIGHT_TO_LEFT.topic);
   const hebrew = topics.find((topic) => topic.key === key);
   const other = topics.find((topic) => topic.key !== key);
@@ -91,8 +87,6 @@ async function partFaults(crew: Crew, at: number): Promise<ReadonlyArray<Finding
   return [...findings, ...unseen(planted)];
 }
 
-const seconds = (from: number) => `${((performance.now() - from) / 1000).toFixed(1)} s`;
-
 const started = performance.now();
 const part = partNamed(process.argv.slice(2));
 
@@ -110,14 +104,7 @@ await inScratch("threadsift-actions-", async (scratch, held) => {
   const rightToLeft = await seedRightToLeft(instance);
   const { looks, screens } = await planOf(instance, { ...ids, ...hard }, rightToLeft);
   const restoring = await restoringRoutes(instance);
-  const browser = held.own(
-    await chromium.launch({
-      ignoreDefaultArgs: ["--hide-scrollbars"],
-      args: ["--disable-frame-rate-limit", "--disable-gpu", "--disable-gpu-vsync"],
-    }),
-    "browser",
-    (running) => running.close(),
-  );
+  const browser = await launchBrowser(held);
   const crew: Crew = { browser, turns: new Turns(AT_ONCE), looks, restoring, screens };
 
   process.stdout.write(`Seeded after ${seconds(started)}.\n`);

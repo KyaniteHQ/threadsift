@@ -2,11 +2,13 @@ import { readFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
 import { join } from "node:path";
 
+import { chromium } from "@playwright/test";
 import type { Browser, Route } from "@playwright/test";
 
 import type { ProposalPage } from "../../src/core/contract/proposal-contract.ts";
 import { batchesOf } from "../../src/core/kernel/batches.ts";
 import { bestEffort, withCleanup } from "../../src/core/kernel/failure-log.ts";
+import type { Resources } from "../sample-instance/resources.ts";
 import { byDeadline } from "../sample-instance/rig.ts";
 import { browserCookie } from "../sample-instance/signed-in-page.ts";
 import { play } from "./walk-play.ts";
@@ -78,6 +80,19 @@ export interface WalkPlan {
 interface Stop {
   readonly screen: WalkScreen;
   readonly width: Width;
+}
+
+export const seconds = (from: number) => `${((performance.now() - from) / 1000).toFixed(1)} s`;
+
+export async function launchBrowser(held: Resources): Promise<Browser> {
+  return held.own(
+    await chromium.launch({
+      ignoreDefaultArgs: ["--hide-scrollbars"],
+      args: ["--disable-frame-rate-limit", "--disable-gpu", "--disable-gpu-vsync"],
+    }),
+    "browser",
+    (running) => running.close(),
+  );
 }
 
 async function serveOwnModule(route: Route): Promise<void> {
