@@ -8,6 +8,8 @@ const FUNCTIONS = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFu
 
 const WRAPPERS = new Set(["AwaitExpression", "ChainExpression", "TSNonNullExpression"]);
 
+export const IN_PAGE = new Set(["evaluate", "evaluateAll", "$eval", "$$eval"]);
+
 export function variableOf(context: Context, identifier: Node): Variable | null {
   if (identifier.type !== "Identifier") return null;
 

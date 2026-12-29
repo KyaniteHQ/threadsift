@@ -9,6 +9,7 @@ import {
   nameOf,
   variableOf,
 } from "../shared/test-syntax.ts";
+import { isNothing } from "../shared/tree.ts";
 
 type Node = ESTree.Node;
 
@@ -130,13 +131,6 @@ function slotOf(context: Context, node: Node): Slot | null {
   return declaration?.type === "VariableDeclaration" && declaration.kind === "let"
     ? variable
     : null;
-}
-
-function isEmpty(node: Node): boolean {
-  return (
-    (node.type === "Literal" && node.value === null) ||
-    (node.type === "Identifier" && node.name === "undefined")
-  );
 }
 
 function isStopping(node: Node, helpers: ReadonlySet<string>): boolean {
@@ -296,7 +290,12 @@ export const stopIsFinalRule = defineRule({
 
         const isLazy = node.operator === "??=" || node.operator === "||=";
 
-        writes.push({ node, slot, isEmpty: node.operator === "=" && isEmpty(node.right), isLazy });
+        writes.push({
+          node,
+          slot,
+          isEmpty: node.operator === "=" && isNothing(node.right),
+          isLazy,
+        });
       },
       UnaryExpression(node) {
         const slot = node.operator === "delete" ? slotOf(context, node.argument) : null;

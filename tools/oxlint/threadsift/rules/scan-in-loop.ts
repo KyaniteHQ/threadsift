@@ -4,6 +4,7 @@ import type { Context, ESTree } from "@oxlint/plugins";
 import { definitionOf, resolved } from "../shared/bindings.ts";
 import {
   calledMethod,
+  CONSTANT_NAME,
   enclosing,
   FUNCTIONS,
   keyOf,
@@ -57,8 +58,6 @@ const LIST_MAKERS: ReadonlySet<string | null> = new Set([
 ]);
 
 const STEPS: ReadonlySet<string> = new Set([...LOOPS, ...FUNCTIONS]);
-
-const CONSTANT = /^[A-Z][\dA-Z_]*$/u;
 
 function rootOf(node: Node): string | null {
   if (node.type === "Identifier") return node.name;
@@ -123,7 +122,7 @@ function isFixed(context: Context, node: Node | null): boolean {
 
   const root = rootOf(node);
 
-  return (root !== null && CONSTANT.test(root)) || isFixedList(resolved(context, node));
+  return (root !== null && CONSTANT_NAME.test(root)) || isFixedList(resolved(context, node));
 }
 
 function isValue(node: Node): boolean {

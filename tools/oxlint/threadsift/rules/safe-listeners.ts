@@ -7,8 +7,10 @@ import {
   calledMethod,
   calledName,
   childrenOf,
+  CLASSES,
   enclosing,
   FUNCTIONS,
+  HOLDERS,
   propertyOf,
   someWithin,
 } from "../shared/tree.ts";
@@ -27,10 +29,6 @@ const PROCESS_MODULES: ReadonlySet<string> = new Set(["node:child_process", "nod
 const MAKERS: ReadonlySet<string | null> = new Set(["spawn", "fork", "Worker"]);
 
 const TURNS: ReadonlySet<string | null> = new Set(["setImmediate", "queueMicrotask", "nextTick"]);
-
-const HOLDERS: ReadonlySet<string> = new Set([...FUNCTIONS, "Program"]);
-
-const CLASSES: ReadonlySet<string> = new Set(["ClassBody"]);
 
 const MAX_CALLS = 3;
 

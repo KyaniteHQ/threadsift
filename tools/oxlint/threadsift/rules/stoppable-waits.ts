@@ -1,13 +1,9 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
-import { childrenOf, enclosing, FUNCTIONS, keyOf, propertyOf } from "../shared/tree.ts";
+import { childrenOf, CLASSES, enclosing, HOLDERS, keyOf, propertyOf } from "../shared/tree.ts";
 
 type Node = ESTree.Node;
-
-const HOLDERS: ReadonlySet<string> = new Set([...FUNCTIONS, "Program"]);
-
-const CLASSES: ReadonlySet<string> = new Set(["ClassBody"]);
 
 function isController(node: Node | null): boolean {
   return (

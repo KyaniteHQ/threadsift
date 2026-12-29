@@ -83,3 +83,16 @@ export const FUNCTIONS: ReadonlySet<string> = new Set([
   "FunctionExpression",
   "ArrowFunctionExpression",
 ]);
+
+export const HOLDERS: ReadonlySet<string> = new Set([...FUNCTIONS, "Program"]);
+
+export const CLASSES: ReadonlySet<string> = new Set(["ClassBody"]);
+
+export const CONSTANT_NAME = /^[A-Z][A-Z\d_]*$/u;
+
+export function isNothing(node: Node): boolean {
+  return (
+    (node.type === "Literal" && node.value === null) ||
+    (node.type === "Identifier" && node.name === "undefined")
+  );
+}

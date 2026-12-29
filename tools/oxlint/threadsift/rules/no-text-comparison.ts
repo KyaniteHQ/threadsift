@@ -2,6 +2,7 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { definitionOf } from "../shared/bindings.ts";
+import { CONSTANT_NAME, isNothing } from "../shared/tree.ts";
 import { isReference, memberName, textOf, valueOf, withoutCase } from "../shared/values.ts";
 
 const TEXT_MODULE = /(?:^|[/-])text\.ts$/u;
@@ -23,7 +24,7 @@ function isFromTextModule(context: Context, node: ESTree.Node): boolean {
     definition?.type === "ImportBinding" &&
     definition.node.type === "ImportSpecifier" &&
     definition.node.imported.type === "Identifier" &&
-    /^[A-Z][A-Z\d_]*$/u.test(definition.node.imported.name) &&
+    CONSTANT_NAME.test(definition.node.imported.name) &&
     definition.parent?.type === "ImportDeclaration" &&
     TEXT_MODULE.test(definition.parent.source.value)
   );
@@ -49,13 +50,6 @@ function isShownText(context: Context, node: ESTree.Node, beside: ESTree.Node | 
   return (
     SENTENCE.test(text) ||
     (beside !== null && SHOWN.test(shownName(withoutCase(beside)) ?? "") && WORD.test(text))
-  );
-}
-
-function isNothing(node: ESTree.Node): boolean {
-  return (
-    (node.type === "Literal" && node.value === null) ||
-    (node.type === "Identifier" && node.name === "undefined")
   );
 }
 

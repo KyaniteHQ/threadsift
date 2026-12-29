@@ -2,6 +2,7 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { valueAt } from "../shared/constants.ts";
+import { CONSTANT_NAME } from "../shared/tree.ts";
 
 type Direction = "past" | "ahead";
 
@@ -24,8 +25,6 @@ const LAST_TIME = /^(?:last|previous|latest|newest)[A-Z]/u;
 
 const PLANNED =
   /^(?:expir|next|retry|due|resum|until|deadline|giveUp|stopAt|endAt|ends|starts)|(?:Expir|Next|Retry|Due|Until|Deadline|Resets|Resumes|Ends|Starts)/u;
-
-const CONSTANT = /^[A-Z][A-Z\d_]*$/u;
 
 const SPAN =
   /ms$|seconds$|minutes$|hours$|days$|span|age$|keep|window|lease|limit|timeout|spacing/iu;
@@ -141,7 +140,7 @@ function isStoredTime(node: ESTree.Node): boolean {
 function mayBeTime(node: ESTree.Node): boolean {
   const name = nameOf(node);
 
-  return name !== "" && !CONSTANT.test(name) && !SPAN.test(name) && !PLANNED.test(name);
+  return name !== "" && !CONSTANT_NAME.test(name) && !SPAN.test(name) && !PLANNED.test(name);
 }
 
 function timeAmong(terms: ReadonlyArray<Term>): Term | undefined {

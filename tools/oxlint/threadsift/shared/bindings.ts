@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Context, Definition, ESTree, Scope } from "@oxlint/plugins";
 
-import { calledMethod, enclosing, keyOf, propertyOf, someWithin } from "./tree.ts";
+import { calledMethod, CLASSES, enclosing, keyOf, propertyOf, someWithin } from "./tree.ts";
 
 export type Trusted = ReadonlyMap<string, ReadonlySet<string>>;
 
@@ -226,8 +226,6 @@ export function refersTo(context: Context, node: ESTree.Node, declared: ESTree.N
   );
 }
 
-const CLASS_BODIES: ReadonlySet<string> = new Set(["ClassBody"]);
-
 export function functionOf(context: Context, callee: ESTree.Node): ESTree.Node | null {
   if (callee.type !== "MemberExpression") {
     const found = resolved(context, callee);
@@ -237,7 +235,7 @@ export function functionOf(context: Context, callee: ESTree.Node): ESTree.Node |
 
   if (callee.object.type !== "ThisExpression") return null;
 
-  const body = enclosing(callee, CLASS_BODIES);
+  const body = enclosing(callee, CLASSES);
 
   const member =
     body?.type === "ClassBody"

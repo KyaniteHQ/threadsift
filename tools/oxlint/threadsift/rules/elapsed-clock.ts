@@ -2,10 +2,9 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { valueAt } from "../shared/constants.ts";
+import { CONSTANT_NAME } from "../shared/tree.ts";
 
 const MEASURES = new Set(["<", "<=", ">", ">=", "-"]);
-
-const CONSTANT = /^[A-Z][A-Z\d_]*$/u;
 
 const MEASUREMENT = /^(?:elapsed|duration)/iu;
 
@@ -63,7 +62,7 @@ function readsWallClock(context: Context, operand: ESTree.Node): boolean {
 }
 
 function heldName(operand: ESTree.Node): string | null {
-  return operand.type === "Identifier" && !CONSTANT.test(operand.name) ? operand.name : null;
+  return operand.type === "Identifier" && !CONSTANT_NAME.test(operand.name) ? operand.name : null;
 }
 
 export const elapsedClockRule = defineRule({
