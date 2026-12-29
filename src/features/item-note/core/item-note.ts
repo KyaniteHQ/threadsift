@@ -143,10 +143,9 @@ function commentSection(
   return [`## ${COMMENTS_TITLE}`, "", ...lines, ""];
 }
 
-export function itemNote(
-  input: Readonly<ItemNoteInput>,
-  linkOf: (image: string) => string | undefined,
-): string {
+export type LinkOf = (image: string) => string | undefined;
+
+export function itemNote(input: Readonly<ItemNoteInput>, linkOf: LinkOf): string {
   const postText = input.postText === null || input.postText.trim() === "" ? null : input.postText;
 
   const images = new Map(input.storedImages.map((key) => [key, linkOf(key)]));

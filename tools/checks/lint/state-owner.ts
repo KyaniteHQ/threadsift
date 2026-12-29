@@ -130,6 +130,7 @@ export const stateOwnerRule = defineRule({
     messages: {
       owner:
         "Only {{owners}} may write {{table}} (tableOwners in tools/checks/table-owners.json). Call a function of its owner, or add one there.",
+      closed: "No module may write {{table}}: its feature is gone, and a migration will drop it.",
       unnamed:
         "This write names no table that tableOwners lists, so nothing checks its owner. Name the table, or list this module in unnamedTableWrites in tools/checks/table-owners.json.",
       raw: "Nothing checks the owner of a table that raw SQL writes. Use db.insert, db.update or db.delete, or list this module in unnamedTableWrites in tools/checks/table-owners.json.",
@@ -169,8 +170,8 @@ export const stateOwnerRule = defineRule({
         if (!ownsTable(owners, repositoryPath(context.filename))) {
           context.report({
             node,
-            messageId: "owner",
-            data: { table, owners: owners.join(", ") || "nobody" },
+            messageId: owners.length === 0 ? "closed" : "owner",
+            data: { table, owners: owners.join(", ") },
           });
         }
       },

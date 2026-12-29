@@ -9,7 +9,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    - List the file passes in the Export manifest, so Restore refuses a forged pass folder.
    - Let the `proposals_reason` CHECK measure a value past a NUL.
    - Let `digest_x_posts` reference `items` instead of `digests`. Today a removal of a Kept comment deletes the Digest and these rows with it, and a refresh of an Item without a Digest writes none. When X later removes a quoted post that such an Item no longer shows, a Highlight that lost its place can keep the quoted words.
-   - Drop the tables `vault_settings`, with the sealed GitHub token in it, `mirror_notes` and `mirror_files`, and the Log entries `vault-file-skipped` and `vault-file-conflict`. No code writes them any more.
+   - Drop the tables `vault_settings`, with the sealed GitHub token in it, `mirror_notes` and `mirror_files`, and the Log entries `vault-file-skipped` and `vault-file-conflict`. No code writes them any more. The same change makes `tableOwners` need an owner for each table again, and removes what `tools/checks` and its docs hold for an empty list.
    - Add a check to the gate that fails when `migrations/meta` holds more than one snapshot.
 
    **Done when** both targets migrate a populated database, a word search finds its Item, and a token that deletes an Item it added today gets no place back.

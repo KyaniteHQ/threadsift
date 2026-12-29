@@ -62,4 +62,4 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 ## wiki and related
 
 - The writes of `placedDigest` run before the new Digest is stored. After the commit, `enqueueOverviewsOf` sends the overview jobs that they opened.
-- The functions of `related` that drop links put their statements in `before` themselves.
+- `relatedAfterDigest`, `relatedOfItemsDropped`, `relatedAroundItemsDropped` and `relatedWithdrawn` put their statements in `before` themselves.

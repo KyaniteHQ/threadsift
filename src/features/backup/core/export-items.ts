@@ -11,6 +11,7 @@ import { readAgainOnce } from "../../../core/kernel/read-again.ts";
 import { items } from "../../../core/schema/schema.ts";
 import type { ItemFilePlan, StoredFile } from "../../item-note/core/item-files.ts";
 import { itemNote, noteFileName } from "../../item-note/core/item-note.ts";
+import type { LinkOf } from "../../item-note/core/item-note.ts";
 import { plansOfChosen } from "../../item-note/core/plan-source.ts";
 import type { ItemPlanner } from "../../item-note/core/plan-source.ts";
 import type { ZipFile } from "./zip.ts";
@@ -67,8 +68,6 @@ interface Chosen {
   readonly stored: ReadonlyArray<StoredFile>;
   readonly written: ReadonlyArray<string> | null;
 }
-
-type LinkOf = Parameters<typeof itemNote>[1];
 
 const besideTheNote: LinkOf = (image) => parseFileKey(image)?.name;
 
