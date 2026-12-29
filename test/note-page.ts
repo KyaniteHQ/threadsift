@@ -3,12 +3,9 @@ import { vi } from "vitest";
 import type { NoteView } from "../src/core/contract/note-contract.ts";
 import { DatabaseContext } from "../web/src/data/database-context.ts";
 import { useNote } from "../web/src/reader/use-note.ts";
-import { ITEM, LIBRARY } from "./note-storage.ts";
 import { DATABASE, lastDrawn, openOn } from "./react-page.ts";
 
 const { createElement, useLayoutEffect, useRef } = await import("react");
-
-const READ = { body: "A", revision: 1 } as const satisfies NoteView;
 
 const ignored = vi.fn<() => void>();
 
@@ -19,8 +16,6 @@ interface Place {
   readonly item: number;
   readonly read: NoteView;
 }
-
-const PLACE: Place = { library: LIBRARY, item: ITEM, read: READ };
 
 function Editor({
   item,
@@ -50,12 +45,9 @@ const editorAt = ({ library, item, read }: Place, beforeEffects: Draw) =>
     createElement(Editor, { item, read, beforeEffects }),
   );
 
-const openEditor = (page: Readonly<Element>, beforeEffects: Draw = ignored, place: Place = PLACE) =>
-  openOn(page, editorAt(place, beforeEffects));
-
-export async function openNote(page: Readonly<Element>, place: Place = PLACE) {
+export async function openNote(page: Readonly<Element>, place: Place) {
   const draws = vi.fn<Draw>();
-  const { draw, close } = await openEditor(page, draws, place);
+  const { draw, close } = await openOn(page, editorAt(place, draws));
 
   return {
     note: () => lastDrawn(draws),
