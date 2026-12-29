@@ -1,7 +1,7 @@
 import type { ResetWay } from "../../../src/core/contract/access-contract.ts";
 import type { SetupCodeProblem } from "../../../src/core/contract/setup-code.ts";
 import { PAGE, RESET_PAGE, isOwnerOnlyPath, isPageName, pageAt } from "../base/pages.ts";
-import type { LibraryState } from "../base/pages.ts";
+import type { PageName } from "../base/pages.ts";
 import type { View } from "../data/session-state.ts";
 
 const FRAME_TITLES = {
@@ -20,11 +20,11 @@ export type ScreenState =
   | Named<"login">
   | { readonly name: "reset"; readonly way: ResetWay }
   | { readonly name: "setup"; readonly problem: SetupCodeProblem | null }
-  | LibraryState;
+  | Named<PageName>;
 
 export type ScreenName = ScreenState["name"];
 
-export function isLibraryScreen(screen: Readonly<ScreenState>): screen is LibraryState {
+export function isLibraryScreen(screen: Readonly<ScreenState>): screen is Named<PageName> {
   return isPageName(screen.name);
 }
 
@@ -35,9 +35,9 @@ export function screenOf(view: View, path: string): ScreenState {
     case "signed-out":
       return path === RESET_PAGE.path ? { name: "reset", way: view.resetWay } : { name: "login" };
     case "demo":
-      return isOwnerOnlyPath(path) ? { name: "library" } : pageAt(path);
+      return isOwnerOnlyPath(path) ? { name: "library" } : { name: pageAt(path) };
     case "signed-in":
-      return pageAt(path);
+      return { name: pageAt(path) };
     case "loading":
     case "unreachable":
       return { name: view.state };
@@ -58,6 +58,6 @@ export function screenTitle(name: ScreenName): string {
   return name === "library" ? title : titled(title);
 }
 
-export function titleOf(screen: "library" | "topic", name: string): string {
-  return name === "" ? screenTitle(screen) : titled(name);
+export function titleOf(name: string): string {
+  return name === "" ? screenTitle("library") : titled(name);
 }

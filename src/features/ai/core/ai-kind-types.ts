@@ -3,14 +3,16 @@ import type { z } from "zod";
 
 import type { AiTaskRow, GROK_BOT_EXECUTOR } from "../../../core/ai-tasks/ai-task-state.ts";
 import type { AiRefusal, AiTaskDefinition } from "../../../core/contract/ai-contract.ts";
-import type { JobKindAbout } from "../../../core/contract/job-contract.ts";
-import type { ClaimOf, JobOutcome, JobPorts, JobWrites } from "../../../core/jobs/job-outcome.ts";
+import type {
+  ClaimedItemJob,
+  JobOutcome,
+  JobPorts,
+  JobWrites,
+} from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { BotAnswering, BotInstructions } from "./bot-task-answering.ts";
 import type { BotTaskStart } from "./bot-task-start.ts";
 import type { Stored } from "./guarded-outcome.ts";
-
-export type AiJob = ClaimOf<JobKindAbout<"item" | "topic">>;
 
 export interface BotAsk<Context> {
   readonly kind: "ask";
@@ -24,8 +26,6 @@ interface Asked<Context, Basis> extends BotAsk<Context> {
   readonly basis: Basis;
   readonly started?: ((taskId: number) => void) | undefined;
 }
-
-type PlainAsked<Context> = Omit<Asked<Context, undefined>, "basis">;
 
 type Prepared<Ask> = { readonly kind: "settled"; readonly outcome: JobOutcome } | Ask;
 
@@ -41,18 +41,15 @@ export type Answered<Context, Result, Basis> = Answering<Context, Result> &
     | { readonly executor: typeof GROK_BOT_EXECUTOR }
   );
 
-type Prepare<Ask, Job extends AiJob = AiJob> = (
-  ports: JobPorts,
-  job: Job,
-) => Promise<Prepared<Ask>>;
+type Prepare<Ask> = (ports: JobPorts, job: ClaimedItemJob) => Promise<Prepared<Ask>>;
 
-export interface AiKindDeclaration<Context, Result, Basis, Job extends AiJob = AiJob> {
+export interface AiKindDeclaration<Context, Result, Basis> {
   readonly kind: string;
   readonly context: z.ZodType<Context>;
   readonly label: string;
   readonly task: (context: Context) => AiTaskDefinition<Result>;
   readonly holds: (context: Context) => SQLWrapper;
-  readonly prepare: Prepare<Asked<Context, Basis>, Job>;
+  readonly prepare: Prepare<Asked<Context, Basis>>;
   readonly publish: (
     db: Database,
     answered: Readonly<Answered<Context, Result, Basis>>,
@@ -60,17 +57,12 @@ export interface AiKindDeclaration<Context, Result, Basis, Job extends AiJob = A
   readonly refused?: ((db: Database, context: Context, reason: AiRefusal) => JobWrites) | undefined;
 }
 
-export type PlainDeclaration<Context, Result, Job extends AiJob = AiJob> = Omit<
-  AiKindDeclaration<Context, Result, undefined, Job>,
-  "prepare"
-> & { readonly prepare: Prepare<PlainAsked<Context>, Job> };
-
-export interface BotOnlyDeclaration<Context, Job extends AiJob = AiJob> {
+export interface BotOnlyDeclaration<Context> {
   readonly kind: string;
   readonly context: z.ZodType<Context>;
   readonly holds: (context: Context) => SQLWrapper;
   readonly describe: (context: Context) => BotInstructions;
-  readonly prepare: Prepare<BotAsk<Context>, Job>;
+  readonly prepare: Prepare<BotAsk<Context>>;
 }
 
 type BotPreparation = Prepared<{
@@ -81,21 +73,25 @@ type BotPreparation = Prepared<{
 
 export type SentTask = Readonly<Pick<AiTaskRow, "id" | "kind" | "context">>;
 
-export interface KindFace<Job extends AiJob = AiJob> {
-  readonly prepare: (ports: JobPorts, job: Job) => Promise<BotPreparation>;
+export interface KindFace {
+  readonly prepare: (ports: JobPorts, job: ClaimedItemJob) => Promise<BotPreparation>;
   readonly current: (context: string) => SQLWrapper;
   readonly describe: BotAnswering["describe"];
-  readonly apply: (ports: JobPorts, job: Job, task: Readonly<AiTaskRow>) => Promise<JobOutcome>;
+  readonly apply: (
+    ports: JobPorts,
+    job: ClaimedItemJob,
+    task: Readonly<AiTaskRow>,
+  ) => Promise<JobOutcome>;
 }
 
-export interface ResultFace<Job extends AiJob = AiJob> extends KindFace<Job>, BotAnswering {}
+export interface ResultFace extends KindFace, BotAnswering {}
 
-type Attempt<Job extends AiJob = AiJob> = (ports: JobPorts, job: Job) => Promise<JobOutcome>;
+type Attempt = (ports: JobPorts, job: ClaimedItemJob) => Promise<JobOutcome>;
 
-export interface BotTaskKind<Job extends AiJob = AiJob> extends ResultFace<Job> {
-  readonly attempt: Attempt<Job>;
+export interface BotTaskKind extends ResultFace {
+  readonly attempt: Attempt;
 }
 
-export interface IntakeKind<Job extends AiJob = AiJob> extends KindFace<Job> {
-  readonly attempt: Attempt<Job>;
+export interface IntakeKind extends KindFace {
+  readonly attempt: Attempt;
 }

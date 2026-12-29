@@ -1,12 +1,10 @@
 import assert from "node:assert/strict";
 
-import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { RESTORE_ANCHOR_BYTES } from "../src/core/contract/restore-contract.ts";
 import { restoredHighlightsAnchored } from "../src/features/item/core/highlight-restored.ts";
-import { shelfItemsRead } from "../src/features/item/core/shelf-item.ts";
 import { shownComments, shownPostText } from "../src/features/item/core/shown-text.ts";
 import {
   passageWithdrawalRead,
@@ -128,16 +126,6 @@ describe("a read of one Item beside another with the same posts and replies", ()
     } finally {
       instance.database.exec("delete from restores where id = 2");
     }
-  });
-
-  it("reads the Shelf row of each asked Item and of no other", async () => {
-    const { db } = instance.core;
-    const { rows, itemsOf } = shelfItemsRead(db, sql`(select 3)`);
-
-    assert.deepEqual(
-      itemsOf(await rows).map(({ id }) => id),
-      [3],
-    );
   });
 
   it("gives the text of the post up to the limit, whether it is in the row or in a file", async () => {

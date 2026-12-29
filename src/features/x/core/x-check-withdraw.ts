@@ -86,7 +86,7 @@ export async function withdrawnPost(
 
   if (committed === "held") return "held";
 
-  await enqueueRows(ports, [...committed.wiki, ...committed.jobs]);
+  await enqueueRows(ports, committed.jobs);
   await deletedFilesQuietly(ports, itemId, committed.files);
 
   return "withdrawn";

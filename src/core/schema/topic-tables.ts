@@ -1,7 +1,6 @@
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-import { OVERVIEW_FAILURES } from "../contract/topic-overview-contract.ts";
-import type { BuiltFrom } from "../contract/topic-overview-contract.ts";
+import { AiRefusalSchema } from "../contract/ai-contract.ts";
 import { topics } from "./catalog-tables.ts";
 
 export const topicPages = sqliteTable("topic_pages", {
@@ -10,8 +9,8 @@ export const topicPages = sqliteTable("topic_pages", {
     .references(() => topics.id),
   overview: text("overview"),
   revision: integer("revision").notNull(),
-  builtFrom: text("built_from", { mode: "json" }).$type<BuiltFrom>().notNull(),
-  failure: text("failure", { enum: OVERVIEW_FAILURES }),
+  builtFrom: text("built_from", { mode: "json" }).notNull(),
+  failure: text("failure", { enum: ["gave-up", ...AiRefusalSchema.options] }),
 });
 
 export const topicChecks = sqliteTable("topic_checks", {

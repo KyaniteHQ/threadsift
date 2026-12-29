@@ -17,7 +17,7 @@ Success is a saved thread that someone reads, and a library that gets more usefu
 ## Positioning
 
 - Sifted threads: a comment stays only when it adds something.
-- A library wiki grows as Items arrive.
+- The agent links related Items as they arrive.
 
 There are no customers, testimonials, usage numbers or prices. Claim none.
 

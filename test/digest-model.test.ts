@@ -298,13 +298,7 @@ describe("a Digest that the model writes", () => {
     assert.equal(hopped.page?.title, "The linked page");
   });
 
-  it("keeps a comment once that the model names twice, and hands the overview of its Topic to the queue", async () => {
-    instance.database.exec("insert into topics (id, key, name) values (9, 'links', 'Links')");
-    instance.database.exec(
-      "insert into jobs (id, kind, topic_id, state, next_attempt_at, attempts, stale_requeues) values (900, 'topic_overview', 9, 'queued', 9000000000000, 0, 0)",
-    );
-
-    const sent = vi.spyOn(instance.core.jobs, "enqueue");
+  it("keeps a comment once that the model names twice", async () => {
     const { item } = await toolsOf(instance).paste(
       redditAddressOf("model2"),
       hopThreadOf("model2", { selftext: "Text." }),
@@ -322,8 +316,5 @@ describe("a Digest that the model writes", () => {
       z.object({ keptComments: z.array(z.string()) }).parse(JSON.parse(task?.result ?? "")),
       { keptComments: ["c1"] },
     );
-    await vi.waitFor(() => {
-      assert.ok(sent.mock.calls.some(([ids, delay]) => delay === 0 && ids.includes(900)));
-    });
   });
 });

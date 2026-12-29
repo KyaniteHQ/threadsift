@@ -7,8 +7,7 @@ import {
 import type { ConnectNotice } from "../../../src/core/contract/openrouter-contract.ts";
 import { arrivalOf, shareAddress } from "../../../src/core/contract/share-address.ts";
 import type { ShareArrival } from "../../../src/core/contract/share-address.ts";
-import { topicKeyOf, topicPath } from "../../../src/core/contract/topic-path.ts";
-import { filtersOf, queryOf } from "./filters.ts";
+import { NO_FILTERS, filtersOf, queryOf } from "./filters.ts";
 import type { Filters } from "./filters.ts";
 import { placeIn, placePath } from "./place.ts";
 import type { Place } from "./place.ts";
@@ -18,7 +17,6 @@ export const SETTINGS_PATH = "/settings";
 export const HIGHLIGHTS_PATH = "/highlights";
 export const IMPORT_PATH = "/import";
 export const BOT_SETUP_PATH = "/bot-setup";
-export const INDEX_PATH = "/topics";
 export const LOG_PATH = "/log";
 export const RESET_PATH = "/reset";
 
@@ -39,7 +37,7 @@ export type SettingId = (typeof SETTING_IDS)[number];
 
 const SETTING_PREFIX = `${SETTINGS_PATH}/`;
 
-const PLAIN_PATHS = [INDEX_PATH, LOG_PATH, IMPORT_PATH, BOT_SETUP_PATH, RESET_PATH] as const;
+const PLAIN_PATHS = [LOG_PATH, IMPORT_PATH, BOT_SETUP_PATH, RESET_PATH] as const;
 
 export type PagePath =
   | (typeof PLAIN_PATHS)[number]
@@ -75,6 +73,10 @@ function filtersFor(path: string, search: string): Filters {
 
 export function withFilters(path: string, filters: Readonly<Filters>): string {
   return `${path}${queryOf(filters)}`;
+}
+
+export function topicItemsPath(topic: string): string {
+  return withFilters(LIBRARY_PATH, { ...NO_FILTERS, view: "all", topic });
 }
 
 interface Form {
@@ -133,9 +135,7 @@ function formOf(address: string): Form {
     return only(place === null ? itemPath(item) : placePath(item, place));
   }
 
-  const topic = topicKeyOf(pathname);
-
-  return topic === null ? libraryForm(pathname, search) : only(topicPath(topic));
+  return libraryForm(pathname, search);
 }
 
 export function addressIn({ origin, href }: Readonly<Pick<Location, "origin" | "href">>): string {

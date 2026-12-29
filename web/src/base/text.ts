@@ -87,8 +87,6 @@ export const RETRY_LABEL = "Try again";
 export const NO_PAGE = {
   unreachable: UNREACHABLE,
   notLoaded: "Couldn’t load this page",
-  missing: "This page doesn’t exist",
-  toLibrary: "Go to the library",
 } as const;
 
 export const CARD_TITLES = {
@@ -234,6 +232,11 @@ export function removeFilterLabel(name: string): string {
 }
 
 export const NO_TOPICS = "No topics yet";
+const TOPIC_LINK = "All items in {name}";
+
+export function topicLinkLabel(name: string): string {
+  return filled(TOPIC_LINK, { name });
+}
 
 export const AI_SETTINGS_LINK = "AI settings";
 export const CLEAR_ALL = "Clear search and filters";

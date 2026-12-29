@@ -1,5 +1,3 @@
-import { useCallback } from "react";
-
 import { HIGHLIGHTS_PAGE } from "../base/highlights-page-text.ts";
 import { PageFrame } from "../frame/PageFrame.tsx";
 import { PageNotLoaded } from "../frame/Unreachable.tsx";
@@ -12,11 +10,7 @@ export function HighlightsPage({ look }: Readonly<{ look: Look }>) {
   const filtering = useFilters();
   const { state, retry, loadMore } = useHighlightsPage(filtering.filters);
 
-  const retryLoad = useCallback(() => {
-    void retry();
-  }, [retry]);
-
-  if (state.status === "failed") return <PageNotLoaded retry={retryLoad} />;
+  if (state.status === "failed") return <PageNotLoaded retry={retry} />;
 
   return (
     <PageFrame title={HIGHLIGHTS_PAGE.title}>

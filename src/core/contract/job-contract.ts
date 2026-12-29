@@ -39,7 +39,7 @@ export const AI_WORK = {
   digest: true,
   x_verify: false,
   related_pick: true,
-  topic_overview: true,
+  topic_overview: false,
   proposals: false,
   topic_proposals: false,
   disagreement_proposals: false,

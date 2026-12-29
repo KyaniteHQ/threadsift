@@ -10,6 +10,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    - Let `digest_x_posts` reference `items` instead of `digests`. Today a removal of a Kept comment deletes the Digest and these rows with it, and a refresh of an Item without a Digest writes none. When X later removes a quoted post that such an Item no longer shows, a Highlight that lost its place can keep the quoted words.
    - Drop the tables `vault_settings`, with the sealed GitHub token in it, `mirror_notes` and `mirror_files`, and the Log entries `vault-file-skipped` and `vault-file-conflict`. No code writes them any more.
    - Drop the tables of the Proposals and Pins that are gone (`proposals`, its five subject tables, `merge_runs`, `pins`, `disagreement_pins` and `topic_checks`) with their triggers, the job kinds `proposals`, `topic_proposals` and `disagreement_proposals`, and the `scheduled_runs` rows of the weekly checks. Only Restore writes the tables, and the removal of an X post deletes from two of them. Take Proposals and Pins out of the Restore texts. The same change makes `tableOwners` need an owner for each table again, and removes what `tools/checks` and its docs hold for an empty list.
+   - Drop what is left of the Topic overviews that are gone: the table `topic_pages`, the job kind `topic_overview` with the column `topic_id` of `jobs`, and the Log entry `overview`. Only Restore writes the table. The delete of an Item and the removal of an X post delete from it.
    - Add a check to the gate that fails when `migrations/meta` holds more than one snapshot.
 
    **Done when** both targets migrate a populated database, a word search finds its Item, and a token that deletes an Item it added today gets no place back.
@@ -25,10 +26,10 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 
 3. **Release candidate** `v1.0.0-rc.1`. It does not wait for the landing page.
    - Let the bot's script look for an update when it gets a ping. Once the Bot reports that version, a release sends the ping instead of a Digest task for a sample text whose answer is thrown away.
-   - Fix four faults of the bot's script and skill in that same bot release (`bot/scripts/threadsift.sh` and the skill): a task that closed while the bot worked does not start the next one, `update` deletes its pending mark before the update is certain, a late report of an older install replaces a newer one, and a revoked token raises no alert. Take the kinds `proposals`, `topic_proposals` and `disagreement_proposals`, which no Instance sends any more, out of the skill.
+   - Fix four faults of the bot's script and skill in that same bot release (`bot/scripts/threadsift.sh` and the skill): a task that closed while the bot worked does not start the next one, `update` deletes its pending mark before the update is certain, a late report of an older install replaces a newer one, and a revoked token raises no alert. Take the kinds `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, which no Instance sends any more, out of the skill.
    - Then publish the Bot template by [Publish the template](bot/README.md#publish-the-template). It changes the owner's Bot, so it needs his yes.
    - Tag, update the demo and run the live check on that commit.
-   - On real Providers: one Digest and one Topic overview each, Workers AI only within [Spending](AGENTS.md#spending); one X link through each reader; one Reddit thread through the Extension in Chrome and in Firefox.
+   - On real Providers: one Digest and one pick of Related Items each, Workers AI only within [Spending](AGENTS.md#spending); one X link through each reader; one Reddit thread through the Extension in Chrome and in Firefox.
 
    **Done when** each has a recorded result, the image and a prerelease with three Extension files exist, `release` has not moved, and `node tools/checks/doc-refs.ts` exits 0.
 

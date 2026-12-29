@@ -84,7 +84,6 @@ describe("the served OpenAPI document", () => {
       "/api/highlights",
       "/api/log",
       "/api/topics",
-      "/api/topics/{key}",
       "/api/files/items/{id}/{name}",
     ]);
     const concrete = (path: string) =>
@@ -92,7 +91,7 @@ describe("the served OpenAPI document", () => {
     await Promise.all(
       [...publicGets].map(async (path) => {
         const response = await app.request(concrete(path));
-        const optional = ["/api/files/items/{id}/{name}", "/api/topics/{key}"].includes(path);
+        const optional = path === "/api/files/items/{id}/{name}";
         assert.ok((optional ? [200, 400, 404] : [200]).includes(response.status), path);
         assert.equal(response.headers.get("cache-control"), "no-store", path);
         if (["/api/items", "/api/items/{id}", "/api/items/{id}/status"].includes(path)) {
@@ -186,7 +185,6 @@ describe("the served OpenAPI document", () => {
       "GET /api/imports/{name}",
       "GET /api/log",
       "GET /api/topics",
-      "GET /api/topics/{key}",
       "GET /api/files/items/{id}/{name}",
       "GET /api/reddit-account",
       "POST /api/items",
@@ -194,7 +192,6 @@ describe("the served OpenAPI document", () => {
       "PUT /api/imports/x-bookmarks-marker",
       "PUT /api/bot/install",
       "POST /api/items/{id}/digest",
-      "POST /api/topics/{key}/overview",
       "DELETE /api/items/{id}",
       "GET /api/ai-tasks/{id}",
       "POST /api/ai-tasks/{id}/intake",

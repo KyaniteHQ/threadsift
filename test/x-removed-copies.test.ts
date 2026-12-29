@@ -160,36 +160,25 @@ function answered(path: string) {
 
 const TOPIC = "Backups";
 
-const EntriesSchema = z
-  .tuple([z.looseObject({ id: z.number() })])
-  .rest(z.looseObject({ id: z.number() }));
+const CandidatesSentSchema = z.object({
+  candidates: z.tuple([z.looseObject({ id: z.number() })]).rest(z.looseObject({ id: z.number() })),
+});
 
-const EntriesSentSchema = z.union([
-  z
-    .object({ candidates: EntriesSchema })
-    .transform(({ candidates }) => ({ kind: "candidates" as const, list: candidates })),
-  z
-    .object({ added: EntriesSchema })
-    .transform(({ added }) => ({ kind: "added" as const, list: added })),
-]);
-
-const sentEntries = (input: string) =>
-  input.startsWith('{"') && /"(?:candidates|added)":\[\{/u.test(input)
-    ? EntriesSentSchema.parse(JSON.parse(input))
+const sentCandidates = (input: string) =>
+  input.startsWith('{"') && input.includes('"candidates":[{')
+    ? CandidatesSentSchema.parse(JSON.parse(input)).candidates
     : null;
 
 function repeating({ input }: Readonly<{ input: string }>) {
   const said = Object.values(PARTS).flatMap(({ words }) => (input.includes(words) ? [words] : []));
   const [first = "Nothing said"] = said;
-  const entries = sentEntries(input);
+  const candidates = sentCandidates(input);
 
-  if (entries !== null) {
+  if (candidates !== null) {
     const { id } =
-      entries.list.find((entry) => JSON.stringify(entry).includes(first)) ?? entries.list[0];
+      candidates.find((entry) => JSON.stringify(entry).includes(first)) ?? candidates[0];
 
-    return entries.kind === "candidates"
-      ? { picks: [{ item: id, reason: first }] }
-      : { lines: [{ text: first, items: [id] }], unchanged: false };
+    return { picks: [{ item: id, reason: first }] };
   }
 
   return {
@@ -200,6 +189,14 @@ function repeating({ input }: Readonly<{ input: string }>) {
     keyPoints: said.length === 0 ? [first] : said,
     keptComments: input.includes(PARTS.kept.id) ? [PARTS.kept.id] : [],
   };
+}
+
+function overviewStored({ database }: Instance) {
+  database.exec(
+    `insert or replace into topic_pages (topic_id, overview, revision, built_from)
+     select items.topic_id, digests.key_points, 1, json_array(json_object('item', items.id, 'digest', digests.id))
+     from items join digests on digests.item_id = items.id where items.source = 'x'`,
+  );
 }
 
 async function readAndDigested(t: TestContext) {
@@ -227,6 +224,7 @@ async function readAndDigested(t: TestContext) {
   await jobLoopIdle(instance);
   await paste(instance, "later", { title: "Later", topic: TOPIC, tags: ["backups"] });
   await jobLoopIdle(instance);
+  overviewStored(instance);
   await readyExport(instance);
 
   return instance;
@@ -318,6 +316,7 @@ async function faultsOf(
   const { id } = PARTS[part];
   const asked = (await storedPostIds(instance.core.db)).includes(id);
 
+  overviewStored(instance);
   await readyExport(instance);
 
   const marks = marksOf(instance);

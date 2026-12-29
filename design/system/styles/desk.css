@@ -76,7 +76,6 @@
   --w-lede: 400;
   --w-quote: 400;
   --w-day: 400;
-  --w-index: 400;
   --w-body: 400;
   --w-ctl: 650;
   --brand-ls: -0.04em;
@@ -98,8 +97,6 @@
   --t-brand: 1.625rem;
   --display-base: 2.125rem;
   --t-page: 2.5rem;
-  --t-topic-title: clamp(2.75rem, 5.4vw, 4.75rem);
-  --t-index: clamp(2rem, 3.2vw, 3rem);
   --t-lead: 2.3125rem;
   --t-title-base: 1.3125rem;
   --t-shelf: max(var(--t-floor-ui), 1rem);
@@ -163,8 +160,6 @@
 [data-style="desk"][data-bp~="narrow"] {
   --display-base: 1.75rem;
   --t-page: 2.125rem;
-  --t-topic-title: max(var(--t-h2), 1.75rem);
-  --t-index: 1.625rem;
   --t-lead: max(var(--t-floor-ui), 1.25rem);
   --t-title-base: 1.1875rem;
   --t-quote: max(var(--t-floor-ui), 1.3125rem);

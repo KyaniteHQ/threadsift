@@ -29,8 +29,6 @@ const LIBRARY = `
     (1, 2, 0, 'r'), (2, 1, 0, 'r'), (2, 3, 1, 'r'), (3, 2, 0, 'r');
   insert into jobs (id, kind, item_id, state, next_attempt_at, attempts, stale_requeues) values
     (1, 'related_pick', 1, 'queued', 1, 0, 0), (2, 'related_pick', 2, 'queued', 1, 0, 0);
-  insert into topic_pages (topic_id, overview, revision, built_from) values
-    (1, 'About databases.', 1, '[{"item":1,"digest":1}]');
 `;
 
 async function inLibrary(run: (db: Database, rows: Rows) => Promise<void>, script = "") {
@@ -139,7 +137,6 @@ it("places a Digest under a known Topic, with the stored names of known Tags, an
     assert.deepEqual(tagsOf(rows, 1), ["Pasta", "SQLite"]);
     assert.deepEqual(tagsOf(rows, 3), ["Backups"]);
     assert.equal(rows.rowCount("topics"), 2);
-    assert.equal(rows.rowCount("topic_pages", "topic_id = 1 and overview is null"), 1);
     assert.deepEqual(rows.rows(Entry, "select action, topic, tags from log_entries"), [
       { action: "digest", topic: "Cooking", tags: '["SQLite","Pasta"]' },
     ]);

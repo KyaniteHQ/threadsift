@@ -7,12 +7,10 @@ import type { Digest } from "../../../core/contract/digest-schema.ts";
 import { itemTagsSet } from "../../../core/digest-state/item-tags.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { amongJson } from "../../../core/kernel/sql-expressions.ts";
-import { statementsOf } from "../../../core/library-hold/change.ts";
 import { loggedDigest, loggedTopic } from "../../../core/log/log-writes.ts";
 import { tags, topics } from "../../../core/schema/schema.ts";
 import { itemPlaced } from "../../item/core/item-rows.ts";
 import { CATALOG_VERSION, bumpVersion } from "./catalog.ts";
-import { departingOverview, openingOverview } from "./topic-departure.ts";
 
 type NamedTag = Readonly<Pick<typeof tags.$inferSelect, "key" | "name">>;
 
@@ -81,7 +79,6 @@ function linkingWrites(db: Database, itemId: number, entries: CatalogEntries) {
   return [
     newTopic(db, entries.topic),
     ...loggedTopic(db, entries.topic.key, bumpVersion(db)),
-    ...statementsOf(departingOverview(db, itemId, nextTopic)),
     db
       .insert(tags)
       .select(
@@ -98,7 +95,6 @@ function linkingWrites(db: Database, itemId: number, entries: CatalogEntries) {
     bumpVersion(db),
     itemPlaced(db, itemId, nextTopic),
     ...itemTagsSet(db, itemId, keys),
-    openingOverview(db, nextTopic),
   ];
 }
 

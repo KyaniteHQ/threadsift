@@ -53,7 +53,7 @@ const listLogRoute = createRoute({
     ...accessRefusals(READER),
     200: jsonBody(
       LogPageSchema,
-      `One page of the Log: at most ${String(PAGE_SIZE)} \`entries\`, newest first by \`id\`, which only grows. \`startedAt\` is when the Log began, in milliseconds. Each entry has \`id\`, \`at\` (milliseconds) and an \`action\` (${codeList(LOG_ACTIONS)}), and the rest follows the action. ${ENTRY_FIELDS} A title, name or Tag shows what the entry recorded and never changes; \`item.id\` and \`topic.key\` open the Item and the Topic page as they are now. \`next\` is the \`cursor\` of the following page, or null on the last page; send it unchanged.`,
+      `One page of the Log: at most ${String(PAGE_SIZE)} \`entries\`, newest first by \`id\`, which only grows. \`startedAt\` is when the Log began, in milliseconds. Each entry has \`id\`, \`at\` (milliseconds) and an \`action\` (${codeList(LOG_ACTIONS)}), and the rest follows the action. ${ENTRY_FIELDS} A title, name or Tag shows what the entry recorded and never changes; \`item.id\` and \`topic.key\` name the Item and the Topic as they are now. \`next\` is the \`cursor\` of the following page, or null on the last page; send it unchanged.`,
     ),
   },
 });

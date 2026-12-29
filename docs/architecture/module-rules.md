@@ -34,7 +34,7 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 
 ## digest-state
 
-- `digestReplaced` deletes the old Digest and inserts the new one. What compares with the old one runs before: the Related Items, the log entry (`ingest` or `digest`) and the old Topic's overview.
+- `digestReplaced` deletes the old Digest and inserts the new one. What compares with the old one runs before: the Related Items and the log entry (`ingest` or `digest`).
 - `aheadDigestDeletes` removes the Tags first, because it finds them through the Digest.
 - `digestAfterFetch` runs after the content, the number of the content (`generation`) and the caller's Digest are written.
 - Drop a caller's Digest (`suppliedDropped`) in the same batch as the Digest that used it, or it stays and a later Digest job uses it again.
@@ -60,5 +60,5 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 
 ## wiki and related
 
-- The writes of `placedDigest` run before the new Digest is stored. After the commit, `enqueueOverviewsOf` sends the overview jobs that they opened.
+- The writes of `placedDigest` run before the new Digest is stored.
 - `relatedAfterDigest` and `relatedWithdrawn` put their statements in `before` themselves.

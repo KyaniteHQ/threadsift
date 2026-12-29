@@ -56,7 +56,7 @@ function RowPicture({
   );
 }
 
-export function Cover({ source, cover }: Readonly<Pick<ShelfItem, "source" | "cover">>) {
+function Cover({ source, cover }: Readonly<Pick<ShelfItem, "source" | "cover">>) {
   return (
     <span className="it-pic it-cover" aria-hidden="true">
       {cover === null ? (

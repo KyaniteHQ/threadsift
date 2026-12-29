@@ -5,8 +5,8 @@ import { useFocusNewRows } from "./use-focus-new-rows.ts";
 import type { LoadedRows } from "./use-focus-new-rows.ts";
 
 interface ListedRows extends LoadedRows {
-  readonly row?: string;
-  readonly link?: string;
+  readonly row: string;
+  readonly link: string;
 }
 
 const MOVES_FOCUS = Symbol("moves the focus to the first new row");
@@ -15,7 +15,7 @@ export type LoadMorePress = ReturnType<typeof useLoadMoreFocus>["more"];
 
 export function useLoadMoreFocus<List extends HTMLElement = HTMLOListElement>(
   loadMore: () => boolean,
-  { count, more: state, row = ":scope > *", link = ".rl-open" }: Readonly<ListedRows>,
+  { count, more: state, row, link }: Readonly<ListedRows>,
 ) {
   const list = useRef<List>(null);
   const expectFocus = useFocusNewRows(list, { count, more: state }, { link, row });

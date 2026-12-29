@@ -17,7 +17,7 @@ const FINDINGS = new WriteFindings(WRITES);
 
 const CALLS = MODEL.nodesOf("CallExpression");
 
-const TOO_FEW = 3;
+const TOO_FEW = 2;
 
 interface Loss {
   readonly at: Placed;

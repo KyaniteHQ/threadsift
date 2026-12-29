@@ -14,7 +14,7 @@ export function Masthead({
   hidden = false,
   children = null,
 }: Readonly<{ inert?: boolean; hidden?: boolean; children?: ReactNode }>) {
-  const { look, screen, place } = useShell();
+  const { look, screen } = useShell();
   const bar = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const compact = useCompactMasthead(bar, look.narrow);
@@ -25,7 +25,7 @@ export function Masthead({
     <>
       <header className="masthead" inert={inert} data-covered={hidden || undefined}>
         <div ref={bar} className="mh-row" data-compact={compact || undefined}>
-          <MastheadBrand home={place === "library"} />
+          <MastheadBrand home={screen === "library"} />
           <PrimaryNav className="mh-nav" />
           {children}
           <div ref={end} className="mh-end">

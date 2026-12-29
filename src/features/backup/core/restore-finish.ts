@@ -8,7 +8,6 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { sequence, statementsOf, written } from "../../../core/library-hold/change.ts";
 import { libraryRenamed } from "../../../core/library-hold/library-identity.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
-import { restoredOverviews } from "../../wiki/core/topic-departure.ts";
 import { resetCheckProgress } from "../../x/core/x-check.ts";
 import { restoreTallied, tallied } from "./restore-lifecycle.ts";
 import { jobKeyWrites, sequenceWrites } from "./restore-sequences.ts";
@@ -37,7 +36,6 @@ export function finishUnit(
       oldTasks: written([supersededTasks(db, sql`true`)]),
       identity: written([libraryRenamed(db), resetCheckProgress(db)]),
       digests: written(requeuedDigests(db, run)),
-      overviews: written([restoredOverviews(db)]),
     }),
   );
 

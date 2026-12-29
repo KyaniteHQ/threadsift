@@ -240,7 +240,7 @@ Only these stay literal: tracks and box sizes of one layout, widths of edges and
 
 ### Covers
 
-- A cover shows only in the Library and on the Index, and only with Card images on.
+- A cover shows only in the Library, and only with Card images on.
 - It holds the Item's own words, at most 40 characters and never the title again, else the mark of its Source.
 - It is hidden from assistive technology, because the link already names the Item.
 

@@ -31,7 +31,7 @@ function ScreenContent({
   if (isLibraryScreen(screen)) {
     return (
       <LibraryScreen
-        screen={screen}
+        screen={screen.name}
         look={look}
         arrived={arrived}
         route={route}

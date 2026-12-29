@@ -8,7 +8,7 @@ import {
 } from "../src/core/contract/ai-settings-contract.ts";
 import { DigestSchema } from "../src/core/contract/digest-schema.ts";
 import { SETUP_CODE_MIN } from "../src/core/contract/setup-code.ts";
-import { digestStates, pasteStep, readTopicPage } from "./live-reads.ts";
+import { digestStates, pasteStep, readTopicItems } from "./live-reads.ts";
 import { itemDetail } from "./saved-item.ts";
 import { savedXThreadThroughIntake, setUpLiveOwner } from "./x-live-flow.ts";
 import type { LiveOwner } from "./x-live-flow.ts";
@@ -88,10 +88,10 @@ async function expectCallerDigest(
     digest: { summary: sent.summary, keyPoints: sent.keyPoints, tags: sent.tags },
   });
 
-  const page = await readTopicPage(request, sent.topic);
+  const listed = await readTopicItems(request, sent.topic);
   expect(
-    page.items.map((entry) => entry.id),
-    `the Topic page of ${sent.topic} lists the Item`,
+    listed.map((entry) => entry.id),
+    `the Topic filter ${sent.topic} lists the Item`,
   ).toContain(id);
 }
 

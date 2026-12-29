@@ -14,7 +14,7 @@ The seed list of the public demo, approved by the owner. A new link needs his ap
 Credits go in the Item's Note, because the Reader shows it beside the text.
 
 - **GitHub.** The copyright, licence and other required notices of the README. Store no social card, avatar or README picture: the code licence does not cover them.
-- **Wikipedia.** Credit the Wikipedia contributors, and link the checked revision and the [CC BY-SA 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/). Say that the title, Summary, Key points, Topic page overview, and any Related Item reason that follow the article are adaptations under the same licence.
+- **Wikipedia.** Credit the Wikipedia contributors, and link the checked revision and the [CC BY-SA 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/). Say that the title, Summary, Key points and any Related Item reason that follow the article are adaptations under the same licence.
 
 ### Article pictures
 

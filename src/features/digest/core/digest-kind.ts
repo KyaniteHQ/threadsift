@@ -5,7 +5,7 @@ import { keptNotUpdated, markDigest } from "../../../core/digest-state/digest-ma
 import { settled } from "../../../core/jobs/job-outcome.ts";
 import type { ClaimedItemJob } from "../../../core/jobs/job-outcome.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import { defineBasedAiKind } from "../../ai/core/ai-kind.ts";
+import { defineAiKind } from "../../ai/core/ai-kind.ts";
 import { catalogOf, catalogReads } from "../../wiki/core/catalog.ts";
 import { digestInput, promptCurrent } from "./digest-input.ts";
 import { preparedDigest } from "./digest-prepare.ts";
@@ -20,7 +20,7 @@ const ContextSchema = z
   })
   .readonly();
 
-export const digestKind = defineBasedAiKind({
+export const digestKind = defineAiKind({
   kind: DIGEST_TASK.kind,
   context: ContextSchema,
   label: "Digest",

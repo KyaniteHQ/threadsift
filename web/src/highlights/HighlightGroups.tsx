@@ -3,12 +3,12 @@ import { memo } from "react";
 import type { Entry } from "../../../src/core/contract/highlights-page-contract.ts";
 import { itemPath } from "../../../src/core/contract/item-path.ts";
 import { HIGHLIGHTS_PAGE } from "../base/highlights-page-text.ts";
-import { ItemPicture } from "../frame/ItemPicture.tsx";
 import { SourceMark } from "../frame/SourceMark.tsx";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { entryGroups, entryKey } from "./highlight-groups.ts";
 import type { EntryGroup } from "./highlight-groups.ts";
 import { HighlightEntry } from "./HighlightEntry.tsx";
+import { ItemPicture } from "./ItemPicture.tsx";
 
 const HighlightGroup = memo(function HighlightGroup({
   group: { item, entries },

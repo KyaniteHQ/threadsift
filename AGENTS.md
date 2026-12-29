@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Threadsift is a reading library: paste a link, an agent keeps the useful parts and grows a small wiki, read everything on one page. v1 is not released, so prefer the simple bold change. It runs on two install targets, a container and Cloudflare.
+Threadsift is a reading library: paste a link, an agent keeps the useful parts and links related Items, read everything on one page. v1 is not released, so prefer the simple bold change. It runs on two install targets, a container and Cloudflare.
 
 Before you name anything in code, docs, the UI or an issue, read [the glossary](GLOSSARY.md) and use its terms.
 
@@ -70,7 +70,7 @@ A doc holds what code, tests, config and `git log` cannot show: a short rule, th
 | Which order and checks a batch of several modules needs, before you rewrite or call one | `docs/architecture/module-rules.md` |
 | What makes a module fast, before you change its queries, batches or limits | `docs/architecture/speed.md` |
 | Workflows, deploy, releases, rollback | `docs/architecture/ci-releases-and-rollback.md` |
-| Topic pages, Index, Related Items, Log | `docs/wiki.md` |
+| Related Items | `docs/related-items.md` |
 | Screens | the `layout-check` skill, then `PRODUCT.md`, `DESIGN.md`, `design/system/tokens.css` (the one source of values) |
 | What is unbuilt, unverified or next | [the roadmap](roadmap.md) |
 | Which build an Instance runs | `docs/architecture/ci-releases-and-rollback.md`, Which build an Instance runs |

@@ -3,22 +3,33 @@ import assert from "node:assert/strict";
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import type { ClaimedRow } from "../src/core/jobs/job-outcome.ts";
 import { isLastAttempt } from "../src/core/jobs/job-retry.ts";
-import type { BotKindName, KindCase } from "./bot-kinds-cases.ts";
-import {
-  acceptedByBot,
-  claimedBotJob,
-  openJobOfKind,
-  reclaimedJob,
-  selectGrokBot,
-} from "./bot-task-fixtures.ts";
+import { acceptedByBot, claimedBotJob, reclaimedJob, selectGrokBot } from "./bot-task-fixtures.ts";
 import { answered } from "./bot-task-http.ts";
-import { jobRow, taskRow, taskRows } from "./bot-task-rows.ts";
+import { taskRow, taskRows } from "./bot-task-rows.ts";
 import type { Instance, Json } from "./instance.ts";
 import { requeued } from "./job-fixtures.ts";
+import { REDDIT_THREAD, paste } from "./library-fixtures.ts";
 
-export { botInstance, selectGrokBot } from "./bot-task-fixtures.ts";
+export const DIGEST_ANSWER = {
+  title: "Quasar lattice",
+  topic: "Quasars",
+  tags: ["quasar"],
+  summary: "A short summary.",
+  keyPoints: ["One point"],
+};
 
-export { jobRow, taskRow };
+export const THREAD_ANSWER = { ...DIGEST_ANSWER, keptComments: ["t1_c1"] };
+
+export const undigestedThread = (instance: Instance): Promise<number> =>
+  paste(instance, "thread", {
+    title: "A thread",
+    url: "https://www.reddit.com/r/science/comments/q1/a_thread/",
+    content: JSON.stringify(REDDIT_THREAD),
+    noDigest: true,
+  });
+
+export const digestCount = (instance: Instance, itemId: number): number =>
+  instance.database.rowCount("digests", "item_id = ?", itemId);
 
 interface Sent {
   readonly id: number;
@@ -29,13 +40,6 @@ interface Sent {
 
 interface Counters {
   readonly staleRequeues: number;
-}
-
-export function openJobOf(
-  instance: Instance,
-  options: Readonly<Parameters<typeof openJobOfKind>[1] & { kind: BotKindName }>,
-): Promise<ClaimedRow> {
-  return openJobOfKind(instance, options);
 }
 
 export async function sentTask(
@@ -73,22 +77,22 @@ export async function sentTask(
 export async function answeredAs(
   instance: Instance,
   {
-    kindCase,
+    answer,
     job,
     counters,
     between,
   }: Readonly<{
-    kindCase: KindCase;
+    answer: Json;
     job: Readonly<ClaimedRow>;
     counters?: Readonly<Partial<Counters>>;
-    between?: (context: string) => void;
+    between?: () => void;
   }>,
 ): Promise<Sent> {
   const sent = await sentTask(instance, job, counters);
 
-  between?.(sent.context);
+  between?.();
 
-  await postResult(instance, sent, kindCase.answer);
+  await postResult(instance, sent, answer);
   return sent;
 }
 

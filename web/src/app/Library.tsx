@@ -18,7 +18,7 @@ function LibraryContent(props: LibraryContentProps) {
 
   return (
     <LibraryPaste view={view} focusOnMount={arrived}>
-      <title>{titleOf("library", openItem?.shownTitle ?? "")}</title>
+      <title>{titleOf(openItem?.shownTitle ?? "")}</title>
       <LibraryMasthead view={view} />
       <LibraryPage view={view} look={look} openId={route.openId} />
       {covered ? (

@@ -37,7 +37,7 @@ describe("the pick job opens only when a Provider is saved, once for each Item, 
     );
 
     assert.deepEqual(
-      jobs.map(({ kind }) => kind).filter((kind) => kind !== "topic_overview"),
+      jobs.map(({ kind }) => kind),
       ["fetch", "digest", "related_pick"],
     );
     assert.equal(jobs.find(({ kind }) => kind === "digest")?.state, "done");

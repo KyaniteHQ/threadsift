@@ -4,7 +4,6 @@ import type { ItemList, ItemPage } from "../../../src/core/contract/item-route-w
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { ListQuery } from "../base/filters.ts";
 import { precedes, reaches } from "../base/list-paging.ts";
-import { readThrough } from "../base/read-through.ts";
 import { fetchItems, fetchItemsAfter } from "./api.ts";
 import { readFor } from "./list-state.ts";
 import type { ListState, Stale } from "./list-state.ts";
@@ -24,7 +23,7 @@ async function readItems(
   filters: Readonly<ListQuery>,
   asked: string,
   refresh: Readonly<Refresh>,
-): Promise<ItemList | null> {
+): Promise<ItemList> {
   const { signal, latest } = refresh;
   const first = await fetchItems(filters, signal);
   const covers = (page: Readonly<ItemPage>) =>
@@ -35,22 +34,24 @@ async function readItems(
       page,
       edgeOf(latest.current, asked),
     );
-  if (first.next === null || covers(first)) return first;
 
   const rows = new Map(first.items.map((item) => [item.id, item]));
-  const last = await readThrough<ItemPage, ItemPage>(first, {
-    read: (cursor) => fetchItemsAfter(filters, cursor, signal),
-    covers,
-    joined: (_, page) => {
-      for (const item of page.items) {
-        rows.delete(item.id);
-        rows.set(item.id, item);
-      }
-      return page;
-    },
-  });
 
-  if (last === null) return null;
+  const lastFrom = async (page: Readonly<ItemPage>): Promise<Readonly<ItemPage>> => {
+    if (page.next === null || covers(page)) return page;
+
+    const added = await fetchItemsAfter(filters, page.next, signal);
+
+    for (const item of added.items) {
+      rows.delete(item.id);
+      rows.set(item.id, item);
+    }
+
+    return lastFrom(added);
+  };
+
+  const last = await lastFrom(first);
+
   return { ...first, items: [...rows.values()], next: last.next };
 }
 
@@ -58,7 +59,7 @@ export function readFresh(
   filters: Readonly<ListQuery>,
   asked: string,
   refresh: Readonly<Refresh>,
-): Promise<ItemList | null> {
+): Promise<ItemList> {
   return refresh.stale === "pages"
     ? readItems(filters, asked, refresh)
     : fetchItems(filters, refresh.signal);

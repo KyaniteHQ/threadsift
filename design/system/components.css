@@ -88,7 +88,7 @@
 .tone-ok { color: var(--ok); }
 .tone-warn { color: var(--warn); }
 
-.fl-link { align-self: flex-start; min-height: var(--ctl-h); padding: 0 var(--s3); border: 0; background: none; color: var(--acc-ink); cursor: pointer; font-size: var(--t-meta); text-decoration: underline; text-underline-offset: 2px; }
+.fl-link { display: inline-flex; align-items: center; align-self: flex-start; min-height: var(--ctl-h); padding: 0 var(--s3); color: var(--acc-ink); font-size: var(--t-meta); text-decoration: underline; text-underline-offset: 2px; }
 .fl-empty { margin: var(--s2) 0 0; color: var(--muted); font-size: var(--t-label); line-height: var(--lh-label); }
 .app mark { padding: 0 1px; border-radius: var(--r1); background: var(--acc-soft); color: var(--text); }
 .wordmark { font-family: var(--f-brand); font-weight: var(--brand-w); text-rendering: geometricPrecision; letter-spacing: var(--brand-ls); font-size: var(--t-brand); line-height: var(--lh-display); }
@@ -118,7 +118,7 @@
 .empty h2 { margin: 0; }
 .empty p, .noresults p { margin: 0; }
 .empty p { max-inline-size: var(--measure); }
-.empty .fl-link, .imp-notice .fl-link, .tp-status .fl-link { padding-inline: 0; }
+.empty .fl-link, .imp-notice .fl-link { padding-inline: 0; }
 
 .app[data-demo] {
   display: grid;

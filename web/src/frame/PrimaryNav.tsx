@@ -8,15 +8,12 @@ import { useShell } from "./shell-context.ts";
 type Current = "page" | "true" | undefined;
 
 export function useCurrentPage(): (page: NamedPage) => Current {
-  const { place, path, screen } = useShell();
+  const { path, screen } = useShell();
 
   return (page) => {
     if (page.path === path) return "page";
 
-    const inside =
-      pageAt(page.path).name === screen || (page.place !== null && page.place === place);
-
-    return inside ? "true" : undefined;
+    return pageAt(page.path) === screen ? "true" : undefined;
   };
 }
 

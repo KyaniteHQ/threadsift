@@ -38,7 +38,7 @@ interface SubjectFields {
     readonly attemptKey: string;
     readonly imagePrefix: string;
   };
-  readonly topic: { readonly topicId: number };
+  readonly topic: object;
   readonly library: object;
   readonly export: { readonly exportId: number };
   readonly restore: { readonly restoreId: number };
@@ -58,8 +58,6 @@ export type ClaimedRow = ClaimOf<JobKind>;
 export type ClaimedItemJob = ClaimOf<JobKindAbout<"item">>;
 
 export type ClaimedIntakeJob = ClaimOf<IntakeJobKind>;
-
-export type ClaimedTopicJob = ClaimOf<JobKindAbout<"topic">>;
 
 interface ClaimedColumns extends JobRow {
   readonly attemptKey: string | null;
@@ -107,20 +105,14 @@ export function claimedRow(row: Readonly<ClaimedColumns>): ClaimedRow {
     imagePrefix: _prefix,
     address: _address,
     itemId: _itemId,
-    topicId,
+    topicId: _topicId,
     exportId,
     restoreId,
     ...columns
   } = row;
   const claim = { ...columns, address: null };
 
-  if (isJobAbout("library", kind)) return { ...claim, kind };
-
-  if (isJobAbout("topic", kind)) {
-    if (topicId === null) throw misfit(row);
-
-    return { ...claim, kind, topicId };
-  }
+  if (isJobAbout("library", kind) || isJobAbout("topic", kind)) return { ...claim, kind };
 
   if (isJobAbout("export", kind)) {
     if (exportId === null) throw misfit(row);

@@ -77,7 +77,7 @@ The agent's output for one Item, stored apart from the fetched content: clean ti
 _Avoid_: Analysis, enrichment, AI output
 
 **AI task**:
-One piece of agent work on the library, such as a Digest, a Topic page overview or a pick of Related Items.
+One piece of agent work on the library, such as a Digest or a pick of Related Items.
 _Avoid_: Job, prompt, request, AI call
 
 ### Sorting
@@ -90,19 +90,11 @@ _Avoid_: Category, folder
 One of up to 3 short labels a Digest sets on an Item.
 _Avoid_: Label, keyword
 
-### The library wiki
-
-**Topic page**:
-The page for one Topic: the agent's overview and the Items.
-_Avoid_: Category page, wiki page
+### Related Items and the Log
 
 **Related Item**:
 Another Item the agent linked to this one, with a one-line reason.
 _Avoid_: Similar item, backlink, recommendation
-
-**Index**:
-The page that lists every Topic with its overview line.
-_Avoid_: Home, dashboard, catalogue
 
 **Log**:
 The list of committed library changes, newest first.

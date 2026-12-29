@@ -146,9 +146,10 @@ const WITHDRAWALS: Readonly<Record<string, (db: Database, item: Library) => Chan
     }),
 };
 
-it("keeps no Proposal about a withdrawn post when the owner had rejected it", async () => {
+it("keeps no Topic overview made from a withdrawn post, and no Proposal about it when the owner had rejected it", async () => {
   const { library } = await withdrawnIn(whole("absent"), (changes) => changes);
 
+  assert.deepEqual(library["topic_pages"], []);
   assert.deepEqual(library["items_disagree_proposals"], []);
   assert.ok(!JSON.stringify(library["proposals"]).includes("They differ."));
 });
