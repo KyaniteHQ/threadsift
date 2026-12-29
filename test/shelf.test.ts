@@ -67,73 +67,63 @@ const libraryOf = (today: number) => [
   { savedAt: today + 4, readingProgress: 20 },
 ];
 
-for (const target of [container]) {
-  it(`${target.name} fills the shelf with the remembered Item, 3 Items of today and the older Item, and shows no Item twice`, async (t) => {
-    const { instance } = await target(t);
-    const { db } = instance.core;
+it("container fills the shelf with the remembered Item, 3 Items of today and the older Item, and shows no Item twice", async (t) => {
+  const { instance } = await container(t);
+  const { db } = instance.core;
 
-    await onOneDay(async (today) => {
-      const [old = 0, first = 0, second = 0, a = 0, b = 0, c = 0, d = 0, e = 0] = await filled(
-        db,
-        today,
-        libraryOf(today),
-      );
-      const places = async (asked: Asked = {}) => {
-        const { reading, newToday, older } = await shelf(instance, asked);
+  await onOneDay(async (today) => {
+    const [old = 0, first = 0, second = 0, a = 0, b = 0, c = 0, d = 0, e = 0] = await filled(
+      db,
+      today,
+      libraryOf(today),
+    );
+    const places = async (asked: Asked = {}) => {
+      const { reading, newToday, older } = await shelf(instance, asked);
 
-        return [reading?.id ?? null, newToday.map(({ id }) => id), older?.id ?? null];
-      };
+      return [reading?.id ?? null, newToday.map(({ id }) => id), older?.id ?? null];
+    };
 
-      assert.deepEqual(await places(), [e, [d, c, b], old]);
-      assert.deepEqual(await places({ reading: first }), [first, [e, d, c], old]);
-      assert.deepEqual(await places({ reading: old }), [e, [d, c, b], old], "an Unread Item");
-      assert.deepEqual(await places({ reading: 9_999_999 }), [e, [d, c, b], old], "no Item");
-      assert.deepEqual(await places({ without: [e] }), [second, [d, c, b], old]);
-      assert.deepEqual(
-        await places({ reading: first, without: [first, e] }),
-        [second, [d, c, b], old],
-        "the remembered Item and its fallback",
-      );
-      assert.deepEqual(
-        await places({ reading: first, without: [e, d, c, b] }),
-        [first, [a], old],
-        "four of today's Items",
-      );
-      assert.deepEqual(
-        await places({ without: [old] }),
-        [e, [d, c, b], old],
-        "the older Item stays, because it is stored",
-      );
+    assert.deepEqual(await places(), [e, [d, c, b], old]);
+    assert.deepEqual(await places({ reading: first }), [first, [e, d, c], old]);
+    assert.deepEqual(await places({ reading: old }), [e, [d, c, b], old], "an Unread Item");
+    assert.deepEqual(await places({ reading: 9_999_999 }), [e, [d, c, b], old], "no Item");
+    assert.deepEqual(await places({ without: [e] }), [second, [d, c, b], old]);
+    assert.deepEqual(
+      await places({ reading: first, without: [first, e] }),
+      [second, [d, c, b], old],
+      "the remembered Item and its fallback",
+    );
+    assert.deepEqual(
+      await places({ reading: first, without: [e, d, c, b] }),
+      [first, [a], old],
+      "four of today's Items",
+    );
+    assert.deepEqual(
+      await places({ without: [old] }),
+      [e, [d, c, b], old],
+      "the older Item stays, because it is stored",
+    );
 
-      const { revision } = await storedReading(db, first);
+    const { revision } = await storedReading(db, first);
 
-      await marked(instance, first, { read: true, itemRevision: revision });
-      assert.deepEqual(await places({ reading: first }), [e, [d, c, b], old], "a Read Item");
-      await db.update(items).set({ readingProgress: null });
-      assert.deepEqual(
-        await places({ reading: second }),
-        [null, [e, d, c], old],
-        "none is Started",
-      );
+    await marked(instance, first, { read: true, itemRevision: revision });
+    assert.deepEqual(await places({ reading: first }), [e, [d, c, b], old], "a Read Item");
+    await db.update(items).set({ readingProgress: null });
+    assert.deepEqual(await places({ reading: second }), [null, [e, d, c], old], "none is Started");
 
-      const next = await swap(instance, { replaces: old, day: today });
+    const next = await swap(instance, { replaces: old, day: today });
 
-      assert.notEqual(next, old);
-      assert.equal(
-        await olderShown(instance),
-        next,
-        "Another replaces the older Item and keeps it",
-      );
+    assert.notEqual(next, old);
+    assert.equal(await olderShown(instance), next, "Another replaces the older Item and keeps it");
 
-      const [alone = 0] = await filled(db, today, [{}]);
+    const [alone = 0] = await filled(db, today, [{}]);
 
-      assert.equal(await olderShown(instance), alone);
-      assert.equal(
-        await swap(instance, { replaces: alone, day: today }),
-        alone,
-        "Another keeps the only older Item",
-      );
-      assert.equal(await olderShown(instance), alone);
-    });
+    assert.equal(await olderShown(instance), alone);
+    assert.equal(
+      await swap(instance, { replaces: alone, day: today }),
+      alone,
+      "Another keeps the only older Item",
+    );
+    assert.equal(await olderShown(instance), alone);
   });
-}
+});

@@ -122,124 +122,122 @@ function matches(at: number, { q, source, topic, tag }: Readonly<Partial<typeof 
   );
 }
 
-for (const target of [container]) {
-  it(`${target.name} lists and counts each pair of percent and mark in the views it belongs to, and refuses another view`, async (t) => {
-    const { instance } = await target(t);
-    const { db } = instance.core;
-    const [topic] = await db
-      .insert(topics)
-      .values({ key: "one", name: "One" })
-      .returning({ id: topics.id });
+it("container lists and counts each pair of percent and mark in the views it belongs to, and refuses another view", async (t) => {
+  const { instance } = await container(t);
+  const { db } = instance.core;
+  const [topic] = await db
+    .insert(topics)
+    .values({ key: "one", name: "One" })
+    .returning({ id: topics.id });
 
-    await inOrder(STATES, async (state) => {
-      await storedItem(db, { ...state, topicId: topic?.id ?? null });
-    });
-
-    const listed = (query: string) =>
-      instance.read("GET", `/api/items${query}`, ItemListResponseSchema);
-
-    const every = await listed("");
-    const want = await Promise.all(every.items.map(({ id }) => readingState(db, id)));
-
-    await inOrder(ITEM_VIEWS, async (view) => {
-      const { items: rows, counts } = await listed(`?view=${view}`);
-      const states = await Promise.all(rows.map(({ id }) => readingState(db, id)));
-      const shown: ReadonlyArray<string> = SHOWN[view];
-      assert.deepEqual(
-        states,
-        want.filter((state) => shown.includes(state)),
-        view,
-      );
-      assert.equal(countOf(counts.sources, "article"), rows.length, view);
-      assert.equal(countOf(counts.topics, "one"), rows.length, view);
-      assert.equal(counts.total, STATES.length, view);
-    });
-
-    assert.deepEqual(await listed("?view=all"), every);
-    assert.equal((await instance.send("GET", "/api/items?view=read")).status, 400);
-    assert.equal((await instance.send("GET", "/api/items?view=")).status, 400);
+  await inOrder(STATES, async (state) => {
+    await storedItem(db, { ...state, topicId: topic?.id ?? null });
   });
 
-  it(`${target.name} pages a view in each order and under each filter, and skips and repeats no Item whose state stayed while others changed`, async (t) => {
-    const { instance } = await target(t);
-    const { db } = instance.core;
-    const stored = await filled(instance);
-    const reset = async () => {
-      const [first, ...rest] = STATES.map((state) =>
-        db
-          .update(items)
-          .set(state)
-          .where(
-            among(
-              items.id,
-              stored.filter(({ at }) => stateAt(at) === state).map(({ id }) => id),
-            ),
+  const listed = (query: string) =>
+    instance.read("GET", `/api/items${query}`, ItemListResponseSchema);
+
+  const every = await listed("");
+  const want = await Promise.all(every.items.map(({ id }) => readingState(db, id)));
+
+  await inOrder(ITEM_VIEWS, async (view) => {
+    const { items: rows, counts } = await listed(`?view=${view}`);
+    const states = await Promise.all(rows.map(({ id }) => readingState(db, id)));
+    const shown: ReadonlyArray<string> = SHOWN[view];
+    assert.deepEqual(
+      states,
+      want.filter((state) => shown.includes(state)),
+      view,
+    );
+    assert.equal(countOf(counts.sources, "article"), rows.length, view);
+    assert.equal(countOf(counts.topics, "one"), rows.length, view);
+    assert.equal(counts.total, STATES.length, view);
+  });
+
+  assert.deepEqual(await listed("?view=all"), every);
+  assert.equal((await instance.send("GET", "/api/items?view=read")).status, 400);
+  assert.equal((await instance.send("GET", "/api/items?view=")).status, 400);
+});
+
+it("container pages a view in each order and under each filter, and skips and repeats no Item whose state stayed while others changed", async (t) => {
+  const { instance } = await container(t);
+  const { db } = instance.core;
+  const stored = await filled(instance);
+  const reset = async () => {
+    const [first, ...rest] = STATES.map((state) =>
+      db
+        .update(items)
+        .set(state)
+        .where(
+          among(
+            items.id,
+            stored.filter(({ at }) => stateAt(at) === state).map(({ id }) => id),
           ),
+        ),
+    );
+
+    assert.ok(first !== undefined);
+    await db.batch([first, ...rest]);
+  };
+  const walks = FILTERS.map((filters) => ({
+    view: ITEM_VIEWS[0],
+    sort: ITEM_SORTS[0],
+    filters,
+  }));
+  let reads = 0;
+
+  await inOrder(walks, async ({ view, sort, filters }) => {
+    const what = JSON.stringify({ view, sort, filters });
+    const changed = new Set<number>();
+    const got: Array<number> = [];
+    let pages = 0;
+
+    await reset();
+
+    const read = async (cursor: string | null): Promise<void> => {
+      const params = new URLSearchParams({ view, sort, ...filters });
+
+      if (cursor !== null) params.set("cursor", cursor);
+
+      const page = await instance.read(
+        "GET",
+        `/api/items?${params.toString()}`,
+        ItemPageResponseSchema,
       );
 
-      assert.ok(first !== undefined);
-      await db.batch([first, ...rest]);
+      pages += 1;
+      reads += 1;
+      got.push(...page.items.map(({ id }) => id));
+
+      if (page.next === null) return;
+
+      const picked = [page.items.at(-1)?.id, stored[(reads * 37) % LIBRARY]?.id].flatMap((id) =>
+        id === undefined ? [] : [id],
+      );
+
+      for (const id of picked) changed.add(id);
+      await db
+        .update(items)
+        .set(stateAt(reads * 5 + 1))
+        .where(inArray(items.id, picked));
+      await read(page.next);
     };
-    const walks = FILTERS.map((filters) => ({
-      view: ITEM_VIEWS[0],
-      sort: ITEM_SORTS[0],
-      filters,
-    }));
-    let reads = 0;
 
-    await inOrder(walks, async ({ view, sort, filters }) => {
-      const what = JSON.stringify({ view, sort, filters });
-      const changed = new Set<number>();
-      const got: Array<number> = [];
-      let pages = 0;
+    await read(null);
 
-      await reset();
+    const shown: ReadonlyArray<State> = {
+      "to-read": STATES.slice(0, 2),
+      started: STATES.slice(1, 2),
+      all: STATES,
+    }[view];
+    const want = stored
+      .filter(({ at }) => shown.includes(stateAt(at)) && matches(at, filters))
+      .toSorted(ORDERED[sort])
+      .map(({ id }) => id);
+    const still = (ids: ReadonlyArray<number>) => ids.filter((id) => !changed.has(id));
 
-      const read = async (cursor: string | null): Promise<void> => {
-        const params = new URLSearchParams({ view, sort, ...filters });
-
-        if (cursor !== null) params.set("cursor", cursor);
-
-        const page = await instance.read(
-          "GET",
-          `/api/items?${params.toString()}`,
-          ItemPageResponseSchema,
-        );
-
-        pages += 1;
-        reads += 1;
-        got.push(...page.items.map(({ id }) => id));
-
-        if (page.next === null) return;
-
-        const picked = [page.items.at(-1)?.id, stored[(reads * 37) % LIBRARY]?.id].flatMap((id) =>
-          id === undefined ? [] : [id],
-        );
-
-        for (const id of picked) changed.add(id);
-        await db
-          .update(items)
-          .set(stateAt(reads * 5 + 1))
-          .where(inArray(items.id, picked));
-        await read(page.next);
-      };
-
-      await read(null);
-
-      const shown: ReadonlyArray<State> = {
-        "to-read": STATES.slice(0, 2),
-        started: STATES.slice(1, 2),
-        all: STATES,
-      }[view];
-      const want = stored
-        .filter(({ at }) => shown.includes(stateAt(at)) && matches(at, filters))
-        .toSorted(ORDERED[sort])
-        .map(({ id }) => id);
-      const still = (ids: ReadonlyArray<number>) => ids.filter((id) => !changed.has(id));
-
-      assert.ok(pages > 1, `${what} reads a second page`);
-      assert.equal(new Set(got).size, got.length, what);
-      assert.deepEqual(still(got), still(want), what);
-    });
+    assert.ok(pages > 1, `${what} reads a second page`);
+    assert.equal(new Set(got).size, got.length, what);
+    assert.deepEqual(still(got), still(want), what);
   });
-}
+});
