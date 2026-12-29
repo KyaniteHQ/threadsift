@@ -44,11 +44,13 @@ export function* nodesIn(
   node: Node,
   enters: (inner: Node) => boolean = () => true,
 ): Generator<Node> {
-  yield node;
+  const waiting = [node];
 
-  if (!enters(node)) return;
+  for (let at = waiting.pop(); at !== undefined; at = waiting.pop()) {
+    yield at;
 
-  for (const child of childrenOf(node)) yield* nodesIn(child, enters);
+    if (enters(at)) for (const child of childrenOf(at).toReversed()) waiting.push(child);
+  }
 }
 
 export function* typeNodes(type: Node): Generator<Node> {
