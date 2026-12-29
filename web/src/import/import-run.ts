@@ -1,5 +1,4 @@
 import { BATCH_LINKS_MAX } from "../../../src/core/contract/import-contract.ts";
-import type { ImportState } from "../../../src/core/contract/import-contract.ts";
 import { doneOf, nextBatch, resumeOf } from "../../../src/core/contract/import-list.ts";
 import type { BatchLimit, Resume } from "../../../src/core/contract/import-list.ts";
 import { IMPORT_BATCH_RESOLVED } from "../base/write-deadlines.ts";
@@ -42,7 +41,6 @@ type Step =
 interface Place {
   readonly progress: Readonly<Progress>;
   readonly written: string | null;
-  readonly read?: Readonly<ImportState> | null | undefined;
 }
 
 const ENDING_OF = {
@@ -92,13 +90,10 @@ async function confirmed(
 async function stepOf(
   links: ReadonlyArray<string>,
   name: string,
-  { progress, written, read }: Readonly<Place>,
+  { progress, written }: Readonly<Place>,
   run: Readonly<Run>,
 ): Promise<Step> {
-  const before =
-    read === undefined
-      ? await readImportState(name, run.signal).catch(() => "failed" as const)
-      : read;
+  const before = await readImportState(name, run.signal).catch(() => "failed" as const);
 
   if (before === "failed") return ended({ kind: run.signal.aborted ? "stopped" : "network" });
 
@@ -136,7 +131,7 @@ async function batches(
   start: Readonly<Place>,
   run: Readonly<Run>,
 ): Promise<Outcome> {
-  let { progress, written, read } = start;
+  let { progress, written } = start;
 
   while (progress.done < links.length) {
     if (run.signal.aborted) {
@@ -144,7 +139,7 @@ async function batches(
     }
 
     // oxlint-disable-next-line eslint/no-await-in-loop -- Batches go one after the other, so the saved cursor is the last batch that finished.
-    const step = await stepOf(links, name, { progress, written, read }, run);
+    const step = await stepOf(links, name, { progress, written }, run);
 
     if (step.kind === "ended") {
       const last = step.saved === undefined ? written : step.saved;
@@ -156,7 +151,6 @@ async function batches(
 
     progress = step.progress;
     written = String(progress.done);
-    read = undefined;
     run.report(progress);
   }
 
@@ -181,7 +175,7 @@ export async function runImport(
   const found = resumeOf(saved, links.length);
 
   if (sameResume(found, seen)) {
-    return batches(links, name, { progress: planned, written: saved, read: state }, run);
+    return batches(links, name, { progress: planned, written: saved }, run);
   }
 
   const done = doneOf(saved);
@@ -195,5 +189,5 @@ export async function runImport(
 
   run.report(progress);
 
-  return batches(links, name, { progress, written: saved, read: state }, run);
+  return batches(links, name, { progress, written: saved }, run);
 }
