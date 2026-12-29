@@ -1,5 +1,4 @@
-import { z } from "zod";
-
+import { ErrorResponseSchema } from "../src/core/contract/error-wire.ts";
 import type { Instance, Json } from "./instance.ts";
 
 export interface Credential {
@@ -44,8 +43,6 @@ export async function answered(
   };
 }
 
-const ErrorBodySchema = z.object({ error: z.string() });
-
 export function errorOf(text: string): string {
-  return ErrorBodySchema.parse(JSON.parse(text)).error;
+  return ErrorResponseSchema.parse(JSON.parse(text)).error;
 }
