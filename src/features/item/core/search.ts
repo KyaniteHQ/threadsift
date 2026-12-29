@@ -134,15 +134,23 @@ function ownWrittenFromJson(db: Database, kind: SearchPartKind, json: string, al
   );
 }
 
-function bySize<Body extends PartBody>(bodies: ReadonlyArray<Body>) {
-  const small = bodies.filter(({ body }) => utf8Length(body) <= JSON_PART_BYTES);
+export function bySize<Body extends Readonly<{ body: string }>>(
+  bodies: ReadonlyArray<Body>,
+  jsonOf: (body: Body) => string,
+) {
+  const large: Array<Body> = [];
+  const small: Array<string> = [];
 
-  return {
-    large: bodies.filter(({ body }) => utf8Length(body) > JSON_PART_BYTES),
-    jsons: jsonArrays(
-      small.map(({ itemId, body }) => JSON.stringify({ i: itemId, b: body, f: searchText(body) })),
-    ),
-  };
+  for (const body of bodies) {
+    if (utf8Length(body.body) > JSON_PART_BYTES) large.push(body);
+    else small.push(jsonOf(body));
+  }
+
+  return { large, jsons: jsonArrays(small) };
+}
+
+function partJson({ itemId, body }: Readonly<PartBody>): string {
+  return JSON.stringify({ i: itemId, b: body, f: searchText(body) });
 }
 
 export function ownPartWrites(
@@ -156,7 +164,7 @@ export function ownPartWrites(
     chunks.length === 1 ? chunks.map((body) => ({ itemId, body })) : [],
   );
   const split = held.filter(({ chunks }) => chunks.length > 1);
-  const { large, jsons } = bySize(whole);
+  const { large, jsons } = bySize(whole, partJson);
 
   return [
     ...split.flatMap(({ itemId, chunks }) =>
@@ -184,7 +192,7 @@ export function manyWritten(
   bodies: ReadonlyArray<PartBody>,
   also?: SQL,
 ) {
-  const { large, jsons } = bySize(bodies);
+  const { large, jsons } = bySize(bodies, partJson);
 
   return [
     ...large.map(({ itemId, body }) =>

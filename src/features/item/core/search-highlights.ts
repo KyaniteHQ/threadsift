@@ -1,18 +1,14 @@
 import { and, eq, notExists, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import { utf8Length } from "../../../core/contract/encoding.ts";
 import { searchText } from "../../../core/contract/search-terms.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { inArray } from "../../../core/kernel/sql-expressions.ts";
 import { highlights, items, searchParts } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
 import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
-import { ownersIn } from "./search.ts";
-
-const JSON_EXACT_BYTES = 100_000;
+import { bySize, ownersIn } from "./search.ts";
 
 export type HighlightText = Readonly<Pick<HighlightRow, "id" | "exact">>;
 
@@ -99,20 +95,19 @@ export function rebuiltHighlightParts(
   scope: Readonly<SQLWrapper>,
   texts: ReadonlyArray<Readonly<HighlightText>>,
 ) {
-  const large = texts.filter(({ exact }) => utf8Length(exact) > JSON_EXACT_BYTES);
-  const small = texts.filter(({ exact }) => utf8Length(exact) <= JSON_EXACT_BYTES);
-  const jsons = jsonArrays(
-    small.map(({ id, exact }) => JSON.stringify({ h: id, b: exact, f: searchText(exact) })),
+  const { large, jsons } = bySize(
+    texts.map(({ id, exact }) => ({ id, body: exact })),
+    ({ id, body }) => JSON.stringify({ h: id, b: body, f: searchText(body) }),
   );
 
   return [
     staleHighlightParts(db, scope),
-    ...large.map(({ id, exact }) =>
+    ...large.map(({ id, body }) =>
       highlightInserted(db, {
         from: sql`(select 1)`,
         id: sql`${id}`,
-        exact: sql`${exact}`,
-        folded: sql`${searchText(exact)}`,
+        exact: sql`${body}`,
+        folded: sql`${searchText(body)}`,
       }),
     ),
     ...jsons.map((json) =>
