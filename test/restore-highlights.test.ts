@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 
 import { it } from "vitest";
-import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import {
@@ -11,10 +10,9 @@ import {
   RESTORE_ANCHOR_TOGETHER,
 } from "../src/core/contract/restore-contract.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
-import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
-import { restoredVersion } from "./restore-generation-fixtures.ts";
+import { fresh, restoredVersion } from "./restore-generation-fixtures.ts";
 
 const PlaceSchema = z.object({
   item: z.number(),
@@ -32,16 +30,8 @@ const SUN = "🌞";
 
 const LONG_TEXT = SUN.repeat(LONG_TEXT_BYTES / Buffer.byteLength(SUN));
 
-async function started(t: TestContext): Promise<Instance> {
-  const instance = await Instance.start();
-  t.onTestFinished(() => instance.close());
-  await instance.setUp();
-
-  return instance;
-}
-
 it("places every Highlight again, also after a step that stopped at its limit of text or Items", async (t) => {
-  const source = await started(t);
+  const source = await fresh(t);
   const slugs = Array.from(
     { length: LONG_ITEMS + RESTORE_ANCHOR_ITEMS + RESTORE_ANCHOR_TOGETHER },
     (_, at) => at,
@@ -62,7 +52,7 @@ it("places every Highlight again, also after a step that stopped at its limit of
   source.database.exec("update highlights set start = 0");
 
   const zip = await exportedZip(source);
-  const target = await started(t);
+  const target = await fresh(t);
 
   await restoredVersion(target, zip);
 

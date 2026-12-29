@@ -18,6 +18,7 @@ import {
   startedRestore,
   uploadedRestore,
 } from "./restore-fixtures.ts";
+import { fresh } from "./restore-generation-fixtures.ts";
 
 const NameSchema = z.object({ name: z.string() });
 
@@ -66,9 +67,7 @@ function tracesOf(source: Tables, before: Tables, after: Tables): ReadonlyArray<
 }
 
 async function cancelledAfterItsTables(t: TestContext, zip: Uint8Array) {
-  const target = await Instance.start();
-  t.onTestFinished(() => target.close());
-  await target.setUp();
+  const target = await fresh(t);
   await archiveOff(target);
 
   const before = tablesOf(target);
@@ -130,9 +129,7 @@ describe("a Restore that the owner cancels", () => {
   });
 
   it("leaves every row and file that the owner saved after the zip was refused", async (t) => {
-    const target = await Instance.start();
-    t.onTestFinished(() => target.close());
-    await target.setUp();
+    const target = await fresh(t);
 
     const path = `/api/restore/${String(await startedRestore(target, NOT_A_ZIP))}`;
 

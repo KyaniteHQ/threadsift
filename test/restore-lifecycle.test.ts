@@ -28,6 +28,7 @@ import { resumeRestore, startRestore } from "../src/features/backup/core/restore
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { settledRestore, stagedRestore, startedRestore } from "./restore-fixtures.ts";
+import { fresh } from "./restore-generation-fixtures.ts";
 
 type State = RestoreRow["state"];
 
@@ -376,9 +377,7 @@ describe("a refused event leaves the jobs, the noted changes and the library alo
 });
 
 it("saves with the first record that the library holds records, and undoes it all on Cancel", async (t) => {
-  const source = await Instance.start();
-  t.onTestFinished(() => source.close());
-  await source.setUp();
+  const source = await fresh(t);
   await savedLibrary(source, { inlineText: 2, linkOnly: 0, fileText: 0 });
 
   const zip = await exportedZip(source);

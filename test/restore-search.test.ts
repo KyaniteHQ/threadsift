@@ -11,7 +11,7 @@ import { paste } from "./library-fixtures.ts";
 import { keepPassage } from "./lost-highlight-fixtures.ts";
 import { readerOf, threadOf } from "./reader-thread-fixtures.ts";
 import { watchedSearchSteps } from "./restore-fixtures.ts";
-import { restoredVersion } from "./restore-generation-fixtures.ts";
+import { fresh, restoredVersion } from "./restore-generation-fixtures.ts";
 import { DIGEST } from "./x-thread-client.ts";
 
 const PartSchema = z.object({
@@ -203,9 +203,7 @@ describe("a Restore builds the search index in steps of many Items", () => {
   });
 
   it("ends a step before its rows pass the byte budget, however short each Highlight is", async (t) => {
-    const source = await Instance.start();
-    t.onTestFinished(() => source.close());
-    await source.setUp();
+    const source = await fresh(t);
     const first = await paste(source, "first", { title: "First", noDigest: true });
     const second = await paste(source, "second", { title: "Second", noDigest: true });
     const third = await paste(source, "third", { title: "Third", noDigest: true });
@@ -222,9 +220,7 @@ describe("a Restore builds the search index in steps of many Items", () => {
   });
 
   it("counts the ids of the Kept comments in the byte budget", async (t) => {
-    const source = await Instance.start();
-    t.onTestFinished(() => source.close());
-    await source.setUp();
+    const source = await fresh(t);
     const { paste: pasteThread } = readerOf(() => source);
     const saved = async (slug: string) => {
       const id = await pasteThread(slug, {
