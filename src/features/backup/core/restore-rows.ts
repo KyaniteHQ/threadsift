@@ -64,9 +64,7 @@ function valueOf(spec: Readonly<TableSpec>, name: string, source: Readonly<Sourc
 
   if (rewrite !== undefined) return rewrite(source.get);
 
-  return [...spec.columns, ...spec.optional].some((field) => field.name === name)
-    ? source.get(name)
-    : sql`null`;
+  return spec.names.has(name) ? source.get(name) : sql`null`;
 }
 
 function selected(spec: Readonly<TableSpec>, source: Readonly<Source>) {
