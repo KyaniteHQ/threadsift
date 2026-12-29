@@ -11,6 +11,7 @@ import { saveInChromium } from "./extension-chrome-save.ts";
 import {
   BROWSERS,
   EXTENSION,
+  ManifestSchema,
   ROOT,
   STORE_FILES,
   WXT_OUTPUT,
@@ -35,7 +36,6 @@ const BUILD_ENV_KEPT = [
 
 const BUILD_SCRIPTS: Readonly<Record<Browser, string>> = { chrome: "zip", firefox: "zip:firefox" };
 
-const ManifestSchema = z.object({ version: z.string().min(1) });
 const LintSchema = z.object({
   summary: z.object({ errors: z.number(), warnings: z.number(), notices: z.number() }),
   warnings: z.array(z.object({ code: z.string(), file: z.string().optional() })),
