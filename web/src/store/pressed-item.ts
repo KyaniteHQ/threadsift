@@ -1,5 +1,5 @@
 import type { Item } from "../../../src/core/contract/item-wire.ts";
-import { shownUrl } from "../../../src/core/contract/link-place.ts";
+import { itemNameOf } from "../data/item-text.ts";
 
 export interface PressedItem extends Readonly<Pick<Item, "id" | "revision">> {
   readonly title: string;
@@ -7,12 +7,12 @@ export interface PressedItem extends Readonly<Pick<Item, "id" | "revision">> {
 }
 
 export function pressedOf(item: Readonly<Item>): PressedItem {
-  const { id, revision, shownTitle, normalizedUrl, status } = item;
+  const { id, revision, status } = item;
 
   return {
     id,
     revision,
-    title: shownTitle ?? shownUrl(normalizedUrl),
+    title: itemNameOf(item),
     processing: status === "processing",
   };
 }

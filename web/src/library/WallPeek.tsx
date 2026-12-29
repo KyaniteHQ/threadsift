@@ -2,7 +2,7 @@ import type { RefObject } from "react";
 
 import { coverTextOf } from "../../../src/core/contract/cover-text.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
-import { shownUrl } from "../../../src/core/contract/link-place.ts";
+import { itemNameOf } from "../data/item-text.ts";
 import { ItemArt } from "../frame/ItemArt.tsx";
 import { useAttendedRow } from "../store/use-attended-row.ts";
 
@@ -31,7 +31,7 @@ export function WallPeek({
           eager
         />
       ) : null}
-      <strong dir="auto">{item.shownTitle ?? shownUrl(item.normalizedUrl)}</strong>
+      <strong dir="auto">{itemNameOf(item)}</strong>
       {item.summary === null ? null : <p dir="auto">{item.summary}</p>}
     </div>
   );
