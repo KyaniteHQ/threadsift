@@ -1,4 +1,4 @@
-export interface Screen {
+interface Screen {
   readonly rem: number;
   readonly em: () => number;
   readonly width: number;

@@ -5,7 +5,7 @@ import { z } from "zod";
 
 export const RESULTS_FOLDER = "THREADSIFT_RESULTS_FOLDER";
 
-export const RecordingSchema = z.object({
+const RecordingSchema = z.object({
   instance: z.string(),
   parts: z.record(z.string(), z.array(z.string())),
 });

@@ -15,7 +15,7 @@ export const BROWSERS = ["chrome", "firefox"] as const;
 
 export type Browser = (typeof BROWSERS)[number];
 
-export type StoreFile = Browser | "sources";
+type StoreFile = Browser | "sources";
 
 export const STORE_FILES: ReadonlyArray<StoreFile> = ["chrome", "firefox", "sources"];
 

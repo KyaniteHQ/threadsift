@@ -7,7 +7,7 @@ export interface Sheet {
   readonly text: string;
 }
 
-export interface Condition {
+interface Condition {
   readonly attribute: string;
   readonly value: string;
   readonly holds: boolean;

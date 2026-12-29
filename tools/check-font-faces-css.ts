@@ -16,7 +16,7 @@ export interface DeclarationRule {
   readonly declarations: ReadonlyArray<Declaration>;
 }
 
-export interface Rule {
+interface Rule {
   readonly selectors: ReadonlyArray<string>;
   readonly stacks: ReadonlyArray<Stack>;
 }

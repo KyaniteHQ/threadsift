@@ -20,7 +20,7 @@ const PAGES = [
 
 class ChromeCheckFailed extends Error {}
 
-export interface ExtensionBrowser {
+interface ExtensionBrowser {
   readonly context: BrowserContext;
   readonly close: () => Promise<void>;
 }

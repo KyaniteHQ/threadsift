@@ -6,7 +6,7 @@ interface SmartFace {
   readonly file: string;
 }
 
-export interface SmartSources {
+interface SmartSources {
   readonly tokens: string;
   readonly sheet: string;
   readonly hasFile: (path: string) => boolean;
