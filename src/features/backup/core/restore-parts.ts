@@ -69,8 +69,7 @@ async function strayParts(
 }
 
 export async function cleanRestoreParts(ports: Readonly<PartPorts>): Promise<void> {
-  await abandonedUploadsCancelled(ports.db);
-  await unresumablePartsReleased(ports.db);
+  await ports.db.batch([abandonedUploadsCancelled(ports.db), unresumablePartsReleased(ports.db)]);
 
   const removed = await deleteMatching(ports.files, RESTORE_FILES_ROOT, (keys) =>
     strayParts(ports.db, keys),
