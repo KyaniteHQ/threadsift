@@ -6,7 +6,6 @@ import { useVisitor } from "../data/database-context.ts";
 import { createCopies } from "./copies.ts";
 import type { Copies } from "./copies.ts";
 import { useItemPolling } from "./item-polling.ts";
-import { lookUp } from "./item-reads.ts";
 import type { Written } from "./item-writes.ts";
 import { useLibraryStore } from "./library-store.ts";
 import { processingIds } from "./list-state.ts";
@@ -23,10 +22,7 @@ export function useLibraryCopies(
   reads: Reads,
   onGone: (id: number) => void,
 ): Pick<Copies, "confirm"> & { readonly progress: ProgressSender } {
-  const copies = useMemo(
-    () => createCopies({ latest, setList }, reads, (id) => lookUp(id)),
-    [latest, reads, setList],
-  );
+  const copies = useMemo(() => createCopies({ latest, setList }, reads), [latest, reads, setList]);
   const { take } = copies;
   const { draws } = useLibraryStore();
 
