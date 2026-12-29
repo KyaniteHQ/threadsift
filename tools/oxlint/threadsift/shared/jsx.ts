@@ -59,6 +59,12 @@ export function branchesOf(expression: ESTree.Expression): Array<ESTree.Expressi
     : [expression];
 }
 
+export function leaves(statement: ESTree.Node): boolean {
+  if (statement.type === "BlockStatement") return statement.body.some((each) => leaves(each));
+
+  return statement.type === "ReturnStatement" || statement.type === "ThrowStatement";
+}
+
 export function isBlank(child: ESTree.JSXChild): boolean {
   if (child.type === "JSXText") return child.value.trim() === "";
 

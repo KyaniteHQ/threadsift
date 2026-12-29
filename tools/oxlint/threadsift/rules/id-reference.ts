@@ -2,7 +2,7 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { definitionOf } from "../shared/bindings.ts";
-import { expressionOf, isFunction } from "../shared/jsx.ts";
+import { expressionOf, isFunction, leaves } from "../shared/jsx.ts";
 import { outerFunction } from "../shared/test-syntax.ts";
 import { bare, constantOf, isReference, usesOf, valueOf } from "../shared/values.ts";
 
@@ -30,12 +30,6 @@ interface Target {
 interface Reference extends Target {
   readonly attribute: ESTree.JSXAttribute;
   readonly name: string;
-}
-
-function leaves(statement: ESTree.Node): boolean {
-  if (statement.type === "BlockStatement") return statement.body.some((each) => leaves(each));
-
-  return statement.type === "ReturnStatement" || statement.type === "ThrowStatement";
 }
 
 function conditionOf(test: string, holds: boolean): string {

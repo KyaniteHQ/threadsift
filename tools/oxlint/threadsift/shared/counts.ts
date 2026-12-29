@@ -1,5 +1,6 @@
 import type { Context, ESTree } from "@oxlint/plugins";
 
+import { leaves } from "./jsx.ts";
 import { bare, memberName, valueOf } from "./values.ts";
 
 const CONSTANT = /^[A-Z][A-Z\d_]*$/u;
@@ -105,12 +106,6 @@ function holdsAtOne(context: Context, test: ESTree.Node, count: string): boolean
   return at.left.type === "Literal" && typeof at.left.value === "number" && isCount(at.right)
     ? atOne(at.left.value, at.operator, 1)
     : null;
-}
-
-function leaves(statement: ESTree.Node): boolean {
-  if (statement.type === "BlockStatement") return statement.body.some((each) => leaves(each));
-
-  return statement.type === "ReturnStatement" || statement.type === "ThrowStatement";
 }
 
 export function excludesOne(context: Context, node: ESTree.Node, counted: ESTree.Node): boolean {

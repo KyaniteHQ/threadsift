@@ -1,7 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { isFunction } from "../shared/jsx.ts";
+import { isFunction, leaves } from "../shared/jsx.ts";
 import type { FunctionNode } from "../shared/jsx.ts";
 import { functionNamed, memberName, valueOf } from "../shared/values.ts";
 
@@ -43,12 +43,6 @@ function looks(context: Context, test: ESTree.Node): boolean {
   if (test.type === "UnaryExpression") return looks(context, test.argument);
 
   return LOOKS.test(context.sourceCode.getText(valueOf(context, test)));
-}
-
-function leaves(statement: ESTree.Node): boolean {
-  if (statement.type === "BlockStatement") return statement.body.some((each) => leaves(each));
-
-  return statement.type === "ReturnStatement" || statement.type === "ThrowStatement";
 }
 
 function isGuarded(context: Context, focus: ESTree.Node, owner: FunctionNode): boolean {
