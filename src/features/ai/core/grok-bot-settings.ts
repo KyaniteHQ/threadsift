@@ -160,7 +160,11 @@ export async function removeGrokBot(
     [ports.db.delete(grokBotSettings).where(idle), ...replacedBotWrites(ports.db, Date.now())],
   );
 
-  if (removed) ports.jobs.wake();
+  if (removed) {
+    ports.jobs.wake();
+
+    return { kind: "removed", view: viewOf(ports.secrets, null) };
+  }
 
   const [kept] = await ports.db
     .select({ id: grokBotSettings.id })
