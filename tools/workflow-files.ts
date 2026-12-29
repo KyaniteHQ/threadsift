@@ -171,5 +171,8 @@ function opened(automation: Automation, { step, index }: PlacedStep): ReadonlyAr
 export const stepsOf = (automation: Automation, { job }: PlacedJob): ReadonlyArray<PlacedStep> =>
   job.steps.flatMap((step, index) => opened(automation, { step, index }));
 
+export const atJob = ({ workflow, name }: PlacedJob): string =>
+  `${workflow.path}:${String(workflow.lineOf(["jobs", name]))}: job ${name}`;
+
 export const atStep = ({ workflow, name }: PlacedJob, index: number): string =>
   `${workflow.path}:${String(workflow.lineOf(["jobs", name, "steps", index]))}: job ${name}`;

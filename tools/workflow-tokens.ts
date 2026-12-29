@@ -1,4 +1,4 @@
-import { atStep, jobsOf, stepsOf } from "./workflow-files.ts";
+import { atJob, atStep, jobsOf, stepsOf } from "./workflow-files.ts";
 import type { Automation, PlacedJob, Step } from "./workflow-files.ts";
 import { reachedBy } from "./workflow-programs.ts";
 
@@ -24,8 +24,8 @@ const isNothing = (permissions: unknown): boolean =>
 const isAction = ({ uses }: Step): boolean => uses !== "" && !uses.startsWith("./");
 
 function unusedTokens(automation: Automation, placed: PlacedJob): Problems {
-  const { workflow, name, job } = placed;
-  const at = `${workflow.path}:${String(workflow.lineOf(["jobs", name]))}: job ${name}`;
+  const { workflow, job } = placed;
+  const at = atJob(placed);
   const steps = stepsOf(automation, placed);
   const texts = steps.map(({ step }) => reachedBy(automation.scripts, step.run));
   const granted = job.permissions ?? workflow.permissions;

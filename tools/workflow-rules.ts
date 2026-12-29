@@ -1,5 +1,5 @@
 import { environmentProblems } from "./workflow-environment.ts";
-import { atStep, jobsOf } from "./workflow-files.ts";
+import { atJob, atStep, jobsOf } from "./workflow-files.ts";
 import type { Automation, Job, PlacedJob, Step, Workflow } from "./workflow-files.ts";
 import { publicationProblems } from "./workflow-publications.ts";
 import { tokenProblems } from "./workflow-tokens.ts";
@@ -20,8 +20,6 @@ const CACHE_INPUT = /^(?:cache|enable-cache|package-manager-cache)$/u;
 const CACHES_BY_DEFAULT =
   /^(?:actions\/setup-go|astral-sh\/setup-uv|gradle\/actions\/setup-gradle)@/u;
 const LIVE = /\btasks run live:|--project[= ]live\b|\brun [\w:]*\blive\b|\bTHREADSIFT_LIVE\b/u;
-const atJob = ({ workflow, name }: PlacedJob): string =>
-  `${workflow.path}:${String(workflow.lineOf(["jobs", name]))}: job ${name}`;
 
 const textOf = ({ env, steps, with: given, secrets }: Job): string =>
   JSON.stringify({ env, steps, given, secrets });
