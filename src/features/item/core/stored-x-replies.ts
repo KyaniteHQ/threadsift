@@ -34,9 +34,10 @@ function storedReplies(itemId: ItemId, replies: Replies) {
   return sql<number>`((select count(*) from ${threadComments} as kept where kept.item_id = ${itemId} and kept.kind = 'comment' and kept.generation = ${generation}${byOthers}) + ${followUps})`;
 }
 
-type ReplyCounts = Readonly<Record<Replies, number>>;
-
-export async function storedReplyCounts(db: Database, itemId: number): Promise<ReplyCounts> {
+export async function storedReplyCounts(
+  db: Database,
+  itemId: number,
+): Promise<Readonly<Record<Replies, number>>> {
   const [stored] = await db
     .select({ all: storedReplies(itemId, "all"), others: storedReplies(itemId, "others") })
     .from(sql`(select 1)`);
@@ -44,16 +45,14 @@ export async function storedReplyCounts(db: Database, itemId: number): Promise<R
   return stored ?? { all: 0, others: 0 };
 }
 
-export function fewerXRepliesThan(stored: ReplyCounts, thread: Readonly<Compared>): boolean {
-  return repliesOf(thread) < stored.all || repliesFromOthers(thread) < stored.others;
-}
-
 export async function fewerXRepliesThanStored(
   db: Database,
   itemId: number,
   thread: Readonly<Compared>,
 ): Promise<boolean> {
-  return fewerXRepliesThan(await storedReplyCounts(db, itemId), thread);
+  const stored = await storedReplyCounts(db, itemId);
+
+  return repliesOf(thread) < stored.all || repliesFromOthers(thread) < stored.others;
 }
 
 function holdsAllReplies(itemId: ItemId, thread: Readonly<Compared>): SQL {
