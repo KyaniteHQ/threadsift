@@ -34,6 +34,13 @@ export async function budgetOf(instance: Instance, id: number) {
   return found.budget;
 }
 
+export function lowerBudgetOnAdd(instance: Instance, token: AgentToken, budget: number): void {
+  instance.database.exec(
+    `create trigger budget_lowered after insert on items when new.added_by_token = ${String(token.id)}
+       begin update agent_tokens set daily_budget = ${String(budget)} where id = new.added_by_token; end`,
+  );
+}
+
 export const addLink = (
   instance: Instance,
   token: AgentToken,

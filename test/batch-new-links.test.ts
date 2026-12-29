@@ -6,7 +6,7 @@ import { z } from "zod";
 import { outcomesOf, storedItems } from "./batch-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { makeToken } from "./token-budget-fixtures.ts";
+import { lowerBudgetOnAdd, makeToken } from "./token-budget-fixtures.ts";
 
 const MANY = 60;
 
@@ -155,10 +155,7 @@ describe("a batch saves its new links together", () => {
     const token = await makeToken(instance, TOKEN_BUDGET);
     const lowered = 3;
 
-    instance.database.exec(
-      `create trigger budget_lowered after insert on items when new.added_by_token = ${String(token.id)}
-       begin update agent_tokens set daily_budget = ${String(lowered)} where id = new.added_by_token; end`,
-    );
+    lowerBudgetOnAdd(instance, token, lowered);
 
     const cut = await instance.sendWithToken(token.value, "POST", "/api/items/batch", {
       links: LINKS.map((url) => ({ url })),

@@ -7,7 +7,7 @@ import type { NetworkResponse } from "../src/core/kernel/network.ts";
 import { outcomesOf, storedItems } from "./batch-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { withSteppedClock } from "./stepped-clock.ts";
-import { makeToken } from "./token-budget-fixtures.ts";
+import { lowerBudgetOnAdd, makeToken } from "./token-budget-fixtures.ts";
 
 const SLOW_MS = 40;
 const HELD_MS = 60_000;
@@ -155,10 +155,7 @@ describe("a batch with several short links", () => {
   it("stops asking when the budget of a token runs out on the way", async () => {
     const token = await makeToken(instance, 20);
 
-    instance.database.exec(
-      `create trigger budget_lowered after insert on items when new.added_by_token = ${String(token.id)}
-       begin update agent_tokens set daily_budget = 1 where id = new.added_by_token; end`,
-    );
+    lowerBudgetOnAdd(instance, token, 1);
 
     const cut = await instance.sendWithToken(token.value, "POST", "/api/items/batch", {
       links: [

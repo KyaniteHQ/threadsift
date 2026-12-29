@@ -12,6 +12,7 @@ import {
   addBatch,
   addLink,
   budgetOf,
+  lowerBudgetOnAdd,
   makeToken,
   nextMidnight,
   xLink,
@@ -94,10 +95,7 @@ describe("an agent token adds up to its daily budget of Items and no more", () =
         const token = await makeToken(instance, 3);
         const last = storedItems(instance).at(-1)?.id;
 
-        instance.database.exec(
-          `create trigger budget_lowered after insert on items when new.added_by_token = ${String(token.id)}
-       begin update agent_tokens set daily_budget = 1 where id = new.added_by_token; end`,
-        );
+        lowerBudgetOnAdd(instance, token, 1);
 
         const cut = await instance.sendWithToken(token.value, "POST", "/api/items/batch", {
           links: [51, 52, 53].map((number) => ({ url: xLink(number) })),
