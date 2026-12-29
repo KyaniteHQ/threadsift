@@ -252,9 +252,8 @@ export function unrouted(app: OpenAPIHono): Gate<BlankEnv, "unrouted"> {
 }
 
 export function ownCheck<E extends Env>(check: MiddlewareHandler<E>): Gate<E, "self"> {
-  const plan = planOf("self", {});
   const middleware = defineMiddleware<E>((c, next) =>
-    c.get("ports").config.demoMode ? demoAnswer(c, plan, next) : check(c, next),
+    c.get("ports").config.demoMode ? Promise.resolve(demoRefusal(c)) : check(c, next),
   );
 
   GATES.set(middleware, "self");
