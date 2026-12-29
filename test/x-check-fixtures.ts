@@ -25,44 +25,74 @@ export const X_API_DEFAULT_LIMITS = {
   dayLimitMicros: X_API_DAY_LIMIT_MICROS,
 };
 
+export const removalOf = (id: string) => JSON.stringify({ id, action: "delete" });
+
+interface XAnswers {
+  readonly removed?: ReadonlyArray<string>;
+  readonly unreadable?: ReadonlyArray<string>;
+  readonly uploadOrigin?: string;
+  readonly downloadOrigin?: string;
+}
+
+function lookedUp(
+  asked: ReadonlyArray<string>,
+  { removed = [], unreadable = [] }: Readonly<XAnswers>,
+) {
+  return {
+    data: asked.flatMap((id) => (removed.includes(id) || unreadable.includes(id) ? [] : [{ id }])),
+    errors: asked.flatMap((id) => {
+      if (removed.includes(id)) return absent(id, "resource-not-found").errors;
+
+      return unreadable.includes(id)
+        ? [{ type: `${X_API_PROBLEMS}resource-unavailable`, resource_id: id }]
+        : [];
+    }),
+  };
+}
+
 export async function xAnswering(
   t: TestContext,
   instance: Instance,
-  removed: ReadonlyArray<string>,
-  unreadable: ReadonlyArray<string> = [],
+  answers: Readonly<XAnswers> = {},
 ) {
-  const server = await listening((request: Request) => {
-    const url = new URL(request.url);
+  const sent: Array<string> = [];
+  let uploaded: ReadonlyArray<string> | null = null;
+  let status = "complete";
 
-    if (url.pathname === "/2/tweets") {
-      const asked = url.searchParams.get("ids")?.split(",") ?? [];
-      const gone = asked.filter((id) => removed.includes(id));
-
-      const failed = asked.filter((id) => unreadable.includes(id));
-
-      return Response.json({
-        data: asked
-          .filter((id) => !gone.includes(id) && !failed.includes(id))
-          .map((id) => ({ id })),
-        errors: [
-          ...gone.flatMap((id) => absent(id, "resource-not-found").errors),
-          ...failed.map((id) => ({
-            type: `${X_API_PROBLEMS}resource-unavailable`,
-            resource_id: id,
-          })),
-        ],
+  const server = await listening(async (request: Request) => {
+    const { origin, pathname, searchParams } = new URL(request.url);
+    const call = `${request.method} ${pathname}`;
+    const job = () =>
+      Response.json({
+        data: {
+          id: JOB,
+          status,
+          upload_url: `${answers.uploadOrigin ?? origin}/upload`,
+          download_url: `${answers.downloadOrigin ?? origin}/results`,
+        },
       });
-    }
 
-    if (url.pathname === "/results") {
-      return new Response(removed.map((id) => JSON.stringify({ id, action: "delete" })).join("\n"));
-    }
+    sent.push(call);
 
-    return url.pathname === `/2/compliance/jobs/${JOB}`
-      ? Response.json({
-          data: { id: JOB, status: "complete", download_url: `${url.origin}/results` },
-        })
-      : new Response(null, { status: 500 });
+    switch (call) {
+      case "GET /2/tweets":
+        return Response.json(lookedUp(searchParams.get("ids")?.split(",") ?? [], answers));
+      case "POST /2/compliance/jobs":
+        status = "created";
+
+        return job();
+      case `GET /2/compliance/jobs/${JOB}`:
+        return job();
+      case "PUT /upload":
+        uploaded = (await request.text()).trim().split("\n");
+        status = "complete";
+
+        return new Response(null, { status: 200 });
+      case "GET /results":
+        return new Response(answers.removed?.map((id) => removalOf(id)).join("\n"));
+      default:
+        return new Response(null, { status: 500 });
+    }
   });
 
   t.onTestFinished(() => server.stop());
@@ -75,23 +105,21 @@ export async function xAnswering(
     (await instance.send("PUT", "/api/settings/x-api", { token: "synthetic" })).status,
     200,
   );
+
+  return { sent, uploaded: () => uploaded };
 }
 
-export async function checkedInstance(
-  t: TestContext,
-  {
-    removed = [],
-    unreadable = [],
-  }: Readonly<{ removed?: ReadonlyArray<string>; unreadable?: ReadonlyArray<string> }> = {},
-) {
+export async function checkedByX(t: TestContext, answers: Readonly<XAnswers> = {}) {
   const instance = await Instance.start({ secretKey: SECRET_KEY });
 
   t.onTestFinished(() => instance.close());
   await instance.setUp();
-  await xAnswering(t, instance, removed, unreadable);
 
-  return instance;
+  return { instance, ...(await xAnswering(t, instance, answers)) };
 }
+
+export const checkedInstance = async (t: TestContext, answers: Readonly<XAnswers> = {}) =>
+  (await checkedByX(t, answers)).instance;
 
 export async function limitedToOnePost(instance: Instance) {
   const saved = await instance.send("PUT", "/api/settings/x-api/limits", {

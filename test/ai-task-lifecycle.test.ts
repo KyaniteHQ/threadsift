@@ -55,7 +55,10 @@ const BOT = "grok-bot";
 const MODEL = "http";
 
 type Staging = Partial<
-  Pick<AiTaskRow, "executor" | "jobId" | "deadline" | "kind" | "purpose" | "release">
+  Pick<
+    AiTaskRow,
+    "executor" | "jobId" | "deadline" | "kind" | "purpose" | "release" | "answerRefusals"
+  >
 >;
 
 let instance: Instance;
@@ -341,33 +344,46 @@ describe("an AI task about several Items keeps no text of them when it ends", ()
 
 describe("an AI task changes inside a state only while that state lasts", () => {
   const WRITES = [
-    { event: "a send", states: ["unsent"], send: (db) => sentAiTask(db, 1, NOW) },
+    {
+      event: "a send",
+      states: ["unsent"],
+      send: (db) => sentAiTask(db, 1, NOW),
+      after: { sentAt: NOW },
+    },
     {
       event: "a new credential",
       states: ["unsent"],
       send: (db) => credentialRenewed(db, 1, "hash"),
+      after: { callbackHash: "hash", answerRefusals: 0 },
     },
-    { event: "a refused answer", states: WAITING, send: (db) => answerRefused(db, 1) },
-  ] as const satisfies ReadonlyArray<{ event: string; states: ReadonlyArray<Stage>; send: Send }>;
+    {
+      event: "a refused answer",
+      states: WAITING,
+      send: (db) => answerRefused(db, 1),
+      after: { answerRefusals: 2 },
+    },
+  ] as const satisfies ReadonlyArray<{
+    event: string;
+    states: ReadonlyArray<Stage>;
+    send: Send;
+    after: Partial<AiTaskRow>;
+  }>;
 
   it.each(
-    WRITES.flatMap(({ event, states, send }) =>
+    WRITES.flatMap(({ event, states, send, after }) =>
       NAMES.map((name) => ({
         event,
         send,
         name,
+        after,
         does: states.some((state) => state === name) ? "marks" : "leaves",
       })),
     ),
-  )("$event $does a task that is $name", async ({ name, send, does }) => {
-    const before = await stage(name);
+  )("$event $does a task that is $name", async ({ name, send, after, does }) => {
+    const before = await stage(name, { answerRefusals: 1 });
 
     await instance.core.db.batch([send(instance.core.db)]);
-
-    const after = await stored();
-
-    assert.equal(after.state, before.state);
-    assert.equal(JSON.stringify(after) === JSON.stringify(before), does === "leaves");
+    assert.deepEqual(await stored(), does === "marks" ? { ...before, ...after } : before);
   });
 
   it("makes a task due for another send after its second refused answer", async () => {

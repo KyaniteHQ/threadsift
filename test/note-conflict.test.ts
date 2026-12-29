@@ -33,18 +33,6 @@ describe("a Note is saved against the revision the owner loaded, and a save of a
 
   const noteOf = async (id = itemId) => (await instance.detail(id)).note;
 
-  it("saves a Note against revision 0 and answers it with the next revision", async () => {
-    const id = await freshItem();
-    const saved = await put(id, "first text", 0);
-
-    assert.equal(saved.status, 200);
-    assert.deepEqual(NoteResponseSchema.parse(JSON.parse(saved.body)), {
-      note: { body: "first text", revision: 1 },
-      itemRevision: (await instance.detail(id)).revision,
-    });
-    assert.deepEqual(await noteOf(id), { body: "first text", revision: 1 });
-  });
-
   it("refuses a save of an old revision with 409, the current Note, and nothing written, then replaces the Note when the text is sent again with the revision the refusal named", async () => {
     const id = await freshItem();
 

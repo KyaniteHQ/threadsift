@@ -1,10 +1,12 @@
-export function typeInto(input: HTMLInputElement, text: string): void {
-  Object.assign(input, {
+export function typeInto(field: HTMLInputElement | HTMLTextAreaElement, text: string): void {
+  Object.assign(field, {
     attachEvent: () => {},
     detachEvent: () => {},
     matches: () => false,
   });
-  input.dispatchEvent(new window.Event("focusin", { bubbles: true }));
-  input.setAttribute("value", text);
-  input.dispatchEvent(new window.Event("keyup", { bubbles: true }));
+  field.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")?.set?.call(field, text);
+
+  field.dispatchEvent(new window.Event("keyup", { bubbles: true }));
 }

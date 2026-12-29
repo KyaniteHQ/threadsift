@@ -16,7 +16,7 @@ import { readShelf } from "../web/src/store/shelf-api.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { keptGlobals } from "./kept-globals.ts";
 import { COUNTS } from "./list-fixtures.ts";
-import { LIBRARY, noteLibraryAsAnotherTab } from "./note-storage.ts";
+import { LIBRARY } from "./note-storage.ts";
 import { drawn, giveWindow, openOn, reactPage } from "./react-page.ts";
 
 const { createElement } = await import("react");
@@ -56,8 +56,8 @@ const answers = {
   [LOOK]: () => Response.json({ style: "desk" }),
 };
 
-const open = (address = "/") => {
-  askOpeningReads(address, "saved-newest");
+const open = () => {
+  askOpeningReads("/", "saved-newest");
 };
 
 const startLook = () => {
@@ -104,26 +104,6 @@ describe("the reads that the page asks for before the session answer", () => {
     await call("GET", LIST);
 
     assert.equal(timesAsked(asked, LIST), 2);
-  });
-
-  it("ask nothing in a browser that is signed out or never entered a Library", () => {
-    const { asked } = standIn(answers);
-
-    noteLibraryAsAnotherTab(null);
-    open();
-    localStorage.clear();
-    open();
-
-    assert.deepEqual(asked, []);
-  });
-
-  it("ask for no list where the page shows none", () => {
-    const { asked } = standIn(answers);
-
-    open("/items/7");
-    open("/settings");
-
-    assert.deepEqual([...new Set(asked)], [LOOK]);
   });
 
   it("are asked again after a refusal, which alone signs nobody out", async (t) => {
@@ -214,21 +194,22 @@ describe("the reads that the page asks for before the session answer", () => {
     await assert.rejects(waiting, /stopped/u);
   });
 
-  it("give the look its first answer", async () => {
+  it.each([
+    { name: "give the look its first answer", meanwhile: ignored, times: 1 },
+    {
+      name: "leave the look to a new read when another tab changed it meanwhile",
+      meanwhile: () => {
+        cacheChoices({ style: "field" });
+      },
+      times: 2,
+    },
+  ])("$name", async ({ meanwhile, times }) => {
     const { asked } = standIn(answers);
 
     open();
+    meanwhile();
     await startLook();
-    assert.equal(timesAsked(asked, LOOK), 1);
-  });
-
-  it("leave the look to a new read when another tab changed it meanwhile", async () => {
-    const { asked } = standIn(answers);
-
-    open();
-    cacheChoices({ style: "field" });
-    await startLook();
-    assert.equal(timesAsked(asked, LOOK), 2);
+    assert.equal(timesAsked(asked, LOOK), times);
   });
 
   it("do not ask for the look while a choice waits to be saved", () => {

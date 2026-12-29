@@ -1,41 +1,55 @@
 import assert from "node:assert/strict";
 
-import { afterAll, beforeAll, describe, it } from "vitest";
+import { it, vi } from "vitest";
+import { z } from "zod";
 
-import { placePostText } from "../src/features/item/core/post-text-files.ts";
-import { itemTextAt } from "./file-store-fixtures.ts";
-import { Instance } from "./instance.ts";
-import { paste } from "./library-fixtures.ts";
+import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
+import { outsideServer } from "./outside-server.ts";
+import { container } from "./reading-fixtures.ts";
 
-describe("a post text over 1,000,000 UTF-8 bytes is stored as a file, and a shorter one stays in the Item row", () => {
-  let instance: Instance;
-  let itemId: number;
+const StoredSchema = z.object({ inline: z.number(), file: z.string().nullable() });
 
-  const attemptKey = () => `items/${String(itemId)}/post-7-1.md`;
+const PARAGRAPH = "The long post text of the page that the owner saved. ".repeat(200).trim();
 
-  const placed = (text: string) =>
-    placePostText(instance.core, { attemptKey: attemptKey() }, text, []);
+const articleOf = (paragraphs: number) =>
+  `<!doctype html><title>A page</title><article>${`<p>${PARAGRAPH}</p>`.repeat(paragraphs)}</article>`;
 
-  beforeAll(async () => {
-    instance = await Instance.start();
-    await instance.setUp();
-    itemId = await paste(instance, "long-text", { title: "A long text", noDigest: true });
-  });
+const written = (paragraphs: number) =>
+  Array.from({ length: paragraphs }, () => PARAGRAPH).join("\n\n");
 
-  afterAll(() => instance.close());
+it("stores a post text over 1,000,000 bytes as a file that the Reader shows whole, and a shorter one in the Item row", async (t) => {
+  const { instance } = await container(t);
+  const site = await outsideServer(
+    (url) =>
+      new Response(articleOf(url.endsWith("/long") ? 100 : 1), {
+        headers: { "content-type": "text/html" },
+      }),
+  );
 
-  it("gives the Reader the whole text from the file the Item names", async () => {
-    const text = `${"The long post text. ".repeat(60_000)}The end.`;
+  t.onTestFinished(() => site.stop());
+  vi.spyOn(instance.core.network, "get").mockImplementation(site.network.get);
 
-    assert.ok(new TextEncoder().encode(text).length > 1_000_000);
+  const placed = async (path: string) => {
+    const saved = await instance.read("POST", "/api/items", SavedItemResponseSchema, {
+      url: `https://example.com/${path}`,
+    });
+    const { id } = saved.item;
 
-    const result = await placed(text);
+    await instance.settledItem(id);
 
-    const key = result.columns?.postTextKey;
+    const [stored] = instance.database.rows(
+      StoredSchema,
+      "select post_text is not null as inline, post_text_key as file from items where id = ?",
+      id,
+    );
 
-    assert.ok(key !== null && key !== undefined, "the text is placed in a file");
-    itemTextAt(instance, itemId, key);
+    return { ...stored, text: (await instance.detail(id)).postText };
+  };
+  const [long, short] = [await placed("long"), await placed("short")];
 
-    assert.equal((await instance.detail(itemId)).postText, text);
-  });
+  assert.ok(written(100).length > 1_000_000);
+  assert.equal(long.inline, 0);
+  assert.match(long.file ?? "", /^items\/\d+\/post-/u);
+  assert.ok(long.text === written(100), "the Reader shows the whole text");
+  assert.deepEqual(short, { inline: 1, file: null, text: written(1) });
 });

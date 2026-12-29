@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { claimNextDue, runJob } from "../src/core/compose/jobs.ts";
 import { GITHUB_WAIT } from "../src/core/contract/job-contract.ts";
-import { HOUR_MS } from "../src/core/contract/time-units.ts";
+import { HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { digestSupplied } from "../src/core/digest-state/supplied-digest.ts";
 import type { ClaimedIntakeJob } from "../src/core/jobs/job-outcome.ts";
 import { items } from "../src/core/schema/schema.ts";
@@ -21,6 +21,7 @@ import { paste, until } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
 import { readerOf, redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
+import { withSteppedClock } from "./stepped-clock.ts";
 
 const DEADLINE_MS = 10_000;
 
@@ -46,6 +47,12 @@ const claiming = (module: string) => ({
   matches: () => Promise.resolve(true),
   fetch: () => Promise.resolve({ markdown: `Read by ${module}.`, title: module }),
 });
+
+const DEAF = {
+  module: "deaf",
+  matches: () => Promise.resolve(true),
+  fetch: () => new Promise<never>(() => {}),
+};
 
 describe("what a fetch job reads, and from whom", () => {
   let instance: Instance;
@@ -275,20 +282,10 @@ describe("what a fetch job reads, and from whom", () => {
   it("stops waiting for a plug-in that ignores the end of its time", async () => {
     const deadline = AbortSignal.timeout(50);
 
-    assert.deepEqual(
-      await pluginPage(
-        [
-          {
-            module: "deaf",
-            matches: () => Promise.resolve(true),
-            fetch: () => new Promise(() => {}),
-          },
-        ],
-        "https://example.com/deaf",
-        deadline,
-      ),
-      { kind: "failed", status: "timeout" },
-    );
+    assert.deepEqual(await pluginPage([DEAF], "https://example.com/deaf", deadline), {
+      kind: "failed",
+      status: "timeout",
+    });
   });
 
   it("reads an article from a page of more than 512 KB", async () => {
@@ -312,19 +309,25 @@ describe("what a fetch job reads, and from whom", () => {
     }
   });
 
-  it("gives one attempt 2 minutes, gives up on a rate limit only at the third, and counts no attempt while it waits for its turn", async (t) => {
-    t.onTestFinished(() => {
-      vi.restoreAllMocks();
-    });
+  it("ends an attempt after 2 minutes, whatever it waits for", async () => {
+    const id = await paste(instance, "stalled", { title: "Stalled" });
+    const job = await claimedFetch(id, "https://example.com/stalled");
+    const ended = vi.fn<() => void>();
 
+    await withSteppedClock(async (step) => {
+      const attempt = fetchHandler.attempt({ ...instance.core, fetchers: [DEAF] }, job).then(ended);
+
+      await step(2 * MINUTE_MS - 1);
+      assert.equal(ended.mock.calls.length, 0);
+      await step(1);
+      await attempt;
+    });
+  });
+
+  it("gives up on a rate limit only at the third attempt, and counts no attempt while it waits for its turn", async () => {
     const id = await paste(instance, "limited", { title: "Limited" });
     const job = await claimedFetch(id, "https://example.com/limited");
-    const armed = vi.spyOn(AbortSignal, "timeout");
     const waitsUntil = Date.now() + HOUR_MS;
-
-    vi.spyOn(instance.core.network, "get").mockImplementation(outside.network.get);
-    await fetchHandler.attempt(instance.core, job);
-    assert.equal(armed.mock.calls[0]?.[0], 120_000);
 
     const outcomes = async (limited: boolean) =>
       (

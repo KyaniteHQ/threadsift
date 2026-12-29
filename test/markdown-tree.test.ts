@@ -13,6 +13,8 @@ const drawn = (text: string, parts: MarkdownParts = {}) =>
     createElement(MarkdownTree, { text, parts, footnotes: {}, rehypePlugins: [] }),
   );
 
+const linked = (shown: string) => drawn(`[${shown}](https://other.test/)`, { a: Link });
+
 describe("the Reader draws the saved Markdown of a page it does not trust", () => {
   it("shows raw HTML as text", () => {
     assert.equal(
@@ -62,10 +64,9 @@ describe("the Reader draws the saved Markdown of a page it does not trust", () =
     assert.equal(drawn("3. a"), '<ol start="3">\n<li>a</li>\n</ol>');
   });
 
-  it("does not take a link for a bare address when it shows raw HTML", () => {
-    const html = drawn("[https://good.test <x>](https://other.test/)", { a: Link });
-
-    assert.doesNotMatch(html, /data-address/u);
+  it("marks a link that shows a bare address, but not one that also shows raw HTML", () => {
+    assert.match(linked("https://good.test"), /<a [^>]*data-address="true"/u);
+    assert.doesNotMatch(linked("https://good.test <x>"), /data-address/u);
   });
 
   it("draws a text of 70,000 paragraphs", () => {

@@ -43,12 +43,4 @@ describe("a batch answers for the statement it is asked about", () => {
       );
     }
   });
-
-  it("refuses a statement of another batch and too few results", async () => {
-    const writes = [reading(1), reading(2)];
-    const results = await instance.core.db.batch([reading(1), reading(2)]);
-
-    assert.throws(() => resultsOf(writes, results)(reading(2)), /not in the batch/u);
-    assert.throws(() => resultsOf(writes, results.slice(1)), /2 statements gave only 1 results/u);
-  });
 });

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
 import { HANDLERS } from "../src/core/compose/job-handlers.ts";
+import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { digestSupplied } from "../src/core/digest-state/supplied-digest.ts";
 import { closeMatchingJobs } from "../src/core/jobs/job-close.ts";
 import { claimsAbandoned, jobEngine } from "../src/core/jobs/job-engine.ts";
@@ -132,6 +133,26 @@ describe("a claim takes the next job that may run, and gives it to one runner", 
     assert.equal((await claimDue(stored.db, 1))?.id, 1);
     assert.equal(await claimDue(stored.db, 1), null);
     assert.equal(await claimDue(stored.db, 2), null);
+  });
+
+  it.each([
+    { kind: "fetch", work: "2 minutes of reading", minutes: 4 },
+    { kind: "digest", work: "a linked page and a model call", minutes: 14 },
+    { kind: "related_pick", work: "a model call", minutes: 12 },
+  ] as const)("holds a $kind job for $work and 2 minutes more", async ({ kind, minutes }) => {
+    job(1, { kind });
+
+    const before = Date.now();
+
+    assert.equal((await claimDue(stored.db))?.kind, kind);
+
+    const after = Date.now();
+    const [{ expires } = { expires: 0 }] = rows().rows(
+      ExpirySchema,
+      "select claim_expires as expires from jobs",
+    );
+
+    assert.ok(expires >= before + minutes * MINUTE_MS && expires <= after + minutes * MINUTE_MS);
   });
 
   it("gives an abandoned job out again after its deadline, or at once after a restart, and counts the lost attempt", async () => {

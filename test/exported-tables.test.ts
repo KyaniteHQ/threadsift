@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
+import { z } from "zod";
 
 import { BACKUP_TABLES, backupTable } from "../src/features/backup/core/backup-tables.ts";
 import { exportChanging, readyEntries } from "./export-change-run.ts";
@@ -11,6 +12,8 @@ import { Instance } from "./instance.ts";
 import { columnsOf, plantedRow } from "./planted-row.ts";
 import { container } from "./reading-fixtures.ts";
 import { settledRestore, uploadedRestore } from "./restore-fixtures.ts";
+
+const RefusalSchema = z.object({ code: z.string() });
 
 const NOT_A_ZIP = new TextEncoder().encode("this is not a zip");
 
@@ -34,37 +37,51 @@ describe("a Restore that starts on an Instance without Items", () => {
     database.prepare(`delete from ${table} where rowid = ?`).run(id);
   };
 
-  const staysBeside = async (table: string) => {
-    const restore = await uploadedRestore(instance, NOT_A_ZIP);
-    const path = `/api/restore/${String(restore)}`;
+  const uploaded = async () => `/api/restore/${String(await uploadedRestore(instance, NOT_A_ZIP))}`;
+
+  const cancelled = async (path: string) => {
+    await instance.send("DELETE", path);
+    await settledRestore(instance, ["cancelled"]);
+  };
+
+  const refusedAndKept = async (table: string) => {
+    const path = await uploaded();
     const id = plantedRow(instance, table);
-    const { status } = await instance.send("POST", `${path}/start`);
-    const stays = holds(table, id);
+    const { status, body } = await instance.send("POST", `${path}/start`);
+    const refused =
+      status === 409 && RefusalSchema.parse(JSON.parse(body)).code === "library-not-empty";
+    const kept = holds(table, id);
 
     if (status === 202) await settledRestore(instance, ["failed"]);
 
-    await instance.send("DELETE", path);
-    await settledRestore(instance, ["cancelled"]);
+    await cancelled(path);
     removed(table, id);
 
-    return status === 202 && stays;
+    return refused && kept;
   };
 
-  it("finds each table that can hold a row empty, or empties it", async () => {
+  it("is accepted while every table is empty, and refused beside a row of any table that can hold one, which stays", async () => {
+    const path = await uploaded();
+    const control = await instance.send("POST", `${path}/start`);
+
+    assert.equal(control.status, 202, control.body);
+    await settledRestore(instance, ["failed"]);
+    await cancelled(path);
+
     const free = Object.entries(BACKUP_TABLES).flatMap(([table, listed]) =>
       "singleton" in listed ||
       columnsOf(instance, table).some(({ notnull, parent }) => notnull === 1 && parent !== null)
         ? []
         : [table],
     );
-    const left: Array<string> = [];
+    const missed: Array<string> = [];
 
     for (const table of free) {
-      if (await staysBeside(table)) left.push(table);
+      if (!(await refusedAndKept(table))) missed.push(table);
     }
 
     assert.ok(free.length > 0);
-    assert.deepEqual(left, []);
+    assert.deepEqual(missed, []);
   });
 });
 

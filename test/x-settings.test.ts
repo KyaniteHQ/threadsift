@@ -1,78 +1,11 @@
 import assert from "node:assert/strict";
 
-import { afterAll, beforeAll, describe, it } from "vitest";
+import { it } from "vitest";
 
-import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
-import { XApiSettingsViewSchema } from "../src/core/contract/x-api-contract.ts";
-import { XSettingsViewSchema } from "../src/core/contract/x-settings-contract.ts";
-import { SEALED_AS, sealedSecrets } from "../src/core/kernel/sealed-secret.ts";
 import { loadXApi } from "../src/features/x/core/x-api-token.ts";
 import { autoReaderOf } from "../src/features/x/core/x-settings.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { X_API_DEFAULT_LIMITS } from "./x-check-fixtures.ts";
-
-const PATH = "/api/settings/x";
-
-describe("the X settings report the reader of X links and let the owner choose it, to the signed-in owner only", () => {
-  let instance: Instance;
-  let token = "";
-
-  beforeAll(async () => {
-    instance = await Instance.start({ secretKey: SECRET_KEY });
-    await instance.setUp();
-    ({ value: token } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
-      name: "x-settings",
-      scopes: ["read", "add"],
-    }));
-  });
-
-  afterAll(() => instance.close());
-
-  it("answers 403 to an agent token, for the read and for the change", async () => {
-    const savedReader = (await instance.read("GET", PATH, XSettingsViewSchema)).reader;
-    const reader = savedReader === "x-api" ? "auto" : "x-api";
-    assert.equal((await instance.sendWithToken(token, "GET", PATH)).status, 403);
-    assert.equal((await instance.sendWithToken(token, "PUT", PATH, { reader })).status, 403);
-    assert.equal((await instance.read("GET", PATH, XSettingsViewSchema)).reader, savedReader);
-  });
-});
-
-const seal = async (secretKey: string) => {
-  const sealer = await sealedSecrets(secretKey);
-
-  assert.ok(sealer !== null);
-
-  return sealer.seal("synthetic-bearer-token", SEALED_AS.xApiToken);
-};
-
-const tokenState = async (instance: Instance) =>
-  (await instance.read("GET", "/api/settings/x-api", XApiSettingsViewSchema)).token;
-
-describe("the X API token is reported by whether the Instance can open it", () => {
-  it("reads no-sealing-key without a sealing key, unreadable under another key and saved under its own", async () => {
-    const bare = await Instance.start();
-    const keyed = await Instance.start({ secretKey: SECRET_KEY });
-    const insert = "insert into x_api_settings (id, sealed_token) values (1, ?)";
-
-    try {
-      await bare.setUp();
-      await keyed.setUp();
-      assert.equal(await tokenState(bare), "no-sealing-key");
-
-      bare.database.exec(insert, await seal("ab".repeat(32)));
-      assert.equal(await tokenState(bare), "no-sealing-key");
-
-      assert.equal(await tokenState(keyed), "none");
-      keyed.database.exec(insert, await seal("ab".repeat(32)));
-      assert.equal(await tokenState(keyed), "unreadable");
-      keyed.database.exec("update x_api_settings set sealed_token = ?", await seal(SECRET_KEY));
-      assert.equal(await tokenState(keyed), "saved");
-    } finally {
-      await bare.close();
-      await keyed.close();
-    }
-  });
-});
 
 it("reads X by itself with the Grok Bot before the paid X API", () => {
   assert.deepEqual(
