@@ -9,7 +9,7 @@ import {
   RESTORE_DIRECTORY_ENTRIES,
 } from "../src/core/contract/restore-contract.ts";
 import { oversizeLabel } from "../web/src/settings/export-text.ts";
-import { exportChanging } from "./export-change-run.ts";
+import { exportChanging, restoredCopy } from "./export-change-run.ts";
 import { downloadedZip, readyExport } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { pasteInOrder } from "./library-fixtures.ts";
@@ -55,19 +55,8 @@ describe("an Export names what Restore refuses", () => {
     },
   };
 
-  const restoreOf = async (id: number) => {
-    const zip = await downloadedZip(instance, id);
-    const into = await Instance.start();
-
-    try {
-      await into.setUp();
-      await startedRestore(into, zip);
-
-      return await settledRestore(into, ["done", "failed"]);
-    } finally {
-      await into.close();
-    }
-  };
+  const restoreOf = async (id: number) =>
+    restoredCopy(await downloadedZip(instance, id), (_into, status) => status);
 
   beforeEach(async () => {
     instance = await Instance.start();

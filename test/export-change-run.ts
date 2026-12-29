@@ -73,16 +73,17 @@ export async function readyEntries(instance: Instance, { id, status }: Changed):
   return entriesOf(await downloadedZip(instance, id));
 }
 
-async function restoredCopy(
-  entries: Entries,
-  check: (into: Instance, status: Settled) => Promise<void> | void,
-): Promise<void> {
+export async function restoredCopy<Result>(
+  zip: Uint8Array,
+  check: (into: Instance, status: Settled) => Promise<Result> | Result,
+): Promise<Result> {
   const into = await Instance.start({ secretKey: SECRET_KEY });
 
   try {
     await into.setUp();
-    await startedRestore(into, zipOf(entries));
-    await check(into, await settledRestore(into, ["done", "failed"]));
+    await startedRestore(into, zip);
+
+    return await check(into, await settledRestore(into, ["done", "failed"]));
   } finally {
     await into.close();
   }
@@ -98,7 +99,7 @@ export async function assertRestoredAlike(
 ): Promise<void> {
   const held = rowsOf(source, queries);
 
-  await restoredCopy(entries, (into, status) => {
+  await restoredCopy(zipOf(entries), (into, status) => {
     assert.equal(status.state, "done", JSON.stringify(status));
     assert.deepEqual(rowsOf(into, queries), held);
   });
