@@ -4,6 +4,7 @@ import type { Context, ESTree } from "@oxlint/plugins";
 import { importedFrom, resolved } from "../shared/bindings.ts";
 import {
   calledMethod,
+  calledName,
   enclosing,
   FUNCTIONS,
   keyOf,
@@ -87,13 +88,7 @@ function isRepeated(call: Node): boolean {
   return (
     name === "pull" ||
     (name !== null &&
-      someWithin(
-        step,
-        (inner) =>
-          inner.type === "CallExpression" &&
-          (inner.callee.type === "Identifier" ? inner.callee.name : propertyOf(inner.callee)) ===
-            name,
-      ))
+      someWithin(step, (inner) => inner.type === "CallExpression" && calledName(inner) === name))
   );
 }
 

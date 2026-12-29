@@ -23,6 +23,7 @@ import {
 } from "../shared/tool-calls.ts";
 import {
   calledMethod,
+  calledName,
   childrenOf,
   enclosing,
   FUNCTIONS,
@@ -114,8 +115,7 @@ function killedOnAbort(context: Context, start: Node): boolean {
 }
 
 function makesFolder(context: Context, call: Call): boolean {
-  const { callee } = call;
-  const name = callee.type === "Identifier" ? callee.name : calledMethod(call);
+  const name = calledName(call);
 
   if (name === null) return false;
   if (FOLDER_MAKERS.has(name)) return true;
@@ -251,7 +251,7 @@ function namesReleased(context: Context, scope: Node): ReadonlySet<string> {
   someWithin(scope, (inner) => {
     if (inner.type !== "CallExpression") return false;
 
-    const called = inner.callee.type === "Identifier" ? inner.callee.name : calledMethod(inner);
+    const called = calledName(inner);
 
     if (called === null || !RELEASES.test(called)) return false;
 
@@ -271,7 +271,7 @@ const canFail = (node: Node): boolean => {
   if (FUNCTIONS.has(node.type)) return false;
   if (node.type === "ThrowStatement") return true;
   if (node.type === "CallExpression") {
-    const called = node.callee.type === "Identifier" ? node.callee.name : calledMethod(node);
+    const called = calledName(node);
 
     if (called === null || !SAFE_CALLS.test(called)) return true;
   }
@@ -294,7 +294,7 @@ function madeIn(
     if (made.type === "NewExpression") return isMaker(null) ? [name] : [];
     if (made.type !== "CallExpression") return [];
 
-    const called = made.callee.type === "Identifier" ? made.callee.name : calledMethod(made);
+    const called = calledName(made);
 
     return called !== "own" && isMaker(called) ? [name] : [];
   });

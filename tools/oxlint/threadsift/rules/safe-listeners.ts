@@ -5,6 +5,7 @@ import { functionOf, importedFrom, resolved } from "../shared/bindings.ts";
 import {
   bodyOf,
   calledMethod,
+  calledName,
   childrenOf,
   enclosing,
   FUNCTIONS,
@@ -181,7 +182,7 @@ function readsTooSoon(context: Context, call: ESTree.CallExpression): boolean {
 }
 
 function waitsOneTurn(call: ESTree.CallExpression): boolean {
-  const name = call.callee.type === "Identifier" ? call.callee.name : propertyOf(call.callee);
+  const name = calledName(call);
   const [, delay] = call.arguments;
 
   return (
