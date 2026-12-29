@@ -70,10 +70,6 @@ export async function savePage(
     };
   }
 
-  const long = pageLinkRefusal(absoluteUrl);
-
-  if (long !== null) return long;
-
   if (pageBytes(page) > PAGE_BYTES) return { kind: "too-large", field: "page" };
 
   const link = await storedLink(ports.db, absoluteUrl);
