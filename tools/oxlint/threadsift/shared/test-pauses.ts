@@ -117,7 +117,7 @@ function isGivenUp(context: Context, call: ESTree.CallExpression, seen: Set<Node
   );
 }
 
-export function isSleep(context: Context, wrapped: Node, seen = new Set<Node>()): boolean {
+function isSleep(context: Context, wrapped: Node, seen = new Set<Node>()): boolean {
   const node = unwrapped(wrapped);
 
   if (node.type !== "CallExpression") return resolvesOnTimer(context, node);

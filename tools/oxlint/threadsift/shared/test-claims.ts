@@ -16,6 +16,7 @@ import {
   rootOf,
   unwrapped,
 } from "./test-syntax.ts";
+import type { Constant } from "./test-syntax.ts";
 
 type Node = ESTree.Node;
 
@@ -192,8 +193,6 @@ function compared(operator: string, left: Held, right: Constant): boolean | null
 
   return operator === ">=" ? left >= limit : null;
 }
-
-type Constant = ReturnType<typeof constantOf>;
 
 const MIRRORED: Readonly<Record<string, string>> = { "<": ">", "<=": ">=", ">": "<", ">=": "<=" };
 
