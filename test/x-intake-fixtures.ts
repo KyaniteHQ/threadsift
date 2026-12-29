@@ -11,8 +11,6 @@ import { postToTask } from "./bot-task-http.ts";
 import type { Credential } from "./bot-task-http.ts";
 import type { Instance, Json } from "./instance.ts";
 
-export { supplyDigest } from "./supplied-digest-fixtures.ts";
-
 export interface IntakeTask {
   readonly itemId: number;
   readonly job: ClaimOf<"fetch">;
@@ -24,14 +22,6 @@ export interface IntakeTask {
 let nextStatus = 2_000_000_000_000_000_000n;
 
 export const xAddressOf = (statusId: string) => `https://x.com/someone/status/${statusId}`;
-
-function claimedFetchJob(
-  instance: Instance,
-  itemId: number,
-  address: string,
-): Promise<ClaimOf<"fetch">> {
-  return claimedNew(instance, { kind: "fetch", itemId, address });
-}
 
 export function insertedXItem(instance: Instance, statusId: string): number {
   instance.database.exec(
@@ -56,7 +46,11 @@ export async function preparedIntake(instance: Instance) {
 
   const statusId = String(nextStatus);
   const itemId = insertedXItem(instance, statusId);
-  const job = await claimedFetchJob(instance, itemId, xAddressOf(statusId));
+  const job = await claimedNew(instance, {
+    kind: "fetch",
+    itemId,
+    address: xAddressOf(statusId),
+  });
   const prepared = await xIntakeKind.prepare(instance.core, job);
   assert.equal(prepared.kind, "ask");
   return { statusId, itemId, job, start: prepared.start };

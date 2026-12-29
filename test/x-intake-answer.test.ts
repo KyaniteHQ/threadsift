@@ -7,8 +7,9 @@ import { botInstance } from "./bot-task-fixtures.ts";
 import { insertedTask, taskRow } from "./bot-task-rows.ts";
 import type { Instance } from "./instance.ts";
 import { jobRow } from "./job-fixtures.ts";
+import { supplyDigest } from "./supplied-digest-fixtures.ts";
 import { answerOf, contentOf, digestOf, largeThreadOf } from "./x-intake-bodies.ts";
-import { intakeTo, sentIntake, supplyDigest } from "./x-intake-fixtures.ts";
+import { intakeTo, sentIntake } from "./x-intake-fixtures.ts";
 import { PUBLISHED_TABLES, itemRow, stored, verificationRow } from "./x-intake-rows.ts";
 
 describe("an X link answer with the task's credential is stored once and only for the task it was sent for", () => {
