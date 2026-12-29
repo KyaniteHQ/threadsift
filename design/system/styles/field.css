@@ -98,7 +98,6 @@
   --lh-read: 1.68;
 
   --t-brand: 1.5rem;
-  --display-scale: 1;
   --display-base: 3rem;
   --t-page: 2.5rem;
   --t-topic-title: 3rem;
@@ -119,7 +118,6 @@
   --w-rel: var(--dw-soft);
   --rel-tracking: var(--title-tracking);
   --t-read-base: 1.1875rem;
-  --read-scale: 1;
   --char-width: 0.477;
   --t-body-base: max(var(--t-floor-ui), 1rem);
   --t-meta: max(var(--t-floor-ui), 0.9375rem);
