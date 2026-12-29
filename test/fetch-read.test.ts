@@ -87,6 +87,22 @@ describe("what a fetch job reads, and from whom", () => {
     return job;
   };
 
+  const recordingPorts = () => {
+    const asked: Array<string> = [];
+    const { matches, fetch } = recordingFetcher(asked);
+
+    return {
+      asked,
+      ports: {
+        ...instance.core,
+        network: outside.network,
+        fetchers: [
+          { module: "recording", matches: (url: string) => Promise.resolve(matches(url)), fetch },
+        ],
+      },
+    };
+  };
+
   it("fails, so that the job runs again, when time runs out on a page the browser sent", async () => {
     const id = await paste(instance, "sent", { title: "Sent" });
     const address = "https://example.com/sent";
@@ -104,15 +120,7 @@ describe("what a fetch job reads, and from whom", () => {
   });
 
   it("asks a plug-in for a Reddit post only while the library holds no thread of it", async () => {
-    const asked: Array<string> = [];
-    const { matches, fetch } = recordingFetcher(asked);
-    const ports = {
-      ...instance.core,
-      network: outside.network,
-      fetchers: [
-        { module: "recording", matches: (url: string) => Promise.resolve(matches(url)), fetch },
-      ],
-    };
+    const { asked, ports } = recordingPorts();
     const id = await readerOf(() => instance).paste("held1", { content: threadOf("held1") });
 
     await instance.settledItem(id);
@@ -240,16 +248,11 @@ describe("what a fetch job reads, and from whom", () => {
   });
 
   it("keeps the page that the browser sent, also when a plug-in claims the link", async () => {
-    const asked: Array<string> = [];
-    const { matches, fetch } = recordingFetcher(asked);
+    const { asked, ports } = recordingPorts();
     const address = "https://example.com/seen-while-signed-in";
     const id = await paste(instance, "signed-in", { title: "Signed in" });
     const read = await readJob(
-      {
-        ...instance.core,
-        network: outside.network,
-        fetchers: [{ module: "recording", matches: (url) => Promise.resolve(matches(url)), fetch }],
-      },
+      ports,
       await claimedFetch(id, address),
       { page: { title: "Sent", markdown: "What the browser saw." }, address },
       AbortSignal.timeout(DEADLINE_MS),
@@ -261,21 +264,11 @@ describe("what a fetch job reads, and from whom", () => {
   });
 
   it("never asks a plug-in for a repository", async () => {
-    const asked: Array<string> = [];
-    const { matches, fetch } = recordingFetcher(asked);
+    const { asked, ports } = recordingPorts();
     const address = "https://github.com/owner/mirror";
     const id = await paste(instance, "repository", { title: "Repository" });
 
-    await readJob(
-      {
-        ...instance.core,
-        network: outside.network,
-        fetchers: [{ module: "recording", matches: (url) => Promise.resolve(matches(url)), fetch }],
-      },
-      await claimedFetch(id, address),
-      null,
-      AbortSignal.timeout(DEADLINE_MS),
-    );
+    await readJob(ports, await claimedFetch(id, address), null, AbortSignal.timeout(DEADLINE_MS));
     assert.deepEqual(asked, []);
   });
 
