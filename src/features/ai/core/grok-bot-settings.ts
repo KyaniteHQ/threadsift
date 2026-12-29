@@ -141,7 +141,7 @@ export async function saveGrokBot(
 
   ports.jobs.wake();
 
-  return { kind: "saved", view: await readGrokBot(ports) };
+  return { kind: "saved", view: viewOf(secrets, { row, key: input.key }) };
 }
 
 export async function removeGrokBot(
