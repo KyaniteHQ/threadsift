@@ -25,12 +25,13 @@ const SWITCHES_OFF = new Set(["disabled", "inert"]);
 const HARMLESS_TWICE = new Set(["openOptionsPage", "writeText"]);
 
 export interface Page {
-  readonly program: ESTree.Program;
+  readonly nodes: ReadonlyArray<Node>;
   readonly states: Keys;
   readonly functions: ReadonlyMap<string, FunctionNode>;
   readonly listeners: ReadonlyArray<FunctionNode>;
   readonly counters: Keys;
   readonly deferrals: Keys;
+  readonly taken: Keys;
 }
 
 export interface Press {
@@ -71,24 +72,53 @@ function madeBy(program: ESTree.Program, maker: string): Keys {
   return moduleNames(program, (_, init) => init !== null && calledName(init) === maker);
 }
 
-function listenersIn(program: ESTree.Program): ReadonlyArray<FunctionNode> {
-  return nodesIn(program).flatMap((node) =>
+function isPlainListener(node: Node): node is ESTree.CallExpression {
+  return (
     node.type === "CallExpression" &&
     LISTENS.test(calledMember(node) ?? calledName(node) ?? "") &&
     pressHandlers(node).length === 0
-      ? node.arguments.filter((argument) => isFunction(argument))
-      : [],
+  );
+}
+
+function listenersIn(nodes: ReadonlyArray<Node>): ReadonlyArray<FunctionNode> {
+  return nodes.flatMap((node) =>
+    isPlainListener(node) ? node.arguments.filter((argument) => isFunction(argument)) : [],
+  );
+}
+
+function takesDeferral(deferrals: Keys, node: Node): boolean {
+  return (
+    calledMember(node) === "take" &&
+    node.type === "CallExpression" &&
+    node.callee.type === "MemberExpression" &&
+    deferrals.has(nameOf(node.callee.object))
+  );
+}
+
+function takenIn(nodes: ReadonlyArray<Node>, deferrals: Keys): Keys {
+  return new Set(
+    nodes.flatMap((node) =>
+      node.type === "VariableDeclarator" &&
+      node.init !== null &&
+      takesDeferral(deferrals, node.init)
+        ? [nameOf(node.id)]
+        : [],
+    ),
   );
 }
 
 export function pageOf(program: ESTree.Program): Page {
+  const nodes = program.body.flatMap((statement) => nodesIn(statement));
+  const deferrals = madeBy(program, "deferWhileWorking");
+
   return {
-    program,
+    nodes,
     states: moduleNames(program, ({ kind }) => kind === "let"),
     functions: moduleFunctions(program),
-    listeners: listenersIn(program),
+    listeners: listenersIn(nodes),
     counters: madeBy(program, "newestRequest"),
-    deferrals: madeBy(program, "deferWhileWorking"),
+    deferrals,
+    taken: takenIn(nodes, deferrals),
   };
 }
 
@@ -285,7 +315,7 @@ function pressOf(
 }
 
 function handlersIn(page: Page): ReadonlyArray<FunctionNode> {
-  return nodesIn(page.program).flatMap((node) => {
+  return page.nodes.flatMap((node) => {
     const given = pressHandlers(node);
 
     return given.flatMap((handler) => {
@@ -463,21 +493,7 @@ export function appliesNewest(page: Page, { fn, waitsAt }: Refresh, late: Node):
 }
 
 function runsDeferred(page: Page, fn: FunctionNode): boolean {
-  const nodes = nodesIn(page.program);
-  const takes = (node: Node): boolean =>
-    calledMember(node) === "take" &&
-    node.type === "CallExpression" &&
-    node.callee.type === "MemberExpression" &&
-    page.deferrals.has(nameOf(node.callee.object));
-  const taken = new Set(
-    nodes.flatMap((node) =>
-      node.type === "VariableDeclarator" && node.init !== null && takes(node.init)
-        ? [nameOf(node.id)]
-        : [],
-    ),
-  );
-
-  return nodes.some((node) => {
+  return page.nodes.some((node) => {
     const [test, run] =
       node.type === "IfStatement"
         ? [node.test, node.consequent]
@@ -488,18 +504,18 @@ function runsDeferred(page: Page, fn: FunctionNode): boolean {
     return (
       test !== undefined &&
       run !== undefined &&
-      nodesIn(test).some((each) => takes(each) || taken.has(nameOf(each))) &&
+      nodesIn(test).some(
+        (each) => takesDeferral(page.deferrals, each) || page.taken.has(nameOf(each)),
+      ) &&
       nodesIn(run).some((each) => calledFunction(page, each) === fn)
     );
   });
 }
 
 function listensTo(page: Page, fn: FunctionNode): boolean {
-  return nodesIn(page.program).some(
+  return page.nodes.some(
     (node) =>
-      node.type === "CallExpression" &&
-      LISTENS.test(calledMember(node) ?? calledName(node) ?? "") &&
-      pressHandlers(node).length === 0 &&
+      isPlainListener(node) &&
       node.arguments.some((argument) => page.functions.get(nameOf(argument)) === fn),
   );
 }
@@ -514,18 +530,16 @@ function answersEvents(page: Page, fn: FunctionNode): boolean {
     return true;
   }
 
-  return page.program.body
-    .flatMap((statement) => nodesIn(statement))
-    .some((node) => {
-      const around = functionAround(node);
+  return page.nodes.some((node) => {
+    const around = functionAround(node);
 
-      return (
-        calledFunction(page, node) === fn &&
-        around !== null &&
-        around.parent.type === "CallExpression" &&
-        pressHandlers(around.parent).length === 0
-      );
-    });
+    return (
+      calledFunction(page, node) === fn &&
+      around !== null &&
+      around.parent.type === "CallExpression" &&
+      pressHandlers(around.parent).length === 0
+    );
+  });
 }
 
 function runsAlways(fn: FunctionNode, node: Node): boolean {
