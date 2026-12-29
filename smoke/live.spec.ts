@@ -42,7 +42,7 @@ const REPOSITORY_DIGEST = DigestSchema.parse({
   topic: "Reading tools",
   tags: ["library", "self-hosted"],
   summary:
-    "Threadsift keeps the useful parts of saved links and grows a small wiki of the library.\nThe owner reads everything on one page.",
+    "Threadsift keeps the useful parts of saved links and connects them to related Items.\nThe owner reads everything on one page.",
   keyPoints: ["One owner runs one Instance"],
   keptComments: [],
 });

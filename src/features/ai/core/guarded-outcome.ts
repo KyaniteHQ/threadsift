@@ -28,7 +28,6 @@ export interface Stored<Result = never> {
   readonly writes: JobWrites;
   readonly also?: SQLWrapper | undefined;
   readonly result?: Result | undefined;
-  readonly continuation?: JobWrites | undefined;
   readonly settle?: ((outcome: GuardedOutcome) => JobOutcome | Promise<JobOutcome>) | undefined;
 }
 
@@ -83,10 +82,7 @@ export function storedOutcome<Result>(
   const guard = stored.also === undefined ? current : sql`${current} and ${stored.also}`;
   const guarded = guardedOutcome(db, guard, { taskId, writes: [...stored.writes, ...closing] });
 
-  const outcome =
-    stored.continuation === undefined ? guarded : { ...guarded, continuation: stored.continuation };
-
-  return stored.settle === undefined ? outcome : stored.settle(outcome);
+  return stored.settle === undefined ? guarded : stored.settle(guarded);
 }
 
 export function lostOutcome(

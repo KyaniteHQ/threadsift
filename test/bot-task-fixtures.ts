@@ -137,7 +137,7 @@ export function acceptedByBot(instance: Instance, taskId: number) {
   return { id: taskId, token: credential.value };
 }
 
-export type BotJobKind = JobKindAbout<"item">;
+type BotJobKind = JobKindAbout<"item">;
 
 interface QueuedJob<Kind extends BotJobKind = BotJobKind> extends Readonly<
   Partial<Pick<JobRow, "attempts" | "staleRequeues" | "attemptGeneration">>

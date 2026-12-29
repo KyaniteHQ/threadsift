@@ -6,7 +6,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { beforeWrites, written } from "../../../core/library-hold/change.ts";
 import { itemLogDropped } from "../../../core/log/log-writes.ts";
 import { relatedWithdrawn } from "../../related/core/related-links-dropped.ts";
-import { wikiWithdrawn } from "../../wiki/core/item-withdrawn.ts";
+import { overviewsDropped, wikiWithdrawn } from "../../wiki/core/item-withdrawn.ts";
 
 export function dependentsWithdrawn(db: Database, itemId: number, now: number) {
   return {
@@ -26,6 +26,7 @@ export function replyCopiesWithdrawn(
   const lost = holdsSentReply(itemId, gone);
 
   return {
+    wiki: beforeWrites([overviewsDropped(db, itemId)]),
     exports: beforeWrites(retiredExports(db, now)),
     sent: beforeWrites([
       wokenTaskJobs(db, lost, now),

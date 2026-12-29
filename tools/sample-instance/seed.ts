@@ -17,7 +17,7 @@ import type { Ids, SeedItem } from "./seed-types.ts";
 import { sequence } from "./sequence.ts";
 import type { StubProvider } from "./stub-provider.ts";
 
-const WIKI_WAIT_MS = 120_000;
+const SEED_WAIT_MS = 120_000;
 
 const POLL_MS = 100;
 
@@ -73,7 +73,7 @@ export async function pasteAll(
 
         return item.status === "ready" && item.digest !== null;
       },
-      Date.now() + WIKI_WAIT_MS,
+      Date.now() + SEED_WAIT_MS,
       `the published Digest for ${key}`,
     );
   });
@@ -116,7 +116,7 @@ export async function seedLibrary(
   const started = startedId(ids);
 
   saveEarlier(instance, ids);
-  const deadline = Date.now() + WIKI_WAIT_MS;
+  const deadline = Date.now() + SEED_WAIT_MS;
 
   await sequence([...NOTES], async ([key, body]) => {
     await instance.send("PUT", `/api/items/${String(ids[key])}/note`, { body, revision: 0 });

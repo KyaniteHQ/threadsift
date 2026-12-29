@@ -11,7 +11,7 @@ const LINES = 52;
 
 const cursorOf = (next: string | null) => `?cursor=${encodeURIComponent(next ?? "")}`;
 
-describe("the pages of a wiki that holds more than one page of Topics and of Log entries", () => {
+describe("the pages of a library that holds more than one page of Topics and of Log entries", () => {
   let instance: Instance;
 
   beforeAll(async () => {

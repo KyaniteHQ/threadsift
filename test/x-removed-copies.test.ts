@@ -199,11 +199,11 @@ function overviewStored({ database }: Instance) {
   );
 }
 
-async function readAndDigested(t: TestContext) {
+async function readAndDigested(t: TestContext, answer = repeating) {
   const server = await listening((request) =>
     Response.json(answered(new URL(request.url).pathname)),
   );
-  const model = await chatModel(repeating);
+  const model = await chatModel(answer);
   const instance = await Instance.start({ secretKey: SECRET_KEY, xApiOrigin: server.url });
 
   t.onTestFinished(async () => {
@@ -348,13 +348,10 @@ async function faultsOf(
   ];
 }
 
-async function readWithoutTheQuote(t: TestContext) {
-  const instance = await readAndDigested(t);
+async function readAgainWithoutTheQuote(instance: Instance) {
   const { own, followUp, kept, plain } = PARTS;
-  const { saved } = xClient(instance);
 
-  instance.database.exec("delete from settings");
-  await saved({
+  await xClient(instance).saved({
     url: LINK,
     content: JSON.stringify(
       thread(
@@ -368,6 +365,13 @@ async function readWithoutTheQuote(t: TestContext) {
     ),
   });
   await jobLoopIdle(instance);
+}
+
+async function readWithoutTheQuote(t: TestContext) {
+  const instance = await readAndDigested(t);
+
+  instance.database.exec("delete from settings");
+  await readAgainWithoutTheQuote(instance);
 
   assert.ok((await placesOf(instance, ["quoted"])).includes("highlights.exact"));
 
@@ -415,5 +419,23 @@ describe("an X post that X reports gone", () => {
       "update highlights set status = 'gone', start = null where comment_id is not null",
     );
     assert.deepEqual(await faultsOf(instance, ["quoted", "plain", "kept"]), []);
+  });
+
+  it("leaves no copy of a reply in a Topic overview made from an earlier Digest that repeated it", async (t) => {
+    let used = true;
+    const instance = await readAndDigested(t, ({ input }) =>
+      repeating({ input: used ? input : input.replaceAll(PARTS.plain.words, "") }),
+    );
+
+    used = false;
+    await readAgainWithoutTheQuote(instance);
+
+    const before = await placesOf(instance, ["plain"]);
+
+    assert.ok(before.includes("topic_pages.overview"));
+    assert.ok(!before.includes("digests.key_points"));
+    await reportedGone(instance, PARTS.plain.id);
+    await jobLoopIdle(instance);
+    assert.deepEqual(await placesOf(instance, ["plain"]), []);
   });
 });
