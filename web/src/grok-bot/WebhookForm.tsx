@@ -7,6 +7,7 @@ import type { Fields } from "./use-grok-bot-form.ts";
 interface WebhookFormState<Action extends string> extends Fields {
   readonly keyRequired: boolean;
   readonly busy: boolean;
+  readonly running: Action | null;
   readonly buttons: ReadonlyArray<ActionButton<Action>>;
   readonly result: Outcome | null;
   readonly submit: () => void;
@@ -15,11 +16,9 @@ interface WebhookFormState<Action extends string> extends Fields {
 export function WebhookForm<Action extends string>({
   view,
   form,
-  running,
 }: Readonly<{
   view: GrokBotView;
   form: WebhookFormState<Action>;
-  running: Action | null;
 }>) {
   return (
     <>
@@ -35,7 +34,7 @@ export function WebhookForm<Action extends string>({
           keyField={form.key}
           keyRequired={form.keyRequired}
         />
-        <SettingsActions running={running} buttons={form.buttons} />
+        <SettingsActions running={form.running} buttons={form.buttons} />
       </SettingsForm>
       <SettingsResult outcome={form.result} />
     </>
