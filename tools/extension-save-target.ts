@@ -13,7 +13,7 @@ import { INSTANCE_CALL_DEADLINE_MS } from "../src/core/contract/reddit-relay-con
 import { ROOT } from "./extension-files.ts";
 import { startInstance } from "./sample-instance/instance.ts";
 import type { Instance } from "./sample-instance/instance.ts";
-import { onFreePort } from "./sample-instance/loopback.ts";
+import { KEEP_ALIVE_MS, onFreePort, stopped } from "./sample-instance/loopback.ts";
 import type { Resources } from "./sample-instance/resources.ts";
 
 export const ARTICLE_HOST = "article.test";
@@ -47,8 +47,6 @@ const serveArticle: RequestListener = (request, response) => {
   response.end(articlePage(request.url ?? "/"));
 };
 
-const KEEP_ALIVE_MS = 60_000;
-
 async function listen(
   handler: RequestListener,
   label: string,
@@ -58,14 +56,7 @@ async function listen(
     createServer({ keepAliveTimeout: KEEP_ALIVE_MS }, handler),
   );
 
-  held.own(server, label, async (open) => {
-    open.closeAllConnections();
-    await new Promise<void>((resolve) => {
-      open.close(() => {
-        resolve();
-      });
-    });
-  });
+  held.own(server, label, stopped);
 
   return port;
 }

@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 
 import { z } from "zod";
 
-import { onFreePort } from "./loopback.ts";
+import { KEEP_ALIVE_MS, onFreePort, stopped } from "./loopback.ts";
 import { OVERVIEWS } from "./stub-overviews.ts";
 
 const RELATED_PICKS = 2;
@@ -124,8 +124,6 @@ function answerTo(raw: string): string {
   });
 }
 
-const KEEP_ALIVE_MS = 60_000;
-
 export async function startStubProvider(): Promise<StubProvider> {
   const { server, port } = await onFreePort(() =>
     createServer({ keepAliveTimeout: KEEP_ALIVE_MS }, (request, response) => {
@@ -162,12 +160,6 @@ export async function startStubProvider(): Promise<StubProvider> {
 
   return {
     baseUrl: `http://127.0.0.1:${String(port)}/v1`,
-    stop: () =>
-      new Promise<void>((resolve) => {
-        server.close(() => {
-          resolve();
-        });
-        server.closeAllConnections();
-      }),
+    stop: () => stopped(server),
   };
 }

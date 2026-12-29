@@ -6,11 +6,9 @@ import { join } from "node:path";
 import type { Browser } from "@playwright/test";
 
 import { withCleanup } from "../../src/core/kernel/failure-log.ts";
-import { onFreePort } from "../sample-instance/loopback.ts";
+import { KEEP_ALIVE_MS, onFreePort, stopped } from "../sample-instance/loopback.ts";
 import { walkScreens } from "./walk-screens.ts";
 import type { Finding, Landmarks } from "./walk-visit.ts";
-
-const KEEP_ALIVE_MS = 60_000;
 
 const FACE = join(
   import.meta.dirname,
@@ -437,9 +435,6 @@ export async function plantedSurprises(browser: Browser, atOnce: number): Promis
       surprises(
         (await Promise.all([walkGroup("desktop"), walkGroup("phone"), walkGroup("styled")])).flat(),
       ),
-    async () => {
-      server.closeAllConnections();
-      await server[Symbol.asyncDispose]();
-    },
+    () => stopped(server),
   );
 }

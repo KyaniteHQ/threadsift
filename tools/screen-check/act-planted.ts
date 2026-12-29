@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { withCleanup } from "../../src/core/kernel/failure-log.ts";
-import { onFreePort } from "../sample-instance/loopback.ts";
+import { KEEP_ALIVE_MS, onFreePort, stopped } from "../sample-instance/loopback.ts";
 import { signedOutFaults } from "./act-flow.ts";
 import { loadFaults } from "./act-load.ts";
 import { pressFaults } from "./act-press.ts";
@@ -72,7 +72,6 @@ const DRAWN_SOUND: ReadonlyArray<Planted> = [
 ];
 const CACHED = "/api/planted/cached";
 const FIRSTS = new Map([["/api/planted/once", 2]]);
-const KEEP_ALIVE_MS = 60_000;
 const HEADING = "A heading the window title leaves out";
 const SHOWS: Landmarks = [{ role: "heading", name: HEADING }];
 const KEPT = "A line of saved text that sign-out should take away";
@@ -366,13 +365,7 @@ async function onPlanted<Result>(
   return withCleanup(
     { event: "planted-pages-not-closed", fields: {} },
     () => work(planted),
-    () => {
-      served.closeAllConnections();
-
-      return new Promise((closed) => {
-        served.close(closed);
-      });
-    },
+    () => stopped(served),
   );
 }
 
