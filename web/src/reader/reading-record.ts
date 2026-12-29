@@ -9,12 +9,12 @@ import type { Opening } from "../store/remembered-item.ts";
 
 const SENT_AGAIN_WITHIN_MS = 5 * MINUTE_MS;
 
-export interface Senders {
+interface Senders {
   readonly keep: (record: Measurement, refused: () => void) => void;
   readonly flush: (record: Measurement | null, refused: () => void) => void;
 }
 
-export function sendersOf(id: number, sender: () => ProgressSender): Senders {
+function sendersOf(id: number, sender: () => ProgressSender): Senders {
   return {
     keep: (record, refused) => {
       sender().keep(id, record, refused);
@@ -25,7 +25,7 @@ export function sendersOf(id: number, sender: () => ProgressSender): Senders {
   };
 }
 
-export interface Observed {
+interface Observed {
   readonly identity: () => Identity;
   readonly state: () => ReadingState | null;
 }

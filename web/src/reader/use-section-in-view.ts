@@ -13,7 +13,7 @@ const pixels = (length: string): number => pixelsOf(length) ?? 0;
 
 export type Located = readonly [key: string, section: HTMLElement];
 
-export type Locate = () => ReadonlyArray<Located>;
+type Locate = () => ReadonlyArray<Located>;
 
 function landing(scroller: HTMLElement, section: Element): number {
   return (
