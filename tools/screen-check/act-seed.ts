@@ -1,9 +1,5 @@
-import { codePointCount } from "../../src/core/contract/code-points.ts";
-import { selectorAt } from "../../src/core/contract/highlight-anchor.ts";
-import { ItemDetailResponseSchema } from "../../src/core/contract/item-route-wire.ts";
-import { projectText } from "../../src/core/contract/text-projection.ts";
 import type { Instance } from "../sample-instance/instance.ts";
-import { pasteAll } from "../sample-instance/seed.ts";
+import { highlightPost, itemDetail, pasteAll } from "../sample-instance/seed.ts";
 
 export const RIGHT_TO_LEFT = {
   topic: "גיבוי ביתי",
@@ -37,19 +33,8 @@ export async function seedRightToLeft(instance: Readonly<Instance>): Promise<num
 
   if (id === undefined) throw new Error("The right-to-left Item was not saved.");
 
-  const path = `/api/items/${String(id)}`;
-
-  await instance.send("PUT", `${path}/note`, { body: NOTE, revision: 0 });
-
-  const { item } = ItemDetailResponseSchema.parse(await instance.send("GET", path));
-  const text = projectText(item.postText ?? "");
-  const exact = sentence.slice(0, 12);
-
-  await instance.send("POST", `${path}/highlights`, {
-    target: { kind: "post" },
-    revision: item.highlights.revisions.post,
-    selector: { ...selectorAt(text, codePointCount(text, text.indexOf(exact)), exact.length) },
-  });
+  await instance.send("PUT", `/api/items/${String(id)}/note`, { body: NOTE, revision: 0 });
+  await highlightPost(instance, await itemDetail(instance, id), [sentence.slice(0, 12)]);
   await instance.send("POST", "/api/tokens", { name: topic, scopes: ["read"] });
 
   return id;

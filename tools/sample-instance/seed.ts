@@ -3,10 +3,13 @@ import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 
 import { catalogKey } from "../../src/core/contract/catalog-key.ts";
+import { codePointCount } from "../../src/core/contract/code-points.ts";
+import { selectorAt } from "../../src/core/contract/highlight-anchor.ts";
 import {
   ItemDetailResponseSchema,
   SavedItemResponseSchema,
 } from "../../src/core/contract/item-route-wire.ts";
+import { projectText } from "../../src/core/contract/text-projection.ts";
 import type { Instance } from "./instance.ts";
 import { ARTICLE_ITEMS, NOTES } from "./library-articles.ts";
 import { REDDIT_ITEMS } from "./library-reddit.ts";
@@ -32,9 +35,27 @@ const TopicSchema = z.object({
   overview: z.object({ state: z.string(), text: z.string().nullable(), builtFrom: z.number() }),
 });
 
-async function itemDetail(instance: Readonly<Instance>, id: number) {
+export async function itemDetail(instance: Readonly<Instance>, id: number) {
   return ItemDetailResponseSchema.parse(await instance.send("GET", `/api/items/${String(id)}`))
     .item;
+}
+
+export async function highlightPost(
+  instance: Readonly<Instance>,
+  item: Readonly<Awaited<ReturnType<typeof itemDetail>>>,
+  passages: ReadonlyArray<string>,
+): Promise<void> {
+  const text = projectText(item.postText ?? "");
+
+  await sequence(passages, async (exact) => {
+    const start = codePointCount(text, text.indexOf(exact));
+
+    await instance.send("POST", `/api/items/${String(item.id)}/highlights`, {
+      target: { kind: "post" },
+      revision: item.highlights.revisions.post,
+      selector: { ...selectorAt(text, start, exact.length) },
+    });
+  });
 }
 
 export async function pasteAll(
