@@ -28,9 +28,8 @@ import { Instance } from "./instance.ts";
 import { paste, pasteInOrder, until } from "./library-fixtures.ts";
 import { keepLostHighlight, keepPassage } from "./lost-highlight-fixtures.ts";
 import { proposeTopics, topicId } from "./topic-accept-fixtures.ts";
+import { VAULT_SETTINGS, connectFolder, itemNote } from "./vault-fixtures.ts";
 import { nextSweep } from "./weekly-claim-fixtures.ts";
-
-const SETTINGS = "/api/settings/obsidian";
 
 const IMAGE_BYTES = 2 * 1024 * 1024;
 
@@ -39,8 +38,6 @@ const MONTH_MS = 31 * DAY_MS;
 const RetrySchema = z.object({ subject: z.number(), parked: z.number() });
 
 const pathOf = (key: string) => `Threadsift/${key}`;
-
-const noteOf = (id: number) => pathOf(`items/${String(id)}/note-${String(id)}.md`);
 
 describe("the Folder Vault mirror holds every file of the library, and none that the library no longer has", () => {
   let instance: Instance;
@@ -61,11 +58,7 @@ describe("the Folder Vault mirror holds every file of the library, and none that
 
   const text = (path: string) => readFileSync(`${vault.path}/${path}`, "utf8");
 
-  const connected = async () => {
-    const saved = await instance.send("PUT", SETTINGS, { mode: "folder", folder: vault.path });
-
-    assert.equal(saved.status, 200, saved.body);
-  };
+  const connected = () => connectFolder(instance, vault.path);
 
   const mirrored = () =>
     until(
@@ -97,7 +90,7 @@ describe("the Folder Vault mirror holds every file of the library, and none that
     const first = images.filter(({ key }) => holds(pathOf(key)));
 
     assert.ok(first.length > 0 && first.length < images.length, String(first.length));
-    assert.equal(holds(noteOf(large)), false);
+    assert.equal(holds(itemNote(large)), false);
 
     await mirrored();
 
@@ -105,8 +98,8 @@ describe("the Folder Vault mirror holds every file of the library, and none that
       assert.ok(readFileSync(`${vault.path}/${pathOf(key)}`).equals(bytes), key);
     }
 
-    assert.ok(holds(noteOf(large)));
-    assert.ok(holds(noteOf(small)));
+    assert.ok(holds(itemNote(large)));
+    assert.ok(holds(itemNote(small)));
   });
 
   it("writes the images and the notes of several Items in one sweep", async () => {
@@ -123,7 +116,7 @@ describe("the Folder Vault mirror holds every file of the library, and none that
     const paths = staged.flatMap(({ images }) => images.map(({ key }) => pathOf(key)));
 
     assert.deepEqual(
-      [...paths, ...ids.map((id) => noteOf(id))].filter((path) => !holds(path)),
+      [...paths, ...ids.map((id) => itemNote(id))].filter((path) => !holds(path)),
       [],
     );
   });
@@ -199,9 +192,9 @@ describe("the Folder Vault mirror holds every file of the library, and none that
     await nextSweep(instance);
 
     assert.deepEqual(waiting(), [{ subject: broken.itemId, parked: 1 }]);
-    assert.equal(holds(noteOf(broken.itemId)), false);
+    assert.equal(holds(itemNote(broken.itemId)), false);
     assertImages(whole);
-    assert.ok(holds(noteOf(whole.itemId)));
+    assert.ok(holds(itemNote(whole.itemId)));
     assert.equal(reads.asked.length, whole.images.length);
     assert.ok(reads.most() > 1);
   });
@@ -227,7 +220,7 @@ describe("the Folder Vault mirror holds every file of the library, and none that
       return read(key);
     });
 
-    const written = () => ids.map((id) => holds(noteOf(id)));
+    const written = () => ids.map((id) => holds(itemNote(id)));
 
     await nextSweep(instance);
     assert.deepEqual(written(), [true, false]);
@@ -248,7 +241,7 @@ describe("the Folder Vault mirror holds every file of the library, and none that
     await mirrored();
 
     assert.equal(holds(file), false);
-    assert.ok(text(noteOf(item)).includes("Short again."));
+    assert.ok(text(itemNote(item)).includes("Short again."));
   });
 
   it("says in the note which Highlights the text no longer holds", async () => {
@@ -258,7 +251,7 @@ describe("the Folder Vault mirror holds every file of the library, and none that
     await connected();
     await mirrored();
 
-    const [, highlighted = ""] = text(noteOf(lost.itemId)).split("## Highlights");
+    const [, highlighted = ""] = text(itemNote(lost.itemId)).split("## Highlights");
 
     assert.match(
       highlighted,
@@ -279,8 +272,8 @@ describe("the Folder Vault mirror holds every file of the library, and none that
     await connected();
     await nextSweep(instance);
 
-    assert.ok(holds(noteOf(whole)));
-    assert.equal(holds(noteOf(broken)), false);
+    assert.ok(holds(itemNote(whole)));
+    assert.equal(holds(itemNote(broken)), false);
     assert.deepEqual(waiting(), [{ subject: broken, parked: 1 }]);
 
     await instance.core.files.put(key, bytes);
@@ -293,7 +286,7 @@ describe("the Folder Vault mirror holds every file of the library, and none that
     assert.equal(saved.status, 200, saved.body);
     await mirrored();
 
-    assert.ok(text(noteOf(broken)).includes("Try this one again."));
+    assert.ok(text(itemNote(broken)).includes("Try this one again."));
     assert.ok(readFileSync(`${vault.path}/${pathOf(key)}`).equals(bytes));
   });
 
@@ -303,19 +296,19 @@ describe("the Folder Vault mirror holds every file of the library, and none that
 
     await connected();
     await mirrored();
-    assert.equal((await instance.send("DELETE", SETTINGS)).status, 200);
+    assert.equal((await instance.send("DELETE", VAULT_SETTINGS)).status, 200);
     assert.equal((await instance.send("DELETE", `/api/items/${String(removed)}`)).status, 204);
     await paste(instance, "renamed", { title: "New title" });
 
     const added = await paste(instance, "added", { title: "Added" });
 
-    assert.ok(holds(noteOf(removed)));
+    assert.ok(holds(itemNote(removed)));
     await connected();
     await mirrored();
 
-    assert.equal(holds(noteOf(removed)), false);
-    assert.ok(text(noteOf(renamed)).includes("New title"));
-    assert.ok(holds(noteOf(added)));
+    assert.equal(holds(itemNote(removed)), false);
+    assert.ok(text(itemNote(renamed)).includes("New title"));
+    assert.ok(holds(itemNote(added)));
   });
 
   it("removes the page of a merged Topic, and lists a month in the Log once it has a page", async () => {

@@ -14,6 +14,7 @@ import { paste, pasteInOrder } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
 import { seedPair } from "./related-fixtures.ts";
 import { proposeTopics, topicId } from "./topic-accept-fixtures.ts";
+import { connectFolder } from "./vault-fixtures.ts";
 
 const PASSAGE = "quartz seam";
 const QueuedSchema = z.object({ note: z.string() });
@@ -32,15 +33,6 @@ describe("each change of the library queues the Vault notes that show it", () =>
   let first = 0;
   let second = 0;
 
-  const connected = async (library: Instance) => {
-    const saved = await library.send("PUT", "/api/settings/obsidian", {
-      mode: "folder",
-      folder: folder.path,
-    });
-
-    assert.equal(saved.status, 200, saved.body);
-  };
-
   beforeAll(async () => {
     folder = mkdtempDisposableSync(`${tmpdir()}/threadsift-stale-`);
     instance = await Instance.start();
@@ -56,7 +48,7 @@ describe("each change of the library queues the Vault notes that show it", () =>
       topic: "Stones",
       tags: ["quartz"],
     });
-    await connected(instance);
+    await connectFolder(instance, folder.path);
   });
 
   afterAll(async () => {
@@ -115,7 +107,7 @@ describe("each change of the library queues the Vault notes that show it", () =>
     try {
       const owner = await digest.library(bot);
 
-      await connected(bot);
+      await connectFolder(bot, folder.path);
 
       const job = await openJobOf(bot, { kind: "digest", itemId: owner });
       const sent = await answeredAs(bot, { kindCase: digest, job });

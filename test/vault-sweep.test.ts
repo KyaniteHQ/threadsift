@@ -10,13 +10,12 @@ import { VAULT_TEXT } from "../src/core/contract/vault-text.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, pasteInOrder } from "./library-fixtures.ts";
 import { topicId } from "./topic-accept-fixtures.ts";
+import { VAULT_SETTINGS, itemNote } from "./vault-fixtures.ts";
 import { BRANCH, GithubRepository, REPOSITORY, TOKEN } from "./vault-github-fixtures.ts";
 import { nextSweep } from "./weekly-claim-fixtures.ts";
 
-const SETTINGS = "/api/settings/obsidian";
 const GITHUB = { mode: "github", repository: REPOSITORY, branch: BRANCH, token: TOKEN };
 
-const itemNote = (id: number) => `Threadsift/items/${String(id)}/note-${String(id)}.md`;
 const topicNote = (id: number) => `Threadsift/topics/topic-${String(id)}.md`;
 
 describe("one sweep of the Vault", () => {
@@ -33,7 +32,7 @@ describe("one sweep of the Vault", () => {
     const github = new GithubRepository();
 
     github.serve(instance);
-    assert.equal((await instance.send("PUT", SETTINGS, GITHUB)).status, 200);
+    assert.equal((await instance.send("PUT", VAULT_SETTINGS, GITHUB)).status, 200);
 
     return github;
   };
@@ -77,7 +76,7 @@ describe("one sweep of the Vault", () => {
     );
 
     github.before = () => null;
-    assert.equal((await instance.send("PUT", SETTINGS, GITHUB)).status, 200);
+    assert.equal((await instance.send("PUT", VAULT_SETTINGS, GITHUB)).status, 200);
     await nextSweep(instance);
     assert.ok(github.commits.length > 0, "newly saved settings do not wait for the old refusal");
   });
@@ -158,7 +157,7 @@ describe("one sweep of the Vault", () => {
     mkdirSync(join(at(held), ".."), { recursive: true });
     writeFileSync(at(held), "The owner's file.");
     assert.equal(
-      (await instance.send("PUT", SETTINGS, { mode: "folder", folder: folder.path })).status,
+      (await instance.send("PUT", VAULT_SETTINGS, { mode: "folder", folder: folder.path })).status,
       200,
     );
     await nextSweep(instance);
@@ -170,7 +169,7 @@ describe("one sweep of the Vault", () => {
 
     using next = mkdtempDisposableSync(join(tmpdir(), "threadsift-vault-"));
     const conflictsIn = async (path: string) => {
-      const saved = await instance.read("PUT", SETTINGS, VaultResultSchema, {
+      const saved = await instance.read("PUT", VAULT_SETTINGS, VaultResultSchema, {
         mode: "folder",
         folder: path,
       });
@@ -193,7 +192,7 @@ describe("one sweep of the Vault", () => {
 
     mkdirSync(join(at(held), ".."), { recursive: true });
     writeFileSync(at(held), "The owner's words.");
-    await instance.send("PUT", SETTINGS, { mode: "folder", folder: folder.path });
+    await instance.send("PUT", VAULT_SETTINGS, { mode: "folder", folder: folder.path });
     for (let sweeps = 0; sweeps < 5; sweeps += 1) await nextSweep(instance);
     assert.equal(instance.database.rowCount("mirror_notes"), 1);
 
