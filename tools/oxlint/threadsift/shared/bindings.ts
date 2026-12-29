@@ -279,7 +279,7 @@ function importedReturnsPromise(context: Context, callee: ESTree.Node): boolean 
   ).test(text);
 }
 
-export function returnsPromise(context: Context, callee: ESTree.Node): boolean {
+function returnsPromise(context: Context, callee: ESTree.Node): boolean {
   const local = functionOf(context, callee);
 
   if (local === null) return importedReturnsPromise(context, callee);

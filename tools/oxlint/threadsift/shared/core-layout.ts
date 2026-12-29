@@ -17,7 +17,7 @@ type MessageId =
   | "computed"
   | "computedServer";
 
-export interface Violation {
+interface Violation {
   messageId: MessageId;
   data: Record<string, string>;
 }

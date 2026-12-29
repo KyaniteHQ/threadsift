@@ -14,7 +14,7 @@ const LOOPS = new Set([
 
 const EXITS = new Set(["ReturnStatement", "BreakStatement", "ContinueStatement", "ThrowStatement"]);
 
-export interface AroundCatch {
+interface AroundCatch {
   readonly clause: ESTree.CatchClause;
   readonly guarded: boolean;
 }
