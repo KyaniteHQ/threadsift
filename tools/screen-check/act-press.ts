@@ -7,6 +7,7 @@ import {
   onScreen,
   open,
   rest,
+  signsOut,
   subjects,
 } from "./act-stage.ts";
 import type { Crew, Stage, Write } from "./act-stage.ts";
@@ -14,7 +15,6 @@ import type { Entry, Pressable } from "./page/act.ts";
 import type { WalkScreen } from "./walk-screens.ts";
 import type { Finding } from "./walk-visit.ts";
 
-const SIGNS_OUT = "/api/logout";
 const SETS_A_VALUE = new Set(["PATCH"]);
 const DEEPEST = 4;
 const ANNOUNCED_MS = 700;
@@ -145,8 +145,7 @@ interface Pressed {
   readonly blocked: boolean;
 }
 
-const refused = (writes: ReadonlyArray<Write>) =>
-  asked(writes).filter(({ path }) => !path.startsWith(SIGNS_OUT));
+const refused = (writes: ReadonlyArray<Write>) => asked(writes).filter((write) => !signsOut(write));
 
 async function newlySaid(
   pressing: Pressing,
@@ -222,7 +221,7 @@ async function pressAs(
   const after = await newlySaid(pressing, before, isAnswerDue);
   const isDead = writes.length === 0 && stage.reads.length === 0 && !hadEffect;
   const stayed = new URL(stage.visit.page.url()).pathname === pathname;
-  const signedOut = writes.some(({ path }) => path.startsWith(SIGNS_OUT));
+  const signedOut = writes.some((write) => signsOut(write));
   const revealed =
     stayed && !isDead && !signedOut
       ? (await pressables(pressing)).filter(({ shape }) => !known.has(shape))
@@ -379,7 +378,7 @@ async function tryOut(
   pressing.tally.writes += asked(once.writes).length;
   pressing.tally.unasked += once.writes.length - asked(once.writes).length;
 
-  if (once.writes.some(({ path }) => path.startsWith(SIGNS_OUT))) {
+  if (once.writes.some((write) => signsOut(write))) {
     pressing.signOuts.push({
       screen: pressing.screen,
       chain: chain.map(({ key }) => key),

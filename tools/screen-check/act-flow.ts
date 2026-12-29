@@ -1,12 +1,11 @@
 import { sequence } from "../sample-instance/sequence.ts";
 import { PASSAGE, TYPED_BY_OWNER } from "./act-press.ts";
 import type { Kept, SignOut } from "./act-press.ts";
-import { findingAt, inject, load, onScreen, open, rest, subjects } from "./act-stage.ts";
+import { findingAt, inject, load, onScreen, open, rest, signsOut, subjects } from "./act-stage.ts";
 import type { Crew, Stage } from "./act-stage.ts";
 import type { WalkScreen } from "./walk-screens.ts";
 import type { Finding } from "./walk-visit.ts";
 
-const SIGNS_OUT = "/api/logout";
 const ITEM = /^\/items\/\d+$/u;
 const TYPED = "a private line typed before sign-out";
 
@@ -40,7 +39,7 @@ async function typeSomething(stage: Stage): Promise<ReadonlyArray<string>> {
   return [TYPED, ...new Set(text)];
 }
 
-const hasLeft = ({ writes }: Stage) => writes.some(({ path }) => path.startsWith(SIGNS_OUT));
+const hasLeft = ({ writes }: Stage) => writes.some((write) => signsOut(write));
 
 async function pressKeys(stage: Stage, chain: ReadonlyArray<string>): Promise<void> {
   await sequence(chain, async (key) => {

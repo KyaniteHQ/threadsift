@@ -19,7 +19,7 @@ declare global {
 
 const CALM_MS = 1500;
 const ARRIVE_MS = 5000;
-const SESSION = "/api/session";
+export const SESSION = "/api/session";
 const SIGNS_OUT = "/api/logout";
 const SAVES_UNASKED = /^\/api\/items\/\d+\/reading-progress$/u;
 const SIGNED_OUT = { state: "signed-out", needsOwnerKey: false, resetWay: "environment" } as const;
@@ -92,7 +92,11 @@ export interface Crew {
 export const asked = (writes: ReadonlyArray<Write>) =>
   writes.filter(({ path }) => !SAVES_UNASKED.test(path));
 
-export const callOf = ({ method, path }: Write) => `${method} ${path.replaceAll(/\d+/gu, "0")}`;
+export const signsOut = ({ path }: Write) => path.startsWith(SIGNS_OUT);
+
+export const withoutNumbers = (path: string) => path.replaceAll(/\d+/gu, "0");
+
+export const callOf = ({ method, path }: Write) => `${method} ${withoutNumbers(path)}`;
 
 export const isHeldForRestore = (crew: Pick<Crew, "restoring">, { method, path }: Write) =>
   crew.restoring.some((route) => route.method === method && route.matches(path));
@@ -116,7 +120,7 @@ async function answer(crew: Crew, stage: Stage, route: Route): Promise<void> {
 
   stage.writes.push(write);
 
-  if (pathname.startsWith(SIGNS_OUT)) {
+  if (signsOut(write)) {
     stage.isSignedOut = true;
     await route.fulfill({ status: 204 });
 
@@ -242,8 +246,8 @@ async function arrived({ visit, missing }: Stage): Promise<void> {
   );
 }
 
-const HELD_MS = 3000;
-const LOOK_AGAIN_MS = 25;
+export const HELD_MS = 3000;
+export const LOOK_AGAIN_MS = 25;
 
 export async function settledWithout(stage: Stage, end = Date.now() + HELD_MS): Promise<void> {
   const isWaiting = [...stage.unanswered.values()].some((path) => path !== stage.held);
@@ -312,7 +316,7 @@ export function onScreen(
 export const findingAt = (screen: WalkScreen, rule: string, what: string): Finding => ({
   rule,
   at: screen.name,
-  what: `${screen.path.replaceAll(/\d+/gu, "0")} ${what}`,
+  what: `${withoutNumbers(screen.path)} ${what}`,
 });
 
 export function subjects(rule: string, seen: number, what: string): ReadonlyArray<Finding> {
