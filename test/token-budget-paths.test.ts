@@ -4,8 +4,6 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { BudgetRefusalSchema } from "../src/core/contract/error-wire.ts";
 import { Instance } from "./instance.ts";
-import { connectBoth } from "./mcp-client.ts";
-import type { Agents } from "./mcp-client.ts";
 import { addBatch, addLink, makeToken } from "./token-budget-fixtures.ts";
 import { authored } from "./x-thread-fixtures.ts";
 
@@ -16,8 +14,6 @@ const PAGE = {
 
 describe("every way a token adds an Item draws on the same daily budget", () => {
   let instance: Instance;
-  let agents: Agents;
-  let mcpToken: Awaited<ReturnType<typeof makeToken>>;
 
   const withPage = (token: Awaited<ReturnType<typeof makeToken>>, address: string) =>
     instance.sendWithToken(token.value, "POST", "/api/items", { url: address, page: PAGE });
@@ -31,15 +27,9 @@ describe("every way a token adds an Item draws on the same daily budget", () => 
   beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
-    mcpToken = await makeToken(instance, 2, "mcp budget");
-    agents = await connectBoth(instance, mcpToken);
   });
 
-  afterAll(async () => {
-    await agents.legacy.close();
-    await agents.modern.close();
-    await instance.close();
-  });
+  afterAll(() => instance.close());
 
   it("refuses a link, a page, a thread and a batch of new links with 429 once the budget is spent, and saves none", async () => {
     const token = await makeToken(instance, 1);
