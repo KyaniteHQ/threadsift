@@ -17,7 +17,7 @@ export function releaseNumber(tag: string): number {
   return Number(tag.slice(BOT_RELEASE_PREFIX.length));
 }
 
-export const BotReleaseSchema = z.object({
+const BotReleaseSchema = z.object({
   tag: BotReleaseTagSchema,
   manifestSha256: z.string().regex(/^[0-9a-f]{64}$/u),
 });

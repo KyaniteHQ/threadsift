@@ -13,7 +13,7 @@ export const TokenScopesSchema = z.union([
   z.object({ kind: z.literal("unreadable") }),
 ]);
 
-export type TokenScopes = z.infer<typeof TokenScopesSchema>;
+type TokenScopes = z.infer<typeof TokenScopesSchema>;
 
 export const UNREADABLE_SCOPES = { kind: "unreadable" } as const satisfies TokenScopes;
 

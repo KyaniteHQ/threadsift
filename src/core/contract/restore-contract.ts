@@ -19,7 +19,7 @@ export const COPY_RESTORE_PHASES = [
 
 export const CopyPhaseSchema = z.enum(COPY_RESTORE_PHASES);
 
-export const RUNNING_RESTORE_PHASES = [...COPY_RESTORE_PHASES, "undoing"] as const;
+const RUNNING_RESTORE_PHASES = [...COPY_RESTORE_PHASES, "undoing"] as const;
 
 export const RESTORE_PHASES = ["upload", ...RUNNING_RESTORE_PHASES] as const;
 

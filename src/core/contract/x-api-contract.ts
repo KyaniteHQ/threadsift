@@ -101,8 +101,6 @@ export const X_CHECK_TRIGGERS = ["schedule", "manual"] as const;
 
 export const X_CHECK_SLICES = ["all", "old", "recent"] as const;
 
-export type XCheckSlice = (typeof X_CHECK_SLICES)[number];
-
 export const X_CHECK_FAILURES = [
   "over-limit",
   "timed-out",
