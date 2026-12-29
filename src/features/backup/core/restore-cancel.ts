@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 
 import { closeRunJobs } from "../../../core/jobs/job-close.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
-import { enqueueRows, guardedOpenings } from "../../../core/jobs/job-rows.ts";
+import { enqueueRows, guardedOpening } from "../../../core/jobs/job-rows.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import { restoreChanges, restoreRuns } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
@@ -53,9 +53,9 @@ async function undoing(ports: JobPorts, id: number): Promise<boolean> {
 
   const { holds, write } = undoStarted(db, id);
 
-  const opened = await guardedOpenings(db, holds, {
+  const opened = await guardedOpening(db, holds, {
     before: [write, closeRunJobs(db, "restore", id)],
-    opening: [openingRestoreJob(db, eq(restoreRuns.id, id))],
+    opening: openingRestoreJob(db, eq(restoreRuns.id, id)),
   });
 
   if (opened === null) return false;

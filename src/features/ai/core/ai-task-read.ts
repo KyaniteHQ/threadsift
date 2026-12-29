@@ -27,13 +27,9 @@ export async function readableTask(
   tasks: BotTaskKinds,
   task: Readonly<AiTaskRow>,
 ): Promise<TaskReading> {
-  const describer = describerOf(tasks, task);
-
-  if (describer === null) return { kind: "unsupported" };
-
   if (!(await guardHolds(db, acceptsAnswer(task)))) return { kind: "closed" };
 
-  const described = describer.describe(task.context ?? "");
+  const described = describerOf(tasks, task)?.describe(task.context ?? "") ?? null;
 
   if (described === null) return { kind: "unsupported" };
 

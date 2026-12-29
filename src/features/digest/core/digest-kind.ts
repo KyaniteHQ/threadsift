@@ -25,7 +25,6 @@ export const digestKind = defineBasedAiKind({
   context: ContextSchema,
   label: "Digest",
   task: () => DIGEST_TASK,
-  current: promptCurrent,
   holds: promptCurrent,
   prepare: async (ports, job: ClaimedItemJob) => {
     const [[item], ...read] = await ports.db.batch([
@@ -60,9 +59,7 @@ export const digestKind = defineBasedAiKind({
       },
     };
   },
-  refused: (db, { itemId }, reason) => ({
-    writes: [markDigest(db, itemId, digestFailureOf(reason))],
-  }),
+  refused: (db, { itemId }, reason) => [markDigest(db, itemId, digestFailureOf(reason))],
   publish: (db, answered) =>
     digestStored(
       db,

@@ -41,11 +41,6 @@ export type Answered<Context, Result, Basis> = Answering<Context, Result> &
     | { readonly executor: typeof GROK_BOT_EXECUTOR }
   );
 
-interface Refusal {
-  readonly writes?: JobWrites | undefined;
-  readonly event?: string | undefined;
-}
-
 type Prepare<Ask, Job extends AiJob = AiJob> = (
   ports: JobPorts,
   job: Job,
@@ -56,14 +51,13 @@ export interface AiKindDeclaration<Context, Result, Basis, Job extends AiJob = A
   readonly context: z.ZodType<Context>;
   readonly label: string;
   readonly task: (context: Context) => AiTaskDefinition<Result>;
-  readonly current: (context: Context) => SQLWrapper;
   readonly holds: (context: Context) => SQLWrapper;
   readonly prepare: Prepare<Asked<Context, Basis>, Job>;
   readonly publish: (
     db: Database,
     answered: Readonly<Answered<Context, Result, Basis>>,
   ) => Stored<Result> | Promise<Stored<Result>>;
-  readonly refused?: ((db: Database, context: Context, reason: AiRefusal) => Refusal) | undefined;
+  readonly refused?: ((db: Database, context: Context, reason: AiRefusal) => JobWrites) | undefined;
 }
 
 export type PlainDeclaration<Context, Result, Job extends AiJob = AiJob> = Omit<
@@ -74,7 +68,6 @@ export type PlainDeclaration<Context, Result, Job extends AiJob = AiJob> = Omit<
 export interface BotOnlyDeclaration<Context, Job extends AiJob = AiJob> {
   readonly kind: string;
   readonly context: z.ZodType<Context>;
-  readonly current: (context: Context) => SQLWrapper;
   readonly holds: (context: Context) => SQLWrapper;
   readonly describe: (context: Context) => BotInstructions;
   readonly prepare: Prepare<BotAsk<Context>, Job>;

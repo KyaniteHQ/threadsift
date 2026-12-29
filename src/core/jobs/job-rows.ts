@@ -75,29 +75,15 @@ export function holding(job: JobClaim) {
 
 export type OpenedJobs = ReadonlyArray<Readonly<{ id: number }>>;
 
-type OpeningWrite = ReturnType<typeof insertedJobs>;
-
-export async function guardedOpenings(
+export async function guardedOpening(
   db: Database,
   condition: Readonly<SQLWrapper>,
-  {
-    before,
-    opening: openings,
-    after = [],
-  }: Readonly<{
-    before: JobWrites;
-    opening: ReadonlyArray<OpeningWrite>;
-    after?: JobWrites;
-  }>,
+  { before, opening }: Readonly<{ before: JobWrites; opening: ReturnType<typeof insertedJobs> }>,
 ): Promise<OpenedJobs | null> {
-  const writes = [...before, ...openings, ...after];
+  const writes = [...before, opening];
   const results = await guardedResults(db, condition, writes);
 
-  if (results === null) return null;
-
-  const resultOf = resultsOf(writes, results);
-
-  return openings.flatMap((opening) => resultOf(opening));
+  return results === null ? null : resultsOf(writes, results)(opening);
 }
 
 export type RunJobKind = JobKindAbout<"export" | "restore">;

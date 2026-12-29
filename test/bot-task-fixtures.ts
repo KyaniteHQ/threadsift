@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 
+import { vi } from "vitest";
+
 import { claimNextDue } from "../src/core/compose/jobs.ts";
 import { INTAKE_JOB_KINDS, JOB_SUBJECT } from "../src/core/contract/job-contract.ts";
 import type { JobKind } from "../src/core/contract/job-contract.ts";
+import { NOTHING } from "../src/core/contract/nothing.ts";
 import type { ClaimOf, ClaimedRow } from "../src/core/jobs/job-outcome.ts";
 import type { JobRow } from "../src/core/schema/schema.ts";
 import type { AiJob } from "../src/features/ai/core/ai-kind-types.ts";
@@ -44,7 +47,10 @@ export function chooseGrokBot(instance: Instance): Promise<Answer> {
 }
 
 export async function selectGrokBot(instance: Instance): Promise<void> {
-  const chosen = await chooseGrokBot(instance);
+  const wake = vi.spyOn(instance.core.jobs, "wake").mockImplementation(NOTHING);
+  const chosen = await chooseGrokBot(instance).finally(() => {
+    wake.mockRestore();
+  });
 
   assert.equal(chosen.status, 200, chosen.body);
 }

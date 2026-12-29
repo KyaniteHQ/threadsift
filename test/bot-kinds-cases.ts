@@ -4,6 +4,7 @@ import type { IntakeJobKind } from "../src/core/contract/job-contract.ts";
 import type { BotJobKind } from "./bot-task-fixtures.ts";
 import type { Instance, Json } from "./instance.ts";
 import { REDDIT_THREAD, paste } from "./library-fixtures.ts";
+import { seedTopicItems } from "./topic-fixtures.ts";
 
 export type BotKindName = Exclude<BotJobKind, IntakeJobKind | "related_pick">;
 
@@ -29,14 +30,8 @@ export const DIGEST_ANSWER = {
 };
 
 function seedTopicOfTwo(instance: Instance): number {
-  instance.database.script(`
-    insert into topics (id, key, name) values (1, 'alpha', 'Alpha');
-    insert into items (id, source, kind, normalized_url, original_url, saved_at, topic_id) values
-      (101, 'other', 'link', 'https://example.com/101', 'https://example.com/101', 101, 1),
-      (102, 'other', 'link', 'https://example.com/102', 'https://example.com/102', 102, 1);
-    insert into digests (id, item_id, title, summary, key_points, generation, created_at) values
-      (101, 101, 'Title 101', 'Summary 101.', '["K"]', 0, 101),
-      (102, 102, 'Title 102', 'Summary 102.', '["K"]', 0, 102);`);
+  instance.database.exec("insert into topics (id, key, name) values (1, 'alpha', 'Alpha')");
+  seedTopicItems(instance, { topicId: 1, from: 101, items: 2 });
 
   return 101;
 }

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
 import { RELATED_MAX } from "../src/core/contract/related-contract.ts";
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
-import { readWorld } from "./ai-task-read-http.ts";
+import { readOf, readWorld } from "./ai-task-read-http.ts";
 import type { ReadWorld } from "./ai-task-read-http.ts";
 import { answerOf, pastDeadline, pickedFor, picksFor, retireTasks } from "./bot-task-fixtures.ts";
 import { answered, errorOf } from "./bot-task-http.ts";
@@ -123,6 +123,20 @@ describe("the result route answers each status of its contract and writes nothin
       [answeredTask, late, failed].map(({ id }) => taskRow(instance, id)),
       rowsBefore,
     );
+  });
+
+  it("answers 409 to a read and an answer for a closed task of a kind that is gone, so the bot cleans up", async () => {
+    const task = await fresh();
+
+    instance.database.exec(
+      "update ai_tasks set kind = 'topic_proposals', state = 'failed', refusal = 'timeout' where id = ?",
+      task.id,
+    );
+
+    const read = await readOf(instance, task.id, task.token);
+    const late = await answered(instance, task, answerOf({ merges: [] }));
+
+    assert.deepEqual([read.status, late.status], [409, 409]);
   });
 
   it("answers 400 with the reasons for a result the kind refuses, keeps the task open and takes a valid answer after", async () => {

@@ -103,21 +103,6 @@ function written(
   );
 }
 
-function writtenFromJson(
-  db: Database,
-  scope: Readonly<SQLWrapper>,
-  kind: SearchPartKind,
-  json: string,
-) {
-  return db.insert(searchParts).select(
-    db
-      .select(jsonPartColumns(kind))
-      .from(items)
-      .crossJoin(sql`json_each(${json}) as part`)
-      .where(sql`${scope}`),
-  );
-}
-
 function ownWrittenFromJson(db: Database, kind: SearchPartKind, json: string, also?: SQL) {
   return db.insert(searchParts).select(
     db
@@ -206,19 +191,16 @@ export function fetchedPartWrites(
 
 export function commentPartWrites(
   db: Database,
-  scope: Readonly<SQLWrapper>,
+  itemId: number,
   bodies: ReadonlyArray<string>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
-  const chunks = bodies.flatMap((body) => partChunks("comment", body));
-  const { large, jsons } = bySize(
-    chunks.map((body) => ({ body })),
-    ({ body }) => JSON.stringify({ b: body, f: searchText(body) }),
-  );
-
   return [
-    replacing(db, scope, PART_GROUPS.comments),
-    ...large.map(({ body }) => written(db, scope, { kind: "comment", body })),
-    ...jsons.map((json) => writtenFromJson(db, scope, "comment", json)),
+    replacing(db, eq(items.id, itemId), PART_GROUPS.comments),
+    ...ownPartWrites(
+      db,
+      "comment",
+      bodies.map((body) => ({ itemId, body })),
+    ),
   ];
 }
 
