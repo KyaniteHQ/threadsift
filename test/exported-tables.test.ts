@@ -9,6 +9,7 @@ import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import { differencesIn, exportedRows, rowsNow } from "./exported-rows.ts";
 import { Instance } from "./instance.ts";
 import { columnsOf, plantedRow } from "./planted-row.ts";
+import { container } from "./reading-fixtures.ts";
 import { settledRestore, uploadedRestore } from "./restore-fixtures.ts";
 import { entriesOf } from "./zip-fixtures.ts";
 
@@ -71,10 +72,7 @@ describe("a Restore that starts on an Instance without Items", () => {
 });
 
 it("holds every row as it is at the end, also of each table that is written to while the Export runs", async (t) => {
-  const instance = await Instance.start();
-
-  t.onTestFinished(() => instance.close());
-  await instance.setUp();
+  const { instance } = await container(t);
   await savedLibrary(instance, { inlineText: 1, fileText: 0 });
 
   const { files } = instance.core;

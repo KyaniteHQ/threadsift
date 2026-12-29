@@ -1,8 +1,8 @@
 import type { TestContext } from "vitest";
 
 import { fetchStandIn } from "./fetch-stand-in.ts";
-import { Instance } from "./instance.ts";
 import { DATABASE, openOn } from "./react-page.ts";
+import { container } from "./reading-fixtures.ts";
 
 const { createElement } = await import("react");
 const { DatabaseContext } = await import("../web/src/data/database-context.ts");
@@ -66,10 +66,7 @@ export function answering(t: TestContext, answer: Plain) {
 }
 
 async function behind(t: TestContext) {
-  const instance = await Instance.start();
-
-  t.onTestFinished(() => instance.close());
-  await instance.setUp();
+  const { instance } = await container(t);
 
   return { instance, swap: standIn(t, (path, init) => instance.request(path, init)) };
 }
