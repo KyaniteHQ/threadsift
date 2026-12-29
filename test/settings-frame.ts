@@ -11,7 +11,6 @@ import { DATABASE } from "./react-page.ts";
 
 const LOOK = {
   ready: true,
-  phone: false,
   narrow: false,
   single: false,
   wide: true,
