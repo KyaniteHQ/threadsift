@@ -330,6 +330,12 @@ export const dressAndSettle = async () => {
   await window.screenCheck.still();
 };
 
+export const drawnFaults = async () => [
+  ...window.screenCheck.boxFaults(),
+  ...window.screenCheck.controlFaults(),
+  ...(await window.screenCheck.bigTextSpills()),
+];
+
 async function open(visit: Visit): Promise<void> {
   await visit.page.goto("about:blank");
   visit.network.forgetLastPage();
@@ -574,11 +580,7 @@ export async function inspectScreen(visit: Visit): Promise<Seen> {
   const { at, looks, page } = visit;
   const findings = await loadFaults(visit);
   const controls = await page.evaluate(() => window.screenCheck.controls());
-  const asSeen = await page.evaluate(async () => [
-    ...window.screenCheck.boxFaults(),
-    ...window.screenCheck.controlFaults(),
-    ...(await window.screenCheck.bigTextSpills()),
-  ]);
+  const asSeen = await page.evaluate(drawnFaults);
   const narrowed = await narrowFaults(visit);
 
   findings.push(...asSeen.concat(narrowed).map(({ rule, what }) => ({ rule, at, what })));
