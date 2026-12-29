@@ -10,7 +10,7 @@ import { storedPostIds } from "../src/features/x/core/x-check-ids.ts";
 import { chatModel } from "./chat-model.ts";
 import { readyExport } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { paste, saveProvider, until } from "./library-fixtures.ts";
+import { jobLoopIdle, paste, saveProvider } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
 import { plantedRow } from "./planted-row.ts";
 import { AUTHOR, AUTHOR_ID, ROOT_ID, lookup, photo, post, searchPage } from "./x-api-fixtures.ts";
@@ -221,27 +221,16 @@ async function readAndDigested(t: TestContext) {
 
   const { id } = await xClient(instance).saved({ url: LINK });
 
-  await idle(instance);
+  await jobLoopIdle(instance);
   await highlighted(instance, id);
   await saveProvider(instance, `${model.url}/v1`);
-  await idle(instance);
+  await jobLoopIdle(instance);
   await paste(instance, "later", { title: "Later", topic: TOPIC, tags: ["backups"] });
-  await idle(instance);
+  await jobLoopIdle(instance);
   await readyExport(instance);
 
   return instance;
 }
-
-const idle = (instance: Instance) =>
-  until(
-    "no job is due",
-    () =>
-      instance.database.rowCount(
-        "jobs",
-        `state = 'running' or (state = 'queued' and next_attempt_at <= ${String(Date.now())})`,
-      ),
-    (due) => due === 0,
-  );
 
 async function highlighted(instance: Instance, itemId: number) {
   const { postText } = await instance.detail(itemId);
@@ -339,7 +328,7 @@ async function faultsOf(
     (error: unknown) => [`the removal of ${part} failed with ${String(error)}`],
   );
 
-  await idle(instance);
+  await jobLoopIdle(instance);
 
   const kept = marksOf(instance);
   const left = await ownRecordsOf(instance, rest);
@@ -379,7 +368,7 @@ async function readWithoutTheQuote(t: TestContext) {
       ),
     ),
   });
-  await idle(instance);
+  await jobLoopIdle(instance);
 
   assert.ok((await placesOf(instance, ["quoted"])).includes("highlights.exact"));
 

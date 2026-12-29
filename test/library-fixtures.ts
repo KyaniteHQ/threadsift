@@ -148,6 +148,17 @@ export async function until<Value>(
   }
 }
 
+export const jobLoopIdle = (instance: Instance) =>
+  until(
+    "no job is left that the job loop could run now",
+    () =>
+      instance.database.rowCount(
+        "jobs",
+        `state = 'running' or (state = 'queued' and next_attempt_at <= ${String(Date.now())})`,
+      ),
+    (due) => due === 0,
+  );
+
 export function inOrder<Item>(
   items: ReadonlyArray<Item>,
   step: (item: Item) => Promise<void>,

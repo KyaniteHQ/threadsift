@@ -16,7 +16,7 @@ import { chatModel } from "./chat-model.ts";
 import { generationOf } from "./grok-bot-provider-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { jobRow, untilRetried } from "./job-fixtures.ts";
-import { saveProvider, until } from "./library-fixtures.ts";
+import { jobLoopIdle, saveProvider, until } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
 import type { Listening } from "./loopback-server.ts";
 import { hopThreadOf, toolsOf, withoutComments } from "./one-hop-fixtures.ts";
@@ -85,17 +85,6 @@ describe("a Digest that the model writes", () => {
       .rows(z.object({ title: z.string() }), "select title from digests where item_id = ?", id)
       .map(({ title }) => title);
 
-  const jobLoopIdle = () =>
-    until(
-      "no job is left that the job loop could run now",
-      () =>
-        instance.database.rowCount(
-          "jobs",
-          `state = 'running' or (state = 'queued' and next_attempt_at <= ${String(Date.now())})`,
-        ),
-      (due) => due === 0,
-    );
-
   it("asks a busy Provider three times, and only then says that it is down", async () => {
     const { item } = await toolsOf(instance).paste(
       redditAddressOf("model7"),
@@ -103,7 +92,7 @@ describe("a Digest that the model writes", () => {
       DIGEST,
     );
 
-    await jobLoopIdle();
+    await jobLoopIdle(instance);
     instance.database.exec("delete from digests where item_id = ?", item.id);
     busy = true;
 
@@ -235,7 +224,7 @@ describe("a Digest that the model writes", () => {
 
     const { item } = await toolsOf(instance).paste(url, content);
 
-    await jobLoopIdle();
+    await jobLoopIdle(instance);
     assert.deepEqual(titlesOf(item.id), [sent.title]);
   });
 
@@ -271,7 +260,7 @@ describe("a Digest that the model writes", () => {
       DIGEST,
     );
 
-    await jobLoopIdle();
+    await jobLoopIdle(instance);
 
     const [input] = await digestInput(instance.core.db, item.id);
 
