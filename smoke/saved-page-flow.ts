@@ -96,7 +96,7 @@ export async function pasteXLink(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
-async function saveNote(page: Page, text: string): Promise<void> {
+export async function saveNote(page: Page, text: string): Promise<number> {
   const answered = page.waitForResponse(
     (answer) =>
       answer.request().method() === "PUT" && new URL(answer.url()).pathname.endsWith("/note"),
@@ -104,7 +104,8 @@ async function saveNote(page: Page, text: string): Promise<void> {
 
   await page.getByRole("textbox", { name: NOTE_TITLE, exact: true }).fill(text);
   await page.getByRole("button", { name: NOTE_SAVE, exact: true }).click();
-  expect((await answered).status(), `the save of the Note "${text}"`).toBe(200);
+
+  return (await answered).status();
 }
 
 export async function keepParagraph(page: Page, at: number): Promise<void> {
@@ -113,6 +114,7 @@ export async function keepParagraph(page: Page, at: number): Promise<void> {
 }
 
 export async function keptNoteAndHighlight(page: Page): Promise<Kept> {
+  const firstNote = `Read the ${NOTE_WORD} first.`;
   const note = `Read the ${NOTE_WORD} first, then the rest.`;
   const [removed = "", quote = ""] = PARAGRAPHS;
   const id = await readyItem(page.request, {
@@ -129,8 +131,8 @@ export async function keptNoteAndHighlight(page: Page): Promise<Kept> {
   await page.reload();
   await expect(field, "the Note draft after a reload").toHaveValue(UNSAVED_NOTE);
   expect((await itemDetail(page.request, id)).note.body, "the Note before a save").toBeNull();
-  await saveNote(page, `Read the ${NOTE_WORD} first.`);
-  await saveNote(page, note);
+  expect(await saveNote(page, firstNote), `the save of the Note "${firstNote}"`).toBe(200);
+  expect(await saveNote(page, note), `the save of the Note "${note}"`).toBe(200);
   await keepParagraph(page, 0);
   await expect(highlights).toHaveCount(1);
   await keepParagraph(page, 1);

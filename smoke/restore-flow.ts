@@ -8,10 +8,10 @@ import {
 } from "../src/core/contract/item-route-wire.ts";
 import { PAGE_SIZE } from "../src/core/contract/paging.ts";
 import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
-import { NOTE_REPLACED, NOTE_SAVE } from "../web/src/reader/reader-text.ts";
+import { NOTE_REPLACED } from "../web/src/reader/reader-text.ts";
 import { exportedThroughScreen, restoredThroughScreen } from "./backup-screen.ts";
 import { ARTICLE_LENGTH_FILLER, itemDetail, readyItem, removedItem } from "./saved-item.ts";
-import { keepParagraph } from "./saved-page-flow.ts";
+import { keepParagraph, saveNote } from "./saved-page-flow.ts";
 import { shownText } from "./screen-checks.ts";
 
 const LONG_PAGE_BYTES = 900_000;
@@ -112,14 +112,7 @@ export async function exportDeleteRestore(page: Page): Promise<void> {
     await expect(other.locator(".reader .hl-entry:visible")).toContainText(HIGHLIGHTED);
   });
   await test.step("the first tab, which read the earlier library, is refused", async () => {
-    const answered = page.waitForResponse(
-      (answer) =>
-        answer.request().method() === "PUT" && new URL(answer.url()).pathname.endsWith("/note"),
-    );
-
-    await note.fill(TYPED_NOTE);
-    await page.getByRole("button", { name: NOTE_SAVE, exact: true }).click();
-    expect((await answered).status(), "the Note save from the first tab").toBe(412);
+    expect(await saveNote(page, TYPED_NOTE), "the Note save from the first tab").toBe(412);
     await expect(shownText(page, NOTE_REPLACED, { exact: true })).toBeVisible();
     await expect(note).toHaveValue(TYPED_NOTE);
     expect((await itemDetail(page.request, first)).note.body, "the restored Note").toBeNull();
