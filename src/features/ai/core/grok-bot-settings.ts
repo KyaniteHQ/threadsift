@@ -44,12 +44,8 @@ export async function openedGrokBot(
   };
 }
 
-export function grokBotRead(db: GrokBotPorts["db"]) {
-  return db.select().from(grokBotSettings).where(eq(grokBotSettings.id, 1));
-}
-
 export async function loadGrokBot(ports: Readonly<GrokBotPorts>): Promise<OpenedGrokBot | null> {
-  const [row] = await grokBotRead(ports.db);
+  const [row] = await ports.db.select().from(grokBotSettings).where(eq(grokBotSettings.id, 1));
 
   return openedGrokBot(ports.secrets, row);
 }

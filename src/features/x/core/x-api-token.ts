@@ -60,14 +60,9 @@ export function tokenSaved(): SQL {
   return sql`exists (select 1 from ${xApiSettings} where ${isNotNull(xApiSettings.sealedToken)})`;
 }
 
-export function xApiRead(db: XApiPorts["db"]) {
-  return db.select().from(xApiSettings).where(eq(xApiSettings.id, 1));
-}
+export async function loadXApi({ db, secrets }: Readonly<XApiPorts>): Promise<XApiSaved> {
+  const [row] = await db.select().from(xApiSettings).where(eq(xApiSettings.id, 1));
 
-export async function openedXApi(
-  secrets: XApiPorts["secrets"],
-  row: Readonly<typeof xApiSettings.$inferSelect> | undefined,
-): Promise<XApiSaved> {
   if (row === undefined) return { auth: NONE, limits: DEFAULT_LIMITS };
 
   const limits = {
@@ -81,12 +76,6 @@ export async function openedXApi(
   const token = secrets === null ? null : await secrets.open(row.sealedToken, SEALED_AS.xApiToken);
 
   return { auth: token === null ? { kind: "unreadable" } : { kind: "token", token }, limits };
-}
-
-export async function loadXApi({ db, secrets }: Readonly<XApiPorts>): Promise<XApiSaved> {
-  const [row] = await xApiRead(db);
-
-  return openedXApi(secrets, row);
 }
 
 function tokenStateOf(

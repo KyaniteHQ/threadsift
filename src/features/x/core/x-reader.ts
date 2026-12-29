@@ -7,11 +7,10 @@ import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
 import type { XReaderChoice, XBotState } from "../../../core/contract/x-settings-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { grokBotSettings, xApiSettings, xSettings } from "../../../core/schema/schema.ts";
-import { grokBotRead, openedConnection } from "../../ai/core/grok-bot-ready.ts";
-import { openedXApi, xApiRead } from "./x-api-token.ts";
+import { loadXApi } from "./x-api-token.ts";
 import type { XApiAuth, XApiSaved } from "./x-api-token.ts";
 import { hasOpenIntakeTask } from "./x-intake-state.ts";
-import { autoReaderOf, xBotStateOf, xReaderOf, xReaderRead } from "./x-settings.ts";
+import { autoReaderOf, chosenXReader, xBotState } from "./x-settings.ts";
 
 type ReaderPorts = Pick<Ports, "db" | "secrets">;
 
@@ -52,6 +51,12 @@ interface Readers {
 
 const READER_SETTINGS = sql<string>`json_array((select ${xSettings.reader} from ${xSettings}), (select json_array(${xApiSettings.sealedToken}, ${xApiSettings.itemLimitMicros}, ${xApiSettings.dayLimitMicros}) from ${xApiSettings}), (select json_array(${grokBotSettings.sealedKey}, ${grokBotSettings.updatedAt}) from ${grokBotSettings}))`;
 
+async function changedSinceNow({ db }: Readonly<Pick<ReaderPorts, "db">>): Promise<SQL> {
+  const [seen] = await db.select({ settings: READER_SETTINGS }).from(sql`(select 1)`);
+
+  return sql`${READER_SETTINGS} is not ${seen?.settings ?? null}`;
+}
+
 function apiRoute({ api: { auth, limits }, changed }: Readonly<Omit<Readers, "bot">>): XRoute {
   return auth.kind === "token"
     ? { kind: X_READER_API, token: auth.token, limits, changed }
@@ -87,25 +92,17 @@ function routeOf(choice: XReaderChoice, readers: Readonly<Readers>): XRoute {
 }
 
 export async function xRouteOf(
-  { db, secrets }: Readonly<ReaderPorts>,
+  ports: Readonly<ReaderPorts>,
   job: Readonly<{ id: number }>,
 ): Promise<XRoute> {
-  if (await hasOpenIntakeTask(db, job.id)) return BOT;
+  if (await hasOpenIntakeTask(ports.db, job.id)) return BOT;
 
-  const [[seen], [chosen], [botRow], [apiRow]] = await db.batch([
-    db.select({ settings: READER_SETTINGS }).from(sql`(select 1)`),
-    xReaderRead(db),
-    grokBotRead(db),
-    xApiRead(db),
-  ]);
-  const [bot, api] = await Promise.all([
-    openedConnection(secrets, botRow),
-    openedXApi(secrets, apiRow),
+  const changed = await changedSinceNow(ports);
+  const [choice, bot, api] = await Promise.all([
+    chosenXReader(ports),
+    xBotState(ports),
+    loadXApi(ports),
   ]);
 
-  return routeOf(xReaderOf(chosen), {
-    bot: xBotStateOf(bot),
-    api,
-    changed: sql`${READER_SETTINGS} is not ${seen?.settings ?? null}`,
-  });
+  return routeOf(choice, { bot, api, changed });
 }
