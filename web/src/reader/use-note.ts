@@ -1,16 +1,20 @@
-import { useCallback, useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
+import { useCallback, useReducer, useState } from "react";
 import type { Dispatch, RefObject } from "react";
 
+import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { NoteView } from "../../../src/core/contract/note-contract.ts";
 import { watchFocus } from "../base/focus-watch.ts";
+import { MESSAGES } from "../base/messages.ts";
+import { useGuard } from "../base/use-form.ts";
 import { useLoadedDatabase } from "../data/database-context.ts";
-import { dropHeldText } from "../data/note-drafts.ts";
-import type { NoteAnswer } from "../data/save-memory.ts";
-import { keepDraft, recoverDraft } from "./note-draft.ts";
-import type { NoteDraft, Recovery } from "./note-draft.ts";
-import { forgetUnanswered, openSave, sendNote } from "./note-saves.ts";
-import { noteFlags, noteReducer, noteStart, sendRevision } from "./note-state.ts";
-import type { NoteAction, NoteState, OpenSave } from "./note-state.ts";
+import { itemNameOf } from "../data/item-text.ts";
+import { putNote } from "../data/keeping-api.ts";
+import { useLibraryStore } from "../store/library-store.ts";
+import { cleanNote, noteFlags, noteReducer, sendRevision } from "./note-state.ts";
+import type { NoteAction, NoteState } from "./note-state.ts";
+import { NOTE_LOST } from "./reader-text.ts";
+
+export type NamedItem = Readonly<Pick<Item, "id" | "shownTitle" | "normalizedUrl">>;
 
 interface NoteHooks {
   readonly field: RefObject<HTMLTextAreaElement | null>;
@@ -18,53 +22,51 @@ interface NoteHooks {
 }
 
 function useSend(
-  itemId: number,
-  { draft, found }: Readonly<{ draft: string; found: OpenSave | null }>,
+  item: NamedItem,
+  state: Readonly<NoteState>,
   dispatch: Dispatch<NoteAction>,
   { field, saved }: Readonly<NoteHooks>,
 ) {
   const database = useLoadedDatabase();
+  const { noteWrites } = useLibraryStore();
+  const { guard } = useGuard();
+  const { draft } = state;
+  const revision = sendRevision(state);
+  const resolving = state.newer !== null;
 
-  const follow = useCallback(
-    async (sent: Readonly<NoteDraft>, answering: NoteAnswer, resolving: boolean): Promise<void> => {
+  return useCallback((): void => {
+    guard(async () => {
+      const message = `note-${item.id}`;
+      const closings = MESSAGES.titledClosings();
       const focus = watchFocus();
+      const write = noteWrites.leave(item.id);
+
+      MESSAGES.close(message);
+      dispatch({ kind: "send" });
 
       try {
-        const answer = await answering;
+        const answer = await putNote(item.id, { body: draft, revision }, database).catch(
+          () => null,
+        );
         const choiceStays = answer?.kind === "newer" || answer?.kind === "restoring";
 
-        dispatch({ kind: "answer", answer, sent });
+        noteWrites.settle(write, answer === null ? "lost" : "answered");
+        dispatch({ kind: "answer", answer });
 
-        if (answer?.kind === "saved") saved(answer.itemRevision);
+        if (answer?.kind === "saved") {
+          saved(answer.itemRevision);
+        } else if (field.current === null && MESSAGES.titledClosings() === closings) {
+          const text = NOTE_LOST[answer === null ? "unanswered" : "refused"];
+
+          MESSAGES.show(message, { text, title: itemNameOf(item) });
+        }
+
         if (resolving && !choiceStays && focus.unmoved()) field.current?.focus();
       } finally {
         focus.stop();
       }
-    },
-    [dispatch, field, saved],
-  );
-
-  const resume = useEffectEvent(() => {
-    if (found === null || found.answer === null) return;
-
-    void follow({ body: found.body, revision: found.revision }, found.answer, false);
-  });
-
-  useEffect(() => {
-    resume();
-  }, []);
-
-  return useCallback(
-    async (revision: number, resolving: boolean): Promise<void> => {
-      if ((openSave(database, itemId)?.answer ?? null) !== null) return;
-
-      const sent = { body: draft, revision };
-
-      dispatch({ kind: "send" });
-      await follow(sent, sendNote(database, itemId, sent), resolving);
-    },
-    [itemId, draft, dispatch, follow, database],
-  );
+    });
+  }, [item, draft, revision, resolving, dispatch, database, noteWrites, guard, field, saved]);
 }
 
 function view(state: Readonly<NoteState>) {
@@ -84,34 +86,6 @@ function view(state: Readonly<NoteState>) {
   };
 }
 
-function useKeptDraft(
-  itemId: number,
-  { saved, draft }: Readonly<NoteState>,
-  dirty: boolean,
-  { read, held }: Recovery,
-): boolean {
-  const database = useLoadedDatabase();
-  const { revision } = saved;
-  const removes = useRef(read);
-  const [onlyHere, setOnlyHere] = useState(held);
-
-  useEffect(() => {
-    if (!dirty && !removes.current) {
-      dropHeldText(database, itemId);
-      setOnlyHere(false);
-      return;
-    }
-
-    const text = dirty ? { body: draft, revision } : null;
-    const place = keepDraft(database, itemId, text);
-
-    if (place === "stored") removes.current = true;
-    setOnlyHere(place === "held");
-  }, [database, itemId, dirty, draft, revision]);
-
-  return onlyHere;
-}
-
 function useAdoptRead(read: Readonly<NoteView>, dispatch: Dispatch<NoteAction>): void {
   const [seen, setSeen] = useState(read);
 
@@ -121,46 +95,21 @@ function useAdoptRead(read: Readonly<NoteView>, dispatch: Dispatch<NoteAction>):
   }
 }
 
-function useNoteState(itemId: number, read: Readonly<NoteView>) {
-  const database = useLoadedDatabase();
-  const [{ recovery, found }] = useState(() => ({
-    recovery: recoverDraft(database, itemId),
-    found: openSave(database, itemId),
-  }));
-  const [state, dispatch] = useReducer(noteReducer, read, (note) =>
-    noteStart(note, recovery.draft, found),
-  );
-  const { unanswered, attempt } = state;
+export function useNote(item: NamedItem, read: Readonly<NoteView>, hooks: Readonly<NoteHooks>) {
+  const { field } = hooks;
+  const [state, dispatch] = useReducer(noteReducer, read, cleanNote);
+  const send = useSend(item, state, dispatch, hooks);
+  const shown = view(state);
 
   useAdoptRead(read, dispatch);
 
-  const forget = useEffectEvent(() => {
-    if (attempt !== "saving") forgetUnanswered(database, itemId);
-  });
-
-  useEffect(() => {
-    if (unanswered === null) forget();
-  }, [unanswered]);
-
-  return { recovery, found, state, dispatch };
-}
-
-export function useNote(itemId: number, read: Readonly<NoteView>, hooks: Readonly<NoteHooks>) {
-  const { field } = hooks;
-  const { recovery, found, state, dispatch } = useNoteState(itemId, read);
-  const send = useSend(itemId, { draft: state.draft, found }, dispatch, hooks);
-  const shown = view(state);
-  const { newer } = state;
-  const revision = sendRevision(state);
-  const onlyHere = useKeptDraft(itemId, state, shown.dirty || shown.pending, recovery);
-
   const save = useCallback(() => {
-    if (shown.canSave) void send(revision, false);
-  }, [shown.canSave, send, revision]);
+    if (shown.canSave) send();
+  }, [shown.canSave, send]);
 
   const keepMine = useCallback(() => {
-    if (newer !== null && !shown.tooLong) void send(newer.revision, true);
-  }, [newer, shown.tooLong, send]);
+    if (shown.newer !== null && !shown.tooLong) send();
+  }, [shown.newer, shown.tooLong, send]);
 
   const takeNewer = useCallback(() => {
     if (shown.pending) return;
@@ -176,5 +125,5 @@ export function useNote(itemId: number, read: Readonly<NoteView>, hooks: Readonl
     [dispatch],
   );
 
-  return { ...shown, onlyHere, edit, save, keepMine, takeNewer };
+  return { ...shown, edit, save, keepMine, takeNewer };
 }

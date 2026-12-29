@@ -3,10 +3,8 @@ import assert from "node:assert/strict";
 import { describe, it, vi, onTestFinished } from "vitest";
 
 import { SETTINGS } from "../web/src/base/access-text.ts";
-import { lossText } from "../web/src/frame/sign-out-ask.ts";
 import { givenElement } from "./given-element.ts";
 import { answering } from "./hook-page.ts";
-import { ITEM, typed } from "./note-storage.ts";
 import { openOn, reactPage } from "./react-page.ts";
 import { until } from "./until.ts";
 
@@ -23,36 +21,32 @@ describe("Sign out of every browser", () => {
       .querySelector(which === "trigger" ? "button" : "fieldset button")
       ?.dispatchEvent(new window.Event("click", { bubbles: true, cancelable: true }));
 
-  it("says how many Notes go, and asks again when another one began meanwhile", async (t) => {
+  it("asks first, says when it is not confirmed, and lets it be tried again", async (t) => {
     givenElement(t);
 
-    const logout = vi.fn<() => void>();
     const finish = vi.fn<() => void>();
+    const fail = vi.fn<() => void>();
+    const logout = vi.fn<() => Response>(() => new Response(null, { status: 500 }));
 
-    answering(t, () => {
-      logout();
-
-      return new Response(null, { status: 204 });
-    });
-    typed(ITEM);
+    answering(t, logout);
 
     const { close } = await openOn(
       page,
       createElement(SignOutAllScreen, {
-        signOut: { running: false, start: () => ({ finish, fail: () => {} }) },
+        signOut: { running: false, start: () => ({ finish, fail }) },
       }),
     );
     onTestFinished(close);
 
     press("trigger");
-    await until(() => shown(`${SETTINGS.signOutAsk} ${lossText(1)}`));
-    typed(ITEM + 1);
-    press("confirm");
-    await until(() => shown(lossText(2)));
+    await until(() => shown(SETTINGS.signOutAsk));
     assert.equal(logout.mock.calls.length, 0);
-    assert.equal(finish.mock.calls.length, 0);
+    press("confirm");
+    await until(() => shown(SETTINGS.signOutAllFailed));
+    assert.deepEqual([fail.mock.calls.length, finish.mock.calls.length], [1, 0]);
+    logout.mockImplementation(() => new Response(null, { status: 204 }));
     press("confirm");
     await until(() => finish.mock.calls.length === 1);
-    assert.equal(logout.mock.calls.length, 1);
+    assert.equal(fail.mock.calls.length, 1);
   });
 });

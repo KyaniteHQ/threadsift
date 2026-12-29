@@ -18,6 +18,7 @@ interface Messages {
   readonly showLast: (key: string, message: Message) => void;
   readonly close: (key: string) => void;
   readonly closeTitled: () => void;
+  readonly titledClosings: () => number;
   readonly shown: () => ReadonlyArray<ShownMessage>;
   readonly subscribe: (changed: () => void) => () => void;
 }
@@ -32,6 +33,7 @@ function createMessages(): Messages {
   let shown: ReadonlyArray<ShownMessage> = [];
   const { subscribe, tell } = createListeners();
   let openings = 0;
+  let titledClosings = 0;
 
   const change = (next: ReadonlyArray<ShownMessage>): void => {
     shown = next;
@@ -60,8 +62,10 @@ function createMessages(): Messages {
       if (shown.some((each) => each.key === key)) change(shown.filter((each) => each.key !== key));
     },
     closeTitled: () => {
+      titledClosings += 1;
       change(shown.filter(({ title }) => title === undefined));
     },
+    titledClosings: () => titledClosings,
     shown: () => shown,
     subscribe,
   };

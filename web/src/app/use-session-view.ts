@@ -13,11 +13,10 @@ import { resumeActivation, settleActivation, stopActivation } from "../data/held
 import {
   enterDatabase,
   forgetLibraryEntries,
-  forgetTabNotesOfOtherLibraries,
+  forgetPlacesOnceSignedOut,
 } from "../data/library-switch.ts";
 import { UNREACHABLE, libraryOf, reduceSession, startSession } from "../data/session-state.ts";
 import type { SessionEvent, SessionFlow } from "../data/session-state.ts";
-import { reconcileDrafts } from "../data/unsaved-notes.ts";
 import type { SignOutOwner, SignOutRun } from "../frame/shell-context.ts";
 
 const CHECK_DEADLINE_MS = 10_000;
@@ -127,7 +126,7 @@ export function useSessionView(onSignedIn: () => void, onSignedOut: () => void) 
   }, [observing, onSignedIn]);
 
   useUnauthorizedAnswer(observing);
-  useTabNotesFollowLibrary();
+  usePlacesFollowSignOut();
 
   const signOut = useSigningOut(observing, setLoginNotice, onSignedOut);
 
@@ -210,14 +209,12 @@ function useUnauthorizedAnswer(observing: Readonly<Flow>) {
   }, [observing]);
 }
 
-function useTabNotesFollowLibrary() {
+function usePlacesFollowSignOut() {
   useEffect(() => {
     const leaving = new AbortController();
 
-    reconcileDrafts();
-
-    followLibrary(forgetTabNotesOfOtherLibraries, leaving.signal);
-    addEventListener("pageshow", forgetTabNotesOfOtherLibraries, { signal: leaving.signal });
+    followLibrary(forgetPlacesOnceSignedOut, leaving.signal);
+    addEventListener("pageshow", forgetPlacesOnceSignedOut, { signal: leaving.signal });
 
     return () => {
       leaving.abort();

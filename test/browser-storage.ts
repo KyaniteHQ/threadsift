@@ -1,11 +1,13 @@
-type Refusal = "getItem" | "ownKeys" | "setItem" | "removeItem";
+let refusesReads = false;
 
-export const refused = new Set<Refusal>();
+export function whileRefusingReads(run: () => void): void {
+  refusesReads = true;
 
-function answer<Value>(call: Refusal, run: () => Value): Value {
-  if (refused.has(call)) throw new Error("storage refuses");
-
-  return run();
+  try {
+    run();
+  } finally {
+    refusesReads = false;
+  }
 }
 
 function browserStorage(): Storage {
@@ -20,20 +22,20 @@ function browserStorage(): Storage {
         values.clear();
       },
       key: (at) => [...values.keys()][at] ?? null,
-      getItem: (key) => answer("getItem", () => values.get(key) ?? null),
+      getItem: (key) => {
+        if (refusesReads) throw new Error("storage refuses");
+
+        return values.get(key) ?? null;
+      },
       setItem: (key, value) => {
-        answer("setItem", () => {
-          values.set(key, value);
-        });
+        values.set(key, value);
       },
       removeItem: (key) => {
-        answer("removeItem", () => {
-          values.delete(key);
-        });
+        values.delete(key);
       },
     },
     {
-      ownKeys: () => answer("ownKeys", () => [...values.keys()]),
+      ownKeys: () => [...values.keys()],
       getOwnPropertyDescriptor: (_, key) => ({
         configurable: true,
         enumerable: true,
@@ -47,7 +49,6 @@ export function freshStorage(): Readonly<{ tab: Storage; local: Storage }> {
   const tab = browserStorage();
   const local = browserStorage();
 
-  refused.clear();
   Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: tab });
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: local });
 

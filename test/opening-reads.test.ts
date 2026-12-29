@@ -15,8 +15,8 @@ import { fetchItems } from "../web/src/store/api.ts";
 import { readShelf } from "../web/src/store/shelf-api.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { keptGlobals } from "./kept-globals.ts";
+import { LIBRARY } from "./library-storage.ts";
 import { COUNTS } from "./list-fixtures.ts";
-import { LIBRARY } from "./note-storage.ts";
 import { drawn, giveWindow, openOn, reactPage } from "./react-page.ts";
 
 const { createElement } = await import("react");

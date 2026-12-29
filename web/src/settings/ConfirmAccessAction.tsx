@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef } from "react";
 
 import { SETTINGS } from "../base/access-text.ts";
 import { useFlow } from "../base/use-flow.ts";
-import { useEscape, useFocusOnMount, useGuard } from "../base/use-form.ts";
+import { useEscape, useFocusOnMount } from "../base/use-form.ts";
 import { Alert } from "../kit/Alert.tsx";
 import { ASK, SETTING_ACTIONS } from "../kit/SettingParts.tsx";
 import { DANGER_BUTTON, QUIET_BUTTON } from "../kit/SwapButton.tsx";
@@ -11,9 +11,7 @@ import { CLOSED, reduceConfirm } from "./confirm-flow.ts";
 
 type Action = () => Promise<void | "done" | "changed">;
 
-const READY = () => Promise.resolve();
-
-function useConfirmation(act: Action, prepare: () => Promise<void>) {
+function useConfirmation(act: Action) {
   const [flow, send] = useFlow(reduceConfirm, CLOSED);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -25,13 +23,9 @@ function useConfirmation(act: Action, prepare: () => Promise<void>) {
       restoreFocus.current = false;
     }
   }, [flow.kind]);
-  const { guard } = useGuard();
   const ask = useCallback(() => {
-    guard(async () => {
-      await prepare();
-      send({ kind: "ask" });
-    });
-  }, [guard, prepare, send]);
+    send({ kind: "ask" });
+  }, [send]);
   const cancel = useCallback(() => {
     if (send({ kind: "cancel" })) restoreFocus.current = true;
   }, [send]);
@@ -94,10 +88,9 @@ export function ConfirmAccessAction({
   busyLabel,
   failure,
   act,
-  prepare = READY,
-}: Texts & { readonly act: Action; readonly prepare?: () => Promise<void> }) {
+}: Texts & { readonly act: Action }) {
   const title = useId();
-  const asked = useConfirmation(act, prepare);
+  const asked = useConfirmation(act);
   const { flow, trigger, group, ask, pending } = asked;
 
   return (

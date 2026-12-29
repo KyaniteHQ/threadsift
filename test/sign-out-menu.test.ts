@@ -16,16 +16,14 @@ describe("the Sign out entry of the menu", () => {
     const fail = vi.fn<() => void>();
     const finish = vi.fn<() => void>();
     const answerWith = answering(t, () => new Response(null, { status: 500 }));
-    const { form, close } = await drawnHook(page, () =>
-      useSignOut({ running: false, start: () => ({ finish, fail }) }),
-    );
+    const { form, close } = await drawnHook(page, () => useSignOut(() => ({ finish, fail })));
     onTestFinished(close);
 
-    form().send(0);
+    void form().send();
     await until(() => fail.mock.calls.length === 1);
     assert.equal(finish.mock.calls.length, 0);
     answerWith(() => new Response(null, NO_CONTENT));
-    form().send(0);
+    void form().send();
     await until(() => finish.mock.calls.length === 1);
   });
 });

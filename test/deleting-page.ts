@@ -104,7 +104,6 @@ export async function deletingPage(t: TestContext, way: Way = {}) {
   return {
     instance,
     id,
-    library,
     events,
     waits,
     deletions,

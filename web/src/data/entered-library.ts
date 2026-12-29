@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { changeStorage, local, readStorage, storeForBrowser } from "../base/storage-change.ts";
+import { local, readStorage, storeForBrowser } from "../base/storage-change.ts";
 import type { StorageOf } from "../base/storage-change.ts";
 
 const ENTERED = "threadsift.database";
@@ -73,26 +73,11 @@ export function signedOutInAnotherTab(): boolean {
   return enteredBefore()?.database === null;
 }
 
-export function isEntered(database: string): boolean {
-  return enteredBefore()?.database === database;
-}
-
-export function isLeft(database: string): boolean {
-  const entered = enteredBefore();
-
-  return entered !== null && entered.database !== database;
-}
-
 export function storeInLibrary(
   storageOf: StorageOf,
   database: string,
   key: string,
   text: string,
 ): boolean {
-  return (
-    isEntered(database) &&
-    changeStorage(() => {
-      storageOf().setItem(key, text);
-    })
-  );
+  return enteredBefore()?.database === database && storeForBrowser(storageOf, key, text);
 }

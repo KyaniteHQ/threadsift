@@ -11,7 +11,7 @@ import {
   SEARCH_LABEL,
 } from "../web/src/base/text.ts";
 import { HIGHLIGHT_LABEL, NOTE_SAVE } from "../web/src/reader/reader-text.ts";
-import { ARTICLE_LENGTH_FILLER, itemDetail, itemStatus, readyItem } from "./saved-item.ts";
+import { ARTICLE_LENGTH_FILLER, itemStatus, readyItem } from "./saved-item.ts";
 import { fontsLoaded } from "./screen-checks.ts";
 
 const ADD_BUTTON = new RegExp(`^(${ADD_LABEL}|${EMPTY_LIST.add})$`, "u");
@@ -32,8 +32,6 @@ const PARAGRAPHS = [
 ];
 
 const NOTE_WORD = "quillwort";
-
-const UNSAVED_NOTE = "Typed and not saved yet.";
 
 const LONG_PAGE = {
   url: "https://example.com/guides/a-long-read",
@@ -117,7 +115,7 @@ export async function keptNoteAndHighlight(page: Page): Promise<Kept> {
   const firstNote = `Read the ${NOTE_WORD} first.`;
   const note = `Read the ${NOTE_WORD} first, then the rest.`;
   const [removed = "", quote = ""] = PARAGRAPHS;
-  const id = await readyItem(page.request, {
+  await readyItem(page.request, {
     url: SAVED_PAGE.url,
     page: { markdown: PARAGRAPHS.join("\n\n"), title: SAVED_PAGE.title, author: "Ada Example" },
   });
@@ -127,10 +125,6 @@ export async function keptNoteAndHighlight(page: Page): Promise<Kept> {
   await page.goto("/?view=all");
   await openRow(page, SAVED_PAGE.title);
   await expect(page.locator(".reader:visible")).toContainText(removed);
-  await field.fill(UNSAVED_NOTE);
-  await page.reload();
-  await expect(field, "the Note draft after a reload").toHaveValue(UNSAVED_NOTE);
-  expect((await itemDetail(page.request, id)).note.body, "the Note before a save").toBeNull();
   expect(await saveNote(page, firstNote), `the save of the Note "${firstNote}"`).toBe(200);
   expect(await saveNote(page, note), `the save of the Note "${note}"`).toBe(200);
   await keepParagraph(page, 0);

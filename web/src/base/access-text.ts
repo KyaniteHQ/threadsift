@@ -65,12 +65,6 @@ export const OWNER_KEY = {
   copyFailed: "The browser blocked copying. Copy the selected key from the field.",
 } as const;
 
-export const SIGN_OUT_LOSS = {
-  one: "Signing out removes 1 unsaved note. This can’t be undone.",
-  many: "Signing out removes {count} unsaved notes. This can’t be undone.",
-  unknown: "Signing out removes unsaved notes. This can’t be undone.",
-} as const;
-
 export const RESET = {
   heading: "Reset owner key",
   introLog: `Threadsift writes a one-time reset code to this instance’s log. A reset code can start a reset for ${String(LOG_RESET_CODE_LIFETIME_MS / 60_000)} minutes.`,

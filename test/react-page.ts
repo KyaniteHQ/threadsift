@@ -7,7 +7,7 @@ import { afterAll, beforeAll, vi } from "vitest";
 
 import type { LibraryDatabase } from "../web/src/data/database-context.ts";
 import { keptGlobals } from "./kept-globals.ts";
-import { LIBRARY, withFreshStorage } from "./note-storage.ts";
+import { LIBRARY, withFreshStorage } from "./library-storage.ts";
 
 export const DATABASE = {
   viewer: "owner",

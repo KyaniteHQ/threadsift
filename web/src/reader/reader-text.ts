@@ -103,6 +103,10 @@ export const REMOVE_FAILED =
 export const KEEP_STALE =
   "Couldn’t keep this highlight because the item’s text changed. Select the passage again once the new text appears.";
 
+export const NOTE_LOST = {
+  unanswered: "Couldn’t confirm whether your note on “{title}” was saved. Open the item to check.",
+  refused: "Couldn’t save your note on “{title}”. Open the item to write it again.",
+} as const;
 export const NOTE_PLACEHOLDER = "Write a note";
 export const NOTE_SAVE = "Save";
 export const NOTE_SAVED = "Saved";
@@ -118,7 +122,6 @@ export const NOTE_NEWER_EMPTY = "The newer version is empty.";
 export const NOTE_KEEP_MINE = "Save your version";
 export const NOTE_USE_NEWER = "Use newer version";
 export const NOTE_NEWER_LABEL = "Newer version";
-export const NOTE_ONLY_HERE = "This draft is kept only while this page is open.";
 
 export const FOOTNOTES_LABEL = "Footnotes";
 const FOOTNOTE_BACK = "Back to text, footnote {reference}";

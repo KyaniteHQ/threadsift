@@ -23,7 +23,7 @@ export type DeletionNotice =
 interface DeletionOutcome {
   readonly signIn: () => string | null;
   readonly hides: () => void;
-  readonly gone: (id: number) => void;
+  readonly gone: () => void;
   readonly kept: (item: Item | null) => void;
   readonly refused: (refusal: Refusal) => void;
   readonly tell: (item: PressedItem, notice: DeletionNotice) => void;
@@ -130,7 +130,7 @@ class TabDeletions implements Deletions {
       case "gone":
         this.gone.add(item.id);
         this.end(item.id);
-        this.outcome.gone(item.id);
+        this.outcome.gone();
         if (step.doubted) this.tell(item, "deleted");
         else this.silence(item.id);
         break;
