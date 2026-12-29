@@ -89,7 +89,7 @@ describe("an agent token reaches the Reddit account only through the reddit scop
   afterAll(() => instance.close());
 
   it("lets a token with read and reddit read, write and remove, and the owner session do the same", async () => {
-    const { value } = await createAgentToken(instance, "extension", ["read", "reddit"]);
+    const { value } = await createAgentToken(instance, "extension", { scopes: ["read", "reddit"] });
 
     assert.deepEqual(await statusesOf(withToken(instance, value)), [200, 200, 200]);
     assert.deepEqual(account(instance), []);
@@ -104,7 +104,9 @@ describe("an agent token reaches the Reddit account only through the reddit scop
 
     const saved = account(instance);
     const defaults = await createAgentToken(instance, "default scopes");
-    const writer = await createAgentToken(instance, "wide", ["read", "add", "digest", "delete"]);
+    const writer = await createAgentToken(instance, "wide", {
+      scopes: ["read", "add", "digest", "delete"],
+    });
 
     assert.deepEqual(await statusesOf(withToken(instance, defaults.value)), [200, 403, 403]);
     assert.deepEqual(await statusesOf(withToken(instance, writer.value)), [200, 403, 403]);
@@ -112,13 +114,15 @@ describe("an agent token reaches the Reddit account only through the reddit scop
   });
 
   it("answers 403 to GET for a token that holds reddit without read, and still lets it write and remove", async () => {
-    const { value } = await createAgentToken(instance, "write only", ["reddit"]);
+    const { value } = await createAgentToken(instance, "write only", { scopes: ["reddit"] });
 
     assert.deepEqual(await statusesOf(withToken(instance, value)), [403, 200, 200]);
   });
 
   it("answers a token's PUT, GET and DELETE exactly as the owner's settings routes do, and returns no session", async () => {
-    const { value } = await createAgentToken(instance, "same answers", ["read", "reddit"]);
+    const { value } = await createAgentToken(instance, "same answers", {
+      scopes: ["read", "reddit"],
+    });
 
     const viaToken = await instance.sendWithToken(value, "PUT", TOKEN_PATH, { session: SESSION });
     const viaOwner = await instance.send("PUT", PATH, { session: SESSION });

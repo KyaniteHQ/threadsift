@@ -174,8 +174,8 @@ describe("an Article's inline images are stored when the declared type and the b
   });
 
   it("serves the image to a token with the read scope and refuses a token without it", async () => {
-    const reader = await createAgentToken(instance, "reads", ["read"]);
-    const adder = await createAgentToken(instance, "adds", ["add"]);
+    const reader = await createAgentToken(instance, "reads", { scopes: ["read"] });
+    const adder = await createAgentToken(instance, "adds", { scopes: ["add"] });
 
     const path = `/api/files/${storedPng().file_key}`;
     const answers = await Promise.all(

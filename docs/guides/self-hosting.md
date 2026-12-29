@@ -41,7 +41,7 @@ On either configured path, if `OWNER_RESET_CODE` already holds a code of at leas
 
 The app listens on plain HTTP, and the README's `podman run` command publishes port 8080 on `127.0.0.1` only. To reach it from other devices, put your own reverse proxy or tunnel in front of it, and let that give it HTTPS. Set the proxy's upstream idle timeout below 65 seconds, because the app closes an idle connection after 66. The data stays in the `threadsift-data` volume.
 
-Add the external address to `~/threadsift.env` as one more line, `THREADSIFT_PUBLIC_ORIGIN=https://<your host>`, with no path and no trailing slash, then recreate the container. OpenRouter's **Connect** needs it. Your proxy must pass the original `Host` header unchanged, because the app compares it with the public host. Open Settings at the public address before you press **Connect**. If the value is not one origin, the container exits at start and says why.
+Add the external address to `~/threadsift.env` as one more line, `THREADSIFT_PUBLIC_ORIGIN=https://<your host>`, with no path and no trailing slash, then recreate the container. OpenRouter's **Connect** and the Bot setup page need it. Your proxy must pass the original `Host` header unchanged, because the app compares it with the public host. Open Settings at the public address before you press **Connect**. If the value is not one origin, the container exits at start and says why.
 
 A variable that Threadsift reads and that is set to the empty string counts as unset, so its default applies.
 

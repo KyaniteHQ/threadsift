@@ -76,8 +76,9 @@ describe("the built Worker", () => {
       Promise.all([
         ...foreign.map((host) => statusAt(session, host)),
         ...elsewhere.map((url) => statusAt(url)),
+        ...elsewhere.map((url) => statusAt(url, "instance.test")),
       ]),
-    ).resolves.toStrictEqual([...foreign, ...elsewhere].map(() => 403));
+    ).resolves.toStrictEqual([...foreign, ...elsewhere, ...elsewhere].map(() => 403));
   });
 
   it("saves a pasted link, fetching it in a job that goes through the queue", async () => {

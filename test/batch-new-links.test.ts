@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { z } from "zod";
 
+import { createAgentToken } from "./agent-token.ts";
 import { outcomesOf, storedItems } from "./batch-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { lowerBudgetOnAdd, makeToken } from "./token-budget-fixtures.ts";
+import { lowerBudgetOnAdd } from "./token-budget-fixtures.ts";
 
 const MANY = 60;
 
@@ -152,7 +153,7 @@ describe("a batch saves its new links together", () => {
   it("and stops at the first new one over a budget lowered on the way, with those before it saved", async () => {
     await hold();
 
-    const token = await makeToken(instance, TOKEN_BUDGET);
+    const token = await createAgentToken(instance, "budget agent", { dailyBudget: TOKEN_BUDGET });
     const lowered = 3;
 
     lowerBudgetOnAdd(instance, token, lowered);

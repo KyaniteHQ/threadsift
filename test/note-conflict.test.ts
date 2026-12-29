@@ -91,12 +91,9 @@ describe("a Note is saved against the revision the owner loaded, and a save of a
   });
 
   it("is closed to an agent token, which reads the Note with the Item", async () => {
-    const token = await createAgentToken(instance, "all scopes", [
-      "read",
-      "add",
-      "digest",
-      "delete",
-    ]);
+    const token = await createAgentToken(instance, "all scopes", {
+      scopes: ["read", "add", "digest", "delete"],
+    });
 
     const { revision } = await noteOf();
     const owned = await put(itemId, "A Note the agent reads", revision);

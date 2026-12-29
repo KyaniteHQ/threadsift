@@ -1,5 +1,4 @@
 import { TokenListResponseSchema } from "../src/core/contract/access-wire.ts";
-import { createAgentToken } from "./agent-token.ts";
 import type { AgentToken } from "./agent-token.ts";
 import type { Instance, Json } from "./instance.ts";
 
@@ -7,15 +6,6 @@ const FIRST_STATUS = 5_000_000_000;
 
 export const xLink = (number: number): string =>
   `https://x.com/someone/status/${String(FIRST_STATUS + number)}`;
-
-export function makeToken(
-  instance: Instance,
-  dailyBudget: number | null,
-  name = "budget agent",
-  scopes?: ReadonlyArray<string>,
-): Promise<AgentToken> {
-  return createAgentToken(instance, name, scopes, { dailyBudget });
-}
 
 export async function budgetOf(instance: Instance, id: number) {
   const { tokens } = await instance.read("GET", "/api/tokens", TokenListResponseSchema);

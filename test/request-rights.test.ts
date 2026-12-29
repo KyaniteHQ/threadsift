@@ -37,7 +37,7 @@ describe("what a request may do", () => {
   });
 
   it("follows the bearer value and not the owner's session when a request carries both", async () => {
-    const reader = await createAgentToken(instance, "reader", ["read"]);
+    const reader = await createAgentToken(instance, "reader", { scopes: ["read"] });
     const revoked = await createAgentToken(instance, "revoked");
     const statusWith = async (value: string) => {
       const answer = await instance.request("/api/items", {

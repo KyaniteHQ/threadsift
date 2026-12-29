@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, it } from "vitest";
 
 import { HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { agentTokens } from "../src/core/schema/schema.ts";
+import { createAgentToken } from "./agent-token.ts";
 import { Instance } from "./instance.ts";
-import { makeToken } from "./token-budget-fixtures.ts";
 
 describe("the last use of an agent token", () => {
   let instance: Instance;
@@ -20,7 +20,7 @@ describe("the last use of an agent token", () => {
 
   it("is written again only when the stored one is an hour old", async () => {
     const { db } = instance.core;
-    const { id, value } = await makeToken(instance, null);
+    const { id, value } = await createAgentToken(instance, "budget agent", { dailyBudget: null });
     const usedAfter = async (age: number) => {
       const before = Date.now() - age;
 

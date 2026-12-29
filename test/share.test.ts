@@ -22,7 +22,7 @@ describe("a share from the installed app saves the link only for a signed-in own
     instance = await Instance.start();
     await instance.setUp();
     ownerCookie = instance.ownerCookie;
-    tokenValue = (await createAgentToken(instance, "shares", ["read", "add"])).value;
+    tokenValue = (await createAgentToken(instance, "shares", { scopes: ["read", "add"] })).value;
   });
 
   afterAll(() => instance.close());

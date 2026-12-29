@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { BudgetRefusalSchema } from "../src/core/contract/error-wire.ts";
 import { parseLink } from "../src/core/contract/links.ts";
+import { createAgentToken } from "./agent-token.ts";
 import { storedItems } from "./batch-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { Instance } from "./instance.ts";
@@ -12,7 +13,6 @@ import {
   addLink,
   budgetOf,
   lowerBudgetOnAdd,
-  makeToken,
   nextMidnight,
   xLink,
 } from "./token-budget-fixtures.ts";
@@ -32,7 +32,7 @@ describe("an agent token adds up to its daily budget of Items and no more", () =
     await atClock(
       () => now,
       async () => {
-        const token = await makeToken(instance, 1);
+        const token = await createAgentToken(instance, "budget agent", { dailyBudget: 1 });
 
         assert.equal((await addLink(instance, token, 11)).status, 201);
 
@@ -64,7 +64,7 @@ describe("an agent token adds up to its daily budget of Items and no more", () =
   });
 
   it("refuses a batch that would cross the budget whole: nothing is saved, nothing is counted and the import cursor stays", async () => {
-    const token = await makeToken(instance, 3);
+    const token = await createAgentToken(instance, "budget agent", { dailyBudget: 3 });
 
     await addLink(instance, token, 31);
     await addLink(instance, token, 32);
@@ -91,7 +91,7 @@ describe("an agent token adds up to its daily budget of Items and no more", () =
     await atClock(
       () => now,
       async () => {
-        const token = await makeToken(instance, 3);
+        const token = await createAgentToken(instance, "budget agent", { dailyBudget: 3 });
         const last = storedItems(instance).at(-1)?.id;
 
         lowerBudgetOnAdd(instance, token, 1);
@@ -116,7 +116,7 @@ describe("an agent token adds up to its daily budget of Items and no more", () =
   });
 
   it("gives the owner's session and a token with no budget no limit, and counts a token with no budget", async () => {
-    const free = await makeToken(instance, null);
+    const free = await createAgentToken(instance, "budget agent", { dailyBudget: null });
 
     const freed = await Promise.all(
       [41, 42, 43, 44].map((number) => addLink(instance, free, number)),
@@ -129,7 +129,7 @@ describe("an agent token adds up to its daily budget of Items and no more", () =
 
     assert.deepEqual(await budgetOf(instance, free.id), { kind: "unlimited", added: 4 });
 
-    const limited = await makeToken(instance, 1);
+    const limited = await createAgentToken(instance, "budget agent", { dailyBudget: 1 });
 
     const byOwner = await Promise.all(
       [45, 46, 47].map((number) => instance.send("POST", "/api/items", { url: xLink(number) })),

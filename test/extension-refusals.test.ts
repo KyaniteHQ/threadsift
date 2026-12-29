@@ -34,8 +34,8 @@ describe("the Extension reads the kind of a refusal from its code and scope, nev
   beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
-    reads = await createAgentToken(instance, "reads", ["read"]);
-    adds = await createAgentToken(instance, "adds", ["add"]);
+    reads = await createAgentToken(instance, "reads", { scopes: ["read"] });
+    adds = await createAgentToken(instance, "adds", { scopes: ["add"] });
   });
 
   afterAll(() => instance.close());

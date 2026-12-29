@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 
 import { BookmarkWindowStateSchema } from "../src/core/contract/import-contract.ts";
+import { createAgentToken } from "./agent-token.ts";
 import type { ScriptWorld } from "./bot-script-world.ts";
-import { makeToken } from "./token-budget-fixtures.ts";
 
 export const post = (n: number) => String(3_000_000_000 + n);
 export const descendingId = (n: number) => String(4_000_000_000 + n);
@@ -65,7 +65,9 @@ export function bookmarkSync(current: () => ScriptWorld) {
     );
   }
   async function unlimited() {
-    const token = await makeToken(current().instance, null, "bookmark import");
+    const token = await createAgentToken(current().instance, "bookmark import", {
+      dailyBudget: null,
+    });
     return current().env(current().address, token.value);
   }
 

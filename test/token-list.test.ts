@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "vitest";
 
 import { TokenListResponseSchema } from "../src/core/contract/access-wire.ts";
+import { createAgentToken } from "./agent-token.ts";
 import { Instance } from "./instance.ts";
 import { firstResolved } from "./short-link-fixtures.ts";
-import { addLink, budgetOf, makeToken, xLink } from "./token-budget-fixtures.ts";
+import { addLink, budgetOf, xLink } from "./token-budget-fixtures.ts";
 
 const SHORT = "https://t.co/known1";
 
@@ -25,9 +26,9 @@ describe("the agent tokens of an Instance", () => {
     );
 
   it("are listed newest first, and the later id first when two are equally old", async () => {
-    await makeToken(instance, null, "first");
-    await makeToken(instance, null, "second");
-    await makeToken(instance, null, "oldest");
+    await createAgentToken(instance, "first", { dailyBudget: null });
+    await createAgentToken(instance, "second", { dailyBudget: null });
+    await createAgentToken(instance, "oldest", { dailyBudget: null });
     instance.database.exec("update agent_tokens set created_at = 2");
     instance.database.exec("update agent_tokens set created_at = 1 where name = 'oldest'");
 
@@ -35,8 +36,8 @@ describe("the agent tokens of an Instance", () => {
   });
 
   it("are all revoked when the confirmed ids are the stored ones, also with ids of one and two digits, and none otherwise", async () => {
-    const { id: nine } = await makeToken(instance, null, "nine");
-    const { id: ten } = await makeToken(instance, null, "ten");
+    const { id: nine } = await createAgentToken(instance, "nine", { dailyBudget: null });
+    const { id: ten } = await createAgentToken(instance, "ten", { dailyBudget: null });
 
     instance.database.exec("update agent_tokens set id = 9 where id = ?", nine);
     instance.database.exec("update agent_tokens set id = 10 where id = ?", ten);
@@ -51,7 +52,7 @@ describe("the agent tokens of an Instance", () => {
   });
 
   it("may still refresh a known Item after the owner lowered a budget below what they added", async () => {
-    const token = await makeToken(instance, 3);
+    const token = await createAgentToken(instance, "budget agent", { dailyBudget: 3 });
 
     for (const number of [71, 72]) {
       assert.equal((await addLink(instance, token, number)).status, 201);
@@ -67,7 +68,7 @@ describe("the agent tokens of an Instance", () => {
   it("use no budget for a short link that the library already resolved", async () => {
     await firstResolved(instance, SHORT, xLink(81));
 
-    const token = await makeToken(instance, 1);
+    const token = await createAgentToken(instance, "budget agent", { dailyBudget: 1 });
 
     assert.equal((await addLink(instance, token, 82)).status, 201);
     assert.equal((await budgetOf(instance, token.id)).kind, "spent");

@@ -9,13 +9,12 @@ export interface AgentToken {
 export async function createAgentToken(
   instance: Instance,
   name: string,
-  scopes: ReadonlyArray<string> = ["read", "add"],
-  budget: { readonly dailyBudget?: number | null } = {},
+  options: { readonly scopes?: ReadonlyArray<string>; readonly dailyBudget?: number | null } = {},
 ): Promise<AgentToken> {
   const { token, value } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
     name,
-    scopes,
-    ...budget,
+    scopes: ["read", "add"],
+    ...options,
   });
 
   return { id: token.id, value };

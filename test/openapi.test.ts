@@ -7,8 +7,8 @@ import { z } from "zod";
 import { SCOPES } from "../src/core/contract/agent-token-contract.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { createApp } from "../src/http/app.ts";
+import { createAgentToken } from "./agent-token.ts";
 import { Instance } from "./instance.ts";
-import { makeToken } from "./token-budget-fixtures.ts";
 
 const OperationSchema = z.object({
   description: z.string().optional(),
@@ -44,7 +44,10 @@ describe("the served OpenAPI document", () => {
   afterAll(() => instance.close());
 
   it("refuses every documented demo write before changing storage", async () => {
-    const token = await makeToken(instance, null, "demo reader", SCOPES);
+    const token = await createAgentToken(instance, "demo reader", {
+      scopes: SCOPES,
+      dailyBudget: null,
+    });
     const url = "https://alice:s3cret@example.com/post?token=abc";
     const saved = await instance.send("POST", "/api/items", {
       url,
@@ -207,7 +210,10 @@ describe("the served OpenAPI document", () => {
       "PUT /api/reddit-account",
       "DELETE /api/reddit-account",
     ]);
-    const { value } = await makeToken(instance, null, "every scope", SCOPES);
+    const { value } = await createAgentToken(instance, "every scope", {
+      scopes: SCOPES,
+      dailyBudget: null,
+    });
 
     await Promise.all(
       operations.map(async ({ method, path }) => {
