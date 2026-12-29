@@ -73,7 +73,18 @@ function runsCommand(context: Context, call: Call, depth = MAX_DEPTH): boolean {
   return text === "" || STARTS_CHILD.test(text);
 }
 
+const known = new WeakMap<Call, Map<number, boolean>>();
+
 function builds(context: Context, call: Call, depth = MAX_DEPTH): boolean {
+  const answers = known.get(call) ?? new Map<number, boolean>();
+  const answer = answers.get(depth) ?? startsBuild(context, call, depth);
+
+  known.set(call, answers.set(depth, answer));
+
+  return answer;
+}
+
+function startsBuild(context: Context, call: Call, depth: number): boolean {
   if (BUILD.test(commandOf(context, call)) && runsCommand(context, call)) return true;
 
   const body = bodyOf(context, call.callee);

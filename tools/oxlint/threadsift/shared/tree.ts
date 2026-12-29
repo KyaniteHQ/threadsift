@@ -10,16 +10,27 @@ function isNode(value: unknown): value is Node {
 
 const BESIDE_TREE: ReadonlySet<string> = new Set(["parent", "tokens", "comments"]);
 
-export function childrenOf(node: Node): Array<Node> {
+const children = new WeakMap<Node, ReadonlyArray<Node>>();
+
+export function childrenOf(node: Node): ReadonlyArray<Node> {
+  const known = children.get(node);
+
+  if (known !== undefined) return known;
+
+  const found: Array<Node> = [];
   const held: ReadonlyArray<readonly [string, unknown]> = Object.entries(node);
 
-  return held
-    .filter(([key]) => !BESIDE_TREE.has(key))
-    .flatMap(([, value]) => {
-      const values: ReadonlyArray<unknown> = Array.isArray(value) ? value : [value];
+  for (const [key, value] of held) {
+    if (typeof value !== "object" || value === null || BESIDE_TREE.has(key)) continue;
 
-      return values.filter((each) => isNode(each));
-    });
+    const values: ReadonlyArray<unknown> = Array.isArray(value) ? value : [value];
+
+    for (const each of values) if (isNode(each)) found.push(each);
+  }
+
+  children.set(node, found);
+
+  return found;
 }
 
 export function someWithin(node: Node, matches: (inner: Node) => boolean): boolean {

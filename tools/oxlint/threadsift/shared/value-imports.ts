@@ -4,9 +4,14 @@ import { resolve } from "node:path";
 import { REPOSITORY_ROOT, repositoryPath } from "./bindings.ts";
 import { resolveSpecifier } from "./core-layout.ts";
 
+interface Imported {
+  readonly specifier: string;
+  readonly target: string | null;
+}
+
 interface Scanned {
+  readonly imports: ReadonlyArray<Imported>;
   readonly mtimeMs: number;
-  readonly specifiers: ReadonlyArray<string>;
 }
 
 interface ServerReach {
@@ -53,31 +58,36 @@ function valueSpecifiersOf(text: string): Array<string> {
   return found;
 }
 
-function specifiersOf(file: string): ReadonlyArray<string> {
+function importsOf(file: string): ReadonlyArray<Imported> {
   const { mtimeMs } = statSync(file);
   const known = scanned.get(file);
 
-  if (known?.mtimeMs === mtimeMs) return known.specifiers;
+  if (known?.mtimeMs === mtimeMs) return known.imports;
 
-  const specifiers = valueSpecifiersOf(readFileSync(file, "utf8"));
+  const imports = valueSpecifiersOf(readFileSync(file, "utf8")).map((specifier) => ({
+    specifier,
+    target: targetOf(file, specifier),
+  }));
 
-  scanned.set(file, { mtimeMs, specifiers });
+  scanned.set(file, { imports, mtimeMs });
 
-  return specifiers;
+  return imports;
 }
 
 function isSourceFile(path: string): boolean {
   return SOURCE_FILE.test(path) && statSync(path, { throwIfNoEntry: false })?.isFile() === true;
 }
 
-export function sourceFileOf(from: string, specifier: string): string | null {
+function targetOf(from: string, specifier: string): string | null {
   const resolved = resolveSpecifier(repositoryPath(from), specifier);
 
-  if (resolved === null) return null;
+  return resolved === null ? null : resolve(REPOSITORY_ROOT, resolved);
+}
 
-  const target = resolve(REPOSITORY_ROOT, resolved);
+export function sourceFileOf(from: string, specifier: string): string | null {
+  const target = targetOf(from, specifier);
 
-  return isSourceFile(target) ? target : null;
+  return target !== null && isSourceFile(target) ? target : null;
 }
 
 export function isForbidden(forbidden: ReadonlyArray<RegExp>, specifier: string): boolean {
@@ -89,14 +99,12 @@ export function serverReach(start: string, forbidden: ReadonlyArray<RegExp>): Se
   const queue = [start];
 
   for (const file of queue) {
-    for (const specifier of specifiersOf(file)) {
+    for (const { specifier, target } of importsOf(file)) {
       if (isForbidden(forbidden, specifier)) {
         return { files: pathTo(parents, file), module: specifier };
       }
 
-      const target = sourceFileOf(file, specifier);
-
-      if (target !== null && !parents.has(target)) {
+      if (target !== null && !parents.has(target) && isSourceFile(target)) {
         parents.set(target, file);
         queue.push(target);
       }
