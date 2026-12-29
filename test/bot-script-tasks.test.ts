@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
@@ -16,9 +15,7 @@ import {
 import { ScriptWorld } from "./bot-script-world.ts";
 import { picksFor } from "./bot-task-fixtures.ts";
 import { everyOrder } from "./bot-task-orders.ts";
-import { taskRow } from "./bot-task-rows.ts";
-
-const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+import { digestOfToken, taskRow } from "./bot-task-rows.ts";
 
 describe("the script opens, answers and reports a task and prints one word for each answer of a real Instance", () => {
   let world: ScriptWorld;
@@ -80,7 +77,7 @@ describe("the script opens, answers and reports a task and prints one word for e
 
     assert.equal(await run(["task-answer", id, fits]), "ok");
     assert.equal(existsSync(fits), false);
-    assert.equal(world.folder.fileOf(task.id, "done"), sha256(task.token));
+    assert.equal(world.folder.fileOf(task.id, "done"), digestOfToken(task.token));
     assert.equal(world.folder.fileOf(task.id, "token"), null);
     assert.notEqual(taskRow(world.instance, task.id).answered_at, null);
     assert.equal(await world.opened(task, "related_pick"), "already-done");
