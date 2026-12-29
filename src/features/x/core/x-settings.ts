@@ -12,6 +12,7 @@ import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { xSettings } from "../../../core/schema/schema.ts";
 import { grokBotConnection } from "../../ai/core/grok-bot-ready.ts";
+import type { GrokBotConnection } from "../../ai/core/grok-bot-ready.ts";
 import { writeStartingXFetches, xApiTokenState } from "./x-api-token.ts";
 
 type SettingsPorts = Pick<Ports, "db" | "secrets">;
@@ -32,12 +33,11 @@ export function autoReaderOf({
     : { reader: null, because: "no-reader" };
 }
 
-export async function chosenXReader(ports: Readonly<Pick<Ports, "db">>): Promise<XReaderChoice> {
-  const [row] = await ports.db
-    .select({ reader: xSettings.reader })
-    .from(xSettings)
-    .where(eq(xSettings.id, 1));
+export function xReaderRead(db: Ports["db"]) {
+  return db.select({ reader: xSettings.reader }).from(xSettings).where(eq(xSettings.id, 1));
+}
 
+export function xReaderOf(row: Readonly<{ reader: XReaderChoice }> | undefined): XReaderChoice {
   return row?.reader ?? "auto";
 }
 
@@ -56,22 +56,21 @@ async function saveXReader(
   );
 }
 
-export async function xBotState(ports: Readonly<SettingsPorts>): Promise<XBotState> {
-  const connection = await grokBotConnection(ports);
-
+export function xBotStateOf(connection: Readonly<GrokBotConnection>): XBotState {
   return connection.kind === "ready" ? "ready" : connection.reason;
 }
 
 export async function readXSettings(ports: Readonly<SettingsPorts>): Promise<XSettingsView> {
-  const [reader, bot, api] = await Promise.all([
-    chosenXReader(ports),
-    xBotState(ports),
+  const [[chosen], connection, api] = await Promise.all([
+    xReaderRead(ports.db),
+    grokBotConnection(ports),
     xApiTokenState(ports),
   ]);
 
+  const bot = xBotStateOf(connection);
   const { because } = autoReaderOf({ bot, apiSaved: api === "saved" });
 
-  return { reader, bot, auto: { because } };
+  return { reader: xReaderOf(chosen), bot, auto: { because } };
 }
 
 export async function chooseXReader(
