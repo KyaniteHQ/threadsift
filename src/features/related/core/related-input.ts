@@ -4,7 +4,11 @@ import { z } from "zod";
 
 import { fitsAiInput } from "../../../core/contract/ai-contract.ts";
 import { DigestIdSchema } from "../../../core/contract/digest-schema.ts";
-import { linkedTagIds, linkedTagNames } from "../../../core/digest-state/digest-stored.ts";
+import {
+  digestOn,
+  linkedTagIds,
+  linkedTagNames,
+} from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digests, items, topics } from "../../../core/schema/schema.ts";
 import { similarItems } from "../../item/core/similar-items.ts";
@@ -42,7 +46,7 @@ function seen(field: keyof Version): SQL {
 }
 
 function unchangedDigests(reads: ReadonlyArray<Version>): SQL {
-  return sql`select ${seen("id")} from json_each(${JSON.stringify(reads)}) as seen where (select ${digests.id} from ${digests} where ${digests.itemId} = ${seen("id")}) is ${seen("digest")} and (select ${items.topicId} from ${items} where ${items.id} = ${seen("id")}) is ${seen("topicId")} and ${linkedTagIds(seen("id"))} = ${seen("tagIds")}`;
+  return sql`select ${seen("id")} from json_each(${JSON.stringify(reads)}) as seen join ${items} on ${items.id} = ${seen("id")} join ${digests} on ${digestOn("current")} where ${digests.id} = ${seen("digest")} and ${items.topicId} is ${seen("topicId")} and ${linkedTagIds(seen("id"))} = ${seen("tagIds")}`;
 }
 
 export function versionsHold({ source, sent }: Readonly<Versions>): SQL {
@@ -64,7 +68,7 @@ function storedDigests(db: Database) {
       tagIds: linkedTagIds(digests.itemId),
     })
     .from(digests)
-    .innerJoin(items, eq(items.id, digests.itemId))
+    .innerJoin(items, digestOn("current"))
     .leftJoin(topics, eq(topics.id, items.topicId));
 }
 

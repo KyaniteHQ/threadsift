@@ -7,6 +7,8 @@ import type { OverviewContext } from "./topic-overview-context.ts";
 
 export type TopicRef = number | Readonly<SQLWrapper>;
 
+export const CURRENT_MEMBER_DIGEST = sql`join ${digests} as kept on kept.item_id = member.id and kept.generation <= member.generation`;
+
 function builtFrom(topicId: TopicRef) {
   return sql`json_each(coalesce((select ${topicPages.builtFrom} from ${topicPages} where ${topicPages.topicId} = ${topicId}), '[]'))`;
 }
@@ -48,7 +50,7 @@ export function inputsHold(
 
   const revised = sql`coalesce((select ${topicPages.revision} from ${topicPages} where ${topicPages.topicId} = ${topicId}), 0) = ${revision}`;
 
-  const includedHold = sql`(select count(*) from json_each(${wanted}) as wanted join ${items} as member on member.id = json_extract(wanted.value, '$.item') and member.topic_id = ${topicId} join ${digests} as kept on kept.item_id = member.id and kept.id = json_extract(wanted.value, '$.digest')) = ${included.length}`;
+  const includedHold = sql`(select count(*) from json_each(${wanted}) as wanted join ${items} as member on member.id = json_extract(wanted.value, '$.item') and member.topic_id = ${topicId} ${CURRENT_MEMBER_DIGEST} and kept.id = json_extract(wanted.value, '$.digest')) = ${included.length}`;
 
   const removedStay = sql`not exists (select 1 from json_each(${JSON.stringify(removed)}) as gone join ${items} as member on member.id = gone.value where member.topic_id = ${topicId})`;
 
@@ -58,7 +60,7 @@ export function inputsHold(
 }
 
 function uncoveredMembers(topicId: TopicRef): SQL {
-  return sql`select member.id as item, kept.id as digest from ${items} as member join ${digests} as kept on kept.item_id = member.id where member.topic_id = ${topicId}
+  return sql`select member.id as item, kept.id as digest from ${items} as member ${CURRENT_MEMBER_DIGEST} where member.topic_id = ${topicId}
     except select json_extract(built.value, '$.item'), json_extract(built.value, '$.digest') from ${coveredBy(topicId)} as built`;
 }
 
@@ -75,7 +77,7 @@ export function uncoveredCount(topicId: TopicRef): SQL {
 }
 
 export function digestedCount(topicId: TopicRef): SQL {
-  return sql`(select count(*) from ${items} as member join ${digests} as kept on kept.item_id = member.id where member.topic_id = ${topicId})`;
+  return sql`(select count(*) from ${items} as member ${CURRENT_MEMBER_DIGEST} where member.topic_id = ${topicId})`;
 }
 
 export function openOverviewJob(topicId: TopicRef): SQL {
