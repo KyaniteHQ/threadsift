@@ -17,7 +17,6 @@ type Database = Instance["core"]["db"];
 
 export interface Target {
   readonly instance: Instance;
-  readonly refresh: () => Promise<void>;
 }
 
 export async function container(t: TestContext): Promise<Target> {
@@ -26,7 +25,7 @@ export async function container(t: TestContext): Promise<Target> {
   t.onTestFinished(() => instance.close());
   await instance.setUp();
 
-  return { instance, refresh: () => Promise.resolve() };
+  return { instance };
 }
 
 export async function storedItem(
