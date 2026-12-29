@@ -17,7 +17,7 @@ import { signedInWith, signedOutOf } from "../layout-shift/session.ts";
 import { byDeadline } from "../sample-instance/rig.ts";
 import { sequence } from "../sample-instance/sequence.ts";
 import { dropFocus } from "../sample-instance/signed-in-page.ts";
-import { measure } from "./measure.ts";
+import { hiddenHeight, measure, stretchApp } from "./measure.ts";
 import type { Measured } from "./measure.ts";
 import { sheetOf } from "./sheet.ts";
 
@@ -140,29 +140,11 @@ async function still(page: Page): Promise<void> {
 async function grow(page: Page, width: Width): Promise<number> {
   const [across, tall] = WIDTHS[width];
 
-  const hidden = await page.evaluate(() =>
-    Math.max(
-      0,
-      ...[...document.querySelectorAll("*")].map((element) =>
-        ["auto", "scroll"].includes(getComputedStyle(element).overflowY) &&
-        element.clientWidth > window.innerWidth / 2
-          ? element.scrollHeight - element.clientHeight
-          : 0,
-      ),
-    ),
-  );
+  const hidden = await page.evaluate(hiddenHeight);
   const height = Math.min(TALLEST, tall + hidden);
 
   await page.setViewportSize({ width: across, height });
-  await page.evaluate(
-    ([visible, full]) => {
-      const app = document.querySelector<HTMLElement>(".app");
-
-      app?.style.setProperty("--vh", `${String(visible)}px`);
-      app?.style.setProperty("height", `${String(full)}px`);
-    },
-    [tall, height],
-  );
+  await page.evaluate(stretchApp, [tall, height] as const);
   await still(page);
 
   return Math.max(0, tall + hidden - TALLEST);

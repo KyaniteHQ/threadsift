@@ -8,6 +8,7 @@ import type {
   ProposalStateSchema,
 } from "../../src/core/contract/proposal-contract.ts";
 import { sequence } from "../sample-instance/sequence.ts";
+import { hiddenHeight, stretchApp } from "./measure.ts";
 import type { Fault } from "./page/elements.ts";
 import type { ScreenCheck } from "./page/main.ts";
 import type { Control } from "./page/moves.ts";
@@ -403,32 +404,14 @@ async function loadFaults(visit: Visit): Promise<Array<Finding>> {
 }
 
 async function grow({ page, size }: Visit): Promise<void> {
-  const hidden = await page.evaluate(() =>
-    Math.max(
-      0,
-      ...[...document.querySelectorAll("*")].map((element) =>
-        ["auto", "scroll"].includes(getComputedStyle(element).overflowY) &&
-        element.clientWidth > window.innerWidth / 2
-          ? element.scrollHeight - element.clientHeight
-          : 0,
-      ),
-    ),
-  );
+  const hidden = await page.evaluate(hiddenHeight);
   const now = page.viewportSize()?.height ?? size.height;
   const height = Math.min(TALLEST, now + hidden);
 
   if (height === now) return;
 
   await page.setViewportSize({ width: size.width, height });
-  await page.evaluate(
-    ([visible, full]) => {
-      const app = document.querySelector<HTMLElement>(".app");
-
-      app?.style.setProperty("--vh", `${String(visible)}px`);
-      app?.style.setProperty("height", `${String(full)}px`);
-    },
-    [size.height, height],
-  );
+  await page.evaluate(stretchApp, [size.height, height] as const);
 }
 
 const show = async ({ looks, page }: Visit, shown: Look) => {

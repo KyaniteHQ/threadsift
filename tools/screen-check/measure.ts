@@ -13,6 +13,24 @@ export interface Floors {
   readonly within?: string;
 }
 
+export const hiddenHeight = (): number =>
+  Math.max(
+    0,
+    ...[...document.querySelectorAll("*")].map((element) =>
+      ["auto", "scroll"].includes(getComputedStyle(element).overflowY) &&
+      element.clientWidth > window.innerWidth / 2
+        ? element.scrollHeight - element.clientHeight
+        : 0,
+    ),
+  );
+
+export function stretchApp([visible, full]: readonly [visible: number, full: number]): void {
+  const app = document.querySelector<HTMLElement>(".app");
+
+  app?.style.setProperty("--vh", `${String(visible)}px`);
+  app?.style.setProperty("height", `${String(full)}px`);
+}
+
 export function measure({ target, text, nearEdge, within = "*" }: Floors): Measured {
   const root = document.querySelector(".app") ?? document.body;
   const width = document.documentElement.clientWidth;
