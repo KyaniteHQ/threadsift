@@ -135,6 +135,26 @@ describe("a claim takes the next job that may run, and gives it to one runner", 
     assert.equal(await claimDue(stored.db, 2), null);
   });
 
+  it.each([
+    { kind: "fetch", work: "2 minutes of reading", minutes: 4 },
+    { kind: "digest", work: "a linked page and a model call", minutes: 14 },
+    { kind: "related_pick", work: "a model call", minutes: 12 },
+  ] as const)("holds a $kind job for $work and 2 minutes more", async ({ kind, minutes }) => {
+    job(1, { kind });
+
+    const before = Date.now();
+
+    assert.equal((await claimDue(stored.db))?.kind, kind);
+
+    const after = Date.now();
+    const [{ expires } = { expires: 0 }] = rows().rows(
+      ExpirySchema,
+      "select claim_expires as expires from jobs",
+    );
+
+    assert.ok(expires >= before + minutes * MINUTE_MS && expires <= after + minutes * MINUTE_MS);
+  });
+
   it("gives an abandoned job out again after its deadline, or at once after a restart, and counts the lost attempt", async () => {
     job(1);
 
@@ -146,7 +166,7 @@ describe("a claim takes the next job that may run, and gives it to one runner", 
     );
 
     assert.equal(first?.attempts, 0);
-    assert.ok(expires >= asked + HANDLERS.fetch.deadlineMs + 2 * MINUTE_MS);
+    assert.ok(expires >= asked + HANDLERS.fetch.deadlineMs);
     assert.equal(await claimed(), undefined);
 
     const second = await atClock(

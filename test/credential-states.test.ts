@@ -5,13 +5,16 @@ import { z } from "zod";
 
 import { snapshotDatabase } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { SAVED_CREDENTIALS, SEALED_COLUMNS } from "./saved-credentials.ts";
+import { SAVED_CREDENTIALS } from "./saved-credentials.ts";
 
 const OTHER_KEY = "1".repeat(64);
 
 const DocumentSchema = z.looseObject({
   paths: z.record(z.string(), z.record(z.string(), z.unknown())),
 });
+
+const SEALED_COLUMNS =
+  "select tables.name || '.' || columns.name as name from sqlite_schema as tables, pragma_table_info(tables.name) as columns where tables.type = 'table' and columns.name like 'sealed%' order by 1";
 
 const NameSchema = z.object({ name: z.string() });
 
@@ -93,6 +96,10 @@ it("says of every saved credential in the same words that it is missing or canno
   const paths = await settingPathsOf(saved);
   const nothingSaved = await settingsOf(await startedWith(SECRET_KEY), paths);
   const conditions = {
+    "nothing is saved and there is no sealing key": {
+      says: "no-sealing-key",
+      settings: await settingsOf(await startedWith(), paths),
+    },
     "there is no sealing key": {
       says: "no-sealing-key",
       settings: await settingsOf(await startedWith(undefined, snapshot), paths, cookie),

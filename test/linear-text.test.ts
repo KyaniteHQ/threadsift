@@ -254,7 +254,7 @@ function repetitive(start: string, repeated: string) {
 function isQuadratic(search: Reader, { short, long }: ReturnType<typeof repetitive>): boolean {
   return (
     spentMs(search, short) >= REGEX_NOTICEABLE_MS &&
-    spentMs(search, long) >= LINEAR_GROWTH_MAX * spentMs(search, short)
+    leastMs(search, long) >= LINEAR_GROWTH_MAX * leastMs(search, short)
   );
 }
 
@@ -265,7 +265,7 @@ it("searches a repetitive text with each regex in linear time", () => {
   );
 
   const slow = regexes.flatMap(([name, search]) => {
-    const text = texts.find((made) => isQuadratic(search, made) && isQuadratic(search, made));
+    const text = texts.find((made) => isQuadratic(search, made));
 
     return text === undefined
       ? []
@@ -347,12 +347,18 @@ async function costOf([name, read]: Named, text: string): Promise<number> {
   return (user + system) / 1000;
 }
 
-async function outgrowsText(
-  { reader, cost }: Readonly<Cost>,
-  textOf: TextOf,
-  length: number,
-): Promise<boolean> {
-  return cost >= LINEAR_GROWTH_MAX * PARTS * (await costOf(reader, textOf(length / PARTS)));
+async function leastCostOf(reader: Named, text: string): Promise<number> {
+  const costs: Array<number> = [];
+
+  for (let at = 0; at < MEASUREMENTS; at += 1) costs.push(await costOf(reader, text));
+
+  return Math.min(...costs);
+}
+
+async function growthOf(reader: Named, textOf: TextOf, length: number): Promise<number> {
+  const part = await leastCostOf(reader, textOf(length / PARTS));
+
+  return (await leastCostOf(reader, textOf(length))) / part;
 }
 
 interface Cost {
@@ -368,26 +374,26 @@ async function costsOf(readers: ReadonlyArray<Named>, text: string): Promise<Rea
   return costs;
 }
 
-async function slowOf(
+async function outgrowingOf(
   costs: ReadonlyArray<Cost>,
   textOf: TextOf,
   { length, noticeableMs }: Readonly<typeof SMALL>,
 ): Promise<ReadonlyArray<string>> {
-  const slow: Array<string> = [];
+  const outgrowing: Array<string> = [];
 
-  for (const measured of costs) {
-    const { reader, cost } = measured;
+  for (const { reader, cost } of costs) {
+    if (cost < noticeableMs) continue;
 
-    if (cost < noticeableMs || !(await outgrowsText(measured, textOf, length))) continue;
+    const grown = await growthOf(reader, textOf, length);
 
-    const again = { reader, cost: await costOf(reader, textOf(length)) };
-
-    if (await outgrowsText(again, textOf, length)) {
-      slow.push(`${reader[0]}: ${String(length)} characters took ${cost.toFixed(0)} ms`);
+    if (grown >= LINEAR_GROWTH_MAX * PARTS) {
+      outgrowing.push(
+        `${reader[0]}: ${String(length)} characters cost ${grown.toFixed(0)} times as much as a tenth of them`,
+      );
     }
   }
 
-  return slow;
+  return outgrowing;
 }
 
 const SERVER_READERS = await readersIn(["src/{core,http}/**/*.ts", "src/features/**/*.ts"]);
@@ -404,13 +410,13 @@ it("finds the functions that read a page or a post", () => {
 });
 
 it.each(Array.from(SHAPES))(
-  "no server function is slow or runs out of stack on a text of %s",
+  "no server function outgrows its text or runs out of stack on a text of %s",
   async (_shape, textOf) => {
     vi.spyOn(console, "error").mockReturnValue();
 
     const small = await costsOf(SERVER_READERS, textOf(SMALL.length));
 
-    assert.deepEqual(await slowOf(small, textOf, SMALL), []);
+    assert.deepEqual(await outgrowingOf(small, textOf, SMALL), []);
 
     const slowest = small.toSorted((one, other) => other.cost - one.cost).slice(0, 1);
     const large = await costsOf(
@@ -419,6 +425,6 @@ it.each(Array.from(SHAPES))(
     );
 
     assert.equal(large.length, 1);
-    assert.deepEqual(await slowOf(large, textOf, LARGE), []);
+    assert.deepEqual(await outgrowingOf(large, textOf, LARGE), []);
   },
 );

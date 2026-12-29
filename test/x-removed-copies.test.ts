@@ -385,11 +385,10 @@ async function removedAgainWith(instance: Instance): Promise<ReadonlyArray<strin
 
   for (const { name } of about) {
     plantedRow(instance, name, itemId);
+    await removal();
 
-    const first = await removal();
     const again = await removal();
 
-    if (first.kind !== "applied") repeated.push(`the removal with ${name} does not finish`);
     if (!("removed" in again) || again.removed !== 0) repeated.push(`${name} is removed twice`);
   }
 

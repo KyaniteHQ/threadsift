@@ -1,8 +1,5 @@
 import type { Json } from "./instance.ts";
 
-export const SEALED_COLUMNS =
-  "select tables.name || '.' || columns.name as name from sqlite_schema as tables, pragma_table_info(tables.name) as columns where tables.type = 'table' and columns.name like 'sealed%' order by 1";
-
 interface SavedCredential {
   readonly path: string;
   readonly secret: string;

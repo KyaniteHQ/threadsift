@@ -74,6 +74,19 @@ describe("a batch saves its new links together", () => {
     assert.ok(rows.every(({ jobId }) => queued.has(jobId)));
   });
 
+  it("at one time for each group, so that its budget is counted on the day of its Items", async () => {
+    let now = Date.now();
+
+    await atClock(
+      () => (now += 1),
+      () => batch(LINKS),
+    );
+
+    const times = instance.database.count("select count(distinct saved_at) as n from items");
+
+    assert.ok(times > 0 && times < MANY / 5, `${String(times)} times`);
+  });
+
   it("and counts a budget lowered on the way on the day that its Items are saved", async () => {
     const token = await createAgentToken(instance, "budget agent", { dailyBudget: MANY });
     const lowered = 3;

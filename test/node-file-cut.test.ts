@@ -22,7 +22,11 @@ const PUT_1_MIB = `
   const { dataFileStore } = await import(store);
 
   if (end === "killed") {
-    const files = Object.getPrototypeOf(await open(store));
+    const probe = await open(store);
+    const files = Object.getPrototypeOf(probe);
+
+    await probe.close();
+
     const { writeFile } = files;
 
     files.writeFile = function (bytes) {

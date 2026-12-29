@@ -37,26 +37,37 @@ describe("a Restore that starts on an Instance without Items", () => {
     database.prepare(`delete from ${table} where rowid = ?`).run(id);
   };
 
-  const foundOrEmptied = async (table: string) => {
-    const restore = await uploadedRestore(instance, NOT_A_ZIP);
-    const path = `/api/restore/${String(restore)}`;
-    const id = plantedRow(instance, table);
-    const answer = await instance.send("POST", `${path}/start`);
-    const started = answer.status === 202;
-    const found = started
-      ? !holds(table, id)
-      : RefusalSchema.parse(JSON.parse(answer.body)).code === "library-not-empty";
+  const uploaded = async () => `/api/restore/${String(await uploadedRestore(instance, NOT_A_ZIP))}`;
 
-    if (started) await settledRestore(instance, ["failed"]);
-
+  const cancelled = async (path: string) => {
     await instance.send("DELETE", path);
     await settledRestore(instance, ["cancelled"]);
-    removed(table, id);
-
-    return found;
   };
 
-  it("finds each table that can hold a row empty, or empties it", async () => {
+  const refusedAndKept = async (table: string) => {
+    const path = await uploaded();
+    const id = plantedRow(instance, table);
+    const { status, body } = await instance.send("POST", `${path}/start`);
+    const refused =
+      status === 409 && RefusalSchema.parse(JSON.parse(body)).code === "library-not-empty";
+    const kept = holds(table, id);
+
+    if (status === 202) await settledRestore(instance, ["failed"]);
+
+    await cancelled(path);
+    removed(table, id);
+
+    return refused && kept;
+  };
+
+  it("is accepted while every table is empty, and refused beside a row of any table that can hold one, which stays", async () => {
+    const path = await uploaded();
+    const control = await instance.send("POST", `${path}/start`);
+
+    assert.equal(control.status, 202, control.body);
+    await settledRestore(instance, ["failed"]);
+    await cancelled(path);
+
     const free = Object.entries(BACKUP_TABLES).flatMap(([table, listed]) =>
       "singleton" in listed ||
       columnsOf(instance, table).some(({ notnull, parent }) => notnull === 1 && parent !== null)
@@ -66,7 +77,7 @@ describe("a Restore that starts on an Instance without Items", () => {
     const missed: Array<string> = [];
 
     for (const table of free) {
-      if (!(await foundOrEmptied(table))) missed.push(table);
+      if (!(await refusedAndKept(table))) missed.push(table);
     }
 
     assert.ok(free.length > 0);

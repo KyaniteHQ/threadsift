@@ -76,6 +76,13 @@ const HOSTS = [
   "spotify.com",
   "open.spotify.com",
   "t.co",
+  "bit.ly",
+  "buff.ly",
+  "tinyurl.com",
+  "ow.ly",
+  "lnkd.in",
+  "dlvr.it",
+  "is.gd",
 ];
 
 const PATHS = [

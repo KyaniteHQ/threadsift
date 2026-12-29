@@ -207,6 +207,19 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     assert.deepEqual(await status(), ["attached"]);
   });
 
+  it("removes once, and finishes, an Item that a Restore gave the facts of a repository", async () => {
+    const id = "1000000000000000291";
+    const { id: itemId } = await stored(thread([], { id, text: "A post." }), null);
+
+    instance.database.exec(
+      "insert into github_repos (item_id, stars, topics) values (?, 1, '[]')",
+      itemId,
+    );
+    assert.deepEqual(await gone(id), { kind: "applied", removed: 1, refreshed: 0 });
+    assert.equal((await instance.detail(itemId)).postText, null);
+    assert.deepEqual(await gone(id), { kind: "applied", removed: 0, refreshed: 0 });
+  });
+
   it("keeps the Highlight of a footnote, and leaves no gone words beside a Highlight that lost its place", async () => {
     const id = "1000000000000000261";
     const own = "Its own words.[^a] See [the guide][g].\n\n[^a]: Its own note.";
