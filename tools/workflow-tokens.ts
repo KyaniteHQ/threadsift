@@ -1,4 +1,4 @@
-import { atJob, atStep, jobsOf, stepsOf } from "./workflow-files.ts";
+import { atJob, atStep, canWrite, jobsOf, stepsOf } from "./workflow-files.ts";
 import type { Automation, PlacedJob, Step } from "./workflow-files.ts";
 import { reachedBy } from "./workflow-programs.ts";
 
@@ -14,8 +14,6 @@ const CHECKOUT = /^actions\/checkout@/u;
 const WITHOUT_TOKEN = /^actions\/(?:cache|(?:up|down)load-artifact)(?:\/\w+)?@/u;
 const READS_ONLY = /^(?:actions\/setup-[\w-]+|cachix\/[\w-]+|docker\/setup-[\w-]+)@/u;
 
-const canWrite = (permissions: unknown): boolean =>
-  JSON.stringify(permissions ?? null).includes("write");
 const isNothing = (permissions: unknown): boolean =>
   typeof permissions === "object" &&
   permissions !== null &&

@@ -171,6 +171,9 @@ function opened(automation: Automation, { step, index }: PlacedStep): ReadonlyAr
 export const stepsOf = (automation: Automation, { job }: PlacedJob): ReadonlyArray<PlacedStep> =>
   job.steps.flatMap((step, index) => opened(automation, { step, index }));
 
+export const canWrite = (permissions: unknown): boolean =>
+  JSON.stringify(permissions ?? null).includes("write");
+
 export const atJob = ({ workflow, name }: PlacedJob): string =>
   `${workflow.path}:${String(workflow.lineOf(["jobs", name]))}: job ${name}`;
 
