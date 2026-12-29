@@ -11,7 +11,7 @@ type Answer = { readonly kind: string };
 
 export type Outcome<Result> = Result | "stopped";
 
-export type ResetOutcome = Outcome<KeyAttempt>;
+type ResetOutcome = Outcome<KeyAttempt>;
 
 interface Patience {
   readonly signal: AbortSignal;
@@ -19,12 +19,12 @@ interface Patience {
   readonly waiting: () => void;
 }
 
-export interface ResetAttempt extends Patience {
+interface ResetAttempt extends Patience {
   readonly code: string;
   readonly revokeTokens: boolean;
 }
 
-export interface ActivationAttempt extends Patience {
+interface ActivationAttempt extends Patience {
   readonly key: string;
 }
 

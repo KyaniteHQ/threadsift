@@ -4,7 +4,7 @@ import { RESET } from "./access-text.ts";
 import type { Deadline } from "./clock-deadline.ts";
 import { filled } from "./filled.ts";
 
-export type ResetFailure = RefusalCode | "failed";
+type ResetFailure = RefusalCode | "failed";
 
 export const NOT_YET: ReadonlySet<string> = new Set<ResetFailure>([
   "wrong-reset-code",

@@ -11,7 +11,7 @@ import { useTicket } from "../base/use-ticket.ts";
 import { resetWhenSaved } from "../data/reset-retry.ts";
 import { replaceResetCode, savedResetCode } from "./reset-code-memory.ts";
 
-export type ConfiguredAttempt =
+type ConfiguredAttempt =
   | { readonly kind: "idle"; readonly notice: string | null }
   | { readonly kind: "sending" }
   | { readonly kind: "waiting" };

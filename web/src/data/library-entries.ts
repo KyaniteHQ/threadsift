@@ -12,7 +12,7 @@ export const READING_PLACES = "threadsift:reading-places";
 
 export const PREFIXES = [NOTE_DRAFTS, RESTORE_FINGERPRINTS, MODEL_LAYOUTS, READING_ITEM] as const;
 
-export type StoragePrefix = (typeof PREFIXES)[number];
+type StoragePrefix = (typeof PREFIXES)[number];
 
 const WHOLE_ID = /^\d+$/u;
 
