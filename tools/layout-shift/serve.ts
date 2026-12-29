@@ -7,6 +7,7 @@ import type { Instance } from "../sample-instance/instance.ts";
 import type { Resources } from "../sample-instance/resources.ts";
 import { buildApp, inScratch, untilStopped } from "../sample-instance/scratch.ts";
 import { seededInstance } from "../sample-instance/seeded.ts";
+import { cookieOf } from "../sample-instance/signed-in-page.ts";
 import type { BrowserInstance, Info } from "./info.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -16,14 +17,7 @@ const [infoFile, kind] = process.argv.slice(2);
 async function browserInstance(instance: Instance): Promise<BrowserInstance> {
   const session = SessionStateSchema.parse(await instance.send("GET", "/api/session"));
   if (session.state !== "signed-in") throw new Error("The sweep needs a signed-in Instance.");
-  const separator = instance.cookie.indexOf("=");
-  return {
-    base: instance.base,
-    cookie: {
-      name: instance.cookie.slice(0, separator),
-      value: instance.cookie.slice(separator + 1),
-    },
-  };
+  return { base: instance.base, cookie: cookieOf(instance) };
 }
 
 async function seededInfo(scratch: string, held: Resources): Promise<Info> {

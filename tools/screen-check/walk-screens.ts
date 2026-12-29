@@ -7,6 +7,7 @@ import type { Browser, Route } from "@playwright/test";
 import type { ProposalPage } from "../../src/core/contract/proposal-contract.ts";
 import { bestEffort, withCleanup } from "../../src/core/kernel/failure-log.ts";
 import { byDeadline } from "../sample-instance/rig.ts";
+import { browserCookie } from "../sample-instance/signed-in-page.ts";
 import { play } from "./walk-play.ts";
 import { controlsOn, inspectScreen, Network } from "./walk-visit.ts";
 import type { Finding, Landmarks, Looks, Seen, Visit } from "./walk-visit.ts";
@@ -107,20 +108,7 @@ export async function atStop(
       timezoneId: "UTC",
       locale: "en-US",
       storageState: {
-        cookies:
-          screen.cookie === null
-            ? []
-            : [
-                {
-                  ...screen.cookie,
-                  domain: "127.0.0.1",
-                  path: "/",
-                  expires: -1,
-                  httpOnly: true,
-                  secure: true,
-                  sameSite: "Lax",
-                },
-              ],
+        cookies: screen.cookie === null ? [] : [browserCookie(screen.cookie)],
         origins: [],
       },
     }),

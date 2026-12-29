@@ -1,5 +1,6 @@
 import type { Settings } from "../../design/system/settings-table.ts";
 import { STORAGE_KEY } from "../../design/system/settings.ts";
+import { browserCookie } from "../sample-instance/signed-in-page.ts";
 import type { BrowserInstance } from "./info.ts";
 import { waitingLook } from "./look-apply.ts";
 import type { SessionState } from "./presses.ts";
@@ -22,17 +23,7 @@ export function signedInWith(
   instanceLook: Settings = settings,
 ): SessionState {
   return {
-    cookies: [
-      {
-        ...instance.cookie,
-        domain: "127.0.0.1",
-        path: "/",
-        expires: -1,
-        httpOnly: true,
-        secure: true,
-        sameSite: "Lax",
-      },
-    ],
+    cookies: [browserCookie(instance.cookie)],
     origins: [
       {
         origin: instance.base,
