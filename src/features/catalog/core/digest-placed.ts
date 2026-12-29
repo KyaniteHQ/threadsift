@@ -7,7 +7,6 @@ import type { Digest } from "../../../core/contract/digest-schema.ts";
 import { itemTagsSet } from "../../../core/digest-state/item-tags.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { amongJson } from "../../../core/kernel/sql-expressions.ts";
-import { loggedDigest, loggedTopic } from "../../../core/log/log-writes.ts";
 import { tags, topics } from "../../../core/schema/schema.ts";
 import { itemPlaced } from "../../item/core/item-rows.ts";
 import { CATALOG_VERSION, bumpVersion } from "./catalog.ts";
@@ -78,7 +77,7 @@ function linkingWrites(db: Database, itemId: number, entries: CatalogEntries) {
 
   return [
     newTopic(db, entries.topic),
-    ...loggedTopic(db, entries.topic.key, bumpVersion(db)),
+    bumpVersion(db),
     db
       .insert(tags)
       .select(
@@ -104,7 +103,7 @@ export interface PlacedDigest {
   readonly tagNames: ReadonlyArray<string>;
   readonly current: SQL;
   readonly knownAt: (version: number) => SQL;
-  readonly writes: (itemId: number, title: string) => ReadonlyArray<BatchItem<"sqlite">>;
+  readonly writes: (itemId: number) => ReadonlyArray<BatchItem<"sqlite">>;
 }
 
 export function placedDigest(
@@ -113,19 +112,14 @@ export function placedDigest(
   known: ReadonlyMap<string, string>,
 ): PlacedDigest {
   const entries = catalogEntries(digest);
-  const topicKey = entries.topic.key;
-  const { tagKeys } = entries;
   const tagNames = storedTagNames(known, entries);
 
   return {
-    topicKey,
-    tagKeys,
+    topicKey: entries.topic.key,
+    tagKeys: entries.tagKeys,
     tagNames: tagNames.names,
     current: tagNames.current,
     knownAt: (version) => catalogCurrent(version, entries),
-    writes: (itemId, title) => [
-      ...linkingWrites(db, itemId, entries),
-      loggedDigest(db, { itemId, title, topicKey, tagKeys }),
-    ],
+    writes: (itemId) => linkingWrites(db, itemId, entries),
   };
 }

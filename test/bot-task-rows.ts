@@ -66,13 +66,9 @@ export function digestOfToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-const LIBRARY_TABLES = ["digests", "log_entries"] as const;
-
 export function libraryDump(instance: Instance, jobId: number): string {
   return JSON.stringify([
-    ...LIBRARY_TABLES.map((table) =>
-      instance.database.rows(z.looseObject({}), `select * from ${table} order by 1`),
-    ),
+    instance.database.rows(z.looseObject({}), "select * from digests order by 1"),
     instance.database.rows(
       z.looseObject({}),
       "select * from ai_tasks where job_id = ? order by 1",

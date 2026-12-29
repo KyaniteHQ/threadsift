@@ -7,7 +7,7 @@ import type { SignOutOwner } from "../frame/shell-context.ts";
 import { Announcement } from "../kit/Announcement.tsx";
 import { useAnnouncement } from "../kit/use-announcement.ts";
 import type { Look } from "../look/look.ts";
-import { BotSetupPage, HighlightsPage, ImportPage, LogPage, SettingsPage } from "./lazy-pages.tsx";
+import { BotSetupPage, HighlightsPage, ImportPage, SettingsPage } from "./lazy-pages.tsx";
 import { Library } from "./Library.tsx";
 import { LibraryProviders } from "./LibraryProviders.tsx";
 import { ModuleBoundary } from "./ModuleBoundary.tsx";
@@ -27,8 +27,6 @@ function PageContent({
       return <ImportPage />;
     case "bot-setup":
       return <BotSetupPage />;
-    case "log":
-      return <LogPage />;
     case "library":
       return <Library look={look} arrived={arrived} route={route} />;
     default:

@@ -197,7 +197,7 @@
   .it > .it-pic {
     height: var(--thumb-h-l);
   }
-  .items .rl-more,
+  .items .load-more,
   .lib-body > .noresults {
     padding-inline-start: calc(var(--it-from-w) + var(--it-gap));
   }

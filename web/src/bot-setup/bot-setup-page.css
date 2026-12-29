@@ -1,3 +1,6 @@
+.pg-col.bs-page {
+  padding-block-start: var(--s7);
+}
 .bs-steps {
   display: grid;
   gap: var(--s8);

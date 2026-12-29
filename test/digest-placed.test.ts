@@ -8,8 +8,8 @@ import { digestWithdrawn } from "../src/core/digest-state/digest-withdraw.ts";
 import type { Database } from "../src/core/kernel/database.ts";
 import { guardHolds } from "../src/core/kernel/guards.ts";
 import { commit, written } from "../src/core/library-hold/change.ts";
+import { knownTags, placedDigest } from "../src/features/catalog/core/digest-placed.ts";
 import { relatedAfterDigest } from "../src/features/related/core/related-after-digest.ts";
-import { knownTags, placedDigest } from "../src/features/wiki/core/digest-placed.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
 
 type Rows = ReturnType<typeof databaseOf>;
@@ -110,11 +110,6 @@ const DIGEST = {
 const placing = async (db: Database, digest: Readonly<Digest>) =>
   placedDigest(db, digest, await knownTags(db, digest));
 
-const Entry = z.object({
-  action: z.string(),
-  topic: z.string().nullable(),
-  tags: z.string().nullable(),
-});
 const Named = z.object({ name: z.string() });
 
 const tagsOf = (rows: Rows, itemId: number) =>
@@ -131,31 +126,22 @@ it("places a Digest under a known Topic, with the stored names of known Tags, an
     const placed = await placing(db, DIGEST);
 
     assert.deepEqual(placed.tagNames, ["SQLite", "Pasta"]);
-    assert.ok((await commit(db, { placed: written(placed.writes(1, "Uno")) })) !== null);
+    assert.ok((await commit(db, { placed: written(placed.writes(1)) })) !== null);
     assert.equal(rows.rowCount("items", "id = 1 and topic_id = 2"), 1);
     assert.equal(rows.rowCount("items", "topic_id = 1"), 2);
     assert.deepEqual(tagsOf(rows, 1), ["Pasta", "SQLite"]);
     assert.deepEqual(tagsOf(rows, 3), ["Backups"]);
     assert.equal(rows.rowCount("topics"), 2);
-    assert.deepEqual(rows.rows(Entry, "select action, topic, tags from log_entries"), [
-      { action: "digest", topic: "Cooking", tags: '["SQLite","Pasta"]' },
-    ]);
   }));
 
-it("adds a new Topic to the log and the catalog when it places a Digest under one", () =>
+it("adds a new Topic to the catalog when it places a Digest under one", () =>
   inLibrary(async (db, rows) => {
     const before = rows.catalogVersion();
     const placed = await placing(db, { ...DIGEST, topic: "Gardens", tags: ["SQLite"] });
 
-    assert.ok((await commit(db, { placed: written(placed.writes(1, "Uno")) })) !== null);
+    assert.ok((await commit(db, { placed: written(placed.writes(1)) })) !== null);
     assert.equal(rows.rowCount("topics", "key = 'gardens'"), 1);
     assert.equal(rows.catalogVersion(), before + 1);
-    assert.deepEqual(
-      rows
-        .rows(Entry, "select action, topic, tags from log_entries order by id")
-        .map(({ topic }) => topic),
-      ["Gardens", "Gardens"],
-    );
   }));
 
 it("makes the catalog a newer one for a new Tag, and leaves it for a known one", () =>
@@ -164,7 +150,7 @@ it("makes the catalog a newer one for a new Tag, and leaves it for a known one",
     const versionsAfter = async (tags: ReadonlyArray<string>) => {
       const placed = await placing(db, { ...DIGEST, tags });
 
-      assert.ok((await commit(db, { placed: written(placed.writes(1, "Uno")) })) !== null);
+      assert.ok((await commit(db, { placed: written(placed.writes(1)) })) !== null);
 
       return rows.catalogVersion() - before;
     };

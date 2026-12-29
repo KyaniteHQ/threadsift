@@ -34,16 +34,10 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 
 ## digest-state
 
-- `digestReplaced` deletes the old Digest and inserts the new one. What compares with the old one runs before: the Related Items and the log entry (`ingest` or `digest`).
+- `digestReplaced` deletes the old Digest and inserts the new one. What compares with the old one runs before: the Related Items.
 - `aheadDigestDeletes` removes the Tags first, because it finds them through the Digest.
 - `digestAfterFetch` runs after the content, the number of the content (`generation`) and the caller's Digest are written.
 - Drop a caller's Digest (`suppliedDropped`) in the same batch as the Digest that used it, or it stays and a later Digest job uses it again.
-
-## log
-
-- `loggedDigest` reads the new Topic and Tags and the old Digest, so it runs after the first and before the second.
-- `loggedTopic` takes the statement that it counts, `bumpVersion`, which itself counts the insert of the Topic. So these three stay together in that order.
-- `LIBRARY_LOG_ENTRY` leaves out the lines about Vault files, which an empty library can hold. The start of a Restore removes them with `vaultFileLogDropped`, because the ids in the zip can be the same.
 
 ## export-runs
 
@@ -58,7 +52,7 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 - `sessionIsLive` goes into the guard of the write. A session that ended after the last read then changes nothing.
 - `addedWithinBudget` and `groupWithinBudget` refuse the batch when the Daily budget is spent. Call them inside `withinBudget` or `budgetAnswered`, which turn that error into an answer.
 
-## wiki and related
+## catalog and related
 
-- The writes of `placedDigest` run before the new Digest is stored.
+- `bumpVersion` counts the rows of the statement right before it, so it follows the insert of a Topic or of Tags directly.
 - `relatedAfterDigest` and `relatedWithdrawn` put their statements in `before` themselves.

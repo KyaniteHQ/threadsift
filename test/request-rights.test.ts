@@ -56,7 +56,7 @@ describe("what a request may do", () => {
   });
 
   it("is refused with 400 for a damaged cursor, which is not read as the first page", async () => {
-    const paths = ["items", "highlights", "log"];
+    const paths = ["items", "highlights"];
     const statuses = await Promise.all(
       paths.map(async (path) => {
         const { status } = await instance.send("GET", `/api/${path}?cursor=damaged`);

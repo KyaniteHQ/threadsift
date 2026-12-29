@@ -41,7 +41,7 @@ export interface ServedRead {
   readonly answer: () => Promise<Answer>;
 }
 
-async function seededWiki(instance: Instance, words: string): Promise<void> {
+async function seededRelated(instance: Instance, words: string): Promise<void> {
   await paste(instance, "third", { title: "Third", topic: "Databases" });
   await paste(instance, "second", {
     title: `${words} second`,
@@ -84,7 +84,7 @@ export async function seededLibrary(instance: Instance, words: string): Promise<
   const noted = await instance.send("PUT", "/api/items/1/note", { body: "Kept.", revision: 0 });
 
   assert.equal(noted.status, 200, noted.body);
-  await seededWiki(instance, words);
+  await seededRelated(instance, words);
 }
 
 function valuesOf(

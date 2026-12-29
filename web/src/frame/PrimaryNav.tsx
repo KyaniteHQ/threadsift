@@ -1,7 +1,6 @@
 import { MAIN_PAGES, pageAt } from "../base/pages.ts";
 import type { NamedPage } from "../base/pages.ts";
 import { PAGES_NAV_LABEL } from "../base/text.ts";
-import { useVisitor } from "../data/database-context.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { useShell } from "./shell-context.ts";
 
@@ -17,23 +16,16 @@ export function useCurrentPage(): (page: NamedPage) => Current {
   };
 }
 
-export function useShownPages(pages: ReadonlyArray<NamedPage>): ReadonlyArray<NamedPage> {
-  const visitor = useVisitor();
-
-  return pages.filter((page) => !visitor || !page.owner);
-}
-
 export function PrimaryNav({
   className,
   inert = false,
 }: Readonly<{ className: string; inert?: boolean }>) {
-  const pages = useShownPages(MAIN_PAGES);
   const currentOf = useCurrentPage();
 
   return (
     <nav className={className} aria-label={PAGES_NAV_LABEL} inert={inert}>
       <ul role="list">
-        {pages.map((page) => (
+        {MAIN_PAGES.map((page) => (
           <li key={page.path}>
             <InternalLink className="mh-link" to={page.path} aria-current={currentOf(page)}>
               {page.label}

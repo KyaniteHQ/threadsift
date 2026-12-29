@@ -211,7 +211,3 @@ export async function parsedOrGone<Parsed, Picked>(
 
   return found === null ? "gone" : pick(found);
 }
-
-export function withCursor(path: string, cursor: string | null): string {
-  return cursor === null ? path : `${path}?cursor=${encodeURIComponent(cursor)}`;
-}

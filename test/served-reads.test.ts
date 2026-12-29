@@ -36,8 +36,6 @@ const REFUSED = {
   "GET /api/ai-tasks/1": 403,
 };
 
-const HISTORY = ["GET /api/log"];
-
 const SHOWN_CURRENT = [
   "GET /api/items",
   "GET /api/items/1",
@@ -124,7 +122,7 @@ describe("every GET route of the served document", () => {
     assert.ok(first !== undefined, "the search index is rebuilt over the planted state");
     await instance.core.db.batch([first, ...rest]);
 
-    assert.deepEqual(await showing(), HISTORY);
+    assert.deepEqual(await showing(), []);
     assert.deepEqual(await relatedShown(instance), ["A page"]);
     assert.match((await instance.detail(1)).postText ?? "", /live database/u);
   });

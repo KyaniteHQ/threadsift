@@ -36,6 +36,9 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
       (await source.send("PUT", "/api/settings/reddit", { archiveFill: true })).status,
       200,
     );
+    source.database.exec(
+      "insert into log_entries (at, action, title, item_id) select 2, 'ingest', title, item_id from digests",
+    );
     zip = await exportedZip(source);
   });
 

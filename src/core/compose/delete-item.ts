@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
+import { overviewsDropped } from "../../features/catalog/core/removed-feature-rows.ts";
 import { deletedItem } from "../../features/item/core/item-rows.ts";
-import { overviewsDropped } from "../../features/wiki/core/item-withdrawn.ts";
 import { enqueueRows } from "../jobs/job-rows.ts";
 import { wokenBotWaits } from "../jobs/job-waiting.ts";
 import { resultsOf } from "../kernel/batch-results.ts";

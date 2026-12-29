@@ -1,7 +1,5 @@
 import type { z } from "zod";
 
-import { CanonicalNumberTextSchema } from "./canonical-number.ts";
-
 export const PAGE_SIZE = 50;
 
 const CURSOR_FIELDS_MAX = 3;
@@ -26,12 +24,6 @@ export function parseCursor<Fields extends z.ZodType>(
   fields: Fields,
 ): z.output<Fields> | null {
   const parsed = fields.safeParse(text.split(".", CURSOR_FIELDS_MAX + 1));
-
-  return parsed.success ? parsed.data : null;
-}
-
-export function parseNumberCursor(text: string): number | null {
-  const parsed = CanonicalNumberTextSchema.safeParse(text);
 
   return parsed.success ? parsed.data : null;
 }

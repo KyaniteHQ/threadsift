@@ -75,13 +75,6 @@
   padding-inline: 0;
 }
 
-.pg-col[data-rows="days"] > :nth-child(1 of :not(.vh, .empty)) {
-  padding-block-start: var(--s5);
-}
-.pg-col[data-rows="steps"] {
-  padding-block-start: var(--s7);
-}
-
 .it-pic {
   position: relative;
   display: block;
@@ -95,5 +88,40 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+}
+
+.load-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s5);
+  padding-block: var(--s3);
+}
+.load-more p {
+  margin: 0;
+}
+
+.ghosts {
+  display: grid;
+  gap: var(--s6);
+
+  > div {
+    display: grid;
+    align-content: center;
+    gap: var(--s3);
+    min-block-size: var(--row-h);
+  }
+  i {
+    height: var(--s3);
+    border-radius: var(--r-mark);
+    background: var(--skeleton);
+  }
+  i:first-child {
+    width: min(38%, 320px);
+    height: var(--s4-5);
+  }
+  i:last-child {
+    width: min(82%, 620px);
   }
 }

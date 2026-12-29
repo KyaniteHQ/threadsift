@@ -3,13 +3,13 @@ import type { BrowserContext, Page } from "@playwright/test";
 
 import { DOCUMENT_HEADERS } from "../src/http/web-headers.ts";
 
-const DOCUMENT_ADDRESSES: ReadonlySet<string> = new Set(["/", "/log"]);
+const DOCUMENT_ADDRESSES: ReadonlySet<string> = new Set(["/", "/highlights"]);
 
 const NO_INDEX = "noindex, nofollow";
 
 const ANSWERS = [
   { address: "/", status: 200 },
-  { address: "/log", status: 200 },
+  { address: "/highlights", status: 200 },
   { address: "/api/session", status: 200 },
   { address: "/api/items", status: 401 },
   { address: "/robots.txt", status: 404 },

@@ -76,7 +76,6 @@ const SCREENS: ReadonlyArray<Screen> = [
   { name: "reader-article", path: item("ups") },
   { name: "reader-x", path: item("local-first") },
   { name: "highlights", path: "/highlights" },
-  { name: "log", path: "/log" },
   { name: "import", path: "/import" },
   { name: "bot-setup", path: "/bot-setup" },
   { name: "settings", path: "/settings" },

@@ -3,7 +3,6 @@ import {
   HIGHLIGHTS_PATH,
   IMPORT_PATH,
   LIBRARY_PATH,
-  LOG_PATH,
   RESET_PATH,
   SETTINGS_PATH,
   pathOf,
@@ -11,58 +10,44 @@ import {
 } from "./address.ts";
 import type { PagePath } from "./address.ts";
 import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
-import { LOG_PAGE } from "./log-text.ts";
 import { BOT_SETUP_NAME, LIBRARY_LINK } from "./text.ts";
 
 export interface NamedPage {
   readonly path: PagePath;
   readonly label: string;
   readonly owner: boolean;
-  readonly main: boolean;
 }
 
 export const PAGE = {
   library: {
     path: LIBRARY_PATH,
     title: "Threadsift",
-    owner: false,
     label: LIBRARY_LINK,
-    main: true,
+    owner: false,
   },
   highlights: {
     path: HIGHLIGHTS_PATH,
     title: "Highlights",
-    owner: false,
     label: HIGHLIGHTS_PAGE.masthead,
-    main: true,
-  },
-  log: {
-    path: LOG_PATH,
-    title: "Log",
     owner: false,
-    label: LOG_PAGE.masthead,
-    main: false,
   },
   import: {
     path: IMPORT_PATH,
     title: "Import",
-    owner: true,
     label: "Import",
-    main: false,
+    owner: true,
   },
   "bot-setup": {
     path: BOT_SETUP_PATH,
     title: BOT_SETUP_NAME,
-    owner: true,
     label: BOT_SETUP_NAME,
-    main: false,
+    owner: true,
   },
   settings: {
     path: SETTINGS_PATH,
     title: "Settings",
-    owner: true,
     label: "Settings",
-    main: false,
+    owner: true,
   },
 } as const satisfies Readonly<Record<string, NamedPage & { readonly title: string }>>;
 
@@ -94,6 +79,6 @@ export function isOwnerOnlyPath(path: string): boolean {
 
 const NAMED: ReadonlyArray<NamedPage> = PAGE_NAMES.map((name) => PAGE[name]);
 
-export const MAIN_PAGES = NAMED.filter(({ main }) => main);
+export const MAIN_PAGES = NAMED.filter(({ owner }) => !owner);
 
-export const MENU_PAGES = NAMED.filter(({ main }) => !main);
+export const MENU_PAGES = NAMED.filter(({ owner }) => owner);

@@ -33,7 +33,7 @@
   --thumb-w-s: 104px; --thumb-h-s: 84px; --thumb-w: 176px; --thumb-h: 100px; --thumb-w-l: 216px; --thumb-h-l: 124px;
   --cover-h: 132px; --row-h: 76px; --r-mark: 2px;
   --page-max: 1320px; --wall-w: min(44vw, 760px); --wall-gutter: clamp(var(--s6), 3.6vw, var(--s9));
-  --t-intro: max(var(--t-floor-ui), 1.125rem); --t-day-log: max(var(--t-floor-ui), 1.25rem); --t-sheet: 1.625rem; --t-empty: 1.75rem; --t-zero: clamp(2.5rem, 5vw, 4rem);
+  --t-intro: max(var(--t-floor-ui), 1.125rem); --t-sheet: 1.625rem; --t-empty: 1.75rem; --t-zero: clamp(2.5rem, 5vw, 4rem);
   --t-lead-beside: 1.875rem; --t-shelf-new: max(var(--t-floor-ui), 1.375rem); --t-peek: clamp(1.625rem, 2.4vw, 2.5rem); --t-quote-narrow: max(var(--t-floor-ui), 1.3125rem);
   --t-door: clamp(2rem, 3.4vw, 3rem); --t-door-lead: clamp(2.75rem, 5vw, 4.5rem); --t-door-lead-max: 2.75rem;
   --t-display-bare: clamp(2.375rem, 4vw, 4.25rem);

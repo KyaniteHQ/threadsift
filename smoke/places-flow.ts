@@ -62,8 +62,6 @@ export async function everyPage(page: Page, kept: Readonly<Kept>): Promise<void>
   await expect(main).toContainText(kept.note);
   await fromMainPages(page, PAGE.library.label, PAGE.library.title);
   await expect(main).toContainText(THREAD_TITLE);
-  await fromMenu(page, PAGE.log.label);
-  await expect(main).toContainText(THREAD_TITLE);
   await fromMenu(page, IMPORT.title);
   await expect(page.getByLabel(IMPORT.boxLabel, { exact: true })).toBeVisible();
   await fromMenu(page, PAGE["bot-setup"].label);

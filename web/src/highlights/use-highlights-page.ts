@@ -1,25 +1,57 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-import type {
-  HighlightsList,
-  HighlightsPage,
-} from "../../../src/core/contract/highlights-page-wire.ts";
+import type { HighlightsList } from "../../../src/core/contract/highlights-page-wire.ts";
 import type { Filters } from "../base/filters.ts";
-import { usePagedRead } from "../kit/use-paged-read.ts";
-import type { Paged, PagedReady, PagedReads } from "../kit/use-paged-read.ts";
+import type { More } from "../base/list-paging.ts";
+import { useLatest } from "../base/use-latest.ts";
+import { useTicket } from "../base/use-ticket.ts";
+import type { Ticket } from "../base/use-ticket.ts";
 import { fetchHighlights, fetchHighlightsAfter } from "../store/api.ts";
 
-type FilteredPage = HighlightsList & { readonly query: Filters };
+export type Ready = HighlightsList & {
+  readonly status: "ready";
+  readonly query: Filters;
+  readonly more: More;
+};
 
-export type Ready = PagedReady<FilteredPage>;
+type State = { readonly status: "loading" } | { readonly status: "failed" } | Ready;
 
-export type Shown = Exclude<Paged<FilteredPage>, { status: "failed" }>;
+export type Shown = Exclude<State, { status: "failed" }>;
 
-function withMoreEntries(
-  shown: Readonly<FilteredPage>,
-  added: Readonly<HighlightsPage>,
-): FilteredPage {
-  return { ...shown, entries: [...shown.entries, ...added.entries], next: added.next };
+type Write = (state: State) => void;
+
+const LOADING = { status: "loading" } as const;
+
+const FAILED = { status: "failed" } as const;
+
+async function readFirst(filters: Readonly<Filters>, ticket: Ticket, write: Write): Promise<void> {
+  const signal = ticket.take();
+  const page = await fetchHighlights(filters, signal).catch(() => null);
+
+  if (signal.aborted) return;
+
+  write(page === null ? FAILED : { ...page, status: "ready", query: filters, more: "idle" });
+}
+
+async function readNext(
+  shown: Readonly<Ready>,
+  cursor: string,
+  ticket: Ticket,
+  write: Write,
+): Promise<void> {
+  const signal = ticket.take();
+
+  write({ ...shown, more: "loading" });
+
+  const page = await fetchHighlightsAfter(shown.query, cursor, signal).catch(() => null);
+
+  if (signal.aborted) return;
+
+  write(
+    page === null
+      ? { ...shown, more: "failed" }
+      : { ...shown, entries: [...shown.entries, ...page.entries], next: page.next, more: "idle" },
+  );
 }
 
 export function canLoadMore(state: Readonly<Ready>, query: Readonly<Filters>): boolean {
@@ -27,20 +59,28 @@ export function canLoadMore(state: Readonly<Ready>, query: Readonly<Filters>): b
 }
 
 export function useHighlightsPage(filters: Readonly<Filters>) {
-  const reads = useMemo(
-    (): PagedReads<FilteredPage, HighlightsPage> => ({
-      first: async (signal) => ({ ...(await fetchHighlights(filters, signal)), query: filters }),
-      after: (cursor, signal) => fetchHighlightsAfter(filters, cursor, signal),
-    }),
-    [filters],
-  );
+  const [state, setState] = useState<State>(LOADING);
+  const latest = useLatest(state);
+  const ticket = useTicket();
 
-  const { state, retry, loadMore: loadNext } = usePagedRead(reads, withMoreEntries);
+  useEffect(() => {
+    void readFirst(filters, ticket, setState);
+  }, [filters, ticket]);
 
-  const loadMore = useCallback(
-    (): boolean => state.status === "ready" && state.query === filters && loadNext(),
-    [filters, loadNext, state],
-  );
+  const retry = useCallback(() => {
+    setState(LOADING);
+    void readFirst(filters, ticket, setState);
+  }, [filters, ticket]);
+
+  const loadMore = useCallback((): boolean => {
+    const now = latest.current;
+
+    if (now.status !== "ready" || now.next === null || !canLoadMore(now, filters)) return false;
+
+    void readNext(now, now.next, ticket, setState);
+
+    return true;
+  }, [filters, latest, ticket]);
 
   return { state, retry, loadMore };
 }

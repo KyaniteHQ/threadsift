@@ -1,17 +1,22 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-import { LOG_ACTIONS, LOG } from "../contract/log-actions.ts";
 import { topics } from "./catalog-tables.ts";
 import { items } from "./item-tables.ts";
 import { listed } from "./schema-checks.ts";
 
-export const PATH_ACTIONS = LOG_ACTIONS.filter((action) =>
-  LOG[action]
-    .unwrap()
-    .keyof()
-    .options.some((key) => key === "path"),
-);
+export const PATH_ACTIONS = ["vault-file-skipped", "vault-file-conflict"] as const;
+
+export const LOG_ACTIONS = [
+  "ingest",
+  "digest",
+  "topic",
+  "overview",
+  "related",
+  "merge",
+  "merge-topic",
+  ...PATH_ACTIONS,
+] as const;
 
 export const logEntries = sqliteTable(
   "log_entries",

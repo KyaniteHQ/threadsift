@@ -41,8 +41,7 @@ const READ = /^\s*(?:select|with)\b/iu;
 
 function seed(instance: Instance): void {
   instance.database.script(`
-    ${NUMBERS} insert into topics (id, key, name) select i, 'topic ' || i, 'Topic ' || i from n;
-    ${NUMBERS} insert into log_entries (action, at, path) select 'vault-file-skipped', i, i || '.md' from n;`);
+    ${NUMBERS} insert into topics (id, key, name) select i, 'topic ' || i, 'Topic ' || i from n;`);
   seedTopicItems(instance, { topicId: 1, from: 1, items: ROWS });
   instance.database.script(`
     ${NUMBERS} insert into highlights (item_id, exact, prefix, suffix, hint, created_at, status)

@@ -90,19 +90,11 @@ _Avoid_: Category, folder
 One of up to 3 short labels a Digest sets on an Item.
 _Avoid_: Label, keyword
 
-### Related Items and the Log
+### Related Items
 
 **Related Item**:
 Another Item the agent linked to this one, with a one-line reason.
 _Avoid_: Similar item, backlink, recommendation
-
-**Log**:
-The list of committed library changes, newest first.
-_Avoid_: History, activity feed, audit trail
-
-**Log entry**:
-One line of the Log, with the names as they were when the change committed.
-_Avoid_: Event, Audit record
 
 ### Reading
 

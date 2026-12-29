@@ -5,7 +5,6 @@ import { z } from "zod";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider, until } from "./library-fixtures.ts";
-import { entryCount } from "./log-fixtures.ts";
 import { pairsOf, seedPair } from "./related-fixtures.ts";
 import { firstPickTask, pickJobs } from "./related-pick-tasks.ts";
 
@@ -62,7 +61,7 @@ describe("a failed pick leaves the earlier set and the Item untouched and record
 
   afterAll(() => instance.close());
 
-  it("fails the AI task, keeps the set, leaves the Item ready and writes no related entry", async () => {
+  it("fails the AI task, keeps the set and leaves the Item ready", async () => {
     const task = await firstPickTask(instance, id);
 
     assert.equal(task.state, "failed");
@@ -74,7 +73,6 @@ describe("a failed pick leaves the earlier set and the Item untouched and record
     assert.equal(openPicks(instance, id), 1);
     assert.equal((await instance.detail(id)).relatedPending, true);
     assert.equal((await instance.detail(other)).relatedPending, false);
-    assert.equal(entryCount(instance, "related"), 0);
   });
 
   it("removes another Item's link to a changed Digest and queues no pick for that Item", async () => {

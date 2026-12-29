@@ -191,10 +191,15 @@ function repeating({ input }: Readonly<{ input: string }>) {
   };
 }
 
-function overviewStored({ database }: Instance) {
+function textOfOlderBuildStored({ database }: Instance) {
   database.exec(
     `insert or replace into topic_pages (topic_id, overview, revision, built_from)
      select items.topic_id, digests.key_points, 1, json_array(json_object('item', items.id, 'digest', digests.id))
+     from items join digests on digests.item_id = items.id where items.source = 'x'`,
+  );
+  database.exec(
+    `insert into log_entries (at, action, title, item_id)
+     select 1, 'digest', digests.key_points, items.id
      from items join digests on digests.item_id = items.id where items.source = 'x'`,
   );
 }
@@ -224,7 +229,7 @@ async function readAndDigested(t: TestContext, answer = repeating) {
   await jobLoopIdle(instance);
   await paste(instance, "later", { title: "Later", topic: TOPIC, tags: ["backups"] });
   await jobLoopIdle(instance);
-  overviewStored(instance);
+  textOfOlderBuildStored(instance);
   await readyExport(instance);
 
   return instance;
@@ -316,7 +321,7 @@ async function faultsOf(
   const { id } = PARTS[part];
   const asked = (await storedPostIds(instance.core.db)).includes(id);
 
-  overviewStored(instance);
+  textOfOlderBuildStored(instance);
   await readyExport(instance);
 
   const marks = marksOf(instance);
@@ -421,7 +426,7 @@ describe("an X post that X reports gone", () => {
     assert.deepEqual(await faultsOf(instance, ["quoted", "plain", "kept"]), []);
   });
 
-  it("leaves no copy of a reply in a Topic overview made from an earlier Digest that repeated it", async (t) => {
+  it("leaves no copy of a reply in a Topic overview made from an earlier Digest that repeated it, and keeps the Log lines and Pins of the Item", async (t) => {
     let used = true;
     const instance = await readAndDigested(t, ({ input }) =>
       repeating({ input: used ? input : input.replaceAll(PARTS.plain.words, "") }),
@@ -429,13 +434,25 @@ describe("an X post that X reports gone", () => {
 
     used = false;
     await readAgainWithoutTheQuote(instance);
+    instance.database.exec("update log_entries set title = 'Read again'");
+    plantedRow(
+      instance,
+      "disagreement_pins",
+      instance.database.count("select id as n from items where source = 'x'"),
+    );
 
+    const linesAndPins = () => [
+      instance.database.count("select count(*) as n from log_entries"),
+      instance.database.count("select count(*) as n from disagreement_pins"),
+    ];
     const before = await placesOf(instance, ["plain"]);
 
     assert.ok(before.includes("topic_pages.overview"));
     assert.ok(!before.includes("digests.key_points"));
+    assert.deepEqual(linesAndPins(), [1, 1]);
     await reportedGone(instance, PARTS.plain.id);
     await jobLoopIdle(instance);
     assert.deepEqual(await placesOf(instance, ["plain"]), []);
+    assert.deepEqual(linesAndPins(), [1, 1]);
   });
 });

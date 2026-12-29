@@ -12,6 +12,7 @@ import { registerOpenRouterRoutes } from "../features/ai/http/openrouter-routes.
 import { registerDailyCopyRoute } from "../features/backup/http/daily-copy-route.ts";
 import { registerExportRoutes } from "../features/backup/http/export-routes.ts";
 import { registerRestoreRoutes } from "../features/backup/http/restore-routes.ts";
+import { registerTopicListRoute } from "../features/catalog/http/topic-list-route.ts";
 import { registerDigestRetryRoute } from "../features/digest/http/digest-retry-route.ts";
 import { registerGithubRoutes } from "../features/github/http/github-routes.ts";
 import { registerDeleteItemRoute } from "../features/item/http/delete-item-route.ts";
@@ -31,8 +32,6 @@ import { registerSaveRoute } from "../features/paste/http/save-route.ts";
 import { registerShareRoutes } from "../features/paste/http/share-routes.ts";
 import { registerRedditAccountRoutes } from "../features/reddit/http/reddit-account-routes.ts";
 import { registerRedditRoutes } from "../features/reddit/http/reddit-routes.ts";
-import { registerLogRoute } from "../features/wiki/http/log-route.ts";
-import { registerTopicListRoute } from "../features/wiki/http/topic-list-route.ts";
 import { registerXApiRoutes } from "../features/x/http/x-api-routes.ts";
 import { registerXIntakeRoute } from "../features/x/http/x-intake-route.ts";
 import { registerXRoutes } from "../features/x/http/x-routes.ts";
@@ -62,7 +61,6 @@ export function registerRoutes(
     registerGuardedDeleteRoute,
     registerExportRoutes,
     registerDailyCopyRoute,
-    registerLogRoute,
     registerRestoreRoutes,
     registerTopicListRoute,
     registerFileRoutes,

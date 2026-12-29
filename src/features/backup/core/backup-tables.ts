@@ -1,5 +1,7 @@
+import { isNull } from "drizzle-orm";
+
 import { DIGEST_TAGS_MAX } from "../../../core/contract/digest-text.ts";
-import { LIBRARY_LOG_ENTRY } from "../../../core/log/log-writes.ts";
+import { logEntries } from "../../../core/schema/schema.ts";
 import { ITEMS_TABLE } from "./backup-item-table.ts";
 import { PROPOSAL_TABLES } from "./backup-proposal-tables.ts";
 import type { BackupTable, Singleton } from "./backup-table-types.ts";
@@ -197,11 +199,11 @@ export const BACKUP_TABLES = {
       "moved",
     ],
     leftOut: [],
-    mustBeEmpty: LIBRARY_LOG_ENTRY,
+    mustBeEmpty: isNull(logEntries.path),
     cells: LOG_ENTRY_CELLS,
     rule: LOG_ENTRY_RULE,
   },
-  log_start: oneRow("keep", "id", "started_at"),
+  log_start: oneRow("reset", "id", "started_at"),
   ...PROPOSAL_TABLES,
   imports: {
     scope: "whole-table",

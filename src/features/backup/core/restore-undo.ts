@@ -3,7 +3,6 @@ import { sql } from "drizzle-orm";
 import { RESTORE_UNDO_ROWS, UndoCursorSchema } from "../../../core/contract/restore-contract.ts";
 import type { JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { logStartedNow } from "../../../core/log/log-writes.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { removeObjectsOfRun } from "../../../core/stored-files/file-removal.ts";
 import { RESTORE_ORDER, tableSpec } from "./restore-registry.ts";
@@ -26,10 +25,6 @@ const UNDO_TABLES: ReadonlyArray<Undone> = [
   }),
 ];
 
-function cancelledUnit(db: Database, run: Readonly<RestoreRow>): JobOutcome {
-  return endedUnit(db, run, { move: "undone" }, run.wrote ? [logStartedNow(db)] : []);
-}
-
 async function nextTable(db: Database): Promise<Undone | null> {
   const [first, ...rest] = UNDO_TABLES.map((spec) =>
     db
@@ -50,7 +45,7 @@ export async function undoUnit(
   run: Readonly<RestoreRow>,
   fence: UnitFence,
 ): Promise<JobOutcome> {
-  if (!run.wrote) return cancelledUnit(db, run);
+  if (!run.wrote) return endedUnit(db, run, { move: "undone" });
 
   const units = UndoCursorSchema.parse(JSON.parse(run.cursor)).units + 1;
   const stepped = steppedUnit(db, run, { cursor: JSON.stringify({ units }) });
@@ -73,6 +68,6 @@ export async function undoUnit(
   );
 
   return retired.length === 0
-    ? cancelledUnit(db, run)
+    ? endedUnit(db, run, { move: "undone" })
     : { ...stepped, writes: [...retired, ...stepped.writes] };
 }

@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { it } from "vitest";
 
-import { logEntries } from "../src/core/schema/schema.ts";
 import type { Instance } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
 import {
@@ -106,7 +105,6 @@ for (const target of TARGETS) {
       assert.equal(await readingState(db, id), want, what);
       assert.partialDeepStrictEqual(item, { id, revision: 1, readToEnd: read }, what);
       assert.equal((await storedReading(db, id)).revision, 1, what);
-      assert.equal(await db.$count(logEntries, eq(logEntries.itemId, id)), 0, what);
     });
   });
 

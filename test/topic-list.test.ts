@@ -6,6 +6,8 @@ import { TopicListSchema } from "../src/core/contract/topic-list-contract.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 
+const TWO_PAGES = 52;
+
 it("lists each Topic once with its Item count, İstanbul and istanbul as one, in the order of the keys", async (t) => {
   const instance = await Instance.start();
 
@@ -24,4 +26,28 @@ it("lists each Topic once with its Item count, İstanbul and istanbul as one, in
     ],
     next: null,
   });
+});
+
+it("lists every Topic once over two pages", async (t) => {
+  const instance = await Instance.start();
+
+  t.onTestFinished(() => instance.close());
+  await instance.setUp();
+  instance.database.exec(
+    `with recursive n(i) as (select 1 union all select i + 1 from n where i < ${String(TWO_PAGES)}) insert into topics (id, key, name) select i, printf('topic %02d', i), printf('Topic %02d', i) from n`,
+  );
+
+  const first = await instance.read("GET", "/api/topics", TopicListSchema);
+  const second = await instance.read(
+    "GET",
+    `/api/topics?cursor=${encodeURIComponent(first.next ?? "")}`,
+    TopicListSchema,
+  );
+
+  assert.deepEqual([first.topics.length, second.topics.length], [50, TWO_PAGES - 50]);
+  assert.equal(second.next, null);
+  assert.deepEqual(
+    [...first.topics, ...second.topics].map(({ name }) => name),
+    Array.from({ length: TWO_PAGES }, (_, at) => `Topic ${String(at + 1).padStart(2, "0")}`),
+  );
 });

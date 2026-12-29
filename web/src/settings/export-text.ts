@@ -19,7 +19,7 @@ import { plural } from "../base/plural.ts";
 
 export const EXPORT_TEXT = {
   partTitle: "Export",
-  help: `Exports the whole library as one zip: items, comments, saved images, digests, topics, tags, highlights, notes and the log. Run it when no import is active. Finished exports are deleted after ${String(EXPORT_KEEP_MS / HOUR_MS)} hours. The zip isn’t encrypted. Opening saved page text in a viewer that renders raw HTML could run code from that page.`,
+  help: `Exports the whole library as one zip: items, comments, saved images, digests, topics, tags, highlights and notes. Run it when no import is active. Finished exports are deleted after ${String(EXPORT_KEEP_MS / HOUR_MS)} hours. The zip isn’t encrypted. Opening saved page text in a viewer that renders raw HTML could run code from that page.`,
   loadFailed: "Couldn’t load the export status. Reload the page.",
   start: "Start export",
   starting: "Starting…",

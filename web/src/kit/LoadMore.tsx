@@ -21,7 +21,7 @@ export function LoadMore({
   loadMore: LoadMorePress;
 }>) {
   return (
-    <div className="rl-more">
+    <div className="load-more">
       <AssertiveNote>{more === "failed" ? failedText : null}</AssertiveNote>
       <button type="button" className="btn btn-quiet" aria-disabled={disabled} onClick={loadMore}>
         {moreLabel(more)}
