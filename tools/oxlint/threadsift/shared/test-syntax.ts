@@ -12,6 +12,8 @@ const MAX_RESOLVED = 4;
 
 const WRAPPERS = new Set(["AwaitExpression", "ChainExpression", "TSNonNullExpression"]);
 
+export const DECLARES = /^(?:it|test|describe|suite)$/u;
+
 export const IN_PAGE = new Set(["evaluate", "evaluateAll", "$eval", "$$eval"]);
 
 export function initOf(context: Context, identifier: Node): Node | null {
@@ -28,6 +30,20 @@ export function unwrapped(node: Node): Node {
   }
 
   return node;
+}
+
+export function rootOf(node: Node): Node {
+  const bare = unwrapped(node);
+
+  return bare.type === "MemberExpression" ? rootOf(bare.object) : bare;
+}
+
+export function rootName(node: Node): string | null {
+  if (node.type === "Identifier") return node.name;
+
+  if (node.type === "MemberExpression") return rootName(node.object);
+
+  return node.type === "CallExpression" ? rootName(node.callee) : null;
 }
 
 export function receiverOf(call: ESTree.CallExpression): Node | null {

@@ -3,24 +3,16 @@ import type { Context, ESTree } from "@oxlint/plugins";
 import {
   ancestorsOf,
   calledName,
+  DECLARES,
   functionAround,
   isFunction,
   isWithin,
   propertyOf,
   resolved,
+  rootName,
 } from "./test-syntax.ts";
 
 type Node = ESTree.Node;
-
-const DECLARES = /^(?:it|test|describe|suite)$/u;
-
-function rootName(node: Node): string | null {
-  if (node.type === "Identifier") return node.name;
-
-  if (node.type === "MemberExpression") return rootName(node.object);
-
-  return node.type === "CallExpression" ? rootName(node.callee) : null;
-}
 
 function isTestBody(node: Node): boolean {
   const call = node.parent;
