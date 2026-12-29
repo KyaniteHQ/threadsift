@@ -1,7 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { definitionOf } from "../shared/bindings.ts";
+import { valueAt } from "../shared/constants.ts";
 
 const MEASURES = new Set(["<", "<=", ">", ">=", "-"]);
 
@@ -34,17 +34,7 @@ function isCurrentDate(node: ESTree.Node): boolean {
 }
 
 function constantOf(context: Context, node: ESTree.Node): ESTree.Node {
-  if (node.type !== "Identifier") return node;
-
-  const { node: held, parent } = definitionOf(context, node) ?? {};
-
-  return held?.type === "VariableDeclarator" &&
-    held.id.type === "Identifier" &&
-    held.init !== null &&
-    parent?.type === "VariableDeclaration" &&
-    parent.kind === "const"
-    ? held.init
-    : node;
+  return node.type === "Identifier" ? (valueAt(context, node, node.name) ?? node) : node;
 }
 
 function isDateNow(node: ESTree.Node): boolean {
