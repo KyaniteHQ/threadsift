@@ -40,15 +40,6 @@ export const textHolding = (passage: string): string => `${BEFORE}${passage}${AF
 const textHoldingTwice = (passage: string): string =>
   `New introduction.\n\n${textHolding(passage)}\n\n${textHolding(passage)}`;
 
-function pasteHolding(
-  instance: Instance,
-  slug: string,
-  passage: string,
-  title = `Title of ${slug}`,
-): Promise<number> {
-  return paste(instance, slug, { title, postText: textHolding(passage) });
-}
-
 export async function keepPassage(
   instance: Instance,
   itemId: number,
@@ -94,7 +85,7 @@ export async function keepLostHighlight(
   how: "gone" | "ambiguous" = "gone",
   passage = `the passage of ${slug}`,
 ): Promise<{ itemId: number; highlightId: number }> {
-  const itemId = await pasteHolding(instance, slug, passage);
+  const itemId = await repaste(instance, slug, textHolding(passage));
   const highlightId = await keepPassage(instance, itemId, passage);
 
   await repaste(
