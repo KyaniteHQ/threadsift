@@ -3,7 +3,12 @@ import { z } from "zod";
 
 import { baseOf, replaceMedia } from "../contract/article-media.ts";
 import { collapsed } from "../contract/format.ts";
-import { MAX_ARTICLE_DEPTH, MAX_ARTICLE_IMAGES, MIN_ARTICLE_WORDS } from "../contract/limits.ts";
+import {
+  MAX_ARTICLE_DEPTH,
+  MAX_ARTICLE_IMAGES,
+  MAX_ARTICLE_TOTAL_DEPTH,
+  MIN_ARTICLE_WORDS,
+} from "../contract/limits.ts";
 import type { SuppliedPage } from "../contract/supplied-page.ts";
 import { articleWordCount } from "../contract/text-projection.ts";
 import { MarkdownImageSchema, NOTHING_SCANNED, scanMarkdown } from "./markdown-images.ts";
@@ -91,6 +96,7 @@ function assembled({ title, author, postText, words, postedAt }: Readonly<Parts>
 
 function checkPageStructure(document: Document): void {
   let images = 0;
+  let totalDepth = 0;
 
   function visit(parent: Document | Element, depth: number): void {
     for (
@@ -98,9 +104,16 @@ function checkPageStructure(document: Document): void {
       element !== null;
       element = element.nextElementSibling
     ) {
+      totalDepth += depth;
       if (element.localName.toLowerCase() === "img") images += 1;
 
-      if (depth > MAX_ARTICLE_DEPTH || images > MAX_ARTICLE_IMAGES) throw new PageUnreadable();
+      if (
+        depth > MAX_ARTICLE_DEPTH ||
+        totalDepth > MAX_ARTICLE_TOTAL_DEPTH ||
+        images > MAX_ARTICLE_IMAGES
+      ) {
+        throw new PageUnreadable();
+      }
 
       visit(element, depth + 1);
     }
