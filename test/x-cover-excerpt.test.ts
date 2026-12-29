@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { getListedItem } from "../src/features/item/core/item-selection.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { withdrawnQuote } from "./x-passage-race.ts";
+import { reportedGone } from "./x-lease-apply.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
 import { thread, withQuote } from "./x-thread-fixtures.ts";
 
@@ -34,7 +34,7 @@ describe("the cover of an X Item shows the post's own words and leaves out the Q
     await instance.settledItem(itemId);
     assert.equal(await excerpt(), own);
 
-    assert.deepEqual(await withdrawnQuote(instance, quoted), {
+    assert.deepEqual(await reportedGone(instance, quoted), {
       kind: "applied",
       removed: 1,
       refreshed: 0,

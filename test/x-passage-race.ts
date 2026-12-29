@@ -5,7 +5,7 @@ import { SQLiteSelectBase } from "drizzle-orm/sqlite-core";
 import { it, vi } from "vitest";
 
 import type { Instance } from "./instance.ts";
-import { appliedUnderLease } from "./x-lease-apply.ts";
+import { reportedGone } from "./x-lease-apply.ts";
 import { thread } from "./x-thread-fixtures.ts";
 
 type Detail = Awaited<ReturnType<Instance["detail"]>>;
@@ -14,10 +14,6 @@ function passageRead(queries: Parameters<Instance["core"]["db"]["batch"]>[0]): b
   return queries.some(
     (query) => is(query, SQLiteSelectBase) && query.toSQL().sql.includes('from "digest_x_posts"'),
   );
-}
-
-export function withdrawnQuote(instance: Instance, id: string) {
-  return appliedUnderLease(instance, [{ id, action: "delete" }], Date.now());
 }
 
 export function passageRaces(
@@ -51,7 +47,7 @@ export function passageRaces(
       return rows;
     });
 
-    const result = await withdrawnQuote(instance, quoted);
+    const result = await reportedGone(instance, quoted);
 
     assert.ok(replaced);
     assert.equal(

@@ -14,7 +14,7 @@ import { paste, saveProvider, until } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
 import { plantedRow } from "./planted-row.ts";
 import { AUTHOR, AUTHOR_ID, ROOT_ID, lookup, photo, post, searchPage } from "./x-api-fixtures.ts";
-import { appliedUnderLease } from "./x-lease-apply.ts";
+import { reportedGone } from "./x-lease-apply.ts";
 import { xClient } from "./x-thread-client.ts";
 import { reply, thread } from "./x-thread-fixtures.ts";
 import { marked } from "./x-withdraw-item.ts";
@@ -334,7 +334,7 @@ async function faultsOf(
   const marks = marksOf(instance);
   const records = await ownRecordsOf(instance, rest);
 
-  const failed = await appliedUnderLease(instance, [{ id, action: "delete" }], Date.now()).then(
+  const failed = await reportedGone(instance, id).then(
     () => [],
     (error: unknown) => [`the removal of ${part} failed with ${String(error)}`],
   );
@@ -387,8 +387,7 @@ async function readWithoutTheQuote(t: TestContext) {
 }
 
 async function removedAgainWith(instance: Instance): Promise<ReadonlyArray<string>> {
-  const removal = () =>
-    appliedUnderLease(instance, [{ id: PARTS.own.id, action: "delete" }], Date.now());
+  const removal = () => reportedGone(instance, PARTS.own.id);
   const itemId = instance.database.count("select id as n from items where source = 'x'");
   const about = instance.database.rows(NameSchema, TABLES_ABOUT_AN_ITEM);
   const repeated: Array<string> = [];

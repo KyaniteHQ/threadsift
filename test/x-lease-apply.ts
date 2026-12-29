@@ -65,3 +65,7 @@ export async function appliedUnderLease(
 
   return applied.kind === "applied" ? { ...applied, ...counts } : applied;
 }
+
+export function reportedGone(instance: Instance, id: string) {
+  return appliedUnderLease(instance, [{ id, action: "delete" }], Date.now());
+}

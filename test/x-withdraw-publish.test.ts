@@ -5,7 +5,7 @@ import { SQLiteInsertBase, SQLiteSelectBase } from "drizzle-orm/sqlite-core";
 import { it, vi } from "vitest";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { appliedUnderLease } from "./x-lease-apply.ts";
+import { reportedGone } from "./x-lease-apply.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
 import { reply, thread, withQuote } from "./x-thread-fixtures.ts";
 import { marked } from "./x-withdraw-item.ts";
@@ -58,7 +58,7 @@ it.each([
   {
     name: "by the Daily check",
     remove: async (instance: Instance) => {
-      await appliedUnderLease(instance, [{ id: GONE, action: "delete" }], Date.now());
+      await reportedGone(instance, GONE);
     },
     digests: 0,
   },
@@ -142,7 +142,7 @@ it("does not look again for a left-out quoted post that was removed between the 
     assert.equal(rows(), 1);
 
     beforePublishing(async () => {
-      await appliedUnderLease(instance, [{ id: quoted, action: "delete" }], Date.now());
+      await reportedGone(instance, quoted);
       assert.equal(rows(), 0);
       assert.equal(instance.database.rowCount("digests"), 1);
     });
@@ -224,11 +224,7 @@ it.each([
         return batch(...args);
       });
 
-      const result = await appliedUnderLease(
-        instance,
-        [{ id: GONE, action: "delete" }],
-        Date.now(),
-      );
+      const result = await reportedGone(instance, GONE);
       const { postText } = await instance.detail(id);
 
       assert.deepEqual(due, []);

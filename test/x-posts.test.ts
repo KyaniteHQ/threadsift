@@ -7,8 +7,8 @@ import { projectText } from "../src/core/contract/text-projection.ts";
 import { restoredHighlightsAnchored } from "../src/features/item/core/highlight-restored.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { appliedUnderLease } from "./x-lease-apply.ts";
-import { passageRaces, withdrawnQuote } from "./x-passage-race.ts";
+import { appliedUnderLease, reportedGone } from "./x-lease-apply.ts";
+import { passageRaces } from "./x-passage-race.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
 import { reply, thread, withQuote } from "./x-thread-fixtures.ts";
 import { itemRows } from "./x-withdraw-fixtures.ts";
@@ -54,7 +54,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     comment?: Readonly<{ id: string; text: string }>,
   ) => markedIn(instance, id, comment?.text ?? postText ?? "", passage, comment?.id);
 
-  const gone = (id: string) => withdrawnQuote(instance, id);
+  const gone = (id: string) => reportedGone(instance, id);
 
   const fetches = (itemId: number) =>
     instance.database.rowCount("jobs", "kind = 'fetch' and item_id = ?", itemId);
