@@ -21,7 +21,9 @@ for (let at = 1; ; at += 1) {
     db.insert(topics).values({ key: "a" + at, name: "A" }),
     db.insert(topics).values({ key: "b" + at, name: "B" }),
   ]);
-  process.stdout.write(at + "\\n");
+  await new Promise((resolve, reject) => {
+    process.stdout.write(at + "\\n", (error) => (error ? reject(error) : resolve()));
+  });
 }
 `;
 
