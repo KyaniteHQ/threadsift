@@ -1,6 +1,114 @@
 import type { SeedItem } from "./seed-types.ts";
 import { xThread } from "./seed-wire.ts";
 
+const FOUR_BAY = xThread({
+  id: "3000000000000000111",
+  author: "tallow_and_tin_candle",
+  text: "I ran a four-bay NAS for six years. It worked, but it was loud, it idled at 38 W, and the CPU could not transcode one 4K stream.\n\nIf I did it again I would set up the off-site backup first, copy with checksums, and only then retire the NAS.",
+  replies: [
+    {
+      id: "3000000000000000112",
+      parentId: "3000000000000000111",
+      author: "brindle_ops_after_hours",
+      text: "The disconnects are almost always USB autosuspend. Turn it off for the shelf's controller and the drops stop.",
+      likes: 128,
+    },
+    {
+      id: "3000000000000000113",
+      parentId: "3000000000000000112",
+      author: "tallow_and_tin_candle",
+      text: "That was it. With autosuspend off, the 9 TB copy finished in one pass.",
+      likes: 41,
+    },
+    {
+      id: "3000000000000000114",
+      parentId: "3000000000000000111",
+      author: "drifting_byte_collector",
+      text: "Did you try a different cable first?",
+      likes: 3,
+    },
+    {
+      id: "3000000000000000115",
+      parentId: "3000000000000000114",
+      author: "quarry_lane_log_keeper",
+      text: "I ran the same shelf for a year and logged every drop. Every drop came right after the controller went idle, and turning off autosuspend for that one controller fixed it while the rest of the bus kept its power saving.",
+      likes: 64,
+    },
+    {
+      id: "3000000000000000116",
+      parentId: "3000000000000000115",
+      author: "oddly_specific_answers",
+      text: "Same here. A second pass that compares checksums is slow, but it is the only proof that the copy is complete.",
+      likes: 22,
+    },
+    {
+      id: "3000000000000000117",
+      parentId: "3000000000000000111",
+      author: "fernhollow_rack_cabinet",
+      text: "Counterpoint: a NAS gives you hot-swap bays and one vendor to blame. A mini PC with a USB shelf is cheaper, but you own every failure.",
+      likes: 17,
+    },
+  ],
+});
+
+const WAL = xThread({
+  id: "3000000000000000444",
+  author: "page_cache_of_the_week",
+  text: "My small app keeps its database on a network share so two machines can use it. Since I turned on WAL mode, writes fail with a lock error a few times a day.",
+  replies: [
+    {
+      id: "3000000000000000445",
+      parentId: "3000000000000000444",
+      author: "btree_bert_the_indexer",
+      text: "WAL mode needs shared memory between the processes, and a network file system cannot give you that. Keep the file on a local disk.",
+      likes: 212,
+    },
+    {
+      id: "3000000000000000446",
+      parentId: "3000000000000000445",
+      author: "page_cache_of_the_week",
+      text: "So the second machine should talk to the first one over HTTP instead of opening the file?",
+      likes: 31,
+    },
+    {
+      id: "3000000000000000447",
+      parentId: "3000000000000000446",
+      author: "btree_bert_the_indexer",
+      text: "Yes. One process owns the file, and everything else asks it. It took me an afternoon to move over and the locks stopped.",
+      likes: 88,
+    },
+    {
+      id: "3000000000000000448",
+      parentId: "3000000000000000444",
+      author: "rollback_rita_each_time",
+      text: "lol just use postgres",
+      likes: 9,
+    },
+  ],
+});
+
+const KEEBS = xThread({
+  id: "3000000000000000555",
+  author: "stem_and_spring_switches",
+  text: "Every switch still registers cleanly. The adjustable actuation point stayed at 1.2 mm the whole time, and I never went back to the default.\n\nThe one failure was a stabilizer wire that rattled from the first day.",
+  replies: [
+    {
+      id: "3000000000000000556",
+      parentId: "3000000000000000555",
+      author: "dampened_dave_of_foam",
+      text: "Rattling stabilizer wires usually need a dab of dielectric grease on the wire ends, not on the housing. It fixed mine in two minutes.",
+      likes: 54,
+    },
+    {
+      id: "3000000000000000557",
+      parentId: "3000000000000000555",
+      author: "lowprofile_lena_board",
+      text: "The adjustable actuation is the real feature. I set 0.8 mm for the home row and 1.6 mm for the rest, and my typos dropped.",
+      likes: 19,
+    },
+  ],
+});
+
 const LOCAL_FIRST = xThread({
   id: "3000000000000000222",
   author: "mirela_ships_things",
@@ -53,6 +161,66 @@ const HYPHEN = xThread({
 });
 
 export const X_ITEMS: ReadonlyArray<SeedItem> = [
+  {
+    key: "four-bay",
+    url: "https://x.com/tallow_and_tin_candle/status/3000000000000000111",
+    content: FOUR_BAY,
+    digest: {
+      title: "Moved my media server off a four-bay NAS to a mini PC. What I would do differently",
+      topic: "Home servers",
+      tags: ["power draw", "transcoding", "backups"],
+      summary:
+        "A mini PC with an external drive shelf replaced a four-bay NAS and cut idle power by about half.\nThe kept comments agree on one warning: plan the backup path before the move.",
+      keyPoints: [
+        "Idle draw fell from 38 W to 17 W, measured at the wall over a week.",
+        "Hardware transcoding works once the render device is passed to the container.",
+        "A USB drive shelf drops off under load unless its power saving is turned off.",
+      ],
+      keptComments: [
+        "3000000000000000112",
+        "3000000000000000113",
+        "3000000000000000115",
+        "3000000000000000116",
+        "3000000000000000117",
+      ],
+    },
+  },
+  {
+    key: "wal",
+    url: "https://x.com/page_cache_of_the_week/status/3000000000000000444",
+    content: WAL,
+    digest: {
+      title: "WAL mode and a network drive: why the app's database kept locking",
+      topic: "Databases",
+      tags: ["sqlite", "network file systems"],
+      summary:
+        "WAL keeps an index in shared memory, which a network file system cannot share between machines.\nThe fix is one process that owns the file and answers the others over HTTP.",
+      keyPoints: [
+        "SMB and NFS cannot give two machines the shared memory that WAL needs.",
+        "Keep the database file on a local disk.",
+        "Moving to a small server in front of the file took one afternoon.",
+      ],
+      keptComments: ["3000000000000000445", "3000000000000000446", "3000000000000000447"],
+    },
+  },
+  {
+    key: "keebs",
+    url: "https://x.com/stem_and_spring_switches/status/3000000000000000555",
+    content: KEEBS,
+    digest: {
+      title: "Hall effect switches after six months of daily use",
+      topic: "Keyboards",
+      tags: ["switches", "stabilizers"],
+      summary:
+        "The switches held up, and the adjustable actuation point stayed in use.\nThe only failure was a stabilizer wire, which grease on the wire ends fixed.",
+      keyPoints: [
+        "An actuation point of 1.2 mm stayed comfortable for six months.",
+        "Per-key actuation cut typos on the home row.",
+        "Grease goes on the wire ends of a rattling stabilizer, not on the housing.",
+      ],
+      keptComments: ["3000000000000000556", "3000000000000000557"],
+    },
+  },
   {
     key: "local-first",
     url: "https://x.com/mirela_ships_things/status/3000000000000000222",

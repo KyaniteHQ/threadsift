@@ -13,8 +13,6 @@ const READS: ReadonlyArray<readonly [Read, SettingId]> = [
   ["grokBot", "grok-bot"],
   ["botUpdate", "threadsift-bot"],
   ["x", "x-posts"],
-  ["reddit", "reddit"],
-  ["redditAccount", "reddit"],
   ["github", "github"],
   ["backup", "backup"],
   ["dailyCopy", "backup"],

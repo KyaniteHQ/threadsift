@@ -9,7 +9,6 @@ import {
 import { projectText } from "../../src/core/contract/text-projection.ts";
 import type { Instance } from "./instance.ts";
 import { ARTICLE_ITEMS, NOTES } from "./library-articles.ts";
-import { REDDIT_ITEMS } from "./library-reddit.ts";
 import { X_ITEMS } from "./library-x.ts";
 import { picture } from "./pictures.ts";
 import { PASTE_ORDER, saveEarlier, startedId, startReading } from "./saved-dates.ts";
@@ -21,7 +20,7 @@ const SEED_WAIT_MS = 120_000;
 
 const POLL_MS = 100;
 
-const LIBRARY: ReadonlyArray<SeedItem> = [...REDDIT_ITEMS, ...X_ITEMS, ...ARTICLE_ITEMS];
+const LIBRARY: ReadonlyArray<SeedItem> = [...X_ITEMS, ...ARTICLE_ITEMS];
 
 const ITEMS: ReadonlyArray<SeedItem> = PASTE_ORDER.flatMap((key) =>
   LIBRARY.filter((item) => item.key === key),

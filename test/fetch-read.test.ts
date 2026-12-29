@@ -18,9 +18,9 @@ import { atClock } from "./clock-fixtures.ts";
 import { recordingFetcher } from "./fetcher-record.ts";
 import { Instance } from "./instance.ts";
 import { paste, until } from "./library-fixtures.ts";
+import { oldRedditItem, redditAddressOf } from "./old-reddit-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
 import { keepPassage, textHolding } from "./passage-fixtures.ts";
-import { readerOf, redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
 import { withSteppedClock } from "./stepped-clock.ts";
 
 const DEADLINE_MS = 10_000;
@@ -126,23 +126,13 @@ describe("what a fetch job reads, and from whom", () => {
     );
   });
 
-  it("asks a plug-in for a Reddit post only while the library holds no thread of it", async () => {
+  it("never asks a plug-in for a Reddit post, because its text is not read", async () => {
     const { asked, ports } = recordingPorts();
-    const id = await readerOf(() => instance).paste("held1", { content: threadOf("held1") });
-
-    await instance.settledItem(id);
-
-    const job = await claimedFetch(id, redditAddressOf("held1"));
+    const id = oldRedditItem(instance, "plugged");
+    const job = await claimedFetch(id, redditAddressOf("plugged"));
 
     await readJob(ports, job, null, AbortSignal.timeout(DEADLINE_MS));
     assert.deepEqual(asked, []);
-
-    instance.database.exec("delete from threads where item_id = ?", id);
-
-    const answer = await readJob(ports, job, null, AbortSignal.timeout(DEADLINE_MS));
-
-    assert.deepEqual(asked, [redditAddressOf("held1")]);
-    assert.ok(answer.kind === "fetched" && answer.fetched.status === "ok");
   });
 
   it("asks a plug-in before the site, and the site not at all when the plug-in claims the link or fails", async () => {

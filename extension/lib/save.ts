@@ -1,26 +1,28 @@
 import { browser } from "wxt/browser";
 import { z } from "zod";
 
-import { hostOf, isTrackingParam } from "../../src/core/contract/links.ts";
+import { hostOf, isRedditLink, isTrackingParam } from "../../src/core/contract/links.ts";
 import { SuppliedPageSchema } from "../../src/core/contract/supplied-page.ts";
 import { holdsInstanceAccess } from "./config.ts";
 import type { Config } from "./config.ts";
 import { loadConfig } from "./credentials.ts";
-import { fetchThread, pageCompleteness } from "./reddit-thread.ts";
-import type { ThreadTab } from "./reddit-thread.ts";
 import { send } from "./save-request.ts";
+import { CAPTURE_DEADLINE_MS } from "./state.ts";
 import type { SaveState } from "./state.ts";
 import { resultInTab } from "./tab-result.ts";
 
 const CapturedSchema = SuppliedPageSchema.extend({ url: z.string() });
 
-const CAPTURE_DEADLINE_MS = 60_000;
-
 const WEB_PAGE = /^https?:/u;
 
 export type CapturedPage = Readonly<z.infer<typeof CapturedSchema>>;
 
-async function activeTab(): Promise<ThreadTab | null> {
+interface WebTab {
+  readonly id: number;
+  readonly url: string;
+}
+
+async function activeTab(): Promise<WebTab | null> {
   const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
   const url = tab?.url ?? "";
 
@@ -50,10 +52,8 @@ function isSamePage(started: string, captured: string): boolean {
   return URL.canParse(captured) && pageKey(captured) === pageKey(started);
 }
 
-async function saveTab(config: Readonly<Config>, tab: Readonly<ThreadTab>): Promise<SaveState> {
-  const thread = await fetchThread(tab);
-
-  if (thread !== null) return send(config, thread);
+async function saveTab(config: Readonly<Config>, tab: Readonly<WebTab>): Promise<SaveState> {
+  if (isRedditLink(tab.url)) return send(config, { url: tab.url });
 
   const captured = await capturedPage(tab.id);
 
@@ -63,7 +63,7 @@ async function saveTab(config: Readonly<Config>, tab: Readonly<ThreadTab>): Prom
 
   const { url, ...page } = captured;
 
-  return send(config, { body: { url, page }, completeness: pageCompleteness(tab) });
+  return send(config, { url, page });
 }
 
 export async function savePage(): Promise<SaveState> {

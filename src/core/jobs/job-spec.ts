@@ -31,7 +31,6 @@ interface Declaration<Kind extends JobKind> {
   readonly attempt: (ports: JobPorts, job: ClaimOf<Kind>) => Promise<JobOutcome>;
   readonly exhausted?: (db: Database, job: ClaimOf<Kind>) => JobWrites;
   readonly closing?: (db: Database, job: ClaimOf<Kind>, how: Closing) => JobWrites;
-  readonly afterClosed?: (ports: JobPorts, job: ClaimOf<Kind>, closed: boolean) => Promise<void>;
 }
 
 interface ItemGates {
@@ -69,7 +68,7 @@ function inputHolds(input: Readonly<InputFact>, job: ClaimedItemJob) {
 
 export function defineJob<Kind extends JobKind>(
   kind: Kind,
-  { deadlineMs, attempt, exhausted, closing, afterClosed }: Declaration<Kind>,
+  { deadlineMs, attempt, exhausted, closing }: Declaration<Kind>,
 ): JobSpec<Kind> {
   return {
     kind,
@@ -79,10 +78,6 @@ export function defineJob<Kind extends JobKind>(
     exhausted: exhausted === undefined ? undefined : (db, job) => exhausted(db, claimOf(kind, job)),
     closing:
       closing === undefined ? undefined : (db, job, how) => closing(db, claimOf(kind, job), how),
-    afterClosed:
-      afterClosed === undefined
-        ? undefined
-        : (ports, job, closed) => afterClosed(ports, claimOf(kind, job), closed),
   };
 }
 

@@ -15,7 +15,6 @@ import { digests, githubRepos, itemRevisions, items } from "../../../core/schema
 import { countQueries, filterCounts, itemConditions, listScope } from "./item-filters.ts";
 import type { ItemFilters, ItemScope } from "./item-filters.ts";
 import { LIST_CARD_COLUMNS, VIEW_INPUT_COLUMNS } from "./item-view-columns.ts";
-import { FILLABLE_COLUMNS } from "./thread-view-columns.ts";
 
 const ITEM_IDENTITY = {
   id: items.id,
@@ -69,7 +68,6 @@ export function selectItems<Fields extends typeof ITEM_COLUMNS>(
       ...STATUS_VIEW_COLUMNS,
       ...DIGEST_VIEW_COLUMNS,
       inputs: VIEW_INPUT_COLUMNS,
-      ...FILLABLE_COLUMNS,
       stars: githubRepos.stars,
     })
     .from(items)

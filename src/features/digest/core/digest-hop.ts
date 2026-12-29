@@ -33,8 +33,6 @@ function pageTextOf(fetched: Readonly<Fetched>): PageText | null {
       return { title, text: content.postText };
     case "github-repo":
       return content.readme === null ? null : { title, text: content.readme };
-    case "page":
-    case "empty-page":
     case "thread":
     case "link":
     case "unread":

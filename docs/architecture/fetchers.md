@@ -11,7 +11,7 @@
 - Defuddle gets a `fetch` that refuses everything, because some of its extractors call the global `fetch` outside the guard.
 - The Worker build points `turndown` and `domino` at their Node builds, or workerd returns raw HTML.
 - An Instance renders no pages. A page that needs JavaScript or a sign-in comes through the Extension.
-- A supplied page is refused when the Item already has a thread, and never taken for X, GitHub or a short link.
+- A supplied page is never taken for Reddit, X, GitHub or a short link.
 
 ## URLs and short links
 
@@ -20,8 +20,7 @@
 
 ## Reddit
 
-- Anonymous `.json` answers 403, and Reddit gives no new API keys. So the server asks reddit.com for a thread only with the session of the account the owner connected.
-- A 403 means blocked, not signed out. One refused thread, or one 403 from `me.json`, does not expire the session.
+- Nothing reads the text or the comments of a Reddit post: Reddit's User Agreement forbids scraping without written consent, anonymous `.json` answers 403, and Reddit gives no new API keys. The title, author and community come from its embed service, `oembed`. A plug-in is never asked for a Reddit link.
 
 ## X API
 

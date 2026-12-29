@@ -182,41 +182,26 @@ type StoredNode = Readonly<
   Pick<StoredThread["nodes"][number], "id" | "parentId" | "kind" | "body" | "eligible">
 >;
 
-type Capture = readonly [
-  nodes: ReadonlyArray<StoredNode>,
-  headers: ReadonlyArray<Readonly<{ linkedUrl: string | null }>>,
-];
-
 function captureAt(db: Database, itemId: number, generation: Readonly<SQLWrapper>) {
-  return [
-    db
-      .select({
-        id: threadComments.id,
-        parentId: threadComments.parentId,
-        kind: threadComments.kind,
-        body: threadComments.body,
-        eligible: threadComments.eligible,
-      })
-      .from(threadComments)
-      .where(
-        and(eq(threadComments.itemId, itemId), sql`${threadComments.generation} = ${generation}`),
-      )
-      .orderBy(asc(threadComments.position)),
-    db
-      .select({ linkedUrl: threads.linkedUrl })
-      .from(threads)
-      .where(and(eq(threads.itemId, itemId), sql`${threads.generation} = ${generation}`)),
-  ] as const;
+  return db
+    .select({
+      id: threadComments.id,
+      parentId: threadComments.parentId,
+      kind: threadComments.kind,
+      body: threadComments.body,
+      eligible: threadComments.eligible,
+    })
+    .from(threadComments)
+    .where(
+      and(eq(threadComments.itemId, itemId), sql`${threadComments.generation} = ${generation}`),
+    )
+    .orderBy(asc(threadComments.position));
 }
 
-function holds(
-  [stored, [header]]: Readonly<Capture>,
-  fresh: Readonly<StoredThread> | null,
-): boolean {
+function holds(stored: ReadonlyArray<StoredNode>, fresh: Readonly<StoredThread> | null): boolean {
   const nodes = fresh?.nodes ?? [];
 
   return (
-    (header?.linkedUrl ?? null) === (fresh?.source === "reddit" ? fresh.linkedUrl : null) &&
     stored.length === nodes.length &&
     stored.every((node, at) => {
       const next = nodes[at];
@@ -235,23 +220,22 @@ function holds(
 
 export function captureReads(db: Database, itemId: number) {
   return [
-    ...captureAt(db, itemId, sql`(${latestGeneration(itemId)})`),
-    ...captureAt(db, itemId, readGeneration(itemId)),
+    captureAt(db, itemId, sql`(${latestGeneration(itemId)})`),
+    captureAt(db, itemId, readGeneration(itemId)),
     db.select({ generation: digests.generation }).from(digests).where(eq(digests.itemId, itemId)),
   ] as const;
 }
 
 export function captureCompared(
-  [newestNodes, newestHeaders, coveredNodes, coveredHeaders, [stored]]: Readonly<
-    [...Capture, ...Capture, ReadonlyArray<Readonly<{ generation: number }>>]
-  >,
+  [newest, covered, [stored]]: readonly [
+    ReadonlyArray<StoredNode>,
+    ReadonlyArray<StoredNode>,
+    ReadonlyArray<Readonly<{ generation: number }>>,
+  ],
   fresh: Readonly<StoredThread> | null,
 ) {
   return {
-    same: holds([newestNodes, newestHeaders], fresh),
-    digestAt:
-      stored !== undefined && holds([coveredNodes, coveredHeaders], fresh)
-        ? stored.generation
-        : null,
+    same: holds(newest, fresh),
+    digestAt: stored !== undefined && holds(covered, fresh) ? stored.generation : null,
   };
 }

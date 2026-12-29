@@ -83,35 +83,21 @@ export function imageOf(
   return { start, end, destination, alt: node.alt ?? "", title: node.title ?? null };
 }
 
-interface MarkdownScan {
-  readonly images: ReadonlyArray<MarkdownImage>;
-  readonly links: ReadonlyArray<string>;
-}
-
-export const NOTHING_SCANNED: MarkdownScan = { images: [], links: [] };
-
 export function markdownTree(markdown: string) {
   const nodes = treeNodes<MarkdownNode>(PROCESSOR.parse(markdown));
   const definition = definitionsOf(nodes);
   return { nodes, definition };
 }
 
-export function scanMarkdown(markdown: string, wantsLinks: boolean): MarkdownScan {
-  if (!wantsLinks && !markdown.includes("![")) return NOTHING_SCANNED;
+export function imagesIn(markdown: string): ReadonlyArray<MarkdownImage> {
+  if (!markdown.includes("![")) return [];
 
   const { nodes, definition } = markdownTree(markdown);
 
-  return {
-    images: nodes
-      .filter(({ type }) => type === "image" || type === "imageReference")
-      .map((node) => imageOf(node, definition))
-      .filter((image) => image !== null),
-    links: wantsLinks
-      ? nodes
-          .filter(({ type }) => type === "link" || type === "linkReference")
-          .flatMap((node) => destinationOf(node, definition, "link") ?? [])
-      : [],
-  };
+  return nodes
+    .filter(({ type }) => type === "image" || type === "imageReference")
+    .map((node) => imageOf(node, definition))
+    .filter((image) => image !== null);
 }
 
 export function altText(alt: string): string {

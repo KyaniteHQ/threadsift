@@ -2,7 +2,7 @@ export const FETCH_DEADLINE_MS = 120_000;
 
 export const X_VERIFY_DEADLINE_MS = 90_000;
 
-export const FILL_DEADLINE_MS = 90_000;
+export const INSTANCE_CALL_DEADLINE_MS = 25_000;
 
 export const HOP_DEADLINE_MS = 8000;
 

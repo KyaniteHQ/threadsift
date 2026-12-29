@@ -9,7 +9,7 @@ import {
   ItemDetailResponseSchema,
   ItemListResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
-import { INSTANCE_CALL_DEADLINE_MS } from "../src/core/contract/reddit-relay-contract.ts";
+import { INSTANCE_CALL_DEADLINE_MS } from "../src/core/contract/request-waits.ts";
 import { ROOT } from "./extension-files.ts";
 import { startInstance } from "./sample-instance/instance.ts";
 import type { Instance } from "./sample-instance/instance.ts";

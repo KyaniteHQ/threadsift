@@ -64,7 +64,6 @@ const TOKENS: ReadonlyArray<{
     allowed: CALLS.filter((call) => call !== "delete" && call !== "replacePage"),
   },
   { scopes: ALL, allowed: CALLS },
-  { scopes: ["read", "reddit"], allowed: READ },
 ];
 
 const link = (tag: string): string => `https://x.com/someone/status/${tag}`;
@@ -189,20 +188,19 @@ describe("an agent token calls only what its scopes allow", () => {
     await createAgentToken(instance, "listed default");
     await createAgentToken(instance, "listed two", { scopes: ["read", "delete"] });
     await createAgentToken(instance, "listed digest", { scopes: ["digest"] });
-    await createAgentToken(instance, "listed reddit", { scopes: ["read", "reddit"] });
 
     const { tokens } = await instance.read("GET", "/api/tokens", TokenListResponseSchema);
 
     assert.deepEqual(
-      ["listed default", "listed two", "listed digest", "listed reddit"].map(
+      ["listed default", "listed two", "listed digest"].map(
         (name) => tokens.find((each) => each.name === name)?.scopes,
       ),
-      [["read", "add"], ["read", "delete"], ["digest"], ["read", "reddit"]],
+      [["read", "add"], ["read", "delete"], ["digest"]],
     );
   });
 });
 
-describe("a token whose stored scopes are unreadable", () => {
+describe("a token with stored scopes that the instance does not know", () => {
   let instance: Instance;
 
   const store = (id: number, scopes: string): void => {
@@ -215,6 +213,19 @@ describe("a token whose stored scopes are unreadable", () => {
   });
 
   afterAll(() => instance.close());
+
+  it("keeps its other scopes when it was made with the Reddit scope of an older version", async () => {
+    const { id, value } = await createAgentToken(instance, "older version", { scopes: ["read"] });
+
+    store(id, JSON.stringify(["read", "reddit"]));
+
+    assert.equal((await instance.sendWithToken(value, "GET", "/api/items")).status, 200);
+    assert.equal((await instance.sendWithToken(value, "POST", "/api/items", {})).status, 403);
+
+    const { tokens } = await instance.read("GET", "/api/tokens", TokenListResponseSchema);
+
+    assert.deepEqual(tokens.find((each) => each.id === id)?.scopes, ["read"]);
+  });
 
   it("lists its scopes as unreadable, and each call answers the 403 of a token that lacks the scope", async () => {
     const lacking = await createAgentToken(instance, "lacks read", { scopes: ["add"] });

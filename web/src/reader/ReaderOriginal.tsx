@@ -7,18 +7,12 @@ import { OriginalPost } from "./OriginalPost.tsx";
 import type { ReportHeadings } from "./post-headings.ts";
 import { postTextOf } from "./reader-sections.ts";
 import type { SectionIds } from "./reader-sections.ts";
-import { FILL_NOTE, NO_POST_TEXT, NO_README, archiveNote } from "./reader-text.ts";
+import { NO_POST_TEXT, NO_README, archiveNote } from "./reader-text.ts";
 import { ReaderTokenRefused } from "./ReaderTokenRefused.tsx";
 import { RepositoryBlock } from "./RepositoryBlock.tsx";
 
-function waitsForThread(item: Readonly<Item>): boolean {
-  return item.fillable && item.status !== "processing";
-}
-
 function missingTextNote(item: Readonly<Item>, hasLink: boolean): string | null {
   if (item.status === "processing") return processingTitle(item);
-
-  if (waitsForThread(item)) return null;
 
   if (item.kind === "github-repo" && item.fetch === "ok") return NO_README;
 
@@ -57,7 +51,6 @@ export function Original({
       {detail.repository === null ? null : (
         <RepositoryBlock repository={detail.repository} now={now} />
       )}
-      {waitsForThread(item) ? <p className="rd-note">{FILL_NOTE}</p> : null}
       {detail.comments.archive === null ? null : (
         <p className="rd-note">{archiveNote(detail.comments.archive, now)}</p>
       )}

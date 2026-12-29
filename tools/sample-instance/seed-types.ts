@@ -18,24 +18,6 @@ export interface SeedHighlight {
   readonly exact: string;
 }
 
-export interface Comment {
-  readonly id: string;
-  readonly author: string;
-  readonly body: string;
-  readonly score: number;
-  readonly replies?: ReadonlyArray<Comment>;
-}
-
-export interface RedditPost {
-  readonly id: string;
-  readonly subreddit: string;
-  readonly title: string;
-  readonly author: string;
-  readonly text: string;
-  readonly comments: ReadonlyArray<Comment>;
-  readonly total: number;
-}
-
 export interface XPost {
   readonly id: string;
   readonly author: string;

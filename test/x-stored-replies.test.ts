@@ -5,7 +5,7 @@ import { it } from "vitest";
 import { fewerXRepliesThanStored } from "../src/features/item/core/stored-x-replies.ts";
 import type { ThreadNode } from "../src/features/source/core/thread-rows.ts";
 import { Instance } from "./instance.ts";
-import { REDDIT_THREAD, paste } from "./library-fixtures.ts";
+import { SAVED_THREAD, paste } from "./library-fixtures.ts";
 
 const reply = (byAuthor: boolean): ThreadNode => ({
   id: "r1",
@@ -29,8 +29,7 @@ it("counts the stored replies in all, and those of other people on their own", a
 
   const item = await paste(instance, "thread", {
     title: "Thread",
-    url: "https://www.reddit.com/r/science/comments/q1/a_thread/",
-    content: JSON.stringify(REDDIT_THREAD),
+    ...SAVED_THREAD,
   });
   const fewer = (nodes: ReadonlyArray<ThreadNode>) =>
     fewerXRepliesThanStored(instance.core.db, item, { nodes, posts: [] });

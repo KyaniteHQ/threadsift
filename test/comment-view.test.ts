@@ -7,8 +7,14 @@ import type { CommentRow, ThreadReport } from "../src/core/contract/comment-view
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import type { Json } from "./instance.ts";
-import { FACT, readerOf, threadOf } from "./reader-thread-fixtures.ts";
+import { FACT, readerOf, replyOf, threadOf } from "./reader-thread-fixtures.ts";
 import { DIGEST } from "./x-thread-client.ts";
+
+const KEPT = "1000000000000001000";
+
+const OTHER = "1000000000000001100";
+
+const MARKED = "1000000000000001200";
 
 describe("the Reader shows the comments that pass the script's first step until a Digest covers the thread, then the Kept ones", () => {
   let instance: Instance;
@@ -30,37 +36,40 @@ describe("the Reader shows the comments that pass the script's first step until 
     return saved;
   };
 
-  it("shows the Kept comments, named in any letter case, the stub of a dropped parent once a Digest covers the thread, also after Digests of another Item", async () => {
-    const id = await paste("kept1", {
-      content: threadOf("kept1"),
-      digest: { ...DIGEST, keptComments: ["T1_C3"] },
+  it("shows the Kept comments and the stub of a dropped parent once a Digest covers the thread, also after Digests of another Item", async () => {
+    const id = await paste(KEPT, {
+      content: threadOf(KEPT),
+      digest: { ...DIGEST, keptComments: [replyOf(KEPT, 3)] },
     });
 
     const row = await listed(id);
 
     assert.deepEqual(await view(id), { filter: "kept" });
-    assert.deepEqual(await nodes(id), ["stub:c2", "comment:c3"]);
+    assert.deepEqual(await nodes(id, KEPT), ["stub:2", "comment:3"]);
     assert.deepEqual(row?.commentCount, { filter: "kept", shown: 1, kept: 1, total: 6 });
 
-    const other = { digest: { ...DIGEST, keptComments: ["c6"] } };
+    const other = { digest: { ...DIGEST, keptComments: [replyOf(OTHER, 6)] } };
 
-    await paste("other1", { content: threadOf("other1"), ...other });
-    await paste("other1", { content: threadOf("other1", { selftext: "An edit." }), ...other });
+    await paste(OTHER, { content: threadOf(OTHER), ...other });
+    await paste(OTHER, { content: threadOf(OTHER, "An edit."), ...other });
 
-    assert.deepEqual(await nodes(id), ["stub:c2", "comment:c3"]);
+    assert.deepEqual(await nodes(id, KEPT), ["stub:2", "comment:3"]);
   });
 
-  it("lets the owner keep a Highlight on a comment the Reader shows, named in any letter case, refuses one on a comment it does not show, and keeps the shown one, still attached, after a Digest drops it and a Paste brings no Digest", async () => {
-    const id = await paste("mark1", { content: threadOf("mark1") });
+  it("lets the owner keep a Highlight on a comment the Reader shows, refuses one on a comment it does not show, and keeps the shown one, still attached, after a Digest drops it and a Paste brings no Digest", async () => {
+    const id = await paste(MARKED, { content: threadOf(MARKED) });
     const detail = await instance.detail(id);
 
-    assert.deepEqual(await nodes(id), ["comment:c1", "stub:c2", "comment:c3", "comment:c6"]);
+    assert.deepEqual(await nodes(id, MARKED), ["comment:1", "stub:2", "comment:3", "comment:6"]);
     assert.deepEqual((await listed(id))?.commentCount, {
       filter: "unfiltered",
       shown: 3,
       total: 6,
     });
-    assert.partialDeepStrictEqual(detail.comments.nodes[0], { id: "c1", kind: "comment" });
+    assert.partialDeepStrictEqual(detail.comments.nodes[0], {
+      id: replyOf(MARKED, 1),
+      kind: "comment",
+    });
 
     const path = `/api/items/${String(id)}/highlights`;
     const revision = detail.highlights.revisions.comments;
@@ -70,44 +79,27 @@ describe("the Reader shows the comments that pass the script's first step until 
     const selector = selectorIn(body, "sqlite3 app.db");
 
     const shown = await instance.send("POST", path, {
-      target: { kind: "comment", commentId: "c1" },
+      target: { kind: "comment", commentId: replyOf(MARKED, 1) },
       revision,
       selector,
     });
 
     assert.equal(shown.status, 201, shown.body);
 
-    const prefixed = await instance.send("POST", path, {
-      target: { kind: "comment", commentId: "t1_c1" },
-      revision,
-      selector,
-    });
-
-    assert.equal(prefixed.status, 400, prefixed.body);
-
-    const upper = await instance.send("POST", path, {
-      target: { kind: "comment", commentId: "C1" },
-      revision,
-      selector,
-    });
-
-    assert.equal(upper.status, 200, upper.body);
-    assert.equal(upper.body, shown.body);
-
     const hidden = await instance.send("POST", path, {
-      target: { kind: "comment", commentId: "c5" },
+      target: { kind: "comment", commentId: replyOf(MARKED, 5) },
       revision,
       selector: { exact: "lol", prefix: "", suffix: "", hint: 0 },
     });
 
     assert.equal(hidden.status, 404);
 
-    await paste("mark1", {
-      content: threadOf("mark1"),
-      digest: { ...DIGEST, keptComments: ["c6"] },
+    await paste(MARKED, {
+      content: threadOf(MARKED),
+      digest: { ...DIGEST, keptComments: [replyOf(MARKED, 6)] },
     });
 
-    assert.deepEqual(await nodes(id), ["comment:c1", "comment:c6"]);
+    assert.deepEqual(await nodes(id, MARKED), ["comment:1", "comment:6"]);
     assert.deepEqual((await listed(id))?.commentCount, {
       filter: "kept",
       shown: 2,
@@ -115,7 +107,7 @@ describe("the Reader shows the comments that pass the script's first step until 
       total: 6,
     });
 
-    await paste("mark1", { content: threadOf("mark1") });
+    await paste(MARKED, { content: threadOf(MARKED) });
 
     assert.deepEqual(
       (await instance.detail(id)).highlights.items.map(({ status }) => status),

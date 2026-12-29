@@ -5,6 +5,7 @@ import { inspect } from "node:util";
 import type { SuppliedDigest } from "../src/core/contract/digest-schema.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import type { Instance, Json } from "./instance.ts";
+import { reply, thread } from "./x-thread-fixtures.ts";
 
 export const SETTLE_DEADLINE_MS = 20_000;
 
@@ -17,46 +18,24 @@ export const REFUSED_ADDRESS = "http://127.0.0.1:9/v1";
 const SENTENCE =
   "Copying the database file while the writer is busy can tear a page, so take the copy with the online backup command instead.";
 
-export const REDDIT_THREAD = [
-  {
-    kind: "Listing",
-    data: {
-      children: [
-        {
-          kind: "t3",
-          data: {
-            id: "q1",
-            title: "A thread",
-            author: "asker",
-            subreddit: "science",
-            selftext: "Nothing to see.",
-            created_utc: 1_700_000_000,
-            num_comments: 1,
-          },
-        },
+const SAVED_POST = "1000000000000003000";
+
+export const SAVED_REPLY = "1000000000000003001";
+
+export const SAVED_THREAD = {
+  url: `https://x.com/asker/status/${SAVED_POST}`,
+  content: JSON.stringify(
+    thread(
+      [
+        reply(BigInt(SAVED_REPLY), SAVED_POST, {
+          author: "replier",
+          text: "A quasar decoder remark that explains the lattice trick in detail.",
+        }),
       ],
-    },
-  },
-  {
-    kind: "Listing",
-    data: {
-      children: [
-        {
-          kind: "t1",
-          data: {
-            id: "c1",
-            author: "someone",
-            body: "A quasar decoder remark that explains the lattice trick in detail.",
-            parent_id: "t3_q1",
-            score: 5,
-            created_utc: 1_700_000_100,
-            replies: "",
-          },
-        },
-      ],
-    },
-  },
-];
+      { id: SAVED_POST, author: "asker", text: "Nothing to see." },
+    ),
+  ),
+};
 
 interface Fixture
   extends

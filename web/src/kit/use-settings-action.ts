@@ -120,7 +120,6 @@ interface ButtonSet<Check extends string> {
   readonly checkTip?: string;
   readonly explainedBy?: string | undefined;
   readonly press: { readonly check: () => void; readonly remove: () => void };
-  readonly saveTone?: ButtonTone;
 }
 
 function shownButton(labels: Labels, reason: Unavailable, explainedBy: string | undefined) {
@@ -133,11 +132,8 @@ function shownButton(labels: Labels, reason: Unavailable, explainedBy: string | 
   };
 }
 
-interface FormSet<Check extends string, Extra extends string> extends Omit<
-  ButtonSet<Check>,
-  "press"
-> {
-  readonly failed: Readonly<Record<"save" | "remove" | Check | Extra, string>>;
+interface FormSet<Check extends string> extends Omit<ButtonSet<Check>, "press"> {
+  readonly failed: Readonly<Record<"save" | "remove" | Check, string>>;
   readonly tasks: Readonly<Record<"save" | "remove" | Check, Task>>;
 }
 
@@ -148,7 +144,6 @@ export function useActionButtons<Check extends string>({
   checkTip,
   explainedBy,
   press,
-  saveTone = "main",
 }: Readonly<ButtonSet<Check>>) {
   const { save: saveReason, remove: removeReason } = unavailable;
   const checkReason = unavailable[check];
@@ -158,7 +153,7 @@ export function useActionButtons<Check extends string>({
       {
         action: "save",
         ...shownButton(labels.save, saveReason, explainedBy),
-        tone: saveTone,
+        tone: "main",
       },
       {
         action: check,
@@ -184,18 +179,17 @@ export function useActionButtons<Check extends string>({
       explainedBy,
       press.check,
       press.remove,
-      saveTone,
     ],
   );
 }
 
-export function useActionForm<Check extends string, Extra extends string = never>({
+export function useActionForm<Check extends string>({
   failed,
   tasks,
   ...buttonSet
-}: Readonly<FormSet<Check, Extra>>) {
+}: Readonly<FormSet<Check>>) {
   const { check, unavailable } = buttonSet;
-  const { flow, run } = useActionFlow<"save" | "remove" | Check | Extra>(failed);
+  const { flow, run } = useActionFlow<"save" | "remove" | Check>(failed);
 
   const submit = useAction({
     run,
@@ -224,7 +218,6 @@ export function useActionForm<Check extends string, Extra extends string = never
   });
 
   return {
-    run,
     submit,
     buttons,
     running: runningAction(flow),

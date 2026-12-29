@@ -6,7 +6,6 @@ import { z } from "zod";
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
 import { isStored } from "./guarded-delete-fixtures.ts";
 import { Instance, ORIGIN } from "./instance.ts";
-import { redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
 import { storedItem } from "./reading-fixtures.ts";
 
 const BODY_BYTES = 64 * 1024;
@@ -57,18 +56,6 @@ describe("the limits and refusals of the HTTP API", () => {
     assert.deepEqual(await save("a", free + 1, "over"), [413, "too-large"]);
     assert.deepEqual(await save("ş", free / 2 + 1, "letters"), [413, "too-large"]);
     assert.equal(instance.database.rowCount("items"), before + 1);
-  });
-
-  it("saves nothing for a fill of a thread that no Item waits for", async () => {
-    const saved = await instance.send("POST", "/api/items", {
-      url: redditAddressOf("fill1"),
-      content: threadOf("fill1"),
-      fill: true,
-    });
-
-    assert.equal(saved.status, 409);
-    assert.equal(RefusalSchema.parse(JSON.parse(saved.body)).code, "not-waiting");
-    assert.equal(instance.database.rowCount("threads"), 0);
   });
 
   it("searches for 200 characters and refuses one more", async () => {

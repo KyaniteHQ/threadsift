@@ -51,10 +51,8 @@ describe("writes of one batch that depend on the write before them", () => {
             content: {
               kind: "thread",
               thread: {
-                source: "x",
                 title: null,
                 author: "someone",
-                community: null,
                 postedAt: null,
                 postText: "The words.",
                 nodes: [],

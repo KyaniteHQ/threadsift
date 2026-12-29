@@ -5,12 +5,12 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { Database } from "../../../core/kernel/database.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { media, xAuthors } from "../../../core/schema/schema.ts";
-import type { XThread } from "../../source/core/stored-thread.ts";
+import type { StoredThread } from "../../source/core/stored-thread.ts";
 
 export function authorWrites(
   db: Database,
   itemId: Readonly<SQLWrapper>,
-  { authors = [] }: Readonly<Pick<XThread, "authors">>,
+  { authors = [] }: Readonly<Pick<StoredThread, "authors">>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     db.delete(xAuthors).where(eq(xAuthors.itemId, itemId)),

@@ -16,19 +16,9 @@ export interface PlacedXPost {
   readonly end: number;
 }
 
-export interface RedditThread extends ParsedThread {
-  readonly source: "reddit";
-  readonly linkedUrl: string | null;
-  readonly postLink: string | null;
-  readonly archivedAt: number | null;
-}
-
-export interface XThread extends ParsedThread {
-  readonly source: "x";
+export interface StoredThread extends ParsedThread {
   readonly authors?: ReadonlyArray<AuthorSource>;
   readonly posts: ReadonlyArray<PlacedXPost>;
 }
-
-export type StoredThread = RedditThread | XThread;
 
 export type StoredParse = ThreadParse<StoredThread>;

@@ -10,7 +10,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { commit, sequence, written } from "../../../core/library-hold/change.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
-import { hasNoThread, holdsNoContent } from "../../item/core/address-conditions.ts";
+import { holdsNoContent } from "../../item/core/address-conditions.ts";
 import { itemRead } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
 import { queuedPage } from "../../item/core/pasted-item.ts";
@@ -111,11 +111,7 @@ export async function savePaged(
   const { db } = ports;
   const { normalizedUrl } = link;
   const policyGuard =
-    policy === "only-without-content"
-      ? holdsNoContent(normalizedUrl)
-      : link.source === "reddit"
-        ? hasNoThread(normalizedUrl)
-        : evenIfOvertaken(sql`1`);
+    policy === "only-without-content" ? holdsNoContent(normalizedUrl) : evenIfOvertaken(sql`1`);
   const shortLink = insertGuard(db, holdsShortAddress(db, normalizedUrl), "outcome");
   const saving = sequence({
     page: queuedPage(db, paste, link, JSON.stringify(page)),

@@ -82,7 +82,7 @@ it("says that a sent thread made a new Item only the first time", async () => {
         instance.core,
         { ...parseLink(address), address, addedByToken: null },
         parsed.thread,
-        { supplied: { kind: "keep" }, requires: undefined },
+        { supplied: { kind: "keep" }, requires: sql`1` },
       );
 
     assert.deepEqual(await sent(), { kind: "published", created: true });

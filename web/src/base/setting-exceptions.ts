@@ -4,7 +4,6 @@ import type { BotUpdateView } from "../../../src/core/contract/bot-install-contr
 import type { ExportStatus } from "../../../src/core/contract/export-contract.ts";
 import type { GithubSettingsView } from "../../../src/core/contract/github-contract.ts";
 import type { GrokBotView } from "../../../src/core/contract/grok-bot-contract.ts";
-import type { RedditAccountView } from "../../../src/core/contract/reddit-account-contract.ts";
 import type { RestoreStatus } from "../../../src/core/contract/restore-contract.ts";
 import type { XApiSettingsView } from "../../../src/core/contract/x-api-contract.ts";
 
@@ -15,8 +14,6 @@ const EXCEPTION_TEXT = {
   noCredit: "No credit",
   checkFailed: "Check failed",
   updateRefused: "Update refused",
-  sessionUnreadable: "Session unreadable",
-  sessionExpired: "Session expired",
   resetCodeSet: "Reset code still set",
   restoreFailed: "Restore failed",
   restoreStopped: "Restore stopped",
@@ -54,12 +51,6 @@ export function grokBotException({ key }: GrokBotView): Exception | null {
 
 export function botUpdateException({ bot }: BotUpdateView): Exception | null {
   return bot.state === "refused" ? EXCEPTION_TEXT.updateRefused : null;
-}
-
-export function redditException({ state }: RedditAccountView): Exception | null {
-  if (state === "unreadable") return EXCEPTION_TEXT.sessionUnreadable;
-
-  return state === "expired" ? EXCEPTION_TEXT.sessionExpired : null;
 }
 
 export function ownerKeyException(spentResetCodeIn: ConfigHome | null): Exception | null {

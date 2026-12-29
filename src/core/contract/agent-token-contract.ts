@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { WholeCount } from "./whole-count.ts";
 
-export const SCOPES = ["read", "add", "digest", "delete", "reddit"] as const;
+export const SCOPES = ["read", "add", "digest", "delete"] as const;
 
 export type Scope = (typeof SCOPES)[number];
 

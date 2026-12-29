@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import { z } from "zod";
 
-import { scanMarkdown } from "../src/core/kernel/markdown-images.ts";
+import { imagesIn } from "../src/core/kernel/markdown-images.ts";
 import type { Network } from "../src/core/kernel/network.ts";
 import { settledFetch } from "../src/features/item/core/fetch-content.ts";
 import { fetchJob } from "./fetch-job-fixture.ts";
@@ -38,7 +38,7 @@ describe("a fetched article whose pictures are slow", () => {
           title: "Slow",
           author: null,
           community: null,
-          content: { ...ARTICLE, postText, images: scanMarkdown(postText, false).images },
+          content: { ...ARTICLE, postText, images: imagesIn(postText) },
         },
       },
       deadline,

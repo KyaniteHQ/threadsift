@@ -1,26 +1,14 @@
 import { browser } from "wxt/browser";
-import type { Browser } from "wxt/browser";
 import type { z } from "zod";
 
-import { INSTANCE_CALL_DEADLINE_MS } from "../../src/core/contract/reddit-relay-contract.ts";
+import { INSTANCE_CALL_DEADLINE_MS } from "../../src/core/contract/request-waits.ts";
 import { callInstance } from "./instance-call.ts";
 import type { Call, CallOutcome } from "./instance-call.ts";
 import { hostPattern } from "./instance-origin.ts";
 import { logFailure, logFailureClass } from "./log.ts";
 
-export const REDDIT_HOSTS = ["https://*.reddit.com/*"];
-
-export const REDDIT_PERMISSIONS: Browser.permissions.Permissions = {
-  permissions: ["cookies"],
-  origins: REDDIT_HOSTS,
-};
-
 export function holdsInstanceAccess(origin: string): Promise<boolean> {
   return browser.permissions.contains({ origins: [hostPattern(origin)] });
-}
-
-export function holdsRedditConnect(): Promise<boolean> {
-  return browser.permissions.contains(REDDIT_PERMISSIONS);
 }
 
 export async function openSettings(): Promise<void> {
@@ -28,19 +16,6 @@ export async function openSettings(): Promise<void> {
     await browser.runtime.openOptionsPage();
   } catch (cause) {
     logFailure("settings-open-failed", cause);
-  }
-}
-
-export async function requestAccess(
-  request: () => Promise<boolean>,
-  event: string,
-): Promise<boolean | null> {
-  try {
-    return await request();
-  } catch (cause) {
-    logFailure(event, cause);
-
-    return null;
   }
 }
 

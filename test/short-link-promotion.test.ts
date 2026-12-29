@@ -13,7 +13,6 @@ import {
   failedUnder,
   firstResolved,
   pasteVia,
-  redditPost,
 } from "./short-link-fixtures.ts";
 import { xLink } from "./token-budget-fixtures.ts";
 
@@ -107,7 +106,7 @@ describe("a short link is kept as an alias of the Item it made or reached, and a
 
   it("raises the revision of the Item a kept short link reaches once for each new alias, and of no other Item", async () => {
     const [first, second] = ["https://t.co/firstname", "https://t.co/secondname"];
-    const target = redditPost("raised");
+    const target = "https://example.com/raised";
     const revisions = () =>
       instance.database.rows(
         z.object({ item: z.number(), revision: z.number() }),

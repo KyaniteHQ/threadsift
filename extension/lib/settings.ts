@@ -1,7 +1,6 @@
 import { browser } from "wxt/browser";
 
-import { INSTANCE_CALL_DEADLINE_MS } from "../../src/core/contract/reddit-relay-contract.ts";
-import { requestAccess } from "./config.ts";
+import { INSTANCE_CALL_DEADLINE_MS } from "../../src/core/contract/request-waits.ts";
 import { hostPattern, instanceOrigin } from "./instance-origin.ts";
 import { logFailure } from "./log.ts";
 import { CONFIG_PORT, SETTINGS_PORT } from "./ports.ts";
@@ -39,7 +38,7 @@ interface SettingsInput {
   readonly token: string;
 }
 
-export async function askConfigView(): Promise<ConfigView | null> {
+async function askConfigView(): Promise<ConfigView | null> {
   try {
     return await ask(CONFIG_PORT, ConfigViewSchema, { deadlineMs: ANSWER_DEADLINE_MS });
   } catch (cause) {
@@ -49,10 +48,10 @@ export async function askConfigView(): Promise<ConfigView | null> {
   }
 }
 
-export async function requestChange(request: SettingsRequest): Promise<ChangeAnswer | null> {
+async function requestChange(request: SettingsRequest): Promise<ChangeAnswer | null> {
   try {
     return await ask(SETTINGS_PORT, ChangeAnswerSchema, {
-      deadlineMs: request.kind === "save" ? SAVE_DEADLINE_MS : ANSWER_DEADLINE_MS,
+      deadlineMs: SAVE_DEADLINE_MS,
       request,
     });
   } catch (cause) {
@@ -80,7 +79,7 @@ function stateOf(answer: Readonly<ChangeAnswer>): SettingsState {
 
   switch (answer.write) {
     case "done":
-      return { kind: "saved", stored, check: answer.check ?? "check-failed", accessKept };
+      return { kind: "saved", stored, check: answer.check, accessKept };
     case "token-needed":
       return { kind: "refused", stored, reason: "new-address-token" };
     case "failed":
@@ -106,6 +105,16 @@ export function tokenRefusal(
   return origin === stored.origin ? null : "new-address-token";
 }
 
+async function requestAccess(origin: string): Promise<boolean | null> {
+  try {
+    return await browser.permissions.request({ origins: [hostPattern(origin)] });
+  } catch (cause) {
+    logFailure("settings-request-failed", cause);
+
+    return null;
+  }
+}
+
 export async function saveSettings(
   stored: Readonly<ConfigView>,
   { address, token }: Readonly<SettingsInput>,
@@ -119,20 +128,13 @@ export async function saveSettings(
 
   if (missing !== null) return { kind: "refused", stored, reason: missing };
 
-  const granted = await requestAccess(
-    () => browser.permissions.request({ origins: [hostPattern(origin)] }),
-    "settings-request-failed",
-  );
+  const granted = await requestAccess(origin);
 
   if (granted === null) return notSaved();
 
   if (!granted) return { kind: "refused", stored, reason: "access" };
 
-  const answer = await requestChange({
-    kind: "save",
-    origin,
-    token: secret === "" ? null : secret,
-  });
+  const answer = await requestChange({ origin, token: secret === "" ? null : secret });
 
   return answer === null ? { kind: "unreadable" } : stateOf(answer);
 }

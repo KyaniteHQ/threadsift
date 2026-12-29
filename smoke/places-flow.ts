@@ -75,5 +75,5 @@ export async function everyPage(page: Page, kept: Readonly<Kept>): Promise<void>
   });
 
   await expect(scopes.getByRole("checkbox", { name: SETTINGS.scopeRead })).toBeChecked();
-  await expect(scopes.getByRole("checkbox", { name: SETTINGS.scopeReddit })).not.toBeChecked();
+  await expect(scopes.getByRole("checkbox", { name: SETTINGS.scopeDelete })).not.toBeChecked();
 }

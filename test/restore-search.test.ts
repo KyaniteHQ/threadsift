@@ -9,10 +9,12 @@ import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { keepPassage } from "./passage-fixtures.ts";
-import { readerOf, threadOf } from "./reader-thread-fixtures.ts";
+import { readerOf, replyOf, threadOf } from "./reader-thread-fixtures.ts";
 import { watchedSearchSteps } from "./restore-fixtures.ts";
 import { fresh, restoredVersion } from "./restore-generation-fixtures.ts";
 import { DIGEST } from "./x-thread-client.ts";
+
+const KEPT = "1000000000000001000";
 
 const PartSchema = z.object({
   item: z.number(),
@@ -93,9 +95,13 @@ describe("a Restore builds the search index in steps of many Items", () => {
       });
       assert.ok(stored !== undefined);
       await db.batch([stored, ...parts]);
-      threadId = await readerOf(() => source).paste("kept", {
-        content: threadOf("kept"),
-        digest: { ...DIGEST, tags: ["backups", "sqlite"], keptComments: ["c3", "c6"] },
+      threadId = await readerOf(() => source).paste(KEPT, {
+        content: threadOf(KEPT),
+        digest: {
+          ...DIGEST,
+          tags: ["backups", "sqlite"],
+          keptComments: [replyOf(KEPT, 3), replyOf(KEPT, 6)],
+        },
       });
       await source.settledItem(threadId);
       zip = await exportedZip(source);
@@ -228,17 +234,17 @@ describe("a Restore builds the search index in steps of many Items", () => {
   it("counts the ids of the Kept comments in the byte budget", async (t) => {
     const source = await fresh(t);
     const { paste: pasteThread } = readerOf(() => source);
-    const saved = async (slug: string) => {
-      const id = await pasteThread(slug, {
-        content: threadOf(slug),
-        digest: { ...DIGEST, keptComments: ["c6"] },
+    const saved = async (post: string) => {
+      const id = await pasteThread(post, {
+        content: threadOf(post),
+        digest: { ...DIGEST, keptComments: [replyOf(post, 6)] },
       });
       await source.settledItem(id);
 
       return id;
     };
-    const first = await saved("first");
-    const second = await saved("second");
+    const first = await saved("1000000000000001100");
+    const second = await saved("1000000000000001200");
     source.database.exec(
       "update thread_comments set id = id || printf('%.*c', 900000, 'x') where kept = 1",
     );

@@ -87,20 +87,7 @@ const WAIT_ENDS: Readonly<Record<WaitReason, WaitEnd>> = {
       "src/features/paste/core/unresolved-save.ts#refreshedFailure": FAILED_READ,
     },
   },
-  "reddit-limit": {
-    decidedBy: ["src/features/reddit/core/reddit-account-queue.ts#takeTurn"],
-    from: [{ table: "redditAccount" }],
-    unaffected: {
-      "src/features/reddit/core/reddit-account-queue.ts#takeTurn":
-        "the end of the turn wakes the next fetch",
-      "src/features/reddit/core/reddit-account-states.ts#clearRefusals":
-        "a refusal count holds no fetch back",
-      "src/features/reddit/core/reddit-account-states.ts#confirmAccount":
-        "no fetch waits for an expired account",
-      "src/features/reddit/core/reddit-account-states.ts#recordWindow":
-        "an answer never shortens the wait it finds",
-    },
-  },
+  "reddit-limit": { decidedBy: [], from: [] },
   "x-verify": { decidedBy: [], from: [] },
   "x-api-budget": {
     decidedBy: [
@@ -255,13 +242,7 @@ export const DERIVED_ROWS: {
   highlightLostProposals: OWN_FACTS,
   overviewGapProposals: OWN_FACTS,
   itemsDisagreeProposals: OWN_FACTS,
-  redditAccount: [
-    {
-      columns: ["limitedUntil", "windowResetsAt"],
-      from: [{ table: "redditAccount", columns: ["sealedSession"] }],
-      because: "the pause belongs to the session that met the limit",
-    },
-  ],
+  redditAccount: OWN_FACTS,
   redditSettings: OWN_FACTS,
   relatedItems: [
     {
@@ -379,21 +360,6 @@ export const SOURCE_OF_NOTHING: SourceOfNothing = {
     "waitReason",
   ],
   settings: ["id"],
-  redditAccount: [
-    "id",
-    "state",
-    "stateAt",
-    "limitedUntil",
-    "busyUntil",
-    "busyJob",
-    "busyAttempt",
-    "queueHead",
-    "lastRequestAt",
-    "refusedThreads",
-    "refusalsClearedAt",
-    "windowRemaining",
-    "windowResetsAt",
-  ],
   tags: ["id", "key"],
   topics: ["id", "key"],
   xApiSettings: ["id", "itemLimitMicros", "dayLimitMicros", "checkLimitMicros"],
@@ -429,6 +395,8 @@ export const DUE_JOBS: QueueRule = {
   told: ["wake", "enqueue"],
   unaffected: {
     "src/features/backup/core/restore-job.ts#attemptUnits":
+      "the job engine enqueues what a closed job opened",
+    "src/features/digest/core/digest-kind.ts#digestKind":
       "the job engine enqueues what a closed job opened",
     "src/features/ai/core/bot-task-rows.ts#countedRefusal":
       "the caller enqueues the job when the task is sent again",

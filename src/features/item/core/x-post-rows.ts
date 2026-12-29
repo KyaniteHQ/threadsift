@@ -9,9 +9,9 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { digestXPosts, digests, xPosts } from "../../../core/schema/schema.ts";
-import type { XThread } from "../../source/core/stored-thread.ts";
+import type { StoredThread } from "../../source/core/stored-thread.ts";
 
-function postRows({ postText, posts }: Readonly<XThread>): ReadonlyArray<string> {
+function postRows({ postText, posts }: Readonly<StoredThread>): ReadonlyArray<string> {
   const text = postText ?? "";
 
   return posts.map(({ id, role, author, postedAt, start, end }, position) =>
@@ -30,7 +30,7 @@ function postRows({ postText, posts }: Readonly<XThread>): ReadonlyArray<string>
 function leftOutOfDigested(
   db: Database,
   itemId: Readonly<SQLWrapper>,
-  { posts }: Readonly<XThread>,
+  { posts }: Readonly<StoredThread>,
 ) {
   const digested = db
     .select({ one: sql`1` })
@@ -102,7 +102,7 @@ export function leftOutPostsDropped(db: Database, itemId: number, ids: ReadonlyA
 export function postWrites(
   db: Database,
   itemId: Readonly<SQLWrapper>,
-  thread: Readonly<XThread>,
+  thread: Readonly<StoredThread>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     leftOutOfDigested(db, itemId, thread),

@@ -25,7 +25,6 @@ export const SETTING_IDS = [
   "grok-bot",
   "threadsift-bot",
   "x-posts",
-  "reddit",
   "github",
   "backup",
   "owner-key",

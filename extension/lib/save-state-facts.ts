@@ -23,7 +23,6 @@ interface SaveStateFacts<Action extends SaveAction> {
   readonly tone: Tone;
   readonly badge: Badge;
   readonly action: Action;
-  readonly leavesRedditUnknown: boolean;
 }
 
 type SaveStateTable = {
@@ -33,19 +32,8 @@ type SaveStateTable = {
 function notSaved<Action extends Exclude<SaveAction, "open-item">>(
   text: string,
   action: Action,
-  reddit: Readonly<Pick<SaveStateFacts<Action>, "leavesRedditUnknown">>,
 ): SaveStateFacts<Action> {
-  return { text, tone: "warn", badge: "not-saved", action, ...reddit };
-}
-
-function savedWithWarning(text: string): SaveStateFacts<"open-item"> {
-  return {
-    text,
-    tone: "warn",
-    badge: "saved",
-    action: "open-item",
-    leavesRedditUnknown: true,
-  };
+  return { text, tone: "warn", badge: "not-saved", action };
 }
 
 export const SAVE_STATE_FACTS = {
@@ -54,45 +42,39 @@ export const SAVE_STATE_FACTS = {
     tone: "plain",
     badge: "none",
     action: "none",
-    leavesRedditUnknown: false,
   },
   saved: {
     text: TEXT.saved,
     tone: "ok",
     badge: "saved",
     action: "open-item",
-    leavesRedditUnknown: true,
   },
-  "saved-incomplete": savedWithWarning(TEXT.savedIncomplete),
-  "saved-page": savedWithWarning(TEXT.savedPage),
-  "not-configured": notSaved(TEXT.notConfigured, "settings", { leavesRedditUnknown: false }),
-  "access-missing": notSaved(TEXT.accessMissing, "settings", { leavesRedditUnknown: false }),
-  "non-web-tab": notSaved(TEXT.nonWebTab, "none", { leavesRedditUnknown: true }),
-  "unsupported-short": notSaved(TEXT.unsupportedShort, "none", { leavesRedditUnknown: true }),
-  "unsupported-github": notSaved(TEXT.unsupportedGithub, "none", { leavesRedditUnknown: true }),
-  "unsupported-x": notSaved(TEXT.unsupportedX, "none", { leavesRedditUnknown: true }),
-  "unsupported-reddit": notSaved(TEXT.unsupportedReddit, "none", { leavesRedditUnknown: true }),
-  "page-blocked": notSaved(TEXT.pageBlocked, "retry", { leavesRedditUnknown: true }),
-  "token-refused": notSaved(TEXT.tokenRefused, "settings", { leavesRedditUnknown: false }),
-  "delete-refused": notSaved(TEXT.deleteRefused, "settings", { leavesRedditUnknown: true }),
-  "scope-refused": notSaved(TEXT.scopeRefused, "settings", { leavesRedditUnknown: true }),
-  "too-large": notSaved(TEXT.tooLarge, "none", { leavesRedditUnknown: true }),
-  "private-link": notSaved(TEXT.privateLink, "none", { leavesRedditUnknown: true }),
-  "thread-kept": notSaved(TEXT.threadKept, "none", { leavesRedditUnknown: true }),
-  "budget-spent": notSaved(TEXT.budgetSpent, "none", { leavesRedditUnknown: true }),
-  "name-not-found": notSaved(TEXT.nameNotFound, "retry", { leavesRedditUnknown: false }),
-  "connection-refused": notSaved(TEXT.connectionRefused, "retry", { leavesRedditUnknown: false }),
-  "timed-out": notSaved(TEXT.timedOut, "retry", { leavesRedditUnknown: false }),
-  "secure-connection-failed": notSaved(TEXT.secureConnection, "retry", {
-    leavesRedditUnknown: false,
-  }),
-  unreachable: notSaved(TEXT.unreachable, "retry", { leavesRedditUnknown: false }),
-  failed: notSaved(TEXT.failed, "retry", { leavesRedditUnknown: true }),
+  "saved-link": {
+    text: TEXT.savedLink,
+    tone: "plain",
+    badge: "saved",
+    action: "open-item",
+  },
+  "not-configured": notSaved(TEXT.notConfigured, "settings"),
+  "access-missing": notSaved(TEXT.accessMissing, "settings"),
+  "non-web-tab": notSaved(TEXT.nonWebTab, "none"),
+  "unsupported-short": notSaved(TEXT.unsupportedShort, "none"),
+  "unsupported-github": notSaved(TEXT.unsupportedGithub, "none"),
+  "unsupported-x": notSaved(TEXT.unsupportedX, "none"),
+  "page-blocked": notSaved(TEXT.pageBlocked, "retry"),
+  "token-refused": notSaved(TEXT.tokenRefused, "settings"),
+  "delete-refused": notSaved(TEXT.deleteRefused, "settings"),
+  "scope-refused": notSaved(TEXT.scopeRefused, "settings"),
+  "too-large": notSaved(TEXT.tooLarge, "none"),
+  "private-link": notSaved(TEXT.privateLink, "none"),
+  "budget-spent": notSaved(TEXT.budgetSpent, "none"),
+  "name-not-found": notSaved(TEXT.nameNotFound, "retry"),
+  "connection-refused": notSaved(TEXT.connectionRefused, "retry"),
+  "timed-out": notSaved(TEXT.timedOut, "retry"),
+  "secure-connection-failed": notSaved(TEXT.secureConnection, "retry"),
+  unreachable: notSaved(TEXT.unreachable, "retry"),
+  failed: notSaved(TEXT.failed, "retry"),
 } satisfies SaveStateTable;
-
-export function leavesRedditUnknown({ kind }: Readonly<SaveState>): boolean {
-  return SAVE_STATE_FACTS[kind].leavesRedditUnknown;
-}
 
 export function opensItem(state: Readonly<SaveState>): state is Readonly<SavedState> {
   return SAVE_STATE_FACTS[state.kind].action === "open-item";

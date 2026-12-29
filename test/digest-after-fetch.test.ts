@@ -3,37 +3,23 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import { z } from "zod";
 
-import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { botProviderInstance } from "./grok-bot-provider-fixtures.ts";
 import type { Instance } from "./instance.ts";
-import { until } from "./library-fixtures.ts";
-import { hopThreadOf, toolsOf } from "./one-hop-fixtures.ts";
-import { redditAddressOf } from "./reader-thread-fixtures.ts";
-
-const ADDRESS = redditAddressOf("q1");
-
-const PAGE = {
-  markdown: "The post text is long enough for the page reader to keep it.\n\n".repeat(12),
-  title: "A thread",
-};
+import { paste, until } from "./library-fixtures.ts";
+import { pastedThread } from "./reader-thread-fixtures.ts";
 
 const SAVES = {
-  "a thread pasted with its comments": async (instance: Instance) =>
-    (await toolsOf(instance).paste(ADDRESS, hopThreadOf("q1", {}))).item.id,
-  "a post text the Extension read from the page": async (instance: Instance) =>
-    (
-      await instance.read("POST", "/api/items", SavedItemResponseSchema, {
-        url: ADDRESS,
-        page: PAGE,
-      })
-    ).item.id,
+  "a thread sent with its replies": (instance: Instance) =>
+    pastedThread(instance, "1000000000000001000"),
+  "a page that the Extension read": (instance: Instance) =>
+    paste(instance, "story", { title: "A story", noDigest: true, unsettled: true }),
 } as const satisfies Readonly<Record<string, (instance: Instance) => Promise<number>>>;
 
 const StoredJob = z.object({ state: z.string() });
 
 const FetchResult = z.object({ fetch_result: z.string().nullable() });
 
-describe("a saved Reddit thread that has a Digest source gets a Digest job when Grok Bot is the Provider", () => {
+describe("a saved link that has a Digest source gets a Digest job when Grok Bot is the Provider", () => {
   for (const [save, saved] of Object.entries(SAVES)) {
     it(save, async () => {
       const instance = await botProviderInstance();

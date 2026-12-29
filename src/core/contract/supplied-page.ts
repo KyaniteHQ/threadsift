@@ -1,14 +1,7 @@
 import { z } from "zod";
 
 import { utf8Length } from "./encoding.ts";
-import {
-  needsResolving,
-  isGitHubLink,
-  X_HOSTS,
-  hostOf,
-  isRedditOrXLink,
-  redditRefOf,
-} from "./links.ts";
+import { X_HOSTS, hostOf, isGitHubLink, isRedditLink, isShortLink } from "./links.ts";
 
 export const PAGE_BYTES = 1_000_000;
 
@@ -38,11 +31,9 @@ export function pageBytes(page: SuppliedPage): number {
 export function pageHostRefusal(absoluteUrl: string): PageRefusal | null {
   if (isGitHubLink(absoluteUrl)) return "unsupported-github";
   if (X_HOSTS.has(hostOf(absoluteUrl))) return "unsupported-x";
-  return isRedditOrXLink(absoluteUrl) && redditRefOf(absoluteUrl) === null
-    ? "unsupported-reddit"
-    : null;
+  return isRedditLink(absoluteUrl) ? "unsupported-reddit" : null;
 }
 
 export function pageRefusal(absoluteUrl: string): PageRefusal | null {
-  return needsResolving(absoluteUrl) ? "unsupported-short" : pageHostRefusal(absoluteUrl);
+  return pageHostRefusal(absoluteUrl) ?? (isShortLink(absoluteUrl) ? "unsupported-short" : null);
 }

@@ -17,7 +17,6 @@ export const SETTING_TITLES = {
   "grok-bot": "Grok Bot",
   "threadsift-bot": "Threadsift bot",
   "x-posts": "X posts",
-  reddit: "Reddit",
   github: "GitHub",
   backup: "Backup",
   "owner-key": "Owner key",
@@ -31,7 +30,7 @@ export interface SettingGroup {
 
 export const SETTING_GROUPS: ReadonlyArray<SettingGroup> = [
   { name: "AI", ids: ["ai", "grok-bot", "threadsift-bot"] },
-  { name: "Sources", ids: ["x-posts", "reddit", "github"] },
+  { name: "Sources", ids: ["x-posts", "github"] },
   { name: "Copies", ids: ["backup"] },
   { name: "Access", ids: ["owner-key", "tokens"] },
 ];

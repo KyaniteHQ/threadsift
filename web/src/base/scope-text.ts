@@ -6,7 +6,6 @@ export const SCOPE_LABELS = {
   add: SETTINGS.scopeAdd,
   digest: SETTINGS.scopeDigest,
   delete: SETTINGS.scopeDelete,
-  reddit: SETTINGS.scopeReddit,
 } as const satisfies Readonly<Record<Scope, string>>;
 
 export function scopeList(scopes: ReadonlyArray<Scope>): string {

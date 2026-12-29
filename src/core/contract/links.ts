@@ -109,10 +109,9 @@ export function segmentsOf(pathname: string): Array<string> {
   return pathname.split("/").filter((segment) => segment !== "");
 }
 
-export interface RedditRef {
+interface RedditRef {
   readonly postId: string;
   readonly commentId: string | undefined;
-  readonly community: string | undefined;
 }
 
 function isRedditHost(host: string): boolean {
@@ -128,13 +127,12 @@ function redditRef(host: string, segments: ReadonlyArray<string>): RedditRef | n
     const [postId] = segments;
 
     return segments.length === 1 && isRedditId(postId)
-      ? { postId: postId.toLowerCase(), commentId: undefined, community: undefined }
+      ? { postId: postId.toLowerCase(), commentId: undefined }
       : null;
   }
 
   const at = segments.indexOf("comments");
-  const prefix = segments[0] ?? "";
-  const hasPrefix = at === 2 && REDDIT_PATH_PREFIXES.has(prefix);
+  const hasPrefix = at === 2 && REDDIT_PATH_PREFIXES.has(segments[0] ?? "");
   const postId = segments[at + 1];
   const commentId = segments[at + 3];
 
@@ -147,11 +145,7 @@ function redditRef(host: string, segments: ReadonlyArray<string>): RedditRef | n
     return null;
   }
 
-  return {
-    postId: postId.toLowerCase(),
-    commentId: commentId?.toLowerCase(),
-    community: hasPrefix && prefix === "r" ? segments[1] : undefined,
-  };
+  return { postId: postId.toLowerCase(), commentId: commentId?.toLowerCase() };
 }
 
 function redditLink({ postId, commentId }: Readonly<RedditRef>): Link {
@@ -234,12 +228,6 @@ export function parseLink(absoluteUrl: string): Link {
   return { normalizedUrl: url.href, kind, source: SOURCE_OF_KIND[kind] };
 }
 
-export function redditRefOf(absoluteUrl: string): RedditRef | null {
-  const { hostname, pathname } = new URL(absoluteUrl);
-
-  return redditRef(canonicalHost(hostname), segmentsOf(pathname));
-}
-
 export function hostOf(absoluteUrl: string): string {
   return canonicalHost(new URL(absoluteUrl).hostname);
 }
@@ -270,8 +258,12 @@ export function isVideoLink(absoluteUrl: string): boolean {
   return VIDEO_HOSTS.has(hostOf(absoluteUrl));
 }
 
-export function isRedditOrXLink(absoluteUrl: string): boolean {
+export function isRedditLink(absoluteUrl: string): boolean {
   const host = hostOf(absoluteUrl);
 
-  return host === "redd.it" || isRedditHost(host) || X_HOSTS.has(host);
+  return host === "redd.it" || isRedditHost(host);
+}
+
+export function isRedditOrXLink(absoluteUrl: string): boolean {
+  return isRedditLink(absoluteUrl) || X_HOSTS.has(hostOf(absoluteUrl));
 }

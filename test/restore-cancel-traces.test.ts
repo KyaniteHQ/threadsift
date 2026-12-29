@@ -13,7 +13,7 @@ import { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
 import {
   afterEachBatch,
-  archiveOff,
+  archiveFill,
   restoreStatus,
   settledRestore,
   startedRestore,
@@ -69,7 +69,7 @@ function tracesOf(source: Tables, before: Tables, after: Tables): ReadonlyArray<
 
 async function cancelledAfterItsTables(t: TestContext, zip: Uint8Array) {
   const target = await fresh(t);
-  await archiveOff(target);
+  archiveFill(target, false);
 
   const before = tablesOf(target);
   const path = `/api/restore/${String(await uploadedRestore(target, zip))}`;
@@ -102,10 +102,7 @@ describe("a Restore that the owner cancels", () => {
     await source.setUp();
     await savedLibrary(source, { inlineText: 1, fileText: 1 });
     source.database.exec("update log_start set started_at = 1");
-    assert.equal(
-      (await source.send("PUT", "/api/settings/reddit", { archiveFill: true })).status,
-      200,
-    );
+    archiveFill(source, true);
     zip = await exportedZip(source);
   });
 

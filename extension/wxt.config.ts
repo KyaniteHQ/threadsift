@@ -14,7 +14,6 @@ const GECKO = {
   strict_min_version: "140.0",
   data_collection_permissions: {
     required: ["websiteContent", "authenticationInfo"],
-    optional: ["browsingActivity"],
   },
 };
 
@@ -49,7 +48,6 @@ export default defineConfig({
       name: "Threadsift",
       description: TEXT.manifestDescription,
       permissions: ["activeTab", "scripting", "storage", "webRequest"],
-      optional_permissions: ["cookies"],
       optional_host_permissions: HOSTS,
       action: { default_title: TEXT.actionTitle },
     };

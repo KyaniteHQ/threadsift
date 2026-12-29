@@ -184,7 +184,6 @@ describe("the served OpenAPI document", () => {
       "GET /api/imports/{name}",
       "GET /api/topics",
       "GET /api/files/items/{id}/{name}",
-      "GET /api/reddit-account",
       "POST /api/items",
       "POST /api/items/batch",
       "PUT /api/imports/x-bookmarks-marker",
@@ -194,8 +193,6 @@ describe("the served OpenAPI document", () => {
       "GET /api/ai-tasks/{id}",
       "POST /api/ai-tasks/{id}/intake",
       "POST /api/ai-tasks/{id}/result",
-      "PUT /api/reddit-account",
-      "DELETE /api/reddit-account",
     ]);
     const { value } = await createAgentToken(instance, "every scope", {
       scopes: SCOPES,

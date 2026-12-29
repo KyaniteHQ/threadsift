@@ -8,7 +8,7 @@ import type { AgentToken } from "./agent-token.ts";
 import { Instance } from "./instance.ts";
 import type { Answer, Json } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
-import { readerOf, redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
+import { redditAddressOf } from "./old-reddit-fixtures.ts";
 
 const ARTICLE = "https://example.com/extension-refusals";
 
@@ -46,22 +46,18 @@ describe("the Extension reads the kind of a refusal from its code and scope, nev
   it("tells apart each refusal of a Save that the Extension shows differently", async () => {
     await paste(instance, "stored", { url: ARTICLE, title: "Stored page" });
 
-    const kept = redditAddressOf("extension1");
-
-    await instance.settledItem(
-      await readerOf(() => instance).paste("extension1", { content: threadOf("extension1") }),
-    );
+    const reddit = redditAddressOf("extension1");
 
     const states = await Promise.all([
       savedState(saveWith(reads.value, { url: ARTICLE })),
       savedState(saveWith(adds.value, { url: ARTICLE, page: PAGE })),
       savedState(saveWith("tsa_unknown", { url: ARTICLE })),
       savedState(saveWith(adds.value, { url: "http://127.0.0.1:8080/admin" })),
-      savedState(instance.send("POST", "/api/items", { url: kept, page: PAGE })),
+      savedState(instance.send("POST", "/api/items", { url: reddit, page: PAGE })),
       savedState(
         instance.send("POST", "/api/items", {
-          url: redditAddressOf("extension2"),
-          content: threadOf("extension2"),
+          url: reddit,
+          content: ["[]"],
           fill: true,
         }),
       ),
@@ -78,7 +74,7 @@ describe("the Extension reads the kind of a refusal from its code and scope, nev
       "delete-refused",
       "token-refused",
       "private-link",
-      "thread-kept",
+      "failed",
       "failed",
       "too-large",
     ]);

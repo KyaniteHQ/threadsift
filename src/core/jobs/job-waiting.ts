@@ -1,4 +1,4 @@
-import { and, asc, eq, lte, ne, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
@@ -149,21 +149,6 @@ export function wokenTaskJobs(db: Database, task: Readonly<SQLWrapper>, now: num
     waitingFor(GROK_BOT_WAIT),
     sql`exists (select 1 from ${aiTasks} where ${aiTasks.jobId} = ${jobs.id} and ${task})`,
   );
-}
-
-export async function enqueueOldestWaitingFetch(
-  ports: Readonly<Pick<JobPorts, "db" | "jobs">>,
-  reason: WaitReason,
-  now: number,
-): Promise<void> {
-  const due = await ports.db
-    .select({ id: jobs.id })
-    .from(jobs)
-    .where(and(waitingFetches(reason), lte(jobs.nextAttemptAt, now)))
-    .orderBy(asc(jobs.id))
-    .limit(1);
-
-  await enqueueRows(ports, due);
 }
 
 export function waitingFetches(...reasons: ReadonlyArray<WaitReason>): SQL {

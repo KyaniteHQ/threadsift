@@ -2,41 +2,17 @@ import { pageHostRefusal } from "../../../core/contract/supplied-page.ts";
 import type { ClaimedIntakeJob, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { CapturedPage } from "../../item/core/captured-page.ts";
 import type { Concluded } from "../../source/core/details.ts";
-import { pluginsAlwaysFirst } from "../../source/core/source-reader.ts";
-import type { SourceOpening, SourceRead } from "../../source/core/source-reader.ts";
+import type { SourceRead } from "../../source/core/source-reader.ts";
 import { suppliedDetails } from "./page-source-reader.ts";
 import { pluginPage } from "./plugin-fetch.ts";
 import { readerOf } from "./source-readers.ts";
 
-type Readable = Extract<SourceOpening, { kind: "readable" }>;
-
-async function opened(
-  ports: JobPorts,
-  job: Readonly<ClaimedIntakeJob>,
-): Promise<Readonly<SourceOpening>> {
-  const reader = readerOf(job.address);
-
-  return (
-    (await reader.opened?.(ports, job)) ?? {
-      kind: "readable",
-      pluginsFirst: pluginsAlwaysFirst,
-      read: async (deadline) => ({
-        kind: "fetched",
-        fetched: await reader.details(ports, job.address, job.attempts, deadline),
-      }),
-    }
-  );
-}
-
 async function fetchedByPlugin(
   { fetchers, pages }: JobPorts,
   { address }: Readonly<ClaimedIntakeJob>,
-  { pluginsFirst }: Readable,
   deadline: AbortSignal,
 ): Promise<Concluded | null> {
   if (fetchers.length === 0 || pageHostRefusal(address) !== null) return null;
-
-  if (!(await pluginsFirst())) return null;
 
   const result = await pluginPage(fetchers, address, deadline);
 
@@ -67,11 +43,13 @@ export async function readJob(
 ): Promise<SourceRead> {
   if (captured !== null) return readCaptured(ports, captured, deadline);
 
-  const opening = await opened(ports, job);
+  const reader = readerOf(job.address);
 
-  if (opening.kind === "settled") return opening;
+  if (reader.read !== undefined) return reader.read(ports, job, deadline);
 
-  const byPlugin = await fetchedByPlugin(ports, job, opening, deadline);
+  const fetched =
+    (await fetchedByPlugin(ports, job, deadline)) ??
+    (await reader.details(ports, job.address, job.attempts, deadline));
 
-  return byPlugin === null ? opening.read(deadline) : { kind: "fetched", fetched: byPlugin };
+  return { kind: "fetched", fetched };
 }

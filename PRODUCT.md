@@ -23,7 +23,7 @@ There are no customers, testimonials, usage numbers or prices. Claim none.
 
 ## Capabilities and Constraints
 
-- Reddit content comes only from the owner's signed-in tab, the Arctic Shift archive or the owner's connected Reddit account, because Reddit blocks anonymous reads.
+- A Reddit link brings its title, author and community, and no post text and no comments, because Reddit's User Agreement forbids scraping without written consent.
 
 ## Brand Commitments
 

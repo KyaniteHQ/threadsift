@@ -10,8 +10,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
-import { THREAD_SOURCES } from "../contract/item-contract.ts";
-import { COMMENT_KINDS } from "../contract/reddit-contract.ts";
+import { COMMENT_KINDS, THREAD_SOURCES } from "../contract/item-contract.ts";
 import { X_POST_ROLES } from "../contract/x-post-contract.ts";
 import { items } from "./item-tables.ts";
 import { media } from "./media-tables.ts";

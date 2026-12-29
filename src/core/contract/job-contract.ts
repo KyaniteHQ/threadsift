@@ -78,8 +78,6 @@ export const GITHUB_WAIT = "github-rate-limit";
 
 export const GROK_BOT_WAIT = "grok-bot";
 
-export const REDDIT_WAIT = "reddit-limit";
-
 export const X_API_BUDGET_WAIT = "x-api-budget";
 
 export const X_API_RATE_WAIT = "x-api-rate";
@@ -87,7 +85,7 @@ export const X_API_RATE_WAIT = "x-api-rate";
 export const WAIT_REASONS = [
   GITHUB_WAIT,
   GROK_BOT_WAIT,
-  REDDIT_WAIT,
+  "reddit-limit",
   "x-verify",
   X_API_BUDGET_WAIT,
   X_API_RATE_WAIT,

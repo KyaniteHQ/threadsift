@@ -1,6 +1,6 @@
 import { and, desc, eq, sql, isNull, or } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import type { z } from "zod";
+import { z } from "zod";
 
 import type {
   CreatedToken,
@@ -40,8 +40,15 @@ const summary = {
 
 type SummaryRow = Omit<AgentTokenRow, "digest" | "createdAt"> & { readonly added: number };
 
+const RETIRED_SCOPE = "reddit";
+
+const StoredScopesSchema = z
+  .array(z.string())
+  .transform((scopes) => scopes.filter((scope) => scope !== RETIRED_SCOPE))
+  .pipe(ScopeListSchema);
+
 function scopesOf(tokenId: number, stored: AgentTokenRow["scopes"]): ReadonlyArray<Scope> | null {
-  const scopes = parsedJson(ScopeListSchema, stored);
+  const scopes = parsedJson(StoredScopesSchema, stored);
 
   if (scopes === null) report("token-scopes-unreadable", { tokenId });
 

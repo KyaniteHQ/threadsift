@@ -1,10 +1,9 @@
 import { sql } from "drizzle-orm";
 import { check, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-import { REDDIT_ACCOUNT_STATES } from "../contract/reddit-account-state-names.ts";
 import { listed } from "./schema-checks.ts";
 
-export const ACCOUNT_ROW = 1;
+const REDDIT_ACCOUNT_STATES = ["connected", "expired"] as const;
 
 export const redditAccount = sqliteTable(
   "reddit_account",
@@ -29,5 +28,3 @@ export const redditAccount = sqliteTable(
     check("reddit_account_state", sql`${table.state} in (${listed(REDDIT_ACCOUNT_STATES)})`),
   ],
 );
-
-export type AccountRow = typeof redditAccount.$inferSelect;

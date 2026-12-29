@@ -1,6 +1,6 @@
 import { byteSize, groupedNumber } from "../../../src/core/contract/format.ts";
 import type { ImportList, LineRange, SkipReason } from "../../../src/core/contract/import-list.ts";
-import { BODY_LIMIT_BYTES, REDDIT_WINDOW_REQUESTS } from "../../../src/core/contract/limits.ts";
+import { BODY_LIMIT_BYTES } from "../../../src/core/contract/limits.ts";
 import { shownUrl } from "../../../src/core/contract/link-place.ts";
 import type { CliProvider } from "../../../src/core/contract/provider-families.ts";
 import { filled } from "../base/filled.ts";
@@ -35,22 +35,7 @@ export const IMPORT = {
     "The instance is slow to answer. Waiting to confirm whether the last links sent were handled…",
   finished: "Import finished.",
   noProvider: "Imported links are saved now. To make their digests, save a provider.",
-  redditSettingsLink: "Reddit account settings",
 } as const;
-
-const REDDIT_WAIT_ONE = `Reddit allows about ${String(REDDIT_WINDOW_REQUESTS)} requests every 10 minutes. If a long thread uses them up, Threadsift waits up to 10 minutes, or up to an hour if Reddit limits requests. Any wait time shows in the library.`;
-
-const REDDIT_WAIT_MANY = `Reddit allows about ${String(REDDIT_WINDOW_REQUESTS)} requests every 10 minutes. When those run out, Threadsift waits up to 10 minutes, or up to an hour if Reddit limits requests. Each link’s wait time shows in the library.`;
-
-const REDDIT_NOTE_ONE = `1 link is a Reddit post or comment. Threadsift reads it with the connected Reddit account. ${REDDIT_WAIT_ONE}`;
-
-const REDDIT_NOTE_MANY = `{count} links are Reddit posts or comments. Threadsift reads them one at a time with the connected Reddit account. ${REDDIT_WAIT_MANY}`;
-
-const REDDIT_DONE_ONE =
-  "1 Reddit link saved. Threadsift reads it in the background and shows any wait in the library.";
-
-const REDDIT_DONE_MANY =
-  "{count} Reddit links saved. Threadsift reads them one at a time in the background and shows any wait in the library.";
 
 const READY_SINGULAR = "{count} link ready";
 const READY_PLURAL = "{count} links ready";
@@ -235,10 +220,4 @@ export function countLabel(count: number, kind: keyof typeof COUNTS): string {
 
 export function planNoticeLabel(provider: CliProvider): string {
   return filled(PLAN_NOTICE, { provider: PLAN_NAMES[provider] });
-}
-
-export function redditNoteLabel(count: number, finished: boolean): string {
-  return finished
-    ? plural(count, REDDIT_DONE_ONE, REDDIT_DONE_MANY)
-    : plural(count, REDDIT_NOTE_ONE, REDDIT_NOTE_MANY);
 }

@@ -21,7 +21,7 @@ import type { PageRefusal } from "../../../core/contract/supplied-page.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { retryAfterSeconds } from "../../access/core/agent-token-budget.ts";
 import type { UnknownToken } from "../../access/core/agent-token-budget.ts";
-import type { Invalid, NotWaiting, Refused, ThreadKept, TooLarge } from "./paste-outcome.ts";
+import type { Invalid, Refused, TooLarge } from "./paste-outcome.ts";
 import type { NeedsDelete } from "./thread-requirements.ts";
 
 const REFUSED_HOST = codedRefusal("refused-host", "url: the host is not globally reachable");
@@ -37,13 +37,6 @@ const TOO_LARGE = {
   page: codedRefusal("too-large", `page: longer than ${byteSize(PAGE_BYTES)}`),
 } as const;
 
-const THREAD_KEPT = codedRefusal("thread-kept", "page: the saved thread stays");
-
-const NOT_WAITING = codedRefusal(
-  "not-waiting",
-  "fill: no Item with this link is waiting for its thread",
-);
-
 type Unsaved =
   | NeedsDelete
   | UnknownToken
@@ -51,9 +44,7 @@ type Unsaved =
   | Closed
   | Refused
   | TooLarge<keyof typeof TOO_LARGE>
-  | Invalid<string>
-  | NotWaiting
-  | ThreadKept;
+  | Invalid<string>;
 
 export type Refusal =
   | {
@@ -95,11 +86,6 @@ export type Refusal =
       readonly kind: "too-large";
       readonly status: 413;
       readonly body: CodedRefusal<"too-large">;
-    }
-  | {
-      readonly kind: "not-waiting" | "thread-kept";
-      readonly status: 409;
-      readonly body: CodedRefusal<"not-waiting" | "thread-kept">;
     };
 
 export type AdmissionRefusal = Extract<Refusal, { readonly status: 401 | 429 | 503 }>;
@@ -139,12 +125,6 @@ export function refusalOf(outcome: Readonly<Unsaved>): Refusal {
         body: { error: `${outcome.field}: ${outcome.reason}`, code: outcome.code },
       };
     }
-
-    case "not-waiting":
-      return { kind: outcome.kind, status: 409, body: NOT_WAITING };
-
-    case "thread-kept":
-      return { kind: outcome.kind, status: 409, body: THREAD_KEPT };
 
     default:
       return outcome satisfies never;

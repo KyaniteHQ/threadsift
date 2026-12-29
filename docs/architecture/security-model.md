@@ -20,7 +20,7 @@ Provider spend and job capacity are protected, but they are not critical.
 
 ## Calls that carry a credential
 
-They skip `guardedFetch`. Reddit, X and GitHub calls go to fixed hosts. The Grok Bot webhook and the base URL of an OpenAI-compatible Provider are addresses the owner saves, so they are checked at Save. A POST also refuses a literal private address before it sends. The endpoint of the Daily copy comes from the operator's variables, not from Settings, so a stolen owner session cannot point it elsewhere; its secret key signs each request and is never sent.
+They skip `guardedFetch`. X and GitHub calls go to fixed hosts. The Grok Bot webhook and the base URL of an OpenAI-compatible Provider are addresses the owner saves, so they are checked at Save. A POST also refuses a literal private address before it sends. The endpoint of the Daily copy comes from the operator's variables, not from Settings, so a stolen owner session cannot point it elsewhere; its secret key signs each request and is never sent.
 
 ## Known limits
 

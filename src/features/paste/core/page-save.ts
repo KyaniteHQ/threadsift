@@ -17,22 +17,15 @@ import type { Caller } from "../../access/core/caller.ts";
 import { refusedHost } from "./admission.ts";
 import type { Saved } from "./item-queue.ts";
 import { LONG_SAVED_LINK, savePaged } from "./item-save.ts";
-import type { Invalid, Refused, ThreadKept, TooLarge } from "./paste-outcome.ts";
+import type { Invalid, Refused, TooLarge } from "./paste-outcome.ts";
 import type { ContentPolicy, NeedsDelete } from "./thread-requirements.ts";
 
-export type PageSaveResult =
-  | NeedsDelete
-  | Saved
-  | Refused
-  | Invalid<"page">
-  | TooLarge<"page">
-  | ThreadKept;
+export type PageSaveResult = NeedsDelete | Saved | Refused | Invalid<"page"> | TooLarge<"page">;
 
-const NOT_A_PAGE_LINK =
-  "only a link to an article, another web page, or a Reddit post or comment takes a page";
+const NOT_A_PAGE_LINK = "only a link to an article or another web page takes a page";
 
 const SHORTENED_LINK_PAGE =
-  "a short link or a Reddit share link takes no page; send the page at the address the link leads to, or send the link alone";
+  "a short link takes no page; send the page at the address the link leads to, or send the link alone";
 
 const LONG_LINK_PAGE = `a link, or a saved link of the Item, longer than ${byteSize(PAGE_LINK_BYTES)} takes no page; send the link alone`;
 
@@ -89,5 +82,5 @@ export async function savePage(
 
   if (saved === LONG_SAVED_LINK) return LONG_LINK;
 
-  return saved ?? { kind: policy === "only-without-content" ? "needs-delete" : "thread-kept" };
+  return saved ?? { kind: "needs-delete" };
 }

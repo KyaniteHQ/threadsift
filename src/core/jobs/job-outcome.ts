@@ -179,9 +179,6 @@ export interface JobClosing {
   readonly closing?:
     | ((db: Database, job: Readonly<ClaimedRow>, how: Closing) => JobWrites)
     | undefined;
-  readonly afterClosed?:
-    | ((ports: JobPorts, job: Readonly<ClaimedRow>, closed: boolean) => Promise<void>)
-    | undefined;
 }
 
 export function settled<Outcome extends JobOutcome>(outcome: Outcome) {

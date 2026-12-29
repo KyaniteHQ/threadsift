@@ -6,7 +6,7 @@ import type { CountedName, FilterCounts } from "../src/core/contract/filter-coun
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { keepNote, pageOf } from "./highlights-page-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { paste, REDDIT_THREAD } from "./library-fixtures.ts";
+import { paste, SAVED_THREAD } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./passage-fixtures.ts";
 
 const counted = (named: ReadonlyArray<Readonly<Pick<CountedName, "name" | "count">>>) =>
@@ -43,8 +43,7 @@ describe("each filter counts what every other filter and the search leave, and i
       title: "Quokka thread",
       topic: "Reading",
       tags: ["beta"],
-      url: "https://www.reddit.com/r/science/comments/q1/a_thread/",
-      content: JSON.stringify(REDDIT_THREAD),
+      ...SAVED_THREAD,
     });
 
     await paste(instance, "bare", { title: "Untouched", topic: "Cooking", tags: ["alpha"] });
@@ -74,7 +73,7 @@ describe("each filter counts what every other filter and the search leave, and i
       [
         "",
         {
-          sources: ["article 3", "reddit 1"],
+          sources: ["article 3", "x 1"],
           topics: ["Cooking 2", "Reading 2"],
           tags: ["alpha 2", "beta 2", "shared 2"],
         },
@@ -82,7 +81,7 @@ describe("each filter counts what every other filter and the search leave, and i
       [
         "?tag=beta",
         {
-          sources: ["article 1", "reddit 1"],
+          sources: ["article 1", "x 1"],
           topics: ["Cooking 1", "Reading 1"],
           tags: ["alpha 2", "beta 2", "shared 2"],
         },
@@ -98,15 +97,12 @@ describe("each filter counts what every other filter and the search leave, and i
       [
         "?q=quokka",
         {
-          sources: ["article 1", "reddit 1"],
+          sources: ["article 1", "x 1"],
           topics: ["Reading 2"],
           tags: ["alpha 1", "beta 1", "shared 1"],
         },
       ],
-      [
-        "?q=quokka&source=reddit&tag=shared",
-        { sources: ["article 1"], topics: [], tags: ["beta 1"] },
-      ],
+      ["?q=quokka&source=x&tag=shared", { sources: ["article 1"], topics: [], tags: ["beta 1"] }],
     ];
     const answers = await Promise.all(
       cases.map(([query]) => instance.read("GET", `/api/items${query}`, ItemListResponseSchema)),
@@ -123,7 +119,7 @@ describe("each filter counts what every other filter and the search leave, and i
       [
         "",
         {
-          sources: ["article 3", "reddit 1"],
+          sources: ["article 3", "x 1"],
           topics: ["Cooking 1", "Reading 3"],
           tags: ["alpha 2", "beta 2", "shared 3"],
         },
@@ -131,7 +127,7 @@ describe("each filter counts what every other filter and the search leave, and i
       [
         "?tag=beta",
         {
-          sources: ["article 1", "reddit 1"],
+          sources: ["article 1", "x 1"],
           topics: ["Cooking 1", "Reading 1"],
           tags: ["alpha 2", "beta 2", "shared 3"],
         },
@@ -139,7 +135,7 @@ describe("each filter counts what every other filter and the search leave, and i
       [
         "?q=wombat&source=article",
         {
-          sources: ["article 1", "reddit 1"],
+          sources: ["article 1", "x 1"],
           topics: ["Reading 1"],
           tags: ["alpha 1", "shared 1"],
         },

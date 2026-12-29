@@ -5,7 +5,6 @@ import { loadSettings, saveSettings, tokenRefusal } from "../../lib/settings.ts"
 import type { Failure, Refusal, SettingsState } from "../../lib/settings.ts";
 import type { AddressCheck, ConfigView } from "../../lib/state.ts";
 import { TEXT } from "../../lib/text.ts";
-import { refreshReddit, refreshRedditUnlessPressing, withdrawReddit } from "./reddit-section.ts";
 
 const REFUSAL_TEXT: Readonly<Record<Refusal, string>> = {
   address: TEXT.addressInvalid,
@@ -93,8 +92,6 @@ function showStoredUnlessTyped(stored: Readonly<ConfigView>): void {
   if (revision === storedRevision) showStored(stored);
   else showTokenKept(stored);
 }
-
-const READS_REDDIT: ReadonlySet<AddressCheck> = new Set(["works", "scope-refused"]);
 
 function checkText({ check, accessKept }: Readonly<Saved>): string {
   if (changedSinceSubmit()) return TEXT.checkStale;
@@ -202,13 +199,6 @@ function moveSettings(next: SettingsState): void {
   renderSettings(next);
 }
 
-function followReddit(state: Readonly<SettingsState>): void {
-  if (state.kind !== "saved") return;
-
-  if (READS_REDDIT.has(state.check)) void refreshReddit();
-  else withdrawReddit();
-}
-
 function restoreFocus(focused: Element | null): void {
   const lost = document.activeElement === null || document.activeElement === document.body;
 
@@ -220,7 +210,6 @@ async function saveAndCheck(stored: Readonly<ConfigView>): Promise<void> {
   const next = await saveSettings(stored, { address: address.value, token: token.value });
 
   moveSettings(next);
-  followReddit(next);
   restoreFocus(focused);
 
   if (settingsDeferral.take()) void loadSettingsForm();
@@ -283,8 +272,6 @@ function showLoaded(loaded: SettingsState): void {
     ) {
       return;
     }
-
-    refreshRedditUnlessPressing();
   }
 
   moveSettings(loaded);
@@ -301,10 +288,4 @@ export async function loadSettingsForm(): Promise<void> {
   const loaded = await loadSettings();
 
   if (isNewest()) showLoaded(loaded);
-}
-
-export function followConnection(): void {
-  if (settings.kind !== "saving") refreshRedditUnlessPressing();
-
-  void loadSettingsForm();
 }

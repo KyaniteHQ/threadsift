@@ -1,6 +1,6 @@
 import type { Instance } from "./instance.ts";
-import type { Comment, Ids, SeedItem } from "./seed-types.ts";
-import { reddit } from "./seed-wire.ts";
+import type { Ids, SeedItem } from "./seed-types.ts";
+import { xThread } from "./seed-wire.ts";
 import { highlightPost, itemDetail, pasteAll } from "./seed.ts";
 import { sequence } from "./sequence.ts";
 
@@ -35,15 +35,17 @@ const ARTICLE = [
 
 const MARKED = ["oak", "elm", "ash."];
 
-const replyAt = (depth: number): Comment => ({
-  id: `hz${String(depth)}`,
-  author: `nested_reply_writer_${String(depth)}`,
-  body: depth % 3 === 0 ? LONG_WORD : `Reply number ${String(depth)}`,
-  score: depth,
-  replies: depth < DEEPEST_REPLY ? [replyAt(depth + 1)] : [],
-});
+const POST_ID = "3000000000000000900";
 
-const SUBREDDIT = "abcdefghijklmnopqrstu";
+const replyId = (depth: number) => `300000000000000091${String(depth)}`;
+
+const REPLIES = Array.from({ length: DEEPEST_REPLY + 1 }, (_, depth) => ({
+  id: replyId(depth),
+  parentId: depth === 0 ? POST_ID : replyId(depth - 1),
+  author: `nested_reply_writer_${String(depth)}`,
+  text: depth % 3 === 0 ? LONG_WORD : `Reply number ${String(depth)}`,
+  likes: depth,
+}));
 
 const DIGEST = {
   title: LONG_WORD,
@@ -62,17 +64,14 @@ const HARD_ITEMS: ReadonlyArray<SeedItem> = [
   },
   {
     key: "hard-thread",
-    url: `https://www.reddit.com/r/${SUBREDDIT}/comments/hard1/x/`,
-    content: reddit({
-      id: "hard1",
-      subreddit: SUBREDDIT,
-      title: LONG_WORD,
-      author: "a_reddit_name_of_20c",
+    url: `https://x.com/an_x_handle_of_20chr/status/${POST_ID}`,
+    content: xThread({
+      id: POST_ID,
+      author: "an_x_handle_of_20chr",
       text: ARTICLE,
-      comments: [replyAt(0)],
-      total: DEEPEST_REPLY + 1,
+      replies: REPLIES,
     }),
-    digest: { ...DIGEST, keptComments: ["hz0", "hz3", "hz9"] },
+    digest: { ...DIGEST, keptComments: [replyId(0), replyId(3), replyId(9)] },
   },
 ];
 

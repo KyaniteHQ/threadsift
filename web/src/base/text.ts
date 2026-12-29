@@ -126,9 +126,8 @@ export const WAITING = {
   },
   "reddit-limit": {
     title: "Waiting for Reddit…",
-    until:
-      "Threadsift reads one Reddit thread at a time to stay within Reddit’s limit. It will check this one again {when}.",
-    due: "Threadsift reads one Reddit thread at a time to stay within Reddit’s limit. It will check this one again.",
+    until: "Reddit is limiting requests. Threadsift will try again {when}.",
+    due: "Reddit is limiting requests. Threadsift will try again.",
   },
   "x-verify": {
     title: "Waiting for X…",

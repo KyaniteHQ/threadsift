@@ -66,6 +66,9 @@ it("a downloaded Export holds the Notes of the owner, and no secret or sign-in d
   instance.database.exec(
     "insert into vault_settings (id, mode, repository, branch, sealed_token) values (1, 'github', 'owner/notes', 'main', 'synthetic-sealed-token')",
   );
+  instance.database.exec(
+    "insert into reddit_account (id, sealed_session, state, state_at, refused_threads) values (1, 'synthetic-sealed-session', 'connected', 1, '[]')",
+  );
 
   const connecting = await instance.send(
     "POST",

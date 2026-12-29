@@ -65,7 +65,6 @@ export const ItemBaseSchema = z.object({
   commentCount: CommentCountSchema.nullable(),
   wait: WaitSchema.nullable(),
   image: ItemImageSchema.nullable(),
-  fillable: z.boolean(),
   linkOnly: z
     .boolean()
     .describe(

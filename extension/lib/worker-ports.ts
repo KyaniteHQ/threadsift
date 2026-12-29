@@ -1,29 +1,17 @@
 import { browser } from "wxt/browser";
 import type { Browser } from "wxt/browser";
 
-import { WORKER_WORKING } from "../../src/core/contract/reddit-relay-contract.ts";
 import { changeSettings } from "./change.ts";
-import { loadConfig, loadConfigView } from "./credentials.ts";
-import { fillOpenedThread } from "./fill.ts";
+import { loadConfigView } from "./credentials.ts";
 import { logFailure } from "./log.ts";
-import {
-  CONFIG_PORT,
-  FILL_PORT,
-  REDDIT_PORT,
-  RELAY_PORT,
-  SAVE_PORT,
-  SETTINGS_PORT,
-} from "./ports.ts";
-import { answerReddit, connectReddit } from "./reddit-account.ts";
+import { CONFIG_PORT, SAVE_PORT, SETTINGS_PORT } from "./ports.ts";
 import { serveSave } from "./save-port.ts";
-import { RedditRequestSchema, SettingsRequestSchema } from "./state.ts";
-import type { ChangeAnswer, ConfigView, RedditAnswer } from "./state.ts";
-
-type Answer = ConfigView | ChangeAnswer | RedditAnswer;
+import { SettingsRequestSchema } from "./state.ts";
+import type { ChangeAnswer, ConfigView } from "./state.ts";
 
 type Port = Browser.runtime.Port;
 
-async function serve(port: Port, compute: () => Promise<Answer>): Promise<void> {
+async function serve(port: Port, compute: () => Promise<ConfigView | ChangeAnswer>): Promise<void> {
   try {
     port.postMessage(await compute());
   } catch (cause) {
@@ -31,29 +19,6 @@ async function serve(port: Port, compute: () => Promise<Answer>): Promise<void> 
     port.disconnect();
   }
 }
-
-async function relayed(
-  { url, frameId }: Readonly<{ url: string | undefined; frameId: number | undefined }>,
-  working: () => void,
-): Promise<RedditAnswer> {
-  const config = await loadConfig();
-
-  if (config === null || URL.parse(url ?? "")?.origin !== config.origin || frameId !== 0) {
-    throw new Error("a reconnect request came from a page that is not the Instance");
-  }
-
-  working();
-
-  return { state: await connectReddit(config) };
-}
-
-function fillFrom(tabId: number | undefined, frameId: number | undefined, url: string | undefined) {
-  if (tabId !== undefined && frameId === 0 && url !== undefined) {
-    void fillOpenedThread({ id: tabId, url });
-  }
-}
-
-const CONTENT_SCRIPT_PORTS: ReadonlySet<string> = new Set([FILL_PORT, RELAY_PORT]);
 
 function fromOwnPage(url: string | undefined): boolean {
   return URL.parse(url ?? "")?.origin === new URL(browser.runtime.getURL("/")).origin;
@@ -64,7 +29,7 @@ export function servePort(port: Port): void {
 
   if (sender?.id !== browser.runtime.id) return;
 
-  if (!CONTENT_SCRIPT_PORTS.has(port.name) && !fromOwnPage(sender.url)) {
+  if (!fromOwnPage(sender.url)) {
     port.disconnect();
 
     return;
@@ -81,22 +46,6 @@ export function servePort(port: Port): void {
       port.onMessage.addListener((message) => {
         void serve(port, () => changeSettings(SettingsRequestSchema.parse(message)));
       });
-      break;
-    case REDDIT_PORT:
-      port.onMessage.addListener((message) => {
-        void serve(port, () => answerReddit(RedditRequestSchema.parse(message)));
-      });
-      break;
-    case FILL_PORT:
-      fillFrom(sender.tab?.id, sender.frameId, sender.tab?.url);
-      port.disconnect();
-      break;
-    case RELAY_PORT:
-      void serve(port, () =>
-        relayed({ url: sender.url, frameId: sender.frameId }, () => {
-          port.postMessage(WORKER_WORKING);
-        }),
-      );
       break;
     default:
       break;

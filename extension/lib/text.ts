@@ -1,20 +1,17 @@
 export const TEXT = {
   saving: "Saving…",
   saved: "Saved",
-  savedIncomplete: "The thread was saved without some of its replies.",
-  savedPage: "Couldn’t read the thread. The item was saved without comments.",
+  savedLink:
+    "Saved the link. The extension doesn’t read Reddit pages, so the item has no post text or comments.",
   openItem: "Open in Threadsift",
   notConfigured: "Add your Threadsift address and agent token to save pages.",
   openSettings: "Open settings",
   accessMissing:
     "The extension doesn’t have permission to reach your Threadsift address. Press Save settings in Threadsift extension settings so your browser asks for access.",
   nonWebTab: "This tab isn’t a web page. Open one to save it.",
-  unsupportedShort:
-    "The extension can’t save a short link or Reddit share link. Open the destination page and save it.",
+  unsupportedShort: "The extension can’t save a short link. Open the destination page and save it.",
   unsupportedGithub: "The extension can’t save a GitHub page. Paste its link in Threadsift.",
   unsupportedX: "The extension can’t save an X page. Paste its link in Threadsift.",
-  unsupportedReddit:
-    "On Reddit, the extension saves only posts and comments. Paste this page’s link in Threadsift.",
   pageBlocked:
     "Couldn’t read this page because the page or browser blocked access. Paste the link in Threadsift.",
   tokenRefused:
@@ -27,8 +24,6 @@ export const TEXT = {
   privateLink: "This page can’t be saved. Its address isn’t reachable from the public internet.",
   budgetSpent:
     "Couldn’t save this page because the agent token reached its daily budget. Raise it with Change budget under Agent tokens in Threadsift’s Settings, or wait until 00:00 UTC.",
-  threadKept:
-    "Threadsift kept the existing item for this Reddit thread. Open the extension on this page to try again.",
   unreachable: "Couldn’t reach your Threadsift address. Check the address and your connection.",
   nameNotFound:
     "Couldn’t save this page. The browser couldn’t find the Threadsift address. Check its spelling in Threadsift extension settings, and check your connection.",
@@ -48,7 +43,7 @@ export const TEXT = {
   tokenLabel: "Agent token",
   tokenKept: "A token is saved",
   tokenHint:
-    "Create one with the Read and Add scopes under Agent tokens in Threadsift’s Settings. Include the Reddit scope to connect a Reddit account. To keep a saved token, leave the field empty. A new address needs its own token.",
+    "Create one with the Read and Add scopes under Agent tokens in Threadsift’s Settings. To keep a saved token, leave the field empty. A new address needs its own token.",
   tokenMissing: "Enter an agent token.",
   tokenForNewAddress:
     "Settings weren’t saved. The extension doesn’t send the saved token to another address. Enter the agent token for the new address.",
@@ -82,49 +77,7 @@ export const TEXT = {
   settingsUnreadable: "Couldn’t load the settings. Reload the page.",
   accessDenied:
     "Access to the address was denied, so the settings weren’t saved. The extension can’t save pages without it.",
-  fillTitle: "Fill saved Reddit items",
-  fillHint:
-    "While on, the extension runs on every Reddit page, including background tabs. On post and comment pages, it asks your instance whether the item needs its thread, then reads and saves it. The browser requests access to reddit.com if not already granted, and Firefox also asks to allow sending that browsing activity.",
-  fillTurnOn: "Turn on",
-  fillTurnOff: "Turn off",
-  fillIsOn: "Filling is on.",
-  fillIsOff: "Filling is off.",
-  fillDenied: "Browser permission was denied, so filling stays off.",
-  fillFailed: "Couldn’t change access to reddit.com. Try again.",
-  fillUnreadable: "Couldn’t check whether filling is on. Reload the page.",
-  redditTitle: "Reddit account",
-  redditHint:
-    "Connect this browser’s signed-in Reddit account so Threadsift can read Reddit links saved without the extension. Use a separate account, because Reddit’s User Agreement forbids scraping without written consent and requests use that session. Connecting prompts for access to cookies and reddit.com.",
-  redditConnect: "Connect Reddit",
-  redditReconnect: "Reconnect",
-  redditDisconnect: "Disconnect",
-  connecting: "Connecting your Reddit account…",
-  reconnecting: "Reconnecting your Reddit account…",
-  disconnecting: "Disconnecting your Reddit account…",
-  connectFailed: "Couldn’t finish connecting Reddit. Try again.",
-  reconnectFailed: "Couldn’t finish reconnecting Reddit. Try again.",
-  disconnectFailed: "Couldn’t finish disconnecting Reddit. Try again.",
-  redditNone: "No Reddit account is connected.",
-  redditConnected: "Your Reddit account is connected.",
-  redditExpired:
-    "Reddit stopped accepting the saved session. Sign in to Reddit in a normal browser window first.",
-  redditUnreadable: "Threadsift can’t open the saved Reddit session.",
-  redditMissing:
-    "This Threadsift instance has no secret key to encrypt a session. You can’t connect a Reddit account until the instance owner sets one.",
-  redditNoAccess:
-    "Permissions weren’t granted, so nothing was sent. Connecting Reddit needs access to cookies, reddit.com and your saved Threadsift address. Allow them to try again.",
-  redditSignedOut:
-    "This browser isn’t signed in to Reddit in a normal window. Sign in to Reddit, then try again.",
-  redditScopeRefused:
-    "The saved agent token needs the Read and Reddit scopes. Create one with Read, Add and Reddit under Agent tokens in Threadsift’s Settings, then enter it in Agent token.",
-  redditTokenRefused: "The saved agent token is wrong or revoked. Replace it in Agent token.",
-  redditUnreachable:
-    "Couldn’t reach your Threadsift address. Check the address and your connection.",
-  redditReadFailed: "Couldn’t check whether a Reddit account is connected. Reload the page.",
-  redditAccessKept:
-    "Your Reddit account was removed from Threadsift, but the browser kept the extension’s cookie access. Press Disconnect again to remove it.",
-  manifestDescription:
-    "Save the current page, or a Reddit thread with its comments, to your Threadsift reading library.",
+  manifestDescription: "Save the current page to your Threadsift reading library.",
   actionTitle: "Save to Threadsift",
   badgeSaved: "✓",
   badgeNotSaved: "!",

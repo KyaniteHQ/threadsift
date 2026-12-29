@@ -1,16 +1,19 @@
 import { exclusive, reconcileAccess } from "./access.ts";
 import { checkAddress } from "./address-check.ts";
 import type { Config } from "./config.ts";
-import { syncScripts } from "./content-scripts.ts";
-import { loadConfig, loadConfigView, storeConfig, storeFill } from "./credentials.ts";
-import { cancelFills } from "./fill.ts";
+import { loadConfig, loadConfigView, storeConfig } from "./credentials.ts";
 import { instanceOrigin } from "./instance-origin.ts";
 import { logFailure } from "./log.ts";
 import type { ChangeAnswer, SettingsRequest } from "./state.ts";
 
 type Written = Exclude<ChangeAnswer["write"], "failed">;
 
-async function writeSave(origin: string, token: string | null): Promise<Written> {
+async function write(request: Readonly<SettingsRequest>): Promise<Written> {
+  const origin = instanceOrigin(request.origin);
+  const { token } = request;
+
+  if (origin === null) throw new Error("the address is not an Instance origin");
+
   if (token !== null) {
     await storeConfig({ origin, token });
 
@@ -20,20 +23,6 @@ async function writeSave(origin: string, token: string | null): Promise<Written>
   const kept = await loadConfig();
 
   return kept?.origin === origin ? "done" : "token-needed";
-}
-
-async function write(request: Readonly<SettingsRequest>): Promise<Written> {
-  if (request.kind === "fill") {
-    await storeFill(request.on);
-
-    return "done";
-  }
-
-  const origin = instanceOrigin(request.origin);
-
-  if (origin === null) throw new Error("the address is not an Instance origin");
-
-  return writeSave(origin, request.token);
 }
 
 async function tryWrite(request: Readonly<SettingsRequest>): Promise<ChangeAnswer["write"]> {
@@ -56,12 +45,8 @@ interface Applied {
 async function applyChange(request: Readonly<SettingsRequest>): Promise<Applied> {
   const written = await tryWrite(request);
 
-  if (request.kind === "fill" && !request.on) cancelFills();
-
   const access = await reconcileAccess();
-  await syncScripts();
-
-  const checked = written === "done" && request.kind === "save" ? await loadConfig() : null;
+  const checked = written === "done" ? await loadConfig() : null;
 
   return { written, access, stored: await loadConfigView(), checked };
 }
@@ -75,6 +60,6 @@ export async function changeSettings(request: Readonly<SettingsRequest>): Promis
     write: "done",
     stored: view,
     access,
-    check: checked === null ? null : await checkAddress(checked),
+    check: checked === null ? "check-failed" : await checkAddress(checked),
   };
 }

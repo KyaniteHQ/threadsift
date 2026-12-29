@@ -10,7 +10,7 @@ import { SettingsSection } from "./SettingsSection.tsx";
 
 type Form<View> = (props: Readonly<{ view: View; changed: (view: View) => void }>) => ReactNode;
 
-interface Part<View> {
+interface Part<View> extends Pick<ComponentProps<typeof SettingsSection>, "id" | "help"> {
   readonly initial: Loaded<View> | undefined;
   readonly loadFailed: string;
   readonly after?: (view: View) => void;
@@ -24,7 +24,9 @@ export function SettingException({ exception }: Readonly<{ exception: Exception 
   return null;
 }
 
-export function LoadedPart<View>({
+export function LoadedSection<View>({
+  id,
+  help,
   initial,
   loadFailed,
   after,
@@ -42,24 +44,16 @@ export function LoadedPart<View>({
     [after, ready],
   );
 
-  return loaded?.kind === "ready" ? (
-    <>
-      {exception === undefined ? null : <SettingException exception={exception(loaded.view)} />}
-      <Form view={loaded.view} changed={changed} />
-    </>
-  ) : (
-    <Alert text={loadFailed} />
-  );
-}
-
-export function LoadedSection<View>({
-  id,
-  help,
-  ...part
-}: Readonly<Part<View>> & Pick<ComponentProps<typeof SettingsSection>, "id" | "help">) {
   return (
-    <SettingsSection id={id} help={help} pending={part.initial === undefined}>
-      <LoadedPart {...part} />
+    <SettingsSection id={id} help={help} pending={initial === undefined}>
+      {loaded?.kind === "ready" ? (
+        <>
+          {exception === undefined ? null : <SettingException exception={exception(loaded.view)} />}
+          <Form view={loaded.view} changed={changed} />
+        </>
+      ) : (
+        <Alert text={loadFailed} />
+      )}
     </SettingsSection>
   );
 }

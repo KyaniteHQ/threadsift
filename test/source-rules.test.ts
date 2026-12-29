@@ -6,20 +6,15 @@ import { MIN_ARTICLE_WORDS } from "../src/core/contract/limits.ts";
 import { parseLink } from "../src/core/contract/links.ts";
 import { PageReadTimeout } from "../src/core/kernel/page-read-timeout.ts";
 import { PageUnreadable } from "../src/core/kernel/page-unreadable.ts";
-import {
-  detailsOfPage,
-  detailsOfSuppliedPage,
-  readOrTimeOut,
-} from "../src/features/source/core/details.ts";
+import { detailsOfPage, readOrTimeOut } from "../src/features/source/core/details.ts";
 import { isByAuthor, threadNodesOf } from "../src/features/source/core/thread-parse.ts";
-import type { NodeEntry } from "../src/features/source/core/thread-parse.ts";
+import type { ReplyEntry } from "../src/features/source/core/thread-parse.ts";
 
 const ADDRESS = "https://example.com/story";
 
 const LONG = new AbortController().signal;
 
-const comment = (id: string, author: string, authorId?: string): NodeEntry => ({
-  kind: "comment",
+const comment = (id: string, author: string, authorId?: string): ReplyEntry => ({
   id,
   parentId: null,
   depth: 0,
@@ -35,7 +30,7 @@ describe("the replies of a thread", () => {
     const nodes = threadNodesOf(
       [comment("a", "Ada", "1"), comment("b", "Ada", "2"), comment("c", "Renamed", "1")],
       { author: "Ada", authorId: "1" },
-      (id) => id,
+      true,
     );
 
     assert.deepEqual(
@@ -44,6 +39,7 @@ describe("the replies of a thread", () => {
         [0, "a", true],
         [1, "b", false],
         [2, "c", true],
+        [3, "more_3", false],
       ],
     );
   });
@@ -51,7 +47,6 @@ describe("the replies of a thread", () => {
   it("are told apart by name only when an account id is missing", () => {
     assert.equal(isByAuthor({ author: "Ada", authorId: "1" }, { author: "ada" }), true);
     assert.equal(isByAuthor({ author: "Ada" }, { author: "ada", authorId: "1" }), true);
-    assert.equal(isByAuthor({ author: null }, { author: null }), false);
   });
 });
 
@@ -87,17 +82,6 @@ const pageRead = (cut: boolean, pages = readerOf("A story", 1000), deadline = LO
     deadline,
   );
 
-const redditKindOf = async (words: number) => {
-  const read = await detailsOfSuppliedPage(
-    readerOf("A post", words),
-    { title: "A post", markdown: "Log in to read." },
-    "https://www.reddit.com/r/science/comments/q1/a_post/",
-    LONG,
-  );
-
-  return read.status === "ok" ? read.found.content?.kind : read.status;
-};
-
 describe("a fetched page", () => {
   it("is an article when it was read to its end, and gives only its title when it was cut or has too many tags", async () => {
     const limited = { ...readerOf("A story", 1000), readablePart: () => "<p>" };
@@ -128,13 +112,6 @@ describe("a fetched page", () => {
     assert.deepEqual(
       deadlines.map((deadline) => deadline === LONG),
       [true],
-    );
-  });
-
-  it("gives a Reddit post no text when the page that the browser sent holds only a few words", async () => {
-    assert.deepEqual(
-      [await redditKindOf(MIN_ARTICLE_WORDS - 1), await redditKindOf(MIN_ARTICLE_WORDS)],
-      ["empty-page", "page"],
     );
   });
 });

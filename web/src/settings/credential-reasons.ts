@@ -3,7 +3,7 @@ import type { SealedCredentialState } from "../../../src/core/contract/sealed-cr
 interface CredentialWords {
   readonly noSealingKey: string;
   readonly noCredential: string;
-  readonly unreadable: string | null;
+  readonly unreadable: string;
   readonly removeNothing: string;
 }
 

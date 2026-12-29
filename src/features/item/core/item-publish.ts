@@ -30,7 +30,7 @@ export interface FetchedContent {
   readonly replaced?: ReplacedContent | undefined;
 }
 
-function archivedOf(concluded: Readonly<Concluded>) {
+function threadContentOf(concluded: Readonly<Concluded>) {
   return concluded.status === "ok" && concluded.found.content?.kind === "thread"
     ? concluded.found.content
     : null;
@@ -40,13 +40,13 @@ function fetchedRows(
   db: Database,
   itemId: number,
   concluded: Readonly<Concluded>,
-  archived: ReturnType<typeof archivedOf>,
+  found: ReturnType<typeof threadContentOf>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   const repository = fetchedRepository(concluded);
 
   return [
     ...(repository === null ? [] : repositoryWrites(db, itemId, repository)),
-    ...(archived === null ? [] : threadWrites(db, ownerOfItem(itemId), archived.thread)),
+    ...(found === null ? [] : threadWrites(db, ownerOfItem(itemId), found.thread)),
   ];
 }
 
@@ -58,9 +58,9 @@ export function publishFetched(
   const { db } = ports;
   const { concluded, columns, images, files, supplied, replaced } = content;
   const { postText, ...settled } = settle(concluded, Date.now());
-  const archived = archivedOf(concluded);
+  const found = threadContentOf(concluded);
   const keepsText = concluded.status === "ok" && concluded.found.content?.kind === "unread";
-  const storesText = (postText !== undefined && postText !== null) || archived !== null;
+  const storesText = (postText !== undefined && postText !== null) || found !== null;
 
   const at: ItemAt = {
     where: eq(items.id, job.itemId),
@@ -73,7 +73,7 @@ export function publishFetched(
     beforeParts: [],
     afterParts: [
       ...(postText === undefined ? [] : mediaWrites(db, job.itemId, images)),
-      ...fetchedRows(db, job.itemId, concluded, archived),
+      ...fetchedRows(db, job.itemId, concluded, found),
       ...(keepsText ? digestAfterFetch(db, { itemId: job.itemId, unchanged: true }).writes : []),
     ],
     files,
@@ -83,7 +83,7 @@ export function publishFetched(
 
   const fresh = {
     postText,
-    thread: archived?.thread ?? null,
+    thread: found?.thread ?? null,
     description: fetchedRepository(concluded)?.description ?? null,
   };
 
@@ -94,7 +94,7 @@ export function publishFetched(
       {
         ...sequence,
         postText,
-        nodes: archived?.thread.nodes,
+        nodes: found?.thread.nodes,
         compared:
           read === undefined
             ? await compared(ports, job.itemId, fresh)

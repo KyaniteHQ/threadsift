@@ -13,7 +13,6 @@ const SCOPE_HINTS = {
   add: SETTINGS.scopeHintAdd,
   digest: SETTINGS.scopeHintDigest,
   delete: SETTINGS.scopeHintDelete,
-  reddit: SETTINGS.scopeHintReddit,
 } as const satisfies Readonly<Record<Scope, string>>;
 
 const ALL_HINTS = SCOPES.map((scope) => `${SCOPE_LABELS[scope]}: ${SCOPE_HINTS[scope]}`).join(" ");

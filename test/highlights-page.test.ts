@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 import { SECOND_MS } from "../src/core/contract/time-units.ts";
 import { keepAt, keepNote, pageOf, entryLines } from "./highlights-page-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { paste, REDDIT_THREAD } from "./library-fixtures.ts";
+import { paste, SAVED_THREAD } from "./library-fixtures.ts";
 import { textHolding } from "./passage-fixtures.ts";
 
 describe("the Highlights page lists every Highlight and every Item Note newest first, with search and filters that read the entry's own text", () => {
@@ -40,8 +40,7 @@ describe("the Highlights page lists every Highlight and every Item Note newest f
       title: "A thread",
       topic: "Science",
       tags: ["gamma"],
-      url: "https://www.reddit.com/r/science/comments/q1/a_thread/",
-      content: JSON.stringify(REDDIT_THREAD),
+      ...SAVED_THREAD,
     });
 
     start = Date.now();
@@ -92,9 +91,9 @@ describe("the Highlights page lists every Highlight and every Item Note newest f
     assert.deepEqual(
       page.entries.map(({ item }) => [item.source, item.title]),
       [
-        ["reddit", "A thread"],
+        ["x", "A thread"],
         ["article", "Alpha guide"],
-        ["reddit", "A thread"],
+        ["x", "A thread"],
         ["article", "Beta recipe"],
         ["article", "Alpha guide"],
       ],
