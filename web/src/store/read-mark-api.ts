@@ -1,11 +1,8 @@
-import {
-  ItemChangedSchema,
-  ItemResponseSchema,
-  NoItemSchema,
-} from "../../../src/core/contract/item-route-wire.ts";
+import { NoItemSchema } from "../../../src/core/contract/item-route-wire.ts";
 import type { ReadMarkRequest } from "../../../src/core/contract/reading-progress.ts";
-import { call, parsedBody, put, unexpected } from "../base/calls.ts";
+import { call, put, unexpected } from "../base/calls.ts";
 import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
+import { writeAnswerOf } from "./api.ts";
 import type { MarkAnswer } from "./marks.ts";
 
 const REFUSED = new Set([400, 401, 403, 503]);
@@ -21,14 +18,13 @@ export async function putReadMark(
 
   switch (response.status) {
     case 200:
-      return { kind: "stored", item: (await parsedBody(response, ItemResponseSchema)).item };
+    case 409:
+      return writeAnswerOf(response);
     case 404: {
       const body: unknown = await response.json().catch(() => null);
 
       return { kind: NoItemSchema.safeParse(body).success ? "no-item" : "no-route" };
     }
-    case 409:
-      return { kind: "changed", item: (await parsedBody(response, ItemChangedSchema)).item };
     case 412:
       return { kind: "library-changed" };
     default:
