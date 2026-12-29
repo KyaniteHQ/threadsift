@@ -21,6 +21,8 @@ export interface Rule {
   readonly stacks: ReadonlyArray<Stack>;
 }
 
+export const withoutComments = (css: string) => css.replaceAll(/\/\*[\s\S]*?\*\//gu, "");
+
 export function segments(css: string): Array<Segment> {
   const found: Array<Segment> = [];
   let depth = 0;
@@ -122,7 +124,7 @@ export function capProblems(
   sheet: string,
   metricsOf: (path: string) => FontMetrics | null,
 ): Array<string> {
-  const heights = fontFacesOf(sheet.replaceAll(/\/\*[\s\S]*?\*\//gu, "")).flatMap((face) => {
+  const heights = fontFacesOf(withoutComments(sheet)).flatMap((face) => {
     const source = face.declarations.find(([property]) => property === "src")?.[1] ?? "";
     const path = /url\((["']?)(?<path>[^"')]+)\1\)/u.exec(source)?.groups?.["path"];
     const metrics = path === undefined ? null : metricsOf(path);
@@ -182,7 +184,7 @@ const keepsPlace = (face: DeclarationRule) =>
 
 function steadyFamilies(sheets: ReadonlyArray<Source>): ReadonlySet<string> {
   const faces = sheets.flatMap(({ text }) =>
-    fontFacesOf(text.replaceAll(/\/\*[\s\S]*?\*\//gu, "")).flatMap((rule) =>
+    fontFacesOf(withoutComments(text)).flatMap((rule) =>
       rule.declarations.flatMap(([name, value]) =>
         name === "font-family" ? [{ family: plain(value), isSteady: keepsPlace(rule) }] : [],
       ),

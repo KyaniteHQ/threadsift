@@ -1,4 +1,4 @@
-import { fontFacesOf, rulesOf } from "./check-font-faces-css.ts";
+import { fontFacesOf, rulesOf, withoutComments } from "./check-font-faces-css.ts";
 import type { DeclarationRule } from "./check-font-faces-css.ts";
 
 interface SmartFace {
@@ -17,10 +17,6 @@ const SMART_FACES: Readonly<Record<string, SmartFace>> = {
   "--f-code-inline": { family: "Geist Hex Shortcuts", file: "./fonts/GeistHexShortcuts.woff2" },
   "--f-note": { family: "Geist Markdown", file: "./fonts/GeistMarkdown.woff2" },
 };
-
-function withoutComments(css: string): string {
-  return css.replaceAll(/\/\*[\s\S]*?\*\//gu, "");
-}
 
 function valuesOf({ declarations }: DeclarationRule, wanted: string): string {
   return declarations.flatMap(([name, value]) => (name === wanted ? [value] : [])).join();

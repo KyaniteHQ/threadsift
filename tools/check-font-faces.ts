@@ -7,6 +7,7 @@ import {
   faceFileProblems,
   ownFamilyProblems,
   rulesOf,
+  withoutComments,
 } from "./check-font-faces-css.ts";
 import { smartFaceProblems, smartStacksOf } from "./check-smart-faces.ts";
 import { fontMetricsOf } from "./font-metrics.ts";
@@ -201,7 +202,7 @@ function unlistedFaces(listed: ReadonlyArray<string>): Array<string> {
   });
 }
 
-const css = readSource("../design/system/tokens.css").replaceAll(/\/\*[\s\S]*?\*\//gu, "");
+const css = withoutComments(readSource("../design/system/tokens.css"));
 const entryImports = readSource("../web/src/main.tsx");
 const styles = styleChoices();
 const smartStacks = { label: "tokens.css", stacks: smartStacksOf(css) };

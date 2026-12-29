@@ -1,4 +1,4 @@
-import { segments } from "./check-font-faces-css.ts";
+import { segments, withoutComments } from "./check-font-faces-css.ts";
 import type { Segment } from "./check-font-faces-css.ts";
 import { closing, listOf } from "./css-sheet.ts";
 
@@ -35,7 +35,6 @@ interface Written {
   readonly weighed: string;
 }
 
-const COMMENT = /\/\*[\s\S]*?\*\//gu;
 const SIMPLE =
   /::?[\w-]+(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?|\[[^\]]*\]|[.#](?:[\w-]|\\.)+|[\w-]+|\*/gu;
 const ATTRIBUTE = /^\[(?<attribute>[\w-]+)(?:~?="?(?<value>[^"\]]+)"?)?\]$/u;
@@ -221,7 +220,7 @@ function rulesIn(
 
 export function rulesOf(sheets: ReadonlyArray<Sheet>): Array<Rule> {
   return sheets
-    .flatMap(({ path, text }) => rulesIn(path, segments(text.replaceAll(COMMENT, "")), "", ""))
+    .flatMap(({ path, text }) => rulesIn(path, segments(withoutComments(text)), "", ""))
     .map((rule, order) => Object.assign(rule, { order }));
 }
 
