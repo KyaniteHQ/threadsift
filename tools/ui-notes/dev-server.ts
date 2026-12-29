@@ -134,10 +134,9 @@ export async function startDevServer(
         port: APP_PORT,
         strictPort: true,
         allowedHosts: [allowedHost],
-        proxy: {
-          "/api": instanceProxy(instance.base, instance.cookie),
-          "/share": instanceProxy(instance.base, instance.cookie),
-        },
+        proxy: Object.fromEntries(
+          PROXIED_PATHS.map((path) => [path, instanceProxy(instance.base, instance.cookie)]),
+        ),
       },
     }),
   );
