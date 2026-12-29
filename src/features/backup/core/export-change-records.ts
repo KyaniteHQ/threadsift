@@ -31,7 +31,7 @@ async function tableRecords(
       slice.writer.line(
         { pass: pass.pass, table },
         TEXT.encode(`${row === null ? key : JSON.stringify(row)}\n`),
-        row,
+        { row, key },
       );
     }
 

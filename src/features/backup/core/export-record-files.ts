@@ -33,13 +33,15 @@ export interface Taken {
   readonly refused: ReadonlyArray<RefusedRecords | null>;
 }
 
-export function takenFrom(table: string, rows: ReadonlyArray<RecordRow>): Taken {
+export function takenFrom(table: string, rows: ReadonlyArray<RecordRow>, rowLimit: number): Taken {
   const lines = rows.map((row) => TEXT.encode(`${JSON.stringify(row)}\n`));
 
   return {
     table,
     lines,
-    refused: lines.map((line, at) => refusedRecord(table, rows[at] ?? {}, line)),
+    refused: lines.map((line, at) =>
+      refusedRecord({ table, pass: null, rowLimit }, rows[at] ?? {}, line),
+    ),
   };
 }
 

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
 import { catalogKey } from "../src/core/contract/catalog-key.ts";
-import { readArticle } from "../src/core/kernel/article.ts";
+import { readArticle, readTitle } from "../src/core/kernel/article.ts";
 import { PageUnreadable } from "../src/core/kernel/page-unreadable.ts";
 import { parseArchiveThread } from "../src/features/reddit/core/archive-thread.ts";
 
@@ -198,4 +198,12 @@ describe("the parsers turn literal input into the values the library stores", ()
       ],
     );
   });
+});
+
+it("bounds extracted titles without splitting a character", async () => {
+  const title = "🌿".repeat(3000);
+  const html = HTML.replace("Backing up SQLite safely", title);
+  const expected = "🌿".repeat(1024) + "…";
+  assert.equal(readTitle(html), expected);
+  assert.equal((await readArticle(html, "https://example.com/long")).title, expected);
 });

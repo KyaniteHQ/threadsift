@@ -5,10 +5,12 @@ import { baseOf, replaceMedia } from "../contract/article-media.ts";
 import { collapsed } from "../contract/format.ts";
 import {
   MAX_ARTICLE_DEPTH,
+  MAX_ARTICLE_TITLE,
   MAX_ARTICLE_IMAGES,
   MAX_ARTICLE_TOTAL_DEPTH,
   MIN_ARTICLE_WORDS,
 } from "../contract/limits.ts";
+import { shortened } from "../contract/shortened.ts";
 import type { SuppliedPage } from "../contract/supplied-page.ts";
 import { articleWordCount } from "../contract/text-projection.ts";
 import { MarkdownImageSchema, NOTHING_SCANNED, scanMarkdown } from "./markdown-images.ts";
@@ -66,7 +68,7 @@ function firstTitle(document: Document): Element | null {
 }
 
 function titleIn(document: Document): string {
-  return collapsed(firstTitle(document)?.textContent ?? "");
+  return shortened(collapsed(firstTitle(document)?.textContent ?? ""), MAX_ARTICLE_TITLE);
 }
 
 export function readTitle(html: string): string {
@@ -134,7 +136,7 @@ export async function readArticle(html: string, url: string): Promise<ArticleRea
   const result = await extractArticle(document, url);
 
   return assembled({
-    title: pageTitle === "" ? collapsed(result.title) : pageTitle,
+    title: pageTitle === "" ? shortened(collapsed(result.title), MAX_ARTICLE_TITLE) : pageTitle,
     author: result.author,
     postText: (result.contentMarkdown ?? "").trim(),
     words: result.wordCount,

@@ -88,7 +88,10 @@ async function readAhead(db: Database, progress: Readonly<Progress>): Promise<Pr
   };
 }
 
-async function takeRows(db: Database, before: Readonly<Progress>): Promise<Progress> {
+async function takeRows(
+  { db, config }: Pick<Ports, "db" | "config">,
+  before: Readonly<Progress>,
+): Promise<Progress> {
   const table = STREAMS[before.position] ?? "";
   const progress = await readAhead(db, before);
   const held = progress.cursor === null ? progress.ahead.get(table) : undefined;
@@ -99,7 +102,7 @@ async function takeRows(db: Database, before: Readonly<Progress>): Promise<Progr
       limit: rowsToRead(progress),
       budget: EXPORT_SLICE_BYTES - progress.bytes,
     }));
-  const taken = takenFrom(table, page.rows);
+  const taken = takenFrom(table, page.rows, config.restoreRowLimit);
   const bytes = takenBytes(taken);
 
   return {
@@ -116,7 +119,7 @@ async function takeRows(db: Database, before: Readonly<Progress>): Promise<Progr
 }
 
 async function takeItemFiles(
-  ports: Readonly<Pick<Ports, "db" | "files">>,
+  ports: Readonly<Pick<Ports, "db" | "files" | "config">>,
   { root, progress }: Readonly<{ root: string; progress: Progress }>,
 ): Promise<Progress> {
   const taken = await takeItems(ports, {
@@ -147,7 +150,7 @@ function hasRoom({ position, bytes, itemCount, full }: Readonly<Progress>): bool
 }
 
 async function fill(
-  ports: Readonly<Pick<Ports, "db" | "files">>,
+  ports: Readonly<Pick<Ports, "db" | "files" | "config">>,
   { root, progress }: Readonly<{ root: string; progress: Progress }>,
 ): Promise<Progress> {
   if (!hasRoom(progress)) return progress;
@@ -155,7 +158,7 @@ async function fill(
   const next =
     STREAMS[progress.position] === ITEM_FILES_STREAM
       ? await takeItemFiles(ports, { root, progress })
-      : await takeRows(ports.db, progress);
+      : await takeRows(ports, progress);
 
   return fill(ports, { root, progress: next });
 }
@@ -217,7 +220,7 @@ function unfinishedSlice(
 type SlicedRun = Pick<ExportRow, "createdAt" | "stream" | "cursor" | "tally" | "changesFrom">;
 
 export async function buildSlice(
-  ports: Readonly<Pick<Ports, "db" | "files">>,
+  ports: Readonly<Pick<Ports, "db" | "files" | "config">>,
   run: Readonly<SlicedRun>,
 ): Promise<BuiltSlice> {
   const root = exportRootName(run.createdAt);

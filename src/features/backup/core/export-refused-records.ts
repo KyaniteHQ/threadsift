@@ -6,6 +6,7 @@ import type { RefusedRecords } from "../../../core/contract/export-contract.ts";
 import { RESTORE_LINE_BYTES } from "../../../core/contract/restore-contract.ts";
 import type { RecordRow } from "./export-records.ts";
 import { lineVerdict, tableSpec } from "./restore-registry.ts";
+import { fitsRecord } from "./restore-row-size.ts";
 
 const NEWLINE_BYTES = 1;
 
@@ -13,22 +14,36 @@ const ITEMS = "items";
 
 const ItemIds = z.array(CanonicalNumberSchema).length(1);
 
-function restorable(table: string, row: RecordRow, line: Readonly<Uint8Array>): boolean {
+interface Limits {
+  readonly table: string;
+  readonly pass: number | null;
+  readonly rowLimit: number;
+  readonly key?: string;
+}
+
+function restorable(
+  { table, pass, rowLimit, key }: Limits,
+  row: RecordRow | null,
+  line: Uint8Array,
+): boolean {
   const spec = tableSpec(table);
 
   return (
     spec !== undefined &&
     line.length - NEWLINE_BYTES <= RESTORE_LINE_BYTES &&
-    lineVerdict(spec, row) === "valid"
+    (row === null || lineVerdict(spec, row) === "valid") &&
+    fitsRecord(spec, { row, bytes: line.length - NEWLINE_BYTES, pass, limit: rowLimit, key })
   );
 }
 
 export function refusedRecord(
-  table: string,
-  row: RecordRow,
-  line: Readonly<Uint8Array>,
+  limits: Limits,
+  row: RecordRow | null,
+  line: Uint8Array,
 ): RefusedRecords | null {
-  if (restorable(table, row, line)) return null;
+  if (restorable(limits, row, line)) return null;
+  const { table } = limits;
+  if (row === null) return { count: 1, itemIds: [] };
 
   const itemIds = ItemIds.safeParse([row[table === ITEMS ? "id" : "item_id"]]);
 

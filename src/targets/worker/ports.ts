@@ -1,7 +1,10 @@
 import { drizzle } from "drizzle-orm/d1";
 
 import { NOTHING } from "../../core/contract/nothing.ts";
-import { RESTORE_DIRECTORY_ENTRIES } from "../../core/contract/restore-contract.ts";
+import {
+  RESTORE_DIRECTORY_ENTRIES,
+  RESTORE_ROW_BYTES,
+} from "../../core/contract/restore-contract.ts";
 import { batchesOf } from "../../core/kernel/batches.ts";
 import type { Database } from "../../core/kernel/database.ts";
 import { originFetch } from "../shared/origin-fetch.ts";
@@ -52,7 +55,11 @@ function databaseOf(binding: Env["DB"]): Database {
 
 export function workerAdapters(env: Env): TargetAdapters {
   return {
-    limits: { configHome: "secret", restoreEntryLimit: RESTORE_DIRECTORY_ENTRIES.cloudflare },
+    limits: {
+      configHome: "secret",
+      restoreRowLimit: RESTORE_ROW_BYTES.cloudflare,
+      restoreEntryLimit: RESTORE_DIRECTORY_ENTRIES.cloudflare,
+    },
     db: databaseOf(env.DB),
     files: r2FileStore(env.FILES),
     sizedBody: (body, size) => body.pipeThrough(new FixedLengthStream(size)),

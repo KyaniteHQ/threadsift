@@ -5,10 +5,14 @@ import type { DigestFailure } from "../../../core/contract/digest-failure.ts";
 import { INTAKE_JOB_KINDS } from "../../../core/contract/job-contract.ts";
 import type { JobKind } from "../../../core/contract/job-contract.ts";
 import { OPEN_WORK_FIELD, PENDING_PAGE_FIELD } from "../../../core/contract/open-work.ts";
+import type { Row } from "./restore-lines.ts";
 
 export type Extract = (column: string) => SQL;
 
-export type Rewrite = (get: Extract) => SQL;
+export interface Rewrite {
+  readonly expression: (get: Extract) => SQL;
+  readonly value: (row: Row) => string | null;
+}
 
 function interrupted(get: Extract, kinds: ReadonlyArray<JobKind>): SQL {
   const held = sql`',' || coalesce(${get(OPEN_WORK_FIELD)}, '') || ','`;
@@ -28,11 +32,22 @@ function failedWhen(
   written: DigestFailure,
   replaced: ReadonlyArray<DigestFailure> = [],
 ): Rewrite {
-  return (get) =>
-    sql`case when (${get(column)} is null or ${get(column)} in (${sql.join(
-      replaced.map((failure) => sql`${failure}`),
-      sql`, `,
-    )})) and (${interrupted(get, kinds)}) then ${written} else ${get(column)} end`;
+  return {
+    value: (row) => {
+      const current = row[column];
+      const value = typeof current === "string" ? current : null;
+      if (value !== null && !replaced.some((failure) => failure === value)) return value;
+      const open = row[OPEN_WORK_FIELD];
+      const operations = typeof open === "string" ? open.split(",") : [];
+      const pending = kinds.includes("fetch") && typeof row[PENDING_PAGE_FIELD] === "string";
+      return pending || kinds.some((kind) => operations.includes(kind)) ? written : value;
+    },
+    expression: (get) =>
+      sql`case when (${get(column)} is null or ${get(column)} in (${sql.join(
+        replaced.map((failure) => sql`${failure}`),
+        sql`, `,
+      )})) and (${interrupted(get, kinds)}) then ${written} else ${get(column)} end`,
+  };
 }
 
 export const ITEM_REWRITES = {

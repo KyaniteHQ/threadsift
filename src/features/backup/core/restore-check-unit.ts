@@ -19,6 +19,7 @@ import type { UnitFence } from "./restore-unit.ts";
 import type { ZipSource } from "./zip-read.ts";
 
 export interface OpenedZip {
+  readonly rowLimit: number;
   readonly source: ZipSource;
   readonly releaseFor: (migration: string | null) => Promise<Release>;
 }
@@ -52,6 +53,7 @@ export function openedZip(
 
   return {
     source,
+    rowLimit: config.restoreRowLimit,
     releaseFor: (migration) => {
       if (held?.migration !== migration) {
         held = {
@@ -68,12 +70,12 @@ export function openedZip(
 }
 
 async function environment(
-  { source, releaseFor }: OpenedZip,
+  { source, releaseFor, rowLimit }: OpenedZip,
   migration: string | null,
 ): Promise<Env> {
   const release = await releaseFor(migration);
 
-  return { source, ...release, layout: checkedTables(release) };
+  return { source, rowLimit, ...release, layout: checkedTables(release) };
 }
 
 function refusedUnit(
