@@ -19,7 +19,7 @@ import { restoringRoutes } from "./act-stage.ts";
 import type { Crew } from "./act-stage.ts";
 import { walkPlan } from "./walk-plan.ts";
 import { linesOf, partNamed, Turns } from "./walk-screens.ts";
-import type { WalkScreen } from "./walk-screens.ts";
+import type { WalkPlan } from "./walk-screens.ts";
 import type { Finding } from "./walk-visit.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -29,11 +29,11 @@ const LEFT_OUT = new Set(["library-empty", "topic-without-overview"]);
 
 const TopicsSchema = z.object({ topics: z.array(z.object({ key: z.string(), name: z.string() })) });
 
-async function screensOf(
+async function planOf(
   instance: Instance,
   ids: Readonly<Record<string, number>>,
   rightToLeft: number,
-): Promise<ReadonlyArray<WalkScreen>> {
+): Promise<Pick<WalkPlan, "looks" | "screens">> {
   const { topics } = TopicsSchema.parse(await instance.send("GET", "/api/topics"));
   const key = catalogKey(RIGHT_TO_LEFT.topic);
   const hebrew = topics.find((topic) => topic.key === key);
@@ -43,7 +43,7 @@ async function screensOf(
     throw new Error("The seeds hold no Topic to walk.");
   }
 
-  const { screens } = walkPlan({
+  const { looks, screens } = walkPlan({
     full: instance,
     plain: instance,
     empty: instance,
@@ -58,7 +58,10 @@ async function screensOf(
 
   if (item === undefined) throw new Error("The walk plan names no Item screen.");
 
-  return [...walked, { ...item, name: "item-right-to-left", path: itemPath(rightToLeft) }];
+  return {
+    looks,
+    screens: [...walked, { ...item, name: "item-right-to-left", path: itemPath(rightToLeft) }],
+  };
 }
 
 async function pressedFaults(crew: Crew, half: number): Promise<ReadonlyArray<Finding>> {
@@ -105,7 +108,7 @@ await inScratch("threadsift-actions-", async (scratch, held) => {
   const { ids, instance } = await seededInstance(ROOT, scratch, held);
   const hard = await seedHardItems(instance);
   const rightToLeft = await seedRightToLeft(instance);
-  const screens = await screensOf(instance, { ...ids, ...hard }, rightToLeft);
+  const { looks, screens } = await planOf(instance, { ...ids, ...hard }, rightToLeft);
   const restoring = await restoringRoutes(instance);
   const browser = held.own(
     await chromium.launch({
@@ -115,16 +118,6 @@ await inScratch("threadsift-actions-", async (scratch, held) => {
     "browser",
     (running) => running.close(),
   );
-  const { looks } = walkPlan({
-    full: instance,
-    plain: instance,
-    empty: instance,
-    ids: { ...ids, ...hard },
-    topics: [],
-    plainTopic: { key: "", name: "" },
-    widths: ["desktop"],
-    part,
-  });
   const crew: Crew = { browser, turns: new Turns(AT_ONCE), looks, restoring, screens };
 
   process.stdout.write(`Seeded after ${seconds(started)}.\n`);
