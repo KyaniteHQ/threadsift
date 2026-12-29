@@ -49,7 +49,7 @@ export function* nodesIn(
   for (let at = waiting.pop(); at !== undefined; at = waiting.pop()) {
     yield at;
 
-    if (enters(at)) waiting.push(...childrenOf(at).toReversed());
+    if (enters(at)) for (const child of childrenOf(at).toReversed()) waiting.push(child);
   }
 }
 
