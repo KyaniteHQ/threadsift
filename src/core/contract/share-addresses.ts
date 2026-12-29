@@ -42,14 +42,17 @@ export function filteredQuery(search: string, keep: (pair: string) => boolean): 
 
 export function youtubeAddress(address: string): string {
   const url = new URL(address);
-  const id = videoId(url);
+  let id = videoId(url);
 
   if (id === null) {
     url.search = filteredQuery(url.search, (pair) => {
       const key = queryKey(pair);
       return key !== "t" && (key !== "list" || url.pathname === "/playlist");
     });
-  } else {
+    id = videoId(url);
+  }
+
+  if (id !== null) {
     url.hostname = "youtube.com";
     url.pathname = "/watch";
     url.search = `?v=${id}`;

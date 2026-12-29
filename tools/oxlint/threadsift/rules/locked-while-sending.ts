@@ -66,7 +66,7 @@ export const lockedWhileSendingRule = defineRule({
     type: "problem",
     docs: { description: "Require a form field to be locked while its form is sent." },
     messages: {
-      open: "What the owner types here during the send is lost when the answer clears the form, and aria-disabled alone still takes text. Set readOnly or disabled from the sending state (useSending in web/src/base/sending-context.ts).",
+      open: "What the owner types here during the send is lost when the answer clears the form, and aria-disabled alone still takes text. Set readOnly or disabled from the sending state (useSending in web/src/kit/sending-context.ts).",
     },
   },
   createOnce(context) {
