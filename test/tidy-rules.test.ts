@@ -95,6 +95,23 @@ const ROWS: ReadonlyArray<Row> = [
     { held: new Set([5]) },
   ],
   [
+    "counts no tag and no topic as joined that stays on an Item changed meanwhile",
+    { ...topic([1, 2], "Left"), ...tags([[2, 3], "D"]) },
+    { topics: [{ from: ["Two"], to: "Left" }], tags: [{ from: ["C"], to: "D" }] },
+    { held: new Set([1, 2, 5]) },
+  ],
+  [
+    "counts a tag once that it drops and then joins",
+    tags([[1], null], [[1, 2], "D"]),
+    {
+      tags: [
+        { from: ["A"], to: null },
+        { from: ["B"], to: "D" },
+      ],
+    },
+    { items: [tagged(1, [1, 2])] },
+  ],
+  [
     "keeps a tag it just filled",
     tags([[1], "B"], [[2], null]),
     { tags: [{ from: ["A"], to: "B" }] },

@@ -170,11 +170,18 @@ function topicSteps(on: Shelf, sent: ReadonlyArray<number>, answer: TidyAnswer) 
     const keys = topics.keysFrom(from, to);
     const chosen = on.free(({ topic }) => topic !== null && keys.includes(topic));
 
-    if (topics.chains(keys, to) || placed(chosen, to).length === 0) return [];
+    if (topics.chains(keys, to)) return [];
+
+    const gone = placed(chosen, to);
+    const emptied = keys.filter((key) =>
+      chosen.some((item) => item.topic === key && gone.includes(item.id)),
+    );
+
+    if (emptied.length === 0) return [];
 
     topics.taken(keys, to);
 
-    return [{ from: topics.namesOf(keys), to: topics.nameOf(to) }];
+    return [{ from: topics.namesOf(emptied), to: topics.nameOf(to) }];
   });
 
   const left = new Set(sent);
@@ -201,23 +208,21 @@ function tagSteps(on: Shelf, answer: TidyAnswer): TidySteps["tags"] {
   const asked = answer.tags
     .slice(0, TIDY_LIMITS.tags)
     .flatMap<TidyAnswer["tags"][number]>(({ from, to }) =>
-      to === null ? from.map((id) => ({ from: [id], to })) : { from, to },
+      to === null ? Array.from(new Set(from), (id) => ({ from: [id], to })) : { from, to },
     );
   let dropped = 0;
 
   return asked.flatMap(({ from, to: written }) => {
     const to = written === null ? null : tags.wanted(written);
 
-    if (to === null && written !== null) return [];
+    if (to === null && (written !== null || dropped === TIDY_LIMITS.droppedTags)) return [];
 
     const keys = tags.keysFrom(from, to);
     const has = (item: Keyed) => item.tags.some((key) => keys.includes(key));
     const changing = on.free(has);
     const fits =
       to === null
-        ? keys.every((key) => standsOnOne(key)) &&
-          changing.every((item) => item.tags.length > 1) &&
-          dropped < TIDY_LIMITS.droppedTags
+        ? keys.every((key) => standsOnOne(key)) && changing.every((item) => item.tags.length > 1)
         : !on.tooMany(on.count((item) => has(item) || item.tags.includes(to)));
 
     if (changing.length === 0 || tags.chains(keys, to) || !fits) return [];
@@ -232,7 +237,9 @@ function tagSteps(on: Shelf, answer: TidyAnswer): TidySteps["tags"] {
 
     tags.taken(keys, to);
 
-    return [{ from: tags.namesOf(keys), to: to === null ? null : tags.nameOf(to) }];
+    const gone = keys.filter((key) => changing.some((item) => item.tags.includes(key)));
+
+    return [{ from: tags.namesOf(gone), to: to === null ? null : tags.nameOf(to) }];
   });
 }
 
