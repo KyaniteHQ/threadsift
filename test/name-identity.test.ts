@@ -3,8 +3,7 @@ import assert from "node:assert/strict";
 import { it } from "vitest";
 
 import { catalogKey } from "../src/core/contract/catalog-key.ts";
-import { DigestSchema } from "../src/core/contract/digest-schema.ts";
-import { DIGEST_TASK } from "../src/features/digest/core/digest-task.ts";
+import { ModelDigestSchema, SuppliedDigestSchema } from "../src/core/contract/digest-schema.ts";
 
 const BLOCK = 0x1_00;
 
@@ -15,8 +14,8 @@ const UNSEEN = /\p{Default_Ignorable_Code_Point}/u;
 const UNASSIGNED = /\p{Cn}/u;
 
 const READ_BY = {
-  "a save": DigestSchema.shape,
-  "the answer of a digest task": DIGEST_TASK.schema.shape,
+  "a save": SuppliedDigestSchema.shape,
+  "the answer of a digest task": ModelDigestSchema.shape,
 } as const;
 
 const byBlock = (kind: Readonly<RegExp>) =>

@@ -7,14 +7,17 @@ import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { generationCurrent } from "./digest-input.ts";
 import type { DigestInput } from "./digest-input.ts";
 import { modelInput } from "./digest-model-input.ts";
+import type { PromptTerms } from "./digest-model-input.ts";
 import { readDigestText } from "./digest-post-text.ts";
-import type { CatalogNames, DigestPrompt } from "./digest-prompt.ts";
+import type { DigestPrompt } from "./digest-prompt.ts";
+import { postSize } from "./fitted-digest.ts";
+import type { PostSize } from "./fitted-digest.ts";
 
 type ReadyPrompt = Extract<DigestPrompt, { kind: "ready" }>;
 
 type DigestPrepared =
   | { readonly kind: "settled"; readonly outcome: JobOutcome }
-  | { readonly kind: "ask"; readonly prompt: ReadyPrompt };
+  | { readonly kind: "ask"; readonly prompt: ReadyPrompt; readonly post: PostSize };
 
 function refusedInput(db: Database, item: Readonly<DigestInput>, fixedBytes: number): JobOutcome {
   report("digest-input-refused", {
@@ -38,7 +41,7 @@ export async function preparedDigest(
   ports: JobPorts,
   job: Readonly<ClaimedItemJob>,
   item: Readonly<DigestInput>,
-  catalog: Readonly<CatalogNames>,
+  terms: PromptTerms,
 ): Promise<DigestPrepared> {
   if (!item.hasContent) return settled(emptyInput(ports.db, item));
 
@@ -46,11 +49,11 @@ export async function preparedDigest(
 
   if ("outcome" in filed) return settled(filed.outcome);
 
-  const prompt = await modelInput(ports.db, item, filed.text, catalog);
+  const prompt = await modelInput(ports.db, item, filed.text, terms);
 
   if (prompt.kind === "too-large") {
     return settled(refusedInput(ports.db, item, prompt.fixedBytes));
   }
 
-  return { kind: "ask", prompt };
+  return { kind: "ask", prompt, post: postSize(filed.text) };
 }

@@ -5,11 +5,7 @@ import { items } from "../../../core/schema/item-tables.ts";
 
 const ITEMS = "items";
 
-const READING_COLUMNS: ReadonlySet<string> = new Set([
-  "reading_progress",
-  "read_to_end",
-  "resurfaced_on",
-]);
+const READING_COLUMNS: ReadonlySet<string> = new Set(["reading_progress", "opened"]);
 
 const LINKED_COLUMNS: ReadonlyArray<string> = ["title", "source", "generation"];
 

@@ -9,10 +9,6 @@
   .it-opened .it-title {
     font-weight: 500;
   }
-  .it-sum {
-    color: inherit;
-    font-family: var(--f-read);
-  }
   .it-dot {
     --dot: 16px;
     --dot-edge: var(--text);
@@ -51,7 +47,6 @@
     display: grid;
     grid-template:
       "m h p" auto
-      "m s p" auto
       "m q p" auto
       "m n p" auto
       "m t p" 1fr
@@ -77,16 +72,10 @@
   .it-title {
     margin-block-start: calc(var(--s1) * -1);
   }
-  .it-sum {
-    margin-block-start: var(--s1);
-    font-size: calc(var(--t-body) * 1.0625);
-    line-height: 1.55;
-  }
   .it-highlight {
     margin-block-start: var(--s2);
   }
   .it-topic {
-    align-self: end;
     margin-block-start: var(--s2);
   }
   .it > .it-pic {

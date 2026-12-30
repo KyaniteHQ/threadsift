@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { z } from "zod";
 
-import { DigestSchema } from "../src/core/contract/digest-schema.ts";
+import { SuppliedDigestSchema } from "../src/core/contract/digest-schema.ts";
 import { IntakeAnswerSchema } from "../src/core/contract/x-intake-contract.ts";
 import { XBotThreadSchema } from "../src/core/contract/x-wire.ts";
 import {
@@ -41,7 +41,7 @@ function withoutImages(value: JsonValue): JsonValue {
 export function assertExamplesAccepted(): void {
   const threadJson = jsonFence("thread");
   const thread = XBotThreadSchema.parse(threadJson);
-  const digest = DigestSchema.parse(jsonFence("digest"));
+  const digest = SuppliedDigestSchema.parse(jsonFence("digest"));
   const content = JSON.stringify(threadJson);
   const read = readXBotThreadValue(content);
 

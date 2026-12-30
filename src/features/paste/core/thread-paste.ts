@@ -1,4 +1,4 @@
-import type { Digest } from "../../../core/contract/digest-schema.ts";
+import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import { isLongerThan } from "../../../core/contract/encoding.ts";
 import { THREAD_CONTENT_BYTES } from "../../../core/contract/limits.ts";
 import { parseLink, statusIdOf } from "../../../core/contract/links.ts";
@@ -31,7 +31,7 @@ export async function saveThread(
     policy,
     caller,
   }: Readonly<{
-    digest: Digest | undefined;
+    digest: SuppliedDigest | undefined;
     content: string;
     policy: ContentPolicy;
     caller: Caller;

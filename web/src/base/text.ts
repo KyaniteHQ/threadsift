@@ -124,11 +124,6 @@ export const WAITING = {
     until: "Grok Bot is reading this item. Threadsift will check again {when}.",
     due: "Grok Bot is reading this item. Threadsift will check again.",
   },
-  "reddit-limit": {
-    title: "Waiting for Reddit…",
-    until: "Reddit is limiting requests. Threadsift will try again {when}.",
-    due: "Reddit is limiting requests. Threadsift will try again.",
-  },
   "x-verify": {
     title: "Waiting for X…",
     until: "X isn’t answering or is limiting requests. Threadsift will try again {when}.",

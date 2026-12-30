@@ -48,7 +48,7 @@ async function seededRelated(instance: Instance, words: string): Promise<void> {
   await paste(instance, "second", {
     title: `${words} second`,
     topic: "Databases",
-    summary: `${words} second summary`,
+    keyPoints: [`${words} second point`],
   });
 
   seedPair(instance, 1, 4, 0, "The same copy.");
@@ -63,7 +63,7 @@ export async function seededLibrary(instance: Instance, words: string): Promise<
     title: `${words} title`,
     topic: "Databases",
     tags: ["backups"],
-    summary: `${words} summary`,
+    keyPoints: [`${words} point`],
   });
   await paste(instance, "pages", { title: "Pages", topic: "Databases", tags: ["backups"] });
 

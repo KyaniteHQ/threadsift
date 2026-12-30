@@ -14,11 +14,15 @@ export const DIGEST_ANSWER = {
   title: "Quasar lattice",
   topic: "Quasars",
   tags: ["quasar"],
-  summary: "A short summary.",
+  language: "en",
   keyPoints: ["One point"],
+  fromComments: [],
 };
 
-export const THREAD_ANSWER = { ...DIGEST_ANSWER, keptComments: [SAVED_REPLY] };
+export const THREAD_ANSWER = {
+  ...DIGEST_ANSWER,
+  fromComments: [{ comment: SAVED_REPLY, text: "The lattice trick, in detail." }],
+};
 
 export const undigestedThread = (instance: Instance): Promise<number> =>
   paste(instance, "thread", {

@@ -6,7 +6,7 @@ const Names = z.array(z.string().min(1));
 
 export const { tableOwners, unnamedTableWrites } = z
   .strictObject({
-    tableOwners: z.record(z.string(), Names),
+    tableOwners: z.record(z.string(), Names.min(1)),
     unnamedTableWrites: Names.min(1),
   })
   .parse(JSON.parse(textAt("tools/checks/table-owners.json")));

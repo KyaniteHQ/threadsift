@@ -10,7 +10,7 @@ import { Instance } from "./instance.ts";
 import { NO_AI_ADDRESS, paste, saveProvider } from "./library-fixtures.ts";
 import { missingTextRestored } from "./missing-text-fixtures.ts";
 import { readerOf, replyOf, threadOf } from "./reader-thread-fixtures.ts";
-import { archiveFill, restoredDone, startedRestore } from "./restore-fixtures.ts";
+import { restoredDone, startedRestore } from "./restore-fixtures.ts";
 import { DIGEST } from "./x-thread-client.ts";
 import { entriesOf, manifestOf, withRecordLines, zipOf } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
@@ -35,11 +35,6 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     });
     await source.settledItem(threadId);
     waitingId = await paste(source, "waiting", { title: "unused", noDigest: true });
-    archiveFill(source, false);
-    source.database.script(`
-      insert into log_entries (at, action, topic, topic_id) select 1, 'topic', name, id from topics;
-      insert into log_entries (at, action, title, item_id) select 2, 'ingest', title, item_id from digests;
-    `);
     entries = await entriesOf(await exportedZip(source));
   });
 
@@ -66,7 +61,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     change: (lines: ReadonlyArray<string>) => ReadonlyArray<string>,
   ) => withRecordLines(entries, table, change);
 
-  it("leaves out an Item and a Log entry whose Topic the zip lacks, the Log entry of that Item, a duplicate Log entry and an orphan Note, counts them in dropped, finds an Item by a Kept comment and queues the Digest an Item waits for", async () => {
+  it("leaves out an Item whose Topic the zip lacks, the Digest of that Item, a duplicate Digest and an orphan Note, counts them in dropped, finds an Item by a Kept comment and queues the Digest an Item waits for", async () => {
     const orphan = withLines("notes", (lines) =>
       lines.map((line) =>
         line.replace(`"item_id":${String(library.highlightedId)}`, '"item_id":9999'),
@@ -79,15 +74,8 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
         return row.id === library.highlightedId ? JSON.stringify({ ...row, topic_id: 9999 }) : line;
       }),
     );
-    const withLog = withRecordLines(changed, "log_entries", ([first, ...rest]) => {
-      assert.ok(first !== undefined);
-      const entry = JSON.stringify({
-        ...z.looseObject({}).parse(JSON.parse(first)),
-        topic_id: 9999,
-      });
-      return [entry, ...rest, entry];
-    });
-    const done = await restored(withLog, saveProvider);
+    const repeated = withRecordLines(changed, "digests", (lines) => [...lines, ...lines.slice(-1)]);
+    const done = await restored(repeated, saveProvider);
 
     const { tables } = manifestOf(entries);
 
@@ -96,8 +84,8 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
       [(tables["items"]?.rows ?? 0) - 1, 1],
     );
     assert.deepEqual(
-      [done.restored["log_entries"], done.dropped["log_entries"]],
-      [(tables["log_entries"]?.rows ?? 0) - 2, 3],
+      [done.restored["digests"], done.dropped["digests"]],
+      [(tables["digests"]?.rows ?? 0) - 1, 2],
     );
     assert.deepEqual([done.restored["notes"], done.dropped["notes"]], [0, 1]);
     assert.equal(target.database.rowCount("items", "id = ?", library.highlightedId), 0);

@@ -41,8 +41,8 @@ function plannedItems(db: Database, itemIds: ReadonlyArray<number>) {
       ...POST_TEXT_FILE,
       shownTitle: itemTitle().as("shown_title"),
       digestTopic: DIGEST_VIEW_COLUMNS.digestTopic,
-      summary: digests.summary,
       keyPoints: digests.keyPoints,
+      fromComments: digests.fromComments,
       noteBody: notes.body,
       ...STORED_THREAD_COLUMNS,
     })
@@ -96,13 +96,10 @@ async function readItemPlans(
             ...row,
             postText: await postTextOf(files, row.id, row),
             digest:
-              row.summary === null || row.keyPoints === null
+              row.keyPoints === null || row.fromComments === null
                 ? null
-                : {
-                    summary: row.summary,
-                    keyPoints: row.keyPoints,
-                    tags: (tagsOf.get(row.id) ?? []).map(({ name }) => name),
-                  },
+                : { keyPoints: row.keyPoints, fromComments: row.fromComments },
+            tags: (tagsOf.get(row.id) ?? []).map(({ name }) => name),
             highlights: highlightsOf.get(row.id) ?? [],
             note: row.noteBody,
           },

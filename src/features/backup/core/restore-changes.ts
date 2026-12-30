@@ -52,7 +52,7 @@ function deletedKey(table: string, key: z.infer<typeof RowKeySchema>): string | 
   const named: Row = Object.fromEntries(columns.map((name, at) => [name, key[at]]));
   const fits =
     columns.every((name) => specs.get(name)?.holds(named[name]) === true) &&
-    (spec.singleton === null || namesTheOneRow(named));
+    (!spec.singleton || namesTheOneRow(named));
 
   return fits ? JSON.stringify(key) : null;
 }

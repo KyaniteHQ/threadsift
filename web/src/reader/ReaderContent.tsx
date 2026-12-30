@@ -21,7 +21,8 @@ function useSectionIds(): SectionIds {
 
   return useMemo(
     () => ({
-      summary: `${base}summary`,
+      keyPoints: `${base}key-points`,
+      fromComments: `${base}from-comments`,
       post: `${base}post`,
       related: `${base}related`,
       comments: `${base}comments`,
@@ -74,7 +75,7 @@ export function ReaderContent({
     >
       {contents.shown ? <Contents entries={contents.entries} ids={ids} /> : null}
       <div className="rd-main">
-        <Agent item={item} detail={detail} summaryId={ids.summary} tryAgain={tryAgain} />
+        <Agent item={item} detail={detail} ids={ids} tryAgain={tryAgain} />
         <XAttributionScope value={attribution}>
           <Original
             announce={announce}

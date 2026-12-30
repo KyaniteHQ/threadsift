@@ -1,5 +1,5 @@
 import type { CommentNode } from "../../../core/contract/comment-view.ts";
-import type { ReaderDigest } from "../../../core/contract/digest-schema.ts";
+import type { DigestLines } from "../../../core/contract/digest-schema.ts";
 import { itemFileOf, parseFileKey } from "../../../core/contract/file-keys.ts";
 import { isRestorableFile } from "../../../core/contract/file-references.ts";
 import type { ItemFileKind } from "../../../core/contract/file-references.ts";
@@ -20,10 +20,11 @@ type NotedItem = Readonly<
     | "digestTopic"
     | "shownTitle"
     | "postText"
+    | "tags"
   >
 > & {
   readonly fetchedAt: number | null;
-  readonly digest: Readonly<Pick<ReaderDigest, "summary" | "keyPoints" | "tags">> | null;
+  readonly digest: DigestLines | null;
   readonly highlights: ReadonlyArray<Readonly<{ exact: string; status: string }>>;
   readonly note: string | null;
 };
@@ -73,10 +74,10 @@ function noteInputOf(
     savedAt: item.savedAt,
     fetchedAt: item.fetchedAt,
     topic: item.digestTopic,
-    tags: item.digest?.tags ?? [],
+    tags: item.tags,
     title: item.shownTitle,
-    summary: item.digest?.summary ?? null,
     keyPoints: item.digest?.keyPoints ?? [],
+    fromComments: item.digest?.fromComments.map(({ text }) => text) ?? [],
     highlights: item.highlights.map(({ exact, status }) => ({
       exact,
       found: status === "attached",

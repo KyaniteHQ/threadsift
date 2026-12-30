@@ -89,10 +89,6 @@
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 4;
     }
-    p {
-      margin-block-start: var(--s3);
-      color: var(--muted);
-    }
   }
   .tools {
     flex-wrap: wrap;
@@ -139,7 +135,7 @@
   .items .it > * {
     grid-area: auto;
   }
-  .items .it > :is(.it-topic, .it-pic, .it-sum) {
+  .items .it > :is(.it-topic, .it-pic) {
     display: none;
   }
   .zero {

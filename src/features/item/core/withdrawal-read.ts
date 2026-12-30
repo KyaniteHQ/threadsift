@@ -121,7 +121,11 @@ export async function replyWithdrawalRead(db: Database, itemId: number) {
         .orderBy(threadComments.position),
       ...authorsShownReads(db, itemId),
       db
-        .select({ title: digests.title, summary: digests.summary, keyPoints: digests.keyPoints })
+        .select({
+          title: digests.title,
+          keyPoints: digests.keyPoints,
+          fromComments: digests.fromComments,
+        })
         .from(digests)
         .where(eq(digests.itemId, itemId)),
       suppliedRead(db, itemId),
@@ -133,7 +137,10 @@ export async function replyWithdrawalRead(db: Database, itemId: number) {
     item,
     comments: { held, staying },
     stored,
-    digests: [...digest, ...supplied],
+    digests: [
+      ...digest,
+      ...supplied.map(({ title, keyPoints }) => ({ title, keyPoints, fromComments: [] })),
+    ],
     supplied: supplied.flatMap(({ keptComments }) => keptComments),
     shown: { authors, posts, replies },
   };

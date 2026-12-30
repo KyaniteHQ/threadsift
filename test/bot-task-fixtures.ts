@@ -149,7 +149,7 @@ interface QueuedJob<Kind extends BotJobKind = BotJobKind> extends Readonly<
 
 const LAST_JOB = "select coalesce(max(id), 0) as n from jobs";
 
-function queuedJob(
+export function queuedJob(
   instance: Instance,
   {
     kind,

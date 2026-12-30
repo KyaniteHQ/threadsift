@@ -108,7 +108,6 @@ function queuedRow(
     id: sql<null>`null`.as("id"),
     kind: sql<JobKind>`${kind}`.as("kind"),
     itemId: sql<number | null>`${itemId ?? null}`.as("item_id"),
-    topicId: sql<null>`null`.as("topic_id"),
     exportId: sql<number | null>`${exportId ?? null}`.as("export_id"),
     restoreId: sql<number | null>`${restoreId ?? null}`.as("restore_id"),
     address: sql<string | null>`${address ?? null}`.as("address"),
@@ -206,12 +205,12 @@ export function enqueueRows(
   );
 }
 
-function sharingSubject(job: ClaimedRow): SQL | null {
+function sharingSubject(job: ClaimedRow): SQL {
   if ("itemId" in job) return eq(jobs.itemId, job.itemId);
 
   if ("exportId" in job) return eq(jobs.exportId, job.exportId);
 
-  return "restoreId" in job ? eq(jobs.restoreId, job.restoreId) : null;
+  return eq(jobs.restoreId, job.restoreId);
 }
 
 export function openJobsWhere(db: Database, which: SQL | undefined) {
@@ -237,15 +236,11 @@ async function enqueueOpen(
 }
 
 export function openSubjectJobs(db: Database, job: ClaimedRow) {
-  const sharing = sharingSubject(job);
-
-  return sharing === null ? [] : [openJobsWhere(db, sharing)];
+  return openJobsWhere(db, sharingSubject(job));
 }
 
 export async function enqueueSubjectJobs(ports: JobPorts, job: ClaimedRow): Promise<void> {
-  const sharing = sharingSubject(job);
-
-  if (sharing !== null) await enqueueOpen(ports, sharing, { jobId: job.id });
+  await enqueueOpen(ports, sharingSubject(job), { jobId: job.id });
 }
 
 export function enqueueItemJobs(ports: JobPorts, itemId: number): Promise<void> {

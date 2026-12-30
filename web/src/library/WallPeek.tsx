@@ -23,7 +23,6 @@ export function WallPeek({
     <div className="peek" data-topic={item.digestTopicColor ?? "none"} aria-hidden="true">
       {cardImages ? <ItemArt key={item.id} item={item} eager /> : null}
       <strong dir="auto">{itemNameOf(item)}</strong>
-      {item.summary === null ? null : <p dir="auto">{item.summary}</p>}
     </div>
   );
 }

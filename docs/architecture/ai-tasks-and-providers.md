@@ -8,9 +8,10 @@
 
 ## The task row
 
-- No prompt is kept (owner's decision): `ai_tasks.inputs` is emptied when the wait ends. A new task kind that sends an Item's Digest sends it as an object with `id` and `summary`, or the Daily check's withdrawal misses that copy.
-- A task about several Items keeps no answer once it ends, because a withdrawal of one Item could not find its words there. A new kind of that sort belongs in `ENDS_WITHOUT_RESULT`, which drops only its answer, so its `context` holds ids and Digest ids, never the text of an Item.
-- A task that sends several Items lists each in `context` with its id and `digest`. `readsItem` finds the open tasks by that, and a withdrawal ends them, so a late answer of the Grok Bot is refused.
+- No prompt is kept (owner's decision): `ai_tasks.inputs` is emptied when the wait ends.
+- A task about several Items keeps no answer once it ends, because a withdrawal of one Item could not find its words there. `READS_OTHER_ITEMS` names the one kind of that sort. Only its answer is dropped, so its `context` holds ids and Digest ids, never the text of an Item.
+- A task that sends an Item's Digest lists that Item in `context` with its `id` and `digest`. `readsItem` finds the open tasks by that, and a withdrawal ends them, so a late answer of the Grok Bot is refused.
+- A Digest names the reading language in its `context`, and `holds` compares it. So after a change of the language an answer under way is asked for again, and a stored Digest stays as it is.
 - The insert of a task repeats the publish condition (`holds`, `promptCurrent`), so text that the Daily check removed is never sent afterwards.
 - `ai-task-lifecycle.ts` holds every change of a task's `state`. Its `MOVES` table names the states that each event may start from, and the write itself checks them, so a late event changes nothing.
 - A task row does not prove that a request was sent or billed.

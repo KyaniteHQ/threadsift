@@ -47,7 +47,10 @@ it("keeps no comment that the bot did not get, although the thread holds it", as
   const owner = await undigestedThread(instance);
   const job = await openJobOfKind(instance, { kind: "digest", itemId: owner });
   const sent = await answeredAs(instance, {
-    answer: { ...DIGEST_ANSWER, keptComments: [SAVED_REPLY, UNSENT] },
+    answer: {
+      ...DIGEST_ANSWER,
+      fromComments: [SAVED_REPLY, UNSENT].map((comment) => ({ comment, text: "The trick." })),
+    },
     job,
     between: () => {
       instance.database.exec(

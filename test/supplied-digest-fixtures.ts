@@ -9,8 +9,6 @@ export const DIGEST = {
   title: "Backing up SQLite safely",
   topic: "Databases",
   tags: ["sqlite", "backups"],
-  summary:
-    "Use the online backup command, not a file copy.\nCheck the copy opens before trusting it.",
   keyPoints: ["A file copy can tear a page", "The backup command is safe while writers run"],
 };
 

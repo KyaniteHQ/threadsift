@@ -23,9 +23,6 @@ export const threads = sqliteTable(
     source: text("source", { enum: THREAD_SOURCES }).notNull(),
     generation: integer("generation").notNull(),
     reported: integer("reported"),
-    archivedAt: integer("archived_at"),
-    linkedUrl: text("linked_url"),
-    postLink: text("post_link"),
   },
   (table) => [
     primaryKey({ columns: [table.itemId, table.generation] }),
@@ -33,11 +30,7 @@ export const threads = sqliteTable(
       columns: [table.itemId, table.source],
       foreignColumns: [items.id, items.source],
     }).onDelete("cascade"),
-    check("threads_source_check", sql`${table.source} in (${listed(THREAD_SOURCES)})`),
-    check(
-      "threads_reddit_columns",
-      sql`${table.source} = ${literal("reddit")} or (${table.linkedUrl} is null and ${table.postLink} is null and ${table.archivedAt} is null)`,
-    ),
+    check("threads_source_check", sql`${table.source} = ${literal(THREAD_SOURCES[0])}`),
   ],
 );
 
@@ -67,7 +60,7 @@ export const threadComments = sqliteTable(
       columns: [table.itemId, table.source],
       foreignColumns: [items.id, items.source],
     }).onDelete("cascade"),
-    check("thread_comments_source_check", sql`${table.source} in (${listed(THREAD_SOURCES)})`),
+    check("thread_comments_source_check", sql`${table.source} in (${listed(["reddit", "x"])})`),
   ],
 );
 

@@ -8,6 +8,7 @@ import { DIGEST_INPUT, readForPublishing } from "./digest-input.ts";
 import { digestKind } from "./digest-kind.ts";
 import { emptyInput } from "./digest-prepare.ts";
 import { publishedByCaller } from "./digest-publish.ts";
+import { storedPostSize } from "./fitted-digest.ts";
 
 async function attemptDigest(ports: JobPorts, job: Readonly<ClaimedItemJob>): Promise<JobOutcome> {
   const { item, supplied, anchors } = await readForPublishing(ports.db, job.itemId);
@@ -18,7 +19,11 @@ async function attemptDigest(ports: JobPorts, job: Readonly<ClaimedItemJob>): Pr
 
   if (!item.hasContent) return emptyInput(ports.db, item);
 
-  return publishedByCaller(ports.db, item, supplied.digest, { jobId: job.id, anchors });
+  return publishedByCaller(ports.db, item, supplied.digest, {
+    jobId: job.id,
+    post: storedPostSize(item),
+    anchors,
+  });
 }
 
 export const digestHandler = defineItemJob("digest", {

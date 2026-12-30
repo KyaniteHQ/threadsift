@@ -6,7 +6,7 @@ import { z } from "zod";
 import { Instance } from "./instance.ts";
 import { NO_AI_ADDRESS, paste, saveProvider, until } from "./library-fixtures.ts";
 import { pairsOf, seedPair } from "./related-fixtures.ts";
-import { firstPickTask, pickJobs } from "./related-pick-tasks.ts";
+import { firstPickTask, openPick, pickJobs } from "./related-pick-tasks.ts";
 
 function openPicks(instance: Instance, itemId: number): number {
   return pickJobs(instance, itemId).filter(({ state }) => state !== "done").length;
@@ -56,7 +56,7 @@ describe("a failed pick leaves the earlier set and the Item untouched and record
     other = await paste(instance, "other", { title: "Quasar lattice", tags: ["quasar"] });
     seedPair(instance, id, other, 0, "An earlier reason");
     await saveProvider(instance);
-    id = await paste(instance, "source", { title: "Quasar lattice decoder", tags: ["quasar"] });
+    openPick(instance, id);
   });
 
   afterAll(() => instance.close());
@@ -75,10 +75,10 @@ describe("a failed pick leaves the earlier set and the Item untouched and record
     assert.equal((await instance.detail(other)).relatedPending, false);
   });
 
-  it("removes another Item's link to a changed Digest and queues no pick for that Item", async () => {
+  it("removes another Item's link to an Item whose text changed and queues no pick for that Item", async () => {
     seedPair(instance, other, id, 0, "A link to the source");
 
-    await paste(instance, "source", { title: "Pulsar timing", tags: ["quasar"] });
+    await paste(instance, "source", { title: "Pulsar timing", postText: "Another text." });
     await until(
       "the changed Digest is stored",
       () =>

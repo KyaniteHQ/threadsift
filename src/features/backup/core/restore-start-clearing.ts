@@ -6,7 +6,7 @@ import { copiesNoLongerCurrent, endedExport } from "../../../core/export-runs/ex
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort, report } from "../../../core/kernel/failure-log.ts";
-import { logEntries, restoreChanges } from "../../../core/schema/schema.ts";
+import { restoreChanges } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { startRefused } from "./restore-lifecycle.ts";
 import { removeParts } from "./restore-parts.ts";
@@ -15,7 +15,6 @@ import { listsTooManyEntries, partSource } from "./restore-source.ts";
 export function clearedAtStart(db: Database, starting: Readonly<SQLWrapper>) {
   return [
     deletedTasks(db, starting),
-    db.delete(logEntries).where(sql`${starting}`),
     endedExport(db, starting, "cancelled"),
     copiesNoLongerCurrent(db, starting),
     db.delete(restoreChanges).where(sql`${starting}`),

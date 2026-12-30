@@ -25,14 +25,12 @@ export function finishUnit(
   ports: JobPorts,
   run: Readonly<RestoreRow>,
   { manifest }: Readonly<Release>,
-  singletons: JobWrites,
 ): JobOutcome {
   const { db } = ports;
 
   const after = statementsOf(
     sequence({
       numbering: written([...sequenceWrites(db, manifest), ...jobKeyWrites(db, run.id)]),
-      settings: written(singletons),
       oldTasks: written([supersededTasks(db, sql`true`)]),
       identity: written([libraryRenamed(db), resetCheckProgress(db)]),
       digests: written(requeuedDigests(db, run)),

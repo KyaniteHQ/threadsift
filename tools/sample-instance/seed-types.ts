@@ -1,17 +1,22 @@
-import type { SuppliedDigest } from "../../src/core/contract/digest-schema.ts";
+import type { ModelDigest, SuppliedDigest } from "../../src/core/contract/digest-schema.ts";
 import type { SuppliedPage } from "../../src/core/contract/supplied-page.ts";
 import type { PictureName } from "./pictures.ts";
 
 export type Ids = Readonly<Record<string, number>>;
 
-export interface SeedItem {
+export type SeedAnswer = Readonly<Omit<ModelDigest, "language">>;
+
+type SeedDigest =
+  | { readonly digest: Readonly<SuppliedDigest>; readonly answer?: never }
+  | { readonly digest?: never; readonly answer: SeedAnswer };
+
+export type SeedItem = SeedDigest & {
   readonly key: string;
   readonly url: string;
   readonly content?: string;
   readonly page?: Readonly<Pick<SuppliedPage, "markdown" | "title">> & { readonly author: string };
-  readonly digest: Readonly<SuppliedDigest>;
   readonly picture?: PictureName;
-}
+};
 
 export interface SeedHighlight {
   readonly key: string;

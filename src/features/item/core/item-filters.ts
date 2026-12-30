@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, isNotNull, not, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/sqlite-core";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
@@ -15,7 +15,6 @@ import type { Naming } from "../../../core/kernel/link-naming.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { inArray } from "../../../core/kernel/sql-expressions.ts";
 import { TOPIC_COLOR, itemTags, items, tags, topics } from "../../../core/schema/schema.ts";
-import { OPENED } from "./item-opened.ts";
 import { matching } from "./search.ts";
 
 export interface ItemFilters {
@@ -84,7 +83,7 @@ function facetConditions(filters: Readonly<ItemScope>): Readonly<Record<Facet, S
 }
 
 function shownIn(view: ItemView): SQL | undefined {
-  return view === "all" ? undefined : not(OPENED);
+  return view === "all" ? undefined : eq(items.opened, false);
 }
 
 export function itemConditions(filters: Readonly<ItemScope>, skipping?: Facet): SQL | undefined {

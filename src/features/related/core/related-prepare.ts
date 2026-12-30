@@ -1,37 +1,25 @@
 import { settled } from "../../../core/jobs/job-outcome.ts";
 import type { JobOutcome } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { report } from "../../../core/kernel/failure-log.ts";
 import { pickPrompt, readPick, versionOf } from "./related-input.ts";
-import type { PickItem, PickPrompt, PickRead } from "./related-input.ts";
-import { closedOutcome, emptyOutcome, noDigestOutcome } from "./related-write.ts";
+import type { PickPrompt, PickRead } from "./related-input.ts";
+import { emptyOutcome, noDigestOutcome } from "./related-write.ts";
 
 type ReadyPick = Extract<PickRead, { kind: "read" }>;
 
 type RelatedPrepared =
   | { readonly kind: "settled"; readonly outcome: JobOutcome }
-  | (Extract<PickPrompt, { kind: "ask" }> & { readonly source: PickItem });
-
-function logRefused(
-  { source, candidates }: Readonly<ReadyPick>,
-  reason: Extract<PickPrompt, { kind: "refused" }>["reason"],
-): void {
-  report("related-input-refused", { itemId: source.id, reason, candidates: candidates.length });
-}
+  | (Extract<PickPrompt, { kind: "ask" }> & Readonly<Pick<ReadyPick, "source" | "language">>);
 
 function preparedPick(db: Database, read: Readonly<ReadyPick>): RelatedPrepared {
-  const { source } = read;
+  const { source, language } = read;
   const prompt = pickPrompt(read);
 
   switch (prompt.kind) {
     case "empty":
       return settled(emptyOutcome(db, versionOf(source)));
-    case "refused":
-      logRefused(read, prompt.reason);
-
-      return settled(closedOutcome(db, versionOf(source)));
     case "ask":
-      return { kind: "ask", source, input: prompt.input, sent: prompt.sent };
+      return { kind: "ask", source, language, input: prompt.input, sent: prompt.sent };
     default:
       return prompt satisfies never;
   }

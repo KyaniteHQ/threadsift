@@ -117,10 +117,10 @@ describe("a Restore builds the search index in steps of many Items", () => {
         "comment",
         "digest-title",
         "highlight",
+        "key-points",
         "note",
         "post-text",
         "repository",
-        "summary",
         "tags",
         "title",
       ]);

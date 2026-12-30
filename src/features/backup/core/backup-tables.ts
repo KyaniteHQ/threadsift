@@ -1,18 +1,12 @@
-import { isNull } from "drizzle-orm";
-
 import { DIGEST_TAGS_MAX } from "../../../core/contract/digest-text.ts";
-import { logEntries } from "../../../core/schema/schema.ts";
 import { ITEMS_TABLE } from "./backup-item-table.ts";
-import { PROPOSAL_TABLES } from "./backup-proposal-tables.ts";
-import type { BackupTable, Singleton } from "./backup-table-types.ts";
+import type { BackupTable } from "./backup-table-types.ts";
 import {
   BOOKMARK_WINDOW_CELLS,
   GITHUB_REPO_CELLS,
   HIGHLIGHT_CELLS,
-  LOG_ENTRY_CELLS,
   NOTE_CELLS,
   RELATED_CELLS,
-  TOPIC_PAGE_CELLS,
 } from "./restore-cell-schemas.ts";
 import { DIGEST_CELLS, SUPPLIED_DIGEST_CELLS } from "./restore-digest-cells.ts";
 import { DIGEST_X_POST_CELLS, X_AUTHOR_CELLS } from "./restore-item-cells.ts";
@@ -20,19 +14,13 @@ import {
   ALIAS_RULE,
   CATALOG_ENTRY_RULE,
   HIGHLIGHT_RULE,
-  LOG_ENTRY_RULE,
   MEDIA_RULE,
   RELATED_RULE,
-  THREAD_RULE,
   X_POST_RULE,
 } from "./restore-rules.ts";
 
 function ofItem(...columns: ReadonlyArray<string>): BackupTable {
   return { scope: "per-item", columns, leftOut: [] };
-}
-
-function oneRow(singleton: Singleton, ...columns: ReadonlyArray<string>): BackupTable {
-  return { scope: "whole-table", columns, leftOut: [], singleton };
 }
 
 export const BACKUP_TABLES = {
@@ -44,18 +32,7 @@ export const BACKUP_TABLES = {
     leftOut: [],
     cells: GITHUB_REPO_CELLS,
   },
-  threads: {
-    ...ofItem(
-      "item_id",
-      "source",
-      "generation",
-      "reported",
-      "archived_at",
-      "linked_url",
-      "post_link",
-    ),
-    rule: THREAD_RULE,
-  },
+  threads: ofItem("item_id", "source", "generation", "reported"),
   thread_comments: {
     scope: "per-item",
     columns: [
@@ -108,8 +85,8 @@ export const BACKUP_TABLES = {
       "id",
       "item_id",
       "title",
-      "summary",
       "key_points",
+      "from_comments",
       "comments_read",
       "generation",
       "created_at",
@@ -120,7 +97,7 @@ export const BACKUP_TABLES = {
   digest_x_posts: { ...ofItem("item_id", "id"), cells: DIGEST_X_POST_CELLS },
   supplied_digests: {
     scope: "per-item",
-    columns: ["id", "item_id", "title", "topic", "tags", "summary", "key_points", "kept_comments"],
+    columns: ["id", "item_id", "title", "topic", "tags", "key_points", "kept_comments"],
     leftOut: [],
     cells: SUPPLIED_DIGEST_CELLS,
   },
@@ -168,43 +145,6 @@ export const BACKUP_TABLES = {
     mustBeEmpty: true,
     rule: CATALOG_ENTRY_RULE,
   },
-  topic_pages: {
-    scope: "whole-table",
-    columns: ["topic_id", "overview", "revision", "built_from", "failure"],
-    leftOut: [],
-    cells: TOPIC_PAGE_CELLS,
-  },
-  topic_checks: {
-    scope: "whole-table",
-    columns: ["topic_id", "members"],
-    leftOut: [],
-  },
-  log_entries: {
-    scope: "whole-table",
-    columns: [
-      "id",
-      "at",
-      "action",
-      "title",
-      "path",
-      "topic",
-      "tags",
-      "added",
-      "removed",
-      "picks",
-      "item_id",
-      "topic_id",
-      "merged_from",
-      "merged_into",
-      "moved",
-    ],
-    leftOut: [],
-    mustBeEmpty: isNull(logEntries.path),
-    cells: LOG_ENTRY_CELLS,
-    rule: LOG_ENTRY_RULE,
-  },
-  log_start: oneRow("reset", "id", "started_at"),
-  ...PROPOSAL_TABLES,
   imports: {
     scope: "whole-table",
     columns: ["name", "cursor", "updated_at"],
@@ -218,8 +158,12 @@ export const BACKUP_TABLES = {
     mustBeEmpty: true,
     cells: BOOKMARK_WINDOW_CELLS,
   },
-  reddit_settings: oneRow("reset", "id", "archive_fill"),
-  catalog_version: oneRow("keep", "id", "version"),
+  catalog_version: {
+    scope: "whole-table",
+    columns: ["id", "version"],
+    leftOut: [],
+    singleton: true,
+  },
 } as const satisfies Readonly<Record<string, BackupTable>>;
 
 export function backupTable(name: string): BackupTable {

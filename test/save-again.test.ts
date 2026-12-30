@@ -13,6 +13,7 @@ import type { Json } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
 import { textHolding } from "./passage-fixtures.ts";
+import { opens } from "./reading-fixtures.ts";
 import { refreshed } from "./refresh-fixtures.ts";
 import { seedPair } from "./related-fixtures.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
@@ -68,7 +69,6 @@ const digest = {
   title: "The title of the Digest",
   topic: "Reading",
   tags: ["AI", "ai", "Papers"],
-  summary: "A short summary.",
   keyPoints: ["One point"],
   keptComments: [],
 };
@@ -285,10 +285,7 @@ describe("a save of what an Item already holds", () => {
       });
     }
 
-    instance.database.exec(
-      "update items set reading_progress = 40, read_to_end = 1 where id = ?",
-      id,
-    );
+    await opens(instance, id);
     instance.database.exec("delete from related_items where item_id = ?", id);
     seedPair(instance, id, neighbour, 0, "Both are about reading.");
   };

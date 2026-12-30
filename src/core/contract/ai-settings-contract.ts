@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { AiRefusedSchema, CliRecommendationSchema } from "./ai-contract.ts";
-import { DigestSchema } from "./digest-schema.ts";
+import { READABLE_TEXT } from "./digest-text.ts";
 import { isReadableText } from "./plain-text.ts";
 import {
   AI_MODEL_MAX,
@@ -12,6 +12,7 @@ import {
   GROK_BOT_PROVIDER,
   ProviderSchema,
 } from "./provider-families.ts";
+import { ReadingLanguageSchema } from "./reading-language.ts";
 
 const [recommended, defaults, custom] = CliPreferenceSchema.options;
 const cliField = z.string().refine(isReadableText).optional();
@@ -104,17 +105,26 @@ export const AiSettingsViewSchema = z.object({
     .describe(
       "The models of each Claude Code or Codex in `providers`. `source` is `cli` when the program named them, or `fixed` for a list kept from a documentation page. A model has `runs` when its `id` is an alias: the model the alias stands for. `unset` is the model that runs when Model is empty.",
     ),
+  language: ReadingLanguageSchema.describe(
+    "The language in which the AI writes titles, topics, tags, key points, comment lines and the reasons of Related Items.",
+  ),
   revision: z.number().int().min(0),
 });
 
 export type AiSettingsView = z.infer<typeof AiSettingsViewSchema>;
 
+export const LanguageSettingSchema = z.strictObject({ language: ReadingLanguageSchema });
+
 export const AiSaveResponseSchema = z.union([AiSettingsViewSchema, AiRefusedSchema]);
+
+export const VerifiedDigestSchema = z.object(READABLE_TEXT);
+
+export type VerifiedDigest = z.infer<typeof VerifiedDigestSchema>;
 
 export const VerifyResultSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("done"),
-    digest: DigestSchema,
+    digest: VerifiedDigestSchema,
     answeredBy: z
       .array(z.string())
       .readonly()

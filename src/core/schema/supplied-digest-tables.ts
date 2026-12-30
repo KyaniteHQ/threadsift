@@ -14,7 +14,6 @@ export const suppliedDigests = sqliteTable(
     title: text("title").notNull(),
     topic: text("topic").notNull(),
     tags: text("tags", { mode: "json" }).$type<ReadonlyArray<string>>().notNull(),
-    summary: text("summary").notNull(),
     keyPoints: text("key_points", { mode: "json" }).$type<ReadonlyArray<string>>().notNull(),
     keptComments: text("kept_comments", { mode: "json" }).$type<ReadonlyArray<string>>().notNull(),
   },

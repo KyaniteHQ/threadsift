@@ -3,7 +3,7 @@ import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
-import type { Digest } from "../../../core/contract/digest-schema.ts";
+import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import { itemTagsSet } from "../../../core/digest-state/item-tags.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { amongJson } from "../../../core/kernel/sql-expressions.ts";
@@ -11,9 +11,11 @@ import { tags, topics } from "../../../core/schema/schema.ts";
 import { itemPlaced } from "../../item/core/item-rows.ts";
 import { CATALOG_VERSION, bumpVersion } from "./catalog.ts";
 
+type NamedDigest = Readonly<Pick<SuppliedDigest, "topic" | "tags">>;
+
 type NamedTag = Readonly<Pick<typeof tags.$inferSelect, "key" | "name">>;
 
-function catalogEntries(digest: Readonly<Digest>) {
+function catalogEntries(digest: NamedDigest) {
   const names = new Map<string, NamedTag>();
 
   for (const name of digest.tags) {
@@ -33,7 +35,7 @@ type CatalogEntries = Readonly<ReturnType<typeof catalogEntries>>;
 
 export async function knownTags(
   db: Database,
-  digest: Readonly<Digest>,
+  digest: NamedDigest,
 ): Promise<ReadonlyMap<string, string>> {
   const known = await db
     .select({ key: tags.key, name: tags.name })
@@ -98,8 +100,6 @@ function linkingWrites(db: Database, itemId: number, entries: CatalogEntries) {
 }
 
 export interface PlacedDigest {
-  readonly topicKey: string;
-  readonly tagKeys: string;
   readonly tagNames: ReadonlyArray<string>;
   readonly current: SQL;
   readonly knownAt: (version: number) => SQL;
@@ -108,15 +108,13 @@ export interface PlacedDigest {
 
 export function placedDigest(
   db: Database,
-  digest: Readonly<Digest>,
+  digest: NamedDigest,
   known: ReadonlyMap<string, string>,
 ): PlacedDigest {
   const entries = catalogEntries(digest);
   const tagNames = storedTagNames(known, entries);
 
   return {
-    topicKey: entries.topic.key,
-    tagKeys: entries.tagKeys,
     tagNames: tagNames.names,
     current: tagNames.current,
     knownAt: (version) => catalogCurrent(version, entries),

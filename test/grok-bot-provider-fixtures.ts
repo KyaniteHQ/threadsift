@@ -12,7 +12,7 @@ import type { Instance } from "./instance.ts";
 
 export const VERIFY_PATH = "/api/settings/ai/verify";
 
-export const VERIFY_ANSWER = { ...DIGEST_ANSWER, keptComments: [] };
+export const VERIFY_ANSWER = DIGEST_ANSWER;
 
 export async function botProviderInstance(): Promise<Instance> {
   const instance = await botInstance();
@@ -24,16 +24,11 @@ export async function botProviderInstance(): Promise<Instance> {
 
 const StoredSettings = z.object({
   provider: z.string(),
-  base_url: z.string().nullable(),
   model: z.string().nullable(),
-  sealed_key: z.string().nullable(),
 });
 
 export const storedSettings = (instance: Instance) =>
-  instance.database.rows(
-    StoredSettings,
-    "select provider, base_url, model, sealed_key from settings",
-  );
+  instance.database.rows(StoredSettings, "select provider, model from settings");
 
 const Revision = z.object({ revision: z.number() });
 

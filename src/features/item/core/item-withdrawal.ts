@@ -8,14 +8,10 @@ import type { HighlightRow, ItemRow } from "../../../core/schema/schema.ts";
 import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
 import { reanchoredComments, reanchoredPost } from "./highlight-places.ts";
 import type { DisplayedAfter } from "./highlight-places.ts";
+import { PART_GROUPS } from "./search-part-groups.ts";
 import { commentPartWrites, fetchedPartWrites, itemPartsDropped } from "./search.ts";
 
-const DIGESTED_PARTS: ReadonlyArray<SearchPartKind> = [
-  "digest-title",
-  "summary",
-  "tags",
-  "comment",
-];
+const DIGESTED_PARTS = [...PART_GROUPS.digest, ...PART_GROUPS.comments] as const;
 
 const CONTENT_PARTS: ReadonlyArray<SearchPartKind> = [
   ...DIGESTED_PARTS,

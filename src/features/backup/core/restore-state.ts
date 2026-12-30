@@ -27,15 +27,11 @@ import { receivedParts } from "./restore-manifest.ts";
 import type { Upload } from "./restore-manifest.ts";
 
 export const EMPTY_LIBRARY = sql.join(
-  Object.keys(BACKUP_TABLES).flatMap((table) => {
-    const { mustBeEmpty } = backupTable(table);
-
-    if (mustBeEmpty === undefined) return [];
-
-    const counted = mustBeEmpty === true ? sql`1` : mustBeEmpty;
-
-    return [sql`not exists (select 1 from ${sql.identifier(table)} where ${counted})`];
-  }),
+  Object.keys(BACKUP_TABLES).flatMap((table) =>
+    backupTable(table).mustBeEmpty === true
+      ? [sql`not exists (select 1 from ${sql.identifier(table)})`]
+      : [],
+  ),
   sql` and `,
 );
 

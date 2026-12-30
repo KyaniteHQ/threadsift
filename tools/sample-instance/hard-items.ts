@@ -51,11 +51,10 @@ const DIGEST = {
   title: LONG_WORD,
   topic: LONG_NAME,
   tags: [long("Tagwordwithoutspaces", 80), long("Zweitesschlagwort", 80), "short"],
-  summary: `${LONG_WORD} opens the first line.\nThe second line is short.`,
   keyPoints: [LONG_WORD, "A plain point."],
 };
 
-const HARD_ITEMS: ReadonlyArray<SeedItem> = [
+export const HARD_ITEMS: ReadonlyArray<SeedItem> = [
   {
     key: "hard-page",
     url: `https://homelab-notes.example/${long("hard-page-", 90)}`,
@@ -71,7 +70,13 @@ const HARD_ITEMS: ReadonlyArray<SeedItem> = [
       text: ARTICLE,
       replies: REPLIES,
     }),
-    digest: { ...DIGEST, keptComments: [replyId(0), replyId(3), replyId(9)] },
+    answer: {
+      ...DIGEST,
+      fromComments: [0, 3, 9].map((depth) => ({
+        comment: replyId(depth),
+        text: LONG_WORD.slice(0, 100),
+      })),
+    },
   },
 ];
 

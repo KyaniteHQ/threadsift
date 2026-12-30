@@ -21,23 +21,23 @@ that costs money or changes something I already have.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/library-dark.webp">
-  <img src="docs/assets/library-light.webp" alt="The library. Under the search field and the filters stand the Items, each with its title, its Summary and a picture or a few of its own words.">
+  <img src="docs/assets/library-light.webp" alt="The library. Under the search field and the filters stand the Items, each with its title and a picture or a few of its own words.">
 </picture>
 
 ## What it does
 
-### Read the Summary and Kept comments
+### See what an Item says before you read it
 
-An agent writes a Digest for each Item that has text: a clean title, a Topic, up to 3 Tags, a two-line Summary and Key points. For an X thread, the agent also keeps only the comments that add something. A Kept comment adds a fact, a fix, a working link or command, first-hand experience or a real counterargument. Once a thread has a Digest, its Item in the library counts them, such as `64 comments, 5 kept`. Comments you highlighted stay visible even if the agent skipped them.
+An agent writes a Digest for each Item that has text: a clean title, a Topic, up to 3 Tags and at most 5 Key points, in the language you choose. A short post in that language gets no Key points, because you read it as fast. For an X thread, the agent also keeps up to 3 comments that add something and says what each one adds, unless the comment is shorter than that. A Kept comment adds a fact, a fix, a working link or command, first-hand experience or a real counterargument. Once a thread has a Digest, its Item in the library counts them, such as `64 comments, 5 kept`. Comments you highlighted stay visible even if the agent skipped them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/reader-dark.webp">
-  <img src="docs/assets/reader-light.webp" alt="The Reader of an X thread, scrolled to its comments. Four Kept comments show, and a line marks a comment the Digest did not keep.">
+  <img src="docs/assets/reader-light.webp" alt="The Reader of an X thread, scrolled to its comments. Three Kept comments show, and a line marks each comment the Digest did not keep.">
 </picture>
 
 ### Search and filter the library
 
-Search covers the title, the post text, the Kept comments, the Summary, the Tags, your Highlights and your Notes. The library opens with the Items you have not opened yet, and its other view shows all of them. Filter by Source, Topic and Tag, and order the list by newest saved, oldest saved or newest posted. An Item opens as a full page, and Back returns you to your place in the list.
+Search covers the title, the Key points, the post text, the Kept comments and the lines about them, the Tags, your Highlights and your Notes. The library opens with the Items you have not opened yet, and its other view shows all of them. Filter by Source, Topic and Tag, and order the list by newest saved, oldest saved or newest posted. An Item opens as a full page, and Back returns you to your place in the list.
 
 ### Highlights and Notes
 

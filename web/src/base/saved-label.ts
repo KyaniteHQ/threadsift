@@ -22,7 +22,7 @@ export function isDate(at: number | null): at is number {
   return at !== null && !Number.isNaN(new Date(at).getTime());
 }
 
-export function dateLabel(at: number, now: number): string {
+function dateLabel(at: number, now: number): string {
   return (isSameYear(at, now) ? DAY_IN_YEAR : DAY_WITH_YEAR).format(at);
 }
 

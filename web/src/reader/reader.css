@@ -247,15 +247,6 @@
 .app[data-bp~="phone"] .rd-filed .tags {
   display: none;
 }
-.rd-link {
-  max-width: 100%;
-  overflow: clip;
-  color: var(--text);
-  line-height: var(--target);
-  text-overflow: ellipsis;
-  text-underline-offset: 0.22em;
-  white-space: nowrap;
-}
 .rd-pic {
   position: relative;
   overflow: clip;
@@ -393,30 +384,19 @@
   padding-inline-start: calc(var(--s4) * 2);
 }
 
-.reader .rd-summary {
-  margin-top: var(--s3);
-  color: var(--read-text);
-  font-family: var(--f-lede);
-  font-size: var(--t-lede);
-  font-weight: var(--w-lede);
-  letter-spacing: var(--lede-tracking);
-  line-height: var(--lh-lede);
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
+.rd-agent + .rd-agent {
+  margin-top: var(--s6);
 }
 .reader .rd-points {
   display: grid;
   gap: var(--s3);
-  margin-top: var(--s4-5);
+  margin-top: var(--s3);
   color: var(--read-text);
   font-family: var(--f-points);
   font-size: var(--t-points);
   line-height: var(--lh-text);
   overflow-wrap: anywhere;
   text-wrap: pretty;
-}
-.reader .rd-wait .rd-note {
-  margin-top: var(--s3);
 }
 .rd-wait .rd-wait-line {
   height: var(--signal-h-s);

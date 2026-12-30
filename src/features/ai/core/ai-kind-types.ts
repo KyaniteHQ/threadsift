@@ -52,7 +52,7 @@ export interface AiKindDeclaration<Context, Result, Basis> {
   readonly publish: (
     db: Database,
     answered: Readonly<Answered<Context, Result, Basis>>,
-  ) => Stored<Result> | Promise<Stored<Result>>;
+  ) => Stored<Partial<Result>> | Promise<Stored<Partial<Result>>>;
   readonly refused?: ((db: Database, context: Context, reason: AiRefusal) => JobWrites) | undefined;
 }
 

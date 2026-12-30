@@ -6,10 +6,12 @@ import type {
   AiSettingsInput,
   AiSettingsView,
 } from "../../../core/contract/ai-settings-contract.ts";
+import { GROK_BOT_WAIT } from "../../../core/contract/job-contract.ts";
 import { GROK_BOT_PROVIDER } from "../../../core/contract/provider-families.ts";
+import type { ReadingLanguage } from "../../../core/contract/reading-language.ts";
 import { requeuingDigests } from "../../../core/digest-state/digest-sweep.ts";
 import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
-import { wokenProviderRetries } from "../../../core/jobs/job-waiting.ts";
+import { wokenProviderRetries, wokenWaits } from "../../../core/jobs/job-waiting.ts";
 import type { CliRunner } from "../../../core/kernel/ai-runtime.ts";
 import type { AiPorts, Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
@@ -17,7 +19,7 @@ import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { holdsBot, loadAiConfig } from "./ai-load.ts";
 import type { LoadedAi } from "./ai-load.ts";
 import { modelListsOf, providersOf, recommendationsOf, runnerFor, signedIn } from "./ai-run.ts";
-import { settingsAsLoaded } from "./ai-settings-revision.ts";
+import { languageSet, settingsAsLoaded } from "./ai-settings-revision.ts";
 import { leaveGrokBotWrites, preparedBot } from "./bot-provider.ts";
 import type { BotFirst, PreparedSave } from "./bot-provider.ts";
 import { chosenProviderWrite } from "./provider-row.ts";
@@ -32,6 +34,7 @@ async function aiView(loaded: LoadedAi, ports: AiPorts): Promise<AiSettingsView>
     sealingKey: ports.secrets !== null,
     recommendations: recommendationsOf(ports.ai),
     models: modelListsOf(ports.ai),
+    language: loaded.language,
     revision: loaded.revision,
   };
 }
@@ -130,4 +133,22 @@ export async function saveAiSettings(
   if (written) return { kind: "saved", view: await readAiSettings(ports) };
 
   return { kind: "changed" };
+}
+
+export async function saveReadingLanguage(
+  { db, jobs }: Pick<Ports, "db" | "jobs">,
+  language: ReadingLanguage,
+): Promise<Pick<AiSettingsView, "language"> | Closed> {
+  const saved = await whileOpen(() =>
+    heldBatch(db, [
+      languageSet(db, language),
+      wokenWaits(db, GROK_BOT_WAIT, Date.now(), { except: "fetch" }),
+    ]),
+  );
+
+  if (isClosed(saved)) return saved;
+
+  jobs.wake();
+
+  return { language };
 }

@@ -9,10 +9,7 @@ import { DIGEST_FAILURES } from "../src/core/contract/digest-failure.ts";
 import { HIGHLIGHT_STATUSES } from "../src/core/contract/highlight-contract.ts";
 import { FAILURE_REASONS, KINDS, SOURCES } from "../src/core/contract/item-contract.ts";
 import { RELATED_MAX } from "../src/core/contract/related-contract.ts";
-import { DAY_MS } from "../src/core/contract/time-units.ts";
 import { X_POST_ROLES } from "../src/core/contract/x-post-contract.ts";
-import { LOG_ACTIONS } from "../src/core/schema/log-tables.ts";
-import { PROPOSAL_KINDS, PROPOSAL_STATES } from "../src/core/schema/proposal-tables.ts";
 import { lineVerdict } from "../src/features/backup/core/restore-registry.ts";
 import { knownTable } from "../src/features/backup/core/restore-rows.ts";
 import { instanceDatabase } from "./instance-database.ts";
@@ -27,38 +24,10 @@ const POST_TEXT_KEY = "items/1/post-1-0.md";
 const IMAGE_KEY = "items/1/img-1-0-0.png";
 
 const NOT_COMPARED: Readonly<Record<string, string>> = {
-  log_start_is_one_row: "checkedOneRow refuses the row",
-  reddit_settings_is_one_row: "checkedOneRow refuses the row",
   catalog_is_one_row: "checkedOneRow refuses the row",
+  items_reading_progress_check: "no code writes the column and no Export holds it",
+  items_read_at_end_check: "no code writes the column and no Export holds it",
 };
-
-const STORED_TOPIC_FAILURES = [
-  "gave-up",
-  "invalid-effort",
-  "wrong-key",
-  "model-not-found",
-  "no-json",
-  "declined",
-  "cut-off",
-  "unreachable",
-  "timeout",
-  "refused",
-  "redirected",
-  "provider-busy",
-  "not-configured",
-  "cli-not-started",
-  "provider-unavailable",
-  "key-needed",
-  "secret-missing",
-  "bot-error",
-  "bot-busy",
-];
-
-const proposed = (from: string, into: string): Groups => [
-  { kind: [...PROPOSAL_KINDS, UNKNOWN], [from]: [1, 2], [into]: [1, 2] },
-];
-
-const NAMED: Groups = [{ kind: [...PROPOSAL_KINDS, UNKNOWN] }];
 
 const GROUPS: Readonly<Partial<Record<TableName, Groups>>> = {
   items: [
@@ -66,18 +35,9 @@ const GROUPS: Readonly<Partial<Record<TableName, Groups>>> = {
     { post_text: [null, "", "text"], post_text_key: [null, POST_TEXT_KEY] },
     { reason: [null, ...FAILURE_REASONS, UNKNOWN] },
     { digest_marker: [null, ...DIGEST_FAILURES, UNKNOWN] },
-    { reading_progress: [null, 0, 1, 1.5, 100, 101], read_to_end: [0, 1] },
-    { resurfaced_on: [null, 0, 1, DAY_MS, DAY_MS + 1] },
   ],
-  threads: [
-    {
-      source: ["reddit", "x", UNKNOWN],
-      archived_at: [null, 1],
-      linked_url: [null, "https://example.com/a"],
-      post_link: [null, "https://example.com/a"],
-    },
-  ],
-  thread_comments: [{ source: ["reddit", "x", UNKNOWN] }],
+  threads: [{ source: ["x", "reddit", UNKNOWN] }],
+  thread_comments: [{ source: ["x", UNKNOWN] }],
   x_posts: [{ role: [...X_POST_ROLES, UNKNOWN] }, { start: [-1, 0, 1], length: [-1, 0, 1] }],
   media: [
     {
@@ -88,7 +48,10 @@ const GROUPS: Readonly<Partial<Record<TableName, Groups>>> = {
       size: [null, 1],
     },
   ],
-  digests: [{ key_points: ['["K"]', "{}", "["] }],
+  digests: [
+    { key_points: ['["K"]', "{}", "["] },
+    { from_comments: ['[{"comment":"c1","text":"A line."}]', "[]", "{}", "["] },
+  ],
   supplied_digests: [
     { key_points: ['["K"]', "{}", "["] },
     { kept_comments: ["[]", "{}", "["] },
@@ -100,31 +63,6 @@ const GROUPS: Readonly<Partial<Record<TableName, Groups>>> = {
     { position: [-1, 0, RELATED_MAX - 1, RELATED_MAX] },
     { reason: ["", "\u0000", "\u0000a", "a"] },
   ],
-  topic_pages: [{ failure: [null, ...STORED_TOPIC_FAILURES] }],
-  log_entries: [{ action: [...LOG_ACTIONS, UNKNOWN], path: [null, "a.md"] }],
-  proposals: [
-    {
-      kind: [...PROPOSAL_KINDS, UNKNOWN],
-      state: [...PROPOSAL_STATES, UNKNOWN],
-      reason: [null, "", "\u0000", "\u0000a", "a"],
-    },
-  ],
-  tag_merge_proposals: proposed("from_tag_id", "into_tag_id"),
-  topic_merge_proposals: proposed("from_topic_id", "into_topic_id"),
-  highlight_lost_proposals: NAMED,
-  overview_gap_proposals: NAMED,
-  items_disagree_proposals: proposed("from_item_id", "into_item_id"),
-  pins: [
-    {
-      kind: ["tag-merge", "topic-merge", UNKNOWN],
-      into_tag_id: [null, 1],
-      into_topic_id: [null, 1],
-    },
-  ],
-  disagreement_pins: [
-    { low_item_id: [1, 2, 3], high_item_id: [1, 2, 3] },
-    { reason: ["", "\u0000", "a"] },
-  ],
   bookmark_window: [{ id: [1, 2] }, { pages: ["", "[]"] }],
 };
 
@@ -134,22 +72,15 @@ const TAKES_ANY_TEXT: Readonly<Partial<Record<TableName, ReadonlyArray<string>>>
   items: ["normalized_url", "original_url", "title", "author", "community", "post_text"],
   item_aliases: ["normalized_url", "address"],
   github_repos: ["description", "language", "license"],
-  threads: ["linked_url", "post_link"],
   thread_comments: ["id", "parent_id", "author", "body"],
   x_posts: ["id", "author"],
   x_authors: ["display_name"],
   media: ["source_url", "content_type", "alt"],
-  digests: ["title", "summary"],
-  supplied_digests: ["title", "topic", "summary"],
+  digests: ["title"],
+  supplied_digests: ["title", "topic"],
   highlights: ["comment_id", "exact", "prefix", "suffix"],
   notes: ["body"],
   related_items: ["reason"],
-  topic_pages: ["overview"],
-  topic_checks: ["members"],
-  log_entries: ["title", "topic", "merged_from", "merged_into"],
-  proposals: ["reason"],
-  pins: ["from_key"],
-  disagreement_pins: ["reason"],
   imports: ["name", "cursor"],
 };
 
@@ -277,30 +208,23 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
     assert.ok(!verdictsOf(Number.MAX_SAFE_INTEGER).includes("valid"));
   });
 
-  it("refuses a name, a title, a Summary or a merge Pin key that Save would change or refuse", () => {
-    const digest = { title: "Title", summary: "One.\nTwo." };
+  it("refuses a name or a title that Save would change or refuse", () => {
     const taken = [
       verdictOf("tags", named("Caf\u00E9")),
-      verdictOf("supplied_digests", { ...digest, topic: "Topic", tags: '["Caf\u00E9"]' }),
-      verdictOf("pins", { from_key: "caf\u00E9" }),
+      verdictOf("supplied_digests", { topic: "Topic", tags: '["Caf\u00E9"]' }),
     ];
     const refused = ["a\u0007b", " tag", "t\u200Bag", "\u200B", "\uD800", ""].flatMap((text) => [
       verdictOf("tags", named(text)),
       verdictOf("topics", named(text)),
       verdictOf("supplied_digests", { topic: text }),
       verdictOf("supplied_digests", { tags: JSON.stringify([text]) }),
-      verdictOf("pins", { from_key: text }),
     ]);
     const altered = ["A\u0007b", " Text", "\uD800"].flatMap((text) =>
-      (["digests", "supplied_digests"] as const).flatMap((table) => [
-        verdictOf(table, { title: text }),
-        verdictOf(table, { summary: text }),
-      ]),
+      (["digests", "supplied_digests"] as const).map((table) => verdictOf(table, { title: text })),
     );
 
     assert.deepEqual(new Set(taken), new Set(["valid"]));
     assert.deepEqual(new Set([...refused, ...altered]), new Set(["format"]));
-    assert.equal(verdictOf("pins", { from_key: "Caf\u00E9" }), "format");
   });
 
   it("refuses a Short-link alias that ends at another link to resolve", () => {

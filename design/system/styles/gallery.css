@@ -55,7 +55,6 @@
   --f-display: "Belleza", "Belleza Fallback", sans-serif;
   --f-ui: "Ysabeau Office Variable", "Ysabeau Office Fallback", sans-serif;
   --f-read: "Ysabeau Office Variable", "Ysabeau Office Fallback", sans-serif;
-  --f-lede: "Belleza", "Belleza Fallback", sans-serif;
   --f-quote: "Belleza", "Belleza Fallback", sans-serif;
   --f-day: "Belleza", "Belleza Fallback", sans-serif;
   --f-points: "Ysabeau Office Variable", "Ysabeau Office Fallback", sans-serif;
@@ -64,7 +63,6 @@
   --dw: 400;
   --dw-strong: 400;
   --dw-soft: 400;
-  --w-lede: 400;
   --w-quote: 400;
   --w-day: 400;
   --w-body: 500;
@@ -75,12 +73,10 @@
   --title-tracking: 0em;
   --day-tracking: 0em;
   --quote-tracking: 0em;
-  --lede-tracking: 0em;
   --display-word-spacing: 0em;
   --lh-display: 1.04;
   --lh-heading: 1.12;
   --lh-title: 1.16;
-  --lh-lede: 1.32;
   --lh-text: 1.42;
   --lh-ui: 1.45;
   --lh-read: 1.58;
@@ -93,7 +89,6 @@
   --t-h3: 1.5rem;
   --t-day: max(var(--t-floor-ui), 1.375rem);
   --t-quote: 1.75rem;
-  --t-lede: calc(1.6875rem * var(--tz));
   --t-points: max(var(--t-floor-ui), calc(1.1875rem * var(--tz)));
   --f-rel: var(--f-display);
   --t-rel: max(var(--t-floor-ui), calc(1.3125rem * var(--tz)));
@@ -152,6 +147,5 @@
   --t-page: 2.125rem;
   --t-title-base: 1.375rem;
   --t-quote: 1.5rem;
-  --t-lede: max(var(--t-floor-ui), calc(1.4375rem * var(--tz)));
   --t-read-base: 1.25rem;
 }

@@ -20,8 +20,8 @@ const MARKDOWN_ROUNDS: Readonly<Record<string, number>> = {
 };
 
 const SHOWN_AT_LEAST = [
+  "digests.from_comments",
   "digests.key_points",
-  "digests.summary",
   "digests.title",
   "highlights.exact",
   "items.post_text",
@@ -186,8 +186,8 @@ const noteOf = (postText: string) =>
       topic: null,
       tags: [],
       title: null,
-      summary: null,
       keyPoints: [],
+      fromComments: [],
       highlights: [],
       note: null,
       postText,

@@ -31,8 +31,8 @@ describe("the Items the library shows", () => {
 
   it("hold every word of a search, and a word found in two places of an Item counts once", async () => {
     const [, both] = await pasteInOrder(instance, [
-      ["twice", { title: "Quokka", summary: "A quokka again.", topic: "Quokka" }],
-      ["both", { title: "Quokka", summary: "A wombat too.", topic: "Animals" }],
+      ["twice", { title: "Quokka", keyPoints: ["A quokka again."], topic: "Quokka" }],
+      ["both", { title: "Quokka", keyPoints: ["A wombat too."], topic: "Animals" }],
     ]);
 
     const found = await page({ q: "quokka wombat" });

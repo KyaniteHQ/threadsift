@@ -35,10 +35,6 @@ export function noDigestOutcome(db: Database, itemId: number): SettledOutcome {
   return guardedOutcome(db, not(hasCurrentDigest(itemId)));
 }
 
-export function closedOutcome(db: Database, source: Version): SettledOutcome {
-  return guardedOutcome(db, versionsHold({ source, sent: [] }));
-}
-
 export function emptyOutcome(db: Database, source: Version): SettledOutcome {
   return guardedOutcome(db, versionsHold({ source, sent: [] }), {
     writes: pickedWrites(db, source.id, []),

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   DigestIdSchema,
+  FromCommentsSchema,
   KeyPointsSchema,
   SuppliedCommentIdsSchema,
 } from "../../../core/contract/digest-schema.ts";
@@ -23,8 +24,8 @@ export const CatalogNameCell = unaltered(CatalogName);
 export const DIGEST_CELLS = {
   id: z.number().max(RESTORE_ID_LIMIT).pipe(DigestIdSchema),
   title: unaltered(READABLE_TEXT.title),
-  summary: unaltered(READABLE_TEXT.summary),
   key_points: jsonCell(KeyPointsSchema),
+  from_comments: jsonCell(FromCommentsSchema),
   comments_read: WholeCount,
 } as const satisfies Readonly<Record<string, z.ZodType>>;
 
@@ -32,7 +33,6 @@ export const SUPPLIED_DIGEST_CELLS = {
   title: unaltered(READABLE_TEXT.title),
   topic: CatalogNameCell,
   tags: jsonCell(z.array(CatalogNameCell).max(DIGEST_TAGS_MAX)),
-  summary: unaltered(READABLE_TEXT.summary),
   key_points: jsonCell(KeyPointsSchema),
   kept_comments: jsonCell(SuppliedCommentIdsSchema),
 } as const satisfies Readonly<Record<string, z.ZodType>>;

@@ -17,10 +17,6 @@ function GhostRow() {
           </span>
         </p>
       </div>
-      <p className="it-sum">
-        <i />
-        <i />
-      </p>
       <span className="it-pic" />
     </div>
   );

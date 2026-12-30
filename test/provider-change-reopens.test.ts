@@ -5,7 +5,7 @@ import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { networkResponseOf, wireResponseOf } from "../src/core/kernel/network.ts";
 import { newCallbackCredential } from "../src/features/ai/core/callback-credential.ts";
-import { DIGEST_INSTRUCTIONS } from "../src/features/digest/core/digest-prompt.ts";
+import { digestInstructions } from "../src/features/digest/core/digest-instructions.ts";
 import { fakeAnswer, fakeFailure } from "../tools/sample-instance/fake-claude.ts";
 import { openJobOfKind, saveBot, selectGrokBot } from "./bot-task-fixtures.ts";
 import { fakeModel } from "./fake-model.ts";
@@ -19,14 +19,14 @@ import { appliedUnderLease } from "./x-lease-apply.ts";
 import { DIGEST } from "./x-thread-client.ts";
 import { fullXItem } from "./x-withdraw-item.ts";
 
-const ANSWER = { ...DIGEST, keptComments: [] };
+const ANSWER = { ...DIGEST, language: "en", fromComments: [] };
 
 const POST = "1000000000000001000";
 
 const PAUSED_MS = 10_000;
 
 const working = (prompt: string) =>
-  prompt.startsWith(DIGEST_INSTRUCTIONS) ? fakeAnswer(ANSWER) : fakeFailure(503);
+  prompt.startsWith(digestInstructions("en")) ? fakeAnswer(ANSWER) : fakeFailure(503);
 
 let instance: Instance;
 let model: Listening;
@@ -73,6 +73,26 @@ it("asks the new Provider when the refusal of the old login arrives after the sa
   await digested(itemId);
 
   expect(digestMarker(instance, itemId)).toBeNull();
+});
+
+it("asks again in the new reading language when it changes while the model writes", async () => {
+  const prompts: Array<string> = [];
+
+  answer = async (prompt) => {
+    prompts.push(prompt);
+    if (prompts.length === 1) {
+      await instance.send("PUT", "/api/settings/ai/language", { language: "tr" });
+    }
+
+    return fakeAnswer({ ...ANSWER, title: `Answer ${String(prompts.length)}` });
+  };
+  await saveProvider(instance);
+  const itemId = await pastedThread(instance, POST);
+
+  await digested(itemId);
+
+  expect(prompts[1]?.startsWith(digestInstructions("tr"))).toBe(true);
+  expect(instance.database.rowCount("digests", "title = 'Answer 2'")).toBe(1);
 });
 
 it("does not wait out the pause of the old Provider after another is saved", async () => {

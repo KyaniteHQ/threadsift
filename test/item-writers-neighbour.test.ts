@@ -58,7 +58,12 @@ const files = (db: Database, owner: number, key: string) =>
   written(namedFilesMissing(db, [{ owner, key }]));
 const again = (db: Database, itemId: number, onlyIf: SQL) =>
   itemFetchedAgain(db, itemId, { address: "https://x.com/a", now: 1, onlyIf });
-const DIGEST = { title: "Another title", summary: "Another summary.", tagNames: ["other"] };
+const DIGEST = {
+  title: "Another title",
+  keyPoints: ["Another point."],
+  fromComments: [],
+  tagNames: ["other"],
+};
 
 async function reanchored(db: Database, itemId: number, seeded: Readonly<Seeded>) {
   const { writes } = await anchoredOutcome(

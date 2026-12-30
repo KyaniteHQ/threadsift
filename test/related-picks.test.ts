@@ -11,11 +11,12 @@ import { Instance } from "./instance.ts";
 import { paste, pasteInOrder, saveProvider, until } from "./library-fixtures.ts";
 import type { Listening } from "./loopback-server.ts";
 import { pairsOf, seedPair } from "./related-fixtures.ts";
-import { pickJobs } from "./related-pick-tasks.ts";
+import { openPick, pickJobs } from "./related-pick-tasks.ts";
 
 const SOURCE = { title: "Quasar lattice", topic: "Stars" };
 const OLD = "An earlier reason";
 const LONG_ONES = 15;
+const LONG_POINTS = JSON.stringify(Array.from({ length: 12 }, () => "ü".repeat(1200)));
 const MOST = 20;
 
 const SentSchema = z.object({
@@ -98,7 +99,7 @@ describe("the Related Items that the model picks", () => {
 
   const pickedAgain = async (source: number) => {
     await saveProvider(instance);
-    await paste(instance, "source", SOURCE);
+    openPick(instance, source);
     await until(
       "the pick is done",
       () => pickJobs(instance, source),
@@ -165,17 +166,22 @@ describe("the Related Items that the model picks", () => {
     assert.deepEqual(new Set(candidates), new Set(all.filter((id) => id !== left)));
   });
 
-  it("can be a candidate with a short Summary behind longer ones that fill the question", async () => {
+  it("can be a candidate with a short Digest behind longer ones that fill the question", async () => {
     const source = await paste(instance, "source", SOURCE);
     const short = await paste(instance, "short", { title: "Nearby", topic: "Stars" });
     const long = await pasteInOrder(
       instance,
       Array.from({ length: LONG_ONES }, (_, at) => [
         `long-${String(at)}`,
-        { title: `Quasar ${String(at)}`, topic: "Stars", summary: "word ".repeat(239).trim() },
+        { title: `Quasar ${String(at)}`, topic: "Stars" },
       ]),
     );
 
+    instance.database.exec(
+      "update digests set key_points = ? where item_id in (select value from json_each(?))",
+      LONG_POINTS,
+      JSON.stringify(long),
+    );
     await pickedAgain(source);
 
     assert.equal(candidates.at(-1), short);

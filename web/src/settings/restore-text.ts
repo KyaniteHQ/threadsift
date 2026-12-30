@@ -100,7 +100,8 @@ const REFUSAL_TEXT = {
   "no-manifest": "The zip is missing threadsift.json. Nothing was restored.",
   format:
     "The zip isn’t in the export format, or a record file in it is damaged. Nothing was restored.",
-  "other-release": "The zip was made by another release of Threadsift. Nothing was restored.",
+  "other-release":
+    "This zip was made by another release of Threadsift. Nothing was restored. Restore it with the release that made it, then update that instance.",
   "other-build":
     "The zip was made by a Threadsift release that stores different fields than this instance. Nothing was restored.",
   "unknown-table":
@@ -127,7 +128,7 @@ const GAVE_UP_EMPTY = `The restore stopped after a step failed ${String(MAX_ATTE
 const GAVE_UP_EMPTY_NO_ZIP = `The restore stopped after a step failed ${String(MAX_ATTEMPTS)} times, and the library is still empty. It can’t be resumed. Press Cancel restore to clear it, then choose the zip again.`;
 
 const OTHER_RELEASE_HELD =
-  "The restore stopped because this instance runs a different Threadsift release from the one that made the zip. Nothing new can be saved until you cancel it. Press Cancel restore to remove what was written, then restore an export made with this release.";
+  "The restore stopped because this instance runs a different Threadsift release from the one that made the zip. Nothing new can be saved until you cancel it. Press Cancel restore to remove what was written. To use the zip, restore it with the release that made it, then update that instance.";
 
 const OTHER_BUILD_HELD =
   "The restore stopped because the zip was made by a Threadsift release that stores different fields than this instance. Nothing new can be saved until you cancel it. Press Cancel restore to remove what was written, then restore an export made with this release.";

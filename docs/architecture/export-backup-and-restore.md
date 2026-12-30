@@ -33,8 +33,9 @@ Keep `fitting` a `findIndex` scan. On Node 26 the optimising compiler got a `whi
 
 ## Restore
 
-- A Restore takes only a zip of the same migration and the same record layout (`other-release`, `other-build`), and checks this again before each unit. So a new migration makes every earlier Export unusable. On Cloudflare, take an Export only after the new Worker serves traffic.
+- A Restore takes only a zip of the same migration and the same record layout (`other-release`, `other-build`), and checks this again before each unit. So a new migration makes every earlier Export unusable by the new build. The build that made it still restores it, and an update then converts that library ([steps](../guides/self-hosting.md#keep-a-daily-copy-in-a-bucket)). On Cloudflare, take an Export only after the new Worker serves traffic.
 - One Restore job does many units, for up to 5 seconds. Each unit saves its rows and its cursor in one transaction, which also reads the run and the migration for the next unit. So a job that dies loses at most the unit it was on, and a second attempt does one unit only.
+- A migration that changes or deletes library rows starts with an insert into `guards` that refuses while a Restore is unfinished, or while the newest one failed after it wrote rows. Otherwise the rest of an old zip, or its cancel, would meet converted rows. The Instance then does not start until its previous build has finished or cancelled that Restore.
 - Restore refuses an id below 1. No build gives an Item such an id, and an Export would leave out its files and Note.
 - Restored records keep the ids of the zip. So an owner's write by id sends the `threadsift-database` value and is checked inside its own batch (412 `library-changed`), or a stale tab changes another Item. A new write by id needs the same guard. Agent tokens are exempt by the owner's decision.
 

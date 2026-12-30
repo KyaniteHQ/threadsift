@@ -6,7 +6,7 @@ import { OwnerOnly } from "../data/database-context.ts";
 import { ItemArt } from "../frame/ItemArt.tsx";
 import { useAttention } from "../store/use-attention.ts";
 import type { Attention } from "../store/use-attention.ts";
-import { RowMeta, RowText, RowTopic } from "./ItemRowLines.tsx";
+import { RowHighlight, RowMeta, RowTopic } from "./ItemRowLines.tsx";
 import { Status, rowIds } from "./ItemRowParts.tsx";
 import { RowTitle } from "./ItemRowTitle.tsx";
 
@@ -48,7 +48,7 @@ export const ItemRow = memo(function ItemRow({
       </OwnerOnly>
       <RowTitle item={item} ids={ids} link={link} open={open} />
       <RowMeta item={item} sort={sort} now={now} id={ids.meta} />
-      <RowText item={item} />
+      <RowHighlight item={item} />
       <Status item={item} ids={ids} tryAgain={tryAgain} />
       <RowTopic item={item} />
       {cardImages ? <ItemArt item={item} eager={eager} /> : null}

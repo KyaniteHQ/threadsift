@@ -76,8 +76,8 @@ const user = (id: string, part: Part) => ({
 
 const PLACES = [
   "ai_tasks.result of digest",
+  "digests.from_comments",
   "digests.key_points",
-  "digests.summary",
   "digests.title",
   "files of exports/",
   "highlights.exact",
@@ -86,25 +86,23 @@ const PLACES = [
   "items.author of x-post",
   "items.post_text of x-post",
   "items.title of x-post",
-  "log_entries.title",
   "media.source_url",
   "related_items.reason",
   "search_parts.body of comment",
   "search_parts.body of digest-title",
   "search_parts.body of highlight",
+  "search_parts.body of key-points",
   "search_parts.body of post-text",
-  "search_parts.body of summary",
   "search_parts.body of title",
   "search_parts.folded of comment",
   "search_parts.folded of digest-title",
   "search_parts.folded of highlight",
+  "search_parts.folded of key-points",
   "search_parts.folded of post-text",
-  "search_parts.folded of summary",
   "search_parts.folded of title",
   "search_words.folded",
   "thread_comments.author of comment",
   "thread_comments.body of comment",
-  "topic_pages.overview",
   "x_authors.display_name",
   "x_authors.handle",
   "x_posts.author",
@@ -170,6 +168,8 @@ const sentCandidates = (input: string) =>
     ? CandidatesSentSchema.parse(JSON.parse(lastLineOf(input))).candidates
     : null;
 
+const OTHER_LANGUAGE = "de";
+
 function repeating(input: string) {
   const said = Object.values(PARTS).flatMap(({ words }) => (input.includes(words) ? [words] : []));
   const [first = "Nothing said"] = said;
@@ -186,23 +186,12 @@ function repeating(input: string) {
     title: first,
     topic: TOPIC,
     tags: ["backups"],
-    summary: first,
+    language: OTHER_LANGUAGE,
     keyPoints: said.length === 0 ? [first] : said,
-    keptComments: input.includes(PARTS.kept.id) ? [PARTS.kept.id] : [],
+    fromComments: input.includes(PARTS.kept.id)
+      ? [{ comment: PARTS.kept.id, text: wordsIn("kept", 0, 9) }]
+      : [],
   };
-}
-
-function textOfOlderBuildStored({ database }: Instance) {
-  database.exec(
-    `insert or replace into topic_pages (topic_id, overview, revision, built_from)
-     select items.topic_id, digests.key_points, 1, json_array(json_object('item', items.id, 'digest', digests.id))
-     from items join digests on digests.item_id = items.id where items.source = 'x'`,
-  );
-  database.exec(
-    `insert into log_entries (at, action, title, item_id)
-     select 1, 'digest', digests.key_points, items.id
-     from items join digests on digests.item_id = items.id where items.source = 'x'`,
-  );
 }
 
 async function readAndDigested(t: TestContext, answer = repeating) {
@@ -234,7 +223,6 @@ async function readAndDigested(t: TestContext, answer = repeating) {
   await jobLoopIdle(instance);
   await paste(instance, "later", { title: "Later", topic: TOPIC, tags: ["backups"] });
   await jobLoopIdle(instance);
-  textOfOlderBuildStored(instance);
   await readyExport(instance);
 
   return instance;
@@ -326,7 +314,6 @@ async function faultsOf(
   const { id } = PARTS[part];
   const asked = (await storedPostIds(instance.core.db)).includes(id);
 
-  textOfOlderBuildStored(instance);
   await readyExport(instance);
 
   const marks = marksOf(instance);
@@ -429,35 +416,5 @@ describe("an X post that X reports gone", () => {
       "update highlights set status = 'gone', start = null where comment_id is not null",
     );
     assert.deepEqual(await faultsOf(instance, ["quoted", "plain", "kept"]), []);
-  });
-
-  it("leaves no copy of a reply in a Topic overview made from an earlier Digest that repeated it, and keeps the Log lines and Pins of the Item", async (t) => {
-    let used = true;
-    const instance = await readAndDigested(t, (input) =>
-      repeating(used ? input : input.replaceAll(PARTS.plain.words, "")),
-    );
-
-    used = false;
-    await readAgainWithoutTheQuote(instance);
-    instance.database.exec("update log_entries set title = 'Read again'");
-    plantedRow(
-      instance,
-      "disagreement_pins",
-      instance.database.count("select id as n from items where source = 'x'"),
-    );
-
-    const linesAndPins = () => [
-      instance.database.count("select count(*) as n from log_entries"),
-      instance.database.count("select count(*) as n from disagreement_pins"),
-    ];
-    const before = await placesOf(instance, ["plain"]);
-
-    assert.ok(before.includes("topic_pages.overview"));
-    assert.ok(!before.includes("digests.key_points"));
-    assert.deepEqual(linesAndPins(), [1, 1]);
-    await reportedGone(instance, PARTS.plain.id);
-    await jobLoopIdle(instance);
-    assert.deepEqual(await placesOf(instance, ["plain"]), []);
-    assert.deepEqual(linesAndPins(), [1, 1]);
   });
 });

@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { MAX_STALE_REQUEUES } from "../src/core/jobs/job-retry.ts";
-import { DIGEST_INSTRUCTIONS } from "../src/features/digest/core/digest-prompt.ts";
+import { digestInstructions } from "../src/features/digest/core/digest-instructions.ts";
 import { fakeAnswer, fakeFailure } from "../tools/sample-instance/fake-claude.ts";
 import { openJobOfKind } from "./bot-task-fixtures.ts";
 import { fakeModel } from "./fake-model.ts";
@@ -22,9 +22,16 @@ const DIGEST = {
   title: "A Digest of the model",
   topic: "Links",
   tags: ["links"],
-  summary: "What the page says.",
   keyPoints: ["One point"],
-  keptComments: [replyOf(POST, 1), replyOf(POST, 1)],
+  keptComments: [replyOf(POST, 1)],
+};
+
+const line = (text: string) => ({ comment: replyOf(POST, 1), text });
+
+const ANSWER = {
+  ...DIGEST,
+  language: "en",
+  fromComments: [line("Run the backup."), line("Check the copy.")],
 };
 
 const TaskSchema = z.object({ result: z.string() });
@@ -33,18 +40,20 @@ describe("a Digest that the model writes", () => {
   let instance: Instance;
   let model: Listening;
   let whileWriting: () => Promise<void> | void;
+  let answer: typeof ANSWER;
   let asked: number;
   let busy: boolean;
 
   beforeEach(async () => {
     whileWriting = () => {};
+    answer = ANSWER;
     asked = 0;
     busy = false;
     model = await fakeModel(async (prompt) => {
-      if (prompt.startsWith(DIGEST_INSTRUCTIONS)) asked += 1;
+      if (prompt.startsWith(digestInstructions("en"))) asked += 1;
       await whileWriting();
 
-      return busy ? fakeFailure(503) : fakeAnswer(DIGEST);
+      return busy ? fakeFailure(503) : fakeAnswer(answer);
     });
     instance = await Instance.start({ secretKey: SECRET_KEY, fakeAiAddress: model.url });
     await instance.setUp();
@@ -180,7 +189,7 @@ describe("a Digest that the model writes", () => {
     assert.equal(asked, MAX_STALE_REQUEUES + 1);
   });
 
-  it("keeps a comment once that the model names twice", async () => {
+  it("keeps one line from a comment that the model names twice", async () => {
     const itemId = await pastedThread(instance, POST);
 
     await digestOf(itemId);
@@ -191,9 +200,35 @@ describe("a Digest that the model writes", () => {
       itemId,
     );
 
+    const { title, topic, tags } = DIGEST;
+
+    assert.deepEqual(JSON.parse(task?.result ?? ""), {
+      title,
+      topic,
+      tags,
+      keyPoints: [],
+      fromComments: [line("Run the backup.")],
+    });
+  });
+
+  it("keeps a comment that is shorter than the line about it, without the line", async () => {
+    answer = {
+      ...ANSWER,
+      fromComments: [line("Says that the linked page settles it. ".repeat(4))],
+    };
+
+    const itemId = await pastedThread(instance, POST);
+    const digest = await digestOf(itemId);
+
     assert.deepEqual(
-      z.object({ keptComments: z.array(z.string()) }).parse(JSON.parse(task?.result ?? "")),
-      { keptComments: [replyOf(POST, 1)] },
+      {
+        fromComments: digest?.fromComments,
+        kept: instance.database.rowCount(
+          "thread_comments",
+          `item_id = ${String(itemId)} and kept = 1`,
+        ),
+      },
+      { fromComments: [], kept: 1 },
     );
   });
 });

@@ -1,12 +1,15 @@
 import { z } from "zod";
 
-import { DigestSchema } from "./digest-schema.ts";
+import { SuppliedDigestSchema } from "./digest-schema.ts";
+import { ReadingLanguageSchema, languageName } from "./reading-language.ts";
+import type { ReadingLanguage } from "./reading-language.ts";
 import { fieldNamesOf, issueCodesOf, reasonsOf } from "./zod-reasons.ts";
 
 export const X_INTAKE_TASK = "x_intake";
 
-export const X_INTAKE_INSTRUCTIONS =
-  "Read the X post at input.url with its replies, and answer with its thread as content, plus a Digest when you can. Answer unavailable when the post cannot be read at all.";
+export function xIntakeInstructions(language: ReadingLanguage): string {
+  return `Read the X post at input.url with its replies, and answer with its thread as content, plus a Digest in ${languageName(language)} when you can. Answer unavailable when the post cannot be read at all.`;
+}
 
 const IntakeInputSchema = z.strictObject({ url: z.string(), statusId: z.string() });
 
@@ -20,11 +23,12 @@ export const IntakeContextSchema = z
     generation: z.number().int().min(0),
     statusId: z.string(),
     url: z.string(),
+    language: ReadingLanguageSchema,
   })
   .readonly();
 
 export const IntakeAnswerSchema = z.union([
-  z.strictObject({ content: z.string(), digest: DigestSchema.optional() }),
+  z.strictObject({ content: z.string(), digest: SuppliedDigestSchema.optional() }),
   z.strictObject({ unavailable: z.literal(true) }),
 ]);
 

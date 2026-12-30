@@ -144,44 +144,4 @@ describe("the job loop of the container", () => {
       await instance.close();
     }
   });
-
-  it("ends the stored jobs of kinds that ask for nothing any more, with their Grok Bot tasks, and goes on to the next job", async () => {
-    const instance = await Instance.start();
-
-    try {
-      await instance.setUp();
-
-      const itemId = await storedItem(instance.core.db);
-
-      instance.database.script(`
-        insert into topics (id, key, name) values (1, 'boats', 'Boats'), (2, 'cars', 'Cars');
-        insert into jobs (id, kind, item_id, topic_id, state, next_attempt_at, claim_expires, wait_reason, attempts, stale_requeues) values
-          (1, 'proposals', null, null, 'queued', 0, null, null, 0, 0),
-          (2, 'topic_proposals', null, null, 'running', 0, 1, null, 2, 0),
-          (3, 'disagreement_proposals', null, null, 'queued', 0, null, 'grok-bot', 1, 0),
-          (4, 'topic_overview', null, 1, 'queued', 0, null, 'grok-bot', 1, 0),
-          (5, 'topic_overview', null, 2, 'running', 0, 1, null, 2, 0),
-          (6, 'digest', ${String(itemId)}, null, 'queued', 0, null, null, 0, 0);
-        insert into ai_tasks (id, kind, job_id, inputs, context, input_revision, executor, sent_at, answered_at, result, deadline, state, purpose) values
-          (1, 'topic_proposals', 2, '', '{"names":[{"id":1,"name":"Boats"}]}', 0, 'grok-bot', 1, 2, '{"merges":[]}', 9e15, 'running', 'work'),
-          (2, 'disagreement_proposals', 3, '{"topics":[]}', '[]', 0, 'grok-bot', 1, null, null, 9e15, 'running', 'work'),
-          (3, 'topic_overview', 4, 'A summary.', '{"current":"The old overview."}', 0, 'grok-bot', 1, null, null, 9e15, 'running', 'work');`);
-      instance.core.jobs.wake();
-      await until(
-        "every job ended",
-        () => instance.database.rowCount("jobs", "state <> 'done'"),
-        (left) => left === 0,
-      );
-
-      assert.equal(
-        instance.database.rowCount(
-          "ai_tasks",
-          "state = 'failed' and inputs = '' and context is null and result is null",
-        ),
-        3,
-      );
-    } finally {
-      await instance.close();
-    }
-  });
 });

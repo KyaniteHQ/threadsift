@@ -44,8 +44,6 @@ export function chosenProviderWrite(
     model: custom?.model ?? null,
     effort: custom?.effort ?? null,
     cliChoice: cli?.choice ?? null,
-    baseUrl: null,
-    sealedKey: null,
   };
 
   return db.insert(settings).values(row).onConflictDoUpdate({ target: settings.id, set: row });

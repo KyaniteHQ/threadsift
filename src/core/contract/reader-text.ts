@@ -1,8 +1,8 @@
 import type { Kind, Source } from "./item-contract.ts";
 
 export const TAGS_LABEL = "Tags";
-export const SUMMARY_LABEL = "Summary";
 export const KEY_POINTS_LABEL = "Key points";
+export const FROM_COMMENTS_LABEL = "From the comments";
 export const COMMENTS_TITLE = "Comments";
 export const HIGHLIGHTS_TITLE = "Highlights";
 export const NOTE_TITLE = "Note";

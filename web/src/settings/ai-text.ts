@@ -64,6 +64,15 @@ export const AI_TEXT = {
       help: "Choose a model, an effort or both.",
     },
   },
+  language: {
+    label: "Language of titles and key points",
+    help: "Applies to items digested from now on. Posts that Grok Bot saves itself keep the language its skill chooses.",
+    saving: "Saving…",
+    failed:
+      "Couldn’t confirm whether the language was saved. Reload the page to check, or try again.",
+    restoring:
+      "Couldn’t save the language during a restore. Choose it again after it finishes, or cancel it under Backup in Settings.",
+  },
   model: "Model",
   effort: "Effort",
   effortHelp: "If you choose only a model, the CLI uses that model’s default effort.",

@@ -4,7 +4,7 @@ import { CommentsViewSchema } from "./comment-view.ts";
 import { ReaderDigestSchema } from "./digest-schema.ts";
 import { HighlightsViewSchema } from "./highlight-contract.ts";
 import { SizedImageSchema } from "./item-image.ts";
-import { HttpUrlSchema, ItemBaseSchema } from "./item-wire.ts";
+import { ItemBaseSchema } from "./item-wire.ts";
 import { NoteViewSchema } from "./note-contract.ts";
 import { RelatedSchema } from "./related-contract.ts";
 import { withShownStatus } from "./shown-status.ts";
@@ -28,7 +28,6 @@ export const ItemDetailSchema = withShownStatus(
     digest: ReaderDigestSchema.nullable(),
     repository: RepositorySchema.nullable(),
     images: z.array(SizedImageSchema).readonly(),
-    link: HttpUrlSchema.nullable(),
     comments: CommentsViewSchema,
     highlights: HighlightsViewSchema,
     note: NoteViewSchema,

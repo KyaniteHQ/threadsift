@@ -25,7 +25,7 @@ import type { Lines, Row } from "./restore-lines.ts";
 import { firstRecordFile } from "./restore-record-entries.ts";
 import type { RecordFile } from "./restore-record-entries.ts";
 import type { TableSpec } from "./restore-registry.ts";
-import { checkedOneRow, insertRows, knownTable, openRows, restoredPages } from "./restore-rows.ts";
+import { insertRows, knownTable, openRows, restoredPages } from "./restore-rows.ts";
 import type { Release } from "./restore-source.ts";
 import { steppedUnit } from "./restore-unit.ts";
 import { bytesAt, entrySpan } from "./zip-read.ts";
@@ -113,7 +113,7 @@ function namedWrites(
 ): JobWrites {
   if (writes.length === 0 || renamedLibrary(run)) return writes;
 
-  if (spec.singleton !== null) {
+  if (spec.singleton) {
     return [...renaming(db, run, sql`not exists (select 1 from ${spec.table})`), ...writes];
   }
 
@@ -133,12 +133,6 @@ function recordWrites(
   spec: Readonly<TableSpec>,
   records: ReadonlyArray<Row>,
 ): JobWrites {
-  if (spec.singleton === "reset") {
-    checkedOneRow(records);
-
-    return [];
-  }
-
   if (records.length === 0) return [];
 
   const open = openRows(spec, records);

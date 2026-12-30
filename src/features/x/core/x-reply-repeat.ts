@@ -1,5 +1,6 @@
 import { caseFold } from "../../../core/contract/case-folding.ts";
-import type { Digest } from "../../../core/contract/digest-schema.ts";
+import { digestLineTexts } from "../../../core/contract/digest-schema.ts";
+import type { DigestWords } from "../../../core/contract/digest-schema.ts";
 
 const REPEATED_WORDS = 8;
 
@@ -19,18 +20,30 @@ function runsOf(text: string): ReadonlySet<string> {
   );
 }
 
-type DigestText = Readonly<Pick<Digest, "title" | "summary" | "keyPoints">>;
-
 export function repeatsRemoved(
-  digests: ReadonlyArray<DigestText>,
-  { gone, staying }: Readonly<{ gone: ReadonlyArray<string>; staying: ReadonlyArray<string> }>,
+  digests: ReadonlyArray<DigestWords>,
+  {
+    goneIds,
+    gone,
+    staying,
+  }: Readonly<{
+    goneIds: ReadonlySet<string>;
+    gone: ReadonlyArray<string>;
+    staying: ReadonlyArray<string>;
+  }>,
 ): boolean {
+  if (
+    digests.some(({ fromComments }) => fromComments.some(({ comment }) => goneIds.has(comment)))
+  ) {
+    return true;
+  }
+
   const removed = new Set(gone.flatMap((body) => Array.from(runsOf(body))));
 
   if (removed.size === 0) return false;
 
   const repeated = digests
-    .flatMap(({ title, summary, keyPoints }) => [title, summary, ...keyPoints])
+    .flatMap((digest) => [digest.title, ...digestLineTexts(digest)])
     .flatMap((text) => Array.from(runsOf(text)))
     .filter((run) => removed.has(run));
 

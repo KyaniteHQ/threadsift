@@ -241,7 +241,7 @@
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Reader section headings such as Summary and Comments, the heading of an empty state, and the heading of each sign-in and setup screen."
+        "purpose": "Reader section headings such as Key points and Comments, the heading of an empty state, and the heading of each sign-in and setup screen."
       },
       "title": {
         "displayName": "Title",
@@ -375,9 +375,9 @@
       "name": "Library row",
       "kind": "custom",
       "refersTo": "kept-strip",
-      "description": "An Item in the Library, as Marker draws it: its dot and Kept strip, its title over a pen stroke in the colour of the Topic, its Summary and its Topic, and its picture or cover. The dot is full until the Item is opened and a ring afterwards, and the title of an opened Item is muted. The facts of the Kept strip stand apart by space. Each other Style places the same parts in its own way.",
-      "html": "<article class=\"ds-it\"><p class=\"ds-it-meta\"><i class=\"ds-it-dot\"></i><b>r/selfhosted</b> <span>64 comments, 5 kept</span></p><h3 class=\"ds-it-title\"><span>A title of a saved thread</span></h3><p class=\"ds-it-sum\">Two lines that say what the thread holds and what its Kept comments concluded.</p><p class=\"ds-it-topic\">Home servers</p><span class=\"ds-it-cover\">“Every switch still registers cleanly.”</span></article>",
-      "css": ".ds-it { display: grid; grid-template: \"m h p\" auto \"m s p\" auto \"m t p\" 1fr / 150px minmax(0, 1fr) 160px; gap: 0 24px; color: var(--text); font-family: var(--f-ui); overflow-wrap: anywhere; } .ds-it p, .ds-it h3 { margin: 0; } .ds-it-meta { position: relative; grid-area: m; display: grid; align-content: start; gap: 2px; padding: 5px 0 0 28px; color: var(--muted); font-size: var(--t-meta); } .ds-it-meta b { color: var(--text); font-weight: 600; } .ds-it-dot { position: absolute; inset: 8px auto auto 0; box-sizing: border-box; width: 16px; height: 16px; border: 1.5px solid var(--text); border-radius: 2px; background: var(--topic-7); } .ds-it-title { grid-area: h; font-family: var(--f-display); font-size: var(--t-title); font-weight: var(--dw-soft); letter-spacing: var(--title-tracking); line-height: var(--lh-title); } .ds-it-title span { background: linear-gradient(var(--topic-7), var(--topic-7)) 0 100% / 100% 0.28em no-repeat; box-decoration-break: clone; } .ds-it-sum { grid-area: s; margin-block-start: var(--s1) !important; font-family: var(--f-read); font-size: var(--t-body); line-height: 1.55; } .ds-it-topic { grid-area: t; font-size: var(--t-meta); text-decoration: underline 1px var(--ctl-line); text-underline-offset: 0.22em; } .ds-it-cover { grid-area: p; height: 124px; box-sizing: border-box; padding: 12px; overflow: hidden; background: var(--topic-7); color: var(--on-topic); font-family: var(--f-display); font-size: 1rem; line-height: 1.3; }"
+      "description": "An Item in the Library, as Marker draws it: its dot and Kept strip, its title over a pen stroke in the colour of the Topic, its Topic, and its picture or cover. The dot is full until the Item is opened and a ring afterwards, and the title of an opened Item is muted. The facts of the Kept strip stand apart by space. Each other Style places the same parts in its own way.",
+      "html": "<article class=\"ds-it\"><p class=\"ds-it-meta\"><i class=\"ds-it-dot\"></i><b>r/selfhosted</b> <span>64 comments, 5 kept</span></p><h3 class=\"ds-it-title\"><span>A title of a saved thread</span></h3><p class=\"ds-it-topic\">Home servers</p><span class=\"ds-it-cover\">“Every switch still registers cleanly.”</span></article>",
+      "css": ".ds-it { display: grid; grid-template: \"m h p\" auto \"m t p\" 1fr / 150px minmax(0, 1fr) 160px; gap: 0 24px; color: var(--text); font-family: var(--f-ui); overflow-wrap: anywhere; } .ds-it p, .ds-it h3 { margin: 0; } .ds-it-meta { position: relative; grid-area: m; display: grid; align-content: start; gap: 2px; padding: 5px 0 0 28px; color: var(--muted); font-size: var(--t-meta); } .ds-it-meta b { color: var(--text); font-weight: 600; } .ds-it-dot { position: absolute; inset: 8px auto auto 0; box-sizing: border-box; width: 16px; height: 16px; border: 1.5px solid var(--text); border-radius: 2px; background: var(--topic-7); } .ds-it-title { grid-area: h; font-family: var(--f-display); font-size: var(--t-title); font-weight: var(--dw-soft); letter-spacing: var(--title-tracking); line-height: var(--lh-title); } .ds-it-title span { background: linear-gradient(var(--topic-7), var(--topic-7)) 0 100% / 100% 0.28em no-repeat; box-decoration-break: clone; } .ds-it-topic { grid-area: t; font-size: var(--t-meta); text-decoration: underline 1px var(--ctl-line); text-underline-offset: 0.22em; } .ds-it-cover { grid-area: p; height: 124px; box-sizing: border-box; padding: 12px; overflow: hidden; background: var(--topic-7); color: var(--on-topic); font-family: var(--f-display); font-size: 1rem; line-height: 1.3; }"
     },
     {
       "name": "Reader head",
@@ -388,12 +388,12 @@
       "css": ".ds-rh { color: var(--text); font-family: var(--f-ui); font-size: var(--t-meta); } .ds-rh-title { margin: 0; font-family: var(--f-display); font-size: var(--t-display); font-weight: var(--dw); letter-spacing: var(--display-tracking); line-height: var(--lh-display); overflow-wrap: anywhere; text-wrap: balance; } .ds-rh-meta { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 18px 0 0; color: var(--muted); } .ds-rh-meta + .ds-rh-meta { margin-top: var(--s2); } .ds-rh-meta b { color: var(--text); font-weight: 600; } .ds-rh-topic { color: var(--text); text-underline-offset: 0.22em; }"
     },
     {
-      "name": "Summary and Key points",
+      "name": "Key points and From the comments",
       "kind": "custom",
       "refersTo": "kept-strip",
-      "description": "The agent's part of the Reader: a heading, the Summary in the lede face and the Key points as a list. It stands on the page with no box round it, above the text.",
-      "html": "<section class=\"ds-dig\"><h2 class=\"ds-dig-h\">Summary</h2><p class=\"ds-dig-sum\">A two-line summary of what the thread says and what the kept comments add.</p><ul class=\"ds-dig-points\"><li>The fix is a one-line change to the compose file.</li><li>Two commenters confirm it on version 2.4.</li></ul></section>",
-      "css": ".ds-dig { color: var(--read-text); overflow-wrap: anywhere; text-wrap: pretty; } .ds-dig-h { margin: 0; color: var(--text); font-family: var(--f-display); font-size: var(--t-h2); font-weight: var(--dw-strong); letter-spacing: var(--heading-tracking); line-height: var(--lh-heading); } .ds-dig-sum { margin: var(--s3) 0 0; font-family: var(--f-lede); font-size: var(--t-lede); font-weight: var(--w-lede); letter-spacing: var(--lede-tracking); line-height: var(--lh-lede); } .ds-dig-points { display: grid; gap: 10px; margin: 18px 0 0; padding-inline-start: 1.2em; font-family: var(--f-points); font-size: var(--t-points); line-height: var(--lh-text); }"
+      "description": "The agent's part of the Reader: the Key points and the lines From the comments, each a list under its own heading. A part with no lines is not drawn. It stands on the page with no box round it, above the text.",
+      "html": "<section class=\"ds-dig\"><h2 class=\"ds-dig-h\">Key points</h2><ul class=\"ds-dig-points\"><li>The fix is a one-line change to the compose file.</li></ul></section><section class=\"ds-dig\"><h2 class=\"ds-dig-h\">From the comments</h2><ul class=\"ds-dig-points\"><li>Two commenters confirm it on version 2.4.</li></ul></section>",
+      "css": ".ds-dig + .ds-dig { margin-top: var(--s6); } .ds-dig { color: var(--read-text); overflow-wrap: anywhere; text-wrap: pretty; } .ds-dig-h { margin: 0; color: var(--text); font-family: var(--f-display); font-size: var(--t-h2); font-weight: var(--dw-strong); letter-spacing: var(--heading-tracking); line-height: var(--lh-heading); } .ds-dig-points { display: grid; gap: 10px; margin: var(--s3) 0 0; padding-inline-start: 1.2em; font-family: var(--f-points); font-size: var(--t-points); line-height: var(--lh-text); }"
     }
   ],
   "narrative": {
@@ -401,7 +401,7 @@
     "overview": "The saved text leads, and everything around it is smaller and quieter. Four Styles draw the same pages over one markup. A Style changes type, colour, corners, lines, shadows and placement. It never changes what a page holds, its reading or keyboard order, the parts of a component, or what a control does.\n\nEach Look setting is a `data-*` attribute on the app root that swaps tokens. A size derived from a token that a setting changes is declared again on every element whose input can change, because a custom property takes the values of the element that declares it. The front matter records the default look.",
     "keyCharacteristics": [
       "Four Styles draw the same pages, each with its own Light, Dark and Sepia. Marker is the default.",
-      "One reading size and one capped line length for post, comment and summary text.",
+      "One reading size and one capped line length for post and comment text.",
       "Flat hairline structure. Soft shadows sit only on floating layers.",
       "Every value is a token, except the literal values that DESIGN.md lists, and every Look option is a token swap on the app root.",
       "The app answers to its own width, through `data-bp`."

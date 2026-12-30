@@ -132,7 +132,6 @@ const COMMENT: CommentRow = {
 
 const causeOf = (outcome: ThreadReport["digest"]["outcome"], stored: boolean, provider = true) => {
   const { view } = commentsViewOf([COMMENT], {
-    archive: null,
     published: false,
     digest: { outcome, stored, provider, eligible: true },
   });
@@ -142,7 +141,6 @@ const causeOf = (outcome: ThreadReport["digest"]["outcome"], stored: boolean, pr
 
 it("shows the place of a parent that was not saved before its reply", () => {
   const { nodes } = commentsViewOf([{ ...COMMENT, id: "b", parentId: "a" }], {
-    archive: null,
     published: false,
     digest: { outcome: "none", stored: false, provider: true, eligible: true },
   });

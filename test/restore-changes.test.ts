@@ -6,7 +6,6 @@ import { z } from "zod";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { archiveFill } from "./restore-fixtures.ts";
 import { restoredVersion } from "./restore-generation-fixtures.ts";
 import { entriesOf, recordLines, withChangeLines, zipOf } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
@@ -23,7 +22,6 @@ describe("a Restore brings back each record as the last pass of the Export wrote
     source = await Instance.start();
     await source.setUp();
     library = await savedLibrary(source, { inlineText: 1, fileText: 1 });
-    archiveFill(source, true);
     entries = await entriesOf(await exportedZip(source));
     target = await Instance.start({ secretKey: SECRET_KEY });
     await target.setUp();

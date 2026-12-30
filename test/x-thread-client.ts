@@ -11,7 +11,6 @@ export const DIGEST = {
   title: "Backing up SQLite while it is written",
   topic: "Databases",
   tags: ["sqlite", "backups"],
-  summary: "Use the online backup command.\nCheck the copy opens before trusting it.",
   keyPoints: ["A plain copy can tear a page"],
 };
 

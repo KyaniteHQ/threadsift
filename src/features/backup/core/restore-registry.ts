@@ -4,7 +4,7 @@ import { SQLiteBaseInteger, getTableConfig } from "drizzle-orm/sqlite-core";
 import type { z } from "zod";
 
 import { fileReferenceOf, holdsFileReference } from "../../../core/contract/file-references.ts";
-import type { BackupTable, Singleton } from "./backup-table-types.ts";
+import type { BackupTable } from "./backup-table-types.ts";
 import { BACKUP_TABLES, backupTable } from "./backup-tables.ts";
 import { rowKeyColumns } from "./library-changes.ts";
 import { cellOf, ruleOf } from "./restore-cells.ts";
@@ -37,7 +37,7 @@ export interface TableSpec {
     }>
   >;
   readonly autoIncrement: boolean;
-  readonly singleton: Singleton | null;
+  readonly singleton: boolean;
   readonly rebuiltInto: ReadonlyArray<SQLiteTable>;
 }
 
@@ -150,7 +150,7 @@ function specOf(name: string, table: SQLiteTable): TableSpec {
     autoIncrement: columns.some(
       (column) => column.primary && is(column, SQLiteBaseInteger) && column.autoIncrement,
     ),
-    singleton: exported.singleton ?? null,
+    singleton: exported.singleton ?? false,
     rebuiltInto: rebuiltIntoOf(name, exported.rebuiltInto ?? []),
   };
 }

@@ -8,11 +8,12 @@ import { movedToFile } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { NO_AI_ADDRESS, paste, saveProvider } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./passage-fixtures.ts";
-import { archiveFill } from "./restore-fixtures.ts";
 import { restoredVersion } from "./restore-generation-fixtures.ts";
 import { databaseNameOf } from "./session-fixtures.ts";
 
 const PASSAGE = "quartz seam";
+
+const CATALOG_VERSION = 4100;
 
 const SENT_PAGE = JSON.stringify({ markdown: "What the browser saw.", title: "Fetching" });
 
@@ -61,14 +62,13 @@ describe("a finished Restore leaves a library that carries on where the Export s
     );
     openJob("digest", digesting);
 
-    archiveFill(source, false);
+    source.database.exec("update catalog_version set version = ?", CATALOG_VERSION);
 
     const zip = await exportedZip(source);
 
     target = await Instance.start({ fakeAiAddress: NO_AI_ADDRESS });
     await target.setUp();
     await saveProvider(target);
-    archiveFill(target, true);
     target.database.exec("create table seen_names (value text)");
     target.database.exec(
       `create trigger seen_name after update of phase on restores when new.phase = 'finish' begin insert into seen_names select value from database_identity; end`,
@@ -89,7 +89,7 @@ describe("a finished Restore leaves a library that carries on where the Export s
   });
 
   it("brings a table of one row back in place of the row that the new library held", () => {
-    assert.equal(target.database.rowCount("reddit_settings", "archive_fill = 0"), 1);
+    assert.equal(target.database.catalogVersion(), CATALOG_VERSION);
   });
 
   it("says of an Item that its fetch or its Digest was interrupted", () => {

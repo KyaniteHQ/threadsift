@@ -51,12 +51,6 @@ function libraryOf({ database: { rows } }: Instance) {
 
 const LINKED = `
   insert into related_items (item_id, related_id, position, reason) values (3, 1, 0, 'Same subject'), (1, 3, 0, 'Same subject');
-  insert into topic_pages (topic_id, overview, revision, built_from)
-    select topic_id, 'About databases.', 1, json_array(json_object('item', 1, 'digest', 0), json_object('item', 3, 'digest', 0)) from items where id = 1;
-  insert into proposals (id, kind, reason, state) values (1, 'items-disagree', 'They differ.', 'rejected'), (2, 'overview-gap', null, 'open');
-  insert into items_disagree_proposals (proposal_id, kind, from_item_id, into_item_id, from_digest, into_digest) values (1, 'items-disagree', 1, 3, 1, 1);
-  insert into overview_gap_proposals (proposal_id, kind, topic_id) select 2, 'overview-gap', topic_id from items where id = 1;
-  insert into disagreement_pins (low_item_id, high_item_id, low_digest, high_digest, reason, created_at) values (1, 3, 1, 1, 'They differ.', 1);
   insert into ai_tasks (kind, item_id, inputs, input_revision, executor, deadline, state, result, purpose) values ('digest', 1, '{}', 1, 'caller', 1, 'done', 'the words of the post', 'work');
   insert into jobs (kind, item_id, address, state, next_attempt_at, attempts, stale_requeues) values ('fetch', 1, 'https://x.com/i/status/1', 'queued', 1, 0, 0), ('related_pick', 1, null, 'queued', 1, 0, 0);
   insert into ai_tasks (kind, item_id, job_id, inputs, input_revision, executor, deadline, state, purpose) select 'related_pick', 1, max(id), '{}', 1, 'grok-bot', 9e15, 'running', 'work' from jobs;
@@ -145,14 +139,6 @@ const WITHDRAWALS: Readonly<Record<string, (db: Database, item: Library) => Chan
       redigest: redigested(db, 1, { generation: 1, comments: { held: [], staying: [] } }),
     }),
 };
-
-it("keeps no Topic overview made from a withdrawn post, and no Proposal about it when the owner had rejected it", async () => {
-  const { library } = await withdrawnIn(whole("absent"), (changes) => changes);
-
-  assert.deepEqual(library["topic_pages"], []);
-  assert.deepEqual(library["items_disagree_proposals"], []);
-  assert.ok(!JSON.stringify(library["proposals"]).includes("They differ."));
-});
 
 it.each(Object.entries(WITHDRAWALS))(
   "leaves the same rows in whatever order the Changes of %s are given",

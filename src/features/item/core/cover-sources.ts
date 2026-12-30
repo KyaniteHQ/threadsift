@@ -5,12 +5,9 @@ import {
   QUOTE_MARK,
   QUOTES_NOT_SAVED_NOTE,
 } from "../../../core/contract/x-quote-block.ts";
-import { items, searchParts, threadComments, xPosts } from "../../../core/schema/schema.ts";
-import { publishedGeneration } from "./thread-generation.ts";
+import { items, searchParts, xPosts } from "../../../core/schema/schema.ts";
 
 const POST_TEXT_PART = sql`from ${searchParts} where ${searchParts.itemId} = ${items.id} and ${searchParts.kind} = 'post-text'`;
-
-const HAS_POST_TEXT = sql<boolean>`exists (select 1 ${POST_TEXT_PART})`;
 
 const POST_TEXT_HEAD = sql<
   string | null
@@ -24,19 +21,8 @@ const QUOTES_NOT_SAVED_START = sql`(select own.start + own.length from ${xPosts}
 
 const QUOTE_CHAIN_START = sql<number | null>`coalesce(${QUOTED_START}, ${QUOTES_NOT_SAVED_START})`;
 
-function firstKeptExcerpt(characters: number) {
-  return sql`(select substr(${threadComments.body}, 1, ${characters})
-    from ${threadComments} where ${threadComments.itemId} = ${items.id} and ${threadComments.generation} = (${publishedGeneration(items.id)}) and ${threadComments.kind} = 'comment' and ${threadComments.kept} = 1 and ${threadComments.body} is not null
-    order by ${threadComments.position} limit 1)`;
-}
-
-export function coverSources(characters: number) {
-  return {
-    postText: sql<
-      string | null
-    >`substr(${POST_TEXT_HEAD}, 1, min(${characters}, coalesce(${QUOTE_CHAIN_START}, ${characters})))`,
-    firstKept: sql<
-      string | null
-    >`case when ${items.source} = 'reddit' and not ${HAS_POST_TEXT} then ${firstKeptExcerpt(characters)} end`,
-  };
+export function coverPostText(characters: number) {
+  return sql<
+    string | null
+  >`substr(${POST_TEXT_HEAD}, 1, min(${characters}, coalesce(${QUOTE_CHAIN_START}, ${characters})))`;
 }

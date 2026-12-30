@@ -97,7 +97,7 @@ export function insertRows(db: Database, spec: Readonly<TableSpec>, records: Rea
 
   const insert = db.insert(spec.table).select(rows);
 
-  if (spec.singleton === null) return insert.onConflictDoNothing();
+  if (!spec.singleton) return insert.onConflictDoNothing();
 
   const columns = Object.entries(getTableColumns(spec.table));
   const target = columns.find(([, column]) => column.primary)?.[1];
@@ -181,10 +181,4 @@ export function knownTable(name: string): TableSpec {
 
 export function namesTheOneRow(record: Readonly<Row>): boolean {
   return record["id"] === 1;
-}
-
-export function checkedOneRow(records: ReadonlyArray<Readonly<Row>>): void {
-  if (!records.every((record) => namesTheOneRow(record))) {
-    throw new Error("A record of a one-row table has a key other than 1");
-  }
 }

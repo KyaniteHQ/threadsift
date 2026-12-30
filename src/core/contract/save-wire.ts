@@ -1,13 +1,13 @@
 import { z } from "zod";
 
-import { DigestSchema } from "./digest-schema.ts";
+import { SuppliedDigestSchema } from "./digest-schema.ts";
 import { ErrorResponseSchema } from "./error-wire.ts";
 import { HttpUrlSchema } from "./item-wire.ts";
 import { SuppliedPageSchema, PAGE_REFUSALS } from "./supplied-page.ts";
 
 export const SaveItemRequestSchema = z.object({
   content: z.string().optional(),
-  digest: DigestSchema.optional(),
+  digest: SuppliedDigestSchema.optional(),
   page: SuppliedPageSchema.optional(),
   url: z.string().trim().pipe(HttpUrlSchema),
 });

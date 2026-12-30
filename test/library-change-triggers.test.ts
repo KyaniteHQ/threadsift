@@ -30,13 +30,6 @@ const APPROVED_WRITES = {
     "threads",
   ],
   library_changes: [...Object.keys(BACKUP_TABLES), "jobs", "pending_pages"].toSorted(),
-  proposals: [
-    "highlight_lost_proposals",
-    "items_disagree_proposals",
-    "overview_gap_proposals",
-    "tag_merge_proposals",
-    "topic_merge_proposals",
-  ],
   search_words: ["search_parts"],
 };
 

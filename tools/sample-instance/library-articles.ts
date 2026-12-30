@@ -15,8 +15,6 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
       title: "A monthly restore drill catches what a backup job reports as success",
       topic: "Home servers",
       tags: ["backups", "checksums"],
-      summary:
-        "Restoring one random folder each month found two silent failures in eight months.\nThe drill takes twenty minutes and needs only a spare disk.",
       keyPoints: [
         "Compare checksums after the restore, not file counts.",
         "A retention rule had dropped a year of photos without an error.",
@@ -37,8 +35,6 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
       title: "Sizing a UPS by measured draw instead of the label",
       topic: "Home servers",
       tags: ["power draw", "ups"],
-      summary:
-        "Measure the draw at the wall for a week before you buy a UPS.\nThe label overstated this rack's draw by 40%.",
       keyPoints: ["A smaller unit covered the measured load with room to spare."],
     },
   },
@@ -56,8 +52,6 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
       title: "VACUUM INTO as a backup that does not block writers",
       topic: "Databases",
       tags: ["sqlite", "backups"],
-      summary:
-        "VACUUM INTO makes a compact copy of a live SQLite database.\nWriters wait only briefly, and the copy leaves out free pages.",
       keyPoints: ["The copy is smaller than the original file."],
     },
   },
@@ -75,8 +69,6 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
       title: "Optical margin alignment in a web reading column",
       topic: "Typography",
       tags: ["hyphenation", "measure"],
-      summary:
-        "Hanging punctuation makes the edge of a column look straight.\nBrowsers support only part of it.",
       keyPoints: ["`hanging-punctuation` works in Safari only."],
     },
   },
@@ -94,8 +86,6 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
       title: "Show both versions of a conflicting note and let the person choose",
       topic: "Local-first software",
       tags: ["conflicts", "sync"],
-      summary:
-        "A merge that picks a winner loses an edit on one device.\nShowing both versions costs one screen and removes the largest class of support mail.",
       keyPoints: ["Side-by-side versions replace a clever merge."],
     },
   },
@@ -113,8 +103,6 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
       title: "An append-only log per device in place of a merged document",
       topic: "Local-first software",
       tags: ["sync", "logs"],
-      summary:
-        "A log of changes per device rebuilds any note by replay.\nA device offline for a month catches up in one pass.",
       keyPoints: ["Replaying the log rebuilds any note."],
     },
   },
@@ -132,8 +120,6 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
       title: "Tuning a rattling stabilizer in five minutes",
       topic: "Keyboards",
       tags: ["stabilizers"],
-      summary:
-        "Most stabilizer rattle comes from a wire that is only half seated.\nGrease on the wire ends and a full seat fix most of it.",
       keyPoints: ["Seat the wire fully before you press the keycap on."],
     },
   },

@@ -26,11 +26,6 @@ import { writeGraph } from "./write-graph.ts";
 const sources = textsAt("src/**/*.ts");
 const graph = writeGraph(sources);
 
-const writable = {
-  ...graph,
-  tables: new Map([...graph.tables].filter(([table]) => tableOwners[table]?.length !== 0)),
-};
-
 const TRIGGER_WRITE = /\b(?:INSERT(?:\s+OR\s+\w+)?\s+INTO|UPDATE)\s+`?(?<table>\w+)/giu;
 
 function ownerProblems(): ReadonlyArray<string> {
@@ -89,7 +84,7 @@ const failures = [
   ...ownerProblems(),
   ...derivations.flatMap((derivation) => staleDerived(graph, derivation)),
   ...untoldQueue(graph, DUE_JOBS),
-  ...unreadEndTimes(writable),
+  ...unreadEndTimes(graph),
   ...unjudgedColumns(
     graph,
     derivations.flatMap(({ from }) => from),
@@ -105,7 +100,7 @@ const failures = [
   ...DECIDED_WAITS.flatMap((decided) =>
     unlistedReads(graph, { ...decided, to: { table: "jobs", columns: ["nextAttemptAt"] } }),
   ),
-  ...undeclaredHolds(writable, derivations),
+  ...undeclaredHolds(graph, derivations),
   ...mislabelledTriggers(
     new Set(
       Object.entries(DERIVED_ROWS).flatMap(([table, rows]) =>

@@ -90,9 +90,6 @@ function headerInsert(db: Database, owner: Readonly<Owner>, thread: Readonly<Sto
         source: sql<ThreadSource>`${owner.source}`.as("source"),
         generation: sql<number>`${owner.generation}`.as("generation"),
         reported: sql<number | null>`${thread.reported}`.as("reported"),
-        archivedAt: sql<number | null>`null`.as("archived_at"),
-        linkedUrl: sql<string | null>`null`.as("linked_url"),
-        postLink: sql<string | null>`null`.as("post_link"),
       })
       .from(sql`(select 1)`)
       .where(sql`1`),

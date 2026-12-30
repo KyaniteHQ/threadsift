@@ -16,7 +16,7 @@ import type { useAiForm } from "./use-ai-form.ts";
 
 type Fields = ReturnType<typeof useAiForm>["fields"];
 
-function AiSelect({
+export function AiSelect({
   name,
   label,
   value,

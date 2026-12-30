@@ -6,7 +6,6 @@ import type { TestContext } from "vitest";
 import { cleanFiles } from "../src/core/compose/file-cleanup.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import {
-  archiveFill,
   restoredDone,
   settledAfterRetries,
   settledRestore,
@@ -18,7 +17,6 @@ import { fresh, savedText, text } from "./restore-generation-fixtures.ts";
 async function paused(t: TestContext) {
   const { zip, id: item } = await savedText(await fresh(t));
   const target = await fresh(t);
-  archiveFill(target, false);
   const id = await uploadedRestore(target, zip);
   const path = "/api/restore/" + String(id);
   const { files } = target.core;

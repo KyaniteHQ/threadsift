@@ -67,7 +67,6 @@ function threadRows(db: Database, itemId: number) {
 function threadReport(db: Database, itemId: number) {
   return db
     .select({
-      archivedAt: threads.archivedAt,
       generation: threads.generation,
       published: sql<boolean>`${digestCoversThread(itemId)}`.mapWith(Boolean),
       eligible:
@@ -75,9 +74,6 @@ function threadReport(db: Database, itemId: number) {
           Boolean,
         ),
       provider: sql<boolean>`${providerSet()}`.mapWith(Boolean),
-      link: sql<
-        string | null
-      >`(select newest.post_link from ${threads} as newest where newest.item_id = ${threads}.item_id order by newest.generation desc limit 1)`,
     })
     .from(threads)
     .where(and(eq(threads.itemId, itemId), sql`${threads.generation} = ${readGeneration(itemId)}`));
@@ -90,15 +86,13 @@ type DigestShown = Omit<ThreadReport["digest"], "provider" | "eligible">;
 function commentsOf(
   rows: ReadonlyArray<CommentRow>,
   [thread]: Readonly<ReportRows>,
-  postRevision: number,
   digest: DigestShown,
 ): CommentsView {
   if (thread === undefined) return NO_COMMENTS;
 
-  const { archivedAt, generation, published, eligible, provider } = thread;
+  const { published, eligible, provider } = thread;
 
   return commentsViewOf(rows, {
-    archive: archivedAt === null ? null : { at: archivedAt, withPost: generation === postRevision },
     published,
     digest: { ...digest, eligible, provider },
   });
@@ -110,15 +104,9 @@ export const threadView = {
   columns: X_READER_COLUMNS,
   reads: (db: Database, itemId: number) =>
     [threadRows(db, itemId), threadReport(db, itemId)] as const,
-  shown(
-    rows: Readonly<ThreadRows>,
-    report: Readonly<ReportRows>,
-    postRevision: number,
-    digest: DigestShown,
-  ) {
+  shown(rows: Readonly<ThreadRows>, report: Readonly<ReportRows>, digest: DigestShown) {
     return {
-      comments: commentsOf(rows, report, postRevision, digest),
-      link: report[0]?.link ?? null,
+      comments: commentsOf(rows, report, digest),
       generation: report[0]?.generation ?? null,
     };
   },
@@ -171,7 +159,6 @@ export function keptNodesOfItem(
   return commentsViewOf(
     rows.map((row) => ({ ...row, readable: row.kept })),
     {
-      archive: null,
       published,
       digest: { outcome: "none", stored: published, provider: false, eligible: false },
     },

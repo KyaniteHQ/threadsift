@@ -36,6 +36,8 @@ const BOT_READS_NO_API = "a fetch that waits for the X API was not given to the 
 const DIGEST_AHEAD =
   "a Digest ahead of its Item exists only after a Restore, and the next Digest drops what was made from it";
 
+const READ_BESIDE_LANGUAGE = "it is read beside the language and decides nothing here";
+
 const OWN_FACTS = [] as const;
 
 export const KEPT_BY_TRIGGERS = [] as const;
@@ -63,10 +65,12 @@ const WAIT_ENDS: Readonly<Record<WaitReason, WaitEnd>> = {
       "items.source": "it never changes",
       "items.savedAt": "it never changes",
       "searchParts.kind": "the search only finds the candidates",
+      "aiSettingsRevision.revision": READ_BESIDE_LANGUAGE,
     },
     from: [
       { table: "grokBotSettings" },
       { table: "settings", columns: ["provider"] },
+      { table: "aiSettingsRevision", columns: ["language"] },
       { table: "digests" },
       {
         table: "items",
@@ -87,7 +91,6 @@ const WAIT_ENDS: Readonly<Record<WaitReason, WaitEnd>> = {
       "src/features/paste/core/unresolved-save.ts#refreshedFailure": FAILED_READ,
     },
   },
-  "reddit-limit": { decidedBy: [], from: [] },
   "x-verify": { decidedBy: [], from: [] },
   "x-api-budget": {
     decidedBy: [
@@ -202,7 +205,7 @@ export const DERIVED_ROWS: {
       from: [
         {
           table: "settings",
-          columns: ["provider", "baseUrl", "model", "sealedKey", "effort", "cliChoice"],
+          columns: ["provider", "model", "effort", "cliChoice"],
         },
         { table: "grokBotSettings", operations: ["insert", "update"] },
       ],
@@ -219,34 +222,20 @@ export const DERIVED_ROWS: {
   fileCleaning: OWN_FACTS,
   libraryChanges: KEPT_BY_TRIGGERS,
   restoreChanges: OWN_FACTS,
-  logEntries: OWN_FACTS,
-  logStart: OWN_FACTS,
   media: OWN_FACTS,
   notes: OWN_FACTS,
-  openrouterConnectTransactions: OWN_FACTS,
   pendingPages: OWN_FACTS,
-  pins: OWN_FACTS,
-  disagreementPins: OWN_FACTS,
-  proposals: OWN_FACTS,
-  mergeRuns: OWN_FACTS,
-  tagMergeProposals: OWN_FACTS,
-  topicMergeProposals: OWN_FACTS,
-  highlightLostProposals: OWN_FACTS,
-  overviewGapProposals: OWN_FACTS,
-  itemsDisagreeProposals: OWN_FACTS,
-  redditAccount: OWN_FACTS,
-  redditSettings: OWN_FACTS,
   relatedItems: [
     {
       from: [
-        { table: "digests", columns: ["title", "summary"] },
+        { table: "digests", columns: ["title", "keyPoints"] },
         { table: "itemTags" },
         { table: "items", columns: ["topicId"], operations: ["update"] },
         { table: "topics", columns: ["name"], operations: ["update"] },
         { table: "tags", columns: ["name"], operations: ["update"] },
       ],
       because:
-        "the reason of a Related Item is written from the title, Topic, Tags and Summary of both Items",
+        "the reason of a Related Item is written from the title, Topic, Tags and key points of both Items",
       unaffected: {
         "src/features/item/core/item-publish.ts#publishFetched": DIGEST_AHEAD,
         "src/features/item/core/publish-sequence.ts#storedSequence": DIGEST_AHEAD,
@@ -258,7 +247,7 @@ export const DERIVED_ROWS: {
   searchParts: [
     {
       from: [
-        { table: "digests", columns: ["title", "summary", "keyPoints"] },
+        { table: "digests", columns: ["title", "keyPoints", "fromComments"] },
         {
           table: "items",
           columns: ["title", "author", "postText", "postTextKey"],
@@ -282,11 +271,6 @@ export const DERIVED_ROWS: {
   xPosts: OWN_FACTS,
   xAuthors: OWN_FACTS,
   threadsiftBot: OWN_FACTS,
-  topicPages: OWN_FACTS,
-  topicChecks: OWN_FACTS,
-  vaultSettings: OWN_FACTS,
-  mirrorNotes: OWN_FACTS,
-  mirrorFiles: OWN_FACTS,
   xApiSettings: OWN_FACTS,
   xApiSpend: OWN_FACTS,
   xApiItemSpend: OWN_FACTS,
@@ -303,7 +287,8 @@ export const DERIVED_ROWS: {
 type SourceOfNothing = { readonly [Table in TableName]?: ReadonlyArray<ColumnOf<Table>> };
 
 export const SOURCE_OF_NOTHING: SourceOfNothing = {
-  databaseIdentity: ["id", "noOlderOn"],
+  aiSettingsRevision: ["id", "revision"],
+  databaseIdentity: ["id"],
   digests: ["id", "itemId", "commentsRead", "generation", "createdAt"],
   items: [
     "id",
@@ -317,8 +302,7 @@ export const SOURCE_OF_NOTHING: SourceOfNothing = {
     "fetchedAt",
     "digestMarker",
     "readingProgress",
-    "readToEnd",
-    "resurfacedOn",
+    "opened",
     "reason",
     "fetch",
     "xNote",
@@ -339,7 +323,6 @@ export const SOURCE_OF_NOTHING: SourceOfNothing = {
     "id",
     "kind",
     "itemId",
-    "topicId",
     "exportId",
     "restoreId",
     "address",
@@ -375,6 +358,8 @@ export const MADE_ROWS: ReadonlyArray<MadeRows> = [
         "a replacement has a new Digest id and the answer checks the id and generation",
       "items.savedAt": "it orders the candidates and never changes",
       "searchParts.kind": "the search only finds the candidates",
+      "aiSettingsRevision.language": "a new language counts from the next comparison",
+      "aiSettingsRevision.revision": READ_BESIDE_LANGUAGE,
     },
   },
 ];

@@ -111,7 +111,6 @@ export interface AiTaskDefinition<Result> {
   readonly kind: string;
   readonly instructions: string;
   readonly schema: z.ZodType<Result>;
-  readonly prepareInput: (input: string) => string;
 }
 
 export interface AiTaskRequest<Result> {
@@ -123,7 +122,7 @@ export interface AiTaskRequest<Result> {
 
 export const SETTINGS_CHANGED = "settings-changed";
 
-export const AI_INPUT_BYTES = 14_000;
+export const AI_INPUT_BYTES = 300_000;
 
 export function fitsAiInput(text: string): boolean {
   return utf8Length(text) <= AI_INPUT_BYTES;

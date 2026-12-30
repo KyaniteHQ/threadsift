@@ -5,8 +5,8 @@ import { failedAiTask } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
 import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import { refusedAi } from "../../../core/contract/ai-contract.ts";
 import type { AiRefused } from "../../../core/contract/ai-contract.ts";
+import { VerifiedDigestSchema } from "../../../core/contract/ai-settings-contract.ts";
 import type { VerifyResultSchema } from "../../../core/contract/ai-settings-contract.ts";
-import { ModelDigestSchema } from "../../../core/contract/digest-schema.ts";
 import { VERIFY_WAIT_MS } from "../../../core/contract/grok-bot-contract.ts";
 import { pause } from "../../../core/contract/pause.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -97,11 +97,9 @@ function refusalOf(task: Readonly<AiTaskRow>): BotVerdict {
 }
 
 function answeredDigest(task: Readonly<Pick<AiTaskRow, "result">>): BotVerdict {
-  const parsed = parsedJson(ModelDigestSchema, task.result ?? "");
+  const digest = parsedJson(VerifiedDigestSchema, task.result ?? "");
 
-  return parsed === null
-    ? refusedAi("no-json")
-    : { kind: "done", digest: { ...parsed, keptComments: [] } };
+  return digest === null ? refusedAi("no-json") : { kind: "done", digest };
 }
 
 async function timedOut(db: Database, taskId: number): Promise<boolean> {

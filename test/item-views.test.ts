@@ -16,13 +16,7 @@ import type { Instance } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
 import { container, storedItem } from "./reading-fixtures.ts";
 
-const STATES = [
-  { readingProgress: null, readToEnd: false },
-  { readingProgress: 40, readToEnd: false },
-  { readingProgress: null, readToEnd: true },
-  { readingProgress: 40, readToEnd: true },
-  { readingProgress: 100, readToEnd: true },
-] as const;
+const STATES = [{ opened: false }, { opened: true }] as const;
 
 type State = (typeof STATES)[number];
 

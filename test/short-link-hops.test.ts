@@ -6,8 +6,8 @@ import { parseLink } from "../src/core/contract/links.ts";
 import { resolveShortLink } from "../src/features/fetch/core/short-link-resolve.ts";
 import { storedItems } from "./batch-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { redditAddressOf } from "./old-reddit-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
+import { redditAddressOf } from "./reddit-fixtures.ts";
 import { failedUnder } from "./short-link-fixtures.ts";
 
 const POST = redditAddressOf("hops1");

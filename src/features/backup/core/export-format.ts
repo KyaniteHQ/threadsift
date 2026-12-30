@@ -12,7 +12,7 @@ import { BACKUP_TABLES, backupTable } from "./backup-tables.ts";
 import type { ZipDirectory } from "./zip-read.ts";
 import type { ZipFile } from "./zip.ts";
 
-const EXPORT_FORMAT = 3;
+const EXPORT_FORMAT = 4;
 
 const TEXT = new TextEncoder();
 

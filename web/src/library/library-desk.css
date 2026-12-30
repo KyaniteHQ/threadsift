@@ -50,7 +50,6 @@
       "m m" var(--it-bar)
       "p p" auto
       "h h" auto
-      "s s" auto
       "q q" auto
       "n n" auto
       "t f" 1fr
@@ -126,14 +125,6 @@
   }
   .it-title {
     margin-block-start: var(--s4);
-  }
-  .it-sum {
-    display: -webkit-box;
-    overflow: clip;
-    margin-block-start: var(--s1-5);
-    font-size: max(var(--t-floor-ui), calc(var(--t-body) * 0.9375));
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
   }
   .it-highlight {
     margin-block-start: var(--s2);
