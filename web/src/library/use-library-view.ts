@@ -12,7 +12,6 @@ import type { Look } from "../look/look.ts";
 import type { useLibrary } from "../store/library.ts";
 import { countsOf } from "../store/list-state.ts";
 import { useOpenItem } from "../store/use-open-item.ts";
-import { useOpened } from "../store/use-opened.ts";
 
 export interface LibraryView {
   readonly listPane: RefObject<HTMLElement | null>;
@@ -42,9 +41,6 @@ export function useLibraryView(props: LibraryContentProps): LibraryView {
   const { list, clear } = library;
   const actions = useListActions(list, library, listPane, route);
   const openItem = useOpenItem(list, route.openId);
-
-  useOpened(openItem, library.opened);
-
   const reader = useReaderControls({
     list,
     query: library.query,

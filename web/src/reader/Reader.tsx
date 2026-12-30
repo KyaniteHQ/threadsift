@@ -81,6 +81,7 @@ function ReaderCol({
         <ReaderBody
           {...{ item, state, actions, contents, now, titleId, focusTitle, tryAgain }}
           announce={controls.announce}
+          markOpened={controls.markOpened}
         />
       </Suspense>
     </div>

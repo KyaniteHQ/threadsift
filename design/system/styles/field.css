@@ -3,7 +3,6 @@
   --surface: light-dark(#f8f9f3, #22331f);
   --surface-2: color-mix(in srgb, var(--text) 7%, var(--bg));
   --reader-bg: var(--bg);
-  --card-opened: var(--bg);
   --line: light-dark(#c5cdbf, #364a32);
   --line-2: var(--line);
   --ctl-line: light-dark(#6f7e69, #7c8f76);

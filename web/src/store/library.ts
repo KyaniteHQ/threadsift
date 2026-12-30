@@ -18,6 +18,7 @@ export interface Writes {
   readonly reloadSearch: () => void;
   readonly confirm: Copies["confirm"];
   readonly forget: (id: number) => void;
+  readonly markOpened: (id: number) => void;
 }
 
 export function useLibrary(sort: ItemSort) {
@@ -46,7 +47,7 @@ export function useLibrary(sort: ItemSort) {
     setList((current) => withKnown(current, item));
   }, []);
 
-  const opened = useCallback((id: number) => {
+  const markOpened = useCallback((id: number) => {
     setList((current) => withOpened(current, id));
   }, []);
 
@@ -58,7 +59,7 @@ export function useLibrary(sort: ItemSort) {
     forget,
     retry,
     know,
-    opened,
+    markOpened,
     reloadList: reads.reload,
     reloadSearch,
     confirm,

@@ -61,7 +61,7 @@ Settings has 4 Styles. Each has its own layout, type and colours.
 | Marker (default) | Heavy slab serif titles and pen strokes in the colour of the Topic |
 | Desk | Paper cards on a grey desk |
 | Field | Bold sans serif titles under a dark green band |
-| Gallery | The Item to continue on a dark wall, beside a list of titles |
+| Gallery | The first Item of the list, or the one you point at, on a dark wall beside a list of titles |
 
 <img src="docs/assets/styles.webp" alt="The library in Light in four Styles. From the top left: Marker, Desk, Field and Gallery.">
 

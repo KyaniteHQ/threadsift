@@ -9,7 +9,7 @@ import {
   PASTE_LABEL,
   SEARCH_LABEL,
 } from "../web/src/base/text.ts";
-import { HIGHLIGHT_LABEL, NOTE_SAVE } from "../web/src/reader/reader-text.ts";
+import { HIGHLIGHT_LABEL, NOTE_SAVE, READER_FAILED } from "../web/src/reader/reader-text.ts";
 import { ARTICLE_LENGTH_FILLER, itemStatus, readyItem } from "./saved-item.ts";
 
 const ADD_BUTTON = new RegExp(`^(${ADD_LABEL}|${EMPTY_LIST.add})$`, "u");
@@ -149,6 +149,14 @@ export async function openedItem(page: Page): Promise<void> {
   await page.goto("/");
   await expect(row).not.toContainClass(OPENED_ROW);
   expect(await stored(), "a saved Item is new").toBe(false);
+  await page.route(`**/api/items/${String(id)}`, (route) => route.abort());
+  await openRow(page, OPENED_PAGE.page.title);
+  await expect(page.locator(".reader:visible")).toContainText(READER_FAILED);
+  await page.waitForLoadState("networkidle");
+  expect(await stored(), "an Item whose page did not load stays new").toBe(false);
+  await page.unroute(`**/api/items/${String(id)}`);
+  await closeReader(page);
+  await expect(row).not.toContainClass(OPENED_ROW);
   await openRow(page, OPENED_PAGE.page.title);
   await expect(page.locator(".reader:visible")).toContainText(OPENED_PAGE.page.title);
   await expect.poll(stored, { message: "the open Item is opened" }).toBe(true);

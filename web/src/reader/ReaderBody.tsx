@@ -1,6 +1,7 @@
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { reloadPage } from "../base/module-unavailable.ts";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
+import { useOpened } from "../store/use-opened.ts";
 import type { DetailState } from "./detail-state.ts";
 import { useTextReady } from "./post-text-module.tsx";
 import { ReaderHead } from "./ReaderColumn.tsx";
@@ -18,6 +19,7 @@ export function ReaderBody({
   actions,
   contents,
   announce,
+  markOpened,
   now,
   titleId,
   focusTitle,
@@ -28,6 +30,7 @@ export function ReaderBody({
   actions: DetailActions;
   contents: ContentsList;
   announce: (text: string) => void;
+  markOpened: (id: number) => void;
   now: number;
   titleId: string;
   focusTitle: boolean;
@@ -36,6 +39,8 @@ export function ReaderBody({
   const textReady = useTextReady(state.status === "ready" && drawsMarkdown(state.detail));
   const shown = textReady ? state : TEXT_FAILED;
   const content = { item, actions, contents, announce, tryAgain, now };
+
+  useOpened(shown.status === "ready" ? item : null, markOpened);
 
   return (
     <>

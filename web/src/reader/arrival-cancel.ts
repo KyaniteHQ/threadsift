@@ -14,37 +14,6 @@ const SCROLL_KEYS: ReadonlySet<string> = new Set([
   "End",
 ]);
 
-function watchOwnerScroll(slot: HTMLElement, signal: AbortSignal, scrolled: () => void): void {
-  let armed = false;
-  const arm = (): void => {
-    armed = true;
-  };
-
-  slot.addEventListener("wheel", arm, { passive: true, signal });
-  slot.addEventListener("touchmove", arm, { passive: true, signal });
-  slot.addEventListener(
-    "keydown",
-    (event) => {
-      if (SCROLL_KEYS.has(event.key)) arm();
-    },
-    { signal },
-  );
-  slot.addEventListener(
-    "pointerdown",
-    (event) => {
-      if (event.target === slot) arm();
-    },
-    { signal },
-  );
-  slot.addEventListener(
-    "scroll",
-    () => {
-      if (armed) scrolled();
-    },
-    { passive: true, signal },
-  );
-}
-
 export function useArrivalCancel(slot: RefObject<HTMLElement | null>): void {
   const arrival = useArrival();
 
@@ -54,11 +23,29 @@ export function useArrivalCancel(slot: RefObject<HTMLElement | null>): void {
     if (element === null || !arrival.waiting()) return NOTHING;
 
     const watch = new AbortController();
+    const { signal } = watch;
 
-    watchOwnerScroll(element, watch.signal, () => {
+    const cancel = (): void => {
       arrival.end();
       watch.abort();
-    });
+    };
+
+    element.addEventListener("wheel", cancel, { passive: true, signal });
+    element.addEventListener("touchmove", cancel, { passive: true, signal });
+    element.addEventListener(
+      "keydown",
+      ({ key }) => {
+        if (SCROLL_KEYS.has(key)) cancel();
+      },
+      { signal },
+    );
+    element.addEventListener(
+      "pointerdown",
+      ({ target }) => {
+        if (target === element) cancel();
+      },
+      { signal },
+    );
 
     return () => {
       watch.abort();

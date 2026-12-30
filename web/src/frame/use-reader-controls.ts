@@ -21,6 +21,7 @@ export interface ReaderControls {
   readonly listed: boolean | null;
   readonly remove: (item: Item) => void;
   readonly forget: Writes["forget"];
+  readonly markOpened: Writes["markOpened"];
   readonly announce: (text: string) => void;
   readonly steps: Readonly<{ previous: boolean; next: boolean }>;
   readonly step: (direction: keyof Steps) => void;
@@ -37,7 +38,7 @@ export interface ReaderState {
 }
 
 function useControls(
-  { reloadList, reloadSearch, confirm, forget }: Writes,
+  { reloadList, reloadSearch, confirm, forget, markOpened }: Writes,
   { close, step, previous, next }: Readonly<ReturnType<typeof useNavigation>>,
   { listed, remove }: Readonly<Pick<ReaderControls, "listed" | "remove">>,
 ): ReaderControls {
@@ -53,6 +54,7 @@ function useControls(
       listed,
       remove,
       forget,
+      markOpened,
       announce,
       steps: { previous: hasPrevious, next: hasNext },
       step,
@@ -66,6 +68,7 @@ function useControls(
       hasNext,
       hasPrevious,
       listed,
+      markOpened,
       reloadList,
       reloadSearch,
       remove,
