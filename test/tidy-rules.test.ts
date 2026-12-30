@@ -8,7 +8,12 @@ import type { TidyAnswer, TidyQuestion } from "../src/features/catalog/core/tidy
 
 const TOPIC_OF = [1, 1, 2, 2, 2, 3, 3, 3, 3, 3];
 
-const TAGS_OF: Readonly<Record<number, ReadonlyArray<number>>> = { 1: [1], 2: [1], 5: [2], 6: [3] };
+const TAGS_OF: Readonly<Record<number, ReadonlyArray<number>>> = {
+  1: [1],
+  2: [1],
+  5: [2, 4],
+  6: [3, 4],
+};
 
 const every = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, at) => from + at);
@@ -29,7 +34,7 @@ const SMALL: TidyQuestion = {
     tagIds: TAGS_OF[id] ?? [],
   })),
   topics: named([1, 2, 3], (id) => ["One", "Two", "Three"][id - 1] ?? ""),
-  tags: named([1, 2, 3], (id) => ["A", "B", "C"][id - 1] ?? ""),
+  tags: named([1, 2, 3, 4], (id) => ["A", "B", "C", "Shared"][id - 1] ?? ""),
   undone: [],
   sent: sentUpTo(10),
   held: new Set(),
@@ -41,9 +46,9 @@ const tagName = (id: number) => `Tag ${String(id)}`;
 
 const ONE_EACH: TidyQuestion = {
   ...SMALL,
-  items: every(1, 40).map((id) => ({ id, topicId: id, tagIds: [id] })),
+  items: every(1, 40).map((id) => ({ id, topicId: id, tagIds: [id, 41] })),
   topics: named(every(1, 40), topicName),
-  tags: named(every(1, 40), tagName),
+  tags: named(every(1, 41), tagName),
   sent: sentUpTo(40),
 };
 
@@ -54,6 +59,8 @@ const move = (items: ReadonlyArray<number>, to: string) => ({ moves: [{ items, t
 const tags = (...entries: ReadonlyArray<readonly [ReadonlyArray<number>, string | null]>) => ({
   tags: entries.map(([from, to]) => ({ from, to })),
 });
+
+const tagged = (id: number, tagIds: ReadonlyArray<number>) => ({ id, topicId: null, tagIds });
 
 type Row = readonly [
   name: string,
@@ -74,6 +81,18 @@ const ROWS: ReadonlyArray<Row> = [
     "drops only a tag on one Item",
     tags([[2], null], [[1], null]),
     { tags: [{ from: ["B"], to: null }] },
+  ],
+  [
+    "leaves an Item the last of its tags",
+    tags([[1, 2], null], [[3], null], [[4], null]),
+    { tags: ["A", "B"].map((name) => ({ from: [name], to: null })) },
+    { items: [tagged(1, [1, 2, 3]), tagged(2, [4])] },
+  ],
+  [
+    "counts no tag as dropped that stays on an Item changed meanwhile",
+    tags([[2, 3], null]),
+    { tags: [{ from: ["C"], to: null }] },
+    { held: new Set([5]) },
   ],
   [
     "keeps a tag it just filled",

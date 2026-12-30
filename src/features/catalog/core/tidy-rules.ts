@@ -198,9 +198,14 @@ function tagSteps(on: Shelf, answer: TidyAnswer): TidySteps["tags"] {
   const { tags, now, before } = on;
   const standsOnOne = (key: string) =>
     [...before.values()].filter((item) => item.tags.includes(key)).length < 2;
+  const asked = answer.tags
+    .slice(0, TIDY_LIMITS.tags)
+    .flatMap<TidyAnswer["tags"][number]>(({ from, to }) =>
+      to === null ? from.map((id) => ({ from: [id], to })) : { from, to },
+    );
   let dropped = 0;
 
-  return answer.tags.slice(0, TIDY_LIMITS.tags).flatMap(({ from, to: written }) => {
+  return asked.flatMap(({ from, to: written }) => {
     const to = written === null ? null : tags.wanted(written);
 
     if (to === null && written !== null) return [];
@@ -210,7 +215,9 @@ function tagSteps(on: Shelf, answer: TidyAnswer): TidySteps["tags"] {
     const changing = on.free(has);
     const fits =
       to === null
-        ? keys.every((key) => standsOnOne(key)) && dropped + keys.length <= TIDY_LIMITS.droppedTags
+        ? keys.every((key) => standsOnOne(key)) &&
+          changing.every((item) => item.tags.length > 1) &&
+          dropped < TIDY_LIMITS.droppedTags
         : !on.tooMany(on.count((item) => has(item) || item.tags.includes(to)));
 
     if (changing.length === 0 || tags.chains(keys, to) || !fits) return [];
@@ -221,7 +228,7 @@ function tagSteps(on: Shelf, answer: TidyAnswer): TidySteps["tags"] {
       now.set(item.id, { ...item, tags: [...new Set(renamed)] });
     }
 
-    if (to === null) dropped += keys.length;
+    if (to === null) dropped += 1;
 
     tags.taken(keys, to);
 
