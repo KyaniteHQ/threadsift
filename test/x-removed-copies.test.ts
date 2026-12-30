@@ -213,7 +213,7 @@ async function readAndDigested(t: TestContext, answer = repeating) {
   const instance = await Instance.start({
     secretKey: SECRET_KEY,
     xApiOrigin: server.url,
-    model: model.url,
+    fakeAiAddress: model.url,
   });
 
   t.onTestFinished(async () => {

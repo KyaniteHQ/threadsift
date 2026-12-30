@@ -16,7 +16,7 @@ import { partChanges } from "../src/features/x/core/x-part-withdraw.ts";
 import { redigested } from "../src/features/x/core/x-redigest.ts";
 import { itemFileKeys } from "../src/features/x/core/x-withdraw-files.ts";
 import { Instance } from "./instance.ts";
-import { NO_MODEL, saveProvider } from "./library-fixtures.ts";
+import { NO_AI_ADDRESS, saveProvider } from "./library-fixtures.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
 import { fullXItem } from "./x-withdraw-item.ts";
 
@@ -84,7 +84,7 @@ async function withdrawnIn(
   changesOf: (db: Database, item: Library) => Changes,
   ordered: (changes: Changes) => Changes,
 ) {
-  const instance = await Instance.start({ model: NO_MODEL });
+  const instance = await Instance.start({ fakeAiAddress: NO_AI_ADDRESS });
 
   try {
     const changes = changesOf(instance.core.db, await linkedLibrary(instance));

@@ -6,13 +6,13 @@ import { AiSettingsViewSchema } from "../src/core/contract/ai-settings-contract.
 import { saveBot, AI_PATH, chooseGrokBot } from "./bot-task-fixtures.ts";
 import { revisionOf, storedSettings } from "./grok-bot-provider-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { NO_MODEL, saveProvider } from "./library-fixtures.ts";
+import { NO_AI_ADDRESS, saveProvider } from "./library-fixtures.ts";
 
 describe("Grok Bot is selected as the Provider only when the Grok Bot settings can send, and then replaces the stored Provider", () => {
   let instance: Instance;
 
   beforeAll(async () => {
-    instance = await Instance.start({ secretKey: SECRET_KEY, model: NO_MODEL });
+    instance = await Instance.start({ secretKey: SECRET_KEY, fakeAiAddress: NO_AI_ADDRESS });
     await instance.setUp();
     await saveProvider(instance);
   });

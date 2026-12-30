@@ -6,7 +6,7 @@ import { z } from "zod";
 import { exportedZip } from "./export-restore-fixtures.ts";
 import { movedToFile } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { NO_MODEL, paste, saveProvider } from "./library-fixtures.ts";
+import { NO_AI_ADDRESS, paste, saveProvider } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./passage-fixtures.ts";
 import { archiveFill } from "./restore-fixtures.ts";
 import { restoredVersion } from "./restore-generation-fixtures.ts";
@@ -65,7 +65,7 @@ describe("a finished Restore leaves a library that carries on where the Export s
 
     const zip = await exportedZip(source);
 
-    target = await Instance.start({ model: NO_MODEL });
+    target = await Instance.start({ fakeAiAddress: NO_AI_ADDRESS });
     await target.setUp();
     await saveProvider(target);
     archiveFill(target, true);

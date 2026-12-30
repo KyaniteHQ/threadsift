@@ -14,7 +14,7 @@ const SLOWEST_POLL_MS = 25;
 
 const EXPIRED = Symbol("expired");
 
-export const NO_MODEL = "http://127.0.0.1:9";
+export const NO_AI_ADDRESS = "http://127.0.0.1:9";
 
 const SENTENCE =
   "Copying the database file while the writer is busy can tear a page, so take the copy with the online backup command instead.";

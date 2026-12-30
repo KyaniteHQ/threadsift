@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { CliChoice, Provider } from "../../../core/contract/provider-families.ts";
+import type { CliAiConnection } from "../../../core/contract/ai-contract.ts";
 import {
   CliChoiceSchema,
   CliPreferenceSchema,
@@ -32,23 +32,18 @@ export const StoredSettingsSchema = z.union([BotRowSchema, CliRowSchema]);
 
 export type Stored = Readonly<z.infer<typeof StoredSettingsSchema>>;
 
-type Chosen = Readonly<{
-  provider: Provider;
-  choice?: CliChoice;
-  model?: string | undefined;
-  effort?: string | undefined;
-}>;
-
 export function chosenProviderWrite(
   db: Database,
-  { provider, choice: cliChoice, model, effort }: Chosen,
+  chosen: Readonly<CliAiConnection | { provider: typeof GROK_BOT_PROVIDER }>,
 ) {
+  const cli = chosen.provider === GROK_BOT_PROVIDER ? null : chosen;
+  const custom = cli?.choice === "custom" ? cli : null;
   const row = {
     id: 1,
-    provider,
-    model: model ?? null,
-    effort: effort ?? null,
-    cliChoice: cliChoice ?? null,
+    provider: chosen.provider,
+    model: custom?.model ?? null,
+    effort: custom?.effort ?? null,
+    cliChoice: cli?.choice ?? null,
     baseUrl: null,
     sealedKey: null,
   };

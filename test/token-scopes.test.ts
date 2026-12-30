@@ -11,7 +11,7 @@ import {
 import { createAgentToken } from "./agent-token.ts";
 import { Instance } from "./instance.ts";
 import type { Answer, Json } from "./instance.ts";
-import { NO_MODEL, paste, saveProvider } from "./library-fixtures.ts";
+import { NO_AI_ADDRESS, paste, saveProvider } from "./library-fixtures.ts";
 import { DIGEST } from "./supplied-digest-fixtures.ts";
 
 type Send = (method: string, path: string, body?: Json) => Promise<Answer>;
@@ -164,7 +164,7 @@ describe("an agent token calls only what its scopes allow", () => {
   };
 
   beforeAll(async () => {
-    instance = await Instance.start({ model: NO_MODEL });
+    instance = await Instance.start({ fakeAiAddress: NO_AI_ADDRESS });
     await instance.setUp();
     await saveProvider(instance);
   });

@@ -42,7 +42,7 @@ interface StartOptions {
   readonly variables?: Readonly<Record<string, string>>;
   readonly wrapDatabase?: (db: Database) => Database;
   readonly network?: Network;
-  readonly model?: string;
+  readonly fakeAiAddress?: string;
 }
 
 const UNSENT_X_API_ORIGIN = "http://127.0.0.1:9";
@@ -129,7 +129,7 @@ export class Instance {
     variables = {},
     wrapDatabase = (db) => db,
     network,
-    model,
+    fakeAiAddress,
   }: StartOptions = {}): Promise<Instance> {
     const owned = fresh || snapshot !== undefined ? undefined : await templateDatabase();
     await using cleanup = new AsyncDisposableStack();
@@ -137,7 +137,7 @@ export class Instance {
 
     const programs = join(database.dataDir, "programs");
 
-    if (model !== undefined) writeFakeClaude(programs, model);
+    if (fakeAiAddress !== undefined) writeFakeClaude(programs, fakeAiAddress);
 
     const environment = nodeEnvironment({
       DATA_DIR: database.dataDir,

@@ -31,7 +31,7 @@ describe("the Reddit text that an older version saved goes to no AI", () => {
 
       return fakeAnswer({ ...DIGEST, keptComments: [] });
     });
-    instance = await Instance.start({ secretKey: SECRET_KEY, model: model.url });
+    instance = await Instance.start({ secretKey: SECRET_KEY, fakeAiAddress: model.url });
     await instance.setUp();
   });
 

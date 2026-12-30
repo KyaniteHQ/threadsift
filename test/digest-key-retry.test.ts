@@ -5,10 +5,10 @@ import type { TestContext } from "vitest";
 
 import { ItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { Instance } from "./instance.ts";
-import { NO_MODEL, paste, saveProvider } from "./library-fixtures.ts";
+import { NO_AI_ADDRESS, paste, saveProvider } from "./library-fixtures.ts";
 
 async function keyRefused(t: TestContext, slug: string) {
-  const instance = await Instance.start({ model: NO_MODEL });
+  const instance = await Instance.start({ fakeAiAddress: NO_AI_ADDRESS });
 
   t.onTestFinished(() => instance.close());
   await instance.setUp();

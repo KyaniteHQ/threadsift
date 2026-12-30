@@ -112,18 +112,17 @@ export async function runAiTask<Result>(
   }
 
   const runner = runnerFor(ports.ai, ai.config.provider);
-  const config = runner?.resolve(ai.config);
 
-  if (config?.kind === "refused") return { ...config, taskId: null };
+  if (runner === undefined) return { ...refusedAi("provider-unavailable"), taskId: null };
+
+  const config = runner.resolve(ai.config);
+
+  if (config.kind === "refused") return { ...config, taskId: null };
 
   const text = definition.prepareInput(input.text);
   const task = await startTask(ports, definition.kind, input.inputRevision, owner);
 
   if (task === null) return notStarted(ports, owner);
-
-  if (runner === undefined || config === undefined) {
-    return failTask(ports, task.id, "provider-unavailable");
-  }
 
   return execute(ports, runner, definition, { config, text, taskId: task.id }, attempt);
 }
@@ -167,12 +166,8 @@ async function execute<Result>(
   }
 }
 
-export async function failTask(
-  ports: AiPorts,
-  taskId: number,
-  reason: "unreachable" | "provider-unavailable" = "unreachable",
-) {
-  const failure = { ...refusedAi(reason), taskId };
+export async function failTask(ports: AiPorts, taskId: number) {
+  const failure = { ...refusedAi("unreachable"), taskId };
 
   await bestEffort({ event: "ai-task-failure-not-recorded", fields: { taskId } }, () =>
     failedAiTask(ports.db, taskId, failure),

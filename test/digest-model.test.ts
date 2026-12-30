@@ -46,7 +46,7 @@ describe("a Digest that the model writes", () => {
 
       return busy ? fakeFailure(503) : fakeAnswer(DIGEST);
     });
-    instance = await Instance.start({ secretKey: SECRET_KEY, model: model.url });
+    instance = await Instance.start({ secretKey: SECRET_KEY, fakeAiAddress: model.url });
     await instance.setUp();
     await saveProvider(instance);
   });

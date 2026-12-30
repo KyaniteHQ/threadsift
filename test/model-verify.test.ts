@@ -23,7 +23,7 @@ async function verifiedWith(answer: object) {
 
   cleanup.defer(model.stop);
 
-  const instance = await Instance.start({ model: model.url });
+  const instance = await Instance.start({ fakeAiAddress: model.url });
 
   cleanup.defer(() => instance.close());
   await instance.setUp();

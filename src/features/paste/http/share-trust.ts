@@ -6,7 +6,5 @@ import { ownerHasSession } from "../../../http/session-cookie.ts";
 import { sentByOwnPage } from "../../access/core/own-origin.ts";
 
 export async function isTrustedShare(c: Context, ports: Ports): Promise<boolean> {
-  return (
-    c.req.method === "POST" && sentByOwnPage(senderOf(c), null) && (await ownerHasSession(c, ports))
-  );
+  return c.req.method === "POST" && sentByOwnPage(senderOf(c)) && (await ownerHasSession(c, ports));
 }

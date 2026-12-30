@@ -25,7 +25,7 @@ let instance: Instance;
 
 beforeEach(async () => {
   model = await fakeModel(() => fakeAnswer({ ...DIGEST, keptComments: [] }));
-  instance = await Instance.start({ secretKey: SECRET_KEY, model: model.url });
+  instance = await Instance.start({ secretKey: SECRET_KEY, fakeAiAddress: model.url });
   await instance.setUp();
 });
 

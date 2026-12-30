@@ -13,7 +13,7 @@ import { answered } from "./bot-task-http.ts";
 import { applied, sentRelatedTask, step as stepped, taskAfterStart } from "./bot-task-lifecycle.ts";
 import { taskRow } from "./bot-task-rows.ts";
 import type { Instance } from "./instance.ts";
-import { NO_MODEL, saveProvider } from "./library-fixtures.ts";
+import { NO_AI_ADDRESS, saveProvider } from "./library-fixtures.ts";
 import { sentIntake } from "./x-intake-fixtures.ts";
 
 const NOW = 1000;
@@ -45,7 +45,7 @@ describe("a task for the Grok Bot", () => {
   let candidates: readonly [number, number];
 
   beforeAll(async () => {
-    instance = await botInstance(NO_MODEL);
+    instance = await botInstance(NO_AI_ADDRESS);
     ({ source, candidates } = await relatedLibrary(instance));
   });
 

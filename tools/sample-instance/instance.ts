@@ -116,13 +116,13 @@ function spawnServer(
   root: string,
   scratch: string,
   code: string,
-  provider: string | undefined,
+  fakeAiAddress: string | undefined,
 ): Server {
   const dataDir = join(scratch, DATA_FOLDER);
   const home = join(scratch, "home");
   const programs = join(scratch, "programs");
 
-  if (provider !== undefined) writeFakeClaude(programs, provider);
+  if (fakeAiAddress !== undefined) writeFakeClaude(programs, fakeAiAddress);
   mkdirSync(dataDir);
   mkdirSync(home);
 
@@ -230,10 +230,10 @@ export async function startInstance(
   root: string,
   scratch: string,
   held: Resources,
-  provider?: string,
+  fakeAiAddress?: string,
 ): Promise<Instance> {
   const code = randomBytes(16).toString("hex");
-  const server = held.own(spawnServer(root, scratch, code, provider), "Instance", (running) =>
+  const server = held.own(spawnServer(root, scratch, code, fakeAiAddress), "Instance", (running) =>
     running.stop(),
   );
   const base = await answeringBase(server, Date.now() + SESSION_WAIT_MS);

@@ -35,7 +35,7 @@ let answer: (prompt: string) => object | Promise<object>;
 beforeEach(async () => {
   answer = working;
   model = await fakeModel((prompt) => answer(prompt));
-  instance = await Instance.start({ secretKey: SECRET_KEY, model: model.url });
+  instance = await Instance.start({ secretKey: SECRET_KEY, fakeAiAddress: model.url });
   await instance.setUp();
 });
 

@@ -56,7 +56,7 @@ describe("the Related Items that the model picks", () => {
       return fakeAnswer({ picks });
     });
     instance = await Instance.start({
-      model: model.url,
+      fakeAiAddress: model.url,
       wrapDatabase: (db) => {
         const batch = db.batch.bind(db);
 
