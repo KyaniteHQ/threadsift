@@ -64,7 +64,7 @@ const EnvelopeSchema = z.object({
   modelUsage: z.record(z.string(), z.unknown()).catch({}).default({}),
 });
 
-const NO_CREDIT = /credit balance/iu;
+const NOTHING_LEFT = /credit balance|reached your [\w ]*api usage limits/iu;
 
 const StatusSchema = z.object({ loggedIn: z.boolean() });
 
@@ -192,7 +192,7 @@ class ClaudeCode extends SlottedCli {
     const { api_error_status: status, result } = envelope;
     if (status === null) return null;
 
-    return NO_CREDIT.test(result) ? refusedAi("wrong-key", status) : apiRefusal(status);
+    return NOTHING_LEFT.test(result) ? refusedAi("wrong-key", status) : apiRefusal(status);
   }
 }
 
@@ -201,6 +201,7 @@ function childEnvironment({ configDir, token, apiKey }: Readonly<ClaudeEnvironme
     ["HOME", homedir()],
     ["CLAUDE_CODE_DISABLE_ATTACHMENTS", "1"],
     ["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1"],
+    ["CLAUDE_CODE_MAX_RETRIES", "3"],
     ...present("CLAUDE_CONFIG_DIR", configDir),
     ...present("CLAUDE_CODE_OAUTH_TOKEN", token),
     ...present("ANTHROPIC_API_KEY", apiKey),

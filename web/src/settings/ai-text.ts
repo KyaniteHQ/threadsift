@@ -133,7 +133,7 @@ export const CLI_TEXT = {
       "Claude Code isn’t signed in. Run {command} in this instance’s container, then reload this page.",
     signInCommand: "claude auth login",
     rejected:
-      "Claude Code rejected its sign-in, or the credit of the API key is used up. Replace the value of ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN, or with neither set run {command} in the container. Then press Verify again.",
+      "Claude Code rejected its sign-in, or your API key ran out of credit or reached its spending limit. If you use an API key, add credit or raise the limit in the Claude Console. Or replace the value of ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN, or with neither set run {command} in the container. Then press Verify again.",
   },
   codex: {
     signIn: "Codex uses its own sign-in in this container.",

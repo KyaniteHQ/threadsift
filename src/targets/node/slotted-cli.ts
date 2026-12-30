@@ -46,6 +46,7 @@ export function endRefusal(end: UnfinishedEnd) {
 export function apiRefusal(status: number) {
   switch (status) {
     case 401:
+    case 402:
     case 403:
       return refusedAi("wrong-key", status);
     case 400:

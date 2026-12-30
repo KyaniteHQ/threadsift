@@ -92,9 +92,15 @@ describe("Claude Code as an AI Provider", () => {
     assert.deepEqual([await signedIn("quill"), await signedIn("")], [true, false]);
   });
 
-  it("says that the key fails when its credit is used up", async () => {
+  it.each([
+    [400, "Credit balance is too low"],
+    [402, "API Error: 402 An issue with your billing or payment information."],
+    [400, "API Error: 400 You have reached your specified API usage limits."],
+    [400, "API Error: 400 You have reached your specified workspace API usage limits."],
+    [429, "API Error: Request rejected (429) You have reached your API usage limits"],
+  ])("says that the key fails when nothing is left to spend: %i %s", async (status, result) => {
     using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-claude-"));
-    const answer = { is_error: true, api_error_status: 400, result: "Credit balance is too low" };
+    const answer = { is_error: true, api_error_status: status, result };
 
     writeFileSync(join(folder.path, "claude"), `#!/bin/sh\necho '${JSON.stringify(answer)}'\n`, {
       mode: 0o755,
