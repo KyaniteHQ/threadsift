@@ -19,4 +19,4 @@ The token only reads public repositories. Threadsift encrypts it with `THREADSIF
 
 ## When the token cannot be read
 
-When GitHub in Settings says "This instance can’t read the saved token", follow [Keep the secret key](self-hosting.md#keep-the-secret-key). When it says that `THREADSIFT_SECRET_KEY` is missing, invalid or changed, set the key. Until then, **Save token** and **Verify token** are unavailable.
+When GitHub in Settings says "This instance can’t open the saved token", follow [Keep the secret key](self-hosting.md#keep-the-secret-key). When it says that `THREADSIFT_SECRET_KEY` is missing, invalid or changed, set the key. Until then, **Save token** and **Verify token** are unavailable.
