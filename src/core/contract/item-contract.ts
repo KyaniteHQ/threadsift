@@ -11,6 +11,10 @@ export const KINDS = [
   "link",
 ] as const;
 
+export const THREAD_SOURCES = ["x"] as const satisfies ReadonlyArray<Source>;
+
+export type ThreadSource = (typeof THREAD_SOURCES)[number];
+
 export const COMMENT_KINDS = ["comment", "more"] as const;
 
 export const ITEM_SORTS = ["saved-newest", "saved-oldest", "posted-newest"] as const;

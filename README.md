@@ -28,7 +28,7 @@ that costs money or changes something I already have.
 
 ### See what an Item says before you read it
 
-An agent writes a Digest for each Item that has text: a clean title, a Topic, up to 3 Tags and at most 5 Key points, in the language you choose. A short post in that language gets no Key points, because you read it as fast. For an X thread, the agent also keeps up to 3 comments that add something and says what each one adds. A Kept comment adds a fact, a fix, a working link or command, first-hand experience or a real counterargument. Once a thread has a Digest, its Item in the library counts them, such as `64 comments, 5 kept`. Comments you highlighted stay visible even if the agent skipped them.
+An agent writes a Digest for each Item that has text: a clean title, a Topic, up to 3 Tags and at most 5 Key points, in the language you choose. A short post in that language gets no Key points, because you read it as fast. For an X thread, the agent also keeps up to 3 comments that add something and says what each one adds, unless the comment is shorter than that. A Kept comment adds a fact, a fix, a working link or command, first-hand experience or a real counterargument. Once a thread has a Digest, its Item in the library counts them, such as `64 comments, 5 kept`. Comments you highlighted stay visible even if the agent skipped them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/reader-dark.webp">
@@ -37,7 +37,7 @@ An agent writes a Digest for each Item that has text: a clean title, a Topic, up
 
 ### Search and filter the library
 
-Search covers the title, the post text, the Kept comments, the Tags, your Highlights and your Notes. The library opens with the Items you have not opened yet, and its other view shows all of them. Filter by Source, Topic and Tag, and order the list by newest saved, oldest saved or newest posted. An Item opens as a full page, and Back returns you to your place in the list.
+Search covers the title, the Key points, the post text, the Kept comments and the lines about them, the Tags, your Highlights and your Notes. The library opens with the Items you have not opened yet, and its other view shows all of them. Filter by Source, Topic and Tag, and order the list by newest saved, oldest saved or newest posted. An Item opens as a full page, and Back returns you to your place in the list.
 
 ### Highlights and Notes
 

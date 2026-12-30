@@ -6,13 +6,13 @@ import { WholeCount } from "./whole-count.ts";
 
 const KEPT_COMMENTS_MAX = 2000;
 
-const STORED_POINTS_MAX = 12;
+const ACCEPTED_POINTS_MAX = 12;
 
-const STORED_POINT_MAX = 1200;
+const ACCEPTED_POINT_MAX = 1200;
 
 export const KeyPointsSchema = z
-  .array(z.string().trim().min(1).max(STORED_POINT_MAX))
-  .max(STORED_POINTS_MAX)
+  .array(z.string().trim().min(1).max(ACCEPTED_POINT_MAX))
+  .max(ACCEPTED_POINTS_MAX)
   .readonly();
 
 export const FromCommentsSchema = z

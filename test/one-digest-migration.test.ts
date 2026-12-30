@@ -38,6 +38,17 @@ const LIBRARY = `
 const UNFINISHED_RESTORE =
   "insert into restores (id, state, part_manifest, bytes, parts, created_at, updated_at) values (1, 'uploading', '{}', 1, 1, 1, 1);";
 
+const FAILED_RESTORE = `
+  ${UNFINISHED_RESTORE}
+  update restores set state = 'running', phase = 'check';
+  update restores set wrote = 1;
+  update restores set state = 'failed', failure = 'unreadable';`;
+
+const LATER_RESTORE = `
+  insert into restores (id, state, part_manifest, bytes, parts, created_at, updated_at) values (2, 'uploading', '{}', 1, 1, 1, 1);
+  update restores set state = 'running', phase = 'check' where id = 2;
+  update restores set state = 'done', phase = 'finish', wrote = 1 where id = 2;`;
+
 const Cells = z.record(z.string(), z.unknown());
 
 type Table = (query: string) => ReadonlyArray<ReadonlyArray<unknown>>;
@@ -134,6 +145,11 @@ it("keeps every Item, Note, Highlight and Tag, and drops the Reddit text and wha
 it.each([
   { why: "a Restore is unfinished", script: UNFINISHED_RESTORE, error: /guards_restore/u },
   {
+    why: "the newest Restore failed after it wrote rows",
+    script: FAILED_RESTORE,
+    error: /guards_restore/u,
+  },
+  {
     why: "its last steps fail",
     script: "drop index items_resurfaced_on;",
     error: /items_resurfaced_on/u,
@@ -147,4 +163,19 @@ it.each([
     converted(file);
   }, error);
   assert.deepEqual(everything(file), before);
+});
+
+it.each([
+  { why: "was cancelled", script: "update restores set state = 'cancelled', failure = null;" },
+  { why: "was followed by one that finished", script: LATER_RESTORE },
+])("converts a library whose failed Restore $why", ({ script }) => {
+  using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-migration-"));
+  const file = olderLibrary(folder.path, FAILED_RESTORE + script);
+
+  converted(file);
+
+  assert.deepEqual(
+    reading(file, (table) => table("select item_id, from_comments from digests")),
+    [[2, "[]"]],
+  );
 });

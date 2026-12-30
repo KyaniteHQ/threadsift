@@ -55,13 +55,13 @@ it.each(POINTS)(
     const sentDigest = { keyPoints: sent, fromComments: [] };
 
     assert.deepEqual(
-      fittedDigest(sentDigest, { post, inReadingLanguage, comments: new Map() }).keyPoints,
+      fittedDigest(sentDigest, { post, inReadingLanguage, comments: new Map() }).lines.keyPoints,
       kept,
     );
   },
 );
 
-it("keeps the first line from each comment that it knows, up to three, each shorter than its comment", () => {
+it("keeps the first three comments that it knows, each with its first line shorter than the comment", () => {
   const comments = new Map([
     ["1", 100],
     ["2", 12],
@@ -80,15 +80,17 @@ it("keeps the first line from each comment that it knows, up to three, each shor
     line("5", "Five"),
   ];
 
+  const { chosen, lines } = fittedDigest(
+    { keyPoints: [], fromComments: sent },
+    {
+      post: { characters: AI_INPUT_BYTES, bytes: AI_INPUT_BYTES },
+      inReadingLanguage: true,
+      comments,
+    },
+  );
+
   assert.deepEqual(
-    fittedDigest(
-      { keyPoints: [], fromComments: sent },
-      {
-        post: { characters: AI_INPUT_BYTES, bytes: AI_INPUT_BYTES },
-        inReadingLanguage: true,
-        comments,
-      },
-    ).fromComments,
-    [line("1", "One"), line("3", "Three"), line("4", "Four")],
+    { chosen, fromComments: lines.fromComments },
+    { chosen: ["2", "1", "3"], fromComments: [line("1", "One"), line("3", "Three")] },
   );
 });

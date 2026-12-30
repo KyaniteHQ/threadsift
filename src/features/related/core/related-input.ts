@@ -27,7 +27,7 @@ export const VersionSchema = z
 
 export type Version = z.output<typeof VersionSchema>;
 
-export interface PickItem extends Version {
+interface PickItem extends Version {
   readonly title: string;
   readonly keyPoints: ReadonlyArray<string>;
   readonly topic: string | null;
@@ -85,7 +85,6 @@ export type PickRead =
 
 export type PickPrompt =
   | { readonly kind: "empty" }
-  | { readonly kind: "refused"; readonly reason: "source-over-cap" | "none-fit" }
   | { readonly kind: "ask"; readonly input: string; readonly sent: ReadonlyArray<PickItem> };
 
 const CANDIDATES_MAX = 20;
@@ -130,12 +129,6 @@ export function pickPrompt({
   source,
   candidates,
 }: Readonly<Pick<Extract<PickRead, { kind: "read" }>, "source" | "candidates">>): PickPrompt {
-  if (candidates.length === 0) return { kind: "empty" };
-
-  if (!fitsAiInput(promptJson(source, []))) {
-    return { kind: "refused", reason: "source-over-cap" };
-  }
-
   const sent: Array<PickItem> = [];
 
   for (const candidate of candidates) {
@@ -143,6 +136,6 @@ export function pickPrompt({
   }
 
   return sent.length === 0
-    ? { kind: "refused", reason: "none-fit" }
+    ? { kind: "empty" }
     : { kind: "ask", input: promptJson(source, sent), sent };
 }

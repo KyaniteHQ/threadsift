@@ -40,18 +40,20 @@ describe("a Digest that the model writes", () => {
   let instance: Instance;
   let model: Listening;
   let whileWriting: () => Promise<void> | void;
+  let answer: typeof ANSWER;
   let asked: number;
   let busy: boolean;
 
   beforeEach(async () => {
     whileWriting = () => {};
+    answer = ANSWER;
     asked = 0;
     busy = false;
     model = await fakeModel(async (prompt) => {
       if (prompt.startsWith(digestInstructions("en"))) asked += 1;
       await whileWriting();
 
-      return busy ? fakeFailure(503) : fakeAnswer(ANSWER);
+      return busy ? fakeFailure(503) : fakeAnswer(answer);
     });
     instance = await Instance.start({ secretKey: SECRET_KEY, fakeAiAddress: model.url });
     await instance.setUp();
@@ -198,9 +200,35 @@ describe("a Digest that the model writes", () => {
       itemId,
     );
 
+    const { title, topic, tags } = DIGEST;
+
+    assert.deepEqual(JSON.parse(task?.result ?? ""), {
+      title,
+      topic,
+      tags,
+      keyPoints: [],
+      fromComments: [line("Run the backup.")],
+    });
+  });
+
+  it("keeps a comment that is shorter than the line about it, without the line", async () => {
+    answer = {
+      ...ANSWER,
+      fromComments: [line("Says that the linked page settles it. ".repeat(4))],
+    };
+
+    const itemId = await pastedThread(instance, POST);
+    const digest = await digestOf(itemId);
+
     assert.deepEqual(
-      z.object({ fromComments: z.array(z.unknown()) }).parse(JSON.parse(task?.result ?? "")),
-      { fromComments: [line("Run the backup.")] },
+      {
+        fromComments: digest?.fromComments,
+        kept: instance.database.rowCount(
+          "thread_comments",
+          `item_id = ${String(itemId)} and kept = 1`,
+        ),
+      },
+      { fromComments: [], kept: 1 },
     );
   });
 });

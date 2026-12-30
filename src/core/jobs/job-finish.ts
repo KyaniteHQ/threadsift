@@ -51,14 +51,14 @@ async function closed(
   writes: JobWrites,
 ): Promise<OpenedJobs | null> {
   const opened = openSubjectJobs(db, job);
-  const all = [...writes, ...opened];
+  const all = [...writes, opened];
   const results = await guardedResults(db, condition, all);
 
   if (results === null) return null;
 
   const resultOf = resultsOf(all, results);
 
-  return opened.flatMap((read) => resultOf(read));
+  return resultOf(opened);
 }
 
 function logClaimLost(job: Readonly<Pick<JobRow, "id" | "attempts">>): void {

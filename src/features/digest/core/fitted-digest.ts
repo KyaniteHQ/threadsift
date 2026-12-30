@@ -58,29 +58,39 @@ function fittedPoints(
   return over === -1 ? lines : lines.slice(0, over);
 }
 
-function fittedComments(
-  lines: ReadonlyArray<FromComment>,
+function chosenComments(
+  sent: ReadonlyArray<FromComment>,
   comments: ReadonlyMap<string, number>,
+): ReadonlyArray<string> {
+  const known = sent.flatMap(({ comment }) => (comments.has(comment) ? [comment] : []));
+
+  return [...new Set(known)].slice(0, DIGEST_FROM_COMMENTS_MAX);
+}
+
+function lineAbout(
+  comment: string,
+  sent: ReadonlyArray<FromComment>,
+  bytes: number,
 ): ReadonlyArray<FromComment> {
-  const held = new Map<string, FromComment>();
-
-  for (const { comment, text: sent } of lines) {
-    const text = sent.trim();
-
-    if (isLine(text) && !held.has(comment) && utf8Length(text) < (comments.get(comment) ?? 0)) {
-      held.set(comment, { comment, text });
-    }
-  }
-
-  return [...held.values()].slice(0, DIGEST_FROM_COMMENTS_MAX);
+  return sent
+    .flatMap((line) => (line.comment === comment ? [{ comment, text: line.text.trim() }] : []))
+    .filter(({ text }) => isLine(text) && utf8Length(text) < bytes)
+    .slice(0, 1);
 }
 
 export function fittedDigest(
   { keyPoints, fromComments }: DigestLines,
   item: Readonly<DigestedItem>,
-): DigestLines {
+): Readonly<{ chosen: ReadonlyArray<string>; lines: DigestLines }> {
+  const chosen = chosenComments(fromComments, item.comments);
+
   return {
-    keyPoints: fittedPoints(keyPoints, item),
-    fromComments: fittedComments(fromComments, item.comments),
+    chosen,
+    lines: {
+      keyPoints: fittedPoints(keyPoints, item),
+      fromComments: chosen.flatMap((comment) =>
+        lineAbout(comment, fromComments, item.comments.get(comment) ?? 0),
+      ),
+    },
   };
 }

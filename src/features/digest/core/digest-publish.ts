@@ -29,42 +29,17 @@ type CatalogRule =
   | { readonly kind: "checked"; readonly version: number; readonly staleRequeues: number }
   | { readonly kind: "unchecked" };
 
-type DigestSource =
-  | { readonly executor: "caller"; readonly keptComments: ReadonlyArray<string> }
-  | {
-      readonly executor: "model";
-      readonly catalog: CatalogRule;
-      readonly submitted: ReadonlyArray<string>;
-      readonly inReadingLanguage: boolean;
-    };
-
 type AnsweredDigest = Readonly<Pick<SuppliedDigest, "title" | "topic" | "tags">> & DigestLines;
 
 type PublishedItem = Readonly<Pick<DigestInput, "id" | "generation" | "supplied">>;
 
-function ruledBy(source: DigestSource, { fromComments }: AnsweredDigest) {
-  switch (source.executor) {
-    case "caller":
-      return {
-        asked: source.keptComments,
-        inReadingLanguage: false,
-        commentsRead: null,
-        guard: ({ current }: Readonly<PlacedDigest>) => current,
-      };
-    case "model": {
-      const submitted = new Set(source.submitted);
-
-      return {
-        asked: fromComments.flatMap(({ comment }) => (submitted.has(comment) ? [comment] : [])),
-        inReadingLanguage: source.inReadingLanguage,
-        commentsRead: submitted.size,
-        guard: (placed: Readonly<PlacedDigest>) =>
-          sql`${catalogGuard(source.catalog, placed)} and ${placed.current}`,
-      };
-    }
-    default:
-      return source satisfies never;
-  }
+interface DigestTerms {
+  readonly post: PostSize;
+  readonly inReadingLanguage: boolean;
+  readonly commentsRead: number | null;
+  readonly catalog: CatalogRule;
+  readonly keptComments?: ReadonlyArray<string>;
+  readonly anchors?: Readonly<AnchorSnapshot>;
 }
 
 export async function digestStored(
@@ -72,31 +47,34 @@ export async function digestStored(
   item: PublishedItem,
   digest: AnsweredDigest,
   {
-    source,
     post,
+    inReadingLanguage,
+    commentsRead,
+    catalog,
+    keptComments = [],
     anchors,
-  }: Readonly<{ source: DigestSource; post: PostSize; anchors?: Readonly<AnchorSnapshot> }>,
+  }: Readonly<DigestTerms>,
 ) {
   const tagsRead = startedAhead(knownTags(db, digest));
   const snapshot = { itemId: item.id, generation: item.generation };
-  const { asked, inReadingLanguage, commentsRead, guard } = ruledBy(source, digest);
-  const comments = await highlightedComments(db, snapshot, asked);
-  const lines = fittedDigest(digest, {
+  const comments = await highlightedComments(db, snapshot, [
+    ...keptComments,
+    ...digest.fromComments.map(({ comment }) => comment),
+  ]);
+  const { chosen, lines } = fittedDigest(digest, {
     post,
     inReadingLanguage,
     comments: new Map(comments.map(({ id, body }) => [id, utf8Length(body ?? "")])),
   });
-  const kept =
-    source.executor === "caller"
-      ? comments.map(({ id }) => id)
-      : lines.fromComments.map(({ comment }) => comment);
+  const asked = new Set([...keptComments, ...chosen]);
+  const kept = comments.flatMap(({ id }) => (asked.has(id) ? [id] : []));
   const placed = placedDigest(db, digest, await tagsRead);
 
   return {
     lines,
     kept,
     stored: {
-      also: guard(placed),
+      also: sql`${catalogGuard(catalog, placed)} and ${placed.current}`,
       writes: digestWrites(db, {
         stored: {
           itemId: item.id,
@@ -128,7 +106,14 @@ export async function publishedByCaller(
     db,
     item,
     { ...digest, fromComments: [] },
-    { source: { executor: "caller", keptComments: digest.keptComments ?? [] }, post, anchors },
+    {
+      post,
+      inReadingLanguage: false,
+      commentsRead: null,
+      catalog: { kind: "unchecked" },
+      keptComments: digest.keptComments ?? [],
+      anchors,
+    },
   );
 
   return storedOutcome(db, stored, {

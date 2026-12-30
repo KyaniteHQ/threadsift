@@ -10,13 +10,11 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
-import { COMMENT_KINDS } from "../contract/item-contract.ts";
+import { COMMENT_KINDS, THREAD_SOURCES } from "../contract/item-contract.ts";
 import { X_POST_ROLES } from "../contract/x-post-contract.ts";
 import { items } from "./item-tables.ts";
 import { media } from "./media-tables.ts";
 import { listed, literal } from "./schema-checks.ts";
-
-const THREAD_SOURCES = ["x"] as const;
 
 export const threads = sqliteTable(
   "threads",
@@ -32,7 +30,7 @@ export const threads = sqliteTable(
       columns: [table.itemId, table.source],
       foreignColumns: [items.id, items.source],
     }).onDelete("cascade"),
-    check("threads_source_check", sql`${table.source} = ${literal("x")}`),
+    check("threads_source_check", sql`${table.source} = ${literal(THREAD_SOURCES[0])}`),
   ],
 );
 

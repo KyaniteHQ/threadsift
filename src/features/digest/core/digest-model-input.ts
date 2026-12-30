@@ -15,11 +15,16 @@ function requestBytes(language: ReadingLanguage): number {
   return utf8Length(instructions) + utf8Length(JSON.stringify(z.toJSONSchema(schema)));
 }
 
+export interface PromptTerms {
+  readonly catalog: CatalogNames;
+  readonly language: ReadingLanguage;
+}
+
 export async function modelInput(
   db: Database,
   item: Readonly<DigestInput>,
   postText: string | null,
-  { catalog, language }: Readonly<{ catalog: CatalogNames; language: ReadingLanguage }>,
+  { catalog, language }: PromptTerms,
 ): Promise<DigestPrompt> {
   const comments =
     item.source === "x"

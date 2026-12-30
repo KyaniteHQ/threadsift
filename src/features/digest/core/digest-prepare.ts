@@ -7,6 +7,7 @@ import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { generationCurrent } from "./digest-input.ts";
 import type { DigestInput } from "./digest-input.ts";
 import { modelInput } from "./digest-model-input.ts";
+import type { PromptTerms } from "./digest-model-input.ts";
 import { readDigestText } from "./digest-post-text.ts";
 import type { DigestPrompt } from "./digest-prompt.ts";
 import { postSize } from "./fitted-digest.ts";
@@ -40,7 +41,7 @@ export async function preparedDigest(
   ports: JobPorts,
   job: Readonly<ClaimedItemJob>,
   item: Readonly<DigestInput>,
-  asked: Parameters<typeof modelInput>[3],
+  terms: PromptTerms,
 ): Promise<DigestPrepared> {
   if (!item.hasContent) return settled(emptyInput(ports.db, item));
 
@@ -48,7 +49,7 @@ export async function preparedDigest(
 
   if ("outcome" in filed) return settled(filed.outcome);
 
-  const prompt = await modelInput(ports.db, item, filed.text, asked);
+  const prompt = await modelInput(ports.db, item, filed.text, terms);
 
   if (prompt.kind === "too-large") {
     return settled(refusedInput(ports.db, item, prompt.fixedBytes));

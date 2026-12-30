@@ -75,25 +75,27 @@ export const digestKind = defineAiKind({
   },
   refused: (db, { itemId }, reason) => [markDigest(db, itemId, digestFailureOf(reason))],
   publish: async (db, answered) => {
-    const { context, result } = answered;
+    const { context } = answered;
+    const { language, ...digest } = answered.result;
+    const submitted = new Set(context.submitted);
     const { lines, stored } = await digestStored(
       db,
       { id: context.itemId, generation: context.generation, supplied: null },
-      result,
+      {
+        ...digest,
+        fromComments: digest.fromComments.filter(({ comment }) => submitted.has(comment)),
+      },
       {
         post: context.post,
-        source: {
-          executor: "model",
-          catalog:
-            answered.executor === "model"
-              ? { kind: "checked", ...answered.basis }
-              : { kind: "unchecked" },
-          submitted: context.submitted,
-          inReadingLanguage: result.language === context.language,
-        },
+        inReadingLanguage: language === context.language,
+        commentsRead: submitted.size,
+        catalog:
+          answered.executor === "model"
+            ? { kind: "checked", ...answered.basis }
+            : { kind: "unchecked" },
       },
     );
 
-    return { ...stored, result: { ...result, ...lines } };
+    return { ...stored, result: { ...digest, ...lines } };
   },
 });
