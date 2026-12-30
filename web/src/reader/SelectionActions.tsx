@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import type { ComponentProps } from "react";
 
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
 import { SETTINGS } from "../base/access-text.ts";
@@ -17,12 +18,22 @@ function copyLabel(copied: boolean, failed: boolean): string {
 export function Act({
   off,
   press,
-  children,
-}: Readonly<{ off: boolean; press: () => void; children: string }>) {
+  className = "hl-act",
+  ...own
+}: Readonly<
+  Pick<
+    ComponentProps<"button">,
+    "ref" | "className" | "aria-label" | "aria-describedby" | "children"
+  > & { off: boolean; press: () => void }
+>) {
   return (
-    <button type="button" className="hl-act" aria-disabled={off || undefined} onClick={press}>
-      {children}
-    </button>
+    <button
+      {...own}
+      type="button"
+      className={className}
+      aria-disabled={off || undefined}
+      onClick={off ? undefined : press}
+    />
   );
 }
 
@@ -48,17 +59,15 @@ export function SelectionActions({
   const busy = keeping === draft;
 
   const highlight = useCallback((): void => {
-    if (!busy) void keep(draft, false);
-  }, [busy, draft, keep]);
+    void keep(draft, false);
+  }, [draft, keep]);
 
   const note = useCallback((): void => {
-    if (busy) return;
-
     setKeeping(draft);
     void keep(draft, true).finally(() => {
       setKeeping(null);
     });
-  }, [busy, draft, keep]);
+  }, [draft, keep]);
 
   return (
     <div className="hl-acts" aria-busy={busy || undefined}>

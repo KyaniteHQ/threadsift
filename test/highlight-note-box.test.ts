@@ -18,6 +18,7 @@ import {
   NOTE_FAILED,
   NOTE_KEEP_MINE,
   NOTE_SAVE,
+  NOTE_USE_NEWER,
   REMOVE_GROUP,
 } from "../web/src/reader/reader-text.ts";
 import { answering } from "./hook-page.ts";
@@ -81,11 +82,18 @@ describe("the note in the box of a Highlight", () => {
     null;
 
   const press = async (name: string) => {
-    await until(() => button(name)?.getAttribute("aria-disabled") === null, name);
+    await until(() => button(name)?.matches(':not([aria-disabled="true"])') === true, name);
     await pressKey(button(name), "Enter");
   };
 
   const openMark = () => click(page.querySelector("mark"));
+
+  const pressAgain = async (name: string) => {
+    const pressed = button(name);
+
+    assert.ok(pressed !== null, name);
+    await click(pressed);
+  };
 
   const crossOut = () => click(page.querySelector(".hl-remove"));
 
@@ -155,8 +163,9 @@ describe("the note in the box of a Highlight", () => {
 
     return {
       sent,
+      count: (method: string) => sent.filter((each) => each === method).length,
       notes: async () => (await instance.detail(id)).highlights.items.map(({ note }) => note.body),
-      writtenElsewhere: () => notePassage(instance, path, THEIRS),
+      writtenElsewhere: (revision = 0) => notePassage(instance, path, THEIRS, revision),
       afterAnswer: (method: string, after: () => Promise<void>) => {
         answer(async (asked, init) => {
           const response = await plain(asked, init);
@@ -231,8 +240,8 @@ describe("the note in the box of a Highlight", () => {
     });
   }
 
-  it("is not removed with its Highlight by an Enter held on Remove, and takes the focus", async (t) => {
-    const { sent, notes, writtenElsewhere } = await opened(t);
+  it("is not removed with its Highlight by an Enter held on Remove or a second press, and takes the focus", async (t) => {
+    const { count, notes, writtenElsewhere } = await opened(t);
 
     await openMark();
     await writtenElsewhere();
@@ -241,10 +250,12 @@ describe("the note in the box of a Highlight", () => {
     assert.equal(document.activeElement?.textContent, THEIRS);
 
     await pressKey(button(REMOVE_GROUP), "Enter", true);
-    await pressKey(button(REMOVE_GROUP), "Enter", true);
-    assert.equal(sent.filter((method) => method === "DELETE").length, 1);
+    await pressAgain(REMOVE_GROUP);
+    assert.equal(count("DELETE"), 1);
     assert.deepEqual(await notes(), [THEIRS]);
+    assert.equal(box()?.textContent.includes(THEIRS), true);
 
+    await openMark();
     await press(REMOVE_GROUP);
     await until(() => page.querySelector("mark") === null);
     assert.deepEqual(await notes(), []);
@@ -263,8 +274,27 @@ describe("the note in the box of a Highlight", () => {
     assert.deepEqual(await notes(), [THEIRS]);
   });
 
+  it("keeps its Highlight from the cross in the list while it is typed and while it is saved", async (t) => {
+    const { count, notes, afterAnswer } = await opened(t);
+    const answer = Promise.withResolvers<void>();
+
+    await openMark();
+    await write();
+    type(MINE);
+    await crossOut();
+    assert.equal(count("DELETE"), 0);
+    assert.equal(document.activeElement, field());
+    afterAnswer("PUT", () => answer.promise);
+    await press(NOTE_SAVE);
+    await crossOut();
+    answer.resolve();
+    await until(() => box() === null);
+    assert.equal(count("DELETE"), 0);
+    assert.deepEqual(await notes(), [MINE]);
+  });
+
   it("stays in the open box until it is saved, through a press outside, Escape and a lost answer", async (t) => {
-    const { sent, afterAnswer } = await opened(t);
+    const { count, afterAnswer } = await opened(t);
 
     await openMark();
     await write();
@@ -272,7 +302,6 @@ describe("the note in the box of a Highlight", () => {
     await click(document.body);
     await click(page.querySelector("mark"));
     await pressKey(field(), "Escape");
-    window.dispatchEvent(new window.Event("scroll"));
     assert.equal(field()?.value, MINE);
 
     afterAnswer("PUT", () => Promise.reject(new TypeError("the answer was lost")));
@@ -280,11 +309,11 @@ describe("the note in the box of a Highlight", () => {
     await until(() => box()?.textContent.includes(NOTE_FAILED) === true);
     await click(document.body);
     assert.equal(field()?.value, MINE);
-    assert.equal(sent.filter((method) => method === "PUT").length, 1);
+    assert.equal(count("PUT"), 1);
   });
 
   it("shows the newer text of another device beside the typed one, and writes only what the owner picks", async (t) => {
-    const { notes, writtenElsewhere } = await opened(t);
+    const { count, notes, writtenElsewhere } = await opened(t);
 
     await openMark();
     await write();
@@ -292,6 +321,8 @@ describe("the note in the box of a Highlight", () => {
     await writtenElsewhere();
     await press(NOTE_SAVE);
     await until(() => box()?.textContent.includes(NOTE_CHANGED) === true);
+    await pressAgain(NOTE_SAVE);
+    assert.equal(count("PUT"), 1);
     assert.equal(field()?.value, MINE);
     assert.equal(box()?.textContent.includes(THEIRS), true);
     await click(document.body);
@@ -301,6 +332,17 @@ describe("the note in the box of a Highlight", () => {
     await press(NOTE_KEEP_MINE);
     await until(() => box() === null);
     assert.deepEqual(await notes(), [MINE]);
+
+    await writtenElsewhere(2);
+    await openMark();
+    await write(HIGHLIGHT_NOTE.change);
+    type("");
+    await press(NOTE_SAVE);
+    await press(NOTE_USE_NEWER);
+    await click(document.body);
+    await openMark();
+    assert.equal(box()?.textContent.includes(THEIRS), true);
+    assert.deepEqual(await notes(), [THEIRS]);
   });
 
   it("closes without a change by a press outside or Escape when nothing was typed, and by Cancel", async (t) => {

@@ -36,7 +36,8 @@ function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
       const box = { kind: "remove", key: LIST_KEY, ids: [id], anchor: entry, viaKeyboard } as const;
 
       if (note.body !== null) {
-        open(box, event.nativeEvent);
+        event.stopPropagation();
+        open(box);
 
         return;
       }

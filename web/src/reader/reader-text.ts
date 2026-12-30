@@ -128,7 +128,7 @@ export const HIGHLIGHT_NOTE = {
   label: "Note on this highlight",
   saved: "Note saved",
   changed:
-    "The note changed in another tab or on another device, so nothing was removed. Check it, then remove the highlight again.",
+    "The note changed in another tab or on another device, so nothing was removed. Check it, then open the highlight again to remove it.",
 } as const;
 export const NOTE_LOST = {
   unanswered: "Couldn’t confirm whether your note on “{title}” was saved. Open the item to check.",

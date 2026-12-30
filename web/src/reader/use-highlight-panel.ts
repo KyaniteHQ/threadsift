@@ -34,8 +34,12 @@ function followsLink(event: MouseEvent, mark: Element): boolean {
   return modified && mark.closest("a") !== null;
 }
 
-function isInBox(event: MouseEvent): boolean {
-  return event.composedPath().some((node) => node instanceof Element && node.matches(".hl-pop"));
+function staysOpen(event: MouseEvent): boolean {
+  const path = event.composedPath();
+  const on = (selector: string) =>
+    path.some((node) => node instanceof Element && node.matches(selector));
+
+  return on(".hl-pop") && !on(".hl-copy");
 }
 
 function useMarkPanel(
@@ -79,11 +83,8 @@ function useMarkPanel(
 function useClicked() {
   const [clicked, setClicked] = useState<RemovePanel | NotePanel | null>(null);
   const unsaved = useRef<HTMLElement | null>(null);
-  const openedBy = useRef<Event | null>(null);
 
-  const open = useCallback((next: Readonly<RemovePanel | NotePanel>, press?: Event): void => {
-    openedBy.current = press ?? null;
-
+  const open = useCallback((next: Readonly<RemovePanel | NotePanel>): void => {
     if (unsaved.current === null) setClicked(next);
     else unsaved.current.focus();
   }, []);
@@ -96,13 +97,12 @@ function useClicked() {
     setClicked(null);
   }, []);
 
-  const leave = useCallback((event: MouseEvent): void => {
-    if (event === openedBy.current || unsaved.current !== null) return;
-
-    const inBox = isInBox(event);
-
-    setClicked((was) => (was?.kind === "note" && inBox ? was : null));
-  }, []);
+  const leave = useCallback(
+    (event: MouseEvent): void => {
+      if (!staysOpen(event)) close();
+    },
+    [close],
+  );
 
   useMarkPanel(open, leave);
 
@@ -111,7 +111,7 @@ function useClicked() {
 
 export function useHighlightPanel(revisions: HighlightsView["revisions"]) {
   const [draft, setDraft, unavailable] = useSelectionDraft(revisions);
-  const { clicked, close, ...note } = useClicked();
+  const { clicked, close, ...box } = useClicked();
 
   const panel = useMemo<Panel | null>(
     () =>
@@ -141,5 +141,5 @@ export function useHighlightPanel(revisions: HighlightsView["revisions"]) {
     [setDraft, shown],
   );
 
-  return { ...note, panel, shown, dismiss, reopen, unavailable };
+  return { ...box, panel, shown, dismiss, reopen, unavailable };
 }

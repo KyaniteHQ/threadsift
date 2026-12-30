@@ -51,7 +51,7 @@ export interface HighlightsApi {
     highlight: Readonly<Highlight>,
     panel: Readonly<RemovePanel>,
   ) => Promise<Removal>;
-  readonly open: (panel: Readonly<RemovePanel | NotePanel>, press?: Event) => void;
+  readonly open: (panel: Readonly<RemovePanel | NotePanel>) => void;
   readonly dismiss: () => void;
   readonly show: (highlight: Readonly<Highlight>) => void;
 }

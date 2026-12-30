@@ -20,7 +20,7 @@ import {
 } from "./reader-text.ts";
 import { readerTitleOf } from "./reader-title.ts";
 import { neighbourOf } from "./remove-and-refocus.ts";
-import { CopyAction, SelectionActions } from "./SelectionActions.tsx";
+import { Act, CopyAction, SelectionActions } from "./SelectionActions.tsx";
 import { usePlacedPopover } from "./use-placed-popover.ts";
 
 function carries(mark: HTMLElement, left: ReadonlyArray<number>): boolean {
@@ -48,10 +48,11 @@ function RemoveButton({
   panel: RemovePanel;
   highlight: Highlight;
   label?: string;
-  described?: string;
+  described: string | undefined;
   children: string;
 }>) {
   const { remove } = useHighlights();
+  const off = panel.noteChanged !== undefined;
   const button = useRef<HTMLButtonElement>(null);
 
   const removeIt = useCallback((): void => {
@@ -71,22 +72,21 @@ function RemoveButton({
   }, [remove, panel, highlight]);
 
   return (
-    <button
-      ref={button}
-      type="button"
-      className="hl-act"
-      aria-label={label}
-      aria-describedby={described}
-      onClick={removeIt}
-    >
+    <Act ref={button} off={off} press={removeIt} aria-label={label} aria-describedby={described}>
       {children}
-    </button>
+    </Act>
   );
 }
 
-function NoteText({ highlight: { id, note } }: Readonly<{ highlight: Highlight }>) {
+function noteIdOf({ id, note }: Readonly<Highlight>): string | undefined {
+  return note.body === null ? undefined : `hl-note-${String(id)}`;
+}
+
+function NoteText({ highlight }: Readonly<{ highlight: Highlight }>) {
+  const { note } = highlight;
+
   return note.body === null ? null : (
-    <p className="nt-text hl-note" dir="auto" tabIndex={-1} data-note={id}>
+    <p id={noteIdOf(highlight)} className="nt-text hl-note" dir="auto" tabIndex={-1}>
       {note.body}
     </p>
   );
@@ -97,7 +97,12 @@ function NoteButton({
   highlight,
   quote,
   described,
-}: Readonly<{ panel: RemovePanel; highlight: Highlight; quote?: string; described?: string }>) {
+}: Readonly<{
+  panel: RemovePanel;
+  highlight: Highlight;
+  quote?: string;
+  described: string | undefined;
+}>) {
   const { open } = useHighlights();
   const label = highlight.note.body === null ? HIGHLIGHT_NOTE.add : HIGHLIGHT_NOTE.change;
 
@@ -106,15 +111,15 @@ function NoteButton({
   }, [open, highlight, panel]);
 
   return (
-    <button
-      type="button"
+    <Act
+      off={false}
+      press={write}
       className="hl-act hl-edit"
       aria-label={quote === undefined ? undefined : named(label, quote)}
       aria-describedby={described}
-      onClick={write}
     >
       {label}
-    </button>
+    </Act>
   );
 }
 
@@ -146,7 +151,7 @@ function RemoveRow({ panel, highlight }: Readonly<{ panel: RemovePanel; highligh
   const before = contextTail(prefix);
   const id = useId();
   const parts = [`${id}-before`, `${id}-quote`, `${id}-after`] as const;
-  const described = parts.join(" ");
+  const described = [...parts, noteIdOf(highlight) ?? []].flat().join(" ");
 
   return (
     <li className="hl-pop-row">
@@ -203,10 +208,10 @@ function RemoveAction({
     <>
       <NoteText highlight={only} />
       <div className="hl-acts">
-        <NoteButton panel={panel} highlight={only} />
-        <RemoveButton panel={panel} highlight={only}>
+        <RemoveButton panel={panel} highlight={only} described={noteIdOf(only)}>
           {REMOVE_GROUP}
         </RemoveButton>
+        <NoteButton panel={panel} highlight={only} described={noteIdOf(only)} />
         <CopyAction text={only.selector.exact} />
       </div>
     </>
@@ -226,9 +231,9 @@ function useBox(panel: Readonly<BoxPanel>) {
     const find = (selector: string) => popover.current?.querySelector<HTMLElement>(selector);
 
     if (panel.noteChanged !== undefined) {
-      (find(`[data-note="${String(panel.noteChanged)}"]`) ?? find(".hl-said"))?.focus();
+      (find(`#hl-note-${String(panel.noteChanged)}`) ?? find(".hl-said"))?.focus();
     } else if (panel.viaKeyboard) {
-      find("button")?.focus();
+      find(".hl-note, button")?.focus();
     }
   }, [panel, popover]);
 

@@ -19,6 +19,7 @@ export type NamedItem = Readonly<Pick<Item, "id" | "shownTitle" | "normalizedUrl
 interface NoteHooks {
   readonly field: RefObject<HTMLTextAreaElement | null>;
   readonly saved: (itemRevision: number, note: Readonly<NoteView>) => void;
+  readonly changed?: (note: Readonly<NoteView>) => void;
   readonly highlight?: number;
 }
 
@@ -26,7 +27,7 @@ function useSend(
   item: NamedItem,
   state: Readonly<NoteState>,
   dispatch: Dispatch<NoteAction>,
-  { field, saved, highlight }: Readonly<NoteHooks>,
+  { field, saved, changed, highlight }: Readonly<NoteHooks>,
 ) {
   const database = useLoadedDatabase();
   const { noteWrites } = useLibraryStore();
@@ -57,6 +58,7 @@ function useSend(
         const choiceStays = answer?.kind === "newer" || answer?.kind === "restoring";
 
         dispatch({ kind: "answer", answer });
+        if (answer?.kind === "newer") changed?.(answer.note);
 
         if (answer?.kind === "saved") {
           saved(answer.itemRevision, answer.note);
@@ -82,6 +84,7 @@ function useSend(
     guard,
     field,
     saved,
+    changed,
     highlight,
   ]);
 }

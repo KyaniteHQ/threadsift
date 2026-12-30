@@ -125,10 +125,16 @@ function useKeep(item: WrittenItem, serial: Serial, actions: DetailActions, outc
 
 function useRemove(item: WrittenItem, serial: Serial, actions: DetailActions, outcome: Outcome) {
   const { reload, editHighlights } = actions;
-  const { announce, fail, shown, open, dismiss } = outcome;
+  const { announce, fail, shown, unsaved, open, dismiss } = outcome;
 
   return useCallback<HighlightsApi["remove"]>(
     async (highlight, panel): Promise<Removal> => {
+      if (unsaved.current !== null) {
+        unsaved.current.focus();
+
+        return "failed";
+      }
+
       dismiss();
       announce("");
 
@@ -148,7 +154,7 @@ function useRemove(item: WrittenItem, serial: Serial, actions: DetailActions, ou
         if (answer.kind === "changed") {
           const { id, note } = answer.highlight;
 
-          editHighlights((view) => withNote(view, id, note), null, "search");
+          editHighlights((view) => withNote(view, id, note), null);
         } else {
           editHighlights((view) => without(view, highlight.id), answer.itemRevision);
         }
@@ -164,7 +170,7 @@ function useRemove(item: WrittenItem, serial: Serial, actions: DetailActions, ou
 
       return answer.kind;
     },
-    [item, serial, reload, editHighlights, announce, fail, shown, open, dismiss],
+    [item, serial, reload, editHighlights, announce, fail, shown, unsaved, open, dismiss],
   );
 }
 
@@ -199,12 +205,11 @@ function OwnNote({
 }: Readonly<Omit<ContentProps, "children" | "noteShown"> & { panel: NotePanel }>) {
   const { id } = panel.highlight;
 
-  const saved = useCallback(
-    (itemRevision: number, note: Readonly<NoteView>): void => {
-      editHighlights((was) => withNote(was, id, note), itemRevision, "search");
-      announce(HIGHLIGHT_NOTE.saved);
+  const stored = useCallback(
+    (note: Readonly<NoteView>, itemRevision: number | null = null): void => {
+      editHighlights((was) => withNote(was, id, note), itemRevision);
     },
-    [id, editHighlights, announce],
+    [id, editHighlights],
   );
 
   return (
@@ -214,7 +219,8 @@ function OwnNote({
       highlight={view.items.find((each) => each.id === id) ?? panel.highlight}
       at={panel.at}
       unsavedRef={unsaved}
-      saved={saved}
+      stored={stored}
+      announce={announce}
       close={closeNote}
     />
   );

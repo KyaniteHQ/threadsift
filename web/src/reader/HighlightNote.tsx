@@ -8,7 +8,7 @@ import { useEscape, useFocusOnMount } from "../base/use-form.ts";
 import { firstMarkOf } from "./highlight-ids.ts";
 import type { NotePanel } from "./highlights-context.ts";
 import { NoteField, Refusals } from "./NoteBox.tsx";
-import { HIGHLIGHT_NOTE, NOTE_KEEP_MINE, NOTE_SAVE, NOTE_USE_NEWER } from "./reader-text.ts";
+import { HIGHLIGHT_NOTE, NOTE_SAVE } from "./reader-text.ts";
 import { readerTitleOf } from "./reader-title.ts";
 import { Act } from "./SelectionActions.tsx";
 import { useNote } from "./use-note.ts";
@@ -44,13 +44,15 @@ export function HighlightNote({
   highlight: { id, note: read },
   at,
   unsavedRef,
-  saved,
+  stored,
+  announce,
   close,
 }: Readonly<
   Pick<NotePanel, "highlight" | "at"> & {
     item: NamedItem;
     unsavedRef: RefObject<HTMLElement | null>;
-    saved: (itemRevision: number, note: Readonly<NoteView>) => void;
+    stored: (note: Readonly<NoteView>, itemRevision?: number) => void;
+    announce: (text: string) => void;
     close: () => void;
   }
 >) {
@@ -60,24 +62,25 @@ export function HighlightNote({
   const popover = usePlacedPopover(anchor);
   const leave = useLeave(popover, anchor, close);
 
-  const keep = useCallback(
+  const saved = useCallback(
     (itemRevision: number, note: Readonly<NoteView>): void => {
-      saved(itemRevision, note);
+      stored(note, itemRevision);
+      announce(HIGHLIGHT_NOTE.saved);
       leave();
     },
-    [saved, leave],
+    [stored, announce, leave],
   );
 
-  const note = useNote(item, read, { field, saved: keep, highlight: id });
+  const note = useNote(item, read, { field, saved, changed: stored, highlight: id });
   const { newer, dirty, pending } = note;
 
   useFocusOnMount(field);
 
   useEffect(() => {
-    if (newer !== null && document.activeElement === document.body) {
-      field.current?.focus({ preventScroll: true });
-    }
-  }, [newer]);
+    if (newer === null) return;
+
+    popover.current?.querySelector(".nt-newer")?.scrollIntoView({ block: "nearest" });
+  }, [newer, popover]);
 
   useEffect(() => {
     unsavedRef.current = dirty || pending ? field.current : null;
@@ -94,10 +97,6 @@ export function HighlightNote({
     popover,
   );
 
-  const cancel = useCallback((): void => {
-    if (!pending) leave();
-  }, [pending, leave]);
-
   return (
     <div ref={popover} popover="manual" className="hl-pop hl-writing">
       <div className="hl-form">
@@ -106,21 +105,10 @@ export function HighlightNote({
         <Refusals note={note} />
       </div>
       <div className="hl-acts">
-        {newer === null ? (
-          <Act off={!note.canSave} press={note.save}>
-            {NOTE_SAVE}
-          </Act>
-        ) : (
-          <>
-            <Act off={pending} press={note.keepMine}>
-              {NOTE_KEEP_MINE}
-            </Act>
-            <Act off={pending} press={note.takeNewer}>
-              {NOTE_USE_NEWER}
-            </Act>
-          </>
-        )}
-        <Act off={pending} press={cancel}>
+        <Act off={!note.canSave} press={note.save}>
+          {NOTE_SAVE}
+        </Act>
+        <Act off={pending} press={leave}>
           {SETTINGS.cancel}
         </Act>
       </div>

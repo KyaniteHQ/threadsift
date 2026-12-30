@@ -752,7 +752,15 @@
   color: var(--text);
 }
 .hl-form .nt-text {
+  max-height: 25dvh;
   margin: 0;
+  overflow-y: auto;
+}
+.hl-form .nt-acts {
+  position: sticky;
+  bottom: calc(var(--s2) * -1);
+  padding-bottom: var(--s2);
+  background: var(--surface-2);
 }
 .app .hl-form > .nt-field:focus-visible {
   outline-color: var(--on-toast);
@@ -807,6 +815,9 @@
   max-width: none;
   margin: 0;
 }
+.app[data-bp~="phone"] .hl-writing:has(.nt-newer) {
+  max-height: calc(100dvh - var(--s4-5) - var(--s4));
+}
 .app[data-bp~="phone"] .hl-acts {
   flex-wrap: wrap;
 }
@@ -816,6 +827,7 @@
 }
 .app[data-bp~="phone"] .hl-acts .hl-edit {
   flex-basis: 100%;
+  order: -1;
 }
 
 .nt-field {

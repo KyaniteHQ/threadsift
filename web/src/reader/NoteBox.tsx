@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef } from "react";
-import type { ChangeEvent, ComponentProps, ReactNode, RefObject } from "react";
+import type { ChangeEvent, ComponentProps, RefObject } from "react";
 
 import type { NoteView } from "../../../src/core/contract/note-contract.ts";
 import { NOTE_TITLE } from "../../../src/core/contract/reader-text.ts";
@@ -24,22 +24,41 @@ import {
 import { useNote } from "./use-note.ts";
 import type { NamedItem } from "./use-note.ts";
 
-function Newer({ note, children }: Readonly<{ note: NoteView; children: ReactNode }>) {
+type NoteEdit = Readonly<ReturnType<typeof useNote>>;
+
+function Newer({
+  note,
+  pending,
+  tooLong,
+  keepMine,
+  takeNewer,
+}: Readonly<{ note: NoteView }> &
+  Pick<NoteEdit, "pending" | "tooLong" | "keepMine" | "takeNewer">) {
   return (
     <div className="nt-newer">
       <p className="nt-msg">{NOTE_CHANGED}</p>
       <blockquote className="nt-text" dir="auto" aria-label={NOTE_NEWER_LABEL}>
         {note.body ?? <span className="nt-msg">{NOTE_NEWER_EMPTY}</span>}
       </blockquote>
-      {children}
+      <div className="nt-acts">
+        <button
+          type="button"
+          className="btn btn-acc"
+          aria-disabled={pending || tooLong}
+          onClick={keepMine}
+        >
+          {NOTE_KEEP_MINE}
+        </button>
+        <button type="button" className="btn" aria-disabled={pending} onClick={takeNewer}>
+          {NOTE_USE_NEWER}
+        </button>
+      </div>
     </div>
   );
 }
 
-type NoteEdit = Readonly<ReturnType<typeof useNote>>;
-
-export function Refusals({ note, children }: Readonly<{ note: NoteEdit; children?: ReactNode }>) {
-  const { failed, refused, replaced, gone, tooLong, newer } = note;
+export function Refusals({ note }: Readonly<{ note: NoteEdit }>) {
+  const { failed, refused, replaced, gone, tooLong, newer, pending, keepMine, takeNewer } = note;
 
   return (
     <>
@@ -49,22 +68,17 @@ export function Refusals({ note, children }: Readonly<{ note: NoteEdit; children
       <AssertiveNote className="nt-msg">{gone ? NOTE_GONE : null}</AssertiveNote>
       <AssertiveNote className="nt-msg">{tooLong ? NOTE_TOO_LONG : null}</AssertiveNote>
       <AssertiveNote as="div">
-        {newer === null ? null : <Newer note={newer}>{children}</Newer>}
+        {newer === null ? null : (
+          <Newer
+            note={newer}
+            pending={pending}
+            tooLong={tooLong}
+            keepMine={keepMine}
+            takeNewer={takeNewer}
+          />
+        )}
       </AssertiveNote>
     </>
-  );
-}
-
-function Choices({ pending, keepMine, takeNewer }: NoteEdit) {
-  return (
-    <div className="nt-acts">
-      <button type="button" className="btn btn-acc" aria-disabled={pending} onClick={keepMine}>
-        {NOTE_KEEP_MINE}
-      </button>
-      <button type="button" className="btn" aria-disabled={pending} onClick={takeNewer}>
-        {NOTE_USE_NEWER}
-      </button>
-    </div>
   );
 }
 
@@ -184,9 +198,7 @@ export function NoteBox(props: Parameters<typeof useNoteBox>[0]) {
         justSaved={note.justSaved}
         save={saveFromButton}
       />
-      <Refusals note={note}>
-        <Choices {...note} />
-      </Refusals>
+      <Refusals note={note} />
     </section>
   );
 }

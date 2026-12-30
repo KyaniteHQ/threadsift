@@ -74,6 +74,7 @@ export function popupPage() {
     getClientRects: () => [RECT],
     attachEvent: NOTHING,
     detachEvent: NOTHING,
+    scrollIntoView: NOTHING,
     showPopover(this: HTMLElement) {
       open.add(this);
     },
