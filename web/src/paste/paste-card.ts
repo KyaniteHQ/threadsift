@@ -3,7 +3,7 @@ import { whereOf } from "../../../src/core/contract/link-place.ts";
 import { isGitHubLink } from "../../../src/core/contract/links.ts";
 import { isRetryable, readOutcomeOf } from "../../../src/core/contract/read-outcome.ts";
 import type { ReadCause } from "../../../src/core/contract/read-outcome.ts";
-import { isXStoppedReadNote } from "../../../src/core/contract/x-read-note.ts";
+import { isXReaderFailure, isXStoppedReadNote } from "../../../src/core/contract/x-read-note.ts";
 import { filled } from "../base/filled.ts";
 import {
   CARD_TITLES,
@@ -12,6 +12,7 @@ import {
   LAST_TRIED,
   MAYBE_PRIVATE,
   NOTICES,
+  TEXT_OWED,
   failureTitleOf,
   noticeDetail,
   processingTitle,
@@ -109,13 +110,7 @@ function noteOf(item: Readonly<Item>): ReadNote | null {
   return item.title === null ? noteOfCause(read.cause) : "title-kept";
 }
 
-type SavedOutcome =
-  | "added"
-  | "digested"
-  | "refreshed"
-  | "unchanged"
-  | "redigested"
-  | "digest-failed";
+type SavedOutcome = "added" | "digested" | "refreshed" | "unchanged" | "redigested";
 
 function holdsNewDigest(item: Readonly<Item>): boolean {
   return item.digestTitle !== null && item.digestOutcome === "none";
@@ -130,8 +125,6 @@ function savedOutcomeOf(item: Readonly<Item>, change: ItemChange): SavedOutcome 
     case "known":
       return "unchanged";
     case "digest-retried":
-      if (item.digestOutcome === "failed") return "digest-failed";
-
       return holdsNewDigest(item) ? "redigested" : "unchanged";
     default:
       return change satisfies never;
@@ -164,9 +157,11 @@ function reasonOf(item: Readonly<Item>, key: ReadNote | null) {
 
 function readResult(item: Readonly<Item>) {
   const key = noteOf(item);
-  const reason = reasonOf(item, key);
+  const owed = item.linkOnly && isXReaderFailure(item.xNote);
+  const reason = joined([owed ? TEXT_OWED : null, reasonOf(item, key)], " ");
   const saved =
     item.xNote === null ||
+    owed ||
     key === null ||
     key === "x-fewer-replies" ||
     isXStoppedReadNote(item.xNote)
@@ -183,7 +178,9 @@ export function fetchNote(item: Readonly<Item>): string | null {
 }
 
 function digestNotice(item: Readonly<Item>): string | null {
-  return item.digestOutcome === "failed" ? digestFailureText(item.digestTitle !== null) : null;
+  return item.digestOutcome === "failed"
+    ? digestFailureText(item.digestFailure, item.digestTitle !== null)
+    : null;
 }
 
 export function itemNotice(item: Readonly<Item>): string | null {
@@ -207,13 +204,13 @@ const PLAIN = { name: null, wait: null, itemTitle: null, links: [] } as const;
 
 function savedFace(item: Readonly<Item>, change: ItemChange): Face {
   const outcome = savedOutcomeOf(item, change);
-  const failed = outcome === "digest-failed";
-  const note = failed ? fetchNote(item) : itemNotice(item);
+  const failure = change === "digest-retried" ? digestNotice(item) : null;
+  const note = failure === null ? itemNotice(item) : fetchNote(item);
 
   return {
     ...PLAIN,
-    ...savedLook(failed || note !== null, outcome),
-    title: failed ? digestFailureText(item.digestTitle !== null) : CARD_TITLES[outcome],
+    ...savedLook(failure !== null || note !== null, outcome),
+    title: failure ?? CARD_TITLES[outcome],
     name: nameOf(item),
     note,
     itemTitle: item.shownTitle,

@@ -4,8 +4,9 @@ import { it } from "vitest";
 import type { TestContext } from "vitest";
 
 import { ItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
+import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { Instance } from "./instance.ts";
-import { NO_AI_ADDRESS, paste, saveProvider } from "./library-fixtures.ts";
+import { NO_AI_ADDRESS, paste, saveProvider, tickedAt } from "./library-fixtures.ts";
 
 async function keyRefused(t: TestContext, slug: string) {
   const instance = await Instance.start({ fakeAiAddress: NO_AI_ADDRESS });
@@ -36,6 +37,7 @@ it("retries a Digest that failed for a wrong key when the Item still shows an ol
     "create trigger note_opened after insert on jobs begin insert into opened values (new.kind, new.item_id); end",
   );
   await saveProvider(instance);
+  await tickedAt(instance, Date.now() + MINUTE_MS);
   assert.equal(instance.database.rowCount("opened", "kind = 'digest' and item_id = ?", id), 1);
 });
 

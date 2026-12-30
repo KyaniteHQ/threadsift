@@ -1,4 +1,5 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
@@ -20,12 +21,8 @@ function highlightsDropped(db: Database, itemId: number, ids: ReadonlyArray<numb
   ] as const;
 }
 
-export function commentHighlightsDropped(
-  db: Database,
-  itemId: number,
-  commentIds: ReadonlyArray<string>,
-) {
-  const held = and(eq(highlights.itemId, itemId), among(highlights.commentId, commentIds));
+function placedHighlightsDropped(db: Database, itemId: number, place: SQL) {
+  const held = and(eq(highlights.itemId, itemId), place);
 
   return [
     db
@@ -35,6 +32,18 @@ export function commentHighlightsDropped(
       ),
     db.delete(highlights).where(held),
   ] as const;
+}
+
+export function commentHighlightsDropped(
+  db: Database,
+  itemId: number,
+  commentIds: ReadonlyArray<string>,
+) {
+  return placedHighlightsDropped(db, itemId, among(highlights.commentId, commentIds));
+}
+
+export function postHighlightsDropped(db: Database, itemId: number) {
+  return placedHighlightsDropped(db, itemId, isNull(highlights.commentId));
 }
 
 export type EmptiedFor = "absent" | "refetch";
@@ -76,6 +85,10 @@ export function itemContentDropped(db: Database, itemId: number) {
   ] as const;
 }
 
+export function digestPartsDropped(db: Database, itemId: number) {
+  return itemPartsDropped(db, eq(items.id, itemId), DIGEST_PART_KINDS);
+}
+
 type HeldHighlights = ReadonlyArray<Readonly<HighlightRow>>;
 
 export interface Redigested {
@@ -93,7 +106,7 @@ export function redigestedItem(
   { generation, comments, fetched }: Readonly<Redigested>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [
-    itemPartsDropped(db, eq(items.id, itemId), DIGEST_PART_KINDS),
+    digestPartsDropped(db, itemId),
     ...reanchoredComments(db, itemId, comments.held, comments.staying),
     regeneratedItem(db, itemId, generation, fetched),
     ...commentPartWrites(db, eq(items.id, itemId), comments.staying),

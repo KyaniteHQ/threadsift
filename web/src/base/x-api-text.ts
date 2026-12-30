@@ -91,25 +91,23 @@ export const X_API_TEXT = {
 } as const;
 
 export const X_API_NOTICES = {
-  "api-not-set-up":
-    "Couldn’t read this X post because no paid X API token is saved. Save one or choose another reader under X posts in Settings.",
   "api-key-unopened":
-    "Couldn’t read this X post because the saved paid X API token can’t be opened. Replace it or choose another reader under X posts in Settings.",
+    "Threadsift can’t open your saved X API token. Save it again under X posts in Settings.",
   "api-key-rejected":
-    "Couldn’t read this X post because the paid X API rejected the saved token. Replace it under X posts in Settings.",
+    "X rejected your saved X API token. Replace it under X posts in Settings. Threadsift tries again every day.",
   "api-not-enrolled":
-    "Couldn’t read this X post because the X developer app isn’t enrolled in the pay-per-use package. Enroll it on X, then try again.",
+    "Your X developer app isn’t enrolled in the pay-per-use package. Enroll it on X. Threadsift tries again every day.",
   "api-ip-blocked":
-    "Couldn’t read this X post because this instance’s IP address isn’t on your X allowlist. Add it on X, then try again.",
+    "This instance’s IP address isn’t on your X allowlist. Add it on X. Threadsift tries again every day.",
   "api-out-of-credits":
-    "Couldn’t read this X post because your X account is out of credits or hit its spending limit. Add credits or raise the limit on X, then try again.",
+    "Your X API credit is used up or your spending limit on X is reached. Add credits or raise the limit on X. Threadsift tries again every day.",
   "api-refused":
     "Couldn’t read this X post because the paid X API refused the request. Check your X developer account or try again later.",
-  "api-unreachable": "Couldn’t reach the paid X API to read this X post. Try again later.",
+  "api-unreachable": "The X API doesn’t answer. Threadsift tries again every day.",
   "api-answer-unreadable":
     "Couldn’t read this X post because the paid X API gave no readable answer. Try again later.",
   "api-not-repeated":
-    "The paid read of this X post didn’t finish. Threadsift didn’t repeat it by itself, because X already counted a read of this post today and could bill it again. Choose Try again to pay for another read.",
+    "The paid read of this X post didn’t finish. Threadsift didn’t repeat it by itself, because X may have counted it already and could bill it again. Choose Try again to pay for another read.",
   "api-replies-over-limit":
     "The X post was saved without some of its replies or quoted posts because the paid X API limit was reached. The day limit resets at 00:00 UTC. If the item limit was reached, raise it under X posts in Settings.",
   "api-replies-rate-limited":

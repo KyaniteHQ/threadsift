@@ -1,3 +1,5 @@
+import { REDDIT_BOX_ORIGIN, X_BOX_ORIGIN } from "../core/contract/official-box.ts";
+
 const DOCUMENT_POLICY = [
   "default-src 'self'",
   "script-src 'self'",
@@ -6,7 +8,7 @@ const DOCUMENT_POLICY = [
   "font-src 'self'",
   "connect-src 'self'",
   "media-src 'none'",
-  "frame-src 'none'",
+  `frame-src ${X_BOX_ORIGIN} ${REDDIT_BOX_ORIGIN}`,
   "worker-src 'none'",
   "object-src 'none'",
   "base-uri 'none'",

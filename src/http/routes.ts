@@ -23,6 +23,7 @@ import { registerItemDetailRoute } from "../features/item/http/item-detail-route
 import { registerItemRoutes } from "../features/item/http/item-routes.ts";
 import { registerNoteRoutes } from "../features/item/http/note-routes.ts";
 import { registerOpenItemRoute } from "../features/item/http/open-item-route.ts";
+import { registerPastedTextRoutes } from "../features/item/http/pasted-text-routes.ts";
 import { registerBatchRoutes } from "../features/paste/http/batch-routes.ts";
 import { registerBookmarkWindowRoute } from "../features/paste/http/bookmark-window-route.ts";
 import { registerImportRoute } from "../features/paste/http/import-route.ts";
@@ -50,6 +51,7 @@ export function registerRoutes(
     registerItemDetailRoute,
     registerHighlightRoutes,
     registerNoteRoutes,
+    registerPastedTextRoutes,
     registerBatchRoutes,
     registerBookmarkWindowRoute,
     registerImportRoute,

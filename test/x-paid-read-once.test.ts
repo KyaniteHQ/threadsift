@@ -3,16 +3,19 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { z } from "zod";
 
-import { DAY_MS, startOfUtcDay } from "../src/core/contract/time-units.ts";
+import { DAY_MS, HOUR_MS, startOfUtcDay } from "../src/core/contract/time-units.ts";
 import { X_API_DAY_LIMIT_MICROS } from "../src/core/contract/x-api-contract.ts";
 import { itemSpentOn, utcDayOf } from "../src/features/x/core/x-api-spend.ts";
+import { atClock } from "./clock-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { until } from "./library-fixtures.ts";
+import { tickedAt, until } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
 import { ROOT_ID, lookup, post, searchPage } from "./x-api-fixtures.ts";
 import { X_API_DEFAULT_LIMITS } from "./x-check-fixtures.ts";
 
 const LINK = `https://x.com/reader_one/status/${ROOT_ID}`;
+
+const LOOKUP = `/2/tweets/${ROOT_ID}`;
 
 const JobSchema = z.object({ state: z.string(), attempts: z.number() });
 
@@ -22,7 +25,10 @@ describe("a paid read of an X post whose answer was not saved", () => {
   let instance: Instance;
   let server: Awaited<ReturnType<typeof listening>>;
   let asked: Array<string> = [];
-  let answers: (path: string) => Response;
+  let answers: (
+    path: string,
+    outgoing: Readonly<{ destroy: () => void }>,
+  ) => Promise<Response> | Response;
 
   const fetchJob = () =>
     instance.database
@@ -35,6 +41,40 @@ describe("a paid read of an X post whose answer was not saved", () => {
     assert.ok(row !== undefined);
 
     return row;
+  };
+
+  const readerChosen = async (reader: string) => {
+    assert.equal((await instance.send("PUT", "/api/settings/x", { reader })).status, 200);
+  };
+
+  const onlyTheUnpaidIsRead = async (now: number) => {
+    const unpaid = "1900000000000000300";
+
+    instance.database.exec(
+      "insert into items (source, kind, normalized_url, original_url, saved_at, fetch_result) values ('x', 'x-post', ?1, ?1, 1, 'not-requested')",
+      `https://x.com/i/status/${unpaid}`,
+    );
+    assert.equal(
+      (await instance.send("PUT", "/api/settings/x-api", { token: "synthetic" })).status,
+      200,
+    );
+    answers = (path) =>
+      Response.json(
+        path.startsWith("/2/tweets/search")
+          ? searchPage([])
+          : lookup(post({ id: unpaid, conversationId: unpaid })),
+      );
+    await tickedAt(instance, now);
+    await tickedAt(instance, now + HOUR_MS);
+    assert.equal(instance.database.rowCount("items", `post_text = 'Post ${unpaid}'`), 1);
+    assert.equal(
+      instance.database.rowCount(
+        "scheduled_runs",
+        `task = 'owed-x-release' and last_run_at = ${String(now + HOUR_MS)}`,
+      ),
+      1,
+    );
+    assert.equal(asked.filter((path) => path === LOOKUP).length, 1);
   };
 
   const retried = async () => {
@@ -54,12 +94,16 @@ describe("a paid read of an X post whose answer was not saved", () => {
       Response.json(
         path.startsWith("/2/tweets/search") ? searchPage([]) : lookup(post({ id: ROOT_ID })),
       );
-    server = await listening((request) => {
+    server = await listening((request, { outgoing }) => {
       const { pathname } = new URL(request.url);
 
       if (pathname.startsWith("/2/tweets")) asked.push(pathname);
 
-      return answers(pathname);
+      return answers(pathname, {
+        destroy: () => {
+          outgoing.destroy();
+        },
+      });
     });
     instance = await Instance.start({ secretKey: SECRET_KEY, xApiOrigin: server.url });
     await instance.setUp();
@@ -121,6 +165,77 @@ describe("a paid read of an X post whose answer was not saved", () => {
 
     assert.equal(asked.length, paid);
     assert.equal(item().note, "api-not-repeated");
+  });
+
+  it("is not paid again when the process stopped during the read and starts again two days later", async () => {
+    const { promise: stopped, resolve: stop } = Promise.withResolvers<null>();
+
+    answers = async (path) => {
+      if (path === LOOKUP) await stopped;
+
+      return Response.json(path === LOOKUP ? lookup(post({ id: ROOT_ID })) : searchPage([]));
+    };
+    assert.equal((await instance.send("POST", "/api/items", { url: LINK })).status, 201);
+    await until(
+      "the post was asked for",
+      () => asked.length,
+      (times) => times === 1,
+    );
+
+    instance.database.exec("update jobs set claim_expires = 0 where kind = 'fetch'");
+
+    const later = Date.now() + 2 * DAY_MS;
+
+    await atClock(
+      () => later,
+      async () => {
+        await instance.tick();
+        await until("the fetch ended", fetchJob, (job) => job?.state === "done");
+      },
+    );
+    stop(null);
+    assert.equal(asked.length, 1);
+    assert.equal(item().note, "api-not-repeated");
+  });
+
+  it("is not paid again on the next day or after the token is saved again when X got the request and its answer was lost", async () => {
+    answers = (_, { destroy }) => {
+      destroy();
+
+      return new Response();
+    };
+    assert.equal((await instance.send("POST", "/api/items", { url: LINK })).status, 201);
+    await until("the read ended", item, ({ note }) => note !== null);
+    assert.deepEqual([item().note, asked.length], ["api-not-repeated", 1]);
+
+    await tickedAt(instance, Date.now() + DAY_MS + HOUR_MS);
+    await onlyTheUnpaidIsRead(Date.now() + 2 * DAY_MS);
+    assert.equal(item().note, "api-not-repeated");
+  });
+
+  it("is not paid again when the process stopped during the read, another reader was chosen and the API is back", async () => {
+    const { promise: stopped, resolve: stop } = Promise.withResolvers<null>();
+
+    answers = async (path) => {
+      if (path === LOOKUP) await stopped;
+
+      return Response.json(lookup(post({ id: ROOT_ID })));
+    };
+    assert.equal((await instance.send("POST", "/api/items", { url: LINK })).status, 201);
+    await until(
+      "the post was asked for",
+      () => asked.length,
+      (times) => times === 1,
+    );
+    await readerChosen("grok-bot");
+    instance.database.exec("update jobs set claim_expires = 0 where kind = 'fetch'");
+    await instance.tick();
+    await until("the fetch ended", fetchJob, (job) => job?.state === "done");
+    stop(null);
+    assert.equal(item().note, "bot-not-set-up");
+
+    await readerChosen("x-api");
+    await onlyTheUnpaidIsRead(Date.now() + HOUR_MS);
   });
 
   it("waits for the next UTC day when the day's limit is spent, or until the owner raises it", async () => {

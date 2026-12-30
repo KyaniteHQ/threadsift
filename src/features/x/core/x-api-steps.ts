@@ -3,10 +3,11 @@ import { startOfNextUtcDay } from "../../../core/contract/time-units.ts";
 import { X_POST_ABSENT } from "../../../core/contract/x-read-note.ts";
 import type { XStoppedReadNote } from "../../../core/contract/x-read-note.ts";
 import type { Fetched } from "../../source/core/details.ts";
-import { concludedOfRefusal } from "./x-api-answer.ts";
+import { NOT_REPEATED, concludedOfRefusal } from "./x-api-answer.ts";
 import type { XApiAnswer } from "./x-api-answer.ts";
 import { threadOf } from "./x-api-map.ts";
 import type { XApiReads } from "./x-api-map.ts";
+import type { Metered } from "./x-api-metered.ts";
 import type { XApiRequest } from "./x-api-plan.ts";
 import { parsedLookup, parsedPage, rootState } from "./x-api-posts.ts";
 import { lessSpentThan } from "./x-api-spend.ts";
@@ -113,7 +114,11 @@ function laterStep(reads: Readonly<XApiReads>, request: Readonly<XApiRequest>, t
       };
 }
 
-function failedStep(reads: Readonly<XApiReads>, answer: Exclude<XApiAnswer, { kind: "ok" }>): Step {
+function failedStep(
+  reads: Readonly<XApiReads>,
+  answer: Exclude<XApiAnswer, { kind: "ok" }>,
+  paid: boolean,
+): Step {
   const why = answer.kind === "limited" ? "api-rate-limited" : answer.reason;
 
   if (reads.root !== null) return { kind: "finished", why };
@@ -123,14 +128,18 @@ function failedStep(reads: Readonly<XApiReads>, answer: Exclude<XApiAnswer, { ki
     fetched:
       answer.kind === "limited"
         ? { status: "waiting", until: answer.until, limited: true, wait: X_API_RATE_WAIT }
-        : concludedOfRefusal(answer.reason),
+        : paid
+          ? NOT_REPEATED
+          : concludedOfRefusal(answer.reason),
   };
 }
 
 export function appliedStep(
   reads: Readonly<XApiReads>,
   request: Readonly<XApiRequest>,
-  answer: Readonly<XApiAnswer>,
+  { answer, charge }: Readonly<Metered>,
 ): Step {
-  return answer.kind === "ok" ? laterStep(reads, request, answer.text) : failedStep(reads, answer);
+  return answer.kind === "ok"
+    ? laterStep(reads, request, answer.text)
+    : failedStep(reads, answer, charge.micros > 0);
 }

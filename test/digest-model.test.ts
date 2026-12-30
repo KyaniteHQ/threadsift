@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
+import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { MAX_STALE_REQUEUES } from "../src/core/jobs/job-retry.ts";
 import { digestInstructions } from "../src/features/digest/core/digest-instructions.ts";
 import { fakeAnswer, fakeFailure } from "../tools/sample-instance/fake-claude.ts";
@@ -12,7 +13,7 @@ import { fakeModel } from "./fake-model.ts";
 import { generationOf } from "./grok-bot-provider-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { jobRow, untilRetried } from "./job-fixtures.ts";
-import { jobLoopIdle, saveProvider, until } from "./library-fixtures.ts";
+import { jobLoopIdle, saveProvider, tickedAt, until } from "./library-fixtures.ts";
 import type { Listening } from "./loopback-server.ts";
 import { pastedThread, readerOf, replyOf, threadOf } from "./reader-thread-fixtures.ts";
 
@@ -135,6 +136,7 @@ describe("a Digest that the model writes", () => {
       itemId,
     );
     await saveProvider(instance);
+    await tickedAt(instance, Date.now() + MINUTE_MS);
     await until(
       "the Digest is written again",
       () =>

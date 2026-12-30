@@ -7,7 +7,7 @@ The seed list of the public demo, approved by the owner. A new link needs his ap
 - **GitHub.** The repository is not archived, and its README is under MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, CC0-1.0 or Unlicense. Check `gh api repos/<owner>/<name> --jq '.license.spdx_id, .archived'`, the licence file, and the README for separate terms.
 - **Articles.** The owner wrote it, or its own page states CC BY, CC BY-SA or CC0 for the text. NC and ND rule it out.
 - **X.** Only the owner's own posts, without replies or quoted posts of others ([X developer terms](architecture/decisions-and-evidence.md#x-developer-terms)).
-- **Reddit.** None. Threadsift stores no Reddit text, and Reddit requires a written agreement to host its content.
+- **Reddit.** None. Threadsift reads no Reddit text, and Reddit requires a written agreement to host its content.
 
 ## Credits
 

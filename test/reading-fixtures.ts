@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { TestContext } from "vitest";
 
 import { itemRevisions, items } from "../src/core/schema/schema.ts";
 import { publishFetched } from "../src/features/item/core/item-publish.ts";
 import type { FetchedContent } from "../src/features/item/core/item-publish.ts";
+import { searchRebuilt } from "../src/features/item/core/search-rebuilt.ts";
 import { Instance } from "./instance.ts";
 
 type Database = Instance["core"]["db"];
@@ -59,6 +60,14 @@ export async function storedVersions(db: Database, id: number) {
   assert.ok(row);
 
   return row;
+}
+
+export async function indexed({ core }: Instance): Promise<void> {
+  const rebuilt = await searchRebuilt(core, sql`1`);
+  const [first, ...rest] = rebuilt?.writes ?? [];
+
+  assert.ok(first !== undefined, "the search index is built again over the stored Items");
+  await core.db.batch([first, ...rest]);
 }
 
 export async function opens(instance: Instance, id: number): Promise<void> {

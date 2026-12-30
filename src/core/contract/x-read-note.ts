@@ -48,4 +48,33 @@ export function isXFetchRetryNote(note: XReadNote | null): note is XFetchRetryNo
   return X_FETCH_RETRY_NOTES.some((retryNote) => retryNote === note);
 }
 
+export const X_READER_FAILURES = {
+  "grok-bot": ["bot-key-unopened", "bot-address-refused", "bot-failed", "bot-timed-out"],
+  "x-api": [
+    "api-key-unopened",
+    "api-key-rejected",
+    "api-not-enrolled",
+    "api-ip-blocked",
+    "api-out-of-credits",
+    "api-unreachable",
+  ],
+} as const satisfies Readonly<Record<string, ReadonlyArray<XReadNote>>>;
+
+export function isXReaderFailure(note: XReadNote | null): boolean {
+  return Object.values(X_READER_FAILURES).some((failures) =>
+    failures.some((each) => each === note),
+  );
+}
+
+export function isNoReaderNote(note: XReadNote | null): boolean {
+  return note === "bot-not-set-up" || note === "api-not-set-up";
+}
+
+export const X_OWED_READ_NOTES = [
+  "bot-not-set-up",
+  "api-not-set-up",
+  ...X_READER_FAILURES["grok-bot"],
+  ...X_READER_FAILURES["x-api"],
+] as const;
+
 export const X_POST_ABSENT = { status: "status", note: "x-post-absent" } as const;

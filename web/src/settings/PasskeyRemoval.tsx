@@ -5,10 +5,10 @@ import { LOGIN, OWNER_KEY, PASSKEY } from "../base/access-text.ts";
 import { filled } from "../base/filled.ts";
 import { useEscape, useField, useFocusOnMount, useSubmit } from "../base/use-form.ts";
 import { removePasskey } from "../data/passkey-api.ts";
+import { Answers } from "../kit/ConfirmAction.tsx";
 import { OwnerKeyField, UsernameHint, useOwnerKeyVisibility } from "../kit/OwnerKeyField.tsx";
 import { SendingContext } from "../kit/sending-context.ts";
 import { SETTING_FORM } from "../kit/SettingParts.tsx";
-import { Answers } from "./ConfirmAccessAction.tsx";
 
 type Refusal = Exclude<Awaited<ReturnType<typeof removePasskey>>["kind"], "ok">;
 

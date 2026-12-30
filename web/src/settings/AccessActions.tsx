@@ -4,7 +4,7 @@ import { LOGIN, SETTINGS } from "../base/access-text.ts";
 import { plural } from "../base/plural.ts";
 import { logOutEveryBrowser } from "../data/access-api.ts";
 import { useShell } from "../frame/shell-context.ts";
-import { ConfirmAccessAction } from "./ConfirmAccessAction.tsx";
+import { ConfirmAction } from "../kit/ConfirmAction.tsx";
 
 export function SignOutAll() {
   const { start } = useShell().signOut;
@@ -25,7 +25,7 @@ export function SignOutAll() {
   }, [start]);
 
   return (
-    <ConfirmAccessAction
+    <ConfirmAction
       label={SETTINGS.signOutAll}
       question={SETTINGS.signOutAsk}
       busyLabel={SETTINGS.signingOut}
@@ -40,7 +40,7 @@ export function RevokeAll({
   act,
 }: Readonly<{ count: number; act: () => Promise<"done" | "changed"> }>) {
   return (
-    <ConfirmAccessAction
+    <ConfirmAction
       label={SETTINGS.revokeAll}
       question={plural(count, SETTINGS.revokeOneAsk, SETTINGS.revokeManyAsk)}
       busyLabel={SETTINGS.revoking}

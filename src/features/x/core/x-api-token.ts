@@ -19,6 +19,7 @@ import type {
   XApiVerifyResult,
 } from "../../../core/contract/x-api-contract.ts";
 import { writeWakingFetches } from "../../../core/jobs/job-waiting.ts";
+import { OWED_X_TASK, owedReadsDue } from "../../../core/jobs/scheduled-run.ts";
 import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
@@ -26,6 +27,7 @@ import { xApiSettings } from "../../../core/schema/schema.ts";
 import { CREDITS_PATH, balanceUsdOf } from "./x-api-credits.ts";
 import { meteredUsageRead } from "./x-api-metered.ts";
 import { spentOn, utcDayOf } from "./x-api-spend.ts";
+import { balanceForgotten } from "./x-check-state.ts";
 import { checkView } from "./x-check-view.ts";
 
 type XApiPorts = Pick<Ports, "db" | "secrets">;
@@ -110,10 +112,10 @@ export async function readXApiSettings(ports: Readonly<XApiPorts>): Promise<XApi
 
 export async function writeStartingXFetches(
   ports: Readonly<WakePorts>,
-  write: BatchItem<"sqlite">,
+  ...writes: ReadonlyArray<BatchItem<"sqlite">>
 ): Promise<void> {
   await writeWakingFetches(ports, [X_API_BUDGET_WAIT, X_API_RATE_WAIT], {
-    writes: [write],
+    writes: [evenIfOvertaken(owedReadsDue(ports.db, OWED_X_TASK)), ...writes],
     now: Date.now(),
   });
 }
@@ -134,6 +136,7 @@ export async function saveXApiToken(
         .values({ id: 1, sealedToken })
         .onConflictDoUpdate({ target: xApiSettings.id, set: { sealedToken } }),
     ),
+    evenIfOvertaken(balanceForgotten(ports.db)),
   );
 
   return readXApiSettings(ports);

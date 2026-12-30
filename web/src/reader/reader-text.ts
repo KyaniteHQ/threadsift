@@ -4,11 +4,12 @@ import { collapsed, groupedNumber } from "../../../src/core/contract/format.ts";
 import { CONTEXT_CODE_POINTS } from "../../../src/core/contract/highlight-anchor.ts";
 import type { Source } from "../../../src/core/contract/item-contract.ts";
 import { NOTE_MAX_CODE_POINTS } from "../../../src/core/contract/note-contract.ts";
+import { PASTED_TEXT_BYTES } from "../../../src/core/contract/pasted-text-contract.ts";
 import { UNTITLED } from "../../../src/core/contract/reader-text.ts";
 import { STORED_PICTURE_TEXT } from "../../../src/core/contract/reader-url.ts";
 import { filled } from "../base/filled.ts";
 import { plural } from "../base/plural.ts";
-import { CARD_TITLES, digestFailureText } from "../base/text.ts";
+import { CARD_TITLES, DIGEST_FAILURE_CAUSES, digestFailureText } from "../base/text.ts";
 import { PICTURE_LABEL } from "../data/item-text.ts";
 
 export const MORE_LABEL = "More";
@@ -18,26 +19,54 @@ export const READER_LOADING = "Loading item…";
 export const READER_FAILED = "Couldn’t load this item.";
 export const READER_STALE = "Couldn’t reload this item. Showing an earlier copy.";
 export const DIGEST_PENDING = CARD_TITLES.digesting;
-const DIGEST_FAILURE_CAUSES = {
-  "key-refused": "The provider rejected its key or sign-in. Check it in Settings.",
-  "provider-down": "The provider was busy or didn’t answer after 3 tries. It may work later.",
-  "text-refused":
-    "The provider’s content filter refused this item’s text. Another model or provider may accept it.",
-  "answer-unusable": "The provider didn’t return a usable digest. Another model may do better.",
-  "model-unusable": "The provider rejected the saved model or effort level. Change it in Settings.",
-  "provider-unset": "The provider isn’t set up or can’t be used. Check it in Settings.",
-  "text-unreadable": "Threadsift couldn’t read this item’s saved text from storage.",
-  "text-too-long": "This item’s title and details alone are too long for the provider.",
-  "text-empty": "This item has no readable text or comments for a digest.",
-  "gave-up": "Threadsift ran out of tries with no recorded reason. It may work later.",
-  interrupted: "This digest is unfinished. Run it again to finish it.",
-} as const satisfies Readonly<Record<DigestFailure, string>>;
-
 export function digestFailureNote(failure: DigestFailure, hasDigest: boolean): string {
-  return `${digestFailureText(hasDigest)}. ${DIGEST_FAILURE_CAUSES[failure]}`;
+  return `${digestFailureText(failure, hasDigest)}. ${DIGEST_FAILURE_CAUSES[failure]}`;
 }
 
 export const NO_POST_TEXT = "This item has no post text.";
+
+export const OFFICIAL_BOX = {
+  name: "The post on {source}",
+  gone: "{source} no longer shows this post.",
+  silent: "{source} didn’t show this post.",
+  open: "Open it on {source}.",
+} as const;
+
+export const PASTED_TEXT = {
+  missing:
+    "Reddit doesn’t let Threadsift read this post. Paste the text here if you want it sorted and searchable.",
+  paste: "Paste the text",
+  edit: "Edit the text",
+  field: "Text of the post",
+  save: "Save the text",
+  cancel: "Cancel",
+  saved: "Text saved",
+  remove: "Remove the text",
+  removing: "Removing…",
+  removeAsk:
+    "Remove this item’s text? Its digest and the highlights in the text go too. You can’t get them back. The title and your note stay.",
+  removed: "Text removed",
+  tooLong: `This text is over the limit of ${groupedNumber(PASTED_TEXT_BYTES)} bytes. Shorten it to save.`,
+} as const;
+
+export const TEXT_NOT_SAVED = {
+  changed:
+    "This item changed, so your text wasn’t saved. It is still in the field. Check the item, then save again.",
+  failed: "Couldn’t confirm whether this text was saved. It is still in the field. Try again.",
+  restoring:
+    "Couldn’t save this text during a restore. It is still in the field. Save again after the restore finishes, or cancel it under Backup in Settings.",
+  "library-changed":
+    "Couldn’t save this text because a restore replaced the library after this page loaded. Copy it from the field, then reload the page.",
+} as const;
+
+export const TEXT_NOT_REMOVED = {
+  changed: "This item changed, so its text wasn’t removed. Check the item, then remove it again.",
+  failed: "Couldn’t confirm that the text was removed. Try again.",
+  restoring:
+    "Couldn’t remove this text during a restore. Remove it after the restore finishes, or cancel it under Backup in Settings.",
+  "library-changed":
+    "Couldn’t remove this text because a restore replaced the library after this page loaded. Reload the page.",
+} as const;
 
 export const NO_README = "This repository has no Markdown README.";
 export const GITHUB_TOPICS_LABEL = "Topics on GitHub";

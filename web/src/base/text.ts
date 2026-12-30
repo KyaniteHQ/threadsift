@@ -1,3 +1,5 @@
+import { PROVIDER_FAILURES } from "../../../src/core/contract/digest-failure.ts";
+import type { DigestFailure } from "../../../src/core/contract/digest-failure.ts";
 import type { FetchFailure } from "../../../src/core/contract/fetch-results.ts";
 import type { FailureReason, Source } from "../../../src/core/contract/item-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
@@ -92,6 +94,8 @@ const NOTICE_DETAILS: Readonly<Partial<Record<NoticeKey, string>>> = {
 };
 
 export const MAYBE_PRIVATE = "If it is private, add a GitHub token in Settings.";
+
+export const TEXT_OWED = "Text not read yet.";
 
 export const LAST_TRIED = "Last tried {when}.";
 
@@ -279,9 +283,30 @@ export const SAVED_COMMENT = "Saved comment";
 const DIGEST_FAILED = "Digest failed";
 const DIGEST_UPDATE_FAILED = "Digest update failed";
 
-export function digestFailureText(hasDigest: boolean): string {
-  return hasDigest ? DIGEST_UPDATE_FAILED : DIGEST_FAILED;
+const DIGEST_OWED = "Not sorted yet";
+
+export function digestFailureText(failure: DigestFailure, hasDigest: boolean): string {
+  if (hasDigest) return DIGEST_UPDATE_FAILED;
+
+  return [...PROVIDER_FAILURES, "provider-unset"].includes(failure) ? DIGEST_OWED : DIGEST_FAILED;
 }
+
+export const DIGEST_FAILURE_CAUSES = {
+  "key-refused":
+    "The provider rejected its key or sign-in. Check it in Settings. Threadsift tries again every day.",
+  "provider-down": "The provider was busy or didn’t answer. Threadsift tries again every day.",
+  "text-refused":
+    "The provider’s content filter refused this item’s text. Another model or provider may accept it.",
+  "answer-unusable": "The provider didn’t return a usable digest. Another model may do better.",
+  "model-unusable":
+    "The provider rejected the saved model or effort level. Change it in Settings. Threadsift tries again every day.",
+  "provider-unset": "The provider isn’t set up or can’t be used. Check it in Settings.",
+  "text-unreadable": "Threadsift couldn’t read this item’s saved text from storage.",
+  "text-too-long": "This item’s title and details alone are too long for the provider.",
+  "text-empty": "This item has no readable text or comments for a digest.",
+  "gave-up": "Threadsift ran out of tries with no recorded reason. It may work later.",
+  interrupted: "This digest is unfinished. Run it again to finish it.",
+} as const satisfies Readonly<Record<DigestFailure, string>>;
 
 export const FIELD_TEXT = {
   required: "This field is required.",

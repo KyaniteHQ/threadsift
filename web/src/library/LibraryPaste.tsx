@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { PasteBox } from "../paste/PasteBox.tsx";
+import { ServiceLines } from "./ServiceLines.tsx";
 import { useLibraryPaste } from "./use-library-paste.ts";
 import type { LibraryView } from "./use-library-view.ts";
 import { WaitingLinks } from "./WaitingLinks.tsx";
@@ -29,5 +30,10 @@ export function LibraryPasteBox({
 export function LibraryWaitingLinks() {
   const links = useContext(PasteContext);
 
-  return links === null ? null : <WaitingLinks {...links} />;
+  return links === null ? null : (
+    <>
+      <ServiceLines services={links.waiting.services} />
+      <WaitingLinks {...links} />
+    </>
+  );
 }

@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { communityOf } from "../../../core/contract/link-place.ts";
 import type { LinkPlace } from "../../../core/contract/link-place.ts";
@@ -34,7 +34,6 @@ export function linkPartWrites(db: Database, links: ReadonlyArray<SavedLink>) {
         .where(
           and(
             sql`${items.normalizedUrl} = json_extract(part.value, '$.u')`,
-            isNull(items.fetchedAt),
             holdsNoRow(db, searchParts, eq(searchParts.itemId, items.id)),
           ),
         ),

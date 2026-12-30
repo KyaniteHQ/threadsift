@@ -84,6 +84,8 @@ export function refusalOf(answer: Readonly<XApiAnswer>): XApiRefusal {
   return answer.kind === "limited" ? "api-rate-limited" : "api-refused";
 }
 
+export const NOT_REPEATED: Concluded = { status: "unreadable", note: "api-not-repeated" };
+
 export function concludedOfRefusal(reason: XApiRefusal): Concluded {
   switch (reason) {
     case "secret-missing":

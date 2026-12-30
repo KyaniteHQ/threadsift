@@ -36,6 +36,18 @@ function idsOf(parts: ReadonlyArray<CodePart>): ReadonlyArray<number> {
   return parts.flatMap(({ highlights }) => (highlights === null ? [] : highlightIds(highlights)));
 }
 
+export function CodeParts({ parts }: Readonly<{ parts: ReadonlyArray<CodePart> }>) {
+  return parts.map(({ key, text, highlights }) =>
+    highlights === null ? (
+      text
+    ) : (
+      <Mark key={key} data-highlights={highlights}>
+        {text}
+      </Mark>
+    ),
+  );
+}
+
 export function CodeBlock({ parts }: Readonly<{ parts: ReadonlyArray<CodePart> }>) {
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useOpenOnReveal(({ id }) => idsOf(parts).includes(id));
@@ -55,15 +67,7 @@ export function CodeBlock({ parts }: Readonly<{ parts: ReadonlyArray<CodePart> }
       <div className="sxw">
         <pre className="sx" data-label={codeName(lines)}>
           <code>
-            {parts.map(({ key, text: part, highlights }) =>
-              highlights === null ? (
-                part
-              ) : (
-                <Mark key={key} data-highlights={highlights}>
-                  {part}
-                </Mark>
-              ),
-            )}
+            <CodeParts parts={parts} />
           </code>
         </pre>
       </div>

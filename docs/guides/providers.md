@@ -49,7 +49,7 @@ For Claude Code and Codex, use **Model and effort** in Settings to choose what r
    claude setup-token
    ```
 
-   Or make an API key in the [Claude Console](https://platform.claude.com). It spends the credit of your Console organization, not your Claude plan. When the credit or the spending limit is used up, Verify says so and new Digests fail. Once there is credit again, press **Save** under **AI Provider** to make the missing Digests.
+   Or make an API key in the [Claude Console](https://platform.claude.com). It spends the credit of your Console organization, not your Claude plan. When the credit or the spending limit is used up, Verify says so and new Digests fail. Threadsift tries one of the missing Digests again every day and makes the rest once that works. To start sooner when there is credit again, press **Save** under **AI Provider**.
 
    Start the container with the token in the `CLAUDE_CODE_OAUTH_TOKEN` environment variable, or with the key in `ANTHROPIC_API_KEY`. When both are set, Claude Code uses the key. Keep `--env-file "$HOME/threadsift.env"` on the run command, because a container started without it has no secret key, and add `--env` with the variable's name beside it. Set the variable when the container starts. An export in a later `podman exec` shell does not reach the running app.
 
@@ -105,7 +105,7 @@ The bot runs in Grok's cloud, so it needs a public `https` address for the Insta
 
 To make Digests and Related Items with Grok Bot too, open **Settings**, then **AI Provider**. Choose "Grok Bot" as the Provider, press **Save**, then press **Verify**.
 
-In **Settings**, then **X posts**, choose the reader of pasted X links: Auto (the default), Grok Bot or X API (paid). With Auto chosen, the help beside **Read X links with** names the reader it would use now. Auto uses the bot when it can send. Otherwise it uses the X API when a Bearer token is saved, which spends your X API credit. With neither, the link stays a Link-only Item.
+In **Settings**, then **X posts**, choose the reader of pasted X links: Auto (the default), Grok Bot or X API (paid). With Auto chosen, the help beside **Read X links with** names the reader it would use now. Auto uses the bot when it can send. Otherwise it uses the X API when a Bearer token is saved, which spends your X API credit. With neither, the link stays a Link-only Item that shows the post in X's own box. Threadsift reads it after you connect a reader.
 
 When you ask the bot to import all your bookmarks, it saves the links first. If Grok Bot reads the threads, its X archive search allows 30 calls a minute and 1,000 a day. Reading replies for thousands of bookmarks can take days. X does not publish limits for the bot's bookmark tools.
 

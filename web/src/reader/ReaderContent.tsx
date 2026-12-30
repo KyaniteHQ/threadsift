@@ -79,6 +79,7 @@ export function ReaderContent({
         <XAttributionScope value={attribution}>
           <Original
             announce={announce}
+            reload={actions.reload}
             tryAgain={tryAgain}
             item={item}
             detail={detail}

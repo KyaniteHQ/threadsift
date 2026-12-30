@@ -1,3 +1,4 @@
+import { postMarkdown } from "../../../core/contract/pasted-text-contract.ts";
 import { searchPiece } from "../../../core/contract/search-marks.ts";
 import { projectText } from "../../../core/contract/text-projection.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -23,6 +24,7 @@ type RankedRow = Awaited<ReturnType<typeof rankedItems>>[number];
 
 function placeText(
   { kind, body }: RankedRow["ranked"],
+  from: RankedRow["source"],
   words: ReadonlyArray<string>,
 ): string | null {
   if (body === null) return null;
@@ -30,7 +32,9 @@ function placeText(
 
   const source = searchPiece(body, words, MARKDOWN_AROUND);
 
-  return source === null ? null : searchPiece(projectText(source), words);
+  return source === null
+    ? null
+    : searchPiece(projectText(kind === "post-text" ? postMarkdown(from, source) : source), words);
 }
 
 function answered(
@@ -42,7 +46,7 @@ function answered(
   return {
     items: rows.map(({ ranked, ...item }) => ({
       ...item,
-      match: { kind: ranked.kind, text: placeText(ranked, words) },
+      match: { kind: ranked.kind, text: placeText(ranked, item.source, words) },
     })),
     next: null,
     counts: filterCounts(counts),

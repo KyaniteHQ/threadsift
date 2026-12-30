@@ -64,7 +64,7 @@ async function stepOf(
       : { step: unaffordable(reads, { day: room.day, micros: room.spentMicros }), tally };
   }
 
-  return { step: appliedStep(reads, next.request, answered.sent.answer), tally: answered.tally };
+  return { step: appliedStep(reads, next.request, answered.sent), tally: answered.tally };
 }
 
 async function readAll(run: Readonly<Run>, statusId: string) {

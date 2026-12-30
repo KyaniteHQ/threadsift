@@ -131,6 +131,14 @@
   overflow-wrap: normal;
   white-space: pre;
 }
+.md .rd-pasted {
+  padding: 0;
+  overflow-x: visible;
+  background: none;
+  font: inherit;
+  unicode-bidi: plaintext;
+  white-space: pre-wrap;
+}
 .md .code.folded pre {
   max-height: calc(var(--t-code) * var(--lh-code) * var(--code-fold-lines) + var(--code-pad-y) * 2);
   overflow-y: hidden;

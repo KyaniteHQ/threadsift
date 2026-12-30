@@ -5,6 +5,7 @@ import { inspect } from "node:util";
 import { AiSettingsViewSchema } from "../src/core/contract/ai-settings-contract.ts";
 import type { SuppliedDigest } from "../src/core/contract/digest-schema.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
+import { atClock } from "./clock-fixtures.ts";
 import type { Instance, Json } from "./instance.ts";
 import { reply, thread } from "./x-thread-fixtures.ts";
 
@@ -133,6 +134,15 @@ export const jobLoopIdle = (instance: Instance) =>
         `state = 'running' or (state = 'queued' and next_attempt_at <= ${String(Date.now())})`,
       ),
     (due) => due === 0,
+  );
+
+export const tickedAt = (instance: Instance, now: number) =>
+  atClock(
+    () => now,
+    async () => {
+      await instance.tick();
+      await jobLoopIdle(instance);
+    },
   );
 
 export function inOrder<Item>(

@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
-import { searchRebuilt } from "../src/features/item/core/search-rebuilt.ts";
 import { readPick, versionsHold, versionOf } from "../src/features/related/core/related-input.ts";
 import { countedCalls } from "./database-calls.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
+import { indexed } from "./reading-fixtures.ts";
 import { fresh, restoredVersion } from "./restore-generation-fixtures.ts";
 import { seededLibrary, servedReads } from "./served-reads.ts";
 import type { ServedRead } from "./served-reads.ts";
@@ -107,11 +107,7 @@ describe("every GET route of the served document", () => {
       `${WORDS} %`,
     );
 
-    const rebuilt = await searchRebuilt(instance.core, sql`1`);
-    const [first, ...rest] = rebuilt?.writes ?? [];
-
-    assert.ok(first !== undefined, "the search index is rebuilt over the planted state");
-    await instance.core.db.batch([first, ...rest]);
+    await indexed(instance);
 
     assert.deepEqual(await showing(), []);
     assert.deepEqual(await relatedShown(instance), ["A page"]);

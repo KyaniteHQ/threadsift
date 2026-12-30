@@ -31,10 +31,12 @@
 ## Reddit
 
 - Nothing reads the text or the comments of a Reddit post: Reddit's User Agreement forbids scraping without written consent, anonymous `.json` answers 403, and Reddit gives no new API keys. The title, author and community come from its embed service, `oembed`. A plug-in is never asked for a Reddit link.
+- The owner can paste the text by hand. A pasted text is as untrusted as a fetched one, and the read of the title never touches it. A new text, or none, ends the Digest of the old one, also one that still runs.
 
 ## X API
 
-- A stopped read is never retried by itself, or X bills it twice. A job whose earlier attempt failed after X counted a read of the Item, today or within the hour before midnight UTC, ends with the note `api-not-repeated`, and only the owner reads again.
+- Only a read that surely cost nothing is tried again by itself: one that X refused, or whose connection never opened. After a read that X may have billed, the Item has to wait for the owner.
+- A stopped read is never retried by itself, or X bills it twice. A job whose earlier attempt failed after X counted a read of the Item, on any day since the hour before that attempt was due, ends with the note `api-not-repeated`, and only the owner reads again.
 - A refresh never replaces a thread with one that holds fewer replies.
 
 ### Spend limits and the counter
@@ -54,6 +56,14 @@ Only replies by other people count toward `X_REPLIES_MIN` and `X_REPLIES_KEPT_MA
 ### The check against X
 
 The check of a caller's X thread compares by exact rules, with no measure of similarity. It does not cover a Paste's own `content`, the tail of a post that X cut, or media.
+
+## The official boxes of X and Reddit
+
+- The Reader frames `platform.twitter.com/embed/Tweet.html` and `embed.reddit.com`, and loads no script of either company in the app. Neither address is documented. What the box posts to the page was read from the boxes themselves in December 2026: X sends `twttr.private.resize` or `twttr.private.no_results`, Reddit sends `resize.embed` and nothing for a missing post. When no height comes within 10 seconds, the Reader shows a link and hides the frame but keeps it, because one real post took longer.
+- The frame has `allow-same-origin`, or both boxes stay empty. That is safe only while its address is another origin, so `officialPostOf` builds it from two constant origins and a checked post id or path, never from a stored address.
+- Links inside the box do nothing, because the sandbox allows no new window. The link beside it opens the post.
+- X and Reddit see the reader's network address and which post it is, not the address of the Instance. Reddit's box also sets a cookie on reddit.com and loads an advertising partner. Whoever runs Threadsift for others must check the rules of both companies first.
+- Reddit's box refuses a browser without a window, so no screenshot tool or screen check may open a Reddit Item.
 
 ## Plug-ins
 
