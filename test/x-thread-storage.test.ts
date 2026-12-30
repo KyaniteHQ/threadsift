@@ -60,7 +60,7 @@ describe("an X thread is stored like a Reddit thread, read in the Reader and reb
     );
 
     const listed = (
-      await instance.read("GET", "/api/items?source=x", ItemReadResponseSchema)
+      await instance.read("GET", "/api/v1/items?source=x", ItemReadResponseSchema)
     ).items.find(({ id }) => id === item.id);
 
     assert.deepEqual(listed?.commentCount, { filter: "kept", shown: 1, kept: 1, total: 6 });
@@ -116,7 +116,7 @@ describe("an X thread is stored like a Reddit thread, read in the Reader and reb
   it("deletes the Item with its thread rows", async () => {
     const id = xClient(instance).itemIdOf(STORED);
 
-    assert.equal((await instance.send("DELETE", `/api/items/${String(id)}`)).status, 204);
+    assert.equal((await instance.send("DELETE", `/api/v1/items/${String(id)}`)).status, 204);
     assert.equal(
       instance.database.count(
         "select (select count(*) from thread_comments where item_id = ?) + (select count(*) from threads where item_id = ?) as n",

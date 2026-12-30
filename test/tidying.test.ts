@@ -92,6 +92,7 @@ describe("a Tidying", () => {
     assert.deepEqual(await library.shown(), [
       {
         id,
+        caller: null,
         items: 6,
         topicsJoined: 2,
         groupsMoved: 1,

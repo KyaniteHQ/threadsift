@@ -4,6 +4,8 @@ import { z } from "zod";
 import { DEMO_REFUSAL } from "../core/contract/error-wire.ts";
 import { demoReadOf } from "./access.ts";
 
+export const API_V1 = "/api/v1";
+
 const INFO = {
   openapi: "3.1.0",
   info: { title: "Threadsift", version: "1" },
@@ -79,8 +81,13 @@ const DEMO_REFUSALS = {
   },
 } as const;
 
-export function servedDocument(app: OpenAPIHono, demo = false): string {
+export function servedDocument(app: OpenAPIHono, demo = false, under = `${API_V1}/`): string {
   const document = app.getOpenAPI31Document(INFO);
+
+  document.paths = Object.fromEntries(
+    Object.entries(document.paths ?? {}).filter(([path]) => path.startsWith(under)),
+  );
+
   if (demo) {
     const publicGets = new Set(
       app.routes

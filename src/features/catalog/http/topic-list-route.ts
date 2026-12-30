@@ -16,8 +16,8 @@ const READER = access("read", { demoRead: true });
 
 const listTopicsRoute = createRoute({
   method: "get",
-  path: "/api/topics",
-  ...gated(READER),
+  path: "/api/v1/topics",
+  ...gated(READER, "List the Topics that have Items."),
   request: { query: TopicListQuerySchema },
   responses: {
     ...accessRefusals(READER),

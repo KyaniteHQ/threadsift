@@ -66,7 +66,7 @@ export async function saveProvider(instance: Instance): Promise<void> {
 }
 
 export async function deleteItem(instance: Instance, id: number): Promise<void> {
-  assert.equal((await instance.send("DELETE", `/api/items/${String(id)}`)).status, 204);
+  assert.equal((await instance.send("DELETE", `/api/v1/items/${String(id)}`)).status, 204);
 }
 
 const LAST_STATE = { depth: 3, maxArrayLength: 10, maxStringLength: 200, breakLength: Infinity };
@@ -188,7 +188,7 @@ export async function paste(instance: Instance, slug: string, fixture: Fixture):
   const supplied = fixture.content === undefined ? { page } : { content: fixture.content };
   const request = fixture.noDigest === true ? { url, ...supplied } : { url, ...supplied, digest };
 
-  const { item } = await instance.read("POST", "/api/items", SavedItemResponseSchema, request);
+  const { item } = await instance.read("POST", "/api/v1/items", SavedItemResponseSchema, request);
 
   if (fixture.unsettled !== true) await instance.settledItem(item.id);
   if (fixture.noDigest !== true) {

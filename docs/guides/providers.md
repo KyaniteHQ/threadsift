@@ -91,7 +91,7 @@ When the app cannot start Codex, Settings lists "Codex in this container" under 
 
 When Settings shows "This provider isn’t available on this instance. Choose another provider." for Codex, the log names the cause. The app refuses Codex when its configuration adds tools or instructions, from `/etc/codex`, an administrator requirement, or `/data/codex/config.toml`. It also refuses Codex when `AGENTS.md`, `AGENTS.override.md` or `skills` in `/data/codex` holds anything, because the app keeps them empty so Codex loads no instructions from them. Remove the extra configuration or content, or choose another Provider.
 
-Run no `codex` command in that home before step 2. A command that loads Codex's skills, such as `codex debug prompt-input`, creates a `skills/.system` folder in that home, and the app then refuses the home. If that happened, remove `/data/codex/skills` yourself and restart.
+Run no `codex` command in that home before step 2. A command that loads Codex's skills, such as `codex debug prompt-input`, creates a folder `.system` under `skills` in that home, and the app then refuses the home. If that happened, remove `/data/codex/skills` yourself and restart.
 
 ### Follow OpenAI's sign-in rules
 

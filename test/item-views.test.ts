@@ -119,7 +119,7 @@ it("container lists and counts only the new Items in To read and every Item in A
   });
 
   const listed = (query: string) =>
-    instance.read("GET", `/api/items${query}`, ItemListResponseSchema);
+    instance.read("GET", `/api/v1/items${query}`, ItemListResponseSchema);
 
   await inOrder(ITEM_VIEWS, async (view) => {
     const { items: rows, counts } = await listed(`?view=${view}`);
@@ -137,8 +137,8 @@ it("container lists and counts only the new Items in To read and every Item in A
   });
 
   assert.deepEqual(await listed(""), await listed("?view=all"));
-  assert.equal((await instance.send("GET", "/api/items?view=read")).status, 400);
-  assert.equal((await instance.send("GET", "/api/items?view=")).status, 400);
+  assert.equal((await instance.send("GET", "/api/v1/items?view=read")).status, 400);
+  assert.equal((await instance.send("GET", "/api/v1/items?view=")).status, 400);
 });
 
 it("container pages a view in each order and under each filter, and skips and repeats no Item whose state stayed while others changed", async (t) => {
@@ -183,7 +183,7 @@ it("container pages a view in each order and under each filter, and skips and re
 
       const page = await instance.read(
         "GET",
-        `/api/items?${params.toString()}`,
+        `/api/v1/items?${params.toString()}`,
         ItemPageResponseSchema,
       );
 

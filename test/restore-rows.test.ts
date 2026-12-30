@@ -97,7 +97,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     );
     const found = await Promise.all(
       ["sixth", "third"].map(async (word) =>
-        (await target.read("GET", `/api/items?q=${word}`, ItemListResponseSchema)).items.map(
+        (await target.read("GET", `/api/v1/items?q=${word}`, ItemListResponseSchema)).items.map(
           ({ id }) => id,
         ),
       ),

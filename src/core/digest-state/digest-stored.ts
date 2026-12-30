@@ -124,6 +124,18 @@ export const DIGEST_SOURCE_COLUMNS = {
   digestSource: sql<boolean>`${hasDigestSource()}`.mapWith(Boolean).as("digest_source"),
 };
 
+export function retitled(rows: ReadonlyArray<Readonly<{ id: number; title: string | null }>>) {
+  return rows.flatMap(({ id, title }) => (title === null ? [] : { id, title }));
+}
+
+export function digestsRetitled(db: Database, titles: string) {
+  return db
+    .update(digests)
+    .set({ title: sql`json_extract(named.value, '$.title')` })
+    .from(sql`json_each(${titles}) as named`)
+    .where(sql`${digests.itemId} = json_extract(named.value, '$.id')`);
+}
+
 export function digestReplaced(
   db: Database,
   stored: Readonly<Omit<typeof digests.$inferInsert, "id">>,

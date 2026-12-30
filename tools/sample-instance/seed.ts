@@ -28,7 +28,7 @@ const ITEMS: ReadonlyArray<SeedItem> = PASTE_ORDER.flatMap((key) =>
 const OPENED: ReadonlyArray<string> = ["ups", "stabilizers"];
 
 export async function itemDetail(instance: Readonly<Instance>, id: number) {
-  return ItemDetailResponseSchema.parse(await instance.send("GET", `/api/items/${String(id)}`))
+  return ItemDetailResponseSchema.parse(await instance.send("GET", `/api/v1/items/${String(id)}`))
     .item;
 }
 
@@ -64,7 +64,7 @@ export async function pasteAll(
       content,
       page: page === undefined ? undefined : { ...page, markdown: art + page.markdown },
     };
-    const saved = SavedItemResponseSchema.parse(await instance.send("POST", "/api/items", body));
+    const saved = SavedItemResponseSchema.parse(await instance.send("POST", "/api/v1/items", body));
 
     ids[key] = saved.item.id;
     await until(

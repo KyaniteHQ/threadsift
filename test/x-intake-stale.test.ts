@@ -23,7 +23,7 @@ describe("an answer the task no longer takes publishes nothing, and an unavailab
   it("keeps content that was supplied after the task was sent", async () => {
     const task = await sentIntake(instance);
 
-    const supplied = await instance.send("POST", "/api/items", {
+    const supplied = await instance.send("POST", "/api/v1/items", {
       url: xAddressOf(task.statusId),
       content: suppliedContent(task.statusId),
     });

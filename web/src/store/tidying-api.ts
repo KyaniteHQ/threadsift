@@ -5,10 +5,8 @@ import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
 
 const TIDYINGS_PATH = "/api/tidyings";
 
-export async function fetchTidying(signal: AbortSignal): Promise<Tidying | null> {
-  const { tidyings } = await parsedFrom("GET", TIDYINGS_PATH, TidyingsSchema, { signal });
-
-  return tidyings[0] ?? null;
+export async function fetchTidyings(signal: AbortSignal): Promise<ReadonlyArray<Tidying>> {
+  return (await parsedFrom("GET", TIDYINGS_PATH, TidyingsSchema, { signal })).tidyings;
 }
 
 export async function undoTidying(id: number, database: string): Promise<number> {

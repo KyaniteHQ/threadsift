@@ -105,7 +105,7 @@ describe("each filter counts what every other filter and the search leave, and i
       ["?q=quokka&source=x&tag=shared", { sources: ["article 1"], topics: [], tags: ["beta 1"] }],
     ];
     const answers = await Promise.all(
-      cases.map(([query]) => instance.read("GET", `/api/items${query}`, ItemListResponseSchema)),
+      cases.map(([query]) => instance.read("GET", `/api/v1/items${query}`, ItemListResponseSchema)),
     );
 
     assert.deepEqual(

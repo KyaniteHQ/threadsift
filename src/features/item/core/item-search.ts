@@ -2,6 +2,7 @@ import { postMarkdown } from "../../../core/contract/pasted-text-contract.ts";
 import { searchPiece } from "../../../core/contract/search-marks.ts";
 import { projectText } from "../../../core/contract/text-projection.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { libraryName, libraryRead } from "../../../core/library-hold/library-identity.ts";
 import { countQueries, filterCounts, itemConditions } from "./item-filters.ts";
 import type { ItemFilters } from "./item-filters.ts";
 import { listItems } from "./item-selection.ts";
@@ -38,12 +39,14 @@ function placeText(
 }
 
 function answered(
+  library: string,
   rows: ReadonlyArray<RankedRow>,
   counts: Parameters<typeof filterCounts>[0],
   { words }: Wanted,
   close: boolean,
 ) {
   return {
+    library,
     items: rows.map(({ ranked, ...item }) => ({
       ...item,
       match: { kind: ranked.kind, text: placeText(ranked, item.source, words) },
@@ -64,17 +67,19 @@ export async function foundItems(
   if (terms.length === 0) return listItems(db, filters, place);
 
   const every = everyWord(terms);
-  const [held, exact, ...exactCounts] = await db.batch([
+  const [identity, held, exact, ...exactCounts] = await db.batch([
+    libraryRead(db),
     heldWords(db, terms),
     ...searchQueries(db, filters, every),
   ]);
+  const library = libraryName(identity);
   const near = exact.length === 0 ? await closeWords(db, terms, held) : null;
 
   if (near !== null) {
     const [close, ...closeCounts] = await db.batch(searchQueries(db, filters, near));
 
-    if (close.length > 0) return answered(close, closeCounts, near, true);
+    if (close.length > 0) return answered(library, close, closeCounts, near, true);
   }
 
-  return answered(exact, exactCounts, every, false);
+  return answered(library, exact, exactCounts, every, false);
 }

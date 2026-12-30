@@ -18,10 +18,10 @@ describe("every way a token adds an Item draws on the same daily budget", () => 
   let instance: Instance;
 
   const withPage = (token: AgentToken, address: string) =>
-    instance.sendWithToken(token.value, "POST", "/api/items", { url: address, page: PAGE });
+    instance.sendWithToken(token.value, "POST", "/api/v1/items", { url: address, page: PAGE });
 
   const withContent = (token: AgentToken, postId: string) =>
-    instance.sendWithToken(token.value, "POST", "/api/items", {
+    instance.sendWithToken(token.value, "POST", "/api/v1/items", {
       url: `https://x.com/someone/status/${postId}`,
       content: JSON.stringify(authored(postId)),
     });

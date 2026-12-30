@@ -7,7 +7,7 @@ import { KINDS, SOURCES } from "./item-contract.ts";
 import { ItemImageSchema } from "./item-image.ts";
 import { WAIT_REASONS } from "./job-contract.ts";
 import { SearchMatchSchema } from "./search-contract.ts";
-import { withShownStatus } from "./shown-status.ts";
+import { ShownStatusSchema } from "./shown-status.ts";
 import { X_READ_NOTES } from "./x-read-note.ts";
 
 export const HttpUrlSchema = z.url({ protocol: /^https?$/u });
@@ -16,7 +16,7 @@ export const WaitSchema = z.object({ reason: z.enum(WAIT_REASONS), retryAt: z.nu
 
 export const COVER_CHARACTERS = 640;
 
-export const HIGHLIGHT_LINE_DESCRIPTION = `\`highlightLine\` holds the first line of the newest Highlight, up to ${String(COVER_CHARACTERS)} Unicode code points, or null when the Item has no Highlight. Newest means the latest creation time, then the highest id. A passage that can no longer be found still counts. Grid cards share the title cell height, so a card with no Highlight can have space below its title beside a card with a Highlight.`;
+const HIGHLIGHT_LINE_DESCRIPTION = `\`highlightLine\` holds the first line of the newest Highlight, up to ${String(COVER_CHARACTERS)} Unicode code points, or null when the Item has no Highlight. Newest means the latest creation time, then the highest id. A passage that can no longer be found still counts. Grid cards share the title cell height, so a card with no Highlight can have space below its title beside a card with a Highlight.`;
 
 export const NameListSchema = z.array(z.string()).readonly();
 
@@ -66,14 +66,14 @@ export const ItemBaseSchema = z.object({
     ),
 });
 
-export const ItemSchema = withShownStatus(
-  ItemBaseSchema.extend({
-    highlightLine: z.string().nullable().describe(HIGHLIGHT_LINE_DESCRIPTION),
-    language: z.string().nullable(),
-    description: z.string().nullable(),
-    excerpt: z.string().nullable(),
-    match: SearchMatchSchema.optional(),
-  }),
-);
+export const ItemSchema = ItemBaseSchema.extend({
+  highlightLine: z.string().nullable().describe(HIGHLIGHT_LINE_DESCRIPTION),
+  language: z.string().nullable(),
+  description: z.string().nullable(),
+  excerpt: z.string().nullable(),
+  match: SearchMatchSchema.optional(),
+})
+  .and(ShownStatusSchema)
+  .meta({ id: "Item" });
 
 export type Item = z.infer<typeof ItemSchema>;

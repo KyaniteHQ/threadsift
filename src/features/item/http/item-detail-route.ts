@@ -19,14 +19,17 @@ const READER = access("read", { demoRead: true });
 
 const getItemRoute = createRoute({
   method: "get",
-  path: "/api/items/{id}",
-  ...gated(READER),
+  path: "/api/v1/items/{id}",
+  ...gated(
+    READER,
+    "Read one Item with its full text, comments, Note, Highlights and Related Items.",
+  ),
   request: { params: IdParamSchema },
   responses: {
     ...accessRefusals(READER),
     200: jsonBody(
       ItemDetailResponseSchema,
-      "The Item, with its status, reason, last fetch result, post text and posted date. `comments` holds the comments the Reader shows and the Context stubs they need, in thread order, and its `view` says which: `kept` (a Digest covers the thread and kept some), `nothing-kept` (a Digest covers it and kept none), `unfiltered` (no Digest covers it, so every comment that passes the script's first step shows; `cause` gives precedence to `pending`, then `failed`, then `older`, and finally `not-run` or `no-provider`. Optional `action` is `digest` when a saved Provider can run a Digest over this ready Item, or `provider` when it needs a Provider. It is absent when neither action applies), `removed` (no comment passes the script's first step and no Digest covers the thread, so `nodes` is empty) or `absent` (nothing to show). `received` counts the comments in the stored thread. `commentCount` holds the comments shown out of the total, and null for the views `removed` and `absent`. `images` holds the file-route path, width and height of each stored image whose size was read, for the Reader to reserve its space. `highlights` holds the owner's Highlights, attached and unattached, with the text revisions a new Highlight must name (`POST /api/items/{id}/highlights`). `note` holds the owner's Note and its revision, which `PUT /api/items/{id}/note` must name; revision 0 and a null `body` mean no Note was saved or it was cleared. `relatedPending` is true while a Related Items pick for the Item is queued or running; `GET /api/items/{id}/related-pick` answers that fact alone.",
+      "The Item. `comments.view` says which comments `nodes` holds: `kept` (the ones its Digest kept), `nothing-kept`, `unfiltered` (no Digest covers the thread), `removed` (none is worth showing) or `absent`. `note` and `highlights` are the owner's. `relatedPending` is true while its Related Items are being picked.",
     ),
     404: jsonBody(ErrorResponseSchema, "No Item has this id."),
   },
@@ -41,7 +44,7 @@ const getRelatedPickRoute = createRoute({
     ...accessRefusals(READER),
     200: jsonBody(
       RelatedPickResponseSchema,
-      "`pending` is true while a Related Items pick for the Item is queued or running, the same fact as `relatedPending` in `GET /api/items/{id}`. Poll this until it is false, then read the Item again for its Related Items.",
+      "`pending` is true while a Related Items pick for the Item is queued or running, the same fact as `relatedPending` in `GET /api/v1/items/{id}`. Poll this until it is false, then read the Item again for its Related Items.",
     ),
     404: jsonBody(ErrorResponseSchema, "No Item has this id."),
   },
@@ -49,9 +52,11 @@ const getRelatedPickRoute = createRoute({
 
 export function registerItemDetailRoute(app: OpenAPIHono, ports: Ports): void {
   app.openapi(getItemRoute, async (c) => {
-    const item = await getItem(ports, c.req.valid("param").id);
+    const read = await getItem(ports, c.req.valid("param").id);
 
-    return item === undefined ? notFound(c) : c.json({ item: itemView(item, audienceOf(c)) }, 200);
+    return read === undefined
+      ? notFound(c)
+      : c.json({ library: read.library, item: itemView(read.item, audienceOf(c)) }, 200);
   });
 
   app.openapi(getRelatedPickRoute, async (c) => {

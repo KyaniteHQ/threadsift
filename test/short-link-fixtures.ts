@@ -52,7 +52,7 @@ export async function firstResolved(
 }
 
 export async function pasteVia(instance: Instance, short: string) {
-  const answer = await instance.send("POST", "/api/items", { url: short });
+  const answer = await instance.send("POST", "/api/v1/items", { url: short });
 
   return { status: answer.status, saved: SavedItemResponseSchema.parse(JSON.parse(answer.body)) };
 }

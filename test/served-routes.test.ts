@@ -7,11 +7,12 @@ import { z } from "zod";
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
 import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { BACKUP_TABLES } from "../src/features/backup/core/backup-tables.ts";
+import { servedDocument } from "../src/http/served-document.ts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 
-const DOCUMENT = "/api/openapi.json";
+const DOCUMENT = "/api/v1/openapi.json";
 
 const DocumentSchema = z.looseObject({
   openapi: z.string(),
@@ -129,7 +130,7 @@ describe("every route of the served document", () => {
     instance = await Instance.start();
     await instance.setUp();
     cookie = instance.ownerCookie;
-    document = await instance.read("GET", DOCUMENT, DocumentSchema);
+    document = DocumentSchema.parse(JSON.parse(servedDocument(instance.app, false, "/api/")));
     reads = [
       DOCUMENT,
       ...Object.entries(document.paths).flatMap(([path, methods]) =>
@@ -222,7 +223,7 @@ describe("every route of the served document", () => {
     };
 
     for (const [path, methods] of Object.entries(document.paths)) {
-      const [, kind = ""] = /^\/api\/([\w-]+)\/\{\w+\}/u.exec(path) ?? [];
+      const [, kind = ""] = /^\/api\/(?:v1\/)?([\w-]+)\/\{\w+\}/u.exec(path) ?? [];
 
       if (kind === ANSWERED_BY_THE_BOT || !(kind.replaceAll("-", "_") in BACKUP_TABLES)) continue;
 

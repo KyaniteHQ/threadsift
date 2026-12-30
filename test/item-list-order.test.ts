@@ -25,7 +25,7 @@ describe("the Items the library shows", () => {
   const page = (query: Readonly<Record<string, string>>) =>
     instance.read(
       "GET",
-      `/api/items?${new URLSearchParams(query).toString()}`,
+      `/api/v1/items?${new URLSearchParams(query).toString()}`,
       ItemReadResponseSchema,
     );
 
@@ -110,7 +110,7 @@ describe("the Items the library shows", () => {
     assert.ok(next !== null && next !== undefined);
 
     const asked = async (sort: string) =>
-      (await instance.send("GET", `/api/items?${new URLSearchParams({ sort, cursor: next })}`))
+      (await instance.send("GET", `/api/v1/items?${new URLSearchParams({ sort, cursor: next })}`))
         .status;
 
     assert.deepEqual(

@@ -40,7 +40,7 @@ describe("what a request may do", () => {
     const reader = await createAgentToken(instance, "reader", { scopes: ["read"] });
     const revoked = await createAgentToken(instance, "revoked");
     const statusWith = async (value: string) => {
-      const answer = await instance.request("/api/items", {
+      const answer = await instance.request("/api/v1/items", {
         method: "POST",
         headers: { authorization: `Bearer ${value}`, "content-type": "application/json" },
         body: JSON.stringify({ url: "https://example.com/both" }),

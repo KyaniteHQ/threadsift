@@ -47,7 +47,7 @@ async function inFound(instance: Instance, queries: ReadonlyArray<string>) {
   await inOrder(queries, async (q) => {
     const { items, search } = await instance.read(
       "GET",
-      `/api/items?q=${q}`,
+      `/api/v1/items?q=${q}`,
       ItemListResponseSchema,
     );
 
@@ -90,7 +90,7 @@ describe("a search reads the whole library and says why each Item is found", () 
   afterAll(() => instance.close());
 
   const searched = (query: string) =>
-    instance.read("GET", `/api/items?${query}`, ItemListResponseSchema);
+    instance.read("GET", `/api/v1/items?${query}`, ItemListResponseSchema);
 
   type Case = readonly [query: string, name: string, kind: string, text: string];
 
@@ -153,7 +153,7 @@ describe("a search reads the whole library and says why each Item is found", () 
 
   it("finds nothing for a word that resembles no other, and refuses a cursor", async () => {
     const { items, search } = await searched("q=zebra");
-    const refused = await instance.send("GET", "/api/items?q=gravel&cursor=1.1");
+    const refused = await instance.send("GET", "/api/v1/items?q=gravel&cursor=1.1");
 
     assert.deepEqual([items, search], [[], { close: false, words: ["zebra"] }]);
     assert.equal(refused.status, 400);
@@ -181,7 +181,7 @@ it("finds words only in what the View, the Source, the Topic and the Tag leave",
   const filters = "view=to-read&source=article&topic=rock&tag=dark";
   const { items } = await instance.read(
     "GET",
-    `/api/items?q=basalt&${filters}`,
+    `/api/v1/items?q=basalt&${filters}`,
     ItemListResponseSchema,
   );
 

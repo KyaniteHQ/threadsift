@@ -27,10 +27,10 @@ const listRoute = createRoute({
   method: "get",
   path: "/api/tidyings",
   middleware: OWNER,
-  description: `Read the newest Tidying the owner can still undo, for 7 days. \`items\` is the number of Items it changed. ${accessNote(OWNER)}`,
+  description: `Read the Tidyings the owner can undo: the newest one of the app's own AI (\`caller\` is null) and the newest one of an agent, each at most 7 days old. \`items\` is the number of Items it changed. ${accessNote(OWNER)}`,
   responses: {
     ...accessRefusals(OWNER),
-    200: jsonBody(TidyingsSchema, "One Tidying, or none."),
+    200: jsonBody(TidyingsSchema, "At most two Tidyings, the newest first."),
   },
 });
 
@@ -38,7 +38,7 @@ const undoRoute = createRoute({
   method: "post",
   path: "/api/tidyings/{id}/undo",
   middleware: OWNER,
-  description: `Give the Items of one Tidying the Topic and Tags they had before it. ${accessNote(OWNER)}`,
+  description: `Give the Items of one Tidying the title, Topic and Tags they had before it. ${accessNote(OWNER)}`,
   request: { params: IdParamSchema },
   responses: {
     ...accessRefusals(OWNER),

@@ -53,7 +53,7 @@ export async function signOutAndIn(page: Page, key: string): Promise<void> {
   await signOut(page);
   await page.context().addCookies(session);
   expect(
-    (await page.request.get("/api/items")).status(),
+    (await page.request.get("/api/v1/items")).status(),
     "the session cookie of before the sign out",
   ).toBe(401);
   await page.context().clearCookies();

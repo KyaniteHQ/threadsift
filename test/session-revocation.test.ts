@@ -40,7 +40,7 @@ const withOwner = async (run: (instance: Instance, key: string) => Promise<void>
 };
 
 const itemsStatusWith = async (instance: Instance, cookie: string): Promise<number> =>
-  (await instance.fetch("/api/items", { headers: { cookie } })).status;
+  (await instance.fetch("/api/v1/items", { headers: { cookie } })).status;
 
 describe("the Instance refuses a session cookie with 401 as soon as the owner ends that session", () => {
   it("refuses the cookie of a browser that signed out, when a copy of it is sent again", () =>
@@ -85,7 +85,7 @@ describe("the Instance refuses a session cookie with 401 as soon as the owner en
         [await itemsStatusWith(instance, changer), await itemsStatusWith(instance, other)],
         [401, 401],
       );
-      assert.equal((await instance.send("GET", "/api/items")).status, 200);
+      assert.equal((await instance.send("GET", "/api/v1/items")).status, 200);
     }));
 
   it("keeps the old owner key when the browser that asked for a new one signed out before it was activated", () =>

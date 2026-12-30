@@ -20,7 +20,7 @@ const DELETE_ITEM = access("delete");
 
 const deleteItemRoute = createRoute({
   method: "delete",
-  path: "/api/items/{id}",
+  path: "/api/v1/items/{id}",
   middleware: DELETE_ITEM,
   description: `Delete an Item. ${accessNote(DELETE_ITEM)}`,
   request: { params: IdParamSchema },

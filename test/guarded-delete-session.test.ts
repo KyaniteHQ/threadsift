@@ -46,7 +46,7 @@ it("refuses a delete pressed under another sign-in, and gives each sign-in a nam
 
   assert.equal(held.has(own) || held.has(other), false);
   assert.equal(
-    (await instance.fetch("/api/items", { headers: { cookie: `${name}=${own}` } })).status,
+    (await instance.fetch("/api/v1/items", { headers: { cookie: `${name}=${own}` } })).status,
     401,
   );
   assert.equal(await deleteAnswer(instance, id), "deleted");
@@ -64,7 +64,7 @@ it("keeps an Item when the sign-in ends between the check of the page and the de
   });
   assert.equal(await isStored(core.db, id), true);
 
-  const missing = await instance.send("DELETE", `/api/items/${String(id + 1)}`);
+  const missing = await instance.send("DELETE", `/api/v1/items/${String(id + 1)}`);
 
   assert.equal(missing.status, 404);
   assert.equal(await isStored(core.db, id), true);

@@ -63,7 +63,9 @@ describe("the agent tokens of an Instance", () => {
     assert.equal((await addLink(instance, token, 82)).status, 201);
     assert.equal((await budgetOf(instance, token.id)).kind, "spent");
 
-    const known = await instance.sendWithToken(token.value, "POST", "/api/items", { url: SHORT });
+    const known = await instance.sendWithToken(token.value, "POST", "/api/v1/items", {
+      url: SHORT,
+    });
 
     assert.equal(known.status, 200, known.body);
   });

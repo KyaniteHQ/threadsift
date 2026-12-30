@@ -5,11 +5,15 @@ import { z } from "zod";
 import type { DigestId } from "../../../core/contract/digest-schema.ts";
 import {
   digestOn,
+  digestsRetitled,
   hasAheadDigest,
+  retitled,
   tagIdsInOrder,
 } from "../../../core/digest-state/digest-stored.ts";
+import { tidyingRecorded } from "../../../core/digest-state/tidying-rows.ts";
 import { wokenBotWaits } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { digests, itemRevisions, items, tags, topics } from "../../../core/schema/schema.ts";
 import { itemsUnchanged } from "../../item/core/item-rows.ts";
 import { filedPartWrites } from "../../item/core/search-rebuilt.ts";
@@ -49,6 +53,16 @@ export function namesById(
   return new Map(rows.map(({ id, name }) => [id, name]));
 }
 
+export function namedWords(
+  { topicId, tagIds }: Readonly<Pick<ReadItem, "topicId" | "tagIds">>,
+  names: Readonly<Record<"topics" | "tags", ReadonlyMap<number, string>>>,
+) {
+  return {
+    topic: topicId === null ? null : (names.topics.get(topicId) ?? null),
+    tags: tagIds.flatMap((id) => names.tags.get(id) ?? []),
+  };
+}
+
 export function filed(
   db: Database,
   read: ReadonlyArray<ReadItem>,
@@ -57,13 +71,25 @@ export function filed(
   const changed = new Set(rows.map(({ id }) => id));
   const topicNames = rows.flatMap(({ topic }) => topic ?? []);
   const tagNames = rows.flatMap((row) => row.tags);
+  const titles = jsonArrays(retitled(rows).map((row) => JSON.stringify(row)));
 
   return {
     holds: sql`${itemsUnchanged(read.filter(({ id }) => changed.has(id)))} and ${spelledAsStored(topics, topicNames)} and ${spelledAsStored(tags, tagNames)}`,
     writes: [
       ...filingWrites(db, rows),
+      ...titles.map((list) => digestsRetitled(db, list)),
       ...filedPartWrites(db, rows),
       wokenBotWaits(db, { moved: { kind: "library" }, now: Date.now() }),
     ],
   };
+}
+
+export function tidyingStored(
+  db: Database,
+  read: ReadonlyArray<ReadItem>,
+  recorded: Parameters<typeof tidyingRecorded>[1] & Readonly<{ rows: ReadonlyArray<FiledWords> }>,
+) {
+  const { holds, writes } = filed(db, read, recorded.rows);
+
+  return { holds, writes: [...tidyingRecorded(db, recorded), ...writes] };
 }

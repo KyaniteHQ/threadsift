@@ -1,4 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { getPath } from "hono/utils/url";
 
 import { reasonsOf } from "../core/contract/zod-reasons.ts";
 import type { Ports } from "../core/kernel/ports.ts";
@@ -9,10 +10,21 @@ import { refusingMethods } from "./method-refusals.ts";
 import { verifyPolicies } from "./policy-check.ts";
 import { answerFailure, notFound } from "./refusals.ts";
 import { registerRoutes } from "./routes.ts";
-import { servedDocument } from "./served-document.ts";
+import { API_V1, servedDocument } from "./served-document.ts";
+
+const BOT_ADDRESSES: ReadonlyMap<string, string> = new Map(
+  ["/items", "/items/batch", "/topics"].map((path) => [`/api${path}`, `${API_V1}${path}`]),
+);
+
+export function servedPath(request: Request): string {
+  const path = getPath(request);
+
+  return BOT_ADDRESSES.get(path) ?? path;
+}
 
 export function createApp(ports: Ports, logRecovery: LogRecovery | null = null): OpenAPIHono {
   const app = new OpenAPIHono({
+    getPath: servedPath,
     defaultHook: (result, c) =>
       result.success ? undefined : c.json({ error: reasonsOf(result.error) }, 400),
   });
@@ -25,7 +37,7 @@ export function createApp(ports: Ports, logRecovery: LogRecovery | null = null):
 
   let document: string | undefined;
 
-  app.get("/api/openapi.json", access("read", { demoRead: true }), (c) => {
+  app.get(`${API_V1}/openapi.json`, access("read", { demoRead: true }), (c) => {
     document ??= servedDocument(app, ports.config.demoMode);
 
     return c.body(document, 200, { "content-type": "application/json" });

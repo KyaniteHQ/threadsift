@@ -30,7 +30,7 @@ const saveNoteRoute = createRoute({
   method: "put",
   path: "/api/items/{id}/note",
   middleware: OWNER,
-  description: accessNote(OWNER, " An agent token reads the Note in `GET /api/items/{id}`."),
+  description: accessNote(OWNER, " An agent token reads the Note in `GET /api/v1/items/{id}`."),
   request: { params: IdParamSchema, body: jsonRequest(SaveNoteRequestSchema) },
   responses: {
     ...accessRefusals(OWNER),

@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
+import { libraryRead } from "../../../core/library-hold/library-identity.ts";
 import { githubRepos, items } from "../../../core/schema/schema.ts";
 import { resolvedFile } from "../../../core/stored-files/item-file-objects.ts";
 import { digestRows, openRelatedPick, relatedRows, tagRows } from "./digest-reads.ts";
@@ -32,5 +33,6 @@ export function detailReads(db: Database, id: number) {
     sizedImageRows(db, id),
     relatedRows(db, id),
     openRelatedPick(db, id),
+    libraryRead(db),
   ] as const);
 }

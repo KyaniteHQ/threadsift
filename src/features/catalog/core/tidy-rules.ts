@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { catalogKey } from "../../../core/contract/catalog-key.ts";
+import { catalogKey, spellingsOf } from "../../../core/contract/catalog-key.ts";
 import { codePointCount } from "../../../core/contract/code-points.ts";
 import { CatalogName } from "../../../core/contract/digest-text.ts";
 import { tidySchema } from "../../../core/contract/tidying-contract.ts";
@@ -59,7 +59,7 @@ function namePairs(steps: TidySteps["tags"]): ReadonlyArray<string> {
 
 function vocabulary(names: Names, sent: ReadonlyArray<number>, undone: ReadonlyArray<string>) {
   const keys = new Map(Array.from(names, ([id, name]) => [id, catalogKey(name)]));
-  const spelled = new Map(Array.from(names.values(), (name) => [catalogKey(name), name]));
+  const spelled = spellingsOf(names.values());
   const sources = new Set<string>();
   const targets = new Set<string>();
   const nameOf = (key: string) => spelled.get(key) ?? key;

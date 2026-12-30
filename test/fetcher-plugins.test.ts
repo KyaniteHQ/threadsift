@@ -29,7 +29,7 @@ describe("a self-hoster's fetcher plug-in reads the links it claims, and only th
   afterAll(() => instance.close());
 
   const paste = (url: string, supplied: Supplied = {}) =>
-    instance.read("POST", "/api/items", SavedItemResponseSchema, { url, ...supplied });
+    instance.read("POST", "/api/v1/items", SavedItemResponseSchema, { url, ...supplied });
 
   const pasted = async (url: string, supplied: Supplied = {}) => {
     const { item } = await paste(url, supplied);
@@ -47,7 +47,7 @@ describe("a self-hoster's fetcher plug-in reads the links it claims, and only th
     assert.equal(reader.postText?.includes("FIRSTMARKER"), true);
     assert.equal(reader.title, "From the first plug-in");
 
-    const found = await instance.read("GET", "/api/items?q=FIRSTMARKER", ItemReadResponseSchema);
+    const found = await instance.read("GET", "/api/v1/items?q=FIRSTMARKER", ItemReadResponseSchema);
 
     assert.deepEqual(
       found.items.map(({ id }) => id),

@@ -19,7 +19,15 @@ export const ItemChangedSchema = ItemResponseSchema.extend({
   code: z.literal(ITEM_CHANGED_CODE),
 });
 
-export const ItemDetailResponseSchema = z.object({ item: ItemDetailSchema });
+const LibraryField = {
+  library: z
+    .string()
+    .describe(
+      "Names the library. Send it with a correction; a Restore gives the Instance another one.",
+    ),
+};
+
+export const ItemDetailResponseSchema = z.object({ ...LibraryField, item: ItemDetailSchema });
 
 export const RelatedPickResponseSchema = z.object({ pending: z.boolean() });
 
@@ -33,6 +41,7 @@ const FoundPageSchema = ItemPageResponseSchema.extend({ search: SearchReportSche
 export const ItemListResponseSchema = FoundPageSchema.extend({ counts: FilterCountsSchema });
 
 export const ItemReadResponseSchema = FoundPageSchema.extend({
+  ...LibraryField,
   counts: FilterCountsSchema.optional(),
 });
 

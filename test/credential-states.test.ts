@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { it, onTestFinished } from "vitest";
 import { z } from "zod";
 
+import { servedDocument } from "../src/http/served-document.ts";
 import { snapshotDatabase } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { SAVED_CREDENTIALS } from "./saved-credentials.ts";
@@ -27,16 +28,11 @@ function wordsIn(value: unknown, at: string): ReadonlyArray<readonly [at: string
   return Object.entries(value).flatMap(([key, held]) => wordsIn(held, `${at} ${key}`));
 }
 
-async function settingPathsOf(instance: Instance): Promise<ReadonlyArray<string>> {
-  const answer = await instance.fetch("/api/openapi.json", {
-    headers: { cookie: instance.ownerCookie },
-  });
-
-  assert.equal(answer.status, 200, await answer.clone().text());
-
-  return Object.entries(DocumentSchema.parse(await answer.json()).paths).flatMap(
-    ([path, methods]) =>
-      path.startsWith("/api/settings") && !path.includes("{") && "get" in methods ? [path] : [],
+function settingPathsOf(instance: Instance): ReadonlyArray<string> {
+  return Object.entries(
+    DocumentSchema.parse(JSON.parse(servedDocument(instance.app, false, "/api/"))).paths,
+  ).flatMap(([path, methods]) =>
+    path.startsWith("/api/settings") && !path.includes("{") && "get" in methods ? [path] : [],
   );
 }
 
@@ -91,7 +87,7 @@ it("says of every saved credential in the same words that it is missing or canno
 
   const snapshot = await snapshotDatabase(saved.databaseFile);
   const cookie = saved.ownerCookie;
-  const paths = await settingPathsOf(saved);
+  const paths = settingPathsOf(saved);
   const nothingSaved = await settingsOf(await startedWith(SECRET_KEY), paths);
   const conditions = {
     "nothing is saved and there is no sealing key": {

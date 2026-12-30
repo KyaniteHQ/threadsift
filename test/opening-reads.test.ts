@@ -20,9 +20,9 @@ import { drawn, giveWindow, openOn, reactPage } from "./react-page.ts";
 
 const { createElement } = await import("react");
 
-const LIST = "/api/items?view=to-read&sort=saved-newest";
+const LIST = "/api/v1/items?view=to-read&sort=saved-newest";
 const LOOK = "/api/settings/look";
-const NO_ITEMS = { items: [], next: null, counts: COUNTS };
+const NO_ITEMS = { library: LIBRARY, items: [], next: null, counts: COUNTS };
 
 const ignored = vi.fn<() => void>();
 const signal = () => new AbortController().signal;
@@ -87,7 +87,7 @@ describe("the reads that the page asks for before the session answer", () => {
     await fetchItems(listQueryOf(NO_FILTERS, "saved-newest"), signal());
     await readLook(signal());
 
-    assert.deepEqual(asked.toSorted(), [LIST, LOOK]);
+    assert.deepEqual(asked.toSorted(), [LOOK, LIST]);
     assert.deepEqual(named, [LIBRARY, LIBRARY]);
   });
 

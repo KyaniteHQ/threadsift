@@ -2,13 +2,15 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { afterAll, beforeAll, describe, it } from "vitest";
+import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import { z } from "zod";
 
+import { bookmarkSync, post } from "./bot-bookmark-sync-harness.ts";
 import { ScriptWorld } from "./bot-script-world.ts";
 import { pasteThread } from "./bot-skills-examples.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { listening } from "./loopback-server.ts";
+import { outsideServer } from "./outside-server.ts";
 
 const STATUS_ID = "1999999999999999001";
 
@@ -18,6 +20,8 @@ const SentLinksSchema = z.object({
 
 describe("the script checks the connection, saves, searches and lists topics, and prints one word for each answer of a real Instance", () => {
   let world: ScriptWorld;
+
+  const sync = bookmarkSync(() => world);
 
   const run = async (
     args: ReadonlyArray<string>,
@@ -137,6 +141,13 @@ describe("the script checks the connection, saves, searches and lists topics, an
 
     assert.equal(await run(["check"], addOnly), "ok");
 
+    const readOnly = world.env(world.address, await world.tokenWith("read only", ["read"]));
+
+    assert.equal(
+      await run(["save", link("unsaved", "https://first.test/unsaved")], readOnly),
+      "forbidden",
+    );
+
     const topics = await world.folder.run(["topics", "a".repeat(32)], addOnly);
 
     assert.equal(topics.word, "forbidden");
@@ -148,6 +159,37 @@ describe("the script checks the connection, saves, searches and lists topics, an
 
     assert.equal(update.word, "forbidden");
     assert.match(update.reasons, /only the agent token that Bot setup made/u);
+  });
+
+  it("prints failed for a link whose site cannot be reached now, each time it is sent, and counts a post that has to wait as refused in a batch", async (t) => {
+    const site = await outsideServer(() => new Response(null, { status: 502 }));
+
+    const unreached = vi
+      .spyOn(world.instance.core.network, "get")
+      .mockImplementation(site.network.get);
+
+    t.onTestFinished(async () => {
+      unreached.mockRestore();
+      await site.stop();
+    });
+
+    assert.equal(await run(["save", link("late", "https://late.test/page")]), "failed");
+    assert.equal(await run(["save", link("late", "https://late.test/page")]), "failed");
+    assert.equal(world.instance.database.rowCount("waiting_links"), 1);
+
+    const oneOpened = vi
+      .spyOn(world.instance.core.config, "openingRequestLimit", "get")
+      .mockReturnValue(1);
+
+    t.onTestFinished(() => {
+      oneOpened.mockRestore();
+    });
+
+    const hex = await sync.beginBookmarks();
+    const page = await sync.ids([STATUS_ID, post(1), post(2)]);
+
+    assert.equal(await run(["bookmarks-send", page, "page", hex]), "ok 1 1 1 more");
+    assert.equal(world.instance.database.rowCount("waiting_links"), 2);
   });
 
   it("saves with standard input closed", async () => {

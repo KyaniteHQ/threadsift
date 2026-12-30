@@ -3,12 +3,15 @@ import { useCallback } from "react";
 import { SETTINGS } from "../base/access-text.ts";
 import { useFocusOnMount, useSubmit } from "../base/use-form.ts";
 import type { FieldState } from "../base/use-form.ts";
-import { SETTING_FORM } from "../kit/SettingParts.tsx";
+import { SETTING_FORM, SettingGuide } from "../kit/SettingParts.tsx";
 import { SwapButton } from "../kit/SwapButton.tsx";
 import { DEFAULT_BUDGET_TEXT, useBudgetField } from "./BudgetField.tsx";
 import { TokenFormFields } from "./TokenFormFields.tsx";
 import { useScopes, useTokenCreate } from "./use-token-create.ts";
 import type { Attempting, Creating } from "./use-token-create.ts";
+
+const API_GUIDE_URL =
+  "https://github.com/KyaniteHQ/threadsift/blob/main/skills/threadsift-api/SKILL.md";
 
 type TokenFormProps = Readonly<
   Pick<Creating, "created" | "reread"> & {
@@ -55,6 +58,7 @@ export function TokenForm({
           blocked={blocked}
         />
       </div>
+      <SettingGuide to={API_GUIDE_URL}>{SETTINGS.apiGuide}</SettingGuide>
     </form>
   );
 }

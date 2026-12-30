@@ -7,6 +7,7 @@ import { z } from "zod";
 import { SCOPES } from "../src/core/contract/agent-token-contract.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { createApp } from "../src/http/app.ts";
+import { servedDocument } from "../src/http/served-document.ts";
 import { createAgentToken } from "./agent-token.ts";
 import { Instance } from "./instance.ts";
 
@@ -30,7 +31,9 @@ describe("the served OpenAPI document", () => {
   beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
-    const { paths } = await instance.read("GET", "/api/openapi.json", DocumentSchema);
+    const { paths } = DocumentSchema.parse(
+      JSON.parse(servedDocument(instance.app, false, "/api/")),
+    );
 
     operations = Object.entries(paths).flatMap(([path, methods]) =>
       Object.entries(methods).map(([verb, operation]) => ({
@@ -49,7 +52,7 @@ describe("the served OpenAPI document", () => {
       dailyBudget: null,
     });
     const url = "https://alice:s3cret@example.com/post?token=abc";
-    const saved = await instance.send("POST", "/api/items", {
+    const saved = await instance.send("POST", "/api/v1/items", {
       url,
       page: { title: "Public article", markdown: "Public article." },
     });
@@ -76,13 +79,13 @@ describe("the served OpenAPI document", () => {
     const beforeFiles = await files();
     const publicGets = new Set([
       "/api/session",
-      "/api/openapi.json",
-      "/api/items",
-      "/api/items/{id}",
+      "/api/v1/openapi.json",
+      "/api/v1/items",
+      "/api/v1/items/{id}",
       "/api/items/{id}/status",
       "/api/items/{id}/related-pick",
       "/api/highlights",
-      "/api/topics",
+      "/api/v1/topics",
       "/api/files/items/{id}/{name}",
     ]);
     const concrete = (path: string) =>
@@ -93,18 +96,29 @@ describe("the served OpenAPI document", () => {
         const optional = path === "/api/files/items/{id}/{name}";
         assert.ok((optional ? [200, 400, 404] : [200]).includes(response.status), path);
         assert.equal(response.headers.get("cache-control"), "no-store", path);
-        if (["/api/items", "/api/items/{id}", "/api/items/{id}/status"].includes(path)) {
+        if (["/api/v1/items", "/api/v1/items/{id}", "/api/items/{id}/status"].includes(path)) {
           const body = await response.text();
           assert.ok(body.includes('"originalUrl":"https://example.com/post"'), path);
           assert.doesNotMatch(body, /s3cret|token=abc/u, path);
         }
       }),
     );
-    const answer = await app.request("/api/openapi.json");
+    const answer = await app.request("/api/v1/openapi.json");
 
     assert.equal(answer.status, 200);
 
-    const document = DocumentSchema.parse(await answer.json());
+    const served = await answer.text();
+
+    assert.doesNotMatch(served, /\/api\/(?!v1\/)/u);
+    assert.deepEqual(Object.keys(DocumentSchema.parse(JSON.parse(served)).paths).toSorted(), [
+      "/api/v1/items",
+      "/api/v1/items/batch",
+      "/api/v1/items/{id}",
+      "/api/v1/items/{id}/digest",
+      "/api/v1/topics",
+    ]);
+
+    const document = DocumentSchema.parse(JSON.parse(servedDocument(app, true, "/api/")));
     const refused = new Set([
       "GET /api/ai-tasks/1",
       "GET /share",
@@ -112,7 +126,7 @@ describe("the served OpenAPI document", () => {
       "GET /api/unknown",
       "POST /unknown",
     ]);
-    for (const path of [...Object.keys(document.paths), "/api/openapi.json"]) {
+    for (const path of [...Object.keys(document.paths), "/api/v1/openapi.json"]) {
       refused.add("HEAD " + concrete(path));
       for (const verb of Object.keys(document.paths[path] ?? {})) {
         if (verb !== "get" || !publicGets.has(path)) {
@@ -176,21 +190,22 @@ describe("the served OpenAPI document", () => {
     ]);
     const tokenRoutes = new Set([
       "GET /api/scopes",
-      "GET /api/items",
+      "GET /api/v1/items",
       "GET /api/items/{id}/status",
-      "GET /api/items/{id}",
+      "GET /api/v1/items/{id}",
       "GET /api/items/{id}/related-pick",
       "GET /api/highlights",
       "GET /api/imports/x-bookmarks-marker",
       "GET /api/imports/{name}",
-      "GET /api/topics",
+      "GET /api/v1/topics",
       "GET /api/files/items/{id}/{name}",
-      "POST /api/items",
-      "POST /api/items/batch",
+      "POST /api/v1/items",
+      "POST /api/v1/items/batch",
+      "PATCH /api/v1/items",
       "PUT /api/imports/x-bookmarks-marker",
       "PUT /api/bot/install",
-      "POST /api/items/{id}/digest",
-      "DELETE /api/items/{id}",
+      "POST /api/v1/items/{id}/digest",
+      "DELETE /api/v1/items/{id}",
       "GET /api/ai-tasks/{id}",
       "POST /api/ai-tasks/{id}/intake",
       "POST /api/ai-tasks/{id}/result",

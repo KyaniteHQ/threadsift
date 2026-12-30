@@ -11,11 +11,7 @@ import { utf8Length } from "../../../core/contract/encoding.ts";
 import { ReadingLanguageSchema } from "../../../core/contract/reading-language.ts";
 import { TidyStepsSchema } from "../../../core/contract/tidying-contract.ts";
 import { WholeCount } from "../../../core/contract/whole-count.ts";
-import {
-  lastUndoneAre,
-  lastUndoneRuns,
-  tidyingRecorded,
-} from "../../../core/digest-state/tidying-rows.ts";
+import { lastUndoneAre, lastUndoneRuns } from "../../../core/digest-state/tidying-rows.ts";
 import { settled } from "../../../core/jobs/job-outcome.ts";
 import type { SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import { defineItemJob } from "../../../core/jobs/job-spec.ts";
@@ -25,7 +21,7 @@ import { among, listText } from "../../../core/kernel/sql-expressions.ts";
 import { aiTasks, digests } from "../../../core/schema/schema.ts";
 import { defineAiKind } from "../../ai/core/ai-kind.ts";
 import { readRevision, revisionOf } from "../../ai/core/ai-settings-revision.ts";
-import { TagIds, filed, filingReads, namesById } from "./filing.ts";
+import { TagIds, filingReads, namesById, tidyingStored } from "./filing.ts";
 import type { ReadItem } from "./filing.ts";
 import { tidied } from "./tidy-rules.ts";
 import type { TidyAnswer } from "./tidy-rules.ts";
@@ -36,6 +32,7 @@ const REBUILDS_MAX = 3;
 const SentSchema = z.object({
   id: z.number().int().positive(),
   digest: DigestIdSchema,
+  title: z.string(),
   topicId: z.number().int().positive().nullable(),
   tagIds: TagIds,
 });
@@ -96,7 +93,7 @@ function tidyInput({ items, topics, tags, undone }: Library, room: number) {
   let left = room - utf8Length(JSON.stringify({ ...names, items: shown }));
 
   for (const { id, digest, title, topicId, tagIds } of items) {
-    if (digest === null) continue;
+    if (digest === null || title === null) continue;
 
     const item = { id, title, topic: topicId, tags: tagIds };
 
@@ -105,7 +102,7 @@ function tidyInput({ items, topics, tags, undone }: Library, room: number) {
     if (left < 0) break;
 
     shown.push(item);
-    sent.push({ id, digest, topicId, tagIds });
+    sent.push({ id, digest, title, topicId, tagIds });
   }
 
   return {
@@ -116,8 +113,8 @@ function tidyInput({ items, topics, tags, undone }: Library, room: number) {
   };
 }
 
-function filedAs({ digest, topicId, tagIds }: Pick<ReadItem, "digest" | "topicId" | "tagIds">) {
-  return listText([digest ?? 0, topicId ?? 0, ...tagIds]);
+function filedAs({ digest, title, topicId, tagIds }: Omit<ReadItem, "id" | "revision">) {
+  return listText([digest ?? 0, title ?? "", topicId ?? 0, ...tagIds]);
 }
 
 async function tidyWrites(db: Database, { sent, topics, tags }: Context, answer: TidyAnswer) {
@@ -138,13 +135,13 @@ async function tidyWrites(db: Database, { sent, topics, tags }: Context, answer:
 
   if (changes.length === 0) return null;
 
-  const { holds, writes } = filed(db, library.items, changes);
-  const ids = changes.map(({ id }) => id);
+  const { holds, writes } = tidyingStored(db, library.items, {
+    caller: null,
+    steps,
+    rows: changes.map(({ id, topic, tags: named }) => ({ id, title: null, topic, tags: named })),
+  });
 
-  return {
-    holds: sql`${holds} and ${lastUndoneAre(db, library.undoneIds)}`,
-    writes: [...tidyingRecorded(db, steps, ids), ...writes],
-  };
+  return { holds: sql`${holds} and ${lastUndoneAre(db, library.undoneIds)}`, writes };
 }
 
 async function tidiedOutcome(

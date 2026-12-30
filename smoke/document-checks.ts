@@ -11,7 +11,7 @@ const ANSWERS = [
   { address: "/", status: 200 },
   { address: "/highlights", status: 200 },
   { address: "/api/session", status: 200 },
-  { address: "/api/items", status: 401 },
+  { address: "/api/v1/items", status: 401 },
   { address: "/robots.txt", status: 404 },
   { address: "/index.html", status: 307 },
   { address: "/share", status: 303 },

@@ -39,14 +39,14 @@ describe("a Reddit link", () => {
 
   it.each(Object.entries(SENT))("is refused when it comes with %s", async (_, sent) => {
     const url = redditAddressOf("sent1");
-    const { status, body } = await instance.send("POST", "/api/items", { url, ...sent });
+    const { status, body } = await instance.send("POST", "/api/v1/items", { url, ...sent });
 
     assert.equal(status, 400, body);
     assert.equal(await instance.itemTotal(), 0);
   });
 
   it("becomes an Item with the title, author and community from the embed service, and no text", async () => {
-    const answer = await instance.send("POST", "/api/items", { url: redditAddressOf("link1") });
+    const answer = await instance.send("POST", "/api/v1/items", { url: redditAddressOf("link1") });
 
     assert.equal(answer.status, 201, answer.body);
 

@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-import { DigestFailureSchema } from "./digest-failure.ts";
-import { DIGEST_OUTCOMES } from "./item-contract.ts";
 import { TopicColorSchema } from "./topic-color.ts";
 
 export const DIGEST_FIELDS = {
@@ -14,6 +12,4 @@ export const DIGEST_FIELDS = {
       "The key the Instance stores the Item's Topic under, which the `topic` filter takes, or null when the Item has no Topic.",
     ),
   digestTopicColor: TopicColorSchema.nullable(),
-  digestOutcome: z.enum(DIGEST_OUTCOMES),
-  digestFailure: DigestFailureSchema.nullable(),
 } as const;

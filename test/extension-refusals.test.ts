@@ -41,7 +41,7 @@ describe("the Extension reads the kind of a refusal from its code and scope, nev
   afterAll(() => instance.close());
 
   const saveWith = (token: string, body: Json) =>
-    instance.sendWithToken(token, "POST", "/api/items", body);
+    instance.sendWithToken(token, "POST", "/api/v1/items", body);
 
   it("tells apart each refusal of a Save that the Extension shows differently", async () => {
     await paste(instance, "stored", { url: ARTICLE, title: "Stored page" });
@@ -53,16 +53,16 @@ describe("the Extension reads the kind of a refusal from its code and scope, nev
       savedState(saveWith(adds.value, { url: ARTICLE, page: PAGE })),
       savedState(saveWith("tsa_unknown", { url: ARTICLE })),
       savedState(saveWith(adds.value, { url: "http://127.0.0.1:8080/admin" })),
-      savedState(instance.send("POST", "/api/items", { url: reddit, page: PAGE })),
+      savedState(instance.send("POST", "/api/v1/items", { url: reddit, page: PAGE })),
       savedState(
-        instance.send("POST", "/api/items", {
+        instance.send("POST", "/api/v1/items", {
           url: reddit,
           content: ["[]"],
           fill: true,
         }),
       ),
       savedState(
-        instance.send("POST", "/api/items", {
+        instance.send("POST", "/api/v1/items", {
           url: ARTICLE,
           page: { ...PAGE, markdown: "a".repeat(1_000_001) },
         }),

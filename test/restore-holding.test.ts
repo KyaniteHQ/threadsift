@@ -33,13 +33,13 @@ describe("a Restore that failed with other-release holds the library once it tal
     assert.equal(upload.status, 409);
     assert.equal(RestoreErrorSchema.parse(JSON.parse(upload.body)).code, "restore-open");
 
-    const refused = await instance.send("POST", "/api/items", link);
+    const refused = await instance.send("POST", "/api/v1/items", link);
 
     assert.equal(refused.status, 503);
     assert.equal(refusal(refused).body.code, "restoring");
 
     assert.equal((await instance.send("DELETE", "/api/restore/1")).status, 202);
     await settledRestore(instance, ["cancelled"]);
-    assert.equal((await instance.send("POST", "/api/items", link)).status, 201);
+    assert.equal((await instance.send("POST", "/api/v1/items", link)).status, 201);
   });
 });

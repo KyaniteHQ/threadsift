@@ -40,7 +40,7 @@ describe("a batch saves its new links together", () => {
   });
 
   const batch = async (links: ReadonlyArray<string>) => {
-    const answer = await instance.send("POST", "/api/items/batch", {
+    const answer = await instance.send("POST", "/api/v1/items/batch", {
       links: links.map((url) => ({ url })),
     });
 
@@ -50,7 +50,7 @@ describe("a batch saves its new links together", () => {
   };
 
   const batchOf = (token: AgentToken) =>
-    instance.sendWithToken(token.value, "POST", "/api/items/batch", {
+    instance.sendWithToken(token.value, "POST", "/api/v1/items/batch", {
       links: LINKS.map((url) => ({ url })),
     });
 

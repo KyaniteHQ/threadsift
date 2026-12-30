@@ -4,7 +4,7 @@ import { TidyStepsSchema } from "../../../core/contract/tidying-contract.ts";
 import type { Tidying } from "../../../core/contract/tidying-contract.ts";
 import {
   canBeUndone,
-  standingTidying,
+  standingTidyings,
   tidyingUndone,
   undoReads,
 } from "../../../core/digest-state/tidying-rows.ts";
@@ -19,18 +19,19 @@ import {
 } from "../../../core/library-hold/library-identity.ts";
 import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/library-identity.ts";
 import { items } from "../../../core/schema/schema.ts";
-import { TagIds, filed, filingReads, namesById } from "./filing.ts";
+import { TagIds, filed, filingReads, namedWords, namesById } from "./filing.ts";
 
 const TRIES_MAX = 3;
 
 export async function readTidyings(db: Database): Promise<ReadonlyArray<Tidying>> {
-  const standing = await standingTidying(db);
+  const standing = await standingTidyings(db);
 
-  return standing.map(({ id, items: changed, steps }) => {
+  return standing.map(({ id, caller, items: changed, steps }) => {
     const { topics, moves, tags } = TidyStepsSchema.parse(JSON.parse(steps));
 
     return {
       id,
+      caller,
       items: changed,
       topicsJoined: topics.flatMap(({ from }) => from).length,
       groupsMoved: moves.length,
@@ -60,13 +61,12 @@ export async function undoTidying(
 
   if (run === undefined || !run.open) return { kind: "missing" };
 
-  const topicNames = namesById(topics);
-  const tagNames = namesById(tags);
-  const rows = before.map(({ itemId, topicId, tagIds }) => ({
-    id: itemId,
-    topic: topicId === null ? null : (topicNames.get(topicId) ?? null),
-    tags: TagIds.parse(JSON.parse(tagIds)).flatMap((tagId) => tagNames.get(tagId) ?? []),
-  }));
+  const names = { topics: namesById(topics), tags: namesById(tags) };
+  const rows = before.map(({ itemId, title, topicId, tagIds }) => {
+    const old = namedWords({ topicId, tagIds: TagIds.parse(JSON.parse(tagIds)) }, names);
+
+    return { id: itemId, title, topic: old.topic, tags: old.tags };
+  });
   const wentBack = rows.map((row) => row.id);
   const { holds, writes } = filed(db, read, rows);
   const undone = await commit(

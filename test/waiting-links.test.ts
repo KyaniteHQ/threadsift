@@ -127,7 +127,7 @@ describe("a Waiting link", () => {
       url.endsWith("/end/end") ? page() : leadsTo(`${url}/end`),
     );
     const links = Array.from({ length: 100 }, (_, at) => `https://site.test/${String(at)}`);
-    const answer = await instance.send("POST", "/api/items/batch", {
+    const answer = await instance.send("POST", "/api/v1/items/batch", {
       links: links.map((url) => ({ url })),
       import: { name: "list", cursor: "100" },
     });
@@ -169,7 +169,7 @@ describe("a Waiting link", () => {
 
     await save(instance, known);
 
-    const answer = await instance.sendWithToken(token.value, "POST", "/api/items/batch", {
+    const answer = await instance.sendWithToken(token.value, "POST", "/api/v1/items/batch", {
       links: sent.map((url) => ({ url })),
       import: { name: "list", cursor: "7" },
     });
@@ -273,7 +273,7 @@ describe("a Waiting link", () => {
     );
     const token = await createAgentToken(instance, "one a day", { dailyBudget: 1 });
     const send = (url: string) =>
-      instance.sendWithToken(token.value, "POST", "/api/items", { url });
+      instance.sendWithToken(token.value, "POST", "/api/v1/items", { url });
     const noon = Math.ceil(Date.now() / DAY_MS) * DAY_MS + 12 * HOUR_MS;
 
     await atClock(
@@ -336,7 +336,7 @@ const unlisted: Act = async (instance) => {
 };
 
 const withPage: Act = async (instance) => {
-  const { status } = await instance.send("POST", "/api/items", { url: NEW, page: PAGE });
+  const { status } = await instance.send("POST", "/api/v1/items", { url: NEW, page: PAGE });
 
   assert.equal(status, 201);
 };

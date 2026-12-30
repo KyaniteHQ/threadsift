@@ -307,7 +307,7 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
     vi.spyOn(instance.core.network, "get").mockImplementation(github.network.get);
 
     const saved = async (name: string) => {
-      const { item } = await instance.read("POST", "/api/items", SavedItemResponseSchema, {
+      const { item } = await instance.read("POST", "/api/v1/items", SavedItemResponseSchema, {
         url: `https://github.com/owner/${name}`,
       });
 

@@ -84,7 +84,7 @@ describe("a paid read of an X post whose answer was not saved", () => {
   };
 
   const failedOnce = async () => {
-    assert.equal((await instance.send("POST", "/api/items", { url: LINK })).status, 201);
+    assert.equal((await instance.send("POST", "/api/v1/items", { url: LINK })).status, 201);
     await until("the first attempt failed", fetchJob, (job) => job?.attempts === 1);
   };
 
@@ -135,7 +135,7 @@ describe("a paid read of an X post whose answer was not saved", () => {
     assert.equal(await itemSpentOn(instance.core.db, item().id, utcDayOf(Date.now())), spent);
     assert.equal(item().note, "api-not-repeated");
 
-    await instance.send("POST", "/api/items", { url: LINK });
+    await instance.send("POST", "/api/v1/items", { url: LINK });
     await until("the post was read", item, ({ note }) => note === null);
     assert.ok(asked.length > paid);
   });
@@ -175,7 +175,7 @@ describe("a paid read of an X post whose answer was not saved", () => {
 
       return Response.json(path === LOOKUP ? lookup(post({ id: ROOT_ID })) : searchPage([]));
     };
-    assert.equal((await instance.send("POST", "/api/items", { url: LINK })).status, 201);
+    assert.equal((await instance.send("POST", "/api/v1/items", { url: LINK })).status, 201);
     await until(
       "the post was asked for",
       () => asked.length,
@@ -204,7 +204,7 @@ describe("a paid read of an X post whose answer was not saved", () => {
 
       return new Response();
     };
-    assert.equal((await instance.send("POST", "/api/items", { url: LINK })).status, 201);
+    assert.equal((await instance.send("POST", "/api/v1/items", { url: LINK })).status, 201);
     await until("the read ended", item, ({ note }) => note !== null);
     assert.deepEqual([item().note, asked.length], ["api-not-repeated", 1]);
 
@@ -221,7 +221,7 @@ describe("a paid read of an X post whose answer was not saved", () => {
 
       return Response.json(lookup(post({ id: ROOT_ID })));
     };
-    assert.equal((await instance.send("POST", "/api/items", { url: LINK })).status, 201);
+    assert.equal((await instance.send("POST", "/api/v1/items", { url: LINK })).status, 201);
     await until(
       "the post was asked for",
       () => asked.length,
@@ -244,7 +244,7 @@ describe("a paid read of an X post whose answer was not saved", () => {
       utcDayOf(Date.now()),
       X_API_DAY_LIMIT_MICROS,
     );
-    assert.equal((await instance.send("POST", "/api/items", { url: LINK })).status, 201);
+    assert.equal((await instance.send("POST", "/api/v1/items", { url: LINK })).status, 201);
     await until(
       "the fetch waits for the budget",
       () => instance.database.rowCount("jobs", "wait_reason = 'x-api-budget'"),

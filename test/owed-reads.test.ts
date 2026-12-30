@@ -212,7 +212,7 @@ describe("the reads that a broken service owes", () => {
     await atClock(
       () => now,
       async () => {
-        assert.equal((await instance.send("POST", "/api/items", { url })).status, 201);
+        assert.equal((await instance.send("POST", "/api/v1/items", { url })).status, 201);
         await jobLoopIdle(instance);
       },
     );
@@ -262,7 +262,7 @@ describe("the reads that a broken service owes", () => {
 
       Object.assign(instance.core.config, { xApiOrigin: closed.url });
       await minute();
-      assert.equal((await instance.send("POST", "/api/items", { url })).status, 201);
+      assert.equal((await instance.send("POST", "/api/v1/items", { url })).status, 201);
       await jobLoopIdle(instance);
       assert.equal(notes().at(-1), "api-unreachable");
 

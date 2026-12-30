@@ -50,5 +50,5 @@ export async function deleteWithUndo(page: Page): Promise<void> {
   await page.reload();
   await expect(row).toHaveCount(0);
   await expect(page.locator("article.it").first()).toBeVisible();
-  expect((await page.request.get(`/api/items/${String(id)}`)).status()).toBe(404);
+  expect((await page.request.get(`/api/v1/items/${String(id)}`)).status()).toBe(404);
 }

@@ -65,7 +65,7 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
   });
 
   const paste = (url: string, supplied: Supplied) =>
-    instance.read("POST", "/api/items", SavedItemResponseSchema, { url, ...supplied });
+    instance.read("POST", "/api/v1/items", SavedItemResponseSchema, { url, ...supplied });
 
   const storedText = async (markdown: string) => {
     const { item } = await paste(`https://example.com/guides/${crypto.randomUUID()}`, {
@@ -78,7 +78,7 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
   };
 
   const listed = async (query: string) =>
-    (await instance.read("GET", `/api/items${query}`, ItemReadResponseSchema)).items.map(
+    (await instance.read("GET", `/api/v1/items${query}`, ItemReadResponseSchema)).items.map(
       ({ id }) => id,
     );
 
@@ -88,7 +88,7 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     assert.equal(saved.status, "processing");
 
     const settled = await instance.settledItem(saved.id);
-    const page = await instance.read("GET", "/api/items", ItemReadResponseSchema);
+    const page = await instance.read("GET", "/api/v1/items", ItemReadResponseSchema);
     const { title: shownTitle, topic: digestTopic, tags } = DIGEST;
     const digest = { shownTitle, digestTitle: shownTitle, digestTopic, tags };
     assert.partialDeepStrictEqual(settled, { ...digest, status: "ready" });
@@ -182,7 +182,7 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     const link = { url: "https://example.com/guides/unnamed", page: PAGE };
 
     for (const nameless of [{ topic: "\u200B" }, { tags: ["\u200B"] }]) {
-      const refused = await instance.send("POST", "/api/items", {
+      const refused = await instance.send("POST", "/api/v1/items", {
         ...link,
         digest: { ...DIGEST, ...nameless },
       });
@@ -244,7 +244,7 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
 
     const answers = await Promise.all(
       refusedHosts.map((host) =>
-        instance.send("POST", "/api/items", { url: `http://${host}:8080/admin` }),
+        instance.send("POST", "/api/v1/items", { url: `http://${host}:8080/admin` }),
       ),
     );
 
@@ -323,8 +323,8 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     await instance.core.files.put(key, new TextEncoder().encode(text));
     itemTextAt(instance, saved.id, key);
 
-    assert.equal((await instance.send("DELETE", `/api/items/${String(saved.id)}`)).status, 204);
-    assert.equal((await instance.send("GET", `/api/items/${String(saved.id)}`)).status, 404);
+    assert.equal((await instance.send("DELETE", `/api/v1/items/${String(saved.id)}`)).status, 204);
+    assert.equal((await instance.send("GET", `/api/v1/items/${String(saved.id)}`)).status, 404);
     assert.equal((await listed("")).includes(saved.id), false);
     assert.deepEqual(await listed(`?q=${NOTE_WORD}`), []);
     assert.deepEqual(await listed(`?q=${DELETED_WORD}`), []);

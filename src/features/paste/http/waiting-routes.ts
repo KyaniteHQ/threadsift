@@ -32,7 +32,7 @@ const listRoute = createRoute({
   method: "get",
   path: PATH,
   middleware: OWNER,
-  description: `Read the Waiting links, newest first: links that are not in the library, because they did not open. \`state\` is \`unopened\` (not tried yet), \`unreached\` (the site could not be reached), \`no-host\` (no website has the address), \`not-found\` (the page answers 404 or 410) or \`refused\` (the link leads to an address that is not globally reachable). \`nextTryAt\` is null when the Instance does not try the link again by itself; \`POST /api/items\` with the \`url\` tries it now. \`services\` names each service that X reads or Digests wait for, with the most common cause and the number of Items that wait, and \`x-credit\` when the X API credit lasts at most two more weeks at the spend of the last seven days. ${accessNote(OWNER)}`,
+  description: `Read the Waiting links, newest first: links that are not in the library, because they did not open. \`state\` is \`unopened\` (not tried yet), \`unreached\` (the site could not be reached), \`no-host\` (no website has the address), \`not-found\` (the page answers 404 or 410) or \`refused\` (the link leads to an address that is not globally reachable). \`nextTryAt\` is null when the Instance does not try the link again by itself; \`POST /api/v1/items\` with the \`url\` tries it now. \`services\` names each service that X reads or Digests wait for, with the most common cause and the number of Items that wait, and \`x-credit\` when the X API credit lasts at most two more weeks at the spend of the last seven days. ${accessNote(OWNER)}`,
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(WaitingLinksSchema, "Every Waiting link, and every service in trouble."),

@@ -77,7 +77,7 @@ The 4 Themes are Light, Dark, Sepia and System, which follows your device. You c
 - Paste many links at once into the same box, or choose or drop a file of links there, such as the bookmarks that a browser exports or Reddit's `saved_posts.csv`.
 - Share a link from your phone. You can install Threadsift as a web app, and the Android Share menu sends the link into the same Paste.
 - Save a web page from your own browser tab with the Extension, also one that needs your sign-in. The Extension works in desktop Chrome and Firefox. In a Reddit tab it saves only the link, because Threadsift reads no Reddit text. A Reddit Item holds the title and the link, shows the post in Reddit's own box, and takes the text when you paste it yourself.
-- Let a script or an agent search, read and add Items with the HTTP API and an agent token you create in Settings. `/api/openapi.json` on your Instance describes the REST routes.
+- Let a script or an agent search, read, add and correct Items with the HTTP API and an agent token you create in Settings. Give your agent [the API guide](skills/threadsift-api/SKILL.md), which is a skill file. `/api/v1/openapi.json` on your Instance describes each call.
 - Send X links to your Threadsift bot. The bot reads each post, its replies, its photos and the posts it quotes, and saves them back to Threadsift. The [Threadsift bot guide](bot/README.md) says how to install the bot, and the Bot setup page of the app walks through it.
 
 ## Bring your own AI

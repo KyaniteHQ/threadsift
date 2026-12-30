@@ -29,5 +29,5 @@ export function useOwnerRead<Found>(
   useEffect(reload, [reload]);
   useVisibleAgain(reload);
 
-  return { load, reload, ticket };
+  return { load, reload };
 }

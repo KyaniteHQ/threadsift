@@ -88,7 +88,7 @@ it("reads again at once when the reader was changed while the X API answered tha
 
   Object.assign(instance.core.config, { xApiOrigin: server.url });
   await instance.send("PUT", "/api/settings/x-api", { token: "synthetic" });
-  await instance.send("POST", "/api/items", { url: "https://x.com/reader_one/status/20" });
+  await instance.send("POST", "/api/v1/items", { url: "https://x.com/reader_one/status/20" });
   await until(
     "the X API was asked",
     () => asked,

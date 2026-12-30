@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
+import { servedDocument } from "../src/http/served-document.ts";
 import { watchedStatements } from "./database-connection.ts";
 import { Instance } from "./instance.ts";
 import { sortedReadsOf } from "./statement-plans.ts";
@@ -90,7 +91,7 @@ describe("a page of a long list costs a page, not the library", () => {
 
   it("answers every documented list from an index, in every order that it offers", async () => {
     const { paths } = DocumentSchema.parse(
-      JSON.parse((await instance.send("GET", "/api/openapi.json")).body),
+      JSON.parse(servedDocument(instance.app, false, "/api/")),
     );
     const lists = Object.entries(paths).flatMap(([route, { parameters, get }]) => {
       const asked = [...parameters, ...(get?.parameters ?? [])];

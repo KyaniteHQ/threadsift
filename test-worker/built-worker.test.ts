@@ -64,7 +64,7 @@ describe("the built Worker", () => {
   });
 
   const saved = async (host: string) => {
-    const answer = await call("POST", "/api/items", { url: `https://${host}/page` });
+    const answer = await call("POST", "/api/v1/items", { url: `https://${host}/page` });
     const { code } = await answerOf(answer, z.object({ code: z.string().optional() }));
 
     return [answer.status, code];
@@ -103,13 +103,14 @@ describe("the built Worker", () => {
   });
 
   it("opens a pasted link, then saves it and fetches it in a job that goes through the queue", async () => {
-    const pasted = await call("POST", "/api/items", { url: ARTICLE_URL });
+    const pasted = await call("POST", "/api/v1/items", { url: ARTICLE_URL });
 
     expect(pasted.status).toBe(201);
 
     const { item } = await answerOf(pasted, ItemSchema);
-    const path = `/api/items/${String(item.id)}`;
-    const status = async () => answerOf(await call("GET", `${path}/status`), ItemSchema);
+    const path = `/api/v1/items/${String(item.id)}`;
+    const status = async () =>
+      answerOf(await call("GET", `/api/items/${String(item.id)}/status`), ItemSchema);
 
     await expect
       .poll(async () => (await status()).item.status, { timeout: JOB_WAIT_MS })
@@ -118,7 +119,7 @@ describe("the built Worker", () => {
     const jobs = await env.DB.prepare("select kind, state from jobs").all();
     const detail = await answerOf(await call("GET", path), DetailSchema);
     const found = await answerOf(await call("GET", "/api/items?q=quokka"), ListSchema);
-    const missed = await answerOf(await call("GET", "/api/items?q=wombat"), ListSchema);
+    const missed = await answerOf(await call("GET", "/api/v1/items?q=wombat"), ListSchema);
 
     expect((await status()).item.title).toBe("A quokka article");
     expect(detail.item.postText).toContain("A saved sentence about the quokka");

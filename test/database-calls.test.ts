@@ -84,7 +84,7 @@ describe("the database calls of an action, each of which waits on Cloudflare", (
     holdTheJobLoop();
 
     using counted = await countedCalls(instance);
-    const answer = await counted.during(() => instance.send("POST", "/api/items", LINKS[0]));
+    const answer = await counted.during(() => instance.send("POST", "/api/v1/items", LINKS[0]));
 
     assert.equal(answer.status, 201, answer.body);
     atMost(MOST.oneLink, counted.firstStatements());
@@ -95,7 +95,7 @@ describe("the database calls of an action, each of which waits on Cloudflare", (
 
     using first = await countedCalls(instance);
     const added = await first.during(() =>
-      instance.send("POST", "/api/items/batch", { links: LINKS }),
+      instance.send("POST", "/api/v1/items/batch", { links: LINKS }),
     );
 
     assert.equal(added.status, 200, added.body);
@@ -103,7 +103,7 @@ describe("the database calls of an action, each of which waits on Cloudflare", (
 
     using second = await countedCalls(instance);
     const known = await second.during(() =>
-      instance.send("POST", "/api/items/batch", { links: LINKS }),
+      instance.send("POST", "/api/v1/items/batch", { links: LINKS }),
     );
 
     assert.equal(known.status, 200, known.body);
@@ -115,7 +115,7 @@ describe("the database calls of an action, each of which waits on Cloudflare", (
 
     using counted = await countedCalls(instance);
     const answer = await counted.during(() =>
-      instance.send("POST", "/api/items/batch", {
+      instance.send("POST", "/api/v1/items/batch", {
         links: LINKS.map(({ url }, at) => ({ url: at % 2 === 0 ? url : `${GONE}${String(at)}` })),
       }),
     );

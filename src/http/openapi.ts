@@ -15,15 +15,15 @@ import { cacheHeaders } from "./response-headers.ts";
 import type { CacheKind } from "./response-headers.ts";
 
 export const PASTE_SCOPES =
-  " A body with a `digest` needs the `digest` scope as well. Replacing stored content with `page` or `content` needs `delete`. If the token lacks `delete`, the 403 response names that scope in `scope`.";
+  " A body with a `digest` needs the `change` scope as well. Replacing stored content with `page` or `content` needs `delete`. If the token lacks `delete`, the 403 response names that scope in `scope`.";
 
-export function codeList(words: ReadonlyArray<string>): string {
+export function codeList(words: ReadonlyArray<string>, joint = "and"): string {
   const quoted = words.map((word) => `\`${word}\``);
   const last = quoted.at(-1);
 
   return quoted.length < 2
     ? quoted.join("")
-    : `${quoted.slice(0, -1).join(", ")} and ${String(last)}`;
+    : `${quoted.slice(0, -1).join(", ")} ${joint} ${String(last)}`;
 }
 
 export function jsonBody<T extends ZodType>(schema: T, description: string) {
@@ -38,19 +38,24 @@ export const noContent = (description: string) => ({ description });
 
 interface Gated {
   readonly who: "owner" | Scope;
+  readonly also?: Scope | undefined;
 }
 
-export function accessNote({ who }: Readonly<Gated>, extra = ""): string {
-  return who === "owner"
+const scopesOf = ({ who, also }: Readonly<Gated>) => (also === undefined ? [who] : [also, who]);
+
+export function accessNote(gate: Readonly<Gated>, extra = ""): string {
+  return gate.who === "owner"
     ? `Only the owner's session may call this; an agent token gets 403.${extra}`
-    : `An agent token needs the \`${who}\` scope.${extra}`;
+    : `An agent token needs ${codeList(scopesOf(gate))} among its scopes.${extra}`;
 }
 
-export function gated<Plan extends Gated>(plan: Plan) {
-  return { middleware: plan, description: accessNote(plan) };
+export function gated<Plan extends Gated>(plan: Plan, does?: string) {
+  const note = accessNote(plan);
+
+  return { middleware: plan, description: does === undefined ? note : `${does} ${note}` };
 }
 
-export function accessRefusals({ who }: Readonly<Gated>, extra = "") {
+export function accessRefusals(gate: Readonly<Gated>, extra = "") {
   return {
     401: jsonBody(
       RequestRefusalSchema,
@@ -58,9 +63,9 @@ export function accessRefusals({ who }: Readonly<Gated>, extra = "") {
     ),
     403: jsonBody(
       RequestRefusalSchema,
-      who === "owner"
+      gate.who === "owner"
         ? `An agent token called this.${extra}`
-        : `The agent token lacks the \`${who}\` scope (\`scope\` names it).${extra}`,
+        : `The agent token lacks the scope ${codeList(scopesOf(gate), "or")} (\`scope\` names it).${extra}`,
     ),
   };
 }
@@ -81,7 +86,7 @@ export function budgetRefusal(whatIsSaved: string) {
 export function libraryChangedResponse(whatIsSaved: string) {
   return jsonBody(
     LibraryChangedSchema,
-    `The owner's session named another library in \`${DATABASE_HEADER}\` than the one the Instance holds now, because a Restore replaced it, or named none (\`code\` is \`${LIBRARY_CHANGED_CODE}\`). So ${whatIsSaved} The header holds \`database\` of GET /api/session; an agent token sends none.`,
+    `The owner's session named another library in \`${DATABASE_HEADER}\` than the one the Instance holds now, because a Restore replaced it, or named none (\`code\` is \`${LIBRARY_CHANGED_CODE}\`). So ${whatIsSaved} An agent token sends no such header.`,
   );
 }
 

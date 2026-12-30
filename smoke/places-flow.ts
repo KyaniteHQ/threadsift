@@ -32,10 +32,12 @@ async function openedWithOneList(page: Page): Promise<void> {
   page.on("request", (request) => {
     const { pathname, search } = new URL(request.url());
 
-    if (pathname === "/api/items") lists.push(search);
+    if (pathname === "/api/v1/items") lists.push(search);
   });
 
-  const listed = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/items");
+  const listed = page.waitForRequest(
+    (request) => new URL(request.url()).pathname === "/api/v1/items",
+  );
 
   await page.route(session, async (route) => {
     await listed;

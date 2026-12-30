@@ -23,14 +23,14 @@ describe("a batch refused while a Restore holds the library keeps its old cursor
     const link = xLink(3_500_000_001);
     const name = "cursor";
 
-    await instance.send("POST", "/api/items/batch", {
+    await instance.send("POST", "/api/v1/items/batch", {
       links: [{ url: link }],
       import: { name, cursor: "old" },
     });
 
     holdLibrary(instance, "running", null);
 
-    const stopped = await instance.send("POST", "/api/items/batch", {
+    const stopped = await instance.send("POST", "/api/v1/items/batch", {
       links: [{ url: link }, { url: xLink(3_500_000_002) }],
       import: { name, cursor: "new" },
     });
@@ -61,7 +61,7 @@ describe("an Item is refused through every door while a Restore holds the librar
     const known = xLink(3_600_000_010);
     const page = { markdown: "A page.", title: "A page" };
 
-    await instance.send("POST", "/api/items", { url: known });
+    await instance.send("POST", "/api/v1/items", { url: known });
     holdLibrary(instance, "running", null);
 
     const stored = await instance.itemTotal();
@@ -69,16 +69,16 @@ describe("an Item is refused through every door while a Restore holds the librar
     const doors = [
       {
         door: "owner Paste",
-        send: () => instance.send("POST", "/api/items", { url: xLink(3_600_000_001) }),
+        send: () => instance.send("POST", "/api/v1/items", { url: xLink(3_600_000_001) }),
       },
       {
         door: "Paste with a page",
-        send: () => instance.send("POST", "/api/items", { url: "https://held.test/page", page }),
+        send: () => instance.send("POST", "/api/v1/items", { url: "https://held.test/page", page }),
       },
       {
         door: "Paste with content",
         send: () =>
-          instance.send("POST", "/api/items", {
+          instance.send("POST", "/api/v1/items", {
             url: xLink(3_600_000_099),
             content: threadOf("3600000099"),
           }),
@@ -86,18 +86,20 @@ describe("an Item is refused through every door while a Restore holds the librar
       {
         door: "agent token Paste",
         send: () =>
-          instance.sendWithToken(agentToken, "POST", "/api/items", { url: xLink(3_600_000_002) }),
+          instance.sendWithToken(agentToken, "POST", "/api/v1/items", {
+            url: xLink(3_600_000_002),
+          }),
       },
       {
         door: "batch of new links",
         send: () =>
-          instance.send("POST", "/api/items/batch", {
+          instance.send("POST", "/api/v1/items/batch", {
             links: [{ url: xLink(3_600_000_003) }, { url: xLink(3_600_000_004) }],
           }),
       },
       {
         door: "batch of a known link",
-        send: () => instance.send("POST", "/api/items/batch", { links: [{ url: known }] }),
+        send: () => instance.send("POST", "/api/v1/items/batch", { links: [{ url: known }] }),
       },
     ];
 
@@ -116,14 +118,14 @@ describe("an Item is refused through every door while a Restore holds the librar
     holdLibrary(instance, "paused", null);
 
     const stored = await instance.itemTotal();
-    const refused = await instance.send("POST", "/api/items", link);
+    const refused = await instance.send("POST", "/api/v1/items", link);
 
     assert.deepEqual(refusal(refused), PASTE_HELD);
     assert.equal(await instance.itemTotal(), stored);
 
     holdLibrary(instance, "failed", "no-manifest");
 
-    const accepted = await instance.send("POST", "/api/items", link);
+    const accepted = await instance.send("POST", "/api/v1/items", link);
 
     assert.equal(accepted.status, 201);
     assert.equal(await instance.itemTotal(), stored + 1);

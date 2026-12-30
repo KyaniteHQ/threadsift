@@ -48,7 +48,7 @@ describe("an agent token adds up to its daily budget of Items and no more", () =
         assert.equal(known.status, 200);
 
         const state = await budgetOf(instance, token.id);
-        const refused = await instance.fetch("/api/items", {
+        const refused = await instance.fetch("/api/v1/items", {
           method: "POST",
           headers: { authorization: `Bearer ${token.value}`, "content-type": "application/json" },
           body: JSON.stringify({ url: xLink(12) }),
@@ -71,7 +71,7 @@ describe("an agent token adds up to its daily budget of Items and no more", () =
 
     const itemsBefore = await instance.itemTotal();
 
-    const refused = await instance.sendWithToken(token.value, "POST", "/api/items/batch", {
+    const refused = await instance.sendWithToken(token.value, "POST", "/api/v1/items/batch", {
       links: [31, 33, 34].map((number) => ({ url: xLink(number) })),
       import: { name: "whole", cursor: "1" },
     });
@@ -96,7 +96,7 @@ describe("an agent token adds up to its daily budget of Items and no more", () =
 
         lowerBudgetOnAdd(instance, token, 1);
 
-        const cut = await instance.sendWithToken(token.value, "POST", "/api/items/batch", {
+        const cut = await instance.sendWithToken(token.value, "POST", "/api/v1/items/batch", {
           links: [51, 52, 53].map((number) => ({ url: xLink(number) })),
           import: { name: "cut", cursor: "1" },
         });
@@ -132,7 +132,7 @@ describe("an agent token adds up to its daily budget of Items and no more", () =
     const limited = await createAgentToken(instance, "budget agent", { dailyBudget: 1 });
 
     const byOwner = await Promise.all(
-      [45, 46, 47].map((number) => instance.send("POST", "/api/items", { url: xLink(number) })),
+      [45, 46, 47].map((number) => instance.send("POST", "/api/v1/items", { url: xLink(number) })),
     );
 
     assert.deepEqual(

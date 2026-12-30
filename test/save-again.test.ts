@@ -180,7 +180,7 @@ describe("a save of what an Item already holds", () => {
   let answer: ((url: string) => Response) | null = null;
 
   const saved = async (request: Json) => {
-    const { item } = await instance.read("POST", "/api/items", SavedItemResponseSchema, request);
+    const { item } = await instance.read("POST", "/api/v1/items", SavedItemResponseSchema, request);
 
     await until(
       "no job of the Item is open",

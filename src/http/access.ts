@@ -60,6 +60,7 @@ function capOf(cap: Readonly<Cap>): MiddlewareHandler {
 type Who = "owner" | "anyone" | "callback" | "self" | Scope;
 
 interface Limits {
+  readonly also?: Scope;
   readonly demoRead?: boolean;
   readonly body?: Cap;
   readonly cache?: CacheKind;
@@ -67,6 +68,7 @@ interface Limits {
 
 export type Gate<E extends object, W extends string> = MiddlewareHandler<E> & {
   readonly who: W;
+  readonly also?: Scope | undefined;
 };
 
 interface GateFacts {
@@ -100,6 +102,7 @@ function planOf(who: Who, limits: Limits): Plan {
   return {
     demo: limits.demoRead === true ? "read" : "refuse",
     credentials: who === "self" || who === "callback" || who === "anyone" ? null : who,
+    also: limits.also,
     csrf: originCheck(who),
     after: who === "callback" ? "credential" : "next",
     cache: limits.cache ?? null,
@@ -182,7 +185,7 @@ function gateOf<E extends Env, W extends Who>(who: W, limits: Limits): Gate<E, W
   const plan = planOf(who, limits);
   const middleware = gated<E>({ who, body, demoRead, cache }, () => plan);
 
-  return Object.assign(middleware, { who });
+  return Object.assign(middleware, { who, also: limits.also });
 }
 
 export function access(who: "callback", limits?: Limits): Gate<CallbackEnv, "callback">;

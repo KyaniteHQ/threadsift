@@ -4,7 +4,7 @@ import type { HttpBindings } from "@hono/node-server";
 import { Hono } from "hono";
 import { compress } from "hono/compress";
 
-import { createApp } from "../../http/app.ts";
+import { createApp, servedPath } from "../../http/app.ts";
 import { openDatabase } from "./database.ts";
 import { REPOSITORY_ROOT, nodeEnvironment } from "./environment.ts";
 import { serveContainer } from "./http-server.ts";
@@ -19,7 +19,7 @@ const database = openDatabase(
   join(REPOSITORY_ROOT, "migrations"),
 );
 
-const app = new Hono<{ Bindings: HttpBindings }>();
+const app = new Hono<{ Bindings: HttpBindings }>({ getPath: servedPath });
 
 app.use("*", compress());
 

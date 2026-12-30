@@ -41,7 +41,7 @@ async function readItem<Read>(
 }
 
 export function itemDetail(request: APIRequestContext, id: number) {
-  return readItem(request, `/api/items/${String(id)}`, ItemDetailResponseSchema);
+  return readItem(request, `/api/v1/items/${String(id)}`, ItemDetailResponseSchema);
 }
 
 export function itemStatus(request: APIRequestContext, id: number) {
@@ -65,7 +65,7 @@ export async function readyItem(
 }
 
 export async function removedItem(page: Page, id: number): Promise<number> {
-  const removed = await page.request.delete(`/api/items/${String(id)}`, {
+  const removed = await page.request.delete(`/api/v1/items/${String(id)}`, {
     headers: {
       origin: new URL(page.url()).origin,
       ...(await libraryHeader(page.request)),

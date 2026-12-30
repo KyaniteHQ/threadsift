@@ -28,10 +28,10 @@ export const addLink = (
   token: AgentToken,
   number: number,
   extra: Readonly<Record<string, Json>> = {},
-) => instance.sendWithToken(token.value, "POST", "/api/items", { url: xLink(number), ...extra });
+) => instance.sendWithToken(token.value, "POST", "/api/v1/items", { url: xLink(number), ...extra });
 
 export const addBatch = (instance: Instance, token: AgentToken, numbers: ReadonlyArray<number>) =>
-  instance.sendWithToken(token.value, "POST", "/api/items/batch", {
+  instance.sendWithToken(token.value, "POST", "/api/v1/items/batch", {
     links: numbers.map((number) => ({ url: xLink(number) })),
   });
 

@@ -16,7 +16,7 @@ const METHOD_NOT_ALLOWED = "Method not allowed";
 
 const LIBRARY_CHANGED_REFUSAL = {
   error:
-    "A Restore replaced the library after the caller read it, so the id may name another record now. Read GET /api/session and the record again",
+    "A Restore replaced the library after the caller read it, so the id may name another record now. Read the record again",
   code: LIBRARY_CHANGED_CODE,
 } as const;
 

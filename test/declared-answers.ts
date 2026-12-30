@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 
-import { getPath } from "hono/utils/url";
 import { z } from "zod";
 
 import { demoReadOf } from "../src/http/access.ts";
@@ -45,7 +44,7 @@ function routesOf(app: App, demo: boolean): ReadonlyArray<Route> {
 
   if (known !== undefined) return known;
 
-  const { paths } = DocumentSchema.parse(JSON.parse(servedDocument(app, demo)));
+  const { paths } = DocumentSchema.parse(JSON.parse(servedDocument(app, demo, "/api/")));
   const routes = Object.entries(paths)
     .toSorted(([left], [right]) => parametersIn(left) - parametersIn(right))
     .map(([template, operations]) => ({
@@ -64,8 +63,12 @@ function routesOf(app: App, demo: boolean): ReadonlyArray<Route> {
   return routes;
 }
 
-function requireDeclared(routes: ReadonlyArray<Route>, request: Request, status: number): void {
-  const pathname = getPath(request);
+function requireDeclared(
+  routes: ReadonlyArray<Route>,
+  request: Request,
+  pathname: string,
+  status: number,
+): void {
   const method = (request.method === "HEAD" ? "GET" : request.method).toLowerCase();
   const route = routes.find(
     ({ pattern, statuses }) => pattern.test(pathname) && method in statuses,
@@ -93,7 +96,7 @@ export function checkAnswers(app: App, demo: boolean): () => void {
       faults -= 1;
     } else {
       routes ??= routesOf(app, demo);
-      requireDeclared(routes, request, response.status);
+      requireDeclared(routes, request, app.getPath(request), response.status);
     }
 
     return response;

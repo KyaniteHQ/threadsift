@@ -38,7 +38,7 @@ const SAVE_ITEM = access("add", { body: ITEM_CAP });
 
 const saveItemRoute = createRoute({
   method: "post",
-  path: "/api/items",
+  path: "/api/v1/items",
   middleware: SAVE_ITEM,
   description: `${SAVE_ITEM_DESCRIPTION} ${accessNote(SAVE_ITEM, PASTE_SCOPES)}`,
   request: { body: jsonRequest(SaveItemRequestSchema) },
@@ -47,20 +47,20 @@ const saveItemRoute = createRoute({
     ...budgetRefusal("Nothing is saved."),
     201: jsonBody(
       SavedItemResponseSchema,
-      "The link was new and is now an Item. The Item is `processing` until its fetch and Digest jobs end. Read `GET /api/items/{id}/status` until `status` leaves `processing`.",
+      "The link was new and is now an Item. It is `processing` until its text and Digest are there; read `GET /api/v1/items/{id}` to see it.",
     ),
     200: jsonBody(
       SavedItemResponseSchema,
-      "An Item with the same normalized URL already existed. It is `processing` again and has a new fetch job, unless a job was already queued or running. With `page`, the open fetch job ends first, so the new job always publishes the page.",
+      "The library held the link. The Item is fetched again, unless that already runs.",
     ),
     202: jsonBody(
       SaveWaitingSchema,
-      "Nothing is saved yet: the site could not be reached, or the link was not opened. It is a Waiting link now, which `GET /api/waiting-links` lists. The Instance tries it again for a day and saves the Item when it opens.",
+      "The link did not open now, so it is a Waiting link. The Instance tries it again for a day and saves it when it opens.",
     ),
     400: jsonBody(SaveRefusalSchema, SAVE_ITEM_REFUSED),
     409: jsonBody(
       SaveOvertakenSchema,
-      "The link was a Waiting link that another request removed or changed while this one opened it. Nothing is saved.",
+      "Another request removed or changed this Waiting link meanwhile. Nothing is saved.",
     ),
     413: jsonBody(RequestRefusalSchema, SAVE_ITEM_TOO_LARGE),
     503: restoringResponse("the link is not saved."),

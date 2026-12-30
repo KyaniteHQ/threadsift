@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { WholeCount } from "./whole-count.ts";
 
-export const SCOPES = ["read", "add", "digest", "delete"] as const;
+export const SCOPES = ["read", "add", "change", "delete"] as const;
 
 export type Scope = (typeof SCOPES)[number];
 
@@ -60,7 +60,7 @@ export function missingScope(
 }
 
 export function pasteScopes(sendsDigest: boolean): NeededScopes {
-  return sendsDigest ? ["add", "digest"] : ["add"];
+  return sendsDigest ? ["add", "change"] : ["add"];
 }
 
 export function lacksScope(scope: Scope): string {

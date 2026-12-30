@@ -1,6 +1,6 @@
 # Extension and Threadsift bot
 
-Both are plain clients of the OpenAPI contract, and an installed copy changes only when it is updated. Until v1.0.0 no route, field or command stays for an older copy: a change that breaks one updates the owner's Extension and Grok Bot in the same step. The Extension reads the `code` and `scope` of a refusal, never its sentence. The bot script still matches the sentences of three 403 answers (`refused_with`), so those sentences must not change.
+Both are plain clients of the OpenAPI contract, and an installed copy changes only when it is updated. Until v1.0.0 no route, field or command stays for an older copy: a change that breaks one updates the owner's Extension and Grok Bot in the same step. One exception stands until the bot's redesign: `BOT_ADDRESSES` answers the three addresses that the installed bot script calls from their place under `/api/v1`. The Extension reads the `code` and `scope` of a refusal, never its sentence. The bot script still matches the sentences of three 403 answers (`refused_with`), so those sentences must not change.
 
 ## The Extension
 

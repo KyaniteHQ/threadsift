@@ -35,7 +35,7 @@ export async function instanceBefore(t: TestContext, hosts: ReadonlyArray<string
 }
 
 export const save = (instance: Instance, url: string, replaces?: string) =>
-  instance.send("POST", "/api/items", replaces === undefined ? { url } : { url, replaces });
+  instance.send("POST", "/api/v1/items", replaces === undefined ? { url } : { url, replaces });
 
 export const removed = (instance: Instance, url: string) =>
   instance.send("DELETE", "/api/waiting-links", { url });

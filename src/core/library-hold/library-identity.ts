@@ -27,11 +27,16 @@ export function libraryRead(db: Database) {
   return db.select({ value: databaseIdentity.value }).from(databaseIdentity);
 }
 
-export function readShows(
-  shown: ShownLibrary,
-  [identity]: ReadonlyArray<Readonly<{ value: string }>>,
-): boolean {
+type LibraryRow = ReadonlyArray<Readonly<{ value: string }>>;
+
+export function readShows(shown: ShownLibrary, [identity]: LibraryRow): boolean {
   return shown === null || identity?.value === shown;
+}
+
+export function libraryName([identity]: LibraryRow): string {
+  if (identity === undefined) throw new Error("The database has no identity");
+
+  return identity.value;
 }
 
 export async function unlessChangedWhileHeld<Outcome>(

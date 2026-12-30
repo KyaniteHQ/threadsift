@@ -22,6 +22,7 @@ export type TidySteps = Readonly<z.infer<typeof TidyStepsSchema>>;
 
 const TidyingSchema = z.object({
   id: z.number().int().positive(),
+  caller: z.string().nullable(),
   items: WholeCount,
   topicsJoined: WholeCount,
   groupsMoved: WholeCount,
