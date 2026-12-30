@@ -1,0 +1,34 @@
+.waiting {
+  display: grid;
+  justify-items: start;
+  gap: var(--s3);
+  padding: var(--s4-5) var(--edge) var(--s6);
+}
+.wl-list {
+  display: grid;
+  gap: var(--s4);
+  width: 100%;
+}
+.wl {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wl-url {
+  font-size: var(--t-body);
+  font-weight: 600;
+}
+.wl-why {
+  color: var(--muted);
+  font-size: var(--t-meta);
+  line-height: var(--lh-label);
+}
+.wl-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s5);
+}
+.wl-fix {
+  display: grid;
+  gap: var(--s2);
+  max-width: 560px;
+}

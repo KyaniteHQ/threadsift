@@ -1,3 +1,4 @@
+import { sweepWaitingLinks } from "../../features/paste/core/waiting-sweep.ts";
 import { sweepDigests } from "../digest-state/digest-sweep.ts";
 import type { JobPorts } from "../jobs/job-outcome.ts";
 import { logFailure, loggable } from "../kernel/failure-log.ts";
@@ -13,6 +14,7 @@ function stagesOf(ports: JobPorts, now: number): ReadonlyArray<Stage> {
     ["enqueue", () => enqueueDue(ports, now, SWEEP_LIMIT)],
     ["digests", () => sweepDigests(ports.db, now)],
     ...cleanupStages(ports),
+    ["waiting-links", () => sweepWaitingLinks(ports, now)],
   ];
 }
 

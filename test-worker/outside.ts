@@ -9,6 +9,12 @@ const received: Array<{
   length: string | null;
 }> = [];
 
+const REFUSING = new Map([
+  ["no-host.test", { status: 530, text: "error code: 1016" }],
+  ["down.test", { status: 530, text: "error code: 1033" }],
+  ["busy.test", { status: 503, text: "Busy." }],
+]);
+
 const stored = new Map<string, string>();
 
 async function answerFromBucket(request: Request): Promise<Response> {
@@ -43,6 +49,10 @@ export function answerFromOutside(request: Request): Promise<Response> | Respons
   if (url.host === "article.test") {
     return new Response(ARTICLE, { headers: { "content-type": "text/html; charset=utf-8" } });
   }
+
+  const refused = REFUSING.get(url.host);
+
+  if (refused !== undefined) return new Response(refused.text, { status: refused.status });
 
   if (url.host === "x-api.test" && authorization === "Bearer redirected-token") {
     return new Response(null, {

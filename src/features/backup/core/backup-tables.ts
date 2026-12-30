@@ -7,6 +7,7 @@ import {
   HIGHLIGHT_CELLS,
   NOTE_CELLS,
   RELATED_CELLS,
+  WAITING_LINK_CELLS,
 } from "./restore-cell-schemas.ts";
 import { DIGEST_CELLS, SUPPLIED_DIGEST_CELLS } from "./restore-digest-cells.ts";
 import { DIGEST_X_POST_CELLS, X_AUTHOR_CELLS } from "./restore-item-cells.ts";
@@ -157,6 +158,13 @@ export const BACKUP_TABLES = {
     leftOut: [],
     mustBeEmpty: true,
     cells: BOOKMARK_WINDOW_CELLS,
+  },
+  waiting_links: {
+    scope: "whole-table",
+    columns: ["normalized_url", "typed_url", "state", "day_started_at", "last_tried_at"],
+    leftOut: ["next_try_at", "claim", "added_by_token"],
+    mustBeEmpty: true,
+    cells: WAITING_LINK_CELLS,
   },
   catalog_version: {
     scope: "whole-table",

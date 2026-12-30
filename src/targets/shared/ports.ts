@@ -6,7 +6,10 @@ import { botReleaseOriginOf, publicOriginOf, xApiOriginOf } from "./public-origi
 import type { Settings } from "./settings.ts";
 
 export interface TargetAdapters extends Omit<Ports, "config" | "secrets" | "crypto"> {
-  readonly limits: Pick<InstanceConfig, "configHome" | "restoreEntryLimit" | "restoreRowLimit">;
+  readonly limits: Pick<
+    InstanceConfig,
+    "configHome" | "openingRequestLimit" | "restoreEntryLimit" | "restoreRowLimit"
+  >;
 }
 
 export async function portsOf(

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
-import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
+import { SaveRefusalSchema } from "../src/core/contract/save-wire.ts";
 import { fetcherFile, recordOf } from "./fetcher-record.ts";
 import { Instance } from "./instance.ts";
 import { ownRefusedHostName } from "./own-host-name.ts";
@@ -19,18 +19,18 @@ describe("a link whose host resolves only to addresses the Instance may not reac
 
   afterAll(() => instance.close());
 
-  it("answers refused for this machine's own host name and asks no plug-in", async () => {
+  it("saves nothing for this machine's own host name and asks no plug-in", async () => {
     const name = await ownRefusedHostName();
 
-    const address = `http://${name}/guide`;
-
-    const { item } = await instance.read("POST", "/api/items", SavedItemResponseSchema, {
-      url: address,
+    const { status, body } = await instance.send("POST", "/api/items", {
+      url: `http://${name}/guide`,
     });
 
-    const settled = await instance.settledItem(item.id);
-
-    assert.equal(settled.fetch, "refused");
+    assert.deepEqual(
+      [status, SaveRefusalSchema.parse(JSON.parse(body)).code],
+      [400, "refused-host"],
+    );
+    assert.equal(await instance.itemTotal(), 0);
     assert.deepEqual(await recordOf(MODULE, "asked"), []);
   });
 });

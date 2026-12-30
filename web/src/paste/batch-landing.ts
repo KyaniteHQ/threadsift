@@ -2,10 +2,10 @@ import type { ImportState } from "../../../src/core/contract/import-contract.ts"
 import { doneOf } from "../../../src/core/contract/import-list.ts";
 import { pause } from "../../../src/core/contract/pause.ts";
 import { POLL_MS } from "../base/poll-interval.ts";
-import { IMPORT_BATCH_PATIENCE_MS } from "../base/write-deadlines.ts";
-import { readImportState } from "./import-api.ts";
+import { BATCH_PATIENCE_MS } from "../base/write-deadlines.ts";
+import { readImportState } from "./batch-api.ts";
 
-export type Landing = "landed" | "stopped" | "lost" | "unreachable";
+type Landing = "landed" | "stopped" | "unconfirmed" | "network";
 
 interface Attempt {
   readonly name: string;
@@ -51,7 +51,7 @@ export async function batchLanding(
   attempt: Readonly<Attempt>,
   signal: AbortSignal,
 ): Promise<Landing> {
-  const giveUpAt = Date.now() + IMPORT_BATCH_PATIENCE_MS;
+  const giveUpAt = Date.now() + BATCH_PATIENCE_MS;
   let failures = 0;
 
   while (!signal.aborted && Date.now() < giveUpAt) {
@@ -63,9 +63,9 @@ export async function batchLanding(
     failures = check === "failed" ? failures + 1 : 0;
 
     if (failures >= CURSOR_READ_FAILURES_MAX && !signal.aborted) {
-      return lastLanding(attempt, "unreachable");
+      return lastLanding(attempt, "network");
     }
   }
 
-  return lastLanding(attempt, signal.aborted ? "stopped" : "lost");
+  return lastLanding(attempt, signal.aborted ? "stopped" : "unconfirmed");
 }

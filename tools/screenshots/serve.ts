@@ -6,6 +6,7 @@ import { startInstance } from "../sample-instance/instance.ts";
 import type { Instance } from "../sample-instance/instance.ts";
 import type { Resources } from "../sample-instance/resources.ts";
 import { buildApp, inScratch, untilStopped } from "../sample-instance/scratch.ts";
+import { seedWaitingLinks } from "../sample-instance/seed-waiting-links.ts";
 import { seededInstance } from "../sample-instance/seeded.ts";
 import { cookieOf } from "../sample-instance/signed-in-page.ts";
 import type { BrowserInstance, Info } from "./info.ts";
@@ -26,6 +27,8 @@ async function seededInfo(scratch: string, held: Resources): Promise<Info> {
     seededInstance(REPOSITORY_ROOT, scratch, held),
     startInstance(REPOSITORY_ROOT, emptyFolder, held),
   ]);
+
+  seedWaitingLinks(instance);
 
   return { ...browserInstance(instance), ids, empty: browserInstance(empty) };
 }

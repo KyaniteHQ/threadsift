@@ -1,31 +1,23 @@
-import { and, eq, not, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import type { Link } from "../../../core/contract/links.ts";
-import {
-  suppliedChangeOf,
-  suppliedChanged,
-  suppliedDropped,
-} from "../../../core/digest-state/supplied-digest.ts";
-import { hasOpenJob, openingItemJob } from "../../../core/jobs/job-rows.ts";
+import { suppliedChangeOf, suppliedChanged } from "../../../core/digest-state/supplied-digest.ts";
+import { openingItemJob } from "../../../core/jobs/job-rows.ts";
 import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { eachOf, sequence, written } from "../../../core/library-hold/change.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
-import { itemRevisions, items } from "../../../core/schema/schema.ts";
+import { items } from "../../../core/schema/schema.ts";
+import { waitingLinksRemoved } from "../../../core/waiting-links/waiting-rows.ts";
 import { groupWithinBudget } from "../../access/core/agent-token-budget.ts";
-import type { Concluded } from "../../source/core/details.ts";
 import { pageCaptured } from "./captured-page.ts";
 import { itemInsert } from "./item-insert.ts";
 import { readingStopped } from "./item-reading.ts";
 import { itemRead } from "./item-selection.ts";
 import type { ListedItemRow } from "./item-selection.ts";
-import { revisionRaised } from "./revision-raised.ts";
-import { reopenedFetch, settle, staleDigestCleared } from "./settle.ts";
-import type { Settled } from "./settle.ts";
+import { reopenedFetch, staleDigestCleared } from "./settle.ts";
 import { ownerOf } from "./thread-store.ts";
-
-export type FailedFetch = Exclude<Concluded, { status: "ok" }>;
 
 export interface Pasted {
   readonly originalUrl: string;
@@ -72,7 +64,7 @@ export function queuedGroup(
 
   return {
     before: added.before,
-    writes: [...added.writes, read],
+    writes: [...added.writes, waitingLinksRemoved(db, normalizedUrls), read],
     read: (resultOf) => {
       const byUrl = new Map(resultOf(read).map((item) => [item.normalizedUrl, item]));
 
@@ -135,59 +127,4 @@ export function queuedPage(
     queued,
     captured: written([pageCaptured(db, { normalizedUrl, address, page })]),
   });
-}
-
-function settledWhileIdle(db: Database, itemId: number, settled: Readonly<Settled>) {
-  return [
-    suppliedDropped(db, and(eq(items.id, itemId), not(hasOpenJob("digest"))) ?? sql`0`),
-    db
-      .update(items)
-      .set(settled)
-      .where(and(eq(items.id, itemId), not(hasOpenJob()))),
-  ] as const;
-}
-
-export interface FailedItem extends Pick<Pasted, "address" | "addedByToken"> {
-  readonly link: Readonly<Link>;
-  readonly fetched: Readonly<FailedFetch>;
-  readonly now: number;
-}
-
-export function failedNewItem(
-  db: Database,
-  { link, address, addedByToken, fetched, now }: Readonly<FailedItem>,
-): Change<ListedItemRow | undefined> {
-  const read = itemRead(db, { normalizedUrl: link.normalizedUrl });
-  const insert = itemInsert(db, {
-    link,
-    originalUrl: address,
-    savedAt: now,
-    addedByToken,
-    fetched: settle(fetched, now, "new"),
-  });
-
-  return {
-    before: [],
-    writes: [...insert.writes, read],
-    read: (resultOf) => resultOf(read)[0],
-  };
-}
-
-export function failedItemAgain(
-  db: Database,
-  itemId: number,
-  fetched: Readonly<FailedFetch>,
-  now: number,
-): Change<ListedItemRow | undefined> {
-  const read = itemRead(db, { id: itemId });
-
-  return {
-    before: [],
-    writes: [
-      ...settledWhileIdle(db, itemId, settle(fetched, now)),
-      revisionRaised(db, eq(itemRevisions.itemId, itemId)),
-      read,
-    ],
-    read: (resultOf) => resultOf(read)[0],
-  };
 }

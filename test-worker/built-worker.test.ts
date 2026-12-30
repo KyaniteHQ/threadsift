@@ -63,6 +63,13 @@ describe("the built Worker", () => {
     call = await signedInOwner();
   });
 
+  const saved = async (host: string) => {
+    const answer = await call("POST", "/api/items", { url: `https://${host}/page` });
+    const { code } = await answerOf(answer, z.object({ code: z.string().optional() }));
+
+    return [answer.status, code];
+  };
+
   it("offers the Grok Bot as the only Provider", async () => {
     const settings = await answerOf(await call("GET", "/api/settings/ai"), ProvidersSchema);
 
@@ -95,7 +102,7 @@ describe("the built Worker", () => {
     ).resolves.toStrictEqual([...foreign, ...elsewhere, ...elsewhere].map(() => 403));
   });
 
-  it("saves a pasted link, fetching it in a job that goes through the queue", async () => {
+  it("opens a pasted link, then saves it and fetches it in a job that goes through the queue", async () => {
     const pasted = await call("POST", "/api/items", { url: ARTICLE_URL });
 
     expect(pasted.status).toBe(201);
@@ -120,7 +127,14 @@ describe("the built Worker", () => {
     expect(jobs.results).toStrictEqual([{ kind: "fetch", state: "done" }]);
     await expect(receivedBy("article.test")).resolves.toStrictEqual([
       { url: ARTICLE_URL, authorization: null },
+      { url: ARTICLE_URL, authorization: null },
     ]);
+  });
+
+  it("tells a host that does not exist from one that cannot be reached and one that refuses it", async () => {
+    await expect(saved("no-host.test")).resolves.toStrictEqual([400, "gone"]);
+    await expect(saved("down.test")).resolves.toStrictEqual([202, "waiting"]);
+    await expect(saved("busy.test")).resolves.toStrictEqual([201, undefined]);
   });
 
   it("streams the daily copy to the bucket in one signed upload of a known length", async () => {

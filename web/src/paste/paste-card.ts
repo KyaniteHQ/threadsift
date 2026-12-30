@@ -17,6 +17,7 @@ import { waitText } from "../base/wait-text.ts";
 import { X_API_KEPT_NOTICES } from "../base/x-api-text.ts";
 import { X_COPY_RESULT } from "../base/x-text.ts";
 import type { ItemChange } from "../store/api.ts";
+import { STOPPING, endedNote, endedTitle, joined, progressNote, savingTitle } from "./many-text.ts";
 import type { Shown } from "./shown.ts";
 
 export interface Face {
@@ -29,7 +30,7 @@ export interface Face {
   readonly itemTitle: string | null;
   readonly alert: boolean;
   readonly closes: boolean;
-  readonly actions: "open" | "open-retry" | "retry" | "dismiss" | "none";
+  readonly actions: "open" | "open-retry" | "retry" | "dismiss" | "stop" | "none";
 }
 
 type ReadNote = NoticeKey | Extract<ReadCause, "timeout" | "network">;
@@ -46,7 +47,6 @@ function noteOfCause(cause: ReadCause): ReadNote | null {
     case "unsupported":
     case "redirect-limit":
     case "redirect-stopped":
-    case "unresolved":
     case "status":
     case "no-title":
     case "unreadable":
@@ -172,12 +172,8 @@ function digestNotice(item: Readonly<Item>): string | null {
   return item.digestOutcome === "failed" ? digestFailureText(item.digestTitle !== null) : null;
 }
 
-function notes(...lines: ReadonlyArray<string | null>): string | null {
-  return lines.filter(Boolean).join(" ") || null;
-}
-
 export function itemNotice(item: Readonly<Item>): string | null {
-  return notes(fetchNote(item), digestNotice(item));
+  return joined([fetchNote(item), digestNotice(item)], " ");
 }
 
 function retriesFromCard(item: Readonly<Item>): boolean {
@@ -235,7 +231,7 @@ function failedFace(item: Readonly<Extract<Item, { status: "failed" }>>): Face {
     tone: "tone-warn",
     title: failureTitleOf(item),
     name: nameOf(item),
-    note: notes(saved, digestNotice(item)),
+    note: joined([saved, digestNotice(item)], " "),
     wait: null,
     itemTitle: null,
     alert: true,
@@ -257,7 +253,40 @@ function itemFace(item: Readonly<Item>, change: ItemChange): Face {
   }
 }
 
+function manyFace({ links, progress, ending }: Extract<Shown, { kind: "many" }>): Face {
+  const total = links.length;
+  const plain = { name: null, wait: null, itemTitle: null } as const;
+
+  if (ending === null || ending === "stopping") {
+    return {
+      ...plain,
+      icon: "spin",
+      tone: "tone-acc",
+      title: ending === null ? savingTitle(total) : STOPPING,
+      note: progressNote(progress.done, total),
+      alert: false,
+      closes: false,
+      actions: ending === null ? "stop" : "none",
+    };
+  }
+
+  const isDone = ending.kind === "finished";
+  const isWhole = isDone && progress.counts.unopened + progress.counts.refused === 0;
+
+  return {
+    ...plain,
+    ...savedLook(!isWhole, "added"),
+    title: endedTitle(progress, ending, total),
+    note: endedNote(progress, ending),
+    alert: !isDone,
+    closes: isWhole,
+    actions: isDone ? "dismiss" : "retry",
+  };
+}
+
 export function faceOf(shown: Readonly<Shown>, items: ReadonlyArray<Item>): Face | null {
+  if (shown.kind === "many") return manyFace(shown);
+
   if (shown.kind === "notice") {
     return {
       icon: "warn",

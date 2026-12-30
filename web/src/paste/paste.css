@@ -85,6 +85,10 @@
   > .btn {
     font-size: inherit;
   }
+  > .btn-icon {
+    min-width: var(--target);
+    min-height: var(--target);
+  }
 }
 @container (max-width: 240px) {
   .masthead .paste-row:not(:focus-within) > .btn {

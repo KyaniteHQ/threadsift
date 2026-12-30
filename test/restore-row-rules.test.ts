@@ -9,6 +9,7 @@ import { DIGEST_FAILURES } from "../src/core/contract/digest-failure.ts";
 import { HIGHLIGHT_STATUSES } from "../src/core/contract/highlight-contract.ts";
 import { FAILURE_REASONS, KINDS, SOURCES } from "../src/core/contract/item-contract.ts";
 import { RELATED_MAX } from "../src/core/contract/related-contract.ts";
+import { WAITING_STATES } from "../src/core/contract/waiting-contract.ts";
 import { X_POST_ROLES } from "../src/core/contract/x-post-contract.ts";
 import { lineVerdict } from "../src/features/backup/core/restore-registry.ts";
 import { knownTable } from "../src/features/backup/core/restore-rows.ts";
@@ -64,6 +65,7 @@ const GROUPS: Readonly<Partial<Record<TableName, Groups>>> = {
     { reason: ["", "\u0000", "\u0000a", "a"] },
   ],
   bookmark_window: [{ id: [1, 2] }, { pages: ["", "[]"] }],
+  waiting_links: [{ state: [...WAITING_STATES, UNKNOWN] }],
 };
 
 const MISFITS = ["\u0001 {misfit", '{"misfit":true}'];

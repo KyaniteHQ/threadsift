@@ -9,6 +9,7 @@ import type { AgentToken } from "./agent-token.ts";
 import { outcomesOf, storedItems } from "./batch-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { Instance } from "./instance.ts";
+import { openWeb } from "./outside-server.ts";
 import { lowerBudgetOnAdd } from "./token-budget-fixtures.ts";
 
 const MANY = 60;
@@ -25,13 +26,18 @@ const TOKEN_BUDGET = 30;
 
 describe("a batch saves its new links together", () => {
   let instance: Instance;
+  let web: Awaited<ReturnType<typeof openWeb>>;
 
   beforeEach(async () => {
-    instance = await Instance.start();
+    web = await openWeb();
+    instance = await Instance.start({ network: web.network });
     await instance.setUp();
   });
 
-  afterEach(() => instance.close());
+  afterEach(async () => {
+    await instance.close();
+    await web.stop();
+  });
 
   const batch = async (links: ReadonlyArray<string>) => {
     const answer = await instance.send("POST", "/api/items/batch", {

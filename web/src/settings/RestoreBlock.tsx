@@ -151,7 +151,7 @@ function Picker({ acting, choose }: Readonly<Pick<RestoreFlow, "acting" | "choos
   const { picker, open, read } = useFilePicker(choose, acting === null);
 
   return (
-    <div className="imp-file">
+    <div>
       <SwapButton
         label={RESTORE_TEXT.choose}
         busyLabel={RESTORE_TEXT.uploadingButton}
@@ -212,7 +212,7 @@ export function RestoreBlock({ restore }: Readonly<{ restore: Readonly<RestoreFl
       <BackupState working={working} text={line} phase={progress?.kind ?? view.state} />
       {progress?.kind === "sending" ? (
         <progress
-          className="imp-bar"
+          className="restore-bar"
           aria-label={RESTORE_TEXT.uploadProgress}
           max={progress.parts}
           value={progress.sent}

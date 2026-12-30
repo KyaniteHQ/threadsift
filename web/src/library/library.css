@@ -339,7 +339,8 @@ fieldset.fl-group {
   width: fit-content;
   font-size: var(--t-meta);
 }
-.it-topic-link {
+.it-topic-link,
+.wl-url {
   position: relative;
   color: var(--text);
   text-decoration: underline 1px var(--ctl-line);
@@ -419,7 +420,8 @@ fieldset.fl-group {
   text-wrap: balance;
 }
 
-.it-day {
+.it-day,
+.wl-h {
   font-family: var(--f-day);
   font-size: var(--t-day);
   font-weight: var(--w-day);

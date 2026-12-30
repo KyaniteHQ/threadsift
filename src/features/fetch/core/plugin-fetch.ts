@@ -1,5 +1,5 @@
 import type { FetchFailure } from "../../../core/contract/fetch-results.ts";
-import { PAGE_BYTES, pageBytes } from "../../../core/contract/supplied-page.ts";
+import { PAGE_BYTES, pageBytes, pageHostRefusal } from "../../../core/contract/supplied-page.ts";
 import { logFailure, loggable } from "../../../core/kernel/failure-log.ts";
 import { PluginPageSchema } from "../../../core/kernel/fetcher.ts";
 import type { LoadedFetcher, PluginPage } from "../../../core/kernel/fetcher.ts";
@@ -58,6 +58,18 @@ async function claim(
   }
 
   return claim(rest, address, deadline);
+}
+
+export async function isClaimed(
+  fetchers: ReadonlyArray<LoadedFetcher>,
+  address: string,
+  deadline: AbortSignal,
+): Promise<boolean> {
+  if (fetchers.length === 0 || pageHostRefusal(address) !== null) return false;
+
+  const claimed = await claim(fetchers, address, deadline);
+
+  return claimed.kind === "claimed" || (claimed.kind === "failed" && claimed.status !== "refused");
 }
 
 async function beforeDeadline(

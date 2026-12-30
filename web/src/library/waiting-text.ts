@@ -1,0 +1,53 @@
+import { isGitHubLink } from "../../../src/core/contract/links.ts";
+import type { WaitingLink } from "../../../src/core/contract/waiting-contract.ts";
+import { filled } from "../base/filled.ts";
+import { plural } from "../base/plural.ts";
+import { whenOf } from "../base/wait-text.ts";
+
+export const WAITING_LINKS = {
+  heading: "Waiting links",
+  retryAll: "Try all again",
+  fix: "Fix address",
+  remove: "Remove",
+  address: "New address",
+  save: "Save",
+  cancel: "Cancel",
+  removed: "Removed “{title}”.",
+  notRemoved: "Couldn’t remove “{title}”.",
+} as const;
+
+const SHOW_ONE = "Show {count} more link";
+const SHOW_MANY = "Show {count} more links";
+
+const REASONS = {
+  unopened: "Not opened yet.",
+  unreached: "Couldn’t reach the website.",
+  "no-host": "No website has this address.",
+  "not-found": "There is no page at this address.",
+  refused: "This link leads to an address that isn’t reachable from the public internet.",
+} as const satisfies Readonly<Record<WaitingLink["state"], string>>;
+
+const PRIVATE_REPOSITORY =
+  "GitHub has no page at this address, or only people with access can see it.";
+
+const AGAIN = "Threadsift will try again {when}.";
+const AGAIN_DUE = "Threadsift will try again.";
+const TRIED = "Last tried {when}.";
+
+export const moreLabel = (count: number): string => plural(count, SHOW_ONE, SHOW_MANY);
+
+function reasonOf({ url, state }: WaitingLink): string {
+  return state === "not-found" && isGitHubLink(url) ? PRIVATE_REPOSITORY : REASONS[state];
+}
+
+function triesOf({ lastTriedAt, nextTryAt }: WaitingLink, now: number): string | null {
+  if (nextTryAt !== null) {
+    return nextTryAt <= now ? AGAIN_DUE : filled(AGAIN, { when: whenOf(nextTryAt, now) });
+  }
+
+  return lastTriedAt === null ? null : filled(TRIED, { when: whenOf(lastTriedAt, now) });
+}
+
+export function waitingLinkText(link: WaitingLink, now: number): string {
+  return [reasonOf(link), triesOf(link, now)].filter(Boolean).join(" ");
+}

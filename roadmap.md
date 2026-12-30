@@ -54,7 +54,6 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 Rewrite each against the code before building it.
 
 - **Session list in Settings**, with sign out of one. Done when two browsers see each other and a removed one gets 401.
-- **Bookmark HTML import.** Done when Chrome and Firefox exports fill the Links box with every web address and nothing else.
 - **X bookmark import** through the X API. Done when it imports a test account's bookmarks up to the Daily budget. Guard the single-use refresh token, so two Connect attempts at once leave one working token. A check on the owner's account reads one page of at most 5 and saves nothing; read X's prices before setting its cap.
 - **Optional X API check of Grok Bot answers**, off by default. Done when off spends nothing and on charges one post.
 

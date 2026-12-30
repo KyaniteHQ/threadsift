@@ -44,28 +44,26 @@ export async function knownItem(db: Database, normalizedUrl: string): Promise<Sa
 }
 
 export interface Around {
-  readonly guard: Readonly<SQLWrapper>;
-  readonly promoted?: Statements;
-  readonly recorded?: Statements;
+  readonly guard?: Readonly<SQLWrapper>;
+  readonly recorded: Statements;
 }
 
 export async function writeQueued(
   ports: Ports,
   paste: Readonly<Paste>,
   link: Readonly<Link>,
-  around?: Readonly<Around>,
+  around: Readonly<Around>,
 ): Promise<Saved | null> {
   const { db } = ports;
   const saved = await commit(
     db,
     {
       paste: sequence({
-        promoted: written(around?.promoted ?? []),
         inserted: queuedItem(db, paste, link),
-        recorded: written(around?.recorded ?? []),
+        recorded: written(around.recorded),
       }),
     },
-    around?.guard,
+    around.guard,
   );
 
   if (saved === null) return null;

@@ -6,6 +6,7 @@ import { useKeptItemFocus } from "../store/item-focus.ts";
 import { readFor } from "../store/list-state.ts";
 import { EmptyLibrary } from "./EmptyLibrary.tsx";
 import { LibraryContents } from "./LibraryContents.tsx";
+import { LibraryWaitingLinks } from "./LibraryPaste.tsx";
 import type { LibraryView } from "./use-library-view.ts";
 
 function ListTrouble({ view: { library, actions } }: Readonly<{ view: LibraryView }>) {
@@ -45,11 +46,9 @@ export function LibraryPage({
         aria-busy={!readFor(list, library.query) && list.status !== "failed"}
       >
         <ListTrouble view={view} />
-        {view.empty ? (
-          <EmptyLibrary providerSaved={counts?.providerSaved ?? true} />
-        ) : (
-          <LibraryContents view={view} look={look} openId={openId} />
-        )}
+        {view.empty ? <EmptyLibrary providerSaved={counts?.providerSaved ?? true} /> : null}
+        <LibraryWaitingLinks />
+        {view.empty ? null : <LibraryContents view={view} look={look} openId={openId} />}
       </main>
     </div>
   );

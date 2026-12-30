@@ -1,8 +1,9 @@
 import { AI_DEADLINE_MS } from "../../../src/core/contract/ai-contract.ts";
 import { VERIFY_DEADLINE_MS } from "../../../src/core/contract/grok-bot-contract.ts";
 import {
-  FETCH_DEADLINE_MS,
   HOP_DEADLINE_MS,
+  LINK_OPENING_MS,
+  OPENING_DEADLINE_MS,
   PROBE_MS,
   REQUEST_DEADLINE_MS,
 } from "../../../src/core/contract/request-waits.ts";
@@ -11,19 +12,11 @@ import { READ_DEADLINE_MS, WriteDeadline } from "./calls.ts";
 
 export const DATABASE_WRITE_DEADLINE = new WriteDeadline(0);
 
-const LINK_WAIT_MS = FETCH_DEADLINE_MS;
+export const PASTE_DEADLINE = new WriteDeadline(LINK_OPENING_MS);
 
-export const PASTE_DEADLINE = new WriteDeadline(LINK_WAIT_MS);
+export const BATCH_DEADLINE = new WriteDeadline(OPENING_DEADLINE_MS);
 
-export const IMPORT_BATCH_DEADLINE = PASTE_DEADLINE;
-
-const SHORT_LINK_FETCHES = 2;
-
-export const IMPORT_BATCH_RESOLVED = Math.floor(
-  LINK_WAIT_MS / (SHORT_LINK_FETCHES * HOP_DEADLINE_MS),
-);
-
-export const IMPORT_BATCH_PATIENCE_MS = IMPORT_BATCH_RESOLVED * LINK_WAIT_MS + READ_DEADLINE_MS;
+export const BATCH_PATIENCE_MS = OPENING_DEADLINE_MS + READ_DEADLINE_MS;
 
 export const HOP_WRITE_DEADLINE = new WriteDeadline(HOP_DEADLINE_MS);
 

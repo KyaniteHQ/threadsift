@@ -1,3 +1,4 @@
+import { OPENING_REQUESTS } from "../../core/contract/request-waits.ts";
 import {
   RESTORE_DIRECTORY_ENTRIES,
   RESTORE_ROW_BYTES,
@@ -44,6 +45,7 @@ export async function startNode(
     {
       limits: {
         configHome: "environment",
+        openingRequestLimit: OPENING_REQUESTS.container,
         restoreRowLimit: RESTORE_ROW_BYTES.container,
         restoreEntryLimit: RESTORE_DIRECTORY_ENTRIES.container,
       },

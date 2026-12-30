@@ -16,12 +16,15 @@ import type {
 import { byteSize } from "../../../core/contract/format.ts";
 import { THREAD_CONTENT_BYTES } from "../../../core/contract/limits.ts";
 import { PASTE_RESTORING_REFUSAL } from "../../../core/contract/restore-contract.ts";
+import type { SaveOvertakenSchema, SaveWaitingSchema } from "../../../core/contract/save-wire.ts";
 import { PAGE_BYTES } from "../../../core/contract/supplied-page.ts";
 import type { PageRefusal } from "../../../core/contract/supplied-page.ts";
+import { isTriedAgain } from "../../../core/contract/waiting-contract.ts";
+import type { TRIED_AGAIN, WaitingState } from "../../../core/contract/waiting-contract.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { retryAfterSeconds } from "../../access/core/agent-token-budget.ts";
 import type { UnknownToken } from "../../access/core/agent-token-budget.ts";
-import type { Invalid, Refused, TooLarge } from "./paste-outcome.ts";
+import type { Invalid, Overtaken, Refused, TooLarge, Unsaved } from "./paste-outcome.ts";
 import type { NeedsDelete } from "./thread-requirements.ts";
 
 const REFUSED_HOST = codedRefusal("refused-host", "url: the host is not globally reachable");
@@ -32,17 +35,31 @@ const BUDGET_SPENT_MESSAGE =
 export const BATCH_CUT_SHORT =
   "This agent token used up its daily budget of Items while the batch ran. The links saved before that stay, and so does the import cursor. The budget starts again at 00:00 UTC.";
 
+const GONE = {
+  "no-host": "url: no website has this address, so nothing was saved",
+  "not-found": "url: this page does not exist, so nothing was saved",
+  refused: "url: the link leads to an address that is not globally reachable",
+} as const satisfies Readonly<Record<Exclude<WaitingState, (typeof TRIED_AGAIN)[number]>, string>>;
+
+const WAITING =
+  "Not saved yet: the link did not open. Threadsift tries again for a day and saves it when it opens.";
+
+const OVERTAKEN =
+  "Another request removed or changed this Waiting link while it was opened, so nothing was saved. Send the link again to save it.";
+
 const TOO_LARGE = {
   content: codedRefusal("too-large", `content: longer than ${byteSize(THREAD_CONTENT_BYTES)}`),
   page: codedRefusal("too-large", `page: longer than ${byteSize(PAGE_BYTES)}`),
 } as const;
 
-type Unsaved =
+type Unanswered =
   | NeedsDelete
   | UnknownToken
   | BudgetSpent
   | Closed
   | Refused
+  | Unsaved
+  | Overtaken
   | TooLarge<keyof typeof TOO_LARGE>
   | Invalid<string>;
 
@@ -83,6 +100,21 @@ export type Refusal =
       };
     }
   | {
+      readonly kind: "gone";
+      readonly status: 400;
+      readonly body: Readonly<{ error: string; code: "gone" }>;
+    }
+  | {
+      readonly kind: "waiting";
+      readonly status: 202;
+      readonly body: Readonly<z.infer<typeof SaveWaitingSchema>>;
+    }
+  | {
+      readonly kind: "overtaken";
+      readonly status: 409;
+      readonly body: Readonly<z.infer<typeof SaveOvertakenSchema>>;
+    }
+  | {
       readonly kind: "too-large";
       readonly status: 413;
       readonly body: CodedRefusal<"too-large">;
@@ -91,8 +123,8 @@ export type Refusal =
 export type AdmissionRefusal = Extract<Refusal, { readonly status: 401 | 429 | 503 }>;
 
 export function refusalOf(outcome: Readonly<UnknownToken | BudgetSpent | Closed>): AdmissionRefusal;
-export function refusalOf(outcome: Readonly<Unsaved>): Refusal;
-export function refusalOf(outcome: Readonly<Unsaved>): Refusal {
+export function refusalOf(outcome: Readonly<Unanswered>): Refusal;
+export function refusalOf(outcome: Readonly<Unanswered>): Refusal {
   switch (outcome.kind) {
     case "needs-delete":
       return { kind: outcome.kind, status: 403, body: scopeRefusal("delete") };
@@ -114,6 +146,14 @@ export function refusalOf(outcome: Readonly<Unsaved>): Refusal {
 
     case "refused":
       return { kind: outcome.kind, status: 400, body: REFUSED_HOST };
+
+    case "unsaved":
+      return isTriedAgain(outcome.state)
+        ? { kind: "waiting", status: 202, body: { error: WAITING, code: "waiting" } }
+        : { kind: "gone", status: 400, body: { error: GONE[outcome.state], code: "gone" } };
+
+    case "overtaken":
+      return { kind: outcome.kind, status: 409, body: { error: OVERTAKEN, code: outcome.kind } };
 
     case "too-large":
       return { kind: outcome.kind, status: 413, body: TOO_LARGE[outcome.field] };

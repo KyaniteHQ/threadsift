@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ComponentProps, FocusEvent } from "react";
 
 import { shownUrl } from "../../../src/core/contract/link-place.ts";
-import { DISMISS_LABEL, PASTE_OPEN, RETRY_LABEL } from "../base/text.ts";
+import { DISMISS_LABEL, PASTE_OPEN, RETRY_LABEL, STOP_LABEL } from "../base/text.ts";
 import { useAfter } from "../base/use-form.ts";
 import { Icon } from "../kit/Icon.tsx";
 import { WaitText } from "../kit/WaitText.tsx";
@@ -39,14 +39,26 @@ function Actions({
   dismiss,
   retry,
   open,
+  stop,
 }: Readonly<{
   actions: Face["actions"];
   dismiss: () => void;
   retry: () => void;
   open: () => void;
+  stop: () => void;
 }>) {
   if (actions === "none") {
     return null;
+  }
+
+  if (actions === "stop") {
+    return (
+      <div className="ps-acts">
+        <button type="button" className="btn" onClick={stop}>
+          {STOP_LABEL}
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -91,7 +103,8 @@ export function PasteCard({
   dismiss,
   retry,
   open,
-}: Pick<ComponentProps<typeof Actions>, "dismiss" | "retry" | "open"> &
+  stop,
+}: Pick<ComponentProps<typeof Actions>, "dismiss" | "retry" | "open" | "stop"> &
   Readonly<{ titleId: string; url: string; face: Face; saving: boolean; close: () => void }>) {
   const { held, handlers } = useHeld();
   useAfter(face.closes && !saving && !held, CLOSE_MS, close);
@@ -107,7 +120,7 @@ export function PasteCard({
         </p>
       )}
       {face.wait !== null || face.note === null ? null : <p className="ps-sub">{face.note}</p>}
-      <Actions actions={face.actions} dismiss={dismiss} retry={retry} open={open} />
+      <Actions actions={face.actions} dismiss={dismiss} retry={retry} open={open} stop={stop} />
     </div>
   );
 }

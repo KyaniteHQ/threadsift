@@ -2,26 +2,32 @@ import { createContext, useContext } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { PasteBox } from "../paste/PasteBox.tsx";
-import type { Paste } from "../paste/PasteBox.tsx";
 import { useLibraryPaste } from "./use-library-paste.ts";
 import type { LibraryView } from "./use-library-view.ts";
+import { WaitingLinks } from "./WaitingLinks.tsx";
 
-const PasteContext = createContext<Paste | null>(null);
+const PasteContext = createContext<Readonly<ReturnType<typeof useLibraryPaste>> | null>(null);
 
 export function LibraryPaste({
   view,
   focusOnMount,
   children,
 }: Readonly<{ view: LibraryView; focusOnMount: boolean; children: ReactNode }>) {
-  const paste = useLibraryPaste(view, focusOnMount);
+  const links = useLibraryPaste(view, focusOnMount);
 
-  return <PasteContext value={paste}>{children}</PasteContext>;
+  return <PasteContext value={links}>{children}</PasteContext>;
 }
 
 export function LibraryPasteBox({
   place,
 }: Readonly<{ place: ComponentProps<typeof PasteBox>["place"] }>) {
-  const paste = useContext(PasteContext);
+  const links = useContext(PasteContext);
 
-  return paste === null ? null : <PasteBox paste={paste} place={place} />;
+  return links === null ? null : <PasteBox paste={links.paste} place={place} />;
+}
+
+export function LibraryWaitingLinks() {
+  const links = useContext(PasteContext);
+
+  return links === null ? null : <WaitingLinks {...links} />;
 }

@@ -66,8 +66,8 @@ describe("a Reddit link", () => {
       },
     );
     assert.deepEqual(
-      reddit.asked.map(({ url }) => new URL(url).pathname),
-      ["/oembed"],
+      new Set(reddit.asked.map(({ url }) => new URL(url).pathname)),
+      new Set(["/oembed"]),
     );
   });
 });

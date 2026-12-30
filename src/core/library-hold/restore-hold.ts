@@ -43,7 +43,7 @@ export function restoreGuard(db: Database) {
 
 export type Closed = { readonly kind: "restoring" };
 
-const CLOSED: Closed = { kind: "restoring" };
+export const CLOSED: Closed = { kind: "restoring" };
 
 export function heldBatch<Writes extends ReadonlyArray<BatchItem<"sqlite">>>(
   db: Database,

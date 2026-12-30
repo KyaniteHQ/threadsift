@@ -29,6 +29,13 @@
       "when": 1798605222316,
       "tag": "0003_passkeys",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798622284717,
+      "tag": "0004_waiting_links",
+      "breakpoints": true
     }
   ]
 }

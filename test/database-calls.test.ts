@@ -12,10 +12,12 @@ import { generationOf } from "./grok-bot-provider-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider } from "./library-fixtures.ts";
 import type { Listening } from "./loopback-server.ts";
+import { outsideServer } from "./outside-server.ts";
 import { restoredDone, startedRestore } from "./restore-fixtures.ts";
+import { answers, page } from "./waiting-fixtures.ts";
 
 const MOST = {
-  oneLink: 2,
+  oneLink: 3,
   newLinks: 6,
   knownLinks: 4,
   digest: 8,
@@ -26,6 +28,8 @@ const MOST = {
 const LINKS = Array.from({ length: 100 }, (_, at) => ({
   url: `https://new.invalid/${String(at)}`,
 }));
+
+const GONE = "https://gone.invalid/";
 
 const DIGEST = {
   title: "A Digest of the model",
@@ -49,16 +53,23 @@ function atMost(most: number, made: ReadonlyArray<string>): void {
 describe("the database calls of an action, each of which waits on Cloudflare", () => {
   let instance: Instance;
   let model: Listening;
+  let web: Awaited<ReturnType<typeof outsideServer>>;
 
   beforeEach(async () => {
+    web = await outsideServer((url) => (url.startsWith(GONE) ? answers(404) : page()));
     model = await fakeModel(() => fakeAnswer(DIGEST));
-    instance = await Instance.start({ secretKey: SECRET_KEY, fakeAiAddress: model.url });
+    instance = await Instance.start({
+      secretKey: SECRET_KEY,
+      fakeAiAddress: model.url,
+      network: web.network,
+    });
     await instance.setUp();
   });
 
   afterEach(async () => {
     await instance.close();
     await model.stop();
+    await web.stop();
   });
 
   const holdTheJobLoop = () => {
@@ -94,6 +105,21 @@ describe("the database calls of an action, each of which waits on Cloudflare", (
 
     assert.equal(known.status, 200, known.body);
     atMost(MOST.knownLinks, second.firstStatements());
+  });
+
+  it("saves 100 links of which every other one is gone", async () => {
+    holdTheJobLoop();
+
+    using counted = await countedCalls(instance);
+    const answer = await counted.during(() =>
+      instance.send("POST", "/api/items/batch", {
+        links: LINKS.map(({ url }, at) => ({ url: at % 2 === 0 ? url : `${GONE}${String(at)}` })),
+      }),
+    );
+
+    assert.equal(answer.status, 200, answer.body);
+    assert.equal(await instance.itemTotal(), LINKS.length / 2);
+    atMost(MOST.newLinks, counted.firstStatements());
   });
 
   it("writes one Digest", async () => {

@@ -1,41 +1,46 @@
 import assert from "node:assert/strict";
 
 import { describe, it } from "vitest";
+import type { TestContext } from "vitest";
 
 import { BatchRequestSchema } from "../src/core/contract/batch-wire.ts";
 import { BATCH_LINKS_MAX } from "../src/core/contract/import-contract.ts";
-import { nextBatch, parseImportList, resumeOf } from "../src/core/contract/import-list.ts";
+import { linksOf, nextBatch } from "../src/core/contract/import-list.ts";
 import { BODY_LIMIT_BYTES } from "../src/core/contract/limits.ts";
-import { IMPORT_BATCH_RESOLVED } from "../web/src/base/write-deadlines.ts";
-import { runImport } from "../web/src/import/import-run.ts";
+import { NO_COUNTS } from "../web/src/paste/batch-api.ts";
+import { LINKS_AT_ONCE, runBatches } from "../web/src/paste/batch-run.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { Instance } from "./instance.ts";
-import { outsideServer } from "./outside-server.ts";
+import { openWeb } from "./outside-server.ts";
 
 const LIST = "list-0123456789abcdef";
-const FRESH = {
-  seen: { kind: "fresh" },
-  counts: { added: 0, known: 0, refused: 0 },
-  uncounted: 0,
-} as const;
-const run = { report: () => {}, waiting: () => {}, signal: new AbortController().signal };
+const FRESH = { done: 0, counts: NO_COUNTS, uncounted: 0 };
+const run = { report: () => {}, signal: new AbortController().signal };
 
 function heldLinks(length: number): ReadonlyArray<string> {
   return Array.from({ length }, (_, index) => `https://held.test/${String(index)}`);
 }
 
-const line = (at: number) => ({ first: at, last: at });
+async function openInstance(t: TestContext): Promise<Instance> {
+  const web = await openWeb();
+  const instance = await Instance.start({ network: web.network });
 
-describe("an Import that the web app runs against the Instance", () => {
+  t.onTestFinished(async () => {
+    await instance.close();
+    await web.stop();
+  });
+  await instance.setUp();
+
+  return instance;
+}
+
+describe("many links that the web app saves in batches", () => {
   it("saves every link when the list needs more than one batch", async (t) => {
-    const instance = await Instance.start();
-
-    t.onTestFinished(() => instance.close());
-    await instance.setUp();
+    const instance = await openInstance(t);
     fetchStandIn((path, init) => instance.request(path, init));
 
-    const many = heldLinks(BATCH_LINKS_MAX + 1);
-    const outcome = await runImport(many, LIST, FRESH, run);
+    const many = heldLinks(LINKS_AT_ONCE + 1);
+    const outcome = await runBatches(many, LIST, FRESH, run);
 
     assert.equal(outcome.ending.kind, "finished");
     assert.equal(outcome.counts.added, many.length);
@@ -43,10 +48,7 @@ describe("an Import that the web app runs against the Instance", () => {
   });
 
   it("goes on after a saved batch whose answer was lost, and sends no link twice", async (t) => {
-    const instance = await Instance.start();
-
-    t.onTestFinished(() => instance.close());
-    await instance.setUp();
+    const instance = await openInstance(t);
 
     let batches = 0;
 
@@ -62,21 +64,18 @@ describe("an Import that the web app runs against the Instance", () => {
       return answer;
     });
 
-    const many = heldLinks(BATCH_LINKS_MAX + 1);
-    const outcome = await runImport(many, LIST, FRESH, run);
+    const many = heldLinks(LINKS_AT_ONCE + 1);
+    const outcome = await runBatches(many, LIST, FRESH, run);
 
     assert.equal(outcome.ending.kind, "finished");
     assert.equal(batches, 2);
-    assert.deepEqual(outcome.counts, { added: 1, known: 0, refused: 0 });
-    assert.equal(outcome.uncounted, BATCH_LINKS_MAX);
+    assert.deepEqual(outcome.counts, { ...NO_COUNTS, added: 1 });
+    assert.equal(outcome.uncounted, LINKS_AT_ONCE);
     assert.equal(instance.database.rowCount("items"), many.length);
   });
 
-  it("tells of the links of a batch that landed before a lost connection, after Resume", async (t) => {
-    const instance = await Instance.start();
-
-    t.onTestFinished(() => instance.close());
-    await instance.setUp();
+  it("tells of the links of a batch that landed before a lost connection, after Try again", async (t) => {
+    const instance = await openInstance(t);
 
     let connected = true;
 
@@ -93,59 +92,22 @@ describe("an Import that the web app runs against the Instance", () => {
       return answer;
     });
 
-    const many = heldLinks(BATCH_LINKS_MAX + 1);
-    const lost = await runImport(many, LIST, FRESH, run);
+    const many = heldLinks(LINKS_AT_ONCE + 1);
+    const lost = await runBatches(many, LIST, FRESH, run);
 
     assert.equal(lost.ending.kind, "network");
     fetchStandIn((path, init) => instance.request(path, init));
 
-    const resumed = await runImport(many, LIST, lost, run);
+    const resumed = await runBatches(many, LIST, lost, run);
 
     assert.equal(resumed.ending.kind, "finished");
-    assert.deepEqual([resumed.counts.added, resumed.uncounted], [1, BATCH_LINKS_MAX]);
+    assert.deepEqual([resumed.counts.added, resumed.uncounted], [1, LINKS_AT_ONCE]);
   });
 });
 
-describe("the batches of an Import that the web app runs", () => {
-  it("hold no more links to resolve than fit in the wait for one batch", async (t) => {
-    const outside = await outsideServer((url) =>
-      url.startsWith("https://t.co/")
-        ? Response.redirect(url.replace("t.co", "resolved.test"))
-        : new Response(null, { status: 404 }),
-    );
-
-    t.onTestFinished(outside.stop);
-
-    const instance = await Instance.start({ network: outside.network });
-
-    t.onTestFinished(() => instance.close());
-    await instance.setUp();
-
-    const sent: Array<number> = [];
-
-    fetchStandIn((path, init) => {
-      if (path === "/api/items/batch") {
-        assert.ok(typeof init.body === "string");
-        sent.push(BatchRequestSchema.parse(JSON.parse(init.body)).links.length);
-      }
-
-      return instance.request(path, init);
-    });
-
-    const short = Array.from(
-      { length: IMPORT_BATCH_RESOLVED + 1 },
-      (_, index) => `https://t.co/${String(index)}`,
-    );
-    const outcome = await runImport(short, LIST, FRESH, run);
-
-    assert.equal(outcome.ending.kind, "finished");
-    assert.deepEqual(sent, [IMPORT_BATCH_RESOLVED, 1]);
-  });
-});
-
-describe("the Import list parser turns literal text into the links the batch call takes", () => {
+describe("the links in a pasted text or a file", () => {
   it("reads a Reddit saved_posts.csv with relative and absolute permalinks", () => {
-    const list = parseImportList(
+    const links = linksOf(
       [
         "id,permalink",
         "abc,/r/selfhosted/comments/abc/backing_up_sqlite/",
@@ -154,85 +116,64 @@ describe("the Import list parser turns literal text into the links the batch cal
       ].join("\n"),
     );
 
-    assert.deepEqual(list.links, [
+    assert.deepEqual(links, [
       "https://www.reddit.com/r/selfhosted/comments/abc/backing_up_sqlite/",
       "https://www.reddit.com/r/homelab/comments/def/rack/",
       "https://www.reddit.com/r/selfhosted/comments/jkl/note/mno/",
     ]);
-    assert.deepEqual(list.skipped.noLink, []);
   });
 
   it("reads a url column by its header without case, quoted commas, CRLF line ends and a byte order mark", () => {
-    const list = parseImportList(
+    const links = linksOf(
       '\uFEFFTitle,URL,Note\r\n"Hello, world","https://example.com/a?x=1,2","said ""hi"""\r\n"two\nlines",https://example.com/b,\r\n',
     );
 
-    assert.deepEqual(list.links, ["https://example.com/a?x=1,2", "https://example.com/b"]);
-    assert.deepEqual(list.skipped.noLink, []);
+    assert.deepEqual(links, ["https://example.com/a?x=1,2", "https://example.com/b"]);
   });
 
-  it("reads the first http or https address of each line of a list with no header", () => {
-    const list = parseImportList(
+  it("reads every http or https address of a text with no header", () => {
+    const links = linksOf(
       [
         "https://example.com/one",
         "",
-        "  see (https://example.com/two), it is good  ",
-        "ftp://example.com/three",
+        "  see (https://example.com/two), https://example.com/three,https://example.com/a,b  ",
+        "ftp://example.com/five",
         "/r/selfhosted/comments/abc/x/",
         "no link here",
         "http://example.com/four",
       ].join("\r\n"),
     );
 
-    assert.deepEqual(list.links, [
+    assert.deepEqual(links, [
       "https://example.com/one",
       "https://example.com/two",
+      "https://example.com/three",
+      "https://example.com/a,b",
       "http://example.com/four",
-    ]);
-    assert.deepEqual(list.skipped.noLink, [
-      { lines: { first: 4, last: 4 }, text: "ftp://example.com/three" },
-      { lines: { first: 5, last: 5 }, text: "/r/selfhosted/comments/abc/x/" },
-      { lines: { first: 6, last: 6 }, text: "no link here" },
     ]);
   });
 
-  it("keeps every line of a link that the list holds more than once", () => {
-    const list = parseImportList(
+  it("names a link once that the text holds more than once", () => {
+    const links = linksOf(
       ["https://example.com/a", "https://example.com/b", "https://example.com/a"].join("\n"),
     );
 
-    assert.deepEqual(list.links, ["https://example.com/a", "https://example.com/b"]);
-    assert.deepEqual(list.rows, [[line(1), line(3)], [line(2)]]);
+    assert.deepEqual(links, ["https://example.com/a", "https://example.com/b"]);
   });
 
-  it("goes on from the saved place, and is complete when that place is the end of the list", () => {
-    assert.deepEqual(
-      [null, "0", "2", "3", "4", "x"].map((cursor) => resumeOf(cursor, 3)),
+  it("reads the bookmarks file that a browser exports", () => {
+    const links = linksOf(
       [
-        { kind: "fresh" },
-        { kind: "fresh" },
-        { kind: "partial", done: 2 },
-        { kind: "complete" },
-        { kind: "complete" },
-        { kind: "fresh" },
-      ],
+        "<!DOCTYPE NETSCAPE-Bookmark-file-1>",
+        "<DL><p>",
+        '<DT><H3 ADD_DATE="1">Read</H3>',
+        '<DT><A HREF="https://example.com/a?x=1&amp;y=2" ADD_DATE="1" ICON="data:image/png;base64,aa">https://example.com/title</A>',
+        '<DT><A HREF="javascript:void(0)">A script</A>',
+        "</DL><p>",
+      ].join("\n"),
     );
-  });
 
-  it("cuts a batch before one more link than its limits must be resolved first", () => {
-    const limit = { links: 10, resolved: 2 };
-    const plain = heldLinks(12);
-    const short = Array.from({ length: 5 }, (_, index) => `https://t.co/${String(index)}`);
-    const share = "https://www.reddit.com/r/selfhosted/s/AbC123";
-    const sizeOf = (links: ReadonlyArray<string>, from = 0) =>
-      nextBatch(links, from, LIST, null, limit).links.length;
-
-    assert.equal(sizeOf(plain), 10);
-    assert.equal(sizeOf(plain, 10), 2);
-    assert.equal(sizeOf(short), 2);
-    assert.equal(sizeOf([...plain.slice(0, 3), ...short]), 5);
-    assert.equal(sizeOf([share, ...short.slice(0, 1), ...plain.slice(0, 4), share]), 6);
-    assert.equal(nextBatch(short, 0, LIST, null, { links: 10, resolved: 0 }).links.length, 1);
+    assert.deepEqual(links, ["https://example.com/a?x=1&y=2"]);
   });
 
   it("cuts the links so that the serialized request, escapes and envelope included, fits the body limit", () => {
@@ -244,19 +185,16 @@ describe("the Import list parser turns literal text into the links the batch cal
       (_, index) => `https://example.com/${index}${escaped}`,
     );
 
-    const list = parseImportList(wide.join("\n"));
+    const links = linksOf(wide.join("\n"));
 
-    assert.equal(list.links.length, 100);
+    assert.equal(links.length, 100);
 
     const sizes: Array<number> = [];
 
-    for (let from = 0; from < list.links.length;) {
-      const request = nextBatch(list.links, from, name, null, {
-        links: BATCH_LINKS_MAX,
-        resolved: BATCH_LINKS_MAX,
-      });
+    for (let from = 0; from < links.length;) {
+      const request = nextBatch(links, from, name, null, BATCH_LINKS_MAX);
       const bytes = new TextEncoder().encode(JSON.stringify(request)).length;
-      const next = list.links[from + request.links.length];
+      const next = links[from + request.links.length];
 
       assert.ok(bytes <= BODY_LIMIT_BYTES);
       assert.deepEqual(BatchRequestSchema.parse(request).import, {

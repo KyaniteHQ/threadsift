@@ -1,5 +1,5 @@
 import { useId, useRef } from "react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, DragEvent } from "react";
 
 import {
   ADD_LABEL,
@@ -11,8 +11,10 @@ import {
 } from "../base/text.ts";
 import { useEscape } from "../base/use-form.ts";
 import { SwapButton } from "../kit/SwapButton.tsx";
+import { FileButton } from "./FileButton.tsx";
 import { PasteAnnouncements } from "./PasteAnnouncements.tsx";
 import { PasteCard } from "./PasteCard.tsx";
+import { isRunning } from "./shown.ts";
 import type { usePaste } from "./use-paste.ts";
 import { usePressed } from "./use-pressed.ts";
 
@@ -21,17 +23,25 @@ export type Paste = Readonly<ReturnType<typeof usePaste>>;
 type PastePlace = "masthead" | "empty";
 
 function PasteForm({
-  paste: { field, value, saving, change, submit },
+  paste: { field, value, saving, change, pasteMany, choose, submit },
   place,
   reasonId,
-}: Readonly<{ paste: Paste; place: PastePlace; reasonId: string | undefined }>) {
+  press,
+}: Readonly<{
+  paste: Paste;
+  place: PastePlace;
+  reasonId: string | undefined;
+  press: () => void;
+}>) {
   const id = useId();
+  const file = <FileButton text={place === "empty"} locked={saving} choose={choose} />;
 
   return (
     <form className="lined paste-row" noValidate onSubmit={submit}>
       <label className="vh" htmlFor={id}>
         {PASTE_LABEL}
       </label>
+      {place === "empty" ? null : file}
       <input
         ref={field}
         id={id}
@@ -47,6 +57,8 @@ function PasteForm({
         aria-invalid={reasonId !== undefined}
         aria-details={reasonId}
         onChange={change}
+        onPaste={pasteMany}
+        onClick={press}
       />
       <SwapButton
         label={place === "empty" ? EMPTY_LIST.add : ADD_LABEL}
@@ -54,9 +66,17 @@ function PasteForm({
         busy={saving}
         tone={place === "empty" ? "main" : "quiet"}
       />
+      {place === "empty" ? file : null}
     </form>
   );
 }
+
+function allowFile(event: DragEvent): void {
+  if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+}
+
+const isFieldError = (shown: Paste["shown"]): boolean =>
+  shown?.kind === "notice" && shown.origin !== "queue" && INPUT_ERRORS.has(shown.key);
 
 export function PasteBox({
   paste,
@@ -64,11 +84,11 @@ export function PasteBox({
 }: Pick<ComponentProps<typeof PasteForm>, "paste" | "place">) {
   const titleId = useId();
   const root = useRef<HTMLDivElement>(null);
-  const { value, shown, face, saving, close, dismiss, retry, openShown } = paste;
+  const { value, shown, face, saving, drop, close, dismiss, retry, openShown, stop } = paste;
 
   const { pressed, press, leave } = usePressed();
 
-  useEscape(dismiss, root, shown !== null);
+  useEscape(dismiss, root, shown !== null && !isRunning(shown));
 
   return (
     <div
@@ -76,13 +96,15 @@ export function PasteBox({
       className="paste"
       data-held={value !== "" || saving || undefined}
       data-pressed={pressed || undefined}
-      onPointerDown={press}
       onBlur={leave}
+      onDragOver={allowFile}
+      onDrop={drop}
     >
       <PasteForm
         paste={paste}
         place={place}
-        reasonId={shown?.kind === "notice" && INPUT_ERRORS.has(shown.key) ? titleId : undefined}
+        reasonId={isFieldError(shown) ? titleId : undefined}
+        press={press}
       />
       <PasteAnnouncements face={face} saving={saving} press={shown?.seq ?? 0} />
       {shown === null || face === null ? null : (
@@ -96,6 +118,7 @@ export function PasteBox({
           dismiss={dismiss}
           retry={retry}
           open={openShown}
+          stop={stop}
         />
       )}
     </div>

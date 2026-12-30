@@ -12,6 +12,7 @@ import { readLook } from "../web/src/look/look-api.ts";
 import { openLookQueue } from "../web/src/look/look-queue.ts";
 import { cacheChoices } from "../web/src/look/look-storage.ts";
 import { fetchItems } from "../web/src/store/api.ts";
+import { WAITING_LINKS_PATH, fetchWaitingLinks } from "../web/src/store/waiting-api.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { keptGlobals } from "./kept-globals.ts";
 import { LIBRARY } from "./library-storage.ts";
@@ -50,6 +51,7 @@ function standIn(answers: Readonly<Record<string, () => Response>> = {}) {
 const answers = {
   [LIST]: () => Response.json(NO_ITEMS),
   [LOOK]: () => Response.json({ style: "desk" }),
+  [WAITING_LINKS_PATH]: () => Response.json({ links: [] }),
 };
 
 const open = () => {
@@ -80,15 +82,16 @@ describe("the reads that the page asks for before the session answer", () => {
     dropEarly(() => true);
   });
 
-  it("answer the first list and look, each asked once and naming the Library", async () => {
+  it("answer the first list, Waiting links and look, each asked once and naming the Library", async () => {
     const { asked, named } = standIn(answers);
 
     open();
     await fetchItems(listQueryOf(NO_FILTERS, "saved-newest"), signal());
+    await fetchWaitingLinks(signal());
     await readLook(signal());
 
-    assert.deepEqual(asked.toSorted(), [LIST, LOOK]);
-    assert.deepEqual(named, [LIBRARY, LIBRARY]);
+    assert.deepEqual(asked.toSorted(), [LIST, LOOK, WAITING_LINKS_PATH]);
+    assert.deepEqual(named, [LIBRARY, LIBRARY, LIBRARY]);
   });
 
   it("answer only once: the next read asks again", async () => {

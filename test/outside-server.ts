@@ -56,3 +56,5 @@ export async function outsideServer(
     },
   };
 }
+
+export const openWeb = () => outsideServer(() => new Response("The words of a page."));

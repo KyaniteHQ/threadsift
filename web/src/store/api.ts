@@ -16,6 +16,7 @@ import {
 } from "../../../src/core/contract/item-route-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { SaveRefusalSchema } from "../../../src/core/contract/save-wire.ts";
+import type { UnsavedCode } from "../../../src/core/contract/waiting-contract.ts";
 import { call, parsedBody, parsedFrom, parsedOrGone, post, put } from "../base/calls.ts";
 import { queryOf } from "../base/filters.ts";
 import type { Filters, ListQuery } from "../base/filters.ts";
@@ -26,8 +27,7 @@ import { DATABASE_WRITE_DEADLINE, PASTE_DEADLINE } from "../base/write-deadlines
 export type ItemChange = "added" | "refreshed" | "known" | "digest-retried";
 
 export type SaveResult =
-  | { readonly kind: "invalid" }
-  | { readonly kind: "private" }
+  | { readonly kind: "invalid" | "private" | "overtaken" | UnsavedCode }
   | Restoring
   | { readonly kind: "item"; readonly change: ItemChange; readonly item: Item };
 
@@ -84,10 +84,10 @@ export const { first: fetchHighlights, after: fetchHighlightsAfter } = filteredR
   HighlightsPageResponseSchema,
 );
 
-export async function saveLink(url: string): Promise<SaveResult> {
+export async function saveLink({ url, replaces }: PasteTarget): Promise<SaveResult> {
   const response = await callUnlessRestoring(post(PASTE_DEADLINE), "/api/items", {
-    json: { url },
-    tolerates: [400],
+    json: { url, replaces },
+    tolerates: [400, 409],
   });
 
   if (isRestoring(response)) return RESTORING;
@@ -95,8 +95,14 @@ export async function saveLink(url: string): Promise<SaveResult> {
   if (response.status === 400) {
     const { code } = await parsedBody(response, SaveRefusalSchema);
 
+    if (code === "gone") return { kind: code };
+
     return { kind: code === "refused-host" ? "private" : "invalid" };
   }
+
+  if (response.status === 202) return { kind: "waiting" };
+
+  if (response.status === 409) return { kind: "overtaken" };
 
   const { item } = await parsedBody(response, SavedItemResponseSchema);
 
@@ -119,6 +125,11 @@ export async function regenerateDigest(id: number, database: string): Promise<Sa
   return { kind: "item", change: "digest-retried", item };
 }
 
+interface PasteTarget {
+  readonly url: string;
+  readonly replaces?: string | undefined;
+}
+
 export type SaveTarget =
-  | { readonly kind: "paste"; readonly url: string }
+  | ({ readonly kind: "paste" } & PasteTarget)
   | { readonly kind: "digest"; readonly url: string; readonly id: number };

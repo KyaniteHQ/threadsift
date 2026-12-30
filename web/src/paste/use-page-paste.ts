@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 
 import { itemPath } from "../../../src/core/contract/item-path.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
+import { NOTHING } from "../../../src/core/contract/nothing.ts";
 import { shareAddress } from "../../../src/core/contract/share-address.ts";
 import { useNavigate, useRoute } from "../base/navigate-context.ts";
 import { usePolling } from "../base/use-polling.ts";
@@ -23,8 +24,8 @@ function useSavedHere() {
   const item = saved?.visit === visit ? saved.item : null;
 
   const save = useCallback(
-    async ({ url }: SaveTarget): Promise<SaveOutcome> => {
-      const result = await saveLink(url);
+    async (target: SaveTarget): Promise<SaveOutcome> => {
+      const result = await saveLink(target);
 
       if (result.kind !== "item") return { kind: "notice", notice: result.kind };
 
@@ -75,6 +76,7 @@ export function usePagePaste() {
     queue: NO_QUEUE,
     open,
     toCard,
+    landed: NOTHING,
   });
 
   const { shown, face } = paste;

@@ -134,5 +134,12 @@ export const TABLE_ROWS: Readonly<Record<TableName, Row>> = {
   tags: { id: 1, key: "a tag", name: "A tag" },
   imports: { name: "reddit", cursor: "a", updated_at: 1 },
   bookmark_window: { id: 1, pages: "20", updated_at: 1 },
+  waiting_links: {
+    normalized_url: "https://late.test/",
+    typed_url: "https://late.test/",
+    state: "unreached",
+    day_started_at: 1,
+    last_tried_at: 1,
+  },
   catalog_version: { id: 1, version: 1 },
 };

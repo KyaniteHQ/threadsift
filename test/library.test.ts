@@ -15,6 +15,7 @@ import { itemTextAt, postTextKey } from "./file-store-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
+import { openWeb } from "./outside-server.ts";
 import { DIGEST } from "./supplied-digest-fixtures.ts";
 
 interface Supplied {
@@ -50,13 +51,18 @@ const JobIdSchema = z.object({ id: z.number() });
 
 describe("a link the owner pastes reaches the library, and the owner finds, reads and removes it", () => {
   let instance: Instance;
+  let web: Awaited<ReturnType<typeof openWeb>>;
 
   beforeAll(async () => {
-    instance = await Instance.start();
+    web = await openWeb();
+    instance = await Instance.start({ network: web.network });
     await instance.setUp();
   });
 
-  afterAll(() => instance.close());
+  afterAll(async () => {
+    await instance.close();
+    await web.stop();
+  });
 
   const paste = (url: string, supplied: Supplied) =>
     instance.read("POST", "/api/items", SavedItemResponseSchema, { url, ...supplied });

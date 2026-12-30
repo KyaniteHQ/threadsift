@@ -24,7 +24,7 @@ describe("the Daily check fetches an Item saved through a short link again at th
     const url = xAddressOf(id);
     const made = await firstResolved(instance, short, url);
 
-    assert.ok(made !== null);
+    assert.ok(made.kind === "saved");
     await instance.settledItem(made.item.id);
 
     const item = await xClient(instance).saved({

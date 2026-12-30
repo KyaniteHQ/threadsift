@@ -5,6 +5,7 @@ import type { Link } from "../../../core/contract/links.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import { itemAliases, items } from "../../../core/schema/schema.ts";
+import { waitingLinksRemoved } from "../../../core/waiting-links/waiting-rows.ts";
 import { revisionRaisedAt } from "../../item/core/revision-raised.ts";
 
 const holder = alias(items, "holder");
@@ -38,7 +39,7 @@ export function recordAlias(
   address: string,
   { normalizedUrl }: Readonly<Link>,
 ) {
-  return db
+  const recorded = db
     .insert(itemAliases)
     .select(
       db
@@ -51,4 +52,6 @@ export function recordAlias(
         .where(eq(items.normalizedUrl, normalizedUrl)),
     )
     .onConflictDoNothing({ target: itemAliases.normalizedUrl });
+
+  return [recorded, waitingLinksRemoved(db, [shortLink])] as const;
 }

@@ -1,6 +1,7 @@
 import { drizzle } from "drizzle-orm/d1";
 
 import { NOTHING } from "../../core/contract/nothing.ts";
+import { OPENING_REQUESTS } from "../../core/contract/request-waits.ts";
 import {
   RESTORE_DIRECTORY_ENTRIES,
   RESTORE_ROW_BYTES,
@@ -53,6 +54,7 @@ export function workerAdapters(env: Env): TargetAdapters {
   return {
     limits: {
       configHome: "secret",
+      openingRequestLimit: OPENING_REQUESTS.cloudflare,
       restoreRowLimit: RESTORE_ROW_BYTES.cloudflare,
       restoreEntryLimit: RESTORE_DIRECTORY_ENTRIES.cloudflare,
     },

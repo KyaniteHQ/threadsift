@@ -71,8 +71,8 @@ The 4 Themes are Light, Dark, Sepia and System, which follows your device. You c
 
 ## Ways to save a link
 
-- Paste a link into the box at the top of the library. Pasting a link you already saved refreshes that Item.
-- Import a pasted or uploaded list of links at `/import`.
+- Paste a link into the box at the top of the library. Threadsift opens it first and saves it only when it leads somewhere; the others wait in a list, where you can fix, retry or remove them. Pasting a link you already saved refreshes that Item.
+- Paste many links at once into the same box, or choose or drop a file of links there, such as the bookmarks that a browser exports or Reddit's `saved_posts.csv`.
 - Share a link from your phone. You can install Threadsift as a web app, and the Android Share menu sends the link into the same Paste.
 - Save a web page from your own browser tab with the Extension, also one that needs your sign-in. The Extension works in desktop Chrome and Firefox. In a Reddit tab it saves only the link, because Threadsift reads no Reddit text: a Reddit Item holds the title and the link.
 - Let a script or an agent search, read and add Items with the HTTP API and an agent token you create in Settings. `/api/openapi.json` on your Instance describes the REST routes.

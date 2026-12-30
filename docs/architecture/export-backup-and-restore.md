@@ -47,7 +47,7 @@ Keep `fitting` a `findIndex` scan. On Node 26 the optimising compiler got a `whi
 
 ## Work after Restore
 
-- Work that an Export caught unfinished waits for Try again, so a Restore never contacts a site or bills a Provider or X. A Restore brings no X spend counter, so the day's count starts again.
+- Work that an Export caught unfinished waits for Try again, so a Restore never contacts a site or bills a Provider or X. Waiting links come back with no next try, so only Try again opens them. A Restore brings no X spend counter, so the day's count starts again.
 - A page that the Extension captured and no job has read yet travels in `pending_page`. An Export fails rather than leave one out, because the page cannot be fetched again.
 - File keys hold job ids, and `jobs` is not exported. So a Restore raises the `jobs` counter past every restored key, or a later fetch overwrites a restored file.
 

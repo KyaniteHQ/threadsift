@@ -1,12 +1,13 @@
 import { z } from "zod";
 
 import { CanonicalNumberTextSchema } from "./canonical-number.ts";
+import { UNSAVED_CODES } from "./waiting-contract.ts";
 
 export const SHARE_PATH = "/share";
 
 const PREFILL_MAX = 1000;
 
-const PREFILL_NOTICES = ["empty", "invalid", "private", "restoring"] as const;
+const PREFILL_NOTICES = ["empty", "invalid", "private", "restoring", ...UNSAVED_CODES] as const;
 
 type PrefillNotice = (typeof PREFILL_NOTICES)[number];
 

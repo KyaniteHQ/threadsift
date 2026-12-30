@@ -118,7 +118,7 @@
 .empty h2 { margin: 0; }
 .empty p, .noresults p { margin: 0; }
 .empty p { max-inline-size: var(--measure); }
-.empty .fl-link, .imp-notice .fl-link { padding-inline: 0; }
+.empty .fl-link { padding-inline: 0; }
 
 .app[data-demo] {
   display: grid;

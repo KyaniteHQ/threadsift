@@ -25,8 +25,6 @@ interface DerivedRows<Table extends TableName> extends Omit<
   readonly unaffected?: Exemptions;
 }
 
-const FAILED_READ = "a failed read brings no text, and the update sets only how it failed";
-
 const OPEN_READ = "a job whose read the Grok Bot already does waits for that read";
 
 const OWN_LIMIT = "the limits of the owner change nothing about the rate that X allows";
@@ -88,7 +86,6 @@ const WAIT_ENDS: Readonly<Record<WaitReason, WaitEnd>> = {
         "a job waits for the Grok Bot only while the Grok Bot is chosen already",
       "src/features/item/core/thread-selection.ts#keptSelection":
         "the job that stores a Digest keeps its comments, so no other job waits for them",
-      "src/features/paste/core/unresolved-save.ts#refreshedFailure": FAILED_READ,
     },
   },
   "x-verify": { decidedBy: [], from: [] },
@@ -178,6 +175,7 @@ export const DERIVED_ROWS: {
     },
   ],
   itemAliases: OWN_FACTS,
+  waitingLinks: OWN_FACTS,
   topics: OWN_FACTS,
   tags: OWN_FACTS,
   catalogVersion: OWN_FACTS,
@@ -261,7 +259,6 @@ export const DERIVED_ROWS: {
       ],
       because: "the search index holds a copy of them",
       unaffected: {
-        "src/features/paste/core/unresolved-save.ts#refreshedFailure": FAILED_READ,
         "src/features/backup/core/restore-files.ts#filesUnit":
           "the search phase of the Restore comes next and indexes every Item again",
       },

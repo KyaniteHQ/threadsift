@@ -52,6 +52,11 @@ A delete waits 8 seconds in the tab before the Instance hears of it. So a closed
 
 Typed text that is not saved lives only in the Note field, so it goes when the Item closes, the page reloads or the session ends. A save that fails while the Item stays open keeps it in the field and says so. If the Item was closed first, a message names it, but not after the session ended, because the sign-in page shows no title. After a save with no answer, the text counts as unsaved until a read shows a higher revision.
 
+## Many links
+
+- The paste field holds one line. A pasted text or a file with several links fills it with the links, and the run takes the links that were read and not the text in the field: a link can end in a character that is cut off a link in running text.
+- A run belongs to the page that started it and ends with it. The cursor on the Instance is named after the links, so the same links go on where the last run ended.
+
 ## Settings page
 
 - Every setting stays mounted and hidden, so typed text, one-time keys and running uploads survive a change of setting. A hidden setting takes no key press and announces nothing.

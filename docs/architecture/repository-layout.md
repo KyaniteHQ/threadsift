@@ -8,7 +8,7 @@ Imports go one way, from right to left:
 contract < schema < kernel < core modules < core halves of the features < compose < src/http < http halves of the features < route list and app
 ```
 
-`schema` holds the tables. The core modules each own state that many features use: `library-hold` closes the Library while a Restore writes and holds the identity of the database, `stored-files` owns the files of Items, `ai-tasks` holds the states of AI tasks and the writes that fail, expire, delete and clear them for any module (`ai` starts, answers and completes them), `x-verifications` the check of a thread that the Grok Bot read, `jobs` owns the job queue, `export-runs` the state of an Export run, and `digest-state` the state of a Digest that Items carry and the links from an Item to its Tags.
+`schema` holds the tables. The core modules each own state that many features use: `library-hold` closes the Library while a Restore writes and holds the identity of the database, `stored-files` owns the files of Items, `ai-tasks` holds the states of AI tasks and the writes that fail, expire, delete and clear them for any module (`ai` starts, answers and completes them), `x-verifications` the check of a thread that the Grok Bot read, `jobs` owns the job queue, `waiting-links` the links that did not open and their tries, `export-runs` the state of an Export run, and `digest-state` the state of a Digest that Items carry and the links from an Item to its Tags.
 
 `tools/checks/table-owners.json` names in `tableOwners` the modules that may write each table. Another module calls a function of the owner. `check:stored-state` fails on a table that is not in the list. The lint refuses raw SQL that writes, and a write whose table it cannot name. `unnamedTableWrites` lists the modules that need one, such as Restore, so check their writes by hand.
 
@@ -30,7 +30,7 @@ base < data < store < kit < look, paste < frame, grok-bot < the screens < app < 
 - `data`: the session, what the browser keeps for one library, and the calls and Item labels that several screens share.
 - `store`: the Library store: the lists, which Items were opened, the deletions, and the calls that fill them.
 - `kit`: controls that more than one screen shows.
-- `look` and `paste`: the Look panel, and the paste box with its queue.
+- `look` and `paste`: the Look panel, and the paste box with its queue and the batches of many links.
 - `frame`: the page frame, the masthead, and the parts of a list that several screens share.
 - `grok-bot`: the Grok Bot form, its calls and its texts, which Settings and Bot setup share.
 - `app`: the root, the routes to the screens, and the screen that joins the Library list and the reader.

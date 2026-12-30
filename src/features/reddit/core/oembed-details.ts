@@ -55,6 +55,10 @@ async function detailsOfOembed(text: string): Promise<Concluded> {
   };
 }
 
+export function redditEmbedAddress(normalizedUrl: string): string {
+  return `https://www.reddit.com/oembed?url=${encodeURIComponent(normalizedUrl)}`;
+}
+
 export async function fetchedOfOembed(
   network: Network,
   normalizedUrl: string,
@@ -62,7 +66,7 @@ export async function fetchedOfOembed(
 ): Promise<Concluded> {
   const outcome = await guardedFetch(
     network,
-    `https://www.reddit.com/oembed?url=${encodeURIComponent(normalizedUrl)}`,
+    redditEmbedAddress(normalizedUrl),
     SMALL_POLICY,
     deadline,
   );

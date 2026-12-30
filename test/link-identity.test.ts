@@ -134,7 +134,7 @@ it.each(["https://bit.ly/3AbCdE", "https://www.reddit.com/r/science/s/AbCdEfGhIj
     const site = await outsideServer((url) =>
       url === shortLink
         ? new Response(null, { status: 301, headers: { location: REDDIT_POST } })
-        : new Response("gone", { status: 404 }),
+        : new Response("The words of a page."),
     );
 
     onTestFinished(() => site.stop());

@@ -5,7 +5,12 @@ import { pasteScopes } from "../../../core/contract/agent-token-contract.ts";
 import { RequestRefusalSchema } from "../../../core/contract/error-wire.ts";
 import { itemPath } from "../../../core/contract/item-path.ts";
 import { SavedItemResponseSchema } from "../../../core/contract/item-route-wire.ts";
-import { SaveItemRequestSchema, SaveRefusalSchema } from "../../../core/contract/save-wire.ts";
+import {
+  SaveItemRequestSchema,
+  SaveOvertakenSchema,
+  SaveRefusalSchema,
+  SaveWaitingSchema,
+} from "../../../core/contract/save-wire.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { ITEM_CAP, access } from "../../../http/access.ts";
 import { itemView } from "../../../http/item-view.ts";
@@ -42,13 +47,21 @@ const saveItemRoute = createRoute({
     ...budgetRefusal("Nothing is saved."),
     201: jsonBody(
       SavedItemResponseSchema,
-      "The link was new and is now an Item. The Item is `processing` until its fetch and Digest jobs end. Read `GET /api/items/{id}/status` until `status` leaves `processing`. A short link that cannot be resolved answers with its end state.",
+      "The link was new and is now an Item. The Item is `processing` until its fetch and Digest jobs end. Read `GET /api/items/{id}/status` until `status` leaves `processing`.",
     ),
     200: jsonBody(
       SavedItemResponseSchema,
       "An Item with the same normalized URL already existed. It is `processing` again and has a new fetch job, unless a job was already queued or running. With `page`, the open fetch job ends first, so the new job always publishes the page.",
     ),
+    202: jsonBody(
+      SaveWaitingSchema,
+      "Nothing is saved yet: the site could not be reached, or the link was not opened. It is a Waiting link now, which `GET /api/waiting-links` lists. The Instance tries it again for a day and saves the Item when it opens.",
+    ),
     400: jsonBody(SaveRefusalSchema, SAVE_ITEM_REFUSED),
+    409: jsonBody(
+      SaveOvertakenSchema,
+      "The link was a Waiting link that another request removed or changed while this one opened it. Nothing is saved.",
+    ),
     413: jsonBody(RequestRefusalSchema, SAVE_ITEM_TOO_LARGE),
     503: restoringResponse("the link is not saved."),
   },
@@ -56,7 +69,7 @@ const saveItemRoute = createRoute({
 
 export function registerSaveRoute(app: OpenAPIHono, ports: Ports): void {
   app.openapi(saveItemRoute, async (c) => {
-    const { url, digest, content, page } = c.req.valid("json");
+    const { url, digest, content, page, replaces } = c.req.valid("json");
 
     requireScopes(c, pasteScopes(digest !== undefined));
 
@@ -64,6 +77,7 @@ export function registerSaveRoute(app: OpenAPIHono, ports: Ports): void {
       digest,
       content,
       page,
+      replaces,
       policy: heldScopes(c).includes("delete") ? "replace" : "only-without-content",
     });
 

@@ -4,10 +4,11 @@ import { codePointCount } from "../../../core/contract/code-points.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { ExactSchema, HighlightContextSchema } from "../../../core/contract/highlight-contract.ts";
 import { BookmarkWindowSchema } from "../../../core/contract/import-contract.ts";
-import { NameListSchema } from "../../../core/contract/item-wire.ts";
+import { HttpUrlSchema, NameListSchema } from "../../../core/contract/item-wire.ts";
 import { parseJsonText } from "../../../core/contract/json-text.ts";
 import { exceedsNoteLimit } from "../../../core/contract/note-contract.ts";
 import { RELATED_MAX } from "../../../core/contract/related-contract.ts";
+import { WAITING_STATES } from "../../../core/contract/waiting-contract.ts";
 
 const DESCRIPTION_MAX_CODE_POINTS = 10_000;
 const TOPICS_MAX_BYTES = 100_000;
@@ -40,6 +41,12 @@ export const RELATED_CELLS = {
 export const GITHUB_REPO_CELLS = {
   description: z.string().refine((text) => codePointCount(text) <= DESCRIPTION_MAX_CODE_POINTS),
   topics: z.string().refine((text) => isNameList(text)),
+} as const satisfies Readonly<Record<string, z.ZodType>>;
+
+export const WAITING_LINK_CELLS = {
+  normalized_url: HttpUrlSchema,
+  typed_url: HttpUrlSchema,
+  state: z.enum(WAITING_STATES),
 } as const satisfies Readonly<Record<string, z.ZodType>>;
 
 export const NOTE_CELLS = {

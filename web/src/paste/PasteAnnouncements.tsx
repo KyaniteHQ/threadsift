@@ -11,11 +11,13 @@ export function PasteAnnouncements({
   press,
 }: Readonly<{ face: Face | null; saving: boolean; press: number }>) {
   const { polite, alert } = announcementsOf(face);
+  const opening = saving && face === null;
+
   return createPortal(
     <SequencedAnnouncement
-      text={saving ? SAVING_STATUS : polite || alert}
-      phase={saving ? SAVING_STATUS : (face?.title ?? "")}
-      failed={!saving && alert !== ""}
+      text={opening ? SAVING_STATUS : polite || alert}
+      phase={opening ? SAVING_STATUS : (face?.title ?? "")}
+      failed={alert !== ""}
       press={press}
     />,
     document.body,

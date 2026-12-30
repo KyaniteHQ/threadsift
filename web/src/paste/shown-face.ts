@@ -9,6 +9,7 @@ const WITHOUT_OPEN = {
   "open-retry": "retry",
   retry: "retry",
   dismiss: "dismiss",
+  stop: "stop",
   none: "none",
 } as const satisfies Readonly<Record<Face["actions"], Face["actions"]>>;
 

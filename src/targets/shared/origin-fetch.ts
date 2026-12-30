@@ -3,6 +3,7 @@ import { bestEffort } from "../../core/kernel/failure-log.ts";
 
 const CLOUDFLARE_ORIGIN_ERROR_STATUS = 530;
 const CLOUDFLARE_ERROR_PAGE = /^error code: 1[0-9]{3}\s*$/u;
+const HOST_NOT_FOUND = "error code: 1016";
 const ERROR_PAGE_BYTES = 64;
 
 const PEEK_NOT_CANCELLED = { event: "origin-error-peek-not-cancelled", fields: {} } as const;
@@ -28,7 +29,11 @@ async function refuseUnreachableOrigin(url: string, response: Response): Promise
   if (page !== null && CLOUDFLARE_ERROR_PAGE.test(page)) {
     await response.body?.cancel();
 
-    throw new Error(`Cloudflare could not reach ${url}: ${page.trim()}`);
+    const message = `Cloudflare could not reach ${url}: ${page.trim()}`;
+
+    throw page.trim() === HOST_NOT_FOUND
+      ? Object.assign(new Error(message), { code: "ENOTFOUND" })
+      : new Error(message);
   }
 }
 

@@ -51,7 +51,9 @@ Then compare the answers, the stored rows and the files of the old and the new c
 - The batch that closes a job also returns the jobs to start next.
 - A batch of links saves new ones in guarded groups, together with the known and repeated ones between them, and answers a run of only known ones from one read (`batch-paste.ts`, `item-queue.ts`). The guard also checks that every known one still exists. After a refusal it saves link by link, so the answers and the point where it stops stay the same. One time counts for a whole group, or a group built across midnight counts for the wrong day.
 - A page or a thread that comes with a link is answered from one read of the Item and its open jobs, inside the saving batch for a page (`item-save.ts`).
-- An Import holds few links that must be resolved in each batch, because a Worker on Cloudflare's free plan may make 50 outside requests. Its batches go one after the other, because the saved cursor is the last finished batch.
+- Before a call opens its links, one batch reads what the library holds and claims the Waiting links among them. So a new link costs one more call than a known one, and a link that the library holds is never opened.
+- A call opens 5 links at once, gives each 10 seconds and stops after 45. It makes at most `OPENING_REQUESTS` outside requests, because a Worker on Cloudflare's free plan may make 50. The links beyond that wait, and the minute tick opens them, 10 links and 20 requests at a time.
+- The web app sends many links in batches of 20, one after the other, because the saved cursor is the last finished batch.
 
 ## Export and Restore
 
@@ -63,7 +65,7 @@ Then compare the answers, the stored rows and the files of the old and the new c
 ## Web app
 
 - The code that draws an Item's text loads together with the Reader (`lazy-pages.tsx`), not after the Item arrives. Once loaded it is used at once (`post-text-module.tsx`) and not through `lazy` or `use`: these suspend even for loaded code, and React then holds the text back until 300 ms after the placeholder.
-- A browser that entered a library before asks for the list and the look while the session check still runs, not after it (`opening-reads.ts`). The answers are kept under that library and dropped when the session names another one, so the page never draws a list before the session answer. A write in the same tab, a refusal and 20 seconds drop them too (`early-reads.ts`). A write in another tab during the session check does not, so the list can miss it until its next reload. The list request is built by the same functions as the one the page makes later: if the two addresses differ, the page asks twice and gains nothing.
+- A browser that entered a library before asks for the list, the Waiting links and the look while the session check still runs, not after it (`opening-reads.ts`). The answers are kept under that library and dropped when the session names another one, so the page never draws a list before the session answer. A write in the same tab, a refusal and 20 seconds drop them too (`early-reads.ts`). A write in another tab during the session check does not, so the list can miss it until its next reload. The list request is built by the same functions as the one the page makes later: if the two addresses differ, the page asks twice and gains nothing.
 
 ## Waits that keep their order
 
