@@ -30,7 +30,7 @@ describe("a batch with several short links", () => {
 
   const batch = async (urls: ReadonlyArray<string>) => {
     const last = storedItems(instance).at(-1)?.id;
-    const answer = await instance.send("POST", "/api/items/batch", {
+    const answer = await instance.send("POST", "/api/v1/items/batch", {
       links: urls.map((url) => ({ url })),
     });
 

@@ -66,10 +66,10 @@ describe("a one-use reset code replaces the owner key, ends old sessions and kee
       const first = await createAgentToken(instance, "library reader", { scopes: ["read"] });
       const second = await createAgentToken(instance, "reading companion", { scopes: ["read"] });
       const key = await issueResetKey(instance, true);
-      assert.equal((await instance.sendWithToken(first.value, "GET", "/api/items")).status, 200);
+      assert.equal((await instance.sendWithToken(first.value, "GET", "/api/v1/items")).status, 200);
       assert.equal((await activate(instance, key)).status, 204);
       const replies = await Promise.all(
-        [first, second].map((token) => instance.sendWithToken(token.value, "GET", "/api/items")),
+        [first, second].map((token) => instance.sendWithToken(token.value, "GET", "/api/v1/items")),
       );
       assert.deepEqual(
         replies.map(({ status }) => status),
@@ -83,7 +83,7 @@ describe("a one-use reset code replaces the owner key, ends old sessions and kee
 
       assert.equal(refused.status, 403);
       assert.equal(refusalCode(await refused.text()), "wrong-reset-code");
-      assert.equal((await instance.send("GET", "/api/items")).status, 200);
+      assert.equal((await instance.send("GET", "/api/v1/items")).status, 200);
       assert.equal(await signIn(instance, WRONG_KEY), 403);
       assert.equal(await signIn(instance, await resetKey(instance)), 204);
     }));
@@ -94,10 +94,10 @@ describe("a one-use reset code replaces the owner key, ends old sessions and kee
       const { ownerCookie } = instance;
       await resetKey(instance);
 
-      const withOldSession = await instance.fetch("/api/items", {
+      const withOldSession = await instance.fetch("/api/v1/items", {
         headers: { cookie: ownerCookie },
       });
-      const withToken = await instance.sendWithToken(token.value, "GET", "/api/items");
+      const withToken = await instance.sendWithToken(token.value, "GET", "/api/v1/items");
       assert.equal(withOldSession.status, 401);
       assert.equal(withToken.status, 200);
     }));
@@ -113,7 +113,7 @@ describe("a one-use reset code replaces the owner key, ends old sessions and kee
       assert.equal(old.status, 403);
       assert.equal(refusalCode(old.body), "wrong-owner-key");
       assert.equal(await signIn(instance, nextKey), 204);
-      assert.equal((await instance.send("GET", "/api/items")).status, 200);
+      assert.equal((await instance.send("GET", "/api/v1/items")).status, 200);
     }));
 
   it("refuses reuse of the code with 409 reset-used and keeps the key it issued", () =>

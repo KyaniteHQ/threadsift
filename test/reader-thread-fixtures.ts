@@ -39,7 +39,7 @@ async function pasted(
   post: string,
   extra: Readonly<Record<string, Json>>,
 ): Promise<number> {
-  const { item } = await instance.read("POST", "/api/items", SavedItemResponseSchema, {
+  const { item } = await instance.read("POST", "/api/v1/items", SavedItemResponseSchema, {
     url: xAddressOf(post),
     ...extra,
   });
@@ -58,7 +58,7 @@ export function readerOf(current: () => Instance) {
     pasted(current(), post, extra);
 
   const listed = async (id: number) =>
-    (await current().read("GET", "/api/items", ItemReadResponseSchema)).items.find(
+    (await current().read("GET", "/api/v1/items", ItemReadResponseSchema)).items.find(
       (item) => item.id === id,
     );
 

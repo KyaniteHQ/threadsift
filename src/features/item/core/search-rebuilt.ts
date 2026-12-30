@@ -16,6 +16,7 @@ import {
   digestOn,
   hasAheadDigest,
   linkedTagNames,
+  retitled,
 } from "../../../core/digest-state/digest-stored.ts";
 import type { JobPorts, JobWrites } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -227,7 +228,7 @@ export function filedPartWrites(
   filed: ReadonlyArray<FiledWords>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   const ids = filed.map(({ id }) => id);
-  const retitledIds = filed.flatMap(({ id, title }) => (title === null ? [] : id));
+  const retitledIds = retitled(filed).map(({ id }) => id);
 
   return [
     itemPartsDropped(db, among(items.id, ids), ["topic", "tags"]),

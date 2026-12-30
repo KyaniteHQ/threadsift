@@ -46,7 +46,7 @@ it("refuses a delete pressed under another sign-in, and gives each sign-in a nam
 
   assert.equal(held.has(own) || held.has(other), false);
   assert.equal(
-    (await instance.fetch("/api/items", { headers: { cookie: `${name}=${own}` } })).status,
+    (await instance.fetch("/api/v1/items", { headers: { cookie: `${name}=${own}` } })).status,
     401,
   );
   assert.equal(await deleteAnswer(instance, id), "deleted");

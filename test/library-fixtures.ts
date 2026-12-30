@@ -188,7 +188,7 @@ export async function paste(instance: Instance, slug: string, fixture: Fixture):
   const supplied = fixture.content === undefined ? { page } : { content: fixture.content };
   const request = fixture.noDigest === true ? { url, ...supplied } : { url, ...supplied, digest };
 
-  const { item } = await instance.read("POST", "/api/items", SavedItemResponseSchema, request);
+  const { item } = await instance.read("POST", "/api/v1/items", SavedItemResponseSchema, request);
 
   if (fixture.unsettled !== true) await instance.settledItem(item.id);
   if (fixture.noDigest !== true) {

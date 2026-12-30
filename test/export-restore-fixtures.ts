@@ -77,7 +77,7 @@ async function linkedItems(instance: Instance, count: number): Promise<ReadonlyA
 
   const links = Array.from({ length: count }, (_, at) => ({ url: xLink(at) }));
   const last = storedItems(instance).at(-1)?.id;
-  const answer = await instance.send("POST", "/api/items/batch", { links });
+  const answer = await instance.send("POST", "/api/v1/items/batch", { links });
 
   assert.equal(answer.status, 200, answer.body);
 

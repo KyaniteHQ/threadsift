@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 
 import type { Tidying } from "../../../src/core/contract/tidying-contract.ts";
 import { MESSAGES } from "../base/messages.ts";
@@ -30,6 +30,7 @@ function TidiedLine({
   undo,
 }: Readonly<{ tidying: Tidying; undo: (id: number) => Promise<number | null> }>) {
   const [undoing, setUndoing] = useState<Undoing>("ready");
+  const id = useId();
 
   if (typeof undoing === "object") return <Undone kept={undoing.kept} />;
 
@@ -45,8 +46,10 @@ function TidiedLine({
 
   return (
     <>
-      <p>{tidiedText(tidying)}</p>
+      <p id={`${id}-line`}>{tidiedText(tidying)}</p>
       <button
+        id={`${id}-undo`}
+        aria-labelledby={`${id}-undo ${id}-line`}
         type="button"
         className="btn btn-quiet"
         aria-disabled={undoing === "undoing" || undefined}

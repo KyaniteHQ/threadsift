@@ -146,10 +146,10 @@ it.each(["https://bit.ly/3AbCdE", "https://www.reddit.com/r/science/s/AbCdEfGhIj
     vi.spyOn(instance.core.network, "get").mockImplementation(site.network.get);
 
     const page = { title: "A page", markdown: "Text that somebody read in a tab.\n\n".repeat(20) };
-    const paged = await instance.send("POST", "/api/items", { url: shortLink, page });
+    const paged = await instance.send("POST", "/api/v1/items", { url: shortLink, page });
 
     assert.equal(paged.status, 400);
-    assert.ok((await instance.send("POST", "/api/items", { url: shortLink })).status < 300);
+    assert.ok((await instance.send("POST", "/api/v1/items", { url: shortLink })).status < 300);
     assert.deepEqual(
       instance.database.rows(
         z.object({ address: z.string() }),

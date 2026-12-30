@@ -43,7 +43,7 @@ describe("the callback route is credential-only and every other route stays clos
   it("answers 401 with a Bearer challenge to every documented route that is not public and to the paths beside the task routes, whatever stands where a token belongs, and documents the result route once", async () => {
     const document = z
       .object({ paths: z.record(z.string(), z.record(z.string(), z.unknown())) })
-      .parse(JSON.parse(servedDocument(instance.app)));
+      .parse(JSON.parse(servedDocument(instance.app, false, "/api/")));
 
     const calls = [
       ...Object.entries(document.paths).flatMap(([path, methods]) =>

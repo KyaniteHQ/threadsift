@@ -26,12 +26,12 @@ const TRIES_MAX = 3;
 export async function readTidyings(db: Database): Promise<ReadonlyArray<Tidying>> {
   const standing = await standingTidyings(db);
 
-  return standing.map(({ id, agent, items: changed, steps }) => {
+  return standing.map(({ id, caller, items: changed, steps }) => {
     const { topics, moves, tags } = TidyStepsSchema.parse(JSON.parse(steps));
 
     return {
       id,
-      agent,
+      caller,
       items: changed,
       topicsJoined: topics.flatMap(({ from }) => from).length,
       groupsMoved: moves.length,

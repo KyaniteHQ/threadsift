@@ -3,7 +3,7 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import {
-  ItemDetailReadSchema,
+  ItemDetailResponseSchema,
   RelatedPickResponseSchema,
 } from "../../../core/contract/item-route-wire.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
@@ -20,13 +20,16 @@ const READER = access("read", { demoRead: true });
 const getItemRoute = createRoute({
   method: "get",
   path: "/api/v1/items/{id}",
-  ...gated(READER),
+  ...gated(
+    READER,
+    "Read one Item with its full text, comments, Note, Highlights and Related Items.",
+  ),
   request: { params: IdParamSchema },
   responses: {
     ...accessRefusals(READER),
     200: jsonBody(
-      ItemDetailReadSchema,
-      "The Item, with its status, reason, last fetch result, post text and posted date. `comments` holds the comments the Reader shows and the Context stubs they need, in thread order, and its `view` says which: `kept` (a Digest covers the thread and kept some), `nothing-kept` (a Digest covers it and kept none), `unfiltered` (no Digest covers it, so every comment that passes the script's first step shows; `cause` gives precedence to `pending`, then `failed`, then `older`, and finally `not-run` or `no-provider`. Optional `action` is `digest` when a saved Provider can run a Digest over this ready Item, or `provider` when it needs a Provider. It is absent when neither action applies), `removed` (no comment passes the script's first step and no Digest covers the thread, so `nodes` is empty) or `absent` (nothing to show). `received` counts the comments in the stored thread. `commentCount` holds the comments shown out of the total, and null for the views `removed` and `absent`. `images` holds the file-route path, width and height of each stored image whose size was read, for the Reader to reserve its space. `highlights` holds the owner's Highlights, attached and unattached, with the text revisions a new Highlight must name (`POST /api/items/{id}/highlights`). `note` holds the owner's Note and its revision, which `PUT /api/items/{id}/note` must name; revision 0 and a null `body` mean no Note was saved or it was cleared. `relatedPending` is true while a Related Items pick for the Item is queued or running; `GET /api/items/{id}/related-pick` answers that fact alone.",
+      ItemDetailResponseSchema,
+      "The Item. `comments.view` says which comments `nodes` holds: `kept` (the ones its Digest kept), `nothing-kept`, `unfiltered` (no Digest covers the thread), `removed` (none is worth showing) or `absent`. `note` and `highlights` are the owner's. `relatedPending` is true while its Related Items are being picked.",
     ),
     404: jsonBody(ErrorResponseSchema, "No Item has this id."),
   },

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { afterEach, beforeEach, describe, it } from "vitest";
 
+import { indexed } from "./reading-fixtures.ts";
 import { holdLibrary } from "./restore-fixtures.ts";
 import { tidiedLibrary } from "./tidying-fixtures.ts";
 import type { TidiedLibrary } from "./tidying-fixtures.ts";
@@ -37,14 +38,13 @@ describe("a correction by an agent", () => {
     ]);
     const { status, body } = await library.correcting(changes);
 
-    assert.ok("tidying" in body && body.tidying !== null);
-
-    const id = body.tidying;
+    const [line] = await library.shown();
+    const id = line?.id ?? 0;
     const revisions = await Promise.all(
       [1, 5, 6].map(async (item) => ({ id: item, revision: await library.revision(item) })),
     );
 
-    assert.deepEqual([status, body.items], [200, revisions]);
+    assert.deepEqual([status, body], [200, { items: revisions }]);
     assert.deepEqual(
       (await library.items()).map(({ title, topic, tags }) => [title, topic, tags]),
       [
@@ -54,15 +54,13 @@ describe("a correction by an agent", () => {
         [null, "Rust", []],
       ],
     );
-    assert.deepEqual(
-      (await library.shown()).map((line) => [line.id, line.agent, line.items]),
-      [[id, "Shell agent", 3]],
-    );
+    assert.deepEqual([line?.caller, line?.items], ["Shell agent", 3]);
     assert.deepEqual(await library.found("ownership"), [1]);
     assert.deepEqual(await library.found("borrow"), []);
     assert.deepEqual(await relatedTitles(), ["Ownership rules"]);
 
-    assert.deepEqual((await library.correcting(changes)).body, { tidying: null, items: revisions });
+    assert.deepEqual((await library.correcting(changes)).body, { items: revisions });
+    assert.equal(library.instance.database.rowCount("tidyings"), 1);
 
     assert.equal(await library.undone(id), 0);
     assert.deepEqual(await library.items(), before);
@@ -87,6 +85,54 @@ describe("a correction by an agent", () => {
     assert.deepEqual((await library.correcting(changes)).body, body);
     assert.deepEqual(await library.items(), before);
     assert.equal(library.instance.database.rowCount("tidyings"), 0);
+  });
+
+  it.each([
+    {
+      change: "gets another title",
+      script: "update digests set title = 'Other' where item_id = 1",
+    },
+    { change: "is deleted", script: "delete from items where id = 1" },
+  ])(
+    "is refused as a whole when an Item that already had its values $change",
+    async ({ script }) => {
+      const changes = await Promise.all([
+        revised(1, { title: "Borrow checker" }),
+        revised(5, { topic: "Climate" }),
+      ]);
+      const before = await library.item(5);
+      const { status } = await library.correcting(changes, () => {
+        library.instance.database.exec(script);
+      });
+
+      assert.equal(status, script.startsWith("delete") ? 404 : 409);
+      assert.deepEqual(await library.item(5), before);
+      assert.equal(library.instance.database.rowCount("tidyings"), 0);
+    },
+  );
+
+  it("gives a new name that it spells in two ways one spelling, in the library and in the search", async () => {
+    const changes = await Promise.all([
+      revised(1, { topic: "Climate", tags: ["Storms"] }),
+      revised(5, { topic: "Ｃｌｉｍａｔｅ", tags: ["Ｓｔｏｒｍｓ"] }),
+    ]);
+
+    assert.equal((await library.correcting(changes)).status, 200);
+
+    const found = async () => [
+      await library.item(5),
+      await library.found("climate"),
+      await library.found("storms"),
+    ];
+    const [fifth, ...hits] = await found();
+
+    assert.partialDeepStrictEqual(fifth, { topic: "Climate", tags: ["Storms"] });
+    assert.deepEqual(hits, [
+      [1, 5],
+      [1, 5],
+    ]);
+    await indexed(library.instance);
+    assert.deepEqual(await found(), [fifth, ...hits]);
   });
 
   it("is refused in another library, while a Restore holds this one, and for a request that cannot be met", async () => {
@@ -147,7 +193,7 @@ describe("a correction by an agent", () => {
     assert.deepEqual(fourth.tags, ["prompting", "AI agents"]);
     assert.equal(library.asked.length, 1);
     assert.deepEqual(
-      (await library.shown()).map(({ agent }) => agent),
+      (await library.shown()).map(({ caller }) => caller),
       [null, "Shell agent"],
     );
   });

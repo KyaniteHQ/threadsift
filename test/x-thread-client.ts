@@ -20,7 +20,7 @@ export function xClient(instance: Instance) {
 
   const saved = async (body: Json) => {
     const before = instance.database.rowCount("items");
-    const answer = await instance.send("POST", "/api/items", body);
+    const answer = await instance.send("POST", "/api/v1/items", body);
 
     const isNew = instance.database.rowCount("items") > before;
 
@@ -31,7 +31,7 @@ export function xClient(instance: Instance) {
 
   const refused = async (body: Json): Promise<string> => {
     const before = refusedTables();
-    const answer = await instance.send("POST", "/api/items", body);
+    const answer = await instance.send("POST", "/api/v1/items", body);
 
     assert.equal(answer.status, 400, answer.body);
     assert.deepEqual(refusedTables(), before);

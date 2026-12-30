@@ -71,7 +71,7 @@ const WAIT_ENDS: Readonly<Record<WaitReason, WaitEnd>> = {
       "searchParts.kind": "the search only finds the candidates",
       "aiSettingsRevision.revision": READ_BESIDE_LANGUAGE,
       "itemRevisions.revision": NEXT_QUESTION,
-      "tidyings.agent": NEXT_QUESTION,
+      "tidyings.caller": NEXT_QUESTION,
       "tidyings.steps": NEXT_QUESTION,
       "tidyings.undoneAt": NEXT_QUESTION,
     },

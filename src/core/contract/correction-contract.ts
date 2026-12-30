@@ -50,7 +50,7 @@ const RevisionsSchema = z.array(z.object({ id: ItemId, revision: WholeCount })).
 
 export type Revisions = z.output<typeof RevisionsSchema>;
 
-export const CorrectedSchema = z.object({ tidying: ItemId.nullable(), items: RevisionsSchema });
+export const CorrectedSchema = z.object({ items: RevisionsSchema });
 
 export const CorrectionConflictSchema = z.object({
   error: z.string(),

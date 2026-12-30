@@ -39,7 +39,7 @@ const itemOf = (at: number) => ({
 });
 
 async function savedLibrary(request: APIRequestContext) {
-  const listed = await request.get("/api/items");
+  const listed = await request.get("/api/v1/items");
 
   expect(listed.status()).toBe(200);
 
@@ -47,7 +47,7 @@ async function savedLibrary(request: APIRequestContext) {
   const found = [...first.items];
   async function collect(cursor: string | null): Promise<void> {
     if (cursor === null) return;
-    const read = await request.get("/api/items", { params: { cursor } });
+    const read = await request.get("/api/v1/items", { params: { cursor } });
 
     expect(read.status()).toBe(200);
 

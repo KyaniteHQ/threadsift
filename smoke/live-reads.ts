@@ -18,7 +18,7 @@ export function digestStates(request: APIRequestContext, ids: ReadonlyArray<numb
 
 export async function readTopicItems(request: APIRequestContext, topic: string) {
   const query = new URLSearchParams({ view: "all", topic });
-  const answer = await request.get(`/api/items?${query.toString()}`);
+  const answer = await request.get(`/api/v1/items?${query.toString()}`);
 
   expect(answer.status(), `the Items of the Topic ${topic}`).toBe(200);
 

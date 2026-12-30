@@ -80,7 +80,7 @@ describe("the X API spend counter keeps the counted spend of each UTC day and re
   });
 
   async function pastedItem(path: string): Promise<number> {
-    const { item } = await instance.read("POST", "/api/items", SavedItemResponseSchema, {
+    const { item } = await instance.read("POST", "/api/v1/items", SavedItemResponseSchema, {
       url: `https://held.test/${path}`,
       page: { title: "Held", markdown: "Held page text." },
     });

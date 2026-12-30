@@ -12,9 +12,9 @@ function countOf(count: number, one: string, many: string): ReadonlyArray<string
 }
 
 export function tidiedText(tidying: Tidying): string {
-  const { agent, items, topicsJoined, groupsMoved, tagsJoined, tagsDropped } = tidying;
+  const { caller, items, topicsJoined, groupsMoved, tagsJoined, tagsDropped } = tidying;
 
-  if (agent !== null) return `${agent} changed ${plural(items, "1 item", "{count} items")}.`;
+  if (caller !== null) return `${caller} changed ${plural(items, "1 item", "{count} items")}.`;
 
   const steps = [
     ...countOf(topicsJoined, "1 topic renamed or joined", "{count} topics renamed or joined"),

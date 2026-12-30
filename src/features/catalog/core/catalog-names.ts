@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 
-import { catalogKey } from "../../../core/contract/catalog-key.ts";
+import { catalogKey, spellingsOf } from "../../../core/contract/catalog-key.ts";
 import { itemsTagged } from "../../../core/digest-state/item-tags.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
@@ -11,15 +11,7 @@ import type { FiledWords } from "../../item/core/search-rebuilt.ts";
 type NamedEntry = Readonly<{ key: string; name: string }>;
 
 export function entriesOf(names: Iterable<string>): ReadonlyArray<NamedEntry> {
-  const entries = new Map<string, NamedEntry>();
-
-  for (const name of names) {
-    const key = catalogKey(name);
-
-    if (!entries.has(key)) entries.set(key, { key, name });
-  }
-
-  return [...entries.values()];
+  return Array.from(spellingsOf(names), ([key, name]) => ({ key, name }));
 }
 
 function namedRows(db: Database, names: ReadonlyArray<string>) {

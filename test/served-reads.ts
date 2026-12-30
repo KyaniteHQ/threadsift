@@ -95,7 +95,7 @@ function valuesOf(
 }
 
 export function servedReads(instance: Instance, words: string): ReadonlyArray<ServedRead> {
-  const { paths } = DocumentSchema.parse(JSON.parse(servedDocument(instance.app)));
+  const { paths } = DocumentSchema.parse(JSON.parse(servedDocument(instance.app, false, "/api/")));
   const library = { [DATABASE_HEADER]: instance.database.libraryName() };
 
   return Object.entries(paths).flatMap(([path, { get }]) => {

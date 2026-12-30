@@ -64,8 +64,8 @@ function tidyAnswer({ topics, tags }: Input, wanted: Wanted) {
 }
 
 const CorrectingSchema = z.union([
-  CorrectedSchema,
   CorrectionConflictSchema,
+  CorrectedSchema,
   z.object({ error: z.string() }),
 ]);
 
@@ -248,12 +248,12 @@ export async function tidiedLibrary() {
       (await instance.read("POST", `/api/tidyings/${String(id)}/undo`, UndoneSchema)).kept,
     shown: async () => (await instance.read("GET", "/api/tidyings", TidyingsSchema)).tidyings,
     offered: async () => {
-      const { counts } = await instance.read("GET", "/api/items", ItemListResponseSchema);
+      const { counts } = await instance.read("GET", "/api/v1/items", ItemListResponseSchema);
 
       return counts.topics.map(({ name }) => name);
     },
     found: async (words: string) => {
-      const path = `/api/items?q=${encodeURIComponent(words)}`;
+      const path = `/api/v1/items?q=${encodeURIComponent(words)}`;
       const { items } = await instance.read("GET", path, ItemListResponseSchema);
 
       return items.map(({ id }) => id).toSorted((a, b) => a - b);

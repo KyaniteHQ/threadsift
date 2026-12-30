@@ -60,7 +60,7 @@ describe("an X thread is stored like a Reddit thread, read in the Reader and reb
     );
 
     const listed = (
-      await instance.read("GET", "/api/items?source=x", ItemReadResponseSchema)
+      await instance.read("GET", "/api/v1/items?source=x", ItemReadResponseSchema)
     ).items.find(({ id }) => id === item.id);
 
     assert.deepEqual(listed?.commentCount, { filter: "kept", shown: 1, kept: 1, total: 6 });

@@ -130,7 +130,7 @@ describe("every route of the served document", () => {
     instance = await Instance.start();
     await instance.setUp();
     cookie = instance.ownerCookie;
-    document = DocumentSchema.parse(JSON.parse(servedDocument(instance.app)));
+    document = DocumentSchema.parse(JSON.parse(servedDocument(instance.app, false, "/api/")));
     reads = [
       DOCUMENT,
       ...Object.entries(document.paths).flatMap(([path, methods]) =>

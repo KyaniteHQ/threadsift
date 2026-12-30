@@ -136,7 +136,7 @@ async function tidyWrites(db: Database, { sent, topics, tags }: Context, answer:
   if (changes.length === 0) return null;
 
   const { holds, writes } = tidyingStored(db, library.items, {
-    agent: null,
+    caller: null,
     steps,
     rows: changes.map(({ id, topic, tags: named }) => ({ id, title: null, topic, tags: named })),
   });

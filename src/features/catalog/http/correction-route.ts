@@ -42,7 +42,7 @@ const correctionRoute = createRoute({
     ...accessRefusals(CORRECT),
     200: jsonBody(
       CorrectedSchema,
-      "Every Item has the values asked for. `items` holds their revisions now. `tidying` is the id the owner can undo, or null when every Item had the values already, whatever its revision.",
+      "Every Item has the values asked for. `items` holds their revisions now. An Item that had the values already counts, whatever its revision.",
     ),
     400: jsonBody(
       ErrorResponseSchema,
@@ -67,14 +67,14 @@ export function registerCorrectionRoute(app: OpenAPIHono, ports: Ports): void {
     const corrected = await unlessChangedWhileHeld(
       ports.db,
       library,
-      await whileOpen(() => correctItems(ports, { agent: callerName(c), library, changes })),
+      await whileOpen(() => correctItems(ports, { caller: callerName(c), library, changes })),
     );
 
     if (isLibraryChanged(corrected)) return libraryChanged(c);
 
     switch (corrected.kind) {
       case "corrected":
-        return c.json({ tidying: corrected.tidying, items: corrected.items }, 200);
+        return c.json({ items: corrected.items }, 200);
       case "missing":
         return notFound(c);
       case "untitled":

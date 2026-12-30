@@ -8,5 +8,13 @@ export function catalogKey(name: string): string {
 }
 
 export function spellingsOf(names: Iterable<string>): Map<string, string> {
-  return new Map(Array.from(names, (name) => [catalogKey(name), name]));
+  const spelled = new Map<string, string>();
+
+  for (const name of names) {
+    const key = catalogKey(name);
+
+    if (!spelled.has(key)) spelled.set(key, name);
+  }
+
+  return spelled;
 }

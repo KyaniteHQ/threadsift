@@ -10,9 +10,7 @@ import { refusingMethods } from "./method-refusals.ts";
 import { verifyPolicies } from "./policy-check.ts";
 import { answerFailure, notFound } from "./refusals.ts";
 import { registerRoutes } from "./routes.ts";
-import { servedDocument } from "./served-document.ts";
-
-const API_V1 = "/api/v1";
+import { API_V1, servedDocument } from "./served-document.ts";
 
 const BOT_ADDRESSES: ReadonlyMap<string, string> = new Map(
   ["/items", "/items/batch", "/topics"].map((path) => [`/api${path}`, `${API_V1}${path}`]),
@@ -40,7 +38,7 @@ export function createApp(ports: Ports, logRecovery: LogRecovery | null = null):
   let document: string | undefined;
 
   app.get(`${API_V1}/openapi.json`, access("read", { demoRead: true }), (c) => {
-    document ??= servedDocument(app, ports.config.demoMode, `${API_V1}/`);
+    document ??= servedDocument(app, ports.config.demoMode);
 
     return c.body(document, 200, { "content-type": "application/json" });
   });

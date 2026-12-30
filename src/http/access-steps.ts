@@ -22,6 +22,7 @@ export type OriginCheck = "none" | "always" | "unless-authorization";
 export interface Plan {
   readonly demo: "read" | "refuse";
   readonly credentials: Needs | null;
+  readonly also?: Scope | undefined;
   readonly csrf: OriginCheck;
   readonly after: "next" | "credential";
   readonly cache: CacheKind | null;
@@ -40,7 +41,7 @@ export const CSRF_FORM_TYPES = [
   "text/ping",
 ] as const;
 
-async function credentials(c: Ctx, needs: Needs): Promise<Response | undefined> {
+async function credentials(c: Ctx, needs: Needs, also?: Scope): Promise<Response | undefined> {
   const authorization = c.req.header("authorization");
 
   if (authorization !== undefined) {
@@ -54,7 +55,7 @@ async function credentials(c: Ctx, needs: Needs): Promise<Response | undefined> 
       return c.json({ error: NOT_FOR_TOKENS }, 403);
     }
 
-    if (needs !== "any") requireScopes(c, [needs]);
+    if (needs !== "any") requireScopes(c, also === undefined ? [needs] : [also, needs]);
 
     return undefined;
   }
@@ -70,9 +71,9 @@ async function credentials(c: Ctx, needs: Needs): Promise<Response | undefined> 
 
 export async function admit(
   c: Ctx,
-  { credentials: needs, csrf: checksOrigin }: Readonly<Plan>,
+  { credentials: needs, also, csrf: checksOrigin }: Readonly<Plan>,
 ): Promise<Response | undefined> {
-  const refusal = needs === null ? undefined : await credentials(c, needs);
+  const refusal = needs === null ? undefined : await credentials(c, needs, also);
 
   const skipped =
     checksOrigin === "unless-authorization" && c.req.header("authorization") !== undefined;

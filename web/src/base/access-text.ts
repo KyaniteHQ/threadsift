@@ -194,7 +194,7 @@ export const SETTINGS = {
     "Searches and opens items, and reads the list of topics, the Highlights page and stored images.",
   scopeHintAdd: "Saves one link or a batch of links.",
   scopeHintChange:
-    "Corrects titles, topics and tags, and runs a digest again. With Add, a token can also send its own digest with a link.",
+    "Corrects titles, topics and tags. With Read, a token can also run a digest again. With Add, it can also send its own digest with a link.",
   scopeHintDelete: "Deletes an item or replaces its saved content.",
   scopesRequired: "Choose at least one scope.",
   scopesNone:

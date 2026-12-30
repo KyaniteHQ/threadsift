@@ -294,7 +294,7 @@ export class Instance {
   }
 
   async itemTotal(): Promise<number> {
-    return (await this.read("GET", "/api/items", ItemListResponseSchema)).counts.total;
+    return (await this.read("GET", "/api/v1/items", ItemListResponseSchema)).counts.total;
   }
 
   async detail(id: number) {

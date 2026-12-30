@@ -30,7 +30,7 @@ function wordsIn(value: unknown, at: string): ReadonlyArray<readonly [at: string
 
 function settingPathsOf(instance: Instance): ReadonlyArray<string> {
   return Object.entries(
-    DocumentSchema.parse(JSON.parse(servedDocument(instance.app))).paths,
+    DocumentSchema.parse(JSON.parse(servedDocument(instance.app, false, "/api/"))).paths,
   ).flatMap(([path, methods]) =>
     path.startsWith("/api/settings") && !path.includes("{") && "get" in methods ? [path] : [],
   );

@@ -90,7 +90,9 @@ describe("a page of a long list costs a page, not the library", () => {
   }
 
   it("answers every documented list from an index, in every order that it offers", async () => {
-    const { paths } = DocumentSchema.parse(JSON.parse(servedDocument(instance.app)));
+    const { paths } = DocumentSchema.parse(
+      JSON.parse(servedDocument(instance.app, false, "/api/")),
+    );
     const lists = Object.entries(paths).flatMap(([route, { parameters, get }]) => {
       const asked = [...parameters, ...(get?.parameters ?? [])];
 

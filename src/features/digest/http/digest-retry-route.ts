@@ -17,7 +17,7 @@ import { libraryChanged, notFound, restoring } from "../../../http/refusals.ts";
 import { IdParamSchema, audienceOf, shownLibrary } from "../../../http/route-input.ts";
 import { retryDigest } from "../core/digest-retry.ts";
 
-const RETRY_DIGEST = access("change");
+const RETRY_DIGEST = access("change", { also: "read" });
 
 const retryDigestRoute = createRoute({
   method: "post",

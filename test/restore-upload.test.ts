@@ -46,7 +46,7 @@ describe("an upload that is not whole or not allowed is refused before the check
   it("answers 409 library-not-empty for an Instance that holds only an Item without a Digest", async (t) => {
     const held = await fresh(t);
     const item = { url: "https://held.test/a", page: { title: "Held", markdown: "Held." } };
-    assert.equal((await held.send("POST", "/api/items", item)).status, 201);
+    assert.equal((await held.send("POST", "/api/v1/items", item)).status, 201);
     const refused = await held.send("POST", "/api/restore", { bytes: zip.length, parts: 1 });
 
     assert.equal(refused.status, 409);

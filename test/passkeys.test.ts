@@ -110,13 +110,13 @@ describe("a passkey opens the library only as the owner's own answer to a fresh 
       await restart(publicOrigin);
       const device = await added();
       await instance.send("POST", "/api/logout");
-      assert.equal((await instance.send("GET", "/api/items")).status, 401);
+      assert.equal((await instance.send("GET", "/api/v1/items")).status, 401);
       const state = await instance.read("GET", "/api/session", SessionStateSchema);
       assert.partialDeepStrictEqual(state, { state: "signed-out", passkey: true });
 
       const challenge = await signInChallenge();
       assert.equal(await login(device, { challenge }), "ok");
-      assert.equal((await instance.send("GET", "/api/items")).status, 200);
+      assert.equal((await instance.send("GET", "/api/v1/items")).status, 200);
       assert.equal(await login(device, { challenge }), "passkey-refused");
       assert.equal(await login(device), "ok");
       assert.equal(await login(device, { challenge }), "passkey-refused");

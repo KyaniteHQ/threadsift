@@ -48,7 +48,7 @@ it("never asks a private address to which a saved link leads later", async (t) =
 
     return page();
   });
-  const { item } = await instance.read("POST", "/api/items", SavedItemResponseSchema, {
+  const { item } = await instance.read("POST", "/api/v1/items", SavedItemResponseSchema, {
     url: PAGE,
   });
   const settled = await instance.settledItem(item.id);

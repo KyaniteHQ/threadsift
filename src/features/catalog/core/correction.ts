@@ -4,7 +4,6 @@ import { ITEM_CHANGED_CODE } from "../../../core/contract/access-contract.ts";
 import { catalogKey, spellingsOf } from "../../../core/contract/catalog-key.ts";
 import type { Correction, Revisions } from "../../../core/contract/correction-contract.ts";
 import type { TidySteps } from "../../../core/contract/tidying-contract.ts";
-import { newestTidying } from "../../../core/digest-state/tidying-rows.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
@@ -17,6 +16,7 @@ import {
 } from "../../../core/library-hold/library-identity.ts";
 import type { LibraryChanged } from "../../../core/library-hold/library-identity.ts";
 import { itemRevisions, items } from "../../../core/schema/schema.ts";
+import { itemsUnchanged } from "../../item/core/item-rows.ts";
 import type { FiledWords } from "../../item/core/search-rebuilt.ts";
 import { filingReads, namedWords, namesById, tidyingStored } from "./filing.ts";
 import type { ReadItem } from "./filing.ts";
@@ -26,13 +26,13 @@ const TRIES_MAX = 3;
 const NO_STEPS: TidySteps = { topics: [], moves: [], tags: [] };
 
 interface Corrections {
-  readonly agent: string;
+  readonly caller: string;
   readonly library: string;
   readonly changes: ReadonlyArray<Correction>;
 }
 
 type Corrected =
-  | { readonly kind: "corrected"; readonly tidying: number | null; readonly items: Revisions }
+  | { readonly kind: "corrected"; readonly items: Revisions }
   | { readonly kind: typeof ITEM_CHANGED_CODE; readonly items: Revisions }
   | { readonly kind: "missing" }
   | { readonly kind: "untitled"; readonly id: number };
@@ -75,7 +75,7 @@ export async function correctItems(
   tries = TRIES_MAX,
 ): Promise<Corrected | LibraryChanged> {
   const { db, jobs } = ports;
-  const { agent, library, changes } = asked;
+  const { caller, library, changes } = asked;
   const ids = changes.map(({ id }) => id);
   const [identity, revisions, read, topics, tags] = await db.batch([
     libraryRead(db),
@@ -89,8 +89,8 @@ export async function correctItems(
 
   const names = { topics: namesById(topics), tags: namesById(tags) };
   const spelled = {
-    topics: spellingsOf(names.topics.values()),
-    tags: spellingsOf(names.tags.values()),
+    topics: spellingsOf([...names.topics.values(), ...changes.flatMap(({ topic }) => topic ?? [])]),
+    tags: spellingsOf([...names.tags.values(), ...changes.flatMap((change) => change.tags ?? [])]),
   };
   const readable = new Map(read.map((item) => [item.id, item]));
   const untitled = changes.find(
@@ -115,23 +115,22 @@ export async function correctItems(
     return { kind: ITEM_CHANGED_CODE, items: revisions.filter(({ id }) => stale.has(id)) };
   }
 
-  if (rows.length === 0) return { kind: "corrected", tidying: null, items: revisions };
+  if (rows.length === 0) return { kind: "corrected", items: revisions };
 
-  const { holds, writes } = tidyingStored(db, read, { agent, steps: NO_STEPS, rows });
+  const { holds, writes } = tidyingStored(db, read, { caller, steps: NO_STEPS, rows });
   const stored = await commit(
     db,
     {
       filed: written(writes),
-      tidying: readAlone(newestTidying(db)),
       items: readAlone(revisionsRead(db, ids)),
     },
-    and(holds, showsLibrary(library)),
+    and(holds, itemsUnchanged(read), showsLibrary(library)),
   );
 
   if (stored !== null) {
     jobs.wake();
 
-    return { kind: "corrected", tidying: stored.tidying[0]?.id ?? null, items: stored.items };
+    return { kind: "corrected", items: stored.items };
   }
 
   if (tries === 1) throw new Error("The library changed under each try to correct Items");

@@ -63,7 +63,7 @@ it("reads every post in full once the searches that held the day's room have end
 
   for (let n = 0n; n < BigInt(LINKS); n += 1n) {
     const id = String(BigInt(ROOT_ID) + n * 100n);
-    const answer = await instance.send("POST", "/api/items", {
+    const answer = await instance.send("POST", "/api/v1/items", {
       url: `https://x.com/reader_one/status/${id}`,
     });
 
@@ -105,7 +105,7 @@ it("does not wait for room that no running read will free", async () => {
 
   const url = `https://x.com/reader_one/status/${ROOT_ID}`;
 
-  assert.equal((await instance.send("POST", "/api/items", { url })).status, 201);
+  assert.equal((await instance.send("POST", "/api/v1/items", { url })).status, 201);
   await until(
     "the read has ended",
     reads,

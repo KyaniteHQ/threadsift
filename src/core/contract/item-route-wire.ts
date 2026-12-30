@@ -27,9 +27,7 @@ const LibraryField = {
     ),
 };
 
-export const ItemDetailResponseSchema = z.object({ item: ItemDetailSchema });
-
-export const ItemDetailReadSchema = ItemDetailResponseSchema.extend(LibraryField);
+export const ItemDetailResponseSchema = z.object({ ...LibraryField, item: ItemDetailSchema });
 
 export const RelatedPickResponseSchema = z.object({ pending: z.boolean() });
 

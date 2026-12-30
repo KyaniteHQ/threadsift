@@ -18,7 +18,7 @@ it("lists each Topic once with its Item count, İstanbul and istanbul as one, in
   await paste(instance, "embeddings", { title: "Item embeddings", topic: "AI/ML" });
   await paste(instance, "plain", { title: "Item plain", topic: "Zebras" });
 
-  assert.deepEqual(await instance.read("GET", "/api/topics", TopicListSchema), {
+  assert.deepEqual(await instance.read("GET", "/api/v1/topics", TopicListSchema), {
     topics: [
       { name: "AI/ML", itemCount: 1 },
       { name: "İstanbul", itemCount: 2 },
@@ -42,10 +42,10 @@ it("lists every Topic that has Items once over two pages", async (t) => {
   );
   instance.database.exec("insert into topics (key, name) values ('unused', 'Unused')");
 
-  const first = await instance.read("GET", "/api/topics", TopicListSchema);
+  const first = await instance.read("GET", "/api/v1/topics", TopicListSchema);
   const second = await instance.read(
     "GET",
-    `/api/topics?cursor=${encodeURIComponent(first.next ?? "")}`,
+    `/api/v1/topics?cursor=${encodeURIComponent(first.next ?? "")}`,
     TopicListSchema,
   );
 

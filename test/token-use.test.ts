@@ -25,7 +25,7 @@ describe("the last use of an agent token", () => {
       const before = Date.now() - age;
 
       await db.update(agentTokens).set({ lastUsedAt: before }).where(eq(agentTokens.id, id));
-      assert.equal((await instance.sendWithToken(value, "GET", "/api/items")).status, 200);
+      assert.equal((await instance.sendWithToken(value, "GET", "/api/v1/items")).status, 200);
 
       const [token] = await db.select({ at: agentTokens.lastUsedAt }).from(agentTokens);
 

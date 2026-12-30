@@ -32,7 +32,7 @@ describe("the limits and refusals of the HTTP API", () => {
     });
 
   const search = async (length: number) =>
-    (await instance.send("GET", `/api/items?q=${"a".repeat(length)}`)).status;
+    (await instance.send("GET", `/api/v1/items?q=${"a".repeat(length)}`)).status;
 
   it("takes a body of exactly 64 KB and refuses one more byte", async () => {
     assert.notEqual((await login(BODY_BYTES)).status, 413);
@@ -41,7 +41,7 @@ describe("the limits and refusals of the HTTP API", () => {
 
   it("takes a captured page of exactly 1 MB, counted in bytes, and refuses one more", async () => {
     const save = async (letter: string, count: number, slug: string) => {
-      const answer = await instance.send("POST", "/api/items", {
+      const answer = await instance.send("POST", "/api/v1/items", {
         url: `https://example.com/${slug}`,
         page: { markdown: letter.repeat(count), title: "" },
       });
@@ -70,7 +70,7 @@ describe("the limits and refusals of the HTTP API", () => {
     const pageOf = async () =>
       z
         .object({ items: z.array(z.unknown()), next: z.string().nullable() })
-        .parse(JSON.parse((await instance.send("GET", "/api/items")).body));
+        .parse(JSON.parse((await instance.send("GET", "/api/v1/items")).body));
 
     while (instance.database.rowCount("items") < 50) {
       await storedItem(db);

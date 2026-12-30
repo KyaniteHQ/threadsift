@@ -28,7 +28,7 @@ describe("the owner takes a new Instance from first run to a signed-in session w
       state: "setup",
       code: "set",
     });
-    assert.equal((await instance.send("GET", "/api/items")).status, 401);
+    assert.equal((await instance.send("GET", "/api/v1/items")).status, 401);
   });
 
   it("refuses a wrong setup code and creates no owner", async () => {
@@ -54,7 +54,7 @@ describe("the owner takes a new Instance from first run to a signed-in session w
     assert.equal(refused.status, 409);
     assert.equal((await instance.send("POST", "/api/owner-key/activate", { key })).status, 204);
     assert.equal(await sessionState(), "signed-in");
-    assert.equal((await instance.send("GET", "/api/items")).status, 200);
+    assert.equal((await instance.send("GET", "/api/v1/items")).status, 200);
 
     database = await databaseNameOf(instance);
 
@@ -72,9 +72,11 @@ describe("the owner takes a new Instance from first run to a signed-in session w
   it("signs out and refuses the library again, to a Basic header with a Bearer challenge", async () => {
     assert.equal((await instance.send("POST", "/api/logout")).status, 204);
     assert.equal(await sessionState(), "signed-out");
-    assert.equal((await instance.send("GET", "/api/items")).status, 401);
+    assert.equal((await instance.send("GET", "/api/v1/items")).status, 401);
 
-    const basic = await instance.fetch("/api/items", { headers: { authorization: "Basic abc" } });
+    const basic = await instance.fetch("/api/v1/items", {
+      headers: { authorization: "Basic abc" },
+    });
 
     assert.equal(basic.status, 401);
     assert.equal(basic.headers.get("www-authenticate"), "Bearer");
@@ -91,6 +93,6 @@ describe("the owner takes a new Instance from first run to a signed-in session w
   it("signs in again with the right owner key, to the database of the same name", async () => {
     assert.equal((await instance.send("POST", "/api/login", { key: ` ${key} ` })).status, 204);
     assert.equal(await databaseNameOf(instance), database);
-    assert.equal((await instance.send("GET", "/api/items")).status, 200);
+    assert.equal((await instance.send("GET", "/api/v1/items")).status, 200);
   });
 });

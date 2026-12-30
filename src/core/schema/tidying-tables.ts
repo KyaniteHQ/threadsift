@@ -10,7 +10,7 @@ export const tidyings = sqliteTable(
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     at: integer("at").notNull(),
-    agent: text("agent"),
+    caller: text("caller"),
     steps: text("steps").notNull(),
     undoneAt: integer("undone_at"),
   },

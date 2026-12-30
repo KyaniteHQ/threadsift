@@ -44,7 +44,7 @@ function routesOf(app: App, demo: boolean): ReadonlyArray<Route> {
 
   if (known !== undefined) return known;
 
-  const { paths } = DocumentSchema.parse(JSON.parse(servedDocument(app, demo)));
+  const { paths } = DocumentSchema.parse(JSON.parse(servedDocument(app, demo, "/api/")));
   const routes = Object.entries(paths)
     .toSorted(([left], [right]) => parametersIn(left) - parametersIn(right))
     .map(([template, operations]) => ({

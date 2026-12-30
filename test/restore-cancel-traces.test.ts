@@ -22,7 +22,7 @@ const NameSchema = z.object({ name: z.string() });
 
 const RowSchema = z.record(z.string(), z.unknown());
 
-const TABLES_WRITTEN = "state = 'running' and phase not in ('check', 'tables')";
+const ROWS_WRITTEN = "state = 'running' and wrote = 1";
 
 const WORK_OF_THE_RUN = ["restores", "jobs", "sqlite_sequence"];
 
@@ -67,7 +67,7 @@ async function cancelledAfterItsTables(t: TestContext, zip: Uint8Array) {
   const path = `/api/restore/${String(await uploadedRestore(target, zip))}`;
 
   afterEachBatch(target.core.db, async () => {
-    if (target.database.rowCount("restores", TABLES_WRITTEN) > 0) {
+    if (target.database.rowCount("restores", ROWS_WRITTEN) > 0) {
       assert.equal((await target.send("DELETE", path)).status, 202);
     }
   });

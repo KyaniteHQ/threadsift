@@ -31,7 +31,9 @@ describe("the served OpenAPI document", () => {
   beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
-    const { paths } = DocumentSchema.parse(JSON.parse(servedDocument(instance.app)));
+    const { paths } = DocumentSchema.parse(
+      JSON.parse(servedDocument(instance.app, false, "/api/")),
+    );
 
     operations = Object.entries(paths).flatMap(([path, methods]) =>
       Object.entries(methods).map(([verb, operation]) => ({
@@ -105,7 +107,10 @@ describe("the served OpenAPI document", () => {
 
     assert.equal(answer.status, 200);
 
-    assert.deepEqual(Object.keys(DocumentSchema.parse(await answer.json()).paths).toSorted(), [
+    const served = await answer.text();
+
+    assert.doesNotMatch(served, /\/api\/(?!v1\/)/u);
+    assert.deepEqual(Object.keys(DocumentSchema.parse(JSON.parse(served)).paths).toSorted(), [
       "/api/v1/items",
       "/api/v1/items/batch",
       "/api/v1/items/{id}",
@@ -113,7 +118,7 @@ describe("the served OpenAPI document", () => {
       "/api/v1/topics",
     ]);
 
-    const document = DocumentSchema.parse(JSON.parse(servedDocument(app, true)));
+    const document = DocumentSchema.parse(JSON.parse(servedDocument(app, true, "/api/")));
     const refused = new Set([
       "GET /api/ai-tasks/1",
       "GET /share",

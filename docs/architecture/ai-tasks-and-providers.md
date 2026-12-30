@@ -30,7 +30,7 @@ A Tidying never renames or deletes a Topic or a Tag. It files Items under other 
 - `tidied_items` holds only the old Topic and Tags, and the old title where a Correction changed it. Undo knows that an Item changed since by two facts, never by comparing names, because a later writer can choose the same ones: each new Digest has a new id, and each later Tidying leaves a row of its own.
 - The Undo ends after 7 days, by the database's clock, because the rows would otherwise grow without end. The steps of the last 3 undone Tidyings stay and go to the AI, so that it does not make them again. A Correction has no steps, and its Undo tells the AI nothing.
 - An old name can come back when a Digest picks the same word by itself. The next Tidying joins it again. There is no table of old names, because that would be the removed Pins.
-- A Correction is a row of `tidyings` with the name of its agent token in `agent`. It checks the library and the revision of each Item in the write itself, because a Restore can put another Item under the same id and revision.
+- A Correction is a row of `tidyings` with the name of its agent token in `caller`. It checks the library and the revision of each Item in the write itself, because a Restore can put another Item under the same id and revision.
 - The Grok Bot gets a Tidying under the kind `proposals` (`kindForBot`), because its installed skill refuses a kind it does not know.
 
 ## CLI executors

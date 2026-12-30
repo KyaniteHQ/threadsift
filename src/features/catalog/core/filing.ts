@@ -7,6 +7,7 @@ import {
   digestOn,
   digestsRetitled,
   hasAheadDigest,
+  retitled,
   tagIdsInOrder,
 } from "../../../core/digest-state/digest-stored.ts";
 import { tidyingRecorded } from "../../../core/digest-state/tidying-rows.ts";
@@ -70,9 +71,7 @@ export function filed(
   const changed = new Set(rows.map(({ id }) => id));
   const topicNames = rows.flatMap(({ topic }) => topic ?? []);
   const tagNames = rows.flatMap((row) => row.tags);
-  const titles = jsonArrays(
-    rows.flatMap(({ id, title }) => (title === null ? [] : JSON.stringify({ id, title }))),
-  );
+  const titles = jsonArrays(retitled(rows).map((row) => JSON.stringify(row)));
 
   return {
     holds: sql`${itemsUnchanged(read.filter(({ id }) => changed.has(id)))} and ${spelledAsStored(topics, topicNames)} and ${spelledAsStored(tags, tagNames)}`,

@@ -30,7 +30,7 @@ it("stores a post text over 1,000,000 bytes as a file that the Reader shows whol
   vi.spyOn(instance.core.network, "get").mockImplementation(site.network.get);
 
   const placed = async (path: string) => {
-    const saved = await instance.read("POST", "/api/items", SavedItemResponseSchema, {
+    const saved = await instance.read("POST", "/api/v1/items", SavedItemResponseSchema, {
       url: `https://example.com/${path}`,
     });
     const { id } = saved.item;

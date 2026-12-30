@@ -134,7 +134,7 @@ describe("a Restore of a zip that no Export wrote", () => {
     vi.spyOn(source.core.network, "get").mockImplementation(site.network.get);
     await source.setUp();
     await savedLibrary(source, { inlineText: 1, fileText: 1 });
-    await source.send("POST", "/api/items", { url: "https://example.com/pictured" });
+    await source.send("POST", "/api/v1/items", { url: "https://example.com/pictured" });
     await source.settledItem(3);
     whole = await exportedZip(source);
     entries = new Map(

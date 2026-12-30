@@ -20,7 +20,7 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
   let instance: Instance;
 
   const batch = (body: Json, headers: Readonly<Record<string, string>> = {}) =>
-    instance.send("POST", "/api/items/batch", body, headers);
+    instance.send("POST", "/api/v1/items/batch", body, headers);
 
   const importOf = async (name: string) => {
     const answer = await instance.send("GET", `/api/imports/${name}`);

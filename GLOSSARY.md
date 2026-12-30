@@ -107,7 +107,7 @@ A run in which the agent files Items under fewer and clearer Topics and Tags, at
 _Avoid_: Cleanup, merge, Proposals, reorganisation
 
 **Correction**:
-A change to the titles, Topics or Tags of up to 50 Items that a program with an agent token makes in one call. The library shows it like a Tidying, under the token's name.
+A change to the titles, Topics or Tags of up to 50 Items that a program with an agent token makes in one call. The library shows it like a Tidying, under the token's name, or as **You** when the owner makes the call.
 _Avoid_: Edit, patch
 
 ### Related Items

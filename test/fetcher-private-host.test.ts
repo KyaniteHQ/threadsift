@@ -22,7 +22,7 @@ describe("a link whose host resolves only to addresses the Instance may not reac
   it("saves nothing for this machine's own host name and asks no plug-in", async () => {
     const name = await ownRefusedHostName();
 
-    const { status, body } = await instance.send("POST", "/api/items", {
+    const { status, body } = await instance.send("POST", "/api/v1/items", {
       url: `http://${name}/guide`,
     });
 

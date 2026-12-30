@@ -67,7 +67,7 @@ describe("the text of a Reddit Item that the owner pastes by hand", () => {
 
   const settled = async (id: string) => {
     assert.equal(
-      (await instance.send("POST", "/api/items", { url: redditAddressOf(id) })).status,
+      (await instance.send("POST", "/api/v1/items", { url: redditAddressOf(id) })).status,
       201,
     );
 
@@ -95,7 +95,7 @@ describe("the text of a Reddit Item that the owner pastes by hand", () => {
     );
 
   const found = async (word: string) =>
-    (await instance.read("GET", `/api/items?q=${word}`, ItemListResponseSchema)).items.length;
+    (await instance.read("GET", `/api/v1/items?q=${word}`, ItemListResponseSchema)).items.length;
 
   it("stays when the title of the post arrives after it", async () => {
     const { promise, resolve } = Promise.withResolvers<null>();
@@ -105,7 +105,7 @@ describe("the text of a Reddit Item that the owner pastes by hand", () => {
     const id = redditItem(instance, "late");
 
     assert.equal(
-      (await instance.send("POST", "/api/items", { url: redditAddressOf("late") })).status,
+      (await instance.send("POST", "/api/v1/items", { url: redditAddressOf("late") })).status,
       200,
     );
 
