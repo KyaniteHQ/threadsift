@@ -1,5 +1,6 @@
 import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
+import type { Context } from "hono";
 
 import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import {
@@ -20,6 +21,7 @@ import {
 import { libraryChanged, notFound, restoring } from "../../../http/refusals.ts";
 import { IdParamSchema, shownLibrary } from "../../../http/route-input.ts";
 import { saveNote } from "../core/notes.ts";
+import type { SavedNote } from "../core/notes.ts";
 
 const STALE =
   "The Note changed after it was read. The answer holds the current Note and its revision";
@@ -48,6 +50,23 @@ const saveNoteRoute = createRoute({
   },
 });
 
+export function savedNoteAnswer(c: Context, saved: SavedNote, stale: string) {
+  switch (saved.kind) {
+    case "not-found":
+      return notFound(c);
+    case "stale":
+      return c.json({ error: stale, note: saved.note }, 409);
+    case "saved":
+      return c.json({ note: saved.note, itemRevision: saved.itemRevision }, 200);
+    case "restoring":
+      return restoring(c);
+    case "library-changed":
+      return libraryChanged(c);
+    default:
+      return saved satisfies never;
+  }
+}
+
 export function registerNoteRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(saveNoteRoute, async (c) => {
     const saved = await saveNote(
@@ -57,19 +76,6 @@ export function registerNoteRoutes(app: OpenAPIHono, ports: Ports): void {
       shownLibrary(c),
     );
 
-    switch (saved.kind) {
-      case "no-item":
-        return notFound(c);
-      case "stale":
-        return c.json({ error: STALE, note: saved.note }, 409);
-      case "saved":
-        return c.json({ note: saved.note, itemRevision: saved.itemRevision }, 200);
-      case "restoring":
-        return restoring(c);
-      case "library-changed":
-        return libraryChanged(c);
-      default:
-        return saved satisfies never;
-    }
+    return savedNoteAnswer(c, saved, STALE);
   });
 }

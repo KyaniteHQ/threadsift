@@ -10,6 +10,7 @@ import { itemAddressFor } from "../../../core/contract/link-place.ts";
 import { exceedsNoteLimit } from "../../../core/contract/note-contract.ts";
 import { RELATED_MAX } from "../../../core/contract/related-contract.ts";
 import { WAITING_STATES } from "../../../core/contract/waiting-contract.ts";
+import { WholeCount } from "../../../core/contract/whole-count.ts";
 
 const DESCRIPTION_MAX_CODE_POINTS = 10_000;
 const TOPICS_MAX_BYTES = 100_000;
@@ -20,10 +21,14 @@ function isNameList(text: string): boolean {
   );
 }
 
+const NoteCell = z.string().refine((text) => !exceedsNoteLimit(text));
+
 export const HIGHLIGHT_CELLS = {
   exact: ExactSchema,
   prefix: HighlightContextSchema,
   suffix: HighlightContextSchema,
+  note: NoteCell,
+  note_revision: WholeCount,
 } as const satisfies Readonly<Record<string, z.ZodType>>;
 
 export const BOOKMARK_WINDOW_CELLS = {
@@ -55,5 +60,5 @@ export const WAITING_LINK_CELLS = {
 } as const satisfies Readonly<Record<string, z.ZodType>>;
 
 export const NOTE_CELLS = {
-  body: z.string().refine((text) => !exceedsNoteLimit(text)),
+  body: NoteCell,
 } as const satisfies Readonly<Record<string, z.ZodType>>;

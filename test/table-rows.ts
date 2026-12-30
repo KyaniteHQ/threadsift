@@ -127,6 +127,8 @@ export const TABLE_ROWS: Readonly<Record<TableName, Row>> = {
     created_at: 1,
     status: "attached",
     start: 0,
+    note: "Words",
+    note_revision: 1,
   },
   notes: { item_id: 1, body: "Words", revision: 1, updated_at: 1 },
   related_items: { item_id: 1, related_id: 2, position: 0, reason: "Because." },

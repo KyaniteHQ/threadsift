@@ -273,7 +273,7 @@ export const DERIVED_ROWS: {
         { table: "threadComments" },
         { table: "githubRepos" },
         { table: "notes" },
-        { table: "highlights", columns: ["exact"] },
+        { table: "highlights", columns: ["exact", "note"] },
       ],
       because: "the search index holds a copy of them",
       unaffected: {
@@ -334,6 +334,7 @@ export const SOURCE_OF_NOTHING: SourceOfNothing = {
     "createdAt",
     "status",
     "start",
+    "noteRevision",
   ],
   jobs: [
     "id",

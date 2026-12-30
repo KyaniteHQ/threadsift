@@ -29,7 +29,7 @@ const getItemRoute = createRoute({
     ...accessRefusals(READER),
     200: jsonBody(
       ItemDetailResponseSchema,
-      "The Item. `comments.view` says which comments `nodes` holds: `kept` (the ones its Digest kept), `nothing-kept`, `unfiltered` (no Digest covers the thread), `removed` (none is worth showing) or `absent`. `note` and `highlights` are the owner's. `relatedPending` is true while its Related Items are being picked.",
+      "The Item. `comments.view` says which comments `nodes` holds: `kept` (the ones its Digest kept), `nothing-kept`, `unfiltered` (no Digest covers the thread), `removed` (none is worth showing) or `absent`. `note` and `highlights`, each with the `note` on it, are the owner's. `relatedPending` is true while its Related Items are being picked.",
     ),
     404: jsonBody(ErrorResponseSchema, "No Item has this id."),
   },

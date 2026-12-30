@@ -4,6 +4,7 @@ import { codePointCount } from "./code-points.ts";
 import { CommentId } from "./comment-id.ts";
 import { utf8Length } from "./encoding.ts";
 import { CONTEXT_CODE_POINTS } from "./highlight-anchor.ts";
+import { NoteViewSchema } from "./note-contract.ts";
 import { RevisedItemSchema } from "./revised-item.ts";
 import { WholeCount } from "./whole-count.ts";
 
@@ -50,6 +51,7 @@ const Recorded = {
   id: z.number().int().positive(),
   target: HighlightTargetSchema,
   selector: SelectorSchema.omit({ hint: true }),
+  note: NoteViewSchema,
 };
 
 const HighlightSchema = z.discriminatedUnion("status", [
@@ -63,6 +65,13 @@ export const HighlightsViewSchema = z.object({
 });
 
 export const HighlightResponseSchema = RevisedItemSchema.extend({ highlight: HighlightSchema });
+
+export const RemoveHighlightRequestSchema = z.object({ noteRevision: WholeCount });
+
+export const HighlightConflictSchema = z.object({
+  error: z.string(),
+  highlight: HighlightSchema,
+});
 
 export const SELECTOR_MISMATCH = "selector-mismatch" as const;
 export const SelectorMismatchSchema = z.object({

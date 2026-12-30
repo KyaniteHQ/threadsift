@@ -1,4 +1,6 @@
-import { copyFileSync, mkdirSync, readdirSync } from "node:fs";
+import assert from "node:assert/strict";
+import { copyFileSync, mkdirSync, mkdtempDisposableSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -53,7 +55,7 @@ export function converted(file: string): void {
   openDatabase(file, MIGRATIONS).close();
 }
 
-export const UNFINISHED_RESTORE =
+const UNFINISHED_RESTORE =
   "insert into restores (id, state, part_manifest, bytes, parts, created_at, updated_at) values (1, 'uploading', '{}', 1, 1, 1, 1);";
 
 export const FAILED_RESTORE = `
@@ -61,3 +63,23 @@ export const FAILED_RESTORE = `
   update restores set state = 'running', phase = 'check';
   update restores set wrote = 1;
   update restores set state = 'failed', failure = 'unreadable';`;
+
+export const OPEN_RESTORES = [
+  { why: "a Restore is unfinished", script: UNFINISHED_RESTORE, error: /guards_restore/u },
+  {
+    why: "the newest Restore failed after it wrote rows",
+    script: FAILED_RESTORE,
+    error: /guards_restore/u,
+  },
+];
+
+export function assertRefusedWhole(next: string, script: string, error: RegExp): void {
+  using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-migration-"));
+  const file = olderLibrary(folder.path, next, script);
+  const before = everything(file);
+
+  assert.throws(() => {
+    converted(file);
+  }, error);
+  assert.deepEqual(everything(file), before);
+}

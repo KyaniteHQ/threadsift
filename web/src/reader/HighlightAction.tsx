@@ -80,13 +80,13 @@ function refuseRepeat(event: KeyboardEvent): void {
 
 function RemoveButton({
   panel,
-  id,
+  highlight,
   label,
   described,
   children,
 }: Readonly<{
   panel: RemovePanel;
-  id: number;
+  highlight: Highlight;
   label?: string;
   described?: string;
   children: string;
@@ -101,13 +101,13 @@ function RemoveButton({
     const refocus = (removed: boolean): void => {
       if (!focus.unmoved()) return;
 
-      const left = removed ? panel.ids.filter((each) => each !== id) : panel.ids;
+      const left = removed ? panel.ids.filter((each) => each !== highlight.id) : panel.ids;
 
       (markAfterRemove(panel, left) ?? title)?.focus({ preventScroll: true });
     };
 
-    void remove(id).then(refocus).finally(focus.stop);
-  }, [remove, panel, id]);
+    void remove(highlight).then(refocus).finally(focus.stop);
+  }, [remove, panel, highlight]);
 
   return (
     <button
@@ -175,7 +175,7 @@ function RemoveRow({ panel, highlight }: Readonly<{ panel: RemovePanel; highligh
       </span>
       <RemoveButton
         panel={panel}
-        id={highlight.id}
+        highlight={highlight}
         label={removeNamed(exact)}
         described={parts.join(" ")}
       >
@@ -203,7 +203,7 @@ function RemoveAction({
 
   return only === undefined ? null : (
     <div className="hl-acts">
-      <RemoveButton panel={panel} id={only.id}>
+      <RemoveButton panel={panel} highlight={only}>
         {REMOVE_GROUP}
       </RemoveButton>
       <CopyAction text={only.selector.exact} />

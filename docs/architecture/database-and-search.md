@@ -46,7 +46,7 @@ On Cloudflare the previous Worker serves the migrated database until the new one
 
 ## Search
 
-- An Item matches when every typed word starts a word in one of its parts, and the words may stand in different parts. On the Highlights page one quote or Note holds them all. A term of one code point matches a whole token only, because a one-letter prefix scans much of the index.
+- An Item matches when every typed word starts a word in one of its parts, and the words may stand in different parts. On the Highlights page one Note, or one quote with the note on it, holds them all. A term of one code point matches a whole token only, because a one-letter prefix scans much of the index.
 - The filters apply before the best matches are chosen. The other way round, a filter on one website kept 2 of its 26 matches, because the other 24 were not among the 50 best of the whole library.
 - `i`, `I`, `ı` and `İ` count as one letter, and a Latin letter counts as the letter without its accent, so `kiz` finds `kız` and `cafe` finds `café` on purpose. `ß` and `ss`, ligatures, fullwidth letters, `й` and `и`, `ё` and `е`, and Greek letters with and without an accent stay different letters. This is the owner's rule.
 - Chinese, Japanese, Thai, Lao, Khmer and Burmese put no space between words. Each character of them is stored as its own word, and typed characters that follow each other match as a phrase.

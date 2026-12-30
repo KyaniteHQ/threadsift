@@ -93,6 +93,8 @@ const HELD = {
   hint: 0,
   status: "attached",
   createdAt: 1,
+  note: null,
+  noteRevision: 0,
 } as const;
 
 it.each(CASES)("keeps the Highlights outside a gone post with $name", ({ posts, marks, left }) => {

@@ -7,7 +7,7 @@ import { outcomesOf, storedItems } from "./batch-fixtures.ts";
 import { movedToFile } from "./file-store-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { SETTLE_DEADLINE_MS, inOrder, pasteInOrder, until } from "./library-fixtures.ts";
-import { keepPassage, textHolding } from "./passage-fixtures.ts";
+import { highlightPath, keepPassage, notePassage, textHolding } from "./passage-fixtures.ts";
 import { entriesOf, manifestOf } from "./zip-fixtures.ts";
 
 const MARKED_PASSAGE = "quartz seam";
@@ -108,7 +108,10 @@ export async function savedLibrary(
   const [highlightedId] = inline;
 
   assert.ok(highlightedId !== undefined, "the library holds an Item with an inline post text");
-  await keepPassage(instance, highlightedId, MARKED_PASSAGE);
+
+  const highlightId = await keepPassage(instance, highlightedId, MARKED_PASSAGE);
+
+  await notePassage(instance, highlightPath(highlightedId, highlightId), "A remark on the seam");
 
   await savedNote(instance, highlightedId, NOTE_BODY);
 

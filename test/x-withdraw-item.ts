@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { projectText } from "../src/core/contract/text-projection.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import type { Instance } from "./instance.ts";
+import { highlightPath, notePassage } from "./passage-fixtures.ts";
 import { supplyDigest } from "./supplied-digest-fixtures.ts";
 import { digestOf } from "./x-intake-bodies.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
@@ -67,6 +68,10 @@ export async function fullXItem(instance: Instance, post: bigint) {
   const path = `/api/items/${String(itemId)}/note`;
 
   assert.equal((await instance.send("PUT", path, { body: "Mine.", revision: 0 })).status, 200);
+
+  for (const highlight of (await instance.detail(itemId)).highlights.items) {
+    await notePassage(instance, highlightPath(itemId, highlight.id), "A remark.");
+  }
 
   return { itemId, id, quoted, followUp, kept, plain };
 }

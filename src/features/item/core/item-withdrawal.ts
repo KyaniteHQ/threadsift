@@ -9,14 +9,13 @@ import type { HighlightRow, ItemRow } from "../../../core/schema/schema.ts";
 import { reanchoredComments, reanchoredPost } from "./highlight-places.ts";
 import type { DisplayedAfter } from "./highlight-places.ts";
 import { commentPartWrites } from "./search-comments.ts";
+import { highlightPartsDropped } from "./search-highlights.ts";
 import { DIGEST_PART_KINDS, WITHDRAWN_PART_KINDS } from "./search-part-facts.ts";
 import { fetchedPartWrites, itemPartsDropped } from "./search.ts";
 
-function highlightsDropped(db: Database, itemId: number, ids: ReadonlyArray<number>) {
+export function highlightsDropped(db: Database, itemId: number, ids: ReadonlyArray<number>) {
   return [
-    db
-      .delete(searchParts)
-      .where(and(eq(searchParts.itemId, itemId), among(searchParts.highlightId, ids))),
+    highlightPartsDropped(db, itemId, ids),
     db.delete(highlights).where(and(eq(highlights.itemId, itemId), among(highlights.id, ids))),
   ] as const;
 }

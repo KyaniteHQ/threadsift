@@ -7,9 +7,9 @@ import { it } from "vitest";
 
 import {
   FAILED_RESTORE,
-  UNFINISHED_RESTORE,
+  OPEN_RESTORES,
+  assertRefusedWhole,
   converted,
-  everything,
   olderLibrary,
   reading,
 } from "./migration-fixtures.ts";
@@ -97,26 +97,14 @@ it("keeps every Item, Note, Highlight and Tag, and drops the Reddit text and wha
 });
 
 it.each([
-  { why: "a Restore is unfinished", script: UNFINISHED_RESTORE, error: /guards_restore/u },
-  {
-    why: "the newest Restore failed after it wrote rows",
-    script: FAILED_RESTORE,
-    error: /guards_restore/u,
-  },
+  ...OPEN_RESTORES,
   {
     why: "its last steps fail",
     script: "drop index items_resurfaced_on;",
     error: /items_resurfaced_on/u,
   },
 ])("changes nothing when $why", ({ script, error }) => {
-  using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-migration-"));
-  const file = olderLibrary(folder.path, NEXT, LIBRARY + script);
-  const before = everything(file);
-
-  assert.throws(() => {
-    converted(file);
-  }, error);
-  assert.deepEqual(everything(file), before);
+  assertRefusedWhole(NEXT, LIBRARY + script, error);
 });
 
 it.each([

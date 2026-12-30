@@ -36,6 +36,7 @@ function moment(milliseconds: number | null): string {
 
 interface NoteHighlight {
   readonly exact: string;
+  readonly note: string | null;
   readonly found: boolean;
 }
 
@@ -87,8 +88,12 @@ function quotedLines(text: string): Array<string> {
   return splitLines(text).map((line) => (line === "" ? ">" : `> ${line}`));
 }
 
-function highlightLines({ exact, found }: Readonly<NoteHighlight>): Array<string> {
-  return [...quotedLines(plainMarkdown(exact)), ...(found ? [] : ["", `*${NOT_FOUND}*`])];
+function highlightLines({ exact, note, found }: Readonly<NoteHighlight>): Array<string> {
+  return [
+    ...quotedLines(plainMarkdown(exact)),
+    ...(found ? [] : ["", `*${NOT_FOUND}*`]),
+    ...(note === null ? [] : ["", plainMarkdown(note)]),
+  ];
 }
 
 function listLines(text: string): Array<string> {

@@ -25,7 +25,9 @@ type NotedItem = Readonly<
 > & {
   readonly fetchedAt: number | null;
   readonly digest: DigestLines | null;
-  readonly highlights: ReadonlyArray<Readonly<{ exact: string; status: string }>>;
+  readonly highlights: ReadonlyArray<
+    Readonly<{ exact: string; status: string; note: string | null }>
+  >;
   readonly note: string | null;
 };
 
@@ -78,8 +80,9 @@ function noteInputOf(
     title: item.shownTitle,
     keyPoints: item.digest?.keyPoints ?? [],
     fromComments: item.digest?.fromComments.map(({ text }) => text) ?? [],
-    highlights: item.highlights.map(({ exact, status }) => ({
+    highlights: item.highlights.map(({ exact, status, note }) => ({
       exact,
+      note,
       found: status === "attached",
     })),
     note: item.note,

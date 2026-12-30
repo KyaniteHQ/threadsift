@@ -39,6 +39,7 @@ import { itemsUnchanged } from "./item-rows.ts";
 import { POST_TEXT_FILE, postTextOf } from "./post-text.ts";
 import { partChunks } from "./search-chunks.ts";
 import { INDEXED_BODY, readableOf } from "./search-comments.ts";
+import { highlightWords } from "./search-highlights.ts";
 import { linkBodies } from "./search-link.ts";
 import {
   itemPartsDropped,
@@ -65,7 +66,7 @@ function bytesOfItem(): SQL<number> {
   ].map((text) => sql`coalesce(length(cast(${text} as blob)), 0)`);
   const filed = sql`iif(${items.postTextKey} is null, 0, ${RESTORE_SEARCH_BYTES})`;
   const tagged = sql`(select ${rowBytes(tags.name)} from ${itemTags} join ${tags} on ${tags.id} = ${itemTags.tagId} where ${itemTags.itemId} = ${items.id})`;
-  const marked = sql`(select ${rowBytes(highlights.exact)} from ${highlights} where ${highlights.itemId} = ${items.id})`;
+  const marked = sql`(select ${rowBytes(sql`${highlights.exact} || coalesce(${highlights.note}, '')`)} from ${highlights} where ${highlights.itemId} = ${items.id})`;
   const read = sql`(select ${rowBytes(INDEXED_BODY)} from ${threadComments} where ${readableOf(items.id)})`;
 
   return sql<number>`(${sql.join([...texts, filed, tagged, marked, read], sql` + `)})`;
@@ -143,7 +144,8 @@ function indexedReads(db: Database, ids: ReadonlyArray<number>) {
       .select({
         itemId: highlights.itemId,
         kind: sql<SearchPartKind>`'highlight'`.as("part_kind"),
-        body: highlights.exact,
+        exact: highlights.exact,
+        note: highlights.note,
         highlightId: highlights.id,
       })
       .from(highlights)
@@ -261,7 +263,8 @@ export async function searchRebuilt(
 
   const [rows, comments, marked] = await db.batch(indexedReads(db, ids));
   const own = await Promise.all(rows.map((row) => ownParts(files, row)));
-  const parts = [...own.flat(), ...comments, ...marked];
+  const noted = marked.map((row) => Object.assign(row, { body: highlightWords(row) }));
+  const parts = [...own.flat(), ...comments, ...noted];
 
   return {
     last,

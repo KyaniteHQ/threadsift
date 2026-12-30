@@ -4,7 +4,10 @@ import {
   HighlightResponseSchema,
   SelectorMismatchSchema,
 } from "../../../src/core/contract/highlight-contract.ts";
-import type { CreateHighlightRequest } from "../../../src/core/contract/highlight-contract.ts";
+import type {
+  CreateHighlightRequest,
+  Highlight,
+} from "../../../src/core/contract/highlight-contract.ts";
 import {
   NoteConflictSchema,
   NoteResponseSchema,
@@ -51,13 +54,13 @@ export async function keepHighlight(
 
 export async function dropHighlight(
   id: number,
-  highlightId: number,
+  highlight: Readonly<Highlight>,
   database: string,
 ): Promise<number | null> {
   const response = await callOk(
     del(DATABASE_WRITE_DEADLINE),
-    `/api/items/${id}/highlights/${highlightId}`,
-    { tolerates: [404], database },
+    `/api/items/${id}/highlights/${highlight.id}`,
+    { json: { noteRevision: highlight.note.revision }, tolerates: [404], database },
   );
 
   return response.status === 404

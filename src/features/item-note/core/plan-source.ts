@@ -66,6 +66,7 @@ function plannedReads(db: Database, itemIds: ReadonlyArray<number>) {
         itemId: highlights.itemId,
         exact: highlights.exact,
         status: highlights.status,
+        note: highlights.note,
       })
       .from(highlights)
       .where(among(highlights.itemId, itemIds))

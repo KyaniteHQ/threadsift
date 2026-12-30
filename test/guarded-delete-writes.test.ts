@@ -8,6 +8,7 @@ import { keptByRevision } from "./guarded-delete-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import type { Instance, Json } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
+import { highlightPath, notePassage } from "./passage-fixtures.ts";
 import { ARTICLE, container, published, storedItem } from "./reading-fixtures.ts";
 
 const TEXT = "The owner keeps a passage of this text and goes on.";
@@ -41,6 +42,12 @@ const HIGHLIGHT = {
   selector: selectorIn(TEXT, PASSAGE),
 };
 
+async function highlighted(instance: Instance, id: number): Promise<string> {
+  const { highlight } = await instance.read("POST", highlightsPath(id), KeptSchema, HIGHLIGHT);
+
+  return highlightPath(id, highlight.id);
+}
+
 const noted = (instance: Instance, id: number, body: string, revision: number) =>
   sent(instance, "PUT", notePath(id), { body, revision });
 
@@ -53,10 +60,14 @@ const WRITES: Readonly<Record<string, Prepare>> = {
   },
   "a Highlight": (instance, id) => () => sent(instance, "POST", highlightsPath(id), HIGHLIGHT),
   "a removed Highlight": async (instance, id) => {
-    const path = highlightsPath(id);
-    const { highlight } = await instance.read("POST", path, KeptSchema, HIGHLIGHT);
+    const path = await highlighted(instance, id);
 
-    return () => sent(instance, "DELETE", `${path}/${String(highlight.id)}`);
+    return () => sent(instance, "DELETE", path, { noteRevision: 0 });
+  },
+  "a note on a Highlight": async (instance, id) => {
+    const path = await highlighted(instance, id);
+
+    return () => notePassage(instance, path, "A remark.");
   },
   "a Digest": (instance, id) => async () => {
     await instance.core.db.insert(digests).values({

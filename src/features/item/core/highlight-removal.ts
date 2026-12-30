@@ -1,43 +1,59 @@
-import { and, eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
+import type { Highlight } from "../../../core/contract/highlight-contract.ts";
+import { resultsOf } from "../../../core/kernel/batch-results.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { guardedWrites, unlessRefused } from "../../../core/kernel/guards.ts";
-import { LIBRARY_CHANGED, showsLibrary } from "../../../core/library-hold/library-identity.ts";
+import { guardedResults } from "../../../core/kernel/guards.ts";
+import {
+  LIBRARY_CHANGED,
+  libraryRead,
+  readShows,
+  showsLibrary,
+} from "../../../core/library-hold/library-identity.ts";
 import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/library-identity.ts";
-import { highlights, items, searchParts } from "../../../core/schema/schema.ts";
+import { items } from "../../../core/schema/schema.ts";
+import { atNoteRevision, highlightOf, oneHighlight } from "./highlights.ts";
+import type { HighlightIds } from "./highlights.ts";
 import { revisionOf, revisionRead } from "./item-revision-read.ts";
+import { highlightsDropped } from "./item-withdrawal.ts";
 import { staleCommentParts } from "./search-comments.ts";
 
-function removalWrites(db: Database, itemId: number, highlightId: number) {
-  const target = and(eq(highlights.id, highlightId), eq(highlights.itemId, itemId));
-
-  return [
-    db
-      .delete(searchParts)
-      .where(and(eq(searchParts.highlightId, highlightId), eq(searchParts.itemId, itemId))),
-    db.delete(highlights).where(target).returning({ id: highlights.id }),
-  ] as const;
-}
+type RemovedHighlight =
+  | { readonly kind: "removed"; readonly itemRevision: number }
+  | { readonly kind: "stale"; readonly highlight: Highlight }
+  | { readonly kind: "no-highlight" }
+  | LibraryChanged;
 
 export async function removeHighlight(
   db: Database,
-  itemId: number,
-  highlightId: number,
+  ids: HighlightIds,
+  noteRevision: number,
   shown: ShownLibrary,
-): Promise<Readonly<{ itemRevision: number }> | null | LibraryChanged> {
-  const results = await unlessRefused(() =>
-    db.batch(
-      guardedWrites(db, showsLibrary(shown), [
-        ...removalWrites(db, itemId, highlightId),
-        revisionRead(db, itemId),
-        staleCommentParts(db, eq(items.id, itemId)),
-      ] as const),
-    ),
+): Promise<RemovedHighlight> {
+  const { itemId, highlightId } = ids;
+  const raised = revisionRead(db, itemId);
+  const writes = [
+    ...highlightsDropped(db, itemId, [highlightId]),
+    raised,
+    staleCommentParts(db, eq(items.id, itemId)),
+  ];
+  const removed = await guardedResults(
+    db,
+    sql`${showsLibrary(shown)} and ${atNoteRevision(ids, noteRevision)}`,
+    writes,
   );
 
-  if (results === null) return LIBRARY_CHANGED;
+  if (removed !== null) {
+    const itemRevision = revisionOf(itemId, resultsOf(writes, removed)(raised));
 
-  const [, , removed, revised] = results;
+    return { kind: "removed", itemRevision };
+  }
 
-  return removed.length > 0 ? { itemRevision: revisionOf(itemId, revised) } : null;
+  const [[row], identity] = await db.batch([oneHighlight(db, ids), libraryRead(db)]);
+
+  if (!readShows(shown, identity)) return LIBRARY_CHANGED;
+
+  return row === undefined
+    ? { kind: "no-highlight" }
+    : { kind: "stale", highlight: highlightOf(row) };
 }
