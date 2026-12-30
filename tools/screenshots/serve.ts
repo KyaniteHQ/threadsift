@@ -32,7 +32,12 @@ async function seededInfo(scratch: string, held: Resources): Promise<Info> {
   seedWaitingLinks(instance);
   seedTidying(instance);
 
-  return { ...browserInstance(instance), ids, empty: browserInstance(empty) };
+  return {
+    ...browserInstance(instance),
+    ownerKey: instance.ownerKey,
+    ids,
+    empty: browserInstance(empty),
+  };
 }
 
 if (infoFile === undefined) {

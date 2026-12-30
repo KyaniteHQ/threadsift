@@ -19,6 +19,8 @@ export const highlights = sqliteTable(
     createdAt: integer("created_at").notNull(),
     status: text("status", { enum: HIGHLIGHT_STATUSES }).notNull(),
     start: integer("start"),
+    note: text("note"),
+    noteRevision: integer("note_revision").notNull().default(0),
   },
   (table) => [
     index("highlights_item").on(table.itemId),

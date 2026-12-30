@@ -7,8 +7,9 @@ import { repositoryWrites } from "../src/features/item/core/repositories.ts";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+import type { Json } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
-import { keepPassage } from "./passage-fixtures.ts";
+import { highlightPath, keepPassage } from "./passage-fixtures.ts";
 import { readerOf, replyOf, threadOf } from "./reader-thread-fixtures.ts";
 import { watchedSearchSteps } from "./restore-fixtures.ts";
 import { fresh, restoredVersion } from "./restore-generation-fixtures.ts";
@@ -33,8 +34,13 @@ function partsOf(instance: Instance): ReadonlyArray<Part> {
   );
 }
 
-async function deleted(instance: Instance, path: string, answer: 200 | 204): Promise<void> {
-  const { status, body } = await instance.send("DELETE", path);
+async function deleted(
+  instance: Instance,
+  path: string,
+  answer: 200 | 204,
+  request?: Json,
+): Promise<void> {
+  const { status, body } = await instance.send("DELETE", path, request);
 
   assert.equal(status, answer, body);
 }
@@ -160,11 +166,7 @@ describe("a Restore builds the search index in steps of many Items", () => {
       [
         "the owner deletes a Highlight",
         (into) =>
-          deleted(
-            into,
-            `/api/items/${String(marked.itemId)}/highlights/${String(marked.highlightId)}`,
-            200,
-          ),
+          deleted(into, highlightPath(marked.itemId, marked.highlightId), 200, { noteRevision: 0 }),
         (part) => (part.highlight === marked.highlightId ? [] : [part]),
       ],
       [

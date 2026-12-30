@@ -116,6 +116,8 @@ export const BACKUP_TABLES = {
       "created_at",
       "status",
       "start",
+      "note",
+      "note_revision",
     ],
     leftOut: [],
     cells: HIGHLIGHT_CELLS,

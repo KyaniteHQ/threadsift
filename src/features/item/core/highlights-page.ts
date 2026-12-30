@@ -83,6 +83,7 @@ function highlightArm(db: Database, filters: Readonly<ItemScope & EntryMatches>)
       kind: sql<EntryKind>`'highlight'`.as("entry_kind"),
       id: sql<number>`${highlights.id}`.as("entry_id"),
       text: sql<string>`${highlights.exact}`.as("entry_text"),
+      note: sql<string | null>`${highlights.note}`.as("entry_note"),
       found: sql<number>`(${highlights.status} = 'attached')`.as("entry_found"),
       date: sql<number>`${highlights.createdAt}`.as("entry_date"),
       itemId: sql<number>`${highlights.itemId}`.as("entry_item"),
@@ -98,6 +99,7 @@ function noteArm(db: Database, filters: Readonly<ItemScope & EntryMatches>) {
       kind: sql<EntryKind>`'note'`.as("entry_kind"),
       id: sql<number>`${notes.itemId}`.as("entry_id"),
       text: sql<string>`${notes.body}`.as("entry_text"),
+      note: sql<null>`cast(null as text)`.as("entry_note"),
       found: sql<number>`1`.as("entry_found"),
       date: sql<number>`${notes.updatedAt}`.as("entry_date"),
       itemId: sql<number>`${notes.itemId}`.as("entry_item"),
@@ -132,6 +134,7 @@ function pageQuery(
       kind: page.kind,
       id: page.id,
       text: page.text,
+      note: page.note,
       found: page.found,
       date: page.date,
       itemId: items.id,
@@ -161,7 +164,7 @@ function entryOf(row: Readonly<Row>): Entry {
   const shared = { id: row.id, text: row.text, date: row.date, item };
 
   return row.kind === "highlight"
-    ? { kind: "highlight", ...shared, found: row.found === 1 }
+    ? { kind: "highlight", ...shared, note: row.note, found: row.found === 1 }
     : { kind: "note", ...shared };
 }
 

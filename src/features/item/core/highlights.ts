@@ -1,4 +1,5 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { selectorHolds } from "../../../core/contract/highlight-anchor.ts";
 import type {
@@ -7,6 +8,7 @@ import type {
   HighlightTarget,
   HighlightsView,
 } from "../../../core/contract/highlight-contract.ts";
+import type { NoteView } from "../../../core/contract/note-contract.ts";
 import { postMarkdown } from "../../../core/contract/pasted-text-contract.ts";
 import { projectText } from "../../../core/contract/text-projection.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -46,11 +48,19 @@ function targetOf(row: Readonly<HighlightRow>): HighlightTarget {
   return row.commentId === null ? { kind: "post" } : { kind: "comment", commentId: row.commentId };
 }
 
-function highlightOf(row: Readonly<HighlightRow>): Highlight {
+export function highlightNoteOf({
+  note,
+  noteRevision,
+}: Readonly<Pick<HighlightRow, "note" | "noteRevision">>): NoteView {
+  return { body: note, revision: noteRevision };
+}
+
+export function highlightOf(row: Readonly<HighlightRow>): Highlight {
   const recorded = {
     id: row.id,
     target: targetOf(row),
     selector: { exact: row.exact, prefix: row.prefix, suffix: row.suffix },
+    note: highlightNoteOf(row),
   };
 
   if (row.status !== "attached") return { ...recorded, status: "unattached" };
@@ -68,6 +78,23 @@ export function highlightRows(db: Database, itemId: number) {
     .from(highlights)
     .where(eq(highlights.itemId, itemId))
     .orderBy(asc(highlights.id));
+}
+
+export interface HighlightPlace {
+  readonly itemId: number;
+  readonly highlightId: number;
+}
+
+function highlightAt({ itemId, highlightId }: HighlightPlace): SQL {
+  return sql`${highlights.id} = ${highlightId} and ${highlights.itemId} = ${itemId}`;
+}
+
+export function oneHighlight(db: Database, place: HighlightPlace) {
+  return db.select().from(highlights).where(highlightAt(place));
+}
+
+export function atNoteRevision(place: HighlightPlace, revision: number): SQL {
+  return sql`exists (select 1 from ${highlights} where ${highlightAt(place)} and ${highlights.noteRevision} = ${revision})`;
 }
 
 export function highlightsViewOf(

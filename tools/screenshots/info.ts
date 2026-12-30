@@ -8,6 +8,7 @@ const BrowserInstanceSchema = z.object({
 });
 
 const InfoSchema = BrowserInstanceSchema.extend({
+  ownerKey: z.string(),
   ids: z.record(z.string(), z.number()),
   empty: BrowserInstanceSchema,
 });

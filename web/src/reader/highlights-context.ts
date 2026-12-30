@@ -36,7 +36,7 @@ export interface HighlightsApi {
   readonly failure: Failure | null;
   readonly reveal: Reveal | null;
   readonly keep: (draft: Readonly<KeepDraft>) => void;
-  readonly remove: (id: number) => Promise<boolean>;
+  readonly remove: (highlight: Readonly<Highlight>) => Promise<boolean>;
   readonly dismiss: () => void;
   readonly show: (highlight: Readonly<Highlight>) => void;
 }

@@ -27,9 +27,9 @@ function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
     (event: MouseEvent<HTMLButtonElement>): void => {
       const entry = event.currentTarget.closest("li");
 
-      guard(() => removeAndRefocus(entry, () => remove(highlight.id)));
+      guard(() => removeAndRefocus(entry, () => remove(highlight)));
     },
-    [guard, remove, highlight.id],
+    [guard, remove, highlight],
   );
 
   return (

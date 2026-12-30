@@ -6,7 +6,7 @@ import { SECOND_MS } from "../src/core/contract/time-units.ts";
 import { keepAt, keepNote, pageOf, entryLines } from "./highlights-page-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste, SAVED_THREAD } from "./library-fixtures.ts";
-import { textHolding } from "./passage-fixtures.ts";
+import { highlightPath, notePassage, textHolding } from "./passage-fixtures.ts";
 
 describe("the Highlights page lists every Highlight and every Item Note newest first, with search and filters that read the entry's own text", () => {
   let instance: Instance;
@@ -58,11 +58,12 @@ describe("the Highlights page lists every Highlight and every Item Note newest f
 
     await keepNote(instance, instantOf(6), { itemId: beta, body: "   ", revision: note.revision });
     await keepNote(instance, instantOf(7), { itemId: thread, body: "gamma pickles", revision: 0 });
+    await notePassage(instance, highlightPath(beta, bilby), "ask the wombat");
   });
 
   afterAll(() => instance.close());
 
-  it("lists each Highlight and each Note newest first with its Item's Source, title and saved date, counts each kind, and has no entry for a cleared Note", async () => {
+  it("lists each Highlight with the note on it and each Note newest first, by when the passage was kept, with its Item's Source, title and saved date, counts each kind, and has no entry for a cleared Note", async () => {
     const page = await pageOf(instance);
 
     assert.deepEqual(entryLines(page), [
@@ -72,6 +73,10 @@ describe("the Highlights page lists every Highlight and every Item Note newest f
       `highlight:${String(bilby)}:bilby passage`,
       `highlight:${String(quokka)}:quokka passage`,
     ]);
+    assert.deepEqual(
+      page.entries.map((entry) => (entry.kind === "highlight" ? entry.note : undefined)),
+      [undefined, undefined, null, "ask the wombat", null],
+    );
     assert.equal(page.next, null);
     assert.equal(page.counts.total, 5);
     assert.equal(page.counts.highlights, 3);
@@ -100,12 +105,14 @@ describe("the Highlights page lists every Highlight and every Item Note newest f
     );
   });
 
-  it("matches a search only against the entry's own quote or Note text, with every word in the same entry", async () => {
+  it("matches a search only against the entry's own quote, the note on it or its Note text, with every word in the same entry", async () => {
     const cases: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
       ["?q=chickpeas", [`note:${String(alpha)}:alpha chickpeas`]],
       ["?q=recipe", []],
       ["?q=shared", []],
       ["?q=bilby%20passage", [`highlight:${String(bilby)}:bilby passage`]],
+      ["?q=wombat", [`highlight:${String(bilby)}:bilby passage`]],
+      ["?q=bilby%20wombat", [`highlight:${String(bilby)}:bilby passage`]],
       ["?q=bilby%20chickpeas", []],
       ["?q=alpha", [`note:${String(alpha)}:alpha chickpeas`]],
     ];

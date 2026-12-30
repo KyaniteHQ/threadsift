@@ -79,7 +79,7 @@ const TAKES_ANY_TEXT: Readonly<Partial<Record<TableName, ReadonlyArray<string>>>
   media: ["source_url", "content_type", "alt"],
   digests: ["title"],
   supplied_digests: ["title", "topic"],
-  highlights: ["comment_id", "exact", "prefix", "suffix"],
+  highlights: ["comment_id", "exact", "prefix", "suffix", "note"],
   notes: ["body"],
   related_items: ["reason"],
   imports: ["name", "cursor"],
@@ -247,8 +247,16 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
     }
   });
 
-  it("refuses a Highlight whose quote is empty or whose context has no end", () => {
-    const refused = [{ exact: "" }, { exact: " " }, { prefix: ENDLESS }, { suffix: ENDLESS }];
+  it("refuses a Highlight whose quote is empty, whose context or note has no end, or whose note has no revision", () => {
+    const refused = [
+      { exact: "" },
+      { exact: " " },
+      { prefix: ENDLESS },
+      { suffix: ENDLESS },
+      { note: ENDLESS },
+      { note_revision: -1 },
+      { note_revision: null },
+    ];
 
     assert.equal(verdictOf("highlights", { exact: "a quote" }), "valid");
     assert.deepEqual(

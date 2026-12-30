@@ -13,7 +13,7 @@ import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { highlights, items } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
 import { revisionOf, revisionRead } from "./item-revision-read.ts";
-import { highlightPartWrites } from "./search-highlights.ts";
+import { highlightPartAdded } from "./search-highlights.ts";
 import { readGeneration } from "./thread-generation.ts";
 
 function revisionHolds(itemId: number, target: Readonly<HighlightTarget>, revision: number): SQL {
@@ -66,7 +66,7 @@ export function saveHighlight(
   request: Readonly<CreateHighlightRequest>,
   shown: ShownLibrary,
 ): Promise<SavedHighlight | null | Closed> {
-  const item = eq(items.id, itemId);
+  const inserted = sql<number>`(select max(${highlights.id}) from ${highlights} where ${highlights.itemId} = ${itemId})`;
 
   return whileOpen(async () => {
     const written = await heldBatch(
@@ -74,7 +74,7 @@ export function saveHighlight(
       [
         highlightInsert(db, itemId, request).returning(),
         revisionRead(db, itemId),
-        ...highlightPartWrites(db, item, [request.selector.exact]),
+        highlightPartAdded(db, itemId, inserted, { exact: request.selector.exact, note: null }),
       ] as const,
       sql`${showsLibrary(shown)} and ${revisionHolds(itemId, request.target, request.revision)} and not exists ${existingHighlight(db, itemId, request)}`,
     );

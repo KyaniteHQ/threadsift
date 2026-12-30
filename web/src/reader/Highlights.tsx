@@ -104,12 +104,12 @@ function useRemove(item: WrittenItem, serial: Serial, actions: DetailActions, ou
   const { announce, fail, dismiss } = outcome;
 
   return useCallback(
-    async (id: number): Promise<boolean> => {
+    async (highlight: Readonly<Highlight>): Promise<boolean> => {
       dismiss();
       announce("");
 
       const removed = await serial(() =>
-        dropHighlight(item.id, id, item.database).then(
+        dropHighlight(item.id, highlight, item.database).then(
           (itemRevision) => ({ itemRevision }),
           () => null,
         ),
@@ -123,7 +123,7 @@ function useRemove(item: WrittenItem, serial: Serial, actions: DetailActions, ou
       }
 
       flushSync(() => {
-        editHighlights((view) => without(view, id), removed.itemRevision);
+        editHighlights((view) => without(view, highlight.id), removed.itemRevision);
       });
       fail(null);
       announce(REMOVED_ANNOUNCEMENT);

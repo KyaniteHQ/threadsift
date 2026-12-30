@@ -6,6 +6,7 @@ import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts"
 import { keepNote } from "./highlights-page-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
+import { highlightPath } from "./passage-fixtures.ts";
 import { FACT, readerOf, replyOf, threadOf } from "./reader-thread-fixtures.ts";
 import { container, indexed, storedItem } from "./reading-fixtures.ts";
 import { DIGEST } from "./x-thread-client.ts";
@@ -222,6 +223,6 @@ it("finds only the comments that the Reader shows", async (t) => {
 
   const [highlight] = (await instance.detail(id)).highlights.items;
 
-  await instance.send("DELETE", `/api/items/${String(id)}/highlights/${String(highlight?.id)}`);
+  await instance.send("DELETE", highlightPath(id, highlight?.id ?? 0), { noteRevision: 0 });
   assert.deepEqual(await found(), [0, 0, 1]);
 });

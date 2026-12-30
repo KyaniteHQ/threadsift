@@ -42,6 +42,9 @@ tags: ["sqlite", "backup"]
 
 *The item’s text changed. This passage is missing or appears more than once.*
 
+Ask \\*Selin\\*
+about it.
+
 ## Note
 
 What the owner wrote.
@@ -113,8 +116,8 @@ describe("the layout of an Item note", () => {
         keyPoints: ["The first point", "The second point"],
         fromComments: ["What a reply adds"],
         highlights: [
-          { exact: "A sentence that is still there", found: true },
-          { exact: "A sentence that is gone", found: false },
+          { exact: "A sentence that is still there", note: null, found: true },
+          { exact: "A sentence that is gone", note: "Ask *Selin*\nabout it.", found: false },
         ],
         note: "What the owner wrote.",
         postText: `The post.\n\n![shot](${FILE_ROUTE}${IMAGE})`,

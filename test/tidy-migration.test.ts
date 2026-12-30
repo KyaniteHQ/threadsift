@@ -6,10 +6,9 @@ import { join } from "node:path";
 import { it } from "vitest";
 
 import {
-  FAILED_RESTORE,
-  UNFINISHED_RESTORE,
+  OPEN_RESTORES,
+  assertRefusedWhole,
   converted,
-  everything,
   olderLibrary,
   reading,
 } from "./migration-fixtures.ts";
@@ -59,16 +58,6 @@ it("keeps every job of an Item with its number, and ends an open Export", () => 
   });
 });
 
-it.each([
-  { why: "a Restore is unfinished", script: UNFINISHED_RESTORE },
-  { why: "the newest Restore failed after it wrote rows", script: FAILED_RESTORE },
-])("changes nothing when $why", ({ script }) => {
-  using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-migration-"));
-  const file = olderLibrary(folder.path, NEXT, LIBRARY + script);
-  const before = everything(file);
-
-  assert.throws(() => {
-    converted(file);
-  }, /guards_restore/u);
-  assert.deepEqual(everything(file), before);
+it.each(OPEN_RESTORES)("changes nothing when $why", ({ script, error }) => {
+  assertRefusedWhole(NEXT, LIBRARY + script, error);
 });

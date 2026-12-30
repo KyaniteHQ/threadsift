@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "996fa7c9-b9ca-4f6e-b9ff-33fe3571bff6",
-  "prevId": "1f7e1384-1e33-4adf-b461-f0114eae9491",
+  "id": "a29caca1-6f3c-4819-a8d8-18c1fc90bd80",
+  "prevId": "996fa7c9-b9ca-4f6e-b9ff-33fe3571bff6",
   "tables": {
     "agent_tokens": {
       "name": "agent_tokens",
@@ -960,6 +960,21 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "note_revision": {
+          "name": "note_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
         }
       },
       "indexes": {

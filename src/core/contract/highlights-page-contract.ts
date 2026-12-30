@@ -27,7 +27,12 @@ const Shared = {
 };
 
 export const EntrySchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("highlight"), ...Shared, found: z.boolean() }),
+  z.object({
+    kind: z.literal("highlight"),
+    ...Shared,
+    note: z.string().nullable(),
+    found: z.boolean(),
+  }),
   z.object({ kind: z.literal("note"), ...Shared }),
 ]);
 

@@ -173,7 +173,7 @@ _Avoid_: Tab, Read filter
 ### Keeping
 
 **Highlight**:
-A passage of an Item's post text or of one comment that the owner selected to keep. It stays when a refresh changes the text, marked as no longer found.
+A passage of an Item's post text or of one comment that the owner selected to keep. It stays when a refresh changes the text, marked as no longer found. The owner can write one short note on it, always called "the note on a Highlight", which goes when the Highlight goes.
 _Avoid_: Clip, quote, annotation, bookmark
 
 **Note**:
@@ -181,7 +181,7 @@ The owner's one free-text note on an Item.
 _Avoid_: Comment, annotation, memo
 
 **Highlights page**:
-The page that lists every Highlight and Note across the library.
+The page that lists every Highlight, with the note on it, and every Note across the library.
 _Avoid_: Clippings, journal, notebook
 
 **Export**:

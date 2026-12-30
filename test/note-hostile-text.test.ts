@@ -24,6 +24,7 @@ const SHOWN_AT_LEAST = [
   "digests.key_points",
   "digests.title",
   "highlights.exact",
+  "highlights.note",
   "items.post_text",
   "items.title",
   "notes.body",

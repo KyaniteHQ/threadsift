@@ -19,10 +19,10 @@ import { items, notes } from "../../../core/schema/schema.ts";
 import { revisionOf, revisionRead } from "./item-revision-read.ts";
 import { notePartWrites } from "./search.ts";
 
-type SavedNote =
+export type SavedNote =
   | { readonly kind: "saved"; readonly note: NoteView; readonly itemRevision: number }
   | { readonly kind: "stale"; readonly note: NoteView }
-  | { readonly kind: "no-item" }
+  | { readonly kind: "not-found" }
   | LibraryChanged
   | Closed;
 
@@ -91,5 +91,5 @@ async function writtenNote(
 
   if (!readShows(shown, identity)) return LIBRARY_CHANGED;
 
-  return held === undefined ? { kind: "no-item" } : { kind: "stale", note: noteViewOf(current) };
+  return held === undefined ? { kind: "not-found" } : { kind: "stale", note: noteViewOf(current) };
 }
