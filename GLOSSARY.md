@@ -44,8 +44,12 @@ _Avoid_: Platform, provider, site
 Adding one Item by its link, or refreshing the Item that already holds the link.
 _Avoid_: Import, capture, add-link
 
+**Waiting link**:
+A link that is not in the library, because it did not open. When its website did not answer, Threadsift tries it again for a day.
+_Avoid_: Broken link, failed Item, pending link
+
 **Import**:
-Adding many Items at once: the owner's X bookmarks, or a list of links.
+Adding many Items at once: the owner's X bookmarks, or the links of a pasted text or a chosen file.
 _Avoid_: Bulk paste, sync, backfill
 
 **Daily budget**:

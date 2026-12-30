@@ -6,5 +6,6 @@
 - Queues delays a message 24 hours at most. The sweep delivers a row that is due later.
 - Attempts start again when the content or a caller-sent Digest changes, but never for `x_verify`, because its file keys name the attempt and must not repeat.
 - After `MAX_STALE_REQUEUES` a Digest publishes even when the lists of Topics and Tags changed meanwhile. That can add a near-duplicate name, and without it a busy library could hold a Digest back forever.
+- A Waiting link has no job. The sweep tries it 5 minutes, 30 minutes and 2, 6, 12 and 24 hours after the first try, and then leaves it to the owner. A link that a call had no time to open is due at once, and its day starts with the first try. A try that dies is due again after 10 minutes.
 - A container stop waits for one fetch hop and a second more, inside the 10 seconds Podman gives.
 - Two containers on one volume are unsupported, and nothing prevents them.

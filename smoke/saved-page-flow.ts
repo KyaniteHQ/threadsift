@@ -14,11 +14,11 @@ import { ARTICLE_LENGTH_FILLER, itemStatus, readyItem } from "./saved-item.ts";
 
 const ADD_BUTTON = new RegExp(`^(${ADD_LABEL}|${EMPTY_LIST.add})$`, "u");
 
-const X_LINK = "https://x.com/someone/status/1234567890";
+const X_LINK = "https://x.com/jack/status/20";
 
-const X_ROW = "x.com/i/status/1234567890";
+const X_ROW = "x.com/i/status/20";
 
-const SAVED_PAGE = {
+export const SAVED_PAGE = {
   url: "https://example.com/guides/backing-up-sqlite",
   title: "Backing up SQLite",
 };
@@ -56,7 +56,7 @@ export async function closeReader(page: Page): Promise<void> {
   await expect(page.locator(".reader-slot")).toHaveCount(0);
 }
 
-async function pasteLink(page: Page, link: string): Promise<void> {
+export async function pasteLink(page: Page, link: string): Promise<void> {
   await page
     .getByRole("textbox", { name: PASTE_LABEL, exact: true })
     .and(page.locator("input:not([inert] *)"))

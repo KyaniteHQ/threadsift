@@ -151,7 +151,7 @@ function Picker({ acting, choose }: Readonly<Pick<RestoreFlow, "acting" | "choos
   const { picker, open, read } = useFilePicker(choose, acting === null);
 
   return (
-    <div className="imp-file">
+    <div>
       <SwapButton
         label={RESTORE_TEXT.choose}
         busyLabel={RESTORE_TEXT.uploadingButton}
@@ -173,9 +173,7 @@ function Picker({ acting, choose }: Readonly<Pick<RestoreFlow, "acting" | "choos
   );
 }
 
-function offersPicker(view: RestoreStatus, known: boolean): boolean {
-  if (!view.libraryEmpty) return false;
-
+function takesZip(view: RestoreStatus, known: boolean): boolean {
   switch (view.state) {
     case "running":
     case "paused":
@@ -201,7 +199,11 @@ export function RestoreBlock({ restore }: Readonly<{ restore: Readonly<RestoreFl
 
   if (view === null) return <Alert text={loadFailed ? RESTORE_TEXT.loadFailed : null} />;
 
-  if (view.state === "none" && !view.libraryEmpty && !busy) return null;
+  const { libraryEmpty, onlyWaitingLinks } = view;
+
+  if (view.state === "none" && !libraryEmpty && !onlyWaitingLinks && !busy) return null;
+
+  const offered = takesZip(view, known);
 
   const line = statusLine(view, progress, known);
   const working = progress !== null || view.state === "running" || view.state === "cancelling";
@@ -212,7 +214,7 @@ export function RestoreBlock({ restore }: Readonly<{ restore: Readonly<RestoreFl
       <BackupState working={working} text={line} phase={progress?.kind ?? view.state} />
       {progress?.kind === "sending" ? (
         <progress
-          className="imp-bar"
+          className="restore-bar"
           aria-label={RESTORE_TEXT.uploadProgress}
           max={progress.parts}
           value={progress.sent}
@@ -223,7 +225,10 @@ export function RestoreBlock({ restore }: Readonly<{ restore: Readonly<RestoreFl
       {progress === null ? (
         <Actions view={view} acting={acting} cancel={cancel} resume={resume} />
       ) : null}
-      {offersPicker(view, known) ? <Picker acting={acting} choose={choose} /> : null}
+      {offered && onlyWaitingLinks ? (
+        <p className={SETTING_NOTE}>{RESTORE_TEXT.waitingLinks}</p>
+      ) : null}
+      {offered && libraryEmpty ? <Picker acting={acting} choose={choose} /> : null}
       <SettingsResult outcome={result} />
     </div>
   );

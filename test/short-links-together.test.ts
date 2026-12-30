@@ -4,23 +4,16 @@ import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
 import { pause } from "../src/core/contract/pause.ts";
 import { networkResponseOf, wireResponseOf } from "../src/core/kernel/network.ts";
-import { createAgentToken } from "./agent-token.ts";
 import { outcomesOf, storedItems } from "./batch-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { withSteppedClock } from "./stepped-clock.ts";
-import { lowerBudgetOnAdd } from "./token-budget-fixtures.ts";
 
 const SLOW_MS = 40;
-const HELD_MS = 60_000;
 const SHORT = "https://t.co/";
 const TARGET = "https://held.test/";
 
 const short = (name: string): string => `${SHORT}${name}`;
-const waitFor = (name: string): number => {
-  if (name.startsWith("held")) return HELD_MS;
-
-  return name === "s0" ? 3 * SLOW_MS : SLOW_MS;
-};
+const waitFor = (name: string): number => (name === "s0" ? 3 * SLOW_MS : SLOW_MS);
 const names = (count: number): ReadonlyArray<string> =>
   Array.from({ length: count }, (_, at) => `s${String(at)}`);
 
@@ -32,7 +25,6 @@ const answerOf = (status: number, location: string | null) =>
 describe("a batch with several short links", () => {
   let instance: Instance;
   let asked: Array<string>;
-  let stopped: Array<string>;
   let open: number;
   let most: number;
 
@@ -56,7 +48,6 @@ describe("a batch with several short links", () => {
     instance = await Instance.start();
     await instance.setUp();
     asked = [];
-    stopped = [];
     open = 0;
     most = 0;
     vi.spyOn(instance.core.network, "get").mockImplementation(async (url, signal) => {
@@ -70,11 +61,6 @@ describe("a batch with several short links", () => {
 
       try {
         await pause(waitFor(name), signal);
-        signal.throwIfAborted();
-      } catch (error) {
-        stopped.push(name);
-
-        throw error;
       } finally {
         open -= 1;
       }
@@ -96,8 +82,8 @@ describe("a batch with several short links", () => {
     assert.deepEqual(asked.toSorted(), sent.toSorted());
   });
 
-  it("gives a short link that leads through others 2 minutes in all, sent alone or beside another", async () => {
-    const STEP_MS = 7000;
+  it("gives a short link that leads through others 10 seconds in all, sent alone or beside another", async () => {
+    const STEP_MS = 900;
 
     await withSteppedClock(async (step) => {
       vi.spyOn(instance.core.network, "get").mockImplementation(async (url, signal) => {
@@ -113,10 +99,10 @@ describe("a batch with several short links", () => {
         return answerOf(302, short(`${name}-${String(Number(left) - 1)}`));
       });
 
-      assert.deepEqual(await savedOf(short("a-17")), [`${TARGET}a`]);
-      assert.deepEqual(await savedOf(short("b-18")), [short("b-18")]);
-      assert.deepEqual(await savedOf(short("c-17"), short("d-0")), [`${TARGET}c`, `${TARGET}d`]);
-      assert.deepEqual(await savedOf(short("e-18"), short("f-0")), [short("e-18"), `${TARGET}f`]);
+      assert.deepEqual(await savedOf(short("a-11")), [`${TARGET}a`]);
+      assert.deepEqual(await savedOf(short("b-12")), []);
+      assert.deepEqual(await savedOf(short("c-11"), short("d-0")), [`${TARGET}c`, `${TARGET}d`]);
+      assert.deepEqual(await savedOf(short("e-12"), short("f-0")), [`${TARGET}f`]);
     });
   });
 
@@ -134,35 +120,9 @@ describe("a batch with several short links", () => {
     ]);
 
     assert.deepEqual(answered, {
-      outcomes: ["known", "added", "added", "known", "added", "added"],
-      saved: [`${TARGET}a`, short("dead"), `${TARGET}plain`, `${TARGET}b`],
+      outcomes: ["known", "added", "refused", "known", "added", "added"],
+      saved: [`${TARGET}a`, `${TARGET}plain`, `${TARGET}b`],
     });
     assert.deepEqual(asked.toSorted(), ["a", "b", "dead"]);
-  });
-
-  it("stops asking when the budget of a token runs out on the way", async () => {
-    const token = await createAgentToken(instance, "budget agent", { dailyBudget: 20 });
-
-    lowerBudgetOnAdd(instance, token, 1);
-
-    const cut = await instance.sendWithToken(token.value, "POST", "/api/items/batch", {
-      links: [
-        { url: short("first") },
-        { url: `${TARGET}over` },
-        ...names(12).map((name) => ({ url: short(`held-${name}`) })),
-      ],
-    });
-
-    assert.equal(cut.status, 429, cut.body);
-    assert.deepEqual(
-      storedItems(instance).map(({ url }) => url),
-      [`${TARGET}first`],
-    );
-    await vi.waitFor(() => {
-      assert.equal(open, 0);
-    });
-    assert.ok(stopped.length >= 4);
-    assert.deepEqual(asked.toSorted(), ["first", ...stopped].toSorted());
-    assert.ok(asked.length <= 6, `asked for ${String(asked.length)}`);
   });
 });

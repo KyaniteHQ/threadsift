@@ -2,7 +2,9 @@ import { and, eq, sql } from "drizzle-orm";
 
 import type { ImportWrite, StoredCursor } from "../../../core/contract/import-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
+import { showsLibrary } from "../../../core/library-hold/library-identity.ts";
+import type { ShownLibrary } from "../../../core/library-hold/library-identity.ts";
+import { CLOSED, heldBatch } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { imports } from "../../../core/schema/schema.ts";
 
@@ -46,16 +48,20 @@ function cursorWrite(db: Database, write: Readonly<ImportWrite>) {
 export async function saveImport(
   db: Database,
   write: Readonly<ImportWrite>,
+  library: ShownLibrary,
 ): Promise<StoredCursor | null | Closed> {
   const { name, cursor, previous } = write;
-  const outcome = await whileOpen(() =>
-    heldBatch(db, [cursorWrite(db, write), importRead(db, name)] as const),
+  const outcome = await heldBatch(
+    db,
+    [cursorWrite(db, write), importRead(db, name)] as const,
+    showsLibrary(library),
   );
-  if (isClosed(outcome)) return outcome;
+
+  if (outcome === null) return CLOSED;
 
   if (previous === undefined) return { cursor };
 
-  const stored = outcome?.[1][0];
+  const stored = outcome[1][0];
 
   return stored === undefined ? null : { cursor: stored.cursor };
 }

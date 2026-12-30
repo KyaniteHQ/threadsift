@@ -1,13 +1,8 @@
-import type { z } from "zod";
-
 import { webUrlOf } from "./addresses.ts";
-import type { BatchRequestSchema } from "./batch-wire.ts";
-import { hex, utf8Length } from "./encoding.ts";
+import { utf8Length } from "./encoding.ts";
 import { splitLines } from "./format.ts";
-import type { ImportState, ImportWrite } from "./import-contract.ts";
 import { BODY_LIMIT_BYTES } from "./limits.ts";
-import { needsResolving } from "./links.ts";
-import { linkIn } from "./shared-link.ts";
+import { linksIn } from "./shared-link.ts";
 
 const REDDIT_ORIGIN = "https://www.reddit.com";
 
@@ -21,101 +16,27 @@ const RELATIVE_PERMALINK = /^\/(?!\/)/u;
 
 const CSV_FIELD = /(?:"(?<quoted>(?:[^"]|"")*)"|(?<bare>[^,\r\n]*))(?<end>,|\r\n|\r|\n|$)/uy;
 
-const NAME_PREFIX = "list-";
+const BOOKMARKS_FILE = /^\s*<!doctype netscape-bookmark-file-1>/iu;
 
-const NAME_DIGITS = 16;
+const BOOKMARK = /<a\s[^<>]*\bhref="(?<address>[^"<>]*)"/giu;
 
-const SKIPPED_TEXT_MAX = 120;
+const ESCAPED = /&(?:amp|lt|gt|quot|#39);/gu;
 
-export const SKIP_REASONS = ["noLink", "tooLong"] as const;
+const PLAIN: ReadonlyMap<string, string> = new Map([
+  ["&amp;", "&"],
+  ["&lt;", "<"],
+  ["&gt;", ">"],
+  ["&quot;", '"'],
+  ["&#39;", "'"],
+]);
 
-export type SkipReason = (typeof SKIP_REASONS)[number];
-
-export interface ImportList {
-  readonly links: ReadonlyArray<string>;
-  readonly rows: ReadonlyArray<ReadonlyArray<LineRange>>;
-  readonly skipped: Readonly<Record<SkipReason, ReadonlyArray<SkippedEntry>>>;
+export function batchOf(links: ReadonlyArray<string>) {
+  return { links: links.map((url) => ({ url })) };
 }
 
-type BatchRequest = z.input<typeof BatchRequestSchema>;
-
-export type ImportRequest = Readonly<{
-  links: BatchRequest["links"];
-  import: Readonly<
-    Pick<ImportWrite, "name" | "cursor"> &
-      ({ previous: null } | { previous: string; previousUpdatedAt: number })
-  >;
-}>;
-
-export type Resume =
-  | { readonly kind: "fresh" }
-  | { readonly kind: "partial"; readonly done: number }
-  | { readonly kind: "complete" };
-
-export interface LineRange {
-  readonly first: number;
-  readonly last: number;
-}
-
-interface SkippedEntry {
-  readonly lines: LineRange;
-  readonly text: string;
-}
-
-interface Entry {
-  readonly lines: LineRange;
-  readonly text: string;
-  readonly address: URL | null;
-}
-
-interface CsvRecord {
-  readonly lines: LineRange;
-  readonly cells: ReadonlyArray<string>;
-}
-
-const encoder = new TextEncoder();
-
-function bytesOf(value: Readonly<ImportRequest> | Readonly<{ url: string }>): number {
-  return utf8Length(JSON.stringify(value));
-}
-
-function importRequest(
-  links: ReadonlyArray<string>,
-  name: string,
-  cursor: number,
-  previous: Readonly<ImportState> | null,
-): ImportRequest {
-  const moving = { name, cursor: String(cursor) };
-
-  return {
-    links: links.map((url) => ({ url })),
-    import:
-      previous === null
-        ? { ...moving, previous: null }
-        : { ...moving, previous: previous.cursor, previousUpdatedAt: previous.updatedAt },
-  };
-}
-
-const ENVELOPE_BYTES = bytesOf(
-  importRequest([], `${NAME_PREFIX}${"0".repeat(NAME_DIGITS)}`, Number.MAX_SAFE_INTEGER, {
-    cursor: String(Number.MAX_SAFE_INTEGER),
-    updatedAt: Number.MAX_SAFE_INTEGER,
-  }),
-);
-
-function entryBytes(link: string): number {
-  return bytesOf({ url: link }) + 1;
-}
-
-function fitsAlone(link: string): boolean {
-  return ENVELOPE_BYTES + entryBytes(link) <= BODY_LIMIT_BYTES;
-}
-
-function* csvRecords(text: string): Generator<CsvRecord> {
+function* csvRecords(text: string): Generator<ReadonlyArray<string>> {
   let cells: Array<string> = [];
   let position = 0;
-  let line = 1;
-  let startLine = 1;
 
   while (position < text.length) {
     CSV_FIELD.lastIndex = position;
@@ -127,157 +48,77 @@ function* csvRecords(text: string): Generator<CsvRecord> {
 
     cells.push(groups["quoted"]?.replaceAll('""', '"') ?? groups["bare"] ?? "");
     position = CSV_FIELD.lastIndex;
-    line += splitLines(found[0]).length - 1;
 
     if (groups["end"] !== ",") {
-      yield { lines: { first: startLine, last: groups["end"] === "" ? line : line - 1 }, cells };
+      yield cells;
       cells = [];
-      startLine = line;
     }
   }
 
-  if (cells.length > 0) yield { lines: { first: startLine, last: line }, cells };
+  if (cells.length > 0) yield cells;
 }
 
-function proseAddress(field: string): URL | null {
-  const found = linkIn(field);
+function addressesIn(field: string): ReadonlyArray<string> {
+  const trimmed = field.trim();
+  const found = linksIn(trimmed);
 
-  return found === undefined ? null : webUrlOf(found);
+  return found.length === 1 && WHOLE_LINK.test(trimmed) ? [trimmed] : found;
 }
 
-function addressOf(field: string): URL | null {
+function permalinksIn(field: string): ReadonlyArray<string> {
   const trimmed = field.trim();
 
-  return WHOLE_LINK.test(trimmed) ? webUrlOf(trimmed) : proseAddress(trimmed);
+  return RELATIVE_PERMALINK.test(trimmed) ? [REDDIT_ORIGIN + trimmed] : addressesIn(trimmed);
 }
 
-function permalinkAddress(field: string): URL | null {
-  const trimmed = field.trim();
+function columnAddresses(text: string): ReadonlyArray<string> | null {
+  let column: number | null = null;
+  const found: Array<string> = [];
 
-  return RELATIVE_PERMALINK.test(trimmed) ? webUrlOf(trimmed, REDDIT_ORIGIN) : addressOf(trimmed);
-}
+  for (const cells of csvRecords(text)) {
+    if (cells.every((cell) => cell.trim() === "")) continue;
 
-function* lineEntries(text: string): Generator<Entry> {
-  for (const [index, line] of splitLines(text).entries()) {
-    if (line.trim() !== "") {
-      yield {
-        lines: { first: index + 1, last: index + 1 },
-        text: line.trim(),
-        address: addressOf(line),
-      };
-    }
-  }
-}
+    if (column === null) {
+      column = cells.findIndex((cell) => LINK_COLUMNS.has(cell.trim().toLowerCase()));
 
-function isFilled(cells: ReadonlyArray<string>): boolean {
-  return cells.some((cell) => cell.trim() !== "");
-}
-
-function* columnEntries(text: string, column: number): Generator<Entry> {
-  let afterHeader = false;
-
-  for (const { lines, cells } of csvRecords(text)) {
-    if (isFilled(cells)) {
-      if (afterHeader) {
-        yield { lines, text: cells.join(","), address: permalinkAddress(cells[column] ?? "") };
-      }
-
-      afterHeader = true;
-    }
-  }
-}
-
-function linkColumnOf(text: string): number {
-  for (const { cells } of csvRecords(text)) {
-    if (isFilled(cells)) {
-      return cells.findIndex((cell) => LINK_COLUMNS.has(cell.trim().toLowerCase()));
-    }
-  }
-
-  return -1;
-}
-
-function entriesOf(text: string): Generator<Entry> {
-  const column = linkColumnOf(text);
-
-  return column < 0 ? lineEntries(text) : columnEntries(text, column);
-}
-
-type Verdict = { readonly link: string } | { readonly skip: SkipReason };
-
-function verdictOf(address: URL | null): Verdict {
-  if (address === null) return { skip: "noLink" };
-
-  return fitsAlone(address.href) ? { link: address.href } : { skip: "tooLong" };
-}
-
-export function parseImportList(text: string): ImportList {
-  const rows = new Map<string, Array<LineRange>>();
-
-  const skipped: Record<SkipReason, Array<SkippedEntry>> = { noLink: [], tooLong: [] };
-
-  for (const entry of entriesOf(text.startsWith(BYTE_ORDER_MARK) ? text.slice(1) : text)) {
-    const verdict = verdictOf(entry.address);
-
-    if ("link" in verdict) {
-      const held = rows.get(verdict.link);
-
-      if (held === undefined) rows.set(verdict.link, [entry.lines]);
-      else held.push(entry.lines);
+      if (column < 0) return null;
     } else {
-      skipped[verdict.skip].push({
-        lines: entry.lines,
-        text: entry.text.slice(0, SKIPPED_TEXT_MAX),
-      });
+      found.push(...permalinksIn(cells[column] ?? ""));
     }
   }
 
-  return { links: [...rows.keys()], rows: [...rows.values()], skipped };
+  return column === null ? null : found;
 }
 
-export async function importNameOf(links: ReadonlyArray<string>): Promise<string> {
-  const bytes = encoder.encode(links.join("\n"));
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+function bookmarkedAddresses(text: string): ReadonlyArray<string> | null {
+  if (!BOOKMARKS_FILE.test(text)) return null;
 
-  return `${NAME_PREFIX}${hex(digest).slice(0, NAME_DIGITS)}`;
+  return Array.from(text.matchAll(BOOKMARK), ({ groups }) =>
+    (groups?.["address"] ?? "").replaceAll(ESCAPED, (escaped) => PLAIN.get(escaped) ?? escaped),
+  );
 }
 
-export function doneOf(cursor: string | null): number {
-  return cursor !== null && /^\d+$/u.test(cursor) ? Number(cursor) : 0;
+export function linksOf(listed: string): ReadonlyArray<string> {
+  const text = listed.startsWith(BYTE_ORDER_MARK) ? listed.slice(1) : listed;
+  const addresses =
+    bookmarkedAddresses(text) ??
+    columnAddresses(text) ??
+    splitLines(text).flatMap((line) => addressesIn(line));
+  const links = addresses.flatMap((address) => webUrlOf(address)?.href ?? []);
+
+  return [...new Set(links)];
 }
 
-export function resumeOf(cursor: string | null, total: number): Resume {
-  const done = doneOf(cursor);
+export function nextBatch(links: ReadonlyArray<string>, most: number): ReadonlyArray<string> {
+  let batch: ReadonlyArray<string> = [];
 
-  if (total > 0 && done >= total) return { kind: "complete" };
+  for (const link of links.slice(0, most)) {
+    const longer = [...batch, link];
 
-  return done > 0 ? { kind: "partial", done } : { kind: "fresh" };
-}
+    if (utf8Length(JSON.stringify(batchOf(longer))) > BODY_LIMIT_BYTES) break;
 
-export interface BatchLimit {
-  readonly links: number;
-  readonly resolved: number;
-}
-
-export function nextBatch(
-  links: ReadonlyArray<string>,
-  from: number,
-  name: string,
-  previous: Readonly<ImportState> | null,
-  limit: Readonly<BatchLimit>,
-): ImportRequest {
-  let end = from;
-  let bytes = ENVELOPE_BYTES;
-  let resolved = 0;
-
-  for (const link of links.slice(from, from + limit.links)) {
-    bytes += entryBytes(link);
-    resolved += needsResolving(link) ? 1 : 0;
-
-    if (end > from && (bytes > BODY_LIMIT_BYTES || resolved > limit.resolved)) break;
-
-    end += 1;
+    batch = longer;
   }
 
-  return importRequest(links.slice(from, end), name, end, previous);
+  return batch;
 }

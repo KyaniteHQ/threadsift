@@ -36,8 +36,7 @@
   align-self: stretch;
 }
 
-.pg-col > p,
-.pg-col .imp-notice p {
+.pg-col > p {
   max-inline-size: var(--measure-help);
 }
 .reveal {

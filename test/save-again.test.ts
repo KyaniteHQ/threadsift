@@ -201,7 +201,9 @@ describe("a save of what an Item already holds", () => {
         });
       }
 
-      return new Response("gone", { status: 404 });
+      return new URL(url).pathname === "/oembed"
+        ? new Response(null, { status: 403 })
+        : new Response("gone", { status: 404 });
     });
     instance = await Instance.start();
     await instance.setUp();

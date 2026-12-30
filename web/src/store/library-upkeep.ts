@@ -14,7 +14,7 @@ export function useSave(reads: Reads, setList: SetList) {
     async (target: SaveTarget): Promise<SaveResult> => {
       const result =
         target.kind === "paste"
-          ? await saveLink(target.url)
+          ? await saveLink(target)
           : await regenerateDigest(target.id, database);
 
       if (result.kind !== "item") return result;

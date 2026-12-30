@@ -12,7 +12,6 @@ import { highlights, items } from "../src/core/schema/schema.ts";
 import type { HighlightRow } from "../src/core/schema/schema.ts";
 import { itemFetchedAgain } from "../src/features/item/core/fetch-result.ts";
 import { anchoredOutcome } from "../src/features/item/core/highlight-publish.ts";
-import { itemPromoted, itemPromotedAndFetching } from "../src/features/item/core/item-renamed.ts";
 import { itemPlaced, namedFilesMissing } from "../src/features/item/core/item-rows.ts";
 import { revisionRaisedAt } from "../src/features/item/core/revision-raised.ts";
 import { digestIndexed } from "../src/features/item/core/search-digest.ts";
@@ -38,7 +37,6 @@ const FULL = `
     select id * 100 + 1, id, 'author-picture', 'https://pbs.twimg.com/b', 1, 'stored', 'items/' || id || '/b.png', 'image/png', 1, '' from items;
   update items set post_text = null, post_text_key = 'items/' || id || '/post-1-1.md', reason = 'gave-up';
 `;
-const UNFETCHED = "update items set fetched_at = null;";
 
 interface Seeded {
   readonly address: string;
@@ -120,39 +118,6 @@ const CASES: ReadonlyArray<Case> = [
   {
     name: "fetches an Item again under a condition that does not hold",
     change: (db) => again(db, 1, NEVER),
-    touched: [],
-  },
-  {
-    name: "gives an unfetched Item its real address",
-    script: UNFETCHED,
-    change: (db, { address }) => written(itemPromoted(db, address, LINK)),
-    touched: [REVISED, "items.normalized_url", "pending_pages"],
-  },
-  {
-    name: "gives an unfetched Item its real address and opens its fetch",
-    script: UNFETCHED,
-    change: (db, { address }) =>
-      itemPromotedAndFetching(db, address, LINK, {
-        address: LINK.normalizedUrl,
-        now: 1,
-      }),
-    touched: [REVISED, "items.normalized_url", "pending_pages"],
-  },
-  {
-    name: "gives a fetched Item another address",
-    change: (db, { address }) => written(itemPromoted(db, address, LINK)),
-    touched: [],
-  },
-  {
-    name: "gives an unfetched Item the address that another Item holds",
-    script: UNFETCHED,
-    change: (db, { address, beside }) => written(itemPromoted(db, address, parseLink(beside))),
-    touched: [],
-  },
-  {
-    name: "gives a new address to the Item at an address that no Item holds",
-    script: UNFETCHED,
-    change: (db) => written(itemPromoted(db, "https://short.example/none", LINK)),
     touched: [],
   },
   {

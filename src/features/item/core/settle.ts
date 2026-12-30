@@ -66,11 +66,7 @@ export function postTextOf(fetched: Readonly<Concluded>): string | null | undefi
   return content === null || content.kind === "unread" ? undefined : textFields(content).postText;
 }
 
-export function settle(
-  fetched: Readonly<Concluded>,
-  now: number,
-  row: "new" | "stored" = "stored",
-): Settled {
+export function settle(fetched: Readonly<Concluded>, now: number): Settled {
   const xNote = fetched.note ?? null;
 
   if (fetched.status === "ok") {
@@ -91,10 +87,7 @@ export function settle(
   if (!isRetryable(result)) return { reason: null, fetch: result, xNote };
 
   return {
-    reason:
-      row === "new"
-        ? result
-        : sql<typeof result | null>`case when ${HOLDS_CONTENT} then null else ${result} end`,
+    reason: sql<typeof result | null>`case when ${HOLDS_CONTENT} then null else ${result} end`,
     fetch: result,
     xNote,
   };

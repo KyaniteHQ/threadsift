@@ -19,6 +19,7 @@ const GITHUB_API_HEADERS: RequestHeaders = {
 };
 
 const UNAUTHORIZED = 401;
+const NOT_FOUND = 404;
 
 export interface GithubRun {
   readonly ports: Readonly<Pick<Ports, "db" | "network">>;
@@ -64,10 +65,18 @@ export function apiPolicy(token: string | null): FetchPolicy<RateLimit> {
   return { stopAt: isRedditOrXLink, headers: headersFor(token), answerStatus: limitOf };
 }
 
-export function rejectsToken(outcome: Readonly<GuardOutcome<RateLimit>>): boolean {
+function answersStatus(outcome: Readonly<ApiOutcome>, httpStatus: number): boolean {
   return (
-    outcome.kind === "failed" && outcome.reason === "status" && outcome.httpStatus === UNAUTHORIZED
+    outcome.kind === "failed" && outcome.reason === "status" && outcome.httpStatus === httpStatus
   );
+}
+
+export function rejectsToken(outcome: Readonly<ApiOutcome>): boolean {
+  return answersStatus(outcome, UNAUTHORIZED);
+}
+
+export function isNotFound(outcome: Readonly<ApiOutcome>): boolean {
+  return answersStatus(outcome, NOT_FOUND);
 }
 
 export async function requestApi(

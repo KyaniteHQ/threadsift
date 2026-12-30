@@ -4,6 +4,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import type { Budgeted } from "../../access/core/agent-token-budget.ts";
+import { tokenIdOf } from "../../access/core/caller.ts";
 import type { Caller } from "../../access/core/caller.ts";
 import { admitted } from "./admission.ts";
 import { pageLinkRefusal, savePage } from "./page-save.ts";
@@ -14,7 +15,7 @@ import { saveThread } from "./thread-paste.ts";
 import type { ThreadPasteResult } from "./thread-paste.ts";
 import type { ContentPolicy } from "./thread-requirements.ts";
 
-interface Supplied extends Readonly<Pick<SaveItemInput, "content" | "digest">> {
+interface Supplied extends Readonly<Pick<SaveItemInput, "content" | "digest" | "replaces">> {
   readonly policy: ContentPolicy;
   readonly page?: SuppliedPage | undefined;
 }
@@ -27,7 +28,7 @@ function savedBy(
   ports: Ports,
   absoluteUrl: string,
   caller: Caller,
-  { digest, content, page, policy }: Readonly<Supplied>,
+  { digest, content, page, policy, replaces }: Readonly<Supplied>,
 ): Promise<Pasted> {
   if (page !== undefined) {
     return content === undefined
@@ -35,13 +36,23 @@ function savedBy(
       : Promise.resolve({ kind: "invalid", field: "page", reason: ONE_OF_TWO });
   }
 
-  if (content === undefined) return saveItem(ports, absoluteUrl, digest, "refresh", caller);
+  if (content === undefined) {
+    return saveItem(ports, {
+      pasted: absoluteUrl,
+      digest,
+      existing: "refresh",
+      addedByToken: tokenIdOf(caller),
+      replaces,
+    });
+  }
 
   return saveThread(ports, absoluteUrl, { digest, content, policy, caller });
 }
 
 export function pasteLink(ports: Ports, absoluteUrl: string): Promise<SaveResult | Closed> {
-  return whileOpen(() => saveItem(ports, absoluteUrl, undefined, "refresh", { kind: "owner" }));
+  return whileOpen(() =>
+    saveItem(ports, { pasted: absoluteUrl, existing: "refresh", addedByToken: null }),
+  );
 }
 
 export function paste(

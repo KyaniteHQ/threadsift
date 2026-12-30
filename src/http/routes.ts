@@ -28,6 +28,7 @@ import { registerBookmarkWindowRoute } from "../features/paste/http/bookmark-win
 import { registerImportRoute } from "../features/paste/http/import-route.ts";
 import { registerSaveRoute } from "../features/paste/http/save-route.ts";
 import { registerShareRoutes } from "../features/paste/http/share-routes.ts";
+import { registerWaitingRoutes } from "../features/paste/http/waiting-routes.ts";
 import { registerXApiRoutes } from "../features/x/http/x-api-routes.ts";
 import { registerXIntakeRoute } from "../features/x/http/x-intake-route.ts";
 import { registerXRoutes } from "../features/x/http/x-routes.ts";
@@ -52,6 +53,7 @@ export function registerRoutes(
     registerBatchRoutes,
     registerBookmarkWindowRoute,
     registerImportRoute,
+    registerWaitingRoutes,
     registerDeleteItemRoute,
     registerGuardedDeleteRoute,
     registerExportRoutes,

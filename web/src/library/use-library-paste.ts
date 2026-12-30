@@ -1,8 +1,10 @@
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 import type { RefObject } from "react";
 
 import { usePaste } from "../paste/use-paste.ts";
+import type { SaveTarget } from "../store/api.ts";
 import type { LibraryView } from "./use-library-view.ts";
+import { useWaitingLinks } from "./use-waiting-links.ts";
 
 function useFollowedField(
   field: RefObject<HTMLInputElement | null>,
@@ -24,16 +26,33 @@ export function useLibraryPaste(
   { actions, library, reader, empty }: LibraryView,
   focusOnMount: boolean,
 ) {
+  const { enqueue, saveAndShow } = actions;
+  const { reloadList } = library;
+  const waiting = useWaitingLinks(reloadList);
+  const { reload } = waiting;
+
+  const save = useCallback(
+    (target: SaveTarget) =>
+      target.kind === "digest" ? saveAndShow(target) : saveAndShow(target).finally(reload),
+    [reload, saveAndShow],
+  );
+
+  const landed = useCallback(() => {
+    reload();
+    reloadList();
+  }, [reload, reloadList]);
+
   const paste = usePaste({
-    save: actions.saveAndShow,
+    save,
     focusOnMount,
     items: library.held,
     queue: actions.queue,
     open: reader.open,
     toCard: null,
+    landed,
   });
 
   useFollowedField(paste.field, empty, paste.value !== "");
 
-  return paste;
+  return { paste, waiting, send: enqueue };
 }

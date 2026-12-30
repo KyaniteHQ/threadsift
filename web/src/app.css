@@ -15,9 +15,9 @@
 @import "./library/library-field.css" layer(components);
 @import "./library/library-gallery.css" layer(components);
 @import "./library/library-layouts.css" layer(components);
+@import "./library/waiting-links.css" layer(components);
 @import "./settings/settings.css" layer(components);
 @import "./highlights/highlights-page.css" layer(components);
-@import "./import/import-page.css" layer(components);
 @import "./bot-setup/bot-setup-page.css" layer(components);
 @import "./kit/quote-text.css" layer(components);
 @import "./reader/reader.css" layer(components);

@@ -90,11 +90,7 @@ function usePasteQueue() {
   const [requests, setRequests] = useState<ReadonlyArray<PasteRequest>>([]);
   const sequence = useRef(0);
 
-  const retryItem = useCallback((item: Item) => {
-    const target = retryTargetOf(item);
-
-    if (target === null) return;
-
+  const enqueue = useCallback((target: SaveTarget) => {
     sequence.current += 1;
     const queued: PasteRequest = { ...target, seq: sequence.current };
 
@@ -108,7 +104,7 @@ function usePasteQueue() {
   const next = requests[0] ?? null;
   const queue = useMemo<PasteQueue>(() => ({ next, taken }), [next, taken]);
 
-  return { queue, retryItem };
+  return { queue, enqueue };
 }
 
 export type RetryOpened = (target: SaveTarget) => Promise<SaveOutcome>;
@@ -136,15 +132,18 @@ export function useListActions(
 
   useSharedRead(list, route, actions.know);
 
-  const { queue, retryItem } = usePasteQueue();
+  const { queue, enqueue } = usePasteQueue();
   const saveAndShow = useSaveAndShow(actions.save, pane, actions.filters.sort, route.now);
 
   const tryAgain = useCallback(
     (item: Item) => {
+      const target = retryTargetOf(item);
+
       attend({ id: item.id, focus: true });
-      retryItem(item);
+
+      if (target !== null) enqueue(target);
     },
-    [attend, retryItem],
+    [attend, enqueue],
   );
 
   return {
@@ -154,6 +153,7 @@ export function useListActions(
     lookupFailed,
     lookAgain,
     queue,
+    enqueue,
     tryAgain,
     retryOpened: useRetryOpened(saveAndShow),
     saveAndShow,

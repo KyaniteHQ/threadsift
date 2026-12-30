@@ -8,7 +8,6 @@ import { guardHolds } from "../src/core/kernel/guards.ts";
 import { commit, written } from "../src/core/library-hold/change.ts";
 import { holdsNoContent } from "../src/features/item/core/address-conditions.ts";
 import { gaveUpFetch, rateLimitedFetch } from "../src/features/item/core/fetch-result.ts";
-import { itemPromoted, itemPromotedAndFetching } from "../src/features/item/core/item-renamed.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
 
 const ADDRESS = "https://short.example/a";
@@ -114,54 +113,3 @@ it.each([
     });
   }),
 );
-
-const LINK = { normalizedUrl: FULL, source: "reddit", kind: "reddit-post" } as const;
-
-const opened = (database: ReturnType<typeof databaseOf>) =>
-  database.rows(
-    Row,
-    "select id, address as value from jobs where kind = 'fetch' and state = 'queued'",
-  );
-
-it.each([
-  { name: "opens a fetch for an Item that has none yet", fetched: null, opens: 1 },
-  {
-    name: "opens no fetch for an Item that a fetch settled",
-    fetched: "timeout",
-    opens: 0,
-  },
-])("gives an Item its real address, stops its reads and $name", ({ fetched, opens }) =>
-  withItems(OPEN_JOBS + CAPTURED, async (db, database) => {
-    database.exec("update items set fetch_result = ? where id = 1", fetched);
-
-    const change = itemPromotedAndFetching(db, ADDRESS, LINK, { address: FULL, now: 1 });
-
-    assert.ok((await commit(db, { change })) !== null);
-    assert.deepEqual(
-      database.rows(Row, "select id, normalized_url as value from items order by id"),
-      [
-        { id: 1, value: FULL },
-        { id: 2, value: "https://short.example/b" },
-      ],
-    );
-    assert.deepEqual(opened(database), [
-      { id: 3, value: "https://short.example/b" },
-      ...(opens === 1 ? [{ id: 5, value: FULL }] : []),
-    ]);
-    assert.equal(database.rowCount("pending_pages", "item_id = 1"), 0);
-    assert.equal(database.rowCount("pending_pages", "item_id = 2"), 1);
-  }),
-);
-
-it("gives an Item its real address and only stops its reads", () =>
-  withItems(OPEN_JOBS + CAPTURED, async (db, database) => {
-    const renamed = itemPromoted(db, ADDRESS, LINK);
-
-    assert.ok((await commit(db, { renamed: written(renamed) })) !== null);
-    assert.deepEqual(opened(database), [{ id: 3, value: "https://short.example/b" }]);
-    assert.equal(
-      database.rowCount("items", "id = 1 and normalized_url = ? and source = 'reddit'", FULL),
-      1,
-    );
-    assert.equal(database.rowCount("pending_pages", "item_id = 1"), 0);
-  }));

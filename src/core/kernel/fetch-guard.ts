@@ -5,12 +5,13 @@ import type { FetchFailure, GuardFailure } from "../contract/fetch-results.ts";
 import { HOP_DEADLINE_MS } from "../contract/request-waits.ts";
 import { readCapped } from "./capped.ts";
 import type { Capped } from "./capped.ts";
-import { report } from "./failure-log.ts";
+import { errnoCodeOf, report } from "./failure-log.ts";
 import { NetworkFailure } from "./network.ts";
 import type { Network, NetworkResponse, RequestHeaders } from "./network.ts";
 
 const MAX_REDIRECTS = 20;
 const DEADLINE_REASON = "deadline";
+const HOST_NOT_FOUND = "ENOTFOUND";
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
 const DEFAULT_BODY_BYTES = 512 * 1024;
 const NO_HEADERS: RequestHeaders = {};
@@ -18,7 +19,7 @@ const NO_HEADERS: RequestHeaders = {};
 type UnansweredFailure = Exclude<GuardFailure, "status">;
 
 type Failed<Answer = never> =
-  | { readonly kind: "failed"; readonly reason: UnansweredFailure }
+  | { readonly kind: "failed"; readonly reason: UnansweredFailure; readonly noHost?: boolean }
   | {
       readonly kind: "failed";
       readonly reason: "status";
@@ -151,7 +152,9 @@ async function requestHop<Answer>(
   } catch (error) {
     if (controller.signal.reason === DEADLINE_REASON || deadline.aborted) return failed("timeout");
 
-    return failed(error instanceof NetworkFailure ? error.reason : "network");
+    if (error instanceof NetworkFailure) return failed(error.reason);
+
+    return { kind: "failed", reason: "network", noHost: errnoCodeOf(error) === HOST_NOT_FOUND };
   } finally {
     stopHopDeadline();
     controller.abort();

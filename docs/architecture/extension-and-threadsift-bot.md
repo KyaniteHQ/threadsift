@@ -36,6 +36,10 @@ Both are plain clients of the OpenAPI contract, and an installed copy changes on
 - The bot never moves back to an older release.
 - A routine run cannot save a skill. It stages the file, and the owner's next chat turn saves it, so for a while a new script runs under the previous release's skill.
 
+### Links that wait
+
+The script has no word for a link that does not open now but may later. `save` then prints `failed`, and `bookmarks-send` counts the link as refused. The link is a Waiting link by then, so nothing is lost and saving it again does no harm. When the owner removes or changes that Waiting link at the same moment, `save` prints `closed`, a word that its skill explains only for tasks.
+
 ### Hostile text
 
 - Webhook text is untrusted. The script's heredoc uses a fresh, quoted delimiter from `mark`, and nothing else stops the shell from running that text.

@@ -6,9 +6,9 @@ import type { Link } from "../../../core/contract/links.ts";
 import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { commit, sequence, written } from "../../../core/library-hold/change.ts";
+import { commit, readAlone, sequence, written } from "../../../core/library-hold/change.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
-import { itemFound, itemRead } from "../../item/core/item-selection.ts";
+import { itemRead } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
 import { queuedGroup, queuedItem } from "../../item/core/pasted-item.ts";
 import type { Pasted } from "../../item/core/pasted-item.ts";
@@ -39,33 +39,27 @@ export function alreadySaved(item: ListedItemRow | undefined): Saved | null {
   return item === undefined ? null : { kind: "saved", item, created: false };
 }
 
-export async function knownItem(db: Database, normalizedUrl: string): Promise<Saved | null> {
-  return alreadySaved(await itemFound(db, { normalizedUrl }));
-}
-
 export interface Around {
-  readonly guard: Readonly<SQLWrapper>;
-  readonly promoted?: Statements;
-  readonly recorded?: Statements;
+  readonly guard?: Readonly<SQLWrapper>;
+  readonly recorded: Statements;
 }
 
 export async function writeQueued(
   ports: Ports,
   paste: Readonly<Paste>,
   link: Readonly<Link>,
-  around?: Readonly<Around>,
+  around: Readonly<Around>,
 ): Promise<Saved | null> {
   const { db } = ports;
   const saved = await commit(
     db,
     {
       paste: sequence({
-        promoted: written(around?.promoted ?? []),
         inserted: queuedItem(db, paste, link),
-        recorded: written(around?.recorded ?? []),
+        recorded: written(around.recorded),
       }),
     },
-    around?.guard,
+    around.guard,
   );
 
   if (saved === null) return null;
@@ -100,9 +94,7 @@ function knownRead(
 ): Change<ReadonlyArray<ListedItemRow>> {
   if (normalizedUrls.length === 0) return { before: [], writes: [], read: () => [] };
 
-  const read = itemRead(db, { normalizedUrls });
-
-  return { before: [], writes: [read], read: (resultOf) => resultOf(read) };
+  return readAlone(itemRead(db, { normalizedUrls }));
 }
 
 export async function writeRun(

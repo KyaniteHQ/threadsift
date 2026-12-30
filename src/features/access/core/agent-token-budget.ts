@@ -61,17 +61,15 @@ export function tokenItemsToday(
 
 type Adding = Readonly<Pick<ItemRow, "addedByToken" | "savedAt">>;
 
+const unlimitedOr = (limitHolds: SQL): SQL =>
+  sql`(${agentTokens.dailyBudget} is null or ${limitHolds})`;
+
 function tokenWithin(db: Database, tokenId: number, limitHolds: SQL) {
   return exists(
     db
       .select({ one: sql`1` })
       .from(agentTokens)
-      .where(
-        and(
-          eq(agentTokens.id, tokenId),
-          sql`(${agentTokens.dailyBudget} is null or ${limitHolds})`,
-        ),
-      ),
+      .where(and(eq(agentTokens.id, tokenId), unlimitedOr(limitHolds))),
   );
 }
 
@@ -91,6 +89,12 @@ function dailyBudgetGuard(
   const roomLeft = sql`${tokenItemsToday(db, addedByToken, savedAt)} < ${agentTokens.dailyBudget}`;
 
   return insertGuard(db, sql`${held} or ${tokenWithin(db, addedByToken, roomLeft)}`, "budget");
+}
+
+export function tokensWithRoom(db: Database, now: number) {
+  const roomLeft = sql`${tokenItemsToday(db, agentTokens.id, now)} < ${agentTokens.dailyBudget}`;
+
+  return db.select({ id: agentTokens.id }).from(agentTokens).where(unlimitedOr(roomLeft));
 }
 
 export function addedWithinBudget<Insert extends BatchItem<"sqlite">>(
@@ -117,18 +121,21 @@ export function groupWithinBudget<Result>(
   return { ...group, writes: [...group.writes, budgetKeptGuard(db, addedByToken, savedAt)] };
 }
 
-async function refusedBudget(db: Database, tokenId: number): Promise<BudgetSpent | UnknownToken> {
+async function refusedBudget(
+  db: Database,
+  tokenId: number | null,
+): Promise<BudgetSpent | UnknownToken> {
   const [token] = await db
     .select({ id: agentTokens.id })
     .from(agentTokens)
-    .where(eq(agentTokens.id, tokenId));
+    .where(sql`${agentTokens.id} = ${tokenId}`);
 
   return token === undefined ? UNKNOWN : spentUntilMidnight(Date.now());
 }
 
 export async function budgetAnswered<Saved>(
   db: Database,
-  tokenId: number,
+  tokenId: number | null,
   run: () => Promise<Saved>,
 ): Promise<Budgeted<Saved>> {
   try {

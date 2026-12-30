@@ -1,7 +1,6 @@
 import {
   BOT_SETUP_PATH,
   HIGHLIGHTS_PATH,
-  IMPORT_PATH,
   LIBRARY_PATH,
   RESET_PATH,
   SETTINGS_PATH,
@@ -30,12 +29,6 @@ export const PAGE = {
     title: "Highlights",
     label: HIGHLIGHTS_PAGE.masthead,
     owner: false,
-  },
-  import: {
-    path: IMPORT_PATH,
-    title: "Import",
-    label: "Import",
-    owner: true,
   },
   "bot-setup": {
     path: BOT_SETUP_PATH,

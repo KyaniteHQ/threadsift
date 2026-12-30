@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useEffectEvent, useRef } from "react";
-import type { Dispatch, SetStateAction } from "react";
 
 import { isTimeout } from "../../../src/core/contract/deadline.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
@@ -11,8 +10,10 @@ import { useLibraryStore } from "../store/library-store.ts";
 import { useHidden } from "../store/use-hidden.ts";
 import type { Face } from "./paste-card.ts";
 import { shownFace } from "./shown-face.ts";
-import type { Origin, Shown } from "./shown.ts";
+import type { Origin, SetShown, Shown } from "./shown.ts";
 import { useCardRetry, useOpenShown } from "./use-card-actions.ts";
+import { useManyLinks } from "./use-many-links.ts";
+import { usePasteField } from "./use-paste-field.ts";
 import { useShownCard } from "./use-shown-card.ts";
 
 export type SaveOutcome =
@@ -71,13 +72,12 @@ export function shownOf(
   target: SaveTarget,
   seq: number,
 ): Shown {
-  const { url } = target;
   return outcome.kind === "item"
     ? {
         kind: "item",
         itemId: outcome.itemId,
         change: outcome.change === "known" && origin !== "field" ? "refreshed" : outcome.change,
-        url,
+        url: target.url,
         seq,
       }
     : {
@@ -85,7 +85,7 @@ export function shownOf(
         key: outcome.notice,
         origin,
         target,
-        url,
+        at: Date.now(),
         seq,
       };
 }
@@ -102,15 +102,14 @@ function wayTo(
 
 type SaveInputs = Readonly<
   Pick<PasteOptions, "save" | "open" | "toCard"> & {
-    setValue: Dispatch<SetStateAction<string>>;
-    setShown: (shown: Shown | null) => void;
+    setShown: SetShown;
+    numbered: () => number;
     focusField: () => void;
-    release: () => void;
+    cleared: (links: ReadonlyArray<string>) => void;
   }
 >;
 
-function useSaveValue({ save, setValue, setShown, focusField, release, open, toCard }: SaveInputs) {
-  const sequence = useRef(0);
+function useSaveValue({ save, setShown, numbered, focusField, cleared, open, toCard }: SaveInputs) {
   const { deletions } = useLibraryStore();
   const { now, visit } = useRoute();
 
@@ -120,13 +119,9 @@ function useSaveValue({ save, setValue, setShown, focusField, release, open, toC
       setShown(null);
       const outcome = url === "" ? EMPTY : await attempt(save, target, deletions.keep);
 
-      if (outcome.kind === "item") {
-        setValue((current) => (current.trim() === url ? "" : current));
-        release();
-      }
+      if (outcome.kind === "item") cleared([url]);
 
-      sequence.current += 1;
-      setShown(shownOf(outcome, origin, target, sequence.current));
+      setShown(shownOf(outcome, origin, target, numbered()));
 
       if (now().visit !== visit) return;
 
@@ -138,7 +133,7 @@ function useSaveValue({ save, setValue, setShown, focusField, release, open, toC
         focusField();
       }
     },
-    [deletions, focusField, now, open, release, save, setShown, setValue, toCard, visit],
+    [cleared, deletions, focusField, now, numbered, open, save, setShown, toCard, visit],
   );
 }
 
@@ -160,8 +155,12 @@ function useCloseCard({
   setShown,
   focusField,
   release,
-}: Pick<SaveInputs, "setShown" | "focusField" | "release"> &
-  Readonly<{ shown: Readonly<Shown> | null; face: Readonly<Face> | null }>) {
+}: Pick<SaveInputs, "setShown" | "focusField"> &
+  Readonly<{
+    shown: Readonly<Shown> | null;
+    face: Readonly<Face> | null;
+    release: () => void;
+  }>) {
   const close = useCallback(() => {
     setShown(null);
     release();
@@ -184,38 +183,54 @@ type PasteOptions = Readonly<{
   queue: PasteQueue;
   open: (id: number) => void;
   toCard: ToCard;
+  landed: () => void;
 }>;
 
 function usePasteSaving({
-  value,
+  typed,
+  setValue,
   shown,
   queue: { next, taken },
   ...inputs
 }: Readonly<
   SaveInputs & {
-    value: string;
+    typed: () => ReadonlyArray<string>;
+    setValue: (value: string) => void;
     shown: Readonly<Shown> | null;
     queue: PasteQueue;
+    landed: () => void;
   }
 >) {
   const saveValue = useSaveValue(inputs);
+  const { send, stop } = useManyLinks(inputs);
   const { busy: saving, guard } = useGuard();
+
+  const sendAll = useCallback(
+    (links: ReadonlyArray<string>) => {
+      guard(() => send(links));
+    },
+    [guard, send],
+  );
 
   const submit = useCallback(
     (event: Readonly<Pick<Event, "preventDefault">>) => {
       event.preventDefault();
-      const url = value.trim();
+      const links = typed();
+      const [url = ""] = links;
 
-      if (url !== "") {
+      if (links.length > 1) {
+        sendAll(links);
+      } else if (url !== "") {
+        setValue(url);
         guard(() => saveValue({ kind: "paste", url }, "field"));
       } else if (!saving) {
         void saveValue({ kind: "paste", url }, "field");
       }
     },
-    [guard, saveValue, saving, value],
+    [guard, saveValue, saving, sendAll, setValue, typed],
   );
 
-  const retry = useCardRetry(shown, guard, saveValue);
+  const retry = useCardRetry(shown, guard, saveValue, send);
 
   const run = useEffectEvent((target: SaveTarget) => {
     guard(() => saveValue(target, "queue"));
@@ -228,11 +243,11 @@ function usePasteSaving({
     }
   }, [next, saving, taken]);
 
-  return { saving, submit, retry };
+  return { saving, submit, retry, sendAll, stop };
 }
 
-export function usePaste({ save, focusOnMount, items, queue, open, toCard }: PasteOptions) {
-  const { shown, setShown, value, setValue, release } = useShownCard(items);
+export function usePaste({ save, focusOnMount, items, queue, open, toCard, landed }: PasteOptions) {
+  const { shown, setShown, numbered, value, setValue, release } = useShownCard(items);
   const hidden = useHidden();
   const face = shownFace(shown, { items, hidden });
   const field = useRef<HTMLInputElement>(null);
@@ -244,27 +259,37 @@ export function usePaste({ save, focusOnMount, items, queue, open, toCard }: Pas
   useFocusOnMount(field, focusOnMount);
 
   const card = { shown, setShown, focusField, release };
-  const { saving, submit, retry } = usePasteSaving({
+  const { cleared, typed, ...input } = usePasteField({ ...card, value, setValue, numbered });
+  const { stop, ...saving } = usePasteSaving({
     ...card,
-    value,
+    numbered,
+    cleared,
+    typed,
+    setValue,
     queue,
     save,
-    setValue,
     open,
     toCard,
+    landed,
   });
   const { close, dismiss } = useCloseCard({ ...card, face });
-
-  const change = useCallback(
-    (event: Readonly<{ target: Readonly<{ value: string }> }>) => {
-      setValue(event.target.value);
-      setShown(null);
-      release();
-    },
-    [release, setShown, setValue],
-  );
-
   const openShown = useOpenShown(shown, close, open);
 
-  return { field, value, shown, face, saving, change, close, dismiss, submit, retry, openShown };
+  const stopRun = useCallback(() => {
+    stop();
+    focusField();
+  }, [focusField, stop]);
+
+  return {
+    ...input,
+    ...saving,
+    field,
+    value,
+    shown,
+    face,
+    close,
+    dismiss,
+    openShown,
+    stop: stopRun,
+  };
 }

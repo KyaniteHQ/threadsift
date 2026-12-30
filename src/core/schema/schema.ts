@@ -51,6 +51,8 @@ export { searchParts } from "./search-tables.ts";
 
 export { AUTO_INSTALL_DEFAULT, threadsiftBot } from "./threadsift-bot-tables.ts";
 
+export { waitingLinks } from "./waiting-link-tables.ts";
+
 export { xSettings } from "./x-settings-tables.ts";
 
 export { xVerifications } from "./x-verification-tables.ts";

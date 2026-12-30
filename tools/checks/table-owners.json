@@ -21,6 +21,7 @@
     "searchParts": ["src/features/item/core/"],
     "itemAliases": ["src/features/paste/core/"],
     "imports": ["src/features/paste/core/"],
+    "waitingLinks": ["src/core/waiting-links/"],
     "bookmarkWindow": ["src/features/paste/core/"],
     "pendingPages": ["src/features/item/core/captured-page.ts"],
     "threads": ["src/features/item/core/"],

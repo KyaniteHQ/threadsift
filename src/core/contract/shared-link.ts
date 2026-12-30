@@ -1,4 +1,4 @@
-const LINK = /https?:\/\/\S+/iu;
+const LINKS = /https?:\/\/(?:(?!,https?:\/\/)[^\s"<>])+/giu;
 
 const TRAILING_PUNCTUATION = /(?<![.,;:!?)\]}'"])[.,;:!?)\]}'"]+$/u;
 
@@ -13,15 +13,13 @@ export type SharedContent =
   | { readonly kind: "text"; readonly text: string }
   | { readonly kind: "empty" };
 
-export function linkIn(field: string): string | undefined {
-  const match = LINK.exec(field);
-
-  return match === null ? undefined : match[0].replace(TRAILING_PUNCTUATION, "");
+export function linksIn(field: string): ReadonlyArray<string> {
+  return Array.from(field.matchAll(LINKS), ([link]) => link.replace(TRAILING_PUNCTUATION, ""));
 }
 
 export function sharedContentOf({ title, text, url }: Readonly<SharedFields>): SharedContent {
   const link = [url, text, title]
-    .map((field) => linkIn(field))
+    .map((field) => linksIn(field)[0])
     .find((found) => found !== undefined);
 
   if (link !== undefined) {

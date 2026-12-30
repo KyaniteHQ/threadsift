@@ -3,8 +3,8 @@ import { z } from "zod";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { parseLink } from "../src/core/contract/links.ts";
 import type { Existing } from "../src/features/paste/core/item-queue.ts";
-import { saveResolved } from "../src/features/paste/core/short-link-save.ts";
-import { saveUnresolved } from "../src/features/paste/core/unresolved-save.ts";
+import { linksBegun } from "../src/features/paste/core/links-held.ts";
+import { saveOpened } from "../src/features/paste/core/save-link.ts";
 import type { Instance } from "./instance.ts";
 
 const AliasSchema = z.object({
@@ -35,27 +35,21 @@ export const fetchJobsOf = (instance: Instance, itemId: number) =>
     itemId,
   );
 
-export const firstResolved = (
-  instance: Instance,
+export async function firstResolved(
+  { core }: Instance,
   short: string,
-  target: string,
-  address = target,
+  address: string,
   existing: Existing = "refresh",
-) =>
-  saveResolved(instance.core, {
-    shortLink: parseLink(short).normalizedUrl,
-    paste: { originalUrl: short, address, digest: undefined, addedByToken: null },
-    link: parseLink(target),
-    existing,
-  });
+) {
+  const { trying } = await linksBegun(core.db, [short]);
 
-export const failedUnder = (instance: Instance, short: string) =>
-  saveUnresolved(instance.core, {
-    paste: { address: short, addedByToken: null },
-    link: parseLink(short),
-    fetched: { status: "unresolved" },
-    existing: "refresh",
-  });
+  return saveOpened(
+    core,
+    { pasted: short, existing, addedByToken: null },
+    { kind: "exists", address },
+    trying,
+  );
+}
 
 export async function pasteVia(instance: Instance, short: string) {
   const answer = await instance.send("POST", "/api/items", { url: short });

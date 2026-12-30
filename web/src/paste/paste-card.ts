@@ -1,22 +1,36 @@
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { whereOf } from "../../../src/core/contract/link-place.ts";
+import { isGitHubLink } from "../../../src/core/contract/links.ts";
 import { isRetryable, readOutcomeOf } from "../../../src/core/contract/read-outcome.ts";
 import type { ReadCause } from "../../../src/core/contract/read-outcome.ts";
 import { isXStoppedReadNote } from "../../../src/core/contract/x-read-note.ts";
+import { filled } from "../base/filled.ts";
 import {
   CARD_TITLES,
   digestFailureText,
   INPUT_ERRORS,
+  LAST_TRIED,
+  MAYBE_PRIVATE,
   NOTICES,
   failureTitleOf,
   noticeDetail,
   processingTitle,
 } from "../base/text.ts";
 import type { NoticeKey } from "../base/text.ts";
-import { waitText } from "../base/wait-text.ts";
+import { waitText, whenOf } from "../base/wait-text.ts";
 import { X_API_KEPT_NOTICES } from "../base/x-api-text.ts";
 import { X_COPY_RESULT } from "../base/x-text.ts";
 import type { ItemChange } from "../store/api.ts";
+import {
+  STOPPING,
+  endedNote,
+  endedTitle,
+  isWholeRun,
+  joined,
+  linksNamed,
+  progressNote,
+  savingTitle,
+} from "./many-text.ts";
 import type { Shown } from "./shown.ts";
 
 export interface Face {
@@ -27,9 +41,10 @@ export interface Face {
   readonly note: string | null;
   readonly wait: Item["wait"];
   readonly itemTitle: string | null;
+  readonly links: ReadonlyArray<string>;
   readonly alert: boolean;
   readonly closes: boolean;
-  readonly actions: "open" | "open-retry" | "retry" | "dismiss" | "none";
+  readonly actions: "open" | "open-retry" | "retry" | "dismiss" | "stop" | "none";
 }
 
 type ReadNote = NoticeKey | Extract<ReadCause, "timeout" | "network">;
@@ -46,7 +61,6 @@ function noteOfCause(cause: ReadCause): ReadNote | null {
     case "unsupported":
     case "redirect-limit":
     case "redirect-stopped":
-    case "unresolved":
     case "status":
     case "no-title":
     case "unreadable":
@@ -172,12 +186,8 @@ function digestNotice(item: Readonly<Item>): string | null {
   return item.digestOutcome === "failed" ? digestFailureText(item.digestTitle !== null) : null;
 }
 
-function notes(...lines: ReadonlyArray<string | null>): string | null {
-  return lines.filter(Boolean).join(" ") || null;
-}
-
 export function itemNotice(item: Readonly<Item>): string | null {
-  return notes(fetchNote(item), digestNotice(item));
+  return joined([fetchNote(item), digestNotice(item)], " ");
 }
 
 function retriesFromCard(item: Readonly<Item>): boolean {
@@ -193,17 +203,19 @@ function nameOf(item: Readonly<Item>): string {
   return item.shownTitle ?? whereOf(item);
 }
 
+const PLAIN = { name: null, wait: null, itemTitle: null, links: [] } as const;
+
 function savedFace(item: Readonly<Item>, change: ItemChange): Face {
   const outcome = savedOutcomeOf(item, change);
   const failed = outcome === "digest-failed";
   const note = failed ? fetchNote(item) : itemNotice(item);
 
   return {
+    ...PLAIN,
     ...savedLook(failed || note !== null, outcome),
     title: failed ? digestFailureText(item.digestTitle !== null) : CARD_TITLES[outcome],
     name: nameOf(item),
     note,
-    wait: null,
     itemTitle: item.shownTitle,
     alert: false,
     closes: true,
@@ -215,13 +227,13 @@ function readingFace(item: Readonly<Item>): Face {
   const { wait } = item;
 
   return {
+    ...PLAIN,
     icon: "spin",
     tone: "tone-acc",
     title: processingTitle(item),
     name: nameOf(item),
     note: wait === null ? null : waitText(wait, Date.now()),
     wait,
-    itemTitle: null,
     alert: false,
     closes: false,
     actions: "none",
@@ -231,13 +243,12 @@ function readingFace(item: Readonly<Item>): Face {
 function failedFace(item: Readonly<Extract<Item, { status: "failed" }>>): Face {
   const { saved } = readResult(item);
   return {
+    ...PLAIN,
     icon: "warn",
     tone: "tone-warn",
     title: failureTitleOf(item),
     name: nameOf(item),
-    note: notes(saved, digestNotice(item)),
-    wait: null,
-    itemTitle: null,
+    note: joined([saved, digestNotice(item)], " "),
     alert: true,
     closes: true,
     actions: "retry",
@@ -257,21 +268,63 @@ function itemFace(item: Readonly<Item>, change: ItemChange): Face {
   }
 }
 
-export function faceOf(shown: Readonly<Shown>, items: ReadonlyArray<Item>): Face | null {
-  if (shown.kind === "notice") {
+function manyFace({ links, progress, ending }: Extract<Shown, { kind: "many" }>): Face {
+  const total = links.length;
+
+  if (ending === null || ending === "stopping") {
     return {
-      icon: "warn",
-      tone: "tone-warn",
-      title: NOTICES[shown.key],
-      name: null,
-      note: noticeDetail(shown.key),
-      wait: null,
-      itemTitle: null,
-      alert: true,
+      ...PLAIN,
+      icon: "spin",
+      tone: "tone-acc",
+      title: ending === null ? savingTitle(total) : STOPPING,
+      note: progressNote(progress, total),
+      alert: false,
       closes: false,
-      actions: INPUT_ERRORS.has(shown.key) ? "dismiss" : "retry",
+      actions: ending === null ? "stop" : "none",
     };
   }
+
+  const isDone = ending.kind === "finished";
+  const isWhole = isDone && isWholeRun(progress);
+
+  return {
+    ...PLAIN,
+    ...savedLook(!isWhole, "added"),
+    title: endedTitle(progress, ending, total),
+    note: endedNote(progress, ending),
+    links: linksNamed(progress),
+    alert: !isDone,
+    closes: isWhole,
+    actions: isDone ? "dismiss" : "retry",
+  };
+}
+
+function noticeFace({ key, target, at }: Extract<Shown, { kind: "notice" }>): Face {
+  const now = Date.now();
+
+  return {
+    ...PLAIN,
+    icon: "warn",
+    tone: "tone-warn",
+    title: NOTICES[key],
+    note: joined(
+      [
+        noticeDetail(key),
+        key === "gone" && isGitHubLink(target.url) ? MAYBE_PRIVATE : null,
+        key === "waiting" && at !== null ? filled(LAST_TRIED, { when: whenOf(at, now) }) : null,
+      ],
+      " ",
+    ),
+    alert: true,
+    closes: false,
+    actions: INPUT_ERRORS.has(key) ? "dismiss" : "retry",
+  };
+}
+
+export function faceOf(shown: Readonly<Shown>, items: ReadonlyArray<Item>): Face | null {
+  if (shown.kind === "many") return manyFace(shown);
+
+  if (shown.kind === "notice") return noticeFace(shown);
 
   const item = items.find((each) => each.id === shown.itemId);
 

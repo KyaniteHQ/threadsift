@@ -3,14 +3,16 @@ import type { FailureReason, Source } from "../../../src/core/contract/item-cont
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { WaitReason } from "../../../src/core/contract/job-contract.ts";
 import type { SharedKey } from "../../../src/core/contract/look-contract.ts";
+import type { UnsavedCode } from "../../../src/core/contract/waiting-contract.ts";
 import type { XReadNote } from "../../../src/core/contract/x-read-note.ts";
 import { filled } from "./filled.ts";
 import { plural } from "./plural.ts";
 import { X_NOTICES } from "./x-text.ts";
 import type { XNoticeKey } from "./x-text.ts";
 
-export const PASTE_LABEL = "Link to add";
-export const PASTE_PLACEHOLDER = "Paste a link";
+export const PASTE_LABEL = "Links to add";
+export const PASTE_PLACEHOLDER = "Paste links";
+export const CHOOSE_FILE = "Choose a file of links";
 export const ADD_LABEL = "Add";
 export const SAVING_LABEL = "Saving…";
 export const SAVING_STATUS = "Saving the link and reading the page title…";
@@ -20,6 +22,8 @@ type NoteKey = Exclude<FetchFailure, "timeout" | "network">;
 export type NoticeKey =
   | NoteKey
   | "empty"
+  | "no-links"
+  | "unread-file"
   | "invalid"
   | "failed"
   | "unreachable"
@@ -27,14 +31,24 @@ export type NoticeKey =
   | "restoring"
   | "title-kept"
   | XNoticeKey
-  | "private";
+  | "private"
+  | UnsavedCode
+  | "overtaken";
 
-export const INPUT_ERRORS: ReadonlySet<NoticeKey> = new Set(["empty", "invalid", "private"]);
+export const INPUT_ERRORS: ReadonlySet<NoticeKey> = new Set([
+  "empty",
+  "no-links",
+  "unread-file",
+  "invalid",
+  "private",
+]);
 
 const UNREACHABLE = "Can’t reach Threadsift";
 
 export const NOTICES: Readonly<Record<NoticeKey, string>> = {
   empty: "Paste a link first.",
+  "no-links": "This file has no links.",
+  "unread-file": "Couldn’t read this file.",
   invalid: "Links must start with https:// or http://.",
   failed: "Couldn’t save this link.",
   unreachable: UNREACHABLE,
@@ -45,8 +59,6 @@ export const NOTICES: Readonly<Record<NoticeKey, string>> = {
   "redirect-limit": "Saved without a title. This link redirected too many times.",
   "redirect-stopped":
     "Saved without a title. Threadsift doesn’t follow redirects from other websites to Reddit or X.",
-  unresolved:
-    "Saved as pasted, without a title. Couldn’t find the post or comment this link points to.",
   status: "Saved without a title. The website answered with an error.",
   "no-title": "Saved without a title because the page has none.",
   unreadable: "Saved without a title. Couldn’t read the website’s answer.",
@@ -55,6 +67,9 @@ export const NOTICES: Readonly<Record<NoticeKey, string>> = {
   ...X_NOTICES,
   "title-kept": "Couldn’t read a new title. Kept the saved one.",
   private: "Can’t save this link",
+  gone: "No page at this address",
+  waiting: "Not saved yet",
+  overtaken: "Nothing was saved",
 };
 
 export function noticeDetail(key: NoticeKey): string | null {
@@ -71,7 +86,14 @@ const NOTICE_DETAILS: Readonly<Partial<Record<NoticeKey, string>>> = {
   restoring:
     "Nothing was saved. Press Try again after the restore finishes, or cancel it under Backup in Settings.",
   private: "This address isn’t reachable from the public internet, so Threadsift won’t fetch it.",
+  gone: "Nothing was saved. The link is under Waiting links in the library, where you can fix or remove it.",
+  waiting: "Couldn’t open this link. Threadsift tries again for a day and saves it when it opens.",
+  overtaken: "This waiting link was removed or changed at the same time.",
 };
+
+export const MAYBE_PRIVATE = "If it is private, add a GitHub token in Settings.";
+
+export const LAST_TRIED = "Last tried {when}.";
 
 export const TOKEN_REFUSED = {
   message: "Couldn’t update this item because GitHub rejected the saved token.",
@@ -79,7 +101,7 @@ export const TOKEN_REFUSED = {
 } as const;
 
 export const PASTE_OPEN = "Open";
-export const IMPORT_START = "Import links";
+export const STOP_LABEL = "Stop";
 
 export const DISMISS_LABEL = "Dismiss";
 export const RETRY_LABEL = "Try again";
@@ -232,8 +254,8 @@ export const CLEAR_SEARCH = "Clear search";
 
 export const EMPTY_LIST = {
   heading: "No items yet",
-  line: "Paste a link to a Reddit post, an X post, a GitHub repository or an article.",
-  add: "Add a link",
+  line: "Paste links to Reddit posts, X posts, GitHub repositories or articles.",
+  add: "Add links",
   noProvider: "You can save links now, but digests need a provider.",
 } as const;
 

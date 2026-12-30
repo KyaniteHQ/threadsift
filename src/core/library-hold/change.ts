@@ -30,6 +30,12 @@ export function written(writes: Statements): Change<null> {
   return { before: [], writes, read: NO_RESULT };
 }
 
+export function readAlone<Read extends BatchItem<"sqlite">>(
+  read: Read,
+): Change<Read["_"]["result"]> {
+  return { before: [], writes: [read], read: (resultOf) => resultOf(read) };
+}
+
 function readEach<Named extends Changes>(changes: Named, resultOf: ResultOf): ResultsOf<Named>;
 function readEach(changes: Changes, resultOf: ResultOf): object {
   return Object.fromEntries(

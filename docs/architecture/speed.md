@@ -51,7 +51,9 @@ Then compare the answers, the stored rows and the files of the old and the new c
 - The batch that closes a job also returns the jobs to start next.
 - A batch of links saves new ones in guarded groups, together with the known and repeated ones between them, and answers a run of only known ones from one read (`batch-paste.ts`, `item-queue.ts`). The guard also checks that every known one still exists. After a refusal it saves link by link, so the answers and the point where it stops stay the same. One time counts for a whole group, or a group built across midnight counts for the wrong day.
 - A page or a thread that comes with a link is answered from one read of the Item and its open jobs, inside the saving batch for a page (`item-save.ts`).
-- An Import holds few links that must be resolved in each batch, because a Worker on Cloudflare's free plan may make 50 outside requests. Its batches go one after the other, because the saved cursor is the last finished batch.
+- Before a call opens its links, one batch reads what the library holds and claims the Waiting links among them. So a new link costs one more call than a known one, and a link that the library holds is never opened.
+- A call opens 5 links at once, gives each 10 seconds and stops after 45. It makes at most `OPENING_REQUESTS` outside requests, because a Worker on Cloudflare's free plan may make 50. The links beyond that wait, and the minute tick opens them, 10 links and 20 requests at a time.
+- The web app sends many links in batches of 20, one after the other.
 
 ## Export and Restore
 

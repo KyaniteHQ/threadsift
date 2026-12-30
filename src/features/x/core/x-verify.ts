@@ -6,11 +6,11 @@ import { readCapped } from "../../../core/kernel/capped.ts";
 import { guardedFetch } from "../../../core/kernel/fetch-guard.ts";
 import type { FetchPolicy } from "../../../core/kernel/fetch-guard.ts";
 import type { Network } from "../../../core/kernel/network.ts";
+import { X_EMBED, xEmbedAddress } from "./x-embed-address.ts";
 import { MAX_LINKS, checked, oembedAnswerOf, resolutionsNeeded } from "./x-oembed.ts";
 import type { OembedAnswer, Resolved, StoredPost } from "./x-oembed.ts";
 import { sliceOf } from "./x-verify-state.ts";
 
-const OEMBED = "https://publish.x.com/oembed";
 const SHORT_LINK_HOST = "t.co";
 const CONCURRENT_REQUESTS = 4;
 
@@ -19,7 +19,7 @@ const FORBIDDEN = 403;
 const POLICY: FetchPolicy<string> = {
   stopAt: () => true,
   answerStatus: async (response, url) => {
-    if (response.status !== FORBIDDEN || !url.startsWith(OEMBED)) return null;
+    if (response.status !== FORBIDDEN || !url.startsWith(X_EMBED)) return null;
 
     const { bytes } = await readCapped(response.body, ERROR_BODY_BYTES);
 
@@ -42,8 +42,7 @@ interface Slice {
 const UNAVAILABLE: OembedAnswer = { kind: "unavailable" };
 
 async function answerFor(network: Network, id: string, signal: AbortSignal): Promise<OembedAnswer> {
-  const url = `${OEMBED}?url=${encodeURIComponent(`https://x.com/i/status/${id}`)}&omit_script=1`;
-  const outcome = await guardedFetch(network, url, POLICY, signal);
+  const outcome = await guardedFetch(network, xEmbedAddress(id), POLICY, signal);
 
   if (outcome.kind === "page") {
     return outcome.cut ? UNAVAILABLE : oembedAnswerOf(200, outcome.text);

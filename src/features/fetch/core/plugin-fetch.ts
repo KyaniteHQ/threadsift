@@ -1,5 +1,5 @@
 import type { FetchFailure } from "../../../core/contract/fetch-results.ts";
-import { PAGE_BYTES, pageBytes } from "../../../core/contract/supplied-page.ts";
+import { PAGE_BYTES, pageBytes, pageHostRefusal } from "../../../core/contract/supplied-page.ts";
 import { logFailure, loggable } from "../../../core/kernel/failure-log.ts";
 import { PluginPageSchema } from "../../../core/kernel/fetcher.ts";
 import type { LoadedFetcher, PluginPage } from "../../../core/kernel/fetcher.ts";
@@ -48,7 +48,11 @@ async function claim(
   if (entry === undefined) return UNCLAIMED;
 
   try {
-    if (await entry.matches(address, deadline)) return { kind: "claimed", entry };
+    const matches = await beforeDeadline(() => entry.matches(address, deadline), deadline);
+
+    if (matches === EXPIRED) return failed(entry.module, "timeout", deadline.reason);
+
+    if (matches) return { kind: "claimed", entry };
   } catch (error) {
     if (deadline.aborted) return failed(entry.module, "timeout", error);
 
@@ -60,10 +64,20 @@ async function claim(
   return claim(rest, address, deadline);
 }
 
-async function beforeDeadline(
-  start: () => Promise<PluginPage>,
+export async function isClaimed(
+  fetchers: ReadonlyArray<LoadedFetcher>,
+  address: string,
   deadline: AbortSignal,
-): Promise<PluginPage | typeof EXPIRED> {
+): Promise<boolean> {
+  if (fetchers.length === 0 || pageHostRefusal(address) !== null) return false;
+
+  return (await claim(fetchers, address, deadline)).kind === "claimed";
+}
+
+async function beforeDeadline<Answer>(
+  start: () => Promise<Answer>,
+  deadline: AbortSignal,
+): Promise<Answer | typeof EXPIRED> {
   if (deadline.aborted) return EXPIRED;
 
   const finished = new AbortController();

@@ -7,7 +7,6 @@ const GUARD_FAILURES = [...LEADING_GUARD_FAILURES, ...TRAILING_GUARD_FAILURES] a
 const FETCH_FAILURES = [
   ...LEADING_GUARD_FAILURES,
   "redirect-stopped",
-  "unresolved",
   ...TRAILING_GUARD_FAILURES,
   "no-title",
   "unreadable",

@@ -9,6 +9,7 @@ import type { AgentToken } from "./agent-token.ts";
 import { outcomesOf, storedItems } from "./batch-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { Instance } from "./instance.ts";
+import { openWeb } from "./outside-server.ts";
 import { lowerBudgetOnAdd } from "./token-budget-fixtures.ts";
 
 const MANY = 60;
@@ -25,13 +26,18 @@ const TOKEN_BUDGET = 30;
 
 describe("a batch saves its new links together", () => {
   let instance: Instance;
+  let web: Awaited<ReturnType<typeof openWeb>>;
 
   beforeEach(async () => {
-    instance = await Instance.start();
+    web = await openWeb("new.invalid");
+    instance = await Instance.start({ network: web.network });
     await instance.setUp();
   });
 
-  afterEach(() => instance.close());
+  afterEach(async () => {
+    await instance.close();
+    await web.stop();
+  });
 
   const batch = async (links: ReadonlyArray<string>) => {
     const answer = await instance.send("POST", "/api/items/batch", {
@@ -153,24 +159,30 @@ describe("a batch saves its new links together", () => {
     assert.equal(await instance.itemTotal(), MANY);
   });
 
-  it("and adds a known one again that another request deleted in the meantime", async () => {
+  it("and refuses a known one that another request deleted in the meantime", async () => {
     await hold();
 
     const { db } = instance.core;
     const written = db.batch.bind(db);
     const gone = pageOf(10);
 
-    vi.spyOn(db, "batch").mockImplementationOnce((writes) => {
+    vi.spyOn(db, "batch").mockImplementationOnce(async (writes) => {
+      const results = await written(writes);
+
       instance.database.exec("delete from items where normalized_url = ?", gone);
 
-      return written(writes);
+      return results;
     });
 
     assert.deepEqual(
       await batch(LINKS),
-      LINKS.map((url) => (url !== gone && HELD.includes(url) ? "known" : "added")),
+      LINKS.map((url) => {
+        if (url === gone) return "refused";
+
+        return HELD.includes(url) ? "known" : "added";
+      }),
     );
-    assert.equal(await instance.itemTotal(), MANY);
+    assert.equal(await instance.itemTotal(), MANY - 1);
   });
 
   it("and stops at the first new one over a budget lowered on the way, with those before it saved", async () => {

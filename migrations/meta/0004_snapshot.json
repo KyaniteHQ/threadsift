@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "91931bbe-73f9-4450-ab80-60e03b76ae3e",
-  "prevId": "96166011-cb49-41c9-89bc-f0798b347abf",
+  "id": "723a4866-31c9-4fe8-964d-54b1ffacf3d3",
+  "prevId": "91931bbe-73f9-4450-ab80-60e03b76ae3e",
   "tables": {
     "agent_tokens": {
       "name": "agent_tokens",
@@ -3024,6 +3024,83 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "waiting_links": {
+      "name": "waiting_links",
+      "columns": {
+        "normalized_url": {
+          "name": "normalized_url",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "typed_url": {
+          "name": "typed_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "day_started_at": {
+          "name": "day_started_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_tried_at": {
+          "name": "last_tried_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "next_try_at": {
+          "name": "next_try_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "claim": {
+          "name": "claim",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "added_by_token": {
+          "name": "added_by_token",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "waiting_links_next_try": {
+          "name": "waiting_links_next_try",
+          "columns": ["next_try_at"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "waiting_links_state_check": {
+          "name": "waiting_links_state_check",
+          "value": "\"waiting_links\".\"state\" in ('unopened', 'unreached', 'no-host', 'not-found', 'refused') and (\"waiting_links\".\"next_try_at\" is null or \"waiting_links\".\"state\" in ('unopened', 'unreached'))"
+        }
+      }
     },
     "x_api_item_spend": {
       "name": "x_api_item_spend",

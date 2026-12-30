@@ -12,6 +12,8 @@ import { plural } from "../base/plural.ts";
 export const RESTORE_TEXT = {
   partTitle: "Restore",
   help: "Upload an export zip to restore every library record, saved image and post text file. A restore works only on an empty library.",
+  waitingLinks:
+    "Remove the links that wait under the paste box first. A restore works only on an empty library.",
   choose: "Choose export zip",
   uploadingButton: "Uploading…",
   uploadProgress: "Upload progress",
@@ -111,7 +113,7 @@ const REFUSAL_TEXT = {
     "A record in the zip is missing a field this instance needs. Nothing was restored.",
   crc: "A file inside the zip is damaged. Nothing was restored.",
   "library-not-empty":
-    "This instance already holds items or other library records. A restore needs an empty library.",
+    "This instance already holds items, waiting links or other library records. A restore needs an empty library.",
   "restore-open":
     "Another restore is waiting for an upload, running, or stopped after a failed step. Reload the page to finish or cancel it first.",
   "not-uploading": "This restore no longer takes an upload. Check the restore status.",

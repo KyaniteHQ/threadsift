@@ -26,14 +26,17 @@ import { KEPT_FOR_RESUME } from "./restore-lifecycle.ts";
 import { receivedParts } from "./restore-manifest.ts";
 import type { Upload } from "./restore-manifest.ts";
 
-export const EMPTY_LIBRARY = sql.join(
-  Object.keys(BACKUP_TABLES).flatMap((table) =>
-    backupTable(table).mustBeEmpty === true
-      ? [sql`not exists (select 1 from ${sql.identifier(table)})`]
-      : [],
-  ),
-  sql` and `,
-);
+const emptyExcept = (kept: keyof typeof BACKUP_TABLES | null) =>
+  sql.join(
+    Object.keys(BACKUP_TABLES).flatMap((table) =>
+      backupTable(table).mustBeEmpty === true && table !== kept
+        ? [sql`not exists (select 1 from ${sql.identifier(table)})`]
+        : [],
+    ),
+    sql` and `,
+  );
+
+export const EMPTY_LIBRARY = emptyExcept(null);
 
 export async function libraryIsEmpty(db: Database): Promise<boolean> {
   const [found] = await db.select({ empty: sql<number>`${EMPTY_LIBRARY}` }).from(sql`(select 1)`);
@@ -87,14 +90,18 @@ function countsOf(run: Readonly<RestoreRow>) {
 
 type StatusPorts = Pick<JobPorts, "db" | "files">;
 
-type LibraryState = Readonly<Pick<RestoreStatus, "libraryEmpty" | "database">>;
+type LibraryState = Readonly<Pick<RestoreStatus, "libraryEmpty" | "onlyWaitingLinks" | "database">>;
 
 async function newestWithLibrary(
   db: Database,
 ): Promise<readonly [run: RestoreRow | null, library: LibraryState]> {
   const [[found], [run]] = await db.batch([
     db
-      .select({ empty: sql<number>`${EMPTY_LIBRARY}`, database: databaseIdentity.value })
+      .select({
+        empty: sql<number>`${EMPTY_LIBRARY}`,
+        emptyButWaiting: sql<number>`${emptyExcept("waiting_links")}`,
+        database: databaseIdentity.value,
+      })
       .from(databaseIdentity)
       .where(eq(databaseIdentity.id, 1)),
     db.select().from(restoreRuns).orderBy(desc(restoreRuns.id)).limit(1),
@@ -102,7 +109,12 @@ async function newestWithLibrary(
 
   if (found === undefined) throw new UninitializedDatabase("database_identity");
 
-  return [run ?? null, { libraryEmpty: found.empty === 1, database: found.database }];
+  const { empty, emptyButWaiting, database } = found;
+
+  return [
+    run ?? null,
+    { libraryEmpty: empty === 1, onlyWaitingLinks: empty < emptyButWaiting, database },
+  ];
 }
 
 async function uploadingStatus(

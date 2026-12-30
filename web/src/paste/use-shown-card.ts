@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { ShareArrival } from "../../../src/core/contract/share-address.ts";
@@ -11,7 +11,7 @@ function prefilledCard({
 }: Extract<ShareArrival, { readonly kind: "prefill" }>): Shown | null {
   return key === null
     ? null
-    : { kind: "notice", key, origin: "field", target: { kind: "paste", url }, url, seq: 0 };
+    : { kind: "notice", key, origin: "field", target: { kind: "paste", url }, at: null, seq: 0 };
 }
 
 function savedCard({ id: itemId, originalUrl: url }: Readonly<Item>): Shown {
@@ -60,5 +60,12 @@ export function useShownCard(items: ReadonlyArray<Item>) {
     if (filled) deliver(visit);
   }, [deliver, filled, visit]);
 
-  return { shown, setShown, value, setValue, release };
+  const sequence = useRef(0);
+  const numbered = useCallback(() => {
+    sequence.current += 1;
+
+    return sequence.current;
+  }, []);
+
+  return { shown, setShown, numbered, value, setValue, release };
 }

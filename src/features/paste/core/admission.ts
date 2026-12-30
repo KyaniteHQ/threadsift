@@ -7,7 +7,7 @@ import type { Budgeted } from "../../access/core/agent-token-budget.ts";
 import type { Caller } from "../../access/core/caller.ts";
 import type { Refused } from "./paste-outcome.ts";
 
-const REFUSED: Refused = { kind: "refused" };
+export const REFUSED: Refused = { kind: "refused" };
 
 export function admitted<Result>(
   ports: Ports,

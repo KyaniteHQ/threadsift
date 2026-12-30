@@ -1,4 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
@@ -14,10 +15,10 @@ import { holdsNoContent } from "../../item/core/address-conditions.ts";
 import { itemRead } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
 import { queuedPage } from "../../item/core/pasted-item.ts";
-import { foundItem, knownItem, writeQueued, writeRun } from "./item-queue.ts";
-import type { Around, Existing, Paste, RunLink, Saved } from "./item-queue.ts";
+import { holdsEveryItem, holdsNoItems, holdsShortAddress } from "./item-held.ts";
+import { foundItem, writeRun } from "./item-queue.ts";
+import type { Paste, RunLink, Saved } from "./item-queue.ts";
 import type { ContentPolicy } from "./thread-requirements.ts";
-import { holdsEveryItem, holdsNoItem, holdsNoItems, holdsShortAddress } from "./unresolved-save.ts";
 
 interface Shown {
   readonly item: ListedItemRow | undefined;
@@ -65,29 +66,17 @@ export async function savedItem(
   return savedAs(ports, normalizedUrl, { item, open }, created);
 }
 
-export async function saveLinked(
-  ports: Ports,
-  paste: Readonly<Paste>,
-  link: Readonly<Link>,
-  existing: Existing,
-): Promise<Saved | null> {
-  const { db } = ports;
-
-  const around: Around | undefined =
-    existing === "keep" ? { guard: holdsNoItem(db, link.normalizedUrl) } : undefined;
-
-  return (await writeQueued(ports, paste, link, around)) ?? knownItem(db, link.normalizedUrl);
-}
-
 export function saveRun(
   ports: Ports,
   run: ReadonlyArray<RunLink>,
   addedByToken: number | null,
+  stands: Readonly<SQLWrapper>,
 ): ReturnType<typeof writeRun> {
   const { db } = ports;
   const added = run.flatMap((each) => (each.kind === "new" ? [each.link.normalizedUrl] : []));
   const held = run.flatMap((each) => (each.kind === "held" ? [each.normalizedUrl] : []));
   const unchanged = and(
+    sql`${stands}`,
     holdsNoItems(db, added),
     held.length === 0 ? evenIfOvertaken(sql`1`) : holdsEveryItem(db, held),
   );

@@ -9,7 +9,6 @@ import type { Place } from "./place.ts";
 export const LIBRARY_PATH = "/";
 export const SETTINGS_PATH = "/settings";
 export const HIGHLIGHTS_PATH = "/highlights";
-export const IMPORT_PATH = "/import";
 export const BOT_SETUP_PATH = "/bot-setup";
 export const RESET_PATH = "/reset";
 
@@ -29,7 +28,7 @@ export type SettingId = (typeof SETTING_IDS)[number];
 
 const SETTING_PREFIX = `${SETTINGS_PATH}/`;
 
-const PLAIN_PATHS = [IMPORT_PATH, BOT_SETUP_PATH, RESET_PATH] as const;
+const PLAIN_PATHS = [BOT_SETUP_PATH, RESET_PATH] as const;
 
 export type PagePath =
   | (typeof PLAIN_PATHS)[number]

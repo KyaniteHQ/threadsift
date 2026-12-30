@@ -61,3 +61,21 @@
   padding-block: var(--s3) var(--s4);
   background: var(--band);
 }
+.restore-bar {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: var(--signal-h);
+  border: 0;
+  background: var(--signal-track);
+  color: var(--signal);
+}
+.restore-bar::-webkit-progress-bar {
+  background: transparent;
+}
+.restore-bar::-webkit-progress-value {
+  background: var(--signal);
+}
+.restore-bar::-moz-progress-bar {
+  background: var(--signal);
+}

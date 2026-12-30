@@ -16,6 +16,7 @@ import type { Instance } from "../sample-instance/instance.ts";
 import { launchRig } from "../sample-instance/rig.ts";
 import type { Rig } from "../sample-instance/rig.ts";
 import { buildApp, inScratch } from "../sample-instance/scratch.ts";
+import { seedWaitingLinks } from "../sample-instance/seed-waiting-links.ts";
 import { seeded } from "../sample-instance/seeded.ts";
 import { browserCookie, cookieOf } from "../sample-instance/signed-in-page.ts";
 import { measure } from "../screenshots/measure.ts";
@@ -37,7 +38,6 @@ const AT_ONCE = 8;
 const SHOWS = {
   library: ["searchbox", SEARCH_LABEL],
   highlights: ["searchbox", "Search highlights and notes"],
-  import: ["textbox", "Links"],
   "bot-setup": ["textbox", "Webhook address"],
   settings: ["navigation", PAGE.settings.title],
 } as const satisfies Readonly<Record<PageName, Landmark>>;
@@ -120,6 +120,9 @@ await inScratch("threadsift-screens-", async (scratch, held) => {
     startInstance(REPOSITORY_ROOT, emptyFolder, held),
   ]);
   const hard = await seedHardItems(instance);
+
+  seedWaitingLinks(instance);
+
   const screens = screensOf(instance, empty, Object.values({ ...ids, ...hard }));
   const problems: Array<string> = [];
 

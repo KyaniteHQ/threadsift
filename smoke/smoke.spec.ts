@@ -4,7 +4,7 @@ import { z } from "zod";
 import { setUp, signOutAndIn } from "./access-flow.ts";
 import { deleteWithUndo } from "./delete-flow.ts";
 import { expectAnswerHeaders, watchContext } from "./document-checks.ts";
-import { importList } from "./import-flow.ts";
+import { pasteManyLinks } from "./many-links-flow.ts";
 import { passkeyOnThisDevice } from "./passkey-flow.ts";
 import { everyPage } from "./places-flow.ts";
 import { readXThread } from "./reader-flows.ts";
@@ -20,7 +20,7 @@ const RESTORE_URL = z.url().parse(process.env["THREADSIFT_SMOKE_RESTORE_URL"]);
 
 const SECOND_START_MS = 120_000;
 
-test("first run and daily use: set up, sign out and in, save and read, keep a Note and a Highlight, search, import, delete and open every page", async ({
+test("first run and daily use: set up, sign out and in, save and read, keep a Note and a Highlight, search, paste a list of links, delete and open every page", async ({
   page,
 }) => {
   const expectNoCspViolations = await watchContext(page.context());
@@ -39,7 +39,7 @@ test("first run and daily use: set up, sign out and in, save and read, keep a No
     await test.step("read a saved page, save its Note twice, keep two Highlights and remove one", () =>
       keptNoteAndHighlight(page));
   await test.step("find the Note by one of its words", () => searchFindsNote(page));
-  await test.step("import a list of links", () => importList(page));
+  await test.step("paste a list of links", () => pasteManyLinks(page));
   await test.step("delete an Item, undo, and delete it again", () => deleteWithUndo(page));
   await test.step("open every page from the menu", () => everyPage(page, kept));
   await test.step("the pages reported no Content-Security-Policy violation", () =>

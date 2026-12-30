@@ -13,26 +13,38 @@ export type Naming =
   | { readonly kind: "alias"; readonly shortLink: string }
   | { readonly kind: "identity"; readonly link: Link; readonly addresses: ReadonlyArray<string> };
 
-interface AliasedItem extends Link {
+export interface HeldLink extends Link {
   readonly address: string;
 }
 
 const held = alias(items, "held");
 
+export function storedAddressesRead(db: Database, links: ReadonlyArray<Link>) {
+  const keys = links.map(({ normalizedUrl }) => normalizedUrl);
+  const paths = [...new Set(keys.flatMap((key) => storedAddressPaths(key)))];
+  const { statement, found } = matchingAddresses(db, keys, paths);
+
+  return {
+    statement,
+    found: (rows: StoredKeys): ReadonlyMap<string, string> =>
+      new Map(
+        [...found(rows)].flatMap(([key, [best]]) => (best === undefined ? [] : [[key, best]])),
+      ),
+  };
+}
+
 export async function storedAddresses(
   db: Database,
   links: ReadonlyArray<Link>,
-): Promise<Map<string, string>> {
-  const keys = links.map(({ normalizedUrl }) => normalizedUrl);
-  const paths = [...new Set(keys.flatMap((key) => storedAddressPaths(key)))];
-  const matching = await matchingAddresses(db, keys, paths);
+): Promise<ReadonlyMap<string, string>> {
+  const { statement, found } = storedAddressesRead(db, links);
 
-  return new Map(
-    [...matching].flatMap(([key, [best]]) => (best === undefined ? [] : [[key, best]])),
-  );
+  return found(await statement);
 }
 
-async function matchingAddresses(
+type StoredKeys = ReadonlyArray<{ readonly key: string }>;
+
+function matchingAddresses(
   db: Database,
   keys: ReadonlyArray<string>,
   paths: ReadonlyArray<string>,
@@ -43,30 +55,40 @@ async function matchingAddresses(
     cross join ${items} as ${held}
     where ${held.normalizedUrl} = path.value or
     (${held.normalizedUrl} >= path.value || '?' and ${held.normalizedUrl} < path.value || '@')`;
-  const rows = await db
+  const statement = db
     .select({ key: items.normalizedUrl })
     .from(items)
     .where(paths.length === 0 ? exact : sql`${exact} or ${items.normalizedUrl} in (${candidates})`)
     .orderBy(asc(items.id));
-  const found = new Map<string, ReadonlyArray<string>>();
-  for (const { key } of rows) {
-    if (wanted.has(key)) {
-      found.set(key, [key, ...(found.get(key) ?? [])]);
-      continue;
-    }
-    const identity = parseLink(key).normalizedUrl;
-    if (wanted.has(identity)) found.set(identity, [...(found.get(identity) ?? []), key]);
-  }
-  return found;
+
+  return {
+    statement,
+    found: (rows: StoredKeys) => {
+      const found = new Map<string, ReadonlyArray<string>>();
+
+      for (const { key } of rows) {
+        if (wanted.has(key)) {
+          found.set(key, [key, ...(found.get(key) ?? [])]);
+          continue;
+        }
+
+        const identity = parseLink(key).normalizedUrl;
+
+        if (wanted.has(identity)) found.set(identity, [...(found.get(identity) ?? []), key]);
+      }
+
+      return found;
+    },
+  };
 }
 
 async function addressesOf(db: Database, link: Readonly<Link>): Promise<ReadonlyArray<string>> {
   const paths = storedAddressPaths(link.normalizedUrl);
   if (paths.length === 0) return [];
 
-  const known = await matchingAddresses(db, [link.normalizedUrl], paths);
+  const { statement, found } = matchingAddresses(db, [link.normalizedUrl], paths);
 
-  return known.get(link.normalizedUrl) ?? [];
+  return found(await statement).get(link.normalizedUrl) ?? [];
 }
 
 export async function storedLink(db: Database, address: string): Promise<Link> {
@@ -91,12 +113,10 @@ export async function namingOf(db: Database, absoluteUrl: string): Promise<Namin
   };
 }
 
-export async function aliasedItem(
-  db: Database,
-  shortLink: string,
-): Promise<AliasedItem | undefined> {
-  const [found] = await db
+export function aliasedItemsRead(db: Database, shortLinks: ReadonlyArray<string>) {
+  return db
     .select({
+      shortLink: sql<string>`${itemAliases.normalizedUrl}`.as("short_link"),
       normalizedUrl: items.normalizedUrl,
       kind: items.kind,
       source: items.source,
@@ -104,9 +124,7 @@ export async function aliasedItem(
     })
     .from(itemAliases)
     .innerJoin(items, eq(items.id, itemAliases.itemId))
-    .where(eq(itemAliases.normalizedUrl, shortLink));
-
-  return found;
+    .where(among(itemAliases.normalizedUrl, shortLinks));
 }
 
 function firstStored(addresses: ReadonlyArray<string>): SQL {
@@ -116,8 +134,5 @@ function firstStored(addresses: ReadonlyArray<string>): SQL {
 export function namedItem(naming: Readonly<Naming>): SQL {
   if (naming.kind === "identity") return firstStored(naming.addresses);
 
-  const aliased = sql`(select ${itemAliases.itemId} from ${itemAliases} where ${itemAliases.normalizedUrl} = ${naming.shortLink})`;
-  const holder = sql`(select ${held.id} from ${items} as ${held} where ${held.normalizedUrl} = ${naming.shortLink})`;
-
-  return sql`${items.id} = coalesce(${aliased}, ${holder})`;
+  return sql`${items.id} = (select ${itemAliases.itemId} from ${itemAliases} where ${itemAliases.normalizedUrl} = ${naming.shortLink})`;
 }

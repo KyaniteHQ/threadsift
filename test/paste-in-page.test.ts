@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { describe, it, vi, onTestFinished } from "vitest";
 
-import { FETCH_DEADLINE_MS } from "../src/core/contract/request-waits.ts";
+import { LINK_OPENING_MS } from "../src/core/contract/request-waits.ts";
 import { useSave } from "../web/src/store/library-upkeep.ts";
 import { loaded } from "../web/src/store/list-answers.ts";
 import type { Reads } from "../web/src/store/list-state.ts";
@@ -32,7 +32,7 @@ describe("a link pasted in the web app", () => {
 
     assert.equal(saved.kind, "item");
     assert.equal(timeout.mock.calls.length, 1);
-    assert.ok(Number(timeout.mock.calls[0]?.[0]) > FETCH_DEADLINE_MS);
+    assert.ok(Number(timeout.mock.calls[0]?.[0]) > LINK_OPENING_MS);
     assert.equal(reload.mock.calls.length, 1);
   });
 });

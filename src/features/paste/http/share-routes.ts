@@ -6,6 +6,7 @@ import { SHARE_PATH, prefillOf, shareAddress } from "../../../core/contract/shar
 import type { ShareArrival } from "../../../core/contract/share-address.ts";
 import { sharedContentOf } from "../../../core/contract/shared-link.ts";
 import type { SharedContent } from "../../../core/contract/shared-link.ts";
+import { unsavedCodeOf } from "../../../core/contract/waiting-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import { pasteLink } from "../core/paste.ts";
@@ -24,6 +25,14 @@ async function savedFrom(ports: Ports, link: string): Promise<ShareArrival> {
   switch (saved.kind) {
     case "refused": {
       return prefillOf(link, "private");
+    }
+
+    case "unsaved": {
+      return prefillOf(link, unsavedCodeOf(saved.state));
+    }
+
+    case "overtaken": {
+      return prefillOf(link, null);
     }
 
     case "restoring": {

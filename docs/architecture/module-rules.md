@@ -13,6 +13,13 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 - `heldBatch` and `commit` put the Restore check first. They answer null when the condition of the caller fails, and throw when a Restore holds the Library. `whileOpen` turns that error into an answer, so a route calls them inside it.
 - Check the Library that a tab shows (`showsLibrary`) in the batch of the write. A read before the write can be out of date.
 
+## waiting-links
+
+- A try first writes a new `claim` into the row (`tryBegun`, `dueTries`). Every later write of that try carries `tryStands` in its guard. It holds while the row still has the claim and the Library is the same, so a late answer changes nothing after a newer try, a removal or a Restore.
+- `waitingLinksRemoved` goes into the batch that adds the Item or the Short-link alias. `itemInsert` calls it for the address of a new Item, and `save-link.ts` for a short link and for the address that Fix address replaces.
+- `waitingLinkReplaced` runs after the write of the new address in the same batch, and removes the old row only while the new address has one.
+- `storedUnopened` writes a row only while no Item and no alias holds the address, and checks that inside the statement.
+
 ## stored-files
 
 - `restoredFiles` reserves, lets the caller write the bytes, and then gives `holds` and `writes`. Both go into the batch that moves the cursor. The job hands over `written`, so that an attempt that lost its claim deletes its files.

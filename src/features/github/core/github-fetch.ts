@@ -10,12 +10,11 @@ import type { GuardOutcome, Page } from "../../../core/kernel/fetch-guard.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { Fetched } from "../../source/core/details.ts";
-import { apiPolicy, rejectsToken, requestApi } from "./github-api.ts";
+import { apiPolicy, isNotFound, rejectsToken, requestApi } from "./github-api.ts";
 import type { ApiOutcome, GithubRun, Waiting } from "./github-api.ts";
 import { withCurrentCredential } from "./github-credential.ts";
 import type { RateLimit } from "./github-rate-limit.ts";
 
-const NOT_FOUND = 404;
 const MARKDOWN_NAME = /\.(?:md|markdown)$/iu;
 const NO_LICENSE = "NOASSERTION";
 const README_ANSWER_BYTES = 768 * 1024;
@@ -104,7 +103,7 @@ function waitingFetched({ until, limited }: Readonly<Waiting>): Fetched {
   return { status: "waiting", until, limited, wait: GITHUB_WAIT };
 }
 
-function pathOf({ owner, name }: Readonly<RepositoryRef>): string {
+export function pathOf({ owner, name }: Readonly<RepositoryRef>): string {
   return `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
 }
 
@@ -117,13 +116,7 @@ function readmeFrom(outcome: Readonly<ApiOutcome>, tokenSent: boolean): Readme {
 
   if (outcome.kind === "waiting") return outcome;
 
-  if (
-    outcome.kind === "failed" &&
-    outcome.reason === "status" &&
-    outcome.httpStatus === NOT_FOUND
-  ) {
-    return WITHOUT_README;
-  }
+  if (isNotFound(outcome)) return WITHOUT_README;
 
   return { kind: "failed", status: failureOf(outcome, tokenSent) };
 }
