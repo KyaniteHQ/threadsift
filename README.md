@@ -28,7 +28,7 @@ that costs money or changes something I already have.
 
 ### See what an Item says before you read it
 
-An agent writes a Digest for each Item that has text: a clean title, a Topic, up to 3 Tags and at most 5 Key points, in the language you choose. A short post in that language gets no Key points, because you read it as fast. For an X thread, the agent also keeps up to 3 comments that add something and says what each one adds, unless the comment is shorter than that. A Kept comment adds a fact, a fix, a working link or command, first-hand experience or a real counterargument. Once a thread has a Digest, its Item in the library counts them, such as `64 comments, 5 kept`. Comments you highlighted stay visible even if the agent skipped them.
+An agent writes a Digest for each Item that has text: a clean title, a Topic, up to 3 Tags and at most 5 Key points, in the language you choose. A short post in that language gets no Key points, because you read it as fast. For an X thread, the agent also keeps up to 3 comments that add something and says what each one adds, unless the comment is shorter than that. A Kept comment adds a fact, a fix, a working link or command, first-hand experience or a real counterargument. Once a thread has a Digest, its Item in the library counts them, such as `64 comments, 3 kept`. Comments you highlighted stay visible even if the agent skipped them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/reader-dark.webp">
@@ -52,7 +52,7 @@ In the Reader, select a passage from the post text or a comment to keep it as a 
 
 ### See what belongs together
 
-The agent picks up to five Related Items for each new Item and gives a one-line reason for each. The name of a Topic opens the library filtered by that Topic.
+The agent picks up to five Related Items for each new Item and gives a one-line reason for each. The name of a Topic opens the library filtered by that Topic. At most once a day, the agent files Items under fewer and clearer Topics and Tags, and you can undo that for 7 days.
 
 ### Choose a look
 
@@ -77,7 +77,7 @@ The 4 Themes are Light, Dark, Sepia and System, which follows your device. You c
 - Paste many links at once into the same box, or choose or drop a file of links there, such as the bookmarks that a browser exports or Reddit's `saved_posts.csv`.
 - Share a link from your phone. You can install Threadsift as a web app, and the Android Share menu sends the link into the same Paste.
 - Save a web page from your own browser tab with the Extension, also one that needs your sign-in. The Extension works in desktop Chrome and Firefox. In a Reddit tab it saves only the link, because Threadsift reads no Reddit text. A Reddit Item holds the title and the link, shows the post in Reddit's own box, and takes the text when you paste it yourself.
-- Let a script or an agent search, read, add and correct Items with the HTTP API and an agent token you create in Settings. Give your agent [the API guide](skills/threadsift-api/SKILL.md), which is a skill file. `/api/v1/openapi.json` on your Instance describes each call.
+- Let a script or an agent search, read, add, correct and delete Items with the HTTP API and an agent token you create in Settings. Give your agent [the API guide](skills/threadsift-api/SKILL.md), which is a skill file. `/api/v1/openapi.json` on your Instance describes each call.
 - Send X links to your Threadsift bot. The bot reads each post, its replies, its photos and the posts it quotes, and saves them back to Threadsift. The [Threadsift bot guide](bot/README.md) says how to install the bot, and the Bot setup page of the app walks through it.
 
 ## Bring your own AI

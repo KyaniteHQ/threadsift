@@ -4,7 +4,7 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 
 ## All of them
 
-- A condition is one of two kinds. Some are a whole question, such as `sessionIsLive` or `holdsNoRestore`, and work in any statement and in a guard. Others name the columns of a table, such as `digestStillOwed`, `hasDigestSource` and `hasDigestContent`, which read `items`, and work only in a statement that reads or writes that table.
+- A condition is one of two kinds. Some are a whole question, such as `sessionIsLive` or `holdsNoRestore`, and work in any statement and in a guard. Others name the columns of a table, such as `digestStillOwed` and `hasDigestSource`, which read `items`, and work only in a statement that reads or writes that table.
 - A write that finds its row in another state changes nothing and gives no error. The caller sees it in the rows that the write returns, or puts the condition in the guard of the batch.
 - "Before" and "after" mean the place in one batch. A Change puts what must read the old rows in `before` ([how](database-and-search.md#guarded-batches)).
 

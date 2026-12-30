@@ -185,7 +185,7 @@ The owner's one free-text note on an Item.
 _Avoid_: Comment, annotation, memo
 
 **Highlights page**:
-The page that lists every Highlight, with the note on it, and every Note across the library.
+The page that lists every Highlight and every Note across the library. Its search also finds a Highlight by the note on it, which the page does not show.
 _Avoid_: Clippings, journal, notebook
 
 **Export**:
