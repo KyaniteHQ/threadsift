@@ -186,6 +186,7 @@ One token is off the scale: `--link-pad`, which fills a link up to the size of a
 - An action that cannot work says why beside the control, tied with `aria-describedby`.
 - The danger button shows its press with an inner ring, because its mark loses contrast on the press fill.
 - In forced colours a checked segment uses `Highlight` and `HighlightText` with `forced-color-adjust` off, because Chromium otherwise draws a backplate behind its text.
+
 ### Forms
 
 - Help sits in the tooltip of an info button that a press opens too, because touch has no hover. A cost, a limit or a state the person must know first stays in sight.
