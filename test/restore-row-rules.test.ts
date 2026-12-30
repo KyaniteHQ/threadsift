@@ -32,6 +32,28 @@ const NOT_COMPARED: Readonly<Record<string, string>> = {
   catalog_is_one_row: "checkedOneRow refuses the row",
 };
 
+const STORED_TOPIC_FAILURES = [
+  "gave-up",
+  "invalid-effort",
+  "wrong-key",
+  "model-not-found",
+  "no-json",
+  "declined",
+  "cut-off",
+  "unreachable",
+  "timeout",
+  "refused",
+  "redirected",
+  "provider-busy",
+  "not-configured",
+  "cli-not-started",
+  "provider-unavailable",
+  "key-needed",
+  "secret-missing",
+  "bot-error",
+  "bot-busy",
+];
+
 const proposed = (from: string, into: string): Groups => [
   { kind: [...PROPOSAL_KINDS, UNKNOWN], [from]: [1, 2], [into]: [1, 2] },
 ];
@@ -78,6 +100,7 @@ const GROUPS: Readonly<Partial<Record<TableName, Groups>>> = {
     { position: [-1, 0, RELATED_MAX - 1, RELATED_MAX] },
     { reason: ["", "\u0000", "\u0000a", "a"] },
   ],
+  topic_pages: [{ failure: [null, ...STORED_TOPIC_FAILURES] }],
   log_entries: [{ action: [...LOG_ACTIONS, UNKNOWN], path: [null, "a.md"] }],
   proposals: [
     {
