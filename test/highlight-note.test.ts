@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 
-import { afterAll, beforeAll, describe, it } from "vitest";
+import { is } from "drizzle-orm";
+import { SQLiteSelectBase } from "drizzle-orm/sqlite-core";
+import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import { z } from "zod";
 
 import { HighlightConflictSchema } from "../src/core/contract/highlight-contract.ts";
@@ -18,6 +20,12 @@ import { highlightPath, keepPassage, notePassage, textHolding } from "./passage-
 const PASSAGE = "The numbat passage.";
 
 const PartSchema = z.object({ highlight: z.number(), body: z.string() });
+
+function readsHighlight(queries: Parameters<Instance["core"]["db"]["batch"]>[0]): boolean {
+  return queries.some(
+    (query) => is(query, SQLiteSelectBase) && query.toSQL().sql.includes('"note_revision"'),
+  );
+}
 
 describe("the owner's note on a Highlight", () => {
   let instance: Instance;
@@ -108,15 +116,33 @@ describe("the owner's note on a Highlight", () => {
     assert.deepEqual(await noteOf(itemId), { body: null, revision: 2 });
   });
 
-  it("keeps one of two saves that arrive together and refuses the other", async () => {
-    const { itemId, path } = await freshHighlight();
+  it("keeps one of two saves that read the same revision before either writes, and refuses the other", async () => {
+    const { itemId, id, path } = await freshHighlight();
     const bodies = ["From the phone", "From the desk"];
+    const { db } = instance.core;
+    const batch = db.batch.bind(db);
+    const bothRead = Promise.withResolvers<null>();
+    let reads = 0;
+
+    vi.spyOn(db, "batch").mockImplementation(async (...args: Parameters<typeof batch>) => {
+      const rows = await batch(...args);
+
+      if (readsHighlight(args[0])) {
+        reads += 1;
+        if (reads === bodies.length) bothRead.resolve(null);
+        await bothRead.promise;
+      }
+
+      return rows;
+    });
+
     const answers = await Promise.all(bodies.map((body) => put(path, body, 0)));
     const kept = bodies.find((_, at) => answers[at]?.status === 200);
 
     assert.ok(kept !== undefined);
     assert.ok(answers.some(({ status }) => status === 409));
     assert.deepEqual(await noteOf(itemId), { body: kept, revision: 1 });
+    assert.deepEqual(partsOf(itemId), [{ highlight: id, body: `${PASSAGE}\n${kept}` }]);
   });
 
   it("goes with its Highlight, which stays when the screen that removes it shows an older note", async () => {

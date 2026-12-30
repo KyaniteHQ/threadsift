@@ -12,10 +12,10 @@ export function exceedsNoteLimit(body: string): boolean {
 
 const BodySchema = z
   .string()
-  .refine((body) => body.isWellFormed(), "a Note is well-formed Unicode")
+  .refine((body) => body.isWellFormed(), "a note is well-formed Unicode")
   .refine(
     (body) => !exceedsNoteLimit(body),
-    `a Note holds at most ${String(NOTE_MAX_CODE_POINTS)} code points`,
+    `a note holds at most ${String(NOTE_MAX_CODE_POINTS)} code points`,
   );
 
 export const NoteViewSchema = z.object({ body: z.string().nullable(), revision: WholeCount });

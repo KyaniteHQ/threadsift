@@ -263,12 +263,7 @@ export async function searchRebuilt(
 
   const [rows, comments, marked] = await db.batch(indexedReads(db, ids));
   const own = await Promise.all(rows.map((row) => ownParts(files, row)));
-  const noted = marked.map(({ itemId, kind, exact, note, highlightId }) => ({
-    itemId,
-    kind,
-    body: highlightWords({ exact, note }),
-    highlightId,
-  }));
+  const noted = marked.map((row) => Object.assign(row, { body: highlightWords(row) }));
   const parts = [...own.flat(), ...comments, ...noted];
 
   return {

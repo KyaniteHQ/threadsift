@@ -1,8 +1,9 @@
 import { eq, sql } from "drizzle-orm";
 
 import type { Highlight } from "../../../core/contract/highlight-contract.ts";
+import { resultsOf } from "../../../core/kernel/batch-results.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { guardedWrites, unlessRefused } from "../../../core/kernel/guards.ts";
+import { guardedResults } from "../../../core/kernel/guards.ts";
 import {
   LIBRARY_CHANGED,
   libraryRead,
@@ -12,7 +13,7 @@ import {
 import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/library-identity.ts";
 import { items } from "../../../core/schema/schema.ts";
 import { atNoteRevision, highlightOf, oneHighlight } from "./highlights.ts";
-import type { HighlightPlace } from "./highlights.ts";
+import type { HighlightIds } from "./highlights.ts";
 import { revisionOf, revisionRead } from "./item-revision-read.ts";
 import { highlightsDropped } from "./item-withdrawal.ts";
 import { staleCommentParts } from "./search-comments.ts";
@@ -25,28 +26,30 @@ type RemovedHighlight =
 
 export async function removeHighlight(
   db: Database,
-  place: HighlightPlace,
+  ids: HighlightIds,
   noteRevision: number,
   shown: ShownLibrary,
 ): Promise<RemovedHighlight> {
-  const { itemId, highlightId } = place;
-  const removed = await unlessRefused(() =>
-    db.batch(
-      guardedWrites(db, sql`${showsLibrary(shown)} and ${atNoteRevision(place, noteRevision)}`, [
-        ...highlightsDropped(db, itemId, [highlightId]),
-        revisionRead(db, itemId),
-        staleCommentParts(db, eq(items.id, itemId)),
-      ] as const),
-    ),
+  const { itemId, highlightId } = ids;
+  const raised = revisionRead(db, itemId);
+  const writes = [
+    ...highlightsDropped(db, itemId, [highlightId]),
+    raised,
+    staleCommentParts(db, eq(items.id, itemId)),
+  ];
+  const removed = await guardedResults(
+    db,
+    sql`${showsLibrary(shown)} and ${atNoteRevision(ids, noteRevision)}`,
+    writes,
   );
 
   if (removed !== null) {
-    const [, , , revised] = removed;
+    const itemRevision = revisionOf(itemId, resultsOf(writes, removed)(raised));
 
-    return { kind: "removed", itemRevision: revisionOf(itemId, revised) };
+    return { kind: "removed", itemRevision };
   }
 
-  const [[row], identity] = await db.batch([oneHighlight(db, place), libraryRead(db)]);
+  const [[row], identity] = await db.batch([oneHighlight(db, ids), libraryRead(db)]);
 
   if (!readShows(shown, identity)) return LIBRARY_CHANGED;
 

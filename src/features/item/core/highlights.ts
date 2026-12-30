@@ -80,21 +80,21 @@ export function highlightRows(db: Database, itemId: number) {
     .orderBy(asc(highlights.id));
 }
 
-export interface HighlightPlace {
+export interface HighlightIds {
   readonly itemId: number;
   readonly highlightId: number;
 }
 
-function highlightAt({ itemId, highlightId }: HighlightPlace): SQL {
+function highlightAt({ itemId, highlightId }: HighlightIds): SQL {
   return sql`${highlights.id} = ${highlightId} and ${highlights.itemId} = ${itemId}`;
 }
 
-export function oneHighlight(db: Database, place: HighlightPlace) {
-  return db.select().from(highlights).where(highlightAt(place));
+export function oneHighlight(db: Database, ids: HighlightIds) {
+  return db.select().from(highlights).where(highlightAt(ids));
 }
 
-export function atNoteRevision(place: HighlightPlace, revision: number): SQL {
-  return sql`exists (select 1 from ${highlights} where ${highlightAt(place)} and ${highlights.noteRevision} = ${revision})`;
+export function atNoteRevision(ids: HighlightIds, revision: number): SQL {
+  return sql`exists (select 1 from ${highlights} where ${highlightAt(ids)} and ${highlights.noteRevision} = ${revision})`;
 }
 
 export function highlightsViewOf(
