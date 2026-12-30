@@ -47,8 +47,10 @@ export function staleCommentParts(db: Database, scope: Readonly<SQLWrapper>) {
 export function commentPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
-  comments: ReadonlyArray<Readonly<{ id: string; body: string | null }>>,
+  comments: ReadonlyArray<Readonly<{ id: string; body: string | null }>> | undefined,
 ) {
+  if (comments === undefined) return [];
+
   const parts = comments.flatMap(({ id, body }) =>
     body === null || body.trim() === ""
       ? []

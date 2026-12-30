@@ -84,7 +84,6 @@ export function useReaderControls({
   attend,
   writes,
   pane,
-  focusTaken,
 }: Readonly<{
   list: ListState;
   query: string;
@@ -92,7 +91,6 @@ export function useReaderControls({
   attend: (attention: Attention) => void;
   writes: Writes;
   pane: RefObject<HTMLElement | null>;
-  focusTaken: boolean;
 }>): ReaderState {
   const { openId } = route;
   const reading = useReading(list, route, query);
@@ -103,6 +101,8 @@ export function useReaderControls({
     listed: listedIn(list, openId),
     remove,
   });
+
+  const { wanted: focusTaken } = useShell().searchKey;
 
   useReturnFocus({ list, openId, reading, attend, pane, heirRef, focusTaken });
 

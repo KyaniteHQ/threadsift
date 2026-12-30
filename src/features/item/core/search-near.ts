@@ -6,13 +6,10 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { wordQuery } from "./search-rank.ts";
 import type { Wanted } from "./search-rank.ts";
 
-const CLOSE_WORDS_MAX = 8;
 const CANDIDATES_MAX = 300;
 const REPAIRS_MAX = 5;
-const LONGER_BY_MAX = 6;
 const ONE_ERROR_FROM = 4;
 const TWO_ERRORS_FROM = 8;
-const LONGER_WORD_COST = 0.5;
 const LAST_CODE_POINT = "\u{10FFFF}";
 
 interface HeldWord {
@@ -58,22 +55,19 @@ function repairs(term: string, held: ReadonlyArray<HeldWord>): ReadonlyArray<str
   const most = errorsAllowed(term);
   const near = held
     .flatMap(({ word, parts }) => {
-      const letters = Array.from(word);
-      const start = errorsBetween(typed, letters.slice(0, typed.length)) + LONGER_WORD_COST;
-      const cost = Math.min(errorsBetween(typed, letters), start);
+      const cost = errorsBetween(typed, Array.from(word));
 
       return cost <= most ? [{ word, parts, cost }] : [];
     })
     .toSorted((one, other) => one.cost - other.cost || other.parts - one.parts);
-  const closest = near[0]?.cost ?? 0;
 
   return near
     .slice(0, REPAIRS_MAX)
-    .flatMap(({ word, cost }) => (cost <= closest + LONGER_WORD_COST ? [word] : []));
+    .flatMap(({ word, cost }) => (cost === near[0]?.cost ? [word] : []));
 }
 
 export function heldWords(db: Database, terms: ReadonlyArray<string>) {
-  const queries = JSON.stringify(terms.slice(0, CLOSE_WORDS_MAX).map((term) => wordQuery(term)));
+  const queries = JSON.stringify(terms.map((term) => wordQuery(term)));
 
   return db
     .select({ at: sql<number>`wanted.key` })
@@ -95,7 +89,7 @@ function candidateQuery(db: Database, term: string) {
       and(
         gte(word, first),
         lt(word, first + LAST_CODE_POINT),
-        between(sql`length(${word})`, length - errors, length + errors + LONGER_BY_MAX),
+        between(sql`length(${word})`, length - errors, length + errors),
       ),
     )
     .orderBy(desc(sql`substr(${word}, 1, 2) = ${first + second}`), desc(parts), word)
@@ -117,10 +111,9 @@ async function repairsOf(
 
 export async function closeWords(
   db: Database,
-  typed: ReadonlyArray<string>,
+  terms: ReadonlyArray<string>,
   heldAt: Awaited<ReturnType<typeof heldWords>>,
 ): Promise<Wanted | null> {
-  const terms = typed.slice(0, CLOSE_WORDS_MAX);
   const held = new Set(heldAt.map(({ at }) => at));
   const repaired = await repairsOf(
     db,

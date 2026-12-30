@@ -11,9 +11,12 @@ interface Mark {
   readonly end: number;
 }
 
-type Wanted = Readonly<{ words: ReadonlyArray<string>; whole: boolean }>;
+type SoughtTerm = Readonly<{ words: ReadonlyArray<string>; whole: boolean }>;
 
-function startOf(recent: ReadonlyArray<FoundWord>, { words, whole }: Wanted): number | undefined {
+function startOf(
+  recent: ReadonlyArray<FoundWord>,
+  { words, whole }: SoughtTerm,
+): number | undefined {
   const first = recent.length - words.length;
 
   if (first < 0) return undefined;

@@ -30,7 +30,7 @@ function folded(words: string): string {
   return words
     .replaceAll(DEFAULT_IGNORABLE, "")
     .replaceAll(ONE_LETTER_I, "i")
-    .replaceAll("Σ", "σ")
+    .replaceAll(/[Σς]/gu, "σ")
     .toLowerCase()
     .normalize("NFC")
     .replaceAll(ACCENTED_LATIN, (letter) => letter.normalize("NFD"))

@@ -12,6 +12,7 @@ describe("the words a search found are marked in the text as it is written", () 
     { text: "Fluß bei Köln und Café Noir", typed: "cafe koln", found: ["Köln", "Café"] },
     { text: "IŞIK almayan köşede; EKŞİ mayası", typed: "ışık ekşi", found: ["IŞIK", "EKŞİ"] },
     { text: "e\u0301cole ouverte", typed: "école", found: ["e\u0301cole"] },
+    { text: "Κόσμος και ΧΡΌΝΟΣ", typed: "ΚΌΣΜΟΣ χρόνος", found: ["Κόσμος", "ΧΡΌΝΟΣ"] },
     { text: "Ёлка и йод", typed: "йод", found: ["йод"] },
     { text: "Kubernetes pods, the KUBE way", typed: "kube", found: ["Kubernetes", "KUBE"] },
     { text: "a soft\u00ADware update", typed: "software a", found: ["a", "soft\u00ADware"] },

@@ -32,6 +32,7 @@ export function inSettings(
     path: "/settings",
     signOut,
     announce: () => {},
+    searchKey: { wanted: false, reached: () => {} },
   } as const;
 
   return createElement(

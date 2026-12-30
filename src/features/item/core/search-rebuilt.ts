@@ -2,8 +2,8 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { communityOf } from "../../../core/contract/link-place.ts";
-import { hostOf } from "../../../core/contract/links.ts";
+import { utf8Length } from "../../../core/contract/encoding.ts";
+import { MAX_ROW_BYTES } from "../../../core/contract/limits.ts";
 import {
   RESTORE_SEARCH_BYTES,
   RESTORE_SEARCH_ITEMS,
@@ -11,6 +11,7 @@ import {
 } from "../../../core/contract/restore-contract.ts";
 import { SEARCH_PART_KINDS } from "../../../core/contract/search-contract.ts";
 import type { SearchPartKind } from "../../../core/contract/search-contract.ts";
+import { searchText } from "../../../core/contract/search-terms.ts";
 import {
   digestOn,
   hasAheadDigest,
@@ -36,6 +37,7 @@ import {
 import { POST_TEXT_FILE, postTextOf } from "./post-text.ts";
 import { partChunks } from "./search-chunks.ts";
 import { INDEXED_BODY, readableOf } from "./search-comments.ts";
+import { linkBodies } from "./search-link.ts";
 import { jsonPartColumns, keyPointsBody, partJson, repositoryBody } from "./search.ts";
 
 function rowBytes(text: Readonly<SQLWrapper>): SQL {
@@ -109,7 +111,7 @@ function indexedReads(db: Database, ids: ReadonlyArray<number>) {
         lines: { keyPoints: digests.keyPoints, fromComments: digests.fromComments },
         topic: sql<string | null>`${topics.name}`.as("topic_name"),
         tagNames: linkedTagNames(items.id).as("tag_names"),
-        repository: { description: githubRepos.description, topics: githubRepos.topics },
+        repository: { topics: githubRepos.topics, description: githubRepos.description },
         note: notes.body,
         ahead: sql<boolean>`${hasAheadDigest(items.id)}`.mapWith(Boolean).as("ahead"),
       })
@@ -149,8 +151,7 @@ async function ownParts(
   item: ItemToIndex,
 ): Promise<ReadonlyArray<RebuiltPart>> {
   const bodies = {
-    site: hostOf(item.link.normalizedUrl),
-    community: communityOf(item.link),
+    ...linkBodies(item.link),
     title: item.title,
     author: item.author,
     "post-text": await postTextOf(files, item.id, item.text),
@@ -175,12 +176,6 @@ function unchanged(rows: ReadonlyArray<ItemToIndex>): SQL {
   return sql`not exists (select 1 from json_each(${read}) as read where not exists (select 1 from ${itemRevisions} where ${itemRevisions.itemId} = json_extract(read.value, '$[0]') and ${itemRevisions.revision} = json_extract(read.value, '$[1]')))`;
 }
 
-function rowsOf({ itemId, kind, body, highlightId }: RebuiltPart): ReadonlyArray<string> {
-  return partChunks(kind, body ?? "").map((chunk) =>
-    partJson(chunk, { i: itemId, k: kind, h: highlightId }),
-  );
-}
-
 function rebuiltPartWrites(
   db: Database,
   itemIds: ReadonlyArray<number>,
@@ -191,10 +186,27 @@ function rebuiltPartWrites(
     itemId: sql<number>`json_extract(part.value, '$.i')`.as("item_id"),
     highlightId: sql<number | null>`json_extract(part.value, '$.h')`.as("highlight_id"),
   };
+  const writes: Array<BatchItem<"sqlite">> = [
+    db.delete(searchParts).where(among(searchParts.itemId, itemIds)),
+  ];
+  const rows: Array<string> = [];
+
+  for (const { itemId, kind, body: whole, highlightId } of parts) {
+    for (const body of partChunks(kind, whole ?? "")) {
+      const row = partJson(body, { i: itemId, k: kind, h: highlightId });
+
+      if (utf8Length(row) <= MAX_ROW_BYTES) rows.push(row);
+      else {
+        const folded = searchText(body);
+
+        writes.push(db.insert(searchParts).values({ itemId, kind, body, highlightId, folded }));
+      }
+    }
+  }
 
   return [
-    db.delete(searchParts).where(among(searchParts.itemId, itemIds)),
-    ...jsonArrays(parts.flatMap((part) => rowsOf(part))).map((json) =>
+    ...writes,
+    ...jsonArrays(rows).map((json) =>
       db.insert(searchParts).select(
         db
           .select(columns)

@@ -71,7 +71,7 @@ function regeneratedItem(
 
 export function itemContentDropped(db: Database, itemId: number) {
   return [
-    itemPartsDropped(db, itemId, WITHDRAWN_PART_KINDS),
+    itemPartsDropped(db, eq(items.id, itemId), WITHDRAWN_PART_KINDS),
     db.delete(highlights).where(eq(highlights.itemId, itemId)),
   ] as const;
 }
@@ -93,7 +93,7 @@ export function redigestedItem(
   { generation, comments, fetched }: Readonly<Redigested>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [
-    itemPartsDropped(db, itemId, DIGEST_PART_KINDS),
+    itemPartsDropped(db, eq(items.id, itemId), DIGEST_PART_KINDS),
     ...reanchoredComments(db, itemId, comments.held, comments.staying),
     regeneratedItem(db, itemId, generation, fetched),
     ...commentPartWrites(db, eq(items.id, itemId), comments.staying),

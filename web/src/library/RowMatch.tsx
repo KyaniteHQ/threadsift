@@ -1,39 +1,36 @@
 import type { Item } from "../../../src/core/contract/item-wire.ts";
-import { TITLE_PART_KINDS } from "../../../src/core/contract/search-contract.ts";
-import type { SearchPartKind, SearchPlace } from "../../../src/core/contract/search-contract.ts";
-import { searchMarks } from "../../../src/core/contract/search-marks.ts";
+import type { SearchPartKind } from "../../../src/core/contract/search-contract.ts";
 import { Marked } from "./Marked.tsx";
-
-export interface RowFound {
-  readonly place: SearchPlace;
-  readonly words: ReadonlyArray<string>;
-}
 
 const PLACE_NAMES: Readonly<Record<SearchPartKind, string>> = {
   title: "In the original title",
   "digest-title": "In the title",
   "post-text": "In the text",
-  "key-points": "In the key points",
+  "key-points": "In the digest",
   topic: "Topic",
   tags: "Tags",
   author: "Author",
   community: "Community",
-  site: "Site",
+  site: "Website",
   repository: "In the repository",
   comment: "In a comment",
   highlight: "In your highlight",
   note: "In your note",
 };
 
-const TITLE_KINDS: ReadonlySet<SearchPartKind> = new Set(TITLE_PART_KINDS);
-
 export function RowMatch({
-  item: { shownTitle },
-  found: { place, words },
-}: Readonly<{ item: Item; found: RowFound }>) {
-  const { kind, text } = place;
+  item: { match, title, digestTitle, shownTitle },
+  words,
+}: Readonly<{ item: Item; words: ReadonlyArray<string> }>) {
+  if (match === undefined) return null;
 
-  if (TITLE_KINDS.has(kind) && searchMarks(shownTitle ?? "", words).length > 0) return null;
+  const { kind, text } = match;
+  const titles: Partial<Record<SearchPartKind, string | null>> = {
+    title,
+    "digest-title": digestTitle,
+  };
+
+  if (titles[kind] === shownTitle) return null;
 
   return (
     <p className="it-highlight it-match">

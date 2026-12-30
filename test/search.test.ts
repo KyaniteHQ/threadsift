@@ -20,7 +20,11 @@ const FILLER = 60;
 
 type Columns = NonNullable<Parameters<typeof storedItem>[1]>;
 
+const BEFORE_STORK = Array.from({ length: 320 }, (_, at) => `stab${String(at + 1000)}`).join(" ");
+
 const LINK = { source: "other", kind: "link", postText: null } as const satisfies Columns;
+
+const PODS = "Why Kubernetes pods stop with code 137";
 
 const at = (address: string) => ({ normalizedUrl: address, originalUrl: address });
 
@@ -33,9 +37,10 @@ const LIBRARY = {
   note: { ...LINK, title: "Left alone" },
   community: { ...LINK, source: "reddit", kind: "reddit-post", title: "Quiet", ...at(reddit) },
   site: { ...LINK, title: "Handbook", ...at("https://www.quarry.example/handbook") },
-  pods: { ...LINK, title: "Why Kubernetes pods stop with code 137" },
+  pods: { ...LINK, title: PODS },
   japanese: { ...LINK, title: "東京の地下鉄を一日で回る" },
   thai: { title: "Lunch", postText: "ถ้าอยากกินส้มตำ ให้ไปตลาดเช้า" },
+  stork: { title: "Small stork server", postText: BEFORE_STORK },
   buried: { title: "Paths", postText: `${"Stone. ".repeat(90)}Gravel **paths** drain.` },
 } as const satisfies Readonly<Record<string, Columns>>;
 
@@ -43,9 +48,13 @@ async function inFound(instance: Instance, queries: ReadonlyArray<string>) {
   const counts: Array<number> = [];
 
   await inOrder(queries, async (q) => {
-    const { search } = await instance.read("GET", `/api/items?q=${q}`, ItemListResponseSchema);
+    const { items, search } = await instance.read(
+      "GET",
+      `/api/items?q=${q}`,
+      ItemListResponseSchema,
+    );
 
-    counts.push(search?.close === true ? 0 : (search?.places.length ?? 0));
+    counts.push(search?.close === true ? 0 : items.length);
   });
 
   return counts;
@@ -92,12 +101,10 @@ describe("a search reads the whole library and says why each Item is found", () 
     (close: boolean) =>
     async ([query, name, kind, text]: Case) => {
       const { items, search, next } = await searched(query);
-      const id = ids.get(name);
 
-      assert.equal(items[0]?.id, id);
-      assert.equal(next, null);
-      assert.partialDeepStrictEqual(search, { close, places: [{ id, kind, text }] });
-      assert.equal(search?.places.length, items.length);
+      assert.equal(items[0]?.id, ids.get(name));
+      assert.deepEqual(items[0]?.match, { kind, text });
+      assert.deepEqual([search?.close, next], [close, null]);
     };
 
   const PATHS = "…Stone. Stone. Stone. Stone. Stone. Gravel paths drain.";
@@ -113,10 +120,12 @@ describe("a search reads the whole library and says why each Item is found", () 
     ["q=gravel&source=article", "buried", "post-text", PATHS],
     ["q=地下鉄", "japanese", "title", "東京の地下鉄を一日で回る"],
     ["q=ส้มตำ", "thai", "post-text", "ถ้าอยากกินส้มตำ ให้ไปตลาดเช้า"],
+    [`q=${PODS} reading ninth`, "pods", "title", PODS],
   ])("%s finds what holds every word", finds(false));
 
   it.for<Case>([
-    ["q=kubernets", "pods", "title", "Why Kubernetes pods stop with code 137"],
+    ["q=kubernets", "pods", "title", PODS],
+    ["q=stprk", "stork", "title", "Small stork server"],
     ["q=restore giraffe drill", "opened", "title", "Restore drill for a small server"],
     ["q=paths gravle drian&source=article", "buried", "post-text", PATHS],
   ])("%s finds what is close", finds(true));
@@ -131,13 +140,69 @@ describe("a search reads the whole library and says why each Item is found", () 
     assert.deepEqual([countOf("other"), countOf("article")], [FILLER, 1]);
   });
 
+  it("lists every close match that it counts, the one with the most words first", async () => {
+    const { items, counts, search } = await searched("q=restore small server zebra");
+
+    assert.equal(search?.close, true);
+    assert.deepEqual(
+      items.map(({ id }) => id),
+      [ids.get("opened"), ids.get("stork")],
+    );
+    assert.equal(
+      counts.sources.reduce((sum, { count }) => sum + count, 0),
+      items.length,
+    );
+  });
+
   it("finds nothing for a word that resembles no other, and refuses a cursor", async () => {
     const { items, search } = await searched("q=zebra");
     const refused = await instance.send("GET", "/api/items?q=gravel&cursor=1.1");
 
-    assert.deepEqual([items, search], [[], { close: false, words: ["zebra"], places: [] }]);
+    assert.deepEqual([items, search], [[], { close: false, words: ["zebra"] }]);
     assert.equal(refused.status, 400);
   });
+});
+
+it("finds words only in what the View, the Source, the Topic and the Tag leave", async (t) => {
+  const { instance } = await container(t);
+  const { db } = instance.core;
+  const wanted = { title: "Basalt", topicId: 1 } as const;
+
+  instance.database.exec("insert into topics (id, key, name) values (1, 'rock', 'Rock')");
+  instance.database.exec("insert into tags (id, key, name) values (1, 'dark', 'dark')");
+
+  const id = await storedItem(db, wanted);
+
+  await storedItem(db, { ...wanted, opened: true });
+  await storedItem(db, { ...wanted, ...LINK });
+  await storedItem(db, { ...wanted, topicId: null });
+  await storedItem(db, { ...wanted, title: "Granite" });
+  instance.database.exec("insert into item_tags (item_id, tag_id) select id, 1 from items");
+  await storedItem(db, wanted);
+  await fillSearch(instance.core);
+
+  const filters = "view=to-read&source=article&topic=rock&tag=dark";
+  const { items } = await instance.read(
+    "GET",
+    `/api/items?q=basalt&${filters}`,
+    ItemListResponseSchema,
+  );
+
+  assert.deepEqual(
+    items.map((item) => item.id),
+    [id],
+  );
+  assert.deepEqual(await inFound(instance, ["basalt"]), [5]);
+});
+
+it("indexes a text that grows past the limit of one statement, and the Item behind it", async (t) => {
+  const { instance } = await container(t);
+
+  await storedItem(instance.core.db, { postText: `${"\u0001".repeat(400_000)} obsidian` });
+  await storedItem(instance.core.db, { title: "Pumice" });
+  await fillSearch(instance.core);
+
+  assert.deepEqual(await inFound(instance, ["obsidian", "pumice"]), [1, 1]);
 });
 
 it("finds only the comments that the Reader shows", async (t) => {

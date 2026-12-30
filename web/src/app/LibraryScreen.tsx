@@ -6,7 +6,6 @@ import { screenTitle } from "../frame/screens.ts";
 import type { SignOutOwner } from "../frame/shell-context.ts";
 import { Announcement } from "../kit/Announcement.tsx";
 import { useAnnouncement } from "../kit/use-announcement.ts";
-import type { SearchKey } from "../library/use-library-view.ts";
 import type { Look } from "../look/look.ts";
 import { BotSetupPage, HighlightsPage, SettingsPage } from "./lazy-pages.tsx";
 import { Library } from "./Library.tsx";
@@ -19,14 +18,7 @@ function PageContent({
   look,
   arrived,
   route,
-  searchKey,
-}: Readonly<{
-  screen: PageName;
-  look: Look;
-  arrived: boolean;
-  route: Route;
-  searchKey: SearchKey;
-}>) {
+}: Readonly<{ screen: PageName; look: Look; arrived: boolean; route: Route }>) {
   switch (screen) {
     case "settings":
       return <SettingsPage />;
@@ -35,7 +27,7 @@ function PageContent({
     case "bot-setup":
       return <BotSetupPage />;
     case "library":
-      return <Library look={look} arrived={arrived} route={route} searchKey={searchKey} />;
+      return <Library look={look} arrived={arrived} route={route} />;
     default:
       return screen satisfies never;
   }
@@ -44,14 +36,14 @@ function PageContent({
 export function LibraryScreen({
   signOut,
   ...content
-}: Readonly<Omit<Parameters<typeof PageContent>[0], "searchKey"> & { signOut: SignOutOwner }>) {
+}: Readonly<Parameters<typeof PageContent>[0] & { signOut: SignOutOwner }>) {
   const { screen, look, route } = content;
   const { path } = route;
   const { announcement, announce } = useAnnouncement();
   const searchKey = useSearchKey(route);
   const shell = useMemo(
-    () => ({ look, screen, path, signOut, announce }),
-    [look, screen, path, signOut, announce],
+    () => ({ look, screen, path, signOut, announce, searchKey }),
+    [look, screen, path, signOut, announce, searchKey],
   );
 
   return (
@@ -59,7 +51,7 @@ export function LibraryScreen({
       <div className="frame">
         <ModuleBoundary path={path}>
           {screen === "library" ? null : <title>{screenTitle(screen)}</title>}
-          <PageContent {...content} searchKey={searchKey} />
+          <PageContent {...content} />
         </ModuleBoundary>
         <Announcement {...announcement} />
       </div>

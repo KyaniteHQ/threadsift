@@ -12,13 +12,12 @@ import { jsonPartColumns, partJson } from "./search.ts";
 
 type SavedLink = Readonly<Pick<LinkPlace, "source" | "normalizedUrl" | "originalUrl">>;
 
-function linkParts(link: SavedLink): ReadonlyArray<string> {
-  const bodies = {
-    site: hostOf(link.normalizedUrl),
-    community: communityOf({ ...link, community: null }),
-  };
+export function linkBodies(link: SavedLink & Readonly<Pick<LinkPlace, "community">>) {
+  return { site: hostOf(link.normalizedUrl), community: communityOf(link) };
+}
 
-  return Object.entries(bodies).flatMap(([kind, body]) =>
+function linkParts(link: SavedLink): ReadonlyArray<string> {
+  return Object.entries(linkBodies({ ...link, community: null })).flatMap(([kind, body]) =>
     body === null ? [] : [partJson(body, { u: link.normalizedUrl, k: kind })],
   );
 }

@@ -151,7 +151,9 @@ export function withKnown(
 }
 
 export function newerCopy(held: Readonly<Item>, copy: Readonly<Item>): Item {
-  const newest = copy.revision < held.revision ? held : copy;
+  const { match } = held;
+  const newest =
+    copy.revision < held.revision ? held : match === undefined ? copy : { ...copy, match };
 
   const opened = held.opened || copy.opened;
 

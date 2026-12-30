@@ -1,9 +1,10 @@
-import type { SearchPlace, SearchReport } from "../../../core/contract/search-contract.ts";
 import { searchPiece } from "../../../core/contract/search-marks.ts";
 import { projectText } from "../../../core/contract/text-projection.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { countQueries, filterCounts, itemConditions } from "./item-filters.ts";
 import type { ItemFilters } from "./item-filters.ts";
+import { listItems } from "./item-selection.ts";
+import type { ItemPlace } from "./item-selection.ts";
 import { closeWords, heldWords } from "./search-near.ts";
 import { PART_FACTS } from "./search-part-facts.ts";
 import { everyWord, matching, rankedItems } from "./search-rank.ts";
@@ -38,26 +39,26 @@ function answered(
   { words }: Wanted,
   close: boolean,
 ) {
-  const search: SearchReport = {
-    close,
-    words,
-    places: rows.map(({ id, ranked }): SearchPlace => ({
-      id,
-      kind: ranked.kind,
-      text: placeText(ranked, words),
-    })),
-  };
-
   return {
-    items: rows.map(({ ranked: _ranked, ...item }) => item),
+    items: rows.map(({ ranked, ...item }) => ({
+      ...item,
+      match: { kind: ranked.kind, text: placeText(ranked, words) },
+    })),
     next: null,
     counts: filterCounts(counts),
-    search,
+    search: { close, words },
   };
 }
 
-export async function searchItems(db: Database, filters: Readonly<ItemFilters>) {
+export async function foundItems(
+  db: Database,
+  filters: Readonly<ItemFilters>,
+  place: Readonly<ItemPlace>,
+) {
   const { terms } = filters;
+
+  if (terms.length === 0) return listItems(db, filters, place);
+
   const every = everyWord(terms);
   const [held, exact, ...exactCounts] = await db.batch([
     heldWords(db, terms),

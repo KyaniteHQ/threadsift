@@ -14,6 +14,7 @@ import {
 import { parseCursor as parseItemCursor } from "../core/contract/item-cursor.ts";
 import { HttpUrlSchema } from "../core/contract/item-wire.ts";
 import type { Audience } from "../core/contract/link-place.ts";
+import { SEARCH_WORDS_MAX } from "../core/contract/search-contract.ts";
 import { searchTerms } from "../core/contract/search-terms.ts";
 import type { ShownLibrary } from "../core/library-hold/library-identity.ts";
 
@@ -59,8 +60,7 @@ export const ItemQuerySchema = z
   .object({
     ...FILTER_FIELDS,
     q: FILTER_FIELDS.q.meta({
-      description:
-        "Searches the Items. An Item matches when it holds every word, each as the start of a word and each in any of these texts: the title, the Digest's title, post text, comments, key points, the lines from the comments, Topic, Tags, author, community, site, a GitHub repository's description and topics, Highlights and Note. A word of one letter matches only a whole word. Case and the accents of Latin letters do not count. When no Item holds every word, the answer holds close matches, and `search.close` says so.",
+      description: `Searches the Items. An Item matches when it holds every word, each as the start of a word and each in any of these texts: the title, the Digest's title, post text, comments, key points, the lines from the comments, Topic, Tags, author, community, site, a GitHub repository's description and topics, Highlights and Note. A word of one letter matches only a whole word. Case and the accents of Latin letters do not count. Only the first ${String(SEARCH_WORDS_MAX)} different words count. When no Item holds every word, the answer holds close matches, and \`search.close\` says so.`,
     }),
     view: z.enum(ITEM_VIEWS).optional().meta({
       description:

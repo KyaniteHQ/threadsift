@@ -5,6 +5,8 @@ import type { FilterCounts } from "../../../src/core/contract/filter-counts-cont
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { Route } from "../base/routing.ts";
 import { useLibraryDatabase } from "../data/database-context.ts";
+import { useShell } from "../frame/shell-context.ts";
+import type { SearchKey } from "../frame/shell-context.ts";
 import { useListActions } from "../frame/use-list-actions.ts";
 import { useReaderControls } from "../frame/use-reader-controls.ts";
 import type { ReaderState } from "../frame/use-reader-controls.ts";
@@ -26,17 +28,11 @@ export interface LibraryView {
   readonly counts: FilterCounts | null;
 }
 
-export interface SearchKey {
-  readonly wanted: boolean;
-  readonly reached: () => void;
-}
-
 export interface LibraryContentProps {
   readonly look: Look;
   readonly route: Route;
   readonly arrived: boolean;
   readonly library: LibraryView["library"];
-  readonly searchKey: SearchKey;
 }
 
 function useSearchFocus(
@@ -54,7 +50,8 @@ function useSearchFocus(
 }
 
 export function useLibraryView(props: LibraryContentProps): LibraryView {
-  const { route, arrived, library, searchKey } = props;
+  const { route, arrived, library } = props;
+  const { searchKey } = useShell();
   const listPane = useRef<HTMLElement>(null);
   const searchField = useRef<HTMLInputElement>(null);
   const covered = route.openId !== null;
@@ -68,7 +65,6 @@ export function useLibraryView(props: LibraryContentProps): LibraryView {
     writes: library,
     attend: actions.attend,
     pane: listPane,
-    focusTaken: searchKey.wanted,
   });
 
   useSearchFocus(searchKey, covered, searchField);

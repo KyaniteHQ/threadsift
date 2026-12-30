@@ -7,6 +7,7 @@ import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { FilterCounts } from "../../../core/contract/filter-counts-contract.ts";
 import { DEFAULT_VIEW, SOURCES } from "../../../core/contract/item-contract.ts";
 import type { ItemView, Source } from "../../../core/contract/item-contract.ts";
+import { SEARCH_WORDS_MAX } from "../../../core/contract/search-contract.ts";
 import { searchTerms } from "../../../core/contract/search-terms.ts";
 import { TAG_USES, TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -49,7 +50,7 @@ export async function itemFilters(
   typed: Readonly<TypedFilters>,
 ): Promise<ItemFilters> {
   return {
-    terms: searchTerms(typed.q ?? ""),
+    terms: searchTerms(typed.q ?? "").slice(0, SEARCH_WORDS_MAX),
     view: typed.view ?? DEFAULT_VIEW,
     source: typed.source,
     topic: keyOf(typed.topic),

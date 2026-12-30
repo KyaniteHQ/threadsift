@@ -26,12 +26,12 @@ export function ownersIn(db: Database, scope: Readonly<SQLWrapper>) {
 
 export function itemPartsDropped(
   db: Database,
-  itemId: number,
+  scope: Readonly<SQLWrapper>,
   kinds: ReadonlyArray<SearchPartKind>,
 ) {
   return db
     .delete(searchParts)
-    .where(and(eq(searchParts.itemId, itemId), among(searchParts.kind, kinds)));
+    .where(and(inArray(searchParts.itemId, ownersIn(db, scope)), among(searchParts.kind, kinds)));
 }
 
 export function partColumns(
@@ -97,9 +97,7 @@ function replacedPart(
   if (body === undefined) return [];
 
   return [
-    db
-      .delete(searchParts)
-      .where(and(inArray(searchParts.itemId, ownersIn(db, scope)), eq(searchParts.kind, kind))),
+    itemPartsDropped(db, scope, [kind]),
     ...(body === null ? [] : writtenChunks(db, scope, kind, body)),
   ];
 }
@@ -155,7 +153,7 @@ export function digestPartWrites(
   const keyPoints = keyPointsBody(digest);
 
   return [
-    itemPartsDropped(db, itemId, DIGEST_PART_KINDS),
+    itemPartsDropped(db, scope, DIGEST_PART_KINDS),
     ...writtenChunks(db, scope, "digest-title", digest.title, current),
     ...(keyPoints === null ? [] : writtenChunks(db, scope, "key-points", keyPoints, current)),
     ...writtenChunks(db, scope, "topic", topicName, placed),

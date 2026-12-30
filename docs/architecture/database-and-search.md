@@ -53,6 +53,7 @@ On Cloudflare the previous Worker serves the migrated database until the new one
 - One folding serves the index, the typed words and the marks on the page. Stored parts keep the form they were written in, so a change to the folding or to the kinds of parts needs a rebuild of every Item.
 - `fillSearch` is such a rebuild. It finds the Items without a `site` part, which every Item has after its first rebuild, whatever else is missing.
 - A comment is searchable when the Reader shows it, up to its first 100,000 characters. A write that deletes comments, or that removes the Highlight which kept one, drops the parts too.
+- A search looks for at most 8 different words. The container's SQLite holds up every other request while a search runs, and as many common words as fit in the field took about 540 ms with 4,000 Items. With the limit they take about 180 ms.
 - Close matches come only when no Item holds every word. A mistyped word is compared with at most 300 stored words that start with the same letter, those with the same second letter first. An index of letter triples would need no such limit, but it made the database 80% larger and gave worse answers for a mistyped word.
 - The folding runs in JavaScript, so the write that changes a text also writes its search part, body and folded copy, in the same batch.
 - `node:sqlite` binds a JavaScript number as REAL, and FTS5 then ignores `rowid = ?` next to MATCH. Write `rowid = cast(? as integer)`.

@@ -86,7 +86,7 @@ describe("a Restore builds the search index in steps of many Items", () => {
       marked = { itemId, highlightId: await keepPassage(source, itemId, "quartz seam") };
       const { db } = source.core;
       const [stored, ...parts] = repositoryWrites(db, small[9] ?? 0, {
-        description: "A repository of quartz",
+        description: null,
         stars: 1,
         language: null,
         license: null,

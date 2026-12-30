@@ -8,7 +8,6 @@ import { highlights, items } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
 import { anchorWrites, memoProjection } from "./highlight-places.ts";
 import type { DisplayedAfter, Project } from "./highlight-places.ts";
-import { commentPartWrites } from "./search-comments.ts";
 import { digestCoversThread } from "./thread-generation.ts";
 import { leftOutPostIds, leftOutPostList } from "./x-post-rows.ts";
 
@@ -26,8 +25,7 @@ export type Displayed = (
 interface PublicationAt {
   readonly owner: Readonly<SQLWrapper>;
   readonly displayed: Displayed;
-  readonly comments?: DisplayedAfter["comments"];
-  readonly also?: (snapshot: Readonly<AnchorSnapshot>) => JobWrites;
+  readonly also: (snapshot: Readonly<AnchorSnapshot>, after: Readonly<DisplayedAfter>) => JobWrites;
 }
 
 export function displayedBesideThread(after: Readonly<DisplayedAfter>): Displayed {
@@ -90,7 +88,6 @@ async function anchoredAttempt(
 ): Promise<AnchoredOutcome> {
   const { owner } = publication;
   const after = await publication.displayed(snapshot);
-  const comments = publication.comments ?? after.comments;
 
   return {
     ...outcome,
@@ -99,8 +96,7 @@ async function anchoredAttempt(
       ...(snapshot.itemId === null
         ? []
         : anchorWrites(db, snapshot.itemId, { held: snapshot.highlights, after, project })),
-      ...(comments === undefined ? [] : commentPartWrites(db, owner, comments)),
-      ...(publication.also?.(snapshot) ?? []),
+      ...publication.also(snapshot, after),
     ],
     precondition: {
       holds: anchorsHold(owner, snapshot),

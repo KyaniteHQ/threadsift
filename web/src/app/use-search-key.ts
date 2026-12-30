@@ -3,7 +3,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react
 import { LIBRARY_PATH, listAddress, pathOf } from "../base/address.ts";
 import type { Route } from "../base/routing.ts";
 import { topmostModal } from "../base/topmost-modal.ts";
-import type { SearchKey } from "../library/use-library-view.ts";
+import type { SearchKey } from "../frame/shell-context.ts";
 
 function isSearchKey({
   key,
@@ -20,6 +20,7 @@ export function useSearchKey({ now, navigate }: Pick<Route, "now" | "navigate">)
 
   const press = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || !isSearchKey(event) || topmostModal() !== null) return;
+    if (event.target instanceof HTMLTextAreaElement) return;
 
     event.preventDefault();
 

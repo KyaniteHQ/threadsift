@@ -1,5 +1,5 @@
 import type { ItemView } from "../../../src/core/contract/item-contract.ts";
-import { filled } from "../base/filled.ts";
+import { PAGE_SIZE } from "../../../src/core/contract/paging.ts";
 import { chosenCount, isSearching, viewOf } from "../base/filters.ts";
 import type { Filters } from "../base/filters.ts";
 import { matchedCount } from "./list-counts.ts";
@@ -35,18 +35,15 @@ export function emptyViewText(filters: Readonly<Filters>): string {
 export const WHOLE_LIBRARY = "Show all items";
 
 const CLOSE_MATCHES = "Nothing matches all of these words. These are close.";
-const BEST_MATCHES = "The {count} best matches";
+const BEST_MATCHES = `The ${String(PAGE_SIZE)} best matches`;
 
 export function searchHeading({
   search,
-  items,
   counts,
   filters,
-}: Readonly<Pick<Ready, "search" | "items" | "counts" | "filters">>): string | null {
+}: Readonly<Pick<Ready, "search" | "counts" | "filters">>): string | null {
   if (search === null) return null;
   if (search.close) return CLOSE_MATCHES;
 
-  return items.length < matchedCount(counts, filters)
-    ? filled(BEST_MATCHES, { count: String(items.length) })
-    : null;
+  return matchedCount(counts, filters) > PAGE_SIZE ? BEST_MATCHES : null;
 }

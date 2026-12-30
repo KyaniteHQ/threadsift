@@ -154,7 +154,7 @@ async function rowsAfter(db: Database, filters: Readonly<ItemScope>, cursor: Rea
   return [...dated, ...undated].slice(0, PAGE_SIZE + 1);
 }
 
-type ItemPlace = ItemCursor | { readonly sort: ItemSort };
+export type ItemPlace = ItemCursor | { readonly sort: ItemSort };
 
 export async function listItems(
   db: Database,
