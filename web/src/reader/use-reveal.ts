@@ -3,7 +3,7 @@ import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import type { Highlight } from "../../../src/core/contract/highlight-contract.ts";
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
 import { whenOnPage } from "../base/when-on-page.ts";
-import { markSelector } from "./highlight-ids.ts";
+import { firstMarkOf } from "./highlight-ids.ts";
 import { keyOf } from "./highlight-target.ts";
 import type { Reveal } from "./highlights-context.ts";
 import { scrollAndFocus } from "./jump-to-comments.ts";
@@ -17,7 +17,7 @@ const READER = ".reader-slot";
 const NOTE = `${READER} :is(.nt-field, .rd-nt[tabindex])`;
 
 function shownMark(id: number): HTMLElement | null {
-  const mark = document.querySelector<HTMLElement>(markSelector(id));
+  const mark = firstMarkOf([id]);
 
   return mark?.closest(FOLDED) === null ? mark : null;
 }

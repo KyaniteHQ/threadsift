@@ -28,7 +28,11 @@ const reattributed = (instance: Instance, id: number, author: string) => {
 };
 
 const noted = async (instance: Instance, id: number) => {
-  const saved = await putNote(id, { body: "A note.", revision: 0 }, await databaseNameOf(instance));
+  const saved = await putNote(
+    { item: id },
+    { body: "A note.", revision: 0 },
+    await databaseNameOf(instance),
+  );
 
   assert.ok(saved.kind === "saved");
 

@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
+import { SETTINGS } from "../web/src/base/access-text.ts";
 import {
   ADD_LABEL,
   CARD_TITLES,
@@ -9,7 +10,12 @@ import {
   PASTE_LABEL,
   SEARCH_LABEL,
 } from "../web/src/base/text.ts";
-import { HIGHLIGHT_LABEL, NOTE_SAVE, READER_FAILED } from "../web/src/reader/reader-text.ts";
+import {
+  HIGHLIGHT_LABEL,
+  HIGHLIGHT_NOTE,
+  NOTE_SAVE,
+  READER_FAILED,
+} from "../web/src/reader/reader-text.ts";
 import { ARTICLE_LENGTH_FILLER, itemStatus, readyItem } from "./saved-item.ts";
 
 const ADD_BUTTON = new RegExp(`^(${ADD_LABEL}|${EMPTY_LIST.add})$`, "u");
@@ -104,6 +110,19 @@ export async function keepParagraph(page: Page, at: number): Promise<void> {
   await page.getByRole("button", { name: HIGHLIGHT_LABEL, exact: true }).click();
 }
 
+async function typedNoteStaysOpen(page: Page): Promise<void> {
+  const field = page.getByRole("textbox", { name: HIGHLIGHT_NOTE.label, exact: true });
+
+  await page.locator(".rd-orig mark:visible").click();
+  await page.getByRole("button", { name: HIGHLIGHT_NOTE.add, exact: true }).click();
+  await field.fill(NOTE_WORD);
+  await page.locator(".rd-title:visible").click();
+  await page.keyboard.press("Escape");
+  await expect(field, "a press outside and Escape keep the typed text").toHaveValue(NOTE_WORD);
+  await page.getByRole("button", { name: SETTINGS.cancel, exact: true }).click();
+  await expect(field).toHaveCount(0);
+}
+
 export async function keptNoteAndHighlight(page: Page): Promise<Kept> {
   const firstNote = `Read the ${NOTE_WORD} first.`;
   const note = `Read the ${NOTE_WORD} first, then the rest.`;
@@ -130,6 +149,7 @@ export async function keptNoteAndHighlight(page: Page): Promise<Kept> {
   await expect(highlights).toHaveCount(1);
   await expect(highlights).toContainText(quote);
   await expect(field).toHaveValue(note);
+  await typedNoteStaysOpen(page);
 
   return { note, quote };
 }

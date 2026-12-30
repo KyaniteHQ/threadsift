@@ -1,6 +1,7 @@
 import type { z } from "zod";
 
 import {
+  HighlightConflictSchema,
   HighlightResponseSchema,
   SelectorMismatchSchema,
 } from "../../../src/core/contract/highlight-contract.ts";
@@ -52,20 +53,28 @@ export async function keepHighlight(
   return { kind: "kept", ...(await parsedBody(response, HighlightResponseSchema)) };
 }
 
+export type DropResult =
+  | { readonly kind: "removed"; readonly itemRevision: number | null }
+  | { readonly kind: "changed"; readonly highlight: Highlight };
+
 export async function dropHighlight(
   id: number,
   highlight: Readonly<Highlight>,
   database: string,
-): Promise<number | null> {
+): Promise<DropResult> {
   const response = await callOk(
     del(DATABASE_WRITE_DEADLINE),
     `/api/items/${id}/highlights/${highlight.id}`,
-    { json: { noteRevision: highlight.note.revision }, tolerates: [404], database },
+    { json: { noteRevision: highlight.note.revision }, tolerates: [404, 409], database },
   );
 
-  return response.status === 404
-    ? null
-    : (await parsedBody(response, RevisedItemSchema)).itemRevision;
+  if (response.status === 404) return { kind: "removed", itemRevision: null };
+
+  if (response.status === 409) {
+    return { kind: "changed", ...(await parsedBody(response, HighlightConflictSchema)) };
+  }
+
+  return { kind: "removed", ...(await parsedBody(response, RevisedItemSchema)) };
 }
 
 type TextSaveResult =
@@ -95,23 +104,27 @@ export async function sendPastedText(
 export type NoteSaveResult =
   | Readonly<{ kind: "saved" } & z.infer<typeof NoteResponseSchema>>
   | { readonly kind: "newer"; readonly note: NoteView }
-  | { readonly kind: "library-changed" }
+  | { readonly kind: "library-changed" | "gone" }
   | Restoring;
 
 export async function putNote(
-  id: number,
+  { item, highlight }: Readonly<{ item: number; highlight?: number | undefined }>,
   request: Readonly<SaveNoteRequest>,
   database: string,
 ): Promise<NoteSaveResult> {
   const response = await callUnlessRestoring(
     put(DATABASE_WRITE_DEADLINE),
-    `/api/items/${id}/note`,
-    { json: request, tolerates: [409, 412], database },
+    highlight === undefined
+      ? `/api/items/${item}/note`
+      : `/api/items/${item}/highlights/${highlight}/note`,
+    { json: request, tolerates: highlight === undefined ? [409, 412] : [404, 409, 412], database },
   );
 
   if (isRestoring(response)) return RESTORING;
 
   if (response.status === 412) return { kind: "library-changed" };
+
+  if (response.status === 404) return { kind: "gone" };
 
   return response.status === 409
     ? { kind: "newer", note: (await parsedBody(response, NoteConflictSchema)).note }

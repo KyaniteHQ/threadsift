@@ -18,14 +18,16 @@ export type NamedItem = Readonly<Pick<Item, "id" | "shownTitle" | "normalizedUrl
 
 interface NoteHooks {
   readonly field: RefObject<HTMLTextAreaElement | null>;
-  readonly saved: (itemRevision: number) => void;
+  readonly saved: (itemRevision: number, note: Readonly<NoteView>) => void;
+  readonly changed?: (note: Readonly<NoteView>) => void;
+  readonly highlight?: number;
 }
 
 function useSend(
   item: NamedItem,
   state: Readonly<NoteState>,
   dispatch: Dispatch<NoteAction>,
-  { field, saved }: Readonly<NoteHooks>,
+  { field, saved, changed, highlight }: Readonly<NoteHooks>,
 ) {
   const database = useLoadedDatabase();
   const { noteWrites } = useLibraryStore();
@@ -36,7 +38,7 @@ function useSend(
 
   return useCallback((): void => {
     guard(async () => {
-      const message = `note-${item.id}`;
+      const message = ["note", item.id, highlight].join("-");
       const closings = MESSAGES.titledClosings();
       const focus = watchFocus();
 
@@ -44,7 +46,11 @@ function useSend(
       dispatch({ kind: "send" });
 
       try {
-        const write = putNote(item.id, { body: draft, revision }, database).catch(() => null);
+        const write = putNote(
+          { item: item.id, highlight },
+          { body: draft, revision },
+          database,
+        ).catch(() => null);
 
         noteWrites.track(item.id, write);
 
@@ -52,9 +58,10 @@ function useSend(
         const choiceStays = answer?.kind === "newer" || answer?.kind === "restoring";
 
         dispatch({ kind: "answer", answer });
+        if (answer?.kind === "newer") changed?.(answer.note);
 
         if (answer?.kind === "saved") {
-          saved(answer.itemRevision);
+          saved(answer.itemRevision, answer.note);
         } else if (field.current === null && MESSAGES.titledClosings() === closings) {
           const text = NOTE_LOST[answer === null ? "unanswered" : "refused"];
 
@@ -66,7 +73,20 @@ function useSend(
         focus.stop();
       }
     });
-  }, [item, draft, revision, resolving, dispatch, database, noteWrites, guard, field, saved]);
+  }, [
+    item,
+    draft,
+    revision,
+    resolving,
+    dispatch,
+    database,
+    noteWrites,
+    guard,
+    field,
+    saved,
+    changed,
+    highlight,
+  ]);
 }
 
 function view(state: Readonly<NoteState>) {
@@ -79,6 +99,7 @@ function view(state: Readonly<NoteState>) {
     failed: state.attempt === "failed",
     refused: state.attempt === "restoring",
     replaced: state.attempt === "replaced",
+    gone: state.attempt === "gone",
     justSaved: state.attempt === "saved" && !dirty,
     tooLong,
     canSave,

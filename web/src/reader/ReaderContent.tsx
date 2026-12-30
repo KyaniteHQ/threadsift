@@ -67,7 +67,7 @@ export function ReaderContent({
 
   return (
     <HighlightsProvider
-      itemId={item.id}
+      item={item}
       view={detail.highlights}
       note={detail.note.body}
       actions={actions}

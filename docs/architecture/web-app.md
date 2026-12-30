@@ -56,7 +56,7 @@ A delete waits 8 seconds in the tab before the Instance hears of it. So a closed
 
 ## Notes
 
-Typed text that is not saved lives only in the Note field, so it goes when the Item closes, the page reloads or the session ends. A save that fails while the Item stays open keeps it in the field and says so. If the Item was closed first, a message names it, but not after the session ended, because the sign-in page shows no title. After a save with no answer, the text counts as unsaved until a read shows a higher revision.
+Typed text that is not saved lives only in the Note field, or in the box of its Highlight, so it goes when the Item closes, the page reloads or the session ends. The box stays open over unsaved text: a press outside, Escape or another Highlight does not close it, and the cross in the list does not remove its Highlight. A save that fails while the Item stays open keeps it in the field and says so. If the Item was closed first, a message names it, but not after the session ended, because the sign-in page shows no title. After a save with no answer, the text counts as unsaved until a read shows a higher revision.
 
 ## Many links
 

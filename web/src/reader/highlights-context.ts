@@ -12,13 +12,24 @@ export interface RemovePanel {
   readonly kind: "remove";
   readonly key: string;
   readonly ids: ReadonlyArray<number>;
-  readonly mark: HTMLElement;
+  readonly anchor: HTMLElement;
   readonly viaKeyboard: boolean;
+  readonly noteChanged?: number;
 }
 
-export type Panel =
+export interface NotePanel {
+  readonly kind: "note";
+  readonly highlight: Highlight;
+  readonly at: Range | HTMLElement;
+}
+
+export type BoxPanel =
   | { readonly kind: "keep"; readonly key: string; readonly draft: KeepDraft }
   | RemovePanel;
+
+export type Panel = BoxPanel | NotePanel;
+
+export type Removal = "removed" | "changed" | "failed";
 
 export interface Reveal {
   readonly id: number;
@@ -35,15 +46,19 @@ export interface HighlightsApi {
   readonly spans: SpanIndex;
   readonly failure: Failure | null;
   readonly reveal: Reveal | null;
-  readonly keep: (draft: Readonly<KeepDraft>) => void;
-  readonly remove: (highlight: Readonly<Highlight>) => Promise<boolean>;
+  readonly keep: (draft: Readonly<KeepDraft>, withNote: boolean) => Promise<void>;
+  readonly remove: (
+    highlight: Readonly<Highlight>,
+    panel: Readonly<RemovePanel>,
+  ) => Promise<Removal>;
+  readonly open: (panel: Readonly<RemovePanel | NotePanel>) => void;
   readonly dismiss: () => void;
   readonly show: (highlight: Readonly<Highlight>) => void;
 }
 
 export const HighlightsContext = createContext<HighlightsApi | null>(null);
 
-export const PanelContext = createContext<Panel | null>(null);
+export const PanelContext = createContext<BoxPanel | null>(null);
 
 export function useHighlights(): HighlightsApi {
   return provided(use(HighlightsContext), "useHighlights");
