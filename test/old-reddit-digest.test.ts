@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, it } from "vitest";
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { sweepDigests } from "../src/core/digest-state/digest-sweep.ts";
 import { openJobOfKind } from "./bot-task-fixtures.ts";
-import { chatModel } from "./chat-model.ts";
+import { fakeModel } from "./fake-model.ts";
 import { generationOf } from "./grok-bot-provider-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { jobLoopIdle, saveProvider } from "./library-fixtures.ts";
@@ -25,12 +25,12 @@ describe("the Reddit text that an older version saved goes to no AI", () => {
 
   beforeEach(async () => {
     sent = [];
-    model = await chatModel(({ input }) => {
-      sent.push(input);
+    model = await fakeModel((prompt) => {
+      sent.push(prompt);
 
       return { ...DIGEST, keptComments: [] };
     });
-    instance = await Instance.start({ secretKey: SECRET_KEY });
+    instance = await Instance.start({ secretKey: SECRET_KEY, model: model.url });
     await instance.setUp();
   });
 
@@ -50,7 +50,7 @@ describe("the Reddit text that an older version saved goes to no AI", () => {
       "insert into digests (item_id, title, summary, key_points, generation, created_at) values (?, 'Kept', 'The kept Summary.', '[\"One\"]', 0, 1)",
       digested,
     );
-    await saveProvider(instance, `${model.url}/v1`);
+    await saveProvider(instance);
     await instance.send("POST", `/api/items/${String(id)}/digest`, {});
     await jobLoopIdle(instance);
     assert.equal(digestJobs(id), 0);

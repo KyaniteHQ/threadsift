@@ -7,8 +7,8 @@ import { z } from "zod";
 import { EXPORT_FILES_ROOT, ITEM_FILES_ROOT } from "../src/core/contract/file-keys.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { storedPostIds } from "../src/features/x/core/x-check-ids.ts";
-import { chatModel } from "./chat-model.ts";
 import { readyExport } from "./export-restore-fixtures.ts";
+import { fakeModel, lastLineOf } from "./fake-model.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { jobLoopIdle, paste, saveProvider } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
@@ -165,11 +165,11 @@ const CandidatesSentSchema = z.object({
 });
 
 const sentCandidates = (input: string) =>
-  input.startsWith('{"') && input.includes('"candidates":[{')
-    ? CandidatesSentSchema.parse(JSON.parse(input)).candidates
+  input.includes('"candidates":[{')
+    ? CandidatesSentSchema.parse(JSON.parse(lastLineOf(input))).candidates
     : null;
 
-function repeating({ input }: Readonly<{ input: string }>) {
+function repeating(input: string) {
   const said = Object.values(PARTS).flatMap(({ words }) => (input.includes(words) ? [words] : []));
   const [first = "Nothing said"] = said;
   const candidates = sentCandidates(input);
@@ -208,8 +208,12 @@ async function readAndDigested(t: TestContext, answer = repeating) {
   const server = await listening((request) =>
     Response.json(answered(new URL(request.url).pathname)),
   );
-  const model = await chatModel(answer);
-  const instance = await Instance.start({ secretKey: SECRET_KEY, xApiOrigin: server.url });
+  const model = await fakeModel(answer);
+  const instance = await Instance.start({
+    secretKey: SECRET_KEY,
+    xApiOrigin: server.url,
+    model: model.url,
+  });
 
   t.onTestFinished(async () => {
     await instance.close();
@@ -225,7 +229,7 @@ async function readAndDigested(t: TestContext, answer = repeating) {
 
   await jobLoopIdle(instance);
   await highlighted(instance, id);
-  await saveProvider(instance, `${model.url}/v1`);
+  await saveProvider(instance);
   await jobLoopIdle(instance);
   await paste(instance, "later", { title: "Later", topic: TOPIC, tags: ["backups"] });
   await jobLoopIdle(instance);
@@ -428,8 +432,8 @@ describe("an X post that X reports gone", () => {
 
   it("leaves no copy of a reply in a Topic overview made from an earlier Digest that repeated it, and keeps the Log lines and Pins of the Item", async (t) => {
     let used = true;
-    const instance = await readAndDigested(t, ({ input }) =>
-      repeating({ input: used ? input : input.replaceAll(PARTS.plain.words, "") }),
+    const instance = await readAndDigested(t, (input) =>
+      repeating(used ? input : input.replaceAll(PARTS.plain.words, "")),
     );
 
     used = false;

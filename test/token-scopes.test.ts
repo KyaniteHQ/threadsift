@@ -9,9 +9,9 @@ import {
   SavedItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
 import { createAgentToken } from "./agent-token.ts";
-import { Instance, SECRET_KEY } from "./instance.ts";
+import { Instance } from "./instance.ts";
 import type { Answer, Json } from "./instance.ts";
-import { paste, saveProvider } from "./library-fixtures.ts";
+import { NO_MODEL, paste, saveProvider } from "./library-fixtures.ts";
 import { DIGEST } from "./supplied-digest-fixtures.ts";
 
 type Send = (method: string, path: string, body?: Json) => Promise<Answer>;
@@ -164,7 +164,7 @@ describe("an agent token calls only what its scopes allow", () => {
   };
 
   beforeAll(async () => {
-    instance = await Instance.start({ secretKey: SECRET_KEY });
+    instance = await Instance.start({ model: NO_MODEL });
     await instance.setUp();
     await saveProvider(instance);
   });

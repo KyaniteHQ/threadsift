@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
-import { Instance, SECRET_KEY } from "./instance.ts";
-import { paste, saveProvider, until } from "./library-fixtures.ts";
+import { Instance } from "./instance.ts";
+import { NO_MODEL, paste, saveProvider, until } from "./library-fixtures.ts";
 import { pairsOf, seedPair } from "./related-fixtures.ts";
 import { firstPickTask, pickJobs } from "./related-pick-tasks.ts";
 
@@ -16,7 +16,7 @@ describe("the pick job opens only when a Provider is saved, once for each Item, 
   let instance: Instance;
 
   beforeAll(async () => {
-    instance = await Instance.start({ secretKey: SECRET_KEY });
+    instance = await Instance.start({ model: NO_MODEL });
     await instance.setUp();
   });
 
@@ -50,7 +50,7 @@ describe("a failed pick leaves the earlier set and the Item untouched and record
   let other: number;
 
   beforeAll(async () => {
-    instance = await Instance.start({ secretKey: SECRET_KEY });
+    instance = await Instance.start({ model: NO_MODEL });
     await instance.setUp();
     id = await paste(instance, "source", { title: "Quasar lattice decoder", tags: ["quasar"] });
     other = await paste(instance, "other", { title: "Quasar lattice", tags: ["quasar"] });

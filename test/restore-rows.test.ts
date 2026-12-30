@@ -6,8 +6,8 @@ import { z } from "zod";
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { exportedZip, firstLongText, savedLibrary } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
-import { Instance, SECRET_KEY } from "./instance.ts";
-import { paste, saveProvider } from "./library-fixtures.ts";
+import { Instance } from "./instance.ts";
+import { NO_MODEL, paste, saveProvider } from "./library-fixtures.ts";
 import { missingTextRestored } from "./missing-text-fixtures.ts";
 import { readerOf, replyOf, threadOf } from "./reader-thread-fixtures.ts";
 import { archiveFill, restoredDone, startedRestore } from "./restore-fixtures.ts";
@@ -48,7 +48,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
   afterEach(() => target.close());
 
   const started = async (changed: Entries, prepare?: (into: Instance) => Promise<void>) => {
-    target = await Instance.start({ secretKey: SECRET_KEY });
+    target = await Instance.start({ model: NO_MODEL });
     await target.setUp();
     await prepare?.(target);
 

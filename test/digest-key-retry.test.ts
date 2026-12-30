@@ -4,11 +4,11 @@ import { it } from "vitest";
 import type { TestContext } from "vitest";
 
 import { ItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
-import { Instance, SECRET_KEY } from "./instance.ts";
-import { paste, saveProvider } from "./library-fixtures.ts";
+import { Instance } from "./instance.ts";
+import { NO_MODEL, paste, saveProvider } from "./library-fixtures.ts";
 
 async function keyRefused(t: TestContext, slug: string) {
-  const instance = await Instance.start({ secretKey: SECRET_KEY });
+  const instance = await Instance.start({ model: NO_MODEL });
 
   t.onTestFinished(() => instance.close());
   await instance.setUp();

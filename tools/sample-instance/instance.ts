@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { z } from "zod";
@@ -9,6 +9,7 @@ import { z } from "zod";
 import { DATABASE_HEADER } from "../../src/core/contract/access-contract.ts";
 import { OwnerKeyResponseSchema } from "../../src/core/contract/access-wire.ts";
 import { answerJson } from "../answer-json.ts";
+import { writeFakeClaude } from "./fake-claude.ts";
 import type { Resources } from "./resources.ts";
 
 const SESSION_WAIT_MS = 30_000;
@@ -95,12 +96,13 @@ function withoutSetupCode(text: string): string {
 }
 
 function serverEnv(where: {
+  readonly programs: string;
   readonly home: string;
   readonly dataDir: string;
   readonly code: string;
 }) {
   return {
-    PATH: dirname(process.execPath),
+    PATH: where.programs,
     HOME: where.home,
     HOST: "127.0.0.1",
     PORT: "0",
@@ -110,17 +112,24 @@ function serverEnv(where: {
   };
 }
 
-function spawnServer(root: string, scratch: string, code: string): Server {
+function spawnServer(
+  root: string,
+  scratch: string,
+  code: string,
+  provider: string | undefined,
+): Server {
   const dataDir = join(scratch, DATA_FOLDER);
   const home = join(scratch, "home");
+  const programs = join(scratch, "programs");
 
+  if (provider !== undefined) writeFakeClaude(programs, provider);
   mkdirSync(dataDir);
   mkdirSync(home);
 
   const child = spawn(process.execPath, ["src/targets/node/index.ts"], {
     cwd: root,
     stdio: ["ignore", "ignore", "pipe"],
-    env: serverEnv({ home, dataDir, code }),
+    env: serverEnv({ programs, home, dataDir, code }),
   });
 
   let stderr = "";
@@ -221,9 +230,10 @@ export async function startInstance(
   root: string,
   scratch: string,
   held: Resources,
+  provider?: string,
 ): Promise<Instance> {
   const code = randomBytes(16).toString("hex");
-  const server = held.own(spawnServer(root, scratch, code), "Instance", (running) =>
+  const server = held.own(spawnServer(root, scratch, code, provider), "Instance", (running) =>
     running.stop(),
   );
   const base = await answeringBase(server, Date.now() + SESSION_WAIT_MS);

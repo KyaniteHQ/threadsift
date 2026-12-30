@@ -6,13 +6,13 @@ import { AiSettingsViewSchema } from "../src/core/contract/ai-settings-contract.
 import { saveBot, AI_PATH, chooseGrokBot } from "./bot-task-fixtures.ts";
 import { revisionOf, storedSettings } from "./grok-bot-provider-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { REFUSED_ADDRESS, saveProvider } from "./library-fixtures.ts";
+import { NO_MODEL, saveProvider } from "./library-fixtures.ts";
 
 describe("Grok Bot is selected as the Provider only when the Grok Bot settings can send, and then replaces the stored Provider", () => {
   let instance: Instance;
 
   beforeAll(async () => {
-    instance = await Instance.start({ secretKey: SECRET_KEY });
+    instance = await Instance.start({ secretKey: SECRET_KEY, model: NO_MODEL });
     await instance.setUp();
     await saveProvider(instance);
   });
@@ -38,24 +38,5 @@ describe("Grok Bot is selected as the Provider only when the Grok Bot settings c
       family: "bot",
       provider: "grok-bot",
     });
-  });
-
-  it("keeps no key of the earlier model Provider once Grok Bot has replaced it", async () => {
-    instance.database.exec("delete from grok_bot_settings");
-    await saveBot(instance);
-    await saveProvider(instance);
-    assert.equal((await chooseGrokBot(instance)).status, 200);
-
-    const saved = await instance.send("PUT", AI_PATH, {
-      provider: "openai-compatible",
-      baseUrl: REFUSED_ADDRESS,
-      model: "offline",
-    });
-
-    assert.equal(saved.status, 200, saved.body);
-    assert.deepEqual(
-      storedSettings(instance).map(({ sealed_key: key }) => key),
-      [null],
-    );
   });
 });

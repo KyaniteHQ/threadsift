@@ -220,11 +220,14 @@ export async function openJob(
   return job;
 }
 
-export function botInstance(): Promise<Instance> {
-  return preparedInstance({ secretKey: SECRET_KEY }, async (instance) => {
-    await instance.setUp();
-    await saveBot(instance);
-  });
+export function botInstance(model?: string): Promise<Instance> {
+  return preparedInstance(
+    { secretKey: SECRET_KEY, ...(model !== undefined && { model }) },
+    async (instance) => {
+      await instance.setUp();
+      await saveBot(instance);
+    },
+  );
 }
 
 export function pastDeadline(instance: Instance, taskId: number): void {

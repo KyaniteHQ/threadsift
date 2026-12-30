@@ -4,12 +4,13 @@ import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { openJobOfKind } from "./bot-task-fixtures.ts";
-import { chatModel } from "./chat-model.ts";
 import { countedCalls } from "./database-calls.ts";
 import { exportedZip, savedLibrary, stoppedExport } from "./export-restore-fixtures.ts";
+import { fakeModel } from "./fake-model.ts";
 import { generationOf } from "./grok-bot-provider-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider } from "./library-fixtures.ts";
+import type { Listening } from "./loopback-server.ts";
 import { restoredDone, startedRestore } from "./restore-fixtures.ts";
 
 const MOST = {
@@ -46,13 +47,18 @@ function atMost(most: number, made: ReadonlyArray<string>): void {
 
 describe("the database calls of an action, each of which waits on Cloudflare", () => {
   let instance: Instance;
+  let model: Listening;
 
   beforeEach(async () => {
-    instance = await Instance.start({ secretKey: SECRET_KEY });
+    model = await fakeModel(() => DIGEST);
+    instance = await Instance.start({ secretKey: SECRET_KEY, model: model.url });
     await instance.setUp();
   });
 
-  afterEach(() => instance.close());
+  afterEach(async () => {
+    await instance.close();
+    await model.stop();
+  });
 
   const holdTheJobLoop = () => {
     vi.spyOn(instance.core.jobs, "enqueue").mockResolvedValue();
@@ -89,15 +95,11 @@ describe("the database calls of an action, each of which waits on Cloudflare", (
     atMost(MOST.knownLinks, second.firstStatements());
   });
 
-  it("writes one Digest", async (t) => {
-    const model = await chatModel(() => DIGEST);
-
-    t.onTestFinished(() => model.stop());
-
+  it("writes one Digest", async () => {
     const itemId = await paste(instance, "one", { title: "One", noDigest: true });
 
     holdTheJobLoop();
-    await saveProvider(instance, `${model.url}/v1`);
+    await saveProvider(instance);
 
     const job = await openJobOfKind(instance, {
       kind: "digest",
