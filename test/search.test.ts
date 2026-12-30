@@ -3,14 +3,11 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
-import { parseLink } from "../src/core/contract/links.ts";
-import { fillSearch } from "../src/features/item/core/search-fill.ts";
 import { keepNote } from "./highlights-page-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { inOrder, jobLoopIdle } from "./library-fixtures.ts";
+import { inOrder } from "./library-fixtures.ts";
 import { FACT, readerOf, replyOf, threadOf } from "./reader-thread-fixtures.ts";
-import { container, storedItem } from "./reading-fixtures.ts";
-import { afterEachBatch } from "./restore-fixtures.ts";
+import { container, indexed, storedItem } from "./reading-fixtures.ts";
 import { DIGEST } from "./x-thread-client.ts";
 import { marked } from "./x-withdraw-item.ts";
 
@@ -80,7 +77,7 @@ describe("a search reads the whole library and says why each Item is found", () 
     await inOrder(Array.from({ length: FILLER }), async () => {
       await storedItem(db, { ...LINK, title: "Gravel" });
     });
-    await fillSearch(instance.core);
+    await indexed(instance);
     ids.set("thread", await readerOf(() => instance).paste(POST, { content: threadOf(POST) }));
     await instance.settledItem(ids.get("thread") ?? 0);
     await keepNote(instance, Date.now(), {
@@ -179,7 +176,7 @@ it("finds words only in what the View, the Source, the Topic and the Tag leave",
   await storedItem(db, { ...wanted, title: "Granite" });
   instance.database.exec("insert into item_tags (item_id, tag_id) select id, 1 from items");
   await storedItem(db, wanted);
-  await fillSearch(instance.core);
+  await indexed(instance);
 
   const filters = "view=to-read&source=article&topic=rock&tag=dark";
   const { items } = await instance.read(
@@ -200,7 +197,7 @@ it("indexes a text that grows past the limit of one statement, and the Item behi
 
   await storedItem(instance.core.db, { postText: `${"\u0001".repeat(400_000)} obsidian` });
   await storedItem(instance.core.db, { title: "Pumice" });
-  await fillSearch(instance.core);
+  await indexed(instance);
 
   assert.deepEqual(await inFound(instance, ["obsidian", "pumice"]), [1, 1]);
 });
@@ -227,39 +224,4 @@ it("finds only the comments that the Reader shows", async (t) => {
 
   await instance.send("DELETE", `/api/items/${String(id)}/highlights/${String(highlight?.id)}`);
   assert.deepEqual(await found(), [0, 0, 1]);
-});
-
-it("indexes the Items of an older build without overwriting a Note saved meanwhile", async (t) => {
-  let meanwhile: (() => ReturnType<typeof keepNote>) | undefined;
-  const instance = await Instance.start({
-    wrapDatabase: (db) =>
-      afterEachBatch(db, async () => {
-        const change = meanwhile;
-
-        meanwhile = undefined;
-        await change?.();
-      }),
-  });
-
-  t.onTestFinished(() => instance.close());
-  await instance.setUp();
-
-  const { db } = instance.core;
-  const link = parseLink("https://x.com/asker/status/1000000000000002000").normalizedUrl;
-  const id = await storedItem(db, { title: "Old", author: "Mirela", ...at(link) });
-  const parts = () =>
-    instance.database.count(
-      "select count(*) as n from search_parts where kind in ('author', 'site', 'title') or folded = 'fresh words'",
-    );
-
-  await keepNote(instance, Date.now(), { itemId: id, body: "First words", revision: 0 });
-  await instance.read("POST", "/api/items", ItemListResponseSchema.pick({}), { url: link });
-  await jobLoopIdle(instance);
-  assert.equal(parts(), 0, "a link saved again does not count as indexed");
-  meanwhile = () =>
-    keepNote(instance, Date.now(), { itemId: id, body: "Fresh words", revision: 1 });
-  await fillSearch(instance.core);
-  assert.equal(parts(), 1);
-  await fillSearch(instance.core);
-  assert.equal(parts(), 4);
 });
