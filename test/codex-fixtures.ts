@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { CAPACITY } from "../src/targets/node/capacity.ts";
@@ -7,6 +7,7 @@ import { codexCli } from "../src/targets/node/codex-cli.ts";
 import { Slots } from "../src/targets/node/slots.ts";
 
 export const NO_QUESTIONS = "tools.experimental_request_user_input.enabled=false";
+export const NO_PICTURES = "--disable image_generation";
 const PERMISSIONS =
   "<permissions instructions>\nFilesystem sandboxing defines which files can be read or written.";
 
@@ -57,21 +58,24 @@ export const RUNS_COMMANDS = promptInput(
 
 export const OWN_INSTRUCTIONS = promptInput([], PERMISSIONS, "# AGENTS.md instructions");
 
-interface FakeCodex {
+export const PLAN_LOGIN = "print 'Logged in using ChatGPT' >&2";
+
+export interface FakeCodex {
+  readonly login?: string;
   readonly noToolWith?: string;
   readonly without?: object;
   readonly exec: string;
 }
 
-const PROGRAM = ({
-  noToolWith = NO_QUESTIONS,
-  without = TOOL_SEARCH,
-  exec,
-}: FakeCodex) => `#!/bin/sh
+const PROGRAM = (
+  root: string,
+  { login = PLAN_LOGIN, noToolWith = NO_QUESTIONS, without = TOOL_SEARCH, exec }: FakeCodex,
+) => `#!/bin/sh
 print() { printf '%s\\n' "$1"; }
 PATH='${process.env["PATH"] ?? ""}'
+print "$*" >> '${join(root, "calls")}'
 case "$*" in
-  "login status") print 'Logged in using ChatGPT' ;;
+  "login status") ${login} ;;
   "debug models --bundled") print '${JSON.stringify(CATALOG)}' ;;
   "exec "*)
     while read -r _; do :; done
@@ -83,11 +87,17 @@ case "$*" in
 esac
 `;
 
+export function callsOf(root: string, kind: "exec " | " debug prompt-input ") {
+  return readFileSync(join(root, "calls"), "utf8")
+    .split("\n")
+    .filter((call) => call.includes(kind));
+}
+
 export async function fakeCodex(root: string, fake: FakeCodex) {
   const [bin, installed] = [join(root, "bin"), join(root, "lib/node_modules/codex")];
 
   for (const folder of [bin, installed]) mkdirSync(folder, { recursive: true });
-  writeFileSync(join(installed, "codex"), PROGRAM(fake), { mode: 0o755 });
+  writeFileSync(join(installed, "codex"), PROGRAM(root, fake), { mode: 0o755 });
   symlinkSync(join(installed, "codex"), join(bin, "codex"));
 
   const cli = await codexCli(

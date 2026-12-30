@@ -16,7 +16,8 @@ export interface OperatorCodeOptions {
   readonly fetchers: string | undefined;
 }
 
-interface OperatorCode extends AiRuntime {
+interface OperatorCode {
+  readonly ai: AiRuntime;
   readonly fetchers: ReadonlyArray<LoadedFetcher>;
   readonly stop: () => void;
 }
@@ -36,9 +37,11 @@ export async function startOperatorCode({
 
   return {
     fetchers: loaded,
-    cli,
-    unavailable: adapters.filter((adapter) => isUnavailable(adapter)),
-    pictures: isUnavailable(codexAdapter) ? null : codexAdapter.pictures,
+    ai: {
+      cli,
+      unavailable: adapters.filter((adapter) => isUnavailable(adapter)),
+      pictures: isUnavailable(codexAdapter) ? null : codexAdapter.pictures,
+    },
     stop: () => {
       for (const runner of cli) runner.stop();
     },

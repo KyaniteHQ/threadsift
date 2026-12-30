@@ -3,6 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { refusedAi } from "../../core/contract/ai-contract.ts";
 import type { AiTaskRequest, ResolvedCliConnection } from "../../core/contract/ai-contract.ts";
 import { CODEX_PROVIDER } from "../../core/contract/provider-families.ts";
+import { PROBE_MS } from "../../core/contract/request-waits.ts";
 import type { PictureMaker, PictureRun } from "../../core/kernel/ai-runtime.ts";
 import { loggable, report } from "../../core/kernel/failure-log.ts";
 import { findBinary } from "./cli-process.ts";
@@ -10,7 +11,7 @@ import { boundaryOf, boundedArguments } from "./codex-boundary.ts";
 import type { Boundary } from "./codex-boundary.ts";
 import { codexHomeOf, reserveCodexHome } from "./codex-home.ts";
 import type { CodexHome } from "./codex-home.ts";
-import { NOT_RUN, takenPicture } from "./codex-pictures.ts";
+import { takenPicture } from "./codex-pictures.ts";
 import {
   bundledCatalog,
   inRunFolders,
@@ -19,7 +20,7 @@ import {
   taskArguments,
 } from "./codex-process.ts";
 import type { Installation, Purpose, RunFolders } from "./codex-process.ts";
-import { loginStatusOf, readOutcome, surfaceOf, turnCompleted } from "./codex-protocol.ts";
+import { loginStatusOf, planLoginOf, readOutcome, surfaceOf } from "./codex-protocol.ts";
 import type { ToollessCatalog } from "./codex-protocol.ts";
 import { inSlot } from "./slots.ts";
 import type { Slots } from "./slots.ts";
@@ -36,13 +37,21 @@ import type { Attempt, SignIn } from "./slotted-cli.ts";
 
 const BINARY = "codex";
 const SURFACE_MS = 60_000;
+const TURN_MS = 60_000;
 const PICTURE_MS = 5 * 60_000;
 const PICTURE_EFFORT = "low";
 const KEPT_OUTPUT = { cap: STDOUT_CAP, keep: true } as const;
+const NOT_RUN: PictureRun = { kind: "not-run" };
 const RECOMMENDED = { model: "gpt-6.2-sol", effort: "medium" } as const;
 
 export interface CodexEnvironment extends CodexHome {
   readonly path: string;
+}
+
+function notStarted(reason: "busy" | "login" | "surface") {
+  report("picture-not-made", { reason });
+
+  return NOT_RUN;
 }
 
 class CodexCli extends SlottedCli {
@@ -79,7 +88,7 @@ class CodexCli extends SlottedCli {
     } as const;
   }
 
-  protected async probe(signal: AbortSignal): Promise<SignIn> {
+  protected async probe(signal: AbortSignal, read = loginStatusOf): Promise<SignIn> {
     const end = await inRunFolders((folders) =>
       spawnCodex(this.installation, folders, ["login", "status"], "", signal, {
         cap: STDOUT_CAP,
@@ -87,7 +96,7 @@ class CodexCli extends SlottedCli {
       }),
     );
 
-    return signInFrom(end, loginStatusOf);
+    return signInFrom(end, read);
   }
 
   protected modelChoice(model: string | null) {
@@ -125,38 +134,41 @@ class CodexCli extends SlottedCli {
   }
 
   private async picture(boundary: Readonly<Boundary>, request: string): Promise<PictureRun> {
-    if (!(await this.signedIn())) return NOT_RUN;
+    const turn = this.stopOn(AbortSignal.timeout(TURN_MS));
+    const run = await inSlot(this.slots, turn, () => this.drawn(boundary, request));
+
+    return run ?? notStarted("busy");
+  }
+
+  private async drawn(boundary: Readonly<Boundary>, request: string): Promise<PictureRun> {
+    const stop = this.stopOn(AbortSignal.timeout(PICTURE_MS));
+    const probing = AbortSignal.any([stop, AbortSignal.timeout(PROBE_MS)]);
+    const login = await this.probe(probing, planLoginOf);
+
+    if (login !== "signed-in") return login === "signed-out" ? NOT_RUN : notStarted("login");
 
     const model = this.recommendation?.model ?? null;
     const effort = this.modelChoice(model)?.levels.find((level) => level === PICTURE_EFFORT);
     const config = { kind: "cli", model, effort } as const;
-    const stop = this.stopOn(AbortSignal.timeout(PICTURE_MS));
 
-    const run = await inSlot(this.slots, stop, () =>
-      inRunFolders(async (folders) => {
-        if ((await this.unsafeSurface(folders, config, "picture", stop)) !== null) return NOT_RUN;
+    return inRunFolders(async (folders) => {
+      const unsafe = await this.unsafeSurface(folders, config, "picture", stop);
 
-        return takenPicture(this.installation.home, async () => {
-          const end = await spawnCodex(
-            { ...this.installation, binary: boundary.setpriv },
-            folders,
-            boundedArguments(
-              boundary,
-              this.installation,
-              folders.root,
-              taskArguments(folders, config, "picture"),
-            ),
-            request,
-            stop,
-            KEPT_OUTPUT,
-          );
+      if (unsafe !== null) return notStarted("surface");
 
-          return end.kind === "exited" && end.code === 0 && turnCompleted(end.stdout);
-        });
-      }),
-    );
+      const args = taskArguments(folders, config, "picture");
 
-    return run ?? NOT_RUN;
+      return takenPicture(this.installation.home, () =>
+        spawnCodex(
+          { ...this.installation, binary: boundary.setpriv },
+          folders,
+          boundedArguments(boundary, this.installation, folders.root, args),
+          request,
+          stop,
+          KEPT_OUTPUT,
+        ),
+      );
+    });
   }
 
   private async unsafeSurface(
@@ -207,10 +219,7 @@ export async function codexCli(environment: Readonly<CodexEnvironment>, slots: S
   }
 
   const installation = { binary, home };
-  const [catalog, boundary] = await Promise.all([
-    bundledCatalog(installation),
-    boundaryOf(environment.path, binary),
-  ]);
+  const catalog = await bundledCatalog(installation);
 
   if (catalog === null) {
     report("codex-catalog-refused", {});
@@ -218,5 +227,5 @@ export async function codexCli(environment: Readonly<CodexEnvironment>, slots: S
     return { provider: CODEX_PROVIDER, reason: "catalog-refused" } as const;
   }
 
-  return new CodexCli(installation, catalog, boundary, slots);
+  return new CodexCli(installation, catalog, await boundaryOf(environment.path, binary), slots);
 }

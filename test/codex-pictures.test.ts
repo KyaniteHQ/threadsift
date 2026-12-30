@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -8,13 +16,29 @@ import { it } from "vitest";
 import type { TestContext } from "vitest";
 
 import { imageSize } from "../src/core/contract/image-size.ts";
-import { fakeCodex } from "./codex-fixtures.ts";
+import { NO_PICTURES, PLAN_LOGIN, RUNS_COMMANDS, callsOf, fakeCodex } from "./codex-fixtures.ts";
+import type { FakeCodex } from "./codex-fixtures.ts";
+import { withSteppedClock } from "./stepped-clock.ts";
 
+const { setTimeout: realTimeout } = globalThis;
+
+const PICTURES = '"$CODEX_HOME/generated_images"';
+const STARTED = `print '{"type":"thread.started","thread_id":"ours"}'`;
 const COMPLETED = `print '{"type":"turn.completed"}'`;
-const DRAWS =
-  'mkdir -p "$CODEX_HOME/generated_images/new"; cp "$CODEX_HOME/../drawn" "$CODEX_HOME/generated_images/new/call.png"';
+const DRAWS = `${STARTED}; mkdir -p ${PICTURES}/ours; cp "$CODEX_HOME/../drawn" ${PICTURES}/ours/call.png`;
+const ANOTHER_DRAWS = `mkdir ${PICTURES}/another; cp "$CODEX_HOME/../drawn" ${PICTURES}/another/call.png`;
 
-async function installed(t: TestContext, exec: string, withSetpriv = true) {
+const SETPRIV = 'while [ "$1" != "--" ]; do shift; done; shift; exec "$@"';
+
+interface Installed extends Partial<FakeCodex> {
+  readonly setpriv?: string | null;
+}
+
+async function installed(
+  t: TestContext,
+  exec: string,
+  { setpriv = SETPRIV, ...fake }: Installed = {},
+) {
   const root = mkdtempSync(join(tmpdir(), "threadsift-codex-"));
 
   t.onTestFinished(() => {
@@ -29,31 +53,26 @@ async function installed(t: TestContext, exec: string, withSetpriv = true) {
       .toBuffer(),
   );
 
-  if (withSetpriv) {
+  if (setpriv !== null) {
     writeFileSync(
       join(root, "bin/setpriv"),
-      `#!/bin/sh
-printf '%s\\n' "$@" > '${root}/boundary'
-while [ "$1" != "--" ]; do shift; done
-shift
-exec "$@"
-`,
+      `#!/bin/sh\nprintf '%s\\n' "$@" > '${root}/boundary'\n${setpriv}\n`,
       { mode: 0o755 },
     );
   }
 
-  const { pictures } = await fakeCodex(root, { exec });
+  const { pictures } = await fakeCodex(root, { ...fake, exec });
 
   return { root, pictures, left: () => readdirSync(join(root, "home/generated_images")) };
 }
 
 it("draws inside the boundary, hands over a small WebP and deletes only its own folder", async (t) => {
-  const { root, pictures, left } = await installed(t, `${DRAWS}; ${COMPLETED}`);
+  const { root, pictures, left } = await installed(t, `${ANOTHER_DRAWS}; ${DRAWS}; ${COMPLETED}`);
   const run = await pictures?.("A request");
 
   assert.ok(run?.kind === "made");
   assert.deepEqual(imageSize(run.webp, "image/webp"), { width: 768, height: 512 });
-  assert.deepEqual(left(), ["older"]);
+  assert.deepEqual(left(), ["another", "older"]);
 
   const args = readFileSync(join(root, "boundary"), "utf8").trimEnd().split("\n");
   const command = args.indexOf("--");
@@ -75,12 +94,26 @@ it("draws inside the boundary, hands over a small WebP and deletes only its own 
   );
   assert.equal(rules.length, 9);
   assert.deepEqual(args.slice(command + 1, command + 3), [join(root, "bin/codex"), "exec"]);
+
+  const calls = [...callsOf(root, " debug prompt-input "), ...callsOf(root, "exec ")];
+
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every((call) => !call.includes(NO_PICTURES)));
 });
 
 it.for([
-  { name: "Codex fails after it drew", exec: `${DRAWS}; ${COMPLETED}; exit 1`, kind: "not-run" },
-  { name: "the turn does not complete", exec: DRAWS, kind: "not-run" },
-  { name: "Codex draws nothing", exec: COMPLETED, kind: "no-picture" },
+  { name: "Codex fails after it drew", exec: `${DRAWS}; ${COMPLETED}; exit 1` },
+  { name: "the turn does not complete", exec: DRAWS },
+])("uses the picture when $name", async ({ exec }, t) => {
+  const { pictures, left } = await installed(t, exec);
+
+  assert.equal((await pictures?.("A request"))?.kind, "made");
+  assert.deepEqual(left(), ["older"]);
+});
+
+it.for([
+  { name: "Codex draws nothing", exec: `${STARTED}; ${COMPLETED}`, kind: "no-picture" },
+  { name: "Codex fails before it draws", exec: `${STARTED}; exit 1`, kind: "not-run" },
   {
     name: "the file is no PNG",
     exec: `echo text > "$CODEX_HOME/../drawn"; ${DRAWS}; ${COMPLETED}`,
@@ -91,15 +124,48 @@ it.for([
     exec: `truncate -s 17M "$CODEX_HOME/../drawn"; ${DRAWS}; ${COMPLETED}`,
     kind: "no-picture",
   },
-])("gives no picture and leaves no folder when $name", async ({ exec, kind }, t) => {
-  const { pictures, left } = await installed(t, exec);
+  {
+    name: "a link stands in place of the file",
+    exec: `${STARTED}; mkdir ${PICTURES}/ours; ln -s "$CODEX_HOME/../drawn" ${PICTURES}/ours/call.png; ${COMPLETED}`,
+    kind: "no-picture",
+  },
+])("gives no picture and deletes only its own folder when $name", async ({ exec, kind }, t) => {
+  const { root, pictures, left } = await installed(t, `${ANOTHER_DRAWS}; ${exec}`);
 
-  assert.deepEqual(await pictures?.("A request"), { kind });
-  assert.deepEqual(left(), ["older"]);
+  assert.equal((await pictures?.("A request"))?.kind, kind);
+  assert.deepEqual(left(), ["another", "older"]);
+  assert.ok(existsSync(join(root, "drawn")));
+});
+
+it("opens and deletes nothing when a link stands in place of the folder", async (t) => {
+  const { root, pictures } = await installed(
+    t,
+    `${ANOTHER_DRAWS}; ${STARTED}; ln -s another ${PICTURES}/ours; ${COMPLETED}`,
+  );
+
+  assert.equal((await pictures?.("A request"))?.kind, "no-picture");
+  assert.deepEqual(readdirSync(join(root, "home/generated_images/another")), ["call.png"]);
+});
+
+const API_KEY_LOGIN = `print 'API key configured - sk-inven***00000
+Authentication is checked when you send a request.' >&2`;
+
+it.for<Installed & { readonly name: string }>([
+  { name: "Codex is signed in with an API key", login: API_KEY_LOGIN },
+  { name: "Codex names a login nobody knows", login: "print 'Logged in using ChatGPT Next' >&2" },
+  { name: "Codex is signed out", login: "print 'Not logged in' >&2; exit 1" },
+  { name: "the sign-in check fails", login: `${PLAN_LOGIN}; exit 1` },
+  { name: "Codex lists a tool", noToolWith: "tools.another=false", without: RUNS_COMMANDS },
+  { name: "the boundary is refused", setpriv: "exit 1" },
+])("never starts Codex when $name", async ({ name: _name, ...fake }, t) => {
+  const { root, pictures } = await installed(t, `${DRAWS}; ${COMPLETED}`, fake);
+
+  assert.equal((await pictures?.("A request"))?.kind, "not-run");
+  assert.deepEqual(callsOf(root, "exec "), []);
 });
 
 it("offers no pictures where the boundary cannot be drawn", async (t) => {
-  assert.equal((await installed(t, COMPLETED, false)).pictures, null);
+  assert.equal((await installed(t, COMPLETED, { setpriv: null })).pictures, null);
 });
 
 it("never runs Codex twice at once", async (t) => {
@@ -113,4 +179,39 @@ it("never runs Codex twice at once", async (t) => {
     { kind: "no-picture" },
     { kind: "no-picture" },
   ]);
+});
+
+async function until(happened: () => boolean) {
+  for (let waits = 0; !happened(); waits += 1) {
+    assert.ok(waits < 500, "it never happened");
+    await new Promise<void>((resolve) => {
+      realTimeout(resolve, 20);
+    });
+  }
+}
+
+it("waits one minute for its turn, then gives Codex five minutes and keeps what a stopped run drew", async (t) => {
+  const { root, pictures, left } = await installed(
+    t,
+    `${DRAWS}; touch "$CODEX_HOME/../drew"; sleep 60`,
+  );
+
+  await withSteppedClock(async (step) => {
+    const ends: Array<string | undefined> = [];
+    const ask = (request: string) =>
+      void pictures?.(request).then((run) => ends.push(`${request} ${run.kind}`));
+
+    ask("first");
+    await until(() => existsSync(join(root, "drew")));
+    ask("second");
+    await step(59_999);
+    assert.deepEqual(ends, []);
+    await step(1);
+    await until(() => ends.length === 1);
+    assert.deepEqual(ends, ["second not-run"]);
+    await step(4 * 60_000);
+    await until(() => ends.length === 2);
+    assert.deepEqual(ends, ["second not-run", "first made"]);
+  });
+  assert.deepEqual(left(), ["older"]);
 });

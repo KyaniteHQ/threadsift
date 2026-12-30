@@ -2,7 +2,7 @@
 
 - The `jobs` row is the truth, not the queue message. The result, the Item's state and `done` commit in one batch.
 - The deadline of every job plus the margin of its claim stays under the 15 minutes a Queues consumer gets, so a Digest run makes one model call. The deadline only sets the claim and aborts nothing, so a second runner can overlap the first.
-- The cron tick of the Worker calls no model, because it has 30 seconds of CPU. The tick of the container makes a picture once an hour as its last step, and the next tick waits for it, 5 minutes at most.
+- The cron tick of the Worker calls no model, because it has 30 seconds of CPU. The tick of the container makes a picture once an hour as its last step, and the next tick waits for it, 6 minutes at most: 1 for the turn of Codex, 5 for its checks and the picture.
 - Queues delays a message 24 hours at most. The sweep delivers a row that is due later.
 - Attempts start again when the content or a caller-sent Digest changes, but never for `x_verify`, because its file keys name the attempt and must not repeat.
 - After `MAX_STALE_REQUEUES` a Digest publishes even when the lists of Topics and Tags changed meanwhile. That can add a near-duplicate name, and without it a busy library could hold a Digest back forever.

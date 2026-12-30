@@ -219,10 +219,11 @@ it("keeps a made picture, and no fetched photo, when the thread of its Item is s
   await instance.settledItem(itemId);
   await pictureRound(instance);
   instance.database.exec(
-    "insert into media (item_id, role, source_url, position, outcome, alt) values (?, 'photo', ?, 0, 'failed', '')",
+    "insert into media (item_id, role, source_url, position, outcome, alt, file_key, content_type, size) values (?1, 'photo', ?2, 0, 'failed', '', null, null, null), (?1, 'photo', ?2 || '?2', 1, 'stored', '', 'items/1/a.png', 'image/png', 1)",
     itemId,
     OWN,
   );
+  assert.equal(picturesOf(instance, itemId).length, 3);
   await sent("Other words.");
   assert.deepEqual(picturesOf(instance, itemId), ["made:codex stored"]);
 });

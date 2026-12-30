@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempDisposableSync, readFileSync } from "node:fs";
+import { mkdtempDisposableSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -8,21 +8,18 @@ import { z } from "zod";
 
 import {
   ANSWERS,
+  NO_PICTURES,
   NO_QUESTIONS,
   OWN_INSTRUCTIONS,
   RUNS_COMMANDS,
   TOOL_SEARCH,
+  callsOf,
   fakeCodex,
 } from "./codex-fixtures.ts";
 
 async function taskWith(fake: { readonly noToolWith: string; readonly without: object }) {
   using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-codex-"));
-  const started = join(folder.path, "started");
-
-  const cli = await fakeCodex(folder.path, {
-    ...fake,
-    exec: `print "$*" > '${started}'; ${ANSWERS}`,
-  });
+  const cli = await fakeCodex(folder.path, { ...fake, exec: ANSWERS });
   const config = cli.resolve({ provider: "codex", choice: "recommended" });
 
   assert.ok(config.kind !== "refused");
@@ -37,14 +34,26 @@ async function taskWith(fake: { readonly noToolWith: string; readonly without: o
     AbortSignal.timeout(20_000),
   );
 
-  return { outcome, started: existsSync(started) ? readFileSync(started, "utf8") : null };
+  return {
+    outcome,
+    checks: callsOf(folder.path, " debug prompt-input "),
+    runs: callsOf(folder.path, "exec "),
+  };
 }
 
-it("a Codex task runs with the switch that leaves Codex no tool", async () => {
-  const { outcome, started } = await taskWith({ noToolWith: NO_QUESTIONS, without: TOOL_SEARCH });
+it("a Codex task and its check run with the switches that leave Codex no tool", async () => {
+  const { outcome, checks, runs } = await taskWith({
+    noToolWith: NO_QUESTIONS,
+    without: TOOL_SEARCH,
+  });
 
   assert.deepEqual(outcome, { kind: "done", result: { title: "Stars" } });
-  assert.equal(started?.includes(NO_QUESTIONS), true);
+  assert.deepEqual([checks.length, runs.length], [1, 1]);
+
+  for (const call of [...checks, ...runs]) {
+    assert.ok(call.includes(NO_QUESTIONS));
+    assert.ok(call.includes(NO_PICTURES));
+  }
 });
 
 it.each([
@@ -52,10 +61,10 @@ it.each([
   { lists: "a tool that runs commands", without: RUNS_COMMANDS },
   { lists: "instructions of its own", without: OWN_INSTRUCTIONS },
 ])("a Codex task never starts when Codex lists $lists", async ({ without }) => {
-  const { outcome, started } = await taskWith({ noToolWith: "tools.another=false", without });
+  const { outcome, runs } = await taskWith({ noToolWith: "tools.another=false", without });
 
   assert.deepEqual(
-    [outcome.kind === "refused" ? outcome.reason : outcome, started],
-    ["provider-unavailable", null],
+    [outcome.kind === "refused" ? outcome.reason : outcome, runs],
+    ["provider-unavailable", []],
   );
 });

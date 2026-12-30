@@ -10,7 +10,6 @@ import { hasOpenJob } from "../../../core/jobs/job-rows.ts";
 import { claimingRun } from "../../../core/jobs/scheduled-run.ts";
 import type { PictureRun } from "../../../core/kernel/ai-runtime.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { report } from "../../../core/kernel/failure-log.ts";
 import {
   libraryName,
   libraryRead,
@@ -49,7 +48,7 @@ function digestWithoutPicture(db: Database, which: SQL | undefined) {
 
 type Owed = Readonly<Awaited<ReturnType<typeof digestWithoutPicture>>[number]>;
 
-async function rowOf(
+async function storedRow(
   { files }: Pick<JobPorts, "files">,
   { itemId, digestId }: Owed,
   run: Exclude<PictureRun, { kind: "not-run" }>,
@@ -99,11 +98,9 @@ export async function makeOwedPicture(
 
   const run = await ai.pictures(pictureRequest(owed.title, owed.tags));
 
-  if (run.kind !== "made") report("picture-not-made", { itemId: owed.itemId, reason: run.kind });
-
   if (run.kind === "not-run") return;
 
-  const row = await rowOf(ports, owed, run);
+  const row = await storedRow(ports, owed, run);
   const stillOwed = and(eq(items.id, owed.itemId), eq(digests.id, owed.digestId));
 
   await whileOpen(() =>

@@ -35,8 +35,8 @@ export type ProcessEnd =
       readonly stdout: string;
       readonly stderr: string;
     }
-  | { readonly kind: "aborted" }
-  | { readonly kind: "over-cap" }
+  | { readonly kind: "aborted"; readonly stdout: string }
+  | { readonly kind: "over-cap"; readonly stdout: string }
   | { readonly kind: "spawn-failed" };
 
 export type UnfinishedEnd = Exclude<ProcessEnd, { readonly kind: "exited" }>;
@@ -181,7 +181,7 @@ class Execution {
     this.answerWith(
       this.ending === null
         ? { kind: "exited", code: this.exitCode, stdout: this.out.text(), stderr: this.err.text() }
-        : { kind: this.ending },
+        : { kind: this.ending, stdout: this.out.text() },
     );
   }
 
@@ -207,7 +207,7 @@ class Execution {
 }
 
 export function runProcess(spec: Readonly<ProcessSpec>, signal: AbortSignal): Promise<ProcessEnd> {
-  if (signal.aborted) return Promise.resolve({ kind: "aborted" });
+  if (signal.aborted) return Promise.resolve({ kind: "aborted", stdout: "" });
 
   return new Promise((resolve) => {
     const freed = Promise.withResolvers<void>();

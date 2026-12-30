@@ -1,61 +1,63 @@
 import { createReadStream } from "node:fs";
-import { mkdir, readdir, rm } from "node:fs/promises";
+import type { Dirent } from "node:fs";
+import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import { sniffImageType } from "../../core/contract/image-type.ts";
 import type { PictureRun } from "../../core/kernel/ai-runtime.ts";
 import { readWithin } from "../../core/kernel/capped.ts";
-import { readOrAssume, withCleanup } from "../../core/kernel/failure-log.ts";
+import { bestEffort, readOrAssume, report } from "../../core/kernel/failure-log.ts";
+import type { ProcessEnd } from "./cli-process.ts";
+import { threadOf, turnCompleted } from "./codex-protocol.ts";
+import { exitCode } from "./slotted-cli.ts";
 
 const PNG_MAX_BYTES = 16 * 1024 * 1024;
 const LONG_SIDE = 768;
 const WEBP_QUALITY = 80;
 
-const NO_PICTURE: PictureRun = { kind: "no-picture" };
-export const NOT_RUN: PictureRun = { kind: "not-run" };
+async function entryIn(folder: string, wanted: (entry: Readonly<Dirent>) => boolean) {
+  const entry = (await readdir(folder, { withFileTypes: true })).find((found) => wanted(found));
 
-async function shrunk(file: string): Promise<PictureRun> {
-  const bytes = await readWithin(createReadStream(file), PNG_MAX_BYTES);
-
-  if (bytes === null || sniffImageType(bytes) !== "image/png") return NO_PICTURE;
-
-  const { default: sharp } = await import("sharp");
-
-  return readOrAssume(NO_PICTURE, { event: "picture-unreadable", fields: {} }, async () => ({
-    kind: "made",
-    webp: await sharp(bytes)
-      .resize({ width: LONG_SIDE, height: LONG_SIDE, fit: "inside", withoutEnlargement: true })
-      .webp({ quality: WEBP_QUALITY })
-      .toBuffer(),
-  }));
+  return entry === undefined ? null : join(folder, entry.name);
 }
 
-async function pictureIn([folder]: ReadonlyArray<string>): Promise<PictureRun> {
-  const [name] = folder === undefined ? [] : await readdir(folder);
-
-  return folder === undefined || name === undefined ? NO_PICTURE : shrunk(join(folder, name));
+function folderIn(parent: string, name: string | undefined) {
+  return entryIn(parent, (entry) => entry.isDirectory() && entry.name === name);
 }
 
 export async function takenPicture(
   codexHome: string,
-  finished: () => Promise<boolean>,
+  draw: () => Promise<ProcessEnd>,
 ): Promise<PictureRun> {
-  const root = join(codexHome, "generated_images");
+  const { default: sharp } = await import("sharp");
+  const end = await draw();
+  const stdout = "stdout" in end ? end.stdout : "";
+  const root = await folderIn(codexHome, "generated_images");
+  const folder = root === null ? null : await folderIn(root, threadOf(stdout));
 
-  await mkdir(root, { recursive: true });
+  if (folder !== null) {
+    const webp = await readOrAssume(null, { event: "picture-unreadable", fields: {} }, async () => {
+      const file = await entryIn(folder, (entry) => entry.isFile());
+      const png = file === null ? null : await readWithin(createReadStream(file), PNG_MAX_BYTES);
 
-  const before = new Set(await readdir(root));
+      if (png === null || sniffImageType(png) !== "image/png") return null;
 
-  const added = async () =>
-    (await readdir(root)).filter((name) => !before.has(name)).map((name) => join(root, name));
+      return sharp(png)
+        .resize({ width: LONG_SIDE, height: LONG_SIDE, fit: "inside", withoutEnlargement: true })
+        .webp({ quality: WEBP_QUALITY })
+        .toBuffer();
+    });
 
-  return withCleanup(
-    { event: "codex-pictures-not-removed", fields: {} },
-    async () => ((await finished()) ? pictureIn(await added()) : NOT_RUN),
-    async () => {
-      const folders = await added();
+    await bestEffort({ event: "codex-pictures-not-removed", fields: {} }, () =>
+      rm(folder, { recursive: true }),
+    );
 
-      await Promise.all(folders.map((folder) => rm(folder, { recursive: true })));
-    },
-  );
+    if (webp !== null) return { kind: "made", webp };
+  }
+
+  const kind = turnCompleted(stdout) ? "no-picture" : "not-run";
+
+  report("picture-not-made", { reason: kind, ended: end.kind, exit: exitCode(end) });
+
+  return { kind };
 }

@@ -9,7 +9,7 @@ export const MADE_PICTURE = { sourceUrl: "made:codex", position: 1000 } as const
 
 const MADE = eq(media.sourceUrl, MADE_PICTURE.sourceUrl);
 
-export const MADE_PICTURE_STORED = and(MADE, eq(media.outcome, "stored")) ?? sql`0`;
+export const MADE_PICTURE_STORED = sql`(${MADE} and ${eq(media.outcome, "stored")})`;
 
 export function madePictureDropped(db: Database, itemId: number) {
   return db.delete(media).where(and(eq(media.itemId, itemId), MADE));
