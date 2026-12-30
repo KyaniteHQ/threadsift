@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
+import { postMarkdown } from "../../../core/contract/pasted-text-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
@@ -11,7 +12,7 @@ import { commentReadable } from "./thread-store.ts";
 
 type ShownPostText =
   | { readonly kind: "no-item" }
-  | { readonly kind: "text"; readonly text: string | null }
+  | { readonly kind: "text"; readonly text: string }
   | { readonly kind: "withheld" };
 
 export async function shownPostText(
@@ -20,16 +21,18 @@ export async function shownPostText(
   limit: number,
 ): Promise<ShownPostText> {
   const [item] = await db
-    .select({ postText: items.postText, ...POST_TEXT_FILE })
+    .select({ source: items.source, postText: items.postText, ...POST_TEXT_FILE })
     .from(items)
     .where(eq(items.id, itemId));
 
   if (item === undefined) return { kind: "no-item" };
 
   if (item.postTextKey === null) {
-    return utf8Length(item.postText ?? "") > limit
+    const text = item.postText ?? "";
+
+    return utf8Length(text) > limit
       ? { kind: "withheld" }
-      : { kind: "text", text: item.postText };
+      : { kind: "text", text: postMarkdown(item.source, text) };
   }
 
   const read = await readPostTextWithin(files, itemId, item.postTextKey, limit, item.textLocation);

@@ -48,10 +48,6 @@ export function itemPaid(itemId: number | Readonly<SQLWrapper>, since?: string) 
   return sql`exists (select 1 from ${xApiItemSpend} where ${paid})`;
 }
 
-export function itemSpentSince(db: Database, itemId: number, day: string): Promise<boolean> {
-  return guardHolds(db, itemPaid(itemId, day));
-}
-
 export function otherReadRuns(db: Database, itemId: number, day: string): Promise<boolean> {
   const others = and(
     eq(xApiItemSpend.day, day),

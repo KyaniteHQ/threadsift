@@ -4,6 +4,7 @@ import { parseHTML } from "linkedom";
 import { afterAll, beforeAll, describe, it, onTestFinished } from "vitest";
 
 import type { CommentNode } from "../src/core/contract/comment-view.ts";
+import { postMarkdown } from "../src/core/contract/pasted-text-contract.ts";
 import { projectText } from "../src/core/contract/text-projection.ts";
 import { DatabaseContext } from "../web/src/data/database-context.ts";
 import { projectDom } from "../web/src/reader/dom-projection.ts";
@@ -99,12 +100,17 @@ describe("the text of the Reader", () => {
 const ITEM_ID = 7;
 const STORED = `/api/files/items/${String(ITEM_ID)}/img-1-0-0.png`;
 const IMAGES = [{ url: STORED, width: 40, height: 30, sourceUrl: "https://example.com/fox.png" }];
+const PASTED = postMarkdown(
+  "reddit",
+  "# x\n[1]: https://example.org/source\n\n  ~~x~~ List<String>  two`````spaces\n",
+);
 const POSTS = [
   "One[^1] and two[^footnote-label].\n\n[^1]: First.\n\n[^footnote-label]: Second.",
   "## footnote-label\n\nText with a <b>tag</b> and `code`.",
   `Before ![](${STORED}) after.\n\n![A fox](${STORED})\n\n![](https://example.com/far.png)`,
   "- [x] done\n- [ ] open\n\n1. one\n2. two\n\n> Quoted 🦊 text",
   "```ts\nconst a = 1;\nconst b = 2;\n```\n\n    indented\n\n---\n\n### Third ~~old~~ *new* **bold**",
+  PASTED,
   "| a | b |\n|---|---|\n| 1 | [two](https://example.com) |\n\nLine  \nbreak https://example.com/x",
 ];
 
@@ -160,7 +166,14 @@ describe("the text a Highlight is anchored in", () => {
 
   it("is one text on the screen and on the server, with pictures loaded and failed", async () => {
     for (const text of POSTS) {
-      const post = { text, targetKey: "post", spans: [], itemId: ITEM_ID, images: IMAGES };
+      const post = {
+        text,
+        targetKey: "post",
+        spans: [],
+        itemId: ITEM_ID,
+        images: IMAGES,
+        pasted: text === PASTED,
+      };
       const { close } = await openOn(
         page,
         createElement(HighlightsContext, { value: HIGHLIGHTS }, createElement(PostText, post)),

@@ -8,7 +8,7 @@ import {
 } from "../../../src/core/contract/projection-markers.ts";
 import { TEXT } from "../../../src/core/contract/text-projection.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
-import { CodeBlock } from "./CodeBlock.tsx";
+import { CodeBlock, CodeParts } from "./CodeBlock.tsx";
 import type { CodePart } from "./CodeBlock.tsx";
 import { Mark } from "./Mark.tsx";
 import type { MarkdownParts } from "./MarkdownTree.tsx";
@@ -146,16 +146,26 @@ const POST_TEXT_COMPONENTS: MarkdownParts = {
   mark: Mark,
 };
 
+function Pasted({ node }: Readonly<WithNode>) {
+  return (
+    <pre className="rd-pasted">
+      <CodeParts parts={codePartsOf(node)} />
+    </pre>
+  );
+}
+
+const PASTED_COMPONENTS: MarkdownParts = { pre: Pasted };
+
 const X_COMPONENTS: MarkdownParts = {
   ...POST_TEXT_COMPONENTS,
   p: QuoteParagraph,
   blockquote: QuoteBlock,
 };
 
-export function usePostTextComponents(targetKey: string) {
+export function usePostTextComponents(targetKey: string, pasted: boolean) {
   const attribution = useXQuotes(targetKey);
   return {
-    components: attribution ? X_COMPONENTS : POST_TEXT_COMPONENTS,
+    components: pasted ? PASTED_COMPONENTS : attribution ? X_COMPONENTS : POST_TEXT_COMPONENTS,
     quotes: attribution?.quotes,
   };
 }

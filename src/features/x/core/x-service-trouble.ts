@@ -51,9 +51,11 @@ export function xCreditRead(db: Database, now: number) {
 type Credit = Awaited<ReturnType<typeof xCreditRead>>[number];
 
 export function creditDaysLeft(credit: Credit | undefined): number | null {
-  if (credit === undefined || credit.balance === null || credit.spent <= 0) return null;
+  if (credit === undefined || credit.balance === null) return null;
 
-  const days = Math.max(0, Math.floor((credit.balance * SPEND_DAYS) / credit.spent));
+  if (credit.balance <= 0) return 0;
 
-  return days > WARNED_DAYS ? null : days;
+  const days = (credit.balance * SPEND_DAYS) / credit.spent;
+
+  return days > WARNED_DAYS ? null : Math.max(1, Math.floor(days));
 }

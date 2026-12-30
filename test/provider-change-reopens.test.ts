@@ -12,7 +12,7 @@ import { fakeModel } from "./fake-model.ts";
 import { PATH } from "./grok-bot-fixtures.ts";
 import { digestMarker, generationOf } from "./grok-bot-provider-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { saveProvider, until } from "./library-fixtures.ts";
+import { saveProvider, tickedAt, until } from "./library-fixtures.ts";
 import type { Listening } from "./loopback-server.ts";
 import { pastedThread } from "./reader-thread-fixtures.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
@@ -129,15 +129,17 @@ it("makes the Digest of a text that changed while no Provider was saved", async 
   expect(digestMarker(instance, itemId)).toBeNull();
 });
 
-it("opens the refused Digests again when a new Grok Bot key is saved", async () => {
+it("asks the Grok Bot again for a refused Digest when a new Grok Bot key is saved", async () => {
   const itemId = await pastedThread(instance, POST, { digest: DIGEST });
   await instance.settledItem(itemId);
   await saveBot(instance);
   await selectGrokBot(instance);
   instance.database.exec("delete from digests");
-  vi.spyOn(instance.core.network, "post").mockImplementation(() =>
-    Promise.resolve(networkResponseOf(wireResponseOf(new Response("{}", { status: 401 })))),
-  );
+  const post = vi
+    .spyOn(instance.core.network, "post")
+    .mockImplementation(() =>
+      Promise.resolve(networkResponseOf(wireResponseOf(new Response("{}", { status: 401 })))),
+    );
   const job = await openJobOfKind(instance, {
     kind: "digest",
     itemId,
@@ -147,12 +149,16 @@ it("opens the refused Digests again when a new Grok Bot key is saved", async () 
   await executeClaimed(instance.core, job);
   expect([digestMarker(instance, itemId), openDigests(itemId)]).toEqual(["key-refused", 0]);
 
+  post.mockClear();
+
   const saved = await instance.send("PUT", PATH, {
     webhookUrl: "https://no-such-host.invalid/automations/webhook/none",
     key: "another-key",
   });
 
-  expect([saved.status, openDigests(itemId)]).toEqual([200, 1]);
+  expect([saved.status, openDigests(itemId)]).toEqual([200, 0]);
+  await tickedAt(instance, Date.now() + MINUTE_MS);
+  expect(post).toHaveBeenCalledOnce();
 });
 
 it("ends the task of the Grok Bot when X removes a reply that was sent to it", async () => {

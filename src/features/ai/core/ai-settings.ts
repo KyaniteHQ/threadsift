@@ -12,6 +12,7 @@ import type { ReadingLanguage } from "../../../core/contract/reading-language.ts
 import { requeuingDigests } from "../../../core/digest-state/digest-sweep.ts";
 import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
 import { wokenProviderRetries, wokenWaits } from "../../../core/jobs/job-waiting.ts";
+import { OWED_DIGEST_TASK, owedReadsDue } from "../../../core/jobs/scheduled-run.ts";
 import type { CliRunner } from "../../../core/kernel/ai-runtime.ts";
 import type { AiPorts, Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
@@ -107,7 +108,11 @@ async function saveWithDigests(
 ): Promise<boolean | Closed> {
   const saved = await whileOpen(async () => {
     const { db } = ports;
-    const reopened = [requeuingDigests(db), wokenProviderRetries(db, Date.now())];
+    const reopened = [
+      requeuingDigests(db),
+      owedReadsDue(db, OWED_DIGEST_TASK),
+      wokenProviderRetries(db, Date.now()),
+    ];
     const written = await heldBatch(db, [...writes, ...reopened], guard);
 
     return written !== null;

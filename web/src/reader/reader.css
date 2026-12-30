@@ -788,9 +788,6 @@
 .rd-nt > .nt-msg {
   margin-top: var(--s3);
 }
-.rd-pasted p {
-  white-space: pre-line;
-}
 .pt-field {
   max-height: 50dvh;
 }

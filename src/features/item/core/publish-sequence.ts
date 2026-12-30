@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import { postMarkdown } from "../../../core/contract/pasted-text-contract.ts";
 import { digestAfterFetch, digestCarried } from "../../../core/digest-state/digest-opening.ts";
 import { aheadDigestDeletes } from "../../../core/digest-state/digest-stored.ts";
 import { suppliedChanged } from "../../../core/digest-state/supplied-digest.ts";
@@ -25,7 +26,7 @@ export interface ItemAt {
   readonly owner: Owner;
 }
 
-type HandText = Partial<Settled> & Pick<ItemRow, "postText" | "reason" | "topicId">;
+type HandText = Partial<Settled> & Pick<ItemRow, "postText" | "reason" | "source" | "topicId">;
 
 interface Sequence {
   readonly fields: Readonly<Settled | HandText> & Readonly<Partial<Pick<ItemRow, "postTextKey">>>;
@@ -108,7 +109,10 @@ export async function storedSequence(
     sequenced(db, at, sequence, sequence),
     {
       owner: at.where,
-      displayed: displayedBesideThread({ post: sequence.postText, comments: sequence.nodes }),
+      displayed: displayedBesideThread({
+        post: postMarkdown(sequence.fields.source, sequence.postText ?? ""),
+        comments: sequence.nodes,
+      }),
       also: () => commentPartWrites(db, at.where, sequence.nodes),
     },
     taken,

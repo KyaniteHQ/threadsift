@@ -25,6 +25,7 @@ export const PostText = memo(function PostText({
   itemId = null,
   images = NO_IMAGES,
   headPicture = null,
+  pasted = false,
   onHeadings = null,
 }: Readonly<{
   text: string;
@@ -33,12 +34,13 @@ export const PostText = memo(function PostText({
   itemId?: number | null;
   images?: SizedImages;
   headPicture?: string | null;
+  pasted?: boolean;
   onHeadings?: ReportHeadings | null;
 }>) {
   const root = useRef<HTMLDivElement>(null);
   const scope = useId();
 
-  const { components, quotes } = usePostTextComponents(targetKey);
+  const { components, quotes } = usePostTextComponents(targetKey, pasted);
   const pictures = usePictures(itemId, images);
 
   const options = useMemo(() => ({ ...FOOTNOTES, clobberPrefix: `${scope}-` }), [scope]);

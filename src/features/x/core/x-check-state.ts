@@ -246,6 +246,10 @@ export async function endedRun(
   return ended ?? null;
 }
 
+export function balanceForgotten(db: Database) {
+  return db.update(xChecks).set({ balanceMicros: null }).where(eq(xChecks.id, ROW_ID.schedule));
+}
+
 export function resetCheckProgress(db: Database, when: SQLWrapper = sql`true`) {
   return db.delete(xChecks).where(sql`${when}`);
 }

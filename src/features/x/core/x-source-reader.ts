@@ -5,12 +5,13 @@ import { HOUR_MS } from "../../../core/contract/time-units.ts";
 import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
 import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
 import type { ClaimedIntakeJob, JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { guardHolds } from "../../../core/kernel/guards.ts";
 import { NOT_REQUESTED } from "../../source/core/details.ts";
 import type { ClaimingReader, SourceRead } from "../../source/core/source-reader.ts";
 import { NOT_REPEATED } from "./x-api-answer.ts";
 import { apiPublished } from "./x-api-publish.ts";
 import { fetchedByXApi } from "./x-api-read.ts";
-import { itemSpentSince, utcDayOf } from "./x-api-spend.ts";
+import { itemPaid, utcDayOf } from "./x-api-spend.ts";
 import { botFailureNote } from "./x-intake-state.ts";
 import { xIntakeKind } from "./x-intake.ts";
 import { xRouteOf } from "./x-reader.ts";
@@ -22,7 +23,9 @@ async function paidReadLost(
   { db }: Readonly<Pick<JobPorts, "db">>,
   { attempts, itemId, nextAttemptAt }: Readonly<ClaimedIntakeJob>,
 ): Promise<boolean> {
-  return attempts > 0 && (await itemSpentSince(db, itemId, utcDayOf(nextAttemptAt - HOUR_MS)));
+  return (
+    attempts > 0 && (await guardHolds(db, itemPaid(itemId, utcDayOf(nextAttemptAt - HOUR_MS))))
+  );
 }
 
 async function readByApi(

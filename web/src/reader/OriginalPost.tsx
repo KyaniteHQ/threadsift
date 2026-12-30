@@ -2,6 +2,7 @@ import { ARTICLE_KIND } from "../../../src/core/contract/item-contract.ts";
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { statusIdOf } from "../../../src/core/contract/links.ts";
+import { postMarkdown } from "../../../src/core/contract/pasted-text-contract.ts";
 import { SECTION_TITLES } from "../../../src/core/contract/reader-text.ts";
 import { POST_KEY } from "./highlight-target.ts";
 import type { ReportHeadings } from "./post-headings.ts";
@@ -22,7 +23,7 @@ export function OriginalPost({
   onHeadings: ReportHeadings | null;
 }>) {
   return (
-    <section id={id} className={item.source === "reddit" ? "rd-orig rd-pasted" : "rd-orig"}>
+    <section id={id} className="rd-orig">
       <h3 className="rd-h" tabIndex={-1}>
         {SECTION_TITLES[item.kind]}
       </h3>
@@ -35,7 +36,8 @@ export function OriginalPost({
         />
       ) : null}
       <PostTextView
-        text={text}
+        text={postMarkdown(item.source, text)}
+        pasted={item.source === "reddit"}
         targetKey={POST_KEY}
         itemId={item.id}
         images={detail.images}

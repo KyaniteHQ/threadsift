@@ -8,7 +8,7 @@ import { X_API_DAY_LIMIT_MICROS } from "../src/core/contract/x-api-contract.ts";
 import { itemSpentOn, utcDayOf } from "../src/features/x/core/x-api-spend.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { jobLoopIdle, tickedAt, until } from "./library-fixtures.ts";
+import { tickedAt, until } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
 import { ROOT_ID, lookup, post, searchPage } from "./x-api-fixtures.ts";
 import { X_API_DEFAULT_LIMITS } from "./x-check-fixtures.ts";
@@ -41,6 +41,26 @@ describe("a paid read of an X post whose answer was not saved", () => {
     assert.ok(row !== undefined);
 
     return row;
+  };
+
+  const readerChosen = async (reader: string) => {
+    assert.equal((await instance.send("PUT", "/api/settings/x", { reader })).status, 200);
+  };
+
+  const onlyTheUnpaidIsRead = async (now: number) => {
+    const unpaid = "1900000000000000300";
+
+    instance.database.exec(
+      "insert into items (source, kind, normalized_url, original_url, saved_at, fetch_result) values ('x', 'x-post', ?1, ?1, 1, 'not-requested')",
+      `https://x.com/i/status/${unpaid}`,
+    );
+    assert.equal(
+      (await instance.send("PUT", "/api/settings/x-api", { token: "synthetic" })).status,
+      200,
+    );
+    await tickedAt(instance, now);
+    await tickedAt(instance, now + HOUR_MS);
+    assert.deepEqual(asked, [LOOKUP, `/2/tweets/${unpaid}`]);
   };
 
   const retried = async () => {
@@ -175,12 +195,33 @@ describe("a paid read of an X post whose answer was not saved", () => {
     assert.deepEqual([item().note, asked.length], ["api-not-repeated", 1]);
 
     await tickedAt(instance, Date.now() + DAY_MS + HOUR_MS);
-    assert.equal(
-      (await instance.send("PUT", "/api/settings/x-api", { token: "synthetic" })).status,
-      200,
+    await onlyTheUnpaidIsRead(Date.now() + 2 * DAY_MS);
+    assert.equal(item().note, "api-not-repeated");
+  });
+
+  it("is not paid again when the process stopped during the read, another reader was chosen and the API is back", async () => {
+    const { promise: stopped, resolve: stop } = Promise.withResolvers<null>();
+
+    answers = async () => {
+      await stopped;
+
+      return Response.json(lookup(post({ id: ROOT_ID })));
+    };
+    assert.equal((await instance.send("POST", "/api/items", { url: LINK })).status, 201);
+    await until(
+      "the post was asked for",
+      () => asked.length,
+      (times) => times === 1,
     );
-    await jobLoopIdle(instance);
-    assert.deepEqual([item().note, asked.length], ["api-not-repeated", 1]);
+    await readerChosen("grok-bot");
+    instance.database.exec("update jobs set claim_expires = 0 where kind = 'fetch'");
+    await instance.tick();
+    await until("the fetch ended", fetchJob, (job) => job?.state === "done");
+    stop(null);
+    assert.equal(item().note, "bot-not-set-up");
+
+    await readerChosen("x-api");
+    await onlyTheUnpaidIsRead(Date.now() + HOUR_MS);
   });
 
   it("waits for the next UTC day when the day's limit is spent, or until the owner raises it", async () => {

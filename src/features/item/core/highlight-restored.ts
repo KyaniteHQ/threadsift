@@ -23,7 +23,7 @@ async function postDisplay(
 
   if (shown.kind !== "text") return {};
 
-  note(utf8Length(shown.text ?? ""));
+  note(utf8Length(shown.text));
 
   return { post: shown.text };
 }

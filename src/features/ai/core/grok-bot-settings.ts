@@ -6,7 +6,7 @@ import { X_API_BUDGET_WAIT, X_API_RATE_WAIT } from "../../../core/contract/job-c
 import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
 import { requeuingDigests } from "../../../core/digest-state/digest-sweep.ts";
 import { waitingFetches, wokenJobs } from "../../../core/jobs/job-waiting.ts";
-import { owedXReadsDue } from "../../../core/jobs/scheduled-run.ts";
+import { OWED_DIGEST_TASK, OWED_X_TASK, owedReadsDue } from "../../../core/jobs/scheduled-run.ts";
 import { guardedBatch, holdsNoRow } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { grokBotChosen } from "../../../core/kernel/provider-saved.ts";
@@ -135,7 +135,8 @@ export async function saveGrokBot(
       waitingFetches(X_API_BUDGET_WAIT, X_API_RATE_WAIT),
       holdsNoRow(ports.db, xSettings, eq(xSettings.reader, X_READER_API)),
     ),
-    owedXReadsDue(ports.db),
+    owedReadsDue(ports.db, OWED_X_TASK),
+    owedReadsDue(ports.db, OWED_DIGEST_TASK),
     requeuingDigests(ports.db, grokBotChosen()),
   ]);
 
@@ -162,7 +163,7 @@ export async function removeGrokBot(
     [
       ports.db.delete(grokBotSettings).where(idle),
       ...replacedBotWrites(ports.db, Date.now()),
-      owedXReadsDue(ports.db),
+      owedReadsDue(ports.db, OWED_X_TASK),
     ],
   );
 

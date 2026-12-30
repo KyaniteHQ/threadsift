@@ -5,10 +5,6 @@ import { cleanFiles } from "./file-cleanup.ts";
 
 export type Stage = readonly [name: string, run: () => Promise<void>];
 
-export async function cleanupInDemo(ports: JobPorts): Promise<void> {
-  await cleanFiles(ports);
-}
-
 export function cleanupStages(ports: JobPorts): ReadonlyArray<Stage> {
   return [
     ["exports", () => cleanExports(ports)],

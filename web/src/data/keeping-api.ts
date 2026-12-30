@@ -10,6 +10,7 @@ import {
   NoteResponseSchema,
 } from "../../../src/core/contract/note-contract.ts";
 import type { NoteView, SaveNoteRequest } from "../../../src/core/contract/note-contract.ts";
+import type { TextChange } from "../../../src/core/contract/pasted-text-contract.ts";
 import { RevisedItemSchema } from "../../../src/core/contract/revised-item.ts";
 import { callOk, del, parsedBody, post, put, unexpected } from "../base/calls.ts";
 import { RESTORING, callUnlessRestoring, isRestoring } from "../base/unavailable.ts";
@@ -64,23 +65,22 @@ export async function dropHighlight(
     : (await parsedBody(response, RevisedItemSchema)).itemRevision;
 }
 
-export type TextSaveResult = { readonly kind: "saved" | "changed" | "library-changed" } | Restoring;
+type TextSaveResult =
+  | { readonly kind: "saved" | "changed" | "library-changed" | "failed" }
+  | Restoring;
 
 export async function sendPastedText(
   id: number,
-  { text, revision }: Readonly<{ text: string | null; revision: number }>,
+  change: TextChange,
   database: string,
 ): Promise<TextSaveResult> {
-  const method = text === null ? del : put;
   const response = await callUnlessRestoring(
-    method(DATABASE_WRITE_DEADLINE),
+    put(DATABASE_WRITE_DEADLINE),
     `/api/items/${id}/text`,
-    {
-      json: text === null ? { revision } : { text, revision },
-      tolerates: [409, 412],
-      database,
-    },
-  );
+    { json: change, tolerates: [409, 412], database },
+  ).catch(() => null);
+
+  if (response === null) return { kind: "failed" };
 
   if (isRestoring(response)) return RESTORING;
 

@@ -60,15 +60,15 @@ it("frames only a post of X or Reddit, at an address made from the origin of its
 it("takes from a box only its height, kept within bounds, or that the post is gone", () => {
   assert.deepEqual(
     [
-      boxAnswer("X", x("twttr.private.resize", { width: 550, height: 224 })),
-      boxAnswer("X", JSON.stringify(x("twttr.private.resize", { height: 99_999 }))),
-      boxAnswer("X", x("twttr.private.no_results")),
-      boxAnswer("X", x("twttr.private.rendered", { height: 224 })),
-      boxAnswer("Reddit", '{"type":"resize.embed","data":316}'),
-      boxAnswer("Reddit", { type: "resize.embed", data: 1 }),
-      boxAnswer("Reddit", { type: "resize.embed", data: "316" }),
-      boxAnswer("Reddit", "{"),
-      boxAnswer("Reddit", null),
+      boxAnswer("x", x("twttr.private.resize", { width: 550, height: 224 })),
+      boxAnswer("x", JSON.stringify(x("twttr.private.resize", { height: 99_999 }))),
+      boxAnswer("x", x("twttr.private.no_results")),
+      boxAnswer("x", x("twttr.private.rendered", { height: 224 })),
+      boxAnswer("reddit", '{"type":"resize.embed","data":316}'),
+      boxAnswer("reddit", { type: "resize.embed", data: 1 }),
+      boxAnswer("reddit", { type: "resize.embed", data: "316" }),
+      boxAnswer("reddit", "{"),
+      boxAnswer("reddit", null),
     ],
     [224, 2000, "gone", null, 316, 120, null, null, null],
   );

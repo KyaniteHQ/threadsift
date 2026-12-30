@@ -8,6 +8,7 @@ import { WaitingLinksSchema } from "../src/core/contract/waiting-contract.ts";
 import { digestInstructions } from "../src/features/digest/core/digest-instructions.ts";
 import { utcDayOf } from "../src/features/x/core/x-api-spend.ts";
 import { fakeAnswer, fakeFailure } from "../tools/sample-instance/fake-claude.ts";
+import { atClock } from "./clock-fixtures.ts";
 import { fakeModel } from "./fake-model.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { jobLoopIdle, paste, saveProvider, tickedAt } from "./library-fixtures.ts";
@@ -63,6 +64,10 @@ describe("the reads that a broken service owes", () => {
     const { status } = await instance.send("PUT", "/api/settings/x-api", { token: "synthetic" });
 
     assert.equal(status, 200);
+  };
+
+  const readerChosen = async (reader: string) => {
+    assert.equal((await instance.send("PUT", "/api/settings/x", { reader })).status, 200);
   };
 
   const owing = (...notes: ReadonlyArray<string | null>) => {
@@ -150,40 +155,69 @@ describe("the reads that a broken service owes", () => {
     balance(3_000_000, Date.now());
     assert.deepEqual(await troubleOf(instance), []);
 
+    balance(0, Date.now());
+    assert.deepEqual(await troubleOf(instance), [{ service: "x-credit", days: 0 }]);
+
     instance.database.exec(
       "insert into x_api_spend (day, micros, check_micros) values (?, 5000000, 2000000)",
       utcDayOf(Date.now()),
     );
+    balance(3_000_000, Date.now());
     assert.deepEqual(await troubleOf(instance), [{ service: "x-credit", days: 3 }]);
 
-    balance(15_000_000, Date.now());
+    balance(14_900_000, Date.now());
     assert.deepEqual(await troubleOf(instance), []);
 
     balance(3_000_000, Date.now() - 3 * DAY_MS);
     assert.deepEqual(await troubleOf(instance), []);
-  });
 
-  it("are all asked for after an answer about one post alone, because the service works", async () => {
-    await started();
+    balance(3_000_000, Date.now());
     await tokenSaved();
-    owing("bot-timed-out", "bot-timed-out");
-    answers = (id) =>
-      asked.length === 1 ? Response.json(absent(id, "resource-not-found")) : READ(id);
-    await minute();
-    await minute();
-    assert.deepEqual([asked.length, texts()], [2, 1]);
+    assert.deepEqual(await troubleOf(instance), []);
   });
 
-  it("stay with one paid request when X answers it with a fault of its own, because the service still fails", async () => {
+  it.each([
+    [
+      "an answer that refuses for a reason nobody knows",
+      () => Response.json({ title: "Forbidden", type: "about:blank" }, { status: 403 }),
+    ],
+    ["an answer that nobody can read", () => new Response("<html>oops</html>")],
+    [
+      "an answer that the post is gone",
+      (id: string) => Response.json(absent(id, "resource-not-found")),
+    ],
+    ["a paid request that X answers with a fault", () => new Response(null, { status: 503 })],
+  ])("stay with one request a day after %s, because no post was read", async (_, answer) => {
     await started();
     await tokenSaved();
     owing("bot-timed-out", "bot-timed-out", "bot-timed-out");
-    answers = () => new Response(null, { status: 503 });
+    answers = answer;
     await minute();
     await minute();
     await minute();
     assert.equal(asked.length, 1);
-    assert.equal(notes().filter((note) => note === "api-not-repeated").length, 1);
+  });
+
+  it("all start after a paste of another link was read, because the service works again", async () => {
+    await started();
+    await tokenSaved();
+    owing("api-key-rejected", "api-key-rejected", "api-key-rejected");
+    await minute();
+    assert.equal(asked.length, 1);
+
+    answers = READ;
+
+    const url = `https://x.com/reader_one/status/${String(STATUS + 9n)}`;
+
+    await atClock(
+      () => now,
+      async () => {
+        assert.equal((await instance.send("POST", "/api/items", { url })).status, 201);
+        await jobLoopIdle(instance);
+      },
+    );
+    await minute();
+    assert.deepEqual([asked.length, texts()], [5, 4]);
   });
 
   it("start when a reader is saved, and never hold a read that X may have charged for or refused for good", async () => {
@@ -197,6 +231,11 @@ describe("the reads that a broken service owes", () => {
 
     answers = READ;
     await tokenSaved();
+    await readerChosen("grok-bot");
+    await minute();
+    assert.deepEqual([asked, notes().slice(0, 2)], [[], [null, "bot-not-set-up"]]);
+
+    await readerChosen("auto");
     await minute();
     await minute();
     assert.deepEqual(new Set(asked), new Set([String(STATUS), String(STATUS + 1n)]));
@@ -235,7 +274,7 @@ describe("the reads that a broken service owes", () => {
   });
 });
 
-it("asks a broken Provider for one Digest a day, and for the others once it answers", async (t) => {
+it("asks a broken Provider for one Digest a day and one after each save, and for the others once it answers", async (t) => {
   let asked = 0;
   let down = true;
   const model = await fakeModel((prompt) => {
@@ -282,8 +321,13 @@ it("asks a broken Provider for one Digest a day, and for the others once it answ
   await minute(DAY_MS);
   await minute();
   assert.deepEqual([asked, failed()], [1, 3]);
+  await saveProvider(instance);
+  await minute();
+  await minute();
+  assert.deepEqual([asked, failed()], [2, 3]);
   down = false;
-  await minute(DAY_MS);
+  await saveProvider(instance);
+  await minute();
   assert.equal(failed(), 2);
   await minute();
   assert.deepEqual([failed(), instance.database.rowCount("digests")], [0, 3]);

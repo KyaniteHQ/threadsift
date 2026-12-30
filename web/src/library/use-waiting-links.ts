@@ -23,7 +23,7 @@ function useWaitingRead(reloadList: () => void) {
   const isOwner = !useVisitor();
   const ticket = useTicket();
   const [read, setRead] = useState(NONE);
-  const { links } = read;
+  const { links, services } = read;
 
   const load = useCallback(async () => {
     const signal = ticket.take();
@@ -45,7 +45,7 @@ function useWaitingRead(reloadList: () => void) {
   useVisibleAgain(reload);
 
   usePolling(
-    links.some(({ nextTryAt }) => nextTryAt !== null),
+    services.length > 0 || links.some(({ nextTryAt }) => nextTryAt !== null),
     async () => {
       const found = await load();
 

@@ -91,14 +91,19 @@ export const X_API_TEXT = {
 } as const;
 
 export const X_API_NOTICES = {
-  "api-key-unopened": "Threadsift can’t open your saved X API token.",
-  "api-key-rejected": "X rejected your saved X API token.",
-  "api-not-enrolled": "Your X developer app isn’t enrolled in the pay-per-use package.",
-  "api-ip-blocked": "This instance’s IP address isn’t on your X allowlist.",
-  "api-out-of-credits": "Your X API credit is used up or your spending limit on X is reached.",
+  "api-key-unopened":
+    "Threadsift can’t open your saved X API token. Save it again under X posts in Settings.",
+  "api-key-rejected":
+    "X rejected your saved X API token. Replace it under X posts in Settings. Threadsift tries again every day.",
+  "api-not-enrolled":
+    "Your X developer app isn’t enrolled in the pay-per-use package. Enroll it on X. Threadsift tries again every day.",
+  "api-ip-blocked":
+    "This instance’s IP address isn’t on your X allowlist. Add it on X. Threadsift tries again every day.",
+  "api-out-of-credits":
+    "Your X API credit is used up or your spending limit on X is reached. Add credits or raise the limit on X. Threadsift tries again every day.",
   "api-refused":
     "Couldn’t read this X post because the paid X API refused the request. Check your X developer account or try again later.",
-  "api-unreachable": "The X API doesn’t answer.",
+  "api-unreachable": "The X API doesn’t answer. Threadsift tries again every day.",
   "api-answer-unreadable":
     "Couldn’t read this X post because the paid X API gave no readable answer. Try again later.",
   "api-not-repeated":

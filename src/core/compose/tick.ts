@@ -8,13 +8,13 @@ import type { JobPorts } from "../jobs/job-outcome.ts";
 import { SWEEP_TASK, claimingRun } from "../jobs/scheduled-run.ts";
 import { bestEffort } from "../kernel/failure-log.ts";
 import { BOT_TASK_KINDS } from "./bot-kinds.ts";
-import { cleanupInDemo } from "./sweep-cleanups.ts";
+import { cleanFiles } from "./file-cleanup.ts";
 import { sweep } from "./sweep.ts";
 
 const TICK_SPACING_MS = 30_000;
 
 async function demoTick(ports: JobPorts): Promise<void> {
-  await Promise.all([runXCheck(ports, Date.now()), cleanupInDemo(ports)]);
+  await Promise.all([runXCheck(ports, Date.now()), cleanFiles(ports)]);
 }
 
 async function sweepWhenDue(ports: JobPorts): Promise<void> {

@@ -17,7 +17,7 @@ const REDDIT_POST =
 const COMMUNITY = /^\w+$/u;
 
 const AnswerSchemas = {
-  X: z
+  x: z
     .object({
       "twttr.embed": z.union([
         z.object({ method: z.literal("twttr.private.no_results") }),
@@ -30,14 +30,14 @@ const AnswerSchemas = {
     .transform(({ "twttr.embed": sent }) =>
       "params" in sent ? sent.params[0].height : ("gone" as const),
     ),
-  Reddit: z
+  reddit: z
     .object({ type: z.literal("resize.embed"), data: z.number() })
     .transform(({ data }) => data),
 } as const;
 
 export interface OfficialPost {
-  readonly site: "X" | "Reddit";
-  readonly src: string;
+  readonly source: "x" | "reddit";
+  readonly src: `${typeof X_BOX_ORIGIN | typeof REDDIT_BOX_ORIGIN}/${string}`;
 }
 
 export function needsXReader(item: Readonly<Item>): boolean {
@@ -49,7 +49,7 @@ export function needsXReader(item: Readonly<Item>): boolean {
   );
 }
 
-function redditPathOf({ normalizedUrl, community }: Readonly<Item>): string | null {
+function redditPathOf({ normalizedUrl, community }: Readonly<Item>): `/${string}` | null {
   const path = REDDIT_POST.exec(normalizedUrl)?.groups?.["path"];
 
   if (path === undefined) return null;
@@ -61,18 +61,20 @@ export function officialPostOf(item: Readonly<Item>): OfficialPost | null {
   if (item.source === "reddit") {
     const path = redditPathOf(item);
 
-    return path === null ? null : { site: "Reddit", src: `${REDDIT_BOX_ORIGIN}${path}?embed=true` };
+    return path === null
+      ? null
+      : { source: "reddit", src: `${REDDIT_BOX_ORIGIN}${path}?embed=true` };
   }
 
   const status = needsXReader(item) ? statusIdOf(item.normalizedUrl) : null;
 
   return status === null
     ? null
-    : { site: "X", src: `${X_BOX_ORIGIN}/embed/Tweet.html?id=${status}&dnt=true` };
+    : { source: "x", src: `${X_BOX_ORIGIN}/embed/Tweet.html?id=${status}&dnt=true` };
 }
 
-export function boxAnswer(site: OfficialPost["site"], data: unknown): number | "gone" | null {
-  const schema = AnswerSchemas[site];
+export function boxAnswer(source: OfficialPost["source"], data: unknown): number | "gone" | null {
+  const schema = AnswerSchemas[source];
   const read = typeof data === "string" ? parseJsonText(schema, data) : schema.safeParse(data);
   const answer = read?.data ?? null;
 

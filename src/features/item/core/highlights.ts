@@ -7,6 +7,7 @@ import type {
   HighlightTarget,
   HighlightsView,
 } from "../../../core/contract/highlight-contract.ts";
+import { postMarkdown } from "../../../core/contract/pasted-text-contract.ts";
 import { projectText } from "../../../core/contract/text-projection.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
@@ -92,6 +93,7 @@ async function readCreateInputs(
   const [[item], [comment], [known], identity, revised] = await db.batch([
     db
       .select({
+        source: items.source,
         generation: items.generation,
         postText: items.postText,
         ...POST_TEXT_FILE,
@@ -132,7 +134,7 @@ export async function createHighlight(
   const text =
     target.kind === "comment"
       ? (comment?.body ?? null)
-      : await postTextOf(ports.files, itemId, item);
+      : postMarkdown(item.source, (await postTextOf(ports.files, itemId, item)) ?? "");
 
   if (target.kind === "comment" && text === null) return { kind: "no-comment" };
 

@@ -1,7 +1,7 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import type { SearchPartKind } from "../../../core/contract/search-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { highlights, items, searchParts } from "../../../core/schema/schema.ts";
@@ -21,12 +21,8 @@ function highlightsDropped(db: Database, itemId: number, ids: ReadonlyArray<numb
   ] as const;
 }
 
-export function commentHighlightsDropped(
-  db: Database,
-  itemId: number,
-  commentIds: ReadonlyArray<string>,
-) {
-  const held = and(eq(highlights.itemId, itemId), among(highlights.commentId, commentIds));
+function placedHighlightsDropped(db: Database, itemId: number, place: SQL) {
+  const held = and(eq(highlights.itemId, itemId), place);
 
   return [
     db
@@ -36,6 +32,18 @@ export function commentHighlightsDropped(
       ),
     db.delete(highlights).where(held),
   ] as const;
+}
+
+export function commentHighlightsDropped(
+  db: Database,
+  itemId: number,
+  commentIds: ReadonlyArray<string>,
+) {
+  return placedHighlightsDropped(db, itemId, among(highlights.commentId, commentIds));
+}
+
+export function postHighlightsDropped(db: Database, itemId: number) {
+  return placedHighlightsDropped(db, itemId, isNull(highlights.commentId));
 }
 
 export type EmptiedFor = "absent" | "refetch";
@@ -70,19 +78,11 @@ function regeneratedItem(
     .where(eq(items.id, itemId));
 }
 
-export function itemContentDropped(
-  db: Database,
-  itemId: number,
-  kinds: ReadonlyArray<SearchPartKind> = WITHDRAWN_PART_KINDS,
-) {
+export function itemContentDropped(db: Database, itemId: number) {
   return [
-    itemPartsDropped(db, eq(items.id, itemId), kinds),
+    itemPartsDropped(db, eq(items.id, itemId), WITHDRAWN_PART_KINDS),
     db.delete(highlights).where(eq(highlights.itemId, itemId)),
   ] as const;
-}
-
-export function pastedTextDropped(db: Database, itemId: number) {
-  return itemContentDropped(db, itemId, [...DIGEST_PART_KINDS, "highlight"]);
 }
 
 export function digestPartsDropped(db: Database, itemId: number) {

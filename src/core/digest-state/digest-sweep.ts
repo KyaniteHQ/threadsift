@@ -1,4 +1,4 @@
-import { and, asc, isNull, not, or, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, not, or, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { expireAiTasks } from "../ai-tasks/ai-task-lifecycle.ts";
@@ -65,8 +65,6 @@ export async function sweepDigests(db: Database, now: number): Promise<void> {
   );
 }
 
-const CURED_BY_SETTINGS = [...PROVIDER_FAILURES, "provider-unset"] as const;
-
 export function owedByProvider() {
   return eligibleDigest(sql`${inArray(items.digestMarker, PROVIDER_FAILURES)} and ${NOT_FAILED}`);
 }
@@ -75,6 +73,6 @@ export function requeuingDigests(db: Database, provider: Readonly<SQLWrapper> = 
   return openingOwedDigests(db, {
     provider,
     limit: undefined,
-    retried: inArray(items.digestMarker, CURED_BY_SETTINGS),
+    retried: eq(items.digestMarker, "provider-unset"),
   });
 }

@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { PASTED_TEXT_BYTES } from "../src/core/contract/pasted-text-contract.ts";
-import { projectText } from "../src/core/contract/text-projection.ts";
 import { fakeAnswer } from "../tools/sample-instance/fake-claude.ts";
 import { exportedZip, savedNote } from "./export-restore-fixtures.ts";
 import { fakeModel } from "./fake-model.ts";
@@ -17,9 +16,12 @@ import { opens } from "./reading-fixtures.ts";
 import { redditAddressOf, redditItem } from "./reddit-fixtures.ts";
 import { fresh, restoredVersion } from "./restore-generation-fixtures.ts";
 
-const FIRST = "The kestrel lantern holds its charge for a week.\n12 points\nReply";
+const FIRST =
+  "# The  kestrel\n[1]: https://example.org/source\n~~x~~ List<String> holds for a week.\n12 points\nReply";
 
-const SECOND = "Edit: the kestrel lantern holds its charge for nine days.";
+const PASSAGE = "kestrel\n[1]: https://example.org/source\n~~x~~ List<String>";
+
+const SECOND = `Edit, after nine  days: the ${PASSAGE}`;
 
 const ANSWER = {
   title: "About the pasted text",
@@ -36,6 +38,7 @@ describe("the text of a Reddit Item that the owner pastes by hand", () => {
   let instance: Instance;
   let model: Listening;
   let reddit: Awaited<ReturnType<typeof outsideServer>>;
+  let titleAsked: PromiseWithResolvers<null>;
   let titleAnswered: Promise<null>;
   let answers: (prompt: string) => Promise<object> | object;
 
@@ -43,7 +46,9 @@ describe("the text of a Reddit Item that the owner pastes by hand", () => {
     titleAnswered = Promise.resolve(null);
     answers = () => fakeAnswer(ANSWER);
     model = await fakeModel((prompt) => answers(prompt));
+    titleAsked = Promise.withResolvers<null>();
     reddit = await outsideServer(async () => {
+      titleAsked.resolve(null);
       await titleAnswered;
 
       return Response.json(REDDIT_ANSWER);
@@ -73,9 +78,7 @@ describe("the text of a Reddit Item that the owner pastes by hand", () => {
     const read = revision ?? (await instance.detail(id)).revision;
     const path = `/api/items/${String(id)}/text`;
 
-    return text === null
-      ? instance.send("DELETE", path, { revision: read })
-      : instance.send("PUT", path, { text, revision: read });
+    return instance.send("PUT", path, { text, revision: read });
   };
 
   const stores = async (id: number, text: string | null) => {
@@ -106,6 +109,7 @@ describe("the text of a Reddit Item that the owner pastes by hand", () => {
       200,
     );
 
+    await titleAsked.promise;
     await stores(id, FIRST);
     resolve(null);
     await until(
@@ -134,7 +138,7 @@ describe("the text of a Reddit Item that the owner pastes by hand", () => {
     const held: Array<() => void> = [];
 
     answers = (prompt) =>
-      prompt.includes("nine days")
+      prompt.includes("nine  days")
         ? fakeAnswer(ANSWER)
         : new Promise((resolve) => {
             held.push(() => {
@@ -221,7 +225,7 @@ describe("the text of a Reddit Item that the owner pastes by hand", () => {
         await instance.send("POST", `/api/items/${String(id)}/highlights`, {
           target: { kind: "post" },
           revision: 1,
-          selector: selectorIn(projectText(FIRST), "kestrel lantern"),
+          selector: selectorIn(FIRST, PASSAGE),
         })
       ).status,
       201,
@@ -236,7 +240,7 @@ describe("the text of a Reddit Item that the owner pastes by hand", () => {
 
     assert.deepEqual([postText, note.body, opened], [SECOND, "Mine", true]);
     assert.ok(highlight?.status === "attached");
-    assert.equal(highlight.start, SECOND.indexOf("kestrel lantern"));
+    assert.equal(highlight.start, SECOND.indexOf(PASSAGE));
 
     const target = await fresh(t);
 
@@ -249,13 +253,21 @@ describe("the text of a Reddit Item that the owner pastes by hand", () => {
       [SECOND, "Mine", true, highlights.items],
     );
 
+    instance.database.exec(
+      "insert into highlights (item_id, comment_id, exact, prefix, suffix, hint, created_at, status, start) values (?, 'c1', 'a reply', '', '', 0, 1, 'gone', null)",
+      id,
+    );
     await stores(id, null);
 
     const removed = await instance.detail(id);
 
     assert.deepEqual(
-      [removed.highlights.items, removed.note.body, removed.opened],
-      [[], "Mine", true],
+      [
+        removed.highlights.items.map(({ selector }) => selector.exact),
+        removed.note.body,
+        removed.opened,
+      ],
+      [["a reply"], "Mine", true],
     );
     assert.equal(await found("kestrel"), 0);
   });

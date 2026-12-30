@@ -1,58 +1,43 @@
 import type { ServiceTrouble } from "../../../src/core/contract/waiting-contract.ts";
 import { settingPath } from "../base/address.ts";
 import { plural } from "../base/plural.ts";
+import { DIGEST_FAILURE_CAUSES } from "../base/text.ts";
 import { X_NOTICES } from "../base/x-text.ts";
 
-const PROVIDER_CAUSES = {
-  "provider-down": "Your AI provider doesn’t answer.",
-  "key-refused": "Your AI provider rejected its key or sign-in.",
-  "model-unusable": "Your AI provider rejected the saved model or effort level.",
-} as const;
+const CAUSES = { ...X_NOTICES, ...DIGEST_FAILURE_CAUSES } as const;
 
-const LINKS_ONE = "1 X link waits.";
-const LINKS_MANY = "{count} X links wait.";
-const ITEMS_ONE = "1 item waits to be sorted.";
-const ITEMS_MANY = "{count} items wait to be sorted.";
-const TRIES = "Threadsift tries again every day.";
-const CREDIT_ONE = "Your X API credit lasts about 1 more day.";
-const CREDIT_MANY = "Your X API credit lasts about {count} more days.";
-const CREDIT_LAST = "Your X API credit runs out within a day.";
+const CREDIT_USED = "Your X API credit is used up. Add credits on X.";
 
 const X_API = { to: settingPath("x-posts"), label: "Check the X API" } as const;
 
-interface ServiceLineText {
-  readonly text: string;
-  readonly to: string;
-  readonly label: string;
-}
+const X_LINKS = { one: "1 X link waits.", many: "{count} X links wait." } as const;
 
-export function serviceLineOf(trouble: ServiceTrouble): ServiceLineText {
-  switch (trouble.service) {
-    case "grok-bot":
-    case "x-api": {
-      const waiting = plural(trouble.waiting, LINKS_ONE, LINKS_MANY);
-      const link =
-        trouble.service === "x-api"
-          ? X_API
-          : { to: settingPath("grok-bot"), label: "Check the Grok Bot" };
+const LINES = {
+  "grok-bot": { to: settingPath("grok-bot"), label: "Check the Grok Bot", ...X_LINKS },
+  "x-api": { ...X_API, ...X_LINKS },
+  provider: {
+    to: settingPath("ai"),
+    label: "Check the AI provider",
+    one: "1 item waits to be sorted.",
+    many: "{count} items wait to be sorted.",
+  },
+  "x-credit": {
+    ...X_API,
+    one: "Your X API credit lasts about 1 more day.",
+    many: "Your X API credit lasts about {count} more days.",
+  },
+} as const;
 
-      return { text: `${X_NOTICES[trouble.cause]} ${waiting} ${TRIES}`, ...link };
-    }
-    case "provider": {
-      const waiting = plural(trouble.waiting, ITEMS_ONE, ITEMS_MANY);
+export function serviceLineOf(trouble: ServiceTrouble) {
+  const { to, label, one, many } = LINES[trouble.service];
 
-      return {
-        text: `${PROVIDER_CAUSES[trouble.cause]} ${waiting} ${TRIES}`,
-        to: settingPath("ai"),
-        label: "Check the AI provider",
-      };
-    }
-    case "x-credit":
-      return {
-        text: trouble.days === 0 ? CREDIT_LAST : plural(trouble.days, CREDIT_ONE, CREDIT_MANY),
-        ...X_API,
-      };
-    default:
-      return trouble satisfies never;
+  if (trouble.service !== "x-credit") {
+    return {
+      text: `${CAUSES[trouble.cause]} ${plural(trouble.waiting, one, many)}`,
+      to,
+      label,
+    };
   }
+
+  return { text: trouble.days === 0 ? CREDIT_USED : plural(trouble.days, one, many), to, label };
 }

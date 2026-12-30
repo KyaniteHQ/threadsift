@@ -48,10 +48,12 @@ export type XNoticeKey = XReadNote | "x-unreadable" | "x-kept";
 
 export const X_NOTICES: Readonly<Record<XNoticeKey, string>> = {
   "bot-not-set-up": NO_X_READER_LINE,
-  "bot-key-unopened": "Threadsift can’t open your Grok Bot’s saved key.",
-  "bot-address-refused": "Your Grok Bot’s saved address isn’t a public HTTPS address.",
-  "bot-timed-out": "Your Grok Bot doesn’t answer.",
-  "bot-failed": "Your Grok Bot doesn’t answer.",
+  "bot-key-unopened":
+    "Threadsift can’t open your Grok Bot’s saved key. Save it again under Grok Bot in Settings.",
+  "bot-address-refused":
+    "Your Grok Bot’s saved address isn’t a public HTTPS address. Change it under Grok Bot in Settings.",
+  "bot-timed-out": "Your Grok Bot doesn’t answer. Threadsift tries again every day.",
+  "bot-failed": "Your Grok Bot doesn’t answer. Threadsift tries again every day.",
   "bot-unavailable": "Grok Bot said it can’t read this X post.",
   "api-not-set-up": NO_X_READER_LINE,
   ...X_API_NOTICES,

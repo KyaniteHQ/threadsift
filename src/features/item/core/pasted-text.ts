@@ -1,5 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 
+import type { TextChange } from "../../../core/contract/pasted-text-contract.ts";
 import { digestWithdrawn } from "../../../core/digest-state/digest-withdraw.ts";
 import { DROP_SUPPLIED } from "../../../core/digest-state/supplied-digest.ts";
 import { closeMatchingJobs } from "../../../core/jobs/job-close.ts";
@@ -21,7 +22,7 @@ import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { itemRevisions, items } from "../../../core/schema/schema.ts";
 import { relatedWithdrawn } from "../../related/core/related-links-dropped.ts";
 import { atRevision, revisionOf, revisionRead } from "./item-revision-read.ts";
-import { digestPartsDropped, pastedTextDropped } from "./item-withdrawal.ts";
+import { digestPartsDropped, postHighlightsDropped } from "./item-withdrawal.ts";
 import { storedSequence } from "./publish-sequence.ts";
 import { ownerOfItem } from "./thread-store.ts";
 
@@ -30,11 +31,6 @@ type StoredText =
   | { readonly kind: "no-item" | "not-reddit" | "changed" }
   | LibraryChanged
   | Closed;
-
-export interface TextChange {
-  readonly text: string | null;
-  readonly revision: number;
-}
 
 export async function storePastedText(
   ports: JobPorts,
@@ -91,14 +87,17 @@ function textOutcome(
     db,
     { where: eq(items.id, itemId), owner: ownerOfItem(itemId) },
     {
-      fields: { postText: text, topicId: null, reason: null },
+      fields: { source: "reddit", postText: text, topicId: null, reason: null },
       postText: text,
       supplied: DROP_SUPPLIED,
       compared: { at: current.generation, same: false, digestKept: false },
       digestsAgain: true,
       nodes: undefined,
       closing: closeMatchingJobs(db, { kind: "digest", itemId }),
-      beforeParts: text === null ? pastedTextDropped(db, itemId) : [digestPartsDropped(db, itemId)],
+      beforeParts: [
+        digestPartsDropped(db, itemId),
+        ...(text === null ? postHighlightsDropped(db, itemId) : []),
+      ],
       afterParts: [],
       files: NO_FILES,
     },

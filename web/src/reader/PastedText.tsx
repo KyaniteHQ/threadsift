@@ -9,7 +9,7 @@ import { useLoadedDatabase } from "../data/database-context.ts";
 import { sendPastedText } from "../data/keeping-api.ts";
 import { AssertiveNote } from "../kit/Alert.tsx";
 import { ConfirmAction } from "../kit/ConfirmAction.tsx";
-import { PASTED_TEXT, TEXT_NOT_SAVED } from "./reader-text.ts";
+import { PASTED_TEXT, TEXT_NOT_REMOVED, TEXT_NOT_SAVED } from "./reader-text.ts";
 
 type FieldProps = Readonly<{
   detail: ItemDetail;
@@ -18,16 +18,24 @@ type FieldProps = Readonly<{
   close: () => void;
 }>;
 
+function baseAfter(base: Readonly<{ on: ItemDetail; refused: boolean }>, shown: ItemDetail) {
+  const follows = base.refused || shown.postText === base.on.postText;
+
+  return follows && shown.revision !== base.on.revision ? { on: shown, refused: false } : base;
+}
+
 function useDraft({ detail, reload, saved }: FieldProps) {
   const database = useLoadedDatabase();
   const { guard, busy } = useGuard();
-  const [opened, setOpened] = useState<ItemDetail | null>(detail);
+  const [held, setHeld] = useState({ on: detail, refused: false });
   const [draft, setDraft] = useState(detail.postText ?? "");
   const [problem, setProblem] = useState<keyof typeof TEXT_NOT_SAVED | null>(null);
-  const { id, postText, revision } = detail;
-  const read = opened === null || opened.postText === postText ? revision : opened.revision;
+  const { id } = detail;
+  const base = baseAfter(held, detail);
   const tooLong = exceedsPastedText(draft);
   const canSave = !busy && !tooLong && draft.trim() !== "";
+
+  if (base !== held) setHeld(base);
 
   const save = useCallback(() => {
     if (!canSave) return;
@@ -35,8 +43,10 @@ function useDraft({ detail, reload, saved }: FieldProps) {
     guard(async () => {
       setProblem(null);
 
-      const { kind } = await sendPastedText(id, { text: draft, revision: read }, database).catch(
-        () => ({ kind: "failed" }) as const,
+      const { kind } = await sendPastedText(
+        id,
+        { text: draft, revision: base.on.revision },
+        database,
       );
 
       if (kind === "saved") {
@@ -48,11 +58,11 @@ function useDraft({ detail, reload, saved }: FieldProps) {
       setProblem(kind);
 
       if (kind === "changed") {
-        setOpened(null);
+        setHeld({ on: base.on, refused: true });
         reload();
       }
     });
-  }, [canSave, database, draft, guard, id, read, reload, saved]);
+  }, [base, canSave, database, draft, guard, id, reload, saved]);
 
   return { draft, setDraft, busy, canSave, tooLong, problem, save };
 }
@@ -85,7 +95,7 @@ function TextField(props: FieldProps) {
         onKeyDown={blurOnEscape}
       />
       <div className="nt-acts">
-        <button type="button" className="btn btn-acc" aria-disabled={!canSave} onClick={save}>
+        <button type="button" className="btn" aria-disabled={!canSave} onClick={save}>
           {PASTED_TEXT.save}
         </button>
         <button
@@ -106,40 +116,15 @@ function TextField(props: FieldProps) {
   );
 }
 
-function RemoveText({
-  detail: { id, revision },
-  reload,
-  removed,
-}: Readonly<Pick<FieldProps, "detail" | "reload"> & { removed: () => void }>) {
-  const database = useLoadedDatabase();
-
-  const remove = useCallback(async () => {
-    const { kind } = await sendPastedText(id, { text: null, revision }, database);
-
-    reload();
-
-    if (kind !== "saved") throw new Error("The text was not removed");
-
-    removed();
-  }, [database, id, reload, removed, revision]);
-
-  return (
-    <ConfirmAction
-      label={PASTED_TEXT.remove}
-      question={PASTED_TEXT.removeAsk}
-      busyLabel={PASTED_TEXT.removing}
-      failure={PASTED_TEXT.removeFailed}
-      act={remove}
-    />
-  );
-}
-
 export function PastedText({
   detail,
   reload,
   announce,
 }: Readonly<{ detail: ItemDetail; reload: () => void; announce: (text: string) => void }>) {
+  const database = useLoadedDatabase();
+  const { id, postText, revision } = detail;
   const [field, setField] = useState<"unused" | "open" | "closed">("unused");
+  const [kept, setKept] = useState<keyof typeof TEXT_NOT_REMOVED | null>(null);
   const openButton = useRef<HTMLButtonElement>(null);
 
   useFocusOnMount(openButton, field === "closed");
@@ -153,14 +138,18 @@ export function PastedText({
     announce(PASTED_TEXT.saved);
   }, [announce, close]);
 
-  const removed = useCallback(() => {
+  const remove = useCallback(async () => {
+    const { kind } = await sendPastedText(id, { text: null, revision }, database);
+
+    setKept(kind === "saved" ? null : kind);
+    reload();
     openButton.current?.focus();
-    announce(PASTED_TEXT.removed);
-  }, [announce]);
+    if (kind === "saved") announce(PASTED_TEXT.removed);
+  }, [announce, database, id, reload, revision]);
 
   return (
     <>
-      {detail.postText === null ? <p className="rd-note">{PASTED_TEXT.missing}</p> : null}
+      {postText === null ? <p className="rd-note">{PASTED_TEXT.missing}</p> : null}
       {field === "open" ? (
         <TextField detail={detail} reload={reload} saved={saved} close={close} />
       ) : (
@@ -170,14 +159,25 @@ export function PastedText({
             type="button"
             className="btn"
             onClick={() => {
+              setKept(null);
               setField("open");
             }}
           >
-            {detail.postText === null ? PASTED_TEXT.paste : PASTED_TEXT.edit}
+            {postText === null ? PASTED_TEXT.paste : PASTED_TEXT.edit}
           </button>
-          {detail.postText === null ? null : (
-            <RemoveText detail={detail} reload={reload} removed={removed} />
+          {postText === null ? null : (
+            <ConfirmAction
+              key={revision}
+              label={PASTED_TEXT.remove}
+              question={PASTED_TEXT.removeAsk}
+              busyLabel={PASTED_TEXT.removing}
+              failure={TEXT_NOT_REMOVED.failed}
+              act={remove}
+            />
           )}
+          <AssertiveNote className="nt-msg">
+            {kept === null ? null : TEXT_NOT_REMOVED[kept]}
+          </AssertiveNote>
         </div>
       )}
     </>

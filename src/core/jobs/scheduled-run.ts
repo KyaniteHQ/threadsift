@@ -9,6 +9,8 @@ export const SWEEP_TASK = "sweep";
 
 export const OWED_X_TASK = "owed-x";
 
+export const OWED_DIGEST_TASK = "owed-digest";
+
 export function claimingRun(
   db: Database,
   task: string,
@@ -39,6 +41,6 @@ export function endedRuns(db: Database, which: Readonly<SQLWrapper>) {
   return db.delete(scheduledRuns).where(sql`${which}`);
 }
 
-export function owedXReadsDue(db: Database) {
-  return endedRuns(db, eq(scheduledRuns.task, OWED_X_TASK));
+export function owedReadsDue(db: Database, task: typeof OWED_DIGEST_TASK | typeof OWED_X_TASK) {
+  return endedRuns(db, eq(scheduledRuns.task, task));
 }

@@ -49,7 +49,7 @@ For Claude Code and Codex, use **Model and effort** in Settings to choose what r
    claude setup-token
    ```
 
-   Or make an API key in the [Claude Console](https://platform.claude.com). It spends the credit of your Console organization, not your Claude plan. When the credit or the spending limit is used up, Verify says so and new Digests fail. Once there is credit again, press **Save** under **AI Provider** to make the missing Digests.
+   Or make an API key in the [Claude Console](https://platform.claude.com). It spends the credit of your Console organization, not your Claude plan. When the credit or the spending limit is used up, Verify says so and new Digests fail. Threadsift tries one of the missing Digests again every day and makes the rest once that works. To start sooner when there is credit again, press **Save** under **AI Provider**.
 
    Start the container with the token in the `CLAUDE_CODE_OAUTH_TOKEN` environment variable, or with the key in `ANTHROPIC_API_KEY`. When both are set, Claude Code uses the key. Keep `--env-file "$HOME/threadsift.env"` on the run command, because a container started without it has no secret key, and add `--env` with the variable's name beside it. Set the variable when the container starts. An export in a later `podman exec` shell does not reach the running app.
 

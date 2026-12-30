@@ -288,8 +288,25 @@ const DIGEST_OWED = "Not sorted yet";
 export function digestFailureText(failure: DigestFailure, hasDigest: boolean): string {
   if (hasDigest) return DIGEST_UPDATE_FAILED;
 
-  return PROVIDER_FAILURES.some((owed) => owed === failure) ? DIGEST_OWED : DIGEST_FAILED;
+  return [...PROVIDER_FAILURES, "provider-unset"].includes(failure) ? DIGEST_OWED : DIGEST_FAILED;
 }
+
+export const DIGEST_FAILURE_CAUSES = {
+  "key-refused":
+    "The provider rejected its key or sign-in. Check it in Settings. Threadsift tries again every day.",
+  "provider-down": "The provider was busy or didn’t answer. Threadsift tries again every day.",
+  "text-refused":
+    "The provider’s content filter refused this item’s text. Another model or provider may accept it.",
+  "answer-unusable": "The provider didn’t return a usable digest. Another model may do better.",
+  "model-unusable":
+    "The provider rejected the saved model or effort level. Change it in Settings. Threadsift tries again every day.",
+  "provider-unset": "The provider isn’t set up or can’t be used. Check it in Settings.",
+  "text-unreadable": "Threadsift couldn’t read this item’s saved text from storage.",
+  "text-too-long": "This item’s title and details alone are too long for the provider.",
+  "text-empty": "This item has no readable text or comments for a digest.",
+  "gave-up": "Threadsift ran out of tries with no recorded reason. It may work later.",
+  interrupted: "This digest is unfinished. Run it again to finish it.",
+} as const satisfies Readonly<Record<DigestFailure, string>>;
 
 export const FIELD_TEXT = {
   required: "This field is required.",

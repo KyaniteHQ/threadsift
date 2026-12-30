@@ -21,22 +21,12 @@ function troubleOf<const Service extends string, const Cause extends string>(
   causes: ReadonlyArray<Cause>,
   counted: Counted,
 ) {
-  const known = counted.flatMap(({ cause, waiting }) => {
-    const found = causes.find((each) => each === cause);
+  const known = counted.filter((row): row is typeof row & { cause: Cause } =>
+    causes.some((each) => each === row.cause),
+  );
+  const waiting = known.reduce((sum, row) => sum + row.waiting, 0);
 
-    return found === undefined ? [] : [{ cause: found, waiting }];
-  });
-  const [most] = known;
-
-  return most === undefined
-    ? []
-    : [
-        {
-          service,
-          cause: most.cause,
-          waiting: known.reduce((sum, { waiting }) => sum + waiting, 0),
-        },
-      ];
+  return known.slice(0, 1).map(({ cause }) => ({ service, cause, waiting }));
 }
 
 export async function whatWaits(db: Database, now: number): Promise<WaitingLinks> {
