@@ -48,7 +48,7 @@ it("answers a retried Digest with its Item when the address of the Item changes 
     "create trigger renamed after update of digest_marker on items begin update items set normalized_url = normalized_url || '/renamed' where id = new.id; end",
   );
 
-  const retried = await instance.send("POST", `/api/items/${String(id)}/digest`, {});
+  const retried = await instance.send("POST", `/api/v1/items/${String(id)}/digest`, {});
 
   assert.equal(retried.status, 200);
   assert.equal(ItemResponseSchema.parse(JSON.parse(retried.body)).item.id, id);

@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { UNDO_MS } from "../contract/tidying-contract.ts";
@@ -18,7 +18,7 @@ export function lastUndoneRuns(db: Database) {
   return db
     .select({ id: tidyings.id, steps: tidyings.steps })
     .from(tidyings)
-    .where(isNotNull(tidyings.undoneAt))
+    .where(and(isNull(tidyings.agent), isNotNull(tidyings.undoneAt)))
     .orderBy(desc(tidyings.undoneAt), desc(tidyings.id))
     .limit(UNDONE_RUNS_KEPT);
 }
@@ -29,20 +29,31 @@ export function lastUndoneAre(db: Database, ids: ReadonlyArray<number>): SQL {
   return sql`(select json_group_array(id) from ${last}) = ${listText(ids)}`;
 }
 
-export function tidyingRecorded(db: Database, steps: TidySteps, itemIds: ReadonlyArray<number>) {
+interface Recorded {
+  readonly agent: string | null;
+  readonly steps: TidySteps;
+  readonly rows: ReadonlyArray<Readonly<{ id: number; title: string | null }>>;
+}
+
+export function tidyingRecorded(db: Database, { agent, steps, rows }: Readonly<Recorded>) {
+  const itemIds = rows.map(({ id }) => id);
+  const retitledIds = rows.flatMap(({ id, title }) => (title === null ? [] : id));
   const lastUndone = db.select({ id: sql`id` }).from(lastUndoneRuns(db).as("last_undone"));
   const expired = db.select({ id: tidyings.id }).from(tidyings).where(EXPIRED);
 
   return [
     db.delete(tidiedItems).where(inArray(tidiedItems.tidyingId, expired)),
     db.delete(tidyings).where(and(EXPIRED, notInArray(tidyings.id, lastUndone))),
-    db.insert(tidyings).values({ at: DATABASE_NOW, steps: JSON.stringify(steps) }),
+    db.insert(tidyings).values({ at: DATABASE_NOW, agent, steps: JSON.stringify(steps) }),
     db.insert(tidiedItems).select(
       db
         .select({
           tidyingId: sql<number>`(select max(${tidyings}.id) from ${tidyings})`.as("tidying_id"),
           itemId: items.id,
           digestId: digests.id,
+          title: sql<
+            string | null
+          >`iif(${among(items.id, retitledIds)}, ${digests.title}, null)`.as("title"),
           topicId: items.topicId,
           tagIds: tagIdsInOrder(items.id).as("tag_ids"),
         })
@@ -53,15 +64,28 @@ export function tidyingRecorded(db: Database, steps: TidySteps, itemIds: Readonl
   ] as const;
 }
 
-export function standingTidying(db: Database) {
+export function standingTidyings(db: Database) {
   const itemCount = db.$count(tidiedItems, eq(tidiedItems.tidyingId, tidyings.id));
+  const standing = sql`${CAN_BE_UNDONE} and exists (select 1 from ${tidiedItems} where ${tidiedItems.tidyingId} = ${tidyings}.id)`;
 
   return db
-    .select({ id: tidyings.id, steps: tidyings.steps, items: itemCount })
+    .select({ id: tidyings.id, agent: tidyings.agent, steps: tidyings.steps, items: itemCount })
     .from(tidyings)
-    .where(sql`${CAN_BE_UNDONE} and ${itemCount} > 0`)
-    .orderBy(desc(tidyings.id))
-    .limit(1);
+    .where(
+      inArray(
+        tidyings.id,
+        db
+          .select({ id: sql`max(${tidyings.id})` })
+          .from(tidyings)
+          .where(standing)
+          .groupBy(sql`${tidyings.agent} is null`),
+      ),
+    )
+    .orderBy(desc(tidyings.id));
+}
+
+export function newestTidying(db: Database) {
+  return db.select({ id: tidyings.id }).from(tidyings).orderBy(desc(tidyings.id)).limit(1);
 }
 
 function goingBack(id: number) {

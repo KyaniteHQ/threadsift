@@ -64,7 +64,7 @@ it("keeps an Item when the sign-in ends between the check of the page and the de
   });
   assert.equal(await isStored(core.db, id), true);
 
-  const missing = await instance.send("DELETE", `/api/items/${String(id + 1)}`);
+  const missing = await instance.send("DELETE", `/api/v1/items/${String(id + 1)}`);
 
   assert.equal(missing.status, 404);
   assert.equal(await isStored(core.db, id), true);

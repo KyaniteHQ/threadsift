@@ -84,6 +84,7 @@ const SCREENS: ReadonlyArray<Screen> = [
   { name: "settings", path: "/settings" },
   { name: "settings-ai", path: "/settings/ai" },
   { name: "settings-backup", path: "/settings/backup" },
+  { name: "settings-tokens", path: "/settings/tokens" },
   { name: "sign-in", path: "/", from: "signed-out" },
   { name: "reset", path: "/reset", from: "signed-out" },
 ];

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
+import { servedDocument } from "../src/http/served-document.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import type { Answer, Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
@@ -93,15 +94,8 @@ function valuesOf(
   return [SEEDED[name] ?? (type === "integer" ? "1" : "a")];
 }
 
-export async function servedReads(
-  instance: Instance,
-  words: string,
-): Promise<ReadonlyArray<ServedRead>> {
-  const served = await instance.send("GET", "/api/openapi.json");
-
-  assert.equal(served.status, 200, served.body);
-
-  const { paths } = DocumentSchema.parse(JSON.parse(served.body));
+export function servedReads(instance: Instance, words: string): ReadonlyArray<ServedRead> {
+  const { paths } = DocumentSchema.parse(JSON.parse(servedDocument(instance.app)));
   const library = { [DATABASE_HEADER]: instance.database.libraryName() };
 
   return Object.entries(paths).flatMap(([path, { get }]) => {

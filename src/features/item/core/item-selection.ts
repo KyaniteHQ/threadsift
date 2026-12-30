@@ -11,6 +11,7 @@ import { STATUS_VIEW_COLUMNS } from "../../../core/jobs/item-status.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { among, inArray } from "../../../core/kernel/sql-expressions.ts";
+import { libraryName, libraryRead } from "../../../core/library-hold/library-identity.ts";
 import { digests, githubRepos, itemRevisions, items } from "../../../core/schema/schema.ts";
 import { countQueries, filterCounts, itemConditions } from "./item-filters.ts";
 import type { ItemFilters, ItemScope } from "./item-filters.ts";
@@ -149,9 +150,12 @@ function pagesAfter(db: Database, filters: Readonly<ItemScope>, cursor: Readonly
 }
 
 async function rowsAfter(db: Database, filters: Readonly<ItemScope>, cursor: Readonly<ItemCursor>) {
-  const [dated, undated = []] = await db.batch(pagesAfter(db, filters, cursor));
+  const [library, dated, undated = []] = await db.batch([
+    libraryRead(db),
+    ...pagesAfter(db, filters, cursor),
+  ]);
 
-  return [...dated, ...undated].slice(0, PAGE_SIZE + 1);
+  return { library, rows: [...dated, ...undated].slice(0, PAGE_SIZE + 1) };
 }
 
 export type ItemPlace = ItemCursor | { readonly sort: ItemSort };
@@ -165,15 +169,18 @@ export async function listItems(
   const cursor = "id" in place ? place : null;
 
   if (cursor !== null) {
-    return { ...itemPage(await rowsAfter(db, filters, cursor), sort), counts: null };
+    const { library, rows } = await rowsAfter(db, filters, cursor);
+
+    return { library: libraryName(library), ...itemPage(rows, sort), counts: null };
   }
 
-  const [rows, ...counted] = await db.batch([
+  const [library, rows, ...counted] = await db.batch([
+    libraryRead(db),
     pageQuery(db, filters, sort),
     ...countQueries(db, filters),
   ]);
 
-  return { ...itemPage(rows, sort), counts: filterCounts(counted) };
+  return { library: libraryName(library), ...itemPage(rows, sort), counts: filterCounts(counted) };
 }
 
 export function getListedItem(db: Database, id: number): Promise<ListedItemRow | undefined> {

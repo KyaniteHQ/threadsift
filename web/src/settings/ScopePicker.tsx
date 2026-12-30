@@ -11,7 +11,7 @@ import { NamedPart, SETTING_ERROR, SETTING_NAME } from "../kit/SettingParts.tsx"
 const SCOPE_HINTS = {
   read: SETTINGS.scopeHintRead,
   add: SETTINGS.scopeHintAdd,
-  digest: SETTINGS.scopeHintDigest,
+  change: SETTINGS.scopeHintChange,
   delete: SETTINGS.scopeHintDelete,
 } as const satisfies Readonly<Record<Scope, string>>;
 

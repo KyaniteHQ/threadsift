@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1f7e1384-1e33-4adf-b461-f0114eae9491",
-  "prevId": "a273402c-4e17-4826-af09-193431053417",
+  "id": "996fa7c9-b9ca-4f6e-b9ff-33fe3571bff6",
+  "prevId": "1f7e1384-1e33-4adf-b461-f0114eae9491",
   "tables": {
     "agent_tokens": {
       "name": "agent_tokens",
@@ -2983,6 +2983,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "topic_id": {
           "name": "topic_id",
           "type": "integer",
@@ -3058,6 +3065,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "agent": {
+          "name": "agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "steps": {

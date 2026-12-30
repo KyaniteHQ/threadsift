@@ -153,12 +153,12 @@ export async function openedItem(page: Page): Promise<void> {
   await page.goto("/");
   await expect(row).not.toContainClass(OPENED_ROW);
   expect(await stored(), "a saved Item is new").toBe(false);
-  await page.route(`**/api/items/${String(id)}`, (route) => route.abort());
+  await page.route(`**/api/v1/items/${String(id)}`, (route) => route.abort());
   await openRow(page, OPENED_PAGE.page.title);
   await expect(page.locator(".reader:visible")).toContainText(READER_FAILED);
   await page.waitForLoadState("networkidle");
   expect(await stored(), "an Item whose page did not load stays new").toBe(false);
-  await page.unroute(`**/api/items/${String(id)}`);
+  await page.unroute(`**/api/v1/items/${String(id)}`);
   await closeReader(page);
   await expect(row).not.toContainClass(OPENED_ROW);
   await openRow(page, OPENED_PAGE.page.title);

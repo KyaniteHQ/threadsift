@@ -323,8 +323,8 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     await instance.core.files.put(key, new TextEncoder().encode(text));
     itemTextAt(instance, saved.id, key);
 
-    assert.equal((await instance.send("DELETE", `/api/items/${String(saved.id)}`)).status, 204);
-    assert.equal((await instance.send("GET", `/api/items/${String(saved.id)}`)).status, 404);
+    assert.equal((await instance.send("DELETE", `/api/v1/items/${String(saved.id)}`)).status, 204);
+    assert.equal((await instance.send("GET", `/api/v1/items/${String(saved.id)}`)).status, 404);
     assert.equal((await listed("")).includes(saved.id), false);
     assert.deepEqual(await listed(`?q=${NOTE_WORD}`), []);
     assert.deepEqual(await listed(`?q=${DELETED_WORD}`), []);

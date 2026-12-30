@@ -86,7 +86,7 @@ describe("the limits and refusals of the HTTP API", () => {
   it("refuses an owner delete that names no library, and one that names another", async () => {
     const id = await storedItem(instance.core.db);
     const deleted = async (library: Readonly<Record<string, string>>) => {
-      const answer = await instance.fetch(`/api/items/${String(id)}`, {
+      const answer = await instance.fetch(`/api/v1/items/${String(id)}`, {
         method: "DELETE",
         headers: { origin: ORIGIN, cookie: instance.ownerCookie, ...library },
       });

@@ -36,7 +36,7 @@ export function fetchItem(id: number, signal?: AbortSignal): Promise<Item | "gon
 }
 
 export function fetchItemDetail(id: number, signal: AbortSignal): Promise<ItemDetail | "gone"> {
-  return parsedOrGone(`/api/items/${id}`, ItemDetailResponseSchema, ({ item }) => item, signal);
+  return parsedOrGone(`/api/v1/items/${id}`, ItemDetailResponseSchema, ({ item }) => item, signal);
 }
 
 export function fetchRelatedPick(id: number, signal: AbortSignal): Promise<boolean | "gone"> {
@@ -66,7 +66,7 @@ function filteredReads<Query extends Filters>() {
   });
 }
 
-const ITEMS_PATH = "/api/items";
+const ITEMS_PATH = "/api/v1/items";
 
 export function listPath(query: Readonly<ListQuery>): string {
   return `${ITEMS_PATH}${queryOf(query)}`;
@@ -85,7 +85,7 @@ export const { first: fetchHighlights, after: fetchHighlightsAfter } = filteredR
 );
 
 export async function saveLink({ url, replaces }: PasteTarget): Promise<SaveResult> {
-  const response = await callUnlessRestoring(post(PASTE_DEADLINE), "/api/items", {
+  const response = await callUnlessRestoring(post(PASTE_DEADLINE), "/api/v1/items", {
     json: { url, replaces },
     tolerates: [400, 409],
   });
@@ -114,7 +114,7 @@ export async function saveLink({ url, replaces }: PasteTarget): Promise<SaveResu
 export async function regenerateDigest(id: number, database: string): Promise<SaveResult> {
   const response = await callUnlessRestoring(
     post(DATABASE_WRITE_DEADLINE),
-    `/api/items/${id}/digest`,
+    `/api/v1/items/${id}/digest`,
     { database },
   );
 

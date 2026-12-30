@@ -10,6 +10,7 @@ export const tidyings = sqliteTable(
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     at: integer("at").notNull(),
+    agent: text("agent"),
     steps: text("steps").notNull(),
     undoneAt: integer("undone_at"),
   },
@@ -31,6 +32,7 @@ export const tidiedItems = sqliteTable(
       .notNull()
       .references(() => items.id, { onDelete: "cascade" }),
     digestId: integer("digest_id").$type<DigestId>(),
+    title: text("title"),
     topicId: integer("topic_id").references(() => topics.id),
     tagIds: text("tag_ids").notNull(),
   },

@@ -40,7 +40,7 @@ async function stateOf(response: Response, origin: string, body: SaveBody): Prom
 }
 
 export async function send(config: Readonly<Config>, body: SaveBody): Promise<SaveState> {
-  const reply = await instanceRequest(config, "/api/items", {
+  const reply = await instanceRequest(config, "/api/v1/items", {
     method: "POST",
     body,
     event: "save-request-failed",

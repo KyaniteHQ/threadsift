@@ -48,7 +48,7 @@ async function credentials(c: Ctx, needs: Needs): Promise<Response | undefined> 
 
     if (presented.kind !== "token") return refusedBearer(c, presented);
 
-    c.set("principal", { kind: "token", id: presented.token.id, scopes: presented.token.scopes });
+    c.set("principal", { kind: "token", ...presented.token });
 
     if (needs === "owner") {
       return c.json({ error: NOT_FOR_TOKENS }, 403);

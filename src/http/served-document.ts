@@ -79,8 +79,13 @@ const DEMO_REFUSALS = {
   },
 } as const;
 
-export function servedDocument(app: OpenAPIHono, demo = false): string {
+export function servedDocument(app: OpenAPIHono, demo = false, under = "/api/"): string {
   const document = app.getOpenAPI31Document(INFO);
+
+  document.paths = Object.fromEntries(
+    Object.entries(document.paths ?? {}).filter(([path]) => path.startsWith(under)),
+  );
+
   if (demo) {
     const publicGets = new Set(
       app.routes

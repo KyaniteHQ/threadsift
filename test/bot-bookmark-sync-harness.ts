@@ -60,7 +60,7 @@ export function bookmarkSync(current: () => ScriptWorld) {
     const item = await idOf(postUrl(id));
     assert.notEqual(item, undefined);
     assert.equal(
-      (await current().instance.send("DELETE", `/api/items/${String(item)}`)).status,
+      (await current().instance.send("DELETE", `/api/v1/items/${String(item)}`)).status,
       204,
     );
   }

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 import { TokenListResponseSchema } from "../src/core/contract/access-wire.ts";
 import { UNREADABLE_SCOPES } from "../src/core/contract/agent-token-contract.ts";
 import {
+  ItemDetailReadSchema,
   ItemReadResponseSchema,
   SavedItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
@@ -26,6 +27,7 @@ const CALLS = [
   "pasteWithDigest",
   "batchWithDigest",
   "digest",
+  "correct",
   "delete",
 ] as const;
 
@@ -41,6 +43,7 @@ const OWNER_STATUS = {
   pasteWithDigest: 201,
   batchWithDigest: 200,
   digest: 200,
+  correct: 200,
   delete: 204,
 } as const satisfies Record<Call, number>;
 
@@ -48,7 +51,9 @@ const READ: ReadonlyArray<Call> = ["list", "head", "topics"];
 
 const ADD: ReadonlyArray<Call> = ["paste", "batch"];
 
-const ALL = ["read", "add", "digest", "delete"];
+const CHANGE: ReadonlyArray<Call> = ["digest", "correct"];
+
+const ALL = ["read", "add", "change", "delete"];
 
 const TOKENS: ReadonlyArray<{
   readonly scopes: Array<string>;
@@ -57,10 +62,11 @@ const TOKENS: ReadonlyArray<{
   { scopes: ["read", "add"], allowed: [...READ, ...ADD] },
   { scopes: ["read"], allowed: READ },
   { scopes: ["add"], allowed: ADD },
-  { scopes: ["read", "digest"], allowed: [...READ, "digest"] },
+  { scopes: ["change"], allowed: CHANGE },
+  { scopes: ["read", "change"], allowed: [...READ, ...CHANGE] },
   { scopes: ["read", "delete"], allowed: [...READ, "delete"] },
   {
-    scopes: ["read", "add", "digest"],
+    scopes: ["read", "add", "change"],
     allowed: CALLS.filter((call) => call !== "delete" && call !== "replacePage"),
   },
   { scopes: ALL, allowed: CALLS },
@@ -80,27 +86,45 @@ async function callsOf(instance: Instance, send: Send, tag: string) {
   const cursor = { name: `cursor${tag}`, cursor: "1" };
 
   const url = `https://example.com/page-${tag}`;
-  await paste(instance, tag, { url, title: "Stored page" });
+  const pasted = await paste(instance, tag, { url, title: "Stored page" });
   const replacement = await send("POST", "/api/items", {
     url,
     page: { title: "Revised page", markdown: "Revised text." },
   });
 
-  const [list, head, topics, added, batch, addedWithDigest, batchWithDigest, digest, del] =
-    await Promise.all([
-      send("GET", "/api/items"),
-      send("HEAD", "/api/items"),
-      send("GET", "/api/topics"),
-      send("POST", "/api/items", { url: link(`${tag}3`) }),
-      send("POST", "/api/items/batch", { links: [{ url: link(`${tag}4`) }], import: cursor }),
-      send("POST", "/api/items", { url: link(`${tag}5`), digest: DIGEST }),
-      send("POST", "/api/items/batch", {
-        links: [{ url: link(`${tag}6`) }, { url: link(`${tag}7`), digest: DIGEST }],
-        import: { ...cursor, name: `digest${tag}` },
-      }),
-      send("POST", `/api/items/${String(kept)}/digest`),
-      send("DELETE", `/api/items/${String(gone)}`),
-    ]);
+  const { library, item } = await instance.read(
+    "GET",
+    `/api/v1/items/${String(pasted)}`,
+    ItemDetailReadSchema,
+  );
+  const changes = [{ id: pasted, revision: item.revision, topic: tag }];
+
+  const [
+    list,
+    head,
+    topics,
+    added,
+    batch,
+    addedWithDigest,
+    batchWithDigest,
+    digest,
+    corrected,
+    del,
+  ] = await Promise.all([
+    send("GET", "/api/items"),
+    send("HEAD", "/api/items"),
+    send("GET", "/api/topics"),
+    send("POST", "/api/items", { url: link(`${tag}3`) }),
+    send("POST", "/api/items/batch", { links: [{ url: link(`${tag}4`) }], import: cursor }),
+    send("POST", "/api/items", { url: link(`${tag}5`), digest: DIGEST }),
+    send("POST", "/api/items/batch", {
+      links: [{ url: link(`${tag}6`) }, { url: link(`${tag}7`), digest: DIGEST }],
+      import: { ...cursor, name: `digest${tag}` },
+    }),
+    send("POST", `/api/v1/items/${String(kept)}/digest`),
+    send("PATCH", "/api/v1/items", { library, changes }),
+    send("DELETE", `/api/v1/items/${String(gone)}`),
+  ]);
 
   return {
     statuses: {
@@ -113,6 +137,7 @@ async function callsOf(instance: Instance, send: Send, tag: string) {
       pasteWithDigest: addedWithDigest.status,
       batchWithDigest: batchWithDigest.status,
       digest: digest.status,
+      correct: corrected.status,
       delete: del.status,
     } satisfies Record<Call, number>,
     saves: [
@@ -187,15 +212,15 @@ describe("an agent token calls only what its scopes allow", () => {
 
     await createAgentToken(instance, "listed default");
     await createAgentToken(instance, "listed two", { scopes: ["read", "delete"] });
-    await createAgentToken(instance, "listed digest", { scopes: ["digest"] });
+    await createAgentToken(instance, "listed change", { scopes: ["change"] });
 
     const { tokens } = await instance.read("GET", "/api/tokens", TokenListResponseSchema);
 
     assert.deepEqual(
-      ["listed default", "listed two", "listed digest"].map(
+      ["listed default", "listed two", "listed change"].map(
         (name) => tokens.find((each) => each.name === name)?.scopes,
       ),
-      [["read", "add"], ["read", "delete"], ["digest"]],
+      [["read", "add"], ["read", "delete"], ["change"]],
     );
   });
 });

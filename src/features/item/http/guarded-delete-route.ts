@@ -55,7 +55,7 @@ const guardedDeleteRoute = createRoute({
     ...accessRefusals(OWNER, " Nothing is deleted."),
     200: jsonBody(
       GuardedDeleteResponseSchema,
-      "`deleted`: the Item is deleted now, as DELETE /api/items/{id} deletes it. `gone`: this library holds no Item with this id, as after an earlier delete.",
+      "`deleted`: the Item is deleted now, as DELETE /api/v1/items/{id} deletes it. `gone`: this library holds no Item with this id, as after an earlier delete.",
     ),
     409: jsonBody(
       DeleteRefusedSchema,

@@ -4,6 +4,10 @@ import { is } from "drizzle-orm";
 import { SQLiteInsertBase, SQLiteUpdateBase } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
+import {
+  CorrectedSchema,
+  CorrectionConflictSchema,
+} from "../src/core/contract/correction-contract.ts";
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import {
   TidyStepsSchema,
@@ -12,10 +16,12 @@ import {
 } from "../src/core/contract/tidying-contract.ts";
 import type { Database } from "../src/core/kernel/database.ts";
 import { fakeAnswer, lastLineOf } from "../tools/sample-instance/fake-claude.ts";
+import { createAgentToken } from "./agent-token.ts";
 import { queuedJob } from "./bot-task-fixtures.ts";
 import { fakeModel } from "./fake-model.ts";
 import { snapshotDatabase } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+import type { Json } from "./instance.ts";
 import { NO_AI_ADDRESS, jobLoopIdle, pasteInOrder, saveProvider } from "./library-fixtures.ts";
 
 const NamedSchema = z.array(z.object({ id: z.number(), name: z.string(), items: z.number() }));
@@ -56,6 +62,12 @@ function tidyAnswer({ topics, tags }: Input, wanted: Wanted) {
     tags: (wanted.tags ?? []).map(([from, to]) => ({ from: idsIn(tags, from), to })),
   };
 }
+
+const CorrectingSchema = z.union([
+  CorrectedSchema,
+  CorrectionConflictSchema,
+  z.object({ error: z.string() }),
+]);
 
 type Queries = Parameters<Database["batch"]>[0];
 
@@ -171,6 +183,7 @@ export async function tidiedLibrary() {
   await instance.setUp();
 
   const { database } = instance;
+  const { value: token } = await createAgentToken(instance, "Shell agent", { scopes: ["change"] });
 
   const item = async (id: number) => {
     const { digestTitle: title, digestTopic: topic, tags } = await instance.detail(id);
@@ -220,6 +233,17 @@ export async function tidiedLibrary() {
 
       return instance.send("POST", `/api/tidyings/${String(id)}/undo`);
     },
+    correcting: async (changes: Json, before?: Race, held = database.libraryName()) => {
+      races = new Map(before && [["before", before]]);
+
+      const answer = await instance.sendWithToken(token, "PATCH", "/api/v1/items", {
+        library: held,
+        changes,
+      });
+
+      return { status: answer.status, body: CorrectingSchema.parse(JSON.parse(answer.body)) };
+    },
+    revision: async (id: number) => (await instance.detail(id)).revision,
     undone: async (id: number) =>
       (await instance.read("POST", `/api/tidyings/${String(id)}/undo`, UndoneSchema)).kept,
     shown: async () => (await instance.read("GET", "/api/tidyings", TidyingsSchema)).tidyings,

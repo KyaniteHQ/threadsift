@@ -80,7 +80,7 @@ describe("a Note is saved against the revision the owner loaded, and a save of a
 
   it("is closed to an agent token, which reads the Note with the Item", async () => {
     const token = await createAgentToken(instance, "all scopes", {
-      scopes: ["read", "add", "digest", "delete"],
+      scopes: ["read", "add", "change", "delete"],
     });
 
     const { revision } = await noteOf();
@@ -94,7 +94,11 @@ describe("a Note is saved against the revision the owner loaded, and a save of a
       `/api/items/${String(itemId)}/note`,
       { body: "from a token", revision: revision + 1 },
     );
-    const read = await instance.sendWithToken(token.value, "GET", `/api/items/${String(itemId)}`);
+    const read = await instance.sendWithToken(
+      token.value,
+      "GET",
+      `/api/v1/items/${String(itemId)}`,
+    );
 
     assert.equal(write.status, 403);
     assert.equal(read.status, 200);

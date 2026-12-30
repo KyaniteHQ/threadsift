@@ -39,7 +39,7 @@ describe("a Restore of an Export that took several slices brings the library bac
     await source.setUp();
     library = await savedLibrary(source, EXPORT_LIBRARY);
     topId = Math.max(...library.ids);
-    assert.equal((await source.send("DELETE", `/api/items/${String(topId)}`)).status, 204);
+    assert.equal((await source.send("DELETE", `/api/v1/items/${String(topId)}`)).status, 204);
     assert.equal((await source.send("PATCH", "/api/settings/look", { theme: "dark" })).status, 204);
     await opens(source, library.highlightedId);
     await opens(source, firstLongText(library).id);
@@ -140,7 +140,7 @@ describe("a Restore of an Export that took several slices brings the library bac
       assert.deepEqual(
         await sentFromLibrary(target, databaseBefore, [
           "DELETE",
-          "/api/items/" + String(library.highlightedId),
+          "/api/v1/items/" + String(library.highlightedId),
           null,
         ]),
         LIBRARY_CHANGED,

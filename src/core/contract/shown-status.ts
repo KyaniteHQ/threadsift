@@ -29,42 +29,29 @@ function shownDigest(outcome: DigestOutcome, failure: DigestFailure | null): Dig
   return { digestOutcome: outcome, digestFailure: null };
 }
 
-export function withShownStatus<Fields extends Readonly<Record<string, z.ZodType>>>(
-  base: z.ZodObject<Fields>,
-) {
-  const failed = base.extend({
-    status: z.literal("failed"),
-    reason: z.enum(FAILURE_REASONS),
-    retry: z.literal("paste"),
-  });
-  const processing = base.extend({
-    status: z.literal("processing"),
-    reason: z.null(),
-    retry: z.null(),
-  });
-  const ready = base.extend({ status: z.literal("ready"), reason: z.null() });
-
-  return z.union([
-    failed.extend(NO_DIGEST_ACTIVITY),
-    failed.extend(PENDING_DIGEST),
-    failed.extend(FAILED_DIGEST),
-    processing.extend(NO_DIGEST_ACTIVITY),
-    processing.extend(PENDING_DIGEST),
-    processing.extend(FAILED_DIGEST),
-    ready.extend({ retry: z.enum(["digest", "paste"]), ...FAILED_DIGEST }),
-    ready.extend({ retry: z.literal("paste"), ...NO_DIGEST_ACTIVITY }),
-    ready.extend({ retry: z.null(), ...NO_DIGEST_ACTIVITY }),
-  ]);
-}
-
-type DigestOutcomeField = {
-  readonly digestOutcome: z.ZodEnum<{ readonly [Outcome in DigestOutcome]: Outcome }>;
-  readonly digestFailure: z.ZodNullable<
-    z.ZodEnum<{ readonly [Failure in DigestFailure]: Failure }>
-  >;
+const FAILED = {
+  status: z.literal("failed"),
+  reason: z.enum(FAILURE_REASONS),
+  retry: z.literal("paste"),
 };
 
-export type ShownStatus = z.infer<ReturnType<typeof withShownStatus<DigestOutcomeField>>>;
+const PROCESSING = { status: z.literal("processing"), reason: z.null(), retry: z.null() };
+
+const READY = { status: z.literal("ready"), reason: z.null() };
+
+export const ShownStatusSchema = z.union([
+  z.object({ ...FAILED, ...NO_DIGEST_ACTIVITY }),
+  z.object({ ...FAILED, ...PENDING_DIGEST }),
+  z.object({ ...FAILED, ...FAILED_DIGEST }),
+  z.object({ ...PROCESSING, ...NO_DIGEST_ACTIVITY }),
+  z.object({ ...PROCESSING, ...PENDING_DIGEST }),
+  z.object({ ...PROCESSING, ...FAILED_DIGEST }),
+  z.object({ ...READY, retry: z.enum(["digest", "paste"]), ...FAILED_DIGEST }),
+  z.object({ ...READY, retry: z.literal("paste"), ...NO_DIGEST_ACTIVITY }),
+  z.object({ ...READY, retry: z.null(), ...NO_DIGEST_ACTIVITY }),
+]);
+
+export type ShownStatus = z.infer<typeof ShownStatusSchema>;
 
 export interface ShownStatusInput extends ReadColumns {
   readonly status: ItemStatus;

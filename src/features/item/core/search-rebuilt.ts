@@ -217,6 +217,7 @@ function partInserts(
 
 export interface FiledWords {
   readonly id: number;
+  readonly title: string | null;
   readonly topic: string | null;
   readonly tags: ReadonlyArray<string>;
 }
@@ -226,12 +227,15 @@ export function filedPartWrites(
   filed: ReadonlyArray<FiledWords>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   const ids = filed.map(({ id }) => id);
+  const retitledIds = filed.flatMap(({ id, title }) => (title === null ? [] : id));
 
   return [
     itemPartsDropped(db, among(items.id, ids), ["topic", "tags"]),
+    itemPartsDropped(db, among(items.id, retitledIds), ["digest-title"]),
     ...partInserts(
       db,
-      filed.flatMap(({ id: itemId, topic, tags: named }) => [
+      filed.flatMap(({ id: itemId, title, topic, tags: named }) => [
+        { itemId, kind: "digest-title", body: title },
         { itemId, kind: "topic", body: topic },
         { itemId, kind: "tags", body: named.join("\n") },
       ]),

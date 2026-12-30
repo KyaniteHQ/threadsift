@@ -12,6 +12,7 @@ import { registerGrokBotRoutes } from "../features/ai/http/grok-bot-routes.ts";
 import { registerDailyCopyRoute } from "../features/backup/http/daily-copy-route.ts";
 import { registerExportRoutes } from "../features/backup/http/export-routes.ts";
 import { registerRestoreRoutes } from "../features/backup/http/restore-routes.ts";
+import { registerCorrectionRoute } from "../features/catalog/http/correction-route.ts";
 import { registerTidyingRoutes } from "../features/catalog/http/tidying-routes.ts";
 import { registerTopicListRoute } from "../features/catalog/http/topic-list-route.ts";
 import { registerDigestRetryRoute } from "../features/digest/http/digest-retry-route.ts";
@@ -64,6 +65,7 @@ export function registerRoutes(
     registerRestoreRoutes,
     registerTopicListRoute,
     registerTidyingRoutes,
+    registerCorrectionRoute,
     registerFileRoutes,
     registerAiRoutes,
     registerGithubRoutes,

@@ -188,17 +188,18 @@ export const SETTINGS = {
   scopesLabel: "Scopes",
   scopeRead: "Read",
   scopeAdd: "Add",
-  scopeDigest: "Digest",
+  scopeChange: "Change",
   scopeDelete: "Delete",
   scopeHintRead:
     "Searches and opens items, and reads the list of topics, the Highlights page and stored images.",
   scopeHintAdd: "Saves one link or a batch of links.",
-  scopeHintDigest:
-    "Runs a digest again. With Add, a token can also send its own digest with a link.",
+  scopeHintChange:
+    "Corrects titles, topics and tags, and runs a digest again. With Add, a token can also send its own digest with a link.",
   scopeHintDelete: "Deletes an item or replaces its saved content.",
   scopesRequired: "Choose at least one scope.",
   scopesNone:
     "This token has no access because its scopes can’t be read. Revoke it and create a new one.",
+  apiGuide: "API guide for agents and scripts",
   createToken: "Create token",
   creatingToken: "Creating…",
   tokenCreateFailed: "Couldn’t create the token. Try again.",

@@ -17,11 +17,11 @@ import { libraryChanged, notFound, restoring } from "../../../http/refusals.ts";
 import { IdParamSchema, audienceOf, shownLibrary } from "../../../http/route-input.ts";
 import { retryDigest } from "../core/digest-retry.ts";
 
-const RETRY_DIGEST = access("digest");
+const RETRY_DIGEST = access("change");
 
 const retryDigestRoute = createRoute({
   method: "post",
-  path: "/api/items/{id}/digest",
+  path: "/api/v1/items/{id}/digest",
   middleware: RETRY_DIGEST,
   description: `Queue a Digest again. ${accessNote(RETRY_DIGEST)}`,
   request: { params: IdParamSchema },

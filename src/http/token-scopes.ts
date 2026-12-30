@@ -8,7 +8,10 @@ import type { Caller } from "../features/access/core/caller.ts";
 
 type Principal =
   | Extract<Caller, { readonly kind: "owner" }>
-  | (Extract<Caller, { readonly kind: "token" }> & { readonly scopes: ReadonlyArray<Scope> })
+  | (Extract<Caller, { readonly kind: "token" }> & {
+      readonly name: string;
+      readonly scopes: ReadonlyArray<Scope>;
+    })
   | { readonly kind: "visitor" };
 
 declare module "hono" {
@@ -59,6 +62,12 @@ export function heldScopes(c: Context): ReadonlyArray<Scope> {
     default:
       return principal satisfies never;
   }
+}
+
+export function callerName(c: Context): string {
+  const principal = c.get("principal");
+
+  return principal.kind === "token" ? principal.name : "You";
 }
 
 export function callerOf(c: Context): Caller {

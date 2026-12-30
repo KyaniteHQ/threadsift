@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
+import { servedDocument } from "../src/http/served-document.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 
 const OPEN_CALLS: ReadonlySet<string> = new Set([
@@ -42,7 +43,7 @@ describe("the callback route is credential-only and every other route stays clos
   it("answers 401 with a Bearer challenge to every documented route that is not public and to the paths beside the task routes, whatever stands where a token belongs, and documents the result route once", async () => {
     const document = z
       .object({ paths: z.record(z.string(), z.record(z.string(), z.unknown())) })
-      .parse(JSON.parse((await instance.send("GET", "/api/openapi.json")).body));
+      .parse(JSON.parse(servedDocument(instance.app)));
 
     const calls = [
       ...Object.entries(document.paths).flatMap(([path, methods]) =>

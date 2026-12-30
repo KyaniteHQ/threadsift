@@ -4,7 +4,7 @@ import { SETTINGS } from "./access-text.ts";
 export const SCOPE_LABELS = {
   read: SETTINGS.scopeRead,
   add: SETTINGS.scopeAdd,
-  digest: SETTINGS.scopeDigest,
+  change: SETTINGS.scopeChange,
   delete: SETTINGS.scopeDelete,
 } as const satisfies Readonly<Record<Scope, string>>;
 

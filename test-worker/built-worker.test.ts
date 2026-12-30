@@ -108,7 +108,7 @@ describe("the built Worker", () => {
     expect(pasted.status).toBe(201);
 
     const { item } = await answerOf(pasted, ItemSchema);
-    const path = `/api/items/${String(item.id)}`;
+    const path = `/api/v1/items/${String(item.id)}`;
     const status = async () => answerOf(await call("GET", `${path}/status`), ItemSchema);
 
     await expect

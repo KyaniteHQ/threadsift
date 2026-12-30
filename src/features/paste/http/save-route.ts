@@ -38,7 +38,7 @@ const SAVE_ITEM = access("add", { body: ITEM_CAP });
 
 const saveItemRoute = createRoute({
   method: "post",
-  path: "/api/items",
+  path: "/api/v1/items",
   middleware: SAVE_ITEM,
   description: `${SAVE_ITEM_DESCRIPTION} ${accessNote(SAVE_ITEM, PASTE_SCOPES)}`,
   request: { body: jsonRequest(SaveItemRequestSchema) },

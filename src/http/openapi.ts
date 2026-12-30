@@ -15,7 +15,7 @@ import { cacheHeaders } from "./response-headers.ts";
 import type { CacheKind } from "./response-headers.ts";
 
 export const PASTE_SCOPES =
-  " A body with a `digest` needs the `digest` scope as well. Replacing stored content with `page` or `content` needs `delete`. If the token lacks `delete`, the 403 response names that scope in `scope`.";
+  " A body with a `digest` needs the `change` scope as well. Replacing stored content with `page` or `content` needs `delete`. If the token lacks `delete`, the 403 response names that scope in `scope`.";
 
 export function codeList(words: ReadonlyArray<string>): string {
   const quoted = words.map((word) => `\`${word}\``);

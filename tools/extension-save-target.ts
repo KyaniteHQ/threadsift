@@ -22,7 +22,7 @@ const SENTENCE = "The Extension check saves this sentence from the tab it reads.
 const TEXT_WAIT_MS = 30_000;
 const POLL_MS = 250;
 const FORWARD_MS = 60_000;
-const SAVE_ROUTE = "/api/items";
+const SAVE_ROUTE = "/api/v1/items";
 const HOLD_MS = INSTANCE_CALL_DEADLINE_MS / 2;
 
 class SaveTargetFailed extends Error {}
@@ -152,7 +152,7 @@ async function capturedText(
 ): Promise<string | null> {
   const answer = await instance.send(
     "GET",
-    `/api/items/${String(id)}`,
+    `/api/v1/items/${String(id)}`,
     undefined,
     remainingSignal(deadline),
   );

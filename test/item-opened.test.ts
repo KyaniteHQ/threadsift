@@ -36,7 +36,7 @@ for (const target of TARGETS) {
     const { db } = instance.core;
     const id = await storedItem(db);
     const token = await createAgentToken(instance, "all scopes", {
-      scopes: ["read", "add", "digest", "delete"],
+      scopes: ["read", "add", "change", "delete"],
     });
     const put = async (item: number, library = instance.database.libraryName()) =>
       (await instance.send("PUT", openedPath(item), null, { [DATABASE_HEADER]: library })).status;

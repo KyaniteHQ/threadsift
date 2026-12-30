@@ -169,7 +169,7 @@ describe("a Restore builds the search index in steps of many Items", () => {
       ],
       [
         "the owner deletes an Item",
-        (into) => deleted(into, `/api/items/${String(marked.itemId)}`, 204),
+        (into) => deleted(into, `/api/v1/items/${String(marked.itemId)}`, 204),
         (part) => (part.item === marked.itemId ? [] : [part]),
       ],
       [

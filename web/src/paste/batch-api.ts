@@ -20,7 +20,7 @@ type BatchAnswer = { readonly kind: "saved"; readonly results: Results } | Batch
 export async function postBatch(links: ReadonlyArray<string>): Promise<BatchAnswer> {
   try {
     const response = await unlessRestoring(
-      await call(post(BATCH_DEADLINE), "/api/items/batch", { json: batchOf(links) }),
+      await call(post(BATCH_DEADLINE), "/api/v1/items/batch", { json: batchOf(links) }),
     );
 
     if (isRestoring(response)) return RESTORING;

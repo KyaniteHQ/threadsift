@@ -99,12 +99,16 @@ The one broad subject of an Item, from a list the agent keeps and grows.
 _Avoid_: Category, folder
 
 **Tag**:
-One of up to 3 short labels a Digest or a Tidying sets on an Item.
+One of up to 3 short labels a Digest, a Tidying or a Correction sets on an Item.
 _Avoid_: Label, keyword
 
 **Tidying**:
 A run in which the agent files Items under fewer and clearer Topics and Tags, at most once a day. The library shows it with **Undo** for 7 days.
 _Avoid_: Cleanup, merge, Proposals, reorganisation
+
+**Correction**:
+A change to the titles, Topics or Tags of up to 50 Items that a program with an agent token makes in one call. The library shows it like a Tidying, under the token's name.
+_Avoid_: Edit, patch
 
 ### Related Items
 

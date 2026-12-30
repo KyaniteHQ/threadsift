@@ -59,7 +59,7 @@ describe("an Item's Related Items are read through the API and leave with either
   });
 
   it("removes a pair when either Item is deleted, and renumbers nothing", async () => {
-    assert.equal((await instance.send("DELETE", `/api/items/${String(gap)}`)).status, 204);
+    assert.equal((await instance.send("DELETE", `/api/v1/items/${String(gap)}`)).status, 204);
     assert.deepEqual(
       (await readRelated(source)).map(({ id }) => id),
       [first, digestless, fourth, last],
@@ -68,7 +68,7 @@ describe("an Item's Related Items are read through the API and leave with either
       pairsOf(instance, source).map(({ position }) => position),
       [0, 1, 3, 4],
     );
-    assert.equal((await instance.send("DELETE", `/api/items/${String(source)}`)).status, 204);
+    assert.equal((await instance.send("DELETE", `/api/v1/items/${String(source)}`)).status, 204);
     assert.equal(instance.database.count("select count(*) as n from related_items"), 0);
   });
 });

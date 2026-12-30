@@ -7,7 +7,7 @@ import { SizedImageSchema } from "./item-image.ts";
 import { ItemBaseSchema } from "./item-wire.ts";
 import { NoteViewSchema } from "./note-contract.ts";
 import { RelatedSchema } from "./related-contract.ts";
-import { withShownStatus } from "./shown-status.ts";
+import { ShownStatusSchema } from "./shown-status.ts";
 import { X_READER_FIELDS } from "./x-reader-wire.ts";
 
 const RepositorySchema = z.object({
@@ -21,19 +21,17 @@ const RepositorySchema = z.object({
 
 export type Repository = Readonly<z.infer<typeof RepositorySchema>>;
 
-export const ItemDetailSchema = withShownStatus(
-  ItemBaseSchema.extend({
-    ...X_READER_FIELDS,
-    postText: z.string().nullable(),
-    digest: ReaderDigestSchema.nullable(),
-    repository: RepositorySchema.nullable(),
-    images: z.array(SizedImageSchema).readonly(),
-    comments: CommentsViewSchema,
-    highlights: HighlightsViewSchema,
-    note: NoteViewSchema,
-    related: RelatedSchema,
-    relatedPending: z.boolean(),
-  }),
-);
+export const ItemDetailSchema = ItemBaseSchema.extend({
+  ...X_READER_FIELDS,
+  postText: z.string().nullable(),
+  digest: ReaderDigestSchema.nullable(),
+  repository: RepositorySchema.nullable(),
+  images: z.array(SizedImageSchema).readonly(),
+  comments: CommentsViewSchema,
+  highlights: HighlightsViewSchema,
+  note: NoteViewSchema,
+  related: RelatedSchema,
+  relatedPending: z.boolean(),
+}).and(ShownStatusSchema);
 
 export type ItemDetail = z.infer<typeof ItemDetailSchema>;

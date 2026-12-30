@@ -30,7 +30,7 @@ import { registerHighlightsPageRoute } from "./highlights-page-route.ts";
 const NO_COMMENT = "The thread the Reader shows has no such comment";
 
 const STALE =
-  "The text changed after it was read. Read GET /api/items/{id} again and select the passage again";
+  "The text changed after it was read. Read GET /api/v1/items/{id} again and select the passage again";
 
 const MISMATCH = "selector: it does not match the text of that revision";
 
@@ -61,7 +61,7 @@ const createHighlightRoute = createRoute({
     ),
     409: jsonBody(
       ErrorResponseSchema,
-      "`revision` is not the revision of the target any more, because a refresh or a new Digest changed the text. Nothing is saved. Read `GET /api/items/{id}`, take `highlights.revisions.post` (or `.comments` for a comment) and the text it shows, and select the passage again.",
+      "`revision` is not the revision of the target any more, because a refresh or a new Digest changed the text. Nothing is saved. Read `GET /api/v1/items/{id}`, take `highlights.revisions.post` (or `.comments` for a comment) and the text it shows, and select the passage again.",
     ),
     412: libraryChangedResponse("the Highlight is not saved."),
     503: restoringResponse("the Highlight is not saved."),

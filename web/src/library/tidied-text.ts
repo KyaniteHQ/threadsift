@@ -1,7 +1,7 @@
 import type { Tidying } from "../../../src/core/contract/tidying-contract.ts";
 import { plural } from "../base/plural.ts";
 
-export const NOT_CONFIRMED = "Couldn’t confirm whether the tidying was undone.";
+export const NOT_CONFIRMED = "Couldn’t confirm whether the change was undone.";
 
 const UNDONE = "Undone.";
 const ONE_KEPT = "1 item had changed since and stays as it is.";
@@ -12,7 +12,10 @@ function countOf(count: number, one: string, many: string): ReadonlyArray<string
 }
 
 export function tidiedText(tidying: Tidying): string {
-  const { items, topicsJoined, groupsMoved, tagsJoined, tagsDropped } = tidying;
+  const { agent, items, topicsJoined, groupsMoved, tagsJoined, tagsDropped } = tidying;
+
+  if (agent !== null) return `${agent} changed ${plural(items, "1 item", "{count} items")}.`;
+
   const steps = [
     ...countOf(topicsJoined, "1 topic renamed or joined", "{count} topics renamed or joined"),
     ...countOf(groupsMoved, "1 group moved", "{count} groups moved"),

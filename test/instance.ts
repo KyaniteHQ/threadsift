@@ -298,7 +298,11 @@ export class Instance {
   }
 
   async detail(id: number) {
-    const { item } = await this.read("GET", `/api/items/${String(id)}`, ItemDetailResponseSchema);
+    const { item } = await this.read(
+      "GET",
+      `/api/v1/items/${String(id)}`,
+      ItemDetailResponseSchema,
+    );
 
     return item;
   }

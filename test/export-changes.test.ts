@@ -78,7 +78,7 @@ describe("changes made while an Export runs are in its zip, however many there a
         LARGE_TEXT,
         LARGE_TEXTS,
       );
-      assert.equal((await instance.send("DELETE", `/api/items/${String(removed)}`)).status, 204);
+      assert.equal((await instance.send("DELETE", `/api/v1/items/${String(removed)}`)).status, 204);
     });
     const entries = await readyEntries(instance, exported);
 

@@ -17,6 +17,9 @@
   align-items: baseline;
   gap: 0 var(--s5);
 }
+.tidied + .tidied {
+  padding-top: 0;
+}
 .services-link {
   color: inherit;
   font-weight: 600;

@@ -1,6 +1,7 @@
 import type { DigestLines, ReaderDigest } from "../../../core/contract/digest-schema.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { readAgainOnce } from "../../../core/kernel/read-again.ts";
+import { libraryName } from "../../../core/library-hold/library-identity.ts";
 import { detailReads } from "./detail-reads.ts";
 import { highlightsViewOf } from "./highlights.ts";
 import { sizedImagesOf } from "./media-reads.ts";
@@ -43,6 +44,7 @@ async function readDetail({ db, files }: Readonly<Pick<Ports, "db" | "files">>, 
     sizes,
     related,
     openPick,
+    library,
   ] = await detailReads(db, id);
 
   if (row === undefined) return row;
@@ -57,6 +59,7 @@ async function readDetail({ db, files }: Readonly<Pick<Ports, "db" | "files">>, 
 
   return {
     textLost: postText === null && postTextKey !== null,
+    library: libraryName(library),
     item: {
       ...columns,
       postText,
@@ -76,13 +79,11 @@ async function readDetail({ db, files }: Readonly<Pick<Ports, "db" | "files">>, 
   };
 }
 
-export type ItemDetail = NonNullable<Awaited<ReturnType<typeof getItem>>>;
+export type ItemDetail = NonNullable<Awaited<ReturnType<typeof getItem>>>["item"];
 
-export async function getItem(ports: Readonly<Pick<Ports, "db" | "files">>, id: number) {
-  const read = await readAgainOnce(
+export function getItem(ports: Readonly<Pick<Ports, "db" | "files">>, id: number) {
+  return readAgainOnce(
     () => readDetail(ports, id),
     (detail) => detail?.textLost === true,
   );
-
-  return read?.item;
 }

@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { afterAll, beforeAll, describe, it } from "vitest";
+import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import { z } from "zod";
 
+import { networkResponseOf, wireResponseOf } from "../src/core/kernel/network.ts";
 import { ScriptWorld } from "./bot-script-world.ts";
 import { pasteThread } from "./bot-skills-examples.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -137,6 +138,13 @@ describe("the script checks the connection, saves, searches and lists topics, an
 
     assert.equal(await run(["check"], addOnly), "ok");
 
+    const readOnly = world.env(world.address, await world.tokenWith("read only", ["read"]));
+
+    assert.equal(
+      await run(["save", link("unsaved", "https://first.test/unsaved")], readOnly),
+      "forbidden",
+    );
+
     const topics = await world.folder.run(["topics", "a".repeat(32)], addOnly);
 
     assert.equal(topics.word, "forbidden");
@@ -148,6 +156,22 @@ describe("the script checks the connection, saves, searches and lists topics, an
 
     assert.equal(update.word, "forbidden");
     assert.match(update.reasons, /only the agent token that Bot setup made/u);
+  });
+
+  it("prints failed for a link whose site cannot be reached now, each time it is sent", async (t) => {
+    const unreached = vi
+      .spyOn(world.instance.core.network, "get")
+      .mockImplementation(() =>
+        Promise.resolve(networkResponseOf(wireResponseOf(new Response(null, { status: 502 })))),
+      );
+
+    t.onTestFinished(() => {
+      unreached.mockRestore();
+    });
+
+    assert.equal(await run(["save", link("late", "https://late.test/page")]), "failed");
+    assert.equal(await run(["save", link("late", "https://late.test/page")]), "failed");
+    assert.equal(world.instance.database.rowCount("waiting_links"), 1);
   });
 
   it("saves with standard input closed", async () => {

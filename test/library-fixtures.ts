@@ -66,7 +66,7 @@ export async function saveProvider(instance: Instance): Promise<void> {
 }
 
 export async function deleteItem(instance: Instance, id: number): Promise<void> {
-  assert.equal((await instance.send("DELETE", `/api/items/${String(id)}`)).status, 204);
+  assert.equal((await instance.send("DELETE", `/api/v1/items/${String(id)}`)).status, 204);
 }
 
 const LAST_STATE = { depth: 3, maxArrayLength: 10, maxStringLength: 200, breakLength: Infinity };

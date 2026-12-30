@@ -31,7 +31,7 @@ const REFUSED = {
   "GET /api/ai-tasks/1": 403,
 };
 
-const SHOWN_CURRENT = ["GET /api/items", "GET /api/items/1", "GET /api/highlights"];
+const SHOWN_CURRENT = ["GET /api/v1/items", "GET /api/v1/items/1", "GET /api/highlights"];
 
 const relatedShown = async (instance: Instance) =>
   (await instance.detail(1)).related.map(({ title }) => title);
@@ -44,7 +44,7 @@ describe("every GET route of the served document", () => {
     instance = await Instance.start();
     await instance.setUp();
     await seededLibrary(instance, WORDS);
-    reads = await servedReads(instance, WORDS);
+    reads = servedReads(instance, WORDS);
   });
 
   afterAll(() => instance.close());
@@ -68,7 +68,7 @@ describe("every GET route of the served document", () => {
   });
 
   it("shows no Digest that is ahead of its Item", async () => {
-    const misses = await servedReads(instance, ABSENT);
+    const misses = servedReads(instance, ABSENT);
     const showing = async () => {
       const shown: Array<string> = [];
       const refused: Array<readonly [string, number]> = [];

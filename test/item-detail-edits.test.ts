@@ -132,7 +132,7 @@ describe("the open Item after an edit in its Reader", () => {
     let reads = 0;
 
     fetchStandIn((path, init) => {
-      if (path === `/api/items/${String(id)}`) reads += 1;
+      if (path === `/api/v1/items/${String(id)}`) reads += 1;
 
       return instance.request(path, init);
     });
@@ -183,7 +183,7 @@ describe("the open Item after an edit in its Reader", () => {
     fetchStandIn(async (path, init) => {
       const answer = await instance.request(path, init);
 
-      if (holding && path === `/api/items/${String(id)}`) {
+      if (holding && path === `/api/v1/items/${String(id)}`) {
         holding = false;
         await held.promise;
       }

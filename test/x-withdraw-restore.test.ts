@@ -40,7 +40,7 @@ it("refuses a planned root withdrawal after Restore reuses the Item id", async (
       )
     ) {
       replaced = true;
-      assert.equal((await target.send("DELETE", `/api/items/${String(id)}`)).status, 204);
+      assert.equal((await target.send("DELETE", `/api/v1/items/${String(id)}`)).status, 204);
       await startedRestore(target, zip);
       await restoredDone(target);
     }

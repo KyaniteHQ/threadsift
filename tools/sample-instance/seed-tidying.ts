@@ -14,13 +14,15 @@ const STEPS: TidySteps = {
   ],
 };
 
+const NO_STEPS: TidySteps = { topics: [], moves: [], tags: [] };
+
 export function seedTidying({ databaseFile }: Readonly<Instance>): void {
   using database = new DatabaseSync(databaseFile, { timeout: DATABASE_WAIT_MS });
 
   database
-    .prepare("insert into tidyings (id, at, steps) values (1, ?, ?)")
-    .run(Date.now(), JSON.stringify(STEPS));
+    .prepare("insert into tidyings (id, at, agent, steps) values (1, ?, null, ?), (2, ?, ?, ?)")
+    .run(Date.now(), JSON.stringify(STEPS), Date.now(), "Claude Code", JSON.stringify(NO_STEPS));
   database.exec(
-    "insert into tidied_items (tidying_id, item_id, digest_id, topic_id, tag_ids) select 1, items.id, digests.id, topic_id, (select json_group_array(tag_id order by item_tags.rowid) from item_tags where item_id = items.id) from items join digests on digests.item_id = items.id",
+    "insert into tidied_items (tidying_id, item_id, digest_id, topic_id, tag_ids) select tidyings.id, items.id, digests.id, topic_id, (select json_group_array(tag_id order by item_tags.rowid) from item_tags where item_id = items.id) from tidyings, items join digests on digests.item_id = items.id where tidyings.id = 1 or items.id <= 3",
   );
 }

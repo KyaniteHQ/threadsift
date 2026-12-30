@@ -33,7 +33,7 @@ function namedRows(db: Database, names: ReadonlyArray<string>) {
     .where(sql`1`);
 }
 
-export function filingWrites(db: Database, rows: ReadonlyArray<FiledWords>) {
+export function filingWrites(db: Database, rows: ReadonlyArray<Omit<FiledWords, "title">>) {
   const topicNames = rows.flatMap(({ topic }) => topic ?? []);
   const tagNames = rows.flatMap((row) => row.tags);
   const lists = jsonArrays(
