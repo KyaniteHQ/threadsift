@@ -64,7 +64,7 @@ const EnvelopeSchema = z.object({
   modelUsage: z.record(z.string(), z.unknown()).catch({}).default({}),
 });
 
-const NOTHING_LEFT = /credit balance|api usage limits/iu;
+const NOTHING_LEFT = /credit balance|reached your [\w ]*api usage limits/iu;
 
 const StatusSchema = z.object({ loggedIn: z.boolean() });
 
@@ -192,9 +192,7 @@ class ClaudeCode extends SlottedCli {
     const { api_error_status: status, result } = envelope;
     if (status === null) return null;
 
-    return status === 402 || NOTHING_LEFT.test(result)
-      ? refusedAi("wrong-key", status)
-      : apiRefusal(status);
+    return NOTHING_LEFT.test(result) ? refusedAi("wrong-key", status) : apiRefusal(status);
   }
 }
 
