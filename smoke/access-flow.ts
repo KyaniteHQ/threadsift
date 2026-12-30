@@ -9,7 +9,7 @@ import { menuEntry, openOwnerMenu } from "./screen-checks.ts";
 
 const SETUP_CODE = z.string().min(SETUP_CODE_MIN).parse(process.env["SETUP_CODE"]);
 
-const libraryHeading = (page: Page) =>
+export const libraryHeading = (page: Page) =>
   page.getByRole("heading", { level: 1, name: "Threadsift", exact: true });
 
 const ownerKeyField = (page: Page) => page.getByLabel(OWNER_KEY.title, { exact: true });
@@ -32,10 +32,16 @@ export async function setUp(page: Page): Promise<string> {
   return key;
 }
 
-async function signIn(page: Page, key: string): Promise<void> {
+export async function signIn(page: Page, key: string): Promise<void> {
   await ownerKeyField(page).fill(key);
   await page.getByRole("button", { name: LOGIN.signIn, exact: true }).click();
   await expect(libraryHeading(page)).toBeVisible();
+}
+
+export async function signOut(page: Page): Promise<void> {
+  await openOwnerMenu(page);
+  await menuEntry(page, SETTINGS.signOut).click();
+  await expect(page).toHaveTitle("Sign in to Threadsift");
 }
 
 export async function signOutAndIn(page: Page, key: string): Promise<void> {
@@ -44,9 +50,7 @@ export async function signOutAndIn(page: Page, key: string): Promise<void> {
   expect(session, "the session cookie").toEqual([
     expect.objectContaining({ httpOnly: true, secure: true, sameSite: "Lax" }),
   ]);
-  await openOwnerMenu(page);
-  await menuEntry(page, SETTINGS.signOut).click();
-  await expect(page).toHaveTitle("Sign in to Threadsift");
+  await signOut(page);
   await page.context().addCookies(session);
   expect(
     (await page.request.get("/api/items")).status(),

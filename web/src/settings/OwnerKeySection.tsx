@@ -1,13 +1,18 @@
 import { useCallback, useState } from "react";
 
+import type { PasskeyList } from "../../../src/core/contract/passkey-wire.ts";
 import { OWNER_KEY, SPENT_RESET_CODE } from "../base/access-text.ts";
+import { settled } from "../base/loaded.ts";
+import type { Loaded } from "../base/loaded.ts";
 import { ownerKeyException } from "../base/setting-exceptions.ts";
 import { useLibraryDatabase } from "../data/database-context.ts";
+import { fetchPasskeys } from "../data/passkey-api.ts";
 import { OwnerKeyReveal } from "../kit/OwnerKeyReveal.tsx";
 import { SETTING_H3, SETTING_PROBLEM } from "../kit/SettingParts.tsx";
 import { SignOutAll } from "./AccessActions.tsx";
 import { ChangeOwnerKeyForm } from "./ChangeOwnerKeyForm.tsx";
 import { SettingException } from "./LoadedSection.tsx";
+import { PasskeyPart } from "./PasskeyPart.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
 
 function SpentResetCode() {
@@ -23,11 +28,19 @@ function SpentResetCode() {
   );
 }
 
-export function OwnerKeySection() {
+type Passkeys = Loaded<PasskeyList>;
+
+export function OwnerKeySection({ passkeys }: Readonly<{ passkeys: Passkeys | undefined }>) {
   const [ownerKey, setOwnerKey] = useState<string | null>(null);
+  const [reread, setReread] = useState<Passkeys>();
+  const list = reread ?? passkeys;
+  const read = useCallback(async () => {
+    setReread(await settled(fetchPasskeys, new AbortController().signal));
+  }, []);
   const close = useCallback(() => {
     setOwnerKey(null);
-  }, []);
+    void read();
+  }, [read]);
 
   return (
     <SettingsSection id="owner-key" help={OWNER_KEY.note}>
@@ -36,6 +49,7 @@ export function OwnerKeySection() {
         <>
           <ChangeOwnerKeyForm issued={setOwnerKey} />
           <SignOutAll />
+          {list === undefined ? null : <PasskeyPart list={list} changed={read} />}
         </>
       ) : (
         <OwnerKeyReveal

@@ -174,16 +174,20 @@ export function isHttpsOrLoopback({ protocol, hostname }: Readonly<URL>): boolea
   return protocol === "https:" || (protocol === "http:" && LOOPBACK_HOSTNAMES.has(hostname));
 }
 
-function isLocalhostName(hostname: string): boolean {
+export function isLocalhostName(hostname: string): boolean {
   const name = withoutTrailingDot(hostname.toLowerCase());
 
   return name === "localhost" || name.endsWith(".localhost");
 }
 
+export function isIpLiteral(hostname: string): boolean {
+  return hostname.startsWith("[") || IPV4_LITERAL.test(hostname);
+}
+
 export function isRefusedHost(hostname: string, own?: () => ReadonlyArray<string>): boolean {
   const isIpv6 = hostname.startsWith("[");
 
-  if (!isIpv6 && !IPV4_LITERAL.test(hostname)) return isLocalhostName(hostname);
+  if (!isIpLiteral(hostname)) return isLocalhostName(hostname);
 
   return !isExternalAddress(isIpv6 ? hostname.slice(1, -1) : hostname, own?.() ?? []);
 }

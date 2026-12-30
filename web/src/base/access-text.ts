@@ -1,4 +1,5 @@
 import { LOG_RESET_CODE_LIFETIME_MS } from "../../../src/core/contract/access-contract.ts";
+import { PASSKEY_NAME_MAX } from "../../../src/core/contract/passkey-wire.ts";
 import { RESET_CODE_MIN, SETUP_CODE_MIN } from "../../../src/core/contract/setup-code.ts";
 
 export const SETUP = {
@@ -36,9 +37,44 @@ export const LOGIN = {
     "This browser’s session had already ended, so other browsers may still be signed in. Sign in and press Sign out of every browser again.",
 } as const;
 
+export const PASSKEY = {
+  title: "Passkeys",
+  signIn: "Sign in with a passkey",
+  signingIn: "Waiting for your passkey…",
+  unknown:
+    "This instance doesn’t recognize that passkey. Choose another passkey, or sign in with your owner key.",
+  stopped: "No passkey was used. Try again, or sign in with your owner key.",
+  refused: "Couldn’t sign in with that passkey. Try again, or sign in with your owner key.",
+  help: "A passkey signs you in with your fingerprint, face or device PIN. Keep your owner key: you need it to add or remove a passkey, and to sign in when a passkey is lost.",
+  added: "Added {when}",
+  worksAt: "Works only at {host}.",
+  name: "Passkey name",
+  nameWrong: `Enter a name of 1 to ${PASSKEY_NAME_MAX} characters.`,
+  add: "Add passkey",
+  adding: "Adding…",
+  cancelled: "No passkey was added. Try again.",
+  already: "This passkey provider already has a passkey for this instance.",
+  addRefused: "Couldn’t add that passkey. Try again.",
+  addUnconfirmed:
+    "Couldn’t confirm whether the passkey was added. Check the list before you try again.",
+  remove: "Remove",
+  removeNamed: "Remove {name}",
+  removeAsk:
+    "Remove {name}? It can’t sign in after that. Browsers that are signed in stay signed in until you press Sign out of every browser.",
+  removeConfirm: "Remove passkey",
+  removing: "Removing…",
+  removeUnconfirmed:
+    "Couldn’t confirm whether the passkey was removed. Check the list before you try again.",
+  listFailed: "Couldn’t load the passkeys. Reload the page.",
+  nowhere:
+    "Passkeys work only at an https address with a name, or at localhost. If this instance has a public address, open it there.",
+  unsupported:
+    "This browser doesn’t support passkeys. To add one, open this page in another browser.",
+} as const;
+
 export const OWNER_KEY = {
   title: "Owner key",
-  note: "Changing your owner key signs out other browsers. Agent tokens keep working.",
+  note: "Changing your owner key signs out other browsers and removes every passkey. Agent tokens keep working.",
   show: "Show owner key",
   hide: "Hide owner key",
   showWord: "Show",
@@ -98,7 +134,7 @@ export const RESET = {
   enterOwn: "Use a code you already set",
   leaveOwn: "Use the code made for you",
   ownHelp: "Enter the reset code that this instance already has in OWNER_RESET_CODE.",
-  effect: "Resetting signs out every other browser.",
+  effect: "Resetting signs out every other browser and removes every passkey.",
   codeLabel: "Reset code",
   copyFailed: "The browser blocked copying. Copy the selected code from the field.",
   button: "Reset owner key",

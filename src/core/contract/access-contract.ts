@@ -34,7 +34,6 @@ export const OWNER_KEY_PATTERN = new RegExp(
 export const REFUSAL_CODES = [
   "wrong-setup-code",
   "wrong-owner-key",
-  "wrong-current-key",
   "wrong-reset-code",
   "owner-exists",
   "setup-missing",
@@ -45,6 +44,9 @@ export const REFUSAL_CODES = [
   "reset-used",
   "reset-expired",
   "no-owner",
+  "passkey-elsewhere",
+  "passkey-refused",
+  "passkey-unknown",
 ] as const;
 
 export type RefusalCode = (typeof REFUSAL_CODES)[number];

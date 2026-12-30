@@ -50,6 +50,8 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 ## access
 
 - `sessionIsLive` goes into the guard of the write. A session that ended after the last read then changes nothing.
+- `confirmOwner` checks the owner key once and gives `still`, the same question for the guard of the write: this owner key, this session.
+- A write that replaces the owner key carries `removeAllPasskeys`.
 - `addedWithinBudget` and `groupWithinBudget` refuse the batch when the Daily budget is spent. Call them inside `withinBudget` or `budgetAnswered`, which turn that error into an answer.
 
 ## catalog and related

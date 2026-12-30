@@ -44,7 +44,9 @@ function ScreenContent({
     case "setup":
       return <SetupScreen problem={screen.problem} refresh={refresh} signedIn={signedIn} />;
     case "login":
-      return <LoginScreen signedIn={signedIn} notice={session.loginNotice} />;
+      return (
+        <LoginScreen passkey={screen.passkey} signedIn={signedIn} notice={session.loginNotice} />
+      );
     case "reset":
       return <ResetScreen way={screen.way} signedIn={signedIn} />;
     case "unreachable":

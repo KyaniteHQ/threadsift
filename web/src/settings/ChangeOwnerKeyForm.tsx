@@ -22,7 +22,7 @@ export function ChangeOwnerKeyForm({ issued }: Readonly<{ issued: (key: string) 
     }
 
     hide();
-    current.fail(result.kind === "wrong-current-key" ? OWNER_KEY.currentWrong : OWNER_KEY.failed);
+    current.fail(result.kind === "wrong-owner-key" ? OWNER_KEY.currentWrong : OWNER_KEY.failed);
   }, [current, hide, issued]);
   const { busy, onSubmit } = useSubmit(run);
 

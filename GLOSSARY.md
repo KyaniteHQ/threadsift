@@ -22,6 +22,10 @@ _Avoid_: Model, backend, LLM
 The generated credential the owner signs in with. The Instance keeps only its digest.
 _Avoid_: Secret key, agent token
 
+**Passkey**:
+What a device or password manager keeps so that the owner can sign in with a fingerprint, a face or a PIN instead of the Owner key. The Instance keeps only the public half.
+_Avoid_: Biometric login, security key, WebAuthn credential
+
 **Demo visitor**:
 Anyone who reads an Instance that runs as a read-only demo, with no sign-in.
 _Avoid_: Guest, anonymous user, viewer

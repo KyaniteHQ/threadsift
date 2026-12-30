@@ -148,6 +148,8 @@ export const DERIVED_ROWS: {
   owner: OWN_FACTS,
   databaseIdentity: OWN_FACTS,
   sessions: OWN_FACTS,
+  passkeys: OWN_FACTS,
+  spentPasskeyChallenges: OWN_FACTS,
   spentResetCodes: OWN_FACTS,
   pendingOwnerKeys: OWN_FACTS,
   agentTokens: OWN_FACTS,

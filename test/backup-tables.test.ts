@@ -34,6 +34,8 @@ const EXCLUDED_TABLES = {
   owner: "login-data",
   sessions: "login-data",
   agent_tokens: "login-data",
+  passkeys: "login-data",
+  spent_passkey_challenges: "login-data",
   spent_reset_codes: "login-data",
   pending_owner_keys: "login-data",
   settings: "secret",

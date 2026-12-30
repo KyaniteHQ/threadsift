@@ -9,6 +9,8 @@ const OPEN_CALLS: ReadonlySet<string> = new Set([
   "GET /api/session",
   "POST /api/setup",
   "POST /api/login",
+  "POST /api/login/passkey",
+  "POST /api/login/passkey/challenge",
   "POST /api/owner-key/reset",
   "POST /api/owner-key/activate",
   "GET /api/ai-tasks/{id}",

@@ -53,6 +53,21 @@ export const pendingOwnerKeys = sqliteTable(
   ],
 );
 
+export const passkeys = sqliteTable("passkeys", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  credentialId: text("credential_id").notNull().unique(),
+  publicKey: text("public_key").notNull(),
+  counter: integer("counter").notNull(),
+  origin: text("origin").notNull(),
+  name: text("name").notNull(),
+  createdAt: integer("created_at").notNull(),
+});
+
+export const spentPasskeyChallenges = sqliteTable("spent_passkey_challenges", {
+  digest: text("digest").primaryKey(),
+  endsAt: integer("ends_at").notNull(),
+});
+
 export const agentTokens = sqliteTable("agent_tokens", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),

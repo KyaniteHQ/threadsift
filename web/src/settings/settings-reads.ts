@@ -2,6 +2,7 @@ import { settled } from "../base/loaded.ts";
 import type { Loaded } from "../base/loaded.ts";
 import { fetchTokens } from "../data/access-api.ts";
 import { fetchAiSettings } from "../data/ai-api.ts";
+import { fetchPasskeys } from "../data/passkey-api.ts";
 import { fetchGrokBotSettings } from "../grok-bot/grok-bot-api.ts";
 import { fetchBotUpdate } from "./bot-update-api.ts";
 import { fetchDailyCopy } from "./daily-copy-api.ts";
@@ -21,6 +22,7 @@ const SETTINGS_READS: SettingsReads = {
   dailyCopy: fetchDailyCopy,
   github: fetchGithubSettings,
   grokBot: fetchGrokBotSettings,
+  passkeys: fetchPasskeys,
   tokens: fetchTokens,
   x: fetchXSettings,
 };
