@@ -64,6 +64,31 @@ export async function dropHighlight(
     : (await parsedBody(response, RevisedItemSchema)).itemRevision;
 }
 
+export type TextSaveResult = { readonly kind: "saved" | "changed" | "library-changed" } | Restoring;
+
+export async function sendPastedText(
+  id: number,
+  { text, revision }: Readonly<{ text: string | null; revision: number }>,
+  database: string,
+): Promise<TextSaveResult> {
+  const method = text === null ? del : put;
+  const response = await callUnlessRestoring(
+    method(DATABASE_WRITE_DEADLINE),
+    `/api/items/${id}/text`,
+    {
+      json: text === null ? { revision } : { text, revision },
+      tolerates: [409, 412],
+      database,
+    },
+  );
+
+  if (isRestoring(response)) return RESTORING;
+
+  if (response.status === 412) return { kind: "library-changed" };
+
+  return { kind: response.status === 409 ? "changed" : "saved" };
+}
+
 export type NoteSaveResult =
   | Readonly<{ kind: "saved" } & z.infer<typeof NoteResponseSchema>>
   | { readonly kind: "newer"; readonly note: NoteView }

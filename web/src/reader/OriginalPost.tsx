@@ -22,7 +22,7 @@ export function OriginalPost({
   onHeadings: ReportHeadings | null;
 }>) {
   return (
-    <section id={id} className="rd-orig">
+    <section id={id} className={item.source === "reddit" ? "rd-orig rd-pasted" : "rd-orig"}>
       <h3 className="rd-h" tabIndex={-1}>
         {SECTION_TITLES[item.kind]}
       </h3>

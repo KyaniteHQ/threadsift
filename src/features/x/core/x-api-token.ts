@@ -19,6 +19,7 @@ import type {
   XApiVerifyResult,
 } from "../../../core/contract/x-api-contract.ts";
 import { writeWakingFetches } from "../../../core/jobs/job-waiting.ts";
+import { owedXReadsDue } from "../../../core/jobs/scheduled-run.ts";
 import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
@@ -113,7 +114,7 @@ export async function writeStartingXFetches(
   write: BatchItem<"sqlite">,
 ): Promise<void> {
   await writeWakingFetches(ports, [X_API_BUDGET_WAIT, X_API_RATE_WAIT], {
-    writes: [write],
+    writes: [write, evenIfOvertaken(owedXReadsDue(ports.db))],
     now: Date.now(),
   });
 }

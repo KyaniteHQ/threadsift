@@ -11,7 +11,7 @@ export function InternalLink({
 }: Readonly<{
   to: string;
   id?: string;
-  className: string;
+  className?: string;
   "aria-label"?: string | undefined;
   "aria-describedby"?: string | undefined;
   "aria-current"?: "page" | "true" | undefined;

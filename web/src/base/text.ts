@@ -1,3 +1,5 @@
+import { PROVIDER_FAILURES } from "../../../src/core/contract/digest-failure.ts";
+import type { DigestFailure } from "../../../src/core/contract/digest-failure.ts";
 import type { FetchFailure } from "../../../src/core/contract/fetch-results.ts";
 import type { FailureReason, Source } from "../../../src/core/contract/item-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
@@ -92,6 +94,8 @@ const NOTICE_DETAILS: Readonly<Partial<Record<NoticeKey, string>>> = {
 };
 
 export const MAYBE_PRIVATE = "If it is private, add a GitHub token in Settings.";
+
+export const TEXT_OWED = "Text not read yet.";
 
 export const LAST_TRIED = "Last tried {when}.";
 
@@ -279,8 +283,12 @@ export const SAVED_COMMENT = "Saved comment";
 const DIGEST_FAILED = "Digest failed";
 const DIGEST_UPDATE_FAILED = "Digest update failed";
 
-export function digestFailureText(hasDigest: boolean): string {
-  return hasDigest ? DIGEST_UPDATE_FAILED : DIGEST_FAILED;
+const DIGEST_OWED = "Not sorted yet";
+
+export function digestFailureText(failure: DigestFailure, hasDigest: boolean): string {
+  if (hasDigest) return DIGEST_UPDATE_FAILED;
+
+  return PROVIDER_FAILURES.some((owed) => owed === failure) ? DIGEST_OWED : DIGEST_FAILED;
 }
 
 export const FIELD_TEXT = {

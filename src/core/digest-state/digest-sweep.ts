@@ -2,7 +2,7 @@ import { and, asc, isNull, not, or, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { expireAiTasks } from "../ai-tasks/ai-task-lifecycle.ts";
-import type { DigestFailure } from "../contract/digest-failure.ts";
+import { PROVIDER_FAILURES } from "../contract/digest-failure.ts";
 import { NOT_FAILED } from "../jobs/item-status.ts";
 import type { Database } from "../kernel/database.ts";
 import { grokBotChosen, providerSet } from "../kernel/provider-saved.ts";
@@ -65,11 +65,11 @@ export async function sweepDigests(db: Database, now: number): Promise<void> {
   );
 }
 
-const CURED_BY_SETTINGS = [
-  "key-refused",
-  "model-unusable",
-  "provider-unset",
-] as const satisfies ReadonlyArray<DigestFailure>;
+const CURED_BY_SETTINGS = [...PROVIDER_FAILURES, "provider-unset"] as const;
+
+export function owedByProvider() {
+  return eligibleDigest(sql`${inArray(items.digestMarker, PROVIDER_FAILURES)} and ${NOT_FAILED}`);
+}
 
 export function requeuingDigests(db: Database, provider: Readonly<SQLWrapper> = providerSet()) {
   return openingOwedDigests(db, {

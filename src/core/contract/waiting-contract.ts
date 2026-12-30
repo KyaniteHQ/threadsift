@@ -1,6 +1,8 @@
 import { z } from "zod";
 
+import { PROVIDER_FAILURES } from "./digest-failure.ts";
 import { HttpUrlSchema } from "./item-wire.ts";
+import { X_READER_FAILURES } from "./x-read-note.ts";
 
 export const TRIED_AGAIN = ["unopened", "unreached"] as const;
 
@@ -33,4 +35,24 @@ export const WaitingLinkSchema = z.object({
 
 export type WaitingLink = Readonly<z.infer<typeof WaitingLinkSchema>>;
 
-export const WaitingLinksSchema = z.object({ links: z.array(WaitingLinkSchema).readonly() });
+const waiting = z.number().int().positive();
+
+export const ServiceTroubleSchema = z.discriminatedUnion("service", [
+  z.object({
+    service: z.literal("grok-bot"),
+    cause: z.enum(X_READER_FAILURES["grok-bot"]),
+    waiting,
+  }),
+  z.object({ service: z.literal("x-api"), cause: z.enum(X_READER_FAILURES["x-api"]), waiting }),
+  z.object({ service: z.literal("provider"), cause: z.enum(PROVIDER_FAILURES), waiting }),
+  z.object({ service: z.literal("x-credit"), days: z.number().int().nonnegative() }),
+]);
+
+export type ServiceTrouble = Readonly<z.infer<typeof ServiceTroubleSchema>>;
+
+export const WaitingLinksSchema = z.object({
+  links: z.array(WaitingLinkSchema).readonly(),
+  services: z.array(ServiceTroubleSchema).readonly(),
+});
+
+export type WaitingLinks = Readonly<z.infer<typeof WaitingLinksSchema>>;

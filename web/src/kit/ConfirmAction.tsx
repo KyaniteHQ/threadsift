@@ -4,11 +4,11 @@ import type { Ref } from "react";
 import { SETTINGS } from "../base/access-text.ts";
 import { useFlow } from "../base/use-flow.ts";
 import { useEscape, useFocusOnMount } from "../base/use-form.ts";
-import { Alert } from "../kit/Alert.tsx";
-import { ASK, SETTING_ACTIONS } from "../kit/SettingParts.tsx";
-import { DANGER_BUTTON, QUIET_BUTTON } from "../kit/SwapButton.tsx";
-import { SwapText } from "../kit/SwapText.tsx";
+import { Alert } from "./Alert.tsx";
 import { CLOSED, reduceConfirm } from "./confirm-flow.ts";
+import { ASK, SETTING_ACTIONS } from "./SettingParts.tsx";
+import { DANGER_BUTTON, QUIET_BUTTON } from "./SwapButton.tsx";
+import { SwapText } from "./SwapText.tsx";
 
 type Action = () => Promise<void | "done" | "changed">;
 
@@ -88,7 +88,7 @@ export function Answers({
   );
 }
 
-export function ConfirmAccessAction({
+export function ConfirmAction({
   label,
   question,
   busyLabel,

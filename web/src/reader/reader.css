@@ -311,6 +311,9 @@
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
+.rd-note a {
+  color: inherit;
+}
 .rd-notice:not(:empty) {
   display: flex;
   flex-wrap: wrap;
@@ -784,6 +787,22 @@
 .nt-acts:not(:empty),
 .rd-nt > .nt-msg {
   margin-top: var(--s3);
+}
+.rd-pasted p {
+  white-space: pre-line;
+}
+.pt-field {
+  max-height: 50dvh;
+}
+.pt-acts:has(fieldset) {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.rd-box {
+  display: block;
+  width: 100%;
+  max-width: 550px;
+  border: 0;
 }
 .nt-msg {
   color: var(--muted);

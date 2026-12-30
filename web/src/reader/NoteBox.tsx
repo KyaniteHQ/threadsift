@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useId, useRef } from "react";
-import type { ChangeEvent, KeyboardEvent, RefObject } from "react";
+import type { ChangeEvent, RefObject } from "react";
 
 import type { NoteView } from "../../../src/core/contract/note-contract.ts";
 import { NOTE_TITLE } from "../../../src/core/contract/reader-text.ts";
+import { blurOnEscape } from "../base/blur-on-escape.ts";
 import { AssertiveNote } from "../kit/Alert.tsx";
 import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
 import {
@@ -67,13 +68,6 @@ function Refusals({ note }: Readonly<{ note: ReturnType<typeof useNote> }>) {
       </AssertiveNote>
     </>
   );
-}
-
-function blurOnEscape(event: KeyboardEvent<HTMLTextAreaElement>): void {
-  if (!event.defaultPrevented && event.key === "Escape") {
-    event.preventDefault();
-    event.currentTarget.blur();
-  }
 }
 
 function Actions({

@@ -1,4 +1,5 @@
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, gt, gte, ne, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import { X_API_BUDGET_WAIT } from "../../../core/contract/job-contract.ts";
 import { maxSpendBefore } from "../../../core/contract/x-api-contract.ts";
@@ -35,6 +36,20 @@ export async function itemSpentOn(db: Database, itemId: number, day: string): Pr
     .where(and(eq(xApiItemSpend.itemId, itemId), eq(xApiItemSpend.day, day)));
 
   return row?.micros ?? 0;
+}
+
+export function itemPaid(itemId: number | Readonly<SQLWrapper>, since?: string) {
+  const paid = and(
+    eq(xApiItemSpend.itemId, itemId),
+    since === undefined ? undefined : gte(xApiItemSpend.day, since),
+    gt(xApiItemSpend.micros, 0),
+  );
+
+  return sql`exists (select 1 from ${xApiItemSpend} where ${paid})`;
+}
+
+export function itemSpentSince(db: Database, itemId: number, day: string): Promise<boolean> {
+  return guardHolds(db, itemPaid(itemId, day));
 }
 
 export function otherReadRuns(db: Database, itemId: number, day: string): Promise<boolean> {

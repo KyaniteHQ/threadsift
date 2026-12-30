@@ -25,8 +25,10 @@ export interface ItemAt {
   readonly owner: Owner;
 }
 
+type HandText = Partial<Settled> & Pick<ItemRow, "postText" | "reason" | "topicId">;
+
 interface Sequence {
-  readonly fields: Readonly<Settled> & Readonly<Partial<Pick<ItemRow, "postTextKey">>>;
+  readonly fields: Readonly<Settled | HandText> & Readonly<Partial<Pick<ItemRow, "postTextKey">>>;
   readonly supplied: SuppliedChange;
   readonly closing: ReadonlyArray<BatchItem<"sqlite">>;
   readonly beforeParts: ReadonlyArray<BatchItem<"sqlite">>;
@@ -78,9 +80,7 @@ function sequenced(
         .where(where),
       ...suppliedChanged(db, where, supplied),
       ...beforeParts,
-      ...(title === undefined
-        ? []
-        : fetchedPartWrites(db, where, { title, author, community, postText: text?.postText })),
+      ...fetchedPartWrites(db, where, { title, author, community, postText: text?.postText }),
       ...afterParts,
       ...(text === null ? [] : textWrites(db, owner, text)),
     ],

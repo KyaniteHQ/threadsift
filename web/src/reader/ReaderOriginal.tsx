@@ -1,9 +1,17 @@
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
+import { isXReaderFailure } from "../../../src/core/contract/x-read-note.ts";
+import { settingPath } from "../base/address.ts";
 import { processingTitle } from "../base/text.ts";
+import { NO_X_READER } from "../base/x-text.ts";
+import { OwnerOnly } from "../data/database-context.ts";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
+import { InternalLink } from "../kit/InternalLink.tsx";
 import { Comments, drawsCommentText } from "./Comments.tsx";
+import { needsXReader, officialPostOf } from "./official-box.ts";
+import { OfficialBox } from "./OfficialBox.tsx";
 import { OriginalPost } from "./OriginalPost.tsx";
+import { PastedText } from "./PastedText.tsx";
 import type { ReportHeadings } from "./post-headings.ts";
 import { postTextOf } from "./reader-sections.ts";
 import type { SectionIds } from "./reader-sections.ts";
@@ -11,8 +19,25 @@ import { NO_POST_TEXT, NO_README } from "./reader-text.ts";
 import { ReaderTokenRefused } from "./ReaderTokenRefused.tsx";
 import { RepositoryBlock } from "./RepositoryBlock.tsx";
 
-function missingTextNote(item: Readonly<Item>): string {
+function ConnectReader() {
+  const { bot, or, api, why } = NO_X_READER;
+
+  return (
+    <p className="rd-note">
+      <InternalLink to={settingPath("grok-bot")}>{bot}</InternalLink>
+      {or}
+      <InternalLink to={settingPath("x-posts")}>{api}</InternalLink>
+      {why}
+    </p>
+  );
+}
+
+function missingTextNote(item: Readonly<Item>): string | null {
+  if (item.source === "reddit") return null;
+
   if (item.status === "processing") return processingTitle(item);
+
+  if (needsXReader(item) || isXReaderFailure(item.xNote)) return null;
 
   if (item.kind === "github-repo" && item.fetch === "ok") return NO_README;
 
@@ -25,6 +50,7 @@ export function drawsMarkdown(detail: Readonly<ItemDetail>): boolean {
 
 type OriginalProps = Readonly<{
   announce: (text: string) => void;
+  reload: () => void;
   tryAgain: RetryOpened;
   item: Item;
   detail: ItemDetail;
@@ -40,9 +66,11 @@ export function Original({
   ids,
   onHeadings,
   announce,
+  reload,
   tryAgain,
 }: OriginalProps) {
   const text = postTextOf(detail);
+  const post = officialPostOf(item);
   const note = text === null ? missingTextNote(item) : null;
 
   return (
@@ -52,6 +80,12 @@ export function Original({
         <RepositoryBlock repository={detail.repository} now={now} />
       )}
       {note === null ? null : <p className="rd-note">{note}</p>}
+      <OwnerOnly>
+        {item.source === "reddit" ? (
+          <PastedText key={item.id} detail={detail} reload={reload} announce={announce} />
+        ) : null}
+        {needsXReader(item) ? <ConnectReader /> : null}
+      </OwnerOnly>
       {text === null ? null : (
         <OriginalPost
           item={item}
@@ -61,6 +95,7 @@ export function Original({
           onHeadings={onHeadings}
         />
       )}
+      {post === null ? null : <OfficialBox key={post.src} post={post} url={item.originalUrl} />}
       <Comments
         announce={announce}
         tryAgain={tryAgain}

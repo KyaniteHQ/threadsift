@@ -19,6 +19,12 @@ export const DIGEST_FAILURES = [
 
 export type DigestFailure = (typeof DIGEST_FAILURES)[number];
 
+export const PROVIDER_FAILURES = [
+  "provider-down",
+  "key-refused",
+  "model-unusable",
+] as const satisfies ReadonlyArray<DigestFailure>;
+
 export const DigestFailureSchema = z.enum(DIGEST_FAILURES);
 
 export function digestFailureOf(refusal: AiRefusal): DigestFailure {

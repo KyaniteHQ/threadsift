@@ -15,11 +15,12 @@ import { WaitText } from "../kit/WaitText.tsx";
 import { fetchNote, offersFetchRetry, rejectsToken } from "../paste/paste-card.ts";
 import { retryTargetOf } from "../paste/use-paste.ts";
 import type { SaveTarget } from "../store/api.ts";
+import { needsXReader } from "./official-box.ts";
 import type { CommentsSection } from "./reader-sections.ts";
 import { MAKE_DIGEST } from "./reader-text.ts";
 
 function noteTextOf(item: Readonly<Item>): string | null {
-  if (rejectsToken(item)) return null;
+  if (rejectsToken(item) || needsXReader(item)) return null;
 
   return fetchNote(item);
 }

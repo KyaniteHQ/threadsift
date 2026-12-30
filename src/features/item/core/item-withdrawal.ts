@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import type { SearchPartKind } from "../../../core/contract/search-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { highlights, items, searchParts } from "../../../core/schema/schema.ts";
@@ -69,11 +70,23 @@ function regeneratedItem(
     .where(eq(items.id, itemId));
 }
 
-export function itemContentDropped(db: Database, itemId: number) {
+export function itemContentDropped(
+  db: Database,
+  itemId: number,
+  kinds: ReadonlyArray<SearchPartKind> = WITHDRAWN_PART_KINDS,
+) {
   return [
-    itemPartsDropped(db, eq(items.id, itemId), WITHDRAWN_PART_KINDS),
+    itemPartsDropped(db, eq(items.id, itemId), kinds),
     db.delete(highlights).where(eq(highlights.itemId, itemId)),
   ] as const;
+}
+
+export function pastedTextDropped(db: Database, itemId: number) {
+  return itemContentDropped(db, itemId, [...DIGEST_PART_KINDS, "highlight"]);
+}
+
+export function digestPartsDropped(db: Database, itemId: number) {
+  return itemPartsDropped(db, eq(items.id, itemId), DIGEST_PART_KINDS);
 }
 
 type HeldHighlights = ReadonlyArray<Readonly<HighlightRow>>;
@@ -93,7 +106,7 @@ export function redigestedItem(
   { generation, comments, fetched }: Readonly<Redigested>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [
-    itemPartsDropped(db, eq(items.id, itemId), DIGEST_PART_KINDS),
+    digestPartsDropped(db, itemId),
     ...reanchoredComments(db, itemId, comments.held, comments.staying),
     regeneratedItem(db, itemId, generation, fetched),
     ...commentPartWrites(db, eq(items.id, itemId), comments.staying),

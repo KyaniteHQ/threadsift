@@ -35,19 +35,25 @@ export const X_COPY_RESULT = {
   kept: "The saved copy is still available.",
 } as const;
 
+export const NO_X_READER = {
+  bot: "Connect your Grok Bot",
+  or: ", or ",
+  api: "add an official X API key",
+  why: ", to read and sort X posts.",
+} as const;
+
+const NO_X_READER_LINE = Object.values(NO_X_READER).join("");
+
 export type XNoticeKey = XReadNote | "x-unreadable" | "x-kept";
 
 export const X_NOTICES: Readonly<Record<XNoticeKey, string>> = {
-  "bot-not-set-up":
-    "Couldn’t read this X post because Grok Bot isn’t set up. Set it up under Grok Bot in Settings or choose another reader under X posts, then paste the link again.",
-  "bot-key-unopened":
-    "Couldn’t read this X post because Grok Bot’s saved key can’t be opened. Save the address with a new key under Grok Bot in Settings or choose another reader under X posts, then paste the link again.",
-  "bot-address-refused":
-    "Couldn’t read this X post because Grok Bot’s saved address isn’t a public HTTPS address. Change it under Grok Bot in Settings or choose another reader under X posts, then paste the link again.",
-  "bot-timed-out": "Grok Bot didn’t finish reading this X post in time.",
-  "bot-failed":
-    "Couldn’t read this X post through Grok Bot. Press Test under Grok Bot in Settings, then paste the link again.",
+  "bot-not-set-up": NO_X_READER_LINE,
+  "bot-key-unopened": "Threadsift can’t open your Grok Bot’s saved key.",
+  "bot-address-refused": "Your Grok Bot’s saved address isn’t a public HTTPS address.",
+  "bot-timed-out": "Your Grok Bot doesn’t answer.",
+  "bot-failed": "Your Grok Bot doesn’t answer.",
   "bot-unavailable": "Grok Bot said it can’t read this X post.",
+  "api-not-set-up": NO_X_READER_LINE,
   ...X_API_NOTICES,
   "x-unconfirmed":
     "Threadsift couldn’t check this post on X, or the fetched post didn’t match what X shows.",

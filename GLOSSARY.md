@@ -68,6 +68,10 @@ _Avoid_: Redirect, mapping
 An Item with no fetched content, only its link and details such as a title.
 _Avoid_: Stub, placeholder, bookmark
 
+**Pasted text**:
+The text of a Reddit post that the owner copies into its Item by hand.
+_Avoid_: Paste, supplied content, manual text
+
 **Daily check**:
 The daily job that asks X about every stored X post, removes what X no longer shows and reads edited posts again. **Check now** is the button that asks at once and finds no edit.
 _Avoid_: Sweep, compliance job, sync

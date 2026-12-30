@@ -23,7 +23,7 @@ There are no customers, testimonials, usage numbers or prices. Claim none.
 
 ## Capabilities and Constraints
 
-- A Reddit link brings its title, author and community, and no post text and no comments, because Reddit's User Agreement forbids scraping without written consent.
+- A Reddit link brings its title, author and community, and no post text and no comments, because Reddit's User Agreement forbids scraping without written consent. The Reader shows the post in Reddit's own box, and the owner can paste its text by hand.
 
 ## Brand Commitments
 

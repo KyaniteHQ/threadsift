@@ -4,6 +4,7 @@ import type { JobPorts } from "../jobs/job-outcome.ts";
 import { logFailure, loggable } from "../kernel/failure-log.ts";
 import { restoreHoldsLibrary } from "../library-hold/restore-hold.ts";
 import { enqueueDue } from "./jobs.ts";
+import { sweepOwedReads } from "./owed-reads.ts";
 import { cleanupStages } from "./sweep-cleanups.ts";
 import type { Stage } from "./sweep-cleanups.ts";
 
@@ -11,6 +12,7 @@ const SWEEP_LIMIT = 100;
 
 function stagesOf(ports: JobPorts, now: number): ReadonlyArray<Stage> {
   return [
+    ["owed-reads", () => sweepOwedReads(ports, now)],
     ["enqueue", () => enqueueDue(ports, now, SWEEP_LIMIT)],
     ["digests", () => sweepDigests(ports.db, now)],
     ...cleanupStages(ports),

@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../kernel/database.ts";
@@ -6,6 +6,8 @@ import { longAgo } from "../kernel/sql-expressions.ts";
 import { scheduledRuns } from "../schema/schema.ts";
 
 export const SWEEP_TASK = "sweep";
+
+export const OWED_X_TASK = "owed-x";
 
 export function claimingRun(
   db: Database,
@@ -35,4 +37,8 @@ export function claimingRun(
 
 export function endedRuns(db: Database, which: Readonly<SQLWrapper>) {
   return db.delete(scheduledRuns).where(sql`${which}`);
+}
+
+export function owedXReadsDue(db: Database) {
+  return endedRuns(db, eq(scheduledRuns.task, OWED_X_TASK));
 }
