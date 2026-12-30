@@ -1,7 +1,8 @@
 import { groupedNumber } from "../../../src/core/contract/format.ts";
 import { shownUrl } from "../../../src/core/contract/link-place.ts";
 import { filled } from "../base/filled.ts";
-import type { Ending, Progress, Sent } from "./batch-run.ts";
+import { linksNotKept, sentAs } from "./batch-run.ts";
+import type { Ending, Progress } from "./batch-run.ts";
 
 const SAVING = "Saving {count} links…";
 export const STOPPING = "Stopping after the links that are being saved now…";
@@ -47,9 +48,6 @@ export const savingTitle = (total: number): string =>
 const placeOf = (template: string, done: number, total: number): string =>
   filled(template, { done: groupedNumber(done), total: groupedNumber(total) });
 
-const sentAs = ({ sent }: Progress, ...states: ReadonlyArray<Sent>): ReadonlyArray<string> =>
-  sent.flatMap(({ url, as }) => (states.includes(as) ? [url] : []));
-
 export const progressNote = (progress: Progress, total: number): string =>
   placeOf(HANDLED, progress.sent.length, total);
 
@@ -71,10 +69,7 @@ export const isWholeRun = (progress: Progress): boolean =>
   sentAs(progress, "added", "known").length === progress.sent.length;
 
 export function linksNamed(progress: Progress): ReadonlyArray<string> {
-  const links = [
-    ...sentAs(progress, "refused", "too-long"),
-    ...sentAs(progress, "gone", "waiting"),
-  ];
+  const links = [...linksNotKept(progress), ...sentAs(progress, "gone", "waiting")];
   const more = counted(MORE, Math.max(0, links.length - NAMED_MOST));
 
   return [

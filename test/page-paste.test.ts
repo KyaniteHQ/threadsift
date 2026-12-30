@@ -3,14 +3,24 @@ import assert from "node:assert/strict";
 import { describe, it, vi, onTestFinished } from "vitest";
 
 import { NOW_HEADER } from "../src/core/contract/access-contract.ts";
+import { BODY_LIMIT_BYTES } from "../src/core/contract/limits.ts";
 import { hearInstanceTime } from "../web/src/base/instance-clock.ts";
 import { MESSAGES } from "../web/src/base/messages.ts";
+import { fetchStandIn } from "./fetch-stand-in.ts";
 import { ITEM } from "./library-storage.ts";
 import { itemOf } from "./list-fixtures.ts";
 import { cardDrawn, pasteDrawn, tabAt, tabDrawn } from "./pasting-tab.ts";
 import { drawn, lastDrawn, openOn, reactPage } from "./react-page.ts";
+import { until } from "./until.ts";
+import { instanceBefore, page as webPage } from "./waiting-fixtures.ts";
 
 const LINK = "https://example.com/7";
+
+const PRIVATE = Array.from({ length: 6 }, (_, at) => `http://10.0.0.1/(${String(at)})`);
+
+const TOO_LONG = `https://new.invalid/${"a".repeat(BODY_LIMIT_BYTES)}`;
+
+const NOT_KEPT = [...PRIVATE, TOO_LONG];
 
 const NEW = 201;
 
@@ -20,6 +30,8 @@ const waited = { id: ITEM, revision: 0, title: "Item 7", processing: false } as 
 
 const NO_WAIT = { preventDefault: () => {} };
 
+const paste = () => lastDrawn(pasteDrawn);
+
 const settledPage = async () => {
   await drawn();
   await drawn();
@@ -27,9 +39,9 @@ const settledPage = async () => {
 };
 
 const pasteLink = async () => {
-  lastDrawn(pasteDrawn).change({ target: { value: LINK } });
+  paste().change({ target: { value: LINK } });
   await drawn();
-  lastDrawn(pasteDrawn).submit(NO_WAIT);
+  paste().submit(NO_WAIT);
   await drawn();
 };
 
@@ -96,5 +108,37 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
       cardDrawn.mock.calls.map(([again]) => again),
       [null],
     );
+  });
+
+  it("keeps the links of a list that were refused or too long in the field, but never over typed text", async (t) => {
+    const { instance } = await instanceBefore(t, ["new.invalid"], webPage);
+
+    fetchStandIn((path, init) => instance.request(path, init));
+
+    const { close } = await openOn(page, tabAt("/bot-setup", []));
+    onTestFinished(close);
+
+    const ended = async () => {
+      await drawn();
+      await until(() => !paste().saving, "the end of the run");
+    };
+
+    const list = ["https://new.invalid/1", ...NOT_KEPT, "https://dead.invalid/1"].join("\n");
+
+    await paste().choose({ text: () => Promise.resolve(list) });
+    await drawn();
+    paste().submit(NO_WAIT);
+    await ended();
+    assert.equal(paste().value, NOT_KEPT.join(" "));
+
+    paste().submit(NO_WAIT);
+    paste().change({ target: { value: LINK } });
+    await ended();
+
+    const { shown, value } = paste();
+
+    assert.ok(shown?.kind === "many");
+    assert.deepEqual(shown.links, NOT_KEPT);
+    assert.equal(value, LINK);
   });
 });

@@ -62,6 +62,7 @@ Typed text that is not saved lives only in the Note field, or in the box of its 
 ## Many links
 
 - The paste field holds one line. A pasted text or a file with several links fills it with the links, and the run takes the links that were read and not the text in the field: a link can end in a character that is cut off a link in running text.
+- After a finished run the field holds the links that were refused or are too long, because the card names only the first five and they are stored nowhere. A field that the owner changed during the run stays as it is.
 - A run belongs to the page that started it and ends with it. A batch whose answer is lost is sent once more, and Try again sends it again: the Instance answers `known` for the links it saved.
 
 ## Settings page

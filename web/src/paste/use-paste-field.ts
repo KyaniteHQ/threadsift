@@ -9,13 +9,10 @@ import type { SetShown } from "./shown.ts";
 
 const LINE_END = /[\r\n]/u;
 
-interface Picked {
-  readonly text: string;
-  readonly links: ReadonlyArray<string>;
-}
+const textOf = (links: ReadonlyArray<string>): string => links.join(" ");
 
-function linksTyped(value: string, picked: Picked | null): ReadonlyArray<string> {
-  if (picked?.text === value) return picked.links;
+function linksTyped(value: string, picked: ReadonlyArray<string>): ReadonlyArray<string> {
+  if (textOf(picked) === value) return picked;
 
   const typed = value.trim();
   const links = linksOf(typed);
@@ -43,7 +40,7 @@ export function usePasteField({
   release,
   focusField,
 }: FieldInputs) {
-  const picked = useRef<Picked | null>(null);
+  const picked = useRef<ReadonlyArray<string>>([]);
   const ticket = useTicket();
 
   const edited = useCallback(
@@ -65,10 +62,8 @@ export function usePasteField({
 
   const fill = useCallback(
     (links: ReadonlyArray<string>) => {
-      const text = links.join(" ");
-
-      picked.current = { text, links };
-      edited(text);
+      picked.current = links;
+      edited(textOf(links));
     },
     [edited],
   );
@@ -124,13 +119,15 @@ export function usePasteField({
     [choose],
   );
 
-  const cleared = useCallback(
-    (links: ReadonlyArray<string>) => {
+  const settled = useCallback(
+    (sent: ReadonlyArray<string>, notKept: ReadonlyArray<string>) => {
       const held = picked.current;
 
-      if (held !== null && sameLinks(held.links, links)) picked.current = null;
+      if (sameLinks(held, sent)) picked.current = notKept;
 
-      setValue((current) => (sameLinks(linksTyped(current, held), links) ? "" : current));
+      setValue((current) =>
+        sameLinks(linksTyped(current, held), sent) ? textOf(notKept) : current,
+      );
       release();
     },
     [release, setValue],
@@ -138,5 +135,5 @@ export function usePasteField({
 
   const typed = useCallback(() => linksTyped(value, picked.current), [value]);
 
-  return { change, pasteMany, choose, drop, cleared, typed };
+  return { change, pasteMany, choose, drop, settled, typed };
 }

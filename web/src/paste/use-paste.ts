@@ -105,11 +105,11 @@ type SaveInputs = Readonly<
     setShown: SetShown;
     numbered: () => number;
     focusField: () => void;
-    cleared: (links: ReadonlyArray<string>) => void;
+    settled: (sent: ReadonlyArray<string>, notKept: ReadonlyArray<string>) => void;
   }
 >;
 
-function useSaveValue({ save, setShown, numbered, focusField, cleared, open, toCard }: SaveInputs) {
+function useSaveValue({ save, setShown, numbered, focusField, settled, open, toCard }: SaveInputs) {
   const { deletions } = useLibraryStore();
   const { now, visit } = useRoute();
 
@@ -119,7 +119,7 @@ function useSaveValue({ save, setShown, numbered, focusField, cleared, open, toC
       setShown(null);
       const outcome = url === "" ? EMPTY : await attempt(save, target, deletions.keep);
 
-      if (outcome.kind === "item") cleared([url]);
+      if (outcome.kind === "item") settled([url], []);
 
       setShown(shownOf(outcome, origin, target, numbered()));
 
@@ -133,7 +133,7 @@ function useSaveValue({ save, setShown, numbered, focusField, cleared, open, toC
         focusField();
       }
     },
-    [cleared, deletions, focusField, now, numbered, open, save, setShown, toCard, visit],
+    [settled, deletions, focusField, now, numbered, open, save, setShown, toCard, visit],
   );
 }
 
@@ -259,11 +259,11 @@ export function usePaste({ save, focusOnMount, items, queue, open, toCard, lande
   useFocusOnMount(field, focusOnMount);
 
   const card = { shown, setShown, focusField, release };
-  const { cleared, typed, ...input } = usePasteField({ ...card, value, setValue, numbered });
+  const { settled, typed, ...input } = usePasteField({ ...card, value, setValue, numbered });
   const { stop, ...saving } = usePasteSaving({
     ...card,
     numbered,
-    cleared,
+    settled,
     typed,
     setValue,
     queue,
