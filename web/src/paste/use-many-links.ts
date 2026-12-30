@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 
 import { useTicket } from "../base/use-ticket.ts";
-import { runBatches, unsent } from "./batch-run.ts";
+import { linksNotKept, runBatches, unsent } from "./batch-run.ts";
 import type { Ending, Progress } from "./batch-run.ts";
 import type { SetShown } from "./shown.ts";
 
@@ -9,12 +9,12 @@ interface ManyInputs {
   readonly setShown: SetShown;
   readonly numbered: () => number;
   readonly landed: () => void;
-  readonly cleared: (links: ReadonlyArray<string>) => void;
+  readonly settled: (sent: ReadonlyArray<string>, notKept: ReadonlyArray<string>) => void;
 }
 
 export type SendMany = (links: ReadonlyArray<string>, from?: Progress) => Promise<void>;
 
-export function useManyLinks({ setShown, numbered, landed, cleared }: ManyInputs) {
+export function useManyLinks({ setShown, numbered, landed, settled }: ManyInputs) {
   const ticket = useTicket();
 
   const send = useCallback<SendMany>(
@@ -44,9 +44,9 @@ export function useManyLinks({ setShown, numbered, landed, cleared }: ManyInputs
       show(progress, ending);
       landed();
 
-      if (ending.kind === "finished") cleared(links);
+      if (ending.kind === "finished") settled(links, linksNotKept(progress));
     },
-    [cleared, landed, numbered, setShown, ticket],
+    [settled, landed, numbered, setShown, ticket],
   );
 
   const stop = useCallback(() => {

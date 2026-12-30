@@ -28,6 +28,12 @@ async function sentTwice(batch: ReadonlyArray<string>) {
 
 export const unsent = (links: ReadonlyArray<string>): Progress => ({ left: links, sent: [] });
 
+export const sentAs = ({ sent }: Progress, ...states: ReadonlyArray<Sent>): ReadonlyArray<string> =>
+  sent.flatMap(({ url, as }) => (states.includes(as) ? [url] : []));
+
+export const linksNotKept = (progress: Progress): ReadonlyArray<string> =>
+  sentAs(progress, "refused", "too-long");
+
 export async function runBatches(from: Progress, { report, signal }: Run): Promise<Outcome> {
   let { left } = from;
   const sent = [...from.sent];
