@@ -1,58 +1,42 @@
-import { useCallback, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef } from "react";
 
 import { shownUrl } from "../../../src/core/contract/link-place.ts";
-import { MINUTE_MS } from "../../../src/core/contract/time-units.ts";
 import type { WaitingLinks } from "../../../src/core/contract/waiting-contract.ts";
 import { MESSAGES } from "../base/messages.ts";
-import { usePolling } from "../base/use-polling.ts";
-import { useLoadedDatabase } from "../data/database-context.ts";
-import { deleteWaitingLink, fetchWaitingLinks } from "../store/waiting-api.ts";
-import { useOwnerRead } from "./use-owner-read.ts";
+import { useLoadedDatabase, useVisitor } from "../data/database-context.ts";
+import { useLibraryStore } from "../store/library-store.ts";
+import { WAITING, readAgain } from "../store/queries.ts";
+import { deleteWaitingLink } from "../store/waiting-api.ts";
 import { WAITING_LINKS } from "./waiting-text.ts";
 
 const NOT_REMOVED_KEY = "waiting-link-not-removed";
 
-interface WaitingRead extends WaitingLinks {
-  readonly readAt: number;
-  readonly failed: boolean;
+const NONE: WaitingLinks = { links: [], services: [] };
+
+function useLinkOpened({ links }: WaitingLinks, opened: () => void): void {
+  const before = useRef(links);
+
+  useEffect(() => {
+    const waits = new Set(links.map(({ url }) => url));
+
+    if (before.current.some(({ url }) => !waits.has(url))) opened();
+    before.current = links;
+  }, [links, opened]);
 }
 
-const NONE: WaitingRead = { links: [], services: [], readAt: 0, failed: false };
-
-function useWaitingRead(reloadList: () => void) {
-  const [read, setRead] = useState(NONE);
-  const { links, services } = read;
-
-  const show = useCallback((found: WaitingLinks | "failed") => {
-    setRead((current) =>
-      found === "failed"
-        ? { ...current, failed: true }
-        : { ...found, readAt: Date.now(), failed: false },
-    );
-  }, []);
-
-  const { load, reload } = useOwnerRead(fetchWaitingLinks, show);
-
-  usePolling(
-    services.length > 0 || links.some(({ nextTryAt }) => nextTryAt !== null),
-    async () => {
-      const found = await load();
-
-      if (found === "failed") return;
-
-      const waits = new Set(found.links.map(({ url }) => url));
-
-      if (links.some(({ url }) => !waits.has(url))) reloadList();
-    },
-    MINUTE_MS,
-  );
-
-  return { ...read, reload };
-}
-
-export function useWaitingLinks(reloadList: () => void) {
+export function useWaitingLinks() {
   const database = useLoadedDatabase();
-  const { reload, ...read } = useWaitingRead(reloadList);
+  const client = useQueryClient();
+  const { items } = useLibraryStore();
+  const enabled = !useVisitor();
+  const { data = NONE, dataUpdatedAt, isError } = useQuery({ ...WAITING, enabled });
+
+  useLinkOpened(data, items.reload);
+
+  const reload = useCallback(() => {
+    readAgain(client, WAITING.queryKey);
+  }, [client]);
 
   const remove = useCallback(
     async (url: string) => {
@@ -70,5 +54,5 @@ export function useWaitingLinks(reloadList: () => void) {
     [database, reload],
   );
 
-  return { ...read, reload, remove };
+  return { ...data, readAt: dataUpdatedAt, failed: isError, reload, remove };
 }

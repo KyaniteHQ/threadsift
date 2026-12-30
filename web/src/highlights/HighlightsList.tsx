@@ -6,7 +6,6 @@ import { Notice } from "../frame/ListParts.tsx";
 import { LoadMore } from "../kit/LoadMore.tsx";
 import { useLoadMoreFocus } from "../kit/use-load-more-focus.ts";
 import { HighlightGroups } from "./HighlightGroups.tsx";
-import { canLoadMore } from "./use-highlights-page.ts";
 import type { Ready } from "./use-highlights-page.ts";
 
 export interface ListedProps {
@@ -18,7 +17,6 @@ export interface ListedProps {
 export function HighlightsList({
   state,
   entries,
-  filters,
   loadMore,
   clearAll,
 }: Readonly<ListedProps & { state: Ready; entries: Ready["entries"] }>) {
@@ -44,7 +42,7 @@ export function HighlightsList({
         <LoadMore
           more={state.more}
           failedText={HIGHLIGHTS_PAGE.loadMoreFailed}
-          disabled={!canLoadMore(state, filters)}
+          disabled={!state.canLoad}
           loadMore={more}
         />
       )}

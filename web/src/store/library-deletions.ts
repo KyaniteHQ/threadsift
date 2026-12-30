@@ -4,16 +4,12 @@ import { signedOut } from "../base/calls.ts";
 import { instanceNow } from "../base/instance-clock.ts";
 import { showOtherVersion } from "../base/version-message.ts";
 import type { LibraryDatabase } from "../data/database-context.ts";
-import type { Copies } from "./copies.ts";
 import { deleteItem } from "./delete-api.ts";
 import { closeDeletionMessage, tellDeletion } from "./deletion-messages.ts";
 import type { Refusal } from "./deletion.ts";
 import { createDeletions } from "./deletions.ts";
 import type { Deletions } from "./deletions.ts";
-
-export interface DrawnLibrary extends Pick<Copies, "take"> {
-  readonly reload: () => void;
-}
+import type { LibraryItems } from "./library-items.ts";
 
 function after(ms: number, run: () => void): () => void {
   const timer = window.setTimeout(run, ms);
@@ -47,7 +43,7 @@ function refusedBy(recheck: () => void) {
 export function libraryDeletions(
   { name, recheck }: Pick<LibraryDatabase, "name" | "recheck">,
   signIn: Readonly<RefObject<string | null>>,
-  drawn: () => DrawnLibrary | null,
+  items: Pick<LibraryItems, "keep" | "reload">,
 ): Deletions {
   const deletions = createDeletions(
     {
@@ -58,13 +54,11 @@ export function libraryDeletions(
     },
     {
       signIn: () => signIn.current,
-      gone: () => {
-        drawn()?.reload();
-      },
+      gone: items.reload,
       kept: (item) => {
-        if (item !== null) drawn()?.take(item);
+        if (item !== null) items.keep(item);
 
-        drawn()?.reload();
+        items.reload();
       },
       refused: refusedBy(recheck),
       tell: (item, notice) => {

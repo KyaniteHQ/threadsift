@@ -42,6 +42,12 @@ Every write names a deadline, because Chromium keeps an unanswered POST open for
 
 ## Freshness
 
+TanStack Query holds what the web app reads of the library. `queries.ts` in the store owns every query and its key, and `library-items.ts` owns what is read again after a change. Three of its defaults would break a rule here:
+
+- It leaves a first read running when that read becomes outdated, and would show the answer from before the change. So call `readAgain`, which stops the read first.
+- It pauses a call when the browser says it is offline and sends a failed read again. An Instance on the same network needs no internet, and a failure shows at once, so both are off.
+- It holds no copies of one Item across queries. `KNOWN` does: one copy per Item, and every list draws its rows from it.
+
 A tab gets copies of one Item out of order, so keep the copy with the higher Item revision. Opening an Item raises no revision, so a copy that says opened wins on that alone. An Item opened anew while this tab still saves its Note is read after that save ends, or it could show the Note from before.
 
 ## Delete and Undo

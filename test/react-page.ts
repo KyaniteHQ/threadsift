@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
+import { environmentManager } from "@tanstack/react-query";
 import { parseHTML } from "linkedom";
 import type { ReactNode } from "react";
 import { afterAll, beforeAll, vi } from "vitest";
@@ -73,6 +74,7 @@ export function reactPage() {
 
   assert.ok(page);
   withFreshStorage();
+  environmentManager.setIsServer(() => false);
 
   beforeAll(() => {
     for (const [name, value] of Object.entries({ window: { __proto__: window }, document })) {

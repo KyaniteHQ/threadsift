@@ -1,128 +1,54 @@
-import { useEffect, useState } from "react";
+import { useQueries } from "@tanstack/react-query";
+import { useState } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
-import type { Ticket } from "../base/use-ticket.ts";
-import { readStatus } from "./item-reads.ts";
-import type { ItemRead } from "./item-reads.ts";
+import { NOTHING } from "../../../src/core/contract/nothing.ts";
+import { fetchItem } from "./api.ts";
+import type { ItemRead } from "./api.ts";
+import { useLibraryStore } from "./library-store.ts";
+import { statusQuery } from "./queries.ts";
 
-const POLL_MS = 1000;
-const SLOW_POLL_MS = 5000;
-const FAST_POLLS = 10;
-const WAIT_POLL_MAX_MS = 60_000;
 const MAX_CONCURRENT_READS = 4;
-const FAILED = "failed" as const;
 
-interface Pending {
-  readonly reads: number;
-  readonly wait: Item["wait"];
-  readonly due: number;
-}
+function limited(places: number) {
+  const waiting: Array<() => void> = [];
+  let free = places;
 
-function pauseAfter({ reads, wait }: Pick<Pending, "reads" | "wait">): number {
-  const normal = reads < FAST_POLLS ? POLL_MS : SLOW_POLL_MS;
+  return async <Result>(run: () => Promise<Result>): Promise<Result> => {
+    if (free === 0) {
+      await new Promise<void>((resolve) => {
+        waiting.push(resolve);
+      });
+    } else free -= 1;
 
-  return wait === null
-    ? normal
-    : Math.max(normal, Math.min(wait.retryAt - Date.now(), WAIT_POLL_MAX_MS));
-}
+    try {
+      return await run();
+    } finally {
+      const next = waiting.shift();
 
-interface Polled {
-  readonly ticket: Ticket;
-  readonly onRead: (item: Item) => void;
-  readonly onGone: (id: number) => void;
-}
-
-class ItemPolling {
-  private readonly pending = new Map<number, Pending>();
-  private timer = 0;
-  private running = 0;
-  private callbacks: Polled;
-
-  constructor(callbacks: Polled) {
-    this.callbacks = callbacks;
-  }
-
-  private readonly schedule = (): void => {
-    window.clearTimeout(this.timer);
-    if (document.hidden || this.running >= MAX_CONCURRENT_READS) return;
-
-    const now = Date.now();
-    let next = Infinity;
-    for (const [id, item] of this.pending) {
-      if (item.due > now) {
-        next = Math.min(next, item.due);
-        continue;
-      }
-
-      const started = { ...item, due: Infinity };
-      this.pending.set(id, started);
-      this.running += 1;
-      void this.read(id, started);
-      if (this.running >= MAX_CONCURRENT_READS) return;
+      if (next === undefined) free += 1;
+      else next();
     }
+  };
+}
 
-    if (Number.isFinite(next)) this.timer = window.setTimeout(this.schedule, next - now);
+export function useItemPolling(items: ReadonlyArray<Item>): void {
+  const store = useLibraryStore();
+  const [inTurn] = useState(() => limited(MAX_CONCURRENT_READS));
+
+  const read = async (id: number, signal: AbortSignal): Promise<ItemRead> => {
+    const found = await inTurn(() => fetchItem(id, signal));
+
+    if (found === "gone") store.forget(id);
+    else store.items.take(found);
+
+    return found;
   };
 
-  private async read(id: number, started: Pending): Promise<void> {
-    const mine = this.callbacks.ticket.current();
-    const wanted = () => this.pending.get(id) === started && !document.hidden;
-    const answer = await readStatus(id, wanted, mine).catch(() => FAILED);
-    this.running -= 1;
-
-    if (this.pending.get(id) === started) {
-      this.complete(id, started, answer === null || !mine.aborted ? answer : FAILED);
-    }
-    this.schedule();
-  }
-
-  private complete(id: number, started: Pending, answer: ItemRead | typeof FAILED | null): void {
-    this.pending.delete(id);
-    if (answer === null) {
-      this.pending.set(id, { ...started, due: Date.now() });
-      return;
-    }
-    if (answer === "gone") {
-      this.callbacks.onGone(id);
-      return;
-    }
-    const item = {
-      reads: started.reads + 1,
-      wait: answer === FAILED ? started.wait : answer.wait,
-    };
-    this.pending.set(id, { ...item, due: Date.now() + pauseAfter(item) });
-    if (answer !== FAILED) this.callbacks.onRead(answer);
-  }
-
-  update(ids: string, polled: Polled): void {
-    this.callbacks = polled;
-    const active = new Set(ids === "" ? [] : ids.split(",").map(Number));
-    for (const id of this.pending.keys()) {
-      if (!active.has(id)) this.pending.delete(id);
-    }
-
-    const due = Date.now() + POLL_MS;
-    for (const id of active) {
-      if (!this.pending.has(id)) this.pending.set(id, { reads: 0, wait: null, due });
-    }
-    this.schedule();
-  }
-
-  listen() {
-    document.addEventListener("visibilitychange", this.schedule);
-    return () => {
-      this.pending.clear();
-      window.clearTimeout(this.timer);
-      document.removeEventListener("visibilitychange", this.schedule);
-    };
-  }
-}
-
-export function useItemPolling(ids: string, { onRead, onGone, ticket }: Readonly<Polled>): void {
-  const [polling] = useState(() => new ItemPolling({ onRead, onGone, ticket }));
-
-  useEffect(() => polling.listen(), [polling]);
-  useEffect(() => {
-    polling.update(ids, { onRead, onGone, ticket });
-  }, [polling, ids, onRead, onGone, ticket]);
+  useQueries({
+    queries: items.flatMap(({ id, status }) =>
+      status === "processing" ? [statusQuery(id, read)] : [],
+    ),
+    combine: NOTHING,
+  });
 }

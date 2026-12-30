@@ -5,7 +5,7 @@ import { describe, it, onTestFinished } from "vitest";
 import { putNote } from "../web/src/data/keeping-api.ts";
 import { NoteBox } from "../web/src/reader/NoteBox.tsx";
 import { useItemDetail } from "../web/src/reader/use-item-detail.ts";
-import { useEarlyDetail } from "../web/src/store/item-detail-early.ts";
+import { useDetailAhead } from "../web/src/store/library.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
@@ -18,14 +18,6 @@ import { until } from "./until.ts";
 const { createElement } = await import("react");
 
 type Shown = ReturnType<typeof useItemDetail>;
-
-const CONTROLS = {
-  forget: () => {},
-  reloadList: () => {},
-  reloadSearch: () => {},
-  listed: true,
-  confirm: () => Promise.resolve(),
-};
 
 const reattributed = (instance: Instance, id: number, author: string) => {
   instance.database.exec("update items set author = ? where id = ?", author, id);
@@ -54,7 +46,7 @@ describe("the open Item after an edit in its Reader", () => {
     let latest: Shown | null = null;
 
     function Reader() {
-      const { state, actions } = (latest = useItemDetail(item, CONTROLS));
+      const { state, actions } = (latest = useItemDetail(item, true));
 
       return state.status === "ready"
         ? createElement(NoteBox, {
@@ -66,7 +58,7 @@ describe("the open Item after an edit in its Reader", () => {
     }
 
     function ArrivingPage({ listed }: Readonly<{ listed: boolean }>) {
-      useEarlyDetail(id);
+      useDetailAhead(id);
 
       return listed ? createElement(Reader) : null;
     }

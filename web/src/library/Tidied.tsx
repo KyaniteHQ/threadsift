@@ -1,13 +1,15 @@
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useId, useRef, useState } from "react";
 
 import type { Tidying } from "../../../src/core/contract/tidying-contract.ts";
 import { MESSAGES } from "../base/messages.ts";
 import { useFocusOnMount } from "../base/use-form.ts";
-import { useLoadedDatabase } from "../data/database-context.ts";
+import { useLoadedDatabase, useVisitor } from "../data/database-context.ts";
 import { UNDO_LABEL } from "../store/delete-text.ts";
-import { fetchTidyings, undoTidying } from "../store/tidying-api.ts";
+import { useLibraryStore } from "../store/library-store.ts";
+import { TIDYINGS } from "../store/queries.ts";
+import { undoTidying } from "../store/tidying-api.ts";
 import { NOT_CONFIRMED, tidiedText, undoneText } from "./tidied-text.ts";
-import { useOwnerRead } from "./use-owner-read.ts";
 
 const NOT_CONFIRMED_KEY = "tidying-undo-not-confirmed";
 
@@ -63,15 +65,10 @@ function TidiedLine({
   );
 }
 
-export function Tidied({ reloadList }: Readonly<{ reloadList: () => void }>) {
+export function Tidied() {
   const database = useLoadedDatabase();
-  const [tidyings, setTidyings] = useState<ReadonlyArray<Tidying>>([]);
-
-  const show = useCallback((found: ReadonlyArray<Tidying> | "failed") => {
-    if (found !== "failed") setTidyings(found);
-  }, []);
-
-  const { reload } = useOwnerRead(fetchTidyings, show);
+  const { items } = useLibraryStore();
+  const { data: tidyings = [], refetch } = useQuery({ ...TIDYINGS, enabled: !useVisitor() });
 
   const undo = useCallback(
     async (id: number) => {
@@ -79,14 +76,14 @@ export function Tidied({ reloadList }: Readonly<{ reloadList: () => void }>) {
 
       if (kept === null) {
         MESSAGES.showLast(NOT_CONFIRMED_KEY, { text: NOT_CONFIRMED });
-        reload();
+        void refetch();
       }
 
-      reloadList();
+      items.reload();
 
       return kept;
     },
-    [database, reload, reloadList],
+    [database, items, refetch],
   );
 
   return tidyings.map((tidying) => (

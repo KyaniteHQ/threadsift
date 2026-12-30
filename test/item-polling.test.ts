@@ -1,62 +1,71 @@
 import assert from "node:assert/strict";
 
-import { it, vi, onTestFinished } from "vitest";
+import { describe, it, onTestFinished, vi } from "vitest";
 
+import { ItemSchema } from "../src/core/contract/item-wire.ts";
 import { useItemPolling } from "../web/src/store/item-polling.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
+import { drawnHook } from "./hook-page.ts";
 import { itemOf } from "./list-fixtures.ts";
-import { drawn, giveWindow, openOn, reactPage } from "./react-page.ts";
+import { drawn, reactPage } from "./react-page.ts";
 
-const { createElement } = await import("react");
+const processing = (id: number) => ItemSchema.parse({ ...itemOf(id, id), status: "processing" });
 
-const START = 1_000_000;
+describe("an Item that is still being processed", () => {
+  const page = reactPage();
 
-const ignored = () => {};
+  async function listed(count: number, answered: Promise<void> | null) {
+    const asked: Array<number> = [];
+    const items = Array.from({ length: count }, (_, at) => processing(at + 1));
 
-const page = reactPage();
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
+    });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    fetchStandIn(async (path) => {
+      asked.push(Date.now());
+      await answered;
 
-it("asks for a processing Item each second at first, and every 5 seconds after 10 answers", async () => {
-  const waits: Array<number> = [];
-  const reads = vi.fn<() => void>();
-  const signal = new AbortController().signal;
-  const ticket = { take: () => signal, current: () => signal };
-  let now = START;
-  const timers: Array<() => void> = [];
-
-  vi.spyOn(Date, "now").mockImplementation(() => now);
-  fetchStandIn(() => {
-    reads();
-
-    return Promise.resolve(Response.json({ item: { ...itemOf(1, 1), status: "processing" } }));
-  });
-
-  function Probe() {
-    useItemPolling("1", { onRead: ignored, onGone: ignored, ticket });
-
-    return null;
-  }
-
-  giveWindow("clearTimeout", () => {});
-  giveWindow("setTimeout", (run: () => void, ms: number) => {
-    waits.push(ms);
-    timers.push(() => {
-      now += ms;
-      run();
+      return Response.json({ item: processing(Number(path.split("/").at(-2))) });
     });
 
-    return waits.length;
-  });
+    const { close } = await drawnHook(page, () => {
+      useItemPolling(items);
+    });
+    onTestFinished(close);
+    await drawn();
 
-  const { close } = await openOn(page, createElement(Probe));
-  onTestFinished(close);
-
-  while (reads.mock.calls.length < 12) {
-    const asked = waits.length;
-
-    timers.at(-1)?.();
-    await vi.waitUntil(() => waits.length > asked);
+    return {
+      asked,
+      passes: async (seconds: number) => {
+        for (let second = 0; second < seconds; second += 1) {
+          await vi.advanceTimersByTimeAsync(1000);
+          await drawn();
+        }
+      },
+    };
   }
 
-  await drawn();
-  assert.deepEqual(waits, [...Array.from({ length: 10 }, () => 1000), 5000, 5000, 5000]);
+  it("is asked for each second at first, and every 5 seconds after 10 answers", async () => {
+    const { asked, passes } = await listed(1, null);
+
+    await passes(21);
+    assert.deepEqual(
+      asked.slice(1).map((at, index) => Math.round((at - (asked[index] ?? 0)) / 1000)),
+      [...Array.from({ length: 9 }, () => 1), 5, 5],
+    );
+  });
+
+  it("waits while 4 others are asked for", async () => {
+    const held = Promise.withResolvers<void>();
+    const { asked, passes } = await listed(6, held.promise);
+
+    await passes(3);
+    assert.equal(asked.length, 4);
+    held.resolve();
+    await passes(1);
+    assert.ok(asked.length >= 6);
+  });
 });

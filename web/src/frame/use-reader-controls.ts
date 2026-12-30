@@ -3,7 +3,6 @@ import type { RefObject } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { Route } from "../base/routing.ts";
-import type { Writes } from "../store/library.ts";
 import type { ListState } from "../store/list-state.ts";
 import type { Steps } from "../store/reading-order.ts";
 import type { Attention } from "../store/use-attention.ts";
@@ -15,13 +14,8 @@ import type { Heir } from "../store/use-return-focus.ts";
 import { useShell } from "./shell-context.ts";
 
 export interface ReaderControls {
-  readonly reloadList: Writes["reloadList"];
-  readonly reloadSearch: Writes["reloadSearch"];
-  readonly confirm: Writes["confirm"];
   readonly listed: boolean | null;
   readonly remove: (item: Item) => void;
-  readonly forget: Writes["forget"];
-  readonly markOpened: Writes["markOpened"];
   readonly announce: (text: string) => void;
   readonly steps: Readonly<{ previous: boolean; next: boolean }>;
   readonly step: (direction: keyof Steps) => void;
@@ -38,7 +32,6 @@ export interface ReaderState {
 }
 
 function useControls(
-  { reloadList, reloadSearch, confirm, forget, markOpened }: Writes,
   { close, step, previous, next }: Readonly<ReturnType<typeof useNavigation>>,
   { listed, remove }: Readonly<Pick<ReaderControls, "listed" | "remove">>,
 ): ReaderControls {
@@ -48,32 +41,14 @@ function useControls(
 
   return useMemo<ReaderControls>(
     () => ({
-      reloadList,
-      reloadSearch,
-      confirm,
       listed,
       remove,
-      forget,
-      markOpened,
       announce,
       steps: { previous: hasPrevious, next: hasNext },
       step,
       close,
     }),
-    [
-      announce,
-      close,
-      confirm,
-      forget,
-      hasNext,
-      hasPrevious,
-      listed,
-      markOpened,
-      reloadList,
-      reloadSearch,
-      remove,
-      step,
-    ],
+    [announce, close, hasNext, hasPrevious, listed, remove, step],
   );
 }
 
@@ -82,14 +57,12 @@ export function useReaderControls({
   query,
   route,
   attend,
-  writes,
   pane,
 }: Readonly<{
   list: ListState;
   query: string;
   route: Route;
   attend: (attention: Attention) => void;
-  writes: Writes;
   pane: RefObject<HTMLElement | null>;
 }>): ReaderState {
   const { openId } = route;
@@ -97,7 +70,7 @@ export function useReaderControls({
   const heirRef = useRef<Heir | null>(null);
   const navigation = useNavigation(list, reading, route);
   const remove = useDeletion({ list, reading, route, heirRef });
-  const controls = useControls(writes, navigation, {
+  const controls = useControls(navigation, {
     listed: listedIn(list, openId),
     remove,
   });

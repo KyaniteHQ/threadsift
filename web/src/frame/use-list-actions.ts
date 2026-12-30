@@ -13,7 +13,7 @@ import { useLibraryStore } from "../store/library-store.ts";
 import { drawnRows, readFor } from "../store/list-state.ts";
 import type { ListState } from "../store/list-state.ts";
 import type { Attention } from "../store/use-attention.ts";
-import { useLookup, useSharedRead } from "../store/use-lookup.ts";
+import { useLookup } from "../store/use-lookup.ts";
 
 function isCovered(now: Route["now"]): boolean {
   return isItem(now().address);
@@ -119,8 +119,6 @@ export function useListActions(
   list: ListState,
   actions: Readonly<{
     save: (target: SaveTarget) => Promise<SaveResult>;
-    retry: () => void;
-    know: (item: Readonly<Item>) => void;
     query: string;
     filters: Readonly<{ sort: ItemSort }>;
   }>,
@@ -128,9 +126,12 @@ export function useListActions(
   route: Route,
 ) {
   const { attention, attend, attended } = useRowAttention(list, actions.query, route);
-  const { lookupFailed, lookAgain } = useLookup(list, route, actions.know);
+  const { openId, arrival, visit } = route;
+  const { items } = useLibraryStore();
+  const saved = list.status === "ready" && arrival?.kind === "saved" ? arrival.id : null;
+  const { lookupFailed, lookAgain } = useLookup(list, openId, visit, route.gone);
 
-  useSharedRead(list, route, actions.know);
+  useLookup(list, saved, visit, route.deliver);
 
   const { queue, enqueue } = usePasteQueue();
   const saveAndShow = useSaveAndShow(actions.save, pane, actions.filters.sort, route.now);
@@ -157,6 +158,6 @@ export function useListActions(
     tryAgain,
     retryOpened: useRetryOpened(saveAndShow),
     saveAndShow,
-    retryAndKeepPlace: useKeptPlace(list, actions.retry, pane, route.now),
+    retryAndKeepPlace: useKeptPlace(list, items.reload, pane, route.now),
   };
 }

@@ -62,7 +62,6 @@ export function useLibraryView(props: LibraryContentProps): LibraryView {
     list,
     query: library.query,
     route,
-    writes: library,
     attend: actions.attend,
     pane: listPane,
   });

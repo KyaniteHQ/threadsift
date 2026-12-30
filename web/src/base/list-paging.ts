@@ -1,40 +1,58 @@
-import type { ItemSort } from "../../../src/core/contract/item-contract.ts";
-import type { CursorRow, SavedPosition } from "../../../src/core/contract/item-cursor.ts";
+import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
+import { useCallback } from "react";
+
+import { useLatest } from "./use-latest.ts";
 
 export type More = "idle" | "loading" | "failed";
 
-type Before<Row> = (left: Readonly<Row>, right: Readonly<Row>) => boolean;
+type Paged<Page> = UseInfiniteQueryResult<InfiniteData<Page, string | null>>;
 
-const newerSaved: Before<SavedPosition> = (left, right) =>
-  left.savedAt > right.savedAt || (left.savedAt === right.savedAt && left.id > right.id);
+const NO_PAGES: ReadonlyArray<never> = [];
 
-const olderSaved: Before<SavedPosition> = (left, right) => newerSaved(right, left);
-
-const newerPosted: Before<CursorRow> = (left, right) =>
-  left.postedAt === right.postedAt
-    ? left.id > right.id
-    : left.postedAt !== null && (right.postedAt === null || left.postedAt > right.postedAt);
-
-const ORDER = {
-  "saved-newest": newerSaved,
-  "saved-oldest": olderSaved,
-  "posted-newest": newerPosted,
-} as const satisfies Readonly<Record<ItemSort, Before<CursorRow>>>;
-
-export function precedes(
-  sort: ItemSort,
-  left: Readonly<CursorRow>,
-  right: Readonly<CursorRow>,
-): boolean {
-  return ORDER[sort](left, right);
+function pagesOf<Page>({
+  data,
+  isPlaceholderData,
+  errorUpdateCount,
+}: Readonly<Paged<Page>>): ReadonlyArray<Page> {
+  return isPlaceholderData && errorUpdateCount > 0 ? NO_PAGES : (data?.pages ?? NO_PAGES);
 }
 
-export function reaches<Row>(
-  before: Before<Row>,
-  page: Readonly<{ items: ReadonlyArray<Row> }>,
-  edge: Readonly<Row> | undefined,
-): boolean {
-  const last = page.items.at(-1);
+function moreOf<Page>(read: Readonly<Paged<Page>>): More | "reload-failed" {
+  if (read.isFetchingNextPage) return "loading";
+  if (read.isFetchNextPageError) return "failed";
 
-  return last === undefined || edge === undefined || !before(last, edge);
+  return read.isError ? "reload-failed" : "idle";
+}
+
+function canLoadNext<Page>(read: Readonly<Paged<Page>>): boolean {
+  return read.hasNextPage && !read.isPlaceholderData && !read.isFetchingNextPage;
+}
+
+async function loadNext<Page>(read: Readonly<Paged<Page>>): Promise<void> {
+  if (read.isFetching) await read.refetch({ cancelRefetch: false });
+
+  await read.fetchNextPage({ cancelRefetch: false });
+}
+
+export function usePaged<Page extends Readonly<{ next: string | null }>>(
+  read: Readonly<Paged<Page>>,
+) {
+  const latest = useLatest(read);
+  const pages = pagesOf(read);
+
+  const loadMore = useCallback(() => {
+    const can = canLoadNext(latest.current);
+
+    if (can) void loadNext(latest.current);
+
+    return can;
+  }, [latest]);
+
+  return {
+    pages,
+    next: pages.at(-1)?.next ?? null,
+    more: moreOf(read),
+    canLoad: canLoadNext(read),
+    loadMore,
+  };
 }

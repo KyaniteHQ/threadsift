@@ -64,8 +64,6 @@ export const NO_SEARCH: ListQuery = {
   sort: "saved-newest",
 };
 
-export const OLDEST: ListQuery = { ...NO_SEARCH, sort: "saved-oldest" };
-
 export const ready = (
   items: ReadonlyArray<Item>,
   next: string | null,
@@ -88,6 +86,3 @@ export function readyOf(list: Readonly<ListState>): Readonly<Ready> {
 
   return list;
 }
-
-export const idsOf = (list: Readonly<ListState>): ReadonlyArray<number> =>
-  readyOf(list).items.map(({ id }) => id);

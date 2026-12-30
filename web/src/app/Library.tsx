@@ -6,8 +6,7 @@ import { LoadingLibrary } from "../library/LoadingLibrary.tsx";
 import { useLibraryView } from "../library/use-library-view.ts";
 import type { LibraryContentProps } from "../library/use-library-view.ts";
 import { ReaderPane } from "../reader/ReaderPane.tsx";
-import { useEarlyDetail } from "../store/item-detail-early.ts";
-import { useLibrary } from "../store/library.ts";
+import { useDetailAhead, useLibrary } from "../store/library.ts";
 import { useReaderChunk } from "./lazy-pages.tsx";
 
 function LibraryContent(props: LibraryContentProps) {
@@ -39,7 +38,7 @@ function LibraryContent(props: LibraryContentProps) {
 export function Library(props: Omit<LibraryContentProps, "library">) {
   const library = useLibrary(props.look.settings.sort);
 
-  useEarlyDetail(props.route.openId);
+  useDetailAhead(props.route.openId);
 
   return props.look.ready ? <LibraryContent {...props} library={library} /> : <LoadingLibrary />;
 }

@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { createContext, use, useLayoutEffect, useMemo } from "react";
 import type { RefObject } from "react";
 
@@ -8,14 +9,18 @@ import { useLibraryDatabase } from "../data/database-context.ts";
 import type { LibraryDatabase } from "../data/database-context.ts";
 import type { Deletions } from "./deletions.ts";
 import { libraryDeletions } from "./library-deletions.ts";
-import type { DrawnLibrary } from "./library-deletions.ts";
+import { createLibraryItems } from "./library-items.ts";
+import type { LibraryItems } from "./library-items.ts";
 import { createNoteWrites } from "./note-writes.ts";
 import type { NoteWrites } from "./note-writes.ts";
+import { newQueryClient } from "./queries.ts";
 
 interface LibraryStore {
+  readonly client: QueryClient;
+  readonly items: LibraryItems;
   readonly noteWrites: NoteWrites;
   readonly deletions: Deletions;
-  readonly draws: (library: DrawnLibrary) => () => void;
+  readonly forget: (id: number) => void;
 }
 
 type Identity = Pick<LibraryDatabase, "name" | "recheck">;
@@ -24,17 +29,18 @@ function createLibraryStore(
   library: Identity,
   signIn: Readonly<RefObject<string | null>>,
 ): LibraryStore {
-  let drawn: DrawnLibrary | null = null;
+  const client = newQueryClient();
+  const items = createLibraryItems(client);
+  const deletions = libraryDeletions(library, signIn, items);
 
   return {
+    client,
+    items,
     noteWrites: createNoteWrites(),
-    deletions: libraryDeletions(library, signIn, () => drawn),
-    draws: (shown) => {
-      drawn = shown;
-
-      return () => {
-        if (drawn === shown) drawn = null;
-      };
+    deletions,
+    forget: (id) => {
+      deletions.missing(id);
+      items.reload();
     },
   };
 }
