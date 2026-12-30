@@ -1,4 +1,4 @@
-import { eq, gte, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
@@ -40,7 +40,7 @@ const PROVIDER: Service = {
   saved: providerSet(),
   owed: owedByProvider(),
   servedSince: (then) =>
-    sql`exists (select 1 from ${digests} join ${items} on ${digestOn("current")} where ${gte(digests.createdAt, then)})`,
+    sql`exists (select 1 from ${digests} join ${items} on ${digestOn("current")} where ${and(gte(digests.createdAt, then), isNotNull(digests.commentsRead))})`,
   opening: (db, where, now) => [openingItemJob(db, { kind: "digest", now, where })],
 };
 

@@ -58,9 +58,23 @@ describe("a paid read of an X post whose answer was not saved", () => {
       (await instance.send("PUT", "/api/settings/x-api", { token: "synthetic" })).status,
       200,
     );
+    answers = (path) =>
+      Response.json(
+        path.startsWith("/2/tweets/search")
+          ? searchPage([])
+          : lookup(post({ id: unpaid, conversationId: unpaid })),
+      );
     await tickedAt(instance, now);
     await tickedAt(instance, now + HOUR_MS);
-    assert.deepEqual(asked, [LOOKUP, `/2/tweets/${unpaid}`]);
+    assert.equal(instance.database.rowCount("items", `post_text = 'Post ${unpaid}'`), 1);
+    assert.equal(
+      instance.database.rowCount(
+        "scheduled_runs",
+        `task = 'owed-x-release' and last_run_at = ${String(now + HOUR_MS)}`,
+      ),
+      1,
+    );
+    assert.equal(asked.filter((path) => path === LOOKUP).length, 1);
   };
 
   const retried = async () => {
@@ -202,8 +216,8 @@ describe("a paid read of an X post whose answer was not saved", () => {
   it("is not paid again when the process stopped during the read, another reader was chosen and the API is back", async () => {
     const { promise: stopped, resolve: stop } = Promise.withResolvers<null>();
 
-    answers = async () => {
-      await stopped;
+    answers = async (path) => {
+      if (path === LOOKUP) await stopped;
 
       return Response.json(lookup(post({ id: ROOT_ID })));
     };

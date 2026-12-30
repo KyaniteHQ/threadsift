@@ -321,6 +321,12 @@ it("asks a broken Provider for one Digest a day and one after each save, and for
   await minute(DAY_MS);
   await minute();
   assert.deepEqual([asked, failed()], [1, 3]);
+  await atClock(
+    () => now,
+    () => paste(instance, "supplied", { title: "Written by an agent" }),
+  );
+  await minute();
+  assert.deepEqual([asked, failed(), instance.database.rowCount("digests")], [1, 3, 1]);
   await saveProvider(instance);
   await minute();
   await minute();
@@ -330,5 +336,5 @@ it("asks a broken Provider for one Digest a day and one after each save, and for
   await minute();
   assert.equal(failed(), 2);
   await minute();
-  assert.deepEqual([failed(), instance.database.rowCount("digests")], [0, 3]);
+  assert.deepEqual([failed(), instance.database.rowCount("digests")], [0, 4]);
 });
