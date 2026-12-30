@@ -5,18 +5,19 @@ import { failedAiTask } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
 import { TEXT_DROPPED } from "../../../core/ai-tasks/ai-task-state.ts";
 import { AI_DEADLINE_MS, refusedAi } from "../../../core/contract/ai-contract.ts";
 import type {
-  AiConnection,
   AiExecution,
-  ModelAi,
   AiRefused,
   AiTaskDefinition,
+  ModelAi,
+  ResolvedCliConnection,
 } from "../../../core/contract/ai-contract.ts";
 import { within } from "../../../core/contract/deadline.ts";
 import { holding } from "../../../core/jobs/job-rows.ts";
+import type { CliRunner } from "../../../core/kernel/ai-runtime.ts";
 import { bestEffort, logFailure } from "../../../core/kernel/failure-log.ts";
 import { evenIfOvertaken, guardHolds } from "../../../core/kernel/guards.ts";
 import type { AiPorts } from "../../../core/kernel/ports.ts";
-import { allowsUrl, providersOf, resolveCli, runAi } from "./ai-run.ts";
+import { runnerFor } from "./ai-run.ts";
 import { settingsAsLoaded } from "./ai-settings-revision.ts";
 import { VERIFICATION, WORK, insertTask } from "./ai-task-writes.ts";
 import type { OwningJob } from "./bot-task-start.ts";
@@ -41,19 +42,10 @@ interface TaskOwner {
   readonly holds: Readonly<SQLWrapper>;
 }
 
-type SavedConfig = Readonly<Extract<ModelAi, { readiness: "ready" }>["config"]>;
-
-function executionConfig({ ai }: AiPorts, config: SavedConfig) {
-  if (!providersOf(ai).includes(config.provider)) return null;
-
-  return config.kind === "cli" ? resolveCli(ai, config) : config;
-}
-
 function startTask(
   ports: AiPorts,
   kind: string,
   inputRevision: number,
-  executor: AiConnection["kind"],
   owner: Readonly<TaskOwner> | null,
 ) {
   return insertTask(
@@ -63,7 +55,7 @@ function startTask(
       ...TEXT_DROPPED,
       inputRevision,
       deadline: Date.now() + AI_DEADLINE_MS,
-      executor,
+      executor: "cli",
       itemId: owner?.job.itemId ?? null,
       jobId: owner?.job.id ?? null,
       callbackHash: null,
@@ -86,20 +78,9 @@ async function notStarted(ports: AiPorts, owner: Readonly<TaskOwner> | null): Pr
     : CLAIM_LOST;
 }
 
-async function refusedAsLoaded(
-  ports: AiPorts,
-  refusal: Readonly<AiRefused>,
-  owner: Readonly<TaskOwner> | null,
-): Promise<(AiRefused & { readonly taskId: null }) | NotStarted> {
-  return owner === null || (await guardHolds(ports.db, settingsAsLoaded(owner.revision)))
-    ? { ...refusal, taskId: null }
-    : RUN_AGAIN;
-}
-
 interface TaskInput {
   readonly text: string;
   readonly inputRevision: number;
-  readonly maxOutputTokens: number;
 }
 
 export function runAiTask<Result>(
@@ -127,60 +108,46 @@ export async function runAiTask<Result>(
   attempt: AbortSignal | null,
 ): Promise<TaskResult<Result> | NotStarted> {
   if (ai.readiness !== "ready") {
-    return refusedAsLoaded(ports, refusedAi(ai.readiness), owner);
+    return { ...refusedAi(ai.readiness), taskId: null };
   }
 
-  const config = executionConfig(ports, ai.config);
+  const runner = runnerFor(ports.ai, ai.config.provider);
 
-  if (config?.kind === "refused") return refusedAsLoaded(ports, config, owner);
-  if (config?.kind === "http" && !allowsUrl(ports.ai, config.baseUrl)) {
-    return refusedAsLoaded(ports, refusedAi("refused"), owner);
-  }
+  if (runner === undefined) return { ...refusedAi("provider-unavailable"), taskId: null };
+
+  const config = runner.resolve(ai.config);
+
+  if (config.kind === "refused") return { ...config, taskId: null };
+
   const text = definition.prepareInput(input.text);
-
-  const { kind } = config ?? ai.config;
-  const task = await startTask(ports, definition.kind, input.inputRevision, kind, owner);
+  const task = await startTask(ports, definition.kind, input.inputRevision, owner);
 
   if (task === null) return notStarted(ports, owner);
 
-  if (config === null) return failTask(ports, task.id, "provider-unavailable");
-
-  return execute(
-    ports,
-    definition,
-    { config, text, taskId: task.id, maxOutputTokens: input.maxOutputTokens },
-    attempt,
-  );
+  return execute(ports, runner, definition, { config, text, taskId: task.id }, attempt);
 }
 
 async function execute<Result>(
   ports: AiPorts,
+  runner: Readonly<CliRunner>,
   definition: AiTaskDefinition<Result>,
   {
     config,
     text,
     taskId,
-    maxOutputTokens,
-  }: Readonly<{
-    config: AiConnection;
-    text: string;
-    taskId: number;
-    maxOutputTokens: number;
-  }>,
+  }: Readonly<{ config: ResolvedCliConnection; text: string; taskId: number }>,
   attempt: AbortSignal | null,
 ): Promise<TaskResult<Result>> {
   const deadline = AbortSignal.timeout(AI_DEADLINE_MS);
   const signal = within(attempt ?? undefined, deadline);
 
   try {
-    const result = await runAi(
-      ports.ai,
+    const result = await runner.run(
       {
         config,
         input: text,
         instructions: definition.instructions,
         schema: definition.schema,
-        maxOutputTokens,
       },
       signal,
     );
@@ -199,12 +166,8 @@ async function execute<Result>(
   }
 }
 
-export async function failTask(
-  ports: AiPorts,
-  taskId: number,
-  reason: "unreachable" | "provider-unavailable" = "unreachable",
-) {
-  const failure = { ...refusedAi(reason), taskId };
+export async function failTask(ports: AiPorts, taskId: number) {
+  const failure = { ...refusedAi("unreachable"), taskId };
 
   await bestEffort({ event: "ai-task-failure-not-recorded", fields: { taskId } }, () =>
     failedAiTask(ports.db, taskId, failure),

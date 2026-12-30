@@ -7,11 +7,8 @@ import {
 } from "../../core/contract/restore-contract.ts";
 import { batchesOf } from "../../core/kernel/batches.ts";
 import type { Database } from "../../core/kernel/database.ts";
-import { originFetch } from "../shared/origin-fetch.ts";
 import type { TargetAdapters } from "../shared/ports.ts";
 import type { SettingVariables } from "../shared/settings.ts";
-import { bindingRunner } from "./ai-binding.ts";
-import type { AiBinding } from "./ai-binding.ts";
 import { r2FileStore } from "./file-store.ts";
 import type { FilesBucket } from "./file-store.ts";
 import type { MigratedDatabase } from "./migrate.ts";
@@ -36,7 +33,6 @@ export interface Env extends SettingVariables {
     ) => Promise<void>;
   }>;
   readonly ASSETS: Readonly<{ fetch: (input: Request) => Promise<Response> }>;
-  readonly AI?: AiBinding;
 }
 
 const DATABASES = new WeakMap<Env["DB"], Database>();
@@ -79,12 +75,6 @@ export function workerAdapters(env: Env): TargetAdapters {
       },
     },
     fetchers: [],
-    ai: {
-      publicOnly: true,
-      request: originFetch,
-      binding: env.AI === undefined ? null : bindingRunner(env.AI),
-      cli: [],
-      unavailable: [],
-    },
+    ai: { cli: [], unavailable: [] },
   };
 }

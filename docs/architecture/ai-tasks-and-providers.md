@@ -3,8 +3,8 @@
 ## Providers and executors
 
 - A failure never falls back to another Provider, because the owner chose where the text goes.
-- An executor returns a category and a status, never an SDK error object, which can hold credentials.
-- A Provider save opens a Digest job for every eligible Item, so it can start paid calls at once. Related Items get no backfill, because that spend needs the owner's approval.
+- An executor returns a category and a status, never the output of a failed program, which can hold credentials.
+- A Provider save opens a Digest job for every eligible Item, so it can use up a plan's limit at once. Related Items get no backfill, because that spend needs the owner's approval.
 
 ## The task row
 
@@ -16,15 +16,7 @@
 - A task row does not prove that a request was sent or billed.
 ## When a Digest opens
 
-A fetch that finds the same text and thread opens no Digest, or a token with the `add` scope could bill the Provider with every Paste of a known link. For the same reason `POST /api/items/{id}/digest` works only while the Item has no good Digest.
-
-## Input budget
-
-`AI_INPUT_BYTES` and `MAX_OUTPUT_TOKENS` together fit the Workers AI model of 24,000 tokens at the worst case of one token a byte. Measure again when the prompt, the schema or either number changes.
-
-## Workers AI
-
-It runs only on a deployed Worker. No local or CI run may bind it remotely, because each call bills the owner. Its model list is copied by hand from Cloudflare's JSON Mode page.
+A fetch that finds the same text and thread opens no Digest, or a token with the `add` scope could run the Provider with every Paste of a known link. For the same reason `POST /api/items/{id}/digest` works only while the Item has no good Digest.
 
 ## CLI executors
 

@@ -4,7 +4,7 @@
 
 - `zod-jitless` stays the first import of the web entry. Without it Zod probes `new Function`, and the Content-Security-Policy reports a violation on every load.
 - The policy allows no inline script, inline style or foreign host. So the theme script is a linked file, `assetsInlineLimit` is 0, fonts are files of the build and Base UI runs with `disableStyleElements`.
-- The page sends `Referrer-Policy: same-origin`, because `no-referrer` makes a form posted to this origin send `Origin: null`. `Cross-Origin-Opener-Policy` allows popups for OpenRouter Connect.
+- The page sends `Referrer-Policy: same-origin`, because `no-referrer` makes a form posted to this origin send `Origin: null`.
 - The app sends no HSTS header. Whoever ends TLS sets it.
 - The Worker configuration leaves `not_found_handling` unset, because single-page mode answers a missing asset with HTML and 200.
 - There is no service worker.

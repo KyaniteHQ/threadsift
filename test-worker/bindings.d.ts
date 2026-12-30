@@ -4,7 +4,6 @@ interface TestDatabase {
 
 declare module "cloudflare:workers" {
   export const env: {
-    readonly AI?: unknown;
     readonly DB: TestDatabase;
     readonly SETUP_CODE: string;
   };

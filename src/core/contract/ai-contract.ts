@@ -1,12 +1,7 @@
 import { z } from "zod";
 
 import { utf8Length } from "./encoding.ts";
-import type {
-  BindingProvider,
-  CliProvider,
-  CliPreferenceSchema,
-  HttpProvider,
-} from "./provider-families.ts";
+import type { CliPreferenceSchema, CliProvider } from "./provider-families.ts";
 
 export const CliRecommendationSchema = z
   .object({ model: z.string(), effort: z.string() })
@@ -21,16 +16,12 @@ type CliPreference =
   | (Exclude<ParsedCliPreference, CustomPreference> & Readonly<{ model?: never; effort?: never }>);
 
 const AiExecutionRefusalSchema = z.enum([
-  "invalid-effort",
   "wrong-key",
   "model-not-found",
   "no-json",
   "declined",
-  "cut-off",
   "unreachable",
   "timeout",
-  "refused",
-  "redirected",
   "provider-busy",
   "not-configured",
   "cli-not-started",
@@ -39,7 +30,8 @@ const AiExecutionRefusalSchema = z.enum([
 
 export const AiRefusalSchema = z.enum([
   ...AiExecutionRefusalSchema.options,
-  "key-needed",
+  "invalid-effort",
+  "refused",
   "secret-missing",
   "bot-error",
   "bot-busy",
@@ -54,40 +46,13 @@ export const AiRefusedSchema = z.object({
   levels: z.array(z.string()).readonly().optional(),
 });
 
-export type AiRefused = z.infer<typeof AiRefusedSchema> & { readonly retryAt?: number };
+export type AiRefused = z.infer<typeof AiRefusedSchema>;
 
 export function refusedAi<Reason extends AiRefusal>(
   reason: Reason,
   status: number | null = null,
 ): AiRefused & { readonly reason: Reason } {
   return { kind: "refused", reason, status };
-}
-
-export function rejectsKeyWith400(
-  provider: HttpProvider,
-  status: number | undefined,
-  message: string,
-): boolean {
-  return provider === "xai" && status === 400 && message.includes("Incorrect API key provided");
-}
-
-export function apiRefusal(status: number | undefined) {
-  if (status === undefined) return refusedAi("unreachable");
-
-  switch (status) {
-    case 401:
-    case 403:
-      return refusedAi("wrong-key", status);
-    case 400:
-    case 422:
-      return refusedAi("no-json", status);
-    case 404:
-      return refusedAi("model-not-found", status);
-    default:
-      return status === 429 || status >= 500
-        ? refusedAi("provider-busy", status)
-        : refusedAi("unreachable", status);
-  }
 }
 
 export function retriesAi({ reason, status }: Readonly<AiRefused>): boolean {
@@ -99,16 +64,13 @@ export function retriesAi({ reason, status }: Readonly<AiRefused>): boolean {
     case "bot-busy":
       return true;
     case "no-json":
-      return status === null || (status >= 200 && status < 300);
+      return status === null;
     case "invalid-effort":
     case "wrong-key":
     case "model-not-found":
     case "declined":
-    case "cut-off":
     case "refused":
-    case "redirected":
     case "provider-unavailable":
-    case "key-needed":
     case "not-configured":
     case "cli-not-started":
     case "secret-missing":
@@ -118,33 +80,17 @@ export function retriesAi({ reason, status }: Readonly<AiRefused>): boolean {
   }
 }
 
-export type AiConnection = HttpAiConnection | BindingAiConnection | ResolvedCliConnection;
-
 export type ModelAi =
   | { readonly readiness: "not-configured" | "secret-missing" }
   | {
       readonly readiness: "ready";
-      readonly config: HttpAiConnection | BindingAiConnection | CliAiConnection;
+      readonly config: CliAiConnection;
     };
 
-export interface HttpAiConnection {
-  readonly kind: "http";
-  readonly provider: HttpProvider;
-  readonly baseUrl: string;
-  readonly model: string;
-  readonly effort?: string | undefined;
-  readonly key: string;
-}
+export type CliAiConnection = Readonly<{ provider: CliProvider }> & CliPreference;
 
-interface BindingAiConnection {
-  readonly kind: "binding";
-  readonly provider: BindingProvider;
-  readonly model: string;
-}
-
-export type CliAiConnection = Readonly<{ kind: "cli"; provider: CliProvider }> & CliPreference;
-
-export interface ResolvedCliConnection extends Pick<CliAiConnection, "kind" | "provider"> {
+export interface ResolvedCliConnection {
+  readonly kind: "cli";
   readonly effort: string | undefined;
   readonly model: string | null;
 }
@@ -169,11 +115,10 @@ export interface AiTaskDefinition<Result> {
 }
 
 export interface AiTaskRequest<Result> {
-  readonly config: AiConnection;
+  readonly config: ResolvedCliConnection;
   readonly instructions: string;
   readonly schema: z.ZodType<Result>;
   readonly input: string;
-  readonly maxOutputTokens: number;
 }
 
 export const SETTINGS_CHANGED = "settings-changed";
@@ -184,15 +129,9 @@ export function fitsAiInput(text: string): boolean {
   return utf8Length(text) <= AI_INPUT_BYTES;
 }
 
-export const AI_LIST_OUTPUT_TOKENS = 4096;
-
 export const AI_REASON_MAX = 160;
 
 export const AI_REASON_RULE = `one short plain sentence of about 110 characters, never more than ${String(AI_REASON_MAX)}, without square brackets, braces or quotation marks`;
-
-export const BASE_OUTPUT_TOKENS = 2048;
-
-export const MAX_OUTPUT_TOKENS = 8192;
 
 export const AI_DEADLINE_MS = 10 * 60 * 1000;
 

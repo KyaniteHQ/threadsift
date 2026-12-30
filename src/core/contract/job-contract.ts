@@ -1,5 +1,3 @@
-import { DAY_MS } from "./time-units.ts";
-
 export const INTAKE_JOB_KINDS = ["fetch", "x_verify"] as const;
 
 const [FETCH_JOB_KIND, X_VERIFY_JOB_KIND] = INTAKE_JOB_KINDS;
@@ -69,8 +67,6 @@ export const CLAIM_MARGIN_MS = 120_000;
 export const RETRY_DELAYS_MS = [30_000, 120_000] as const;
 
 export const MAX_ATTEMPTS = RETRY_DELAYS_MS.length + 1;
-
-export const RETRY_AFTER_MAX_MS = DAY_MS;
 
 export const JOB_STATES = ["queued", "running", "done"] as const;
 

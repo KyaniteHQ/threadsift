@@ -53,11 +53,7 @@ function attemptedTask<Context, Result, Basis>(
     ports,
     ai,
     declaration.task(prepared.context),
-    {
-      text: prepared.input,
-      inputRevision: prepared.inputRevision,
-      maxOutputTokens: prepared.maxOutputTokens,
-    },
+    { text: prepared.input, inputRevision: prepared.inputRevision },
     {
       job,
       revision: ai.revision,

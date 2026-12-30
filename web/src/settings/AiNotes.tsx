@@ -1,22 +1,13 @@
-import type { ReactNode } from "react";
-
-import { GROK_BOT_PROVIDER, isCliProvider } from "../../../src/core/contract/provider-families.ts";
-import type { Provider } from "../../../src/core/contract/provider-families.ts";
+import { GROK_BOT_PROVIDER } from "../../../src/core/contract/provider-families.ts";
+import type { CliProvider } from "../../../src/core/contract/provider-families.ts";
 import { settingPath } from "../base/address.ts";
 import type { AiView } from "../data/ai-api.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { SETTING_LINK, SETTING_NOTE } from "../kit/SettingParts.tsx";
-import type { AiIds } from "./ai-buttons.ts";
 import { AI_TEXT, signedOutParts } from "./ai-text.ts";
-import { effortToSend } from "./model-levels.ts";
-import { isSignedOut } from "./use-ai-form.ts";
 import type { useAiForm } from "./use-ai-form.ts";
 
-type Form = Readonly<ReturnType<typeof useAiForm>>;
-
-function saveBlock(view: AiView, provider: Provider): ReactNode {
-  if (!isCliProvider(provider) || !isSignedOut(view, provider)) return AI_TEXT["secret-missing"];
-
+function SignedOut({ provider }: Readonly<{ provider: CliProvider }>) {
   const { before, command, after } = signedOutParts(provider);
 
   return (
@@ -32,37 +23,27 @@ export function ProviderNotes({
   view,
   form,
   saveReasonId,
-  removesId,
-}: Readonly<AiIds & { view: AiView; form: Form }>) {
+}: Readonly<{ view: AiView; form: ReturnType<typeof useAiForm>; saveReasonId: string }>) {
   const { provider } = form.fields;
-  const losesEffort = provider === "openrouter" && view.connect && effortToSend(form.fields) !== "";
+
+  const reason =
+    form.saveReason === null ? null : (
+      <p id={saveReasonId} className={SETTING_NOTE}>
+        {provider === GROK_BOT_PROVIDER ? form.saveReason : <SignedOut provider={provider} />}
+      </p>
+    );
+
+  if (provider !== GROK_BOT_PROVIDER) return reason;
 
   return (
     <>
-      {form.saveReason === null ? null : (
-        <p id={saveReasonId} className={SETTING_NOTE}>
-          {saveBlock(view, provider)}
-        </p>
-      )}
-      {provider === GROK_BOT_PROVIDER ? (
-        <InternalLink className={SETTING_LINK} to={settingPath("grok-bot")}>
-          {AI_TEXT.grokBotLink}
-        </InternalLink>
+      {reason}
+      {view.providers.length === 1 && view.unavailable.length === 0 ? (
+        <p className={SETTING_NOTE}>{AI_TEXT.onlyGrokBot}</p>
       ) : null}
-      {losesEffort ? <p className={SETTING_NOTE}>{AI_TEXT.connectEffortNote}</p> : null}
-      {removesId === null ? null : (
-        <p id={removesId} className={SETTING_NOTE}>
-          {AI_TEXT.grokBotReplaces}
-        </p>
-      )}
+      <InternalLink className={SETTING_LINK} to={settingPath("grok-bot")}>
+        {AI_TEXT.grokBotLink}
+      </InternalLink>
     </>
-  );
-}
-
-export function replacesModelProvider(view: AiView, form: Form): boolean {
-  return (
-    form.fields.provider === GROK_BOT_PROVIDER &&
-    view.settings !== null &&
-    view.settings.family !== "bot"
   );
 }

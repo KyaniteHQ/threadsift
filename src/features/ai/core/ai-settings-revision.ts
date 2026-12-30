@@ -5,7 +5,7 @@ import { selectById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { aiSettingsRevision } from "../../../core/schema/schema.ts";
 
-export const CURRENT_REVISION = sql<number>`(select ${aiSettingsRevision.revision} from ${aiSettingsRevision} where ${aiSettingsRevision.id} = 1)`;
+const CURRENT_REVISION = sql<number>`(select ${aiSettingsRevision.revision} from ${aiSettingsRevision} where ${aiSettingsRevision.id} = 1)`;
 
 export function settingsAsLoaded(revision: number): SQL {
   return sql`${CURRENT_REVISION} = ${revision}`;

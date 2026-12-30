@@ -1,10 +1,4 @@
 import { itemIdOf, itemPath } from "../../../src/core/contract/item-path.ts";
-import {
-  ConnectNoticeSchema,
-  NOTICE_PARAMETER,
-  returnAddress as connectAddress,
-} from "../../../src/core/contract/openrouter-contract.ts";
-import type { ConnectNotice } from "../../../src/core/contract/openrouter-contract.ts";
 import { arrivalOf, shareAddress } from "../../../src/core/contract/share-address.ts";
 import type { ShareArrival } from "../../../src/core/contract/share-address.ts";
 import { NO_FILTERS, filtersOf, queryOf } from "./filters.ts";
@@ -90,15 +84,10 @@ function settingNamed(name: string): SettingId | null {
   return SETTING_IDS.find((id) => id === name) ?? null;
 }
 
-function settingsForm(name: string, search: string): Form {
+function settingsForm(name: string): Form {
   const setting = settingNamed(name);
 
-  if (setting === null) return only(SETTINGS_PATH);
-
-  const address = settingPath(setting);
-  const notice = setting === "ai" ? noticeIn(search) : null;
-
-  return { settled: address, arrived: notice === null ? address : connectAddress(notice) };
+  return only(setting === null ? SETTINGS_PATH : settingPath(setting));
 }
 
 function libraryForm(pathname: string, search: string): Form {
@@ -122,7 +111,7 @@ function formOf(address: string): Form {
   }
 
   if (pathname === SETTINGS_PATH || pathname.startsWith(SETTING_PREFIX)) {
-    return settingsForm(pathname.slice(SETTING_PREFIX.length), search);
+    return settingsForm(pathname.slice(SETTING_PREFIX.length));
   }
 
   const item = itemIdOf(pathname);
@@ -195,14 +184,4 @@ export function filtersAt(address: string): Filters {
 
 export function placeAt(address: string): Place | null {
   return isItem(address) ? placeIn(partsOf(address).search) : null;
-}
-
-function noticeIn(search: string): ConnectNotice | null {
-  const notice = ConnectNoticeSchema.safeParse(new URLSearchParams(search).get(NOTICE_PARAMETER));
-
-  return notice.success ? notice.data : null;
-}
-
-export function noticeAt(address: string): ConnectNotice | null {
-  return settingAt(address) === "ai" ? noticeIn(partsOf(address).search) : null;
 }

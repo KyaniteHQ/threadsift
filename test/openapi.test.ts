@@ -106,7 +106,6 @@ describe("the served OpenAPI document", () => {
 
     const document = DocumentSchema.parse(await answer.json());
     const refused = new Set([
-      "GET /api/settings/ai/openrouter/callback",
       "GET /api/ai-tasks/1",
       "GET /share",
       "POST /share",

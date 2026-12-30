@@ -10,7 +10,9 @@ export const topicPages = sqliteTable("topic_pages", {
   overview: text("overview"),
   revision: integer("revision").notNull(),
   builtFrom: text("built_from", { mode: "json" }).notNull(),
-  failure: text("failure", { enum: ["gave-up", ...AiRefusalSchema.options] }),
+  failure: text("failure", {
+    enum: ["gave-up", "cut-off", "redirected", "key-needed", ...AiRefusalSchema.options],
+  }),
 });
 
 export const topicChecks = sqliteTable("topic_checks", {

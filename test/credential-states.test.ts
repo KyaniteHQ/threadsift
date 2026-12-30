@@ -23,6 +23,7 @@ const SAVED_WORDS = new Set(["saved", "connected"]);
 const NOT_IN_SETTINGS = [
   "openrouter_connect_transactions.sealed_verifier",
   "reddit_account.sealed_session",
+  "settings.sealed_key",
   "vault_settings.sealed_token",
 ];
 

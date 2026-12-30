@@ -1,4 +1,3 @@
-import { sweepConnectTransactions } from "../../features/ai/core/openrouter-connect.ts";
 import { sweepDigests } from "../digest-state/digest-sweep.ts";
 import type { JobPorts } from "../jobs/job-outcome.ts";
 import { logFailure, loggable } from "../kernel/failure-log.ts";
@@ -12,12 +11,6 @@ const SWEEP_LIMIT = 100;
 function stagesOf(ports: JobPorts, now: number): ReadonlyArray<Stage> {
   return [
     ["enqueue", () => enqueueDue(ports, now, SWEEP_LIMIT)],
-    [
-      "connect",
-      async () => {
-        await sweepConnectTransactions(ports.db);
-      },
-    ],
     ["digests", () => sweepDigests(ports.db, now)],
     ...cleanupStages(ports),
   ];

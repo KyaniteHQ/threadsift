@@ -80,7 +80,7 @@ The 4 Themes are Light, Dark, Sepia and System, which follows your device. You c
 
 ## Bring your own AI
 
-Pick a Provider in Settings to run the agent. Both install targets support Anthropic, OpenAI, xAI, OpenRouter, an OpenAI-compatible address, and Grok Bot. The container also supports Claude Code and Codex signed in on your server. On Cloudflare, Threadsift also supports Workers AI, and an OpenAI-compatible address must use public HTTPS. See [how to set up a Provider](docs/guides/providers.md).
+Pick a Provider in Settings to run the agent. In a container, choose Claude Code, Codex or Grok Bot, each with your own account. On Cloudflare, Grok Bot is the only Provider, because Claude Code and Codex are programs that a Worker cannot run. Threadsift takes no API key of an AI service. See [how to set up a Provider](docs/guides/providers.md).
 
 ## Install Threadsift
 
@@ -103,6 +103,7 @@ You need a GitHub account, `openssl`, and a Cloudflare account on the Workers Pa
 4. Change the deploy command to `npx cf deploy --prebuilt --force`. Without `--force`, updates stop after you change something in the Cloudflare dashboard.
 5. Turn off **Enable Preview builds** and choose **Deploy**.
 6. When the build finishes, open the Worker URL. Enter the setup code, save the owner key, tick **This key is saved** and choose **Continue** to activate it.
+7. [Connect Grok Bot](docs/guides/providers.md#connect-grok-bot), the only Provider on Cloudflare. Without it Threadsift saves links but writes no Digests.
 
 Then [set up updates](docs/guides/self-hosting.md#update-an-instance-on-cloudflare). See also how to [fix an expired GitHub authorization](docs/guides/self-hosting.md#fix-an-expired-github-authorization) or [deploy from a checkout](docs/guides/self-hosting.md#deploy-on-cloudflare-from-a-checkout) instead.
 
@@ -133,7 +134,7 @@ Install [Podman](https://podman.io/docs/installation). On macOS and Windows, sta
    Until you set up the owner, the Instance logs a new `Setup code: <code>` line each time it starts. Only the newest code works. If the line is not there yet, run the command again after a few seconds.
 
 4. Open http://127.0.0.1:8080 in your browser. Enter the setup code, save the owner key, tick **This key is saved** and choose **Continue** to activate it.
-5. Open Settings, then AI Provider, and choose a Provider. If it needs an API key, Claude Code or Codex on the container, or Grok Bot, follow the [Provider setup guide](docs/guides/providers.md). Press **Save**, then press **Verify**. Verify writes one small real Digest without adding an Item.
+5. Install Claude Code or Codex in the container, or connect Grok Bot, with the [Provider setup guide](docs/guides/providers.md). Then open Settings, then AI Provider, and choose it. Press **Save**, then press **Verify**. Verify writes one small real Digest without adding an Item.
 6. Paste your first link.
 
 The Instance responds only on this machine, over plain HTTP. To reach it from other devices, read [Run Threadsift on your own server](docs/guides/self-hosting.md).

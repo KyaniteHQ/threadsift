@@ -1,98 +1,103 @@
 import type { SQL } from "drizzle-orm";
 
-import type { AiRefused } from "../../../core/contract/ai-contract.ts";
+import { refusedAi } from "../../../core/contract/ai-contract.ts";
+import type { AiRefused, CliAiConnection } from "../../../core/contract/ai-contract.ts";
 import type {
   AiSettingsInput,
   AiSettingsView,
 } from "../../../core/contract/ai-settings-contract.ts";
-import { hasKind } from "../../../core/contract/provider-families.ts";
+import { GROK_BOT_PROVIDER } from "../../../core/contract/provider-families.ts";
 import { requeuingDigests } from "../../../core/digest-state/digest-sweep.ts";
 import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
 import { wokenProviderRetries } from "../../../core/jobs/job-waiting.ts";
-import type { Database } from "../../../core/kernel/database.ts";
-import type { Ports, SettingsPorts } from "../../../core/kernel/ports.ts";
+import type { CliRunner } from "../../../core/kernel/ai-runtime.ts";
+import type { AiPorts, Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
-import { settings } from "../../../core/schema/schema.ts";
-import { holdsBot, keySavedIn, keyStateOf, loadAiConfig } from "./ai-load.ts";
+import { holdsBot, loadAiConfig } from "./ai-load.ts";
 import type { LoadedAi } from "./ai-load.ts";
-import { nextSettings } from "./ai-next-settings.ts";
-import type { ModelSettingsInput } from "./ai-next-settings.ts";
-import { providersOf, recommendationsOf, signedIn } from "./ai-run.ts";
+import { modelListsOf, providersOf, recommendationsOf, runnerFor, signedIn } from "./ai-run.ts";
 import { settingsAsLoaded } from "./ai-settings-revision.ts";
 import { leaveGrokBotWrites, preparedBot } from "./bot-provider.ts";
-import type { BotFirst } from "./bot-provider.ts";
+import type { BotFirst, PreparedSave } from "./bot-provider.ts";
+import { chosenProviderWrite } from "./provider-row.ts";
+import type { Stored } from "./provider-row.ts";
 
-async function aiView(loaded: LoadedAi, ports: SettingsPorts): Promise<AiSettingsView> {
+async function aiView(loaded: LoadedAi, ports: AiPorts): Promise<AiSettingsView> {
   return {
-    settings: loaded.saved?.view() ?? null,
+    settings: loaded.saved,
     providers: providersOf(ports.ai),
     unavailable: ports.ai.unavailable,
     signedIn: await signedIn(ports.ai),
+    sealingKey: ports.secrets !== null,
     recommendations: recommendationsOf(ports.ai),
-    key: keyStateOf(loaded),
-    keySaved: keySavedIn(loaded),
-    publicOnly: ports.ai.publicOnly,
+    models: modelListsOf(ports.ai),
     revision: loaded.revision,
-    connect: ports.config.publicOrigin !== null,
   };
 }
 
-export async function readAiSettings(ports: SettingsPorts): Promise<AiSettingsView> {
+export async function readAiSettings(ports: AiPorts): Promise<AiSettingsView> {
   return aiView(await loadAiConfig(ports), ports);
 }
 
-export async function prepareAiSettings(ports: SettingsPorts, input: Readonly<ModelSettingsInput>) {
+type CliRefusal = AiRefused | { readonly kind: "recommendation-unavailable" };
+
+async function cliRefusal(
+  runner: Readonly<CliRunner>,
+  saved: Stored | null,
+  input: Readonly<CliAiConnection>,
+): Promise<CliRefusal | null> {
+  if (
+    input.choice === "recommended" &&
+    runner.recommendation === undefined &&
+    !(saved?.provider === input.provider && saved.choice === "recommended")
+  ) {
+    return { kind: "recommendation-unavailable" };
+  }
+
+  const selection = runner.resolve(input);
+
+  if (selection.kind === "refused") return selection;
+
+  return (await runner.signedIn()) ? null : refusedAi("not-configured");
+}
+
+async function preparedCli(
+  ports: AiPorts,
+  input: Readonly<CliAiConnection>,
+): Promise<PreparedSave | CliRefusal | { readonly kind: "provider-not-offered" }> {
+  const runner = runnerFor(ports.ai, input.provider);
+
+  if (runner === undefined) return { kind: "provider-not-offered" };
+
+  const { db } = ports;
   const loaded = await loadAiConfig(ports);
-  const next = await nextSettings(ports, loaded, input);
+  const refusal = await cliRefusal(runner, loaded.saved, input);
 
-  return "kind" in next
-    ? next
-    : ({
-        row: { id: 1, ...next },
-        revision: loaded.revision,
-        replacesBot: holdsBot(loaded.saved),
-      } as const);
-}
-
-export type PreparedSave = Exclude<
-  Awaited<ReturnType<typeof prepareAiSettings>>,
-  { readonly kind: "refused" | "recommendation-unavailable" }
->;
-
-export function providerWrites(
-  db: Database,
-  { row, replacesBot }: Readonly<PreparedSave>,
-): JobWrites {
-  return [
-    db.insert(settings).values(row).onConflictDoUpdate({ target: settings.id, set: row }),
-    ...(replacesBot ? leaveGrokBotWrites(db, Date.now()) : []),
-  ];
-}
-
-async function preparedSave(ports: SettingsPorts, input: Readonly<AiSettingsInput>) {
-  if (hasKind("bot", input)) return preparedBot(ports);
-
-  const prepared = await prepareAiSettings(ports, input);
-
-  if ("kind" in prepared) return prepared;
+  if (refusal !== null) return refusal;
 
   return {
-    guard: settingsAsLoaded(prepared.revision),
-    writes: providerWrites(ports.db, prepared),
+    guard: settingsAsLoaded(loaded.revision),
+    writes: [
+      chosenProviderWrite(db, input),
+      ...(holdsBot(loaded.saved) ? leaveGrokBotWrites(db, Date.now()) : []),
+    ],
   };
+}
+
+function preparedSave(ports: AiPorts, input: Readonly<AiSettingsInput>) {
+  return input.provider === GROK_BOT_PROVIDER ? preparedBot(ports) : preparedCli(ports, input);
 }
 
 type SavedAi =
   | { readonly kind: "saved"; readonly view: AiSettingsView }
-  | AiRefused
+  | CliRefusal
   | { readonly kind: "changed" }
-  | { readonly kind: "recommendation-unavailable" }
   | { readonly kind: "provider-not-offered" }
   | Closed
   | BotFirst;
 
-export async function saveWithDigests(
+async function saveWithDigests(
   ports: Pick<Ports, "db" | "jobs">,
   guard: SQL,
   writes: JobWrites,
@@ -111,11 +116,9 @@ export async function saveWithDigests(
 }
 
 export async function saveAiSettings(
-  ports: SettingsPorts & Pick<Ports, "jobs">,
+  ports: AiPorts & Pick<Ports, "jobs">,
   input: Readonly<AiSettingsInput>,
 ): Promise<SavedAi> {
-  if (!providersOf(ports.ai).includes(input.provider)) return { kind: "provider-not-offered" };
-
   const prepared = await preparedSave(ports, input);
 
   if ("kind" in prepared) return prepared;

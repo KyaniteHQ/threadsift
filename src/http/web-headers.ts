@@ -29,7 +29,7 @@ export const DOCUMENT_HEADERS = {
   ...REVALIDATED_HEADERS,
   "Content-Security-Policy": DOCUMENT_POLICY,
   "Referrer-Policy": "same-origin",
-  "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+  "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Resource-Policy": "same-origin",
   "X-Frame-Options": "DENY",
 } as const;

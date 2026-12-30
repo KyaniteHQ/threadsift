@@ -1,8 +1,8 @@
 import { writeFile } from "node:fs/promises";
 
 import { refusedAi } from "../../core/contract/ai-contract.ts";
-import { PROVIDERS } from "../../core/contract/provider-families.ts";
-import type { RunnerTask } from "../../core/kernel/ai-runtime.ts";
+import type { AiTaskRequest, ResolvedCliConnection } from "../../core/contract/ai-contract.ts";
+import { CODEX_PROVIDER } from "../../core/contract/provider-families.ts";
 import { loggable, report } from "../../core/kernel/failure-log.ts";
 import { findBinary } from "./cli-process.ts";
 import { codexHomeOf, reserveCodexHome } from "./codex-home.ts";
@@ -39,11 +39,9 @@ export interface CodexEnvironment extends CodexHome {
 }
 
 class CodexCli extends SlottedCli {
-  readonly provider = PROVIDERS.codex.id;
+  readonly provider = CODEX_PROVIDER;
   readonly recommendation;
-  readonly models;
-  readonly listSource = "cli";
-  readonly unset;
+  readonly modelList;
   private readonly installation: Readonly<Installation>;
   private readonly catalog: Readonly<ToollessCatalog>;
 
@@ -55,11 +53,6 @@ class CodexCli extends SlottedCli {
     super(slots);
     this.installation = installation;
     this.catalog = catalog;
-    this.models = catalog.models
-      .filter(({ visible }) => visible)
-      .map(({ slug, label, levels }) =>
-        label === undefined ? { id: slug, efforts: levels } : { id: slug, label, efforts: levels },
-      );
     this.recommendation =
       this.modelChoice(RECOMMENDED.model)?.levels.includes(RECOMMENDED.effort) === true
         ? RECOMMENDED
@@ -67,7 +60,13 @@ class CodexCli extends SlottedCli {
 
     const unset = this.modelChoice(this.recommendation?.model ?? null);
 
-    this.unset = { id: unset?.slug, efforts: unset?.levels };
+    this.modelList = {
+      source: "cli",
+      models: catalog.models
+        .filter(({ visible }) => visible)
+        .map(({ slug, label, levels }) => ({ id: slug, label, efforts: levels })),
+      unset: { id: unset?.slug, efforts: unset?.levels },
+    } as const;
   }
 
   protected async probe(signal: AbortSignal): Promise<SignIn> {
@@ -88,7 +87,7 @@ class CodexCli extends SlottedCli {
   }
 
   protected attempt<Result>(
-    task: RunnerTask<Result, "cli">,
+    task: AiTaskRequest<Result>,
     signal: AbortSignal,
   ): Promise<Attempt<Result>> {
     return inRunFolders(async (folders) => {
@@ -120,7 +119,7 @@ class CodexCli extends SlottedCli {
 
   private async unsafeSurface(
     folders: Readonly<RunFolders>,
-    config: RunnerTask<unknown, "cli">["config"],
+    config: ResolvedCliConnection,
     signal: AbortSignal,
   ) {
     const end = await spawnCodex(
@@ -138,9 +137,9 @@ class CodexCli extends SlottedCli {
 
     if (surface === null) return refusedAi("unreachable");
 
-    if (surface.extraTools.length === 0 && surface.foreignTexts === 0) return null;
+    if (surface.tools.length === 0 && surface.foreignTexts === 0) return null;
     report("codex-surface-refused", {
-      extraTools: surface.extraTools.map((tool) => loggable(tool)),
+      tools: surface.tools.map((tool) => loggable(tool)),
       foreignTexts: surface.foreignTexts,
     });
 
@@ -151,7 +150,7 @@ class CodexCli extends SlottedCli {
 export async function codexCli(environment: Readonly<CodexEnvironment>, slots: Slots) {
   const binary = await findBinary(environment.path, BINARY);
 
-  if (binary === null) return { provider: PROVIDERS.codex.id, reason: "binary-missing" } as const;
+  if (binary === null) return { provider: CODEX_PROVIDER, reason: "binary-missing" } as const;
 
   const home = codexHomeOf(environment);
   const refused = await reserveCodexHome(home);
@@ -159,7 +158,7 @@ export async function codexCli(environment: Readonly<CodexEnvironment>, slots: S
   if (refused !== null) {
     report("codex-home-refused", { path: loggable(refused) });
 
-    return { provider: PROVIDERS.codex.id, reason: "home-refused" } as const;
+    return { provider: CODEX_PROVIDER, reason: "home-refused" } as const;
   }
 
   const installation = { binary, home };
@@ -168,7 +167,7 @@ export async function codexCli(environment: Readonly<CodexEnvironment>, slots: S
   if (catalog === null) {
     report("codex-catalog-refused", {});
 
-    return { provider: PROVIDERS.codex.id, reason: "catalog-refused" } as const;
+    return { provider: CODEX_PROVIDER, reason: "catalog-refused" } as const;
   }
 
   return new CodexCli(installation, catalog, slots);

@@ -4,15 +4,13 @@ import type { ChangeEvent, ReactNode } from "react";
 import {
   CliChoiceSchema,
   GROK_BOT_PROVIDER,
-  isCliProvider,
-  PROVIDERS,
 } from "../../../src/core/contract/provider-families.ts";
 import { filled } from "../base/filled.ts";
 import { FieldTop } from "../kit/FieldTop.tsx";
 import { joined } from "../kit/FormField.tsx";
 import { Icon } from "../kit/Icon.tsx";
 import { SETTING_BOX } from "../kit/SettingParts.tsx";
-import { AI_TEXT, CLI_TEXT, unavailableSentence } from "./ai-text.ts";
+import { AI_TEXT, CLI_TEXT, PROVIDER_NAMES, unavailableSentence } from "./ai-text.ts";
 import { useUnlessDisabled } from "./ChoiceList.tsx";
 import type { useAiForm } from "./use-ai-form.ts";
 
@@ -91,10 +89,8 @@ export function CliChoicePicker({
   );
 }
 
-function providerNote({ provider }: Fields): string | undefined {
-  if (provider === GROK_BOT_PROVIDER) return AI_TEXT.grokBotKey;
-
-  return isCliProvider(provider) ? CLI_TEXT[provider].keyNotNeeded : undefined;
+function providerNote({ provider }: Fields): string {
+  return provider === GROK_BOT_PROVIDER ? AI_TEXT.grokBotKey : CLI_TEXT[provider].signIn;
 }
 
 export function AiProviderPicker({
@@ -112,14 +108,14 @@ export function AiProviderPicker({
     >
       {fields.providers.map((provider) => (
         <option key={provider} value={provider}>
-          {AI_TEXT[PROVIDERS[provider].label]}
+          {PROVIDER_NAMES[provider]}
         </option>
       ))}
       {fields.unavailable.length === 0 ? null : (
         <optgroup label={AI_TEXT.unavailableProviders}>
           {fields.unavailable.map(({ provider }) => (
             <option key={provider} value={provider} disabled>
-              {AI_TEXT[PROVIDERS[provider].label]}
+              {PROVIDER_NAMES[provider]}
             </option>
           ))}
         </optgroup>

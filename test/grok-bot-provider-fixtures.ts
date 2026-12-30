@@ -45,6 +45,12 @@ export function revisionOf(instance: Instance): number {
   return row.revision;
 }
 
+const Marker = z.object({ digest_marker: z.string().nullable() });
+
+export const digestMarker = (instance: Instance, itemId: number) =>
+  instance.database.rows(Marker, "select digest_marker from items where id = ?", itemId)[0]
+    ?.digest_marker;
+
 export function generationOf(instance: Instance, itemId: number): number {
   return instance.database.count("select generation as n from items where id = ?", itemId);
 }

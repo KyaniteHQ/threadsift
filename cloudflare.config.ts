@@ -34,7 +34,6 @@ export default defineConfig(({ mode }) => {
         DB: bindings.d1({ name: database }),
         FILES: bindings.r2({ name: bucket }),
         JOBS: bindings.queue({ name: queue }),
-        AI: bindings.ai(),
         ASSETS: bindings.assets(),
         ...(live || mode === "development"
           ? { THREADSIFT_SECRET_KEY: bindings.secret(), SETUP_CODE: bindings.secret() }

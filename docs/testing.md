@@ -83,7 +83,7 @@ Prove these by hand when your change touches them:
 - What a press does on the screen, focus, screen reader messages and forced colours.
 - Layout shift, and contrast.
 - Alignment and crowding, text that is cut off, and the screens at tablet width. The `layout-check` skill photographs and measures the screens, and a person or an agent judges them.
-- Every Provider but Claude Code, and every AI executor on the Worker.
+- Every Provider but Claude Code.
 - The answer of the Grok Bot's webhook, and the bot script's update path.
 - How workerd follows a redirect. The test of `originFetch` runs on Node.
 - `pnpm run deploy` past its check of the secrets file.

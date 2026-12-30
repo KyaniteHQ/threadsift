@@ -214,11 +214,9 @@ export const DERIVED_ROWS: {
       ],
       because: "a Digest that failed for the old connection opens again",
       unaffected: {
-        "src/features/ai/core/openrouter-save.ts#committed":
-          "reopenedWhileStored opens the Digests once the new key works",
         "src/features/ai/core/bot-provider.ts#preparedBot":
           "saveWithDigests opens the Digests in the batch that runs this write",
-        "src/features/ai/core/ai-settings.ts#preparedSave":
+        "src/features/ai/core/ai-settings.ts#preparedCli":
           "saveWithDigests opens the Digests in the batch that runs this write",
       },
     },

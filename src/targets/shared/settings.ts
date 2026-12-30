@@ -12,7 +12,6 @@ const SETTING_NAMES = [
   "THREADSIFT_PUBLIC_ORIGIN",
   "THREADSIFT_X_API_ORIGIN",
   "THREADSIFT_BOT_RELEASE_ORIGIN",
-  "THREADSIFT_OPENROUTER_MAX_PRICE_ZERO",
   ...COPY_SETTINGS,
 ] as const;
 
@@ -32,7 +31,6 @@ export interface Settings {
   readonly xApiOrigin: string | undefined;
   readonly botReleaseOrigin: string | undefined;
   readonly secretKey: string | undefined;
-  readonly zeroOpenRouterPrice: boolean;
   readonly dailyCopy: CopyDestination;
 }
 
@@ -55,7 +53,6 @@ export function settingsOf(variables: SettingVariables): Settings {
     xApiOrigin: variables.THREADSIFT_X_API_ORIGIN,
     botReleaseOrigin: variables.THREADSIFT_BOT_RELEASE_ORIGIN,
     secretKey: variables.THREADSIFT_SECRET_KEY,
-    zeroOpenRouterPrice: isOn(variables.THREADSIFT_OPENROUTER_MAX_PRICE_ZERO),
     dailyCopy: copyDestinationOf(variables),
   };
 }

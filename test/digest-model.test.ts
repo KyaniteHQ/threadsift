@@ -4,16 +4,15 @@ import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
-import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { MAX_STALE_REQUEUES } from "../src/core/jobs/job-retry.ts";
 import { DIGEST_INSTRUCTIONS } from "../src/features/digest/core/digest-prompt.ts";
+import { fakeAnswer, fakeFailure } from "../tools/sample-instance/fake-claude.ts";
 import { openJobOfKind } from "./bot-task-fixtures.ts";
-import { chatModel } from "./chat-model.ts";
+import { fakeModel } from "./fake-model.ts";
 import { generationOf } from "./grok-bot-provider-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { jobRow, untilRetried } from "./job-fixtures.ts";
 import { jobLoopIdle, saveProvider, until } from "./library-fixtures.ts";
-import { listening } from "./loopback-server.ts";
 import type { Listening } from "./loopback-server.ts";
 import { pastedThread, readerOf, replyOf, threadOf } from "./reader-thread-fixtures.ts";
 
@@ -38,18 +37,18 @@ describe("a Digest that the model writes", () => {
   let busy: boolean;
 
   beforeEach(async () => {
-    instance = await Instance.start({ secretKey: SECRET_KEY });
-    await instance.setUp();
     whileWriting = () => {};
     asked = 0;
     busy = false;
-    model = await chatModel(async ({ instructions }) => {
-      if (instructions.startsWith(DIGEST_INSTRUCTIONS)) asked += 1;
+    model = await fakeModel(async (prompt) => {
+      if (prompt.startsWith(DIGEST_INSTRUCTIONS)) asked += 1;
       await whileWriting();
 
-      return busy ? null : DIGEST;
+      return busy ? fakeFailure(503) : fakeAnswer(DIGEST);
     });
-    await saveProvider(instance, `${model.url}/v1`);
+    instance = await Instance.start({ secretKey: SECRET_KEY, fakeAiAddress: model.url });
+    await instance.setUp();
+    await saveProvider(instance);
   });
 
   afterEach(async () => {
@@ -107,36 +106,6 @@ describe("a Digest that the model writes", () => {
     ]);
   });
 
-  it("waits as long as a busy Provider asks for, which counts as no attempt", async () => {
-    const provider = await listening(() =>
-      Response.json({}, { status: 503, headers: { "retry-after": "600" } }),
-    );
-
-    try {
-      await saveProvider(instance, `${provider.url}/v1`);
-
-      const started = Date.now();
-      const itemId = await pastedThread(instance, POST);
-      const [job] = await until(
-        "the Digest job waits",
-        () =>
-          instance.database.rows(
-            z.object({ due: z.number(), attempts: z.number() }),
-            "select next_attempt_at as due, attempts from jobs where kind = 'digest' and state = 'queued' and item_id = ? and next_attempt_at > ?",
-            itemId,
-            Date.now() + MINUTE_MS,
-          ),
-        (jobs) => jobs.length > 0,
-      );
-
-      assert.ok(job !== undefined);
-      assert.ok(job.due >= started + 10 * MINUTE_MS && job.due <= Date.now() + 10 * MINUTE_MS);
-      assert.equal(job.attempts, 0);
-    } finally {
-      await provider.stop();
-    }
-  });
-
   it("is not asked for when the caller sent one with the post", async () => {
     const itemId = await pastedThread(instance, POST, { digest: DIGEST });
 
@@ -156,7 +125,7 @@ describe("a Digest that the model writes", () => {
       "update threads set generation = generation + 1 where item_id = ?",
       itemId,
     );
-    await saveProvider(instance, `${model.url}/v1`);
+    await saveProvider(instance);
     await until(
       "the Digest is written again",
       () =>

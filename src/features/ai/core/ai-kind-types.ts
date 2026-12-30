@@ -22,7 +22,6 @@ export interface BotAsk<Context> {
 }
 
 interface Asked<Context, Basis> extends BotAsk<Context> {
-  readonly maxOutputTokens: number;
   readonly basis: Basis;
   readonly started?: ((taskId: number) => void) | undefined;
 }

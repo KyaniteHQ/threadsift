@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { isRefusedHost, resolveUrl } from "./addresses.ts";
-import { allowedAiUrl } from "./ai-url.ts";
 import { HOP_DEADLINE_MS } from "./request-waits.ts";
 import { SealedCredentialStateSchema, UnsealedCredentialStateSchema } from "./sealed-credential.ts";
 import { HeaderSecretSchema } from "./secret-input.ts";
@@ -18,12 +17,20 @@ export type SetupRoutine = (typeof SETUP_ROUTINES)[number];
 
 export const AI_TASK_PATH = "/api/ai-tasks/{id}";
 
-const PUBLIC_ONLY = true;
+const QUERY_OR_FRAGMENT_MARK = /[?#]/u;
 
 const GROK_BOT_ADDRESS_RULE = "a public https address with no credentials, query or fragment";
 
 export function allowedGrokBotUrl(address: string): boolean {
-  return allowedAiUrl(address, PUBLIC_ONLY);
+  const url = resolveUrl(address);
+
+  return (
+    url?.protocol === "https:" &&
+    url.username === "" &&
+    url.password === "" &&
+    !QUERY_OR_FRAGMENT_MARK.test(address) &&
+    !isRefusedHost(url.hostname)
+  );
 }
 
 export function grokBotAddressOf(address: string): string {

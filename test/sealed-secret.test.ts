@@ -21,8 +21,8 @@ function changed(part: string): string {
 }
 
 describe("a sealed secret", () => {
-  const { providerKey, grokBotKey, ...withoutAddress } = SEALED_AS;
-  const ADDRESS = "https://provider.example.com/v1";
+  const { grokBotKey, ...withoutAddress } = SEALED_AS;
+  const ADDRESS = "https://bot.example.com/hook";
 
   it("opens only under its own key and purpose", async () => {
     const { own, other } = await sealers();
@@ -41,18 +41,12 @@ describe("a sealed secret", () => {
 
   it("opens a key that is bound to an address only for that address", async () => {
     const { own, other } = await sealers();
+    const sealed = await own.seal("secret", grokBotKey, ADDRESS);
 
-    for (const [purpose, neighbour] of [
-      [providerKey, grokBotKey],
-      [grokBotKey, providerKey],
-    ] as const) {
-      const sealed = await own.seal("secret", purpose, ADDRESS);
-
-      assert.equal(await own.open(sealed, purpose, ADDRESS), "secret");
-      assert.equal(await own.open(sealed, purpose, "https://moved.example.com/v1"), null);
-      assert.equal(await own.open(sealed, neighbour, ADDRESS), null);
-      assert.equal(await other.open(sealed, purpose, ADDRESS), null);
-    }
+    assert.equal(await own.open(sealed, grokBotKey, ADDRESS), "secret");
+    assert.equal(await own.open(sealed, grokBotKey, "https://moved.example.com/hook"), null);
+    assert.equal(await own.open(sealed, SEALED_AS.githubToken), null);
+    assert.equal(await other.open(sealed, grokBotKey, ADDRESS), null);
   });
 
   it("does not open after a change to its tag, its nonce or its text", async () => {

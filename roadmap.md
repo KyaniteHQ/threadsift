@@ -13,6 +13,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    - Drop the tables of the Proposals and Pins that are gone (`proposals`, its five subject tables, `merge_runs`, `pins`, `disagreement_pins` and `topic_checks`) with their triggers, the job kinds `proposals`, `topic_proposals` and `disagreement_proposals`, and the `scheduled_runs` rows of the weekly checks. Only Restore writes the tables, and the removal of an X post deletes from two of them. Take Proposals and Pins out of the Restore texts. The same change makes `tableOwners` need an owner for each table again, and removes what `tools/checks` and its docs hold for an empty list.
    - Drop what is left of the Topic overviews that are gone: the table `topic_pages` and the job kind `topic_overview` with the column `topic_id` of `jobs`. Only Restore writes the table. The delete of an Item and the removal of an X post delete from it.
    - Drop what is left of the Reddit reading that is gone: the tables `reddit_account`, with the sealed Reddit session in it, and `reddit_settings`, the columns `archived_at`, `linked_url` and `post_link` of `threads`, and the wait reason `reddit-limit`. Only Restore writes them. Delete the saved text and comments of the older Reddit threads with the code that shows them, the condition in `hasDigestSource` that keeps them from the AI, the waiting Reddit pages in `pending_pages` with the Reddit clauses of `takesPage` and `capturedPage`, and the `t1_` prefix in the comment ids.
+   - Drop what is left of the Providers that are gone, the two sealed secrets first: `sealed_key` of `settings`, which an Instance that used one still holds, and `sealed_verifier` of `openrouter_connect_transactions`. Then drop that table and the column `base_url` of `settings`, and take the removed Providers out of the checks of `settings` (`ai-settings-tables.ts`). Delete the row of a removed Provider, and with it `PROVIDER_CHOSEN`, which hides that row. Take `cut-off`, `redirected` and `key-needed` out of `failure` when `topic_pages` goes: an Export of an older build can hold them. The tests that plant such rows go too.
    - Add a check to the gate that fails when `migrations/meta` holds more than one snapshot.
 
    **Done when** both targets migrate a populated database, a word search finds its Item, and a token that deletes an Item it added today gets no place back.
@@ -31,7 +32,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    - Fix four faults of the bot's script and skill in that same bot release (`bot/scripts/threadsift.sh` and the skill): a task that closed while the bot worked does not start the next one, `update` deletes its pending mark before the update is certain, a late report of an older install replaces a newer one, and a revoked token raises no alert. Take the kinds `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, which no Instance sends any more, out of the skill.
    - Then publish the Bot template by [Publish the template](bot/README.md#publish-the-template). It changes the owner's Bot, so it needs his yes.
    - Tag, update the demo and run the live check on that commit.
-   - On real Providers: one Digest and one pick of Related Items each, Workers AI only within [Spending](AGENTS.md#spending); one X link through each reader; one web page through the Extension in Chrome and in Firefox.
+   - On real Providers: one Digest and one pick of Related Items each; one X link through each reader; one web page through the Extension in Chrome and in Firefox.
 
    **Done when** each has a recorded result, the image and a prerelease with three Extension files exist, `release` has not moved, and `node tools/checks/doc-refs.ts` exits 0.
 
@@ -70,7 +71,7 @@ About four weeks after 5 to 10 invited people self-host it, decide to build it o
 
 1. **First the business:** the seller (the owner in Türkiye through a merchant of record, or a partner's EU company), Reddit's and X's written terms on stored content, a legal review (GDPR, the Digital Services Act, Turkish data and consumer law, refunds, the CLA) and payment approval. The drafts are in the private requests folder.
 2. **Then `cloud.threadsift.app`:** one isolated Instance per customer, caps on AI tasks and stored bytes, registration and recovery, terms, privacy and reporting pages, subscriptions, and a paid pilot that sets the price.
-3. **Limits:** Reddit and X Items stay Link-only until the terms allow more. Providers are API keys, OpenRouter Connect and the customer's own Grok Bot; no server CLI login, custom address or Workers AI.
+3. **Limits:** Reddit and X Items stay Link-only until the terms allow more. The only Provider is the customer's own Grok Bot; no server CLI login.
 4. **Safety checks** (items 25 to 31 of the earlier roadmap): isolation between customers, caps that refuse before work starts, no fetcher plug-ins, signed payment events, Export while suspended, a stated delay before deletion, removal of withdrawn content and a restore from backup.
 
 ## Later ideas

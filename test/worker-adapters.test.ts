@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 
 import { describe, it } from "vitest";
-import { z } from "zod";
 
-import { bindingRunner } from "../src/targets/worker/ai-binding.ts";
 import { workerAdapters } from "../src/targets/worker/ports.ts";
 
 const unused = () => assert.fail("this test does not use it");
@@ -53,30 +51,5 @@ describe("the job queue of the Worker", () => {
       batches.flatMap((batch) => batch.jobs),
       ids,
     );
-  });
-});
-
-const answered = (finish_reason: string) =>
-  bindingRunner({
-    run: () => Promise.resolve({ response: { lines: ["One"] }, finish_reason }),
-  })(
-    {
-      config: { kind: "binding", provider: "workers-ai", model: "model" },
-      instructions: "Write lines.",
-      schema: z.object({ lines: z.array(z.string()) }),
-      input: "Text.",
-      maxOutputTokens: 100,
-    },
-    AbortSignal.timeout(5000),
-  );
-
-describe("Workers AI", () => {
-  it("keeps a finished answer, and refuses one that was cut off even when it still fits the schema", async () => {
-    assert.deepEqual(await answered("stop"), { kind: "done", result: { lines: ["One"] } });
-    assert.deepEqual(await answered("length"), {
-      kind: "refused",
-      reason: "cut-off",
-      status: null,
-    });
   });
 });

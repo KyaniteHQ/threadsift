@@ -1,4 +1,4 @@
-import { isCliProvider } from "../../../src/core/contract/provider-families.ts";
+import { GROK_BOT_PROVIDER } from "../../../src/core/contract/provider-families.ts";
 import type { CliProvider } from "../../../src/core/contract/provider-families.ts";
 import { useRead } from "../base/use-read.ts";
 import { fetchAiSettings } from "../data/ai-api.ts";
@@ -13,7 +13,9 @@ const NONE: ProviderNotice = { kind: "none" };
 function noticeOf(settings: AiView["settings"]): ProviderNotice {
   if (settings === null) return { kind: "missing" };
 
-  return isCliProvider(settings.provider) ? { kind: "plan", provider: settings.provider } : NONE;
+  const { provider } = settings;
+
+  return provider === GROK_BOT_PROVIDER ? NONE : { kind: "plan", provider };
 }
 
 async function readNotice(signal: AbortSignal): Promise<ProviderNotice> {

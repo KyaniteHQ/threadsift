@@ -2,14 +2,22 @@ import { homedir } from "node:os";
 
 import { z } from "zod";
 
-import { apiRefusal, refusedAi } from "../../core/contract/ai-contract.ts";
-import type { AiExecution } from "../../core/contract/ai-contract.ts";
-import { ANTHROPIC_EFFORTS, PROVIDERS } from "../../core/contract/provider-families.ts";
+import { refusedAi } from "../../core/contract/ai-contract.ts";
+import type {
+  AiExecution,
+  AiTaskRequest,
+  ResolvedCliConnection,
+} from "../../core/contract/ai-contract.ts";
+import { CLAUDE_CODE_PROVIDER } from "../../core/contract/provider-families.ts";
 import { PROBE_MS } from "../../core/contract/request-waits.ts";
-import type { RunnerTask } from "../../core/kernel/ai-runtime.ts";
 import { readOrAssume, report } from "../../core/kernel/failure-log.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
-import { DOCUMENTED_MODELS, MODELS_REQUEST, claudeModelsOf } from "./claude-models.ts";
+import {
+  CLAUDE_EFFORTS,
+  DOCUMENTED_MODELS,
+  MODELS_REQUEST,
+  claudeModelsOf,
+} from "./claude-models.ts";
 import type { ClaudeModels } from "./claude-models.ts";
 import { findBinary, inEmptyFolder, runProcess } from "./cli-process.ts";
 import type { Slots } from "./slots.ts";
@@ -20,6 +28,7 @@ import {
   outputSchema,
   promptOf,
   signInFrom,
+  apiRefusal,
 } from "./slotted-cli.ts";
 import type { Attempt, ExitedEnd, SignIn } from "./slotted-cli.ts";
 
@@ -82,7 +91,7 @@ const MODELS_ARGUMENTS = [
 
 function taskArguments(
   schema: string,
-  { model, effort }: Readonly<RunnerTask<unknown, "cli">["config"]>,
+  { model, effort }: Readonly<ResolvedCliConnection>,
 ): Array<string> {
   return [
     "-p",
@@ -101,12 +110,9 @@ function taskArguments(
 }
 
 class ClaudeCode extends SlottedCli {
-  readonly provider = PROVIDERS["claude-code"].id;
+  readonly provider = CLAUDE_CODE_PROVIDER;
   readonly recommendation;
-  readonly models;
-  readonly listSource;
-  readonly unset;
-  readonly typedEfforts = ANTHROPIC_EFFORTS;
+  readonly modelList;
   private readonly binary: string;
   private readonly environment: Readonly<ClaudeEnvironment>;
 
@@ -115,20 +121,21 @@ class ClaudeCode extends SlottedCli {
     environment: Readonly<ClaudeEnvironment>,
     slots: Slots,
     recommendation: typeof RECOMMENDED | undefined,
-    { models, listSource }: ClaudeModels,
+    models: ClaudeModels,
   ) {
     super(slots);
     this.binary = binary;
     this.environment = environment;
     this.recommendation = recommendation;
-
-    this.models = models;
-    this.listSource = listSource;
-    this.unset = { id: recommendation?.model, efforts: ANTHROPIC_EFFORTS };
+    this.modelList = {
+      ...models,
+      unset: { id: recommendation?.model, efforts: CLAUDE_EFFORTS },
+      typedEfforts: CLAUDE_EFFORTS,
+    };
   }
 
   protected modelChoice(slug: string | null) {
-    return { slug, levels: ANTHROPIC_EFFORTS } as const;
+    return { slug, levels: CLAUDE_EFFORTS } as const;
   }
 
   protected async probe(signal: AbortSignal): Promise<SignIn> {
@@ -144,7 +151,7 @@ class ClaudeCode extends SlottedCli {
   }
 
   protected async attempt<Result>(
-    task: RunnerTask<Result, "cli">,
+    task: AiTaskRequest<Result>,
     signal: AbortSignal,
   ): Promise<Attempt<Result>> {
     const end = await this.spawn(
@@ -237,7 +244,7 @@ export async function claudeCode(environment: Readonly<ClaudeEnvironment>, slots
   const binary = await findBinary(environment.path, BINARY);
 
   if (binary === null) {
-    return { provider: PROVIDERS["claude-code"].id, reason: "binary-missing" } as const;
+    return { provider: CLAUDE_CODE_PROVIDER, reason: "binary-missing" } as const;
   }
 
   const [recommendation, models] = await Promise.all([

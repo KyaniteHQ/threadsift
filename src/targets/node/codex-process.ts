@@ -25,6 +25,8 @@ function sharedArguments(folders: Readonly<RunFolders>): Array<string> {
     "-c",
     "skills.bundled.enabled=false",
     "-c",
+    "tools.experimental_request_user_input.enabled=false",
+    "-c",
     `model_catalog_json=${JSON.stringify(folders.catalogFile)}`,
   ];
 }

@@ -1,8 +1,10 @@
 import { z } from "zod";
 
-import { AI_MODEL_MAX, ANTHROPIC_EFFORTS } from "../../core/contract/provider-families.ts";
-import type { CliRunner } from "../../core/kernel/ai-runtime.ts";
+import type { ModelList } from "../../core/contract/ai-settings-contract.ts";
+import { AI_MODEL_MAX } from "../../core/contract/provider-families.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
+
+export const CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
 const ALIASES = ["fable", "opus", "sonnet", "haiku"] as const;
 const CLI_DEFAULT = "default";
@@ -27,11 +29,11 @@ const AnswerSchema = z.object({
 
 type ListedModel = Readonly<z.infer<typeof ModelSchema>>;
 
-export type ClaudeModels = Pick<CliRunner, "models" | "listSource">;
+export type ClaudeModels = Pick<ModelList, "models" | "source">;
 
 export const DOCUMENTED_MODELS: ClaudeModels = {
-  listSource: "fixed",
-  models: ALIASES.map((id) => ({ id, efforts: ANTHROPIC_EFFORTS })),
+  source: "fixed",
+  models: ALIASES.map((id) => ({ id, efforts: CLAUDE_EFFORTS })),
 };
 
 export const MODELS_REQUEST = `${JSON.stringify({
@@ -59,8 +61,8 @@ function optionOf({ value, resolvedModel, displayName, supportedEffortLevels }: 
     ...(resolvedModel === undefined ? null : { runs: resolvedModel }),
     efforts:
       supportedEffortLevels === undefined
-        ? ANTHROPIC_EFFORTS
-        : ANTHROPIC_EFFORTS.filter((level) => supportedEffortLevels.includes(level)),
+        ? CLAUDE_EFFORTS
+        : CLAUDE_EFFORTS.filter((level) => supportedEffortLevels.includes(level)),
   };
 }
 
@@ -74,5 +76,5 @@ export function claudeModelsOf(stdout: string): ClaudeModels | null {
     .filter(({ value }) => value !== CLI_DEFAULT)
     .map((model) => optionOf(model));
 
-  return models.length === 0 ? null : { listSource: "cli", models };
+  return models.length === 0 ? null : { source: "cli", models };
 }

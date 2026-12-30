@@ -27,7 +27,3 @@ export interface Ports {
 }
 
 export type AiPorts = Pick<Ports, "db" | "ai" | "secrets">;
-
-export type SettingsPorts = Pick<Ports, "db" | "ai" | "secrets"> & {
-  readonly config: Pick<InstanceConfig, "publicOrigin">;
-};

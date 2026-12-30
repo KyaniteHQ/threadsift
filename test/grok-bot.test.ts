@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
+import { AiSettingsViewSchema } from "../src/core/contract/ai-settings-contract.ts";
 import { GrokBotSaveResponseSchema, KEY_NEEDED } from "../src/core/contract/grok-bot-contract.ts";
 import { ADDRESS, KEY, OTHER_ADDRESS, PATH, saved } from "./grok-bot-fixtures.ts";
 import { storedBytes } from "./instance-database.ts";
@@ -128,6 +129,10 @@ describe("the Grok Bot key is for the owner only and is never stored unsealed", 
         { kind: "refused", reason: "secret-missing" },
       );
       assert.deepEqual(saved(bare), []);
+      assert.equal(
+        (await bare.read("GET", "/api/settings/ai", AiSettingsViewSchema)).sealingKey,
+        false,
+      );
     } finally {
       await bare.close();
     }

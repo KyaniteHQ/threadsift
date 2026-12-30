@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import type { z } from "zod";
 
 import { tick } from "../src/core/compose/tick.ts";
@@ -12,6 +14,7 @@ import type { Network } from "../src/core/kernel/network.ts";
 import { createApp } from "../src/http/app.ts";
 import { nodeEnvironment } from "../src/targets/node/environment.ts";
 import { startNode } from "../src/targets/node/ports.ts";
+import { writeFakeClaude } from "../tools/sample-instance/fake-claude.ts";
 import { checkAnswers } from "./declared-answers.ts";
 import {
   databaseOf,
@@ -39,6 +42,7 @@ interface StartOptions {
   readonly variables?: Readonly<Record<string, string>>;
   readonly wrapDatabase?: (db: Database) => Database;
   readonly network?: Network;
+  readonly fakeAiAddress?: string;
 }
 
 const UNSENT_X_API_ORIGIN = "http://127.0.0.1:9";
@@ -125,13 +129,19 @@ export class Instance {
     variables = {},
     wrapDatabase = (db) => db,
     network,
+    fakeAiAddress,
   }: StartOptions = {}): Promise<Instance> {
     const owned = fresh || snapshot !== undefined ? undefined : await templateDatabase();
     await using cleanup = new AsyncDisposableStack();
     const database = cleanup.use(instanceDatabase(snapshot ?? owned?.snapshot));
 
+    const programs = join(database.dataDir, "programs");
+
+    if (fakeAiAddress !== undefined) writeFakeClaude(programs, fakeAiAddress);
+
     const environment = nodeEnvironment({
       DATA_DIR: database.dataDir,
+      PATH: programs,
       THREADSIFT_DEMO_MODE: demo === true ? "true" : undefined,
       SETUP_CODE,
       OWNER_RESET_CODE: resetCode,

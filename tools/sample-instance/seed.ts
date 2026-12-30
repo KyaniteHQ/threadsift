@@ -14,7 +14,6 @@ import { picture } from "./pictures.ts";
 import { PASTE_ORDER, saveEarlier, startedId, startReading } from "./saved-dates.ts";
 import type { Ids, SeedItem } from "./seed-types.ts";
 import { sequence } from "./sequence.ts";
-import type { StubProvider } from "./stub-provider.ts";
 
 const SEED_WAIT_MS = 120_000;
 
@@ -100,15 +99,10 @@ async function relatedPicked(instance: Readonly<Instance>, ids: Ids): Promise<bo
   );
 }
 
-export async function seedLibrary(
-  instance: Readonly<Instance>,
-  stub: Readonly<StubProvider>,
-): Promise<Ids> {
+export async function seedLibrary(instance: Readonly<Instance>): Promise<Ids> {
   await instance.send("PUT", "/api/settings/ai", {
-    provider: "openai-compatible",
-    baseUrl: stub.baseUrl,
-    model: "stub",
-    key: "stub",
+    provider: "claude-code",
+    choice: "recommended",
   });
   const ids = await pasteAll(instance, ITEMS);
 

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
@@ -6,13 +6,14 @@ import { HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { networkResponseOf, wireResponseOf } from "../src/core/kernel/network.ts";
 import { newCallbackCredential } from "../src/features/ai/core/callback-credential.ts";
 import { DIGEST_INSTRUCTIONS } from "../src/features/digest/core/digest-prompt.ts";
+import { fakeAnswer, fakeFailure } from "../tools/sample-instance/fake-claude.ts";
 import { openJobOfKind, saveBot, selectGrokBot } from "./bot-task-fixtures.ts";
-import { chatModel } from "./chat-model.ts";
+import { fakeModel } from "./fake-model.ts";
 import { PATH } from "./grok-bot-fixtures.ts";
-import { generationOf } from "./grok-bot-provider-fixtures.ts";
+import { digestMarker, generationOf } from "./grok-bot-provider-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { saveProvider, until } from "./library-fixtures.ts";
-import { listening } from "./loopback-server.ts";
+import type { Listening } from "./loopback-server.ts";
 import { pastedThread } from "./reader-thread-fixtures.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
 import { DIGEST } from "./x-thread-client.ts";
@@ -22,33 +23,27 @@ const ANSWER = { ...DIGEST, keptComments: [] };
 
 const POST = "1000000000000001000";
 
+const PAUSED_MS = 10_000;
+
+const working = (prompt: string) =>
+  prompt.startsWith(DIGEST_INSTRUCTIONS) ? fakeAnswer(ANSWER) : fakeFailure(503);
+
 let instance: Instance;
+let model: Listening;
+let answer: (prompt: string) => object | Promise<object>;
 
 beforeEach(async () => {
-  instance = await Instance.start({ secretKey: SECRET_KEY });
+  answer = working;
+  model = await fakeModel((prompt) => answer(prompt));
+  instance = await Instance.start({ secretKey: SECRET_KEY, fakeAiAddress: model.url });
   await instance.setUp();
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
-
-  return instance.close();
+  await instance.close();
+  await model.stop();
 });
-
-async function served<Server extends Awaited<ReturnType<typeof listening>>>(
-  starting: Promise<Server>,
-): Promise<Server> {
-  const server = await starting;
-
-  onTestFinished(() => server.stop());
-
-  return server;
-}
-
-const workingModel = () =>
-  served(
-    chatModel(({ instructions }) => (instructions.startsWith(DIGEST_INSTRUCTIONS) ? ANSWER : null)),
-  );
 
 const openDigests = (itemId: number) =>
   instance.database.rowCount("jobs", "kind = 'digest' and state <> 'done' and item_id = ?", itemId);
@@ -65,36 +60,24 @@ const digested = (itemId: number) =>
     (count) => count === 1,
   );
 
-const marker = (itemId: number) =>
-  instance.database.rows(
-    z.object({ digest_marker: z.string().nullable() }),
-    "select digest_marker from items where id = ?",
-    itemId,
-  )[0]?.digest_marker;
+it("asks the new Provider when the refusal of the old login arrives after the save", async () => {
+  answer = async () => {
+    answer = working;
+    await saveProvider(instance);
 
-it("asks the new Provider when the refusal of the old key arrives after the save", async () => {
-  const good = await workingModel();
-  const old = await served(
-    listening(async () => {
-      await saveProvider(instance, `${good.url}/v1`);
-
-      return Response.json({}, { status: 401 });
-    }),
-  );
-  await saveProvider(instance, `${old.url}/v1`);
+    return fakeFailure(401);
+  };
+  await saveProvider(instance);
   const itemId = await pastedThread(instance, POST);
 
   await digested(itemId);
 
-  expect(marker(itemId)).toBeNull();
+  expect(digestMarker(instance, itemId)).toBeNull();
 });
 
 it("does not wait out the pause of the old Provider after another is saved", async () => {
-  const good = await workingModel();
-  const old = await served(
-    listening(() => Response.json({}, { status: 429, headers: { "retry-after": "86400" } })),
-  );
-  await saveProvider(instance, `${old.url}/v1`);
+  answer = () => fakeFailure(429);
+  await saveProvider(instance);
   const itemId = await pastedThread(instance, POST);
   await until(
     "the pause of the old Provider",
@@ -102,12 +85,13 @@ it("does not wait out the pause of the old Provider after another is saved", asy
       instance.database.rowCount(
         "jobs",
         "kind = 'digest' and state = 'queued' and next_attempt_at > ?",
-        Date.now() + HOUR_MS,
+        Date.now() + PAUSED_MS,
       ),
     (count) => count === 1,
   );
 
-  await saveProvider(instance, `${good.url}/v1`);
+  answer = working;
+  await saveProvider(instance);
 
   await digested(itemId);
 });
@@ -117,13 +101,12 @@ it("makes the Digest of a text that changed while no Provider was saved", async 
   await instance.settledItem(itemId);
   await pastedThread(instance, POST, { text: "Another text altogether." });
   await instance.settledItem(itemId);
-  expect(marker(itemId)).toBe("provider-unset");
+  expect(digestMarker(instance, itemId)).toBe("provider-unset");
 
-  const good = await workingModel();
-  await saveProvider(instance, `${good.url}/v1`);
+  await saveProvider(instance);
 
   await digested(itemId);
-  expect(marker(itemId)).toBeNull();
+  expect(digestMarker(instance, itemId)).toBeNull();
 });
 
 it("opens the refused Digests again when a new Grok Bot key is saved", async () => {
@@ -142,7 +125,7 @@ it("opens the refused Digests again when a new Grok Bot key is saved", async () 
     attemptGeneration: generationOf(instance, itemId),
   });
   await executeClaimed(instance.core, job);
-  expect([marker(itemId), openDigests(itemId)]).toEqual(["key-refused", 0]);
+  expect([digestMarker(instance, itemId), openDigests(itemId)]).toEqual(["key-refused", 0]);
 
   const saved = await instance.send("PUT", PATH, {
     webhookUrl: "https://no-such-host.invalid/automations/webhook/none",

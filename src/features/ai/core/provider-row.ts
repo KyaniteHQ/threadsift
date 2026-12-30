@@ -1,135 +1,52 @@
 import { z } from "zod";
 
-import type { ModelAi } from "../../../core/contract/ai-contract.ts";
-import type { AiSettingsView } from "../../../core/contract/ai-settings-contract.ts";
+import type { CliAiConnection } from "../../../core/contract/ai-contract.ts";
 import {
-  BindingProviderSchema,
-  BotProviderSchema,
   CliChoiceSchema,
   CliPreferenceSchema,
   CliProviderSchema,
-  HttpProviderSchema,
+  GROK_BOT_PROVIDER,
 } from "../../../core/contract/provider-families.ts";
-import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
-import type { Sealer } from "../../../core/kernel/sealed-secret.ts";
+import type { Database } from "../../../core/kernel/database.ts";
+import { settings } from "../../../core/schema/schema.ts";
 
-const BotRowSchema = z
-  .object({
-    provider: BotProviderSchema,
-    model: z.null(),
-    baseUrl: z.null(),
-    sealedKey: z.null(),
-    effort: z.null(),
-    cliChoice: z.null(),
-  })
-  .transform(
-    ({ provider, baseUrl, sealedKey }) =>
-      ({
-        provider,
-        baseUrl,
-        sealedKey,
-        view: (): AiSettingsView["settings"] => ({ family: "bot", provider }),
-      }) as const,
-  );
-
-const BindingRowSchema = z
-  .object({
-    provider: BindingProviderSchema,
-    model: z.string(),
-    baseUrl: z.null(),
-    sealedKey: z.null(),
-  })
-  .transform(
-    (row) =>
-      ({
-        ...row,
-        connect: (): Promise<ModelAi> =>
-          Promise.resolve({
-            readiness: "ready",
-            config: { kind: "binding", provider: row.provider, model: row.model },
-          }),
-        view: (): AiSettingsView["settings"] => ({
-          family: "binding",
-          provider: row.provider,
-          model: row.model,
-        }),
-      }) as const,
-  );
+const BotRowSchema = z.object({ provider: z.literal(GROK_BOT_PROVIDER) });
 
 const CliRowSchema = z
   .object({
     provider: CliProviderSchema,
     model: z.string().nullable(),
-    baseUrl: z.null(),
-    sealedKey: z.null(),
     effort: z.string().nullable(),
     cliChoice: CliChoiceSchema,
   })
-  .transform(({ provider, model, baseUrl, sealedKey, effort, cliChoice: choice }) => {
-    const preference = CliPreferenceSchema.parse(
+  .transform(({ provider, model, effort, cliChoice: choice }) => ({
+    provider,
+    ...CliPreferenceSchema.parse(
       choice === "custom"
         ? { choice, model: model ?? undefined, effort: effort ?? undefined }
         : { choice },
-    );
+    ),
+  }));
 
-    return {
-      provider,
-      baseUrl,
-      sealedKey,
-      preference,
-      connect: (): Promise<ModelAi> =>
-        Promise.resolve({ readiness: "ready", config: { kind: "cli", provider, ...preference } }),
-      view: (): AiSettingsView["settings"] => ({ family: "cli", provider, ...preference }),
-    } as const;
-  });
+export const StoredSettingsSchema = z.union([BotRowSchema, CliRowSchema]);
 
-const HttpRowSchema = z
-  .object({
-    provider: HttpProviderSchema,
-    model: z.string(),
-    baseUrl: z.string(),
-    sealedKey: z.string().nullable(),
-    effort: z.string().nullable(),
-  })
-  .transform(
-    (row) =>
-      ({
-        ...row,
-        connect: async (sealer: Readonly<Sealer> | null): Promise<ModelAi> => {
-          const key =
-            row.sealedKey === null
-              ? ""
-              : ((await sealer?.open(row.sealedKey, SEALED_AS.providerKey, row.baseUrl)) ?? null);
+export type Stored = Readonly<z.infer<typeof StoredSettingsSchema>>;
 
-          return key === null
-            ? { readiness: "secret-missing" }
-            : {
-                readiness: "ready",
-                config: {
-                  kind: "http",
-                  provider: row.provider,
-                  baseUrl: row.baseUrl,
-                  model: row.model,
-                  effort: row.effort ?? undefined,
-                  key,
-                },
-              };
-        },
-        view: (): AiSettingsView["settings"] => ({
-          family: "http",
-          provider: row.provider,
-          baseUrl: row.baseUrl,
-          model: row.model,
-          effort: row.effort ?? undefined,
-        }),
-      }) as const,
-  );
+export function chosenProviderWrite(
+  db: Database,
+  chosen: Readonly<CliAiConnection | { provider: typeof GROK_BOT_PROVIDER }>,
+) {
+  const cli = chosen.provider === GROK_BOT_PROVIDER ? null : chosen;
+  const custom = cli?.choice === "custom" ? cli : null;
+  const row = {
+    id: 1,
+    provider: chosen.provider,
+    model: custom?.model ?? null,
+    effort: custom?.effort ?? null,
+    cliChoice: cli?.choice ?? null,
+    baseUrl: null,
+    sealedKey: null,
+  };
 
-export const StoredSettingsSchema = z.union([
-  BotRowSchema,
-  BindingRowSchema,
-  CliRowSchema,
-  HttpRowSchema,
-]);
-
-export type Stored = z.infer<typeof StoredSettingsSchema>;
+  return db.insert(settings).values(row).onConflictDoUpdate({ target: settings.id, set: row });
+}

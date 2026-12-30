@@ -10,7 +10,7 @@
     "aiSettingsRevision": ["src/features/ai/core/"],
     "aiTasks": ["src/core/ai-tasks/ai-task-lifecycle.ts", "src/core/ai-tasks/ai-task-text.ts"],
     "grokBotSettings": ["src/features/ai/core/"],
-    "openrouterConnectTransactions": ["src/features/ai/core/"],
+    "openrouterConnectTransactions": [],
     "threadsiftBot": ["src/features/ai/core/"],
     "items": ["src/core/digest-state/digest-marker.ts", "src/features/item/core/"],
     "itemRevisions": ["src/features/item/core/"],

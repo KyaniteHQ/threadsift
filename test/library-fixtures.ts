@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { inspect } from "node:util";
 
+import { AiSettingsViewSchema } from "../src/core/contract/ai-settings-contract.ts";
 import type { SuppliedDigest } from "../src/core/contract/digest-schema.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import type { Instance, Json } from "./instance.ts";
@@ -13,7 +14,7 @@ const SLOWEST_POLL_MS = 25;
 
 const EXPIRED = Symbol("expired");
 
-export const REFUSED_ADDRESS = "http://127.0.0.1:9/v1";
+export const NO_AI_ADDRESS = "http://127.0.0.1:9";
 
 const SENTENCE =
   "Copying the database file while the writer is busy can tear a page, so take the copy with the online backup command instead.";
@@ -56,15 +57,11 @@ export function unrevised<Shown extends { readonly revision: number }>(
   return items.map(({ revision: _revision, ...shown }) => shown);
 }
 
-export async function saveProvider(instance: Instance, baseUrl = REFUSED_ADDRESS): Promise<void> {
-  const saved = await instance.send("PUT", "/api/settings/ai", {
-    provider: "openai-compatible",
-    baseUrl,
-    model: "offline",
-    key: "not-used",
+export async function saveProvider(instance: Instance): Promise<void> {
+  await instance.read("PUT", "/api/settings/ai", AiSettingsViewSchema, {
+    provider: "claude-code",
+    choice: "cli-defaults",
   });
-
-  assert.equal(saved.status, 200);
 }
 
 export async function deleteItem(instance: Instance, id: number): Promise<void> {

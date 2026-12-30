@@ -48,7 +48,6 @@ export const digestKind = defineAiKind({
       context: { itemId: item.id, generation: item.generation, submitted: prompt.submitted },
       input: prompt.input,
       inputRevision: item.generation,
-      maxOutputTokens: prompt.maxOutputTokens,
       basis: { version: catalog.version, staleRequeues: job.staleRequeues },
       started: (taskId) => {
         report("digest-comments-submitted", {

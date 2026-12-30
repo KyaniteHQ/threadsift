@@ -1,10 +1,6 @@
 import { z } from "zod";
 
-import {
-  AI_INPUT_BYTES,
-  BASE_OUTPUT_TOKENS,
-  MAX_OUTPUT_TOKENS,
-} from "../../../core/contract/ai-contract.ts";
+import { AI_INPUT_BYTES } from "../../../core/contract/ai-contract.ts";
 import { DIGEST_KEY_POINTS_MAX, DIGEST_TAGS_MAX } from "../../../core/contract/digest-text.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { CATALOG_LIST_BYTES } from "../../catalog/core/catalog-budget.ts";
@@ -38,7 +34,6 @@ export type DigestPrompt =
       readonly input: string;
       readonly submitted: ReadonlyArray<string>;
       readonly counts: CommentCounts;
-      readonly maxOutputTokens: number;
     }
   | { readonly kind: "too-large"; readonly fixedBytes: number };
 
@@ -80,23 +75,17 @@ export function digestPrompt(
   const records = comments.map((comment) => recordOf(comment));
   const { prefix, kept } = selection(item, records, AI_INPUT_BYTES - fixedBytes);
   const input = `${lists}\n${envelope(item, prefix, kept)}`;
-  const submitted = submittedOf(input);
 
   return {
     kind: "ready",
     input,
-    submitted,
-    maxOutputTokens: digestOutputTokens(submitted),
+    submitted: submittedOf(input),
     counts: {
       eligible: records.length,
       submitted: kept.length,
       omitted: records.length - kept.length,
     },
   };
-}
-
-function digestOutputTokens(submitted: ReadonlyArray<string>): number {
-  return Math.min(MAX_OUTPUT_TOKENS, BASE_OUTPUT_TOKENS + utf8Length(JSON.stringify(submitted)));
 }
 
 function submittedOf(input: string): ReadonlyArray<string> {

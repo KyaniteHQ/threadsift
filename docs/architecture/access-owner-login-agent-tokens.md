@@ -27,4 +27,4 @@ Demo mode publishes the whole library, with Notes, Highlights and addresses, and
 
 ## Secrets at rest
 
-- A sealed value is bound to its column. The Provider key and the Grok Bot key are also bound to their address, so someone who can write the database cannot send a key to another host. For the same reason a Save keeps a stored key only when the Provider and the address stay the same.
+- A sealed value is bound to its column. The Grok Bot key is also bound to its address, so someone who can write the database cannot send the key to another host. For the same reason a Save keeps the stored key only when the address stays the same.

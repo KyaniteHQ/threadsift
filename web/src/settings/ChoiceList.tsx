@@ -1,11 +1,10 @@
-import { use, useCallback, useEffect, useId, useLayoutEffect } from "react";
-import type { ChangeEvent, ReactNode, RefObject } from "react";
+import { use, useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
+import type { ChangeEvent, RefObject } from "react";
 
 import { FieldVoiceContext } from "../base/field-voice-context.ts";
 import { useSettingShown } from "../base/setting-context.ts";
 import { joined } from "../kit/FormField.tsx";
 import { CHOICE, CHOICES, NamedPart, SETTING_ERROR, SETTING_NAME } from "../kit/SettingParts.tsx";
-import { checkedOrFirst } from "./use-focus-across-swap.ts";
 
 export interface Choice {
   readonly value: string;
@@ -21,11 +20,8 @@ interface ChoiceListProps {
   readonly change: (event: ChangeEvent<HTMLInputElement>) => void;
   readonly disabled: boolean;
   readonly help?: string | undefined;
-  readonly error?: string | null;
+  readonly error: string | null;
   readonly inline?: boolean;
-  readonly required?: boolean;
-  readonly listRef: RefObject<HTMLDivElement | null>;
-  readonly children?: ReactNode;
 }
 
 function useShowChecked(list: RefObject<HTMLDivElement | null>) {
@@ -41,6 +37,13 @@ function useShowChecked(list: RefObject<HTMLDivElement | null>) {
       });
     }
   }, [list, shown]);
+}
+
+function checkedOrFirst(list: HTMLElement): HTMLInputElement | null {
+  return (
+    list.querySelector<HTMLInputElement>("input:checked") ??
+    list.querySelector<HTMLInputElement>("input")
+  );
 }
 
 function useFocusOnError(error: string | null, list: RefObject<HTMLDivElement | null>) {
@@ -112,15 +115,14 @@ function ChoiceRows({
   listRef,
   described,
   invalid,
-  required,
   labelledBy,
   ...row
 }: RowProps &
-  Pick<ChoiceListProps, "choices" | "value" | "listRef"> &
+  Pick<ChoiceListProps, "choices" | "value"> &
   Readonly<{
+    listRef: RefObject<HTMLDivElement | null>;
     described: string | undefined;
     invalid: boolean;
-    required: boolean;
     labelledBy: string;
   }>) {
   return (
@@ -131,7 +133,6 @@ function ChoiceRows({
       aria-labelledby={labelledBy}
       aria-describedby={described}
       aria-invalid={invalid || undefined}
-      aria-required={required || undefined}
     >
       {choices.map((choice) => (
         <ChoiceRow key={choice.value} {...row} choice={choice} checked={choice.value === value} />
@@ -149,18 +150,15 @@ export function ChoiceList({
   help,
   error,
   inline = false,
-  required = false,
-  listRef,
-  children,
 }: ChoiceListProps) {
+  const list = useRef<HTMLDivElement>(null);
   const id = useId();
   const helpId = help === undefined ? undefined : `${id}-help`;
   const errorId = `${id}-error`;
-  const failure = error ?? null;
   const guarded = useUnlessDisabled(disabled, change);
 
-  useShowChecked(listRef);
-  useFocusOnError(failure, listRef);
+  useShowChecked(list);
+  useFocusOnError(error, list);
 
   return (
     <div className="fld">
@@ -169,7 +167,6 @@ export function ChoiceList({
           {label}
         </span>
       </NamedPart>
-      {children}
       <ChoiceRows
         name={name}
         inline={inline}
@@ -177,17 +174,14 @@ export function ChoiceList({
         value={value}
         disabled={disabled}
         change={guarded}
-        listRef={listRef}
-        described={joined(helpId, failure === null ? null : errorId)}
-        invalid={failure !== null}
-        required={required}
+        listRef={list}
+        described={joined(helpId, error === null ? null : errorId)}
+        invalid={error !== null}
         labelledBy={id}
       />
-      {error === undefined ? null : (
-        <p id={errorId} className={SETTING_ERROR}>
-          {error}
-        </p>
-      )}
+      <p id={errorId} className={SETTING_ERROR}>
+        {error}
+      </p>
     </div>
   );
 }

@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
 import { candidateDigests } from "../src/features/related/core/related-input.ts";
-import { chatModel } from "./chat-model.ts";
+import { fakeAnswer, lastLineOf } from "../tools/sample-instance/fake-claude.ts";
 import { watchedStatements } from "./database-connection.ts";
-import { Instance, SECRET_KEY } from "./instance.ts";
+import { fakeModel } from "./fake-model.ts";
+import { Instance } from "./instance.ts";
 import { paste, pasteInOrder, saveProvider, until } from "./library-fixtures.ts";
 import type { Listening } from "./loopback-server.ts";
 import { pairsOf, seedPair } from "./related-fixtures.ts";
@@ -42,22 +43,20 @@ describe("the Related Items that the model picks", () => {
     watching = watchedStatements(({ sql }) => {
       ranked ||= sql.includes("bm25");
     });
-    model = await chatModel(({ input }) => {
-      const sent = SentSchema.safeParse(JSON.parse(input));
+    model = await fakeModel((prompt) => {
+      const sent = SentSchema.parse(JSON.parse(lastLineOf(prompt)));
 
-      if (!sent.success) return { lines: [], unchanged: true };
-
-      asked.push(sent.data.source.id);
-      candidates = sent.data.candidates.map(({ id }) => id);
+      asked.push(sent.source.id);
+      candidates = sent.candidates.map(({ id }) => id);
 
       const picks = picked.map((item) => ({ item, reason: `Reason ${String(item)}` }));
 
       duringCall();
 
-      return { picks };
+      return fakeAnswer({ picks });
     });
     instance = await Instance.start({
-      secretKey: SECRET_KEY,
+      fakeAiAddress: model.url,
       wrapDatabase: (db) => {
         const batch = db.batch.bind(db);
 
@@ -98,7 +97,7 @@ describe("the Related Items that the model picks", () => {
   };
 
   const pickedAgain = async (source: number) => {
-    await saveProvider(instance, `${model.url}/v1`);
+    await saveProvider(instance);
     await paste(instance, "source", SOURCE);
     await until(
       "the pick is done",

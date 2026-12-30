@@ -17,12 +17,12 @@ const EARLY_WORK_MS = 200;
 
 const JobSchema = z.object({ state: z.string(), claim_expires: z.number().nullable() });
 
-async function stoppedLibrary(modelUrl: string): Promise<Uint8Array> {
-  const instance = await Instance.start({ secretKey: SECRET_KEY });
+async function stoppedLibrary(fakeAiAddress: string): Promise<Uint8Array> {
+  const instance = await Instance.start({ secretKey: SECRET_KEY, fakeAiAddress });
 
   try {
     await instance.setUp();
-    await saveProvider(instance, `${modelUrl}/v1`);
+    await saveProvider(instance);
 
     const waiting = await storedItem(instance.core.db);
     const running = await storedItem(instance.core.db);
@@ -118,7 +118,11 @@ describe("the job loop of the container", () => {
     const model = await silent();
     const snapshot = await stoppedLibrary(model.url);
     const started = Date.now();
-    const instance = await Instance.start({ snapshot, secretKey: SECRET_KEY });
+    const instance = await Instance.start({
+      snapshot,
+      secretKey: SECRET_KEY,
+      fakeAiAddress: model.url,
+    });
 
     try {
       await until("both jobs ask the model", model.open, (open) => open === 2);

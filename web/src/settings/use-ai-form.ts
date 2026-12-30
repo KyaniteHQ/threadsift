@@ -1,72 +1,45 @@
 import { useCallback } from "react";
 
 import type { AiRefused } from "../../../src/core/contract/ai-contract.ts";
-import {
-  keyOptional,
-  GROK_BOT_PROVIDER,
-  PROVIDERS,
-  isCliProvider,
-  isKeyless,
-  keyApplies,
-} from "../../../src/core/contract/provider-families.ts";
-import type { Provider } from "../../../src/core/contract/provider-families.ts";
+import type { Digest } from "../../../src/core/contract/digest-schema.ts";
+import { GROK_BOT_PROVIDER } from "../../../src/core/contract/provider-families.ts";
+import type { CliProvider, Provider } from "../../../src/core/contract/provider-families.ts";
 import { filled } from "../base/filled.ts";
 import { saveAiSettings, verifyAi } from "../data/ai-api.ts";
 import type { AiView } from "../data/ai-api.ts";
-import { modelRefusal, settingsInput } from "./ai-form-input.ts";
-import {
-  AI_TEXT,
-  CLI_TEXT,
-  redirectText,
-  rejectedSentence,
-  signedOutSentence,
-  unavailableSentence,
-} from "./ai-text.ts";
-import { effortToSend } from "./model-levels.ts";
+import { outcomeOf, runningAction, useAction, useActionFlow } from "../kit/use-settings-action.ts";
+import type { Outcome, Task } from "../kit/use-settings-action.ts";
+import { lacksCustomChoice, settingsInput } from "./ai-form-input.ts";
+import { AI_TEXT, rejectedSentence, signedOutSentence, unavailableSentence } from "./ai-text.ts";
 import { useAiFields } from "./use-ai-fields.ts";
-import { useAiPhase } from "./use-ai-phase.ts";
-import type { AiPhase, Outcome } from "./use-ai-phase.ts";
-import { useConnect } from "./use-connect.ts";
 
-const GROK_BOT_REFUSAL_TEXT: Readonly<Partial<Record<AiRefused["reason"], string>>> = {
+type AiOutcome = Outcome & { readonly digest?: Digest };
+
+const FAILED = { save: AI_TEXT.saveFailed, verify: AI_TEXT.verifyFailed } as const;
+
+type RefusalText = Readonly<Partial<Record<AiRefused["reason"], string>>>;
+
+const GROK_BOT_REFUSAL_TEXT: RefusalText = {
   timeout: AI_TEXT.botTimeout,
-  "wrong-key": AI_TEXT.botWrongKey,
   unreachable: AI_TEXT.botUnreachable,
-  refused: AI_TEXT.botRefused,
   "not-configured": AI_TEXT.grokBotFirst,
 };
 
-function refusalText(refusal: AiRefused, provider: Provider, publicOnly: boolean): string {
-  if (refusal.reason === "invalid-effort" && !isCliProvider(provider)) return AI_TEXT.effortRefused;
+function cliRefusalText(provider: CliProvider, levels: ReadonlyArray<string> = []): RefusalText {
+  return {
+    "wrong-key": rejectedSentence(provider),
+    "not-configured": signedOutSentence(provider),
+    ...(levels.length === 0
+      ? null
+      : { "invalid-effort": filled(AI_TEXT.invalidEffort, { levels: levels.join(", ") }) }),
+  };
+}
 
-  if (refusal.reason === "invalid-effort") {
-    return refusal.levels !== undefined && refusal.levels.length > 0
-      ? filled(AI_TEXT.invalidEffort, { levels: refusal.levels.join(", ") })
-      : AI_TEXT.noEfforts;
-  }
+function refusalText({ reason, levels }: AiRefused, provider: Provider): string {
+  const own =
+    provider === GROK_BOT_PROVIDER ? GROK_BOT_REFUSAL_TEXT : cliRefusalText(provider, levels);
 
-  if (isCliProvider(provider) && refusal.reason === "wrong-key") return rejectedSentence(provider);
-
-  const grokBotText =
-    provider === GROK_BOT_PROVIDER ? GROK_BOT_REFUSAL_TEXT[refusal.reason] : undefined;
-
-  if (grokBotText !== undefined) return grokBotText;
-
-  if (refusal.reason === "cli-not-started") {
-    return isCliProvider(provider)
-      ? CLI_TEXT[provider].notStarted
-      : AI_TEXT["provider-unavailable"];
-  }
-
-  if (isCliProvider(provider) && refusal.reason === "not-configured") {
-    return signedOutSentence(provider);
-  }
-
-  if (refusal.reason === "redirected") return redirectText(provider);
-
-  if (publicOnly && refusal.reason === "refused") return AI_TEXT.refusedPublic;
-
-  return AI_TEXT[refusal.reason];
+  return own[reason] ?? AI_TEXT[reason];
 }
 
 const GROK_BOT_UNREADY_TEXT = {
@@ -78,11 +51,10 @@ const GROK_BOT_UNREADY_TEXT = {
 function failureText(
   response: Extract<Awaited<ReturnType<typeof saveAiSettings>>, { readonly kind: string }>,
   provider: Provider,
-  publicOnly: boolean,
 ): string {
   switch (response.kind) {
     case "refused":
-      return refusalText(response, provider, publicOnly);
+      return refusalText(response, provider);
     case "restoring":
       return AI_TEXT.saveRestoring;
     case "grok-bot-unready":
@@ -101,13 +73,12 @@ function verifiedText(models: ReadonlyArray<string> = []): string {
 function verifyOutcome(
   response: Awaited<ReturnType<typeof verifyAi>>,
   provider: Provider,
-  publicOnly: boolean,
-): Outcome {
+): AiOutcome {
   switch (response.kind) {
     case "done":
       return { kind: "ok", text: verifiedText(response.answeredBy), digest: response.digest };
     case "refused":
-      return { kind: "error", text: refusalText(response, provider, publicOnly) };
+      return { kind: "error", text: refusalText(response, provider) };
     case "restoring":
       return { kind: "error", text: AI_TEXT.verifyRestoring };
     default:
@@ -115,154 +86,78 @@ function verifyOutcome(
   }
 }
 
-export function isSignedOut(view: AiView, provider: Provider): boolean {
-  return isCliProvider(provider) && !view.signedIn.includes(provider);
-}
-
-function signedOutText(view: Readonly<AiView>, provider: Provider): string | null {
-  return isCliProvider(provider) && isSignedOut(view, provider)
-    ? signedOutSentence(provider)
-    : null;
-}
-
-function saveUnavailable(
-  view: Readonly<AiView>,
+function unreadyText(
+  { signedIn, sealingKey }: Readonly<AiView>,
   provider: Provider,
-  { needsSecret }: Readonly<{ needsSecret: boolean }>,
 ): string | null {
-  if (needsSecret && !isKeyless(provider) && view.key === "no-sealing-key") {
-    return AI_TEXT["secret-missing"];
-  }
+  if (provider === GROK_BOT_PROVIDER) return sealingKey ? null : AI_TEXT["secret-missing"];
 
-  return signedOutText(view, provider);
+  return signedIn.includes(provider) ? null : signedOutSentence(provider);
 }
 
-export function verifyUnavailable(view: Readonly<AiView>): string | null {
+function verifyUnavailable(view: Readonly<AiView>): string | null {
   const { settings } = view;
 
   if (settings === null) return AI_TEXT["not-configured"];
 
   const missing = view.unavailable.find((entry) => entry.provider === settings.provider);
 
-  if (missing !== undefined) return unavailableSentence(missing);
-
-  if (view.key === "unreadable") return AI_TEXT.keyUnreadable;
-
-  return saveUnavailable(view, settings.provider, {
-    needsSecret: settings.family !== "http" || !keyOptional(settings.provider) || view.keySaved,
-  });
+  return missing === undefined
+    ? unreadyText(view, settings.provider)
+    : unavailableSentence(missing);
 }
 
-function useVerify(view: AiView, { run, refuse }: Readonly<Pick<AiPhase, "run" | "refuse">>) {
-  const unavailable = verifyUnavailable(view);
-  const provider = view.settings?.provider;
+function useVerify({ settings }: AiView): Task<AiOutcome> {
+  const provider = settings?.provider;
 
-  const verifyNow = useCallback(() => {
-    if (unavailable !== null) {
-      refuse(unavailable);
-
-      return;
-    }
-
-    if (provider === undefined) return;
-
-    run(provider === GROK_BOT_PROVIDER ? "waiting" : "verifying", async () =>
-      verifyOutcome(await verifyAi(), provider, view.publicOnly),
-    );
-  }, [unavailable, provider, view.publicOnly, run, refuse]);
-
-  return { verifyNow, verifyReason: unavailable };
+  return useCallback(
+    async () => (provider === undefined ? null : verifyOutcome(await verifyAi(), provider)),
+    [provider],
+  );
 }
 
-export type SavedKey = "applies" | "changed" | "unreadable" | "none";
+function useSave(fields: ReturnType<typeof useAiFields>, saved: (view: AiView) => void): Task {
+  return useCallback(async () => {
+    if (lacksCustomChoice(fields)) {
+      fields.model.fail(AI_TEXT.customMissing);
 
-function savedKeyOf(
-  view: Readonly<AiView>,
-  form: Readonly<{ provider: Provider; baseUrl: string }>,
-): SavedKey {
-  const { settings } = view;
-
-  if (settings?.family !== "http" || !view.keySaved) return "none";
-
-  const family = PROVIDERS[form.provider];
-  const baseUrl = "baseUrl" in family.fields ? form.baseUrl : family.url;
-
-  if (!keyApplies(settings, { provider: form.provider, baseUrl })) return "changed";
-
-  return view.key === "unreadable" ? "unreadable" : "applies";
-}
-
-function useSave(
-  view: AiView,
-  fields: ReturnType<typeof useAiFields>,
-  unavailable: string | null,
-  { run, refuse, clear }: Readonly<Pick<AiPhase, "run" | "refuse" | "clear">>,
-  saved: (view: AiView) => void,
-) {
-  const {
-    provider,
-    key: { clear: clearKey },
-  } = fields;
-  const submit = useCallback(() => {
-    if (unavailable !== null) {
-      refuse(unavailable);
-
-      return;
+      return null;
     }
 
-    const refusal = modelRefusal(fields);
+    const response = await saveAiSettings(settingsInput(fields));
 
-    if (refusal !== null) {
-      clear();
-      fields.model.fail(refusal);
+    if ("kind" in response) return { kind: "error", text: failureText(response, fields.provider) };
 
-      return;
-    }
+    saved(response);
 
-    const sentEffort = effortToSend(fields);
-
-    run("saving", async (): Promise<Outcome> => {
-      const response = await saveAiSettings(settingsInput(fields));
-
-      if ("kind" in response) {
-        return { kind: "error", text: failureText(response, provider, view.publicOnly) };
-      }
-
-      saved(response);
-      fields.effort.set(sentEffort);
-      clearKey();
-
-      return { kind: "ok", text: AI_TEXT.saved };
-    });
-  }, [unavailable, refuse, clear, run, fields, provider, view.publicOnly, clearKey, saved]);
-
-  return submit;
+    return { kind: "ok", text: AI_TEXT.saved };
+  }, [fields, saved]);
 }
 
 export function useAiForm(view: AiView, saved: (value: AiView) => void) {
-  const flow = useAiPhase();
-  const fields = useAiFields(view, flow.stayOnPage);
-  const { provider, baseUrl } = fields;
-
-  const { verifyNow, verifyReason } = useVerify(view, flow);
-  const connect = useConnect(view, fields, flow);
-  const savedKey = savedKeyOf(view, { provider, baseUrl: baseUrl.value });
-  const unavailable = saveUnavailable(view, provider, {
-    needsSecret: !keyOptional(provider) || fields.sendable !== "" || savedKey === "applies",
-  });
-
-  const submit = useSave(view, fields, unavailable, flow, saved);
+  const { flow, run } = useActionFlow<"save" | "verify", AiOutcome>(FAILED);
+  const fields = useAiFields(view);
+  const saveReason = unreadyText(view, fields.provider);
+  const verifyReason = verifyUnavailable(view);
+  const outcome: AiOutcome | null = outcomeOf(flow);
 
   return {
     fields,
-    phase: flow.phase,
-    outcome: flow.outcome,
-    notice: flow.notice,
-    savedKey,
-    submit,
-    verifyNow,
-    saveReason: unavailable,
+    running: runningAction(flow),
+    outcome,
+    saveReason,
     verifyReason,
-    connect,
+    submit: useAction({
+      run,
+      action: "save",
+      unavailable: saveReason,
+      task: useSave(fields, saved),
+    }),
+    verifyNow: useAction({
+      run,
+      action: "verify",
+      unavailable: verifyReason,
+      task: useVerify(view),
+    }),
   };
 }

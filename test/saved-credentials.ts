@@ -13,12 +13,6 @@ const savedAt = (path: string, secret: string, settingsOf: (secret: string) => J
 });
 
 export const SAVED_CREDENTIALS: ReadonlyArray<SavedCredential> = [
-  savedAt("/api/settings/ai", "synthetic-model-key", (key) => ({
-    provider: "openai-compatible",
-    baseUrl: "http://127.0.0.1:9/v1",
-    model: "offline",
-    key,
-  })),
   savedAt("/api/settings/github", "github_pat_synthetic_api", (token) => ({ token })),
   savedAt("/api/settings/grok-bot", "synthetic-bot-key", (key) => ({
     webhookUrl: "https://bot.example.com/hook",

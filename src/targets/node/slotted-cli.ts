@@ -9,7 +9,7 @@ import type {
   ResolvedCliConnection,
 } from "../../core/contract/ai-contract.ts";
 import type { CliProvider } from "../../core/contract/provider-families.ts";
-import type { CliRunner, RunnerTask } from "../../core/kernel/ai-runtime.ts";
+import type { CliRunner } from "../../core/kernel/ai-runtime.ts";
 import { report } from "../../core/kernel/failure-log.ts";
 import { answerWithin } from "./cli-process.ts";
 import type { ProcessEnd, UnfinishedEnd } from "./cli-process.ts";
@@ -43,6 +43,23 @@ export function endRefusal(end: UnfinishedEnd) {
   }
 }
 
+export function apiRefusal(status: number) {
+  switch (status) {
+    case 401:
+    case 403:
+      return refusedAi("wrong-key", status);
+    case 400:
+    case 422:
+      return refusedAi("no-json", status);
+    case 404:
+      return refusedAi("model-not-found", status);
+    default:
+      return status === 429 || status >= 500
+        ? refusedAi("provider-busy", status)
+        : refusedAi("unreachable", status);
+  }
+}
+
 export function outputSchema(schema: z.ZodType): string {
   return JSON.stringify(z.toJSONSchema(schema, { target: "draft-7" }));
 }
@@ -61,9 +78,7 @@ export interface Attempt<Result> {
 export abstract class SlottedCli implements CliRunner {
   abstract readonly provider: CliProvider;
   abstract readonly recommendation: CliRunner["recommendation"];
-  abstract readonly models: CliRunner["models"];
-  abstract readonly listSource: CliRunner["listSource"];
-  abstract readonly unset: CliRunner["unset"];
+  abstract readonly modelList: CliRunner["modelList"];
   private readonly shutdown = new AbortController();
   private readonly slots: Slots;
 
@@ -76,7 +91,7 @@ export abstract class SlottedCli implements CliRunner {
   ): { readonly slug: string | null; readonly levels: ReadonlyArray<string> } | undefined;
 
   resolve(config: Readonly<CliAiConnection>): CliSelection {
-    const base = { kind: config.kind, provider: config.provider } as const;
+    const base = { kind: "cli" } as const;
     const defaults = { ...base, model: null, effort: undefined };
     const recommendation = this.recommendation;
 
@@ -110,7 +125,7 @@ export abstract class SlottedCli implements CliRunner {
   protected abstract probe(signal: AbortSignal): Promise<SignIn>;
 
   protected abstract attempt<Result>(
-    task: RunnerTask<Result, "cli">,
+    task: AiTaskRequest<Result>,
     signal: AbortSignal,
   ): Promise<Attempt<Result>>;
 
@@ -143,7 +158,7 @@ export abstract class SlottedCli implements CliRunner {
     (await this.signIn(this.shutdown.signal)) === "signed-in";
 
   readonly run = async <Result>(
-    task: RunnerTask<Result, "cli">,
+    task: AiTaskRequest<Result>,
     signal: AbortSignal,
   ): Promise<AiExecution<Result>> => {
     const stop = AbortSignal.any([signal, this.shutdown.signal]);
