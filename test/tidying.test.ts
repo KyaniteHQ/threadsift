@@ -42,9 +42,9 @@ beforeEach(async () => {
 afterEach(() => library[Symbol.asyncDispose]());
 
 describe("a Tidying", () => {
-  it("gives every Item its new Topic and Tags, and its Undo gives back all it changed", async () => {
+  it("gives every Item its new Topic and Tags and leaves it at least one Tag, and its Undo gives back all it changed", async () => {
     const before = await library.items();
-    const id = await library.tidy(WHOLE);
+    const id = await library.tidy({ ...WHOLE, tags: [...(WHOLE.tags ?? []), ["clouds", null]] });
 
     const [asked] = library.asked;
 
@@ -100,6 +100,7 @@ describe("a Tidying", () => {
         tagsDropped: 1,
       },
     ]);
+    assert.equal(await library.tidy({ tags: [["clouds", null]] }), id);
 
     assert.equal(await library.undone(id), 0);
     assert.deepEqual(await library.items(), before);
