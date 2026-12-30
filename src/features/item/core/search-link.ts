@@ -1,0 +1,44 @@
+import { and, eq, isNull, sql } from "drizzle-orm";
+
+import { communityOf } from "../../../core/contract/link-place.ts";
+import type { LinkPlace } from "../../../core/contract/link-place.ts";
+import { hostOf } from "../../../core/contract/links.ts";
+import type { SearchPartKind } from "../../../core/contract/search-contract.ts";
+import type { Database } from "../../../core/kernel/database.ts";
+import { holdsNoRow } from "../../../core/kernel/guards.ts";
+import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
+import { items, searchParts } from "../../../core/schema/schema.ts";
+import { jsonPartColumns, partJson } from "./search.ts";
+
+type SavedLink = Readonly<Pick<LinkPlace, "source" | "normalizedUrl" | "originalUrl">>;
+
+function linkParts(link: SavedLink): ReadonlyArray<string> {
+  const bodies = {
+    site: hostOf(link.normalizedUrl),
+    community: communityOf({ ...link, community: null }),
+  };
+
+  return Object.entries(bodies).flatMap(([kind, body]) =>
+    body === null ? [] : [partJson(body, { u: link.normalizedUrl, k: kind })],
+  );
+}
+
+export function linkPartWrites(db: Database, links: ReadonlyArray<SavedLink>) {
+  const kind = sql<SearchPartKind>`json_extract(part.value, '$.k')`;
+
+  return jsonArrays(links.flatMap((link) => linkParts(link))).map((json) =>
+    db.insert(searchParts).select(
+      db
+        .select(jsonPartColumns(kind))
+        .from(sql`json_each(${json}) as part`)
+        .crossJoin(items)
+        .where(
+          and(
+            sql`${items.normalizedUrl} = json_extract(part.value, '$.u')`,
+            isNull(items.fetchedAt),
+            holdsNoRow(db, searchParts, eq(searchParts.itemId, items.id)),
+          ),
+        ),
+    ),
+  );
+}

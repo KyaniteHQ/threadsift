@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
+import { isSearching } from "../base/filters.ts";
 import { LOADING_LABEL, SEARCH_LABEL, SEARCH_PLACEHOLDER } from "../base/text.ts";
 import { itemsHeadText } from "../frame/head-label.ts";
 import { RESULTS_ID } from "../frame/ListParts.tsx";
@@ -25,12 +26,13 @@ function Tools({
         label={SEARCH_LABEL}
         placeholder={SEARCH_PLACEHOLDER}
         field={searchField}
+        shortcut="Control+K Meta+K"
         search={search}
       />
       <p id={RESULTS_ID} className="vh">
         {head}
       </p>
-      <ViewLinks filters={typed} />
+      {isSearching(typed) ? null : <ViewLinks filters={typed} />}
       {children}
     </div>
   );

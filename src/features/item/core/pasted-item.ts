@@ -16,6 +16,7 @@ import { itemInsert } from "./item-insert.ts";
 import { readingStopped } from "./item-reading.ts";
 import { itemRead } from "./item-selection.ts";
 import type { ListedItemRow } from "./item-selection.ts";
+import { linkPartWrites } from "./search-link.ts";
 import { reopenedFetch, staleDigestCleared } from "./settle.ts";
 import { ownerOf } from "./thread-store.ts";
 
@@ -64,7 +65,15 @@ export function queuedGroup(
 
   return {
     before: added.before,
-    writes: [...added.writes, waitingLinksRemoved(db, normalizedUrls), read],
+    writes: [
+      ...added.writes,
+      waitingLinksRemoved(db, normalizedUrls),
+      ...linkPartWrites(
+        db,
+        group.map(({ paste, link }) => ({ ...link, originalUrl: paste.originalUrl })),
+      ),
+      read,
+    ],
     read: (resultOf) => {
       const byUrl = new Map(resultOf(read).map((item) => [item.normalizedUrl, item]));
 

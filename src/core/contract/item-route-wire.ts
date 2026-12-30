@@ -5,6 +5,7 @@ import { FilterCountsSchema } from "./filter-counts-contract.ts";
 import { ItemDetailSchema } from "./item-detail-wire.ts";
 import { ItemSchema } from "./item-wire.ts";
 import type { Item } from "./item-wire.ts";
+import { SearchReportSchema } from "./search-contract.ts";
 
 export const SavedItemResponseSchema = z.object({
   item: ItemSchema,
@@ -27,9 +28,11 @@ export const ItemPageResponseSchema = z.object({
   next: z.string().nullable(),
 });
 
-export const ItemListResponseSchema = ItemPageResponseSchema.extend({ counts: FilterCountsSchema });
+const FoundPageSchema = ItemPageResponseSchema.extend({ search: SearchReportSchema.optional() });
 
-export const ItemReadResponseSchema = ItemPageResponseSchema.extend({
+export const ItemListResponseSchema = FoundPageSchema.extend({ counts: FilterCountsSchema });
+
+export const ItemReadResponseSchema = FoundPageSchema.extend({
   counts: FilterCountsSchema.optional(),
 });
 
@@ -37,4 +40,5 @@ export type ItemPage = Readonly<Omit<z.infer<typeof ItemPageResponseSchema>, "it
   readonly items: ReadonlyArray<Item>;
 };
 
-export type ItemList = ItemPage & Readonly<Pick<z.infer<typeof ItemListResponseSchema>, "counts">>;
+export type ItemList = ItemPage &
+  Readonly<Pick<z.infer<typeof ItemListResponseSchema>, "counts" | "search">>;

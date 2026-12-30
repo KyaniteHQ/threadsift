@@ -5,6 +5,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { items } from "../../../core/schema/schema.ts";
 import { anchorReadsAt, anchoredOutcomeAt } from "./highlight-anchoring.ts";
 import type { AnchorSnapshot, Displayed } from "./highlight-anchoring.ts";
+import type { DisplayedAfter } from "./highlight-places.ts";
 import { highlightedComments } from "./thread-selection.ts";
 import type { ThreadAt } from "./thread-selection.ts";
 import { leftOutPostsCarried } from "./x-post-rows.ts";
@@ -38,10 +39,11 @@ export function anchoredOnKeptComments(
   db: Database,
   outcome: SettledOutcome,
   digested: Readonly<ThreadAt>,
+  comments: NonNullable<DisplayedAfter["comments"]>,
   taken?: Readonly<AnchorSnapshot>,
 ): Promise<AnchoredOutcome> {
   const displayed: Displayed = async (current) => ({
-    comments: await highlightedComments(db, digested, commentIdsOf(current)),
+    comments: [...comments, ...(await highlightedComments(db, digested, commentIdsOf(current)))],
   });
 
   const also = ({ leftOut, highlights }: Readonly<AnchorSnapshot>) =>

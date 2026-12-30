@@ -2,12 +2,11 @@ import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { digestGenerationBy } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
-import { items, threadComments, threads } from "../../../core/schema/schema.ts";
-import { digestIndexed } from "./search-digest.ts";
-import type { IndexedDigest } from "./search-digest.ts";
+import { threadComments, threads } from "../../../core/schema/schema.ts";
+import { digestPartWrites } from "./search.ts";
+import type { IndexedDigest } from "./search.ts";
 
 export interface ThreadAt {
   readonly itemId: number;
@@ -18,10 +17,6 @@ export interface CommentCandidate {
   readonly id: string;
   readonly parentId: string | null;
   readonly body: string;
-}
-
-export function keptCommentIds(): SQL<string> {
-  return sql<string>`(select coalesce(json_group_array(id), '[]') from (select ${threadComments.id} as id from ${threadComments} where ${threadComments.itemId} = ${items.id} and ${threadComments.generation} = ${digestGenerationBy(items.id, "current")} and ${threadComments.kept} = 1 order by ${threadComments.position}))`;
 }
 
 function selected(kept: ReadonlyArray<string>): SQL {
@@ -44,21 +39,6 @@ function commentsWhere(
       ),
     )
     .orderBy(asc(threadComments.position));
-}
-
-export function keptBodiesOfItems(db: Database, itemIds: ReadonlyArray<number>) {
-  return db
-    .select({ itemId: threadComments.itemId, body: sql<string>`${threadComments.body}` })
-    .from(threadComments)
-    .where(
-      and(
-        among(threadComments.itemId, itemIds),
-        sql`${threadComments.generation} = ${digestGenerationBy(threadComments.itemId, "current")}`,
-        eq(threadComments.kept, true),
-        isNotNull(threadComments.body),
-      ),
-    )
-    .orderBy(asc(threadComments.itemId), asc(threadComments.position));
 }
 
 export function highlightedComments(
@@ -120,15 +100,9 @@ export function keptSelection(
   db: Database,
   published: Readonly<ThreadAt>,
   kept: ReadonlyArray<string>,
-  read: Awaited<ReturnType<typeof highlightedComments>>,
 ) {
-  const keptIds = new Set(kept);
-  const comments = read.flatMap(({ id, body }) =>
-    body === null || !keptIds.has(id) ? [] : [body],
-  );
-
   return (digest: Readonly<IndexedDigest>): ReadonlyArray<BatchItem<"sqlite">> => [
     ...selectionWrites(db, published, kept),
-    ...digestIndexed(db, published.itemId, digest, comments),
+    ...digestPartWrites(db, published.itemId, digest),
   ];
 }

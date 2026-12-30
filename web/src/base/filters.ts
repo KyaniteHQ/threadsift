@@ -1,4 +1,9 @@
-import { ITEM_VIEWS, SEARCH_MAX, SOURCES } from "../../../src/core/contract/item-contract.ts";
+import {
+  DEFAULT_SORT,
+  ITEM_VIEWS,
+  SEARCH_MAX,
+  SOURCES,
+} from "../../../src/core/contract/item-contract.ts";
 import type { ItemSort, ItemView, Source } from "../../../src/core/contract/item-contract.ts";
 import { searchTerms } from "../../../src/core/contract/search-terms.ts";
 
@@ -28,7 +33,9 @@ export function viewOf({ view }: Readonly<Pick<Filters, "view">>): ItemView {
 }
 
 export function listQueryOf(filters: Readonly<Filters>, sort: ItemSort): ListQuery {
-  return { ...filters, view: viewOf(filters), sort };
+  return isSearching(filters)
+    ? { ...filters, view: "all", sort: DEFAULT_SORT }
+    : { ...filters, view: viewOf(filters), sort };
 }
 
 export function inView({ q, source, topic, tag }: Readonly<Filters>, view: ItemView): Filters {

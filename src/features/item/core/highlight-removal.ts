@@ -4,8 +4,9 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { guardedWrites, unlessRefused } from "../../../core/kernel/guards.ts";
 import { LIBRARY_CHANGED, showsLibrary } from "../../../core/library-hold/library-identity.ts";
 import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/library-identity.ts";
-import { highlights, searchParts } from "../../../core/schema/schema.ts";
+import { highlights, items, searchParts } from "../../../core/schema/schema.ts";
 import { revisionOf, revisionRead } from "./item-revision-read.ts";
+import { staleCommentParts } from "./search-comments.ts";
 
 function removalWrites(db: Database, itemId: number, highlightId: number) {
   const target = and(eq(highlights.id, highlightId), eq(highlights.itemId, itemId));
@@ -29,6 +30,7 @@ export async function removeHighlight(
       guardedWrites(db, showsLibrary(shown), [
         ...removalWrites(db, itemId, highlightId),
         revisionRead(db, itemId),
+        staleCommentParts(db, eq(items.id, itemId)),
       ] as const),
     ),
   );

@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { RefObject } from "react";
 
 import type { FilterCounts } from "../../../src/core/contract/filter-counts-contract.ts";
@@ -26,15 +26,35 @@ export interface LibraryView {
   readonly counts: FilterCounts | null;
 }
 
+export interface SearchKey {
+  readonly wanted: boolean;
+  readonly reached: () => void;
+}
+
 export interface LibraryContentProps {
   readonly look: Look;
   readonly route: Route;
   readonly arrived: boolean;
   readonly library: LibraryView["library"];
+  readonly searchKey: SearchKey;
+}
+
+function useSearchFocus(
+  { wanted, reached }: SearchKey,
+  covered: boolean,
+  field: RefObject<HTMLInputElement | null>,
+): void {
+  useEffect(() => {
+    if (!wanted || covered) return;
+
+    field.current?.focus();
+    field.current?.select();
+    reached();
+  }, [covered, field, reached, wanted]);
 }
 
 export function useLibraryView(props: LibraryContentProps): LibraryView {
-  const { route, arrived, library } = props;
+  const { route, arrived, library, searchKey } = props;
   const listPane = useRef<HTMLElement>(null);
   const searchField = useRef<HTMLInputElement>(null);
   const covered = route.openId !== null;
@@ -48,7 +68,10 @@ export function useLibraryView(props: LibraryContentProps): LibraryView {
     writes: library,
     attend: actions.attend,
     pane: listPane,
+    focusTaken: searchKey.wanted,
   });
+
+  useSearchFocus(searchKey, covered, searchField);
 
   const clearAll = useCallback(() => {
     clear();

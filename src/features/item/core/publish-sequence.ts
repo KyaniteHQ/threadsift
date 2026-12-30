@@ -63,7 +63,7 @@ function sequenced(
   text: Readonly<StoredText> | null,
 ): SettledOutcome {
   const { where, owner } = at;
-  const { title } = fields;
+  const { title, author, community } = fields;
   const stores = text !== null;
   const raised = stores && isReplaced(text.compared);
 
@@ -79,7 +79,7 @@ function sequenced(
       ...beforeParts,
       ...(title === undefined
         ? []
-        : fetchedPartWrites(db, where, { title, postText: text?.postText })),
+        : fetchedPartWrites(db, where, { title, author, community, postText: text?.postText })),
       ...afterParts,
       ...(text === null ? [] : textWrites(db, owner, text)),
     ],
@@ -108,6 +108,7 @@ export async function storedSequence(
     {
       owner: at.where,
       displayed: displayedBesideThread({ post: sequence.postText, comments: sequence.nodes }),
+      comments: sequence.nodes,
     },
     taken,
   );

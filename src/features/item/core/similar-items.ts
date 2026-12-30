@@ -1,10 +1,12 @@
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
+import type { SearchPartKind } from "../../../core/contract/search-contract.ts";
 import { hasCurrentDigest } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { items, searchParts } from "../../../core/schema/schema.ts";
-import { PART_GROUPS } from "./search-part-groups.ts";
+
+const COMPARED: ReadonlyArray<SearchPartKind> = ["digest-title", "key-points", "tags"];
 
 interface Similar {
   readonly itemId: number;
@@ -16,7 +18,7 @@ function scoredParts(sourceId: number, terms: ReadonlyArray<string>) {
   const query = terms.map((term) => `"${term}"`).join(" OR ");
 
   const kinds = sql.join(
-    PART_GROUPS.digest.map((kind) => sql`${kind}`),
+    COMPARED.map((kind) => sql`${kind}`),
     sql`, `,
   );
 

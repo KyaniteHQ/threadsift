@@ -46,8 +46,14 @@ On Cloudflare the previous Worker serves the migrated database until the new one
 
 ## Search
 
-- An Item matches when every typed word starts a word of one part. A term of one code point matches a whole token only, because a one-letter prefix scans much of the index.
-- `i`, `I`, `ı` and `İ` count as one letter, so `kiz` finds `kız` on purpose. `ß` and `ss`, ligatures, fullwidth letters, and `ё` and `е` stay different letters. This is the owner's rule.
+- An Item matches when every typed word starts a word in one of its parts, and the words may stand in different parts. On the Highlights page one quote or Note holds them all. A term of one code point matches a whole token only, because a one-letter prefix scans much of the index.
+- The filters apply before the best matches are chosen. The other way round, a filter on one website kept 2 of its 26 matches, because the other 24 were not among the 50 best of the whole library.
+- `i`, `I`, `ı` and `İ` count as one letter, and a Latin letter counts as the letter without its accent, so `kiz` finds `kız` and `cafe` finds `café` on purpose. `ß` and `ss`, ligatures, fullwidth letters, `й` and `и`, `ё` and `е`, and Greek letters with and without an accent stay different letters. This is the owner's rule.
+- Chinese, Japanese, Thai, Lao, Khmer and Burmese put no space between words. Each character of them is stored as its own word, and typed characters that follow each other match as a phrase.
+- One folding serves the index, the typed words and the marks on the page. Stored parts keep the form they were written in, so a change to the folding or to the kinds of parts needs a rebuild of every Item.
+- `fillSearch` is such a rebuild. It finds the Items without a `site` part, which every Item has after its first rebuild, whatever else is missing.
+- A comment is searchable when the Reader shows it, up to its first 100,000 characters. A write that deletes comments, or that removes the Highlight which kept one, drops the parts too.
+- Close matches come only when no Item holds every word. A mistyped word is compared with at most 300 stored words that start with the same letter, those with the same second letter first. An index of letter triples would need no such limit, but it made the database 80% larger and gave worse answers for a mistyped word.
 - The folding runs in JavaScript, so the write that changes a text also writes its search part, body and folded copy, in the same batch.
 - `node:sqlite` binds a JavaScript number as REAL, and FTS5 then ignores `rowid = ?` next to MATCH. Write `rowid = cast(? as integer)`.
 

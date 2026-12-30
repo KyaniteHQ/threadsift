@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { it } from "vitest";
 
 import { ITEM_SORTS, ITEM_VIEWS } from "../src/core/contract/item-contract.ts";
@@ -11,7 +11,6 @@ import {
 } from "../src/core/contract/item-route-wire.ts";
 import { among } from "../src/core/kernel/sql-expressions.ts";
 import { itemTags, items, tags, topics } from "../src/core/schema/schema.ts";
-import { fetchedPartWrites } from "../src/features/item/core/search.ts";
 import type { Instance } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
 import { container, storedItem } from "./reading-fixtures.ts";
@@ -32,11 +31,10 @@ const SHOWN: Readonly<Record<ItemView, ReadonlyArray<State>>> = {
   all: STATES,
 };
 
-const COMBINED = { q: "alpha", source: "article", topic: "one", tag: "red" };
+const COMBINED = { source: "article", topic: "one", tag: "red" };
 
 const FILTERS: ReadonlyArray<Readonly<Partial<typeof COMBINED>>> = [
   {},
-  { q: COMBINED.q },
   { source: COMBINED.source },
   { topic: COMBINED.topic },
   { tag: COMBINED.tag },
@@ -82,19 +80,11 @@ async function filled(instance: Instance) {
         topicId: at % 5 === 0 ? null : (topic[0]?.id ?? null),
         ...stateAt(at),
       });
-      const [first, ...rest] = fetchedPartWrites(db, eq(items.id, id), {
-        title: at % 11 === 0 ? "Beta" : "Alpha",
-        postText: "Text.",
-      });
 
-      assert.ok(first !== undefined);
-      await db.batch([
-        first,
-        ...rest,
-        ...(at % 13 === 0
-          ? []
-          : [db.insert(itemTags).values({ itemId: id, tagId: tag[0]?.id ?? 0 })]),
-      ]);
+      if (at % 13 !== 0) {
+        await db.insert(itemTags).values({ itemId: id, tagId: tag[0]?.id ?? 0 });
+      }
+
       stored.push({ id, at, ...dates });
     },
   );
@@ -106,9 +96,8 @@ function stateAt(at: number): State {
   return LIBRARY_STATES[at % LIBRARY_STATES.length] ?? STATES[0];
 }
 
-function matches(at: number, { q, source, topic, tag }: Readonly<Partial<typeof COMBINED>>) {
+function matches(at: number, { source, topic, tag }: Readonly<Partial<typeof COMBINED>>) {
   return (
-    (q === undefined || at % 11 !== 0) &&
     (source === undefined || at % 7 !== 0) &&
     (topic === undefined || at % 5 !== 0) &&
     (tag === undefined || at % 13 !== 0)

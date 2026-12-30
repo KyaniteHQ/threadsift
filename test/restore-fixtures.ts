@@ -117,7 +117,7 @@ export const settledAfterRetries = <State extends Settled>(instance: Instance, s
   );
 
 const StepReadSchema = z
-  .tuple([z.array(z.object({ id: z.number(), extras: z.string() })).min(1)])
+  .tuple([z.array(z.object({ id: z.number(), ahead: z.boolean() })).min(1)])
   .rest(z.unknown());
 
 export function afterEachBatch(

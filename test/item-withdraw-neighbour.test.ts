@@ -67,7 +67,6 @@ const WITHDRAWALS: Readonly<Record<string, Case>> = {
       written(
         repliesWithdrawn(db, itemId, {
           gone: [kept],
-          keptBodies: ["Another kept comment."],
           olderThreads: false,
           shown,
         }).writes,
@@ -122,6 +121,8 @@ const WITHDRAWALS: Readonly<Record<string, Case>> = {
     placed: "comment_id is not null and status = 'gone'",
   },
 };
+
+const PartBody = z.object({ body: z.string() });
 
 const Generations = z.object({ generation: z.number(), kept: z.number().optional() });
 
@@ -182,9 +183,12 @@ it.each(Object.entries(WITHDRAWALS))(
       }
 
       if (what === "a reply") {
-        assert.equal(
-          database.rowCount("search_parts", "item_id = 1 and body = 'Another kept comment.'"),
-          1,
+        assert.deepEqual(
+          database.rows(
+            PartBody,
+            "select body from search_parts where item_id = 1 and kind = 'comment'",
+          ),
+          [{ body: "The plain words of dave." }],
         );
       }
 

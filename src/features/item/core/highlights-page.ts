@@ -18,7 +18,7 @@ import { digests, highlights, items, notes, searchParts } from "../../../core/sc
 import { facetCounts, facetQueries, itemConditions } from "./item-filters.ts";
 import type { ItemFilters, ItemScope } from "./item-filters.ts";
 import { IMAGE_VIEW_COLUMNS } from "./media-reads.ts";
-import { partMatching } from "./search.ts";
+import { partMatching } from "./search-rank.ts";
 
 interface HighlightsRead {
   readonly entries: ReadonlyArray<Entry>;
@@ -180,7 +180,7 @@ export async function highlightsPage(
   filters: Readonly<ItemFilters>,
   cursor: PageCursor | null,
 ): Promise<HighlightsRead> {
-  const scope = { ...filters, match: undefined, ...entryMatches(filters.terms) };
+  const scope = { ...filters, ...entryMatches(filters.terms) };
 
   if (cursor !== null) {
     return { ...pageOf(await pageQuery(db, scope, cursor)), counts: null };

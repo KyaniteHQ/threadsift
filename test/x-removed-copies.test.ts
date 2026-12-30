@@ -88,6 +88,7 @@ const PLACES = [
   "items.title of x-post",
   "media.source_url",
   "related_items.reason",
+  "search_parts.body of author",
   "search_parts.body of comment",
   "search_parts.body of digest-title",
   "search_parts.body of highlight",

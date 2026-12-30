@@ -13,11 +13,12 @@ const WORDS = {
   "with hidden points": "co\u00ADoperate ",
   "outside the basic plane": "\u{10400}\u{10401}\u{10402} ",
   "behind a hidden point": "\u200Bzero, ",
+  "written without spaces": "地下鉄",
 };
 
-const FIRST_HAN = 0x4e_00;
+const FIRST_HANGUL = 0xac_00;
 
-const HAN = 20_000;
+const HANGUL = 11_000;
 
 describe("a long text is cut for the search index between words", () => {
   it.each(Object.entries(WORDS))("%s", (_name, word) => {
@@ -33,7 +34,7 @@ describe("a long text is cut for the search index between words", () => {
 
   it("and a word that is longer than a cut keeps its start", () => {
     const word = Array.from({ length: 300_000 }, (_, at) =>
-      String.fromCodePoint(FIRST_HAN + (at % HAN)),
+      String.fromCodePoint(FIRST_HANGUL + (at % HANGUL)),
     ).join("");
     const [start = "", ...rest] = partChunks("post-text", `${word} end`);
 

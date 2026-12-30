@@ -1,8 +1,8 @@
 {
+  "id": "a273402c-4e17-4826-af09-193431053417",
+  "prevId": "723a4866-31c9-4fe8-964d-54b1ffacf3d3",
   "version": "6",
   "dialect": "sqlite",
-  "id": "723a4866-31c9-4fe8-964d-54b1ffacf3d3",
-  "prevId": "91931bbe-73f9-4450-ab80-60e03b76ae3e",
   "tables": {
     "agent_tokens": {
       "name": "agent_tokens",
@@ -269,11 +269,11 @@
         "ai_tasks_item_id_items_id_fk": {
           "name": "ai_tasks_item_id_items_id_fk",
           "tableFrom": "ai_tasks",
-          "tableTo": "items",
           "columnsFrom": ["item_id"],
+          "tableTo": "items",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -406,11 +406,11 @@
         "digest_x_posts_item_id_digests_item_id_fk": {
           "name": "digest_x_posts_item_id_digests_item_id_fk",
           "tableFrom": "digest_x_posts",
-          "tableTo": "digests",
           "columnsFrom": ["item_id"],
+          "tableTo": "digests",
           "columnsTo": ["item_id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -494,11 +494,11 @@
         "digests_item_id_items_id_fk": {
           "name": "digests_item_id_items_id_fk",
           "tableFrom": "digests",
-          "tableTo": "items",
           "columnsFrom": ["item_id"],
+          "tableTo": "items",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -651,8 +651,8 @@
         "exports_one_live": {
           "name": "exports_one_live",
           "columns": ["\"copy_url\" is null"],
-          "isUnique": true,
-          "where": "\"exports\".\"state\" in ('running', 'ready')"
+          "where": "\"exports\".\"state\" in ('running', 'ready')",
+          "isUnique": true
         },
         "exports_state": {
           "name": "exports_state",
@@ -800,11 +800,11 @@
         "github_repos_item_id_items_id_fk": {
           "name": "github_repos_item_id_items_id_fk",
           "tableFrom": "github_repos",
-          "tableTo": "items",
           "columnsFrom": ["item_id"],
+          "tableTo": "items",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1007,11 +1007,11 @@
         "highlights_item_id_items_id_fk": {
           "name": "highlights_item_id_items_id_fk",
           "tableFrom": "highlights",
-          "tableTo": "items",
           "columnsFrom": ["item_id"],
+          "tableTo": "items",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1114,11 +1114,11 @@
         "item_aliases_item_id_items_id_fk": {
           "name": "item_aliases_item_id_items_id_fk",
           "tableFrom": "item_aliases",
-          "tableTo": "items",
           "columnsFrom": ["item_id"],
+          "tableTo": "items",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1178,19 +1178,19 @@
         "item_file_objects_current": {
           "name": "item_file_objects_current",
           "columns": ["restore_id", "key"],
-          "isUnique": true,
-          "where": "\"item_file_objects\".\"published\" = 1"
+          "where": "\"item_file_objects\".\"published\" = 1",
+          "isUnique": true
         }
       },
       "foreignKeys": {
         "item_file_objects_restore_id_restores_id_fk": {
           "name": "item_file_objects_restore_id_restores_id_fk",
           "tableFrom": "item_file_objects",
-          "tableTo": "restores",
           "columnsFrom": ["restore_id"],
+          "tableTo": "restores",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1238,11 +1238,11 @@
         "item_revisions_item_id_items_id_fk": {
           "name": "item_revisions_item_id_items_id_fk",
           "tableFrom": "item_revisions",
-          "tableTo": "items",
           "columnsFrom": ["item_id"],
+          "tableTo": "items",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1283,20 +1283,20 @@
         "item_tags_item_id_items_id_fk": {
           "name": "item_tags_item_id_items_id_fk",
           "tableFrom": "item_tags",
-          "tableTo": "items",
           "columnsFrom": ["item_id"],
+          "tableTo": "items",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "item_tags_tag_id_tags_id_fk": {
           "name": "item_tags_tag_id_tags_id_fk",
           "tableFrom": "item_tags",
-          "tableTo": "tags",
           "columnsFrom": ["tag_id"],
+          "tableTo": "tags",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1499,11 +1499,11 @@
         "items_topic_id_topics_id_fk": {
           "name": "items_topic_id_topics_id_fk",
           "tableFrom": "items",
-          "tableTo": "topics",
           "columnsFrom": ["topic_id"],
+          "tableTo": "topics",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1633,8 +1633,8 @@
         "jobs_one_open_per_item_kind": {
           "name": "jobs_one_open_per_item_kind",
           "columns": ["item_id", "kind"],
-          "isUnique": true,
-          "where": "\"jobs\".\"state\" <> 'done' and \"jobs\".\"item_id\" is not null"
+          "where": "\"jobs\".\"state\" <> 'done' and \"jobs\".\"item_id\" is not null",
+          "isUnique": true
         },
         "jobs_by_item": {
           "name": "jobs_by_item",
@@ -1651,29 +1651,29 @@
         "jobs_item_id_items_id_fk": {
           "name": "jobs_item_id_items_id_fk",
           "tableFrom": "jobs",
-          "tableTo": "items",
           "columnsFrom": ["item_id"],
+          "tableTo": "items",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "jobs_export_id_exports_id_fk": {
           "name": "jobs_export_id_exports_id_fk",
           "tableFrom": "jobs",
-          "tableTo": "exports",
           "columnsFrom": ["export_id"],
+          "tableTo": "exports",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "jobs_restore_id_restores_id_fk": {
           "name": "jobs_restore_id_restores_id_fk",
           "tableFrom": "jobs",
-          "tableTo": "restores",
           "columnsFrom": ["restore_id"],
+          "tableTo": "restores",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1834,11 +1834,11 @@
         "media_item_id_items_id_fk": {
           "name": "media_item_id_items_id_fk",
           "tableFrom": "media",
-          "tableTo": "items",
           "columnsFrom": ["item_id"],
+          "tableTo": "items",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1897,11 +1897,11 @@
         "notes_item_id_items_id_fk": {
           "name": "notes_item_id_items_id_fk",
           "tableFrom": "notes",
-          "tableTo": "items",
           "columnsFrom": ["item_id"],
+          "tableTo": "items",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -2085,11 +2085,11 @@
         "pending_pages_item_id_items_id_fk": {
           "name": "pending_pages_item_id_items_id_fk",
           "tableFrom": "pending_pages",
-          "tableTo": "items",
           "columnsFrom": ["item_id"],
+          "tableTo": "items",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -2144,20 +2144,20 @@
         "related_items_item_id_items_id_fk": {
           "name": "related_items_item_id_items_id_fk",
           "tableFrom": "related_items",
-          "tableTo": "items",
           "columnsFrom": ["item_id"],
+          "tableTo": "items",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "related_items_related_id_items_id_fk": {
           "name": "related_items_related_id_items_id_fk",
           "tableFrom": "related_items",
-          "tableTo": "items",
           "columnsFrom": ["related_id"],
+          "tableTo": "items",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -2330,8 +2330,8 @@
         "restores_one_open": {
           "name": "restores_one_open",
           "columns": ["1"],
-          "isUnique": true,
-          "where": "\"restores\".\"state\" in ('uploading', 'running', 'paused', 'cancelling', 'cancel-failed')"
+          "where": "\"restores\".\"state\" in ('uploading', 'running', 'paused', 'cancelling', 'cancel-failed')",
+          "isUnique": true
         }
       },
       "foreignKeys": {},
@@ -2442,20 +2442,20 @@
         "search_parts_item_id_items_id_fk": {
           "name": "search_parts_item_id_items_id_fk",
           "tableFrom": "search_parts",
-          "tableTo": "items",
           "columnsFrom": ["item_id"],
+          "tableTo": "items",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "search_parts_highlight_id_highlights_id_fk": {
           "name": "search_parts_highlight_id_highlights_id_fk",
           "tableFrom": "search_parts",
-          "tableTo": "highlights",
           "columnsFrom": ["highlight_id"],
+          "tableTo": "highlights",
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2657,11 +2657,11 @@
         "supplied_digests_item_id_items_id_fk": {
           "name": "supplied_digests_item_id_items_id_fk",
           "tableFrom": "supplied_digests",
-          "tableTo": "items",
           "columnsFrom": ["item_id"],
+          "tableTo": "items",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -2830,11 +2830,11 @@
         "thread_comments_item_id_source_items_id_source_fk": {
           "name": "thread_comments_item_id_source_items_id_source_fk",
           "tableFrom": "thread_comments",
-          "tableTo": "items",
           "columnsFrom": ["item_id", "source"],
+          "tableTo": "items",
           "columnsTo": ["id", "source"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -2888,11 +2888,11 @@
         "threads_item_id_source_items_id_source_fk": {
           "name": "threads_item_id_source_items_id_source_fk",
           "tableFrom": "threads",
-          "tableTo": "items",
           "columnsFrom": ["item_id", "source"],
+          "tableTo": "items",
           "columnsTo": ["id", "source"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -2968,11 +2968,11 @@
         "threadsift_bot_token_id_agent_tokens_id_fk": {
           "name": "threadsift_bot_token_id_agent_tokens_id_fk",
           "tableFrom": "threadsift_bot",
-          "tableTo": "agent_tokens",
           "columnsFrom": ["token_id"],
+          "tableTo": "agent_tokens",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -3132,11 +3132,11 @@
         "x_api_item_spend_item_id_items_id_fk": {
           "name": "x_api_item_spend_item_id_items_id_fk",
           "tableFrom": "x_api_item_spend",
-          "tableTo": "items",
           "columnsFrom": ["item_id"],
+          "tableTo": "items",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -3307,20 +3307,20 @@
         "x_authors_item_id_items_id_fk": {
           "name": "x_authors_item_id_items_id_fk",
           "tableFrom": "x_authors",
-          "tableTo": "items",
           "columnsFrom": ["item_id"],
+          "tableTo": "items",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "x_authors_picture_media_id_media_id_fk": {
           "name": "x_authors_picture_media_id_media_id_fk",
           "tableFrom": "x_authors",
-          "tableTo": "media",
           "columnsFrom": ["picture_media_id"],
+          "tableTo": "media",
           "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -3618,11 +3618,11 @@
         "x_posts_item_id_items_id_fk": {
           "name": "x_posts_item_id_items_id_fk",
           "tableFrom": "x_posts",
-          "tableTo": "items",
           "columnsFrom": ["item_id"],
+          "tableTo": "items",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -3720,11 +3720,11 @@
         "x_verifications_item_id_items_id_fk": {
           "name": "x_verifications_item_id_items_id_fk",
           "tableFrom": "x_verifications",
-          "tableTo": "items",
           "columnsFrom": ["item_id"],
+          "tableTo": "items",
           "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -3735,9 +3735,9 @@
   "views": {},
   "enums": {},
   "_meta": {
+    "columns": {},
     "schemas": {},
-    "tables": {},
-    "columns": {}
+    "tables": {}
   },
   "internal": {
     "indexes": {

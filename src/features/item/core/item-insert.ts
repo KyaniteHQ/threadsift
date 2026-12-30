@@ -6,6 +6,7 @@ import { items } from "../../../core/schema/schema.ts";
 import type { ItemRow } from "../../../core/schema/schema.ts";
 import { waitingLinksRemoved } from "../../../core/waiting-links/waiting-rows.ts";
 import { addedWithinBudget } from "../../access/core/agent-token-budget.ts";
+import { linkPartWrites } from "./search-link.ts";
 
 export function itemInsert(
   db: Database,
@@ -41,6 +42,7 @@ export function itemInsert(
       : [
           ...addedWithinBudget(db, { addedByToken, normalizedUrl, savedAt }, inserted),
           waitingLinksRemoved(db, [normalizedUrl]),
+          ...linkPartWrites(db, [{ source, normalizedUrl, originalUrl }]),
         ],
     read: (resultOf) => resultOf(inserted).length > 0,
   };

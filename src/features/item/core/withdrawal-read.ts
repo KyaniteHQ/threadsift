@@ -35,7 +35,7 @@ function stateReads(db: Database, itemId: number) {
   return [libraryHoldRead(db), state] as const;
 }
 
-function markedCommentReads(db: Database, itemId: number) {
+function commentReads(db: Database, itemId: number) {
   return [
     db
       .select(getTableColumns(highlights))
@@ -49,7 +49,6 @@ function markedCommentReads(db: Database, itemId: number) {
         and(
           eq(threadComments.itemId, itemId),
           sql`${threadComments.generation} is (${latestGeneration(itemId)})`,
-          sql`${threadComments.id} in (select ${highlights.commentId} from ${highlights} where ${highlights.itemId} = ${itemId})`,
         ),
       ),
   ] as const;
@@ -109,7 +108,7 @@ export async function replyWithdrawalRead(db: Database, itemId: number) {
     await db.batch([
       copiesOf(db, itemId),
       ...stateReads(db, itemId),
-      ...markedCommentReads(db, itemId),
+      ...commentReads(db, itemId),
       db
         .selectDistinct({
           id: threadComments.id,
@@ -163,7 +162,7 @@ export async function passageWithdrawalRead(db: Database, itemId: number) {
   ] = await db.batch([
     copiesOf(db, itemId),
     ...stateReads(db, itemId),
-    ...markedCommentReads(db, itemId),
+    ...commentReads(db, itemId),
     ...passageReads(db, itemId),
     ...authorsShownReads(db, itemId),
     db

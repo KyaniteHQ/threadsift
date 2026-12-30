@@ -84,6 +84,7 @@ export function useReaderControls({
   attend,
   writes,
   pane,
+  focusTaken,
 }: Readonly<{
   list: ListState;
   query: string;
@@ -91,6 +92,7 @@ export function useReaderControls({
   attend: (attention: Attention) => void;
   writes: Writes;
   pane: RefObject<HTMLElement | null>;
+  focusTaken: boolean;
 }>): ReaderState {
   const { openId } = route;
   const reading = useReading(list, route, query);
@@ -102,7 +104,7 @@ export function useReaderControls({
     remove,
   });
 
-  useReturnFocus({ list, openId, reading, attend, pane, heirRef });
+  useReturnFocus({ list, openId, reading, attend, pane, heirRef, focusTaken });
 
   return { open: navigation.open, controls };
 }

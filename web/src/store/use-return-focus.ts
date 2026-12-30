@@ -18,6 +18,7 @@ export function useReturnFocus({
   attend,
   pane,
   heirRef,
+  focusTaken,
 }: Readonly<{
   list: ListState;
   openId: number | null;
@@ -25,6 +26,7 @@ export function useReturnFocus({
   attend: (attention: Attention) => void;
   pane: RefObject<HTMLElement | null>;
   heirRef: RefObject<Heir | null>;
+  focusTaken: boolean;
 }>): void {
   const open = useRef({ id: openId, start });
 
@@ -36,6 +38,8 @@ export function useReturnFocus({
 
     const deleted = heirRef.current;
     heirRef.current = null;
+
+    if (focusTaken) return;
 
     const rows = list.status === "ready" ? drawnRows(list) : [];
 
@@ -55,5 +59,5 @@ export function useReturnFocus({
     const target = field === null ? null : document.querySelector<HTMLElement>(field);
 
     (target ?? pane.current)?.focus({ preventScroll: true });
-  }, [attend, heirRef, list, openId, pane, start]);
+  }, [attend, heirRef, list, openId, pane, focusTaken, start]);
 }

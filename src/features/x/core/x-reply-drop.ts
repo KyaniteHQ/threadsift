@@ -52,12 +52,8 @@ async function attempted(
   const redigest = digested
     ? redigested(db, itemId, { generation: item.generation, comments })
     : null;
-  const kept = stored.flatMap(({ id, kept: isKept, body }) =>
-    isKept && !gone.has(id) && body !== null ? [body] : [],
-  );
   const drop = repliesWithdrawn(db, itemId, {
     gone: replyIds,
-    keptBodies: redigest === null ? kept : [],
     olderThreads: redigest !== null,
     shown,
   });

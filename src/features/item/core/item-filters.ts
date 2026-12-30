@@ -15,7 +15,6 @@ import type { Naming } from "../../../core/kernel/link-naming.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { inArray } from "../../../core/kernel/sql-expressions.ts";
 import { TOPIC_COLOR, itemTags, items, tags, topics } from "../../../core/schema/schema.ts";
-import { matching } from "./search.ts";
 
 export interface ItemFilters {
   readonly terms: ReadonlyArray<string>;
@@ -26,7 +25,7 @@ export interface ItemFilters {
   readonly link: Naming | undefined;
 }
 
-export type ItemScope = Omit<ItemFilters, "terms"> & { readonly match: SQL | undefined };
+export type ItemScope = Omit<ItemFilters, "terms"> & { readonly match?: SQL | undefined };
 
 interface TypedFilters {
   readonly q?: string | undefined;
@@ -56,13 +55,6 @@ export async function itemFilters(
     topic: keyOf(typed.topic),
     tag: keyOf(typed.tag),
     link: typed.url === undefined ? undefined : await namingOf(db, typed.url),
-  };
-}
-
-export function listScope(filters: Readonly<ItemFilters>): ItemScope {
-  return {
-    ...filters,
-    match: filters.terms.length === 0 ? undefined : matching(filters.terms),
   };
 }
 

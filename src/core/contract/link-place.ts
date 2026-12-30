@@ -1,7 +1,7 @@
 import { REDDIT_PATH_PREFIXES, parseLink, segmentsOf, withoutGitSuffix } from "./links.ts";
 import type { Link } from "./links.ts";
 
-interface LinkPlace extends Link {
+export interface LinkPlace extends Link {
   readonly originalUrl: string;
   readonly community: string | null;
 }
@@ -16,30 +16,36 @@ export function spellingOf({
     : normalizedUrl;
 }
 
-export function whereOf({
+export function communityName(community: string): string {
+  return `r/${community}`;
+}
+
+export function communityOf({
   source,
-  kind,
-  normalizedUrl,
   originalUrl,
   community,
-}: Readonly<LinkPlace>): string {
+}: Readonly<Pick<LinkPlace, "source" | "originalUrl" | "community">>): string | null {
+  if (community !== null) return communityName(community);
+  if (source !== "reddit") return null;
+
+  const [first = "", second = ""] = segmentsOf(new URL(originalUrl).pathname);
+
+  if (second === "" || !REDDIT_PATH_PREFIXES.has(first)) return null;
+
+  return first === "r" ? communityName(second) : `u/${second}`;
+}
+
+export function whereOf(link: Readonly<LinkPlace>): string {
+  const { kind, normalizedUrl, originalUrl } = link;
+  const community = communityOf(link);
+
+  if (community !== null) return community;
+
   const { host } = new URL(normalizedUrl);
 
   const [first = "", second = ""] = segmentsOf(
     new URL(spellingOf({ normalizedUrl, originalUrl })).pathname,
   );
-
-  if (community !== null) {
-    return `r/${community}`;
-  }
-
-  if (source === "reddit") {
-    const [pastedFirst = "", pastedSecond = ""] = segmentsOf(new URL(originalUrl).pathname);
-
-    if (pastedSecond !== "" && REDDIT_PATH_PREFIXES.has(pastedFirst)) {
-      return pastedFirst === "r" ? `r/${pastedSecond}` : `u/${pastedSecond}`;
-    }
-  }
 
   if (kind === "x-post" && first !== "i") {
     return `@${first}`;

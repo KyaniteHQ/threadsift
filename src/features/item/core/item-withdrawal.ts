@@ -5,20 +5,11 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { highlights, items, searchParts } from "../../../core/schema/schema.ts";
 import type { HighlightRow, ItemRow } from "../../../core/schema/schema.ts";
-import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
 import { reanchoredComments, reanchoredPost } from "./highlight-places.ts";
 import type { DisplayedAfter } from "./highlight-places.ts";
-import { PART_GROUPS } from "./search-part-groups.ts";
-import { commentPartWrites, fetchedPartWrites, itemPartsDropped } from "./search.ts";
-
-const DIGESTED_PARTS = [...PART_GROUPS.digest, ...PART_GROUPS.comments] as const;
-
-const CONTENT_PARTS: ReadonlyArray<SearchPartKind> = [
-  ...DIGESTED_PARTS,
-  "title",
-  "post-text",
-  "highlight",
-];
+import { commentPartWrites } from "./search-comments.ts";
+import { DIGEST_PART_KINDS, WITHDRAWN_PART_KINDS } from "./search-part-facts.ts";
+import { fetchedPartWrites, itemPartsDropped } from "./search.ts";
 
 function highlightsDropped(db: Database, itemId: number, ids: ReadonlyArray<number>) {
   return [
@@ -29,7 +20,11 @@ function highlightsDropped(db: Database, itemId: number, ids: ReadonlyArray<numb
   ] as const;
 }
 
-function commentHighlightsDropped(db: Database, itemId: number, commentIds: ReadonlyArray<string>) {
+export function commentHighlightsDropped(
+  db: Database,
+  itemId: number,
+  commentIds: ReadonlyArray<string>,
+) {
   const held = and(eq(highlights.itemId, itemId), among(highlights.commentId, commentIds));
 
   return [
@@ -76,7 +71,7 @@ function regeneratedItem(
 
 export function itemContentDropped(db: Database, itemId: number) {
   return [
-    itemPartsDropped(db, itemId, CONTENT_PARTS),
+    itemPartsDropped(db, itemId, WITHDRAWN_PART_KINDS),
     db.delete(highlights).where(eq(highlights.itemId, itemId)),
   ] as const;
 }
@@ -98,25 +93,10 @@ export function redigestedItem(
   { generation, comments, fetched }: Readonly<Redigested>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [
-    itemPartsDropped(db, itemId, DIGESTED_PARTS),
+    itemPartsDropped(db, itemId, DIGEST_PART_KINDS),
     ...reanchoredComments(db, itemId, comments.held, comments.staying),
     regeneratedItem(db, itemId, generation, fetched),
-  ];
-}
-
-export interface RepliesGone {
-  readonly gone: ReadonlyArray<string>;
-  readonly keptBodies: ReadonlyArray<string>;
-}
-
-export function withdrawnReplies(
-  db: Database,
-  itemId: number,
-  { gone, keptBodies }: Readonly<RepliesGone>,
-): ReadonlyArray<BatchItem<"sqlite">> {
-  return [
-    ...commentHighlightsDropped(db, itemId, gone),
-    ...commentPartWrites(db, itemId, keptBodies),
+    ...commentPartWrites(db, eq(items.id, itemId), comments.staying),
   ];
 }
 

@@ -70,6 +70,7 @@ export function loaded(
     counts: answer.counts,
     loadedAt: Date.now(),
     filters: answer.filters,
+    search: answer.search ?? null,
     next: answer.next,
     more: "idle",
   };

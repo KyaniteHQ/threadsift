@@ -8,7 +8,7 @@ import { digestWithdrawn } from "../src/core/digest-state/digest-withdraw.ts";
 import type { Database } from "../src/core/kernel/database.ts";
 import { guardHolds } from "../src/core/kernel/guards.ts";
 import { commit, written } from "../src/core/library-hold/change.ts";
-import { knownTags, placedDigest } from "../src/features/catalog/core/digest-placed.ts";
+import { knownNames, placedDigest } from "../src/features/catalog/core/digest-placed.ts";
 import { relatedAfterDigest } from "../src/features/related/core/related-after-digest.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
 
@@ -91,7 +91,7 @@ const DIGEST = {
 };
 
 const placing = async (db: Database, digest: Readonly<SuppliedDigest>) =>
-  placedDigest(db, digest, await knownTags(db, digest));
+  placedDigest(db, digest, await knownNames(db, digest));
 
 const Named = z.object({ name: z.string() });
 
@@ -108,6 +108,7 @@ it("places a Digest under a known Topic, with the stored names of known Tags, an
   inLibrary(async (db, rows) => {
     const placed = await placing(db, DIGEST);
 
+    assert.equal(placed.topicName, "Cooking");
     assert.deepEqual(placed.tagNames, ["SQLite", "Pasta"]);
     assert.ok((await commit(db, { placed: written(placed.writes(1)) })) !== null);
     assert.equal(rows.rowCount("items", "id = 1 and topic_id = 2"), 1);

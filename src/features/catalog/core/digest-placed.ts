@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
@@ -33,24 +33,35 @@ function catalogEntries(digest: NamedDigest) {
 
 type CatalogEntries = Readonly<ReturnType<typeof catalogEntries>>;
 
-export async function knownTags(
-  db: Database,
-  digest: NamedDigest,
-): Promise<ReadonlyMap<string, string>> {
-  const known = await db
-    .select({ key: tags.key, name: tags.name })
-    .from(tags)
-    .where(amongJson(tags.key, catalogEntries(digest).tagKeys));
-
-  return new Map(known.map(({ key, name }) => [key, name]));
+export interface KnownNames {
+  readonly topic: string | null;
+  readonly tags: ReadonlyMap<string, string>;
 }
 
-function storedTagNames(known: ReadonlyMap<string, string>, entries: CatalogEntries) {
-  const wanted = entries.tags.map(({ key, name }) => ({ key, name: known.get(key) ?? name }));
+export async function knownNames(db: Database, digest: NamedDigest): Promise<KnownNames> {
+  const entries = catalogEntries(digest);
+  const [[topic], known] = await db.batch([
+    db.select({ name: topics.name }).from(topics).where(eq(topics.key, entries.topic.key)),
+    db
+      .select({ key: tags.key, name: tags.name })
+      .from(tags)
+      .where(amongJson(tags.key, entries.tagKeys)),
+  ]);
 
   return {
-    names: wanted.map(({ name }) => name),
-    current: sql`not exists (select 1 from json_each(${JSON.stringify(wanted)}) as wanted join ${tags} on ${tags.key} = json_extract(wanted.value, '$.key') where ${tags.name} is not json_extract(wanted.value, '$.name'))`,
+    topic: topic?.name ?? null,
+    tags: new Map(known.map(({ key, name }) => [key, name])),
+  };
+}
+
+function storedNames(known: KnownNames, { topic, tags: named }: CatalogEntries) {
+  const topicName = known.topic ?? topic.name;
+  const wanted = named.map(({ key, name }) => ({ key, name: known.tags.get(key) ?? name }));
+
+  return {
+    topicName,
+    tagNames: wanted.map(({ name }) => name),
+    current: sql`not exists (select 1 from ${topics} where ${topics.key} = ${topic.key} and ${topics.name} is not ${topicName}) and not exists (select 1 from json_each(${JSON.stringify(wanted)}) as wanted join ${tags} on ${tags.key} = json_extract(wanted.value, '$.key') where ${tags.name} is not json_extract(wanted.value, '$.name'))`,
   };
 }
 
@@ -100,23 +111,18 @@ function linkingWrites(db: Database, itemId: number, entries: CatalogEntries) {
 }
 
 export interface PlacedDigest {
+  readonly topicName: string;
   readonly tagNames: ReadonlyArray<string>;
   readonly current: SQL;
   readonly knownAt: (version: number) => SQL;
   readonly writes: (itemId: number) => ReadonlyArray<BatchItem<"sqlite">>;
 }
 
-export function placedDigest(
-  db: Database,
-  digest: NamedDigest,
-  known: ReadonlyMap<string, string>,
-): PlacedDigest {
+export function placedDigest(db: Database, digest: NamedDigest, known: KnownNames): PlacedDigest {
   const entries = catalogEntries(digest);
-  const tagNames = storedTagNames(known, entries);
 
   return {
-    tagNames: tagNames.names,
-    current: tagNames.current,
+    ...storedNames(known, entries),
     knownAt: (version) => catalogCurrent(version, entries),
     writes: (itemId) => linkingWrites(db, itemId, entries),
   };
