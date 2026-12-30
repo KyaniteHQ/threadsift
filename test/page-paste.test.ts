@@ -22,6 +22,8 @@ const TOO_LONG = `https://new.invalid/${"a".repeat(BODY_LIMIT_BYTES)}`;
 
 const NOT_KEPT = [...PRIVATE, TOO_LONG];
 
+const NEXT = "https://new.invalid/2";
+
 const NEW = 201;
 
 const KNOWN = 200;
@@ -110,7 +112,7 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
     );
   });
 
-  it("keeps the links of a list that were refused or too long in the field, but never over typed text", async (t) => {
+  it("keeps the refused and too long links of a list whole in the field, but never over typed text", async (t) => {
     const { instance } = await instanceBefore(t, ["new.invalid"], webPage);
 
     fetchStandIn((path, init) => instance.request(path, init));
@@ -131,14 +133,30 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
     await ended();
     assert.equal(paste().value, NOT_KEPT.join(" "));
 
+    const { value: kept } = paste();
+    const end = kept.length;
+
+    paste().pasteMany({
+      clipboardData: { getData: () => NEXT },
+      currentTarget: { value: kept, selectionStart: end, selectionEnd: end },
+      preventDefault: () => {},
+    });
+    await drawn();
+    assert.equal(paste().value, [...NOT_KEPT, NEXT].join(" "));
+
+    const edited = [...NOT_KEPT.slice(1), NEXT];
+    const typedOn = `${edited.join(" ")} https://`;
+
+    paste().change({ target: { value: edited.join(" ") } });
+    await drawn();
     paste().submit(NO_WAIT);
-    paste().change({ target: { value: LINK } });
+    paste().change({ target: { value: typedOn } });
     await ended();
 
     const { shown, value } = paste();
 
     assert.ok(shown?.kind === "many");
-    assert.deepEqual(shown.links, NOT_KEPT);
-    assert.equal(value, LINK);
+    assert.deepEqual(shown.links, edited);
+    assert.equal(value, typedOn);
   });
 });

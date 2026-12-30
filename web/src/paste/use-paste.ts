@@ -187,15 +187,13 @@ type PasteOptions = Readonly<{
 }>;
 
 function usePasteSaving({
-  typed,
-  setValue,
+  takeLinks,
   shown,
   queue: { next, taken },
   ...inputs
 }: Readonly<
   SaveInputs & {
-    typed: () => ReadonlyArray<string>;
-    setValue: (value: string) => void;
+    takeLinks: () => ReadonlyArray<string>;
     shown: Readonly<Shown> | null;
     queue: PasteQueue;
     landed: () => void;
@@ -215,19 +213,21 @@ function usePasteSaving({
   const submit = useCallback(
     (event: Readonly<Pick<Event, "preventDefault">>) => {
       event.preventDefault();
-      const links = typed();
+
+      if (saving) return;
+
+      const links = takeLinks();
       const [url = ""] = links;
 
       if (links.length > 1) {
         sendAll(links);
-      } else if (url !== "") {
-        setValue(url);
-        guard(() => saveValue({ kind: "paste", url }, "field"));
-      } else if (!saving) {
+      } else if (url === "") {
         void saveValue({ kind: "paste", url }, "field");
+      } else {
+        guard(() => saveValue({ kind: "paste", url }, "field"));
       }
     },
-    [guard, saveValue, saving, sendAll, setValue, typed],
+    [guard, saveValue, saving, sendAll, takeLinks],
   );
 
   const retry = useCardRetry(shown, guard, saveValue, send);
@@ -259,13 +259,12 @@ export function usePaste({ save, focusOnMount, items, queue, open, toCard, lande
   useFocusOnMount(field, focusOnMount);
 
   const card = { shown, setShown, focusField, release };
-  const { settled, typed, ...input } = usePasteField({ ...card, value, setValue, numbered });
+  const { settled, takeLinks, ...input } = usePasteField({ ...card, value, setValue, numbered });
   const { stop, ...saving } = usePasteSaving({
     ...card,
     numbered,
     settled,
-    typed,
-    setValue,
+    takeLinks,
     queue,
     save,
     open,

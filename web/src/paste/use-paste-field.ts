@@ -1,5 +1,5 @@
 import { useCallback, useRef } from "react";
-import type { ClipboardEvent, Dispatch, DragEvent, SetStateAction } from "react";
+import type { Dispatch, DragEvent, SetStateAction } from "react";
 
 import { linksOf } from "../../../src/core/contract/import-list.ts";
 import type { NoticeKey } from "../base/text.ts";
@@ -9,19 +9,24 @@ import type { SetShown } from "./shown.ts";
 
 const LINE_END = /[\r\n]/u;
 
+const SPACE = /\s+/u;
+
 const textOf = (links: ReadonlyArray<string>): string => links.join(" ");
 
 function linksTyped(value: string, picked: ReadonlyArray<string>): ReadonlyArray<string> {
-  if (textOf(picked) === value) return picked;
+  const exact = new Set(picked);
+  const words = value.trim().split(SPACE);
+  const others = linksOf(textOf(words.filter((word) => !exact.has(word))));
+  const links = [...new Set([...words.filter((word) => exact.has(word)), ...others])];
 
-  const typed = value.trim();
-  const links = linksOf(typed);
-
-  return links.length > 0 ? links : [typed];
+  return links.length > 0 ? links : [value.trim()];
 }
 
-const sameLinks = (left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean =>
-  left.length === right.length && left.every((link, at) => link === right[at]);
+interface PasteInto {
+  readonly clipboardData: Pick<DataTransfer, "getData">;
+  readonly currentTarget: Pick<HTMLInputElement, "selectionStart" | "selectionEnd" | "value">;
+  readonly preventDefault: () => void;
+}
 
 interface FieldInputs {
   readonly value: string;
@@ -69,15 +74,17 @@ export function usePasteField({
   );
 
   const pasteMany = useCallback(
-    (event: ClipboardEvent<HTMLInputElement>) => {
+    (event: PasteInto) => {
       const text = event.clipboardData.getData("text/plain").trim();
       const links = linksOf(text);
-
-      if (links.length === 0 || (links.length === 1 && !LINE_END.test(text))) return;
 
       const { selectionStart, selectionEnd, value: typed } = event.currentTarget;
       const replaces = selectionStart === 0 && selectionEnd === typed.length;
       const before = replaces ? [] : linksTyped(typed, picked.current);
+      const joins =
+        selectionStart === selectionEnd && before.some((link) => picked.current.includes(link));
+
+      if (links.length === 0 || (links.length === 1 && !LINE_END.test(text) && !joins)) return;
 
       event.preventDefault();
       fill([...new Set([...before, ...links])].filter((link) => link !== ""));
@@ -121,19 +128,20 @@ export function usePasteField({
 
   const settled = useCallback(
     (sent: ReadonlyArray<string>, notKept: ReadonlyArray<string>) => {
-      const held = picked.current;
-
-      if (sameLinks(held, sent)) picked.current = notKept;
-
-      setValue((current) =>
-        sameLinks(linksTyped(current, held), sent) ? textOf(notKept) : current,
-      );
+      setValue((current) => (current === textOf(sent) ? textOf(notKept) : current));
       release();
     },
     [release, setValue],
   );
 
-  const typed = useCallback(() => linksTyped(value, picked.current), [value]);
+  const takeLinks = useCallback(() => {
+    const links = linksTyped(value, picked.current);
 
-  return { change, pasteMany, choose, drop, settled, typed };
+    picked.current = links;
+    setValue(textOf(links));
+
+    return links;
+  }, [setValue, value]);
+
+  return { change, pasteMany, choose, drop, settled, takeLinks };
 }
