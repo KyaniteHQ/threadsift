@@ -2,7 +2,6 @@ import { sql } from "drizzle-orm";
 
 import { refusedAi } from "../../../core/contract/ai-contract.ts";
 import { VERIFY_DEADLINE_MS } from "../../../core/contract/grok-bot-contract.ts";
-import { hasKind } from "../../../core/contract/provider-families.ts";
 import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { whileOpen } from "../../../core/library-hold/restore-hold.ts";
@@ -51,7 +50,7 @@ export function verifyProvider(
   return whileOpen(async () => {
     const ai = await loadAiConfig(ports);
 
-    return ai.readiness === "ready" && hasKind("bot", ai)
+    return ai.readiness === "bot"
       ? asVerified(await verifiedByBot(ports, sample, signal))
       : verifyAi(ports, ai, sample, signal);
   });

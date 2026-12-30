@@ -3,13 +3,11 @@ import { storeInLibrary } from "./entered-library.ts";
 
 export const RESTORE_FINGERPRINTS = "threadsift.restore.";
 
-export const MODEL_LAYOUTS = "threadsift.model-layouts.";
-
 export const READING_ITEM = "threadsift.reading.";
 
 export const READING_PLACES = "threadsift:reading-places";
 
-export const PREFIXES = [RESTORE_FINGERPRINTS, MODEL_LAYOUTS, READING_ITEM] as const;
+export const PREFIXES = [RESTORE_FINGERPRINTS, READING_ITEM] as const;
 
 type StoragePrefix = (typeof PREFIXES)[number];
 

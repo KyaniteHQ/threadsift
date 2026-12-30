@@ -64,8 +64,7 @@ const PROGRESS_ONE = "{done} of {count} link";
 const PROGRESS_MANY = "{done} of {count} links";
 const STOPPED = "Import stopped with {done} of {total} links handled.";
 
-const PLAN_NOTICE =
-  "Your provider is {provider}, so an import can use up your plan’s limits. A provider with an API key is a better fit.";
+const PLAN_NOTICE = "Your provider is {provider}, so an import can use up your plan’s limits.";
 
 const FAILED = {
   restoring:

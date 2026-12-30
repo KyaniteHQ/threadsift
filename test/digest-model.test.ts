@@ -6,6 +6,7 @@ import { z } from "zod";
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { MAX_STALE_REQUEUES } from "../src/core/jobs/job-retry.ts";
 import { DIGEST_INSTRUCTIONS } from "../src/features/digest/core/digest-prompt.ts";
+import { fakeAnswer, fakeFailure } from "../tools/sample-instance/fake-claude.ts";
 import { openJobOfKind } from "./bot-task-fixtures.ts";
 import { fakeModel } from "./fake-model.ts";
 import { generationOf } from "./grok-bot-provider-fixtures.ts";
@@ -43,7 +44,7 @@ describe("a Digest that the model writes", () => {
       if (prompt.startsWith(DIGEST_INSTRUCTIONS)) asked += 1;
       await whileWriting();
 
-      return busy ? null : DIGEST;
+      return busy ? fakeFailure(503) : fakeAnswer(DIGEST);
     });
     instance = await Instance.start({ secretKey: SECRET_KEY, model: model.url });
     await instance.setUp();

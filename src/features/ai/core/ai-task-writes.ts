@@ -6,7 +6,6 @@ import type {
   GROK_BOT_EXECUTOR,
   TEXT_DROPPED,
 } from "../../../core/ai-tasks/ai-task-state.ts";
-import type { AiConnection } from "../../../core/contract/ai-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { heldBatch } from "../../../core/library-hold/restore-hold.ts";
 
@@ -20,7 +19,7 @@ export const VERIFICATION = { purpose: "verify", release: null } as const satisf
 
 type TextHolder =
   | { readonly executor: typeof GROK_BOT_EXECUTOR; readonly inputs: string }
-  | ({ readonly executor: AiConnection["kind"] } & typeof TEXT_DROPPED);
+  | ({ readonly executor: "cli" } & typeof TEXT_DROPPED);
 
 export type NewTask = TaskPurpose &
   TextHolder &

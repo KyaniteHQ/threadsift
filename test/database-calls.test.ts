@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
+import { fakeAnswer } from "../tools/sample-instance/fake-claude.ts";
 import { openJobOfKind } from "./bot-task-fixtures.ts";
 import { countedCalls } from "./database-calls.ts";
 import { exportedZip, savedLibrary, stoppedExport } from "./export-restore-fixtures.ts";
@@ -50,7 +51,7 @@ describe("the database calls of an action, each of which waits on Cloudflare", (
   let model: Listening;
 
   beforeEach(async () => {
-    model = await fakeModel(() => DIGEST);
+    model = await fakeModel(() => fakeAnswer(DIGEST));
     instance = await Instance.start({ secretKey: SECRET_KEY, model: model.url });
     await instance.setUp();
   });

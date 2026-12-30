@@ -1,62 +1,55 @@
-import { useCallback, useMemo, useRef, useState } from "react";
-import type { ChangeEvent, RefObject } from "react";
+import { useCallback, useMemo, useRef } from "react";
+import type { ChangeEvent } from "react";
 
-import type { ModelOption, UnsetModel } from "../../../src/core/contract/ai-settings-contract.ts";
-import { isCliProvider } from "../../../src/core/contract/provider-families.ts";
+import type {
+  ModelList,
+  ModelOption,
+  UnsetModel,
+} from "../../../src/core/contract/ai-settings-contract.ts";
+import { AI_EFFORT_MAX, AI_MODEL_MAX } from "../../../src/core/contract/provider-families.ts";
+import type { CliProvider } from "../../../src/core/contract/provider-families.ts";
 import { filled } from "../base/filled.ts";
 import { FormField, joined } from "../kit/FormField.tsx";
-import type { FieldStatus } from "../kit/FormField.tsx";
-import { AI_TEXT, redirectText } from "./ai-text.ts";
+import { AI_TEXT, CLI_TEXT } from "./ai-text.ts";
 import { ChoiceList } from "./ChoiceList.tsx";
 import type { Choice } from "./ChoiceList.tsx";
-import { effortToSend, effortsFor, levelsShown, typedModel } from "./model-levels.ts";
-import {
-  MODEL_FILTER_OVER,
-  MODEL_ROWS_SHOWN,
-  ModelFilter,
-  useModelMatches,
-} from "./ModelFilter.tsx";
 import { ANOTHER_MODEL } from "./use-ai-fields.ts";
 import type { useAiFields } from "./use-ai-fields.ts";
-import { EFFORT_CONTROLS, MODEL_CONTROLS, useFocusAcrossSwap } from "./use-focus-across-swap.ts";
-import type { Listed, ListView } from "./use-model-list.ts";
 
 type Fields = ReturnType<typeof useAiFields>;
 
-type TextKind = Parameters<typeof FormField>[0]["kind"];
-
-const STATE_TEXT = {
-  "key-needed": AI_TEXT.modelsKeyNeeded,
-  "wrong-key": AI_TEXT.modelsWrongKey,
-  unreachable: AI_TEXT.modelsUnreachable,
-  "no-list": AI_TEXT.modelsNoList,
-  empty: AI_TEXT.modelsEmpty,
-  refused: AI_TEXT.modelsRefused,
-  failed: AI_TEXT.modelsFailed,
-} as const satisfies Record<
-  Exclude<Extract<ListView, { readonly kind: "unlisted" }>["reason"], "redirected">,
-  string
->;
-
-const RETRYABLE: ReadonlySet<string> = new Set(["unreachable", "failed"]);
-
 interface PickerProps {
+  readonly provider: CliProvider;
+  readonly listed: ModelList;
   readonly fields: Fields;
-  readonly kind: TextKind;
   readonly disabled: boolean;
-  readonly help: string | undefined;
 }
 
-function statusOf(view: ListView, provider: Fields["provider"], retry: () => void): FieldStatus {
-  if (view.kind === "loading") return { text: AI_TEXT.modelsLoading, kind: "loading" };
+const TYPED = { type: "text", autoComplete: "off", required: false } as const;
 
-  if (view.kind !== "unlisted") return { text: "", kind: "idle" };
+const MODEL_KIND = { ...TYPED, name: "model", maxLength: AI_MODEL_MAX } as const;
 
-  const text = view.reason === "redirected" ? redirectText(provider) : STATE_TEXT[view.reason];
+const EFFORT_KIND = { ...TYPED, name: "effort", maxLength: AI_EFFORT_MAX } as const;
 
-  if (!RETRYABLE.has(view.reason)) return { text, kind: "stopped" };
+function modelHelp({ provider, fields: { recommendation } }: PickerProps): string | undefined {
+  const { modelHelp: fallback, catalogHelp } = CLI_TEXT[provider];
+  const model =
+    recommendation === undefined
+      ? fallback
+      : filled(AI_TEXT.recommendedModelHelp, { model: recommendation.model });
 
-  return { text, kind: "stopped", retry: { label: AI_TEXT.modelsTryAgain, run: retry } };
+  return joined(model, catalogHelp);
+}
+
+function isTyped({ model, modelTyped }: Fields, options: ReadonlyArray<ModelOption>): boolean {
+  return modelTyped || !(model.value === "" || options.some(({ id }) => id === model.value));
+}
+
+function effortsFor(
+  { models, unset }: ModelList,
+  model: string,
+): ReadonlyArray<string> | undefined {
+  return model === "" ? unset.efforts : models.find(({ id }) => id === model)?.efforts;
 }
 
 function choiceOf({ id, label, runs = id }: Readonly<ModelOption>): Choice {
@@ -67,12 +60,7 @@ function choiceOf({ id, label, runs = id }: Readonly<ModelOption>): Choice {
   };
 }
 
-function unsetChoice(
-  unset: Readonly<UnsetModel> | undefined,
-  options: ReadonlyArray<ModelOption>,
-): Choice {
-  const id = unset?.id;
-
+function unsetChoice({ id }: UnsetModel, options: ReadonlyArray<ModelOption>): Choice {
   if (id === undefined) return { value: "", name: AI_TEXT.defaultModel };
 
   const name = options.find((option) => option.id === id || option.runs === id)?.label ?? id;
@@ -80,103 +68,35 @@ function unsetChoice(
   return { value: "", name: filled(AI_TEXT.unsetModel, { model: name }) };
 }
 
-function withChosen(
-  shown: ReadonlyArray<ModelOption>,
-  options: ReadonlyArray<ModelOption>,
-  chosen: string,
-): ReadonlyArray<ModelOption> {
-  if (shown.some(({ id }) => id === chosen)) return shown;
-
-  const kept = options.find(({ id }) => id === chosen);
-
-  return kept === undefined ? shown : [kept, ...shown];
-}
-
-function useModelQuery(provider: Fields["provider"]) {
-  const [filter, setFilter] = useState({ provider, query: "" });
-
-  const change = useCallback(
-    (query: string) => {
-      setFilter({ provider, query });
-    },
-    [provider],
-  );
-
-  return [filter.provider === provider ? filter.query : "", change] as const;
-}
-
-function useModelSwap(fields: Fields, listed: boolean, typed: boolean) {
-  const list = useRef<HTMLDivElement>(null);
-  let mode = "text";
-
-  if (listed) mode = typed ? "other" : "list";
-
-  useFocusAcrossSwap(mode, MODEL_CONTROLS, { list, input: fields.model.ref });
-
-  return list;
-}
-
-function useChooseModel(fields: Fields, listed: Listed | null) {
-  const { changeModel, effort, provider } = fields;
-  const cli = isCliProvider(provider);
-  const chosen = effortToSend(fields);
+function useChooseModel({ changeModel, effort }: Fields, listed: ModelList) {
+  const { value: chosen, set: setEffort } = effort;
 
   return useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       const { value } = event.target;
-      const levels =
-        listed === null || value === ANOTHER_MODEL ? undefined : effortsFor(listed, value);
-      const kept = levels === undefined ? cli : levels.includes(chosen);
+      const levels = value === ANOTHER_MODEL ? undefined : effortsFor(listed, value);
 
       changeModel(event);
-      if (!kept) effort.set("");
+      if (levels?.includes(chosen) === false) setEffort("");
     },
-    [changeModel, effort, listed, cli, chosen],
+    [changeModel, setEffort, listed, chosen],
   );
 }
 
-function useModelRows(fields: Fields, { models, unset }: Readonly<Listed>) {
-  const [query, changeQuery] = useModelQuery(fields.provider);
-  const filtered = models.length > MODEL_FILTER_OVER;
-  const matching = useModelMatches(models, filtered ? query : "");
-  const shown = matching.slice(0, MODEL_ROWS_SHOWN);
-  const { provider } = fields;
-  const chosen = fields.model.value;
-
-  const choices = useMemo(() => {
-    const rows = withChosen(shown, models, chosen).map((option) => choiceOf(option));
-    const first = isCliProvider(provider) ? [unsetChoice(unset, models)] : [];
-
-    return [...first, ...rows, { value: ANOTHER_MODEL, name: AI_TEXT.otherModel }];
-  }, [provider, shown, models, unset, chosen]);
-
-  const filter = filtered ? (
-    <ModelFilter
-      query={query}
-      matches={matching.length}
-      shown={shown.length}
-      change={changeQuery}
-    />
-  ) : null;
-
-  return { choices, filter };
-}
-
-function ListedModels({
-  fields,
-  listed,
-  typed,
-  list,
-  kind,
-  disabled,
-  help,
-}: PickerProps & {
-  readonly listed: Listed;
-  readonly typed: boolean;
-  readonly list: RefObject<HTMLDivElement | null>;
-}) {
+export function ModelPicker(props: PickerProps) {
+  const { listed, fields, disabled } = props;
+  const { models, unset, source } = listed;
+  const typed = isTyped(fields, models);
+  const list = useRef<HTMLDivElement>(null);
   const choose = useChooseModel(fields, listed);
-  const { choices, filter } = useModelRows(fields, listed);
+  const choices = useMemo(
+    () => [
+      unsetChoice(unset, models),
+      ...models.map((option) => choiceOf(option)),
+      { value: ANOTHER_MODEL, name: AI_TEXT.otherModel },
+    ],
+    [models, unset],
+  );
 
   return (
     <>
@@ -187,44 +107,15 @@ function ListedModels({
         value={typed ? ANOTHER_MODEL : fields.model.value}
         change={choose}
         disabled={disabled}
-        help={joined(listed.source === "fixed" ? AI_TEXT.modelsFromDocs : undefined, help)}
+        help={joined(source === "fixed" ? AI_TEXT.modelsFromDocs : undefined, modelHelp(props))}
         error={typed ? null : fields.model.error}
-        required={kind.required}
         listRef={list}
-      >
-        {filter}
-      </ChoiceList>
+      />
       {typed ? (
-        <FormField field={fields.model} label={AI_TEXT.otherModelLabel} kind={kind} />
+        <FormField field={fields.model} label={AI_TEXT.otherModelLabel} kind={MODEL_KIND} />
       ) : null}
     </>
   );
-}
-
-export function ModelPicker(props: PickerProps) {
-  const { fields, kind, help } = props;
-  const { view, retry } = fields.models;
-  const listed = view.kind === "listed" ? view : null;
-  const typed = listed !== null && typedModel(fields.model.value, fields.modelTyped, listed.models);
-  const list = useModelSwap(fields, listed !== null, typed);
-  const tryAgain = useCallback(() => {
-    fields.model.ref.current?.focus();
-    retry();
-  }, [fields.model.ref, retry]);
-
-  if (listed === null) {
-    return (
-      <FormField
-        field={fields.model}
-        label={AI_TEXT.model}
-        kind={kind}
-        help={help}
-        status={statusOf(view, fields.provider, tryAgain)}
-      />
-    );
-  }
-
-  return <ListedModels {...props} listed={listed} typed={typed} list={list} />;
 }
 
 function effortChoices(levels: ReadonlyArray<string>): ReadonlyArray<Choice> {
@@ -234,17 +125,21 @@ function effortChoices(levels: ReadonlyArray<string>): ReadonlyArray<Choice> {
   ];
 }
 
-export function EffortPicker({ fields, kind, disabled, help }: PickerProps) {
-  const levels = levelsShown(fields);
+export function EffortPicker({ listed, fields, disabled }: PickerProps) {
+  const levels = isTyped(fields, listed.models)
+    ? listed.typedEfforts
+    : effortsFor(listed, fields.model.value);
   const list = useRef<HTMLDivElement>(null);
 
-  useFocusAcrossSwap(levels === undefined ? "text" : "list", EFFORT_CONTROLS, {
-    list,
-    input: fields.effort.ref,
-  });
-
   if (levels === undefined) {
-    return <FormField field={fields.effort} label={AI_TEXT.effort} kind={kind} help={help} />;
+    return (
+      <FormField
+        field={fields.effort}
+        label={AI_TEXT.effort}
+        kind={EFFORT_KIND}
+        help={AI_TEXT.effortHelp}
+      />
+    );
   }
 
   return (
@@ -252,10 +147,10 @@ export function EffortPicker({ fields, kind, disabled, help }: PickerProps) {
       name="effort"
       label={AI_TEXT.effort}
       choices={effortChoices(levels)}
-      value={effortToSend(fields)}
+      value={fields.effort.value}
       change={fields.effort.change}
       disabled={disabled}
-      help={help}
+      help={AI_TEXT.effortHelp}
       error={null}
       inline
       listRef={list}

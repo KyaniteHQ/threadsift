@@ -15,12 +15,12 @@ One running copy with one owner, in a container or on Cloudflare.
 _Avoid_: Server, deployment, workspace
 
 **Provider**:
-Where the agent's AI comes from: an API key, OpenRouter, Workers AI, a CLI signed in on the server, or Grok Bot.
+Where the agent's AI comes from: Claude Code or Codex signed in on the server, or Grok Bot.
 _Avoid_: Model, backend, LLM
 
 **Owner key**:
 The generated credential the owner signs in with. The Instance keeps only its digest.
-_Avoid_: Secret key, Provider key, agent token
+_Avoid_: Secret key, agent token
 
 **Demo visitor**:
 Anyone who reads an Instance that runs as a read-only demo, with no sign-in.

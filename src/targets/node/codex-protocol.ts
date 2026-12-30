@@ -1,9 +1,10 @@
 import { z } from "zod";
 
-import { apiRefusal, refusedAi } from "../../core/contract/ai-contract.ts";
+import { refusedAi } from "../../core/contract/ai-contract.ts";
 import type { AiExecution } from "../../core/contract/ai-contract.ts";
 import { splitLines } from "../../core/contract/format.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
+import { apiRefusal } from "./slotted-cli.ts";
 import type { ExitedEnd, SignIn } from "./slotted-cli.ts";
 
 const CatalogSchema = z

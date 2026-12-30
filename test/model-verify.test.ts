@@ -5,20 +5,20 @@ import { z } from "zod";
 
 import { VerifyResultSchema } from "../src/core/contract/ai-settings-contract.ts";
 import { fakeAnswer, fakeFailure } from "../tools/sample-instance/fake-claude.ts";
+import { fakeModel } from "./fake-model.ts";
 import { VERIFY_ANSWER, VERIFY_PATH } from "./grok-bot-provider-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { saveProvider } from "./library-fixtures.ts";
-import { listening } from "./loopback-server.ts";
 
 const TaskSchema = z.object({ state: z.string(), refusal: z.string().nullable() });
 
 async function verifiedWith(answer: object) {
   let asked = 0;
   await using cleanup = new AsyncDisposableStack();
-  const model = await listening(() => {
+  const model = await fakeModel(() => {
     asked += 1;
 
-    return Response.json(answer);
+    return answer;
   });
 
   cleanup.defer(model.stop);

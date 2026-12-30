@@ -77,7 +77,7 @@ Only collaborators can open a pull request (a repository setting), and no check 
 
 ## Live check
 
-- The Worker run saves no Provider, so it proves neither the HTTP and Workers AI executors on the Worker nor the scheduled handler. The container run proves the Claude Code executor. Neither presses Try again.
+- The Worker run saves no Provider, so it proves neither the Grok Bot tasks on the Worker nor the scheduled handler. The container run proves the Claude Code executor. Neither presses Try again.
 - The container run installs Claude Code with the 3-day wait, so a release that breaks the executor fails the check only days later.
 - When the owner's plan is at its usage limit, Verify fails with `provider-busy`. That is not a fault of the build.
 

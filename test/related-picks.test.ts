@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
 import { candidateDigests } from "../src/features/related/core/related-input.ts";
+import { fakeAnswer, lastLineOf } from "../tools/sample-instance/fake-claude.ts";
 import { watchedStatements } from "./database-connection.ts";
-import { fakeModel, lastLineOf } from "./fake-model.ts";
+import { fakeModel } from "./fake-model.ts";
 import { Instance } from "./instance.ts";
 import { paste, pasteInOrder, saveProvider, until } from "./library-fixtures.ts";
 import type { Listening } from "./loopback-server.ts";
@@ -52,7 +53,7 @@ describe("the Related Items that the model picks", () => {
 
       duringCall();
 
-      return { picks };
+      return fakeAnswer({ picks });
     });
     instance = await Instance.start({
       model: model.url,

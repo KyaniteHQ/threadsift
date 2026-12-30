@@ -2,30 +2,38 @@ import { sql } from "drizzle-orm";
 import { check, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 import {
-  BindingProviderSchema,
-  BotProviderSchema,
   CLI_CHOICES,
   CliProviderSchema,
-  EFFORT_PROVIDERS,
-  HttpProviderSchema,
-  OPTIONAL_KEY_PROVIDERS,
-  PROVIDER_IDS,
+  GROK_BOT_PROVIDER,
+  ProviderSchema,
 } from "../contract/provider-families.ts";
 import { listed } from "./schema-checks.ts";
 
-const HTTP = sql`(${listed(HttpProviderSchema.options)})`;
-const BINDING = sql`(${listed(BindingProviderSchema.options)})`;
+const REMOVED_HTTP_PROVIDERS = [
+  "openai-compatible",
+  "openrouter",
+  "anthropic",
+  "openai",
+  "xai",
+] as const;
+const REMOVED_BINDING_PROVIDER = "workers-ai";
+const EFFORT_PROVIDERS = ["openrouter", "anthropic", "xai", ...CliProviderSchema.options];
+
+const HTTP = sql`(${listed(REMOVED_HTTP_PROVIDERS)})`;
+const BINDING = sql`(${listed([REMOVED_BINDING_PROVIDER])})`;
 const CLI = sql`(${listed(CliProviderSchema.options)})`;
-const BOT = sql`(${listed(BotProviderSchema.options)})`;
+const BOT = sql`(${listed([GROK_BOT_PROVIDER])})`;
 const CHOICES = sql`(${listed(CLI_CHOICES)})`;
-const OPTIONAL_KEY = sql`(${listed(OPTIONAL_KEY_PROVIDERS)})`;
+const OPTIONAL_KEY = sql`(${listed(["openai-compatible"])})`;
 const WITH_EFFORT = sql`(${listed(EFFORT_PROVIDERS)})`;
 
 export const settings = sqliteTable(
   "settings",
   {
     id: integer("id").primaryKey(),
-    provider: text("provider", { enum: PROVIDER_IDS }).notNull(),
+    provider: text("provider", {
+      enum: [...REMOVED_HTTP_PROVIDERS, REMOVED_BINDING_PROVIDER, ...ProviderSchema.options],
+    }).notNull(),
     baseUrl: text("base_url"),
     model: text("model"),
     sealedKey: text("sealed_key"),

@@ -23,9 +23,7 @@ const EXCEPTION_TEXT = {
 
 export type Exception = (typeof EXCEPTION_TEXT)[keyof typeof EXCEPTION_TEXT];
 
-export function aiException({ key, settings }: AiSettingsView): Exception | null {
-  if (key === "unreadable") return EXCEPTION_TEXT.keyUnreadable;
-
+export function aiException({ settings }: AiSettingsView): Exception | null {
   return settings === null ? EXCEPTION_TEXT.notSetUp : null;
 }
 

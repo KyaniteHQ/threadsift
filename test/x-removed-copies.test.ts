@@ -7,8 +7,9 @@ import { z } from "zod";
 import { EXPORT_FILES_ROOT, ITEM_FILES_ROOT } from "../src/core/contract/file-keys.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { storedPostIds } from "../src/features/x/core/x-check-ids.ts";
+import { fakeAnswer, lastLineOf } from "../tools/sample-instance/fake-claude.ts";
 import { readyExport } from "./export-restore-fixtures.ts";
-import { fakeModel, lastLineOf } from "./fake-model.ts";
+import { fakeModel } from "./fake-model.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { jobLoopIdle, paste, saveProvider } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
@@ -208,7 +209,7 @@ async function readAndDigested(t: TestContext, answer = repeating) {
   const server = await listening((request) =>
     Response.json(answered(new URL(request.url).pathname)),
   );
-  const model = await fakeModel(answer);
+  const model = await fakeModel((prompt) => fakeAnswer(answer(prompt)));
   const instance = await Instance.start({
     secretKey: SECRET_KEY,
     xApiOrigin: server.url,

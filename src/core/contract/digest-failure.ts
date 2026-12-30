@@ -34,18 +34,15 @@ export function digestFailureOf(refusal: AiRefusal): DigestFailure {
     case "declined":
       return "text-refused";
     case "no-json":
-    case "cut-off":
       return "answer-unusable";
     case "model-not-found":
     case "invalid-effort":
       return "model-unusable";
     case "not-configured":
-    case "key-needed":
     case "secret-missing":
     case "provider-unavailable":
     case "cli-not-started":
     case "refused":
-    case "redirected":
       return "provider-unset";
     default:
       return refusal satisfies never;

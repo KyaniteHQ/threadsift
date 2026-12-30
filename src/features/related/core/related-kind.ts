@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { AI_LIST_OUTPUT_TOKENS, AI_DEADLINE_MS } from "../../../core/contract/ai-contract.ts";
+import { AI_DEADLINE_MS } from "../../../core/contract/ai-contract.ts";
 import { defineItemJob } from "../../../core/jobs/job-spec.ts";
 import { defineAiKind } from "../../ai/core/ai-kind.ts";
 import { VersionSchema, versionOf, versionsHold } from "./related-input.ts";
@@ -31,7 +31,6 @@ export const relatedKind = defineAiKind({
       input,
       basis: undefined,
       inputRevision: source.digest,
-      maxOutputTokens: AI_LIST_OUTPUT_TOKENS,
     };
   },
   publish: (db, { context, result }) => ({

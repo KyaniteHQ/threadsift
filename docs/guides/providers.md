@@ -1,14 +1,18 @@
 # Set up a Provider
 
-An API Provider needs only the fields Settings shows. Fill them in, press **Save**, then press **Verify**. When you change the Base URL, type the API key again, because Settings sends a key only to the Base URL you typed it with. For an OpenAI-compatible URL such as Ollama that accepts requests without authentication, leave **API key** blank.
+| Provider | Container | Cloudflare |
+| --- | --- | --- |
+| [Claude Code](#use-claude-code-on-the-container) | Yes | No |
+| [Codex](#use-codex-on-the-container) | Yes | No |
+| [Grok Bot](#connect-grok-bot) | Yes | Yes |
 
-A Base URL takes no query part (`?…`) and no fragment (`#…`), and Settings refuses one. Azure OpenAI works without one: use `https://<resource>.openai.azure.com/openai/v1/`, which needs no `api-version` ([Azure OpenAI v1 API](https://learn.microsoft.com/en-us/azure/foundry/openai/api-version-lifecycle)).
+On Cloudflare, Grok Bot is the only Provider, because a Worker cannot run a program. Threadsift takes no API key of an AI service.
 
 The container image ships no AI command-line tool. Everything you install or sign in to stays in its `/data` volume. In the commands below, replace `<container>` with the container's name, which is `threadsift` if you followed the README.
 
 ## Choose a model and effort
 
-For Claude Code and Codex, use **Model and effort** in Settings to choose what runs. The saved choice applies to Verify and to every other AI task. When the Provider reports which model answered, Verify names it.
+For Claude Code and Codex, use **Model and effort** in Settings to choose what runs. The saved choice applies to Verify and to every other AI task. With Claude Code, Verify names the model that answered.
 
 | Choice | What runs | Fields |
 |---|---|---|
@@ -18,16 +22,6 @@ For Claude Code and Codex, use **Model and effort** in Settings to choose what r
 
 - Codex offers the visible models of its bundled catalog. Run `podman exec <container> codex debug models --bundled` to see them, with `supported_reasoning_levels` and `default_reasoning_level`.
 - Claude Code offers the models that the installed program lists when the Instance starts, each with the version it runs. The list calls no model. A listed name is an alias, so after an update of Claude Code and a restart it can run a newer model. To stay on one version, choose **Other…** and enter its full name, such as `claude-opus-5-6`. When the program gives no list, Threadsift offers the aliases of [Claude Code's model configuration](https://code.claude.com/docs/en/model-config) without a version. That page lists fewer levels for some models, such as Opus 4.6 and Sonnet 4.6, which have no `xhigh`. When a model does not support a level, Claude Code runs the highest level that model supports below it.
-
-### Effort for an API Provider
-
-Anthropic, xAI and OpenRouter show an **Effort** list under **Model** when the Provider's model list reports levels for the chosen model. OpenAI's model list reports no levels, so OpenAI and an OpenAI-compatible URL show no Effort list.
-
-- Press **Verify** after you save a level. **Save** does not ask the Provider, so a level the Provider has stopped reporting fails only at **Verify** or at the next AI task. To clear it, choose **Model default**, or type a model name in **Model** and save again.
-- Current Claude models think before they answer, and Anthropic counts the thinking against the output limit. Threadsift adds 16,000 tokens to the limit for it. When a Digest still ends as `cut-off`, choose a lower level.
-- Opus 5.6 needs an Anthropic organization that keeps data for 30 days, which is the standard setting. Under zero data retention it can refuse every call ([data retention](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide#data-retention)).
-- A higher level can raise what the Provider bills. Anthropic ties effort to the tokens Claude spends ([Effort](https://platform.claude.com/docs/en/build-with-claude/effort)), xAI bills reasoning tokens as part of the consumption ([Reasoning](https://docs.x.ai/developers/model-capabilities/text/reasoning)), and OpenRouter charges reasoning tokens as output tokens and counts them against the output limit ([Reasoning tokens](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens)). On OpenRouter a long reasoning can leave no room for the answer, and the Digest then ends as `cut-off`.
-- **none** and **Model default** differ. **none** is a level that xAI and OpenRouter report for some models, and it turns reasoning off. **Model default** sends no effort setting, so the Provider runs the model's own default, which can reason.
 
 ## Use Claude Code on the container
 
@@ -99,13 +93,15 @@ Run no `codex` command in that home before step 2. A command that loads Codex's 
 
 ### Follow OpenAI's sign-in rules
 
-[OpenAI's CI guide](https://learn.chatgpt.com/docs/auth/ci-cd-auth) allows ChatGPT-account sign-in only on trusted private infrastructure, such as your own home server. Use one `auth.json` per machine. Never share it between machines, and never put it in logs, a repository or public artifacts. OpenAI recommends API keys for automation, so choose an API Provider for an Import. If Verify says the sign-in was rejected, run the login command again.
+[OpenAI's CI guide](https://learn.chatgpt.com/docs/auth/ci-cd-auth) allows ChatGPT-account sign-in only on trusted private infrastructure, such as your own home server. Use one `auth.json` per machine. Never share it between machines, and never put it in logs, a repository or public artifacts. OpenAI recommends API keys for automation, so choose another Provider for a large Import. If Verify says the sign-in was rejected, run the login command again.
 
 ## Connect Grok Bot
 
 Threadsift sends X links to Grok Bot, which reads the posts and replies and saves them back. The [Grok Bot README](../../bot/README.md) says how to install and update the bot.
 
 The bot runs in Grok's cloud, so it needs a public `https` address for the Instance. Set `THREADSIFT_PUBLIC_ORIGIN` to that address, then recreate the container or deploy the Worker. Then open **Bot setup** in the **Menu** and follow its 4 steps. **Send test task** costs the bot one run.
+
+To make Digests and Related Items with Grok Bot too, open **Settings**, then **AI Provider**. Choose "Grok Bot" as the Provider, press **Save**, then press **Verify**.
 
 In **Settings**, then **X posts**, choose the reader of pasted X links: Auto (the default), Grok Bot or X API (paid). With Auto chosen, the help beside **Read X links with** names the reader it would use now. Auto uses the bot when it can send. Otherwise it uses the X API when a Bearer token is saved, which spends your X API credit. With neither, the link stays a Link-only Item.
 

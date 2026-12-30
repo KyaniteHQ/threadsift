@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, it } from "vitest";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { sweepDigests } from "../src/core/digest-state/digest-sweep.ts";
+import { fakeAnswer } from "../tools/sample-instance/fake-claude.ts";
 import { openJobOfKind } from "./bot-task-fixtures.ts";
 import { fakeModel } from "./fake-model.ts";
 import { generationOf } from "./grok-bot-provider-fixtures.ts";
@@ -28,7 +29,7 @@ describe("the Reddit text that an older version saved goes to no AI", () => {
     model = await fakeModel((prompt) => {
       sent.push(prompt);
 
-      return { ...DIGEST, keptComments: [] };
+      return fakeAnswer({ ...DIGEST, keptComments: [] });
     });
     instance = await Instance.start({ secretKey: SECRET_KEY, model: model.url });
     await instance.setUp();

@@ -8,23 +8,23 @@ export interface Outcome {
   readonly text: string;
 }
 
-type ActionFlow<Action extends string> =
+type ActionFlow<Action extends string, Done extends Outcome = Outcome> =
   | { readonly kind: "idle" }
   | { readonly kind: "running"; readonly action: Action }
-  | { readonly kind: "done"; readonly action: Action; readonly outcome: Outcome };
+  | { readonly kind: "done"; readonly action: Action; readonly outcome: Outcome | Done };
 
-type ActionEvent<Action extends string> =
+type ActionEvent<Action extends string, Done extends Outcome> =
   | { readonly kind: "begin"; readonly action: Action }
-  | { readonly kind: "settle"; readonly outcome: Outcome | null }
+  | { readonly kind: "settle"; readonly outcome: Outcome | Done | null }
   | { readonly kind: "refuse"; readonly action: Action; readonly text: string };
 
-export type Task = () => Promise<Outcome | null>;
+export type Task<Done extends Outcome = Outcome> = () => Promise<Done | null>;
 
 type Unavailable = string | null;
 
-export type RunAction<Action extends string> = (
+export type RunAction<Action extends string, Done extends Outcome = Outcome> = (
   action: Action,
-  task: Task,
+  task: Task<Done>,
   unavailable?: Unavailable,
 ) => Promise<void>;
 
@@ -38,10 +38,10 @@ export interface ActionButton<Action extends string> extends Labels {
   readonly tip?: string | undefined;
 }
 
-function reduceFlow<Action extends string>(
-  flow: ActionFlow<Action>,
-  event: ActionEvent<Action>,
-): ActionFlow<Action> {
+function reduceFlow<Action extends string, Done extends Outcome>(
+  flow: ActionFlow<Action, Done>,
+  event: ActionEvent<Action, Done>,
+): ActionFlow<Action, Done> {
   switch (event.kind) {
     case "begin":
       return flow.kind === "running" ? flow : { kind: "running", action: event.action };
@@ -64,18 +64,20 @@ export function runningAction<Action extends string>(flow: Readonly<ActionFlow<A
   return flow.kind === "running" ? flow.action : null;
 }
 
-export function outcomeOf<Action extends string>(flow: Readonly<ActionFlow<Action>>) {
+export function outcomeOf<Action extends string, Done extends Outcome>(
+  flow: Readonly<ActionFlow<Action, Done>>,
+) {
   return flow.kind === "done" ? flow.outcome : null;
 }
 
-export function useActionFlow<Action extends string>(
+export function useActionFlow<Action extends string, Done extends Outcome = Outcome>(
   failedTexts: Readonly<Record<Action, string>>,
 ) {
-  const [flow, send] = useFlow<ActionFlow<Action>, ActionEvent<Action>>(reduceFlow, {
+  const [flow, send] = useFlow<ActionFlow<Action, Done>, ActionEvent<Action, Done>>(reduceFlow, {
     kind: "idle",
   });
 
-  const run: RunAction<Action> = useCallback(
+  const run: RunAction<Action, Done> = useCallback(
     async (action, task, unavailable = null) => {
       if (unavailable !== null) {
         send({ kind: "refuse", action, text: unavailable });
@@ -97,12 +99,17 @@ export function useActionFlow<Action extends string>(
   return { flow, run };
 }
 
-export function useAction<Action extends string>({
+export function useAction<Action extends string, Done extends Outcome>({
   run,
   action,
   unavailable = null,
   task,
-}: Readonly<{ run: RunAction<Action>; action: Action; unavailable?: Unavailable; task: Task }>) {
+}: Readonly<{
+  run: RunAction<Action, Done>;
+  action: Action;
+  unavailable?: Unavailable;
+  task: Task<Done>;
+}>) {
   return useCallback(() => {
     void run(action, task, unavailable);
   }, [action, unavailable, run, task]);

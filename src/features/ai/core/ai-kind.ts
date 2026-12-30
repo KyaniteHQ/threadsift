@@ -1,4 +1,3 @@
-import { hasKind } from "../../../core/contract/provider-families.ts";
 import { modelAttempt } from "./ai-kind-model.ts";
 import type {
   AiKindDeclaration,
@@ -21,7 +20,7 @@ export function defineAiKind<Context, Result, Basis>(
     attempt: async (ports, job) => {
       const ai = await loadAiConfig(ports);
 
-      if (ai.readiness === "ready" && hasKind("bot", ai)) return botStep(ports, job, face);
+      if (ai.readiness === "bot") return botStep(ports, job, face);
 
       return onModel(ports, job, ai);
     },

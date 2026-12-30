@@ -1,5 +1,5 @@
 import { completedAiTask } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
-import { BASE_OUTPUT_TOKENS, VERIFY_INPUT, refusedAi } from "../../../core/contract/ai-contract.ts";
+import { VERIFY_INPUT, refusedAi } from "../../../core/contract/ai-contract.ts";
 import type { ModelAi } from "../../../core/contract/ai-contract.ts";
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
@@ -33,7 +33,7 @@ export async function verifyAi(
     ports,
     ai,
     sample,
-    { text: VERIFY_INPUT, inputRevision: 1, maxOutputTokens: BASE_OUTPUT_TOKENS },
+    { text: VERIFY_INPUT, inputRevision: 1 },
     null,
     attempt,
   );

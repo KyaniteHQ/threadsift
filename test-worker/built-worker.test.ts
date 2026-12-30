@@ -63,11 +63,10 @@ describe("the built Worker", () => {
     call = await signedInOwner();
   });
 
-  it("has no Workers AI, so no test can spend on it", async () => {
+  it("offers the Grok Bot as the only Provider", async () => {
     const settings = await answerOf(await call("GET", "/api/settings/ai"), ProvidersSchema);
 
-    expect(env.AI).toBeUndefined();
-    expect(settings.providers).not.toContain("workers-ai");
+    expect(settings.providers).toEqual(["grok-bot"]);
   });
 
   it("answers only requests for the host of its public origin", async () => {

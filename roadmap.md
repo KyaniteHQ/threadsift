@@ -31,7 +31,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    - Fix four faults of the bot's script and skill in that same bot release (`bot/scripts/threadsift.sh` and the skill): a task that closed while the bot worked does not start the next one, `update` deletes its pending mark before the update is certain, a late report of an older install replaces a newer one, and a revoked token raises no alert. Take the kinds `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, which no Instance sends any more, out of the skill.
    - Then publish the Bot template by [Publish the template](bot/README.md#publish-the-template). It changes the owner's Bot, so it needs his yes.
    - Tag, update the demo and run the live check on that commit.
-   - On real Providers: one Digest and one pick of Related Items each, Workers AI only within [Spending](AGENTS.md#spending); one X link through each reader; one web page through the Extension in Chrome and in Firefox.
+   - On real Providers: one Digest and one pick of Related Items each; one X link through each reader; one web page through the Extension in Chrome and in Firefox.
 
    **Done when** each has a recorded result, the image and a prerelease with three Extension files exist, `release` has not moved, and `node tools/checks/doc-refs.ts` exits 0.
 
@@ -70,7 +70,7 @@ About four weeks after 5 to 10 invited people self-host it, decide to build it o
 
 1. **First the business:** the seller (the owner in Türkiye through a merchant of record, or a partner's EU company), Reddit's and X's written terms on stored content, a legal review (GDPR, the Digital Services Act, Turkish data and consumer law, refunds, the CLA) and payment approval. The drafts are in the private requests folder.
 2. **Then `cloud.threadsift.app`:** one isolated Instance per customer, caps on AI tasks and stored bytes, registration and recovery, terms, privacy and reporting pages, subscriptions, and a paid pilot that sets the price.
-3. **Limits:** Reddit and X Items stay Link-only until the terms allow more. Providers are API keys, OpenRouter Connect and the customer's own Grok Bot; no server CLI login, custom address or Workers AI.
+3. **Limits:** Reddit and X Items stay Link-only until the terms allow more. The only Provider is the customer's own Grok Bot; no server CLI login.
 4. **Safety checks** (items 25 to 31 of the earlier roadmap): isolation between customers, caps that refuse before work starts, no fetcher plug-ins, signed payment events, Export while suspended, a stated delay before deletion, removal of withdrawn content and a restore from backup.
 
 ## Later ideas

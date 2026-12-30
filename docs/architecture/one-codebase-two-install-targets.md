@@ -2,7 +2,7 @@
 
 ## Ports
 
-- A port exists only when two production adapters need it. The exceptions are `crypto`, because the core may not import `node:` modules and Web Crypto has no synchronous hash or constant-time comparison, and the capabilities only one target has: `fetchers` and `ai.cli`, lists that are empty on the Worker, because a Worker starts no child process; and `ai.binding`, the Workers AI binding, which only the Worker has.
+- A port exists only when two production adapters need it. The exceptions are `crypto`, because the core may not import `node:` modules and Web Crypto has no synchronous hash or constant-time comparison, and the capabilities only one target has: `fetchers` and `ai.cli`, lists that are empty on the Worker, because a Worker starts no child process.
 - Both targets have Web Crypto, so the core takes random values, AES and asynchronous hashes from the global `crypto`. The `SyncCrypto` port holds only what is missing there.
 - Ports reach routes through `createApp(ports)`, never through `c.env`, which differs on each target.
 - Keep no value derived from `env` in module scope of the Worker ([why](decisions-and-evidence.md#worker-ports-and-app-built-for-each-request)).
@@ -16,7 +16,7 @@
 - `jobs`: `enqueue` and `wake` only make a job run sooner. A message can arrive twice, late or never, and the `jobs` row decides whether the job runs. An adapter must also deliver due rows by itself: the container's loop looks for them on a timer, and the cron tick of the Worker sends them again.
 - `network`: `get` and `post` return a redirect and never follow it, because the core checks each hop. The container also refuses a host that resolves to a private address, and a Worker cannot look addresses up. A body arrives decoded, in pieces, and the core stops reading at its own limit.
 - `pages`: an article that is too deep or has too many images gives `PageUnreadable`, and a read past its deadline `PageReadTimeout`. Any other error ends the attempt as a failure, and the job tries again. The container stops a read at its deadline. The Worker reads on the same thread and cannot stop one, so its `maxHtmlBytes` is smaller.
-- `ai`: `binding` and each `cli` runner check the answer against the schema of the task themselves. `runAi` does not check it again.
+- `ai`: each `cli` runner checks the answer against the schema of the task itself. `runAi` does not check it again.
 
 ## Container image
 

@@ -8,11 +8,11 @@ import { newCallbackCredential } from "../src/features/ai/core/callback-credenti
 import { DIGEST_INSTRUCTIONS } from "../src/features/digest/core/digest-prompt.ts";
 import { fakeAnswer, fakeFailure } from "../tools/sample-instance/fake-claude.ts";
 import { openJobOfKind, saveBot, selectGrokBot } from "./bot-task-fixtures.ts";
+import { fakeModel } from "./fake-model.ts";
 import { PATH } from "./grok-bot-fixtures.ts";
-import { generationOf } from "./grok-bot-provider-fixtures.ts";
+import { digestMarker, generationOf } from "./grok-bot-provider-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { saveProvider, until } from "./library-fixtures.ts";
-import { listening } from "./loopback-server.ts";
 import type { Listening } from "./loopback-server.ts";
 import { pastedThread } from "./reader-thread-fixtures.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
@@ -34,9 +34,7 @@ let answer: (prompt: string) => object | Promise<object>;
 
 beforeEach(async () => {
   answer = working;
-  model = await listening(async (request: Request) =>
-    Response.json(await answer(await request.text())),
-  );
+  model = await fakeModel((prompt) => answer(prompt));
   instance = await Instance.start({ secretKey: SECRET_KEY, model: model.url });
   await instance.setUp();
 });
@@ -62,13 +60,6 @@ const digested = (itemId: number) =>
     (count) => count === 1,
   );
 
-const marker = (itemId: number) =>
-  instance.database.rows(
-    z.object({ digest_marker: z.string().nullable() }),
-    "select digest_marker from items where id = ?",
-    itemId,
-  )[0]?.digest_marker;
-
 it("asks the new Provider when the refusal of the old login arrives after the save", async () => {
   answer = async () => {
     answer = working;
@@ -81,7 +72,7 @@ it("asks the new Provider when the refusal of the old login arrives after the sa
 
   await digested(itemId);
 
-  expect(marker(itemId)).toBeNull();
+  expect(digestMarker(instance, itemId)).toBeNull();
 });
 
 it("does not wait out the pause of the old Provider after another is saved", async () => {
@@ -110,12 +101,12 @@ it("makes the Digest of a text that changed while no Provider was saved", async 
   await instance.settledItem(itemId);
   await pastedThread(instance, POST, { text: "Another text altogether." });
   await instance.settledItem(itemId);
-  expect(marker(itemId)).toBe("provider-unset");
+  expect(digestMarker(instance, itemId)).toBe("provider-unset");
 
   await saveProvider(instance);
 
   await digested(itemId);
-  expect(marker(itemId)).toBeNull();
+  expect(digestMarker(instance, itemId)).toBeNull();
 });
 
 it("opens the refused Digests again when a new Grok Bot key is saved", async () => {
@@ -134,7 +125,7 @@ it("opens the refused Digests again when a new Grok Bot key is saved", async () 
     attemptGeneration: generationOf(instance, itemId),
   });
   await executeClaimed(instance.core, job);
-  expect([marker(itemId), openDigests(itemId)]).toEqual(["key-refused", 0]);
+  expect([digestMarker(instance, itemId), openDigests(itemId)]).toEqual(["key-refused", 0]);
 
   const saved = await instance.send("PUT", PATH, {
     webhookUrl: "https://no-such-host.invalid/automations/webhook/none",

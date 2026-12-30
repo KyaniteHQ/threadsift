@@ -167,7 +167,7 @@ describe("the state of the Digests", () => {
 
     for (const refusal of ["unreachable", "no-json"]) {
       rows().exec(
-        "insert into ai_tasks (kind, item_id, job_id, inputs, input_revision, executor, deadline, state, refusal, purpose) values ('digest', ?, ?, '{}', 1, 'openai-compatible', 1, 'failed', ?, 'work')",
+        "insert into ai_tasks (kind, item_id, job_id, inputs, input_revision, executor, deadline, state, refusal, purpose) values ('digest', ?, ?, '{}', 1, 'cli', 1, 'failed', ?, 'work')",
         itemId,
         job,
         refusal,

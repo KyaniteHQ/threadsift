@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 
 import { z } from "zod";
 
-import { fakeAnswer } from "./fake-claude.ts";
+import { fakeAnswer, lastLineOf } from "./fake-claude.ts";
 import { KEEP_ALIVE_MS, onFreePort, stopped } from "./loopback.ts";
 
 const RELATED_PICKS = 2;
@@ -27,9 +27,7 @@ function reasonOf(topic: string, summary: string): string {
 }
 
 function relatedAnswer(prompt: string) {
-  const { source, candidates } = RelatedInputSchema.parse(
-    JSON.parse(prompt.slice(prompt.lastIndexOf("\n"))),
-  );
+  const { source, candidates } = RelatedInputSchema.parse(JSON.parse(lastLineOf(prompt)));
   const ranked = candidates.toSorted(
     (a, b) => Number(b.topic === source.topic) - Number(a.topic === source.topic),
   );

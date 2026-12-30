@@ -7,9 +7,7 @@ import type { FieldState } from "../base/use-form.ts";
 import { useRequiredVoice } from "./FieldAnnouncer.tsx";
 import { FieldTop } from "./FieldTop.tsx";
 import { useSending } from "./sending-context.ts";
-import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
-import { SETTING_BOX, SETTING_ERROR, SETTING_NOTE, SETTING_PROBLEM } from "./SettingParts.tsx";
-import { QUIET_BUTTON } from "./SwapButton.tsx";
+import { SETTING_BOX, SETTING_ERROR } from "./SettingParts.tsx";
 
 interface InputKind {
   readonly name: string;
@@ -74,19 +72,17 @@ function Input({
   described,
   browser,
   voice,
-  left,
 }: Readonly<
   Pick<FormFieldProps, "field" | "kind"> & {
     id: string;
     described: string | undefined;
     browser: BrowserCheck;
     voice: ReturnType<typeof useRequiredVoice>;
-    left: FormFieldProps["left"];
   }
 >) {
   const { ref, value, error, change } = field;
   const sending = useSending();
-  const { edit, blur } = useFieldEvents(browser, voice, change, field.left, left);
+  const { edit, blur } = useFieldEvents(browser, voice, change, field.left);
 
   return (
     <input
@@ -115,42 +111,6 @@ function Input({
   );
 }
 
-export interface FieldStatus {
-  readonly text: string;
-  readonly kind: "idle" | "note" | "problem" | "loading" | "stopped";
-  readonly retry?: Readonly<{ label: string; run: () => void }>;
-}
-
-const STATUS_CLASS = {
-  idle: "min-h-target",
-  note: `has-[>:only-child:empty]:hidden ${SETTING_NOTE}`,
-  problem: SETTING_PROBLEM,
-  loading: `relative flex min-h-target items-center ${SETTING_NOTE}`,
-  stopped: `flex min-h-target flex-wrap items-center gap-x-s3 ${SETTING_NOTE}`,
-} as const satisfies Record<FieldStatus["kind"], string>;
-
-function Status({ id, status }: Readonly<{ id: string; status: FieldStatus }>) {
-  return (
-    <SequencedAnnouncement text={status.kind === "loading" ? "" : status.text} phase={status.kind}>
-      {(announced) => (
-        <div key={status.kind} className={STATUS_CLASS[status.kind]}>
-          <span id={`${id}-status`} aria-hidden={announced || undefined}>
-            {status.text}
-          </span>
-          {status.kind === "loading" ? (
-            <span className="rd-wait-line absolute inset-x-0 bottom-0" aria-hidden="true" />
-          ) : null}
-          {status.retry === undefined ? null : (
-            <button type="button" className={QUIET_BUTTON} onClick={status.retry.run}>
-              {status.retry.label}
-            </button>
-          )}
-        </div>
-      )}
-    </SequencedAnnouncement>
-  );
-}
-
 interface FormFieldProps {
   field: FieldState;
   label: string;
@@ -159,8 +119,6 @@ interface FormFieldProps {
   kind: InputKind;
   children?: ReactNode;
   marked?: boolean;
-  left?: () => void;
-  status?: FieldStatus | undefined;
 }
 
 export function FormField({
@@ -171,8 +129,6 @@ export function FormField({
   kind,
   children,
   marked,
-  left,
-  status,
 }: Readonly<FormFieldProps>) {
   const id = useId();
   const inSetting = useInSetting();
@@ -182,7 +138,6 @@ export function FormField({
   const errorId = `${id}-error`;
   const failed = field.error !== null;
   const helpId = help === undefined ? undefined : `${id}-help`;
-  const statusId = status === undefined ? null : `${id}-status`;
   const needId = !failed && browser.missing ? `${id}-need` : null;
 
   const reasonId = failed && field.describeError ? errorId : null;
@@ -201,14 +156,12 @@ export function FormField({
           field={field}
           browser={browser}
           voice={voice}
-          left={left}
           id={id}
           kind={kind}
-          described={joined(descriptionId, helpId, statusId, reasonId, needId)}
+          described={joined(descriptionId, helpId, reasonId, needId)}
         />
         {children}
       </div>
-      {status ? <Status id={id} status={status} /> : null}
       <FieldFeedback error={field.error} errorId={errorId} needId={needId} />
     </div>
   );
@@ -250,7 +203,6 @@ function useFieldEvents(
   voice: ReturnType<typeof useRequiredVoice>,
   change: FieldState["change"],
   restoreDescription: () => void,
-  left: (() => void) | undefined,
 ) {
   const { sync } = browser;
 
@@ -273,9 +225,8 @@ function useFieldEvents(
     (event: SyntheticEvent<HTMLInputElement>) => {
       check(event);
       restoreDescription();
-      left?.();
     },
-    [check, left, restoreDescription],
+    [check, restoreDescription],
   );
 
   return { edit, blur } as const;

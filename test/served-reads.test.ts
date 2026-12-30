@@ -26,7 +26,6 @@ const REFUSED = {
   "GET /api/imports/x": 404,
   "GET /api/export/1/download": 404,
   "GET /api/files/items/1/x": 404,
-  "GET /api/settings/ai/openrouter/callback": 303,
   "GET /api/ai-tasks/1": 403,
 };
 

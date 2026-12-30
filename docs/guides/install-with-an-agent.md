@@ -12,7 +12,7 @@ You need a terminal on the person's own computer. In a cloud sandbox, tell them 
 
 ## 1. Choose where it runs
 
-Tell the person that version 1 is not released yet, then ask which one they want. Either way, the AI Provider they choose later can bill them for its use.
+Tell the person that version 1 is not released yet, then ask which one they want. Say also which AI each one can use: this computer runs Claude Code, Codex or Grok Bot, and on Cloudflare Grok Bot is the only one. The AI runs on their own account and uses up its limits.
 
 | | This computer | Cloudflare |
 |---|---|---|
@@ -119,15 +119,13 @@ Send the person these steps, with the real address and file path filled in, and 
 2. Open the secrets file yourself, in your editor or a separate terminal. Copy the value after `SETUP_CODE=` and enter it.
 3. Save the owner key that the page shows in your password manager. Tick **This key is saved** and choose **Continue**, then **Start with an empty library**.
 4. Copy the `THREADSIFT_SECRET_KEY` line to your password manager too. It opens the keys you save in Settings, and nobody can recover it for you.
-5. Open **Settings**, then **AI Provider**. Choose a Provider, press **Save**, then press **Verify**. Type any API key there, not in this chat.
-6. Paste your first link.
+5. Paste your first link.
+6. To get Digests, set up an AI with the [Provider setup guide](https://github.com/KyaniteHQ/threadsift/blob/main/docs/guides/providers.md). On Cloudflare that is Grok Bot; no other AI works there.
 
 How to keep it running:
 
 - **On this computer:** `podman start threadsift` starts it again after a restart. To reach it from other devices, read [Run Threadsift on your own server](https://github.com/KyaniteHQ/threadsift/blob/main/docs/guides/self-hosting.md#reach-it-from-other-devices).
 - **On Cloudflare:** to update, run `git pull`, `pnpm install --frozen-lockfile` and `pnpm run deploy` in `~/threadsift`. Keep the folder: when it has a file `.env`, that file holds the name and the account of this Instance.
-
-For a Provider that needs more than an API key, such as Claude Code, Codex or Grok Bot, follow the [Provider setup guide](https://github.com/KyaniteHQ/threadsift/blob/main/docs/guides/providers.md).
 
 ## Remove an install
 

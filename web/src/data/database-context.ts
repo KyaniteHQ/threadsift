@@ -32,13 +32,9 @@ export function useVisitor(): boolean {
   return use(DatabaseContext)?.viewer === "visitor";
 }
 
-export function useDatabase(): string {
-  return useLibraryDatabase().name;
-}
-
 export function useLoadedDatabase(): string {
-  const current = useDatabase();
-  const [loaded] = useState(current);
+  const { name } = useLibraryDatabase();
+  const [loaded] = useState(name);
 
   return loaded;
 }

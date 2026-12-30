@@ -29,8 +29,10 @@ export function writeFakeClaude(folder: string, address: string): void {
   writeFileSync(join(folder, "claude"), PROGRAM(address), { mode: 0o755 });
 }
 
-export function fakeAnswer(answer: unknown, model = "claude-sonnet-5-6") {
-  return { is_error: false, structured_output: answer, modelUsage: { [model]: {} } };
+export const lastLineOf = (prompt: string) => prompt.slice(prompt.lastIndexOf("\n") + 1);
+
+export function fakeAnswer(answer: unknown) {
+  return { is_error: false, structured_output: answer, modelUsage: { "claude-sonnet-5-6": {} } };
 }
 
 export function fakeFailure(status: number) {

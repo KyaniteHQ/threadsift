@@ -20,7 +20,7 @@ export const READER_FAILED = "Couldn’t load this item.";
 export const READER_STALE = "Couldn’t reload this item. Showing an earlier copy.";
 export const DIGEST_PENDING = "Writing the summary and key points…";
 const DIGEST_FAILURE_CAUSES = {
-  "key-refused": "The provider rejected the saved key. Check it in Settings.",
+  "key-refused": "The provider rejected its key or sign-in. Check it in Settings.",
   "provider-down": "The provider was busy or didn’t answer after 3 tries. It may work later.",
   "text-refused":
     "The provider’s content filter refused this item’s text. Another model or provider may accept it.",

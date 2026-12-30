@@ -41,7 +41,7 @@ On either configured path, if `OWNER_RESET_CODE` already holds a code of at leas
 
 The app listens on plain HTTP, and the README's `podman run` command publishes port 8080 on `127.0.0.1` only. To reach it from other devices, put your own reverse proxy or tunnel in front of it, and let that give it HTTPS. Set the proxy's upstream idle timeout below 65 seconds, because the app closes an idle connection after 66. The data stays in the `threadsift-data` volume.
 
-Add the external address to `~/threadsift.env` as one more line, `THREADSIFT_PUBLIC_ORIGIN=https://<your host>`, with no path and no trailing slash, then recreate the container. OpenRouter's **Connect** and the Bot setup page need it. Your proxy must pass the original `Host` header unchanged, because the app compares it with the public host. Open Settings at the public address before you press **Connect**. If the value is not one origin, the container exits at start and says why.
+Add the external address to `~/threadsift.env` as one more line, `THREADSIFT_PUBLIC_ORIGIN=https://<your host>`, with no path and no trailing slash, then recreate the container. The Bot setup page needs it. Your proxy must pass the original `Host` header unchanged, because the app compares it with the public host. If the value is not one origin, the container exits at start and says why.
 
 A variable that Threadsift reads and that is set to the empty string counts as unset, so its default applies.
 
@@ -143,7 +143,7 @@ Run step 10. The step is done when the diff shows only `updated_at`.
 
 Threadsift can put an Export of the whole library, pictures included, in a bucket of your own once a day. The steps use Cloudflare R2 as the example. Another service must speak the S3 protocol, take the bucket name in the path after an address that has no path of its own, accept AWS signature version 4 for the region `us-east-1`, and accept an upload whose content is not signed. Threadsift keeps the newest 7 good copies and deletes older ones. An update that changes the database starts a new copy at once.
 
-1. Create a private bucket for these copies only, in another place than the Instance if you can. The zips are not encrypted, and they hold your whole library, but no Provider key, owner key or agent token.
+1. Create a private bucket for these copies only, in another place than the Instance if you can. The zips are not encrypted, and they hold your whole library, but no saved secret, owner key or agent token.
 2. Create an access key that can read, write, delete and list objects in that bucket and nothing else. Without the right to list, some services answer "forbidden" for an object that does not exist yet, and the copy fails.
 3. Give the Instance these four values:
 

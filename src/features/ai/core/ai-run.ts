@@ -1,14 +1,6 @@
-import { refusedAi } from "../../../core/contract/ai-contract.ts";
-import type {
-  AiExecution,
-  AiTaskRequest,
-  CliAiConnection,
-  CliRecommendation,
-  CliSelection,
-} from "../../../core/contract/ai-contract.ts";
-import type { CliUnavailable } from "../../../core/contract/ai-settings-contract.ts";
-import { allowedAiUrl } from "../../../core/contract/ai-url.ts";
-import { familiesOf } from "../../../core/contract/provider-families.ts";
+import type { CliRecommendation } from "../../../core/contract/ai-contract.ts";
+import type { ModelList } from "../../../core/contract/ai-settings-contract.ts";
+import { GROK_BOT_PROVIDER } from "../../../core/contract/provider-families.ts";
 import type { CliProvider, Provider } from "../../../core/contract/provider-families.ts";
 import type { AiRuntime, CliRunner } from "../../../core/kernel/ai-runtime.ts";
 
@@ -19,20 +11,8 @@ export function runnerFor(
   return cli.find((runner) => runner.provider === provider);
 }
 
-export function unavailableFor(
-  { unavailable }: Readonly<AiRuntime>,
-  provider: Provider,
-): CliUnavailable | undefined {
-  return unavailable.find((entry) => entry.provider === provider);
-}
-
-export function providersOf({ binding, cli }: Readonly<AiRuntime>): ReadonlyArray<Provider> {
-  return [
-    ...familiesOf("http").map(({ id }) => id),
-    ...(binding === null ? [] : familiesOf("binding").map(({ id }) => id)),
-    ...cli.map(({ provider }) => provider),
-    ...familiesOf("bot").map(({ id }) => id),
-  ];
+export function providersOf({ cli }: Readonly<AiRuntime>): ReadonlyArray<Provider> {
+  return [...cli.map(({ provider }) => provider), GROK_BOT_PROVIDER];
 }
 
 export function recommendationsOf({
@@ -45,15 +25,10 @@ export function recommendationsOf({
   );
 }
 
-export function allowsUrl({ publicOnly }: Readonly<AiRuntime>, url: string): boolean {
-  return allowedAiUrl(url, publicOnly);
-}
-
-export function resolveCli(
-  ai: Readonly<AiRuntime>,
-  config: Readonly<CliAiConnection>,
-): CliSelection {
-  return runnerFor(ai, config.provider)?.resolve(config) ?? refusedAi("not-configured");
+export function modelListsOf({
+  cli,
+}: Readonly<AiRuntime>): Readonly<Partial<Record<CliProvider, ModelList>>> {
+  return Object.fromEntries(cli.map(({ provider, modelList }) => [provider, modelList]));
 }
 
 export async function signedIn({ cli }: Readonly<AiRuntime>): Promise<ReadonlyArray<CliProvider>> {
@@ -62,28 +37,4 @@ export async function signedIn({ cli }: Readonly<AiRuntime>): Promise<ReadonlyAr
   );
 
   return states.flatMap(([runner, isSignedIn]) => (isSignedIn ? [runner.provider] : []));
-}
-
-export async function runAi<Result>(
-  ai: Readonly<AiRuntime>,
-  task: AiTaskRequest<Result>,
-  signal: AbortSignal,
-): Promise<AiExecution<Result>> {
-  if (task.config.kind === "binding") {
-    return ai.binding === null
-      ? refusedAi("unreachable")
-      : ai.binding({ ...task, config: task.config }, signal);
-  }
-
-  if (task.config.kind === "cli") {
-    const runner = runnerFor(ai, task.config.provider);
-
-    return runner === undefined
-      ? refusedAi("not-configured")
-      : runner.run({ ...task, config: task.config }, signal);
-  }
-
-  const { runHttp } = await import("./ai-executor.ts");
-
-  return runHttp(ai.request, { ...task, config: task.config }, signal, ai.zeroOpenRouterPrice);
 }

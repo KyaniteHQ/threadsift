@@ -3,10 +3,8 @@ import assert from "node:assert/strict";
 import { it } from "vitest";
 import { z } from "zod";
 
-import { CONNECT_START_PATH } from "../src/core/contract/openrouter-contract.ts";
 import { createAgentToken } from "./agent-token.ts";
 import { exportedZip, savedNote } from "./export-restore-fixtures.ts";
-import { revisionOf } from "./grok-bot-provider-fixtures.ts";
 import { ORIGIN, SECRET_KEY, SETUP_CODE, preparedInstance } from "./instance.ts";
 import type { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
@@ -69,15 +67,13 @@ it("a downloaded Export holds the Notes of the owner, and no secret or sign-in d
   instance.database.exec(
     "insert into reddit_account (id, sealed_session, state, state_at, refused_threads) values (1, 'synthetic-sealed-session', 'connected', 1, '[]')",
   );
-
-  const connecting = await instance.send(
-    "POST",
-    CONNECT_START_PATH,
-    { model: "free/model", revision: revisionOf(instance) },
-    { "sec-fetch-site": "same-origin" },
+  instance.database.exec(
+    "insert into settings (id, provider, base_url, model, sealed_key) values (1, 'openrouter', 'https://openrouter.ai/api/v1', 'free/model', 'synthetic-sealed-provider-key')",
   );
-
-  assert.equal(connecting.status, 201, connecting.body);
+  instance.database.exec(
+    "insert into openrouter_connect_transactions (state_digest, session_digest, sealed_verifier, model, expected_revision, public_origin, expires_at) select 'synthetic-state-digest', digest, 'synthetic-sealed-verifier', 'free/model', 1, ?, 1 from sessions limit 1",
+    ORIGIN,
+  );
 
   const stored = storedSecrets(instance);
   const secrets = [

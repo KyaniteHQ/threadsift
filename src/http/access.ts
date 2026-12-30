@@ -63,7 +63,6 @@ interface Limits {
   readonly demoRead?: boolean;
   readonly body?: Cap;
   readonly cache?: CacheKind;
-  readonly signedOutNavigation?: string;
 }
 
 export type Gate<E extends object, W extends string> = MiddlewareHandler<E> & {
@@ -144,21 +143,6 @@ async function answerOf(
   }
 }
 
-function signedOutAnswer(
-  c: Ctx,
-  answer: Response | undefined,
-  address: string | undefined,
-): Response | undefined {
-  const navigating =
-    address !== undefined &&
-    answer?.status === 401 &&
-    c.req.method === "GET" &&
-    c.req.header("authorization") === undefined &&
-    c.req.header("sec-fetch-mode") === "navigate";
-
-  return navigating ? new Response(null, { status: 303, headers: { location: address } }) : answer;
-}
-
 async function demoAnswer(c: Ctx, plan: Readonly<Plan>, next: Next): Promise<Response | undefined> {
   if (plan.demo !== "read" || c.req.method !== "GET") {
     return c.json({ error: DEMO_REFUSAL }, 403);
@@ -171,7 +155,6 @@ async function demoAnswer(c: Ctx, plan: Readonly<Plan>, next: Next): Promise<Res
 function gated<E extends Env>(
   facts: Readonly<GateFacts>,
   planAt: (c: Ctx) => Plan,
-  signedOutNavigation?: string,
 ): MiddlewareHandler<E> {
   const cap = capOf(facts.body);
 
@@ -179,7 +162,7 @@ function gated<E extends Env>(
     const plan = planAt(c);
     const answer = c.get("ports").config.demoMode
       ? await demoAnswer(c, plan, next)
-      : signedOutAnswer(c, await answerOf(c, plan, cap, next), signedOutNavigation);
+      : await answerOf(c, plan, cap, next);
 
     const sent = answer ?? c.res;
 
@@ -195,9 +178,9 @@ function gated<E extends Env>(
 }
 
 function gateOf<E extends Env, W extends Who>(who: W, limits: Limits): Gate<E, W> {
-  const { body = DEFAULT_CAP, demoRead = false, cache = null, signedOutNavigation } = limits;
+  const { body = DEFAULT_CAP, demoRead = false, cache = null } = limits;
   const plan = planOf(who, limits);
-  const middleware = gated<E>({ who, body, demoRead, cache }, () => plan, signedOutNavigation);
+  const middleware = gated<E>({ who, body, demoRead, cache }, () => plan);
 
   return Object.assign(middleware, { who });
 }

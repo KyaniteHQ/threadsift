@@ -7,20 +7,16 @@ const IV_BYTES = 12;
 const SEAL_TAG = "v2";
 
 export const SEALED_AS = {
-  providerKey: "provider-key",
   grokBotKey: "grok-bot-key",
   githubToken: "github-token",
   xApiToken: "x-api-token",
-  openRouterVerifier: "openrouter-verifier",
 } as const;
 
 type SealedAs = (typeof SEALED_AS)[keyof typeof SEALED_AS];
 
-type DestinationSealed = typeof SEALED_AS.providerKey | typeof SEALED_AS.grokBotKey;
-
 type Binding =
-  | readonly [purpose: Exclude<SealedAs, DestinationSealed>]
-  | readonly [purpose: DestinationSealed, destination: string];
+  | readonly [purpose: Exclude<SealedAs, typeof SEALED_AS.grokBotKey>]
+  | readonly [purpose: typeof SEALED_AS.grokBotKey, destination: string];
 
 function sealingKey(configured: string | undefined): Promise<CryptoKey | null> {
   if (configured === undefined || !SECRET_KEY_PATTERN.test(configured)) {

@@ -23,7 +23,7 @@ export const RESTORE_TEXT = {
   running: "Restoring…",
   done: "Restore finished",
   enterAgain:
-    "The zip holds no provider key, owner key or agent tokens. This instance keeps its owner key and any saved provider. You can add a provider and create agent tokens in Settings.",
+    "The zip holds no Grok Bot key, owner key or agent tokens. This instance keeps its owner key and any saved provider. You can add a provider and create agent tokens in Settings.",
   loadFailed: "Couldn’t load the restore status. Reload the page.",
   failed:
     "Couldn’t confirm whether the restore started. Its status appears here if it did. Otherwise choose the zip again.",
