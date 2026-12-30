@@ -47,7 +47,14 @@ export function libraryDeletions(
 ): Deletions {
   const deletions = createDeletions(
     {
-      send: (id, request) => deleteItem(name, id, request),
+      send: async (id, request) => {
+        const askedAt = performance.now();
+        const answer = await deleteItem(name, id, request);
+
+        if ("item" in answer) items.keep(answer.item, askedAt);
+
+        return answer;
+      },
       instanceNow,
       now: Date.now,
       after,
@@ -55,11 +62,7 @@ export function libraryDeletions(
     {
       signIn: () => signIn.current,
       gone: items.reload,
-      kept: (item) => {
-        if (item !== null) items.keep(item);
-
-        items.reload();
-      },
+      kept: items.reload,
       refused: refusedBy(recheck),
       tell: (item, notice) => {
         tellDeletion(deletions, item, notice);

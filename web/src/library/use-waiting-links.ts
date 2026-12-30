@@ -28,7 +28,12 @@ export function useWaitingLinks() {
   usePolling(
     services.length > 0 || links.some(({ nextTryAt }) => nextTryAt !== null),
     async () => {
-      const { data: found = data } = await refetch();
+      void refetch();
+
+      const own = client
+        .getQueryCache()
+        .find<WaitingLinks>({ queryKey: WAITING.queryKey })?.promise;
+      const found = (await own) ?? data;
       const waits = new Set(found.links.map(({ url }) => url));
 
       if (links.some(({ url }) => !waits.has(url))) items.reload();

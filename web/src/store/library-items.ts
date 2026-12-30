@@ -9,9 +9,9 @@ import { DETAILS, LISTS, SEARCHES, TIDYINGS, WAITING, readAgain } from "./querie
 import type { Lists } from "./queries.ts";
 
 export interface LibraryItems {
-  readonly keep: (copy: Item) => void;
+  readonly keep: (copy: Item, askedAt: number) => void;
   readonly take: (copy: Item, askedAt: number) => void;
-  readonly saved: (item: Item, isNew: boolean) => void;
+  readonly saved: (item: Item, isNew: boolean, askedAt: number) => void;
   readonly opened: (id: number) => void;
   readonly confirm: (id: number) => Promise<void>;
   readonly reload: () => void;
@@ -50,8 +50,8 @@ function withNewItem(lists: Readonly<Lists>, item: Item): Lists {
 }
 
 export function createLibraryItems(client: QueryClient): LibraryItems {
-  const keep = (copy: Item) => {
-    keepItems(client, [copy], performance.now());
+  const keep = (copy: Item, askedAt: number) => {
+    keepItems(client, [copy], askedAt);
   };
 
   const reload = () => {
@@ -65,7 +65,7 @@ export function createLibraryItems(client: QueryClient): LibraryItems {
   const take = (copy: Item, askedAt: number) => {
     const held = knownItem(client, copy.id);
 
-    keepItems(client, [copy], askedAt);
+    keep(copy, askedAt);
 
     const now = knownItem(client, copy.id) ?? copy;
 
@@ -83,8 +83,8 @@ export function createLibraryItems(client: QueryClient): LibraryItems {
         readAgain(client, key);
       }
     },
-    saved: (item, isNew) => {
-      keep(item);
+    saved: (item, isNew, askedAt) => {
+      keep(item, askedAt);
 
       if (isNew) {
         client.setQueriesData<Lists>({ queryKey: LISTS }, (lists) =>

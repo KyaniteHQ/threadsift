@@ -55,12 +55,15 @@ function useSave() {
 
   return useCallback(
     async (target: SaveTarget): Promise<SaveResult> => {
+      const askedAt = performance.now();
       const result =
         target.kind === "paste"
           ? await saveLink(target)
           : await regenerateDigest(target.id, database);
 
-      if (result.kind === "item") items.saved(result.item, result.change === "added");
+      if (result.kind === "item") {
+        items.saved(result.item, result.change === "added", askedAt);
+      }
 
       return result;
     },

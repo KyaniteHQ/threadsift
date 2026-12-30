@@ -4,6 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { describe, it, onTestFinished, vi } from "vitest";
 
 import { LINK_OPENING_MS } from "../src/core/contract/request-waits.ts";
+import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { READ_DEADLINE_MS } from "../web/src/base/calls.ts";
 import { NavigateContext, RouteContext } from "../web/src/base/navigate-context.ts";
 import { startRoute } from "../web/src/base/route-state.ts";
@@ -14,6 +15,7 @@ import { useLibraryStore } from "../web/src/store/library-store.ts";
 import { useLibrary } from "../web/src/store/library.ts";
 import { readFor } from "../web/src/store/list-state.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
+import { heldTimers } from "./held-timers.ts";
 import { Instance } from "./instance.ts";
 import { inLibrary } from "./library-frame.ts";
 import { readyOf } from "./list-fixtures.ts";
@@ -69,7 +71,7 @@ describe("the list of the Library", () => {
     giveWindow("history", { pushState: vi.fn<() => void>(), replaceState: vi.fn<() => void>() });
 
     const draws = vi.fn<(drawn: Drawn) => void>();
-    let hold: Promise<void> | null = null;
+    let hold: Readonly<{ method: string; until: Promise<void> }> | null = null;
     let failing = !loads;
     let waiting = 0;
     const asked: Array<string> = [];
@@ -84,12 +86,11 @@ describe("the list of the Library", () => {
 
       const answer = await instance.request(path, opensPage(init));
 
-      if (!reads) return answer;
-      if (hold !== null) {
+      if (hold !== null && (reads || init.method === "POST") && hold.method === init.method) {
         waiting += 1;
-        await hold;
+        await hold.until;
       }
-      if (failing) throw new TypeError("the answer was lost");
+      if (reads && failing) throw new TypeError("the answer was lost");
 
       return answer;
     });
@@ -148,10 +149,10 @@ describe("the list of the Library", () => {
       navigate: (to: string) => {
         lastDrawn(draws).route.navigate(to);
       },
-      holding: () => {
+      holding: (method = "GET") => {
         const held = Promise.withResolvers<void>();
 
-        hold = held.promise;
+        hold = { method, until: held.promise };
         waiting = 0;
 
         return {
@@ -404,6 +405,68 @@ describe("the list of the Library", () => {
     instance.database.script(`delete from item_tags where item_id = ${String(ITEMS)}`);
     await items().confirm(ITEMS);
     await until(() => rows().length === 1, "the list without the row");
+  });
+
+  it("keeps the newer status of an Item when a link that was sent earlier answers", async () => {
+    const { instance, library, items, rows, holding } = await opened();
+    const paste = holding("POST");
+    const saving = library().save({ kind: "paste", url: String(rows()[0]?.originalUrl) });
+
+    await paste.reached();
+    await items().confirm(ITEMS);
+    await until(() => rows()[0]?.status === "processing", "the status with the new job");
+    instance.database.script(`delete from jobs where item_id = ${String(ITEMS)}`);
+    await items().confirm(ITEMS);
+    await until(() => rows()[0]?.status === "ready", "the newer status");
+    paste.release();
+
+    const { reached, release } = holding();
+
+    await saving;
+    await reached();
+    assert.equal(rows()[0]?.status, "ready");
+    release();
+  });
+
+  it("reads a list again that was left and opened again at once", async () => {
+    const { instance, library, rows, navigate } = await opened();
+
+    const pass = heldTimers();
+
+    navigate("/?view=all&source=reddit");
+    await until(() => library().query.includes("reddit"), "the other address");
+    instance.database.exec("update items set author = 'Second' where id = ?", ITEMS);
+    navigate("/?view=all");
+    await until(() => !library().query.includes("reddit"), "the first address");
+    await drawn();
+    pass();
+    await until(() => isRead(library()) && rows()[0]?.author === "Second", "a new read");
+  });
+
+  it("does not read the list again when a removal replaces a poll of the Waiting links", async () => {
+    const url = "https://late.test/page";
+
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+
+    const { waiting, timesAsked, holding } = await opened({
+      seed: `insert into waiting_links (normalized_url, typed_url, state, next_try_at) values ('${url}', '${url}', 'unopened', 99999999999999)`,
+    });
+
+    await until(() => waiting().links.length === 1 && vi.getTimerCount() > 0, "the poll's timer");
+
+    const before = timesAsked("/api/v1/items?");
+    const { reached, release } = holding();
+
+    vi.advanceTimersByTime(MINUTE_MS);
+    await reached();
+    await waiting().remove(url);
+    release();
+    await until(() => waiting().links.length === 0, "no Waiting link");
+    await drawn();
+    assert.equal(timesAsked("/api/v1/items?"), before);
   });
 
   it("does not read the list again when the owner removes a Waiting link", async () => {

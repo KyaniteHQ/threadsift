@@ -1,4 +1,3 @@
-import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { createListeners } from "../base/listeners.ts";
 import { Deletion } from "./deletion.ts";
 import type { DeletePress, DeletionCalls, DeletionStep, Refusal } from "./deletion.ts";
@@ -23,7 +22,7 @@ export type DeletionNotice =
 interface DeletionOutcome {
   readonly signIn: () => string | null;
   readonly gone: () => void;
-  readonly kept: (item: Item | null) => void;
+  readonly kept: () => void;
   readonly refused: (refusal: Refusal) => void;
   readonly tell: (item: PressedItem, notice: DeletionNotice) => void;
   readonly silence: (id: number) => void;
@@ -83,7 +82,7 @@ class TabDeletions implements Deletions {
   };
 
   readonly keep: Deletions["keep"] = (id) => {
-    if (this.stopWaiting(id)) this.outcome.kept(null);
+    if (this.stopWaiting(id)) this.outcome.kept();
   };
 
   readonly missing: Deletions["missing"] = (id) => {
@@ -133,17 +132,17 @@ class TabDeletions implements Deletions {
         else this.silence(item.id);
         break;
       case "changed":
-        this.keeps(pressedOf(step.item), item.processing ? "processing" : "changed", step.item);
+        this.keeps(pressedOf(step.item), item.processing ? "processing" : "changed");
         break;
       case "too-late":
-        this.keeps(pressedOf(step.item), "failed", step.item);
+        this.keeps(pressedOf(step.item), "failed");
         break;
       case "asleep":
-        this.keeps(item, "asleep", null);
+        this.keeps(item, "asleep");
         break;
       case "failed":
       case "unknown":
-        this.keeps(item, step.kind, null);
+        this.keeps(item, step.kind);
         if (step.kind === "failed" && step.refusal === "no-route") this.silence(item.id);
         this.report(step.refusal, signIn);
         break;
@@ -152,9 +151,9 @@ class TabDeletions implements Deletions {
     }
   }
 
-  private keeps(item: PressedItem, notice: DeletionNotice, copy: Item | null): void {
+  private keeps(item: PressedItem, notice: DeletionNotice): void {
     this.end(item.id);
-    this.outcome.kept(copy);
+    this.outcome.kept();
     this.tell(item, notice);
   }
 

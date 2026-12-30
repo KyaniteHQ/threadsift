@@ -1,5 +1,5 @@
 import { QueryClient, infiniteQueryOptions, queryOptions, skipToken } from "@tanstack/react-query";
-import type { InfiniteData, QueryKey, QueryState } from "@tanstack/react-query";
+import type { InfiniteData, QueryCache, QueryKey, QueryState } from "@tanstack/react-query";
 
 import type { FilterCounts } from "../../../src/core/contract/filter-counts-contract.ts";
 import type { HighlightsList } from "../../../src/core/contract/highlights-page-wire.ts";
@@ -28,8 +28,18 @@ const SLOW_POLL_MS = 5000;
 const FAST_POLLS = 10;
 const WAIT_POLL_MAX_MS = 60_000;
 
+function dropLeftQueries(cache: Readonly<QueryCache>): void {
+  cache.subscribe(({ type, query }) => {
+    if (type !== "observerRemoved") return;
+
+    queueMicrotask(() => {
+      if (query.getObserversCount() === 0) cache.remove(query);
+    });
+  });
+}
+
 export function newQueryClient(): QueryClient {
-  return new QueryClient({
+  const client = new QueryClient({
     defaultOptions: {
       queries: {
         networkMode: "always",
@@ -41,6 +51,10 @@ export function newQueryClient(): QueryClient {
       },
     },
   });
+
+  dropLeftQueries(client.getQueryCache());
+
+  return client;
 }
 
 export function readAgain(client: Readonly<QueryClient>, queryKey: QueryKey): void {

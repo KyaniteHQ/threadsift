@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 
+import type { ReactNode } from "react";
 import { describe, it, onTestFinished, vi } from "vitest";
 
 import { POLL_MS } from "../web/src/base/poll-interval.ts";
@@ -9,6 +10,7 @@ import { NoteBox } from "../web/src/reader/NoteBox.tsx";
 import { useItemDetail } from "../web/src/reader/use-item-detail.ts";
 import { useDetailAhead } from "../web/src/store/library.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
+import { heldTimers } from "./held-timers.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { inLibrary } from "./library-frame.ts";
@@ -85,7 +87,7 @@ describe("the open Item after an edit in its Reader", () => {
       return state.status === "ready" ? state.detail : null;
     };
 
-    const closedDuringSave = async () => {
+    const closedDuringSave = async (left: "at once" | "a moment later" = "at once") => {
       const held = Promise.withResolvers<void>();
 
       fetchStandIn(async (path, init) => {
@@ -105,10 +107,20 @@ describe("the open Item after an edit in its Reader", () => {
       typeInto(field, "A note.");
       await until(() => page.querySelector("button") !== null);
       page.querySelector("button")?.dispatchEvent(new window.Event("click", { bubbles: true }));
-      await redraw(inLibrary(name, null));
-      await delay(10);
 
-      return { redraw, saves: held.resolve };
+      const pass = left === "at once" ? heldTimers() : null;
+
+      await redraw(inLibrary(name, null));
+      if (pass === null) await delay(10);
+
+      return {
+        reopen: async (node: ReactNode) => {
+          await redraw(node);
+          pass?.();
+        },
+        redraw,
+        saves: held.resolve,
+      };
     };
 
     return { instance, id, reader, arriving, closedDuringSave, draw, shown, detail };
@@ -151,23 +163,26 @@ describe("the open Item after an edit in its Reader", () => {
     assert.equal(reads, before);
   });
 
-  it("shows the new Note when the Item is opened anew while its save is still out", async () => {
-    const { instance, id, reader, closedDuringSave, detail } = await opened();
-    const { redraw, saves } = await closedDuringSave();
+  it.each(["at once", "a moment later"] as const)(
+    "shows the new Note when the Item is opened anew %s, while its save is still out",
+    async (left) => {
+      const { instance, id, reader, closedDuringSave, detail } = await opened();
+      const { reopen, saves } = await closedDuringSave(left);
 
-    await redraw(reader);
-    await instance.detail(id);
-    await drawn();
-    saves();
-    await until(() => detail() !== null);
-    assert.equal(detail()?.note.body, "A note.");
-  });
+      await reopen(reader);
+      await instance.detail(id);
+      await drawn();
+      saves();
+      await until(() => detail() !== null);
+      assert.equal(detail()?.note.body, "A note.");
+    },
+  );
 
   it("shows the new Note when another page leads back to the Item while its save is still out", async () => {
     const { instance, id, arriving, closedDuringSave, detail } = await opened();
-    const { redraw, saves } = await closedDuringSave();
+    const { reopen, redraw, saves } = await closedDuringSave();
 
-    await redraw(arriving(false));
+    await reopen(arriving(false));
     await instance.detail(id);
     await drawn();
     await redraw(arriving(true));

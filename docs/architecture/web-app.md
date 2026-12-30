@@ -46,9 +46,10 @@ TanStack Query holds what the web app reads of the library. `queries.ts` in the 
 
 - It joins a read that still runs when that read becomes outdated, and would show the answer from before the change. So call `readAgain`, which stops the read first. Its own rule for a tab that is seen again joins too, so `seenAgain` takes its place. Only `statusQuery` keeps that rule, and asks at once only when its next read is due.
 - It reads as many pages again as were loaded, so new links in front would push the last rows off the list. `listQuery` reads on until the former last row is covered.
+- It keeps the answer of a query that no screen shows any more until a timer runs, also with `gcTime: 0`. An Item or a View that is opened again at once would show that old answer and ask for nothing. `dropLeftQueries` drops a query when its last user is gone.
 - It pauses a call when the browser says it is offline and sends a failed read again. An Instance on the same network needs no internet, and a failure shows at once, so both are off.
 
-A tab gets copies of one Item out of order, so keep the copy with the higher Item revision. An Item's status and wait come from its open jobs, which raise no revision, so at an equal revision keep the copy that was asked for last. Opening an Item raises no revision either, so a copy that says opened wins on that alone. An Item opened anew while this tab still saves its Note is read after that save ends, or it could show the Note from before.
+A tab gets copies of one Item out of order, so keep the copy with the higher Item revision. An Item's status and wait come from its open jobs, which raise no revision, so at an equal revision keep the copy that was asked for last. The answer of a save or a delete counts from when it was sent. Opening an Item raises no revision either, so a copy that says opened wins on that alone. An Item opened anew while this tab still saves its Note is read after that save ends, or it could show the Note from before.
 
 ## Delete and Undo
 
