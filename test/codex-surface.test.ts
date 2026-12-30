@@ -1,98 +1,28 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempDisposableSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { it } from "vitest";
 import { z } from "zod";
 
-import { codexCli } from "../src/targets/node/codex-cli.ts";
-import { Slots } from "../src/targets/node/slots.ts";
+import {
+  ANSWERS,
+  NO_QUESTIONS,
+  OWN_INSTRUCTIONS,
+  RUNS_COMMANDS,
+  TOOL_SEARCH,
+  fakeCodex,
+} from "./codex-fixtures.ts";
 
-const NO_QUESTIONS = "tools.experimental_request_user_input.enabled=false";
-const PERMISSIONS =
-  "<permissions instructions>\nFilesystem sandboxing defines which files can be read or written.";
-
-const CATALOG = {
-  models: [
-    {
-      slug: "gpt-6.2-sol",
-      priority: 1,
-      visibility: "list",
-      supported_reasoning_levels: [{ effort: "medium" }],
-      apply_patch_tool_type: null,
-      shell_type: "default",
-      experimental_supported_tools: [],
-    },
-  ],
-};
-
-const ANSWERED = {
-  type: "item.completed",
-  item: { type: "agent_message", text: '{"title":"Stars"}' },
-};
-
-const says = (role: string, ...texts: ReadonlyArray<string>) => ({
-  type: "message",
-  role,
-  content: texts.map((text) => ({ type: "input_text", text })),
-});
-
-const promptInput = (tools: ReadonlyArray<object>, ...context: ReadonlyArray<string>) => [
-  ...(tools.length === 0 ? [] : [{ type: "additional_tools", role: "developer", tools }]),
-  says("developer", "You are Codex, an agent based on GPT-6. You and the user share a workspace"),
-  says("developer", ...context),
-  says("user", "<environment_context>\n  <shell>zsh</shell>\n</environment_context>"),
-  says("user", "Reply with one word."),
-];
-
-const NO_TOOL = promptInput([], PERMISSIONS);
-
-const TOOL_SEARCH = promptInput(
-  [{ type: "tool_search", execution: "client", description: "# Tool discovery" }],
-  PERMISSIONS,
-);
-
-const RUNS_COMMANDS = promptInput(
-  [{ type: "namespace", name: "functions", tools: [{ type: "custom", name: "exec" }] }],
-  PERMISSIONS,
-);
-
-const OWN_INSTRUCTIONS = promptInput([], PERMISSIONS, "# AGENTS.md instructions");
-
-interface FakeCodex {
-  readonly noToolWith: string;
-  readonly without: object;
-}
-
-const PROGRAM = ({ noToolWith, without }: FakeCodex, started: string) => `#!/bin/sh
-print() { printf '%s\\n' "$1"; }
-case "$*" in
-  "debug models --bundled") print '${JSON.stringify(CATALOG)}' ;;
-  "exec "*)
-    print "$*" > '${started}'
-    while read -r _; do :; done
-    print '${JSON.stringify(ANSWERED)}'
-    ;;
-  *" debug prompt-input "*"${noToolWith}"*) print '${JSON.stringify(NO_TOOL)}' ;;
-  *" debug prompt-input "*) print '${JSON.stringify(without)}' ;;
-  *) exit 64 ;;
-esac
-`;
-
-async function taskWith(fake: FakeCodex) {
+async function taskWith(fake: { readonly noToolWith: string; readonly without: object }) {
   using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-codex-"));
   const started = join(folder.path, "started");
 
-  writeFileSync(join(folder.path, "codex"), PROGRAM(fake, started), { mode: 0o755 });
-
-  const cli = await codexCli(
-    { path: folder.path, home: join(folder.path, "home"), dataDir: folder.path },
-    new Slots(1),
-  );
-
-  assert.ok("run" in cli);
-
+  const cli = await fakeCodex(folder.path, {
+    ...fake,
+    exec: `print "$*" > '${started}'; ${ANSWERS}`,
+  });
   const config = cli.resolve({ provider: "codex", choice: "recommended" });
 
   assert.ok(config.kind !== "refused");

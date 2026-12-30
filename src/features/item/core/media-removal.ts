@@ -1,9 +1,23 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, not, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { media } from "../../../core/schema/schema.ts";
+
+export const MADE_PICTURE = { sourceUrl: "made:codex", position: 1000 } as const;
+
+const MADE = eq(media.sourceUrl, MADE_PICTURE.sourceUrl);
+
+export const MADE_PICTURE_STORED = and(MADE, eq(media.outcome, "stored")) ?? sql`0`;
+
+export function madePictureDropped(db: Database, itemId: number) {
+  return db.delete(media).where(and(eq(media.itemId, itemId), MADE));
+}
+
+export function fetchedMediaDropped(db: Database, itemId: number | Readonly<SQLWrapper>) {
+  return db.delete(media).where(and(eq(media.itemId, itemId), not(MADE_PICTURE_STORED)));
+}
 
 export function itemMediaDropped(db: Database, itemId: number | Readonly<SQLWrapper>) {
   return db.delete(media).where(eq(media.itemId, itemId));

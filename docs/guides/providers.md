@@ -85,6 +85,20 @@ npm 12 skips the install script unless you allow it. On npm 12, run `podman exec
 
 Installing, updating or removing Codex needs a restart.
 
+### Pictures that Codex makes
+
+While Codex is signed in, it also makes a picture for each Item that has a Digest and no picture. This starts by itself, whichever Provider you chose, and makes one picture an hour at most. Each picture counts against the allowance of your Codex login. Codex gets the title and the Tags of the Item, and never its text. When a later fetch brings a picture of the Item's own, that one takes the place of the made one.
+
+There is no switch for it. To stop it, sign Codex out. Codex then also stops as your Provider:
+
+```sh
+podman exec -it <container> codex logout
+```
+
+**Card images** in the look settings hides all pictures, and does not stop Codex from making them.
+
+Codex makes pictures only where the app can close every other file to it. That needs the `npm install` of step 1 and a Linux kernel with Landlock. When a try gives no picture, the log says `picture-not-made` and the Item stays as it is.
+
 ### When the app refuses Codex
 
 When the app cannot start Codex, Settings lists "Codex in this container" under "Not available on this instance" and gives the reason: the `codex` program is not on the `PATH`, its home folder holds content that the app keeps empty (the reservation described below), or `codex debug models --bundled` returned no usable model catalog. Fix the cause and restart the container.

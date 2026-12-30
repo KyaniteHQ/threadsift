@@ -77,6 +77,6 @@ export function workerAdapters(env: Env): TargetAdapters {
       },
     },
     fetchers: [],
-    ai: { cli: [], unavailable: [] },
+    ai: { cli: [], unavailable: [], pictures: null },
   };
 }

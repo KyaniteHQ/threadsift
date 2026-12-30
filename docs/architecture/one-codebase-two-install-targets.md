@@ -2,7 +2,7 @@
 
 ## Ports
 
-- A port exists only when two production adapters need it. The exceptions are `crypto`, because the core may not import `node:` modules and Web Crypto has no synchronous hash or constant-time comparison, and the capabilities only one target has: `fetchers` and `ai.cli`, lists that are empty on the Worker, because a Worker starts no child process.
+- A port exists only when two production adapters need it. The exceptions are `crypto`, because the core may not import `node:` modules and Web Crypto has no synchronous hash or constant-time comparison, and the capabilities only one target has: `fetchers` and `ai.cli`, lists that are empty on the Worker, and `ai.pictures`, which is null there, because a Worker starts no child process.
 - Both targets have Web Crypto, so the core takes random values, AES and asynchronous hashes from the global `crypto`. The `SyncCrypto` port holds only what is missing there.
 - Ports reach routes through `createApp(ports)`, never through `c.env`, which differs on each target.
 - Keep no value derived from `env` in module scope of the Worker ([why](decisions-and-evidence.md#worker-ports-and-app-built-for-each-request)).
@@ -21,6 +21,7 @@
 ## Container image
 
 - The image is Debian-based, because the vendors' AI CLIs expect an ordinary Linux. It ships none of them: Claude Code has no open licence, and the CLIs update faster than the image.
+- `sharp` shrinks a made picture, which Codex writes as a PNG of almost 3 MB. It adds 20 MB to the image; Debian's `webp` package would add 219 MB. Only the container loads it.
 - Add no `# syntax=` line to the `Containerfile`, because it makes each Buildx build pull the frontend image.
 - Keep-alive is 65 seconds, because Node's default of 5 resets a batch of saves.
 - The Node entry reads an unread request body to its end itself. The server library gives up after 500 ms and closes a socket the client may already use again.

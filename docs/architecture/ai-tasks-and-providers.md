@@ -42,6 +42,13 @@ Every call reads other people's text, so the model must have no tools.
 - Codex has no such switch, so the executor edits its model catalog and checks the loaded tools before each run. Codex also reads `AGENTS.md` and `skills/` from its home, whatever its ignore flags say, so the app reserves both names before the first run.
 - The Codex Provider is for the owner's own server, one login for each Instance, because OpenAI allows an account login only on trusted private infrastructure.
 
+## Made pictures
+
+- A made picture is no AI task and no job: the container's tick makes one an hour (`makeOwedPicture`), because nobody waits for it and a failure is no alarm.
+- It is a row of `media` with `MADE_PICTURE` as its address, so Export, Restore, the lists and the removal of an Item know it already. A withdrawal that removes the Digest removes the picture too, and so does the removal of pasted text, because the title came from those words.
+- A run that ends without a usable picture leaves a `failed` row, so that the Item costs no second one. The next fetch removes the row. A run that did not happen, for example at the plan's limit, leaves nothing and comes up again.
+- Codex runs one task at a time. It names the folder of its pictures only at the start of its output, and a stopped run gives none, so the app takes the folder that is new after the run.
+
 ## Grok Bot
 
 - The webhook body carries no library text, no instruction and no callback address, so a fetched page cannot send the callback credential elsewhere. The bot uses the address it already holds.

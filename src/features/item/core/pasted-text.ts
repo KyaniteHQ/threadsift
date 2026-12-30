@@ -23,6 +23,7 @@ import { itemRevisions, items } from "../../../core/schema/schema.ts";
 import { relatedWithdrawn } from "../../related/core/related-links-dropped.ts";
 import { atRevision, revisionOf, revisionRead } from "./item-revision-read.ts";
 import { digestPartsDropped, postHighlightsDropped } from "./item-withdrawal.ts";
+import { madePictureDropped } from "./media-removal.ts";
 import { storedSequence } from "./publish-sequence.ts";
 import { ownerOfItem } from "./thread-store.ts";
 
@@ -96,7 +97,9 @@ function textOutcome(
       closing: closeMatchingJobs(db, { kind: "digest", itemId }),
       beforeParts: [
         digestPartsDropped(db, itemId),
-        ...(text === null ? postHighlightsDropped(db, itemId) : []),
+        ...(text === null
+          ? [...postHighlightsDropped(db, itemId), madePictureDropped(db, itemId)]
+          : []),
       ],
       afterParts: [],
       files: NO_FILES,

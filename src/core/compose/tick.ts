@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 
 import { wakeBotForRelease } from "../../features/ai/core/bot-release-wake.ts";
 import { runDailyCopy } from "../../features/backup/core/daily-copy.ts";
+import { makeOwedPicture } from "../../features/item/core/made-picture.ts";
 import { readXApiUsage } from "../../features/x/core/x-api-usage.ts";
 import { runXCheck } from "../../features/x/core/x-check.ts";
 import type { JobPorts } from "../jobs/job-outcome.ts";
@@ -30,6 +31,9 @@ async function sweepWhenDue(ports: JobPorts): Promise<void> {
       await bestEffort({ event: "x-check-failed", fields: {} }, () => runXCheck(ports, Date.now()));
       await bestEffort({ event: "daily-copy-failed", fields: {} }, () =>
         runDailyCopy(ports, Date.now()),
+      );
+      await bestEffort({ event: "picture-failed", fields: {} }, () =>
+        makeOwedPicture(ports, Date.now()),
       );
     }
   }

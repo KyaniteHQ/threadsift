@@ -1,6 +1,6 @@
 import type { CliUnavailable } from "../../core/contract/ai-settings-contract.ts";
 import { isUnavailable } from "../../core/kernel/ai-runtime.ts";
-import type { CliRunner } from "../../core/kernel/ai-runtime.ts";
+import type { AiRuntime, CliRunner } from "../../core/kernel/ai-runtime.ts";
 import type { LoadedFetcher } from "../../core/kernel/fetcher.ts";
 import { CAPACITY } from "./capacity.ts";
 import { claudeCode } from "./claude-code.ts";
@@ -16,10 +16,8 @@ export interface OperatorCodeOptions {
   readonly fetchers: string | undefined;
 }
 
-interface OperatorCode {
+interface OperatorCode extends AiRuntime {
   readonly fetchers: ReadonlyArray<LoadedFetcher>;
-  readonly cli: ReadonlyArray<CliRunner>;
-  readonly unavailable: ReadonlyArray<CliUnavailable>;
   readonly stop: () => void;
 }
 
@@ -29,17 +27,18 @@ export async function startOperatorCode({
   codex,
 }: Readonly<OperatorCodeOptions>): Promise<OperatorCode> {
   const loaded = await loadFetchers(fetchers);
-  const slots = new Slots(CAPACITY.cliTasks);
-  const adapters: ReadonlyArray<CliRunner | CliUnavailable> = await Promise.all([
-    claudeCode(claude, slots),
-    codexCli(codex, slots),
+  const [claudeAdapter, codexAdapter] = await Promise.all([
+    claudeCode(claude, new Slots(CAPACITY.claudeTasks)),
+    codexCli(codex, new Slots(CAPACITY.codexTasks)),
   ]);
+  const adapters: ReadonlyArray<CliRunner | CliUnavailable> = [claudeAdapter, codexAdapter];
   const cli = adapters.flatMap((adapter) => (isUnavailable(adapter) ? [] : [adapter]));
 
   return {
     fetchers: loaded,
     cli,
     unavailable: adapters.filter((adapter) => isUnavailable(adapter)),
+    pictures: isUnavailable(codexAdapter) ? null : codexAdapter.pictures,
     stop: () => {
       for (const runner of cli) runner.stop();
     },

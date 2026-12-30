@@ -257,7 +257,12 @@ describe("the text of a Reddit Item that the owner pastes by hand", () => {
       "insert into highlights (item_id, comment_id, exact, prefix, suffix, hint, created_at, status, start) values (?, 'c1', 'a reply', '', '', 0, 1, 'gone', null)",
       id,
     );
+    instance.database.exec(
+      "insert into media (item_id, role, source_url, position, outcome, alt) values (?, 'photo', 'made:codex', 1000, 'failed', '')",
+      id,
+    );
     await stores(id, null);
+    assert.equal(instance.database.rowCount("media"), 0);
 
     const removed = await instance.detail(id);
 

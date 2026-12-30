@@ -56,7 +56,7 @@ export async function startNode(
       pages,
       jobs: loop.queue,
       fetchers: operator?.fetchers ?? [],
-      ai: { cli: operator?.cli ?? [], unavailable: operator?.unavailable ?? [] },
+      ai: operator ?? { cli: [], unavailable: [], pictures: null },
     },
   );
 

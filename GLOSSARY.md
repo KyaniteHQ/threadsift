@@ -154,6 +154,10 @@ _Avoid_: Meta line, badge, header
 What stands in the place of a missing picture: a few of the Item's own words, or the mark of its Source, on the colour of its Topic.
 _Avoid_: Placeholder, generated image, thumbnail
 
+**Made picture**:
+The picture that Codex makes from the title and Tags of an Item that has none. A picture of the Item's own takes its place.
+_Avoid_: AI image, illustration, Cover
+
 **Author thread**:
 The chain of replies an X post's author wrote to their own post.
 _Avoid_: Thread (alone, it also means the replies), self-replies, author chain

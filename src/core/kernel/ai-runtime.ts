@@ -27,7 +27,15 @@ export function isUnavailable(
   return "reason" in adapter;
 }
 
+export type PictureRun =
+  | { readonly kind: "made"; readonly webp: Uint8Array }
+  | { readonly kind: "no-picture" }
+  | { readonly kind: "not-run" };
+
+export type PictureMaker = (request: string) => Promise<PictureRun>;
+
 export interface AiRuntime {
   readonly cli: ReadonlyArray<CliRunner>;
   readonly unavailable: ReadonlyArray<CliUnavailable>;
+  readonly pictures: PictureMaker | null;
 }

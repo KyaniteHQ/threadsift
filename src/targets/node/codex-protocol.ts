@@ -123,6 +123,10 @@ function failureOf(events: Events): string | null {
   return events.find(({ type }) => type === "turn.failed")?.error?.message ?? null;
 }
 
+export function turnCompleted(stdout: string): boolean {
+  return eventsOf(stdout).some(({ type }) => type === "turn.completed");
+}
+
 const HTTP_STATUS = /unexpected status (\d{3})/u;
 const REJECTED_LOGIN = /could not be refreshed|sign in again/iu;
 const UNKNOWN_MODEL = /model is not supported/iu;
