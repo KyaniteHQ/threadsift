@@ -12,7 +12,7 @@ import { SECRET_KEY_MISSING } from "../base/settings-text.ts";
 export const AI_TEXT = {
   "provider-busy": "The provider is busy or failing. Press Verify again later.",
   saveDigests:
-    "Also makes digests for older items that have text but no digest. This can use up your plan’s limits.",
+    "Also makes digests for older items that have text but no digest. This can use up your plan’s limits or API credit.",
   help: "The saved provider makes a digest for each new item that has text. Verify makes a real digest from a short sample and adds no item.",
   provider: "Provider",
   claudeCode: "Claude Code in this container",
@@ -133,7 +133,7 @@ export const CLI_TEXT = {
       "Claude Code isn’t signed in. Run {command} in this instance’s container, then reload this page.",
     signInCommand: "claude auth login",
     rejected:
-      "Claude Code rejected its sign-in. Run {command} in the container or replace the token in CLAUDE_CODE_OAUTH_TOKEN, then press Verify again.",
+      "Claude Code rejected its sign-in, or the credit of the API key is used up. Replace the value of ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN, or with neither set run {command} in the container. Then press Verify again.",
   },
   codex: {
     signIn: "Codex uses its own sign-in in this container.",

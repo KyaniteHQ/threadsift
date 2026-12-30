@@ -36,6 +36,7 @@ export interface ClaudeEnvironment {
   readonly path: string;
   readonly configDir: string | undefined;
   readonly token: string | undefined;
+  readonly apiKey: string | undefined;
 }
 
 const BINARY = "claude";
@@ -58,9 +59,12 @@ function supportsSonnet56(stdout: string): boolean | null {
 const EnvelopeSchema = z.object({
   is_error: z.boolean(),
   api_error_status: z.number().int().nullable().default(null),
+  result: z.string().catch("").default(""),
   structured_output: z.unknown().optional(),
   modelUsage: z.record(z.string(), z.unknown()).catch({}).default({}),
 });
+
+const NO_CREDIT = /credit balance/iu;
 
 const StatusSchema = z.object({ loggedIn: z.boolean() });
 
@@ -185,17 +189,21 @@ class ClaudeCode extends SlottedCli {
         : refusedAi("no-json");
     }
 
-    return envelope.api_error_status === null ? null : apiRefusal(envelope.api_error_status);
+    const { api_error_status: status, result } = envelope;
+    if (status === null) return null;
+
+    return NO_CREDIT.test(result) ? refusedAi("wrong-key", status) : apiRefusal(status);
   }
 }
 
-function childEnvironment({ configDir, token }: Readonly<ClaudeEnvironment>) {
+function childEnvironment({ configDir, token, apiKey }: Readonly<ClaudeEnvironment>) {
   return Object.fromEntries([
     ["HOME", homedir()],
     ["CLAUDE_CODE_DISABLE_ATTACHMENTS", "1"],
     ["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1"],
     ...present("CLAUDE_CONFIG_DIR", configDir),
     ...present("CLAUDE_CODE_OAUTH_TOKEN", token),
+    ...present("ANTHROPIC_API_KEY", apiKey),
   ]);
 }
 

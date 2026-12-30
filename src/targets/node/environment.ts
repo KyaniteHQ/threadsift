@@ -63,6 +63,7 @@ export function nodeEnvironment(
         path,
         configDir: source["CLAUDE_CONFIG_DIR"],
         token: source["CLAUDE_CODE_OAUTH_TOKEN"],
+        apiKey: source["ANTHROPIC_API_KEY"],
       },
       codex: { path, home: source["CODEX_HOME"], dataDir },
     },

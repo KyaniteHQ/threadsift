@@ -4,10 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { describe, it } from "vitest";
+import { z } from "zod";
 
 import { claudeCode } from "../src/targets/node/claude-code.ts";
 import { answerWithin, runProcess } from "../src/targets/node/cli-process.ts";
 import { loginStatusOf } from "../src/targets/node/codex-protocol.ts";
+import { nodeEnvironment } from "../src/targets/node/environment.ts";
 import { Slots } from "../src/targets/node/slots.ts";
 import { signInFrom } from "../src/targets/node/slotted-cli.ts";
 import type { ExitedEnd } from "../src/targets/node/slotted-cli.ts";
@@ -53,7 +55,7 @@ const claudeRecommends = async (version: string) => {
   });
 
   const cli = await claudeCode(
-    { path: folder.path, configDir: undefined, token: undefined },
+    { path: folder.path, configDir: undefined, token: undefined, apiKey: undefined },
     new Slots(1),
   );
 
@@ -69,6 +71,50 @@ describe("Claude Code as an AI Provider", () => {
       recommended.map((model) => model !== null),
       [false, false, true, true, true],
     );
+  });
+
+  it("is signed in with ANTHROPIC_API_KEY from the environment of the Instance", async () => {
+    using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-claude-"));
+
+    writeFileSync(
+      join(folder.path, "claude"),
+      '#!/bin/sh\n[ "$ANTHROPIC_API_KEY" = quill ] && in=true || in=false\necho "{\\"loggedIn\\":$in}"\n',
+      { mode: 0o755 },
+    );
+
+    const signedIn = async (key: string) => {
+      const { operator } = nodeEnvironment({ PATH: folder.path, ANTHROPIC_API_KEY: key });
+      const cli = await claudeCode(operator.claude, new Slots(1));
+
+      return "signedIn" in cli && (await cli.signedIn());
+    };
+
+    assert.deepEqual([await signedIn("quill"), await signedIn("")], [true, false]);
+  });
+
+  it("says that the key fails when its credit is used up", async () => {
+    using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-claude-"));
+    const answer = { is_error: true, api_error_status: 400, result: "Credit balance is too low" };
+
+    writeFileSync(join(folder.path, "claude"), `#!/bin/sh\necho '${JSON.stringify(answer)}'\n`, {
+      mode: 0o755,
+    });
+
+    const { operator } = nodeEnvironment({ PATH: folder.path, ANTHROPIC_API_KEY: "quill" });
+    const cli = await claudeCode(operator.claude, new Slots(1));
+    assert.ok("run" in cli);
+
+    const ended = await cli.run(
+      {
+        config: { kind: "cli", model: null, effort: undefined },
+        instructions: "",
+        schema: z.object({}),
+        input: "",
+      },
+      new AbortController().signal,
+    );
+
+    assert.equal(ended.kind === "refused" && ended.reason, "wrong-key");
   });
 });
 
