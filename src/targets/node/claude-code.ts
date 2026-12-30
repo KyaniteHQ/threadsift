@@ -36,6 +36,7 @@ export interface ClaudeEnvironment {
   readonly path: string;
   readonly configDir: string | undefined;
   readonly token: string | undefined;
+  readonly apiKey: string | undefined;
 }
 
 const BINARY = "claude";
@@ -189,13 +190,14 @@ class ClaudeCode extends SlottedCli {
   }
 }
 
-function childEnvironment({ configDir, token }: Readonly<ClaudeEnvironment>) {
+function childEnvironment({ configDir, token, apiKey }: Readonly<ClaudeEnvironment>) {
   return Object.fromEntries([
     ["HOME", homedir()],
     ["CLAUDE_CODE_DISABLE_ATTACHMENTS", "1"],
     ["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1"],
     ...present("CLAUDE_CONFIG_DIR", configDir),
     ...present("CLAUDE_CODE_OAUTH_TOKEN", token),
+    ...present("ANTHROPIC_API_KEY", apiKey),
   ]);
 }
 

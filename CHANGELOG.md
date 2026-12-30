@@ -43,6 +43,7 @@
 
 ### Added
 
+- On a container, Claude Code can use an API key from the `ANTHROPIC_API_KEY` environment variable, which spends the credit of your Claude Console organization ([how](docs/guides/providers.md#use-claude-code-on-the-container)).
 - You can sign in with a passkey: your fingerprint, face or device PIN. Add one under Settings, then Owner key. You need the owner key to add or remove a passkey, and when one is lost. A new owner key removes every passkey.
 - Threadsift can put an Export with all pictures in your own S3-compatible bucket once a day, and again after an update that changes the database, and keeps the newest 7. Settings, then Backup, shows the last good copy and says when copying fails. It is off until you set four variables ([how](docs/guides/self-hosting.md#keep-a-daily-copy-in-a-bucket)).
 - Threadsift opens a link before it saves it, so a dead link no longer becomes an Item. A link that does not open stands under **Waiting links** in the library, with the reason, **Try again**, **Fix address** and **Remove**. When its website did not answer, Threadsift tries it again for a day and saves it when it opens. `GET /api/waiting-links` lists them and `DELETE /api/waiting-links` with the `url` in its body removes one, both for the owner only. An Export holds them.

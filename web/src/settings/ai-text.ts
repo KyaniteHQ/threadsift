@@ -133,7 +133,7 @@ export const CLI_TEXT = {
       "Claude Code isn’t signed in. Run {command} in this instance’s container, then reload this page.",
     signInCommand: "claude auth login",
     rejected:
-      "Claude Code rejected its sign-in. Run {command} in the container or replace the token in CLAUDE_CODE_OAUTH_TOKEN, then press Verify again.",
+      "Claude Code rejected its sign-in. Run {command} in the container or replace the value of CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY, then press Verify again.",
   },
   codex: {
     signIn: "Codex uses its own sign-in in this container.",

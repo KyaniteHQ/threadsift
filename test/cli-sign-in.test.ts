@@ -8,6 +8,7 @@ import { describe, it } from "vitest";
 import { claudeCode } from "../src/targets/node/claude-code.ts";
 import { answerWithin, runProcess } from "../src/targets/node/cli-process.ts";
 import { loginStatusOf } from "../src/targets/node/codex-protocol.ts";
+import { nodeEnvironment } from "../src/targets/node/environment.ts";
 import { Slots } from "../src/targets/node/slots.ts";
 import { signInFrom } from "../src/targets/node/slotted-cli.ts";
 import type { ExitedEnd } from "../src/targets/node/slotted-cli.ts";
@@ -53,7 +54,7 @@ const claudeRecommends = async (version: string) => {
   });
 
   const cli = await claudeCode(
-    { path: folder.path, configDir: undefined, token: undefined },
+    { path: folder.path, configDir: undefined, token: undefined, apiKey: undefined },
     new Slots(1),
   );
 
@@ -69,6 +70,25 @@ describe("Claude Code as an AI Provider", () => {
       recommended.map((model) => model !== null),
       [false, false, true, true, true],
     );
+  });
+
+  it("is signed in with ANTHROPIC_API_KEY from the environment of the Instance", async () => {
+    using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-claude-"));
+
+    writeFileSync(
+      join(folder.path, "claude"),
+      '#!/bin/sh\n[ "$ANTHROPIC_API_KEY" = quill ] && in=true || in=false\necho "{\\"loggedIn\\":$in}"\n',
+      { mode: 0o755 },
+    );
+
+    const signedIn = async (key: string) => {
+      const { operator } = nodeEnvironment({ PATH: folder.path, ANTHROPIC_API_KEY: key });
+      const cli = await claudeCode(operator.claude, new Slots(1));
+
+      return "signedIn" in cli && (await cli.signedIn());
+    };
+
+    assert.deepEqual([await signedIn("quill"), await signedIn("")], [true, false]);
   });
 });
 

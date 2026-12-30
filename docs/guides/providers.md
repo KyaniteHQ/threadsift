@@ -6,7 +6,7 @@
 | [Codex](#use-codex-on-the-container) | Yes | No |
 | [Grok Bot](#connect-grok-bot) | Yes | Yes |
 
-On Cloudflare, Grok Bot is the only Provider, because a Worker cannot run a program. Threadsift takes no API key of an AI service.
+On Cloudflare, Grok Bot is the only Provider, because a Worker cannot run a program. Settings takes no API key of an AI service.
 
 The container image ships no AI command-line tool. Everything you install or sign in to stays in its `/data` volume. In the commands below, replace `<container>` with the container's name, which is `threadsift` if you followed the README.
 
@@ -37,7 +37,7 @@ For Claude Code and Codex, use **Model and effort** in Settings to choose what r
    podman restart <container>
    ```
 
-3. Sign in, in one of two ways. Log in and follow the prompts:
+3. Sign in, in one of three ways. Log in and follow the prompts:
 
    ```sh
    podman exec -it <container> claude auth login
@@ -49,7 +49,9 @@ For Claude Code and Codex, use **Model and effort** in Settings to choose what r
    claude setup-token
    ```
 
-   Start the container with the token it prints in the `CLAUDE_CODE_OAUTH_TOKEN` environment variable. Keep `--env-file "$HOME/threadsift.env"` on the run command, because a container started without it has no secret key, and add `--env CLAUDE_CODE_OAUTH_TOKEN` beside it. Set the variable when the container starts. An export in a later `podman exec` shell does not reach the running app.
+   Or make an API key in the [Claude Console](https://platform.claude.com). It spends the credit of your Console organization, not your Claude plan.
+
+   Start the container with the token in the `CLAUDE_CODE_OAUTH_TOKEN` environment variable, or with the key in `ANTHROPIC_API_KEY`. When both are set, Claude Code uses the key. Keep `--env-file "$HOME/threadsift.env"` on the run command, because a container started without it has no secret key, and add `--env` with the variable's name beside it. Set the variable when the container starts. An export in a later `podman exec` shell does not reach the running app.
 
 4. Open **Settings**, then **AI Provider**. Choose "Claude Code in this container" as the Provider, press **Save**, then press **Verify**.
 
