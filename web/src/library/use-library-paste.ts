@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 
 import { usePaste } from "../paste/use-paste.ts";
 import type { SaveTarget } from "../store/api.ts";
+import { useLibraryStore } from "../store/library-store.ts";
 import type { LibraryView } from "./use-library-view.ts";
 import { useWaitingLinks } from "./use-waiting-links.ts";
 
@@ -27,8 +28,8 @@ export function useLibraryPaste(
   focusOnMount: boolean,
 ) {
   const { enqueue, saveAndShow } = actions;
-  const { reloadList } = library;
-  const waiting = useWaitingLinks(reloadList);
+  const { items } = useLibraryStore();
+  const waiting = useWaitingLinks();
   const { reload } = waiting;
 
   const save = useCallback(
@@ -39,8 +40,8 @@ export function useLibraryPaste(
 
   const landed = useCallback(() => {
     reload();
-    reloadList();
-  }, [reload, reloadList]);
+    items.reload();
+  }, [items, reload]);
 
   const paste = usePaste({
     save,

@@ -1,72 +1,27 @@
-import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useEffectEvent } from "react";
 
-import type { Item } from "../../../src/core/contract/item-wire.ts";
-import { NOTHING } from "../../../src/core/contract/nothing.ts";
-import type { Route } from "../base/routing.ts";
-import { lookUp } from "./item-reads.ts";
+import { knownRow } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
+import { lookupQuery } from "./queries.ts";
 
-type Know = (item: Readonly<Item>) => void;
-
-type Unanswered = Readonly<Record<"gone" | "failed", (visit: number) => void>>;
-
-function missingFrom({ known }: ListState, id: number | null): number | null {
-  return known.some((item) => item.id === id) ? null : id;
-}
-
-function useItemRead(id: number | null, visit: number, know: Know, unanswered: Unanswered) {
-  const settle = useEffectEvent((found: Awaited<ReturnType<typeof lookUp>>, asked: number) => {
-    if (found === "gone" || found === "failed") unanswered[found](asked);
-    else know(found);
-  });
+export function useLookup(
+  list: ListState,
+  id: number | null,
+  visit: number,
+  gone: (visit: number) => void,
+) {
+  const missing = id === null || knownRow(list, id) !== undefined ? null : id;
+  const { data, isError, refetch } = useQuery(lookupQuery(missing));
+  const leave = useEffectEvent(gone);
 
   useEffect(() => {
-    if (id === null) return NOTHING;
-
-    const controller = new AbortController();
-
-    const find = async (): Promise<void> => {
-      const found = await lookUp(id, controller.signal);
-
-      if (!controller.signal.aborted) settle(found, visit);
-    };
-
-    void find();
-
-    return () => {
-      controller.abort();
-    };
-  }, [id, visit]);
-}
-
-export function useLookup(list: ListState, { openId, visit, gone }: Route, know: Know) {
-  const [failedFor, setFailedFor] = useState<number | null>(null);
-  const missing = missingFrom(list, openId);
-  const lookupFailed = missing !== null && missing === failedFor;
-
-  useItemRead(lookupFailed ? null : missing, visit, know, {
-    gone,
-    failed: () => {
-      setFailedFor(openId);
-    },
-  });
-
-  if (failedFor !== null && openId !== failedFor) setFailedFor(null);
+    if (data === "gone") leave(visit);
+  }, [data, visit]);
 
   const lookAgain = useCallback(() => {
-    setFailedFor(null);
-  }, []);
+    void refetch();
+  }, [refetch]);
 
-  return { lookupFailed, lookAgain };
-}
-
-export function useSharedRead(list: ListState, { arrival, visit, deliver }: Route, know: Know) {
-  const [failedIn, setFailedIn] = useState<number | null>(null);
-  const saved = list.status === "ready" && arrival?.kind === "saved" ? arrival.id : null;
-  const missing = missingFrom(list, saved);
-
-  useItemRead(failedIn === visit ? null : missing, visit, know, {
-    gone: deliver,
-    failed: setFailedIn,
-  });
+  return { lookupFailed: isError, lookAgain };
 }

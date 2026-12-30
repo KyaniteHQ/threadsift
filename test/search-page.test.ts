@@ -5,21 +5,18 @@ import { expect, test } from "vitest";
 import { filtersOf, listQueryOf } from "../web/src/base/filters.ts";
 import { itemsHeadText } from "../web/src/frame/head-label.ts";
 import { RowMatch } from "../web/src/library/RowMatch.tsx";
-import { loaded } from "../web/src/store/list-answers.ts";
-import { COUNTS, itemOf, NO_SEARCH, readyOf } from "./list-fixtures.ts";
+import { COUNTS, itemOf, NO_SEARCH, ready } from "./list-fixtures.ts";
 
 const asked = (address: string) => listQueryOf(filtersOf(address), "posted-newest");
 
 const head = (matches: number, close: boolean): string => {
-  const answer = {
-    items: [itemOf(1, 0), itemOf(2, 0)],
-    next: null,
-    counts: { ...COUNTS, sources: [{ key: "x", count: matches } as const] },
-    search: { close, words: ["ups"] },
-    filters: { ...NO_SEARCH, q: "ups" },
-  };
+  const list = ready([itemOf(1, 0), itemOf(2, 0)], null, { ...NO_SEARCH, q: "ups" });
 
-  return itemsHeadText(readyOf(loaded({ status: "loading", known: [] }, answer, [])));
+  return itemsHeadText({
+    ...list,
+    counts: { ...COUNTS, sources: [{ key: "x", count: matches }] },
+    search: { close, words: ["ups"] },
+  });
 };
 
 test("a search asks for opened Items too, whatever view the address names", () => {

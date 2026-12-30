@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 
-import { describe, it, onTestFinished } from "vitest";
+import type { ReactNode } from "react";
+import { describe, it, onTestFinished, vi } from "vitest";
 
+import { POLL_MS } from "../web/src/base/poll-interval.ts";
 import { putNote } from "../web/src/data/keeping-api.ts";
 import { NoteBox } from "../web/src/reader/NoteBox.tsx";
 import { useItemDetail } from "../web/src/reader/use-item-detail.ts";
-import { useEarlyDetail } from "../web/src/store/item-detail-early.ts";
+import { useDetailAhead } from "../web/src/store/library.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
+import { heldTimers } from "./held-timers.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { inLibrary } from "./library-frame.ts";
@@ -19,13 +23,7 @@ const { createElement } = await import("react");
 
 type Shown = ReturnType<typeof useItemDetail>;
 
-const CONTROLS = {
-  forget: () => {},
-  reloadList: () => {},
-  reloadSearch: () => {},
-  listed: true,
-  confirm: () => Promise.resolve(),
-};
+const copyOf = ({ state }: Shown) => (state.status === "ready" ? state.copy : state.status);
 
 const reattributed = (instance: Instance, id: number, author: string) => {
   instance.database.exec("update items set author = ? where id = ?", author, id);
@@ -58,7 +56,7 @@ describe("the open Item after an edit in its Reader", () => {
     let latest: Shown | null = null;
 
     function Reader() {
-      const { state, actions } = (latest = useItemDetail(item, CONTROLS));
+      const { state, actions } = (latest = useItemDetail(item, true));
 
       return state.status === "ready"
         ? createElement(NoteBox, {
@@ -70,7 +68,7 @@ describe("the open Item after an edit in its Reader", () => {
     }
 
     function ArrivingPage({ listed }: Readonly<{ listed: boolean }>) {
-      useEarlyDetail(id);
+      useDetailAhead(id);
 
       return listed ? createElement(Reader) : null;
     }
@@ -89,7 +87,7 @@ describe("the open Item after an edit in its Reader", () => {
       return state.status === "ready" ? state.detail : null;
     };
 
-    const closedDuringSave = async () => {
+    const closedDuringSave = async (left: "at once" | "a moment later" = "at once") => {
       const held = Promise.withResolvers<void>();
 
       fetchStandIn(async (path, init) => {
@@ -109,9 +107,20 @@ describe("the open Item after an edit in its Reader", () => {
       typeInto(field, "A note.");
       await until(() => page.querySelector("button") !== null);
       page.querySelector("button")?.dispatchEvent(new window.Event("click", { bubbles: true }));
-      await redraw(inLibrary(name, null));
 
-      return { redraw, saves: held.resolve };
+      const pass = left === "at once" ? heldTimers() : null;
+
+      await redraw(inLibrary(name, null));
+      if (pass === null) await delay(10);
+
+      return {
+        reopen: async (node: ReactNode) => {
+          await redraw(node);
+          pass?.();
+        },
+        redraw,
+        saves: held.resolve,
+      };
     };
 
     return { instance, id, reader, arriving, closedDuringSave, draw, shown, detail };
@@ -154,23 +163,26 @@ describe("the open Item after an edit in its Reader", () => {
     assert.equal(reads, before);
   });
 
-  it("shows the new Note when the Item is opened anew while its save is still out", async () => {
-    const { instance, id, reader, closedDuringSave, detail } = await opened();
-    const { redraw, saves } = await closedDuringSave();
+  it.each(["at once", "a moment later"] as const)(
+    "shows the new Note when the Item is opened anew %s, while its save is still out",
+    async (left) => {
+      const { instance, id, reader, closedDuringSave, detail } = await opened();
+      const { reopen, saves } = await closedDuringSave(left);
 
-    await redraw(reader);
-    await instance.detail(id);
-    await drawn();
-    saves();
-    await until(() => detail() !== null);
-    assert.equal(detail()?.note.body, "A note.");
-  });
+      await reopen(reader);
+      await instance.detail(id);
+      await drawn();
+      saves();
+      await until(() => detail() !== null);
+      assert.equal(detail()?.note.body, "A note.");
+    },
+  );
 
   it("shows the new Note when another page leads back to the Item while its save is still out", async () => {
     const { instance, id, arriving, closedDuringSave, detail } = await opened();
-    const { redraw, saves } = await closedDuringSave();
+    const { reopen, redraw, saves } = await closedDuringSave();
 
-    await redraw(arriving(false));
+    await reopen(arriving(false));
     await instance.detail(id);
     await drawn();
     await redraw(arriving(true));
@@ -209,5 +221,69 @@ describe("the open Item after an edit in its Reader", () => {
     held.resolve();
     await until(() => detail()?.note.body === "A note.");
     assert.equal(detail()?.revision, itemRevision);
+  });
+
+  it("does not call an earlier copy current after an edit", async () => {
+    const { instance, id, draw, shown, detail } = await opened();
+    let failing = false;
+
+    fetchStandIn((path, init) =>
+      failing && path === `/api/v1/items/${String(id)}`
+        ? Promise.reject(new TypeError("the answer was lost"))
+        : instance.request(path, init),
+    );
+
+    const { close } = await draw();
+    onTestFinished(close);
+
+    await until(() => detail() !== null);
+    failing = true;
+    shown().actions.reload();
+    await until(() => copyOf(shown()) === "earlier");
+
+    const itemRevision = await noted(instance, id);
+
+    shown().actions.noteSaved(itemRevision);
+    await until(() => detail()?.revision === itemRevision);
+    assert.equal(copyOf(shown()), "earlier");
+    failing = false;
+    shown().actions.noteSaved(itemRevision);
+    await until(() => copyOf(shown()) === "current");
+  });
+
+  it("asks once for the Related Items that were picked, also when that read fails", async () => {
+    const { instance, id, draw, shown, detail } = await opened();
+    const asked: Array<string> = [];
+
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    instance.database.script(
+      `insert into jobs (kind, item_id, state, next_attempt_at, attempts, stale_requeues) values ('related_pick', ${String(id)}, 'queued', 99999999999999, 0, 0)`,
+    );
+    fetchStandIn((path, init) => {
+      if (path.endsWith("/related-pick")) asked.push("pick");
+      if (path !== `/api/v1/items/${String(id)}`) return instance.request(path, init);
+
+      asked.push("detail");
+
+      return asked.length > 1
+        ? Promise.reject(new TypeError("the answer was lost"))
+        : instance.request(path, init);
+    });
+
+    const { close } = await draw();
+    onTestFinished(close);
+
+    await until(() => detail()?.relatedPending === true);
+    await until(() => vi.getTimerCount() > 0);
+    instance.database.script(`delete from jobs where item_id = ${String(id)}`);
+    vi.advanceTimersByTime(POLL_MS);
+    await until(() => copyOf(shown()) === "earlier" && vi.getTimerCount() === 0);
+    vi.advanceTimersByTime(POLL_MS);
+    await drawn();
+    await drawn();
+    assert.deepEqual(asked, ["detail", "pick", "detail"]);
   });
 });

@@ -31,7 +31,9 @@ export type SaveResult =
   | Restoring
   | { readonly kind: "item"; readonly change: ItemChange; readonly item: Item };
 
-export function fetchItem(id: number, signal?: AbortSignal): Promise<Item | "gone"> {
+export type ItemRead = Item | "gone";
+
+export function fetchItem(id: number, signal?: AbortSignal): Promise<ItemRead> {
   return parsedOrGone(`/api/items/${id}/status`, ItemResponseSchema, ({ item }) => item, signal);
 }
 

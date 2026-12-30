@@ -85,12 +85,12 @@ export async function deletingPage(t: TestContext, way: Way = {}) {
   const deletions = libraryDeletions(
     { name: library, recheck: notes("reads the session again") },
     { current: signIn },
-    () => ({
-      take: ({ revision }) => {
+    {
+      keep: ({ revision }) => {
         events.push(`takes revision ${String(revision)}`);
       },
       reload: notes("reads the list again"),
-    }),
+    },
   );
   const pressed: PressedItem = {
     id,

@@ -1,11 +1,12 @@
 import type { TestContext } from "vitest";
 
 import { fetchStandIn } from "./fetch-stand-in.ts";
-import { DATABASE, openOn } from "./react-page.ts";
+import { inLibrary } from "./library-frame.ts";
+import { LIBRARY } from "./library-storage.ts";
+import { openOn } from "./react-page.ts";
 import { container } from "./reading-fixtures.ts";
 
 const { createElement } = await import("react");
-const { DatabaseContext } = await import("../web/src/data/database-context.ts");
 
 export async function drawnHook<Form>(
   page: Readonly<Element>,
@@ -19,10 +20,7 @@ export async function drawnHook<Form>(
     return null;
   }
 
-  const { close } = await openOn(
-    page,
-    createElement(DatabaseContext, { value: DATABASE }, createElement(Probe)),
-  );
+  const { close } = await openOn(page, inLibrary(LIBRARY, createElement(Probe)));
 
   return {
     form: () => {

@@ -1,3 +1,4 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import { ShellContext } from "../frame/shell-context.ts";
@@ -12,7 +13,9 @@ export function LibraryProviders({
 
   return (
     <ShellContext value={shell}>
-      <LibraryStoreContext value={store}>{children}</LibraryStoreContext>
+      <LibraryStoreContext value={store}>
+        <QueryClientProvider client={store.client}>{children}</QueryClientProvider>
+      </LibraryStoreContext>
     </ShellContext>
   );
 }

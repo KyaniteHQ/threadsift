@@ -19,7 +19,6 @@ export function ReaderBody({
   actions,
   contents,
   announce,
-  markOpened,
   now,
   titleId,
   focusTitle,
@@ -30,7 +29,6 @@ export function ReaderBody({
   actions: DetailActions;
   contents: ContentsList;
   announce: (text: string) => void;
-  markOpened: (id: number) => void;
   now: number;
   titleId: string;
   focusTitle: boolean;
@@ -40,7 +38,7 @@ export function ReaderBody({
   const shown = textReady ? state : TEXT_FAILED;
   const content = { item, actions, contents, announce, tryAgain, now };
 
-  useOpened(shown.status === "ready" ? item : null, markOpened);
+  useOpened(shown.status === "ready" ? item : null);
 
   return (
     <>

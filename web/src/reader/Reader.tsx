@@ -81,7 +81,6 @@ function ReaderCol({
         <ReaderBody
           {...{ item, state, actions, contents, now, titleId, focusTitle, tryAgain }}
           announce={controls.announce}
-          markOpened={controls.markOpened}
         />
       </Suspense>
     </div>
@@ -107,7 +106,7 @@ export function Reader({
 }>) {
   useArrivalCancel(slot);
 
-  const { state, actions } = useItemDetail(item, controls);
+  const { state, actions } = useItemDetail(item, controls.listed);
   const contents = useContents(item, state, !look.wide);
   const topic = item.digestTopicColor ?? "none";
 

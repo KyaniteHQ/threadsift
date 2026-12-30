@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 
 export interface Ticket {
   readonly take: () => AbortSignal;
-  readonly current: () => AbortSignal;
 }
 
 function newTicket(): Ticket {
@@ -15,7 +14,6 @@ function newTicket(): Ticket {
 
       return controller.signal;
     },
-    current: () => controller.signal,
   };
 }
 
