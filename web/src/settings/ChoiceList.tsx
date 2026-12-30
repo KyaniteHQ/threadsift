@@ -1,4 +1,4 @@
-import { use, useCallback, useEffect, useId, useLayoutEffect } from "react";
+import { use, useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
 import type { ChangeEvent, RefObject } from "react";
 
 import { FieldVoiceContext } from "../base/field-voice-context.ts";
@@ -22,7 +22,6 @@ interface ChoiceListProps {
   readonly help?: string | undefined;
   readonly error: string | null;
   readonly inline?: boolean;
-  readonly listRef: RefObject<HTMLDivElement | null>;
 }
 
 function useShowChecked(list: RefObject<HTMLDivElement | null>) {
@@ -119,8 +118,9 @@ function ChoiceRows({
   labelledBy,
   ...row
 }: RowProps &
-  Pick<ChoiceListProps, "choices" | "value" | "listRef"> &
+  Pick<ChoiceListProps, "choices" | "value"> &
   Readonly<{
+    listRef: RefObject<HTMLDivElement | null>;
     described: string | undefined;
     invalid: boolean;
     labelledBy: string;
@@ -150,15 +150,15 @@ export function ChoiceList({
   help,
   error,
   inline = false,
-  listRef,
 }: ChoiceListProps) {
+  const list = useRef<HTMLDivElement>(null);
   const id = useId();
   const helpId = help === undefined ? undefined : `${id}-help`;
   const errorId = `${id}-error`;
   const guarded = useUnlessDisabled(disabled, change);
 
-  useShowChecked(listRef);
-  useFocusOnError(error, listRef);
+  useShowChecked(list);
+  useFocusOnError(error, list);
 
   return (
     <div className="fld">
@@ -174,7 +174,7 @@ export function ChoiceList({
         value={value}
         disabled={disabled}
         change={guarded}
-        listRef={listRef}
+        listRef={list}
         described={joined(helpId, error === null ? null : errorId)}
         invalid={error !== null}
         labelledBy={id}

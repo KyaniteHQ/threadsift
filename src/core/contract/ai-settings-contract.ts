@@ -34,7 +34,7 @@ export type AiSettingsInput = z.infer<typeof AiSettingsInputSchema>;
 
 const ModelIdSchema = z.string().min(1).max(AI_MODEL_MAX);
 
-const EffortsSchema = z.array(z.string().min(1)).readonly().optional();
+const EffortsSchema = z.array(z.string().min(1)).readonly();
 
 const ModelOptionSchema = z
   .object({
@@ -50,7 +50,7 @@ export type ModelOption = z.infer<typeof ModelOptionSchema>;
 const UnsetModelSchema = z
   .object({
     id: ModelIdSchema.optional(),
-    efforts: EffortsSchema,
+    efforts: EffortsSchema.optional(),
   })
   .readonly();
 
@@ -61,7 +61,7 @@ const ModelListSchema = z
     source: z.enum(["cli", "fixed"]),
     models: z.array(ModelOptionSchema).readonly(),
     unset: UnsetModelSchema,
-    typedEfforts: EffortsSchema,
+    typedEfforts: EffortsSchema.optional(),
   })
   .readonly();
 
@@ -93,6 +93,11 @@ export const AiSettingsViewSchema = z.object({
   providers: z.array(ProviderSchema).min(1).readonly(),
   unavailable: z.array(CliUnavailableSchema).readonly(),
   signedIn: z.array(CliProviderSchema).readonly(),
+  sealingKey: z
+    .boolean()
+    .describe(
+      "Whether the Instance has a usable sealing key. Without one, Grok Bot can neither be saved as the Provider nor answer.",
+    ),
   recommendations: z.partialRecord(CliProviderSchema, CliRecommendationSchema),
   models: z
     .partialRecord(CliProviderSchema, ModelListSchema)

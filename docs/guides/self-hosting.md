@@ -223,6 +223,7 @@ Use a Cloudflare account on the Workers Paid plan with R2 turned on, Node 26 or 
    ```
 
 6. Open the Worker URL that the deploy printed. Enter the `SETUP_CODE` from your file, save the owner key, tick **This key is saved** and choose **Continue** to activate it.
+7. [Connect Grok Bot](providers.md#connect-grok-bot), the only Provider on Cloudflare. Without it Threadsift saves links but writes no Digests.
 
 ## Update an Instance on Cloudflare
 

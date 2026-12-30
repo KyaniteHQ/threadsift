@@ -86,10 +86,13 @@ function verifyOutcome(
   }
 }
 
-function signedOutText({ signedIn }: Readonly<AiView>, provider: Provider): string | null {
-  return provider === GROK_BOT_PROVIDER || signedIn.includes(provider)
-    ? null
-    : signedOutSentence(provider);
+function unreadyText(
+  { signedIn, sealingKey }: Readonly<AiView>,
+  provider: Provider,
+): string | null {
+  if (provider === GROK_BOT_PROVIDER) return sealingKey ? null : AI_TEXT["secret-missing"];
+
+  return signedIn.includes(provider) ? null : signedOutSentence(provider);
 }
 
 function verifyUnavailable(view: Readonly<AiView>): string | null {
@@ -100,7 +103,7 @@ function verifyUnavailable(view: Readonly<AiView>): string | null {
   const missing = view.unavailable.find((entry) => entry.provider === settings.provider);
 
   return missing === undefined
-    ? signedOutText(view, settings.provider)
+    ? unreadyText(view, settings.provider)
     : unavailableSentence(missing);
 }
 
@@ -134,7 +137,7 @@ function useSave(fields: ReturnType<typeof useAiFields>, saved: (view: AiView) =
 export function useAiForm(view: AiView, saved: (value: AiView) => void) {
   const { flow, run } = useActionFlow<"save" | "verify", AiOutcome>(FAILED);
   const fields = useAiFields(view);
-  const saveReason = signedOutText(view, fields.provider);
+  const saveReason = unreadyText(view, fields.provider);
   const verifyReason = verifyUnavailable(view);
   const outcome: AiOutcome | null = outcomeOf(flow);
 

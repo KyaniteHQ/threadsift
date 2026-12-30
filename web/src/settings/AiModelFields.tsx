@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo } from "react";
 import type { ChangeEvent } from "react";
 
 import type {
@@ -87,7 +87,6 @@ export function ModelPicker(props: PickerProps) {
   const { listed, fields, disabled } = props;
   const { models, unset, source } = listed;
   const typed = isTyped(fields, models);
-  const list = useRef<HTMLDivElement>(null);
   const choose = useChooseModel(fields, listed);
   const choices = useMemo(
     () => [
@@ -109,7 +108,6 @@ export function ModelPicker(props: PickerProps) {
         disabled={disabled}
         help={joined(source === "fixed" ? AI_TEXT.modelsFromDocs : undefined, modelHelp(props))}
         error={typed ? null : fields.model.error}
-        listRef={list}
       />
       {typed ? (
         <FormField field={fields.model} label={AI_TEXT.otherModelLabel} kind={MODEL_KIND} />
@@ -129,7 +127,6 @@ export function EffortPicker({ listed, fields, disabled }: PickerProps) {
   const levels = isTyped(fields, listed.models)
     ? listed.typedEfforts
     : effortsFor(listed, fields.model.value);
-  const list = useRef<HTMLDivElement>(null);
 
   if (levels === undefined) {
     return (
@@ -153,7 +150,6 @@ export function EffortPicker({ listed, fields, disabled }: PickerProps) {
       help={AI_TEXT.effortHelp}
       error={null}
       inline
-      listRef={list}
     />
   );
 }

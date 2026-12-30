@@ -26,16 +26,18 @@ export function ProviderNotes({
 }: Readonly<{ view: AiView; form: ReturnType<typeof useAiForm>; saveReasonId: string }>) {
   const { provider } = form.fields;
 
-  if (provider !== GROK_BOT_PROVIDER) {
-    return form.saveReason === null ? null : (
+  const reason =
+    form.saveReason === null ? null : (
       <p id={saveReasonId} className={SETTING_NOTE}>
-        <SignedOut provider={provider} />
+        {provider === GROK_BOT_PROVIDER ? form.saveReason : <SignedOut provider={provider} />}
       </p>
     );
-  }
+
+  if (provider !== GROK_BOT_PROVIDER) return reason;
 
   return (
     <>
+      {reason}
       {view.providers.length === 1 && view.unavailable.length === 0 ? (
         <p className={SETTING_NOTE}>{AI_TEXT.onlyGrokBot}</p>
       ) : null}
