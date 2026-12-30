@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import type { SQLWrapper } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../kernel/database.ts";
 import { longAgo } from "../kernel/sql-expressions.ts";
@@ -10,6 +10,12 @@ export const SWEEP_TASK = "sweep";
 export const OWED_X_TASK = "owed-x";
 
 export const OWED_DIGEST_TASK = "owed-digest";
+
+export const TIDY_TASK = "tidy";
+
+export function lastRunOf(task: string): SQL {
+  return sql`(select ${scheduledRuns.lastRunAt} from ${scheduledRuns} where ${eq(scheduledRuns.task, task)})`;
+}
 
 export function claimingRun(
   db: Database,

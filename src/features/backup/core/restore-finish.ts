@@ -4,6 +4,7 @@ import { supersededTasks } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
 import { QUEUED_DIGESTS } from "../../../core/contract/restore-contract.ts";
 import { requeuingDigests } from "../../../core/digest-state/digest-sweep.ts";
 import type { JobOutcome, JobPorts, JobWrites } from "../../../core/jobs/job-outcome.ts";
+import { TIDY_TASK, claimingRun } from "../../../core/jobs/scheduled-run.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { sequence, statementsOf, written } from "../../../core/library-hold/change.ts";
 import { libraryRenamed } from "../../../core/library-hold/library-identity.ts";
@@ -33,7 +34,10 @@ export function finishUnit(
       numbering: written([...sequenceWrites(db, manifest), ...jobKeyWrites(db, run.id)]),
       oldTasks: written([supersededTasks(db, sql`true`)]),
       identity: written([libraryRenamed(db), resetCheckProgress(db)]),
-      digests: written(requeuedDigests(db, run)),
+      digests: written([
+        ...requeuedDigests(db, run),
+        claimingRun(db, TIDY_TASK, Date.now(), 0, sql`1`),
+      ]),
     }),
   );
 

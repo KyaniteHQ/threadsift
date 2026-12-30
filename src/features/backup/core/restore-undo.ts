@@ -21,7 +21,7 @@ const UNDO_TABLES: ReadonlyArray<Undone> = [
   ...RESTORE_ORDER.toReversed().flatMap((name) => {
     const spec = tableSpec(name);
 
-    return spec === undefined || spec.singleton ? [] : [spec];
+    return spec === undefined ? [] : [spec];
   }),
 ];
 

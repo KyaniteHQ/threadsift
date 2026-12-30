@@ -83,6 +83,10 @@ export function linkedTagIds(itemId: Readonly<SQLWrapper>): SQL<string> {
 
 export const ITEM_TAG_ORDER = sql`${itemTags}.rowid`;
 
+export function tagIdsInOrder(itemId: Readonly<SQLWrapper>): SQL<string> {
+  return sql<string>`(select json_group_array(${itemTags.tagId} order by ${ITEM_TAG_ORDER}) from ${itemTags} where ${itemTags.itemId} = ${itemId})`;
+}
+
 export function linkedTagNames(itemId: Readonly<SQLWrapper>) {
   return sql<string>`(select json_group_array(${tags.name} order by ${ITEM_TAG_ORDER}) from ${itemTags} join ${tags} on ${tags.id} = ${itemTags.tagId} where ${itemTags.itemId} = ${itemId})`.mapWith(
     (names: string) => NameListSchema.parse(JSON.parse(names)),

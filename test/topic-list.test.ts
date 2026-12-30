@@ -28,7 +28,7 @@ it("lists each Topic once with its Item count, İstanbul and istanbul as one, in
   });
 });
 
-it("lists every Topic once over two pages", async (t) => {
+it("lists every Topic that has Items once over two pages", async (t) => {
   const instance = await Instance.start();
 
   t.onTestFinished(() => instance.close());
@@ -36,6 +36,11 @@ it("lists every Topic once over two pages", async (t) => {
   instance.database.exec(
     `with recursive n(i) as (select 1 union all select i + 1 from n where i < ${String(TWO_PAGES)}) insert into topics (id, key, name) select i, printf('topic %02d', i), printf('Topic %02d', i) from n`,
   );
+
+  instance.database.exec(
+    "insert into items (source, kind, normalized_url, original_url, saved_at, topic_id) select 'other', 'link', 'https://a.example/' || id, 'https://a.example/' || id, 1, id from topics",
+  );
+  instance.database.exec("insert into topics (key, name) values ('unused', 'Unused')");
 
   const first = await instance.read("GET", "/api/topics", TopicListSchema);
   const second = await instance.read(

@@ -43,6 +43,7 @@ function seed(instance: Instance): void {
   instance.database.script(`
     ${NUMBERS} insert into topics (id, key, name) select i, 'topic ' || i, 'Topic ' || i from n;`);
   seedTopicItems(instance, { topicId: 1, from: 1, items: ROWS });
+  instance.database.exec("update items set topic_id = id");
   instance.database.script(`
     ${NUMBERS} insert into highlights (item_id, exact, prefix, suffix, hint, created_at, status)
     select i, 'kept', '', '', 0, i, 'lost' from n;`);

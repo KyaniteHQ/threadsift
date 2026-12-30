@@ -22,10 +22,9 @@ interface Guarded {
 
 export type GuardedOutcome = SettledOutcome & { readonly currency: JobCurrency };
 
-export interface Stored<Result = never> {
+export interface Stored {
   readonly writes: JobWrites;
   readonly also?: SQLWrapper | undefined;
-  readonly result?: Result | undefined;
   readonly settle?: ((outcome: GuardedOutcome) => JobOutcome | Promise<JobOutcome>) | undefined;
 }
 
@@ -57,9 +56,9 @@ export function guardedOutcome(
   };
 }
 
-export function storedOutcome<Result>(
+export function storedOutcome(
   db: Database,
-  stored: Readonly<Stored<Result>>,
+  stored: Readonly<Stored>,
   {
     current,
     taskId = null,

@@ -34,11 +34,18 @@ import {
   threadComments,
   topics,
 } from "../../../core/schema/schema.ts";
+import { itemsUnchanged } from "./item-rows.ts";
 import { POST_TEXT_FILE, postTextOf } from "./post-text.ts";
 import { partChunks } from "./search-chunks.ts";
 import { INDEXED_BODY, readableOf } from "./search-comments.ts";
 import { linkBodies } from "./search-link.ts";
-import { jsonPartColumns, keyPointsBody, partJson, repositoryBody } from "./search.ts";
+import {
+  itemPartsDropped,
+  jsonPartColumns,
+  keyPointsBody,
+  partJson,
+  repositoryBody,
+} from "./search.ts";
 
 function rowBytes(text: Readonly<SQLWrapper>): SQL {
   return sql`coalesce(sum(length(cast(${text} as blob)) + ${RESTORE_SEARCH_ROW_BYTES}), 0)`;
@@ -170,15 +177,8 @@ async function ownParts(
   );
 }
 
-function unchanged(rows: ReadonlyArray<ItemToIndex>): SQL {
-  const read = JSON.stringify(rows.map(({ id, revision }) => [id, revision]));
-
-  return sql`not exists (select 1 from json_each(${read}) as read where not exists (select 1 from ${itemRevisions} where ${itemRevisions.itemId} = json_extract(read.value, '$[0]') and ${itemRevisions.revision} = json_extract(read.value, '$[1]')))`;
-}
-
-function rebuiltPartWrites(
+function partInserts(
   db: Database,
-  itemIds: ReadonlyArray<number>,
   parts: ReadonlyArray<RebuiltPart>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   const columns = {
@@ -186,9 +186,7 @@ function rebuiltPartWrites(
     itemId: sql<number>`json_extract(part.value, '$.i')`.as("item_id"),
     highlightId: sql<number | null>`json_extract(part.value, '$.h')`.as("highlight_id"),
   };
-  const writes: Array<BatchItem<"sqlite">> = [
-    db.delete(searchParts).where(among(searchParts.itemId, itemIds)),
-  ];
+  const writes: Array<BatchItem<"sqlite">> = [];
   const rows: Array<string> = [];
 
   for (const { itemId, kind, body: whole, highlightId } of parts) {
@@ -217,6 +215,30 @@ function rebuiltPartWrites(
   ];
 }
 
+export interface FiledWords {
+  readonly id: number;
+  readonly topic: string | null;
+  readonly tags: ReadonlyArray<string>;
+}
+
+export function filedPartWrites(
+  db: Database,
+  filed: ReadonlyArray<FiledWords>,
+): ReadonlyArray<BatchItem<"sqlite">> {
+  const ids = filed.map(({ id }) => id);
+
+  return [
+    itemPartsDropped(db, among(items.id, ids), ["topic", "tags"]),
+    ...partInserts(
+      db,
+      filed.flatMap(({ id: itemId, topic, tags: named }) => [
+        { itemId, kind: "topic", body: topic },
+        { itemId, kind: "tags", body: named.join("\n") },
+      ]),
+    ),
+  ];
+}
+
 interface SearchRebuilt {
   readonly last: number;
   readonly writes: JobWrites;
@@ -236,5 +258,12 @@ export async function searchRebuilt(
   const own = await Promise.all(rows.map((row) => ownParts(files, row)));
   const parts = [...own.flat(), ...comments, ...marked];
 
-  return { last, writes: rebuiltPartWrites(db, ids, parts), holds: unchanged(rows) };
+  return {
+    last,
+    writes: [
+      db.delete(searchParts).where(among(searchParts.itemId, ids)),
+      ...partInserts(db, parts),
+    ],
+    holds: itemsUnchanged(rows),
+  };
 }

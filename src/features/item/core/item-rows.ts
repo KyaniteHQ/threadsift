@@ -1,11 +1,25 @@
 import { eq, sql } from "drizzle-orm";
-import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { items, media } from "../../../core/schema/schema.ts";
+import { itemRevisions, items, media, topics } from "../../../core/schema/schema.ts";
 
-export function itemPlaced(db: Database, itemId: number, topicId: SQL) {
-  return db.update(items).set({ topicId }).where(eq(items.id, itemId));
+export function itemsPlaced(db: Database, filed: string) {
+  const topicId = sql`(select ${topics.id} from ${topics} where ${topics.key} = json_extract(filed.value, '$.topic'))`;
+
+  return db
+    .update(items)
+    .set({ topicId })
+    .from(sql`json_each(${filed}) as filed`)
+    .where(
+      sql`${items.id} = json_extract(filed.value, '$.id') and ${items.topicId} is not ${topicId}`,
+    );
+}
+
+export function itemsUnchanged(reads: ReadonlyArray<Readonly<{ id: number; revision: number }>>) {
+  const read = JSON.stringify(reads.map(({ id, revision }) => [id, revision]));
+
+  return sql`not exists (select 1 from json_each(${read}) as read where not exists (select 1 from ${itemRevisions} where ${itemRevisions.itemId} = json_extract(read.value, '$[0]') and ${itemRevisions.revision} = json_extract(read.value, '$[1]')))`;
 }
 
 export interface NamedFile {

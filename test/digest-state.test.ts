@@ -16,7 +16,7 @@ import {
 import type { DigestRule } from "../src/core/digest-state/digest-stored.ts";
 import { sweepDigests } from "../src/core/digest-state/digest-sweep.ts";
 import { wokenCallerDigests } from "../src/core/digest-state/digest-waiting.ts";
-import { itemTagsSet } from "../src/core/digest-state/item-tags.ts";
+import { itemsTagged } from "../src/core/digest-state/item-tags.ts";
 import { digestSupplied } from "../src/core/digest-state/supplied-digest.ts";
 import { guardHolds } from "../src/core/kernel/guards.ts";
 import { digests, items } from "../src/core/schema/schema.ts";
@@ -211,7 +211,9 @@ describe("the state of the Digests", () => {
       insert into tags (id, key, name) values (1, 'old', 'Old'), (2, 'kept', 'Kept'), (3, 'new', 'New');
       insert into item_tags (item_id, tag_id) values (${String(itemId)}, 1), (${String(itemId)}, 2), (${String(beside)}, 1);
     `);
-    await stored.db.batch(itemTagsSet(stored.db, itemId, '["kept","new"]'));
+    await stored.db.batch(
+      itemsTagged(stored.db, JSON.stringify([{ id: itemId, tags: ["kept", "new"] }])),
+    );
 
     const tagsOf = (id: number) =>
       rows()

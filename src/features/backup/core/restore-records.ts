@@ -101,10 +101,6 @@ function renamedLibrary(run: Readonly<RestoreRow>): boolean {
   return (CountsSchema.parse(JSON.parse(run.restored))[RENAMED_TALLY] ?? 0) > 0;
 }
 
-function renaming(db: Database, run: Readonly<RestoreRow>, inserts: SQL) {
-  return [libraryRenamed(db, inserts), libraryWritten(db, run), resetCheckProgress(db, inserts)];
-}
-
 function namedWrites(
   db: Database,
   run: Readonly<RestoreRow>,
@@ -113,17 +109,13 @@ function namedWrites(
 ): JobWrites {
   if (writes.length === 0 || renamedLibrary(run)) return writes;
 
-  if (spec.singleton) {
-    return [...renaming(db, run, sql`not exists (select 1 from ${spec.table})`), ...writes];
-  }
+  const inserts = sql`exists (select 1 from ${restoreRuns}, json_each(${restoreRuns.restored}) as tally where ${restoreRuns.id} = ${run.id} and tally.key = ${spec.name} and tally.value > 0)`;
 
   return [
     ...writes,
-    ...renaming(
-      db,
-      run,
-      sql`exists (select 1 from ${restoreRuns}, json_each(${restoreRuns.restored}) as tally where ${restoreRuns.id} = ${run.id} and tally.key = ${spec.name} and tally.value > 0)`,
-    ),
+    libraryRenamed(db, inserts),
+    libraryWritten(db, run),
+    resetCheckProgress(db, inserts),
   ];
 }
 

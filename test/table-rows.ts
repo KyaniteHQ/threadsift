@@ -141,5 +141,4 @@ export const TABLE_ROWS: Readonly<Record<TableName, Row>> = {
     day_started_at: 1,
     last_tried_at: 1,
   },
-  catalog_version: { id: 1, version: 1 },
 };

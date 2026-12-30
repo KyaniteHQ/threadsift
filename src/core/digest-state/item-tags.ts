@@ -3,7 +3,6 @@ import type { SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../kernel/database.ts";
 import { evenIfOvertaken } from "../kernel/guards.ts";
-import { amongJson } from "../kernel/sql-expressions.ts";
 import { itemTags, tags } from "../schema/schema.ts";
 
 export function itemTagsRemoved(
@@ -21,22 +20,22 @@ export function itemTagsRemoved(
     );
 }
 
-export function itemTagsSet(db: Database, itemId: number, tagKeys: string) {
+export function itemsTagged(db: Database, filed: string) {
   return [
-    itemTagsRemoved(
-      db,
-      itemId,
-      sql`${itemTags.tagId} not in (select id from ${tags} where ${amongJson(tags.key, tagKeys)})`,
-    ),
     db
-      .insert(itemTags)
-      .select(
-        db
-          .select({ itemId: sql<number>`${itemId}`.as("item_id"), tagId: tags.id })
-          .from(sql`json_each(${tagKeys}) wanted`)
-          .innerJoin(tags, sql`${tags.key} = wanted.value`)
-          .where(sql`1`),
-      )
-      .onConflictDoNothing(),
+      .delete(itemTags)
+      .where(
+        sql`${itemTags.itemId} in (select json_extract(value, '$.id') from json_each(${filed}))`,
+      ),
+    db.insert(itemTags).select(
+      db
+        .select({
+          itemId: sql<number>`json_extract(filed.value, '$.id')`.as("item_id"),
+          tagId: tags.id,
+        })
+        .from(sql`json_each(${filed}) as filed, json_each(filed.value, '$.tags') as named`)
+        .innerJoin(tags, sql`${tags.key} = named.value`)
+        .orderBy(sql`filed.key`, sql`named.key`),
+    ),
   ] as const;
 }

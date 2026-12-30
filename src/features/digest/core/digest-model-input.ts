@@ -1,6 +1,4 @@
-import { z } from "zod";
-
-import { utf8Length } from "../../../core/contract/encoding.ts";
+import { requestBytes } from "../../../core/contract/ai-contract.ts";
 import type { ReadingLanguage } from "../../../core/contract/reading-language.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { commentCandidates } from "../../item/core/thread-selection.ts";
@@ -8,12 +6,6 @@ import type { DigestInput } from "./digest-input.ts";
 import { digestPrompt } from "./digest-prompt.ts";
 import type { CatalogNames, DigestPrompt } from "./digest-prompt.ts";
 import { digestTask } from "./digest-task.ts";
-
-function requestBytes(language: ReadingLanguage): number {
-  const { instructions, schema } = digestTask(language);
-
-  return utf8Length(instructions) + utf8Length(JSON.stringify(z.toJSONSchema(schema)));
-}
 
 export interface PromptTerms {
   readonly catalog: CatalogNames;
@@ -35,6 +27,6 @@ export async function modelInput(
     { title: item.title, source: item.source, postText },
     comments,
     catalog,
-    requestBytes(language),
+    requestBytes(digestTask(language)),
   );
 }

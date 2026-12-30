@@ -13,7 +13,6 @@ import { RowSchema, parsedJsonBytes, parsedRow } from "./restore-lines.ts";
 import type { Row } from "./restore-lines.ts";
 import type { RecordStream } from "./restore-record-entries.ts";
 import { RESTORE_TABLES, tableSpec } from "./restore-registry.ts";
-import { namesTheOneRow } from "./restore-rows.ts";
 
 const RowKeySchema = z
   .array(z.union([z.string(), z.number().int()]))
@@ -50,9 +49,7 @@ function deletedKey(table: string, key: z.infer<typeof RowKeySchema>): string | 
 
   const specs = new Map(spec.columns.map((column) => [column.name, column]));
   const named: Row = Object.fromEntries(columns.map((name, at) => [name, key[at]]));
-  const fits =
-    columns.every((name) => specs.get(name)?.holds(named[name]) === true) &&
-    (!spec.singleton || namesTheOneRow(named));
+  const fits = columns.every((name) => specs.get(name)?.holds(named[name]) === true);
 
   return fits ? JSON.stringify(key) : null;
 }

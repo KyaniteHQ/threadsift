@@ -95,23 +95,7 @@ export function insertRows(db: Database, spec: Readonly<TableSpec>, records: Rea
     .from(source.from)
     .where(parentsPresent(spec, source));
 
-  const insert = db.insert(spec.table).select(rows);
-
-  if (!spec.singleton) return insert.onConflictDoNothing();
-
-  const columns = Object.entries(getTableColumns(spec.table));
-  const target = columns.find(([, column]) => column.primary)?.[1];
-
-  if (target === undefined) throw new Error(`${spec.name} has no primary key`);
-
-  return insert.onConflictDoUpdate({
-    target,
-    set: Object.fromEntries(
-      columns
-        .filter(([, column]) => !column.primary)
-        .map(([key, column]) => [key, sql.raw(`excluded.${column.name}`)]),
-    ),
-  });
+  return db.insert(spec.table).select(rows).onConflictDoNothing();
 }
 
 const ItemId = z.number().int();
@@ -177,8 +161,4 @@ export function knownTable(name: string): TableSpec {
   if (spec === undefined) throw new Error(`${name} is not a restored table`);
 
   return spec;
-}
-
-export function namesTheOneRow(record: Readonly<Row>): boolean {
-  return record["id"] === 1;
 }

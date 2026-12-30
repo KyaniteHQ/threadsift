@@ -37,7 +37,6 @@ export interface TableSpec {
     }>
   >;
   readonly autoIncrement: boolean;
-  readonly singleton: boolean;
   readonly rebuiltInto: ReadonlyArray<SQLiteTable>;
 }
 
@@ -150,7 +149,6 @@ function specOf(name: string, table: SQLiteTable): TableSpec {
     autoIncrement: columns.some(
       (column) => column.primary && is(column, SQLiteBaseInteger) && column.autoIncrement,
     ),
-    singleton: exported.singleton ?? false,
     rebuiltInto: rebuiltIntoOf(name, exported.rebuiltInto ?? []),
   };
 }

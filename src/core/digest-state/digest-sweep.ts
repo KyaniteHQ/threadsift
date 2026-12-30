@@ -11,6 +11,7 @@ import { heldBatch, holdsNoRestore, whileOpen } from "../library-hold/restore-ho
 import { items } from "../schema/schema.ts";
 import { eligibleDigest, openingDigest } from "./digest-opening.ts";
 import { hasCurrentDigest } from "./digest-stored.ts";
+import { openingTidying } from "./tidy-opening.ts";
 
 const OWED_DIGESTS_PER_SWEEP = 20;
 
@@ -61,6 +62,7 @@ export async function sweepDigests(db: Database, now: number): Promise<void> {
         limit: OWED_DIGESTS_PER_SWEEP,
         retried: sql`0`,
       }),
+      ...openingTidying(db, now),
     ] as const),
   );
 }

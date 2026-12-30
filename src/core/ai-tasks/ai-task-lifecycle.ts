@@ -15,7 +15,6 @@ import {
   TEXT_DROPPED,
   UNANSWERED,
   UNSENT,
-  endedResult,
   resendDue,
 } from "./ai-task-state.ts";
 import type { AiTaskRow } from "./ai-task-state.ts";
@@ -68,9 +67,12 @@ function movable(move: Move, scope: Readonly<SQLWrapper>): SQL {
 }
 
 function moved(db: Database, move: Move, scope: Readonly<SQLWrapper>, set: Setting = {}) {
+  const { to } = MOVES[move];
+  const ended = to === "done" || to === "failed";
+
   return db
     .update(aiTasks)
-    .set({ ...TEXT_DROPPED, ...set, state: MOVES[move].to })
+    .set({ ...TEXT_DROPPED, ...(ended ? { context: null } : null), ...set, state: to })
     .where(movable(move, scope));
 }
 
@@ -176,26 +178,16 @@ export function answerRefusedForResend(
     });
 }
 
-interface CompletedTask<Result> {
-  readonly taskId: number;
-  readonly result: Result;
-}
-
-export function completedAiTask<Result>(db: Database, task: Readonly<CompletedTask<Result>>) {
-  return moved(db, "complete", eq(aiTasks.id, task.taskId), {
-    result: endedResult(JSON.stringify(task.result)),
+export function completedAiTask(db: Database, taskId: number) {
+  return moved(db, "complete", eq(aiTasks.id, taskId), {
+    result: null,
     refusal: null,
     status: null,
   });
 }
 
-export function answeredAndCompletedAiTask(
-  db: Database,
-  task: Answered,
-  result: unknown,
-  now: number,
-) {
-  return [answeredAiTask(db, task, now), completedAiTask(db, { taskId: task.id, result })] as const;
+export function answeredAndCompletedAiTask(db: Database, task: Answered, now: number) {
+  return [answeredAiTask(db, task, now), completedAiTask(db, task.id)] as const;
 }
 
 export function failedAiTask(

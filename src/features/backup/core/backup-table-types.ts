@@ -11,7 +11,6 @@ export interface BackupTable {
   readonly columns: ReadonlyArray<string>;
   readonly leftOut: ReadonlyArray<string>;
   readonly optional?: ReadonlyArray<OpenWorkField>;
-  readonly singleton?: true;
   readonly mustBeEmpty?: true;
   readonly rewrites?: Readonly<Record<string, Rewrite>>;
   readonly cells?: Readonly<Record<string, z.ZodType>>;

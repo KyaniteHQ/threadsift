@@ -1,12 +1,21 @@
-.services {
-  display: grid;
-  gap: var(--s3);
+:is(.services, .tidied) {
   padding: var(--s4-5) var(--edge);
   font-size: var(--t-body);
   line-height: var(--lh-label);
+
+  p {
+    margin: 0;
+  }
 }
-.services p {
-  margin: 0;
+.services {
+  display: grid;
+  gap: var(--s3);
+}
+.tidied {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s5);
 }
 .services-link {
   color: inherit;

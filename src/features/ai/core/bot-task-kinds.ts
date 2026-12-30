@@ -22,6 +22,10 @@ function isWorkKind(work: BotTaskKinds["work"], kind: string): kind is WorkKind 
   return Object.hasOwn(work, kind);
 }
 
+export function kindForBot(kind: string): string {
+  return kind === ("tidy" satisfies WorkKind) ? "proposals" : kind;
+}
+
 export function botKindOf(tasks: BotTaskKinds, { kind, purpose }: TaskLabel): BotAnswering | null {
   if (purpose !== "work") return taskAnswering(tasks.sample);
 

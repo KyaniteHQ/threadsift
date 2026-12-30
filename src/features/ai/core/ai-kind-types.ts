@@ -1,4 +1,4 @@
-import type { SQLWrapper } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { z } from "zod";
 
 import type { AiTaskRow, GROK_BOT_EXECUTOR } from "../../../core/ai-tasks/ai-task-state.ts";
@@ -23,6 +23,7 @@ export interface BotAsk<Context> {
 
 interface Asked<Context, Basis> extends BotAsk<Context> {
   readonly basis: Basis;
+  readonly startsWhile?: SQL | undefined;
   readonly started?: ((taskId: number) => void) | undefined;
 }
 
@@ -52,7 +53,7 @@ export interface AiKindDeclaration<Context, Result, Basis> {
   readonly publish: (
     db: Database,
     answered: Readonly<Answered<Context, Result, Basis>>,
-  ) => Stored<Partial<Result>> | Promise<Stored<Partial<Result>>>;
+  ) => Stored | Promise<Stored>;
   readonly refused?: ((db: Database, context: Context, reason: AiRefusal) => JobWrites) | undefined;
 }
 

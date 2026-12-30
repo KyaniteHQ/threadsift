@@ -1,0 +1,220 @@
+import { eq, sql } from "drizzle-orm";
+import { z } from "zod";
+
+import {
+  AI_DEADLINE_MS,
+  AI_INPUT_BYTES,
+  requestBytes,
+} from "../../../core/contract/ai-contract.ts";
+import { DigestIdSchema } from "../../../core/contract/digest-schema.ts";
+import { utf8Length } from "../../../core/contract/encoding.ts";
+import { ReadingLanguageSchema } from "../../../core/contract/reading-language.ts";
+import { TidyStepsSchema } from "../../../core/contract/tidying-contract.ts";
+import { WholeCount } from "../../../core/contract/whole-count.ts";
+import {
+  lastUndoneAre,
+  lastUndoneRuns,
+  tidyingRecorded,
+} from "../../../core/digest-state/tidying-rows.ts";
+import { settled } from "../../../core/jobs/job-outcome.ts";
+import type { SettledOutcome } from "../../../core/jobs/job-outcome.ts";
+import { defineItemJob } from "../../../core/jobs/job-spec.ts";
+import type { Database } from "../../../core/kernel/database.ts";
+import { report } from "../../../core/kernel/failure-log.ts";
+import { among, listText } from "../../../core/kernel/sql-expressions.ts";
+import { aiTasks, digests } from "../../../core/schema/schema.ts";
+import { defineAiKind } from "../../ai/core/ai-kind.ts";
+import { readRevision, revisionOf } from "../../ai/core/ai-settings-revision.ts";
+import { TagIds, filed, filingReads, namesById } from "./filing.ts";
+import type { ReadItem } from "./filing.ts";
+import { tidied } from "./tidy-rules.ts";
+import type { TidyAnswer } from "./tidy-rules.ts";
+import { TIDY_TASK_KIND, tidyTask } from "./tidy-task.ts";
+
+const REBUILDS_MAX = 3;
+
+const SentSchema = z.object({
+  id: z.number().int().positive(),
+  digest: DigestIdSchema,
+  topicId: z.number().int().positive().nullable(),
+  tagIds: TagIds,
+});
+
+const ContextSchema = z
+  .object({
+    language: ReadingLanguageSchema,
+    items: WholeCount,
+    sent: z.array(SentSchema.readonly()).readonly(),
+    topics: TagIds,
+    tags: TagIds,
+  })
+  .readonly();
+
+type Context = z.output<typeof ContextSchema>;
+
+async function readLibrary(db: Database) {
+  const [undone, revision, items, topics, tags] = await db.batch([
+    lastUndoneRuns(db),
+    readRevision(db),
+    ...filingReads(db),
+  ]);
+
+  return {
+    undone: undone.map(({ steps }) => TidyStepsSchema.parse(JSON.parse(steps))),
+    undoneIds: undone.map(({ id }) => id),
+    language: revisionOf(revision).language,
+    items,
+    topics: namesById(topics),
+    tags: namesById(tags),
+  };
+}
+
+type Library = Awaited<ReturnType<typeof readLibrary>>;
+
+function listedNames(names: ReadonlyMap<number, string>, used: ReadonlyArray<number>) {
+  const uses = new Map<number, number>();
+
+  for (const id of used) uses.set(id, (uses.get(id) ?? 0) + 1);
+
+  return Array.from(uses, ([id, items]) => ({ id, name: names.get(id), items }));
+}
+
+function tidyInput({ items, topics, tags, undone }: Library, room: number) {
+  const names = {
+    topics: listedNames(
+      topics,
+      items.flatMap(({ topicId }) => topicId ?? []),
+    ),
+    tags: listedNames(
+      tags,
+      items.flatMap(({ tagIds }) => tagIds),
+    ),
+    ...(undone.length === 0 ? null : { undone }),
+  };
+  const sent: Array<Context["sent"][number]> = [];
+  const shown: Array<object> = [];
+  let left = room - utf8Length(JSON.stringify({ ...names, items: shown }));
+
+  for (const { id, digest, title, topicId, tagIds } of items) {
+    if (digest === null) continue;
+
+    const item = { id, title, topic: topicId, tags: tagIds };
+
+    left -= utf8Length(JSON.stringify(item)) + 1;
+
+    if (left < 0) break;
+
+    shown.push(item);
+    sent.push({ id, digest, topicId, tagIds });
+  }
+
+  return {
+    sent,
+    topics: names.topics.map(({ id }) => id),
+    tags: names.tags.map(({ id }) => id),
+    input: JSON.stringify({ ...names, items: shown }),
+  };
+}
+
+function filedAs({ digest, topicId, tagIds }: Pick<ReadItem, "digest" | "topicId" | "tagIds">) {
+  return listText([digest ?? 0, topicId ?? 0, ...tagIds]);
+}
+
+async function tidyWrites(db: Database, { sent, topics, tags }: Context, answer: TidyAnswer) {
+  const library = await readLibrary(db);
+  const told = new Map(sent.map((item) => [item.id, filedAs(item)]));
+  const { steps, changes } = tidied(
+    {
+      ...library,
+      sent: { items: [...told.keys()], topics, tags },
+      held: new Set(
+        library.items.flatMap((item) =>
+          (told.get(item.id) ?? filedAs(item)) === filedAs(item) ? [] : item.id,
+        ),
+      ),
+    },
+    answer,
+  );
+
+  if (changes.length === 0) return null;
+
+  const { holds, writes } = filed(db, library.items, changes);
+  const ids = changes.map(({ id }) => id);
+
+  return {
+    holds: sql`${holds} and ${lastUndoneAre(db, library.undoneIds)}`,
+    writes: [...tidyingRecorded(db, steps, ids), ...writes],
+  };
+}
+
+async function tidiedOutcome(
+  outcome: SettledOutcome,
+  read: () => ReturnType<typeof tidyWrites>,
+  rebuildsLeft = REBUILDS_MAX,
+): Promise<SettledOutcome> {
+  const tidying = await read();
+
+  if (tidying === null) return outcome;
+
+  const { holds, writes } = tidying;
+
+  return {
+    ...outcome,
+    writes: [...outcome.writes, ...writes],
+    precondition: {
+      holds,
+      rebuild: () => {
+        if (rebuildsLeft > 0) return tidiedOutcome(outcome, read, rebuildsLeft - 1);
+
+        report("tidying-overtaken", { rebuilds: REBUILDS_MAX });
+
+        return Promise.resolve(outcome);
+      },
+    },
+  };
+}
+
+export const tidyKind = defineAiKind({
+  kind: TIDY_TASK_KIND,
+  context: ContextSchema,
+  label: "Tidying",
+  task: ({ language, items }) => tidyTask(language, items),
+  prepare: async ({ db }, job) => {
+    if ((await db.$count(aiTasks, eq(aiTasks.jobId, job.id))) > job.attempts) {
+      report("tidying-stale", { jobId: job.id });
+
+      return settled({ writes: [] });
+    }
+
+    const library = await readLibrary(db);
+    const { language } = library;
+    const items = library.items.length;
+    const room = AI_INPUT_BYTES - requestBytes(tidyTask(language, items));
+    const { input, ...asked } = tidyInput(library, room);
+    const digestIds = asked.sent.map(({ digest }) => digest);
+
+    if (digestIds.length === 0) {
+      report("tidy-input-refused", { jobId: job.id, items });
+
+      return settled({ writes: [] });
+    }
+
+    return {
+      kind: "ask",
+      context: { language, items, ...asked },
+      input,
+      startsWhile: sql`${db.$count(digests, among(digests.id, digestIds))} = ${digestIds.length}`,
+      basis: undefined,
+      inputRevision: Math.max(...digestIds),
+    };
+  },
+  publish: (db, { context, result }) => ({
+    writes: [],
+    settle: (outcome) => tidiedOutcome(outcome, () => tidyWrites(db, context, result)),
+  }),
+});
+
+export const tidyHandler = defineItemJob("tidy", {
+  deadlineMs: AI_DEADLINE_MS,
+  attempt: tidyKind.attempt,
+});

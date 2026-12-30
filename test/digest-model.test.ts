@@ -35,7 +35,7 @@ const ANSWER = {
   fromComments: [line("Run the backup."), line("Check the copy.")],
 };
 
-const TaskSchema = z.object({ result: z.string() });
+const LinesSchema = z.object({ lines: z.string() });
 
 describe("a Digest that the model writes", () => {
   let instance: Instance;
@@ -176,7 +176,12 @@ describe("a Digest that the model writes", () => {
 
   it("is saved in the end although the Topics change each time while it is written", async () => {
     whileWriting = () => {
-      instance.database.exec("update catalog_version set version = version + 1");
+      instance.database.exec(
+        "insert into tags (key, name) select 'n' || count(*), 'n' || count(*) from tags",
+      );
+      instance.database.exec(
+        "insert into item_tags (item_id, tag_id) select (select min(id) from items), max(id) from tags",
+      );
     };
 
     const itemId = await pastedThread(instance, POST);
@@ -196,21 +201,13 @@ describe("a Digest that the model writes", () => {
 
     await digestOf(itemId);
 
-    const [task] = instance.database.rows(
-      TaskSchema,
-      "select result from ai_tasks where kind = 'digest' and item_id = ?",
+    const [stored] = instance.database.rows(
+      LinesSchema,
+      "select from_comments as lines from digests where item_id = ?",
       itemId,
     );
 
-    const { title, topic, tags } = DIGEST;
-
-    assert.deepEqual(JSON.parse(task?.result ?? ""), {
-      title,
-      topic,
-      tags,
-      keyPoints: [],
-      fromComments: [line("Run the backup.")],
-    });
+    assert.deepEqual(JSON.parse(stored?.lines ?? ""), [line("Run the backup.")]);
   });
 
   it("keeps a comment that is shorter than the line about it, without the line", async () => {

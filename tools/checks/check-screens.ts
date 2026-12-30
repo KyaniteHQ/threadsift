@@ -16,6 +16,7 @@ import type { Instance } from "../sample-instance/instance.ts";
 import { launchRig } from "../sample-instance/rig.ts";
 import type { Rig } from "../sample-instance/rig.ts";
 import { buildApp, inScratch } from "../sample-instance/scratch.ts";
+import { seedTidying } from "../sample-instance/seed-tidying.ts";
 import { seedWaitingLinks } from "../sample-instance/seed-waiting-links.ts";
 import { seeded } from "../sample-instance/seeded.ts";
 import { browserCookie, cookieOf } from "../sample-instance/signed-in-page.ts";
@@ -122,6 +123,7 @@ await inScratch("threadsift-screens-", async (scratch, held) => {
   const hard = await seedHardItems(instance);
 
   seedWaitingLinks(instance);
+  seedTidying(instance);
 
   const screens = screensOf(instance, empty, Object.values({ ...ids, ...hard }));
   const problems: Array<string> = [];

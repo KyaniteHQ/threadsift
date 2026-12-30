@@ -26,7 +26,7 @@ import { fittedDigest } from "./fitted-digest.ts";
 import type { PostSize } from "./fitted-digest.ts";
 
 type CatalogRule =
-  | { readonly kind: "checked"; readonly version: number; readonly staleRequeues: number }
+  | { readonly kind: "checked"; readonly version: string; readonly staleRequeues: number }
   | { readonly kind: "unchecked" };
 
 type AnsweredDigest = Readonly<Pick<SuppliedDigest, "title" | "topic" | "tags">> & DigestLines;
@@ -71,7 +71,6 @@ export async function digestStored(
   const placed = placedDigest(db, digest, await namesRead);
 
   return {
-    lines,
     kept,
     stored: {
       also: sql`${catalogGuard(catalog, placed)} and ${placed.current}`,

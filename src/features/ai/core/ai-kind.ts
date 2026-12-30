@@ -1,3 +1,7 @@
+import { and, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+
+import type { ReadingLanguage } from "../../../core/contract/reading-language.ts";
 import { modelAttempt } from "./ai-kind-model.ts";
 import type {
   AiKindDeclaration,
@@ -6,12 +10,24 @@ import type {
   IntakeKind,
 } from "./ai-kind-types.ts";
 import { loadAiConfig } from "./ai-load.ts";
+import { languageHolds } from "./ai-settings-revision.ts";
 import { botStep } from "./bot-step.ts";
 import { botFace, botOnlyFace } from "./bot-task-kind.ts";
 
-export function defineAiKind<Context, Result, Basis>(
-  declaration: Readonly<AiKindDeclaration<Context, Result, Basis>>,
+export function defineAiKind<
+  Context extends Readonly<{ language: ReadingLanguage }>,
+  Result,
+  Basis,
+>(
+  declared: Readonly<Omit<AiKindDeclaration<Context, Result, Basis>, "holds">> & {
+    readonly holds?: (context: Context) => SQL;
+  },
 ): BotTaskKind {
+  const declaration = {
+    ...declared,
+    holds: (context: Context) =>
+      and(declared.holds?.(context), languageHolds(context.language)) ?? sql`0`,
+  };
   const face = botFace(declaration);
   const onModel = modelAttempt(declaration);
 

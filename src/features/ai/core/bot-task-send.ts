@@ -7,6 +7,7 @@ import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import type { SentTask, KindFace } from "./ai-kind-types.ts";
+import { kindForBot } from "./bot-task-kinds.ts";
 import { postToGrokBot } from "./grok-bot-post.ts";
 import { grokBotConnection } from "./grok-bot-ready.ts";
 
@@ -58,7 +59,7 @@ function webhookBodyOf(
 
   const body: WebhookBody = {
     taskId: task.id,
-    kind: task.kind,
+    kind: kindForBot(task.kind),
     callbackToken: token,
   };
 

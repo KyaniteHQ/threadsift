@@ -13,8 +13,6 @@ import { databaseNameOf } from "./session-fixtures.ts";
 
 const PASSAGE = "quartz seam";
 
-const CATALOG_VERSION = 4100;
-
 const SENT_PAGE = JSON.stringify({ markdown: "What the browser saw.", title: "Fetching" });
 
 const NameSchema = z.object({ value: z.string() });
@@ -62,8 +60,6 @@ describe("a finished Restore leaves a library that carries on where the Export s
     );
     openJob("digest", digesting);
 
-    source.database.exec("update catalog_version set version = ?", CATALOG_VERSION);
-
     const zip = await exportedZip(source);
 
     target = await Instance.start({ fakeAiAddress: NO_AI_ADDRESS });
@@ -88,8 +84,8 @@ describe("a finished Restore leaves a library that carries on where the Export s
     assert.notEqual(await databaseNameOf(target), duringRestore);
   });
 
-  it("brings a table of one row back in place of the row that the new library held", () => {
-    assert.equal(target.database.catalogVersion(), CATALOG_VERSION);
+  it("counts as tidied, so that its old Digests start no Tidying", () => {
+    assert.equal(target.database.rowCount("scheduled_runs", "task = 'tidy'"), 1);
   });
 
   it("says of an Item that its fetch or its Digest was interrupted", () => {
