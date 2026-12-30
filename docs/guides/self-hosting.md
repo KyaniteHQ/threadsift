@@ -29,7 +29,7 @@ When set, `SETUP_CODE` and `OWNER_RESET_CODE` must each be at least 32 character
 
 ## Reset a lost owner key
 
-Choose **Reset owner key** on the sign-in screen. The screen shows the steps for your install. Save the new key, tick **This key is saved**, then choose **Activate key and open library** to activate it and sign out other browsers. Agent tokens keep working unless you check **Also revoke every agent token**.
+Choose **Reset owner key** on the sign-in screen. The screen shows the steps for your install. Save the new key, tick **This key is saved**, then choose **Activate key and open library** to activate it. This signs out other browsers and removes every passkey. Agent tokens keep working unless you check **Also revoke every agent token**.
 
 - **Container with `THREADSIFT_RESET_CODE_IN_LOG=true`.** Choose **Write reset code to log**, open the container in your container tool, choose **Logs**, and copy the code from the line that starts with `Owner reset code:` and ends with the time the screen names, or run `podman logs threadsift` in a terminal. A code works once and can start a reset for 15 minutes, and any unused code in the log that has not expired works. Activate the new key within 10 minutes of the reset. The screen shows the time left. When the screen says that the key was not activated, choose **Write a new reset code**. The README's quick start sets the variable. Remove it when people who must not run the Instance can read the container's log, such as a log shipper or a shared dashboard, because anyone who reads the log and opens the sign-in page can then reset the key. The reset screen then shows the next path.
 - **Container without it.** The screen shows an `OWNER_RESET_CODE=<code>` line with a code that your browser made. Add the line to `~/threadsift.env`, recreate the container, and choose **Reset owner key**. Afterwards delete the line and recreate the container. Settings reminds you until you do.
@@ -42,6 +42,8 @@ On either configured path, if `OWNER_RESET_CODE` already holds a code of at leas
 The app listens on plain HTTP, and the README's `podman run` command publishes port 8080 on `127.0.0.1` only. To reach it from other devices, put your own reverse proxy or tunnel in front of it, and let that give it HTTPS. Set the proxy's upstream idle timeout below 65 seconds, because the app closes an idle connection after 66. The data stays in the `threadsift-data` volume.
 
 Add the external address to `~/threadsift.env` as one more line, `THREADSIFT_PUBLIC_ORIGIN=https://<your host>`, with no path and no trailing slash, then recreate the container. The Bot setup page needs it. Your proxy must pass the original `Host` header unchanged, because the app compares it with the public host. If the value is not one origin, the container exits at start and says why.
+
+A passkey works only at the address where you added it, and only at an `https` address with a name, or at `localhost`. With `THREADSIFT_PUBLIC_ORIGIN` set, passkeys work only there. After you move to another address, sign in with the owner key, add a new passkey and remove the old ones. Without that variable, someone who takes over the old name could still use an answer that your passkey gives there.
 
 A variable that Threadsift reads and that is set to the empty string counts as unset, so its default applies.
 

@@ -5,7 +5,7 @@ The threat model of one Instance on either install target. A security review ran
 ## Critical assets
 
 1. The library and its Export.
-2. Credentials and the owner's authority: the owner key, sessions, setup and reset codes, agent tokens, task callback credentials, the saved secrets and the secret key that seals them, and the sign-ins of the CLIs.
+2. Credentials and the owner's authority: the owner key, passkeys, sessions, setup and reset codes, agent tokens, task callback credentials, the saved secrets and the secret key that seals them, and the sign-ins of the CLIs.
 3. The host and its private network.
 
 Provider spend and job capacity are protected, but they are not critical.

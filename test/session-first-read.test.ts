@@ -33,7 +33,7 @@ const signedIn = (database: string) =>
     signIn: "this-sign-in",
   });
 
-const signedOut = () => Response.json({ state: "signed-out", resetWay: "log" });
+const signedOut = () => Response.json({ state: "signed-out", resetWay: "log", passkey: false });
 
 const answered = (database: string, at: number) => (flow: ReturnType<typeof startSession>) => {
   const check = new AbortController();

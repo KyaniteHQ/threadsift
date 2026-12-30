@@ -10,7 +10,7 @@ import {
   ActivateOwnerKeyRequestSchema,
   CallerScopesResponseSchema,
   ChangeBudgetRequestSchema,
-  ChangeOwnerKeyRequestSchema,
+  OwnerKeyProofSchema,
   CreateTokenRequestSchema,
   CreatedTokenResponseSchema,
   LoginRequestSchema,
@@ -37,7 +37,7 @@ import {
 } from "../../../http/openapi.ts";
 import { IdParamSchema } from "../../../http/route-input.ts";
 
-const errorBody = (description: string) => jsonBody(ErrorResponseSchema, description);
+export const errorBody = (description: string) => jsonBody(ErrorResponseSchema, description);
 
 const ACTIVATION_MINUTES = String(LOG_RESET_ACTIVATION_WINDOW_MS / 60_000);
 
@@ -106,7 +106,7 @@ export const changeOwnerKeyRoute = createRoute({
   method: "post",
   path: "/api/owner-key",
   ...gated(KEY_OWNER),
-  request: { body: jsonRequest(ChangeOwnerKeyRequestSchema) },
+  request: { body: jsonRequest(OwnerKeyProofSchema) },
   responses: {
     ...accessRefusals(KEY_OWNER),
     200: issuedKey("The pending owner key. Activating it replaces the current key and sessions."),

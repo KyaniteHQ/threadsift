@@ -21,6 +21,7 @@ export const SessionStateSchema = z.discriminatedUnion("state", [
   z.object({
     state: z.literal("signed-out"),
     resetWay: z.enum(RESET_WAYS),
+    passkey: z.boolean(),
   }),
   LibrarySessionSchema.extend({
     state: z.literal("signed-in"),
@@ -35,7 +36,7 @@ export const SetupCodeRequestSchema = z.object({ code: z.string() });
 
 export const LoginRequestSchema = z.object({ key: z.string() });
 
-export const ChangeOwnerKeyRequestSchema = z.object({ currentKey: z.string() });
+export const OwnerKeyProofSchema = z.object({ currentKey: z.string() });
 
 export const ResetOwnerKeyRequestSchema = z.object({
   code: z.string(),

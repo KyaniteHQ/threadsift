@@ -21,8 +21,9 @@ import { owner, pendingOwnerKeys, spentResetCodes } from "../../../core/schema/s
 import { refused } from "./access-refusal.ts";
 import type { Refused } from "./access-refusal.ts";
 import type { LogRecovery } from "./log-recovery.ts";
-import { checkSetupCode, keyDigestIs, login, ownerKeyState, verifyOwnerKey } from "./owner.ts";
+import { checkSetupCode, confirmOwner, keyDigestIs, login, ownerKeyDigest } from "./owner.ts";
 import type { SetupRefusal, SignedIn } from "./owner.ts";
+import { removeAllPasskeys } from "./passkeys.ts";
 import {
   prepareSession,
   replaceSessionWrites,
@@ -94,17 +95,19 @@ export async function changeOwnerKey(
   ports: Ports,
   sessionId: string,
   currentKey: string,
-): Promise<IssuedKey | Refused<"wrong-current-key" | "owner-key-changed">> {
-  const verified = await verifyOwnerKey(ports, currentKey, "wrong-current-key");
+): Promise<IssuedKey | Refused<"wrong-owner-key" | "owner-key-changed">> {
+  const confirmed = await confirmOwner(ports, sessionId, currentKey);
 
-  if (verified.kind === "refused") return verified;
+  if (confirmed.kind === "refused") return confirmed;
 
   const proofDigest = digestOf(ports.crypto, sessionId);
-  const guard = sql`${keyDigestIs(verified.digest)} and ${sessionDigestIsLive(proofDigest)}`;
 
   return (
-    (await issueKey(ports, { flow: "change", proofDigest, revokeTokens: false }, guard)) ??
-    refused("owner-key-changed")
+    (await issueKey(
+      ports,
+      { flow: "change", proofDigest, revokeTokens: false },
+      confirmed.still,
+    )) ?? refused("owner-key-changed")
   );
 }
 
@@ -142,14 +145,14 @@ export async function resetOwnerKey(
       | "owner-key-changed"
     >
 > {
-  const observed = await ownerKeyState(ports.db);
+  const observed = await ownerKeyDigest(ports.db);
 
-  if (observed.kind === "no-owner") return refused("no-owner");
+  if (observed === null) return refused("no-owner");
 
   const configured = checkConfiguredCode(ports.config.resetCode, RESET_CODE_MIN);
   const proofDigest = digestOf(ports.crypto, code);
   const isConfigured =
-    configured.status === "set" && codeProof(ports.crypto, code, configured.code) !== null;
+    configured.status === "set" && codeProof(ports.crypto, code, configured.code);
   const fromLog = !isConfigured && recovery?.admits(proofDigest) === true;
 
   if (!isConfigured && !fromLog) {
@@ -165,7 +168,7 @@ export async function resetOwnerKey(
         ports,
         { flow: "reset", proofDigest, revokeTokens },
         unusedResetCode(proofDigest),
-        keyDigestIs(observed.digest),
+        keyDigestIs(observed),
       ),
     refused("owner-key-changed"),
   );
@@ -228,6 +231,7 @@ function activationWrites(
   return [
     db.update(owner).set({ keyDigest }).where(eq(owner.id, 1)),
     ...replaceSessionWrites(db, session),
+    removeAllPasskeys(db),
     ...(flow === "reset" ? [db.insert(spentResetCodes).values({ digest: proofDigest })] : []),
     ...(revokeTokens ? [revokeAllTokens(db)] : []),
   ];

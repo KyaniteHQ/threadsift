@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef } from "react";
+import type { Ref } from "react";
 
 import { SETTINGS } from "../base/access-text.ts";
 import { useFlow } from "../base/use-flow.ts";
@@ -50,19 +51,24 @@ interface Texts {
   readonly failure: string;
 }
 
-function Answers({
+export function Answers({
   label,
   busyLabel,
-  asked,
-}: Readonly<
-  Pick<Texts, "label" | "busyLabel"> & { asked: Readonly<ReturnType<typeof useConfirmation>> }
->) {
-  const { cancelButton, cancel, confirm, pending } = asked;
-
+  pending,
+  cancel,
+  confirm,
+  cancelButton,
+}: Pick<Texts, "label" | "busyLabel"> &
+  Readonly<{
+    pending: boolean;
+    cancel: () => void;
+    confirm?: () => void;
+    cancelButton?: Ref<HTMLButtonElement>;
+  }>) {
   return (
     <div className={SETTING_ACTIONS}>
       <button
-        type="button"
+        type={confirm === undefined ? "submit" : "button"}
         className={`${DANGER_BUTTON} swap`}
         aria-disabled={pending || undefined}
         onClick={confirm}
@@ -90,8 +96,8 @@ export function ConfirmAccessAction({
   act,
 }: Texts & { readonly act: Action }) {
   const title = useId();
-  const asked = useConfirmation(act);
-  const { flow, trigger, group, ask, pending } = asked;
+  const { flow, cancelButton, trigger, group, ask, cancel, confirm, pending } =
+    useConfirmation(act);
 
   return (
     <div className="max-w-(--settings-form)">
@@ -104,7 +110,14 @@ export function ConfirmAccessAction({
           <p id={title} className="m-0 text-body">
             {question}
           </p>
-          <Answers label={label} busyLabel={busyLabel} asked={asked} />
+          <Answers
+            label={label}
+            busyLabel={busyLabel}
+            pending={pending}
+            cancel={cancel}
+            confirm={confirm}
+            cancelButton={cancelButton}
+          />
           <Alert text={flow.kind === "failed" ? failure : null} />
         </fieldset>
       )}

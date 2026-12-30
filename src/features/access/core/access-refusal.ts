@@ -18,7 +18,6 @@ const REFUSALS = {
   },
   "wrong-setup-code": { status: 403, error: "The setup code is wrong" },
   "wrong-owner-key": { status: 403, error: "The owner key is wrong" },
-  "wrong-current-key": { status: 403, error: "The current owner key is wrong" },
   "wrong-reset-code": { status: 403, error: "The reset code is wrong" },
   "owner-key-changed": {
     status: 409,
@@ -31,6 +30,9 @@ const REFUSALS = {
   },
   "reset-used": { status: 409, error: "The reset code was used already" },
   "reset-expired": { status: 409, error: "The time to activate the key of this reset ran out" },
+  "passkey-elsewhere": { status: 403, error: "Passkeys do not work at this address" },
+  "passkey-refused": { status: 403, error: "The passkey answer is wrong, late or used already" },
+  "passkey-unknown": { status: 403, error: "This Instance does not have that passkey" },
   "no-owner": { status: 409, error: "This Instance has no owner yet" },
 } as const satisfies Readonly<Record<RefusalCode, RefusalText>>;
 

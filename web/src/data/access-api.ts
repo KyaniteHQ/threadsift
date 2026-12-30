@@ -14,7 +14,7 @@ import type { Token } from "../../../src/core/contract/access-wire.ts";
 import type { Scope } from "../../../src/core/contract/agent-token-contract.ts";
 import { ErrorResponseSchema } from "../../../src/core/contract/error-wire.ts";
 import { call, callOk, del, parsedFrom, patch, post } from "../base/calls.ts";
-import type { JsonBody } from "../base/calls.ts";
+import type { JsonBody, Method } from "../base/calls.ts";
 import { attemptCreation } from "../base/creation-attempt.ts";
 import type { Creation } from "../base/creation-attempt.ts";
 import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
@@ -37,15 +37,20 @@ async function refusalOf(response: Response): Promise<Refusal> {
   return { kind: parsed.success ? (parsed.data.code ?? "failed") : "failed" };
 }
 
-async function postAccess<Result>(
+interface Asking {
+  readonly method?: Method;
+  readonly signsOut?: boolean;
+  readonly signal?: AbortSignal | undefined;
+}
+
+export async function askAccess<Result>(
   path: string,
   json: JsonBody,
   accepted: (response: Response) => Result | Promise<Result>,
-  signsOut = false,
-  signal?: AbortSignal,
+  { method = post(DATABASE_WRITE_DEADLINE), signsOut = false, signal }: Asking = {},
 ): Promise<Result | Refusal> {
   try {
-    const response = await call(post(DATABASE_WRITE_DEADLINE), path, { json, signsOut, signal });
+    const response = await call(method, path, { json, signsOut, signal });
 
     return response.ok ? await accepted(response) : await refusalOf(response);
   } catch {
@@ -71,28 +76,28 @@ export function fetchSession(signal: AbortSignal): Promise<Session> {
 }
 
 export function setUp(code: string): Promise<KeyAttempt> {
-  return postAccess("/api/setup", { code }, issuedKey);
+  return askAccess("/api/setup", { code }, issuedKey);
 }
 
-function sessionAnswer(response: Response): SessionAttempt | Promise<Refusal> {
+export function noContentAnswer(response: Response): SessionAttempt | Promise<Refusal> {
   return response.status === NO_CONTENT ? { kind: "ok" } : refusalOf(response);
 }
 
 export function logIn(key: string): Promise<SessionAttempt> {
-  return postAccess("/api/login", { key }, sessionAnswer);
+  return askAccess("/api/login", { key }, noContentAnswer);
 }
 
 export function activateOwnerKey(key: string, signal?: AbortSignal): Promise<SessionAttempt> {
-  return postAccess("/api/owner-key/activate", { key }, sessionAnswer, false, signal);
+  return askAccess("/api/owner-key/activate", { key }, noContentAnswer, { signal });
 }
 
 export function changeOwnerKey(currentKey: string): Promise<KeyAttempt> {
-  return postAccess("/api/owner-key", { currentKey }, issuedKey, true);
+  return askAccess("/api/owner-key", { currentKey }, issuedKey, { signsOut: true });
 }
 
 function postReset<Result>(accepted: (response: Response) => Promise<Result>) {
   return (code: string, revokeTokens: boolean, signal: AbortSignal) =>
-    postAccess("/api/owner-key/reset", { code, revokeTokens }, accepted, false, signal);
+    askAccess("/api/owner-key/reset", { code, revokeTokens }, accepted, { signal });
 }
 
 export const resetOwnerKey = postReset(issuedKey);
@@ -104,15 +109,14 @@ export type ResetCodeAttempt =
   | Refusal;
 
 export function writeResetCode(signal: AbortSignal): Promise<ResetCodeAttempt> {
-  return postAccess(
+  return askAccess(
     "/api/owner-key/reset-code",
     {},
     async (response) => ({
       kind: "ok" as const,
       ...ResetCodeWrittenResponseSchema.parse(await response.json()),
     }),
-    false,
-    signal,
+    { signal },
   );
 }
 

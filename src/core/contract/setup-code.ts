@@ -36,6 +36,6 @@ export function checkConfiguredCode(code: string | undefined, minimum: number): 
   return code.length < minimum ? { status: "short" } : { status: "set", code };
 }
 
-export function codeProof(crypto: SyncCrypto, typed: string, configured: string): true | null {
-  return crypto.equal(crypto.sha256(typed), crypto.sha256(configured)) ? true : null;
+export function codeProof(crypto: SyncCrypto, typed: string, configured: string): boolean {
+  return crypto.equal(crypto.sha256(typed), crypto.sha256(configured));
 }

@@ -39,6 +39,7 @@
 
 ### Added
 
+- You can sign in with a passkey: your fingerprint, face or device PIN. Add one under Settings, then Owner key. You need the owner key to add or remove a passkey, and when one is lost. A new owner key removes every passkey.
 - Threadsift can put an Export with all pictures in your own S3-compatible bucket once a day, and again after an update that changes the database, and keeps the newest 7. Settings, then Backup, shows the last good copy and says when copying fails. It is off until you set four variables ([how](docs/guides/self-hosting.md#keep-a-daily-copy-in-a-bucket)).
 - Settings, then AI Provider, has **Language of titles and key points**, with 12 languages and English as the default. The agent writes titles, Topics, Tags, Key points, lines From the comments and the reasons of Related Items in it, whatever the language of the post. A change applies to the Digests made from then on. `PUT /api/settings/ai/language` sets it.
 - Four new Styles, Marker, Desk, Field and Gallery, replace Library, Broadsheet and Workbench. Each has its own typefaces, colours, corners and page layouts in Light, Dark and Sepia. Marker is the default. The pages of the Extension draw Marker and follow the Theme of the device.

@@ -5,6 +5,7 @@ import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import { startedAhead } from "../../../core/kernel/in-order.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { signInRequired } from "../../../http/bearer.ts";
+import { senderOf } from "../../../http/sender.ts";
 import {
   clearSession,
   ownerHasSession,
@@ -23,6 +24,7 @@ import {
   spentResetCodeIn,
 } from "../core/owner.ts";
 import type { SignedIn } from "../core/owner.ts";
+import { passkeyOriginsAt } from "../core/passkey-site.ts";
 import { endAllSessions, endSession, signInOf } from "../core/sessions.ts";
 import {
   changeBudget,
@@ -71,11 +73,18 @@ async function signedInSession(ports: Ports, sessionId: string) {
 async function sessionState(c: Context, ports: Ports, recovery: LogRecovery | null) {
   const sessionId = sessionIdOf(c);
 
-  if (sessionId === undefined) return anonymousState(ports, recovery);
+  const anonymous = () =>
+    anonymousState(
+      ports,
+      recovery,
+      passkeyOriginsAt(senderOf(c).urlHost, ports.config.publicOrigin),
+    );
+
+  if (sessionId === undefined) return anonymous();
 
   const signedIn = startedAhead(signedInSession(ports, sessionId));
 
-  return (await ownerHasSession(c, ports)) ? signedIn : anonymousState(ports, recovery);
+  return (await ownerHasSession(c, ports)) ? signedIn : anonymous();
 }
 
 function registerSetupRoutes(app: OpenAPIHono, ports: Ports, recovery: LogRecovery | null): void {

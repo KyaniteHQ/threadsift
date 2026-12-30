@@ -4,6 +4,7 @@ import type { Ports } from "../core/kernel/ports.ts";
 import type { LogRecovery } from "../features/access/core/log-recovery.ts";
 import { registerAccessRoutes } from "../features/access/http/access-routes.ts";
 import { registerLookRoutes } from "../features/access/http/look-routes.ts";
+import { registerPasskeyRoutes } from "../features/access/http/passkey-routes.ts";
 import { registerAiRoutes } from "../features/ai/http/ai-routes.ts";
 import { registerAiTaskRoutes } from "../features/ai/http/ai-task-routes.ts";
 import { registerBotInstallRoutes } from "../features/ai/http/bot-install-routes.ts";
@@ -40,6 +41,7 @@ export function registerRoutes(
 
   for (const register of [
     registerLookRoutes,
+    registerPasskeyRoutes,
     registerSaveRoute,
     registerDigestRetryRoute,
     registerItemRoutes,

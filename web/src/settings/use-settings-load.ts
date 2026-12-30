@@ -16,6 +16,7 @@ const READS: ReadonlyArray<readonly [Read, SettingId]> = [
   ["github", "github"],
   ["backup", "backup"],
   ["dailyCopy", "backup"],
+  ["passkeys", "owner-key"],
   ["tokens", "tokens"],
 ];
 

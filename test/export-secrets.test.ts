@@ -17,6 +17,7 @@ const NOT_IN_USE = [
   "ai_tasks.callback_hash",
   "pending_owner_keys.key_digest",
   "pending_owner_keys.proof_digest",
+  "spent_passkey_challenges.digest",
   "spent_reset_codes.digest",
   "x_verifications.digest",
 ];

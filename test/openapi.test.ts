@@ -169,6 +169,8 @@ describe("the served OpenAPI document", () => {
       "GET /api/session",
       "POST /api/setup",
       "POST /api/login",
+      "POST /api/login/passkey",
+      "POST /api/login/passkey/challenge",
       "POST /api/owner-key/activate",
       "POST /api/owner-key/reset",
     ]);

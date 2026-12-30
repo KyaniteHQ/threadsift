@@ -19,12 +19,13 @@ import {
   databaseIdentity,
   items,
   owner,
+  passkeys,
   spentResetCodes,
 } from "../../../core/schema/schema.ts";
 import { refused } from "./access-refusal.ts";
 import type { Refused } from "./access-refusal.ts";
 import type { LiveLogCode, LogRecovery } from "./log-recovery.ts";
-import { prepareSession, sessionWrites } from "./sessions.ts";
+import { prepareSession, sessionIsLive, sessionWrites } from "./sessions.ts";
 import type { StartedSession } from "./sessions.ts";
 
 export type SetupRefusal = Refused<
@@ -36,14 +37,10 @@ export interface SignedIn {
   readonly session: StartedSession;
 }
 
-type OwnerKeyState =
-  | { readonly kind: "no-owner" }
-  | { readonly kind: "has-key"; readonly digest: string };
-
-export async function ownerKeyState(db: Database): Promise<OwnerKeyState> {
+export async function ownerKeyDigest(db: Database): Promise<string | null> {
   const [row] = await db.select({ digest: owner.keyDigest }).from(owner).limit(1);
 
-  return row === undefined ? { kind: "no-owner" } : { kind: "has-key", digest: row.digest };
+  return row?.digest ?? null;
 }
 
 export function keyDigestIs(digest: string) {
@@ -51,7 +48,7 @@ export function keyDigestIs(digest: string) {
 }
 
 export async function hasOwner(db: Database): Promise<boolean> {
-  return (await ownerKeyState(db)).kind !== "no-owner";
+  return (await ownerKeyDigest(db)) !== null;
 }
 
 function resetWayOf(ports: Ports, recovery: LogRecovery | null): ResetWay {
@@ -61,12 +58,20 @@ function resetWayOf(ports: Ports, recovery: LogRecovery | null): ResetWay {
 export async function anonymousState(
   ports: Ports,
   recovery: LogRecovery | null,
+  passkeyOrigins: ReadonlyArray<string>,
 ): Promise<Readonly<Extract<SessionState, { state: "setup" | "signed-out" }>>> {
-  const state = await ownerKeyState(ports.db);
+  const [state] = await ports.db
+    .select({
+      passkey:
+        sql<boolean>`exists (select 1 from ${passkeys} where ${among(passkeys.origin, passkeyOrigins)})`.mapWith(
+          Boolean,
+        ),
+    })
+    .from(owner);
 
-  return state.kind === "no-owner"
+  return state === undefined
     ? { state: "setup", code: checkConfiguredCode(ports.config.setupCode, SETUP_CODE_MIN).status }
-    : { state: "signed-out", resetWay: resetWayOf(ports, recovery) };
+    : { state: "signed-out", resetWay: resetWayOf(ports, recovery), ...state };
 }
 
 export async function spentResetCodeIn(ports: Ports): Promise<ConfigHome | null> {
@@ -113,26 +118,33 @@ export async function checkSetupCode(ports: Ports, code: string): Promise<SetupR
   return codeProof(ports.crypto, code, configured.code) ? null : refused("wrong-setup-code");
 }
 
-export async function verifyOwnerKey<Wrong extends "wrong-owner-key" | "wrong-current-key">(
+export async function verifyOwnerKey(
   ports: Ports,
   submitted: string,
-  wrong: Wrong,
-): Promise<{ readonly kind: "verified"; readonly digest: string } | Refused<Wrong>> {
-  const stored = await ownerKeyState(ports.db);
+): Promise<{ readonly kind: "verified"; readonly digest: string } | Refused<"wrong-owner-key">> {
+  const digest = await ownerKeyDigest(ports.db);
   const key = submitted.trim();
 
-  return stored.kind === "has-key" &&
-    OWNER_KEY_PATTERN.test(key) &&
-    digestMatches(ports.crypto, key, stored.digest)
-    ? { kind: "verified", digest: stored.digest }
-    : refused(wrong);
+  return digest !== null && OWNER_KEY_PATTERN.test(key) && digestMatches(ports.crypto, key, digest)
+    ? { kind: "verified", digest }
+    : refused("wrong-owner-key");
+}
+
+export async function confirmOwner(ports: Ports, sessionId: string, currentKey: string) {
+  const verified = await verifyOwnerKey(ports, currentKey);
+
+  if (verified.kind === "refused") return verified;
+
+  const still = sql`${keyDigestIs(verified.digest)} and ${sessionIsLive(ports.crypto, sessionId)}`;
+
+  return { ...verified, still };
 }
 
 export async function login(
   ports: Ports,
   key: string,
 ): Promise<SignedIn | Refused<"wrong-owner-key" | "owner-key-changed">> {
-  const verified = await verifyOwnerKey(ports, key, "wrong-owner-key");
+  const verified = await verifyOwnerKey(ports, key);
 
   if (verified.kind === "refused") return verified;
 

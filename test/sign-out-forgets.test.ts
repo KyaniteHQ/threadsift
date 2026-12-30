@@ -21,7 +21,7 @@ const SIGNED_IN = {
   signIn: "this-sign-in",
 } as const;
 
-const SIGNED_OUT = { state: "signed-out", resetWay: "log" } as const;
+const SIGNED_OUT = { state: "signed-out", resetWay: "log", passkey: false } as const;
 
 const RESTORE = 3;
 

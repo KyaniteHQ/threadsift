@@ -22,7 +22,7 @@ export function SettingsSections({ loaded }: Readonly<{ loaded: SettingsLoad }>)
       <XSection {...x} />
       <GithubSection initial={loaded.github} />
       <BackupSection initial={loaded.backup} dailyCopy={loaded.dailyCopy} />
-      <OwnerKeySection />
+      <OwnerKeySection passkeys={loaded.passkeys} />
       <TokensSection initial={loaded.tokens} />
     </>
   );

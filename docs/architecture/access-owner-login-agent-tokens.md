@@ -11,6 +11,18 @@ Demo mode publishes the whole library, with Notes, Highlights and addresses, and
 - A session ends 30 days after sign-in and is never renewed.
 - A wrong key or code answers 403, not 401, so a browser that is signed in stays signed in.
 
+## Passkeys
+
+A passkey is a second way in, beside the owner key. `@simplewebauthn/server` checks its answers and is loaded only then, because it would make the main file of the Worker 43% larger. The key types are fixed, because the library's default depends on the runtime and the two targets could differ.
+
+- The challenge is signed with the stored digest of the owner key and not stored. A stored one would let any stranger write rows, or overwrite the owner's challenge and lock the owner out. The first right answer stores the challenge as spent, in the batch of its session or its new passkey. A spent row stays for a second lifetime of the challenge, so that clocks that differ a little open no gap.
+- Adding and removing a passkey ask for the owner key at every step, also after the challenge. Someone who can read the database can forge a challenge, and with a stolen session that alone would be enough to add one.
+- Sign-in checks an answer against the origin saved with the passkey, never against the request. A browser binds a passkey to a host name without its port, so a program on another port could collect an answer and name its own address in the headers.
+- Browsers allow passkeys only at `https` with a name, or at localhost, so `http://127.0.0.1` shows why there is no form to add one.
+- A new owner key, by change or reset, removes every passkey: a thief who held the old key could have added one. A normal change does not revoke agent tokens. Signing out every browser and a Restore keep passkeys, and an old copy of the database file brings back the passkeys of its day.
+- `/api/session` tells anyone whether a passkey exists for this address, because the sign-in page needs it. It names no passkey.
+- A build from before passkeys leaves them in the database, and its key change does not remove them. After a rollback and a new owner key, remove each passkey once the newer build runs again.
+
 ## Change and reset the owner key
 
 - The reset code in the log (`THREADSIFT_RESET_CODE_IN_LOG`, off by default) exists on the container only, because Cloudflare's read-only roles can read a Worker's logs. Whoever reads the log can take over the Instance, so leave it off behind a log shipper or a hosting dashboard.

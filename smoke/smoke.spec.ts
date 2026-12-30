@@ -5,6 +5,7 @@ import { setUp, signOutAndIn } from "./access-flow.ts";
 import { deleteWithUndo } from "./delete-flow.ts";
 import { expectAnswerHeaders, watchContext } from "./document-checks.ts";
 import { importList } from "./import-flow.ts";
+import { passkeyOnThisDevice } from "./passkey-flow.ts";
 import { everyPage } from "./places-flow.ts";
 import { readXThread } from "./reader-flows.ts";
 import { exportDeleteRestore } from "./restore-flow.ts";
@@ -29,6 +30,8 @@ test("first run and daily use: set up, sign out and in, save and read, keep a No
   const key = await test.step("set up the owner with the setup code", () => setUp(page));
   await test.step("sign out, find the old session refused, and sign in again", () =>
     signOutAndIn(page, key));
+  await test.step("add a passkey, sign in with it, and remove it", () =>
+    passkeyOnThisDevice(page, key));
   await test.step("paste an X link, find it after a reload, and paste it again", () =>
     pasteXLink(page));
   await test.step("save an X thread and read its Kept replies", () => readXThread(page));
