@@ -59,9 +59,12 @@ function supportsSonnet56(stdout: string): boolean | null {
 const EnvelopeSchema = z.object({
   is_error: z.boolean(),
   api_error_status: z.number().int().nullable().default(null),
+  result: z.string().catch("").default(""),
   structured_output: z.unknown().optional(),
   modelUsage: z.record(z.string(), z.unknown()).catch({}).default({}),
 });
+
+const NO_CREDIT = /credit balance/iu;
 
 const StatusSchema = z.object({ loggedIn: z.boolean() });
 
@@ -186,7 +189,10 @@ class ClaudeCode extends SlottedCli {
         : refusedAi("no-json");
     }
 
-    return envelope.api_error_status === null ? null : apiRefusal(envelope.api_error_status);
+    const { api_error_status: status, result } = envelope;
+    if (status === null) return null;
+
+    return NO_CREDIT.test(result) ? refusedAi("wrong-key", status) : apiRefusal(status);
   }
 }
 

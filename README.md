@@ -82,7 +82,7 @@ The 4 Themes are Light, Dark, Sepia and System, which follows your device. You c
 
 ## Bring your own AI
 
-Pick a Provider in Settings to run the agent. In a container, choose Claude Code, Codex or Grok Bot, each with your own account. On Cloudflare, Grok Bot is the only Provider, because Claude Code and Codex are programs that a Worker cannot run. Threadsift takes no API key of an AI service. See [how to set up a Provider](docs/guides/providers.md).
+Pick a Provider in Settings to run the agent. In a container, choose Claude Code, Codex or Grok Bot, each with your own account. On Cloudflare, Grok Bot is the only Provider, because Claude Code and Codex are programs that a Worker cannot run. Settings takes no API key of an AI service. See [how to set up a Provider](docs/guides/providers.md).
 
 ## Install Threadsift
 

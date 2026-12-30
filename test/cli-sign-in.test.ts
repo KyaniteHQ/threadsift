@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { describe, it } from "vitest";
+import { z } from "zod";
 
 import { claudeCode } from "../src/targets/node/claude-code.ts";
 import { answerWithin, runProcess } from "../src/targets/node/cli-process.ts";
@@ -89,6 +90,31 @@ describe("Claude Code as an AI Provider", () => {
     };
 
     assert.deepEqual([await signedIn("quill"), await signedIn("")], [true, false]);
+  });
+
+  it("says that the key fails when its credit is used up", async () => {
+    using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-claude-"));
+    const answer = { is_error: true, api_error_status: 400, result: "Credit balance is too low" };
+
+    writeFileSync(join(folder.path, "claude"), `#!/bin/sh\necho '${JSON.stringify(answer)}'\n`, {
+      mode: 0o755,
+    });
+
+    const { operator } = nodeEnvironment({ PATH: folder.path, ANTHROPIC_API_KEY: "quill" });
+    const cli = await claudeCode(operator.claude, new Slots(1));
+    assert.ok("run" in cli);
+
+    const ended = await cli.run(
+      {
+        config: { kind: "cli", model: null, effort: undefined },
+        instructions: "",
+        schema: z.object({}),
+        input: "",
+      },
+      new AbortController().signal,
+    );
+
+    assert.equal(ended.kind === "refused" && ended.reason, "wrong-key");
   });
 });
 
