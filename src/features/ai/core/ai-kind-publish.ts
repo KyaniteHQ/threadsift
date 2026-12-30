@@ -18,6 +18,6 @@ export async function publishedOutcome<Context, Result, Basis>(
   return storedOutcome(db, stored, {
     current: sql`${declaration.holds(answered.context)} and ${aiTaskRunning(taskId)}`,
     taskId,
-    closing: [completedAiTask(db, { taskId, result: stored.result ?? answered.result })],
+    closing: [completedAiTask(db, taskId)],
   });
 }

@@ -1,64 +1,59 @@
-import { and, desc, eq, sql } from "drizzle-orm";
-import type { SQLWrapper } from "drizzle-orm";
+import { asc, desc, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import { TAG_USES, TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
-import { selectById } from "../../../core/kernel/database.ts";
-import type { Database } from "../../../core/kernel/database.ts";
 import {
-  UninitializedDatabase,
-  catalogVersion,
-  tags,
-  topics,
-} from "../../../core/schema/schema.ts";
+  TAG_IN_USE,
+  TAG_USES,
+  TOPIC_IN_USE,
+  TOPIC_USES,
+} from "../../../core/kernel/catalog-uses.ts";
+import type { Database } from "../../../core/kernel/database.ts";
+import { tags, topics } from "../../../core/schema/schema.ts";
 import { CATALOG_NAME_LIMIT } from "./catalog-budget.ts";
 
-function catalogVersionRow(db: Database) {
-  return selectById(db.select({ version: catalogVersion.version }), catalogVersion, 1);
-}
-
-export const CATALOG_VERSION = sql<number>`(select version from ${catalogVersion} where id = 1)`;
-
-function versionOf(rows: ReadonlyArray<Readonly<{ version: number }>>): number {
-  const [row] = rows;
-
-  if (row === undefined) throw new UninitializedDatabase("catalog_version");
-
-  return row.version;
-}
-
-function topNames(db: Database, table: Readonly<SQLWrapper>, uses: Readonly<SQLWrapper>) {
+function topNames(
+  db: Database,
+  table: Readonly<SQLWrapper>,
+  inUse: SQL,
+  uses: Readonly<SQLWrapper>,
+) {
   return db
-    .select({ name: sql<string>`${table}.name` })
+    .select({ id: sql<number>`${table}.id`.as("id"), name: sql<string>`${table}.name`.as("name") })
     .from(sql`${table}`)
-    .orderBy(desc(sql`${uses}`), sql`${table}.id`)
+    .where(inUse)
+    .orderBy(desc(sql`${uses}`), asc(sql`${table}.id`))
     .limit(CATALOG_NAME_LIMIT);
 }
 
+const topicNames = (db: Database) => topNames(db, topics, TOPIC_IN_USE, TOPIC_USES);
+
+const tagNames = (db: Database) => topNames(db, tags, TAG_IN_USE, TAG_USES);
+
 export function catalogReads(db: Database) {
   return [
-    catalogVersionRow(db),
-    topNames(db, topics, TOPIC_USES),
-    topNames(db, tags, TAG_USES),
+    topicNames(db),
+    tagNames(db),
+    db.select({ version: catalogVersion(db) }).from(sql`(select 1)`),
   ] as const;
 }
 
 type NameRows = ReadonlyArray<Readonly<{ name: string }>>;
 
-export function catalogOf([version, topicNames, tagNames]: readonly [
-  version: ReadonlyArray<Readonly<{ version: number }>>,
+export function catalogOf([topicRows, tagRows, [read]]: readonly [
   topics: NameRows,
   tags: NameRows,
+  versions: ReadonlyArray<Readonly<{ version: string }>>,
 ]) {
   return {
-    version: versionOf(version),
-    topics: topicNames.map(({ name }) => name),
-    tags: tagNames.map(({ name }) => name),
+    version: read?.version ?? "",
+    topics: topicRows.map(({ name }) => name),
+    tags: tagRows.map(({ name }) => name),
   };
 }
 
-export function bumpVersion(db: Database) {
-  return db
-    .update(catalogVersion)
-    .set({ version: sql`${catalogVersion.version} + changes()` })
-    .where(and(eq(catalogVersion.id, 1), sql`changes() > 0`));
+const idsOf = (names: Readonly<SQLWrapper>) =>
+  sql`(select coalesce(group_concat(id), '') from (select id from ${names} order by id))`;
+
+export function catalogVersion(db: Database): SQL<string> {
+  return sql<string>`(${idsOf(topicNames(db))} || '|' || ${idsOf(tagNames(db))})`;
 }

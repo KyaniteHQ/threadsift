@@ -1,8 +1,8 @@
 {
-  "id": "a273402c-4e17-4826-af09-193431053417",
-  "prevId": "723a4866-31c9-4fe8-964d-54b1ffacf3d3",
   "version": "6",
   "dialect": "sqlite",
+  "id": "1f7e1384-1e33-4adf-b461-f0114eae9491",
+  "prevId": "a273402c-4e17-4826-af09-193431053417",
   "tables": {
     "agent_tokens": {
       "name": "agent_tokens",
@@ -269,11 +269,11 @@
         "ai_tasks_item_id_items_id_fk": {
           "name": "ai_tasks_item_id_items_id_fk",
           "tableFrom": "ai_tasks",
-          "columnsFrom": ["item_id"],
           "tableTo": "items",
+          "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -322,35 +322,6 @@
         "bookmark_window_pages": {
           "name": "bookmark_window_pages",
           "value": "length(\"bookmark_window\".\"pages\") between 1 and 62000\n        and \"bookmark_window\".\"pages\" not glob '*[^0-9,;]*'\n        and \"bookmark_window\".\"pages\" not glob '[,;]*'\n        and \"bookmark_window\".\"pages\" not glob '*[,;]'\n        and \"bookmark_window\".\"pages\" not glob '*[,;][,;]*'\n        and length(\"bookmark_window\".\"pages\") - length(replace(\"bookmark_window\".\"pages\", ';', '')) < 20"
-        }
-      }
-    },
-    "catalog_version": {
-      "name": "catalog_version",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "catalog_is_one_row": {
-          "name": "catalog_is_one_row",
-          "value": "\"catalog_version\".\"id\" = 1"
         }
       }
     },
@@ -406,11 +377,11 @@
         "digest_x_posts_item_id_digests_item_id_fk": {
           "name": "digest_x_posts_item_id_digests_item_id_fk",
           "tableFrom": "digest_x_posts",
-          "columnsFrom": ["item_id"],
           "tableTo": "digests",
+          "columnsFrom": ["item_id"],
           "columnsTo": ["item_id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -494,11 +465,11 @@
         "digests_item_id_items_id_fk": {
           "name": "digests_item_id_items_id_fk",
           "tableFrom": "digests",
-          "columnsFrom": ["item_id"],
           "tableTo": "items",
+          "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -651,8 +622,8 @@
         "exports_one_live": {
           "name": "exports_one_live",
           "columns": ["\"copy_url\" is null"],
-          "where": "\"exports\".\"state\" in ('running', 'ready')",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"exports\".\"state\" in ('running', 'ready')"
         },
         "exports_state": {
           "name": "exports_state",
@@ -800,11 +771,11 @@
         "github_repos_item_id_items_id_fk": {
           "name": "github_repos_item_id_items_id_fk",
           "tableFrom": "github_repos",
-          "columnsFrom": ["item_id"],
           "tableTo": "items",
+          "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1007,11 +978,11 @@
         "highlights_item_id_items_id_fk": {
           "name": "highlights_item_id_items_id_fk",
           "tableFrom": "highlights",
-          "columnsFrom": ["item_id"],
           "tableTo": "items",
+          "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1114,11 +1085,11 @@
         "item_aliases_item_id_items_id_fk": {
           "name": "item_aliases_item_id_items_id_fk",
           "tableFrom": "item_aliases",
-          "columnsFrom": ["item_id"],
           "tableTo": "items",
+          "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1178,19 +1149,19 @@
         "item_file_objects_current": {
           "name": "item_file_objects_current",
           "columns": ["restore_id", "key"],
-          "where": "\"item_file_objects\".\"published\" = 1",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"item_file_objects\".\"published\" = 1"
         }
       },
       "foreignKeys": {
         "item_file_objects_restore_id_restores_id_fk": {
           "name": "item_file_objects_restore_id_restores_id_fk",
           "tableFrom": "item_file_objects",
-          "columnsFrom": ["restore_id"],
           "tableTo": "restores",
+          "columnsFrom": ["restore_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1238,11 +1209,11 @@
         "item_revisions_item_id_items_id_fk": {
           "name": "item_revisions_item_id_items_id_fk",
           "tableFrom": "item_revisions",
-          "columnsFrom": ["item_id"],
           "tableTo": "items",
+          "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1283,20 +1254,20 @@
         "item_tags_item_id_items_id_fk": {
           "name": "item_tags_item_id_items_id_fk",
           "tableFrom": "item_tags",
-          "columnsFrom": ["item_id"],
           "tableTo": "items",
+          "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "item_tags_tag_id_tags_id_fk": {
           "name": "item_tags_tag_id_tags_id_fk",
           "tableFrom": "item_tags",
-          "columnsFrom": ["tag_id"],
           "tableTo": "tags",
+          "columnsFrom": ["tag_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1499,11 +1470,11 @@
         "items_topic_id_topics_id_fk": {
           "name": "items_topic_id_topics_id_fk",
           "tableFrom": "items",
-          "columnsFrom": ["topic_id"],
           "tableTo": "topics",
+          "columnsFrom": ["topic_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1633,8 +1604,8 @@
         "jobs_one_open_per_item_kind": {
           "name": "jobs_one_open_per_item_kind",
           "columns": ["item_id", "kind"],
-          "where": "\"jobs\".\"state\" <> 'done' and \"jobs\".\"item_id\" is not null",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"jobs\".\"state\" <> 'done' and \"jobs\".\"item_id\" is not null"
         },
         "jobs_by_item": {
           "name": "jobs_by_item",
@@ -1651,29 +1622,29 @@
         "jobs_item_id_items_id_fk": {
           "name": "jobs_item_id_items_id_fk",
           "tableFrom": "jobs",
-          "columnsFrom": ["item_id"],
           "tableTo": "items",
+          "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "jobs_export_id_exports_id_fk": {
           "name": "jobs_export_id_exports_id_fk",
           "tableFrom": "jobs",
-          "columnsFrom": ["export_id"],
           "tableTo": "exports",
+          "columnsFrom": ["export_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "jobs_restore_id_restores_id_fk": {
           "name": "jobs_restore_id_restores_id_fk",
           "tableFrom": "jobs",
-          "columnsFrom": ["restore_id"],
           "tableTo": "restores",
+          "columnsFrom": ["restore_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1681,11 +1652,11 @@
       "checkConstraints": {
         "jobs_values_check": {
           "name": "jobs_values_check",
-          "value": "\"jobs\".\"kind\" in ('fetch', 'digest', 'x_verify', 'related_pick', 'export', 'restore') and \"jobs\".\"state\" in ('queued', 'running', 'done')"
+          "value": "\"jobs\".\"kind\" in ('fetch', 'digest', 'x_verify', 'related_pick', 'tidy', 'export', 'restore') and \"jobs\".\"state\" in ('queued', 'running', 'done')"
         },
         "jobs_subject_check": {
           "name": "jobs_subject_check",
-          "value": "(\"jobs\".\"item_id\" is not null) = (\"jobs\".\"kind\" in ('fetch', 'digest', 'x_verify', 'related_pick')) and (\"jobs\".\"export_id\" is not null) = (\"jobs\".\"kind\" in ('export')) and (\"jobs\".\"restore_id\" is not null) = (\"jobs\".\"kind\" in ('restore'))"
+          "value": "(\"jobs\".\"item_id\" is not null) = (\"jobs\".\"kind\" in ('fetch', 'digest', 'x_verify', 'related_pick', 'tidy')) and (\"jobs\".\"export_id\" is not null) = (\"jobs\".\"kind\" in ('export')) and (\"jobs\".\"restore_id\" is not null) = (\"jobs\".\"kind\" in ('restore'))"
         },
         "jobs_address_check": {
           "name": "jobs_address_check",
@@ -1834,11 +1805,11 @@
         "media_item_id_items_id_fk": {
           "name": "media_item_id_items_id_fk",
           "tableFrom": "media",
-          "columnsFrom": ["item_id"],
           "tableTo": "items",
+          "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1897,11 +1868,11 @@
         "notes_item_id_items_id_fk": {
           "name": "notes_item_id_items_id_fk",
           "tableFrom": "notes",
-          "columnsFrom": ["item_id"],
           "tableTo": "items",
+          "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2085,11 +2056,11 @@
         "pending_pages_item_id_items_id_fk": {
           "name": "pending_pages_item_id_items_id_fk",
           "tableFrom": "pending_pages",
-          "columnsFrom": ["item_id"],
           "tableTo": "items",
+          "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2144,20 +2115,20 @@
         "related_items_item_id_items_id_fk": {
           "name": "related_items_item_id_items_id_fk",
           "tableFrom": "related_items",
-          "columnsFrom": ["item_id"],
           "tableTo": "items",
+          "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "related_items_related_id_items_id_fk": {
           "name": "related_items_related_id_items_id_fk",
           "tableFrom": "related_items",
-          "columnsFrom": ["related_id"],
           "tableTo": "items",
+          "columnsFrom": ["related_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2330,8 +2301,8 @@
         "restores_one_open": {
           "name": "restores_one_open",
           "columns": ["1"],
-          "where": "\"restores\".\"state\" in ('uploading', 'running', 'paused', 'cancelling', 'cancel-failed')",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"restores\".\"state\" in ('uploading', 'running', 'paused', 'cancelling', 'cancel-failed')"
         }
       },
       "foreignKeys": {},
@@ -2442,20 +2413,20 @@
         "search_parts_item_id_items_id_fk": {
           "name": "search_parts_item_id_items_id_fk",
           "tableFrom": "search_parts",
-          "columnsFrom": ["item_id"],
           "tableTo": "items",
+          "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "search_parts_highlight_id_highlights_id_fk": {
           "name": "search_parts_highlight_id_highlights_id_fk",
           "tableFrom": "search_parts",
-          "columnsFrom": ["highlight_id"],
           "tableTo": "highlights",
+          "columnsFrom": ["highlight_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2657,11 +2628,11 @@
         "supplied_digests_item_id_items_id_fk": {
           "name": "supplied_digests_item_id_items_id_fk",
           "tableFrom": "supplied_digests",
-          "columnsFrom": ["item_id"],
           "tableTo": "items",
+          "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2830,11 +2801,11 @@
         "thread_comments_item_id_source_items_id_source_fk": {
           "name": "thread_comments_item_id_source_items_id_source_fk",
           "tableFrom": "thread_comments",
-          "columnsFrom": ["item_id", "source"],
           "tableTo": "items",
+          "columnsFrom": ["item_id", "source"],
           "columnsTo": ["id", "source"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2888,11 +2859,11 @@
         "threads_item_id_source_items_id_source_fk": {
           "name": "threads_item_id_source_items_id_source_fk",
           "tableFrom": "threads",
-          "columnsFrom": ["item_id", "source"],
           "tableTo": "items",
+          "columnsFrom": ["item_id", "source"],
           "columnsTo": ["id", "source"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2968,11 +2939,11 @@
         "threadsift_bot_token_id_agent_tokens_id_fk": {
           "name": "threadsift_bot_token_id_agent_tokens_id_fk",
           "tableFrom": "threadsift_bot",
-          "columnsFrom": ["token_id"],
           "tableTo": "agent_tokens",
+          "columnsFrom": ["token_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2985,6 +2956,133 @@
         "threadsift_bot_reported": {
           "name": "threadsift_bot_reported",
           "value": "(\"threadsift_bot\".\"version\" is null) = (\"threadsift_bot\".\"skill_version\" is null) and (\"threadsift_bot\".\"version\" is null) = (\"threadsift_bot\".\"reported_at\" is null) and (\"threadsift_bot\".\"version\" is not null or \"threadsift_bot\".\"refused\" is null)"
+        }
+      }
+    },
+    "tidied_items": {
+      "name": "tidied_items",
+      "columns": {
+        "tidying_id": {
+          "name": "tidying_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "digest_id": {
+          "name": "digest_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "topic_id": {
+          "name": "topic_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "tag_ids": {
+          "name": "tag_ids",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "tidied_items_item": {
+          "name": "tidied_items_item",
+          "columns": ["item_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "tidied_items_tidying_id_tidyings_id_fk": {
+          "name": "tidied_items_tidying_id_tidyings_id_fk",
+          "tableFrom": "tidied_items",
+          "tableTo": "tidyings",
+          "columnsFrom": ["tidying_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "tidied_items_item_id_items_id_fk": {
+          "name": "tidied_items_item_id_items_id_fk",
+          "tableFrom": "tidied_items",
+          "tableTo": "items",
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "tidied_items_topic_id_topics_id_fk": {
+          "name": "tidied_items_topic_id_topics_id_fk",
+          "tableFrom": "tidied_items",
+          "tableTo": "topics",
+          "columnsFrom": ["topic_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "tidied_items_tidying_id_item_id_pk": {
+          "columns": ["tidying_id", "item_id"],
+          "name": "tidied_items_tidying_id_item_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "tidyings": {
+      "name": "tidyings",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "at": {
+          "name": "at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "steps": {
+          "name": "steps",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "undone_at": {
+          "name": "undone_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "tidyings_steps_check": {
+          "name": "tidyings_steps_check",
+          "value": "case when json_valid(\"tidyings\".\"steps\") then json_type(\"tidyings\".\"steps\") = 'object' else 0 end"
         }
       }
     },
@@ -3132,11 +3230,11 @@
         "x_api_item_spend_item_id_items_id_fk": {
           "name": "x_api_item_spend_item_id_items_id_fk",
           "tableFrom": "x_api_item_spend",
-          "columnsFrom": ["item_id"],
           "tableTo": "items",
+          "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3307,20 +3405,20 @@
         "x_authors_item_id_items_id_fk": {
           "name": "x_authors_item_id_items_id_fk",
           "tableFrom": "x_authors",
-          "columnsFrom": ["item_id"],
           "tableTo": "items",
+          "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "x_authors_picture_media_id_media_id_fk": {
           "name": "x_authors_picture_media_id_media_id_fk",
           "tableFrom": "x_authors",
-          "columnsFrom": ["picture_media_id"],
           "tableTo": "media",
+          "columnsFrom": ["picture_media_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3618,11 +3716,11 @@
         "x_posts_item_id_items_id_fk": {
           "name": "x_posts_item_id_items_id_fk",
           "tableFrom": "x_posts",
-          "columnsFrom": ["item_id"],
           "tableTo": "items",
+          "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3720,11 +3818,11 @@
         "x_verifications_item_id_items_id_fk": {
           "name": "x_verifications_item_id_items_id_fk",
           "tableFrom": "x_verifications",
-          "columnsFrom": ["item_id"],
           "tableTo": "items",
+          "columnsFrom": ["item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3735,9 +3833,9 @@
   "views": {},
   "enums": {},
   "_meta": {
-    "columns": {},
     "schemas": {},
-    "tables": {}
+    "tables": {},
+    "columns": {}
   },
   "internal": {
     "indexes": {

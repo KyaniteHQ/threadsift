@@ -75,7 +75,6 @@ const user = (id: string, part: Part) => ({
 });
 
 const PLACES = [
-  "ai_tasks.result of digest",
   "digests.from_comments",
   "digests.key_points",
   "digests.title",

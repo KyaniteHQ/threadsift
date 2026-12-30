@@ -36,6 +36,11 @@ const DIGEST_AHEAD =
 
 const READ_BESIDE_LANGUAGE = "it is read beside the language and decides nothing here";
 
+const FILED_ANEW = "the post is the same, and a new pick would cost an AI call for each Item";
+
+const NEXT_QUESTION =
+  "a tidying reads it again before it writes, so no waiting question goes stale";
+
 const OWN_FACTS = [] as const;
 
 export const KEPT_BY_TRIGGERS = [] as const;
@@ -43,6 +48,7 @@ export const KEPT_BY_TRIGGERS = [] as const;
 const BOT_INPUTS: Readonly<Record<keyof typeof BOT_TASK_KINDS.work, UnitId>> = {
   digest: "src/features/digest/core/digest-input.ts#digestInput",
   related_pick: "src/features/related/core/related-input.ts#readPick",
+  tidy: "src/features/catalog/core/tidy-kind.ts#readLibrary",
 };
 
 interface WaitEnd {
@@ -64,6 +70,9 @@ const WAIT_ENDS: Readonly<Record<WaitReason, WaitEnd>> = {
       "items.savedAt": "it never changes",
       "searchParts.kind": "the search only finds the candidates",
       "aiSettingsRevision.revision": READ_BESIDE_LANGUAGE,
+      "itemRevisions.revision": NEXT_QUESTION,
+      "tidyings.steps": NEXT_QUESTION,
+      "tidyings.undoneAt": NEXT_QUESTION,
     },
     from: [
       { table: "grokBotSettings" },
@@ -178,7 +187,8 @@ export const DERIVED_ROWS: {
   waitingLinks: OWN_FACTS,
   topics: OWN_FACTS,
   tags: OWN_FACTS,
-  catalogVersion: OWN_FACTS,
+  tidyings: OWN_FACTS,
+  tidiedItems: OWN_FACTS,
   digests: OWN_FACTS,
   digestXPosts: OWN_FACTS,
   exportRuns: OWN_FACTS,
@@ -239,6 +249,8 @@ export const DERIVED_ROWS: {
       unaffected: {
         "src/features/item/core/item-publish.ts#publishFetched": DIGEST_AHEAD,
         "src/features/item/core/publish-sequence.ts#storedSequence": DIGEST_AHEAD,
+        "src/features/catalog/core/tidy-kind.ts#tidyWrites": FILED_ANEW,
+        "src/features/catalog/core/tidyings.ts#undoTidying": FILED_ANEW,
       },
     },
   ],

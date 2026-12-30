@@ -4,7 +4,7 @@ const [FETCH_JOB_KIND, X_VERIFY_JOB_KIND] = INTAKE_JOB_KINDS;
 
 export const ITEM_JOB_KINDS = [FETCH_JOB_KIND, "digest", X_VERIFY_JOB_KIND] as const;
 
-export const JOB_KINDS = [...ITEM_JOB_KINDS, "related_pick", "export", "restore"] as const;
+export const JOB_KINDS = [...ITEM_JOB_KINDS, "related_pick", "tidy", "export", "restore"] as const;
 
 export type JobKind = (typeof JOB_KINDS)[number];
 
@@ -15,6 +15,7 @@ export const JOB_SUBJECT = {
   digest: "item",
   x_verify: "item",
   related_pick: "item",
+  tidy: "item",
   export: "export",
   restore: "restore",
 } as const satisfies Readonly<Record<JobKind, JobSubject>>;
@@ -24,11 +25,10 @@ export const AI_WORK = {
   digest: true,
   x_verify: false,
   related_pick: true,
+  tidy: true,
   export: false,
   restore: false,
 } as const satisfies Readonly<Record<JobKind, boolean>>;
-
-export const READS_OTHER_ITEMS = "related_pick" satisfies JobKind;
 
 export type JobKindAbout<Subject extends JobSubject> = {
   readonly [Kind in JobKind]: (typeof JOB_SUBJECT)[Kind] extends Subject ? Kind : never;

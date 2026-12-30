@@ -45,21 +45,13 @@ export async function liveIntakeItem(db: Database, task: IntakeTask) {
   return item ?? null;
 }
 
-function answeredIntake(
-  db: Database,
-  task: Readonly<Pick<IntakeTask, "id" | "jobId">>,
-  result: Readonly<{ unavailable: boolean }>,
-): JobWrites {
-  return answeredAndCompletedAiTask(db, task, result, Date.now());
-}
-
 export function storedIntake(
   db: Database,
   task: IntakeTask,
   stored: Readonly<VerifiedLater>,
 ): JobWrites {
   return [
-    ...answeredIntake(db, task, { unavailable: false }),
+    ...answeredAndCompletedAiTask(db, task, Date.now()),
     ...readingStopped(db, sql`${task.itemId}`, { answering: task.id }),
     ...queuedVerification(db, { itemId: task.itemId, ...stored }),
   ];
@@ -69,7 +61,7 @@ export function unavailableIntake(db: Database, task: IntakeTask): JobWrites {
   const { itemId } = task;
 
   return [
-    ...answeredIntake(db, task, { unavailable: true }),
+    ...answeredAndCompletedAiTask(db, task, Date.now()),
     ...readingStopped(db, sql`${itemId}`, { answering: task.id }),
     ...withdrawnFetch(db, itemId, "status", "bot-unavailable"),
   ];

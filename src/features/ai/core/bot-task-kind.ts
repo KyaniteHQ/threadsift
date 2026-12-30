@@ -50,7 +50,7 @@ function preparedFor<Context, Result, Basis>(
       kind: "ask",
       start: {
         ...startOf(kind, prepared),
-        holds: and(holds(prepared.context), chosen) ?? chosen,
+        holds: and(holds(prepared.context), prepared.startsWhile, chosen) ?? chosen,
       },
       started: prepared.started,
     };

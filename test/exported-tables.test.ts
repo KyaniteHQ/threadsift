@@ -68,8 +68,7 @@ describe("a Restore that starts on an Instance without Items", () => {
     await settledRestore(instance, ["failed"]);
     await cancelled(path);
 
-    const free = Object.entries(BACKUP_TABLES).flatMap(([table, listed]) =>
-      "singleton" in listed ||
+    const free = Object.keys(BACKUP_TABLES).flatMap((table) =>
       columnsOf(instance, table).some(({ notnull, parent }) => notnull === 1 && parent !== null)
         ? []
         : [table],

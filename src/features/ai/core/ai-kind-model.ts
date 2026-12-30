@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { and, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { ModelAi } from "../../../core/contract/ai-contract.ts";
@@ -57,7 +57,7 @@ function attemptedTask<Context, Result, Basis>(
     {
       job,
       revision: ai.revision,
-      holds: declaration.holds(prepared.context),
+      holds: and(declaration.holds(prepared.context), prepared.startsWhile) ?? sql`0`,
     },
     null,
   );

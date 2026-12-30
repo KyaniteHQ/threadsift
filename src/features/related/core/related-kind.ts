@@ -1,11 +1,9 @@
-import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { AI_DEADLINE_MS } from "../../../core/contract/ai-contract.ts";
 import { ReadingLanguageSchema } from "../../../core/contract/reading-language.ts";
 import { defineItemJob } from "../../../core/jobs/job-spec.ts";
 import { defineAiKind } from "../../ai/core/ai-kind.ts";
-import { languageHolds } from "../../ai/core/ai-settings-revision.ts";
 import { VersionSchema, versionOf, versionsHold } from "./related-input.ts";
 import { preparedRelated } from "./related-prepare.ts";
 import { RELATED_TASK_KIND, relatedPickTask } from "./related-task.ts";
@@ -28,7 +26,7 @@ export const relatedKind = defineAiKind({
       sent.map(({ id }) => id),
       language,
     ),
-  holds: (context) => sql`${versionsHold(context)} and ${languageHolds(context.language)}`,
+  holds: versionsHold,
   prepare: async ({ db }, job) => {
     const prepared = await preparedRelated(db, job.itemId);
 

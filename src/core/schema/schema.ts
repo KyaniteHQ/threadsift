@@ -59,9 +59,11 @@ export { xVerifications } from "./x-verification-tables.ts";
 
 export { aiTasks } from "./ai-task-tables.ts";
 
-export { TOPIC_COLOR, catalogVersion, tags, topics } from "./catalog-tables.ts";
+export { TOPIC_COLOR, tags, topics } from "./catalog-tables.ts";
 
 export { digestXPosts, digests } from "./digest-tables.ts";
+
+export { tidiedItems, tidyings } from "./tidying-tables.ts";
 
 export { suppliedDigests } from "./supplied-digest-tables.ts";
 

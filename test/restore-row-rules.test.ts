@@ -25,7 +25,6 @@ const POST_TEXT_KEY = "items/1/post-1-0.md";
 const IMAGE_KEY = "items/1/img-1-0-0.png";
 
 const NOT_COMPARED: Readonly<Record<string, string>> = {
-  catalog_is_one_row: "checkedOneRow refuses the row",
   items_reading_progress_check: "no code writes the column and no Export holds it",
   items_read_at_end_check: "no code writes the column and no Export holds it",
 };

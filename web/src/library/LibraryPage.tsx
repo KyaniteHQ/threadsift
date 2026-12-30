@@ -8,6 +8,7 @@ import { readFor } from "../store/list-state.ts";
 import { EmptyLibrary } from "./EmptyLibrary.tsx";
 import { LibraryContents } from "./LibraryContents.tsx";
 import { LibraryWaitingLinks } from "./LibraryPaste.tsx";
+import { Tidied } from "./Tidied.tsx";
 import type { LibraryView } from "./use-library-view.ts";
 
 function ListTrouble({ view: { library, actions } }: Readonly<{ view: LibraryView }>) {
@@ -49,6 +50,7 @@ export function LibraryPage({
       >
         <ListTrouble view={view} />
         {view.empty ? <EmptyLibrary providerSaved={counts?.providerSaved ?? true} /> : null}
+        {searching || view.empty ? null : <Tidied reloadList={library.reloadList} />}
         {searching ? null : <LibraryWaitingLinks />}
         {view.empty ? null : <LibraryContents view={view} look={look} openId={openId} />}
       </main>

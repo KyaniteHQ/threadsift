@@ -23,7 +23,6 @@ async function schema(binding: Env["DB"]) {
     [
       ...statements.map((statement) => statement.sql),
       `insert into d1_migrations(name) values ('${migration}')`,
-      "insert into catalog_version(id,version) values (1,0)",
       "insert into ai_settings_revision(id,revision) values (1,0)",
       "insert into database_identity(id,value) values (1,'first')",
     ].map((statement) => binding.prepare(statement)),

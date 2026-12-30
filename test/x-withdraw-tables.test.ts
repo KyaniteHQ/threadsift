@@ -21,6 +21,7 @@ const REMOVED = [
   "supplied_digests",
   "thread_comments",
   "threads",
+  "tidied_items",
   "x_authors",
   "x_posts",
   "x_verifications",

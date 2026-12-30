@@ -12,7 +12,7 @@ import { highlights, items } from "../src/core/schema/schema.ts";
 import type { HighlightRow } from "../src/core/schema/schema.ts";
 import { itemFetchedAgain } from "../src/features/item/core/fetch-result.ts";
 import { anchoredOutcome } from "../src/features/item/core/highlight-publish.ts";
-import { itemPlaced, namedFilesMissing } from "../src/features/item/core/item-rows.ts";
+import { itemsPlaced, namedFilesMissing } from "../src/features/item/core/item-rows.ts";
 import { revisionRaisedAt } from "../src/features/item/core/revision-raised.ts";
 import { digestPartWrites } from "../src/features/item/core/search.ts";
 import { snapshotDatabase } from "./instance-database.ts";
@@ -26,7 +26,6 @@ const ALWAYS = sql`1`;
 const NEVER = sql`0`;
 const EITHER = sql`${items.id} = 1 or ${items.id} = 3`;
 const LINK = parseLink("https://x.com/someone/status/1000000000000099999");
-const OTHER_TOPIC = sql`(select id from topics where key = 'other')`;
 const FULL = `
   insert into topics (key, name) values ('other', 'Other');
   delete from pending_pages;
@@ -52,6 +51,8 @@ interface Case {
 }
 
 const REVISED = "item_revisions.revision";
+const placed = (db: Database, id: number) =>
+  written([itemsPlaced(db, JSON.stringify([{ id, topic: "other" }]))]);
 const files = (db: Database, owner: number, key: string) =>
   written(namedFilesMissing(db, [{ owner, key }]));
 const again = (db: Database, itemId: number, onlyIf: SQL) =>
@@ -78,12 +79,12 @@ async function reanchored(db: Database, itemId: number, seeded: Readonly<Seeded>
 const CASES: ReadonlyArray<Case> = [
   {
     name: "gives an Item another Topic",
-    change: (db) => written([itemPlaced(db, 1, OTHER_TOPIC)]),
+    change: (db) => placed(db, 1),
     touched: [REVISED, "items.topic_id"],
   },
   {
     name: "gives an unknown Item a Topic",
-    change: (db) => written([itemPlaced(db, NOBODY, OTHER_TOPIC)]),
+    change: (db) => placed(db, NOBODY),
     touched: [],
   },
   {

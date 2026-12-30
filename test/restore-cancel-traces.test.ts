@@ -1,12 +1,10 @@
 import assert from "node:assert/strict";
-import { isDeepStrictEqual } from "node:util";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
-import { BACKUP_TABLES } from "../src/features/backup/core/backup-tables.ts";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import { postTextKey } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
@@ -30,8 +28,6 @@ const WORK_OF_THE_RUN = ["restores", "jobs", "sqlite_sequence"];
 
 const NOT_A_ZIP = new TextEncoder().encode("this is not a zip");
 
-const ONLY_COUNT_UP = new Set(["catalog_version.version"]);
-
 const SHOWN_TABLES = String.raw`select name from sqlite_schema where type = 'table' and name not in (select value from json_each(?)) and not exists (select 1 from sqlite_schema as held where held.sql like 'create virtual table%' and sqlite_schema.name like held.name || '\_%' escape '\') order by name`;
 
 type Tables = ReadonlyMap<string, ReadonlyArray<z.infer<typeof RowSchema>>>;
@@ -54,9 +50,7 @@ function tracesOf(source: Tables, before: Tables, after: Tables): ReadonlyArray<
 
     return rows.flatMap((row, at) =>
       Object.entries(row).flatMap(([column, cell]) =>
-        cell !== own[at]?.[column] &&
-        cell === zipped[at]?.[column] &&
-        !ONLY_COUNT_UP.has(`${table}.${column}`)
+        cell !== own[at]?.[column] && cell === zipped[at]?.[column]
           ? [
               `${table}.${column}: ${String(own[at]?.[column])} before, the zip's ${String(cell)} after`,
             ]
@@ -108,11 +102,7 @@ describe("a Restore that the owner cancels", () => {
     const { before, after } = await cancelledAfterItsTables(t, zip);
 
     const zipped = tablesOf(source);
-    const alike = Object.entries(BACKUP_TABLES).flatMap(([table, spec]) =>
-      "singleton" in spec && isDeepStrictEqual(zipped.get(table), before.get(table)) ? [table] : [],
-    );
 
-    assert.deepEqual(alike, []);
     assert.deepEqual(tracesOf(zipped, before, after), []);
   });
 

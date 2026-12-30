@@ -63,5 +63,6 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 
 ## catalog and related
 
-- `bumpVersion` counts the rows of the statement right before it, so it follows the insert of a Topic or of Tags directly.
+- `filed` is the one writer that moves many Items to other Topics and Tags. A Tidying and its Undo both use it, always under its `holds`, which names the revision of each Item.
+- `catalogVersion` is computed from the ids of the names that a Digest is told, so no writer has to raise it. It does not see names that only swap places by use, because nearly every new Item would then cost a second AI call.
 - `relatedAfterDigest` and `relatedWithdrawn` put their statements in `before` themselves.

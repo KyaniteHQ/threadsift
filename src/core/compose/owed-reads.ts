@@ -13,11 +13,11 @@ import { digestOn } from "../digest-state/digest-stored.ts";
 import { owedByProvider } from "../digest-state/digest-sweep.ts";
 import type { JobPorts } from "../jobs/job-outcome.ts";
 import { openingItemJob } from "../jobs/job-rows.ts";
-import { OWED_DIGEST_TASK, OWED_X_TASK, claimingRun } from "../jobs/scheduled-run.ts";
+import { OWED_DIGEST_TASK, OWED_X_TASK, claimingRun, lastRunOf } from "../jobs/scheduled-run.ts";
 import type { Database } from "../kernel/database.ts";
 import { providerSet } from "../kernel/provider-saved.ts";
 import { heldBatch, whileOpen } from "../library-hold/restore-hold.ts";
-import { digests, items, scheduledRuns } from "../schema/schema.ts";
+import { digests, items } from "../schema/schema.ts";
 
 interface Service {
   readonly task: string;
@@ -45,10 +45,6 @@ const PROVIDER: Service = {
 };
 
 type SweepPorts = Readonly<Pick<JobPorts, "db" | "jobs">>;
-
-function lastRunOf(task: string): SQL {
-  return sql`(select ${scheduledRuns.lastRunAt} from ${scheduledRuns} where ${eq(scheduledRuns.task, task)})`;
-}
 
 async function sweepOwedBy(
   { db, jobs }: SweepPorts,

@@ -124,6 +124,13 @@ export const SETTINGS_CHANGED = "settings-changed";
 
 export const AI_INPUT_BYTES = 300_000;
 
+export function requestBytes({
+  instructions,
+  schema,
+}: Readonly<Pick<AiTaskDefinition<unknown>, "instructions" | "schema">>): number {
+  return utf8Length(instructions) + utf8Length(JSON.stringify(z.toJSONSchema(schema)));
+}
+
 export function fitsAiInput(text: string): boolean {
   return utf8Length(text) <= AI_INPUT_BYTES;
 }

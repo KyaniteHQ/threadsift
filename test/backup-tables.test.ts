@@ -27,7 +27,8 @@ type ExclusionReason =
   | "bot-state"
   | "carried-in-manifest"
   | "carried-in-item-record"
-  | "names-the-database";
+  | "names-the-database"
+  | "undo-record";
 
 const EXCLUDED_TABLES = {
   instance_look: "destination-owns",
@@ -71,6 +72,8 @@ const EXCLUDED_TABLES = {
   d1_migrations: "carried-in-manifest",
   sqlite_sequence: "carried-in-manifest",
   database_identity: "names-the-database",
+  tidyings: "undo-record",
+  tidied_items: "undo-record",
   pending_pages: "carried-in-item-record",
 } as const satisfies Readonly<Record<string, ExclusionReason>>;
 

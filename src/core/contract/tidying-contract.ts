@@ -1,0 +1,36 @@
+import { z } from "zod";
+
+import { DAY_MS } from "./time-units.ts";
+import { WholeCount } from "./whole-count.ts";
+
+export const UNDO_MS = 7 * DAY_MS;
+
+export function tidySchema<Name extends z.ZodType>(name: Name) {
+  const from = z.array(name).readonly();
+  const items = z.array(z.number().int()).readonly();
+
+  return z.object({
+    topics: z.array(z.object({ from, to: z.string() })).readonly(),
+    moves: z.array(z.object({ items, topic: z.string() })).readonly(),
+    tags: z.array(z.object({ from, to: z.string().nullable() })).readonly(),
+  });
+}
+
+export const TidyStepsSchema = tidySchema(z.string());
+
+export type TidySteps = Readonly<z.infer<typeof TidyStepsSchema>>;
+
+const TidyingSchema = z.object({
+  id: z.number().int().positive(),
+  items: WholeCount,
+  topicsJoined: WholeCount,
+  groupsMoved: WholeCount,
+  tagsJoined: WholeCount,
+  tagsDropped: WholeCount,
+});
+
+export type Tidying = Readonly<z.infer<typeof TidyingSchema>>;
+
+export const TidyingsSchema = z.object({ tidyings: z.array(TidyingSchema).readonly() });
+
+export const UndoneSchema = z.object({ kept: WholeCount });

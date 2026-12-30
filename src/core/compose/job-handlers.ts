@@ -1,5 +1,6 @@
 import { exportHandler } from "../../features/backup/core/export-job.ts";
 import { restoreHandler } from "../../features/backup/core/restore-job.ts";
+import { tidyHandler } from "../../features/catalog/core/tidy-kind.ts";
 import { digestHandler } from "../../features/digest/core/digest-job.ts";
 import { fetchHandler } from "../../features/fetch/core/fetch-job.ts";
 import { relatedPickHandler } from "../../features/related/core/related-kind.ts";
@@ -11,6 +12,7 @@ export const HANDLERS = {
   x_verify: xVerifyHandler,
   digest: digestHandler,
   related_pick: relatedPickHandler,
+  tidy: tidyHandler,
   export: exportHandler,
   restore: restoreHandler,
 } satisfies Specs;

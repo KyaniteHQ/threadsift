@@ -189,7 +189,6 @@ export function databaseOf(file: string) {
     count,
     rowCount: (table: string, where = "1 = 1", ...params: ReadonlyArray<Param>): number =>
       count(`select count(*) as n from ${table} where ${where}`, ...params),
-    catalogVersion: (): number => count("select version as n from catalog_version where id = 1"),
     latestMigration: (): string | undefined =>
       rows(MigrationSchema, "select max(name) as name from d1_migrations")[0]?.name,
     libraryName: (): string => {

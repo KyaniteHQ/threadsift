@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 import { topicColor } from "../contract/topic-color.ts";
 
@@ -16,12 +16,3 @@ export const tags = sqliteTable("tags", {
   key: text("key").notNull().unique(),
   name: text("name").notNull(),
 });
-
-export const catalogVersion = sqliteTable(
-  "catalog_version",
-  {
-    id: integer("id").primaryKey(),
-    version: integer("version").notNull(),
-  },
-  (table) => [check("catalog_is_one_row", sql`${table.id} = 1`)],
-);

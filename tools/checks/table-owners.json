@@ -40,7 +40,8 @@
     "relatedItems": ["src/features/related/core/"],
     "topics": ["src/features/catalog/core/"],
     "tags": ["src/features/catalog/core/"],
-    "catalogVersion": ["src/features/catalog/core/"],
+    "tidyings": ["src/core/digest-state/tidying-rows.ts"],
+    "tidiedItems": ["src/core/digest-state/tidying-rows.ts"],
     "itemTags": ["src/core/digest-state/item-tags.ts"],
     "jobs": [
       "src/core/jobs/job-close.ts",

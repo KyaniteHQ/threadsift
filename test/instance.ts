@@ -165,7 +165,7 @@ export class Instance {
     );
     const expectFault = checkAnswers(app, demo === true);
     const resources = cleanup.move();
-    const signedUp = owned !== undefined;
+    const signedUp = !fresh;
     const shutdown = () => resources.disposeAsync();
     return new Instance(app, node.ports, database.file, signedUp, shutdown, expectFault);
   }

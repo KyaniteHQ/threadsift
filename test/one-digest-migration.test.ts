@@ -1,16 +1,20 @@
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, mkdtempDisposableSync } from "node:fs";
+import { mkdtempDisposableSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 
 import { it } from "vitest";
-import { z } from "zod";
 
-import { openDatabase } from "../src/targets/node/database.ts";
+import {
+  FAILED_RESTORE,
+  UNFINISHED_RESTORE,
+  converted,
+  everything,
+  olderLibrary,
+  reading,
+} from "./migration-fixtures.ts";
 
-const MIGRATIONS = join(import.meta.dirname, "..", "migrations");
-const EARLIER = ["0000_library.sql", "0001_daily_copy.sql"];
+const NEXT = "0002";
 
 const LIBRARY = `
   insert into topics (id, key, name) values (1, 'backups', 'Backups');
@@ -35,64 +39,14 @@ const LIBRARY = `
   insert into jobs (kind, item_id, state, next_attempt_at, attempts, stale_requeues) values ('proposals', null, 'queued', 1, 0, 0), ('digest', 2, 'queued', 1, 0, 0);
 `;
 
-const UNFINISHED_RESTORE =
-  "insert into restores (id, state, part_manifest, bytes, parts, created_at, updated_at) values (1, 'uploading', '{}', 1, 1, 1, 1);";
-
-const FAILED_RESTORE = `
-  ${UNFINISHED_RESTORE}
-  update restores set state = 'running', phase = 'check';
-  update restores set wrote = 1;
-  update restores set state = 'failed', failure = 'unreadable';`;
-
 const LATER_RESTORE = `
   insert into restores (id, state, part_manifest, bytes, parts, created_at, updated_at) values (2, 'uploading', '{}', 1, 1, 1, 1);
   update restores set state = 'running', phase = 'check' where id = 2;
   update restores set state = 'done', phase = 'finish', wrote = 1 where id = 2;`;
 
-const Cells = z.record(z.string(), z.unknown());
-
-type Table = (query: string) => ReadonlyArray<ReadonlyArray<unknown>>;
-
-function olderLibrary(folder: string, script: string): string {
-  const earlier = join(folder, "earlier");
-  const file = join(folder, "threadsift.db");
-
-  mkdirSync(earlier);
-  for (const name of EARLIER) copyFileSync(join(MIGRATIONS, name), join(earlier, name));
-  openDatabase(file, earlier).close();
-
-  using database = new DatabaseSync(file);
-
-  database.exec(LIBRARY + script);
-
-  return file;
-}
-
-function reading<Read>(file: string, read: (table: Table) => Read): Read {
-  using database = new DatabaseSync(file, { readOnly: true });
-
-  return read((query) =>
-    database
-      .prepare(query)
-      .all()
-      .map((row) => Object.values(Cells.parse(row))),
-  );
-}
-
-const everything = (file: string) =>
-  reading(file, (table) => {
-    const names = table("select name from sqlite_master where type = 'table' order by name");
-
-    return names.map(([name]) => [name, table(`select * from "${String(name)}"`)]);
-  });
-
-function converted(file: string): void {
-  openDatabase(file, MIGRATIONS).close();
-}
-
 it("keeps every Item, Note, Highlight and Tag, and drops the Reddit text and what removed features stored", () => {
   using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-migration-"));
-  const file = olderLibrary(folder.path, "");
+  const file = olderLibrary(folder.path, NEXT, LIBRARY);
 
   converted(file);
 
@@ -156,7 +110,7 @@ it.each([
   },
 ])("changes nothing when $why", ({ script, error }) => {
   using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-migration-"));
-  const file = olderLibrary(folder.path, script);
+  const file = olderLibrary(folder.path, NEXT, LIBRARY + script);
   const before = everything(file);
 
   assert.throws(() => {
@@ -170,7 +124,7 @@ it.each([
   { why: "was followed by one that finished", script: LATER_RESTORE },
 ])("converts a library whose failed Restore $why", ({ script }) => {
   using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-migration-"));
-  const file = olderLibrary(folder.path, FAILED_RESTORE + script);
+  const file = olderLibrary(folder.path, NEXT, LIBRARY + FAILED_RESTORE + script);
 
   converted(file);
 

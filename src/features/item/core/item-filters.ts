@@ -9,7 +9,12 @@ import { DEFAULT_VIEW, SOURCES } from "../../../core/contract/item-contract.ts";
 import type { ItemView, Source } from "../../../core/contract/item-contract.ts";
 import { SEARCH_WORDS_MAX } from "../../../core/contract/search-contract.ts";
 import { searchTerms } from "../../../core/contract/search-terms.ts";
-import { TAG_USES, TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
+import {
+  TAG_IN_USE,
+  TAG_USES,
+  TOPIC_IN_USE,
+  TOPIC_USES,
+} from "../../../core/kernel/catalog-uses.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { namedItem, namingOf } from "../../../core/kernel/link-naming.ts";
 import type { Naming } from "../../../core/kernel/link-naming.ts";
@@ -154,6 +159,7 @@ function topicRows(db: Database) {
   return db
     .select({ id: topics.id, key: topics.key, name: topics.name, color: TOPIC_COLOR })
     .from(topics)
+    .where(TOPIC_IN_USE)
     .orderBy(desc(TOPIC_USES), asc(topics.id));
 }
 
@@ -161,6 +167,7 @@ function tagRows(db: Database) {
   return db
     .select({ id: tags.id, key: tags.key, name: tags.name })
     .from(tags)
+    .where(TAG_IN_USE)
     .orderBy(desc(TAG_USES), asc(tags.id));
 }
 

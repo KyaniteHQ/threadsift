@@ -166,12 +166,6 @@ export const BACKUP_TABLES = {
     mustBeEmpty: true,
     cells: WAITING_LINK_CELLS,
   },
-  catalog_version: {
-    scope: "whole-table",
-    columns: ["id", "version"],
-    leftOut: [],
-    singleton: true,
-  },
 } as const satisfies Readonly<Record<string, BackupTable>>;
 
 export function backupTable(name: string): BackupTable {

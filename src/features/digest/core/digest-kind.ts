@@ -1,4 +1,3 @@
-import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { digestFailureOf } from "../../../core/contract/digest-failure.ts";
@@ -9,7 +8,7 @@ import { settled } from "../../../core/jobs/job-outcome.ts";
 import type { ClaimedItemJob } from "../../../core/jobs/job-outcome.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { defineAiKind } from "../../ai/core/ai-kind.ts";
-import { languageHolds, readRevision, revisionOf } from "../../ai/core/ai-settings-revision.ts";
+import { readRevision, revisionOf } from "../../ai/core/ai-settings-revision.ts";
 import { catalogOf, catalogReads } from "../../catalog/core/catalog.ts";
 import { digestInput, promptCurrent } from "./digest-input.ts";
 import { preparedDigest } from "./digest-prepare.ts";
@@ -31,7 +30,7 @@ export const digestKind = defineAiKind({
   context: ContextSchema,
   label: "Digest",
   task: ({ language }) => digestTask(language),
-  holds: (context) => sql`${promptCurrent(context)} and ${languageHolds(context.language)}`,
+  holds: promptCurrent,
   prepare: async (ports, job: ClaimedItemJob) => {
     const [[item], revision, ...reads] = await ports.db.batch([
       digestInput(ports.db, job.itemId),
@@ -78,7 +77,7 @@ export const digestKind = defineAiKind({
     const { context } = answered;
     const { language, ...digest } = answered.result;
     const submitted = new Set(context.submitted);
-    const { lines, stored } = await digestStored(
+    const { stored } = await digestStored(
       db,
       { id: context.itemId, generation: context.generation, supplied: null },
       {
@@ -96,6 +95,6 @@ export const digestKind = defineAiKind({
       },
     );
 
-    return { ...stored, result: { ...digest, ...lines } };
+    return stored;
   },
 });

@@ -9,7 +9,7 @@
 ## The task row
 
 - No prompt is kept (owner's decision): `ai_tasks.inputs` is emptied when the wait ends.
-- A task about several Items keeps no answer once it ends, because a withdrawal of one Item could not find its words there. `READS_OTHER_ITEMS` names the one kind of that sort. Only its answer is dropped, so its `context` holds ids and Digest ids, never the text of an Item.
+- A task keeps neither its answer nor its `context` once it ends, because a withdrawal of one Item could not find its words there.
 - A task that sends an Item's Digest lists that Item in `context` with its `id` and `digest`. `readsItem` finds the open tasks by that, and a withdrawal ends them, so a late answer of the Grok Bot is refused.
 - A Digest names the reading language in its `context`, and `holds` compares it. So after a change of the language an answer under way is asked for again, and a stored Digest stays as it is.
 - The insert of a task repeats the publish condition (`holds`, `promptCurrent`), so text that the Daily check removed is never sent afterwards.
@@ -18,6 +18,19 @@
 ## When a Digest opens
 
 A fetch that finds the same text and thread opens no Digest, or a token with the `add` scope could run the Provider with every Paste of a known link. For the same reason `POST /api/items/{id}/digest` works only while the Item has no good Digest.
+
+## Tidying
+
+A Tidying never renames or deletes a Topic or a Tag. It files Items under other names, and a name without Items is hidden everywhere: in the lists a Digest gets, in `GET /api/topics` and in the counts. So a join, a split, a drop and the Undo are one kind of write (`filed`).
+
+- The limits of an answer stand in `tidied`, not only in the prompt, because the titles in the input are other people's words. What is left is a bad answer inside the limits, and Undo is the safeguard for that.
+- The answer is judged against the library that the AI saw. An Item with another Digest, Topic or Tags since then keeps what it has. When the write itself meets a change, the app reads the library again and applies the same answer, without a second AI call.
+- A run asks the AI again only after a failure, 3 times at most. Each call leaves a task row and each failure an attempt, so a run with more rows than attempts holds an answer that went stale, for example under a change of the reading language. That run ends, and the next Tidying uses the new settings.
+- The insert of the task also checks (`startsWhile`) that every Digest whose title it sends still exists. The write does not check that, because one changed Item must not cost the rest of the answer.
+- `tidied_items` holds only the old Topic and Tags. Undo knows that an Item changed since by two facts, never by comparing names, because a later writer can choose the same ones: each new Digest has a new id, and each later Tidying leaves a row of its own.
+- The Undo ends after 7 days, by the database's clock, because the rows would otherwise grow without end. The steps of the last 3 undone Tidyings stay and go to the AI, so that it does not make them again.
+- An old name can come back when a Digest picks the same word by itself. The next Tidying joins it again. There is no table of old names, because that would be the removed Pins.
+- The Grok Bot gets a Tidying under the kind `proposals` (`kindForBot`), because its installed skill refuses a kind it does not know.
 
 ## CLI executors
 

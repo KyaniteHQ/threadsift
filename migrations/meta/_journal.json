@@ -43,6 +43,13 @@
       "when": 1798623797354,
       "tag": "0005_search_vocab",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798632785309,
+      "tag": "0006_tidy",
+      "breakpoints": true
     }
   ]
 }

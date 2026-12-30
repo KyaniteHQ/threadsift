@@ -1,8 +1,6 @@
 import { isNotNull, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import { READS_OTHER_ITEMS } from "../contract/job-contract.ts";
-import { literal } from "../schema/schema-checks.ts";
 import { aiTasks } from "../schema/schema.ts";
 
 export const GROK_BOT_EXECUTOR = "grok-bot";
@@ -28,10 +26,6 @@ export const NOT_SENT = sql`${aiTasks.sentAt} is null`;
 export const UNSENT = sql`${UNANSWERED} and ${NOT_SENT}`;
 
 export const ENDED = sql`${aiTasks.state} in ('done', 'failed')`;
-
-export function endedResult(result: string) {
-  return sql`case when ${aiTasks.kind} = ${literal(READS_OTHER_ITEMS)} then null else ${result} end`;
-}
 
 export function readsItem(itemId: number): SQL {
   return sql`(${OPEN} and case when json_valid(${aiTasks.context}) then exists (select 1 from json_tree(${aiTasks.context}) as named where named.key = 'id' and named.atom = ${itemId} and json_type(${aiTasks.context}, named.path || '.digest') is not null) else 0 end)`;

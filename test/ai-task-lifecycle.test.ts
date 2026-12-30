@@ -142,15 +142,15 @@ const MOVES: ReadonlyArray<Move> = [
   {
     event: "a result of the bot",
     from: ["answered"],
-    send: (db) => completedAiTask(db, { taskId: 1, result: "new" }),
-    after: { state: "done", result: '"new"' },
+    send: (db) => completedAiTask(db, 1),
+    after: { state: "done", result: null },
   },
   {
     event: "a result of a model",
     from: RUNNING,
     staging: { executor: MODEL },
-    send: (db) => completedAiTask(db, { taskId: 1, result: "new" }),
-    after: { state: "done", result: '"new"' },
+    send: (db) => completedAiTask(db, 1),
+    after: { state: "done", result: null },
   },
   {
     event: "a refusal",
@@ -245,12 +245,13 @@ describe("an AI task moves only from the states its event names", () => {
     await instance.core.db.batch([send(instance.core.db, before)]);
 
     const kept = name === "reported" ? { refusal: before.refusal } : null;
+    const ended = /done|failed/u.test(String(move.after.state)) ? { context: null } : null;
     const reported = move.after.refusal === "bot-error" ? { sentAt: before.sentAt ?? NOW } : null;
 
     assert.deepEqual(
       await stored(),
       move.does === "moves"
-        ? { ...before, inputs: "", ...move.after, ...kept, ...reported }
+        ? { ...before, inputs: "", ...ended, ...move.after, ...kept, ...reported }
         : before,
     );
   });
@@ -295,17 +296,17 @@ async function keptTexts() {
   return { context, result };
 }
 
-it("a pick of Related Items keeps no answer when it ends", async () => {
+it("a pick of Related Items keeps neither what was sent nor the answer when it ends", async () => {
   const { db } = instance.core;
-  const left = { context: "[]", result: null };
+  const left = { context: null, result: null };
   const given = async (name: Stage) => {
     await db.delete(aiTasks);
     await stage(name, { kind: "related_pick" });
-    await db.update(aiTasks).set({ context: left.context });
+    await db.update(aiTasks).set({ context: "[]" });
   };
 
   await given("answered");
-  await completedAiTask(db, { taskId: 1, result: { newestId: 9 } });
+  await completedAiTask(db, 1);
   assert.deepEqual(await keptTexts(), left);
 
   await given("sent");

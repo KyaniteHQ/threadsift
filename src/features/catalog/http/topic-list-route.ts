@@ -23,7 +23,7 @@ const listTopicsRoute = createRoute({
     ...accessRefusals(READER),
     200: jsonBody(
       TopicListSchema,
-      `One page of at most ${String(PAGE_SIZE)} \`topics\`, every Topic once. \`name\` is the spelling the Topic was first saved with; \`itemCount\` is the number of Items linked to it, 0 for a Topic whose Items were all deleted. \`next\` is the \`cursor\` of the following page, or null on the last page; send it unchanged. The order compares the names in lower case byte by byte, so it is not a sort for any one language.`,
+      `One page of at most ${String(PAGE_SIZE)} \`topics\`, every Topic that has Items once. \`name\` is the spelling the Topic was first saved with; \`itemCount\` is the number of Items linked to it. \`next\` is the \`cursor\` of the following page, or null on the last page; send it unchanged. The order compares the names in lower case byte by byte, so it is not a sort for any one language.`,
     ),
   },
 });

@@ -8,13 +8,7 @@ import {
   answeredOrClosed,
   readsItem,
 } from "../ai-tasks/ai-task-state.ts";
-import {
-  AI_WORK,
-  GROK_BOT_WAIT,
-  INTAKE_JOB_KINDS,
-  JOB_KINDS,
-  READS_OTHER_ITEMS,
-} from "../contract/job-contract.ts";
+import { AI_WORK, GROK_BOT_WAIT, INTAKE_JOB_KINDS, JOB_KINDS } from "../contract/job-contract.ts";
 import type { JobKind, WaitReason } from "../contract/job-contract.ts";
 import { resultsOf } from "../kernel/batch-results.ts";
 import type { ResultOf } from "../kernel/batch-results.ts";
@@ -107,6 +101,8 @@ export function wokenProviderRetries(db: Database, now: number) {
   );
 }
 
+const WOKEN_BY_LIBRARY = "related_pick" satisfies JobKind;
+
 type MovedInput =
   | { readonly kind: "item-content"; readonly itemId: number | Readonly<SQLWrapper> }
   | { readonly kind: "library" };
@@ -114,7 +110,7 @@ type MovedInput =
 function jobsReading(moved: MovedInput): SQL {
   return moved.kind === "item-content"
     ? sql`${jobs.kind} = 'digest' and ${jobs.itemId} = ${moved.itemId}`
-    : sql`${jobs.kind} = ${literal(READS_OTHER_ITEMS)}`;
+    : sql`${jobs.kind} = ${literal(WOKEN_BY_LIBRARY)}`;
 }
 
 const AWAITS_ANSWER = sql`exists (select 1 from ${aiTasks} where ${aiTasks.jobId} = ${jobs.id} and ${aiTasks.executor} = ${GROK_BOT_EXECUTOR} and ${UNANSWERED})`;
