@@ -26,15 +26,15 @@ describe("the candidates for the Related Items of an Item", () => {
     await instance.setUp();
 
     const [first, ...others] = await pasteInOrder(instance, [
-      ["source", { title: "Quasar", topic: "Stars", summary: "Alone." }],
-      ["elsewhere", { title: "Quasar", topic: "Rocks", summary: "Alone." }],
-      ["both", { title: "Quasar", topic: "Stars", summary: "Alone." }],
+      ["source", { title: "Quasar", topic: "Stars", keyPoints: ["Alone."] }],
+      ["elsewhere", { title: "Quasar", topic: "Rocks", keyPoints: ["Alone."] }],
+      ["both", { title: "Quasar", topic: "Stars", keyPoints: ["Alone."] }],
       ...Array.from(
         { length: MOST },
         (_, at) =>
           [
             `near-${String(at)}`,
-            { title: `Near ${String(at)}`, topic: "Stars", summary: "Alone." },
+            { title: `Near ${String(at)}`, topic: "Stars", keyPoints: ["Alone."] },
           ] as const,
       ),
     ]);
@@ -78,13 +78,13 @@ describe("the candidates for the Related Items of an Item", () => {
     assert.deepEqual(await candidateIds(db, source, []), [...older, named[1]]);
   });
 
-  it("are found by the title, the summary and the Tags of the Digest, best match first, and not by the page", async () => {
-    const [weak, strong, summary, tag] = await pasteInOrder(instance, [
+  it("are found by the title, the key points and the Tags of the Digest, best match first, and not by the page", async () => {
+    const [weak, strong, point, tag] = await pasteInOrder(instance, [
       ["weak", { title: "Zebra beside many more words that say little", topic: "Beasts" }],
-      ["strong", { title: "Zebra okapi", topic: "Beasts", summary: "Alone." }],
+      ["strong", { title: "Zebra okapi", topic: "Beasts", keyPoints: ["Alone."] }],
       [
-        "summary",
-        { title: "Plain", topic: "Beasts", summary: "One okapi walks past a tall tree." },
+        "point",
+        { title: "Plain", topic: "Beasts", keyPoints: ["One okapi walks past a tall tree."] },
       ],
       ["tag", { title: "Plain", topic: "Beasts", tags: ["tapir"] }],
       ["page", { title: "Plain", topic: "Beasts", pageTitle: "Zebra", postText: "An okapi." }],
@@ -99,7 +99,7 @@ describe("the candidates for the Related Items of an Item", () => {
     };
 
     assert.deepEqual((await ids("zebra", "okapi")).slice(0, 1), [strong]);
-    assert.deepEqual(new Set(await ids("zebra", "okapi")), new Set([strong, weak, summary]));
+    assert.deepEqual(new Set(await ids("zebra", "okapi")), new Set([strong, weak, point]));
     assert.deepEqual(await ids("tapir"), [tag]);
   });
 });

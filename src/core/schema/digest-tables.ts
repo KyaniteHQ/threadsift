@@ -1,5 +1,7 @@
+import { sql } from "drizzle-orm";
 import {
   check,
+  customType,
   integer,
   primaryKey,
   sqliteTable,
@@ -7,9 +9,20 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
-import type { DigestId } from "../contract/digest-schema.ts";
+import { FromCommentsSchema } from "../contract/digest-schema.ts";
+import type { DigestId, FromComment } from "../contract/digest-schema.ts";
 import { items } from "./item-tables.ts";
 import { jsonArray } from "./schema-checks.ts";
+
+const fromCommentsColumn = customType<{
+  data: ReadonlyArray<FromComment>;
+  driverData: string;
+}>({
+  dataType: () =>
+    "text constraint digests_from_comments_check check (case when json_valid(from_comments) then json_type(from_comments) = 'array' else 0 end)",
+  toDriver: (lines) => JSON.stringify(lines),
+  fromDriver: (stored) => FromCommentsSchema.parse(JSON.parse(stored)),
+});
 
 export const digests = sqliteTable(
   "digests",
@@ -19,8 +32,10 @@ export const digests = sqliteTable(
       .notNull()
       .references(() => items.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
-    summary: text("summary").notNull(),
     keyPoints: text("key_points", { mode: "json" }).$type<ReadonlyArray<string>>().notNull(),
+    fromComments: fromCommentsColumn("from_comments")
+      .notNull()
+      .default(sql`'[]'`),
     commentsRead: integer("comments_read"),
     generation: integer("generation").notNull(),
     createdAt: integer("created_at").notNull(),

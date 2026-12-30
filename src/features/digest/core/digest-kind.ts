@@ -1,34 +1,41 @@
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { digestFailureOf } from "../../../core/contract/digest-failure.ts";
+import { ReadingLanguageSchema } from "../../../core/contract/reading-language.ts";
+import { WholeCount } from "../../../core/contract/whole-count.ts";
 import { keptNotUpdated, markDigest } from "../../../core/digest-state/digest-marker.ts";
 import { settled } from "../../../core/jobs/job-outcome.ts";
 import type { ClaimedItemJob } from "../../../core/jobs/job-outcome.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { defineAiKind } from "../../ai/core/ai-kind.ts";
+import { languageHolds, readRevision, revisionOf } from "../../ai/core/ai-settings-revision.ts";
 import { catalogOf, catalogReads } from "../../catalog/core/catalog.ts";
 import { digestInput, promptCurrent } from "./digest-input.ts";
 import { preparedDigest } from "./digest-prepare.ts";
 import { digestStored } from "./digest-publish.ts";
-import { DIGEST_TASK } from "./digest-task.ts";
+import { DIGEST_TASK_KIND, digestTask } from "./digest-task.ts";
 
 const ContextSchema = z
   .object({
     itemId: z.number().int().positive(),
     generation: z.number().int().min(0),
     submitted: z.array(z.string()).readonly(),
+    language: ReadingLanguageSchema,
+    post: z.object({ characters: WholeCount, bytes: WholeCount }).readonly(),
   })
   .readonly();
 
 export const digestKind = defineAiKind({
-  kind: DIGEST_TASK.kind,
+  kind: DIGEST_TASK_KIND,
   context: ContextSchema,
   label: "Digest",
-  task: () => DIGEST_TASK,
-  holds: promptCurrent,
+  task: ({ language }) => digestTask(language),
+  holds: (context) => sql`${promptCurrent(context)} and ${languageHolds(context.language)}`,
   prepare: async (ports, job: ClaimedItemJob) => {
-    const [[item], ...reads] = await ports.db.batch([
+    const [[item], revision, ...reads] = await ports.db.batch([
       digestInput(ports.db, job.itemId),
+      readRevision(ports.db),
       ...catalogReads(ports.db),
     ]);
 
@@ -36,16 +43,23 @@ export const digestKind = defineAiKind({
       return settled({ writes: keptNotUpdated(ports.db, job.itemId, "text-empty") });
     }
 
+    const { language } = revisionOf(revision);
     const catalog = catalogOf(reads);
-    const prepared = await preparedDigest(ports, job, item, catalog);
+    const prepared = await preparedDigest(ports, job, item, { catalog, language });
 
     if (prepared.kind === "settled") return prepared;
 
-    const { prompt } = prepared;
+    const { post, prompt } = prepared;
 
     return {
       kind: "ask",
-      context: { itemId: item.id, generation: item.generation, submitted: prompt.submitted },
+      context: {
+        itemId: item.id,
+        generation: item.generation,
+        submitted: prompt.submitted,
+        language,
+        post,
+      },
       input: prompt.input,
       inputRevision: item.generation,
       basis: { version: catalog.version, staleRequeues: job.staleRequeues },
@@ -60,24 +74,26 @@ export const digestKind = defineAiKind({
     };
   },
   refused: (db, { itemId }, reason) => [markDigest(db, itemId, digestFailureOf(reason))],
-  publish: (db, answered) =>
-    digestStored(
+  publish: async (db, answered) => {
+    const { context, result } = answered;
+    const { lines, stored } = await digestStored(
       db,
+      { id: context.itemId, generation: context.generation, supplied: null },
+      result,
       {
-        id: answered.context.itemId,
-        generation: answered.context.generation,
-        supplied: null,
-      },
-      answered.result,
-      {
+        post: context.post,
         source: {
           executor: "model",
           catalog:
             answered.executor === "model"
               ? { kind: "checked", ...answered.basis }
               : { kind: "unchecked" },
-          submitted: answered.context.submitted,
+          submitted: context.submitted,
+          inReadingLanguage: result.language === context.language,
         },
       },
-    ),
+    );
+
+    return { ...stored, result: { ...result, ...lines } };
+  },
 });

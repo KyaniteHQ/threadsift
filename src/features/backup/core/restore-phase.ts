@@ -8,7 +8,6 @@ import { finishUnit } from "./restore-finish.ts";
 import { highlightsUnit } from "./restore-highlights.ts";
 import { tablesUnit } from "./restore-records.ts";
 import { searchUnit } from "./restore-search.ts";
-import { finishedSingletons } from "./restore-singletons.ts";
 import type { Release } from "./restore-source.ts";
 import { undoUnit } from "./restore-undo.ts";
 
@@ -46,9 +45,7 @@ export function phaseUnit(
     case "highlights":
       return afterRelease(ports, run, input, () => highlightsUnit(ports, run));
     case "finish":
-      return afterRelease(ports, run, input, async (release) =>
-        finishUnit(ports, run, release, await finishedSingletons(ports.db, run, source, release)),
-      );
+      return afterRelease(ports, run, input, (release) => finishUnit(ports, run, release));
     case "undoing":
       return undoUnit(ports, run, fence);
     default:

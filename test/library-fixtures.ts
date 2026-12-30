@@ -41,7 +41,7 @@ export const SAVED_THREAD = {
 interface Fixture
   extends
     Readonly<Pick<SuppliedDigest, "title">>,
-    Readonly<Partial<Pick<SuppliedDigest, "topic" | "tags" | "summary">>> {
+    Readonly<Partial<Pick<SuppliedDigest, "topic" | "tags" | "keyPoints">>> {
   readonly pageTitle?: string;
   readonly postText?: string;
   readonly content?: Json;
@@ -170,8 +170,7 @@ export async function paste(instance: Instance, slug: string, fixture: Fixture):
     title: fixture.title,
     topic: fixture.topic ?? "Reading",
     tags: fixture.tags ?? [],
-    summary: fixture.summary ?? "A short summary.",
-    keyPoints: ["One point"],
+    keyPoints: fixture.keyPoints ?? ["One point"],
     keptComments: fixture.kept ?? [],
   };
 

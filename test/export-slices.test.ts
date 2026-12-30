@@ -82,7 +82,7 @@ describe("an Export of a library too big for one slice is one complete zip", () 
     const note = new TextDecoder().decode(entryOf(entries, noteName));
 
     assert.match(note, /Title of item-0/u);
-    assert.match(note, /A short summary\./u);
+    assert.match(note, /One point/u);
     assert.match(note, /quartz seam/u);
     assert.ok(note.includes(String.raw`50% of $5! \#reading \%\%hidden\%\% \=\=marked\=\=`));
     assert.equal(

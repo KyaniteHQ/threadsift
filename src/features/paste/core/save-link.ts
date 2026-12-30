@@ -1,4 +1,4 @@
-import type { Digest } from "../../../core/contract/digest-schema.ts";
+import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import { aliasedItem, namingOf } from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { tokenIdOf } from "../../access/core/caller.ts";
@@ -39,7 +39,7 @@ async function saveShortLink(
 export async function saveItem(
   ports: Ports,
   absoluteUrl: string,
-  digest: Digest | undefined,
+  digest: SuppliedDigest | undefined,
   existing: Existing,
   caller: Caller,
   resolve: Resolve = resolverOf(ports.network),

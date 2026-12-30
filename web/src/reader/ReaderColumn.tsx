@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
-import { shownUrl } from "../../../src/core/contract/link-place.ts";
 import { isDate, savedLabel } from "../base/saved-label.ts";
 import { SOURCE_LABELS } from "../base/text.ts";
 import { itemNameOf, postedLabel } from "../data/item-text.ts";
@@ -10,9 +9,11 @@ import { SourceLogo, hasLogo } from "../frame/SourceLogo.tsx";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
 import { Tooltip } from "../kit/Tooltip.tsx";
 import { readerFacts } from "../store/kept-strip.ts";
+import { holdsDigestLines } from "./reader-sections.ts";
+import type { SectionIds } from "./reader-sections.ts";
 import { DIGEST_PENDING, READER_LOADING, WHOLE_PICTURE, digestFailureNote } from "./reader-text.ts";
+import { DigestWait, ReaderDigest, ReaderFiled } from "./ReaderDigest.tsx";
 import { HeadNote, Note } from "./ReaderNote.tsx";
-import { DigestWait, ReaderFiled, ReaderSummary } from "./ReaderSummary.tsx";
 import { useFailedPicture } from "./use-failed-picture.ts";
 
 function ReaderMeta({ item, now }: Readonly<{ item: Item; now: number }>) {
@@ -69,7 +70,6 @@ export function ReaderHead({
   tryAgain: RetryOpened;
 }>) {
   const title = useRef<HTMLHeadingElement>(null);
-  const link = detail?.link ?? null;
 
   useEffect(() => {
     if (focusTitle && !loading) title.current?.focus({ preventScroll: true });
@@ -82,16 +82,7 @@ export function ReaderHead({
           {itemNameOf(item)}
         </h2>
         <ReaderMeta item={item} now={now} />
-        <ReaderFiled
-          topic={item.digestTopic}
-          topicKey={item.digestTopicKey}
-          digest={detail?.digest ?? null}
-        />
-        {link === null ? null : (
-          <a className="rd-link" href={link} target="_blank" rel="noopener noreferrer">
-            {shownUrl(link)}
-          </a>
-        )}
+        <ReaderFiled topic={item.digestTopic} topicKey={item.digestTopicKey} tags={detail?.tags} />
         <HeadNote item={item} tryAgain={tryAgain} />
       </div>
       {item.image === null ? null : <HeadPicture key={item.image.url} image={item.image} />}
@@ -110,12 +101,12 @@ function digestNote(item: Readonly<Item>, hasDigest: boolean): string | null {
 export function Agent({
   item,
   detail,
-  summaryId,
+  ids,
   tryAgain,
 }: Readonly<{
   item: Item;
   detail: ItemDetail;
-  summaryId: string;
+  ids: SectionIds;
   tryAgain: RetryOpened;
 }>) {
   const note = digestNote(item, detail.digest !== null);
@@ -124,11 +115,11 @@ export function Agent({
     return <DigestWait />;
   }
 
-  if (detail.digest === null && note === null) return null;
+  if (!holdsDigestLines(detail) && note === null) return null;
 
   return (
     <div className="rd-dig">
-      {detail.digest === null ? null : <ReaderSummary digest={detail.digest} id={summaryId} />}
+      {detail.digest === null ? null : <ReaderDigest digest={detail.digest} ids={ids} />}
       {note === null ? null : (
         <Note
           item={item}

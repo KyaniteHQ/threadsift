@@ -69,7 +69,8 @@ function bytesOfItem(): SQL<number> {
     items.title,
     items.postText,
     digests.title,
-    digests.summary,
+    digests.keyPoints,
+    digests.fromComments,
     repositoryOfItem(),
     extrasOfItem(),
     keptCommentIds(),
@@ -111,7 +112,8 @@ function itemsToIndex(db: Database, ids: ReadonlyArray<number>) {
       ...POST_TEXT_FILE,
       digest: sql<number | null>`${digests.id}`.as("digest"),
       digestTitle: sql<string | null>`${digests.title}`.as("digest_title"),
-      digestSummary: sql<string | null>`${digests.summary}`.as("digest_summary"),
+      keyPoints: digests.keyPoints,
+      fromComments: digests.fromComments,
       tags: tagsOfItem().as("tag_names"),
       extras: extrasOfItem().as("extras"),
       repository: repositoryOfItem().as("repository"),
@@ -147,9 +149,13 @@ async function readItems(ports: Readonly<SearchPorts>, ids: ReadonlyArray<number
       title: row.title,
       postText: await postTextOf(files, row.id, row),
       digest:
-        row.digestTitle === null || row.digestSummary === null
+        row.digestTitle === null || row.keyPoints === null || row.fromComments === null
           ? null
-          : { title: row.digestTitle, summary: row.digestSummary },
+          : {
+              title: row.digestTitle,
+              keyPoints: row.keyPoints,
+              fromComments: row.fromComments,
+            },
       tagNames: (tagsOf.get(row.id) ?? []).map(({ name }) => name),
       repository: row.repository,
       extras: row.extras,

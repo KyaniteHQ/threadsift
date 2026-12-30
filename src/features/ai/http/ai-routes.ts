@@ -7,6 +7,7 @@ import {
   AiSettingsInputSchema,
   AiSettingsViewSchema,
   AiSaveResponseSchema,
+  LanguageSettingSchema,
   VerifyResultSchema,
 } from "../../../core/contract/ai-settings-contract.ts";
 import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
@@ -27,7 +28,7 @@ import {
   restoringResponse,
 } from "../../../http/openapi.ts";
 import { restoring } from "../../../http/refusals.ts";
-import { readAiSettings, saveAiSettings } from "../core/ai-settings.ts";
+import { readAiSettings, saveAiSettings, saveReadingLanguage } from "../core/ai-settings.ts";
 import { verifyProvider } from "../core/bot-verify.ts";
 
 const OWNER = access("owner");
@@ -68,6 +69,21 @@ const saveRoute = createRoute({
   },
 });
 
+const languageRoute = createRoute({
+  method: "put",
+  path: "/api/settings/ai/language",
+  ...gated(OWNER),
+  request: { body: jsonRequest(LanguageSettingSchema) },
+  responses: {
+    ...accessRefusals(OWNER),
+    200: jsonBody(
+      LanguageSettingSchema,
+      "The new language. It applies to Items digested from now on; no Item is digested again.",
+    ),
+    503: restoringResponse("the language is not saved."),
+  },
+});
+
 const verifyRoute = createRoute({
   method: "post",
   path: "/api/settings/ai/verify",
@@ -105,6 +121,11 @@ export function registerAiRoutes(app: OpenAPIHono, ports: Ports): void {
       default:
         return saved satisfies never;
     }
+  });
+  app.openapi(languageRoute, async (c) => {
+    const saved = await saveReadingLanguage(ports, c.req.valid("json").language);
+
+    return "kind" in saved ? restoring(c) : c.json(saved, 200);
   });
   app.openapi(verifyRoute, async (c) => {
     const verified = await verifyProvider(ports, BOT_TASK_KINDS.sample, c.req.raw.signal);

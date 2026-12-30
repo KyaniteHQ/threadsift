@@ -7,16 +7,16 @@ import { OriginalPost } from "./OriginalPost.tsx";
 import type { ReportHeadings } from "./post-headings.ts";
 import { postTextOf } from "./reader-sections.ts";
 import type { SectionIds } from "./reader-sections.ts";
-import { NO_POST_TEXT, NO_README, archiveNote } from "./reader-text.ts";
+import { NO_POST_TEXT, NO_README } from "./reader-text.ts";
 import { ReaderTokenRefused } from "./ReaderTokenRefused.tsx";
 import { RepositoryBlock } from "./RepositoryBlock.tsx";
 
-function missingTextNote(item: Readonly<Item>, hasLink: boolean): string | null {
+function missingTextNote(item: Readonly<Item>): string {
   if (item.status === "processing") return processingTitle(item);
 
   if (item.kind === "github-repo" && item.fetch === "ok") return NO_README;
 
-  return hasLink ? null : NO_POST_TEXT;
+  return NO_POST_TEXT;
 }
 
 export function drawsMarkdown(detail: Readonly<ItemDetail>): boolean {
@@ -43,16 +43,13 @@ export function Original({
   tryAgain,
 }: OriginalProps) {
   const text = postTextOf(detail);
-  const note = text === null ? missingTextNote(item, detail.link !== null) : null;
+  const note = text === null ? missingTextNote(item) : null;
 
   return (
     <div className="rd-text">
       <ReaderTokenRefused item={item} />
       {detail.repository === null ? null : (
         <RepositoryBlock repository={detail.repository} now={now} />
-      )}
-      {detail.comments.archive === null ? null : (
-        <p className="rd-note">{archiveNote(detail.comments.archive, now)}</p>
       )}
       {note === null ? null : <p className="rd-note">{note}</p>}
       {text === null ? null : (

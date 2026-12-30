@@ -15,6 +15,6 @@ export const seedTopicItems = (
     insert into items (id, source, kind, normalized_url, original_url, saved_at, topic_id)
     select i, 'other', 'link', 'https://example.com/' || i, 'https://example.com/' || i, i, ${String(topic)} from n;
     ${range}
-    insert into digests (id, item_id, title, summary, key_points, generation, created_at)
-    select i, i, 'T', 'S', '["K"]', 0, 1 from n;`);
+    insert into digests (id, item_id, title, key_points, generation, created_at)
+    select i, i, 'T', '["K"]', 0, 1 from n;`);
 };

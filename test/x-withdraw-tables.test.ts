@@ -12,11 +12,8 @@ import { databaseOf, instanceDatabase } from "./instance-database.ts";
 const REMOVED = [
   "ai_tasks",
   "digests",
-  "disagreement_pins",
   "highlights",
   "item_tags",
-  "items_disagree_proposals",
-  "log_entries",
   "media",
   "pending_pages",
   "related_items",
@@ -29,10 +26,7 @@ const REMOVED = [
   "x_verifications",
 ];
 
-const REMOVED_WITH_PARENT = [
-  { child: "digest_x_posts", parent: "digests" },
-  { child: "highlight_lost_proposals", parent: "highlights" },
-];
+const REMOVED_WITH_PARENT = [{ child: "digest_x_posts", parent: "digests" }];
 
 const KEPT = {
   github_repos: "holds facts of a GitHub address, never of an X post",

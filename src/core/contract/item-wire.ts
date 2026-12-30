@@ -19,8 +19,6 @@ export const HIGHLIGHT_LINE_DESCRIPTION = `\`highlightLine\` holds the first lin
 
 export const NameListSchema = z.array(z.string()).readonly();
 
-const FirstKeptSchema = z.object({ text: z.string() }).readonly();
-
 export const ItemBaseSchema = z.object({
   id: z.number().int(),
   source: z.enum(SOURCES),
@@ -43,6 +41,7 @@ export const ItemBaseSchema = z.object({
       "The title the library shows for the Item: `digestTitle`, or `title` when the Item has no Digest title. Null when it has neither.",
     ),
   ...DIGEST_FIELDS,
+  tags: NameListSchema.describe("The Item's Tag names in Reader order."),
   author: z.string().nullable(),
   community: z.string().nullable(),
   revision: z
@@ -69,17 +68,9 @@ export const ItemBaseSchema = z.object({
 export const ItemSchema = withShownStatus(
   ItemBaseSchema.extend({
     highlightLine: z.string().nullable().describe(HIGHLIGHT_LINE_DESCRIPTION),
-    summary: z
-      .string()
-      .nullable()
-      .describe("The stored Digest's Summary, or null when the Item has no Digest."),
-    tags: NameListSchema.describe(
-      "Catalog Tag names in Reader order, or an empty array when the Item has no Digest.",
-    ),
     language: z.string().nullable(),
     description: z.string().nullable(),
     excerpt: z.string().nullable(),
-    firstKept: FirstKeptSchema.nullable(),
   }),
 );
 

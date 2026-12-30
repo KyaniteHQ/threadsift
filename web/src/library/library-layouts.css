@@ -129,7 +129,6 @@
     grid-template:
       "m m" auto
       "h p" auto
-      "s p" auto
       "q p" auto
       "n n" auto
       / minmax(0, 1fr) var(--thumb-w-s);
@@ -160,15 +159,6 @@
   }
   .it-title {
     margin-block-start: var(--s1);
-  }
-  .it-sum {
-    display: -webkit-box;
-    min-height: 0;
-    overflow: clip;
-    margin-block-start: var(--s1);
-    font-size: max(var(--t-floor-ui), calc(var(--t-body) * 0.9375));
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
   }
   .it-highlight {
     margin-block-start: var(--s1);

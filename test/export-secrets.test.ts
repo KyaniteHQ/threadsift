@@ -61,20 +61,6 @@ it("a downloaded Export holds the Notes of the owner, and no secret or sign-in d
     assert.equal(status, 200, body);
   }
 
-  instance.database.exec(
-    "insert into vault_settings (id, mode, repository, branch, sealed_token) values (1, 'github', 'owner/notes', 'main', 'synthetic-sealed-token')",
-  );
-  instance.database.exec(
-    "insert into reddit_account (id, sealed_session, state, state_at, refused_threads) values (1, 'synthetic-sealed-session', 'connected', 1, '[]')",
-  );
-  instance.database.exec(
-    "insert into settings (id, provider, base_url, model, sealed_key) values (1, 'openrouter', 'https://openrouter.ai/api/v1', 'free/model', 'synthetic-sealed-provider-key')",
-  );
-  instance.database.exec(
-    "insert into openrouter_connect_transactions (state_digest, session_digest, sealed_verifier, model, expected_revision, public_origin, expires_at) select 'synthetic-state-digest', digest, 'synthetic-sealed-verifier', 'free/model', 1, ?, 1 from sessions limit 1",
-    ORIGIN,
-  );
-
   const stored = storedSecrets(instance);
   const secrets = [
     ["the owner key", ownerKey],

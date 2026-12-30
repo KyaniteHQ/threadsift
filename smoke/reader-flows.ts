@@ -34,7 +34,6 @@ export async function readXThread(page: Page): Promise<void> {
       title: THREAD_TITLE,
       topic: THREAD_TOPIC,
       tags: ["sqlite"],
-      summary: "Use the online backup command.\nCheck the copy opens.",
       keyPoints: ["A plain copy can tear a page"],
       keptComments: ["3000000000000000011", "3000000000000000012"],
     },

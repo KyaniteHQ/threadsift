@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
-import { sentRepliesCleared, sentTextCleared } from "../src/core/ai-tasks/ai-task-text.ts";
+import { sentRepliesCleared } from "../src/core/ai-tasks/ai-task-text.ts";
 import { aiTasks } from "../src/core/schema/schema.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
 import { storedItem } from "./reading-fixtures.ts";
@@ -53,28 +53,6 @@ describe("the texts that AI tasks were sent", () => {
     databaseOf(stored.file).rows(TextSchema, "select inputs, context from ai_tasks order by id");
 
   const inputs = () => texts().map((row) => row.inputs);
-
-  it("lose the title and the Summary of a withdrawn Item, and stay whole for others and where they are no JSON", async () => {
-    const id = await storedItem(stored.db);
-    const beside = { id: id + 1, title: "Beside", summary: "Stays." };
-    const untitled = JSON.stringify([{ id, reason: "No text of the Item." }]);
-    const sent = JSON.stringify({ items: [{ id, title: "Gone", summary: "Gone." }, beside] });
-
-    await task({ inputs: sent, context: sent });
-    await task({ inputs: "No JSON {", context: "No JSON {" });
-    await task({ inputs: JSON.stringify([beside]) });
-    await task({ inputs: untitled });
-    await stored.db.batch(sentTextCleared(stored.db, id));
-
-    const cleared = JSON.stringify({ items: [{ id }, beside] });
-
-    assert.deepEqual(texts(), [
-      { inputs: cleared, context: cleared },
-      { inputs: "No JSON {", context: "No JSON {" },
-      { inputs: JSON.stringify([beside]), context: null },
-      { inputs: untitled, context: null },
-    ]);
-  });
 
   it("are dropped with a withdrawn reply, unless the Grok Bot still needs one that never held it", async () => {
     const id = await storedItem(stored.db);

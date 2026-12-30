@@ -59,7 +59,7 @@ export const ItemQuerySchema = z
     ...FILTER_FIELDS,
     q: FILTER_FIELDS.q.meta({
       description:
-        "Matches Items that hold every word it contains, as the start of a word (a word of one letter matches only a whole word), in the title, the Digest's title, post text, Kept comments, Summary, Tags, a GitHub repository's description and topics, Highlights or Note.",
+        "Matches Items that hold every word it contains, as the start of a word (a word of one letter matches only a whole word), in the title, the Digest's title, post text, Kept comments, key points, the lines from the comments, Tags, a GitHub repository's description and topics, Highlights or Note.",
     }),
     view: z.enum(ITEM_VIEWS).optional().meta({
       description:

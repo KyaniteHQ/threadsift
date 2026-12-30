@@ -2,8 +2,9 @@ import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts"
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import {
   COMMENTS_TITLE,
+  FROM_COMMENTS_LABEL,
+  KEY_POINTS_LABEL,
   SECTION_TITLES,
-  SUMMARY_LABEL,
 } from "../../../src/core/contract/reader-text.ts";
 import { HEADING_LEVELS } from "./post-headings.ts";
 import type { HeadingLevel, PostHeading } from "./post-headings.ts";
@@ -16,7 +17,8 @@ import {
 } from "./reader-text.ts";
 
 export interface SectionIds {
-  readonly summary: string;
+  readonly keyPoints: string;
+  readonly fromComments: string;
   readonly post: string;
   readonly related: string;
   readonly comments: string;
@@ -96,6 +98,19 @@ function sectionEntry(section: keyof SectionIds, title: string): ContentsEntry {
   return { kind: "section", section, title };
 }
 
+function digestEntries({ digest }: Readonly<ItemDetail>): ReadonlyArray<ContentsEntry> {
+  return [
+    ...((digest?.keyPoints ?? []).length > 0 ? [sectionEntry("keyPoints", KEY_POINTS_LABEL)] : []),
+    ...((digest?.fromComments ?? []).length > 0
+      ? [sectionEntry("fromComments", FROM_COMMENTS_LABEL)]
+      : []),
+  ];
+}
+
+export function holdsDigestLines(detail: Readonly<ItemDetail>): boolean {
+  return digestEntries(detail).length > 0;
+}
+
 function commentsEntry(detail: Readonly<ItemDetail>): ReadonlyArray<ContentsEntry> {
   return commentsSectionOf(detail) === null ? [] : [sectionEntry("comments", COMMENTS_TITLE)];
 }
@@ -127,7 +142,7 @@ export function contentsOf(
 ): ContentsView {
   const comments = commentsEntry(detail);
   const entries = [
-    detail.digest === null ? [] : [sectionEntry("summary", SUMMARY_LABEL)],
+    digestEntries(detail),
     postTextOf(detail) === null
       ? []
       : [sectionEntry("post", SECTION_TITLES[item.kind]), ...headingEntries(headings)],

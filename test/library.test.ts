@@ -83,8 +83,8 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
 
     const settled = await instance.settledItem(saved.id);
     const page = await instance.read("GET", "/api/items", ItemReadResponseSchema);
-    const { title: shownTitle, topic: digestTopic, summary, tags } = DIGEST;
-    const digest = { shownTitle, digestTitle: shownTitle, digestTopic, summary, tags };
+    const { title: shownTitle, topic: digestTopic, tags } = DIGEST;
+    const digest = { shownTitle, digestTitle: shownTitle, digestTopic, tags };
     assert.partialDeepStrictEqual(settled, { ...digest, status: "ready" });
     assert.equal(settled.digestTopicKey, "databases");
     assert.deepEqual(page.items, [settled]);
@@ -93,7 +93,7 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     assert.deepEqual(await listed("?q=q"), []);
     assert.deepEqual(await listed("?q=unmentioned"), []);
     assert.deepEqual(await listed("?q=safely"), [saved.id]);
-    assert.deepEqual(await listed("?q=use"), [saved.id]);
+    assert.deepEqual(await listed("?q=tear"), [saved.id]);
     assert.deepEqual(await listed("?q=backups"), [saved.id]);
     assert.deepEqual(await listed(`?q=${encodeURIComponent("हिंदी")}`), []);
 
@@ -122,8 +122,27 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
 
     assert.equal(reader.postText?.includes(SECRET_WORD), true);
     assert.equal(reader.author, PAGE.author);
-    assert.equal(reader.digest?.summary, DIGEST.summary);
     assert.deepEqual(reader.digest?.keyPoints, DIGEST.keyPoints);
+  });
+
+  it("stores a Digest that a caller wrote by the old rules without its Summary, cut to the lines the Reader shows, and keeps its Tags when it goes", async () => {
+    const points = Array.from({ length: 11 }, (_, at) => `Point ${String(at)}`);
+    const { item } = await paste("https://example.com/guides/old-rules", {
+      page: PAGE,
+      digest: { ...DIGEST, summary: "A line.\nAnother.", keyPoints: ["x".repeat(201), ...points] },
+    });
+
+    await instance.settledItem(item.id);
+    assert.deepEqual((await instance.detail(item.id)).digest, {
+      keyPoints: points.slice(0, 5),
+      fromComments: [],
+    });
+
+    instance.database.exec("delete from digests where item_id = ?", item.id);
+
+    const { digest, tags } = await instance.detail(item.id);
+
+    assert.deepEqual([digest, tags], [null, DIGEST.tags]);
   });
 
   it("answers with a new Item that is processing and hands its job to the queue at once, for a link alone and for a supplied page", async () => {

@@ -10,10 +10,14 @@ import type { CommentCandidate } from "../src/features/item/core/thread-selectio
 
 const NO_CATALOG = { topics: [], tags: [] };
 
+const REQUEST_BYTES = 3000;
+
+const ROOM = AI_INPUT_BYTES - REQUEST_BYTES;
+
 const ITEM = { title: "A post", source: "x", postText: "A short post." };
 
 function textOf(character: string) {
-  return { ...ITEM, postText: character.repeat(20_000) };
+  return { ...ITEM, postText: character.repeat(AI_INPUT_BYTES) };
 }
 
 function comment(index: number, body: string): CommentCandidate {
@@ -32,7 +36,7 @@ function readyInput(
   comments: ReadonlyArray<CommentCandidate>,
   catalog: Parameters<typeof digestPrompt>[2],
 ) {
-  const prompt = digestPrompt(item, comments, catalog);
+  const prompt = digestPrompt(item, comments, catalog, REQUEST_BYTES);
 
   if (prompt.kind !== "ready") throw new Error("the prompt did not fit");
 
@@ -54,28 +58,30 @@ describe("the Digest prompt stays inside the input cap", () => {
     const controls = readyInput(textOf("\u0001"), [], NO_CATALOG);
 
     for (const { bytes, postText } of [quotes, emoji, controls]) {
-      assert.ok(bytes <= AI_INPUT_BYTES);
-      assert.ok(AI_INPUT_BYTES - bytes < 8);
+      assert.ok(bytes <= ROOM);
+      assert.ok(ROOM - bytes < 8);
       assert.equal(postText?.isWellFormed(), true);
     }
 
     const { postText } = quotes;
 
-    assert.ok(postText !== null && postText.length > 0 && postText.length < AI_INPUT_BYTES / 2);
+    assert.ok(postText !== null && postText.length > 0 && postText.length < ROOM / 2);
   });
 
-  it("still fits with a full catalog and keeps whole comments only", () => {
+  it("still fits with a full catalog, and sends a long post whole before whole comments", () => {
     const catalog = {
       topics: Array.from({ length: 200 }, (_, index) => `Topic number ${String(index)} name`),
       tags: Array.from({ length: 500 }, (_, index) => `tag-${String(index)}-with-padding`),
     };
 
     const comments = Array.from({ length: 60 }, (_, index) => comment(index, "w".repeat(250)));
+    const post = { ...ITEM, postText: "l".repeat(ROOM - 20_000) };
 
-    const { bytes, postText, prompt, sent } = readyInput(textOf("l"), comments, catalog);
+    const { bytes, postText, prompt, sent } = readyInput(post, comments, catalog);
 
-    assert.ok(bytes <= AI_INPUT_BYTES);
-    assert.ok((postText?.length ?? 0) > 0);
+    assert.ok(bytes <= ROOM);
+    assert.equal(postText, post.postText);
+    assert.ok(sent.length > 0 && sent.length < comments.length);
 
     assert.deepEqual(
       sent.map(({ id }) => id),
@@ -85,8 +91,13 @@ describe("the Digest prompt stays inside the input cap", () => {
     assert.equal(prompt.counts.omitted, comments.length - sent.length);
   });
 
-  it("refuses when the fixed fields alone pass the cap", () => {
-    const prompt = digestPrompt({ ...ITEM, title: "t".repeat(15_000) }, [], NO_CATALOG);
+  it("refuses when the fixed fields and the request around them alone pass the cap", () => {
+    const prompt = digestPrompt(
+      { ...ITEM, title: "t".repeat(ROOM) },
+      [],
+      NO_CATALOG,
+      REQUEST_BYTES,
+    );
 
     assert.equal(prompt.kind, "too-large");
   });
@@ -98,7 +109,7 @@ describe("the Digest prompt stays inside the input cap", () => {
     assert.deepEqual(JSON.parse(prompt.input.split("\n")[0] ?? ""), catalog);
   });
 
-  const LONG = 3000;
+  const LONG = 40_000;
   const longComments = (count: number) =>
     Array.from({ length: count }, (_, index) => comment(index, "w".repeat(LONG)));
 
@@ -110,28 +121,7 @@ describe("the Digest prompt stays inside the input cap", () => {
       prompt.submitted.map((_, at) => `c${String(at)}`),
     );
     assert.ok(prompt.submitted.length < 9);
-    assert.ok(AI_INPUT_BYTES - bytes < LONG + 100);
-  });
-
-  it("leaves half of the room to the text of a long post", () => {
-    const post = { ...ITEM, postText: "p".repeat(AI_INPUT_BYTES) };
-    const { bytes, prompt, postText } = readyInput(post, longComments(9), NO_CATALOG);
-
-    assert.ok((postText?.length ?? 0) >= AI_INPUT_BYTES / 2 - 200);
-    assert.ok(prompt.submitted.length > 0);
-    assert.ok(AI_INPUT_BYTES - bytes < 8);
-  });
-
-  it("sends every comment that fits in half of the room beside a long post", () => {
-    const post = { ...ITEM, postText: "p".repeat(AI_INPUT_BYTES) };
-    const comments = Array.from({ length: 200 }, (_, index) => comment(index, "w".repeat(100)));
-    const { prompt, sent } = readyInput(post, comments, NO_CATALOG);
-    const one = utf8Length(JSON.stringify(sent.at(-1))) + 1;
-    const used = utf8Length(JSON.stringify(sent));
-
-    assert.equal(prompt.kind, "ready");
-    assert.ok(used <= AI_INPUT_BYTES / 2);
-    assert.ok(used + one > AI_INPUT_BYTES / 2 - 200, `${String(used)} bytes of comments`);
+    assert.ok(ROOM - bytes < LONG + 100);
   });
 
   it("skips a comment that does not fit and sends the ones after it", () => {

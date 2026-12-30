@@ -101,7 +101,7 @@ export function firstHighlightLine(quote: string): string {
   return first;
 }
 
-export function coverExcerpt(source: string | null, kind: Kind): string | null {
+function coverExcerpt(source: string | null, kind: Kind): string | null {
   if (source === null || source === "") return null;
   const shown = sourceWindow(source);
   const text =

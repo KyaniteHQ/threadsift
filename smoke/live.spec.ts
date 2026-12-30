@@ -6,7 +6,7 @@ import {
   AiSaveResponseSchema,
   VerifyResultSchema,
 } from "../src/core/contract/ai-settings-contract.ts";
-import { DigestSchema } from "../src/core/contract/digest-schema.ts";
+import type { SuppliedDigest } from "../src/core/contract/digest-schema.ts";
 import { SETUP_CODE_MIN } from "../src/core/contract/setup-code.ts";
 import { digestStates, pasteStep, readTopicItems } from "./live-reads.ts";
 import { itemDetail } from "./saved-item.ts";
@@ -25,27 +25,21 @@ let owner: LiveOwner = { kind: "uninitialized", setupCode: SETUP_CODE };
 
 const GITHUB_TOKEN = z.string().optional().parse(process.env["GITHUB_TOKEN"]);
 
-type Digest = z.infer<typeof DigestSchema>;
-
-const ARTICLE_DIGEST = DigestSchema.parse({
+const ARTICLE_DIGEST: SuppliedDigest = {
   title: "When to use SQLite",
   topic: "SQLite",
   tags: ["database", "embedded"],
-  summary:
-    "SQLite suits devices, websites and files that applications share.\nIt gives way to client-server databases under heavy concurrent writes.",
   keyPoints: ["Embedded devices and application files are a good fit"],
   keptComments: [],
-});
+};
 
-const REPOSITORY_DIGEST = DigestSchema.parse({
+const REPOSITORY_DIGEST: SuppliedDigest = {
   title: "Threadsift, a reading library",
   topic: "Reading tools",
   tags: ["library", "self-hosted"],
-  summary:
-    "Threadsift keeps the useful parts of saved links and connects them to related Items.\nThe owner reads everything on one page.",
   keyPoints: ["One owner runs one Instance"],
   keptComments: [],
-});
+};
 
 const ARTICLE = {
   label: "an article page",
@@ -76,16 +70,17 @@ async function setUpOwner(request: APIRequestContext): Promise<void> {
 async function expectCallerDigest(
   request: APIRequestContext,
   id: number,
-  sent: Digest,
+  sent: SuppliedDigest,
 ): Promise<void> {
   const item = await itemDetail(request, id);
 
   expect(
-    { topic: item.digestTopic, digest: item.digest },
+    { topic: item.digestTopic, tags: item.tags, digest: item.digest },
     "the caller-sent Digest published with its Topic and Tags",
   ).toEqual({
     topic: sent.topic,
-    digest: { summary: sent.summary, keyPoints: sent.keyPoints, tags: sent.tags },
+    tags: sent.tags,
+    digest: { keyPoints: sent.keyPoints, fromComments: [] },
   });
 
   const listed = await readTopicItems(request, sent.topic);

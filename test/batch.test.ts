@@ -98,7 +98,7 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
     const repeated = {
       ...body,
       links: [
-        { url: sent[0], digest: { ...DIGEST, summary: "Late digest.\nSecond line." } },
+        { url: sent[0], digest: { ...DIGEST, title: "Late digest" } },
         ...body.links.slice(1),
       ],
     };
@@ -117,7 +117,7 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
     const added = await savedAll(
       Array.from({ length: MANY }, (_, at) => ({
         url: pageOf(at),
-        digest: { ...DIGEST, summary: `Summary ${String(at)}` },
+        digest: { ...DIGEST, keyPoints: [`Point ${String(at)}`] },
       })),
     );
     const items = storedItems(instance, last);
@@ -134,7 +134,7 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
 
     for (const [at, { id }] of items.entries()) {
       await instance.settledItem(id);
-      assert.equal((await instance.detail(id)).digest?.summary, `Summary ${String(at)}`);
+      assert.deepEqual((await instance.detail(id)).digest?.keyPoints, [`Point ${String(at)}`]);
     }
 
     const known = pages.map((url) => [url, "known"] as const);

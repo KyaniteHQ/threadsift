@@ -108,7 +108,6 @@ function queuedRow(
     id: sql<null>`null`.as("id"),
     kind: sql<JobKind>`${kind}`.as("kind"),
     itemId: sql<number | null>`${itemId ?? null}`.as("item_id"),
-    topicId: sql<null>`null`.as("topic_id"),
     exportId: sql<number | null>`${exportId ?? null}`.as("export_id"),
     restoreId: sql<number | null>`${restoreId ?? null}`.as("restore_id"),
     address: sql<string | null>`${address ?? null}`.as("address"),

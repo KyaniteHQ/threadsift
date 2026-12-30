@@ -26,8 +26,8 @@ const OPEN_JOBS = `
   insert into jobs (id, kind, item_id, address, state, next_attempt_at, attempts, stale_requeues) values
     (1, 'fetch', 1, '${ADDRESS}', 'queued', 1, 0, 0), (2, 'digest', 1, null, 'queued', 1, 0, 0),
     (3, 'fetch', 2, 'https://short.example/b', 'queued', 1, 0, 0), (4, 'digest', 2, null, 'queued', 1, 0, 0);
-  insert into supplied_digests (item_id, title, topic, tags, summary, key_points, kept_comments) values
-    (1, 't', 't', '[]', 's', '[]', '[]'), (2, 't', 't', '[]', 's', '[]', '[]');
+  insert into supplied_digests (item_id, title, topic, tags, key_points, kept_comments) values
+    (1, 't', 't', '[]', '[]', '[]'), (2, 't', 't', '[]', '[]', '[]');
 `;
 
 async function withItems(
@@ -45,8 +45,8 @@ const CONTENT = {
   "a post text": "update items set post_text = 'words' where id = 1;",
   "a post text in a file": "update items set post_text_key = 'items/1/post-1-1.md' where id = 1;",
   "a thread": `
-    update items set source = 'reddit', kind = 'reddit-post' where id = 1;
-    insert into threads (item_id, source, generation) values (1, 'reddit', 0);`,
+    update items set source = 'x', kind = 'x-post' where id = 1;
+    insert into threads (item_id, source, generation) values (1, 'x', 0);`,
   "a repository": "insert into github_repos (item_id, stars, topics) values (1, 1, '[]');",
   "a captured page": CAPTURED,
 };

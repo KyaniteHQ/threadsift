@@ -14,7 +14,6 @@ import { among, inArray } from "../../../core/kernel/sql-expressions.ts";
 import { digests, githubRepos, itemRevisions, items } from "../../../core/schema/schema.ts";
 import { countQueries, filterCounts, itemConditions, listScope } from "./item-filters.ts";
 import type { ItemFilters, ItemScope } from "./item-filters.ts";
-import { OPENED } from "./item-opened.ts";
 import { LIST_CARD_COLUMNS, VIEW_INPUT_COLUMNS } from "./item-view-columns.ts";
 
 const ITEM_IDENTITY = {
@@ -35,7 +34,7 @@ const ITEM_FETCHED = {
     sql<number>`(select ${itemRevisions.revision} from ${itemRevisions} where ${itemRevisions.itemId} = ${items.id})`.as(
       "revision",
     ),
-  opened: OPENED.as("opened"),
+  opened: items.opened,
   reason: items.reason,
   fetch: items.fetch,
   xNote: items.xNote,

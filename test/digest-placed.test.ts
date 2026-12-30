@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { it } from "vitest";
 import { z } from "zod";
 
-import type { Digest } from "../src/core/contract/digest-schema.ts";
+import type { SuppliedDigest } from "../src/core/contract/digest-schema.ts";
 import { digestWithdrawn } from "../src/core/digest-state/digest-withdraw.ts";
 import type { Database } from "../src/core/kernel/database.ts";
 import { guardHolds } from "../src/core/kernel/guards.ts";
@@ -23,8 +23,8 @@ const LIBRARY = `
   insert into tags (id, key, name) values (1, 'sqlite', 'SQLite'), (2, 'backups', 'Backups');
   update items set topic_id = 1;
   insert into item_tags (item_id, tag_id) values (1, 1), (2, 1), (3, 2);
-  insert into digests (item_id, title, summary, key_points, generation, created_at) values
-    (1, 'One', 'First.', '[]', 1, 1), (2, 'Two', 'Second.', '[]', 1, 1), (3, 'Three', 'Third.', '[]', 1, 1);
+  insert into digests (item_id, title, key_points, generation, created_at) values
+    (1, 'One', '[]', 1, 1), (2, 'Two', '[]', 1, 1), (3, 'Three', '[]', 1, 1);
   insert into related_items (item_id, related_id, position, reason) values
     (1, 2, 0, 'r'), (2, 1, 0, 'r'), (2, 3, 1, 'r'), (3, 2, 0, 'r');
   insert into jobs (id, kind, item_id, state, next_attempt_at, attempts, stale_requeues) values
@@ -46,68 +46,51 @@ const links = (rows: Rows) =>
     .rows(Link, "select item_id as 'from', related_id as 'to' from related_items order by 1, 2")
     .map(({ from, to }) => `${String(from)} to ${String(to)}`);
 
-const SAME = {
-  itemId: 1,
-  generation: 1,
-  title: "One",
-  summary: "First.",
-  topicKey: "databases",
-  tagKeys: '["sqlite"]',
-};
-
 const OTHERS = ["2 to 3", "3 to 2"];
+
+const PROVIDER = "insert into settings (id, provider) values (1, 'grok-bot');";
 
 it.each([
   {
-    name: "keeps both links when nothing changed",
-    now: SAME,
+    name: "keeps them for another Digest of the same text",
+    generation: 1,
     left: ["1 to 2", "2 to 1", ...OTHERS],
+    asked: 0,
   },
-  { name: "drops both links for another title", now: { ...SAME, title: "Uno" }, left: OTHERS },
-  { name: "drops both links for another summary", now: { ...SAME, summary: "New." }, left: OTHERS },
   {
-    name: "drops both links for another Topic",
-    now: { ...SAME, topicKey: "cooking" },
+    name: "drops both links and asks again once the text was replaced",
+    generation: 2,
     left: OTHERS,
+    asked: 1,
   },
   {
-    name: "drops only the Item's own links for an added Tag",
-    now: { ...SAME, tagKeys: '["sqlite","backups"]' },
-    left: ["2 to 1", ...OTHERS],
-  },
-  {
-    name: "drops only the Item's own links for a removed Tag",
-    now: { ...SAME, tagKeys: "[]" },
-    left: ["2 to 1", ...OTHERS],
-  },
-  {
-    name: "drops only the links to the Item when its text was replaced and the Digest says the same",
-    now: { ...SAME, generation: 2 },
-    left: ["1 to 2", ...OTHERS],
-  },
-  {
-    name: "drops both links when the Item has no Digest yet",
-    now: SAME,
+    name: "drops both links and asks when the Item has no Digest yet",
+    generation: 1,
     script: "delete from digests where item_id = 1;",
     left: OTHERS,
+    asked: 1,
   },
-])("Related Items after a new Digest: $name", ({ now, left, script }) =>
-  inLibrary(async (db, rows) => {
-    assert.ok((await commit(db, { related: relatedAfterDigest(db, now) })) !== null);
-    assert.deepEqual(links(rows), left.toSorted());
-    assert.equal(rows.rowCount("jobs", "state = 'queued'"), 2);
-  }, script),
+])("Related Items after a new Digest: $name", ({ generation, left, asked, script = "" }) =>
+  inLibrary(
+    async (db, rows) => {
+      const related = relatedAfterDigest(db, { itemId: 1, generation });
+
+      assert.ok((await commit(db, { related })) !== null);
+      assert.deepEqual(links(rows), left.toSorted());
+      assert.equal(rows.rowCount("jobs", "kind = 'related_pick' and item_id = 1"), asked);
+    },
+    PROVIDER + "delete from jobs where item_id = 1;" + script,
+  ),
 );
 
 const DIGEST = {
   title: "Uno",
   topic: "cooking",
   tags: ["SQLITE", "Pasta"],
-  summary: "New.",
   keyPoints: [],
 };
 
-const placing = async (db: Database, digest: Readonly<Digest>) =>
+const placing = async (db: Database, digest: Readonly<SuppliedDigest>) =>
   placedDigest(db, digest, await knownTags(db, digest));
 
 const Named = z.object({ name: z.string() });
@@ -183,7 +166,7 @@ it("accepts an older catalog only for a Digest whose Topic and Tags are all know
     assert.deepEqual(await held(version + 1), [true, false, false]);
   }));
 
-const SENT = JSON.stringify({ items: [1, 2].map((id) => ({ id, title: "t", summary: "s" })) });
+const READ = JSON.stringify({ source: { id: 2, digest: 2 }, sent: [{ id: 1, digest: 1 }] });
 
 it("withdraws the Digest of one Item, and its words from the texts sent for another", () =>
   inLibrary(
@@ -193,19 +176,8 @@ it("withdraws the Digest of one Item, and its words from the texts sent for anot
       assert.deepEqual(tagsOf(rows, 2), ["SQLite"]);
       assert.equal(rows.rowCount("digests", "item_id = 1"), 0);
       assert.equal(rows.rowCount("digests"), 2);
-      assert.deepEqual(
-        rows.rows(
-          z.object({ inputs: z.string(), context: z.string() }),
-          "select inputs, context from ai_tasks",
-        ),
-        [
-          {
-            inputs: '{"items":[{"id":1},{"id":2,"title":"t","summary":"s"}]}',
-            context: '{"items":[{"id":1},{"id":2,"title":"t","summary":"s"}]}',
-          },
-        ],
-      );
+      assert.equal(rows.rowCount("ai_tasks", "state = 'failed' and inputs = ''"), 1);
     },
     `insert into ai_tasks (kind, item_id, job_id, inputs, context, input_revision, executor, deadline, state, purpose)
-      values ('related_pick', 2, 2, '${SENT}', '${SENT}', 1, 'grok-bot', 9e15, 'running', 'work');`,
+      values ('related_pick', 2, 2, 'The words of the Digest.', '${READ}', 1, 'grok-bot', 9e15, 'running', 'work');`,
   ));

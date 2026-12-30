@@ -8,7 +8,7 @@ import type { AgentToken } from "./agent-token.ts";
 import { Instance } from "./instance.ts";
 import type { Answer, Json } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
-import { redditAddressOf } from "./old-reddit-fixtures.ts";
+import { redditAddressOf } from "./reddit-fixtures.ts";
 
 const ARTICLE = "https://example.com/extension-refusals";
 

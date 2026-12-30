@@ -295,27 +295,22 @@ async function keptTexts() {
   return { context, result };
 }
 
-describe("an AI task about several Items keeps no text of them when it ends", () => {
-  const OVERVIEW = JSON.stringify({ current: "The old overview.", items: [{ id: 1, digest: 2 }] });
+it("a pick of Related Items keeps no answer when it ends", async () => {
+  const { db } = instance.core;
+  const left = { context: "[]", result: null };
+  const given = async (name: Stage) => {
+    await db.delete(aiTasks);
+    await stage(name, { kind: "related_pick" });
+    await db.update(aiTasks).set({ context: left.context });
+  };
 
-  it.each([
-    { kind: "topic_overview", context: OVERVIEW, left: { context: null, result: null } },
-    { kind: "related_pick", context: "[]", left: { context: "[]", result: null } },
-  ] as const)("for the task $kind", async ({ kind, context, left }) => {
-    const { db } = instance.core;
-    const given = async (name: Stage) => {
-      await db.delete(aiTasks);
-      await stage(name, { kind });
-      await db.update(aiTasks).set({ context });
-    };
-    await given("answered");
-    await completedAiTask(db, { taskId: 1, result: { newestId: 9 } });
-    assert.deepEqual(await keptTexts(), left);
+  await given("answered");
+  await completedAiTask(db, { taskId: 1, result: { newestId: 9 } });
+  assert.deepEqual(await keptTexts(), left);
 
-    await given("sent");
-    await supersededTasks(db, THIS);
-    assert.deepEqual(await keptTexts(), { ...left, result: null });
-  });
+  await given("sent");
+  await supersededTasks(db, THIS);
+  assert.deepEqual(await keptTexts(), left);
 });
 
 describe("an AI task changes inside a state only while that state lasts", () => {

@@ -7,7 +7,7 @@ const SEARCH_PART_KINDS = [
   "title",
   "post-text",
   "digest-title",
-  "summary",
+  "key-points",
   "tags",
   "repository",
   "comment",

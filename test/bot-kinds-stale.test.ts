@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 
 import { it } from "vitest";
+import { z } from "zod";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { applyOutcome } from "../src/core/jobs/job-finish.ts";
 import { latestTask } from "../src/features/ai/core/bot-task-rows.ts";
 import { digestHandler } from "../src/features/digest/core/digest-job.ts";
 import { digestKind } from "../src/features/digest/core/digest-kind.ts";
+import { postSize } from "../src/features/digest/core/fitted-digest.ts";
 import {
   DIGEST_ANSWER,
   THREAD_ANSWER,
@@ -75,7 +77,7 @@ it("throws away an answer whose reply an X check removed before the answer was w
   const job = await openJobOfKind(instance, { kind: "digest", itemId: owner });
 
   const sent = await answeredAs(instance, {
-    answer: { ...DIGEST_ANSWER, summary: reply.text, keptComments: [] },
+    answer: { ...DIGEST_ANSWER, title: reply.text },
     job,
     counters: { staleRequeues: 2 },
   });
@@ -84,6 +86,8 @@ it("throws away an answer whose reply an X check removed before the answer was w
     itemId: owner,
     generation: before,
     submitted: [reply.id],
+    language: "en",
+    post: postSize((await instance.detail(owner)).postText),
   });
 
   const task = await latestTask(instance.core.db, job.id);
@@ -118,8 +122,11 @@ it("throws away an answer whose reply an X check removed before the answer was w
 
   const again = await sentTask(instance, job);
 
-  assert.deepEqual(JSON.parse(again.context), { itemId: owner, generation: before, submitted: [] });
-  await applyBotResult(instance, again, { ...DIGEST_ANSWER, keptComments: [] });
+  assert.deepEqual(JSON.parse(again.context), {
+    ...z.looseObject({}).parse(JSON.parse(sent.context)),
+    submitted: [],
+  });
+  await applyBotResult(instance, again, DIGEST_ANSWER);
   assert.equal(taskRow(instance, again.id).state, "done");
   assert.equal(digestCount(instance, owner), 1);
 });

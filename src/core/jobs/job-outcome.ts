@@ -30,7 +30,7 @@ export type JobPorts = Pick<
 
 export type JobWrites = ReadonlyArray<BatchItem<"sqlite">>;
 
-type SubjectColumn = "itemId" | "topicId" | "exportId" | "restoreId";
+type SubjectColumn = "itemId" | "exportId" | "restoreId";
 
 interface SubjectFields {
   readonly item: {
@@ -38,8 +38,6 @@ interface SubjectFields {
     readonly attemptKey: string;
     readonly imagePrefix: string;
   };
-  readonly topic: object;
-  readonly library: object;
   readonly export: { readonly exportId: number };
   readonly restore: { readonly restoreId: number };
 }
@@ -75,7 +73,6 @@ function misfit({ id, kind }: Readonly<Pick<JobRow, "id" | "kind">>): Error {
 function itemClaim(row: Readonly<ClaimedColumns>, kind: JobKindAbout<"item">): ClaimedItemJob {
   const {
     kind: _kind,
-    topicId: _topicId,
     exportId: _exportId,
     restoreId: _restoreId,
     attemptKey,
@@ -105,14 +102,11 @@ export function claimedRow(row: Readonly<ClaimedColumns>): ClaimedRow {
     imagePrefix: _prefix,
     address: _address,
     itemId: _itemId,
-    topicId: _topicId,
     exportId,
     restoreId,
     ...columns
   } = row;
   const claim = { ...columns, address: null };
-
-  if (isJobAbout("library", kind) || isJobAbout("topic", kind)) return { ...claim, kind };
 
   if (isJobAbout("export", kind)) {
     if (exportId === null) throw misfit(row);

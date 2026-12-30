@@ -12,13 +12,12 @@ import {
 import { DIGEST_FAILURES } from "../contract/digest-failure.ts";
 import { FETCH_RESULTS } from "../contract/fetch-results.ts";
 import { FAILURE_REASONS, KINDS, SOURCES, SOURCE_OF_KIND } from "../contract/item-contract.ts";
-import { DAY_MS } from "../contract/time-units.ts";
 import { X_READ_NOTES } from "../contract/x-read-note.ts";
 import { tags, topics } from "./catalog-tables.ts";
 import { caseOf, listed } from "./schema-checks.ts";
 
-export const READING_PROGRESS_MIN = 1;
-export const READING_PROGRESS_MAX = 100;
+const READING_PROGRESS_MIN = 1;
+const READING_PROGRESS_MAX = 100;
 
 const digestMarkerColumn = customType<{
   data: (typeof DIGEST_FAILURES)[number];
@@ -31,11 +30,6 @@ const digestMarkerColumn = customType<{
 const readingProgressColumn = customType<{ data: number; driverData: number }>({
   dataType: () =>
     `integer constraint items_reading_progress_check check (reading_progress is null or (typeof(reading_progress) = 'integer' and reading_progress between ${String(READING_PROGRESS_MIN)} and ${String(READING_PROGRESS_MAX)}))`,
-});
-
-const resurfacedOnColumn = customType<{ data: number; driverData: number }>({
-  dataType: () =>
-    `integer constraint items_resurfaced_on_check check (resurfaced_on is null or (typeof(resurfaced_on) = 'integer' and resurfaced_on % ${String(DAY_MS)} = 0))`,
 });
 
 export const items = sqliteTable(
@@ -58,8 +52,7 @@ export const items = sqliteTable(
     generation: integer("generation").notNull().default(0),
     digestMarker: digestMarkerColumn("digest_marker"),
     readingProgress: readingProgressColumn("reading_progress"),
-    readToEnd: integer("read_to_end", { mode: "boolean" }).notNull().default(false),
-    resurfacedOn: resurfacedOnColumn("resurfaced_on"),
+    opened: integer("opened", { mode: "boolean" }).notNull().default(false),
     reason: text("reason", { enum: FAILURE_REASONS }),
     fetch: text("fetch_result", { enum: FETCH_RESULTS }),
     xNote: text("x_note", { enum: X_READ_NOTES }),
@@ -70,7 +63,7 @@ export const items = sqliteTable(
     check("items_reason_check", sql`${table.reason} in (${listed(FAILURE_REASONS)})`),
     check(
       "items_read_at_end_check",
-      sql`${table.readingProgress} is not ${sql.raw(String(READING_PROGRESS_MAX))} or ${table.readToEnd} = 1`,
+      sql`${table.readingProgress} is not ${sql.raw(String(READING_PROGRESS_MAX))} or ${table.opened} = 1`,
     ),
     check(
       "items_source_kind_check",
@@ -79,9 +72,6 @@ export const items = sqliteTable(
     uniqueIndex("items_id_source").on(table.id, table.source),
     index("items_saved_at_id").on(table.savedAt, table.id),
     index("items_posted_at_id").on(table.postedAt, table.id),
-    index("items_resurfaced_on")
-      .on(table.resurfacedOn, table.savedAt, table.id)
-      .where(sql`${table.resurfacedOn} is not null`),
     index("items_topic").on(table.topicId),
     index("items_post_text_key").on(table.postTextKey),
   ],

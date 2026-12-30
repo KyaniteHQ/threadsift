@@ -48,7 +48,6 @@ export function suppliedRead(db: Database, itemId: number) {
       title: suppliedDigests.title,
       topic: suppliedDigests.topic,
       tags: suppliedDigests.tags,
-      summary: suppliedDigests.summary,
       keyPoints: suppliedDigests.keyPoints,
       keptComments: suppliedDigests.keptComments,
     })
@@ -92,7 +91,7 @@ export function suppliedDropped(db: Database, item: Readonly<SQLWrapper>) {
 export function digestSupplied(
   db: Database,
   item: Readonly<SQLWrapper>,
-  { title, topic, tags, summary, keyPoints, keptComments = [] }: Readonly<SuppliedDigest>,
+  { title, topic, tags, keyPoints, keptComments = [] }: Readonly<SuppliedDigest>,
 ) {
   return [
     suppliedDropped(db, item),
@@ -104,7 +103,6 @@ export function digestSupplied(
           title: sql<string>`${title}`.as("title"),
           topic: sql<string>`${topic}`.as("topic"),
           tags: sql<string>`${JSON.stringify(tags)}`.as("tags"),
-          summary: sql<string>`${summary}`.as("summary"),
           keyPoints: sql<string>`${JSON.stringify(keyPoints)}`.as("key_points"),
           keptComments: sql<string>`${JSON.stringify(keptComments)}`.as("kept_comments"),
         })

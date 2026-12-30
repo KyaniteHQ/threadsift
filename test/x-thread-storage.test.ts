@@ -66,11 +66,10 @@ describe("an X thread is stored like a Reddit thread, read in the Reader and reb
     assert.deepEqual(listed?.commentCount, { filter: "kept", shown: 1, kept: 1, total: 6 });
   });
 
-  it("opens with the kept reply under its parent as context, the post's handle and no archive note", async () => {
+  it("opens with the kept reply under its parent as context, and the post's handle", async () => {
     const detail = await instance.detail(xClient(instance).itemIdOf(STORED));
 
     assert.equal(detail.author, "someone");
-    assert.equal(detail.comments.archive, null);
     assert.deepEqual(
       detail.comments.nodes.map((node) => [node.kind, node.id, node.depth]),
       [
@@ -129,7 +128,7 @@ describe("an X thread is stored like a Reddit thread, read in the Reader and reb
   });
 
   it("keeps only the replies a caller-sent Digest names that are eligible", async () => {
-    const sent = [`t1_${PARENT}`, `T1_${CHILD}`, "t1_1000000000000000013", "999"];
+    const sent = [PARENT, CHILD, "1000000000000000013", "999"];
     const item = await xClient(instance).saved({
       url: "https://x.com/someone/status/1000000000000000007",
       content: JSON.stringify(authored("1000000000000000007")),

@@ -1,7 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
-import { overviewsDropped } from "../../features/catalog/core/removed-feature-rows.ts";
 import { deletedItem } from "../../features/item/core/item-rows.ts";
 import { enqueueRows } from "../jobs/job-rows.ts";
 import { wokenBotWaits } from "../jobs/job-waiting.ts";
@@ -24,7 +23,7 @@ export async function deletedWhile(
     now: Date.now(),
     when: sql`exists (select 1 from ${items} where ${items.id} = ${id})`,
   }).returning({ id: jobs.id });
-  const writes = [overviewsDropped(db, id), woken, deleting];
+  const writes = [woken, deleting];
   const results = await guardedResults(db, condition, writes);
 
   if (results === null) return null;

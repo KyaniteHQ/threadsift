@@ -19,7 +19,6 @@ export const databaseIdentity = sqliteTable(
   {
     id: integer("id").primaryKey(),
     value: text("value").notNull(),
-    noOlderOn: integer("no_older_on"),
   },
   (table) => [check("database_identity_is_one_row", sql`${table.id} = 1`)],
 );

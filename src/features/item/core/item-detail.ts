@@ -1,4 +1,4 @@
-import type { ReaderDigest } from "../../../core/contract/digest-schema.ts";
+import type { DigestLines, ReaderDigest } from "../../../core/contract/digest-schema.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { readAgainOnce } from "../../../core/kernel/read-again.ts";
 import { detailReads } from "./detail-reads.ts";
@@ -10,23 +10,18 @@ import { threadView } from "./thread-read.ts";
 
 type DetailResults = Awaited<ReturnType<typeof detailReads>>;
 
-type StoredRow = Readonly<Pick<ReaderDigest, "summary" | "keyPoints">> & {
+type StoredRow = DigestLines & {
   readonly commentsRead: number | null;
 };
 
-function readerDigest(
-  stored: StoredRow | undefined,
-  tagRows: ReadonlyArray<Readonly<{ name: string }>>,
-): ReaderDigest | null {
+function readerDigest(stored: StoredRow | undefined): ReaderDigest | null {
   if (stored === undefined) return null;
 
-  const { summary, keyPoints, commentsRead } = stored;
+  const { commentsRead, ...lines } = stored;
 
   return {
-    summary,
-    keyPoints,
+    ...lines,
     ...(commentsRead === null ? null : { commentsRead }),
-    tags: tagRows.map((tag) => tag.name),
   };
 }
 
@@ -55,7 +50,7 @@ async function readDetail({ db, files }: Readonly<Pick<Ports, "db" | "files">>, 
   const { postRevision, postTextKey } = row;
   const columns = readerColumns(row);
   const postText = await postTextOf(files, id, row);
-  const thread = threadView.shown(threadRows, threadReport, postRevision, {
+  const thread = threadView.shown(threadRows, threadReport, {
     outcome: columns.digestOutcome,
     stored: stored !== undefined,
   });
@@ -65,11 +60,11 @@ async function readDetail({ db, files }: Readonly<Pick<Ports, "db" | "files">>, 
     item: {
       ...columns,
       postText,
-      digest: readerDigest(stored, tagRows),
+      tags: tagRows.map(({ name }) => name),
+      digest: readerDigest(stored),
       repository: repository ?? null,
       images: sizedImagesOf(sizes),
       comments: thread.comments,
-      link: thread.link,
       highlights: highlightsViewOf(held, {
         post: postRevision,
         comments: thread.generation,

@@ -10,8 +10,8 @@ import { digests, items, relatedItems, itemTags, tags } from "../../../core/sche
 export function digestRows(db: Database, itemId: number) {
   return db
     .select({
-      summary: digests.summary,
       keyPoints: digests.keyPoints,
+      fromComments: digests.fromComments,
       commentsRead: digests.commentsRead,
     })
     .from(digests)

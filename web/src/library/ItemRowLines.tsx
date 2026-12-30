@@ -64,20 +64,11 @@ export function RowMeta({
   );
 }
 
-export function RowText({ item }: Readonly<{ item: Item }>) {
-  return (
-    <>
-      {item.summary === null ? null : (
-        <p className="it-sum" dir="auto">
-          {item.summary}
-        </p>
-      )}
-      {item.highlightLine === null ? null : (
-        <p className="it-highlight" dir="auto">
-          <q>{item.highlightLine}</q>
-        </p>
-      )}
-    </>
+export function RowHighlight({ item: { highlightLine } }: Readonly<{ item: Item }>) {
+  return highlightLine === null ? null : (
+    <p className="it-highlight" dir="auto">
+      <q>{highlightLine}</q>
+    </p>
   );
 }
 

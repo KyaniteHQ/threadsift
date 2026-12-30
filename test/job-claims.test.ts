@@ -26,7 +26,7 @@ const ExpirySchema = z.object({ expires: z.number() });
 const { claimDue, dueIds } = jobEngine(HANDLERS);
 
 interface JobSeed {
-  readonly kind?: "fetch" | "x_verify" | "digest" | "related_pick" | "proposals" | "restore";
+  readonly kind?: "fetch" | "x_verify" | "digest" | "related_pick" | "restore";
   readonly item?: number;
   readonly due?: number;
   readonly expires?: number;
@@ -58,7 +58,7 @@ describe("a claim takes the next job that may run, and gives it to one runner", 
     id: number,
     { kind = "fetch", item = id, due = 1, expires, attempts = 0 }: JobSeed = {},
   ) => {
-    const ofItem = kind !== "proposals" && kind !== "restore";
+    const ofItem = kind !== "restore";
 
     rows().exec(
       "insert into jobs (id, kind, item_id, restore_id, address, state, attempts, next_attempt_at, claim_expires, stale_requeues) values (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
@@ -118,7 +118,7 @@ describe("a claim takes the next job that may run, and gives it to one runner", 
   it("runs only the Restore while a Restore holds the library", async () => {
     stagedRestore(rows());
     job(1, { due: 1 });
-    job(2, { kind: "proposals", due: 2 });
+    job(2, { kind: "digest", due: 2 });
     job(3, { kind: "restore", due: 3 });
 
     assert.equal(await claimDue(stored.db, 1), null);
@@ -202,14 +202,14 @@ describe("a claim takes the next job that may run, and gives it to one runner", 
   });
 
   it("ends the hold of a run on its job when another change closed that job", async () => {
-    job(1, { kind: "proposals" });
+    job(1, { kind: "x_verify" });
 
     const run = await claimDue(stored.db);
 
     assert.ok(run !== null);
     assert.equal(await guardHolds(stored.db, holding(run)), true);
 
-    await stored.db.batch(closeMatchingJobs(stored.db, { kind: "proposals" }));
+    await stored.db.batch(closeMatchingJobs(stored.db, { kind: "x_verify" }));
     assert.equal(await guardHolds(stored.db, holding(run)), false);
   });
 });

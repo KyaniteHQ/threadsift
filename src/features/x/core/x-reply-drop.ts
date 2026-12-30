@@ -41,6 +41,7 @@ async function attempted(
     dropped.some(({ kept }) => kept) ||
     supplied.some((id) => gone.has(id)) ||
     repeatsRemoved(digests, {
+      goneIds: gone,
       gone: [...dropped.flatMap(({ body }) => body ?? []), ...marked],
       staying: [
         item.postText ?? "",

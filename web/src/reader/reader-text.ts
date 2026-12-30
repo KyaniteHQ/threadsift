@@ -1,4 +1,4 @@
-import type { CommentsView, UnfilteredCause } from "../../../src/core/contract/comment-view.ts";
+import type { UnfilteredCause } from "../../../src/core/contract/comment-view.ts";
 import type { DigestFailure } from "../../../src/core/contract/digest-failure.ts";
 import { collapsed, groupedNumber } from "../../../src/core/contract/format.ts";
 import { CONTEXT_CODE_POINTS } from "../../../src/core/contract/highlight-anchor.ts";
@@ -8,8 +8,7 @@ import { UNTITLED } from "../../../src/core/contract/reader-text.ts";
 import { STORED_PICTURE_TEXT } from "../../../src/core/contract/reader-url.ts";
 import { filled } from "../base/filled.ts";
 import { plural } from "../base/plural.ts";
-import { dateLabel } from "../base/saved-label.ts";
-import { digestFailureText } from "../base/text.ts";
+import { CARD_TITLES, digestFailureText } from "../base/text.ts";
 import { PICTURE_LABEL } from "../data/item-text.ts";
 
 export const MORE_LABEL = "More";
@@ -18,7 +17,7 @@ export const NEXT_ITEM = "Next item";
 export const READER_LOADING = "Loading item…";
 export const READER_FAILED = "Couldn’t load this item.";
 export const READER_STALE = "Couldn’t reload this item. Showing an earlier copy.";
-export const DIGEST_PENDING = "Writing the summary and key points…";
+export const DIGEST_PENDING = CARD_TITLES.digesting;
 const DIGEST_FAILURE_CAUSES = {
   "key-refused": "The provider rejected its key or sign-in. Check it in Settings.",
   "provider-down": "The provider was busy or didn’t answer after 3 tries. It may work later.",
@@ -31,8 +30,7 @@ const DIGEST_FAILURE_CAUSES = {
   "text-too-long": "This item’s title and details alone are too long for the provider.",
   "text-empty": "This item has no readable text or comments for a digest.",
   "gave-up": "Threadsift ran out of tries with no recorded reason. It may work later.",
-  interrupted:
-    "The digest was unfinished when the library was exported. A restore doesn’t run that work again.",
+  interrupted: "This digest is unfinished. Run it again to finish it.",
 } as const satisfies Readonly<Record<DigestFailure, string>>;
 
 export function digestFailureNote(failure: DigestFailure, hasDigest: boolean): string {
@@ -40,11 +38,6 @@ export function digestFailureNote(failure: DigestFailure, hasDigest: boolean): s
 }
 
 export const NO_POST_TEXT = "This item has no post text.";
-
-const ARCHIVE_NOTE = "The post and comments were saved from the Arctic Shift archive on {date}.";
-
-const ARCHIVE_COMMENTS_NOTE =
-  "Only the comments were saved from the Arctic Shift archive on {date}.";
 
 export const NO_README = "This repository has no Markdown README.";
 export const GITHUB_TOPICS_LABEL = "Topics on GitHub";
@@ -188,13 +181,6 @@ export function removeNamed(exact: string): string {
       : words;
 
   return filled(REMOVE_NAMED, { quote });
-}
-
-export function archiveNote(
-  { at, withPost }: Readonly<NonNullable<CommentsView["archive"]>>,
-  now: number,
-): string {
-  return filled(withPost ? ARCHIVE_NOTE : ARCHIVE_COMMENTS_NOTE, { date: dateLabel(at, now) });
 }
 
 export function codeName(lines: number): string {

@@ -12,7 +12,7 @@ function everyKindGrouped<
 export const PART_GROUPS = everyKindGrouped({
   title: ["title"],
   postText: ["post-text"],
-  digest: ["digest-title", "summary", "tags"],
+  digest: ["digest-title", "key-points", "tags"],
   tags: ["tags"],
   comments: ["comment"],
   repository: ["repository"],

@@ -2,7 +2,7 @@ import { not } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { z } from "zod";
 
-import type { Digest } from "../../../core/contract/digest-schema.ts";
+import type { DigestWords } from "../../../core/contract/digest-schema.ts";
 import { NameListSchema } from "../../../core/contract/item-wire.ts";
 import { hasAheadDigest } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -11,7 +11,13 @@ import { items } from "../../../core/schema/schema.ts";
 import { rebuiltHighlightParts } from "./search-highlights.ts";
 import type { HighlightText } from "./search-highlights.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
-import { hasDigestToIndex, ownPartWrites, replacing, repositoryBody } from "./search.ts";
+import {
+  hasDigestToIndex,
+  keyPointsBody,
+  ownPartWrites,
+  replacing,
+  repositoryBody,
+} from "./search.ts";
 import type { OwnBody } from "./search.ts";
 
 const ExtrasSchema = z.tuple([z.number(), z.number(), z.number(), z.string().nullable()]);
@@ -26,7 +32,7 @@ export interface RebuiltParts {
   readonly itemId: number;
   readonly title: string | null;
   readonly postText: string | null;
-  readonly digest: Readonly<Pick<Digest, "title" | "summary">> | null;
+  readonly digest: DigestWords | null;
   readonly tagNames: ReadonlyArray<string>;
   readonly repository: string | null;
   readonly extras: string;
@@ -92,8 +98,8 @@ export function rebuiltPartWrites(
     ),
     ...ownPartWrites(
       db,
-      "summary",
-      bodiesOf(({ digest }) => digest?.summary),
+      "key-points",
+      bodiesOf(({ digest }) => (digest === null ? null : keyPointsBody(digest))),
       hasDigest,
     ),
     ...ownPartWrites(db, "tags", bodiesOf(tagsOf), not(hasAheadDigest(items.id))),

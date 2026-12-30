@@ -33,7 +33,6 @@
     display: grid;
     grid-template:
       "h m p" auto
-      "s m p" auto
       "q m p" auto
       "n m p" auto
       "t m p" 1fr
@@ -52,10 +51,6 @@
   .it-dot {
     inset-block-start: var(--s5);
     inset-inline-start: 0;
-  }
-  .it-sum {
-    margin-block-start: var(--s1);
-    line-height: 1.48;
   }
   .it-highlight {
     margin-block-start: var(--s1-5);

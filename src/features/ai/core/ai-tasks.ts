@@ -119,12 +119,11 @@ export async function runAiTask<Result>(
 
   if (config.kind === "refused") return { ...config, taskId: null };
 
-  const text = definition.prepareInput(input.text);
   const task = await startTask(ports, definition.kind, input.inputRevision, owner);
 
   if (task === null) return notStarted(ports, owner);
 
-  return execute(ports, runner, definition, { config, text, taskId: task.id }, attempt);
+  return execute(ports, runner, definition, { config, text: input.text, taskId: task.id }, attempt);
 }
 
 async function execute<Result>(

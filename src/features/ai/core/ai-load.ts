@@ -2,17 +2,21 @@ import { eq } from "drizzle-orm";
 
 import type { ModelAi } from "../../../core/contract/ai-contract.ts";
 import { GROK_BOT_PROVIDER } from "../../../core/contract/provider-families.ts";
+import type { ReadingLanguage } from "../../../core/contract/reading-language.ts";
 import type { AiPorts } from "../../../core/kernel/ports.ts";
-import { PROVIDER_CHOSEN } from "../../../core/kernel/provider-saved.ts";
 import { grokBotSettings } from "../../../core/schema/grok-bot-tables.ts";
-import { UninitializedDatabase, settings } from "../../../core/schema/schema.ts";
-import { readRevision } from "./ai-settings-revision.ts";
+import { settings } from "../../../core/schema/schema.ts";
+import { readRevision, revisionOf } from "./ai-settings-revision.ts";
 import { connectionOf, unreadyAsProvider } from "./grok-bot-ready.ts";
 import { openedGrokBot } from "./grok-bot-settings.ts";
 import { StoredSettingsSchema } from "./provider-row.ts";
 import type { Stored } from "./provider-row.ts";
 
-export type LoadedAi = Readonly<{ revision: number; saved: Stored | null }> &
+export type LoadedAi = Readonly<{
+  revision: number;
+  language: ReadingLanguage;
+  saved: Stored | null;
+}> &
   (ModelAi | { readonly readiness: "bot" });
 
 async function readinessOf(
@@ -30,17 +34,15 @@ async function readinessOf(
 }
 
 export async function loadAiConfig(ports: AiPorts): Promise<LoadedAi> {
-  const [[row], [counter], [bot]] = await ports.db.batch([
-    ports.db.select().from(settings).where(PROVIDER_CHOSEN),
+  const [[row], counter, [bot]] = await ports.db.batch([
+    ports.db.select().from(settings).where(eq(settings.id, 1)),
     readRevision(ports.db),
     ports.db.select().from(grokBotSettings).where(eq(grokBotSettings.id, 1)),
   ]);
 
-  if (counter === undefined) throw new UninitializedDatabase("ai_settings_revision");
-
   const saved = row === undefined ? null : StoredSettingsSchema.parse(row);
 
-  return { revision: counter.revision, saved, ...(await readinessOf(ports, saved, bot)) };
+  return { ...revisionOf(counter), saved, ...(await readinessOf(ports, saved, bot)) };
 }
 
 export function holdsBot(saved: Stored | null): boolean {

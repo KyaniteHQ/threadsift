@@ -3,7 +3,8 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { codePointCount } from "../../../core/contract/code-points.ts";
-import type { Digest } from "../../../core/contract/digest-schema.ts";
+import { digestLineTexts } from "../../../core/contract/digest-schema.ts";
+import type { DigestLines, DigestWords } from "../../../core/contract/digest-schema.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import type { Repository } from "../../../core/contract/item-detail-wire.ts";
 import { searchText } from "../../../core/contract/search-terms.ts";
@@ -208,18 +209,25 @@ export function hasDigestToIndex(): SQL {
   return sql`exists (select 1 from ${digests} where ${digestOn("current")})`;
 }
 
+export function keyPointsBody(digest: DigestLines): string | null {
+  const lines = digestLineTexts(digest);
+
+  return lines.length === 0 ? null : lines.join("\n");
+}
+
 export function digestPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
-  digest: Readonly<Pick<Digest, "title" | "summary">>,
+  digest: DigestWords,
   tagNames: ReadonlyArray<string>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   const current = hasDigestToIndex();
+  const keyPoints = keyPointsBody(digest);
 
   return [
     replacing(db, scope, PART_GROUPS.digest),
     ...writtenChunks(db, scope, "digest-title", digest.title, current),
-    ...writtenChunks(db, scope, "summary", digest.summary, current),
+    ...(keyPoints === null ? [] : writtenChunks(db, scope, "key-points", keyPoints, current)),
     ...(tagNames.length === 0
       ? []
       : writtenChunks(db, scope, "tags", tagNames.join("\n"), not(hasAheadDigest(items.id)))),

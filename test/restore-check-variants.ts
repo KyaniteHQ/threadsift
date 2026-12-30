@@ -118,9 +118,15 @@ export const VARIANTS: ReadonlyArray<readonly [RestoreRefusal, string, Variant]>
   ],
   [
     "other-release",
-    "a manifest from another migration",
+    "a manifest of the release before this one",
     (entries) =>
-      zipOf(withManifest(entries, (manifest) => ({ ...manifest, migration: "0000_older.sql" }))),
+      zipOf(
+        withManifest(entries, (manifest) => ({
+          ...manifest,
+          format: 3,
+          migration: "0001_daily_copy.sql",
+        })),
+      ),
   ],
   [
     "unknown-column",

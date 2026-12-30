@@ -1,21 +1,14 @@
 import { z } from "zod";
 
-import { CATALOG_KEY_MAX } from "../../../core/contract/catalog-key-limit.ts";
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
-import { keptInName } from "../../../core/contract/digest-text.ts";
 import { KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
 import { isRedditShareLink } from "../../../core/contract/links.ts";
 import {
   PENDING_PAGE_ADDRESS_FIELD,
   PENDING_PAGE_FIELD,
 } from "../../../core/contract/open-work.ts";
-import { isReadableText } from "../../../core/contract/plain-text.ts";
 import { WholeCount } from "../../../core/contract/whole-count.ts";
 import { QuotedPostSchema, X_POST_ROLES } from "../../../core/contract/x-post-contract.ts";
-import { READING_PROGRESS_MAX } from "../../../core/schema/item-tables.ts";
-import { PATH_ACTIONS } from "../../../core/schema/log-tables.ts";
-import { MERGE_KINDS } from "../../../core/schema/proposal-tables.ts";
-import type { ProposalKind } from "../../../core/schema/proposal-tables.ts";
 import { capturesItem } from "../../item/core/captured-page.ts";
 import { CatalogNameCell } from "./restore-digest-cells.ts";
 
@@ -56,35 +49,6 @@ export const CATALOG_ENTRY_RULE: RowRule = (row) => {
   return name.success && catalogKey(name.data) === row["key"];
 };
 
-const PIN_SUBJECT = { "tag-merge": "into_tag_id", "topic-merge": "into_topic_id" } as const;
-
-const CanonicalKey = z
-  .string()
-  .min(1)
-  .max(CATALOG_KEY_MAX)
-  .refine((key) => isReadableText(key) && catalogKey(keptInName(key)) === key);
-
-export const MERGE_PIN_RULE: RowRule = (row) =>
-  CanonicalKey.safeParse(row["from_key"]).success &&
-  Object.entries(PIN_SUBJECT).every(
-    ([kind, subject]) => (row["kind"] === kind) !== isAbsent(row[subject]),
-  );
-
-function ascending(lowField: string, highField: string): RowRule {
-  return (row) => {
-    const low = z.number().safeParse(row[lowField]);
-    const high = z.number().safeParse(row[highField]);
-
-    return low.success && high.success && low.data < high.data;
-  };
-}
-
-const inItemOrder = ascending("low_item_id", "high_item_id");
-
-export const DISAGREEMENT_PIN_RULE: RowRule = (row) => inItemOrder(row) && row["reason"] !== "";
-
-const MergeKind = z.enum(MERGE_KINDS);
-
 const NUL = "\u0000";
 
 function hasLength(row: RuleRow, field: string): boolean {
@@ -93,30 +57,11 @@ function hasLength(row: RuleRow, field: string): boolean {
   return text.success && text.data !== "" && !text.data.startsWith(NUL);
 }
 
-export const PROPOSAL_RULE: RowRule = (row) => {
-  const reasoned =
-    MergeKind.safeParse(row["kind"]).success ||
-    (row["kind"] === "items-disagree" && row["state"] !== "accepted");
-
-  return reasoned ? hasLength(row, "reason") : isAbsent(row["reason"]);
-};
-
-export function subjectRule(kind: ProposalKind): RowRule {
-  return (row) => row["kind"] === kind;
-}
-
-export function pairRule(kind: ProposalKind, from: string, into: string): RowRule {
-  return (row) => row["kind"] === kind && row[from] !== row[into];
-}
-
 export const RELATED_RULE: RowRule = (row) =>
   row["item_id"] !== row["related_id"] && hasLength(row, "reason");
 
 export const HIGHLIGHT_RULE: RowRule = (row) =>
   (row["status"] === "attached") !== isAbsent(row["start"]);
-
-export const LOG_ENTRY_RULE: RowRule = (row) =>
-  isAbsent(row["path"]) !== PATH_ACTIONS.some((action) => action === row["action"]);
 
 export const MEDIA_RULE: RowRule = (row) =>
   (row["outcome"] === "stored") ===
@@ -127,10 +72,6 @@ export const ALIAS_RULE: RowRule = (row) => {
 
   return address.success && !(URL.canParse(address.data) && isRedditShareLink(address.data));
 };
-
-export const THREAD_RULE: RowRule = (row) =>
-  row["source"] === "reddit" ||
-  (isAbsent(row["linked_url"]) && isAbsent(row["post_link"]) && isAbsent(row["archived_at"]));
 
 const XPostSpan = z.object({
   role: z.enum(X_POST_ROLES),
@@ -155,7 +96,6 @@ export const ITEM_RULE: RowRule = (row) => {
     validPage(row) &&
     kind.success &&
     SOURCE_OF_KIND[kind.data] === row["source"] &&
-    (row["post_text"] === null || row["post_text_key"] === null) &&
-    (row["reading_progress"] !== READING_PROGRESS_MAX || row["read_to_end"] === 1)
+    (row["post_text"] === null || row["post_text_key"] === null)
   );
 };

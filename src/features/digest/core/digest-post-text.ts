@@ -7,7 +7,6 @@ import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { readPostText } from "../../item/core/post-text.ts";
 import { generationCurrent, staleOutcome } from "./digest-input.ts";
 import type { DigestInput } from "./digest-input.ts";
-import { cutDigestInput } from "./digest-prompt.ts";
 
 class PostTextUnreadable extends Error {}
 
@@ -50,7 +49,5 @@ export async function readDigestText(
     text = null;
   }
 
-  return text === null
-    ? { outcome: await unreadableText(ports.db, job, item) }
-    : { text: cutDigestInput(text) };
+  return text === null ? { outcome: await unreadableText(ports.db, job, item) } : { text };
 }

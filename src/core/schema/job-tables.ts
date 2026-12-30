@@ -14,16 +14,14 @@ import {
   INTAKE_JOB_KINDS,
   JOB_KINDS,
   JOB_STATES,
-  JOB_SUBJECT,
   WAIT_REASONS,
   jobKindsAbout,
 } from "../contract/job-contract.ts";
 import type { JobKind, JobState, JobSubject } from "../contract/job-contract.ts";
-import { topics } from "./catalog-tables.ts";
 import { exportRuns } from "./export-tables.ts";
 import { items } from "./item-tables.ts";
 import { restoreRuns } from "./restore-tables.ts";
-import { caseOf, listed, literal, subjectsForKind } from "./schema-checks.ts";
+import { listed, literal } from "./schema-checks.ts";
 
 export const JOB_DONE = "done" satisfies JobState;
 
@@ -34,13 +32,9 @@ const attemptSuppliedColumn = customType<{ data: number; driverData: number }>({
     `integer constraint jobs_attempt_supplied_check check (attempt_supplied is null or kind = '${DIGEST}')`,
 });
 
-const SUBJECT_COLUMNS = {
-  item: ["itemId"],
-  topic: ["topicId"],
-  library: [],
-  export: ["exportId"],
-  restore: ["restoreId"],
-} as const satisfies Readonly<Record<JobSubject, ReadonlyArray<string>>>;
+function subjectSet(column: Readonly<SQLWrapper>, kind: Readonly<SQLWrapper>, about: JobSubject) {
+  return sql`(${column} is not null) = (${kind} in (${listed(jobKindsAbout(about))}))`;
+}
 
 export function jobIs(state: JobState): SQL {
   return sql`${jobs.state} = ${literal(state)}`;
@@ -56,7 +50,6 @@ export const jobs = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     kind: text("kind", { enum: JOB_KINDS }).notNull(),
     itemId: integer("item_id").references(() => items.id, { onDelete: "cascade" }),
-    topicId: integer("topic_id").references(() => topics.id, { onDelete: "cascade" }),
     exportId: integer("export_id").references(() => exportRuns.id, { onDelete: "cascade" }),
     restoreId: integer("restore_id").references(() => restoreRuns.id, { onDelete: "cascade" }),
     address: text("address"),
@@ -76,16 +69,7 @@ export const jobs = sqliteTable(
     ),
     check(
       "jobs_subject_check",
-      subjectsForKind(
-        caseOf(table.kind, JOB_SUBJECT),
-        {
-          itemId: table.itemId,
-          topicId: table.topicId,
-          exportId: table.exportId,
-          restoreId: table.restoreId,
-        },
-        SUBJECT_COLUMNS,
-      ),
+      sql`${subjectSet(table.itemId, table.kind, "item")} and ${subjectSet(table.exportId, table.kind, "export")} and ${subjectSet(table.restoreId, table.kind, "restore")}`,
     ),
     check(
       "jobs_address_check",
@@ -94,14 +78,6 @@ export const jobs = sqliteTable(
     uniqueIndex("jobs_one_open_per_item_kind")
       .on(table.itemId, table.kind)
       .where(sql`${jobOpen(table.state)} and ${table.itemId} is not null`),
-    uniqueIndex("jobs_one_open_overview_per_topic")
-      .on(table.topicId)
-      .where(sql`${jobOpen(table.state)} and ${table.topicId} is not null`),
-    uniqueIndex("jobs_one_open_library_run")
-      .on(table.kind)
-      .where(
-        sql`${jobOpen(table.state)} and ${table.kind} in (${listed(jobKindsAbout("library"))})`,
-      ),
     index("jobs_by_item").on(table.itemId, table.kind),
     index("jobs_state_next_attempt").on(table.state, table.nextAttemptAt),
   ],

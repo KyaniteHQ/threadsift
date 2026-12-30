@@ -6,16 +6,9 @@ import { it } from "vitest";
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
 import { createAgentToken } from "./agent-token.ts";
 import { everyRow } from "./guarded-delete-fixtures.ts";
-import { inOrder } from "./library-fixtures.ts";
 import { opens, storedItem } from "./reading-fixtures.ts";
 import { TARGETS } from "./reading-targets.ts";
 import { RELEASE_LIBRARY, libraryHeld } from "./x-withdraw-fixtures.ts";
-
-const OPENED_BEFORE = {
-  "started in an older build": { readingProgress: 40 },
-  "read in an older build": { readingProgress: 100, readToEnd: true },
-  "marked as read in an older build": { readToEnd: true },
-} as const;
 
 const openedPath = (id: number) => `/api/items/${String(id)}/opened`;
 
@@ -36,20 +29,6 @@ for (const target of TARGETS) {
     await opens(instance, id);
     assert.deepEqual(await everyRow(db), after);
     assert.equal((await instance.detail(other)).opened, false);
-  });
-
-  it(`${target.name} shows an Item with stored progress as opened, and opening it leaves what is stored`, async (t) => {
-    const { instance } = await target(t);
-    const { db } = instance.core;
-
-    await inOrder(Object.entries(OPENED_BEFORE), async ([what, columns]) => {
-      const id = await storedItem(db, columns);
-      const before = await everyRow(db);
-
-      assert.equal((await instance.detail(id)).opened, true, what);
-      await opens(instance, id);
-      assert.deepEqual(await everyRow(db), before, what);
-    });
   });
 
   it(`${target.name} opens no Item for another library, an agent or during a Restore`, async (t) => {

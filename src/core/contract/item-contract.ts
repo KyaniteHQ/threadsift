@@ -11,8 +11,6 @@ export const KINDS = [
   "link",
 ] as const;
 
-export const THREAD_SOURCES = ["reddit", "x"] as const satisfies ReadonlyArray<Source>;
-
 export const COMMENT_KINDS = ["comment", "more"] as const;
 
 export const ITEM_SORTS = ["saved-newest", "saved-oldest", "posted-newest"] as const;
@@ -34,12 +32,6 @@ export const FAILURE_REASONS = ["timeout", "network", "gave-up", "rate-limited"]
 export const DIGEST_OUTCOMES = ["none", "pending", "failed"] as const;
 
 export type Source = (typeof SOURCES)[number];
-
-export type ThreadSource = (typeof THREAD_SOURCES)[number];
-
-export function isThreadSource(source: Source): source is ThreadSource {
-  return THREAD_SOURCES.some((threadSource) => threadSource === source);
-}
 
 export type Kind = (typeof KINDS)[number];
 

@@ -31,9 +31,9 @@ const DIGEST = {
   title: "A Digest of the model",
   topic: "Backups",
   tags: ["backups"],
-  summary: "What the page says.",
+  language: "en",
   keyPoints: ["One point"],
-  keptComments: [],
+  fromComments: [],
 };
 
 const SAVED = { inlineText: 20, linkOnly: 0, fileText: 1 };

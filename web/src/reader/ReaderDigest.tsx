@@ -1,9 +1,10 @@
-import { useId } from "react";
+import { useId, useMemo } from "react";
 
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
-import { KEY_POINTS_LABEL, SUMMARY_LABEL } from "../../../src/core/contract/reader-text.ts";
+import { FROM_COMMENTS_LABEL, KEY_POINTS_LABEL } from "../../../src/core/contract/reader-text.ts";
 import { keyed } from "../base/keyed.ts";
 import { TopicLink } from "../frame/TopicLink.tsx";
+import type { SectionIds } from "./reader-sections.ts";
 import { DIGEST_PENDING } from "./reader-text.ts";
 import { Tags } from "./Tags.tsx";
 
@@ -12,9 +13,12 @@ const NO_TAGS: ReadonlyArray<string> = [];
 export function ReaderFiled({
   topic,
   topicKey,
-  digest,
-}: Readonly<{ topic: string | null; topicKey: string | null; digest: ItemDetail["digest"] }>) {
-  const tags = digest?.tags ?? NO_TAGS;
+  tags = NO_TAGS,
+}: Readonly<{
+  topic: string | null;
+  topicKey: string | null;
+  tags: ReadonlyArray<string> | undefined;
+}>) {
   if (topic === null && tags.length === 0) return null;
 
   return (
@@ -25,22 +29,20 @@ export function ReaderFiled({
   );
 }
 
-export function ReaderSummary({
-  digest,
+function DigestPart({
   id,
-}: Readonly<{ digest: NonNullable<ItemDetail["digest"]>; id: string }>) {
+  label,
+  lines,
+}: Readonly<{ id: string; label: string; lines: ReadonlyArray<string> }>) {
   const labelId = useId();
 
-  return (
+  return lines.length === 0 ? null : (
     <aside id={id} className="rd-agent" aria-labelledby={labelId}>
       <h3 id={labelId} className="rd-h" tabIndex={-1}>
-        {SUMMARY_LABEL}
+        {label}
       </h3>
-      <p className="rd-summary" dir="auto">
-        {digest.summary}
-      </p>
-      <ul role="list" className="rd-points" aria-label={KEY_POINTS_LABEL}>
-        {keyed(digest.keyPoints).map(({ key, text }) => (
+      <ul role="list" className="rd-points">
+        {keyed(lines).map(({ key, text }) => (
           <li key={key} dir="auto">
             {text}
           </li>
@@ -50,10 +52,23 @@ export function ReaderSummary({
   );
 }
 
+export function ReaderDigest({
+  digest: { keyPoints, fromComments },
+  ids,
+}: Readonly<{ digest: NonNullable<ItemDetail["digest"]>; ids: SectionIds }>) {
+  const commentLines = useMemo(() => fromComments.map(({ text }) => text), [fromComments]);
+
+  return (
+    <>
+      <DigestPart id={ids.keyPoints} label={KEY_POINTS_LABEL} lines={keyPoints} />
+      <DigestPart id={ids.fromComments} label={FROM_COMMENTS_LABEL} lines={commentLines} />
+    </>
+  );
+}
+
 export function DigestWait() {
   return (
     <div className="rd-dig rd-wait">
-      <h3 className="rd-h">{SUMMARY_LABEL}</h3>
       <p className="rd-note">{DIGEST_PENDING}</p>
       <i className="rd-wait-line" aria-hidden="true" />
     </div>

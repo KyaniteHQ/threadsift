@@ -1,7 +1,8 @@
 import { completedAiTask } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
 import { VERIFY_INPUT, refusedAi } from "../../../core/contract/ai-contract.ts";
 import type { ModelAi } from "../../../core/contract/ai-contract.ts";
-import type { Digest } from "../../../core/contract/digest-schema.ts";
+import { VerifiedDigestSchema } from "../../../core/contract/ai-settings-contract.ts";
+import type { ModelDigest } from "../../../core/contract/digest-schema.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
 import type { AiPorts } from "../../../core/kernel/ports.ts";
 import { aiTasks } from "../../../core/schema/ai-task-tables.ts";
@@ -10,7 +11,7 @@ import type { SampleTask } from "./bot-task-kinds.ts";
 
 async function completedVerify(
   ports: AiPorts,
-  task: Readonly<{ taskId: number; result: Digest }>,
+  task: Readonly<{ taskId: number; result: ModelDigest }>,
 ): Promise<boolean | null> {
   try {
     const rows = await completedAiTask(ports.db, task).returning({ id: aiTasks.id });
@@ -47,9 +48,7 @@ export async function verifyAi(
     };
   }
 
-  const digest = { ...result.result, keptComments: [] };
-
-  const completed = await completedVerify(ports, { taskId: result.taskId, result: digest });
+  const completed = await completedVerify(ports, result);
 
   if (completed === null) {
     await failTask(ports, result.taskId);
@@ -61,7 +60,7 @@ export async function verifyAi(
 
   return {
     kind: result.kind,
-    digest,
+    digest: VerifiedDigestSchema.parse(result.result),
     ...(result.answeredBy === undefined ? null : { answeredBy: result.answeredBy }),
   };
 }

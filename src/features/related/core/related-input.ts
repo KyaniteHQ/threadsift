@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { fitsAiInput } from "../../../core/contract/ai-contract.ts";
 import { DigestIdSchema } from "../../../core/contract/digest-schema.ts";
+import type { ReadingLanguage } from "../../../core/contract/reading-language.ts";
 import {
   digestOn,
   linkedTagIds,
@@ -11,6 +12,7 @@ import {
 } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digests, items, topics } from "../../../core/schema/schema.ts";
+import { readRevision, revisionOf } from "../../ai/core/ai-settings-revision.ts";
 import { similarItems } from "../../item/core/similar-items.ts";
 import { relatedTerms } from "./related-candidates.ts";
 
@@ -27,7 +29,7 @@ export type Version = z.output<typeof VersionSchema>;
 
 export interface PickItem extends Version {
   readonly title: string;
-  readonly summary: string;
+  readonly keyPoints: ReadonlyArray<string>;
   readonly topic: string | null;
   readonly tags: ReadonlyArray<string>;
 }
@@ -61,7 +63,7 @@ function storedDigests(db: Database) {
       id: digests.itemId,
       digest: digests.id,
       title: digests.title,
-      summary: digests.summary,
+      keyPoints: digests.keyPoints,
       topicId: items.topicId,
       topic: topics.name,
       tags: linkedTagNames(digests.itemId),
@@ -78,6 +80,7 @@ export type PickRead =
       readonly kind: "read";
       readonly source: PickItem;
       readonly candidates: ReadonlyArray<PickItem>;
+      readonly language: ReadingLanguage;
     };
 
 export type PickPrompt =
@@ -100,32 +103,33 @@ export function candidateDigests(
 }
 
 export async function readPick(db: Database, itemId: number): Promise<PickRead> {
-  const [source] = await storedDigests(db).where(eq(digests.itemId, itemId));
+  const [[source], revision] = await db.batch([
+    storedDigests(db).where(eq(digests.itemId, itemId)),
+    readRevision(db),
+  ]);
 
   if (source === undefined) return { kind: "absent" };
 
   const candidates = await candidateDigests(db, itemId, relatedTerms(source));
 
-  return { kind: "read", source, candidates };
+  return { kind: "read", source, candidates, language: revisionOf(revision).language };
+}
+
+function sentItem({ id, title, topic, tags, keyPoints }: PickItem) {
+  return { id, title, topic, tags, keyPoints };
 }
 
 function promptJson(source: PickItem, candidates: ReadonlyArray<PickItem>): string {
   return JSON.stringify({
-    source: {
-      id: source.id,
-      title: source.title,
-      topic: source.topic,
-      tags: source.tags,
-      summary: source.summary,
-    },
-    candidates: candidates.map(({ id, title, topic, summary }) => ({ id, title, topic, summary })),
+    source: sentItem(source),
+    candidates: candidates.map((candidate) => sentItem(candidate)),
   });
 }
 
 export function pickPrompt({
   source,
   candidates,
-}: Readonly<Extract<PickRead, { kind: "read" }>>): PickPrompt {
+}: Readonly<Pick<Extract<PickRead, { kind: "read" }>, "source" | "candidates">>): PickPrompt {
   if (candidates.length === 0) return { kind: "empty" };
 
   if (!fitsAiInput(promptJson(source, []))) {

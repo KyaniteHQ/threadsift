@@ -62,7 +62,6 @@ const WRITES: Readonly<Record<string, Prepare>> = {
     await instance.core.db.insert(digests).values({
       itemId: id,
       title: "Clean",
-      summary: "Two lines.",
       keyPoints: [],
       generation: 0,
       createdAt: 1,

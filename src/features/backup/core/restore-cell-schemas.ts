@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { codePointCount } from "../../../core/contract/code-points.ts";
-import { DigestIdSchema } from "../../../core/contract/digest-schema.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { ExactSchema, HighlightContextSchema } from "../../../core/contract/highlight-contract.ts";
 import { BookmarkWindowSchema } from "../../../core/contract/import-contract.ts";
@@ -18,20 +17,6 @@ function isNameList(text: string): boolean {
     utf8Length(text) <= TOPICS_MAX_BYTES && parseJsonText(NameListSchema, text)?.success === true
   );
 }
-
-function storedJson(schema: z.ZodType) {
-  return z.string().refine((text) => parseJsonText(schema, text)?.success === true);
-}
-
-export const TOPIC_PAGE_CELLS = {
-  built_from: storedJson(
-    z.array(z.object({ item: z.number().int().positive(), digest: DigestIdSchema })),
-  ),
-} as const satisfies Readonly<Record<string, z.ZodType>>;
-
-export const LOG_ENTRY_CELLS = {
-  tags: storedJson(NameListSchema),
-} as const satisfies Readonly<Record<string, z.ZodType>>;
 
 export const HIGHLIGHT_CELLS = {
   exact: ExactSchema,

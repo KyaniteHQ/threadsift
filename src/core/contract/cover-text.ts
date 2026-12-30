@@ -2,7 +2,7 @@ import { collapsed } from "./format.ts";
 import type { Item } from "./item-wire.ts";
 import { shortened } from "./shortened.ts";
 
-type CoverSource = Readonly<Pick<Item, "shownTitle" | "excerpt" | "description" | "firstKept">>;
+type CoverSource = Readonly<Pick<Item, "shownTitle" | "excerpt" | "description">>;
 
 const QUOTE_CHARACTERS = 40;
 const OPENING_LETTERS = 24;
@@ -23,7 +23,7 @@ function quoteFrom(text: string): string {
 
 export function coverTextOf(item: CoverSource): string | null {
   const title = openingOf(item.shownTitle ?? "");
-  const own = [item.excerpt, item.description, item.firstKept?.text]
+  const own = [item.excerpt, item.description]
     .map((text) => collapsed(text ?? ""))
     .find((text) => text !== "" && openingOf(text) !== title);
 

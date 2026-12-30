@@ -4,30 +4,17 @@ const [FETCH_JOB_KIND, X_VERIFY_JOB_KIND] = INTAKE_JOB_KINDS;
 
 export const ITEM_JOB_KINDS = [FETCH_JOB_KIND, "digest", X_VERIFY_JOB_KIND] as const;
 
-export const JOB_KINDS = [
-  ...ITEM_JOB_KINDS,
-  "topic_overview",
-  "related_pick",
-  "proposals",
-  "topic_proposals",
-  "disagreement_proposals",
-  "export",
-  "restore",
-] as const;
+export const JOB_KINDS = [...ITEM_JOB_KINDS, "related_pick", "export", "restore"] as const;
 
 export type JobKind = (typeof JOB_KINDS)[number];
 
-export type JobSubject = "item" | "topic" | "library" | "export" | "restore";
+export type JobSubject = "item" | "export" | "restore";
 
 export const JOB_SUBJECT = {
   fetch: "item",
   digest: "item",
   x_verify: "item",
   related_pick: "item",
-  topic_overview: "topic",
-  proposals: "library",
-  topic_proposals: "library",
-  disagreement_proposals: "library",
   export: "export",
   restore: "restore",
 } as const satisfies Readonly<Record<JobKind, JobSubject>>;
@@ -37,13 +24,11 @@ export const AI_WORK = {
   digest: true,
   x_verify: false,
   related_pick: true,
-  topic_overview: false,
-  proposals: false,
-  topic_proposals: false,
-  disagreement_proposals: false,
   export: false,
   restore: false,
 } as const satisfies Readonly<Record<JobKind, boolean>>;
+
+export const READS_OTHER_ITEMS = "related_pick" satisfies JobKind;
 
 export type JobKindAbout<Subject extends JobSubject> = {
   readonly [Kind in JobKind]: (typeof JOB_SUBJECT)[Kind] extends Subject ? Kind : never;
@@ -81,7 +66,6 @@ export const X_API_RATE_WAIT = "x-api-rate";
 export const WAIT_REASONS = [
   GITHUB_WAIT,
   GROK_BOT_WAIT,
-  "reddit-limit",
   "x-verify",
   X_API_BUDGET_WAIT,
   X_API_RATE_WAIT,

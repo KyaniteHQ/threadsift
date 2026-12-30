@@ -2,7 +2,6 @@ import { and, eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import type { ThreadSource } from "../../../core/contract/item-contract.ts";
 import { digestGenerationBy } from "../../../core/digest-state/digest-stored.ts";
 import type { DigestRule } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -87,12 +86,9 @@ function headerInsert(db: Database, owner: Readonly<Owner>, thread: Readonly<Sto
     db
       .select({
         itemId: sql<number>`${owner.id}`.as("item_id"),
-        source: sql<ThreadSource>`${owner.source}`.as("source"),
+        source: sql<"x">`${owner.source}`.as("source"),
         generation: sql<number>`${owner.generation}`.as("generation"),
         reported: sql<number | null>`${thread.reported}`.as("reported"),
-        archivedAt: sql<number | null>`null`.as("archived_at"),
-        linkedUrl: sql<string | null>`null`.as("linked_url"),
-        postLink: sql<string | null>`null`.as("post_link"),
       })
       .from(sql`(select 1)`)
       .where(sql`1`),
@@ -108,7 +104,7 @@ function commentInsert(db: Database, owner: Readonly<Owner>, json: string) {
     db
       .select({
         itemId: sql<number>`${owner.id}`.as("item_id"),
-        source: sql<ThreadSource>`${owner.source}`.as("source"),
+        source: sql<"x">`${owner.source}`.as("source"),
         generation: sql<number>`${owner.generation}`.as("generation"),
         position: fieldOf("position").as("position"),
         id: fieldOf("id").as("id"),

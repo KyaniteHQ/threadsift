@@ -4,7 +4,7 @@ import { xThread } from "./seed-wire.ts";
 const FOUR_BAY = xThread({
   id: "3000000000000000111",
   author: "tallow_and_tin_candle",
-  text: "I ran a four-bay NAS for six years. It worked, but it was loud, it idled at 38 W, and the CPU could not transcode one 4K stream.\n\nIf I did it again I would set up the off-site backup first, copy with checksums, and only then retire the NAS.",
+  text: "I ran a four-bay NAS for six years. It worked, but it was loud, it idled at 38 W, and the CPU could not transcode one 4K stream.\n\nThe replacement is a mini PC with an external drive shelf. Idle draw fell to 17 W, measured at the wall over a week. Hardware transcoding took an evening: it works only once the render device is passed to the container.\n\nThe shelf was the hard part. Under load it dropped off the bus every few hours, and the first copy of 9 TB had to start again twice. Turning off its power saving ended that.\n\nIf I did it again I would set up the off-site backup first, copy with checksums, and only then retire the NAS.",
   replies: [
     {
       id: "3000000000000000112",
@@ -165,23 +165,28 @@ export const X_ITEMS: ReadonlyArray<SeedItem> = [
     key: "four-bay",
     url: "https://x.com/tallow_and_tin_candle/status/3000000000000000111",
     content: FOUR_BAY,
-    digest: {
+    answer: {
       title: "Moved my media server off a four-bay NAS to a mini PC. What I would do differently",
       topic: "Home servers",
       tags: ["power draw", "transcoding", "backups"],
-      summary:
-        "A mini PC with an external drive shelf replaced a four-bay NAS and cut idle power by about half.\nThe kept comments agree on one warning: plan the backup path before the move.",
       keyPoints: [
         "Idle draw fell from 38 W to 17 W, measured at the wall over a week.",
         "Hardware transcoding works once the render device is passed to the container.",
         "A USB drive shelf drops off under load unless its power saving is turned off.",
       ],
-      keptComments: [
-        "3000000000000000112",
-        "3000000000000000113",
-        "3000000000000000115",
-        "3000000000000000116",
-        "3000000000000000117",
+      fromComments: [
+        {
+          comment: "3000000000000000112",
+          text: "Dropped connections come from USB autosuspend; turn it off for the shelf.",
+        },
+        {
+          comment: "3000000000000000116",
+          text: "A second pass that compares checksums is the only proof of a complete copy.",
+        },
+        {
+          comment: "3000000000000000117",
+          text: "A NAS has hot-swap bays and one vendor to blame; here you own every failure.",
+        },
       ],
     },
   },
@@ -189,18 +194,25 @@ export const X_ITEMS: ReadonlyArray<SeedItem> = [
     key: "wal",
     url: "https://x.com/page_cache_of_the_week/status/3000000000000000444",
     content: WAL,
-    digest: {
+    answer: {
       title: "WAL mode and a network drive: why the app's database kept locking",
       topic: "Databases",
       tags: ["sqlite", "network file systems"],
-      summary:
-        "WAL keeps an index in shared memory, which a network file system cannot share between machines.\nThe fix is one process that owns the file and answers the others over HTTP.",
       keyPoints: [
         "SMB and NFS cannot give two machines the shared memory that WAL needs.",
         "Keep the database file on a local disk.",
         "Moving to a small server in front of the file took one afternoon.",
       ],
-      keptComments: ["3000000000000000445", "3000000000000000446", "3000000000000000447"],
+      fromComments: [
+        {
+          comment: "3000000000000000445",
+          text: "WAL mode needs shared memory, which a network file system cannot give.",
+        },
+        {
+          comment: "3000000000000000447",
+          text: "One process should own the file and answer the others.",
+        },
+      ],
     },
   },
   {
@@ -211,8 +223,6 @@ export const X_ITEMS: ReadonlyArray<SeedItem> = [
       title: "Hall effect switches after six months of daily use",
       topic: "Keyboards",
       tags: ["switches", "stabilizers"],
-      summary:
-        "The switches held up, and the adjustable actuation point stayed in use.\nThe only failure was a stabilizer wire, which grease on the wire ends fixed.",
       keyPoints: [
         "An actuation point of 1.2 mm stayed comfortable for six months.",
         "Per-key actuation cut typos on the home row.",
@@ -229,8 +239,6 @@ export const X_ITEMS: ReadonlyArray<SeedItem> = [
       title: "What I learned shipping a local-first notes app to 2,000 people",
       topic: "Local-first software",
       tags: ["sync", "conflicts"],
-      summary:
-        "Conflicts, not sync, were the hard part of a local-first notes app.\nShowing both versions of a note cut support mail about lost edits.",
       keyPoints: [
         "Most conflicts were one note edited offline on two devices.",
         "A counter per device replaced timestamps and ended the odd merges.",
@@ -246,8 +254,6 @@ export const X_ITEMS: ReadonlyArray<SeedItem> = [
       title: "Hyphenation helps a narrow column more than a wide one",
       topic: "Typography",
       tags: ["hyphenation", "measure"],
-      summary:
-        "A narrow column leaves rivers of white space unless the text hyphenates.\nThe CSS needs `hyphens: auto` and a `lang` attribute on the page.",
       keyPoints: [
         "Break after at least three letters and before at least three.",
         "Without a `lang` attribute the browser has no dictionary.",

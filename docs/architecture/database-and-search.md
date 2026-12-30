@@ -34,6 +34,8 @@ In a D1 batch, give repeated column names an alias (`.as()`), or D1 silently col
 - Delete the previous snapshot when you generate one. Each file applies whole or not at all, and D1 allows it 30 seconds.
 - A rebuild of a table with AUTOINCREMENT carries over its mark in `sqlite_sequence`, or deleted ids are given out again.
 - A rebuild also drops the triggers of the table, so create them again.
+- Never rebuild `items`: the delete of the old table runs every cascade that hangs on it. So `items.reading_progress` stays, always null, because a table CHECK names it, and the CHECK of `thread_comments` still names Reddit.
+- D1 refuses `ALTER TABLE ... DROP CONSTRAINT` and `ADD CONSTRAINT`, so a column that a table CHECK names can go only with a rebuild.
 - SQLite's `length()` and `GLOB` stop at a NUL, so a migration that checks stored text measures a copy with the NULs replaced.
 - drizzle-kit ends a CHECK at its first `;` in the SQL it writes. Take the whole expression from the snapshot.
 - Give a column a DEFAULT only when an insert leaves it out. Otherwise the database accepts a row that forgot the value.
@@ -59,7 +61,7 @@ On Cloudflare the previous Worker serves the migrated database until the new one
 ## Deleting an Item
 
 - The delete is guarded on the library, the session, the Item revision and a deadline, because the page cannot tell whether a request without an answer ran.
-- Titles and Summaries copied into the `inputs` of an open Grok Bot task outlive the Item. Only a withdrawal by the Daily check removes them.
+- Titles and Key points copied into the `inputs` of an open Grok Bot task outlive the Item. Only a withdrawal by the Daily check removes them.
 
 ## Files
 

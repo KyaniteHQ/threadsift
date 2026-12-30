@@ -6,6 +6,7 @@ import { aiButtons } from "./ai-buttons.ts";
 import { AiFields } from "./AiFields.tsx";
 import { ProviderNotes } from "./AiNotes.tsx";
 import { AiOutcome } from "./AiOutcome.tsx";
+import { ReadingLanguagePicker } from "./ReadingLanguagePicker.tsx";
 import { useAiForm } from "./use-ai-form.ts";
 
 export function AiForm({
@@ -25,6 +26,7 @@ export function AiForm({
         <SettingsActions running={running} buttons={aiButtons(view, form, saveReasonId)} />
       </SettingsForm>
       <AiOutcome outcome={form.outcome} />
+      <ReadingLanguagePicker initial={view.language} />
     </>
   );
 }

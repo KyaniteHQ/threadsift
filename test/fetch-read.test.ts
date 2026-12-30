@@ -18,9 +18,9 @@ import { atClock } from "./clock-fixtures.ts";
 import { recordingFetcher } from "./fetcher-record.ts";
 import { Instance } from "./instance.ts";
 import { paste, until } from "./library-fixtures.ts";
-import { oldRedditItem, redditAddressOf } from "./old-reddit-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
 import { keepPassage, textHolding } from "./passage-fixtures.ts";
+import { redditItem, redditAddressOf } from "./reddit-fixtures.ts";
 import { withSteppedClock } from "./stepped-clock.ts";
 
 const DEADLINE_MS = 10_000;
@@ -31,7 +31,6 @@ const SENT_LATER = {
   title: "Growing",
   topic: "Reading",
   tags: ["sent"],
-  summary: "A Digest that came with the link.",
   keyPoints: ["One point"],
 };
 
@@ -128,7 +127,7 @@ describe("what a fetch job reads, and from whom", () => {
 
   it("never asks a plug-in for a Reddit post, because its text is not read", async () => {
     const { asked, ports } = recordingPorts();
-    const id = oldRedditItem(instance, "plugged");
+    const id = redditItem(instance, "plugged");
     const job = await claimedFetch(id, redditAddressOf("plugged"));
 
     await readJob(ports, job, null, AbortSignal.timeout(DEADLINE_MS));
@@ -226,7 +225,7 @@ describe("what a fetch job reads, and from whom", () => {
       await until(
         "the Digest sent with the link is stored",
         () => instance.detail(id),
-        ({ digest }) => digest?.summary === SENT_LATER.summary,
+        ({ digest }) => digest?.keyPoints[0] === SENT_LATER.keyPoints[0],
       );
     } finally {
       await site.stop();

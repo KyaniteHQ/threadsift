@@ -43,7 +43,6 @@ const ViewSchema = z.discriminatedUnion("filter", [
 type CommentsFilter = z.infer<typeof ViewSchema>;
 
 export const CommentsViewSchema = z.object({
-  archive: z.object({ at: WholeCount, withPost: z.boolean() }).nullable(),
   received: WholeCount,
   nodes: z.array(CommentNodeSchema).readonly(),
   view: ViewSchema,
@@ -68,7 +67,6 @@ export interface CommentRow {
 }
 
 export interface ThreadReport {
-  readonly archive: Readonly<CommentsView["archive"]>;
   readonly published: boolean;
   readonly digest: {
     readonly outcome: DigestOutcome;
@@ -79,7 +77,6 @@ export interface ThreadReport {
 }
 
 export const NO_COMMENTS: CommentsView = {
-  archive: null,
   received: 0,
   nodes: [],
   view: { filter: "absent" },
@@ -209,7 +206,7 @@ function viewOf(
 
 export function commentsViewOf(
   rows: ReadonlyArray<CommentRow>,
-  { archive, published, digest }: Readonly<ThreadReport>,
+  { published, digest }: Readonly<ThreadReport>,
 ): CommentsView {
   const comments = rows.filter((row) => row.kind === "comment");
 
@@ -222,7 +219,6 @@ export function commentsViewOf(
   const view = viewOf({ published, digest }, counts);
 
   return {
-    archive,
     received: counts.received,
     nodes: view.filter === "removed" ? [] : visibleNodes(rows),
     view,

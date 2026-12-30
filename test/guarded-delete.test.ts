@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { sql } from "drizzle-orm";
 import { it, vi } from "vitest";
 
-import { topicPages } from "../src/core/schema/schema.ts";
 import { SOON_MS, deletePress, everyRow, isStored, signInOf } from "./guarded-delete-fixtures.ts";
 import type { Press } from "./guarded-delete-fixtures.ts";
 import { inOrder } from "./library-fixtures.ts";
@@ -25,24 +24,6 @@ for (const target of TARGETS) {
     assert.equal(await isStored(db, other), true);
   });
 }
-
-it("deletes the Topic overviews made from the Item along with it, also the one of a Topic that it left, and no other", async (t) => {
-  const { instance } = await container(t);
-  const { db } = instance.core;
-  const [id, other] = [await storedItem(db), await storedItem(db)];
-
-  await db.run(
-    sql`insert into topics (id, key, name) values (1, 'left', 'Left'), (2, 'other', 'Other')`,
-  );
-  await db.run(sql`insert into topic_pages (topic_id, overview, revision, built_from) values
-    (1, 'Made from both.', 1, json_array(json_object('item', ${other}, 'digest', 1), json_object('item', ${id}, 'digest', 2))),
-    (2, 'Made from the other.', 1, json_array(json_object('item', ${other}, 'digest', 1)))`);
-
-  assert.deepEqual(await deletePress(instance, id), { status: 200, outcome: "deleted" });
-  assert.deepEqual(await db.select({ topicId: topicPages.topicId }).from(topicPages), [
-    { topicId: 2 },
-  ]);
-});
 
 it("refuses a delete with the first reason that holds, changes no table and starts no cleanup", async (t) => {
   const { instance } = await container(t);

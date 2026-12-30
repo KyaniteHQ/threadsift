@@ -347,7 +347,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     instance.database.script(`
       insert into items (id, source, kind, normalized_url, original_url, saved_at, post_text) values
         (${String(itemId)}, 'article', 'article', 'https://a.example/x', 'https://a.example/x', 1, 'Own words.');
-      insert into digests (item_id, title, summary, key_points, generation, created_at) values (${String(itemId)}, 'One', 'First.', '[]', 0, 1);
+      insert into digests (item_id, title, key_points, generation, created_at) values (${String(itemId)}, 'One', '[]', 0, 1);
       insert into digest_x_posts (item_id, id) values (${String(itemId)}, '${quoted}');
       insert into x_posts (item_id, id, role, position, author, start, length) values (${String(itemId)}, '${quoted}', 'quoted', 0, 'carol', 0, 3);
     `);

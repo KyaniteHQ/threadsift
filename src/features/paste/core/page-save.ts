@@ -1,4 +1,4 @@
-import type { Digest } from "../../../core/contract/digest-schema.ts";
+import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { byteSize } from "../../../core/contract/format.ts";
 import { itemAddressFor } from "../../../core/contract/link-place.ts";
@@ -44,7 +44,7 @@ export function pageLinkRefusal(absoluteUrl: string): Invalid<"page"> | null {
 export async function savePage(
   ports: Ports,
   absoluteUrl: string,
-  digest: Digest | undefined,
+  digest: SuppliedDigest | undefined,
   page: SuppliedPage,
   caller: Caller,
   policy: ContentPolicy,

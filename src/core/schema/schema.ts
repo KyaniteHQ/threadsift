@@ -29,35 +29,15 @@ export { bookmarkWindow, imports } from "./import-tables.ts";
 
 export { libraryChanges, restoreChanges } from "./library-change-tables.ts";
 
-export { logEntries, logStart } from "./log-tables.ts";
-
 export { type MediaRow, media } from "./media-tables.ts";
 
 export { notes } from "./note-tables.ts";
-
-export { openrouterConnectTransactions } from "./openrouter-tables.ts";
-
-export { redditAccount } from "./reddit-account-tables.ts";
-
-export { redditSettings } from "./reddit-tables.ts";
 
 export { threadComments, threads, xAuthors, xPosts } from "./thread-tables.ts";
 
 export { xApiItemSpend, xApiSettings, xApiSpend, xChecks } from "./x-api-tables.ts";
 
 export { pendingPages } from "./pending-page-tables.ts";
-
-export { disagreementPins, pins } from "./pin-tables.ts";
-
-export {
-  highlightLostProposals,
-  itemsDisagreeProposals,
-  mergeRuns,
-  overviewGapProposals,
-  proposals,
-  tagMergeProposals,
-  topicMergeProposals,
-} from "./proposal-tables.ts";
 
 export { relatedItems } from "./related-tables.ts";
 
@@ -66,10 +46,6 @@ export { type RestoreRow, itemFileObjects, restoreRuns } from "./restore-tables.
 export { UninitializedDatabase } from "./schema-checks.ts";
 
 export { searchParts } from "./search-tables.ts";
-
-export { topicChecks, topicPages } from "./topic-tables.ts";
-
-export { vaultSettings, mirrorNotes, mirrorFiles } from "./vault-tables.ts";
 
 export { AUTO_INSTALL_DEFAULT, threadsiftBot } from "./threadsift-bot-tables.ts";
 

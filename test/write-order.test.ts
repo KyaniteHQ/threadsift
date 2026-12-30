@@ -28,7 +28,7 @@ describe("writes of one batch that depend on the write before them", () => {
     const itemId = await namedItem(instance, POST, quoting(POST, QUOTED), true);
 
     instance.database.exec(
-      "insert into ai_tasks (kind, inputs, input_revision, executor, deadline, state, result, item_id, purpose) values ('digest', 'the post', 0, 'http', 1, 'done', 'its summary', ?, 'work')",
+      "insert into ai_tasks (kind, inputs, input_revision, executor, deadline, state, result, item_id, purpose) values ('digest', 'the post', 0, 'http', 1, 'done', 'its answer', ?, 'work')",
       itemId,
     );
     await reportedGone(instance, POST);
@@ -89,13 +89,16 @@ describe("writes of one batch that depend on the write before them", () => {
     assert.deepEqual((await picturesOf(instance, itemId)).rows, [["someone", null, "failed"]]);
   });
 
-  it("drops the Related Items that were picked from a Digest that a new one replaces", async () => {
+  it("drops the Related Items that were picked for a text that a new one replaces", async () => {
     const source = await paste(instance, "source", { title: "Before" });
     const other = await paste(instance, "other", { title: "Other" });
 
-    seedPair(instance, source, other, 0, "Picked from the old Digest.");
-    seedPair(instance, other, source, 0, "Picked from the old Digest.");
-    assert.equal(await paste(instance, "source", { title: "After" }), source);
+    seedPair(instance, source, other, 0, "Picked for the old text.");
+    seedPair(instance, other, source, 0, "Picked for the old text.");
+    assert.equal(
+      await paste(instance, "source", { title: "After", postText: "Another text." }),
+      source,
+    );
     assert.deepEqual([...pairsOf(instance, source), ...pairsOf(instance, other)], []);
     assert.deepEqual(
       instance.database.rows(

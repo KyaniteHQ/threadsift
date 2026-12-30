@@ -6,13 +6,13 @@ import type { Source } from "../../../core/contract/item-contract.ts";
 import {
   COMMENTS_TITLE,
   CONTEXT_LABEL,
+  FROM_COMMENTS_LABEL,
   HIGHLIGHTS_TITLE,
   KEY_POINTS_LABEL,
   NOTE_TITLE,
   NOT_FOUND,
   SECTION_TITLES,
   STUB_TEXTS,
-  SUMMARY_LABEL,
   UNTITLED,
   handleOf,
 } from "../../../core/contract/reader-text.ts";
@@ -42,16 +42,15 @@ interface NoteHighlight {
 export interface ItemNoteInput extends Readonly<
   Pick<
     ItemDetail,
-    "id" | "source" | "kind" | "author" | "community" | "postedAt" | "savedAt" | "postText"
+    "id" | "source" | "kind" | "author" | "community" | "postedAt" | "savedAt" | "postText" | "tags"
   >
 > {
   readonly fetchedAt: number | null;
   readonly url: string;
   readonly topic: string | null;
-  readonly tags: ReadonlyArray<string>;
   readonly title: string | null;
-  readonly summary: string | null;
   readonly keyPoints: ReadonlyArray<string>;
+  readonly fromComments: ReadonlyArray<string>;
   readonly highlights: ReadonlyArray<NoteHighlight>;
   readonly note: string | null;
   readonly storedImages: ReadonlyArray<string>;
@@ -92,14 +91,18 @@ function highlightLines({ exact, found }: Readonly<NoteHighlight>): Array<string
   return [...quotedLines(plainMarkdown(exact)), ...(found ? [] : ["", `*${NOT_FOUND}*`])];
 }
 
-function keyPointLines(point: string): Array<string> {
-  return splitLines(plainMarkdown(point)).map((line, at) => (at === 0 ? `- ${line}` : `  ${line}`));
+function listLines(text: string): Array<string> {
+  return splitLines(plainMarkdown(text)).map((line, at) => (at === 0 ? `- ${line}` : `  ${line}`));
 }
 
 function section(heading: string, blocks: ReadonlyArray<ReadonlyArray<string>>): Array<string> {
   return blocks.length === 0
     ? []
     : [`## ${heading}`, "", ...blocks.flatMap((lines) => [...lines, ""])];
+}
+
+function listSection(heading: string, lines: ReadonlyArray<string>): Array<string> {
+  return section(heading, lines.length === 0 ? [] : [lines.flatMap((line) => listLines(line))]);
 }
 
 function markers(count: number): string {
@@ -155,13 +158,8 @@ export function itemNote(input: Readonly<ItemNoteInput>, linkOf: LinkOf): string
   const body = [
     `# ${titleOf(input)}`,
     "",
-    ...(input.summary === null
-      ? []
-      : [`## ${SUMMARY_LABEL}`, "", plainMarkdown(input.summary), ""]),
-    ...section(
-      KEY_POINTS_LABEL,
-      input.keyPoints.length === 0 ? [] : [input.keyPoints.flatMap(keyPointLines)],
-    ),
+    ...listSection(KEY_POINTS_LABEL, input.keyPoints),
+    ...listSection(FROM_COMMENTS_LABEL, input.fromComments),
     ...section(HIGHLIGHTS_TITLE, input.highlights.map(highlightLines)),
     ...(input.note === null ? [] : [`## ${NOTE_TITLE}`, "", plainMarkdown(input.note), ""]),
     ...(postText === null ? [] : [`## ${SECTION_TITLES[input.kind]}`, "", render(postText), ""]),

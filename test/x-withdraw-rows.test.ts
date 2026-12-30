@@ -19,7 +19,7 @@ const COUNTED = {
 };
 
 const UNDIGESTED = { digests: 0, item_tags: 0, supplied_digests: 0 };
-const DERIVED = ["comment", "digest-title", "summary", "tags"];
+const DERIVED = ["comment", "digest-title", "key-points", "tags"];
 const EMPTIED = {
   marks: ["own words", "quoted words", "later words", "kept words", "plain words"],
   search: [...DERIVED, "post-text", "title"],
@@ -84,7 +84,7 @@ const REMOVALS = [
     before: ({ itemId, plain }) => `
       delete from thread_comments where item_id = ${String(itemId)} and id = '${plain}';
       update highlights set exact = '${REPEATED}' where item_id = ${String(itemId)} and comment_id = '${plain}';
-      update digests set summary = 'He says that ${REPEATED}.' where item_id = ${String(itemId)}`,
+      update digests set key_points = '["He says that ${REPEATED}"]' where item_id = ${String(itemId)}`,
     lost: {
       marks: ["plain words"],
       search: DERIVED,
@@ -98,7 +98,7 @@ const REMOVALS = [
     before: ({ itemId, plain }) => `
       delete from thread_comments where item_id = ${String(itemId)} and id = '${plain}';
       update highlights set prefix = 'a copy of the file ', exact = 'opens', suffix = ' after every single restore' where item_id = ${String(itemId)} and comment_id = '${plain}';
-      update digests set summary = 'He says that ${REPEATED}.' where item_id = ${String(itemId)}`,
+      update digests set key_points = '["He says that ${REPEATED}"]' where item_id = ${String(itemId)}`,
     lost: {
       marks: ["plain words"],
       search: DERIVED,

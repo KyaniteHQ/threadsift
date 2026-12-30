@@ -25,14 +25,14 @@ tags: ["sqlite", "backup"]
 
 # A \\*plain\\* title
 
-## Summary
-
-What the thread says.
-
 ## Key points
 
 - The first point
 - The second point
+
+## From the comments
+
+- What a reply adds
 
 ## Highlights
 
@@ -110,8 +110,8 @@ describe("the layout of an Item note", () => {
         topic: "Storage",
         tags: ["sqlite", "backup"],
         title: "A *plain* title",
-        summary: "What the thread says.",
         keyPoints: ["The first point", "The second point"],
+        fromComments: ["What a reply adds"],
         highlights: [
           { exact: "A sentence that is still there", found: true },
           { exact: "A sentence that is gone", found: false },
@@ -149,8 +149,8 @@ describe("the layout of an Item note", () => {
         topic: null,
         tags: [],
         title: null,
-        summary: null,
         keyPoints: ["One point\non two lines"],
+        fromComments: [],
         highlights: [],
         note: null,
         postText: `![other](${FILE_ROUTE}${OTHER_IMAGE})`,
@@ -176,7 +176,7 @@ describe("the layout of an Item note", () => {
   });
 });
 
-const noteBodyOf = (summary: string, postText: string) =>
+const noteBodyOf = (keyPoint: string, postText: string) =>
   itemNote(
     {
       id: 9,
@@ -191,8 +191,8 @@ const noteBodyOf = (summary: string, postText: string) =>
       topic: null,
       tags: [],
       title: "A title",
-      summary,
-      keyPoints: [],
+      keyPoints: [keyPoint],
+      fromComments: [],
       highlights: [],
       note: null,
       postText,
@@ -204,12 +204,12 @@ const noteBodyOf = (summary: string, postText: string) =>
     .split("# A title\n\n")
     .at(-1);
 
-it("shows the words of a summary and a post as words, not as formatting that a note app hides or draws", () => {
+it("shows the words of a key point and a post as words, not as formatting that a note app hides or draws", () => {
   assert.equal(
     noteBodyOf("Uses *stars*, <b>tags</b> and [[a link]].", "Use %%cell magic%% in notebooks."),
-    `## Summary
+    `## Key points
 
-Uses \\*stars\\*, &lt;b\\>tags&lt;/b\\> and \\[\\[a link\\]\\].
+- Uses \\*stars\\*, &lt;b\\>tags&lt;/b\\> and \\[\\[a link\\]\\].
 
 ## Page text
 
@@ -218,12 +218,12 @@ Use &#37;&#37;cell magic&#37;&#37; in notebooks.
   );
   assert.equal(
     noteBodyOf("Short.", "See ![a *drawing*](javascript:alert) here."),
-    "## Summary\n\nShort.\n\n## Page text\n\nSee a drawing here.\n",
+    "## Key points\n\n- Short.\n\n## Page text\n\nSee a drawing here.\n",
   );
 });
 
 it("leaves out the heading of a post whose text is blank", () => {
-  assert.equal(noteBodyOf("Short.", " \n "), "## Summary\n\nShort.\n");
+  assert.equal(noteBodyOf("Short.", " \n "), "## Key points\n\n- Short.\n");
 });
 
 it("names a note file by its title in any script, cut at 80 characters and 240 bytes", () => {

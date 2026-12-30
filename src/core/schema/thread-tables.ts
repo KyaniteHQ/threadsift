@@ -10,11 +10,13 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
-import { COMMENT_KINDS, THREAD_SOURCES } from "../contract/item-contract.ts";
+import { COMMENT_KINDS } from "../contract/item-contract.ts";
 import { X_POST_ROLES } from "../contract/x-post-contract.ts";
 import { items } from "./item-tables.ts";
 import { media } from "./media-tables.ts";
 import { listed, literal } from "./schema-checks.ts";
+
+const THREAD_SOURCES = ["x"] as const;
 
 export const threads = sqliteTable(
   "threads",
@@ -23,9 +25,6 @@ export const threads = sqliteTable(
     source: text("source", { enum: THREAD_SOURCES }).notNull(),
     generation: integer("generation").notNull(),
     reported: integer("reported"),
-    archivedAt: integer("archived_at"),
-    linkedUrl: text("linked_url"),
-    postLink: text("post_link"),
   },
   (table) => [
     primaryKey({ columns: [table.itemId, table.generation] }),
@@ -33,11 +32,7 @@ export const threads = sqliteTable(
       columns: [table.itemId, table.source],
       foreignColumns: [items.id, items.source],
     }).onDelete("cascade"),
-    check("threads_source_check", sql`${table.source} in (${listed(THREAD_SOURCES)})`),
-    check(
-      "threads_reddit_columns",
-      sql`${table.source} = ${literal("reddit")} or (${table.linkedUrl} is null and ${table.postLink} is null and ${table.archivedAt} is null)`,
-    ),
+    check("threads_source_check", sql`${table.source} = ${literal("x")}`),
   ],
 );
 
@@ -67,7 +62,7 @@ export const threadComments = sqliteTable(
       columns: [table.itemId, table.source],
       foreignColumns: [items.id, items.source],
     }).onDelete("cascade"),
-    check("thread_comments_source_check", sql`${table.source} in (${listed(THREAD_SOURCES)})`),
+    check("thread_comments_source_check", sql`${table.source} in (${listed(["reddit", "x"])})`),
   ],
 );
 

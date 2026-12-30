@@ -49,7 +49,6 @@ describe("the state of the Digests", () => {
     await stored.db.insert(digests).values({
       itemId,
       title: "Its Digest",
-      summary: "Short.",
       keyPoints: [],
       generation,
       createdAt: 1,

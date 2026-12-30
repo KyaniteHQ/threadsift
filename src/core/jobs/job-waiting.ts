@@ -12,8 +12,8 @@ import {
   AI_WORK,
   GROK_BOT_WAIT,
   INTAKE_JOB_KINDS,
-  ITEM_JOB_KINDS,
   JOB_KINDS,
+  READS_OTHER_ITEMS,
 } from "../contract/job-contract.ts";
 import type { JobKind, WaitReason } from "../contract/job-contract.ts";
 import { resultsOf } from "../kernel/batch-results.ts";
@@ -21,7 +21,7 @@ import type { ResultOf } from "../kernel/batch-results.ts";
 import type { Database } from "../kernel/database.ts";
 import { guardedResults } from "../kernel/guards.ts";
 import { jobIs, jobOpen } from "../schema/job-tables.ts";
-import { listed } from "../schema/schema-checks.ts";
+import { listed, literal } from "../schema/schema-checks.ts";
 import { aiTasks, items, jobs } from "../schema/schema.ts";
 import type { DeferredOutcome, JobPorts } from "./job-outcome.ts";
 import { enqueueRows } from "./job-rows.ts";
@@ -114,7 +114,7 @@ type MovedInput =
 function jobsReading(moved: MovedInput): SQL {
   return moved.kind === "item-content"
     ? sql`${jobs.kind} = 'digest' and ${jobs.itemId} = ${moved.itemId}`
-    : sql`${jobs.kind} not in (${listed(ITEM_JOB_KINDS)})`;
+    : sql`${jobs.kind} = ${literal(READS_OTHER_ITEMS)}`;
 }
 
 const AWAITS_ANSWER = sql`exists (select 1 from ${aiTasks} where ${aiTasks.jobId} = ${jobs.id} and ${aiTasks.executor} = ${GROK_BOT_EXECUTOR} and ${UNANSWERED})`;

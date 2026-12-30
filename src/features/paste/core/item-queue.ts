@@ -1,7 +1,7 @@
 import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import type { Digest } from "../../../core/contract/digest-schema.ts";
+import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import type { Link } from "../../../core/contract/links.ts";
 import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -24,7 +24,7 @@ export interface Saved {
 }
 
 export interface Paste extends Pasted {
-  readonly digest: Digest | undefined;
+  readonly digest: SuppliedDigest | undefined;
 }
 
 export function foundItem(item: ListedItemRow | undefined, normalizedUrl: string): ListedItemRow {

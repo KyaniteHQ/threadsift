@@ -73,7 +73,7 @@ The page at `/bot-setup` that connects the Threadsift bot to an Instance.
 _Avoid_: Bot wizard, onboarding, integration page
 
 **Digest**:
-The agent's output for one Item, stored apart from the fetched content: clean title, Topic, Tags, Summary, Key points and the ids of Kept comments. A caller may send one with a Paste.
+The agent's output for one Item, stored apart from the fetched content: clean title, Topic, Tags, Key points and the lines From the comments. A part with nothing to say is empty. A caller may send one with a Paste.
 _Avoid_: Analysis, enrichment, AI output
 
 **AI task**:
@@ -98,13 +98,17 @@ _Avoid_: Similar item, backlink, recommendation
 
 ### Reading
 
-**Summary**:
-Two lines covering the Item and what its Kept comments concluded.
-_Avoid_: Description, excerpt, TL;DR
-
 **Key points**:
-The short list of points under the Summary.
-_Avoid_: Highlights, takeaways
+Up to 5 sentences that say what the post itself says, above its original text.
+_Avoid_: Summary, highlights, takeaways
+
+**From the comments**:
+Up to 3 sentences under the Key points, each saying what one Kept comment adds.
+_Avoid_: Comment summary, top comments
+
+**Reading language**:
+The language of the titles, Topics, Tags, Key points and lines From the comments that the agent writes. The original text stays in its own.
+_Avoid_: Locale, translation, interface language
 
 **Kept comment**:
 A comment the agent kept because it adds something, such as a fact, a fix, experience or a counterargument.

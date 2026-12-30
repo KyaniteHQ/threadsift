@@ -15,7 +15,7 @@ export async function sendVerificationDigest(
 ): Promise<number | null> {
   const started = await startBotTask(ports, owner, {
     kind: sample.kind,
-    inputs: sample.prepareInput(VERIFY_INPUT),
+    inputs: VERIFY_INPUT,
     inputRevision: 1,
     context: null,
     ...limits,

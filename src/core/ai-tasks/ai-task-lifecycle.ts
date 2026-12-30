@@ -7,7 +7,6 @@ import type { Database } from "../kernel/database.ts";
 import { aiTasks } from "../schema/schema.ts";
 import {
   ANSWERED,
-  ENDED_CONTEXT,
   GROK_BOT_EXECUTOR,
   NOT_SENT,
   OPEN,
@@ -44,10 +43,6 @@ const MOVES = {
 
 type Move = keyof typeof MOVES;
 
-const ENDS: ReadonlySet<State> = new Set(["done", "failed"]);
-
-const ENDED_TEXT = { ...TEXT_DROPPED, context: ENDED_CONTEXT } as const;
-
 const ABANDONED_AFTER_MS = DAY_MS;
 
 const ABANDONED_REFUSAL = "abandoned";
@@ -73,11 +68,9 @@ function movable(move: Move, scope: Readonly<SQLWrapper>): SQL {
 }
 
 function moved(db: Database, move: Move, scope: Readonly<SQLWrapper>, set: Setting = {}) {
-  const { to } = MOVES[move];
-
   return db
     .update(aiTasks)
-    .set({ ...(ENDS.has(to) ? ENDED_TEXT : TEXT_DROPPED), ...set, state: to })
+    .set({ ...TEXT_DROPPED, ...set, state: MOVES[move].to })
     .where(movable(move, scope));
 }
 

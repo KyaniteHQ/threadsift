@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 
 import type { AiRefused } from "../../../src/core/contract/ai-contract.ts";
-import type { Digest } from "../../../src/core/contract/digest-schema.ts";
+import type { VerifiedDigest } from "../../../src/core/contract/ai-settings-contract.ts";
 import { GROK_BOT_PROVIDER } from "../../../src/core/contract/provider-families.ts";
 import type { CliProvider, Provider } from "../../../src/core/contract/provider-families.ts";
 import { filled } from "../base/filled.ts";
@@ -13,7 +13,7 @@ import { lacksCustomChoice, settingsInput } from "./ai-form-input.ts";
 import { AI_TEXT, rejectedSentence, signedOutSentence, unavailableSentence } from "./ai-text.ts";
 import { useAiFields } from "./use-ai-fields.ts";
 
-type AiOutcome = Outcome & { readonly digest?: Digest };
+type AiOutcome = Outcome & { readonly digest?: VerifiedDigest };
 
 const FAILED = { save: AI_TEXT.saveFailed, verify: AI_TEXT.verifyFailed } as const;
 

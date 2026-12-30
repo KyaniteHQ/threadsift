@@ -22,7 +22,7 @@ const IMAGE_BYTES = 2 * 1024 * 1024;
 
 const ROWS = [
   "select id, title, post_text from items order by id",
-  "select item_id, title, summary from digests order by item_id",
+  "select item_id, title, key_points from digests order by item_id",
   "select id, item_id, exact from highlights order by id",
   "select item_id, file_key, size from media order by item_id, position",
   "select item_id, body from notes order by item_id",

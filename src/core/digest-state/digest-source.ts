@@ -1,4 +1,4 @@
-import { and, isNotNull, ne, or, sql } from "drizzle-orm";
+import { isNotNull, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { items, threadComments } from "../schema/schema.ts";
@@ -8,10 +8,5 @@ function eligibleComments(): SQL {
 }
 
 export function hasDigestSource() {
-  return (
-    and(
-      ne(items.source, "reddit"),
-      or(isNotNull(items.postText), isNotNull(items.postTextKey), eligibleComments()),
-    ) ?? sql`0`
-  );
+  return or(isNotNull(items.postText), isNotNull(items.postTextKey), eligibleComments()) ?? sql`0`;
 }

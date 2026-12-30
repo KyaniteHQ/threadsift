@@ -1,6 +1,8 @@
 import { withCleanup } from "../../src/core/kernel/failure-log.ts";
+import { HARD_ITEMS } from "./hard-items.ts";
 import { startInstance } from "./instance.ts";
 import type { Instance } from "./instance.ts";
+import { X_ITEMS } from "./library-x.ts";
 import type { Resources } from "./resources.ts";
 import { launchRig } from "./rig.ts";
 import type { Rig } from "./rig.ts";
@@ -15,7 +17,11 @@ export interface Seeded {
 }
 
 export async function seeded(root: string, rig: Readonly<Rig>, held: Resources): Promise<Seeded> {
-  const provider = held.own(await startStubProvider(), "stub Provider", (stub) => stub.stop());
+  const provider = held.own(
+    await startStubProvider([...X_ITEMS, ...HARD_ITEMS]),
+    "stub Provider",
+    (stub) => stub.stop(),
+  );
   const instance = await startInstance(root, rig.scratch, held, provider.address);
   const ids = await seedLibrary(instance);
 

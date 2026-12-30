@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { z } from "zod";
 
+import { queuedJob } from "./bot-task-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
 
@@ -39,6 +40,11 @@ const JobSchema = z.object({
   state: z.string(),
   attempts: z.number(),
 });
+
+export function openPick(instance: Instance, itemId: number): void {
+  queuedJob(instance, { kind: "related_pick", itemId });
+  instance.core.jobs.wake();
+}
 
 export function pickJobs(instance: Instance, itemId: number) {
   return instance.database.rows(

@@ -39,7 +39,6 @@ const ROWS: Readonly<Partial<Record<TableName, ReadonlyArray<Row>>>> = {
 interface TextColumn {
   readonly table: TableName;
   readonly name: string;
-  readonly isJson: boolean;
 }
 
 const TEXT_COLUMNS: ReadonlyMap<string, TextColumn> = new Map(
@@ -49,13 +48,8 @@ const TEXT_COLUMNS: ReadonlyMap<string, TextColumn> = new Map(
     assert.ok(held !== undefined, table);
 
     return getTableConfig(held).columns.flatMap((column) =>
-      column.getSQLType() === "text"
-        ? [
-            [
-              `${table}.${column.name}`,
-              { table, name: column.name, isJson: column.dataType === "json" },
-            ] as const,
-          ]
+      column.getSQLType().startsWith("text")
+        ? [[`${table}.${column.name}`, { table, name: column.name }] as const]
         : [],
     );
   }),
@@ -73,14 +67,14 @@ const NameSchema = z.object({ name: z.string() });
 
 const REFUSED = /constraint failed/u;
 
-function holding({ isJson }: TextColumn, cell: Row[string] | undefined, text: string): string {
-  if (!isJson) return text;
+function holding(cell: Row[string] | undefined, text: string): string {
+  if (typeof cell !== "string" || !cell.startsWith("[")) return text;
 
-  const filled = JSON.stringify(JSON.parse(String(cell ?? null)), (_key, value: Json) =>
-    typeof value === "string" ? text : value,
+  const filled = JSON.stringify(JSON.parse(cell), (key, value: Json) =>
+    typeof value === "string" && key !== "comment" ? text : value,
   );
 
-  return filled === "[]" || filled === "null" ? JSON.stringify([text]) : filled;
+  return filled === "[]" ? JSON.stringify([text]) : filled;
 }
 
 export async function notedLibrary() {
@@ -140,7 +134,7 @@ export async function notedLibrary() {
 
       fill(column.table, (row) => ({
         ...row,
-        [column.name]: holding(column, row[column.name], nextText()),
+        [column.name]: holding(row[column.name], nextText()),
       }));
     },
 
