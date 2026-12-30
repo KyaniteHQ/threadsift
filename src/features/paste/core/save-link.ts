@@ -132,13 +132,15 @@ async function storeUnopened(
 ): Promise<ReadonlySet<string>> {
   if (links.length === 0) return new Set();
 
+  const mark = crypto.randomUUID();
   const row = storedUnopened(
     db,
     trying,
     links.map((link) => unopenedRow(link)),
+    mark,
   );
   const replaced = links.flatMap(({ paste }) =>
-    replacedBy(paste).map((old) => ({ old, replacement: keyOf(paste) })),
+    replacedBy(paste).map((old) => ({ old, replacement: keyOf(paste), mark })),
   );
   const stored = await commit(
     db,

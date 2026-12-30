@@ -8,6 +8,7 @@ import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { dueTries } from "../src/core/waiting-links/waiting-rows.ts";
 import { tokensWithRoom } from "../src/features/access/core/agent-token-budget.ts";
 import { pasteLinksThenSaveCursor } from "../src/features/paste/core/batch-paste.ts";
+import { linksBegun } from "../src/features/paste/core/links-held.ts";
 import { saveItem } from "../src/features/paste/core/save-link.ts";
 import { createAgentToken } from "./agent-token.ts";
 import { codesOf, outcomesOf, storedItems } from "./batch-fixtures.ts";
@@ -514,10 +515,27 @@ describe("a call for a link that the library holds changes nothing after another
     assert.deepEqual(await waitingUrls(instance), [LATE]);
   });
 
+  it("Fix address leaves the old link when a newer try took the new one", async (t) => {
+    let act: (() => Promise<object>) | null = null;
+    const { instance } = await instanceBefore(t, HOSTS, async () => {
+      await act?.();
+
+      return answers(502);
+    });
+
+    await save(instance, LATE);
+    await save(instance, NEW);
+    act = () => linksBegun(instance.core.db, [NEW]);
+    await save(instance, NEW, LATE);
+    assert.deepEqual(await waitingUrls(instance), [NEW, LATE]);
+  });
+
   it("a library that a Restore brought gets no cursor of a batch", async (t) => {
     const instance = await holding(t);
 
-    between(instance, () => void restored(instance));
+    between(instance, () => {
+      between(instance, () => void restored(instance));
+    });
     assert.deepEqual(
       await pasteLinksThenSaveCursor(
         instance.core,

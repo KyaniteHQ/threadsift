@@ -188,12 +188,14 @@ type PasteOptions = Readonly<{
 
 function usePasteSaving({
   typed,
+  setValue,
   shown,
   queue: { next, taken },
   ...inputs
 }: Readonly<
   SaveInputs & {
     typed: () => ReadonlyArray<string>;
+    setValue: (value: string) => void;
     shown: Readonly<Shown> | null;
     queue: PasteQueue;
     landed: () => void;
@@ -219,12 +221,13 @@ function usePasteSaving({
       if (links.length > 1) {
         sendAll(links);
       } else if (url !== "") {
+        setValue(url);
         guard(() => saveValue({ kind: "paste", url }, "field"));
       } else if (!saving) {
         void saveValue({ kind: "paste", url }, "field");
       }
     },
-    [guard, saveValue, saving, sendAll, typed],
+    [guard, saveValue, saving, sendAll, setValue, typed],
   );
 
   const retry = useCardRetry(shown, guard, saveValue, send);
@@ -262,6 +265,7 @@ export function usePaste({ save, focusOnMount, items, queue, open, toCard, lande
     numbered,
     cleared,
     typed,
+    setValue,
     queue,
     save,
     open,

@@ -44,11 +44,13 @@ export const GITHUB_REPO_CELLS = {
   topics: z.string().refine((text) => isNameList(text)),
 } as const satisfies Readonly<Record<string, z.ZodType>>;
 
+const WithoutCredentialsSchema = HttpUrlSchema.pipe(
+  z.string().refine((address) => itemAddressFor(address, "owner") === address),
+);
+
 export const WAITING_LINK_CELLS = {
-  normalized_url: HttpUrlSchema,
-  typed_url: HttpUrlSchema.pipe(
-    z.string().refine((typed) => itemAddressFor(typed, "owner") === typed),
-  ),
+  normalized_url: WithoutCredentialsSchema,
+  typed_url: WithoutCredentialsSchema,
   state: z.enum(WAITING_STATES),
 } as const satisfies Readonly<Record<string, z.ZodType>>;
 

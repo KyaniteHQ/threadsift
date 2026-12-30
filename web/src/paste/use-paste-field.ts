@@ -1,7 +1,7 @@
 import { useCallback, useRef } from "react";
 import type { ClipboardEvent, Dispatch, DragEvent, SetStateAction } from "react";
 
-import { WHOLE_LINK, linksOf } from "../../../src/core/contract/import-list.ts";
+import { linksOf } from "../../../src/core/contract/import-list.ts";
 import type { NoticeKey } from "../base/text.ts";
 import { useTicket } from "../base/use-ticket.ts";
 import { isRunning } from "./shown.ts";
@@ -20,7 +20,7 @@ function linksTyped(value: string, picked: Picked | null): ReadonlyArray<string>
   const typed = value.trim();
   const links = linksOf(typed);
 
-  return links.length > 1 || (links.length === 1 && !WHOLE_LINK.test(typed)) ? links : [typed];
+  return links.length > 0 ? links : [typed];
 }
 
 const sameLinks = (left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean =>

@@ -239,10 +239,13 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
   });
 
   it("refuses a Waiting link with a user name and a password in its address", () => {
-    assert.notEqual(
-      verdictOf("waiting_links", { typed_url: "https://ada:quill@late.test/" }),
-      "valid",
-    );
+    for (const column of ["normalized_url", "typed_url"]) {
+      assert.notEqual(
+        verdictOf("waiting_links", { [column]: "https://ada:quill@late.test/" }),
+        "valid",
+        column,
+      );
+    }
   });
 
   it("refuses a Highlight whose quote is empty or whose context has no end", () => {

@@ -10,7 +10,7 @@ const LINK_COLUMNS: ReadonlySet<string> = new Set(["permalink", "url"]);
 
 const BYTE_ORDER_MARK = "\uFEFF";
 
-export const WHOLE_LINK = /^https?:\/\/\S+$/iu;
+const WHOLE_LINK = /^https?:\/\/\S+$/iu;
 
 const RELATIVE_PERMALINK = /^\/(?!\/)/u;
 

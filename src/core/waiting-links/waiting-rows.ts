@@ -84,17 +84,22 @@ export function waitingLinksRemoved(db: Database, normalizedUrls: ReadonlyArray<
 
 export function waitingLinkReplaced(
   db: Database,
-  { old, replacement }: Readonly<{ old: string; replacement: string }>,
+  { old, replacement, mark }: Readonly<{ old: string; replacement: string; mark: string }>,
 ) {
   const placed = db
     .select({ one: sql`1` })
     .from(corrected)
-    .where(eq(corrected.normalizedUrl, replacement));
+    .where(and(eq(corrected.normalizedUrl, replacement), eq(corrected.claim, mark)));
 
   return db.delete(waitingLinks).where(and(eq(waitingLinks.normalizedUrl, old), exists(placed)));
 }
 
-export function storedUnopened(db: Database, trying: LinkClaim, links: ReadonlyArray<Unopened>) {
+export function storedUnopened(
+  db: Database,
+  trying: LinkClaim,
+  links: ReadonlyArray<Unopened>,
+  mark: string,
+) {
   const now = Date.now();
   const rows = links.map((link) => {
     const tried = link.state !== "unopened";
@@ -128,7 +133,7 @@ export function storedUnopened(db: Database, trying: LinkClaim, links: ReadonlyA
           dayStartedAt: cell<number | null>("dayStartedAt", "day_started_at"),
           lastTriedAt: cell<number | null>("lastTriedAt", "last_tried_at"),
           nextTryAt: cell<number | null>("nextTryAt", "next_try_at"),
-          claim: sql<null>`null`.as("claim"),
+          claim: sql<string>`${mark}`.as("claim"),
           addedByToken: cell<number | null>("addedByToken", "added_by_token"),
         })
         .from(sql`json_each(${JSON.stringify(rows)}) as link`)
@@ -148,7 +153,7 @@ export function storedUnopened(db: Database, trying: LinkClaim, links: ReadonlyA
         dayStartedAt: sql`excluded.day_started_at`,
         lastTriedAt: sql`coalesce(excluded.last_tried_at, ${waitingLinks.lastTriedAt})`,
         nextTryAt: sql`excluded.next_try_at`,
-        claim: null,
+        claim: sql`excluded.claim`,
         addedByToken: sql`excluded.added_by_token`,
       },
       setWhere: eq(waitingLinks.claim, trying.claim),
