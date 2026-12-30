@@ -7,7 +7,7 @@ interface Revisions {
   readonly own: number | null;
 }
 
-function listedAt(held: Revisions, id: number, revision: number, raised: number | null): Revisions {
+function listedAt(held: Revisions, id: number, revision: number): Revisions {
   if (held.id !== id) return { id, listed: revision, read: revision, own: null };
 
   if (held.listed === revision) return held;
@@ -15,13 +15,13 @@ function listedAt(held: Revisions, id: number, revision: number, raised: number 
   return {
     ...held,
     listed: revision,
-    read: revision === held.own || revision === raised ? held.read : revision,
+    read: revision === held.own ? held.read : revision,
   };
 }
 
-export function useReadRevision(id: number, revision: number, raised: number | null) {
+export function useReadRevision(id: number, revision: number) {
   const [held, setHeld] = useState<Revisions>({ id, listed: revision, read: revision, own: null });
-  const now = listedAt(held, id, revision, raised);
+  const now = listedAt(held, id, revision);
 
   if (now !== held) setHeld(now);
 

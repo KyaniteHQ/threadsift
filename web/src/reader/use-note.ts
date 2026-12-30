@@ -39,7 +39,7 @@ function useSend(
       const message = `note-${item.id}`;
       const closings = MESSAGES.titledClosings();
       const focus = watchFocus();
-      const write = noteWrites.leave(item.id);
+      const ended = noteWrites.start(item.id);
 
       MESSAGES.close(message);
       dispatch({ kind: "send" });
@@ -50,7 +50,7 @@ function useSend(
         );
         const choiceStays = answer?.kind === "newer" || answer?.kind === "restoring";
 
-        noteWrites.settle(write, answer === null ? "lost" : "answered");
+        ended();
         dispatch({ kind: "answer", answer });
 
         if (answer?.kind === "saved") {

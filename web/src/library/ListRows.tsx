@@ -55,12 +55,8 @@ export function LoadedList({
   more,
   shared,
 }: Readonly<{ list: Ready; more: () => boolean; shared: Readonly<RowProps> }>) {
-  const { items: loaded, still, undrawn, filters } = list;
-
-  const items = useMemo(
-    () => drawnRows({ items: loaded, still, undrawn, filters }),
-    [filters, loaded, undrawn, still],
-  );
+  const { items: loaded, undrawn, filters } = list;
+  const items = useMemo(() => drawnRows({ items: loaded, undrawn }), [loaded, undrawn]);
 
   const { list: rows, more: press } = useLoadMoreFocus<HTMLDivElement>(more, {
     count: items.length,

@@ -105,7 +105,7 @@ describe("a Note is saved against the revision the owner loaded, and a save of a
   });
 });
 
-describe("a Highlight and a Reading progress are saved against the revision of the text the Reader loaded", () => {
+describe("a Highlight is saved against the revision of the text the Reader loaded", () => {
   let instance: Instance;
 
   beforeAll(async () => {
@@ -115,7 +115,7 @@ describe("a Highlight and a Reading progress are saved against the revision of t
 
   afterAll(() => instance.close());
 
-  it("accepts both from a Reader that loaded the text before the same page was pasted again", async () => {
+  it("accepts one from a Reader that loaded the text before the same page was pasted again", async () => {
     const passage = "The passage the Reader keeps in view.";
     const page = {
       title: "Pasted twice",
@@ -133,15 +133,8 @@ describe("a Highlight and a Reading progress are saved against the revision of t
       revision,
       selector: selectorIn(loaded.postText ?? "", passage),
     });
-    const { revision: itemRevision } = await instance.detail(id);
-    const progress = await instance.send("PUT", `/api/items/${String(id)}/reading-progress`, {
-      percent: 55,
-      database: instance.database.libraryName(),
-      revision,
-      itemRevision,
-    });
 
-    assert.deepEqual([highlight.status, progress.status], [201, 200]);
+    assert.equal(highlight.status, 201);
     assert.equal((await instance.detail(id)).highlights.revisions.post, revision);
   });
 });

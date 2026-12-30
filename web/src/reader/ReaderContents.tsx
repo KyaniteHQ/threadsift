@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 
 import { focusHeir } from "./focus-heir.ts";
 import { scrollInto } from "./jump-to-comments.ts";
+import { useArrival } from "./place-arrival.ts";
 import { postHeadingElements } from "./post-headings.ts";
 import { needsColumn } from "./reader-sections.ts";
 import type { ContentsEntry, SectionIds } from "./reader-sections.ts";
@@ -55,15 +56,18 @@ function Entry({
   ids,
   current,
 }: Readonly<{ entry: ContentsEntry; ids: SectionIds; current: boolean }>) {
+  const { end } = useArrival();
+
   const go = useCallback((): void => {
     const [section] = elementsOf([entry], ids);
     const heading = entry.kind === "heading" ? section : section?.querySelector("h3");
 
     if (section === null || section === undefined) return;
 
+    end();
     heading?.focus({ preventScroll: true });
     scrollInto(section, "start");
-  }, [entry, ids]);
+  }, [end, entry, ids]);
 
   return (
     <button

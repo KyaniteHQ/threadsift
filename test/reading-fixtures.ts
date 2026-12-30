@@ -2,16 +2,11 @@ import assert from "node:assert/strict";
 
 import { eq } from "drizzle-orm";
 import type { TestContext } from "vitest";
-import { z } from "zod";
 
-import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
-import { READING_PROGRESS_MAX } from "../src/core/contract/reading-progress.ts";
-import type { ReadMarkRequest } from "../src/core/contract/reading-progress.ts";
 import { itemRevisions, items } from "../src/core/schema/schema.ts";
 import { publishFetched } from "../src/features/item/core/item-publish.ts";
 import type { FetchedContent } from "../src/features/item/core/item-publish.ts";
 import { Instance } from "./instance.ts";
-import type { Answer } from "./instance.ts";
 
 type Database = Instance["core"]["db"];
 
@@ -51,11 +46,9 @@ export async function storedItem(
   return row.id;
 }
 
-export async function storedReading(db: Database, id: number) {
+export async function storedVersions(db: Database, id: number) {
   const [row] = await db
     .select({
-      percent: items.readingProgress,
-      read: items.readToEnd,
       generation: items.generation,
       revision: itemRevisions.revision,
     })
@@ -68,66 +61,10 @@ export async function storedReading(db: Database, id: number) {
   return row;
 }
 
-export async function readingState(db: Database, id: number): Promise<string> {
-  const { percent, read } = await storedReading(db, id);
-  const state = read ? "Read" : percent === null ? "Unread" : "Started";
+export async function opens(instance: Instance, id: number): Promise<void> {
+  const { status } = await instance.send("PUT", `/api/items/${String(id)}/opened`);
 
-  return percent === null ? state : `${state} ${String(percent)}`;
-}
-
-const RefusalSchema = z.object({
-  code: z.string().optional(),
-  item: z
-    .object({
-      id: z.number(),
-      revision: z.number(),
-      readingProgress: z.number().nullable(),
-      readToEnd: z.boolean().optional(),
-    })
-    .optional(),
-});
-
-function parsed({ status, body }: Answer) {
-  return { status, ...RefusalSchema.parse(JSON.parse(body)) };
-}
-
-export async function marked(
-  instance: Instance,
-  id: number,
-  { library, ...mark }: Readonly<ReadMarkRequest & { library?: string }>,
-) {
-  return parsed(
-    await instance.send(
-      "PUT",
-      `/api/items/${String(id)}/read`,
-      mark,
-      library === undefined ? {} : { [DATABASE_HEADER]: library },
-    ),
-  );
-}
-
-export async function measured(
-  instance: Instance,
-  id: number,
-  {
-    library = instance.database.libraryName(),
-    revision = 0,
-    ...measurement
-  }: Readonly<{
-    percent: number | null;
-    readToEnd?: true;
-    revision?: number;
-    itemRevision: number;
-    library?: string;
-  }>,
-) {
-  return parsed(
-    await instance.send("PUT", `/api/items/${String(id)}/reading-progress`, {
-      ...measurement,
-      revision,
-      database: library,
-    }),
-  );
+  assert.equal(status, 204);
 }
 
 type Found = Extract<FetchedContent["concluded"], { status: "ok" }>["found"];
@@ -164,11 +101,4 @@ export async function published(
 
   assert.ok(first !== undefined);
   await core.db.batch([first, ...rest]);
-}
-
-export function storePercent(db: Database, id: number, readingProgress: number) {
-  return db
-    .update(items)
-    .set({ readingProgress, readToEnd: readingProgress === READING_PROGRESS_MAX })
-    .where(eq(items.id, id));
 }

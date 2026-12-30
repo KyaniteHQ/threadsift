@@ -22,7 +22,6 @@ export type DeletionNotice =
 
 interface DeletionOutcome {
   readonly signIn: () => string | null;
-  readonly hides: () => void;
   readonly gone: () => void;
   readonly kept: (item: Item | null) => void;
   readonly refused: (refusal: Refusal) => void;
@@ -79,7 +78,6 @@ class TabDeletions implements Deletions {
     );
     this.publish();
     this.tell(item, "waiting");
-    this.outcome.hides();
 
     return true;
   };

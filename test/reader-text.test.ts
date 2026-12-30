@@ -48,7 +48,7 @@ describe("the text of the Reader", () => {
     let counts: ReadonlyMap<string, number> = new Map();
 
     function Probe() {
-      ({ counts } = useCommentPages(nodes, 1));
+      ({ counts } = useCommentPages(nodes));
 
       return null;
     }

@@ -1,17 +1,13 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import type { RefObject } from "react";
 
-import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { useVisitor } from "../data/database-context.ts";
 import { createCopies } from "./copies.ts";
 import type { Copies } from "./copies.ts";
 import { useItemPolling } from "./item-polling.ts";
-import type { Written } from "./item-writes.ts";
 import { useLibraryStore } from "./library-store.ts";
 import { processingIds } from "./list-state.ts";
 import type { ListState, Reads, SetList } from "./list-state.ts";
-import type { ProgressSender } from "./progress-sender.ts";
-import { useProgressSender } from "./use-progress-sender.ts";
 
 export function useLibraryCopies(
   {
@@ -21,28 +17,20 @@ export function useLibraryCopies(
   }: Readonly<{ list: ListState; setList: SetList; latest: RefObject<ListState> }>,
   reads: Reads,
   onGone: (id: number) => void,
-): Pick<Copies, "confirm"> & { readonly progress: ProgressSender } {
-  const copies = useMemo(() => createCopies({ latest, setList }, reads), [latest, reads, setList]);
-  const { take } = copies;
+): Copies["confirm"] {
+  const { take, confirm } = useMemo(
+    () => createCopies({ latest, setList }, reads),
+    [latest, reads, setList],
+  );
   const { draws } = useLibraryStore();
 
-  useEffect(() => draws({ ...copies, reload: reads.reload }), [copies, draws, reads]);
-
-  const progress = useProgressSender(reads.writes, copies, reads.reload);
-
-  const onRead = useCallback(
-    (read: Item, written: Written) => {
-      take(read, written(read.id) ? "outdated-read" : "read");
-    },
-    [take],
-  );
+  useEffect(() => draws({ take, reload: reads.reload }), [take, draws, reads]);
 
   useItemPolling(useVisitor() ? "" : processingIds(list), {
-    onRead,
+    onRead: take,
     onGone,
     ticket: reads.ticket,
-    since: reads.writes.since,
   });
 
-  return { progress, confirm: copies.confirm };
+  return confirm;
 }

@@ -55,7 +55,14 @@ describe("a Restore of an Export that took several slices brings the library bac
     assert.equal((await source.send("DELETE", `/api/items/${String(topId)}`)).status, 204);
     assert.equal((await source.send("PATCH", "/api/settings/look", { theme: "dark" })).status, 204);
     source.database.script(OLD_DECISIONS);
-    source.database.exec("update items set read_to_end = 1 where id = ?", library.highlightedId);
+    source.database.exec(
+      "update items set reading_progress = 37 where id = ?",
+      library.highlightedId,
+    );
+    source.database.exec(
+      "update items set read_to_end = 1 where id = ?",
+      firstLongText(library).id,
+    );
     zip = await exportedZip(source);
     entries = await entriesOf(zip);
   });
@@ -119,6 +126,10 @@ describe("a Restore of an Export that took several slices brings the library bac
 
       assert.equal(marked?.highlights.items.length, 1);
       assert.equal(marked?.note.body, NOTE_BODY);
+      assert.deepEqual(
+        restoredItems.filter(({ opened }) => opened).map(({ id }) => id),
+        [library.highlightedId, firstLongText(library).id].toSorted((a, b) => a - b),
+      );
     });
 
     it("puts the text stored beside an Item back, and lists the Items as the source does", async () => {

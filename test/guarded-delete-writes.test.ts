@@ -8,7 +8,7 @@ import { keptByRevision } from "./guarded-delete-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import type { Instance, Json } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
-import { ARTICLE, container, marked, published, storedItem } from "./reading-fixtures.ts";
+import { ARTICLE, container, published, storedItem } from "./reading-fixtures.ts";
 
 const TEXT = "The owner keeps a passage of this text and goes on.";
 
@@ -69,12 +69,9 @@ const WRITES: Readonly<Record<string, Prepare>> = {
     });
   },
   "a fetch that ends": (instance, id) => () => published(instance, id, ARTICLE, ARTICLE.postText),
-  "a mark as read": (instance, id) => async () => {
-    assert.equal((await marked(instance, id, { read: true, itemRevision: 0 })).status, 200);
-  },
 };
 
-it("keeps an Item from a delete pressed before a Note, a Highlight, a Digest, a fetch or a mark changed it", async (t) => {
+it("keeps an Item from a delete pressed before a Note, a Highlight, a Digest or a fetch changed it", async (t) => {
   const { instance } = await container(t);
 
   await inOrder(Object.entries(WRITES), async ([what, prepare]) => {

@@ -85,7 +85,7 @@ export async function seedHardItems(instance: Readonly<Instance>): Promise<Ids> 
 
     const item = await itemDetail(instance, id);
 
-    await instance.send("PUT", `${path}/read`, { read: true, itemRevision: item.revision });
+    await instance.send("PUT", `${path}/opened`);
     await highlightPost(instance, item, MARKED);
   });
 

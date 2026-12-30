@@ -209,12 +209,6 @@ export const FILTER_GROUPS = {
 export const ANY_SOURCE = "Any source";
 export const ANY_TAG = "Any tag";
 
-const READING_PROGRESS_LABEL = "Reached {percent}%";
-
-export function readingProgressName(percent: number): string {
-  return filled(READING_PROGRESS_LABEL, { percent: String(percent) });
-}
-
 export const MORE_TOPICS = "More topics";
 export const FEWER_TOPICS = "Fewer topics";
 export const FILTER_DIALOG = {

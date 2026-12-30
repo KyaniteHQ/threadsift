@@ -9,9 +9,9 @@ import { deleteItem } from "./delete-api.ts";
 import { closeDeletionMessage, tellDeletion } from "./deletion-messages.ts";
 import type { Refusal } from "./deletion.ts";
 import { createDeletions } from "./deletions.ts";
-import type { Deletions, Hidden } from "./deletions.ts";
+import type { Deletions } from "./deletions.ts";
 
-export interface DrawnLibrary extends Copies {
+export interface DrawnLibrary extends Pick<Copies, "take"> {
   readonly reload: () => void;
 }
 
@@ -21,10 +21,6 @@ function after(ms: number, run: () => void): () => void {
   return () => {
     window.clearTimeout(timer);
   };
-}
-
-export function deletingOf(hidden: Hidden): ReadonlyArray<number> {
-  return [...hidden].flatMap(([id, hiding]) => (hiding === "gone" ? [] : [id])).toReversed();
 }
 
 function refusedBy(recheck: () => void) {
@@ -52,7 +48,6 @@ export function libraryDeletions(
   { name, recheck }: Pick<LibraryDatabase, "name" | "recheck">,
   signIn: Readonly<RefObject<string | null>>,
   drawn: () => DrawnLibrary | null,
-  hides: () => void,
 ): Deletions {
   const deletions = createDeletions(
     {
@@ -63,12 +58,11 @@ export function libraryDeletions(
     },
     {
       signIn: () => signIn.current,
-      hides,
       gone: () => {
         drawn()?.reload();
       },
       kept: (item) => {
-        if (item !== null) drawn()?.take(item, "read");
+        if (item !== null) drawn()?.take(item);
 
         drawn()?.reload();
       },

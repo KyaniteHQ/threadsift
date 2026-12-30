@@ -5,7 +5,7 @@ import { inView, viewOf } from "../base/filters.ts";
 import type { Filters } from "../base/filters.ts";
 import { OwnerOnly } from "../data/database-context.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
-import { VIEWS_LABEL, VIEW_NAMES } from "../store/reading-text.ts";
+import { VIEWS_LABEL, VIEW_NAMES } from "../store/view-text.ts";
 
 export function ViewLink({
   filters,

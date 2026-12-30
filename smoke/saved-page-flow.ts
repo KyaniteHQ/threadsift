@@ -2,7 +2,6 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
-import { READING_PROGRESS_MAX } from "../src/core/contract/reading-progress.ts";
 import {
   ADD_LABEL,
   CARD_TITLES,
@@ -12,7 +11,6 @@ import {
 } from "../web/src/base/text.ts";
 import { HIGHLIGHT_LABEL, NOTE_SAVE } from "../web/src/reader/reader-text.ts";
 import { ARTICLE_LENGTH_FILLER, itemStatus, readyItem } from "./saved-item.ts";
-import { fontsLoaded } from "./screen-checks.ts";
 
 const ADD_BUTTON = new RegExp(`^(${ADD_LABEL}|${EMPTY_LIST.add})$`, "u");
 
@@ -33,17 +31,12 @@ const PARAGRAPHS = [
 
 const NOTE_WORD = "quillwort";
 
-const LONG_PAGE = {
-  url: "https://example.com/guides/a-long-read",
-  page: {
-    title: "A long read",
-    markdown: Array.from(
-      { length: 60 },
-      (_unused, at) =>
-        `Paragraph ${String(at + 1)} of a long page, which the owner reads over more than one visit.`,
-    ).join("\n\n"),
-  },
+const OPENED_PAGE = {
+  url: "https://example.com/guides/a-page-to-open",
+  page: { title: "A page to open", markdown: ARTICLE_LENGTH_FILLER },
 };
+
+const OPENED_ROW = "it-opened";
 
 export interface Kept {
   readonly note: string;
@@ -148,48 +141,22 @@ export async function searchFindsNote(page: Page): Promise<void> {
   await expect(rows(page)).toContainText(SAVED_PAGE.title);
 }
 
-export async function readLongPage(page: Page): Promise<void> {
-  const id = await readyItem(page.request, LONG_PAGE);
+export async function openedItem(page: Page): Promise<void> {
+  const id = await readyItem(page.request, OPENED_PAGE);
   const row = rowOf(page, id);
-  const slot = page.locator(".reader-slot:visible");
-  const text = slot.locator(".rd-orig .md");
-  const progress = async () => (await itemStatus(page.request, id)).readingProgress;
-  const place = () =>
-    slot.evaluate((element) => element.scrollTop / (element.scrollHeight - element.clientHeight));
+  const stored = async () => (await itemStatus(page.request, id)).opened;
 
+  await page.goto("/");
+  await expect(row).not.toContainClass(OPENED_ROW);
+  expect(await stored(), "a saved Item is new").toBe(false);
+  await openRow(page, OPENED_PAGE.page.title);
+  await expect(page.locator(".reader:visible")).toContainText(OPENED_PAGE.page.title);
+  await expect.poll(stored, { message: "the open Item is opened" }).toBe(true);
+  await closeReader(page);
+  await expect(row).toContainClass(OPENED_ROW);
   await page.goto("/?view=all");
-  await row.getByRole("link").first().click();
-  await expect(text).toBeVisible();
-  await fontsLoaded(page);
-
-  const half = await slot.evaluate((element) =>
-    Math.floor((element.scrollHeight - element.clientHeight) / 2),
-  );
-
-  await slot.hover();
-  await page.mouse.wheel(0, half);
-  await expect(slot).toHaveJSProperty("scrollTop", half);
-
-  const left = await place();
-
-  await closeReader(page);
-  await expect.poll(progress, { message: "the progress part way down" }).toBeGreaterThan(0);
-
-  const kept = await progress();
-
-  expect(kept).toBeLessThan(READING_PROGRESS_MAX);
-  await page.reload();
-  await expect(row.locator(".it-progress")).toHaveCount(1);
-  await row.getByRole("link").first().click();
-  await expect(text).toBeVisible();
-  await expect.poll(place, { message: "the reading place of before" }).toBeCloseTo(left, 1);
-  expect(await progress(), "the progress after reopening").toBe(kept);
-  await slot.hover();
-  await page.mouse.wheel(0, 100_000);
-  await expect
-    .poll(progress, { message: "the progress at the end of the page" })
-    .toBe(READING_PROGRESS_MAX);
-  expect((await itemStatus(page.request, id)).readToEnd, "the Item is Read").toBe(true);
-  await closeReader(page);
-  await expect(row).toHaveClass(/\bit-read\b/u);
+  await expect(row).toContainClass(OPENED_ROW);
+  await page.goto("/");
+  await expect(rows(page).first()).toBeVisible();
+  await expect(row).toHaveCount(0);
 }

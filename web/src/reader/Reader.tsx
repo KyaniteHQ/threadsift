@@ -7,6 +7,7 @@ import type { ReaderControls } from "../frame/use-reader-controls.ts";
 import { DemoNotice } from "../kit/DemoNotice.tsx";
 import type { PanelState } from "../kit/use-panel.ts";
 import type { Look } from "../look/look.ts";
+import { useArrivalCancel } from "./arrival-cancel.ts";
 import type { DetailState } from "./detail-state.ts";
 import { ReaderBar } from "./ReaderBar.tsx";
 import { ReaderBody } from "./ReaderBody.tsx";
@@ -50,7 +51,6 @@ function ReaderPending({
 
 function ReaderCol({
   item,
-  slot,
   controls,
   state,
   actions,
@@ -59,7 +59,6 @@ function ReaderCol({
   tryAgain,
 }: Readonly<{
   item: Item;
-  slot: RefObject<HTMLElement | null>;
   controls: ReaderControls;
   state: DetailState;
   actions: DetailActions;
@@ -80,9 +79,8 @@ function ReaderCol({
     <div className="rd-col">
       <Suspense fallback={pending}>
         <ReaderBody
-          {...{ item, slot, state, actions, contents, now, titleId, focusTitle, tryAgain }}
+          {...{ item, state, actions, contents, now, titleId, focusTitle, tryAgain }}
           announce={controls.announce}
-          progress={controls.progress}
         />
       </Suspense>
     </div>
@@ -106,6 +104,8 @@ export function Reader({
   panel: PanelState;
   tryAgain: RetryOpened;
 }>) {
+  useArrivalCancel(slot);
+
   const { state, actions } = useItemDetail(item, controls);
   const contents = useContents(item, state, !look.wide);
   const topic = item.digestTopicColor ?? "none";
@@ -122,7 +122,6 @@ export function Reader({
       />
       <ReaderCol
         item={item}
-        slot={slot}
         controls={controls}
         state={state}
         actions={actions}

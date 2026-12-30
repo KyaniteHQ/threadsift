@@ -7,35 +7,30 @@ import { useLatest } from "../base/use-latest.ts";
 import type { Copies } from "./copies.ts";
 import { useLibraryCopies } from "./library-copies.ts";
 import { useLibraryQuery } from "./library-query.ts";
-import { useForget, useRowMark, useSave } from "./library-upkeep.ts";
+import { useForget, useSave } from "./library-upkeep.ts";
 import { useReads } from "./list-reads.ts";
-import { withKnown, withoutHidden } from "./list-state.ts";
+import { withKnown, withOpened, withoutHidden } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
-import type { ProgressSender } from "./progress-sender.ts";
 import { useHidden } from "./use-hidden.ts";
-import { useShelfReads, useShelvedList } from "./use-shelf.ts";
 
 export interface Writes {
   readonly reloadList: () => void;
   readonly reloadSearch: () => void;
   readonly confirm: Copies["confirm"];
-  readonly progress: ProgressSender;
   readonly forget: (id: number) => void;
 }
 
-export function useLibrary(sort: ItemSort, covered: boolean) {
+export function useLibrary(sort: ItemSort) {
   const [list, setList] = useState<ListState>({ status: "loading", known: [] });
   const asked = useLibraryQuery(sort);
   const { filters } = asked;
   const latest = useLatest(list);
-  const reads = useReads(setList, filters, latest, covered);
+  const reads = useReads(setList, filters, latest);
   const save = useSave(reads, setList);
   const forget = useForget(reads);
   const hidden = useHidden();
   const visible = useMemo(() => withoutHidden(list, (id) => hidden.has(id)), [hidden, list]);
-  const { progress, confirm } = useLibraryCopies({ list: visible, setList, latest }, reads, forget);
-
-  useShelfReads(covered);
+  const confirm = useLibraryCopies({ list: visible, setList, latest }, reads, forget);
 
   const searching = useLatest(isSearching(filters));
   const reloadSearch = useCallback(() => {
@@ -51,16 +46,19 @@ export function useLibrary(sort: ItemSort, covered: boolean) {
     setList((current) => withKnown(current, item));
   }, []);
 
+  const opened = useCallback((id: number) => {
+    setList((current) => withOpened(current, id));
+  }, []);
+
   return {
     ...asked,
-    list: useShelvedList(visible, covered),
+    list: visible,
     held: list.known,
-    mark: useRowMark(setList),
     save,
-    progress,
     forget,
     retry,
     know,
+    opened,
     reloadList: reads.reload,
     reloadSearch,
     confirm,

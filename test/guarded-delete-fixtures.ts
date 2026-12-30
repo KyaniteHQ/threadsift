@@ -7,7 +7,7 @@ import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
 import type { GuardedDeleteRequest } from "../src/core/contract/guarded-delete-contract.ts";
 import { items } from "../src/core/schema/schema.ts";
 import type { Instance } from "./instance.ts";
-import { storedReading } from "./reading-fixtures.ts";
+import { storedVersions } from "./reading-fixtures.ts";
 
 type Database = Instance["core"]["db"];
 
@@ -82,11 +82,11 @@ export async function keptByRevision(
   change: () => Promise<void>,
 ) {
   const { db } = instance.core;
-  const { revision: itemRevision } = await storedReading(db, id);
+  const { revision: itemRevision } = await storedVersions(db, id);
 
   await change();
 
-  const { revision } = await storedReading(db, id);
+  const { revision } = await storedVersions(db, id);
 
   assert.deepEqual(
     await deletePress(instance, id, { itemRevision }),

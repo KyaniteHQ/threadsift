@@ -16,7 +16,7 @@ const ICON_CLASS = {
   spin: "ic ic-s spin",
 } as const;
 
-export type RowIds = Readonly<Record<"title" | "meta" | "open" | "retry" | "dot", string>>;
+export type RowIds = Readonly<Record<"title" | "meta" | "open" | "retry", string>>;
 
 export function rowIds(base: string): RowIds {
   return {
@@ -24,7 +24,6 @@ export function rowIds(base: string): RowIds {
     meta: `${base}-meta`,
     open: `${base}-open`,
     retry: `${base}-retry`,
-    dot: `${base}-dot`,
   };
 }
 

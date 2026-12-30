@@ -8,6 +8,7 @@ import { PAGE } from "../web/src/base/pages.ts";
 import { topicLinkLabel } from "../web/src/base/text.ts";
 import { IMPORT } from "../web/src/import/import-text.ts";
 import { THREAD_TITLE, THREAD_TOPIC } from "./reader-items.ts";
+import { rows } from "./saved-page-flow.ts";
 import type { Kept } from "./saved-page-flow.ts";
 import { mainPages, menuEntry, openOwnerMenu, setting, settingEntry } from "./screen-checks.ts";
 
@@ -61,7 +62,7 @@ export async function everyPage(page: Page, kept: Readonly<Kept>): Promise<void>
   await expect(main).toContainText(kept.quote);
   await expect(main).toContainText(kept.note);
   await fromMainPages(page, PAGE.library.label, PAGE.library.title);
-  await expect(main).toContainText(THREAD_TITLE);
+  await expect(rows(page).first()).toBeVisible();
   await fromMenu(page, IMPORT.title);
   await expect(page.getByLabel(IMPORT.boxLabel, { exact: true })).toBeVisible();
   await fromMenu(page, PAGE["bot-setup"].label);

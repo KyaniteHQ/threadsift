@@ -19,7 +19,7 @@ const ABSENT = "Qqqabsent";
 
 const SESSION_AND_ONE_BATCH = 2;
 
-const READ_IN_PARTS = ["GET /api/shelf", "GET /api/settings/x", "GET /api/settings/x-api"];
+const READ_IN_PARTS = ["GET /api/settings/x", "GET /api/settings/x-api"];
 
 const REFUSED = {
   "GET /api/imports/x-bookmarks-marker": 404,
@@ -29,12 +29,7 @@ const REFUSED = {
   "GET /api/ai-tasks/1": 403,
 };
 
-const SHOWN_CURRENT = [
-  "GET /api/items",
-  "GET /api/items/1",
-  "GET /api/shelf",
-  "GET /api/highlights",
-];
+const SHOWN_CURRENT = ["GET /api/items", "GET /api/items/1", "GET /api/highlights"];
 
 const relatedShown = async (instance: Instance) =>
   (await instance.detail(1)).related.map(({ title }) => title);

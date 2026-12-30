@@ -245,8 +245,7 @@ export function useItemDetail(
   const edits = useRef(0);
   const state: DetailState = answer?.id === id ? answer.state : LOADING;
   const current = useLatest(state);
-  const { marks } = useLibraryStore();
-  const { read, adopt } = useReadRevision(id, revision, marks.raised(id));
+  const { read, adopt } = useReadRevision(id, revision);
   const refresh = refreshKey({ revision: read, status, digestOutcome });
 
   const adoptEdit = useCallback(

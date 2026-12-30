@@ -2,8 +2,6 @@ import { LOADING_LABEL } from "../base/text.ts";
 
 const GHOST_ROWS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
 
-const GHOST_LINKS = [0, 1, 2] as const;
-
 export const RESULTS_ID = "results";
 
 function GhostRow() {
@@ -38,77 +36,6 @@ export function GhostRows() {
 
 export function LoadingNote() {
   return <span className="vh">{LOADING_LABEL}</span>;
-}
-
-function GhostLead() {
-  return (
-    <div className="shelf-lead">
-      <span className="it-pic" />
-      <div className="shelf-text">
-        <p className="shelf-title">
-          <i />
-          <i />
-        </p>
-        <p className="shelf-sum">
-          <i />
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function GhostTitle() {
-  return (
-    <span className="shelf-link">
-      <span className="shelf-bones">
-        <i />
-        <i />
-      </span>
-    </span>
-  );
-}
-
-function GhostOlder() {
-  return (
-    <div className="shelf-older">
-      <p className="shelf-heading">
-        <i />
-      </p>
-      <div className="shelf-older-row">
-        <span className="it-pic" />
-        <div className="shelf-older-item">
-          <GhostTitle />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function GhostNew() {
-  return (
-    <div className="shelf-new">
-      <p className="shelf-heading">
-        <i />
-      </p>
-      <ul role="list">
-        {GHOST_LINKS.map((at) => (
-          <li key={at}>
-            <GhostTitle />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-export function GhostTop() {
-  return (
-    <div className="shelf shelf-ghost" aria-hidden="true" data-lead data-new data-older>
-      <GhostLead />
-      <GhostNew />
-      <GhostOlder />
-    </div>
-  );
 }
 
 export function LoadingItems() {

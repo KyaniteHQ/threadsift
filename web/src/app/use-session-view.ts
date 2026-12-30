@@ -7,14 +7,10 @@ import { useFlow } from "../base/use-flow.ts";
 import { fetchSession } from "../data/access-api.ts";
 import { useSessionDatabase } from "../data/database-context.ts";
 import type { Publish } from "../data/database-context.ts";
-import { followLibrary, libraryEnteredSince } from "../data/entered-library.ts";
+import { libraryEnteredSince } from "../data/entered-library.ts";
 import type { Observation } from "../data/entered-library.ts";
 import { resumeActivation, settleActivation, stopActivation } from "../data/held-activation.ts";
-import {
-  enterDatabase,
-  forgetLibraryEntries,
-  forgetPlacesOnceSignedOut,
-} from "../data/library-switch.ts";
+import { enterDatabase, forgetLibraryEntries } from "../data/library-switch.ts";
 import { UNREACHABLE, libraryOf, reduceSession, startSession } from "../data/session-state.ts";
 import type { SessionEvent, SessionFlow } from "../data/session-state.ts";
 import type { SignOutOwner, SignOutRun } from "../frame/shell-context.ts";
@@ -126,7 +122,6 @@ export function useSessionView(onSignedIn: () => void, onSignedOut: () => void) 
   }, [observing, onSignedIn]);
 
   useUnauthorizedAnswer(observing);
-  usePlacesFollowSignOut();
 
   const signOut = useSigningOut(observing, setLoginNotice, onSignedOut);
 
@@ -207,17 +202,4 @@ function useUnauthorizedAnswer(observing: Readonly<Flow>) {
       setUnauthorizedListener(null);
     };
   }, [observing]);
-}
-
-function usePlacesFollowSignOut() {
-  useEffect(() => {
-    const leaving = new AbortController();
-
-    followLibrary(forgetPlacesOnceSignedOut, leaving.signal);
-    addEventListener("pageshow", forgetPlacesOnceSignedOut, { signal: leaving.signal });
-
-    return () => {
-      leaving.abort();
-    };
-  }, []);
 }

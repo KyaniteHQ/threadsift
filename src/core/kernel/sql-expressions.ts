@@ -1,13 +1,7 @@
 import { inArray as isListed, notInArray as isNotListed, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import { DAY_MS } from "../contract/time-units.ts";
-
 export const DATABASE_NOW = sql<number>`cast(round((julianday('now') - 2440587.5) * 86400000) as integer)`;
-
-const DAY = sql.raw(String(DAY_MS));
-
-export const DATABASE_DAY = sql<number>`(${DATABASE_NOW} / ${DAY} * ${DAY})`;
 
 export function longAgo(time: Readonly<SQLWrapper>, spanMs: number, now: number) {
   return sql`(${time} <= ${now - spanMs} or ${time} > ${now + spanMs})`;

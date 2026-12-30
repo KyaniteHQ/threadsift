@@ -2,18 +2,8 @@ import type { ItemList, ItemPage } from "../../../src/core/contract/item-route-w
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { queryOf } from "../base/filters.ts";
 import type { ListQuery } from "../base/filters.ts";
-import type { ItemWrites, Written } from "./item-writes.ts";
 import { continues, failedList, newerCopy, withCounts } from "./list-state.ts";
 import type { ListState, Stale } from "./list-state.ts";
-
-export interface Since {
-  readonly known: ReadonlyArray<Item>;
-  readonly written: Written;
-}
-
-export function sinceNow({ known }: Readonly<ListState>, writes: ItemWrites): Since {
-  return { known, written: writes.since() };
-}
 
 export type Answer = ItemList & { readonly filters: ListQuery };
 
@@ -37,10 +27,10 @@ function merged(known: ReadonlyArray<Item>, incoming: ReadonlyArray<Item>): Read
 
 function updatedDuringRead(
   items: ReadonlyArray<Item>,
-  since: Since,
+  known: ReadonlyArray<Item>,
   now: ReadonlyArray<Item>,
 ): ReadonlyArray<Item> {
-  const before = new Map(since.known.map((item) => [item.id, item]));
+  const before = new Map(known.map((item) => [item.id, item]));
   const held = new Map(now.map((item) => [item.id, item]));
 
   return items.map((item) => {
@@ -48,15 +38,14 @@ function updatedDuringRead(
 
     if (latest === undefined) return item;
 
-    const row = newerCopy(latest, item, since.written(item.id) ? "outdated-read" : "read");
+    const row = newerCopy(latest, item);
 
     if (item.revision !== latest.revision) return row;
 
-    const { readingProgress, readToEnd } = row;
     const start = before.get(item.id);
 
     if (latest !== start && item.status === "processing" && latest.status !== start?.status) {
-      return { ...latest, readingProgress, readToEnd };
+      return newerCopy(item, latest);
     }
 
     return {
@@ -69,15 +58,14 @@ function updatedDuringRead(
 export function loaded(
   current: Readonly<ListState>,
   answer: Readonly<Answer>,
-  since: Since,
+  before: ReadonlyArray<Item>,
 ): ListState {
-  const items = updatedDuringRead(answer.items, since, current.known);
+  const items = updatedDuringRead(answer.items, before, current.known);
 
   return {
     status: "ready",
     known: merged(current.known, items),
     items,
-    still: [],
     undrawn: [],
     counts: answer.counts,
     loadedAt: Date.now(),
@@ -91,12 +79,12 @@ interface Taken {
   readonly stale: Stale;
   readonly answer: ItemList | null;
   readonly filters: ListQuery;
-  readonly since: Since;
+  readonly before: ReadonlyArray<Item>;
 }
 
 export function taken(
   current: Readonly<ListState>,
-  { stale, answer, filters, since }: Readonly<Taken>,
+  { stale, answer, filters, before }: Readonly<Taken>,
 ): ListState {
   const asked = queryOf(filters);
 
@@ -106,14 +94,14 @@ export function taken(
 
   return answer === null
     ? failedList(current, asked)
-    : loaded(current, { ...answer, filters }, since);
+    : loaded(current, { ...answer, filters }, before);
 }
 
 export function appended(
   list: Readonly<ListState>,
   page: Readonly<ItemPage>,
   position: Readonly<{ query: string; cursor: string }>,
-  since: Since,
+  before: ReadonlyArray<Item>,
 ): ListState {
   if (!continues(list, position.query, position.cursor)) return list;
 
@@ -121,7 +109,7 @@ export function appended(
 
   const fresh = updatedDuringRead(
     page.items.filter((item) => !have.has(item.id)),
-    since,
+    before,
     list.known,
   );
 

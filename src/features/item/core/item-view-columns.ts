@@ -18,15 +18,6 @@ import { COMMENT_COUNT_COLUMNS } from "./thread-view-columns.ts";
 
 const COVER = coverSources(COVER_SOURCE_WINDOW + 1);
 
-export const COVER_COLUMNS = {
-  description: githubRepos.description,
-  excerpt: sql<string>`json_array(${items.kind}, ${COVER.postText})`.mapWith(coverExcerptOfPair),
-  firstKept: COVER.firstKept.mapWith((value: string): Item["firstKept"] => {
-    const text = coverExcerpt(value, "reddit-comment");
-    return text === null ? null : { text };
-  }),
-};
-
 export const LIST_CARD_COLUMNS = {
   highlightLine: sql<
     string | null
@@ -36,7 +27,12 @@ export const LIST_CARD_COLUMNS = {
   summary: sql<string | null>`${digests.summary}`,
   tags: linkedTagNames(digests.itemId),
   language: githubRepos.language,
-  ...COVER_COLUMNS,
+  description: githubRepos.description,
+  excerpt: sql<string>`json_array(${items.kind}, ${COVER.postText})`.mapWith(coverExcerptOfPair),
+  firstKept: COVER.firstKept.mapWith((value: string): Item["firstKept"] => {
+    const text = coverExcerpt(value, "reddit-comment");
+    return text === null ? null : { text };
+  }),
 };
 
 export const VIEW_INPUT_COLUMNS = {

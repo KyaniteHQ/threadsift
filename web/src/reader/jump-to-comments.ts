@@ -1,9 +1,6 @@
-import { announceNavigation } from "./reading-place.ts";
-
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 export function scrollInto(element: HTMLElement, block: ScrollLogicalPosition): void {
-  announceNavigation(element);
   element.scrollIntoView({
     block,
     behavior: matchMedia(REDUCED_MOTION).matches ? "auto" : "smooth",

@@ -5,12 +5,10 @@ import { afterAll, beforeAll, beforeEach, describe, it, vi } from "vitest";
 
 import { ItemReadResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { PAGE_SIZE } from "../src/core/contract/paging.ts";
-import { DAY_MS } from "../src/core/contract/time-units.ts";
 import { items } from "../src/core/schema/schema.ts";
 import { Instance } from "./instance.ts";
 import { inOrder, pasteInOrder } from "./library-fixtures.ts";
 import { storedItem } from "./reading-fixtures.ts";
-import { filled, older, onOneDay, swap } from "./shelf-fixtures.ts";
 
 describe("the Items the library shows", () => {
   let instance: Instance;
@@ -141,25 +139,5 @@ describe("the Items the library shows", () => {
 
     assert.deepEqual(await listed(), [second]);
     assert.equal(reads.mock.calls.length, 1);
-  });
-
-  it("have an older Item of the day that was not the one of the day before", async () => {
-    const { db } = instance.core;
-
-    await onOneDay(async (today) => {
-      const [yesterday, before] = [today - DAY_MS, today - 2 * DAY_MS];
-
-      await filled(db, today, [{ resurfacedOn: yesterday }]);
-      assert.equal(await older(instance), null);
-
-      const [last, rested] = await filled(db, today, [
-        { resurfacedOn: yesterday },
-        { resurfacedOn: before },
-      ]);
-
-      assert.ok(last !== undefined && rested !== undefined);
-      assert.equal(await older(instance), rested);
-      assert.equal(await swap(instance, { replaces: rested, day: today }), last);
-    });
   });
 });

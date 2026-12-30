@@ -1,25 +1,21 @@
-import { and, asc, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, not, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/sqlite-core";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { FilterCounts } from "../../../core/contract/filter-counts-contract.ts";
-import {
-  DEFAULT_VIEW,
-  READING_STATES,
-  SOURCES,
-  VIEW_STATES,
-} from "../../../core/contract/item-contract.ts";
-import type { ItemView, ReadingState, Source } from "../../../core/contract/item-contract.ts";
+import { DEFAULT_VIEW, SOURCES } from "../../../core/contract/item-contract.ts";
+import type { ItemView, Source } from "../../../core/contract/item-contract.ts";
 import { searchTerms } from "../../../core/contract/search-terms.ts";
 import { TAG_USES, TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { namedItem, namingOf } from "../../../core/kernel/link-naming.ts";
 import type { Naming } from "../../../core/kernel/link-naming.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
-import { inArray, among } from "../../../core/kernel/sql-expressions.ts";
+import { inArray } from "../../../core/kernel/sql-expressions.ts";
 import { TOPIC_COLOR, itemTags, items, tags, topics } from "../../../core/schema/schema.ts";
+import { OPENED } from "./item-opened.ts";
 import { matching } from "./search.ts";
 
 export interface ItemFilters {
@@ -41,8 +37,6 @@ interface TypedFilters {
   readonly tag?: string | undefined;
   readonly url?: string | undefined;
 }
-
-const READING_STATE = sql<ReadingState>`case when ${items.readToEnd} then 'read' when ${items.readingProgress} is null then 'unread' else 'started' end`;
 
 type Facet = "source" | "topic" | "tag";
 
@@ -89,10 +83,8 @@ function facetConditions(filters: Readonly<ItemScope>): Readonly<Record<Facet, S
   };
 }
 
-export function shownIn(view: ItemView): SQL | undefined {
-  const states = VIEW_STATES[view];
-
-  return states.length === READING_STATES.length ? undefined : among(READING_STATE, states);
+function shownIn(view: ItemView): SQL | undefined {
+  return view === "all" ? undefined : not(OPENED);
 }
 
 export function itemConditions(filters: Readonly<ItemScope>, skipping?: Facet): SQL | undefined {

@@ -20,14 +20,7 @@ describe("a link pasted in the web app", () => {
       more: () => true,
       reload,
       refresh: () => {},
-      restated: () => {},
       ticket: { take: () => signal, current: () => signal },
-      writes: {
-        leave: (id) => ({ id, number: 1 }),
-        settle: () => "write",
-        since: () => () => false,
-        quiet: () => Promise.resolve(),
-      },
     };
     const timeout = vi.spyOn(AbortSignal, "timeout");
 
@@ -44,13 +37,11 @@ describe("a link pasted in the web app", () => {
   });
 });
 
-it("a list that was asked for before a read mark does not take the mark away", () => {
-  const unread = itemOf(5, 500);
-  const read = { ...unread, readToEnd: true, readingProgress: 100 };
-  const since = { known: [unread], written: () => true };
-  const answer = { items: [unread], counts: COUNTS, next: null, filters: NO_SEARCH };
+it("a list that was asked for before an Item was opened does not make it new again", () => {
+  const fresh = itemOf(5, 500);
+  const answer = { items: [fresh], counts: COUNTS, next: null, filters: NO_SEARCH };
 
-  const [shown] = readyOf(loaded(ready([read], null), answer, since)).items;
+  const [shown] = readyOf(loaded(ready([{ ...fresh, opened: true }], null), answer, [fresh])).items;
 
-  assert.equal(shown?.readToEnd, true);
+  assert.equal(shown?.opened, true);
 });

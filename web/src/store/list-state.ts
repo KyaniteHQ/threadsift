@@ -1,14 +1,13 @@
 import type { Dispatch, SetStateAction } from "react";
 
 import type { FilterCounts } from "../../../src/core/contract/filter-counts-contract.ts";
-import { fitsView } from "../../../src/core/contract/item-contract.ts";
+import type { ItemView } from "../../../src/core/contract/item-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { isEmptyResult, isFiltered, queryOf } from "../base/filters.ts";
 import type { ListQuery } from "../base/filters.ts";
 import { precedes } from "../base/list-paging.ts";
 import type { More } from "../base/list-paging.ts";
 import type { Ticket } from "../base/use-ticket.ts";
-import type { ItemWrites, Origin } from "./item-writes.ts";
 import { countedWith } from "./list-counts.ts";
 
 export type ListState =
@@ -22,7 +21,6 @@ export type ListState =
       readonly status: "ready";
       readonly known: ReadonlyArray<Item>;
       readonly items: ReadonlyArray<Item>;
-      readonly still: ReadonlyArray<number>;
       readonly undrawn: ReadonlyArray<number>;
       readonly counts: FilterCounts;
       readonly loadedAt: number;
@@ -38,7 +36,6 @@ export type SetList = Dispatch<SetStateAction<ListState>>;
 export interface Wiring {
   readonly setList: SetList;
   readonly ticket: Ticket;
-  readonly writes: ItemWrites;
 }
 
 export function readFor(list: Readonly<ListState>, query: string): list is Ready {
@@ -49,24 +46,15 @@ export function answeredFilters(list: Readonly<ListState>, asked: Readonly<ListQ
   return list.status === "ready" ? list.filters : asked;
 }
 
-type Rows = Readonly<Pick<Ready, "items" | "still" | "undrawn" | "filters">>;
+export function drawnRows({
+  items,
+  undrawn,
+}: Readonly<Pick<Ready, "items" | "undrawn">>): ReadonlyArray<Item> {
+  if (undrawn.length === 0) return items;
 
-export function fittingRows({ items, still, filters }: Rows): ReadonlyArray<Item> {
-  if (filters.view === "all") return items;
+  const hidden = new Set(undrawn);
 
-  const standing = new Set(still);
-
-  return items.filter((item) => standing.has(item.id) || fitsView(filters.view, item));
-}
-
-export function drawnRows(list: Rows): ReadonlyArray<Item> {
-  const rows = fittingRows(list);
-
-  if (list.undrawn.length === 0) return rows;
-
-  const undrawn = new Set(list.undrawn);
-
-  return rows.filter(({ id }) => !undrawn.has(id));
+  return items.filter(({ id }) => !hidden.has(id));
 }
 
 export function withoutHidden(list: ListState, isHidden: (id: number) => boolean): ListState {
@@ -86,30 +74,8 @@ export function withoutHidden(list: ListState, isHidden: (id: number) => boolean
     : { ...list, known, items: hidden.length === 0 ? list.items : list.items.filter(shows) };
 }
 
-export function standingStill(list: Readonly<ListState>, id: number): ListState {
-  return list.status === "ready" && !list.still.includes(id)
-    ? { ...list, still: [...list.still, id] }
-    : list;
-}
-
-export function isPaging(list: Readonly<ListState>): boolean {
-  return list.status === "ready" && list.more === "loading";
-}
-
-export function joinsUnloaded(
-  list: Readonly<ListState>,
-  before: Readonly<Item>,
-  after: Readonly<Item>,
-): boolean {
-  if (list.status !== "ready" || list.items.some(({ id }) => id === after.id)) return false;
-
-  const { view } = list.filters;
-
-  return !fitsView(view, before) && fitsView(view, after);
-}
-
 export function hasRows(list: Readonly<ListState>): boolean {
-  return list.status !== "ready" || !isEmptyResult(fittingRows(list).length, list.next);
+  return list.status !== "ready" || !isEmptyResult(list.items.length, list.next);
 }
 
 export function knownRow({ known }: Readonly<ListState>, id: number): Item | undefined {
@@ -135,6 +101,10 @@ function placed(list: Readonly<Ready>, item: Readonly<Item>): ReadonlyArray<Item
   const at = items.findIndex((current) => precedes(sort, item, current));
 
   return at < 0 ? [...items, item] : [...items.slice(0, at), item, ...items.slice(at)];
+}
+
+function fitsView(view: ItemView, { opened }: Readonly<Pick<Item, "opened">>): boolean {
+  return view === "all" || !opened;
 }
 
 function withItem(
@@ -168,34 +138,40 @@ export function withKnown(
   item: Readonly<Item>,
   saved: "new" | "known" = "known",
 ): ListState {
+  const held = knownRow(list, item.id);
+
   return withItem(
     list,
-    knownRow(list, item.id),
-    item,
+    held,
+    held === undefined ? item : newerCopy(held, item),
     saved === "new" && list.status === "ready" && list.filters.sort === "saved-newest",
   );
 }
 
-export function newerCopy(held: Readonly<Item>, copy: Readonly<Item>, origin: Origin): Item {
-  if (copy.revision !== held.revision) return copy.revision > held.revision ? copy : held;
+export function newerCopy(held: Readonly<Item>, copy: Readonly<Item>): Item {
+  const newest = copy.revision < held.revision ? held : copy;
 
-  return origin === "outdated-read"
-    ? { ...copy, readingProgress: held.readingProgress, readToEnd: held.readToEnd }
-    : copy;
+  const opened = held.opened || copy.opened;
+
+  return newest.opened === opened ? newest : { ...newest, opened };
 }
 
-export function withCopy(
-  list: Readonly<ListState>,
-  copy: Readonly<Item>,
-  origin: Origin,
-): ListState {
+export function withOpened(list: Readonly<ListState>, id: number): ListState {
+  const held = knownRow(list, id);
+
+  return held === undefined || held.opened
+    ? list
+    : withItem(list, held, { ...held, opened: true }, false);
+}
+
+export function withCopy(list: Readonly<ListState>, copy: Readonly<Item>): ListState {
   const held = knownRow(list, copy.id);
 
   if (held === undefined) return list;
 
-  const row = newerCopy(held, copy, origin);
+  const row = newerCopy(held, copy);
 
-  return sameItem(held, row) ? list : withItem(list, held, row, origin !== "write");
+  return sameItem(held, row) ? list : withItem(list, held, row, true);
 }
 
 function sameItem(left: Readonly<Item>, right: Readonly<Item>): boolean {
@@ -210,9 +186,7 @@ export interface Reads {
   readonly more: () => boolean;
   readonly reload: () => void;
   readonly refresh: (change: Change) => void;
-  readonly restated: (before: Item, after: Item) => void;
   readonly ticket: Ticket;
-  readonly writes: ItemWrites;
 }
 
 export function staleAfter(list: Readonly<ListState>, read: Readonly<Item>): Change | null {
@@ -220,9 +194,9 @@ export function staleAfter(list: Readonly<ListState>, read: Readonly<Item>): Cha
 
   if (was === undefined) return "pages";
 
-  const { wait, revision, readingProgress, readToEnd } = was;
+  const { wait, revision, opened } = was;
 
-  if (sameItem(was, { ...read, wait, revision, readingProgress, readToEnd })) return null;
+  if (sameItem(was, { ...read, wait, revision, opened })) return null;
 
   if (list.status !== "ready" || isFiltered(list.filters)) return "pages";
 

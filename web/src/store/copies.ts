@@ -2,13 +2,12 @@ import type { RefObject } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { lookUp } from "./item-reads.ts";
-import type { Origin } from "./item-writes.ts";
 import { knownRow, newerCopy, staleAfter, withCopy } from "./list-state.ts";
 import type { ListState, Reads } from "./list-state.ts";
 
 export interface Copies {
-  readonly take: (copy: Item, origin: Origin) => void;
-  readonly confirm: (id: number) => Promise<boolean>;
+  readonly take: (copy: Item) => void;
+  readonly confirm: (id: number) => Promise<void>;
 }
 
 interface Held {
@@ -18,33 +17,24 @@ interface Held {
 
 export function createCopies(
   { latest, setList }: Held,
-  reads: Pick<Reads, "refresh" | "restated" | "reload" | "writes">,
+  reads: Pick<Reads, "refresh" | "reload">,
 ): Copies {
-  const take = (copy: Item, origin: Origin): void => {
+  const take = (copy: Item): void => {
     const held = knownRow(latest.current, copy.id);
-    const row = held === undefined ? copy : newerCopy(held, copy, origin);
-    const stale = staleAfter(latest.current, row);
+    const stale = staleAfter(latest.current, held === undefined ? copy : newerCopy(held, copy));
 
     if (stale !== null) reads.refresh(stale);
 
-    if (held !== undefined) reads.restated(held, row);
-
-    setList((current) => withCopy(current, copy, origin));
+    setList((current) => withCopy(current, copy));
   };
 
   return {
     take,
     confirm: async (id) => {
-      await reads.writes.quiet(id);
-      const written = reads.writes.since();
       const copy = await lookUp(id);
 
-      if (written(id)) return false;
-
       if (copy === "gone") reads.reload();
-      else if (copy !== "failed") take(copy, "read");
-
-      return true;
+      else if (copy !== "failed") take(copy);
     },
   };
 }

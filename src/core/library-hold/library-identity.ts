@@ -1,4 +1,4 @@
-import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { LIBRARY_CHANGED_CODE } from "../contract/access-contract.ts";
@@ -47,21 +47,5 @@ export function isLibraryChanged(outcome: unknown): outcome is LibraryChanged {
 }
 
 export function libraryRenamed(db: Database, when?: SQL) {
-  return db
-    .update(databaseIdentity)
-    .set({ value: NEW_DATABASE_IDENTITY, noOlderOn: null })
-    .where(when);
-}
-
-export function markedNoOlder(db: Database, day: number, free: SQL) {
-  return db
-    .update(databaseIdentity)
-    .set({ noOlderOn: day })
-    .where(
-      and(
-        eq(databaseIdentity.id, 1),
-        free,
-        or(isNull(databaseIdentity.noOlderOn), lt(databaseIdentity.noOlderOn, day)),
-      ),
-    );
+  return db.update(databaseIdentity).set({ value: NEW_DATABASE_IDENTITY }).where(when);
 }

@@ -15,10 +15,6 @@ export function shownText(
   return scope.getByText(text, options).and(scope.locator(":not(.vh, .vh *)"));
 }
 
-export async function fontsLoaded(page: Page): Promise<void> {
-  await page.evaluate(() => document.fonts.ready);
-}
-
 export const messages = (page: Page) =>
   page.getByRole("region", { name: MESSAGES_LABEL, exact: true }).locator(":scope > div");
 

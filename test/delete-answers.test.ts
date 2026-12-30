@@ -6,6 +6,7 @@ import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { deletingPage } from "./deleting-page.ts";
 import type { Way } from "./deleting-page.ts";
+import { savedNote } from "./export-restore-fixtures.ts";
 import { isStored } from "./guarded-delete-fixtures.ts";
 import { until } from "./library-fixtures.ts";
 import { storedItem } from "./reading-fixtures.ts";
@@ -29,14 +30,7 @@ async function answered(page: Page): Promise<void> {
   );
 }
 
-const markedElsewhere = async ({ instance, id }: Page) => {
-  const marked = await instance.send("PUT", `/api/items/${String(id)}/read`, {
-    read: true,
-    itemRevision: 0,
-  });
-
-  assert.equal(marked.status, 200);
-};
+const notedElsewhere = ({ instance, id }: Page) => savedNote(instance, id, "A note.");
 
 describe("what the page does with the answer of the Instance to a delete", () => {
   afterEach(closeMessages);
@@ -99,7 +93,7 @@ describe("what the page does with the answer of the Instance to a delete", () =>
   const REFUSALS: ReadonlyArray<Refusal> = [
     {
       when: "the Item changed",
-      before: markedElsewhere,
+      before: notedElsewhere,
       says: "Couldn’t delete “Private title” because it changed.",
       does: ["takes revision 1", "reads the list again"],
     },

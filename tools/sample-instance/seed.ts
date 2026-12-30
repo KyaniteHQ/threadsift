@@ -11,7 +11,7 @@ import type { Instance } from "./instance.ts";
 import { ARTICLE_ITEMS, NOTES } from "./library-articles.ts";
 import { X_ITEMS } from "./library-x.ts";
 import { picture } from "./pictures.ts";
-import { PASTE_ORDER, saveEarlier, startedId, startReading } from "./saved-dates.ts";
+import { PASTE_ORDER, saveEarlier } from "./saved-dates.ts";
 import type { Ids, SeedItem } from "./seed-types.ts";
 import { sequence } from "./sequence.ts";
 
@@ -24,6 +24,8 @@ const LIBRARY: ReadonlyArray<SeedItem> = [...X_ITEMS, ...ARTICLE_ITEMS];
 const ITEMS: ReadonlyArray<SeedItem> = PASTE_ORDER.flatMap((key) =>
   LIBRARY.filter((item) => item.key === key),
 );
+
+const OPENED: ReadonlyArray<string> = ["ups", "stabilizers"];
 
 export async function itemDetail(instance: Readonly<Instance>, id: number) {
   return ItemDetailResponseSchema.parse(await instance.send("GET", `/api/items/${String(id)}`))
@@ -106,8 +108,6 @@ export async function seedLibrary(instance: Readonly<Instance>): Promise<Ids> {
   });
   const ids = await pasteAll(instance, ITEMS);
 
-  const started = startedId(ids);
-
   saveEarlier(instance, ids);
   const deadline = Date.now() + SEED_WAIT_MS;
 
@@ -115,7 +115,9 @@ export async function seedLibrary(instance: Readonly<Instance>): Promise<Ids> {
     await instance.send("PUT", `/api/items/${String(ids[key])}/note`, { body, revision: 0 });
   });
   await until(() => relatedPicked(instance, ids), deadline, "the Related Items");
-  await startReading(instance, await itemDetail(instance, started));
+  await sequence(OPENED, async (key) => {
+    await instance.send("PUT", `/api/items/${String(ids[key])}/opened`);
+  });
 
   return ids;
 }

@@ -13,7 +13,7 @@ export const enter = (database: string) =>
 
 const STORES = ["sessionStorage", "localStorage"] as const;
 
-export function noteLibraryAsAnotherTab(database: string | null, enteredAt = Date.now()): void {
+export function noteLibraryAsAnotherTab(database: string, enteredAt: number): void {
   localStorage.setItem("threadsift.database", JSON.stringify({ database, enteredAt }));
 }
 

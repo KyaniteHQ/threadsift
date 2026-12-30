@@ -8,16 +8,7 @@ import type { ListQuery } from "../web/src/base/filters.ts";
 import { appended, loaded } from "../web/src/store/list-answers.ts";
 import { readFor, withKnown, withCopy } from "../web/src/store/list-state.ts";
 import type { ListState, Ready } from "../web/src/store/list-state.ts";
-import {
-  COUNTS,
-  NO_SEARCH,
-  OLDEST,
-  idsOf,
-  itemOf,
-  ready,
-  readyOf,
-  since,
-} from "./list-fixtures.ts";
+import { COUNTS, NO_SEARCH, OLDEST, idsOf, itemOf, ready, readyOf } from "./list-fixtures.ts";
 
 const FIVE = itemOf(5, 500);
 const FOUR = itemOf(4, 400);
@@ -32,7 +23,7 @@ const postedOf = (id: number, savedAt: number, postedAt: number | null): Item =>
 });
 
 const placing = (list: Ready, item: Item): ListState =>
-  withCopy(withKnown(list, item), { ...item, title: "Item, renamed" }, "read");
+  withCopy(withKnown(list, item), { ...item, title: "Item, renamed" });
 const page = (items: ReadonlyArray<Item>, next: string | null) => ({ items, next });
 
 describe("a changed Item that the list holds only apart is placed by its saved date and id", () => {
@@ -89,7 +80,7 @@ describe("the pages the browser reads join the list without repeating or skippin
       list,
       page(overlap, null),
       { query: QUERY_A, cursor: "400.4" },
-      since(list),
+      list.known,
     );
 
     assert.deepEqual(idsOf(next), [5, 4, 3]);
@@ -97,18 +88,17 @@ describe("the pages the browser reads join the list without repeating or skippin
     assert.deepEqual(readyOf(next).items[1], FOUR);
     assert.deepEqual(new Set(next.known), new Set([FIVE, FOUR, itemOf(3, 300)]));
 
-    const opened = { ...itemOf(3, 300), readingProgress: 20 };
-    const reading = { ...list, known: [...list.known, opened] };
-    const saved = readyOf(withCopy(reading, { ...opened, readingProgress: 80 }, "write"));
+    const old = itemOf(3, 300);
+    const asked = { ...list, known: [...list.known, old] };
     const late = appended(
-      saved,
-      page([opened], null),
+      readyOf(withCopy(asked, { ...old, revision: 1, title: "Edited" })),
+      page([old], null),
       { query: QUERY_A, cursor: "400.4" },
-      since(reading, 3),
+      asked.known,
     );
 
-    assert.equal(readyOf(late).items[2]?.readingProgress, 80);
-    assert.equal(late.known.find((item) => item.id === 3)?.readingProgress, 80);
+    assert.equal(readyOf(late).items[2]?.title, "Edited");
+    assert.equal(late.known.find((item) => item.id === 3)?.title, "Edited");
   });
 
   it("replaces the rows of a reload by Item id and keeps the Items it holds apart", () => {
@@ -123,7 +113,7 @@ describe("the pages the browser reads join the list without repeating or skippin
         next: null,
         filters: SEARCH_A,
       },
-      since(before),
+      before.known,
     );
 
     assert.deepEqual(idsOf(after), [5]);

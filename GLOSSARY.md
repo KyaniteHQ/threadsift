@@ -138,21 +138,13 @@ _Avoid_: Thread (alone, it also means the replies), self-replies, author chain
 The post an X post quotes, the post that one quotes, and so on, 5 at most.
 _Avoid_: Quote thread, quoted tweet, embed
 
-**Reading progress**:
-How far down the Reader the owner stopped in an Item, in percent, kept on the Instance.
-_Avoid_: Read state, Progress bar, Completion
-
-**Read**:
-The state of an Item the owner is done with. An Item that is not Read is **Started** while it has a Reading progress, and **Unread** without one.
-_Avoid_: Done, Finished, Read state, Read to the end
+**Opened**:
+The state of an Item from the first time the owner opens its page, for good. Until then the Item is **New**.
+_Avoid_: Read, Unread, Started, Done, Read state
 
 **View**:
-Which Items the library lists by how far the owner read them: To read (every Item that is not Read), Started or All.
+Which Items the library lists: To read (the New ones) or All.
 _Avoid_: Tab, Read filter
-
-**Shelf**:
-The Items the Instance picks to stand above the library: the one to continue, the newest of today and one older Item, which **Another** replaces.
-_Avoid_: Today page, Recommendations, Carousel, Inbox
 
 ### Keeping
 

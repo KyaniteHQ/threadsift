@@ -1,19 +1,12 @@
-.app:is([data-style="field"], [data-style="gallery"][data-bp~="single"]) .shelf,
-.app[data-style="gallery"]:not([data-bp~="single"])
-  :is(.shelf-lead, .peek, .zero h2, .zero > p:first-of-type) {
+.app[data-style="gallery"]:not([data-bp~="single"]) :is(.peek, .zero h2, .zero > p:first-of-type) {
   --text: var(--on-band);
   --muted: var(--band-muted);
   --ctl-line: var(--band-ctl-line);
   --line-2: var(--band-ctl-line);
   --on-acc: var(--on-band-acc);
   --warn: var(--band-warn);
-  --skeleton: var(--band-skeleton);
   background: var(--band);
   color: var(--on-band);
-}
-
-.app[data-bp] .shelf-lead:not(:has(> .it-pic)) {
-  grid-template-columns: minmax(0, 1fr);
 }
 .app .lib-body > .noresults {
   padding-inline: 0;
@@ -32,14 +25,6 @@
   .chips,
   .rail {
     margin-block-start: var(--s1-5);
-  }
-  .shelf-text {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .shelf-progress {
-    margin-block-start: auto;
   }
 
   &[data-style="marker"] .rail .fl-h,
@@ -114,70 +99,12 @@
     display: none;
   }
 }
-
-.app:where([data-style="desk"], [data-style="field"]) {
-  &[data-bp~="wide"] {
-    --older-pic: var(--thumb-h-s);
-  }
-}
 .app:where([data-style="desk"], [data-style="field"])[data-bp~="wide"]:not([data-bp~="single"])
   .lib-body {
   display: block;
 }
 
 .app[data-bp~="single"] {
-  .shelf {
-    padding-inline: var(--edge);
-  }
-  .shelf-ghost {
-    min-height: calc(var(--vh) - var(--mast-h) - var(--tabs-h));
-  }
-  .shelf-ghost ~ .lib-body {
-    visibility: hidden;
-  }
-  .shelf-lead {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--thumb-w-s);
-    gap: 0 var(--s4);
-    padding-block: var(--s4-5) var(--s4);
-  }
-  .shelf-text {
-    display: contents;
-  }
-  .shelf-lead > .it-pic {
-    grid-area: 1 / 2;
-    height: 92px;
-    border-radius: var(--r1);
-  }
-  .shelf-title {
-    grid-area: 1 / 1;
-    align-self: start;
-  }
-  .shelf-sum {
-    display: none;
-  }
-  .shelf-progress {
-    grid-column: 1 / -1;
-    margin-block-start: var(--s4);
-  }
-  .shelf-lead .btn {
-    grid-column: 1 / -1;
-    justify-self: start;
-    margin-block-start: var(--s3);
-  }
-  .shelf-new {
-    padding-block: var(--s4) var(--s1);
-  }
-  .shelf-older {
-    padding-block: var(--s3);
-  }
-  .shelf-older-row:has(> .it-pic) {
-    grid-template:
-      "t p" auto
-      "b p" minmax(var(--target), 1fr)
-      / minmax(0, 1fr) var(--thumb-w-s);
-  }
-
   .tools {
     flex-wrap: wrap;
     gap: var(--s1) var(--s4-5);
@@ -214,8 +141,8 @@
     margin-block-start: var(--s2);
   }
   .it-dot {
-    inset-block-start: var(--s2);
-    inset-inline-start: calc((var(--dot) - var(--target)) / 2);
+    inset-block-start: calc(var(--s2) + (var(--target) - var(--dot)) / 2);
+    inset-inline-start: 0;
   }
   .it-meta {
     line-height: 1.35;
@@ -230,9 +157,6 @@
   }
   &[data-demo] .it-facts {
     padding-inline-start: 0;
-  }
-  .it-meta > .it-progress {
-    margin-block: var(--s1);
   }
   .it-title {
     margin-block-start: var(--s1);

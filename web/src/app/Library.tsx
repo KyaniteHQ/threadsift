@@ -37,7 +37,7 @@ function LibraryContent(props: LibraryContentProps) {
 }
 
 export function Library(props: Omit<LibraryContentProps, "library">) {
-  const library = useLibrary(props.look.settings.sort, props.route.openId !== null);
+  const library = useLibrary(props.look.settings.sort);
 
   useEarlyDetail(props.route.openId);
 

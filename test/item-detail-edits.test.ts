@@ -24,7 +24,7 @@ const CONTROLS = {
   reloadList: () => {},
   reloadSearch: () => {},
   listed: true,
-  confirm: () => Promise.resolve(true),
+  confirm: () => Promise.resolve(),
 };
 
 const reattributed = (instance: Instance, id: number, author: string) => {

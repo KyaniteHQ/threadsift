@@ -5,7 +5,7 @@ import type { Link } from "../../../core/contract/links.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import { itemAliases, items } from "../../../core/schema/schema.ts";
-import { revisionRaisedAt } from "../../item/core/revision-write.ts";
+import { revisionRaisedAt } from "../../item/core/revision-raised.ts";
 
 const holder = alias(items, "holder");
 const rival = alias(itemAliases, "rival");

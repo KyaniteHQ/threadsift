@@ -1,14 +1,8 @@
 import assert from "node:assert/strict";
 
-import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, it } from "vitest";
 
-import { DAY_MS } from "../src/core/contract/time-units.ts";
-import {
-  libraryChanged,
-  libraryRenamed,
-  markedNoOlder,
-} from "../src/core/library-hold/library-identity.ts";
+import { libraryChanged, libraryRenamed } from "../src/core/library-hold/library-identity.ts";
 import {
   heldBatch,
   isClosed,
@@ -16,7 +10,6 @@ import {
   whileOpen,
 } from "../src/core/library-hold/restore-hold.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
-import { storedItem } from "./reading-fixtures.ts";
 import { stagedRestore } from "./restore-fixtures.ts";
 
 describe("the hold and the name of the library", () => {
@@ -51,19 +44,11 @@ describe("the hold and the name of the library", () => {
     assert.equal(await restoreHoldsLibrary(stored.db), false, "a Restore that wrote nothing");
   });
 
-  it("gives a restored library a new name and looks for an older Item again on the same day", async () => {
+  it("gives a restored library a new name", async () => {
     const rows = databaseOf(stored.file);
-    const marked = () =>
-      rows.count("select coalesce(no_older_on, 0) as n from database_identity where id = 1");
     const name = rows.libraryName();
 
-    await markedNoOlder(stored.db, 2 * DAY_MS, sql`1`);
-    await markedNoOlder(stored.db, DAY_MS, sql`1`);
-    assert.equal(marked(), 2 * DAY_MS, "an earlier day");
-
-    await storedItem(stored.db);
     await libraryRenamed(stored.db);
-    assert.equal(marked(), 0);
     assert.equal(await libraryChanged(stored.db, name), true);
     assert.equal(await libraryChanged(stored.db, rows.libraryName()), false);
   });

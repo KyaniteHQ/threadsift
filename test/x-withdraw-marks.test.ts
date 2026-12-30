@@ -11,7 +11,7 @@ import { checkReserved, checkSpentOn } from "../src/features/x/core/x-check-spen
 import { checkRow } from "../src/features/x/core/x-check-state.ts";
 import { runXCheck } from "../src/features/x/core/x-check.ts";
 import type { Instance } from "./instance.ts";
-import { container, readingState, storePercent, storedReading } from "./reading-fixtures.ts";
+import { container, opens, storedVersions } from "./reading-fixtures.ts";
 import {
   JOB,
   checkedInstance,
@@ -275,7 +275,7 @@ it("tries a failed Daily check again after one hour, and not before", async (t) 
 });
 
 for (const [name, { trigger, start }] of Object.entries(STARTS)) {
-  it(`a ${name} removes every gone post and keeps the reading state of the rest`, async (t) => {
+  it(`a ${name} removes every gone post and keeps which Items were opened`, async (t) => {
     const { instance } = await container(t);
     const { db } = instance.core;
 
@@ -285,20 +285,21 @@ for (const [name, { trigger, start }] of Object.entries(STARTS)) {
     const busy = await savedPost(instance, BUSY.post, BUSY);
     const same = await savedPost(instance, SAME.post, SAME);
     const later = await savedPost(instance, LATER.post, { replies: [LATER.reply, STAYS] });
-    const states = () => Promise.all([gone, busy, same, later].map((id) => readingState(db, id)));
+    const opened = () =>
+      Promise.all([gone, busy, same, later].map(async (id) => (await instance.detail(id)).opened));
 
-    await storePercent(db, gone, 100);
-    await Promise.all([same, later].map((id) => storePercent(db, id, 40)));
+    await opens(instance, gone);
+    await opens(instance, later);
 
-    const { generation } = await storedReading(db, later);
+    const { generation } = await storedVersions(db, later);
 
     await start(instance, Date.now());
 
     const ended = await checkRow(db, trigger);
 
     assert.deepEqual([ended?.state, ended?.removed, ended?.refreshed], ["done", 4, 0]);
-    assert.deepEqual(await states(), ["Read", "Unread", "Unread", "Started 40"]);
-    assert.equal((await storedReading(db, later)).generation, generation);
+    assert.deepEqual(await opened(), [true, false, false, true]);
+    assert.equal((await storedVersions(db, later)).generation, generation);
     assert.equal(instance.database.rowCount("thread_comments"), 1);
   });
 }

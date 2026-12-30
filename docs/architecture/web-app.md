@@ -42,7 +42,7 @@ Every write names a deadline, because Chromium keeps an unanswered POST open for
 
 ## Freshness
 
-A tab gets copies of one Item out of order, so keep the copy with the higher Item revision. Reading progress raises no revision. An Item opened anew while this tab still saves its Note is read after that save ends, or it could show the Note from before.
+A tab gets copies of one Item out of order, so keep the copy with the higher Item revision. Opening an Item raises no revision, so a copy that says opened wins on that alone. An Item opened anew while this tab still saves its Note is read after that save ends, or it could show the Note from before.
 
 ## Delete and Undo
 

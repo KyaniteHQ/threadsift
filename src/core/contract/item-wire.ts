@@ -6,7 +6,6 @@ import { FETCH_RESULTS } from "./fetch-results.ts";
 import { KINDS, SOURCES } from "./item-contract.ts";
 import { ItemImageSchema } from "./item-image.ts";
 import { WAIT_REASONS } from "./job-contract.ts";
-import { ReadingProgressSchema } from "./reading-progress.ts";
 import { withShownStatus } from "./shown-status.ts";
 import { X_READ_NOTES } from "./x-read-note.ts";
 
@@ -51,16 +50,11 @@ export const ItemBaseSchema = z.object({
     .int()
     .nonnegative()
     .describe(
-      "Rises with every stored change to what the Item shows: its link, text, thread, images, repository, Digest, Tags, Topic, Related Items, Highlights and Note. A change to the title of an Item among its Related Items raises it too. A mark as read or unread raises it, and so does a Paste that stores a short link for the Item or finds its short link failing again. Reading progress does not.",
+      "Rises with every stored change to what the Item shows: its link, text, thread, images, repository, Digest, Tags, Topic, Related Items, Highlights and Note. A change to the title of an Item among its Related Items raises it too. A Paste that stores a short link for the Item or finds its short link failing again raises it too. Opening the Item does not.",
     ),
   fetch: z.enum(FETCH_RESULTS).nullable(),
   xNote: z.enum(X_READ_NOTES).nullable(),
-  readingProgress: ReadingProgressSchema.nullable(),
-  readToEnd: z
-    .boolean()
-    .describe(
-      "True when the Item is Read: the owner read it to its end or marked it as read. An Item that is not Read and holds a `readingProgress` is Started, and one without is Unread.",
-    ),
+  opened: z.boolean().describe("True once the owner has opened the Item in the web app."),
   stars: z.number().int().nonnegative().nullable(),
   commentCount: CommentCountSchema.nullable(),
   wait: WaitSchema.nullable(),
