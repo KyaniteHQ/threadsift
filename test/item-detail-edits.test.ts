@@ -265,7 +265,7 @@ describe("the open Item after an edit in its Reader", () => {
     await until(() => vi.getTimerCount() > 0);
     instance.database.script(`delete from jobs where item_id = ${String(id)}`);
     vi.advanceTimersByTime(POLL_MS);
-    await until(() => copyOf(shown()) === "earlier");
+    await until(() => copyOf(shown()) === "earlier" && vi.getTimerCount() === 0);
     vi.advanceTimersByTime(POLL_MS);
     await drawn();
     await drawn();
