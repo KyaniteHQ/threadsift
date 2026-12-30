@@ -138,9 +138,9 @@ class CodexCli extends SlottedCli {
 
     if (surface === null) return refusedAi("unreachable");
 
-    if (surface.extraTools.length === 0 && surface.foreignTexts === 0) return null;
+    if (surface.tools.length === 0 && surface.foreignTexts === 0) return null;
     report("codex-surface-refused", {
-      extraTools: surface.extraTools.map((tool) => loggable(tool)),
+      tools: surface.tools.map((tool) => loggable(tool)),
       foreignTexts: surface.foreignTexts,
     });
 

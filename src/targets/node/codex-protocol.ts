@@ -166,8 +166,6 @@ export function readOutcome<Result>(
 
 export const SURFACE_PROMPT = "Reply with one word.";
 
-const ALLOWED_TOOLS = new Set(["functions.request_user_input"]);
-
 const BASE_TEXT = [
   "You are Codex, an agent based on ",
   "<permissions instructions>",
@@ -176,7 +174,7 @@ const BASE_TEXT = [
 ];
 
 interface Surface {
-  readonly extraTools: ReadonlyArray<string>;
+  readonly tools: ReadonlyArray<string>;
   readonly foreignTexts: number;
 }
 
@@ -206,7 +204,7 @@ export function surfaceOf(stdout: string): Surface | null {
   if (items === null) return null;
 
   return {
-    extraTools: items.flatMap((item) => toolNames(item)).filter((name) => !ALLOWED_TOOLS.has(name)),
+    tools: items.flatMap((item) => toolNames(item)),
     foreignTexts: foreignCount(items),
   };
 }

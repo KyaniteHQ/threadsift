@@ -99,6 +99,7 @@
 
 ### Fixed
 
+- Codex 0.180 works as a Provider again. It offered its model a tool that asks the user questions, and Threadsift refuses a Codex that has any tool, so every Digest failed with "The provider isn’t set up or can’t be used."
 - An X link that waits for the daily limit or the rate limit of the X API is read at once after you save or remove the X API token, choose another X reader, or save a Grok Bot. Before, it could wait until the next UTC midnight.
 - The instructions for a Digest now say that it holds 12 Key points at most. Before, an answer with more was refused whole, and the instructions did not say so.
 - After the clock of the machine was set back, the Daily check starts again, and a check of your X links that stopped halfway goes on. Before, they waited until the clock had caught up.
