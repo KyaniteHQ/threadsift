@@ -3,6 +3,7 @@ import { z } from "zod";
 import { refusedAi } from "../../core/contract/ai-contract.ts";
 import type { AiExecution } from "../../core/contract/ai-contract.ts";
 import { splitLines } from "../../core/contract/format.ts";
+import { AI_MODEL_MAX } from "../../core/contract/provider-families.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
 import { apiRefusal } from "./slotted-cli.ts";
 import type { ExitedEnd, SignIn } from "./slotted-cli.ts";
@@ -13,11 +14,11 @@ const CatalogSchema = z
       .array(
         z
           .looseObject({
-            slug: z.string(),
+            slug: z.string().min(1).max(AI_MODEL_MAX),
             display_name: z.string().nullish(),
             priority: z.number(),
             visibility: z.string(),
-            supported_reasoning_levels: z.array(z.looseObject({ effort: z.string() })),
+            supported_reasoning_levels: z.array(z.looseObject({ effort: z.string().min(1) })),
             tool_mode: z.string().nullable().optional(),
             apply_patch_tool_type: z.string().nullable(),
             shell_type: z.string(),
