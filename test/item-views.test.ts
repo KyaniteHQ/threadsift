@@ -4,7 +4,7 @@ import { eq, inArray } from "drizzle-orm";
 import { it } from "vitest";
 
 import { ITEM_SORTS, ITEM_VIEWS } from "../src/core/contract/item-contract.ts";
-import type { ItemSort } from "../src/core/contract/item-contract.ts";
+import type { ItemSort, ItemView } from "../src/core/contract/item-contract.ts";
 import {
   ItemListResponseSchema,
   ItemPageResponseSchema,
@@ -14,7 +14,7 @@ import { itemTags, items, tags, topics } from "../src/core/schema/schema.ts";
 import { fetchedPartWrites } from "../src/features/item/core/search.ts";
 import type { Instance } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
-import { container, readingState, storedItem } from "./reading-fixtures.ts";
+import { container, storedItem } from "./reading-fixtures.ts";
 
 const STATES = [
   { readingProgress: null, readToEnd: false },
@@ -33,11 +33,10 @@ interface Stored {
   readonly postedAt: number | null;
 }
 
-const SHOWN = {
-  "to-read": ["Unread", "Started 40"],
-  started: ["Started 40"],
-  all: ["Unread", "Started 40", "Read 100", "Read", "Read 40"],
-} as const;
+const SHOWN: Readonly<Record<ItemView, ReadonlyArray<State>>> = {
+  "to-read": STATES.slice(0, 1),
+  all: STATES,
+};
 
 const COMBINED = { q: "alpha", source: "article", topic: "one", tag: "red" };
 
@@ -52,7 +51,7 @@ const FILTERS: ReadonlyArray<Readonly<Partial<typeof COMBINED>>> = [
 
 const LIBRARY = 330;
 
-const LIBRARY_STATES: ReadonlyArray<State> = [STATES[1], ...STATES, STATES[1]];
+const LIBRARY_STATES: ReadonlyArray<State> = [STATES[0], ...STATES, STATES[0]];
 
 const newestId = (a: Stored, b: Stored) => b.id - a.id;
 
@@ -122,7 +121,7 @@ function matches(at: number, { q, source, topic, tag }: Readonly<Partial<typeof 
   );
 }
 
-it("container lists and counts each pair of percent and mark in the views it belongs to, and refuses another view", async (t) => {
+it("container lists and counts only the new Items in To read and every Item in All, and refuses another view", async (t) => {
   const { instance } = await container(t);
   const { db } = instance.core;
   const [topic] = await db
@@ -130,23 +129,23 @@ it("container lists and counts each pair of percent and mark in the views it bel
     .values({ key: "one", name: "One" })
     .returning({ id: topics.id });
 
+  const stored: Array<readonly [number, State]> = [];
+
   await inOrder(STATES, async (state) => {
-    await storedItem(db, { ...state, topicId: topic?.id ?? null });
+    stored.unshift([await storedItem(db, { ...state, topicId: topic?.id ?? null }), state]);
   });
 
   const listed = (query: string) =>
     instance.read("GET", `/api/items${query}`, ItemListResponseSchema);
 
-  const every = await listed("");
-  const want = await Promise.all(every.items.map(({ id }) => readingState(db, id)));
-
   await inOrder(ITEM_VIEWS, async (view) => {
     const { items: rows, counts } = await listed(`?view=${view}`);
-    const states = await Promise.all(rows.map(({ id }) => readingState(db, id)));
-    const shown: ReadonlyArray<string> = SHOWN[view];
+
     assert.deepEqual(
-      states,
-      want.filter((state) => shown.includes(state)),
+      rows.map(({ id, opened }) => [id, opened]),
+      stored.flatMap(([id, state]) =>
+        SHOWN[view].includes(state) ? [[id, state !== STATES[0]]] : [],
+      ),
       view,
     );
     assert.equal(countOf(counts.sources, "article"), rows.length, view);
@@ -154,7 +153,7 @@ it("container lists and counts each pair of percent and mark in the views it bel
     assert.equal(counts.total, STATES.length, view);
   });
 
-  assert.deepEqual(await listed("?view=all"), every);
+  assert.deepEqual(await listed(""), await listed("?view=all"));
   assert.equal((await instance.send("GET", "/api/items?view=read")).status, 400);
   assert.equal((await instance.send("GET", "/api/items?view=")).status, 400);
 });
@@ -225,13 +224,8 @@ it("container pages a view in each order and under each filter, and skips and re
 
     await read(null);
 
-    const shown: ReadonlyArray<State> = {
-      "to-read": STATES.slice(0, 2),
-      started: STATES.slice(1, 2),
-      all: STATES,
-    }[view];
     const want = stored
-      .filter(({ at }) => shown.includes(stateAt(at)) && matches(at, filters))
+      .filter(({ at }) => SHOWN[view].includes(stateAt(at)) && matches(at, filters))
       .toSorted(ORDERED[sort])
       .map(({ id }) => id);
     const still = (ids: ReadonlyArray<number>) => ids.filter((id) => !changed.has(id));

@@ -11,7 +11,7 @@ import { choose, DEFAULTS } from "../../design/system/settings.ts";
 import { bestEffort, withCleanup } from "../../src/core/kernel/failure-log.ts";
 import { byDeadline } from "../sample-instance/rig.ts";
 import { sequence } from "../sample-instance/sequence.ts";
-import { dropFocus } from "../sample-instance/signed-in-page.ts";
+import { dropFocus, withoutOpening } from "../sample-instance/signed-in-page.ts";
 import { readInfo } from "./info.ts";
 import { hiddenHeight, measure, stretchApp } from "./measure.ts";
 import type { Measured } from "./measure.ts";
@@ -70,6 +70,7 @@ const lookPanel = async (page: Page) => {
 
 const SCREENS: ReadonlyArray<Screen> = [
   { name: "library", path: "/" },
+  { name: "library-all", path: "/?view=all" },
   { name: "library-empty", path: "/", from: "empty" },
   { name: "look-panel", path: item("four-bay"), open: lookPanel },
   { name: "reader-thread", path: item("four-bay") },
@@ -187,7 +188,7 @@ async function shoot(
   const drawn = async (): Promise<Found> => {
     const page = await context.newPage();
 
-    await page.route(/\/api\/items\/\d+\/(?:read|reading-progress)$/u, (route) => route.abort());
+    await withoutOpening(page);
     await page.goto(screen.path);
     await loaded(page);
     await still(page);

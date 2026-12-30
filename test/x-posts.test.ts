@@ -7,6 +7,7 @@ import { projectText } from "../src/core/contract/text-projection.ts";
 import { restoredHighlightsAnchored } from "../src/features/item/core/highlight-restored.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+import { opens } from "./reading-fixtures.ts";
 import { fetchJobsOf } from "./short-link-fixtures.ts";
 import { digestOf } from "./x-intake-bodies.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
@@ -98,10 +99,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     await marked(first, "own words");
     await marked(first, "quoted words");
     await marked(first, "A follow-up by the author");
-    instance.database.exec(
-      "update items set reading_progress = 100, read_to_end = 1 where id = ?",
-      first.id,
-    );
+    await opens(instance, first.id);
     assert.deepEqual(await gone(quoted), { kind: "applied", removed: 1, refreshed: 0 });
 
     const cut = await instance.detail(first.id);
@@ -127,14 +125,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     assert.deepEqual([cut.digest, cut.xNote], [null, null]);
     assert.equal(instance.database.rowCount("thread_comments", "item_id = ?", first.id), 1);
     assert.equal(fetchJobsOf(instance, first.id).length, opened);
-    assert.equal(
-      instance.database.rowCount(
-        "items",
-        "id = ? and reading_progress is null and read_to_end = 0",
-        first.id,
-      ),
-      1,
-    );
+    assert.equal(cut.opened, true);
   });
 
   it.each([

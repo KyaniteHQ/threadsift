@@ -1,14 +1,19 @@
 import { sql } from "drizzle-orm";
 
 import { sessionIsLive } from "../../features/access/core/sessions.ts";
+import { atRevision } from "../../features/item/core/item-revision-read.ts";
 import { itemRead } from "../../features/item/core/item-selection.ts";
 import type { ListedItemRow } from "../../features/item/core/item-selection.ts";
-import { unchangedSince } from "../../features/item/core/revision-write.ts";
 import { ITEM_CHANGED_CODE, TOO_EARLY_CODE, TOO_LATE_CODE } from "../contract/access-contract.ts";
 import { DELETE_BOUND_MS } from "../contract/guarded-delete-contract.ts";
 import type { Ports } from "../kernel/ports.ts";
 import { DATABASE_NOW } from "../kernel/sql-expressions.ts";
-import { LIBRARY_CHANGED, libraryRead, readShows } from "../library-hold/library-identity.ts";
+import {
+  LIBRARY_CHANGED,
+  libraryRead,
+  readShows,
+  showsLibrary,
+} from "../library-hold/library-identity.ts";
 import type { LibraryChanged, ShownLibrary } from "../library-hold/library-identity.ts";
 import { deletedWhile } from "./delete-item.ts";
 
@@ -38,7 +43,7 @@ export async function deleteItemAt(
   const deleted = await deletedWhile(
     ports,
     id,
-    sql`${unchangedSince(id, itemRevision, shown)} and ${live} and not (${late}) and ${notAfter} <= ${DATABASE_NOW} + ${DELETE_BOUND_MS}`,
+    sql`${showsLibrary(shown)} and ${atRevision(id, itemRevision)} and ${live} and not (${late}) and ${notAfter} <= ${DATABASE_NOW} + ${DELETE_BOUND_MS}`,
   );
 
   if (deleted !== null) return { kind: deleted ? "deleted" : "gone" };

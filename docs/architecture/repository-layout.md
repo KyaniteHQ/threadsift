@@ -28,7 +28,7 @@ base < data < store < kit < look, paste < frame, grok-bot < the screens < app < 
 
 - `base`: calls to the server, addresses, shared texts, and hooks that know no Item.
 - `data`: the session, what the browser keeps for one library, and the calls and Item labels that several screens share.
-- `store`: the Library store: the lists, the shelf, read marks and deletions, and the calls that fill them.
+- `store`: the Library store: the lists, which Items were opened, the deletions, and the calls that fill them.
 - `kit`: controls that more than one screen shows.
 - `look` and `paste`: the Look panel, and the paste box with its queue.
 - `frame`: the page frame, the masthead, and the parts of a list that several screens share.

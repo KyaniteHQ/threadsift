@@ -1,9 +1,7 @@
 import { useState, useCallback, useMemo } from "react";
 
 import type { CommentNode } from "../../../src/core/contract/comment-view.ts";
-import { useLoadedDatabase } from "../data/database-context.ts";
 import { useHighlights } from "./highlights-context.ts";
-import { placeOf } from "./reading-place.ts";
 
 const PAGE_SIZE = 32;
 
@@ -97,14 +95,11 @@ function commentPages(nodes: ReadonlyArray<CommentNode>) {
   return { pageOf: (id: string) => Math.floor((positions.get(id) ?? 0) / PAGE_SIZE), branches };
 }
 
-export function useCommentPages(nodes: ReadonlyArray<CommentNode>, itemId: number) {
-  const database = useLoadedDatabase();
+export function useCommentPages(nodes: ReadonlyArray<CommentNode>) {
   const { reveal } = useHighlights();
   const thread = useMemo(() => commentPages(nodes), [nodes]);
   const counts = useMemo(() => replyCounts(nodes), [nodes]);
-  const [pages, setPages] = useState(
-    () => new Set([0, thread.pageOf(placeOf({ database, itemId })?.comment ?? "")]),
-  );
+  const [pages, setPages] = useState<ReadonlySet<number>>(() => new Set([0]));
 
   const load = useCallback(
     (id: string): void => {

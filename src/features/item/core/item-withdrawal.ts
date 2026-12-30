@@ -8,7 +8,6 @@ import type { HighlightRow, ItemRow } from "../../../core/schema/schema.ts";
 import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
 import { reanchoredComments, reanchoredPost } from "./highlight-places.ts";
 import type { DisplayedAfter } from "./highlight-places.ts";
-import { itemTextReplaced } from "./item-text-replaced.ts";
 import { commentPartWrites, fetchedPartWrites, itemPartsDropped } from "./search.ts";
 
 const DIGESTED_PARTS: ReadonlyArray<SearchPartKind> = [
@@ -47,7 +46,9 @@ function commentHighlightsDropped(db: Database, itemId: number, commentIds: Read
   ] as const;
 }
 
-function clearedItem(db: Database, itemId: number, xNote: ItemRow["xNote"]) {
+export type EmptiedFor = "absent" | "refetch";
+
+export function emptiedItem(db: Database, itemId: number, after: EmptiedFor) {
   return db
     .update(items)
     .set({
@@ -59,7 +60,7 @@ function clearedItem(db: Database, itemId: number, xNote: ItemRow["xNote"]) {
       topicId: null,
       generation: sql`${items.generation} + 1`,
       fetch: "status",
-      xNote,
+      xNote: after === "absent" ? "x-post-absent" : null,
       reason: null,
     })
     .where(eq(items.id, itemId));
@@ -84,17 +85,6 @@ export function itemContentDropped(db: Database, itemId: number) {
   ] as const;
 }
 
-export type EmptiedFor = "absent" | "refetch";
-
-export function emptiedItem(db: Database, itemId: number, after: EmptiedFor) {
-  const absent = after === "absent";
-
-  return [
-    clearedItem(db, itemId, absent ? "x-post-absent" : null),
-    itemTextReplaced(db, eq(items.id, itemId), absent ? "post-gone" : "other-text"),
-  ] as const;
-}
-
 type HeldHighlights = ReadonlyArray<Readonly<HighlightRow>>;
 
 export interface Redigested {
@@ -115,7 +105,6 @@ export function redigestedItem(
     itemPartsDropped(db, itemId, DIGESTED_PARTS),
     ...reanchoredComments(db, itemId, comments.held, comments.staying),
     regeneratedItem(db, itemId, generation, fetched),
-    itemTextReplaced(db, eq(items.id, itemId), "other-text"),
   ];
 }
 

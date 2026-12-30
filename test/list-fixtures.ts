@@ -22,8 +22,7 @@ export const itemOf = (id: number, savedAt: number): Item =>
     digestTopicColor: null,
     digestOutcome: "none",
     digestFailure: null,
-    readingProgress: null,
-    readToEnd: false,
+    opened: false,
     author: null,
     community: null,
     revision: 0,
@@ -77,7 +76,6 @@ export const ready = (
   status: "ready",
   known: items,
   items,
-  still: [],
   undrawn: [],
   counts: COUNTS,
   loadedAt: 0,
@@ -94,8 +92,3 @@ export function readyOf(list: Readonly<ListState>): Readonly<Ready> {
 
 export const idsOf = (list: Readonly<ListState>): ReadonlyArray<number> =>
   readyOf(list).items.map(({ id }) => id);
-
-export const since = ({ known }: Readonly<ListState>, ...written: ReadonlyArray<number>) => ({
-  known,
-  written: (id: number) => written.includes(id),
-});

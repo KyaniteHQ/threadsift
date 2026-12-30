@@ -6,7 +6,6 @@ import type { ItemSort } from "../../../src/core/contract/item-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { ITEMS_LABEL } from "../base/text.ts";
 import { SharedItem } from "../frame/SharedItem.tsx";
-import { shownState, useWishes } from "../store/use-marks.ts";
 import { ageGroups } from "./age-groups.ts";
 import { ItemRow } from "./ItemRow.tsx";
 
@@ -28,14 +27,12 @@ interface GroupProps {
 }
 
 function Rows({ items, sort, loadedAt, eager, shared }: Readonly<GroupProps>) {
-  const wishes = useWishes();
   const { openId, attention, cardImages, actions } = shared;
 
   return items.map((item) => {
     const row = (
       <ItemRow
         item={item}
-        state={shownState(item, wishes)}
         sort={sort}
         now={loadedAt}
         cardImages={cardImages}

@@ -57,6 +57,10 @@ export function dropFocus(): void {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 }
 
+export async function withoutOpening(browser: Readonly<Pick<Page, "route">>): Promise<void> {
+  await browser.route(/\/api\/items\/\d+\/opened$/u, (route) => route.abort());
+}
+
 interface SignedInPage {
   readonly page: Readonly<
     Pick<Page, "evaluate" | "getByRole" | "getByText" | "goto" | "locator" | "screenshot">
@@ -74,7 +78,7 @@ export async function onSignedInPage<Result>(
   await instance.send("PATCH", "/api/settings/look", knownLook(settings));
 
   return rig.inContext(view, async (context) => {
-    await context.route(/\/api\/items\/\d+\/(?:read|reading-progress)$/u, (route) => route.abort());
+    await withoutOpening(context);
     await context.addCookies([browserCookie(cookieOf(instance))]);
     await context.addInitScript(
       ([key, value]) => {

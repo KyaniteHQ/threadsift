@@ -16,7 +16,7 @@ The owner made these choices.
 - The four Styles are a trial, and one stays in the end. No setting changes a Style's faces or its accent, because every added option multiplies into looks nobody has seen.
 - Reading is a full page at every width: one address, one Back and one layout for each Style.
 - Delete happens at once, with Undo and no question. There are no single-key shortcuts, because they clash with typing and with assistive software. There are no time estimates, because readers differ in speed. Lists and filters show no counts.
-- Reading progress is where the owner stopped, not the furthest point. Read is a separate flag that scrolling back never clears, and the Shelf picks its older Item from that flag, not from the percent.
+- An Item is new or opened, and nothing makes an opened Item new again. The app does not track how far the owner read.
 
 ## Numbers in addresses
 
@@ -64,7 +64,7 @@ D1 refuses a statement whose triggers nest deeper than 10, counted when it compi
 
 ## Item revision
 
-Triggers raise the revision of an Item, so no writer can forget it. It lives in a table of its own, so a change does not rewrite a large `items` row. Reading progress must not raise it, or the Reader reloads after its own saves. A mark as read or unread does raise it, so a late percent cannot undo the mark. The web app sends a refused percent again for the newer revision, but not when the Item went back to Unread in the meantime.
+Triggers raise the revision of an Item, so no writer can forget it. It lives in a table of its own, so a change does not rewrite a large `items` row. Opening an Item must not raise it, or the Reader reads the Item again right after it opened.
 
 ## Markdown and HTML limits
 
@@ -105,7 +105,7 @@ The Worker applies the migrations of its own build before the first request, job
 
 ## Browser traps
 
-- Every control in the Reader bar needs `scroll-margin-block-end`. Without it, focusing one scrolls the Reader by half its height and loses the reading place. A Playwright click also scrolls its target first.
+- Every control in the Reader bar needs `scroll-margin-block-end`. Without it, focusing one scrolls the Reader by half its height and loses the place in the text. A Playwright click also scrolls its target first.
 - `beforeunload` does not prove that the page left: a navigation that ends in a 204, Stop or an abort fires only that event.
 
 ## UI notes tool

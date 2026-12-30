@@ -3,7 +3,7 @@
   --surface: light-dark(#fbfaf6, #2c3538);
   --surface-2: color-mix(in srgb, var(--text) 7%, var(--surface));
   --reader-bg: var(--surface);
-  --card-read: color-mix(in srgb, var(--surface) 62%, var(--bg));
+  --card-opened: color-mix(in srgb, var(--surface) 62%, var(--bg));
   --line: light-dark(#c4c2b8, #445054);
   --line-2: var(--line);
   --ctl-line: light-dark(#74766f, #87928f);
@@ -17,8 +17,8 @@
   --on-acc: #1a1206;
   --ok: var(--text);
   --warn: light-dark(#a01c2a, #ff9aa5);
-  --reading: light-dark(#cc5200, #ff8a3a);
-  --reading-track: light-dark(#e3e0d5, #4a5659);
+  --signal: light-dark(#cc5200, #ff8a3a);
+  --signal-track: light-dark(#e3e0d5, #4a5659);
   --highlight: light-dark(#ffcf9e, #8a4a12);
   --on-highlight: light-dark(#1f2423, #fff3e4);
   --highlight-flash: light-dark(color-mix(in srgb, var(--highlight) 50%, transparent), #5a3a1c);
@@ -37,7 +37,6 @@
   --topic-7: var(--surface);
   --topic-none: var(--surface);
   --on-topic: var(--text);
-  --on-topic-muted: var(--muted);
   --on-topic-quote: var(--text);
   --band: var(--bg);
   --on-band: var(--text);
@@ -46,10 +45,6 @@
   --band-acc: var(--acc);
   --on-band-acc: var(--on-acc);
   --band-warn: var(--warn);
-  --band-reading: var(--reading);
-  --band-track: color-mix(in srgb, var(--text) 16%, var(--bg));
-  --band-tick: transparent;
-  --band-skeleton: var(--skeleton);
   --btn-bg: transparent;
   --shadow: none;
   --shadow-lg: 0 2px 4px rgb(10 12 16 / 0.12), 0 16px 36px -12px rgb(10 12 16 / 0.34);
@@ -97,11 +92,7 @@
   --t-brand: 1.625rem;
   --display-base: 2.125rem;
   --t-page: 2.5rem;
-  --t-lead: 2.3125rem;
   --t-title-base: 1.3125rem;
-  --t-shelf: max(var(--t-floor-ui), 1rem);
-  --t-shelf-older: max(var(--t-floor-ui), 1rem);
-  --t-shelf-sum: var(--t-body);
   --t-h2: max(var(--t-floor), 1.5rem);
   --t-h3: max(var(--t-floor-ui), 1.25rem);
   --t-day: max(var(--t-floor-ui), 1.25rem);
@@ -130,9 +121,8 @@
   --mast-h: 80px;
   --ctl-hw: 1.5px;
   --current-w: 2px;
-  --reading-h: 4px;
-  --reading-h-lead: 6px;
-  --reading-h-row: 5px;
+  --signal-h: 6px;
+  --signal-h-s: 5px;
 }
 
 [data-style="desk"][data-theme="sepia"] {
@@ -143,24 +133,15 @@
   --text: #31271a;
   --muted: #5f4f39;
   --warn: #981b28;
-  --reading: #c24e00;
-  --reading-track: #ecdfc3;
+  --signal: #c24e00;
+  --signal-track: #ecdfc3;
   --on-highlight: #31271a;
   --skeleton: #d8c5a0;
-}
-
-[data-style="desk"][data-bp~="wide"] {
-  --t-shelf-sum: max(var(--t-floor-ui), 0.9375rem);
-}
-
-[data-style="desk"][data-bp~="medium"] {
-  --t-lead: 1.625rem;
 }
 
 [data-style="desk"][data-bp~="narrow"] {
   --display-base: 1.75rem;
   --t-page: 2.125rem;
-  --t-lead: max(var(--t-floor-ui), 1.25rem);
   --t-title-base: 1.1875rem;
   --t-quote: max(var(--t-floor-ui), 1.3125rem);
   --t-meta: max(var(--t-floor-ui), 0.9375rem);

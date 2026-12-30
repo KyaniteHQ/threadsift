@@ -1,6 +1,5 @@
 import type { RefObject } from "react";
 
-import { coverTextOf } from "../../../src/core/contract/cover-text.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { itemNameOf } from "../data/item-text.ts";
 import { ItemArt } from "../frame/ItemArt.tsx";
@@ -22,15 +21,7 @@ export function WallPeek({
 
   return item === null ? null : (
     <div className="peek" data-topic={item.digestTopicColor ?? "none"} aria-hidden="true">
-      {cardImages ? (
-        <ItemArt
-          key={item.id}
-          source={item.source}
-          image={item.image}
-          cover={coverTextOf(item)}
-          eager
-        />
-      ) : null}
+      {cardImages ? <ItemArt key={item.id} item={item} eager /> : null}
       <strong dir="auto">{itemNameOf(item)}</strong>
       {item.summary === null ? null : <p dir="auto">{item.summary}</p>}
     </div>

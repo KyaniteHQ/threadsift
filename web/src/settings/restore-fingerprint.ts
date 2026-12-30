@@ -1,4 +1,4 @@
-import { readEntry, RESTORE_FINGERPRINTS, writeEntry } from "../data/library-entries.ts";
+import { readFingerprint, writeFingerprint } from "../data/library-entries.ts";
 
 type Chosen = Readonly<Pick<File, "name" | "size" | "lastModified">>;
 
@@ -11,16 +11,14 @@ function fingerprintOf({ name, size, lastModified }: Chosen): string {
 }
 
 function storedFingerprint(database: string, id: number): string | null {
-  return (
-    readEntry(RESTORE_FINGERPRINTS, database, id) ?? inPage.get(`${database}.${String(id)}`) ?? null
-  );
+  return readFingerprint(database, id) ?? inPage.get(`${database}.${String(id)}`) ?? null;
 }
 
 export function rememberFingerprint(database: string, id: number, file: Chosen): void {
   const fingerprint = fingerprintOf(file);
 
   inPage.set(`${database}.${String(id)}`, fingerprint);
-  writeEntry(RESTORE_FINGERPRINTS, database, id, fingerprint);
+  writeFingerprint(database, id, fingerprint);
 }
 
 export function knowsFingerprint(database: string, id: number): boolean {

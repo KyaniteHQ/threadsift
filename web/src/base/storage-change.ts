@@ -25,7 +25,7 @@ export function changeStorage(change: () => void): boolean {
   }
 }
 
-export type StorageOf = () => Storage;
+type StorageOf = () => Storage;
 
 export const local: StorageOf = () => localStorage;
 

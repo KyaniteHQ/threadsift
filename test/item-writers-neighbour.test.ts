@@ -14,7 +14,7 @@ import { itemFetchedAgain } from "../src/features/item/core/fetch-result.ts";
 import { anchoredOutcome } from "../src/features/item/core/highlight-publish.ts";
 import { itemPromoted, itemPromotedAndFetching } from "../src/features/item/core/item-renamed.ts";
 import { itemPlaced, namedFilesMissing } from "../src/features/item/core/item-rows.ts";
-import { revisionRaisedAt } from "../src/features/item/core/revision-write.ts";
+import { revisionRaisedAt } from "../src/features/item/core/revision-raised.ts";
 import { digestIndexed } from "../src/features/item/core/search-digest.ts";
 import { snapshotDatabase } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";

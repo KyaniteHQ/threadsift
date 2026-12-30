@@ -41,7 +41,6 @@ export function useLibraryView(props: LibraryContentProps): LibraryView {
   const { list, clear } = library;
   const actions = useListActions(list, library, listPane, route);
   const openItem = useOpenItem(list, route.openId);
-
   const reader = useReaderControls({
     list,
     query: library.query,

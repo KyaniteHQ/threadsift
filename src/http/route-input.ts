@@ -63,7 +63,7 @@ export const ItemQuerySchema = z
     }),
     view: z.enum(ITEM_VIEWS).optional().meta({
       description:
-        "The Items to list by how far the owner read them: `to-read` for those that are Unread or Started, `started` for those that are Started, and `all` (the default) for every Item. An Item is Read when its `readToEnd` is true, else Started when it holds a `readingProgress`, else Unread.",
+        "The Items to list: `to-read` for those whose `opened` is false, and `all` (the default) for every Item.",
     }),
     url: HttpUrlSchema.optional(),
     sort: z.enum(ITEM_SORTS).optional().meta({

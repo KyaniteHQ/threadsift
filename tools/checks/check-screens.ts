@@ -8,6 +8,7 @@ import { SETTING_IDS, settingPath } from "../../web/src/base/address.ts";
 import { PAGE, PAGE_NAMES, RESET_PAGE } from "../../web/src/base/pages.ts";
 import type { PageName } from "../../web/src/base/pages.ts";
 import { SETTING_TITLES } from "../../web/src/base/settings-text.ts";
+import { SEARCH_LABEL } from "../../web/src/base/text.ts";
 import { REPOSITORY_ROOT } from "../repository.ts";
 import { seedHardItems } from "../sample-instance/hard-items.ts";
 import { startInstance } from "../sample-instance/instance.ts";
@@ -34,7 +35,7 @@ const VIEWS = [
 ];
 const AT_ONCE = 8;
 const SHOWS = {
-  library: ["region", "Shelf"],
+  library: ["searchbox", SEARCH_LABEL],
   highlights: ["searchbox", "Search highlights and notes"],
   import: ["textbox", "Links"],
   "bot-setup": ["textbox", "Webhook address"],

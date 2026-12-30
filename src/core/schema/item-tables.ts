@@ -12,11 +12,13 @@ import {
 import { DIGEST_FAILURES } from "../contract/digest-failure.ts";
 import { FETCH_RESULTS } from "../contract/fetch-results.ts";
 import { FAILURE_REASONS, KINDS, SOURCES, SOURCE_OF_KIND } from "../contract/item-contract.ts";
-import { READING_PROGRESS_MAX, READING_PROGRESS_MIN } from "../contract/reading-progress.ts";
 import { DAY_MS } from "../contract/time-units.ts";
 import { X_READ_NOTES } from "../contract/x-read-note.ts";
 import { tags, topics } from "./catalog-tables.ts";
 import { caseOf, listed } from "./schema-checks.ts";
+
+export const READING_PROGRESS_MIN = 1;
+export const READING_PROGRESS_MAX = 100;
 
 const digestMarkerColumn = customType<{
   data: (typeof DIGEST_FAILURES)[number];

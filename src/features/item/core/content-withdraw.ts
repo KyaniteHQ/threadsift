@@ -91,7 +91,7 @@ export function contentWithdrawn(db: Database, itemId: number, after: EmptiedFor
     ...itemContentDropped(db, itemId),
     ...itemThreadDropped(db, itemId),
     itemMediaDropped(db, itemId),
-    ...emptiedItem(db, itemId, after),
+    emptiedItem(db, itemId, after),
   ]);
 }
 

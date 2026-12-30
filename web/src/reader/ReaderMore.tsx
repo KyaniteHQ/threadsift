@@ -6,8 +6,8 @@ import { COMMENTS_TITLE } from "../../../src/core/contract/reader-text.ts";
 import { useVisitor } from "../data/database-context.ts";
 import { Menu, MenuAction, MenuPopup, MenuTrigger } from "../frame/Menu.tsx";
 import { DELETE_LABEL } from "../store/delete-text.ts";
-import { markLabel, shownState, useMark, useWishes } from "../store/use-marks.ts";
 import { jumpToComments } from "./jump-to-comments.ts";
+import { useArrival } from "./place-arrival.ts";
 import { MORE_LABEL } from "./reader-text.ts";
 
 function MoreMenu({
@@ -19,9 +19,12 @@ function MoreMenu({
   jumps: boolean;
   children?: ReactNode;
 }>) {
+  const { end } = useArrival();
+
   const jump = useCallback(() => {
+    end();
     if (trigger.current !== null) jumpToComments(trigger.current);
-  }, [trigger]);
+  }, [end, trigger]);
 
   return (
     <Menu>
@@ -44,13 +47,6 @@ interface MoreProps {
 
 function OwnerMore({ item, jumps, remove }: MoreProps) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const mark = useMark();
-  const state = shownState(item, useWishes());
-
-  const toggle = useCallback(() => {
-    mark(item, state !== "read");
-    trigger.current?.focus();
-  }, [item, mark, state]);
 
   const deleteIt = useCallback(() => {
     remove(item);
@@ -58,7 +54,6 @@ function OwnerMore({ item, jumps, remove }: MoreProps) {
 
   return (
     <MoreMenu trigger={trigger} jumps={jumps}>
-      <MenuAction run={toggle}>{markLabel(state)}</MenuAction>
       <MenuAction run={deleteIt}>{DELETE_LABEL}</MenuAction>
     </MoreMenu>
   );

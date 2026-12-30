@@ -1,5 +1,4 @@
 .reader-slot {
-  --rd-bar-h: calc(var(--rd-row-h) + var(--reading-h));
   --rd-ground: var(--reader-bg);
   position: fixed;
   inset: 0;
@@ -7,7 +6,7 @@
   min-width: 0;
   overflow-y: auto;
   overflow-anchor: none;
-  scroll-padding-top: var(--rd-bar-h);
+  scroll-padding-top: var(--rd-row-h);
   scrollbar-gutter: stable;
   background: var(--rd-ground);
 }
@@ -46,15 +45,14 @@
 }
 
 .rd-bar {
-  --progress: 0;
   position: sticky;
   top: 0;
   z-index: var(--z-sticky);
   display: flex;
   align-items: center;
   gap: var(--s4);
-  min-height: var(--rd-bar-h);
-  padding: 0 var(--rd-bar-side) var(--reading-h);
+  min-height: var(--rd-row-h);
+  padding: 0 var(--rd-bar-side);
   background: var(--band);
   color: var(--on-band);
 }
@@ -135,44 +133,6 @@
 .app .rd-bar .st-pop:not(:modal) {
   top: calc(100% + var(--s1));
   right: var(--rd-bar-side);
-}
-.rd-progress {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  height: var(--reading-h);
-  overflow: clip;
-  background: var(--band-track);
-  pointer-events: none;
-}
-.rd-progress::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--band-reading);
-  transform: translateX(calc((var(--progress) - 1) * 100%));
-}
-@keyframes reader-progress {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: none;
-  }
-}
-@supports (animation-timeline: scroll()) {
-  .rd-progress::before {
-    animation: reader-progress auto linear;
-    animation-timeline: scroll(nearest);
-  }
-}
-@media (forced-colors: active) {
-  .rd-progress {
-    --band-reading: CanvasText;
-  }
-  .rd-progress::before {
-    forced-color-adjust: none;
-  }
 }
 
 .rd-col {
@@ -459,11 +419,11 @@
   margin-top: var(--s3);
 }
 .rd-wait .rd-wait-line {
-  height: var(--reading-h-row);
+  height: var(--signal-h-s);
   margin-top: var(--s4);
   background:
-    linear-gradient(var(--reading), var(--reading)) 0 0 / 30% 100% no-repeat,
-    var(--reading-track);
+    linear-gradient(var(--signal), var(--signal)) 0 0 / 30% 100% no-repeat,
+    var(--signal-track);
 }
 @media (forced-colors: active) {
   .rd-wait .rd-wait-line {

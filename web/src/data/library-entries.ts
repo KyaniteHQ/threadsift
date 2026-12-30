@@ -1,38 +1,34 @@
-import { local, storedText } from "../base/storage-change.ts";
-import { storeInLibrary } from "./entered-library.ts";
+import { local, storeForBrowser, storedText } from "../base/storage-change.ts";
+import { enteredBefore } from "./entered-library.ts";
 
-export const RESTORE_FINGERPRINTS = "threadsift.restore.";
-
-export const READING_ITEM = "threadsift.reading.";
-
-export const READING_PLACES = "threadsift:reading-places";
-
-export const PREFIXES = [RESTORE_FINGERPRINTS, READING_ITEM] as const;
-
-type StoragePrefix = (typeof PREFIXES)[number];
+const PREFIX = "threadsift.restore.";
 
 const WHOLE_ID = /^\d+$/u;
 
+export function isLibraryEntry(key: string): boolean {
+  return key.startsWith(PREFIX);
+}
+
 export function databaseOfKey(key: string): string | undefined {
-  const prefix = PREFIXES.find((each) => key.startsWith(each));
+  if (!isLibraryEntry(key)) return undefined;
 
-  if (prefix === undefined) return undefined;
-
-  const [database, id, ...rest] = key.slice(prefix.length).split(".");
+  const [database, id, ...rest] = key.slice(PREFIX.length).split(".");
 
   return database === "" || id === undefined || !WHOLE_ID.test(id) || rest.length > 0
     ? undefined
     : database;
 }
 
-function keyOf(prefix: StoragePrefix, database: string, id: number): string {
-  return `${prefix}${database}.${String(id)}`;
+function keyOf(database: string, id: number): string {
+  return `${PREFIX}${database}.${String(id)}`;
 }
 
-export function readEntry(prefix: StoragePrefix, database: string, id: number) {
-  return storedText(local, keyOf(prefix, database, id));
+export function readFingerprint(database: string, id: number) {
+  return storedText(local, keyOf(database, id));
 }
 
-export function writeEntry(prefix: StoragePrefix, database: string, id: number, text: string) {
-  return storeInLibrary(local, database, keyOf(prefix, database, id), text);
+export function writeFingerprint(database: string, id: number, text: string) {
+  return (
+    enteredBefore()?.database === database && storeForBrowser(local, keyOf(database, id), text)
+  );
 }

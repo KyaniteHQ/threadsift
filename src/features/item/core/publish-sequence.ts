@@ -13,7 +13,6 @@ import type { ItemRow } from "../../../core/schema/schema.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { anchoredOutcomeAt, displayedBesideThread } from "./highlight-anchoring.ts";
 import type { AnchorSnapshot } from "./highlight-anchoring.ts";
-import { itemTextReplaced } from "./item-text-replaced.ts";
 import { fetchedPartWrites } from "./search.ts";
 import type { Settled } from "./settle.ts";
 import { comparedHolds, isReplaced } from "./text-compared.ts";
@@ -43,7 +42,7 @@ interface StoredText {
 
 function textWrites(
   db: Database,
-  { where, owner }: Readonly<ItemAt>,
+  owner: Owner,
   { compared, digestsAgain }: Readonly<StoredText>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   const keptAt = !digestsAgain && compared.at !== null && compared.digestKept ? compared.at : null;
@@ -54,11 +53,7 @@ function textWrites(
 
   if (!isReplaced(compared)) return digest;
 
-  return [
-    ...(keptAt === null ? [] : [digestCarried(db, owner, keptAt)]),
-    ...digest,
-    ...(compared.at !== null && compared.held ? [itemTextReplaced(db, where, "other-text")] : []),
-  ];
+  return keptAt === null ? digest : [digestCarried(db, owner, keptAt), ...digest];
 }
 
 function sequenced(
@@ -86,7 +81,7 @@ function sequenced(
         ? []
         : fetchedPartWrites(db, where, { title, postText: text?.postText })),
       ...afterParts,
-      ...(text === null ? [] : textWrites(db, at, text)),
+      ...(text === null ? [] : textWrites(db, owner, text)),
     ],
     files,
   };

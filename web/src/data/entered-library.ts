@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { local, readStorage, storeForBrowser } from "../base/storage-change.ts";
-import type { StorageOf } from "../base/storage-change.ts";
 
 const ENTERED = "threadsift.database";
 
@@ -18,10 +17,6 @@ export interface Observation {
   readonly database: string;
   readonly startedAt: number;
   readonly arrivedAt: number;
-}
-
-export function followLibrary(changed: () => void, signal: AbortSignal): void {
-  addEventListener("storage", changed, { signal });
 }
 
 export function enteredBefore(): Entered | null {
@@ -71,13 +66,4 @@ export function libraryEnteredSince(startedAt: number): boolean {
 
 export function signedOutInAnotherTab(): boolean {
   return enteredBefore()?.database === null;
-}
-
-export function storeInLibrary(
-  storageOf: StorageOf,
-  database: string,
-  key: string,
-  text: string,
-): boolean {
-  return enteredBefore()?.database === database && storeForBrowser(storageOf, key, text);
 }

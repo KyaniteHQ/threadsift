@@ -1,11 +1,12 @@
-import type { ItemSort, ReadingState } from "../../../src/core/contract/item-contract.ts";
+import type { ItemSort } from "../../../src/core/contract/item-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { keyed } from "../base/keyed.ts";
 import { dayLabel, isDate, savedLabel } from "../base/saved-label.ts";
-import { readingProgressName } from "../base/text.ts";
+import { OwnerOnly } from "../data/database-context.ts";
 import { postedLabel } from "../data/item-text.ts";
 import { TopicLink } from "../frame/TopicLink.tsx";
 import { rowFacts } from "../store/kept-strip.ts";
+import { NEW_LABEL } from "../store/view-text.ts";
 import { WithBreaks } from "./WithBreaks.tsx";
 
 function shownDate(
@@ -20,26 +21,6 @@ function shownDate(
     : { at: savedAt, text: savedLabel(savedAt, now) };
 }
 
-type Reached = Readonly<{ item: Pick<Item, "readingProgress"> }>;
-
-export function ReadingBar({ item }: Reached) {
-  const percent = item.readingProgress;
-
-  return percent === null ? null : (
-    <span
-      className="it-progress"
-      style={Object.fromEntries([["--progress", percent / 100]])}
-      aria-hidden="true"
-    />
-  );
-}
-
-export function ReadingValue({ item }: Reached) {
-  const percent = item.readingProgress;
-
-  return percent === null ? null : <span className="vh">{readingProgressName(percent)}</span>;
-}
-
 const PLACE_BREAKS = /(?<=_)|(?=\.)/u;
 
 function Place({ name }: Readonly<{ name: string }>) {
@@ -52,11 +33,10 @@ function Place({ name }: Readonly<{ name: string }>) {
 
 export function RowMeta({
   item,
-  state,
   sort,
   now,
   id,
-}: Readonly<{ item: Item; state: ReadingState; sort: ItemSort; now: number; id: string }>) {
+}: Readonly<{ item: Item; sort: ItemSort; now: number; id: string }>) {
   const { from, facts } = rowFacts(item);
   const date = shownDate(item, sort, now);
 
@@ -74,13 +54,12 @@ export function RowMeta({
         <time className="it-when" dateTime={new Date(date.at).toISOString()}>
           {date.text}
         </time>
+        {item.opened ? null : (
+          <OwnerOnly>
+            <span className="vh"> {NEW_LABEL}</span>
+          </OwnerOnly>
+        )}
       </p>
-      {state === "read" ? null : (
-        <>
-          <ReadingBar item={item} />
-          <ReadingValue item={item} />
-        </>
-      )}
     </div>
   );
 }

@@ -16,9 +16,7 @@ type Fresh = Readonly<{
   description: string | null;
 }>;
 
-export type Compared = Readonly<
-  { at: null } | { at: number; held: boolean; same: boolean; digestKept: boolean }
->;
+export type Compared = Readonly<{ at: null } | { at: number; same: boolean; digestKept: boolean }>;
 
 export const NOT_STORED: Compared = { at: null };
 
@@ -77,7 +75,6 @@ export async function comparedOf(
 
   return {
     at: item.generation,
-    held: item.held,
     same: item.generation > 0 && sameText && capture.same && item.description === fresh.description,
     digestKept: sameText && capture.digestAt === item.generation,
   };

@@ -21,7 +21,7 @@ that costs money or changes something I already have.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/library-dark.webp">
-  <img src="docs/assets/library-light.webp" alt="The library. It opens with the Item to continue, the newest Items of today and an older one. Under them stand the search field, the filters and the Items, each with its title, its Summary and a picture or a few of its own words.">
+  <img src="docs/assets/library-light.webp" alt="The library. Under the search field and the filters stand the Items, each with its title, its Summary and a picture or a few of its own words.">
 </picture>
 
 ## What it does
@@ -37,7 +37,7 @@ An agent writes a Digest for each Item that has text: a clean title, a Topic, up
 
 ### Search and filter the library
 
-Search covers the title, the post text, the Kept comments, the Summary, the Tags, your Highlights and your Notes. The library opens with the Items you still have to read, and its other views show the ones you started and all of them. Filter by Source, Topic and Tag, and order the list by newest saved, oldest saved or newest posted. An Item opens as a full page, and Back returns you to your place in the list. Above the list stand the Item you were reading, the newest Items of today and one older Item you have not read.
+Search covers the title, the post text, the Kept comments, the Summary, the Tags, your Highlights and your Notes. The library opens with the Items you have not opened yet, and its other view shows all of them. Filter by Source, Topic and Tag, and order the list by newest saved, oldest saved or newest posted. An Item opens as a full page, and Back returns you to your place in the list.
 
 ### Highlights and Notes
 
@@ -61,7 +61,7 @@ Settings has 4 Styles. Each has its own layout, type and colours.
 | Marker (default) | Heavy slab serif titles and pen strokes in the colour of the Topic |
 | Desk | Paper cards on a grey desk |
 | Field | Bold sans serif titles under a dark green band |
-| Gallery | The Item to continue on a dark wall, beside a list of titles |
+| Gallery | The first Item of the list, or the one you point at, on a dark wall beside a list of titles |
 
 <img src="docs/assets/styles.webp" alt="The library in Light in four Styles. From the top left: Marker, Desk, Field and Gallery.">
 

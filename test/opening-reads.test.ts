@@ -12,7 +12,6 @@ import { readLook } from "../web/src/look/look-api.ts";
 import { openLookQueue } from "../web/src/look/look-queue.ts";
 import { cacheChoices } from "../web/src/look/look-storage.ts";
 import { fetchItems } from "../web/src/store/api.ts";
-import { readShelf } from "../web/src/store/shelf-api.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { keptGlobals } from "./kept-globals.ts";
 import { LIBRARY } from "./library-storage.ts";
@@ -22,10 +21,8 @@ import { drawn, giveWindow, openOn, reactPage } from "./react-page.ts";
 const { createElement } = await import("react");
 
 const LIST = "/api/items?view=to-read&sort=saved-newest";
-const SHELF = "/api/shelf";
 const LOOK = "/api/settings/look";
 const NO_ITEMS = { items: [], next: null, counts: COUNTS };
-const NO_SHELF = { day: 0, reading: null, newToday: [], older: null, restoring: false };
 
 const ignored = vi.fn<() => void>();
 const signal = () => new AbortController().signal;
@@ -52,7 +49,6 @@ function standIn(answers: Readonly<Record<string, () => Response>> = {}) {
 
 const answers = {
   [LIST]: () => Response.json(NO_ITEMS),
-  [SHELF]: () => Response.json(NO_SHELF),
   [LOOK]: () => Response.json({ style: "desk" }),
 };
 
@@ -84,16 +80,15 @@ describe("the reads that the page asks for before the session answer", () => {
     dropEarly(() => true);
   });
 
-  it("answer the first list, shelf and look, each asked once and naming the Library", async () => {
+  it("answer the first list and look, each asked once and naming the Library", async () => {
     const { asked, named } = standIn(answers);
 
     open();
     await fetchItems(listQueryOf(NO_FILTERS, "saved-newest"), signal());
-    await readShelf(LIBRARY, [], signal());
     await readLook(signal());
 
-    assert.deepEqual(asked.toSorted(), [LIST, LOOK, SHELF]);
-    assert.deepEqual(named, [LIBRARY, LIBRARY, LIBRARY]);
+    assert.deepEqual(asked.toSorted(), [LIST, LOOK]);
+    assert.deepEqual(named, [LIBRARY, LIBRARY]);
   });
 
   it("answer only once: the next read asks again", async () => {

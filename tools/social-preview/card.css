@@ -49,7 +49,7 @@ body {
   font-size: calc(var(--t-meta) * 2);
 }
 
-.card-shelf {
+.card-list {
   position: absolute;
   inset-block: var(--card-top) 0;
   inset-inline-end: calc(var(--s6) * 2);
@@ -59,6 +59,6 @@ body {
   background: var(--surface);
 }
 
-.card-shelf img {
+.card-list img {
   display: block;
 }

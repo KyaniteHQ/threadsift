@@ -4,7 +4,6 @@
   --surface: light-dark(#ffffff, #231e2a);
   --surface-2: color-mix(in srgb, var(--text) 7%, var(--bg));
   --reader-bg: var(--bg);
-  --card-read: var(--bg);
   --line: light-dark(#ddd7e6, #3d3547);
   --line-2: var(--line);
   --ctl-line: light-dark(#7d7488, #8b8097);
@@ -18,8 +17,8 @@
   --on-acc: light-dark(#ffffff, #19151e);
   --ok: var(--text);
   --warn: light-dark(#a8202f, #ff9aa5);
-  --reading: var(--acc);
-  --reading-track: var(--line);
+  --signal: var(--acc);
+  --signal-track: var(--line);
   --highlight: #d9eb68;
   --on-highlight: #241e2b;
   --highlight-flash: light-dark(color-mix(in srgb, var(--highlight) 50%, transparent), #3d4420);
@@ -41,7 +40,6 @@
   --topic-7: #a9d3a0;
   --topic-none: #d6cfe0;
   --on-topic: #241e2b;
-  --on-topic-muted: #3d3350;
   --on-topic-quote: var(--on-topic);
   --band: #d9eb68;
   --on-band: #241e2b;
@@ -50,10 +48,6 @@
   --band-acc: #241e2b;
   --on-band-acc: #ffffff;
   --band-warn: #8f1320;
-  --band-reading: var(--on-band);
-  --band-track: color-mix(in srgb, var(--band) 78%, var(--on-band));
-  --band-tick: transparent;
-  --band-skeleton: var(--band-track);
   --btn-bg: transparent;
   --shadow: none;
   --shadow-lg: 0 2px 4px rgb(10 12 16 / 0.12), 0 16px 36px -12px rgb(10 12 16 / 0.34);
@@ -98,11 +92,7 @@
   --t-brand: 1.625rem;
   --display-base: 2.875rem;
   --t-page: 2.5rem;
-  --t-lead: 2.625rem;
   --t-title-base: 1.4375rem;
-  --t-shelf: max(var(--t-floor-ui), 1.0625rem);
-  --t-shelf-older: max(var(--t-floor-ui), 1.125rem);
-  --t-shelf-sum: max(var(--t-floor-ui), 1.0625rem);
   --t-h2: max(var(--t-floor), 1.625rem);
   --t-h3: max(var(--t-floor-ui), 1.1875rem);
   --t-day: max(var(--t-floor-ui), 1.0625rem);
@@ -131,9 +121,8 @@
   --mast-h: 72px;
   --ctl-hw: 1.5px;
   --current-w: 3px;
-  --reading-h: 6px;
-  --reading-h-lead: 8px;
-  --reading-h-row: 4px;
+  --signal-h: 8px;
+  --signal-h-s: 4px;
 }
 
 [data-style="marker"][data-theme="sepia"] {
@@ -151,17 +140,8 @@
   --topic-3: #c6b3ee;
 }
 
-[data-style="marker"][data-bp~="wide"] {
-  --t-shelf-sum: max(var(--t-floor-ui), 1rem);
-}
-
 [data-style="marker"][data-bp~="medium"] {
   --display-base: 2.375rem;
-  --t-lead: 1.875rem;
-}
-
-[data-style="marker"][data-bp~="single"] {
-  --t-shelf-older: max(var(--t-floor-ui), 1.0625rem);
 }
 
 [data-style="marker"][data-bp~="narrow"] {
@@ -169,7 +149,6 @@
   --lh-title: 1.36;
   --display-base: 1.875rem;
   --t-page: 2.125rem;
-  --t-lead: max(var(--t-floor-ui), 1.375rem);
   --t-title-base: 1.1875rem;
   --t-quote: max(var(--t-floor-ui), 1.3125rem);
 }

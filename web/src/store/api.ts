@@ -7,7 +7,6 @@ import {
 } from "../../../src/core/contract/highlights-page-wire.ts";
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import {
-  ItemChangedSchema,
   ItemDetailResponseSchema,
   ItemListResponseSchema,
   ItemPageResponseSchema,
@@ -17,14 +16,12 @@ import {
 } from "../../../src/core/contract/item-route-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { SaveRefusalSchema } from "../../../src/core/contract/save-wire.ts";
-import { callOk, parsedBody, parsedFrom, parsedOrGone, post, put } from "../base/calls.ts";
+import { call, parsedBody, parsedFrom, parsedOrGone, post, put } from "../base/calls.ts";
 import { queryOf } from "../base/filters.ts";
 import type { Filters, ListQuery } from "../base/filters.ts";
 import { RESTORING, callUnlessRestoring, isRestoring } from "../base/unavailable.ts";
 import type { Restoring } from "../base/unavailable.ts";
 import { DATABASE_WRITE_DEADLINE, PASTE_DEADLINE } from "../base/write-deadlines.ts";
-import type { WriteAnswer } from "./item-writes.ts";
-import type { Measurement } from "./progress-sender.ts";
 
 export type ItemChange = "added" | "refreshed" | "known" | "digest-retried";
 
@@ -51,22 +48,13 @@ export function fetchRelatedPick(id: number, signal: AbortSignal): Promise<boole
   );
 }
 
-export async function writeAnswerOf(response: Response): Promise<WriteAnswer> {
-  if (response.status === 409) {
-    return { kind: "changed", item: (await parsedBody(response, ItemChangedSchema)).item };
-  }
-
-  return { kind: "stored", item: (await parsedBody(response, ItemResponseSchema)).item };
-}
-
-export async function putReadingProgress(id: number, record: Measurement): Promise<WriteAnswer> {
-  const response = await callOk(put(DATABASE_WRITE_DEADLINE), `/api/items/${id}/reading-progress`, {
-    json: record,
+export async function putOpened(id: number, database: string): Promise<boolean> {
+  const { ok } = await call(put(DATABASE_WRITE_DEADLINE), `/api/items/${id}/opened`, {
+    database,
     keepalive: true,
-    tolerates: [409],
   });
 
-  return writeAnswerOf(response);
+  return ok;
 }
 
 function filteredReads<Query extends Filters>() {

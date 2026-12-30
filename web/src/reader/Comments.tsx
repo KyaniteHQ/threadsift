@@ -135,7 +135,7 @@ function CommentTree({
   id: string;
 }>) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const { branches, counts, load } = useCommentPages(nodes, item.id);
+  const { branches, counts, load } = useCommentPages(nodes);
 
   return (
     <section id={id} className="rd-comments">

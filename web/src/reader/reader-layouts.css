@@ -3,9 +3,9 @@
 }
 .app:not([data-bp~="single"]) :is(.rd-contents, .rd-mine) {
   position: sticky;
-  top: calc(var(--rd-bar-h) + var(--s5));
+  top: calc(var(--rd-row-h) + var(--s5));
   align-self: start;
-  max-height: calc(var(--vh) - var(--rd-bar-h) - var(--s5) * 2);
+  max-height: calc(var(--vh) - var(--rd-row-h) - var(--s5) * 2);
 }
 .app[data-style="field"]:not([data-bp~="single"]) .rd-contents {
   position: static;
@@ -23,8 +23,6 @@
 .app[data-style="marker"] .rd-bar {
   --band: var(--topic);
   --on-band: var(--on-topic);
-  --band-track: color-mix(in srgb, var(--topic) 78%, var(--on-topic));
-  --band-reading: var(--on-topic);
 }
 .app[data-style="marker"] .rd-head {
   --band: var(--topic);
@@ -196,18 +194,6 @@
 .app[data-style="field"] .rd-topic {
   color: var(--band-acc);
 }
-.app[data-style="field"] .rd-progress {
-  background:
-    repeating-linear-gradient(90deg, var(--band-tick) 0 1px, transparent 1px 10%) 0 100% /
-      calc(100% + 1px) 100% no-repeat,
-    repeating-linear-gradient(90deg, var(--band-tick) 0 1px, transparent 1px 5%) 0 100% /
-      calc(100% + 1px) 50% no-repeat;
-}
-.app[data-style="field"] .rd-progress::before {
-  border: solid var(--band-reading);
-  border-width: 0 3px 4px 0;
-  background: none;
-}
 .app[data-style="field"]:not([data-bp~="single"]) {
   .reader {
     --rd-part-gap: var(--s8);
@@ -271,8 +257,6 @@
   .rd-bar {
     --band: var(--bg);
     --on-band: var(--text);
-    --band-track: var(--reading-track);
-    --band-reading: var(--reading);
     margin-inline-start: var(--rd-wall);
   }
   .rd-col {
@@ -291,7 +275,7 @@
     display: flex;
     flex-direction: column;
     height: var(--vh);
-    margin-top: calc(var(--rd-bar-h) * -1);
+    margin-top: calc(var(--rd-row-h) * -1);
     padding: max(var(--s7), calc(var(--vh) * 0.07)) var(--rd-pad) var(--s10);
     overflow-y: auto;
     scrollbar-width: none;

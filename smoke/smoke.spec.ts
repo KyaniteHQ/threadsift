@@ -11,7 +11,7 @@ import { exportDeleteRestore } from "./restore-flow.ts";
 import {
   keptNoteAndHighlight,
   pasteXLink,
-  readLongPage,
+  openedItem,
   searchFindsNote,
 } from "./saved-page-flow.ts";
 
@@ -59,15 +59,14 @@ test.describe("a second Instance", () => {
     },
   );
 
-  test("export, delete and restore: every saved Item and a Highlight come back, a tab that read the earlier library is refused, and a long page is read to the end", async ({
+  test("export, delete and restore: every saved Item and a Highlight come back, a tab that read the earlier library is refused, and an opened Item leaves the Items to read", async ({
     page,
   }) => {
     const expectNoCspViolations = await watchContext(page.context());
 
     await test.step("set up the owner with the setup code", () => setUp(page));
     await exportDeleteRestore(page);
-    await test.step("read a long page part way, reopen it, and read it to the end", () =>
-      readLongPage(page));
+    await test.step("open a new Item, and find it opened in both views", () => openedItem(page));
     await test.step("the pages reported no Content-Security-Policy violation", () =>
       expectNoCspViolations(page));
   });

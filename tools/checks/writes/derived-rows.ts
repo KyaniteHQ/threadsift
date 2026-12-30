@@ -191,13 +191,7 @@ export const DERIVED_ROWS: {
   highlights: OWN_FACTS,
   imports: OWN_FACTS,
   bookmarkWindow: OWN_FACTS,
-  items: [
-    {
-      columns: ["readingProgress"],
-      from: [{ table: "items", columns: ["generation"], operations: ["update"] }],
-      because: "the Reading progress is a place in the text that a new generation replaces",
-    },
-  ],
+  items: OWN_FACTS,
   githubRepos: OWN_FACTS,
   itemRevisions: KEPT_BY_TRIGGERS,
   itemTags: OWN_FACTS,

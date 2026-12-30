@@ -1,35 +1,30 @@
 import { memo, useId, useRef } from "react";
 import type { ComponentProps } from "react";
 
-import { coverTextOf } from "../../../src/core/contract/cover-text.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { OwnerOnly } from "../data/database-context.ts";
 import { ItemArt } from "../frame/ItemArt.tsx";
 import { useAttention } from "../store/use-attention.ts";
 import type { Attention } from "../store/use-attention.ts";
-import type { Mark } from "../store/use-marks.ts";
 import { RowMeta, RowText, RowTopic } from "./ItemRowLines.tsx";
 import { Status, rowIds } from "./ItemRowParts.tsx";
 import { RowTitle } from "./ItemRowTitle.tsx";
-import { ReadDot } from "./ReadDot.tsx";
 
 type RowActions = Readonly<{
   attended: () => void;
   tryAgain: (item: Item) => void;
   open: (id: number) => void;
-  mark: Mark;
 }>;
 
 export const ItemRow = memo(function ItemRow({
   item,
-  state,
   sort,
   now,
   cardImages,
   eager,
   attention,
-  actions: { attended, tryAgain, open, mark },
-}: Pick<ComponentProps<typeof RowMeta>, "item" | "state" | "sort" | "now"> &
+  actions: { attended, tryAgain, open },
+}: Pick<ComponentProps<typeof RowMeta>, "item" | "sort" | "now"> &
   Readonly<{
     cardImages: boolean;
     eager: boolean;
@@ -44,21 +39,19 @@ export const ItemRow = memo(function ItemRow({
   return (
     <article
       ref={row}
-      className={state === "read" ? "it it-read" : "it"}
+      className={item.opened ? "it it-opened" : "it"}
       data-key={item.id}
       data-topic={item.digestTopicColor ?? "none"}
     >
       <OwnerOnly>
-        <ReadDot item={item} state={state} mark={mark} ids={ids} />
+        <span className="it-dot" aria-hidden="true" />
       </OwnerOnly>
       <RowTitle item={item} ids={ids} link={link} open={open} />
-      <RowMeta item={item} state={state} sort={sort} now={now} id={ids.meta} />
+      <RowMeta item={item} sort={sort} now={now} id={ids.meta} />
       <RowText item={item} />
       <Status item={item} ids={ids} tryAgain={tryAgain} />
       <RowTopic item={item} />
-      {cardImages ? (
-        <ItemArt source={item.source} image={item.image} cover={coverTextOf(item)} eager={eager} />
-      ) : null}
+      {cardImages ? <ItemArt item={item} eager={eager} /> : null}
     </article>
   );
 });

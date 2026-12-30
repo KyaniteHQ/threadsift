@@ -89,10 +89,8 @@ export async function deletingPage(t: TestContext, way: Way = {}) {
       take: ({ revision }) => {
         events.push(`takes revision ${String(revision)}`);
       },
-      confirm: () => Promise.resolve(true),
       reload: notes("reads the list again"),
     }),
-    () => {},
   );
   const pressed: PressedItem = {
     id,

@@ -9,7 +9,8 @@ import type { Reveal } from "./highlights-context.ts";
 import { scrollAndFocus } from "./jump-to-comments.ts";
 import { useArrival } from "./place-arrival.ts";
 import type { Arrival } from "./place-arrival.ts";
-import { FOLDED } from "./reading-place.ts";
+
+const FOLDED = ".cm-fold.folded";
 
 const READER = ".reader-slot";
 
@@ -45,7 +46,7 @@ function usePlaceArrival(
         (target) => {
           if (!waiting()) return;
 
-          end("reached");
+          end();
           scrollAndFocus(target, "center");
         },
       );
@@ -53,14 +54,14 @@ function usePlaceArrival(
     if (place.kind === "note") {
       if (noteShown) return reach(NOTE);
 
-      end("absent");
+      end();
 
       return NOTHING;
     }
 
     const highlight = items.find(({ id }) => id === place.id);
 
-    if (highlight === undefined) end("absent");
+    if (highlight === undefined) end();
     else if (highlight.status === "attached") reveal(highlight);
     else return reach(`.hl-entry[data-highlight="${String(highlight.id)}"]`);
 
@@ -80,11 +81,11 @@ export function useReveal(items: ReadonlyArray<Highlight>, noteShown: boolean) {
 
   const show = useCallback(
     (highlight: Readonly<Highlight>): void => {
-      if (waiting()) end("cancelled");
+      end();
 
       showAs(highlight, false);
     },
-    [end, showAs, waiting],
+    [end, showAs],
   );
 
   usePlaceArrival(
@@ -109,7 +110,7 @@ export function useReveal(items: ReadonlyArray<Highlight>, noteShown: boolean) {
         if (arriving) {
           if (!waiting()) return;
 
-          end("reached");
+          end();
         }
 
         scrollAndFocus(mark, "center");

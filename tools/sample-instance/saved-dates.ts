@@ -1,6 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
 
-import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import { DAY_MS } from "../../src/core/contract/time-units.ts";
 import type { Instance } from "./instance.ts";
 import type { Ids } from "./seed-types.ts";
@@ -22,8 +21,6 @@ const SAVED_DAYS_AGO: ReadonlyMap<string, number> = new Map([
   ["log", 75],
 ]);
 
-const STARTED = { key: "stabilizers", percent: 35 } as const;
-
 export const PASTE_ORDER: ReadonlyArray<string> = [...SAVED_DAYS_AGO.keys()].toReversed();
 
 export function saveEarlier({ databaseFile }: Readonly<Instance>, ids: Ids): void {
@@ -36,23 +33,4 @@ export function saveEarlier({ databaseFile }: Readonly<Instance>, ids: Ids): voi
   } finally {
     database.close();
   }
-}
-
-export function startedId(ids: Ids): number {
-  const id = ids[STARTED.key];
-  if (id === undefined) throw new Error("The shelf needs an Item to continue.");
-
-  return id;
-}
-
-export async function startReading(
-  instance: Readonly<Instance>,
-  { id, revision, highlights }: Readonly<Pick<ItemDetail, "id" | "revision" | "highlights">>,
-): Promise<void> {
-  await instance.send("PUT", `/api/items/${String(id)}/reading-progress`, {
-    percent: STARTED.percent,
-    database: instance.library,
-    revision: highlights.revisions.post,
-    itemRevision: revision,
-  });
 }

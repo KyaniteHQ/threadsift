@@ -12,7 +12,6 @@ const { createElement } = await import("react");
 const START = 1_000_000;
 
 const ignored = () => {};
-const nothingWritten = () => () => false;
 
 const page = reactPage();
 
@@ -32,7 +31,7 @@ it("asks for a processing Item each second at first, and every 5 seconds after 1
   });
 
   function Probe() {
-    useItemPolling("1", { onRead: ignored, onGone: ignored, ticket, since: nothingWritten });
+    useItemPolling("1", { onRead: ignored, onGone: ignored, ticket });
 
     return null;
   }

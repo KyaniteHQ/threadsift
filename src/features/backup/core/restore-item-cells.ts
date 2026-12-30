@@ -7,15 +7,15 @@ import {
   PENDING_PAGE_ADDRESS_FIELD,
   PENDING_PAGE_FIELD,
 } from "../../../core/contract/open-work.ts";
-import { ReadingProgressSchema } from "../../../core/contract/reading-progress.ts";
-import { ResurfacedOnSchema } from "../../../core/contract/shelf-contract.ts";
+import { DAY_MS } from "../../../core/contract/time-units.ts";
 import { StatusIdSchema, XHandle, XNameSchema } from "../../../core/contract/x-wire.ts";
+import { READING_PROGRESS_MAX, READING_PROGRESS_MIN } from "../../../core/schema/item-tables.ts";
 import { isStoredPage, takesPage } from "../../item/core/captured-page.ts";
 
 export const ITEM_CELLS = {
   digest_marker: DigestFailureSchema,
-  reading_progress: ReadingProgressSchema,
-  resurfaced_on: ResurfacedOnSchema,
+  reading_progress: z.number().int().min(READING_PROGRESS_MIN).max(READING_PROGRESS_MAX),
+  resurfaced_on: z.number().int().multipleOf(DAY_MS),
   [OPEN_WORK_FIELD]: OpenOperationsSchema,
   [PENDING_PAGE_FIELD]: z.string().refine((stored) => isStoredPage(stored)),
   [PENDING_PAGE_ADDRESS_FIELD]: z.string().refine((address) => takesPage(address)),

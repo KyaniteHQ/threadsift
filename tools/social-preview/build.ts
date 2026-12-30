@@ -2,7 +2,6 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { DEFAULTS } from "../../design/system/settings.ts";
-import { SHELF_TEXT } from "../../web/src/library/shelf-text.ts";
 import { requireSameYear } from "../sample-instance/clock.ts";
 import { launchRig } from "../sample-instance/rig.ts";
 import type { Rig } from "../sample-instance/rig.ts";
@@ -41,7 +40,7 @@ const FACES = [
 
 interface AppParts {
   readonly wordmark: string;
-  readonly shelfPng: string;
+  readonly listPng: string;
 }
 
 const dataUrl = (type: string, base64: string) => `data:${type};base64,${base64}`;
@@ -52,25 +51,25 @@ const fileOf = (path: string, encoding: "base64" | "utf8") =>
 function captureApp(rig: Readonly<Rig>, { instance }: Seeded): Promise<AppParts> {
   return onSignedInPage(rig, instance, APP_WINDOW, DEFAULTS, async ({ page, settled }) => {
     const wordmark = page.locator(".masthead .wordmark");
-    const shelf = page.getByRole("region", { name: SHELF_TEXT.name, exact: true });
+    const list = page.locator(".it-groups");
 
     await page.goto(instance.base);
     await wordmark.waitFor();
-    await shelf.waitFor();
+    await list.waitFor();
     await settled();
     await page.evaluate(dropFocus);
-    const box = await shelf.boundingBox();
+    const box = await list.boundingBox();
 
-    if (box === null) throw new Error("The shelf is not on screen.");
+    if (box === null) throw new Error("The list is not on screen.");
     const shown = await page.screenshot({
       clip: { x: 0, y: box.y, width: APP_WINDOW.width, height: CARD.height / APP_WINDOW.scale },
     });
 
-    return { wordmark: await wordmark.innerHTML(), shelfPng: shown.toString("base64") };
+    return { wordmark: await wordmark.innerHTML(), listPng: shown.toString("base64") };
   });
 }
 
-function cardPage({ wordmark, shelfPng }: AppParts): string {
+function cardPage({ wordmark, listPng }: AppParts): string {
   const faces = FACES.map(
     ({ family, weight, file }) =>
       `@font-face { font-family: "${family}"; font-weight: ${weight}; src: url(${dataUrl("font/woff2", fileOf(`node_modules/${file}`, "base64"))}); }`,
@@ -85,7 +84,7 @@ function cardPage({ wordmark, shelfPng }: AppParts): string {
 <p class="card-headline">${HEADLINE}</p>
 <p class="card-facts">${FACTS}</p>
 </div>
-<div class="card-shelf"><img src="${dataUrl("image/png", shelfPng)}" alt=""></div>
+<div class="card-list"><img src="${dataUrl("image/png", listPng)}" alt=""></div>
 </div></body>`;
 }
 

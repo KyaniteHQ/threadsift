@@ -218,7 +218,7 @@ One token is off the scale: `--link-pad`, which fills a link up to the size of a
 
 - **Do** take every colour, face, text size, distance and corner from a token in `design/system/tokens.css` or in the file of a [Style](DESIGN.md#styles), except the [literal values](DESIGN.md#literal-values).
 - **Do** add a Look option as a `data-*` rule that lists only the tokens it changes, with its id in `LOOK_SETTINGS` and its label in the design system's settings table.
-- **Do** hold text at 4.5:1, and control edges, state marks and the Reading progress line at 3:1, in every Style and Theme. No check measures it, so measure the pairs you change.
+- **Do** hold text at 4.5:1, and control edges and state marks at 3:1, in every Style and Theme. No check measures it, so measure the pairs you change.
 - **Do** make every target at least 44px under 480px, and every control on a page or a sign-in screen 44px at any width. A link or a Highlight mark inside saved text keeps the width of its text.
 
 ### Don't:

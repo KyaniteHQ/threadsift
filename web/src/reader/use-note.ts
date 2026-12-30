@@ -39,18 +39,18 @@ function useSend(
       const message = `note-${item.id}`;
       const closings = MESSAGES.titledClosings();
       const focus = watchFocus();
-      const write = noteWrites.leave(item.id);
 
       MESSAGES.close(message);
       dispatch({ kind: "send" });
 
       try {
-        const answer = await putNote(item.id, { body: draft, revision }, database).catch(
-          () => null,
-        );
+        const write = putNote(item.id, { body: draft, revision }, database).catch(() => null);
+
+        noteWrites.track(item.id, write);
+
+        const answer = await write;
         const choiceStays = answer?.kind === "newer" || answer?.kind === "restoring";
 
-        noteWrites.settle(write, answer === null ? "lost" : "answered");
         dispatch({ kind: "answer", answer });
 
         if (answer?.kind === "saved") {
