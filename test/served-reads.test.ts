@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
-import { searchRebuiltAfter } from "../src/features/item/core/search-rebuilt-after.ts";
+import { searchRebuilt } from "../src/features/item/core/search-rebuilt.ts";
 import { readPick, versionsHold, versionOf } from "../src/features/related/core/related-input.ts";
 import { countedCalls } from "./database-calls.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
@@ -16,6 +16,8 @@ import type { ServedRead } from "./served-reads.ts";
 const WORDS = "Zzzahead";
 
 const ABSENT = "Qqqabsent";
+
+const ANY_CASE = new RegExp(`${WORDS}|${ABSENT}`, "giu");
 
 const SESSION_AND_ONE_BATCH = 2;
 
@@ -80,7 +82,8 @@ describe("every GET route of the served document", () => {
 
         if (
           body.includes(`${WORDS} `) ||
-          (searched && body.replaceAll(WORDS, ABSENT) !== miss?.body)
+          (searched &&
+            body.replaceAll(ANY_CASE, ABSENT) !== miss?.body.replaceAll(ANY_CASE, ABSENT))
         ) {
           shown.push(read.name);
         }
@@ -104,7 +107,7 @@ describe("every GET route of the served document", () => {
       `${WORDS} %`,
     );
 
-    const rebuilt = await searchRebuiltAfter(instance.core, 0);
+    const rebuilt = await searchRebuilt(instance.core, sql`1`);
     const [first, ...rest] = rebuilt?.writes ?? [];
 
     assert.ok(first !== undefined, "the search index is rebuilt over the planted state");

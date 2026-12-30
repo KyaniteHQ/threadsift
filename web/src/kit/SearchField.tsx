@@ -11,10 +11,18 @@ type SearchFieldProps = Readonly<{
   label: string;
   placeholder: string;
   field: RefObject<HTMLInputElement | null>;
+  shortcut?: string;
   search: (text: string) => void;
 }>;
 
-export function SearchField({ value, label, placeholder, field, search }: SearchFieldProps) {
+export function SearchField({
+  value,
+  label,
+  placeholder,
+  field,
+  shortcut,
+  search,
+}: SearchFieldProps) {
   const id = useId();
 
   const type = useCallback(
@@ -45,6 +53,7 @@ export function SearchField({ value, label, placeholder, field, search }: Search
         ref={field}
         id={id}
         type="search"
+        aria-keyshortcuts={shortcut}
         placeholder={placeholder}
         autoComplete="off"
         enterKeyHint="search"

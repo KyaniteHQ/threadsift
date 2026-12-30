@@ -102,7 +102,9 @@ export function useReaderControls({
     remove,
   });
 
-  useReturnFocus({ list, openId, reading, attend, pane, heirRef });
+  const { wanted: focusTaken } = useShell().searchKey;
+
+  useReturnFocus({ list, openId, reading, attend, pane, heirRef, focusTaken });
 
   return { open: navigation.open, controls };
 }

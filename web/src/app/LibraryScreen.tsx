@@ -11,6 +11,7 @@ import { BotSetupPage, HighlightsPage, SettingsPage } from "./lazy-pages.tsx";
 import { Library } from "./Library.tsx";
 import { LibraryProviders } from "./LibraryProviders.tsx";
 import { ModuleBoundary } from "./ModuleBoundary.tsx";
+import { useSearchKey } from "./use-search-key.ts";
 
 function PageContent({
   screen,
@@ -39,9 +40,10 @@ export function LibraryScreen({
   const { screen, look, route } = content;
   const { path } = route;
   const { announcement, announce } = useAnnouncement();
+  const searchKey = useSearchKey(route);
   const shell = useMemo(
-    () => ({ look, screen, path, signOut, announce }),
-    [look, screen, path, signOut, announce],
+    () => ({ look, screen, path, signOut, announce, searchKey }),
+    [look, screen, path, signOut, announce, searchKey],
   );
 
   return (

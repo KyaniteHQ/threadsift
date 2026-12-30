@@ -1,16 +1,12 @@
 import { and, eq, notExists, sql } from "drizzle-orm";
-import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
+import type { SearchPartKind } from "../../../core/contract/search-contract.ts";
 import { searchText } from "../../../core/contract/search-terms.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { inArray } from "../../../core/kernel/sql-expressions.ts";
 import { highlights, items, searchParts } from "../../../core/schema/schema.ts";
-import type { HighlightRow } from "../../../core/schema/schema.ts";
-import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
-import { PART_GROUPS } from "./search-part-groups.ts";
-import { bySize, ownersIn } from "./search.ts";
-
-export type HighlightText = Readonly<Pick<HighlightRow, "id" | "exact">>;
+import { ownersIn } from "./search.ts";
 
 function staleHighlightParts(db: Database, scope: Readonly<SQLWrapper>) {
   const current = db
@@ -23,7 +19,7 @@ function staleHighlightParts(db: Database, scope: Readonly<SQLWrapper>) {
     .where(
       and(
         inArray(searchParts.itemId, ownersIn(db, scope)),
-        eq(searchParts.kind, PART_GROUPS.highlights[0]),
+        eq(searchParts.kind, "highlight"),
         notExists(current),
       ),
     );
@@ -59,64 +55,6 @@ export function highlightPartWrites(
           .where(and(sql`${scope}`, eq(highlights.exact, exact), notExists(isIndexed(db))))
           .orderBy(highlights.id),
       ),
-    ),
-  ] as const;
-}
-
-function highlightInserted(
-  db: Database,
-  { from, id, exact, folded }: Readonly<{ from: SQL; id: SQL; exact: SQL; folded: SQL }>,
-) {
-  return db.insert(searchParts).select(
-    db
-      .select({
-        id: sql<null>`null`.as("id"),
-        itemId: highlights.itemId,
-        kind: sql<SearchPartKind>`'highlight'`.as("kind"),
-        body: highlights.exact,
-        highlightId: highlights.id,
-        folded: sql<string>`${folded}`.as("folded"),
-      })
-      .from(from)
-      .crossJoin(highlights)
-      .where(
-        and(
-          sql`${highlights.id} = ${id}`,
-          sql`${highlights.exact} = ${exact}`,
-          notExists(isIndexed(db)),
-        ),
-      )
-      .orderBy(highlights.id),
-  );
-}
-
-export function rebuiltHighlightParts(
-  db: Database,
-  scope: Readonly<SQLWrapper>,
-  texts: ReadonlyArray<Readonly<HighlightText>>,
-) {
-  const { large, jsons } = bySize(
-    texts.map(({ id, exact }) => ({ id, body: exact })),
-    ({ id, body }) => JSON.stringify({ h: id, b: body, f: searchText(body) }),
-  );
-
-  return [
-    staleHighlightParts(db, scope),
-    ...large.map(({ id, body }) =>
-      highlightInserted(db, {
-        from: sql`(select 1)`,
-        id: sql`${id}`,
-        exact: sql`${body}`,
-        folded: sql`${searchText(body)}`,
-      }),
-    ),
-    ...jsons.map((json) =>
-      highlightInserted(db, {
-        from: sql`json_each(${json}) as part`,
-        id: sql`json_extract(part.value, '$.h')`,
-        exact: sql`json_extract(part.value, '$.b')`,
-        folded: sql`json_extract(part.value, '$.f')`,
-      }),
     ),
   ] as const;
 }

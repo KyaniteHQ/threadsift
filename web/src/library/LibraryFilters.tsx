@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 
+import { isSearching } from "../base/filters.ts";
 import { FilterDialog } from "../frame/FilterDialog.tsx";
 import { FilterRow } from "../frame/FilterRow.tsx";
 import type { Filtering } from "../frame/Filters.tsx";
@@ -25,7 +26,9 @@ export function LibraryTools({
   const { filterDialog } = stylePartsOf(look);
   const { library } = view;
   const known = filtering ?? (library.list.status === "loading" ? loadingFiltering(library) : null);
-  const sort = <SortSelect sort={look.settings.sort} pick={look.pick} />;
+  const sort = isSearching(library.filters) ? null : (
+    <SortSelect sort={look.settings.sort} pick={look.pick} />
+  );
 
   return (
     <ListTools view={view}>

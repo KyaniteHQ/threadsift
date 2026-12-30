@@ -1,6 +1,9 @@
 import type { ItemView } from "../../../src/core/contract/item-contract.ts";
+import { PAGE_SIZE } from "../../../src/core/contract/paging.ts";
 import { chosenCount, isSearching, viewOf } from "../base/filters.ts";
 import type { Filters } from "../base/filters.ts";
+import { matchedCount } from "./list-counts.ts";
+import type { Ready } from "./list-state.ts";
 
 export const VIEWS_LABEL = "View";
 
@@ -24,11 +27,23 @@ const NO_MATCH = {
 export function emptyViewText(filters: Readonly<Filters>): string {
   const view = viewOf(filters);
 
-  if (isSearching(filters)) return `${NO_MATCH[view]} “${filters.q.trim()}”.`;
+  if (isSearching(filters)) return `${NO_MATCH.all} “${filters.q.trim()}”.`;
 
   return chosenCount(filters) > 0 ? `${NO_MATCH[view]} these filters.` : EMPTY_VIEW[view];
 }
 
-export function wholeLibraryLabel(filters: Readonly<Filters>): string {
-  return isSearching(filters) ? "Search all items" : "Show all items";
+export const WHOLE_LIBRARY = "Show all items";
+
+const CLOSE_MATCHES = "Nothing matches all of these words. These are close.";
+const BEST_MATCHES = `The ${String(PAGE_SIZE)} best matches`;
+
+export function searchHeading({
+  search,
+  counts,
+  filters,
+}: Readonly<Pick<Ready, "search" | "counts" | "filters">>): string | null {
+  if (search === null) return null;
+  if (search.close) return CLOSE_MATCHES;
+
+  return matchedCount(counts, filters) > PAGE_SIZE ? BEST_MATCHES : null;
 }

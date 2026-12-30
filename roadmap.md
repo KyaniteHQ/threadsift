@@ -4,10 +4,11 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 
 ## Before the release candidate
 
-1. **Finish the one baseline of the migrations.** The code holds three migrations, the library, the Daily copy and the one Digest form, and serves no older build. What is open changes the schema or the Export, so make it one change, because any new migration makes every earlier Export impossible to restore. It rewrites the migration records of every real database, so it needs the owner's yes, and a fresh Export has to restore before the old one is thrown away.
+1. **Finish the one baseline of the migrations.** The code holds several migrations and serves no older build. What is open changes the schema or the Export, so make it one change, because any new migration makes every earlier Export impossible to restore. It rewrites the migration records of every real database, so it needs the owner's yes, and a fresh Export has to restore before the old one is thrown away.
    - Give an agent token a stored count of the Items it added today, and let the Daily budget read it. Today a token that may also delete gets a place back for each Item it added and then deletes (`agent-token-budget.ts`). Then drop that limit from [the security model](docs/architecture/security-model.md).
    - List the file passes in the Export manifest, so Restore refuses a forged pass folder.
    - Let `digest_x_posts` reference `items` instead of `digests`. Today a removal of a Kept comment deletes the Digest and these rows with it, and a refresh of an Item without a Digest writes none. When X later removes a quoted post that such an Item no longer shows, a Highlight that lost its place can keep the quoted words.
+   - Take out `fillSearch`, its calls in `cleanupInDemo` and `cleanupStages`, and the condition on `fetchedAt` in `linkPartWrites`, once the owner's Instance and the demo hold no Item without a `site` part in `search_parts`. It gives the Items saved before the wider search their new parts.
    - Add a check to the gate that fails when `migrations/meta` holds more than one snapshot.
 
    **Done when** both targets migrate a populated database, a word search finds its Item, and a token that deletes an Item it added today gets no place back.

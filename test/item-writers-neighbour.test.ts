@@ -14,7 +14,7 @@ import { itemFetchedAgain } from "../src/features/item/core/fetch-result.ts";
 import { anchoredOutcome } from "../src/features/item/core/highlight-publish.ts";
 import { itemPlaced, namedFilesMissing } from "../src/features/item/core/item-rows.ts";
 import { revisionRaisedAt } from "../src/features/item/core/revision-raised.ts";
-import { digestIndexed } from "../src/features/item/core/search-digest.ts";
+import { digestPartWrites } from "../src/features/item/core/search.ts";
 import { snapshotDatabase } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { itemRows } from "./x-withdraw-fixtures.ts";
@@ -60,6 +60,7 @@ const DIGEST = {
   title: "Another title",
   keyPoints: ["Another point."],
   fromComments: [],
+  topicName: "Other",
   tagNames: ["other"],
 };
 
@@ -137,13 +138,13 @@ const CASES: ReadonlyArray<Case> = [
   },
   {
     name: "indexes another Digest",
-    change: (db) => written(digestIndexed(db, 1, DIGEST, ["Another comment."])),
+    change: (db) => written(digestPartWrites(db, 1, DIGEST)),
     touched: ["search_parts"],
   },
   {
     name: "places the Highlights of an Item again, handed those of both Items",
     change: (db, seeded) => reanchored(db, 1, seeded),
-    touched: ["highlights.start", "highlights.status", REVISED],
+    touched: ["highlights.start", "highlights.status", REVISED, "search_parts"],
   },
 ];
 

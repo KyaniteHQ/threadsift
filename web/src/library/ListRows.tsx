@@ -10,6 +10,7 @@ import { useLoadMoreFocus } from "../kit/use-load-more-focus.ts";
 import type { LoadMorePress } from "../kit/use-load-more-focus.ts";
 import { drawnRows } from "../store/list-state.ts";
 import type { Ready } from "../store/list-state.ts";
+import { searchHeading } from "../store/view-text.ts";
 import { ItemGroups } from "./ItemGroups.tsx";
 import type { RowProps } from "./ItemGroups.tsx";
 import { useNearEnd } from "./use-near-end.ts";
@@ -74,6 +75,8 @@ export function LoadedList({
         items={items}
         sort={filters.sort}
         loadedAt={list.loadedAt}
+        words={list.search?.words ?? null}
+        heading={searchHeading(list)}
         shared={shared}
       />
       {list.next === null || list.more === "reload-failed" ? null : (

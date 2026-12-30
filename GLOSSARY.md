@@ -155,7 +155,7 @@ The state of an Item from the first time the owner opens its page, for good. Unt
 _Avoid_: Read, Unread, Started, Done, Read state
 
 **View**:
-Which Items the library lists: To read (the New ones) or All.
+Which Items the library lists: To read (the New ones) or All. A search on the page goes through both.
 _Avoid_: Tab, Read filter
 
 ### Keeping

@@ -7,6 +7,7 @@
     box-shadow: var(--card-shadow);
   }
   .it-opened {
+    --acc-soft: color-mix(in srgb, var(--text) 7%, var(--card-opened));
     background: var(--card-opened);
   }
   .it-cover {

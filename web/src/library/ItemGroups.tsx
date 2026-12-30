@@ -22,11 +22,12 @@ interface GroupProps {
   readonly items: ReadonlyArray<Item>;
   readonly sort: ItemSort;
   readonly loadedAt: number;
+  readonly words: ReadonlyArray<string> | null;
   readonly eager: ReadonlyArray<number>;
   readonly shared: Readonly<RowProps>;
 }
 
-function Rows({ items, sort, loadedAt, eager, shared }: Readonly<GroupProps>) {
+function Rows({ items, sort, loadedAt, words, eager, shared }: Readonly<GroupProps>) {
   const { openId, attention, cardImages, actions } = shared;
 
   return items.map((item) => {
@@ -35,6 +36,7 @@ function Rows({ items, sort, loadedAt, eager, shared }: Readonly<GroupProps>) {
         item={item}
         sort={sort}
         now={loadedAt}
+        words={words}
         cardImages={cardImages}
         eager={eager.includes(item.id)}
         attention={item.id === attention?.id ? attention : null}
@@ -70,16 +72,20 @@ export function ItemGroups({
   items,
   sort,
   loadedAt,
+  words,
+  heading,
   shared,
-}: Readonly<Omit<GroupProps, "eager"> & { ref: RefObject<HTMLDivElement | null> }>) {
+}: Readonly<
+  Omit<GroupProps, "eager"> & { ref: RefObject<HTMLDivElement | null>; heading: string | null }
+>) {
   const eager = useMemo(() => items.slice(0, EAGER_ROWS).map(({ id }) => id), [items]);
-  const grouped = sort === DEFAULT_SORT;
+  const grouped = words === null && sort === DEFAULT_SORT;
   const groups = useMemo(
     () =>
-      (grouped ? ageGroups(items, loadedAt) : [{ label: null, items }]).filter(
+      (grouped ? ageGroups(items, loadedAt) : [{ label: heading, items }]).filter(
         (group) => group.items.length > 0,
       ),
-    [grouped, items, loadedAt],
+    [grouped, heading, items, loadedAt],
   );
 
   return (
@@ -91,6 +97,7 @@ export function ItemGroups({
           items={group.items}
           sort={sort}
           loadedAt={loadedAt}
+          words={words}
           eager={eager}
           shared={shared}
         />

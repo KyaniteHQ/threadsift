@@ -16,6 +16,12 @@ describe("one rule decides which copy of an Item the tab keeps", () => {
     assert.deepEqual(newerCopy(EDITED, NEW), EDITED);
   });
 
+  it("keeps why a search found the Item, which only the search knows", () => {
+    const match = { kind: "note", text: "Borrowed" } as const;
+
+    assert.deepEqual(newerCopy({ ...NEW, match }, EDITED), { ...EDITED, match });
+  });
+
   it("never makes an opened Item new again", () => {
     assert.deepEqual(newerCopy(OPENED, EDITED), { ...EDITED, opened: true });
     assert.deepEqual(newerCopy(EDITED, OPENED), { ...EDITED, opened: true });

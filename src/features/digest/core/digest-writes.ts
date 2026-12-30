@@ -28,7 +28,15 @@ export function digestWrites(db: Database, { stored, placed, kept }: Readonly<Di
         placed: written(placed.writes(itemId)),
         digest: written(digestReplaced(db, stored)),
         woken: written([wokenBotWaits(db, { moved: { kind: "library" }, now: Date.now() })]),
-        kept: written(kept({ title, keyPoints, fromComments, tagNames: placed.tagNames })),
+        kept: written(
+          kept({
+            title,
+            keyPoints,
+            fromComments,
+            topicName: placed.topicName,
+            tagNames: placed.tagNames,
+          }),
+        ),
         supplied: written([suppliedDropped(db, eq(items.id, itemId))]),
         marker: written([markDigest(db, itemId, null)]),
       }),

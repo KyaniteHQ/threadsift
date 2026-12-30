@@ -9,6 +9,9 @@ import type { Attention } from "../store/use-attention.ts";
 import { RowHighlight, RowMeta, RowTopic } from "./ItemRowLines.tsx";
 import { Status, rowIds } from "./ItemRowParts.tsx";
 import { RowTitle } from "./ItemRowTitle.tsx";
+import { RowMatch } from "./RowMatch.tsx";
+
+const NO_WORDS: ReadonlyArray<string> = [];
 
 type RowActions = Readonly<{
   attended: () => void;
@@ -20,12 +23,14 @@ export const ItemRow = memo(function ItemRow({
   item,
   sort,
   now,
+  words,
   cardImages,
   eager,
   attention,
   actions: { attended, tryAgain, open },
 }: Pick<ComponentProps<typeof RowMeta>, "item" | "sort" | "now"> &
   Readonly<{
+    words: ReadonlyArray<string> | null;
     cardImages: boolean;
     eager: boolean;
     attention: Attention;
@@ -46,9 +51,9 @@ export const ItemRow = memo(function ItemRow({
       <OwnerOnly>
         <span className="it-dot" aria-hidden="true" />
       </OwnerOnly>
-      <RowTitle item={item} ids={ids} link={link} open={open} />
+      <RowTitle item={item} ids={ids} link={link} open={open} words={words ?? NO_WORDS} />
       <RowMeta item={item} sort={sort} now={now} id={ids.meta} />
-      <RowHighlight item={item} />
+      {words === null ? <RowHighlight item={item} /> : <RowMatch item={item} words={words} />}
       <Status item={item} ids={ids} tryAgain={tryAgain} />
       <RowTopic item={item} />
       {cardImages ? <ItemArt item={item} eager={eager} /> : null}

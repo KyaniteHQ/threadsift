@@ -1,6 +1,7 @@
 import { startsPair } from "../../../core/contract/code-points.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
-import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
+import type { SearchPartKind } from "../../../core/contract/search-contract.ts";
+import { isUnspaced } from "../../../core/contract/search-terms.ts";
 
 const CHUNK_UNITS = 125_000;
 const CHUNK_TRIGGER_BYTES = 500_000;
@@ -22,7 +23,10 @@ function wordStartBefore(text: string): number {
   let from = end;
 
   while (from > 0 && WORD_POINT.test(lastPoint(text, from))) {
-    from -= lastPoint(text, from).length;
+    const point = lastPoint(text, from);
+
+    from -= point.length;
+    if (isUnspaced(point)) return from;
   }
 
   const start = text.slice(from, end).search(WORD_START);

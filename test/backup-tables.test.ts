@@ -63,6 +63,7 @@ const EXCLUDED_TABLES = {
   item_revisions: "derived",
   search_parts: "derived",
   search_words: "derived",
+  search_vocab: "derived",
   search_words_config: "derived",
   search_words_data: "derived",
   search_words_docsize: "derived",

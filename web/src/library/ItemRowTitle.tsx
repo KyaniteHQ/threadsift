@@ -6,6 +6,7 @@ import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../../src/core/contract/link-place.ts";
 import { useInternalLink } from "../base/routing.ts";
 import type { RowIds } from "./ItemRowParts.tsx";
+import { Marked } from "./Marked.tsx";
 import { WithBreaks } from "./WithBreaks.tsx";
 
 const URL_BREAKS = /(?<=\/)/u;
@@ -15,11 +16,13 @@ export function RowTitle({
   ids,
   link,
   open,
+  words,
 }: Readonly<{
   item: Item;
   ids: RowIds;
   link: RefObject<HTMLAnchorElement | null>;
   open: (id: number) => void;
+  words: ReadonlyArray<string>;
 }>) {
   const choose = useInternalLink(
     useCallback(() => {
@@ -38,7 +41,11 @@ export function RowTitle({
         onClick={choose}
       >
         <span className="it-name">
-          {item.shownTitle ?? <WithBreaks text={shownUrl(item.normalizedUrl)} at={URL_BREAKS} />}
+          {item.shownTitle === null ? (
+            <WithBreaks text={shownUrl(item.normalizedUrl)} at={URL_BREAKS} />
+          ) : (
+            <Marked text={item.shownTitle} words={words} />
+          )}
         </span>
       </a>
     </h3>

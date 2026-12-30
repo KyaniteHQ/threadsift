@@ -7,6 +7,7 @@ import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { FilterCounts } from "../../../core/contract/filter-counts-contract.ts";
 import { DEFAULT_VIEW, SOURCES } from "../../../core/contract/item-contract.ts";
 import type { ItemView, Source } from "../../../core/contract/item-contract.ts";
+import { SEARCH_WORDS_MAX } from "../../../core/contract/search-contract.ts";
 import { searchTerms } from "../../../core/contract/search-terms.ts";
 import { TAG_USES, TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -15,7 +16,6 @@ import type { Naming } from "../../../core/kernel/link-naming.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { inArray } from "../../../core/kernel/sql-expressions.ts";
 import { TOPIC_COLOR, itemTags, items, tags, topics } from "../../../core/schema/schema.ts";
-import { matching } from "./search.ts";
 
 export interface ItemFilters {
   readonly terms: ReadonlyArray<string>;
@@ -26,7 +26,7 @@ export interface ItemFilters {
   readonly link: Naming | undefined;
 }
 
-export type ItemScope = Omit<ItemFilters, "terms"> & { readonly match: SQL | undefined };
+export type ItemScope = Omit<ItemFilters, "terms"> & { readonly match?: SQL | undefined };
 
 interface TypedFilters {
   readonly q?: string | undefined;
@@ -50,19 +50,12 @@ export async function itemFilters(
   typed: Readonly<TypedFilters>,
 ): Promise<ItemFilters> {
   return {
-    terms: searchTerms(typed.q ?? ""),
+    terms: searchTerms(typed.q ?? "").slice(0, SEARCH_WORDS_MAX),
     view: typed.view ?? DEFAULT_VIEW,
     source: typed.source,
     topic: keyOf(typed.topic),
     tag: keyOf(typed.tag),
     link: typed.url === undefined ? undefined : await namingOf(db, typed.url),
-  };
-}
-
-export function listScope(filters: Readonly<ItemFilters>): ItemScope {
-  return {
-    ...filters,
-    match: filters.terms.length === 0 ? undefined : matching(filters.terms),
   };
 }
 

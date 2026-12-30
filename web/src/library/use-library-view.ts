@@ -1,10 +1,12 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { RefObject } from "react";
 
 import type { FilterCounts } from "../../../src/core/contract/filter-counts-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { Route } from "../base/routing.ts";
 import { useLibraryDatabase } from "../data/database-context.ts";
+import { useShell } from "../frame/shell-context.ts";
+import type { SearchKey } from "../frame/shell-context.ts";
 import { useListActions } from "../frame/use-list-actions.ts";
 import { useReaderControls } from "../frame/use-reader-controls.ts";
 import type { ReaderState } from "../frame/use-reader-controls.ts";
@@ -33,8 +35,23 @@ export interface LibraryContentProps {
   readonly library: LibraryView["library"];
 }
 
+function useSearchFocus(
+  { wanted, reached }: SearchKey,
+  covered: boolean,
+  field: RefObject<HTMLInputElement | null>,
+): void {
+  useEffect(() => {
+    if (!wanted || covered) return;
+
+    field.current?.focus();
+    field.current?.select();
+    reached();
+  }, [covered, field, reached, wanted]);
+}
+
 export function useLibraryView(props: LibraryContentProps): LibraryView {
   const { route, arrived, library } = props;
+  const { searchKey } = useShell();
   const listPane = useRef<HTMLElement>(null);
   const searchField = useRef<HTMLInputElement>(null);
   const covered = route.openId !== null;
@@ -49,6 +66,8 @@ export function useLibraryView(props: LibraryContentProps): LibraryView {
     attend: actions.attend,
     pane: listPane,
   });
+
+  useSearchFocus(searchKey, covered, searchField);
 
   const clearAll = useCallback(() => {
     clear();

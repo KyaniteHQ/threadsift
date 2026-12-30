@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
@@ -10,14 +10,15 @@ import type { HighlightRow } from "../../../core/schema/schema.ts";
 import { reanchoredPost } from "./highlight-places.ts";
 import { HOLDS_POST } from "./holds-content.ts";
 import {
+  commentHighlightsDropped,
   emptiedItem,
   itemContentDropped,
   postTextCut,
   redigestedItem,
-  withdrawnReplies,
 } from "./item-withdrawal.ts";
-import type { EmptiedFor, PostTextCut, Redigested, RepliesGone } from "./item-withdrawal.ts";
+import type { EmptiedFor, PostTextCut, Redigested } from "./item-withdrawal.ts";
 import { authorPicturesDropped, itemMediaDropped, mediaDropped } from "./media-removal.ts";
+import { staleCommentParts } from "./search-comments.ts";
 import {
   itemThreadDropped,
   latestThreadMoved,
@@ -100,18 +101,22 @@ export function repliesWithdrawn(
   itemId: number,
   {
     gone,
-    keptBodies,
     olderThreads,
     shown,
-  }: Readonly<RepliesGone & { olderThreads: boolean; shown: Readonly<AuthorsShown> }>,
+  }: Readonly<{
+    gone: ReadonlyArray<string>;
+    olderThreads: boolean;
+    shown: Readonly<AuthorsShown>;
+  }>,
 ): ContentGone {
   const authors = authorsWithdrawn(db, itemId, shown, { ids: new Set(gone), olderThreads });
 
   return {
     keys: authors.keys,
     writes: [
-      ...withdrawnReplies(db, itemId, { gone, keptBodies }),
+      ...commentHighlightsDropped(db, itemId, gone),
       xRepliesDropped(db, itemId, gone),
+      staleCommentParts(db, eq(items.id, itemId)),
       ...authors.writes,
     ],
   };

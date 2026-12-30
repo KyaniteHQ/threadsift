@@ -10,7 +10,7 @@ import { startedAhead } from "../../../core/kernel/in-order.ts";
 import { aiTasks } from "../../../core/schema/schema.ts";
 import type { GuardedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { storedOutcome } from "../../ai/core/guarded-outcome.ts";
-import { knownTags, placedDigest } from "../../catalog/core/digest-placed.ts";
+import { knownNames, placedDigest } from "../../catalog/core/digest-placed.ts";
 import type { PlacedDigest } from "../../catalog/core/digest-placed.ts";
 import { anchoredOnKeptComments } from "../../item/core/highlight-publish.ts";
 import type { AnchorSnapshot } from "../../item/core/highlight-publish.ts";
@@ -55,7 +55,7 @@ export async function digestStored(
     anchors,
   }: Readonly<DigestTerms>,
 ) {
-  const tagsRead = startedAhead(knownTags(db, digest));
+  const namesRead = startedAhead(knownNames(db, digest));
   const snapshot = { itemId: item.id, generation: item.generation };
   const comments = await highlightedComments(db, snapshot, [
     ...keptComments,
@@ -68,7 +68,7 @@ export async function digestStored(
   });
   const asked = new Set([...keptComments, ...chosen]);
   const kept = comments.flatMap(({ id }) => (asked.has(id) ? [id] : []));
-  const placed = placedDigest(db, digest, await tagsRead);
+  const placed = placedDigest(db, digest, await namesRead);
 
   return {
     lines,
@@ -85,9 +85,10 @@ export async function digestStored(
           createdAt: Date.now(),
         },
         placed,
-        kept: keptSelection(db, snapshot, kept, comments),
+        kept: keptSelection(db, snapshot, kept),
       }),
-      settle: (outcome: GuardedOutcome) => anchoredOnKeptComments(db, outcome, snapshot, anchors),
+      settle: (outcome: GuardedOutcome) =>
+        anchoredOnKeptComments(db, outcome, snapshot, comments, anchors),
     },
   };
 }

@@ -12,7 +12,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { among, inArray } from "../../../core/kernel/sql-expressions.ts";
 import { digests, githubRepos, itemRevisions, items } from "../../../core/schema/schema.ts";
-import { countQueries, filterCounts, itemConditions, listScope } from "./item-filters.ts";
+import { countQueries, filterCounts, itemConditions } from "./item-filters.ts";
 import type { ItemFilters, ItemScope } from "./item-filters.ts";
 import { LIST_CARD_COLUMNS, VIEW_INPUT_COLUMNS } from "./item-view-columns.ts";
 
@@ -42,7 +42,7 @@ const ITEM_FETCHED = {
 
 const ITEM_COLUMNS = { ...ITEM_IDENTITY, ...ITEM_FETCHED };
 
-const LISTED_COLUMNS = { ...ITEM_COLUMNS, ...LIST_CARD_COLUMNS };
+export const LISTED_COLUMNS = { ...ITEM_COLUMNS, ...LIST_CARD_COLUMNS };
 
 export const DETAIL_COLUMNS = {
   ...ITEM_IDENTITY,
@@ -154,7 +154,7 @@ async function rowsAfter(db: Database, filters: Readonly<ItemScope>, cursor: Rea
   return [...dated, ...undated].slice(0, PAGE_SIZE + 1);
 }
 
-type ItemPlace = ItemCursor | { readonly sort: ItemSort };
+export type ItemPlace = ItemCursor | { readonly sort: ItemSort };
 
 export async function listItems(
   db: Database,
@@ -163,15 +163,14 @@ export async function listItems(
 ) {
   const { sort } = place;
   const cursor = "id" in place ? place : null;
-  const scope = listScope(filters);
 
   if (cursor !== null) {
-    return { ...itemPage(await rowsAfter(db, scope, cursor), sort), counts: null };
+    return { ...itemPage(await rowsAfter(db, filters, cursor), sort), counts: null };
   }
 
   const [rows, ...counted] = await db.batch([
-    pageQuery(db, scope, sort),
-    ...countQueries(db, scope),
+    pageQuery(db, filters, sort),
+    ...countQueries(db, filters),
   ]);
 
   return { ...itemPage(rows, sort), counts: filterCounts(counted) };

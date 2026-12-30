@@ -25,7 +25,7 @@ export type Displayed = (
 interface PublicationAt {
   readonly owner: Readonly<SQLWrapper>;
   readonly displayed: Displayed;
-  readonly also?: (snapshot: Readonly<AnchorSnapshot>) => JobWrites;
+  readonly also: (snapshot: Readonly<AnchorSnapshot>, after: Readonly<DisplayedAfter>) => JobWrites;
 }
 
 export function displayedBesideThread(after: Readonly<DisplayedAfter>): Displayed {
@@ -86,6 +86,7 @@ async function anchoredAttempt(
   snapshot: Readonly<AnchorSnapshot>,
   project: Project,
 ): Promise<AnchoredOutcome> {
+  const { owner } = publication;
   const after = await publication.displayed(snapshot);
 
   return {
@@ -95,18 +96,12 @@ async function anchoredAttempt(
       ...(snapshot.itemId === null
         ? []
         : anchorWrites(db, snapshot.itemId, { held: snapshot.highlights, after, project })),
-      ...(publication.also?.(snapshot) ?? []),
+      ...publication.also(snapshot, after),
     ],
     precondition: {
-      holds: anchorsHold(publication.owner, snapshot),
+      holds: anchorsHold(owner, snapshot),
       rebuild: async () =>
-        anchoredAttempt(
-          db,
-          outcome,
-          publication,
-          await anchorSnapshot(db, publication.owner),
-          project,
-        ),
+        anchoredAttempt(db, outcome, publication, await anchorSnapshot(db, owner), project),
     },
   };
 }

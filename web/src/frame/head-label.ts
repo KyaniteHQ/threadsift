@@ -6,6 +6,7 @@ import type { Filters } from "../base/filters.ts";
 import { plural } from "../base/plural.ts";
 import { matchedCount } from "../store/list-counts.ts";
 import type { Ready } from "../store/list-state.ts";
+import { searchHeading } from "../store/view-text.ts";
 
 const ITEM_HEAD = {
   one: "1 item",
@@ -72,6 +73,9 @@ export function itemsHeadText(list: Readonly<Ready>): string {
   if (list.counts.total === 0) return "";
 
   const { filters } = list;
+  const heading = searchHeading(list);
+
+  if (heading !== null) return heading;
 
   const shown = list.next === null ? list.items.length : matchedCount(list.counts, filters);
   const text = searchedText(filters);

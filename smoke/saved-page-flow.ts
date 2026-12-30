@@ -135,10 +135,14 @@ export async function keptNoteAndHighlight(page: Page): Promise<Kept> {
 }
 
 export async function searchFindsNote(page: Page): Promise<void> {
-  await page.goto("/?view=all");
-  await page.getByLabel(SEARCH_LABEL, { exact: true }).fill(NOTE_WORD);
+  await page.goto("/highlights");
+  await expect(page.getByRole("main")).toContainText(NOTE_WORD);
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.getByLabel(SEARCH_LABEL, { exact: true })).toBeFocused();
+  await page.keyboard.type(NOTE_WORD);
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).toContainText(SAVED_PAGE.title);
+  await expect(rows(page).locator("mark")).toHaveText(NOTE_WORD);
 }
 
 export async function openedItem(page: Page): Promise<void> {

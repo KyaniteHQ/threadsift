@@ -34,17 +34,18 @@ function updatedDuringRead(
   const held = new Map(now.map((item) => [item.id, item]));
 
   return items.map((item) => {
-    const latest = held.get(item.id);
+    const last = held.get(item.id);
 
-    if (latest === undefined) return item;
+    if (last === undefined) return item;
 
+    const latest = { ...last, match: item.match };
     const row = newerCopy(latest, item);
 
     if (item.revision !== latest.revision) return row;
 
     const start = before.get(item.id);
 
-    if (latest !== start && item.status === "processing" && latest.status !== start?.status) {
+    if (last !== start && item.status === "processing" && latest.status !== start?.status) {
       return newerCopy(item, latest);
     }
 
@@ -70,6 +71,7 @@ export function loaded(
     counts: answer.counts,
     loadedAt: Date.now(),
     filters: answer.filters,
+    search: answer.search ?? null,
     next: answer.next,
     more: "idle",
   };

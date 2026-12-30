@@ -1,6 +1,6 @@
 import { isFiltered } from "../base/filters.ts";
 import type { ListQuery } from "../base/filters.ts";
-import { emptyViewText, wholeLibraryLabel } from "../store/view-text.ts";
+import { emptyViewText, WHOLE_LIBRARY } from "../store/view-text.ts";
 import { ViewLink } from "./ViewLinks.tsx";
 
 export function EmptyResult({
@@ -20,7 +20,7 @@ export function EmptyResult({
       <div className="noresults-acts">
         {filters.view === "all" ? null : (
           <ViewLink className="btn" filters={filters} view="all">
-            {wholeLibraryLabel(filters)}
+            {WHOLE_LIBRARY}
           </ViewLink>
         )}
         {isFiltered(filters) ? (

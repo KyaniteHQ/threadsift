@@ -6,6 +6,7 @@ import { FETCH_RESULTS } from "./fetch-results.ts";
 import { KINDS, SOURCES } from "./item-contract.ts";
 import { ItemImageSchema } from "./item-image.ts";
 import { WAIT_REASONS } from "./job-contract.ts";
+import { SearchMatchSchema } from "./search-contract.ts";
 import { withShownStatus } from "./shown-status.ts";
 import { X_READ_NOTES } from "./x-read-note.ts";
 
@@ -71,6 +72,7 @@ export const ItemSchema = withShownStatus(
     language: z.string().nullable(),
     description: z.string().nullable(),
     excerpt: z.string().nullable(),
+    match: SearchMatchSchema.optional(),
   }),
 );
 

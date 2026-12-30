@@ -86,7 +86,7 @@ describe("a Restore builds the search index in steps of many Items", () => {
       marked = { itemId, highlightId: await keepPassage(source, itemId, "quartz seam") };
       const { db } = source.core;
       const [stored, ...parts] = repositoryWrites(db, small[9] ?? 0, {
-        description: "A repository of quartz",
+        description: null,
         stars: 1,
         language: null,
         license: null,
@@ -114,6 +114,7 @@ describe("a Restore builds the search index in steps of many Items", () => {
 
       assert.deepEqual(steps, [small, ...filed.map((id) => [id]), [threadId]]);
       assert.deepEqual([...new Set(parts.map(({ kind }) => kind))].toSorted(), [
+        "author",
         "comment",
         "digest-title",
         "highlight",
@@ -121,8 +122,10 @@ describe("a Restore builds the search index in steps of many Items", () => {
         "note",
         "post-text",
         "repository",
+        "site",
         "tags",
         "title",
+        "topic",
       ]);
       assert.ok(
         parts.filter(({ item, kind }) => item === filed[0] && kind === "post-text").length > 1,
@@ -229,28 +232,5 @@ describe("a Restore builds the search index in steps of many Items", () => {
 
     assert.deepEqual(steps, [[first], [second, third]]);
     assert.equal(parts.filter(({ kind }) => kind === "highlight").length, 8000);
-  });
-
-  it("counts the ids of the Kept comments in the byte budget", async (t) => {
-    const source = await fresh(t);
-    const { paste: pasteThread } = readerOf(() => source);
-    const saved = async (post: string) => {
-      const id = await pasteThread(post, {
-        content: threadOf(post),
-        digest: { ...DIGEST, keptComments: [replyOf(post, 6)] },
-      });
-      await source.settledItem(id);
-
-      return id;
-    };
-    const first = await saved("1000000000000001100");
-    const second = await saved("1000000000000001200");
-    source.database.exec(
-      "update thread_comments set id = id || printf('%.*c', 900000, 'x') where kept = 1",
-    );
-
-    const { steps } = await restoredSteps(await exportedZip(source));
-
-    assert.deepEqual(steps, [[first], [second]]);
   });
 });

@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from "react";
 import type { FilterCounts } from "../../../src/core/contract/filter-counts-contract.ts";
 import type { ItemView } from "../../../src/core/contract/item-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
+import type { SearchReport } from "../../../src/core/contract/search-contract.ts";
 import { isEmptyResult, isFiltered, queryOf } from "../base/filters.ts";
 import type { ListQuery } from "../base/filters.ts";
 import { precedes } from "../base/list-paging.ts";
@@ -25,6 +26,7 @@ export type ListState =
       readonly counts: FilterCounts;
       readonly loadedAt: number;
       readonly filters: ListQuery;
+      readonly search: SearchReport | null;
       readonly next: string | null;
       readonly more: More | "reload-failed";
     };
@@ -149,7 +151,9 @@ export function withKnown(
 }
 
 export function newerCopy(held: Readonly<Item>, copy: Readonly<Item>): Item {
-  const newest = copy.revision < held.revision ? held : copy;
+  const { match } = held;
+  const newest =
+    copy.revision < held.revision ? held : match === undefined ? copy : { ...copy, match };
 
   const opened = held.opened || copy.opened;
 

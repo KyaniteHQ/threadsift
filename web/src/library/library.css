@@ -301,13 +301,22 @@ fieldset.fl-group {
   line-height: var(--lh-text);
 
   > q {
-    display: -webkit-box;
-    overflow: clip;
     background: linear-gradient(var(--highlight) 0 0) no-repeat;
     color: var(--on-highlight);
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
   }
+}
+.it-highlight > q,
+.it-match {
+  display: -webkit-box;
+  overflow: clip;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.it-title mark {
+  background: linear-gradient(var(--acc-soft) 0 0) 50% / 100% 1em no-repeat;
+}
+.it-place {
+  color: var(--muted);
 }
 .it-note {
   position: relative;

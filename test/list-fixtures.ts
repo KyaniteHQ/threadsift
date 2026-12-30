@@ -78,6 +78,7 @@ export const ready = (
   counts: COUNTS,
   loadedAt: 0,
   filters,
+  search: null,
   next,
   more: "idle",
 });

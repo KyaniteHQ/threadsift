@@ -1,3 +1,4 @@
+import { isSearching } from "../base/filters.ts";
 import { LOAD_FAILED } from "../base/text.ts";
 import { RetryNotice } from "../frame/RetryRegions.tsx";
 import { LibraryNotLoaded } from "../frame/Unreachable.tsx";
@@ -30,6 +31,7 @@ export function LibraryPage({
 }: Readonly<{ view: LibraryView; look: Look; openId: number | null }>) {
   const { library, actions, covered, counts, listPane } = view;
   const { list } = library;
+  const searching = !view.empty && isSearching({ ...library.chosen, q: library.searchText });
   const focus = useKeptItemFocus(listPane);
 
   if (list.status === "failed" && counts === null) {
@@ -47,7 +49,7 @@ export function LibraryPage({
       >
         <ListTrouble view={view} />
         {view.empty ? <EmptyLibrary providerSaved={counts?.providerSaved ?? true} /> : null}
-        <LibraryWaitingLinks />
+        {searching ? null : <LibraryWaitingLinks />}
         {view.empty ? null : <LibraryContents view={view} look={look} openId={openId} />}
       </main>
     </div>

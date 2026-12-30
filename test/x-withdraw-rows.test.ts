@@ -19,10 +19,10 @@ const COUNTED = {
 };
 
 const UNDIGESTED = { digests: 0, item_tags: 0, supplied_digests: 0 };
-const DERIVED = ["comment", "digest-title", "key-points", "tags"];
+const DERIVED = ["digest-title", "key-points", "tags", "topic"];
 const EMPTIED = {
   marks: ["own words", "quoted words", "later words", "kept words", "plain words"],
-  search: [...DERIVED, "post-text", "title"],
+  search: [...DERIVED, "author", "comment", "post-text", "title"],
   counts: { ...UNDIGESTED, thread_comments: 0, x_posts: 0 },
   topics: 0,
 };
@@ -230,7 +230,11 @@ it.each<Removal>(REMOVALS)(
     assert.deepEqual(
       now.search,
       full.search.flatMap(({ kind, body }) => {
-        if (search.includes(kind) || (kind === "highlight" && gone.has(body))) return [];
+        const quoted =
+          (kind === "highlight" || kind === "comment") &&
+          marks.some((words) => body.includes(words));
+
+        if (search.includes(kind) || quoted) return [];
 
         return [{ kind, body: texts.find(([of]) => of === kind)?.[1] ?? body }];
       }),
