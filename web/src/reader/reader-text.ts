@@ -122,6 +122,14 @@ export const REMOVE_FAILED =
 export const KEEP_STALE =
   "Couldn’t keep this highlight because the item’s text changed. Select the passage again once the new text appears.";
 
+export const HIGHLIGHT_NOTE = {
+  add: "Add a note",
+  change: "Change note",
+  label: "Note on this highlight",
+  saved: "Note saved",
+  changed:
+    "The note changed in another tab or on another device, so nothing was removed. Check it, then open the highlight again to remove it.",
+} as const;
 export const NOTE_LOST = {
   unanswered: "Couldn’t confirm whether your note on “{title}” was saved. Open the item to check.",
   refused: "Couldn’t save your note on “{title}”. Open the item to write it again.",
@@ -135,6 +143,8 @@ export const NOTE_RESTORING =
   "Couldn’t save your note during a restore. Your text is still in the field. Press Save again after it finishes, or cancel it under Backup in Settings.";
 export const NOTE_REPLACED =
   "Couldn’t save your note because a restore replaced the library after this page loaded. Copy your text from the field, then reload the page.";
+export const NOTE_GONE =
+  "Couldn’t save your note because its highlight was removed. Copy your text from the field to keep it.";
 export const NOTE_TOO_LONG = `This note is over the limit of ${groupedNumber(NOTE_MAX_CODE_POINTS)} characters. Shorten it to save.`;
 export const NOTE_CHANGED = "This note changed in another tab or on another device.";
 export const NOTE_NEWER_EMPTY = "The newer version is empty.";
@@ -161,7 +171,7 @@ export const OPEN_LABELS: Readonly<Record<Source, string>> = {
   other: "Open link",
 };
 
-const REMOVE_NAMED = "Remove highlight: {quote}";
+const NAMED = "{action}: {quote}";
 const QUOTE_SHORT_CODE_POINTS = 40;
 export const ELLIPSIS = "…";
 const CODE_ONE = "Code block, 1 line";
@@ -200,7 +210,7 @@ export function quoteEnds(exact: string): { readonly head: string; readonly tail
     : { head: exact, tail: null };
 }
 
-export function removeNamed(exact: string): string {
+export function named(action: string, exact: string): string {
   const words = collapsed(exact.replaceAll(STORED_PICTURE_TEXT, PICTURE_LABEL));
   const points = Array.from(words);
 
@@ -209,7 +219,7 @@ export function removeNamed(exact: string): string {
       ? `${points.slice(0, QUOTE_SHORT_CODE_POINTS).join("")}${ELLIPSIS}`
       : words;
 
-  return filled(REMOVE_NAMED, { quote });
+  return filled(NAMED, { action, quote });
 }
 
 export function codeName(lines: number): string {

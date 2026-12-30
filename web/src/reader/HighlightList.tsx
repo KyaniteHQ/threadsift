@@ -10,12 +10,14 @@ import { AlertRegion } from "../frame/RetryRegions.tsx";
 import { Icon } from "../kit/Icon.tsx";
 import { QuoteText } from "../kit/QuoteText.tsx";
 import { Tooltip } from "../kit/Tooltip.tsx";
+import { LIST_KEY } from "./highlight-target.ts";
+import { HighlightAction } from "./HighlightAction.tsx";
 import { useHighlights } from "./highlights-context.ts";
-import { NO_HIGHLIGHTS, REMOVE_GROUP, removeNamed } from "./reader-text.ts";
+import { NO_HIGHLIGHTS, REMOVE_GROUP, named } from "./reader-text.ts";
 import { removeAndRefocus } from "./remove-and-refocus.ts";
 
 function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
-  const { remove, show } = useHighlights();
+  const { remove, open, show } = useHighlights();
   const { guard } = useGuard();
   const { exact } = highlight.selector;
 
@@ -27,9 +29,24 @@ function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
     (event: MouseEvent<HTMLButtonElement>): void => {
       const entry = event.currentTarget.closest("li");
 
-      guard(() => removeAndRefocus(entry, () => remove(highlight)));
+      if (entry === null) return;
+
+      const { id, note } = highlight;
+      const viaKeyboard = event.detail === 0;
+      const box = { kind: "remove", key: LIST_KEY, ids: [id], anchor: entry, viaKeyboard } as const;
+
+      if (note.body !== null) {
+        event.stopPropagation();
+        open(box);
+
+        return;
+      }
+
+      guard(() =>
+        removeAndRefocus(entry, async () => (await remove(highlight, box)) === "removed"),
+      );
     },
-    [guard, remove, highlight],
+    [guard, remove, open, highlight],
   );
 
   return (
@@ -53,7 +70,7 @@ function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
           <button
             type="button"
             className="btn btn-plain btn-icon hl-remove"
-            aria-label={removeNamed(exact)}
+            aria-label={named(REMOVE_GROUP, exact)}
             onClick={removeIt}
           >
             <Icon name="close" className="ic" />
@@ -83,6 +100,7 @@ export const HighlightList = memo(function HighlightList({
               ))}
             </ul>
           )}
+          <HighlightAction targetKey={LIST_KEY} />
         </section>
       )}
       <AlertRegion

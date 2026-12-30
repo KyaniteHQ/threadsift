@@ -107,7 +107,7 @@ export function placePopover(
   const fitsBelow = natural + ROUNDING_PX <= roomBelow;
   const fits = fitsAbove || fitsBelow;
   const useBelow = fits ? (below ? fitsBelow : !fitsAbove) : roomBelow > roomAbove;
-  const room = fits ? bounds.bottom - bounds.top : Math.max(roomAbove, roomBelow);
+  const room = useBelow ? roomBelow : roomAbove;
 
   popover.style.setProperty("--pop-room", `${Math.max(room, 0)}px`);
 

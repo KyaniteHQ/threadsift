@@ -48,6 +48,7 @@ const SERVED: Record<
     server: next(server, "restored"),
     answer: { kind: "library-changed" },
   }),
+  gone: (server) => ({ server, answer: { kind: "gone" } }),
   lost: (server, sent) =>
     sent.revision === server.revision ? { server: next(server, sent.body), answer: null } : null,
   dropped: (server) => ({ server, answer: null }),
@@ -139,10 +140,12 @@ const STEPS: Record<string, Step> = {
   },
 };
 
-const idle = ({ state }: World) => {
-  const { dirty, pending } = noteFlags(state);
+const over = ({ state }: World) => state.attempt === "replaced" || state.attempt === "gone";
 
-  return !dirty && !pending && state.attempt !== "replaced";
+const idle = (world: World) => {
+  const { dirty, pending } = noteFlags(world.state);
+
+  return !dirty && !pending && !over(world);
 };
 
 const press: Step = (world) =>
@@ -151,7 +154,7 @@ const press: Step = (world) =>
 function finished(world: World, presses = 3): boolean {
   const ended = served(SERVED.saved)(world) ?? served(SERVED.newer)(world) ?? world;
 
-  if (ended.state.attempt === "replaced" || idle(ended)) return true;
+  if (over(ended) || idle(ended)) return true;
 
   const sent = presses === 0 ? null : press(ended);
 

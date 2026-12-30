@@ -43,7 +43,7 @@ The library opens with the Items you have not opened yet, and its other view sho
 
 ### Highlights and Notes
 
-In the Reader, select a passage from the post text or a comment to keep it as a Highlight. Write one Note on any Item. The Highlights page lists every Highlight and Note, newest first, and each one links back to its place in the Reader.
+In the Reader, select a passage from the post text or a comment to keep it as a Highlight, with a short note on it when you have one. Write one Note on any Item. The Highlights page lists every Highlight and Note, newest first, and each one links back to its place in the Reader.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/highlights-dark.webp">

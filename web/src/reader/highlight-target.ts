@@ -7,6 +7,8 @@ export const BODY_SELECTOR = ".md[data-target]";
 
 export const POST_KEY = "#post";
 
+export const LIST_KEY = "#list";
+
 export function keyOf(target: Readonly<HighlightTarget>): string {
   return target.kind === "post" ? POST_KEY : target.commentId;
 }
