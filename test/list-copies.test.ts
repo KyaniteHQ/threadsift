@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { describe, it } from "vitest";
 
+import type { Item } from "../src/core/contract/item-wire.ts";
 import { newerCopy } from "../web/src/store/known-items.ts";
 import { rowsOf } from "../web/src/store/list-state.ts";
 import { itemOf } from "./list-fixtures.ts";
@@ -11,15 +12,18 @@ const OPENED = { ...NEW, opened: true };
 const EDITED = { ...NEW, revision: 1, title: "Edited" };
 const OTHER = itemOf(4, 400);
 
+const newer = (first: Item, last: Item) =>
+  newerCopy({ item: first, askedAt: 1 }, { item: last, askedAt: 2 }).item;
+
 describe("one rule decides which copy of an Item the tab keeps", () => {
-  it("takes the higher Item revision, whichever came first", () => {
-    assert.deepEqual(newerCopy(NEW, EDITED), EDITED);
-    assert.deepEqual(newerCopy(EDITED, NEW), EDITED);
+  it("takes the higher Item revision, whichever was asked for last", () => {
+    assert.deepEqual(newer(NEW, EDITED), EDITED);
+    assert.deepEqual(newer(EDITED, NEW), EDITED);
   });
 
   it("never makes an opened Item new again", () => {
-    assert.deepEqual(newerCopy(OPENED, EDITED), { ...EDITED, opened: true });
-    assert.deepEqual(newerCopy(EDITED, OPENED), { ...EDITED, opened: true });
+    assert.deepEqual(newer(OPENED, EDITED), { ...EDITED, opened: true });
+    assert.deepEqual(newer(EDITED, OPENED), { ...EDITED, opened: true });
   });
 });
 

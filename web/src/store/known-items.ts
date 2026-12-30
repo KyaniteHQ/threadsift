@@ -3,34 +3,48 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 
-export const KNOWN = queryOptions<ReadonlyArray<Item>>({
+interface Copy {
+  readonly item: Item;
+  readonly askedAt: number;
+}
+
+export const KNOWN = queryOptions<ReadonlyArray<Copy>, Error, ReadonlyArray<Item>>({
   queryKey: ["known"],
   queryFn: skipToken,
+  select: (copies) => copies.map(({ item }) => item),
 });
 
-export function newerCopy(held: Readonly<Item>, copy: Readonly<Item>): Item {
-  const newest = copy.revision < held.revision ? held : copy;
-  const opened = held.opened || copy.opened;
+export function newerCopy(held: Copy, copy: Copy): Copy {
+  const ahead = copy.item.revision - held.item.revision || copy.askedAt - held.askedAt;
+  const { item, askedAt } = ahead < 0 ? held : copy;
+  const opened = held.item.opened || copy.item.opened;
 
-  return newest.opened === opened ? newest : { ...newest, opened };
+  return { item: item.opened === opened ? item : { ...item, opened }, askedAt };
 }
 
-function withCopies(known: ReadonlyArray<Item>, copies: ReadonlyArray<Item>): ReadonlyArray<Item> {
-  const items = new Map(known.map((item) => [item.id, item]));
+export function keepItems(client: QueryClient, items: ReadonlyArray<Item>, askedAt: number): void {
+  client.setQueryData(KNOWN.queryKey, (known = []) => {
+    const copies = new Map(known.map((copy) => [copy.item.id, copy]));
 
-  for (const copy of copies) {
-    const held = items.get(copy.id);
+    for (const item of items) {
+      const held = copies.get(item.id);
+      const copy = { item, askedAt };
 
-    items.set(copy.id, held === undefined ? copy : newerCopy(held, copy));
-  }
+      copies.set(item.id, held === undefined ? copy : newerCopy(held, copy));
+    }
 
-  return [...items.values()];
+    return [...copies.values()];
+  });
 }
 
-export function keepItems(client: QueryClient, copies: ReadonlyArray<Item>): void {
-  client.setQueryData(KNOWN.queryKey, (known = []) => withCopies(known, copies));
+export function markOpened(client: QueryClient, id: number): void {
+  client.setQueryData(KNOWN.queryKey, (known) =>
+    known?.map((copy) =>
+      copy.item.id === id ? { ...copy, item: { ...copy.item, opened: true } } : copy,
+    ),
+  );
 }
 
 export function knownItem(client: QueryClient, id: number): Item | undefined {
-  return client.getQueryData(KNOWN.queryKey)?.find((item) => item.id === id);
+  return client.getQueryData(KNOWN.queryKey)?.find(({ item }) => item.id === id)?.item;
 }

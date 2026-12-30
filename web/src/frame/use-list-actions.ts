@@ -119,6 +119,7 @@ export function useListActions(
   list: ListState,
   actions: Readonly<{
     save: (target: SaveTarget) => Promise<SaveResult>;
+    retry: () => void;
     query: string;
     filters: Readonly<{ sort: ItemSort }>;
   }>,
@@ -127,7 +128,6 @@ export function useListActions(
 ) {
   const { attention, attend, attended } = useRowAttention(list, actions.query, route);
   const { openId, arrival, visit } = route;
-  const { items } = useLibraryStore();
   const saved = list.status === "ready" && arrival?.kind === "saved" ? arrival.id : null;
   const { lookupFailed, lookAgain } = useLookup(list, openId, visit, route.gone);
 
@@ -158,6 +158,6 @@ export function useListActions(
     tryAgain,
     retryOpened: useRetryOpened(saveAndShow),
     saveAndShow,
-    retryAndKeepPlace: useKeptPlace(list, items.reload, pane, route.now),
+    retryAndKeepPlace: useKeptPlace(list, actions.retry, pane, route.now),
   };
 }

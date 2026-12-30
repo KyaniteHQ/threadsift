@@ -1,9 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback } from "react";
 
 import { shownUrl } from "../../../src/core/contract/link-place.ts";
+import { MINUTE_MS } from "../../../src/core/contract/time-units.ts";
 import type { WaitingLinks } from "../../../src/core/contract/waiting-contract.ts";
 import { MESSAGES } from "../base/messages.ts";
+import { usePolling } from "../base/use-polling.ts";
 import { useLoadedDatabase, useVisitor } from "../data/database-context.ts";
 import { useLibraryStore } from "../store/library-store.ts";
 import { WAITING, readAgain } from "../store/queries.ts";
@@ -14,25 +16,25 @@ const NOT_REMOVED_KEY = "waiting-link-not-removed";
 
 const NONE: WaitingLinks = { links: [], services: [] };
 
-function useLinkOpened({ links }: WaitingLinks, opened: () => void): void {
-  const before = useRef(links);
-
-  useEffect(() => {
-    const waits = new Set(links.map(({ url }) => url));
-
-    if (before.current.some(({ url }) => !waits.has(url))) opened();
-    before.current = links;
-  }, [links, opened]);
-}
-
 export function useWaitingLinks() {
   const database = useLoadedDatabase();
   const client = useQueryClient();
   const { items } = useLibraryStore();
   const enabled = !useVisitor();
-  const { data = NONE, dataUpdatedAt, isError } = useQuery({ ...WAITING, enabled });
+  const read = useQuery({ ...WAITING, enabled });
+  const { data = NONE, dataUpdatedAt, refetch } = read;
+  const { links, services } = data;
 
-  useLinkOpened(data, items.reload);
+  usePolling(
+    services.length > 0 || links.some(({ nextTryAt }) => nextTryAt !== null),
+    async () => {
+      const { data: found = data } = await refetch();
+      const waits = new Set(found.links.map(({ url }) => url));
+
+      if (links.some(({ url }) => !waits.has(url))) items.reload();
+    },
+    MINUTE_MS,
+  );
 
   const reload = useCallback(() => {
     readAgain(client, WAITING.queryKey);
@@ -54,5 +56,11 @@ export function useWaitingLinks() {
     [database, reload],
   );
 
-  return { ...data, readAt: dataUpdatedAt, failed: isError, reload, remove };
+  return {
+    ...data,
+    readAt: dataUpdatedAt,
+    failed: read.isFetched && !read.isSuccess,
+    reload,
+    remove,
+  };
 }

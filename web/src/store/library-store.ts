@@ -1,5 +1,6 @@
+import { focusManager } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
-import { createContext, use, useLayoutEffect, useMemo } from "react";
+import { createContext, use, useEffect, useLayoutEffect, useMemo } from "react";
 import type { RefObject } from "react";
 
 import { MESSAGES } from "../base/messages.ts";
@@ -59,6 +60,16 @@ function useLibraryLeft({ deletions }: LibraryStore): void {
   }, [deletions]);
 }
 
+function useSeenAgain({ seenAgain }: LibraryItems): void {
+  useEffect(
+    () =>
+      focusManager.subscribe((visible) => {
+        if (visible) seenAgain();
+      }),
+    [seenAgain],
+  );
+}
+
 export function useNewLibraryStore(): LibraryStore {
   const { name, recheck, signIn } = useLibraryDatabase();
   const latestSignIn = useLatest(signIn);
@@ -69,6 +80,7 @@ export function useNewLibraryStore(): LibraryStore {
   );
 
   useLibraryLeft(store);
+  useSeenAgain(store.items);
 
   return store;
 }

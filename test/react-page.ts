@@ -61,7 +61,7 @@ export async function openOn(page: Readonly<Element>, node: ReactNode) {
   };
 }
 
-type Given = "history" | "setTimeout" | "clearTimeout" | "setInterval" | "clearInterval";
+type Given = "history" | "setTimeout" | "clearTimeout";
 
 export function giveWindow(name: Given, value: object): void {
   Object.defineProperty(window, name, { configurable: true, value });

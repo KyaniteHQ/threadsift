@@ -1,23 +1,22 @@
 import { replaceEqualDeep } from "@tanstack/react-query";
-import type { InfiniteData, QueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { isFiltered } from "../base/filters.ts";
 import { fetchItem } from "./api.ts";
-import { keepItems, knownItem } from "./known-items.ts";
-import { LISTS, SEARCHES, readAgain } from "./queries.ts";
-import type { ListPage } from "./queries.ts";
-
-type Lists = InfiniteData<ListPage, string>;
+import { keepItems, knownItem, markOpened } from "./known-items.ts";
+import { DETAILS, LISTS, SEARCHES, TIDYINGS, WAITING, readAgain } from "./queries.ts";
+import type { Lists } from "./queries.ts";
 
 export interface LibraryItems {
   readonly keep: (copy: Item) => void;
-  readonly take: (copy: Item) => void;
+  readonly take: (copy: Item, askedAt: number) => void;
   readonly saved: (item: Item, isNew: boolean) => void;
   readonly opened: (id: number) => void;
   readonly confirm: (id: number) => Promise<void>;
   readonly reload: () => void;
   readonly reloadSearch: () => void;
+  readonly seenAgain: () => void;
 }
 
 function looksSame(held: Readonly<Item>, copy: Readonly<Item>): boolean {
@@ -52,7 +51,7 @@ function withNewItem(lists: Readonly<Lists>, item: Item): Lists {
 
 export function createLibraryItems(client: QueryClient): LibraryItems {
   const keep = (copy: Item) => {
-    keepItems(client, [copy]);
+    keepItems(client, [copy], performance.now());
   };
 
   const reload = () => {
@@ -63,10 +62,10 @@ export function createLibraryItems(client: QueryClient): LibraryItems {
     readAgain(client, SEARCHES);
   };
 
-  const take = (copy: Item) => {
+  const take = (copy: Item, askedAt: number) => {
     const held = knownItem(client, copy.id);
 
-    keep(copy);
+    keepItems(client, [copy], askedAt);
 
     const now = knownItem(client, copy.id) ?? copy;
 
@@ -79,6 +78,11 @@ export function createLibraryItems(client: QueryClient): LibraryItems {
     take,
     reload,
     reloadSearch,
+    seenAgain: () => {
+      for (const key of [LISTS, DETAILS, WAITING.queryKey, TIDYINGS.queryKey]) {
+        readAgain(client, key);
+      }
+    },
     saved: (item, isNew) => {
       keep(item);
 
@@ -91,15 +95,14 @@ export function createLibraryItems(client: QueryClient): LibraryItems {
       reload();
     },
     opened: (id) => {
-      const item = knownItem(client, id);
-
-      if (item !== undefined) keep({ ...item, opened: true });
+      markOpened(client, id);
     },
     confirm: async (id) => {
+      const askedAt = performance.now();
       const found = await fetchItem(id).catch(() => null);
 
       if (found === "gone") reload();
-      else if (found !== null) take(found);
+      else if (found !== null) take(found, askedAt);
     },
   };
 }

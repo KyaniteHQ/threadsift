@@ -36,14 +36,21 @@ export function useItemPolling(items: ReadonlyArray<Item>): void {
   const store = useLibraryStore();
   const [inTurn] = useState(() => limited(MAX_CONCURRENT_READS));
 
-  const read = async (id: number, signal: AbortSignal): Promise<ItemRead> => {
-    const found = await inTurn(() => fetchItem(id, signal));
+  const read = (id: number, signal: AbortSignal): Promise<ItemRead> =>
+    inTurn(async () => {
+      signal.throwIfAborted();
+      if (document.hidden) throw new Error("the tab is hidden");
 
-    if (found === "gone") store.forget(id);
-    else store.items.take(found);
+      const askedAt = performance.now();
+      const found = await fetchItem(id, signal);
 
-    return found;
-  };
+      signal.throwIfAborted();
+
+      if (found === "gone") store.forget(id);
+      else store.items.take(found, askedAt);
+
+      return found;
+    });
 
   useQueries({
     queries: items.flatMap(({ id, status }) =>

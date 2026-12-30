@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import type { HighlightsView } from "../../../src/core/contract/highlight-contract.ts";
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
@@ -9,7 +9,7 @@ import { fetchRelatedPick } from "../store/api.ts";
 import type { Hidden } from "../store/deletions.ts";
 import type { LibraryItems } from "../store/library-items.ts";
 import { useLibraryStore } from "../store/library-store.ts";
-import { detailQuery, readAgain } from "../store/queries.ts";
+import { detailQuery, editDetail, readAgain } from "../store/queries.ts";
 import { useHidden } from "../store/use-hidden.ts";
 import type { DetailState } from "./detail-state.ts";
 
@@ -88,9 +88,9 @@ export function useItemDetail(row: Row, listed: boolean | null) {
   const hidden = useHidden();
   const query = useMemo(() => detailQuery(id, noteWrites.quiet), [id, noteWrites]);
   const { queryKey } = query;
-  const read = useQuery(query);
-  const { data, isError, refetch } = read;
-  const rereading = isError && read.isFetching;
+  const { data, isError, errorUpdateCount, refetch } = useQuery(query);
+  const [retried, setRetried] = useState(0);
+  const failed = errorUpdateCount > retried;
   const detail = data === undefined || data === "gone" ? null : data;
   const shown = useMemo(() => withoutHidden(detail, hidden), [detail, hidden]);
 
@@ -100,26 +100,14 @@ export function useItemDetail(row: Row, listed: boolean | null) {
 
   const retry = useCallback(() => {
     void refetch({ cancelRefetch: false });
-  }, [refetch]);
+    setRetried(errorUpdateCount);
+  }, [errorUpdateCount, refetch]);
 
   const edited = useCallback(
     (itemRevision: number | null, change: (detail: ItemDetail) => ItemDetail) => {
-      const held = client.getQueryData(queryKey);
-
-      if (held === undefined || held === "gone") return;
-
-      const { revision } = held;
-      const follows = itemRevision === null || itemRevision <= revision + 1;
-      const reading = client.isFetching({ queryKey }) > 0;
-
-      client.setQueryData(queryKey, {
-        ...change(held),
-        revision: follows ? (itemRevision ?? revision) : revision,
-      });
-
-      if (reading || !follows) reload();
+      editDetail(client, id, itemRevision, change);
     },
-    [client, queryKey, reload],
+    [client, id],
   );
 
   const actions = useMemo(
@@ -146,14 +134,14 @@ export function useItemDetail(row: Row, listed: boolean | null) {
 
   useAgreement(row, detail, reload, items.confirm);
   useListDrop(id, listed, reload);
-  useRelatedPick(id, detail?.relatedPending ?? false, { reread: retry, forget });
+  useRelatedPick(id, !isError && detail?.relatedPending === true, { reread: retry, forget });
 
   const state = useMemo((): DetailState => {
-    if (shown === null) return { status: isError ? "failed" : "loading" };
+    if (shown === null) return { status: failed ? "failed" : "loading" };
     if (!isError) return { status: "ready", detail: shown, copy: "current" };
 
-    return { status: "ready", detail: shown, copy: rereading ? "rereading" : "earlier" };
-  }, [isError, rereading, shown]);
+    return { status: "ready", detail: shown, copy: failed ? "earlier" : "rereading" };
+  }, [failed, isError, shown]);
 
   return { state, actions };
 }

@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 
 import type { HighlightsList } from "../../../src/core/contract/highlights-page-wire.ts";
 import type { Filters } from "../base/filters.ts";
@@ -20,28 +20,24 @@ export type Shown = Exclude<State, { status: "failed" }>;
 
 export function useHighlightsPage(filters: Readonly<Filters>) {
   const read = useInfiniteQuery(highlightsQuery(filters));
-  const { pages, next, more, canLoad, loadMore } = usePaged(read);
-  const { isError, isPlaceholderData, refetch } = read;
+  const { pages, next, more, canLoad, loadMore, retry } = usePaged(read, filters);
+  const answered = read.data !== undefined;
 
   const state = useMemo((): State => {
     const head = pages[0]?.head ?? null;
 
-    if (head === null) return { status: isError ? "failed" : "loading" };
+    if (head === null) return { status: more === "reload-failed" ? "failed" : "loading" };
 
     return {
       status: "ready",
       entries: pages.flatMap(({ entries }) => entries),
       next,
       counts: head.counts,
-      query: isPlaceholderData ? head.query : filters,
+      query: answered ? filters : head.query,
       more: more === "reload-failed" ? "failed" : more,
       canLoad,
     };
-  }, [canLoad, filters, isError, isPlaceholderData, more, next, pages]);
-
-  const retry = useCallback(() => {
-    void refetch();
-  }, [refetch]);
+  }, [answered, canLoad, filters, more, next, pages]);
 
   return { state, retry, loadMore };
 }

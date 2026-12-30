@@ -23,10 +23,9 @@ const NONE: ReadonlyArray<Item> = [];
 function useList(filters: ListQuery) {
   const { data: known = NONE } = useQuery(KNOWN);
   const read = useInfiniteQuery(listQuery(filters));
-  const { pages, next, more, loadMore } = usePaged(read);
+  const { pages, next, more, loadMore, retry } = usePaged(read, filters);
   const [counts, setCounts] = useState<FilterCounts | null>(null);
   const rows = useMemo(() => rowsOf(pages, known), [known, pages]);
-  const { isError } = read;
 
   const list = useMemo((): ListState => {
     const head = pages[0]?.head ?? null;
@@ -35,12 +34,19 @@ function useList(filters: ListQuery) {
       return { ...head, status: "ready", known, items: rows, undrawn: [], next, more };
     }
 
-    return isError ? { status: "failed", known, counts } : { status: "loading", known };
-  }, [counts, isError, known, more, next, pages, rows]);
+    return more === "reload-failed"
+      ? { status: "failed", known, counts }
+      : { status: "loading", known };
+  }, [counts, known, more, next, pages, rows]);
 
   if (list.status === "ready" && list.counts !== counts) setCounts(list.counts);
 
-  return { list, more: loadMore };
+  const readAnew = useCallback(() => {
+    setCounts(null);
+    retry();
+  }, [retry]);
+
+  return { list, more: loadMore, retry: readAnew };
 }
 
 function useSave() {
@@ -64,7 +70,7 @@ function useSave() {
 
 export function useLibrary(sort: ItemSort) {
   const asked = useLibraryQuery(sort);
-  const { list, more } = useList(asked.filters);
+  const { list, more, retry } = useList(asked.filters);
   const hidden = useHidden();
   const visible = useMemo(() => withoutHidden(list, (id) => hidden.has(id)), [hidden, list]);
 
@@ -76,15 +82,12 @@ export function useLibrary(sort: ItemSort) {
     held: list.known,
     save: useSave(),
     more,
+    retry,
   };
 }
 
 export function useDetailAhead(openId: number | null): void {
   const { noteWrites } = useLibraryStore();
 
-  useQuery({
-    ...detailQuery(openId ?? 0, noteWrites.quiet),
-    enabled: openId !== null,
-    notifyOnChangeProps: [],
-  });
+  useQuery({ ...detailQuery(openId, noteWrites.quiet), notifyOnChangeProps: [] });
 }

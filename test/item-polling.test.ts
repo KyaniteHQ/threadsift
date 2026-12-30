@@ -68,4 +68,18 @@ describe("an Item that is still being processed", () => {
     await passes(1);
     assert.ok(asked.length >= 6);
   });
+
+  it("asks for no other one that waited once the tab is hidden", async () => {
+    const held = Promise.withResolvers<void>();
+    const { asked, passes } = await listed(6, held.promise);
+
+    await passes(3);
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, "hidden");
+    });
+    held.resolve();
+    await passes(1);
+    assert.equal(asked.length, 4);
+  });
 });
