@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { HighlightsView } from "../../../src/core/contract/highlight-contract.ts";
 import { hasModifier } from "../base/routing.ts";
 import { useLatest } from "../base/use-latest.ts";
 import { markIds } from "./highlight-ids.ts";
 import { BODY_SELECTOR, keyOf } from "./highlight-target.ts";
-import type { Panel, RemovePanel } from "./highlights-context.ts";
+import type { NotePanel, Panel, RemovePanel } from "./highlights-context.ts";
 import { useSelectionDraft } from "./use-selection-draft.ts";
 import type { KeepDraft } from "./use-selection-draft.ts";
 
@@ -25,7 +25,7 @@ function removePanelOf(
 
   return mark === null || key === undefined || !ids.every((id) => Number.isInteger(id))
     ? null
-    : { kind: "remove", key, ids, mark, viaKeyboard };
+    : { kind: "remove", key, ids, anchor: mark, viaKeyboard };
 }
 
 function followsLink(event: MouseEvent, mark: Element): boolean {
@@ -34,16 +34,23 @@ function followsLink(event: MouseEvent, mark: Element): boolean {
   return modified && mark.closest("a") !== null;
 }
 
-function useMarkPanel(setClicked: (panel: Panel | null) => void): void {
+function isInBox(event: MouseEvent): boolean {
+  return event.composedPath().some((node) => node instanceof Element && node.matches(".hl-pop"));
+}
+
+function useMarkPanel(
+  open: (panel: RemovePanel) => void,
+  leave: (event: MouseEvent) => void,
+): void {
   useEffect(() => {
     const onClick = (event: MouseEvent): void => {
       const next = removePanelOf(event, false);
 
-      if (next === null || followsLink(event, next.mark)) {
-        setClicked(null);
+      if (next === null || followsLink(event, next.anchor)) {
+        leave(event);
       } else if (document.getSelection()?.isCollapsed ?? true) {
         event.preventDefault();
-        setClicked(next);
+        open(next);
       }
     };
 
@@ -53,9 +60,9 @@ function useMarkPanel(setClicked: (panel: Panel | null) => void): void {
           ? removePanelOf(event, true)
           : null;
 
-      if (next !== null && event.target === next.mark) {
+      if (next !== null && event.target === next.anchor) {
         event.preventDefault();
-        setClicked(next);
+        open(next);
       }
     };
 
@@ -66,40 +73,73 @@ function useMarkPanel(setClicked: (panel: Panel | null) => void): void {
       document.removeEventListener("click", onClick);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [setClicked]);
+  }, [open, leave]);
+}
+
+function useClicked() {
+  const [clicked, setClicked] = useState<RemovePanel | NotePanel | null>(null);
+  const unsaved = useRef<HTMLElement | null>(null);
+  const openedBy = useRef<Event | null>(null);
+
+  const open = useCallback((next: Readonly<RemovePanel | NotePanel>, press?: Event): void => {
+    openedBy.current = press ?? null;
+
+    if (unsaved.current === null) setClicked(next);
+    else unsaved.current.focus();
+  }, []);
+
+  const close = useCallback((): void => {
+    if (unsaved.current === null) setClicked(null);
+  }, []);
+
+  const closeNote = useCallback((): void => {
+    setClicked(null);
+  }, []);
+
+  const leave = useCallback((event: MouseEvent): void => {
+    if (event === openedBy.current || unsaved.current !== null) return;
+
+    const inBox = isInBox(event);
+
+    setClicked((was) => (was?.kind === "note" && inBox ? was : null));
+  }, []);
+
+  useMarkPanel(open, leave);
+
+  return { clicked, unsaved, open, close, closeNote };
 }
 
 export function useHighlightPanel(revisions: HighlightsView["revisions"]) {
   const [draft, setDraft, unavailable] = useSelectionDraft(revisions);
-  const [clicked, setClicked] = useState<Panel | null>(null);
-
-  useMarkPanel(setClicked);
+  const { clicked, close, ...note } = useClicked();
 
   const panel = useMemo<Panel | null>(
-    () => (draft === null ? clicked : { kind: "keep", key: keyOf(draft.target), draft }),
+    () =>
+      draft === null || clicked?.kind === "note"
+        ? clicked
+        : { kind: "keep", key: keyOf(draft.target), draft },
     [draft, clicked],
   );
 
   const dismiss = useCallback((): void => {
     setDraft(null);
-    setClicked(null);
-  }, [setDraft]);
+    close();
+  }, [setDraft, close]);
 
-  const newer = useLatest(panel);
+  const shown = useLatest(panel);
 
   const reopen = useCallback(
     (kept: Readonly<KeepDraft>): void => {
-      if (newer.current !== null) return;
+      if (shown.current !== null) return;
 
       const selection = document.getSelection();
 
       selection?.removeAllRanges();
       selection?.addRange(kept.range);
-      setClicked(null);
       setDraft(kept);
     },
-    [setDraft, newer],
+    [setDraft, shown],
   );
 
-  return { panel, dismiss, reopen, unavailable };
+  return { ...note, panel, shown, dismiss, reopen, unavailable };
 }

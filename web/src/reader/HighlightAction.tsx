@@ -1,81 +1,41 @@
 import { use, useCallback, useId, useLayoutEffect, useMemo, useRef } from "react";
-import type { ReactNode, RefObject, SyntheticEvent } from "react";
+import type { ReactNode, SyntheticEvent } from "react";
 
 import type { Highlight } from "../../../src/core/contract/highlight-contract.ts";
 import { watchFocus } from "../base/focus-watch.ts";
+import { AssertiveNote } from "../kit/Alert.tsx";
 import { QuoteText } from "../kit/QuoteText.tsx";
-import { markIds, markSelector } from "./highlight-ids.ts";
+import { firstMarkOf, markIds } from "./highlight-ids.ts";
+import { LIST_KEY } from "./highlight-target.ts";
 import { PanelContext, useHighlights } from "./highlights-context.ts";
-import type { Panel, RemovePanel } from "./highlights-context.ts";
-import { placePopover, placementOf } from "./place-popover.ts";
+import type { BoxPanel, Removal, RemovePanel } from "./highlights-context.ts";
 import {
   ELLIPSIS,
+  HIGHLIGHT_NOTE,
   REMOVE_GROUP,
   REMOVE_LABEL,
   contextTail,
+  named,
   quoteEnds,
-  removeNamed,
 } from "./reader-text.ts";
 import { readerTitleOf } from "./reader-title.ts";
+import { neighbourOf } from "./remove-and-refocus.ts";
 import { CopyAction, SelectionActions } from "./SelectionActions.tsx";
-
-function placedWhileShown(element: HTMLElement, panel: Readonly<Panel>): () => void {
-  if (!element.matches(":popover-open")) element.showPopover();
-
-  const source = panel.kind === "keep" ? panel.draft.range : panel.mark;
-  const placement = placementOf(element);
-
-  const place = (): void => {
-    placePopover(element, source, placement);
-  };
-
-  let frame = 0;
-
-  const again = (): void => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(place);
-  };
-
-  const resized = new ResizeObserver(again);
-  const listeners = new AbortController();
-  const { signal } = listeners;
-
-  place();
-  resized.observe(element);
-  element.addEventListener("keydown", refuseRepeat, { signal });
-  window.addEventListener("resize", again, { signal });
-  window.addEventListener(
-    "scroll",
-    (event) => {
-      if (!(event.target instanceof Node && element.contains(event.target))) again();
-    },
-    { capture: true, signal },
-  );
-
-  return () => {
-    resized.disconnect();
-    cancelAnimationFrame(frame);
-    listeners.abort();
-  };
-}
+import { usePlacedPopover } from "./use-placed-popover.ts";
 
 function carries(mark: HTMLElement, left: ReadonlyArray<number>): boolean {
   return markIds(mark).some((id) => left.includes(id));
 }
 
-function markAfterRemove(
-  panel: Readonly<RemovePanel>,
-  left: ReadonlyArray<number>,
+function placeAfterRemove(
+  { anchor, ids }: Readonly<RemovePanel>,
+  removed: number | null,
 ): HTMLElement | null {
-  if (panel.mark.isConnected && carries(panel.mark, left)) return panel.mark;
+  const left = ids.filter((id) => id !== removed);
 
-  return left.length === 0
-    ? null
-    : document.querySelector<HTMLElement>(left.map((id) => markSelector(id)).join());
-}
-
-function refuseRepeat(event: KeyboardEvent): void {
-  if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
+  return anchor.isConnected && (removed === null || carries(anchor, left))
+    ? anchor
+    : firstMarkOf(left);
 }
 
 function RemoveButton({
@@ -96,17 +56,18 @@ function RemoveButton({
 
   const removeIt = useCallback((): void => {
     const title = button.current === null ? null : readerTitleOf(button.current);
+    const neighbour = panel.key === LIST_KEY ? neighbourOf(panel.anchor) : null;
     const focus = watchFocus();
 
-    const refocus = (removed: boolean): void => {
-      if (!focus.unmoved()) return;
+    const refocus = (answer: Removal): void => {
+      if (answer === "changed" || !focus.unmoved()) return;
 
-      const left = removed ? panel.ids.filter((each) => each !== highlight.id) : panel.ids;
+      const place = placeAfterRemove(panel, answer === "removed" ? highlight.id : null);
 
-      (markAfterRemove(panel, left) ?? title)?.focus({ preventScroll: true });
+      (place ?? neighbour ?? title)?.focus({ preventScroll: true });
     };
 
-    void remove(highlight).then(refocus).finally(focus.stop);
+    void remove(highlight, panel).then(refocus).finally(focus.stop);
   }, [remove, panel, highlight]);
 
   return (
@@ -119,6 +80,40 @@ function RemoveButton({
       onClick={removeIt}
     >
       {children}
+    </button>
+  );
+}
+
+function NoteText({ highlight: { id, note } }: Readonly<{ highlight: Highlight }>) {
+  return note.body === null ? null : (
+    <p className="nt-text hl-note" dir="auto" tabIndex={-1} data-note={id}>
+      {note.body}
+    </p>
+  );
+}
+
+function NoteButton({
+  panel,
+  highlight,
+  quote,
+  described,
+}: Readonly<{ panel: RemovePanel; highlight: Highlight; quote?: string; described?: string }>) {
+  const { open } = useHighlights();
+  const label = highlight.note.body === null ? HIGHLIGHT_NOTE.add : HIGHLIGHT_NOTE.change;
+
+  const write = useCallback((): void => {
+    open({ kind: "note", highlight, at: panel.anchor });
+  }, [open, highlight, panel]);
+
+  return (
+    <button
+      type="button"
+      className="hl-act hl-edit"
+      aria-label={quote === undefined ? undefined : named(label, quote)}
+      aria-describedby={described}
+      onClick={write}
+    >
+      {label}
     </button>
   );
 }
@@ -151,6 +146,7 @@ function RemoveRow({ panel, highlight }: Readonly<{ panel: RemovePanel; highligh
   const before = contextTail(prefix);
   const id = useId();
   const parts = [`${id}-before`, `${id}-quote`, `${id}-after`] as const;
+  const described = parts.join(" ");
 
   return (
     <li className="hl-pop-row">
@@ -176,11 +172,13 @@ function RemoveRow({ panel, highlight }: Readonly<{ panel: RemovePanel; highligh
       <RemoveButton
         panel={panel}
         highlight={highlight}
-        label={removeNamed(exact)}
-        described={parts.join(" ")}
+        label={named(REMOVE_GROUP, exact)}
+        described={described}
       >
         {REMOVE_LABEL}
       </RemoveButton>
+      <NoteText highlight={highlight} />
+      <NoteButton panel={panel} highlight={highlight} quote={exact} described={described} />
     </li>
   );
 }
@@ -202,35 +200,42 @@ function RemoveAction({
   }
 
   return only === undefined ? null : (
-    <div className="hl-acts">
-      <RemoveButton panel={panel} highlight={only}>
-        {REMOVE_GROUP}
-      </RemoveButton>
-      <CopyAction text={only.selector.exact} />
-    </div>
+    <>
+      <NoteText highlight={only} />
+      <div className="hl-acts">
+        <NoteButton panel={panel} highlight={only} />
+        <RemoveButton panel={panel} highlight={only}>
+          {REMOVE_GROUP}
+        </RemoveButton>
+        <CopyAction text={only.selector.exact} />
+      </div>
+    </>
   );
 }
 
 const NO_ROWS: ReadonlyArray<Highlight> = [];
 
-function usePlacedPopover(panel: Readonly<Panel>): RefObject<HTMLDivElement | null> {
-  const popover = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(
-    () => (popover.current === null ? undefined : placedWhileShown(popover.current, panel)),
-    [panel],
+function useBox(panel: Readonly<BoxPanel>) {
+  const popover = usePlacedPopover(
+    useCallback(() => (panel.kind === "keep" ? panel.draft.range : panel.anchor), [panel]),
   );
 
   useLayoutEffect(() => {
-    if (panel.kind === "remove" && panel.viaKeyboard) {
-      popover.current?.querySelector("button")?.focus();
+    if (panel.kind === "keep") return;
+
+    const find = (selector: string) => popover.current?.querySelector<HTMLElement>(selector);
+
+    if (panel.noteChanged !== undefined) {
+      (find(`[data-note="${String(panel.noteChanged)}"]`) ?? find(".hl-said"))?.focus();
+    } else if (panel.viaKeyboard) {
+      find("button")?.focus();
     }
-  }, [panel]);
+  }, [panel, popover]);
 
   return popover;
 }
 
-function Popover({ panel }: Readonly<{ panel: Panel }>) {
+function Popover({ panel }: Readonly<{ panel: BoxPanel }>) {
   const { dismiss, items } = useHighlights();
 
   const rows = useMemo(
@@ -241,10 +246,10 @@ function Popover({ panel }: Readonly<{ panel: Panel }>) {
   const lost = panel.kind === "remove" && rows.length === 0;
 
   useLayoutEffect(() => {
-    if (panel.kind === "remove" && (rows.length === 0 || !panel.mark.isConnected)) dismiss();
+    if (panel.kind === "remove" && (rows.length === 0 || !panel.anchor.isConnected)) dismiss();
   }, [panel, rows, dismiss]);
 
-  const popover = usePlacedPopover(panel);
+  const popover = useBox(panel);
 
   const closed = useCallback(
     (event: SyntheticEvent<HTMLDivElement>): void => {
@@ -260,7 +265,14 @@ function Popover({ panel }: Readonly<{ panel: Panel }>) {
       {panel.kind === "keep" ? (
         <SelectionActions draft={panel.draft} />
       ) : (
-        <RemoveAction panel={panel} rows={rows} />
+        <>
+          {panel.noteChanged === undefined ? null : (
+            <div className="hl-said" tabIndex={-1}>
+              <AssertiveNote>{HIGHLIGHT_NOTE.changed}</AssertiveNote>
+            </div>
+          )}
+          <RemoveAction panel={panel} rows={rows} />
+        </>
       )}
     </div>
   );

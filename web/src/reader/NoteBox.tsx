@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef } from "react";
-import type { ChangeEvent, RefObject } from "react";
+import type { ChangeEvent, ComponentProps, ReactNode, RefObject } from "react";
 
 import type { NoteView } from "../../../src/core/contract/note-contract.ts";
 import { NOTE_TITLE } from "../../../src/core/contract/reader-text.ts";
@@ -9,6 +9,7 @@ import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
 import {
   NOTE_CHANGED,
   NOTE_FAILED,
+  NOTE_GONE,
   NOTE_KEEP_MINE,
   NOTE_NEWER_EMPTY,
   NOTE_NEWER_LABEL,
@@ -23,50 +24,47 @@ import {
 import { useNote } from "./use-note.ts";
 import type { NamedItem } from "./use-note.ts";
 
-function Newer({
-  note,
-  pending,
-  keepMine,
-  takeNewer,
-}: Readonly<{
-  note: NoteView;
-  pending: boolean;
-  keepMine: () => void;
-  takeNewer: () => void;
-}>) {
+function Newer({ note, children }: Readonly<{ note: NoteView; children: ReactNode }>) {
   return (
     <div className="nt-newer">
       <p className="nt-msg">{NOTE_CHANGED}</p>
       <blockquote className="nt-text" dir="auto" aria-label={NOTE_NEWER_LABEL}>
         {note.body ?? <span className="nt-msg">{NOTE_NEWER_EMPTY}</span>}
       </blockquote>
-      <div className="nt-acts">
-        <button type="button" className="btn btn-acc" aria-disabled={pending} onClick={keepMine}>
-          {NOTE_KEEP_MINE}
-        </button>
-        <button type="button" className="btn" aria-disabled={pending} onClick={takeNewer}>
-          {NOTE_USE_NEWER}
-        </button>
-      </div>
+      {children}
     </div>
   );
 }
 
-function Refusals({ note }: Readonly<{ note: ReturnType<typeof useNote> }>) {
-  const { failed, refused, replaced, tooLong, newer, pending, keepMine, takeNewer } = note;
+type NoteEdit = Readonly<ReturnType<typeof useNote>>;
+
+export function Refusals({ note, children }: Readonly<{ note: NoteEdit; children?: ReactNode }>) {
+  const { failed, refused, replaced, gone, tooLong, newer } = note;
 
   return (
     <>
       <AssertiveNote className="nt-msg">{failed ? NOTE_FAILED : null}</AssertiveNote>
       <AssertiveNote className="nt-msg">{refused ? NOTE_RESTORING : null}</AssertiveNote>
       <AssertiveNote className="nt-msg">{replaced ? NOTE_REPLACED : null}</AssertiveNote>
+      <AssertiveNote className="nt-msg">{gone ? NOTE_GONE : null}</AssertiveNote>
       <AssertiveNote className="nt-msg">{tooLong ? NOTE_TOO_LONG : null}</AssertiveNote>
       <AssertiveNote as="div">
-        {newer === null ? null : (
-          <Newer note={newer} pending={pending} keepMine={keepMine} takeNewer={takeNewer} />
-        )}
+        {newer === null ? null : <Newer note={newer}>{children}</Newer>}
       </AssertiveNote>
     </>
+  );
+}
+
+function Choices({ pending, keepMine, takeNewer }: NoteEdit) {
+  return (
+    <div className="nt-acts">
+      <button type="button" className="btn btn-acc" aria-disabled={pending} onClick={keepMine}>
+        {NOTE_KEEP_MINE}
+      </button>
+      <button type="button" className="btn" aria-disabled={pending} onClick={takeNewer}>
+        {NOTE_USE_NEWER}
+      </button>
+    </div>
   );
 }
 
@@ -99,7 +97,7 @@ function Actions({
 }
 
 function useSaveButton(
-  { canSave, save }: Readonly<Pick<ReturnType<typeof useNote>, "canSave" | "save">>,
+  { canSave, save }: Pick<NoteEdit, "canSave" | "save">,
   offered: boolean,
   field: RefObject<HTMLTextAreaElement | null>,
 ): () => void {
@@ -126,12 +124,34 @@ function useSaveButton(
   }, [canSave, save]);
 }
 
-function useNoteField({ edit }: Readonly<{ edit: (text: string) => void }>) {
-  return useCallback(
+export function NoteField({
+  fieldRef,
+  note: { draft, pending, edit },
+  ...own
+}: Readonly<
+  Pick<ComponentProps<"textarea">, "id" | "aria-labelledby" | "onKeyDown"> & {
+    fieldRef: RefObject<HTMLTextAreaElement | null>;
+    note: NoteEdit;
+  }
+>) {
+  const change = useCallback(
     (event: ChangeEvent<HTMLTextAreaElement>): void => {
       edit(event.currentTarget.value);
     },
     [edit],
+  );
+
+  return (
+    <textarea
+      {...own}
+      ref={fieldRef}
+      className="nt-field"
+      dir="auto"
+      placeholder={NOTE_PLACEHOLDER}
+      value={draft}
+      readOnly={pending}
+      onChange={change}
+    />
   );
 }
 
@@ -143,39 +163,30 @@ function useNoteBox({
   const field = useRef<HTMLTextAreaElement>(null);
   const note = useNote(item, read, { field, saved });
   const offered = note.dirty && !note.pending && !note.replaced;
-  const change = useNoteField(note);
   const saveFromButton = useSaveButton(note, offered, field);
 
-  return { field, note, offered, change, saveFromButton };
+  return { field, note, offered, saveFromButton };
 }
 
 export function NoteBox(props: Parameters<typeof useNoteBox>[0]) {
   const heading = useId();
-  const { field, note, offered, change, saveFromButton } = useNoteBox(props);
+  const { field, note, offered, saveFromButton } = useNoteBox(props);
 
   return (
     <section className="rd-nt">
       <h3 id={heading} className="rd-h">
         {NOTE_TITLE}
       </h3>
-      <textarea
-        ref={field}
-        className="nt-field"
-        dir="auto"
-        aria-labelledby={heading}
-        placeholder={NOTE_PLACEHOLDER}
-        value={note.draft}
-        readOnly={note.pending}
-        onChange={change}
-        onKeyDown={blurOnEscape}
-      />
+      <NoteField fieldRef={field} note={note} aria-labelledby={heading} onKeyDown={blurOnEscape} />
       <Actions
         offered={offered}
         canSave={note.canSave}
         justSaved={note.justSaved}
         save={saveFromButton}
       />
-      <Refusals note={note} />
+      <Refusals note={note}>
+        <Choices {...note} />
+      </Refusals>
     </section>
   );
 }

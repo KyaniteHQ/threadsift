@@ -2,7 +2,7 @@ import { exceedsNoteLimit, storedNoteBody } from "../../../src/core/contract/not
 import type { NoteView } from "../../../src/core/contract/note-contract.ts";
 import type { NoteSaveResult } from "../data/keeping-api.ts";
 
-type NoteAttempt = "idle" | "saving" | "failed" | "restoring" | "replaced" | "saved";
+type NoteAttempt = "idle" | "saving" | "failed" | "restoring" | "replaced" | "gone" | "saved";
 
 export interface NoteState {
   readonly saved: NoteView;
@@ -33,6 +33,10 @@ export function sendRevision({ saved, newer, unansweredRevision }: Readonly<Note
   return newer?.revision ?? unansweredRevision ?? saved.revision;
 }
 
+function isOver({ attempt }: Readonly<NoteState>): boolean {
+  return attempt === "replaced" || attempt === "gone";
+}
+
 export function noteFlags(state: Readonly<NoteState>) {
   const { saved, draft, newer, attempt, unansweredRevision } = state;
   const dirty = unansweredRevision !== null || storedNoteBody(draft) !== (newer ?? saved).body;
@@ -43,7 +47,7 @@ export function noteFlags(state: Readonly<NoteState>) {
     dirty,
     tooLong,
     pending,
-    canSave: dirty && !tooLong && !pending && newer === null && attempt !== "replaced",
+    canSave: dirty && !tooLong && !pending && newer === null && !isOver(state),
   };
 }
 
@@ -64,6 +68,8 @@ function answered(
       return { ...state, attempt: refusedAttempt(state) };
     case "library-changed":
       return { ...state, attempt: "replaced", newer: null, unansweredRevision: null };
+    case "gone":
+      return { ...state, attempt: "gone", newer: null, unansweredRevision: null };
     case "newer":
       return { ...state, attempt: "idle", newer: answer.note, unansweredRevision: null };
     case "saved":
@@ -85,6 +91,7 @@ function typedAttempt(state: Readonly<NoteState>, text: string) {
     case "idle":
     case "saving":
     case "replaced":
+    case "gone":
       return attempt;
     default:
       return attempt satisfies never;
@@ -94,7 +101,7 @@ function typedAttempt(state: Readonly<NoteState>, text: string) {
 function afterRead(state: Readonly<NoteState>, note: Readonly<NoteView>): NoteState {
   const { attempt } = state;
 
-  if (attempt === "saving" || attempt === "replaced" || note.revision <= sendRevision(state)) {
+  if (attempt === "saving" || isOver(state) || note.revision <= sendRevision(state)) {
     return state;
   }
 
@@ -114,7 +121,7 @@ export function noteReducer(state: Readonly<NoteState>, action: Readonly<NoteAct
     case "answer":
       return answered(state, action);
     case "take-newer":
-      return state.newer === null || state.attempt === "saving" || state.attempt === "replaced"
+      return state.newer === null || state.attempt === "saving" || isOver(state)
         ? state
         : cleanNote(state.newer);
     case "read":

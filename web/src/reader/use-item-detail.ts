@@ -17,12 +17,15 @@ import { useShownDetail } from "./use-shown-detail.ts";
 
 type Answer = Readonly<{ id: number; state: Exclude<DetailState, { status: "loading" }> }>;
 
+type ListChange = "rows" | "search";
+
 export interface DetailActions {
   readonly retry: () => void;
   readonly reload: () => void;
   readonly editHighlights: (
     edit: (view: HighlightsView) => HighlightsView,
     itemRevision: number | null,
+    changes?: ListChange,
   ) => void;
   readonly noteSaved: (itemRevision: number) => void;
 }
@@ -83,7 +86,9 @@ function useActions(
     refreshAfterEdit,
     noteSaved,
   }: Readonly<
-    Pick<DetailActions, "noteSaved"> & { refreshAfterEdit: (itemRevision: number | null) => void }
+    Pick<DetailActions, "noteSaved"> & {
+      refreshAfterEdit: (itemRevision: number | null, changes: ListChange) => void;
+    }
   >,
   shown: DetailState,
 ): DetailActions {
@@ -100,9 +105,9 @@ function useActions(
     setAttempt((now) => now + 1);
   }, [setAttempt]);
 
-  const editHighlights = useCallback(
-    (edit: (view: HighlightsView) => HighlightsView, itemRevision: number | null) => {
-      refreshAfterEdit(itemRevision);
+  const editHighlights = useCallback<DetailActions["editHighlights"]>(
+    (edit, itemRevision, changes = "rows") => {
+      refreshAfterEdit(itemRevision, changes);
       setAnswer((was) =>
         changed(was, (detail) => ({
           highlights: edit(detail.highlights),
@@ -258,12 +263,13 @@ export function useItemDetail(
   );
 
   const refreshAfterEdit = useCallback(
-    (itemRevision: number | null) => {
+    (itemRevision: number | null, changes: ListChange) => {
       if (itemRevision === null) edits.current += 1;
       else adoptEdit(itemRevision);
-      reloadList();
+      if (changes === "rows") reloadList();
+      else reloadSearch();
     },
-    [reloadList, adoptEdit],
+    [reloadList, reloadSearch, adoptEdit],
   );
 
   const noteSaved = useCallback(

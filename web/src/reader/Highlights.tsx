@@ -3,14 +3,17 @@ import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import type { Highlight, HighlightsView } from "../../../src/core/contract/highlight-contract.ts";
+import type { NoteView } from "../../../src/core/contract/note-contract.ts";
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
 import { serialQueue } from "../base/serial-queue.ts";
 import type { Serial } from "../base/serial-queue.ts";
 import { useVisitor, useLoadedDatabase } from "../data/database-context.ts";
 import { dropHighlight, keepHighlight } from "../data/keeping-api.ts";
+import { HighlightNote } from "./HighlightNote.tsx";
 import { HighlightsContext, PanelContext, useSpanIndex } from "./highlights-context.ts";
-import type { HighlightsApi, Failure } from "./highlights-context.ts";
+import type { Failure, HighlightsApi, NotePanel, Removal } from "./highlights-context.ts";
 import {
+  HIGHLIGHT_NOTE,
   KEEP_FAILED,
   KEEP_REFUSED,
   KEEP_RESTORING,
@@ -22,14 +25,15 @@ import {
 } from "./reader-text.ts";
 import { useHighlightPanel } from "./use-highlight-panel.ts";
 import type { DetailActions } from "./use-item-detail.ts";
+import type { NamedItem } from "./use-note.ts";
 import { useReveal } from "./use-reveal.ts";
 import type { KeepDraft } from "./use-selection-draft.ts";
 
-interface Outcome {
+type Editing = Readonly<ReturnType<typeof useHighlightPanel>>;
+
+interface Outcome extends Editing {
   readonly announce: (text: string) => void;
   readonly fail: (text: string | null) => void;
-  readonly dismiss: () => void;
-  readonly reopen: (draft: Readonly<KeepDraft>) => void;
 }
 
 function added(view: HighlightsView, highlight: Readonly<Highlight>): HighlightsView {
@@ -42,26 +46,49 @@ function without(view: HighlightsView, id: number): HighlightsView {
   return { ...view, items: view.items.filter((item) => item.id !== id) };
 }
 
+function withNote(view: HighlightsView, id: number, note: Readonly<NoteView>): HighlightsView {
+  return { ...view, items: view.items.map((item) => (item.id === id ? { ...item, note } : item)) };
+}
+
 type WrittenItem = Readonly<{ id: number; database: string }>;
 
-function startKeep({ dismiss, announce }: Readonly<Pick<Outcome, "dismiss" | "announce">>) {
-  dismiss();
+function clearSelection(): void {
   document.getSelection()?.removeAllRanges();
-  announce("");
 }
 
 function useKeep(item: WrittenItem, serial: Serial, actions: DetailActions, outcome: Outcome) {
   const { reload, editHighlights } = actions;
-  const { announce, fail, dismiss, reopen } = outcome;
+  const { announce, fail, shown, open, dismiss, reopen } = outcome;
 
   return useCallback(
-    async (draft: Readonly<KeepDraft>): Promise<void> => {
-      const { target, revision, selector } = draft;
-      startKeep({ dismiss, announce });
+    async (draft: Readonly<KeepDraft>, thenNote: boolean): Promise<void> => {
+      const { target, revision, selector, range } = draft;
+      const stillShown = () => shown.current?.kind === "keep" && shown.current.draft === draft;
+
+      announce("");
+
+      if (!thenNote) {
+        dismiss();
+        clearSelection();
+      }
 
       const answer = await serial(() =>
         keepHighlight(item.id, { target, revision, selector }, item.database).catch(() => null),
       );
+
+      if (answer?.kind === "restoring") {
+        reopen(draft);
+        fail(KEEP_RESTORING);
+
+        return;
+      }
+
+      const waited = stillShown();
+
+      if (waited) {
+        dismiss();
+        clearSelection();
+      }
 
       if (answer === null) {
         reload();
@@ -75,11 +102,6 @@ function useKeep(item: WrittenItem, serial: Serial, actions: DetailActions, outc
           fail(KEEP_REFUSED);
 
           return;
-        case "restoring":
-          reopen(draft);
-          fail(KEEP_RESTORING);
-
-          return;
         case "changed":
           reload();
           fail(KEEP_STALE);
@@ -88,49 +110,61 @@ function useKeep(item: WrittenItem, serial: Serial, actions: DetailActions, outc
         case "kept":
           editHighlights((view) => added(view, answer.highlight), answer.itemRevision);
           fail(null);
+
           announce(KEPT_ANNOUNCEMENT);
+          if (waited) open({ kind: "note", highlight: answer.highlight, at: range });
 
           return;
         default:
           return answer satisfies never;
       }
     },
-    [item, serial, reload, editHighlights, announce, fail, dismiss, reopen],
+    [item, serial, reload, editHighlights, announce, fail, shown, open, dismiss, reopen],
   );
 }
 
 function useRemove(item: WrittenItem, serial: Serial, actions: DetailActions, outcome: Outcome) {
   const { reload, editHighlights } = actions;
-  const { announce, fail, dismiss } = outcome;
+  const { announce, fail, shown, open, dismiss } = outcome;
 
-  return useCallback(
-    async (highlight: Readonly<Highlight>): Promise<boolean> => {
+  return useCallback<HighlightsApi["remove"]>(
+    async (highlight, panel): Promise<Removal> => {
       dismiss();
       announce("");
 
-      const removed = await serial(() =>
-        dropHighlight(item.id, highlight, item.database).then(
-          (itemRevision) => ({ itemRevision }),
-          () => null,
-        ),
+      const answer = await serial(() =>
+        dropHighlight(item.id, highlight, item.database).catch(() => null),
       );
 
-      if (removed === null) {
+      if (answer === null) {
         reload();
         fail(REMOVE_FAILED);
 
-        return false;
+        return "failed";
       }
 
-      flushSync(() => {
-        editHighlights((view) => without(view, highlight.id), removed.itemRevision);
-      });
       fail(null);
-      announce(REMOVED_ANNOUNCEMENT);
+      flushSync(() => {
+        if (answer.kind === "changed") {
+          const { id, note } = answer.highlight;
 
-      return true;
+          editHighlights((view) => withNote(view, id, note), null, "search");
+        } else {
+          editHighlights((view) => without(view, highlight.id), answer.itemRevision);
+        }
+      });
+
+      if (answer.kind === "removed") {
+        announce(REMOVED_ANNOUNCEMENT);
+      } else if (panel.anchor.isConnected && shown.current === null) {
+        open({ ...panel, noteChanged: highlight.id });
+      } else {
+        fail(HIGHLIGHT_NOTE.changed);
+      }
+
+      return answer.kind;
     },
-    [item, serial, reload, editHighlights, announce, fail, dismiss],
+    [item, serial, reload, editHighlights, announce, fail, shown, open, dismiss],
   );
 }
 
@@ -145,29 +179,58 @@ function useHighlightWrites(itemId: number, actions: DetailActions, outcome: Out
   };
 }
 
-function HighlightContent({
-  itemId,
+interface ContentProps {
+  readonly item: NamedItem;
+  readonly view: HighlightsView;
+  readonly actions: DetailActions;
+  readonly announce: (text: string) => void;
+  readonly children: ReactNode;
+  readonly editing: Editing;
+  readonly noteShown: boolean;
+}
+
+function OwnNote({
+  item,
   view,
-  actions,
+  actions: { editHighlights },
   announce,
-  children,
-  editing,
-  noteShown,
-}: Readonly<{
-  noteShown: boolean;
-  editing: Readonly<ReturnType<typeof useHighlightPanel>>;
-  itemId: number;
-  view: HighlightsView;
-  actions: DetailActions;
-  announce: (text: string) => void;
-  children: ReactNode;
-}>) {
-  const { panel, dismiss, reopen, unavailable } = editing;
+  editing: { unsaved, closeNote },
+  panel,
+}: Readonly<Omit<ContentProps, "children" | "noteShown"> & { panel: NotePanel }>) {
+  const { id } = panel.highlight;
+
+  const saved = useCallback(
+    (itemRevision: number, note: Readonly<NoteView>): void => {
+      editHighlights((was) => withNote(was, id, note), itemRevision, "search");
+      announce(HIGHLIGHT_NOTE.saved);
+    },
+    [id, editHighlights, announce],
+  );
+
+  return (
+    <HighlightNote
+      key={id}
+      item={item}
+      highlight={view.items.find((each) => each.id === id) ?? panel.highlight}
+      at={panel.at}
+      unsavedRef={unsaved}
+      saved={saved}
+      close={closeNote}
+    />
+  );
+}
+
+function HighlightContent(props: ContentProps) {
+  const { item, view, actions, announce, children, editing, noteShown } = props;
+  const { panel, open, dismiss, unavailable } = editing;
   const [failed, fail] = useState<string | null>(null);
   const { reveal, show } = useReveal(view.items, noteShown);
   const spans = useSpanIndex(view.items);
-  const outcome = { announce, fail, dismiss, reopen };
-  const { keep, remove } = useHighlightWrites(itemId, actions, outcome);
+  const { keep, remove } = useHighlightWrites(item.id, actions, {
+    ...editing,
+    announce,
+    fail,
+  });
 
   const failure = useMemo<Failure | null>(() => {
     if (failed !== null) return { text: failed, reloads: unavailable };
@@ -181,26 +244,37 @@ function HighlightContent({
       spans,
       failure,
       reveal,
-      keep: (draft) => void keep(draft),
+      keep,
       remove,
+      open,
       dismiss,
       show,
     }),
-    [view.items, spans, failure, reveal, keep, remove, dismiss, show],
+    [view.items, spans, failure, reveal, keep, remove, open, dismiss, show],
   );
 
   return (
     <HighlightsContext value={api}>
-      <PanelContext value={panel}>{children}</PanelContext>
+      <PanelContext value={panel?.kind === "note" ? null : panel}>{children}</PanelContext>
+      {panel?.kind === "note" ? <OwnNote {...props} panel={panel} /> : null}
     </HighlightsContext>
   );
 }
 
-type HighlightProps = Omit<Parameters<typeof HighlightContent>[0], "editing" | "noteShown">;
+type HighlightProps = Omit<ContentProps, "editing" | "noteShown">;
 
-const READ_ONLY = { panel: null, dismiss: NOTHING, reopen: NOTHING, unavailable: false };
+const READ_ONLY: Editing = {
+  panel: null,
+  shown: { current: null },
+  unsaved: { current: null },
+  open: NOTHING,
+  closeNote: NOTHING,
+  dismiss: NOTHING,
+  reopen: NOTHING,
+  unavailable: false,
+};
 
-function EditableHighlights(props: Readonly<HighlightProps>) {
+function EditableHighlights(props: HighlightProps) {
   const editing = useHighlightPanel(props.view.revisions);
   return <HighlightContent {...props} noteShown editing={editing} />;
 }

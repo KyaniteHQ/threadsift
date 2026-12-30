@@ -151,7 +151,7 @@
   display: flex;
   flex-direction: column;
 }
-.app[data-bp~="single"] .rd-col > :not(.rd-head) {
+.app[data-bp~="single"] .rd-col > :not(.rd-head, .hl-pop) {
   padding-inline: var(--rd-edge);
 }
 .rd-head {
@@ -703,15 +703,66 @@
   font-weight: var(--w-ctl);
   white-space: nowrap;
 }
+.hl-act[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.6;
+}
 .hl-copy {
   min-width: 6.4em;
+}
+.hl-pop > .hl-note,
+.hl-said {
+  padding: var(--s3) var(--s4-5) 0;
+}
+.hl-pop .hl-note {
+  min-height: 0;
+  max-height: 40dvh;
+  overflow-y: auto;
+  color: inherit;
+}
+.hl-note:focus,
+.hl-said:focus {
+  outline: 0;
+}
+.hl-writing {
+  width: min(var(--pop-w), 100%);
+}
+.hl-form {
+  min-height: 0;
+  padding: var(--s3) var(--s4-5) var(--s2);
+  overflow-y: auto;
+}
+.hl-writing .hl-form:has(.nt-newer) > .nt-field {
+  min-height: var(--target);
+}
+.hl-form > label {
+  font-weight: var(--w-ctl);
+}
+.hl-pop.hl-writing .hl-form > .nt-field {
+  max-height: 30dvh;
+  margin-top: var(--s2);
+  padding-inline: var(--s3);
+  background: var(--surface);
+}
+.hl-form > .nt-msg:not(:empty) {
+  margin-top: var(--s2);
+  color: inherit;
+}
+.hl-form .nt-newer {
+  color: var(--text);
+}
+.hl-form .nt-text {
+  margin: 0;
+}
+.app .hl-form > .nt-field:focus-visible {
+  outline-color: var(--on-toast);
 }
 .app .hl-act:focus-visible {
   outline-color: currentColor;
   outline-offset: -5px;
 }
 @media (hover: hover) {
-  .hl-act:hover {
+  .hl-act:not([aria-disabled="true"]):hover {
     text-decoration: underline 1px;
     text-underline-offset: 0.28em;
   }
@@ -734,6 +785,15 @@
   padding-block: var(--s2);
   padding-inline-start: var(--s4-5);
 }
+.hl-pop-row > .hl-note {
+  grid-column: 1;
+  margin-top: var(--s2);
+}
+.hl-pop-row > .hl-edit {
+  grid-column: 1;
+  justify-self: start;
+  margin-inline-start: calc(var(--s4-5) * -1);
+}
 .hl-pop .hl-quote {
   color: inherit;
 }
@@ -747,9 +807,15 @@
   max-width: none;
   margin: 0;
 }
+.app[data-bp~="phone"] .hl-acts {
+  flex-wrap: wrap;
+}
 .app[data-bp~="phone"] .hl-acts .hl-act {
   flex: 1;
   min-height: calc(var(--target) + var(--s2));
+}
+.app[data-bp~="phone"] .hl-acts .hl-edit {
+  flex-basis: 100%;
 }
 
 .nt-field {

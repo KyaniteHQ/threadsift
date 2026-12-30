@@ -21,8 +21,9 @@ const HIGHLIGHTS = {
   spans: new Map(),
   failure: null,
   reveal: null,
-  keep: () => {},
-  remove: () => Promise.resolve(true),
+  keep: () => Promise.resolve(),
+  remove: () => Promise.resolve("removed" as const),
+  open: () => {},
   dismiss: () => {},
   show: () => {},
 };
