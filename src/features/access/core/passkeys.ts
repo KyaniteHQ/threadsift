@@ -4,7 +4,7 @@ import { base64url, digestOf, fromBase64url } from "../../../core/contract/encod
 import { PASSKEY_ALGORITHMS, PASSKEY_CHALLENGE_MS } from "../../../core/contract/passkey-wire.ts";
 import type { NewPasskey, PasskeySignIn } from "../../../core/contract/passkey-wire.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { logFailure } from "../../../core/kernel/failure-log.ts";
+import { readOrAssume } from "../../../core/kernel/failure-log.ts";
 import { evenIfOvertaken, guardedBatch, holdsNoRow } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { owner, passkeys, spentPasskeyChallenges } from "../../../core/schema/schema.ts";
@@ -35,15 +35,7 @@ function spending(db: Database, { digest, endsAt }: ReadChallenge) {
 
 const checker = () => import("@simplewebauthn/server");
 
-async function proofOrNull<Proof>(verify: () => Promise<Proof>): Promise<Proof | null> {
-  try {
-    return await verify();
-  } catch (error) {
-    logFailure("passkey-refused", {}, error);
-
-    return null;
-  }
-}
+const REFUSED_PROOF = { event: "passkey-refused", fields: {} } as const;
 
 export function listPasskeys({ db }: Ports) {
   return db
@@ -61,11 +53,19 @@ export function removeAllPasskeys(db: Database) {
   return db.delete(passkeys);
 }
 
-export async function challengeToAdd(ports: Ports, sessionId: string, currentKey: string) {
+export async function challengeToAdd(
+  ports: Ports,
+  sessionId: string,
+  origin: string,
+  currentKey: string,
+) {
   const verified = await verifyOwnerKey(ports, currentKey);
   if (verified.kind === "refused") return verified;
 
-  const known = await ports.db.select({ id: passkeys.credentialId }).from(passkeys);
+  const known = await ports.db
+    .select({ id: passkeys.credentialId })
+    .from(passkeys)
+    .where(eq(passkeys.origin, origin));
 
   return {
     kind: "challenge",
@@ -88,8 +88,9 @@ export async function addPasskey(
   const read = await readChallenge(crypto, confirmed.digest, use, challenge);
   if (read === null) return refused("passkey-refused");
 
-  const proof = await proofOrNull(async () =>
-    (await checker()).verifyRegistrationResponse({
+  const { verifyRegistrationResponse } = await checker();
+  const proof = await readOrAssume(null, REFUSED_PROOF, () =>
+    verifyRegistrationResponse({
       response: credential,
       expectedChallenge: challenge,
       expectedOrigin: origin,
@@ -172,8 +173,9 @@ export async function signInWithPasskey(
   if (passkey === null) return refused("passkey-unknown");
 
   const publicKey = new Uint8Array(fromBase64url(passkey.publicKey));
-  const proof = await proofOrNull(async () =>
-    (await checker()).verifyAuthenticationResponse({
+  const { verifyAuthenticationResponse } = await checker();
+  const proof = await readOrAssume(null, REFUSED_PROOF, () =>
+    verifyAuthenticationResponse({
       response: credential,
       expectedChallenge: challenge,
       expectedOrigin: passkey.origin,

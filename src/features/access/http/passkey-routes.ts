@@ -16,7 +16,7 @@ import { access } from "../../../http/access.ts";
 import { accessRefusals, gated, jsonBody, jsonRequest, noContent } from "../../../http/openapi.ts";
 import { IdParamSchema } from "../../../http/route-input.ts";
 import { senderOf } from "../../../http/sender.ts";
-import { sendSession, sessionIdOf } from "../../../http/session-cookie.ts";
+import { sessionIdOf, sessionSent } from "../../../http/session-cookie.ts";
 import { refused } from "../core/access-refusal.ts";
 import { passkeyOriginOf, passkeyOriginsAt } from "../core/passkey-site.ts";
 import {
@@ -125,12 +125,10 @@ export function registerPasskeyRoutes(app: OpenAPIHono, ports: Ports): void {
   );
 
   app.openapi(addChallengeRoute, async (c) => {
-    if (originOf(c) === null) return c.json(elsewhere.body, elsewhere.status);
-    const result = await challengeToAdd(
-      ports,
-      sessionIdOf(c) ?? "",
-      c.req.valid("json").currentKey,
-    );
+    const origin = originOf(c);
+    if (origin === null) return c.json(elsewhere.body, elsewhere.status);
+    const { currentKey } = c.req.valid("json");
+    const result = await challengeToAdd(ports, sessionIdOf(c) ?? "", origin, currentKey);
 
     return result.kind === "refused"
       ? c.json(result.body, result.status)
@@ -166,9 +164,7 @@ export function registerPasskeyRoutes(app: OpenAPIHono, ports: Ports): void {
     const origin = originOf(c);
     if (origin === null) return c.json(elsewhere.body, elsewhere.status);
     const result = await signInWithPasskey(ports, origin, c.req.valid("json"));
-    if (result.kind === "refused") return c.json(result.body, result.status);
-    sendSession(c, result.session);
 
-    return c.body(null, 204);
+    return result.kind === "refused" ? c.json(result.body, result.status) : sessionSent(c, result);
   });
 }

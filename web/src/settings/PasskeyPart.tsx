@@ -1,3 +1,4 @@
+import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { useCallback, useRef, useState } from "react";
 
 import type { PasskeyList } from "../../../src/core/contract/passkey-wire.ts";
@@ -6,7 +7,6 @@ import { filled } from "../base/filled.ts";
 import type { Loaded } from "../base/loaded.ts";
 import { ageLabel } from "../base/saved-label.ts";
 import { useFocusOnMount } from "../base/use-form.ts";
-import { passkeysSupported } from "../data/passkey-api.ts";
 import { Alert } from "../kit/Alert.tsx";
 import { SETTING_H3, SETTING_NAME, SETTING_NOTE } from "../kit/SettingParts.tsx";
 import { QUIET_BUTTON } from "../kit/SwapButton.tsx";
@@ -36,7 +36,15 @@ function RemoveButton({
   );
 }
 
-function Row({ passkey, removed }: Readonly<{ passkey: Passkey; removed: () => Promise<void> }>) {
+function Row({
+  passkey,
+  removed,
+  changed,
+}: Readonly<{
+  passkey: Passkey;
+  removed: () => Promise<void>;
+  changed: () => Promise<void>;
+}>) {
   const [question, setQuestion] = useState<"none" | "asked" | "cancelled">("none");
   const [now] = useState(Date.now);
   const { id, name, origin, createdAt } = passkey;
@@ -62,7 +70,13 @@ function Row({ passkey, removed }: Readonly<{ passkey: Passkey; removed: () => P
       </div>
       {question === "asked" ? (
         <div className="mt-s3 mb-s2 w-full">
-          <PasskeyRemoval id={id} name={name} removed={removed} cancel={cancel} />
+          <PasskeyRemoval
+            id={id}
+            name={name}
+            removed={removed}
+            unconfirmed={changed}
+            cancel={cancel}
+          />
         </div>
       ) : (
         <RemoveButton name={name} focused={question === "cancelled"} ask={ask} />
@@ -74,7 +88,7 @@ function Row({ passkey, removed }: Readonly<{ passkey: Passkey; removed: () => P
 function Adding({ usable, added }: Readonly<{ usable: boolean; added: () => Promise<void> }>) {
   if (!usable || !isSecureContext) return <p className={SETTING_NOTE}>{PASSKEY.nowhere}</p>;
 
-  return passkeysSupported() ? (
+  return browserSupportsWebAuthn() ? (
     <PasskeyAdd added={added} />
   ) : (
     <p className={SETTING_NOTE}>{PASSKEY.unsupported}</p>
@@ -104,7 +118,7 @@ export function PasskeyPart({
           {list.view.passkeys.length === 0 ? null : (
             <ul className="m-0 list-none p-0">
               {list.view.passkeys.map((passkey) => (
-                <Row key={passkey.id} passkey={passkey} removed={removed} />
+                <Row key={passkey.id} passkey={passkey} removed={removed} changed={changed} />
               ))}
             </ul>
           )}

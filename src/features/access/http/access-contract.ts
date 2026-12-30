@@ -52,7 +52,7 @@ export const sessionRoute = createRoute({
   responses: {
     200: jsonBody(
       SessionStateSchema,
-      `\`demo\` with \`database\` on a read-only demo Instance. Both library states include \`noItems\`, true when the library holds no Items. Otherwise \`setup\` while no owner exists, with \`code\` saying whether the Instance has a usable setup code (\`set\`, \`missing\` or \`short\`), else \`signed-out\` with \`resetWay\` naming how a reset proves the operator's control (\`log\` for a container whose reset code is written to its log, \`environment\` for the other container installs and \`secret\` for Cloudflare), or \`signed-in\` with \`spentResetCodeIn\`, which names where a configured reset code that a reset already spent still sits (\`environment\` or \`secret\`) or is null, \`signIn\`, which names this sign-in and signs nobody in, and \`database\`, a random value made when the database is created and made again when a Restore finishes, so the web app can keep its browser storage apart per database. Every answer carries ${cacheHeaderList("no-store")}.`,
+      `\`demo\` with \`database\` on a read-only demo Instance. Both library states include \`noItems\`, true when the library holds no Items. Otherwise \`setup\` while no owner exists, with \`code\` saying whether the Instance has a usable setup code (\`set\`, \`missing\` or \`short\`), else \`signed-out\` with \`resetWay\` naming how a reset proves the operator's control (\`log\` for a container whose reset code is written to its log, \`environment\` for the other container installs and \`secret\` for Cloudflare) and \`passkey\`, true when a passkey was added at this address, or \`signed-in\` with \`spentResetCodeIn\`, which names where a configured reset code that a reset already spent still sits (\`environment\` or \`secret\`) or is null, \`signIn\`, which names this sign-in and signs nobody in, and \`database\`, a random value made when the database is created and made again when a Restore finishes, so the web app can keep its browser storage apart per database. Every answer carries ${cacheHeaderList("no-store")}.`,
     ),
   },
 });
@@ -109,7 +109,9 @@ export const changeOwnerKeyRoute = createRoute({
   request: { body: jsonRequest(OwnerKeyProofSchema) },
   responses: {
     ...accessRefusals(KEY_OWNER),
-    200: issuedKey("The pending owner key. Activating it replaces the current key and sessions."),
+    200: issuedKey(
+      "The pending owner key. Activating it replaces the current key and sessions, and removes every passkey.",
+    ),
     403: errorBody("The owner key proof failed, or the caller used an agent token."),
     409: errorBody("The owner key or this session changed while the call ran."),
   },
@@ -133,7 +135,7 @@ export const resetOwnerKeyRoute = createRoute({
   responses: {
     200: jsonBody(
       ResetKeyResponseSchema,
-      `The pending owner key. Activating it spends the reset code and replaces the current key and sessions. For a reset code from the log, the key can be activated for ${ACTIVATION_MINUTES} minutes after this reset, and \`activateWithinMs\` is the time left of that when the answer is sent. A configured reset code has no such limit and no such field.`,
+      `The pending owner key. Activating it spends the reset code, replaces the current key and sessions, and removes every passkey. For a reset code from the log, the key can be activated for ${ACTIVATION_MINUTES} minutes after this reset, and \`activateWithinMs\` is the time left of that when the answer is sent. A configured reset code has no such limit and no such field.`,
     ),
     403: errorBody("The reset code is wrong or expired."),
     409: errorBody(

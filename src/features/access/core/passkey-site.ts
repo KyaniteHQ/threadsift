@@ -18,7 +18,11 @@ export function passkeyOriginsAt(
 }
 
 export function passkeyOriginOf(sender: Sender, publicOrigin: string | null): string | null {
-  const origins = sentByOwnPage(sender) ? passkeyOriginsAt(sender.urlHost, publicOrigin) : [];
+  const { origin, urlHost } = sender;
 
-  return origins.find((origin) => origin === sender.origin) ?? null;
+  return origin !== undefined &&
+    sentByOwnPage(sender) &&
+    passkeyOriginsAt(urlHost, publicOrigin).includes(origin)
+    ? origin
+    : null;
 }

@@ -1,7 +1,8 @@
+import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
+
 import { LOGIN, OWNER_KEY } from "../base/access-text.ts";
 import { RESET_PATH } from "../base/address.ts";
 import { useFocusOnMount } from "../base/use-form.ts";
-import { passkeysSupported } from "../data/passkey-api.ts";
 import { AuthShell } from "../kit/AuthShell.tsx";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { OwnerKeyField, UsernameHint } from "../kit/OwnerKeyField.tsx";
@@ -20,7 +21,7 @@ export function LoginScreen({
   notice: string | undefined;
 }>) {
   const { key, visibility, busy, onSubmit } = useLogin(signedIn);
-  const offered = passkey && passkeysSupported();
+  const offered = passkey && browserSupportsWebAuthn();
   useFocusOnMount(key.ref, !offered);
 
   return (

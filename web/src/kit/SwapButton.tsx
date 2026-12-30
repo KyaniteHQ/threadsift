@@ -1,4 +1,4 @@
-import type { ComponentProps, MouseEventHandler } from "react";
+import type { ComponentProps, MouseEventHandler, Ref } from "react";
 
 import { useInSetting } from "../base/setting-context.ts";
 import { Icon } from "./Icon.tsx";
@@ -56,6 +56,7 @@ function Labels({
 }
 
 export function SwapButton({
+  ref,
   label,
   busyLabel,
   busy,
@@ -67,6 +68,7 @@ export function SwapButton({
   reason,
 }: Pick<ComponentProps<typeof Labels>, "label" | "busyLabel" | "busy"> &
   Readonly<{
+    ref?: Ref<HTMLButtonElement>;
     blocked?: boolean;
     type?: "submit" | "button";
     onClick?: MouseEventHandler<HTMLButtonElement> | undefined;
@@ -77,6 +79,7 @@ export function SwapButton({
   const inSetting = useInSetting();
   const button = (
     <button
+      ref={ref}
       type={type === "button" ? "button" : "submit"}
       className={(inSetting ? SETTING_CLASS : PAGE_CLASS)[tone]}
       onClick={onClick}

@@ -1,11 +1,11 @@
 import {
   base64url,
-  digestMatches,
   digestOf,
   fromBase64url,
   randomSecret,
 } from "../../../core/contract/encoding.ts";
 import { PASSKEY_CHALLENGE_MS } from "../../../core/contract/passkey-wire.ts";
+import { codeProof } from "../../../core/contract/setup-code.ts";
 import type { SyncCrypto } from "../../../core/contract/sync-crypto.ts";
 
 const NONCE_BYTES = 32;
@@ -46,9 +46,8 @@ export async function readChallenge(
     .decode(fromBase64url(challenge))
     .split(".");
   const right = await sealOf(ownerDigest, use, `${nonce}.${endsAt}`);
-  const sealed = digestMatches(hashes, seal, digestOf(hashes, right));
 
-  return extra === undefined && sealed && Date.now() < Number(endsAt)
+  return extra === undefined && codeProof(hashes, seal, right) && Date.now() < Number(endsAt)
     ? { digest: digestOf(hashes, nonce), endsAt: Number(endsAt) }
     : null;
 }

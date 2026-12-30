@@ -38,14 +38,12 @@ export function OwnerKeySection({ passkeys }: Readonly<{ passkeys: Passkeys | un
     setReread(await settled(fetchPasskeys, new AbortController().signal));
   }, []);
   const close = useCallback(() => {
-    if (list?.kind === "ready") {
-      setReread({ kind: "ready", view: { ...list.view, passkeys: [] } });
-    } else void read();
     setOwnerKey(null);
-  }, [list, read]);
+    void read();
+  }, [read]);
 
   return (
-    <SettingsSection id="owner-key" help={OWNER_KEY.note} pending={list === undefined}>
+    <SettingsSection id="owner-key" help={OWNER_KEY.note}>
       <SpentResetCode />
       {ownerKey === null ? (
         <>

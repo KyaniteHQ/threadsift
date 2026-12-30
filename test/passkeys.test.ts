@@ -19,6 +19,7 @@ const PAGE = { "sec-fetch-site": "same-origin" };
 const SITE = { origin: ORIGIN, host: "localhost" };
 const OTHER_PORT = "http://localhost:3000";
 const FIVE_MINUTES = 5 * 60_000;
+const ELSEWHERE = "passkey-elsewhere";
 const RESET_CODE = "r".repeat(32);
 
 type Device = ReturnType<typeof passkeyDevice>;
@@ -29,6 +30,12 @@ let key: string;
 
 function start(options: Parameters<typeof Instance.start>[0] = {}) {
   return Instance.start({ fresh: true, secretKey: SECRET_KEY, ...options });
+}
+
+async function restart(publicOrigin?: string) {
+  await instance.close();
+  instance = await start({ publicOrigin });
+  key = await instance.setUp();
 }
 
 function beforeNextBatch(run: (db: Database) => Promise<void>) {
@@ -100,9 +107,7 @@ describe("a passkey opens the library only as the owner's own answer to a fresh 
   it.each([ORIGIN, undefined])(
     "signs in again and again with a counter that stays 0, once per challenge, and only from the page where it was added (public origin %s)",
     async (publicOrigin) => {
-      await instance.close();
-      instance = await start({ publicOrigin });
-      key = await instance.setUp();
+      await restart(publicOrigin);
       const device = await added();
       await instance.send("POST", "/api/logout");
       assert.equal((await instance.send("GET", "/api/items")).status, 401);
@@ -120,9 +125,7 @@ describe("a passkey opens the library only as the owner's own answer to a fresh 
   );
 
   it("refuses an answer made for another port of the same name, also when the caller names that port as its own address", async () => {
-    await instance.close();
-    instance = await start();
-    key = await instance.setUp();
+    await restart();
     const device = await added();
     const challenge = await signInChallenge();
     const credential = device.signed({ ...SITE, origin: OTHER_PORT, challenge });
@@ -173,6 +176,52 @@ describe("a passkey opens the library only as the owner's own answer to a fresh 
       await db.delete(passkeys);
     });
     assert.equal(await login(device), "passkey-refused");
+  });
+});
+
+describe("a passkey works only at its own address", () => {
+  const NAMED = "https://library.example";
+
+  it.each([
+    ["accepts an https name", undefined, NAMED, NAMED, "asked"],
+    ["accepts a Host with :443", undefined, "http://library.example:443", NAMED, "asked"],
+    [
+      "refuses an http name",
+      undefined,
+      "http://library.example",
+      "http://library.example",
+      ELSEWHERE,
+    ],
+    ["refuses an https IP address", undefined, "https://192.0.2.7", "https://192.0.2.7", ELSEWHERE],
+    [
+      "refuses any host but the public origin",
+      NAMED,
+      "https://old.example",
+      "https://old.example",
+      ELSEWHERE,
+    ],
+  ])("%s", async (_, publicOrigin, address, origin, answer) => {
+    await restart(publicOrigin);
+    const path = `${address}/api/login/passkey/challenge`;
+    const { status, body } = await post(path, {}, { ...PAGE, origin });
+    assert.equal(status === 200 ? "asked" : codeOf({ status, body }), answer);
+  });
+
+  it("is offered and known only there, so that the same device can add one at a new address", async () => {
+    await restart();
+    const device = await added();
+    const asked = { currentKey: key };
+    const here = await post("/api/passkeys/challenge", asked);
+    const path = `${OTHER_PORT}/api/passkeys/challenge`;
+    const there = await post(path, asked, { ...PAGE, origin: OTHER_PORT });
+    assert.deepEqual(
+      [here, there].map(({ body }) => AddPasskeyChallengeSchema.parse(JSON.parse(body)).known),
+      [[device.id], []],
+    );
+
+    await instance.send("POST", "/api/logout");
+    const state = await instance.read("GET", `${OTHER_PORT}/api/session`, SessionStateSchema);
+    assert.partialDeepStrictEqual(state, { state: "signed-out", passkey: false });
   });
 });
 
@@ -256,7 +305,7 @@ describe("the passkey routes answer only the app's own page and the owner", () =
       { "sec-fetch-site": "same-site" },
       { ...PAGE, origin: OTHER_PORT },
     ]) {
-      assert.equal(codeOf(await post(path, body, headers)), "passkey-elsewhere");
+      assert.equal(codeOf(await post(path, body, headers)), ELSEWHERE);
     }
 
     assert.ok((await post(path, body)).status < 300);

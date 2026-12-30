@@ -10,7 +10,7 @@ import {
   clearSession,
   ownerHasSession,
   sessionIdOf,
-  sendSession,
+  sessionSent,
 } from "../../../http/session-cookie.ts";
 import { heldScopes } from "../../../http/token-scopes.ts";
 import type { LogRecovery } from "../core/log-recovery.ts";
@@ -23,7 +23,6 @@ import {
   newestUnspentLogCode,
   spentResetCodeIn,
 } from "../core/owner.ts";
-import type { SignedIn } from "../core/owner.ts";
 import { passkeyOriginsAt } from "../core/passkey-site.ts";
 import { endAllSessions, endSession, signInOf } from "../core/sessions.ts";
 import {
@@ -53,12 +52,6 @@ import {
 
 function issuedKey(c: Context, { ownerKey }: IssuedKey) {
   return c.json({ ownerKey }, 200);
-}
-
-function sessionSent(c: Context, { session }: SignedIn) {
-  sendSession(c, session);
-
-  return c.body(null, 204);
 }
 
 async function signedInSession(ports: Ports, sessionId: string) {

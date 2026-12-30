@@ -1,7 +1,7 @@
 import { useCallback, useRef } from "react";
 
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
-import { OWNER_KEY, PASSKEY } from "../base/access-text.ts";
+import { LOGIN, OWNER_KEY, PASSKEY } from "../base/access-text.ts";
 import { filled } from "../base/filled.ts";
 import { useEscape, useField, useFocusOnMount, useSubmit } from "../base/use-form.ts";
 import { removePasskey } from "../data/passkey-api.ts";
@@ -10,15 +10,24 @@ import { SendingContext } from "../kit/sending-context.ts";
 import { SETTING_FORM } from "../kit/SettingParts.tsx";
 import { Answers } from "./ConfirmAccessAction.tsx";
 
+type Refusal = Exclude<Awaited<ReturnType<typeof removePasskey>>["kind"], "ok">;
+
+const PROBLEMS: Readonly<Partial<Record<Refusal, string>>> = {
+  "wrong-owner-key": OWNER_KEY.currentWrong,
+  "owner-key-changed": LOGIN.changed,
+};
+
 export function PasskeyRemoval({
   id,
   name,
   removed,
+  unconfirmed,
   cancel,
 }: Readonly<{
   id: number;
   name: string;
   removed: () => Promise<void>;
+  unconfirmed: () => Promise<void>;
   cancel: () => void;
 }>) {
   const form = useRef<HTMLFormElement>(null);
@@ -34,8 +43,10 @@ export function PasskeyRemoval({
     }
 
     hide();
-    key.fail(kind === "wrong-owner-key" ? OWNER_KEY.currentWrong : PASSKEY.removeUnconfirmed);
-  }, [hide, id, key, removed]);
+    key.fail(PROBLEMS[kind] ?? PASSKEY.removeUnconfirmed);
+
+    if (kind === "failed") await unconfirmed();
+  }, [hide, id, key, removed, unconfirmed]);
   const { busy, onSubmit } = useSubmit(run);
   useFocusOnMount(key.ref);
   useEscape(cancel, form, !busy);

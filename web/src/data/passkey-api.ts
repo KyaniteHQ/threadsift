@@ -21,8 +21,6 @@ import { askAccess, noContentAnswer } from "./access-api.ts";
 
 const USER_ID_BYTES = 32;
 
-export const passkeysSupported = () => typeof PublicKeyCredential === "function";
-
 async function fromDevice<Credential>(ask: () => Promise<Credential>) {
   try {
     return { kind: "made", credential: await ask() } as const;
