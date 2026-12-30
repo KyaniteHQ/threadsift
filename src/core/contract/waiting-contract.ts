@@ -10,6 +10,10 @@ export type WaitingState = (typeof WAITING_STATES)[number];
 
 export const UNSAVED_CODES = ["gone", "waiting"] as const;
 
+export const BATCH_CODES = [...UNSAVED_CODES, "unopened"] as const;
+
+export type BatchCode = (typeof BATCH_CODES)[number];
+
 export type UnsavedCode = (typeof UNSAVED_CODES)[number];
 
 export function isTriedAgain(state: WaitingState): state is (typeof TRIED_AGAIN)[number] {

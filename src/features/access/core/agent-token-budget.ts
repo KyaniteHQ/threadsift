@@ -8,20 +8,15 @@ import { isRefusedLink, parseLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
 import { DAY_MS, startOfNextUtcDay, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import {
-  evenIfOvertaken,
-  holdsNoRow,
-  insertGuard,
-  refusedWith,
-} from "../../../core/kernel/guards.ts";
+import { evenIfOvertaken, insertGuard, refusedWith } from "../../../core/kernel/guards.ts";
 import { startedAhead } from "../../../core/kernel/in-order.ts";
 import { storedAddresses } from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { among, inArray } from "../../../core/kernel/sql-expressions.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { unlessHeld } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
-import { agentTokens, itemAliases, items, waitingLinks } from "../../../core/schema/schema.ts";
+import { agentTokens, itemAliases, items } from "../../../core/schema/schema.ts";
 import type { ItemRow } from "../../../core/schema/schema.ts";
 import type { Caller } from "./caller.ts";
 
@@ -96,17 +91,10 @@ function dailyBudgetGuard(
   return insertGuard(db, sql`${held} or ${tokenWithin(db, addedByToken, roomLeft)}`, "budget");
 }
 
-export function waitingTokens(db: Database, now: number) {
-  const { addedByToken } = waitingLinks;
+export function tokensWithRoom(db: Database, now: number) {
   const roomLeft = sql`${tokenItemsToday(db, agentTokens.id, now)} < ${agentTokens.dailyBudget}`;
 
-  return {
-    gone: sql`(${addedByToken} is not null and ${holdsNoRow(db, agentTokens, eq(agentTokens.id, addedByToken))})`,
-    haveRoom: inArray(
-      addedByToken,
-      db.select({ id: agentTokens.id }).from(agentTokens).where(unlimitedOr(roomLeft)),
-    ),
-  };
+  return db.select({ id: agentTokens.id }).from(agentTokens).where(unlimitedOr(roomLeft));
 }
 
 export function addedWithinBudget<Insert extends BatchItem<"sqlite">>(

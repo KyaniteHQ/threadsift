@@ -1,15 +1,15 @@
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { dueAgain, dueTries } from "../../../core/waiting-links/waiting-rows.ts";
-import { budgetAnswered, waitingTokens } from "../../access/core/agent-token-budget.ts";
+import { budgetAnswered, tokensWithRoom } from "../../access/core/agent-token-budget.ts";
 import { openedLinks } from "./open-link.ts";
-import { saveExisting, storeUnopened } from "./save-link.ts";
+import { saveOpened, saveUnopened } from "./save-link.ts";
 
 const TRIED_AT_ONCE = 10;
 const SWEEP_REQUESTS = 20;
 
 export async function sweepWaitingLinks(ports: Ports, now: number): Promise<void> {
   const { db, config } = ports;
-  const { links, trying } = await dueTries(db, waitingTokens(db, now), TRIED_AT_ONCE);
+  const { links, trying } = await dueTries(db, tokensWithRoom(db, now), TRIED_AT_ONCE);
 
   if (links.length === 0) return;
 
@@ -27,7 +27,7 @@ export async function sweepWaitingLinks(ports: Ports, now: number): Promise<void
     .filter(({ opening }) => opening.kind === "unsaved" && opening.state === "unopened")
     .map(({ normalizedUrl }) => normalizedUrl);
 
-  await storeUnopened(
+  await saveUnopened(
     ports,
     tries.flatMap(({ paste, opening }) =>
       opening.kind === "unsaved" && opening.state !== "unopened" ? [{ paste, opening }] : [],
@@ -40,10 +40,10 @@ export async function sweepWaitingLinks(ports: Ports, now: number): Promise<void
 
     // oxlint-disable-next-line eslint/no-await-in-loop -- Each Item counts for the daily budget of its token before the next one.
     const saved = await budgetAnswered(db, paste.addedByToken, () =>
-      saveExisting(ports, paste, opening, trying),
+      saveOpened(ports, paste, opening, trying),
     );
 
-    if (saved?.kind === "budget-spent" || saved?.kind === "unknown-token") {
+    if (saved.kind === "budget-spent" || saved.kind === "unknown-token") {
       untried.push(normalizedUrl);
     }
   }

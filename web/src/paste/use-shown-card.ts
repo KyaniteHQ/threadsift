@@ -11,7 +11,7 @@ function prefilledCard({
 }: Extract<ShareArrival, { readonly kind: "prefill" }>): Shown | null {
   return key === null
     ? null
-    : { kind: "notice", key, origin: "field", target: { kind: "paste", url }, seq: 0 };
+    : { kind: "notice", key, origin: "field", target: { kind: "paste", url }, at: null, seq: 0 };
 }
 
 function savedCard({ id: itemId, originalUrl: url }: Readonly<Item>): Shown {

@@ -38,7 +38,7 @@ Both are plain clients of the OpenAPI contract, and an installed copy changes on
 
 ### Links that wait
 
-The script has no word for a link that does not open now but may later. `save` then prints `failed`, and `bookmarks-send` counts the link as refused. The link is a Waiting link by then, so nothing is lost and saving it again does no harm.
+The script has no word for a link that does not open now but may later. `save` then prints `failed`, and `bookmarks-send` counts the link as refused. The link is a Waiting link by then, so nothing is lost and saving it again does no harm. When the owner removes or changes that Waiting link at the same moment, `save` prints `closed`, a word that its skill explains only for tasks.
 
 ### Hostile text
 

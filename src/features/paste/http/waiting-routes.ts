@@ -1,9 +1,8 @@
-import { createRoute, z } from "@hono/zod-openapi";
+import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
-import { HttpUrlSchema } from "../../../core/contract/item-wire.ts";
 import { parseLink } from "../../../core/contract/links.ts";
-import { WaitingLinksSchema } from "../../../core/contract/waiting-contract.ts";
+import { WaitingLinkSchema, WaitingLinksSchema } from "../../../core/contract/waiting-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import {
   isLibraryChanged,
@@ -16,6 +15,7 @@ import {
   accessNote,
   accessRefusals,
   jsonBody,
+  jsonRequest,
   libraryChangedResponse,
   noContent,
   restoringResponse,
@@ -42,8 +42,8 @@ const removeRoute = createRoute({
   method: "delete",
   path: PATH,
   middleware: OWNER,
-  description: `Remove a Waiting link. ${accessNote(OWNER)}`,
-  request: { query: z.object({ url: HttpUrlSchema }) },
+  description: `Remove the Waiting link of the \`url\` in the body. ${accessNote(OWNER)}`,
+  request: { body: jsonRequest(WaitingLinkSchema.pick({ url: true })) },
   responses: {
     ...accessRefusals(OWNER),
     204: noContent("The link does not wait any more, also when it did not wait before."),
@@ -56,7 +56,7 @@ export function registerWaitingRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(listRoute, async (c) => c.json({ links: await waitingRead(ports.db) }, 200));
 
   app.openapi(removeRoute, async (c) => {
-    const { normalizedUrl } = parseLink(c.req.valid("query").url);
+    const { normalizedUrl } = parseLink(c.req.valid("json").url);
     const shown = shownLibrary(c);
     const removed = await unlessChangedWhileHeld(
       ports.db,

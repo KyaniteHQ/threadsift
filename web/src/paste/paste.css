@@ -169,6 +169,18 @@
 .ps :is(.ps-url, .ps-sub) {
   color: var(--text);
 }
+.ps-links {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
 .ps-acts {
   display: flex;
   flex-wrap: wrap;

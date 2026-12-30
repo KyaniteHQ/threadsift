@@ -13,6 +13,7 @@ export type Shown = Readonly<{ seq: number }> &
         readonly key: NoticeKey;
         readonly origin: Origin;
         readonly target: SaveTarget;
+        readonly at: number | null;
       }
     | {
         readonly kind: "item";

@@ -1,5 +1,5 @@
-import type { TestContext } from "vitest";
 import { vi } from "vitest";
+import type { TestContext } from "vitest";
 
 import { WaitingLinksSchema } from "../src/core/contract/waiting-contract.ts";
 import { sweepWaitingLinks } from "../src/features/paste/core/waiting-sweep.ts";
@@ -16,8 +16,8 @@ export const answers = (status: number) => new Response(null, { status });
 export const leadsTo = (location: string) =>
   new Response(null, { status: 302, headers: { location } });
 
-export async function instanceBefore(t: TestContext, site: Site) {
-  const outside = await outsideServer(site);
+export async function instanceBefore(t: TestContext, hosts: ReadonlyArray<string>, site: Site) {
+  const outside = await outsideServer(site, hosts);
   const instance = await Instance.start();
 
   t.onTestFinished(async () => {
@@ -27,13 +27,7 @@ export async function instanceBefore(t: TestContext, site: Site) {
   });
   await instance.setUp();
 
-  const { get } = instance.core.network;
-
-  vi.spyOn(instance.core.network, "get").mockImplementation((url, signal, headers) =>
-    new URL(url).hostname.endsWith(".invalid")
-      ? get(url, signal, headers)
-      : outside.network.get(url, signal, headers),
-  );
+  vi.spyOn(instance.core.network, "get").mockImplementation(outside.network.get);
 
   const asked = () => outside.asked.map(({ url }) => url);
 
@@ -44,7 +38,7 @@ export const save = (instance: Instance, url: string, replaces?: string) =>
   instance.send("POST", "/api/items", replaces === undefined ? { url } : { url, replaces });
 
 export const removed = (instance: Instance, url: string) =>
-  instance.send("DELETE", `/api/waiting-links?url=${encodeURIComponent(url)}`);
+  instance.send("DELETE", "/api/waiting-links", { url });
 
 export const waitingLinks = async (instance: Instance) =>
   (await instance.read("GET", "/api/waiting-links", WaitingLinksSchema)).links;

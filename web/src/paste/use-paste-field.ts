@@ -3,8 +3,11 @@ import type { ClipboardEvent, Dispatch, DragEvent, SetStateAction } from "react"
 
 import { WHOLE_LINK, linksOf } from "../../../src/core/contract/import-list.ts";
 import type { NoticeKey } from "../base/text.ts";
+import { useTicket } from "../base/use-ticket.ts";
 import { isRunning } from "./shown.ts";
 import type { SetShown } from "./shown.ts";
+
+const LINE_END = /[\r\n]/u;
 
 interface Picked {
   readonly text: string;
@@ -41,14 +44,16 @@ export function usePasteField({
   focusField,
 }: FieldInputs) {
   const picked = useRef<Picked | null>(null);
+  const ticket = useTicket();
 
   const edited = useCallback(
     (next: string) => {
+      ticket.take();
       setValue(next);
       setShown((current) => (isRunning(current) ? current : null));
       release();
     },
-    [release, setShown, setValue],
+    [release, setShown, setValue, ticket],
   );
 
   const change = useCallback(
@@ -70,9 +75,10 @@ export function usePasteField({
 
   const pasteMany = useCallback(
     (event: ClipboardEvent<HTMLInputElement>) => {
-      const links = linksOf(event.clipboardData.getData("text/plain"));
+      const text = event.clipboardData.getData("text/plain").trim();
+      const links = linksOf(text);
 
-      if (links.length < 2) return;
+      if (links.length === 0 || (links.length === 1 && !LINE_END.test(text))) return;
 
       const { selectionStart, selectionEnd, value: typed } = event.currentTarget;
       const replaces = selectionStart === 0 && selectionEnd === typed.length;
@@ -86,12 +92,16 @@ export function usePasteField({
 
   const choose = useCallback(
     async (file: Readonly<Pick<File, "text">>): Promise<void> => {
+      const signal = ticket.take();
       const read = await file.text().catch(() => null);
+
+      if (signal.aborted) return;
+
       const links = read === null ? [] : linksOf(read);
       const refuse = (key: NoticeKey): void => {
         const target = { kind: "paste", url: "" } as const;
 
-        setShown({ kind: "notice", key, origin: "field", target, seq: numbered() });
+        setShown({ kind: "notice", key, origin: "field", target, at: null, seq: numbered() });
       };
 
       if (links.length > 0) fill(links);
@@ -99,7 +109,7 @@ export function usePasteField({
 
       focusField();
     },
-    [fill, focusField, numbered, setShown],
+    [fill, focusField, numbered, setShown, ticket],
   );
 
   const drop = useCallback(

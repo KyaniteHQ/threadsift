@@ -1,13 +1,9 @@
 import { useCallback } from "react";
 
-import { importNameOf } from "../../../src/core/contract/import-list.ts";
 import { useTicket } from "../base/use-ticket.ts";
-import { NO_COUNTS } from "./batch-api.ts";
-import { runBatches } from "./batch-run.ts";
+import { runBatches, unsent } from "./batch-run.ts";
 import type { Ending, Progress } from "./batch-run.ts";
 import type { SetShown } from "./shown.ts";
-
-const NOTHING_SENT: Progress = { done: 0, counts: NO_COUNTS, uncounted: 0 };
 
 interface ManyInputs {
   readonly setShown: SetShown;
@@ -22,7 +18,7 @@ export function useManyLinks({ setShown, numbered, landed, cleared }: ManyInputs
   const ticket = useTicket();
 
   const send = useCallback<SendMany>(
-    async (links, from = NOTHING_SENT) => {
+    async (links, from = unsent(links)) => {
       const signal = ticket.take();
       const seq = numbered();
       const show = (progress: Progress, ending: Ending | null): void => {
@@ -37,10 +33,10 @@ export function useManyLinks({ setShown, numbered, landed, cleared }: ManyInputs
 
       show(from, null);
 
-      const { ending, ...progress } = await runBatches(links, await importNameOf(links), from, {
+      const { ending, ...progress } = await runBatches(from, {
         report: (reached) => {
           show(reached, null);
-          if (reached.done > from.done) landed();
+          if (reached.sent.length > from.sent.length) landed();
         },
         signal,
       });

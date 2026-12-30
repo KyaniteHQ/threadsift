@@ -238,6 +238,13 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
     assert.notEqual(share, "valid");
   });
 
+  it("refuses a Waiting link with a user name and a password in its address", () => {
+    assert.notEqual(
+      verdictOf("waiting_links", { typed_url: "https://ada:quill@late.test/" }),
+      "valid",
+    );
+  });
+
   it("refuses a Highlight whose quote is empty or whose context has no end", () => {
     const refused = [{ exact: "" }, { exact: " " }, { prefix: ENDLESS }, { suffix: ENDLESS }];
 

@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 
-import { describe, it } from "vitest";
+import { describe, it, vi } from "vitest";
+import type { TestContext } from "vitest";
 
+import { BatchResponseSchema } from "../src/core/contract/batch-wire.ts";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { dueTries } from "../src/core/waiting-links/waiting-rows.ts";
-import { waitingTokens } from "../src/features/access/core/agent-token-budget.ts";
+import { tokensWithRoom } from "../src/features/access/core/agent-token-budget.ts";
+import { pasteLinksThenSaveCursor } from "../src/features/paste/core/batch-paste.ts";
+import { saveItem } from "../src/features/paste/core/save-link.ts";
 import { createAgentToken } from "./agent-token.ts";
-import { outcomesOf, storedItems } from "./batch-fixtures.ts";
+import { codesOf, outcomesOf, storedItems } from "./batch-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
 import type { Instance } from "./instance.ts";
@@ -29,6 +33,8 @@ const FIXED = "https://fixed.test/page";
 
 const NEW = "https://new.test/page";
 
+const HOSTS = ["late.test", "fixed.test", "new.test", "site.test", "loop.test", "t.co"];
+
 const PAGE = { title: "A page", markdown: "Text that somebody read in a tab.\n\n".repeat(20) };
 
 const savedUrls = (instance: Instance) => storedItems(instance).map(({ url }) => url);
@@ -38,7 +44,7 @@ const waitingUrls = async (instance: Instance) =>
 
 describe("a Waiting link", () => {
   it("is tried for a day, then stays until the owner decides, and is never lost", async (t) => {
-    const { instance, asked } = await instanceBefore(t, () => answers(502));
+    const { instance, asked } = await instanceBefore(t, HOSTS, () => answers(502));
     const start = Date.now();
 
     await atClock(
@@ -64,7 +70,7 @@ describe("a Waiting link", () => {
 
   it("is tried again after a run that stopped half way, and still opens after a long stop", async (t) => {
     let isBack = false;
-    const { instance } = await instanceBefore(t, () => (isBack ? page() : answers(502)));
+    const { instance } = await instanceBefore(t, HOSTS, () => (isBack ? page() : answers(502)));
     const start = Date.now();
     const later = start + 6 * MINUTE_MS;
 
@@ -72,7 +78,7 @@ describe("a Waiting link", () => {
 
     const { links } = await atClock(
       () => later,
-      () => dueTries(instance.core.db, waitingTokens(instance.core.db, later), 10),
+      () => dueTries(instance.core.db, tokensWithRoom(instance.core.db, later), 10),
     );
 
     assert.equal(links.length, 1);
@@ -85,11 +91,11 @@ describe("a Waiting link", () => {
   });
 
   it("whose every try stops half way is given up after a day", async (t) => {
-    const { instance } = await instanceBefore(t, () => answers(502));
+    const { instance } = await instanceBefore(t, HOSTS, () => answers(502));
     const claimedAt = (now: number) =>
       atClock(
         () => now,
-        () => dueTries(instance.core.db, waitingTokens(instance.core.db, now), 10),
+        () => dueTries(instance.core.db, tokensWithRoom(instance.core.db, now), 10),
       );
     const start = Date.now();
 
@@ -100,13 +106,13 @@ describe("a Waiting link", () => {
   });
 
   it("comes back from an Export as the owner's own, without a try", async (t) => {
-    const { instance } = await instanceBefore(t, () => answers(502));
+    const { instance } = await instanceBefore(t, HOSTS, () => answers(502));
 
     await save(instance, LATE);
 
     const [exported] = await waitingLinks(instance);
     const zip = await exportedZip(instance);
-    const { instance: target, asked } = await instanceBefore(t, page);
+    const { instance: target, asked } = await instanceBefore(t, HOSTS, page);
 
     await startedRestore(target, zip);
     await restoredDone(target);
@@ -116,7 +122,7 @@ describe("a Waiting link", () => {
   });
 
   it("that a call did not get to is opened by the next sweeps, also days later", async (t) => {
-    const { instance } = await instanceBefore(t, (url) =>
+    const { instance } = await instanceBefore(t, HOSTS, (url) =>
       url.endsWith("/end/end") ? page() : leadsTo(`${url}/end`),
     );
     const links = Array.from({ length: 100 }, (_, at) => `https://site.test/${String(at)}`);
@@ -131,7 +137,14 @@ describe("a Waiting link", () => {
 
     assert.ok(added > 50 && added < 70, `${String(added)} added`);
     assert.equal(outcomesOf(answer).length, links.length);
-    assert.equal((await waitingLinks(instance)).length, links.length - added);
+
+    const waiting = await waitingLinks(instance);
+
+    assert.equal(waiting.length, links.length - added);
+    assert.equal(
+      waiting.filter(({ state }) => state === "unopened").length,
+      codesOf(answer).filter((code) => code === "unopened").length,
+    );
 
     const days = Date.now() + 9 * DAY_MS;
 
@@ -143,30 +156,104 @@ describe("a Waiting link", () => {
     assert.equal((await waitingLinks(instance)).length, links.length - saved);
   });
 
-  it("that is a short link becomes one Item with one alias when it opens", async (t) => {
-    const short = "https://t.co/late";
-    let isBack = false;
-    const { instance } = await instanceBefore(t, (url) => {
-      if (url !== short) return page();
+  it("in a batch of an agent is told apart from the links that are gone, held or added", async (t) => {
+    const { instance } = await instanceBefore(t, HOSTS, (url) => {
+      if (url === LATE) return answers(502);
 
-      return isBack ? leadsTo(FIXED) : answers(502);
+      return url === FIXED ? answers(404) : page();
+    });
+    const token = await createAgentToken(instance, "a batch a day", { dailyBudget: 7 });
+    const known = "https://site.test/known";
+    const sent = [NEW, FIXED, LATE, "https://nowhere.test/", "http://localhost/", known, NEW];
+
+    await save(instance, known);
+
+    const answer = await instance.sendWithToken(token.value, "POST", "/api/items/batch", {
+      links: sent.map((url) => ({ url })),
+      import: { name: "list", cursor: "7" },
     });
 
-    assert.equal((await save(instance, short)).status, 202);
-    assert.deepEqual(await waitingUrls(instance), [short]);
-    isBack = true;
-    await sweepAt(instance, Date.now() + 6 * MINUTE_MS);
-    assert.deepEqual(savedUrls(instance), [FIXED]);
-    assert.equal(aliasesAt(instance, short).length, 1);
-    assert.deepEqual(await waitingLinks(instance), []);
+    assert.deepEqual(BatchResponseSchema.parse(JSON.parse(answer.body)), {
+      results: [
+        { outcome: "added" },
+        { outcome: "refused", code: "gone" },
+        { outcome: "refused", code: "waiting" },
+        { outcome: "refused", code: "gone" },
+        { outcome: "refused" },
+        { outcome: "known" },
+        { outcome: "known" },
+      ],
+      import: { cursor: "7" },
+    });
   });
+
+  it("with redirects without end follows the schedule, and leaves room for the others", async (t) => {
+    let isBack = false;
+    const loops = Array.from({ length: 5 }, (_, at) => `https://loop.test/${String(at)}`);
+    const { instance } = await instanceBefore(t, HOSTS, (url) => {
+      if (url.startsWith("https://loop.test/")) return leadsTo(`${url}a`);
+
+      return isBack ? page() : answers(502);
+    });
+    const start = Date.now();
+
+    for (const url of [...loops, LATE]) await save(instance, url);
+
+    instance.database.exec(
+      "update waiting_links set state = 'unopened', day_started_at = null, last_tried_at = null, next_try_at = 1 where normalized_url like 'https://loop.test/%'",
+    );
+    isBack = true;
+
+    for (let minute = 6; minute <= 10; minute += 1) {
+      await sweepAt(instance, start + minute * MINUTE_MS);
+    }
+
+    assert.deepEqual(savedUrls(instance), [LATE]);
+
+    for (let hour = 1; hour <= 27; hour += 1) await sweepAt(instance, start + hour * HOUR_MS);
+
+    assert.deepEqual(
+      (await waitingLinks(instance)).map(({ state, nextTryAt }) => ({ state, nextTryAt })),
+      loops.map(() => ({ state: "unreached", nextTryAt: null })),
+    );
+  });
+
+  it("keeps no user name and no password of its address", async (t) => {
+    const { instance } = await instanceBefore(t, HOSTS, (url) => answers(url === LATE ? 502 : 404));
+
+    await save(instance, LATE.replace("https://", "https://ada:quill@"));
+    await save(instance, NEW.replace("https://", "https://ada:quill@"));
+    assert.deepEqual(await waitingUrls(instance), [NEW, LATE]);
+  });
+
+  it.for([[], [FIXED]])(
+    "that is a short link becomes one Item with one alias when it opens, with %j held",
+    async (held, t) => {
+      const short = "https://t.co/late";
+      let isBack = false;
+      const { instance } = await instanceBefore(t, HOSTS, (url) => {
+        if (url !== short) return page();
+
+        return isBack ? leadsTo(FIXED) : answers(502);
+      });
+
+      for (const url of held) await save(instance, url);
+      assert.equal((await save(instance, short)).status, 202);
+      assert.deepEqual(await waitingUrls(instance), [short]);
+      isBack = true;
+      await sweepAt(instance, Date.now() + 6 * MINUTE_MS);
+      assert.deepEqual(savedUrls(instance), [FIXED]);
+      assert.equal(aliasesAt(instance, short).length, 1);
+      assert.deepEqual(await waitingLinks(instance), []);
+    },
+  );
 
   it.for([
     { by: "the sweep", again: (instance: Instance) => sweepAt(instance, Date.now() + HOUR_MS) },
     { by: "Try again", again: (instance: Instance) => save(instance, LATE) },
   ])("that leads to a private address when $by opens it says so", async ({ again }, t) => {
     let isBack = false;
-    const { instance } = await instanceBefore(t, () =>
+    const { instance } = await instanceBefore(t, HOSTS, () =>
       isBack ? leadsTo("http://127.0.0.1/admin") : answers(502),
     );
 
@@ -180,7 +267,7 @@ describe("a Waiting link", () => {
 
   it("of an agent waits for the next day of its budget, and is not tried any more without its token", async (t) => {
     let isBack = false;
-    const { instance, asked } = await instanceBefore(t, (url) =>
+    const { instance, asked } = await instanceBefore(t, HOSTS, (url) =>
       isBack || url === NEW ? page() : answers(502),
     );
     const token = await createAgentToken(instance, "one a day", { dailyBudget: 1 });
@@ -321,6 +408,14 @@ const RACES: ReadonlyArray<Race> = [
     waiting: [],
   },
   {
+    name: "the Extension saves the new address while its Fix address is refused",
+    refused: true,
+    first: pasted(NEW, LATE),
+    meanwhile: withPage,
+    items: [NEW],
+    waiting: [STILL_LATE],
+  },
+  {
     name: "a Restore replaces the library while a new link opens",
     first: pasted(NEW),
     meanwhile: restored,
@@ -342,7 +437,7 @@ describe("a late answer changes nothing that another call decided meanwhile", ()
     let isBack = false;
     let act: (() => Promise<void>) | null = null;
 
-    const { instance } = await instanceBefore(t, async () => {
+    const { instance } = await instanceBefore(t, HOSTS, async () => {
       if (!isBack) return answers(502);
 
       const now = act;
@@ -366,5 +461,88 @@ describe("a late answer changes nothing that another call decided meanwhile", ()
       (await waitingLinks(instance)).map(({ url, state }) => ({ url, state })),
       waiting,
     );
+  });
+});
+
+const between = (instance: Instance, act: () => void) => {
+  const { db } = instance.core;
+  const written = db.batch.bind(db);
+
+  vi.spyOn(db, "batch").mockImplementationOnce(async (writes) => {
+    const results = await written(writes);
+
+    act();
+
+    return results;
+  });
+};
+
+const holding = async (t: TestContext) => {
+  const { instance } = await instanceBefore(t, HOSTS, (url) =>
+    url === LATE ? answers(502) : page(),
+  );
+
+  await save(instance, FIXED);
+  await save(instance, LATE);
+
+  return instance;
+};
+
+const corrected = (instance: Instance) =>
+  saveItem(instance.core, {
+    pasted: FIXED,
+    existing: "refresh",
+    addedByToken: null,
+    replaces: LATE,
+  });
+
+describe("a call for a link that the library holds changes nothing after another call decided", () => {
+  it.for([
+    {
+      name: "a newer try of the old address",
+      act: (instance: Instance) => {
+        instance.database.exec("update waiting_links set claim = 'newer'");
+      },
+      answer: { kind: "saved", created: false },
+    },
+    { name: "a Restore", act: restored, answer: { kind: "restoring" } },
+  ])("Fix address leaves the old link after $name", async ({ act, answer }, t) => {
+    const instance = await holding(t);
+
+    between(instance, () => void act(instance));
+    assert.partialDeepStrictEqual(await corrected(instance), answer);
+    assert.deepEqual(await waitingUrls(instance), [LATE]);
+  });
+
+  it("a library that a Restore brought gets no cursor of a batch", async (t) => {
+    const instance = await holding(t);
+
+    between(instance, () => void restored(instance));
+    assert.deepEqual(
+      await pasteLinksThenSaveCursor(
+        instance.core,
+        [{ url: FIXED }],
+        { kind: "owner" },
+        { name: "list", cursor: "1", previous: null },
+      ),
+      { kind: "restoring" },
+    );
+    assert.equal(instance.database.rowCount("imports"), 0);
+  });
+
+  it("an Item that a Restore brought is not the answer to a link of the library before", async (t) => {
+    let act: (() => Promise<void>) | null = null;
+    const { instance } = await instanceBefore(t, HOSTS, async () => {
+      await act?.();
+
+      return page();
+    });
+
+    act = async () => {
+      act = null;
+      await withPage(instance);
+      await restored(instance);
+    };
+    assert.equal((await save(instance, NEW)).status, 503);
   });
 });

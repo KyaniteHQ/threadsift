@@ -166,13 +166,13 @@ function useKeptFocus(field: LibraryLinks["paste"]["field"]) {
 }
 
 export function WaitingLinks({ paste, waiting, send }: LibraryLinks) {
-  const { links, readAt, remove } = waiting;
+  const { links, readAt, failed, reload, remove } = waiting;
   const { saving, sendAll, field } = paste;
   const headingId = useId();
   const [whole, setWhole] = useState(false);
   const { heading, handlers } = useKeptFocus(field);
 
-  if (links.length === 0) return null;
+  if (links.length === 0 && !failed) return null;
 
   const shown = whole ? links : links.slice(0, SHOWN_FIRST);
 
@@ -181,6 +181,16 @@ export function WaitingLinks({ paste, waiting, send }: LibraryLinks) {
       <h2 ref={heading} id={headingId} className="wl-h" tabIndex={-1}>
         {WAITING_LINKS.heading}
       </h2>
+      {failed ? (
+        <div className="wl">
+          <p className="wl-why">{WAITING_LINKS.unread}</p>
+          <div className="wl-acts">
+            <button type="button" className="btn btn-quiet" onClick={reload}>
+              {RETRY_LABEL}
+            </button>
+          </div>
+        </div>
+      ) : null}
       <ul role="list" className="wl-list">
         {shown.map((link) => (
           <WaitingRow
@@ -193,7 +203,7 @@ export function WaitingLinks({ paste, waiting, send }: LibraryLinks) {
           />
         ))}
       </ul>
-      {links.length === 1 ? null : (
+      {links.length < 2 ? null : (
         <div className="wl-acts">
           <button
             type="button"

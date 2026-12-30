@@ -5,15 +5,11 @@ import { isRefusedLink, needsResolving, parseLink } from "../../../core/contract
 import type { Link } from "../../../core/contract/links.ts";
 import { PAGE_SIZE } from "../../../core/contract/paging.ts";
 import { unsavedCodeOf } from "../../../core/contract/waiting-contract.ts";
-import type { UnsavedCode } from "../../../core/contract/waiting-contract.ts";
-import type { Database } from "../../../core/kernel/database.ts";
+import type { BatchCode } from "../../../core/contract/waiting-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import {
-  CLOSED,
-  isClosed,
-  libraryHoldRead,
-  whileOpen,
-} from "../../../core/library-hold/restore-hold.ts";
+import { commit, readAlone } from "../../../core/library-hold/change.ts";
+import { showsLibrary } from "../../../core/library-hold/library-identity.ts";
+import { CLOSED, isClosed } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { tryStands } from "../../../core/waiting-links/waiting-rows.ts";
 import type { LinkClaim } from "../../../core/waiting-links/waiting-rows.ts";
@@ -29,10 +25,10 @@ import { saveRun } from "./item-save.ts";
 import { linksBegun } from "./links-held.ts";
 import { openedLinks } from "./open-link.ts";
 import type { Opening } from "./open-link.ts";
-import { saveItem, saveOpened, saveUnopened } from "./save-link.ts";
+import { saveOpened, saveUnopened } from "./save-link.ts";
 import type { LinkPaste, SaveResult } from "./save-link.ts";
 
-type BatchEntry = RunEntry | { readonly outcome: "refused"; readonly code?: UnsavedCode };
+type BatchEntry = RunEntry | { readonly outcome: "refused"; readonly code?: BatchCode };
 
 interface Entries {
   readonly kind: "done";
@@ -61,12 +57,11 @@ function prefixWhile<Value, Kept extends Value>(
   return kept;
 }
 
-interface NamedLink {
-  readonly sent: BatchLink;
-  readonly link: Link;
-  readonly held: string | null;
-  readonly opening: Opening | null;
-}
+type NamedLink = { readonly sent: BatchLink; readonly link: Link } & (
+  | { readonly kind: "refused" }
+  | { readonly kind: "held"; readonly normalizedUrl: string }
+  | { readonly kind: "opened"; readonly opening: Opening }
+);
 
 interface Batch {
   readonly ports: Ports;
@@ -84,7 +79,10 @@ function entryOf(saved: Exclude<SaveResult, Closed>): BatchEntry {
     case "saved":
       return { outcome: saved.created ? "added" : "known", item: saved.item };
     case "unsaved":
-      return { outcome: "refused", code: unsavedCodeOf(saved.state) };
+      return {
+        outcome: "refused",
+        code: saved.state === "unopened" ? saved.state : unsavedCodeOf(saved.state),
+      };
     case "refused":
     case "overtaken":
       return { outcome: "refused" };
@@ -95,16 +93,15 @@ function entryOf(saved: Exclude<SaveResult, Closed>): BatchEntry {
 
 function savedEntry(
   { ports, caller, trying }: Batch,
-  { sent, opening }: NamedLink,
+  sent: BatchLink,
+  opening: Opening,
 ): Promise<Budgeted<BatchEntry | Closed>> {
   const paste = pasteOf(sent, caller);
 
   const save = async () => {
-    const saved = await whileOpen(() =>
-      opening === null ? saveItem(ports, paste) : saveOpened(ports, paste, opening, trying),
-    );
+    const saved = await saveOpened(ports, paste, opening, trying);
 
-    return saved.kind === "restoring" ? saved : entryOf(saved);
+    return isClosed(saved) ? saved : entryOf(saved);
   };
 
   return budgetAnswered(ports.db, tokenIdOf(caller), save);
@@ -117,10 +114,10 @@ async function openedBatch(
 ): Promise<Batch> {
   const urls = links.flatMap(({ url }) => (isRefusedLink(url) ? [] : [url]));
   const { trying, held } = await linksBegun(ports.db, urls);
-  const heldAt = (url: string) => held.get(parseLink(url).normalizedUrl)?.normalizedUrl ?? null;
+  const heldAt = (url: string) => held.get(parseLink(url).normalizedUrl)?.normalizedUrl;
   const openingOf = await openedLinks(
     ports,
-    urls.filter((url) => heldAt(url) === null),
+    urls.filter((url) => heldAt(url) === undefined),
     ports.config.openingRequestLimit,
   );
 
@@ -128,11 +125,13 @@ async function openedBatch(
     const { url } = sent;
     const link = parseLink(url);
 
-    if (isRefusedLink(url)) return { sent, link, held: null, opening: null };
+    if (isRefusedLink(url)) return { kind: "refused", sent, link };
 
-    const at = heldAt(url);
+    const normalizedUrl = heldAt(url);
 
-    return { sent, link, held: at, opening: at === null ? openingOf(url) : null };
+    return normalizedUrl === undefined
+      ? { kind: "opened", sent, link, opening: openingOf(url) }
+      : { kind: "held", sent, link, normalizedUrl };
   });
 
   return { ports, caller, trying, named };
@@ -144,8 +143,10 @@ async function unsavedEntries({
   trying,
   named,
 }: Batch): Promise<ReadonlyMap<number, BatchEntry> | Closed> {
-  const unsaved = named.flatMap(({ sent, opening }, at) =>
-    opening?.kind === "unsaved" ? [{ at, paste: pasteOf(sent, caller), opening }] : [],
+  const unsaved = named.flatMap((each, at) =>
+    each.kind === "opened" && each.opening.kind === "unsaved"
+      ? [{ at, paste: pasteOf(each.sent, caller), opening: each.opening }]
+      : [],
   );
   const settled = await saveUnopened(ports, unsaved, trying);
 
@@ -155,29 +156,26 @@ async function unsavedEntries({
 }
 
 async function knownEntries(
-  db: Database,
+  { ports: { db }, trying }: Batch,
   links: ReadonlyArray<NamedLink>,
 ): Promise<ReadonlyArray<BatchEntry> | Closed> {
-  const run = prefixWhile(
-    links.slice(0, PAGE_SIZE).map(({ held }) => held),
-    (key) => key !== null,
+  const run = prefixWhile(links.slice(0, PAGE_SIZE), (link) => link.kind === "held");
+  const normalizedUrls = run.map(({ normalizedUrl }) => normalizedUrl);
+  const found = await commit(
+    db,
+    { known: readAlone(itemRead(db, { normalizedUrls })) },
+    showsLibrary(trying.library),
   );
 
-  if (run.length === 0) return [];
+  if (found === null) return CLOSED;
 
-  const [restoring, rows] = await db.batch([
-    libraryHoldRead(db),
-    itemRead(db, { normalizedUrls: run }),
-  ]);
+  const byKey = new Map(found.known.map((item) => [item.normalizedUrl, item]));
 
-  if (restoring.length > 0) return CLOSED;
+  return normalizedUrls.map((key): BatchEntry => {
+    const item = byKey.get(key);
 
-  const byKey = new Map(rows.map((row) => [row.normalizedUrl, row]));
-
-  return prefixWhile(
-    run.map((key) => byKey.get(key)),
-    (item) => item !== undefined,
-  ).map((item) => ({ outcome: "known", item }));
+    return item === undefined ? { outcome: "refused" } : { outcome: "known", item };
+  });
 }
 
 const SAVED_TOGETHER = 25;
@@ -192,20 +190,22 @@ function runOf(
   const added = new Set<string>();
 
   return prefixWhile(
-    links
-      .slice(0, PAGE_SIZE)
-      .map(({ sent: { url, digest }, link, held, opening }): RunLink | null => {
-        const normalizedUrl = held ?? link.normalizedUrl;
+    links.slice(0, PAGE_SIZE).map((each): RunLink | null => {
+      if (each.kind === "refused") return null;
 
-        if (held !== null || saved.has(normalizedUrl)) return { kind: "held", normalizedUrl };
-        if (needsResolving(url) || opening?.kind !== "exists") return null;
-        if (added.has(normalizedUrl)) return { kind: "repeated", normalizedUrl };
-        if (added.size === SAVED_TOGETHER) return null;
+      const { sent, link } = each;
+      const { url, digest } = sent;
+      const { normalizedUrl } = each.kind === "held" ? each : link;
 
-        added.add(normalizedUrl);
+      if (each.kind === "held" || saved.has(normalizedUrl)) return { kind: "held", normalizedUrl };
+      if (needsResolving(url) || each.opening.kind !== "exists") return null;
+      if (added.has(normalizedUrl)) return { kind: "repeated", normalizedUrl };
+      if (added.size === SAVED_TOGETHER) return null;
 
-        return { kind: "new", link, paste: { originalUrl: url, address: url, digest } };
-      }),
+      added.add(normalizedUrl);
+
+      return { kind: "new", link, paste: { originalUrl: url, address: url, digest } };
+    }),
     (link) => link !== null,
   );
 }
@@ -225,9 +225,7 @@ async function pasteEach(batch: Batch): Promise<Budgeted<Entries | Closed | CutS
         left.slice(0, run.length).map(({ link: { normalizedUrl } }) => normalizedUrl),
       );
       // oxlint-disable-next-line eslint/no-await-in-loop -- Links are saved in the order given.
-      const saved = await whileOpen(() => saveRun(ports, run, tokenIdOf(caller), stands));
-
-      if (saved !== null && "kind" in saved) return saved;
+      const saved = await saveRun(ports, run, tokenIdOf(caller), stands);
 
       if (saved === null) oneByOneUntil = entries.length + run.length;
       else entries.push(...saved);
@@ -235,18 +233,23 @@ async function pasteEach(batch: Batch): Promise<Budgeted<Entries | Closed | CutS
       continue;
     }
 
-    // oxlint-disable-next-line eslint/no-await-in-loop -- Links are saved in the order given.
-    const known = await knownEntries(ports.db, left);
+    if (link.kind === "refused") {
+      entries.push({ outcome: "refused" });
+      continue;
+    }
 
-    if ("kind" in known) return known;
+    if (link.kind === "held") {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- Links are saved in the order given.
+      const known = await knownEntries(batch, left);
 
-    if (known.length > 0) {
+      if ("kind" in known) return known;
+
       entries.push(...known);
       continue;
     }
 
     // oxlint-disable-next-line eslint/no-await-in-loop -- Links are saved in the order given.
-    const entry = await savedEntry(batch, link);
+    const entry = await savedEntry(batch, link.sent, link.opening);
 
     if (!("kind" in entry)) entries.push(entry);
     else if (entry.kind === "budget-spent") return { ...entry, cutShort: true };
@@ -260,12 +263,10 @@ async function pasteAll(
   ports: Ports,
   links: ReadonlyArray<BatchLink>,
   caller: Caller,
-): Promise<Budgeted<Entries | Closed | CutShort>> {
-  const batch = await whileOpen(() => openedBatch(ports, links, caller));
-
-  if (isClosed(batch)) return batch;
-
-  const unsaved = await whileOpen(() => unsavedEntries(batch));
+  cursor: Readonly<ImportWrite> | undefined,
+): Promise<Budgeted<BatchDone | Closed | CutShort>> {
+  const batch = await openedBatch(ports, links, caller);
+  const unsaved = await unsavedEntries(batch);
 
   if (isClosed(unsaved)) return unsaved;
 
@@ -280,27 +281,23 @@ async function pasteAll(
 
   for (const [at, entry] of unsaved) entries.splice(at, 0, entry);
 
-  return { kind: "done", entries };
+  if (cursor === undefined) return { kind: "done", entries, import: null };
+
+  const saved = await saveImport(ports.db, cursor, batch.trying.library);
+
+  return isClosed(saved) ? saved : { kind: "done", entries, import: saved };
 }
 
-export async function pasteLinksThenSaveCursor(
+export function pasteLinksThenSaveCursor(
   ports: Ports,
   links: ReadonlyArray<BatchLink>,
   caller: Caller,
   cursor: Readonly<ImportWrite> | undefined,
 ): Promise<Budgeted<BatchDone | Closed | CutShort> | Closed> {
-  const pasted = await admitted(
+  return admitted(
     ports,
     caller,
     links.map(({ url }) => url),
-    () => pasteAll(ports, links, caller),
+    () => pasteAll(ports, links, caller, cursor),
   );
-
-  if (pasted.kind !== "done") return pasted;
-
-  const saved = cursor === undefined ? null : await saveImport(ports.db, cursor);
-
-  if (saved !== null && "kind" in saved) return saved;
-
-  return { ...pasted, import: saved };
 }

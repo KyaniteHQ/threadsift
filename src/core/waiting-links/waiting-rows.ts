@@ -1,5 +1,19 @@
-import { and, asc, desc, eq, exists, isNull, lt, lte, or, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 
 import type { WaitingState } from "../contract/waiting-contract.ts";
 import type { Database } from "../kernel/database.ts";
@@ -9,8 +23,10 @@ import type { Change } from "../library-hold/change.ts";
 import { LIBRARY_CHANGED, libraryRead, showsLibrary } from "../library-hold/library-identity.ts";
 import type { LibraryChanged, ShownLibrary } from "../library-hold/library-identity.ts";
 import { heldBatch, holdsNoRestore } from "../library-hold/restore-hold.ts";
-import { itemAliases, items, waitingLinks } from "../schema/schema.ts";
+import { agentTokens, itemAliases, items, waitingLinks } from "../schema/schema.ts";
 import { TRIES_END_MS, TRY_LEASE_MS, nextTryOf } from "./waiting-tries.ts";
+
+const corrected = alias(waitingLinks, "corrected");
 
 type DayStart = number | null;
 
@@ -66,6 +82,18 @@ export function waitingLinksRemoved(db: Database, normalizedUrls: ReadonlyArray<
   return db.delete(waitingLinks).where(among(waitingLinks.normalizedUrl, normalizedUrls));
 }
 
+export function waitingLinkReplaced(
+  db: Database,
+  { old, replacement }: Readonly<{ old: string; replacement: string }>,
+) {
+  const placed = db
+    .select({ one: sql`1` })
+    .from(corrected)
+    .where(eq(corrected.normalizedUrl, replacement));
+
+  return db.delete(waitingLinks).where(and(eq(waitingLinks.normalizedUrl, old), exists(placed)));
+}
+
 export function storedUnopened(db: Database, trying: LinkClaim, links: ReadonlyArray<Unopened>) {
   const now = Date.now();
   const rows = links.map((link) => {
@@ -106,11 +134,7 @@ export function storedUnopened(db: Database, trying: LinkClaim, links: ReadonlyA
         .from(sql`json_each(${JSON.stringify(rows)}) as link`)
         .where(
           and(
-            holdsNoRow(
-              db,
-              items,
-              or(eq(items.normalizedUrl, key), eq(items.normalizedUrl, leadsTo)) ?? key,
-            ),
+            holdsNoRow(db, items, sql`${items.normalizedUrl} in (${key}, ${leadsTo})`),
             holdsNoRow(db, itemAliases, eq(itemAliases.normalizedUrl, key)),
             or(sql`json_extract(link.value, '$.claimed') = 0`, exists(standing)),
           ),
@@ -146,16 +170,11 @@ export function waitingRead(db: Database) {
     .orderBy(NEWEST_FIRST);
 }
 
-export async function waitingStateAt(
-  db: Database,
-  normalizedUrl: string,
-): Promise<WaitingState | null> {
-  const [found] = await db
+export function waitingStateRead(db: Database, normalizedUrl: string) {
+  return db
     .select({ state: waitingLinks.state })
     .from(waitingLinks)
     .where(eq(waitingLinks.normalizedUrl, normalizedUrl));
-
-  return found?.state ?? null;
 }
 
 export async function removeWaitingLink(
@@ -172,27 +191,32 @@ export async function removeWaitingLink(
   return removed === null ? LIBRARY_CHANGED : null;
 }
 
-interface Tokens {
-  readonly gone: SQL;
-  readonly haveRoom: SQL;
-}
-
-export async function dueTries(db: Database, { gone, haveRoom }: Tokens, limit: number) {
+export async function dueTries(db: Database, withRoom: SQLWrapper, limit: number) {
   const now = Date.now();
   const claim = crypto.randomUUID();
   const { addedByToken, dayStartedAt, nextTryAt, normalizedUrl, state } = waitingLinks;
   const dayIsOver = and(eq(state, "unreached"), lt(dayStartedAt, now - TRIES_END_MS));
+  const token = db
+    .select({ id: agentTokens.id })
+    .from(agentTokens)
+    .where(eq(agentTokens.id, addedByToken));
   const due = db
     .select({ normalizedUrl })
     .from(waitingLinks)
-    .where(and(lte(nextTryAt, now), or(isNull(addedByToken), haveRoom)))
+    .where(and(lte(nextTryAt, now), or(isNull(addedByToken), inArray(addedByToken, withRoom))))
     .orderBy(asc(nextTryAt))
     .limit(limit);
   const [, links] = await db.batch([
     db
       .update(waitingLinks)
       .set({ nextTryAt: null })
-      .where(and(lte(nextTryAt, now), or(gone, dayIsOver), holdsNoRestore(db))),
+      .where(
+        and(
+          lte(nextTryAt, now),
+          or(and(isNotNull(addedByToken), notExists(token)), dayIsOver),
+          holdsNoRestore(db),
+        ),
+      ),
     db
       .update(waitingLinks)
       .set({ claim, nextTryAt: now + TRY_LEASE_MS })

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ErrorResponseSchema } from "./error-wire.ts";
 import { BATCH_LINKS_MAX, ImportWriteSchema, StoredCursorSchema } from "./import-contract.ts";
 import { SaveItemRequestSchema } from "./save-wire.ts";
-import { UNSAVED_CODES } from "./waiting-contract.ts";
+import { BATCH_CODES } from "./waiting-contract.ts";
 
 const BatchLinkSchema = z.strictObject({
   url: SaveItemRequestSchema.shape.url,
@@ -26,7 +26,7 @@ export const BatchResponseSchema = z.object({
     .array(
       z.object({
         outcome: z.enum(["added", "known", "refused"]),
-        code: z.enum(UNSAVED_CODES).optional(),
+        code: z.enum(BATCH_CODES).optional(),
       }),
     )
     .readonly(),

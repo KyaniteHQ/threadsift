@@ -48,7 +48,11 @@ async function claim(
   if (entry === undefined) return UNCLAIMED;
 
   try {
-    if (await entry.matches(address, deadline)) return { kind: "claimed", entry };
+    const matches = await beforeDeadline(() => entry.matches(address, deadline), deadline);
+
+    if (matches === EXPIRED) return failed(entry.module, "timeout", deadline.reason);
+
+    if (matches) return { kind: "claimed", entry };
   } catch (error) {
     if (deadline.aborted) return failed(entry.module, "timeout", error);
 
@@ -67,15 +71,13 @@ export async function isClaimed(
 ): Promise<boolean> {
   if (fetchers.length === 0 || pageHostRefusal(address) !== null) return false;
 
-  const claimed = await claim(fetchers, address, deadline);
-
-  return claimed.kind === "claimed" || (claimed.kind === "failed" && claimed.status !== "refused");
+  return (await claim(fetchers, address, deadline)).kind === "claimed";
 }
 
-async function beforeDeadline(
-  start: () => Promise<PluginPage>,
+async function beforeDeadline<Answer>(
+  start: () => Promise<Answer>,
   deadline: AbortSignal,
-): Promise<PluginPage | typeof EXPIRED> {
+): Promise<Answer | typeof EXPIRED> {
   if (deadline.aborted) return EXPIRED;
 
   const finished = new AbortController();

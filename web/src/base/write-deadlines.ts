@@ -8,15 +8,13 @@ import {
   REQUEST_DEADLINE_MS,
 } from "../../../src/core/contract/request-waits.ts";
 import { RESTORE_UNIT_DEADLINE_MS } from "../../../src/core/contract/restore-contract.ts";
-import { READ_DEADLINE_MS, WriteDeadline } from "./calls.ts";
+import { WriteDeadline } from "./calls.ts";
 
 export const DATABASE_WRITE_DEADLINE = new WriteDeadline(0);
 
 export const PASTE_DEADLINE = new WriteDeadline(LINK_OPENING_MS);
 
 export const BATCH_DEADLINE = new WriteDeadline(OPENING_DEADLINE_MS);
-
-export const BATCH_PATIENCE_MS = OPENING_DEADLINE_MS + READ_DEADLINE_MS;
 
 export const HOP_WRITE_DEADLINE = new WriteDeadline(HOP_DEADLINE_MS);
 

@@ -18,6 +18,7 @@ import { redditEmbedAddress } from "../../reddit/core/oembed-details.ts";
 import { xEmbedAddress } from "../../x/core/x-embed-address.ts";
 
 const OPENED_AT_ONCE = 5;
+const CLAIM_MS = LINK_OPENING_MS / 2;
 
 const GONE_STATUSES: ReadonlySet<number> = new Set([404, 410]);
 
@@ -62,6 +63,8 @@ function embedAddressOf(address: string): string | null {
   return source === "reddit" ? redditEmbedAddress(normalizedUrl) : null;
 }
 
+const isRepository = (address: string): boolean => parseLink(address).kind === "github-repo";
+
 interface Asking {
   readonly ports: OpeningPorts;
   readonly deadline: AbortSignal;
@@ -72,7 +75,7 @@ function answerOf(outcome: Failed, address: string): Opening {
   if (outcome.reason !== "status") {
     if (outcome.reason === "refused") return unsaved("refused", address);
 
-    if (outcome.reason === "unsupported") return existing(address);
+    if (outcome.reason === "unsupported" && !needsResolving(address)) return existing(address);
 
     return unsaved(outcome.noHost === true ? "no-host" : "unreached", address);
   }
@@ -95,22 +98,22 @@ async function embedOpened(
 
   if (outcome.kind !== "failed") return existing(address);
 
-  if (outcome.reason !== "status") return isCut() ? unopened(address) : existing(address);
+  if (outcome.reason !== "status") {
+    return isCut() ? unsaved("unreached", address) : existing(address);
+  }
 
   return GONE_STATUSES.has(outcome.httpStatus) ? unsaved("not-found", address) : existing(address);
 }
 
 async function repositoryOpened({ ports, deadline }: Asking, address: string): Promise<Opening> {
-  const { kind, normalizedUrl } = parseLink(address);
-  const asked =
-    kind === "github-repo" ? await repositoryAsked(ports, normalizedUrl, deadline) : "not-found";
+  const asked = await repositoryAsked(ports, parseLink(address).normalizedUrl, deadline);
 
   if (asked === "found") return existing(address);
 
   return unsaved(asked === "unanswered" ? "unreached" : asked, address);
 }
 
-async function opened(asking: Asking, address: string): Promise<Opening> {
+async function opened(asking: Asking, address: string, again = true): Promise<Opening> {
   const { ports, deadline } = asking;
   const embedAddress = embedAddressOf(address);
 
@@ -118,7 +121,9 @@ async function opened(asking: Asking, address: string): Promise<Opening> {
 
   const isShort = needsResolving(address);
 
-  if (!isShort && (await isClaimed(ports.fetchers, address, deadline))) return existing(address);
+  const claiming = AbortSignal.any([deadline, AbortSignal.timeout(CLAIM_MS)]);
+
+  if (!isShort && (await isClaimed(ports.fetchers, address, claiming))) return existing(address);
 
   const shareLink = isRedditShareLink(address);
   const policy = shareLink ? FIRST_ANSWER : LINK_POLICY;
@@ -127,16 +132,22 @@ async function opened(asking: Asking, address: string): Promise<Opening> {
   if (outcome.kind === "failed") {
     const answer = answerOf(outcome, address);
 
-    return answer.kind === "unsaved" && answer.state === "not-found"
+    return answer.kind === "unsaved" && answer.state === "not-found" && isRepository(answer.address)
       ? repositoryOpened(asking, answer.address)
       : answer;
   }
 
   if (!isShort) return existing(address);
 
-  if (shareLink && embedAddressOf(outcome.url) === null) return unsaved("unreached", address);
+  const { url } = outcome;
 
-  return isRedditOrXLink(outcome.url) ? opened(asking, outcome.url) : existing(outcome.url);
+  if (isRedditShareLink(url) && again) return opened(asking, url, !shareLink);
+
+  if (needsResolving(url) || (shareLink && embedAddressOf(url) === null)) {
+    return unsaved("unreached", address);
+  }
+
+  return isRedditOrXLink(url) ? opened(asking, url) : existing(url);
 }
 
 export async function openedLinks(
@@ -158,6 +169,7 @@ export async function openedLinks(
   let left = requestLimit;
 
   const openedWithin = async (address: string): Promise<Opening> => {
+    let started = false;
     let refused = false;
     const isCut = () => refused || all.aborted;
     const network: Network = {
@@ -168,6 +180,7 @@ export async function openedLinks(
         if (refused) return Promise.reject(new Error("the requests of this call are spent"));
 
         left -= 1;
+        started = true;
 
         return ports.network.get(url, signal, headers);
       },
@@ -175,7 +188,7 @@ export async function openedLinks(
     const deadline = AbortSignal.any([all, AbortSignal.timeout(LINK_OPENING_MS)]);
     const opening = await opened({ ports: { ...ports, network }, deadline, isCut }, address);
 
-    return opening.kind === "unsaved" && opening.state === "unreached" && isCut()
+    return opening.kind === "unsaved" && opening.state === "unreached" && !started
       ? unopened(address)
       : opening;
   };

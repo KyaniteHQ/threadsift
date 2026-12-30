@@ -119,6 +119,7 @@ describe("an upload that is not whole or not allowed is refused before the check
     assert.deepEqual(await restoreStatus(target), {
       state: "failed",
       libraryEmpty: true,
+      onlyWaitingLinks: false,
       id: large.id,
       database,
       failure: "too-many-entries",

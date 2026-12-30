@@ -120,6 +120,13 @@ export function PasteCard({
         </p>
       )}
       {face.wait !== null || face.note === null ? null : <p className="ps-sub">{face.note}</p>}
+      {face.links.length === 0 ? null : (
+        <ul role="list" className="ps-links">
+          {face.links.map((link) => (
+            <li key={link}>{link}</li>
+          ))}
+        </ul>
+      )}
       <Actions actions={face.actions} dismiss={dismiss} retry={retry} open={open} stop={stop} />
     </div>
   );

@@ -37,7 +37,7 @@ export const BATCH_CUT_SHORT =
 
 const GONE = {
   "no-host": "url: no website has this address, so nothing was saved",
-  "not-found": "url: this page does not exist, so nothing was saved",
+  "not-found": "url: nothing was found at this address, so nothing was saved",
   refused: "url: the link leads to an address that is not globally reachable",
 } as const satisfies Readonly<Record<Exclude<WaitingState, (typeof TRIED_AGAIN)[number]>, string>>;
 

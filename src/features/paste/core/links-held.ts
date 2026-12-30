@@ -10,7 +10,7 @@ export type HeldLinks = ReadonlyMap<string, HeldLink>;
 
 const NONE = new Map<string, never>();
 
-function heldRead(db: Database, addresses: ReadonlyArray<string>): Change<HeldLinks> {
+export function heldRead(db: Database, addresses: ReadonlyArray<string>): Change<HeldLinks> {
   const links = addresses.map((address) => ({ ...parseLink(address), address }));
   const short = links.filter(({ address }) => needsResolving(address));
   const whole = links.filter(({ address }) => !needsResolving(address));
@@ -42,13 +42,6 @@ function heldRead(db: Database, addresses: ReadonlyArray<string>): Change<HeldLi
       ]);
     },
   };
-}
-
-export async function linksHeld(
-  db: Database,
-  addresses: ReadonlyArray<string>,
-): Promise<HeldLinks> {
-  return (await commit(db, { held: heldRead(db, addresses) }))?.held ?? NONE;
 }
 
 export async function linksBegun(

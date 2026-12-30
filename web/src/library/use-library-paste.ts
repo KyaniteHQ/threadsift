@@ -28,7 +28,7 @@ export function useLibraryPaste(
 ) {
   const { enqueue, saveAndShow } = actions;
   const { reloadList } = library;
-  const waiting = useWaitingLinks(reloadList, enqueue);
+  const waiting = useWaitingLinks(reloadList);
   const { reload } = waiting;
 
   const save = useCallback(

@@ -54,7 +54,7 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
   let web: Awaited<ReturnType<typeof openWeb>>;
 
   beforeAll(async () => {
-    web = await openWeb();
+    web = await openWeb("example.com", "nowhere.invalid");
     instance = await Instance.start({ network: web.network });
     await instance.setUp();
   });

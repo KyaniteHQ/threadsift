@@ -56,7 +56,10 @@ describe("the database calls of an action, each of which waits on Cloudflare", (
   let web: Awaited<ReturnType<typeof outsideServer>>;
 
   beforeEach(async () => {
-    web = await outsideServer((url) => (url.startsWith(GONE) ? answers(404) : page()));
+    web = await outsideServer(
+      (url) => (url.startsWith(GONE) ? answers(404) : page()),
+      ["new.invalid", "gone.invalid"],
+    );
     model = await fakeModel(() => fakeAnswer(DIGEST));
     instance = await Instance.start({
       secretKey: SECRET_KEY,

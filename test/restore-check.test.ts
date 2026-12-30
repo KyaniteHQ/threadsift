@@ -40,6 +40,7 @@ describe("the check refuses a zip it cannot trust before it writes a record", ()
     assert.deepEqual(RestoreStatusSchema.parse(failed), {
       state: "failed",
       libraryEmpty: true,
+      onlyWaitingLinks: false,
       database: target.database.libraryName(),
       id,
       failure: code,

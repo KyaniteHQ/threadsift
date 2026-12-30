@@ -14,6 +14,7 @@ const HOPS = ["https://t.co/hops", "https://bit.ly/hops", "https://tinyurl.com/h
 const [SHORT] = HOPS;
 const SHARE = "https://www.reddit.com/r/library/s/AbC123";
 const DEAD_SHARE = "https://www.reddit.com/r/library/s/Gone12";
+const FIRST_SHARE = "https://www.reddit.com/r/library/s/First1";
 const NEXT: ReadonlyMap<string, string> = new Map([
   [HOPS[0], HOPS[1]],
   [HOPS[1], HOPS[2]],
@@ -21,6 +22,7 @@ const NEXT: ReadonlyMap<string, string> = new Map([
   [POST, "https://www.reddit.com/login"],
   ["https://t.co/share", SHARE],
   [SHARE, `${POST}?share_id=1`],
+  [FIRST_SHARE, SHARE],
   [DEAD_SHARE, "https://www.reddit.com/r/library/"],
 ]);
 
@@ -56,12 +58,15 @@ describe("a short link that leads through other short links to a Reddit post", (
     );
   });
 
-  it("opens as the post also when a share link of Reddit is one of the steps", async () => {
-    const opening = await openingOf("https://t.co/share");
+  it.for(["https://t.co/share", FIRST_SHARE])(
+    "opens as the post through a share link, from %s",
+    async (link) => {
+      const opening = await openingOf(link);
 
-    assert.ok(opening?.kind === "exists");
-    assert.equal(parseLink(opening.address).normalizedUrl, parseLink(POST).normalizedUrl);
-  });
+      assert.ok(opening?.kind === "exists");
+      assert.equal(parseLink(opening.address).normalizedUrl, parseLink(POST).normalizedUrl);
+    },
+  );
 
   it("stays unsaved when a share link leads to no post and no comment", async () => {
     assert.deepEqual(await openingOf(DEAD_SHARE), {

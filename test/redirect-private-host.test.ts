@@ -10,6 +10,8 @@ const PAGE = "https://public.test/guide";
 
 const SHORT = "https://t.co/guide";
 
+const HOSTS = ["public.test", "t.co"];
+
 const PRIVATE = "http://127.0.0.1/admin";
 
 const refreshes = (location: string) =>
@@ -24,7 +26,7 @@ it.for([
 ])(
   "saves nothing and never asks a private address to which $link leads by $by",
   async ({ link, answer }, t) => {
-    const { instance, asked } = await instanceBefore(t, (url) =>
+    const { instance, asked } = await instanceBefore(t, HOSTS, (url) =>
       url === link ? answer(PRIVATE) : page(),
     );
     const { status, body } = await save(instance, link);
@@ -39,7 +41,7 @@ it.for([
 
 it("never asks a private address to which a saved link leads later", async (t) => {
   let opened = false;
-  const { instance, asked } = await instanceBefore(t, (url) => {
+  const { instance, asked } = await instanceBefore(t, HOSTS, (url) => {
     if (opened && url === PAGE) return leadsTo(PRIVATE);
 
     opened = true;

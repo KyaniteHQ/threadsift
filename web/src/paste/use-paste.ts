@@ -2,7 +2,6 @@ import { useCallback, useEffect, useEffectEvent, useRef } from "react";
 
 import { isTimeout } from "../../../src/core/contract/deadline.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
-import { UNSAVED_CODES } from "../../../src/core/contract/waiting-contract.ts";
 import { useRoute } from "../base/navigate-context.ts";
 import type { NoticeKey } from "../base/text.ts";
 import { useFocusOnMount, useGuard } from "../base/use-form.ts";
@@ -33,9 +32,6 @@ export interface PasteQueue {
 type ToCard = ((id: number) => void) | null;
 
 const EMPTY: SaveOutcome = { kind: "notice", notice: "empty" };
-
-const isKept = (outcome: SaveOutcome): boolean =>
-  outcome.kind === "item" || UNSAVED_CODES.some((code) => code === outcome.notice);
 
 export function retryTargetOf({ retry, originalUrl, id }: Readonly<Item>): SaveTarget | null {
   switch (retry) {
@@ -89,6 +85,7 @@ export function shownOf(
         key: outcome.notice,
         origin,
         target,
+        at: Date.now(),
         seq,
       };
 }
@@ -122,7 +119,7 @@ function useSaveValue({ save, setShown, numbered, focusField, cleared, open, toC
       setShown(null);
       const outcome = url === "" ? EMPTY : await attempt(save, target, deletions.keep);
 
-      if (isKept(outcome)) cleared([url]);
+      if (outcome.kind === "item") cleared([url]);
 
       setShown(shownOf(outcome, origin, target, numbered()));
 

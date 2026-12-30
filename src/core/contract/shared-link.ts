@@ -1,4 +1,4 @@
-const LINKS = /https?:\/\/(?:(?!,https?:\/\/)\S)+/giu;
+const LINKS = /https?:\/\/(?:(?!,https?:\/\/)[^\s"<>])+/giu;
 
 const TRAILING_PUNCTUATION = /(?<![.,;:!?)\]}'"])[.,;:!?)\]}'"]+$/u;
 

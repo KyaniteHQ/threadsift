@@ -1,20 +1,17 @@
-import type { ImportState } from "../../../src/core/contract/import-contract.ts";
-import { doneOf, nextBatch } from "../../../src/core/contract/import-list.ts";
-import { postBatch, readImportState } from "./batch-api.ts";
-import type { BatchRefusal, Counts } from "./batch-api.ts";
-import { batchLanding } from "./batch-landing.ts";
+import { nextBatch } from "../../../src/core/contract/import-list.ts";
+import { postBatch } from "./batch-api.ts";
+import type { BatchFailure } from "./batch-api.ts";
 
 export const LINKS_AT_ONCE = 20;
 
+export type Sent = "added" | "known" | "refused" | "gone" | "waiting" | "unopened" | "too-long";
+
 export interface Progress {
-  readonly done: number;
-  readonly counts: Counts;
-  readonly uncounted: number;
+  readonly left: ReadonlyArray<string>;
+  readonly sent: ReadonlyArray<{ readonly url: string; readonly as: Sent }>;
 }
 
-export type Ending =
-  | { readonly kind: "finished" | "stopped" | "network" | "unconfirmed" | "restoring" }
-  | BatchRefusal;
+export type Ending = { readonly kind: "finished" | "stopped" } | BatchFailure;
 
 export type Outcome = Progress & { readonly ending: Ending };
 
@@ -23,97 +20,43 @@ interface Run {
   readonly signal: AbortSignal;
 }
 
-type Step =
-  | { readonly kind: "advanced"; readonly progress: Progress }
-  | { readonly kind: "ended"; readonly ending: Ending };
+async function sentTwice(batch: ReadonlyArray<string>) {
+  const answer = await postBatch(batch);
 
-function summed(before: Counts, batch: Counts): Counts {
-  return {
-    added: before.added + batch.added,
-    known: before.known + batch.known,
-    unopened: before.unopened + batch.unopened,
-    refused: before.refused + batch.refused,
-  };
+  return answer.kind === "network" || answer.kind === "unanswered" ? postBatch(batch) : answer;
 }
 
-const ended = (ending: Ending): Step => ({ kind: "ended", ending });
+export const unsent = (links: ReadonlyArray<string>): Progress => ({ left: links, sent: [] });
 
-const stateOf = (name: string, { signal }: Run) =>
-  readImportState(name, signal).catch(() => "failed" as const);
+export async function runBatches(from: Progress, { report, signal }: Run): Promise<Outcome> {
+  let { left } = from;
+  const sent = [...from.sent];
+  const reached = (): Progress => ({ left, sent: [...sent] });
 
-const unread = ({ signal }: Run): Ending => ({ kind: signal.aborted ? "stopped" : "network" });
+  while (left[0] !== undefined) {
+    if (signal.aborted) return { ...reached(), ending: { kind: "stopped" } };
 
-async function stepOf(
-  links: ReadonlyArray<string>,
-  name: string,
-  progress: Progress,
-  before: Readonly<ImportState> | null,
-  run: Run,
-): Promise<Step> {
-  const request = nextBatch(links, progress.done, name, before, LINKS_AT_ONCE);
-  const done = progress.done + request.links.length;
-  const answer = await postBatch(request);
+    report(reached());
 
-  if (answer.kind === "saved") {
-    return answer.stored === request.import.cursor
-      ? {
-          kind: "advanced",
-          progress: { ...progress, done, counts: summed(progress.counts, answer.counts) },
-        }
-      : ended({ kind: "stopped" });
-  }
+    const batch = nextBatch(left, LINKS_AT_ONCE);
 
-  if (answer.kind !== "unanswered") return ended(answer);
-
-  const landing = await batchLanding({ name, through: done, before }, run.signal);
-
-  if (landing !== "landed") return ended({ kind: landing });
-
-  return {
-    kind: "advanced",
-    progress: { ...progress, done, uncounted: progress.uncounted + request.links.length },
-  };
-}
-
-export async function runBatches(
-  links: ReadonlyArray<string>,
-  name: string,
-  from: Progress,
-  run: Run,
-): Promise<Outcome> {
-  let before = await stateOf(name, run);
-
-  if (before === "failed") return { ...from, ending: unread(run) };
-
-  const saved = Math.min(doneOf(before?.cursor ?? null), links.length);
-  const isOver = from.done === 0 && saved === links.length;
-  let progress = isOver
-    ? from
-    : { ...from, done: saved, uncounted: from.uncounted + Math.max(0, saved - from.done) };
-
-  while (progress.done < links.length) {
-    if (run.signal.aborted) return { ...progress, ending: { kind: "stopped" } };
-
-    run.report(progress);
-
-    // oxlint-disable-next-line eslint/no-await-in-loop -- Batches go one after the other, so the saved cursor is the last batch that finished.
-    const step = await stepOf(links, name, progress, before, run);
-
-    if (step.kind === "ended") return { ...progress, ending: step.ending };
-
-    progress = step.progress;
-
-    if (progress.done === links.length) break;
-
-    // oxlint-disable-next-line eslint/no-await-in-loop -- The next batch names the cursor that this read finds.
-    before = await stateOf(name, run);
-
-    if (before === "failed") return { ...progress, ending: unread(run) };
-
-    if (before?.cursor !== String(progress.done)) {
-      return { ...progress, ending: { kind: "stopped" } };
+    if (batch.length === 0) {
+      sent.push({ url: left[0], as: "too-long" });
+      left = left.slice(1);
+      continue;
     }
+
+    // oxlint-disable-next-line eslint/no-await-in-loop -- Batches go one after the other, so Stop ends the run after the batch that is being saved.
+    const answer = await sentTwice(batch);
+
+    if (answer.kind !== "saved") return { ...reached(), ending: answer };
+
+    for (const [at, { outcome, code = outcome }] of answer.results.entries()) {
+      sent.push({ url: batch[at] ?? "", as: code });
+    }
+
+    left = left.slice(batch.length);
   }
 
-  return { ...progress, ending: { kind: "finished" } };
+  return { ...reached(), ending: { kind: "finished" } };
 }

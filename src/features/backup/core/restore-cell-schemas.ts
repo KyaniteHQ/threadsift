@@ -6,6 +6,7 @@ import { ExactSchema, HighlightContextSchema } from "../../../core/contract/high
 import { BookmarkWindowSchema } from "../../../core/contract/import-contract.ts";
 import { HttpUrlSchema, NameListSchema } from "../../../core/contract/item-wire.ts";
 import { parseJsonText } from "../../../core/contract/json-text.ts";
+import { itemAddressFor } from "../../../core/contract/link-place.ts";
 import { exceedsNoteLimit } from "../../../core/contract/note-contract.ts";
 import { RELATED_MAX } from "../../../core/contract/related-contract.ts";
 import { WAITING_STATES } from "../../../core/contract/waiting-contract.ts";
@@ -45,7 +46,9 @@ export const GITHUB_REPO_CELLS = {
 
 export const WAITING_LINK_CELLS = {
   normalized_url: HttpUrlSchema,
-  typed_url: HttpUrlSchema,
+  typed_url: HttpUrlSchema.pipe(
+    z.string().refine((typed) => itemAddressFor(typed, "owner") === typed),
+  ),
   state: z.enum(WAITING_STATES),
 } as const satisfies Readonly<Record<string, z.ZodType>>;
 

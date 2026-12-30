@@ -55,7 +55,7 @@ Typed text that is not saved lives only in the Note field, so it goes when the I
 ## Many links
 
 - The paste field holds one line. A pasted text or a file with several links fills it with the links, and the run takes the links that were read and not the text in the field: a link can end in a character that is cut off a link in running text.
-- A run belongs to the page that started it and ends with it. The cursor on the Instance is named after the links, so the same links go on where the last run ended.
+- A run belongs to the page that started it and ends with it. A batch whose answer is lost is sent once more, and Try again sends it again: the Instance answers `known` for the links it saved.
 
 ## Settings page
 

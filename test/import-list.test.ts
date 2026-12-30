@@ -5,24 +5,24 @@ import type { TestContext } from "vitest";
 
 import { BatchRequestSchema } from "../src/core/contract/batch-wire.ts";
 import { BATCH_LINKS_MAX } from "../src/core/contract/import-contract.ts";
-import { linksOf, nextBatch } from "../src/core/contract/import-list.ts";
+import { batchOf, linksOf, nextBatch } from "../src/core/contract/import-list.ts";
 import { BODY_LIMIT_BYTES } from "../src/core/contract/limits.ts";
-import { NO_COUNTS } from "../web/src/paste/batch-api.ts";
-import { LINKS_AT_ONCE, runBatches } from "../web/src/paste/batch-run.ts";
+import { LINKS_AT_ONCE, runBatches, unsent } from "../web/src/paste/batch-run.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { Instance } from "./instance.ts";
 import { openWeb } from "./outside-server.ts";
 
-const LIST = "list-0123456789abcdef";
-const FRESH = { done: 0, counts: NO_COUNTS, uncounted: 0 };
 const run = { report: () => {}, signal: new AbortController().signal };
+
+const bytesOf = (batch: ReadonlyArray<string>) =>
+  new TextEncoder().encode(JSON.stringify(BatchRequestSchema.parse(batchOf(batch)))).length;
 
 function heldLinks(length: number): ReadonlyArray<string> {
   return Array.from({ length }, (_, index) => `https://held.test/${String(index)}`);
 }
 
 async function openInstance(t: TestContext): Promise<Instance> {
-  const web = await openWeb();
+  const web = await openWeb("held.test");
   const instance = await Instance.start({ network: web.network });
 
   t.onTestFinished(async () => {
@@ -35,73 +35,48 @@ async function openInstance(t: TestContext): Promise<Instance> {
 }
 
 describe("many links that the web app saves in batches", () => {
-  it("saves every link when the list needs more than one batch", async (t) => {
+  it("saves every link when the list needs more than one batch, and names the one that is too long", async (t) => {
     const instance = await openInstance(t);
     fetchStandIn((path, init) => instance.request(path, init));
 
     const many = heldLinks(LINKS_AT_ONCE + 1);
-    const outcome = await runBatches(many, LIST, FRESH, run);
+    const long = `https://held.test/${"a".repeat(BODY_LIMIT_BYTES)}`;
+    const { ending, sent } = await runBatches(unsent([long, ...many]), run);
 
-    assert.equal(outcome.ending.kind, "finished");
-    assert.equal(outcome.counts.added, many.length);
+    assert.equal(ending.kind, "finished");
+    assert.deepEqual(sent, [
+      { url: long, as: "too-long" },
+      ...many.map((url) => ({ url, as: "added" })),
+    ]);
     assert.equal(instance.database.rowCount("items"), many.length);
   });
 
-  it("goes on after a saved batch whose answer was lost, and sends no link twice", async (t) => {
+  it("sends a batch whose answer was lost once more, and goes on from it after Try again", async (t) => {
     const instance = await openInstance(t);
-
-    let batches = 0;
+    const many = heldLinks(LINKS_AT_ONCE + 1);
+    let lost = 1;
 
     fetchStandIn(async (path, init) => {
       const answer = await instance.request(path, init);
 
-      if (path !== "/api/items/batch") return answer;
+      lost -= 1;
 
-      batches += 1;
-
-      if (batches === 1) throw new DOMException("the answer was lost", "TimeoutError");
+      if (lost >= 0) throw new TypeError("the connection was lost");
 
       return answer;
     });
 
-    const many = heldLinks(LINKS_AT_ONCE + 1);
-    const outcome = await runBatches(many, LIST, FRESH, run);
+    const goneOn = await runBatches(unsent(many), run);
 
-    assert.equal(outcome.ending.kind, "finished");
-    assert.equal(batches, 2);
-    assert.deepEqual(outcome.counts, { ...NO_COUNTS, added: 1 });
-    assert.equal(outcome.uncounted, LINKS_AT_ONCE);
+    assert.equal(goneOn.ending.kind, "finished");
+    assert.equal(goneOn.sent.filter(({ as }) => as === "known").length, LINKS_AT_ONCE);
+    lost = 2;
+
+    const stopped = await runBatches(unsent(many), run);
+
+    assert.deepEqual([stopped.ending.kind, stopped.left], ["network", many]);
+    assert.equal((await runBatches(stopped, run)).ending.kind, "finished");
     assert.equal(instance.database.rowCount("items"), many.length);
-  });
-
-  it("tells of the links of a batch that landed before a lost connection, after Try again", async (t) => {
-    const instance = await openInstance(t);
-
-    let connected = true;
-
-    fetchStandIn(async (path, init) => {
-      if (!connected) throw new TypeError("no connection");
-
-      const answer = await instance.request(path, init);
-
-      if (path === "/api/items/batch") {
-        connected = false;
-        throw new TypeError("the connection was lost");
-      }
-
-      return answer;
-    });
-
-    const many = heldLinks(LINKS_AT_ONCE + 1);
-    const lost = await runBatches(many, LIST, FRESH, run);
-
-    assert.equal(lost.ending.kind, "network");
-    fetchStandIn((path, init) => instance.request(path, init));
-
-    const resumed = await runBatches(many, LIST, lost, run);
-
-    assert.equal(resumed.ending.kind, "finished");
-    assert.deepEqual([resumed.counts.added, resumed.uncounted], [1, LINKS_AT_ONCE]);
   });
 });
 
@@ -176,47 +151,25 @@ describe("the links in a pasted text or a file", () => {
     assert.deepEqual(links, ["https://example.com/a?x=1&y=2"]);
   });
 
-  it("cuts the links so that the serialized request, escapes and envelope included, fits the body limit", () => {
-    const name = LIST;
-    const escaped = `?x=${"\\".repeat(1900)}a`;
+  it("reads every address of a text with a link in HTML that is no bookmarks file", () => {
+    assert.deepEqual(
+      linksOf('https://a.test/1 https://b.test/2 <a href="https://c.test/3">c</a>'),
+      ["https://a.test/1", "https://b.test/2", "https://c.test/3"],
+    );
+  });
 
+  it("cuts the links so that the serialized request, escapes and envelope included, fits the body limit", () => {
+    const escaped = `?x=${"\\".repeat(1900)}a`;
     const wide = Array.from(
       { length: 100 },
       (_, index) => `https://example.com/${index}${escaped}`,
     );
-
     const links = linksOf(wide.join("\n"));
+    const batch = nextBatch(links, BATCH_LINKS_MAX);
 
     assert.equal(links.length, 100);
-
-    const sizes: Array<number> = [];
-
-    for (let from = 0; from < links.length;) {
-      const request = nextBatch(links, from, name, null, BATCH_LINKS_MAX);
-      const bytes = new TextEncoder().encode(JSON.stringify(request)).length;
-      const next = links[from + request.links.length];
-
-      assert.ok(bytes <= BODY_LIMIT_BYTES);
-      assert.deepEqual(BatchRequestSchema.parse(request).import, {
-        name,
-        cursor: String(from + request.links.length),
-        previous: null,
-      });
-
-      if (next !== undefined) {
-        const longer = { links: [...request.links, { url: next }], import: request.import };
-
-        assert.ok(new TextEncoder().encode(JSON.stringify(longer)).length > BODY_LIMIT_BYTES);
-      }
-
-      sizes.push(request.links.length);
-      from += request.links.length;
-    }
-
-    assert.ok(sizes.length > 1);
-    assert.equal(
-      sizes.reduce((sum, size) => sum + size, 0),
-      100,
-    );
+    assert.ok(batch.length > 0 && batch.length < links.length);
+    assert.ok(bytesOf(batch) <= BODY_LIMIT_BYTES);
+    assert.ok(bytesOf(links.slice(0, batch.length + 1)) > BODY_LIMIT_BYTES);
   });
 });

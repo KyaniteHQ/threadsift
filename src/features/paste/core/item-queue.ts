@@ -6,9 +6,9 @@ import type { Link } from "../../../core/contract/links.ts";
 import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { commit, sequence, written } from "../../../core/library-hold/change.ts";
+import { commit, readAlone, sequence, written } from "../../../core/library-hold/change.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
-import { itemFound, itemRead } from "../../item/core/item-selection.ts";
+import { itemRead } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
 import { queuedGroup, queuedItem } from "../../item/core/pasted-item.ts";
 import type { Pasted } from "../../item/core/pasted-item.ts";
@@ -37,10 +37,6 @@ export function foundItem(item: ListedItemRow | undefined, normalizedUrl: string
 
 export function alreadySaved(item: ListedItemRow | undefined): Saved | null {
   return item === undefined ? null : { kind: "saved", item, created: false };
-}
-
-export async function knownItem(db: Database, normalizedUrl: string): Promise<Saved | null> {
-  return alreadySaved(await itemFound(db, { normalizedUrl }));
 }
 
 export interface Around {
@@ -98,9 +94,7 @@ function knownRead(
 ): Change<ReadonlyArray<ListedItemRow>> {
   if (normalizedUrls.length === 0) return { before: [], writes: [], read: () => [] };
 
-  const read = itemRead(db, { normalizedUrls });
-
-  return { before: [], writes: [read], read: (resultOf) => resultOf(read) };
+  return readAlone(itemRead(db, { normalizedUrls }));
 }
 
 export async function writeRun(

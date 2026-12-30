@@ -18,7 +18,7 @@ const X_LINK = "https://x.com/jack/status/20";
 
 const X_ROW = "x.com/i/status/20";
 
-const SAVED_PAGE = {
+export const SAVED_PAGE = {
   url: "https://example.com/guides/backing-up-sqlite",
   title: "Backing up SQLite",
 };

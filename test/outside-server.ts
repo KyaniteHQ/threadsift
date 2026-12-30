@@ -10,6 +10,8 @@ interface Asked {
   readonly cookie: string | null;
 }
 
+const noHost = () => Object.assign(new Error("no host has this name"), { code: "ENOTFOUND" });
+
 interface OutsideServer {
   readonly network: Network;
   readonly asked: Array<Asked>;
@@ -18,6 +20,7 @@ interface OutsideServer {
 
 export async function outsideServer(
   answer: (url: string) => Promise<Response> | Response,
+  hosts?: ReadonlyArray<string>,
 ): Promise<OutsideServer> {
   const asked: Array<Asked> = [];
 
@@ -35,7 +38,10 @@ export async function outsideServer(
   });
 
   const request: Network["request"] = (address, init) => {
-    const { origin, pathname, search } = new URL(address);
+    const { hostname, origin, pathname, search } = new URL(address);
+
+    if (hosts?.includes(hostname) === false) return Promise.reject(noHost());
+
     const headers = new Headers(init.headers);
 
     headers.set(ASKED_ORIGIN, origin);
@@ -57,4 +63,5 @@ export async function outsideServer(
   };
 }
 
-export const openWeb = () => outsideServer(() => new Response("The words of a page."));
+export const openWeb = (...hosts: ReadonlyArray<string>) =>
+  outsideServer(() => new Response("The words of a page."), hosts);

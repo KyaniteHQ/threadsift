@@ -91,6 +91,10 @@ const NOTICE_DETAILS: Readonly<Partial<Record<NoticeKey, string>>> = {
   overtaken: "This waiting link was removed or changed at the same time.",
 };
 
+export const MAYBE_PRIVATE = "If it is private, add a GitHub token in Settings.";
+
+export const LAST_TRIED = "Last tried {when}.";
+
 export const TOKEN_REFUSED = {
   message: "Couldn’t update this item because GitHub rejected the saved token.",
   link: "Open Settings",
