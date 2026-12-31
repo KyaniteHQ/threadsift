@@ -13,7 +13,7 @@ export type SuppliedChange =
   | { readonly kind: "keep" }
   | { readonly kind: "drop" };
 
-const KEEP_SUPPLIED: SuppliedChange = { kind: "keep" };
+export const KEEP_SUPPLIED: SuppliedChange = { kind: "keep" };
 
 export const DROP_SUPPLIED: SuppliedChange = { kind: "drop" };
 

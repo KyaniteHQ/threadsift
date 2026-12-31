@@ -13,7 +13,7 @@ import { keptNotUpdated } from "./digest-marker.ts";
 import { hasDigestSource } from "./digest-source.ts";
 import { digestGenerationBy, digestStillOwed } from "./digest-stored.ts";
 import { wokenCallerDigests } from "./digest-waiting.ts";
-import { holdsSupplied, suppliedDropped, suppliedIdOf } from "./supplied-digest.ts";
+import { holdsSupplied, suppliedIdOf } from "./supplied-digest.ts";
 
 export function eligibleDigest(scope: Readonly<SQLWrapper>) {
   return and(sql`${scope}`, hasDigestSource(), not(hasOpenJob("digest"))) ?? sql`0`;
@@ -26,19 +26,21 @@ export function openingDigest(
   return openingItemJob(db, { kind: "digest", now, where: eligibleDigest(scope) });
 }
 
+export function sentDigestDue(db: Database, scope: Readonly<SQLWrapper>) {
+  return openingDigest(db, {
+    scope: and(sql`${scope}`, holdsSupplied()) ?? sql`0`,
+    now: Date.now(),
+  });
+}
+
 export function owedDigest(
   db: Database,
   job: Readonly<Pick<JobRow, "itemId" | "attemptSupplied">>,
 ) {
-  return openingDigest(db, {
-    scope:
-      and(
-        eq(items.id, sql`${job.itemId}`),
-        holdsSupplied(),
-        sql`${suppliedIdOf()} is not ${job.attemptSupplied}`,
-      ) ?? sql`0`,
-    now: Date.now(),
-  });
+  return sentDigestDue(
+    db,
+    sql`${items.id} = ${job.itemId} and ${suppliedIdOf()} is not ${job.attemptSupplied}`,
+  );
 }
 
 function digestCurrent(): SQL {
@@ -74,7 +76,6 @@ export function digestAfterFetch(
     now,
   });
   const writes = [
-    suppliedDropped(db, and(eq(items.id, job.itemId), not(hasDigestSource())) ?? sql`0`),
     opening,
     wokenBotWaits(db, { moved: { kind: "item-content", itemId: job.itemId }, now }),
     wokenCallerDigests(db, { itemId: job.itemId, now }),

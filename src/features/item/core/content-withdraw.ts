@@ -3,6 +3,7 @@ import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { projectText } from "../../../core/contract/text-projection.ts";
+import { holdsSupplied } from "../../../core/digest-state/supplied-digest.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { written } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
@@ -89,7 +90,7 @@ export interface ContentGone {
 }
 
 export function awaitsWithdrawal(): SQL {
-  return sql`(${items.xNote} is not 'x-post-absent' or ${HOLDS_POST})`;
+  return sql`(${items.xNote} is not 'x-post-absent' or ${HOLDS_POST} or ${holdsSupplied()})`;
 }
 
 export function contentWithdrawn(db: Database, itemId: number, after: EmptiedFor) {

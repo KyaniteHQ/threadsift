@@ -17,13 +17,18 @@ export const REPLACING_TEXT = "replacing";
 
 const TEXT_DOUBTS = ["no-text", "too-large", "wall", "cut", "shorter", "sent-shorter"] as const;
 
+export const GIVEN_UP_READS = ["gave-up", "rate-limited"] as const;
+
 export const FETCH_RESULTS = [
   "ok",
   "not-requested",
   ...FETCH_FAILURES,
   ...TEXT_DOUBTS,
   REPLACING_TEXT,
+  ...GIVEN_UP_READS,
 ] as const;
+
+export type GivenUpRead = (typeof GIVEN_UP_READS)[number];
 
 export type GuardFailure = (typeof GUARD_FAILURES)[number];
 

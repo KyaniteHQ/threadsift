@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
+import { X_POST_ABSENT } from "../../../core/contract/x-read-note.ts";
 import { digestAfterFetch } from "../../../core/digest-state/digest-opening.ts";
 import { DROP_SUPPLIED, suppliedChangeOf } from "../../../core/digest-state/supplied-digest.ts";
 import type { AnchoredOutcome, JobFiles, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
@@ -11,6 +12,7 @@ import { items } from "../../../core/schema/schema.ts";
 import type { Concluded } from "../../source/core/details.ts";
 import type { MediaRowValue } from "./article-images.ts";
 import { pageDiscarded } from "./captured-page.ts";
+import { sentDigestUsed, unreadPageDigestDropped } from "./fetch-result.ts";
 import { mediaWrites } from "./media-writes.ts";
 import type { PlacedText } from "./post-text-files.ts";
 import { settledSequence, storedSequence } from "./publish-sequence.ts";
@@ -60,7 +62,6 @@ export function publishFetched(
   const { postText, ...settled } = settle(concluded, Date.now());
   const found = threadContentOf(concluded);
   const keepsText = concluded.status === "ok" && concluded.found.content?.kind === "unread";
-  const refusesSent = keepsText && concluded.sent === true;
   const storesText = (postText !== undefined && postText !== null) || found !== null;
 
   const at: ItemAt = {
@@ -69,14 +70,17 @@ export function publishFetched(
   };
   const sequence = {
     fields: { ...settled, ...columns },
-    supplied:
-      storesText || (keepsText && !refusesSent) ? suppliedChangeOf(supplied) : DROP_SUPPLIED,
-    closing: [pageDiscarded(db, sql`${job.itemId}`)],
+    supplied: concluded.note === X_POST_ABSENT.note ? DROP_SUPPLIED : suppliedChangeOf(supplied),
+    closing: [
+      ...(storesText ? [] : [unreadPageDigestDropped(db, job.itemId)]),
+      pageDiscarded(db, sql`${job.itemId}`),
+    ],
     beforeParts: [],
     afterParts: [
       ...(postText === undefined ? [] : mediaWrites(db, job.itemId, images)),
       ...fetchedRows(db, job.itemId, concluded, found),
       ...(keepsText ? digestAfterFetch(db, { itemId: job.itemId, unchanged: true }).writes : []),
+      ...(storesText || keepsText ? [] : sentDigestUsed(db, job.itemId)),
     ],
     files,
   };

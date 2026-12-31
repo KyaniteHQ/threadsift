@@ -17,7 +17,7 @@ import {
   verificationStarted,
 } from "../../../core/x-verifications/x-verification-rows.ts";
 import type { VerificationAt } from "../../../core/x-verifications/x-verification-rows.ts";
-import { withdrawnFetch } from "../../item/core/fetch-result.ts";
+import { unconfirmedFetch } from "../../item/core/fetch-result.ts";
 import { startingJudged } from "./x-verify-state.ts";
 
 export function reopened(db: Database, itemId: number, address: string) {
@@ -64,10 +64,7 @@ export function unreadableWrites(
   revision: number | null,
   xNote: WithdrawnNote,
 ): JobWrites {
-  return [
-    ...withdrawnFetch(db, itemId, "unreadable", xNote),
-    verificationEnded(db, { itemId, revision }),
-  ];
+  return [...unconfirmedFetch(db, itemId, xNote), verificationEnded(db, { itemId, revision })];
 }
 
 export function guarded(

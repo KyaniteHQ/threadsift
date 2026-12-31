@@ -1,5 +1,6 @@
 import { REPLACING_TEXT, isTextDoubt } from "./fetch-results.ts";
 import type { FetchResult, TextDoubt } from "./fetch-results.ts";
+import { FAILURE_REASONS } from "./item-contract.ts";
 import type { FailureReason } from "./item-contract.ts";
 import { isXFetchRetryNote } from "./x-read-note.ts";
 import type { XFetchRetryNote, XReadNote } from "./x-read-note.ts";
@@ -21,10 +22,8 @@ export interface ReadColumns {
   readonly linkOnly: boolean;
 }
 
-const RETRYABLE_CAUSES = ["timeout", "network"] as const;
-
-export function isRetryable(cause: ReadCause): cause is (typeof RETRYABLE_CAUSES)[number] {
-  return RETRYABLE_CAUSES.some((retryable) => retryable === cause);
+export function isRetryable(cause: string): cause is FailureReason {
+  return FAILURE_REASONS.some((retryable) => retryable === cause);
 }
 
 export function readOutcomeOf({
