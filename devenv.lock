@@ -54,6 +54,23 @@
         "type": "github"
       }
     },
+    "nixos-config": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798720942,
+        "narHash": "sha256-hBWuS24b0WiCaqclp93Ci9/r9+o0AoFNL+AcMH7LFgw=",
+        "owner": "OmerFarukOruc",
+        "repo": "nixos-config",
+        "rev": "15affa777f610e2404b64c29b6bf3d8ae26e62cc",
+        "type": "github"
+      },
+      "original": {
+        "owner": "OmerFarukOruc",
+        "repo": "nixos-config",
+        "rev": "15affa777f610e2404b64c29b6bf3d8ae26e62cc",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "inputs": {
         "nixpkgs-src": "nixpkgs-src"
@@ -110,6 +127,7 @@
       "inputs": {
         "devenv": "devenv",
         "git-hooks": "git-hooks",
+        "nixos-config": "nixos-config",
         "nixpkgs": "nixpkgs",
         "nodepkgs": "nodepkgs"
       }

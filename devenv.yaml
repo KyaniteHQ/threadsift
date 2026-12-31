@@ -8,3 +8,8 @@ inputs:
     inputs:
       nixpkgs:
         follows: nixpkgs
+  nixos-config:
+    url: github:OmerFarukOruc/nixos-config/15affa777f610e2404b64c29b6bf3d8ae26e62cc
+    flake: false
+imports:
+  - nixos-config/devenv/web

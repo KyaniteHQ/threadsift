@@ -7,7 +7,6 @@
 }:
 
 let
-  nixpkgsSource = toString pkgs.path;
   nodeTools = [
     config.languages.javascript.package
     pkgs.corepack
@@ -36,10 +35,6 @@ let
     ${env} pnpm exec playwright test --project=${project}
   '';
   port = name: toString config.processes.${name}.ports.http.value;
-  browsers = pkgs.playwright-driver.browsers.override {
-    withFirefox = false;
-    withWebkit = false;
-  };
   checkedScript =
     name: runtimeInputs: vars:
     pkgs.writeTextFile {
@@ -76,6 +71,8 @@ let
   ] { };
 in
 {
+  web.packageJson = ./package.json;
+
   languages.javascript = {
     enable = true;
     package = inputs.nodepkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}.nodejs_26;
@@ -83,19 +80,12 @@ in
 
   env = {
     CONTAINERS_STORAGE_CONF = (pkgs.formats.toml { }).generate "storage.conf" { storage = { }; };
-    PLAYWRIGHT_BROWSERS_PATH = "${browsers}";
-    NIXPKGS_GC_ROOT = builtins.appendContext nixpkgsSource {
-      ${nixpkgsSource} = {
-        path = true;
-      };
-    };
   };
 
   packages = [
     pkgs.corepack
     pkgs.jq
     pkgs.podman
-    browsers
   ]
   ++ testTools;
 

@@ -45,7 +45,7 @@
       "groupSlug": "oxlint"
     },
     {
-      "description": "@playwright/test must stay on the version of nixpkgs' playwright-driver, whose browsers devenv.nix puts on PLAYWRIGHT_BROWSERS_PATH; a newer npm version looks for browser builds that path does not hold, so it moves by hand with the devenv.lock update that moves playwright-driver",
+      "description": "@playwright/test must stay on the version of nixpkgs' playwright-driver, whose browsers the dev shell puts on PLAYWRIGHT_BROWSERS_PATH; a newer npm version looks for browser builds that path does not hold, so it moves by hand with the devenv.lock update that moves playwright-driver",
       "matchPackageNames": ["@playwright/test"],
       "enabled": false
     },
