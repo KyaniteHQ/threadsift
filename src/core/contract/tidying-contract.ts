@@ -18,6 +18,10 @@ export function tidySchema<Name extends z.ZodType>(name: Name) {
 
 export const TidyStepsSchema = tidySchema(z.string());
 
+export const RecordedStepsSchema = TidyStepsSchema.extend({ items: WholeCount.optional() });
+
+export type RecordedSteps = Readonly<z.infer<typeof RecordedStepsSchema>>;
+
 export type TidySteps = Readonly<z.infer<typeof TidyStepsSchema>>;
 
 const TidyingSchema = z.object({

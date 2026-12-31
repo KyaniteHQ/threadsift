@@ -1,8 +1,27 @@
+import { readFileSync } from "node:fs";
+
 import type { Plugin } from "vite";
 
+import { STYLE, THEME } from "../design/system/settings-table.ts";
 import { DARK_SCHEME, PAGE_SETTINGS, STORAGE_KEY } from "../design/system/settings.ts";
 
 const SERVE_ADDRESS = "/theme-script.js";
+
+const STYLE_COLOURS =
+  /\{\s*--bg: light-dark\((?<light>[^,]+), (?<dark>[^)]+)\);[\s\S]*\[data-theme="sepia"\] \{\s*--bg: (?<sepia>[^;]+);/u;
+
+function barColours(style: string): Readonly<Record<string, string>> {
+  const file = new URL(`../design/system/styles/${style}.css`, import.meta.url);
+  const colours = STYLE_COLOURS.exec(readFileSync(file, "utf8"))?.groups;
+
+  if (colours === undefined) throw new Error(`${style}.css does not set --bg for every Theme`);
+
+  return colours;
+}
+
+const BAR_COLOURS = Object.fromEntries(STYLE.options.map(({ id }) => [id, barColours(id)]));
+
+const DEFAULT_BAR = BAR_COLOURS[STYLE.default]?.["light"];
 
 function themeScript(): string {
   const rows = JSON.stringify(
@@ -18,7 +37,7 @@ function themeScript(): string {
     })),
   );
 
-  return `(function(){var s;try{s=JSON.parse(localStorage.getItem(${JSON.stringify(STORAGE_KEY)}))}catch(e){}s=s||{};for(var r of ${rows}){var o=r.options.find(function(o){return o.id===s[r.key]})||r.options.find(function(o){return o.id===r.default});document.documentElement.setAttribute(r.attribute,o.followsDevice?o.followsDevice[matchMedia(${JSON.stringify(DARK_SCHEME)}).matches?1:0]:o.id)}})()`;
+  return `(function(){var s;try{s=JSON.parse(localStorage.getItem(${JSON.stringify(STORAGE_KEY)}))}catch(e){}s=s||{};for(var r of ${rows}){var o=r.options.find(function(o){return o.id===s[r.key]})||r.options.find(function(o){return o.id===r.default});document.documentElement.setAttribute(r.attribute,o.followsDevice?o.followsDevice[matchMedia(${JSON.stringify(DARK_SCHEME)}).matches?1:0]:o.id)}var c=${JSON.stringify(BAR_COLOURS)},h=document.documentElement,m=document.querySelector("meta[name=theme-color]");function b(){m.content=c[h.getAttribute(${JSON.stringify(STYLE.attribute)})][h.getAttribute(${JSON.stringify(THEME.attribute)})]}b();new MutationObserver(b).observe(h,{attributeFilter:${JSON.stringify([STYLE.attribute, THEME.attribute])}})})()`;
 }
 
 export function themeScriptPlugin(): Plugin {
@@ -41,6 +60,9 @@ export function themeScriptPlugin(): Plugin {
 
       address = `/${this.getFileName(reference)}`;
     },
-    transformIndexHtml: () => [{ tag: "script", attrs: { src: address }, injectTo: "head" }],
+    transformIndexHtml: () => [
+      { tag: "meta", attrs: { name: "theme-color", content: DEFAULT_BAR }, injectTo: "head" },
+      { tag: "script", attrs: { src: address }, injectTo: "head" },
+    ],
   };
 }

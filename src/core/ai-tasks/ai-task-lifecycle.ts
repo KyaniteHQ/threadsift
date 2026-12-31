@@ -44,7 +44,7 @@ type Move = keyof typeof MOVES;
 
 const ABANDONED_AFTER_MS = DAY_MS;
 
-const ABANDONED_REFUSAL = "abandoned";
+export const ABANDONED_REFUSAL = "abandoned";
 
 const BOT_ERROR: AiRefusal = "bot-error";
 

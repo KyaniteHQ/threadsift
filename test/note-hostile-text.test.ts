@@ -176,8 +176,8 @@ const noteOf = (postText: string) =>
   itemNote(
     {
       id: 9,
-      source: "reddit",
-      kind: "reddit-post",
+      source: "x",
+      kind: "x-post",
       url: "https://example.com/",
       author: null,
       community: null,

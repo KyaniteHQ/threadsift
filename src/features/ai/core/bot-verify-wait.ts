@@ -1,7 +1,7 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 
-import { failedAiTask } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
+import { ABANDONED_REFUSAL, failedAiTask } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
 import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import { refusedAi } from "../../../core/contract/ai-contract.ts";
 import type { AiRefused } from "../../../core/contract/ai-contract.ts";
@@ -36,7 +36,8 @@ export type BotVerdict =
   | Extract<Verified, { readonly kind: "done" }>
   | Readonly<Pick<AiRefused, "kind" | "status"> & { reason: BotRefusal | "bot-busy" }>
   | { readonly kind: "send-timeout" }
-  | { readonly kind: "rejected-answer" };
+  | { readonly kind: "rejected-answer" }
+  | { readonly kind: "settings-changed" };
 
 export function asVerified(verdict: BotVerdict): Verified {
   switch (verdict.kind) {
@@ -46,6 +47,8 @@ export function asVerified(verdict: BotVerdict): Verified {
     case "send-timeout":
     case "rejected-answer":
       return refusedAi("timeout");
+    case "settings-changed":
+      return { kind: "refused", reason: "settings-changed", status: null };
     default:
       return verdict satisfies never;
   }
@@ -90,6 +93,8 @@ function timeoutOf(task: Readonly<Pick<AiTaskRow, "sentAt" | "answerRefusals">>)
 }
 
 function refusalOf(task: Readonly<AiTaskRow>): BotVerdict {
+  if (task.refusal === ABANDONED_REFUSAL) return { kind: "settings-changed" };
+
   const parsed = BotRefusalSchema.safeParse(task.refusal);
   const reason = parsed.success ? parsed.data : "unreachable";
 

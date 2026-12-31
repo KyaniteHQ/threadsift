@@ -102,6 +102,7 @@ const GrokBotTaskResultSchema = z.enum([
   "busy",
   "bot-error",
   "bad-answer",
+  "settings-changed",
 ]);
 
 export type GrokBotTaskResult = z.infer<typeof GrokBotTaskResultSchema>;

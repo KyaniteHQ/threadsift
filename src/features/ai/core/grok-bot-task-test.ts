@@ -34,6 +34,8 @@ function resultOf(verdict: Readonly<BotVerdict>): GrokBotTaskResult {
       return "send-timeout";
     case "rejected-answer":
       return "bad-answer";
+    case "settings-changed":
+      return "settings-changed";
     default:
       return verdict satisfies never;
   }

@@ -52,8 +52,8 @@ export const X_NOTICES: Readonly<Record<XNoticeKey, string>> = {
     "Threadsift can’t open your Grok Bot’s saved key. Save it again under Grok Bot in Settings.",
   "bot-address-refused":
     "Your Grok Bot’s saved address isn’t a public HTTPS address. Change it under Grok Bot in Settings.",
-  "bot-timed-out": "Your Grok Bot doesn’t answer. Threadsift tries again every day.",
-  "bot-failed": "Your Grok Bot doesn’t answer. Threadsift tries again every day.",
+  "bot-timed-out": "Your Grok Bot doesn’t answer.",
+  "bot-failed": "Your Grok Bot doesn’t answer.",
   "bot-unavailable": "Grok Bot said it can’t read this X post.",
   "api-not-set-up": NO_X_READER_LINE,
   ...X_API_NOTICES,
@@ -67,3 +67,17 @@ export const X_NOTICES: Readonly<Record<XNoticeKey, string>> = {
   "x-unreadable": "This post couldn’t be read.",
   "x-kept": "This post couldn’t be read, so the saved copy was kept.",
 };
+
+const TRIED_DAILY: ReadonlySet<string> = new Set<XReadNote>([
+  "bot-timed-out",
+  "bot-failed",
+  "api-key-rejected",
+  "api-not-enrolled",
+  "api-ip-blocked",
+  "api-out-of-credits",
+  "api-unreachable",
+]);
+
+export function dailyNote(cause: string | null): string | null {
+  return cause !== null && TRIED_DAILY.has(cause) ? "Threadsift tries again every day." : null;
+}

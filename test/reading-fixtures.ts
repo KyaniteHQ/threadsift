@@ -96,7 +96,7 @@ export async function published(
 ) {
   const { writes } = await publishFetched(
     core,
-    { itemId },
+    { itemId, address: ARTICLE.url },
     {
       concluded: {
         status: "ok",

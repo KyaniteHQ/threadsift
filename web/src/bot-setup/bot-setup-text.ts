@@ -86,6 +86,7 @@ export const TASK_RESULT_TEXT = {
   "bot-error":
     "The bot took the task but reported an error. Check the bot in Grok, then try again.",
   "bad-answer": "The bot didn’t send a readable digest. Check the bot in Grok, then try again.",
+  "settings-changed": "Grok Bot’s settings changed during the test. Try again.",
   "not-configured": GROK_BOT_TEXT.resultNotConfigured,
   "secret-missing": SECRET_KEY_MISSING,
 } as const satisfies Record<GrokBotTaskResult, string>;

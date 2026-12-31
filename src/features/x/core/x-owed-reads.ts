@@ -34,6 +34,10 @@ export function owedXRead() {
   return and(OWES_A_READ, not(itemPaid(items.id)), not(hasOpenJob("fetch"))) ?? sql`0`;
 }
 
+export function readDaily(): SQL {
+  return sql`(${OWES_A_READ} and not ${itemPaid(items.id)} and ${xReaderSaved()})`;
+}
+
 export function xReadSince(then: Readonly<SQLWrapper>): SQL {
   return sql`exists (select 1 from ${items} where ${and(eq(items.kind, "x-post"), gte(items.fetchedAt, then), HOLDS_POST)})`;
 }

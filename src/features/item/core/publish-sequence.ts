@@ -30,6 +30,7 @@ type HandText = Partial<Settled> & Pick<ItemRow, "postText" | "reason" | "source
 
 interface Sequence {
   readonly fields: Readonly<Settled | HandText> & Readonly<Partial<Pick<ItemRow, "postTextKey">>>;
+  readonly shownCommunity?: string | null | undefined;
   readonly supplied: SuppliedChange;
   readonly closing: ReadonlyArray<BatchItem<"sqlite">>;
   readonly beforeParts: ReadonlyArray<BatchItem<"sqlite">>;
@@ -63,11 +64,11 @@ function textWrites(
 function sequenced(
   db: Database,
   at: Readonly<ItemAt>,
-  { fields, supplied, closing, beforeParts, afterParts, files }: Readonly<Sequence>,
+  { fields, shownCommunity, supplied, closing, beforeParts, afterParts, files }: Readonly<Sequence>,
   text: Readonly<StoredText> | null,
 ): SettledOutcome {
   const { where, owner } = at;
-  const { title, author, community } = fields;
+  const { title, author } = fields;
   const stores = text !== null;
   const raised = stores && isReplaced(text.compared);
 
@@ -81,7 +82,12 @@ function sequenced(
         .where(where),
       ...suppliedChanged(db, where, supplied),
       ...beforeParts,
-      ...fetchedPartWrites(db, where, { title, author, community, postText: text?.postText }),
+      ...fetchedPartWrites(db, where, {
+        title,
+        author,
+        community: shownCommunity,
+        postText: text?.postText,
+      }),
       ...afterParts,
       ...(text === null ? [] : textWrites(db, owner, text)),
     ],

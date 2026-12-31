@@ -1,6 +1,6 @@
 import { and } from "drizzle-orm";
 
-import { TidyStepsSchema } from "../../../core/contract/tidying-contract.ts";
+import { RecordedStepsSchema } from "../../../core/contract/tidying-contract.ts";
 import type { Tidying } from "../../../core/contract/tidying-contract.ts";
 import {
   canBeUndone,
@@ -26,8 +26,13 @@ const TRIES_MAX = 3;
 export async function readTidyings(db: Database): Promise<ReadonlyArray<Tidying>> {
   const standing = await standingTidyings(db);
 
-  return standing.map(({ id, caller, items: changed, steps }) => {
-    const { topics, moves, tags } = TidyStepsSchema.parse(JSON.parse(steps));
+  return standing.map(({ id, caller, left, steps }) => {
+    const {
+      topics,
+      moves,
+      tags,
+      items: changed = left,
+    } = RecordedStepsSchema.parse(JSON.parse(steps));
 
     return {
       id,

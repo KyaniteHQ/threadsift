@@ -15,10 +15,10 @@ import { digests, highlights, itemTags, items, notes, tags } from "../../../core
 import { storedFilesOfItems } from "../../item/core/media-reads.ts";
 import { POST_TEXT_FILE, postTextOf } from "../../item/core/post-text.ts";
 import {
-  STORED_COMMENTS,
+  NOTED_COMMENT_BYTES,
   STORED_THREAD_COLUMNS,
-  keptNodesOfItem,
-  keptRowsOfItems,
+  notedNodesOfItem,
+  notedRowsOfItems,
 } from "../../item/core/thread-read.ts";
 import { itemFilePlan } from "./item-files.ts";
 import type { PlannedItemFiles } from "./item-files.ts";
@@ -71,7 +71,7 @@ function plannedReads(db: Database, itemIds: ReadonlyArray<number>) {
       .from(highlights)
       .where(among(highlights.itemId, itemIds))
       .orderBy(asc(highlights.itemId), asc(highlights.id)),
-    keptRowsOfItems(db, itemIds),
+    notedRowsOfItems(db, itemIds),
     storedFilesOfItems(db, itemIds),
   ] as const);
 }
@@ -104,8 +104,10 @@ async function readItemPlans(
             highlights: highlightsOf.get(row.id) ?? [],
             note: row.noteBody,
           },
-          keptNodes: () =>
-            row.hasThread ? keptNodesOfItem(commentsOf.get(row.id) ?? [], row.threadPublished) : [],
+          commentNodes: () =>
+            row.hasThread
+              ? notedNodesOfItem(commentsOf.get(row.id) ?? [], row.threadPublished)
+              : [],
           postTextKey: row.postTextKey,
           storedFiles: filesOf.get(row.id) ?? [],
         }),
@@ -119,14 +121,12 @@ const PLANS_AT_ONCE = 100;
 
 const PLANNED_BYTES = 1024 * 1024;
 
-const COMMENT_BYTES = 256;
-
 interface SizedItem {
   readonly id: number;
   readonly bytes: number;
 }
 
-const PLAN_BYTES = sql<number>`coalesce(octet_length(${items.postText}), 0) + ${STORED_COMMENTS} * ${COMMENT_BYTES}`;
+const PLAN_BYTES = sql<number>`coalesce(octet_length(${items.postText}), 0) + ${NOTED_COMMENT_BYTES}`;
 
 type Group = ReadonlyArray<number>;
 

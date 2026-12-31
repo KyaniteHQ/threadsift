@@ -2,10 +2,17 @@ import { eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
+import { communityName, communityOf } from "../../../core/contract/link-place.ts";
+import { parseLink } from "../../../core/contract/links.ts";
 import { X_POST_ABSENT } from "../../../core/contract/x-read-note.ts";
 import { digestAfterFetch } from "../../../core/digest-state/digest-opening.ts";
 import { DROP_SUPPLIED, suppliedChangeOf } from "../../../core/digest-state/supplied-digest.ts";
-import type { AnchoredOutcome, JobFiles, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
+import type {
+  AnchoredOutcome,
+  ClaimedIntakeJob,
+  JobFiles,
+  SettledOutcome,
+} from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { items } from "../../../core/schema/schema.ts";
@@ -52,11 +59,28 @@ function fetchedRows(
   ];
 }
 
-export function publishFetched(
+async function shownCommunityOf(
+  db: Database,
+  { itemId, address }: Readonly<Pick<ClaimedIntakeJob, "itemId" | "address">>,
+  community: string | null | undefined,
+): Promise<string | null | undefined> {
+  if (community === undefined || parseLink(address).source !== "reddit") return undefined;
+
+  if (community !== null) return communityName(community);
+
+  const [link] = await db
+    .select({ source: items.source, originalUrl: items.originalUrl })
+    .from(items)
+    .where(eq(items.id, itemId));
+
+  return link === undefined ? undefined : communityOf({ ...link, community });
+}
+
+export async function publishFetched(
   ports: Readonly<Pick<Ports, "db" | "files">>,
-  job: Readonly<{ itemId: number }>,
+  job: Readonly<Pick<ClaimedIntakeJob, "itemId" | "address">>,
   content: Readonly<FetchedContent>,
-): Promise<SettledOutcome> | SettledOutcome {
+): Promise<SettledOutcome> {
   const { db } = ports;
   const { concluded, columns, images, files, supplied, replaced } = content;
   const { postText, ...settled } = settle(concluded, Date.now());
@@ -70,6 +94,7 @@ export function publishFetched(
   };
   const sequence = {
     fields: { ...settled, ...columns },
+    shownCommunity: await shownCommunityOf(db, job, settled.community),
     supplied: concluded.note === X_POST_ABSENT.note ? DROP_SUPPLIED : suppliedChangeOf(supplied),
     closing: [
       ...(storesText ? [] : [unreadPageDigestDropped(db, job.itemId)]),

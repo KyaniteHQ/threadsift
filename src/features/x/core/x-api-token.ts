@@ -24,10 +24,10 @@ import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
 import { xApiSettings } from "../../../core/schema/schema.ts";
-import { CREDITS_PATH, balanceUsdOf } from "./x-api-credits.ts";
+import { CREDITS_PATH, balanceMicrosOf, balanceUsdOf } from "./x-api-credits.ts";
 import { meteredUsageRead } from "./x-api-metered.ts";
 import { spentOn, utcDayOf } from "./x-api-spend.ts";
-import { balanceForgotten } from "./x-check-state.ts";
+import { balanceForgotten, balanceLearned } from "./x-check-state.ts";
 import { checkView } from "./x-check-view.ts";
 
 type XApiPorts = Pick<Ports, "db" | "secrets">;
@@ -43,6 +43,7 @@ export type XApiAuth =
 
 export interface XApiSaved {
   readonly auth: XApiAuth;
+  readonly sealed: string | null;
   readonly limits: XApiLimits;
 }
 
@@ -76,7 +77,7 @@ export async function xApiAuthOf(
 export async function loadXApi({ db, secrets }: Readonly<XApiPorts>): Promise<XApiSaved> {
   const [row] = await db.select().from(xApiSettings).where(eq(xApiSettings.id, 1));
 
-  if (row === undefined) return { auth: NONE, limits: DEFAULT_LIMITS };
+  if (row === undefined) return { auth: NONE, sealed: null, limits: DEFAULT_LIMITS };
 
   const limits = {
     itemLimitMicros: row.itemLimitMicros,
@@ -84,7 +85,11 @@ export async function loadXApi({ db, secrets }: Readonly<XApiPorts>): Promise<XA
     checkLimitMicros: row.checkLimitMicros,
   };
 
-  return { auth: await xApiAuthOf(secrets, row.sealedToken), limits };
+  return {
+    auth: await xApiAuthOf(secrets, row.sealedToken),
+    sealed: row.sealedToken,
+    limits,
+  };
 }
 
 function tokenStateOf(
@@ -198,7 +203,7 @@ export async function verifyXApiToken(
 ): Promise<XApiVerifyResult> {
   if (ports.secrets === null) return refusedXApi("secret-missing");
 
-  const { auth, limits } = await loadXApi(ports);
+  const { auth, sealed, limits } = await loadXApi(ports);
 
   if (auth.kind !== "token") return refusedXApi(missingToken(auth.kind));
 
@@ -217,6 +222,13 @@ export async function verifyXApiToken(
   if (answer.kind === "refused") return refusedXApi(answer.reason, answer.status);
 
   const balanceUsd = balanceUsdOf(answer.text);
+  const micros = balanceMicrosOf(answer.text);
 
-  return balanceUsd === null ? refusedXApi("api-answer-refused") : { kind: "verified", balanceUsd };
+  if (balanceUsd === null || micros === null) return refusedXApi("api-answer-refused");
+
+  const sameToken = sql`exists (select 1 from ${xApiSettings} where ${xApiSettings.sealedToken} = ${sealed})`;
+
+  await evenIfOvertaken(balanceLearned(ports.db, micros, sameToken));
+
+  return { kind: "verified", balanceUsd };
 }

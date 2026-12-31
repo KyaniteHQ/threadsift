@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { AiRefusedSchema, CliRecommendationSchema } from "./ai-contract.ts";
+import { AiRefusalSchema, AiRefusedSchema, CliRecommendationSchema } from "./ai-contract.ts";
 import { READABLE_TEXT } from "./digest-text.ts";
 import { isReadableText } from "./plain-text.ts";
 import {
@@ -121,6 +121,12 @@ export const VerifiedDigestSchema = z.object(READABLE_TEXT);
 
 export type VerifiedDigest = z.infer<typeof VerifiedDigestSchema>;
 
+const VerifyRefusedSchema = AiRefusedSchema.extend({
+  reason: z.enum([...AiRefusalSchema.options, "settings-changed"]),
+});
+
+export type VerifyRefused = z.infer<typeof VerifyRefusedSchema>;
+
 export const VerifyResultSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("done"),
@@ -133,5 +139,5 @@ export const VerifyResultSchema = z.discriminatedUnion("kind", [
         "The models that answered, as Claude Code reported them. Absent for Codex and Grok Bot.",
       ),
   }),
-  AiRefusedSchema,
+  VerifyRefusedSchema,
 ]);
