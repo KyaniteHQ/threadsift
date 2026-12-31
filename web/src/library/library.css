@@ -350,6 +350,9 @@ fieldset.fl-group {
   width: fit-content;
   font-size: var(--t-meta);
 }
+.it :is(.it-note .btn, .it-topic-link):focus-visible {
+  outline-offset: -2px;
+}
 .it-topic-link,
 .wl-url {
   position: relative;

@@ -27,9 +27,15 @@ export function BarsAway({ frame }: Readonly<{ frame: RefObject<HTMLElement | nu
       element.toggleAttribute(AWAY, place > before && place > NEAR_TOP);
     };
 
+    const pages = new MutationObserver(() => {
+      element.removeAttribute(AWAY);
+    });
+
+    pages.observe(element, { childList: true });
     element.addEventListener("scroll", scrolled, { capture: true, passive: true });
 
     return () => {
+      pages.disconnect();
       element.removeEventListener("scroll", scrolled, { capture: true });
       element.removeAttribute(AWAY);
     };

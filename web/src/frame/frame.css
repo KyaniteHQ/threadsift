@@ -28,15 +28,13 @@
 .app[data-bp~="narrow"] .frame {
   --bars-below: calc(var(--tabs-h) + env(safe-area-inset-bottom));
 
-  > :is(.lib, .pg) {
+  > :is(.lib, .pg:not([data-column="notice"])) {
     grid-row: 1 / -1;
     padding-block: var(--mast-h) var(--bars-below);
     scroll-padding-block: calc(var(--mast-h) + var(--s6)) calc(var(--bars-below) + var(--s6));
   }
   &[data-bars-away]
-    :is(.masthead, .mh-tabs, .rd-bar):not(
-      :has(:focus-visible, [aria-expanded="true"], .paste-card)
-    ) {
+    :is(.masthead, .rd-bar):not(:has(:focus-visible, [aria-expanded="true"], .paste-card)) {
     translate: 0 calc(-100% - var(--hw));
   }
   &[data-bars-away] .mh-tabs:not(:has(:focus-visible)) {
