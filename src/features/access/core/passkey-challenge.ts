@@ -13,7 +13,11 @@ const HMAC = { name: "HMAC", hash: "SHA-256" };
 
 const encoder = new TextEncoder();
 
-export type ChallengeUse = "sign-in" | `add/${string}`;
+export type ChallengeUse =
+  | "sign-in"
+  | `add/${string}`
+  | `add-quiet/${string}`
+  | `confirm/${string}`;
 
 export interface ReadChallenge {
   readonly digest: string;

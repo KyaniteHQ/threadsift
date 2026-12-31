@@ -7,6 +7,7 @@ import { filled } from "../web/src/base/filled.ts";
 import { libraryHeading, signIn, signOut } from "./access-flow.ts";
 
 const NAME = "Smoke device";
+const UNNAMED = "Passkey";
 
 async function passkeyDevice(page: Page) {
   const client = await page.context().newCDPSession(page);
@@ -28,6 +29,8 @@ async function passkeyDevice(page: Page) {
 
       return credentials;
     },
+    touched: (enabled: boolean) =>
+      client.send("WebAuthn.setAutomaticPresenceSimulation", { authenticatorId, enabled }),
     recognizesOwner: (isUserVerified: boolean) =>
       client.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified }),
   };
@@ -43,10 +46,10 @@ export async function passkeyOnThisDevice(library: Page, key: string): Promise<v
   const keyBeside = (control: Locator) =>
     page.locator("form", { has: control }).getByLabel(OWNER_KEY.title, { exact: true });
   const add = async (typedKey: string) => {
-    await name.fill(NAME);
-    await keyBeside(name).fill(typedKey);
+    await keyBeside(button(PASSKEY.add)).fill(typedKey);
     await button(PASSKEY.add).click();
   };
+  const rowOf = (text: string) => page.getByRole("listitem").filter({ hasText: text });
 
   const device = await passkeyDevice(page);
   await page.goto(home.origin);
@@ -56,24 +59,43 @@ export async function passkeyOnThisDevice(library: Page, key: string): Promise<v
   await expect(page.getByText(OWNER_KEY.currentWrong)).toBeVisible();
   expect(await device.held(), "the passkeys of a device that was not asked").toEqual([]);
   await add(key);
-  const row = page.getByRole("listitem").filter({ hasText: NAME });
-  await expect(row).toBeVisible();
+  await expect(rowOf(UNNAMED)).toBeVisible();
+  await button(filled(PASSKEY.renameNamed, { name: UNNAMED })).click();
+  await name.fill(NAME);
+  await button(PASSKEY.renameSave).click();
+  await expect(rowOf(NAME)).toBeVisible();
   await add(key);
   await expect(page.getByText(PASSKEY.already)).toBeVisible();
 
+  await device.touched(false);
   await signOut(page);
+  await expect(button(PASSKEY.signIn)).toBeVisible();
   await device.recognizesOwner(false);
+  await device.touched(true);
   await button(PASSKEY.signIn).click();
   await expect(page.getByText(PASSKEY.stopped)).toBeVisible();
   await device.recognizesOwner(true);
+  await page.reload();
+  await expect(
+    libraryHeading(page),
+    "the library opened from the browser's autofill",
+  ).toBeVisible();
+
+  await device.touched(false);
+  await signOut(page);
+  await expect(button(PASSKEY.signIn)).toBeVisible();
+  await device.touched(true);
   await button(PASSKEY.signIn).click();
   await expect(libraryHeading(page)).toBeVisible();
 
   await page.goto(settings);
   await button(filled(PASSKEY.removeNamed, { name: NAME })).click();
-  await keyBeside(button(PASSKEY.removeConfirm)).fill(key);
-  await button(PASSKEY.removeConfirm).click();
-  await expect(row).toHaveCount(0);
+  await page
+    .locator("form", { has: button(PASSKEY.removeConfirm) })
+    .getByRole("button", { name: PASSKEY.otherWay, exact: true })
+    .click();
+  await expect(rowOf(NAME)).toHaveCount(0);
+  expect(await device.held(), "the passkeys left on the device").toEqual([]);
   await signOut(page);
   await expect(button(PASSKEY.signIn)).toHaveCount(0);
   await page.close();

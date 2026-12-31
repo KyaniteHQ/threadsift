@@ -1,8 +1,9 @@
-import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
+import { useId } from "react";
 
 import { LOGIN, OWNER_KEY } from "../base/access-text.ts";
 import { RESET_PATH } from "../base/address.ts";
 import { useFocusOnMount } from "../base/use-form.ts";
+import { supportsPasskeys } from "../data/passkey-browser.ts";
 import { AuthShell } from "../kit/AuthShell.tsx";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { OwnerKeyField, UsernameHint } from "../kit/OwnerKeyField.tsx";
@@ -21,13 +22,16 @@ export function LoginScreen({
   notice: string | undefined;
 }>) {
   const { key, visibility, busy, onSubmit } = useLogin(signedIn);
-  const offered = passkey && browserSupportsWebAuthn();
-  useFocusOnMount(key.ref, !offered);
+  const offered = passkey && supportsPasskeys();
+  const heading = useId();
+  useFocusOnMount(key.ref);
 
   return (
     <AuthShell>
       <div className="stack">
-        <h1 className="door-title door-lead">{LOGIN.heading}</h1>
+        <h1 id={heading} className="door-title door-lead">
+          {LOGIN.heading}
+        </h1>
         {notice === undefined ? null : <p>{notice}</p>}
         <SettledAnnouncement text={notice ?? ""} />
         {offered ? <PasskeySignIn signedIn={signedIn} /> : null}
@@ -38,6 +42,8 @@ export function LoginScreen({
             label={OWNER_KEY.title}
             shown={visibility.shown}
             toggle={visibility.toggle}
+            describedBy={heading}
+            offersPasskeys={offered}
           />
           <div className="acts">
             <SwapButton
