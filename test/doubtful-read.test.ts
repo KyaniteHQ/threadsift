@@ -258,6 +258,7 @@ describe("the look of a page", () => {
     "429 Too Many Requests",
     "Verify you’re human",
     "Sign in | Example",
+    "Sign in - Example",
     "Sign in to GitHub · GitHub",
     "Log in to Example",
   ])("takes a short page with the title %s for a wall", (title) => {
@@ -275,6 +276,7 @@ describe("the look of a page", () => {
     "Sign up to the beta",
     "429 Too Many Requests: how to handle it",
     "Signing in without a password",
+    "Login-free apps",
   ])("takes a short article with the title %s for an article", (title) => {
     assert.equal(lookOf(title, short), "article");
   });

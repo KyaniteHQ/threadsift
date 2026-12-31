@@ -5,7 +5,7 @@ const WALL_LETTERS = 2500;
 
 const SUSPECT_LETTERS = 1500;
 
-const SITE_AFTER = String.raw`[\s.!?…]*(?:$|[|·–—-]\s*\S+(?:\s+\S+){0,3}$)`;
+const SITE_AFTER = String.raw`[\s.!?…]*(?:$|(?:[|·]|(?<=\s)[–—-]\s)\s*\S+(?:\s+\S+){0,3}$)`;
 
 const WALL_TITLES = [
   "just a moment|attention required|one moment, please|security check|vercel security checkpoint|robot check|bot verification|client challenge|human verification|pardon our interruption|ddos-guard|are you (?:a robot|human)",
