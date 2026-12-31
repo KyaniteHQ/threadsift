@@ -124,7 +124,7 @@ Install [Podman](https://podman.io/docs/installation). On macOS and Windows, sta
 2. Start the Instance:
 
    ```sh
-   podman run --detach --restart=unless-stopped --name threadsift --pull=newer --publish 127.0.0.1:8080:8080 --volume threadsift-data:/data --env-file "$HOME/threadsift.env" ghcr.io/kyanitehq/threadsift:main
+   podman run --detach --restart=always --name threadsift --pull=newer --publish 127.0.0.1:8080:8080 --volume threadsift-data:/data --env-file "$HOME/threadsift.env" ghcr.io/kyanitehq/threadsift:main
    ```
 
 3. Read the setup code:

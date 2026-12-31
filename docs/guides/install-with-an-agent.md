@@ -38,7 +38,7 @@ Use `podman`. If only Docker is installed, replace `podman` with `docker` in eve
 3. Start the Instance:
 
    ```sh
-   podman run --detach --restart=unless-stopped --name threadsift --pull=always --publish 127.0.0.1:8080:8080 --volume threadsift-data:/data --env-file "$HOME/threadsift.env" ghcr.io/kyanitehq/threadsift:main
+   podman run --detach --restart=always --name threadsift --pull=always --publish 127.0.0.1:8080:8080 --volume threadsift-data:/data --env-file "$HOME/threadsift.env" ghcr.io/kyanitehq/threadsift:main
    ```
 
 The address is `http://127.0.0.1:8080`, and the secrets file is `~/threadsift.env`. Continue with [Check it](#3-check-it).

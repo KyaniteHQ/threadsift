@@ -11,7 +11,7 @@ import { boundaryOf, boundedArguments } from "./codex-boundary.ts";
 import type { Boundary } from "./codex-boundary.ts";
 import { codexHomeOf, reserveCodexHome } from "./codex-home.ts";
 import type { CodexHome } from "./codex-home.ts";
-import { leftPicturesRemoved, takenPicture } from "./codex-pictures.ts";
+import { takenPicture } from "./codex-pictures.ts";
 import {
   bundledCatalog,
   inRunFolders,
@@ -246,8 +246,6 @@ export async function codexCli(environment: Readonly<CodexEnvironment>, slots: S
 
     return { provider: CODEX_PROVIDER, reason: "home-refused" } as const;
   }
-
-  await leftPicturesRemoved({ home, dataDir: environment.dataDir });
 
   const installation = { binary, home };
   const catalog = await bundledCatalog(installation);

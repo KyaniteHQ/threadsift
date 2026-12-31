@@ -1,13 +1,15 @@
-import { createReadStream } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import type { Dirent } from "node:fs";
-import { readdir, rm } from "node:fs/promises";
-import { join, resolve, sep } from "node:path";
+import { readdir, realpath, rm } from "node:fs/promises";
+import { join, sep } from "node:path";
 
 import { sniffImageType } from "../../core/contract/image-type.ts";
 import type { PictureRun } from "../../core/kernel/ai-runtime.ts";
 import { readWithin } from "../../core/kernel/capped.ts";
 import { bestEffort, readOrAssume, report } from "../../core/kernel/failure-log.ts";
 import type { ProcessEnd } from "./cli-process.ts";
+import { codexHomeOf } from "./codex-home.ts";
+import type { CodexHome } from "./codex-home.ts";
 import { threadOf, turnCompleted } from "./codex-protocol.ts";
 import { exitCode } from "./slotted-cli.ts";
 
@@ -27,15 +29,16 @@ function folderIn(parent: string, name: string | undefined) {
   return entryIn(parent, (entry) => entry.isDirectory() && entry.name === name);
 }
 
-export async function leftPicturesRemoved({
-  home,
-  dataDir,
-}: Readonly<{ home: string; dataDir: string }>): Promise<void> {
-  if (!home.startsWith(resolve(dataDir) + sep)) return;
+export async function leftPicturesRemoved(codex: Readonly<CodexHome>): Promise<void> {
+  await bestEffort(NOT_REMOVED, async () => {
+    const pictures = join(codexHomeOf(codex), PICTURES_FOLDER);
 
-  await bestEffort(NOT_REMOVED, () =>
-    rm(join(home, PICTURES_FOLDER), { recursive: true, force: true }),
-  );
+    if (!existsSync(pictures)) return;
+
+    const [home, data] = await Promise.all([realpath(codexHomeOf(codex)), realpath(codex.dataDir)]);
+
+    if (home.startsWith(data + sep)) await rm(pictures, { recursive: true, force: true });
+  });
 }
 
 export async function takenPicture(

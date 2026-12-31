@@ -8,6 +8,7 @@ import type { ClaudeEnvironment } from "./claude-code.ts";
 import { leftFoldersRemoved } from "./cli-process.ts";
 import { codexCli } from "./codex-cli.ts";
 import type { CodexEnvironment } from "./codex-cli.ts";
+import { leftPicturesRemoved } from "./codex-pictures.ts";
 import { loadFetchers } from "./fetcher-modules.ts";
 import { Slots } from "./slots.ts";
 
@@ -28,7 +29,7 @@ export async function startOperatorCode({
   claude,
   codex,
 }: Readonly<OperatorCodeOptions>): Promise<OperatorCode> {
-  await leftFoldersRemoved();
+  await Promise.all([leftFoldersRemoved(), leftPicturesRemoved(codex)]);
 
   const loaded = await loadFetchers(fetchers);
   const [claudeAdapter, codexAdapter] = await Promise.all([
