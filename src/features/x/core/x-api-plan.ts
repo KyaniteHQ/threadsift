@@ -64,15 +64,14 @@ export interface PlanFacts {
 
 export type Resources = Readonly<Pick<Charge, "posts" | "users">>;
 
-export type XApiRequest = {
-  readonly path: string;
-  readonly worst: Resources;
-} & (
+export type XApiAsked = { readonly worst: Resources } & (
   | { readonly step: "root" }
   | { readonly step: "quote"; readonly postId: string }
   | { readonly step: "author" }
   | { readonly step: "replies"; readonly minLikes: number | null }
 );
+
+export type XApiRequest = XApiAsked & { readonly path: string };
 
 export function cutByLimit(size: number, nextToken: string | null): boolean {
   return size < PAGE_MAX && nextToken !== null;

@@ -37,9 +37,21 @@ describe("what a paid X check counts once X tells the balance again", () => {
         DAY,
         RESERVED,
       );
+      instance.database.exec(
+        "insert or replace into x_checks (id, trigger, run, state, job_name, started_at, touched_at, ended_at, slice, ids, looked, removed, refreshed, attempts, reserved_micros, reserved_day, balance_micros) values (1, 'schedule', 'run', 'done', 'job', 1, 1, 1, 'all', 0, 0, 0, 0, 0, ?, ?, ?)",
+        RESERVED,
+        DAY,
+        BEFORE,
+      );
       await settledReservation(
         instance.core.db,
-        { balanceMicros: BEFORE, reservedMicros: RESERVED, reservedDay: DAY },
+        {
+          trigger: "schedule",
+          run: "run",
+          balanceMicros: BEFORE,
+          reservedMicros: RESERVED,
+          reservedDay: DAY,
+        },
         {
           request: fetch,
           origin: server.url,

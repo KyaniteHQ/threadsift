@@ -7,15 +7,27 @@ import { DAY_MS, HOUR_MS, startOfUtcDay } from "../src/core/contract/time-units.
 import { X_API_DAY_LIMIT_MICROS } from "../src/core/contract/x-api-contract.ts";
 import { itemSpentOn, utcDayOf } from "../src/features/x/core/x-api-spend.ts";
 import { atClock } from "./clock-fixtures.ts";
+import { exportedZip } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { tickedAt, until } from "./library-fixtures.ts";
+import { jobLoopIdle, tickedAt, until } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
-import { ROOT_ID, lookup, post, searchPage } from "./x-api-fixtures.ts";
+import { fresh, restoredVersion } from "./restore-generation-fixtures.ts";
+import { ROOT_ID, lookup, post, searchPage, user } from "./x-api-fixtures.ts";
 import { X_API_DEFAULT_LIMITS } from "./x-check-fixtures.ts";
 
 const LINK = `https://x.com/reader_one/status/${ROOT_ID}`;
 
 const LOOKUP = `/2/tweets/${ROOT_ID}`;
+
+const SEARCH = "/2/tweets/search/all";
+
+const REPLY_ID = "1900000000000000101";
+
+const REPLY = post({ id: REPLY_ID, authorId: "72", repliedTo: ROOT_ID });
+
+const USERS = [user("72", "reader_two")];
+
+const answered = () => Response.json(lookup(post({ id: ROOT_ID, replyCount: 1 })));
 
 const JobSchema = z.object({ state: z.string(), attempts: z.number() });
 
@@ -41,6 +53,16 @@ describe("a paid read of an X post whose answer was not saved", () => {
     assert.ok(row !== undefined);
 
     return row;
+  };
+
+  const posts = () => instance.database.rowCount("items", `post_text = 'Post ${ROOT_ID}'`);
+
+  const kept = () => instance.database.rowCount("x_api_answers");
+
+  const refusesSaves = () => {
+    instance.database.exec(
+      "create trigger refuse_save before update of fetched_at on items when new.fetched_at is not null begin select raise(abort, 'refused'); end",
+    );
   };
 
   const readerChosen = async (reader: string) => {
@@ -119,10 +141,8 @@ describe("a paid read of an X post whose answer was not saved", () => {
     await server.stop();
   });
 
-  it("is not paid again by itself, and Try again reads the post", async () => {
-    instance.database.exec(
-      "create trigger refuse_save before update of fetched_at on items when new.fetched_at is not null begin select raise(abort, 'refused'); end",
-    );
+  it("is not paid again when the save failed, because the kept answers are stored", async () => {
+    refusesSaves();
     await failedOnce();
 
     const paid = asked.length;
@@ -133,17 +153,122 @@ describe("a paid read of an X post whose answer was not saved", () => {
     await retried();
     assert.equal(asked.length, paid);
     assert.equal(await itemSpentOn(instance.core.db, item().id, utcDayOf(Date.now())), spent);
-    assert.equal(item().note, "api-not-repeated");
+    assert.deepEqual([item().note, posts(), kept()], [null, 1, 0]);
+  });
+
+  it("is not paid again when the version that paid kept no answer, and Try again reads the post", async () => {
+    refusesSaves();
+    await failedOnce();
+    instance.database.exec("drop trigger refuse_save");
+    instance.database.exec("delete from x_api_answers");
+
+    const paid = asked.length;
+
+    await retried();
+    assert.deepEqual([asked.length, item().note, posts()], [paid, "api-not-repeated", 0]);
 
     await instance.send("POST", "/api/v1/items", { url: LINK });
     await until("the post was read", item, ({ note }) => note === null);
-    assert.ok(asked.length > paid);
+    assert.equal(posts(), 1);
+  });
+
+  it("goes on with the calls that X did not bill", async () => {
+    refusesSaves();
+    answers = (path) => (path === LOOKUP ? answered() : new Response("no", { status: 401 }));
+    await failedOnce();
+    assert.deepEqual([asked, kept()], [[LOOKUP, SEARCH], 1]);
+
+    instance.database.exec("drop trigger refuse_save");
+    answers = (path) => (path === LOOKUP ? answered() : Response.json(searchPage([REPLY], USERS)));
+    await retried();
+    assert.deepEqual(asked, [LOOKUP, SEARCH, SEARCH]);
+    assert.deepEqual([item().note, posts(), kept()], [null, 1, 0]);
+    assert.equal(instance.database.rowCount("thread_comments", `body = 'Post ${REPLY_ID}'`), 1);
+  });
+
+  it("stores what was read when the process stopped during a later call, and does not pay for that call again", async () => {
+    const { promise: stopped, resolve: stop } = Promise.withResolvers<null>();
+
+    answers = async (path) => {
+      if (path === LOOKUP) return answered();
+
+      await stopped;
+
+      return Response.json(searchPage([REPLY], USERS));
+    };
+    assert.equal((await instance.send("POST", "/api/v1/items", { url: LINK })).status, 201);
+    await until(
+      "the replies were asked for",
+      () => asked.length,
+      (times) => times === 2,
+    );
+    instance.database.exec("update jobs set claim_expires = 0 where kind = 'fetch'");
+    await instance.tick();
+    await until("the fetch ended", fetchJob, (job) => job?.state === "done");
+    stop(null);
+    await jobLoopIdle(instance);
+    assert.deepEqual(asked, [LOOKUP, SEARCH]);
+    assert.deepEqual([item().note, posts(), kept()], ["api-replies-unanswered", 1, 0]);
+  });
+
+  it("sends each call once when a second run takes the job while the first still reads", async () => {
+    const { promise: stopped, resolve: stop } = Promise.withResolvers<null>();
+
+    answers = async (path) => {
+      if (path !== LOOKUP) return Response.json(searchPage([REPLY], USERS));
+
+      await stopped;
+
+      return answered();
+    };
+    assert.equal((await instance.send("POST", "/api/v1/items", { url: LINK })).status, 201);
+    await until(
+      "the post was asked for",
+      () => asked.length,
+      (times) => times === 1,
+    );
+    instance.database.exec("update jobs set claims = claims + 1 where kind = 'fetch'");
+    stop(null);
+    await until(
+      "the answer is kept",
+      () => instance.database.rowCount("x_api_answers", "answer is not null"),
+      (answersKept) => answersKept === 1,
+    );
+    instance.database.exec("update jobs set claim_expires = 0 where kind = 'fetch'");
+    await instance.tick();
+    await jobLoopIdle(instance);
+    assert.deepEqual([asked, posts(), item().note], [[LOOKUP, SEARCH], 1, null]);
+  });
+
+  it("is not opened by itself in a restored library, where the charge is not recorded", async (t) => {
+    const paidFor = ["bot-not-set-up", "x-post-absent", null];
+
+    for (const [at, note] of paidFor.entries()) {
+      const url = `https://x.com/i/status/190000000000000040${String(at)}`;
+
+      instance.database.exec(
+        "insert into items (source, kind, normalized_url, original_url, saved_at, fetch_result, x_note) values ('x', 'x-post', ?1, ?1, 1, 'not-requested', ?2)",
+        url,
+        note,
+      );
+    }
+    instance.database.exec(
+      "insert into x_api_item_spend (item_id, day, micros) select id, '2026-01-01', 5000 from items where x_note is not null",
+    );
+
+    const target = await fresh(t);
+
+    await restoredVersion(target, await exportedZip(instance));
+    assert.deepEqual(
+      target.database
+        .rows(ItemSchema, "select id, x_note as note from items order by normalized_url")
+        .map(({ note }) => note),
+      ["api-not-repeated", "x-post-absent", null],
+    );
   });
 
   it("is not paid again when the UTC day changed before the retry", async () => {
-    instance.database.exec(
-      "create trigger refuse_save before update of fetched_at on items when new.fetched_at is not null begin select raise(abort, 'refused'); end",
-    );
+    refusesSaves();
     await failedOnce();
 
     const paid = asked.length;
@@ -164,7 +289,7 @@ describe("a paid read of an X post whose answer was not saved", () => {
     }
 
     assert.equal(asked.length, paid);
-    assert.equal(item().note, "api-not-repeated");
+    assert.deepEqual([item().note, posts()], [null, 1]);
   });
 
   it("is not paid again when the process stopped during the read and starts again two days later", async () => {

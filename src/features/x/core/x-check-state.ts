@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { MINUTE_MS } from "../../../core/contract/time-units.ts";
@@ -134,13 +134,36 @@ interface Recorded {
   readonly jobId?: string;
   readonly balanceMicros?: number | undefined;
   readonly attempts?: number | undefined;
-  readonly reservation?: Reservation;
+}
+
+export function runLive(fence: Readonly<Fence>) {
+  return sql`exists (select 1 from ${xChecks} where ${and(fenced(fence), inArray(xChecks.state, LIVE))})`;
+}
+
+export function reservationRecorded(
+  db: Database,
+  fence: Readonly<Fence>,
+  { micros, day }: Readonly<Reservation>,
+  now: number,
+) {
+  return db
+    .update(xChecks)
+    .set({ touchedAt: now, reservedMicros: micros, reservedDay: day })
+    .where(and(fenced(fence), inArray(xChecks.state, LIVE)));
+}
+
+export function reservationHeld(row: Fence) {
+  return sql`exists (select 1 from ${xChecks} where ${and(fenced(row), gt(xChecks.reservedMicros, 0), inArray(xChecks.state, ["done", "failed"]))})`;
+}
+
+export function reservationTaken(db: Database, row: Fence) {
+  return db.update(xChecks).set({ reservedMicros: 0 }).where(fenced(row));
 }
 
 export async function recordedRun(
   db: Database,
   fence: Readonly<Fence>,
-  { now, jobId, balanceMicros, attempts, reservation }: Readonly<Recorded>,
+  { now, jobId, balanceMicros, attempts }: Readonly<Recorded>,
   lease: Readonly<CheckLease>,
 ): Promise<boolean> {
   const guard = holdsOpenLibrary(db, lease);
@@ -152,8 +175,6 @@ export async function recordedRun(
       jobId: jobId ?? sql`${xChecks.jobId}`,
       balanceMicros: balanceMicros ?? sql`${xChecks.balanceMicros}`,
       attempts: attempts ?? sql`${xChecks.attempts}`,
-      reservedMicros: reservation?.micros ?? sql`${xChecks.reservedMicros}`,
-      reservedDay: reservation?.day ?? sql`${xChecks.reservedDay}`,
     })
     .where(and(fenced(fence), inArray(xChecks.state, LIVE), guard))
     .returning({ id: xChecks.id });

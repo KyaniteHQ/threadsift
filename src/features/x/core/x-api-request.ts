@@ -43,7 +43,7 @@ export interface XApiSent {
   readonly delivery: Delivery;
 }
 
-const UNREACHABLE: XApiAnswer = { kind: "refused", reason: "api-unreachable", status: null };
+export const UNREACHABLE: XApiAnswer = { kind: "refused", reason: "api-unreachable", status: null };
 
 function headersOf(token: string, body: Readonly<XApiBody> | undefined): Headers {
   const headers = new Headers({

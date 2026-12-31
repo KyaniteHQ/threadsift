@@ -31,7 +31,8 @@ const LIBRARY = `
 it("keeps every job of an Item with its number, and ends an open Export", () => {
   using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-migration-"));
   const file = olderLibrary(folder.path, NEXT, LIBRARY);
-  const itemJobs = "select * from jobs where item_id is not null order by id";
+  const itemJobs =
+    "select id, kind, item_id, export_id, restore_id, address, state, attempts, stale_requeues, attempt_generation, attempt_supplied, next_attempt_at, claim_expires, wait_reason from jobs where item_id is not null order by id";
   const before = reading(file, (table) => table(itemJobs));
 
   converted(file);

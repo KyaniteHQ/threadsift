@@ -72,6 +72,6 @@ On Cloudflare the previous Worker serves the migrated database until the new one
 
 ## Files
 
-- A file key names its job and attempt and is written once. So only Digest jobs, which write no file, may start their attempts again.
+- A file key names its job and the number of the claim (`jobs.claims`), and is written once.
 - A finish that throws deletes nothing, because the batch may have committed.
 - Deleting an Item deletes no file. The sweep collects them, because an Item restored under the same id could otherwise lose its files.

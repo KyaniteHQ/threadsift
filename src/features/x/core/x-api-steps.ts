@@ -1,5 +1,5 @@
 import { X_API_BUDGET_WAIT, X_API_RATE_WAIT } from "../../../core/contract/job-contract.ts";
-import { startOfNextUtcDay } from "../../../core/contract/time-units.ts";
+import { DAY_MS } from "../../../core/contract/time-units.ts";
 import { X_POST_ABSENT } from "../../../core/contract/x-read-note.ts";
 import type { XStoppedReadNote } from "../../../core/contract/x-read-note.ts";
 import type { Fetched } from "../../source/core/details.ts";
@@ -8,7 +8,7 @@ import type { XApiAnswer } from "./x-api-answer.ts";
 import { threadOf } from "./x-api-map.ts";
 import type { XApiReads } from "./x-api-map.ts";
 import type { Metered } from "./x-api-metered.ts";
-import type { XApiRequest } from "./x-api-plan.ts";
+import type { XApiAsked } from "./x-api-plan.ts";
 import { parsedLookup, parsedPage, rootState } from "./x-api-posts.ts";
 import { lessSpentThan } from "./x-api-spend.ts";
 import { ANSWER_REFUSED } from "./x-api-stored.ts";
@@ -56,7 +56,7 @@ export function unaffordable(
         kind: "ended",
         fetched: {
           status: "waiting",
-          until: startOfNextUtcDay(Date.now()),
+          until: Date.parse(seen.day) + DAY_MS,
           limited: false,
           wait: X_API_BUDGET_WAIT,
           readyWhen: lessSpentThan(seen.day, seen.micros),
@@ -92,7 +92,7 @@ function quoteStep(reads: Readonly<XApiReads>, postId: string, text: string): St
       };
 }
 
-function laterStep(reads: Readonly<XApiReads>, request: Readonly<XApiRequest>, text: string): Step {
+function laterStep(reads: Readonly<XApiReads>, request: Readonly<XApiAsked>, text: string): Step {
   if (request.step === "root") return rootStep(reads, text);
 
   if (request.step === "quote") return quoteStep(reads, request.postId, text);
@@ -136,7 +136,7 @@ function failedStep(
 
 export function appliedStep(
   reads: Readonly<XApiReads>,
-  request: Readonly<XApiRequest>,
+  request: Readonly<XApiAsked>,
   { answer, charge }: Readonly<Metered>,
 ): Step {
   return answer.kind === "ok"

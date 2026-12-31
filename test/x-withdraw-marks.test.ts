@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { it, vi } from "vitest";
 
 import { HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
-import { X_API_POST_MICROS } from "../src/core/contract/x-api-contract.ts";
-import { highlights, xChecks } from "../src/core/schema/schema.ts";
+import { X_API_POST_MICROS, X_API_USAGE_READ_MICROS } from "../src/core/contract/x-api-contract.ts";
+import { highlights, xApiSpend, xChecks } from "../src/core/schema/schema.ts";
 import { utcDayOf } from "../src/features/x/core/x-api-spend.ts";
 import { underCheckLease } from "../src/features/x/core/x-check-lease.ts";
 import { checkReserved, checkSpentOn } from "../src/features/x/core/x-check-spend.ts";
@@ -14,6 +14,7 @@ import type { Instance } from "./instance.ts";
 import { container, opens, storedVersions } from "./reading-fixtures.ts";
 import {
   JOB,
+  checkedByX,
   checkedInstance,
   limitedToOnePost,
   savedPost,
@@ -303,3 +304,33 @@ for (const [name, { trigger, start }] of Object.entries(STARTS)) {
     assert.equal(instance.database.rowCount("thread_comments"), 1);
   });
 }
+
+it("releases once what an ended Daily check left reserved", async (t) => {
+  const { instance, sent } = await checkedByX(t, { balance: 5 });
+  const { core } = instance;
+  const at = Date.UTC(2030, 0, 1, 12);
+  const day = utcDayOf(at);
+  const reservedMicros = 900_000;
+
+  await core.db.insert(xApiSpend).values({ day, checkMicros: 2 * reservedMicros });
+  await core.db.insert(xChecks).values({
+    ...SCHEDULED,
+    state: "done",
+    startedAt: at,
+    touchedAt: at,
+    endedAt: at,
+    reservedMicros,
+    reservedDay: day,
+    balanceMicros: 5_000_000,
+  });
+
+  const asks = () => sent.filter((call) => call.endsWith("/credits")).length;
+
+  await runXCheck(core, at + MINUTE_MS);
+
+  const counted = await checkSpentOn(core.db, day);
+
+  assert.deepEqual([asks(), counted], [1, reservedMicros + X_API_USAGE_READ_MICROS]);
+  await runXCheck(core, at + 2 * MINUTE_MS);
+  assert.deepEqual([asks(), await checkSpentOn(core.db, day)], [1, counted]);
+});

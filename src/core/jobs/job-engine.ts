@@ -105,6 +105,7 @@ async function claim(
     .update(jobs)
     .set({
       state: "running",
+      claims: sql`${jobs.claims} + 1`,
       claimExpires: sql`${now} + ${leaseMs}`,
       attempts: sql`case when ${jobs.attemptGeneration} <> ${inputVersion} or ${jobs.attemptSupplied} is not ${suppliedInput} then 0 else ${jobs.attempts} + (${jobIs("running")}) end`,
       attemptGeneration: inputVersion,
