@@ -138,7 +138,7 @@ Read the step, not the `deploy` job: the job also succeeds when `main` had moved
 
 ## Releases
 
-1. Write release notes by hand under `## Unreleased` in the root changelog as each change lands: two or three plain sentences, then "Before you update" (migrations, the rollback floor, manual steps, the Extension and bot versions this Instance expects), then Added, Changed, Fixed and Security. Changes to the bot's files also go into the bot changelog.
+1. Write release notes by hand under `## Unreleased` in the root changelog as each change lands: two or three plain sentences, then "Before you update" (migrations, the rollback floor, manual steps, the Extension and bot versions this Instance expects), then Added, Changed, Fixed and Security. Changes to the bot's files also go into the bot changelog. When two branches add notes, merge `main` into yours inside the devenv shell: its `changelog-merge` driver keeps both where it can read the file. When Git still reports a conflict in a changelog, compare the file with `git show :3:<path>` before you stage it, because the file can hold only your side and no conflict markers. GitHub does not use the driver, so it still shows a conflict until you push that merge.
 2. `node tools/release.ts v<version>` opens the release pull request. `--dry-run` shows it first and writes nothing. A stable release cuts the `## Unreleased` section. A release candidate leaves it there.
 3. After the merge, the owner tags the squash commit and pushes the tag, which starts the release workflow. The tag ruleset `release tags` lets only an admin create, move or delete a `v*` tag.
 

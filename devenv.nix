@@ -73,6 +73,8 @@ in
 {
   web.packageJson = ./package.json;
 
+  changelog-merge.enable = true;
+
   languages.javascript = {
     enable = true;
     package = inputs.nodepkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}.nodejs_26;
