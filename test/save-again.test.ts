@@ -145,7 +145,7 @@ function changesOf(before: ReadonlyMap<string, string>, after: ReadonlyMap<strin
 
 interface Answered {
   readonly answers: (url: string) => Response;
-  readonly fetch: "ok" | "status";
+  readonly fetch: "ok" | "status" | "too-large" | "wall";
 }
 
 const ANSWERS: Readonly<Record<string, Answered>> = {
@@ -154,7 +154,7 @@ const ANSWERS: Readonly<Record<string, Answered>> = {
       new Response("<!doctype html><title>Sign in</title><p>Sign in to go on.</p>", {
         headers: { "content-type": "text/html" },
       }),
-    fetch: "ok",
+    fetch: "wall",
   },
   "a page that is too long": {
     answers: () =>
@@ -162,7 +162,7 @@ const ANSWERS: Readonly<Record<string, Answered>> = {
         `<!doctype html><title>The article</title><p>${"x".repeat(TOO_MANY_BYTES)}</p>`,
         { headers: { "content-type": "text/html" } },
       ),
-    fetch: "ok",
+    fetch: "too-large",
   },
   "a refusal": { answers: () => new Response("no", { status: 403 }), fetch: "status" },
   "that nothing is there": {

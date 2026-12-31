@@ -4,7 +4,7 @@ import type { RefObject } from "react";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { watchFocus } from "../base/focus-watch.ts";
 import type { FocusWatch } from "../base/focus-watch.ts";
-import { RETRY_LABEL, noticeLine } from "../base/text.ts";
+import { RETRY_LABEL, USE_NEW_TEXT, noticeLine } from "../base/text.ts";
 import type { NoticeKey } from "../base/text.ts";
 import { useGuard } from "../base/use-form.ts";
 import { useVisitor } from "../data/database-context.ts";
@@ -12,7 +12,7 @@ import { AlertRegion } from "../frame/RetryRegions.tsx";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
 import { PlaceLink } from "../kit/PlaceLink.tsx";
 import { WaitText } from "../kit/WaitText.tsx";
-import { fetchNote, offersFetchRetry, rejectsToken } from "../paste/paste-card.ts";
+import { fetchNote, offersFetchRetry, offersNewText, rejectsToken } from "../paste/paste-card.ts";
 import { retryTargetOf } from "../paste/use-paste.ts";
 import type { SaveTarget } from "../store/api.ts";
 import { needsXReader } from "./official-box.ts";
@@ -62,7 +62,7 @@ export function Note({
     <div className="rd-notice">
       <p className="rd-note">{text}</p>
       <button type="button" className="btn btn-block" onClick={retry}>
-        {RETRY_LABEL}
+        {offersNewText(item) && !fetchRetry ? USE_NEW_TEXT : RETRY_LABEL}
       </button>
       <AlertRegion text={answer === null ? null : noticeLine(answer)} retry={null} />
     </div>
@@ -155,8 +155,8 @@ export function HeadNote({ item, tryAgain }: Readonly<{ item: Item; tryAgain: Re
         <Note
           item={item}
           text={text}
-          withRetry={item.status === "failed" || offersFetchRetry(item)}
-          fetchRetry
+          withRetry={item.status === "failed" || offersFetchRetry(item) || offersNewText(item)}
+          fetchRetry={!offersNewText(item)}
           tryAgain={tryAgain}
         />
       )}

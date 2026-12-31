@@ -39,6 +39,7 @@ export const itemOf = (id: number, savedAt: number): Item =>
     wait: null,
     image: null,
     linkOnly: false,
+    lostHighlights: 0,
     status: "ready",
     reason: null,
     retry: null,

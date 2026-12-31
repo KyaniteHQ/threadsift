@@ -2,6 +2,7 @@ import { browser } from "wxt/browser";
 import { z } from "zod";
 
 import { hostOf, isRedditLink, isTrackingParam } from "../../src/core/contract/links.ts";
+import { pageLook } from "../../src/core/contract/page-look.ts";
 import { SuppliedPageSchema } from "../../src/core/contract/supplied-page.ts";
 import { holdsInstanceAccess } from "./config.ts";
 import type { Config } from "./config.ts";
@@ -62,6 +63,10 @@ async function saveTab(config: Readonly<Config>, tab: Readonly<WebTab>): Promise
   if (!isSamePage(tab.url, captured.url)) return { kind: "failed" };
 
   const { url, ...page } = captured;
+
+  if (pageLook({ title: page.title, text: page.markdown }) === "wall") {
+    return { kind: "not-the-page" };
+  }
 
   return send(config, { url, page });
 }

@@ -1,5 +1,7 @@
 import { BudgetRefusalSchema } from "../../src/core/contract/error-wire.ts";
 import { SavedItemResponseSchema } from "../../src/core/contract/item-route-wire.ts";
+import { MIN_ARTICLE_WORDS } from "../../src/core/contract/limits.ts";
+import { wordCount } from "../../src/core/contract/page-look.ts";
 import type { SaveItemInput } from "../../src/core/contract/save-wire.ts";
 import { instanceAnswer, instanceRequest } from "./config.ts";
 import type { Config } from "./config.ts";
@@ -10,6 +12,12 @@ import type { SaveState } from "./state.ts";
 const SavedSchema = SavedItemResponseSchema.pick({ url: true });
 
 type SaveBody = Readonly<Pick<SaveItemInput, "url" | "page">>;
+
+function savedKindOf(page: SaveBody["page"]): "saved" | "saved-link" | "saved-short" {
+  if (page === undefined) return "saved-link";
+
+  return wordCount(page.markdown) < MIN_ARTICLE_WORDS ? "saved-short" : "saved";
+}
 
 async function stateOf(response: Response, origin: string, body: SaveBody): Promise<SaveState> {
   switch (response.status) {
@@ -27,7 +35,7 @@ async function stateOf(response: Response, origin: string, body: SaveBody): Prom
         return { kind: "failed" };
       }
 
-      return { kind: body.page === undefined ? "saved-link" : "saved", itemUrl };
+      return { kind: savedKindOf(body.page), itemUrl };
     }
 
     case 429:

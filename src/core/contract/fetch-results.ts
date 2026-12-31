@@ -13,13 +13,29 @@ const FETCH_FAILURES = [
   "github-token",
 ] as const;
 
-export const FETCH_RESULTS = ["ok", "not-requested", ...FETCH_FAILURES] as const;
+export const REPLACING_TEXT = "replacing";
+
+const TEXT_DOUBTS = ["no-text", "too-large", "wall", "cut", "shorter", "sent-shorter"] as const;
+
+export const FETCH_RESULTS = [
+  "ok",
+  "not-requested",
+  ...FETCH_FAILURES,
+  ...TEXT_DOUBTS,
+  REPLACING_TEXT,
+] as const;
 
 export type GuardFailure = (typeof GUARD_FAILURES)[number];
 
 export type FetchFailure = (typeof FETCH_FAILURES)[number];
 
+export type TextDoubt = (typeof TEXT_DOUBTS)[number];
+
 export type FetchResult = (typeof FETCH_RESULTS)[number];
+
+export function isTextDoubt(result: FetchResult | null): result is TextDoubt {
+  return TEXT_DOUBTS.some((doubt) => doubt === result);
+}
 
 export function refreshedOf(known: boolean, result: FetchResult | null): boolean {
   return known && result !== null;

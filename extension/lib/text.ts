@@ -2,6 +2,7 @@ export const TEXT = {
   saving: "Saving…",
   saved: "Saved",
   savedLink: "Saved the link only. The extension doesn’t read Reddit pages.",
+  savedShort: "Saved the link. This page has too little text to save as an article.",
   openItem: "Open in Threadsift",
   notConfigured: "Add your Threadsift address and agent token to save pages.",
   openSettings: "Open settings",
@@ -13,6 +14,8 @@ export const TEXT = {
   unsupportedX: "The extension can’t save an X page. Paste its link in Threadsift.",
   pageBlocked:
     "Couldn’t read this page because the page or browser blocked access. Paste the link in Threadsift.",
+  notThePage:
+    "Nothing was saved. This looks like a sign-in page or a robot check. Get past it, then save the page again.",
   tokenRefused:
     "Threadsift rejected the saved agent token because it’s wrong or revoked. Create a new one under Agent tokens in Threadsift’s Settings, then enter it in Threadsift extension settings.",
   deleteRefused:

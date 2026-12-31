@@ -1,12 +1,13 @@
 import type { SQLWrapper } from "drizzle-orm";
 
-import type { FetchFailure } from "../../../core/contract/fetch-results.ts";
+import type { FetchFailure, TextDoubt } from "../../../core/contract/fetch-results.ts";
 import { collapsed } from "../../../core/contract/format.ts";
 import type { Repository } from "../../../core/contract/item-detail-wire.ts";
 import type { WaitReason } from "../../../core/contract/job-contract.ts";
 import { MIN_ARTICLE_WORDS } from "../../../core/contract/limits.ts";
 import { isGitHubLink, isVideoLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
+import { pageLook } from "../../../core/contract/page-look.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import type { ArticleReading } from "../../../core/kernel/article.ts";
@@ -42,7 +43,12 @@ interface Found<Body extends Content = Content> {
 }
 
 export type Concluded<Body extends Content = Content> = (
-  | { readonly status: "ok"; readonly found: Found<Body> }
+  | {
+      readonly status: "ok";
+      readonly found: Found<Body>;
+      readonly doubt?: TextDoubt;
+      readonly sent?: true;
+    }
   | { readonly status: FetchFailure | "not-requested" }
 ) & { readonly note?: XReadNote };
 
@@ -64,6 +70,12 @@ const TOO_LARGE_TO_READ: Content = { kind: "unread" };
 
 const NO_BYLINE = { author: null, community: null } as const;
 
+const NOT_THE_PAGE: Concluded = {
+  status: "ok",
+  found: { title: null, ...NO_BYLINE, content: { kind: "unread" } },
+  doubt: "wall",
+};
+
 function isArticleAddress(url: string): boolean {
   return !isVideoLink(url) && !isGitHubLink(url);
 }
@@ -72,27 +84,42 @@ function isArticleCandidate(page: Readonly<Page>): boolean {
   return page.html && isArticleAddress(page.url);
 }
 
-function titled(title: string, found: Readonly<Omit<Found, "title">>): Concluded {
-  return title === "" ? { status: "no-title" } : { status: "ok", found: { title, ...found } };
+function titled(
+  title: string,
+  found: Readonly<Omit<Found, "title">>,
+  doubt?: TextDoubt,
+): Concluded {
+  if (title === "") return { status: "no-title" };
+
+  const concluded = { status: "ok", found: { title, ...found } } as const;
+
+  return doubt === undefined ? concluded : { ...concluded, doubt };
 }
 
-function titleOnly(title: string, content: Content | null): Concluded {
-  return titled(title, { ...NO_BYLINE, content });
+function titleOnly(title: string, content: Content | null, doubt?: TextDoubt): Concluded {
+  return titled(title, { ...NO_BYLINE, content }, doubt);
 }
 
 function articleDetails(
   { title, author, words, postText, postedAt, images }: Readonly<ArticleReading>,
   url: string,
 ): Concluded {
+  const look = pageLook({ title, text: postText });
+
+  if (look === "wall") return NOT_THE_PAGE;
+
+  if (words < MIN_ARTICLE_WORDS) {
+    return look === "suspect" ? NOT_THE_PAGE : titleOnly(title, NOT_AN_ARTICLE, "no-text");
+  }
+
   return titled(
     title,
-    words < MIN_ARTICLE_WORDS
-      ? { ...NO_BYLINE, content: NOT_AN_ARTICLE }
-      : {
-          author,
-          community: null,
-          content: { kind: "article", postText, postedAt, images, url },
-        },
+    {
+      author,
+      community: null,
+      content: { kind: "article", postText, postedAt, images, url },
+    },
+    look === "suspect" ? "cut" : undefined,
   );
 }
 
@@ -124,7 +151,7 @@ export async function detailsOfPage(
   }
 
   if (page.cut || html !== page.text) {
-    return titleOnly(await pages.title(html, deadline), TOO_LARGE_TO_READ);
+    return titleOnly(await pages.title(html, deadline), TOO_LARGE_TO_READ, "too-large");
   }
 
   return articleDetails(await pages.article(page.text, page.url, deadline), page.url);

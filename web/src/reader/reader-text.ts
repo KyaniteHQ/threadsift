@@ -24,6 +24,16 @@ export function digestFailureNote(failure: DigestFailure, hasDigest: boolean): s
 }
 
 export const NO_POST_TEXT = "This item has no post text.";
+export const TEXT_LOST =
+  "The saved text of this item is missing from storage. Try again reads the link once more.";
+
+const PICTURE_MISSING = "1 picture couldn’t be saved. Its link opens it on the website.";
+const PICTURES_MISSING =
+  "{count} pictures couldn’t be saved. Their links open them on the website.";
+
+export function picturesMissingText(count: number): string {
+  return plural(count, PICTURE_MISSING, PICTURES_MISSING);
+}
 
 export const OFFICIAL_BOX = {
   name: "The post on {source}",

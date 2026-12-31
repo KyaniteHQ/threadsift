@@ -1,3 +1,4 @@
+import { isTextDoubt } from "../../../src/core/contract/fetch-results.ts";
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { isXReaderFailure } from "../../../src/core/contract/x-read-note.ts";
@@ -15,7 +16,8 @@ import { PastedText } from "./PastedText.tsx";
 import type { ReportHeadings } from "./post-headings.ts";
 import { postTextOf } from "./reader-sections.ts";
 import type { SectionIds } from "./reader-sections.ts";
-import { NO_POST_TEXT, NO_README } from "./reader-text.ts";
+import { NO_POST_TEXT, NO_README, TEXT_LOST, picturesMissingText } from "./reader-text.ts";
+import { Note } from "./ReaderNote.tsx";
 import { ReaderTokenRefused } from "./ReaderTokenRefused.tsx";
 import { RepositoryBlock } from "./RepositoryBlock.tsx";
 
@@ -38,6 +40,8 @@ function missingTextNote(item: Readonly<Item>): string | null {
   if (item.status === "processing") return processingTitle(item);
 
   if (needsXReader(item) || isXReaderFailure(item.xNote)) return null;
+
+  if (isTextDoubt(item.fetch)) return null;
 
   if (item.kind === "github-repo" && item.fetch === "ok") return NO_README;
 
@@ -71,7 +75,7 @@ export function Original({
 }: OriginalProps) {
   const text = postTextOf(detail);
   const post = officialPostOf(item);
-  const note = text === null ? missingTextNote(item) : null;
+  const note = text === null && !detail.textLost ? missingTextNote(item) : null;
 
   return (
     <div className="rd-text">
@@ -80,6 +84,15 @@ export function Original({
         <RepositoryBlock repository={detail.repository} now={now} />
       )}
       {note === null ? null : <p className="rd-note">{note}</p>}
+      {detail.textLost ? (
+        <Note
+          item={item}
+          text={TEXT_LOST}
+          withRetry={item.status === "ready"}
+          fetchRetry
+          tryAgain={tryAgain}
+        />
+      ) : null}
       <OwnerOnly>
         {item.source === "reddit" ? (
           <PastedText key={item.id} detail={detail} reload={reload} announce={announce} />
@@ -95,6 +108,9 @@ export function Original({
           onHeadings={onHeadings}
         />
       )}
+      {item.source === "article" && detail.picturesMissing > 0 ? (
+        <p className="rd-note">{picturesMissingText(detail.picturesMissing)}</p>
+      ) : null}
       {post === null ? null : <OfficialBox key={post.src} post={post} url={item.originalUrl} />}
       <Comments
         announce={announce}

@@ -7,6 +7,7 @@ import { isXReaderFailure, isXStoppedReadNote } from "../../../src/core/contract
 import { filled } from "../base/filled.ts";
 import {
   CARD_TITLES,
+  DOUBTS,
   digestFailureText,
   INPUT_ERRORS,
   LAST_TRIED,
@@ -14,6 +15,7 @@ import {
   NOTICES,
   TEXT_OWED,
   failureTitleOf,
+  lostHighlightsText,
   noticeDetail,
   processingTitle,
 } from "../base/text.ts";
@@ -84,6 +86,12 @@ export function offersFetchRetry(item: Readonly<Item>) {
   );
 }
 
+export function offersNewText(item: Readonly<Item>): boolean {
+  return (
+    item.status === "ready" && item.retry === null && item.fetch === "shorter" && !item.linkOnly
+  );
+}
+
 export function rejectsToken(item: Readonly<Item>): boolean {
   return item.status === "ready" && item.fetch === "github-token";
 }
@@ -121,7 +129,7 @@ function savedOutcomeOf(item: Readonly<Item>, change: ItemChange): SavedOutcome 
     case "added":
       return holdsNewDigest(item) ? "digested" : "added";
     case "refreshed":
-      return item.fetch === "ok" ? "refreshed" : "unchanged";
+      return item.fetch === "ok" || item.fetch === "cut" ? "refreshed" : "unchanged";
     case "known":
       return "unchanged";
     case "digest-retried":
@@ -141,10 +149,18 @@ function savedLook(warns: boolean, outcome: SavedOutcome) {
     : ({ icon: "check", tone: "tone-ok" } as const);
 }
 
+function doubtOf(item: Readonly<Item>): string | null {
+  const read = readOutcomeOf(item);
+
+  if (item.status !== "ready" || read.kind !== "doubtful") return null;
+
+  return DOUBTS[read.doubt][read.kept ? "kept" : "fresh"];
+}
+
 function reasonOf(item: Readonly<Item>, key: ReadNote | null) {
   if (item.status === "failed") return failureTitleOf(item);
 
-  if (key === null) return null;
+  if (key === null) return doubtOf(item);
 
   if (key === "timeout" || key === "network") return failureTitleOf({ reason: key, xNote: null });
 
@@ -183,8 +199,22 @@ function digestNotice(item: Readonly<Item>): string | null {
     : null;
 }
 
+function lostNotice(item: Readonly<Item>): string | null {
+  return item.status === "ready" ? lostHighlightsText(item.lostHighlights) : null;
+}
+
+export function hasNotice(item: Readonly<Item>): boolean {
+  if (item.retry !== null) return true;
+
+  if (item.status === "processing") return false;
+
+  if (item.xNote !== null || lostNotice(item) !== null || doubtOf(item) !== null) return true;
+
+  return item.linkOnly && !rejectsToken(item) && fetchNote(item) !== null;
+}
+
 export function itemNotice(item: Readonly<Item>): string | null {
-  return joined([fetchNote(item), digestNotice(item)], " ");
+  return joined([fetchNote(item), digestNotice(item), lostNotice(item)], " ");
 }
 
 function retriesFromCard(item: Readonly<Item>): boolean {
@@ -192,7 +222,9 @@ function retriesFromCard(item: Readonly<Item>): boolean {
 
   return (
     item.retry === "paste" &&
-    (item.xNote === "bot-timed-out" || (read.kind === "failed" && isRetryable(read.cause)))
+    (item.xNote === "bot-timed-out" ||
+      read.kind === "doubtful" ||
+      (read.kind === "failed" && (isRetryable(read.cause) || read.cause === "status")))
   );
 }
 

@@ -127,6 +127,20 @@ export async function regenerateDigest(id: number, database: string): Promise<Sa
   return { kind: "item", change: "digest-retried", item };
 }
 
+export async function replaceText(id: number, database: string): Promise<SaveResult> {
+  const response = await callUnlessRestoring(
+    post(DATABASE_WRITE_DEADLINE),
+    `/api/items/${id}/replace-text`,
+    { database },
+  );
+
+  if (isRestoring(response)) return RESTORING;
+
+  const { item } = await parsedBody(response, ItemResponseSchema);
+
+  return { kind: "item", change: "refreshed", item };
+}
+
 interface PasteTarget {
   readonly url: string;
   readonly replaces?: string | undefined;
@@ -134,4 +148,4 @@ interface PasteTarget {
 
 export type SaveTarget =
   | ({ readonly kind: "paste" } & PasteTarget)
-  | { readonly kind: "digest"; readonly url: string; readonly id: number };
+  | { readonly kind: "digest" | "replace"; readonly url: string; readonly id: number };

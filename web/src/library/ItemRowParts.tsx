@@ -3,12 +3,12 @@ import type { ReactNode } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { settingPath } from "../base/address.ts";
-import { processingTitle, RETRY_LABEL, TOKEN_REFUSED } from "../base/text.ts";
+import { processingTitle, RETRY_LABEL, TOKEN_REFUSED, USE_NEW_TEXT } from "../base/text.ts";
 import { OwnerOnly } from "../data/database-context.ts";
 import { Icon } from "../kit/Icon.tsx";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { WaitText } from "../kit/WaitText.tsx";
-import { itemNotice, rejectsToken } from "../paste/paste-card.ts";
+import { hasNotice, itemNotice, offersNewText, rejectsToken } from "../paste/paste-card.ts";
 
 const ICON_CLASS = {
   warn: "ic ic-s tone-warn",
@@ -54,7 +54,7 @@ function Retry({ item, ids, tryAgain }: StatusProps) {
       aria-labelledby={`${ids.retry} ${ids.title} ${ids.meta}`}
       onClick={retry}
     >
-      {RETRY_LABEL}
+      {offersNewText(item) ? USE_NEW_TEXT : RETRY_LABEL}
     </button>
   );
 }
@@ -63,7 +63,7 @@ function Failed({ item, ids, tryAgain }: StatusProps) {
   return (
     <div className="it-note">
       <NoteText icon="warn">{itemNotice(item)}</NoteText>
-      {item.retry === null ? null : (
+      {item.retry === null && !offersNewText(item) ? null : (
         <OwnerOnly>
           <Retry item={item} ids={ids} tryAgain={tryAgain} />
         </OwnerOnly>
@@ -101,12 +101,8 @@ function Working({ item }: Readonly<{ item: Item }>) {
   ) : null;
 }
 
-function hasFailure(item: Readonly<Item>): boolean {
-  return item.retry !== null || (item.xNote !== null && item.status !== "processing");
-}
-
 export function Status({ item, ids, tryAgain }: StatusProps) {
-  const failed = hasFailure(item) ? <Failed item={item} ids={ids} tryAgain={tryAgain} /> : null;
+  const failed = hasNotice(item) ? <Failed item={item} ids={ids} tryAgain={tryAgain} /> : null;
 
   return (
     <>
