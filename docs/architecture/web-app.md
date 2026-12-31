@@ -18,6 +18,8 @@
 ## CSS
 
 - Every stylesheet goes in the layer `components`, before Tailwind's `utilities`. Tailwind's default theme and Preflight are off, so `p-4`, `text-xs` and `sm:` do nothing and give no error. The names that work are in `design/system/theme.css`.
+- `BarsAway` watches the scroll by script, because a scroll-state query sees only the scroller's own children, and the bars stand beside it.
+- The library holds its first draw until the notices and the waiting links have answered, for a second at most (`useNoticesSettled`), because they stand above the list and would push it down.
 - Never use `dark:`. It follows the system, not the owner's Theme.
 - A class name that is also a utility, such as `table`, `grid` or `hidden`, gets the utility.
 - All Styles share one markup. When a Style reads its parts in another order, change the order in the DOM: CSS `order` leaves the keyboard and the screen reader behind.

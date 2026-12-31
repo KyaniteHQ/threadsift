@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { afterEach, beforeEach, describe, it } from "vitest";
 
+import { giveBackRunning, runJob } from "../src/core/compose/jobs.ts";
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
 import { DAY_MS } from "../src/core/contract/time-units.ts";
 import { digestWithdrawn } from "../src/core/digest-state/digest-withdraw.ts";
@@ -42,6 +43,27 @@ beforeEach(async () => {
 afterEach(() => library[Symbol.asyncDispose]());
 
 describe("a Tidying", () => {
+  it("is asked for again when a planned stop cut the first answer off", async () => {
+    const { core, database } = library.instance;
+    const id = await library.tidy(
+      WHOLE,
+      new Map([
+        [
+          "during",
+          async () => {
+            await giveBackRunning(core);
+            await runJob(core, database.count("select max(id) as n from jobs"));
+          },
+        ],
+      ]),
+    );
+
+    assert.equal(id, 1);
+    assert.equal(library.asked.length, 2);
+    assert.equal(await topic(), "Weather");
+    assert.deepEqual(await library.offered(), ["Programming languages", "AI agents", "Weather"]);
+  });
+
   it("gives every Item its new Topic and Tags and leaves it at least one Tag, and its Undo gives back all it changed", async () => {
     const before = await library.items();
     const id = await library.tidy({ ...WHOLE, tags: [...(WHOLE.tags ?? []), ["clouds", null]] });

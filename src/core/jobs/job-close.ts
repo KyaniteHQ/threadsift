@@ -1,12 +1,13 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
-import { givenUpTasks, supersededTasks } from "../ai-tasks/ai-task-lifecycle.ts";
+import { cutOffTasks, givenUpTasks, supersededTasks } from "../ai-tasks/ai-task-lifecycle.ts";
+import { CLI_EXECUTOR, RUNNING } from "../ai-tasks/ai-task-state.ts";
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
 import type { JobKind } from "../contract/job-contract.ts";
 import type { Database } from "../kernel/database.ts";
 import { inArray } from "../kernel/sql-expressions.ts";
-import { jobOpen } from "../schema/job-tables.ts";
+import { jobIs, jobOpen } from "../schema/job-tables.ts";
 import { aiTasks, jobs } from "../schema/schema.ts";
 import type { JobRow } from "../schema/schema.ts";
 import type { JobCurrency, JobWrites } from "./job-outcome.ts";
@@ -38,6 +39,20 @@ export function closeJob(
 
 function closeJobs(db: Database, which: Readonly<SQLWrapper> | undefined) {
   return db.update(jobs).set(CLOSED_JOB).where(and(which, jobOpen()));
+}
+
+const ASKS_A_CLI = sql`exists (select 1 from ${aiTasks} where ${aiTasks.jobId} = ${jobs.id} and ${aiTasks.executor} = ${CLI_EXECUTOR} and ${RUNNING})`;
+
+export async function runningGivenBack(db: Database, which: "all" | "ask-a-cli"): Promise<void> {
+  const givenBack = db.select({ id: jobs.id }).from(jobs).where(jobIs("queued"));
+
+  await db.batch([
+    db
+      .update(jobs)
+      .set({ state: "queued", claimExpires: null })
+      .where(which === "all" ? jobIs("running") : and(jobIs("running"), ASKS_A_CLI)),
+    cutOffTasks(db, inArray(aiTasks.jobId, givenBack)),
+  ]);
 }
 
 interface MatchingJobs {

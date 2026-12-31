@@ -146,7 +146,7 @@ describe("the daily copy", () => {
       () => (method: string) => (method === "PUT" ? new Response(null, { status: 500 }) : null),
       "gave-up",
       "failed",
-      [1, 2, 3],
+      [1, 2, 3, 1, 2, 3],
     ],
     [
       "the bucket stored less than it was sent",
@@ -160,7 +160,7 @@ describe("the daily copy", () => {
         },
       "gave-up",
       "failed",
-      [1, 2, 3],
+      [1, 2, 3, 1, 2, 3],
     ],
   ] as const)(
     "counts no copy as good when %s, tries again after an hour and says so",
