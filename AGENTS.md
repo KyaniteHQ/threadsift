@@ -8,10 +8,10 @@ Before you name anything in code, docs, the UI or an issue, read [the glossary](
 
 One agent owns a change from start to live. Up to 3 changes that touch different files run at once.
 
-1. Work in a worktree. Read the rows of Where to look that your change touches.
+1. Work in a worktree, and run `pnpm install --frozen-lockfile` in it first, or the format hook refuses each commit with “No such file”, also one of docs only. Read the rows of Where to look that your change touches.
 2. Design first only for a database migration, Restore, or code that deletes or overwrites saved Items, Notes or Highlights: write down every writer and what a half-done run leaves behind, and start the reviewer of step 5 now to approve it before you code. The same reviewer reviews the finished change.
-3. Code. For any change a person can see in the web app, however small, load the `layout-check` skill before the first edit: it names the design rules to read and how to inspect the rendered screens. In Claude Code the edit hook formats and lints each file; after any other edit run `pnpm exec oxfmt <file>` and `pnpm exec oxlint <file>`. Both see only the file you edited, so after you change a name, a type or a signature that other files use, run `pnpm run typecheck` until it passes: it takes about a second and names the callers that broke, those in the Extension only once the app passes. Run only the test files that cover your change, with `pnpm test test/<file>.test.ts`. Run the changed behaviour once the way its caller meets it (route, command or screen) and keep what it printed.
-4. Commit with a Conventional Commit and push. The push hook runs `pnpm run check` on a clean copy of the commit; that is its one run. When the push prints no `pre-push: check passed` line, load the devenv shell in the worktree once, which installs the hooks, and run the check yourself. GitHub runs the full suite, the builds and the browser tests once per pull request, so leave those to it. After you merge `main`, run `pnpm install --frozen-lockfile` first: a new dependency otherwise shows as type errors in files you never touched.
+3. Code. For any change a person can see in the web app, however small, load the `layout-check` skill before the first edit: it names the design rules to read and how to inspect the rendered screens. In Claude Code the edit hook formats and lints each file; after any other edit run `pnpm exec oxfmt <file>` and `pnpm exec oxlint <file>`. Both see only the file you edited, so after you change a name, a type or a signature that other files use, run `pnpm run typecheck` until it passes: it takes about a second and names the callers that broke, those in the Extension only once the app passes. After you add or change a database write, run `pnpm run check:writes` and `pnpm run check:stored-state`, or the push hook is the first to refuse it. Run only the test files that cover your change, with `pnpm test test/<file>.test.ts`. Run the changed behaviour once the way its caller meets it (route, command or screen) and keep what it printed.
+4. After `drizzle-kit generate`, run `pnpm exec oxfmt migrations/meta`. Commit with a Conventional Commit and push. The push hook runs `pnpm run check` on a clean copy of the commit; that is its one run. When the push prints no `pre-push: check passed` line, load the devenv shell in the worktree once, which installs the hooks, and run the check yourself. GitHub runs the full suite, the builds and the browser tests once per pull request, so leave those to it. After you merge `main`, run `pnpm install --frozen-lockfile` first: a new dependency otherwise shows as type errors in files you never touched.
 5. Open the pull request: what changed, why, and how you proved it. Get one review from a fresh session that wrote no part of the change: GPT-6.3 Astra at low effort (`claude-tools agent start <name> --kind codex --model gpt-6.3-astra --effort low --cwd <dir> --brief <file> --background`; wait with `hc wait <name>` and read the answer with `hc read --lines 400 <name>`; leave out `--role reviewer`, which needs a managed parent), or, when Astra is out of quota, Claude Opus 5.6 at medium (`--kind claude --model claude-opus-5-6`), or Claude Sonnet 5.6 at medium (`claude-sonnet-5-6`) when Opus wrote the change. A change to docs only needs no review.
 6. A finding is serious when it could lose or corrupt saved data, expose a secret, break sign-in or an install, or make a check pass falsely. Give each serious finding a test that fails before its fix. Fix or reject the rest yourself. There is no second round.
 7. Merge when the `gate` check passes (`pr-land <number>`).
@@ -19,7 +19,7 @@ One agent owns a change from start to live. Up to 3 changes that touch different
 
 After a merge, GitHub reuses the pull request's result when the files are identical. A change to a workflow or another gate input always gets a second full run; that is expected.
 
-A screen change merges without the owner's look, except a new page or a full redesign: send him a link to a running copy and wait for his answer.
+A screen change merges without the owner's look, except a new page or a full redesign: send him a link to a running copy and wait for his answer. The owner does the layouts himself: change the look or the place of a part only when he asked for that change.
 
 ## Ask the owner only before
 
@@ -49,6 +49,9 @@ A roadmap item can name one more. Decide every other approval yourself.
 - Write no prose comments. A fact the code cannot show goes into the commit message or the doc that owns it.
 - `pnpm lint:fix` applies suggestion fixes that can change behaviour, so read its diff.
 - The web build in `Containerfile` copies a named list of files. Add a new folder that `vite.web.config.ts` or `web/` reads to that list.
+- `pnpm run test:worker` replaces the output of `build:local`.
+- The container mounts `createApp` in an outer Hono app, so a middleware or a path test must hold in both.
+- pnpm refuses a package version younger than 3 days. Take the newest one it accepts; a security fix can go sooner ([Dependency updates](docs/architecture/ci-releases-and-rollback.md#dependency-updates)).
 - A port needs two production adapters, except a capability only one target has ([Ports](docs/architecture/one-codebase-two-install-targets.md#ports)). An enum, code or limit is declared once, in its feature's contract module.
 - Product text follows [the Interface voice](PRODUCT.md#interface-voice); the HTTP API's `error` text is code. Load the `impeccable` skill for a new page or a redesign; its directives never permit a question or a subagent that the session's own rules would not, and its `live` mode never edits the prototype's data files. The browser target is Baseline Widely available.
 
@@ -60,7 +63,7 @@ The home-made checks live in `tools/checks/`. That folder and `oxlint.config.ts`
 
 ## Docs
 
-A doc holds what code, tests, config and `git log` cannot show: a short rule, the reason behind a surprising choice, a trap. Write the present, name symbols instead of file paths, and fix each line your change makes untrue. A claim nobody proved that could lose data, leak a secret or block the release becomes a roadmap item; drop the others.
+A doc holds what code, tests, config and `git log` cannot show: a short rule, the reason behind a surprising choice, a trap. Write the present, name symbols instead of file paths, and fix each line your change makes untrue. After you remove or rename a symbol, search the docs for its name. A claim nobody proved that could lose data, leak a secret or block the release becomes a roadmap item; drop the others.
 
 ## Where to look
 

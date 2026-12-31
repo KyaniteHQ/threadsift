@@ -7,7 +7,7 @@ import { PastedText } from "../web/src/reader/PastedText.tsx";
 import { PASTED_TEXT, TEXT_NOT_SAVED } from "../web/src/reader/reader-text.ts";
 import { answering } from "./hook-page.ts";
 import { inLibrary } from "./library-frame.ts";
-import { openOn, reactPage } from "./react-page.ts";
+import { drawn, openOn, reactPage } from "./react-page.ts";
 import { container } from "./reading-fixtures.ts";
 import { redditItem } from "./reddit-fixtures.ts";
 import { until } from "./until.ts";
@@ -68,7 +68,8 @@ describe("a pasted text that another tab changes meanwhile", () => {
 
     assert.ok(button, label);
     button.dispatchEvent(new window.Event("click", { bubbles: true }));
-    await until(() => !button.isConnected || button.ariaDisabled !== "true");
+    await drawn();
+    await until(() => !button.isConnected || button.getAttribute("aria-disabled") !== "true");
   };
 
   it("closes the question about its removal, so that a yes never removes the newer text", async (t) => {

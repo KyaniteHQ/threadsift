@@ -26,6 +26,11 @@ The Instance is ready when the info file exists. It holds made-up Items, needs n
 
 `--only` is a regular expression over the names in `SCREENS` of `shoot.ts`. Leave it out when every screen is touched; that takes about 30 seconds. Add a page that has no entry there, and give an entry an `open` step for a state behind a press, such as a dialog.
 
+- To add data to the running Instance, send the header `cookie: <name>=<value>` made from the `cookie` of the info file, an `origin` header with its `base`, and the `database` value of `/api/session` in the header that `DATABASE_HEADER` names. In a browser script, sign in with `signedInWith` of `tools/screenshots/session.ts`.
+- The Instance shares the Style across windows, so take pictures of two Styles one after the other.
+- Put no Reddit Item and no X Item without a reader into the sample library: opening it loads the company's box from the internet.
+- After a change of the sample library, run `node tools/readme-images/build.ts` and `node tools/social-preview/build.ts`, and check that the alt texts in the README still describe the pictures.
+
 ## 3. Shoot after the change and look
 
 Shoot the same screens into another folder. The default is phone and desktop in all four Styles. Add `--widths tablet` when columns change, and `--theme dark` when a colour or an edge changes.
@@ -40,6 +45,10 @@ Open every `sheet-<screen>-<width>.png`: it holds the four Styles side by side a
 | Phone | text or a control is cut or leaves the edge; a row wraps into a lone word or icon; the page starts with more frame than content |
 
 The tool also prints what it measured: `sideways`, `smallTargets`, `smallText` and `cutText` are faults to fix. `notDrawn` says that a page is too tall for one picture, so scroll to the rest yourself. `nearEdges` lists starts 2 to 5px apart, and is a fault only where the two belong on one line; words that follow each other in a wrapped line are not.
+
+In a full-height sheet, a grey box below the first screen can be a picture that loads on scrolling. Scroll to it in the running app and check.
+
+To prove that a change moved nothing, build the old code too and shoot both builds on one server, two or three times each. For a difference that comes and goes, look whether the old build shows it too.
 
 ## 4. Fix and repeat
 
