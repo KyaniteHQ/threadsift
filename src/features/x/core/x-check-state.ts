@@ -136,8 +136,12 @@ interface Recorded {
   readonly attempts?: number | undefined;
 }
 
+function live(fence: Readonly<Fence>) {
+  return and(fenced(fence), inArray(xChecks.state, LIVE));
+}
+
 export function runLive(fence: Readonly<Fence>) {
-  return sql`exists (select 1 from ${xChecks} where ${and(fenced(fence), inArray(xChecks.state, LIVE))})`;
+  return sql`exists (select 1 from ${xChecks} where ${live(fence)})`;
 }
 
 export function reservationRecorded(
@@ -149,7 +153,7 @@ export function reservationRecorded(
   return db
     .update(xChecks)
     .set({ touchedAt: now, reservedMicros: micros, reservedDay: day })
-    .where(and(fenced(fence), inArray(xChecks.state, LIVE)));
+    .where(live(fence));
 }
 
 export function reservationHeld(row: Fence) {
@@ -176,7 +180,7 @@ export async function recordedRun(
       balanceMicros: balanceMicros ?? sql`${xChecks.balanceMicros}`,
       attempts: attempts ?? sql`${xChecks.attempts}`,
     })
-    .where(and(fenced(fence), inArray(xChecks.state, LIVE), guard))
+    .where(and(live(fence), guard))
     .returning({ id: xChecks.id });
 
   return written.length > 0;
@@ -261,7 +265,7 @@ export async function endedRun(
       cursor: outcome.kind === "done" ? null : sql`${xChecks.cursor}`,
       downloadedAt: outcome.kind === "done" ? null : sql`${xChecks.downloadedAt}`,
     })
-    .where(and(fenced(fence), inArray(xChecks.state, LIVE), holdsOpenLibrary(db, lease)))
+    .where(and(live(fence), holdsOpenLibrary(db, lease)))
     .returning();
 
   return ended ?? null;

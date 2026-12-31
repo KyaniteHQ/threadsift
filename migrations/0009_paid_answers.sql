@@ -17,6 +17,8 @@ CREATE TABLE `x_api_answers` (
 --> statement-breakpoint
 ALTER TABLE `jobs` ADD `claims` integer DEFAULT 2 NOT NULL;
 --> statement-breakpoint
+UPDATE `x_checks` SET `reserved_micros` = 0 WHERE `state` IN ('done', 'failed');
+--> statement-breakpoint
 CREATE TRIGGER `x_api_answers_of_a_closed_job` AFTER UPDATE OF `state` ON `jobs` WHEN NEW.`state` = 'done' BEGIN
 	DELETE FROM `x_api_answers` WHERE `job_id` = NEW.`id`;
 END;

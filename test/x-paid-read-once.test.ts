@@ -186,6 +186,22 @@ describe("a paid read of an X post whose answer was not saved", () => {
     assert.equal(instance.database.rowCount("thread_comments", `body = 'Post ${REPLY_ID}'`), 1);
   });
 
+  it("stores the answers that came after a lost one, and sends nothing more", async () => {
+    refusesSaves();
+    answers = (path) => (path === LOOKUP ? answered() : Response.json(searchPage([REPLY], USERS)));
+    await failedOnce();
+    assert.equal(kept(), 2);
+    instance.database.exec("drop trigger refuse_save");
+    instance.database.exec("update x_api_answers set position = 2 where position = 1");
+    instance.database.exec(
+      `insert into x_api_answers (job_id, position, request) select job_id, 1, '{"step":"author","worst":{"posts":10,"users":1}}' from x_api_answers where position = 0`,
+    );
+    await retried();
+    assert.deepEqual(asked, [LOOKUP, SEARCH]);
+    assert.deepEqual([item().note, posts(), kept()], ["api-replies-unanswered", 1, 0]);
+    assert.equal(instance.database.rowCount("thread_comments", `body = 'Post ${REPLY_ID}'`), 1);
+  });
+
   it("stores what was read when the process stopped during a later call, and does not pay for that call again", async () => {
     const { promise: stopped, resolve: stop } = Promise.withResolvers<null>();
 
@@ -241,7 +257,7 @@ describe("a paid read of an X post whose answer was not saved", () => {
   });
 
   it("is not opened by itself in a restored library, where the charge is not recorded", async (t) => {
-    const paidFor = ["bot-not-set-up", "x-post-absent", null];
+    const paidFor = ["bot-not-set-up", "x-post-absent", null, null];
 
     for (const [at, note] of paidFor.entries()) {
       const url = `https://x.com/i/status/190000000000000040${String(at)}`;
@@ -253,7 +269,7 @@ describe("a paid read of an X post whose answer was not saved", () => {
       );
     }
     instance.database.exec(
-      "insert into x_api_item_spend (item_id, day, micros) select id, '2026-01-01', 5000 from items where x_note is not null",
+      "insert into x_api_item_spend (item_id, day, micros) select id, '2026-01-01', 5000 from items where normalized_url not like '%2'",
     );
 
     const target = await fresh(t);
@@ -263,7 +279,7 @@ describe("a paid read of an X post whose answer was not saved", () => {
       target.database
         .rows(ItemSchema, "select id, x_note as note from items order by normalized_url")
         .map(({ note }) => note),
-      ["api-not-repeated", "x-post-absent", null],
+      ["api-not-repeated", "x-post-absent", null, "api-not-repeated"],
     );
   });
 

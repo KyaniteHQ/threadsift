@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import { X_QUOTES_MAX, X_REPLIES_KEPT_MAX } from "../../../core/contract/limits.ts";
 import { SECOND_MS } from "../../../core/contract/time-units.ts";
 import { X_API_LOOKUP_WORST, postsMicros } from "../../../core/contract/x-api-contract.ts";
@@ -64,12 +66,18 @@ export interface PlanFacts {
 
 export type Resources = Readonly<Pick<Charge, "posts" | "users">>;
 
-export type XApiAsked = { readonly worst: Resources } & (
-  | { readonly step: "root" }
-  | { readonly step: "quote"; readonly postId: string }
-  | { readonly step: "author" }
-  | { readonly step: "replies"; readonly minLikes: number | null }
-);
+const WorstSchema = z.object({ posts: z.number(), users: z.number() }).readonly();
+
+export const XApiAskedSchema = z
+  .discriminatedUnion("step", [
+    z.object({ step: z.literal("root"), worst: WorstSchema }),
+    z.object({ step: z.literal("quote"), worst: WorstSchema, postId: z.string() }),
+    z.object({ step: z.literal("author"), worst: WorstSchema }),
+    z.object({ step: z.literal("replies"), worst: WorstSchema, minLikes: z.number().nullable() }),
+  ])
+  .readonly();
+
+export type XApiAsked = z.infer<typeof XApiAskedSchema>;
 
 export type XApiRequest = XApiAsked & { readonly path: string };
 

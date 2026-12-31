@@ -14,6 +14,7 @@ export type ReadPorts = Pick<Ports, "db" | "secrets" | "config" | "network">;
 export interface Run {
   readonly ports: Readonly<ReadPorts>;
   readonly job: JobClaim & Readonly<{ itemId: number }>;
+  readonly callsKept: number;
   readonly token: string;
   readonly itemLimitMicros: number;
   readonly dayLimitMicros: number;
@@ -22,7 +23,6 @@ export interface Run {
 
 export interface Tally {
   readonly requests: number;
-  readonly calls: number;
   readonly counted: Resources;
   readonly lastSearchAt: number | null;
 }
@@ -48,7 +48,7 @@ export async function sent(
       db: run.ports.db,
       dayLimitMicros: run.dayLimitMicros,
       item: { id: run.job.itemId, limitMicros: run.itemLimitMicros },
-      call: { job: run.job, position: tally.calls, asked: request },
+      call: { job: run.job, position: run.callsKept + tally.requests, asked: request },
       price: { kind: "resources", worst: request.worst },
     },
     {
@@ -68,7 +68,6 @@ export async function sent(
     sent: answer,
     tally: {
       requests: tally.requests + 1,
-      calls: tally.calls + 1,
       counted: {
         posts: tally.counted.posts + charge.posts,
         users: tally.counted.users + charge.users,

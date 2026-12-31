@@ -105,3 +105,7 @@ export const fileCleaning = sqliteTable(
 export type JobRow = typeof jobs.$inferSelect;
 
 export type JobClaim = Readonly<Pick<JobRow, "id" | "claims">>;
+
+export function claimedBefore({ claims }: JobClaim): boolean {
+  return claims > CLAIMS_BEFORE_THE_FIRST + 1;
+}

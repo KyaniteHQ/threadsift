@@ -1,5 +1,5 @@
 import { X_API_BUDGET_WAIT, X_API_RATE_WAIT } from "../../../core/contract/job-contract.ts";
-import { DAY_MS } from "../../../core/contract/time-units.ts";
+import { startOfNextUtcDay } from "../../../core/contract/time-units.ts";
 import { X_POST_ABSENT } from "../../../core/contract/x-read-note.ts";
 import type { XStoppedReadNote } from "../../../core/contract/x-read-note.ts";
 import type { Fetched } from "../../source/core/details.ts";
@@ -56,7 +56,7 @@ export function unaffordable(
         kind: "ended",
         fetched: {
           status: "waiting",
-          until: Date.parse(seen.day) + DAY_MS,
+          until: startOfNextUtcDay(Date.parse(seen.day)),
           limited: false,
           wait: X_API_BUDGET_WAIT,
           readyWhen: lessSpentThan(seen.day, seen.micros),
@@ -92,7 +92,11 @@ function quoteStep(reads: Readonly<XApiReads>, postId: string, text: string): St
       };
 }
 
-function laterStep(reads: Readonly<XApiReads>, request: Readonly<XApiAsked>, text: string): Step {
+export function answeredStep(
+  reads: Readonly<XApiReads>,
+  request: Readonly<XApiAsked>,
+  text: string,
+): Step {
   if (request.step === "root") return rootStep(reads, text);
 
   if (request.step === "quote") return quoteStep(reads, request.postId, text);
@@ -140,6 +144,6 @@ export function appliedStep(
   { answer, charge }: Readonly<Metered>,
 ): Step {
   return answer.kind === "ok"
-    ? laterStep(reads, request, answer.text)
+    ? answeredStep(reads, request, answer.text)
     : failedStep(reads, answer, charge.micros > 0);
 }

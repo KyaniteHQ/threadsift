@@ -46,21 +46,21 @@ function fieldsOf(table: string, columns: ReadonlyArray<string>) {
   );
 }
 
-function identifiers(names: ReadonlyArray<string>): SQL {
+function identifiers(
+  names: ReadonlyArray<string>,
+  read: (name: string) => SQLWrapper = (name) => sql.identifier(name),
+): SQL {
   return sql.join(
-    names.map((name) => sql.identifier(name)),
+    names.map((name) => read(name)),
     sql`, `,
   );
 }
 
 function readColumns(table: string, columns: ReadonlyArray<string>): SQL {
-  return sql.join(
-    columns.map((name) =>
-      table === ITEMS && name === items.xNote.name
-        ? sql`${exportedXNote()} as ${sql.identifier(name)}`
-        : sql.identifier(name),
-    ),
-    sql`, `,
+  return identifiers(columns, (name) =>
+    table === ITEMS && name === items.xNote.name
+      ? sql`${exportedXNote()} as ${sql.identifier(name)}`
+      : sql.identifier(name),
   );
 }
 

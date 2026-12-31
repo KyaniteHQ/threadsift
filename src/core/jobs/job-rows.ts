@@ -22,22 +22,20 @@ import { exportRuns, items, jobs, restoreRuns } from "../schema/schema.ts";
 import type { JobClaim } from "../schema/schema.ts";
 import type { ClaimedRow, JobPorts, JobWrites } from "./job-outcome.ts";
 
-interface AttemptColumns {
-  readonly itemId: SQLWrapper;
-  readonly id: SQLWrapper;
-  readonly claims: SQLWrapper;
+function filesOfJob(stem: string) {
+  return sql<string>`${literal(ITEM_FILES_ROOT)} || ${jobs.itemId} || '/' || ${literal(stem)} || ${jobs.id} || '-'`;
 }
 
-function attemptFileKeys({ itemId, id, claims }: Readonly<AttemptColumns>) {
-  const folder = sql`${literal(ITEM_FILES_ROOT)} || ${itemId} || '/'`;
+const POST_TEXTS = filesOfJob(POST_TEXT_STEM);
 
-  return {
-    postText: sql<string>`${folder} || ${literal(POST_TEXT_STEM)} || ${id} || '-' || ${claims} || '.md'`,
-    imagePrefix: sql<string>`${folder} || ${literal(IMAGE_STEM)} || ${id} || '-' || ${claims} || '-'`,
-  };
-}
+const IMAGES = filesOfJob(IMAGE_STEM);
 
-export const ATTEMPT_FILES = attemptFileKeys(jobs);
+export const JOB_FILE_PREFIXES = [POST_TEXTS, IMAGES] as const;
+
+export const ATTEMPT_FILES = {
+  postText: sql<string>`${POST_TEXTS} || ${jobs.claims} || '.md'`,
+  imagePrefix: sql<string>`${IMAGES} || ${jobs.claims} || '-'`,
+};
 
 const QUEUED = "queued" satisfies JobState;
 

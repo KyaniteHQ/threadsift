@@ -14,6 +14,7 @@ import type { Instance } from "./instance.ts";
 import { container, opens, storedVersions } from "./reading-fixtures.ts";
 import {
   JOB,
+  SCHEDULED,
   checkedByX,
   checkedInstance,
   limitedToOnePost,
@@ -27,20 +28,6 @@ const SAME = { post: "1000000000000000821", quoted: "1000000000000000721" };
 const LATER = { post: "1000000000000000831", reply: "1000000000000000832" };
 const STAYS = "1000000000000000833";
 const REMOVED = [GONE, BUSY.quoted, SAME.quoted, LATER.reply];
-
-const SCHEDULED = {
-  id: 1,
-  trigger: "schedule",
-  run: "scheduled",
-  jobName: "threadsift",
-  slice: "all",
-  ids: 0,
-  looked: 0,
-  removed: 0,
-  refreshed: 0,
-  attempts: 0,
-  reservedMicros: 0,
-} as const;
 
 const STARTS = {
   "Daily check": {
@@ -305,8 +292,15 @@ for (const [name, { trigger, start }] of Object.entries(STARTS)) {
   });
 }
 
-it("releases once what an ended Daily check left reserved", async (t) => {
-  const { instance, sent } = await checkedByX(t, { balance: 5 });
+it("releases once what an ended Daily check left reserved, and takes the reservation before it pays for the balance", async (t) => {
+  const heldWhenAsked: Array<number> = [];
+  const { instance, sent } = await checkedByX(t, {
+    balance: () => {
+      heldWhenAsked.push(instance.database.count("select reserved_micros as n from x_checks"));
+
+      return 5;
+    },
+  });
   const { core } = instance;
   const at = Date.UTC(2030, 0, 1, 12);
   const day = utcDayOf(at);
@@ -333,4 +327,5 @@ it("releases once what an ended Daily check left reserved", async (t) => {
   assert.deepEqual([asks(), counted], [1, reservedMicros + X_API_USAGE_READ_MICROS]);
   await runXCheck(core, at + 2 * MINUTE_MS);
   assert.deepEqual([asks(), await checkSpentOn(core.db, day)], [1, counted]);
+  assert.deepEqual(heldWhenAsked, [0]);
 });

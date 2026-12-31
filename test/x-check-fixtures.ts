@@ -19,6 +19,20 @@ import { reply, thread, withQuote } from "./x-thread-fixtures.ts";
 
 export const JOB = "7";
 
+export const SCHEDULED = {
+  id: 1,
+  trigger: "schedule",
+  run: "scheduled",
+  jobName: "threadsift",
+  slice: "all",
+  ids: 0,
+  looked: 0,
+  removed: 0,
+  refreshed: 0,
+  attempts: 0,
+  reservedMicros: 0,
+} as const;
+
 export const X_API_DEFAULT_LIMITS = {
   checkLimitMicros: X_API_CHECK_LIMIT_MICROS,
   itemLimitMicros: X_API_ITEM_LIMIT_MICROS,
@@ -30,7 +44,7 @@ export const removalOf = (id: string) => JSON.stringify({ id, action: "delete" }
 interface XAnswers {
   readonly removed?: ReadonlyArray<string>;
   readonly unreadable?: ReadonlyArray<string>;
-  readonly balance?: number;
+  readonly balance?: () => number;
   readonly uploadOrigin?: string;
   readonly downloadOrigin?: string;
 }
@@ -94,7 +108,7 @@ export async function xAnswering(
       case "GET /2/usage/credits":
         return answers.balance === undefined
           ? new Response(null, { status: 500 })
-          : Response.json({ data: { total_balance: answers.balance } });
+          : Response.json({ data: { total_balance: answers.balance() } });
       default:
         return new Response(null, { status: 500 });
     }

@@ -5,9 +5,9 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import type { XApiAnswer } from "./x-api-answer.ts";
 import type { CallEnd, PaidCall } from "./x-api-answers.ts";
 import { microsOf } from "./x-api-plan.ts";
-import type { Resources, XApiAsked } from "./x-api-plan.ts";
+import type { Resources } from "./x-api-plan.ts";
 import { resourcesOf } from "./x-api-posts.ts";
-import { UNREACHABLE, xApiSend } from "./x-api-request.ts";
+import { xApiSend } from "./x-api-request.ts";
 import type { Delivery, XApiCall } from "./x-api-request.ts";
 import { reserved, settled, utcDayOf } from "./x-api-spend.ts";
 import type { Charge, ItemLimit } from "./x-api-spend.ts";
@@ -87,13 +87,6 @@ export async function meteredGet(
   );
 
   return { answer, charge };
-}
-
-export function answeredBefore(asked: Readonly<XApiAsked>, text: string | null): Metered {
-  return {
-    answer: text === null ? UNREACHABLE : { kind: "ok", text },
-    charge: worstOf({ kind: "resources", worst: asked.worst }),
-  };
 }
 
 export function meteredUsageRead(

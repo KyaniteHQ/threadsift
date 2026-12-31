@@ -4,15 +4,15 @@ import type { XApiLimits } from "../../../core/contract/x-api-contract.ts";
 import { StatusIdSchema } from "../../../core/contract/x-wire.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import type { Fetched } from "../../source/core/details.ts";
+import { NOT_REPEATED } from "./x-api-answer.ts";
 import type { KeptCall } from "./x-api-answers.ts";
 import { factsOf } from "./x-api-map.ts";
 import type { XApiReads } from "./x-api-map.ts";
-import { answeredBefore } from "./x-api-metered.ts";
 import { nextRequest } from "./x-api-plan.ts";
 import type { PlanFacts } from "./x-api-plan.ts";
 import { roomFor, sent, spentBy } from "./x-api-send.ts";
 import type { ReadPorts, Room, Run, Tally } from "./x-api-send.ts";
-import { appliedStep, stoppedNoteOf, unaffordable } from "./x-api-steps.ts";
+import { answeredStep, appliedStep, stoppedNoteOf, unaffordable } from "./x-api-steps.ts";
 import type { Step } from "./x-api-steps.ts";
 import { ANSWER_REFUSED, storedOf } from "./x-api-stored.ts";
 import type { ApiRead } from "./x-api-stored.ts";
@@ -66,18 +66,27 @@ async function stepOf(
   return { step: appliedStep(reads, next.request, answered.sent), tally: answered.tally };
 }
 
-function replayed(kept: ReadonlyArray<KeptCall>, none: Readonly<XApiReads>) {
+type Replayed = Readonly<{ reads: XApiReads; step: Exclude<Step, { kind: "read" }> | null }>;
+
+function replayed(kept: ReadonlyArray<KeptCall>, none: Readonly<XApiReads>): Replayed {
   let reads = none;
+  let lost = false;
 
   for (const { asked, text } of kept) {
-    const step = appliedStep(reads, asked, answeredBefore(asked, text));
+    if (text === null) {
+      if (reads.root === null) return { reads, step: { kind: "ended", fetched: NOT_REPEATED } };
 
-    if (step.kind !== "read") return { reads, step };
+      lost = true;
+    } else {
+      const step = answeredStep(reads, asked, text);
 
-    ({ reads } = step);
+      if (step.kind !== "read") return { reads, step };
+
+      ({ reads } = step);
+    }
   }
 
-  return { reads, step: null };
+  return { reads, step: lost ? { kind: "finished", why: "api-unreachable" } : null };
 }
 
 async function readAll(run: Readonly<Run>, statusId: string, kept: ReadonlyArray<KeptCall>) {
@@ -85,7 +94,6 @@ async function readAll(run: Readonly<Run>, statusId: string, kept: ReadonlyArray
   const before = replayed(kept, none);
   let tally: Tally = {
     requests: 0,
-    calls: kept.length,
     counted: { posts: 0, users: 0 },
     lastSearchAt: null,
   };
@@ -124,7 +132,7 @@ export async function fetchedByXApi(
   if (!statusId.success) return ANSWER_REFUSED;
 
   const { step, reads, tally } = await readAll(
-    { ports, job: source, token: api.token, ...api.limits, signal },
+    { ports, job: source, callsKept: kept.length, token: api.token, ...api.limits, signal },
     statusId.data,
     kept,
   );

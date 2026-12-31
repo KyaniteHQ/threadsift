@@ -6,6 +6,7 @@ import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
 import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
 import type { ClaimedIntakeJob, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
+import { claimedBefore } from "../../../core/schema/job-tables.ts";
 import { NOT_REQUESTED } from "../../source/core/details.ts";
 import type { ClaimingReader, SourceRead } from "../../source/core/source-reader.ts";
 import { NOT_REPEATED } from "./x-api-answer.ts";
@@ -35,7 +36,7 @@ async function readByApi(
   route: Readonly<ApiRoute>,
   deadline: AbortSignal,
 ): Promise<SourceRead> {
-  const kept = await keptCalls(ports.db, job.id);
+  const kept = claimedBefore(job) ? await keptCalls(ports.db, job.id) : [];
 
   if (kept.length === 0 && (await paidReadLost(ports, job))) {
     return { kind: "fetched", fetched: NOT_REPEATED };
