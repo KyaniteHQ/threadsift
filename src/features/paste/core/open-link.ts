@@ -1,3 +1,4 @@
+import { SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
 import {
   isInRepository,
   isRedditOrXLink,
@@ -6,6 +7,7 @@ import {
   parseLink,
   statusIdOf,
 } from "../../../core/contract/links.ts";
+import type { Link } from "../../../core/contract/links.ts";
 import { LINK_OPENING_MS, OPENING_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import type { WaitingState } from "../../../core/contract/waiting-contract.ts";
 import { guardedFetch } from "../../../core/kernel/fetch-guard.ts";
@@ -38,10 +40,16 @@ const FIRST_ANSWER: FetchPolicy<string> = { stopAt: () => true, body: () => "ski
 type OpeningPorts = Pick<Ports, "db" | "fetchers" | "network" | "secrets">;
 
 export type Opening =
-  | { readonly kind: "exists"; readonly address: string }
+  | { readonly kind: "exists"; readonly address: string; readonly isPrivate?: true }
   | { readonly kind: "unsaved"; readonly state: WaitingState; readonly address: string };
 
 export type Opened = Extract<Opening, { kind: "exists" }>;
+
+export function openedLink(link: Readonly<Link>, { isPrivate }: Opened): Link {
+  return isPrivate === true && isInRepository(link.normalizedUrl)
+    ? { ...link, kind: "github-repo", source: SOURCE_OF_KIND["github-repo"] }
+    : link;
+}
 
 export type UnsavedOpening = Extract<Opening, { kind: "unsaved" }>;
 
@@ -110,7 +118,10 @@ async function embedOpened(
 async function repositoryOpened({ ports, deadline }: Asking, address: string): Promise<Opening> {
   const asked = await repositoryAsked(ports, parseLink(address).normalizedUrl, deadline);
 
-  if (asked === "found") return existing(address);
+  if (asked === "private") return { ...existing(address), isPrivate: true };
+  if (asked === "public") {
+    return isInRepository(address) ? unsaved("not-found", address) : existing(address);
+  }
 
   return unsaved(asked === "unanswered" ? "unreached" : asked, address);
 }

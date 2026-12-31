@@ -397,9 +397,26 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
     it("is saved when only the token can read its repository", async () => {
       const item = await savedPage("private/issues/1");
 
-      assert.partialDeepStrictEqual(item, { repository: null, postText: null });
+      assert.partialDeepStrictEqual(item, {
+        kind: "github-repo",
+        source: "github",
+        repository: null,
+        postText: null,
+      });
+      assert.ok(github.asked.some(({ authorization }) => authorization === BEARER));
       assert.equal(instance.database.rowCount("waiting_links"), 0);
     });
+  });
+
+  it("keeps a dead page of a public repository as a Waiting link, not as an empty Item", async () => {
+    vi.spyOn(instance.core.network, "get").mockImplementation(github.network.get);
+
+    const url = `${SITE}/owner/mirror/issues/404`;
+    const answer = await instance.send("POST", "/api/v1/items", { url });
+
+    assert.equal(answer.status, 400, answer.body);
+    assert.equal(instance.database.rowCount("waiting_links", "state = 'not-found'"), 1);
+    instance.database.exec("delete from waiting_links");
   });
 
   it("asks nothing with a saved token that it cannot open, and names the token", async () => {

@@ -149,13 +149,16 @@ export async function budgetAnswered<Saved>(
 }
 
 async function possiblyNew(db: Database, urls: ReadonlyArray<string>): Promise<number> {
-  const links = new Map<string, Link>();
+  const links = new Map<string, Link & { readonly address: string }>();
 
   for (const url of urls) {
     if (isRefusedLink(url)) continue;
     const link = parseLink(url);
     const { normalizedUrl } = link;
-    links.set(needsResolving(url) ? normalizedUrl : pageOf(normalizedUrl), link);
+    links.set(needsResolving(url) ? normalizedUrl : pageOf(normalizedUrl), {
+      ...link,
+      address: url,
+    });
   }
 
   if (links.size === 0) return 0;

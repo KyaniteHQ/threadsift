@@ -28,7 +28,7 @@ const TRACKING_PARAMS: ReadonlySet<string> = new Set([
   "ref_src",
 ]);
 
-const GITHUB_HOST = "github.com";
+export const GITHUB_HOST = "github.com";
 
 export const X_HOSTS: ReadonlySet<string> = new Set(["x.com", "twitter.com"]);
 

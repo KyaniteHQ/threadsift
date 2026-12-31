@@ -18,7 +18,10 @@ export const CAPTURE_DEADLINE_MS = 60_000;
 
 export const SaveStateSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("saving") }),
-  z.object({ kind: z.enum(["saved", "saved-link", "saved-short"]), itemUrl: z.string() }),
+  z.object({
+    kind: z.enum(["saved", "saved-link", "saved-short", "other-spelling"]),
+    itemUrl: z.string(),
+  }),
   z.object({
     kind: z.enum([
       "not-configured",

@@ -8,6 +8,7 @@ import {
   isNull,
   lt,
   lte,
+  not,
   notExists,
   or,
   sql,
@@ -21,12 +22,13 @@ import { keyWithoutRoute, parseLink } from "../contract/links.ts";
 import type { WaitingState } from "../contract/waiting-contract.ts";
 import type { Database } from "../kernel/database.ts";
 import { holdsNoRow } from "../kernel/guards.ts";
+import { heldSpellings } from "../kernel/link-naming.ts";
 import { among, inArray } from "../kernel/sql-expressions.ts";
 import type { Change } from "../library-hold/change.ts";
 import { LIBRARY_CHANGED, libraryRead, showsLibrary } from "../library-hold/library-identity.ts";
 import type { LibraryChanged, ShownLibrary } from "../library-hold/library-identity.ts";
 import { heldBatch, holdsNoRestore } from "../library-hold/restore-hold.ts";
-import { agentTokens, itemAliases, items, waitingLinks } from "../schema/schema.ts";
+import { agentTokens, itemAliases, waitingLinks } from "../schema/schema.ts";
 import { TRIES_END_MS, TRY_LEASE_MS, nextTryOf } from "./waiting-tries.ts";
 
 const corrected = alias(waitingLinks, "corrected");
@@ -109,20 +111,22 @@ export function tryStands(trying: LinkClaim, normalizedUrls: ReadonlyArray<strin
   return mine.length === 0 ? showsLibrary(library) : sql`${showsLibrary(library)} and ${standing}`;
 }
 
-export function waitingLinksRemoved(db: Database, normalizedUrls: ReadonlyArray<string>) {
-  return db.delete(waitingLinks).where(among(waitingLinks.normalizedUrl, normalizedUrls));
+export function waitingLinksRemoved(db: Database, addresses: ReadonlyArray<string>) {
+  return db.delete(waitingLinks).where(waitsFor(addresses));
 }
 
 export function waitingLinkReplaced(
   db: Database,
+  trying: LinkClaim,
   { old, replacement, mark }: Readonly<{ old: string; replacement: string; mark: string }>,
 ) {
+  const key = waitingKeyOf(trying, parseLink(replacement).normalizedUrl);
   const placed = db
     .select({ one: sql`1` })
     .from(corrected)
-    .where(and(eq(corrected.normalizedUrl, replacement), eq(corrected.claim, mark)));
+    .where(and(eq(corrected.normalizedUrl, key), eq(corrected.claim, mark)));
 
-  return db.delete(waitingLinks).where(and(eq(waitingLinks.normalizedUrl, old), exists(placed)));
+  return db.delete(waitingLinks).where(and(waitsFor([old]), exists(placed)));
 }
 
 export function storedUnopened(
@@ -142,13 +146,14 @@ export function storedUnopened(
       lastTriedAt: tried ? now : null,
       nextTryAt: nextTryOf(link.state, dayStartedAt, now),
       claimed: trying.claimed.has(link.normalizedUrl) ? 1 : 0,
-      held: [link.normalizedUrl, link.leadsTo, ...spellingsOf(link.leadsTo)],
+      spellings: [link.normalizedUrl, link.leadsTo, ...spellingsOf(link.leadsTo)],
     };
   });
   const cell = <Value>(name: keyof (typeof rows)[number], column: string) =>
     sql<Value>`json_extract(link.value, ${`$.${name}`})`.as(column);
   const key = sql`json_extract(link.value, '$.normalizedUrl')`;
-  const heldAddresses = sql`select value from json_each(link.value, '$.held')`;
+  const keys = links.flatMap(({ normalizedUrl, leadsTo }) => [normalizedUrl, leadsTo]);
+  const isHeld = sql`exists (select 1 from json_each(link.value, '$.spellings') as spelling where spelling.value in (${heldSpellings(keys)}))`;
   const standing = db
     .select({ one: sql`1` })
     .from(waitingLinks)
@@ -171,7 +176,7 @@ export function storedUnopened(
         .from(sql`json_each(${JSON.stringify(rows)}) as link`)
         .where(
           and(
-            holdsNoRow(db, items, sql`${items.normalizedUrl} in (${heldAddresses})`),
+            not(isHeld),
             holdsNoRow(db, itemAliases, eq(itemAliases.normalizedUrl, key)),
             or(sql`json_extract(link.value, '$.claimed') = 0`, exists(standing)),
           ),
@@ -207,11 +212,11 @@ export function waitingRead(db: Database) {
     .orderBy(NEWEST_FIRST);
 }
 
-export function waitingStateRead(db: Database, normalizedUrl: string) {
+export function waitingStateRead(db: Database, address: string) {
   return db
     .select({ state: waitingLinks.state })
     .from(waitingLinks)
-    .where(eq(waitingLinks.normalizedUrl, normalizedUrl));
+    .where(waitsFor([address]));
 }
 
 export async function removeWaitingLink(
@@ -221,7 +226,7 @@ export async function removeWaitingLink(
 ): Promise<LibraryChanged | null> {
   const removed = await heldBatch(
     db,
-    [db.delete(waitingLinks).where(waitsFor([address]))] as const,
+    [waitingLinksRemoved(db, [address])] as const,
     showsLibrary(shown),
   );
 

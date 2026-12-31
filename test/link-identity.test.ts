@@ -1,15 +1,21 @@
 import assert from "node:assert/strict";
 
-import { it, onTestFinished, vi } from "vitest";
+import { describe, it, onTestFinished, vi } from "vitest";
+import type { TestContext } from "vitest";
 import { z } from "zod";
 
-import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
+import {
+  ItemListResponseSchema,
+  SavedItemResponseSchema,
+} from "../src/core/contract/item-route-wire.ts";
 import { parseLink } from "../src/core/contract/links.ts";
+import { createAgentToken } from "./agent-token.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { outsideServer } from "./outside-server.ts";
+import { storedItem } from "./reading-fixtures.ts";
 import { restoredDone, startedRestore } from "./restore-fixtures.ts";
-import { instanceBefore, page as webPage } from "./waiting-fixtures.ts";
+import { instanceBefore, leadsTo, page as webPage, save } from "./waiting-fixtures.ts";
 
 const PAGE = "https://example.com/guide?page=2";
 
@@ -224,6 +230,10 @@ it("still reads and restores a page that waits on an Item saved without its part
   await startedRestore(target, await exportedZip(instance));
   await restoredDone(target);
   assert.equal(target.database.rowCount("pending_pages", "address = ?", `${NOTE}1`), 1);
+  assert.equal((await save(target, `${NOTE}1`)).status, 200);
+  await target.settledItem(1);
+  assert.equal((await target.detail(1)).postText?.trim(), noteText("Old").trim());
+  assert.equal(target.database.rowCount("items"), 1);
 
   instance.database.exec("update jobs set next_attempt_at = 1 where kind = 'fetch'");
   await instance.core.jobs.enqueue([1], 0);
@@ -233,4 +243,91 @@ it("still reads and restores a page that waits on an Item saved without its part
 
   assert.deepEqual([normalizedUrl, title], ["https://app.test/", "Old"]);
   assert.equal(postText?.trim(), noteText("Old").trim());
+});
+
+const found = async (instance: Instance, url: string) =>
+  (
+    await instance.read(
+      "GET",
+      `/api/v1/items?url=${encodeURIComponent(url)}`,
+      ItemListResponseSchema,
+    )
+  ).items.map(({ id }) => id);
+
+describe("an Item that an earlier build stored under a key that its address has no more", () => {
+  const OLD = [
+    { key: "https://app.test/", original: `${NOTE}1`, other: `${NOTE}2` },
+    {
+      key: "https://amzn.to/abc",
+      original: "https://amzn.to/abc?utm_source=a",
+      other: "https://amzn.to/abc",
+    },
+  ];
+
+  const holding = async (t: TestContext, { key, original }: Readonly<(typeof OLD)[number]>) => {
+    const { instance } = await instanceBefore(t, ["app.test", "amzn.to", "shop.test"], (url) =>
+      url.startsWith("https://amzn.to") ? leadsTo("https://shop.test/a") : webPage(),
+    );
+
+    await storedItem(instance.core.db, { normalizedUrl: key, originalUrl: original });
+
+    return instance;
+  };
+
+  it.for(OLD)("is found by $original and by no other address", async (old, t) => {
+    const instance = await holding(t, old);
+    const { value: token } = await createAgentToken(instance, "one", {
+      scopes: ["read", "add"],
+      dailyBudget: 1,
+    });
+
+    instance.database.exec("update items set added_by_token = 1, saved_at = ?", Date.now());
+    assert.deepEqual(await found(instance, old.original), [1]);
+    assert.deepEqual(await found(instance, old.other), []);
+
+    const single = await instance.sendWithToken(token, "POST", "/api/v1/items", {
+      url: old.original,
+    });
+    const listed = await instance.sendWithToken(token, "POST", "/api/v1/items/batch", {
+      links: [{ url: old.original }, { url: old.original }],
+    });
+
+    assert.deepEqual([single.status, listed.status], [200, 200], single.body);
+    await instance.settledItem(1);
+    assert.deepEqual(
+      [instance.database.rowCount("items"), instance.database.rowCount("item_aliases")],
+      [1, 0],
+    );
+    assert.equal((await save(instance, old.other)).status, 201);
+    assert.equal(instance.database.rowCount("items"), 2);
+  });
+
+  it.for(OLD)("stays apart from $other in one list with $original", async (old, t) => {
+    const instance = await holding(t, old);
+    const { status } = await instance.send("POST", "/api/v1/items/batch", {
+      links: [{ url: old.original }, { url: `${NOTE}2` }, { url: `${NOTE}1/` }],
+    });
+
+    assert.equal(status, 200);
+    assert.deepEqual(await found(instance, old.original), [1]);
+    assert.deepEqual(await found(instance, `${NOTE}2`), [2]);
+  });
+
+  it("takes the page that is sent for its own address", async (t) => {
+    const instance = await holding(t, {
+      key: "https://app.test/",
+      original: `${NOTE}1`,
+      other: `${NOTE}2`,
+    });
+
+    const { item } = await instance.read("POST", "/api/v1/items", SavedItemResponseSchema, {
+      url: `${NOTE}1`,
+      page: notePage("New"),
+    });
+
+    assert.equal(item.id, 1);
+    await instance.settledItem(1);
+    assert.equal((await instance.detail(1)).title, "New");
+    assert.equal(instance.database.rowCount("items"), 1);
+  });
 });

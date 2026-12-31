@@ -12,6 +12,10 @@ export function hasShareToken(host: string): boolean {
   return YOUTUBE_HOSTS.has(host) || host === "open.spotify.com" || host === "spotify.com";
 }
 
+function isWatchHost(hostname: string): boolean {
+  return hostname === "youtube.com" || hostname === "m.youtube.com";
+}
+
 function videoId({
   hostname,
   pathname,
@@ -19,7 +23,7 @@ function videoId({
 }: Readonly<Pick<URL, "hostname" | "pathname" | "search">>): string | null {
   if (hostname === "youtu.be") return /^\/([\w-]+)$/u.exec(pathname)?.[1] ?? null;
 
-  if ((hostname === "youtube.com" || hostname === "m.youtube.com") && pathname === "/watch") {
+  if (isWatchHost(hostname) && pathname === "/watch") {
     const id = new URLSearchParams(search).get("v");
 
     if (id !== null && /^[\w-]+$/u.test(id)) return id;
@@ -31,9 +35,9 @@ function videoId({
 const SHORTS = /^\/shorts\/(?<id>[\w-]+)\/?$/u;
 
 export function videoIdOf(url: Readonly<Pick<URL, "hostname" | "pathname" | "search">>) {
-  const isShorts = url.hostname === "youtube.com" || url.hostname === "m.youtube.com";
+  const shorts = isWatchHost(url.hostname) ? SHORTS.exec(url.pathname) : null;
 
-  return videoId(url) ?? (isShorts ? (SHORTS.exec(url.pathname)?.groups?.["id"] ?? null) : null);
+  return videoId(url) ?? shorts?.groups?.["id"] ?? null;
 }
 
 export function queryKey(pair: string): string {

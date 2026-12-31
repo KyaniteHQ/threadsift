@@ -12,6 +12,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { commit, sequence, written } from "../../../core/library-hold/change.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
+import { waitingLinksRemoved } from "../../../core/waiting-links/waiting-rows.ts";
 import { itemRead } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
 import { queuedPage } from "../../item/core/pasted-item.ts";
@@ -63,6 +64,20 @@ export async function savedItem(
   const [[item], open] = await ports.db.batch(shownReads(ports.db, normalizedUrl));
 
   return savedAs(ports, normalizedUrl, { item, open }, created);
+}
+
+export async function heldItem(ports: Ports, normalizedUrl: string, sent: string): Promise<Saved> {
+  const { db } = ports;
+  const saved = await commit(db, {
+    held: sequence({
+      ended: written([waitingLinksRemoved(db, [sent])]),
+      shown: shownItem(db, normalizedUrl),
+    }),
+  });
+
+  if (saved === null) throw new Error("an unconditional batch was refused");
+
+  return savedAs(ports, normalizedUrl, saved.held.shown, false);
 }
 
 export function saveRun(

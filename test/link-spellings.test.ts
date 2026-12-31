@@ -375,3 +375,30 @@ it("four saves of one page at once, each under its own spelling, make one Item",
   );
   assert.equal(storedItems(instance).length, 1);
 });
+
+it.for([
+  { name: "a page for an Item without content", body: { page }, text: null },
+  { name: "a page for an Item with a text", body: { page }, text: "Text." },
+  { name: "a list", body: null, text: "Text." },
+])("$name removes the Waiting link of the address that is sent", async ({ body, text }, t) => {
+  const { instance } = await instanceBefore(t, HOSTS, () => answers(502));
+  const held = "https://site.test/waits";
+  const sent = `${held}/`;
+
+  assert.equal((await save(instance, sent)).status, 202);
+  await storedItem(instance.core.db, {
+    normalizedUrl: held,
+    originalUrl: held,
+    postText: text,
+    ...(text === null ? { source: "other", kind: "link" } : null),
+  });
+
+  const answer =
+    body === null
+      ? await instance.send("POST", "/api/v1/items/batch", { links: [{ url: sent }] })
+      : await instance.send("POST", "/api/v1/items", { url: sent, ...body });
+
+  assert.equal(answer.status, 200, answer.body);
+  assert.deepEqual(await waitingLinks(instance), []);
+  assert.equal(storedItems(instance).length, 1);
+});

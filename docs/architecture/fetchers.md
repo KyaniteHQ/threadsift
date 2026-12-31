@@ -12,7 +12,7 @@
 - Only a sure answer refuses a link: no website has the address, or the page answers 404 or 410. A 403, a login page or a bot check counts as there. No connection, a timeout and the errors of a gateway (502, 504 and Cloudflare's 520 to 527 and 530) say nothing about the page, so the link waits.
 - On Cloudflare a name that does not exist answers 530 with the text `error code: 1016`. Not proven on a deployed Worker. The local runtime throws one error for every failed connection, so there such a link waits instead.
 - An X post and a Reddit post are asked at the company's embed service, because their pages tell a server nothing. When that service fails, the link is saved.
-- GitHub answers 404 for a private repository, and for every page inside one. The API is then asked for the repository with the saved token.
+- GitHub answers 404 for a private repository, and for every page inside one. The API is then asked for the repository with the saved token. A page inside a private repository is saved with the kind of a repository and without a text, because nothing of a private repository is stored. A page that is missing in a public one is a Waiting link.
 - A link that does not open becomes a Waiting link, also when nobody looks at the screen, such as a link that the Grok Bot or a phone sent. A link to a private address is refused and stored nowhere, except when a stored one leads there on a later try.
 
 ## Article
@@ -28,7 +28,7 @@
 - A redirect to Reddit or X stops without a request there, because each has its own reader.
 - A refresh through a Short-link alias fetches the alias's stored address, never the short link, because the short link may point elsewhere by now. An alias never moves one Item's content to another. When the link ends on another spelling of a held Item's address, the alias stores the address of the Item.
 - Two addresses are never compared after a redirect, because a site can send many pages to one, such as its login page.
-- Only `github.com/owner/name` is a repository. An issue, a file or another page inside one is read as an article. An Item that was read as the repository before loses its facts and their search part in the batch that stores its own text, and keeps both while the page gives no better text.
+- Only `github.com/owner/name` is a repository. An issue, a file or another page inside a public one is read as an article. An Item that was read as the repository before loses its facts and their search part in the batch that stores its own text, and keeps both while the page gives no better text.
 
 ## Reddit
 

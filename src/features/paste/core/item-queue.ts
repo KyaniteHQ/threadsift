@@ -6,8 +6,9 @@ import type { Link } from "../../../core/contract/links.ts";
 import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { commit, readAlone, sequence, written } from "../../../core/library-hold/change.ts";
+import { commit, sequence, written } from "../../../core/library-hold/change.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
+import { waitingLinksRemoved } from "../../../core/waiting-links/waiting-rows.ts";
 import { itemRead } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
 import { queuedGroup, queuedItem } from "../../item/core/pasted-item.ts";
@@ -82,20 +83,30 @@ export type RunLink =
       readonly paste: Omit<Paste, "addedByToken">;
       readonly link: Readonly<Link>;
     }
-  | { readonly kind: "held" | "repeated"; readonly normalizedUrl: string };
+  | {
+      readonly kind: "held" | "repeated";
+      readonly address: string;
+      readonly normalizedUrl: string;
+    };
 
 export interface RunEntry {
   readonly outcome: "added" | "known";
   readonly item: ListedItemRow;
 }
 
-function knownRead(
+export function knownItems(
   db: Database,
-  normalizedUrls: ReadonlyArray<string>,
+  known: ReadonlyArray<Readonly<{ address: string; normalizedUrl: string }>>,
 ): Change<ReadonlyArray<ListedItemRow>> {
-  if (normalizedUrls.length === 0) return { before: [], writes: [], read: () => [] };
+  if (known.length === 0) return { before: [], writes: [], read: () => [] };
 
-  return readAlone(itemRead(db, { normalizedUrls }));
+  const ended = waitingLinksRemoved(
+    db,
+    known.map(({ address }) => address),
+  );
+  const read = itemRead(db, { normalizedUrls: known.map(({ normalizedUrl }) => normalizedUrl) });
+
+  return { before: [], writes: [ended, read], read: (resultOf) => resultOf(read) };
 }
 
 export async function writeRun(
@@ -106,10 +117,10 @@ export async function writeRun(
 ): Promise<ReadonlyArray<RunEntry> | null> {
   const { db } = ports;
   const pastes = run.filter((each) => each.kind === "new");
-  const known = run.flatMap((each) => (each.kind === "new" ? [] : [each.normalizedUrl]));
+  const known = run.filter((each) => each.kind !== "new");
   const saved = await commit(
     db,
-    { group: queuedGroup(db, addedByToken, pastes), known: knownRead(db, known) },
+    { group: queuedGroup(db, addedByToken, pastes), known: knownItems(db, known) },
     guard,
   );
 

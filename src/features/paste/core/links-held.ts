@@ -13,28 +13,27 @@ const NONE = new Map<string, never>();
 export function heldRead(db: Database, addresses: ReadonlyArray<string>): Change<HeldLinks> {
   const links = addresses.map((address) => ({ ...parseLink(address), address }));
   const short = links.filter(({ address }) => needsResolving(address));
-  const whole = links.filter(({ address }) => !needsResolving(address));
   const aliased = aliasedItemsRead(
     db,
     short.map(({ normalizedUrl }) => normalizedUrl),
   );
-  const stored = storedAddressesRead(db, whole);
+  const stored = storedAddressesRead(db, links);
 
   return {
     before: [],
     writes: [
       ...(short.length === 0 ? [] : [aliased]),
-      ...(whole.length === 0 ? [] : [stored.statement]),
+      ...(links.length === 0 ? [] : [stored.statement]),
     ],
     read: (resultOf) => {
-      const best = whole.length === 0 ? NONE : stored.found(resultOf(stored.statement));
+      const best = links.length === 0 ? NONE : stored.found(resultOf(stored.statement));
       const items = short.length === 0 ? [] : resultOf(aliased);
 
       return new Map([
         ...items.map(
           ({ shortLink, ...item }) => [shortLink, { ...item, isOtherSpelling: false }] as const,
         ),
-        ...whole.flatMap((link) => {
+        ...links.flatMap((link) => {
           const found = best.get(link.normalizedUrl);
 
           return found === undefined ? [] : [[link.normalizedUrl, { ...link, ...found }] as const];
