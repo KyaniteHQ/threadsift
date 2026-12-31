@@ -8,6 +8,7 @@ import { NO_X_READER } from "../base/x-text.ts";
 import { OwnerOnly } from "../data/database-context.ts";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
+import { readTargetOf } from "../paste/use-paste.ts";
 import { Comments, drawsCommentText } from "./Comments.tsx";
 import { needsXReader, officialPostOf } from "./official-box.ts";
 import { OfficialBox } from "./OfficialBox.tsx";
@@ -88,8 +89,7 @@ export function Original({
         <Note
           item={item}
           text={TEXT_LOST}
-          withRetry={item.status === "ready"}
-          fetchRetry
+          target={item.status === "ready" ? readTargetOf(item) : null}
           tryAgain={tryAgain}
         />
       ) : null}

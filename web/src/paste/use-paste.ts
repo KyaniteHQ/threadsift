@@ -34,18 +34,24 @@ type ToCard = ((id: number) => void) | null;
 
 const EMPTY: SaveOutcome = { kind: "notice", notice: "empty" };
 
+export function readTargetOf(item: Readonly<Item>): SaveTarget {
+  return { kind: "paste", url: item.originalUrl };
+}
+
+export function replaceTargetOf({ originalUrl, id }: Readonly<Item>): SaveTarget {
+  return { kind: "replace", url: originalUrl, id };
+}
+
 export function retryTargetOf(item: Readonly<Item>): SaveTarget | null {
   const { retry, originalUrl, id } = item;
 
-  if (offersNewText(item)) return { kind: "replace", url: originalUrl, id };
-
   switch (retry) {
     case null:
-      return null;
+      return offersNewText(item) ? replaceTargetOf(item) : null;
     case "digest":
       return { kind: "digest", url: originalUrl, id };
     case "paste":
-      return { kind: "paste", url: originalUrl };
+      return readTargetOf(item);
     default:
       return retry satisfies never;
   }

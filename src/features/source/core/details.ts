@@ -4,7 +4,6 @@ import type { FetchFailure, TextDoubt } from "../../../core/contract/fetch-resul
 import { collapsed } from "../../../core/contract/format.ts";
 import type { Repository } from "../../../core/contract/item-detail-wire.ts";
 import type { WaitReason } from "../../../core/contract/job-contract.ts";
-import { MIN_ARTICLE_WORDS } from "../../../core/contract/limits.ts";
 import { isGitHubLink, isVideoLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
 import { pageLook } from "../../../core/contract/page-look.ts";
@@ -70,11 +69,7 @@ const TOO_LARGE_TO_READ: Content = { kind: "unread" };
 
 const NO_BYLINE = { author: null, community: null } as const;
 
-const NOT_THE_PAGE: Concluded = {
-  status: "ok",
-  found: { title: null, ...NO_BYLINE, content: { kind: "unread" } },
-  doubt: "wall",
-};
+export const NOTHING_READ = { title: null, ...NO_BYLINE, content: { kind: "unread" } } as const;
 
 function isArticleAddress(url: string): boolean {
   return !isVideoLink(url) && !isGitHubLink(url);
@@ -104,23 +99,27 @@ function articleDetails(
   { title, author, words, postText, postedAt, images }: Readonly<ArticleReading>,
   url: string,
 ): Concluded {
-  const look = pageLook({ title, text: postText });
+  const look = pageLook({ title, text: postText, words });
 
-  if (look === "wall") return NOT_THE_PAGE;
-
-  if (words < MIN_ARTICLE_WORDS) {
-    return look === "suspect" ? NOT_THE_PAGE : titleOnly(title, NOT_AN_ARTICLE, "no-text");
+  switch (look) {
+    case "wall":
+      return { status: "ok", found: NOTHING_READ, doubt: look };
+    case "no-text":
+      return titleOnly(title, NOT_AN_ARTICLE, look);
+    case "cut":
+    case "article":
+      return titled(
+        title,
+        {
+          author,
+          community: null,
+          content: { kind: "article", postText, postedAt, images, url },
+        },
+        look === "cut" ? look : undefined,
+      );
+    default:
+      return look satisfies never;
   }
-
-  return titled(
-    title,
-    {
-      author,
-      community: null,
-      content: { kind: "article", postText, postedAt, images, url },
-    },
-    look === "suspect" ? "cut" : undefined,
-  );
 }
 
 export async function detailsOfSuppliedPage(

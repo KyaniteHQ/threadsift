@@ -76,7 +76,7 @@ export const NOTICES: Readonly<Record<NoticeKey, string>> = {
 
 const FROM_YOUR_BROWSER = "Open the page and save it with the browser extension.";
 
-const MAYBE_CUT = `This may not be the whole article, because the page asks you to sign in or subscribe. ${FROM_YOUR_BROWSER}`;
+const MAYBE_CUT = `This may not be the whole article, because the page asks you to sign in or subscribe. If you can open all of it, save it with the browser extension.`;
 
 const KEPT_TEXT = "Kept the saved text.";
 

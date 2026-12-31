@@ -54,7 +54,7 @@ function Retry({ item, ids, tryAgain }: StatusProps) {
       aria-labelledby={`${ids.retry} ${ids.title} ${ids.meta}`}
       onClick={retry}
     >
-      {offersNewText(item) ? USE_NEW_TEXT : RETRY_LABEL}
+      {item.retry === null ? USE_NEW_TEXT : RETRY_LABEL}
     </button>
   );
 }

@@ -1,12 +1,19 @@
+import { MIN_ARTICLE_WORDS } from "./limits.ts";
+import { wordCount } from "./word-count.ts";
+
 const WALL_LETTERS = 2500;
 
 const SUSPECT_LETTERS = 1500;
 
+const SITE_AFTER = String.raw`[\s.!?…]*(?:$|[|·–—-]\s*\S+(?:\s+\S+){0,3}$)`;
+
 const WALL_TITLES = [
-  /^(?:just a moment|attention required|one moment, please|checking your browser|security check|vercel security checkpoint|robot check|bot verification|client challenge|human verification|pardon our interruption|ddos-guard|are you (?:a robot|human)|verify(?:ing)? (?:that )?you are (?:a )?human)/u,
-  /^(?:access (?:to this page has been )?denied|403 forbidden|429 too many requests|too many requests)(?:$|\s*[|·–—:!.-])/u,
-  /^(?:log ?in|sign ?in|sign ?up|giriş yap|oturum aç)(?:$|\s*[|·–—:-]|\s(?:to|on)\s)/u,
-];
+  "just a moment|attention required|one moment, please|security check|vercel security checkpoint|robot check|bot verification|client challenge|human verification|pardon our interruption|ddos-guard|are you (?:a robot|human)",
+  String.raw`checking your browser(?: before accessing(?:\s+\S+){0,2})?`,
+  "(?:please )?verify(?:ing)? (?:that )?you are (?:a )?human",
+  "access (?:to this page has been )?denied|(?:403 )?forbidden|(?:429 )?too many requests",
+  String.raw`(?:log ?in|sign ?in)(?: (?:to|on)(?: \S+){1,2})?|sign ?up|giriş yap|oturum aç`,
+].map((titles) => new RegExp(`^(?:${titles})${SITE_AFTER}`, "u"));
 
 const SUSPECT_PHRASES = [
   "verify you are human",
@@ -41,18 +48,22 @@ const SUSPECT_PHRASES = [
   "devamını okumak için",
 ] as const;
 
-export type PageLook = "article" | "suspect" | "wall";
+type PageLook = "article" | "cut" | "no-text" | "wall";
 
 function withoutTargets(markdown: string): string {
   return markdown.replaceAll(/\]\([^()\s]*/gu, "");
 }
 
 export function textSize(markdown: string): number {
-  return withoutTargets(markdown).match(/[\p{L}\p{N}]/gu)?.length ?? 0;
+  let size = 0;
+
+  for (const [run] of withoutTargets(markdown).matchAll(/[\p{L}\p{N}]+/gu)) size += run.length;
+
+  return size;
 }
 
-export function wordCount(markdown: string): number {
-  return withoutTargets(markdown).match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
+export function markdownWords(markdown: string): number {
+  return wordCount(withoutTargets(markdown).replaceAll(/[*_#>|`~[\]!-]+/gu, " "));
 }
 
 function plainWords(text: string): string {
@@ -63,18 +74,27 @@ function plainWords(text: string): string {
     .toLowerCase();
 }
 
-export function pageLook({ title, text }: Readonly<{ title: string; text: string }>): PageLook {
+export function asksForMore(text: string, size: number): boolean {
+  if (size >= SUSPECT_LETTERS) return false;
+
+  const plain = plainWords(text);
+
+  return SUSPECT_PHRASES.some((phrase) => plain.includes(phrase));
+}
+
+export function pageLook({
+  title,
+  text,
+  words,
+}: Readonly<{ title: string; text: string; words: number }>): PageLook {
   const size = textSize(text);
-
-  if (size >= WALL_LETTERS) return "article";
-
   const heading = plainWords(title).trim();
 
-  if (WALL_TITLES.some((wall) => wall.test(heading))) return "wall";
+  if (size < WALL_LETTERS && WALL_TITLES.some((wall) => wall.test(heading))) return "wall";
 
-  if (size >= SUSPECT_LETTERS) return "article";
+  const more = asksForMore(text, size);
 
-  const words = plainWords(text);
+  if (words < MIN_ARTICLE_WORDS) return more ? "wall" : "no-text";
 
-  return SUSPECT_PHRASES.some((phrase) => words.includes(phrase)) ? "suspect" : "article";
+  return more ? "cut" : "article";
 }

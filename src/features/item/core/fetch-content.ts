@@ -1,11 +1,12 @@
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import { REPLACING_TEXT } from "../../../core/contract/fetch-results.ts";
 import type { TextDoubt } from "../../../core/contract/fetch-results.ts";
-import { pageLook, textSize } from "../../../core/contract/page-look.ts";
+import { asksForMore, textSize } from "../../../core/contract/page-look.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import { NO_FILES } from "../../../core/jobs/job-outcome.ts";
 import type { ClaimedIntakeJob, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
+import { NOTHING_READ } from "../../source/core/details.ts";
 import type { Concluded } from "../../source/core/details.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { publishFetched } from "./item-publish.ts";
@@ -17,8 +18,6 @@ import { replacedContent } from "./replaced-content.ts";
 import type { ReplacedContent } from "./replaced-content.ts";
 import { fetchedThread, postTextOf as freshTextOf } from "./settle.ts";
 import { storeMedia } from "./store-media.ts";
-
-const KEPT = { title: null, author: null, community: null, content: { kind: "unread" } } as const;
 
 const SHORTER_BY = 2;
 
@@ -32,12 +31,12 @@ function refusalOf(
   held: string,
   replacing: boolean,
 ): TextDoubt | null {
+  if (replacing && doubt !== "cut") return null;
+
   const size = textSize(fresh);
   const heldSize = textSize(held);
-  const teased =
-    doubt === "cut" && size < heldSize && pageLook({ title: "", text: held }) === "article";
 
-  if (teased) return "wall";
+  if (doubt === "cut" && size < heldSize && !asksForMore(held, heldSize)) return "wall";
 
   if (replacing || size * SHORTER_BY >= heldSize) return null;
 
@@ -83,9 +82,9 @@ async function settledContent(
       ? null
       : await doubtOfReplacing(ports.files, job.itemId, stored.fetched, text.replaced);
 
-  if (doubt !== null) {
+  if (doubt !== null && stored.fetched.status === "ok") {
     return {
-      concluded: { status: "ok", found: KEPT, doubt },
+      concluded: { ...stored.fetched, found: NOTHING_READ, doubt },
       columns: null,
       images: [],
       files: { written: stored.written, superseded: stored.written },

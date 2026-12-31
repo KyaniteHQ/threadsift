@@ -87,9 +87,7 @@ export function offersFetchRetry(item: Readonly<Item>) {
 }
 
 export function offersNewText(item: Readonly<Item>): boolean {
-  return (
-    item.status === "ready" && item.retry === null && item.fetch === "shorter" && !item.linkOnly
-  );
+  return item.status === "ready" && item.fetch === "shorter" && !item.linkOnly;
 }
 
 export function rejectsToken(item: Readonly<Item>): boolean {

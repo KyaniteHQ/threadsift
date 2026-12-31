@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
-import { join } from "node:path";
 
 import { afterAll, beforeAll, beforeEach, describe, it, vi } from "vitest";
 
@@ -8,11 +6,14 @@ import {
   ItemResponseSchema,
   SavedItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
-import { pageLook } from "../src/core/contract/page-look.ts";
+import { markdownWords, pageLook } from "../src/core/contract/page-look.ts";
 import { hasNotice, itemNotice, offersNewText } from "../web/src/paste/paste-card.ts";
+import { itemTextAt, postTextKey } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
+import { until } from "./library-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
 import { keepPassage, textHolding } from "./passage-fixtures.ts";
+import { DIGEST } from "./supplied-digest-fixtures.ts";
 
 const PASSAGE = "the passage that was kept";
 
@@ -49,6 +50,8 @@ const ANSWERS = {
 } satisfies Readonly<Record<string, () => Response>>;
 
 type Mode = keyof typeof ANSWERS;
+
+const lookOf = (title: string, text: string) => pageLook({ title, text, words: 200 });
 
 describe("a page that is not the article", () => {
   let instance: Instance;
@@ -181,6 +184,23 @@ describe("a page that is not the article", () => {
     assert.equal((await instance.detail(shorter.id)).postText, before.postText);
   });
 
+  it("keeps the Digest when the page sent with a new one is refused", async () => {
+    const url = nextAddress();
+    const { id } = await save(url, "good", { digest: DIGEST });
+    const digestOf = async () => (await instance.detail(id)).digest?.keyPoints;
+
+    await until("the Digest is stored", digestOf, (points) => points !== undefined);
+    await save(url, "good", {
+      page: {
+        title: "Sign in | Example",
+        markdown: "Enter your address and password.\n\n".repeat(30),
+      },
+      digest: { ...DIGEST, keyPoints: ["The page asks for a password."] },
+    });
+
+    assert.deepEqual(await digestOf(), DIGEST.keyPoints);
+  });
+
   const first: ReadonlyArray<readonly [Mode, string, boolean]> = [
     ["wall", "wall", false],
     ["tinyWall", "wall", false],
@@ -210,14 +230,7 @@ describe("a page that is not the article", () => {
 
   it("repairs a text whose file is lost, with whatever the page holds now", async () => {
     const { url, before } = await savedArticle();
-    const key = `items/${String(before.id)}/post-text-1-0.md`;
-
-    instance.database.exec(
-      "update items set post_text = null, post_text_key = ? where id = ?",
-      key,
-      before.id,
-    );
-    rmSync(join(instance.databaseFile, "..", key), { force: true });
+    itemTextAt(instance, before.id, postTextKey(before.id));
     assert.equal((await instance.detail(before.id)).textLost, true);
 
     const item = await save(url, "short");
@@ -228,22 +241,45 @@ describe("a page that is not the article", () => {
 });
 
 describe("the look of a page", () => {
-  const story = `${ARTICLE} `.repeat(60);
+  const short = `${ARTICLE} `.repeat(20);
 
   it("never doubts a long text, whatever its title or words say", () => {
-    assert.equal(pageLook({ title: "Access denied", text: story }), "article");
-    assert.equal(
-      pageLook({ title: "Sign in with less", text: `${story} Subscribe to continue reading.` }),
-      "article",
-    );
+    const story = `${ARTICLE} `.repeat(60);
+
+    assert.equal(lookOf("Access denied", story), "article");
+    assert.equal(lookOf("A story", `${story} Subscribe to continue reading.`), "article");
   });
 
-  it("tells a sign-in page from a short text about signing in", () => {
-    const text = `${ARTICLE} `.repeat(10);
+  it.each([
+    "Just a moment...",
+    "Attention Required! | Cloudflare",
+    "Checking your browser before accessing example.com",
+    "Access Denied",
+    "429 Too Many Requests",
+    "Verify you’re human",
+    "Sign in | Example",
+    "Sign in to GitHub · GitHub",
+    "Log in to Example",
+  ])("takes a short page with the title %s for a wall", (title) => {
+    assert.equal(lookOf(title, short), "wall");
+  });
 
-    assert.equal(pageLook({ title: "Log in to Example", text }), "wall");
-    assert.equal(pageLook({ title: "Sign in | Example", text }), "wall");
-    assert.equal(pageLook({ title: "Signing in without a password", text }), "article");
-    assert.equal(pageLook({ title: "Access denied no more", text }), "article");
+  it.each([
+    "Security checklist before you deploy",
+    "Security checks in CI",
+    "Just a moment of silence",
+    "Human verification in peer review",
+    "Client challenges in consulting",
+    "Attention required: the 2.4 upgrade",
+    "Log in to your servers without passwords",
+    "Sign up to the beta",
+    "429 Too Many Requests: how to handle it",
+    "Signing in without a password",
+  ])("takes a short article with the title %s for an article", (title) => {
+    assert.equal(lookOf(title, short), "article");
+  });
+
+  it("counts the words of a page without spaces as the Instance does", () => {
+    assert.equal(markdownWords("保存した記事".repeat(20)), 120);
   });
 });

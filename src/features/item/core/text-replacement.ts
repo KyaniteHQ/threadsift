@@ -13,6 +13,7 @@ import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/li
 import { heldBatch, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { items } from "../../../core/schema/schema.ts";
+import { holdsCapturedPage } from "./captured-page.ts";
 import { itemRead } from "./item-selection.ts";
 import type { ListedItemRow } from "./item-selection.ts";
 
@@ -29,7 +30,12 @@ async function opened(
 ): Promise<Replacement> {
   const { db } = ports;
   const item = eq(items.id, id);
-  const offered = and(item, eq(items.fetch, "shorter"), sql`not ${hasOpenJobOf(INTAKE_JOB_KINDS)}`);
+  const offered = and(
+    item,
+    eq(items.fetch, "shorter"),
+    sql`not ${hasOpenJobOf(INTAKE_JOB_KINDS)}`,
+    sql`not ${holdsCapturedPage(items.id)}`,
+  );
   const written = await heldBatch(
     db,
     [

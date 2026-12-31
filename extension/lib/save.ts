@@ -2,7 +2,7 @@ import { browser } from "wxt/browser";
 import { z } from "zod";
 
 import { hostOf, isRedditLink, isTrackingParam } from "../../src/core/contract/links.ts";
-import { pageLook } from "../../src/core/contract/page-look.ts";
+import { markdownWords, pageLook } from "../../src/core/contract/page-look.ts";
 import { SuppliedPageSchema } from "../../src/core/contract/supplied-page.ts";
 import { holdsInstanceAccess } from "./config.ts";
 import type { Config } from "./config.ts";
@@ -54,7 +54,7 @@ function isSamePage(started: string, captured: string): boolean {
 }
 
 async function saveTab(config: Readonly<Config>, tab: Readonly<WebTab>): Promise<SaveState> {
-  if (isRedditLink(tab.url)) return send(config, { url: tab.url });
+  if (isRedditLink(tab.url)) return send(config, { url: tab.url }, "saved-link");
 
   const captured = await capturedPage(tab.id);
 
@@ -64,11 +64,12 @@ async function saveTab(config: Readonly<Config>, tab: Readonly<WebTab>): Promise
 
   const { url, ...page } = captured;
 
-  if (pageLook({ title: page.title, text: page.markdown }) === "wall") {
-    return { kind: "not-the-page" };
-  }
+  const { title, markdown } = page;
+  const look = pageLook({ title, text: markdown, words: markdownWords(markdown) });
 
-  return send(config, { url, page });
+  if (look === "wall") return { kind: "not-the-page" };
+
+  return send(config, { url, page }, look === "no-text" ? "saved-short" : "saved");
 }
 
 export async function savePage(): Promise<SaveState> {

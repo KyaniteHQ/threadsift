@@ -113,32 +113,26 @@ export async function saveLink({ url, replaces }: PasteTarget): Promise<SaveResu
   return { kind: "item", change: refreshedOf(true, item.fetch) ? "refreshed" : "known", item };
 }
 
-export async function regenerateDigest(id: number, database: string): Promise<SaveResult> {
-  const response = await callUnlessRestoring(
-    post(DATABASE_WRITE_DEADLINE),
-    `/api/v1/items/${id}/digest`,
-    { database },
-  );
+async function itemChanged(
+  path: string,
+  database: string,
+  change: ItemChange,
+): Promise<SaveResult> {
+  const response = await callUnlessRestoring(post(DATABASE_WRITE_DEADLINE), path, { database });
 
   if (isRestoring(response)) return RESTORING;
 
   const { item } = await parsedBody(response, ItemResponseSchema);
 
-  return { kind: "item", change: "digest-retried", item };
+  return { kind: "item", change, item };
 }
 
-export async function replaceText(id: number, database: string): Promise<SaveResult> {
-  const response = await callUnlessRestoring(
-    post(DATABASE_WRITE_DEADLINE),
-    `/api/items/${id}/replace-text`,
-    { database },
-  );
+export function regenerateDigest(id: number, database: string): Promise<SaveResult> {
+  return itemChanged(`/api/v1/items/${id}/digest`, database, "digest-retried");
+}
 
-  if (isRestoring(response)) return RESTORING;
-
-  const { item } = await parsedBody(response, ItemResponseSchema);
-
-  return { kind: "item", change: "refreshed", item };
+export function replaceText(id: number, database: string): Promise<SaveResult> {
+  return itemChanged(`/api/items/${id}/replace-text`, database, "refreshed");
 }
 
 interface PasteTarget {

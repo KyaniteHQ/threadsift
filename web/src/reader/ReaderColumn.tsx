@@ -8,6 +8,7 @@ import { itemNameOf, postedLabel } from "../data/item-text.ts";
 import { SourceLogo, hasLogo } from "../frame/SourceLogo.tsx";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
 import { Tooltip } from "../kit/Tooltip.tsx";
+import { retryTargetOf } from "../paste/use-paste.ts";
 import { readerFacts } from "../store/kept-strip.ts";
 import { holdsDigestLines } from "./reader-sections.ts";
 import type { SectionIds } from "./reader-sections.ts";
@@ -124,7 +125,7 @@ export function Agent({
         <Note
           item={item}
           text={note}
-          withRetry={item.status === "ready" && item.retry !== null}
+          target={item.status === "ready" && item.retry !== null ? retryTargetOf(item) : null}
           tryAgain={tryAgain}
         />
       )}
