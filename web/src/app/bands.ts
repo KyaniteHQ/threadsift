@@ -2,14 +2,17 @@ import { useLayoutEffect, useState } from "react";
 import type { RefObject } from "react";
 
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
-import { pixelsOf } from "../base/css-length.ts";
+import { pixelsOf, remsOf } from "../base/css-length.ts";
 
 const BANDS = ["phone", "narrow", "single", "medium", "wide"] as const;
 
 function readBreakpoints(): Array<number> | null {
   const style = getComputedStyle(document.documentElement);
+  const rem = pixelsOf(style.fontSize) ?? 0;
 
-  const widths = BANDS.map((band) => pixelsOf(style.getPropertyValue(`--bp-${band}`).trim()) ?? 0);
+  const widths = BANDS.map(
+    (band) => (remsOf(style.getPropertyValue(`--bp-${band}`).trim()) ?? 0) * rem,
+  );
 
   return widths.every((width) => width > 0) ? widths : null;
 }
@@ -42,10 +45,12 @@ export function useBands(root: RefObject<HTMLElement | null>): Array<string> {
     };
 
     window.addEventListener("load", remeasure);
+    document.addEventListener("visibilitychange", remeasure);
 
     return () => {
       observer.disconnect();
       window.removeEventListener("load", remeasure);
+      document.removeEventListener("visibilitychange", remeasure);
     };
   }, [root]);
 

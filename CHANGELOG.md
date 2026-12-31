@@ -122,6 +122,7 @@
 
 ### Fixed
 
+- With large browser text on a phone the field for links stays in sight, where it disappeared from 150% on. The layout follows the text size, so large text gets the one-column form sooner, and Chrome on a phone applies the text size of the system.
 - On a container, a power cut right after a save can no longer leave an Item without a file that was already stored: the app now also waits until the folder of the file is on the disk.
 - When a container was killed while Claude Code or Codex worked, its temporary folder and the pictures that Codex had drawn stayed for good. The next start removes them.
 - The install command starts the container again after an error. For a container you already have, run `podman update --restart=always threadsift` once, with Podman 5.1 or later, or create the container again with the new command.

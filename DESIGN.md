@@ -147,7 +147,7 @@ Each Look setting is a `data-*` attribute on the app root that swaps tokens. A s
 
 - **The One Reading Size Rule.** Post and comment text scale together from `--t-read`. A heading inside a post stays smaller than the Reader's section headings, so the page reads in outline order.
 - No text is under 12px, and reading text is never under 16px. Nothing is set in capitals. Reader notes are upright, not italic.
-- Fields and selects take at least 16px text under 480px, or iOS Safari zooms the page on focus.
+- Fields and selects take at least 16px text in the `phone` band, or iOS Safari zooms the page on focus.
 
 ## Layout
 
@@ -171,7 +171,7 @@ One token is off the scale: `--link-pad`, which fills a link up to the size of a
 - Nothing reaches past the page's edge or scrolls the page sideways. Text that is cut short can be read whole somewhere.
 - A display face whose capitals sit off the middle of their line gets corrected metrics in `design/system/faces/`, or every row it shares looks crooked.
 - **The Still Root Rule.** The app root never scrolls. Only the page under the masthead does.
-- **The Own Width Rule.** Layout follows the app's width through `data-bp` or a container query, never a media query for width, so a preview can draw the phone form in a wide window. The bands are the `--bp-*` tokens. Order their rules from the widest to the narrowest, because a narrow app is in every wider band too.
+- **The Own Width Rule.** Layout follows the app's width through `data-bp` or a container query, never a media query for width, so a preview can draw the phone form in a wide window. The bands are the `--bp-*` tokens, in `rem`, so a person who asks the browser or the system for larger text gets the narrower form sooner. Order their rules from the widest to the narrowest, because a narrow app is in every wider band too.
 - Nothing moves when a picture, a notice, a message or a scrollbar arrives late. Reserve its room.
 
 ## Elevation & Depth
@@ -220,7 +220,7 @@ One token is off the scale: `--link-pad`, which fills a link up to the size of a
 - **Do** take every colour, face, text size, distance and corner from a token in `design/system/tokens.css` or in the file of a [Style](DESIGN.md#styles), except the [literal values](DESIGN.md#literal-values).
 - **Do** add a Look option as a `data-*` rule that lists only the tokens it changes, with its id in `LOOK_SETTINGS` and its label in the design system's settings table.
 - **Do** hold text at 4.5:1, and control edges and state marks at 3:1, in every Style and Theme. No check measures it, so measure the pairs you change.
-- **Do** make every target at least 44px under 480px, and every control on a page or a sign-in screen 44px at any width. A link or a Highlight mark inside saved text keeps the width of its text.
+- **Do** make every target at least 44px in the `phone` band, and every control on a page or a sign-in screen 44px at any width. A link or a Highlight mark inside saved text keeps the width of its text.
 
 ### Don't:
 
