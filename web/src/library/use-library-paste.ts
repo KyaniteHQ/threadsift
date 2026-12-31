@@ -34,7 +34,7 @@ export function useLibraryPaste(
 
   const save = useCallback(
     (target: SaveTarget) =>
-      target.kind === "digest" ? saveAndShow(target) : saveAndShow(target).finally(reload),
+      target.kind === "paste" ? saveAndShow(target).finally(reload) : saveAndShow(target),
     [reload, saveAndShow],
   );
 

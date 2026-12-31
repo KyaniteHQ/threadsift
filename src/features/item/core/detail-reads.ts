@@ -7,7 +7,7 @@ import { resolvedFile } from "../../../core/stored-files/item-file-objects.ts";
 import { digestRows, openRelatedPick, relatedRows, tagRows } from "./digest-reads.ts";
 import { highlightRows } from "./highlights.ts";
 import { DETAIL_COLUMNS, selectItems } from "./item-selection.ts";
-import { sizedImageRows } from "./media-reads.ts";
+import { picturesMissing, sizedImageRows } from "./media-reads.ts";
 import { noteRows } from "./notes.ts";
 import { REPOSITORY_COLUMNS } from "./repositories.ts";
 import { threadView } from "./thread-read.ts";
@@ -16,6 +16,7 @@ function readerItem(db: Database, id: number) {
   return selectItems(db, {
     ...DETAIL_COLUMNS,
     ...threadView.columns,
+    picturesMissing: picturesMissing(),
     postRevision: items.generation,
     textLocation: resolvedFile(items.postTextKey).as("text_location"),
   }).where(eq(items.id, id));

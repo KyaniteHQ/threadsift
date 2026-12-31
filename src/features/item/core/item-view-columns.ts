@@ -25,6 +25,10 @@ export const LIST_CARD_COLUMNS = {
 };
 
 export const VIEW_INPUT_COLUMNS = {
+  lostHighlights:
+    sql<number>`(select count(*) from ${highlights} where ${highlights.itemId} = ${items.id} and ${highlights.status} <> 'attached')`.as(
+      "lost_highlights",
+    ),
   linkOnly: sql<boolean>`not ${HOLDS_CONTENT}`.mapWith(Boolean).as("link_only"),
   ...DIGEST_SOURCE_COLUMNS,
   ...WAIT_VIEW_COLUMNS,

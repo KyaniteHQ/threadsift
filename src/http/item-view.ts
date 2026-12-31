@@ -13,7 +13,11 @@ import type { ShownStatus, ShownStatusInput } from "../core/contract/shown-statu
 import type { ItemRow } from "../core/schema/schema.ts";
 
 interface ViewInputs
-  extends Pick<ShownStatusInput, "digestSource" | "linkOnly">, ImageColumns, CountColumns {
+  extends
+    Pick<ShownStatusInput, "digestSource" | "linkOnly">,
+    Pick<Item, "lostHighlights">,
+    ImageColumns,
+    CountColumns {
   readonly waitReason: WaitReason | null;
   readonly retryAt: number | null;
 }
@@ -38,7 +42,7 @@ export function itemView<Row extends StatusRow>(
   audience: Audience,
 ): Omit<Row, "inputs" | "status" | "reason" | "digestOutcome"> &
   ShownStatus &
-  Readonly<Pick<Item, "wait" | "commentCount" | "image" | "linkOnly">> {
+  Readonly<Pick<Item, "wait" | "commentCount" | "image" | "linkOnly" | "lostHighlights">> {
   const { inputs, ...view } = row;
   const read = { ...row, ...inputs };
 
@@ -53,5 +57,6 @@ export function itemView<Row extends StatusRow>(
     image: itemImageOf(inputs),
     commentCount: commentCountOf(inputs),
     linkOnly: inputs.linkOnly,
+    lostHighlights: inputs.lostHighlights,
   };
 }

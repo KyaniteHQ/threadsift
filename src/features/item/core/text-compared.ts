@@ -25,6 +25,7 @@ function currentItem(db: Database, itemId: number) {
     .select({
       generation: items.generation,
       held: sql<boolean>`${HOLDS_CONTENT}`.mapWith(Boolean),
+      fetch: items.fetch,
       postText: items.postText,
       ...POST_TEXT_FILE,
       description: githubRepos.description,

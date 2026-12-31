@@ -7,7 +7,7 @@ import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { ListQuery } from "../base/filters.ts";
 import { usePaged } from "../base/list-paging.ts";
 import { useLoadedDatabase, useVisitor } from "../data/database-context.ts";
-import { regenerateDigest, saveLink } from "./api.ts";
+import { regenerateDigest, replaceText, saveLink } from "./api.ts";
 import type { SaveResult, SaveTarget } from "./api.ts";
 import { useItemPolling } from "./item-polling.ts";
 import { KNOWN } from "./known-items.ts";
@@ -49,6 +49,19 @@ function useList(filters: ListQuery) {
   return { list, more: loadMore, retry: readAnew };
 }
 
+function sent(target: SaveTarget, database: string): Promise<SaveResult> {
+  switch (target.kind) {
+    case "paste":
+      return saveLink(target);
+    case "digest":
+      return regenerateDigest(target.id, database);
+    case "replace":
+      return replaceText(target.id, database);
+    default:
+      return target satisfies never;
+  }
+}
+
 function useSave() {
   const database = useLoadedDatabase();
   const { items } = useLibraryStore();
@@ -56,10 +69,7 @@ function useSave() {
   return useCallback(
     async (target: SaveTarget): Promise<SaveResult> => {
       const askedAt = performance.now();
-      const result =
-        target.kind === "paste"
-          ? await saveLink(target)
-          : await regenerateDigest(target.id, database);
+      const result = await sent(target, database);
 
       if (result.kind === "item") {
         items.saved(result.item, result.change === "added", askedAt);

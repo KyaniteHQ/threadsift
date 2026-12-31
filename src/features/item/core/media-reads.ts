@@ -14,6 +14,12 @@ export const IMAGE_VIEW_COLUMNS = {
   imageAlt: sql<string | null>`(select ${media.alt} ${FIRST_STORED})`.as("image_alt"),
 };
 
+export function picturesMissing() {
+  return sql<number>`(select count(*) from ${media} where ${media.itemId} = ${items.id} and ${media.role} = 'photo' and ${media.outcome} = 'failed')`.as(
+    "pictures_missing",
+  );
+}
+
 export function sizedImageRows(db: Database, itemId: number) {
   return db
     .select({
