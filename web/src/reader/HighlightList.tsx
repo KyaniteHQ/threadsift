@@ -17,7 +17,7 @@ import { NO_HIGHLIGHTS, REMOVE_GROUP, named } from "./reader-text.ts";
 import { removeAndRefocus } from "./remove-and-refocus.ts";
 
 function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
-  const { remove, open, show } = useHighlights();
+  const { remove, open, show, quoteLanguage } = useHighlights();
   const { guard } = useGuard();
   const { exact } = highlight.selector;
 
@@ -53,13 +53,13 @@ function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
     <li className="hl-entry" data-highlight={highlight.id} tabIndex={-1}>
       {highlight.status === "attached" ? (
         <button type="button" className="hl-show" onClick={showIt}>
-          <span className="hl-quote" dir="auto">
+          <span className="hl-quote" dir="auto" lang={quoteLanguage(highlight)}>
             <QuoteText text={exact} />
           </span>
         </button>
       ) : (
         <>
-          <p className="hl-quote" dir="auto">
+          <p className="hl-quote" dir="auto" lang={quoteLanguage(highlight)}>
             <QuoteText text={exact} />
           </p>
           <p className="rd-note hl-gone">{NOT_FOUND}</p>

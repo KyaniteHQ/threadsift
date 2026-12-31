@@ -9,6 +9,7 @@ import {
   FOOTNOTE_REF_PROPERTY,
 } from "../../../src/core/contract/projection-markers.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
+import { APP_LANGUAGE } from "../base/language.ts";
 import type { PartProps } from "./MarkdownTree.tsx";
 
 export const FootnoteScope = createContext("");
@@ -61,6 +62,7 @@ export function Link({
       target={inside ? undefined : "_blank"}
       rel={inside ? undefined : "noopener noreferrer"}
       aria-label={label}
+      lang={label === undefined ? undefined : APP_LANGUAGE}
       aria-describedby={scoped(scope, describedBy)}
       {...{
         [FOOTNOTE_REF]: node?.properties?.[FOOTNOTE_REF_PROPERTY],

@@ -8,6 +8,7 @@ import { MAX_STALE_REQUEUES } from "../../../core/jobs/job-retry.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { startedAhead } from "../../../core/kernel/in-order.ts";
 import { aiTasks } from "../../../core/schema/schema.ts";
+import type { digests } from "../../../core/schema/schema.ts";
 import type { GuardedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { storedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { knownNames, placedDigest } from "../../catalog/core/digest-placed.ts";
@@ -36,6 +37,7 @@ type PublishedItem = Readonly<Pick<DigestInput, "id" | "generation" | "supplied"
 interface DigestTerms {
   readonly post: PostSize;
   readonly inReadingLanguage: boolean;
+  readonly languages: Readonly<Pick<typeof digests.$inferSelect, "language" | "postLanguage">>;
   readonly commentsRead: number | null;
   readonly catalog: CatalogRule;
   readonly keptComments?: ReadonlyArray<string>;
@@ -49,6 +51,7 @@ export async function digestStored(
   {
     post,
     inReadingLanguage,
+    languages,
     commentsRead,
     catalog,
     keptComments = [],
@@ -82,6 +85,7 @@ export async function digestStored(
           commentsRead,
           generation: item.generation,
           createdAt: Date.now(),
+          ...languages,
         },
         placed,
         kept: keptSelection(db, snapshot, kept),
@@ -109,6 +113,7 @@ export async function publishedByCaller(
     {
       post,
       inReadingLanguage: false,
+      languages: { language: null, postLanguage: null },
       commentsRead: null,
       catalog: { kind: "unchecked" },
       keptComments: digest.keptComments ?? [],

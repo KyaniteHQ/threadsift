@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
+import { UNKNOWN_LANGUAGE } from "../base/language.ts";
 import { MESSAGES, act, partsOf } from "../base/messages.ts";
 import type { ShownMessage } from "../base/messages.ts";
 import { CLOSE_LABEL, MESSAGES_LABEL } from "../base/text.ts";
@@ -18,7 +19,7 @@ function MessageText({ message }: Readonly<{ message: ShownMessage }>) {
     <p>
       {before}
       {title === null ? null : (
-        <bdi dir="auto" className="msg-title">
+        <bdi dir="auto" lang={UNKNOWN_LANGUAGE} className="msg-title">
           {title}
         </bdi>
       )}

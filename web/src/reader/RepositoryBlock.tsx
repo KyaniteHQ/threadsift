@@ -1,6 +1,7 @@
 import { groupedNumber } from "../../../src/core/contract/format.ts";
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import { keyed } from "../base/keyed.ts";
+import { UNKNOWN_LANGUAGE } from "../base/language.ts";
 import { ageLabel } from "../base/saved-label.ts";
 import { DescriptionRow } from "./DescriptionRow.tsx";
 import { GITHUB_TOPICS_LABEL, REPOSITORY_LABELS } from "./reader-text.ts";
@@ -14,7 +15,11 @@ export function RepositoryBlock({
 }>) {
   return (
     <div className="repo">
-      {description === null ? null : <p dir="auto">{description}</p>}
+      {description === null ? null : (
+        <p dir="auto" lang={UNKNOWN_LANGUAGE}>
+          {description}
+        </p>
+      )}
       <dl className="repo-stats">
         <DescriptionRow name={REPOSITORY_LABELS.stars} value={groupedNumber(stars)} />
         {language === null ? null : (

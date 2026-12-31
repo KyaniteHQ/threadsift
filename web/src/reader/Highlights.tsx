@@ -3,8 +3,10 @@ import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import type { Highlight, HighlightsView } from "../../../src/core/contract/highlight-contract.ts";
+import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { NoteView } from "../../../src/core/contract/note-contract.ts";
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
+import { languageOf } from "../base/language.ts";
 import { serialQueue } from "../base/serial-queue.ts";
 import type { Serial } from "../base/serial-queue.ts";
 import { useVisitor, useLoadedDatabase } from "../data/database-context.ts";
@@ -186,7 +188,7 @@ function useHighlightWrites(itemId: number, actions: DetailActions, outcome: Out
 }
 
 interface ContentProps {
-  readonly item: NamedItem;
+  readonly item: NamedItem & Readonly<Pick<Item, "postLanguage">>;
   readonly view: HighlightsView;
   readonly actions: DetailActions;
   readonly announce: (text: string) => void;
@@ -232,6 +234,11 @@ function HighlightContent(props: ContentProps) {
   const [failed, fail] = useState<string | null>(null);
   const { reveal, show } = useReveal(view.items, noteShown);
   const spans = useSpanIndex(view.items);
+  const { postLanguage } = item;
+  const quoteLanguage = useCallback(
+    ({ target }: Readonly<Highlight>) => languageOf(target.kind === "post" ? postLanguage : null),
+    [postLanguage],
+  );
   const { keep, remove } = useHighlightWrites(item.id, actions, {
     ...editing,
     announce,
@@ -248,6 +255,7 @@ function HighlightContent(props: ContentProps) {
     () => ({
       items: view.items,
       spans,
+      quoteLanguage,
       failure,
       reveal,
       keep,
@@ -256,7 +264,7 @@ function HighlightContent(props: ContentProps) {
       dismiss,
       show,
     }),
-    [view.items, spans, failure, reveal, keep, remove, open, dismiss, show],
+    [view.items, spans, quoteLanguage, failure, reveal, keep, remove, open, dismiss, show],
   );
 
   return (

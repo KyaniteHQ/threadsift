@@ -1,5 +1,6 @@
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { SearchPartKind } from "../../../src/core/contract/search-contract.ts";
+import { languageOf } from "../base/language.ts";
 import { Marked } from "./Marked.tsx";
 
 const PLACE_NAMES: Readonly<Record<SearchPartKind, string>> = {
@@ -19,7 +20,7 @@ const PLACE_NAMES: Readonly<Record<SearchPartKind, string>> = {
 };
 
 export function RowMatch({
-  item: { match, title, digestTitle, shownTitle },
+  item: { match, title, digestTitle, digestLanguage, postLanguage, shownTitle },
   words,
 }: Readonly<{ item: Item; words: ReadonlyArray<string> }>) {
   if (match === undefined) return null;
@@ -28,6 +29,12 @@ export function RowMatch({
   const titles: Partial<Record<SearchPartKind, string | null>> = {
     title,
     "digest-title": digestTitle,
+  };
+
+  const languages: Partial<Record<SearchPartKind, string | null>> = {
+    "digest-title": digestLanguage,
+    "key-points": digestLanguage,
+    "post-text": postLanguage,
   };
 
   if (titles[kind] === shownTitle) return null;
@@ -39,7 +46,7 @@ export function RowMatch({
         {text === null ? null : ":"}
       </span>{" "}
       {text === null ? null : (
-        <bdi dir="auto">
+        <bdi dir="auto" lang={languageOf(languages[kind] ?? null)}>
           <Marked text={text} words={words} />
         </bdi>
       )}

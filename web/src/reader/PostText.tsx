@@ -1,6 +1,7 @@
 import { memo, useId, useMemo, useRef } from "react";
 import type { ComponentProps } from "react";
 
+import { languageOf } from "../base/language.ts";
 import { markPlugins } from "./highlight-marks.ts";
 import type { MarkSpan } from "./highlight-marks.ts";
 import { MarkdownTree } from "./MarkdownTree.tsx";
@@ -21,6 +22,7 @@ const FOOTNOTES: ComponentProps<typeof MarkdownTree>["footnotes"] = {
 export const PostText = memo(function PostText({
   text,
   targetKey,
+  language,
   spans,
   itemId = null,
   images = NO_IMAGES,
@@ -30,6 +32,7 @@ export const PostText = memo(function PostText({
 }: Readonly<{
   text: string;
   targetKey: string;
+  language: string | null;
   spans: ReadonlyArray<MarkSpan>;
   itemId?: number | null;
   images?: SizedImages;
@@ -52,7 +55,7 @@ export const PostText = memo(function PostText({
   usePostTextRoot(root, onHeadings);
 
   return (
-    <div ref={root} className="md" data-target={targetKey}>
+    <div ref={root} className="md" lang={languageOf(language)} data-target={targetKey}>
       <FootnoteScope value={scope}>
         <PictureScope value={pictures}>
           <MarkdownTree text={text} parts={components} footnotes={options} rehypePlugins={rehype} />

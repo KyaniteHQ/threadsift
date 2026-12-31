@@ -10,7 +10,11 @@ import type {
 } from "../../../core/contract/highlights-page-contract.ts";
 import { itemImageOf } from "../../../core/contract/item-image.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
-import { DIGEST_VIEW_COLUMNS, digestOn } from "../../../core/digest-state/digest-stored.ts";
+import {
+  DIGEST_VIEW_COLUMNS,
+  digestOn,
+  postLanguage,
+} from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { inArray } from "../../../core/kernel/sql-expressions.ts";
@@ -85,6 +89,7 @@ function highlightArm(db: Database, filters: Readonly<ItemScope & EntryMatches>)
       text: sql<string>`${highlights.exact}`.as("entry_text"),
       note: sql<string | null>`${highlights.note}`.as("entry_note"),
       found: sql<number>`(${highlights.status} = 'attached')`.as("entry_found"),
+      inPost: sql<number>`(${highlights.commentId} is null)`.as("entry_in_post"),
       date: sql<number>`${highlights.createdAt}`.as("entry_date"),
       itemId: sql<number>`${highlights.itemId}`.as("entry_item"),
     })
@@ -101,6 +106,7 @@ function noteArm(db: Database, filters: Readonly<ItemScope & EntryMatches>) {
       text: sql<string>`${notes.body}`.as("entry_text"),
       note: sql<null>`cast(null as text)`.as("entry_note"),
       found: sql<number>`1`.as("entry_found"),
+      inPost: sql<number>`0`.as("entry_in_post"),
       date: sql<number>`${notes.updatedAt}`.as("entry_date"),
       itemId: sql<number>`${notes.itemId}`.as("entry_item"),
     })
@@ -136,10 +142,14 @@ function pageQuery(
       text: page.text,
       note: page.note,
       found: page.found,
+      language: sql<string | null>`case when ${page.inPost} then ${postLanguage()} end`.as(
+        "entry_language",
+      ),
       date: page.date,
       itemId: items.id,
       source: items.source,
       title: itemTitle(),
+      titleLanguage: sql<string | null>`${digests.language}`.as("title_language"),
       savedAt: items.savedAt,
       topicColor: DIGEST_VIEW_COLUMNS.digestTopicColor,
       ...IMAGE_VIEW_COLUMNS,
@@ -157,6 +167,7 @@ function entryOf(row: Readonly<Row>): Entry {
     id: row.itemId,
     source: row.source,
     title: row.title,
+    titleLanguage: row.titleLanguage,
     topicColor: row.topicColor,
     image: itemImageOf(row),
     savedAt: row.savedAt,
@@ -164,7 +175,13 @@ function entryOf(row: Readonly<Row>): Entry {
   const shared = { id: row.id, text: row.text, date: row.date, item };
 
   return row.kind === "highlight"
-    ? { kind: "highlight", ...shared, note: row.note, found: row.found === 1 }
+    ? {
+        kind: "highlight",
+        ...shared,
+        note: row.note,
+        found: row.found === 1,
+        language: row.language,
+      }
     : { kind: "note", ...shared };
 }
 

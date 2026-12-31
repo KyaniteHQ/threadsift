@@ -73,7 +73,9 @@ export function ReaderContent({
       actions={actions}
       announce={announce}
     >
-      {contents.shown ? <Contents entries={contents.entries} ids={ids} /> : null}
+      {contents.shown ? (
+        <Contents entries={contents.entries} language={item.postLanguage} ids={ids} />
+      ) : null}
       <div className="rd-main">
         <Agent item={item} detail={detail} ids={ids} tryAgain={tryAgain} />
         <XAttributionScope value={attribution}>

@@ -8,6 +8,7 @@ import {
 } from "../../../src/core/contract/projection-markers.ts";
 import { TEXT } from "../../../src/core/contract/text-projection.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
+import { APP_LANGUAGE } from "../base/language.ts";
 import { CodeBlock, CodeParts } from "./CodeBlock.tsx";
 import type { CodePart } from "./CodeBlock.tsx";
 import { Mark } from "./Mark.tsx";
@@ -57,6 +58,7 @@ function Heading({
   return (
     <Tag
       dir={dir}
+      lang={id === FOOTNOTE_LABEL_ID ? APP_LANGUAGE : undefined}
       id={scoped(scope, id) ?? ownId}
       tabIndex={-1}
       className={classed(base, className)}

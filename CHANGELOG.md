@@ -127,6 +127,7 @@
 
 ### Fixed
 
+- A screen reader no longer reads a saved text in another language with an English voice. The Reader and the library name the language of each new Digest and of the post it was made from, and say that the language is unknown for older Digests, Digests that a bot sent, comments and notes. Item answers of the API carry it in `digestLanguage` and `postLanguage`.
 - A planned restart of the container no longer counts as a crash. Three restarts during one long task ended that task before.
 - An Export or a Restore that failed three times on one step now tries again by itself 10 minutes later, before it asks you.
 - Related Items and Tidying that ran out of tries are tried again a day later, twice at most. They stopped without a word before.

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
+import { APP_LANGUAGE } from "../base/language.ts";
 import { exceedsFold } from "./fold.ts";
 import { highlightIds } from "./highlight-ids.ts";
 import { useOpenOnReveal } from "./highlights-context.ts";
@@ -72,7 +73,13 @@ export function CodeBlock({ parts }: Readonly<{ parts: ReadonlyArray<CodePart> }
         </pre>
       </div>
       {foldable ? (
-        <button type="button" className="code-more" aria-expanded={open} onClick={toggle}>
+        <button
+          type="button"
+          lang={APP_LANGUAGE}
+          className="code-more"
+          aria-expanded={open}
+          onClick={toggle}
+        >
           {open ? FOLD_HIDE : foldShowLabel(lines)}
         </button>
       ) : null}

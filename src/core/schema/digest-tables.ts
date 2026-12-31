@@ -39,6 +39,8 @@ export const digests = sqliteTable(
     commentsRead: integer("comments_read"),
     generation: integer("generation").notNull(),
     createdAt: integer("created_at").notNull(),
+    language: text("language"),
+    postLanguage: text("post_language"),
   },
   (table) => [
     uniqueIndex("digests_item").on(table.itemId),

@@ -17,6 +17,8 @@ export const itemOf = (id: number, savedAt: number): Item =>
     title: `Item ${String(id)}`,
     shownTitle: `Item ${String(id)}`,
     digestTitle: null,
+    digestLanguage: null,
+    postLanguage: null,
     digestTopic: null,
     digestTopicKey: null,
     digestTopicColor: null,

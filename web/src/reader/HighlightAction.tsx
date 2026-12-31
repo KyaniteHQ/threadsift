@@ -3,6 +3,7 @@ import type { ReactNode, SyntheticEvent } from "react";
 
 import type { Highlight } from "../../../src/core/contract/highlight-contract.ts";
 import { watchFocus } from "../base/focus-watch.ts";
+import { UNKNOWN_LANGUAGE } from "../base/language.ts";
 import { AssertiveNote } from "../kit/Alert.tsx";
 import { QuoteText } from "../kit/QuoteText.tsx";
 import { firstMarkOf, markIds } from "./highlight-ids.ts";
@@ -86,7 +87,13 @@ function NoteText({ highlight }: Readonly<{ highlight: Highlight }>) {
   const { note } = highlight;
 
   return note.body === null ? null : (
-    <p id={noteIdOf(highlight)} className="nt-text hl-note" dir="auto" tabIndex={-1}>
+    <p
+      id={noteIdOf(highlight)}
+      className="nt-text hl-note"
+      dir="auto"
+      lang={UNKNOWN_LANGUAGE}
+      tabIndex={-1}
+    >
       {note.body}
     </p>
   );
@@ -146,6 +153,7 @@ function RowPart({
 }
 
 function RemoveRow({ panel, highlight }: Readonly<{ panel: RemovePanel; highlight: Highlight }>) {
+  const { quoteLanguage } = useHighlights();
   const { exact, prefix, suffix } = highlight.selector;
   const { head, tail } = quoteEnds(exact);
   const before = contextTail(prefix);
@@ -155,7 +163,7 @@ function RemoveRow({ panel, highlight }: Readonly<{ panel: RemovePanel; highligh
 
   return (
     <li className="hl-pop-row">
-      <span className="hl-quote" dir="auto">
+      <span className="hl-quote" dir="auto" lang={quoteLanguage(highlight)}>
         <span>
           <RowPart id={parts[0]} whole={before === prefix ? null : prefix}>
             <QuoteText text={before} />
