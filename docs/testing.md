@@ -40,6 +40,7 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 - A test database has the limits of D1, so a query that Cloudflare would refuse fails here too.
 - An Instance of `test/instance.ts` fails a request that is answered with a status its served API document does not declare, so declare a new refusal on its route. A test that injects an internal error calls `expectFault` first.
 - Judge the speed of a function by how its cost grows with its input. A limit in milliseconds measures the other work of the machine, also with CPU time.
+- The test DOM has no `ariaDisabled`, so read `getAttribute("aria-disabled")`. Type into a field with `typeInto` of `test/typing.ts`.
 - A test that needs an open job holds it open until the test acts, because polling can miss a short job.
 - Use the route when a caller can supply the input and see the result there. Call production code directly only for literal input to a parser or rule, for an adapter no route reaches, for a step that would contact an outside service, and to stage a race.
 - Reach no working Provider and no internet host. `tools/checks/test-network-guard.ts` refuses each connection of a test process to another machine, also one in the same network, and then fails the test or its file. Use a `.test` or `.invalid` name, which the guard reports as not found, for a link that nobody has to answer, and `outsideServer` for one that needs an answer. The guard also refuses X's public oEmbed endpoint, but fails no test for it, because every saved X thread asks it. A child process inherits proxy variables that send `curl`, Git over HTTPS and Node to a closed port. One that gets its own `env` is free of them, and so is a program that ignores proxies. The bot release test passes its own `env`, because it asks `origin` for a tag that the clone lacks.
@@ -56,7 +57,7 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 - The Worker smoke runs the last build. The devenv task builds first; before a direct `playwright test`, run `pnpm run build:local`, which differs from a deploy only in that it declares the two secrets, so the local server hands them to the Worker.
 - The smoke pastes links that the library holds, which the app does not open, and one old X post. Only an answer that the post is gone fails the smoke.
 - Run one local smoke at a time on a host, across all worktrees.
-- For a fast local run: `devenv tasks run web:build`, then `THREADSIFT_TARGET=node pnpm exec playwright test --project=smoke`. It does not replace the other two.
+- For a fast local run: `devenv tasks run web:build`, because this run serves `dist/web`, then `THREADSIFT_TARGET=node pnpm exec playwright test --project=smoke`. It does not replace the other two.
 - A test page that must be read needs at least `MIN_ARTICLE_WORDS` words, or the Item keeps no post text.
 - The trace of a failed test holds the owner key of its Instance, which ends with the run.
 - A removed worktree leaves its image behind. List them with `podman images --filter reference='localhost/threadsift:smoke-*'` and remove yours with `podman rmi <image>`.

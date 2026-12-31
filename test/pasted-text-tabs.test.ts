@@ -68,7 +68,7 @@ describe("a pasted text that another tab changes meanwhile", () => {
 
     assert.ok(button, label);
     button.dispatchEvent(new window.Event("click", { bubbles: true }));
-    await until(() => !button.isConnected || button.ariaDisabled !== "true");
+    await until(() => !button.isConnected || button.getAttribute("aria-disabled") !== "true");
   };
 
   it("closes the question about its removal, so that a yes never removes the newer text", async (t) => {

@@ -32,6 +32,7 @@ The jobs of a pull request and of a push to `main` use no Nix, so a broken deven
 Renovate is the only update bot. Dependabot's version and security pull requests stay off in the repository settings, or both would open one for the same bump.
 
 - The gate stops only on a high advisory in a package that ships (`pnpm audit --prod`), so a fault in a build tool does not hold up a change. Dependabot alerts list the rest.
+- Try `pnpm update -r --depth Infinity <package>` before an override. A version that a parent pins exactly moves only with a release of the parent.
 - An override in `pnpm-workspace.yaml` names the version of the package that asks, so it ends when that package moves. Prove one below `web-ext` with `pnpm run package:extension`, which runs `web-ext lint`. `domutils` 4 breaks `cheerio-select` 2.1.0, so its advisories wait for the next `cheerio-select`.
 - pnpm refuses a version younger than 3 days, also a security fix. Add such a package to `minimumReleaseAgeExclude`, and remove the entry in the next pull request that touches the package.
 - After a combined update lands, leave a Renovate pull request open when the Dependency Dashboard lists newer versions for its branch.
