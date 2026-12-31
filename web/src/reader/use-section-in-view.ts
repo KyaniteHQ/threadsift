@@ -9,6 +9,16 @@ const READING_LINE = 0.2;
 const SCROLLER = ".reader-slot";
 const COLUMN = ".rd-col";
 
+const NATIVE_CURRENT = "a:target-current";
+
+const tracksTargets = CSS.supports(`selector(${NATIVE_CURRENT})`);
+
+function nativeCurrent(nav: HTMLElement, scroller: HTMLElement): string | null {
+  if (!tracksTargets || scroller.scrollHeight <= scroller.clientHeight) return null;
+
+  return nav.querySelector(NATIVE_CURRENT)?.getAttribute("href")?.slice(1) ?? null;
+}
+
 const pixels = (length: string): number => pixelsOf(length) ?? 0;
 
 export type Located = readonly [key: string, section: HTMLElement];
@@ -45,6 +55,7 @@ function sectionAt(scroller: HTMLElement, sections: ReadonlyArray<Located>): str
 }
 
 function watchSections(
+  nav: HTMLElement,
   scroller: HTMLElement,
   column: Element,
   locate: Locate,
@@ -54,7 +65,7 @@ function watchSections(
 
   const measure = (): void => {
     frame = 0;
-    show(sectionAt(scroller, locate()));
+    show(nativeCurrent(nav, scroller) ?? sectionAt(scroller, locate()));
   };
 
   const schedule = (): void => {
@@ -66,12 +77,14 @@ function watchSections(
   resized.observe(column);
 
   scroller.addEventListener("scroll", schedule, { passive: true });
+  scroller.addEventListener("scrollend", schedule);
   schedule();
 
   return () => {
     cancelAnimationFrame(frame);
     resized.disconnect();
     scroller.removeEventListener("scroll", schedule);
+    scroller.removeEventListener("scrollend", schedule);
   };
 }
 
@@ -86,9 +99,9 @@ export function useSectionInView(
     const scroller = nav?.closest<HTMLElement>(SCROLLER) ?? null;
     const column = scroller?.querySelector(COLUMN) ?? null;
 
-    if (scroller === null || column === null) return NOTHING;
+    if (nav === null || scroller === null || column === null) return NOTHING;
 
-    return watchSections(scroller, column, locate, setCurrent);
+    return watchSections(nav, scroller, column, locate, setCurrent);
   }, [anchor, locate]);
 
   return current;

@@ -1,3 +1,5 @@
+import type { GivenUpRead } from "../../../src/core/contract/fetch-results.ts";
+import type { FailureReason } from "../../../src/core/contract/item-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { whereOf } from "../../../src/core/contract/link-place.ts";
 import { isGitHubLink } from "../../../src/core/contract/links.ts";
@@ -50,12 +52,10 @@ export interface Face {
   readonly actions: "open" | "open-retry" | "retry" | "dismiss" | "stop" | "none";
 }
 
-type ReadNote = NoticeKey | Extract<ReadCause, "timeout" | "network">;
+type ReadNote = NoticeKey | FailureReason;
 
-function noteOfCause(cause: ReadCause): ReadNote | null {
+function noteOfCause(cause: Exclude<ReadCause, GivenUpRead>): ReadNote | null {
   switch (cause) {
-    case "gave-up":
-    case "rate-limited":
     case "not-requested":
       return null;
     case "timeout":
@@ -113,6 +113,8 @@ function noteOf(item: Readonly<Item>): ReadNote | null {
     return read.kept ? "x-kept" : "x-unreadable";
   }
 
+  if (read.cause === "gave-up" || read.cause === "rate-limited") return read.cause;
+
   return item.title === null ? noteOfCause(read.cause) : "title-kept";
 }
 
@@ -160,7 +162,7 @@ function reasonOf(item: Readonly<Item>, key: ReadNote | null) {
 
   if (key === null) return doubtOf(item);
 
-  if (key === "timeout" || key === "network") return failureTitleOf({ reason: key, xNote: null });
+  if (isRetryable(key)) return failureTitleOf({ reason: key, xNote: null });
 
   const read = readOutcomeOf(item);
 

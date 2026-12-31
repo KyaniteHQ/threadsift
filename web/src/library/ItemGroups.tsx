@@ -82,7 +82,11 @@ export function ItemGroups({
   }
 >) {
   const now = useToday();
-  const eager = useMemo(() => items.slice(0, EAGER_ROWS).map(({ id }) => id), [items]);
+  const covered = shared.openId !== null;
+  const eager = useMemo(
+    () => (covered ? [] : items.slice(0, EAGER_ROWS).map(({ id }) => id)),
+    [covered, items],
+  );
   const grouped = words === null && sort === DEFAULT_SORT;
   const groups = useMemo(
     () =>

@@ -113,7 +113,8 @@ async function loaded(page: Page): Promise<void> {
     .first()
     .waitFor();
   await page.waitForFunction(
-    () => document.querySelector('main[aria-busy="true"], .pg-ghost, .it-ghost') === null,
+    () =>
+      document.querySelector(':is(main, main *)[aria-busy="true"], .pg-ghost, .it-ghost') === null,
   );
 }
 async function still(page: Page): Promise<void> {

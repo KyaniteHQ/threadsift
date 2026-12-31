@@ -2,7 +2,7 @@ import type { ClaimedIntakeJob } from "../src/core/jobs/job-outcome.ts";
 import type { Instance } from "./instance.ts";
 
 export function fetchJob(instance: Instance, itemId: number, address: string): ClaimedIntakeJob {
-  const job = instance.database.count("select max(id) as n from jobs") + 1;
+  const job = instance.database.count("select coalesce(max(id), 0) as n from jobs") + 1;
 
   return {
     id: job,

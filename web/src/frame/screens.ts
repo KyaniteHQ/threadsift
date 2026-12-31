@@ -1,7 +1,9 @@
 import type { ResetWay } from "../../../src/core/contract/access-contract.ts";
 import type { SetupCodeProblem } from "../../../src/core/contract/setup-code.ts";
+import type { SettingId } from "../base/address.ts";
 import { PAGE, RESET_PAGE, isOwnerOnlyPath, isPageName, pageAt } from "../base/pages.ts";
 import type { PageName } from "../base/pages.ts";
+import { SETTING_TITLES } from "../base/settings-text.ts";
 import type { View } from "../data/session-state.ts";
 
 const FRAME_TITLES = {
@@ -58,6 +60,12 @@ export function screenTitle(name: ScreenName): string {
   const { title } = PAGE[name];
 
   return name === "library" ? title : titled(title);
+}
+
+export function settingTitle(setting: SettingId | null): string {
+  const page = screenTitle("settings");
+
+  return setting === null ? page : `${SETTING_TITLES[setting]}, ${page}`;
 }
 
 export function titleOf(name: string): string {

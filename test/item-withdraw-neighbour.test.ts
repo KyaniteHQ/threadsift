@@ -14,7 +14,7 @@ import {
   passageWithdrawn,
   repliesWithdrawn,
 } from "../src/features/item/core/content-withdraw.ts";
-import { withdrawnFetch } from "../src/features/item/core/fetch-result.ts";
+import { unavailableFetch } from "../src/features/item/core/fetch-result.ts";
 import { replyWithdrawalRead } from "../src/features/item/core/withdrawal-read.ts";
 import { snapshotDatabase } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -60,7 +60,7 @@ const WITHDRAWALS: Readonly<Record<string, Case>> = {
     left: { highlights: 0, media: 0, thread_comments: 0, threads: 0, x_authors: 0, x_posts: 0 },
   },
   "nothing but the state of the fetch": {
-    change: (db, { itemId }) => written(withdrawnFetch(db, itemId, "status", "bot-unavailable")),
+    change: (db, { itemId }) => written(unavailableFetch(db, itemId)),
     left: {},
   },
   "a reply": {

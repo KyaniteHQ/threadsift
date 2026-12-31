@@ -55,16 +55,13 @@ function Confirm({
   revoke: () => void;
 }>) {
   const cancelButton = useRef<HTMLButtonElement>(null);
-  const questionId = useId();
   useFocusOnMount(cancelButton);
 
   useEscape(cancel);
 
   return (
-    <fieldset className={`${ASK} mt-s2 w-full`} aria-labelledby={questionId}>
-      <p id={questionId} className="m-0 text-body">
-        {filled(SETTINGS.revokeAsk, { name: token.name })}
-      </p>
+    <fieldset className={`${ASK} mt-s2 w-full`}>
+      <legend className="text-body">{filled(SETTINGS.revokeAsk, { name: token.name })}</legend>
       <p className={SETTING_NOTE}>{SETTINGS.revokeEffect}</p>
       <div className={SETTING_ACTIONS}>
         <button

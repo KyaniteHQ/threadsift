@@ -4,6 +4,7 @@ interface StyleParts {
   readonly filterDialog: boolean;
   readonly railLast: boolean;
   readonly peek: boolean;
+  readonly pictureFirst: boolean;
 }
 
 export function stylePartsOf({
@@ -15,5 +16,6 @@ export function stylePartsOf({
     filterDialog: wide || style === "gallery",
     railLast: style === "field" && !wide,
     peek: style === "gallery" && !single,
+    pictureFirst: style === "gallery" || single,
   };
 }

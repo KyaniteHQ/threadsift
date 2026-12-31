@@ -34,11 +34,11 @@ function NotLoaded({
   return (
     <>
       <PageHead title={NO_PAGE.notLoaded} />
-      <main ref={pane} className="pg-col" tabIndex={-1}>
+      <section ref={pane} className="pg-col" tabIndex={-1}>
         <div className="acts">
           <TryAgain retry={retry} />
         </div>
-      </main>
+      </section>
     </>
   );
 }

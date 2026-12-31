@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useId, useRef } from "react";
 import type { RefObject } from "react";
 
+import { useInternalLink } from "../base/routing.ts";
 import { focusHeir } from "./focus-heir.ts";
 import { scrollInto } from "./jump-to-comments.ts";
 import { useArrival } from "./place-arrival.ts";
-import { postHeadingElements } from "./post-headings.ts";
 import { needsColumn } from "./reader-sections.ts";
 import type { ContentsEntry, SectionIds } from "./reader-sections.ts";
 import { CONTENTS_TITLE } from "./reader-text.ts";
@@ -13,33 +13,21 @@ import type { Located } from "./use-section-in-view.ts";
 
 const CURRENT = "[aria-current]";
 
-function keyOf(entry: ContentsEntry, ids: SectionIds): string {
-  return entry.kind === "heading" ? `${ids.post}#${String(entry.index)}` : ids[entry.section];
-}
+const SECTION_HEADING = ".rd-h";
 
-function elementsOf(
-  entries: ReadonlyArray<ContentsEntry>,
-  ids: SectionIds,
-): ReadonlyArray<HTMLElement | null> {
-  const headings = postHeadingElements(document.getElementById(ids.post));
-
-  return entries.map((entry) =>
-    entry.kind === "heading"
-      ? (headings[entry.index] ?? null)
-      : document.getElementById(ids[entry.section]),
-  );
+function idOf(entry: ContentsEntry, ids: SectionIds): string {
+  return entry.kind === "heading" ? entry.id : ids[entry.section];
 }
 
 function locateEntries(
   entries: ReadonlyArray<ContentsEntry>,
   ids: SectionIds,
 ): ReadonlyArray<Located> {
-  const elements = elementsOf(entries, ids);
+  return entries.flatMap((entry) => {
+    const id = idOf(entry, ids);
+    const element = document.getElementById(id);
 
-  return entries.flatMap((entry, at) => {
-    const element = elements[at];
-
-    return element === null || element === undefined ? [] : [[keyOf(entry, ids), element] as const];
+    return element === null ? [] : [[id, element] as const];
   });
 }
 
@@ -53,32 +41,33 @@ function keepInView(list: HTMLElement, entry: HTMLElement): void {
 
 function Entry({
   entry,
-  ids,
+  id,
   current,
-}: Readonly<{ entry: ContentsEntry; ids: SectionIds; current: boolean }>) {
+}: Readonly<{ entry: ContentsEntry; id: string; current: boolean }>) {
   const { end } = useArrival();
 
-  const go = useCallback((): void => {
-    const [section] = elementsOf([entry], ids);
-    const heading = entry.kind === "heading" ? section : section?.querySelector("h3");
+  const go = useInternalLink(
+    useCallback((): void => {
+      const target = document.getElementById(id);
 
-    if (section === null || section === undefined) return;
+      if (target === null) return;
 
-    end();
-    heading?.focus({ preventScroll: true });
-    scrollInto(section, "start");
-  }, [end, entry, ids]);
+      end();
+      (target.querySelector<HTMLElement>(SECTION_HEADING) ?? target).focus({ preventScroll: true });
+      scrollInto(target, "start");
+    }, [end, id]),
+  );
 
   return (
-    <button
+    <a
       ref={focusHeir}
-      type="button"
+      href={`#${id}`}
       className="rd-toc-link"
       aria-current={current ? "location" : undefined}
       onClick={go}
     >
       {entry.title}
-    </button>
+    </a>
   );
 }
 
@@ -111,20 +100,20 @@ export function Contents({
       data-column={needsColumn(entries) || undefined}
       aria-labelledby={heading}
     >
-      <h3 id={heading} className="rd-h">
+      <h2 id={heading} className="rd-h">
         {CONTENTS_TITLE}
-      </h3>
+      </h2>
       <ul ref={list} role="list">
         {entries.map((entry) => {
-          const key = keyOf(entry, ids);
+          const id = idOf(entry, ids);
 
           return (
             <li
-              key={key}
+              key={id}
               dir={entry.kind === "heading" ? "auto" : undefined}
               data-depth={entry.kind === "heading" ? entry.depth : undefined}
             >
-              <Entry entry={entry} ids={ids} current={key === current} />
+              <Entry entry={entry} id={id} current={id === current} />
             </li>
           );
         })}

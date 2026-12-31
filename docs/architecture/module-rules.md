@@ -45,6 +45,8 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 - `aheadDigestDeletes` removes the Tags first, because it finds them through the Digest.
 - `digestAfterFetch` runs after the content, the number of the content (`generation`) and the caller's Digest are written.
 - Drop a caller's Digest (`suppliedDropped`) in the same batch as the Digest that used it, or it stays and a later Digest job uses it again.
+- A failed read keeps a caller's Digest: it waits until text arrives, or `sentDigestDue` uses it at once when the Item has text. It goes without being used only when X says that the post is gone or changed, when the Grok Bot calls a post without stored text unavailable, when the page from the browser that it came with had no usable text for an Item with text, and when a new page or the owner's text replaces what it described.
+- An Item that holds text gets no `reason` when its read is given up. `fetch_result` then says `gave-up` or `rate-limited`. Only an unread page from the browser still sets `reason`, because that page waits for Try again.
 
 ## export-runs
 

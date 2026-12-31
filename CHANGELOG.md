@@ -75,6 +75,8 @@
 
 ### Changed
 
+- The Reader's title is the page's main heading and its sections follow in order, so a screen reader can jump through them. Each Settings section names itself in the title of the tab. The entries of the Contents are links. The browser's own search finds text in folded replies and unfolds them.
+- On a phone the fields and buttons of a form are a little taller. The box of a Highlight starts with **Add a note**.
 - A Digest says less. It holds a title, a Topic, up to 3 Tags, at most 5 Key points of one sentence each, and at most 3 lines **From the comments**, each saying what one Kept comment adds. A Kept comment shorter than its line shows without one. The Reader leaves out a part with nothing to say, and a post under 600 characters in your language gets no Key points. The list shows no Summary. Items you saved before keep their Key points until their next Digest.
 - The agent reads a whole article, up to 300,000 bytes with its comments, where it read about 14,000.
 - The recommended choice for Claude Code is Sonnet 5.6 at medium effort, and it needs Claude Code 2.1.354 or later. With an older version the recommended choice runs the CLI's own defaults, so update Claude Code in the container and restart it.
@@ -122,9 +124,12 @@
 
 ### Fixed
 
+- With large browser text on a phone the field for links stays in sight, where it disappeared from 150% on. The layout follows the text size, so large text gets the one-column form sooner, and Chrome on a phone applies the text size of the system.
 - On a container, a power cut right after a save can no longer leave an Item without a file that was already stored: the app now also waits until the folder of the file is on the disk.
 - When a container was killed while Claude Code or Codex worked, its temporary folder and the pictures that Codex had drawn stayed for good. The next start removes them.
 - The install command starts the container again after an error. For a container you already have, run `podman update --restart=always threadsift` once, with Podman 5.1 or later, or create the container again with the new command.
+- A Digest that you or an agent sent with a link is no longer deleted when the link could not be read. It waits and is used as soon as text arrives, also when you paste the text of a Reddit post yourself. When the Item already has text, it is used at once.
+- An Item with text is no longer marked as failed when a refresh stopped three times or GitHub or X kept limiting requests. It says so, keeps its text and offers **Try again**.
 - Codex 0.180 works as a Provider again. It offered its model a tool that asks the user questions, and Threadsift refuses a Codex that has any tool, so every Digest failed with "The provider isn’t set up or can’t be used."
 - An X link that waits for the daily limit or the rate limit of the X API is read at once after you save or remove the X API token, choose another X reader, or save a Grok Bot. Before, it could wait until the next UTC midnight.
 - After the clock of the machine was set back, the Daily check starts again, and a check of your X links that stopped halfway goes on. Before, they waited until the clock had caught up.

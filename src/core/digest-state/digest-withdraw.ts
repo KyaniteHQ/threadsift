@@ -9,10 +9,15 @@ import { written } from "../library-hold/change.ts";
 import { aiTasks, digests, items } from "../schema/schema.ts";
 import { markerCleared } from "./digest-marker.ts";
 import { itemTagsRemoved } from "./item-tags.ts";
-import { suppliedDropped } from "./supplied-digest.ts";
+import { DROP_SUPPLIED, suppliedChanged } from "./supplied-digest.ts";
+import type { SuppliedChange } from "./supplied-digest.ts";
 import { tidiedItemDropped } from "./tidying-rows.ts";
 
-export function digestWithdrawn(db: Database, itemId: number) {
+export function digestWithdrawn(
+  db: Database,
+  itemId: number,
+  supplied: Readonly<SuppliedChange> = DROP_SUPPLIED,
+) {
   const now = Date.now();
 
   return written([
@@ -22,7 +27,7 @@ export function digestWithdrawn(db: Database, itemId: number) {
     tidiedItemDropped(db, itemId),
     itemTagsRemoved(db, itemId),
     db.delete(digests).where(eq(digests.itemId, itemId)),
-    suppliedDropped(db, eq(items.id, itemId)),
+    ...suppliedChanged(db, eq(items.id, itemId), supplied),
     markerCleared(db, itemId),
     ...closeMatchingJobs(db, { kind: "tidy", itemId }),
     deletedTasks(db, eq(aiTasks.itemId, itemId)),

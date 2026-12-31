@@ -10,11 +10,11 @@ const Entry = memo(function Entry({ entry }: Readonly<{ entry: RelatedEntries[nu
 
   return (
     <li className="rel-entry">
-      <h4 className="rel-title" dir="auto">
+      <h3 className="rel-title" dir="auto">
         <InternalLink className="rel-link" to={itemPath(entry.id)} aria-describedby={reasonId}>
           {entry.title ?? RELATED.untitled}
         </InternalLink>
-      </h4>
+      </h3>
       <p id={reasonId} className="rel-reason" dir="auto">
         {entry.reason}
       </p>
@@ -27,9 +27,9 @@ export function Related({ entries, id }: Readonly<{ entries: RelatedEntries; id:
 
   return (
     <section id={id} className="rel">
-      <h3 className="rd-h" tabIndex={-1}>
+      <h2 className="rd-h" tabIndex={-1}>
         {RELATED.title}
-      </h3>
+      </h2>
       <ul role="list" className="rel-list">
         {entries.map((entry) => (
           <Entry key={entry.id} entry={entry} />

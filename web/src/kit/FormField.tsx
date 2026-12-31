@@ -19,6 +19,7 @@ interface InputKind {
   readonly maxLength?: number | undefined;
   readonly inputMode?: "numeric" | "decimal" | undefined;
   readonly placeholder?: string | undefined;
+  readonly enterKeyHint?: "go" | undefined;
 }
 
 export function joined(...parts: ReadonlyArray<string | null | undefined>): string | undefined {
@@ -97,6 +98,7 @@ function Input({
       className={kind.mono === true ? "mono" : undefined}
       maxLength={kind.maxLength}
       inputMode={kind.inputMode}
+      enterKeyHint={kind.enterKeyHint ?? "done"}
       placeholder={kind.placeholder}
       required={kind.required}
       readOnly={sending}

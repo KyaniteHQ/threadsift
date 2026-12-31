@@ -40,7 +40,7 @@ export type ContentsEntry =
     }
   | {
       readonly kind: "heading";
-      readonly index: number;
+      readonly id: string;
       readonly depth: number;
       readonly title: string;
     };
@@ -128,10 +128,10 @@ function shownLevels(headings: ReadonlyArray<PostHeading>): ReadonlyArray<Headin
 function headingEntries(headings: ReadonlyArray<PostHeading>): ReadonlyArray<ContentsEntry> {
   const levels = shownLevels(headings);
 
-  return headings.flatMap(({ index, level, title }): ReadonlyArray<ContentsEntry> => {
+  return headings.flatMap(({ id, level, title }): ReadonlyArray<ContentsEntry> => {
     const rank = levels.indexOf(level);
 
-    return rank < 0 ? [] : [{ kind: "heading", index, depth: rank + 1, title }];
+    return rank < 0 ? [] : [{ kind: "heading", id, depth: rank + 1, title }];
   });
 }
 

@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Unfinished } from "../../../core/contract/export-contract.ts";
 import { OPEN_WORK_FIELD, PENDING_PAGE_FIELD } from "../../../core/contract/open-work.ts";
 import type { OpenWorkField } from "../../../core/contract/open-work.ts";
+import { hasOpenJob } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { items, libraryChanges, suppliedDigests } from "../../../core/schema/schema.ts";
 import { capturedAddressOf, capturedPageOf } from "../../item/core/captured-page.ts";
@@ -257,7 +258,7 @@ export async function unfinishedItems(db: Database): Promise<Unfinished> {
   const [counted] = await db
     .select({
       openItems: countOf(OPEN_WORK_FIELD),
-      suppliedDigests: sql<number>`(select count(*) from ${suppliedDigests})`,
+      suppliedDigests: sql<number>`(select count(*) from ${suppliedDigests} where ${hasOpenJob(undefined, suppliedDigests.itemId)})`,
       pendingPages: countOf(PENDING_PAGE_FIELD),
     })
     .from(sql`(select 1${optionalSelect(ITEMS)} from ${items})`);
