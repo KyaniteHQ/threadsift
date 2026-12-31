@@ -68,9 +68,16 @@ function namesItemFirst(table: string): boolean {
   return table === ITEMS || rowKeyColumns(table)[0] === ITEM_COLUMN;
 }
 
-export const ITEM_KEYED_TABLES: ReadonlyArray<string> = Object.entries(BACKUP_TABLES).flatMap(
+const ITEM_KEYED_TABLES: ReadonlyArray<string> = Object.entries(BACKUP_TABLES).flatMap(
   ([table, { scope }]) => (scope === "per-item" && namesItemFirst(table) ? [table] : []),
 );
+
+export const ITEM_CHANGES = sql`${libraryChanges.tableName} in (${sql.join(
+  ITEM_KEYED_TABLES.map((table) => sql`${table}`),
+  sql`, `,
+)})`;
+
+export const ITEM_OF_KEY = sql<number>`cast(json_extract(${libraryChanges.rowKey}, '$[0]') as integer)`;
 
 export interface Logged {
   readonly subject: string;

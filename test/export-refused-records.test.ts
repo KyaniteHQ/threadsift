@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 
-import { afterEach, beforeEach, describe, it } from "vitest";
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
+import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
 import { HIGHLIGHT_EXACT_BYTES } from "../src/core/contract/highlight-contract.ts";
 import { NOTE_MAX_CODE_POINTS } from "../src/core/contract/note-contract.ts";
 import {
@@ -9,13 +10,26 @@ import {
   RESTORE_DIRECTORY_ENTRIES,
 } from "../src/core/contract/restore-contract.ts";
 import { oversizeLabel } from "../web/src/settings/export-text.ts";
-import { exportChanging, restoredCopy } from "./export-change-run.ts";
-import { downloadedZip, readyExport } from "./export-restore-fixtures.ts";
+import {
+  assertRestoredAlike,
+  exportChanging,
+  readyEntries,
+  restoredCopy,
+} from "./export-change-run.ts";
+import {
+  downloadedZip,
+  firstLongText,
+  readyExport,
+  savedLibrary,
+} from "./export-restore-fixtures.ts";
+import type { SavedLibrary } from "./export-restore-fixtures.ts";
+import { imagesOf, itemTextAt, notesOf, postTextKey, storeImages } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
+import { untilRetried } from "./job-fixtures.ts";
 import { pasteInOrder } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./passage-fixtures.ts";
 import { settledRestore, startedRestore } from "./restore-fixtures.ts";
-import { entriesOf, zipOf } from "./zip-fixtures.ts";
+import { entriesOf, entryOf, nameEndingWith, zipOf } from "./zip-fixtures.ts";
 
 const PASSAGE = "quartz seam";
 
@@ -105,6 +119,124 @@ describe("an Export names what Restore refuses", () => {
       refusedItems: [{ id: second, title: "Title two" }],
     });
     assert.equal((await restoreOf(id)).state, "failed");
+  });
+});
+
+const named = (item: number) => ({
+  state: "ready",
+  refusedRecords: 0,
+  incompleteFiles: 1,
+  incompleteItems: [{ id: item, title: `Title of item-${String(item - 1)}` }],
+});
+
+describe("an Export names an Item whose stored file a Restore would leave out", () => {
+  const ROWS = [
+    "select id, title, author, topic_id, post_text from items order by id",
+    "select item_id, title, key_points from digests order by item_id",
+    "select item_id, body from notes order by item_id",
+    "select id, item_id, exact from highlights order by id",
+  ];
+  const OVERSIZE = `${"A long line of an old text. ".repeat(4096)}\n`.repeat(80);
+
+  let instance: Instance;
+  let library: SavedLibrary;
+  let id: number;
+
+  const oldText = async (item: number) => {
+    const key = postTextKey(item);
+
+    await instance.core.files.put(key, new TextEncoder().encode(OVERSIZE));
+    itemTextAt(instance, item, key);
+  };
+  beforeEach(async () => {
+    instance = await Instance.start();
+    await instance.setUp();
+    library = await savedLibrary(instance, { inlineText: 2, fileText: 2 });
+    id = firstLongText(library).id;
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await instance.close();
+  });
+
+  it("finishes without a file that is gone, and a Restore brings back everything else", async () => {
+    const held = new Map(library.longTexts);
+    const { images } = imagesOf(library.highlightedId, 1, 2, 10);
+
+    held.delete(id);
+    await storeImages(instance, { itemId: library.highlightedId, images });
+    await instance.core.files.delete([postTextKey(id)]);
+
+    const ready = await readyExport(instance);
+    const entries = await entriesOf(await downloadedZip(instance, ready.id));
+
+    assert.partialDeepStrictEqual(ready.status, named(id));
+    assert.equal(notesOf(entries, id).length, 1);
+    await assertRestoredAlike(instance, entries, ROWS);
+    await restoredCopy(zipOf(entries), async (into, status) => {
+      assert.ok(status.state === "done");
+      assert.equal(status.missingFiles, 1);
+      assert.equal((await into.detail(id)).postText, null);
+      for (const [other, text] of held) {
+        assert.equal((await into.detail(other)).postText, text);
+      }
+      for (const { key, bytes } of images) {
+        const answer = await into.request(`/api/files/${key}`);
+
+        assert.deepEqual(new Uint8Array(await answer.arrayBuffer()), bytes);
+      }
+    });
+  });
+
+  it("names a file saved while it ran that is gone by the time it is read", async () => {
+    const [first = 0] = library.ids;
+    const { images } = imagesOf(first, 1, 1, 10);
+    const { status } = await exportChanging(instance, async () => {
+      await storeImages(instance, { itemId: first, images });
+      await instance.core.files.delete(images.map(({ key }) => key));
+    });
+
+    assert.partialDeepStrictEqual(status, named(first));
+  });
+
+  it("names an old text over the limit in the first pass and in a change pass, and keeps it in the zip", async () => {
+    await oldText(id);
+
+    const ready = await readyExport(instance);
+
+    assert.partialDeepStrictEqual(ready.status, named(id));
+
+    const [first = 0] = library.ids;
+    const changed = await exportChanging(instance, () => oldText(first));
+    const entries = await readyEntries(instance, changed);
+
+    assert.partialDeepStrictEqual(changed.status, {
+      incompleteFiles: 2,
+      incompleteItems: [{ id: first }, { id }],
+    });
+    for (const item of [first, id]) {
+      const name = nameEndingWith(entries, `/${postTextKey(item)}`);
+
+      assert.equal(entryOf(entries, name).length, OVERSIZE.length);
+    }
+  });
+
+  it("fails when the store holds none of the files it is asked for", async () => {
+    await instance.core.files.delete(
+      [...library.longTexts.keys()].map((each) => postTextKey(each)),
+    );
+    assert.equal((await instance.send("POST", "/api/export")).status, 202);
+
+    const end = await untilRetried(
+      instance,
+      "export",
+      "the Export has ended",
+      () => instance.read("GET", "/api/export", ExportStatusSchema),
+      ({ state }) => state !== "running",
+    );
+
+    assert.partialDeepStrictEqual(end, { state: "failed", failure: "gave-up" });
   });
 });
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { afterAll, afterEach, beforeAll, describe, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, it, vi } from "vitest";
 
 import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
 import {
@@ -10,7 +10,7 @@ import {
   savedLibrary,
 } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
-import { bytesOfKey, imagesOf, postTextKey, storeImages } from "./file-store-fixtures.ts";
+import { imagesOf, postTextKey, storeImages } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { loggedAttempts, untilRetried } from "./job-fixtures.ts";
 import { whileHeld } from "./restore-fixtures.ts";
@@ -19,7 +19,6 @@ import { refusal } from "./restoring-fixtures.ts";
 describe("one Export exists at a time and a stopped slice is retried, then given up", () => {
   let instance: Instance;
   let library: SavedLibrary;
-  let text: Uint8Array;
 
   const key = () => postTextKey(firstLongText(library).id);
 
@@ -33,9 +32,15 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     if (shown.state !== "none") assert.equal((await remove(shown.id)).status, 204);
   };
 
-  const startedWithoutText = async () => {
+  const startedOnFailingStore = async () => {
     await removeShown();
-    await instance.core.files.delete([key()]);
+
+    const { files } = instance.core;
+    const get = files.get.bind(files);
+
+    vi.spyOn(files, "get").mockImplementation((asked, range) =>
+      asked === key() ? Promise.reject(new Error("The store is down")) : get(asked, range),
+    );
 
     return instance.send("POST", "/api/export");
   };
@@ -50,7 +55,7 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     );
 
   const failedExport = async () => {
-    assert.equal((await startedWithoutText()).status, 202);
+    assert.equal((await startedOnFailingStore()).status, 202);
 
     const end = await failed();
 
@@ -63,11 +68,10 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     instance = await Instance.start();
     await instance.setUp();
     library = await savedLibrary(instance, { inlineText: 1, linkOnly: 39, fileText: 1 });
-    text = await bytesOfKey(instance, key());
   });
 
-  afterEach(async () => {
-    await instance.core.files.put(key(), text);
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   afterAll(() => instance.close());
@@ -110,7 +114,7 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     );
   });
 
-  it("fails with gave-up after 3 attempts at a slice that cannot read a file", async () => {
+  it("fails with gave-up after 3 attempts at a slice that cannot ask the store for a file", async () => {
     const attempts = loggedAttempts("export");
 
     assert.equal((await failedExport()).failure, "gave-up");
@@ -136,11 +140,15 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     );
   });
 
-  it("fails rather than finish without a stored image it cannot read", async () => {
+  it("fails rather than finish without a stored image that is there but too short", async () => {
     const staged = imagesOf(firstLongText(library).id, 912, 1, 1024);
 
     await storeImages(instance, staged);
-    await instance.core.files.delete(staged.images.map((image) => image.key));
+    await Promise.all(
+      staged.images.map(({ key: image, bytes }) =>
+        instance.core.files.put(image, bytes.subarray(1)),
+      ),
+    );
     await removeShown();
     assert.equal((await instance.send("POST", "/api/export")).status, 202);
 
@@ -159,7 +167,7 @@ describe("one Export exists at a time and a stopped slice is retried, then given
   it("starts a new Export that completes after a failed one", async () => {
     const { id } = await failedExport();
 
-    await instance.core.files.put(key(), text);
+    vi.restoreAllMocks();
 
     const again = await readyExport(instance);
     const manifest = await downloadedManifest(instance, again.id);

@@ -110,6 +110,23 @@ export type RefusedRecords = z.infer<typeof RefusedRecordsSchema>;
 
 export const REFUSED_ITEMS_SHOWN = 5;
 
+const StoredFilesSchema = z
+  .object({
+    read: WholeCount,
+    gone: WholeCount,
+    tooLarge: WholeCount,
+    itemIds: z.array(z.number().int()).readonly(),
+  })
+  .readonly();
+
+export type StoredFiles = z.infer<typeof StoredFilesSchema>;
+
+export const NO_STORED_FILES: StoredFiles = { read: 0, gone: 0, tooLarge: 0, itemIds: [] };
+
+export function incompleteFilesOf({ gone, tooLarge }: StoredFiles): number {
+  return gone + tooLarge;
+}
+
 const ExportTallySchema = z
   .object({
     tables: z
@@ -121,6 +138,7 @@ const ExportTallySchema = z
     changes: ChangesTallySchema,
     unfinished: UnfinishedSchema.nullable(),
     refused: RefusedRecordsSchema,
+    stored: StoredFilesSchema.default(NO_STORED_FILES),
   })
   .readonly();
 
@@ -147,7 +165,12 @@ export const NO_TALLY: ExportTally = {
   },
   unfinished: null,
   refused: { count: 0, itemIds: [] },
+  stored: NO_STORED_FILES,
 };
+
+export const TitledItemsSchema = z
+  .array(z.object({ id: CanonicalNumberSchema, title: z.string().nullable() }))
+  .readonly();
 
 const RunningExportSchema = z.object({
   state: z.literal("running"),
@@ -167,9 +190,9 @@ const ReadyExportSchema = z.object({
   zipBytes: WholeCount,
   directoryBytes: WholeCount,
   refusedRecords: WholeCount,
-  refusedItems: z
-    .array(z.object({ id: CanonicalNumberSchema, title: z.string().nullable() }))
-    .readonly(),
+  refusedItems: TitledItemsSchema,
+  incompleteFiles: WholeCount,
+  incompleteItems: TitledItemsSchema,
 });
 
 const FailedExportSchema = z.object({

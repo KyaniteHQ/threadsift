@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { TitledItemsSchema } from "./export-contract.ts";
 import { DAY_MS, HOUR_MS } from "./time-units.ts";
 import { WholeCount } from "./whole-count.ts";
 
@@ -35,7 +36,7 @@ export type CopyDestination =
   | CopyBucket
   | { readonly kind: "none"; readonly missing: ReadonlyArray<CopySetting> };
 
-const COPY_PROBLEMS = ["refused", "not-restorable", "failed"] as const;
+const COPY_PROBLEMS = ["refused", "not-restorable", "incomplete", "failed"] as const;
 
 export type CopyProblem = (typeof COPY_PROBLEMS)[number];
 
@@ -45,6 +46,7 @@ export const DailyCopySchema = z.discriminatedUnion("state", [
     state: z.literal("set-up"),
     lastGood: z.object({ at: WholeCount, bytes: WholeCount }).nullable(),
     problem: z.enum(COPY_PROBLEMS).nullable(),
+    incompleteItems: TitledItemsSchema,
     overdue: z.boolean(),
     undeleted: z.boolean(),
   }),

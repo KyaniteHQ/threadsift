@@ -1,6 +1,10 @@
 import { and, eq } from "drizzle-orm";
 
-import { isShownFailure, tallyOf } from "../../../core/contract/export-contract.ts";
+import {
+  incompleteFilesOf,
+  isShownFailure,
+  tallyOf,
+} from "../../../core/contract/export-contract.ts";
 import type { ExportStatus } from "../../../core/contract/export-contract.ts";
 import { removeExport } from "../../../core/export-runs/export-removal.ts";
 import { OWN_EXPORT, endedExport } from "../../../core/export-runs/export-state.ts";
@@ -10,8 +14,8 @@ import { rowWithHighestId } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { exportRuns } from "../../../core/schema/schema.ts";
 import type { ExportRow } from "../../../core/schema/schema.ts";
-import { titledItems } from "../../item/core/digest-reads.ts";
 import { exportRootName } from "./export-format.ts";
+import { namedItems } from "./export-refused-records.ts";
 import { storedZip, zipSize } from "./export-zip.ts";
 import type { StoredZip } from "./export-zip.ts";
 
@@ -29,7 +33,7 @@ function shown(run: Readonly<ExportRow>): boolean {
 
 async function readyStatus(db: Database, run: Readonly<ExportRow>): Promise<ExportStatus> {
   const { id } = run;
-  const { unfinished, refused } = tallyOf(run);
+  const { unfinished, refused, stored } = tallyOf(run);
 
   if (unfinished === null) {
     throw new Error(`Export ${String(id)} is ready with no count of unfinished Items`);
@@ -45,7 +49,9 @@ async function readyStatus(db: Database, run: Readonly<ExportRow>): Promise<Expo
     zipBytes: zipSize(run),
     directoryBytes: run.dirBytes,
     refusedRecords: refused.count,
-    refusedItems: refused.itemIds.length === 0 ? [] : await titledItems(db, refused.itemIds),
+    refusedItems: await namedItems(db, refused.itemIds),
+    incompleteFiles: incompleteFilesOf(stored),
+    incompleteItems: await namedItems(db, stored.itemIds),
   };
 }
 

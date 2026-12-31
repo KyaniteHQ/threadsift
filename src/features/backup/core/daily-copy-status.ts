@@ -3,6 +3,7 @@ import type { SQL } from "drizzle-orm";
 
 import { COPY_OVERDUE_MS } from "../../../core/contract/daily-copy-contract.ts";
 import type { CopyProblem, DailyCopy } from "../../../core/contract/daily-copy-contract.ts";
+import { incompleteFilesOf, tallyOf } from "../../../core/contract/export-contract.ts";
 import type { ExportFailure } from "../../../core/contract/export-contract.ts";
 import type { InstanceConfig } from "../../../core/contract/instance-config.ts";
 import { isLongAgo } from "../../../core/contract/time-units.ts";
@@ -11,6 +12,7 @@ import type { Database, RowsOf } from "../../../core/kernel/database.ts";
 import { keptLongEnough } from "../../../core/kernel/sql-expressions.ts";
 import { exportRuns } from "../../../core/schema/schema.ts";
 import { inBucket } from "./daily-copy-rules.ts";
+import { namedItems } from "./export-refused-records.ts";
 import { zipSize } from "./export-zip.ts";
 
 const PROBLEMS: Readonly<Record<ExportFailure, CopyProblem | null>> = {
@@ -58,22 +60,41 @@ export function copyReads(db: Database, { dailyCopy }: Readonly<InstanceConfig>,
 
 type CopyRows = RowsOf<ReturnType<typeof copyReads>>;
 
+type EndedCopy = CopyRows[1][number];
+
+function lacksFilesOnly(ended: Readonly<EndedCopy>): boolean {
+  const { refused, stored } = tallyOf(ended);
+
+  return refused.count === 0 && incompleteFilesOf(stored) > 0;
+}
+
+function problemOf(ended: Readonly<EndedCopy> | undefined): CopyProblem | null {
+  const failure = ended?.failure ?? null;
+
+  if (ended === undefined || failure === null) return null;
+
+  return failure === "copy-not-restorable" && lacksFilesOnly(ended)
+    ? "incomplete"
+    : PROBLEMS[failure];
+}
+
 export function copyStatusOf(
   { dailyCopy }: Readonly<InstanceConfig>,
   [[good], [ended], [stored], undeleted]: CopyRows,
   now: number,
+  incompleteItems: Extract<DailyCopy, { state: "set-up" }>["incompleteItems"] = [],
 ): DailyCopy {
   if (dailyCopy.kind === "none") return { state: "not-set-up", missing: dailyCopy.missing };
 
   const lastGood =
     good === undefined ? null : { at: good.finishedAt ?? good.createdAt, bytes: zipSize(good) };
   const since = stored?.at ?? null;
-  const failure = ended?.failure ?? null;
 
   return {
     state: "set-up",
     lastGood,
-    problem: failure === null ? null : PROBLEMS[failure],
+    problem: problemOf(ended),
+    incompleteItems,
     overdue: since !== null && isLongAgo(since, COPY_OVERDUE_MS, now),
     undeleted: undeleted.length > 0,
   };
@@ -84,5 +105,10 @@ export async function dailyCopyStatus(
   config: Readonly<InstanceConfig>,
   now: number,
 ): Promise<DailyCopy> {
-  return copyStatusOf(config, await db.batch(copyReads(db, config, now)), now);
+  const rows = await db.batch(copyReads(db, config, now));
+  const [, [ended]] = rows;
+  const itemIds =
+    ended !== undefined && problemOf(ended) === "incomplete" ? tallyOf(ended).stored.itemIds : [];
+
+  return copyStatusOf(config, rows, now, await namedItems(db, itemIds));
 }

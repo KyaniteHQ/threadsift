@@ -1,19 +1,19 @@
 import { asc, gt, sql } from "drizzle-orm";
 
-import { EXPORT_SLICE_BYTES } from "../../../core/contract/export-contract.ts";
-import type { PartialItem } from "../../../core/contract/export-contract.ts";
+import { EXPORT_SLICE_BYTES, NO_STORED_FILES } from "../../../core/contract/export-contract.ts";
+import type { PartialItem, StoredFiles } from "../../../core/contract/export-contract.ts";
 import { itemFileKey, itemFileOf, parseFileKey } from "../../../core/contract/file-keys.ts";
-import { ITEM_FILE_BYTES } from "../../../core/contract/file-references.ts";
-import { readCapped, readExactly } from "../../../core/kernel/capped.ts";
+import { readExactly, readPrefix } from "../../../core/kernel/capped.ts";
+import { loggable, report } from "../../../core/kernel/failure-log.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { readAgainOnce } from "../../../core/kernel/read-again.ts";
 import { items } from "../../../core/schema/schema.ts";
 import type { ItemFilePlan, StoredFile } from "../../item-note/core/item-files.ts";
 import { itemNote, noteFileName } from "../../item-note/core/item-note.ts";
 import type { LinkOf } from "../../item-note/core/item-note.ts";
-import { plansOfChosen } from "../../item-note/core/plan-source.ts";
+import { itemPlanner, plansOfChosen } from "../../item-note/core/plan-source.ts";
 import type { ItemPlanner } from "../../item-note/core/plan-source.ts";
+import { storedFilesOf, withStoredFiles } from "./export-stored-files.ts";
 import type { ZipFile } from "./zip.ts";
 
 const TEXT = new TextEncoder();
@@ -38,9 +38,11 @@ function placeOf(resume: PartialItem | null, used: number): Place {
   return { noteDue: resume === null, written: resume?.written ?? [], used };
 }
 
-type Reading =
-  | { readonly kind: "missing"; readonly key: string }
-  | { readonly kind: "read"; readonly files: ReadonlyArray<ZipFile> };
+interface Reading {
+  readonly files: ReadonlyArray<ZipFile>;
+  readonly gone: ReadonlyArray<string>;
+  readonly damaged: string | null;
+}
 
 async function readEach(
   files: Pick<FileStore, "get">,
@@ -49,18 +51,17 @@ async function readEach(
   const read = await Promise.all(
     stored.map(async ({ key, location, size }) => {
       const body = location === null ? null : await files.get(location);
+      const bytes = body === null ? null : await readExactly(body, size);
 
-      return { name: key, bytes: body === null ? null : await readExactly(body, size) };
+      return { name: key, bytes, gone: location !== null && body === null };
     }),
   );
-  const missing = read.find(({ bytes }) => bytes === null);
 
-  return missing === undefined
-    ? {
-        kind: "read",
-        files: read.flatMap(({ name, bytes }) => (bytes === null ? [] : [{ name, bytes }])),
-      }
-    : { kind: "missing", key: missing.name };
+  return {
+    files: read.flatMap(({ name, bytes }) => (bytes === null ? [] : [{ name, bytes }])),
+    gone: read.flatMap(({ name, gone }) => (gone ? [name] : [])),
+    damaged: read.find(({ bytes, gone }) => bytes === null && !gone)?.name ?? null,
+  };
 }
 
 interface Chosen {
@@ -123,18 +124,70 @@ function choose(plan: Readonly<ItemFilePlan>, place: Readonly<Place>): Chosen {
   };
 }
 
+type Planned =
+  | { readonly kind: "missing"; readonly key: string }
+  | { readonly kind: "planned"; readonly plan: ItemFilePlan; readonly goneText: string | null };
+
+type PlanRead = (itemId: number) => Promise<Planned | null>;
+
+function wholePlan(planOf: ItemPlanner): PlanRead {
+  return async (itemId) => {
+    const planned = await planOf(itemId);
+
+    return planned?.kind === "planned" ? { ...planned, goneText: null } : planned;
+  };
+}
+
+function planWithoutGoneText({ db, files }: Readonly<ItemPorts>): PlanRead {
+  return async (itemId) => {
+    let gone = false;
+    const planOf = itemPlanner(
+      {
+        db,
+        files: {
+          ...files,
+          get: async (key, range) => {
+            const body = await files.get(key, range);
+
+            gone ||= body === null;
+
+            return body ?? new Blob([]).stream();
+          },
+        },
+      },
+      [],
+    );
+    const planned = await planOf(itemId);
+
+    if (planned?.kind !== "planned") return planned;
+
+    const { plan } = planned;
+
+    return gone && plan.postText !== null
+      ? {
+          kind: "planned",
+          plan: { ...plan, note: { ...plan.note, postText: null }, postText: null },
+          goneText: plan.postText.key,
+        }
+      : { ...planned, goneText: null };
+  };
+}
+
 type Gathered =
   | { readonly kind: "gone" }
-  | { readonly kind: "missing"; readonly key: string }
-  | {
-      readonly kind: "ready";
-      readonly files: ReadonlyArray<ZipFile>;
-      readonly written: ReadonlyArray<string> | null;
-    };
+  | { readonly kind: "missing"; readonly key: string; readonly found: ReadyFiles | null }
+  | ReadyFiles;
+
+interface ReadyFiles {
+  readonly kind: "ready";
+  readonly files: ReadonlyArray<ZipFile>;
+  readonly written: ReadonlyArray<string> | null;
+  readonly gone: number;
+}
 
 async function gather(
   ports: Readonly<ItemPorts>,
-  planOf: ItemPlanner,
+  planOf: PlanRead,
   itemId: number,
   place: Readonly<Place>,
 ): Promise<Gathered> {
@@ -142,14 +195,26 @@ async function gather(
 
   if (planned === null) return { kind: "gone" };
 
-  if (planned.kind === "missing") return planned;
+  if (planned.kind === "missing") return { ...planned, found: null };
 
-  const chosen = choose(planned.plan, place);
+  const { plan, goneText } = planned;
+  const chosen = choose(plan, place);
   const images = await readEach(ports.files, chosen.stored);
 
-  return images.kind === "missing"
-    ? images
-    : { kind: "ready", files: [...chosen.head, ...images.files], written: chosen.written };
+  if (images.damaged !== null) return { kind: "missing", key: images.damaged, found: null };
+
+  const textDue =
+    goneText !== null && chosen.written?.length !== 0 && !place.written.includes(goneText);
+  const gone = [...(textDue ? [goneText] : []), ...images.gone];
+  const ready = {
+    kind: "ready",
+    files: [...chosen.head, ...images.files],
+    written: chosen.written === null || !textDue ? chosen.written : [...chosen.written, goneText],
+    gone: gone.length,
+  } as const;
+  const [first] = gone;
+
+  return first === undefined ? ready : { kind: "missing", key: first, found: ready };
 }
 
 async function itemEntries(
@@ -158,25 +223,28 @@ async function itemEntries(
   itemId: number,
   place: Readonly<Place>,
 ): Promise<Exclude<Gathered, { kind: "missing" }>> {
-  const settled = await readAgainOnce(
-    () => gather(ports, planOf, itemId, place),
-    ({ kind }) => kind === "missing",
-  );
+  const first = await gather(ports, wholePlan(planOf), itemId, place);
 
-  if (settled.kind === "missing") throw missingFile(settled.key, itemId);
+  if (first.kind !== "missing") return first;
 
-  return settled;
+  const second = await gather(ports, planWithoutGoneText(ports), itemId, place);
+
+  if (second.kind !== "missing") return second;
+  if (second.found === null) throw missingFile(second.key, itemId);
+
+  report("export-file-gone", { itemId, key: loggable(second.key) });
+
+  return second.found;
 }
 
 export async function currentNote(
+  ports: Readonly<ItemPorts>,
   planOf: ItemPlanner,
   itemId: number,
   linkOf: LinkOf,
 ): Promise<ZipFile | null> {
-  const settled = await readAgainOnce(
-    () => planOf(itemId),
-    (read) => read?.kind === "missing",
-  );
+  const first = await planOf(itemId);
+  const settled = first?.kind === "missing" ? await planWithoutGoneText(ports)(itemId) : first;
 
   if (settled === null) return null;
   if (settled.kind === "missing") throw missingFile(settled.key, itemId);
@@ -185,7 +253,7 @@ export async function currentNote(
 }
 
 type StoredRead =
-  | { readonly kind: "read"; readonly bytes: Uint8Array }
+  | { readonly kind: "read"; readonly itemId: string; readonly bytes: Uint8Array }
   | { readonly kind: "left-out" }
   | { readonly kind: "missing"; readonly itemId: string };
 
@@ -202,9 +270,11 @@ export async function storedRead(
 
   if (body === null) return { kind: "missing", itemId: file.itemId };
 
-  const { bytes, cut } = await readCapped(body, ITEM_FILE_BYTES[file.kind]);
-
-  return cut ? { kind: "left-out" } : { kind: "read", bytes };
+  return {
+    kind: "read",
+    itemId: file.itemId,
+    bytes: await readPrefix(body, Number.POSITIVE_INFINITY),
+  };
 }
 
 interface TakenItems {
@@ -215,6 +285,7 @@ interface TakenItems {
   readonly done: boolean;
   readonly full: boolean;
   readonly usedBytes: number;
+  readonly stored: StoredFiles;
 }
 
 interface Taker {
@@ -248,6 +319,7 @@ async function takeEach(
     ],
     usedBytes: gathered.files.reduce((sum, { bytes }) => sum + bytes.length, taking.usedBytes),
     count: taking.count + 1,
+    stored: withStoredFiles(taking.stored, storedFilesOf(id, gathered)),
   };
 
   if (gathered.written !== null) {
@@ -295,6 +367,7 @@ export async function takeItems(
     done: false,
     full: false,
     usedBytes: used,
+    stored: NO_STORED_FILES,
   });
 
   return { ...taken, done: !taken.full && itemIds.length < limit };

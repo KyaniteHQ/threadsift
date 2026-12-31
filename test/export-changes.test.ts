@@ -112,6 +112,14 @@ describe("changes made while an Export runs are in its zip, however many there a
       );
     }
 
+    const guide = new TextDecoder().decode(
+      entryOf(entries, nameEndingWith(entries, "/newest-notes.txt")),
+    );
+    const kept = ids.filter((id) => id !== removed).join(", ");
+
+    assert.ok(guide.includes(`The newest note is in changes/1/items/ for: ${kept}\n`), guide);
+    assert.ok(guide.includes(`so any note here is old: ${String(removed)}\n`), guide);
+
     await assertRestoredAlike(instance, entries, ROWS);
   });
 
@@ -129,7 +137,7 @@ describe("changes made while an Export runs are in its zip, however many there a
     await assertRestoredAlike(instance, await readyEntries(instance, exported), ROWS);
   });
 
-  it("fails rather than leave out an image saved meanwhile that it cannot read", async () => {
+  it("fails rather than keep an image saved meanwhile that is there but too short", async () => {
     const id = await paste(instance, "lost", { title: "Before" });
     const { images } = imagesOf(id, 1, 1, 10);
 
@@ -139,7 +147,9 @@ describe("changes made while an Export runs are in its zip, however many there a
 
     const { status } = await exportChanging(instance, async () => {
       await storeImages(instance, { itemId: id, images });
-      await instance.core.files.delete(images.map(({ key }) => key));
+      await Promise.all(
+        images.map(({ key, bytes }) => instance.core.files.put(key, bytes.subarray(1))),
+      );
     });
 
     assert.equal(status.state, "failed");

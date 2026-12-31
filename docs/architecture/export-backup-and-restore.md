@@ -13,10 +13,12 @@
 - Never write an exported table with `INSERT OR REPLACE`, because its delete triggers do not fire and a running Export misses the change.
 
 - An Export judges each record by the rule of Restore (`lineVerdict`) and stays `ready` when one fails, because the zip still holds every Note as a file. Settings then names the Items. A record that a later change pass repairs still counts, because Restore reads every line. It does not check the rows for each Item (`perItemMax`).
+- A stored text or image that is gone, or larger than `ITEM_FILE_BYTES`, does not stop an Export. Restore leaves only that file out, so the run counts it in `stored` of the tally and Settings names the Item. A file that is too large stays in the zip. A file counts as gone only when the store answers twice that it does not have it. A store that fails, a key it refuses, an image with another size than its row says, and a store that has none of the files asked for (at least 2) still fail the run. A post text that was cut short on the disk is not noticed, because no row holds its size.
+- `settledContent` refuses a post text over that limit before it stores the file, so only an older text can be larger.
 
 ## Changes while an Export runs
 
-An Export holds back no write. Triggers log every change to `library_changes`, and change passes write the changed rows again.
+An Export holds back no write. Triggers log every change to `library_changes`, and change passes write the changed rows again. So the zip can hold an old note of an Item beside the newest one, and the note of a deleted Item. `newest-notes.txt` in the zip says which is which for a person who reads it by hand. Restore does not read it.
 
 Keep `fitting` a `findIndex` scan. On Node 26 the optimising compiler got a `while` loop there wrong, and the Export ended `ready` with files missing.
 
@@ -25,7 +27,7 @@ Keep `fitting` a `findIndex` scan. On Node 26 the optimising compiler got a `whi
 - A Daily copy is a run in `exports` with a `copy_url`. The three `copy_` columns are null for an Export the owner starts, and a unique index allows one live run of each kind, so neither replaces or blocks the other.
 - `copy_layout` is the hash of the newest migration, `EXPORT_FORMAT` and the columns of `BACKUP_TABLES`. A copy of another layout does not count as today's copy, so an update that changes any of them brings a new one at once. The start of a Restore empties the field, because the older copies hold another library: Settings no longer shows one of them as the last good copy, and a new one starts at once.
 - `copy_url` is saved before the first byte is sent, so every object that can be in the bucket has a row. An upload that a second try repeats asks for the object's size first and sends nothing when it is there.
-- A copy is `good` only when no record was refused, this install could restore the zip, and the bucket reports the size of the zip. The same batch marks the good copies beyond the newest 7 for deletion.
+- A copy is `good` only when no record was refused, no stored file is gone or too large, this install could restore the zip, and the bucket reports the size of the zip. The same batch marks the good copies beyond the newest 7 for deletion.
 - Once an hour the sweep asks the bucket for the newest good copy. Only a 404 counts as gone: the copy is marked removed, so a new one starts, and the library page says so. Any other answer changes nothing.
 - Only the hourly round deletes objects. A bucket can store an upload after it answered the DELETE, and the process that sent it can be gone by then. So a run that never became good stays owed for 24 hours after it ended, and each round deletes its object again.
 - The body of the upload is not signed, so the endpoint must be `https`, or `http` on loopback.
@@ -38,6 +40,7 @@ Keep `fitting` a `findIndex` scan. On Node 26 the optimising compiler got a `whi
 - One Restore job does many units, for up to 5 seconds. Each unit saves its rows and its cursor in one transaction, which also reads the run and the migration for the next unit. So a job that dies loses at most the unit it was on, and a second attempt does one unit only.
 - A migration that changes or deletes library rows starts with an insert into `guards` that refuses while a Restore is unfinished, or while the newest one failed after it wrote rows. Otherwise the rest of an old zip, or its cancel, would meet converted rows. The Instance then does not start until its previous build has finished or cancelled that Restore.
 - Restore refuses an id below 1. No build gives an Item such an id, and an Export would leave out its files and Note.
+- A library is empty for Restore when it holds no Item and no Waiting link (`mustBeEmpty`). What an emptied library leaves, such as unused Topics and Tags, the import cursor and the bookmark window (`clearedAtStart`), goes in the guarded batch that starts the Restore. A zip that the check then refuses does not bring it back.
 - Restored records keep the ids of the zip. So an owner's write by id sends the `threadsift-database` value and is checked inside its own batch (412 `library-changed`), or a stale tab changes another Item. A new write by id needs the same guard. Agent tokens are exempt by the owner's decision.
 
 ## While it runs

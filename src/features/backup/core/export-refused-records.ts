@@ -4,6 +4,8 @@ import { CanonicalNumberSchema } from "../../../core/contract/canonical-number.t
 import { REFUSED_ITEMS_SHOWN } from "../../../core/contract/export-contract.ts";
 import type { RefusedRecords } from "../../../core/contract/export-contract.ts";
 import { RESTORE_LINE_BYTES } from "../../../core/contract/restore-contract.ts";
+import type { Database } from "../../../core/kernel/database.ts";
+import { titledItems } from "../../item/core/digest-reads.ts";
 import type { RecordRow } from "./export-records.ts";
 import { lineVerdict, tableSpec } from "./restore-registry.ts";
 import { fitsRecord } from "./restore-row-size.ts";
@@ -64,4 +66,12 @@ export function withRefused(
           ...new Set([...before.itemIds, ...found.flatMap(({ itemIds }) => itemIds)]),
         ].slice(0, REFUSED_ITEMS_SHOWN),
       };
+}
+
+export async function namedItems(db: Database, itemIds: ReadonlyArray<number>) {
+  if (itemIds.length === 0) return [];
+
+  const named = await titledItems(db, itemIds);
+
+  return named;
 }

@@ -20,7 +20,7 @@ function Status({ view, problems }: Problems & Readonly<{ view: DailyCopy }>) {
     <>
       <p className={`${SETTING_NOTE} wrap-anywhere`}>{dailyCopyLabel(view, now)}</p>
       {keyed(problems).map(({ key, text }) => (
-        <p key={key} className={SETTING_PROBLEM}>
+        <p key={key} className={`${SETTING_PROBLEM} wrap-anywhere`}>
           {text}
         </p>
       ))}
