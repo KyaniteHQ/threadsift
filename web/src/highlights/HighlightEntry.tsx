@@ -7,6 +7,14 @@ import { placePath } from "../base/place.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { QuoteText } from "../kit/QuoteText.tsx";
 
+function NoteText({ text }: Readonly<{ text: string }>) {
+  return (
+    <>
+      <b>{HIGHLIGHTS_PAGE.kindNote}</b> <span dir="auto">{text}</span>
+    </>
+  );
+}
+
 function Quote({ entry }: Readonly<{ entry: Extract<Entry, { kind: "highlight" }> }>) {
   const goneId = useId();
 
@@ -26,6 +34,11 @@ function Quote({ entry }: Readonly<{ entry: Extract<Entry, { kind: "highlight" }
           {NOT_FOUND}
         </p>
       )}
+      {entry.note === null ? null : (
+        <p className="hp-note">
+          <NoteText text={entry.note} />
+        </p>
+      )}
     </>
   );
 }
@@ -33,7 +46,7 @@ function Quote({ entry }: Readonly<{ entry: Extract<Entry, { kind: "highlight" }
 function OwnNote({ entry }: Readonly<{ entry: Entry }>) {
   return (
     <InternalLink className="hp-open hp-note" to={placePath(entry.item.id, { kind: "note" })}>
-      <b>{HIGHLIGHTS_PAGE.kindNote}</b> <span dir="auto">{entry.text}</span>
+      <NoteText text={entry.text} />
     </InternalLink>
   );
 }
