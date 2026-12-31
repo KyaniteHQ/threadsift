@@ -4,13 +4,15 @@ import type { XApiLimits } from "../../../core/contract/x-api-contract.ts";
 import { StatusIdSchema } from "../../../core/contract/x-wire.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import type { Fetched } from "../../source/core/details.ts";
+import { NOT_REPEATED } from "./x-api-answer.ts";
+import type { KeptCall } from "./x-api-answers.ts";
 import { factsOf } from "./x-api-map.ts";
 import type { XApiReads } from "./x-api-map.ts";
 import { nextRequest } from "./x-api-plan.ts";
 import type { PlanFacts } from "./x-api-plan.ts";
 import { roomFor, sent, spentBy } from "./x-api-send.ts";
 import type { ReadPorts, Room, Run, Tally } from "./x-api-send.ts";
-import { appliedStep, stoppedNoteOf, unaffordable } from "./x-api-steps.ts";
+import { answeredStep, appliedStep, stoppedNoteOf, unaffordable } from "./x-api-steps.ts";
 import type { Step } from "./x-api-steps.ts";
 import { ANSWER_REFUSED, storedOf } from "./x-api-stored.ts";
 import type { ApiRead } from "./x-api-stored.ts";
@@ -21,10 +23,7 @@ const ROOM_PAUSE_MS = 1000;
 
 const ROOM_PAUSES_MAX = 30;
 
-interface Source {
-  readonly itemId: number;
-  readonly address: string;
-}
+type Source = Run["job"] & { readonly address: string };
 
 type Next = Step | { readonly kind: "wait" };
 
@@ -67,10 +66,41 @@ async function stepOf(
   return { step: appliedStep(reads, next.request, answered.sent), tally: answered.tally };
 }
 
-async function readAll(run: Readonly<Run>, statusId: string) {
-  let tally: Tally = { requests: 0, counted: { posts: 0, users: 0 }, lastSearchAt: null };
-  let reads: XApiReads = { statusId, root: null, quotesAsked: [], quoteLookups: [], searches: [] };
+type Replayed = Readonly<{ reads: XApiReads; step: Exclude<Step, { kind: "read" }> | null }>;
+
+function replayed(kept: ReadonlyArray<KeptCall>, none: Readonly<XApiReads>): Replayed {
+  let reads = none;
+  let lost = false;
+
+  for (const { asked, text } of kept) {
+    if (text === null) {
+      if (reads.root === null) return { reads, step: { kind: "ended", fetched: NOT_REPEATED } };
+
+      lost = true;
+    } else {
+      const step = answeredStep(reads, asked, text);
+
+      if (step.kind !== "read") return { reads, step };
+
+      ({ reads } = step);
+    }
+  }
+
+  return { reads, step: lost ? { kind: "finished", why: "api-unreachable" } : null };
+}
+
+async function readAll(run: Readonly<Run>, statusId: string, kept: ReadonlyArray<KeptCall>) {
+  const none = { statusId, root: null, quotesAsked: [], quoteLookups: [], searches: [] };
+  const before = replayed(kept, none);
+  let tally: Tally = {
+    requests: 0,
+    counted: { posts: 0, users: 0 },
+    lastSearchAt: null,
+  };
+  let { reads } = before;
   let pauses = 0;
+
+  if (before.step !== null) return { step: before.step, reads, tally };
 
   for (;;) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- each request depends on the answers before it.
@@ -94,6 +124,7 @@ export async function fetchedByXApi(
   ports: Readonly<ReadPorts>,
   source: Readonly<Source>,
   api: Readonly<{ token: string; limits: XApiLimits }>,
+  kept: ReadonlyArray<KeptCall>,
   signal: AbortSignal,
 ): Promise<ApiRead | Fetched> {
   const statusId = StatusIdSchema.safeParse(statusIdOf(source.address));
@@ -101,12 +132,14 @@ export async function fetchedByXApi(
   if (!statusId.success) return ANSWER_REFUSED;
 
   const { step, reads, tally } = await readAll(
-    { ports, itemId: source.itemId, token: api.token, ...api.limits, signal },
+    { ports, job: source, callsKept: kept.length, token: api.token, ...api.limits, signal },
     statusId.data,
+    kept,
   );
 
   report("x-api-read", {
     requests: tally.requests,
+    kept: kept.length,
     posts: tally.counted.posts,
     users: tally.counted.users,
     micros: spentBy(tally),

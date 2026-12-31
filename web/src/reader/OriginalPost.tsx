@@ -24,9 +24,9 @@ export function OriginalPost({
 }>) {
   return (
     <section id={id} className="rd-orig">
-      <h3 className="rd-h" tabIndex={-1}>
+      <h2 className="rd-h" tabIndex={-1}>
         {SECTION_TITLES[item.kind]}
-      </h3>
+      </h2>
       {item.kind === "x-post" ? (
         <XPostByline
           author={item.author}

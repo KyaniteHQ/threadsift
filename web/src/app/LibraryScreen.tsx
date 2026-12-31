@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 
+import { settingAt } from "../base/address.ts";
 import type { PageName } from "../base/pages.ts";
 import type { Route } from "../base/routing.ts";
-import { screenTitle } from "../frame/screens.ts";
+import { screenTitle, settingTitle } from "../frame/screens.ts";
 import type { SignOutOwner } from "../frame/shell-context.ts";
 import { Announcement } from "../kit/Announcement.tsx";
 import { useAnnouncement } from "../kit/use-announcement.ts";
@@ -50,7 +51,11 @@ export function LibraryScreen({
     <LibraryProviders shell={shell}>
       <div className="frame">
         <ModuleBoundary path={path}>
-          {screen === "library" ? null : <title>{screenTitle(screen)}</title>}
+          {screen === "library" ? null : (
+            <title>
+              {screen === "settings" ? settingTitle(settingAt(path)) : screenTitle(screen)}
+            </title>
+          )}
           <PageContent {...content} />
         </ModuleBoundary>
         <Announcement {...announcement} />

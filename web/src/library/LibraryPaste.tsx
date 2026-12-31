@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { PasteBox } from "../paste/PasteBox.tsx";
+import { Notices } from "./Notices.tsx";
 import { ServiceLines } from "./ServiceLines.tsx";
 import { useLibraryPaste } from "./use-library-paste.ts";
 import type { LibraryView } from "./use-library-view.ts";
@@ -33,6 +34,11 @@ export function LibraryWaitingLinks() {
   return links === null ? null : (
     <>
       <ServiceLines services={links.waiting.services} />
+      <Notices
+        notices={links.waiting.notices}
+        now={links.waiting.readAt}
+        dismiss={links.waiting.dismiss}
+      />
       <WaitingLinks {...links} />
     </>
   );

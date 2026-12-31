@@ -6,6 +6,7 @@ import { itemRead } from "../../features/item/core/item-selection.ts";
 import type { ListedItemRow } from "../../features/item/core/item-selection.ts";
 import { ITEM_CHANGED_CODE, TOO_EARLY_CODE, TOO_LATE_CODE } from "../contract/access-contract.ts";
 import { DELETE_BOUND_MS } from "../contract/guarded-delete-contract.ts";
+import type { RaisedRevision } from "../contract/guarded-delete-contract.ts";
 import type { Ports } from "../kernel/ports.ts";
 import { DATABASE_NOW } from "../kernel/sql-expressions.ts";
 import {
@@ -24,7 +25,8 @@ export interface DeletePress {
 }
 
 type GuardedDelete =
-  | { readonly kind: "deleted" | "gone" | "signed-out" }
+  | { readonly kind: "deleted"; readonly raised: ReadonlyArray<RaisedRevision> }
+  | { readonly kind: "gone" | "signed-out" }
   | {
       readonly kind: typeof ITEM_CHANGED_CODE | typeof TOO_LATE_CODE | typeof TOO_EARLY_CODE;
       readonly item: ListedItemRow;
@@ -46,7 +48,9 @@ export async function deleteItemAt(
     sql`${showsLibrary(shown)} and ${atRevision(id, itemRevision)} and ${live} and not (${late}) and ${notAfter} <= ${DATABASE_NOW} + ${DELETE_BOUND_MS}`,
   );
 
-  if (deleted !== null) return { kind: deleted ? "deleted" : "gone" };
+  if (deleted !== null) {
+    return deleted.found ? { kind: "deleted", raised: deleted.raised } : { kind: "gone" };
+  }
 
   const [identity, [press], [item]] = await db.batch([
     libraryRead(db),

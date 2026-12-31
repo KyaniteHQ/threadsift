@@ -6,6 +6,7 @@ import { PASSKEY } from "../base/access-text.ts";
 import { filled } from "../base/filled.ts";
 import type { Loaded } from "../base/loaded.ts";
 import { ageLabel } from "../base/saved-label.ts";
+import { useToday } from "../base/today.ts";
 import { useFocusOnMount } from "../base/use-form.ts";
 import { Alert } from "../kit/Alert.tsx";
 import { SETTING_H3, SETTING_NAME, SETTING_NOTE } from "../kit/SettingParts.tsx";
@@ -46,7 +47,7 @@ function Row({
   changed: () => Promise<void>;
 }>) {
   const [question, setQuestion] = useState<"none" | "asked" | "cancelled">("none");
-  const [now] = useState(Date.now);
+  const now = useToday();
   const { id, name, origin, createdAt } = passkey;
   const ask = useCallback(() => {
     setQuestion("asked");

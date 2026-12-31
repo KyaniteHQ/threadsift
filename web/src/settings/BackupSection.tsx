@@ -1,19 +1,20 @@
-import { useState } from "react";
-
 import type { DailyCopy } from "../../../src/core/contract/daily-copy-contract.ts";
 import type { ExportStatus } from "../../../src/core/contract/export-contract.ts";
 import type { Loaded } from "../base/loaded.ts";
 import { backupException } from "../base/setting-exceptions.ts";
 import { Alert } from "../kit/Alert.tsx";
 import { BACKUP_PART, SettingHeading } from "../kit/SettingParts.tsx";
+import { fetchDailyCopy } from "./daily-copy-api.ts";
 import { dailyCopyProblems } from "./daily-copy-text.ts";
 import { DailyCopyBlock } from "./DailyCopyBlock.tsx";
+import { fetchExportStatus } from "./export-api.ts";
 import { EXPORT_TEXT } from "./export-text.ts";
 import { ExportForm } from "./ExportForm.tsx";
 import { SettingException } from "./LoadedSection.tsx";
 import { useRestoreFlow } from "./restore-context.tsx";
 import { RestoreBlock } from "./RestoreBlock.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
+import { useFreshSection } from "./use-fresh-part.ts";
 
 export function BackupSection({
   initial,
@@ -23,9 +24,8 @@ export function BackupSection({
   dailyCopy: Loaded<DailyCopy> | undefined;
 }>) {
   const restore = useRestoreFlow();
-  const [saved, setSaved] = useState<ExportStatus | null>(null);
-  const view = saved ?? (initial?.kind === "ready" ? initial.view : null);
-  const copy = dailyCopy?.kind === "ready" ? dailyCopy.view : null;
+  const { view, apply } = useFreshSection(initial, fetchExportStatus);
+  const { view: copy } = useFreshSection(dailyCopy, fetchDailyCopy);
   const copyProblems = dailyCopyProblems(copy);
 
   return (
@@ -37,7 +37,7 @@ export function BackupSection({
           {view === null ? (
             <Alert text={EXPORT_TEXT.loadFailed} />
           ) : (
-            <ExportForm view={view} changed={setSaved} />
+            <ExportForm view={view} changed={apply} />
           )}
         </div>
         <RestoreBlock restore={restore} />

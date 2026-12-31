@@ -2,20 +2,22 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
-import { RefusalSchema, saveStateOfRefusal } from "../extension/lib/refusal.ts";
+import { saveStateOfRefusal } from "../extension/lib/refusal.ts";
+import { NotSavedSchema } from "../src/core/contract/save-wire.ts";
 import { createAgentToken } from "./agent-token.ts";
 import type { AgentToken } from "./agent-token.ts";
 import { Instance } from "./instance.ts";
 import type { Answer, Json } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { redditAddressOf } from "./reddit-fixtures.ts";
+import { answers, instanceBefore, save, waitingLinks } from "./waiting-fixtures.ts";
 
 const ARTICLE = "https://example.com/extension-refusals";
 
 const PAGE = { title: "A page", markdown: "Some text of a page." };
 
 const refusalOf = ({ body }: Readonly<Answer>) => {
-  const parsed = RefusalSchema.safeParse(JSON.parse(body));
+  const parsed = NotSavedSchema.safeParse(JSON.parse(body));
 
   return parsed.success ? parsed.data : null;
 };
@@ -78,5 +80,27 @@ describe("the Extension reads the kind of a refusal from its code and scope, nev
       "failed",
       "too-large",
     ]);
+  });
+
+  it("tells apart a link that Threadsift tries again and one that it keeps without a next try", async (t) => {
+    const site = await instanceBefore(t, ["down.test", "missing.test"], (url) =>
+      answers(url.includes("missing.test") ? 404 : 502),
+    );
+    const states = [
+      await savedState(save(site.instance, "https://down.test/a")),
+      await savedState(save(site.instance, "https://missing.test/a")),
+    ];
+    const waiting = await waitingLinks(site.instance);
+
+    assert.deepEqual(states, ["waiting", "gone"]);
+    assert.deepEqual(
+      waiting
+        .toSorted((a, b) => a.url.localeCompare(b.url))
+        .map(({ url, nextTryAt }) => ({ url, again: nextTryAt !== null })),
+      [
+        { url: "https://down.test/a", again: true },
+        { url: "https://missing.test/a", again: false },
+      ],
+    );
   });
 });

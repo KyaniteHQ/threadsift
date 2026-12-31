@@ -26,13 +26,20 @@ export const TEXT = {
   privateLink: "This page can’t be saved. Its address isn’t reachable from the public internet.",
   budgetSpent:
     "Couldn’t save this page because the agent token reached its daily budget. Raise it with Change budget under Agent tokens in Threadsift’s Settings, or wait until 00:00 UTC.",
+  waiting:
+    "This link didn’t open. It is under Waiting links in Threadsift, which tries it again and saves it when it opens.",
+  gone: "Nothing was saved, because this link doesn’t open. It is under Waiting links in Threadsift, where you can fix or remove it.",
+  overtaken:
+    "Nothing was saved, because this waiting link was removed or changed at the same time.",
+  restoring:
+    "Nothing can be saved during a restore. Wait for it to finish in Threadsift, then try again.",
   unreachable: "Couldn’t reach your Threadsift address. Check the address and your connection.",
   nameNotFound:
     "Couldn’t save this page. The browser couldn’t find the Threadsift address. Check its spelling in Threadsift extension settings, and check your connection.",
   connectionRefused:
     "Couldn’t save this page. Nothing at the Threadsift address accepted the connection. Check that Threadsift is running.",
   timedOut:
-    "Couldn’t save this page. The Threadsift address didn’t answer in time. Try again in a moment.",
+    "The Threadsift address didn’t answer in time, so it isn’t clear whether this page was saved. Try again in a moment.",
   secureConnection:
     "Couldn’t save this page. The browser couldn’t make a secure connection to the Threadsift address. Check the address and its certificate in Threadsift extension settings.",
   failed: "Couldn’t save this page.",

@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import type { ReactNode } from "react";
 
 import type {
@@ -64,13 +64,9 @@ export function ChoiceGroup<Key extends string>({
   pick: (key: Key | null) => void;
   children?: ReactNode;
 }>) {
-  const headingId = useId();
-
   return (
-    <fieldset className="fl-group" data-facet={facet} aria-labelledby={headingId}>
-      <span id={headingId} className="fl-h label">
-        {FILTER_GROUPS[facet]}
-      </span>
+    <fieldset className="fl-group" data-facet={facet}>
+      <legend className="fl-h label">{FILTER_GROUPS[facet]}</legend>
       {choices.map((choice) => (
         <ChoiceButton
           key={choice.key ?? ""}

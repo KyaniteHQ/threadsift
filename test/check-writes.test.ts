@@ -15,7 +15,7 @@ const KERNEL = {
     export const notes = sqliteTable("notes", { id: integer("id").primaryKey(), itemId: integer("item_id").unique(), body: text("body"), revision: integer("revision"), state: text("state"), places: text("places"), claimedAt: integer("claimed_at") });
     export const links = sqliteTable("links", { from: text("from"), to: text("to") }, (table) => [primaryKey({ columns: [table.from, table.to] })]);
     export const looks = sqliteTable("looks", { id: integer("id").primaryKey(), value: text("value"), seen: integer("seen") });
-    export const jobs = sqliteTable("jobs", { id: integer("id").primaryKey(), state: text("state"), attempts: integer("attempts") });
+    export const jobs = sqliteTable("jobs", { id: integer("id").primaryKey(), state: text("state"), claims: integer("claims") });
     export const databaseIdentity = sqliteTable("database_identity", { id: integer("id").primaryKey() });
     export const runs = sqliteTable("runs", { id: integer("id").primaryKey(), state: text("state"), claimedAt: integer("claimed_at"), leaseClaim: text("lease_claim") });
     export const pages = sqliteTable("pages", { id: integer("id").primaryKey(), generation: integer("generation") });
@@ -30,7 +30,7 @@ const KERNEL = {
     export async function guardedBatch(db, condition, writes): Promise<boolean> { return (await db.batch([insertGuard(db, condition), ...writes, db.delete(guards)])) !== null; }
     export function holdsNoRestore(db) { return notExists(db.select().from(restoreRuns)); }
     export function heldBatch(db, writes) { return db.batch([insertGuard(db, holdsNoRestore(db)), ...writes]); }
-    export function holding(job: JobClaim) { return sql\`exists (select 1 from \${jobs} where \${jobs.id} = \${job.id} and \${jobs.attempts} = \${job.attempts})\`; }
+    export function holding(job: JobClaim) { return sql\`exists (select 1 from \${jobs} where \${jobs.id} = \${job.id} and \${jobs.claims} = \${job.claims})\`; }
     export function showsLibrary(library) { return sql\`\${library} = (select \${databaseIdentity.id} from \${databaseIdentity})\`; }
     export function plainBatch(db, writes) { return db.batch(writes); }
     export function stored(db, body, held) { return heldBatch(db, [db.update(notes).set({ body, revision: sql\`\${notes.revision} + 1\` }).where(held)]); }

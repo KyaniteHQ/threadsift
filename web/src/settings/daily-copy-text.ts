@@ -6,6 +6,7 @@ import {
 import type { CopyProblem, DailyCopy } from "../../../src/core/contract/daily-copy-contract.ts";
 import { DAY_MS, HOUR_MS } from "../../../src/core/contract/time-units.ts";
 import { filled } from "../base/filled.ts";
+import { listedNames } from "../base/listed-names.ts";
 import { ageLabel } from "../base/saved-label.ts";
 import { byteLabel } from "./export-text.ts";
 
@@ -21,8 +22,6 @@ export const DAILY_COPY_GUIDE_URL =
 
 const NOT_SET_UP = "Not set up. Set {names}.";
 
-const NAMES = new Intl.ListFormat("en", { type: "conjunction" });
-
 const LAST_GOOD = "Last good copy: {when}, {size}";
 
 const NO_GOOD = "No good copy yet. The first one starts by itself.";
@@ -36,10 +35,12 @@ const PROBLEM_TEXT = {
 
 const OVERDUE = `The last good copy is more than ${String(COPY_OVERDUE_MS / DAY_MS)} days old. Start an export and download it until a new copy is made.`;
 
+const NEVER_GOOD = `No good copy was stored in ${String(COPY_OVERDUE_MS / DAY_MS)} days. Start an export and download it until a copy is made.`;
+
 const UNDELETED = "Old copies couldn’t be deleted. Check that the key may delete objects.";
 
 export function dailyCopyLabel(view: DailyCopy, now: number): string {
-  if (view.state === "not-set-up") return filled(NOT_SET_UP, { names: NAMES.format(view.missing) });
+  if (view.state === "not-set-up") return filled(NOT_SET_UP, { names: listedNames(view.missing) });
 
   return view.lastGood === null
     ? NO_GOOD
@@ -54,7 +55,7 @@ export function dailyCopyProblems(view: DailyCopy | null): ReadonlyArray<string>
 
   return [
     ...(view.problem === null ? [] : [PROBLEM_TEXT[view.problem]]),
-    ...(view.overdue ? [OVERDUE] : []),
+    ...(view.overdue ? [view.lastGood === null ? NEVER_GOOD : OVERDUE] : []),
     ...(view.undeleted ? [UNDELETED] : []),
   ];
 }

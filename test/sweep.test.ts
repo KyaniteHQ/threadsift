@@ -70,16 +70,18 @@ describe("the sweep that runs beside the queue", () => {
     assert.deepEqual(sent, [[[7], 0]]);
   });
 
-  it("keeps the files that a running fetch has written and no Item names yet", async () => {
+  it("keeps every file of a running fetch that no Item names yet, whichever of its runs wrote it", async () => {
     const id = await storedItem(instance.core.db);
     const { files } = instance.core;
     const folder = `items/${String(id)}/`;
     const own = [
       `${folder}${temporaryPrefix("a".repeat(24))}img-5-2-1.png`,
+      `${folder}img-5-1-0.png`,
       `${folder}img-5-2-0.png`,
+      `${folder}post-5-0.md`,
       `${folder}post-5-2.md`,
     ];
-    const stray = [`${folder}img-5-1-0.png`, `${folder}post-4-2.md`];
+    const stray = [`${folder}img-50-2-0.png`, `${folder}post-4-2.md`];
 
     instance.database.exec(
       "insert into jobs (id, kind, item_id, address, state, attempts, next_attempt_at, claim_expires, stale_requeues) values (5, 'fetch', ?, 'https://example.com/5', 'running', 2, 0, ?, 0)",

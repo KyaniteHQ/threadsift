@@ -2,6 +2,7 @@ import type { GrokBotView } from "../../../src/core/contract/grok-bot-contract.t
 import { BOT_SETUP_PATH } from "../base/address.ts";
 import type { Loaded } from "../base/loaded.ts";
 import { grokBotException } from "../base/setting-exceptions.ts";
+import { fetchGrokBotSettings } from "../grok-bot/grok-bot-api.ts";
 import { GROK_BOT_TEXT } from "../grok-bot/grok-bot-text.ts";
 import { useGrokBotForm } from "../grok-bot/use-grok-bot-form.ts";
 import { WebhookForm } from "../grok-bot/WebhookForm.tsx";
@@ -35,6 +36,7 @@ export function GrokBotSection({
       help={GROK_BOT_TEXT.help}
       loadFailed={GROK_BOT_TEXT.loadFailed}
       initial={initial}
+      read={fetchGrokBotSettings}
       after={after}
       exception={grokBotException}
       Form={GrokBotForm}

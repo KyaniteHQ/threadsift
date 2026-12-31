@@ -38,9 +38,9 @@ function DigestPart({
 
   return lines.length === 0 ? null : (
     <aside id={id} className="rd-agent" aria-labelledby={labelId}>
-      <h3 id={labelId} className="rd-h" tabIndex={-1}>
+      <h2 id={labelId} className="rd-h" tabIndex={-1}>
         {label}
-      </h3>
+      </h2>
       <ul role="list" className="rd-points">
         {keyed(lines).map(({ key, text }) => (
           <li key={key} dir="auto">

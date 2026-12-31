@@ -1,6 +1,6 @@
 import { catalogKey } from "../../../src/core/contract/catalog-key.ts";
 
-const HUES = 8;
+export const HUES = 8;
 const HASH_FACTOR = 31;
 
 export function tagHue(name: string): number {

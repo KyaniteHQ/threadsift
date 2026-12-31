@@ -1,14 +1,18 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 
 import { SETTINGS } from "../base/access-text.ts";
-import { Alert } from "../kit/Alert.tsx";
 import { MenuAction } from "./Menu.tsx";
 import { useShell } from "./shell-context.ts";
 import { useSignOut } from "./use-sign-out.ts";
 
 export function SignOut() {
-  const { running, start } = useShell().signOut;
+  const { signOut, announce } = useShell();
+  const { running, start } = signOut;
   const { failed, send } = useSignOut(start);
+
+  useEffect(() => {
+    announce(failed ? SETTINGS.signOutFailed : "");
+  }, [announce, failed]);
 
   const press = useCallback(() => {
     void send();
@@ -19,9 +23,11 @@ export function SignOut() {
       <MenuAction run={press} staysOpen>
         {running ? SETTINGS.signingOut : SETTINGS.signOut}
       </MenuAction>
-      <div className="px-s4">
-        <Alert text={failed ? SETTINGS.signOutFailed : null} />
-      </div>
+      {failed ? (
+        <p className="fld-err px-s4" aria-hidden="true">
+          {SETTINGS.signOutFailed}
+        </p>
+      ) : null}
     </>
   );
 }

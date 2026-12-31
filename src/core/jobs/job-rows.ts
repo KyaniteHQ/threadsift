@@ -16,28 +16,26 @@ import { resultsOf } from "../kernel/batch-results.ts";
 import type { Database } from "../kernel/database.ts";
 import { bestEffort, loggable } from "../kernel/failure-log.ts";
 import { guardedResults } from "../kernel/guards.ts";
-import { jobIs, jobOpen } from "../schema/job-tables.ts";
+import { CLAIMS_BEFORE_THE_FIRST, jobIs, jobOpen } from "../schema/job-tables.ts";
 import { literal } from "../schema/schema-checks.ts";
 import { exportRuns, items, jobs, restoreRuns } from "../schema/schema.ts";
 import type { JobClaim } from "../schema/schema.ts";
 import type { ClaimedRow, JobPorts, JobWrites } from "./job-outcome.ts";
 
-interface AttemptColumns {
-  readonly itemId: SQLWrapper;
-  readonly id: SQLWrapper;
-  readonly attempts: SQLWrapper;
+function filesOfJob(stem: string) {
+  return sql<string>`${literal(ITEM_FILES_ROOT)} || ${jobs.itemId} || '/' || ${literal(stem)} || ${jobs.id} || '-'`;
 }
 
-function attemptFileKeys({ itemId, id, attempts }: Readonly<AttemptColumns>) {
-  const folder = sql`${literal(ITEM_FILES_ROOT)} || ${itemId} || '/'`;
+const POST_TEXTS = filesOfJob(POST_TEXT_STEM);
 
-  return {
-    postText: sql<string>`${folder} || ${literal(POST_TEXT_STEM)} || ${id} || '-' || ${attempts} || '.md'`,
-    imagePrefix: sql<string>`${folder} || ${literal(IMAGE_STEM)} || ${id} || '-' || ${attempts} || '-'`,
-  };
-}
+const IMAGES = filesOfJob(IMAGE_STEM);
 
-export const ATTEMPT_FILES = attemptFileKeys(jobs);
+export const JOB_FILE_PREFIXES = [POST_TEXTS, IMAGES] as const;
+
+export const ATTEMPT_FILES = {
+  postText: sql<string>`${POST_TEXTS} || ${jobs.claims} || '.md'`,
+  imagePrefix: sql<string>`${IMAGES} || ${jobs.claims} || '-'`,
+};
 
 const QUEUED = "queued" satisfies JobState;
 
@@ -70,7 +68,7 @@ export function openItemJobKinds(itemId: Readonly<SQLWrapper>) {
 }
 
 export function holding(job: JobClaim) {
-  return sql`exists (select 1 from ${jobs} where ${jobs.id} = ${job.id} and ${jobIs("running")} and ${jobs.attempts} = ${job.attempts} and ${jobs.attemptGeneration} is ${job.attemptGeneration} and ${jobs.attemptSupplied} is ${job.attemptSupplied})`;
+  return sql`exists (select 1 from ${jobs} where ${jobs.id} = ${job.id} and ${jobIs("running")} and ${jobs.claims} = ${job.claims})`;
 }
 
 export type OpenedJobs = ReadonlyArray<Readonly<{ id: number }>>;
@@ -119,6 +117,7 @@ function queuedRow(
     nextAttemptAt: sql<number>`${nextAttemptAt}`.as("next_attempt_at"),
     claimExpires: sql<null>`null`.as("claim_expires"),
     waitReason: sql<WaitReason | null>`null`.as("wait_reason"),
+    claims: sql<number>`${CLAIMS_BEFORE_THE_FIRST}`.as("claims"),
   };
 }
 

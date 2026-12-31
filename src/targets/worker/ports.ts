@@ -57,6 +57,7 @@ export function workerAdapters(env: Env): TargetAdapters {
       openingRequestLimit: OPENING_REQUESTS.cloudflare,
       restoreRowLimit: RESTORE_ROW_BYTES.cloudflare,
       restoreEntryLimit: RESTORE_DIRECTORY_ENTRIES.cloudflare,
+      startedAt: 0,
     },
     db: databaseOf(env.DB),
     files: r2FileStore(env.FILES),

@@ -75,6 +75,8 @@
 
 ### Changed
 
+- The Reader's title is the page's main heading and its sections follow in order, so a screen reader can jump through them. Each Settings section names itself in the title of the tab. The entries of the Contents are links. The browser's own search finds text in folded replies and unfolds them.
+- On a phone the fields and buttons of a form are a little taller. The box of a Highlight starts with **Add a note**.
 - A Digest says less. It holds a title, a Topic, up to 3 Tags, at most 5 Key points of one sentence each, and at most 3 lines **From the comments**, each saying what one Kept comment adds. A Kept comment shorter than its line shows without one. The Reader leaves out a part with nothing to say, and a post under 600 characters in your language gets no Key points. The list shows no Summary. Items you saved before keep their Key points until their next Digest.
 - The agent reads a whole article, up to 300,000 bytes with its comments, where it read about 14,000.
 - The recommended choice for Claude Code is Sonnet 5.6 at medium effort, and it needs Claude Code 2.1.354 or later. With an older version the recommended choice runs the CLI's own defaults, so update Claude Code in the container and restart it.
@@ -122,6 +124,10 @@
 
 ### Fixed
 
+- A paid read of an X post goes on where it stopped after a crash, a restart or a failed save. Threadsift stores each answer when it arrives and no longer asks you to pay for the whole post again. Only a call whose answer never arrived is lost.
+- A restored library no longer pays by itself for an X post that you had already paid for.
+- The daily check of X posts gives back the part of its limit that it did not spend, also when Threadsift stopped at the end of a check.
+- With large browser text on a phone the field for links stays in sight, where it disappeared from 150% on. The layout follows the text size, so large text gets the one-column form sooner, and Chrome on a phone applies the text size of the system.
 - On a container, a power cut right after a save can no longer leave an Item without a file that was already stored: the app now also waits until the folder of the file is on the disk.
 - When a container was killed while Claude Code or Codex worked, its temporary folder and the pictures that Codex had drawn stayed for good. The next start removes them.
 - The install command starts the container again after an error. For a container you already have, run `podman update --restart=always threadsift` once, with Podman 5.1 or later, or create the container again with the new command.
@@ -142,6 +148,11 @@
 - The library no longer hides a link that was saved without its text. The row says when the page had no article text, was too large, showed a robot check or answered with an error, and when an article may be cut off. The Reader says how many pictures of an article could not be saved, and when the stored text of an Item is missing.
 - When a new version of a text loses the place of a Highlight, the row and the Reader say how many.
 - The Extension does not save a sign-in page or a robot check, and says when a page had too little text to save as an article.
+- The library page says what only Settings or the log showed before: background work has stopped, the daily copy is refused, late, half set up or gone from the bucket, a saved key or token cannot be opened, sorting or the daily check keeps failing, X bookmarks no longer sync, or the stored text of an Item is missing. A library older than a week without a daily copy gets one reminder.
+- The library page names the number of posts that the daily check removed, and new sign-ins, passkeys and agent tokens, until you dismiss them.
+- The Instance checks once an hour that the newest daily copy is still in the bucket and makes a new one when it is gone. Settings also calls the daily copy late when none was ever stored.
+- When Auto finds a saved X API token or Grok Bot key that cannot be opened, the Item says so instead of staying a bare link.
+- The browser asks before a reload or a closed tab loses a Note or a pasted text that is not saved.
 - A refresh no longer erases an article when the site answers with a page that has no article, such as a sign-in page. The Item keeps its text, title, Highlights and pictures. When a single picture of an article can't be loaded again, the Item keeps the stored one, and the refresh no longer counts the article as changed.
 - Saving a Provider starts the Digests that wait. Before, a Digest that was in a retry pause of the old Provider, up to 6 hours, stayed in it, and Items whose Digest had failed because no Provider was saved or the model was not usable stayed failed. A Restore into an Instance with a Provider starts those Digests too. Saving a new Grok Bot key now also starts the Digests that the old key failed. A refusal of the old key that arrives after the save no longer marks the Digest as failed.
 - When X removes a reply that a waiting Digest task had sent to the Grok Bot, the task ends and a new one starts without the reply. Before, the bot could be handed a task without its text.
@@ -187,6 +198,9 @@
 
 ### Security
 
+- The browser now refuses any script text that code writes into the page (Trusted Types), and the camera, microphone, location and other device features that Threadsift does not use. What it refuses goes to your Instance's log as `browser-report`, without queries or foreign addresses.
+- Signing out also clears the browser's stored copies of the Instance's pages, so Back shows none of them.
+- On Cloudflare the Instance tells browsers to use HTTPS only, for a year. A container does not, because the setting would also reach other apps on the same host name; set it in your proxy.
 - The Export's Item notes write a link, a link reference definition or an unstored image as plain text when its address is not http, https, mailto, a `#` anchor in the same note or a stored file. A saved `javascript:`, `obsidian:` or `file:` link no longer acts in Obsidian or on GitHub. A comment indented with tabs no longer becomes raw HTML in a note.
 - Link text in an X post that holds `$'` or `` $` `` no longer makes the shown text grow.
 - Only the agent token that Bot setup created can report the bot's install, so another token can no longer hide a bot that is behind or refused.

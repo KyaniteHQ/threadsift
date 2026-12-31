@@ -3,6 +3,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort, loggable } from "../../../core/kernel/failure-log.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { XApiAnswer } from "./x-api-answer.ts";
+import type { CallEnd, PaidCall } from "./x-api-answers.ts";
 import { microsOf } from "./x-api-plan.ts";
 import type { Resources } from "./x-api-plan.ts";
 import { resourcesOf } from "./x-api-posts.ts";
@@ -15,6 +16,7 @@ export interface Meter {
   readonly db: Database;
   readonly dayLimitMicros: number;
   readonly item: ItemLimit | null;
+  readonly call?: PaidCall;
   readonly price: Price;
 }
 
@@ -57,6 +59,12 @@ export function chargeOf(price: Readonly<Price>, delivery: Readonly<Delivery>): 
   return counted === null ? worstOf(price) : { micros: microsOf(counted), ...counted };
 }
 
+function endOf(answer: Readonly<XApiAnswer>, charge: Readonly<Charge>): CallEnd {
+  if (answer.kind === "ok") return { kind: "answered", text: answer.text };
+
+  return { kind: charge.micros === 0 ? "unbilled" : "lost" };
+}
+
 export async function meteredGet(
   meter: Readonly<Meter>,
   call: Readonly<XApiCall>,
@@ -65,6 +73,7 @@ export async function meteredGet(
     day: utcDayOf(Date.now()),
     worstMicros: worstOf(meter.price).micros,
     item: meter.item,
+    call: meter.call,
   };
 
   if (!(await reserved(meter.db, reservation, meter.dayLimitMicros))) return null;
@@ -74,7 +83,7 @@ export async function meteredGet(
 
   await bestEffort(
     { event: "x-api-charge-not-settled", fields: { day: loggable(reservation.day) } },
-    () => settled(meter.db, reservation, charge),
+    () => settled(meter.db, reservation, charge, endOf(answer, charge)),
   );
 
   return { answer, charge };

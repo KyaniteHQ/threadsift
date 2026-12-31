@@ -310,23 +310,23 @@
     "breakpoints": [
       {
         "name": "phone",
-        "value": "480px"
+        "value": "30rem"
       },
       {
         "name": "narrow",
-        "value": "760px"
+        "value": "47.5rem"
       },
       {
         "name": "single",
-        "value": "860px"
+        "value": "53.75rem"
       },
       {
         "name": "medium",
-        "value": "1080px"
+        "value": "67.5rem"
       },
       {
         "name": "wide",
-        "value": "1200px"
+        "value": "75rem"
       }
     ]
   },
@@ -359,7 +359,7 @@
       "name": "Field",
       "kind": "input",
       "refersTo": "field",
-      "description": "A field of a form, such as those in Settings. Under the phone band (480px of app width, `data-bp`) the field text is at least 16px (`--t-floor`).",
+      "description": "A field of a form, such as those in Settings. Under the phone band (30rem of app width, `data-bp`) the field text is at least 16px (`--t-floor`).",
       "html": "<label class=\"ds-field\"><input placeholder=\"https://example.com\"></label>",
       "css": ".ds-field { box-sizing: border-box; display: flex; align-items: center; min-height: var(--field-h); padding: 0 var(--s3); border: var(--hw) solid var(--ctl-line); border-radius: var(--r2); background: var(--surface); } .ds-field:has(input:focus-visible) { border-color: var(--acc-ink); box-shadow: 0 0 0 1px var(--acc-ink); } .ds-field input { flex: 1; align-self: stretch; min-width: 0; margin: calc(var(--hw) * -1) 0; padding: 0; border: 0; background: transparent; color: var(--text); font-family: var(--f-ui); font-size: var(--t-body); outline: none; } .ds-field input::placeholder { color: var(--muted); opacity: 1; } @media (forced-colors: active) { .ds-field:has(input:focus-visible) { outline: 2px solid CanvasText; outline-offset: 2px; } }"
     },
@@ -442,7 +442,7 @@
       "**Do** take every colour, face, text size and corner from a token in `design/system/tokens.css` or in the file of a [Style](DESIGN.md#styles), except the [literal values](DESIGN.md#literal-values).",
       "**Do** add a Look option as a `data-*` rule that lists only the tokens it changes, with its id in `LOOK_SETTINGS` and its label in the design system's settings table.",
       "**Do** hold text at 4.5:1, and control edges and state marks at 3:1, in every Style and Theme. No check measures it, so measure the pairs you change.",
-      "**Do** make every target at least 44px under 480px, and every control on a page or a sign-in screen 44px at any width. A link or a Highlight mark inside saved text keeps the width of its text."
+      "**Do** make every target at least 44px in the `phone` band, the fields and buttons of a form 48px, and every control on a page or a sign-in screen 44px at any width. A link or a Highlight mark inside saved text keeps the width of its text."
     ],
     "donts": [
       "**Don't** show selection with a bar down one side. Use the fill, the weight, an underline or an edge round the whole part.",

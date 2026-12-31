@@ -9,7 +9,7 @@ import { drawsMarkdown } from "./ReaderOriginal.tsx";
 function PublicNote({ body }: Readonly<{ body: string }>) {
   return (
     <section tabIndex={-1} aria-label={NOTE_TITLE} className="rd-nt">
-      <h3 className="rd-h">{NOTE_TITLE}</h3>
+      <h2 className="rd-h">{NOTE_TITLE}</h2>
       <p className="nt-text" dir="auto">
         {body}
       </p>

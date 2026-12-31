@@ -59,7 +59,7 @@ const JOBS = "jobs";
 
 const IDENTITY = "database_identity";
 
-export const JOB_CLAIM = `${JOBS}.attempts`;
+export const JOB_CLAIM = `${JOBS}.claims`;
 
 const SAFE_TO_ASK: Readonly<Record<Write["operation"], ReadonlyArray<string>>> = {
   insert: [RESTORES],

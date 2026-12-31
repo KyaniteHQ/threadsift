@@ -27,7 +27,7 @@ function ScopeOption({
   }, [toggle, scope]);
 
   return (
-    <li>
+    <div>
       <CheckOption
         label={SCOPE_LABELS[scope]}
         hint={SCOPE_HINTS[scope]}
@@ -36,7 +36,7 @@ function ScopeOption({
         name="token-scope"
         value={scope}
       />
-    </li>
+    </div>
   );
 }
 
@@ -50,21 +50,20 @@ export function ScopePicker({
   error: string | null;
 }>) {
   const errorId = useId();
-  const nameId = useId();
 
   return (
     <div className="fld">
       <NamedPart name={SETTINGS.scopesLabel} help={ALL_HINTS}>
-        <span id={nameId} className={SETTING_NAME}>
+        <span className={SETTING_NAME} aria-hidden="true">
           {SETTINGS.scopesLabel}
         </span>
       </NamedPart>
       <fieldset
         className="m-0 min-w-0 border-0 p-0"
-        aria-labelledby={nameId}
         aria-describedby={error === null ? undefined : errorId}
       >
-        <ul role="list" className="m-0 flex list-none flex-wrap gap-x-s5 p-0">
+        <legend className="vh">{SETTINGS.scopesLabel}</legend>
+        <div className="flex flex-wrap gap-x-s5">
           {SCOPES.map((scope) => (
             <ScopeOption
               key={scope}
@@ -73,7 +72,7 @@ export function ScopePicker({
               toggle={toggle}
             />
           ))}
-        </ul>
+        </div>
       </fieldset>
       <Alert id={errorId} className={SETTING_ERROR} text={error} />
     </div>

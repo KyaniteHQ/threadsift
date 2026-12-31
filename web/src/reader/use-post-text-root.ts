@@ -15,8 +15,8 @@ function sameHeadings(
   return (
     first.length === second.length &&
     first.every(
-      ({ index, level, title }, at) =>
-        index === second[at]?.index && level === second[at].level && title === second[at].title,
+      ({ id, level, title }, at) =>
+        id === second[at]?.id && level === second[at].level && title === second[at].title,
     )
   );
 }

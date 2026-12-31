@@ -41,15 +41,22 @@ export function sealedGithubToken(
   return secrets.seal(token, SEALED_AS.githubToken);
 }
 
-export async function loadGithubAuth({ db, secrets }: Readonly<TokenPorts>): Promise<GithubAuth> {
-  const [row] = await db.select().from(githubSettings).where(eq(githubSettings.id, 1));
-
+export async function githubAuthOf(
+  secrets: TokenPorts["secrets"],
+  row: Readonly<Pick<typeof githubSettings.$inferSelect, "sealedToken">> | undefined,
+): Promise<GithubAuth> {
   if (row === undefined) return ANONYMOUS;
 
   const { sealedToken: sealed } = row;
   const token = secrets === null ? null : await secrets.open(sealed, SEALED_AS.githubToken);
 
   return token === null ? { kind: "unreadable", sealed } : { kind: "token", token, sealed };
+}
+
+export async function loadGithubAuth({ db, secrets }: Readonly<TokenPorts>): Promise<GithubAuth> {
+  const [row] = await db.select().from(githubSettings).where(eq(githubSettings.id, 1));
+
+  return githubAuthOf(secrets, row);
 }
 
 export async function withCurrentCredential<Result>(

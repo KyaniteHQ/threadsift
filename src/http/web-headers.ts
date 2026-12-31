@@ -1,8 +1,31 @@
 import { REDDIT_BOX_ORIGIN, X_BOX_ORIGIN } from "../core/contract/official-box.ts";
 
+export const REPORTS_PATH = "/api/browser-reports";
+
+const REPORTS_ENDPOINT = "default";
+
+const UNUSED_FEATURES = [
+  "accelerometer",
+  "camera",
+  "display-capture",
+  "geolocation",
+  "gyroscope",
+  "hid",
+  "idle-detection",
+  "local-fonts",
+  "magnetometer",
+  "microphone",
+  "midi",
+  "payment",
+  "screen-wake-lock",
+  "serial",
+  "usb",
+  "xr-spatial-tracking",
+];
+
 const DOCUMENT_POLICY = [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' 'report-sample'",
   "style-src 'self'",
   "img-src 'self'",
   "font-src 'self'",
@@ -14,6 +37,9 @@ const DOCUMENT_POLICY = [
   "base-uri 'none'",
   "form-action 'self'",
   "frame-ancestors 'none'",
+  "require-trusted-types-for 'script'",
+  "trusted-types 'none'",
+  `report-to ${REPORTS_ENDPOINT}`,
 ].join("; ");
 
 export const REVALIDATED_HEADERS = {
@@ -30,10 +56,20 @@ export const HASHED_ASSET_HEADERS = {
 export const DOCUMENT_HEADERS = {
   ...REVALIDATED_HEADERS,
   "Content-Security-Policy": DOCUMENT_POLICY,
+  "Reporting-Endpoints": `${REPORTS_ENDPOINT}="${REPORTS_PATH}"`,
+  "Permissions-Policy": UNUSED_FEATURES.map((feature) => `${feature}=()`).join(", "),
   "Referrer-Policy": "same-origin",
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Resource-Policy": "same-origin",
   "X-Frame-Options": "DENY",
+} as const;
+
+export const HTTPS_ONLY_HEADERS = {
+  "Strict-Transport-Security": "max-age=31536000",
+} as const;
+
+export const SIGNED_OUT_HEADERS = {
+  "Clear-Site-Data": '"cache"',
 } as const;
 
 export const NO_INDEX_HEADERS = {

@@ -19,7 +19,7 @@ export function focusItemLink(pane: Pane, id: number): boolean {
 
 export function focusKeptItem(id: number): void {
   const start =
-    itemLink(document.querySelector("main:not([inert] main)"), id) ??
+    itemLink(document.querySelector("main:not([inert] main, .reader)"), id) ??
     document.querySelector<HTMLElement>(".reader-slot .rd-title") ??
     document.querySelector<HTMLElement>(".pg h1, main");
 

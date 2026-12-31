@@ -1,7 +1,8 @@
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useMemo } from "react";
 import type { RefObject } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
+import { useToday } from "../base/today.ts";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
 import type { ReaderControls } from "../frame/use-reader-controls.ts";
 import { DemoNotice } from "../kit/DemoNotice.tsx";
@@ -66,7 +67,7 @@ function ReaderCol({
   titleId: string;
   tryAgain: RetryOpened;
 }>) {
-  const [now] = useState(Date.now);
+  const now = useToday();
   const moved = useFocusMoved();
   const focusTitle = !moved;
 
@@ -111,7 +112,7 @@ export function Reader({
   const topic = item.digestTopicColor ?? "none";
 
   return (
-    <section className="reader" aria-labelledby={titleId} data-topic={topic}>
+    <main className="reader" aria-labelledby={titleId} data-topic={topic}>
       <DemoNotice />
       <ReaderBar
         item={item}
@@ -129,7 +130,7 @@ export function Reader({
         titleId={titleId}
         tryAgain={tryAgain}
       />
-    </section>
+    </main>
   );
 }
 

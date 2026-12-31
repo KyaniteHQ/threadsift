@@ -1,14 +1,34 @@
+import { loadXApi } from "./x-api-token.ts";
 import { startedBatch } from "./x-check-batch.ts";
+import { leftReservationSettled } from "./x-check-charge.ts";
 import { requireCheckLease, underCheckLease } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
 import { continuedManual } from "./x-check-manual.ts";
+import { wireOf } from "./x-check-ports.ts";
 import type { CheckPorts } from "./x-check-ports.ts";
 import { due } from "./x-check-slice.ts";
 import { checkRead } from "./x-check-state.ts";
+import type { CheckRow } from "./x-check-state.ts";
 import { steppedBatch } from "./x-check-step.ts";
 
 export { startedManual as checkNow } from "./x-check-manual.ts";
 export { resetCheckProgress } from "./x-check-state.ts";
+
+async function leftReservationReleased(
+  ports: Readonly<CheckPorts>,
+  row: Readonly<CheckRow>,
+  lease: Readonly<CheckLease>,
+): Promise<void> {
+  if (row.endedAt === null || row.reservedMicros === 0) return;
+
+  const { auth } = await loadXApi(ports);
+
+  await leftReservationSettled(
+    ports.db,
+    row,
+    auth.kind === "token" ? wireOf(ports, auth.token, lease) : null,
+  );
+}
 
 async function checkedUnderLease(
   ports: Readonly<CheckPorts>,
@@ -25,6 +45,8 @@ async function checkedUnderLease(
   await requireCheckLease(ports.db, lease);
 
   if (row?.state === "running") return steppedBatch(ports, row, now, lease);
+
+  if (row !== undefined) await leftReservationReleased(ports, row, lease);
 
   if (!due(row, now)) return;
 

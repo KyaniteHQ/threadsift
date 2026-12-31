@@ -31,6 +31,7 @@ const APPROVED_WRITES = {
   ],
   library_changes: [...Object.keys(BACKUP_TABLES), "jobs", "pending_pages"].toSorted(),
   search_words: ["search_parts"],
+  x_api_answers: ["jobs"],
 };
 
 function tablesWritten(trigger: string): ReadonlyArray<string> {

@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { X_API_USAGE_READ_MICROS } from "../src/core/contract/x-api-contract.ts";
+import { xChecks } from "../src/core/schema/schema.ts";
 import { settledReservation } from "../src/features/x/core/x-check-charge.ts";
 import { Instance } from "./instance.ts";
 import { listening } from "./loopback-server.ts";
+import { SCHEDULED } from "./x-check-fixtures.ts";
 
 const DAY = "2026-12-25";
 
@@ -37,9 +39,28 @@ describe("what a paid X check counts once X tells the balance again", () => {
         DAY,
         RESERVED,
       );
+      await instance.core.db
+        .insert(xChecks)
+        .values({
+          ...SCHEDULED,
+          state: "done",
+          startedAt: 1,
+          touchedAt: 1,
+          endedAt: 1,
+          reservedMicros: RESERVED,
+          reservedDay: DAY,
+          balanceMicros: BEFORE,
+        })
+        .onConflictDoUpdate({ target: xChecks.id, set: { reservedMicros: RESERVED } });
       await settledReservation(
         instance.core.db,
-        { balanceMicros: BEFORE, reservedMicros: RESERVED, reservedDay: DAY },
+        {
+          trigger: "schedule",
+          run: SCHEDULED.run,
+          balanceMicros: BEFORE,
+          reservedMicros: RESERVED,
+          reservedDay: DAY,
+        },
         {
           request: fetch,
           origin: server.url,

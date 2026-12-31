@@ -1,17 +1,18 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
-import { MINUTE_MS } from "../../../core/contract/time-units.ts";
+import { DAY_MS, MINUTE_MS } from "../../../core/contract/time-units.ts";
 import {
   X_API_BATCH_ID_MICROS,
   X_API_USAGE_READ_MICROS,
 } from "../../../core/contract/x-api-contract.ts";
 import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { complianceJobName } from "../../../core/contract/x-compliance-contract.ts";
+import { endedRuns, notedRun, runsNamed } from "../../../core/jobs/scheduled-run.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { guardedWrite } from "../../../core/kernel/guards.ts";
+import { evenIfOvertaken, guardedWrite } from "../../../core/kernel/guards.ts";
 import { longAgo, inArray } from "../../../core/kernel/sql-expressions.ts";
-import { xChecks } from "../../../core/schema/schema.ts";
+import { scheduledRuns, xChecks } from "../../../core/schema/schema.ts";
 import { holdsOpenLibrary, openLibrary } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
 
@@ -20,6 +21,14 @@ export type CheckRow = typeof xChecks.$inferSelect;
 type Trigger = CheckRow["trigger"];
 
 export const TAKEOVER_BUDGET_MS = 45_000;
+
+export const X_REMOVED = "x-removed/";
+
+export function removedPostsOf(task: string): number {
+  return Number(task.split("/").at(-1));
+}
+
+const REMOVED_KEPT_MS = 90 * DAY_MS;
 
 export const CLAIM_STALE_MS = 10 * MINUTE_MS;
 
@@ -134,13 +143,40 @@ interface Recorded {
   readonly jobId?: string;
   readonly balanceMicros?: number | undefined;
   readonly attempts?: number | undefined;
-  readonly reservation?: Reservation;
+}
+
+function live(fence: Readonly<Fence>) {
+  return and(fenced(fence), inArray(xChecks.state, LIVE));
+}
+
+export function runLive(fence: Readonly<Fence>) {
+  return sql`exists (select 1 from ${xChecks} where ${live(fence)})`;
+}
+
+export function reservationRecorded(
+  db: Database,
+  fence: Readonly<Fence>,
+  { micros, day }: Readonly<Reservation>,
+  now: number,
+) {
+  return db
+    .update(xChecks)
+    .set({ touchedAt: now, reservedMicros: micros, reservedDay: day })
+    .where(live(fence));
+}
+
+export function reservationHeld(row: Fence) {
+  return sql`exists (select 1 from ${xChecks} where ${and(fenced(row), gt(xChecks.reservedMicros, 0), inArray(xChecks.state, ["done", "failed"]))})`;
+}
+
+export function reservationTaken(db: Database, row: Fence) {
+  return db.update(xChecks).set({ reservedMicros: 0 }).where(fenced(row));
 }
 
 export async function recordedRun(
   db: Database,
   fence: Readonly<Fence>,
-  { now, jobId, balanceMicros, attempts, reservation }: Readonly<Recorded>,
+  { now, jobId, balanceMicros, attempts }: Readonly<Recorded>,
   lease: Readonly<CheckLease>,
 ): Promise<boolean> {
   const guard = holdsOpenLibrary(db, lease);
@@ -152,10 +188,8 @@ export async function recordedRun(
       jobId: jobId ?? sql`${xChecks.jobId}`,
       balanceMicros: balanceMicros ?? sql`${xChecks.balanceMicros}`,
       attempts: attempts ?? sql`${xChecks.attempts}`,
-      reservedMicros: reservation?.micros ?? sql`${xChecks.reservedMicros}`,
-      reservedDay: reservation?.day ?? sql`${xChecks.reservedDay}`,
     })
-    .where(and(fenced(fence), inArray(xChecks.state, LIVE), guard))
+    .where(and(live(fence), guard))
     .returning({ id: xChecks.id });
 
   return written.length > 0;
@@ -229,7 +263,7 @@ export async function endedRun(
   outcome: Readonly<Outcome>,
   lease: Readonly<CheckLease>,
 ): Promise<CheckRow | null> {
-  const [ended] = await db
+  const ending = db
     .update(xChecks)
     .set({
       state: outcome.kind,
@@ -240,8 +274,32 @@ export async function endedRun(
       cursor: outcome.kind === "done" ? null : sql`${xChecks.cursor}`,
       downloadedAt: outcome.kind === "done" ? null : sql`${xChecks.downloadedAt}`,
     })
-    .where(and(fenced(fence), inArray(xChecks.state, LIVE), holdsOpenLibrary(db, lease)))
+    .where(and(live(fence), holdsOpenLibrary(db, lease)))
     .returning();
+  const removed = and(
+    fenced(fence),
+    eq(xChecks.trigger, "schedule"),
+    eq(xChecks.endedAt, now),
+    gt(xChecks.removed, 0),
+  );
+  const count = sql`(select ${xChecks.removed} from ${xChecks} where ${removed})`;
+  const [[ended]] = await db.batch([
+    ending,
+    evenIfOvertaken(
+      notedRun(
+        db,
+        sql`${`${X_REMOVED}${fence.run}/`} || ${count}`,
+        now,
+        sql`changes() > 0 and exists ${count}`,
+      ),
+    ),
+    evenIfOvertaken(
+      endedRuns(
+        db,
+        sql`${runsNamed(X_REMOVED)} and ${scheduledRuns.lastRunAt} < ${now - REMOVED_KEPT_MS}`,
+      ),
+    ),
+  ] as const);
 
   return ended ?? null;
 }

@@ -1,14 +1,23 @@
 import { nextBatch } from "../../../src/core/contract/import-list.ts";
 import { postBatch } from "./batch-api.ts";
-import type { BatchFailure } from "./batch-api.ts";
+import type { BatchAnswer, BatchFailure } from "./batch-api.ts";
 
 export const LINKS_AT_ONCE = 20;
 
-export type Sent = "added" | "known" | "refused" | "gone" | "waiting" | "unopened" | "too-long";
+export type Sent =
+  | "added"
+  | "known"
+  | "held"
+  | "refused"
+  | "gone"
+  | "waiting"
+  | "unopened"
+  | "too-long";
 
 export interface Progress {
   readonly left: ReadonlyArray<string>;
   readonly sent: ReadonlyArray<{ readonly url: string; readonly as: Sent }>;
+  readonly doubted?: boolean;
 }
 
 export type Ending = { readonly kind: "finished" | "stopped" } | BatchFailure;
@@ -20,10 +29,14 @@ interface Run {
   readonly signal: AbortSignal;
 }
 
-async function sentTwice(batch: ReadonlyArray<string>) {
-  const answer = await postBatch(batch);
+const isLost = ({ kind }: BatchAnswer): boolean => kind === "network" || kind === "unanswered";
 
-  return answer.kind === "network" || answer.kind === "unanswered" ? postBatch(batch) : answer;
+async function sentTwice(batch: ReadonlyArray<string>) {
+  const first = await postBatch(batch);
+
+  return isLost(first)
+    ? { answer: await postBatch(batch), repeated: true }
+    : { answer: first, repeated: false };
 }
 
 export const unsent = (links: ReadonlyArray<string>): Progress => ({ left: links, sent: [] });
@@ -35,9 +48,9 @@ export const linksNotKept = (progress: Progress): ReadonlyArray<string> =>
   sentAs(progress, "refused", "too-long");
 
 export async function runBatches(from: Progress, { report, signal }: Run): Promise<Outcome> {
-  let { left } = from;
+  let { left, doubted = false } = from;
   const sent = [...from.sent];
-  const reached = (): Progress => ({ left, sent: [...sent] });
+  const reached = (): Progress => ({ left, sent: [...sent], doubted });
 
   while (left[0] !== undefined) {
     if (signal.aborted) return { ...reached(), ending: { kind: "stopped" } };
@@ -53,13 +66,17 @@ export async function runBatches(from: Progress, { report, signal }: Run): Promi
     }
 
     // oxlint-disable-next-line eslint/no-await-in-loop -- Batches go one after the other, so Stop ends the run after the batch that is being saved.
-    const answer = await sentTwice(batch);
+    const { answer, repeated } = await sentTwice(batch);
+
+    doubted ||= repeated;
 
     if (answer.kind !== "saved") return { ...reached(), ending: answer };
 
     for (const [at, { outcome, code = outcome }] of answer.results.entries()) {
-      sent.push({ url: batch[at] ?? "", as: code });
+      sent.push({ url: batch[at] ?? "", as: code === "known" && doubted ? "held" : code });
     }
+
+    doubted = false;
 
     left = left.slice(batch.length);
   }

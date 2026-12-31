@@ -1,4 +1,4 @@
-:is(.services, .tidied) {
+:is(.services, .notices, .tidied) {
   padding: var(--s4-5) var(--edge);
   font-size: var(--t-body);
   line-height: var(--lh-label);
@@ -7,7 +7,18 @@
     margin: 0;
   }
 }
-.services {
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: baseline;
+  min-height: var(--target);
+  gap: 0 var(--s5);
+}
+.services + .notices {
+  padding-top: 0;
+}
+:is(.services, .notices) {
   display: grid;
   gap: var(--s3);
 }

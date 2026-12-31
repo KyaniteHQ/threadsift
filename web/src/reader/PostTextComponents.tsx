@@ -1,4 +1,4 @@
-import { use } from "react";
+import { use, useId } from "react";
 import type { ReactNode } from "react";
 
 import {
@@ -52,11 +52,12 @@ function Heading({
   children,
 }: Readonly<Generated & { tag: HeadingTag; base: string }>) {
   const scope = use(FootnoteScope);
+  const ownId = useId();
 
   return (
     <Tag
       dir={dir}
-      id={scoped(scope, id)}
+      id={scoped(scope, id) ?? ownId}
       tabIndex={-1}
       className={classed(base, className)}
       {...{ [FOOTNOTE_LABEL]: id === FOOTNOTE_LABEL_ID ? "" : undefined }}
@@ -67,15 +68,15 @@ function Heading({
 }
 
 function H2(props: Readonly<Generated>) {
-  return <Heading tag="h4" base="h h-2" {...props} />;
+  return <Heading tag="h3" base="h h-2" {...props} />;
 }
 
 function H3(props: Readonly<Generated>) {
-  return <Heading tag="h5" base="h h-3" {...props} />;
+  return <Heading tag="h4" base="h h-3" {...props} />;
 }
 
 function H4(props: Readonly<Generated>) {
-  return <Heading tag="h6" base="h h-3" {...props} />;
+  return <Heading tag="h5" base="h h-3" {...props} />;
 }
 
 function highlightsOf(node: Readonly<HastNode>): string {

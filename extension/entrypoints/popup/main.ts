@@ -1,21 +1,14 @@
-import { INSTANCE_CALL_DEADLINE_MS } from "../../../src/core/contract/request-waits.ts";
 import { openSettings } from "../../lib/config.ts";
 import { logFailure } from "../../lib/log.ts";
 import { element, mainButton, replaceControls, say } from "../../lib/page-look.ts";
 import { SAVE_PORT } from "../../lib/ports.ts";
 import { SAVE_STATE_FACTS, opensItem } from "../../lib/save-state-facts.ts";
-import {
-  ANSWER_DEADLINE_MS,
-  CAPTURE_DEADLINE_MS,
-  ERROR_EVENT_WAIT_MS,
-  SaveStateSchema,
-  ask,
-} from "../../lib/state.ts";
+import { SEND_DEADLINE_MS } from "../../lib/save-waits.ts";
+import { ANSWER_DEADLINE_MS, CAPTURE_DEADLINE_MS, SaveStateSchema, ask } from "../../lib/state.ts";
 import type { SaveState } from "../../lib/state.ts";
 import { TEXT } from "../../lib/text.ts";
 
-const SAVE_DEADLINE_MS =
-  ANSWER_DEADLINE_MS + CAPTURE_DEADLINE_MS + INSTANCE_CALL_DEADLINE_MS + ERROR_EVENT_WAIT_MS;
+const SAVE_DEADLINE_MS = ANSWER_DEADLINE_MS + CAPTURE_DEADLINE_MS + SEND_DEADLINE_MS;
 
 let saving = false;
 

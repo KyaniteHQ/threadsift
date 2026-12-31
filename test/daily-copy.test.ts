@@ -202,7 +202,7 @@ describe("the daily copy", () => {
     assert.deepEqual(bucket.requests, []);
   });
 
-  it("says nothing of old copies when a wrong key stored none for days", async (t) => {
+  it("says that no copy was stored for days, and nothing of old copies, when the key is wrong", async (t) => {
     const bucket = await fakeBucket(t);
     const instance = await instanceCopyingTo(t, bucket);
 
@@ -214,7 +214,7 @@ describe("the daily copy", () => {
       state: "set-up",
       lastGood: null,
       problem: "refused",
-      overdue: false,
+      overdue: true,
       undeleted: false,
     });
   });

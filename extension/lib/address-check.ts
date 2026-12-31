@@ -2,10 +2,11 @@ import { CallerScopesResponseSchema } from "../../src/core/contract/access-wire.
 import { missingScope } from "../../src/core/contract/agent-token-contract.ts";
 import type { NeededScopes } from "../../src/core/contract/agent-token-contract.ts";
 import { isTimeout } from "../../src/core/contract/deadline.ts";
+import { NotSavedSchema } from "../../src/core/contract/save-wire.ts";
+import type { NotSaved } from "../../src/core/contract/save-wire.ts";
 import { instanceRequest } from "./config.ts";
 import type { Config } from "./config.ts";
-import { RefusalSchema, addressCheckOfRefusal } from "./refusal.ts";
-import type { Refusal } from "./refusal.ts";
+import { addressCheckOfRefusal } from "./refusal.ts";
 import type { AddressCheck } from "./state.ts";
 
 const HeldScopesSchema = CallerScopesResponseSchema.pick({ scopes: true });
@@ -14,7 +15,7 @@ const EXTENSION_SCOPES = ["read", "add"] as const satisfies NeededScopes;
 
 type Reply =
   | { readonly kind: "scopes"; readonly scopes: ReadonlyArray<string> }
-  | { readonly kind: "refusal"; readonly refusal: Readonly<Refusal> }
+  | { readonly kind: "refusal"; readonly refusal: NotSaved }
   | { readonly kind: "other" }
   | { readonly kind: "unread"; readonly check: AddressCheck };
 
@@ -31,7 +32,7 @@ function replyOf(text: string): Reply {
 
   if (held.success) return { kind: "scopes", scopes: held.data.scopes };
 
-  const refusal = RefusalSchema.safeParse(json);
+  const refusal = NotSavedSchema.safeParse(json);
 
   return refusal.success ? { kind: "refusal", refusal: refusal.data } : { kind: "other" };
 }

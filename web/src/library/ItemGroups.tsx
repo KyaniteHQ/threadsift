@@ -5,6 +5,7 @@ import { DEFAULT_SORT } from "../../../src/core/contract/item-contract.ts";
 import type { ItemSort } from "../../../src/core/contract/item-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { ITEMS_LABEL } from "../base/text.ts";
+import { useToday } from "../base/today.ts";
 import { SharedItem } from "../frame/SharedItem.tsx";
 import { ageGroups } from "./age-groups.ts";
 import { ItemRow } from "./ItemRow.tsx";
@@ -21,13 +22,13 @@ export interface RowProps extends Pick<
 interface GroupProps {
   readonly items: ReadonlyArray<Item>;
   readonly sort: ItemSort;
-  readonly loadedAt: number;
+  readonly now: number;
   readonly words: ReadonlyArray<string> | null;
   readonly eager: ReadonlyArray<number>;
   readonly shared: Readonly<RowProps>;
 }
 
-function Rows({ items, sort, loadedAt, words, eager, shared }: Readonly<GroupProps>) {
+function Rows({ items, sort, now, words, eager, shared }: Readonly<GroupProps>) {
   const { openId, attention, cardImages, actions } = shared;
 
   return items.map((item) => {
@@ -35,7 +36,7 @@ function Rows({ items, sort, loadedAt, words, eager, shared }: Readonly<GroupPro
       <ItemRow
         item={item}
         sort={sort}
-        now={loadedAt}
+        now={now}
         words={words}
         cardImages={cardImages}
         eager={eager.includes(item.id)}
@@ -71,21 +72,28 @@ export function ItemGroups({
   ref,
   items,
   sort,
-  loadedAt,
   words,
   heading,
   shared,
 }: Readonly<
-  Omit<GroupProps, "eager"> & { ref: RefObject<HTMLDivElement | null>; heading: string | null }
+  Omit<GroupProps, "eager" | "now"> & {
+    ref: RefObject<HTMLDivElement | null>;
+    heading: string | null;
+  }
 >) {
-  const eager = useMemo(() => items.slice(0, EAGER_ROWS).map(({ id }) => id), [items]);
+  const now = useToday();
+  const covered = shared.openId !== null;
+  const eager = useMemo(
+    () => (covered ? [] : items.slice(0, EAGER_ROWS).map(({ id }) => id)),
+    [covered, items],
+  );
   const grouped = words === null && sort === DEFAULT_SORT;
   const groups = useMemo(
     () =>
-      (grouped ? ageGroups(items, loadedAt) : [{ label: heading, items }]).filter(
+      (grouped ? ageGroups(items, now) : [{ label: heading, items }]).filter(
         (group) => group.items.length > 0,
       ),
-    [grouped, heading, items, loadedAt],
+    [grouped, heading, items, now],
   );
 
   return (
@@ -96,7 +104,7 @@ export function ItemGroups({
           label={group.label}
           items={group.items}
           sort={sort}
-          loadedAt={loadedAt}
+          now={now}
           words={words}
           eager={eager}
           shared={shared}
