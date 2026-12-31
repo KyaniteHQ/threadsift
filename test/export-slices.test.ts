@@ -2,15 +2,19 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
+import { EXPORT_SLICE_ITEMS } from "../src/core/contract/export-contract.ts";
 import {
   EXPORT_LIBRARY,
   downloadedZip,
+  exportedZip,
   readyExport,
   savedLibrary,
 } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { notesOf, postTextKey } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
+import { container } from "./reading-fixtures.ts";
+import { seedTopicItems } from "./topic-fixtures.ts";
 import { assertSameBytes, entriesOf, entryOf, linesOf, rootOf } from "./zip-fixtures.ts";
 import { readStoredZip } from "./zip-read.ts";
 
@@ -86,4 +90,16 @@ describe("an Export of a library too big for one slice is one complete zip", () 
       library.ids.length,
     );
   });
+});
+
+it("holds one note for every Item of a library with more Items than one slice takes", async (t) => {
+  const { instance } = await container(t);
+  const items = EXPORT_SLICE_ITEMS + 5;
+
+  seedTopicItems(instance, { topicId: null, from: 1, items });
+
+  const entries = await entriesOf(await exportedZip(instance));
+  const notes = [...entries.keys()].filter((name) => /\/items\/\d+\/note-[^/]+\.md$/u.test(name));
+
+  assert.equal(notes.length, items);
 });
