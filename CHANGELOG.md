@@ -195,6 +195,9 @@
 
 ### Security
 
+- The browser now refuses any script text that code writes into the page (Trusted Types), and the camera, microphone, location and other device features that Threadsift does not use. What it refuses goes to your Instance's log as `browser-report`, without queries or foreign addresses.
+- Signing out also clears the browser's stored copies of the Instance's pages, so Back shows none of them.
+- On Cloudflare the Instance tells browsers to use HTTPS only, for a year. A container does not, because the setting would also reach other apps on the same host name; set it in your proxy.
 - The Export's Item notes write a link, a link reference definition or an unstored image as plain text when its address is not http, https, mailto, a `#` anchor in the same note or a stored file. A saved `javascript:`, `obsidian:` or `file:` link no longer acts in Obsidian or on GitHub. A comment indented with tabs no longer becomes raw HTML in a note.
 - Link text in an X post that holds `$'` or `` $` `` no longer makes the shown text grow.
 - Only the agent token that Bot setup created can report the bot's install, so another token can no longer hide a bot that is behind or refused.

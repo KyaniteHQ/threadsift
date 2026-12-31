@@ -5,7 +5,10 @@
 - `zod-jitless` stays the first import of the web entry. Without it Zod probes `new Function`, and the Content-Security-Policy reports a violation on every load.
 - The policy allows no inline script or inline style, and no foreign host except the two frames of [the official boxes](fetchers.md#the-official-boxes-of-x-and-reddit). So the theme script is a linked file, `assetsInlineLimit` is 0, fonts are files of the build and Base UI runs with `disableStyleElements`.
 - The page sends `Referrer-Policy: same-origin`, because `no-referrer` makes a form posted to this origin send `Origin: null`.
-- The app sends no HSTS header. Whoever ends TLS sets it.
+- The policy enforces Trusted Types and allows no policy of its own (`trusted-types 'none'`), because no code and no package writes HTML from a string. A package that needs a named policy shows up as a violation in the smoke run.
+- Browsers send what they refuse, and their crash and deprecation reports, to `/api/browser-reports`. Only the owner's session may write there, so a stranger cannot fill the log. The log line leaves out queries, foreign addresses and the sample of the page, and reports that an extension caused are dropped.
+- The Worker sends HSTS for a year, without `includeSubDomains`, because the owner's other hosts are not ours to decide about. The container sends none: HSTS covers every port of a host name, and a home server often serves another app there over plain HTTP. Whoever ends TLS sets it.
+- Sign-out sends `Clear-Site-Data: "cache"` only, which also drops pages kept for Back. `"cookies"` would end the owner's sessions in other apps of the same domain, Cloudflare Access among them, and `"storage"` would erase the Look and a choice not yet saved. The app clears its one cookie and its library entries itself.
 - The Worker configuration leaves `not_found_handling` unset, because single-page mode answers a missing asset with HTML and 200.
 - There is no service worker.
 - The `vendor` chunk holds the packages the first page needs, so a release that changes only app code leaves its address, and the browser's copy, as they are.
