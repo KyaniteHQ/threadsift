@@ -4,7 +4,7 @@ import { unionAll } from "drizzle-orm/sqlite-core";
 
 import { CLAIM_MARGIN_MS, JOB_KINDS, jobKindsAbout } from "../contract/job-contract.ts";
 import type { Database } from "../kernel/database.ts";
-import { logFailure } from "../kernel/failure-log.ts";
+import { logFailure, report } from "../kernel/failure-log.ts";
 import { inArray, among } from "../kernel/sql-expressions.ts";
 import { heldOff, holdsNoRestore } from "../library-hold/restore-hold.ts";
 import { jobIs } from "../schema/job-tables.ts";
@@ -187,5 +187,13 @@ export function jobEngine(specs: Specs) {
 }
 
 export async function claimsAbandoned(db: Database): Promise<void> {
-  await db.update(jobs).set({ claimExpires: 0 }).where(jobIs("running"));
+  const abandoned = await db
+    .update(jobs)
+    .set({ claimExpires: 0 })
+    .where(jobIs("running"))
+    .returning({ kind: jobs.kind });
+
+  if (abandoned.length > 0) {
+    report("jobs-cut-off", { kinds: abandoned.map(({ kind }) => kind) });
+  }
 }

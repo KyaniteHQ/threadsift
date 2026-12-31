@@ -52,6 +52,7 @@ function FixForm({
           id={id}
           type="text"
           inputMode="url"
+          enterKeyHint="done"
           autoComplete="off"
           spellCheck={false}
           autoCapitalize="none"

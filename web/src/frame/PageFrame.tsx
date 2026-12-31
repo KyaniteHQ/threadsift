@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
+import { useOnceReady } from "../base/use-once-ready.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { useArrivalFocus } from "../kit/use-arrival-focus.ts";
 import { PagePaste } from "../paste/PagePaste.tsx";
@@ -38,14 +39,6 @@ export function PageHead({ title, titleHidden = false, ready = true, back }: Rea
   );
 }
 
-function useShownLook(ready: boolean): boolean {
-  const [shown, setShown] = useState(ready);
-
-  if (ready && !shown) setShown(true);
-
-  return ready || shown;
-}
-
 type Column = "page" | "settings" | "notice";
 
 export function PageBody({
@@ -65,7 +58,7 @@ export function Page({
   children,
 }: Pick<ComponentProps<typeof PageBody>, "column" | "children">) {
   const { look } = useShell();
-  const shown = useShownLook(look.ready);
+  const shown = useOnceReady(look.ready);
 
   if (!shown) return null;
 

@@ -33,6 +33,7 @@ const PARAGRAPHS = [
   "Copying the database file while the writer is busy can tear a page.",
   "Take the copy with the online backup command instead.",
   ARTICLE_LENGTH_FILLER,
+  "Name the copy &copy; &amp; keep it.",
 ];
 
 const NOTE_WORD = "quillwort";
@@ -137,6 +138,7 @@ export async function keptNoteAndHighlight(page: Page): Promise<Kept> {
   await page.goto("/?view=all");
   await openRow(page, SAVED_PAGE.title);
   await expect(page.locator(".reader:visible")).toContainText(removed);
+  await expect(page.locator(".reader:visible")).toContainText("Name the copy © & keep it.");
   expect(await saveNote(page, firstNote), `the save of the Note "${firstNote}"`).toBe(200);
   expect(await saveNote(page, note), `the save of the Note "${note}"`).toBe(200);
   await keepParagraph(page, 0);

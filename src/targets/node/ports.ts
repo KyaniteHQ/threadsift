@@ -68,10 +68,9 @@ export async function startNode(
     logRecovery: logRecoveryOf(resetCodeInLog && !settings.demoMode),
     stopBudgetMs: STOP_BUDGET_MS,
     stop: async () => {
-      const drained = loop.stop();
-
-      operator?.stop();
-      await drained;
+      await loop.stop(() => {
+        operator?.stop();
+      });
       pages.stop();
     },
   };

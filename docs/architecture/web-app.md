@@ -5,7 +5,10 @@
 - `zod-jitless` stays the first import of the web entry. Without it Zod probes `new Function`, and the Content-Security-Policy reports a violation on every load.
 - The policy allows no inline script or inline style, and no foreign host except the two frames of [the official boxes](fetchers.md#the-official-boxes-of-x-and-reddit). So the theme script is a linked file, `assetsInlineLimit` is 0, fonts are files of the build and Base UI runs with `disableStyleElements`.
 - The page sends `Referrer-Policy: same-origin`, because `no-referrer` makes a form posted to this origin send `Origin: null`.
-- The app sends no HSTS header. Whoever ends TLS sets it.
+- The policy enforces Trusted Types and allows no policy of its own (`trusted-types 'none'`), so nothing may write HTML from a string. The browser build of `decode-named-character-reference` does, and the Reader would fail on a text with `&amp;`, so `entitiesFromTable` in `vite.web.config.ts` takes its table build, about 12 kB more after compression. Search a new package's browser build for `innerHTML`.
+- Browsers send what they refuse, and their crash and deprecation reports, to `/api/browser-reports`. Only the owner's session may write there, so a stranger cannot fill the log. The log line leaves out queries, foreign addresses and the sample of the page, and reports that an extension caused are dropped.
+- On Cloudflare the page and its files carry HSTS for a year, without `includeSubDomains`, because the owner's other hosts are not ours to decide about. The container sends none: HSTS covers every port of a host name, and a home server often serves another app there over plain HTTP. Whoever ends TLS sets it.
+- Sign-out sends `Clear-Site-Data: "cache"` only, which also drops pages kept for Back. `"cookies"` would end the owner's sessions in other apps of the same domain, Cloudflare Access among them, and `"storage"` would erase the Look and a choice not yet saved. The app clears its one cookie and its library entries itself.
 - The Worker configuration leaves `not_found_handling` unset, because single-page mode answers a missing asset with HTML and 200.
 - There is no service worker.
 - The `vendor` chunk holds the packages the first page needs, so a release that changes only app code leaves its address, and the browser's copy, as they are.
@@ -15,6 +18,8 @@
 ## CSS
 
 - Every stylesheet goes in the layer `components`, before Tailwind's `utilities`. Tailwind's default theme and Preflight are off, so `p-4`, `text-xs` and `sm:` do nothing and give no error. The names that work are in `design/system/theme.css`.
+- `BarsAway` watches the scroll by script, because a scroll-state query sees only the scroller's own children, and the bars stand beside it.
+- The library holds its first draw until the notices and the waiting links have answered, for a second at most (`useNoticesSettled`), because they stand above the list and would push it down.
 - Never use `dark:`. It follows the system, not the owner's Theme.
 - A class name that is also a utility, such as `table`, `grid` or `hidden`, gets the utility.
 - All Styles share one markup. When a Style reads its parts in another order, change the order in the DOM: CSS `order` leaves the keyboard and the screen reader behind.
