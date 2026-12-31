@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import sharp from "sharp";
-import { it } from "vitest";
+import { it, vi } from "vitest";
 import type { TestContext } from "vitest";
 
 import { imageSize } from "../src/core/contract/image-size.ts";
@@ -155,23 +155,24 @@ it("opens and deletes nothing when a link stands in place of the folder", async 
 const API_KEY_LOGIN = `print 'API key configured - sk-inven***00000
 Authentication is checked when you send a request.' >&2`;
 
-it.for<Installed & { readonly name: string; readonly kind?: "failed" }>([
+it.for<Installed & { readonly name: string; readonly kind?: "not-tried" }>([
   { name: "Codex is signed in with an API key", login: API_KEY_LOGIN },
   { name: "Codex names a login nobody knows", login: "print 'Logged in using ChatGPT Next' >&2" },
-  { name: "Codex is signed out", login: "print 'Not logged in' >&2; exit 1" },
+  { name: "Codex is signed out", login: "print 'Not logged in' >&2; exit 1", kind: "not-tried" },
   { name: "the sign-in check fails", login: `${PLAN_LOGIN}; exit 1` },
   {
     name: "Codex lists a tool",
     noToolWith: "tools.another=false",
     without: RUNS_COMMANDS,
-    kind: "failed",
   },
-  { name: "the boundary is refused", setpriv: "exit 1", kind: "failed" },
-])("never starts Codex when $name", async ({ name: _name, kind = "not-tried", ...fake }, t) => {
+  { name: "the boundary is refused", setpriv: "exit 1" },
+])("never starts Codex when $name", async ({ name: _name, kind = "failed", ...fake }, t) => {
   const { root, pictures } = await installed(t, `${DRAWS}; ${COMPLETED}`, fake);
+  const logged = vi.spyOn(console, "warn");
 
   assert.equal((await pictures?.("A request"))?.kind, kind);
   assert.deepEqual(callsOf(root, "exec "), []);
+  assert.equal(logged.mock.calls.length > 0, kind === "failed");
 });
 
 it("offers no pictures where the boundary cannot be drawn", async (t) => {

@@ -93,11 +93,11 @@ When a picture comes, and what happens when it does not:
 
 - A new Item gets its picture about a minute after its Digest. When several Items wait, the newest comes first, one a minute.
 - Codex makes at most 20 pictures in 24 hours. The other Items follow by themselves.
-- When a run fails, for example at the limit of your plan, all pictures pause for an hour. The next run takes another Item, and the failed one comes up again after a day.
+- When a run fails, for example at the limit of your plan, all pictures pause for about an hour. The next run takes another Item, and the failed one comes up again after a day.
 - While Codex is signed out or busy, or when the app stops during a run, no Item loses its turn. The app looks again after about 5 minutes.
 - When Codex answers without a usable picture, the Item is tried on 3 days, and then again only after its next fetch.
 
-A run without a picture writes `picture-not-made` with the reason to the log. A signed-out Codex logs nothing.
+A run without a picture writes `picture-not-made` with the reason to the log. A signed-out Codex logs nothing, and one that is signed in with an API key logs one line an hour at most.
 
 There is no switch for it. To stop it, sign Codex out. Codex then also stops as your Provider:
 

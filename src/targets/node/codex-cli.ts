@@ -148,7 +148,7 @@ class CodexCli extends SlottedCli {
 
     if (login === "signed-out") return { kind: "not-tried" };
 
-    if (login === "unknown") return notMade("login", "not-tried");
+    if (login === "unknown") return notMade("login", "failed");
 
     const model = this.recommendation?.model ?? null;
     const effort = this.modelChoice(model)?.levels.find((level) => level === PICTURE_EFFORT);

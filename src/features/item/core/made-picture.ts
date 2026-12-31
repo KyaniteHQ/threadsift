@@ -7,10 +7,11 @@ import { DAY_MS, HOUR_MS, MINUTE_MS } from "../../../core/contract/time-units.ts
 import { digestOn, linkedTagNames } from "../../../core/digest-state/digest-stored.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { hasOpenJob } from "../../../core/jobs/job-rows.ts";
-import { claimingRun, endedRuns, runsNotAhead } from "../../../core/jobs/scheduled-run.ts";
+import { claimingRun, endedRuns } from "../../../core/jobs/scheduled-run.ts";
 import type { PictureRun } from "../../../core/kernel/ai-runtime.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow } from "../../../core/kernel/guards.ts";
+import { longAgo } from "../../../core/kernel/sql-expressions.ts";
 import {
   libraryName,
   libraryRead,
@@ -22,27 +23,17 @@ import { MADE, MADE_PICTURE } from "./media-removal.ts";
 import { pictureRequest } from "./picture-request.ts";
 
 const TRY = "picture:";
-const PAUSED_FAILED = "picture-pause:failed";
-const PAUSED_NOT_TRIED = "picture-pause:not-tried";
+const PAUSE = "picture-pause";
 const TRIES_A_DAY = 20;
 const { task, lastRunAt } = scheduledRuns;
 const TRIED = sql`${task} glob ${TRY + "*"}`;
-const PAUSED = sql`${task} in (${PAUSED_FAILED}, ${PAUSED_NOT_TRIED})`;
-const OWN_RUNS = sql`(${TRIED} or ${PAUSED})`;
 const EMPTY_ANSWERS = 3;
 const PICTURE_TYPE = "image/webp";
 
 const SETTLED = not(hasOpenJob());
 
-function runsOver(now: number): SQL {
-  return sql`${OWN_RUNS} and ${lastRunAt} <= ${now} - case ${task}
-    when ${PAUSED_FAILED} then ${HOUR_MS}
-    when ${PAUSED_NOT_TRIED} then ${5 * MINUTE_MS}
-    else ${DAY_MS} end`;
-}
-
 function mayDraw(db: Database): SQL {
-  return sql`${holdsNoRestore(db)} and ${holdsNoRow(db, scheduledRuns, PAUSED)}
+  return sql`${holdsNoRestore(db)}
     and (select count(*) from ${scheduledRuns} where ${TRIED}) < ${TRIES_A_DAY}`;
 }
 
@@ -100,7 +91,7 @@ export async function makeOwedPicture(
 
   if (ai.pictures === null) return;
 
-  await db.batch([runsNotAhead(db, OWN_RUNS, now), endedRuns(db, runsOver(now))]);
+  await endedRuns(db, sql`${TRIED} and ${longAgo(lastRunAt, DAY_MS, now)}`);
 
   const library = libraryName(await libraryRead(db));
   const tries = `${TRY}${library}:`;
@@ -111,11 +102,11 @@ export async function makeOwedPicture(
 
   if (owed === undefined) return;
 
+  if ((await claimingRun(db, PAUSE, now, HOUR_MS, mayDraw(db))).length === 0) return;
+
   const thisTry = `${tries}${String(owed.itemId)}`;
 
-  if ((await claimingRun(db, thisTry, now, DAY_MS, mayDraw(db))).length === 0) return;
-
-  await claimingRun(db, PAUSED_FAILED, now, 0, sql`1`);
+  await claimingRun(db, thisTry, now, 0, sql`1`);
 
   const run = await ai.pictures(pictureRequest(owed.title, owed.tags));
 
@@ -123,8 +114,8 @@ export async function makeOwedPicture(
 
   if (run.kind === "not-tried") {
     await db.batch([
-      claimingRun(db, PAUSED_NOT_TRIED, now, 0, sql`1`),
-      endedRuns(db, sql`${task} in (${thisTry}, ${PAUSED_FAILED})`),
+      claimingRun(db, PAUSE, now - HOUR_MS + 5 * MINUTE_MS, 0, sql`1`),
+      endedRuns(db, eq(task, thisTry)),
     ]);
 
     return;
@@ -137,7 +128,7 @@ export async function makeOwedPicture(
     .values(row)
     .onConflictDoUpdate({
       target: [media.itemId, media.sourceUrl],
-      set: { ...row, position: sql`${media.position} + 1` },
+      set: run.kind === "made" ? row : { ...row, position: sql`${media.position} + 1` },
     });
 
   await whileOpen(() =>
@@ -147,5 +138,5 @@ export async function makeOwedPicture(
       sql`${showsLibrary(library)} and exists ${digestWithoutPicture(db, stillOwed)}`,
     ),
   );
-  await endedRuns(db, eq(task, PAUSED_FAILED));
+  await endedRuns(db, eq(task, PAUSE));
 }

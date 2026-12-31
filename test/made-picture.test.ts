@@ -131,19 +131,19 @@ it("makes a picture each time it is asked, for the newest Item whose Digest is r
   await Promise.all([newest, older].map((itemId) => assertServed(instance, itemId)));
 });
 
-it("makes 20 pictures in 24 hours at most, also when the clock is set back", async (t) => {
+it("makes 20 pictures in 24 hours at most, also when the clock is set back and corrected", async (t) => {
   const instance = await fresh(t);
   const now = Date.now();
   const drawn = async (at: number) => (await pictureRound(instance, { at })).length;
 
-  for (let saved = 0; saved < 21; saved += 1) await digested(instance, `many-${String(saved)}`);
+  for (let saved = 0; saved < 22; saved += 1) await digested(instance, `many-${String(saved)}`);
 
   for (let round = 0; round < 20; round += 1) assert.equal(await drawn(now + round), 1);
 
+  assert.equal(await drawn(now - 2 * HOUR_MS), 0);
   assert.equal(await drawn(now + DAY_MS - 1), 0);
-  assert.equal(await drawn(now - 2 * DAY_MS), 0);
-  assert.equal(await drawn(now - DAY_MS - 1), 0);
-  assert.equal(await drawn(now - DAY_MS), 1);
+  assert.equal(await drawn(now + DAY_MS), 1);
+  assert.equal(await drawn(now - 2 * DAY_MS), 1);
 });
 
 const anotherDigest = async ({ core: { db } }: Instance, itemId: number) => {
@@ -259,6 +259,7 @@ it("asks three times on three days for a picture that Codex does not give, and a
   assert.equal(await asked(now + 3 * DAY_MS), 1);
   await pictureRound(instance, { at: now + 4 * DAY_MS });
   assert.deepEqual(picturesOf(instance, itemId), ["made:codex stored"]);
+  assert.equal(instance.database.rowCount("media", "position = 1000"), 1);
   await assertServed(instance, itemId);
 });
 
