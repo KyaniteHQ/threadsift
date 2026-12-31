@@ -7,7 +7,7 @@ import { SAVING_LABEL } from "../base/text.ts";
 import { useEscape, useFocusOnMount, useSubmit } from "../base/use-form.ts";
 import { Alert } from "../kit/Alert.tsx";
 import { SendingContext } from "../kit/sending-context.ts";
-import { ASK, ASK_QUESTION, SETTING_ACTIONS } from "../kit/SettingParts.tsx";
+import { ASK, SETTING_ACTIONS } from "../kit/SettingParts.tsx";
 import { QUIET_BUTTON, SwapButton } from "../kit/SwapButton.tsx";
 import { BudgetField, useBudgetField } from "./BudgetField.tsx";
 
@@ -49,7 +49,7 @@ export function BudgetEdit({
   return (
     <form noValidate className="mt-s2 w-full" onSubmit={onSubmit}>
       <fieldset className={ASK}>
-        <legend className={ASK_QUESTION}>
+        <legend className="text-body">
           {filled(SETTINGS.budgetChangeNamed, { name: token.name })}
         </legend>
         <SendingContext value={saving}>

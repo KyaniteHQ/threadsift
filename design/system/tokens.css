@@ -123,4 +123,4 @@
 }
 .app[data-bp~="medium"] { --settings-rail: 240px; --settings-gap: var(--s7); }
 .app[data-bp~="narrow"] { --frame-pad: var(--s4); --edge: 20px; --mast-h: 64px; }
-.app[data-bp~="phone"] { --form-target: 48px; --ctl-h: 48px; --field-h: 48px; --field-h-l: 48px; --link-pad: 13px; --ind: 20px; --rd-row-h: 56px; }
+.app[data-bp~="phone"] { --form-target: 48px; --ctl-h: var(--form-target); --field-h: var(--form-target); --field-h-l: var(--form-target); --link-pad: 13px; --ind: 20px; --rd-row-h: 56px; }

@@ -6,7 +6,7 @@ import { useFlow } from "../base/use-flow.ts";
 import { useEscape, useFocusOnMount } from "../base/use-form.ts";
 import { Alert } from "./Alert.tsx";
 import { CLOSED, reduceConfirm } from "./confirm-flow.ts";
-import { ASK, ASK_QUESTION, SETTING_ACTIONS } from "./SettingParts.tsx";
+import { ASK, SETTING_ACTIONS } from "./SettingParts.tsx";
 import { DANGER_BUTTON, QUIET_BUTTON } from "./SwapButton.tsx";
 import { SwapText } from "./SwapText.tsx";
 
@@ -106,7 +106,7 @@ export function ConfirmAction({
         </button>
       ) : (
         <fieldset ref={group} className={ASK} aria-busy={pending}>
-          <legend className={ASK_QUESTION}>{question}</legend>
+          <legend className="text-body">{question}</legend>
           <Answers
             label={label}
             busyLabel={busyLabel}

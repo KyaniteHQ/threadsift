@@ -65,7 +65,7 @@ function Replies({
     "branch"
   >
 >) {
-  const list = useFindable(open, unfold);
+  const list = useFindable(!open && branches.length > 0, unfold);
 
   if (branches.length === 0) return null;
 

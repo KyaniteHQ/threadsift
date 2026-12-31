@@ -11,7 +11,7 @@ export function SignOut() {
   const { failed, send } = useSignOut(start);
 
   useEffect(() => {
-    if (failed) announce(SETTINGS.signOutFailed);
+    announce(failed ? SETTINGS.signOutFailed : "");
   }, [announce, failed]);
 
   const press = useCallback(() => {

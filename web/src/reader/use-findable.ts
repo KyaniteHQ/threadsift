@@ -2,13 +2,13 @@ import { useLayoutEffect, useRef } from "react";
 
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
 
-export function useFindable(open: boolean, unfold: (() => void) | undefined) {
+export function useFindable(folded: boolean, unfold: (() => void) | undefined) {
   const list = useRef<HTMLOListElement>(null);
 
   useLayoutEffect(() => {
     const element = list.current;
 
-    if (element === null || open || unfold === undefined) return NOTHING;
+    if (element === null || !folded || unfold === undefined) return NOTHING;
 
     element.setAttribute("hidden", "until-found");
     element.addEventListener("beforematch", unfold);
@@ -17,7 +17,7 @@ export function useFindable(open: boolean, unfold: (() => void) | undefined) {
       element.removeAttribute("hidden");
       element.removeEventListener("beforematch", unfold);
     };
-  }, [open, unfold]);
+  }, [folded, unfold]);
 
   return list;
 }

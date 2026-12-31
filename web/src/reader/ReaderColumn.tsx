@@ -7,6 +7,7 @@ import { SOURCE_LABELS } from "../base/text.ts";
 import { itemNameOf, postedLabel } from "../data/item-text.ts";
 import { useShell } from "../frame/shell-context.ts";
 import { SourceLogo, hasLogo } from "../frame/SourceLogo.tsx";
+import { stylePartsOf } from "../frame/style-parts.ts";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
 import { Tooltip } from "../kit/Tooltip.tsx";
 import { retryTargetOf } from "../paste/use-paste.ts";
@@ -54,12 +55,6 @@ function HeadPicture({ image: { url, alt } }: Readonly<{ image: NonNullable<Item
   );
 }
 
-function usePictureFirst(): boolean {
-  const { look } = useShell();
-
-  return look.single || look.settings.style === "gallery";
-}
-
 export function ReaderHead({
   item,
   detail,
@@ -78,7 +73,7 @@ export function ReaderHead({
   tryAgain: RetryOpened;
 }>) {
   const title = useRef<HTMLHeadingElement>(null);
-  const pictureFirst = usePictureFirst();
+  const { pictureFirst } = stylePartsOf(useShell().look);
 
   const picture =
     item.image === null ? null : <HeadPicture key={item.image.url} image={item.image} />;
