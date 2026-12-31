@@ -17,7 +17,7 @@ const ANSWERS = [
   { address: "/share", status: 303 },
 ];
 
-const PROBE_SCRIPT = "https://csp-probe.invalid/probe.js";
+const PROBE_PICTURE = "https://csp-probe.invalid/probe.png";
 
 export async function watchContext(
   context: BrowserContext,
@@ -38,17 +38,14 @@ export async function watchContext(
 
   return async (page) => {
     await page.evaluate((src) => {
-      const script = document.createElement("script");
-
-      script.src = src;
-      document.head.append(script);
-    }, PROBE_SCRIPT);
+      new Image().src = src;
+    }, PROBE_PICTURE);
     await expect
-      .poll(() => violations.some((violation) => violation.includes(PROBE_SCRIPT)), {
-        message: "the probe script's violation arrived",
+      .poll(() => violations.some((violation) => violation.includes(PROBE_PICTURE)), {
+        message: "the probe picture's violation arrived",
       })
       .toBe(true);
-    expect(violations.filter((violation) => !violation.includes(PROBE_SCRIPT))).toEqual([]);
+    expect(violations.filter((violation) => !violation.includes(PROBE_PICTURE))).toEqual([]);
   };
 }
 
