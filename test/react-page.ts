@@ -9,6 +9,7 @@ import { afterAll, beforeAll, vi } from "vitest";
 import type { LibraryDatabase } from "../web/src/data/database-context.ts";
 import { keptGlobals } from "./kept-globals.ts";
 import { LIBRARY, withFreshStorage } from "./library-storage.ts";
+import { closeMessages } from "./shown-messages.ts";
 
 export const DATABASE = {
   viewer: "owner",
@@ -82,7 +83,10 @@ export function reactPage() {
     }
   });
 
-  afterAll(restore);
+  afterAll(() => {
+    closeMessages();
+    restore();
+  });
 
   return page;
 }
