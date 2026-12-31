@@ -1,11 +1,8 @@
 import { browser } from "wxt/browser";
-import { z } from "zod";
 
 import { logFailure } from "./log.ts";
 
 const PREFIX = "saving:";
-
-const AddressSchema = z.string();
 
 const running = new Set<string>();
 
@@ -17,8 +14,8 @@ async function noted(change: () => Promise<void>): Promise<void> {
   }
 }
 
-export function forgetSaves(keys: Array<string>): Promise<void> {
-  return noted(() => browser.storage.local.remove(keys));
+export async function forgetSaves(keys: Array<string>): Promise<void> {
+  if (keys.length > 0) await noted(() => browser.storage.local.remove(keys));
 }
 
 export async function whileNoted<Result>(
@@ -43,10 +40,8 @@ export async function cutOffSaves(): Promise<ReadonlyMap<string, string>> {
 
   await noted(async () => {
     for (const [key, value] of Object.entries(await browser.storage.local.get(null))) {
-      const address = AddressSchema.safeParse(value);
-
-      if (key.startsWith(PREFIX) && !running.has(key) && address.success) {
-        found.set(key, address.data);
+      if (key.startsWith(PREFIX) && !running.has(key) && typeof value === "string") {
+        found.set(key, value);
       }
     }
   });

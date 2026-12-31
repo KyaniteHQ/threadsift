@@ -244,4 +244,20 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
     assert.deepEqual([listsHeld(), paste().shown], [0, null]);
     await reopened.close();
   });
+
+  it("keeps the rest of a list that was never shown when another card is dismissed", async (t) => {
+    const { reopened, loseTheBatch } = await leftAfterOneBatch(t);
+
+    paste().change({ target: { value: `${TOO_LONG} ${TOO_LONG}b` } });
+    await drawn();
+    paste().submit(NO_WAIT);
+    await until(() => paste().shown !== null && !paste().saving, "the end of the other run");
+    await loseTheBatch();
+    await settledPage();
+    assert.equal(paste().face?.title, "Nothing saved");
+    paste().dismiss();
+    await drawn();
+    assert.equal(listsHeld(), 1);
+    await reopened.close();
+  });
 });

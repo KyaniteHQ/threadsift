@@ -128,7 +128,7 @@
 ### Fixed
 
 - A long list of links is not lost when its page closes before the end. When you open Threadsift again in that browser, a card says how far it came and offers to send the rest.
-- **Delete** followed by closing or reloading the tab deletes the Item. Before, the delete was dropped without a word.
+- **Delete** followed by closing or reloading the tab deletes the Item. Before, the delete was dropped without a word. Of two related Items that you delete just before that, the second can stay.
 - The Extension names a page whose save was cut off, for example because the browser quit, the next time you open it. Private windows are left out, because it writes no address of theirs down.
 - A planned restart of the container no longer counts as a crash. Three restarts during one long task ended that task before.
 - An Export or a Restore that failed three times on one step now tries again by itself 10 minutes later, before it asks you.

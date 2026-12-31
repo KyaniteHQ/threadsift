@@ -34,7 +34,7 @@ The extension reads no page in the background. What it reads and sends:
 - Website content: when you press the toolbar button, it sends the page’s address, readable text, image, video and embedded media addresses, and the title, author and publication date when the page names them. In a Reddit tab, it sends only the address and reads nothing else.
 - Authentication information: your agent token goes with each request to your instance, and to no other address.
 
-Local extension storage holds your Threadsift address and agent token; removing the extension removes them. You control what your instance does with saved data. The instance is open source at https://github.com/KyaniteHQ/threadsift.
+Local extension storage holds your Threadsift address and agent token. While a save runs, it also holds that page’s address, until the save ends or the popup has named a save that was cut off. Removing the extension removes them. You control what your instance does with saved data. The instance is open source at https://github.com/KyaniteHQ/threadsift.
 ```
 
 ## Chrome Web Store, Package
@@ -95,7 +95,7 @@ Tick Website content and Authentication information. The Firefox manifest declar
 
 ### Description
 
-Mozilla advises each add-on to describe why it requests its permissions in its description ([Request the right permissions](https://extensionworkshop.com/documentation/develop/request-the-right-permissions/)), and the Developer Hub has no field per permission. Enter the Detailed description, then the heading line below and the text under each permission heading, in this order, each as its own paragraph. Firefox Add-ons keeps the `description` of an add-on to 15,000 characters ([addons-server add-on model](https://github.com/mozilla/addons-server/blob/a2900ac9c4fef3c99ba06849f3754e930c2d6894/src/olympia/addons/models.py#L486)), and the Detailed description with every text below holds 3,451 characters.
+Mozilla advises each add-on to describe why it requests its permissions in its description ([Request the right permissions](https://extensionworkshop.com/documentation/develop/request-the-right-permissions/)), and the Developer Hub has no field per permission. Enter the Detailed description, then the heading line below and the text under each permission heading, in this order, each as its own paragraph. Firefox Add-ons keeps the `description` of an add-on to 15,000 characters ([addons-server add-on model](https://github.com/mozilla/addons-server/blob/a2900ac9c4fef3c99ba06849f3754e930c2d6894/src/olympia/addons/models.py#L486)), and the Detailed description with every text below holds 3,737 characters.
 
 ```text
 Reasons for each permission
@@ -116,7 +116,7 @@ scripting: A toolbar press runs the extension’s own script in the current tab 
 #### `storage`
 
 ```text
-storage: Local extension storage holds your Threadsift address and your agent token, and nothing else. Only the background worker reads the token; the popup and the page script never see it. Removing the extension deletes these values.
+storage: Local extension storage holds your Threadsift address and your agent token. While a save runs, it also holds that page’s address, until the save ends or the popup has named a save that was cut off. It keeps no address from a private window and nothing else. Only the background worker reads the token; the popup and the page script never see it. Removing the extension deletes these values.
 ```
 
 #### `webRequest`

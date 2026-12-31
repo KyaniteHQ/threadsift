@@ -9,7 +9,7 @@ import { servePort } from "../lib/worker-ports.ts";
 export default defineBackground({
   main() {
     void restrictStorage();
-    void warnOfCutOffSaves();
+    warnOfCutOffSaves();
     browser.runtime.onStartup.addListener(() => {
       void exclusive(reconcileAccess);
     });

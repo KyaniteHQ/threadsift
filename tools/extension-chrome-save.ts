@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { hostPattern } from "../extension/lib/instance-origin.ts";
 import { TEXT } from "../extension/lib/text.ts";
+import { shownUrl } from "../src/core/contract/link-place.ts";
 import { withCleanup } from "../src/core/kernel/failure-log.ts";
 import {
   STEP_MS,
@@ -124,6 +125,17 @@ async function openPopups(
   return within(`Opening ${String(count)} popup tabs`, () => allOpened);
 }
 
+async function openPopupsOn(
+  browser: Readonly<Browser>,
+  address: string,
+  count: number,
+): Promise<ReadonlyArray<Page>> {
+  await browser.tab.goto(address, { timeout: STEP_MS });
+  await within("bringToFront", () => browser.tab.bringToFront());
+
+  return openPopups(browser, count);
+}
+
 async function saveFrom(
   browser: Readonly<Browser>,
   target: Readonly<SaveTarget>,
@@ -131,10 +143,7 @@ async function saveFrom(
 ): Promise<string> {
   const address = target.address(path);
 
-  await browser.tab.goto(address, { timeout: STEP_MS });
-  await within("bringToFront", () => browser.tab.bringToFront());
-
-  const opened = await openPopups(browser, popups);
+  const opened = await openPopupsOn(browser, address, popups);
 
   await Promise.all(
     opened.map((popup, index) =>
@@ -192,23 +201,21 @@ async function nameCutOffSave(
 ): Promise<void> {
   const address = target.address("/cut-off");
   const workerUrl = browser.worker.url();
+  const popupUrl = new URL("popup.html", workerUrl).href;
   const arrived = target.holdNextSave();
 
-  await browser.tab.goto(address, { timeout: STEP_MS });
-  await within("bringToFront", () => browser.tab.bringToFront());
-
-  const [popup] = await openPopups(browser, 1);
+  const [popup] = await openPopupsOn(browser, address, 1);
 
   await within("The Save request that is cut off", () => arrived);
   await popup?.close();
   await within("Stopping the worker", () => stopWorker(browser.context, workerUrl));
-  await browser.tab.goto(new URL("popup.html", workerUrl).href, { timeout: STEP_MS });
+  await browser.tab.goto(popupUrl, { timeout: STEP_MS });
   await expectText(
     browser.tab.locator(".ext-cut-off"),
     "The popup after a Save that was cut off",
-    `${TEXT.cutOff}${address.replace("http://", "")}`,
+    `${TEXT.cutOff}${shownUrl(address)}`,
   );
-  await browser.tab.goto(new URL("popup.html", workerUrl).href, { timeout: STEP_MS });
+  await browser.tab.goto(popupUrl, { timeout: STEP_MS });
   await expectText(browser.tab.locator(".ext-status"), "The popup after that", TEXT.nonWebTab);
 
   if ((await browser.tab.locator(".ext-cut-off").textContent()) !== "") {

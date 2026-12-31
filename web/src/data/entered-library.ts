@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { underLock } from "../base/named-lock.ts";
 import { local, readStorage, storeForBrowser } from "../base/storage-change.ts";
 
 const ENTERED = "threadsift.database";
@@ -37,17 +38,8 @@ export function laterThan(
   );
 }
 
-export async function acrossTabs<Result>(
-  step: () => Result,
-  lock = ENTERED,
-): Promise<Awaited<Result>> {
-  if (!("locks" in navigator)) return await step();
-
-  try {
-    return await navigator.locks.request(lock, step);
-  } catch {
-    return await step();
-  }
+export function acrossTabs<Result>(step: () => Result): Promise<Awaited<Result>> {
+  return underLock(ENTERED, step);
 }
 
 export function markEntered(database: string | null, enteredAt: number): boolean {

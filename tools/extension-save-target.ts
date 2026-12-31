@@ -100,14 +100,16 @@ function pairingForwarder(instanceBase: string) {
     });
 
   const handler: RequestListener = (request, response) => {
-    if (arrived !== null && request.method === "POST" && request.url === SAVE_ROUTE) {
+    const isSave = request.method === "POST" && request.url === SAVE_ROUTE;
+
+    if (arrived !== null && isSave) {
       arrived();
       arrived = null;
 
       return;
     }
 
-    if (!pairing || request.method !== "POST" || request.url !== SAVE_ROUTE) {
+    if (!pairing || !isSave) {
       pass(request, response);
 
       return;
