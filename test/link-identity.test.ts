@@ -3,9 +3,13 @@ import assert from "node:assert/strict";
 import { it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 
+import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { parseLink } from "../src/core/contract/links.ts";
+import { exportedZip } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { outsideServer } from "./outside-server.ts";
+import { restoredDone, startedRestore } from "./restore-fixtures.ts";
+import { instanceBefore, page as webPage } from "./waiting-fixtures.ts";
 
 const PAGE = "https://example.com/guide?page=2";
 
@@ -42,6 +46,16 @@ const SAME_ITEM: ReadonlyArray<readonly [string, string]> = [
   ["https://old.reddit.com/user/ada/comments/1ABC2D", REDDIT_POST],
   ["https://www.reddit.com/r/homelab/comments/1abc2d/a_quiet_rack/kx7z9/", REDDIT_COMMENT],
   ["https://new.reddit.com/r/homelab/comments/1abc2d/x/KX7Z9?context=3", REDDIT_COMMENT],
+  ["https://app.test/#/note/1", "https://app.test/#/note/1"],
+  ["https://www.app.test/?utm_source=a#!about:~:text=one", "https://app.test/#!about"],
+  ["https://app.test/docs#guide/install", "https://app.test/docs#guide/install"],
+  ["https://app.test/#/", "https://app.test/"],
+  ["https://app.test/#!", "https://app.test/"],
+  ["https://app.test/#:~:text=a/b", "https://app.test/"],
+  ["https://x.com/ada#/a", "https://x.com/ada"],
+  ["https://www.reddit.com/r/homelab#/a", "https://reddit.com/r/homelab"],
+  [`${VIDEO}#/a`, VIDEO],
+  ["https://github.com/owner/mirror/issues/5#/a", "https://github.com/owner/mirror/issues/5"],
   ["https://twitter.com/Ada/status/1234567890123456789/photo/1", X_POST],
   ["https://mobile.twitter.com./ada/status/01234567890123456789", X_POST],
 ];
@@ -159,3 +173,64 @@ it.each(["https://bit.ly/3AbCdE", "https://www.reddit.com/r/science/s/AbCdEfGhIj
     );
   },
 );
+
+const NOTE = "https://app.test/#/note/";
+
+const noteText = (words: string) => `${words} that was read in a tab of the browser. `.repeat(20);
+
+const notePage = (words: string) => ({ title: words, markdown: noteText(words) });
+
+it("keeps the text of each page of an app that names its pages after the #", async (t) => {
+  const { instance } = await instanceBefore(t, ["app.test"], webPage);
+  const saved: Array<number> = [];
+
+  for (const words of ["First", "Second"]) {
+    const { item } = await instance.read("POST", "/api/v1/items", SavedItemResponseSchema, {
+      url: `${NOTE}${words}`,
+      page: notePage(words),
+    });
+
+    await instance.settledItem(item.id);
+    saved.push(item.id);
+  }
+
+  const details = await Promise.all(saved.map((id) => instance.detail(id)));
+
+  assert.deepEqual(
+    details.map(({ title, normalizedUrl, postText }) => [title, normalizedUrl, postText?.trim()]),
+    ["First", "Second"].map((words) => [words, `${NOTE}${words}`, noteText(words).trim()]),
+  );
+});
+
+it("still reads and restores a page that waits on an Item saved without its part after the #", async (t) => {
+  const { instance } = await instanceBefore(t, ["app.test"], webPage);
+  const { instance: target } = await instanceBefore(t, ["app.test"], webPage);
+
+  instance.database.exec(
+    "insert into items (source, kind, normalized_url, original_url, saved_at) values ('other', 'link', 'https://app.test/', ?, 1)",
+    `${NOTE}1`,
+  );
+  instance.database.exec(
+    "insert into pending_pages (item_id, address, page) values (1, ?, ?)",
+    `${NOTE}1`,
+    JSON.stringify(notePage("Old")),
+  );
+  instance.database.exec(
+    "insert into jobs (kind, item_id, address, state, next_attempt_at, attempts, stale_requeues) values ('fetch', 1, ?, 'queued', ?, 0, 0)",
+    `${NOTE}1`,
+    Date.now() + 3_600_000,
+  );
+
+  await startedRestore(target, await exportedZip(instance));
+  await restoredDone(target);
+  assert.equal(target.database.rowCount("pending_pages", "address = ?", `${NOTE}1`), 1);
+
+  instance.database.exec("update jobs set next_attempt_at = 1 where kind = 'fetch'");
+  await instance.core.jobs.enqueue([1], 0);
+  await instance.settledItem(1);
+
+  const { normalizedUrl, title, postText } = await instance.detail(1);
+
+  assert.deepEqual([normalizedUrl, title], ["https://app.test/", "Old"]);
+  assert.equal(postText?.trim(), noteText("Old").trim());
+});

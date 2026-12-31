@@ -308,6 +308,68 @@ describe("a Waiting link", () => {
   });
 });
 
+describe("a Waiting link stored without the part after the # that names its page", () => {
+  const ROUTED = "https://late.test/#/note/1";
+  const FIRST_PAGE = "https://late.test/";
+
+  const waitingSince = async (t: TestContext, status: () => number) => {
+    const { instance } = await instanceBefore(t, HOSTS, () =>
+      status() === 200 ? page() : answers(status()),
+    );
+
+    instance.database.exec(
+      "insert into waiting_links (normalized_url, typed_url, state, day_started_at, last_tried_at, next_try_at) values (?, ?, 'unreached', ?2, ?2, ?2)".replaceAll(
+        "?2",
+        String(Date.now()),
+      ),
+      FIRST_PAGE,
+      ROUTED,
+    );
+
+    return instance;
+  };
+
+  it("is removed by the address that the list shows, and by no other", async (t) => {
+    const instance = await waitingSince(t, () => 502);
+
+    await removed(instance, "https://late.test/#/note/2");
+    assert.deepEqual(await waitingUrls(instance), [ROUTED]);
+    await removed(instance, ROUTED);
+    assert.deepEqual(await waitingUrls(instance), []);
+  });
+
+  it.for([
+    { by: "Try again", again: (instance: Instance) => save(instance, ROUTED) },
+    { by: "the sweep", again: (instance: Instance) => sweepAt(instance, Date.now() + HOUR_MS) },
+    {
+      by: "a list",
+      again: (instance: Instance) =>
+        instance.send("POST", "/api/v1/items/batch", {
+          links: [{ url: ROUTED }, { url: NEW }, { url: FIXED }],
+        }),
+    },
+  ])("stays one row while $by fails, and goes when it opens", async ({ again }, t) => {
+    let status = 502;
+    const instance = await waitingSince(t, () => status);
+
+    await again(instance);
+    assert.equal((await waitingUrls(instance)).filter((url) => url === ROUTED).length, 1);
+    status = 200;
+    await again(instance);
+    await sweepAt(instance, Date.now() + 2 * HOUR_MS);
+    assert.ok(savedUrls(instance).includes(ROUTED));
+    assert.deepEqual(await waitingUrls(instance), []);
+  });
+
+  it("goes when Fix address replaces it", async (t) => {
+    const instance = await waitingSince(t, () => 200);
+
+    assert.equal((await save(instance, FIXED, ROUTED)).status, 201);
+    assert.deepEqual(await waitingUrls(instance), []);
+    assert.deepEqual(savedUrls(instance), [FIXED]);
+  });
+});
+
 type Act = (instance: Instance) => Promise<void>;
 
 interface Race {

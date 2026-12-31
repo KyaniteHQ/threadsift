@@ -16,9 +16,10 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 ## waiting-links
 
 - A try first writes a new `claim` into the row (`tryBegun`, `dueTries`). Every later write of that try carries `tryStands` in its guard. It holds while the row still has the claim and the Library is the same, so a late answer changes nothing after a newer try, a removal or a Restore.
-- `waitingLinksRemoved` goes into the batch that adds the Item or the Short-link alias. `itemInsert` calls it for the address of a new Item, and `save-link.ts` for a short link and for the address that Fix address replaces.
+- `waitingLinksRemoved` goes into the batch that adds the Item or the Short-link alias. `itemInsert` calls it for the address of a new Item, and `save-link.ts` for a short link, for another spelling of a held Item and for the address that Fix address replaces.
+- A row can stand under an older key of its address. `tryBegun` and `removeWaitingLink` take the address and find that row by its typed address. Later writes of the try name the row by `waitingKeyOf`.
 - `waitingLinkReplaced` runs after the write of the new address in the same batch, and removes the old row only while the new address has one.
-- `storedUnopened` writes a row only while no Item and no alias holds the address, and checks that inside the statement.
+- `storedUnopened` writes a row only while no Item holds the address or another spelling of it and no alias holds the address, and checks that inside the statement.
 
 ## stored-files
 

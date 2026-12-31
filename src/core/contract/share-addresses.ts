@@ -28,6 +28,14 @@ function videoId({
   return null;
 }
 
+const SHORTS = /^\/shorts\/(?<id>[\w-]+)\/?$/u;
+
+export function videoIdOf(url: Readonly<Pick<URL, "hostname" | "pathname" | "search">>) {
+  const isShorts = url.hostname === "youtube.com" || url.hostname === "m.youtube.com";
+
+  return videoId(url) ?? (isShorts ? (SHORTS.exec(url.pathname)?.groups?.["id"] ?? null) : null);
+}
+
 export function queryKey(pair: string): string {
   return new URLSearchParams(pair).keys().next().value ?? "";
 }

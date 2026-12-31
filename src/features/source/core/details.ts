@@ -4,7 +4,7 @@ import type { FetchFailure, TextDoubt } from "../../../core/contract/fetch-resul
 import { collapsed } from "../../../core/contract/format.ts";
 import type { Repository } from "../../../core/contract/item-detail-wire.ts";
 import type { WaitReason } from "../../../core/contract/job-contract.ts";
-import { isGitHubLink, isVideoLink } from "../../../core/contract/links.ts";
+import { isGitHubLink, isInRepository, isVideoLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
 import { pageLook } from "../../../core/contract/page-look.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
@@ -72,7 +72,7 @@ const NO_BYLINE = { author: null, community: null } as const;
 export const NOTHING_READ = { title: null, ...NO_BYLINE, content: { kind: "unread" } } as const;
 
 function isArticleAddress(url: string): boolean {
-  return !isVideoLink(url) && !isGitHubLink(url);
+  return !isVideoLink(url) && (!isGitHubLink(url) || isInRepository(url));
 }
 
 function isArticleCandidate(page: Readonly<Page>): boolean {

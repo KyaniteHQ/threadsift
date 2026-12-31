@@ -1,4 +1,5 @@
 import {
+  isInRepository,
   isRedditOrXLink,
   isRedditShareLink,
   needsResolving,
@@ -63,7 +64,8 @@ function embedAddressOf(address: string): string | null {
   return source === "reddit" ? redditEmbedAddress(normalizedUrl) : null;
 }
 
-const isRepository = (address: string): boolean => parseLink(address).kind === "github-repo";
+const isRepository = (address: string): boolean =>
+  parseLink(address).kind === "github-repo" || isInRepository(address);
 
 interface Asking {
   readonly ports: OpeningPorts;

@@ -1,8 +1,11 @@
+import { sql } from "drizzle-orm";
+
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { byteSize } from "../../../core/contract/format.ts";
 import { itemAddressFor } from "../../../core/contract/link-place.ts";
 import { parseLink } from "../../../core/contract/links.ts";
+import type { Link } from "../../../core/contract/links.ts";
 import {
   PAGE_BYTES,
   PAGE_LINK_BYTES,
@@ -10,13 +13,20 @@ import {
   pageRefusal,
 } from "../../../core/contract/supplied-page.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
-import { storedLink } from "../../../core/kernel/link-naming.ts";
+import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
+import {
+  holdsNoOtherSpelling,
+  storedAddresses,
+  storedLink,
+} from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { tokenIdOf } from "../../access/core/caller.ts";
 import type { Caller } from "../../access/core/caller.ts";
+import { holdsNoContent } from "../../item/core/address-conditions.ts";
 import { refusedHost } from "./admission.ts";
-import type { Saved } from "./item-queue.ts";
-import { LONG_SAVED_LINK, savePaged } from "./item-save.ts";
+import { holdsEveryItem } from "./item-held.ts";
+import type { Paste, Saved } from "./item-queue.ts";
+import { LONG_SAVED_LINK, savePaged, savedItem } from "./item-save.ts";
 import type { Invalid, Refused, TooLarge } from "./paste-outcome.ts";
 import type { ContentPolicy, NeedsDelete } from "./thread-requirements.ts";
 
@@ -39,6 +49,26 @@ export function pageLinkRefusal(absoluteUrl: string): Invalid<"page"> | null {
   return utf8Length(absoluteUrl) > PAGE_LINK_BYTES
     ? LONG_LINK
     : storedLinkRefusal(parseLink(absoluteUrl).normalizedUrl);
+}
+
+async function savedInto(
+  ports: Ports,
+  link: Readonly<Link>,
+  paste: Readonly<Paste>,
+  page: SuppliedPage,
+): Promise<Saved | Invalid<"page">> {
+  const { normalizedUrl } = link;
+  const saved = await savePaged(
+    ports,
+    { ...paste, address: normalizedUrl },
+    link,
+    page,
+    sql`${holdsEveryItem(ports.db, [normalizedUrl])} and ${holdsNoContent(normalizedUrl)}`,
+  );
+
+  if (saved === LONG_SAVED_LINK) return LONG_LINK;
+
+  return saved ?? { ...(await savedItem(ports, normalizedUrl, false)), unchanged: true };
 }
 
 export async function savePage(
@@ -72,15 +102,30 @@ export async function savePage(
 
   if (stored !== null) return stored;
 
+  const { db } = ports;
+  const { normalizedUrl } = link;
+  const paste = { originalUrl, address: absoluteUrl, digest, addedByToken: tokenIdOf(caller) };
+  const allowed =
+    policy === "only-without-content" ? holdsNoContent(normalizedUrl) : evenIfOvertaken(sql`1`);
   const saved = await savePaged(
     ports,
-    { originalUrl, address: absoluteUrl, digest, addedByToken: tokenIdOf(caller) },
+    paste,
     link,
     page,
-    policy,
+    sql`${allowed} and ${holdsNoOtherSpelling(db, normalizedUrl)}`,
   );
 
   if (saved === LONG_SAVED_LINK) return LONG_LINK;
 
-  return saved ?? { kind: "needs-delete" };
+  if (saved !== null) return saved;
+
+  const held = (await storedAddresses(db, [link])).get(normalizedUrl);
+
+  if (held?.isOtherSpelling === true) {
+    return savedInto(ports, { ...link, normalizedUrl: held.normalizedUrl }, paste, page);
+  }
+
+  return policy === "replace"
+    ? savePage(ports, absoluteUrl, digest, page, caller, policy)
+    : { kind: "needs-delete" };
 }

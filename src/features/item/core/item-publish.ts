@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
+import { isGitHubLink } from "../../../core/contract/links.ts";
 import { X_POST_ABSENT } from "../../../core/contract/x-read-note.ts";
 import { digestAfterFetch } from "../../../core/digest-state/digest-opening.ts";
 import { DROP_SUPPLIED, suppliedChangeOf } from "../../../core/digest-state/supplied-digest.ts";
@@ -18,7 +19,7 @@ import type { PlacedText } from "./post-text-files.ts";
 import { settledSequence, storedSequence } from "./publish-sequence.ts";
 import type { ItemAt } from "./publish-sequence.ts";
 import type { ReplacedContent } from "./replaced-content.ts";
-import { fetchedRepository, repositoryWrites } from "./repositories.ts";
+import { fetchedRepository, repositoryDropped, repositoryWrites } from "./repositories.ts";
 import { settle } from "./settle.ts";
 import { compared, comparedOf } from "./text-compared.ts";
 import { ownerOfItem, threadWrites } from "./thread-store.ts";
@@ -38,15 +39,25 @@ function threadContentOf(concluded: Readonly<Concluded>) {
     : null;
 }
 
+type FetchedJob = Readonly<{ itemId: number; address: string }>;
+
+function holdsNoRepository({ address }: FetchedJob, concluded: Readonly<Concluded>): boolean {
+  const kind = concluded.status === "ok" ? concluded.found.content?.kind : undefined;
+
+  return isGitHubLink(address) && (kind === "article" || kind === "link");
+}
+
 function fetchedRows(
   db: Database,
-  itemId: number,
+  job: FetchedJob,
   concluded: Readonly<Concluded>,
   found: ReturnType<typeof threadContentOf>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
+  const { itemId } = job;
   const repository = fetchedRepository(concluded);
 
   return [
+    ...(holdsNoRepository(job, concluded) ? repositoryDropped(db, itemId) : []),
     ...(repository === null ? [] : repositoryWrites(db, itemId, repository)),
     ...(found === null ? [] : threadWrites(db, ownerOfItem(itemId), found.thread)),
   ];
@@ -54,7 +65,7 @@ function fetchedRows(
 
 export function publishFetched(
   ports: Readonly<Pick<Ports, "db" | "files">>,
-  job: Readonly<{ itemId: number }>,
+  job: FetchedJob,
   content: Readonly<FetchedContent>,
 ): Promise<SettledOutcome> | SettledOutcome {
   const { db } = ports;
@@ -78,7 +89,7 @@ export function publishFetched(
     beforeParts: [],
     afterParts: [
       ...(postText === undefined ? [] : mediaWrites(db, job.itemId, images)),
-      ...fetchedRows(db, job.itemId, concluded, found),
+      ...fetchedRows(db, job, concluded, found),
       ...(keepsText ? digestAfterFetch(db, { itemId: job.itemId, unchanged: true }).writes : []),
       ...(storesText || keepsText ? [] : sentDigestUsed(db, job.itemId)),
     ],

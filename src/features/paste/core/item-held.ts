@@ -6,10 +6,6 @@ import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { items } from "../../../core/schema/schema.ts";
 
-export function holdsNoItems(db: Database, normalizedUrls: ReadonlyArray<string>) {
-  return holdsNoRow(db, items, among(items.normalizedUrl, normalizedUrls));
-}
-
 export function holdsEveryItem(db: Database, normalizedUrls: ReadonlyArray<string>) {
   const held = db
     .select({ held: count() })

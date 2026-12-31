@@ -21,6 +21,7 @@ export interface Saved {
   readonly kind: "saved";
   readonly item: ListedItemRow;
   readonly created: boolean;
+  readonly unchanged?: true;
 }
 
 export interface Paste extends Pasted {

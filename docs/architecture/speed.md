@@ -32,7 +32,7 @@ Then compare the answers, the stored rows and the files of the old and the new c
 - A Highlights search counts the entries of each Item by the Item, not by the list of matches: the `+` in front of the condition in `entryUnit` (`highlights-page.ts`) keeps SQLite from looking up every match again for every Item. Without it, 3,000 matches took over a second.
 - The columns of the two halves of the Highlights page have the same type, so the Note half gives `cast(null as text)` for the note on a Highlight. With a bare `null` SQLite reads and sorts every entry for each page, and `paged-reads.test.ts` does not see it.
 - The candidates for Related Items are ranked and read in one statement (`similar-items.ts`). Two reads cost one more call and can pair an old rank with a new Digest.
-- The filter by web address passes every stored spelling of the address, best first, to the statements of the list (`namedItem`), so an Item deleted after the lookup does not leave the list empty and no call is added.
+- The filter by web address passes every stored spelling of the address, best first, to the statements of the list (`namedItem`), so an Item deleted after the lookup does not leave the list empty. It adds no call, except one for a YouTube video and for a page inside a GitHub repository, whose stored keys have to be read first.
 - Whether a Digest covers a thread is decided once for each thread, not for each comment. A search counts Sources, Topics and Tags from one match.
 - An article's excerpt parses only the first paragraph, and `coverExcerptOfPair` keeps the newest results.
 - Look at a text's length before counting its bytes (`isLongerThan`). Long threads meet several size limits for each comment.

@@ -31,13 +31,13 @@ export function heldRead(db: Database, addresses: ReadonlyArray<string>): Change
       const items = short.length === 0 ? [] : resultOf(aliased);
 
       return new Map([
-        ...items.map(({ shortLink, ...item }) => [shortLink, item] as const),
+        ...items.map(
+          ({ shortLink, ...item }) => [shortLink, { ...item, isOtherSpelling: false }] as const,
+        ),
         ...whole.flatMap((link) => {
-          const normalizedUrl = best.get(link.normalizedUrl);
+          const found = best.get(link.normalizedUrl);
 
-          return normalizedUrl === undefined
-            ? []
-            : [[link.normalizedUrl, { ...link, normalizedUrl }] as const];
+          return found === undefined ? [] : [[link.normalizedUrl, { ...link, ...found }] as const];
         }),
       ]);
     },
@@ -49,9 +49,8 @@ export async function linksBegun(
   addresses: ReadonlyArray<string>,
   replaced: ReadonlyArray<string> = [],
 ) {
-  const keys = addresses.map((address) => parseLink(address).normalizedUrl);
   const begun = await commit(db, {
-    trying: tryBegun(db, [...new Set([...keys, ...replaced])]),
+    trying: tryBegun(db, [...addresses, ...replaced]),
     held: heldRead(db, addresses),
   });
 

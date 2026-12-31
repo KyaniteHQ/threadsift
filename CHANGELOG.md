@@ -124,6 +124,12 @@
 
 ### Fixed
 
+- Pages of a web app that names them after the `#`, such as `https://app.example/#/note/1`, are saved as Items of their own. The second page replaced the text of the first before. An Item saved before the update keeps its shorter address, so saving its page again makes a new Item.
+- A link that is only written another way, with `http`, a final slash, another order of the query or the phone address of Wikipedia, no longer makes a second Item. Threadsift opens the Item it holds and leaves its text and Digest as they are, and `POST /api/v1/items` then answers with `"unchanged": true`. Two such Items that you already have both stay.
+- A shared or listed link keeps a closing bracket that belongs to it, as in `https://en.wikipedia.org/wiki/Mercury_(planet)`.
+- An issue, a pull request or a file on GitHub is saved with its own text, where it got the README and the stars of its repository. To repair an Item saved before, save its link again.
+- Short links of 13 more services, such as `amzn.to`, `goo.gl` and `spoti.fi`, are opened to the page they lead to before they are saved.
+
 - A paid read of an X post goes on where it stopped after a crash, a restart or a failed save. Threadsift stores each answer when it arrives and no longer asks you to pay for the whole post again. Only a call whose answer never arrived is lost.
 - A restored library no longer pays by itself for an X post that you had already paid for.
 - The daily check of X posts gives back the part of its limit that it did not spend, also when Threadsift stopped at the end of a check.

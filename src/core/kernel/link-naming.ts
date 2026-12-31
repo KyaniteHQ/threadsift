@@ -1,34 +1,94 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
-import { needsResolving, parseLink } from "../contract/links.ts";
+import { pageOf, spellingsOf } from "../contract/link-spellings.ts";
+import { isInRepository, needsResolving, parseLink } from "../contract/links.ts";
 import type { Link } from "../contract/links.ts";
 import { storedAddressPaths } from "../contract/share-addresses.ts";
 import { itemAliases, items } from "../schema/schema.ts";
 import type { Database } from "./database.ts";
+import { holdsNoRow } from "./guards.ts";
 import { among } from "./sql-expressions.ts";
 
 export type Naming =
   | { readonly kind: "alias"; readonly shortLink: string }
-  | { readonly kind: "identity"; readonly link: Link; readonly addresses: ReadonlyArray<string> };
+  | {
+      readonly kind: "identity";
+      readonly addresses: ReadonlyArray<string>;
+      readonly otherSpellings: ReadonlyArray<string>;
+    };
 
-export interface HeldLink extends Link {
+export interface StoredAddress {
+  readonly normalizedUrl: string;
+  readonly isOtherSpelling: boolean;
+}
+
+export interface HeldLink extends Link, StoredAddress {
   readonly address: string;
 }
 
 const held = alias(items, "held");
 
+const REPOSITORIES = "https://github.com/";
+const AFTER_REPOSITORIES = "https://github.com0";
+
+function repositoryPages(keys: ReadonlyArray<string>) {
+  return keys.flatMap((key) => {
+    const page = pageOf(key);
+
+    if (!isInRepository(page) || !page.startsWith(REPOSITORIES)) return [];
+
+    const nameEnd = page.indexOf("/", page.indexOf("/", REPOSITORIES.length) + 1);
+    const names = page.slice(0, nameEnd);
+
+    return spellingsOf(key).flatMap((spelling) =>
+      spelling.startsWith(names) ? [[nameEnd, spelling] as const] : [],
+    );
+  });
+}
+
+function underAnySpelling(keys: ReadonlyArray<string>): SQL {
+  const spellings = [...new Set(keys.flatMap((key) => [key, ...spellingsOf(key)]))];
+  const listed = among(items.normalizedUrl, spellings);
+  const pages = repositoryPages(keys);
+
+  if (pages.length === 0) return listed;
+
+  const nameEnd = sql`json_extract(page.value, '$[0]')`;
+  const inAnyCase = sql`select ${held.id} from json_each(${JSON.stringify(pages)}) as page
+    cross join ${items} as ${held}
+    where ${held.normalizedUrl} >= ${REPOSITORIES} and ${held.normalizedUrl} < ${AFTER_REPOSITORIES}
+    and lower(substr(${held.normalizedUrl}, 1, ${nameEnd})) || substr(${held.normalizedUrl}, ${nameEnd} + 1) = json_extract(page.value, '$[1]')`;
+
+  return sql`(${listed} or ${items.id} in (${inAnyCase}))`;
+}
+
+export function holdsNoSpelling(db: Database, keys: ReadonlyArray<string>): SQL {
+  return holdsNoRow(db, items, underAnySpelling(keys));
+}
+
+export function holdsNoOtherSpelling(db: Database, key: string): SQL {
+  const exact = sql`exists (select 1 from ${items} where ${items.normalizedUrl} = ${key})`;
+
+  return sql`(${or(exact, holdsNoSpelling(db, [key]))})`;
+}
+
 export function storedAddressesRead(db: Database, links: ReadonlyArray<Link>) {
   const keys = links.map(({ normalizedUrl }) => normalizedUrl);
-  const paths = [...new Set(keys.flatMap((key) => storedAddressPaths(key)))];
-  const { statement, found } = matchingAddresses(db, keys, paths);
+  const { statement, found } = matchingAddresses(db, keys);
 
   return {
     statement,
-    found: (rows: StoredKeys): ReadonlyMap<string, string> =>
+    found: (rows: StoredKeys): ReadonlyMap<string, StoredAddress> =>
       new Map(
-        [...found(rows)].flatMap(([key, [best]]) => (best === undefined ? [] : [[key, best]])),
+        [...found(rows)].flatMap(([key, { own, others }]) => {
+          const [normalizedUrl] = [...own, ...others];
+
+          return normalizedUrl === undefined
+            ? []
+            : [[key, { normalizedUrl, isOtherSpelling: own.length === 0 }] as const];
+        }),
       ),
   };
 }
@@ -36,7 +96,7 @@ export function storedAddressesRead(db: Database, links: ReadonlyArray<Link>) {
 export async function storedAddresses(
   db: Database,
   links: ReadonlyArray<Link>,
-): Promise<ReadonlyMap<string, string>> {
+): Promise<ReadonlyMap<string, StoredAddress>> {
   const { statement, found } = storedAddressesRead(db, links);
 
   return found(await statement);
@@ -44,13 +104,25 @@ export async function storedAddresses(
 
 type StoredKeys = ReadonlyArray<{ readonly key: string }>;
 
-function matchingAddresses(
-  db: Database,
-  keys: ReadonlyArray<string>,
-  paths: ReadonlyArray<string>,
-) {
-  const wanted = new Set(keys);
-  const exact = among(items.normalizedUrl, keys);
+interface Matches {
+  readonly own: ReadonlyArray<string>;
+  readonly others: ReadonlyArray<string>;
+}
+
+const NO_MATCHES: Matches = { own: [], others: [] };
+
+function matchedBy(wanted: string, key: string, { own, others }: Matches): Matches {
+  if (key === wanted) return { own: [key, ...own], others };
+
+  return parseLink(key).normalizedUrl === wanted
+    ? { own: [...own, key], others }
+    : { own, others: [...others, key] };
+}
+
+function matchingAddresses(db: Database, keys: ReadonlyArray<string>) {
+  const wanted = Map.groupBy(new Set(keys), (key) => pageOf(key));
+  const paths = [...new Set(keys.flatMap((key) => storedAddressPaths(key)))];
+  const spelled = underAnySpelling(keys);
   const candidates = sql`select ${held.normalizedUrl} from json_each(${JSON.stringify(paths)}) as path
     cross join ${items} as ${held}
     where ${held.normalizedUrl} = path.value or
@@ -58,23 +130,20 @@ function matchingAddresses(
   const statement = db
     .select({ key: items.normalizedUrl })
     .from(items)
-    .where(paths.length === 0 ? exact : sql`${exact} or ${items.normalizedUrl} in (${candidates})`)
+    .where(
+      paths.length === 0 ? spelled : sql`${spelled} or ${items.normalizedUrl} in (${candidates})`,
+    )
     .orderBy(asc(items.id));
 
   return {
     statement,
     found: (rows: StoredKeys) => {
-      const found = new Map<string, ReadonlyArray<string>>();
+      const found = new Map<string, Matches>();
 
       for (const { key } of rows) {
-        if (wanted.has(key)) {
-          found.set(key, [key, ...(found.get(key) ?? [])]);
-          continue;
+        for (const each of wanted.get(pageOf(parseLink(key).normalizedUrl)) ?? []) {
+          found.set(each, matchedBy(each, key, found.get(each) ?? NO_MATCHES));
         }
-
-        const identity = parseLink(key).normalizedUrl;
-
-        if (wanted.has(identity)) found.set(identity, [...(found.get(identity) ?? []), key]);
       }
 
       return found;
@@ -82,34 +151,40 @@ function matchingAddresses(
   };
 }
 
-async function addressesOf(db: Database, link: Readonly<Link>): Promise<ReadonlyArray<string>> {
-  const paths = storedAddressPaths(link.normalizedUrl);
-  if (paths.length === 0) return [];
+async function matchesOf(db: Database, { normalizedUrl }: Readonly<Link>): Promise<Matches> {
+  const { statement, found } = matchingAddresses(db, [normalizedUrl]);
 
-  const { statement, found } = matchingAddresses(db, [link.normalizedUrl], paths);
-
-  return found(await statement).get(link.normalizedUrl) ?? [];
+  return found(await statement).get(normalizedUrl) ?? NO_MATCHES;
 }
+
+const hasOldForms = ({ normalizedUrl }: Readonly<Link>): boolean =>
+  storedAddressPaths(normalizedUrl).length > 0;
 
 export async function storedLink(db: Database, address: string): Promise<Link> {
   const link = parseLink(address);
-  const [best = link.normalizedUrl] = await addressesOf(db, link);
 
-  return { ...link, normalizedUrl: best };
+  if (!hasOldForms(link)) return link;
+
+  const { own } = await matchesOf(db, link);
+
+  return { ...link, normalizedUrl: own[0] ?? link.normalizedUrl };
 }
 
 export async function namingOf(db: Database, absoluteUrl: string): Promise<Naming> {
   const link = parseLink(absoluteUrl);
+  const { normalizedUrl } = link;
 
-  if (needsResolving(absoluteUrl)) return { kind: "alias", shortLink: link.normalizedUrl };
+  if (needsResolving(absoluteUrl)) return { kind: "alias", shortLink: normalizedUrl };
 
-  const stored = await addressesOf(db, link);
-  const [best = link.normalizedUrl] = stored;
+  const { own, others } =
+    hasOldForms(link) || isInRepository(normalizedUrl)
+      ? await matchesOf(db, link)
+      : { own: [], others: spellingsOf(normalizedUrl) };
 
   return {
     kind: "identity",
-    link: { ...link, normalizedUrl: best },
-    addresses: [...new Set([link.normalizedUrl, ...stored])],
+    addresses: [...new Set([normalizedUrl, ...own])],
+    otherSpellings: others.filter((other) => other !== normalizedUrl),
   };
 }
 
@@ -127,12 +202,16 @@ export function aliasedItemsRead(db: Database, shortLinks: ReadonlyArray<string>
     .where(among(itemAliases.normalizedUrl, shortLinks));
 }
 
-function firstStored(addresses: ReadonlyArray<string>): SQL {
-  return sql`${items.id} = (select ${held.id} from json_each(${JSON.stringify(addresses)}) as address cross join ${items} as ${held} where ${held.normalizedUrl} = address.value order by address.key limit 1)`;
+function firstStored(addresses: ReadonlyArray<string>, otherSpellings: ReadonlyArray<string>): SQL {
+  const all = JSON.stringify([...addresses, ...otherSpellings]);
+
+  return sql`${items.id} = (select ${held.id} from json_each(${all}) as address cross join ${items} as ${held} where ${held.normalizedUrl} = address.value order by min(address.key, ${addresses.length}), ${held.id} limit 1)`;
 }
 
 export function namedItem(naming: Readonly<Naming>): SQL {
-  if (naming.kind === "identity") return firstStored(naming.addresses);
+  if (naming.kind === "identity") {
+    return firstStored(naming.addresses, naming.otherSpellings);
+  }
 
   return sql`${items.id} = (select ${itemAliases.itemId} from ${itemAliases} where ${itemAliases.normalizedUrl} = ${naming.shortLink})`;
 }

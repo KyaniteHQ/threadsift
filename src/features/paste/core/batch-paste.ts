@@ -1,6 +1,7 @@
 import type { BudgetSpent } from "../../../core/contract/agent-token-contract.ts";
 import type { BatchLink } from "../../../core/contract/batch-wire.ts";
 import type { ImportWrite, StoredCursor } from "../../../core/contract/import-contract.ts";
+import { pageOf } from "../../../core/contract/link-spellings.ts";
 import { isRefusedLink, needsResolving, parseLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
 import { PAGE_SIZE } from "../../../core/contract/paging.ts";
@@ -11,7 +12,7 @@ import { commit, readAlone } from "../../../core/library-hold/change.ts";
 import { showsLibrary } from "../../../core/library-hold/library-identity.ts";
 import { CLOSED, isClosed } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
-import { tryStands } from "../../../core/waiting-links/waiting-rows.ts";
+import { tryStands, waitingKeyOf } from "../../../core/waiting-links/waiting-rows.ts";
 import type { LinkClaim } from "../../../core/waiting-links/waiting-rows.ts";
 import { budgetAnswered } from "../../access/core/agent-token-budget.ts";
 import type { Budgeted } from "../../access/core/agent-token-budget.ts";
@@ -180,14 +181,26 @@ async function knownEntries(
 
 const SAVED_TOGETHER = 25;
 
+type SavedPages = ReadonlyMap<string, string>;
+
+function savedPages(entries: ReadonlyArray<BatchEntry>): SavedPages {
+  return new Map(
+    entries.flatMap((entry) => {
+      if (entry.outcome === "refused") return [];
+
+      const { normalizedUrl } = entry.item;
+
+      return [[pageOf(parseLink(normalizedUrl).normalizedUrl), normalizedUrl] as const];
+    }),
+  );
+}
+
 function runOf(
   links: ReadonlyArray<NamedLink>,
-  entries: ReadonlyArray<BatchEntry>,
+  saved: SavedPages,
+  trying: LinkClaim,
 ): ReadonlyArray<RunLink> {
-  const saved = new Set(
-    entries.flatMap((entry) => (entry.outcome === "refused" ? [] : [entry.item.normalizedUrl])),
-  );
-  const added = new Set<string>();
+  const added = new Map<string, string>();
 
   return prefixWhile(
     links.slice(0, PAGE_SIZE).map((each): RunLink | null => {
@@ -195,14 +208,20 @@ function runOf(
 
       const { sent, link } = each;
       const { url, digest } = sent;
-      const { normalizedUrl } = each.kind === "held" ? each : link;
 
-      if (each.kind === "held" || saved.has(normalizedUrl)) return { kind: "held", normalizedUrl };
+      if (each.kind === "held") return { kind: "held", normalizedUrl: each.normalizedUrl };
+
+      const { normalizedUrl } = link;
+      const page = pageOf(normalizedUrl);
+      const [held, repeated] = [saved.get(page), added.get(page)];
+
+      if (held !== undefined) return { kind: "held", normalizedUrl: held };
       if (needsResolving(url) || each.opening.kind !== "exists") return null;
-      if (added.has(normalizedUrl)) return { kind: "repeated", normalizedUrl };
+      if (repeated !== undefined) return { kind: "repeated", normalizedUrl: repeated };
       if (added.size === SAVED_TOGETHER) return null;
+      if (waitingKeyOf(trying, normalizedUrl) !== normalizedUrl) return null;
 
-      added.add(normalizedUrl);
+      added.set(page, normalizedUrl);
 
       return { kind: "new", link, paste: { originalUrl: url, address: url, digest } };
     }),
@@ -217,7 +236,7 @@ async function pasteEach(batch: Batch): Promise<Budgeted<Entries | Closed | CutS
 
   for (let link = named[0]; link !== undefined; link = named[entries.length]) {
     const left = named.slice(entries.length);
-    const run = entries.length < oneByOneUntil ? [] : runOf(left, entries);
+    const run = entries.length < oneByOneUntil ? [] : runOf(left, savedPages(entries), trying);
 
     if (run.length > 1 && run.some(({ kind }) => kind === "new")) {
       const stands = tryStands(

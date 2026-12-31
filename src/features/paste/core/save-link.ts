@@ -6,8 +6,12 @@ import { itemAddressFor } from "../../../core/contract/link-place.ts";
 import { needsResolving, parseLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
-import { storedLink } from "../../../core/kernel/link-naming.ts";
+import {
+  holdsNoOtherSpelling,
+  holdsNoSpelling,
+  storedLink,
+} from "../../../core/kernel/link-naming.ts";
+import type { HeldLink } from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { commit, readAlone } from "../../../core/library-hold/change.ts";
 import { showsLibrary } from "../../../core/library-hold/library-identity.ts";
@@ -16,6 +20,7 @@ import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import {
   storedUnopened,
   tryStands,
+  waitingKeyOf,
   waitingLinkReplaced,
   waitingLinksRemoved,
   waitingStateRead,
@@ -23,7 +28,7 @@ import {
 import type { LinkClaim } from "../../../core/waiting-links/waiting-rows.ts";
 import { itemRead } from "../../item/core/item-selection.ts";
 import { REFUSED, refusedHost } from "./admission.ts";
-import { holdsEveryItem, holdsNoItems } from "./item-held.ts";
+import { holdsEveryItem } from "./item-held.ts";
 import { alreadySaved, writeQueued } from "./item-queue.ts";
 import type { Existing, Saved } from "./item-queue.ts";
 import { heldRead, linksBegun } from "./links-held.ts";
@@ -53,12 +58,23 @@ const OVERTAKEN: Overtaken = { kind: "overtaken" };
 
 const keyOf = ({ pasted }: LinkPaste): string => parseLink(pasted).normalizedUrl;
 
-function replacedBy(paste: LinkPaste): ReadonlyArray<string> {
-  const { replaces, addedByToken } = paste;
-  const replaced =
-    replaces === undefined || addedByToken !== null ? [] : [parseLink(replaces).normalizedUrl];
+function replacedAddress({ replaces, addedByToken }: LinkPaste): ReadonlyArray<string> {
+  return replaces === undefined || addedByToken !== null ? [] : [replaces];
+}
 
-  return replaced.filter((old) => old !== keyOf(paste));
+function replacedBy(paste: LinkPaste): ReadonlyArray<string> {
+  return replacedAddress(paste)
+    .map((address) => parseLink(address).normalizedUrl)
+    .filter((old) => old !== keyOf(paste));
+}
+
+function waitingEnded(db: Database, paste: LinkPaste, trying: LinkClaim) {
+  const keys = [keyOf(paste), ...replacedBy(paste)];
+
+  return waitingLinksRemoved(
+    db,
+    keys.map((key) => waitingKeyOf(trying, key)),
+  );
 }
 
 function takenFor(db: Database, paste: LinkPaste, link: Readonly<Link>, trying: LinkClaim): SQL {
@@ -83,31 +99,28 @@ function saveAt(
     guard: sql`${takenFor(db, paste, link, trying)} and ${standing}`,
     recorded: [
       ...(needsResolving(originalUrl) ? [recordAlias(db, key, address, link)] : []),
-      waitingLinksRemoved(db, [key, ...replacedBy(paste)]),
+      waitingEnded(db, paste, trying),
     ],
   });
 }
 
-async function rememberedFor(
+async function heldAsIs(
   db: Database,
   paste: LinkPaste,
-  address: string,
+  { address, link }: { readonly address: string; readonly link: Readonly<Link> },
   trying: LinkClaim,
 ): Promise<Saved | null> {
   const key = keyOf(paste);
-  const link = await storedLink(db, address);
+  const aliased = needsResolving(paste.pasted)
+    ? [aliasRaised(db, key, link), recordAlias(db, key, address, link)]
+    : [];
   const read = itemRead(db, { normalizedUrl: link.normalizedUrl });
   const remembered = await commit(
     db,
     {
       item: {
         before: [],
-        writes: [
-          aliasRaised(db, key, link),
-          recordAlias(db, key, address, link),
-          waitingLinksRemoved(db, [key, ...replacedBy(paste)]),
-          read,
-        ],
+        writes: [...aliased, waitingEnded(db, paste, trying), read],
         read: (resultOf) => resultOf(read)[0],
       },
     },
@@ -117,12 +130,29 @@ async function rememberedFor(
   return remembered === null ? null : alreadySaved(remembered.item);
 }
 
-function unopenedRow({ paste, opening: { state, address } }: Unopenable) {
+async function heldElsewhere(
+  db: Database,
+  paste: LinkPaste,
+  held: HeldLink,
+  trying: LinkClaim,
+): Promise<Saved | null> {
+  const saved = await heldAsIs(db, paste, { address: held.normalizedUrl, link: held }, trying);
+
+  return saved === null ? null : { ...saved, unchanged: true };
+}
+
+function unopenedRow({ paste, opening: { state, address } }: Unopenable, trying: LinkClaim) {
   const { pasted, addedByToken } = paste;
   const typedUrl = itemAddressFor(pasted, "owner");
   const leadsTo = parseLink(address).normalizedUrl;
 
-  return { normalizedUrl: keyOf(paste), leadsTo, typedUrl, state, addedByToken };
+  return {
+    normalizedUrl: waitingKeyOf(trying, keyOf(paste)),
+    leadsTo,
+    typedUrl,
+    state,
+    addedByToken,
+  };
 }
 
 async function storeUnopened(
@@ -136,11 +166,15 @@ async function storeUnopened(
   const row = storedUnopened(
     db,
     trying,
-    links.map((link) => unopenedRow(link)),
+    links.map((link) => unopenedRow(link, trying)),
     mark,
   );
   const replaced = links.flatMap(({ paste }) =>
-    replacedBy(paste).map((old) => ({ old, replacement: keyOf(paste), mark })),
+    replacedBy(paste).map((old) => ({
+      old: waitingKeyOf(trying, old),
+      replacement: waitingKeyOf(trying, keyOf(paste)),
+      mark,
+    })),
   );
   const stored = await commit(
     db,
@@ -167,7 +201,8 @@ async function settledElsewhere(
   trying: LinkClaim,
 ): Promise<SaveResult> {
   if (needsResolving(paste.pasted) && !needsResolving(address)) {
-    const remembered = await rememberedFor(db, paste, address, trying);
+    const link = await storedLink(db, address);
+    const remembered = await heldAsIs(db, paste, { address, link }, trying);
 
     if (remembered !== null) return remembered;
   }
@@ -175,11 +210,18 @@ async function settledElsewhere(
   const isSameLibrary = showsLibrary(trying.library);
   const found = await commit(db, { held: heldRead(db, [paste.pasted, address]) }, isSameLibrary);
   const [held] = found?.held.values() ?? [];
+
+  if (held?.isOtherSpelling === true) {
+    const saved = await heldElsewhere(db, paste, held, trying);
+
+    if (saved !== null) return saved;
+  }
+
   const settled = await commit(
     db,
     {
       item: readAlone(itemRead(db, { normalizedUrl: held?.normalizedUrl ?? keyOf(paste) })),
-      waiting: readAlone(waitingStateRead(db, keyOf(paste))),
+      waiting: readAlone(waitingStateRead(db, waitingKeyOf(trying, keyOf(paste)))),
     },
     isSameLibrary,
   );
@@ -199,7 +241,7 @@ export async function saveUnopened<Failed extends Unopenable>(
   trying: LinkClaim,
 ): Promise<ReadonlyArray<readonly [Failed, Settled]> | Closed> {
   const isNewAndRefused = ({ paste, opening }: Unopenable): boolean =>
-    opening.state === "refused" && !trying.claimed.has(keyOf(paste));
+    opening.state === "refused" && !trying.claimed.has(waitingKeyOf(trying, keyOf(paste)));
   const stored = await storeUnopened(
     ports,
     links.filter((link) => !isNewAndRefused(link)),
@@ -211,7 +253,7 @@ export async function saveUnopened<Failed extends Unopenable>(
     const { paste, opening } = link;
 
     if (isNewAndRefused(link)) settled.push([link, REFUSED]);
-    else if (stored.has(keyOf(paste))) settled.push([link, opening]);
+    else if (stored.has(waitingKeyOf(trying, keyOf(paste)))) settled.push([link, opening]);
     else {
       // oxlint-disable-next-line eslint/no-await-in-loop -- Only a link that another call settled meanwhile is read again.
       const elsewhere = await settledElsewhere(ports, paste, opening.address, trying);
@@ -241,7 +283,9 @@ export async function saveOpened(
   const { pasted, existing } = paste;
   const link = needsResolving(pasted) ? await storedLink(ports.db, address) : parseLink(pasted);
   const standing =
-    existing === "keep" ? holdsNoItems(ports.db, [link.normalizedUrl]) : evenIfOvertaken(sql`1`);
+    existing === "keep"
+      ? holdsNoSpelling(ports.db, [link.normalizedUrl])
+      : holdsNoOtherSpelling(ports.db, link.normalizedUrl);
 
   return (
     (await saveAt(ports, paste, { address, link }, trying, standing)) ??
@@ -255,8 +299,15 @@ export async function saveItem(ports: Ports, paste: LinkPaste): Promise<SaveResu
 
   if (refused !== null) return refused;
 
-  const { trying, held } = await linksBegun(ports.db, [pasted], replacedBy(paste));
+  const { trying, held } = await linksBegun(ports.db, [pasted], replacedAddress(paste));
   const link = held.get(keyOf(paste));
+
+  if (link?.isOtherSpelling === true) {
+    return (
+      (await heldElsewhere(ports.db, paste, link, trying)) ??
+      settledElsewhere(ports, paste, link.address, trying)
+    );
+  }
 
   if (link !== undefined) {
     const { address, normalizedUrl } = link;

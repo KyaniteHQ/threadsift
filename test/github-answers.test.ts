@@ -17,6 +17,7 @@ import { paste, until as untilTrue } from "./library-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
 
 const API = "https://api.github.com";
+const SITE = "https://github.com";
 const ELSEWHERE = "https://elsewhere.example";
 const TOKEN = "github_pat_token_of_the_owner";
 const BEARER = `Bearer ${TOKEN}`;
@@ -35,6 +36,14 @@ const usedUp = () => ({
 });
 
 const README = `# Mirror\n\n${"Copies a library to Markdown files, in English and Türkçe.\n".repeat(2000)}`;
+
+const ISSUE = "The export stops when a title holds a colon, and the log names no file. ".repeat(40);
+
+const issuePage = (text: string) =>
+  new Response(
+    `<html><head><title>Export stops</title></head><body><article><h1>Export stops</h1><p>${text}</p></article></body></html>`,
+    { headers: { "content-type": "text/html" } },
+  );
 
 const publicRepository = (name: string) =>
   Response.json({
@@ -74,6 +83,9 @@ const ANSWERS: Readonly<Record<string, () => Promise<Response> | Response>> = {
   [`${API}/rate_limit`]: () => new Response(null, { status: 401 }),
   [`${API}/repos/owner/mirror`]: () => publicRepository("mirror"),
   [`${API}/repos/owner/mirror/readme`]: () => readmeAnswer("README.md", README),
+  [`${SITE}/owner/mirror/issues/5`]: () => issuePage(ISSUE),
+  [`${SITE}/owner/mirror/issues/6`]: () => issuePage(ISSUE),
+  [`${SITE}/owner/mirror/issues/7`]: () => issuePage("Sign in."),
   [`${API}/repos/owner/bare`]: () => publicRepository("bare"),
   [`${API}/repos/owner/renamed`]: () => publicRepository("mirror"),
   [`${API}/repos/owner/renamed-limited`]: () => publicRepository("mirror"),
@@ -306,16 +318,6 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
   it("stores the full name as the title, the facts and the README of a public repository", async () => {
     vi.spyOn(instance.core.network, "get").mockImplementation(github.network.get);
 
-    const saved = async (name: string) => {
-      const { item } = await instance.read("POST", "/api/v1/items", SavedItemResponseSchema, {
-        url: `https://github.com/owner/${name}`,
-      });
-
-      await instance.settledItem(item.id);
-
-      return instance.detail(item.id);
-    };
-
     const repository = {
       description: "Copies a library",
       stars: 12,
@@ -327,8 +329,77 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
 
     const facts = { title: "Owner/mirror", author: "owner", repository, postText: README };
 
-    assert.partialDeepStrictEqual(await saved("mirror"), facts);
-    assert.partialDeepStrictEqual(await saved("bare"), { title: "Owner/bare", postText: null });
+    assert.partialDeepStrictEqual(await savedPage("mirror"), facts);
+    assert.partialDeepStrictEqual(await savedPage("bare"), { title: "Owner/bare", postText: null });
+  });
+
+  const savedPage = async (path: string) => {
+    const { item } = await instance.read("POST", "/api/v1/items", SavedItemResponseSchema, {
+      url: `${SITE}/owner/${path}`,
+    });
+
+    await instance.settledItem(item.id);
+
+    return instance.detail(item.id);
+  };
+
+  const factsOf = (id: number) => [
+    instance.database.rowCount("github_repos", "item_id = ?", id),
+    instance.database.rowCount("search_parts", "item_id = ? and kind = 'repository'", id),
+  ];
+
+  const readAsRepository = async (name: string, page: string) => {
+    const item = await savedPage(name);
+    const address = `${SITE}/owner/${page}`;
+
+    assert.deepEqual(factsOf(item.id), [1, 1]);
+    instance.database.exec(
+      "update items set normalized_url = ?, original_url = ? where id = ?",
+      address,
+      address,
+      item.id,
+    );
+
+    return item.id;
+  };
+
+  describe("a page inside a repository", () => {
+    beforeEach(() => {
+      vi.spyOn(instance.core.network, "get").mockImplementation(github.network.get);
+      instance.database.exec("delete from items");
+    });
+
+    it("gets its own text and no facts of the repository", async () => {
+      const item = await savedPage("mirror/issues/5");
+
+      assert.partialDeepStrictEqual(item, { kind: "article", stars: null, repository: null });
+      assert.match(item.postText ?? "", /The export stops when a title holds a colon/u);
+      assert.deepEqual(factsOf(item.id), [0, 0]);
+    });
+
+    it("loses the facts that an earlier fetch stored, once its own text is read", async () => {
+      const id = await readAsRepository("bare", "mirror/issues/6");
+      const item = await savedPage("mirror/issues/6");
+
+      assert.partialDeepStrictEqual(item, { id, kind: "article", stars: null, repository: null });
+      assert.deepEqual(factsOf(id), [0, 0]);
+    });
+
+    it("keeps its text and its facts when the page holds no better text", async () => {
+      const id = await readAsRepository("mirror", "mirror/issues/7");
+      const item = await savedPage("mirror/issues/7");
+
+      assert.partialDeepStrictEqual(item, { id, kind: "github-repo", stars: 12 });
+      assert.equal(item.postText, README);
+      assert.deepEqual(factsOf(id), [1, 1]);
+    });
+
+    it("is saved when only the token can read its repository", async () => {
+      const item = await savedPage("private/issues/1");
+
+      assert.partialDeepStrictEqual(item, { repository: null, postText: null });
+      assert.equal(instance.database.rowCount("waiting_links"), 0);
+    });
   });
 
   it("asks nothing with a saved token that it cannot open, and names the token", async () => {

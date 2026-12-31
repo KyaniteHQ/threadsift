@@ -5,7 +5,7 @@ import type { Repository } from "../../../core/contract/item-detail-wire.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { githubRepos, items } from "../../../core/schema/schema.ts";
 import type { Fetched } from "../../source/core/details.ts";
-import { repositoryPartWrites } from "./search.ts";
+import { itemPartsDropped, repositoryPartWrites } from "./search.ts";
 
 export const REPOSITORY_COLUMNS = {
   description: githubRepos.description,
@@ -27,6 +27,16 @@ export function repositoryWrites(
       .values({ itemId, ...repository })
       .onConflictDoUpdate({ target: githubRepos.itemId, set: repository }),
     ...repositoryPartWrites(db, eq(items.id, itemId), repository),
+  ];
+}
+
+export function repositoryDropped(
+  db: Database,
+  itemId: number,
+): ReadonlyArray<BatchItem<"sqlite">> {
+  return [
+    db.delete(githubRepos).where(eq(githubRepos.itemId, itemId)),
+    itemPartsDropped(db, eq(items.id, itemId), ["repository"]),
   ];
 }
 
