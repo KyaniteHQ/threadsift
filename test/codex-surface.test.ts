@@ -66,6 +66,15 @@ it.each([
     const cli = await fakeCodex(folder.path, { ...fake, exec: ANSWERS });
 
     assert.equal(await cli.surfacesPass(), fake.passes);
+
+    const digest = callsOf(folder.path, " debug prompt-input ").filter((call) =>
+      call.includes(NO_PICTURES),
+    );
+
+    assert.deepEqual(
+      digest.map((call) => call.includes("model_reasoning_effort=medium")),
+      [true],
+    );
   },
 );
 

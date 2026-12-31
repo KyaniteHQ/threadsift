@@ -88,9 +88,17 @@ class CodexCli extends SlottedCli {
   }
 
   async surfacesPass(): Promise<boolean> {
-    const config = this.pictureConfig();
+    const text = this.resolve({ provider: CODEX_PROVIDER, choice: "recommended" });
+
+    if (text.kind === "refused") return false;
+
+    const runs = [
+      { purpose: "text", config: text },
+      { purpose: "picture", config: this.pictureConfig() },
+    ] as const;
+
     const refusals = await Promise.all(
-      (["text", "picture"] as const).map((purpose) =>
+      runs.map(({ purpose, config }) =>
         inRunFolders((folders) =>
           this.unsafeSurface(folders, config, purpose, this.shutdown.signal),
         ),
