@@ -64,6 +64,11 @@ export const ItemBaseSchema = z.object({
     .nonnegative()
     .describe("How many Highlights are kept but have no place in the current text."),
   xNote: z.enum(X_READ_NOTES).nullable(),
+  readDaily: z
+    .boolean()
+    .describe(
+      "True when the Item is an X post without content that Threadsift reads by itself once its reader works again. It asks for one such post a day. False after a paid read, which only the owner repeats.",
+    ),
   opened: z.boolean().describe("True once the owner has opened the Item in the web app."),
   stars: z.number().int().nonnegative().nullable(),
   commentCount: CommentCountSchema.nullable(),

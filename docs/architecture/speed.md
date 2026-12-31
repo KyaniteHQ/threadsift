@@ -36,6 +36,7 @@ Then compare the answers, the stored rows and the files of the old and the new c
 - Whether a Digest covers a thread is decided once for each thread, not for each comment. A search counts Sources, Topics and Tags from one match.
 - An article's excerpt parses only the first paragraph, and `coverExcerptOfPair` keeps the newest results.
 - Look at a text's length before counting its bytes (`isLongerThan`). Long threads meet several size limits for each comment.
+- A library row off screen is not laid out or painted (`content-visibility` on `.it`). With 302 rows on a phone slowed 4 times, a change of the text size went from about 340 ms to about 75 ms. The Item closes on the same place of the list. The rule sits on the row and not on its `li`, because a Gallery row reaches past the `li` and would be cut.
 - The search box waits before it asks, and a term matches at the start of a word only. The Worker finishes a read the browser gave up, and repeated broad matches blocked Node for 12 seconds on 4,000 Items.
 - A reload of the library reads every loaded page again. Refreshing only the first page left stale, misordered and missing rows.
 

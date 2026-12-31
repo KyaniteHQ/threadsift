@@ -162,7 +162,7 @@ const resumeRoute = createRoute({
   responses: {
     202: jsonBody(
       StartedRestoreSchema.pick({ id: true }),
-      `The restore was \`paused\` (a unit failed ${String(MAX_ATTEMPTS)} times), so it is \`running\` again and a job continues from the cursor of its last committed unit. It ends \`done\` with the rows an uninterrupted run writes.`,
+      `The restore was \`paused\` (a unit failed ${String(MAX_ATTEMPTS)} times, also in a second round some minutes later), so it is \`running\` again and a job continues from the cursor of its last committed unit. It ends \`done\` with the rows an uninterrupted run writes.`,
     ),
     400: jsonBody(RestoreErrorSchema, RESUME_WITHOUT_PARTS),
     ...accessRefusals(OWNER),

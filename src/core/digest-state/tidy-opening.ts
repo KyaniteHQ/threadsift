@@ -16,7 +16,7 @@ const DIGESTS_MIN = 10;
 
 const QUIET_MS = 10 * MINUTE_MS;
 
-function worthTidying(db: Database, now: number): SQL {
+function worthTidying(db: Database, now: number, owed: SQL): SQL {
   const newest = db
     .select({ at: digests.createdAt })
     .from(digests)
@@ -25,14 +25,16 @@ function worthTidying(db: Database, now: number): SQL {
 
   return sql`${and(
     providerSet(),
-    sql`(select count(*) = ${DIGESTS_MIN} and max(created_at) <= ${now - QUIET_MS} and sum(created_at > coalesce(${lastRunOf(TIDY_TASK)}, 0)) >= ${NEW_DIGESTS_MIN} from ${newest})`,
+    sql`(select count(*) = ${DIGESTS_MIN} and max(created_at) <= ${now - QUIET_MS} and ${owed} from ${newest})`,
     holdsNoRow(db, jobs, sql`${jobs.kind} in ('tidy', 'related_pick') and ${jobOpen()}`),
   )}`;
 }
 
-export function openingTidying(db: Database, now: number) {
+const ENOUGH_NEW = sql`sum(created_at > coalesce(${lastRunOf(TIDY_TASK)}, 0)) >= ${NEW_DIGESTS_MIN}`;
+
+export function openingTidying(db: Database, now: number, owed: SQL = ENOUGH_NEW) {
   return [
-    claimingRun(db, TIDY_TASK, now, DAY_MS, worthTidying(db, now)),
+    claimingRun(db, TIDY_TASK, now, DAY_MS, worthTidying(db, now, owed)),
     openingItemJob(db, {
       kind: "tidy",
       now,

@@ -141,9 +141,11 @@ describe("changes made while an Export runs are in its zip, however many there a
     const id = await paste(instance, "lost", { title: "Before" });
     const { images } = imagesOf(id, 1, 1, 10);
 
-    instance.database.exec(
-      "create trigger retry_now after update of state on jobs when new.state = 'queued' and new.kind = 'export' begin update jobs set next_attempt_at = 0 where id = new.id; end",
-    );
+    for (const queued of ["update of state", "insert"]) {
+      instance.database.exec(
+        `create trigger "retry after ${queued}" after ${queued} on jobs when new.state = 'queued' and new.kind = 'export' begin update jobs set next_attempt_at = 0 where id = new.id; end`,
+      );
+    }
 
     const { status } = await exportChanging(instance, async () => {
       await storeImages(instance, { itemId: id, images });

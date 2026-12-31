@@ -15,7 +15,7 @@ aliases: ["A *plain* title"]
 source: "reddit"
 url: "https://www.reddit.com/comments/abc"
 author: "asker"
-community: "science"
+community: "r/science"
 posted: "2023-11-14T22:13:20.000Z"
 saved: "2023-11-14T22:15:00.000Z"
 fetched: ""
@@ -51,9 +51,9 @@ What the owner wrote.
 
 ## Original post
 
-The post.
-
-![shot](img-1-0-0.png)
+\`\`\`
+A *pasted* post.
+\`\`\`
 
 ## Comments
 
@@ -120,7 +120,7 @@ describe("the layout of an Item note", () => {
           { exact: "A sentence that is gone", note: "Ask *Selin*\nabout it.", found: false },
         ],
         note: "What the owner wrote.",
-        postText: `The post.\n\n![shot](${FILE_ROUTE}${IMAGE})`,
+        postText: "A *pasted* post.",
         storedImages: [IMAGE],
         comments: [
           {

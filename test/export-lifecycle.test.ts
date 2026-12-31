@@ -114,11 +114,11 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     );
   });
 
-  it("fails with gave-up after 3 attempts at a slice that cannot ask the store for a file", async () => {
+  it("fails with gave-up after two rounds of 3 attempts at a slice that cannot ask the store for a file", async () => {
     const attempts = loggedAttempts("export");
 
     assert.equal((await failedExport()).failure, "gave-up");
-    assert.deepEqual(attempts(), [1, 2, 3]);
+    assert.deepEqual(attempts(), [1, 2, 3, 1, 2, 3]);
   });
 
   it("fails and gives no zip when its saved position is no part of an Export", async () => {

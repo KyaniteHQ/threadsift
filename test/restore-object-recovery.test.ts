@@ -14,32 +14,42 @@ import {
 } from "./restore-fixtures.ts";
 import { fresh, savedText, text } from "./restore-generation-fixtures.ts";
 
+function losingAcknowledgements(
+  files: Awaited<ReturnType<typeof fresh>>["core"]["files"],
+  loses: (key: string) => boolean,
+) {
+  const put = files.put.bind(files);
+
+  return vi.spyOn(files, "put").mockImplementation(async (...args: Parameters<typeof put>) => {
+    await put(...args);
+
+    if (args[0].startsWith("objects/") && loses(args[0])) {
+      throw new Error("Write acknowledgement lost");
+    }
+  });
+}
+
 async function paused(t: TestContext) {
   const { zip, id: item } = await savedText(await fresh(t));
   const target = await fresh(t);
   const id = await uploadedRestore(target, zip);
   const path = "/api/restore/" + String(id);
   const { files } = target.core;
-  const put = files.put.bind(files);
   const names = new Set<string>();
-  const fail = vi
-    .spyOn(files, "put")
-    .mockImplementation(async (...args: Parameters<typeof put>) => {
-      await put(...args);
-      if (args[0].startsWith("objects/")) {
-        names.add(args[0]);
-        throw new Error("Write acknowledgement lost");
-      }
-    });
+  const fail = losingAcknowledgements(files, (key) => {
+    names.add(key);
+
+    return true;
+  });
   assert.equal((await target.send("POST", path + "/start")).status, 202);
   const status = await settledAfterRetries(target, "paused");
   fail.mockRestore();
   assert.equal(status.resumable, true);
-  assert.equal(names.size, 3);
+  assert.equal(names.size, 6);
   return { target, path, item, names, files };
 }
 
-it("resumes with fresh files after three lost acknowledgements and collects only failed attempts", async (t) => {
+it("resumes with fresh files after six lost acknowledgements and collects only failed attempts", async (t) => {
   const { target, path, item, names, files } = await paused(t);
   assert.equal((await target.send("POST", path + "/resume")).status, 202);
   const done = await restoredDone(target);
@@ -48,6 +58,24 @@ it("resumes with fresh files after three lost acknowledgements and collects only
   const keys = await listedKeys(files, "objects/");
   assert.equal(keys.length, 1);
   assert.ok(keys.every((key) => !names.has(key)));
+  assert.equal((await target.detail(item)).postText, text);
+});
+
+it("tries again by itself 10 minutes after three lost acknowledgements, before it asks", async (t) => {
+  const { zip, id: item } = await savedText(await fresh(t));
+  const target = await fresh(t);
+  let lost = 0;
+
+  losingAcknowledgements(target.core.files, () => {
+    if (lost === 3) return false;
+
+    lost += 1;
+
+    return true;
+  });
+  await startedRestore(target, zip);
+  await settledAfterRetries(target, "done");
+  assert.equal(lost, 3);
   assert.equal((await target.detail(item)).postText, text);
 });
 

@@ -7,7 +7,7 @@ export interface ReadyGrokBot extends OpenedGrokBot {
   readonly key: string;
 }
 
-type GrokBotConnection =
+export type GrokBotConnection =
   | ({ readonly kind: "ready" } & ReadyGrokBot)
   | { readonly kind: "unready"; readonly reason: GrokBotUnreadyReason };
 

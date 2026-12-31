@@ -171,6 +171,7 @@ One token is off the scale: `--link-pad`, which fills a link up to the size of a
 - Nothing reaches past the page's edge or scrolls the page sideways. Text that is cut short can be read whole somewhere.
 - A display face whose capitals sit off the middle of their line gets corrected metrics in `design/system/faces/`, or every row it shares looks crooked.
 - **The Still Root Rule.** The app root never scrolls. Only the page under the masthead does.
+- In the `narrow` band the bar at the top and the tabs at the bottom lie over the page. They slide away while a person scrolls down and return on the first scroll up. They stay while the keyboard focus, an open menu or a Paste card is in the bar.
 - **The Own Width Rule.** Layout follows the app's width through `data-bp` or a container query, never a media query for width, so a preview can draw the phone form in a wide window. The bands are the `--bp-*` tokens, in `rem`, so a person who asks the browser or the system for larger text gets the narrower form sooner; smaller text than the default changes no band. Order their rules from the widest to the narrowest, because a narrow app is in every wider band too.
 - Nothing moves when a picture, a notice, a message or a scrollbar arrives late. Reserve its room.
 

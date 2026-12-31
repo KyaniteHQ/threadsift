@@ -75,6 +75,9 @@
 
 ### Changed
 
+- On a phone, the bar at the top and the tabs at the bottom slide away while you scroll down, and come back as soon as you scroll up. In the Reader the top bar does the same.
+- The library opens in one piece. Before, the notices and the waiting links arrived after the list and pushed it down.
+- A long library reacts faster on a slow device, because rows off screen are not drawn.
 - The Reader's title is the page's main heading and its sections follow in order, so a screen reader can jump through them. Each Settings section names itself in the title of the tab. The entries of the Contents are links. The browser's own search finds text in folded replies and unfolds them.
 - On a phone the fields and buttons of a form are a little taller. The box of a Highlight starts with **Add a note**.
 - A Digest says less. It holds a title, a Topic, up to 3 Tags, at most 5 Key points of one sentence each, and at most 3 lines **From the comments**, each saying what one Kept comment adds. A Kept comment shorter than its line shows without one. The Reader leaves out a part with nothing to say, and a post under 600 characters in your language gets no Key points. The list shows no Summary. Items you saved before keep their Key points until their next Digest.
@@ -124,6 +127,10 @@
 
 ### Fixed
 
+- A planned restart of the container no longer counts as a crash. Three restarts during one long task ended that task before.
+- An Export or a Restore that failed three times on one step now tries again by itself 10 minutes later, before it asks you.
+- Related Items and Tidying that ran out of tries are tried again a day later, twice at most. They stopped without a word before.
+- The log now says when Threadsift gave up a task, and which tasks a crash cut off.
 - A paid read of an X post goes on where it stopped after a crash, a restart or a failed save. Threadsift stores each answer when it arrives and no longer asks you to pay for the whole post again. Only a call whose answer never arrived is lost.
 - A restored library no longer pays by itself for an X post that you had already paid for.
 - The daily check of X posts gives back the part of its limit that it did not spend, also when Threadsift stopped at the end of a check.
@@ -195,9 +202,19 @@
 - A failed token revoke is always reported. Before, pressing Cancel, Escape or another token while it ran hid the failure.
 - The place you reached in an Item is sent again when you leave it within 5 minutes, if saving it failed before.
 - The sign-in page no longer asks the Instance without end when the computer's clock was set back. The same goes for an open page after a Restore.
+- A Digest that failed because no Provider was ready is made once the Provider works again, without a new save. When a saved key could not be opened for a while, X posts that Threadsift hasn’t read yet and missing Digests start within minutes after it opens.
+- The library page names only the X reader that is in use, with the number of all X posts that are still to be read. An X post says that Threadsift tries again every day only when it does, and `readDaily` of the Item API tells it. **Verify token** also updates the warning about low X API credit.
+- **Verify** says that the settings of Grok Bot changed during the test, where it said that Grok Bot could not be reached. `POST /api/settings/ai/verify` and the test task answer `settings-changed`.
+- The Markdown file of an Item in an Export holds the comments that the Reader shows, also without a Digest, names the community as `r/name`, and keeps the pasted text of a Reddit post as you pasted it.
+- A pasted text with a NUL character reaches the AI whole. The search finds a Reddit link only by the community that the Item shows.
+- A Digest no longer says how many comments the agent read after the Daily check removed one of them. The line of a tidying keeps its number of Items when you delete one.
+- The browser bar has the background colour of the chosen Theme and Style.
 
 ### Security
 
+- The browser now refuses any script text that code writes into the page (Trusted Types), and the camera, microphone, location and other device features that Threadsift does not use. What it refuses goes to your Instance's log as `browser-report`, without queries or foreign addresses.
+- Signing out also clears the browser's stored copies of the Instance's pages, so Back shows none of them.
+- On Cloudflare the Instance tells browsers to use HTTPS only, for a year. A container does not, because the setting would also reach other apps on the same host name; set it in your proxy.
 - The Export's Item notes write a link, a link reference definition or an unstored image as plain text when its address is not http, https, mailto, a `#` anchor in the same note or a stored file. A saved `javascript:`, `obsidian:` or `file:` link no longer acts in Obsidian or on GitHub. A comment indented with tabs no longer becomes raw HTML in a note.
 - Link text in an X post that holds `$'` or `` $` `` no longer makes the shown text grow.
 - Only the agent token that Bot setup created can report the bot's install, so another token can no longer hide a bot that is behind or refused.

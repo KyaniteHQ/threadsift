@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 
 import { elapsedDeadline } from "../../../core/contract/deadline.ts";
 import type { ElapsedDeadline } from "../../../core/contract/deadline.ts";
+import { RUN_AGAIN_AFTER_MS } from "../../../core/contract/job-contract.ts";
 import {
   RESTORE_JOB_MS,
   RESTORE_UNIT_DEADLINE_MS,
@@ -144,5 +145,6 @@ async function attemptUnits(ports: JobPorts, job: RestoreJob): Promise<JobOutcom
 export const restoreHandler = defineJob("restore", {
   deadlineMs: RESTORE_UNIT_DEADLINE_MS,
   attempt: attemptUnits,
+  laterMs: RUN_AGAIN_AFTER_MS,
   exhausted: (db, { restoreId }) => attemptsExhausted(db, restoreId),
 });

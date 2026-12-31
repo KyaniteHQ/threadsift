@@ -13,6 +13,7 @@ import {
   sessionSent,
 } from "../../../http/session-cookie.ts";
 import { heldScopes } from "../../../http/token-scopes.ts";
+import { SIGNED_OUT_HEADERS } from "../../../http/web-headers.ts";
 import type { LogRecovery } from "../core/log-recovery.ts";
 import { activateOwnerKey, changeOwnerKey, resetOwnerKey, setUpOwner } from "../core/owner-keys.ts";
 import type { IssuedKey } from "../core/owner-keys.ts";
@@ -96,6 +97,12 @@ function registerSetupRoutes(app: OpenAPIHono, ports: Ports, recovery: LogRecove
   });
 }
 
+function signedOut(c: Context) {
+  clearSession(c);
+
+  return c.body(null, 204, SIGNED_OUT_HEADERS);
+}
+
 function registerSessionRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(loginRoute, async (c) => {
     const result = await login(ports, c.req.valid("json").key);
@@ -105,9 +112,8 @@ function registerSessionRoutes(app: OpenAPIHono, ports: Ports): void {
 
   app.openapi(logoutAllRoute, async (c) => {
     await evenIfOvertaken(endAllSessions(ports.db));
-    clearSession(c);
 
-    return c.body(null, 204);
+    return signedOut(c);
   });
 
   app.openapi(logoutRoute, async (c) => {
@@ -117,9 +123,7 @@ function registerSessionRoutes(app: OpenAPIHono, ports: Ports): void {
       await endSession(ports, id);
     }
 
-    clearSession(c);
-
-    return c.body(null, 204);
+    return signedOut(c);
   });
 }
 

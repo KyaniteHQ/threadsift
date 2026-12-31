@@ -66,7 +66,7 @@ function lookedUp(
 }
 
 export async function xAnswering(
-  t: TestContext,
+  t: Readonly<Pick<TestContext, "onTestFinished">>,
   instance: Instance,
   answers: Readonly<XAnswers> = {},
 ) {

@@ -5,6 +5,8 @@ import { aiTasks } from "../schema/schema.ts";
 
 export const GROK_BOT_EXECUTOR = "grok-bot";
 
+export const CLI_EXECUTOR = "cli";
+
 export type AiTaskRow = typeof aiTasks.$inferSelect;
 
 const REFUSALS_BEFORE_RESEND = 2;
