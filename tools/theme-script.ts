@@ -4,6 +4,7 @@ import type { Plugin } from "vite";
 
 import { STYLE, THEME } from "../design/system/settings-table.ts";
 import { DARK_SCHEME, PAGE_SETTINGS, STORAGE_KEY } from "../design/system/settings.ts";
+import manifest from "../web/manifest.json" with { type: "json" };
 
 const SERVE_ADDRESS = "/theme-script.js";
 
@@ -22,6 +23,14 @@ function barColours(style: string): Readonly<Record<string, string>> {
 const BAR_COLOURS = Object.fromEntries(STYLE.options.map(({ id }) => [id, barColours(id)]));
 
 const DEFAULT_BAR = BAR_COLOURS[STYLE.default]?.["light"];
+
+const MANIFEST = "manifest.webmanifest";
+
+const MANIFEST_TEXT = JSON.stringify({
+  ...manifest,
+  theme_color: DEFAULT_BAR,
+  background_color: DEFAULT_BAR,
+});
 
 function themeScript(): string {
   const rows = JSON.stringify(
@@ -52,15 +61,22 @@ export function themeScriptPlugin(): Plugin {
         response.setHeader("Content-Type", "text/javascript");
         response.end(source);
       });
+      server.middlewares.use(`/${MANIFEST}`, (_request, response) => {
+        response.setHeader("Content-Type", "application/manifest+json");
+        response.end(MANIFEST_TEXT);
+      });
     },
     buildStart() {
       if (this.environment.mode !== "build") return;
+
+      this.emitFile({ type: "asset", fileName: MANIFEST, source: MANIFEST_TEXT });
 
       const reference = this.emitFile({ type: "asset", name: "theme-script.js", source });
 
       address = `/${this.getFileName(reference)}`;
     },
     transformIndexHtml: () => [
+      { tag: "link", attrs: { rel: "manifest", href: `/${MANIFEST}` }, injectTo: "head" },
       { tag: "meta", attrs: { name: "theme-color", content: DEFAULT_BAR }, injectTo: "head" },
       { tag: "script", attrs: { src: address }, injectTo: "head" },
     ],

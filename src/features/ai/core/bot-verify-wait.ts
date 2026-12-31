@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { ABANDONED_REFUSAL, failedAiTask } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
 import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
-import { refusedAi } from "../../../core/contract/ai-contract.ts";
+import { SETTINGS_CHANGED, refusedAi } from "../../../core/contract/ai-contract.ts";
 import type { AiRefused } from "../../../core/contract/ai-contract.ts";
 import { VerifiedDigestSchema } from "../../../core/contract/ai-settings-contract.ts";
 import type { VerifyResultSchema } from "../../../core/contract/ai-settings-contract.ts";
@@ -37,7 +37,7 @@ export type BotVerdict =
   | Readonly<Pick<AiRefused, "kind" | "status"> & { reason: BotRefusal | "bot-busy" }>
   | { readonly kind: "send-timeout" }
   | { readonly kind: "rejected-answer" }
-  | { readonly kind: "settings-changed" };
+  | { readonly kind: typeof SETTINGS_CHANGED };
 
 export function asVerified(verdict: BotVerdict): Verified {
   switch (verdict.kind) {
@@ -47,8 +47,8 @@ export function asVerified(verdict: BotVerdict): Verified {
     case "send-timeout":
     case "rejected-answer":
       return refusedAi("timeout");
-    case "settings-changed":
-      return { kind: "refused", reason: "settings-changed", status: null };
+    case SETTINGS_CHANGED:
+      return { kind: "refused", reason: SETTINGS_CHANGED, status: null };
     default:
       return verdict satisfies never;
   }
@@ -93,7 +93,7 @@ function timeoutOf(task: Readonly<Pick<AiTaskRow, "sentAt" | "answerRefusals">>)
 }
 
 function refusalOf(task: Readonly<AiTaskRow>): BotVerdict {
-  if (task.refusal === ABANDONED_REFUSAL) return { kind: "settings-changed" };
+  if (task.refusal === ABANDONED_REFUSAL) return { kind: SETTINGS_CHANGED };
 
   const parsed = BotRefusalSchema.safeParse(task.refusal);
   const reason = parsed.success ? parsed.data : "unreachable";

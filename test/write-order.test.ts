@@ -40,7 +40,7 @@ describe("writes of one batch that depend on the write before them", () => {
     const itemId = await namedItem(instance, QUOTED, quoting(QUOTED, POST));
     const outcome = await publishFetched(
       instance.core,
-      { itemId, address: `https://x.com/i/status/${QUOTED}` },
+      { itemId, link: { source: "x", originalUrl: `https://x.com/i/status/${QUOTED}` } },
       {
         concluded: {
           status: "ok",

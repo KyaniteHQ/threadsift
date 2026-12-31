@@ -1,3 +1,4 @@
+import { SETTINGS_CHANGED } from "../../../src/core/contract/ai-contract.ts";
 import type { CliUnavailable } from "../../../src/core/contract/ai-settings-contract.ts";
 import {
   GROK_BOT_FIRST,
@@ -113,7 +114,7 @@ export const AI_TEXT = {
   "bot-error":
     "Grok Bot took the task but reported an error. Check the bot in Grok, then press Verify again.",
   "bot-busy": `Grok Bot already has ${String(GROK_BOT_IN_FLIGHT)} tasks waiting, so Threadsift sent none. Press Verify again later.`,
-  "settings-changed": "Grok Bot’s settings changed during the test. Press Verify again.",
+  [SETTINGS_CHANGED]: "Grok Bot’s settings changed during the test. Press Verify again.",
   "provider-unavailable":
     "This provider isn’t available on this instance. Choose another provider.",
 } as const;

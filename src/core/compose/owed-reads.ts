@@ -19,14 +19,15 @@ import {
   OWED_DIGEST_TASK,
   OWED_X_TASK,
   claimingRun,
+  endedRuns,
   lastRunOf,
-  owedReadsDue,
 } from "../jobs/scheduled-run.ts";
 import type { Database } from "../kernel/database.ts";
 import { evenIfOvertaken } from "../kernel/guards.ts";
 import { grokBotChosen, providerSet } from "../kernel/provider-saved.ts";
+import { among } from "../kernel/sql-expressions.ts";
 import { heldBatch, whileOpen } from "../library-hold/restore-hold.ts";
-import { digests, items } from "../schema/schema.ts";
+import { digests, items, scheduledRuns } from "../schema/schema.ts";
 
 interface Service {
   readonly task: typeof OWED_DIGEST_TASK | typeof OWED_X_TASK;
@@ -62,7 +63,7 @@ async function sweepOwedBy(
   { db, jobs, secrets }: SweepPorts,
   { task, saved, owed, keyUnopened, servedSince, opening }: Readonly<Service>,
   now: number,
-): Promise<void> {
+): Promise<ReadonlyArray<string>> {
   const release = `${task}-release`;
   const claim = lastRunOf(task);
 
@@ -82,13 +83,11 @@ async function sweepOwedBy(
   ]);
 
   if (keyUnopened(await openedXReaders(secrets, readers), provider?.isBot === true)) {
-    await evenIfOvertaken(owedReadsDue(db, task));
-
-    return;
+    return released.length > 0 && claimed.length === 0 ? [release] : [task, release];
   }
 
   if (released.length > 0) {
-    await heldBatch(db, opening(db, owed, now));
+    await evenIfOvertaken(heldBatch(db, opening(db, owed, now)));
   } else if (claimed.length > 0) {
     const [chosen] = await db
       .select({ id: items.id })
@@ -97,20 +96,30 @@ async function sweepOwedBy(
       .orderBy(sql`random()`)
       .limit(1);
 
-    await heldBatch(
-      db,
-      chosen === undefined
-        ? [claimingRun(db, release, now, 0, sql`1`)]
-        : opening(db, sql`${owed} and ${eq(items.id, chosen.id)}`, now),
+    await evenIfOvertaken(
+      heldBatch(
+        db,
+        chosen === undefined
+          ? [claimingRun(db, release, now, 0, sql`1`)]
+          : opening(db, sql`${owed} and ${eq(items.id, chosen.id)}`, now),
+      ),
     );
-  } else return;
+  } else return [];
 
   jobs.wake();
+
+  return [];
 }
 
 export async function sweepOwedReads(ports: SweepPorts, now: number): Promise<void> {
   await whileOpen(async () => {
-    await sweepOwedBy(ports, X_READER, now);
-    await sweepOwedBy(ports, PROVIDER, now);
+    const givenBack = [
+      ...(await sweepOwedBy(ports, X_READER, now)),
+      ...(await sweepOwedBy(ports, PROVIDER, now)),
+    ];
+
+    if (givenBack.length > 0) {
+      await evenIfOvertaken(endedRuns(ports.db, among(scheduledRuns.task, givenBack)));
+    }
   });
 }

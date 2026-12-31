@@ -21,7 +21,7 @@
 - A layout rule starts with `.app[data-style=…]`, because `html` carries `data-style` too and has no `data-bp`.
 - `design/system/faces/cutive.css` repeats Fontsource's Cutive with other ascent and descent values, because the font's own put its capitals a fifth of an em above the middle of the line. `Cutive Fallback` holds the same correction, so change both together.
 - Floating parts draw into the app root or the topmost modal `<dialog>`, never into `body`. There the `data-*` rules do not reach them, and an open dialog makes them inert.
-- The theme script takes the browser bar's colour from the `--bg` of each Style when the app is built, and keeps it equal to the chosen Theme and Style. The manifest holds one colour, so a change to Marker's `--bg` also changes the manifest's `theme_color` and `background_color`. An icon change needs `pnpm run build:icons`. No check covers either.
+- The theme script takes the browser bar's colour from the `--bg` of each Style when the app is built, and keeps it equal to the chosen Theme and Style. The build also writes the colour of the default look into the manifest (`web/manifest.json`), which can hold only one. An icon change needs `pnpm run build:icons`. No check covers either.
 
 ## smart-fonts faces
 

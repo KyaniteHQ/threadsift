@@ -24,7 +24,7 @@ import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
 import { xApiSettings } from "../../../core/schema/schema.ts";
-import { CREDITS_PATH, balanceMicrosOf, balanceUsdOf } from "./x-api-credits.ts";
+import { CREDITS_PATH, balanceOf } from "./x-api-credits.ts";
 import { meteredUsageRead } from "./x-api-metered.ts";
 import { spentOn, utcDayOf } from "./x-api-spend.ts";
 import { balanceForgotten, balanceLearned } from "./x-check-state.ts";
@@ -221,14 +221,13 @@ export async function verifyXApiToken(
 
   if (answer.kind === "refused") return refusedXApi(answer.reason, answer.status);
 
-  const balanceUsd = balanceUsdOf(answer.text);
-  const micros = balanceMicrosOf(answer.text);
+  const balance = balanceOf(answer.text);
 
-  if (balanceUsd === null || micros === null) return refusedXApi("api-answer-refused");
+  if (balance === null) return refusedXApi("api-answer-refused");
 
   const sameToken = sql`exists (select 1 from ${xApiSettings} where ${xApiSettings.sealedToken} = ${sealed})`;
 
-  await evenIfOvertaken(balanceLearned(ports.db, micros, sameToken));
+  await evenIfOvertaken(balanceLearned(ports.db, balance.micros, sameToken));
 
-  return { kind: "verified", balanceUsd };
+  return { kind: "verified", balanceUsd: balance.usd };
 }

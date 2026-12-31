@@ -15,24 +15,25 @@ import type { OpenedGrokBot } from "../../ai/core/grok-bot-settings.ts";
 import { loadXApi, xApiAuthOf } from "./x-api-token.ts";
 import type { XApiAuth, XApiSaved } from "./x-api-token.ts";
 import { hasOpenIntakeTask } from "./x-intake-state.ts";
-import { autoReaderOf, chosenXReader, xBotState, xReaderRead } from "./x-settings.ts";
+import { autoReaderOf, botStateOf, chosenXReader, xBotState, xReaderRead } from "./x-settings.ts";
 
 type ReaderPorts = Pick<Ports, "db" | "secrets">;
 
-type OtherRoute =
+type Route =
   | { readonly kind: typeof X_READER_BOT }
+  | { readonly kind: typeof X_READER_API; readonly token: string }
   | { readonly kind: "none"; readonly note: XReadNote | null };
 
+type ApiRoute = Extract<Route, { readonly kind: typeof X_READER_API }>;
+
 export type XRoute =
-  | OtherRoute
-  | {
-      readonly kind: typeof X_READER_API;
-      readonly token: string;
+  | Exclude<Route, ApiRoute>
+  | (ApiRoute & {
       readonly limits: XApiSaved["limits"];
       readonly changed: Readonly<SQL>;
-    };
+    });
 
-const BOT: OtherRoute = { kind: X_READER_BOT };
+const BOT = { kind: X_READER_BOT } as const;
 
 const NOTE_OF_API_STATE = {
   none: "api-not-set-up",
@@ -48,10 +49,8 @@ const NOTE_OF_BOT_STATE = {
 
 interface States {
   readonly bot: XBotState;
-  readonly api: XApiAuth["kind"];
+  readonly api: XApiAuth;
 }
-
-type StateRoute = OtherRoute | { readonly kind: typeof X_READER_API };
 
 const READER_SETTINGS = sql<string>`json_array((select ${xSettings.reader} from ${xSettings}), (select json_array(${xApiSettings.sealedToken}, ${xApiSettings.itemLimitMicros}, ${xApiSettings.dayLimitMicros}) from ${xApiSettings}), (select json_array(${grokBotSettings.sealedKey}, ${grokBotSettings.updatedAt}) from ${grokBotSettings}))`;
 
@@ -61,20 +60,22 @@ async function changedSinceNow({ db }: Readonly<Pick<ReaderPorts, "db">>): Promi
   return sql`${READER_SETTINGS} is not ${seen?.settings ?? null}`;
 }
 
-function apiRoute(api: States["api"]): StateRoute {
-  return api === "token" ? { kind: X_READER_API } : { kind: "none", note: NOTE_OF_API_STATE[api] };
+function apiRoute(api: XApiAuth): Route {
+  return api.kind === "token"
+    ? { kind: X_READER_API, token: api.token }
+    : { kind: "none", note: NOTE_OF_API_STATE[api.kind] };
 }
 
-function noReader({ bot, api }: States): StateRoute {
-  if (api === "unreadable") return apiRoute(api);
+function noReader({ bot, api }: States): Route {
+  if (api.kind === "unreadable") return apiRoute(api);
 
   const lost = bot === "secret-missing" || bot === "unreadable";
 
   return { kind: "none", note: lost ? NOTE_OF_BOT_STATE[bot] : null };
 }
 
-function autoRoute(states: States): StateRoute {
-  switch (autoReaderOf({ bot: states.bot, apiSaved: states.api === "token" }).reader) {
+function autoRoute(states: States): Route {
+  switch (autoReaderOf({ bot: states.bot, apiSaved: states.api.kind === "token" }).reader) {
     case X_READER_BOT:
       return BOT;
     case X_READER_API:
@@ -86,7 +87,7 @@ function autoRoute(states: States): StateRoute {
   }
 }
 
-function routeOf(choice: XReaderChoice, states: States): StateRoute {
+function routeOf(choice: XReaderChoice, states: States): Route {
   const { bot, api } = states;
 
   switch (choice) {
@@ -113,13 +114,9 @@ export async function xRouteOf(
     xBotState(ports),
     loadXApi(ports),
   ]);
-  const route = routeOf(choice, { bot, api: auth.kind });
+  const route = routeOf(choice, { bot, api: auth });
 
-  if (route.kind !== X_READER_API) return route;
-
-  return auth.kind === "token"
-    ? { kind: X_READER_API, token: auth.token, limits, changed }
-    : { kind: "none", note: NOTE_OF_API_STATE[auth.kind] };
+  return route.kind === X_READER_API ? { ...route, limits, changed } : route;
 }
 
 export function xReaderReads(db: Database) {
@@ -155,11 +152,7 @@ export async function openedXReaders(
     xApiAuthOf(secrets, savedApi?.sealed),
     openedGrokBot(secrets, savedBot),
   ]);
-  const connection = connectionOf(secrets, bot);
-  const route = routeOf(choice, {
-    bot: connection.kind === "ready" ? "ready" : connection.reason,
-    api: api.kind,
-  });
+  const route = routeOf(choice, { bot: botStateOf(connectionOf(secrets, bot)), api });
 
   return {
     choice,

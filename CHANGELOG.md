@@ -195,8 +195,8 @@
 - A failed token revoke is always reported. Before, pressing Cancel, Escape or another token while it ran hid the failure.
 - The place you reached in an Item is sent again when you leave it within 5 minutes, if saving it failed before.
 - The sign-in page no longer asks the Instance without end when the computer's clock was set back. The same goes for an open page after a Restore.
-- A Digest that failed because no Provider was ready is made once the Provider works again, without a new save. When a saved key could not be opened for a while, waiting links and Digests start within minutes after it opens.
-- The library page names only the X reader that is in use, with the number of all links that wait. A saved X link says that Threadsift tries again every day only when it does, and `readDaily` of the Item API tells it. **Verify token** also updates the warning about low X API credit.
+- A Digest that failed because no Provider was ready is made once the Provider works again, without a new save. When a saved key could not be opened for a while, X posts that Threadsift hasn’t read yet and missing Digests start within minutes after it opens.
+- The library page names only the X reader that is in use, with the number of all X posts that are still to be read. An X post says that Threadsift tries again every day only when it does, and `readDaily` of the Item API tells it. **Verify token** also updates the warning about low X API credit.
 - **Verify** says that the settings of Grok Bot changed during the test, where it said that Grok Bot could not be reached. `POST /api/settings/ai/verify` and the test task answer `settings-changed`.
 - The Markdown file of an Item in an Export holds the comments that the Reader shows, also without a Digest, names the community as `r/name`, and keeps the pasted text of a Reddit post as you pasted it.
 - A pasted text with a NUL character reaches the AI whole. The search finds a Reddit link only by the community that the Item shows.

@@ -264,6 +264,26 @@ describe("the reads that a broken service owes", () => {
     assert.deepEqual([asked.length, texts()], [3, 3]);
   });
 
+  it("all start in the first minute after the key opens, when one was read just before it stopped to open", async () => {
+    await started();
+    await tokenSaved();
+    owing(null, null, null);
+    answers = READ;
+    await minute();
+    assert.equal(asked.length, 1);
+
+    const { secrets } = instance.core;
+
+    Object.assign(instance.core, { secrets: await sealedSecrets("1".repeat(64)) });
+    await minute();
+    await minute();
+    assert.equal(asked.length, 1);
+
+    Object.assign(instance.core, { secrets });
+    await minute();
+    assert.deepEqual([asked.length, texts()], [3, 3]);
+  });
+
   it("include a request that never left, on the next day and after the token is saved again", async () => {
     const closed = await listening(() => new Response());
 

@@ -1,3 +1,4 @@
+import { isTriedDaily } from "../../../src/core/contract/x-read-note.ts";
 import type { XReadNote } from "../../../src/core/contract/x-read-note.ts";
 import type { XBotState, XReaderChoice } from "../../../src/core/contract/x-settings-contract.ts";
 import { X_API_NOTICES, X_API_TEXT } from "./x-api-text.ts";
@@ -68,16 +69,6 @@ export const X_NOTICES: Readonly<Record<XNoticeKey, string>> = {
   "x-kept": "This post couldn’t be read, so the saved copy was kept.",
 };
 
-const TRIED_DAILY: ReadonlySet<string> = new Set<XReadNote>([
-  "bot-timed-out",
-  "bot-failed",
-  "api-key-rejected",
-  "api-not-enrolled",
-  "api-ip-blocked",
-  "api-out-of-credits",
-  "api-unreachable",
-]);
-
 export function dailyNote(cause: string | null): string | null {
-  return cause !== null && TRIED_DAILY.has(cause) ? "Threadsift tries again every day." : null;
+  return isTriedDaily(cause) ? "Threadsift tries again every day." : null;
 }
