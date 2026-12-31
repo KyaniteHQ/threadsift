@@ -23,7 +23,7 @@ export function HighlightsMain({ look, filtering, state, loadMore }: HighlightsM
   }, [clear]);
 
   return (
-    <main className="pg-col" aria-busy={state.status === "loading"}>
+    <div className="pg-col" aria-busy={state.status === "loading"}>
       <HighlightsTools state={state} look={look} field={field} filtering={filtering} />
       <HighlightsBody state={state} filters={filters} loadMore={loadMore} clearAll={clearAll} />
       <SettledAnnouncement
@@ -33,6 +33,6 @@ export function HighlightsMain({ look, filtering, state, loadMore }: HighlightsM
             : null
         }
       />
-    </main>
+    </div>
   );
 }

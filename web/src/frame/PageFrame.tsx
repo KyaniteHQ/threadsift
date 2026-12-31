@@ -54,9 +54,9 @@ export function PageBody({
   children,
 }: Readonly<{ column: Column; inert?: boolean; children: ReactNode }>) {
   return (
-    <div className="pg" data-column={column} inert={inert}>
+    <main className="pg" data-column={column} inert={inert}>
       {children}
-    </div>
+    </main>
   );
 }
 

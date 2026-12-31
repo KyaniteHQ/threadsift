@@ -16,6 +16,7 @@ import { repliesLabel, repliesToggleLabel } from "./reader-text.ts";
 import { CommentNote } from "./ReaderNote.tsx";
 import { useCommentPages } from "./use-comment-pages.ts";
 import type { Branch } from "./use-comment-pages.ts";
+import { useFindable } from "./use-findable.ts";
 
 function depthStyle(depth: number): CSSProperties {
   return Object.fromEntries([["--d", depth]]);
@@ -56,11 +57,20 @@ function Replies({
   branches,
   load,
   source,
-}: Readonly<{ branches: ReadonlyArray<Branch> } & Omit<RowProps, "branch">>) {
+  open = true,
+  unfold,
+}: Readonly<
+  { branches: ReadonlyArray<Branch>; open?: boolean; unfold?: () => void } & Omit<
+    RowProps,
+    "branch"
+  >
+>) {
+  const list = useFindable(open, unfold);
+
   if (branches.length === 0) return null;
 
   return (
-    <ol role="list" className="tree">
+    <ol ref={list} role="list" className="tree">
       {branches.map((branch) => (
         <li key={branch.node.id} className="cm" style={depthStyle(branch.node.depth)}>
           <div className="cm-row" tabIndex={-1}>
@@ -105,6 +115,10 @@ function Thread({ branch, load, source, count }: RowProps & Readonly<{ count: nu
     setOpen((now) => !now);
   }, [setOpen]);
 
+  const unfold = useCallback(() => {
+    setOpen(true);
+  }, [setOpen]);
+
   const folds = !deferred && count > 0;
 
   return (
@@ -114,7 +128,7 @@ function Thread({ branch, load, source, count }: RowProps & Readonly<{ count: nu
         {open ? null : <p className="cm-hidden">{repliesLabel(count)}</p>}
         {folds ? <FoldButton node={node} open={open} toggle={toggle} /> : null}
       </div>
-      {open ? <Replies branches={replies} load={load} source={source} /> : null}
+      <Replies branches={replies} load={load} source={source} open={open} unfold={unfold} />
     </li>
   );
 }
@@ -139,9 +153,9 @@ function CommentTree({
 
   return (
     <section id={id} className="rd-comments">
-      <h3 ref={heading} className="rd-h" tabIndex={-1}>
+      <h2 ref={heading} className="rd-h" tabIndex={-1}>
         {COMMENTS_TITLE}
-      </h3>
+      </h2>
       <CommentNote
         item={item}
         note={note}

@@ -250,7 +250,7 @@
   text-wrap: balance;
 }
 .pg[data-column="page"] {
-  --ctl-h: var(--target);
+  --ctl-h: var(--form-target);
   --field-h: var(--field-h-l);
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { Ref } from "react";
 
 import { SETTINGS } from "../base/access-text.ts";
@@ -6,7 +6,7 @@ import { useFlow } from "../base/use-flow.ts";
 import { useEscape, useFocusOnMount } from "../base/use-form.ts";
 import { Alert } from "./Alert.tsx";
 import { CLOSED, reduceConfirm } from "./confirm-flow.ts";
-import { ASK, SETTING_ACTIONS } from "./SettingParts.tsx";
+import { ASK, ASK_QUESTION, SETTING_ACTIONS } from "./SettingParts.tsx";
 import { DANGER_BUTTON, QUIET_BUTTON } from "./SwapButton.tsx";
 import { SwapText } from "./SwapText.tsx";
 
@@ -95,7 +95,6 @@ export function ConfirmAction({
   failure,
   act,
 }: Texts & { readonly act: Action }) {
-  const title = useId();
   const { flow, cancelButton, trigger, group, ask, cancel, confirm, pending } =
     useConfirmation(act);
 
@@ -106,10 +105,8 @@ export function ConfirmAction({
           {label}
         </button>
       ) : (
-        <fieldset ref={group} className={ASK} aria-labelledby={title} aria-busy={pending}>
-          <p id={title} className="m-0 text-body">
-            {question}
-          </p>
+        <fieldset ref={group} className={ASK} aria-busy={pending}>
+          <legend className={ASK_QUESTION}>{question}</legend>
           <Answers
             label={label}
             busyLabel={busyLabel}

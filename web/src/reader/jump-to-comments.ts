@@ -27,7 +27,7 @@ export function handOverFocus(to: HTMLElement): void {
 const pending = new WeakMap<Element, () => void>();
 
 function headingIn(reader: Element): HTMLElement | null {
-  return reader.querySelector<HTMLElement>(".rd-comments h3");
+  return reader.querySelector<HTMLElement>(".rd-comments .rd-h");
 }
 
 function isLoading(reader: Element): boolean {

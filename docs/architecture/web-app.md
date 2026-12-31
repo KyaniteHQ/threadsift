@@ -36,7 +36,7 @@ Every write names a deadline, because Chromium keeps an unanswered POST open for
 
 ## Addresses and history
 
-- Only `useRouting` writes browser history. The back control pushes an entry instead of calling `history.back()`, because the entry behind an Item can be any page.
+- Only `useRouting` writes browser history. The back control pushes an entry instead of calling `history.back()`, because the entry behind an Item can be any page. An entry of the Contents is a link to its section, so it can be opened in a new tab and read as a link, but a plain press only scrolls and writes no history.
 - Late work keeps the number of the visit it started in, because Back can reach an equal address.
 - Set the route and the session view only inside a transition, or the fallback replaces the current screen.
 

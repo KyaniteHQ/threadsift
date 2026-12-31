@@ -1,13 +1,13 @@
 import { FOOTNOTE_LABEL } from "../../../src/core/contract/projection-markers.ts";
 
-const HEADING_TAGS = { h4: 2, h5: 3, h6: 4 } as const;
+const HEADING_TAGS = { h3: 2, h4: 3, h5: 4 } as const;
 
 export type HeadingTag = keyof typeof HEADING_TAGS;
 
 export type HeadingLevel = (typeof HEADING_TAGS)[HeadingTag];
 
 export interface PostHeading {
-  readonly index: number;
+  readonly id: string;
   readonly level: HeadingLevel;
   readonly title: string;
 }
@@ -89,15 +89,11 @@ function headingLabel(text: string): string {
   return kept.join("").replaceAll(SPACES, " ").trim();
 }
 
-export function postHeadingElements(post: Element | null): ReadonlyArray<HTMLElement> {
-  return post === null ? [] : [...post.querySelectorAll<HTMLElement>(DRAWN)];
-}
-
 export function postHeadingsIn(post: Element): ReadonlyArray<PostHeading> {
-  return postHeadingElements(post).flatMap((heading, index) => {
+  return [...post.querySelectorAll<HTMLElement>(DRAWN)].flatMap((heading) => {
     const level = LEVEL_OF.get(heading.localName);
     const title = headingLabel(heading.textContent);
 
-    return level === undefined || title === "" ? [] : [{ index, level, title }];
+    return level === undefined || title === "" ? [] : [{ id: heading.id, level, title }];
   });
 }

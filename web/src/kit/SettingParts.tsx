@@ -34,6 +34,8 @@ export const CHOICE =
 
 export const ASK = "m-0 flex min-w-0 flex-col items-stretch gap-s2 border-0 p-0";
 
+export const ASK_QUESTION = "float-start m-0 p-0 text-body";
+
 export function Choices({
   labelledBy,
   describedBy,

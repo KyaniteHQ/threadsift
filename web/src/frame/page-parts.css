@@ -40,7 +40,7 @@
 }
 
 :where(.door, .pg:not([data-column="settings"])) {
-  --ctl-h: var(--target);
+  --ctl-h: var(--form-target);
   --field-h: var(--field-h-l);
 
   .btn {

@@ -75,6 +75,8 @@
 
 ### Changed
 
+- The Reader's title is the page's main heading and its sections follow in order, so a screen reader can jump through them. Each Settings section names itself in the title of the tab. The entries of the Contents are links. The browser's own search finds text in folded replies and unfolds them.
+- On a phone the fields and buttons of a form are a little taller. The box of a Highlight starts with **Add a note**.
 - A Digest says less. It holds a title, a Topic, up to 3 Tags, at most 5 Key points of one sentence each, and at most 3 lines **From the comments**, each saying what one Kept comment adds. A Kept comment shorter than its line shows without one. The Reader leaves out a part with nothing to say, and a post under 600 characters in your language gets no Key points. The list shows no Summary. Items you saved before keep their Key points until their next Digest.
 - The agent reads a whole article, up to 300,000 bytes with its comments, where it read about 14,000.
 - The recommended choice for Claude Code is Sonnet 5.6 at medium effort, and it needs Claude Code 2.1.354 or later. With an older version the recommended choice runs the CLI's own defaults, so update Claude Code in the container and restart it.

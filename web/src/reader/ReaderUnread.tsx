@@ -10,7 +10,7 @@ export function ReaderUnread({
   close,
 }: Readonly<{ failed: boolean; retry: () => void; close: () => void }>) {
   return (
-    <section className="reader" aria-busy={!failed}>
+    <main className="reader" aria-busy={!failed}>
       <DemoNotice />
       <div className="rd-bar">
         <BackControl close={close} />
@@ -26,6 +26,6 @@ export function ReaderUnread({
           {failed ? null : <ReaderLoading />}
         </div>
       </div>
-    </section>
+    </main>
   );
 }

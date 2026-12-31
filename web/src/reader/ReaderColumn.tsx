@@ -5,6 +5,7 @@ import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { isDate, savedLabel } from "../base/saved-label.ts";
 import { SOURCE_LABELS } from "../base/text.ts";
 import { itemNameOf, postedLabel } from "../data/item-text.ts";
+import { useShell } from "../frame/shell-context.ts";
 import { SourceLogo, hasLogo } from "../frame/SourceLogo.tsx";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
 import { Tooltip } from "../kit/Tooltip.tsx";
@@ -39,7 +40,7 @@ function HeadPicture({ image: { url, alt } }: Readonly<{ image: NonNullable<Item
 
   return failed ? null : (
     <div className="rd-pic">
-      <img src={url} alt={alt} decoding="async" onError={fail} />
+      <img src={url} alt={alt} decoding="async" fetchPriority="high" onError={fail} />
       <Tooltip text={WHOLE_PICTURE}>
         <a
           className="rd-whole"
@@ -51,6 +52,12 @@ function HeadPicture({ image: { url, alt } }: Readonly<{ image: NonNullable<Item
       </Tooltip>
     </div>
   );
+}
+
+function usePictureFirst(): boolean {
+  const { look } = useShell();
+
+  return look.single || look.settings.style === "gallery";
 }
 
 export function ReaderHead({
@@ -71,6 +78,10 @@ export function ReaderHead({
   tryAgain: RetryOpened;
 }>) {
   const title = useRef<HTMLHeadingElement>(null);
+  const pictureFirst = usePictureFirst();
+
+  const picture =
+    item.image === null ? null : <HeadPicture key={item.image.url} image={item.image} />;
 
   useEffect(() => {
     if (focusTitle && !loading) title.current?.focus({ preventScroll: true });
@@ -78,15 +89,16 @@ export function ReaderHead({
 
   return (
     <header className="rd-head" inert={loading}>
-      <div className="rd-head-text">
-        <h2 ref={title} id={titleId} className="rd-title" dir="auto" tabIndex={-1}>
+      {pictureFirst ? picture : null}
+      <div key="text" className="rd-head-text">
+        <h1 ref={title} id={titleId} className="rd-title" dir="auto" tabIndex={-1}>
           {itemNameOf(item)}
-        </h2>
+        </h1>
         <ReaderMeta item={item} now={now} />
         <ReaderFiled topic={item.digestTopic} topicKey={item.digestTopicKey} tags={detail?.tags} />
         <HeadNote item={item} tryAgain={tryAgain} />
       </div>
-      {item.image === null ? null : <HeadPicture key={item.image.url} image={item.image} />}
+      {pictureFirst ? null : picture}
     </header>
   );
 }

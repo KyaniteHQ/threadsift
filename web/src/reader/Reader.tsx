@@ -111,7 +111,7 @@ export function Reader({
   const topic = item.digestTopicColor ?? "none";
 
   return (
-    <section className="reader" aria-labelledby={titleId} data-topic={topic}>
+    <main className="reader" aria-labelledby={titleId} data-topic={topic}>
       <DemoNotice />
       <ReaderBar
         item={item}
@@ -129,7 +129,7 @@ export function Reader({
         titleId={titleId}
         tryAgain={tryAgain}
       />
-    </section>
+    </main>
   );
 }
 
