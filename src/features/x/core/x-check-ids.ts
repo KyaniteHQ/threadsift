@@ -1,8 +1,15 @@
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
+import { xNormalizedUrl } from "../../../core/contract/links.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { digestXPosts, threadComments, xPosts } from "../../../core/schema/schema.ts";
+import {
+  digestXPosts,
+  items,
+  suppliedDigests,
+  threadComments,
+  xPosts,
+} from "../../../core/schema/schema.ts";
 import { markedXReplies } from "../../item/core/withdrawal-read.ts";
 import type { CheckRow } from "./x-check-state.ts";
 
@@ -10,6 +17,7 @@ function storedIds(db: Database): SQL {
   return sql`select ${xPosts.id} as id from ${xPosts}
   union select ${digestXPosts.id} as id from ${digestXPosts}
   union select ${threadComments.id} as id from ${threadComments} where ${threadComments.source} = 'x' and ${threadComments.kind} = 'comment'
+  union select substr(${items.normalizedUrl}, ${xNormalizedUrl("").length + 1}) as id from ${suppliedDigests} join ${items} on ${items.id} = ${suppliedDigests.itemId} where ${items.source} = 'x'
   union select marked.id as id from ${markedXReplies(db)} as marked`;
 }
 

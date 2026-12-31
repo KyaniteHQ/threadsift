@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 
 import type { TextChange } from "../../../core/contract/pasted-text-contract.ts";
 import { digestWithdrawn } from "../../../core/digest-state/digest-withdraw.ts";
-import { DROP_SUPPLIED } from "../../../core/digest-state/supplied-digest.ts";
+import { DROP_SUPPLIED, KEEP_SUPPLIED } from "../../../core/digest-state/supplied-digest.ts";
 import { closeMatchingJobs } from "../../../core/jobs/job-close.ts";
 import { NO_FILES } from "../../../core/jobs/job-outcome.ts";
 import type { AnchoredOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
@@ -21,6 +21,7 @@ import { whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { itemRevisions, items } from "../../../core/schema/schema.ts";
 import { relatedWithdrawn } from "../../related/core/related-links-dropped.ts";
+import { HOLDS_POST } from "./holds-content.ts";
 import { atRevision, revisionOf, revisionRead } from "./item-revision-read.ts";
 import { digestPartsDropped, postHighlightsDropped } from "./item-withdrawal.ts";
 import { madePictureDropped } from "./media-removal.ts";
@@ -53,6 +54,9 @@ function currentText(db: Database, itemId: number, text: string | null) {
       same: sql<boolean>`${items.postText} is ${text}`.mapWith(Boolean),
       generation: items.generation,
       revision: itemRevisions.revision,
+      supplied: sql<boolean>`${HOLDS_POST}`.mapWith((held) =>
+        held === 1 ? DROP_SUPPLIED : KEEP_SUPPLIED,
+      ),
     })
     .from(items)
     .innerJoin(itemRevisions, eq(itemRevisions.itemId, items.id))
@@ -90,7 +94,7 @@ function textOutcome(
     {
       fields: { source: "reddit", postText: text, topicId: null, reason: null },
       postText: text,
-      supplied: DROP_SUPPLIED,
+      supplied: current.supplied,
       compared: { at: current.generation, same: false, digestKept: false },
       digestsAgain: true,
       nodes: undefined,
@@ -123,7 +127,7 @@ async function storedText(
   const saved = await commit(
     db,
     {
-      digest: digestWithdrawn(db, itemId),
+      digest: digestWithdrawn(db, itemId, ready.current.supplied),
       related: relatedWithdrawn(db, itemId),
       text: written(outcome.writes),
       revised: readAlone(revisionRead(db, itemId)),

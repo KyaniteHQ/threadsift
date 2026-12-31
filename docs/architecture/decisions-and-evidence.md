@@ -40,6 +40,7 @@ X staff answer on a forum they call not binding, and no channel gave a ruling. W
 
 - The scheduled run uses X's batch compliance job, because it is the cheapest and the only one that reports edits. It reports a delete 40 to 75 minutes or more after it happens, with no known upper bound. Check now uses the plain lookup, which sees a delete at once and bills each post X still shows.
 - X does not publish the job's price, so the Instance reserves `X_API_BATCH_ID_MICROS` for each id, an upper bound from a measured run, never 0.
+- The checks also ask about an X Item that has no text but holds a Digest that a caller sent, because that Digest is about the post. Without an X API token no check runs, and such a Digest stays until the post is read or the Item is deleted.
 - X allows one active compliance job for each developer app. An Instance adopts an active job only when it carries the Instance's own job name. A database file copied to a second host copies that name, so delete row 1 of `x_checks` in the copy.
 - The Daily check and Check now apply results under one lease of 16 minutes. The time is not the guarantee: each guarded write names the lease row and the library identity, because a Restore can reuse Item ids and revisions.
 - Count what a withdrawal removes in the batch that removes it. A count of the plan at the end of a tick is wrong as soon as a tick stops partway.

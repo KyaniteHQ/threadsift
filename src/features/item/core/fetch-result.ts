@@ -1,28 +1,57 @@
-import { eq, sql } from "drizzle-orm";
-import type { SQL, SQLWrapper } from "drizzle-orm";
+import { and, eq, not, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
+import { GIVEN_UP_READS } from "../../../core/contract/fetch-results.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
+import { sentDigestDue } from "../../../core/digest-state/digest-opening.ts";
+import { wokenCallerDigests } from "../../../core/digest-state/digest-waiting.ts";
 import { suppliedDropped } from "../../../core/digest-state/supplied-digest.ts";
 import { closeMatchingJobs } from "../../../core/jobs/job-close.ts";
+import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
 import { openingItemJob } from "../../../core/jobs/job-rows.ts";
 import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { onlyWhen } from "../../../core/kernel/sql-expressions.ts";
+import { inArray, onlyWhen } from "../../../core/kernel/sql-expressions.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
 import { holdsCapturedPage } from "./captured-page.ts";
+import { HOLDS_CONTENT, HOLDS_POST } from "./holds-content.ts";
 import { reopenedFetch } from "./settle.ts";
 
-export function withdrawnFetch(
+const PAGE_WAITS = holdsCapturedPage(items.id);
+
+const KEEPS_CONTENT = sql`(${HOLDS_CONTENT} and not ${PAGE_WAITS})`;
+
+export function sentDigestUsed(db: Database, itemId: number): JobWrites {
+  return [
+    sentDigestDue(db, eq(items.id, itemId)),
+    wokenCallerDigests(db, { itemId, now: Date.now() }),
+  ];
+}
+
+export function unreadPageDigestDropped(db: Database, itemId: number) {
+  return suppliedDropped(db, sql`${items.id} = ${itemId} and ${PAGE_WAITS} and ${HOLDS_CONTENT}`);
+}
+
+function unreadFetch(
   db: Database,
   itemId: number,
   fetch: "status" | "unreadable",
   xNote: XReadNote | null,
 ) {
+  return db.update(items).set({ fetch, xNote, reason: null }).where(eq(items.id, itemId));
+}
+
+export function unconfirmedFetch(db: Database, itemId: number, xNote: XReadNote | null): JobWrites {
+  return [unreadFetch(db, itemId, "unreadable", xNote), ...sentDigestUsed(db, itemId)];
+}
+
+export function unavailableFetch(db: Database, itemId: number): JobWrites {
   return [
-    db.update(items).set({ fetch, xNote, reason: null }).where(eq(items.id, itemId)),
-    suppliedDropped(db, eq(items.id, itemId)),
-  ] as const;
+    unreadFetch(db, itemId, "status", "bot-unavailable"),
+    suppliedDropped(db, and(eq(items.id, itemId), not(HOLDS_POST)) ?? sql`0`),
+    ...sentDigestUsed(db, itemId),
+  ];
 }
 
 export function itemFetchedAgain(
@@ -43,17 +72,25 @@ export function itemFetchedAgain(
 function failedFetch(
   db: Database,
   itemId: number,
-  reason: "gave-up" | "rate-limited",
+  reason: (typeof GIVEN_UP_READS)[number],
   xNote: XReadNote | SQL<XReadNote | null> | null,
-  keepsSupplied: Readonly<SQLWrapper> = sql`0`,
-) {
+): JobWrites {
   return [
-    db.update(items).set({ reason, xNote }).where(eq(items.id, itemId)),
-    suppliedDropped(db, sql`${items.id} = ${itemId} and not (${keepsSupplied})`),
-  ] as const;
+    db
+      .update(items)
+      .set({
+        reason: sql<typeof reason | null>`case when ${KEEPS_CONTENT} then null else ${reason} end`,
+        fetch: sql<
+          typeof reason
+        >`case when ${KEEPS_CONTENT} then ${reason} else ${items.fetch} end`,
+        xNote,
+      })
+      .where(eq(items.id, itemId)),
+    ...sentDigestUsed(db, itemId),
+  ];
 }
 
-export function rateLimitedFetch(db: Database, itemId: number) {
+export function rateLimitedFetch(db: Database, itemId: number): JobWrites {
   return failedFetch(db, itemId, "rate-limited", null);
 }
 
@@ -61,11 +98,23 @@ export function gaveUpFetch(
   db: Database,
   itemId: number,
   xNote: XReadNote | SQL<XReadNote | null> | null,
-) {
-  const held = holdsCapturedPage(sql`${itemId}`);
-
+): JobWrites {
   return [
-    ...failedFetch(db, itemId, "gave-up", xNote, held),
-    ...closeMatchingJobs(db, { kind: "digest", itemId, when: held }),
+    ...failedFetch(db, itemId, "gave-up", xNote),
+    ...closeMatchingJobs(db, {
+      kind: "digest",
+      itemId,
+      when: holdsCapturedPage(sql`${itemId}`),
+    }),
+  ];
+}
+
+export function restoredReads(db: Database): JobWrites {
+  return [
+    db
+      .update(items)
+      .set({ fetch: sql`${items.reason}`, reason: null })
+      .where(and(inArray(items.reason, GIVEN_UP_READS), KEEPS_CONTENT)),
+    sentDigestDue(db, not(PAGE_WAITS)),
   ];
 }

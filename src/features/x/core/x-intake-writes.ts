@@ -13,7 +13,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { items } from "../../../core/schema/schema.ts";
 import { acceptsAnswer } from "../../ai/core/ai-task-progress.ts";
 import { countedRefusal } from "../../ai/core/bot-task-rows.ts";
-import { withdrawnFetch } from "../../item/core/fetch-result.ts";
+import { unavailableFetch } from "../../item/core/fetch-result.ts";
 import { readingStopped } from "../../item/core/item-reading.ts";
 import { queuedVerification } from "./x-verify-store.ts";
 import type { VerifiedLater } from "./x-verify-store.ts";
@@ -63,7 +63,7 @@ export function unavailableIntake(db: Database, task: IntakeTask): JobWrites {
   return [
     ...answeredAndCompletedAiTask(db, task, Date.now()),
     ...readingStopped(db, sql`${itemId}`, { answering: task.id }),
-    ...withdrawnFetch(db, itemId, "status", "bot-unavailable"),
+    ...unavailableFetch(db, itemId),
   ];
 }
 
