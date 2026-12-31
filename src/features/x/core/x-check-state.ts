@@ -143,13 +143,40 @@ interface Recorded {
   readonly jobId?: string;
   readonly balanceMicros?: number | undefined;
   readonly attempts?: number | undefined;
-  readonly reservation?: Reservation;
+}
+
+function live(fence: Readonly<Fence>) {
+  return and(fenced(fence), inArray(xChecks.state, LIVE));
+}
+
+export function runLive(fence: Readonly<Fence>) {
+  return sql`exists (select 1 from ${xChecks} where ${live(fence)})`;
+}
+
+export function reservationRecorded(
+  db: Database,
+  fence: Readonly<Fence>,
+  { micros, day }: Readonly<Reservation>,
+  now: number,
+) {
+  return db
+    .update(xChecks)
+    .set({ touchedAt: now, reservedMicros: micros, reservedDay: day })
+    .where(live(fence));
+}
+
+export function reservationHeld(row: Fence) {
+  return sql`exists (select 1 from ${xChecks} where ${and(fenced(row), gt(xChecks.reservedMicros, 0), inArray(xChecks.state, ["done", "failed"]))})`;
+}
+
+export function reservationTaken(db: Database, row: Fence) {
+  return db.update(xChecks).set({ reservedMicros: 0 }).where(fenced(row));
 }
 
 export async function recordedRun(
   db: Database,
   fence: Readonly<Fence>,
-  { now, jobId, balanceMicros, attempts, reservation }: Readonly<Recorded>,
+  { now, jobId, balanceMicros, attempts }: Readonly<Recorded>,
   lease: Readonly<CheckLease>,
 ): Promise<boolean> {
   const guard = holdsOpenLibrary(db, lease);
@@ -161,10 +188,8 @@ export async function recordedRun(
       jobId: jobId ?? sql`${xChecks.jobId}`,
       balanceMicros: balanceMicros ?? sql`${xChecks.balanceMicros}`,
       attempts: attempts ?? sql`${xChecks.attempts}`,
-      reservedMicros: reservation?.micros ?? sql`${xChecks.reservedMicros}`,
-      reservedDay: reservation?.day ?? sql`${xChecks.reservedDay}`,
     })
-    .where(and(fenced(fence), inArray(xChecks.state, LIVE), guard))
+    .where(and(live(fence), guard))
     .returning({ id: xChecks.id });
 
   return written.length > 0;
@@ -249,7 +274,7 @@ export async function endedRun(
       cursor: outcome.kind === "done" ? null : sql`${xChecks.cursor}`,
       downloadedAt: outcome.kind === "done" ? null : sql`${xChecks.downloadedAt}`,
     })
-    .where(and(fenced(fence), inArray(xChecks.state, LIVE), holdsOpenLibrary(db, lease)))
+    .where(and(live(fence), holdsOpenLibrary(db, lease)))
     .returning();
   const removed = and(
     fenced(fence),

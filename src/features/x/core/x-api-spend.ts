@@ -3,10 +3,19 @@ import type { SQLWrapper } from "drizzle-orm";
 
 import { X_API_BUDGET_WAIT } from "../../../core/contract/job-contract.ts";
 import { maxSpendBefore } from "../../../core/contract/x-api-contract.ts";
+import { holding } from "../../../core/jobs/job-rows.ts";
 import { fetchRunning, wokenWaits } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { evenIfOvertaken, guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
+import {
+  answeringRefusal,
+  evenIfOvertaken,
+  guardHolds,
+  guardedBatch,
+  insertGuard,
+} from "../../../core/kernel/guards.ts";
 import { xApiItemSpend, xApiSpend } from "../../../core/schema/schema.ts";
+import { callEnded, callOpened } from "./x-api-answers.ts";
+import type { CallEnd, PaidCall } from "./x-api-answers.ts";
 
 const DAY_LENGTH = "YYYY-MM-DD".length;
 
@@ -67,6 +76,7 @@ export interface Reservation {
   readonly day: string;
   readonly worstMicros: number;
   readonly item: ItemLimit | null;
+  readonly call?: PaidCall | undefined;
 }
 
 export function lessSpentThan(day: string, micros: number) {
@@ -90,12 +100,12 @@ function roomFor(reservation: Readonly<Reservation>, dayLimitMicros: number) {
     : sql`${dayRoom} and ${itemMicros(item, day)} <= ${maxSpendBefore(item.limitMicros, worstMicros)}`;
 }
 
-export function reserved(
+export async function reserved(
   db: Database,
   reservation: Readonly<Reservation>,
   dayLimitMicros: number,
 ): Promise<boolean> {
-  const { day, worstMicros, item } = reservation;
+  const { day, worstMicros, item, call } = reservation;
   const dayWrite = db
     .insert(xApiSpend)
     .values({ day, micros: worstMicros })
@@ -104,26 +114,47 @@ export function reserved(
       set: { micros: sql`${xApiSpend.micros} + ${worstMicros}` },
     });
 
-  if (item === null) return guardedBatch(db, roomFor(reservation, dayLimitMicros), [dayWrite]);
-
-  return guardedBatch(db, roomFor(reservation, dayLimitMicros), [
+  const writes = [
     dayWrite,
-    db
-      .insert(xApiItemSpend)
-      .values({ itemId: item.id, day, micros: worstMicros })
-      .onConflictDoUpdate({
-        target: [xApiItemSpend.itemId, xApiItemSpend.day],
-        set: { micros: sql`${xApiItemSpend.micros} + ${worstMicros}` },
-      }),
-  ]);
+    ...(item === null
+      ? []
+      : [
+          db
+            .insert(xApiItemSpend)
+            .values({ itemId: item.id, day, micros: worstMicros })
+            .onConflictDoUpdate({
+              target: [xApiItemSpend.itemId, xApiItemSpend.day],
+              set: { micros: sql`${xApiItemSpend.micros} + ${worstMicros}` },
+            }),
+        ]),
+  ];
+  const room = roomFor(reservation, dayLimitMicros);
+
+  if (call === undefined) return guardedBatch(db, room, writes);
+
+  const held = await answeringRefusal(
+    "budget",
+    () =>
+      guardedBatch(db, holding(call.job), [
+        insertGuard(db, room, "budget"),
+        ...writes,
+        callOpened(db, call),
+      ]),
+    null,
+  );
+
+  if (held === false) throw new Error("The job lost its claim before a paid X API call");
+
+  return held !== null;
 }
 
 export async function settled(
   db: Database,
   reservation: Readonly<Reservation>,
   charge: Readonly<Charge>,
+  end: Readonly<CallEnd>,
 ): Promise<void> {
-  const { day, worstMicros, item } = reservation;
+  const { day, worstMicros, item, call } = reservation;
   const change = charge.micros - worstMicros;
   const dayWrite = evenIfOvertaken(
     db
@@ -148,6 +179,7 @@ export async function settled(
               .where(and(eq(xApiItemSpend.itemId, item.id), eq(xApiItemSpend.day, day))),
           ),
         ]),
+    ...(call === undefined ? [] : callEnded(db, call, end)),
     ...(change < 0 ? [wokenWaits(db, X_API_BUDGET_WAIT, Date.now())] : []),
   ]);
 }

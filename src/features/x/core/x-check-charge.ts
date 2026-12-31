@@ -1,10 +1,17 @@
 import { X_API_USAGE_READ_MICROS } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { guardedBatch } from "../../../core/kernel/guards.ts";
 import { CREDITS_PATH, balanceMicrosOf } from "./x-api-credits.ts";
 import { utcDayOf } from "./x-api-spend.ts";
 import type { CheckLease } from "./x-check-lease.ts";
-import { checkReleased, checkReserved } from "./x-check-spend.ts";
-import { batchNeedMicros, recordedRun } from "./x-check-state.ts";
+import { checkRelease, checkReleased, checkReserved } from "./x-check-spend.ts";
+import {
+  batchNeedMicros,
+  reservationHeld,
+  reservationRecorded,
+  reservationTaken,
+  runLive,
+} from "./x-check-state.ts";
 import type { CheckRow, Fence, Reservation } from "./x-check-state.ts";
 import { sentOver } from "./x-check-wire.ts";
 import type { Wire } from "./x-check-wire.ts";
@@ -28,16 +35,40 @@ function chargedMicros(
   return Math.min(row.reservedMicros, Math.max(0, measured));
 }
 
+type EndedRow = Fence &
+  Readonly<Pick<CheckRow, "balanceMicros" | "reservedMicros" | "reservedDay">>;
+
+async function toRelease(row: Readonly<EndedRow>, wire: Readonly<Wire> | null): Promise<number> {
+  const after = wire === null || row.balanceMicros === null ? null : await balanceMicros(wire);
+
+  return row.reservedMicros - chargedMicros(row, after);
+}
+
 export async function settledReservation(
   db: Database,
-  row: Readonly<Pick<CheckRow, "balanceMicros" | "reservedMicros" | "reservedDay">>,
+  row: Readonly<EndedRow>,
   wire: Readonly<Wire> | null,
 ): Promise<void> {
   if (row.reservedMicros === 0 || row.reservedDay === null) return;
 
-  const after = wire === null || row.balanceMicros === null ? null : await balanceMicros(wire);
+  const released = await toRelease(row, wire);
 
-  await checkReleased(db, row.reservedDay, row.reservedMicros - chargedMicros(row, after));
+  await guardedBatch(db, reservationHeld(row), [
+    checkRelease(db, row.reservedDay, released),
+    reservationTaken(db, row),
+  ]);
+}
+
+export async function leftReservationSettled(
+  db: Database,
+  row: Readonly<EndedRow>,
+  wire: Readonly<Wire> | null,
+): Promise<void> {
+  if (row.reservedMicros === 0 || row.reservedDay === null) return;
+
+  if (!(await guardedBatch(db, reservationHeld(row), [reservationTaken(db, row)]))) return;
+
+  await checkReleased(db, row.reservedDay, await toRelease(row, wire));
 }
 
 export type Reserved = "reserved" | "over-limit" | "superseded";
@@ -60,13 +91,8 @@ export async function reservedBatch(
     reservation.micros,
     limitMicros,
     lease,
+    { holds: runLive(fence), writes: [reservationRecorded(db, fence, reservation, now)] },
   );
 
-  if (reserving !== "reserved") return reserving === "lost" ? "superseded" : reserving;
-
-  if (await recordedRun(db, fence, { now, reservation }, lease)) return "reserved";
-
-  await checkReleased(db, reservation.day, reservation.micros);
-
-  return "superseded";
+  return reserving === "lost" ? "superseded" : reserving;
 }

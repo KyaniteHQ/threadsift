@@ -1,5 +1,7 @@
-import { sql } from "drizzle-orm";
+import { and, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
+import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import {
   answeringRefusal,
@@ -32,12 +34,13 @@ export async function checkReserved(
   micros: number,
   limitMicros: number,
   lease: Readonly<CheckLease>,
+  recorded?: Readonly<{ holds: SQL; writes: JobWrites }>,
 ): Promise<Reserving> {
   const room = sql`coalesce((select ${xApiSpend.checkMicros} from ${xApiSpend} where ${xApiSpend.day} = ${day}), 0) <= ${limitMicros - micros}`;
   const reserved = await answeringRefusal(
     "budget",
     () =>
-      guardedBatch(db, holdsOpenLibrary(db, lease), [
+      guardedBatch(db, and(holdsOpenLibrary(db, lease), recorded?.holds) ?? sql`0`, [
         insertGuard(db, room, "budget"),
         db
           .insert(xApiSpend)
@@ -46,6 +49,7 @@ export async function checkReserved(
             target: xApiSpend.day,
             set: { checkMicros: sql`${xApiSpend.checkMicros} + ${micros}` },
           }),
+        ...(recorded?.writes ?? []),
       ]),
     null,
   );
@@ -53,13 +57,15 @@ export async function checkReserved(
   return reserved ? "reserved" : "lost";
 }
 
-export async function checkReleased(db: Database, day: string, micros: number): Promise<void> {
-  if (micros <= 0) return;
-
-  await evenIfOvertaken(
+export function checkRelease(db: Database, day: string, micros: number) {
+  return evenIfOvertaken(
     db
       .update(xApiSpend)
       .set({ checkMicros: sql`max(0, ${xApiSpend.checkMicros} - ${micros})` })
       .where(sql`${xApiSpend.day} = ${day}`),
   );
+}
+
+export async function checkReleased(db: Database, day: string, micros: number): Promise<void> {
+  if (micros > 0) await checkRelease(db, day, micros);
 }

@@ -11,6 +11,7 @@ import {
   X_CHECK_TRIGGERS,
 } from "../contract/x-api-contract.ts";
 import { items } from "./item-tables.ts";
+import { jobs } from "./job-tables.ts";
 import { listed } from "./schema-checks.ts";
 
 export const xApiSettings = sqliteTable(
@@ -46,6 +47,19 @@ export const xApiSpend = sqliteTable(
       sql`${table.micros} >= 0 and ${table.posts} >= 0 and ${table.users} >= 0`,
     ),
   ],
+);
+
+export const xApiAnswers = sqliteTable(
+  "x_api_answers",
+  {
+    jobId: integer("job_id")
+      .notNull()
+      .references(() => jobs.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    request: text("request").notNull(),
+    answer: text("answer"),
+  },
+  (table) => [primaryKey({ columns: [table.jobId, table.position] })],
 );
 
 export const xApiItemSpend = sqliteTable(

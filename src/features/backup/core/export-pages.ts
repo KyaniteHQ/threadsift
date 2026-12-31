@@ -9,6 +9,7 @@ import { hasOpenJob } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { items, libraryChanges, suppliedDigests } from "../../../core/schema/schema.ts";
 import { capturedAddressOf, capturedPageOf } from "../../item/core/captured-page.ts";
+import { exportedXNote } from "../../x/core/x-owed-reads.ts";
 import { recordOf } from "./export-record-line.ts";
 import { columnsOf, itemIdOf, optionalOf, optionalSelect } from "./export-records.ts";
 import type { RecordRow } from "./export-records.ts";
@@ -45,10 +46,21 @@ function fieldsOf(table: string, columns: ReadonlyArray<string>) {
   );
 }
 
-function identifiers(names: ReadonlyArray<string>): SQL {
+function identifiers(
+  names: ReadonlyArray<string>,
+  read: (name: string) => SQLWrapper = (name) => sql.identifier(name),
+): SQL {
   return sql.join(
-    names.map((name) => sql.identifier(name)),
+    names.map((name) => read(name)),
     sql`, `,
+  );
+}
+
+function readColumns(table: string, columns: ReadonlyArray<string>): SQL {
+  return identifiers(columns, (name) =>
+    table === ITEMS && name === items.xNote.name
+      ? sql`${exportedXNote()} as ${sql.identifier(name)}`
+      : sql.identifier(name),
   );
 }
 
@@ -149,7 +161,7 @@ function windowedRows(table: string, source: SQL, marks: ReadonlyArray<string>):
   const optional = optionalOf(table);
   const bytes = measuredBytes(table, columns, optional);
 
-  return sql`select ${identifiers([...columns, ...optional, ...marks])}, ${sql.identifier(OWN)}, sum(${sql.identifier(OWN)}) over (order by ${sql.identifier(ROW)}) as ${sql.identifier(RUNNING)}, count(*) over () as ${sql.identifier(COUNT)} from (select ${identifiers(columns)}, ${bytes} as ${sql.identifier(OWN)}${optionalSelect(table)}, ${source})`;
+  return sql`select ${identifiers([...columns, ...optional, ...marks])}, ${sql.identifier(OWN)}, sum(${sql.identifier(OWN)}) over (order by ${sql.identifier(ROW)}) as ${sql.identifier(RUNNING)}, count(*) over () as ${sql.identifier(COUNT)} from (select ${readColumns(table, columns)}, ${bytes} as ${sql.identifier(OWN)}${optionalSelect(table)}, ${source})`;
 }
 
 function pageRead(
