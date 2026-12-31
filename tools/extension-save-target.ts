@@ -33,6 +33,7 @@ export interface SaveTarget {
   readonly address: (path: string) => string;
   readonly twoSavesAtOnce: () => Promise<void>;
   readonly expectOneItem: (address: string) => Promise<void>;
+  readonly holdNextSave: () => Promise<void>;
 }
 
 function articlePage(path: string): string {
@@ -91,8 +92,21 @@ function pairingForwarder(instanceBase: string) {
   const held: Array<() => void> = [];
   const paired = Promise.withResolvers<void>();
   let pairing = true;
+  let arrived: (() => void) | null = null;
+
+  const holdNextSave = (): Promise<void> =>
+    new Promise((resolve) => {
+      arrived = resolve;
+    });
 
   const handler: RequestListener = (request, response) => {
+    if (arrived !== null && request.method === "POST" && request.url === SAVE_ROUTE) {
+      arrived();
+      arrived = null;
+
+      return;
+    }
+
     if (!pairing || request.method !== "POST" || request.url !== SAVE_ROUTE) {
       pass(request, response);
 
@@ -128,7 +142,7 @@ function pairingForwarder(instanceBase: string) {
     }
   };
 
-  return { handler, twoSavesAtOnce };
+  return { handler, twoSavesAtOnce, holdNextSave };
 }
 
 function remainingSignal(deadline: number): AbortSignal {
@@ -209,6 +223,7 @@ export async function startSaveTarget(
     token: await agentToken(instance),
     address: (path) => `http://${ARTICLE_HOST}:${String(articlePort)}${path}`,
     twoSavesAtOnce: forwarder.twoSavesAtOnce,
+    holdNextSave: forwarder.holdNextSave,
     expectOneItem: (address) => expectOneItem(instance, address),
   };
 }

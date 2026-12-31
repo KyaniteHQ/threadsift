@@ -166,11 +166,13 @@ function useCloseCard({
   setShown,
   focusField,
   release,
+  forget,
 }: Pick<SaveInputs, "setShown" | "focusField"> &
   Readonly<{
     shown: Readonly<Shown> | null;
     face: Readonly<Face> | null;
     release: () => void;
+    forget: () => void;
   }>) {
   const close = useCallback(() => {
     setShown(null);
@@ -178,9 +180,10 @@ function useCloseCard({
   }, [release, setShown]);
 
   const dismiss = useCallback(() => {
+    if (shown?.kind === "many") forget();
     close();
     focusField();
-  }, [close, focusField]);
+  }, [close, focusField, forget, shown]);
 
   useCloseWhenGone(shown, face, close);
 
@@ -211,7 +214,7 @@ function usePasteSaving({
   }
 >) {
   const saveValue = useSaveValue(inputs);
-  const { send, stop } = useManyLinks(inputs);
+  const { send, stop, forget } = useManyLinks(inputs);
   const { busy: saving, guard } = useGuard();
 
   const sendAll = useCallback(
@@ -254,7 +257,7 @@ function usePasteSaving({
     }
   }, [next, saving, taken]);
 
-  return { saving, submit, retry, sendAll, stop };
+  return { saving, submit, retry, sendAll, stop, forget };
 }
 
 export function usePaste({ save, focusOnMount, items, queue, open, toCard, landed }: PasteOptions) {
@@ -271,7 +274,7 @@ export function usePaste({ save, focusOnMount, items, queue, open, toCard, lande
 
   const card = { shown, setShown, focusField, release };
   const { settled, takeLinks, ...input } = usePasteField({ ...card, value, setValue, numbered });
-  const { stop, ...saving } = usePasteSaving({
+  const { stop, forget, ...saving } = usePasteSaving({
     ...card,
     numbered,
     settled,
@@ -282,7 +285,7 @@ export function usePaste({ save, focusOnMount, items, queue, open, toCard, lande
     toCard,
     landed,
   });
-  const { close, dismiss } = useCloseCard({ ...card, face });
+  const { close, dismiss } = useCloseCard({ ...card, face, forget });
   const openShown = useOpenShown(shown, close, open);
 
   const stopRun = useCallback(() => {

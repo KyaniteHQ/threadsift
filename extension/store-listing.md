@@ -68,7 +68,7 @@ A toolbar press runs the extension’s own script in the current tab to read its
 #### `storage`
 
 ```text
-The extension keeps the Threadsift address and the agent token in the browser’s local extension storage. It stores nothing else, and only its background worker reads the token.
+The extension keeps the Threadsift address and the agent token in the browser’s local extension storage. While a save runs it also keeps the address of that page there, so that it can name a save that the browser cut off. It removes the address when the save ends or once the popup has named it, and keeps none from a private window. It stores nothing else, and only its background worker reads the token.
 ```
 
 #### `webRequest`

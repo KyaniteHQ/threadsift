@@ -9,7 +9,13 @@ import { z } from "zod";
 import { hostPattern } from "../extension/lib/instance-origin.ts";
 import { TEXT } from "../extension/lib/text.ts";
 import { withCleanup } from "../src/core/kernel/failure-log.ts";
-import { STEP_MS, launchWithExtension, startedWorker, within } from "./extension-chrome-check.ts";
+import {
+  STEP_MS,
+  launchWithExtension,
+  startedWorker,
+  stopWorker,
+  within,
+} from "./extension-chrome-check.ts";
 import { followOtherPages } from "./extension-chrome-settings.ts";
 import { ARTICLE_HOST, startSaveTarget } from "./extension-save-target.ts";
 import type { SaveTarget } from "./extension-save-target.ts";
@@ -27,7 +33,7 @@ type Tab = Readonly<
 >;
 
 interface Browser {
-  readonly context: Readonly<Pick<BrowserContext, "off" | "on">>;
+  readonly context: Readonly<Pick<BrowserContext, "browser" | "off" | "on">>;
   readonly worker: Readonly<Pick<Worker, "evaluate" | "url">>;
   readonly tab: Tab;
 }
@@ -180,6 +186,36 @@ async function saveAndSpendBudget(
   await target.expectOneItem(saved);
 }
 
+async function nameCutOffSave(
+  browser: Readonly<Browser>,
+  target: Readonly<SaveTarget>,
+): Promise<void> {
+  const address = target.address("/cut-off");
+  const workerUrl = browser.worker.url();
+  const arrived = target.holdNextSave();
+
+  await browser.tab.goto(address, { timeout: STEP_MS });
+  await within("bringToFront", () => browser.tab.bringToFront());
+
+  const [popup] = await openPopups(browser, 1);
+
+  await within("The Save request that is cut off", () => arrived);
+  await popup?.close();
+  await within("Stopping the worker", () => stopWorker(browser.context, workerUrl));
+  await browser.tab.goto(new URL("popup.html", workerUrl).href, { timeout: STEP_MS });
+  await expectText(
+    browser.tab.locator(".ext-cut-off"),
+    "The popup after a Save that was cut off",
+    `${TEXT.cutOff}${address.replace("http://", "")}`,
+  );
+  await browser.tab.goto(new URL("popup.html", workerUrl).href, { timeout: STEP_MS });
+  await expectText(browser.tab.locator(".ext-status"), "The popup after that", TEXT.nonWebTab);
+
+  if ((await browser.tab.locator(".ext-cut-off").textContent()) !== "") {
+    throw new SaveCheckFailed("The popup named the cut-off Save twice");
+  }
+}
+
 async function saveThroughPopups(
   folder: string,
   work: string,
@@ -207,6 +243,7 @@ async function saveThroughPopups(
     () => saveAndSpendBudget(browser, target),
     BUDGET_SEQUENCE_MS,
   );
+  await nameCutOffSave(browser, target);
   await chromium.close();
 }
 

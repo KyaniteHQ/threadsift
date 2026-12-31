@@ -1,12 +1,13 @@
 import { browser } from "wxt/browser";
 import type { Browser } from "wxt/browser";
 
+import { cutOffSaves, forgetSaves } from "./cut-off-saves.ts";
 import { logFailure } from "./log.ts";
 import { newestRequest } from "./newest-request.ts";
 import { SAVE_STATE_FACTS } from "./save-state-facts.ts";
 import type { Badge } from "./save-state-facts.ts";
 import { savePage } from "./save.ts";
-import type { SaveState } from "./state.ts";
+import type { SaveAnswer, SaveState } from "./state.ts";
 import { TEXT } from "./text.ts";
 
 const trackSave = newestRequest();
@@ -17,6 +18,10 @@ const BADGE_TEXT: Readonly<Record<Badge, string>> = {
   saved: TEXT.badgeSaved,
   "not-saved": TEXT.badgeNotSaved,
 };
+
+export async function warnOfCutOffSaves(): Promise<void> {
+  if ((await cutOffSaves()).size > 0) await showBadge("not-saved");
+}
 
 async function showBadge(badge: Badge): Promise<void> {
   try {
@@ -54,7 +59,14 @@ export async function serveSave(port: Browser.runtime.Port): Promise<void> {
 
   if (popupOpen) {
     try {
-      port.postMessage(state);
+      const cutOff = await cutOffSaves();
+
+      port.postMessage({ state, cutOff: [...new Set(cutOff.values())] } satisfies SaveAnswer);
+
+      if (cutOff.size > 0) {
+        await forgetSaves([...cutOff.keys()]);
+        await showBadge("none");
+      }
 
       return;
     } catch (cause) {

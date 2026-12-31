@@ -37,13 +37,16 @@ export function laterThan(
   );
 }
 
-export async function acrossTabs<Result>(step: () => Result): Promise<Result> {
-  if (!("locks" in navigator)) return step();
+export async function acrossTabs<Result>(
+  step: () => Result,
+  lock = ENTERED,
+): Promise<Awaited<Result>> {
+  if (!("locks" in navigator)) return await step();
 
   try {
-    return await navigator.locks.request(ENTERED, step);
+    return await navigator.locks.request(lock, step);
   } catch {
-    return step();
+    return await step();
   }
 }
 
