@@ -4,11 +4,13 @@ import type { RefObject } from "react";
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
 import { pixelsOf, remsOf } from "../base/css-length.ts";
 
+const DEFAULT_REM = 16;
+
 const BANDS = ["phone", "narrow", "single", "medium", "wide"] as const;
 
 function readBreakpoints(): Array<number> | null {
   const style = getComputedStyle(document.documentElement);
-  const rem = pixelsOf(style.fontSize) ?? 0;
+  const rem = Math.max(pixelsOf(style.fontSize) ?? 0, DEFAULT_REM);
 
   const widths = BANDS.map(
     (band) => (remsOf(style.getPropertyValue(`--bp-${band}`).trim()) ?? 0) * rem,
