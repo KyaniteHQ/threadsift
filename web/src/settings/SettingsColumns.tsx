@@ -36,11 +36,11 @@ export function SettingsColumns({
   return (
     <div className="pg-col st-columns">
       <SettingsList shownId={shownId} exceptions={exceptions} hidden={alone} />
-      <main className="min-w-0" aria-busy={pending} hidden={shownId === null}>
+      <div className="min-w-0" aria-busy={pending} hidden={shownId === null}>
         <SettingsViewContext value={view}>
           <Sections loaded={loaded} />
         </SettingsViewContext>
-      </main>
+      </div>
     </div>
   );
 }

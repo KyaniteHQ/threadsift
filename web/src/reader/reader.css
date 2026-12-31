@@ -30,7 +30,7 @@
   --rd-lead-gap: var(--s5);
   --rd-part-gap: var(--s7);
 }
-.reader :where(p, ul, ol, dl, dd, h2, h3, h4) {
+.reader :where(p, ul, ol, dl, dd, h1, h2, h3, h4) {
   margin: 0;
 }
 .reader :where(ul, ol) {
@@ -288,7 +288,6 @@
   padding: var(--s4) var(--rd-edge) 0;
 }
 .app[data-bp~="single"] .rd-pic {
-  order: -1;
   aspect-ratio: 18 / 7;
   max-height: 260px;
 }
@@ -348,6 +347,7 @@
   align-self: start;
 }
 .rd-contents ul {
+  scroll-target-group: auto;
   position: relative;
   min-height: 0;
   margin-inline: calc(var(--s1) * -1);
@@ -357,18 +357,15 @@
   overscroll-behavior: contain;
 }
 .rd-toc-link {
+  display: inline-flex;
+  align-items: center;
   max-width: 100%;
   min-width: var(--target);
   min-height: var(--target);
   padding: var(--s2) 0;
-  border: 0;
-  background: none;
   color: inherit;
-  cursor: pointer;
-  font: inherit;
-  letter-spacing: inherit;
   overflow-wrap: anywhere;
-  text-align: start;
+  text-decoration: none;
   text-underline-offset: 0.42em;
 }
 .rd-toc-link[aria-current] {
@@ -827,7 +824,6 @@
 }
 .app[data-bp~="phone"] .hl-acts .hl-edit {
   flex-basis: 100%;
-  order: -1;
 }
 
 .nt-field {

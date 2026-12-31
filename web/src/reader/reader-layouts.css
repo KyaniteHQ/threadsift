@@ -299,7 +299,6 @@
   }
   .rd-pic {
     flex: none;
-    order: -1;
     aspect-ratio: 1200 / 630;
     max-height: calc(var(--vh) * 0.42);
     margin-bottom: var(--s6);

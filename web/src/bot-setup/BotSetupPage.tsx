@@ -24,13 +24,13 @@ export function BotSetupPage() {
 
   return (
     <PageFrame title={BOT_SETUP_NAME} ready={loaded !== null}>
-      <main className="pg-col bs-page" aria-busy={loaded === null}>
+      <div className="pg-col bs-page" aria-busy={loaded === null}>
         {loaded === null ? (
           <Ghosts label={BOT_SETUP_TEXT.loading} />
         ) : (
           <BotSetupSteps initial={loaded} />
         )}
-      </main>
+      </div>
     </PageFrame>
   );
 }

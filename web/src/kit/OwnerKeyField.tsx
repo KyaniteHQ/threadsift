@@ -54,6 +54,7 @@ const KEY_INPUT = {
   type: "password",
   autoComplete: "current-password",
   required: true,
+  enterKeyHint: "go",
 } as const;
 const SHOWN_INPUT = { ...KEY_INPUT, type: "text" } as const;
 
