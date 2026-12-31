@@ -32,11 +32,12 @@ export function autoReaderOf({
     : { reader: null, because: "no-reader" };
 }
 
+export function xReaderRead(db: Ports["db"]) {
+  return db.select({ reader: xSettings.reader }).from(xSettings).where(eq(xSettings.id, 1));
+}
+
 export async function chosenXReader(ports: Readonly<Pick<Ports, "db">>): Promise<XReaderChoice> {
-  const [row] = await ports.db
-    .select({ reader: xSettings.reader })
-    .from(xSettings)
-    .where(eq(xSettings.id, 1));
+  const [row] = await xReaderRead(ports.db);
 
   return row?.reader ?? "auto";
 }

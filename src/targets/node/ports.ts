@@ -48,6 +48,7 @@ export async function startNode(
         openingRequestLimit: OPENING_REQUESTS.container,
         restoreRowLimit: RESTORE_ROW_BYTES.container,
         restoreEntryLimit: RESTORE_DIRECTORY_ENTRIES.container,
+        startedAt: Date.now(),
       },
       db,
       files: dataFileStore(dataDir),

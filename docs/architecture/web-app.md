@@ -57,7 +57,19 @@ A delete waits 8 seconds in the tab before the Instance hears of it. So a closed
 
 ## Notes
 
-Typed text that is not saved lives only in the Note field, or in the box of its Highlight, so it goes when the Item closes, the page reloads or the session ends. The box stays open over unsaved text: a press outside, Escape or another Highlight does not close it, and the cross in the list does not remove its Highlight. A save that fails while the Item stays open keeps it in the field and says so. If the Item was closed first, a message names it, but not after the session ended, because the sign-in page shows no title. After a save with no answer, the text counts as unsaved until a read shows a higher revision.
+Typed text that is not saved lives only in the Note field, or in the box of its Highlight, so it goes when the Item closes, the page reloads or the session ends. The box stays open over unsaved text: a press outside, Escape or another Highlight does not close it, and the cross in the list does not remove its Highlight. A save that fails while the Item stays open keeps it in the field and says so. If the Item was closed first, a message names it, but not after the session ended, because the sign-in page shows no title. After a save with no answer, the text counts as unsaved until a read shows a higher revision. While a Note or a pasted text holds unsaved words, the browser asks before it reloads the page or closes the tab (`use-leave-question.ts`). Closing the Item inside the app does not ask.
+
+## Notices of the library page
+
+A failure that only Settings shows is not seen for weeks, so `library-notices.ts` answers with `GET /api/waiting-links` what the library page has to say: background work that stopped, a saved key that cannot be opened, a Daily copy or a check that fails, sorting that failed three times in a row, a text that storage lost, bookmarks that no longer sync, posts that the Daily check removed and new access. All its reads share the one batch of that route.
+
+- A notice about a state ends with the state and has no **Dismiss**. A notice about an event has an `at`, and a dismissal covers everything up to that time, so a later event shows again.
+- `services` already names a service that Items wait for, so the notice of its key is left out then.
+- Every dismissal is one row `seen/<kind>` that only moves forward, so an older tab brings nothing back. For sorting its number is the id of the newest failed task, not a time.
+- A state that nothing can end any more must not show: the failed Daily check counts only with a token that opens, and failed sorting only with a Provider. An AI task that was overtaken counts as neither success nor failure.
+- `ai_tasks` has no index by kind, so the read of the last tries looks at the newest 2,000 rows only.
+- The sweep runs once a minute. A container that was off for a day has not swept yet when it starts, so `startedAt` holds the notice of stopped work back for 15 minutes.
+- The page asks each minute while a link or a service waits and every 10 minutes otherwise, so an open tab learns of a failure too.
 
 ## Many links
 

@@ -109,6 +109,10 @@ export async function seedLibrary(instance: Readonly<Instance>): Promise<Ids> {
   const ids = await pasteAll(instance, ITEMS);
 
   saveEarlier(instance, ids);
+  await instance.send("POST", "/api/library-notices/dismiss", {
+    notice: "no-copy",
+    at: Date.now(),
+  });
   const deadline = Date.now() + SEED_WAIT_MS;
 
   await sequence([...NOTES], async ([key, body]) => {

@@ -8,21 +8,24 @@ const CAUSES = { ...X_NOTICES, ...DIGEST_FAILURE_CAUSES } as const;
 
 const CREDIT_USED = "Your X API credit is used up. Add credits on X.";
 
-const X_API = { to: settingPath("x-posts"), label: "Check the X API" } as const;
+export const SERVICE_LINKS = {
+  "x-api": { to: settingPath("x-posts"), label: "Check the X API" },
+  "grok-bot": { to: settingPath("grok-bot"), label: "Check the Grok Bot" },
+  provider: { to: settingPath("ai"), label: "Check the AI provider" },
+} as const;
 
 const X_LINKS = { one: "1 X link waits.", many: "{count} X links wait." } as const;
 
 const LINES = {
-  "grok-bot": { to: settingPath("grok-bot"), label: "Check the Grok Bot", ...X_LINKS },
-  "x-api": { ...X_API, ...X_LINKS },
+  "grok-bot": { ...SERVICE_LINKS["grok-bot"], ...X_LINKS },
+  "x-api": { ...SERVICE_LINKS["x-api"], ...X_LINKS },
   provider: {
-    to: settingPath("ai"),
-    label: "Check the AI provider",
+    ...SERVICE_LINKS.provider,
     one: "1 item waits to be sorted.",
     many: "{count} items wait to be sorted.",
   },
   "x-credit": {
-    ...X_API,
+    ...SERVICE_LINKS["x-api"],
     one: "Your X API credit lasts about 1 more day.",
     many: "Your X API credit lasts about {count} more days.",
   },

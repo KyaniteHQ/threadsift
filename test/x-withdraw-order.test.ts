@@ -29,6 +29,8 @@ const Row = z.record(z.string(), z.unknown());
 const VARIES =
   /(?:^|_)(?:at|sequence|expires|until)$|^(?:lease|callback_hash|deadline|sealed_.*)$/u;
 
+const SIGN_IN = /^signed-in\//u;
+
 type Changes = Readonly<Record<string, Change>>;
 
 function libraryOf({ database: { rows } }: Instance) {
@@ -41,6 +43,7 @@ function libraryOf({ database: { rows } }: Instance) {
     tables.map(({ name }) => [
       name,
       rows(Row, `select * from "${name}"`)
+        .filter(({ task }) => !SIGN_IN.test(String(task)))
         .map((row) =>
           JSON.stringify(Object.entries(row).filter(([column]) => !VARIES.test(column))),
         )
