@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { NOW_HEADER } from "../../src/core/contract/access-contract.ts";
 import { CanonicalNumberTextSchema } from "../../src/core/contract/canonical-number.ts";
-import { itemPath } from "../../src/core/contract/item-path.ts";
+import { ITEMS_PATH, itemPath } from "../../src/core/contract/item-path.ts";
 import { SavedItemResponseSchema } from "../../src/core/contract/item-route-wire.ts";
 import { ItemBaseSchema } from "../../src/core/contract/item-wire.ts";
 import { NotSavedSchema } from "../../src/core/contract/save-wire.ts";
@@ -19,8 +19,6 @@ const SavedSchema = SavedItemResponseSchema.pick({ url: true });
 const FoundSchema = z.object({
   items: z.array(ItemBaseSchema.pick({ id: true, savedAt: true })),
 });
-
-const ITEMS_PATH = "/api/v1/items";
 
 type SavedKind = Extract<SaveState, { readonly itemUrl: string }>["kind"];
 
@@ -91,7 +89,7 @@ async function savedSince(
 
   if (reply.kind === "failed" || !reply.response.ok) return null;
 
-  const sinceStart = Date.now() - startedAt;
+  const sinceStart = performance.now() - startedAt;
   const now = CanonicalNumberTextSchema.safeParse(reply.response.headers.get(NOW_HEADER));
   const [item] = (await instanceAnswer(reply.response, FoundSchema))?.items ?? [];
 
@@ -105,7 +103,7 @@ export async function send(
   body: SaveBody,
   kind: SavedKind,
 ): Promise<SaveState> {
-  const startedAt = Date.now();
+  const startedAt = performance.now();
   const { state, doubted } = await attempt(config, body, kind);
   const itemUrl = doubted ? await savedSince(config, body.url, startedAt) : null;
 

@@ -37,21 +37,19 @@ export function OwnerKeySection({ passkeys }: Readonly<{ passkeys: Passkeys | un
   const [reread, setReread] = useState<Passkeys>();
   const list = reread ?? passkeys;
   const ticket = useTicket();
-  const read = useCallback(async () => {
-    const signal = ticket.take();
-    const answer = await settled(fetchPasskeys, signal);
+  const readOr = useCallback(
+    async (keepsOld: boolean) => {
+      const signal = ticket.take();
+      const answer = await settled(fetchPasskeys, signal);
 
-    if (!signal.aborted) setReread(answer);
-  }, [ticket]);
+      if (!signal.aborted && (answer.kind === "ready" || !keepsOld)) setReread(answer);
+    },
+    [ticket],
+  );
+  const read = useCallback(() => readOr(false), [readOr]);
   const seenAgain = useCallback(() => {
-    const signal = ticket.take();
-
-    void settled(fetchPasskeys, signal).then((answer) => {
-      if (!signal.aborted && answer.kind === "ready") setReread(answer);
-
-      return null;
-    });
-  }, [ticket]);
+    void readOr(true);
+  }, [readOr]);
 
   useReadAgain(seenAgain);
 

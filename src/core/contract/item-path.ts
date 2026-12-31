@@ -1,5 +1,7 @@
 import { CanonicalNumberTextSchema } from "./canonical-number.ts";
 
+export const ITEMS_PATH = "/api/v1/items";
+
 const ITEM_PATH = /^\/items\/([^/]+)$/u;
 
 export function itemPath(id: number): string {

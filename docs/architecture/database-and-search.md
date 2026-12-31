@@ -68,7 +68,7 @@ On Cloudflare the previous Worker serves the migrated database until the new one
 ## Deleting an Item
 
 - The delete is guarded on the library, the session, the Item revision and a deadline, because the page cannot tell whether a request without an answer ran.
-- Deleting an Item raises the revision of each Item that lists it as related. The answer names those revisions in `raised`, and the web app passes them on to the deletes that wait, which it sends one by one. So two related Items can go within one Undo, and a change from elsewhere still stops the delete. When the first answer is lost, the second Item stays.
+- Deleting an Item raises the revision of each Item that lists it as related. The answer names those revisions in `raised`, and the web app uses them for the deletes that wait. One that ran at the same time and was refused as changed is asked once more at the raised revision. So two related Items can go within one Undo, and a change from elsewhere still stops the delete. When the first answer is lost, the second Item stays.
 - Titles and Key points copied into the `inputs` of an open Grok Bot task outlive the Item. Only a withdrawal by the Daily check removes them.
 
 ## Files

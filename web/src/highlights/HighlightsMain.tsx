@@ -3,8 +3,6 @@ import type { ComponentProps } from "react";
 
 import { highlightsHeadText } from "../frame/head-label.ts";
 import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
-import { useHidden } from "../store/use-hidden.ts";
-import { countsWithout } from "./highlight-counts.ts";
 import { HighlightsBody } from "./HighlightsBody.tsx";
 import { HighlightsTools } from "./HighlightsTools.tsx";
 
@@ -18,7 +16,6 @@ interface HighlightsMainProps extends Pick<
 export function HighlightsMain({ look, filtering, state, loadMore }: HighlightsMainProps) {
   const field = useRef<HTMLInputElement>(null);
   const { filters, clear } = filtering;
-  const hidden = useHidden();
 
   const clearAll = useCallback(() => {
     clear();
@@ -32,7 +29,7 @@ export function HighlightsMain({ look, filtering, state, loadMore }: HighlightsM
       <SettledAnnouncement
         text={
           state.status === "ready" && state.query === filters
-            ? highlightsHeadText(countsWithout(state, hidden), state.query)
+            ? highlightsHeadText(state.counts, state.query)
             : null
         }
       />

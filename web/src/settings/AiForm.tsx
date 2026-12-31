@@ -20,7 +20,7 @@ export function AiForm({
   const saveReasonId = useId();
   const latest = useLatest(view);
   const languageChanged = useCallback(
-    (language: AiView["language"]) => {
+    ({ language }: Readonly<Pick<AiView, "language">>) => {
       changed({ ...latest.current, language });
     },
     [changed, latest],

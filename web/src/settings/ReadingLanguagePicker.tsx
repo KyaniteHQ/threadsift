@@ -17,14 +17,11 @@ const TEXT = AI_TEXT.language;
 
 export function ReadingLanguagePicker({
   language,
-  changed: picked,
-}: Readonly<{ language: ReadingLanguage; changed: (language: ReadingLanguage) => void }>) {
-  const changed = useCallback(
-    (saved: Readonly<{ language: ReadingLanguage }>) => {
-      picked(saved.language);
-    },
-    [picked],
-  );
+  changed,
+}: Readonly<{
+  language: ReadingLanguage;
+  changed: (saved: Readonly<{ language: ReadingLanguage }>) => void;
+}>) {
   const { busy, error, pick } = useSaveOnPick({
     save: saveReadingLanguage,
     changed,

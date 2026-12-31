@@ -142,7 +142,7 @@ function useWebhookFields(view: GrokBotView, changed: Changed) {
 
   if (saved !== seen) {
     setSeen(saved);
-    if (address.value === seen) address.set(saved);
+    if (address.value === seen && key.value === "") address.set(saved);
   }
 
   return { address, key, keyRequired: keyIsRequired(view, address.value), save };

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 import { createListeners } from "./listeners.ts";
 import { isSameDay } from "./saved-label.ts";
-import { whenSeenAgain } from "./seen-again.ts";
+import { whenSeenOrNewDay } from "./seen-again.ts";
 
 const listeners = createListeners();
 let watching = 0;
@@ -23,27 +23,11 @@ function untilMidnight(): number {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime();
 }
 
-function watch(): () => void {
-  let timer: number;
-  const nextDay = (): void => {
-    listeners.tell();
-    timer = window.setTimeout(nextDay, untilMidnight());
-  };
-  const stopSeeing = whenSeenAgain(listeners.tell);
-
-  timer = window.setTimeout(nextDay, untilMidnight());
-
-  return () => {
-    window.clearTimeout(timer);
-    stopSeeing();
-  };
-}
-
 function subscribe(changed: () => void): () => void {
   const leave = listeners.subscribe(changed);
 
   watching += 1;
-  if (watching === 1) stop = watch();
+  if (watching === 1) stop = whenSeenOrNewDay(listeners.tell, untilMidnight);
 
   return () => {
     leave();

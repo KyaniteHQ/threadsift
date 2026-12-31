@@ -1,14 +1,16 @@
 import type { RefObject } from "react";
 
-import type { RaisedRevision } from "../../../src/core/contract/guarded-delete-contract.ts";
+import type {
+  GuardedDeleteRequest,
+  RaisedRevision,
+} from "../../../src/core/contract/guarded-delete-contract.ts";
 import { signedOut } from "../base/calls.ts";
 import { instanceNow } from "../base/instance-clock.ts";
-import { serialQueue } from "../base/serial-queue.ts";
 import { showOtherVersion } from "../base/version-message.ts";
 import type { LibraryDatabase } from "../data/database-context.ts";
 import { deleteItem } from "./delete-api.ts";
 import { closeDeletionMessage, tellDeletion } from "./deletion-messages.ts";
-import type { Refusal } from "./deletion.ts";
+import type { DeleteAnswer, Refusal } from "./deletion.ts";
 import { createDeletions } from "./deletions.ts";
 import type { Deletions } from "./deletions.ts";
 import type { LibraryItems } from "./library-items.ts";
@@ -67,26 +69,52 @@ function raisedRevisions() {
   };
 }
 
+function sentAtRevision(
+  database: string,
+  items: Pick<LibraryItems, "keep">,
+): (id: number, request: GuardedDeleteRequest) => Promise<DeleteAnswer> {
+  const revisions = raisedRevisions();
+  const running = new Set<Promise<DeleteAnswer>>();
+
+  async function asked(id: number, request: GuardedDeleteRequest): Promise<DeleteAnswer> {
+    const askedAt = performance.now();
+    const answer = await deleteItem(database, id, request);
+
+    if ("item" in answer) items.keep(answer.item, askedAt);
+    if (answer.kind === "gone") revisions.add(answer.raised);
+
+    return answer;
+  }
+
+  return async (id, request) => {
+    const itemRevision = revisions.latest(id, request.itemRevision);
+    const first = asked(id, { ...request, itemRevision });
+
+    running.add(first);
+
+    const answer = await first.finally(() => {
+      running.delete(first);
+    });
+
+    if (answer.kind !== "changed") return answer;
+
+    await Promise.allSettled(running);
+
+    const raised = revisions.latest(id, itemRevision);
+
+    return raised === itemRevision ? answer : asked(id, { ...request, itemRevision: raised });
+  };
+}
+
 export function libraryDeletions(
   { name, recheck }: Pick<LibraryDatabase, "name" | "recheck">,
   signIn: Readonly<RefObject<string | null>>,
   items: Pick<LibraryItems, "keep" | "reload">,
 ): Deletions {
-  const oneByOne = serialQueue();
-  const revisions = raisedRevisions();
+  const send = sentAtRevision(name, items);
   const deletions = createDeletions(
     {
-      send: (id, request) =>
-        oneByOne(async () => {
-          const askedAt = performance.now();
-          const itemRevision = revisions.latest(id, request.itemRevision);
-          const answer = await deleteItem(name, id, { ...request, itemRevision });
-
-          if ("item" in answer) items.keep(answer.item, askedAt);
-          if (answer.kind === "gone") revisions.add(answer.raised);
-
-          return answer;
-        }),
+      send,
       instanceNow,
       now: Date.now,
       after,
