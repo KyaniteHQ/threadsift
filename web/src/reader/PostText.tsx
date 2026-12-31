@@ -6,7 +6,7 @@ import { markPlugins } from "./highlight-marks.ts";
 import type { MarkSpan } from "./highlight-marks.ts";
 import { MarkdownTree } from "./MarkdownTree.tsx";
 import type { ReportHeadings } from "./post-headings.ts";
-import { usePostTextComponents } from "./PostTextComponents.tsx";
+import { LanguageScope, usePostTextComponents } from "./PostTextComponents.tsx";
 import { FOOTNOTES_LABEL, footnoteBackLabel } from "./reader-text.ts";
 import { FootnoteScope } from "./ReaderLink.tsx";
 import { NO_IMAGES, PictureScope, usePictures } from "./StoredPicture.tsx";
@@ -58,7 +58,14 @@ export const PostText = memo(function PostText({
     <div ref={root} className="md" lang={languageOf(language)} data-target={targetKey}>
       <FootnoteScope value={scope}>
         <PictureScope value={pictures}>
-          <MarkdownTree text={text} parts={components} footnotes={options} rehypePlugins={rehype} />
+          <LanguageScope value={languageOf(language)}>
+            <MarkdownTree
+              text={text}
+              parts={components}
+              footnotes={options}
+              rehypePlugins={rehype}
+            />
+          </LanguageScope>
         </PictureScope>
       </FootnoteScope>
     </div>
