@@ -57,6 +57,19 @@ it("a Codex task and its check run with the switches that leave Codex no tool", 
 });
 
 it.each([
+  { switches: "both kinds of run", noToolWith: NO_QUESTIONS, passes: true },
+  { switches: "a Digest only", noToolWith: NO_PICTURES, passes: false },
+])(
+  "the check before an update passes a Codex without tools in $switches: $passes",
+  async (fake) => {
+    using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-codex-"));
+    const cli = await fakeCodex(folder.path, { ...fake, exec: ANSWERS });
+
+    assert.equal(await cli.surfacesPass(), fake.passes);
+  },
+);
+
+it.each([
   { lists: "a tool search, because it wants another switch", without: TOOL_SEARCH },
   { lists: "a tool that runs commands", without: RUNS_COMMANDS },
   { lists: "instructions of its own", without: OWN_INSTRUCTIONS },

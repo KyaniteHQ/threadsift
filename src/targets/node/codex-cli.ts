@@ -87,6 +87,19 @@ class CodexCli extends SlottedCli {
     } as const;
   }
 
+  async surfacesPass(): Promise<boolean> {
+    const config = this.pictureConfig();
+    const refusals = await Promise.all(
+      (["text", "picture"] as const).map((purpose) =>
+        inRunFolders((folders) =>
+          this.unsafeSurface(folders, config, purpose, this.shutdown.signal),
+        ),
+      ),
+    );
+
+    return refusals.every((refusal) => refusal === null);
+  }
+
   protected async probe(signal: AbortSignal, read = loginStatusOf): Promise<SignIn> {
     const end = await inRunFolders((folders) =>
       spawnCodex(this.installation, folders, ["login", "status"], "", signal, {
@@ -150,9 +163,7 @@ class CodexCli extends SlottedCli {
 
     if (login === "unknown") return notMade("login", "failed");
 
-    const model = this.recommendation?.model ?? null;
-    const effort = this.modelChoice(model)?.levels.find((level) => level === PICTURE_EFFORT);
-    const config = { kind: "cli", model, effort } as const;
+    const config = this.pictureConfig();
 
     return inRunFolders(async (folders) => {
       const unsafe = await this.unsafeSurface(folders, config, "picture", stop);
@@ -172,6 +183,13 @@ class CodexCli extends SlottedCli {
         ),
       );
     });
+  }
+
+  private pictureConfig() {
+    const model = this.recommendation?.model ?? null;
+    const effort = this.modelChoice(model)?.levels.find((level) => level === PICTURE_EFFORT);
+
+    return { kind: "cli", model, effort } as const;
   }
 
   private async unsafeSurface(

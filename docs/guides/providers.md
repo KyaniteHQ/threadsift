@@ -83,7 +83,11 @@ npm 12 skips the install script unless you allow it. On npm 12, run `podman exec
 
 4. Open **Settings**, then **AI Provider**. Choose "Codex in this container" as the Provider, press **Save**, then press **Verify**.
 
-Installing, updating or removing Codex needs a restart.
+Installing, updating or removing Codex needs a restart. A new Codex can offer tools that Threadsift does not switch off, and then it runs no task with it. To see before the restart whether the installed Codex passes, run the check. It calls no model, and exits with 0 when Codex passes:
+
+```sh
+podman exec <container> node src/targets/node/codex-check.ts
+```
 
 ### Pictures that Codex makes
 
