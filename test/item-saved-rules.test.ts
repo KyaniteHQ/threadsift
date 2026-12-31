@@ -77,11 +77,11 @@ const jobsWith = (states: Readonly<Record<number, string>>) =>
 
 it.each([
   {
-    name: "drops the supplied Digest of an Item without a captured page when its fetch gives up",
+    name: "keeps the supplied Digest of an Item without a captured page when its fetch gives up",
     script: OPEN_JOBS,
     ended: (db: Database) => gaveUpFetch(db, 1, null),
     reason: "gave-up",
-    supplied: [2],
+    supplied: [1, 2],
     closed: {},
   },
   {
@@ -93,11 +93,11 @@ it.each([
     closed: { 2: "done" },
   },
   {
-    name: "drops the supplied Digest and leaves the jobs when a fetch stays rate limited",
+    name: "keeps the supplied Digest and leaves the jobs when a fetch stays rate limited",
     script: OPEN_JOBS + CAPTURED,
     ended: (db: Database) => rateLimitedFetch(db, 1),
     reason: "rate-limited",
-    supplied: [2],
+    supplied: [1, 2],
     closed: {},
   },
 ])("$name", ({ script, ended, reason, supplied, closed }) =>

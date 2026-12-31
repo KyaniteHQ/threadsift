@@ -58,11 +58,11 @@ async function readDetail({ db, files }: Readonly<Pick<Ports, "db" | "files">>, 
   });
 
   return {
-    textLost: postText === null && postTextKey !== null,
     library: libraryName(library),
     item: {
       ...columns,
       postText,
+      textLost: postText === null && postTextKey !== null,
       tags: tagRows.map(({ name }) => name),
       digest: readerDigest(stored),
       repository: repository ?? null,
@@ -84,6 +84,6 @@ export type ItemDetail = NonNullable<Awaited<ReturnType<typeof getItem>>>["item"
 export function getItem(ports: Readonly<Pick<Ports, "db" | "files">>, id: number) {
   return readAgainOnce(
     () => readDetail(ports, id),
-    (detail) => detail?.textLost === true,
+    (detail) => detail?.item.textLost === true,
   );
 }

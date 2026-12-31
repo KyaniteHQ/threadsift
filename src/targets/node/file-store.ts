@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, mkdir, open, readdir, rename, rm } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { dirname, join, sep } from "node:path";
 
 import {
   FileRefused,
@@ -53,6 +53,20 @@ async function allPresent(folders: ReadonlyArray<string>): Promise<boolean> {
   return (await presentAs(first, "directory")) && allPresent(rest);
 }
 
+const UNSYNCABLE_CODES = new Set(["EINVAL", "ENOTSUP", "EPERM"]);
+
+async function syncFolder(path: string): Promise<void> {
+  const handle = await open(path, constants.O_RDONLY);
+
+  try {
+    await handle.sync();
+  } catch (error) {
+    if (!UNSYNCABLE_CODES.has(errnoCodeOf(error))) throw error;
+  } finally {
+    await bestEffort(HANDLE_NOT_CLOSED, () => handle.close());
+  }
+}
+
 async function ensureAll(folders: ReadonlyArray<string>): Promise<void> {
   const [first, ...rest] = folders;
 
@@ -61,6 +75,7 @@ async function ensureAll(folders: ReadonlyArray<string>): Promise<void> {
   if (!(await presentAs(first, "directory"))) {
     await mkdir(first, { recursive: true });
     await presentAs(first, "directory");
+    await syncFolder(dirname(first));
   }
 
   await ensureAll(rest);
@@ -251,6 +266,8 @@ async function writeAtomically(temporary: string, leaf: string, bytes: Uint8Arra
     );
     throw error;
   }
+
+  await syncFolder(dirname(leaf));
 }
 
 export function dataFileStore(dataDir: string): FileStore {

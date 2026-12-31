@@ -1,3 +1,4 @@
+import { GIVEN_UP_READS } from "./fetch-results.ts";
 export const SOURCES = ["reddit", "x", "github", "article", "other"] as const;
 
 export const ARTICLE_KIND = "article";
@@ -31,7 +32,7 @@ export const SEARCH_MAX = 200;
 
 const ITEM_STATUSES = ["processing", "ready", "failed"] as const;
 
-export const FAILURE_REASONS = ["timeout", "network", "gave-up", "rate-limited"] as const;
+export const FAILURE_REASONS = ["timeout", "network", ...GIVEN_UP_READS] as const;
 
 export const DIGEST_OUTCOMES = ["none", "pending", "failed"] as const;
 

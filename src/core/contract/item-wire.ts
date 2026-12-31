@@ -52,7 +52,17 @@ export const ItemBaseSchema = z.object({
     .describe(
       "Rises with every stored change to what the Item shows: its link, text, thread, images, repository, Digest, Tags, Topic, Related Items, Highlights and Note. A change to the title of an Item among its Related Items raises it too. A Paste that stores a short link for the Item or finds its short link failing again raises it too. Opening the Item does not.",
     ),
-  fetch: z.enum(FETCH_RESULTS).nullable(),
+  fetch: z
+    .enum(FETCH_RESULTS)
+    .nullable()
+    .describe(
+      "How the last read of the link ended, or null before the first one. After `no-text`, `too-large`, `wall` (a robot check or sign-in page), `shorter` and `sent-shorter` (less than half of the saved text) an Item that held text keeps it. `cut` stored a text that may be only the start of the article. `replacing` means the owner let the next read store a shorter text.",
+    ),
+  lostHighlights: z
+    .number()
+    .int()
+    .nonnegative()
+    .describe("How many Highlights are kept but have no place in the current text."),
   xNote: z.enum(X_READ_NOTES).nullable(),
   opened: z.boolean().describe("True once the owner has opened the Item in the web app."),
   stars: z.number().int().nonnegative().nullable(),

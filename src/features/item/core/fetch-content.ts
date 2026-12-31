@@ -1,33 +1,67 @@
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
+import { REPLACING_TEXT } from "../../../core/contract/fetch-results.ts";
+import type { TextDoubt } from "../../../core/contract/fetch-results.ts";
+import { asksForMore, textSize } from "../../../core/contract/page-look.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import { NO_FILES } from "../../../core/jobs/job-outcome.ts";
 import type { ClaimedIntakeJob, JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { report } from "../../../core/kernel/failure-log.ts";
+import { NOTHING_READ } from "../../source/core/details.ts";
 import type { Concluded } from "../../source/core/details.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { publishFetched } from "./item-publish.ts";
 import type { FetchedContent } from "./item-publish.ts";
 import { placePostText } from "./post-text-files.ts";
 import type { PlacedText } from "./post-text-files.ts";
+import { postTextOf } from "./post-text.ts";
 import { replacedContent } from "./replaced-content.ts";
 import type { ReplacedContent } from "./replaced-content.ts";
-import { fetchedThread, postTextOf } from "./settle.ts";
+import { fetchedThread, postTextOf as freshTextOf } from "./settle.ts";
 import { storeMedia } from "./store-media.ts";
 
-const TEXT_KEPT = { kind: "unread" } as const;
+const SHORTER_BY = 2;
 
 const TEXT_UNCHANGED: PlacedText = { columns: null, files: NO_FILES };
 
-function keepsHeldText(
-  { fetched }: Readonly<{ fetched: Concluded }>,
-  replaced: Readonly<ReplacedContent> | undefined,
-): Concluded | null {
-  const [[item]] = replaced?.text ?? [[]];
+type Read = Extract<Concluded, { status: "ok" }>;
 
-  if (item?.held !== true || fetched.status !== "ok") return null;
+function refusalOf(
+  { doubt, sent }: Readonly<Pick<Read, "doubt" | "sent">>,
+  fresh: string,
+  held: string,
+  replacing: boolean,
+): TextDoubt | null {
+  if (replacing && doubt !== "cut") return null;
 
-  return fetched.found.content?.kind === "link"
-    ? { ...fetched, found: { ...fetched.found, title: null, content: TEXT_KEPT } }
-    : null;
+  const size = textSize(fresh);
+  const heldSize = textSize(held);
+
+  if (doubt === "cut" && size < heldSize && !asksForMore(held, heldSize)) return "wall";
+
+  if (replacing || size * SHORTER_BY >= heldSize) return null;
+
+  return sent === true ? "sent-shorter" : "shorter";
+}
+
+async function doubtOfReplacing(
+  files: JobPorts["files"],
+  itemId: number,
+  fetched: Readonly<Read>,
+  { text: [[item]] }: Readonly<ReplacedContent>,
+): Promise<TextDoubt | null> {
+  if (item?.held !== true) return null;
+
+  const { content } = fetched.found;
+
+  if (content?.kind === "link") return fetched.doubt ?? "no-text";
+
+  if (content?.kind !== "article") return null;
+
+  const held = await postTextOf(files, itemId, item);
+
+  return held === null
+    ? null
+    : refusalOf(fetched, content.postText, held, item.fetch === REPLACING_TEXT);
 }
 
 async function settledContent(
@@ -38,15 +72,24 @@ async function settledContent(
   supplied: Readonly<SuppliedDigest> | null,
 ): Promise<FetchedContent> {
   const stored = await storeMedia(ports, job, fetched, deadline);
-  const postText = postTextOf(stored.fetched);
+  const postText = freshTextOf(stored.fetched);
   const text =
     postText === undefined
       ? undefined
       : { postText, replaced: await replacedContent(ports.db, job.itemId) };
-  const kept = keepsHeldText(stored, text?.replaced);
+  const doubt =
+    text === undefined || stored.fetched.status !== "ok"
+      ? null
+      : await doubtOfReplacing(ports.files, job.itemId, stored.fetched, text.replaced);
 
-  if (kept !== null) {
-    return { concluded: kept, columns: null, images: [], files: NO_FILES, supplied };
+  if (doubt !== null && stored.fetched.status === "ok") {
+    return {
+      concluded: { ...stored.fetched, found: NOTHING_READ, doubt },
+      columns: null,
+      images: [],
+      files: { written: stored.written, superseded: stored.written },
+      supplied,
+    };
   }
 
   const placed =
@@ -74,7 +117,14 @@ export async function settledFetch(
   deadline: AbortSignal,
   supplied: Readonly<SuppliedDigest> | null,
 ) {
-  return publishFetched(ports, job, await settledContent(ports, job, fetched, deadline, supplied));
+  const content = await settledContent(ports, job, fetched, deadline, supplied);
+  const { concluded } = content;
+
+  if (concluded.status === "ok" && concluded.doubt !== undefined) {
+    report("read-doubtful", { itemId: job.itemId, doubt: concluded.doubt });
+  }
+
+  return publishFetched(ports, job, content);
 }
 
 export function settledThread(

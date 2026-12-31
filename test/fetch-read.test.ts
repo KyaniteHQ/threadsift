@@ -220,7 +220,7 @@ describe("what a fetch job reads, and from whom", () => {
       assert.equal(site.asked.length, 2);
       assert.deepEqual(
         [grown.fetch, grown.author, grown.kind, grown.postText, grown.highlights.items],
-        ["ok", held.author, "article", held.postText, held.highlights.items],
+        ["too-large", held.author, "article", held.postText, held.highlights.items],
       );
       await until(
         "the Digest sent with the link is stored",

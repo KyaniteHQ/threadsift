@@ -122,6 +122,11 @@
 
 ### Fixed
 
+- On a container, a power cut right after a save can no longer leave an Item without a file that was already stored: the app now also waits until the folder of the file is on the disk.
+- When a container was killed while Claude Code or Codex worked, its temporary folder and the pictures that Codex had drawn stayed for good. The next start removes them.
+- The install command starts the container again after an error. For a container you already have, run `podman update --restart=always threadsift` once, with Podman 5.1 or later, or create the container again with the new command.
+- A Digest that you or an agent sent with a link is no longer deleted when the link could not be read. It waits and is used as soon as text arrives, also when you paste the text of a Reddit post yourself. When the Item already has text, it is used at once.
+- An Item with text is no longer marked as failed when a refresh stopped three times or GitHub or X kept limiting requests. It says so, keeps its text and offers **Try again**.
 - Codex 0.180 works as a Provider again. It offered its model a tool that asks the user questions, and Threadsift refuses a Codex that has any tool, so every Digest failed with "The provider isn’t set up or can’t be used."
 - An X link that waits for the daily limit or the rate limit of the X API is read at once after you save or remove the X API token, choose another X reader, or save a Grok Bot. Before, it could wait until the next UTC midnight.
 - After the clock of the machine was set back, the Daily check starts again, and a check of your X links that stopped halfway goes on. Before, they waited until the clock had caught up.
@@ -133,6 +138,10 @@
 - Removing the Grok Bot now says that the change could not be confirmed when no answer came. Before, it said that nothing had changed.
 - On a phone, a press on the paste field no longer lands on **Add**, which said "Paste a link first".
 - The Extension marks its icon when a save failed after you closed its popup, also when you saved another page in the meantime.
+- A robot check, a sign-in page or a page with less than half of the saved text no longer replaces a saved article, also when the Extension sends it. The Item keeps its text, Highlights and Digest, and its row and the Reader say why. When the page really became shorter, **Use the new text** takes it.
+- The library no longer hides a link that was saved without its text. The row says when the page had no article text, was too large, showed a robot check or answered with an error, and when an article may be cut off. The Reader says how many pictures of an article could not be saved, and when the stored text of an Item is missing.
+- When a new version of a text loses the place of a Highlight, the row and the Reader say how many.
+- The Extension does not save a sign-in page or a robot check, and says when a page had too little text to save as an article.
 - A refresh no longer erases an article when the site answers with a page that has no article, such as a sign-in page. The Item keeps its text, title, Highlights and pictures. When a single picture of an article can't be loaded again, the Item keeps the stored one, and the refresh no longer counts the article as changed.
 - Saving a Provider starts the Digests that wait. Before, a Digest that was in a retry pause of the old Provider, up to 6 hours, stayed in it, and Items whose Digest had failed because no Provider was saved or the model was not usable stayed failed. A Restore into an Instance with a Provider starts those Digests too. Saving a new Grok Bot key now also starts the Digests that the old key failed. A refusal of the old key that arrives after the save no longer marks the Digest as failed.
 - When X removes a reply that a waiting Digest task had sent to the Grok Bot, the task ends and a new one starts without the reply. Before, the bot could be handed a task without its text.

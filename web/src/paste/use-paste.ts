@@ -8,6 +8,7 @@ import { useFocusOnMount, useGuard } from "../base/use-form.ts";
 import type { ItemChange, SaveTarget } from "../store/api.ts";
 import { useLibraryStore } from "../store/library-store.ts";
 import { useHidden } from "../store/use-hidden.ts";
+import { offersNewText } from "./paste-card.ts";
 import type { Face } from "./paste-card.ts";
 import { shownFace } from "./shown-face.ts";
 import type { Origin, SetShown, Shown } from "./shown.ts";
@@ -33,14 +34,24 @@ type ToCard = ((id: number) => void) | null;
 
 const EMPTY: SaveOutcome = { kind: "notice", notice: "empty" };
 
-export function retryTargetOf({ retry, originalUrl, id }: Readonly<Item>): SaveTarget | null {
+export function readTargetOf(item: Readonly<Item>): SaveTarget {
+  return { kind: "paste", url: item.originalUrl };
+}
+
+export function replaceTargetOf({ originalUrl, id }: Readonly<Item>): SaveTarget {
+  return { kind: "replace", url: originalUrl, id };
+}
+
+export function retryTargetOf(item: Readonly<Item>): SaveTarget | null {
+  const { retry, originalUrl, id } = item;
+
   switch (retry) {
     case null:
-      return null;
+      return offersNewText(item) ? replaceTargetOf(item) : null;
     case "digest":
       return { kind: "digest", url: originalUrl, id };
     case "paste":
-      return { kind: "paste", url: originalUrl };
+      return readTargetOf(item);
     default:
       return retry satisfies never;
   }

@@ -1,6 +1,6 @@
 import { PROVIDER_FAILURES } from "../../../src/core/contract/digest-failure.ts";
 import type { DigestFailure } from "../../../src/core/contract/digest-failure.ts";
-import type { FetchFailure } from "../../../src/core/contract/fetch-results.ts";
+import type { FetchFailure, TextDoubt } from "../../../src/core/contract/fetch-results.ts";
 import type { FailureReason, Source } from "../../../src/core/contract/item-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { WaitReason } from "../../../src/core/contract/job-contract.ts";
@@ -74,6 +74,48 @@ export const NOTICES: Readonly<Record<NoticeKey, string>> = {
   overtaken: "Nothing was saved",
 };
 
+const FROM_YOUR_BROWSER = "Open the page and save it with the browser extension.";
+
+const MAYBE_CUT = `This may not be the whole article, because the page asks you to sign in or subscribe. If you can open all of it, save it with the browser extension.`;
+
+const KEPT_TEXT = "Kept the saved text.";
+
+export const DOUBTS: Readonly<Record<TextDoubt, Readonly<{ kept: string; fresh: string }>>> = {
+  "no-text": {
+    kept: `The page had no article text this time. ${KEPT_TEXT}`,
+    fresh: "Saved without text. The page has no article text that Threadsift can read.",
+  },
+  "too-large": {
+    kept: `The page is too large to read. ${KEPT_TEXT}`,
+    fresh: "Saved without text. The page is too large to read.",
+  },
+  wall: {
+    kept: `The website showed a robot check or sign-in page. ${KEPT_TEXT}`,
+    fresh: `Saved without text. The website showed a robot check or sign-in page. ${FROM_YOUR_BROWSER}`,
+  },
+  cut: {
+    kept: MAYBE_CUT,
+    fresh: MAYBE_CUT,
+  },
+  shorter: {
+    kept: `The page now has less than half of the saved text. ${KEPT_TEXT}`,
+    fresh: "The page now has less than half of the text it had.",
+  },
+  "sent-shorter": {
+    kept: `The page sent to Threadsift has less than half of the saved text. ${KEPT_TEXT}`,
+    fresh: "The page sent to Threadsift has less than half of the text it had.",
+  },
+};
+
+export const USE_NEW_TEXT = "Use the new text";
+
+const LOST_ONE = "1 highlight lost its place because the text changed.";
+const LOST_MANY = "{count} highlights lost their place because the text changed.";
+
+export function lostHighlightsText(count: number): string | null {
+  return count === 0 ? null : plural(count, LOST_ONE, LOST_MANY);
+}
+
 export function noticeDetail(key: NoticeKey): string | null {
   return NOTICE_DETAILS[key] ?? null;
 }
@@ -129,7 +171,7 @@ const FAILURE_TITLES: Readonly<Record<FailureReason, string>> = {
   timeout: "The website didn’t answer in time",
   network: "Couldn’t reach the website",
   "gave-up": "Couldn’t read the link",
-  "rate-limited": "Couldn’t update this item because GitHub kept limiting requests",
+  "rate-limited": "Couldn’t update this item because GitHub or X kept limiting requests",
 };
 
 export function failureTitleOf({

@@ -26,7 +26,7 @@ They skip `guardedFetch`. X and GitHub calls go to fixed hosts. The Grok Bot web
 
 For a picture that Codex makes, the title and the Tags of the Item leave the server and go to OpenAI, also when another Provider writes the Digests. The text, the comments, the address and the Notes stay.
 
-The picture tool of Codex opens any file that its process may read and sends it along, and a title or a Tag can hold a stranger's words. So the whole process runs under Landlock (`boundedArguments`): it can open the system programs, the CLIs, the folder of its own run and the Codex home, and nothing else of the app or the library. No boundary, no picture. The app deletes the pictures of each run from the Codex home, so that the next run cannot send them. When the app is killed during a run, that folder stays.
+The picture tool of Codex opens any file that its process may read and sends it along, and a title or a Tag can hold a stranger's words. So the whole process runs under Landlock (`boundedArguments`): it can open the system programs, the CLIs, the folder of its own run and the Codex home, and nothing else of the app or the library. No boundary, no picture. The app deletes the pictures of each run from the Codex home, so that the next run cannot send them. When the app is killed during a run, that folder stays until the next start, which deletes the `generated_images` folder of a Codex home inside `DATA_DIR`. In a Codex home elsewhere it stays, because the pictures there can be the operator's own.
 
 ## Known limits
 

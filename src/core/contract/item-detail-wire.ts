@@ -24,6 +24,14 @@ export type Repository = Readonly<z.infer<typeof RepositorySchema>>;
 export const ItemDetailSchema = ItemBaseSchema.extend({
   ...X_READER_FIELDS,
   postText: z.string().nullable(),
+  textLost: z
+    .boolean()
+    .describe("True when the Item's text was stored as a file and that file cannot be read."),
+  picturesMissing: z
+    .number()
+    .int()
+    .nonnegative()
+    .describe("How many pictures of the text could not be downloaded and stay links."),
   digest: ReaderDigestSchema.nullable(),
   repository: RepositorySchema.nullable(),
   images: z.array(SizedImageSchema).readonly(),

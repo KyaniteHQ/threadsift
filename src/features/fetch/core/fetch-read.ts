@@ -32,7 +32,10 @@ async function readCaptured(
 
   if (fetched.status === "timeout") throw new Error("The reader timed out on a supplied page");
 
-  return { kind: "fetched", fetched };
+  return {
+    kind: "fetched",
+    fetched: fetched.status === "ok" ? { ...fetched, sent: true } : fetched,
+  };
 }
 
 export async function readJob(
