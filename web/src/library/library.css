@@ -228,6 +228,8 @@ fieldset.fl-group {
 .it {
   position: relative;
   min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 10rem;
   overflow-wrap: anywhere;
 }
 .lib .it-title {
@@ -347,6 +349,9 @@ fieldset.fl-group {
   z-index: var(--z-above-link-overlay);
   width: fit-content;
   font-size: var(--t-meta);
+}
+.it :is(.it-note .btn, .it-topic-link):focus-visible {
+  outline-offset: -2px;
 }
 .it-topic-link,
 .wl-url {
@@ -612,6 +617,9 @@ fieldset.fl-group {
   :is(.it-ghost, .it-day, .bones) i {
     animation: shimmer var(--loop-pulse) ease-in-out infinite;
   }
+}
+.it-ghost {
+  content-visibility: visible;
 }
 .it-ghost .it-title i {
   width: 72%;

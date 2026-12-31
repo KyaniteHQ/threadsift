@@ -6,7 +6,12 @@ import { isGitHubLink } from "../../../core/contract/links.ts";
 import { X_POST_ABSENT } from "../../../core/contract/x-read-note.ts";
 import { digestAfterFetch } from "../../../core/digest-state/digest-opening.ts";
 import { DROP_SUPPLIED, suppliedChangeOf } from "../../../core/digest-state/supplied-digest.ts";
-import type { AnchoredOutcome, JobFiles, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
+import type {
+  AnchoredOutcome,
+  ClaimedIntakeJob,
+  JobFiles,
+  SettledOutcome,
+} from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { items } from "../../../core/schema/schema.ts";
@@ -39,7 +44,7 @@ function threadContentOf(concluded: Readonly<Concluded>) {
     : null;
 }
 
-type FetchedJob = Readonly<{ itemId: number; address: string }>;
+type FetchedJob = Readonly<Pick<ClaimedIntakeJob, "itemId" | "address" | "link">>;
 
 function holdsNoRepository({ address }: FetchedJob, concluded: Readonly<Concluded>): boolean {
   const kind = concluded.status === "ok" ? concluded.found.content?.kind : undefined;
@@ -81,6 +86,7 @@ export function publishFetched(
   };
   const sequence = {
     fields: { ...settled, ...columns },
+    link: job.link,
     supplied: concluded.note === X_POST_ABSENT.note ? DROP_SUPPLIED : suppliedChangeOf(supplied),
     closing: [
       ...(storesText ? [] : [unreadPageDigestDropped(db, job.itemId)]),

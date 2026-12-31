@@ -1,8 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 
 import { settingAt } from "../base/address.ts";
 import type { PageName } from "../base/pages.ts";
 import type { Route } from "../base/routing.ts";
+import { BarsAway } from "../frame/BarsAway.tsx";
 import { screenTitle, settingTitle } from "../frame/screens.ts";
 import type { SignOutOwner } from "../frame/shell-context.ts";
 import { Announcement } from "../kit/Announcement.tsx";
@@ -42,6 +43,8 @@ export function LibraryScreen({
   const { path } = route;
   const { announcement, announce } = useAnnouncement();
   const searchKey = useSearchKey(route);
+  const frame = useRef<HTMLDivElement>(null);
+
   const shell = useMemo(
     () => ({ look, screen, path, signOut, announce, searchKey }),
     [look, screen, path, signOut, announce, searchKey],
@@ -49,7 +52,7 @@ export function LibraryScreen({
 
   return (
     <LibraryProviders shell={shell}>
-      <div className="frame">
+      <div ref={frame} className="frame">
         <ModuleBoundary path={path}>
           {screen === "library" ? null : (
             <title>
@@ -58,6 +61,7 @@ export function LibraryScreen({
           )}
           <PageContent {...content} />
         </ModuleBoundary>
+        <BarsAway key={path} frame={frame} />
         <Announcement {...announcement} />
       </div>
     </LibraryProviders>

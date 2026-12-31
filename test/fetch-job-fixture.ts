@@ -1,3 +1,4 @@
+import { parseLink } from "../src/core/contract/links.ts";
 import type { ClaimedIntakeJob } from "../src/core/jobs/job-outcome.ts";
 import type { Instance } from "./instance.ts";
 
@@ -9,6 +10,7 @@ export function fetchJob(instance: Instance, itemId: number, address: string): C
     kind: "fetch",
     itemId,
     address,
+    link: { source: parseLink(address).source, originalUrl: address },
     attemptKey: `items/${String(itemId)}/post-${String(job)}-0.md`,
     imagePrefix: `items/${String(itemId)}/img-${String(job)}-0-`,
     state: "running",

@@ -37,7 +37,7 @@ In a D1 batch, give repeated column names an alias (`.as()`), or D1 silently col
 - A rebuild also drops the triggers of the table, so create them again.
 - Never rebuild `items`: the delete of the old table runs every cascade that hangs on it. So `items.reading_progress` stays, always null, because a table CHECK names it, and the CHECK of `thread_comments` still names Reddit.
 - D1 refuses `ALTER TABLE ... DROP CONSTRAINT` and `ADD CONSTRAINT`, so a column that a table CHECK names can go only with a rebuild.
-- SQLite's `length()` and `GLOB` stop at a NUL, so a migration that checks stored text measures a copy with the NULs replaced.
+- SQLite's `length()` and `GLOB` stop at a NUL, so a migration that checks stored text measures a copy with the NULs replaced. `replace` with `char(0)` changes nothing and `substr` ends at the NUL, so the prompt of a Digest takes a text with a NUL whole (`digest-input.ts`) and drops the NULs in code.
 - drizzle-kit ends a CHECK at its first `;` in the SQL it writes. Take the whole expression from the snapshot.
 - Give a column a DEFAULT only when an insert leaves it out. Otherwise the database accepts a row that forgot the value.
 

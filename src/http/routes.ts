@@ -36,6 +36,7 @@ import { registerWaitingRoutes } from "../features/paste/http/waiting-routes.ts"
 import { registerXApiRoutes } from "../features/x/http/x-api-routes.ts";
 import { registerXIntakeRoute } from "../features/x/http/x-intake-route.ts";
 import { registerXRoutes } from "../features/x/http/x-routes.ts";
+import { registerBrowserReportRoute } from "./browser-reports.ts";
 
 export function registerRoutes(
   app: OpenAPIHono,
@@ -78,6 +79,7 @@ export function registerRoutes(
     registerXRoutes,
     registerXApiRoutes,
     registerShareRoutes,
+    registerBrowserReportRoute,
   ]) {
     register(app, ports);
   }

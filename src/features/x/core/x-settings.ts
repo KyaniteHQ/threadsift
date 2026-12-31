@@ -12,6 +12,7 @@ import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { xSettings } from "../../../core/schema/schema.ts";
 import { grokBotConnection } from "../../ai/core/grok-bot-ready.ts";
+import type { GrokBotConnection } from "../../ai/core/grok-bot-ready.ts";
 import { writeStartingXFetches, xApiTokenState } from "./x-api-token.ts";
 
 type SettingsPorts = Pick<Ports, "db" | "secrets">;
@@ -57,10 +58,12 @@ async function saveXReader(
   );
 }
 
-export async function xBotState(ports: Readonly<SettingsPorts>): Promise<XBotState> {
-  const connection = await grokBotConnection(ports);
-
+export function botStateOf(connection: GrokBotConnection): XBotState {
   return connection.kind === "ready" ? "ready" : connection.reason;
+}
+
+export async function xBotState(ports: Readonly<SettingsPorts>): Promise<XBotState> {
+  return botStateOf(await grokBotConnection(ports));
 }
 
 export async function readXSettings(ports: Readonly<SettingsPorts>): Promise<XSettingsView> {

@@ -4,7 +4,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import { IMAGE_STEM, ITEM_FILES_ROOT, POST_TEXT_STEM } from "../contract/file-keys.ts";
-import { ITEM_JOB_KINDS } from "../contract/job-contract.ts";
+import { ITEM_JOB_KINDS, MAX_ATTEMPTS } from "../contract/job-contract.ts";
 import type {
   IntakeJobKind,
   JobKind,
@@ -38,6 +38,8 @@ export const ATTEMPT_FILES = {
 };
 
 const QUEUED = "queued" satisfies JobState;
+
+export const GAVE_UP = sql`${jobIs("done")} and ${jobs.attempts} >= ${MAX_ATTEMPTS}`;
 
 const openJobs = alias(jobs, "open_jobs");
 
@@ -160,6 +162,17 @@ export function openingItemJob(
   });
 }
 
+export function openingAgain(db: Database, { id, kind }: ClaimedRow, nextAttemptAt: number) {
+  const { itemId, exportId, restoreId, address } = jobs;
+
+  return insertedJobs(db, {
+    from: jobs,
+    subject: { itemId, exportId, restoreId },
+    queued: { kind, nextAttemptAt, address },
+    where: eq(jobs.id, id),
+  });
+}
+
 const RUN_JOBS = {
   export: { run: exportRuns, column: jobs.exportId, subject: { exportId: exportRuns.id } },
   restore: { run: restoreRuns, column: jobs.restoreId, subject: { restoreId: restoreRuns.id } },
@@ -210,6 +223,10 @@ function sharingSubject(job: ClaimedRow): SQL {
   if ("exportId" in job) return eq(jobs.exportId, job.exportId);
 
   return eq(jobs.restoreId, job.restoreId);
+}
+
+export function timesGivenUp(db: Database, job: ClaimedRow): Promise<number> {
+  return db.$count(jobs, and(eq(jobs.kind, job.kind), sharingSubject(job), GAVE_UP));
 }
 
 export function openJobsWhere(db: Database, which: SQL | undefined) {

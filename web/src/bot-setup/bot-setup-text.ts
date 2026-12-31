@@ -1,3 +1,4 @@
+import { SETTINGS_CHANGED } from "../../../src/core/contract/ai-contract.ts";
 import { BOT_TOKEN_NAME } from "../../../src/core/contract/bot-install-contract.ts";
 import {
   GROK_BOT_IN_FLIGHT,
@@ -86,6 +87,7 @@ export const TASK_RESULT_TEXT = {
   "bot-error":
     "The bot took the task but reported an error. Check the bot in Grok, then try again.",
   "bad-answer": "The bot didn’t send a readable digest. Check the bot in Grok, then try again.",
+  [SETTINGS_CHANGED]: "Grok Bot’s settings changed during the test. Try again.",
   "not-configured": GROK_BOT_TEXT.resultNotConfigured,
   "secret-missing": SECRET_KEY_MISSING,
 } as const satisfies Record<GrokBotTaskResult, string>;

@@ -92,7 +92,7 @@ const verifyRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       VerifyResultSchema,
-      `The verified Digest or a safe refusal category. With \`grok-bot\` as the Provider the request waits for the bot's answer for up to ${String(VERIFY_WAIT_MS / SECOND_MS)} seconds, then answers \`timeout\` and closes the task. It answers \`bot-error\` when the bot took the task and reported an error, and \`bot-busy\` when the bot already holds ${String(GROK_BOT_IN_FLIGHT)} unanswered tasks, so none was sent.`,
+      `The verified Digest or a safe refusal category. With \`grok-bot\` as the Provider the request waits for the bot's answer for up to ${String(VERIFY_WAIT_MS / SECOND_MS)} seconds, then answers \`timeout\` and closes the task. It answers \`bot-error\` when the bot took the task and reported an error, and \`bot-busy\` when the bot already holds ${String(GROK_BOT_IN_FLIGHT)} unanswered tasks, so none was sent. It answers \`${SETTINGS_CHANGED}\` when the settings of the Grok Bot or the Provider were saved during the test.`,
     ),
     503: restoringResponse("no verification runs."),
   },

@@ -7,6 +7,7 @@ import type { Database } from "../kernel/database.ts";
 import { aiTasks } from "../schema/schema.ts";
 import {
   ANSWERED,
+  CLI_EXECUTOR,
   GROK_BOT_EXECUTOR,
   NOT_SENT,
   OPEN,
@@ -44,7 +45,7 @@ type Move = keyof typeof MOVES;
 
 const ABANDONED_AFTER_MS = DAY_MS;
 
-const ABANDONED_REFUSAL = "abandoned";
+export const ABANDONED_REFUSAL = "abandoned";
 
 const BOT_ERROR: AiRefusal = "bot-error";
 
@@ -59,6 +60,8 @@ type Failure = Readonly<{ reason: AiRefusal | "stale" | "lease-lost"; status: nu
 const TIMED_OUT: Failure = { reason: "timeout", status: null };
 
 const STALE: Failure = { reason: "stale", status: null };
+
+const CUT_OFF: Failure = { reason: "lease-lost", status: null };
 
 const ENDS_AN_ANSWERED_TASK = new Set<Failure["reason"]>(["stale", "no-json"]);
 
@@ -211,6 +214,12 @@ export function givenUpTasks(db: Database, tasks: Readonly<SQLWrapper>) {
     failed(db, "giveUp", tasks, TIMED_OUT),
     failed(db, "giveUpAnswered", tasks, STALE),
   ] as const;
+}
+
+export function cutOffTasks(db: Database, tasks: Readonly<SQLWrapper>) {
+  const ofCli = sql`${aiTasks.executor} = ${CLI_EXECUTOR}`;
+
+  return failed(db, "discard", sql`${ofCli} and ${tasks}`, CUT_OFF);
 }
 
 export function supersededTasks(db: Database, tasks: Readonly<SQLWrapper>) {

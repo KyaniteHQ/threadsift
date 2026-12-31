@@ -2,7 +2,7 @@ import type { ServiceTrouble } from "../../../src/core/contract/waiting-contract
 import { settingPath } from "../base/address.ts";
 import { plural } from "../base/plural.ts";
 import { DIGEST_FAILURE_CAUSES } from "../base/text.ts";
-import { X_NOTICES } from "../base/x-text.ts";
+import { X_NOTICES, dailyNote } from "../base/x-text.ts";
 
 const CAUSES = { ...X_NOTICES, ...DIGEST_FAILURE_CAUSES } as const;
 
@@ -36,7 +36,9 @@ export function serviceLineOf(trouble: ServiceTrouble) {
 
   if (trouble.service !== "x-credit") {
     return {
-      text: `${CAUSES[trouble.cause]} ${plural(trouble.waiting, one, many)}`,
+      text: [CAUSES[trouble.cause], dailyNote(trouble.cause), plural(trouble.waiting, one, many)]
+        .filter(Boolean)
+        .join(" "),
       to,
       label,
     };
