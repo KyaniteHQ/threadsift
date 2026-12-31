@@ -2,7 +2,7 @@
 
 The texts the owner enters in the Chrome Web Store Developer Dashboard and in the Firefox Add-ons Developer Hub when uploading the Extension. Every text in a `text` block follows the Interface voice of [the product brief](../PRODUCT.md). Copy each block as it is. Give each permission, optional permission, data collection permission, required host permission (of `host_permissions` or a content script's `matches`) and the optional host permissions of a store's built manifest a `####` heading with a text block right under it, in Permission justifications for Chrome and in Description for Firefox, where each text also starts with the heading's name and a colon. A required host permission needs a heading `` Required host permission `<pattern>` `` of its own. No check compares this page with the manifest, so compare them when a permission changes.
 
-Both stores take the name, the summary line and the version from the manifest in the zip, so this page holds none of them. The summary line is `manifestDescription` in the Extension's text module, and the manifest's `description` reads it.
+Both stores take the name, the summary line and the version from the manifest in the zip, so this page holds none of them. The summary line is `manifestDescription` in the Extension's text module, and the manifest's `description` reads it. Firefox Add-ons takes it from the first upload only, so when the line changes, change Summary by hand in the Developer Hub, under Describe Add-on.
 
 ## Both stores
 
