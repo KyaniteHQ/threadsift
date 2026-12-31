@@ -1,13 +1,14 @@
 import type { VerifiedDigest } from "../../../src/core/contract/ai-settings-contract.ts";
-import { SETTING_NOTE } from "../kit/SettingParts.tsx";
+import { NOTE_CLASS } from "../kit/form-class.ts";
 import { SettingsResult } from "../kit/SettingsForm.tsx";
+import { SMALL_TITLE_CLASS } from "../kit/title-class.ts";
 import type { useAiForm } from "./use-ai-form.ts";
 
 function DigestResult({ digest }: Readonly<{ digest: Readonly<VerifiedDigest> }>) {
   return (
-    <div className="flex max-w-measure-read flex-col gap-s2 text-read leading-text wrap-anywhere">
-      <h3 className="m-0 font-display text-h3 leading-heading font-heading">{digest.title}</h3>
-      <p className={SETTING_NOTE}>{[digest.topic, ...digest.tags].join(", ")}</p>
+    <div className="grid gap-1 wrap-anywhere">
+      <h3 className={SMALL_TITLE_CLASS}>{digest.title}</h3>
+      <p className={NOTE_CLASS}>{[digest.topic, ...digest.tags].join(", ")}</p>
     </div>
   );
 }

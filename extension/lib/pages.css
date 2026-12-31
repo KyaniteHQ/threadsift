@@ -1,0 +1,4 @@
+@import "../../design/system/system.css";
+
+@source "../{entrypoints,lib}/**/*.ts";
+@source "../../web/src/kit/*-class.ts";

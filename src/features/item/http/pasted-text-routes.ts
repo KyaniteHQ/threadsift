@@ -1,13 +1,13 @@
 import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
-import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import { PastedTextSchema } from "../../../core/contract/pasted-text-contract.ts";
 import { RevisedItemSchema } from "../../../core/contract/revised-item.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { ITEM_CAP, access } from "../../../http/access.ts";
 import {
   accessRefusals,
+  errorBody,
   gated,
   jsonBody,
   jsonRequest,
@@ -31,12 +31,9 @@ const textRoute = createRoute({
       RevisedItemSchema,
       "The Reddit Item holds this `text`. A new text drops the old Digest and queues a new one. Null drops the text, its Digest and the Highlights in it; the link, the title and the Note stay. The text the Item already held changes nothing, whatever `revision` says.",
     ),
-    400: jsonBody(ErrorResponseSchema, "The body is refused, or the Item is not from Reddit."),
-    404: jsonBody(ErrorResponseSchema, "No Item has this id."),
-    409: jsonBody(
-      ErrorResponseSchema,
-      "`revision` is not the Item's revision any more. Nothing is stored.",
-    ),
+    400: errorBody("The body is refused, or the Item is not from Reddit."),
+    404: errorBody("No Item has this id."),
+    409: errorBody("`revision` is not the Item's revision any more. Nothing is stored."),
     412: libraryChangedResponse("the text is not stored."),
     503: restoringResponse("the text is not stored."),
   },

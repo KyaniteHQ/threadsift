@@ -1,5 +1,4 @@
 import {
-  BOT_SETUP_PATH,
   HIGHLIGHTS_PATH,
   LIBRARY_PATH,
   RESET_PATH,
@@ -9,7 +8,7 @@ import {
 } from "./address.ts";
 import type { PagePath } from "./address.ts";
 import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
-import { BOT_SETUP_NAME, LIBRARY_LINK } from "./text.ts";
+import { LIBRARY_LINK } from "./text.ts";
 
 export interface NamedPage {
   readonly path: PagePath;
@@ -27,14 +26,8 @@ export const PAGE = {
   highlights: {
     path: HIGHLIGHTS_PATH,
     title: "Highlights",
-    label: HIGHLIGHTS_PAGE.masthead,
+    label: HIGHLIGHTS_PAGE.title,
     owner: false,
-  },
-  "bot-setup": {
-    path: BOT_SETUP_PATH,
-    title: BOT_SETUP_NAME,
-    label: BOT_SETUP_NAME,
-    owner: true,
   },
   settings: {
     path: SETTINGS_PATH,
@@ -61,17 +54,11 @@ export function pageAt(path: string): PageName {
 }
 
 export function pageNameAt(address: string): string {
-  const name = pageAt(pathOf(address));
-
-  return name === "library" ? LIBRARY_LINK : PAGE[name].title;
+  return PAGE[pageAt(pathOf(address))].label;
 }
 
 export function isOwnerOnlyPath(path: string): boolean {
   return PAGE[pageAt(path)].owner;
 }
 
-const NAMED: ReadonlyArray<NamedPage> = PAGE_NAMES.map((name) => PAGE[name]);
-
-export const MAIN_PAGES = NAMED.filter(({ owner }) => !owner);
-
-export const MENU_PAGES = NAMED.filter(({ owner }) => owner);
+export const MENU_PAGES: ReadonlyArray<NamedPage> = [PAGE.library, PAGE.highlights, PAGE.settings];

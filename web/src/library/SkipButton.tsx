@@ -3,11 +3,9 @@ import type { RefObject } from "react";
 
 import { focusListStart } from "../base/reveal.ts";
 import { SKIP_LABEL } from "../base/text.ts";
+import { MAIN_BUTTON_CLASS } from "../kit/button-class.ts";
 
-export function SkipButton({
-  pane,
-  inert,
-}: Readonly<{ pane: RefObject<HTMLElement | null>; inert: boolean }>) {
+export function SkipButton({ pane }: Readonly<{ pane: RefObject<HTMLElement | null> }>) {
   const skip = useCallback(() => {
     if (pane.current !== null) {
       focusListStart(pane.current);
@@ -15,7 +13,11 @@ export function SkipButton({
   }, [pane]);
 
   return (
-    <button type="button" className="btn skip" inert={inert} onClick={skip}>
+    <button
+      type="button"
+      className={`${MAIN_BUTTON_CLASS} absolute -top-20 left-2 z-20 focus:top-2`}
+      onClick={skip}
+    >
       {SKIP_LABEL}
     </button>
   );

@@ -2,125 +2,155 @@ import { useCallback, useState } from "react";
 import type { ChangeEvent } from "react";
 
 import {
-  CliChoiceSchema,
   GROK_BOT_PROVIDER,
   ProviderSchema,
-} from "../../../src/core/contract/provider-families.ts";
-import type { CliChoice, Provider } from "../../../src/core/contract/provider-families.ts";
+} from "../../../src/core/contract/ai-provider-contract.ts";
+import type { Provider } from "../../../src/core/contract/ai-provider-contract.ts";
+import type {
+  AiSettingsInput,
+  ModelList,
+} from "../../../src/core/contract/ai-settings-contract.ts";
 import { useField } from "../base/use-form.ts";
-import type { FieldState } from "../base/use-form.ts";
 import type { AiView } from "../data/ai-api.ts";
-import { savedOf } from "./saved-ai-fields.ts";
 
-export const ANOTHER_MODEL = " another";
+export const RECOMMENDED = " recommended";
 
-function useCliChoice(
-  savedChoice: CliChoice | undefined,
-  provider: Provider,
-  recommendations: Readonly<AiView["recommendations"]>,
-  clearError: () => void,
+export const CLI_DEFAULT = "";
+
+export const OTHER_MODEL = " other";
+
+function savedOf(settings: AiView["settings"], recommended: boolean) {
+  const first = recommended ? RECOMMENDED : CLI_DEFAULT;
+
+  if (settings === null || settings.provider === GROK_BOT_PROVIDER) {
+    return { picked: first, effort: "" };
+  }
+
+  if (settings.choice === "recommended") return { picked: RECOMMENDED, effort: "" };
+
+  return settings.choice === "custom"
+    ? { picked: settings.model ?? CLI_DEFAULT, effort: settings.effort ?? "" }
+    : { picked: CLI_DEFAULT, effort: "" };
+}
+
+function isTyped(picked: string, listed: ModelList | undefined): boolean {
+  return (
+    picked !== RECOMMENDED &&
+    picked !== CLI_DEFAULT &&
+    listed?.models.some(({ id }) => id === picked) !== true
+  );
+}
+
+function effortsOf(listed: ModelList | undefined, picked: string): ReadonlyArray<string> | null {
+  if (listed === undefined || picked === RECOMMENDED) return [];
+
+  if (picked === CLI_DEFAULT) return listed.unset.efforts ?? null;
+
+  if (isTyped(picked, listed)) return listed.typedEfforts ?? null;
+
+  return listed.models.find(({ id }) => id === picked)?.efforts ?? [];
+}
+
+function useModelChoice(
+  saved: Readonly<ReturnType<typeof savedOf>>,
+  listed: ModelList | undefined,
 ) {
-  const [choice, setChoice] = useState(savedChoice);
-  const recommendation = provider === GROK_BOT_PROVIDER ? undefined : recommendations[provider];
-  const preference = choice ?? (recommendation === undefined ? "cli-defaults" : "recommended");
-  const fallsBack = preference === "recommended" && recommendation === undefined;
-  const cliChoice = fallsBack ? "cli-defaults" : preference;
+  const [picked, setPicked] = useState(saved.picked);
+  const model = useField(isTyped(saved.picked, listed) ? saved.picked : "");
+  const effort = useField(saved.effort);
+  const { fail, set: setModel, change: typeModel } = model;
+  const { value: chosenEffort, set: setEffort } = effort;
 
-  const changeCliChoice = useCallback(
-    (event: ChangeEvent<HTMLSelectElement>) => {
-      clearError();
-      setChoice(CliChoiceSchema.parse(event.target.value));
+  const pick = useCallback(
+    (value: string) => {
+      fail(null);
+      setPicked(value);
+      if (effortsOf(listed, value)?.includes(chosenEffort) === false) setEffort("");
     },
-    [clearError],
+    [chosenEffort, fail, listed, setEffort],
   );
 
-  return { preference, cliChoice, fallsBack, recommendation, setChoice, changeCliChoice } as const;
-}
-
-function useClearing(field: FieldState, clear: () => void): FieldState {
-  const { change } = field;
-
-  const changed = useCallback(
+  const change = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
-      clear();
-      change(event);
+      fail(null);
+      typeModel(event);
     },
-    [clear, change],
-  );
-
-  return { ...field, change: changed };
-}
-
-function useModelFields(savedModel: string, savedEffort: string) {
-  const modelField = useField(savedModel);
-  const effortField = useField(savedEffort);
-  const [modelTyped, setModelTyped] = useState(false);
-  const { fail, set: setModel } = modelField;
-  const { set: setEffort } = effortField;
-
-  const clearError = useCallback(() => {
-    fail(null);
-  }, [fail]);
-
-  const typing = useCallback(() => {
-    clearError();
-    setModelTyped(true);
-  }, [clearError]);
-
-  const changeModel = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      const { value } = event.target;
-      const another = value === ANOTHER_MODEL;
-
-      clearError();
-      setModelTyped(another);
-      if (!another) setModel(value);
-    },
-    [clearError, setModel],
+    [fail, typeModel],
   );
 
   const reset = useCallback(
-    (model: string, effort: string) => {
-      clearError();
-      setModel(model);
-      setEffort(effort);
-      setModelTyped(false);
+    (next: Readonly<ReturnType<typeof savedOf>>, models: ModelList | undefined) => {
+      fail(null);
+      setPicked(next.picked);
+      setModel(isTyped(next.picked, models) ? next.picked : "");
+      setEffort(next.effort);
     },
-    [clearError, setModel, setEffort],
+    [fail, setEffort, setModel],
   );
 
-  return {
-    model: useClearing(modelField, typing),
-    effort: useClearing(effortField, clearError),
-    modelTyped,
-    changeModel,
-    clearError,
-    reset,
-  };
+  return { picked, pick, model: { ...model, change }, effort, reset };
 }
 
 export function useAiFields({ settings, providers, recommendations, models, unavailable }: AiView) {
   const offered = settings !== null && providers.includes(settings.provider) ? settings : null;
-  const saved = savedOf(offered);
 
   const [provider, setProvider] = useState<Provider>(
     () => offered?.provider ?? ProviderSchema.parse(providers[0]),
   );
 
-  const { clearError, reset, ...fields } = useModelFields(saved.model, saved.effort);
-  const { setChoice, ...cli } = useCliChoice(saved.choice, provider, recommendations, clearError);
+  const cli = provider === GROK_BOT_PROVIDER ? null : provider;
+  const listed = cli === null ? undefined : models[cli];
+  const recommendation = cli === null ? undefined : recommendations[cli];
 
-  const changeProvider = useCallback(
-    (event: ChangeEvent<HTMLSelectElement>) => {
-      const next = ProviderSchema.parse(event.target.value);
-      const { model, effort, choice } = savedOf(next === offered?.provider ? offered : null);
-
-      setProvider(next);
-      reset(model, effort);
-      setChoice(choice);
-    },
-    [offered, reset, setChoice],
+  const { picked, reset, ...choice } = useModelChoice(
+    savedOf(offered, recommendation !== undefined),
+    listed,
   );
 
-  return { provider, providers, unavailable, ...cli, ...fields, models, changeProvider } as const;
+  const changeProvider = useCallback(
+    (value: string) => {
+      const next = ProviderSchema.parse(value);
+      const nextCli = next === GROK_BOT_PROVIDER ? null : next;
+      const saved = next === offered?.provider ? offered : null;
+
+      setProvider(next);
+      reset(
+        savedOf(saved, nextCli !== null && recommendations[nextCli] !== undefined),
+        nextCli === null ? undefined : models[nextCli],
+      );
+    },
+    [models, offered, recommendations, reset],
+  );
+
+  const fallsBack = picked === RECOMMENDED && recommendation === undefined;
+
+  return {
+    provider,
+    providers,
+    unavailable,
+    changeProvider,
+    listed,
+    recommendation,
+    picked,
+    fallsBack,
+    typed: isTyped(picked, listed),
+    efforts: effortsOf(listed, picked),
+    ...choice,
+  } as const;
+}
+
+type Fields = Readonly<ReturnType<typeof useAiFields>>;
+
+export function lacksModel({ provider, typed, model }: Fields): boolean {
+  return provider !== GROK_BOT_PROVIDER && typed && model.value.trim() === "";
+}
+
+export function settingsInput({ provider, picked, typed, model, effort }: Fields): AiSettingsInput {
+  if (provider === GROK_BOT_PROVIDER) return { provider };
+
+  if (picked === RECOMMENDED) return { provider, choice: "recommended" };
+
+  return picked === CLI_DEFAULT && effort.value.trim() === ""
+    ? { provider, choice: "cli-defaults" }
+    : { provider, choice: "custom", model: typed ? model.value : picked, effort: effort.value };
 }

@@ -7,10 +7,10 @@ import { useRouting } from "../base/routing.ts";
 import type { Route } from "../base/routing.ts";
 import { isLibraryScreen, screenOf, screenTitle } from "../frame/screens.ts";
 import type { Look } from "../look/look.ts";
+import { useSettings } from "../look/use-settings.ts";
 import { MessageStack } from "./MessageStack.tsx";
 import { Screen } from "./Screen.tsx";
 import { useArrival } from "./use-arrival.ts";
-import { useRoot } from "./use-root.ts";
 import { useSessionView } from "./use-session-view.ts";
 
 function useSignedOut({ navigate, renew }: Route) {
@@ -30,7 +30,7 @@ export function App({
   const { view, database, ...session } = useSessionView(route.renew, useSignedOut(route));
 
   const ownerDatabase = view.state === "signed-in" ? view.database : null;
-  const { ref, attributes, ...look } = useRoot(settings, ownerDatabase);
+  const look = useSettings(settings, ownerDatabase !== null);
 
   const visitor = database?.viewer === "visitor";
 
@@ -42,7 +42,7 @@ export function App({
   const arrived = useArrival(screen.name);
 
   return (
-    <div ref={ref} className="app" {...attributes} data-demo={visitor || undefined}>
+    <>
       <Suspense fallback={title}>
         {isLibraryScreen(screen) ? null : title}
         <Screen
@@ -55,6 +55,6 @@ export function App({
         />
       </Suspense>
       <MessageStack />
-    </div>
+    </>
   );
 }

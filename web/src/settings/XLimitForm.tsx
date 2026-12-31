@@ -10,8 +10,8 @@ import type { XApiLimits } from "../../../src/core/contract/x-api-contract.ts";
 import { filled } from "../base/filled.ts";
 import { useField } from "../base/use-form.ts";
 import { CHECK_MIN, checkLimitHelp, X_API_TEXT as copy, dayHelp } from "../base/x-api-text.ts";
+import { PROBLEM_CLASS } from "../kit/form-class.ts";
 import { FormField } from "../kit/FormField.tsx";
-import { SETTING_PROBLEM } from "../kit/SettingParts.tsx";
 import { SettingsActions, SettingsForm } from "../kit/SettingsForm.tsx";
 import type { ActionButton } from "../kit/use-settings-action.ts";
 import type { XAction, XControls } from "./x-api-form.ts";
@@ -112,7 +112,7 @@ const SAVE_LIMITS: ReadonlyArray<ActionButton<XAction>> = [
     label: copy.saveLimits,
     busyLabel: copy.savingLimits,
     blocked: false,
-    tone: "outlined",
+    tone: "plain",
   },
 ];
 
@@ -130,9 +130,11 @@ export function XLimitForm(props: Readonly<XControls>) {
       busy={running !== null}
       submit={submit}
     >
-      <FormField field={item} label={copy.itemLimit} kind={ITEM} help={copy.itemHelp} />
-      <FormField field={day} label={copy.dayLimit} kind={DAY} help={dayHelp(view.spend)} />
-      {readsWait(view.spend) ? <p className={SETTING_PROBLEM}>{copy.readsWait}</p> : null}
+      <div className="grid gap-4 md:grid-cols-2">
+        <FormField field={item} label={copy.itemLimit} kind={ITEM} help={copy.itemHelp} />
+        <FormField field={day} label={copy.dayLimit} kind={DAY} help={dayHelp(view.spend)} />
+      </div>
+      {readsWait(view.spend) ? <p className={PROBLEM_CLASS}>{copy.readsWait}</p> : null}
       <FormField
         field={check}
         label={copy.checkLimit}

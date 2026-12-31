@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { LIBRARY_PATH } from "../base/address.ts";
 import { UNKNOWN_DEADLINE, deadlineIn } from "../base/clock-deadline.ts";
@@ -71,15 +71,14 @@ export interface IssuedReset {
   readonly revokeTokens: boolean;
 }
 
-export function useLogSubmit(issued: (reset: IssuedReset) => void) {
+export function useLogSubmit(revokedBefore: boolean, issued: (reset: IssuedReset) => void) {
   const ticket = useTicket();
   const code = useField();
-  const revokeBox = useRef<HTMLInputElement>(null);
+  const [revokeTokens, setRevokes] = useState(revokedBefore);
 
   const run = useCallback(async () => {
     const signal = ticket.take();
     code.fail(null);
-    const revokeTokens = revokeBox.current?.checked === true;
     const result = await resetWithLogCode(code.value.trim(), revokeTokens, signal);
 
     if (signal.aborted) return;
@@ -94,7 +93,7 @@ export function useLogSubmit(issued: (reset: IssuedReset) => void) {
     } else {
       code.fail(logFailureText(result.kind));
     }
-  }, [code, issued, ticket]);
+  }, [code, issued, revokeTokens, ticket]);
 
-  return { code, revokeBox, ...useSubmit(run) };
+  return { code, revokes: revokeTokens, setRevokes, ...useSubmit(run) };
 }

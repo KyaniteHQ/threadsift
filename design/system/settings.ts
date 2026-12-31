@@ -1,7 +1,5 @@
-import { SETTINGS } from "./settings-table.ts";
+import { LOOK_ROWS } from "./settings-table.ts";
 import type { Option, SettingKey, SettingRow, Settings } from "./settings-table.ts";
-
-export const PAGE_SETTINGS = SETTINGS.filter((row) => "onPage" in row && row.onPage);
 
 export const DARK_SCHEME = "(prefers-color-scheme: dark)";
 
@@ -10,11 +8,11 @@ function optionOf(row: SettingRow, id: string | undefined): Option | undefined {
 }
 
 function isSettings(values: Readonly<Record<string, string>>): values is Settings {
-  return SETTINGS.every((row) => optionOf(row, values[row.key]) !== undefined);
+  return LOOK_ROWS.every((row) => optionOf(row, values[row.key]) !== undefined);
 }
 
 function build(valueOf: (row: SettingRow) => string): Settings {
-  const values = Object.fromEntries(SETTINGS.map((row) => [row.key, valueOf(row)]));
+  const values = Object.fromEntries(LOOK_ROWS.map((row) => [row.key, valueOf(row)]));
 
   if (!isSettings(values)) {
     throw new Error("the settings table built a value that is not one of its row's option ids");
@@ -77,7 +75,7 @@ export function rootAttributes(
   deviceIsDark: boolean,
 ): Readonly<Record<string, string>> {
   return Object.fromEntries(
-    SETTINGS.map((row) => [row.attribute, resolved(row, settings[row.key], deviceIsDark)]),
+    LOOK_ROWS.map((row) => [row.attribute, resolved(row, settings[row.key], deviceIsDark)]),
   );
 }
 

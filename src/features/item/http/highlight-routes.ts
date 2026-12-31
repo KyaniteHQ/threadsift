@@ -21,6 +21,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import {
   accessRefusals,
+  errorBody,
   gated,
   jsonBody,
   jsonRequest,
@@ -71,12 +72,10 @@ const createHighlightRoute = createRoute({
       z.union([ErrorResponseSchema, SelectorMismatchSchema]),
       `The selector does not match the text of that revision: \`exact\` must stand at \`hint\` (counted in code points) in the text of the target, with the up to ${String(CONTEXT_CODE_POINTS)} code points before it as \`prefix\` and the up to ${String(CONTEXT_CODE_POINTS)} after it as \`suffix\`. Nothing is saved, and \`code\` is \`selector-mismatch\`.`,
     ),
-    404: jsonBody(
-      ErrorResponseSchema,
+    404: errorBody(
       "No Item has this id, or the thread the Reader shows has no comment with the target's `commentId`.",
     ),
-    409: jsonBody(
-      ErrorResponseSchema,
+    409: errorBody(
       "`revision` is not the revision of the target any more, because a refresh or a new Digest changed the text. Nothing is saved. Read `GET /api/v1/items/{id}`, take `highlights.revisions.post` (or `.comments` for a comment) and the text it shows, and select the passage again.",
     ),
     412: libraryChangedResponse("the Highlight is not saved."),
@@ -95,7 +94,7 @@ const saveHighlightNoteRoute = createRoute({
       NoteResponseSchema,
       "The note on the Highlight as this write left it, with the next `revision`, and `itemRevision`, the Item's `revision` after the save. An empty or whitespace-only `body` removes the note: `body` is then null and both revisions still advance. A repeat of the save that made the current note changes nothing and gets the same `note`.",
     ),
-    404: jsonBody(ErrorResponseSchema, NO_HIGHLIGHT),
+    404: errorBody(NO_HIGHLIGHT),
     409: jsonBody(
       NoteConflictSchema,
       "`revision` is not the revision of this note any more. Nothing is saved. `note` holds the current note and revision. A Highlight that never had a note has revision 0.",
@@ -116,7 +115,7 @@ const removeHighlightRoute = createRoute({
       RevisedItemSchema,
       "The Highlight, its note and its search entry are removed, and `itemRevision` is the Item's `revision` after the removal. A second delete of the same ids answers 404.",
     ),
-    404: jsonBody(ErrorResponseSchema, NO_HIGHLIGHT),
+    404: errorBody(NO_HIGHLIGHT),
     409: jsonBody(
       HighlightConflictSchema,
       "`noteRevision` is not the revision of the note on this Highlight any more. Nothing is removed. `highlight` holds the Highlight with its current note.",

@@ -7,7 +7,7 @@ import type { SignOutOwner } from "../frame/shell-context.ts";
 import { Announcement } from "../kit/Announcement.tsx";
 import { useAnnouncement } from "../kit/use-announcement.ts";
 import type { Look } from "../look/look.ts";
-import { BotSetupPage, HighlightsPage, SettingsPage } from "./lazy-pages.tsx";
+import { HighlightsPage, SettingsPage } from "./lazy-pages.tsx";
 import { Library } from "./Library.tsx";
 import { LibraryProviders } from "./LibraryProviders.tsx";
 import { ModuleBoundary } from "./ModuleBoundary.tsx";
@@ -23,9 +23,7 @@ function PageContent({
     case "settings":
       return <SettingsPage />;
     case "highlights":
-      return <HighlightsPage look={look} />;
-    case "bot-setup":
-      return <BotSetupPage />;
+      return <HighlightsPage />;
     case "library":
       return <Library look={look} arrived={arrived} route={route} />;
     default:
@@ -48,7 +46,7 @@ export function LibraryScreen({
 
   return (
     <LibraryProviders shell={shell}>
-      <div className="frame">
+      <div className="min-h-0 flex-1">
         <ModuleBoundary path={path}>
           {screen === "library" ? null : <title>{screenTitle(screen)}</title>}
           <PageContent {...content} />

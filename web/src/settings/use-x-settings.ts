@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { DAY_MS } from "../../../src/core/contract/time-units.ts";
 import type { XApiSettingsView } from "../../../src/core/contract/x-api-contract.ts";
 import type { XSettingsView } from "../../../src/core/contract/x-settings-contract.ts";
+import { viewOf } from "../base/loaded.ts";
 import type { Loaded } from "../base/loaded.ts";
 import { usePolling } from "../base/use-polling.ts";
 import { useTicket } from "../base/use-ticket.ts";
@@ -35,7 +36,7 @@ function useFreshPart<Value>(initial: Value | null, read: (signal: AbortSignal) 
 }
 
 export function useXSettings(initial: Loaded<XSectionView> | undefined) {
-  const view = initial?.kind === "ready" ? initial.view : null;
+  const view = viewOf(initial);
   const {
     value: reader,
     apply: applyReader,

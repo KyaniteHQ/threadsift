@@ -1,17 +1,18 @@
-import { X_READER_CHOICES } from "../../../src/core/contract/x-settings-contract.ts";
+import { useCallback } from "react";
+
+import {
+  X_READER_CHOICES,
+  XReaderInputSchema,
+} from "../../../src/core/contract/x-settings-contract.ts";
 import type { XReaderChoice } from "../../../src/core/contract/x-settings-contract.ts";
 import { filled } from "../base/filled.ts";
 import { X_API_TEXT as copy, xAmount } from "../base/x-api-text.ts";
 import { BOT_STATES, READER_HELP, READER_LABELS, X_TEXT } from "../base/x-text.ts";
-import { RadioChoice } from "../kit/RadioChoice.tsx";
-import { Choices, SETTING_FORM, SETTING_NOTE, SettingRow } from "../kit/SettingParts.tsx";
+import { joined } from "../kit/FormField.tsx";
+import { SelectField } from "../kit/SelectField.tsx";
 import { SettingsResult } from "../kit/SettingsForm.tsx";
 import type { Outcome } from "../kit/use-settings-action.ts";
 import type { XSectionView } from "./x-api.ts";
-
-const LABEL_ID = "x-reader-label";
-
-const NOTE_ID = "x-reader-note";
 
 function autoReason(view: Readonly<XSectionView>) {
   const item = xAmount(view.spend.itemLimitMicros);
@@ -22,16 +23,17 @@ function autoReason(view: Readonly<XSectionView>) {
   }[view.auto.because];
 }
 
-function helpOf(view: Readonly<XSectionView>): string {
-  return view.reader === "auto" ? autoReason(view) : READER_HELP[view.reader];
-}
+function hintOf(view: Readonly<XSectionView>) {
+  const { reader, bot } = view;
 
-function problemOf({ reader, auto, bot }: Readonly<XSectionView>): string | null {
-  if (reader === "auto") return auto.because === "no-reader" ? copy.autoNone : null;
+  if (reader === "auto") return autoReason(view);
 
-  return reader === "grok-bot" && bot !== "ready"
-    ? filled(X_TEXT.botState, { state: BOT_STATES[bot] })
-    : null;
+  const problem =
+    reader === "grok-bot" && bot !== "ready"
+      ? filled(X_TEXT.botState, { state: BOT_STATES[bot] })
+      : null;
+
+  return joined(problem, READER_HELP[reader]);
 }
 
 export function ReaderChoice({
@@ -45,30 +47,31 @@ export function ReaderChoice({
   outcome: Outcome | null;
   pick: (reader: XReaderChoice) => void;
 }>) {
-  const problem = problemOf(view);
+  const change = useCallback(
+    (reader: string) => {
+      pick(XReaderInputSchema.parse({ reader }).reader);
+    },
+    [pick],
+  );
 
   return (
-    <div className={SETTING_FORM} aria-busy={busy}>
-      <SettingRow id={LABEL_ID} name={X_TEXT.readerLabel} help={helpOf(view)} helpId={NOTE_ID}>
-        <Choices labelledBy={LABEL_ID} describedBy={NOTE_ID}>
-          {X_READER_CHOICES.map((reader) => (
-            <RadioChoice
-              key={reader}
-              id={`x-reader-${reader}`}
-              name={LABEL_ID}
-              value={reader}
-              label={READER_LABELS[reader]}
-              checked={view.reader === reader}
-              busy={busy}
-              pick={pick}
-            />
-          ))}
-        </Choices>
-      </SettingRow>
-      <div className={`${SETTING_NOTE} min-h-[1lh]`}>
-        <SettingsResult outcome={outcome} />
-        {outcome === null ? problem : null}
-      </div>
+    <div className="grid gap-1">
+      <SelectField
+        name="reader"
+        label={X_TEXT.readerLabel}
+        value={view.reader}
+        help={X_TEXT.help}
+        hint={hintOf(view)}
+        busy={busy}
+        change={change}
+      >
+        {X_READER_CHOICES.map((reader) => (
+          <option key={reader} value={reader}>
+            {READER_LABELS[reader]}
+          </option>
+        ))}
+      </SelectField>
+      <SettingsResult outcome={outcome} />
     </div>
   );
 }

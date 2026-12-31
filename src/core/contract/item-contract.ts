@@ -17,7 +17,7 @@ export type ThreadSource = (typeof THREAD_SOURCES)[number];
 
 export const COMMENT_KINDS = ["comment", "more"] as const;
 
-export const ITEM_SORTS = ["saved-newest", "saved-oldest", "posted-newest"] as const;
+export const ITEM_SORTS = ["saved-newest", "saved-oldest", "posted-newest", "new-first"] as const;
 
 export const DEFAULT_SORT: ItemSort = "saved-newest";
 

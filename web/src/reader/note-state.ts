@@ -2,7 +2,9 @@ import { exceedsNoteLimit, storedNoteBody } from "../../../src/core/contract/not
 import type { NoteView } from "../../../src/core/contract/note-contract.ts";
 import type { NoteSaveResult } from "../data/keeping-api.ts";
 
-type NoteAttempt = "idle" | "saving" | "failed" | "restoring" | "replaced" | "gone" | "saved";
+type Refusal = "failed" | "restoring" | "replaced" | "gone";
+
+type NoteAttempt = "idle" | "saving" | "saved" | Refusal;
 
 export interface NoteState {
   readonly saved: NoteView;
@@ -29,12 +31,16 @@ function settledBy(state: Readonly<NoteState>, note: Readonly<NoteView>): NoteSt
     : { ...state, newer: note, attempt: "idle", unansweredRevision: null };
 }
 
-export function sendRevision({ saved, newer, unansweredRevision }: Readonly<NoteState>): number {
-  return newer?.revision ?? unansweredRevision ?? saved.revision;
+export function isOver({ attempt }: Readonly<NoteState>): boolean {
+  return attempt === "replaced" || attempt === "gone";
 }
 
-function isOver({ attempt }: Readonly<NoteState>): boolean {
-  return attempt === "replaced" || attempt === "gone";
+export function refusalOf({ attempt }: Readonly<NoteState>): Refusal | null {
+  return attempt === "idle" || attempt === "saving" || attempt === "saved" ? null : attempt;
+}
+
+export function sendRevision({ saved, newer, unansweredRevision }: Readonly<NoteState>): number {
+  return newer?.revision ?? unansweredRevision ?? saved.revision;
 }
 
 export function noteFlags(state: Readonly<NoteState>) {

@@ -5,10 +5,8 @@ import { SETTINGS } from "../base/access-text.ts";
 import { useFlow } from "../base/use-flow.ts";
 import { useEscape, useFocusOnMount } from "../base/use-form.ts";
 import { Alert } from "./Alert.tsx";
+import { DANGER_BUTTON_CLASS, PLAIN_BUTTON_CLASS, TEXT_BUTTON_CLASS } from "./button-class.ts";
 import { CLOSED, reduceConfirm } from "./confirm-flow.ts";
-import { ASK, SETTING_ACTIONS } from "./SettingParts.tsx";
-import { DANGER_BUTTON, QUIET_BUTTON } from "./SwapButton.tsx";
-import { SwapText } from "./SwapText.tsx";
 
 type Action = () => Promise<void | "done" | "changed">;
 
@@ -66,19 +64,19 @@ export function Answers({
     cancelButton?: Ref<HTMLButtonElement>;
   }>) {
   return (
-    <div className={SETTING_ACTIONS}>
+    <div className="flex flex-wrap items-center gap-3">
       <button
         type={confirm === undefined ? "submit" : "button"}
-        className={`${DANGER_BUTTON} swap`}
+        className={DANGER_BUTTON_CLASS}
         aria-disabled={pending || undefined}
         onClick={confirm}
       >
-        <SwapText first={label} second={busyLabel} swapped={pending} />
+        {pending ? busyLabel : label}
       </button>
       <button
         ref={cancelButton}
         type="button"
-        className={QUIET_BUTTON}
+        className={PLAIN_BUTTON_CLASS}
         aria-disabled={pending || undefined}
         onClick={cancel}
       >
@@ -90,37 +88,50 @@ export function Answers({
 
 export function ConfirmAction({
   label,
+  about,
   question,
   busyLabel,
   failure,
   act,
-}: Texts & { readonly act: Action }) {
+}: Texts & { readonly act: Action; readonly about?: string }) {
   const title = useId();
   const { flow, cancelButton, trigger, group, ask, cancel, confirm, pending } =
     useConfirmation(act);
 
+  if (flow.kind === "closed") {
+    return (
+      <button
+        ref={trigger}
+        type="button"
+        id={`${title}-ask`}
+        className={TEXT_BUTTON_CLASS}
+        aria-labelledby={about === undefined ? undefined : `${title}-ask ${about}`}
+        onClick={ask}
+      >
+        {label}
+      </button>
+    );
+  }
+
   return (
-    <div className="max-w-(--settings-form)">
-      {flow.kind === "closed" ? (
-        <button ref={trigger} type="button" className={QUIET_BUTTON} onClick={ask}>
-          {label}
-        </button>
-      ) : (
-        <fieldset ref={group} className={ASK} aria-labelledby={title} aria-busy={pending}>
-          <p id={title} className="m-0 text-body">
-            {question}
-          </p>
-          <Answers
-            label={label}
-            busyLabel={busyLabel}
-            pending={pending}
-            cancel={cancel}
-            confirm={confirm}
-            cancelButton={cancelButton}
-          />
-          <Alert text={flow.kind === "failed" ? failure : null} />
-        </fieldset>
-      )}
-    </div>
+    <fieldset
+      ref={group}
+      className="grid min-w-0 basis-full gap-2 pt-1 pb-2"
+      aria-labelledby={title}
+      aria-busy={pending}
+    >
+      <p id={title} className="text-body">
+        {question}
+      </p>
+      <Answers
+        label={label}
+        busyLabel={busyLabel}
+        pending={pending}
+        cancel={cancel}
+        confirm={confirm}
+        cancelButton={cancelButton}
+      />
+      <Alert text={flow.kind === "failed" ? failure : null} />
+    </fieldset>
   );
 }

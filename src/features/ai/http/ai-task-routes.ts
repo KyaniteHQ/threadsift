@@ -2,11 +2,17 @@ import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { BOT_TASK_KINDS } from "../../../core/compose/bot-kinds.ts";
-import { ErrorResponseSchema, TooLargeResponseSchema } from "../../../core/contract/error-wire.ts";
+import { TooLargeResponseSchema } from "../../../core/contract/error-wire.ts";
 import { AI_TASK_PATH, ERROR_TEXT_MAX } from "../../../core/contract/grok-bot-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access, RESULT_CAP } from "../../../http/access.ts";
-import { cacheHeaderList, jsonBody, jsonRequest, noContent } from "../../../http/openapi.ts";
+import {
+  cacheHeaderList,
+  errorBody,
+  jsonBody,
+  jsonRequest,
+  noContent,
+} from "../../../http/openapi.ts";
 import { IdParamSchema } from "../../../http/route-input.ts";
 import { TASK_CLOSED, UNSUPPORTED_TASK, answered } from "../../../http/task-answer.ts";
 import { CREDENTIAL_REFUSALS } from "../../../http/task-credential.ts";
@@ -23,13 +29,9 @@ const readRoute = createRoute({
       TaskReadSchema,
       `What the bot is asked to do: the task's \`kind\`, its \`instructions\`, its \`input\` as the text Threadsift stored and the JSON Schema its answer has to fit. Reading changes nothing, so the bot can read again. Every answer of this route carries ${cacheHeaderList("no-store")}.`,
     ),
-    400: jsonBody(
-      ErrorResponseSchema,
-      `The task's kind has nothing to read (\`${UNSUPPORTED_TASK}\`).`,
-    ),
+    400: errorBody(`The task's kind has nothing to read (\`${UNSUPPORTED_TASK}\`).`),
     ...CREDENTIAL_REFUSALS,
-    409: jsonBody(
-      ErrorResponseSchema,
+    409: errorBody(
       "The task is not running, is past its deadline, or already holds an answer. Nothing is returned.",
     ),
   },
@@ -47,13 +49,11 @@ const resultRoute = createRoute({
     204: noContent(
       "The answer is stored on the task and the job that owns the task is due now. The task's credential still matches but no second answer is accepted.",
     ),
-    400: jsonBody(
-      ErrorResponseSchema,
+    400: errorBody(
       `The body is neither \`{ "result": <JSON> }\` nor \`{ "error": <1 to ${String(ERROR_TEXT_MAX)} characters> }\`; the task's kind does not use this route (\`${UNSUPPORTED_TASK}\`); or the result does not fit the task's schema, with the reasons in \`error\`. The task stays open, so the bot can answer again.`,
     ),
     ...CREDENTIAL_REFUSALS,
-    409: jsonBody(
-      ErrorResponseSchema,
+    409: errorBody(
       "The task is not running, is past its deadline, or already holds an answer. Nothing changes. A repeated call lands here, so the bot treats 409 as done.",
     ),
     413: jsonBody(TooLargeResponseSchema, "Nothing changes."),

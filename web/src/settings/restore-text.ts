@@ -13,7 +13,7 @@ export const RESTORE_TEXT = {
   partTitle: "Restore",
   help: "Upload an export zip to restore every library record, saved image and post text file. A restore works only on an empty library.",
   waitingLinks:
-    "Remove the links that wait under the paste box first. A restore works only on an empty library.",
+    "Remove the links that aren’t saved from the library first. A restore works only on an empty library.",
   choose: "Choose export zip",
   uploadingButton: "Uploading…",
   uploadProgress: "Upload progress",

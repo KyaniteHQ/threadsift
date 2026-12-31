@@ -5,6 +5,7 @@ import { BUDGET_SPENT } from "../core/contract/agent-token-contract.ts";
 import type { Scope } from "../core/contract/agent-token-contract.ts";
 import {
   BudgetRefusalSchema,
+  ErrorResponseSchema,
   LibraryChangedSchema,
   RequestRefusalSchema,
   UnavailableResponseSchema,
@@ -29,6 +30,8 @@ export function codeList(words: ReadonlyArray<string>, joint = "and"): string {
 export function jsonBody<T extends ZodType>(schema: T, description: string) {
   return { description, content: { "application/json": { schema } } };
 }
+
+export const errorBody = (description: string) => jsonBody(ErrorResponseSchema, description);
 
 export function jsonRequest<T extends ZodType>(schema: T) {
   return { required: true, content: { "application/json": { schema } } };

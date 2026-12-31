@@ -3,7 +3,8 @@ import { useCallback } from "react";
 import { SETTINGS } from "../base/access-text.ts";
 import { useFocusOnMount, useSubmit } from "../base/use-form.ts";
 import type { FieldState } from "../base/use-form.ts";
-import { SETTING_FORM, SettingGuide } from "../kit/SettingParts.tsx";
+import { FORM_CLASS } from "../kit/form-class.ts";
+import { GuideLink } from "../kit/SettingParts.tsx";
 import { SwapButton } from "../kit/SwapButton.tsx";
 import { DEFAULT_BUDGET_TEXT, useBudgetField } from "./BudgetField.tsx";
 import { TokenFormFields } from "./TokenFormFields.tsx";
@@ -48,7 +49,7 @@ export function TokenForm({
   const { busy, onSubmit } = useSubmit(run, blocked);
 
   return (
-    <form inert={blocked} noValidate className={SETTING_FORM} onSubmit={onSubmit}>
+    <form inert={blocked} noValidate className={FORM_CLASS} onSubmit={onSubmit}>
       <TokenFormFields name={name} scopes={scopes} budget={budget} sending={busy} />
       <div>
         <SwapButton
@@ -58,7 +59,7 @@ export function TokenForm({
           blocked={blocked}
         />
       </div>
-      <SettingGuide to={API_GUIDE_URL}>{SETTINGS.apiGuide}</SettingGuide>
+      <GuideLink to={API_GUIDE_URL}>{SETTINGS.apiGuide}</GuideLink>
     </form>
   );
 }

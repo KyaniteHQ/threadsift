@@ -30,12 +30,12 @@ base < data < store < kit < look, paste < frame, grok-bot < the screens < app < 
 - `data`: the session, what the browser keeps for one library, and the calls and Item labels that several screens share.
 - `store`: the Library store: the lists, which Items were opened, the deletions, and the calls that fill them.
 - `kit`: controls that more than one screen shows.
-- `look` and `paste`: the Look panel, and the paste box with its queue and the batches of many links.
-- `frame`: the page frame, the masthead, and the parts of a list that several screens share.
-- `grok-bot`: the Grok Bot form, its calls and its texts, which Settings and Bot setup share.
+- `look` and `paste`: the Look panel, and the box that searches and saves, with its queue and the batches of many links.
+- `frame`: the page frame, the top bar with its Menu, and the small parts of an Item that several screens share.
+- `grok-bot`: the steps that connect the Threadsift bot, their calls and their texts. Settings shows them.
 - `app`: the root, the routes to the screens, and the screen that joins the Library list and the reader.
 
-No folder imports from a later one, and two folders of one level do not import each other. `web/src/app/lazy-pages.tsx` loads the screens, so no folder before `app` names a screen's module. A stylesheet sits with the screen it draws, and `app.css` keeps their order.
+No folder imports from a later one, and two folders of one level do not import each other. `web/src/app/lazy-pages.tsx` loads the screens, so no folder before `app` names a screen's module.
 
 ## Where a module goes
 

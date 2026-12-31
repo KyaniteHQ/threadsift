@@ -7,7 +7,7 @@ import { askOpeningReads } from "../web/src/app/opening-reads.ts";
 import { useSessionView } from "../web/src/app/use-session-view.ts";
 import { WriteDeadline, call, post, setUnauthorizedListener } from "../web/src/base/calls.ts";
 import { dropEarly } from "../web/src/base/early-reads.ts";
-import { NO_FILTERS, listQueryOf } from "../web/src/base/filters.ts";
+import { NO_FILTERS } from "../web/src/base/filters.ts";
 import { readLook } from "../web/src/look/look-api.ts";
 import { openLookQueue } from "../web/src/look/look-queue.ts";
 import { cacheChoices } from "../web/src/look/look-storage.ts";
@@ -20,8 +20,9 @@ import { drawn, giveWindow, openOn, reactPage } from "./react-page.ts";
 
 const { createElement } = await import("react");
 
-const LIST = "/api/v1/items?view=to-read&sort=saved-newest";
+const LIST = "/api/v1/items?sort=new-first";
 const LOOK = "/api/settings/look";
+const NOTICES = ["/api/tidyings", "/api/waiting-links"];
 const NO_ITEMS = { library: LIBRARY, items: [], next: null, counts: COUNTS };
 
 const ignored = vi.fn<() => void>();
@@ -53,7 +54,7 @@ const answers = {
 };
 
 const open = () => {
-  askOpeningReads("/", "saved-newest");
+  askOpeningReads("/");
 };
 
 const startLook = () => {
@@ -84,11 +85,11 @@ describe("the reads that the page asks for before the session answer", () => {
     const { asked, named } = standIn(answers);
 
     open();
-    await fetchItems(listQueryOf(NO_FILTERS, "saved-newest"), signal());
+    await fetchItems(NO_FILTERS, signal());
     await readLook(signal());
 
-    assert.deepEqual(asked.toSorted(), [LOOK, LIST]);
-    assert.deepEqual(named, [LIBRARY, LIBRARY]);
+    assert.deepEqual(asked.toSorted(), [LOOK, LIST, ...NOTICES].toSorted());
+    assert.deepEqual(new Set(named), new Set([LIBRARY]));
   });
 
   it("answer only once: the next read asks again", async () => {

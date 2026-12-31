@@ -4,6 +4,7 @@ import { PASSKEY } from "../base/access-text.ts";
 import { useFocusOnMount, useGuard } from "../base/use-form.ts";
 import { signInWithPasskey } from "../data/passkey-api.ts";
 import { Alert } from "../kit/Alert.tsx";
+import { FORM_CLASS } from "../kit/form-class.ts";
 import { SwapButton } from "../kit/SwapButton.tsx";
 
 export function PasskeySignIn({ signedIn }: Readonly<{ signedIn: () => void }>) {
@@ -22,13 +23,14 @@ export function PasskeySignIn({ signedIn }: Readonly<{ signedIn: () => void }>) 
   }, [guard, signedIn]);
 
   return (
-    <div className="stack">
+    <div className={FORM_CLASS}>
       <SwapButton
         ref={button}
-        type="button"
+        icon="key"
         label={PASSKEY.signIn}
         busyLabel={PASSKEY.signingIn}
         busy={busy}
+        wide
         onClick={press}
       />
       <Alert text={problem} />

@@ -3,7 +3,6 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { BOT_TASK_KINDS } from "../../../core/compose/bot-kinds.ts";
 import { SETTINGS_CHANGED } from "../../../core/contract/ai-contract.ts";
-import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import { groupedNumber } from "../../../core/contract/format.ts";
 import {
   GrokBotInUseSchema,
@@ -11,7 +10,6 @@ import {
   GrokBotAddressSchema,
   GrokBotSaveResponseSchema,
   GrokBotTaskTestSchema,
-  GrokBotTestSchema,
   GrokBotViewSchema,
   GROK_BOT_IN_FLIGHT,
   botAddressOf,
@@ -19,20 +17,19 @@ import {
   KEY_NEEDED,
   VERIFY_WAIT_MS,
 } from "../../../core/contract/grok-bot-contract.ts";
-import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { SECRET_INPUT_MAX } from "../../../core/contract/secret-input.ts";
 import { SECOND_MS } from "../../../core/contract/time-units.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import {
+  accessRefusals,
+  errorBody,
   gated,
   jsonBody,
   jsonRequest,
-  accessRefusals,
   restoringResponse,
 } from "../../../http/openapi.ts";
 import { restoring } from "../../../http/refusals.ts";
-import { pingGrokBot } from "../core/grok-bot-ping.ts";
 import { readGrokBot, removeGrokBot, saveGrokBot } from "../core/grok-bot-settings.ts";
 import { testGrokBotTask } from "../core/grok-bot-task-test.ts";
 
@@ -62,12 +59,10 @@ const saveRoute = createRoute({
       GrokBotSaveResponseSchema,
       "The settings after the save, with the address in its canonical form (an upper-case scheme or host comes back in lower case), or the refusal `secret-missing` when this Instance has no sealing key. Nothing is sent to the bot.",
     ),
-    400: jsonBody(
-      ErrorResponseSchema,
+    400: errorBody(
       `The address is not a public \`https\` address with no credentials, query or fragment (a bare \`?\` or \`#\` counts), the key is longer than ${groupedNumber(SECRET_INPUT_MAX)} characters or holds a character other than printable ASCII (a space, a control character or any non-ASCII character), or no key came with a new address or a key this Instance cannot open. Nothing is saved.`,
     ),
-    409: jsonBody(
-      ErrorResponseSchema,
+    409: errorBody(
       `The settings changed while this save was prepared (\`error: ${SETTINGS_CHANGED}\`). Nothing from this save was written; send it again.`,
     ),
   },
@@ -86,19 +81,6 @@ const removeRoute = createRoute({
     409: jsonBody(
       GrokBotInUseSchema,
       "Grok Bot is the Provider (`code: in-use`). Nothing is removed until another Provider is saved.",
-    ),
-  },
-});
-
-const testRoute = createRoute({
-  method: "post",
-  path: "/api/settings/grok-bot/test",
-  ...gated(OWNER),
-  responses: {
-    ...accessRefusals(OWNER),
-    200: jsonBody(
-      GrokBotTestSchema,
-      `What the saved address and key got back from one ping: \`ok\` (HTTP 200), \`wrong-key\` (401 or 403), \`not-found\` (404), \`bot-error\` (any other status), \`unreachable\`, \`timeout\` (${String(HOP_DEADLINE_MS / SECOND_MS)} seconds), \`refused\` (the saved address fails the address rule, or on the container its name resolves only to non-global addresses), \`not-configured\`, \`secret-missing\` (the Instance has no sealing key) or \`unreadable\` (the sealing key cannot open the saved key). The bot's own 401 is a result inside this 200, so it never signs the owner out. The ping wakes the bot's routine and costs it one run.`,
     ),
   },
 });
@@ -155,9 +137,6 @@ export function registerGrokBotRoutes(app: OpenAPIHono, ports: Ports): void {
       ? c.json(removed.view, 200)
       : c.json({ error: GROK_BOT_IN_USE, code: "in-use" } as const, 409);
   });
-  app.openapi(testRoute, async (c) =>
-    c.json({ result: await pingGrokBot(ports, c.req.raw.signal) }, 200),
-  );
   app.openapi(addressRoute, (c) => c.json(botAddressOf(ports.config.publicOrigin), 200));
   app.openapi(taskTestRoute, async (c) => {
     const tested = await testGrokBotTask(ports, BOT_TASK_KINDS.sample, c.req.raw.signal);

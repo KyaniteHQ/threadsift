@@ -8,16 +8,20 @@ import type { SharedKey } from "../../../src/core/contract/look-contract.ts";
 import type { UnsavedCode } from "../../../src/core/contract/waiting-contract.ts";
 import type { XReadNote } from "../../../src/core/contract/x-read-note.ts";
 import { filled } from "./filled.ts";
-import { plural } from "./plural.ts";
 import { X_NOTICES } from "./x-text.ts";
 import type { XNoticeKey } from "./x-text.ts";
 
-export const PASTE_LABEL = "Links to add";
-export const PASTE_PLACEHOLDER = "Paste links";
-export const CHOOSE_FILE = "Choose a file of links";
-export const ADD_LABEL = "Add";
+export const BOX = {
+  label: "Search, or paste links",
+  search: "Search",
+  help: "Links are saved. Other words search the whole library.",
+  keys: "Ctrl K",
+  clear: "Clear",
+  saveOne: "Save 1 link",
+  saveMany: "Save {count} links",
+} as const;
+export const CHOOSE_FILE = "Add links from a file";
 export const SAVING_LABEL = "Saving…";
-export const SAVING_STATUS = "Saving the link and reading the page title…";
 
 type NoteKey = Exclude<FetchFailure, "timeout" | "network">;
 
@@ -88,7 +92,7 @@ const NOTICE_DETAILS: Readonly<Partial<Record<NoticeKey, string>>> = {
   restoring:
     "Nothing was saved. Press Try again after the restore finishes, or cancel it under Backup in Settings.",
   private: "This address isn’t reachable from the public internet, so Threadsift won’t fetch it.",
-  gone: "Nothing was saved. The link is under Waiting links in the library, where you can fix or remove it.",
+  gone: "Nothing was saved. You can fix or remove the link in the library.",
   waiting: "Couldn’t open this link. Threadsift tries again for a day and saves it when it opens.",
   overtaken: "This waiting link was removed or changed at the same time.",
 };
@@ -104,7 +108,6 @@ export const TOKEN_REFUSED = {
   link: "Open Settings",
 } as const;
 
-export const PASTE_OPEN = "Open";
 export const STOP_LABEL = "Stop";
 
 export const DISMISS_LABEL = "Dismiss";
@@ -115,15 +118,8 @@ export const NO_PAGE = {
   notLoaded: "Couldn’t load this page",
 } as const;
 
-export const CARD_TITLES = {
-  reading: "Reading the link…",
-  digesting: "Making the digest…",
-  digested: "Added with digest",
-  added: "Added",
-  refreshed: "Refreshed",
-  unchanged: "Already saved",
-  redigested: "Digest made",
-} as const;
+const READING = "Reading the page…";
+const DIGESTING = "Making the digest…";
 
 const FAILURE_TITLES: Readonly<Record<FailureReason, string>> = {
   timeout: "The website didn’t answer in time",
@@ -174,24 +170,38 @@ export function processingTitle({
 }: Readonly<Pick<Item, "wait" | "digestOutcome">>): string {
   if (wait !== null) return WAITING[wait.reason].title;
 
-  return digestOutcome === "pending" ? CARD_TITLES.digesting : CARD_TITLES.reading;
+  return digestOutcome === "pending" ? DIGESTING : READING;
 }
 
-export const LOADING_LABEL = "Loading items…";
+export const LOADING_LABEL = "Loading…";
 
-export const ITEMS_LABEL = "Items";
+export const LIBRARY_FAILED = "Couldn’t load the library. Check the connection, then try again.";
+
+export const LIST = {
+  toRead: "To read",
+  read: "Read",
+  bestMatches: "Best matches",
+  closeMatches: "Close matches",
+  areClose: "Nothing matches all of these words. These are close.",
+  noMatches: "No matches",
+  nothingMatches: "Nothing in the library matches these words.",
+  clearSearch: "Clear search",
+  noItems: "No items",
+  emptyTopic: "No item has this topic now.",
+  allItems: "Show all items",
+} as const;
+
+export const TOPICS = { label: "Topics", all: "All" } as const;
+
+export const MORE_LABEL = "More";
 
 export const LOAD_MORE = "Show more";
 export const LOADING_MORE = "Loading more…";
 export const LOAD_FAILED = "Couldn’t load items.";
 
-export const LOOK_SETTINGS_LABEL = "Look settings";
+export const LOOK_PANEL = "Look";
 export const LIBRARY_LINK = "Library";
-export const PAGES_NAV_LABEL = "Main pages";
 export const MENU_LABEL = "Menu";
-export const WORDMARK_LINK_LABEL = "Threadsift, Library";
-export const BOT_SETUP_NAME = "Bot setup";
-
 const HELP_NAME = "About {name}";
 
 export function helpName(name: string): string {
@@ -202,13 +212,13 @@ export const CLOSE_LABEL = "Close";
 export const RESET_LABEL = "Reset look";
 
 export const RESET_NOTE =
-  "Other signed-in browsers get the defaults on their next load. Theme and Sort order stay the same.";
+  "Other signed-in browsers get the defaults on their next load. Theme stays the same.";
 
 export const NOT_SAVED: Readonly<Record<SharedKey, string>> = {
   style: "Couldn’t save Style. Choose it again.",
   theme: "Couldn’t save Theme. Choose it again.",
   width: "Couldn’t save Text width. Choose it again.",
-  images: "Couldn’t save Card images. Choose it again.",
+  images: "Couldn’t save Pictures in the list. Choose it again.",
 };
 
 export const MATCH_SYSTEM_NOTES = {
@@ -216,52 +226,14 @@ export const MATCH_SYSTEM_NOTES = {
   light: "Using Light now",
 } as const;
 
-export const SEARCH_LABEL = "Search items";
-export const SEARCH_PLACEHOLDER = "Search your library";
 export const MESSAGES_LABEL = "Messages";
-export const SKIP_LABEL = "Skip to items";
-
-export const FILTER_GROUPS = {
-  source: "Source",
-  topic: "Topic",
-  tag: "Tag",
-} as const;
-
-export const ANY_SOURCE = "Any source";
-export const ANY_TAG = "Any tag";
-
-export const MORE_TOPICS = "More topics";
-export const FEWER_TOPICS = "Fewer topics";
-export const FILTER_DIALOG = {
-  open: "Filter",
-  title: "Filter and sort",
-  done: "Show items",
-} as const;
-export const FILTERS_LOADING = "Loading filters…";
-export const CLEAR_FILTERS = "Clear filters";
-const REMOVE_FILTER = "Remove {name}";
-
-export function removeFilterLabel(name: string): string {
-  return filled(REMOVE_FILTER, { name });
-}
-
-export const NO_TOPICS = "No topics yet";
-const TOPIC_LINK = "All items in {name}";
-
-export function topicLinkLabel(name: string): string {
-  return filled(TOPIC_LINK, { name });
-}
+export const SKIP_LABEL = "Skip to the list";
 
 export const AI_SETTINGS_LINK = "AI settings";
-export const CLEAR_ALL = "Clear search and filters";
-export const CLEAR_SEARCH = "Clear search";
 
-export const EMPTY_LIST = {
-  heading: "No items yet",
-  line: "Paste links to Reddit posts, X posts, GitHub repositories or articles.",
-  add: "Add links",
-  noProvider: "You can save links now, but digests need a provider.",
-} as const;
+export const EMPTY_LIBRARY = "Paste a link, and Threadsift keeps the useful parts to read here.";
+
+export const NO_PROVIDER = "You can save links now, but digests need a provider.";
 
 export const SOURCE_LABELS: Readonly<Record<Source, string>> = {
   reddit: "Reddit",
@@ -270,13 +242,6 @@ export const SOURCE_LABELS: Readonly<Record<Source, string>> = {
   article: "Article",
   other: "Other",
 };
-
-const STARS_ONE = "{count} star";
-const STARS_MANY = "{count} stars";
-
-export function starsLabel(count: number): string {
-  return plural(count, STARS_ONE, STARS_MANY);
-}
 
 export const SAVED_COMMENT = "Saved comment";
 
@@ -310,10 +275,7 @@ export const DIGEST_FAILURE_CAUSES = {
 
 export const FIELD_TEXT = {
   required: "This field is required.",
-  legend: "Fields marked with * are required.",
   spoken: (label: string): string => `${label}: ${FIELD_TEXT.required}`,
-  mark: " *",
-  saved: "Saved",
 } as const;
 
 export const LOOK_MARK = "Aa";

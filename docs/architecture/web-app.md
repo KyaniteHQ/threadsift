@@ -14,21 +14,22 @@
 
 ## CSS
 
-- Every stylesheet goes in the layer `components`, before Tailwind's `utilities`. Tailwind's default theme and Preflight are off, so `p-4`, `text-xs` and `sm:` do nothing and give no error. The names that work are in `design/system/theme.css`.
+- Screens and the Extension's pages carry Tailwind classes, and `design/system/theme.css` holds every name that a class can use. Tailwind's default theme is off, so `p-7`, `text-xs` and `sm:` draw nothing. The lint refuses a class that Tailwind does not know.
+- A class string that several elements share lives in a `*-class.ts` module. Tailwind finds classes only in the files that the `@source` lines of `web/src/app.css` and `extension/lib/pages.css` name.
+- `system.css` puts Preflight and the base rules in the layer `base`, before `utilities`. The names of `theme.css` stand outside every layer.
 - Never use `dark:`. It follows the system, not the owner's Theme.
-- A class name that is also a utility, such as `table`, `grid` or `hidden`, gets the utility.
 - All Styles share one markup. When a Style reads its parts in another order, change the order in the DOM: CSS `order` leaves the keyboard and the screen reader behind.
-- A layout rule starts with `.app[data-style=…]`, because `html` carries `data-style` too and has no `data-bp`.
 - `design/system/faces/cutive.css` repeats Fontsource's Cutive with other ascent and descent values, because the font's own put its capitals a fifth of an em above the middle of the line. `Cutive Fallback` holds the same correction, so change both together.
-- Floating parts draw into the app root or the topmost modal `<dialog>`, never into `body`. There the `data-*` rules do not reach them, and an open dialog makes them inert.
-- A change to Marker's `--bg` also changes the two `theme-color` tags and the manifest's `theme_color` and `background_color`. An icon change needs `pnpm run build:icons`. No check covers either.
+- The Look attributes stand on `html`, so a floating part draws into `body` and follows them there.
+- A pane that holds `sr-only` text is `relative`. Else that text is placed by the body and makes the page scroll.
+- A change to Marker's `--color-bg` also changes the two `theme-color` tags and the manifest's `theme_color` and `background_color`. An icon change needs `pnpm run build:icons`. No check covers either.
 
 ## smart-fonts faces
 
 - `design/system/fonts` holds files of [smart-fonts](https://github.com/blakecyze/smart-fonts) at commit `e411a337237bb3b5b87166998970bffef927ca0d`. Geist Hex and Geist Markdown are its published files. A browser draws a run of text in one face, so inline code needs one file with both effects: `python source/build.py --mix hex shortcuts --mono --name "Geist Hex Shortcuts"` in that commit builds it, byte for byte.
-- `override-colors` in `smart-faces.css` names colours by their place in the file, so a new build of a face needs them read again. Any `letter-spacing` but 0 turns the effects off.
+- `override-colors` in `design/system/faces/smart.css` names colours by their place in the file, so a new build of a face needs them read again. Any `letter-spacing` but 0 turns the effects off.
 - The faces have Western European letters only. Another letter, such as `ş`, comes from the fallback face, and formatting in the Note field skips it.
-- The import of `smart-faces.css` is in `web/src/app.css` and not in `system.css`, because the Extension also loads `system.css` and would ship the files unused.
+- The import of `design/system/faces/smart.css` is in `web/src/app.css` and not in `system.css`, because the Extension also loads `system.css` and would ship the files unused.
 
 ## Read and write deadlines
 
@@ -46,7 +47,7 @@ TanStack Query holds what the web app reads of the library. `queries.ts` in the 
 
 - It joins a read that still runs when that read becomes outdated, and would show the answer from before the change. So call `readAgain`, which stops the read first. Its own rule for a tab that is seen again joins too, so `seenAgain` takes its place. Only `statusQuery` keeps that rule, and asks at once only when its next read is due.
 - It reads as many pages again as were loaded, so new links in front would push the last rows off the list. `listQuery` reads on until the former last row is covered.
-- It keeps the answer of a query that no screen shows any more until a timer runs, also with `gcTime: 0`. An Item or a View that is opened again at once would show that old answer and ask for nothing. `dropLeftQueries` drops a query when its last user is gone.
+- It keeps the answer of a query that no screen shows any more until a timer runs, also with `gcTime: 0`. An Item or a list that is opened again at once would show that old answer and ask for nothing. `dropLeftQueries` drops a query when its last user is gone.
 - It pauses a call when the browser says it is offline and sends a failed read again. An Instance on the same network needs no internet, and a failure shows at once, so both are off.
 
 A tab gets copies of one Item out of order, so keep the copy with the higher Item revision. An Item's status and wait come from its open jobs, which raise no revision, so at an equal revision keep the copy that was asked for last. The answer of a save or a delete counts from when it was sent. Opening an Item raises no revision either, so a copy that says opened wins on that alone. An Item opened anew while this tab still saves its Note is read after that save ends, or it could show the Note from before.
@@ -57,19 +58,20 @@ A delete waits 8 seconds in the tab before the Instance hears of it. So a closed
 
 ## Notes
 
-Typed text that is not saved lives only in the Note field, or in the box of its Highlight, so it goes when the Item closes, the page reloads or the session ends. The box stays open over unsaved text: a press outside, Escape or another Highlight does not close it, and the cross in the list does not remove its Highlight. A save that fails while the Item stays open keeps it in the field and says so. If the Item was closed first, a message names it, but not after the session ended, because the sign-in page shows no title. After a save with no answer, the text counts as unsaved until a read shows a higher revision.
+Typed text that is not saved lives only in the Note field, or in the box of its Highlight, so it goes when the Item closes, the page reloads or the session ends. The box stays open over unsaved text: a press outside, Escape or another Highlight does not close it. A save that fails while the Item stays open keeps it in the field and says so. If the Item was closed first, a message names it, but not after the session ended, because the sign-in page shows no title. After a save with no answer, the text counts as unsaved until a read shows a higher revision.
 
 ## Many links
 
-- The paste field holds one line. A pasted text or a file with several links fills it with the links, and the run takes the links that were read and not the text in the field: a link can end in a character that is cut off a link in running text.
-- After a finished run the field holds the links that were refused or are too long, because the card names only the first five and they are stored nowhere. A field that the owner changed during the run stays as it is: on send the field shows exactly the links that go out, so a comparison of the text finds every change.
+- Any text that holds a link turns the box from searching to saving. A pasted list or a file fills it with one link per line, and the run takes the links that were read and not the text in the box: a link can end in a character that is cut off a link in running text.
+- After a finished run the box holds the links that were refused or are too long, because the line under it names only the first five and they are stored nowhere. A box that the owner changed during the run stays as it is: on send it shows exactly the links that go out, so a comparison of the text finds every change. A link that could not be opened leaves the box, because it waits in the list below it.
 - A run belongs to the page that started it and ends with it. A batch whose answer is lost is sent once more, and Try again sends it again: the Instance answers `known` for the links it saved.
 
 ## Settings page
 
-- Every setting stays mounted and hidden, so typed text, one-time keys and running uploads survive a change of setting. A hidden setting takes no key press and announces nothing.
+- A closed row stays mounted, so typed text, one-time keys and running uploads survive it, and the browser's find in page opens the row that holds the words. A closed row takes no key press and announces nothing.
+- Opening a row replaces the address and adds no step to the browser's history.
 - A Restore upload belongs to the tab, not to the page (`running-upload.ts`), because it goes on after the owner leaves Settings. The next visit joins it.
-- The list of settings starts no check of its own, because a check can cost money.
+- What a row says comes from the stored settings and starts no check, because a check can cost money.
 
 ## Live regions
 

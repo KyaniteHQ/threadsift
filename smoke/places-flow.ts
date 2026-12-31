@@ -3,26 +3,20 @@ import type { Page } from "@playwright/test";
 
 import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import { SETTINGS } from "../web/src/base/access-text.ts";
-import { topicItemsPath } from "../web/src/base/address.ts";
+import { libraryPath } from "../web/src/base/address.ts";
 import { PAGE } from "../web/src/base/pages.ts";
-import { topicLinkLabel } from "../web/src/base/text.ts";
-import { VIEW_NAMES } from "../web/src/store/view-text.ts";
+import { TOPICS } from "../web/src/base/text.ts";
 import { THREAD_TITLE, THREAD_TOPIC } from "./reader-items.ts";
 import { rows } from "./saved-page-flow.ts";
 import type { Kept } from "./saved-page-flow.ts";
-import { mainPages, menuEntry, openOwnerMenu, setting, settingEntry } from "./screen-checks.ts";
+import { menuEntry, openOwnerMenu, setting, settingEntry } from "./screen-checks.ts";
 
 const titled = (name: string): string => `${name}, Threadsift`;
 
-async function fromMainPages(page: Page, name: string, title: string): Promise<void> {
-  await mainPages(page).getByRole("link", { name, exact: true }).click();
-  await expect(page).toHaveTitle(title);
-}
-
-async function fromMenu(page: Page, name: string): Promise<void> {
+async function fromMenu(page: Page, name: string, title = titled(name)): Promise<void> {
   await openOwnerMenu(page);
   await menuEntry(page, name).click();
-  await expect(page).toHaveTitle(titled(name));
+  await expect(page).toHaveTitle(title);
 }
 
 async function openedWithOneList(page: Page): Promise<void> {
@@ -43,7 +37,7 @@ async function openedWithOneList(page: Page): Promise<void> {
     await listed;
     await route.continue();
   });
-  await page.goto("/?view=all");
+  await page.goto("/");
   await expect(page.getByRole("main")).toContainText(THREAD_TITLE);
   await page.unroute(session);
   expect(lists).toHaveLength(1);
@@ -51,23 +45,19 @@ async function openedWithOneList(page: Page): Promise<void> {
 
 export async function everyPage(page: Page, kept: Readonly<Kept>): Promise<void> {
   const main = page.getByRole("main");
-  const heading = (name: string) => page.getByRole("heading", { level: 1, name, exact: true });
 
   await openedWithOneList(page);
-  await main
-    .getByRole("link", { name: topicLinkLabel(THREAD_TOPIC) })
-    .first()
+  await page
+    .getByRole("navigation", { name: TOPICS.label, exact: true })
+    .getByRole("link", { name: THREAD_TOPIC, exact: true })
     .click();
-  await expect(page).toHaveURL(topicItemsPath(catalogKey(THREAD_TOPIC)));
+  await expect(page).toHaveURL(libraryPath({ topic: catalogKey(THREAD_TOPIC) }));
   await expect(main).toContainText(THREAD_TITLE);
-  await fromMainPages(page, PAGE.highlights.label, titled(PAGE.highlights.title));
+  await fromMenu(page, PAGE.highlights.label);
   await expect(main).toContainText(kept.quote);
   await expect(main).toContainText(kept.note);
-  await fromMainPages(page, PAGE.library.label, PAGE.library.title);
-  await main.getByRole("link", { name: VIEW_NAMES.all, exact: true }).click();
+  await fromMenu(page, PAGE.library.label, PAGE.library.title);
   await expect(rows(page).first()).toBeVisible();
-  await fromMenu(page, PAGE["bot-setup"].label);
-  await expect(heading(PAGE["bot-setup"].title)).toBeVisible();
   await fromMenu(page, PAGE.settings.label);
   await settingEntry(page, "tokens").click();
 

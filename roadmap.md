@@ -25,6 +25,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 3. **Release candidate** `v1.0.0-rc.1`. It does not wait for the landing page.
    - Let the bot's script look for an update when it gets a ping. Once the Bot reports that version, a release sends the ping instead of a Digest task for a sample text whose answer is thrown away.
    - Fix four faults of the bot's script and skill in that same bot release (`bot/scripts/threadsift.sh` and the skill): a task that closed while the bot worked does not start the next one, `update` deletes its pending mark before the update is certain, a late report of an older install replaces a newer one, and a revoked token raises no alert. Teach the skill the kind `tidy` and drop `kindForBot`, which sends it as `proposals` now. Move the script to the addresses under `/api/v1` and drop `BOT_ADDRESSES`, which answers its three old ones. Take the kinds `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, and the `summary` of its example Digest, out of the skill. Teach it that a search with `search.close` true holds only close matches.
+   - In that same bot release, say “Grok Bot in Settings” where the bot's texts say “Bot setup”, a page that is gone. Change the answer of `PUT /api/bot/install` with it (`ONLY_BOT_TOKEN_REPORTS`), because the script compares that text.
    - Then publish the Bot template by [Publish the template](bot/README.md#publish-the-template). It changes the owner's Bot, so it needs his yes.
    - Tag, update the demo and run the live check on that commit.
    - On real Providers: one Digest and one pick of Related Items each; one X link through each reader; one web page through the Extension in Chrome and in Firefox.
@@ -55,14 +56,13 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 They wait for nothing above, except where a line says so.
 
 - **The search row of a long Highlight.** It holds the words twice, and the second copy can be longer, so a quote near the limit of 750,000 bytes can pass the 2 MB that D1 allows a row. The save on Cloudflare then fails and keeps nothing, and a Restore there of an Export from a container can fail too. Done when such a Highlight saves and restores on local D1.
-- **`counts=topics` for `GET /api/v1/items`**, so that a list read counts only what it needs. Today each first page counts every Source, Topic and Tag. The library's Tag filter still reads the Tags, so the web app gains only when a new layout drops it.
+- **`counts=topics` for `GET /api/v1/items`**, so that a list read counts only what it needs. Today each first page counts every Source, Topic and Tag. The web app shows only the Topics and the total.
 - **`domutils`.** Six advisories in a build tool of the Extension wait for a `cheerio-select` that takes `domutils` 4 ([Dependency updates](docs/architecture/ci-releases-and-rollback.md#dependency-updates)).
 - **`node-forge` 1.7.0**, also only in a build tool. When pnpm takes it: `pnpm update -r --depth Infinity node-forge`.
 - **`ws` 8.23.2.** One advisory in development tools waits for a `miniflare` and a `@cloudflare/vite-plugin` that no longer pin `ws` 8.23.1.
 
 ## Questions for the owner
 
-- **Layouts, in a session of their own:** one shared layout for every Style, drawn with Tailwind CSS alone? A parked draft exists. Until then every screen stays as it is.
 - **Posts from X on a touch screen:** X asks that [the empty space around the text and the author opens the post on X](https://docs.x.com/developer-terms/display-requirements). In the Reader a tap beside the text would then leave the app. Follow the rule?
 
 ## After v1

@@ -13,7 +13,11 @@ import {
   NoteConflictSchema,
   NoteResponseSchema,
 } from "../../../src/core/contract/note-contract.ts";
-import type { NoteView, SaveNoteRequest } from "../../../src/core/contract/note-contract.ts";
+import type {
+  NoteResponse,
+  NoteView,
+  SaveNoteRequest,
+} from "../../../src/core/contract/note-contract.ts";
 import type { TextChange } from "../../../src/core/contract/pasted-text-contract.ts";
 import { RevisedItemSchema } from "../../../src/core/contract/revised-item.ts";
 import { callOk, del, parsedBody, post, put, unexpected } from "../base/calls.ts";
@@ -53,7 +57,7 @@ export async function keepHighlight(
   return { kind: "kept", ...(await parsedBody(response, HighlightResponseSchema)) };
 }
 
-export type DropResult =
+type DropResult =
   | { readonly kind: "removed"; readonly itemRevision: number | null }
   | { readonly kind: "changed"; readonly highlight: Highlight };
 
@@ -71,7 +75,9 @@ export async function dropHighlight(
   if (response.status === 404) return { kind: "removed", itemRevision: null };
 
   if (response.status === 409) {
-    return { kind: "changed", ...(await parsedBody(response, HighlightConflictSchema)) };
+    const { highlight: now } = await parsedBody(response, HighlightConflictSchema);
+
+    return { kind: "changed", highlight: now };
   }
 
   return { kind: "removed", ...(await parsedBody(response, RevisedItemSchema)) };
@@ -102,7 +108,7 @@ export async function sendPastedText(
 }
 
 export type NoteSaveResult =
-  | Readonly<{ kind: "saved" } & z.infer<typeof NoteResponseSchema>>
+  | Readonly<{ kind: "saved" } & NoteResponse>
   | { readonly kind: "newer"; readonly note: NoteView }
   | { readonly kind: "library-changed" | "gone" }
   | Restoring;

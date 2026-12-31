@@ -1,16 +1,12 @@
 import type { Counts, RestoreStatus } from "../../../src/core/contract/restore-contract.ts";
 import { Alert } from "../kit/Alert.tsx";
-import {
-  BACKUP_PART,
-  SETTING_ACTIONS,
-  SETTING_NOTE,
-  SettingHeading,
-} from "../kit/SettingParts.tsx";
+import { BUTTONS_CLASS } from "../kit/button-class.ts";
+import { NOTE_CLASS } from "../kit/form-class.ts";
+import { Part } from "../kit/SettingParts.tsx";
 import { SettingsResult } from "../kit/SettingsForm.tsx";
 import { SwapButton } from "../kit/SwapButton.tsx";
 import { useFilePicker } from "../kit/use-file-picker.ts";
 import { BackupFailure, BackupState } from "./BackupState.tsx";
-import type { RestoreFlow } from "./restore-context.tsx";
 import {
   RESTORE_TEXT,
   doneLabel,
@@ -25,6 +21,7 @@ import {
   uploadingLabel,
 } from "./restore-text.ts";
 import type { Progress } from "./restore-upload.ts";
+import type { RestoreFlow } from "./use-restore.ts";
 
 function total(counts: Counts): number {
   return Object.values(counts).reduce((sum, count) => sum + count, 0);
@@ -61,16 +58,16 @@ function DoneDetail({ view }: Readonly<{ view: Extract<RestoreStatus, { state: "
 
   return (
     <>
-      <p className={SETTING_NOTE}>{doneLabel(view.restored["items"] ?? 0, total(view.restored))}</p>
-      <p className={SETTING_NOTE}>{queuedDigestsLabel(view.queuedDigests)}</p>
-      {openNotice === null ? null : <p className={SETTING_NOTE}>{openNotice}</p>}
+      <p className={NOTE_CLASS}>{doneLabel(view.restored["items"] ?? 0, total(view.restored))}</p>
+      <p className={NOTE_CLASS}>{queuedDigestsLabel(view.queuedDigests)}</p>
+      {openNotice === null ? null : <p className={NOTE_CLASS}>{openNotice}</p>}
       {total(view.dropped) > 0 ? (
-        <p className={SETTING_NOTE}>{droppedLabel(total(view.dropped))}</p>
+        <p className={NOTE_CLASS}>{droppedLabel(total(view.dropped))}</p>
       ) : null}
       {view.missingFiles > 0 ? (
-        <p className={SETTING_NOTE}>{missingFilesLabel(view.missingFiles)}</p>
+        <p className={NOTE_CLASS}>{missingFilesLabel(view.missingFiles)}</p>
       ) : null}
-      <p className={SETTING_NOTE}>{RESTORE_TEXT.enterAgain}</p>
+      <p className={NOTE_CLASS}>{RESTORE_TEXT.enterAgain}</p>
     </>
   );
 }
@@ -85,10 +82,10 @@ function Detail({
   switch (view.state) {
     case "uploading":
       if (!known) return null;
-      return <p className={SETTING_NOTE}>{interruptedLabel(view.received.length, view.parts)}</p>;
+      return <p className={NOTE_CLASS}>{interruptedLabel(view.received.length, view.parts)}</p>;
     case "running":
       return (
-        <p className={SETTING_NOTE}>
+        <p className={NOTE_CLASS}>
           {runningLabel(view)}
           {view.phase === "tables" ? ` ${soFarLabel(total(view.restored))}` : ""}
         </p>
@@ -122,16 +119,15 @@ function Actions({ view, acting, cancel, resume }: Ending) {
   const blocked = acting !== null;
 
   return (
-    <div className={SETTING_ACTIONS}>
+    <div className={BUTTONS_CLASS}>
       {view.state === "paused" && view.resumable ? (
         <SwapButton
           label={RESTORE_TEXT.resume}
           busyLabel={RESTORE_TEXT.resuming}
           busy={acting === "resume"}
           blocked={blocked}
-          type="button"
           onClick={resume}
-          tone="outlined"
+          tone="plain"
         />
       ) : null}
       <SwapButton
@@ -139,9 +135,8 @@ function Actions({ view, acting, cancel, resume }: Ending) {
         busyLabel={RESTORE_TEXT.cancelling}
         busy={acting === "cancel"}
         blocked={blocked}
-        type="button"
         onClick={cancel}
-        tone="quiet"
+        tone="plain"
       />
     </div>
   );
@@ -157,9 +152,8 @@ function Picker({ acting, choose }: Readonly<Pick<RestoreFlow, "acting" | "choos
         busyLabel={RESTORE_TEXT.uploadingButton}
         busy={acting === "choose"}
         blocked={acting !== null}
-        type="button"
         onClick={open}
-        tone="outlined"
+        tone="plain"
       />
       <input
         ref={picker}
@@ -209,12 +203,11 @@ export function RestoreBlock({ restore }: Readonly<{ restore: Readonly<RestoreFl
   const working = progress !== null || view.state === "running" || view.state === "cancelling";
 
   return (
-    <div className={BACKUP_PART}>
-      <SettingHeading name={RESTORE_TEXT.partTitle} help={RESTORE_TEXT.help} />
+    <Part name={RESTORE_TEXT.partTitle} help={RESTORE_TEXT.help}>
       <BackupState working={working} text={line} phase={progress?.kind ?? view.state} />
       {progress?.kind === "sending" ? (
         <progress
-          className="restore-bar"
+          className="h-2 w-full accent-acc"
           aria-label={RESTORE_TEXT.uploadProgress}
           max={progress.parts}
           value={progress.sent}
@@ -226,10 +219,10 @@ export function RestoreBlock({ restore }: Readonly<{ restore: Readonly<RestoreFl
         <Actions view={view} acting={acting} cancel={cancel} resume={resume} />
       ) : null}
       {offered && onlyWaitingLinks ? (
-        <p className={SETTING_NOTE}>{RESTORE_TEXT.waitingLinks}</p>
+        <p className={NOTE_CLASS}>{RESTORE_TEXT.waitingLinks}</p>
       ) : null}
       {offered && libraryEmpty ? <Picker acting={acting} choose={choose} /> : null}
       <SettingsResult outcome={result} />
-    </div>
+    </Part>
   );
 }

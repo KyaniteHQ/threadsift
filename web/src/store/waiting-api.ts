@@ -3,7 +3,7 @@ import type { WaitingLinks } from "../../../src/core/contract/waiting-contract.t
 import { callOk, del, parsedFrom } from "../base/calls.ts";
 import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
 
-const WAITING_LINKS_PATH = "/api/waiting-links";
+export const WAITING_LINKS_PATH = "/api/waiting-links";
 
 export function fetchWaitingLinks(signal: AbortSignal): Promise<WaitingLinks> {
   return parsedFrom("GET", WAITING_LINKS_PATH, WaitingLinksSchema, { signal });

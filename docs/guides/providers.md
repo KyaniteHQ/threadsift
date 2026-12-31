@@ -12,13 +12,13 @@ The container image ships no AI command-line tool. Everything you install or sig
 
 ## Choose a model and effort
 
-For Claude Code and Codex, use **Model and effort** in Settings to choose what runs. The saved choice applies to Verify and to every other AI task. With Claude Code, Verify names the model that answered.
+For Claude Code and Codex, use **Model** and **Effort** under AI in Settings to choose what runs. The saved choice applies to Verify and to every other AI task. With Claude Code, Verify names the model that answered.
 
 | Choice | What runs | Fields |
 |---|---|---|
 | Recommended | The pair named in Settings. It appears when the installed CLI supports the pair. | None |
-| CLI defaults | The CLI's own model and effort, also after a CLI update. | None |
-| Custom | The Model, the Effort, or both. | Model, Effort |
+| CLI default | The CLI's own model and effort, also after a CLI update. | Effort |
+| A model from the list, or **Other…** | That model, with its default effort when you choose none. | Effort, and Model name for **Other…** |
 
 - Codex offers the visible models of its bundled catalog. Run `podman exec <container> codex debug models --bundled` to see them, with `supported_reasoning_levels` and `default_reasoning_level`.
 - Claude Code offers the models that the installed program lists when the Instance starts, each with the version it runs. The list calls no model. A listed name is an alias, so after an update of Claude Code and a restart it can run a newer model. To stay on one version, choose **Other…** and enter its full name, such as `claude-opus-5-6`. When the program gives no list, Threadsift offers the aliases of [Claude Code's model configuration](https://code.claude.com/docs/en/model-config) without a version. That page lists fewer levels for some models, such as Opus 4.6 and Sonnet 4.6, which have no `xhigh`. When a model does not support a level, Claude Code runs the highest level that model supports below it.
@@ -49,11 +49,11 @@ For Claude Code and Codex, use **Model and effort** in Settings to choose what r
    claude setup-token
    ```
 
-   Or make an API key in the [Claude Console](https://platform.claude.com). It spends the credit of your Console organization, not your Claude plan. When the credit or the spending limit is used up, Verify says so and new Digests fail. Threadsift tries one of the missing Digests again every day and makes the rest once that works. To start sooner when there is credit again, press **Save** under **AI Provider**.
+   Or make an API key in the [Claude Console](https://platform.claude.com). It spends the credit of your Console organization, not your Claude plan. When the credit or the spending limit is used up, Verify says so and new Digests fail. Threadsift tries one of the missing Digests again every day and makes the rest once that works. To start sooner when there is credit again, press **Save** under **AI** in Settings.
 
    Start the container with the token in the `CLAUDE_CODE_OAUTH_TOKEN` environment variable, or with the key in `ANTHROPIC_API_KEY`. When both are set, Claude Code uses the key. Keep `--env-file "$HOME/threadsift.env"` on the run command, because a container started without it has no secret key, and add `--env` with the variable's name beside it. Set the variable when the container starts. An export in a later `podman exec` shell does not reach the running app.
 
-4. Open **Settings**, then **AI Provider**. Choose "Claude Code in this container" as the Provider, press **Save**, then press **Verify**.
+4. Open **Settings**, then **AI**. Choose "Claude Code in this container" as the Provider, press **Save**, then press **Verify**.
 
 Installing, updating or removing Claude Code needs a restart. Until the Instance finds the `claude` program on its `PATH`, Settings lists Claude Code under "Not available on this instance" and says so. [Claude Code's model configuration](https://code.claude.com/docs/en/model-config#model-aliases) gives the minimum version for Sonnet 5.6.
 
@@ -81,7 +81,7 @@ npm 12 skips the install script unless you allow it. On npm 12, run `podman exec
 
    Codex prints a link and a code. Open the link on any device, enter the code and approve. A token in the container's environment does not sign Codex in. The login is saved in `/data/codex/auth.json` in the volume.
 
-4. Open **Settings**, then **AI Provider**. Choose "Codex in this container" as the Provider, press **Save**, then press **Verify**.
+4. Open **Settings**, then **AI**. Choose "Codex in this container" as the Provider, press **Save**, then press **Verify**.
 
 Installing, updating or removing Codex needs a restart.
 
@@ -105,7 +105,7 @@ There is no switch for it. To stop it, sign Codex out. Codex then also stops as 
 podman exec -it <container> codex logout
 ```
 
-**Card images** in the look settings hides a made picture in the lists; the Reader still shows it. It does not stop Codex from making them.
+**Pictures in the list** in the look settings hides a made picture in the library; the Reader still shows it. It does not stop Codex from making them.
 
 Codex makes pictures only where the app can close every other file to it. That needs the `npm install` of step 1 and a Linux kernel with Landlock.
 
@@ -125,11 +125,11 @@ Run no `codex` command in that home before step 2. A command that loads Codex's 
 
 Threadsift sends X links to Grok Bot, which reads the posts and replies and saves them back. The [Grok Bot README](../../bot/README.md) says how to install and update the bot.
 
-The bot runs in Grok's cloud, so it needs a public `https` address for the Instance. Set `THREADSIFT_PUBLIC_ORIGIN` to that address, then recreate the container or deploy the Worker. Then open **Bot setup** in the **Menu** and follow its 4 steps. **Send test task** costs the bot one run.
+The bot runs in Grok's cloud, so it needs a public `https` address for the Instance. Set `THREADSIFT_PUBLIC_ORIGIN` to that address, then recreate the container or deploy the Worker. Then open **Settings**, then **Grok Bot**, and follow its 4 steps. **Send test task** costs the bot one run.
 
-To make Digests and Related Items with Grok Bot too, open **Settings**, then **AI Provider**. Choose "Grok Bot" as the Provider, press **Save**, then press **Verify**.
+To make Digests and Related Items with Grok Bot too, open **Settings**, then **AI**. Choose "Grok Bot" as the Provider, press **Save**, then press **Verify**.
 
-In **Settings**, then **X posts**, choose the reader of pasted X links: Auto (the default), Grok Bot or X API (paid). With Auto chosen, the help beside **Read X links with** names the reader it would use now. Auto uses the bot when it can send. Otherwise it uses the X API when a Bearer token is saved, which spends your X API credit. With neither, the link stays a Link-only Item that shows the post in X's own box. Threadsift reads it after you connect a reader.
+In **Settings**, then **X posts**, choose the reader of pasted X links: Auto (the default), Grok Bot or X API (paid). With Auto chosen, the line under **Read X links with** names the reader it would use now. Auto uses the bot when it can send. Otherwise it uses the X API when a Bearer token is saved, which spends your X API credit. With neither, the link stays a Link-only Item that shows the post in X's own box. Threadsift reads it after you connect a reader.
 
 When you ask the bot to import all your bookmarks, it saves the links first. If Grok Bot reads the threads, its X archive search allows 30 calls a minute and 1,000 a day. Reading replies for thousands of bookmarks can take days. X does not publish limits for the bot's bookmark tools.
 

@@ -33,8 +33,8 @@ export function RowMatch({
   if (titles[kind] === shownTitle) return null;
 
   return (
-    <p className="it-highlight it-match">
-      <span className="it-place">
+    <p className="mb-1 max-w-title text-body wrap-anywhere max-md:line-clamp-3">
+      <span className="text-muted">
         {PLACE_NAMES[kind]}
         {text === null ? null : ":"}
       </span>{" "}

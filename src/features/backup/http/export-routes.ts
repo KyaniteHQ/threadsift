@@ -1,10 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
-import {
-  ErrorResponseSchema,
-  UnavailableResponseSchema,
-} from "../../../core/contract/error-wire.ts";
+import { UnavailableResponseSchema } from "../../../core/contract/error-wire.ts";
 import {
   EXPORT_CHANGE_PASSES,
   EXPORT_KEEP_MS,
@@ -26,6 +23,7 @@ import {
   accessNote,
   accessRefusals,
   cacheHeaderList,
+  errorBody,
   jsonBody,
   noContent,
 } from "../../../http/openapi.ts";
@@ -54,8 +52,7 @@ const startRoute = createRoute({
       `An export started and its first slice is queued. \`GET /api/export\` answers its \`id\`. The export is a chain of job slices that survives a restart. A ready export that already exists is replaced and its objects are deleted.`,
     ),
     ...accessRefusals(OWNER),
-    409: jsonBody(
-      ErrorResponseSchema,
+    409: errorBody(
       "An export is running already. Wait for it, or delete it with `DELETE /api/export?id={id}`.",
     ),
     503: jsonBody(
@@ -97,8 +94,7 @@ const downloadRoute = createRoute({
       content: { "application/zip": { schema: ZipBytesSchema } },
     },
     ...accessRefusals(OWNER),
-    404: jsonBody(
-      ErrorResponseSchema,
+    404: errorBody(
       "No export has this id, or it is not `ready`: it is still running, failed, expired or replaced.",
     ),
   },
@@ -115,10 +111,7 @@ const deleteRoute = createRoute({
       `The export that \`id\` names is gone from \`GET /api/export\`. Only the newest export can be named, so a page that shows an older export cannot delete a newer one. A ready or failed export has its stored objects deleted at once. A running export stops, and the sweep deletes its objects ${String(SETTLE_MS / MINUTE_MS)} minutes later. A slice that a pause held past that point can still write afterwards, and a later sweep deletes what it wrote.`,
     ),
     ...accessRefusals(OWNER),
-    404: jsonBody(
-      ErrorResponseSchema,
-      "The newest export is not the one that `id` names, or there is none.",
-    ),
+    404: errorBody("The newest export is not the one that `id` names, or there is none."),
   },
 });
 

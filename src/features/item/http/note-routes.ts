@@ -2,7 +2,6 @@ import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 
-import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import {
   NoteConflictSchema,
   NoteResponseSchema,
@@ -13,6 +12,7 @@ import { access } from "../../../http/access.ts";
 import {
   accessNote,
   accessRefusals,
+  errorBody,
   jsonBody,
   jsonRequest,
   libraryChangedResponse,
@@ -40,7 +40,7 @@ const saveNoteRoute = createRoute({
       NoteResponseSchema,
       "The Note as this write left it, with the next `revision`, and `itemRevision`, the Item's `revision` after the save. An empty or whitespace-only `body` clears the Note: `body` is then null and both revisions still advance.",
     ),
-    404: jsonBody(ErrorResponseSchema, "No Item has this id."),
+    404: errorBody("No Item has this id."),
     409: jsonBody(
       NoteConflictSchema,
       "`revision` is not the Note's revision any more. Nothing is saved. `note` holds the current Note and revision: send the text again with that revision to replace it. A Note that was never saved has revision 0.",

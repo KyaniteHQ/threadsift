@@ -7,14 +7,13 @@ import {
 import type { XCheckRunView } from "../../../src/core/contract/x-api-contract.ts";
 import { filled } from "../base/filled.ts";
 import { X_API_TEXT as copy, xAmount } from "../base/x-api-text.ts";
-import { HelpTip } from "../kit/HelpTip.tsx";
+import { NOTE_CLASS, PROBLEM_CLASS } from "../kit/form-class.ts";
 import { SequencedAnnouncement } from "../kit/SequencedAnnouncement.tsx";
-import { SETTING_NOTE, SETTING_PROBLEM } from "../kit/SettingParts.tsx";
 import { SettingsActions, SettingsForm } from "../kit/SettingsForm.tsx";
 import type { ActionButton } from "../kit/use-settings-action.ts";
 import type { XAction, XControls } from "./x-api-form.ts";
 import { runXCheck, X_API_SETTINGS } from "./x-api.ts";
-import { CHECK_NAMES, checkLine } from "./x-check-line.ts";
+import { checkLine } from "./x-check-line.ts";
 import type { CheckTrigger } from "./x-check-line.ts";
 
 function RunLine({ run, trigger }: Readonly<{ run: XCheckRunView; trigger: CheckTrigger }>) {
@@ -26,10 +25,9 @@ function RunLine({ run, trigger }: Readonly<{ run: XCheckRunView; trigger: Check
     <SequencedAnnouncement text={ended ? `${line.text} ${line.detail}` : ""} phase="check-ended">
       {() =>
         line === null ? null : (
-          <div className="flex min-h-ctl-h items-center">
-            <p className={run.state === "failed" ? SETTING_PROBLEM : SETTING_NOTE}>{line.text}</p>
-            {line.detail === "" ? null : <HelpTip name={CHECK_NAMES[trigger]} text={line.detail} />}
-          </div>
+          <p className={run.state === "failed" ? PROBLEM_CLASS : NOTE_CLASS}>
+            {line.text} {line.detail}
+          </p>
         )
       }
     </SequencedAnnouncement>
@@ -67,7 +65,7 @@ function useCheckSubmit({
   };
 }
 
-const ABOUT_CHECK = filled(copy.checkHelp, {
+export const ABOUT_CHECK = filled(copy.checkHelp, {
   price: xAmount(X_API_POST_MICROS),
   batchPrice: xAmount(X_API_BATCH_ID_MICROS),
 });
@@ -93,9 +91,8 @@ function buttonsOf(spend: XControls["view"]["spend"]) {
       label: copy.checkNow,
       busyLabel: copy.checkingNow,
       blocked: hint !== undefined,
-      hint,
-      tone: "outlined",
-      tip: `${needText(spend.check)} ${ABOUT_CHECK}`,
+      reason: hint,
+      tone: "plain",
     },
   ] as const satisfies ReadonlyArray<ActionButton<XAction>>;
 }
@@ -114,6 +111,7 @@ export function XCheckPanel(props: Readonly<XControls>) {
     >
       <RunLine run={check.scheduled} trigger="schedule" />
       <RunLine run={check.manual} trigger="manual" />
+      <p className={NOTE_CLASS}>{needText(view.spend.check)}</p>
       <SettingsActions running={running} buttons={buttonsOf(view.spend)} />
     </SettingsForm>
   );

@@ -1,72 +1,74 @@
-import { useCallback, useId } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 
 import type { Token } from "../../../src/core/contract/access-wire.ts";
 import { SETTINGS } from "../base/access-text.ts";
 import { filled } from "../base/filled.ts";
 import { SAVING_LABEL } from "../base/text.ts";
 import { useEscape, useFocusOnMount, useSubmit } from "../base/use-form.ts";
+import { changeBudget } from "../data/access-api.ts";
 import { Alert } from "../kit/Alert.tsx";
+import { BUTTONS_CLASS, PLAIN_BUTTON_CLASS } from "../kit/button-class.ts";
+import { FORM_CLASS } from "../kit/form-class.ts";
 import { SendingContext } from "../kit/sending-context.ts";
-import { ASK, SETTING_ACTIONS } from "../kit/SettingParts.tsx";
-import { QUIET_BUTTON, SwapButton } from "../kit/SwapButton.tsx";
+import { SwapButton } from "../kit/SwapButton.tsx";
 import { BudgetField, useBudgetField } from "./BudgetField.tsx";
 
-function limitText(budget: Token["budget"]): string {
-  return budget.kind === "unlimited" ? "" : String(budget.limit);
-}
+type Edit = Readonly<{
+  token: Token;
+  changed: (token: Token) => void;
+  reread: () => void;
+  close: () => void;
+}>;
 
-function useBudgetSave(budget: Token["budget"], save: (dailyBudget: number | null) => void) {
-  const { field, read } = useBudgetField(limitText(budget));
+function useBudgetSave({ token: { id, budget }, changed, reread, close }: Edit) {
+  const { field, read } = useBudgetField(budget.kind === "unlimited" ? "" : String(budget.limit));
+  const [failed, setFailed] = useState(false);
 
-  const run = useCallback(() => {
+  const run = useCallback(async () => {
     const limit = read();
 
-    if (limit !== undefined) save(limit.dailyBudget);
+    if (limit === undefined) return;
 
-    return Promise.resolve();
-  }, [read, save]);
+    setFailed(false);
 
-  return { field, onSubmit: useSubmit(run).onSubmit };
+    const token = await changeBudget(id, limit.dailyBudget).catch(() => null);
+
+    if (token === null) {
+      setFailed(true);
+      reread();
+    } else {
+      changed(token);
+      close();
+    }
+  }, [changed, close, id, read, reread]);
+
+  return { field, failed, ...useSubmit(run) };
 }
 
-export function BudgetEdit({
-  token,
-  saving,
-  failed,
-  save,
-  cancel,
-}: Readonly<{
-  token: Token;
-  saving: boolean;
-  failed: boolean;
-  save: (dailyBudget: number | null) => void;
-  cancel: () => void;
-}>) {
-  const { field, onSubmit } = useBudgetSave(token.budget, save);
+export function BudgetEdit(edit: Edit) {
+  const { token, close } = edit;
+  const { field, failed, busy, onSubmit } = useBudgetSave(edit);
   const questionId = useId();
+  const form = useRef<HTMLFormElement>(null);
+  const cancel = useCallback(() => {
+    if (!busy) close();
+  }, [busy, close]);
   useFocusOnMount(field.ref);
-  useEscape(cancel);
+  useEscape(cancel, form);
 
   return (
-    <form noValidate className="mt-s2 w-full" onSubmit={onSubmit}>
-      <fieldset className={ASK} aria-labelledby={questionId}>
-        <p id={questionId} className="m-0 text-body">
-          {filled(SETTINGS.budgetChangeNamed, { name: token.name })}
-        </p>
-        <SendingContext value={saving}>
+    <form ref={form} noValidate className="basis-full pt-1 pb-2" onSubmit={onSubmit}>
+      <fieldset className={FORM_CLASS} aria-labelledby={questionId}>
+        <p id={questionId}>{filled(SETTINGS.budgetChangeNamed, { name: token.name })}</p>
+        <SendingContext value={busy}>
           <BudgetField field={field} />
         </SendingContext>
-        <div className={SETTING_ACTIONS}>
-          <SwapButton
-            label={SETTINGS.budgetSave}
-            busyLabel={SAVING_LABEL}
-            busy={saving}
-            tone="outlined"
-          />
+        <div className={BUTTONS_CLASS}>
+          <SwapButton label={SETTINGS.budgetSave} busyLabel={SAVING_LABEL} busy={busy} />
           <button
             type="button"
-            className={QUIET_BUTTON}
-            aria-disabled={saving ? true : undefined}
+            className={PLAIN_BUTTON_CLASS}
+            aria-disabled={busy ? true : undefined}
             onClick={cancel}
           >
             {SETTINGS.cancel}

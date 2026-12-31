@@ -1,16 +1,9 @@
-import type { ItemSort } from "../../../src/core/contract/item-contract.ts";
-import type { CursorRow } from "../../../src/core/contract/item-cursor.ts";
+import type { SavedPosition } from "../../../src/core/contract/item-cursor.ts";
 
-export function precedes(
-  sort: ItemSort,
-  left: Readonly<CursorRow>,
-  right: Readonly<CursorRow>,
-): boolean {
-  const dateOf = ({ savedAt, postedAt }: Readonly<CursorRow>) =>
-    sort === "posted-newest" ? (postedAt ?? -Infinity) : savedAt;
+type Placed = Readonly<SavedPosition & { opened: boolean }>;
 
-  const [low, high] = sort === "saved-oldest" ? [left, right] : [right, left];
-  const [lowDate, highDate] = [dateOf(low), dateOf(high)];
+export function precedes(left: Placed, right: Placed): boolean {
+  if (left.opened !== right.opened) return right.opened;
 
-  return lowDate < highDate || (lowDate === highDate && low.id < high.id);
+  return left.savedAt > right.savedAt || (left.savedAt === right.savedAt && left.id > right.id);
 }

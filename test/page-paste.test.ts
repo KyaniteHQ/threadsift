@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { describe, it, vi, onTestFinished } from "vitest";
 
@@ -9,8 +10,8 @@ import { MESSAGES } from "../web/src/base/messages.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { ITEM } from "./library-storage.ts";
 import { itemOf } from "./list-fixtures.ts";
-import { cardDrawn, pasteDrawn, tabAt, tabDrawn } from "./pasting-tab.ts";
 import { drawn, lastDrawn, openOn, reactPage } from "./react-page.ts";
+import { typeInto } from "./typing.ts";
 import { until } from "./until.ts";
 import { instanceBefore, page as webPage } from "./waiting-fixtures.ts";
 
@@ -24,15 +25,17 @@ const NOT_KEPT = [...PRIVATE, TOO_LONG];
 
 const NEXT = "https://new.invalid/2";
 
+const SLOW_MS = 300;
+
 const NEW = 201;
 
 const KNOWN = 200;
 
+const REFUSED = 400;
+
+const SAVED = { item: itemOf(ITEM, 1), url: "/items/7" };
+
 const waited = { id: ITEM, revision: 0, title: "Item 7", processing: false } as const;
-
-const NO_WAIT = { preventDefault: () => {} };
-
-const paste = () => lastDrawn(pasteDrawn);
 
 const settledPage = async () => {
   await drawn();
@@ -40,123 +43,176 @@ const settledPage = async () => {
   await drawn();
 };
 
-const pasteLink = async () => {
-  paste().change({ target: { value: LINK } });
-  await drawn();
-  paste().submit(NO_WAIT);
-  await drawn();
-};
-
-describe("a Paste in the masthead of a page that is not the Library", () => {
+describe("the box on a page that is not the Library", () => {
   const page = reactPage();
 
   hearInstanceTime(new Headers({ [NOW_HEADER]: "1000" }));
 
-  async function pasted() {
-    cardDrawn.mockClear();
-
+  async function opened(viewer: "owner" | "visitor" = "owner", address = "/highlights") {
+    const { pasteDrawn, searched, tabAt, tabDrawn } = await import("./pasting-tab.ts");
     const answer = Promise.withResolvers<Response>();
+    const asked = vi.spyOn(globalThis, "fetch").mockImplementation(() => answer.promise);
+    const { close } = await openOn(page, tabAt(address, viewer));
 
-    vi.spyOn(globalThis, "fetch").mockImplementation(() => answer.promise);
+    onTestFinished(close);
+    searched.mockClear();
+    asked.mockClear();
 
-    const { close } = await openOn(page, tabAt("/bot-setup", [itemOf(ITEM, 1)]));
-    const { route, store } = lastDrawn(tabDrawn);
+    const box = () => {
+      const field = page.querySelector("textarea");
 
-    store.deletions.press(waited);
-    await pasteLink();
+      assert.ok(field);
+
+      return field;
+    };
 
     return {
-      route,
-      store,
-      close,
-      answers: async (status: number) => {
-        answer.resolve(
-          Response.json({ item: itemOf(ITEM, 1), url: `/items/${String(ITEM)}` }, { status }),
-        );
+      ...lastDrawn(tabDrawn),
+      asked,
+      searched,
+      shown: () => lastDrawn(pasteDrawn).shown,
+      box,
+      type: async (text: string) => {
+        typeInto(box(), text);
+        await drawn();
+      },
+      enter: async (composing = false) => {
+        const press = new window.Event("keydown", { bubbles: true, cancelable: true });
+
+        box().dispatchEvent(Object.assign(press, { key: "Enter", isComposing: composing }));
+        await drawn();
+      },
+      drop: async (file: Readonly<Pick<File, "text">>) => {
+        const drop = new window.Event("drop", { bubbles: true, cancelable: true });
+
+        box().dispatchEvent(Object.assign(drop, { dataTransfer: { files: [file] } }));
+        await settledPage();
+
+        return drop.defaultPrevented;
+      },
+      answers: async (status: number, body: object) => {
+        answer.resolve(Response.json(body, { status }));
         await settledPage();
       },
     };
   }
 
-  it("keeps an Item that waits for its delete and opens it", async () => {
-    const { route, store, close, answers } = await pasted();
-    onTestFinished(close);
+  it("searches for words and saves a link, and an Enter that ends a composed word does neither", async () => {
+    const { asked, searched, type, enter } = await opened();
 
+    await type("ups battery");
+    await enter(true);
+    assert.equal(searched.mock.calls.length, 0);
+    await enter();
+    assert.deepEqual(searched.mock.calls, [["ups battery"]]);
+    assert.equal(asked.mock.calls.length, 0);
+
+    await type(`read ${LINK} later`);
+    await enter(true);
+    assert.equal(asked.mock.calls.length, 0);
+    await enter();
+    assert.equal(asked.mock.calls.length, 1);
+    assert.equal(searched.mock.calls.length, 1);
+  });
+
+  it("keeps the link when the save fails, and says what went wrong", async () => {
+    const { box, shown, type, enter, answers, route } = await opened();
+
+    await type(LINK);
+    await enter();
+    await answers(REFUSED, { error: "refused", code: "refused-host" });
+    assert.equal(box().value, LINK);
+    assert.equal(shown()?.kind, "notice");
+    assert.equal(route.now().address, "/highlights");
+  });
+
+  it("keeps an Item that waits for its delete and opens it", async () => {
+    const { route, store, type, enter, answers } = await opened();
+
+    store.deletions.press(waited);
+    await type(LINK);
+    await enter();
     assert.equal(store.deletions.hidden().get(ITEM), "waiting");
-    await answers(KNOWN);
+    await answers(KNOWN, SAVED);
     assert.equal(store.deletions.hidden().size, 0);
     assert.deepEqual(MESSAGES.shown(), []);
     assert.equal(route.now().address, "/items/7");
   });
 
-  it("goes to the Library for a new Item, which shows its card once", async () => {
-    const { route, close, answers } = await pasted();
-    onTestFinished(close);
+  for (const address of ["/highlights", "/?topic=gardening"]) {
+    it(`goes to the Library for a new Item whose answer takes long, from ${address}`, async () => {
+      const { route, type, enter, answers } = await opened("owner", address);
 
-    await answers(NEW);
+      await type(LINK);
+      await enter();
+      await delay(SLOW_MS);
+      await answers(NEW, SAVED);
+      assert.equal(route.now().address, "/");
+    });
+  }
 
-    const card = lastDrawn(cardDrawn);
+  it("refuses a file that a visitor of the demo drops, before it is read", async () => {
+    const { asked, box, drop, route } = await opened("visitor");
+    const text = vi.fn<() => Promise<string>>(() => Promise.resolve(LINK));
 
-    assert.ok(card.kind === "item");
-    assert.deepEqual([card.itemId, card.change], [ITEM, "added"]);
-    assert.equal(route.now().address, "/");
-
-    route.navigate("/bot-setup");
-    await settledPage();
-    cardDrawn.mockClear();
-    lastDrawn(tabDrawn).route.navigate("/");
-    await settledPage();
-    assert.deepEqual(
-      cardDrawn.mock.calls.map(([again]) => again),
-      [null],
-    );
+    assert.equal(await drop({ text }), true, "the browser does not open the file");
+    assert.equal(text.mock.calls.length, 0);
+    assert.equal(box().value, "");
+    assert.equal(asked.mock.calls.length, 0);
+    assert.equal(route.now().address, "/highlights");
   });
 
-  it("keeps the refused and too long links of a list whole in the field, but never over typed text", async (t) => {
+  it("keeps the refused and too long links of a list whole in the box, but never over typed text", async (t) => {
     const { instance } = await instanceBefore(t, ["new.invalid"], webPage);
+    const { box, type, enter, drop } = await opened();
+    const { pasteDrawn } = await import("./pasting-tab.ts");
 
-    fetchStandIn((path, init) => instance.request(path, init));
+    let held = Promise.resolve();
 
-    const { close } = await openOn(page, tabAt("/bot-setup", []));
-    onTestFinished(close);
+    fetchStandIn(async (path, init) => {
+      await held;
+
+      return instance.request(path, init);
+    });
 
     const ended = async () => {
       await drawn();
-      await until(() => !paste().saving, "the end of the run");
+      await until(() => !lastDrawn(pasteDrawn).saving, "the end of the run");
     };
 
     const list = ["https://new.invalid/1", ...NOT_KEPT, "https://dead.invalid/1"].join("\n");
 
-    await paste().choose({ text: () => Promise.resolve(list) });
-    await drawn();
-    paste().submit(NO_WAIT);
+    await drop({ text: () => Promise.resolve(list) });
+    await enter();
     await ended();
-    assert.equal(paste().value, NOT_KEPT.join(" "));
+    assert.equal(box().value, NOT_KEPT.join("\n"));
 
-    const { value: kept } = paste();
-    const end = kept.length;
+    const end = box().value.length;
+    const paste = new window.Event("paste", { bubbles: true, cancelable: true });
 
-    paste().pasteMany({
-      clipboardData: { getData: () => NEXT },
-      currentTarget: { value: kept, selectionStart: end, selectionEnd: end },
-      preventDefault: () => {},
-    });
+    Object.assign(box(), { selectionStart: end, selectionEnd: end });
+    box().dispatchEvent(Object.assign(paste, { clipboardData: { getData: () => NEXT } }));
     await drawn();
-    assert.equal(paste().value, [...NOT_KEPT, NEXT].join(" "));
+    assert.equal(box().value, [...NOT_KEPT, NEXT].join("\n"));
 
     const edited = [...NOT_KEPT.slice(1), NEXT];
-    const typedOn = `${edited.join(" ")} https://`;
+    const answers = Promise.withResolvers<void>();
 
-    paste().change({ target: { value: edited.join(" ") } });
-    await drawn();
-    paste().submit(NO_WAIT);
-    paste().change({ target: { value: typedOn } });
+    held = answers.promise;
+    await type(edited.join(" "));
+    await enter();
+    assert.equal(box().value, edited.join("\n"));
+
+    const typedOn = `${edited.join("\n")} https://`;
+
+    await type(typedOn);
+    answers.resolve();
     await ended();
 
-    const { shown, value } = paste();
+    const { shown } = lastDrawn(pasteDrawn);
 
     assert.ok(shown?.kind === "many");
     assert.deepEqual(shown.links, edited);
-    assert.equal(value, typedOn);
+    assert.equal(box().value, typedOn);
   });
 });

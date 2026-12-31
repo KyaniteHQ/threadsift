@@ -25,19 +25,17 @@ import {
   TokenSummaryResponseSchema,
 } from "../../../core/contract/access-wire.ts";
 import { DEFAULT_TOKEN_BUDGET } from "../../../core/contract/agent-token-contract.ts";
-import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import { access } from "../../../http/access.ts";
 import {
   accessRefusals,
   cacheHeaderList,
+  errorBody,
   gated,
   jsonBody,
   jsonRequest,
   noContent,
 } from "../../../http/openapi.ts";
 import { IdParamSchema } from "../../../http/route-input.ts";
-
-export const errorBody = (description: string) => jsonBody(ErrorResponseSchema, description);
 
 const ACTIVATION_MINUTES = String(LOG_RESET_ACTIVATION_WINDOW_MS / 60_000);
 

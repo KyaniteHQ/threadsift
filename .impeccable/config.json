@@ -12,13 +12,6 @@
     "ignoreFiles": [],
     "ignoreValues": [
       {
-        "rule": "side-tab",
-        "value": "*",
-        "files": ["design/system/components.css"],
-        "createdAt": "2026-11-04T13:28:56.233Z",
-        "reason": "The hit is the .md blockquote rule, the usual quote mark in rendered Markdown, not a coloured card stripe"
-      },
-      {
         "rule": "cream-palette",
         "value": "*",
         "files": ["http://127.0.0.1:*/**"],

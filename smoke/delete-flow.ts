@@ -15,7 +15,7 @@ const DELETED = {
 export async function deleteWithUndo(page: Page): Promise<void> {
   const id = await readyItem(page.request, DELETED);
   const path = `/api/items/${String(id)}/delete`;
-  const row = page.locator(`article.it[data-key="${String(id)}"]:visible`);
+  const row = page.locator(`[data-key="${String(id)}"]:visible`);
   const notice = messages(page).filter({ hasText: `Deleting “${DELETED.page.title}”` });
   const sent: Array<string> = [];
 
@@ -34,7 +34,7 @@ export async function deleteWithUndo(page: Page): Promise<void> {
   }
 
   await page.clock.install();
-  await page.goto("/?view=all");
+  await page.goto("/");
   await askToDelete();
   await messages(page).getByRole("button", { name: UNDO_LABEL, exact: true }).click();
   await expect(row).toBeVisible();
@@ -49,6 +49,6 @@ export async function deleteWithUndo(page: Page): Promise<void> {
   expect(sent, "the deletes sent: none for the press that was undone").toEqual([path]);
   await page.reload();
   await expect(row).toHaveCount(0);
-  await expect(page.locator("article.it").first()).toBeVisible();
+  await expect(page.locator("[data-key]").first()).toBeVisible();
   expect((await page.request.get(`/api/v1/items/${String(id)}`)).status()).toBe(404);
 }

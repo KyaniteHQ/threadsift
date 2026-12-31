@@ -19,13 +19,9 @@ const { createElement } = await import("react");
 const HIGHLIGHTS = {
   items: [],
   spans: new Map(),
-  failure: null,
   reveal: null,
-  keep: () => Promise.resolve(),
-  remove: () => Promise.resolve("removed" as const),
-  open: () => {},
-  dismiss: () => {},
   show: () => {},
+  showComment: () => {},
 };
 
 const node = (id: string, parentId: string | null, depth: number): CommentNode => ({
@@ -179,7 +175,7 @@ describe("the text a Highlight is anchored in", () => {
         page,
         createElement(HighlightsContext, { value: HIGHLIGHTS }, createElement(PostText, post)),
       );
-      const shown = () => projectDom(page.querySelector(".md") ?? page).text;
+      const shown = () => projectDom(page.querySelector("[data-target]") ?? page).text;
       const pictures = page.querySelectorAll("img");
 
       assert.equal(pictures.length, text.split(STORED).length - 1);

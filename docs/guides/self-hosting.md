@@ -41,7 +41,7 @@ On either configured path, if `OWNER_RESET_CODE` already holds a code of at leas
 
 The app listens on plain HTTP, and the README's `podman run` command publishes port 8080 on `127.0.0.1` only. To reach it from other devices, put your own reverse proxy or tunnel in front of it, and let that give it HTTPS. Set the proxy's upstream idle timeout below 65 seconds, because the app closes an idle connection after 66. The data stays in the `threadsift-data` volume.
 
-Add the external address to `~/threadsift.env` as one more line, `THREADSIFT_PUBLIC_ORIGIN=https://<your host>`, with no path and no trailing slash, then recreate the container. The Bot setup page needs it. Your proxy must pass the original `Host` header unchanged, because the app compares it with the public host. If the value is not one origin, the container exits at start and says why.
+Add the external address to `~/threadsift.env` as one more line, `THREADSIFT_PUBLIC_ORIGIN=https://<your host>`, with no path and no trailing slash, then recreate the container. Grok Bot in Settings needs it. Your proxy must pass the original `Host` header unchanged, because the app compares it with the public host. If the value is not one origin, the container exits at start and says why.
 
 A passkey works only at the address where you added it, and only at an `https` address with a name, or at `localhost`. With `THREADSIFT_PUBLIC_ORIGIN` set, passkeys work only there. After you move to another address, sign in with the owner key, add a new passkey and remove the old ones. Without that variable, someone who takes over the old name could still use an answer that your passkey gives there.
 

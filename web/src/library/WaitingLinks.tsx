@@ -5,12 +5,18 @@ import { shownUrl } from "../../../src/core/contract/link-place.ts";
 import type { WaitingLink } from "../../../src/core/contract/waiting-contract.ts";
 import { RETRY_LABEL } from "../base/text.ts";
 import { useEscape, useFocusOnMount } from "../base/use-form.ts";
-import type { useLibraryPaste } from "./use-library-paste.ts";
-import { WAITING_LINKS, moreLabel, waitingLinkText } from "./waiting-text.ts";
-
-const SHOWN_FIRST = 2;
-
-type LibraryLinks = Readonly<ReturnType<typeof useLibraryPaste>>;
+import { NOTICE_LINE_CLASS } from "../frame/layout-class.ts";
+import {
+  ACTIONS_CLASS,
+  MAIN_BUTTON_CLASS,
+  PLAIN_BUTTON_CLASS,
+  TEXT_BUTTON_CLASS,
+} from "../kit/button-class.ts";
+import { ConfirmAction } from "../kit/ConfirmAction.tsx";
+import { FIELD_CLASS, LABEL_CLASS } from "../kit/field-class.ts";
+import { useInlineForm } from "../kit/use-inline-form.ts";
+import type { LibraryLinks } from "./use-library-paste.ts";
+import { WAITING_LINKS, headingOf, waitingLinkText } from "./waiting-text.ts";
 
 function FixForm({
   url,
@@ -42,14 +48,20 @@ function FixForm({
   );
 
   return (
-    <form ref={form} className="wl-fix" noValidate onSubmit={submit}>
-      <label className="vh" htmlFor={id}>
-        {WAITING_LINKS.address}
-      </label>
-      <div className="lined">
+    <form
+      ref={form}
+      className="flex flex-wrap items-end gap-2 pt-1 pb-3"
+      noValidate
+      onSubmit={submit}
+    >
+      <div className="grid min-w-0 flex-1 basis-full gap-1 md:basis-field">
+        <label className={LABEL_CLASS} htmlFor={id}>
+          {WAITING_LINKS.address}
+        </label>
         <input
           ref={field}
           id={id}
+          className={FIELD_CLASS}
           type="text"
           inputMode="url"
           autoComplete="off"
@@ -59,14 +71,12 @@ function FixForm({
           defaultValue={url}
         />
       </div>
-      <div className="wl-acts">
-        <button type="submit" className="btn" aria-disabled={locked || undefined}>
-          {WAITING_LINKS.save}
-        </button>
-        <button type="button" className="btn btn-quiet" onClick={close}>
-          {WAITING_LINKS.cancel}
-        </button>
-      </div>
+      <button type="submit" className={MAIN_BUTTON_CLASS} aria-disabled={locked || undefined}>
+        {WAITING_LINKS.save}
+      </button>
+      <button type="button" className={PLAIN_BUTTON_CLASS} onClick={close}>
+        {WAITING_LINKS.cancel}
+      </button>
     </form>
   );
 }
@@ -82,31 +92,36 @@ type RowProps = Readonly<{
 const WaitingRow = memo(function WaitingRow({ link, readAt, locked, send, remove }: RowProps) {
   const { url } = link;
   const id = useId();
-  const [fix, setFix] = useState<"unused" | "open" | "closed">("unused");
-  const fixButton = useRef<HTMLButtonElement>(null);
-
-  useFocusOnMount(fixButton, fix === "closed");
-
-  const close = useCallback(() => {
-    setFix("closed");
-  }, []);
+  const fix = useInlineForm();
+  const removeIt = useCallback(() => remove(url), [remove, url]);
 
   const named = (action: string) => ({
     id: `${id}-${action}`,
-    className: "btn btn-quiet",
+    className: TEXT_BUTTON_CLASS,
     "aria-labelledby": `${id}-${action} ${id}-url`,
   });
 
   return (
-    <li className="wl">
-      <a id={`${id}-url`} className="wl-url" href={url} target="_blank" rel="noreferrer">
-        <bdi>{shownUrl(url)}</bdi>
-      </a>
-      <p className="wl-why">{waitingLinkText(link, readAt)}</p>
-      {fix === "open" ? (
-        <FixForm url={url} locked={locked} send={send} close={close} />
+    <li className="border-t border-line py-2 first:border-t-0">
+      {fix.shown ? (
+        <FixForm url={url} locked={locked} send={send} close={fix.close} />
       ) : (
-        <div className="wl-acts">
+        <a
+          id={`${id}-url`}
+          className="relative -my-3 inline-block min-w-11 py-3 text-body font-ctl wrap-anywhere underline-offset-4 hover:underline"
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <bdi>{shownUrl(url)}</bdi>
+        </a>
+      )}
+      <p className="text-meta">{waitingLinkText(link, readAt)}</p>
+      {fix.shown ? null : (
+        <div className={ACTIONS_CLASS}>
+          <button {...named("fix")} type="button" ref={fix.opener} onClick={fix.show}>
+            {WAITING_LINKS.fix}
+          </button>
           <button
             {...named("retry")}
             type="button"
@@ -117,25 +132,14 @@ const WaitingRow = memo(function WaitingRow({ link, readAt, locked, send, remove
           >
             {RETRY_LABEL}
           </button>
-          <button
-            {...named("fix")}
-            type="button"
-            ref={fixButton}
-            onClick={() => {
-              setFix("open");
-            }}
-          >
-            {WAITING_LINKS.fix}
-          </button>
-          <button
-            {...named("remove")}
-            type="button"
-            onClick={() => {
-              void remove(url);
-            }}
-          >
-            {WAITING_LINKS.remove}
-          </button>
+          <ConfirmAction
+            label={WAITING_LINKS.remove}
+            about={`${id}-url`}
+            question={WAITING_LINKS.asksRemove}
+            busyLabel={WAITING_LINKS.removing}
+            failure={WAITING_LINKS.notRemoved}
+            act={removeIt}
+          />
         </div>
       )}
     </li>
@@ -165,49 +169,73 @@ function useKeptFocus(field: LibraryLinks["paste"]["field"]) {
   return { heading, handlers };
 }
 
-export function WaitingLinks({ paste, waiting, send }: LibraryLinks) {
+export function WaitingLinks({
+  links: { paste, waiting, send },
+  asked,
+}: Readonly<{ links: LibraryLinks; asked: boolean }>) {
   const { links, readAt, failed, reload, remove } = waiting;
   const { saving, sendAll, field } = paste;
-  const headingId = useId();
-  const [whole, setWhole] = useState(false);
+  const id = useId();
+  const [open, setOpen] = useState(asked);
+  const [answered, setAnswered] = useState(asked);
   const { heading, handlers } = useKeptFocus(field);
+
+  if (answered !== asked) {
+    setAnswered(asked);
+    if (asked) setOpen(true);
+  }
 
   if (links.length === 0 && !failed) return null;
 
-  const shown = whole ? links : links.slice(0, SHOWN_FIRST);
-
   return (
-    <section className="waiting" aria-labelledby={headingId} {...handlers}>
-      <h2 ref={heading} id={headingId} className="wl-h" tabIndex={-1}>
-        {WAITING_LINKS.heading}
-      </h2>
-      {failed ? (
-        <div className="wl">
-          <p className="wl-why">{WAITING_LINKS.unread}</p>
-          <div className="wl-acts">
-            <button type="button" className="btn btn-quiet" onClick={reload}>
-              {RETRY_LABEL}
-            </button>
-          </div>
-        </div>
-      ) : null}
-      <ul role="list" className="wl-list">
-        {shown.map((link) => (
-          <WaitingRow
-            key={link.url}
-            link={link}
-            readAt={readAt}
-            locked={saving}
-            send={send}
-            remove={remove}
-          />
-        ))}
-      </ul>
-      {links.length < 2 ? null : (
-        <div className="wl-acts">
+    <section aria-labelledby={`${id}-heading`} {...handlers}>
+      <div className={NOTICE_LINE_CLASS}>
+        <h2
+          ref={heading}
+          id={`${id}-heading`}
+          className="text-body font-ctl outline-none"
+          tabIndex={-1}
+        >
+          {failed ? WAITING_LINKS.unread : headingOf(links.length)}
+        </h2>
+        {failed ? (
+          <button type="button" className={TEXT_BUTTON_CLASS} onClick={reload}>
+            {RETRY_LABEL}
+          </button>
+        ) : (
           <button
             type="button"
-            className="btn"
+            id={`${id}-show`}
+            className={TEXT_BUTTON_CLASS}
+            aria-labelledby={`${id}-show ${id}-heading`}
+            aria-expanded={open}
+            onClick={() => {
+              setOpen(!open);
+            }}
+          >
+            {open ? WAITING_LINKS.hide : WAITING_LINKS.show}
+          </button>
+        )}
+      </div>
+      {open ? (
+        <ul role="list">
+          {links.map((link) => (
+            <WaitingRow
+              key={link.url}
+              link={link}
+              readAt={readAt}
+              locked={saving}
+              send={send}
+              remove={remove}
+            />
+          ))}
+        </ul>
+      ) : null}
+      {open && links.length > 1 ? (
+        <div className="border-t border-line pt-1">
+          <button
+            type="button"
+            className={TEXT_BUTTON_CLASS}
             aria-disabled={saving || undefined}
             onClick={() => {
               sendAll(links.map(({ url }) => url));
@@ -215,19 +243,8 @@ export function WaitingLinks({ paste, waiting, send }: LibraryLinks) {
           >
             {WAITING_LINKS.retryAll}
           </button>
-          {shown.length === links.length ? null : (
-            <button
-              type="button"
-              className="btn btn-quiet"
-              onClick={() => {
-                setWhole(true);
-              }}
-            >
-              {moreLabel(links.length - shown.length)}
-            </button>
-          )}
         </div>
-      )}
+      ) : null}
     </section>
   );
 }

@@ -7,7 +7,7 @@ import { filled } from "../base/filled.ts";
 import { useField } from "../base/use-form.ts";
 import { X_API_TEXT as copy, USD, xAmount, VERIFY_REFUSALS } from "../base/x-api-text.ts";
 import { useActionButtons, useAction } from "../kit/use-settings-action.ts";
-import { credentialReasons } from "./credential-reasons.ts";
+import { credentialOffers } from "./token-kinds.ts";
 import type { XControls } from "./x-api-form.ts";
 import { removeXToken, saveXToken, verifyXToken } from "./x-api.ts";
 
@@ -26,15 +26,7 @@ const LABELS = {
   remove: { label: copy.removeToken, busyLabel: copy.removingToken },
 } as const;
 
-const WORDS = {
-  noSealingKey: copy.missingSecret,
-  noCredential: copy.noVerify,
-  unreadable: copy.noVerify,
-  removeNothing: copy.tokenNone,
-} as const;
-
-function verifyUnavailable(spend: XControls["view"]["spend"], credentialReason: string | null) {
-  if (credentialReason !== null) return credentialReason;
+function dayFull(spend: XControls["view"]["spend"]): string | null {
   return spend.today.micros > maxSpendBefore(spend.dayLimitMicros, X_API_USAGE_READ_MICROS)
     ? filled(copy.dayFull, { cost: xAmount(X_API_USAGE_READ_MICROS) })
     : null;
@@ -81,14 +73,12 @@ export function useXTokenForm({ view, patch, refreshReader, reload, run }: Reado
   const token = useField();
   const { spend } = view;
   const problem = TOKEN_PROBLEMS[spend.token];
-  const reasons = credentialReasons(spend.token, WORDS);
-  const { save: saveReason, remove: removeReason } = reasons;
-  const verifyReason = verifyUnavailable(spend, reasons.verify);
+  const saveReason = spend.token === "no-sealing-key" ? copy.missingSecret : null;
+  const checkReason = dayFull(spend);
   const save = useTokenSave(token, { patch, refreshReader, reload, run }, saveReason);
   const remove = useAction({
     run,
     action: "remove",
-    unavailable: removeReason,
     task: async () => {
       const result = await removeXToken();
       patch({ spend: result });
@@ -96,17 +86,13 @@ export function useXTokenForm({ view, patch, refreshReader, reload, run }: Reado
       return { kind: "ok", text: copy.removedToken };
     },
   });
-  const verify = useVerify(run, reload, verifyReason);
+  const verify = useVerify(run, reload, checkReason);
   const buttons = useActionButtons({
-    check: "verify",
     labels: LABELS,
-    unavailable: {
-      save: saveReason,
-      verify: verifyReason,
-      remove: removeReason,
-    },
-    explainedBy: problem === null ? undefined : X_TOKEN_PROBLEM_ID,
-    checkTip: filled(copy.verifyCost, { cost: xAmount(X_API_USAGE_READ_MICROS) }),
+    ...credentialOffers(spend.token),
+    saveReason,
+    checkReason,
+    problemId: X_TOKEN_PROBLEM_ID,
     press: { check: verify, remove },
   });
   return { token, problem, save, buttons };

@@ -77,7 +77,7 @@ describe("a share from the installed app saves the link only for a signed-in own
     { name: "an Origin of null", headers: { ...OWN_PAGE, origin: "null" } },
   ] as const;
 
-  it("writes nothing for a request that is not from the app's own page, and opens the library with the link in the paste box", async () => {
+  it("writes nothing for a request that is not from the app's own page, and opens the library with the link in the box", async () => {
     const link = xLink(2);
     const total = await instance.itemTotal();
 

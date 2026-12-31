@@ -1,108 +1,115 @@
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
+import { SECTION_TITLES } from "../../../src/core/contract/reader-text.ts";
 import { isXReaderFailure } from "../../../src/core/contract/x-read-note.ts";
 import { settingPath } from "../base/address.ts";
-import { processingTitle } from "../base/text.ts";
 import { NO_X_READER } from "../base/x-text.ts";
-import { OwnerOnly } from "../data/database-context.ts";
-import type { RetryOpened } from "../frame/use-list-actions.ts";
+import { OwnerOnly, useVisitor } from "../data/database-context.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
-import { Comments, drawsCommentText } from "./Comments.tsx";
+import { drawsCommentText } from "./Comments.tsx";
 import { needsXReader, officialPostOf } from "./official-box.ts";
 import { OfficialBox } from "./OfficialBox.tsx";
 import { OriginalPost } from "./OriginalPost.tsx";
 import { PastedText } from "./PastedText.tsx";
-import type { ReportHeadings } from "./post-headings.ts";
-import { postTextOf } from "./reader-sections.ts";
-import type { SectionIds } from "./reader-sections.ts";
+import { NOTE_CLASS, SECTION_CLASS } from "./reader-class.ts";
 import { NO_POST_TEXT, NO_README } from "./reader-text.ts";
-import { ReaderTokenRefused } from "./ReaderTokenRefused.tsx";
-import { RepositoryBlock } from "./RepositoryBlock.tsx";
+import { ReaderSection } from "./ReaderSection.tsx";
+import { LINK_CLASS } from "./text-class.ts";
 
 function ConnectReader() {
   const { bot, or, api, why } = NO_X_READER;
 
   return (
-    <p className="rd-note">
-      <InternalLink to={settingPath("grok-bot")}>{bot}</InternalLink>
+    <p className="mt-6 max-w-form text-body first:mt-0">
+      <InternalLink className={LINK_CLASS} to={settingPath("grok-bot")}>
+        {bot}
+      </InternalLink>
       {or}
-      <InternalLink to={settingPath("x-posts")}>{api}</InternalLink>
+      <InternalLink className={LINK_CLASS} to={settingPath("x-posts")}>
+        {api}
+      </InternalLink>
       {why}
     </p>
   );
 }
 
 function missingTextNote(item: Readonly<Item>): string | null {
-  if (item.source === "reddit") return null;
+  if (
+    item.source === "reddit" ||
+    item.status === "processing" ||
+    needsXReader(item) ||
+    isXReaderFailure(item.xNote)
+  ) {
+    return null;
+  }
 
-  if (item.status === "processing") return processingTitle(item);
+  return item.kind === "github-repo" && item.fetch === "ok" ? NO_README : NO_POST_TEXT;
+}
 
-  if (needsXReader(item) || isXReaderFailure(item.xNote)) return null;
-
-  if (item.kind === "github-repo" && item.fetch === "ok") return NO_README;
-
-  return NO_POST_TEXT;
+function postTextOf({ postText }: Readonly<ItemDetail>): string | null {
+  return postText === null || postText.trim() === "" ? null : postText;
 }
 
 export function drawsMarkdown(detail: Readonly<ItemDetail>): boolean {
   return postTextOf(detail) !== null || drawsCommentText(detail.comments);
 }
 
-type OriginalProps = Readonly<{
-  announce: (text: string) => void;
-  reload: () => void;
-  tryAgain: RetryOpened;
-  item: Item;
-  detail: ItemDetail;
-  now: number;
-  ids: SectionIds;
-  onHeadings: ReportHeadings | null;
-}>;
+interface OriginalProps {
+  readonly item: Item;
+  readonly detail: ItemDetail;
+  readonly reload: () => void;
+  readonly announce: (text: string) => void;
+}
 
-export function Original({
+function OriginalText({
   item,
   detail,
-  now,
-  ids,
-  onHeadings,
-  announce,
-  reload,
-  tryAgain,
-}: OriginalProps) {
-  const text = postTextOf(detail);
+  text,
+}: Readonly<{ item: Item; detail: ItemDetail; text: string | null }>) {
+  if (text !== null) {
+    return (
+      <ReaderSection name={SECTION_TITLES[item.kind]}>
+        <OriginalPost item={item} detail={detail} text={text} />
+      </ReaderSection>
+    );
+  }
+
+  const note = missingTextNote(item);
+
+  return note === null ? null : <p className={`${SECTION_CLASS} ${NOTE_CLASS}`}>{note}</p>;
+}
+
+function OriginalBox({ item }: Readonly<{ item: Item }>) {
   const post = officialPostOf(item);
-  const note = text === null ? missingTextNote(item) : null;
+
+  return post === null ? null : (
+    <div className={SECTION_CLASS}>
+      <OfficialBox key={post.src} post={post} url={item.originalUrl} />
+    </div>
+  );
+}
+
+export function Original({ item, detail, reload, announce }: OriginalProps) {
+  const visitor = useVisitor();
+  const text = postTextOf(detail);
+  const pastes = item.source === "reddit" && !visitor;
 
   return (
-    <div className="rd-text">
-      <ReaderTokenRefused item={item} />
-      {detail.repository === null ? null : (
-        <RepositoryBlock repository={detail.repository} now={now} />
+    <>
+      {text === null ? <OriginalBox item={item} /> : null}
+      {pastes ? (
+        <PastedText key={item.id} detail={detail} reload={reload} announce={announce}>
+          {text === null ? null : <OriginalPost item={item} detail={detail} text={text} />}
+        </PastedText>
+      ) : (
+        <OriginalText item={item} detail={detail} text={text} />
       )}
-      {note === null ? null : <p className="rd-note">{note}</p>}
-      <OwnerOnly>
-        {item.source === "reddit" ? (
-          <PastedText key={item.id} detail={detail} reload={reload} announce={announce} />
-        ) : null}
-        {needsXReader(item) ? <ConnectReader /> : null}
-      </OwnerOnly>
-      {text === null ? null : (
-        <OriginalPost
-          item={item}
-          detail={detail}
-          id={ids.post}
-          text={text}
-          onHeadings={onHeadings}
-        />
-      )}
-      {post === null ? null : <OfficialBox key={post.src} post={post} url={item.originalUrl} />}
-      <Comments
-        announce={announce}
-        tryAgain={tryAgain}
-        item={item}
-        detail={detail}
-        id={ids.comments}
-      />
-    </div>
+      {text === null ? null : <OriginalBox item={item} />}
+      {needsXReader(item) ? (
+        <OwnerOnly>
+          <ConnectReader />
+        </OwnerOnly>
+      ) : null}
+    </>
   );
 }

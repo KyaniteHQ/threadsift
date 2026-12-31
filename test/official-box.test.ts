@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { it } from "vitest";
 
 import type { Item } from "../src/core/contract/item-wire.ts";
-import { boxAnswer, officialPostOf } from "../web/src/reader/official-box.ts";
+import { boxAddress, boxAnswer, officialPostOf } from "../web/src/reader/official-box.ts";
 import { itemOf } from "./list-fixtures.ts";
 
 const reddit = (normalizedUrl: string, community: string | null = null): Item => ({
@@ -55,6 +55,14 @@ it("frames only a post of X or Reddit, at an address made from the origin of its
     assert.equal(srcOf(reddit(`${origin}/r/all/comments/z1c9z/`)), undefined, origin);
     assert.equal(srcOf(xPost(`${origin}/i/status/20`)), undefined, origin);
   }
+});
+
+it("asks the box for its dark look when the page is dark", () => {
+  const post = officialPostOf(xPost("https://x.com/i/status/20"));
+
+  assert.ok(post);
+  assert.ok(!boxAddress(post, false).includes("theme"));
+  assert.equal(new URL(boxAddress(post, true)).searchParams.get("theme"), "dark");
 });
 
 it("takes from a box only its height, kept within bounds, or that the post is gone", () => {

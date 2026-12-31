@@ -8,7 +8,7 @@ import {
   CorrectionConflictSchema,
   CorrectionRequestSchema,
 } from "../../../core/contract/correction-contract.ts";
-import { ErrorResponseSchema, LibraryChangedSchema } from "../../../core/contract/error-wire.ts";
+import { LibraryChangedSchema } from "../../../core/contract/error-wire.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import {
   isLibraryChanged,
@@ -19,6 +19,7 @@ import { access } from "../../../http/access.ts";
 import {
   accessNote,
   accessRefusals,
+  errorBody,
   jsonBody,
   jsonRequest,
   restoringResponse,
@@ -44,11 +45,8 @@ const correctionRoute = createRoute({
       CorrectedSchema,
       "Every Item has the values asked for. `items` holds their revisions now. An Item that had the values already counts, whatever its revision.",
     ),
-    400: jsonBody(
-      ErrorResponseSchema,
-      "A `title` was sent for an Item without a Digest. Nothing is corrected.",
-    ),
-    404: jsonBody(ErrorResponseSchema, "One of the ids names no Item. Nothing is corrected."),
+    400: errorBody("A `title` was sent for an Item without a Digest. Nothing is corrected."),
+    404: errorBody("One of the ids names no Item. Nothing is corrected."),
     409: jsonBody(
       CorrectionConflictSchema,
       `An Item changed after the read (\`code\` is \`${ITEM_CHANGED_CODE}\`). Nothing is corrected. \`items\` holds those Items with their revision now: read them again before you send the call again.`,

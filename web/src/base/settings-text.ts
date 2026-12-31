@@ -13,24 +13,11 @@ export const SETTINGS_PAGE = {
 
 export const SETTING_TITLES = {
   look: "Look",
-  ai: "AI Provider",
+  ai: "AI",
   "grok-bot": "Grok Bot",
-  "threadsift-bot": "Threadsift bot",
   "x-posts": "X posts",
   github: "GitHub",
   backup: "Backup",
   "owner-key": "Owner key",
   tokens: "Agent tokens",
 } as const satisfies Record<SettingId, string>;
-
-export interface SettingGroup {
-  readonly name: string;
-  readonly ids: ReadonlyArray<SettingId>;
-}
-
-export const SETTING_GROUPS: ReadonlyArray<SettingGroup> = [
-  { name: "AI", ids: ["ai", "grok-bot", "threadsift-bot"] },
-  { name: "Sources", ids: ["x-posts", "github"] },
-  { name: "Copies", ids: ["backup"] },
-  { name: "Access", ids: ["owner-key", "tokens"] },
-];

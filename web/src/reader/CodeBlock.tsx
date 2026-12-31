@@ -1,30 +1,15 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import type { RefObject } from "react";
-
-import { exceedsFold } from "./fold.ts";
+import { TEXT_BUTTON_CLASS } from "../kit/button-class.ts";
 import { highlightIds } from "./highlight-ids.ts";
 import { useOpenOnReveal } from "./highlights-context.ts";
 import { Mark } from "./Mark.tsx";
 import { FOLD_HIDE, codeName, foldShowLabel } from "./reader-text.ts";
+import { Wide } from "./Wide.tsx";
 
-function useFoldable(box: RefObject<HTMLElement | null>): boolean {
-  const [foldable, setFoldable] = useState(false);
+const FOLD_OVER_LINES = 16;
 
-  useLayoutEffect(() => {
-    const element = box.current;
+const CODE_CLASS = "bg-tint p-4 font-code text-body leading-ui";
 
-    if (element === null) return;
-
-    const measure = (): void => {
-      setFoldable(exceedsFold(element));
-    };
-
-    measure();
-    void document.fonts.ready.then(measure);
-  }, [box]);
-
-  return foldable;
-}
+const FOLDED_CLASS = `${CODE_CLASS} max-h-[16lh] overflow-y-hidden mask-b-from-70%`;
 
 export interface CodePart {
   readonly key: number;
@@ -49,30 +34,30 @@ export function CodeParts({ parts }: Readonly<{ parts: ReadonlyArray<CodePart> }
 }
 
 export function CodeBlock({ parts }: Readonly<{ parts: ReadonlyArray<CodePart> }>) {
-  const box = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useOpenOnReveal(({ id }) => idsOf(parts).includes(id));
-  const foldable = useFoldable(box);
+  const [open, setOpen] = useOpenOnReveal(({ id }) => id !== null && idsOf(parts).includes(id));
 
   const lines = parts
     .map(({ text }) => text)
     .join("")
     .split("\n").length;
 
+  const folds = lines > FOLD_OVER_LINES;
+
   function toggle(): void {
     setOpen((now) => !now);
   }
 
   return (
-    <div ref={box} className={foldable && !open ? "code folded" : "code"}>
-      <div className="sxw">
-        <pre className="sx" data-label={codeName(lines)}>
-          <code>
+    <div className="font-ui">
+      <Wide name={codeName(lines)} className={folds && !open ? FOLDED_CLASS : CODE_CLASS}>
+        <pre className="w-fit">
+          <code className="font-code">
             <CodeParts parts={parts} />
           </code>
         </pre>
-      </div>
-      {foldable ? (
-        <button type="button" className="code-more" aria-expanded={open} onClick={toggle}>
+      </Wide>
+      {folds ? (
+        <button type="button" className={TEXT_BUTTON_CLASS} aria-expanded={open} onClick={toggle}>
           {open ? FOLD_HIDE : foldShowLabel(lines)}
         </button>
       ) : null}

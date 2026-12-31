@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { FilterCounts } from "../src/core/contract/filter-counts-contract.ts";
 import { ItemSchema } from "../src/core/contract/item-wire.ts";
 import type { Item } from "../src/core/contract/item-wire.ts";
-import type { ListQuery } from "../web/src/base/filters.ts";
+import { NO_FILTERS } from "../web/src/base/filters.ts";
 import type { ListState, Ready } from "../web/src/store/list-state.ts";
 
 export const itemOf = (id: number, savedAt: number): Item =>
@@ -55,19 +55,10 @@ export const COUNTS: FilterCounts = {
   tags: [],
 };
 
-export const NO_SEARCH: ListQuery = {
-  view: "all",
-  q: "",
-  source: null,
-  topic: null,
-  tag: null,
-  sort: "saved-newest",
-};
-
 export const ready = (
   items: ReadonlyArray<Item>,
   next: string | null,
-  filters = NO_SEARCH,
+  filters = NO_FILTERS,
 ): Ready => ({
   status: "ready",
   known: items,

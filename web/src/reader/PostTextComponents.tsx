@@ -12,11 +12,11 @@ import { CodeBlock, CodeParts } from "./CodeBlock.tsx";
 import type { CodePart } from "./CodeBlock.tsx";
 import { Mark } from "./Mark.tsx";
 import type { MarkdownParts } from "./MarkdownTree.tsx";
-import type { HeadingTag } from "./post-headings.ts";
 import { tableName } from "./reader-text.ts";
-import { FootnoteScope, Link, classed, scoped, textOf } from "./ReaderLink.tsx";
+import { FootnoteScope, Link, scoped, textOf } from "./ReaderLink.tsx";
 import type { Generated } from "./ReaderLink.tsx";
 import { Picture } from "./StoredPicture.tsx";
+import { Wide } from "./Wide.tsx";
 import { QuoteParagraph, QuoteBlock, useXQuotes } from "./XQuote.tsx";
 
 interface WithNode {
@@ -45,12 +45,11 @@ function columnsOf(node: Readonly<HastNode> | undefined): number {
 
 function Heading({
   tag: Tag,
-  base,
   dir,
   id,
   className,
   children,
-}: Readonly<Generated & { tag: HeadingTag; base: string }>) {
+}: Readonly<Generated & { tag: "h3" | "h4" | "h5" }>) {
   const scope = use(FootnoteScope);
 
   return (
@@ -58,7 +57,7 @@ function Heading({
       dir={dir}
       id={scoped(scope, id)}
       tabIndex={-1}
-      className={classed(base, className)}
+      className={className}
       {...{ [FOOTNOTE_LABEL]: id === FOOTNOTE_LABEL_ID ? "" : undefined }}
     >
       {children}
@@ -66,16 +65,16 @@ function Heading({
   );
 }
 
-function H2(props: Readonly<Generated>) {
-  return <Heading tag="h4" base="h h-2" {...props} />;
-}
-
 function H3(props: Readonly<Generated>) {
-  return <Heading tag="h5" base="h h-3" {...props} />;
+  return <Heading tag="h3" {...props} />;
 }
 
 function H4(props: Readonly<Generated>) {
-  return <Heading tag="h6" base="h h-3" {...props} />;
+  return <Heading tag="h4" {...props} />;
+}
+
+function H5(props: Readonly<Generated>) {
+  return <Heading tag="h5" {...props} />;
 }
 
 function highlightsOf(node: Readonly<HastNode>): string {
@@ -109,16 +108,18 @@ function Block({ node }: Readonly<WithNode>) {
 }
 
 function Inline({ children }: Readonly<{ children?: ReactNode }>) {
-  return <code className="il-code">{children}</code>;
+  return (
+    <code dir="ltr" className="bg-tint px-1 py-0.5 font-keys text-[0.92em]">
+      {children}
+    </code>
+  );
 }
 
 function Table({ node, children }: Readonly<WithNode & { children?: ReactNode }>) {
   return (
-    <div className="sxw tblw">
-      <div className="tbl sx" data-label={tableName(columnsOf(node))}>
-        <table>{children}</table>
-      </div>
-    </div>
+    <Wide name={tableName(columnsOf(node))}>
+      <table className="w-full border-collapse font-ui text-body leading-ui">{children}</table>
+    </Wide>
   );
 }
 
@@ -131,12 +132,12 @@ function Task({ checked }: Readonly<{ checked?: boolean | undefined }>) {
 }
 
 const POST_TEXT_COMPONENTS: MarkdownParts = {
-  h1: H2,
-  h2: H2,
-  h3: H3,
-  h4: H4,
-  h5: H4,
-  h6: H4,
+  h1: H3,
+  h2: H3,
+  h3: H4,
+  h4: H5,
+  h5: H5,
+  h6: H5,
   a: Link,
   img: Picture,
   pre: Block,
@@ -148,7 +149,7 @@ const POST_TEXT_COMPONENTS: MarkdownParts = {
 
 function Pasted({ node }: Readonly<WithNode>) {
   return (
-    <pre className="rd-pasted">
+    <pre dir="auto" className="font-read whitespace-pre-wrap">
       <CodeParts parts={codePartsOf(node)} />
     </pre>
   );

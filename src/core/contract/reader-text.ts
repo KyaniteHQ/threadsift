@@ -1,6 +1,5 @@
 import type { Kind, Source } from "./item-contract.ts";
 
-export const TAGS_LABEL = "Tags";
 export const KEY_POINTS_LABEL = "Key points";
 export const FROM_COMMENTS_LABEL = "From the comments";
 export const COMMENTS_TITLE = "Comments";
@@ -35,10 +34,3 @@ export function handleOf(source: Source, author: string | null): string {
 }
 
 export const VIEW_ON_X = "View on X";
-export function xStamp(postedAt: number | null): { iso: string; label: string } | null {
-  if (postedAt === null) return null;
-  const date = new Date(postedAt);
-  if (!Number.isFinite(date.getTime())) return null;
-  const iso = date.toISOString();
-  return { iso, label: iso.replace(/T(\d\d:\d\d):.*$/u, " $1 UTC") };
-}

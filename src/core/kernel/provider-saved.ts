@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 
-import { GROK_BOT_PROVIDER } from "../contract/provider-families.ts";
+import { GROK_BOT_PROVIDER } from "../contract/ai-provider-contract.ts";
 import { grokBotSettings, settings } from "../schema/schema.ts";
 
 export function grokBotChosen() {

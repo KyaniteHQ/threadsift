@@ -41,12 +41,6 @@ export function matching(wanted: Wanted): SQL {
   return sql`${items.id} in (select ${searchParts.itemId} from ${wantedRows(wanted)} group by ${searchParts.itemId} having count(distinct wanted.key) >= ${wanted.least})`;
 }
 
-export function partMatching(terms: ReadonlyArray<string>): SQL {
-  const query = everyWord(terms).queries.join(" ");
-
-  return sql`${searchParts.id} in (select rowid from search_words where search_words match ${query})`;
-}
-
 function ranked(db: Database, wanted: Wanted, scope: SQL | undefined): SQL {
   const scoped =
     scope === undefined

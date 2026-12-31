@@ -2,7 +2,7 @@ import { useCallback, useReducer, useState } from "react";
 import type { Dispatch, RefObject } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
-import type { NoteView } from "../../../src/core/contract/note-contract.ts";
+import type { NoteResponse, NoteView } from "../../../src/core/contract/note-contract.ts";
 import { watchFocus } from "../base/focus-watch.ts";
 import { MESSAGES } from "../base/messages.ts";
 import { useGuard } from "../base/use-form.ts";
@@ -10,7 +10,14 @@ import { useLoadedDatabase } from "../data/database-context.ts";
 import { itemNameOf } from "../data/item-text.ts";
 import { putNote } from "../data/keeping-api.ts";
 import { useLibraryStore } from "../store/library-store.ts";
-import { cleanNote, noteFlags, noteReducer, sendRevision } from "./note-state.ts";
+import {
+  cleanNote,
+  isOver,
+  noteFlags,
+  noteReducer,
+  refusalOf,
+  sendRevision,
+} from "./note-state.ts";
 import type { NoteAction, NoteState } from "./note-state.ts";
 import { NOTE_LOST } from "./reader-text.ts";
 
@@ -18,7 +25,7 @@ export type NamedItem = Readonly<Pick<Item, "id" | "shownTitle" | "normalizedUrl
 
 interface NoteHooks {
   readonly field: RefObject<HTMLTextAreaElement | null>;
-  readonly saved: (itemRevision: number, note: Readonly<NoteView>) => void;
+  readonly saved: (answer: NoteResponse) => void;
   readonly changed?: (note: Readonly<NoteView>) => void;
   readonly highlight?: number;
 }
@@ -61,7 +68,7 @@ function useSend(
         if (answer?.kind === "newer") changed?.(answer.note);
 
         if (answer?.kind === "saved") {
-          saved(answer.itemRevision, answer.note);
+          saved(answer);
         } else if (field.current === null && MESSAGES.titledClosings() === closings) {
           const text = NOTE_LOST[answer === null ? "unanswered" : "refused"];
 
@@ -96,10 +103,8 @@ function view(state: Readonly<NoteState>) {
     draft: state.draft,
     newer: state.newer,
     pending,
-    failed: state.attempt === "failed",
-    refused: state.attempt === "restoring",
-    replaced: state.attempt === "replaced",
-    gone: state.attempt === "gone",
+    refusal: refusalOf(state),
+    over: isOver(state),
     justSaved: state.attempt === "saved" && !dirty,
     tooLong,
     canSave,

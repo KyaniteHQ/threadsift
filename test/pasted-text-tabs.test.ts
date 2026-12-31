@@ -10,6 +10,7 @@ import { inLibrary } from "./library-frame.ts";
 import { drawn, openOn, reactPage } from "./react-page.ts";
 import { container } from "./reading-fixtures.ts";
 import { redditItem } from "./reddit-fixtures.ts";
+import { typeInto } from "./typing.ts";
 import { until } from "./until.ts";
 
 const { createElement } = await import("react");
@@ -17,7 +18,7 @@ const { createElement } = await import("react");
 describe("a pasted text that another tab changes meanwhile", () => {
   const page = reactPage();
 
-  async function opened(t: TestContext) {
+  async function opened(t: TestContext, first: string | null = "First.") {
     const { instance } = await container(t);
     const id = redditItem(instance, "tabs");
     const path = `/api/items/${String(id)}/text`;
@@ -32,13 +33,13 @@ describe("a pasted text that another tab changes meanwhile", () => {
       return answer;
     });
 
-    const otherTabSaves = async (text: string) => {
+    const otherTabSaves = async (text: string | null) => {
       const { revision } = await instance.detail(id);
 
       assert.equal((await instance.send("PUT", path, { text, revision })).status, 200);
     };
 
-    await otherTabSaves("First.");
+    if (first !== null) await otherTabSaves(first);
 
     const shown = async () =>
       inLibrary(
@@ -109,4 +110,33 @@ describe("a pasted text that another tab changes meanwhile", () => {
     await until(() => page.querySelector("textarea") === null);
     assert.equal(await text(), "First.");
   });
+
+  for (const [now, next] of [
+    [null, "Second."],
+    ["First.", null],
+  ] as const) {
+    it(`leaves the draft and the reason it was refused in place when the Item ${next === null ? "loses" : "gets"} its text`, async (t) => {
+      const { otherTabSaves, refresh, text } = await opened(t, now);
+      const field = () => page.querySelector("textarea");
+
+      await press(now === null ? PASTED_TEXT.paste : PASTED_TEXT.edit);
+      await until(() => field() !== null);
+
+      const typed = field();
+
+      assert.ok(typed !== null);
+      typeInto(typed, "Mine.");
+      await otherTabSaves(next);
+      await press(PASTED_TEXT.save);
+      await until(() => page.textContent.includes(TEXT_NOT_SAVED.changed));
+      await refresh();
+
+      assert.equal(field()?.value, "Mine.");
+      assert.ok(page.textContent.includes(TEXT_NOT_SAVED.changed));
+
+      await press(PASTED_TEXT.save);
+      await until(() => field() === null);
+      assert.equal(await text(), "Mine.");
+    });
+  }
 });

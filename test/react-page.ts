@@ -68,8 +68,9 @@ export function giveWindow(name: Given, value: object): void {
 }
 
 export function reactPage() {
-  const restore = keptGlobals(["window", "document"]);
+  const restore = keptGlobals(["window", "document", "Element", "HTMLElement"]);
   const { window, document } = parseHTML("<!doctype html><main></main>");
+  const { Element, HTMLElement } = window;
   const page = document.querySelector("main");
 
   assert.ok(page);
@@ -77,7 +78,12 @@ export function reactPage() {
   environmentManager.setIsServer(() => false);
 
   beforeAll(() => {
-    for (const [name, value] of Object.entries({ window: { __proto__: window }, document })) {
+    for (const [name, value] of Object.entries({
+      window: { __proto__: window },
+      document,
+      Element,
+      HTMLElement,
+    })) {
       Object.defineProperty(globalThis, name, { configurable: true, value });
     }
   });

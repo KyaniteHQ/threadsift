@@ -48,6 +48,7 @@ A roadmap item can name one more. Decide every other approval yourself.
 - A cleanup in a `catch` or `finally` never replaces the error: use `bestEffort`, `readOrAssume` or `withCleanup`.
 - Write no prose comments. A fact the code cannot show goes into the commit message or the doc that owns it.
 - `pnpm lint:fix` applies suggestion fixes that can change behaviour, so read its diff.
+- Tailwind writes a top-level `@theme` outside every cascade layer, so a Style block inside a layer changes nothing. Keep the Style blocks of `theme.css` unlayered.
 - The web build in `Containerfile` copies a named list of files. Add a new folder that `vite.web.config.ts` or `web/` reads to that list.
 - `pnpm run test:worker` replaces the output of `build:local`.
 - The container mounts `createApp` in an outer Hono app, so a middleware or a path test must hold in both.
@@ -75,7 +76,7 @@ A doc holds what code, tests, config and `git log` cannot show: a short rule, th
 | What makes a module fast, before you change its queries, batches or limits | `docs/architecture/speed.md` |
 | Workflows, deploy, releases, rollback | `docs/architecture/ci-releases-and-rollback.md` |
 | Related Items | `docs/related-items.md` |
-| Screens | the `layout-check` skill, then `PRODUCT.md`, `DESIGN.md`, `design/system/tokens.css` (the one source of values) |
+| Screens | the `layout-check` skill, then `PRODUCT.md`, `DESIGN.md`, `design/system/theme.css` (the one source of values) |
 | What is unbuilt, unverified or next | [the roadmap](roadmap.md) |
 | Which build an Instance runs | `docs/architecture/ci-releases-and-rollback.md`, Which build an Instance runs |
 

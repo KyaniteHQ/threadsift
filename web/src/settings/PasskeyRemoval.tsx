@@ -6,9 +6,9 @@ import { filled } from "../base/filled.ts";
 import { useEscape, useField, useFocusOnMount, useSubmit } from "../base/use-form.ts";
 import { removePasskey } from "../data/passkey-api.ts";
 import { Answers } from "../kit/ConfirmAction.tsx";
+import { FORM_CLASS } from "../kit/form-class.ts";
 import { OwnerKeyField, UsernameHint, useOwnerKeyVisibility } from "../kit/OwnerKeyField.tsx";
 import { SendingContext } from "../kit/sending-context.ts";
-import { SETTING_FORM } from "../kit/SettingParts.tsx";
 
 type Refusal = Exclude<Awaited<ReturnType<typeof removePasskey>>["kind"], "ok">;
 
@@ -52,8 +52,13 @@ export function PasskeyRemoval({
   useEscape(cancel, form, !busy);
 
   return (
-    <form ref={form} className={SETTING_FORM} method="post" onSubmit={onSubmit}>
-      <p className="m-0 text-body wrap-anywhere">{filled(PASSKEY.removeAsk, { name })}</p>
+    <form
+      ref={form}
+      className={`${FORM_CLASS} basis-full pt-1 pb-2`}
+      method="post"
+      onSubmit={onSubmit}
+    >
+      <p className="text-body wrap-anywhere">{filled(PASSKEY.removeAsk, { name })}</p>
       <SendingContext value={busy}>
         <UsernameHint />
         <OwnerKeyField field={key} label={OWNER_KEY.title} shown={shown} toggle={toggle} />

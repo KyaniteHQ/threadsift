@@ -1,14 +1,14 @@
 import { useId, useRef } from "react";
-import type { ComponentProps } from "react";
 
 import { OWNER_KEY, RESET } from "../base/access-text.ts";
 import type { Deadline } from "../base/clock-deadline.ts";
-import { useInSetting } from "../base/setting-context.ts";
 import { useFocusOnMount } from "../base/use-form.ts";
 import { ActivateKey } from "./ActivateKey.tsx";
 import { Alert } from "./Alert.tsx";
 import { CountdownLine, KeyNotActivated } from "./Countdown.tsx";
-import { SETTING_REVEAL } from "./SettingParts.tsx";
+import { FORM_CLASS } from "./form-class.ts";
+import { RevealTitle } from "./RevealTitle.tsx";
+import type { RevealPlace } from "./RevealTitle.tsx";
 import { ShownOwnerKey } from "./ShownOwnerKey.tsx";
 import { useKeyActivation } from "./use-key-activation.ts";
 
@@ -21,8 +21,7 @@ type RevealProps = Readonly<{
   value: string;
   title: string;
   label: string;
-  heading: ComponentProps<typeof KeyNotActivated>["heading"];
-  className: string;
+  place: RevealPlace;
   done: () => void;
   patient?: boolean;
   expiry?: KeyExpiry | undefined;
@@ -36,8 +35,7 @@ export function OwnerKeyReveal({
   value,
   title,
   label,
-  heading: Heading,
-  className,
+  place,
   done,
   patient = false,
   expiry,
@@ -48,36 +46,29 @@ export function OwnerKeyReveal({
   const activation = useKeyActivation(value, done, patient, expiry?.deadline ?? null);
   const { busy, blocked, onSubmit, error, waiting, countdown, ending, saved, setSaved } =
     activation;
-  const inSetting = useInSetting();
 
   if (expiry !== undefined && ending !== null) {
-    const shown = { heading: Heading, className, reason: ending, restart: expiry.restart };
-
-    return <KeyNotActivated {...shown} />;
+    return <KeyNotActivated reason={ending} restart={expiry.restart} />;
   }
 
   return (
-    <form
-      className={inSetting ? SETTING_REVEAL : "stack"}
-      method="post"
-      aria-labelledby={titleId}
-      onSubmit={onSubmit}
-    >
-      <Heading id={titleId} ref={heading} tabIndex={-1} className={className}>
+    <form className={FORM_CLASS} method="post" aria-labelledby={titleId} onSubmit={onSubmit}>
+      <RevealTitle place={place} id={titleId} ref={heading}>
         {title}
-      </Heading>
+      </RevealTitle>
       <ShownOwnerKey value={value} />
       {blocked ? null : <CountdownLine id={timeId} countdown={countdown} />}
       <ActivateKey
         label={label}
         busyLabel={waiting ? RESET.secretWaiting : OWNER_KEY.activating}
         busy={busy}
+        wide={place === "door"}
         blocked={blocked}
         saved={saved}
         setSaved={setSaved}
         describedBy={error === null ? (countdown === null ? undefined : timeId) : errorId}
       />
-      <Alert id={errorId} className={error === null ? "vh" : "fld-err"} text={error} />
+      <Alert id={errorId} text={error} />
     </form>
   );
 }

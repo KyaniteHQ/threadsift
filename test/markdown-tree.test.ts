@@ -10,7 +10,7 @@ import { Link } from "../web/src/reader/ReaderLink.tsx";
 
 const drawn = (text: string, parts: MarkdownParts = {}) =>
   renderToStaticMarkup(
-    createElement(MarkdownTree, { text, parts, footnotes: {}, rehypePlugins: [] }),
+    createElement(MarkdownTree, { text, parts, classes: {}, footnotes: {}, rehypePlugins: [] }),
   );
 
 const linked = (shown: string) => drawn(`[${shown}](https://other.test/)`, { a: Link });
@@ -64,9 +64,9 @@ describe("the Reader draws the saved Markdown of a page it does not trust", () =
     assert.equal(drawn("3. a"), '<ol start="3">\n<li>a</li>\n</ol>');
   });
 
-  it("marks a link that shows a bare address, but not one that also shows raw HTML", () => {
-    assert.match(linked("https://good.test"), /<a [^>]*data-address="true"/u);
-    assert.doesNotMatch(linked("https://good.test <x>"), /data-address/u);
+  it("draws a link that shows a bare address from left to right, but not one that also shows raw HTML", () => {
+    assert.match(linked("https://good.test"), /<a [^>]*dir="ltr"/u);
+    assert.doesNotMatch(linked("https://good.test <x>"), /dir=/u);
   });
 
   it("draws a text of 70,000 paragraphs", () => {

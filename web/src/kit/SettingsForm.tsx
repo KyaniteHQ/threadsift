@@ -1,12 +1,10 @@
-import { useCallback, useId, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode, SubmitEvent } from "react";
 
-import { useInSetting } from "../base/setting-context.ts";
-import { joined } from "./FormField.tsx";
-import { HelpTip } from "./HelpTip.tsx";
+import { BUTTONS_CLASS } from "./button-class.ts";
+import { FORM_CLASS, NOTE_CLASS, PROBLEM_CLASS } from "./form-class.ts";
 import { SendingContext } from "./sending-context.ts";
 import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
-import { SETTING_ACTIONS, SETTING_FORM } from "./SettingParts.tsx";
 import { SwapButton } from "./SwapButton.tsx";
 import type { ActionButton, Outcome } from "./use-settings-action.ts";
 
@@ -35,7 +33,7 @@ export function SettingsForm({
     <form
       method="post"
       action={action}
-      className={useInSetting() ? SETTING_FORM : "stack ai-form"}
+      className={FORM_CLASS}
       onSubmit={onSubmit}
       aria-busy={busy}
       noValidate={noValidate}
@@ -45,39 +43,22 @@ export function SettingsForm({
   );
 }
 
-function ActionControl<Action extends string>({
-  button: { action, label, busyLabel, blocked, hint, reasonId, onClick, tone, tip },
-  running,
-  hintId,
-}: Readonly<{
-  button: ActionButton<Action>;
-  running: Action | null;
-  hintId: string | undefined;
-}>) {
-  const tipId = useId();
+function useKeptFocus(running: string | null) {
+  const group = useRef<HTMLDivElement>(null);
+  const held = useRef(false);
 
-  const control = (
-    <SwapButton
-      label={label}
-      busyLabel={busyLabel}
-      busy={running === action}
-      blocked={running !== null || blocked}
-      type={onClick === undefined ? "submit" : "button"}
-      onClick={hint === undefined ? onClick : undefined}
-      tone={tone}
-      describedBy={joined(hintId ?? reasonId, tip === undefined ? null : tipId)}
-      reason={hint}
-    />
-  );
+  useLayoutEffect(() => {
+    if (running !== null) {
+      held.current = group.current?.contains(document.activeElement) === true;
+    } else if (held.current) {
+      held.current = false;
+      if (document.activeElement === document.body) {
+        group.current?.querySelector("button")?.focus();
+      }
+    }
+  });
 
-  return tip === undefined ? (
-    control
-  ) : (
-    <span className="inline-flex items-center">
-      {control}
-      <HelpTip id={tipId} name={label} text={tip} />
-    </span>
-  );
+  return group;
 }
 
 export function SettingsActions<Action extends string>({
@@ -87,28 +68,32 @@ export function SettingsActions<Action extends string>({
   running: Action | null;
   buttons: ReadonlyArray<ActionButton<Action>>;
 }>) {
-  const baseId = useId();
-  const inSetting = useInSetting();
-  const reasons = [...new Set(buttons.flatMap(({ hint }) => (hint === undefined ? [] : [hint])))];
-  const hintId = (reason: string) => `${baseId}-hint-${String(reasons.indexOf(reason))}`;
+  const id = useId();
+  const group = useKeptFocus(running);
 
   return (
     <>
-      <div className={inSetting ? SETTING_ACTIONS : "ai-actions"}>
-        {buttons.map((button) => (
-          <ActionControl
-            key={button.action}
-            button={button}
-            running={running}
-            hintId={button.hint === undefined ? undefined : hintId(button.hint)}
+      <div ref={group} className={BUTTONS_CLASS}>
+        {buttons.map(({ action, label, busyLabel, blocked, reason, reasonId, onClick, tone }) => (
+          <SwapButton
+            key={action}
+            label={label}
+            busyLabel={busyLabel}
+            busy={running === action}
+            blocked={running !== null || blocked}
+            onClick={onClick}
+            tone={tone}
+            describedBy={reason === undefined ? reasonId : `${id}-${action}`}
           />
         ))}
       </div>
-      {reasons.map((reason) => (
-        <p key={reason} id={hintId(reason)} className={inSetting ? "vh" : "fld-help"}>
-          {reason}
-        </p>
-      ))}
+      {buttons.map(({ action, reason }) =>
+        reason === undefined ? null : (
+          <p key={action} id={`${id}-${action}`} className={NOTE_CLASS}>
+            {reason}
+          </p>
+        ),
+      )}
     </>
   );
 }
@@ -134,12 +119,10 @@ export function SettingsResult({ outcome }: Readonly<{ outcome: Outcome | null }
       failed={failed}
     >
       {(announced) =>
-        outcome === null ? null : failed ? (
-          <p className="fld-err" aria-hidden={announced || undefined}>
+        outcome === null ? null : (
+          <p className={failed ? PROBLEM_CLASS : "text-meta"} aria-hidden={announced || undefined}>
             {outcome.text}
           </p>
-        ) : (
-          <span aria-hidden={announced || undefined}>{outcome.text}</span>
         )
       }
     </SequencedAnnouncement>

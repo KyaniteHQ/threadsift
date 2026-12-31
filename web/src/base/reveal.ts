@@ -1,6 +1,6 @@
 import { pixelsOf } from "./css-length.ts";
 
-export function scrolls(overflow: string): boolean {
+function scrolls(overflow: string): boolean {
   return overflow === "auto" || overflow === "scroll";
 }
 
@@ -16,7 +16,7 @@ function scrollingPane(element: HTMLElement): HTMLElement | null {
   return null;
 }
 
-export function revealWithin(pane: HTMLElement, element: HTMLElement): void {
+function revealWithin(pane: HTMLElement, element: HTMLElement): void {
   const paneBox = pane.getBoundingClientRect();
   const box = element.getBoundingClientRect();
   const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(pane);
@@ -45,7 +45,7 @@ export function scrollToTop(element: HTMLElement): void {
 }
 
 export function focusListStart(pane: HTMLElement): void {
-  const start = pane.querySelector<HTMLElement>(".it-open, .noresults button");
+  const start = pane.querySelector<HTMLElement>("[data-key] a, [data-empty] button");
 
   (start ?? pane).focus();
 }

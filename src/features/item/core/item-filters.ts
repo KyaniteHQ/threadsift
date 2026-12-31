@@ -1,5 +1,5 @@
 import { and, asc, count, desc, eq, isNotNull, sql } from "drizzle-orm";
-import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/sqlite-core";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
@@ -97,19 +97,17 @@ export function itemConditions(filters: Readonly<ItemScope>, skipping?: Facet): 
   );
 }
 
-type Unit = (itemId: Readonly<SQLWrapper>) => SQL<number>;
-
 interface FacetRow {
   readonly facet: Facet;
   readonly key: string | number;
   readonly count: number;
 }
 
-function facetFields(facet: Facet, key: SQLiteColumn, unit: SQL<number>) {
+function facetFields(facet: Facet, key: SQLiteColumn) {
   return {
     facet: sql<Facet>`${facet}`.as("facet"),
     key: sql<string | number>`${key}`.as("facet_key"),
-    count: unit.as("facet_count"),
+    count: count().as("facet_count"),
   };
 }
 
@@ -124,24 +122,24 @@ function matchedOnce(db: Database, match: SQL | undefined) {
   };
 }
 
-function facetRows(db: Database, { match, ...filters }: Readonly<ItemScope>, unit: Unit) {
+function facetRows(db: Database, { match, ...filters }: Readonly<ItemScope>) {
   const { from, matched } = matchedOnce(db, match);
   const scope = { ...filters, match: matched(items.id) };
   const tagged = itemConditions({ ...filters, match: undefined }, "tag");
 
   return unionAll(
     from
-      .select(facetFields("source", items.source, unit(items.id)))
+      .select(facetFields("source", items.source))
       .from(items)
       .where(itemConditions(scope, "source"))
       .groupBy(items.source),
     db
-      .select(facetFields("topic", items.topicId, unit(items.id)))
+      .select(facetFields("topic", items.topicId))
       .from(items)
       .where(and(isNotNull(items.topicId), itemConditions(scope, "topic")))
       .groupBy(items.topicId),
     db
-      .select(facetFields("tag", itemTags.tagId, unit(itemTags.itemId)))
+      .select(facetFields("tag", itemTags.tagId))
       .from(itemTags)
       .where(
         and(
@@ -180,12 +178,8 @@ function totals(db: Database) {
     .from(items);
 }
 
-export function facetQueries(db: Database, filters: Readonly<ItemScope>, unit: Unit) {
-  return [facetRows(db, filters, unit), topicRows(db), tagRows(db)] as const;
-}
-
 export function countQueries(db: Database, filters: Readonly<ItemScope>) {
-  return [totals(db), ...facetQueries(db, filters, () => count())] as const;
+  return [totals(db), facetRows(db, filters), topicRows(db), tagRows(db)] as const;
 }
 
 interface Totals {
@@ -203,15 +197,14 @@ interface TopicRow extends TagRow {
   readonly color: number;
 }
 
-type FacetResults = readonly [
+type CountResults = readonly [
+  ReadonlyArray<Totals>,
   ReadonlyArray<FacetRow>,
   ReadonlyArray<TopicRow>,
   ReadonlyArray<TagRow>,
 ];
 
-type CountResults = readonly [ReadonlyArray<Totals>, ...FacetResults];
-
-export function facetCounts([rows, topicList, tagList]: FacetResults) {
+export function filterCounts([[library], rows, topicList, tagList]: CountResults): FilterCounts {
   const countsOf = (facet: Facet) => {
     const byKey = new Map(
       rows.filter((row) => row.facet === facet).map((row) => [row.key, row.count]),
@@ -224,6 +217,8 @@ export function facetCounts([rows, topicList, tagList]: FacetResults) {
   const tagCount = countsOf("tag");
 
   return {
+    providerSaved: library?.providerSaved ?? false,
+    total: library?.total ?? 0,
     sources: SOURCES.map((key) => ({ key, count: sourceCount(key) })),
     topics: topicList.map(({ id, key, name, color }) => ({
       key,
@@ -232,13 +227,5 @@ export function facetCounts([rows, topicList, tagList]: FacetResults) {
       count: topicCount(id),
     })),
     tags: tagList.map(({ id, key, name }) => ({ key, name, count: tagCount(id) })),
-  };
-}
-
-export function filterCounts([[library], ...facets]: CountResults): FilterCounts {
-  return {
-    providerSaved: library?.providerSaved ?? false,
-    total: library?.total ?? 0,
-    ...facetCounts(facets),
   };
 }

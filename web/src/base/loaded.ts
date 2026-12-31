@@ -15,6 +15,10 @@ export async function settled<View>(
   }
 }
 
+export function viewOf<View>(loaded: Loaded<View> | undefined): View | null {
+  return loaded?.kind === "ready" ? loaded.view : null;
+}
+
 export function useSaved<View>() {
   const [saved, setSaved] = useState<Loaded<View>>();
 

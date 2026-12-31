@@ -1,17 +1,16 @@
 import { useCallback } from "react";
 
 import type { AiRefused } from "../../../src/core/contract/ai-contract.ts";
+import { GROK_BOT_PROVIDER } from "../../../src/core/contract/ai-provider-contract.ts";
+import type { CliProvider, Provider } from "../../../src/core/contract/ai-provider-contract.ts";
 import type { VerifiedDigest } from "../../../src/core/contract/ai-settings-contract.ts";
-import { GROK_BOT_PROVIDER } from "../../../src/core/contract/provider-families.ts";
-import type { CliProvider, Provider } from "../../../src/core/contract/provider-families.ts";
 import { filled } from "../base/filled.ts";
 import { saveAiSettings, verifyAi } from "../data/ai-api.ts";
 import type { AiView } from "../data/ai-api.ts";
 import { outcomeOf, runningAction, useAction, useActionFlow } from "../kit/use-settings-action.ts";
 import type { Outcome, Task } from "../kit/use-settings-action.ts";
-import { lacksCustomChoice, settingsInput } from "./ai-form-input.ts";
 import { AI_TEXT, rejectedSentence, signedOutSentence, unavailableSentence } from "./ai-text.ts";
-import { useAiFields } from "./use-ai-fields.ts";
+import { lacksModel, settingsInput, useAiFields } from "./use-ai-fields.ts";
 
 type AiOutcome = Outcome & { readonly digest?: VerifiedDigest };
 
@@ -118,8 +117,8 @@ function useVerify({ settings }: AiView): Task<AiOutcome> {
 
 function useSave(fields: ReturnType<typeof useAiFields>, saved: (view: AiView) => void): Task {
   return useCallback(async () => {
-    if (lacksCustomChoice(fields)) {
-      fields.model.fail(AI_TEXT.customMissing);
+    if (lacksModel(fields)) {
+      fields.model.fail(AI_TEXT.modelMissing);
 
       return null;
     }

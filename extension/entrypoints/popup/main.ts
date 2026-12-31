@@ -1,7 +1,15 @@
 import { INSTANCE_CALL_DEADLINE_MS } from "../../../src/core/contract/request-waits.ts";
+import { MAIN_BUTTON_CLASS } from "../../../web/src/kit/button-class.ts";
 import { openSettings } from "../../lib/config.ts";
 import { logFailure } from "../../lib/log.ts";
-import { element, mainButton, replaceControls, say } from "../../lib/page-look.ts";
+import {
+  STATUS_CLASS,
+  brand,
+  element,
+  mainButton,
+  replaceControls,
+  say,
+} from "../../lib/page-look.ts";
 import { SAVE_PORT } from "../../lib/ports.ts";
 import { SAVE_STATE_FACTS, opensItem } from "../../lib/save-state-facts.ts";
 import {
@@ -17,22 +25,26 @@ import { TEXT } from "../../lib/text.ts";
 const SAVE_DEADLINE_MS =
   ANSWER_DEADLINE_MS + CAPTURE_DEADLINE_MS + INSTANCE_CALL_DEADLINE_MS + ERROR_EVENT_WAIT_MS;
 
+const PAGE_CLASS = "grid w-panel gap-4 p-5";
+
 let saving = false;
 
 const root = document.querySelector("#root");
 
 if (root === null) throw new Error("the popup has no root element");
 
-const title = element("h1", { tabindex: "-1" }, "Threadsift");
-const saveStatus = element("p", { class: "ext-status", role: "status" });
-const saveActions = element("div", { class: "ext-actions" });
+root.className = PAGE_CLASS;
+
+const title = brand("Threadsift", { tabindex: "-1" });
+const saveStatus = element("p", { class: STATUS_CLASS, role: "status" });
+const saveActions = element("div", { class: "grid empty:hidden" });
 
 root.replaceChildren(title, saveStatus, saveActions);
 
 function openItem(itemUrl: string): HTMLAnchorElement {
   return element(
     "a",
-    { class: "btn btn-acc", href: itemUrl, target: "_blank", rel: "noreferrer" },
+    { class: MAIN_BUTTON_CLASS, href: itemUrl, target: "_blank", rel: "noreferrer" },
     TEXT.openItem,
   );
 }

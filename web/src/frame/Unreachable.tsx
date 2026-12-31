@@ -1,13 +1,14 @@
-import type { RefObject } from "react";
-
 import { NO_PAGE, RETRY_LABEL } from "../base/text.ts";
-import { AuthShell } from "../kit/AuthShell.tsx";
+import { AuthShell, DoorTitle } from "../kit/AuthShell.tsx";
+import { MAIN_BUTTON_CLASS } from "../kit/button-class.ts";
+import { FORM_CLASS } from "../kit/form-class.ts";
 import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
-import { Page, PageBody, PageHead } from "./PageFrame.tsx";
+import { ContentColumn } from "./ContentColumn.tsx";
+import { ContentPage } from "./ContentPage.tsx";
 
 function TryAgain({ retry }: Readonly<{ retry: () => void }>) {
   return (
-    <button type="button" className="btn btn-acc" onClick={retry}>
+    <button type="button" className={MAIN_BUTTON_CLASS} onClick={retry}>
       {RETRY_LABEL}
     </button>
   );
@@ -16,49 +17,21 @@ function TryAgain({ retry }: Readonly<{ retry: () => void }>) {
 export function Unreachable({ retry }: Readonly<{ retry: () => void }>) {
   return (
     <AuthShell>
-      <div className="stack">
-        <h1 className="door-title door-lead">{NO_PAGE.unreachable}</h1>
+      <div className={FORM_CLASS}>
+        <DoorTitle>{NO_PAGE.unreachable}</DoorTitle>
         <SettledAnnouncement text={NO_PAGE.unreachable} />
-        <div className="acts">
-          <TryAgain retry={retry} />
-        </div>
+        <TryAgain retry={retry} />
       </div>
     </AuthShell>
   );
 }
 
-function NotLoaded({
-  pane,
-  retry,
-}: Readonly<{ pane?: RefObject<HTMLElement | null>; retry: () => void }>) {
-  return (
-    <>
-      <PageHead title={NO_PAGE.notLoaded} />
-      <main ref={pane} className="pg-col" tabIndex={-1}>
-        <div className="acts">
-          <TryAgain retry={retry} />
-        </div>
-      </main>
-    </>
-  );
-}
-
 export function PageNotLoaded({ retry }: Readonly<{ retry: () => void }>) {
   return (
-    <Page column="notice">
-      <NotLoaded retry={retry} />
-    </Page>
-  );
-}
-
-export function LibraryNotLoaded({
-  pane,
-  covered,
-  retry,
-}: Readonly<{ pane: RefObject<HTMLElement | null>; covered: boolean; retry: () => void }>) {
-  return (
-    <PageBody column="notice" inert={covered}>
-      <NotLoaded pane={pane} retry={retry} />
-    </PageBody>
+    <ContentPage title={NO_PAGE.notLoaded} busy={false}>
+      <ContentColumn>
+        <TryAgain retry={retry} />
+      </ContentColumn>
+    </ContentPage>
   );
 }

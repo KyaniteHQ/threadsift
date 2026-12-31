@@ -132,11 +132,7 @@ async function saveFrom(
 
   await Promise.all(
     opened.map((popup, index) =>
-      expectText(
-        popup.locator(".ext-status").first(),
-        `${step}, popup ${String(index + 1)}`,
-        expected,
-      ),
+      expectText(popup.getByRole("status"), `${step}, popup ${String(index + 1)}`, expected),
     ),
   );
 

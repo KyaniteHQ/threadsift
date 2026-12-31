@@ -14,7 +14,6 @@ import type { SettingKey, Settings } from "../../../design/system/settings-table
 import {
   DARK_SCHEME,
   DEFAULTS,
-  PAGE_SETTINGS,
   followsDevice,
   parseStored,
   rootAttributes,
@@ -45,7 +44,7 @@ function deviceIsDark(): boolean {
 
 function usePageAttributes(attributes: Readonly<Record<string, string>>): void {
   useLayoutEffect(() => {
-    for (const row of PAGE_SETTINGS) {
+    for (const row of LOOK_ROWS) {
       const value = attributes[row.attribute];
 
       if (value !== undefined) {
@@ -102,12 +101,12 @@ function usePageLook(settings: Settings) {
     ? MATCH_SYSTEM_NOTES[isDark ? "dark" : "light"]
     : null;
 
-  return { themeNote, attributes };
+  return { themeNote, dark: attributes[THEME.attribute] === "dark" };
 }
 
 export function useSettings(initial: Settings, signedIn: boolean) {
   const { settings, show } = useShownSettings(initial);
-  const { themeNote, attributes } = usePageLook(settings);
+  const { themeNote, dark } = usePageLook(settings);
   const { pick: queue, choices, unsaved, ready } = useInstanceLook(signedIn, show);
 
   useStoredElsewhere(
@@ -138,5 +137,5 @@ export function useSettings(initial: Settings, signedIn: boolean) {
     );
   }, [commit]);
 
-  return { ready, settings, unsaved, themeNote, attributes, pick, reset };
+  return { ready, dark, settings, unsaved, themeNote, pick, reset };
 }

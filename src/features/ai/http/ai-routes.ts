@@ -22,6 +22,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import {
   accessRefusals,
+  errorBody,
   gated,
   jsonBody,
   jsonRequest,
@@ -61,8 +62,7 @@ const saveRoute = createRoute({
       z.union([ErrorResponseSchema, GrokBotUnreadySchema]),
       "The Provider is not in `providers` of `GET /api/settings/ai`, such as `claude-code` on Cloudflare; the CLI has no recommendation to select (`error: recommendation-unavailable`); or the Provider is `grok-bot` and the Grok Bot settings are not saved (`code: not-configured`) or the Instance has no sealing key (`code: secret-missing`) or the sealing key cannot open their key (`code: unreadable`). Nothing is saved and no Digest job is queued.",
     ),
-    409: jsonBody(
-      ErrorResponseSchema,
+    409: errorBody(
       `The settings changed while this save was prepared (\`error: ${SETTINGS_CHANGED}\`). Nothing from this save was written; send it again.`,
     ),
     503: restoringResponse("the settings are not saved and no Digest job is queued."),

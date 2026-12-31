@@ -3,22 +3,9 @@ import type { Page } from "@playwright/test";
 
 import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
 import { SETTINGS } from "../web/src/base/access-text.ts";
-import {
-  ADD_LABEL,
-  CARD_TITLES,
-  EMPTY_LIST,
-  PASTE_LABEL,
-  SEARCH_LABEL,
-} from "../web/src/base/text.ts";
-import {
-  HIGHLIGHT_LABEL,
-  HIGHLIGHT_NOTE,
-  NOTE_SAVE,
-  READER_FAILED,
-} from "../web/src/reader/reader-text.ts";
+import { BOX, LIST } from "../web/src/base/text.ts";
+import { HIGHLIGHT_BOX, NOTE_SAVE, READER_FAILED } from "../web/src/reader/reader-text.ts";
 import { ARTICLE_LENGTH_FILLER, itemStatus, readyItem } from "./saved-item.ts";
-
-const ADD_BUTTON = new RegExp(`^(${ADD_LABEL}|${EMPTY_LIST.add})$`, "u");
 
 const X_LINK = "https://x.com/jack/status/20";
 
@@ -37,60 +24,50 @@ const PARAGRAPHS = [
 
 const NOTE_WORD = "quillwort";
 
+const ON_HIGHLIGHT = "Try this on the old laptop.";
+
 const OPENED_PAGE = {
   url: "https://example.com/guides/a-page-to-open",
   page: { title: "A page to open", markdown: ARTICLE_LENGTH_FILLER },
 };
-
-const OPENED_ROW = "it-opened";
 
 export interface Kept {
   readonly note: string;
   readonly quote: string;
 }
 
-export const rows = (page: Page) => page.locator("article.it");
+export const rows = (page: Page) => page.locator("[data-key]");
 
-const rowOf = (page: Page, id: number) => page.locator(`article.it[data-key="${String(id)}"]`);
+const rowIn = (page: Page, group: string, id: number) =>
+  page.getByRole("region", { name: group, exact: true }).locator(`[data-key="${String(id)}"]`);
+
+const boxOf = (page: Page) => page.getByRole("textbox", { name: BOX.label, exact: true });
 
 async function openRow(page: Page, title: string): Promise<void> {
   await rows(page).filter({ hasText: title }).getByRole("link").first().click();
 }
 
 export async function closeReader(page: Page): Promise<void> {
-  await page.locator(".rd-back:visible").click();
-  await expect(page.locator(".reader-slot")).toHaveCount(0);
+  await page.locator("[data-reader-back]").click();
+  await expect(page.locator("[data-reader]")).toHaveCount(0);
 }
 
 export async function pasteLink(page: Page, link: string): Promise<void> {
-  await page
-    .getByRole("textbox", { name: PASTE_LABEL, exact: true })
-    .and(page.locator("input:not([inert] *)"))
-    .fill(link);
-  await page
-    .getByRole("banner")
-    .or(page.locator(".zero"))
-    .getByRole("button", { name: ADD_BUTTON })
-    .click();
+  await boxOf(page).fill(link);
+  await boxOf(page).press("Enter");
 }
-
-const cardTitle = (page: Page, title: string) =>
-  page.locator(".ps-title").and(page.getByText(title, { exact: true }));
 
 export async function pasteXLink(page: Page): Promise<void> {
   const row = rows(page).filter({ hasText: X_ROW });
 
-  await page.goto("/?view=all");
+  await page.goto("/");
   await pasteLink(page, X_LINK);
   await expect(row).toBeVisible();
   await page.reload();
   await expect(row).toBeVisible();
   await pasteLink(page, X_LINK);
-  await expect(page.locator(".reader:visible")).toContainText(X_ROW);
+  await expect(page.locator("[data-reader]")).toContainText(X_ROW);
   await closeReader(page);
-  await expect(
-    cardTitle(page, CARD_TITLES.unchanged).or(cardTitle(page, CARD_TITLES.refreshed)),
-  ).toBeVisible();
 }
 
 export async function saveNote(page: Page, text: string): Promise<number> {
@@ -106,17 +83,21 @@ export async function saveNote(page: Page, text: string): Promise<number> {
 }
 
 export async function keepParagraph(page: Page, at: number): Promise<void> {
-  await page.locator(".rd-orig .md > p:visible").nth(at).selectText();
-  await page.getByRole("button", { name: HIGHLIGHT_LABEL, exact: true }).click();
+  await page.locator('[data-target="#post"] > p').nth(at).selectText();
+  await page.getByRole("button", { name: HIGHLIGHT_BOX.keep, exact: true }).click();
 }
 
-async function typedNoteStaysOpen(page: Page): Promise<void> {
-  const field = page.getByRole("textbox", { name: HIGHLIGHT_NOTE.label, exact: true });
+async function inHighlightBox(page: Page, words: string, button: string): Promise<void> {
+  await page.locator("mark", { hasText: words }).click();
+  await page.getByRole("button", { name: button, exact: true }).click();
+}
 
-  await page.locator(".rd-orig mark:visible").click();
-  await page.getByRole("button", { name: HIGHLIGHT_NOTE.add, exact: true }).click();
+async function typedNoteStaysOpen(page: Page, quote: string): Promise<void> {
+  const field = page.getByRole("textbox", { name: HIGHLIGHT_BOX.noteLabel, exact: true });
+
+  await inHighlightBox(page, quote, HIGHLIGHT_BOX.changeNote);
   await field.fill(NOTE_WORD);
-  await page.locator(".rd-title:visible").click();
+  await page.locator("[data-reader-title]").click();
   await page.keyboard.press("Escape");
   await expect(field, "a press outside and Escape keep the typed text").toHaveValue(NOTE_WORD);
   await page.getByRole("button", { name: SETTINGS.cancel, exact: true }).click();
@@ -131,25 +112,30 @@ export async function keptNoteAndHighlight(page: Page): Promise<Kept> {
     url: SAVED_PAGE.url,
     page: { markdown: PARAGRAPHS.join("\n\n"), title: SAVED_PAGE.title, author: "Ada Example" },
   });
-  const highlights = page.locator(".reader .hl-entry:visible");
+  const highlights = page.locator("[data-entry]");
   const field = page.getByRole("textbox", { name: NOTE_TITLE, exact: true });
 
-  await page.goto("/?view=all");
+  await page.goto("/");
   await openRow(page, SAVED_PAGE.title);
-  await expect(page.locator(".reader:visible")).toContainText(removed);
+  await expect(page.locator("[data-reader]")).toContainText(removed);
   expect(await saveNote(page, firstNote), `the save of the Note "${firstNote}"`).toBe(200);
   expect(await saveNote(page, note), `the save of the Note "${note}"`).toBe(200);
   await keepParagraph(page, 0);
   await expect(highlights).toHaveCount(1);
   await keepParagraph(page, 1);
   await expect(highlights).toHaveCount(2);
-  await highlights.filter({ hasText: removed }).locator(".hl-remove").click();
+  await inHighlightBox(page, removed, HIGHLIGHT_BOX.remove);
   await expect(highlights).toHaveCount(1);
+  await inHighlightBox(page, quote, HIGHLIGHT_BOX.addNote);
+  await page.getByRole("textbox", { name: HIGHLIGHT_BOX.noteLabel }).fill(ON_HIGHLIGHT);
+  await page.getByRole("button", { name: HIGHLIGHT_BOX.saveNote, exact: true }).click();
+  await expect(highlights).toContainText(ON_HIGHLIGHT);
   await page.reload();
   await expect(highlights).toHaveCount(1);
   await expect(highlights).toContainText(quote);
+  await expect(highlights).toContainText(ON_HIGHLIGHT);
   await expect(field).toHaveValue(note);
-  await typedNoteStaysOpen(page);
+  await typedNoteStaysOpen(page, quote);
 
   return { note, quote };
 }
@@ -158,8 +144,9 @@ export async function searchFindsNote(page: Page): Promise<void> {
   await page.goto("/highlights");
   await expect(page.getByRole("main")).toContainText(NOTE_WORD);
   await page.keyboard.press("ControlOrMeta+k");
-  await expect(page.getByLabel(SEARCH_LABEL, { exact: true })).toBeFocused();
+  await expect(boxOf(page)).toBeFocused();
   await page.keyboard.type(NOTE_WORD);
+  await page.keyboard.press("Enter");
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).toContainText(SAVED_PAGE.title);
   await expect(rows(page).locator("mark")).toHaveText(NOTE_WORD);
@@ -167,28 +154,26 @@ export async function searchFindsNote(page: Page): Promise<void> {
 
 export async function openedItem(page: Page): Promise<void> {
   const id = await readyItem(page.request, OPENED_PAGE);
-  const row = rowOf(page, id);
+  const waiting = rowIn(page, LIST.toRead, id);
   const stored = async () => (await itemStatus(page.request, id)).opened;
 
   await page.goto("/");
-  await expect(row).not.toContainClass(OPENED_ROW);
+  await expect(waiting).toBeVisible();
   expect(await stored(), "a saved Item is new").toBe(false);
   await page.route(`**/api/v1/items/${String(id)}`, (route) => route.abort());
   await openRow(page, OPENED_PAGE.page.title);
-  await expect(page.locator(".reader:visible")).toContainText(READER_FAILED);
+  await expect(page.locator("[data-reader]")).toContainText(READER_FAILED);
   await page.waitForLoadState("networkidle");
   expect(await stored(), "an Item whose page did not load stays new").toBe(false);
   await page.unroute(`**/api/v1/items/${String(id)}`);
   await closeReader(page);
-  await expect(row).not.toContainClass(OPENED_ROW);
+  await expect(waiting).toBeVisible();
   await openRow(page, OPENED_PAGE.page.title);
-  await expect(page.locator(".reader:visible")).toContainText(OPENED_PAGE.page.title);
+  await expect(page.locator("[data-reader]")).toContainText(OPENED_PAGE.page.title);
   await expect.poll(stored, { message: "the open Item is opened" }).toBe(true);
   await closeReader(page);
-  await expect(row).toContainClass(OPENED_ROW);
-  await page.goto("/?view=all");
-  await expect(row).toContainClass(OPENED_ROW);
+  await expect(waiting).toBeVisible();
   await page.goto("/");
   await expect(rows(page).first()).toBeVisible();
-  await expect(row).toHaveCount(0);
+  await expect(waiting).toHaveCount(0);
 }

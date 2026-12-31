@@ -1,6 +1,6 @@
 # Threadsift
 
-Threadsift is a reading library you host yourself. Paste a link to something you saved, and an agent keeps the useful parts and links it to related Items in your library. You read, search and filter everything on one page.
+Threadsift is a reading library you host yourself. Paste a link to something you saved, and an agent keeps the useful parts and links it to related Items in your library. You read and search everything on one page.
 
 v1 is not released, so do not use Threadsift for real yet.
 
@@ -21,55 +21,55 @@ that costs money or changes something I already have.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/library-dark.webp">
-  <img src="docs/assets/library-light.webp" alt="The library. Under the search field and the filters stand the Items, each with its title and a picture or a few of its own words.">
+  <img src="docs/assets/library-light.webp" alt="The library. Under the box and the line of Topics stand the Items to read, each with its title, its source and its Topic.">
 </picture>
 
 ## What it does
 
 ### See what an Item says before you read it
 
-An agent writes a Digest for each Item that has text: a clean title, a Topic, up to 3 Tags and at most 5 Key points, in the language you choose. A short post in that language gets no Key points, because you read it as fast. For an X thread, the agent also keeps up to 3 comments that add something and says what each one adds, unless the comment is shorter than that. A Kept comment adds a fact, a fix, a working link or command, first-hand experience or a real counterargument. Once a thread has a Digest, its Item in the library counts them, such as `64 comments, 3 kept`. Comments you highlighted stay visible even if the agent skipped them.
+An agent writes a Digest for each Item that has text: a clean title, a Topic, up to 3 Tags and at most 5 Key points, in the language you choose. A short post in that language gets no Key points, because you read it as fast. For an X thread, the agent also keeps up to 3 comments that add something and says what each one adds, unless the comment is shorter than that. A Kept comment adds a fact, a fix, a working link or command, first-hand experience or a real counterargument. Comments you highlighted stay visible even if the agent skipped them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/reader-dark.webp">
   <img src="docs/assets/reader-light.webp" alt="The Reader of an X thread, scrolled to its comments. Three Kept comments show, and a line marks each comment the Digest did not keep.">
 </picture>
 
-### Search and filter the library
+### Find an Item again
 
 Search looks through all of an Item: its title, author and website, the post text, every comment it shows, the Key points, the Topic and the Tags, your Highlights and your Notes. It shows the best matches first, opened Items included, and says where it found your words. When no Item holds all of them, or you mistype one, it shows the Items that come close. Press Ctrl+K, or Cmd+K on a Mac, to search from any page.
 
-The library opens with the Items you have not opened yet, and its other view shows all of them. Filter by Source, Topic and Tag, and order the list by newest saved, oldest saved or newest posted. An Item opens as a full page, and Back returns you to your place in the list.
+The library starts with the Items you have not opened yet, and the ones you have read follow. Choose a Topic to see only its Items. An Item opens as a full page, and Back returns you to your place in the list.
 
 ### Highlights and Notes
 
-In the Reader, select a passage from the post text or a comment to keep it as a Highlight, with a short note on it when you have one. Write one Note on any Item. The Highlights page lists every Highlight and Note, newest first, and each one links back to its place in the Reader.
+In the Reader, select a passage from the post text or a comment to keep it as a Highlight, with a note of your own when you want one. Write one Note on any Item. The Highlights page lists every Highlight and Note, newest first, and each one links back to its place in the Reader.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/highlights-dark.webp">
-  <img src="docs/assets/highlights-light.webp" alt="The Highlights page: two Highlights and two Notes, each under the title of its Item.">
+  <img src="docs/assets/highlights-light.webp" alt="The Highlights page: two Highlights and two Notes, each above the title of its Item.">
 </picture>
 
 ### See what belongs together
 
-The agent picks up to five Related Items for each new Item and gives a one-line reason for each. The name of a Topic opens the library filtered by that Topic. At most once a day, the agent files Items under fewer and clearer Topics and Tags, and you can undo that for 7 days.
+The agent picks up to five Related Items for each new Item and gives a one-line reason for each. The name of a Topic opens the library with its Items. At most once a day, the agent files Items under fewer and clearer Topics and Tags, and you can undo that for 7 days.
 
 ### Choose a look
 
-Settings has 4 Styles. Each has its own layout, type and colours.
+Settings has 4 Styles. Each has its own type, colours and edges.
 
 | Style | What it looks like |
 | --- | --- |
 | Marker (default) | Heavy slab serif titles and pen strokes in the colour of the Topic |
-| Desk | Paper cards on a grey desk |
-| Field | Bold sans serif titles under a dark green band |
-| Gallery | The first Item of the list, or the one you point at, on a dark wall beside a list of titles |
+| Desk | Typewriter titles on a grey desk, with orange buttons |
+| Field | Bold sans serif titles on a pale green page |
+| Gallery | Light titles on a soft rose page |
 
 <img src="docs/assets/styles.webp" alt="The library in Light in four Styles. From the top left: Marker, Desk, Field and Gallery.">
 
-The 4 Themes are Light, Dark, Sepia and System, which follows your device. You can also set the text size, the text width and the card images. Every page fits a phone, where Library and Highlights stand in a bar at the bottom.
+The 4 Themes are Light, Dark, Sepia and System, which follows your device. You can also set the text size, the text width and whether the list shows pictures. Every page fits a phone.
 
-<img src="docs/assets/phone.webp" alt="Three phone screens: the library in Marker with Light, an article in Field with Dark, and the Items of the Topic Home servers in Gallery with Sepia.">
+<img src="docs/assets/phone.webp" alt="Three phone screens: the library in Marker with Light, an article in Field with Dark, and the Topic Home servers in Gallery with Sepia.">
 
 ## Ways to save a link
 
@@ -78,7 +78,7 @@ The 4 Themes are Light, Dark, Sepia and System, which follows your device. You c
 - Share a link from your phone. You can install Threadsift as a web app, and the Android Share menu sends the link into the same Paste.
 - Save a web page from your own browser tab with the Extension, also one that needs your sign-in. The Extension works in desktop Chrome and Firefox. In a Reddit tab it saves only the link, because Threadsift reads no Reddit text. A Reddit Item holds the title and the link, shows the post in Reddit's own box, and takes the text when you paste it yourself.
 - Let a script or an agent search, read, add, correct and delete Items with the HTTP API and an agent token you create in Settings. Give your agent [the API guide](skills/threadsift-api/SKILL.md), which is a skill file. `/api/v1/openapi.json` on your Instance describes each call.
-- Send X links to your Threadsift bot. The bot reads each post, its replies, its photos and the posts it quotes, and saves them back to Threadsift. The [Threadsift bot guide](bot/README.md) says how to install the bot, and the Bot setup page of the app walks through it.
+- Send X links to your Threadsift bot. The bot reads each post, its replies, its photos and the posts it quotes, and saves them back to Threadsift. The [Threadsift bot guide](bot/README.md) says how to install the bot, and Grok Bot in Settings walks through it.
 
 ## Bring your own AI
 
@@ -136,7 +136,7 @@ Install [Podman](https://podman.io/docs/installation). On macOS and Windows, sta
    Until you set up the owner, the Instance logs a new `Setup code: <code>` line each time it starts. Only the newest code works. If the line is not there yet, run the command again after a few seconds.
 
 4. Open http://127.0.0.1:8080 in your browser. Enter the setup code, save the owner key, tick **This key is saved** and choose **Continue** to activate it.
-5. Install Claude Code or Codex in the container, or connect Grok Bot, with the [Provider setup guide](docs/guides/providers.md). Then open Settings, then AI Provider, and choose it. Press **Save**, then press **Verify**. Verify writes one small real Digest without adding an Item.
+5. Install Claude Code or Codex in the container, or connect Grok Bot, with the [Provider setup guide](docs/guides/providers.md). Then open Settings, then AI, and choose it. Press **Save**, then press **Verify**. Verify writes one small real Digest without adding an Item.
 6. Paste your first link.
 
 The Instance responds only on this machine, over plain HTTP. To reach it from other devices, read [Run Threadsift on your own server](docs/guides/self-hosting.md).

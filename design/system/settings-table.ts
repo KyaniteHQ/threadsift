@@ -14,7 +14,6 @@ interface Row<Key extends LookKey> {
   readonly key: Key;
   readonly label: string;
   readonly attribute: `data-${string}`;
-  readonly onPage?: boolean;
   readonly look: boolean;
 }
 
@@ -46,21 +45,8 @@ function setting<const Key extends LookKey>({
   };
 }
 
-export const SORT = setting({
-  key: "sort",
-  label: "Sort order",
-  attribute: "data-sort",
-  look: false,
-  options: {
-    "saved-newest": { label: "Newest saved" },
-    "saved-oldest": { label: "Oldest saved" },
-    "posted-newest": { label: "Newest posted" },
-  },
-});
-
 export const STYLE = setting({
   key: "style",
-  onPage: true,
   label: "Style",
   attribute: "data-style",
   look: true,
@@ -74,7 +60,6 @@ export const STYLE = setting({
 
 export const THEME = setting({
   key: "theme",
-  onPage: true,
   label: "Theme",
   attribute: "data-theme",
   look: false,
@@ -105,14 +90,12 @@ export const LOOK_ROWS = [
   }),
   setting({
     key: "images",
-    label: "Card images",
+    label: "Pictures in the list",
     attribute: "data-images",
     look: true,
     options: { off: { label: "Off" }, on: { label: "On" } },
   }),
 ] as const;
-
-export const SETTINGS = [SORT, ...LOOK_ROWS] as const;
 
 export type SettingKey = LookKey;
 

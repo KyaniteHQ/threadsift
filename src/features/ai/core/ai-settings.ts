@@ -2,12 +2,12 @@ import type { SQL } from "drizzle-orm";
 
 import { refusedAi } from "../../../core/contract/ai-contract.ts";
 import type { AiRefused, CliAiConnection } from "../../../core/contract/ai-contract.ts";
+import { GROK_BOT_PROVIDER } from "../../../core/contract/ai-provider-contract.ts";
 import type {
   AiSettingsInput,
   AiSettingsView,
 } from "../../../core/contract/ai-settings-contract.ts";
 import { GROK_BOT_WAIT } from "../../../core/contract/job-contract.ts";
-import { GROK_BOT_PROVIDER } from "../../../core/contract/provider-families.ts";
 import type { ReadingLanguage } from "../../../core/contract/reading-language.ts";
 import { requeuingDigests } from "../../../core/digest-state/digest-sweep.ts";
 import type { JobWrites } from "../../../core/jobs/job-outcome.ts";

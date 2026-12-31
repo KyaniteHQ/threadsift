@@ -4,10 +4,10 @@ import { PASSKEY_NAME_MAX } from "../../../src/core/contract/passkey-wire.ts";
 import { OWNER_KEY, PASSKEY } from "../base/access-text.ts";
 import { useField, useSubmit } from "../base/use-form.ts";
 import { addPasskey } from "../data/passkey-api.ts";
+import { FORM_CLASS } from "../kit/form-class.ts";
 import { FormField } from "../kit/FormField.tsx";
 import { OwnerKeyField, UsernameHint, useOwnerKeyVisibility } from "../kit/OwnerKeyField.tsx";
 import { SendingContext } from "../kit/sending-context.ts";
-import { SETTING_FORM } from "../kit/SettingParts.tsx";
 import { SwapButton } from "../kit/SwapButton.tsx";
 
 const NAME = {
@@ -56,14 +56,14 @@ export function PasskeyAdd({ added }: Readonly<{ added: () => Promise<void> }>) 
   const { busy, onSubmit } = useSubmit(run);
 
   return (
-    <form className={SETTING_FORM} method="post" onSubmit={onSubmit}>
+    <form className={FORM_CLASS} method="post" onSubmit={onSubmit}>
       <SendingContext value={busy}>
         <UsernameHint />
         <FormField field={name} label={PASSKEY.name} kind={NAME} />
         <OwnerKeyField field={key} label={OWNER_KEY.title} shown={shown} toggle={toggle} />
       </SendingContext>
       <div>
-        <SwapButton label={PASSKEY.add} busyLabel={PASSKEY.adding} busy={busy} tone="outlined" />
+        <SwapButton label={PASSKEY.add} busyLabel={PASSKEY.adding} busy={busy} />
       </div>
     </form>
   );

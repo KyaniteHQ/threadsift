@@ -3,9 +3,9 @@ import { useCallback } from "react";
 import { OWNER_KEY } from "../base/access-text.ts";
 import { useField, useSubmit } from "../base/use-form.ts";
 import { changeOwnerKey } from "../data/access-api.ts";
+import { FORM_CLASS } from "../kit/form-class.ts";
 import { OwnerKeyField, UsernameHint, useOwnerKeyVisibility } from "../kit/OwnerKeyField.tsx";
 import { SendingContext } from "../kit/sending-context.ts";
-import { SETTING_FORM } from "../kit/SettingParts.tsx";
 import { SwapButton } from "../kit/SwapButton.tsx";
 
 export function ChangeOwnerKeyForm({ issued }: Readonly<{ issued: (key: string) => void }>) {
@@ -27,13 +27,18 @@ export function ChangeOwnerKeyForm({ issued }: Readonly<{ issued: (key: string) 
   const { busy, onSubmit } = useSubmit(run);
 
   return (
-    <form className={SETTING_FORM} method="post" onSubmit={onSubmit}>
+    <form className={FORM_CLASS} method="post" onSubmit={onSubmit}>
       <SendingContext value={busy}>
         <UsernameHint />
         <OwnerKeyField field={current} label={OWNER_KEY.current} shown={shown} toggle={toggle} />
       </SendingContext>
       <div>
-        <SwapButton label={OWNER_KEY.change} busyLabel={OWNER_KEY.changing} busy={busy} />
+        <SwapButton
+          label={OWNER_KEY.change}
+          busyLabel={OWNER_KEY.changing}
+          busy={busy}
+          tone="plain"
+        />
       </div>
     </form>
   );

@@ -5,7 +5,8 @@ import { SETUP } from "../base/access-text.ts";
 import { LIBRARY_PATH, settingPath } from "../base/address.ts";
 import { useNavigate } from "../base/navigate-context.ts";
 import { AssertiveNote } from "../kit/Alert.tsx";
-import { AuthShell } from "../kit/AuthShell.tsx";
+import { AuthShell, DoorTitle } from "../kit/AuthShell.tsx";
+import { FORM_CLASS } from "../kit/form-class.ts";
 import { OwnerKeyReveal } from "../kit/OwnerKeyReveal.tsx";
 import { CodeStep } from "./CodeStep.tsx";
 import { StartStep } from "./StartStep.tsx";
@@ -18,8 +19,8 @@ type SetupStep =
 
 function UnavailableBlock({ reason }: Readonly<{ reason: SetupCodeProblem }>) {
   return (
-    <AssertiveNote as="div" className="stack">
-      <h1 className="door-title">{reason === "missing" ? SETUP.missingTitle : SETUP.shortTitle}</h1>
+    <AssertiveNote as="div" className={FORM_CLASS}>
+      <DoorTitle>{reason === "missing" ? SETUP.missingTitle : SETUP.shortTitle}</DoorTitle>
       <p>{reason === "missing" ? SETUP.missingHelp : SETUP.shortHelp}</p>
     </AssertiveNote>
   );
@@ -63,8 +64,7 @@ export function SetupScreen({ problem, refresh, signedIn }: SetupScreenProps) {
       {step.name === "key" ? (
         <OwnerKeyReveal
           value={step.value}
-          heading="h1"
-          className="door-title"
+          place="door"
           title={SETUP.keyTitle}
           label={SETUP.continue}
           done={showStart}

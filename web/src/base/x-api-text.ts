@@ -14,8 +14,10 @@ export const X_API_TEXT = {
     "Auto reads pasted X links through the paid X API because only its token is ready. Each item costs at most {item} per UTC day.",
   autoNone: "Auto keeps X links as link-only items because no reader is ready.",
   apiOnly: "Only the paid X API reads X links. If it’s unavailable, an X item stays link-only.",
+  tokenPart: "Official X API key",
+  limitPart: "Spending limits",
+  checkPart: "Daily check",
   tokenLabel: "Bearer token",
-  tokenNone: "No token saved",
   tokenUnreadable:
     "This instance can’t open the saved token. Save it again, or restore the original THREADSIFT_SECRET_KEY and reload this page.",
   missingSecret:
@@ -62,7 +64,6 @@ export const X_API_TEXT = {
   limitsUnconfirmed: "Couldn’t confirm whether the limits were saved. Save them again.",
   checkUnconfirmed:
     "Couldn’t confirm whether the check started. If it did, its progress appears here. Starting it again can cost X credit twice.",
-  noVerify: "Verify token needs a saved Bearer token that Threadsift can read.",
   dayFull: "Verify token can’t run because today’s UTC day limit has less than {cost} left.",
   readsWait:
     "Today’s remaining limit is below the per-item limit. Paid X API reads that need more than what’s left wait until the next UTC day or until you raise the limit.",

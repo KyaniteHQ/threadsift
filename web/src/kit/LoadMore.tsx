@@ -1,6 +1,7 @@
 import type { More } from "../base/list-paging.ts";
 import { LOADING_MORE, LOAD_MORE, RETRY_LABEL } from "../base/text.ts";
 import { AssertiveNote } from "./Alert.tsx";
+import { PLAIN_BUTTON_CLASS } from "./button-class.ts";
 import type { LoadMorePress } from "./use-load-more-focus.ts";
 
 function moreLabel(more: More): string {
@@ -12,18 +13,23 @@ function moreLabel(more: More): string {
 export function LoadMore({
   more,
   failedText,
-  disabled,
   loadMore,
 }: Readonly<{
   more: More;
   failedText: string;
-  disabled: boolean;
   loadMore: LoadMorePress;
 }>) {
   return (
-    <div className="load-more">
-      <AssertiveNote>{more === "failed" ? failedText : null}</AssertiveNote>
-      <button type="button" className="btn btn-quiet" aria-disabled={disabled} onClick={loadMore}>
+    <div>
+      <AssertiveNote className="text-body empty:hidden">
+        {more === "failed" ? failedText : null}
+      </AssertiveNote>
+      <button
+        type="button"
+        className={PLAIN_BUTTON_CLASS}
+        aria-disabled={more === "loading"}
+        onClick={loadMore}
+      >
         {moreLabel(more)}
       </button>
     </div>

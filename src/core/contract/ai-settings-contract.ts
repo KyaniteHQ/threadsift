@@ -1,8 +1,6 @@
 import { z } from "zod";
 
 import { AiRefusedSchema, CliRecommendationSchema } from "./ai-contract.ts";
-import { READABLE_TEXT } from "./digest-text.ts";
-import { isReadableText } from "./plain-text.ts";
 import {
   AI_MODEL_MAX,
   CLAUDE_CODE_PROVIDER,
@@ -11,7 +9,9 @@ import {
   CliProviderSchema,
   GROK_BOT_PROVIDER,
   ProviderSchema,
-} from "./provider-families.ts";
+} from "./ai-provider-contract.ts";
+import { READABLE_TEXT } from "./digest-text.ts";
+import { isReadableText } from "./plain-text.ts";
 import { ReadingLanguageSchema } from "./reading-language.ts";
 
 const [recommended, defaults, custom] = CliPreferenceSchema.options;

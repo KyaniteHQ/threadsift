@@ -1,16 +1,7 @@
 import { useCallback, useId } from "react";
 import type { ChangeEvent } from "react";
 
-import { useInSetting } from "../base/setting-context.ts";
 import { useSending } from "./sending-context.ts";
-
-const IN_SETTING = {
-  label: "inline-flex min-h-target cursor-pointer items-center gap-s2 text-body",
-  input: "m-0 size-(--ic-m) flex-none",
-  hint: "vh",
-} as const;
-
-const ON_PAGE = { label: "tok-scope-name", input: undefined, hint: "fld-help" } as const;
 
 function useChange(onChange: (checked: boolean) => void) {
   const sending = useSending();
@@ -44,16 +35,19 @@ export function CheckOption({
 }>) {
   const inputId = useId();
   const hintId = useId();
-  const classes = useInSetting() ? IN_SETTING : ON_PAGE;
   const change = useChange(onChange);
 
   return (
-    <>
-      <label id={labelId} className={classes.label} htmlFor={inputId}>
+    <div>
+      <label
+        id={labelId}
+        className="inline-flex min-h-11 cursor-pointer items-center gap-3 text-body"
+        htmlFor={inputId}
+      >
         <input
           id={inputId}
           type="checkbox"
-          className={classes.input}
+          className="size-5 shrink-0 accent-acc"
           name={name}
           value={value}
           checked={checked}
@@ -64,10 +58,10 @@ export function CheckOption({
         {label}
       </label>
       {hint === undefined ? null : (
-        <p id={hintId} className={classes.hint}>
+        <span id={hintId} className="sr-only">
           {hint}
-        </p>
+        </span>
       )}
-    </>
+    </div>
   );
 }

@@ -30,6 +30,7 @@ const { createElement, useLayoutEffect } = await import("react");
 const ITEMS = 60;
 const READS = ["/api/v1/items?", "/api/waiting-links"];
 const LINK = "https://example.com/new";
+const NO_ITEMS = "/?topic=none";
 const PAGE = { title: "A new page", markdown: "Words of the page. ".repeat(40) };
 
 type Library = ReturnType<typeof useLibrary>;
@@ -40,7 +41,7 @@ type Drawn = Readonly<{
   route: ReturnType<typeof useRouting>;
 }>;
 
-const { state: ENTERED } = startRoute({ address: "/?view=all", back: null, at: 0 });
+const { state: ENTERED } = startRoute({ address: "/", back: null, at: 0 });
 
 const isRead = ({ list, query }: Library) => readFor(list, query);
 
@@ -96,7 +97,7 @@ describe("the list of the Library", () => {
     });
 
     function List({ route }: Readonly<{ route: Drawn["route"] }>) {
-      const library = useLibrary("saved-newest");
+      const library = useLibrary();
       const { items } = useLibraryStore();
       const waitingLinks = useWaitingLinks();
 
@@ -194,12 +195,12 @@ describe("the list of the Library", () => {
     const before = rows();
     const { reached, release } = holding();
 
-    navigate("/?view=all&source=x");
+    navigate(NO_ITEMS);
     await reached();
     assert.deepEqual(rows(), before);
     release();
     await until(() => rows().length === 0 && more() === "idle", "the filtered list");
-    navigate("/?view=all");
+    navigate("/");
     await until(() => rows().length === 50, "the whole list again");
     fails(true);
     items().reload();
@@ -213,10 +214,13 @@ describe("the list of the Library", () => {
   it("puts a new link first at once, and keeps it when an older answer comes after it", async () => {
     const { library, rows, pasted, navigate, holding } = await opened();
     const timeout = vi.spyOn(AbortSignal, "timeout");
+
+    navigate(NO_ITEMS);
+    await until(() => library().query.includes("topic") && isRead(library()), "the empty Topic");
+
     const { reached, release } = holding();
 
     navigate("/");
-    await until(() => library().query.includes("to-read"), "the address of To read");
     await reached();
 
     const saved = await library().save({ kind: "paste", url: LINK });
@@ -227,7 +231,7 @@ describe("the list of the Library", () => {
 
     assert.equal(timeout.mock.calls[deadline]?.[0], LINK_OPENING_MS + READ_DEADLINE_MS);
     release();
-    await until(() => isRead(library()), "To read");
+    await until(() => isRead(library()), "the whole list");
     assert.equal(rows()[0]?.originalUrl, LINK);
 
     const { loadedAt } = readyOf(library().list);
@@ -260,10 +264,8 @@ describe("the list of the Library", () => {
   });
 
   it("keeps an Item opened from To read in its place until the next read", async () => {
-    const { instance, library, items, rows, navigate } = await opened();
+    const { instance, items, rows } = await opened();
 
-    navigate("/");
-    await until(() => library().query.includes("to-read") && isRead(library()), "To read");
     await opens(instance, ITEMS);
     items().opened(ITEMS);
     await until(() => rows()[0]?.opened === true, "the opened row");
@@ -360,8 +362,8 @@ describe("the list of the Library", () => {
     items().reload();
     await first.reached();
     library().more();
-    navigate("/?view=all&source=other");
-    await until(() => library().query.includes("other"), "the other address");
+    navigate(NO_ITEMS);
+    await until(() => library().query.includes("topic"), "the other address");
     first.release();
     await until(() => isRead(library()), "the other list");
 
@@ -393,16 +395,16 @@ describe("the list of the Library", () => {
     assert.equal(rows()[0]?.status, "processing");
   });
 
-  it("drops a row from a filtered list when its Tag is gone", async () => {
+  it("drops a row from the list of a Topic when its Topic is gone", async () => {
     const { instance, library, items, rows, navigate } = await opened({
-      seed: `insert into tags (id, key, name) values (900, 'decoder', 'decoder');
-        insert into item_tags (item_id, tag_id) values (${String(ITEMS)}, 900), (1, 900);`,
+      seed: `insert into topics (id, key, name) values (900, 'decoder', 'Decoder');
+        update items set topic_id = 900 where id in (1, ${String(ITEMS)});`,
     });
 
-    navigate("/?view=all&tag=decoder");
-    await until(() => library().query.includes("decoder") && isRead(library()), "the Tag");
+    navigate("/?topic=decoder");
+    await until(() => library().query.includes("decoder") && isRead(library()), "the Topic");
     assert.equal(rows().length, 2);
-    instance.database.script(`delete from item_tags where item_id = ${String(ITEMS)}`);
+    instance.database.script(`update items set topic_id = null where id = ${String(ITEMS)}`);
     await items().confirm(ITEMS);
     await until(() => rows().length === 1, "the list without the row");
   });
@@ -433,11 +435,11 @@ describe("the list of the Library", () => {
 
     const pass = heldTimers();
 
-    navigate("/?view=all&source=reddit");
-    await until(() => library().query.includes("reddit"), "the other address");
+    navigate(NO_ITEMS);
+    await until(() => library().query.includes("topic"), "the other address");
     instance.database.exec("update items set author = 'Second' where id = ?", ITEMS);
-    navigate("/?view=all");
-    await until(() => !library().query.includes("reddit"), "the first address");
+    navigate("/");
+    await until(() => !library().query.includes("topic"), "the first address");
     await drawn();
     pass();
     await until(() => isRead(library()) && rows()[0]?.author === "Second", "a new read");

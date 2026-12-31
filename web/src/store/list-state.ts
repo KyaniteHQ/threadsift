@@ -1,7 +1,6 @@
 import type { FilterCounts } from "../../../src/core/contract/filter-counts-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { isEmptyResult, isFiltered, queryOf } from "../base/filters.ts";
-import type { ListQuery } from "../base/filters.ts";
 import type { More } from "../base/list-paging.ts";
 import type { ListHead, ListPage } from "./queries.ts";
 
@@ -39,10 +38,6 @@ export function rowsOf(
 
 export function readFor(list: Readonly<ListState>, query: string): list is Ready {
   return list.status === "ready" && queryOf(list.filters) === query;
-}
-
-export function answeredFilters(list: Readonly<ListState>, asked: Readonly<ListQuery>): ListQuery {
-  return list.status === "ready" ? list.filters : asked;
 }
 
 export function drawnRows({

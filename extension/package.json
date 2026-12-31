@@ -17,6 +17,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "catalog:",
     "web-ext": "10.10.0",
     "wxt": "0.21.5"
   },

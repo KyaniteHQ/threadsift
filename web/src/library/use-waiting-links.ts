@@ -1,18 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 
-import { shownUrl } from "../../../src/core/contract/link-place.ts";
 import { MINUTE_MS } from "../../../src/core/contract/time-units.ts";
 import type { WaitingLinks } from "../../../src/core/contract/waiting-contract.ts";
-import { MESSAGES } from "../base/messages.ts";
 import { usePolling } from "../base/use-polling.ts";
 import { useLoadedDatabase, useVisitor } from "../data/database-context.ts";
 import { useLibraryStore } from "../store/library-store.ts";
 import { WAITING, readAgain } from "../store/queries.ts";
 import { deleteWaitingLink } from "../store/waiting-api.ts";
-import { WAITING_LINKS } from "./waiting-text.ts";
-
-const NOT_REMOVED_KEY = "waiting-link-not-removed";
 
 const NONE: WaitingLinks = { links: [], services: [] };
 
@@ -47,15 +42,7 @@ export function useWaitingLinks() {
 
   const remove = useCallback(
     async (url: string) => {
-      try {
-        await deleteWaitingLink(url, database);
-      } catch {
-        MESSAGES.showLast(NOT_REMOVED_KEY, {
-          text: WAITING_LINKS.notRemoved,
-          title: shownUrl(url),
-        });
-      }
-
+      await deleteWaitingLink(url, database);
       reload();
     },
     [database, reload],

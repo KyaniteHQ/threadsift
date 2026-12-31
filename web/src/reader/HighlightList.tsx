@@ -1,112 +1,76 @@
-import { memo, useCallback } from "react";
+import { useCallback } from "react";
 import type { MouseEvent } from "react";
 
 import type { Highlight } from "../../../src/core/contract/highlight-contract.ts";
 import { HIGHLIGHTS_TITLE, NOT_FOUND } from "../../../src/core/contract/reader-text.ts";
-import { reloadPage } from "../base/module-unavailable.ts";
-import { useGuard } from "../base/use-form.ts";
-import { OwnerOnly } from "../data/database-context.ts";
-import { AlertRegion } from "../frame/RetryRegions.tsx";
-import { Icon } from "../kit/Icon.tsx";
-import { QuoteText } from "../kit/QuoteText.tsx";
-import { Tooltip } from "../kit/Tooltip.tsx";
-import { LIST_KEY } from "./highlight-target.ts";
-import { HighlightAction } from "./HighlightAction.tsx";
+import { useVisitor } from "../data/database-context.ts";
+import { MarkedQuote } from "../kit/QuoteText.tsx";
+import { NOTE_TEXT_CLASS } from "../kit/text-class.ts";
 import { useHighlights } from "./highlights-context.ts";
-import { NO_HIGHLIGHTS, REMOVE_GROUP, named } from "./reader-text.ts";
-import { removeAndRefocus } from "./remove-and-refocus.ts";
+import { NOTE_CLASS, SIDE_HEADING_CLASS } from "./reader-class.ts";
+import { NO_HIGHLIGHTS } from "./reader-text.ts";
+
+const QUOTE_CLASS = "line-clamp-6 font-read text-body leading-ui wrap-anywhere";
 
 function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
-  const { remove, open, show } = useHighlights();
-  const { guard } = useGuard();
-  const { exact } = highlight.selector;
+  const { show } = useHighlights();
+  const visitor = useVisitor();
+  const { id, note, selector, status } = highlight;
+  const attached = status === "attached";
 
-  const showIt = useCallback((): void => {
-    show(highlight);
-  }, [show, highlight]);
-
-  const removeIt = useCallback(
-    (event: MouseEvent<HTMLButtonElement>): void => {
-      const entry = event.currentTarget.closest("li");
-
-      if (entry === null) return;
-
-      const { id, note } = highlight;
-      const viaKeyboard = event.detail === 0;
-      const box = { kind: "remove", key: LIST_KEY, ids: [id], anchor: entry, viaKeyboard } as const;
-
-      if (note.body !== null) {
-        event.stopPropagation();
-        open(box);
-
-        return;
-      }
-
-      guard(() =>
-        removeAndRefocus(entry, async () => (await remove(highlight, box)) === "removed"),
-      );
+  const showIt = useCallback(
+    ({ currentTarget }: Readonly<Pick<MouseEvent<HTMLElement>, "currentTarget">>): void => {
+      show(highlight, currentTarget);
     },
-    [guard, remove, open, highlight],
+    [show, highlight],
+  );
+
+  const quote = (
+    <span className={QUOTE_CLASS} dir="auto">
+      <MarkedQuote text={selector.exact} />
+    </span>
   );
 
   return (
-    <li className="hl-entry" data-highlight={highlight.id} tabIndex={-1}>
-      {highlight.status === "attached" ? (
-        <button type="button" className="hl-show" onClick={showIt}>
-          <span className="hl-quote" dir="auto">
-            <QuoteText text={exact} />
-          </span>
+    <li data-entry={id} tabIndex={-1}>
+      {attached || !visitor ? (
+        <button
+          type="button"
+          className="relative -my-3 block w-full py-3 text-start"
+          onClick={showIt}
+        >
+          {quote}
         </button>
       ) : (
-        <>
-          <p className="hl-quote" dir="auto">
-            <QuoteText text={exact} />
-          </p>
-          <p className="rd-note hl-gone">{NOT_FOUND}</p>
-        </>
+        quote
       )}
-      <OwnerOnly>
-        <Tooltip text={REMOVE_GROUP}>
-          <button
-            type="button"
-            className="btn btn-plain btn-icon hl-remove"
-            aria-label={named(REMOVE_GROUP, exact)}
-            onClick={removeIt}
-          >
-            <Icon name="close" className="ic" />
-          </button>
-        </Tooltip>
-      </OwnerOnly>
+      {note.body === null ? null : (
+        <p className={`mt-1.5 line-clamp-6 ${NOTE_TEXT_CLASS}`} dir="auto">
+          {note.body}
+        </p>
+      )}
+      {attached ? null : <p className="mt-1.5 text-meta text-muted">{NOT_FOUND}</p>}
     </li>
   );
 }
 
-export const HighlightList = memo(function HighlightList({
-  selectable,
-}: Readonly<{ selectable: boolean }>) {
-  const { items, failure } = useHighlights();
+export function HighlightList({ selectable }: Readonly<{ selectable: boolean }>) {
+  const { items } = useHighlights();
+
+  if (items.length === 0 && !selectable) return null;
 
   return (
-    <>
-      {items.length === 0 && !selectable ? null : (
-        <section className="rd-hl">
-          <h3 className="rd-h">{HIGHLIGHTS_TITLE}</h3>
-          {items.length === 0 ? (
-            <p className="hl-none">{NO_HIGHLIGHTS}</p>
-          ) : (
-            <ul role="list" className="hl-list">
-              {items.map((highlight) => (
-                <Entry key={highlight.id} highlight={highlight} />
-              ))}
-            </ul>
-          )}
-          <HighlightAction targetKey={LIST_KEY} />
-        </section>
+    <section>
+      <h2 className={SIDE_HEADING_CLASS}>{HIGHLIGHTS_TITLE}</h2>
+      {items.length === 0 ? (
+        <p className={NOTE_CLASS}>{NO_HIGHLIGHTS}</p>
+      ) : (
+        <ul role="list" className="grid gap-5">
+          {items.map((highlight) => (
+            <Entry key={highlight.id} highlight={highlight} />
+          ))}
+        </ul>
       )}
-      <AlertRegion
-        text={failure?.text ?? null}
-        retry={failure?.reloads === true ? reloadPage : null}
-      />
-    </>
+    </section>
   );
-});
+}

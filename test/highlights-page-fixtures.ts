@@ -1,7 +1,4 @@
-import {
-  HighlightsListResponseSchema,
-  HighlightsReadResponseSchema,
-} from "../src/core/contract/highlights-page-wire.ts";
+import { HighlightsPageResponseSchema } from "../src/core/contract/highlights-page-wire.ts";
 import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
 import type { SaveNoteRequest } from "../src/core/contract/note-contract.ts";
 import { atClock } from "./clock-fixtures.ts";
@@ -38,11 +35,11 @@ export const keepEach = (instance: Instance, itemId: number, passages: ReadonlyA
     await keepPassage(instance, itemId, passage);
   });
 
-export const pageOf = (instance: Instance, query = "") =>
-  instance.read("GET", `/api/highlights${query}`, HighlightsListResponseSchema);
+export const pageOf = (instance: Instance) =>
+  instance.read("GET", "/api/highlights", HighlightsPageResponseSchema);
 
 export const pageAfter = (instance: Instance, cursor: string) =>
-  instance.read("GET", `/api/highlights?cursor=${cursor}`, HighlightsReadResponseSchema);
+  instance.read("GET", `/api/highlights?cursor=${cursor}`, HighlightsPageResponseSchema);
 
 export const entryLines = (page: Awaited<ReturnType<typeof pageOf>>) =>
   page.entries.map(({ kind, id, text }) => `${kind}:${String(id)}:${text}`);

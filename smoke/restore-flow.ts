@@ -8,7 +8,7 @@ import {
 } from "../src/core/contract/item-route-wire.ts";
 import { PAGE_SIZE } from "../src/core/contract/paging.ts";
 import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
-import { NOTE_REPLACED } from "../web/src/reader/reader-text.ts";
+import { NOTE_REFUSALS } from "../web/src/reader/reader-text.ts";
 import { exportedThroughScreen, restoredThroughScreen } from "./backup-screen.ts";
 import { ARTICLE_LENGTH_FILLER, itemDetail, readyItem, removedItem } from "./saved-item.ts";
 import { keepParagraph, saveNote } from "./saved-page-flow.ts";
@@ -63,7 +63,7 @@ async function savedLibrary(request: APIRequestContext) {
 }
 
 export async function exportDeleteRestore(page: Page): Promise<void> {
-  const highlights = page.locator(".reader .hl-entry");
+  const highlights = page.locator("[data-entry]");
   const note = page.getByRole("textbox", { name: NOTE_TITLE, exact: true });
 
   const ids =
@@ -109,11 +109,11 @@ export async function exportDeleteRestore(page: Page): Promise<void> {
     expect(await savedLibrary(page.request)).toEqual(before);
     expect(await textsOfBothEnds(), "the text of the first and last Items").toEqual(texts);
     await other.goto(`/items/${String(first)}`);
-    await expect(other.locator(".reader .hl-entry:visible")).toContainText(HIGHLIGHTED);
+    await expect(other.locator("[data-entry]")).toContainText(HIGHLIGHTED);
   });
   await test.step("the first tab, which read the earlier library, is refused", async () => {
     expect(await saveNote(page, TYPED_NOTE), "the Note save from the first tab").toBe(412);
-    await expect(shownText(page, NOTE_REPLACED, { exact: true })).toBeVisible();
+    await expect(shownText(page, NOTE_REFUSALS.replaced, { exact: true })).toBeVisible();
     await expect(note).toHaveValue(TYPED_NOTE);
     expect((await itemDetail(page.request, first)).note.body, "the restored Note").toBeNull();
   });

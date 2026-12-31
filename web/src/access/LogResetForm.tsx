@@ -20,7 +20,7 @@ export function LogResetForm({
   issued: (reset: IssuedReset) => void;
 }>) {
   const timeId = useId();
-  const { code, revokeBox, busy, onSubmit } = useLogSubmit(issued);
+  const { code, revokes, setRevokes, busy, onSubmit } = useLogSubmit(revokeTokens, issued);
   useFocusOnMount(code.ref, write.status !== null);
 
   return (
@@ -34,7 +34,7 @@ export function LogResetForm({
             descriptionId={timeId}
             kind={CODE_INPUT}
           />
-          <ResetChoices revokeBox={revokeBox} defaultChecked={revokeTokens} disabled={busy} />
+          <ResetChoices revokes={revokes} setRevokes={setRevokes} disabled={busy} />
           <ResetSubmit notice={null} busy={busy} busyLabel={RESET.resetting} />
         </>
       )}

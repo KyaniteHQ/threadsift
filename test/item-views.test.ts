@@ -53,6 +53,10 @@ const ORDERED = {
   "posted-newest": (a, b) =>
     (b.postedAt ?? Number.NEGATIVE_INFINITY) - (a.postedAt ?? Number.NEGATIVE_INFINITY) ||
     newestId(a, b),
+  "new-first": (a, b) =>
+    Number(stateAt(a.at).opened) - Number(stateAt(b.at).opened) ||
+    b.savedAt - a.savedAt ||
+    newestId(a, b),
 } as const satisfies Readonly<Record<ItemSort, (a: Stored, b: Stored) => number>>;
 
 function countOf(counts: ReadonlyArray<{ key: string; count: number }>, key: string) {
@@ -163,7 +167,11 @@ it("container pages a view in each order and under each filter, and skips and re
   };
   const walks = [
     ...FILTERS.map((filters) => ({ view: ITEM_VIEWS[0], sort: ITEM_SORTS[0], filters })),
-    ...ITEM_SORTS.slice(1).map((sort) => ({ view: ITEM_VIEWS[0], sort, filters: {} })),
+    ...ITEM_SORTS.slice(1).map((sort) => ({
+      view: sort === "new-first" ? ("all" as const) : ITEM_VIEWS[0],
+      sort,
+      filters: {},
+    })),
     ...ITEM_VIEWS.slice(1).map((view) => ({ view, sort: ITEM_SORTS[0], filters: {} })),
   ];
   let reads = 0;
@@ -214,7 +222,9 @@ it("container pages a view in each order and under each filter, and skips and re
     const still = (ids: ReadonlyArray<number>) => ids.filter((id) => !changed.has(id));
 
     assert.ok(pages > 1, `${what} reads a second page`);
-    assert.equal(new Set(got).size, got.length, what);
+    const once = sort === "new-first" ? still(got) : got;
+
+    assert.equal(new Set(once).size, once.length, what);
     assert.deepEqual(still(got), still(want), what);
   });
 });

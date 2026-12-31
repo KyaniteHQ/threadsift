@@ -1,7 +1,6 @@
 import { TEXT, projectTree } from "../../../src/core/contract/text-projection.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
-
-const LEAD_PICTURE = "md-lead";
+import { LEAD_PICTURE_CLASS } from "./text-class.ts";
 
 const SHORT_LINE = 80;
 
@@ -48,7 +47,7 @@ export function rehypeLeadPicture(url: string) {
 
     if (!isBarePicture(lead, url) || mayBeCaption(next)) return tree;
 
-    const marked = { ...lead, properties: { ...lead.properties, className: LEAD_PICTURE } };
+    const marked = { ...lead, properties: { ...lead.properties, className: LEAD_PICTURE_CLASS } };
 
     return {
       ...tree,

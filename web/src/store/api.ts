@@ -1,10 +1,7 @@
-import type { ZodType } from "zod";
-
 import { refreshedOf } from "../../../src/core/contract/fetch-results.ts";
-import {
-  HighlightsListResponseSchema,
-  HighlightsPageResponseSchema,
-} from "../../../src/core/contract/highlights-page-wire.ts";
+import { HighlightsPageResponseSchema } from "../../../src/core/contract/highlights-page-wire.ts";
+import type { HighlightsPage } from "../../../src/core/contract/highlights-page-wire.ts";
+import type { ItemSort } from "../../../src/core/contract/item-contract.ts";
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import {
   ItemDetailResponseSchema,
@@ -14,12 +11,13 @@ import {
   RelatedPickResponseSchema,
   SavedItemResponseSchema,
 } from "../../../src/core/contract/item-route-wire.ts";
+import type { ItemList, ItemPage } from "../../../src/core/contract/item-route-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { SaveRefusalSchema } from "../../../src/core/contract/save-wire.ts";
 import type { UnsavedCode } from "../../../src/core/contract/waiting-contract.ts";
 import { call, parsedBody, parsedFrom, parsedOrGone, post, put } from "../base/calls.ts";
 import { queryOf } from "../base/filters.ts";
-import type { Filters, ListQuery } from "../base/filters.ts";
+import type { Filters } from "../base/filters.ts";
 import { RESTORING, callUnlessRestoring, isRestoring } from "../base/unavailable.ts";
 import type { Restoring } from "../base/unavailable.ts";
 import { DATABASE_WRITE_DEADLINE, PASTE_DEADLINE } from "../base/write-deadlines.ts";
@@ -59,32 +57,32 @@ export async function putOpened(id: number, database: string): Promise<boolean> 
   return ok;
 }
 
-function filteredReads<Query extends Filters>() {
-  return <List, Page>(path: string, list: ZodType<List>, page: ZodType<Page>) => ({
-    first: (filters: Readonly<Query>, signal: AbortSignal): Promise<List> =>
-      parsedFrom("GET", `${path}${queryOf(filters)}`, list, { signal }),
-    after: (filters: Readonly<Query>, cursor: string, signal: AbortSignal): Promise<Page> =>
-      parsedFrom("GET", `${path}${queryOf(filters, cursor)}`, page, { signal }),
+const LIST_SORT: ItemSort = "new-first";
+
+export function listPath(filters: Filters, cursor: string | null = null): string {
+  return `/api/v1/items${queryOf({ ...filters, sort: LIST_SORT, cursor })}`;
+}
+
+export function fetchItems(filters: Filters, signal: AbortSignal): Promise<ItemList> {
+  return parsedFrom("GET", listPath(filters), ItemListResponseSchema, { signal });
+}
+
+export function fetchItemsAfter(
+  filters: Filters,
+  cursor: string,
+  signal: AbortSignal,
+): Promise<ItemPage> {
+  return parsedFrom("GET", listPath(filters, cursor), ItemPageResponseSchema, { signal });
+}
+
+export function fetchHighlights(
+  cursor: string | null,
+  signal: AbortSignal,
+): Promise<HighlightsPage> {
+  return parsedFrom("GET", `/api/highlights${queryOf({ cursor })}`, HighlightsPageResponseSchema, {
+    signal,
   });
 }
-
-const ITEMS_PATH = "/api/v1/items";
-
-export function listPath(query: Readonly<ListQuery>): string {
-  return `${ITEMS_PATH}${queryOf(query)}`;
-}
-
-export const { first: fetchItems, after: fetchItemsAfter } = filteredReads<ListQuery>()(
-  ITEMS_PATH,
-  ItemListResponseSchema,
-  ItemPageResponseSchema,
-);
-
-export const { first: fetchHighlights, after: fetchHighlightsAfter } = filteredReads<Filters>()(
-  "/api/highlights",
-  HighlightsListResponseSchema,
-  HighlightsPageResponseSchema,
-);
 
 export async function saveLink({ url, replaces }: PasteTarget): Promise<SaveResult> {
   const response = await callUnlessRestoring(post(PASTE_DEADLINE), "/api/v1/items", {

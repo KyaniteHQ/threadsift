@@ -1,6 +1,9 @@
+import { BUTTONS_CLASS, MAIN_BUTTON_CLASS } from "../../../web/src/kit/button-class.ts";
+import { FIELD_CLASS, LABEL_CLASS } from "../../../web/src/kit/field-class.ts";
+import { POPUP_CLASS } from "../../../web/src/kit/popup-class.ts";
 import { instanceOrigin } from "../../lib/instance-origin.ts";
 import { deferWhileWorking, newestRequest } from "../../lib/newest-request.ts";
-import { element, helpButton, say } from "../../lib/page-look.ts";
+import { STATUS_CLASS, element, helpButton, say } from "../../lib/page-look.ts";
 import { loadSettings, saveSettings, tokenRefusal } from "../../lib/settings.ts";
 import type { Failure, Refusal, SettingsState } from "../../lib/settings.ts";
 import type { AddressCheck, ConfigView } from "../../lib/state.ts";
@@ -31,11 +34,27 @@ const CHECK_TEXT: Readonly<Record<AddressCheck, string>> = {
   "check-failed": TEXT.checkFailed,
 };
 
-const address = element("input", { id: "address", type: "url", autocomplete: "off" });
-const token = element("input", { id: "token", type: "password", autocomplete: "off" });
-const addressHint = element("p", { id: "address-hint", class: "ext-hint" }, TEXT.addressHint);
-const tokenHint = element("p", { id: "token-hint", class: "ext-hint" }, TEXT.tokenHint);
-const result = element("p", { id: "settings-result", class: "ext-status", role: "status" });
+const HINT_CLASS = `${POPUP_CLASS} m-auto max-w-panel p-4 text-text supports-[position-area:block-end]:ms-0 supports-[position-area:block-end]:me-2 supports-[position-area:block-end]:mt-1 supports-[position-area:block-end]:mb-0 supports-[position-area:block-end]:[position-area:block-end_span-inline-end]`;
+
+const address = element("input", {
+  id: "address",
+  type: "url",
+  autocomplete: "off",
+  class: FIELD_CLASS,
+});
+const token = element("input", {
+  id: "token",
+  type: "password",
+  autocomplete: "off",
+  class: FIELD_CLASS,
+});
+const addressHint = element("p", { id: "address-hint", class: HINT_CLASS }, TEXT.addressHint);
+const tokenHint = element("p", { id: "token-hint", class: HINT_CLASS }, TEXT.tokenHint);
+const result = element("p", {
+  id: "settings-result",
+  class: `${STATUS_CLASS} empty:absolute`,
+  role: "status",
+});
 
 type Saved = Extract<SettingsState, { kind: "saved" }>;
 
@@ -46,7 +65,11 @@ const fields: Readonly<Record<"address" | "token", SettingsField>> = {
   token: { input: token, hint: tokenHint },
 };
 
-const saveButton = element("button", { type: "submit", class: "btn btn-acc" }, TEXT.saveSettings);
+const saveButton = element(
+  "button",
+  { type: "submit", class: MAIN_BUTTON_CLASS },
+  TEXT.saveSettings,
+);
 
 let settings: SettingsState = { kind: "loading" };
 const beginSettings = newestRequest();
@@ -62,18 +85,18 @@ function changedSinceSubmit(): boolean {
 function field(label: string, input: HTMLElement, hint: HTMLElement): HTMLDivElement {
   return element(
     "div",
-    { class: "ext-field" },
+    { class: "grid gap-1" },
     element(
       "div",
-      { class: "ext-label" },
-      element("label", { for: input.id, class: "label" }, label),
+      { class: "flex items-center" },
+      element("label", { for: input.id, class: LABEL_CLASS }, label),
       helpButton(
         TEXT.helpAbout.replace("{name}", () => label),
         hint,
       ),
     ),
     hint,
-    element("div", { class: "field" }, input),
+    input,
   );
 }
 
@@ -238,10 +261,10 @@ token.addEventListener("input", fieldChanged);
 
 const form = element(
   "form",
-  { class: "ext-form" },
+  { class: "grid gap-4" },
   field(TEXT.addressLabel, address, addressHint),
   field(TEXT.tokenLabel, token, tokenHint),
-  element("div", { class: "ext-actions" }, saveButton),
+  element("div", { class: BUTTONS_CLASS }, saveButton),
   result,
 );
 

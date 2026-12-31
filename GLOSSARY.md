@@ -77,12 +77,8 @@ The daily job that asks X about every stored X post, removes what X no longer sh
 _Avoid_: Sweep, compliance job, sync
 
 **Threadsift bot**:
-The public Grok Bot template that saves links and answers Threadsift's webhook.
+The public Grok Bot template that saves links and answers Threadsift's webhook. The setting Grok Bot connects it in 4 steps.
 _Avoid_: Grok integration, assistant
-
-**Bot setup**:
-The page at `/bot-setup` that connects the Threadsift bot to an Instance.
-_Avoid_: Bot wizard, onboarding, integration page
 
 **Digest**:
 The agent's output for one Item, stored apart from the fetched content: clean title, Topic, Tags, Key points and the lines From the comments. A part with nothing to say is empty. A caller may send one with a Paste.
@@ -142,21 +138,9 @@ _Avoid_: Placeholder, removed comment
 The page that shows one Item in full.
 _Avoid_: Detail view, article view, Sheet, Reader pane
 
-**Contents**:
-The list of an Item's sections and headings beside the text of a wide Reader.
-_Avoid_: Table of contents, TOC, outline, section nav
-
-**Kept strip**:
-The line of an Item with its origin and, for a thread, the count of its comments and of those shown or kept.
-_Avoid_: Meta line, badge, header
-
-**Cover**:
-What stands in the place of a missing picture: a few of the Item's own words, or the mark of its Source, on the colour of its Topic.
-_Avoid_: Placeholder, generated image, thumbnail
-
 **Made picture**:
 The picture that Codex makes from the title and Tags of an Item that has none. A picture of the Item's own takes its place.
-_Avoid_: AI image, illustration, Cover
+_Avoid_: AI image, illustration
 
 **Author thread**:
 The chain of replies an X post's author wrote to their own post.
@@ -170,9 +154,13 @@ _Avoid_: Quote thread, quoted tweet, embed
 The state of an Item from the first time the owner opens its page, for good. Until then the Item is **New**.
 _Avoid_: Read, Unread, Started, Done, Read state
 
-**View**:
-Which Items the library lists: To read (the New ones) or All. A search on the page goes through both.
-_Avoid_: Tab, Read filter
+**To read** and **Read**:
+The two groups of the library: the New Items, then the Opened ones, each newest saved first. The HTTP API calls the choice between the New ones and all Items a `view`.
+_Avoid_: Inbox, archive, tab
+
+**Box**:
+The one field at the top of every page. Words search the library, links are saved.
+_Avoid_: Paste box, search field, omnibox
 
 ### Keeping
 
@@ -185,7 +173,7 @@ The owner's one free-text note on an Item.
 _Avoid_: Comment, annotation, memo
 
 **Highlights page**:
-The page that lists every Highlight and every Note across the library. Its search also finds a Highlight by the note on it, which stands under the quote.
+The page that lists every Highlight, with the note on it under the quote, and every Note across the library.
 _Avoid_: Clippings, journal, notebook
 
 **Export**:
@@ -207,15 +195,11 @@ _Avoid_: Import (of a zip), recovery, migration
 ### Settings
 
 **Setting**:
-One entry of the list on the Settings page, such as AI Provider, X posts or Backup.
+One row of the Settings page, such as AI, X posts or Backup, which says how the setting stands and opens in place.
 _Avoid_: Section, tab, preference pane
 
-**Sort order**:
-How the library orders its Items: Newest saved, Oldest saved or Newest posted. Each browser keeps its own.
-_Avoid_: Sort by, Ordering
-
 **Look settings**:
-The settings that change only appearance: Style, Text size, Text width and Card images. Browsers share them and Theme through the Instance, except Text size.
+The settings that change only appearance: Style, Text size, Text width and Pictures in the list. Browsers share them and Theme through the Instance, except Text size.
 _Avoid_: Preferences, theme settings
 
 **Style**:
@@ -223,5 +207,5 @@ One of four ways to draw the pages: Marker (the default), Desk, Field or Gallery
 _Avoid_: Skin, preset
 
 **Reset look**:
-The action that restores the default Look settings and leaves Sort order and Theme.
+The action that restores the default Look settings and leaves Theme.
 _Avoid_: Reset settings, restore defaults

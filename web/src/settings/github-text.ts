@@ -21,7 +21,6 @@ export const GITHUB_TEXT = {
   remove: "Remove token",
   removing: "Removing token…",
   removed: "Token removed",
-  removeNothing: "No token saved",
   invalidToken: `Enter at most ${groupedNumber(SECRET_INPUT_MAX)} characters: ASCII letters, digits and punctuation, with no spaces or line breaks.`,
   notConfigured: "Save a token first.",
   wrongToken: "GitHub rejected the token. Check it and save again.",

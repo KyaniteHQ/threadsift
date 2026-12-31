@@ -6,7 +6,7 @@ import {
   CliPreferenceSchema,
   CliProviderSchema,
   GROK_BOT_PROVIDER,
-} from "../../../core/contract/provider-families.ts";
+} from "../../../core/contract/ai-provider-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { settings } from "../../../core/schema/schema.ts";
 

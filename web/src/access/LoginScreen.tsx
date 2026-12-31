@@ -3,7 +3,9 @@ import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { LOGIN, OWNER_KEY } from "../base/access-text.ts";
 import { RESET_PATH } from "../base/address.ts";
 import { useFocusOnMount } from "../base/use-form.ts";
-import { AuthShell } from "../kit/AuthShell.tsx";
+import { AuthShell, DoorTitle } from "../kit/AuthShell.tsx";
+import { FORM_LINK_CLASS } from "../kit/button-class.ts";
+import { FORM_CLASS } from "../kit/form-class.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { OwnerKeyField, UsernameHint } from "../kit/OwnerKeyField.tsx";
 import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
@@ -26,12 +28,16 @@ export function LoginScreen({
 
   return (
     <AuthShell>
-      <div className="stack">
-        <h1 className="door-title door-lead">{LOGIN.heading}</h1>
+      <div className={FORM_CLASS}>
+        <DoorTitle>{LOGIN.heading}</DoorTitle>
         {notice === undefined ? null : <p>{notice}</p>}
         <SettledAnnouncement text={notice ?? ""} />
         {offered ? <PasskeySignIn signedIn={signedIn} /> : null}
-        <form className="stack" method="post" onSubmit={onSubmit}>
+        <form
+          className={`${FORM_CLASS} ${offered ? "mt-6" : ""}`}
+          method="post"
+          onSubmit={onSubmit}
+        >
           <UsernameHint />
           <OwnerKeyField
             field={key}
@@ -39,18 +45,16 @@ export function LoginScreen({
             shown={visibility.shown}
             toggle={visibility.toggle}
           />
-          <div className="acts">
-            <SwapButton
-              label={LOGIN.signIn}
-              busyLabel={LOGIN.signingIn}
-              busy={busy}
-              tone={offered ? "outlined" : "main"}
-            />
-            <InternalLink className="btn btn-quiet" to={RESET_PATH}>
-              {LOGIN.lost}
-            </InternalLink>
-          </div>
+          <SwapButton
+            label={LOGIN.signIn}
+            busyLabel={LOGIN.signingIn}
+            busy={busy}
+            tone={offered ? "plain" : "main"}
+          />
         </form>
+        <InternalLink className={FORM_LINK_CLASS} to={RESET_PATH}>
+          {LOGIN.lost}
+        </InternalLink>
       </div>
     </AuthShell>
   );

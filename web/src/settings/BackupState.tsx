@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
+import { NOTE_CLASS, PROBLEM_CLASS } from "../kit/form-class.ts";
 import { Icon } from "../kit/Icon.tsx";
 import { SequencedAnnouncement } from "../kit/SequencedAnnouncement.tsx";
-import { SETTING_NOTE } from "../kit/SettingParts.tsx";
 import { ANNOUNCE_SETTLE_MS } from "../kit/use-announcement.ts";
 
 export function BackupState({
@@ -28,10 +28,10 @@ export function BackupState({
         <>
           {working || text !== null ? (
             <span
-              className="flex items-center gap-s2 text-body"
+              className="flex items-center gap-2 text-body"
               aria-hidden={announced || undefined}
             >
-              {working ? <Icon name="spin" className="ic ic-s spin" /> : null}
+              {working ? <Icon name="spin" className="size-4 animate-spin" /> : null}
               {text}
             </span>
           ) : null}
@@ -47,7 +47,7 @@ function BackupLine({ text, failed }: Readonly<{ text: string | null; failed: bo
     <SequencedAnnouncement text={text ?? ""} phase={failed ? "failure" : "note"} failed={failed}>
       {(announced) =>
         text === null ? null : (
-          <p className={failed ? "fld-err" : SETTING_NOTE} aria-hidden={announced || undefined}>
+          <p className={failed ? PROBLEM_CLASS : NOTE_CLASS} aria-hidden={announced || undefined}>
             {text}
           </p>
         )

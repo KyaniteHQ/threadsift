@@ -2,7 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { CanonicalNumberTextSchema } from "../../../core/contract/canonical-number.ts";
-import { ErrorResponseSchema, TooLargeResponseSchema } from "../../../core/contract/error-wire.ts";
+import { TooLargeResponseSchema } from "../../../core/contract/error-wire.ts";
 import { MAX_ATTEMPTS } from "../../../core/contract/job-contract.ts";
 import {
   NewRestoreSchema,
@@ -17,6 +17,7 @@ import { access, PART_CAP } from "../../../http/access.ts";
 import {
   accessNote,
   accessRefusals,
+  errorBody,
   jsonBody,
   jsonRequest,
   noContent,
@@ -62,7 +63,7 @@ const createRestoreRoute = createRoute({
       StartedRestoreSchema,
       `A restore is waiting for its upload. Cut the zip into parts of \`partBytes\` (the last part holds the rest) and send each with \`PUT /api/restore/{id}/parts/{n}\`. \`bytes\` is at most ${String(RESTORE_MAX_BYTES / 1_000_000_000)} GB, and \`parts\` is \`bytes\` divided by \`partBytes\`, rounded up.`,
     ),
-    400: jsonBody(ErrorResponseSchema, WRONG_PARTS),
+    400: errorBody(WRONG_PARTS),
     ...accessRefusals(OWNER),
     409: jsonBody(
       restoreAnswerSchema("library-not-empty", "restore-open"),
@@ -98,9 +99,9 @@ const partRoute = createRoute({
     204: noContent(
       `The part is stored. Sending a part again while the upload is open replaces the previous selection. The body must be exactly \`partBytes\` (${String(PART_CAP.bytes)}) bytes, except the last part, which holds the rest.`,
     ),
-    400: jsonBody(ErrorResponseSchema, "The body is not the length this part must have."),
+    400: errorBody("The body is not the length this part must have."),
     ...accessRefusals(PART_OWNER),
-    404: jsonBody(ErrorResponseSchema, "No restore has this id, or it has no such part."),
+    404: errorBody("No restore has this id, or it has no such part."),
     409: jsonBody(
       restoreAnswerSchema("not-uploading"),
       "`code` is `not-uploading`: the upload closed before this part could be selected.",
@@ -122,7 +123,7 @@ const startRoute = createRoute({
       "`code` is `incomplete-upload`: a part is missing or the selection changed during Start. Check the upload and retry. Or `too-many-entries`: the zip lists more entries than this install target restores. The restore ends `failed` with `too-many-entries`, and Start tries to delete its parts. If that delete fails, the restore sweep deletes them later.",
     ),
     ...accessRefusals(OWNER),
-    404: jsonBody(ErrorResponseSchema, "No restore has this id."),
+    404: errorBody("No restore has this id."),
     409: jsonBody(
       restoreAnswerSchema("library-not-empty", "not-uploading"),
       `\`code\` is \`library-not-empty\`: ${LIBRARY_NOT_EMPTY} Or \`not-uploading\`: the restore is past its upload, because it is running, paused, cancelling, failed, cancelled or done.`,
@@ -145,7 +146,7 @@ const cancelRoute = createRoute({
       `The restore is \`cancelled\` at once and has no library record to undo, because it was waiting for its upload, it had written no library record (a refusal of the check included), or it was cancelled before. Its parts are deleted and the library stays as it is. A new restore is accepted once the library is empty.`,
     ),
     ...accessRefusals(OWNER),
-    404: jsonBody(ErrorResponseSchema, "No restore has this id."),
+    404: errorBody("No restore has this id."),
     409: jsonBody(
       restoreAnswerSchema("finished", "superseded"),
       "`code` is `finished`: the restore is done, so there is nothing to cancel. Or `superseded`: a newer restore exists, so only that one can be cancelled.",
@@ -166,7 +167,7 @@ const resumeRoute = createRoute({
     ),
     400: jsonBody(RestoreErrorSchema, RESUME_WITHOUT_PARTS),
     ...accessRefusals(OWNER),
-    404: jsonBody(ErrorResponseSchema, "No restore has this id."),
+    404: errorBody("No restore has this id."),
     409: jsonBody(
       restoreAnswerSchema("not-resumable", "superseded"),
       "`code` is `not-resumable`: the restore is not `paused`. A refusal of the check and a cancel cannot be resumed. Or `superseded`: a newer restore exists, so only that one can be resumed.",

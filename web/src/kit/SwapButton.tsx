@@ -1,59 +1,16 @@
-import type { ComponentProps, MouseEventHandler, Ref } from "react";
+import type { MouseEventHandler, Ref } from "react";
 
-import { useInSetting } from "../base/setting-context.ts";
+import { DANGER_BUTTON_CLASS, MAIN_BUTTON_CLASS, PLAIN_BUTTON_CLASS } from "./button-class.ts";
 import { Icon } from "./Icon.tsx";
-import { Tooltip } from "./Tooltip.tsx";
+import { SwapText } from "./SwapText.tsx";
 
-export const QUIET_BUTTON =
-  "btn btn-plain min-h-target min-w-target justify-items-start whitespace-normal text-start border-transparent px-0 text-body font-control underline underline-offset-[0.28em] [--button-over:transparent] hover:decoration-2";
-
-export const DANGER_BUTTON =
-  "btn min-h-target whitespace-normal border-warn px-s5 text-body font-control text-warn";
-
-export const MAIN_BUTTON =
-  "btn btn-acc min-h-target whitespace-normal px-s5 text-body font-control";
-
-export const OUTLINED_BUTTON = "btn min-h-target whitespace-normal px-s5 text-body font-control";
-
-const SETTING_CLASS = {
-  main: `${MAIN_BUTTON} swap`,
-  outlined: `${OUTLINED_BUTTON} swap`,
-  quiet: `${QUIET_BUTTON} swap`,
+const TONE_CLASS = {
+  main: MAIN_BUTTON_CLASS,
+  plain: PLAIN_BUTTON_CLASS,
+  danger: DANGER_BUTTON_CLASS,
 } as const;
 
-export type ButtonTone = keyof typeof SETTING_CLASS;
-
-const PAGE_CLASS = {
-  main: "btn btn-acc swap whitespace-normal",
-  outlined: "btn swap whitespace-normal",
-  quiet: "btn btn-quiet swap whitespace-normal",
-} as const satisfies Record<ButtonTone, string>;
-
-function Labels({
-  label,
-  busyLabel,
-  busy,
-  narrow,
-}: Readonly<{ label: string; busyLabel: string; busy: boolean; narrow: boolean }>) {
-  const working = narrow ? (
-    <span className="justify-self-center">
-      {busy ? <Icon name="spin" className="ic ic-s spin" /> : null}
-      <span className="vh">{busy ? busyLabel : null}</span>
-    </span>
-  ) : (
-    <span className={busy ? undefined : "swap-off"}>
-      <Icon name="spin" className="ic ic-s spin" />
-      {busyLabel}
-    </span>
-  );
-
-  return (
-    <>
-      <span className={busy ? "swap-off" : undefined}>{label}</span>
-      {working}
-    </>
-  );
-}
+export type ButtonTone = keyof typeof TONE_CLASS;
 
 export function SwapButton({
   ref,
@@ -61,46 +18,39 @@ export function SwapButton({
   busyLabel,
   busy,
   blocked = false,
-  type = "submit",
   onClick,
   tone = "main",
+  icon,
+  wide = false,
   describedBy,
-  reason,
-}: Pick<ComponentProps<typeof Labels>, "label" | "busyLabel" | "busy"> &
-  Readonly<{
-    ref?: Ref<HTMLButtonElement>;
-    blocked?: boolean;
-    type?: "submit" | "button";
-    onClick?: MouseEventHandler<HTMLButtonElement> | undefined;
-    tone?: ButtonTone | undefined;
-    describedBy?: string | undefined;
-    reason?: string | undefined;
-  }>) {
-  const inSetting = useInSetting();
-  const button = (
+}: Readonly<{
+  ref?: Ref<HTMLButtonElement>;
+  label: string;
+  busyLabel: string;
+  busy: boolean;
+  blocked?: boolean;
+  onClick?: MouseEventHandler<HTMLButtonElement> | undefined;
+  tone?: ButtonTone | undefined;
+  icon?: "key";
+  wide?: boolean;
+  describedBy?: string | undefined;
+}>) {
+  return (
     <button
       ref={ref}
-      type={type === "button" ? "button" : "submit"}
-      className={(inSetting ? SETTING_CLASS : PAGE_CLASS)[tone]}
+      type={onClick === undefined ? "submit" : "button"}
+      className={wide ? `${TONE_CLASS[tone]} w-full` : TONE_CLASS[tone]}
       onClick={onClick}
       aria-disabled={busy || blocked ? true : undefined}
       aria-describedby={describedBy}
-      formNoValidate={blocked && type === "submit" ? true : undefined}
+      formNoValidate={blocked && onClick === undefined ? true : undefined}
     >
-      <Labels
-        label={label}
-        busyLabel={busyLabel}
-        busy={busy}
-        narrow={inSetting && tone === "quiet"}
-      />
+      {icon === undefined ? null : <Icon name={icon} />}
+      {wide ? (
+        <span>{busy ? busyLabel : label}</span>
+      ) : (
+        <SwapText first={label} second={busyLabel} swapped={busy} />
+      )}
     </button>
-  );
-
-  return inSetting ? (
-    <Tooltip text={reason ?? ""} disabled={reason === undefined} help>
-      {button}
-    </Tooltip>
-  ) : (
-    button
   );
 }

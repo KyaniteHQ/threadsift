@@ -4,6 +4,8 @@ import type { SetupCodeProblem } from "../../../src/core/contract/setup-code.ts"
 import { SETUP } from "../base/access-text.ts";
 import { useField, useFocusOnMount, useSubmit } from "../base/use-form.ts";
 import { setUp } from "../data/access-api.ts";
+import { DoorTitle } from "../kit/AuthShell.tsx";
+import { FORM_CLASS, NOTE_CLASS } from "../kit/form-class.ts";
 import { FormField } from "../kit/FormField.tsx";
 import { SwapButton } from "../kit/SwapButton.tsx";
 import { CodeText } from "./CodeText.tsx";
@@ -48,18 +50,14 @@ export function CodeStep({
   const { busy, onSubmit } = useSubmit(run);
 
   return (
-    <form className="stack" method="post" aria-labelledby={titleId} onSubmit={onSubmit}>
-      <h1 id={titleId} className="door-title">
-        {SETUP.codeTitle}
-      </h1>
-      <div className="door-help">
-        <p>
-          <CodeText text={SETUP.codeWhereContainer} />
-        </p>
-        <p>
-          <CodeText text={SETUP.codeWhereWorker} />
-        </p>
-      </div>
+    <form className={FORM_CLASS} method="post" aria-labelledby={titleId} onSubmit={onSubmit}>
+      <DoorTitle id={titleId}>{SETUP.codeTitle}</DoorTitle>
+      <p className={NOTE_CLASS}>
+        <CodeText text={SETUP.codeWhereContainer} />
+      </p>
+      <p className={NOTE_CLASS}>
+        <CodeText text={SETUP.codeWhereWorker} />
+      </p>
       <FormField field={code} label={SETUP.codeLabel} kind={CODE_INPUT} />
       <SwapButton label={SETUP.create} busyLabel={SETUP.creating} busy={busy} />
     </form>

@@ -7,7 +7,12 @@ export function CodeText({ text }: Readonly<{ text: string }>) {
   let from = 0;
 
   for (const match of text.matchAll(CODE_NAMES)) {
-    parts.push(text.slice(from, match.index), <code key={match.index}>{match[0]}</code>);
+    parts.push(
+      text.slice(from, match.index),
+      <code key={match.index} className="font-code">
+        {match[0]}
+      </code>,
+    );
     from = match.index + match[0].length;
   }
 

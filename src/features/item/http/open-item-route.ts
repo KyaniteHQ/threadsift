@@ -1,13 +1,12 @@
 import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
-import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import {
   accessNote,
   accessRefusals,
-  jsonBody,
+  errorBody,
   libraryChangedResponse,
   noContent,
   restoringResponse,
@@ -29,7 +28,7 @@ const openItemRoute = createRoute({
     204: noContent(
       "The Item's `opened` is true, also when it already was. Its `revision` stays as it is.",
     ),
-    404: jsonBody(ErrorResponseSchema, "No Item has this id."),
+    404: errorBody("No Item has this id."),
     412: libraryChangedResponse("the Item stays as it is."),
     503: restoringResponse("the Item stays as it is."),
   },

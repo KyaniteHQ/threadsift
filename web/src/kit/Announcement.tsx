@@ -9,10 +9,10 @@ export function Announcement({
   const message = text === "" ? null : <span key={messageId}>{text}</span>;
   return (
     <>
-      <output className="vh" aria-live="polite">
+      <output className="sr-only" aria-live="polite">
         {failed ? null : message}
       </output>
-      <AssertiveNote as="div" className="vh">
+      <AssertiveNote as="div" className="sr-only">
         {failed ? message : null}
       </AssertiveNote>
     </>

@@ -3,7 +3,7 @@ import type { Loaded } from "../base/loaded.ts";
 import { fetchTokens } from "../data/access-api.ts";
 import { fetchAiSettings } from "../data/ai-api.ts";
 import { fetchPasskeys } from "../data/passkey-api.ts";
-import { fetchGrokBotSettings } from "../grok-bot/grok-bot-api.ts";
+import { fetchGrokBotAddress, fetchGrokBotSettings } from "../grok-bot/grok-bot-api.ts";
 import { fetchBotUpdate } from "./bot-update-api.ts";
 import { fetchDailyCopy } from "./daily-copy-api.ts";
 import { fetchExportStatus } from "./export-api.ts";
@@ -18,6 +18,7 @@ type SettingsReads = {
 const SETTINGS_READS: SettingsReads = {
   ai: fetchAiSettings,
   backup: fetchExportStatus,
+  botAddress: fetchGrokBotAddress,
   botUpdate: fetchBotUpdate,
   dailyCopy: fetchDailyCopy,
   github: fetchGithubSettings,

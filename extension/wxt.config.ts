@@ -1,5 +1,6 @@
 import { basename, dirname } from "node:path";
 
+import tailwindcss from "@tailwindcss/vite";
 import type { Plugin } from "vite";
 import { defineConfig } from "wxt";
 
@@ -40,7 +41,7 @@ const pageTitles: Plugin = {
 export default defineConfig({
   zip: { zipSources: false },
   vite: () => ({
-    plugins: [pageTitles],
+    plugins: [pageTitles, tailwindcss({ optimize: false })],
     build: { rolldownOptions: { output: { charset: "ascii" } } },
   }),
   manifest: ({ browser }) => {

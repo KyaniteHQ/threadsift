@@ -1,35 +1,27 @@
-import { useId, useMemo } from "react";
+import { useMemo } from "react";
 
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
+import { useVisitor } from "../data/database-context.ts";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
+import { Comments } from "./Comments.tsx";
 import type { DetailState } from "./detail-state.ts";
 import { HighlightsProvider } from "./Highlights.tsx";
-import type { SectionIds } from "./reader-sections.ts";
-import { Agent } from "./ReaderColumn.tsx";
-import { Contents } from "./ReaderContents.tsx";
+import { READER_GRID_CLASS } from "./reader-class.ts";
+import { MINE_LABEL } from "./reader-text.ts";
+import { ReaderDigest } from "./ReaderDigest.tsx";
 import { ReaderMine } from "./ReaderMine.tsx";
 import { Original } from "./ReaderOriginal.tsx";
 import { Related } from "./Related.tsx";
-import type { ContentsList } from "./use-contents.ts";
+import { RepositoryBlock } from "./RepositoryBlock.tsx";
 import type { DetailActions } from "./use-item-detail.ts";
 import { quoteLines } from "./x-quote-lines.ts";
 import { XAttributionScope } from "./XPostByline.tsx";
 
-function useSectionIds(): SectionIds {
-  const base = useId();
+const COLUMN_CLASS = "min-w-0 max-w-(--measure)";
 
-  return useMemo(
-    () => ({
-      keyPoints: `${base}key-points`,
-      fromComments: `${base}from-comments`,
-      post: `${base}post`,
-      related: `${base}related`,
-      comments: `${base}comments`,
-    }),
-    [base],
-  );
-}
+const SIDE_CLASS =
+  "mt-12 max-w-(--measure) lg:sticky lg:top-20 lg:row-span-2 lg:-m-1 lg:max-h-[calc(100dvh-8rem)] lg:self-start lg:overflow-y-auto lg:p-1";
 
 function useXAttribution(
   { id, source }: Readonly<Item>,
@@ -46,9 +38,8 @@ function useXAttribution(
 
 export function ReaderContent({
   item,
-  state,
+  state: { detail },
   actions,
-  contents,
   announce,
   tryAgain,
   now,
@@ -56,41 +47,36 @@ export function ReaderContent({
   item: Item;
   state: Extract<DetailState, { status: "ready" }>;
   actions: DetailActions;
-  contents: ContentsList;
   announce: (text: string) => void;
   tryAgain: RetryOpened;
   now: number;
 }>) {
-  const { detail } = state;
   const attribution = useXAttribution(item, detail);
-  const ids = useSectionIds();
+  const visitor = useVisitor();
+  const empty = visitor && detail.note.body === null && detail.highlights.items.length === 0;
 
   return (
-    <HighlightsProvider
-      item={item}
-      view={detail.highlights}
-      note={detail.note.body}
-      actions={actions}
-      announce={announce}
-    >
-      {contents.shown ? <Contents entries={contents.entries} ids={ids} /> : null}
-      <div className="rd-main">
-        <Agent item={item} detail={detail} ids={ids} tryAgain={tryAgain} />
-        <XAttributionScope value={attribution}>
-          <Original
-            announce={announce}
-            reload={actions.reload}
-            tryAgain={tryAgain}
-            item={item}
-            detail={detail}
-            now={now}
-            ids={ids}
-            onHeadings={contents.report}
-          />
-        </XAttributionScope>
+    <HighlightsProvider item={item} view={detail.highlights} actions={actions} announce={announce}>
+      <div className={READER_GRID_CLASS}>
+        <div className={COLUMN_CLASS}>
+          <ReaderDigest digest={detail.digest} comments={detail.comments} source={item.source} />
+          {detail.repository === null ? null : (
+            <RepositoryBlock repository={detail.repository} now={now} />
+          )}
+          <XAttributionScope value={attribution}>
+            <Original item={item} detail={detail} reload={actions.reload} announce={announce} />
+            <Comments item={item} detail={detail} announce={announce} tryAgain={tryAgain} />
+          </XAttributionScope>
+        </div>
+        {empty ? null : (
+          <aside aria-label={MINE_LABEL} className={SIDE_CLASS}>
+            <ReaderMine item={item} detail={detail} noteSaved={actions.noteSaved} />
+          </aside>
+        )}
+        <div className={`mt-12 empty:hidden lg:col-start-1 ${COLUMN_CLASS}`}>
+          <Related entries={detail.related} />
+        </div>
       </div>
-      <ReaderMine item={item} detail={detail} noteSaved={actions.noteSaved} />
-      <Related entries={detail.related} id={ids.related} />
     </HighlightsProvider>
   );
 }

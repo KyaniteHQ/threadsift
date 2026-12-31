@@ -98,7 +98,6 @@ export const OWNER_KEY = {
     "This key wasn’t activated in time, so it won’t work. If you saved it, delete it from your password manager.",
   refused:
     "This instance refused the key, so it won’t work. Another reset or a restart can cause this. If you saved it, delete it from your password manager.",
-  copyFailed: "The browser blocked copying. Copy the selected key from the field.",
 } as const;
 
 export const RESET = {
@@ -118,9 +117,11 @@ export const RESET = {
   codeExpired: "This reset code expired.",
   writeNew: "Write a new reset code",
   logWhere: "Open the container in your container tool and choose Logs, or run this in a terminal:",
+  logCommandLabel: "Command",
   logCommand: "podman logs threadsift",
   environmentStep:
     "Copy this line, add it to the container’s environment, and recreate the container.",
+  environmentLine: "Line",
   environmentRemove: "After the reset, remove that line and recreate the container.",
   secretCopy: "Copy this code.",
   secretOpen:
@@ -136,7 +137,6 @@ export const RESET = {
   ownHelp: "Enter the reset code that this instance already has in OWNER_RESET_CODE.",
   effect: "Resetting signs out every other browser and removes every passkey.",
   codeLabel: "Reset code",
-  copyFailed: "The browser blocked copying. Copy the selected code from the field.",
   button: "Reset owner key",
   resetRevoke: "Also revoke every agent token",
   resetting: "Resetting…",
@@ -213,8 +213,7 @@ export const SETTINGS = {
   tokenValue: "Token value",
   copy: "Copy",
   copied: "Copied",
-  copyFailed: "The browser blocked copying. Copy the selected token from the field.",
-  commandCopyFailed: "The browser blocked copying. Copy the selected command.",
+  copyFailed: "The browser blocked copying. Copy the selected text yourself.",
   done: "Close",
   lastUsed: "Last used {when}",
   neverUsed: "Never used",
@@ -227,10 +226,7 @@ export const SETTINGS = {
     "Revoke {count} tokens? Programs using them will lose access. This can’t be undone.",
   revokeOneAsk: "Revoke 1 token? Programs using it will lose access. This can’t be undone.",
   revokeAll: "Revoke all tokens",
-  revokeNamed: "Revoke {name}",
-  revokeEffect: "Programs using this token will lose access. This can’t be undone.",
-  revokeAsk: "Revoke {name}?",
-  revokeConfirm: "Revoke token",
+  revokeAsk: "Revoke {name}? Programs using it will lose access. This can’t be undone.",
   cancel: "Cancel",
   revokeFailed:
     "Couldn’t confirm whether {name} was revoked. Reload the page to check, or try again.",
@@ -246,6 +242,8 @@ export const SETTINGS = {
   budgetSave: "Save budget",
   budgetSaveFailed:
     "Couldn’t confirm whether the new daily budget was saved. Reload the page to check, or try again.",
+  sessions: "Sessions",
+  newToken: "New token",
   signOut: "Sign out",
   signingOut: "Signing out…",
   signOutAsk: "Sign out of every browser, including this one? Agent tokens keep working.",

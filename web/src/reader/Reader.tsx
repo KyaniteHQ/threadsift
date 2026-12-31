@@ -2,88 +2,109 @@ import { Suspense, useMemo, useState } from "react";
 import type { RefObject } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
+import { reloadPage } from "../base/module-unavailable.ts";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
 import type { ReaderControls } from "../frame/use-reader-controls.ts";
 import { DemoNotice } from "../kit/DemoNotice.tsx";
-import type { PanelState } from "../kit/use-panel.ts";
+import { Icon } from "../kit/Icon.tsx";
 import type { Look } from "../look/look.ts";
+import { LookPanel } from "../look/LookPanel.tsx";
+import { useOpened } from "../store/use-opened.ts";
 import { useArrivalCancel } from "./arrival-cancel.ts";
 import type { DetailState } from "./detail-state.ts";
+import { useTextReady } from "./post-text-module.tsx";
+import { BAR_LINK_CLASS, READER_BODY_CLASS } from "./reader-class.ts";
+import { OPEN_LABELS } from "./reader-text.ts";
 import { ReaderBar } from "./ReaderBar.tsx";
-import { ReaderBody } from "./ReaderBody.tsx";
-import { ReaderHead, ReaderLoading } from "./ReaderColumn.tsx";
-import { useContents } from "./use-contents.ts";
-import type { ContentsList } from "./use-contents.ts";
-import { useFocusMoved } from "./use-focus-moved.ts";
+import { ReaderContent } from "./ReaderContent.tsx";
+import { ReaderGhost } from "./ReaderGhost.tsx";
+import { ReaderHead } from "./ReaderHead.tsx";
+import { ReaderMore } from "./ReaderMore.tsx";
+import { ReaderNotices } from "./ReaderNotices.tsx";
+import { drawsMarkdown } from "./ReaderOriginal.tsx";
 import { useItemDetail } from "./use-item-detail.ts";
 import type { DetailActions } from "./use-item-detail.ts";
 
-function ReaderPending({
-  item,
-  now,
-  titleId,
-  focusTitle,
-  tryAgain,
-}: Readonly<{
-  item: Item;
-  now: number;
-  titleId: string;
-  focusTitle: boolean;
-  tryAgain: RetryOpened;
-}>) {
+const TEXT_FAILED: DetailState = { status: "failed" };
+
+interface PageProps {
+  readonly item: Item;
+  readonly controls: ReaderControls;
+  readonly state: DetailState;
+  readonly actions: DetailActions;
+  readonly tryAgain: RetryOpened;
+}
+
+type DrawnProps = PageProps & Readonly<{ now: number }>;
+
+function ReaderPage({ item, controls: { announce }, state, actions, now, tryAgain }: DrawnProps) {
   return (
-    <>
+    <article>
       <ReaderHead
         item={item}
-        detail={null}
+        tags={state.status === "ready" ? state.detail.tags : null}
         now={now}
-        titleId={titleId}
-        focusTitle={focusTitle}
-        loading
-        tryAgain={tryAgain}
+        ready={state.status !== "loading"}
       />
-      <div className="rd-state">
-        <ReaderLoading />
+      <div className={READER_BODY_CLASS}>
+        <ReaderNotices {...{ item, state, announce, tryAgain }} retry={actions.retry} />
+        {state.status === "ready" ? (
+          <ReaderContent {...{ item, state, actions, announce, tryAgain, now }} />
+        ) : null}
+        {state.status === "loading" ? <ReaderGhost /> : null}
       </div>
-    </>
+    </article>
   );
 }
 
-function ReaderCol({
-  item,
-  controls,
-  state,
-  actions,
-  contents,
-  titleId,
-  tryAgain,
-}: Readonly<{
-  item: Item;
-  controls: ReaderControls;
-  state: DetailState;
-  actions: DetailActions;
-  contents: ContentsList;
-  titleId: string;
-  tryAgain: RetryOpened;
-}>) {
+function LoadedPage(props: DrawnProps) {
+  const { item, state, actions } = props;
+  const textReady = useTextReady(state.status === "ready" && drawsMarkdown(state.detail));
+  const shown = textReady ? state : TEXT_FAILED;
+  const shownActions = useMemo(
+    () => (textReady ? actions : { ...actions, retry: reloadPage }),
+    [actions, textReady],
+  );
+
+  useOpened(shown.status === "ready" ? item : null);
+
+  return <ReaderPage {...props} state={shown} actions={shownActions} />;
+}
+
+const LOADING: DetailState = { status: "loading" };
+
+function ReaderMain(props: PageProps) {
   const [now] = useState(Date.now);
-  const moved = useFocusMoved();
-  const focusTitle = !moved;
+  const { item, controls, actions, tryAgain } = props;
 
   const pending = useMemo(
-    () => <ReaderPending {...{ item, now, titleId, focusTitle, tryAgain }} />,
-    [focusTitle, item, now, titleId, tryAgain],
+    () => <ReaderPage {...{ item, controls, actions, tryAgain, now }} state={LOADING} />,
+    [actions, controls, item, now, tryAgain],
   );
 
   return (
-    <div className="rd-col">
+    <main aria-busy={props.state.status === "loading"}>
       <Suspense fallback={pending}>
-        <ReaderBody
-          {...{ item, state, actions, contents, now, titleId, focusTitle, tryAgain }}
-          announce={controls.announce}
-        />
+        <LoadedPage {...props} now={now} />
       </Suspense>
-    </div>
+    </main>
+  );
+}
+
+function OriginalLink({ item }: Readonly<{ item: Item }>) {
+  const label = OPEN_LABELS[item.source];
+
+  return (
+    <a
+      className={BAR_LINK_CLASS}
+      aria-label={label}
+      href={item.originalUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <Icon name="external" />
+      <span className="hidden md:inline">{label}</span>
+    </a>
   );
 }
 
@@ -92,44 +113,28 @@ export function Reader({
   slot,
   controls,
   look,
-  titleId,
-  panel,
   tryAgain,
 }: Readonly<{
   item: Item;
   slot: RefObject<HTMLElement | null>;
   controls: ReaderControls;
   look: Look;
-  titleId: string;
-  panel: PanelState;
   tryAgain: RetryOpened;
 }>) {
   useArrivalCancel(slot);
 
   const { state, actions } = useItemDetail(item, controls.listed);
-  const contents = useContents(item, state, !look.wide);
-  const topic = item.digestTopicColor ?? "none";
 
   return (
-    <section className="reader" aria-labelledby={titleId} data-topic={topic}>
+    <div data-topic={item.digestTopicColor ?? "none"}>
       <DemoNotice />
-      <ReaderBar
-        item={item}
-        controls={controls}
-        look={look}
-        panel={panel}
-        listsComments={contents.listsComments}
-      />
-      <ReaderCol
-        item={item}
-        controls={controls}
-        state={state}
-        actions={actions}
-        contents={contents}
-        titleId={titleId}
-        tryAgain={tryAgain}
-      />
-    </section>
+      <ReaderBar close={controls.close}>
+        <LookPanel look={look} />
+        <OriginalLink item={item} />
+        <ReaderMore item={item} remove={controls.remove} tryAgain={tryAgain} />
+      </ReaderBar>
+      <ReaderMain {...{ item, controls, state, actions, tryAgain }} />
+    </div>
   );
 }
 

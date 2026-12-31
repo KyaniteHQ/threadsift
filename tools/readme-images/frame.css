@@ -1,6 +1,6 @@
-html,
 body {
-  margin: 0;
+  width: fit-content;
+  height: auto;
 }
 
 .stage {
@@ -8,12 +8,11 @@ body {
   display: grid;
   width: fit-content;
   grid-template-columns: repeat(var(--columns), auto);
-  gap: var(--s5);
-  box-sizing: border-box;
-  padding: calc(var(--s6) * 2);
+  gap: var(--spacing-6);
+  padding: var(--spacing-16);
   overflow: hidden;
-  background: var(--bg);
-  color: var(--text);
+  background: var(--color-bg);
+  color: var(--color-text);
 }
 
 .glow {
@@ -24,7 +23,7 @@ body {
 .glow.a {
   background: radial-gradient(
     70% 90% at 0% 0%,
-    color-mix(in oklab, var(--topic-4) 42%, transparent),
+    color-mix(in oklab, var(--color-topic) 42%, transparent),
     transparent 70%
   );
 }
@@ -32,7 +31,7 @@ body {
 .glow.b {
   background: radial-gradient(
     70% 90% at 100% 100%,
-    color-mix(in oklab, var(--topic-1) 38%, transparent),
+    color-mix(in oklab, var(--color-topic) 38%, transparent),
     transparent 70%
   );
 }
@@ -40,13 +39,13 @@ body {
 .window {
   position: relative;
   overflow: hidden;
-  border-radius: var(--s3);
+  border-radius: var(--spacing-3);
   box-shadow:
-    0 0 0 1px color-mix(in oklab, var(--text) 14%, transparent),
+    0 0 0 1px color-mix(in oklab, var(--color-text) 14%, transparent),
     0 2px 6px oklch(0 0 0 / 0.08),
     0 24px 60px oklch(0 0 0 / 0.3);
 }
 
 .window img {
-  display: block;
+  max-width: none;
 }

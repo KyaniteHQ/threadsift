@@ -6,7 +6,8 @@ import { SETTINGS } from "../base/access-text.ts";
 import { SCOPE_LABELS } from "../base/scope-text.ts";
 import { Alert } from "../kit/Alert.tsx";
 import { CheckOption } from "../kit/CheckOption.tsx";
-import { NamedPart, SETTING_ERROR, SETTING_NAME } from "../kit/SettingParts.tsx";
+import { LABEL_CLASS } from "../kit/field-class.ts";
+import { HelpTip } from "../kit/HelpTip.tsx";
 
 const SCOPE_HINTS = {
   read: SETTINGS.scopeHintRead,
@@ -53,18 +54,15 @@ export function ScopePicker({
   const nameId = useId();
 
   return (
-    <div className="fld">
-      <NamedPart name={SETTINGS.scopesLabel} help={ALL_HINTS}>
-        <span id={nameId} className={SETTING_NAME}>
+    <div>
+      <div className="flex min-h-11 items-center">
+        <span id={nameId} className={LABEL_CLASS}>
           {SETTINGS.scopesLabel}
         </span>
-      </NamedPart>
-      <fieldset
-        className="m-0 min-w-0 border-0 p-0"
-        aria-labelledby={nameId}
-        aria-describedby={error === null ? undefined : errorId}
-      >
-        <ul role="list" className="m-0 flex list-none flex-wrap gap-x-s5 p-0">
+        <HelpTip name={SETTINGS.scopesLabel} text={ALL_HINTS} />
+      </div>
+      <fieldset aria-labelledby={nameId} aria-describedby={error === null ? undefined : errorId}>
+        <ul role="list" className="flex flex-wrap gap-x-5">
           {SCOPES.map((scope) => (
             <ScopeOption
               key={scope}
@@ -75,7 +73,7 @@ export function ScopePicker({
           ))}
         </ul>
       </fieldset>
-      <Alert id={errorId} className={SETTING_ERROR} text={error} />
+      <Alert id={errorId} text={error} />
     </div>
   );
 }

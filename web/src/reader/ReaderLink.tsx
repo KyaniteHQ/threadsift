@@ -19,10 +19,6 @@ export function scoped(scope: string, id: string | undefined): string | undefine
 
 export type Generated = Pick<PartProps, "dir" | "id" | "className" | "children">;
 
-export function classed(base: string, extra: string | undefined): string {
-  return extra === undefined ? base : `${base} ${extra}`;
-}
-
 export function textOf(node: Readonly<HastNode>): string {
   return node.value ?? (node.children ?? []).map((inner) => textOf(inner)).join("");
 }
@@ -55,8 +51,8 @@ export function Link({
   return (
     <a
       id={id}
-      className={classed("il-a", className)}
-      data-address={address || undefined}
+      className={className}
+      dir={address ? "ltr" : undefined}
       href={href}
       target={inside ? undefined : "_blank"}
       rel={inside ? undefined : "noopener noreferrer"}

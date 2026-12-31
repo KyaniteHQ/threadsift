@@ -1,3 +1,3 @@
-export function readerTitleOf(element: Element): HTMLElement | null {
-  return element.closest(".reader")?.querySelector<HTMLElement>(".rd-title") ?? null;
+export function readerTitle(): HTMLElement | null {
+  return document.querySelector<HTMLElement>("[data-reader-title]");
 }

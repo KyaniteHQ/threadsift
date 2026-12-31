@@ -17,7 +17,7 @@ export function useNearEnd(
   useEffect(() => {
     if (!active) return NOTHING;
 
-    const rows = list.current?.querySelectorAll(".it");
+    const rows = list.current?.querySelectorAll("[data-key]");
     const last = items.length - 1;
 
     const watched = [Math.max(0, last - ROWS_BEFORE_END + 1), last].flatMap((at) => {

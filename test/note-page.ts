@@ -27,7 +27,7 @@ function Editor({
     field,
     saved: ignored,
   });
-  const { draft, pending, failed } = note;
+  const { draft, pending, refusal } = note;
 
   useLayoutEffect(() => {
     beforeEffects(note);
@@ -36,7 +36,7 @@ function Editor({
   return createElement(
     "p",
     null,
-    `${draft} ${pending ? "saving" : ""}${failed ? "failed" : ""}`,
+    `${draft} ${pending ? "saving" : ""}${refusal ?? ""}`,
     createElement("textarea", { ref: field }),
   );
 }

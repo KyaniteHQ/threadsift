@@ -1,5 +1,5 @@
+import type { SealedCredentialState } from "../../../src/core/contract/sealed-credential.ts";
 import { SECRET_INPUT_MAX } from "../../../src/core/contract/secret-input.ts";
-import { FIELD_TEXT } from "../base/text.ts";
 
 export const TOKEN = {
   name: "token",
@@ -9,4 +9,12 @@ export const TOKEN = {
   maxLength: SECRET_INPUT_MAX,
 } as const;
 
-export const SAVED_TOKEN = { ...TOKEN, placeholder: FIELD_TEXT.saved } as const;
+const SAVED = "A token is saved. Enter a new one to replace it.";
+
+export function tokenHint(state: SealedCredentialState): string | undefined {
+  return state === "saved" ? SAVED : undefined;
+}
+
+export function credentialOffers(state: SealedCredentialState) {
+  return { check: state === "saved" ? "verify" : null, removable: state !== "none" } as const;
+}

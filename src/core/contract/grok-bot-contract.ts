@@ -5,8 +5,6 @@ import { HOP_DEADLINE_MS } from "./request-waits.ts";
 import { SealedCredentialStateSchema, UnsealedCredentialStateSchema } from "./sealed-credential.ts";
 import { HeaderSecretSchema } from "./secret-input.ts";
 
-export const GROK_BOT_PING_KIND = "ping";
-
 export const THREADSIFT_BOT_TEMPLATE_URL = "https://x.ai/bot/oQiF1E7zmx2VTHQTOlyei";
 
 export const GROK_BOT_IN_FLIGHT = 10;
@@ -71,25 +69,6 @@ const GrokBotRefusedSchema = z.object({
 
 export const GrokBotSaveResponseSchema = z.union([GrokBotViewSchema, GrokBotRefusedSchema]);
 
-const GROK_BOT_RESULTS = [
-  "ok",
-  "wrong-key",
-  "not-found",
-  "bot-error",
-  "unreachable",
-  "timeout",
-  "refused",
-  "not-configured",
-  "secret-missing",
-  "unreadable",
-] as const;
-
-const GrokBotResultSchema = z.enum(GROK_BOT_RESULTS);
-
-export type GrokBotResult = z.infer<typeof GrokBotResultSchema>;
-
-export const GrokBotTestSchema = z.object({ result: GrokBotResultSchema });
-
 const GrokBotTaskResultSchema = z.enum([
   "ok",
   "wrong-key",
@@ -149,7 +128,7 @@ export const VERIFY_DEADLINE_MS = VERIFY_WAIT_MS + HOP_DEADLINE_MS;
 export const GROK_BOT_FIRST = "Save an address and key under Grok Bot in Settings first.";
 
 export const GROK_BOT_IN_USE =
-  "Can’t remove Grok Bot while it’s the saved provider. Save another provider under AI Provider in Settings first.";
+  "Can’t remove Grok Bot while it’s the saved provider. Save another provider under AI in Settings first.";
 
 export const GROK_BOT_UNREADY = [
   "secret-missing",

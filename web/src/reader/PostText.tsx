@@ -1,22 +1,24 @@
-import { memo, useId, useMemo, useRef } from "react";
+import { memo, useId, useMemo } from "react";
 import type { ComponentProps } from "react";
 
 import { markPlugins } from "./highlight-marks.ts";
 import type { MarkSpan } from "./highlight-marks.ts";
 import { MarkdownTree } from "./MarkdownTree.tsx";
-import type { ReportHeadings } from "./post-headings.ts";
 import { usePostTextComponents } from "./PostTextComponents.tsx";
+import { TEXT_CLASS } from "./reader-class.ts";
 import { FOOTNOTES_LABEL, footnoteBackLabel } from "./reader-text.ts";
 import { FootnoteScope } from "./ReaderLink.tsx";
 import { NO_IMAGES, PictureScope, usePictures } from "./StoredPicture.tsx";
 import type { SizedImages } from "./StoredPicture.tsx";
-import { usePostTextRoot } from "./use-post-text-root.ts";
+import { MARKDOWN_CLASS } from "./text-class.ts";
 
 const FOOTNOTES: ComponentProps<typeof MarkdownTree>["footnotes"] = {
   footnoteLabel: FOOTNOTES_LABEL,
   footnoteBackLabel,
-  footnoteLabelProperties: { className: ["vh"] },
+  footnoteLabelProperties: { className: ["sr-only"] },
 };
+
+const ROOT_CLASS = `grid grid-cols-[minmax(0,1fr)] gap-5 ${TEXT_CLASS}`;
 
 export const PostText = memo(function PostText({
   text,
@@ -26,7 +28,6 @@ export const PostText = memo(function PostText({
   images = NO_IMAGES,
   headPicture = null,
   pasted = false,
-  onHeadings = null,
 }: Readonly<{
   text: string;
   targetKey: string;
@@ -35,9 +36,7 @@ export const PostText = memo(function PostText({
   images?: SizedImages;
   headPicture?: string | null;
   pasted?: boolean;
-  onHeadings?: ReportHeadings | null;
 }>) {
-  const root = useRef<HTMLDivElement>(null);
   const scope = useId();
 
   const { components, quotes } = usePostTextComponents(targetKey, pasted);
@@ -49,13 +48,17 @@ export const PostText = memo(function PostText({
     [spans, itemId, quotes, headPicture],
   );
 
-  usePostTextRoot(root, onHeadings);
-
   return (
-    <div ref={root} className="md" data-target={targetKey}>
+    <div className={ROOT_CLASS} data-target={targetKey}>
       <FootnoteScope value={scope}>
         <PictureScope value={pictures}>
-          <MarkdownTree text={text} parts={components} footnotes={options} rehypePlugins={rehype} />
+          <MarkdownTree
+            text={text}
+            parts={components}
+            classes={MARKDOWN_CLASS}
+            footnotes={options}
+            rehypePlugins={rehype}
+          />
         </PictureScope>
       </FootnoteScope>
     </div>

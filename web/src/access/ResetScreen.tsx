@@ -24,8 +24,7 @@ function ResetReveal({
     <OwnerKeyReveal
       value={ownerKey}
       title={OWNER_KEY.changed}
-      heading="h1"
-      className="door-title"
+      place="door"
       label={RESET.done}
       done={done}
       patient={patient}

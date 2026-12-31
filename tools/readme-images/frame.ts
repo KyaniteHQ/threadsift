@@ -3,10 +3,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { REPOSITORY_ROOT } from "../repository.ts";
+import { builtCss } from "../built-css.ts";
 import { SCALE } from "../sample-instance/rig.ts";
 import type { Rig } from "../sample-instance/rig.ts";
-import { MAGICK_MS } from "./shrink.ts";
 import type { Theme } from "./views.ts";
 
 const PNG_WIDTH_AT = 16;
@@ -14,6 +13,8 @@ const PNG_WIDTH_AT = 16;
 const STAGE_WIDTH = 4000;
 
 const QUALITY = "92";
+
+const MAGICK_MS = 60_000;
 
 function cssWidth(raw: string): number {
   return readFileSync(raw).readUInt32BE(PNG_WIDTH_AT) / SCALE;
@@ -27,7 +28,6 @@ interface Framed {
 }
 
 function pageOf({ raws, theme, columns = 1, width }: Framed): string {
-  const system = pathToFileURL(join(REPOSITORY_ROOT, "design", "system", "system.css")).href;
   const style = pathToFileURL(join(import.meta.dirname, "frame.css")).href;
   const windows = raws
     .map(
@@ -36,7 +36,7 @@ function pageOf({ raws, theme, columns = 1, width }: Framed): string {
     )
     .join("");
 
-  return `<!doctype html><link rel="stylesheet" href="${system}"><link rel="stylesheet" href="${style}"><body data-theme="${theme}"><div class="stage" id="stage" style="--columns: ${String(columns)}"><div class="glow a"></div><div class="glow b"></div>${windows}</div></body>`;
+  return `<!doctype html><html data-theme="${theme}"><style>${builtCss()}</style><link rel="stylesheet" href="${style}"><body><div class="stage" id="stage" style="--columns: ${String(columns)}"><div class="glow a" data-topic="4"></div><div class="glow b" data-topic="1"></div>${windows}</div></body></html>`;
 }
 
 export function requireMagick(): void {

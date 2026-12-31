@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 
 import { describe, it, onTestFinished } from "vitest";
 
-import { HighlightsListResponseSchema } from "../src/core/contract/highlights-page-wire.ts";
-import { NO_FILTERS } from "../web/src/base/filters.ts";
+import { HighlightsPageResponseSchema } from "../src/core/contract/highlights-page-wire.ts";
 import { useHighlightsPage } from "../web/src/highlights/use-highlights-page.ts";
 import { answering, drawnHook } from "./hook-page.ts";
 import { reactPage } from "./react-page.ts";
@@ -11,25 +10,17 @@ import { until } from "./until.ts";
 
 const pageOf = (id: number, next: string | null) =>
   Response.json(
-    HighlightsListResponseSchema.parse({
+    HighlightsPageResponseSchema.parse({
       entries: [
         {
           kind: "note",
           id,
           text: "A Note.",
           date: id,
-          item: {
-            id,
-            source: "article",
-            title: "A page",
-            topicColor: null,
-            image: null,
-            savedAt: id,
-          },
+          item: { id, source: "article", title: "A page" },
         },
       ],
       next,
-      counts: { sources: [], topics: [], tags: [], total: 3, highlights: 0, notes: 3 },
     }),
   );
 
@@ -37,7 +28,7 @@ describe("the Highlights page the owner reads", () => {
   const page = reactPage();
 
   async function opened() {
-    const { form, close } = await drawnHook(page, () => useHighlightsPage(NO_FILTERS));
+    const { form, close } = await drawnHook(page, () => useHighlightsPage());
 
     onTestFinished(close);
 

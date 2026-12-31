@@ -1,8 +1,5 @@
-import { useId } from "react";
-
 import { OWNER_KEY } from "../base/access-text.ts";
-import { useInSetting } from "../base/setting-context.ts";
-import { CopyableSecret } from "./CopyableSecret.tsx";
+import { Copyable } from "./Copyable.tsx";
 import { UsernameHint } from "./OwnerKeyField.tsx";
 
 function NewOwnerKeyFields({ value }: Readonly<{ value: string }>) {
@@ -11,7 +8,7 @@ function NewOwnerKeyFields({ value }: Readonly<{ value: string }>) {
       <UsernameHint />
       <input
         type="password"
-        className="vh"
+        className="sr-only"
         name="new-owner-key"
         autoComplete="new-password"
         tabIndex={-1}
@@ -23,21 +20,11 @@ function NewOwnerKeyFields({ value }: Readonly<{ value: string }>) {
 }
 
 export function ShownOwnerKey({ value }: Readonly<{ value: string }>) {
-  const helpId = useId();
-  const inSetting = useInSetting();
-
   return (
     <>
-      <p id={helpId} className={inSetting ? undefined : "fld-help"}>
-        {OWNER_KEY.save}
-      </p>
+      <p className="text-body">{OWNER_KEY.save}</p>
       <NewOwnerKeyFields value={value} />
-      <CopyableSecret
-        value={value}
-        label={OWNER_KEY.title}
-        helpId={helpId}
-        copyError={OWNER_KEY.copyFailed}
-      />
+      <Copyable label={OWNER_KEY.title} value={value} />
     </>
   );
 }

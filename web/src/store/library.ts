@@ -2,9 +2,8 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 
 import type { FilterCounts } from "../../../src/core/contract/filter-counts-contract.ts";
-import type { ItemSort } from "../../../src/core/contract/item-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
-import type { ListQuery } from "../base/filters.ts";
+import type { Filters } from "../base/filters.ts";
 import { usePaged } from "../base/list-paging.ts";
 import { useLoadedDatabase, useVisitor } from "../data/database-context.ts";
 import { regenerateDigest, saveLink } from "./api.ts";
@@ -20,7 +19,7 @@ import { useHidden } from "./use-hidden.ts";
 
 const NONE: ReadonlyArray<Item> = [];
 
-function useList(filters: ListQuery) {
+function useList(filters: Filters) {
   const { data: known = NONE } = useQuery(KNOWN);
   const read = useInfiniteQuery(listQuery(filters));
   const { pages, next, more, loadMore, retry } = usePaged(read, filters);
@@ -71,8 +70,8 @@ function useSave() {
   );
 }
 
-export function useLibrary(sort: ItemSort) {
-  const asked = useLibraryQuery(sort);
+export function useLibrary() {
+  const asked = useLibraryQuery();
   const { list, more, retry } = useList(asked.filters);
   const hidden = useHidden();
   const visible = useMemo(() => withoutHidden(list, (id) => hidden.has(id)), [hidden, list]);
@@ -82,7 +81,6 @@ export function useLibrary(sort: ItemSort) {
   return {
     ...asked,
     list: visible,
-    held: list.known,
     save: useSave(),
     more,
     retry,

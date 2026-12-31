@@ -2,7 +2,6 @@ import { use } from "react";
 import type { ComponentProps, ReactElement } from "react";
 
 import { unavailable } from "../base/module-unavailable.ts";
-import { HighlightAction } from "./HighlightAction.tsx";
 import { useSpans } from "./highlights-context.ts";
 import type { PostText } from "./PostText.tsx";
 
@@ -36,10 +35,5 @@ export function PostTextView({
   const { PostText } = loaded ?? use(loading);
   const spans = useSpans(targetKey);
 
-  return (
-    <>
-      <PostText {...props} targetKey={targetKey} spans={spans} />
-      <HighlightAction targetKey={targetKey} />
-    </>
-  );
+  return <PostText {...props} targetKey={targetKey} spans={spans} />;
 }

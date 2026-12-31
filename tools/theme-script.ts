@@ -1,12 +1,13 @@
 import type { Plugin } from "vite";
 
-import { DARK_SCHEME, PAGE_SETTINGS, STORAGE_KEY } from "../design/system/settings.ts";
+import { LOOK_ROWS } from "../design/system/settings-table.ts";
+import { DARK_SCHEME, STORAGE_KEY } from "../design/system/settings.ts";
 
 const SERVE_ADDRESS = "/theme-script.js";
 
 function themeScript(): string {
   const rows = JSON.stringify(
-    PAGE_SETTINGS.map((row) => ({
+    LOOK_ROWS.map((row) => ({
       key: row.key,
       attribute: row.attribute,
       default: row.default,

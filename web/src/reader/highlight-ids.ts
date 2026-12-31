@@ -12,6 +12,8 @@ export function markIds(mark: HTMLElement): Array<number> {
   return highlightIds(mark.dataset["highlights"] ?? "");
 }
 
+export const MARK_SELECTOR = "mark[data-highlights]";
+
 export function firstMarkOf(ids: ReadonlyArray<number>): HTMLElement | null {
   return ids.length === 0
     ? null

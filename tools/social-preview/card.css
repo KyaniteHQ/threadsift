@@ -1,64 +1,57 @@
-body {
-  margin: 0;
-}
-
-.app.card {
-  --card-top: calc(var(--s6) * 2 + var(--s2));
-  position: relative;
+.card {
+  --card-top: calc(var(--spacing-16) + var(--spacing-2));
 }
 
 .card-words {
   position: absolute;
   inset-block-start: var(--card-top);
-  inset-inline-start: calc(var(--s6) * 2.5);
+  inset-inline-start: var(--spacing-20);
   display: flex;
-  width: calc(var(--s6) * 13);
+  width: 26rem;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--s5);
-}
-
-.card-words p {
-  margin: 0;
+  gap: var(--spacing-6);
 }
 
 .card-icon {
-  width: calc(var(--s6) * 3);
+  width: 6rem;
 }
 
-.card-words .wordmark {
-  font-size: calc(var(--t-brand) * 3);
+.wordmark,
+.card-headline {
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-heading);
+  line-height: var(--leading-display);
+  letter-spacing: var(--tracking-display);
+}
+
+.wordmark {
+  font-size: calc(var(--text-brand) * 3);
 }
 
 .card-headline {
-  font-family: var(--f-display);
-  font-size: calc(var(--t-h2) * 1.5);
-  font-weight: var(--dw);
-  line-height: var(--lh-display);
-  letter-spacing: var(--display-tracking);
-  word-spacing: var(--display-word-spacing);
+  font-size: calc(var(--text-h2) * 1.5);
   text-wrap: balance;
 }
 
 .card-facts {
   align-self: stretch;
-  border-block-start: var(--hw) solid var(--line);
-  padding-block-start: var(--s5);
-  color: var(--muted);
-  font-family: var(--f-ui);
-  font-size: calc(var(--t-meta) * 2);
+  border-block-start: 1px solid var(--color-line);
+  padding-block-start: var(--spacing-6);
+  color: var(--color-muted);
+  font-size: calc(var(--text-meta) * 2);
 }
 
 .card-list {
   position: absolute;
   inset-block: var(--card-top) 0;
-  inset-inline-end: calc(var(--s6) * 2);
+  inset-inline-end: var(--spacing-16);
   overflow: hidden;
-  border: var(--hw) solid var(--line-2);
+  border: 1px solid var(--color-line);
   border-block-end: 0;
-  background: var(--surface);
+  background: var(--color-surface);
 }
 
 .card-list img {
-  display: block;
+  max-width: none;
 }

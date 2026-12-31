@@ -19,7 +19,7 @@ export function SignOut() {
       <MenuAction run={press} staysOpen>
         {running ? SETTINGS.signingOut : SETTINGS.signOut}
       </MenuAction>
-      <div className="px-s4">
+      <div className="px-5">
         <Alert text={failed ? SETTINGS.signOutFailed : null} />
       </div>
     </>

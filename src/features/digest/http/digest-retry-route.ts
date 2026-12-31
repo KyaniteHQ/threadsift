@@ -1,7 +1,6 @@
 import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
-import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import { ItemResponseSchema } from "../../../core/contract/item-route-wire.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
@@ -9,6 +8,7 @@ import { itemView } from "../../../http/item-view.ts";
 import {
   accessNote,
   accessRefusals,
+  errorBody,
   jsonBody,
   libraryChangedResponse,
   restoringResponse,
@@ -31,7 +31,7 @@ const retryDigestRoute = createRoute({
       ItemResponseSchema,
       "Queue a Digest over stored text, or return the unchanged Item when a Digest is already open, no text exists, or the Item holds a Digest that has not failed.",
     ),
-    404: jsonBody(ErrorResponseSchema, "No Item has this id."),
+    404: errorBody("No Item has this id."),
     412: libraryChangedResponse("no Digest is queued."),
     503: restoringResponse("no Digest is queued."),
   },

@@ -9,14 +9,12 @@ import type { Place } from "./place.ts";
 export const LIBRARY_PATH = "/";
 export const SETTINGS_PATH = "/settings";
 export const HIGHLIGHTS_PATH = "/highlights";
-export const BOT_SETUP_PATH = "/bot-setup";
 export const RESET_PATH = "/reset";
 
 export const SETTING_IDS = [
   "look",
   "ai",
   "grok-bot",
-  "threadsift-bot",
   "x-posts",
   "github",
   "backup",
@@ -28,13 +26,9 @@ export type SettingId = (typeof SETTING_IDS)[number];
 
 const SETTING_PREFIX = `${SETTINGS_PATH}/`;
 
-const PLAIN_PATHS = [BOT_SETUP_PATH, RESET_PATH] as const;
+const PLAIN_PATHS = [HIGHLIGHTS_PATH, RESET_PATH] as const;
 
-export type PagePath =
-  | (typeof PLAIN_PATHS)[number]
-  | typeof LIBRARY_PATH
-  | typeof HIGHLIGHTS_PATH
-  | typeof SETTINGS_PATH;
+export type PagePath = (typeof PLAIN_PATHS)[number] | typeof LIBRARY_PATH | typeof SETTINGS_PATH;
 
 export function settingPath(id: SettingId): string {
   return `${SETTING_PREFIX}${id}`;
@@ -56,18 +50,8 @@ function withShare(address: string, share: ShareArrival | null): string {
   return `${address}${address.includes("?") ? "&" : "?"}${names}`;
 }
 
-function filtersFor(path: string, search: string): Filters {
-  const filters = filtersOf(search);
-
-  return path === HIGHLIGHTS_PATH ? { ...filters, view: null } : filters;
-}
-
-export function withFilters(path: string, filters: Readonly<Filters>): string {
-  return `${path}${queryOf(filters)}`;
-}
-
-export function topicItemsPath(topic: string): string {
-  return withFilters(LIBRARY_PATH, { ...NO_FILTERS, view: "all", topic });
+export function libraryPath(filters: Partial<Filters>): string {
+  return `${LIBRARY_PATH}${queryOf({ ...NO_FILTERS, ...filters })}`;
 }
 
 interface Form {
@@ -92,9 +76,9 @@ function settingsForm(name: string): Form {
 function libraryForm(pathname: string, search: string): Form {
   const share = pathname === LIBRARY_PATH ? arrivalOf(search) : null;
 
-  if (share?.kind === "saved" && share.refreshed) return only(itemPath(share.id));
+  if (share?.kind === "saved") return only(share.refreshed ? itemPath(share.id) : LIBRARY_PATH);
 
-  const page = withFilters(LIBRARY_PATH, filtersOf(search));
+  const page = libraryPath(filtersOf(search));
 
   return { settled: page, arrived: withShare(page, share) };
 }
@@ -104,10 +88,6 @@ function formOf(address: string): Form {
   const pathname = written.replace(/(?<!\/)\/+$/u, "") || LIBRARY_PATH;
 
   if (PLAIN_PATHS.some((path) => path === pathname)) return only(pathname);
-
-  if (pathname === HIGHLIGHTS_PATH) {
-    return only(withFilters(pathname, filtersFor(pathname, search)));
-  }
 
   if (pathname === SETTINGS_PATH || pathname.startsWith(SETTING_PREFIX)) {
     return settingsForm(pathname.slice(SETTING_PREFIX.length));
@@ -156,8 +136,12 @@ export function returnAddress(candidate: string): string | null {
     : null;
 }
 
-export function arrivalAt(address: string): ShareArrival | null {
-  return pathOf(address) === LIBRARY_PATH ? arrivalOf(partsOf(address).search) : null;
+export type Prefill = Extract<ShareArrival, { readonly kind: "prefill" }>;
+
+export function arrivalAt(address: string): Prefill | null {
+  const arrival = pathOf(address) === LIBRARY_PATH ? arrivalOf(partsOf(address).search) : null;
+
+  return arrival?.kind === "prefill" ? arrival : null;
 }
 
 export function refined(address: string, to: string): string {
@@ -178,7 +162,7 @@ export function listAddress({
 }
 
 export function filtersAt(address: string): Filters {
-  return filtersFor(pathOf(address), partsOf(address).search);
+  return filtersOf(partsOf(address).search);
 }
 
 export function placeAt(address: string): Place | null {

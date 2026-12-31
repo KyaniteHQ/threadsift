@@ -14,7 +14,7 @@ Why Threadsift is built this way, and the vendor facts behind it, where the code
 The owner made these choices.
 
 - The four Styles are a trial, and one stays in the end. No setting changes a Style's faces or its accent, because every added option multiplies into looks nobody has seen.
-- Reading is a full page at every width: one address, one Back and one layout for each Style.
+- Reading is a full page at every width: one address, one Back and one layout for every Style.
 - Delete happens at once, with Undo and no question. There are no single-key shortcuts, because they clash with typing and with assistive software. There are no time estimates, because readers differ in speed. Lists and filters show no counts.
 - An Item is new or opened, and nothing makes an opened Item new again. The app does not track how far the owner read.
 

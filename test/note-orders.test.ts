@@ -5,7 +5,13 @@ import { describe, it } from "vitest";
 import type { NoteView, SaveNoteRequest } from "../src/core/contract/note-contract.ts";
 import { storedNoteBody } from "../src/core/contract/note-contract.ts";
 import type { NoteSaveResult } from "../web/src/data/keeping-api.ts";
-import { cleanNote, noteFlags, noteReducer, sendRevision } from "../web/src/reader/note-state.ts";
+import {
+  cleanNote,
+  isOver,
+  noteFlags,
+  noteReducer,
+  sendRevision,
+} from "../web/src/reader/note-state.ts";
 import type { NoteAction, NoteState } from "../web/src/reader/note-state.ts";
 
 const DEPTH = 9;
@@ -140,12 +146,10 @@ const STEPS: Record<string, Step> = {
   },
 };
 
-const over = ({ state }: World) => state.attempt === "replaced" || state.attempt === "gone";
+const idle = ({ state }: World) => {
+  const { dirty, pending } = noteFlags(state);
 
-const idle = (world: World) => {
-  const { dirty, pending } = noteFlags(world.state);
-
-  return !dirty && !pending && !over(world);
+  return !dirty && !pending && !isOver(state);
 };
 
 const press: Step = (world) =>
@@ -154,7 +158,7 @@ const press: Step = (world) =>
 function finished(world: World, presses = 3): boolean {
   const ended = served(SERVED.saved)(world) ?? served(SERVED.newer)(world) ?? world;
 
-  if (over(ended) || idle(ended)) return true;
+  if (isOver(ended.state) || idle(ended)) return true;
 
   const sent = presses === 0 ? null : press(ended);
 
@@ -170,7 +174,7 @@ const PROMISES: Record<string, (after: World, before: World, step: string) => bo
     before.unseen !== null &&
     before.server.body === before.unseen &&
     after.server.body !== before.server.body &&
-    after.state.attempt !== "replaced",
+    !isOver(after.state),
   "a screen waits while its save is out": (after) =>
     after.flying !== null && after.state.attempt !== "saving",
   "a save with no answer is not shown as done": ({ state }) =>

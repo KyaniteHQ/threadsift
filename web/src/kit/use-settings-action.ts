@@ -31,11 +31,10 @@ export type RunAction<Action extends string, Done extends Outcome = Outcome> = (
 export interface ActionButton<Action extends string> extends Labels {
   readonly action: Action;
   readonly blocked: boolean;
-  readonly hint?: string | undefined;
+  readonly reason?: string | undefined;
   readonly reasonId?: string | undefined;
   readonly onClick?: () => void;
   readonly tone?: ButtonTone;
-  readonly tip?: string | undefined;
 }
 
 function reduceFlow<Action extends string, Done extends Outcome>(
@@ -121,104 +120,81 @@ interface Labels {
 }
 
 interface ButtonSet<Check extends string> {
-  readonly check: Check;
+  readonly check: Check | null;
   readonly labels: Readonly<Record<"save" | "remove" | Check, Labels>>;
-  readonly unavailable: Readonly<Record<"save" | "remove" | Check, Unavailable>>;
-  readonly checkTip?: string;
-  readonly explainedBy?: string | undefined;
+  readonly removable: boolean;
+  readonly saveReason: string | null;
+  readonly checkReason?: string | null;
+  readonly problemId: string;
   readonly press: { readonly check: () => void; readonly remove: () => void };
-}
-
-function shownButton(labels: Labels, reason: Unavailable, explainedBy: string | undefined) {
-  if (reason === null) return { ...labels, blocked: false };
-
-  return {
-    ...labels,
-    blocked: true,
-    ...(explainedBy === undefined ? { hint: reason } : { reasonId: explainedBy }),
-  };
-}
-
-interface FormSet<Check extends string> extends Omit<ButtonSet<Check>, "press"> {
-  readonly failed: Readonly<Record<"save" | "remove" | Check, string>>;
-  readonly tasks: Readonly<Record<"save" | "remove" | Check, Task>>;
 }
 
 export function useActionButtons<Check extends string>({
   check,
   labels,
-  unavailable,
-  checkTip,
-  explainedBy,
+  removable,
+  saveReason,
+  checkReason = null,
+  problemId,
   press,
 }: Readonly<ButtonSet<Check>>) {
-  const { save: saveReason, remove: removeReason } = unavailable;
-  const checkReason = unavailable[check];
-
-  return useMemo<ReadonlyArray<ActionButton<"save" | "remove" | Check>>>(
-    () => [
+  return useMemo(() => {
+    const buttons: Array<ActionButton<"save" | "remove" | Check>> = [
       {
         action: "save",
-        ...shownButton(labels.save, saveReason, explainedBy),
+        ...labels.save,
+        blocked: saveReason !== null,
+        reasonId: saveReason === null ? undefined : problemId,
         tone: "main",
       },
-      {
+    ];
+
+    if (check !== null) {
+      buttons.push({
         action: check,
-        ...shownButton(labels[check], checkReason, explainedBy),
+        ...labels[check],
+        blocked: checkReason !== null,
+        reason: checkReason ?? undefined,
         onClick: press.check,
-        tone: "quiet",
-        tip: checkTip,
-      },
-      {
+        tone: "plain",
+      });
+    }
+
+    if (removable) {
+      buttons.push({
         action: "remove",
-        ...shownButton(labels.remove, removeReason, explainedBy),
+        ...labels.remove,
+        blocked: false,
         onClick: press.remove,
-        tone: "quiet",
-      },
-    ],
-    [
-      check,
-      labels,
-      saveReason,
-      checkReason,
-      checkTip,
-      removeReason,
-      explainedBy,
-      press.check,
-      press.remove,
-    ],
-  );
+        tone: "plain",
+      });
+    }
+
+    return buttons;
+  }, [check, removable, labels, saveReason, checkReason, problemId, press.check, press.remove]);
 }
 
-export function useActionForm<Check extends string>({
+interface FormSet<Check extends string> extends Omit<ButtonSet<Check>, "press" | "checkReason"> {
+  readonly failed: Readonly<Record<"save" | "remove" | Check, string>>;
+  readonly tasks: Readonly<{ save: Task; remove: Task; check?: Task }>;
+}
+
+const NO_CHECK: Task = () => Promise.resolve(null);
+
+export function useActionForm<Check extends string = never>({
   failed,
   tasks,
   ...buttonSet
 }: Readonly<FormSet<Check>>) {
-  const { check, unavailable } = buttonSet;
+  const { check, saveReason } = buttonSet;
   const { flow, run } = useActionFlow<"save" | "remove" | Check>(failed);
-
-  const submit = useAction({
-    run,
-    action: "save",
-    unavailable: unavailable.save,
-    task: tasks.save,
-  });
-
+  const submit = useAction({ run, action: "save", unavailable: saveReason, task: tasks.save });
   const checkNow = useAction({
     run,
-    action: check,
-    unavailable: unavailable[check],
-    task: tasks[check],
+    action: check ?? "save",
+    task: tasks.check ?? NO_CHECK,
   });
-
-  const removeNow = useAction({
-    run,
-    action: "remove",
-    unavailable: unavailable.remove,
-    task: tasks.remove,
-  });
-
+  const removeNow = useAction({ run, action: "remove", task: tasks.remove });
   const buttons = useActionButtons({
     ...buttonSet,
     press: { check: checkNow, remove: removeNow },

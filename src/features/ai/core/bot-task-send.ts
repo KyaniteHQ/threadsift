@@ -2,7 +2,7 @@ import type { SQL } from "drizzle-orm";
 
 import { failedAiTask, sentAiTask } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
 import type { AiRefusal } from "../../../core/contract/ai-contract.ts";
-import type { GrokBotResult, WebhookBody } from "../../../core/contract/grok-bot-contract.ts";
+import type { WebhookBody } from "../../../core/contract/grok-bot-contract.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
@@ -30,12 +30,14 @@ const REFUSAL_OF_RESULT = {
   "not-configured": "not-configured",
   "secret-missing": "secret-missing",
   unreadable: "secret-missing",
-} as const satisfies Readonly<Record<Exclude<GrokBotResult, "ok">, AiRefusal>>;
+} as const satisfies Readonly<Record<string, AiRefusal>>;
+
+type FailedResult = keyof typeof REFUSAL_OF_RESULT;
 
 async function failedSend(
   ports: Readonly<SendPorts>,
   { claim, taskId }: Readonly<Sending>,
-  failure: Readonly<{ result: Exclude<GrokBotResult, "ok">; status: number | null }>,
+  failure: Readonly<{ result: FailedResult; status: number | null }>,
 ): Promise<BotSend> {
   const reason = REFUSAL_OF_RESULT[failure.result];
 

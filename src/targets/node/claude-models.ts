@@ -1,7 +1,7 @@
 import { z } from "zod";
 
+import { AI_MODEL_MAX } from "../../core/contract/ai-provider-contract.ts";
 import type { ModelList } from "../../core/contract/ai-settings-contract.ts";
-import { AI_MODEL_MAX } from "../../core/contract/provider-families.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
 
 export const CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;

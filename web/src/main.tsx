@@ -27,9 +27,9 @@ const entered = enterRoute();
 
 void loadFaces(settings.style);
 preloadPage(pathOf(entered.address));
-askOpeningReads(entered.address, settings.sort);
-container.addEventListener("pointerover", preloadLinked);
-container.addEventListener("focusin", preloadLinked);
+askOpeningReads(entered.address);
+document.addEventListener("pointerover", preloadLinked);
+document.addEventListener("focusin", preloadLinked);
 
 createRoot(container).render(
   <StrictMode>

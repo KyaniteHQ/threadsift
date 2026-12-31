@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { flushSync } from "react-dom";
 
 import type { Highlight } from "../../../src/core/contract/highlight-contract.ts";
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
@@ -6,20 +7,21 @@ import { whenOnPage } from "../base/when-on-page.ts";
 import { firstMarkOf } from "./highlight-ids.ts";
 import { keyOf } from "./highlight-target.ts";
 import type { Reveal } from "./highlights-context.ts";
-import { scrollAndFocus } from "./jump-to-comments.ts";
 import { useArrival } from "./place-arrival.ts";
 import type { Arrival } from "./place-arrival.ts";
+import { READER, scrollAndFocus } from "./scroll-into.ts";
+import type { OpenBox } from "./use-highlight-box.ts";
 
-const FOLDED = ".cm-fold.folded";
-
-const READER = ".reader-slot";
-
-const NOTE = `${READER} :is(.nt-field, .rd-nt[tabindex])`;
+const NOTE = `${READER} [data-note]`;
 
 function shownMark(id: number): HTMLElement | null {
   const mark = firstMarkOf([id]);
 
-  return mark?.closest(FOLDED) === null ? mark : null;
+  return mark?.closest("[data-folded]") === null ? mark : null;
+}
+
+function commentRow(id: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`${READER} [data-comment="${CSS.escape(id)}"]`);
 }
 
 function whenInReader(selector: () => HTMLElement | null, then: (found: HTMLElement) => void) {
@@ -28,95 +30,91 @@ function whenInReader(selector: () => HTMLElement | null, then: (found: HTMLElem
   return reader === null ? NOTHING : whenOnPage(reader, selector, then);
 }
 
-type Shown = Readonly<{ reveal: Reveal; arriving: boolean }>;
+function revealOf({ id, target }: Readonly<Highlight>): Reveal {
+  return { id, key: keyOf(target) };
+}
 
-function usePlaceArrival(
-  items: ReadonlyArray<Highlight>,
-  noteShown: boolean,
-  reveal: (highlight: Readonly<Highlight>) => void,
-): void {
+function markedAt(place: Arrival["place"], items: ReadonlyArray<Highlight>): Highlight | null {
+  const highlight = place?.kind === "highlight" ? items.find(({ id }) => id === place.id) : null;
+
+  return highlight?.status === "attached" ? highlight : null;
+}
+
+export function useReveal(items: ReadonlyArray<Highlight>, open: OpenBox | null) {
   const arrival = useArrival();
+  const { end } = arrival;
+  const [reveal, setReveal] = useState<Reveal | null>(null);
+  const [arrived, setArrived] = useState<Arrival | null>(null);
 
-  const arrive = useEffectEvent(({ place, waiting, end }: Arrival): (() => void) => {
-    if (place === null || !waiting()) return NOTHING;
+  if (arrived !== arrival) {
+    const marked = arrival.waiting() ? markedAt(arrival.place, items) : null;
 
-    const reach = (selector: string) =>
-      whenInReader(
-        () => document.querySelector<HTMLElement>(selector),
-        (target) => {
-          if (!waiting()) return;
+    setArrived(arrival);
+    if (marked !== null) setReveal(revealOf(marked));
+  }
 
-          end();
-          scrollAndFocus(target, "center");
-        },
-      );
-
-    if (place.kind === "note") {
-      if (noteShown) return reach(NOTE);
+  const show = useCallback(
+    (highlight: Readonly<Highlight>, entry: HTMLElement): void => {
+      const { id, status } = highlight;
 
       end();
 
-      return NOTHING;
+      if (status === "attached") {
+        flushSync(() => {
+          setReveal(revealOf(highlight));
+        });
+      }
+
+      const mark = shownMark(id);
+
+      if (mark !== null) scrollAndFocus(mark);
+      open?.([id], mark ?? entry);
+    },
+    [end, open],
+  );
+
+  const showComment = useCallback(
+    (key: string): void => {
+      end();
+      flushSync(() => {
+        setReveal({ id: null, key });
+      });
+
+      const row = commentRow(key);
+
+      if (row !== null) scrollAndFocus(row);
+    },
+    [end],
+  );
+
+  const arrive = useEffectEvent(({ place, waiting }: Arrival): (() => void) => {
+    if (place === null || !waiting()) return NOTHING;
+
+    const marked = markedAt(place, items);
+
+    if (marked !== null) {
+      return whenInReader(
+        () => shownMark(marked.id),
+        (mark) => {
+          if (!waiting()) return;
+
+          end();
+          scrollAndFocus(mark);
+        },
+      );
     }
 
-    const highlight = items.find(({ id }) => id === place.id);
+    const target = document.querySelector<HTMLElement>(
+      place.kind === "note" ? NOTE : `${READER} [data-entry="${String(place.id)}"]`,
+    );
 
-    if (highlight === undefined) end();
-    else if (highlight.status === "attached") reveal(highlight);
-    else return reach(`.hl-entry[data-highlight="${String(highlight.id)}"]`);
+    end();
+    if (target !== null) scrollAndFocus(target);
 
     return NOTHING;
   });
 
   useEffect(() => arrive(arrival), [arrival]);
-}
 
-export function useReveal(items: ReadonlyArray<Highlight>, noteShown: boolean) {
-  const { waiting, end } = useArrival();
-  const [shown, setShown] = useState<Shown | null>(null);
-
-  const showAs = useCallback((highlight: Readonly<Highlight>, arriving: boolean): void => {
-    setShown({ reveal: { id: highlight.id, key: keyOf(highlight.target) }, arriving });
-  }, []);
-
-  const show = useCallback(
-    (highlight: Readonly<Highlight>): void => {
-      end();
-
-      showAs(highlight, false);
-    },
-    [end, showAs],
-  );
-
-  usePlaceArrival(
-    items,
-    noteShown,
-    useCallback(
-      (highlight) => {
-        showAs(highlight, true);
-      },
-      [showAs],
-    ),
-  );
-
-  useEffect(() => {
-    if (shown === null) return NOTHING;
-
-    const { reveal, arriving } = shown;
-
-    return whenInReader(
-      () => shownMark(reveal.id),
-      (mark) => {
-        if (arriving) {
-          if (!waiting()) return;
-
-          end();
-        }
-
-        scrollAndFocus(mark, "center");
-      },
-    );
-  }, [end, shown, waiting]);
-
-  return { reveal: shown?.reveal ?? null, show };
+  return { reveal, show, showComment };
 }

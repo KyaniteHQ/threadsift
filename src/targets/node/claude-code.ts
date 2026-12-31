@@ -8,7 +8,7 @@ import type {
   AiTaskRequest,
   ResolvedCliConnection,
 } from "../../core/contract/ai-contract.ts";
-import { CLAUDE_CODE_PROVIDER } from "../../core/contract/provider-families.ts";
+import { CLAUDE_CODE_PROVIDER } from "../../core/contract/ai-provider-contract.ts";
 import { PROBE_MS } from "../../core/contract/request-waits.ts";
 import { readOrAssume, report } from "../../core/kernel/failure-log.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";

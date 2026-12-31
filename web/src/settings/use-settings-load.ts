@@ -11,7 +11,8 @@ type Read = keyof SettingsViews;
 const READS: ReadonlyArray<readonly [Read, SettingId]> = [
   ["ai", "ai"],
   ["grokBot", "grok-bot"],
-  ["botUpdate", "threadsift-bot"],
+  ["botAddress", "grok-bot"],
+  ["botUpdate", "grok-bot"],
   ["x", "x-posts"],
   ["github", "github"],
   ["backup", "backup"],

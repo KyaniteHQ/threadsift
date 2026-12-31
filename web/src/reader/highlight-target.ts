@@ -3,11 +3,9 @@ import { CommentId } from "../../../src/core/contract/comment-id.ts";
 import type { Highlight, HighlightTarget } from "../../../src/core/contract/highlight-contract.ts";
 import type { MarkSpan } from "./highlight-marks.ts";
 
-export const BODY_SELECTOR = ".md[data-target]";
+export const BODY_SELECTOR = "[data-target]";
 
 export const POST_KEY = "#post";
-
-export const LIST_KEY = "#list";
 
 export function keyOf(target: Readonly<HighlightTarget>): string {
   return target.kind === "post" ? POST_KEY : target.commentId;

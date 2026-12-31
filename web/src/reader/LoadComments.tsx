@@ -2,7 +2,8 @@ import { useCallback } from "react";
 import type { MouseEvent } from "react";
 import { flushSync } from "react-dom";
 
-import { LOAD_MORE } from "../base/text.ts";
+import { TEXT_BUTTON_CLASS } from "../kit/button-class.ts";
+import { MORE_COMMENTS } from "./reader-text.ts";
 
 export function LoadComments({ id, load }: Readonly<{ id: string; load: (id: string) => void }>) {
   const open = useCallback(
@@ -17,8 +18,8 @@ export function LoadComments({ id, load }: Readonly<{ id: string; load: (id: str
   );
 
   return (
-    <button className="btn" type="button" onClick={open}>
-      {LOAD_MORE}
+    <button className={TEXT_BUTTON_CLASS} type="button" onClick={open}>
+      {MORE_COMMENTS}
     </button>
   );
 }

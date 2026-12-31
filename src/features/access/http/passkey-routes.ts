@@ -13,7 +13,14 @@ import {
 } from "../../../core/contract/passkey-wire.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
-import { accessRefusals, gated, jsonBody, jsonRequest, noContent } from "../../../http/openapi.ts";
+import {
+  accessRefusals,
+  errorBody,
+  gated,
+  jsonBody,
+  jsonRequest,
+  noContent,
+} from "../../../http/openapi.ts";
 import { IdParamSchema } from "../../../http/route-input.ts";
 import { senderOf } from "../../../http/sender.ts";
 import { sessionIdOf, sessionSent } from "../../../http/session-cookie.ts";
@@ -27,7 +34,6 @@ import {
   removePasskey,
   signInWithPasskey,
 } from "../core/passkeys.ts";
-import { errorBody } from "./access-contract.ts";
 
 const OWNER = access("owner", { cache: "no-store" });
 const ANYONE = access("anyone", { cache: "no-store" });

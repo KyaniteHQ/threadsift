@@ -3,17 +3,16 @@ import type { ReactNode } from "react";
 
 import { DEFAULTS } from "../design/system/settings.ts";
 import { NavigateContext } from "../web/src/base/navigate-context.ts";
-import { SettingsViewContext } from "../web/src/base/setting-context.ts";
+import { SettingContext } from "../web/src/base/setting-context.ts";
 import { DatabaseContext } from "../web/src/data/database-context.ts";
 import { ShellContext } from "../web/src/frame/shell-context.ts";
 import type { SignOutOwner } from "../web/src/frame/shell-context.ts";
+import { OpenSettingsContext } from "../web/src/settings/use-open-settings.ts";
 import { DATABASE } from "./react-page.ts";
 
 const LOOK = {
   ready: true,
-  narrow: false,
-  single: false,
-  wide: true,
+  dark: false,
   settings: DEFAULTS,
   unsaved: [],
   themeNote: null,
@@ -44,7 +43,15 @@ export function inSettings(
       createElement(
         ShellContext,
         { value: shell },
-        createElement(SettingsViewContext, { value: { shownId, report: () => {} } }, children),
+        createElement(
+          SettingContext,
+          { value: { id: shownId, shown: true } },
+          createElement(
+            OpenSettingsContext,
+            { value: { open: [shownId], toggle: () => {} } },
+            children,
+          ),
+        ),
       ),
     ),
   );

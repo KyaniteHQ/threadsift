@@ -1,12 +1,11 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
-import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import { FILE_ROUTE, ITEM_FILES_ROOT, itemFileKey } from "../../../core/contract/file-keys.ts";
 import { IMAGE_TYPES } from "../../../core/contract/image-type.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
-import { accessRefusals, cacheHeaderList, gated, jsonBody } from "../../../http/openapi.ts";
+import { accessRefusals, cacheHeaderList, errorBody, gated } from "../../../http/openapi.ts";
 import { notFound } from "../../../http/refusals.ts";
 import { servedImage } from "../core/image-serving.ts";
 
@@ -30,8 +29,7 @@ const imageRoute = createRoute({
       }),
     },
     ...accessRefusals(READER),
-    404: jsonBody(
-      ErrorResponseSchema,
+    404: errorBody(
       "The key is not a file key, no Item has it, or it is not a stored image of a published `media` row: an unpublished or superseded image, a temporary file, a post text file or any other object.",
     ),
   },

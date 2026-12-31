@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 
-import { LIBRARY_PATH, listAddress, pathOf } from "../base/address.ts";
+import { isItem, listAddress } from "../base/address.ts";
 import type { Route } from "../base/routing.ts";
-import { topmostModal } from "../base/topmost-modal.ts";
 import type { SearchKey } from "../frame/shell-context.ts";
 
 function isSearchKey({
@@ -19,14 +18,14 @@ export function useSearchKey({ now, navigate }: Pick<Route, "now" | "navigate">)
   const [wanted, setWanted] = useState(false);
 
   const press = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || !isSearchKey(event) || topmostModal() !== null) return;
-    if (event.target instanceof HTMLTextAreaElement) return;
+    if (event.defaultPrevented || !isSearchKey(event)) return;
+    if (event.target instanceof HTMLTextAreaElement && !("box" in event.target.dataset)) return;
 
     event.preventDefault();
 
-    const list = listAddress(now());
+    const entry = now();
 
-    navigate(pathOf(list) === LIBRARY_PATH ? list : LIBRARY_PATH);
+    if (isItem(entry.address)) navigate(listAddress(entry));
     setWanted(true);
   });
 

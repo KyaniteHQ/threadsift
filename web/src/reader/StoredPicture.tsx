@@ -4,10 +4,13 @@ import type { ReactNode } from "react";
 import { isImageRouteOf, keyOfFileRoute } from "../../../src/core/contract/file-keys.ts";
 import type { ImageSize } from "../../../src/core/contract/image-size.ts";
 import type { SizedImage } from "../../../src/core/contract/item-image.ts";
+import { useFailedPicture } from "../kit/use-failed-picture.ts";
 import { Mark } from "./Mark.tsx";
 import type { PartProps } from "./MarkdownTree.tsx";
 import { Link } from "./ReaderLink.tsx";
-import { useFailedPicture } from "./use-failed-picture.ts";
+import { LINK_CLASS } from "./text-class.ts";
+
+const TALLEST = "70dvh";
 
 interface StoredImage {
   readonly size: ImageSize;
@@ -50,7 +53,7 @@ function pictureLabel(href: string, alt: string | undefined): string {
 }
 
 function reservedWidth({ width, height }: Readonly<ImageSize>): string {
-  return `min(${width}px, calc(var(--media-max) * ${width} / ${height}))`;
+  return `min(${width}px, calc(${TALLEST} * ${width} / ${height}))`;
 }
 
 function marked(highlights: string | undefined, picture: ReactNode): ReactNode {
@@ -65,7 +68,11 @@ function PictureLink({
   const projectedAsPlaceholder = (alt ?? "") === "" && keyOfFileRoute(href) !== null;
 
   return (
-    <Link href={target} failedPicture={projectedAsPlaceholder ? href : undefined}>
+    <Link
+      className={LINK_CLASS}
+      href={target}
+      failedPicture={projectedAsPlaceholder ? href : undefined}
+    >
       {pictureLabel(href, alt)}
     </Link>
   );
@@ -92,11 +99,11 @@ function StoredPicture({
   }
 
   return (
-    <span className="rd-media">
+    <span className="block w-fit max-w-full bg-tint not-first:mt-3">
       {marked(
         highlights,
         <img
-          className="pic"
+          className="h-auto max-h-[70dvh] max-w-full object-contain object-top"
           src={href}
           alt={alt ?? ""}
           title={title}

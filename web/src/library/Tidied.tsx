@@ -5,6 +5,8 @@ import type { Tidying } from "../../../src/core/contract/tidying-contract.ts";
 import { MESSAGES } from "../base/messages.ts";
 import { useFocusOnMount } from "../base/use-form.ts";
 import { useLoadedDatabase, useVisitor } from "../data/database-context.ts";
+import { NOTICE_LINE_CLASS } from "../frame/layout-class.ts";
+import { TEXT_BUTTON_CLASS } from "../kit/button-class.ts";
 import { UNDO_LABEL } from "../store/delete-text.ts";
 import { useLibraryStore } from "../store/library-store.ts";
 import { TIDYINGS } from "../store/queries.ts";
@@ -21,7 +23,7 @@ function Undone({ kept }: Readonly<{ kept: number }>) {
   useFocusOnMount(line);
 
   return (
-    <p ref={line} tabIndex={-1}>
+    <p ref={line} tabIndex={-1} className="text-body outline-none">
       {undoneText(kept)}
     </p>
   );
@@ -33,6 +35,7 @@ function TidiedLine({
 }: Readonly<{ tidying: Tidying; undo: (id: number) => Promise<number | null> }>) {
   const [undoing, setUndoing] = useState<Undoing>("ready");
   const id = useId();
+  const { what, how } = tidiedText(tidying);
 
   if (typeof undoing === "object") return <Undone kept={undoing.kept} />;
 
@@ -48,12 +51,15 @@ function TidiedLine({
 
   return (
     <>
-      <p id={`${id}-line`}>{tidiedText(tidying)}</p>
+      <p id={`${id}-line`} className="text-body">
+        {what}
+        {how === null ? null : <span className="max-md:hidden">: {how}</span>}.
+      </p>
       <button
         id={`${id}-undo`}
         aria-labelledby={`${id}-undo ${id}-line`}
         type="button"
-        className="btn btn-quiet"
+        className={TEXT_BUTTON_CLASS}
         aria-disabled={undoing === "undoing" || undefined}
         onClick={() => {
           void press();
@@ -65,7 +71,7 @@ function TidiedLine({
   );
 }
 
-export function Tidied() {
+export function Tidied({ hidden }: Readonly<{ hidden: boolean }>) {
   const database = useLoadedDatabase();
   const { items } = useLibraryStore();
   const { data: tidyings = [], refetch } = useQuery({ ...TIDYINGS, enabled: !useVisitor() });
@@ -87,7 +93,7 @@ export function Tidied() {
   );
 
   return tidyings.map((tidying) => (
-    <div key={tidying.id} className="tidied">
+    <div key={tidying.id} className={hidden ? "hidden" : NOTICE_LINE_CLASS}>
       <TidiedLine tidying={tidying} undo={undo} />
     </div>
   ));

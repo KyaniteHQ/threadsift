@@ -1,10 +1,11 @@
 import { DEFAULTS } from "../../design/system/settings.ts";
-import { HIGHLIGHT_LABEL } from "../../web/src/reader/reader-text.ts";
+import { HIGHLIGHT_BOX } from "../../web/src/reader/reader-text.ts";
 import type { Instance } from "./instance.ts";
 import { HIGHLIGHTS } from "./library-articles.ts";
 import { SCALE } from "./rig.ts";
 import type { Rig } from "./rig.ts";
 import type { Ids } from "./seed-types.ts";
+import { selectText } from "./select-text.ts";
 import { sequence } from "./sequence.ts";
 import { onSignedInPage } from "./signed-in-page.ts";
 
@@ -19,36 +20,26 @@ export async function keepHighlights(
     { width: 1280, height: 800, scale: SCALE },
     DEFAULTS,
     async ({ page, settled }) => {
-      await sequence(HIGHLIGHTS, async ({ key, exact }) => {
+      await sequence(HIGHLIGHTS, async ({ key, exact, note }) => {
         await page.goto(`${instance.base}/items/${String(ids[key])}`);
         await page.getByText(exact.slice(0, 20)).first().waitFor();
         await settled();
-        await page.evaluate((text) => {
-          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-
-          for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-            const at = (node.textContent ?? "").indexOf(text);
-
-            if (at >= 0) {
-              const range = document.createRange();
-
-              range.setStart(node, at);
-              range.setEnd(node, at + text.length);
-              getSelection()?.removeAllRanges();
-              getSelection()?.addRange(range);
-              document.dispatchEvent(new Event("selectionchange"));
-              node.parentElement?.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-
-              return;
-            }
-          }
-        }, exact);
+        await selectText(page, exact);
         await page
-          .getByRole("button", { name: HIGHLIGHT_LABEL, exact: true })
+          .getByRole("button", { name: HIGHLIGHT_BOX.keep, exact: true })
           .evaluate((button) => {
             button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
           });
-        await page.getByRole("button", { name: "Remove" }).first().waitFor({ state: "attached" });
+
+        const mark = page.locator("mark", { hasText: exact.slice(0, 20) }).first();
+
+        await mark.waitFor();
+        if (note === undefined) return;
+        await mark.click();
+        await page.getByRole("button", { name: HIGHLIGHT_BOX.addNote, exact: true }).click();
+        await page.getByRole("textbox", { name: HIGHLIGHT_BOX.noteLabel }).fill(note);
+        await page.getByRole("button", { name: HIGHLIGHT_BOX.saveNote, exact: true }).click();
+        await page.locator("[data-entry]", { hasText: note }).waitFor();
       });
     },
   );

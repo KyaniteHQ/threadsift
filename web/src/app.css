@@ -1,29 +1,21 @@
-@layer components, utilities;
 @import "../../design/system/system.css";
-@import "../../design/system/smart-faces.css" layer(components);
-@import "../../design/system/theme.css";
-@import "./frame/frame.css" layer(components);
-@import "./frame/page.css" layer(components);
-@import "./access/access.css" layer(components);
-@import "./frame/page-parts.css" layer(components);
-@import "./access/door.css" layer(components);
-@import "./app/messages.css" layer(components);
-@import "./paste/paste.css" layer(components);
-@import "./library/library.css" layer(components);
-@import "./library/library-marker.css" layer(components);
-@import "./library/library-desk.css" layer(components);
-@import "./library/library-field.css" layer(components);
-@import "./library/library-gallery.css" layer(components);
-@import "./library/library-layouts.css" layer(components);
-@import "./library/waiting-links.css" layer(components);
-@import "./settings/settings.css" layer(components);
-@import "./highlights/highlights-page.css" layer(components);
-@import "./bot-setup/bot-setup-page.css" layer(components);
-@import "./kit/quote-text.css" layer(components);
-@import "./reader/reader.css" layer(components);
-@import "./reader/post-text.css" layer(components);
-@import "./reader/reader-layouts.css" layer(components);
-@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "../../design/system/faces/smart.css";
+
+@layer base {
+  html {
+    scrollbar-color: var(--color-edge) transparent;
+  }
+  body {
+    position: relative;
+    height: 100dvh;
+    overflow: clip;
+  }
+  #root {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+  }
+}
 
 @source "./**/*.tsx";
-@source "./base/float.ts";
+@source "./**/*-class.ts";

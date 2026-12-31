@@ -1,40 +1,44 @@
 import { memo, useId } from "react";
 
 import { itemPath } from "../../../src/core/contract/item-path.ts";
+import { UNTITLED } from "../../../src/core/contract/reader-text.ts";
 import type { Related as RelatedEntries } from "../../../src/core/contract/related-contract.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
-import { RELATED } from "./reader-text.ts";
+import { RELATED_TITLE } from "./reader-text.ts";
+import { ReaderSection } from "./ReaderSection.tsx";
 
 const Entry = memo(function Entry({ entry }: Readonly<{ entry: RelatedEntries[number] }>) {
   const reasonId = useId();
 
   return (
-    <li className="rel-entry">
-      <h4 className="rel-title" dir="auto">
-        <InternalLink className="rel-link" to={itemPath(entry.id)} aria-describedby={reasonId}>
-          {entry.title ?? RELATED.untitled}
+    <li className="relative">
+      <h3
+        dir="auto"
+        className="font-display text-row-read leading-row font-title tracking-row text-balance wrap-anywhere"
+      >
+        <InternalLink
+          className="no-underline underline-offset-4 after:absolute after:inset-0 hover:underline"
+          to={itemPath(entry.id)}
+          aria-describedby={reasonId}
+        >
+          {entry.title ?? UNTITLED}
         </InternalLink>
-      </h4>
-      <p id={reasonId} className="rel-reason" dir="auto">
+      </h3>
+      <p id={reasonId} dir="auto" className="mt-1 text-body text-muted wrap-anywhere">
         {entry.reason}
       </p>
     </li>
   );
 });
 
-export function Related({ entries, id }: Readonly<{ entries: RelatedEntries; id: string }>) {
-  if (entries.length === 0) return null;
-
-  return (
-    <section id={id} className="rel">
-      <h3 className="rd-h" tabIndex={-1}>
-        {RELATED.title}
-      </h3>
-      <ul role="list" className="rel-list">
+export function Related({ entries }: Readonly<{ entries: RelatedEntries }>) {
+  return entries.length === 0 ? null : (
+    <ReaderSection name={RELATED_TITLE}>
+      <ul role="list" className="grid gap-5">
         {entries.map((entry) => (
           <Entry key={entry.id} entry={entry} />
         ))}
       </ul>
-    </section>
+    </ReaderSection>
   );
 }

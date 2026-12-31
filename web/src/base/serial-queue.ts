@@ -1,6 +1,6 @@
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
 
-export type Serial = <T>(task: () => Promise<T>) => Promise<T>;
+type Serial = <T>(task: () => Promise<T>) => Promise<T>;
 
 export function serialQueue(): Serial {
   let tail: Promise<unknown> = Promise.resolve();

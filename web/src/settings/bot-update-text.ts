@@ -1,6 +1,7 @@
 import type { BotState } from "../../../src/core/contract/bot-install-contract.ts";
 
 export const BOT_UPDATE_TEXT = {
+  title: "Bot updates",
   versionLabel: "Bot version",
   expectedLabel: "Expected release",
   reportedLabel: "Last reported",

@@ -302,6 +302,8 @@ function useUploadOfEarlierVisit(
   }, []);
 }
 
+export type RestoreFlow = ReturnType<typeof useRestore>;
+
 export function useRestore() {
   const [followed, follow] = useState<number | null>(null);
   const accept = useAccept(followed);

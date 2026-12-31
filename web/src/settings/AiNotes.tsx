@@ -1,9 +1,10 @@
-import { GROK_BOT_PROVIDER } from "../../../src/core/contract/provider-families.ts";
-import type { CliProvider } from "../../../src/core/contract/provider-families.ts";
+import { GROK_BOT_PROVIDER } from "../../../src/core/contract/ai-provider-contract.ts";
+import type { CliProvider } from "../../../src/core/contract/ai-provider-contract.ts";
 import { settingPath } from "../base/address.ts";
 import type { AiView } from "../data/ai-api.ts";
+import { FORM_LINK_CLASS } from "../kit/button-class.ts";
+import { NOTE_CLASS, PROBLEM_CLASS } from "../kit/form-class.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
-import { SETTING_LINK, SETTING_NOTE } from "../kit/SettingParts.tsx";
 import { AI_TEXT, signedOutParts } from "./ai-text.ts";
 import type { useAiForm } from "./use-ai-form.ts";
 
@@ -13,7 +14,7 @@ function SignedOut({ provider }: Readonly<{ provider: CliProvider }>) {
   return (
     <>
       {before}
-      <code>{command}</code>
+      <code className="font-code">{command}</code>
       {after}
     </>
   );
@@ -28,7 +29,7 @@ export function ProviderNotes({
 
   const reason =
     form.saveReason === null ? null : (
-      <p id={saveReasonId} className={SETTING_NOTE}>
+      <p id={saveReasonId} className={PROBLEM_CLASS}>
         {provider === GROK_BOT_PROVIDER ? form.saveReason : <SignedOut provider={provider} />}
       </p>
     );
@@ -39,9 +40,9 @@ export function ProviderNotes({
     <>
       {reason}
       {view.providers.length === 1 && view.unavailable.length === 0 ? (
-        <p className={SETTING_NOTE}>{AI_TEXT.onlyGrokBot}</p>
+        <p className={NOTE_CLASS}>{AI_TEXT.onlyGrokBot}</p>
       ) : null}
-      <InternalLink className={SETTING_LINK} to={settingPath("grok-bot")}>
+      <InternalLink className={FORM_LINK_CLASS} to={settingPath("grok-bot")}>
         {AI_TEXT.grokBotLink}
       </InternalLink>
     </>

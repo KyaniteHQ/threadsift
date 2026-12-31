@@ -1,7 +1,7 @@
 import type { CliRecommendation } from "../../../core/contract/ai-contract.ts";
+import { GROK_BOT_PROVIDER } from "../../../core/contract/ai-provider-contract.ts";
+import type { CliProvider, Provider } from "../../../core/contract/ai-provider-contract.ts";
 import type { ModelList } from "../../../core/contract/ai-settings-contract.ts";
-import { GROK_BOT_PROVIDER } from "../../../core/contract/provider-families.ts";
-import type { CliProvider, Provider } from "../../../core/contract/provider-families.ts";
 import type { AiRuntime, CliRunner } from "../../../core/kernel/ai-runtime.ts";
 
 export function runnerFor(

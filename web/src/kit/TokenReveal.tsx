@@ -1,15 +1,16 @@
-import { useId } from "react";
+import { useId, useRef } from "react";
 
 import type { CreatedToken } from "../../../src/core/contract/access-wire.ts";
 import { SETTINGS } from "../base/access-text.ts";
 import { filled } from "../base/filled.ts";
 import { scopeList } from "../base/scope-text.ts";
-import { useInSetting } from "../base/setting-context.ts";
 import { SETTINGS_PAGE } from "../base/settings-text.ts";
+import { useFocusOnMount } from "../base/use-form.ts";
 import { useHiddenResult } from "../base/use-hidden-result.ts";
-import { CopyableSecret } from "./CopyableSecret.tsx";
-import { SETTING_H3, SETTING_REVEAL } from "./SettingParts.tsx";
-import { QUIET_BUTTON } from "./SwapButton.tsx";
+import { PLAIN_BUTTON_CLASS } from "./button-class.ts";
+import { Copyable } from "./Copyable.tsx";
+import { FORM_CLASS } from "./form-class.ts";
+import { RevealTitle } from "./RevealTitle.tsx";
 
 export type RevealedToken = Readonly<Pick<CreatedToken, "name" | "scopes"> & { value: string }>;
 
@@ -20,26 +21,21 @@ export function TokenReveal({
   done,
 }: RevealedToken & Readonly<{ done: () => void }>) {
   const titleId = useId();
-  const noteId = useId();
-  const inSetting = useInSetting();
+  const title = useRef<HTMLHeadingElement>(null);
 
+  useFocusOnMount(title);
   useHiddenResult(SETTINGS_PAGE.tokenReady);
 
   return (
-    <section className={inSetting ? SETTING_REVEAL : "reveal"} aria-labelledby={titleId}>
-      <h3 id={titleId} className={inSetting ? SETTING_H3 : "reveal-title"}>
+    <section className={FORM_CLASS} aria-labelledby={titleId}>
+      <RevealTitle place="setting" id={titleId} ref={title}>
         {filled(SETTINGS.revealTitleNamed, { name })}
-      </h3>
-      <p>{filled(SETTINGS.revealScopes, { scopes: scopeList(scopes) })}</p>
-      <p id={noteId}>{SETTINGS.revealPaste}</p>
-      <CopyableSecret
-        value={value}
-        label={SETTINGS.tokenValue}
-        helpId={noteId}
-        copyError={SETTINGS.copyFailed}
-        focus
-      />
-      <button type="button" className={inSetting ? QUIET_BUTTON : "btn btn-block"} onClick={done}>
+      </RevealTitle>
+      <p className="text-body">
+        {filled(SETTINGS.revealScopes, { scopes: scopeList(scopes) })} {SETTINGS.revealPaste}
+      </p>
+      <Copyable label={SETTINGS.tokenValue} value={value} />
+      <button type="button" className={`${PLAIN_BUTTON_CLASS} justify-self-start`} onClick={done}>
         {SETTINGS.done}
       </button>
     </section>

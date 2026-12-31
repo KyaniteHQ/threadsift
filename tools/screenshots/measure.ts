@@ -23,27 +23,19 @@ export const hiddenHeight = (): number =>
     ),
   );
 
-export function stretchApp([visible, full]: readonly [visible: number, full: number]): void {
-  const app = document.querySelector<HTMLElement>(".app");
-
-  app?.style.setProperty("--vh", `${String(visible)}px`);
-  app?.style.setProperty("height", `${String(full)}px`);
-}
-
 export function measure({ target, text, nearEdge }: Floors): Measured {
-  const root = document.querySelector(".app") ?? document.body;
+  const root = document.body;
   const width = document.documentElement.clientWidth;
 
   const labelLength = 32;
-  const unseen = ".vh, .skip, [inert], [aria-hidden='true']";
+  const unseen = ".sr-only, [inert], [aria-hidden='true']";
   const controls =
     "a[href], button, select, summary, textarea, input, [role='button'], [role='tab'], [role='switch'], [role='radio']";
   const inText = "a[href], mark, mark *";
-  const savedText = ".prose, .cm-text, blockquote";
+  const savedText = "[data-target], blockquote";
   const sentences = "p, h1, h2, h3, h4";
-  const ownScroll = "pre, pre *, :has(> table), :has(> table) *";
+  const ownScroll = "pre, pre *, [data-wide], [data-wide] *";
   const groups = "main, header, section, article, li, form, nav, aside";
-  const filled = ".btn:not(.btn-quiet)";
   const clear = "rgba(0, 0, 0, 0)";
   const range = document.createRange();
 
@@ -183,6 +175,12 @@ export function measure({ target, text, nearEdge }: Floors): Measured {
     );
   };
 
+  const inFilledControl = (element: Element) => {
+    const control = element.closest("a, button");
+
+    return control !== null && getComputedStyle(control).backgroundColor !== clear;
+  };
+
   const startsOf = (element: Element) => {
     range.selectNodeContents(element);
 
@@ -195,7 +193,7 @@ export function measure({ target, text, nearEdge }: Floors): Measured {
 
   const nearEdges = [...root.querySelectorAll(groups)].flatMap((group) => {
     const placed = (grouped.get(group) ?? []).flatMap((element) =>
-      element.closest(filled) === null ? [{ element, starts: startsOf(element) }] : [],
+      inFilledControl(element) ? [] : [{ element, starts: startsOf(element) }],
     );
 
     return placed.flatMap(({ element, starts }, index) => {

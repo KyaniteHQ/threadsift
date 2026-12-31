@@ -1,12 +1,11 @@
 import type { Context } from "hono";
 
 import type { AiTaskRow } from "../core/ai-tasks/ai-task-state.ts";
-import { ErrorResponseSchema } from "../core/contract/error-wire.ts";
 import type { Ports } from "../core/kernel/ports.ts";
 import { bearerOf, presentedToken } from "../features/access/core/bearer.ts";
 import { callbackTaskOf } from "../features/ai/core/callback-credential.ts";
 import { CHALLENGES, challengeOf } from "./bearer.ts";
-import { jsonBody } from "./openapi.ts";
+import { errorBody } from "./openapi.ts";
 import { ownerHasSession } from "./session-cookie.ts";
 
 const CREDENTIAL_REQUIRED = "A credential for this task is required";
@@ -55,12 +54,10 @@ export async function callbackTask(c: Context): Promise<AiTaskRow | Response> {
 }
 
 export const CREDENTIAL_REFUSALS = {
-  401: jsonBody(
-    ErrorResponseSchema,
+  401: errorBody(
     `${CREDENTIAL_REQUIRED}: the header is missing or malformed, the task does not exist (an \`id\` that is not a whole number counts), or the credential belongs to another task or to an earlier send of this task. The body is the same for all of them. \`WWW-Authenticate\` is \`${CHALLENGES.missing}\` when the call sent no bearer credential (no \`Authorization\` header, another scheme or an empty one) and \`${CHALLENGES.unknown}\` when it sent a bearer credential that matches no task.`,
   ),
-  403: jsonBody(
-    ErrorResponseSchema,
+  403: errorBody(
     `${CREDENTIAL_ONLY}: the call carries the owner's session or an agent token and no matching task credential.`,
   ),
 };

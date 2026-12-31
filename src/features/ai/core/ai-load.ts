@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 
 import type { ModelAi } from "../../../core/contract/ai-contract.ts";
-import { GROK_BOT_PROVIDER } from "../../../core/contract/provider-families.ts";
+import { GROK_BOT_PROVIDER } from "../../../core/contract/ai-provider-contract.ts";
 import type { ReadingLanguage } from "../../../core/contract/reading-language.ts";
 import type { AiPorts } from "../../../core/kernel/ports.ts";
 import { grokBotSettings } from "../../../core/schema/grok-bot-tables.ts";

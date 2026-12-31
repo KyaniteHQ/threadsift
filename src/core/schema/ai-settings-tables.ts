@@ -6,8 +6,8 @@ import {
   CliProviderSchema,
   GROK_BOT_PROVIDER,
   ProviderSchema,
-} from "../contract/provider-families.ts";
-import type { Provider } from "../contract/provider-families.ts";
+} from "../contract/ai-provider-contract.ts";
+import type { Provider } from "../contract/ai-provider-contract.ts";
 import { DEFAULT_READING_LANGUAGE } from "../contract/reading-language.ts";
 import type { ReadingLanguage } from "../contract/reading-language.ts";
 import { listed } from "./schema-checks.ts";

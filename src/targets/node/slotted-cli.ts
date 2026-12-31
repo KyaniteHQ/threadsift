@@ -8,7 +8,7 @@ import type {
   CliSelection,
   ResolvedCliConnection,
 } from "../../core/contract/ai-contract.ts";
-import type { CliProvider } from "../../core/contract/provider-families.ts";
+import type { CliProvider } from "../../core/contract/ai-provider-contract.ts";
 import type { CliRunner } from "../../core/kernel/ai-runtime.ts";
 import { report } from "../../core/kernel/failure-log.ts";
 import { answerWithin } from "./cli-process.ts";

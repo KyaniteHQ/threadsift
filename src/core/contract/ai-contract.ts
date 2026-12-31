@@ -1,7 +1,7 @@
 import { z } from "zod";
 
+import type { CliPreferenceSchema, CliProvider } from "./ai-provider-contract.ts";
 import { utf8Length } from "./encoding.ts";
-import type { CliPreferenceSchema, CliProvider } from "./provider-families.ts";
 
 export const CliRecommendationSchema = z
   .object({ model: z.string(), effort: z.string() })

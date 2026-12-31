@@ -1,13 +1,21 @@
 import { within } from "../../../core/contract/deadline.ts";
-import type { GrokBotResult } from "../../../core/contract/grok-bot-contract.ts";
 import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import { NetworkFailure } from "../../../core/kernel/network.ts";
 import type { Network, NetworkFailureReason } from "../../../core/kernel/network.ts";
 import type { ReadyGrokBot } from "./grok-bot-ready.ts";
 
+type PostResult =
+  | "ok"
+  | "wrong-key"
+  | "not-found"
+  | "bot-error"
+  | "timeout"
+  | "unreachable"
+  | NetworkFailureReason;
+
 interface GrokBotPost {
-  readonly result: GrokBotResult;
+  readonly result: PostResult;
   readonly status: number | null;
 }
 
@@ -19,7 +27,7 @@ const WRONG_KEY_STATUSES: ReadonlySet<number> = new Set([401, 403]);
 
 const NOT_FOUND = 404;
 
-function resultOfStatus(status: number): GrokBotResult {
+function resultOfStatus(status: number): PostResult {
   if (status === OK) return "ok";
 
   if (WRONG_KEY_STATUSES.has(status)) return "wrong-key";
@@ -30,7 +38,7 @@ function resultOfStatus(status: number): GrokBotResult {
 function resultOfFailure(
   reason: NetworkFailureReason | null,
   { deadline, signal }: Readonly<{ deadline: AbortSignal; signal: AbortSignal | null }>,
-): GrokBotResult {
+): PostResult {
   if (deadline.aborted) return "timeout";
 
   if (reason !== null) return reason;

@@ -33,3 +33,7 @@ it("a list shows the kept copy of each Item once, with why this search found it"
 
   assert.deepEqual(rowsOf(pages, [EDITED]), [{ ...EDITED, match }, OTHER]);
 });
+
+it("an Item opened from To read keeps its place until the list is read again", () => {
+  assert.deepEqual(rowsOf([{ items: [NEW, OTHER] }], [OTHER, OPENED]), [OPENED, OTHER]);
+});

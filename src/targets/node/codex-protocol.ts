@@ -2,8 +2,8 @@ import { z } from "zod";
 
 import { refusedAi } from "../../core/contract/ai-contract.ts";
 import type { AiExecution } from "../../core/contract/ai-contract.ts";
+import { AI_MODEL_MAX } from "../../core/contract/ai-provider-contract.ts";
 import { splitLines } from "../../core/contract/format.ts";
-import { AI_MODEL_MAX } from "../../core/contract/provider-families.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
 import { apiRefusal } from "./slotted-cli.ts";
 import type { ExitedEnd, SignIn } from "./slotted-cli.ts";

@@ -61,7 +61,28 @@ export default defineConfig({
     perf: "error",
     pedantic: "error",
   },
-  jsPlugins: [{ name: "threadsift", specifier: "./tools/checks/lint/index.ts" }],
+  jsPlugins: [
+    { name: "threadsift", specifier: "./tools/checks/lint/index.ts" },
+    "eslint-plugin-better-tailwindcss",
+  ],
+  settings: {
+    "better-tailwindcss": {
+      entryPoint: "web/src/app.css",
+      selectors: [
+        { kind: "attribute", name: "^className$", match: [{ type: "strings" }] },
+        {
+          kind: "variable",
+          name: String.raw`^\w+(_CLASS|Class)$`,
+          match: [{ type: "strings" }, { type: "objectValues" }],
+        },
+        {
+          kind: "callee",
+          name: "^element$",
+          match: [{ type: "objectValues", path: "^class$" }],
+        },
+      ],
+    },
+  },
   rules: {
     ...PRESET_RULES,
     "react/react-in-jsx-scope": "off",
@@ -106,8 +127,11 @@ export default defineConfig({
       },
     },
     {
-      files: ["web/src/paste/PasteCard.tsx", "web/src/reader/Tags.tsx"],
-      rules: { "jsx-a11y/prefer-tag-over-role": "off" },
+      files: ["web/src/**", "extension/**"],
+      rules: {
+        "better-tailwindcss/no-unknown-classes": "error",
+        "better-tailwindcss/no-conflicting-classes": "error",
+      },
     },
     { files: ["*.config.ts", "tools/**"], env: { node: true } },
     {

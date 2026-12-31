@@ -1,19 +1,11 @@
 import { useMemo } from "react";
 
-import type { ItemSort } from "../../../src/core/contract/item-contract.ts";
-import { listQueryOf, queryOf } from "../base/filters.ts";
-import type { ListQuery } from "../base/filters.ts";
-import { useVisitor } from "../data/database-context.ts";
+import { listedBy, queryOf } from "../base/filters.ts";
 import { useFilters } from "./use-filters.ts";
 
-export function useLibraryQuery(sort: ItemSort) {
-  const { filters: chosen, ...changes } = useFilters();
-  const visitor = useVisitor();
+export function useLibraryQuery() {
+  const { filters: chosen, searchText, search } = useFilters();
+  const filters = useMemo(() => listedBy(chosen), [chosen]);
 
-  const filters = useMemo<ListQuery>(
-    () => listQueryOf(visitor ? { ...chosen, view: "all" } : chosen, sort),
-    [chosen, sort, visitor],
-  );
-
-  return { ...changes, chosen, filters, query: queryOf(filters) };
+  return { chosen, searchText, search, filters, query: queryOf(filters) };
 }

@@ -17,7 +17,7 @@ export function hasLogo(source: Source): source is LogoSource {
 export function SourceLogo({ source, label }: Readonly<{ source: LogoSource; label?: string }>) {
   return (
     <svg
-      className="src-logo"
+      className="size-4 shrink-0 fill-current"
       viewBox="0 0 24 24"
       role={label === undefined ? undefined : "img"}
       aria-hidden={label === undefined ? "true" : undefined}

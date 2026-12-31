@@ -10,7 +10,7 @@ export function Marked({ text, words }: Readonly<{ text: string; words: Readonly
       {marks.map(({ at, end }, index) => (
         <Fragment key={at}>
           {text.slice(marks[index - 1]?.end ?? 0, at)}
-          <mark>{text.slice(at, end)}</mark>
+          <mark className="bg-hl text-on-hl">{text.slice(at, end)}</mark>
         </Fragment>
       ))}
       {text.slice(marks.at(-1)?.end ?? 0)}

@@ -1,28 +1,32 @@
 import { useCallback, useRef } from "react";
-import type { CSSProperties } from "react";
 
 import type { CommentNode } from "../../../src/core/contract/comment-view.ts";
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { COMMENTS_TITLE, STUB_TEXTS } from "../../../src/core/contract/reader-text.ts";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
+import { TEXT_BUTTON_CLASS } from "../kit/button-class.ts";
 import { Icon } from "../kit/Icon.tsx";
+import { CommentNote } from "./CommentNote.tsx";
+import { commentsSectionOf } from "./comments-section.ts";
+import type { CommentsSection } from "./comments-section.ts";
 import { useOpenOnReveal } from "./highlights-context.ts";
 import { KeptComment } from "./KeptComment.tsx";
 import { LoadComments } from "./LoadComments.tsx";
-import { commentsSectionOf } from "./reader-sections.ts";
-import type { CommentsSection } from "./reader-sections.ts";
-import { repliesLabel, repliesToggleLabel } from "./reader-text.ts";
-import { CommentNote } from "./ReaderNote.tsx";
+import { NOTE_CLASS } from "./reader-class.ts";
+import { REPLIES_TO, repliesLabel } from "./reader-text.ts";
+import { ReaderSection } from "./ReaderSection.tsx";
 import { useCommentPages } from "./use-comment-pages.ts";
 import type { Branch } from "./use-comment-pages.ts";
 
-function depthStyle(depth: number): CSSProperties {
-  return Object.fromEntries([["--d", depth]]);
-}
+const DEEPEST_INDENT = 4;
+
+const THREADS_CLASS = "mt-6 grid grid-cols-1 gap-8 first:mt-0";
+
+const REPLIES_CLASS = "mt-6 grid grid-cols-1 gap-6";
 
 function Stub({ kind }: Readonly<{ kind: keyof typeof STUB_TEXTS }>) {
-  return <p className="cm-stub">{STUB_TEXTS[kind]}</p>;
+  return <p className={NOTE_CLASS}>{STUB_TEXTS[kind]}</p>;
 }
 
 function Node({ node, source }: Readonly<{ node: CommentNode; source: Item["source"] }>) {
@@ -45,10 +49,10 @@ type RowProps = Readonly<{
 }>;
 
 function Row({ branch: { node, deferred }, load, source }: RowProps) {
-  return deferred ? (
-    <LoadComments id={node.id} load={load} />
-  ) : (
-    <Node node={node} source={source} />
+  return (
+    <div tabIndex={-1} className="outline-none" data-comment={node.id}>
+      {deferred ? <LoadComments id={node.id} load={load} /> : <Node node={node} source={source} />}
+    </div>
   );
 }
 
@@ -60,12 +64,13 @@ function Replies({
   if (branches.length === 0) return null;
 
   return (
-    <ol role="list" className="tree">
+    <ol role="list" className={REPLIES_CLASS}>
       {branches.map((branch) => (
-        <li key={branch.node.id} className="cm" style={depthStyle(branch.node.depth)}>
-          <div className="cm-row" tabIndex={-1}>
-            <Row branch={branch} load={load} source={source} />
-          </div>
+        <li
+          key={branch.node.id}
+          className={branch.node.depth <= DEEPEST_INDENT ? "ps-5 md:ps-8" : undefined}
+        >
+          <Row branch={branch} load={load} source={source} />
           <Replies branches={branch.replies} load={load} source={source} />
         </li>
       ))}
@@ -77,22 +82,23 @@ function holds({ node, replies }: Readonly<Branch>, id: string): boolean {
   return node.id === id || replies.some((reply) => holds(reply, id));
 }
 
-function FoldButton({
+function Fold({
   node,
+  count,
   open,
   toggle,
-}: Readonly<{ node: CommentNode; open: boolean; toggle: () => void }>) {
+}: Readonly<{ node: CommentNode; count: number; open: boolean; toggle: () => void }>) {
   const author = node.kind === "comment" ? node.author : null;
 
   return (
-    <button
-      type="button"
-      className="cm-toggle"
-      aria-expanded={open}
-      aria-label={repliesToggleLabel(author)}
-      onClick={toggle}
-    >
-      <Icon name={open ? "minus" : "plus"} className="ic" />
+    <button type="button" className={TEXT_BUTTON_CLASS} aria-expanded={open} onClick={toggle}>
+      {repliesLabel(count)}
+      {author === null ? null : (
+        <span className="sr-only">
+          {REPLIES_TO} <bdi>{author}</bdi>
+        </span>
+      )}
+      <Icon name="chevron" className={open ? "size-4 rotate-180" : "size-4"} />
     </button>
   );
 }
@@ -105,15 +111,12 @@ function Thread({ branch, load, source, count }: RowProps & Readonly<{ count: nu
     setOpen((now) => !now);
   }, [setOpen]);
 
-  const folds = !deferred && count > 0;
-
   return (
-    <li className={open ? "cm cm-thread" : "cm cm-thread shut"} style={depthStyle(node.depth)}>
-      <div className="cm-row" tabIndex={-1}>
-        <Row branch={branch} load={load} source={source} />
-        {open ? null : <p className="cm-hidden">{repliesLabel(count)}</p>}
-        {folds ? <FoldButton node={node} open={open} toggle={toggle} /> : null}
-      </div>
+    <li>
+      <Row branch={branch} load={load} source={source} />
+      {!deferred && count > 0 ? (
+        <Fold node={node} count={count} open={open} toggle={toggle} />
+      ) : null}
       {open ? <Replies branches={replies} load={load} source={source} /> : null}
     </li>
   );
@@ -125,23 +128,18 @@ function CommentTree({
   announce,
   tryAgain,
   nodes,
-  id,
 }: Readonly<{
   item: Item;
   announce: (text: string) => void;
   tryAgain: RetryOpened;
   section: CommentsSection;
   nodes: ReadonlyArray<CommentNode>;
-  id: string;
 }>) {
   const heading = useRef<HTMLHeadingElement>(null);
   const { branches, counts, load } = useCommentPages(nodes);
 
   return (
-    <section id={id} className="rd-comments">
-      <h3 ref={heading} className="rd-h" tabIndex={-1}>
-        {COMMENTS_TITLE}
-      </h3>
+    <ReaderSection name={COMMENTS_TITLE} heading={heading}>
       <CommentNote
         item={item}
         note={note}
@@ -152,7 +150,7 @@ function CommentTree({
         tryAgain={tryAgain}
       />
       {branches.length === 0 ? null : (
-        <ol role="list" className="tree">
+        <ol role="list" className={THREADS_CLASS}>
           {branches.map((branch) => (
             <Thread
               key={branch.node.id}
@@ -164,7 +162,7 @@ function CommentTree({
           ))}
         </ol>
       )}
-    </section>
+    </ReaderSection>
   );
 }
 
@@ -179,13 +177,11 @@ export function Comments({
   detail,
   announce,
   tryAgain,
-  id,
 }: Readonly<{
   item: Item;
   detail: ItemDetail;
   announce: (text: string) => void;
   tryAgain: RetryOpened;
-  id: string;
 }>) {
   const section = commentsSectionOf(detail);
 
@@ -197,7 +193,6 @@ export function Comments({
       tryAgain={tryAgain}
       announce={announce}
       nodes={detail.comments.nodes}
-      id={id}
     />
   );
 }

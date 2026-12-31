@@ -126,7 +126,11 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
 ];
 
 export const HIGHLIGHTS: ReadonlyArray<SeedHighlight> = [
-  { key: "stabilizers", exact: "Most rattle comes from a wire that is only half seated." },
+  {
+    key: "stabilizers",
+    exact: "Most rattle comes from a wire that is only half seated.",
+    note: "The space bar of the second board has exactly this.",
+  },
   { key: "backups", exact: "In eight months it found two things" },
 ];
 

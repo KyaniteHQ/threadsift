@@ -16,7 +16,7 @@ export const WaitSchema = z.object({ reason: z.enum(WAIT_REASONS), retryAt: z.nu
 
 export const COVER_CHARACTERS = 640;
 
-const HIGHLIGHT_LINE_DESCRIPTION = `\`highlightLine\` holds the first line of the newest Highlight, up to ${String(COVER_CHARACTERS)} Unicode code points, or null when the Item has no Highlight. Newest means the latest creation time, then the highest id. A passage that can no longer be found still counts. Grid cards share the title cell height, so a card with no Highlight can have space below its title beside a card with a Highlight.`;
+const HIGHLIGHT_LINE_DESCRIPTION = `\`highlightLine\` holds the first line of the newest Highlight, up to ${String(COVER_CHARACTERS)} Unicode code points, or null when the Item has no Highlight. Newest means the latest creation time, then the highest id. A passage that can no longer be found still counts.`;
 
 export const NameListSchema = z.array(z.string()).readonly();
 

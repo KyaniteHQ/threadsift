@@ -8,23 +8,20 @@ import { useLibraryStore } from "./library-store.ts";
 import type { ListState } from "./list-state.ts";
 import { pressedOf } from "./pressed-item.ts";
 import { survivorOf } from "./reading-order.ts";
-import type { Reading } from "./reading-order.ts";
 import { useHidden } from "./use-hidden.ts";
 import type { Heir } from "./use-return-focus.ts";
 
 export function useDeletion({
   list,
-  reading,
   route: { openId, visit, gone },
   heirRef,
 }: Readonly<{
   list: ListState;
-  reading: Reading;
   route: Route;
   heirRef: RefObject<Heir | null>;
 }>): (item: Item) => void {
   const { deletions } = useLibraryStore();
-  const latest = useLatest({ list, reading });
+  const latest = useLatest(list);
   const hidden = useHidden();
   const leaves = openId !== null && hidden.has(openId);
 
@@ -34,7 +31,7 @@ export function useDeletion({
 
   return useCallback(
     (item: Item): void => {
-      const id = survivorOf(latest.current.reading, latest.current.list, item.id);
+      const id = survivorOf(latest.current, item.id);
 
       if (deletions.press(pressedOf(item))) heirRef.current = { id };
     },

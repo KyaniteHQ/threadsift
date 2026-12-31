@@ -1,16 +1,17 @@
 import { vi } from "vitest";
 
-import type { Item } from "../src/core/contract/item-wire.ts";
+import { NOTHING } from "../src/core/contract/nothing.ts";
 import { NavigateContext, RouteContext } from "../web/src/base/navigate-context.ts";
 import { startRoute } from "../web/src/base/route-state.ts";
 import { useRouting } from "../web/src/base/routing.ts";
 import { DatabaseContext } from "../web/src/data/database-context.ts";
+import { Box } from "../web/src/paste/Box.tsx";
 import { usePagePaste } from "../web/src/paste/use-page-paste.ts";
-import { useShownCard } from "../web/src/paste/use-shown-card.ts";
 import { LibraryStoreContext, useNewLibraryStore } from "../web/src/store/library-store.ts";
+import { useFilters } from "../web/src/store/use-filters.ts";
 import { SIGNED_IN, giveWindow } from "./react-page.ts";
 
-const { createElement, useLayoutEffect } = await import("react");
+const { createElement, useLayoutEffect, useState } = await import("react");
 
 interface Tab {
   readonly route: ReturnType<typeof useRouting>;
@@ -19,38 +20,37 @@ interface Tab {
 
 type Paste = ReturnType<typeof usePagePaste>;
 
-type Card = ReturnType<typeof useShownCard>["shown"];
-
 export const pasteDrawn = vi.fn<(paste: Paste) => void>();
 
 export const tabDrawn = vi.fn<(tab: Tab) => void>();
 
-export const cardDrawn = vi.fn<(card: Card) => void>();
+export const searched = vi.fn<(text: string) => void>();
 
 function OtherPage() {
   const paste = usePagePaste();
+  const [text, change] = useState("");
+  const search = {
+    text,
+    change,
+    submit: () => {
+      searched(text);
+    },
+  };
 
   useLayoutEffect(() => {
     pasteDrawn(paste);
   });
 
-  return null;
+  return createElement(Box, { paste, search });
 }
 
-function LibraryPage({ items }: Readonly<{ items: ReadonlyArray<Item> }>) {
-  const { shown } = useShownCard(items);
+function TopicPage() {
+  const { searchText: text, search: change } = useFilters();
 
-  useLayoutEffect(() => {
-    cardDrawn(shown);
-  });
-
-  return null;
+  return createElement(Box, { paste: usePagePaste(), search: { text, change, submit: NOTHING } });
 }
 
-function Pages({
-  entered,
-  items,
-}: Readonly<{ entered: Parameters<typeof useRouting>[0]; items: ReadonlyArray<Item> }>) {
+function Pages({ entered }: Readonly<{ entered: Parameters<typeof useRouting>[0] }>) {
   const route = useRouting(entered);
   const store = useNewLibraryStore();
 
@@ -67,20 +67,24 @@ function Pages({
       createElement(
         LibraryStoreContext,
         { value: store },
-        route.path === "/" ? createElement(LibraryPage, { items }) : createElement(OtherPage),
+        route.path === "/highlights"
+          ? createElement(OtherPage)
+          : route.address === "/"
+            ? null
+            : createElement(TopicPage),
       ),
     ),
   );
 }
 
-export function tabAt(address: string, items: ReadonlyArray<Item>) {
+export function tabAt(address: string, viewer: "owner" | "visitor" = "owner") {
   const { state } = startRoute({ address, back: null, at: 0 });
 
   giveWindow("history", { pushState: vi.fn<() => void>(), replaceState: vi.fn<() => void>() });
 
   return createElement(
     DatabaseContext,
-    { value: SIGNED_IN },
-    createElement(Pages, { entered: state, items }),
+    { value: { ...SIGNED_IN, viewer } },
+    createElement(Pages, { entered: state }),
   );
 }

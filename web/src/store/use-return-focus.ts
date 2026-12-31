@@ -7,7 +7,7 @@ import type { ListState } from "./list-state.ts";
 import type { Reading } from "./reading-order.ts";
 import type { Attention } from "./use-attention.ts";
 
-const PASTE_FIELD = ".paste-row input";
+const BOX = "[data-box]";
 
 export type Heir = Readonly<{ id: number | null }>;
 
@@ -55,7 +55,7 @@ export function useReturnFocus({
       if (focusItemLink(pane, id)) return;
     }
 
-    const field = deleted !== null && rows.length === 0 ? PASTE_FIELD : null;
+    const field = deleted !== null && rows.length === 0 ? BOX : null;
     const target = field === null ? null : document.querySelector<HTMLElement>(field);
 
     (target ?? pane.current)?.focus({ preventScroll: true });

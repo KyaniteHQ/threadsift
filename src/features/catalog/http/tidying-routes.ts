@@ -1,7 +1,6 @@
 import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
-import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import { TidyingsSchema, UndoneSchema } from "../../../core/contract/tidying-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import {
@@ -13,6 +12,7 @@ import { access } from "../../../http/access.ts";
 import {
   accessNote,
   accessRefusals,
+  errorBody,
   jsonBody,
   libraryChangedResponse,
   restoringResponse,
@@ -46,7 +46,7 @@ const undoRoute = createRoute({
       UndoneSchema,
       "The Tidying is undone, also when it was undone before. `kept` is the number of Items that stay as they are, because a new Digest or a newer Tidying changed them since.",
     ),
-    404: jsonBody(ErrorResponseSchema, "No Tidying of the last 7 days has this id."),
+    404: errorBody("No Tidying of the last 7 days has this id."),
     412: libraryChangedResponse("nothing is undone."),
     503: restoringResponse("nothing is undone."),
   },

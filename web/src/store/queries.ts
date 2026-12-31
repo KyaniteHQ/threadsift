@@ -2,23 +2,16 @@ import { QueryClient, infiniteQueryOptions, queryOptions, skipToken } from "@tan
 import type { InfiniteData, QueryCache, QueryKey, QueryState } from "@tanstack/react-query";
 
 import type { FilterCounts } from "../../../src/core/contract/filter-counts-contract.ts";
-import type { HighlightsList } from "../../../src/core/contract/highlights-page-wire.ts";
+import type { HighlightsPage } from "../../../src/core/contract/highlights-page-wire.ts";
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { ItemPage } from "../../../src/core/contract/item-route-wire.ts";
 import type { SearchReport } from "../../../src/core/contract/search-contract.ts";
 import { clamp } from "../base/clamp.ts";
 import { isSearching } from "../base/filters.ts";
-import type { Filters, ListQuery } from "../base/filters.ts";
-import {
-  fetchHighlights,
-  fetchHighlightsAfter,
-  fetchItem,
-  fetchItemDetail,
-  fetchItems,
-  fetchItemsAfter,
-} from "./api.ts";
+import type { Filters } from "../base/filters.ts";
+import { fetchHighlights, fetchItem, fetchItemDetail, fetchItems, fetchItemsAfter } from "./api.ts";
 import type { ItemRead } from "./api.ts";
-import { keepItems } from "./known-items.ts";
+import { keepItems, knownItem } from "./known-items.ts";
 import { precedes } from "./list-order.ts";
 import { fetchTidyings } from "./tidying-api.ts";
 import { fetchWaitingLinks } from "./waiting-api.ts";
@@ -65,7 +58,7 @@ export function readAgain(client: Readonly<QueryClient>, queryKey: QueryKey): vo
 export interface ListHead {
   readonly counts: FilterCounts;
   readonly search: SearchReport | null;
-  readonly filters: ListQuery;
+  readonly filters: Filters;
   readonly loadedAt: number;
 }
 
@@ -84,11 +77,7 @@ interface Place {
   readonly page: number;
 }
 
-async function listPage(
-  filters: ListQuery,
-  cursor: string,
-  signal: AbortSignal,
-): Promise<ListPage> {
+async function listPage(filters: Filters, cursor: string, signal: AbortSignal): Promise<ListPage> {
   if (cursor !== "") return { ...(await fetchItemsAfter(filters, cursor, signal)), head: null };
 
   const { items, next, counts, search = null } = await fetchItems(filters, signal);
@@ -96,7 +85,13 @@ async function listPage(
   return { items, next, head: { counts, search, filters, loadedAt: Date.now() } };
 }
 
-export function listQuery(filters: ListQuery) {
+function endOf(client: QueryClient, page: Readonly<ListPage> | undefined) {
+  const last = page?.items.at(-1);
+
+  return page?.next === null && last !== undefined ? (knownItem(client, last.id) ?? last) : last;
+}
+
+export function listQuery(filters: Filters) {
   const queryKey = [...LISTS, isSearching(filters), filters] as const;
 
   return infiniteQueryOptions({
@@ -107,13 +102,13 @@ export function listQuery(filters: ListQuery) {
     queryFn: async ({ client, pageParam: { cursor, page }, signal }) => {
       const askedAt = performance.now();
       const loaded = client.getQueryData<Lists>(queryKey)?.pages;
-      const edge = page + 1 === loaded?.length ? loaded.at(-1)?.items.at(-1) : undefined;
+      const edge = page + 1 === loaded?.length ? endOf(client, loaded.at(-1)) : undefined;
 
       const covering = async (read: ListPage): Promise<ListPage> => {
         const last = read.items.at(-1);
 
         if (read.next === null || edge === undefined || last === undefined) return read;
-        if (!precedes(filters.sort, last, edge)) return read;
+        if (!precedes(last, edge)) return read;
 
         const { items, next } = await fetchItemsAfter(filters, read.next, signal);
 
@@ -212,32 +207,13 @@ export function editDetail(
   if (fetchStatus !== "idle" || status === "error" || !follows) readAgain(client, queryKey);
 }
 
-interface HighlightsPart extends Pick<HighlightsList, "entries" | "next"> {
-  readonly head: Readonly<{ counts: HighlightsList["counts"]; query: Filters }> | null;
-}
-
-async function highlightsPart(
-  filters: Filters,
-  cursor: string,
-  signal: AbortSignal,
-): Promise<HighlightsPart> {
-  if (cursor !== "") {
-    return { ...(await fetchHighlightsAfter(filters, cursor, signal)), head: null };
-  }
-
-  const { entries, next, counts } = await fetchHighlights(filters, signal);
-
-  return { entries, next, head: { counts, query: filters } };
-}
-
-export function highlightsQuery(filters: Filters) {
-  return infiniteQueryOptions({
-    queryKey: ["highlights", filters],
-    initialPageParam: "",
-    getNextPageParam: ({ next }: HighlightsPart) => next,
-    queryFn: ({ pageParam, signal }) => highlightsPart(filters, pageParam, signal),
-  });
-}
+export const HIGHLIGHTS = infiniteQueryOptions({
+  queryKey: ["highlights"],
+  initialPageParam: null,
+  getNextPageParam: ({ next }: HighlightsPage) => next,
+  queryFn: ({ pageParam, signal }: { pageParam: string | null; signal: AbortSignal }) =>
+    fetchHighlights(pageParam, signal),
+});
 
 export const WAITING = queryOptions({
   queryKey: ["waiting-links"],

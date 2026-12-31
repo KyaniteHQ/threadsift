@@ -2,33 +2,26 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
-import { filtersOf, listQueryOf } from "../web/src/base/filters.ts";
-import { itemsHeadText } from "../web/src/frame/head-label.ts";
+import { filtersOf, listedBy } from "../web/src/base/filters.ts";
+import { resultsName } from "../web/src/library/List.tsx";
 import { RowMatch } from "../web/src/library/RowMatch.tsx";
-import { COUNTS, itemOf, NO_SEARCH, ready } from "./list-fixtures.ts";
+import { itemOf } from "./list-fixtures.ts";
 
-const asked = (address: string) => listQueryOf(filtersOf(address), "posted-newest");
+const asked = (address: string) => listedBy(filtersOf(address));
 
-const head = (matches: number, close: boolean): string => {
-  const list = ready([itemOf(1, 0), itemOf(2, 0)], null, { ...NO_SEARCH, q: "ups" });
-
-  return itemsHeadText({
-    ...list,
-    counts: { ...COUNTS, sources: [{ key: "x", count: matches }] },
-    search: { close, words: ["ups"] },
-  });
-};
-
-test("a search asks for opened Items too, whatever view the address names", () => {
-  expect(asked("?q=ups&topic=power")).toMatchObject({ view: "all", q: "ups", topic: "power" });
-  expect(asked("?q=ups").sort).toBe("saved-newest");
-  expect(asked("?q=%20")).toMatchObject({ view: "to-read", sort: "posted-newest" });
+test("a search asks for the whole library, whatever topic was chosen", () => {
+  expect(asked("?q=ups&topic=power")).toEqual({ q: "ups", topic: null });
+  expect(asked("?q=%20&topic=power")).toMatchObject({ topic: "power" });
 });
 
-test("the page says when a search shows only close matches or only the best ones", () => {
-  expect(head(50, false)).toBe("2 of 3 items matching “ups”");
-  expect(head(51, false)).toBe("The 50 best matches");
-  expect(head(2, true)).toBe("Nothing matches all of these words. These are close.");
+test("the results say when they are only close matches or none", () => {
+  const items = [itemOf(1, 0)];
+  const search = { close: false, words: ["ups"] };
+
+  expect(resultsName({ items, search: null })).toBeNull();
+  expect(resultsName({ items, search })).toBe("Best matches");
+  expect(resultsName({ items, search: { ...search, close: true } })).toBe("Close matches");
+  expect(resultsName({ items: [], search })).toBe("No matches");
 });
 
 test("a row names the original title that matched when it shows the title of the Digest", () => {
@@ -42,6 +35,6 @@ test("a row names the original title that matched when it shows the title of the
     );
 
   expect(row("Restore safely")).toContain("In the original title:");
-  expect(row("Restore safely")).toContain("<mark>SQLite</mark>");
+  expect(row("Restore safely")).toMatch(/<mark[^>]*>SQLite<\/mark>/u);
   expect(row(title)).toBe("");
 });

@@ -49,26 +49,25 @@ export function cursorParam<Cursor>(parse: (text: string) => Cursor | null) {
     .optional();
 }
 
-const FILTER_FIELDS = {
-  q: z.string().max(SEARCH_MAX).optional(),
-  topic: z.string().optional(),
-  tag: z.string().optional(),
-  source: z.enum(SOURCES).optional(),
-};
-
 export const ItemQuerySchema = z
   .object({
-    ...FILTER_FIELDS,
-    q: FILTER_FIELDS.q.meta({
-      description: `Searches the Items. An Item matches when it holds every word, each as the start of a word and each in any of these texts: the title, the Digest's title, post text, comments, key points, the lines from the comments, Topic, Tags, author, community, site, a GitHub repository's description and topics, Highlights with the notes on them, and Note. A word of one letter matches only a whole word. Case and the accents of Latin letters do not count. Only the first ${String(SEARCH_WORDS_MAX)} different words count. When no Item holds every word, the answer holds close matches, and \`search.close\` says so.`,
-    }),
+    topic: z.string().optional(),
+    tag: z.string().optional(),
+    source: z.enum(SOURCES).optional(),
+    q: z
+      .string()
+      .max(SEARCH_MAX)
+      .optional()
+      .meta({
+        description: `Searches the Items. An Item matches when it holds every word, each as the start of a word and each in any of these texts: the title, the Digest's title, post text, comments, key points, the lines from the comments, Topic, Tags, author, community, site, a GitHub repository's description and topics, Highlights with the notes on them, and Note. A word of one letter matches only a whole word. Case and the accents of Latin letters do not count. Only the first ${String(SEARCH_WORDS_MAX)} different words count. When no Item holds every word, the answer holds close matches, and \`search.close\` says so.`,
+      }),
     view: z.enum(ITEM_VIEWS).optional().meta({
       description:
         "The Items to list: `to-read` for those whose `opened` is false, and `all` (the default) for every Item.",
     }),
     url: HttpUrlSchema.optional(),
     sort: z.enum(ITEM_SORTS).optional().meta({
-      description: `The order of the list: \`saved-newest\` (the default), \`saved-oldest\` or \`posted-newest\`, which puts Items with no posted date last. A search ignores it and puts the best match first.`,
+      description: `The order of the list: \`saved-newest\` (the default), \`saved-oldest\`, \`posted-newest\`, which puts Items with no posted date last, or \`new-first\`, which puts the Items whose \`opened\` is false before the others, each part newest saved first. A search ignores it and puts the best match first.`,
     }),
     cursor: cursorParam(parseItemCursor),
   })
@@ -82,6 +81,5 @@ export const ItemQuerySchema = z
   });
 
 export const HighlightsQuerySchema = z.object({
-  ...FILTER_FIELDS,
   cursor: cursorParam(parseHighlightsCursor),
 });

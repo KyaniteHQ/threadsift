@@ -3,7 +3,7 @@ import type { Tidying } from "../../../src/core/contract/tidying-contract.ts";
 import { parsedFrom, post } from "../base/calls.ts";
 import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
 
-const TIDYINGS_PATH = "/api/tidyings";
+export const TIDYINGS_PATH = "/api/tidyings";
 
 export async function fetchTidyings(signal: AbortSignal): Promise<ReadonlyArray<Tidying>> {
   return (await parsedFrom("GET", TIDYINGS_PATH, TidyingsSchema, { signal })).tidyings;

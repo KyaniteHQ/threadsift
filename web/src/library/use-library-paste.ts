@@ -1,41 +1,29 @@
-import { useCallback, useLayoutEffect, useRef } from "react";
-import type { RefObject } from "react";
+import { useCallback } from "react";
 
+import { LIBRARY_PATH } from "../base/address.ts";
+import { useNavigate } from "../base/navigate-context.ts";
+import { scrollToTop } from "../base/reveal.ts";
 import { usePaste } from "../paste/use-paste.ts";
 import type { SaveTarget } from "../store/api.ts";
 import { useLibraryStore } from "../store/library-store.ts";
 import type { LibraryView } from "./use-library-view.ts";
 import { useWaitingLinks } from "./use-waiting-links.ts";
 
-function useFollowedField(
-  field: RefObject<HTMLInputElement | null>,
-  empty: boolean,
-  typed: boolean,
-): void {
-  const was = useRef(empty);
-
-  useLayoutEffect(() => {
-    const moved = was.current !== empty && (was.current || typed);
-
-    if (moved && document.activeElement === document.body) field.current?.focus();
-
-    was.current = empty;
-  }, [empty, field, typed]);
-}
-
 export function useLibraryPaste(
-  { actions, library, reader, empty }: LibraryView,
+  { actions, library, reader, listPane }: LibraryView,
   focusOnMount: boolean,
 ) {
-  const { enqueue, saveAndShow } = actions;
+  const { queue, enqueue, save: saveTarget } = actions;
+  const { chosen } = library;
   const { items } = useLibraryStore();
+  const navigate = useNavigate();
   const waiting = useWaitingLinks();
   const { reload } = waiting;
 
   const save = useCallback(
     (target: SaveTarget) =>
-      target.kind === "digest" ? saveAndShow(target) : saveAndShow(target).finally(reload),
-    [reload, saveAndShow],
+      target.kind === "digest" ? saveTarget(target) : saveTarget(target).finally(reload),
+    [reload, saveTarget],
   );
 
   const landed = useCallback(() => {
@@ -43,17 +31,14 @@ export function useLibraryPaste(
     items.reload();
   }, [items, reload]);
 
-  const paste = usePaste({
-    save,
-    focusOnMount,
-    items: library.held,
-    queue: actions.queue,
-    open: reader.open,
-    toCard: null,
-    landed,
-  });
+  const added = useCallback(() => {
+    if (chosen.topic !== null) navigate(LIBRARY_PATH);
+    if (listPane.current !== null) scrollToTop(listPane.current);
+  }, [chosen.topic, listPane, navigate]);
 
-  useFollowedField(paste.field, empty, paste.value !== "");
+  const paste = usePaste({ save, focusOnMount, queue, open: reader.open, added, landed });
 
   return { paste, waiting, send: enqueue };
 }
+
+export type LibraryLinks = Readonly<ReturnType<typeof useLibraryPaste>>;

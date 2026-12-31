@@ -1,40 +1,32 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import type { Highlight, HighlightsView } from "../../../src/core/contract/highlight-contract.ts";
+import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { NoteView } from "../../../src/core/contract/note-contract.ts";
-import { NOTHING } from "../../../src/core/contract/nothing.ts";
+import { MESSAGES } from "../base/messages.ts";
 import { serialQueue } from "../base/serial-queue.ts";
-import type { Serial } from "../base/serial-queue.ts";
-import { useVisitor, useLoadedDatabase } from "../data/database-context.ts";
+import { useLoadedDatabase, useVisitor } from "../data/database-context.ts";
 import { dropHighlight, keepHighlight } from "../data/keeping-api.ts";
-import { HighlightNote } from "./HighlightNote.tsx";
-import { HighlightsContext, PanelContext, useSpanIndex } from "./highlights-context.ts";
-import type { Failure, HighlightsApi, NotePanel, Removal } from "./highlights-context.ts";
+import { HighlightBox } from "./HighlightBox.tsx";
+import { HighlightsContext, useSpanIndex } from "./highlights-context.ts";
+import type { HighlightsApi } from "./highlights-context.ts";
 import {
-  HIGHLIGHT_NOTE,
-  KEEP_FAILED,
-  KEEP_REFUSED,
-  KEEP_RESTORING,
-  KEEP_STALE,
+  HIGHLIGHT_BOX,
+  HIGHLIGHT_NOTE_SAVED,
+  KEEP_FAILURES,
   KEPT_ANNOUNCEMENT,
   REMOVED_ANNOUNCEMENT,
   REMOVE_FAILED,
-  SELECT_FAILED,
 } from "./reader-text.ts";
-import { useHighlightPanel } from "./use-highlight-panel.ts";
+import { useHighlightBox } from "./use-highlight-box.ts";
+import type { Box, BoxState, OpenBox } from "./use-highlight-box.ts";
 import type { DetailActions } from "./use-item-detail.ts";
-import type { NamedItem } from "./use-note.ts";
 import { useReveal } from "./use-reveal.ts";
 import type { KeepDraft } from "./use-selection-draft.ts";
 
-type Editing = Readonly<ReturnType<typeof useHighlightPanel>>;
-
-interface Outcome extends Editing {
-  readonly announce: (text: string) => void;
-  readonly fail: (text: string | null) => void;
-}
+const MESSAGE = "highlight";
 
 function added(view: HighlightsView, highlight: Readonly<Highlight>): HighlightsView {
   return view.items.some(({ id }) => id === highlight.id)
@@ -50,249 +42,179 @@ function withNote(view: HighlightsView, id: number, note: Readonly<NoteView>): H
   return { ...view, items: view.items.map((item) => (item.id === id ? { ...item, note } : item)) };
 }
 
-type WrittenItem = Readonly<{ id: number; database: string }>;
+type Removal = "removed" | "changed" | "failed";
 
-function clearSelection(): void {
-  document.getSelection()?.removeAllRanges();
-}
-
-function useKeep(item: WrittenItem, serial: Serial, actions: DetailActions, outcome: Outcome) {
-  const { reload, editHighlights } = actions;
-  const { announce, fail, shown, open, dismiss, reopen } = outcome;
-
-  return useCallback(
-    async (draft: Readonly<KeepDraft>, thenNote: boolean): Promise<void> => {
-      const { target, revision, selector, range } = draft;
-      const stillShown = () => shown.current?.kind === "keep" && shown.current.draft === draft;
-
-      announce("");
-
-      if (!thenNote) {
-        dismiss();
-        clearSelection();
-      }
-
-      const answer = await serial(() =>
-        keepHighlight(item.id, { target, revision, selector }, item.database).catch(() => null),
-      );
-
-      if (answer?.kind === "restoring") {
-        reopen(draft);
-        fail(KEEP_RESTORING);
-
-        return;
-      }
-
-      const waited = stillShown();
-
-      if (waited) {
-        dismiss();
-        clearSelection();
-      }
-
-      if (answer === null) {
-        reload();
-        fail(KEEP_FAILED);
-
-        return;
-      }
-
-      switch (answer.kind) {
-        case "refused":
-          fail(KEEP_REFUSED);
-
-          return;
-        case "changed":
-          reload();
-          fail(KEEP_STALE);
-
-          return;
-        case "kept":
-          editHighlights((view) => added(view, answer.highlight), answer.itemRevision);
-          fail(null);
-
-          announce(KEPT_ANNOUNCEMENT);
-          if (waited) open({ kind: "note", highlight: answer.highlight, at: range });
-
-          return;
-        default:
-          return answer satisfies never;
-      }
-    },
-    [item, serial, reload, editHighlights, announce, fail, shown, open, dismiss, reopen],
-  );
-}
-
-function useRemove(item: WrittenItem, serial: Serial, actions: DetailActions, outcome: Outcome) {
-  const { reload, editHighlights } = actions;
-  const { announce, fail, shown, unsaved, open, dismiss } = outcome;
-
-  return useCallback<HighlightsApi["remove"]>(
-    async (highlight, panel): Promise<Removal> => {
-      if (unsaved.current !== null) {
-        unsaved.current.focus();
-
-        return "failed";
-      }
-
-      dismiss();
-      announce("");
-
-      const answer = await serial(() =>
-        dropHighlight(item.id, highlight, item.database).catch(() => null),
-      );
-
-      if (answer === null) {
-        reload();
-        fail(REMOVE_FAILED);
-
-        return "failed";
-      }
-
-      fail(null);
-      flushSync(() => {
-        if (answer.kind === "changed") {
-          const { id, note } = answer.highlight;
-
-          editHighlights((view) => withNote(view, id, note), null);
-        } else {
-          editHighlights((view) => without(view, highlight.id), answer.itemRevision);
-        }
-      });
-
-      if (answer.kind === "removed") {
-        announce(REMOVED_ANNOUNCEMENT);
-      } else if (panel.anchor.isConnected && shown.current === null) {
-        open({ ...panel, noteChanged: highlight.id });
-      } else {
-        fail(HIGHLIGHT_NOTE.changed);
-      }
-
-      return answer.kind;
-    },
-    [item, serial, reload, editHighlights, announce, fail, shown, unsaved, open, dismiss],
-  );
-}
-
-function useHighlightWrites(itemId: number, actions: DetailActions, outcome: Outcome) {
-  const [serial] = useState(serialQueue);
-  const database = useLoadedDatabase();
-  const item = useMemo(() => ({ id: itemId, database }), [itemId, database]);
-
-  return {
-    keep: useKeep(item, serial, actions, outcome),
-    remove: useRemove(item, serial, actions, outcome),
-  };
-}
-
-interface ContentProps {
-  readonly item: NamedItem;
+interface Providing {
+  readonly item: Item;
   readonly view: HighlightsView;
   readonly actions: DetailActions;
   readonly announce: (text: string) => void;
-  readonly children: ReactNode;
-  readonly editing: Editing;
-  readonly noteShown: boolean;
 }
 
-function OwnNote({
-  item,
-  view,
-  actions: { editHighlights },
-  announce,
-  editing: { unsaved, closeNote },
-  panel,
-}: Readonly<Omit<ContentProps, "children" | "noteShown"> & { panel: NotePanel }>) {
-  const { id } = panel.highlight;
+function useHighlightWrites(
+  { item, actions, announce }: Readonly<Omit<Providing, "view">>,
+  { hold, settle, stopRemoval, close }: Readonly<BoxState>,
+) {
+  const [serial] = useState(serialQueue);
+  const database = useLoadedDatabase();
+  const { reload, editHighlights } = actions;
 
-  const stored = useCallback(
-    (note: Readonly<NoteView>, itemRevision: number | null = null): void => {
-      editHighlights((was) => withNote(was, id, note), itemRevision);
-    },
-    [id, editHighlights],
-  );
+  return useMemo(() => {
+    const fail = (text: string): void => {
+      MESSAGES.show(MESSAGE, { text });
+    };
 
-  return (
-    <HighlightNote
-      key={id}
-      item={item}
-      highlight={view.items.find((each) => each.id === id) ?? panel.highlight}
-      at={panel.at}
-      unsavedRef={unsaved}
-      stored={stored}
-      announce={announce}
-      close={closeNote}
-    />
-  );
-}
+    const start = (): void => {
+      MESSAGES.close(MESSAGE);
+      announce("");
+    };
 
-function HighlightContent(props: ContentProps) {
-  const { item, view, actions, announce, children, editing, noteShown } = props;
-  const { panel, open, dismiss, unavailable } = editing;
-  const [failed, fail] = useState<string | null>(null);
-  const { reveal, show } = useReveal(view.items, noteShown);
-  const spans = useSpanIndex(view.items);
-  const { keep, remove } = useHighlightWrites(item.id, actions, {
-    ...editing,
+    return {
+      keep: async (draft: Readonly<KeepDraft>, thenNote: boolean): Promise<void> => {
+        const { target, revision, selector, range } = draft;
+
+        start();
+        hold({ kind: "marked", draft, keeping: true });
+
+        const answer = await serial(() =>
+          keepHighlight(item.id, { target, revision, selector }, database).catch(() => null),
+        );
+
+        if (answer?.kind !== "kept") {
+          const why = answer?.kind ?? "failed";
+
+          if (why === "failed" || why === "changed") reload();
+          settle(draft, { kind: "marked", draft, keeping: false });
+          fail(KEEP_FAILURES[why]);
+
+          return;
+        }
+
+        const { highlight, itemRevision } = answer;
+
+        editHighlights((view) => added(view, highlight), itemRevision);
+
+        const next: Box | null = thenNote
+          ? {
+              kind: "saved",
+              ids: [highlight.id],
+              place: range,
+              editing: highlight,
+              noteChanged: null,
+            }
+          : null;
+        const settled = settle(draft, next);
+
+        if (settled) document.getSelection()?.removeAllRanges();
+        if (!settled || next === null) announce(KEPT_ANNOUNCEMENT);
+      },
+
+      remove: async (highlight: Readonly<Highlight>, box: Box): Promise<Removal> => {
+        start();
+
+        const answer = await serial(() =>
+          dropHighlight(item.id, highlight, database).catch(() => null),
+        );
+
+        if (answer === null) {
+          reload();
+          fail(REMOVE_FAILED);
+
+          return "failed";
+        }
+
+        if (answer.kind === "changed") {
+          const { id, note } = answer.highlight;
+
+          let told = false;
+
+          flushSync(() => {
+            editHighlights((view) => withNote(view, id, note), null);
+            told = stopRemoval(box, id);
+          });
+          if (!told) fail(HIGHLIGHT_BOX.changed);
+
+          return "changed";
+        }
+
+        flushSync(() => {
+          editHighlights((view) => without(view, highlight.id), answer.itemRevision);
+        });
+        announce(REMOVED_ANNOUNCEMENT);
+
+        return "removed";
+      },
+
+      newer: (id: number, note: Readonly<NoteView>): void => {
+        editHighlights((view) => withNote(view, id, note), null);
+      },
+
+      noted: (id: number, note: Readonly<NoteView>, itemRevision: number): void => {
+        editHighlights((view) => withNote(view, id, note), itemRevision);
+        close();
+        announce(HIGHLIGHT_NOTE_SAVED);
+      },
+    };
+  }, [
+    item.id,
+    database,
+    serial,
+    reload,
+    editHighlights,
     announce,
-    fail,
-  });
+    hold,
+    settle,
+    stopRemoval,
+    close,
+  ]);
+}
 
-  const failure = useMemo<Failure | null>(() => {
-    if (failed !== null) return { text: failed, reloads: unavailable };
+export type HighlightWrites = ReturnType<typeof useHighlightWrites>;
 
-    return unavailable ? { text: SELECT_FAILED, reloads: true } : null;
-  }, [failed, unavailable]);
+type HighlightsProps = Providing & Readonly<{ children: ReactNode }>;
+
+function Highlights({
+  view: { items },
+  open,
+  children,
+}: Readonly<{
+  view: HighlightsView;
+  open: OpenBox | null;
+  children: ReactNode;
+}>) {
+  const { reveal, show, showComment } = useReveal(items, open);
+  const spans = useSpanIndex(items);
 
   const api = useMemo<HighlightsApi>(
-    () => ({
-      items: view.items,
-      spans,
-      failure,
-      reveal,
-      keep,
-      remove,
-      open,
-      dismiss,
-      show,
-    }),
-    [view.items, spans, failure, reveal, keep, remove, open, dismiss, show],
+    () => ({ items, spans, reveal, show, showComment }),
+    [items, spans, reveal, show, showComment],
   );
+
+  return <HighlightsContext value={api}>{children}</HighlightsContext>;
+}
+
+function OwnHighlights({ children, ...props }: HighlightsProps) {
+  const { item, view } = props;
+  const state = useHighlightBox(view.revisions);
+  const writes = useHighlightWrites(props, state);
+  const { box } = state;
 
   return (
-    <HighlightsContext value={api}>
-      <PanelContext value={panel?.kind === "note" ? null : panel}>{children}</PanelContext>
-      {panel?.kind === "note" ? <OwnNote {...props} panel={panel} /> : null}
-    </HighlightsContext>
+    <Highlights view={view} open={state.open}>
+      {children}
+      {box === null ? null : (
+        <HighlightBox box={box} state={state} item={item} items={view.items} writes={writes} />
+      )}
+    </Highlights>
   );
 }
 
-type HighlightProps = Omit<ContentProps, "editing" | "noteShown">;
-
-const READ_ONLY: Editing = {
-  panel: null,
-  shown: { current: null },
-  unsaved: { current: null },
-  open: NOTHING,
-  closeNote: NOTHING,
-  dismiss: NOTHING,
-  reopen: NOTHING,
-  unavailable: false,
-};
-
-function EditableHighlights(props: HighlightProps) {
-  const editing = useHighlightPanel(props.view.revisions);
-  return <HighlightContent {...props} noteShown editing={editing} />;
-}
-
-export function HighlightsProvider({
-  note,
-  ...props
-}: Readonly<HighlightProps & { note: string | null }>) {
-  const visitor = useVisitor();
-  return visitor ? (
-    <HighlightContent {...props} noteShown={note !== null} editing={READ_ONLY} />
+export function HighlightsProvider(props: HighlightsProps) {
+  return useVisitor() ? (
+    <Highlights view={props.view} open={null}>
+      {props.children}
+    </Highlights>
   ) : (
-    <EditableHighlights {...props} />
+    <OwnHighlights {...props} />
   );
 }

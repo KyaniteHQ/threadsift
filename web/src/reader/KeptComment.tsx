@@ -1,87 +1,60 @@
-import { useCallback, useEffect, useId, useRef } from "react";
+import { useCallback, useId, useRef } from "react";
 import type { FocusEvent } from "react";
 
 import type { CommentNode } from "../../../src/core/contract/comment-view.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { handleOf } from "../../../src/core/contract/reader-text.ts";
+import { TEXT_BUTTON_CLASS } from "../kit/button-class.ts";
 import { useCommentFold } from "./comment-fold.ts";
 import { useOpenOnReveal } from "./highlights-context.ts";
 import { PostTextView } from "./post-text-module.tsx";
+import { TEXT_CLASS } from "./reader-class.ts";
 import { AUTHOR_LABEL, SHOW_FULL_COMMENT, SHOW_LESS } from "./reader-text.ts";
 import { XPostByline } from "./XPostByline.tsx";
 
 type Comment = Extract<CommentNode, { kind: "comment" }>;
 
-function useOpenFold(commentId: string) {
-  const more = useRef<HTMLButtonElement>(null);
-  const fromTop = useRef(false);
-  const [open, setOpen] = useOpenOnReveal(({ key }) => key === commentId);
+const FOLDED_CLASS = `${TEXT_CLASS} max-h-[8lh] overflow-hidden mask-b-from-60%`;
+
+function CommentText({ comment }: Readonly<{ comment: Comment }>) {
+  const box = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useOpenOnReveal(({ key }) => key === comment.id);
+  const folds = useCommentFold(box);
+  const bodyId = useId();
 
   const toggle = useCallback(() => {
     setOpen((now) => !now);
   }, [setOpen]);
 
-  const lessFromTop = useCallback(() => {
-    fromTop.current = true;
-    setOpen(false);
-  }, [setOpen]);
-
-  useEffect(() => {
-    if (!open && fromTop.current) {
-      fromTop.current = false;
-      more.current?.focus({ preventScroll: true });
-    }
-  }, [open]);
-
   const reveal = useCallback(
-    (event: Readonly<Pick<FocusEvent<HTMLElement>, "target">>) => {
-      if (event.target.matches(":focus-visible")) setOpen(true);
+    ({ target }: Readonly<Pick<FocusEvent<HTMLElement>, "target">>) => {
+      if (target.matches(":focus-visible")) setOpen(true);
     },
     [setOpen],
   );
 
-  return { more, open, toggle, lessFromTop, reveal };
-}
-
-function CommentText({ comment }: Readonly<{ comment: Comment }>) {
-  const box = useRef<HTMLDivElement>(null);
-  const { more, open, toggle, lessFromTop, reveal } = useOpenFold(comment.id);
-  const fold = useCommentFold(box);
-  const bodyId = useId();
-
   return (
     <>
-      {fold === "long" && open ? (
-        <button
-          type="button"
-          className="btn btn-plain cm-more"
-          aria-expanded="true"
-          aria-controls={bodyId}
-          onClick={lessFromTop}
-        >
-          {SHOW_LESS}
-        </button>
-      ) : null}
       <div
         ref={box}
         id={bodyId}
-        className={fold !== "none" && !open ? "cm-fold folded" : "cm-fold"}
-        onFocus={fold === "none" ? undefined : reveal}
+        className={folds && !open ? FOLDED_CLASS : TEXT_CLASS}
+        data-folded={(folds && !open) || undefined}
+        onFocus={folds ? reveal : undefined}
       >
         <PostTextView text={comment.body} targetKey={comment.id} />
       </div>
-      {fold === "none" ? null : (
+      {folds ? (
         <button
-          ref={more}
           type="button"
-          className="btn btn-plain cm-more"
+          className={TEXT_BUTTON_CLASS}
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={toggle}
         >
           {open ? SHOW_LESS : SHOW_FULL_COMMENT}
         </button>
-      )}
+      ) : null}
     </>
   );
 }
@@ -90,25 +63,27 @@ export function KeptComment({
   comment,
   source,
 }: Readonly<{ comment: Comment; source: Item["source"] }>) {
+  const { author, byAuthor } = comment;
+
   return (
-    <>
-      {source === "x" && comment.author !== null ? (
+    <div className="grid grid-cols-[minmax(0,1fr)] justify-items-start gap-1">
+      {source === "x" && author !== null ? (
         <XPostByline
-          author={comment.author}
+          author={author}
           statusId={comment.id}
           text={comment.body}
           postedAt={comment.postedAt}
         />
       ) : null}
-      {source !== "x" || comment.byAuthor ? (
-        <p className="cm-head">
+      {source !== "x" || byAuthor ? (
+        <p className="flex flex-wrap gap-x-3 text-meta">
           {source === "x" ? null : (
-            <span className="cm-author">{handleOf(source, comment.author)}</span>
+            <bdi className="font-ctl wrap-anywhere">{handleOf(source, author)}</bdi>
           )}
-          {comment.byAuthor ? <span className="cm-by">{AUTHOR_LABEL}</span> : null}
+          {byAuthor ? <span className="text-muted">{AUTHOR_LABEL}</span> : null}
         </p>
       ) : null}
       <CommentText comment={comment} />
-    </>
+    </div>
   );
 }

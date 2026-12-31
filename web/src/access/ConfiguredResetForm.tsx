@@ -1,8 +1,7 @@
-import { useId } from "react";
-
 import type { ConfigHome } from "../../../src/core/contract/access-contract.ts";
 import { RESET } from "../base/access-text.ts";
 import { useFocusOnMount } from "../base/use-form.ts";
+import { FORM_LINK_CLASS } from "../kit/button-class.ts";
 import { FormField } from "../kit/FormField.tsx";
 import { GeneratedCodeInstructions } from "./ResetInstructions.tsx";
 import { CODE_INPUT, ResetChoices, ResetFrame, ResetSubmit } from "./ResetParts.tsx";
@@ -15,35 +14,19 @@ export function ConfiguredResetForm({
   const reset = useConfiguredReset(way, issued);
   const { attempt, ownCode, own } = reset;
   const busy = attempt.kind !== "idle";
-  const ownHelpId = useId();
   useFocusOnMount(own.ref, ownCode);
 
   return (
     <ResetFrame onSubmit={reset.onSubmit}>
       {ownCode ? (
-        <>
-          <p id={ownHelpId} className="fld-help">
-            {RESET.ownHelp}
-          </p>
-          <FormField
-            field={own}
-            label={RESET.codeLabel}
-            descriptionId={ownHelpId}
-            kind={CODE_INPUT}
-          />
-        </>
+        <FormField field={own} label={RESET.codeLabel} hint={RESET.ownHelp} kind={CODE_INPUT} />
       ) : (
         <GeneratedCodeInstructions way={way} resetCode={reset.generated} />
       )}
-      <button
-        type="button"
-        className="btn btn-quiet whitespace-normal"
-        disabled={busy}
-        onClick={reset.toggleOwn}
-      >
+      <button type="button" className={FORM_LINK_CLASS} disabled={busy} onClick={reset.toggleOwn}>
         {ownCode ? RESET.leaveOwn : RESET.enterOwn}
       </button>
-      <ResetChoices revokeBox={reset.revokeBox} disabled={busy} />
+      <ResetChoices revokes={reset.revokes} setRevokes={reset.setRevokes} disabled={busy} />
       <ResetSubmit
         notice={attempt.kind === "idle" ? attempt.notice : null}
         busy={busy}

@@ -2,14 +2,13 @@ import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { deleteItem } from "../../../core/compose/delete-item.ts";
-import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { isLibraryChanged } from "../../../core/library-hold/library-identity.ts";
 import { access } from "../../../http/access.ts";
 import {
   accessNote,
   accessRefusals,
-  jsonBody,
+  errorBody,
   libraryChangedResponse,
   noContent,
 } from "../../../http/openapi.ts";
@@ -29,7 +28,7 @@ const deleteItemRoute = createRoute({
     204: noContent(
       "The Item is deleted with its Digest, Tag links, search entries, jobs and AI tasks. Its files are left to the file cleanup, which deletes them later. Topics and Tags stay in the lists.",
     ),
-    404: jsonBody(ErrorResponseSchema, "No Item has this id."),
+    404: errorBody("No Item has this id."),
     412: libraryChangedResponse("the Item is not deleted."),
   },
 });

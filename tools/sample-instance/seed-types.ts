@@ -21,6 +21,7 @@ export type SeedItem = SeedDigest & {
 export interface SeedHighlight {
   readonly key: string;
   readonly exact: string;
+  readonly note?: string;
 }
 
 export interface XPost {

@@ -2,11 +2,13 @@ import { useId, useRef } from "react";
 import type { ReactNode, SubmitEvent } from "react";
 
 import { RESET } from "../base/access-text.ts";
-import { LIBRARY_PATH } from "../base/address.ts";
 import { keyed } from "../base/keyed.ts";
 import { useFocusOnMount } from "../base/use-form.ts";
-import { AssertiveNote } from "../kit/Alert.tsx";
-import { InternalLink } from "../kit/InternalLink.tsx";
+import { Alert } from "../kit/Alert.tsx";
+import { DoorTitle } from "../kit/AuthShell.tsx";
+import { CheckOption } from "../kit/CheckOption.tsx";
+import { FORM_CLASS, NOTE_CLASS } from "../kit/form-class.ts";
+import { ResetBack } from "../kit/ResetBack.tsx";
 import { SwapButton } from "../kit/SwapButton.tsx";
 
 export const CODE_INPUT = {
@@ -24,7 +26,7 @@ export function StampedText({ text }: Readonly<{ text: string }>) {
     <>
       {keyed(text.split(STAMP)).map(({ key, text: part }, index) =>
         index % 2 === 1 ? (
-          <span key={key} className="stamp">
+          <span key={key} className="font-code wrap-anywhere">
             {part}
           </span>
         ) : (
@@ -32,14 +34,6 @@ export function StampedText({ text }: Readonly<{ text: string }>) {
         ),
       )}
     </>
-  );
-}
-
-export function ResetBack() {
-  return (
-    <InternalLink className="btn btn-quiet" to={LIBRARY_PATH}>
-      {RESET.back}
-    </InternalLink>
   );
 }
 
@@ -57,39 +51,33 @@ export function ResetFrame({
   useFocusOnMount(title, focusTitle);
 
   return (
-    <form className="stack" method="post" aria-labelledby={titleId} onSubmit={onSubmit}>
-      <h1 id={titleId} ref={title} tabIndex={-1} className="door-title">
+    <form className={FORM_CLASS} method="post" aria-labelledby={titleId} onSubmit={onSubmit}>
+      <DoorTitle id={titleId} ref={title}>
         {RESET.heading}
-      </h1>
+      </DoorTitle>
       {children}
     </form>
   );
 }
 
 export function ResetChoices({
-  revokeBox,
-  defaultChecked = false,
+  revokes,
+  setRevokes,
   disabled,
 }: Readonly<{
-  revokeBox: React.RefObject<HTMLInputElement | null>;
-  defaultChecked?: boolean;
+  revokes: boolean;
+  setRevokes: (revokes: boolean) => void;
   disabled: boolean;
 }>) {
-  const id = useId();
-
   return (
     <div>
-      <label className="tok-scope-name" htmlFor={id}>
-        <input
-          id={id}
-          type="checkbox"
-          ref={revokeBox}
-          defaultChecked={defaultChecked}
-          disabled={disabled}
-        />
-        {RESET.resetRevoke}
-      </label>
-      <p className="fld-help">{RESET.effect}</p>
+      <CheckOption
+        label={RESET.resetRevoke}
+        checked={revokes}
+        disabled={disabled}
+        onChange={setRevokes}
+      />
+      <p className={NOTE_CLASS}>{RESET.effect}</p>
     </div>
   );
 }
@@ -101,11 +89,9 @@ export function ResetSubmit({
 }: Readonly<{ notice: string | null; busy: boolean; busyLabel: string }>) {
   return (
     <>
-      <div className="acts">
-        <SwapButton label={RESET.button} busyLabel={busyLabel} busy={busy} />
-        <ResetBack />
-      </div>
-      <AssertiveNote className="fld-err min-h-[1lh]">{notice}</AssertiveNote>
+      <SwapButton label={RESET.button} busyLabel={busyLabel} busy={busy} />
+      <Alert text={notice} />
+      <ResetBack />
     </>
   );
 }

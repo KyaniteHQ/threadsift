@@ -25,5 +25,5 @@ export function SettledAnnouncement({
   const settled = useSettled(text, active);
   const silenced = useSilenced(settled);
 
-  return <output className="vh">{silenced ? null : settled}</output>;
+  return <output className="sr-only">{silenced ? null : settled}</output>;
 }

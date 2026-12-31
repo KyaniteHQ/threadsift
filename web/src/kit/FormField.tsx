@@ -1,13 +1,13 @@
 import { useCallback, useId, useState } from "react";
 import type { ChangeEvent, ReactNode, SyntheticEvent } from "react";
 
-import { useInSetting } from "../base/setting-context.ts";
 import { FIELD_TEXT } from "../base/text.ts";
 import type { FieldState } from "../base/use-form.ts";
+import { FIELD_CLASS } from "./field-class.ts";
 import { useRequiredVoice } from "./FieldAnnouncer.tsx";
-import { FieldTop } from "./FieldTop.tsx";
+import { FieldName } from "./FieldName.tsx";
+import { NOTE_CLASS, PROBLEM_CLASS } from "./form-class.ts";
 import { useSending } from "./sending-context.ts";
-import { SETTING_BOX, SETTING_ERROR } from "./SettingParts.tsx";
 
 interface InputKind {
   readonly name: string;
@@ -69,12 +69,14 @@ function Input({
   field,
   id,
   kind,
+  padded,
   described,
   browser,
   voice,
 }: Readonly<
   Pick<FormFieldProps, "field" | "kind"> & {
     id: string;
+    padded: boolean;
     described: string | undefined;
     browser: BrowserCheck;
     voice: ReturnType<typeof useRequiredVoice>;
@@ -94,7 +96,7 @@ function Input({
       spellCheck={false}
       autoCapitalize="none"
       autoCorrect="off"
-      className={kind.mono === true ? "mono" : undefined}
+      className={`${FIELD_CLASS} ${kind.mono === true ? "font-code" : ""} ${padded ? "pe-20" : ""}`}
       maxLength={kind.maxLength}
       inputMode={kind.inputMode}
       placeholder={kind.placeholder}
@@ -115,23 +117,22 @@ interface FormFieldProps {
   field: FieldState;
   label: string;
   help?: string | undefined;
+  hint?: string | undefined;
   descriptionId?: string | undefined;
   kind: InputKind;
   children?: ReactNode;
-  marked?: boolean;
 }
 
 export function FormField({
   field,
   label,
   help,
+  hint,
   descriptionId,
   kind,
   children,
-  marked,
 }: Readonly<FormFieldProps>) {
   const id = useId();
-  const inSetting = useInSetting();
   const spoken = field.error === null ? FIELD_TEXT.spoken(label) : null;
   const browser = useBrowserCheck(kind, field.value);
   const voice = useRequiredVoice(browser.missing, spoken);
@@ -139,30 +140,30 @@ export function FormField({
   const failed = field.error !== null;
   const helpId = help === undefined ? undefined : `${id}-help`;
   const needId = !failed && browser.missing ? `${id}-need` : null;
-
+  const hintId = hint === undefined ? undefined : `${id}-hint`;
   const reasonId = failed && field.describeError ? errorId : null;
 
   return (
-    <div className="fld">
-      <FieldTop
-        control={id}
-        name={label}
-        help={help}
-        helpId={helpId}
-        marked={marked === true && kind.required}
-      />
-      <div className={inSetting ? `field ${SETTING_BOX}` : "field"}>
+    <div className="grid gap-1">
+      <FieldName control={id} name={label} help={help} helpId={helpId} />
+      <div className="relative">
         <Input
           field={field}
           browser={browser}
           voice={voice}
           id={id}
           kind={kind}
-          described={joined(descriptionId, helpId, reasonId, needId)}
+          padded={children !== undefined}
+          described={joined(descriptionId, helpId, hintId, reasonId, needId)}
         />
         {children}
       </div>
       <FieldFeedback error={field.error} errorId={errorId} needId={needId} />
+      {hint === undefined ? null : (
+        <p id={hintId} className={NOTE_CLASS}>
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
@@ -172,30 +173,18 @@ function FieldFeedback({
   errorId,
   needId,
 }: Readonly<{ error: string | null; errorId: string; needId: string | null }>) {
-  const reserved = useInSetting() && needId === null;
-
   return (
     <>
-      <p className={reserved ? SETTING_ERROR : "fld-err"} id={errorId}>
+      <p className={`${PROBLEM_CLASS} empty:hidden`} id={errorId}>
         {error}
       </p>
       {needId === null ? null : (
-        <p className="fld-err" id={needId}>
+        <p className={PROBLEM_CLASS} id={needId}>
           {FIELD_TEXT.required}
         </p>
       )}
     </>
   );
-}
-
-export function isMixed(kinds: ReadonlyArray<InputKind>): boolean {
-  const required = kinds.filter((kind) => kind.required).length;
-
-  return required > 0 && required < kinds.length;
-}
-
-export function RequiredLegend() {
-  return <p className="fld-help">{FIELD_TEXT.legend}</p>;
 }
 
 function useFieldEvents(

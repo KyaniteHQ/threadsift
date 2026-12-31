@@ -1,76 +1,95 @@
-import { useId, useMemo } from "react";
+import { useCallback } from "react";
+import type { ReactNode } from "react";
 
+import type { CommentNode } from "../../../src/core/contract/comment-view.ts";
+import type { FromComment } from "../../../src/core/contract/digest-schema.ts";
+import type { Source } from "../../../src/core/contract/item-contract.ts";
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
-import { FROM_COMMENTS_LABEL, KEY_POINTS_LABEL } from "../../../src/core/contract/reader-text.ts";
+import {
+  FROM_COMMENTS_LABEL,
+  KEY_POINTS_LABEL,
+  handleOf,
+} from "../../../src/core/contract/reader-text.ts";
 import { keyed } from "../base/keyed.ts";
-import { TopicLink } from "../frame/TopicLink.tsx";
-import type { SectionIds } from "./reader-sections.ts";
-import { DIGEST_PENDING } from "./reader-text.ts";
-import { Tags } from "./Tags.tsx";
+import { useHighlights } from "./highlights-context.ts";
+import { ReaderSection } from "./ReaderSection.tsx";
 
-const NO_TAGS: ReadonlyArray<string> = [];
-
-export function ReaderFiled({
-  topic,
-  topicKey,
-  tags = NO_TAGS,
-}: Readonly<{
-  topic: string | null;
-  topicKey: string | null;
-  tags: ReadonlyArray<string> | undefined;
-}>) {
-  if (topic === null && tags.length === 0) return null;
-
+function Points({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <p className="rd-filed">
-      {topic === null || topicKey === null ? null : <TopicLink name={topic} topicKey={topicKey} />}
-      <Tags tags={tags} />
-    </p>
+    <ul role="list" className="grid gap-3 font-read text-points leading-ui wrap-anywhere">
+      {children}
+    </ul>
   );
 }
 
-function DigestPart({
-  id,
-  label,
-  lines,
-}: Readonly<{ id: string; label: string; lines: ReadonlyArray<string> }>) {
-  const labelId = useId();
+function CommentLine({
+  line: { comment, text },
+  author,
+}: Readonly<{ line: FromComment; author: string | null }>) {
+  const { showComment } = useHighlights();
 
-  return lines.length === 0 ? null : (
-    <aside id={id} className="rd-agent" aria-labelledby={labelId}>
-      <h3 id={labelId} className="rd-h" tabIndex={-1}>
-        {label}
-      </h3>
-      <ul role="list" className="rd-points">
-        {keyed(lines).map(({ key, text }) => (
-          <li key={key} dir="auto">
-            {text}
-          </li>
-        ))}
-      </ul>
-    </aside>
+  const show = useCallback(() => {
+    showComment(comment);
+  }, [comment, showComment]);
+
+  return (
+    <li>
+      <p dir="auto">{text}</p>
+      {author === null ? null : (
+        <button
+          type="button"
+          className="inline-flex min-h-11 items-center font-ui text-meta text-muted underline decoration-1 underline-offset-4 hover:text-text"
+          onClick={show}
+        >
+          <bdi>{author}</bdi>
+        </button>
+      )}
+    </li>
   );
+}
+
+function authorOf(nodes: ReadonlyArray<CommentNode>, id: string, source: Source): string | null {
+  const node = nodes.find((each) => each.id === id);
+
+  return node?.kind === "comment" ? handleOf(source, node.author) || null : null;
 }
 
 export function ReaderDigest({
-  digest: { keyPoints, fromComments },
-  ids,
-}: Readonly<{ digest: NonNullable<ItemDetail["digest"]>; ids: SectionIds }>) {
-  const commentLines = useMemo(() => fromComments.map(({ text }) => text), [fromComments]);
+  digest,
+  comments: { nodes },
+  source,
+}: Pick<ItemDetail, "comments" | "digest"> & { readonly source: Source }) {
+  if (digest === null) return null;
+
+  const { keyPoints, fromComments } = digest;
 
   return (
     <>
-      <DigestPart id={ids.keyPoints} label={KEY_POINTS_LABEL} lines={keyPoints} />
-      <DigestPart id={ids.fromComments} label={FROM_COMMENTS_LABEL} lines={commentLines} />
+      {keyPoints.length === 0 ? null : (
+        <ReaderSection name={KEY_POINTS_LABEL}>
+          <Points>
+            {keyed(keyPoints).map(({ key, text }) => (
+              <li key={key} dir="auto" className="flex gap-3">
+                <span aria-hidden="true" className="mt-[0.6em] size-1.5 shrink-0 bg-text" />
+                <span className="min-w-0">{text}</span>
+              </li>
+            ))}
+          </Points>
+        </ReaderSection>
+      )}
+      {fromComments.length === 0 ? null : (
+        <ReaderSection name={FROM_COMMENTS_LABEL}>
+          <Points>
+            {fromComments.map((line) => (
+              <CommentLine
+                key={`${line.comment} ${line.text}`}
+                line={line}
+                author={authorOf(nodes, line.comment, source)}
+              />
+            ))}
+          </Points>
+        </ReaderSection>
+      )}
     </>
-  );
-}
-
-export function DigestWait() {
-  return (
-    <div className="rd-dig rd-wait">
-      <p className="rd-note">{DIGEST_PENDING}</p>
-      <i className="rd-wait-line" aria-hidden="true" />
-    </div>
   );
 }

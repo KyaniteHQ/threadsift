@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import type { CreatedToken, Token } from "../../../src/core/contract/access-wire.ts";
+import { viewOf } from "../base/loaded.ts";
 import type { Loaded } from "../base/loaded.ts";
-import { useField } from "../base/use-form.ts";
 import { fetchTokens, revokeAllTokens } from "../data/access-api.ts";
 import type { RevealedToken } from "../kit/TokenReveal.tsx";
 import { markedIds } from "./token-marks.ts";
@@ -12,34 +12,54 @@ const NO_TOKENS: ReadonlyArray<Token> = [];
 
 const NOT_READ = Promise.resolve(NO_TOKENS);
 
-function useTokens(initial: Loaded<ReadonlyArray<Token>>) {
-  const [tokens, setList] = useState(initial.kind === "ready" ? initial.view : NO_TOKENS);
-  const failed = initial.kind === "failed";
+type Initial = Loaded<ReadonlyArray<Token>> | undefined;
+
+function useTokens(initial: Initial) {
+  const loaded = viewOf(initial) ?? NO_TOKENS;
+  const [written, setList] = useState<ReadonlyArray<Token> | null>(null);
+  const tokens = written ?? loaded;
+  const failed = initial?.kind === "failed";
   const writes = useRef(0);
   const newest = useRef(NOT_READ);
   const revoked = useRef(new Set<number>());
 
-  const add = useCallback((token: Token) => {
-    if (revoked.current.has(token.id)) return false;
+  const update = useCallback(
+    (change: (current: ReadonlyArray<Token>) => ReadonlyArray<Token>) => {
+      setList((current) => change(current ?? loaded));
+    },
+    [loaded],
+  );
 
-    writes.current += 1;
-    setList((current) =>
-      current.some(({ id }) => id === token.id) ? current : [token, ...current],
-    );
+  const add = useCallback(
+    (token: Token) => {
+      if (revoked.current.has(token.id)) return false;
 
-    return true;
-  }, []);
+      writes.current += 1;
+      update((current) =>
+        current.some(({ id }) => id === token.id) ? current : [token, ...current],
+      );
 
-  const remove = useCallback((id: number) => {
-    revoked.current.add(id);
-    writes.current += 1;
-    setList((current) => current.filter((token) => token.id !== id));
-  }, []);
+      return true;
+    },
+    [update],
+  );
 
-  const replace = useCallback((changed: Token) => {
-    writes.current += 1;
-    setList((current) => current.map((token) => (token.id === changed.id ? changed : token)));
-  }, []);
+  const remove = useCallback(
+    (id: number) => {
+      revoked.current.add(id);
+      writes.current += 1;
+      update((current) => current.filter((token) => token.id !== id));
+    },
+    [update],
+  );
+
+  const replace = useCallback(
+    (changed: Token) => {
+      writes.current += 1;
+      update((current) => current.map((token) => (token.id === changed.id ? changed : token)));
+    },
+    [update],
+  );
 
   const read = useCallback(function read(): Promise<ReadonlyArray<Token>> {
     const before = writes.current;
@@ -175,10 +195,9 @@ function useReread(
   }, [adopt, read]);
 }
 
-export function useTokenSection(initial: Loaded<ReadonlyArray<Token>>) {
-  const [creating, setCreating] = useState(false);
-  const name = useField();
+export type TokenSection = Readonly<ReturnType<typeof useTokenSection>>;
 
+export function useTokenSection(initial: Initial) {
   const { failed, tokens, setList, read, add, remove, replace } = useTokens(initial);
   const reveal = useReveal(setList);
   const bulk = useBulkRevocation(tokens, read, reveal.adopt);
@@ -206,9 +225,7 @@ export function useTokenSection(initial: Loaded<ReadonlyArray<Token>>) {
   );
 
   return {
-    creating,
-    setCreating,
-    name,
+    loading: initial === undefined,
     failed,
     tokens,
     revoked,

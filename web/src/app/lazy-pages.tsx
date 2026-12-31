@@ -12,7 +12,6 @@ import type { ReaderComponent } from "../reader/Reader.tsx";
 const LOAD = {
   library: null,
   highlights: once(() => import("../highlights/HighlightsPage.tsx").then((m) => m.HighlightsPage)),
-  "bot-setup": once(() => import("../bot-setup/BotSetupPage.tsx").then((m) => m.BotSetupPage)),
   settings: once(() => import("../settings/SettingsPage.tsx").then((m) => m.SettingsPage)),
 } as const satisfies Readonly<Record<PageName, (() => Promise<object>) | null>>;
 
@@ -57,7 +56,5 @@ function page<Props extends object>(load: () => Promise<ComponentType<Props>>) {
 }
 
 export const SettingsPage = page(LOAD.settings);
-
-export const BotSetupPage = page(LOAD["bot-setup"]);
 
 export const HighlightsPage = page(LOAD.highlights);

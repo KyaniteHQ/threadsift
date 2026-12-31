@@ -2,8 +2,8 @@ import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { abandonedBotTasks } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
+import { GROK_BOT_PROVIDER } from "../../../core/contract/ai-provider-contract.ts";
 import { GROK_BOT_WAIT } from "../../../core/contract/job-contract.ts";
-import { GROK_BOT_PROVIDER } from "../../../core/contract/provider-families.ts";
 import { X_INTAKE_TASK } from "../../../core/contract/x-intake-contract.ts";
 import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
 import { wokenWaits } from "../../../core/jobs/job-waiting.ts";

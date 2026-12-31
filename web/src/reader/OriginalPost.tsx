@@ -3,30 +3,17 @@ import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts"
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { statusIdOf } from "../../../src/core/contract/links.ts";
 import { postMarkdown } from "../../../src/core/contract/pasted-text-contract.ts";
-import { SECTION_TITLES } from "../../../src/core/contract/reader-text.ts";
 import { POST_KEY } from "./highlight-target.ts";
-import type { ReportHeadings } from "./post-headings.ts";
 import { PostTextView } from "./post-text-module.tsx";
 import { XPostByline } from "./XPostByline.tsx";
 
 export function OriginalPost({
   item,
   detail,
-  id,
   text,
-  onHeadings,
-}: Readonly<{
-  item: Item;
-  detail: ItemDetail;
-  id: string;
-  text: string;
-  onHeadings: ReportHeadings | null;
-}>) {
+}: Readonly<{ item: Item; detail: ItemDetail; text: string }>) {
   return (
-    <section id={id} className="rd-orig">
-      <h3 className="rd-h" tabIndex={-1}>
-        {SECTION_TITLES[item.kind]}
-      </h3>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       {item.kind === "x-post" ? (
         <XPostByline
           author={item.author}
@@ -42,8 +29,7 @@ export function OriginalPost({
         itemId={item.id}
         images={detail.images}
         headPicture={item.kind === ARTICLE_KIND ? (item.image?.url ?? null) : null}
-        onHeadings={onHeadings}
       />
-    </section>
+    </div>
   );
 }

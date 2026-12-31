@@ -1,15 +1,15 @@
-import { useCallback } from "react";
 import type { ReactNode } from "react";
 
-import { useNavigate } from "../base/navigate-context.ts";
-import { useInternalLink } from "../base/routing.ts";
+import { useFollow } from "../base/use-follow.ts";
 
 export function InternalLink({
   to,
+  topic,
   children,
   ...anchor
 }: Readonly<{
   to: string;
+  topic?: number | "none";
   id?: string;
   className?: string;
   "aria-label"?: string | undefined;
@@ -17,16 +17,8 @@ export function InternalLink({
   "aria-current"?: "page" | "true" | undefined;
   children: ReactNode;
 }>) {
-  const navigate = useNavigate();
-
-  const follow = useInternalLink(
-    useCallback(() => {
-      navigate(to);
-    }, [navigate, to]),
-  );
-
   return (
-    <a {...anchor} href={to} onClick={follow}>
+    <a {...anchor} data-topic={topic} href={to} onClick={useFollow(to)}>
       {children}
     </a>
   );

@@ -43,5 +43,5 @@ The script has no word for a link that does not open now but may later. `save` t
 ### Hostile text
 
 - Webhook text is untrusted. The script's heredoc uses a fresh, quoted delimiter from `mark`, and nothing else stops the shell from running that text.
-- The token that Bot setup makes holds `add` only, plus `read` when the owner checks the box, because the bot's model reads other people's text beside a shell that holds the token.
+- The token that Grok Bot in Settings makes holds `add` only, plus `read` when the owner checks the box, because the bot's model reads other people's text beside a shell that holds the token.
 - Only that token's report of the installed release is accepted, so another token cannot hide an outdated bot.

@@ -54,7 +54,7 @@ The `hooks:install` task links this repository's own hook scripts when the shell
 
 No check covers these images. After a change to a screen they show, to the made-up library or to the look, run the tool, look at every image and commit the images with the change.
 
-- `node tools/readme-images/build.ts` also draws the Style tiles in Settings.
+- `node tools/readme-images/build.ts` draws the images of the README.
 - `node tools/social-preview/build.ts` draws the social preview. GitHub has no API for it, so upload the new image by hand in the repository settings. Keep text 30 px away from the left and right edges, because some sites crop them.
 - A made-up name must be impossible on the real site: an X handle over 15 characters, a Reddit user over 20, a subreddit over 21.
 

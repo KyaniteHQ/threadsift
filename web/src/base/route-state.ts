@@ -1,4 +1,12 @@
-import { LIBRARY_PATH, canonical, isItem, refined, returnAddress, settled } from "./address.ts";
+import {
+  LIBRARY_PATH,
+  canonical,
+  isItem,
+  refined,
+  returnAddress,
+  settingAt,
+  settled,
+} from "./address.ts";
 
 interface Place {
   readonly address: string;
@@ -39,8 +47,8 @@ export interface RouteStep {
 export type RouteEvent =
   | { readonly kind: "arrive"; readonly entry: Entry }
   | { readonly kind: "open"; readonly to: string }
-  | { readonly kind: "step"; readonly to: string }
   | { readonly kind: "replace"; readonly to: string; readonly visit: number }
+  | { readonly kind: "rename"; readonly to: string; readonly visit: number }
   | { readonly kind: "refine"; readonly to: string; readonly visit: number }
   | { readonly kind: "leave" }
   | { readonly kind: "gone"; readonly visit: number }
@@ -118,6 +126,13 @@ function replaced(now: RouteState, { address, back }: Place): RouteStep {
   };
 }
 
+function renamed(now: RouteState, address: string): RouteStep {
+  return {
+    state: { ...now, address, back: null },
+    writes: [{ kind: "replace", address, back: null, at: now.at }],
+  };
+}
+
 function backFrom({ address, back }: Place): string | null {
   return isItem(address) ? back : settled(address);
 }
@@ -174,7 +189,9 @@ function opened(now: RouteState, to: string): RouteStep {
 
   const toItem = isItem(address);
 
-  if (address === settled(now.address) && !(toItem && isArriving(now))) return unmoved(now);
+  if (address === settled(now.address) && !(toItem && isArriving(now))) {
+    return unmoved(settingAt(address) === null ? now : visited(now, now));
+  }
 
   if (toItem) return openedItem(now, address);
 
@@ -193,15 +210,13 @@ export function reduceRoute(now: RouteState, event: RouteEvent): RouteStep {
       return arrived(now, event.entry);
     case "open":
       return opened(now, event.to);
-    case "step":
-      return isItem(now.address) && !isArriving(now)
-        ? replaced(now, { address: settled(event.to), back: now.back })
-        : unmoved(now);
     case "replace": {
       const address = settled(event.to);
 
       return replaced(now, { address, back: isItem(address) ? now.back : null });
     }
+    case "rename":
+      return renamed(now, settled(event.to));
     case "refine": {
       const entry = { address: refined(now.address, event.to), back: null };
       const { state, writes } = replaced(now, entry);

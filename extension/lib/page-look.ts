@@ -1,5 +1,11 @@
-import "../../design/system/system.css";
-import "../entrypoints/pages.css";
+import { HELP_BUTTON_CLASS, MAIN_BUTTON_CLASS } from "../../web/src/kit/button-class.ts";
+import { LABEL_CLASS } from "../../web/src/kit/field-class.ts";
+
+import "./pages.css";
+
+const BRAND_CLASS = "flex items-center gap-2 text-h3 font-ctl outline-none";
+
+export const STATUS_CLASS = "text-body data-[tone=ok]:font-ctl data-[tone=warn]:text-warn";
 
 export function element<Tag extends keyof HTMLElementTagNameMap>(
   tag: Tag,
@@ -16,7 +22,7 @@ export function element<Tag extends keyof HTMLElementTagNameMap>(
 }
 
 export function mainButton(label: string, onClick: () => void): HTMLButtonElement {
-  const created = element("button", { type: "button", class: "btn btn-acc" }, label);
+  const created = element("button", { type: "button", class: MAIN_BUTTON_CLASS }, label);
   created.addEventListener("click", onClick);
 
   return created;
@@ -27,8 +33,25 @@ export function helpButton(label: string, help: HTMLElement): HTMLButtonElement 
 
   return element(
     "button",
-    { type: "button", class: "ext-help", popovertarget: help.id, "aria-label": label },
+    {
+      type: "button",
+      class: `${HELP_BUTTON_CLASS} ${LABEL_CLASS}`,
+      popovertarget: help.id,
+      "aria-label": label,
+    },
     "?",
+  );
+}
+
+export function brand(
+  name: string,
+  attributes: Readonly<Record<string, string>> = {},
+): HTMLElement {
+  return element(
+    "h1",
+    { class: BRAND_CLASS, ...attributes },
+    element("img", { src: "/icon/48.png", alt: "", class: "size-6" }),
+    name,
   );
 }
 

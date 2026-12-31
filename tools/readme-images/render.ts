@@ -6,22 +6,16 @@ import type { Ids } from "../sample-instance/seed-types.ts";
 import { sequence } from "../sample-instance/sequence.ts";
 import { capture } from "./capture.ts";
 import { frame } from "./frame.ts";
-import { shrink } from "./shrink.ts";
 import { PAGE_SHOTS, PHONE_SHOTS, STYLE_SHOTS } from "./views.ts";
 import type { Shot } from "./views.ts";
 
 const STYLES_FRAME = { columns: 2, width: 640 } as const;
 
-export interface Folders {
-  readonly assets: string;
-  readonly stylePictures: string;
-}
-
 export async function renderAll(
   rig: Readonly<Rig>,
   instance: Readonly<Instance>,
   ids: Ids,
-  { assets, stylePictures }: Folders,
+  assets: string,
 ): Promise<void> {
   const raw = ({ name }: Shot) => join(rig.scratch, `${name}.png`);
 
@@ -41,5 +35,4 @@ export async function renderAll(
     { raws: PHONE_SHOTS.map((shot) => raw(shot)), theme: "light", columns: PHONE_SHOTS.length },
     join(assets, "phone.webp"),
   );
-  for (const shot of STYLE_SHOTS) shrink(raw(shot), join(stylePictures, `${shot.name}.webp`));
 }

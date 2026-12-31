@@ -1,5 +1,4 @@
 import {
-  addTransitionType,
   startTransition,
   useCallback,
   useEffect,
@@ -11,25 +10,23 @@ import {
 import type { MouseEvent, RefObject } from "react";
 import { z } from "zod";
 
-import { itemIdOf, itemPath } from "../../../src/core/contract/item-path.ts";
-import type { ShareArrival } from "../../../src/core/contract/share-address.ts";
+import { itemIdOf } from "../../../src/core/contract/item-path.ts";
 import { WholeCount } from "../../../src/core/contract/whole-count.ts";
-import { addressIn, arrivalAt, isItem, pathOf } from "./address.ts";
+import { addressIn, arrivalAt, pathOf } from "./address.ts";
+import type { Prefill } from "./address.ts";
 import { reduceRoute, startRoute } from "./route-state.ts";
 import type { Entry, RouteEvent, RouteState, RouteStep } from "./route-state.ts";
-
-export const SCREEN_TRANSITION = "navigation";
 
 export interface Route extends Pick<RouteState, "address" | "back" | "visit" | "opener"> {
   readonly path: string;
   readonly openId: number | null;
-  readonly arrival: ShareArrival | null;
+  readonly arrival: Prefill | null;
   readonly now: () => Pick<RouteState, "address" | "back" | "visit">;
   readonly navigate: (to: string) => void;
-  readonly step: (id: number) => void;
   readonly leave: () => void;
   readonly renew: () => void;
   readonly replace: (to: string, visit: number) => void;
+  readonly rename: (to: string, visit: number) => void;
   readonly refine: (to: string, visit: number) => void;
   readonly gone: (visit: number) => void;
   readonly deliver: (visit: number) => void;
@@ -80,13 +77,11 @@ function usePopstate(live: RefObject<RouteState>, draw: () => void): void {
 function useRouteState(entered: RouteState) {
   const [drawn, setDrawn] = useState(entered);
   const live = useRef(entered);
-  const shown = useRef(entered.address);
 
   const draw = useCallback(() => {
     const next = live.current;
 
     startTransition(() => {
-      if (isItem(shown.current) !== isItem(next.address)) addTransitionType(SCREEN_TRANSITION);
       setDrawn(next);
     });
   }, []);
@@ -103,7 +98,6 @@ function useRouteState(entered: RouteState) {
   );
 
   useLayoutEffect(() => {
-    shown.current = drawn.address;
     send({ kind: "drawn", drawn });
   }, [drawn, send]);
 
@@ -119,9 +113,6 @@ function useActions(live: Readonly<RefObject<RouteState>>, send: (event: RouteEv
       navigate: (to: string) => {
         send({ kind: "open", to });
       },
-      step: (id: number) => {
-        send({ kind: "step", to: itemPath(id) });
-      },
       leave: () => {
         send({ kind: "leave" });
       },
@@ -130,6 +121,9 @@ function useActions(live: Readonly<RefObject<RouteState>>, send: (event: RouteEv
       },
       replace: (to: string, visit: number) => {
         send({ kind: "replace", to, visit });
+      },
+      rename: (to: string, visit: number) => {
+        send({ kind: "rename", to, visit });
       },
       refine: (to: string, visit: number) => {
         send({ kind: "refine", to, visit });

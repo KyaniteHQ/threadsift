@@ -63,7 +63,20 @@ function isDrawn(child: Readonly<HastNode>, parentTag: string): boolean {
   return !TABLE_FRAMES.has(parentTag) || child.value?.trim() !== "";
 }
 
-function childrenOf(node: Readonly<HastNode>, parts: MarkdownParts): ReactNode {
+type TagClasses = Readonly<Partial<Record<string, string>>>;
+
+interface Drawing {
+  readonly parts: MarkdownParts;
+  readonly classes: TagClasses;
+}
+
+function classOf(own: string | undefined, given: Attribute | undefined): string | undefined {
+  if (typeof given !== "string") return own;
+
+  return own === undefined ? given : `${own} ${given}`;
+}
+
+function childrenOf(node: Readonly<HastNode>, drawing: Drawing): ReactNode {
   const counts = new Map<string, number>();
   const drawn: Array<ReactNode> = [];
 
@@ -73,7 +86,7 @@ function childrenOf(node: Readonly<HastNode>, parts: MarkdownParts): ReactNode {
     if (tagName !== undefined) {
       const count = counts.get(tagName) ?? 0;
       counts.set(tagName, count + 1);
-      drawn.push(elementOf(child, tagName, `${tagName}-${String(count)}`, parts));
+      drawn.push(elementOf(child, tagName, `${tagName}-${String(count)}`, drawing));
     } else if (isDrawn(child, node.tagName ?? "")) drawn.push(child.value);
   }
 
@@ -84,10 +97,12 @@ function elementOf(
   node: Readonly<HastNode>,
   tagName: string,
   key: string,
-  parts: MarkdownParts,
+  drawing: Drawing,
 ): ReactNode {
-  const attributes = { ...attributesOf(node), key, children: childrenOf(node, parts) };
-  const part = parts[tagName];
+  const given = attributesOf(node);
+  const className = classOf(drawing.classes[tagName], given["className"]);
+  const attributes = { ...given, className, key, children: childrenOf(node, drawing) };
+  const part = drawing.parts[tagName];
 
   return part === undefined
     ? createElement(tagName, attributes)
@@ -97,11 +112,13 @@ function elementOf(
 export function MarkdownTree({
   text,
   parts,
+  classes,
   footnotes,
   rehypePlugins,
 }: Readonly<{
   text: string;
   parts: MarkdownParts;
+  classes: TagClasses;
   footnotes: Readonly<Options>;
   rehypePlugins: PluggableList;
 }>) {
@@ -113,5 +130,5 @@ export function MarkdownTree({
 
   const tree: HastNode = processor.runSync(processor.parse(text));
 
-  return <>{childrenOf(tree, parts)}</>;
+  return <>{childrenOf(tree, { parts, classes })}</>;
 }

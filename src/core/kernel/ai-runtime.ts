@@ -5,8 +5,8 @@ import type {
   CliRecommendation,
   CliSelection,
 } from "../contract/ai-contract.ts";
+import type { CliProvider } from "../contract/ai-provider-contract.ts";
 import type { CliUnavailable, ModelList } from "../contract/ai-settings-contract.ts";
-import type { CliProvider } from "../contract/provider-families.ts";
 
 export interface CliRunner {
   readonly provider: CliProvider;

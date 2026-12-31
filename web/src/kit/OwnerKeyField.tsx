@@ -1,8 +1,8 @@
 import { useCallback, useState } from "react";
 
 import { OWNER_KEY } from "../base/access-text.ts";
-import { useInSetting } from "../base/setting-context.ts";
 import type { FieldState } from "../base/use-form.ts";
+import { TEXT_BUTTON_CLASS } from "./button-class.ts";
 import { FormField } from "./FormField.tsx";
 import { SwapText } from "./SwapText.tsx";
 
@@ -24,7 +24,7 @@ export function UsernameHint() {
   return (
     <input
       type="text"
-      className="vh"
+      className="sr-only"
       name="username"
       autoComplete="username"
       tabIndex={-1}
@@ -40,7 +40,7 @@ function ShowToggle({ shown, toggle }: Visibility) {
   return (
     <button
       type="button"
-      className={`btn btn-quiet swap ${useInSetting() ? "-my-px min-h-target min-w-target" : ""}`}
+      className={`${TEXT_BUTTON_CLASS} absolute inset-e-0 top-0 px-3`}
       aria-label={shown ? OWNER_KEY.hide : OWNER_KEY.show}
       onClick={toggle}
     >

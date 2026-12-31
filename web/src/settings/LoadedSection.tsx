@@ -1,59 +1,42 @@
-import { useCallback } from "react";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 
-import type { Loaded } from "../base/loaded.ts";
+import type { SettingId } from "../base/address.ts";
 import { useSaved } from "../base/loaded.ts";
-import { useException } from "../base/setting-context.ts";
-import type { Exception } from "../base/setting-exceptions.ts";
+import type { Loaded } from "../base/loaded.ts";
 import { Alert } from "../kit/Alert.tsx";
+import { NOT_LOADED } from "./setting-state.ts";
+import type { SettingState } from "./setting-state.ts";
 import { SettingsSection } from "./SettingsSection.tsx";
 
 type Form<View> = (props: Readonly<{ view: View; changed: (view: View) => void }>) => ReactNode;
 
-interface Part<View> extends Pick<ComponentProps<typeof SettingsSection>, "id" | "help"> {
-  readonly initial: Loaded<View> | undefined;
-  readonly loadFailed: string;
-  readonly after?: (view: View) => void;
-  readonly exception?: (view: View) => Exception | null;
-  readonly Form: Form<View>;
-}
-
-export function SettingException({ exception }: Readonly<{ exception: Exception | null }>) {
-  useException(exception);
-
-  return null;
-}
-
 export function LoadedSection<View>({
   id,
-  help,
   initial,
   loadFailed,
-  after,
-  exception,
+  stateOf,
   Form,
-}: Readonly<Part<View>>) {
+}: Readonly<{
+  id: SettingId;
+  initial: Loaded<View> | undefined;
+  loadFailed: string;
+  stateOf: (view: View) => SettingState;
+  Form: Form<View>;
+}>) {
   const { saved, ready } = useSaved<View>();
   const loaded = saved ?? initial;
 
-  const changed = useCallback(
-    (view: View) => {
-      ready(view);
-      after?.(view);
-    },
-    [after, ready],
-  );
+  if (loaded?.kind !== "ready") {
+    return (
+      <SettingsSection id={id} state={loaded === undefined ? null : NOT_LOADED}>
+        <Alert text={loadFailed} />
+      </SettingsSection>
+    );
+  }
 
   return (
-    <SettingsSection id={id} help={help} pending={initial === undefined}>
-      {loaded?.kind === "ready" ? (
-        <>
-          {exception === undefined ? null : <SettingException exception={exception(loaded.view)} />}
-          <Form view={loaded.view} changed={changed} />
-        </>
-      ) : (
-        <Alert text={loadFailed} />
-      )}
+    <SettingsSection id={id} state={stateOf(loaded.view)}>
+      <Form view={loaded.view} changed={ready} />
     </SettingsSection>
   );
 }

@@ -4,10 +4,9 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 
 import type { CountedName, FilterCounts } from "../src/core/contract/filter-counts-contract.ts";
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
-import { keepNote, pageOf } from "./highlights-page-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste, SAVED_THREAD } from "./library-fixtures.ts";
-import { keepPassage, textHolding } from "./passage-fixtures.ts";
+import { textHolding } from "./passage-fixtures.ts";
 
 const counted = (named: ReadonlyArray<Readonly<Pick<CountedName, "name" | "count">>>) =>
   named.flatMap(({ name, count }) => (count > 0 ? [`${name} ${String(count)}`] : [])).toSorted();
@@ -27,19 +26,19 @@ describe("each filter counts what every other filter and the search leave, and i
     instance = await Instance.start();
     await instance.setUp();
 
-    const first = await paste(instance, "first", {
+    await paste(instance, "first", {
       title: "Quokka guide",
       topic: "Reading",
       tags: ["alpha", "shared"],
       postText: textHolding("quokka passage"),
     });
-    const second = await paste(instance, "second", {
+    await paste(instance, "second", {
       title: "Bilby recipe",
       topic: "Cooking",
       tags: ["beta", "shared"],
       postText: textHolding("bilby passage"),
     });
-    const thread = await paste(instance, "thread", {
+    await paste(instance, "thread", {
       title: "Quokka thread",
       topic: "Reading",
       tags: ["beta"],
@@ -47,23 +46,6 @@ describe("each filter counts what every other filter and the search leave, and i
     });
 
     await paste(instance, "bare", { title: "Untouched", topic: "Cooking", tags: ["alpha"] });
-
-    await keepPassage(instance, first, "quokka passage");
-    await keepPassage(instance, second, "bilby passage");
-    await keepNote(instance, Date.now(), { itemId: first, body: "wombat one", revision: 0 });
-    await keepNote(instance, Date.now(), { itemId: thread, body: "wombat two", revision: 0 });
-
-    const cleared = await keepNote(instance, Date.now(), {
-      itemId: second,
-      body: "cleared soon",
-      revision: 0,
-    });
-
-    await keepNote(instance, Date.now(), {
-      itemId: second,
-      body: " ",
-      revision: cleared.note.revision,
-    });
   });
 
   afterAll(() => instance.close());
@@ -107,49 +89,6 @@ describe("each filter counts what every other filter and the search leave, and i
     const answers = await Promise.all(
       cases.map(([query]) => instance.read("GET", `/api/v1/items${query}`, ItemListResponseSchema)),
     );
-
-    assert.deepEqual(
-      answers.map(({ counts }) => linesOf(counts)),
-      cases.map(([, expected]) => expected),
-    );
-  });
-
-  it("on the Highlights page, where it counts Highlights and Notes and not their Items", async () => {
-    const cases: ReadonlyArray<Case> = [
-      [
-        "",
-        {
-          sources: ["article 3", "x 1"],
-          topics: ["Cooking 1", "Reading 3"],
-          tags: ["alpha 2", "beta 2", "shared 3"],
-        },
-      ],
-      [
-        "?tag=beta",
-        {
-          sources: ["article 1", "x 1"],
-          topics: ["Cooking 1", "Reading 1"],
-          tags: ["alpha 2", "beta 2", "shared 3"],
-        },
-      ],
-      [
-        "?q=wombat&source=article",
-        {
-          sources: ["article 1", "x 1"],
-          topics: ["Reading 1"],
-          tags: ["alpha 1", "shared 1"],
-        },
-      ],
-      [
-        "?q=passage",
-        {
-          sources: ["article 2"],
-          topics: ["Cooking 1", "Reading 1"],
-          tags: ["alpha 1", "beta 1", "shared 2"],
-        },
-      ],
-    ];
-    const answers = await Promise.all(cases.map(([query]) => pageOf(instance, query)));
 
     assert.deepEqual(
       answers.map(({ counts }) => linesOf(counts)),

@@ -9,7 +9,7 @@ import { clamp } from "../base/clamp.ts";
 
 const MIN_HEIGHT = 120;
 
-const MAX_HEIGHT = 2000;
+export const MAX_BOX_HEIGHT = 2000;
 
 const REDDIT_POST =
   /^https:\/\/reddit\.com\/r\/all\/(?<path>comments\/[a-z\d]+\/(?:_\/[a-z\d]+\/)?)$/u;
@@ -73,10 +73,14 @@ export function officialPostOf(item: Readonly<Item>): OfficialPost | null {
     : { source: "x", src: `${X_BOX_ORIGIN}/embed/Tweet.html?id=${status}&dnt=true` };
 }
 
+export function boxAddress({ src }: OfficialPost, dark: boolean): string {
+  return dark ? `${src}&theme=dark` : src;
+}
+
 export function boxAnswer(source: OfficialPost["source"], data: unknown): number | "gone" | null {
   const schema = AnswerSchemas[source];
   const read = typeof data === "string" ? parseJsonText(schema, data) : schema.safeParse(data);
   const answer = read?.data ?? null;
 
-  return typeof answer === "number" ? clamp(answer, MIN_HEIGHT, MAX_HEIGHT) : answer;
+  return typeof answer === "number" ? clamp(answer, MIN_HEIGHT, MAX_BOX_HEIGHT) : answer;
 }

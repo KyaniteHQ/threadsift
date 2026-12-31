@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-import { DEFAULT_SORT, ITEM_SORTS } from "./item-contract.ts";
-
 function setting<const Id extends string, const Kept extends "instance" | "browser">(
   kept: Kept,
   fallback: NoInfer<Id>,
@@ -15,7 +13,6 @@ export const LOOK_SETTINGS = {
   style: setting("instance", "marker", ["marker", "desk", "field", "gallery"]),
   images: setting("instance", "on", ["on", "off"]),
   width: setting("instance", "medium", ["narrow", "medium", "wide"]),
-  sort: setting("browser", DEFAULT_SORT, ITEM_SORTS),
   size: setting("browser", "medium", ["small", "medium", "large"]),
 } as const;
 

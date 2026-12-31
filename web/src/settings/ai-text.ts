@@ -1,10 +1,10 @@
+import type { CliProvider, Provider } from "../../../src/core/contract/ai-provider-contract.ts";
 import type { CliUnavailable } from "../../../src/core/contract/ai-settings-contract.ts";
 import {
   GROK_BOT_FIRST,
   GROK_BOT_IN_FLIGHT,
   VERIFY_WAIT_MS,
 } from "../../../src/core/contract/grok-bot-contract.ts";
-import type { CliProvider, Provider } from "../../../src/core/contract/provider-families.ts";
 import { SECOND_MS } from "../../../src/core/contract/time-units.ts";
 import { filled } from "../base/filled.ts";
 import { SECRET_KEY_MISSING } from "../base/settings-text.ts";
@@ -12,7 +12,7 @@ import { SECRET_KEY_MISSING } from "../base/settings-text.ts";
 export const AI_TEXT = {
   "provider-busy": "The provider is busy or failing. Press Verify again later.",
   saveDigests:
-    "Also makes digests for older items that have text but no digest. This can use up your plan’s limits or API credit.",
+    "Save also makes digests for older items that have text but no digest. This can use up your plan’s limits or API credit.",
   help: "The saved provider makes a digest for each new item that has text. Verify makes a real digest from a short sample and adds no item.",
   provider: "Provider",
   claudeCode: "Claude Code in this container",
@@ -27,9 +27,9 @@ export const AI_TEXT = {
   verifyingBot: "Waiting for Grok Bot…",
   botTimeout: `Grok Bot didn’t answer within ${String(VERIFY_WAIT_MS / SECOND_MS)} seconds. Check that its routine in Grok is on, then press Verify again.`,
   "wrong-key":
-    "Grok Bot rejected the saved key or address. Check them with Test under Grok Bot in Settings, then press Verify again.",
+    "Grok Bot rejected the saved key or address. Save them again under Grok Bot in Settings, then press Verify again.",
   botUnreachable:
-    "Couldn’t send the task to Grok Bot. It didn’t answer, returned an error or has no routine at that address. Press Test under Grok Bot in Settings, then press Verify again.",
+    "Couldn’t send the task to Grok Bot. It didn’t answer, returned an error or has no routine at that address. Check the address under Grok Bot in Settings, then press Verify again.",
   refused:
     "Threadsift rejected the saved Grok Bot address, so nothing was sent. Change it under Grok Bot in Settings to a public HTTPS address with no username, password, query or fragment.",
   recommendedModelHelp: "If you choose only an effort, Threadsift uses {model}.",
@@ -46,24 +46,13 @@ export const AI_TEXT = {
     "Codex isn’t available: its home folder has content in AGENTS.md, AGENTS.override.md or skills. Remove it, then restart the container.",
   codexCatalogRefused:
     "Codex isn’t available: codex debug models --bundled returned no usable model catalog. Run it in the container to see why, then restart the container.",
-  cliChoice: "Model and effort",
-  customMissing: "Choose a model or an effort.",
+  modelMissing: "Enter a model name.",
   recommendationFallback:
     "The installed CLI doesn’t support the recommended model and effort yet, so the CLI uses its own defaults.",
-  cliChoices: {
-    recommended: {
-      label: "Recommended ({model})",
-      help: "Threadsift uses {model} with {effort} effort.",
-    },
-    "cli-defaults": {
-      label: "CLI defaults",
-      help: "The CLI chooses the model and effort.",
-    },
-    custom: {
-      label: "Custom",
-      help: "Choose a model, an effort or both.",
-    },
-  },
+  recommended: "Recommended ({model})",
+  recommendedHelp: "Threadsift uses {model} with {effort} effort.",
+  cliDefault: "CLI default",
+  cliDefaultHelp: "The CLI chooses the model and effort.",
   language: {
     label: "Language of titles and key points",
     help: "Applies to items digested from now on. Posts that Grok Bot saves itself keep the language its skill chooses.",
@@ -80,8 +69,6 @@ export const AI_TEXT = {
     "These names come from the provider’s documentation, not from the provider. Choose Other… to enter another name.",
   otherModel: "Other…",
   otherModelLabel: "Model name",
-  defaultModel: "CLI default",
-  unsetModel: "Default (uses {model})",
   defaultEffort: "Model default",
   invalidEffort:
     "This model rejected that effort level. Accepted levels: {levels}. Enter one or clear Effort, then save again.",

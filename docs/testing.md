@@ -64,7 +64,7 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 
 ## Screen check
 
-`pnpm run check:screens` (devenv task `ci:screens`) builds the web app, seeds a full and an empty Instance and opens every page of the route table in Chromium, every section of Settings and every seeded Item, on a 360 px phone and on a desktop. Each must open without an error, show its landmark and not scroll sideways. It takes about 30 seconds.
+`pnpm run check:screens` (devenv task `ci:screens`) builds the web app, seeds a full and an empty Instance and opens every page of the route table in Chromium, every section of Settings and every seeded Item, on a 360 px phone and on a desktop. Each must open without an error, show its landmark, not scroll sideways and pass the rules of [axe](https://github.com/dequelabs/axe-core), which look at names, roles, labels and contrast. It takes about 30 seconds.
 
 - A new page needs its landmark in `SHOWS` of `tools/checks/check-screens.ts`, which tells the page from a missing one. The type check asks for it.
 - For a state that only one kind of Item shows, seed the Item in `tools/sample-instance/hard-items.ts`.
@@ -84,7 +84,7 @@ Prove these by hand when your change touches them:
 - The Extension's toolbar click, permission prompt and Firefox.
 - What a press does on the screen, focus, screen reader messages and forced colours.
 - A passkey in Firefox and Safari, on a phone and on a security key. The smoke uses the virtual device of Chromium.
-- Layout shift, and contrast.
+- Layout shift, and contrast outside Marker with Light.
 - Alignment and crowding, text that is cut off, and the screens at tablet width. The `layout-check` skill photographs and measures the screens, and a person or an agent judges them.
 - Every Provider but Claude Code.
 - The answer of the Grok Bot's webhook, and the bot script's update path.

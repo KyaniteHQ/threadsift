@@ -85,7 +85,7 @@ describe("a Note save whose answer was lost and that the Instance stores later",
     world.losesNext();
     editor.note().keepMine();
     await drawn();
-    assert.equal(editor.note().failed, true);
+    assert.equal(editor.note().refusal, "failed");
     assert.equal(editor.note().newer, null);
     editor.note().edit(STORED);
     await drawn();

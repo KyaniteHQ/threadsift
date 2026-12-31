@@ -1,7 +1,6 @@
-import { xException } from "../base/setting-exceptions.ts";
 import { X_TEXT } from "../base/x-text.ts";
 import { Alert } from "../kit/Alert.tsx";
-import { SettingException } from "./LoadedSection.tsx";
+import { NOT_LOADED, xState } from "./setting-state.ts";
 import { SettingsSection } from "./SettingsSection.tsx";
 import type { useXSettings } from "./use-x-settings.ts";
 import { XForms } from "./XForms.tsx";
@@ -12,16 +11,17 @@ export function XSection({
   refreshReader,
   reload,
 }: Readonly<ReturnType<typeof useXSettings>>) {
-  return (
-    <SettingsSection id="x-posts" help={X_TEXT.help} pending={x === undefined}>
-      {x?.kind === "ready" ? (
-        <>
-          <SettingException exception={xException(x.view.spend)} />
-          <XForms view={x.view} patch={patch} refreshReader={refreshReader} reload={reload} />
-        </>
-      ) : (
+  if (x?.kind !== "ready") {
+    return (
+      <SettingsSection id="x-posts" state={x === undefined ? null : NOT_LOADED}>
         <Alert text={X_TEXT.loadFailed} />
-      )}
+      </SettingsSection>
+    );
+  }
+
+  return (
+    <SettingsSection id="x-posts" state={xState(x.view)}>
+      <XForms view={x.view} patch={patch} refreshReader={refreshReader} reload={reload} />
     </SettingsSection>
   );
 }

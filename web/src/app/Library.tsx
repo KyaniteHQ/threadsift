@@ -1,8 +1,5 @@
 import { titleOf } from "../frame/screens.ts";
-import { LibraryMasthead } from "../library/LibraryMasthead.tsx";
-import { LibraryPage } from "../library/LibraryPage.tsx";
-import { LibraryPaste } from "../library/LibraryPaste.tsx";
-import { LoadingLibrary } from "../library/LoadingLibrary.tsx";
+import { LibraryPage, LoadingLibrary } from "../library/LibraryPage.tsx";
 import { useLibraryView } from "../library/use-library-view.ts";
 import type { LibraryContentProps } from "../library/use-library-view.ts";
 import { ReaderPane } from "../reader/ReaderPane.tsx";
@@ -16,10 +13,9 @@ function LibraryContent(props: LibraryContentProps) {
   const Reader = useReaderChunk(route.openId);
 
   return (
-    <LibraryPaste view={view} focusOnMount={arrived}>
+    <>
       <title>{titleOf(openItem?.shownTitle ?? "")}</title>
-      <LibraryMasthead view={view} />
-      <LibraryPage view={view} look={look} openId={route.openId} />
+      <LibraryPage view={view} look={look} arrived={arrived} />
       {covered ? (
         <ReaderPane
           reader={Reader}
@@ -31,12 +27,12 @@ function LibraryContent(props: LibraryContentProps) {
           lookAgain={actions.lookAgain}
         />
       ) : null}
-    </LibraryPaste>
+    </>
   );
 }
 
 export function Library(props: Omit<LibraryContentProps, "library">) {
-  const library = useLibrary(props.look.settings.sort);
+  const library = useLibrary();
 
   useDetailAhead(props.route.openId);
 

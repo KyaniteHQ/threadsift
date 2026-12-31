@@ -4,10 +4,11 @@ import type { ExportStatus } from "../../../src/core/contract/export-contract.ts
 import { itemPath } from "../../../src/core/contract/item-path.ts";
 import { UNTITLED } from "../../../src/core/contract/reader-text.ts";
 import { keyed } from "../base/keyed.ts";
+import { BUTTONS_CLASS, MAIN_BUTTON_CLASS, TEXT_BUTTON_CLASS } from "../kit/button-class.ts";
+import { NOTE_CLASS } from "../kit/form-class.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
-import { SETTING_ACTIONS, SETTING_LINK, SETTING_NOTE } from "../kit/SettingParts.tsx";
 import { SettingsResult } from "../kit/SettingsForm.tsx";
-import { MAIN_BUTTON, SwapButton } from "../kit/SwapButton.tsx";
+import { SwapButton } from "../kit/SwapButton.tsx";
 import { BackupFailure, BackupNote, BackupState } from "./BackupState.tsx";
 import { exportDownloadAddress } from "./export-api.ts";
 import {
@@ -18,8 +19,8 @@ import {
   progressLabel,
   readyDetailLabel,
 } from "./export-text.ts";
-import { useRestoreFlow } from "./restore-context.tsx";
 import { useBackup } from "./use-backup.ts";
+import type { RestoreFlow } from "./use-restore.ts";
 
 const STATUS_TEXT = {
   none: null,
@@ -78,10 +79,10 @@ function RefusedItems({ view }: Readonly<{ view: ExportStatus }>) {
   if (view.state !== "ready" || view.refusedItems.length === 0) return null;
 
   return (
-    <ul role="list" className="m-0 flex list-none flex-col items-start gap-s2 p-0">
+    <ul role="list" className="grid justify-items-start">
       {view.refusedItems.map(({ id, title }) => (
         <li key={id}>
-          <InternalLink className={SETTING_LINK} to={itemPath(id)}>
+          <InternalLink className={TEXT_BUTTON_CLASS} to={itemPath(id)}>
             <span dir="auto" className="wrap-anywhere">
               {title ?? UNTITLED}
             </span>
@@ -108,10 +109,10 @@ function State({ view }: Readonly<{ view: ExportStatus }>) {
       >
         {(announced) => (
           <>
-            {detail === null ? null : <p className={SETTING_NOTE}>{detail}</p>}
-            {open === null ? null : <p className={SETTING_NOTE}>{open}</p>}
+            {detail === null ? null : <p className={NOTE_CLASS}>{detail}</p>}
+            {open === null ? null : <p className={NOTE_CLASS}>{open}</p>}
             {keyed(warnings).map(({ key, text }) => (
-              <p key={key} className={SETTING_NOTE} aria-hidden={announced || undefined}>
+              <p key={key} className={NOTE_CLASS} aria-hidden={announced || undefined}>
                 {text}
               </p>
             ))}
@@ -127,7 +128,7 @@ function State({ view }: Readonly<{ view: ExportStatus }>) {
 function DownloadLink({ id, onPress }: Readonly<{ id: number; onPress: (id: number) => void }>) {
   return (
     <a
-      className={MAIN_BUTTON}
+      className={MAIN_BUTTON_CLASS}
       href={exportDownloadAddress(id)}
       download
       onClick={() => {
@@ -142,9 +143,13 @@ function DownloadLink({ id, onPress }: Readonly<{ id: number; onPress: (id: numb
 export function ExportForm({
   view,
   changed,
-}: Readonly<{ view: ExportStatus; changed: (view: ExportStatus) => void }>) {
-  const restore = useRestoreFlow();
-  const { busy, result, start, stop, remove } = useBackup(view, changed, restore.refresh);
+  restoreRead,
+}: Readonly<{
+  view: ExportStatus;
+  changed: (view: ExportStatus) => void;
+  restoreRead: RestoreFlow["refresh"];
+}>) {
+  const { busy, result, start, stop, remove } = useBackup(view, changed, restoreRead);
   const [pressed, setPressed] = useState<number | null>(null);
   const downloading = view.state === "ready" && view.id === pressed;
   const blocked = busy !== null;
@@ -156,15 +161,15 @@ export function ExportForm({
   return (
     <>
       <State view={view} />
-      <div className={SETTING_ACTIONS}>
+      <div className={BUTTONS_CLASS}>
         {startable ? (
           <SwapButton
             label={EXPORT_TEXT.start}
             busyLabel={EXPORT_TEXT.starting}
             busy={busy === "start"}
             blocked={blocked}
-            type="button"
             onClick={start}
+            tone="plain"
           />
         ) : null}
         {view.state === "ready" ? <DownloadLink id={view.id} onPress={setPressed} /> : null}
@@ -174,9 +179,8 @@ export function ExportForm({
             busyLabel={ending.busyLabel}
             busy={busy === (running ? "stop" : "remove")}
             blocked={blocked}
-            type="button"
             onClick={running ? stop : remove}
-            tone="quiet"
+            tone="plain"
           />
         ) : null}
       </div>

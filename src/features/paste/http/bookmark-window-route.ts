@@ -1,7 +1,6 @@
 import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
-import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import {
   BOOKMARK_IMPORT,
   BookmarkWindowStateSchema,
@@ -10,10 +9,11 @@ import {
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import {
-  jsonBody,
-  jsonRequest,
   accessNote,
   accessRefusals,
+  errorBody,
+  jsonBody,
+  jsonRequest,
   restoringResponse,
 } from "../../../http/openapi.ts";
 import { restoring } from "../../../http/refusals.ts";
@@ -34,7 +34,7 @@ const readWindowRoute = createRoute({
       BookmarkWindowStateSchema,
       "The pages of the window, and when it was last saved.",
     ),
-    404: jsonBody(ErrorResponseSchema, "No window is saved."),
+    404: errorBody("No window is saved."),
   },
 });
 
@@ -49,7 +49,7 @@ const saveWindowRoute = createRoute({
   responses: {
     ...accessRefusals(WRITER),
     204: { description: "The bookmark window was saved without saving any Items." },
-    409: jsonBody(ErrorResponseSchema, "Another run replaced the window. Start a new sync."),
+    409: errorBody("Another run replaced the window. Start a new sync."),
     503: restoringResponse("the window stays as it was."),
   },
 });

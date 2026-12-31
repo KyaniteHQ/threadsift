@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
+import { unionAll } from "drizzle-orm/sqlite-core";
 
 import type { ItemSort } from "../../../core/contract/item-contract.ts";
 import { cursorAfter, formatCursor } from "../../../core/contract/item-cursor.ts";
@@ -107,11 +108,13 @@ export const ORDER = {
   "saved-newest": [desc(items.savedAt), desc(items.id)],
   "saved-oldest": [asc(items.savedAt), asc(items.id)],
   "posted-newest": [desc(items.postedAt), desc(items.id)],
+  "new-first": [asc(items.opened), desc(items.savedAt), desc(items.id)],
 } as const satisfies Readonly<Record<ItemSort, ReadonlyArray<SQL>>>;
 
 function afterCursor(cursor: Readonly<ItemCursor>): SQL {
   switch (cursor.sort) {
     case "saved-newest":
+    case "new-first":
       return sql`(${items.savedAt}, ${items.id}) < (${cursor.savedAt}, ${cursor.id})`;
     case "saved-oldest":
       return sql`(${items.savedAt}, ${items.id}) > (${cursor.savedAt}, ${cursor.id})`;
@@ -124,13 +127,41 @@ function afterCursor(cursor: Readonly<ItemCursor>): SQL {
   }
 }
 
-function pageQuery(db: Database, filters: Readonly<ItemScope>, sort: ItemSort, position?: SQL) {
-  const shown = db
+type PlainSort = Exclude<ItemSort, "new-first">;
+
+function shownIds(db: Database, sort: PlainSort, condition: SQL | undefined) {
+  return db
     .select({ id: items.id })
     .from(items)
-    .where(and(itemConditions(filters), position))
+    .where(condition)
     .orderBy(...ORDER[sort])
     .limit(PAGE_SIZE + 1);
+}
+
+function newFirstIds(
+  db: Database,
+  condition: SQL | undefined,
+  after: SQL | undefined,
+  isOpened: boolean,
+) {
+  const part = (opened: boolean, position?: SQL) =>
+    shownIds(db, "saved-newest", and(condition, eq(items.opened, opened), position));
+
+  if (isOpened) return part(true, after);
+
+  return unionAll(
+    db.select().from(part(false, after).as("unopened")),
+    db.select().from(part(true).as("opened")),
+  ).limit(PAGE_SIZE + 1);
+}
+
+function pageQuery(db: Database, filters: Readonly<ItemScope>, place: ItemPlace, position?: SQL) {
+  const { sort } = place;
+  const condition = itemConditions(filters);
+  const shown =
+    sort === "new-first"
+      ? newFirstIds(db, condition, position, "opened" in place && place.opened)
+      : shownIds(db, sort, and(condition, position));
 
   return listedItems(db)
     .where(inArray(items.id, shown))
@@ -142,11 +173,14 @@ function itemPage(rows: ReadonlyArray<ListedItemRow>, sort: ItemSort) {
 }
 
 function pagesAfter(db: Database, filters: Readonly<ItemScope>, cursor: Readonly<ItemCursor>) {
-  const dated = pageQuery(db, filters, cursor.sort, afterCursor(cursor));
+  const dated = pageQuery(db, filters, cursor, afterCursor(cursor));
 
   if (cursor.sort !== "posted-newest" || cursor.postedAt === null) return [dated] as const;
 
-  return [dated, pageQuery(db, filters, cursor.sort, sql`${items.postedAt} is null`)] as const;
+  return [
+    dated,
+    pageQuery(db, filters, { sort: cursor.sort }, sql`${items.postedAt} is null`),
+  ] as const;
 }
 
 async function rowsAfter(db: Database, filters: Readonly<ItemScope>, cursor: Readonly<ItemCursor>) {
@@ -176,7 +210,7 @@ export async function listItems(
 
   const [library, rows, ...counted] = await db.batch([
     libraryRead(db),
-    pageQuery(db, filters, sort),
+    pageQuery(db, filters, { sort }),
     ...countQueries(db, filters),
   ]);
 

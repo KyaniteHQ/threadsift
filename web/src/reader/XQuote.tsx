@@ -4,6 +4,7 @@ import type { HastNode } from "../../../src/core/contract/text-projection.ts";
 import { POST_KEY } from "./highlight-target.ts";
 import type { PartProps } from "./MarkdownTree.tsx";
 import { textOf } from "./ReaderLink.tsx";
+import { MARKDOWN_CLASS, PARAGRAPH_CLASS } from "./text-class.ts";
 import { quoteAt } from "./x-quote-lines.ts";
 import { XAttributionScope, XPostByline } from "./XPostByline.tsx";
 
@@ -20,7 +21,7 @@ export function useXQuotes(targetKey: string) {
 
 export function QuoteBlock({ node, dir, children }: Readonly<ElementProps>) {
   return (
-    <blockquote dir={dir}>
+    <blockquote dir={dir} className={MARKDOWN_CLASS["blockquote"]}>
       <Header value={node}>{children}</Header>
     </blockquote>
   );
@@ -32,7 +33,11 @@ export function QuoteParagraph({ node, dir, children }: Readonly<ElementProps>) 
   const anchor = node?.children?.[0];
   const quote = node === undefined ? undefined : quoteAt(quotes, node);
   if (node === undefined || quote === undefined || anchor?.tagName !== "a") {
-    return <p dir={dir}>{children}</p>;
+    return (
+      <p dir={dir} className={PARAGRAPH_CLASS}>
+        {children}
+      </p>
+    );
   }
   return (
     <p dir="ltr">

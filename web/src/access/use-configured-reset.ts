@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 
 import type { ConfigHome } from "../../../src/core/contract/access-contract.ts";
 import { RESET } from "../base/access-text.ts";
@@ -47,7 +47,7 @@ function useRun(
   setAttempt: (attempt: ConfiguredAttempt) => void,
 ) {
   const ticket = useTicket();
-  const revokeBox = useRef<HTMLInputElement>(null);
+  const [revokes, setRevokes] = useState(false);
   const { own, ownCode, generated, renew } = source;
 
   const run = useCallback(async () => {
@@ -56,7 +56,7 @@ function useRun(
     setAttempt({ kind: "sending" });
     const result = await resetWhenSaved({
       code: ownCode ? own.value : generated,
-      revokeTokens: revokeBox.current?.checked === true,
+      revokeTokens: revokes,
       signal,
       patient: way === "secret",
       waiting: () => {
@@ -82,9 +82,9 @@ function useRun(
     if (result.kind === "reset-used" && !ownCode) renew();
     if (ownCode) own.fail(message);
     setAttempt({ kind: "idle", notice: ownCode ? null : message });
-  }, [generated, issued, own, ownCode, renew, setAttempt, ticket, way]);
+  }, [generated, issued, own, ownCode, renew, revokes, setAttempt, ticket, way]);
 
-  return { revokeBox, ...useSubmit(run) };
+  return { revokes, setRevokes, ...useSubmit(run) };
 }
 
 export function useConfiguredReset(way: ConfigHome, issued: (ownerKey: string) => void) {

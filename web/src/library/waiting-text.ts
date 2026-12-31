@@ -1,24 +1,25 @@
 import { isGitHubLink } from "../../../src/core/contract/links.ts";
 import type { WaitingLink } from "../../../src/core/contract/waiting-contract.ts";
 import { filled } from "../base/filled.ts";
+import { joinedText } from "../base/joined-text.ts";
 import { plural } from "../base/plural.ts";
 import { LAST_TRIED, MAYBE_PRIVATE } from "../base/text.ts";
 import { whenOf } from "../base/wait-text.ts";
 
 export const WAITING_LINKS = {
-  heading: "Waiting links",
+  show: "Show",
+  hide: "Hide",
   retryAll: "Try all again",
   fix: "Fix address",
   remove: "Remove",
+  removing: "Removing…",
+  asksRemove: "Remove this link? Threadsift won’t save it.",
   address: "New address",
   save: "Save",
   cancel: "Cancel",
   unread: "Couldn’t load the waiting links.",
-  notRemoved: "Couldn’t remove “{title}”.",
+  notRemoved: "Couldn’t remove this link. Try again.",
 } as const;
-
-const SHOW_ONE = "Show {count} more link";
-const SHOW_MANY = "Show {count} more links";
 
 const REASONS = {
   unopened: "Not opened yet.",
@@ -31,7 +32,10 @@ const REASONS = {
 const AGAIN = "Threadsift will try again {when}.";
 const AGAIN_DUE = "Threadsift will try again.";
 
-export const moreLabel = (count: number): string => plural(count, SHOW_ONE, SHOW_MANY);
+const ONE_WAITS = "1 link isn’t saved";
+const MANY_WAIT = "{count} links aren’t saved";
+
+export const headingOf = (count: number): string => plural(count, ONE_WAITS, MANY_WAIT);
 
 function reasonOf({ url, state }: WaitingLink): string {
   return state === "not-found" && isGitHubLink(url)
@@ -47,6 +51,6 @@ function triesOf({ lastTriedAt, nextTryAt }: WaitingLink, now: number): string |
   return lastTriedAt === null ? null : filled(LAST_TRIED, { when: whenOf(lastTriedAt, now) });
 }
 
-export function waitingLinkText(link: WaitingLink, now: number): string {
-  return [reasonOf(link), triesOf(link, now)].filter(Boolean).join(" ");
+export function waitingLinkText(link: WaitingLink, now: number): string | null {
+  return joinedText([reasonOf(link), triesOf(link, now)], " ");
 }

@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 
 import { refusedAi } from "../../core/contract/ai-contract.ts";
 import type { AiTaskRequest, ResolvedCliConnection } from "../../core/contract/ai-contract.ts";
-import { CODEX_PROVIDER } from "../../core/contract/provider-families.ts";
+import { CODEX_PROVIDER } from "../../core/contract/ai-provider-contract.ts";
 import { PROBE_MS } from "../../core/contract/request-waits.ts";
 import type { PictureMaker, PictureRun } from "../../core/kernel/ai-runtime.ts";
 import { loggable, report } from "../../core/kernel/failure-log.ts";

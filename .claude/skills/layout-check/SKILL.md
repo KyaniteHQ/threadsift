@@ -9,7 +9,7 @@ The build, the lint and most checks stay green on a crooked page, so the change 
 
 ## 1. Read the rules first
 
-Read `DESIGN.md` from Typography to Literal values, and the spacing, size and type tokens in `design/system/tokens.css`. `DESIGN.md` wins over any other design advice. Then write down which screens draw what you will change. A shared stylesheet or component, a token or a Style file touches every screen.
+Read `DESIGN.md` from Typography to Literal values, and the names in `design/system/theme.css`. `DESIGN.md` wins over any other design advice. Then write down which screens draw what you will change. A `*-class.ts` module, a part in `web/src/kit/` or a value in `theme.css` touches every screen that uses it. A `*-class.ts` module of `web/src/kit/` and `theme.css` also reach the popup and the options page of the Extension, which `shoot.ts` does not draw: build the Extension and open both by hand.
 
 Done when you can name, for each distance you will write, the step and the row of the spacing table it comes from.
 
@@ -33,7 +33,7 @@ The Instance is ready when the info file exists. It holds made-up Items, needs n
 
 ## 3. Shoot after the change and look
 
-Shoot the same screens into another folder. The default is phone and desktop in all four Styles. Add `--widths tablet` when columns change, and `--theme dark` when a colour or an edge changes.
+Shoot the same screens into another folder. The default is phone and desktop in all four Styles. Add `--widths tablet` when columns change, and `--theme dark` when a colour or an edge changes. `--styles marker` leaves the other Styles out, for a change to a state that all four draw alike.
 
 Open every `sheet-<screen>-<width>.png`: it holds the four Styles side by side at full height. Then open `<screen>-<width>-<style>.png` at real size for each part you changed. Judge each picture:
 
@@ -54,7 +54,7 @@ To prove that a change moved nothing, build the old code too and shoot both buil
 
 Fix the cause in the shared rule when more than one screen shows the fault. Rebuild, shoot, and look at every touched screen again, because a shared fix moves others. When a fix would change the value of a token that exists or replace a Style's look, show the owner both pictures and leave it out until he answers.
 
-Done when a full round over the touched screens finds nothing new, and `pnpm run check:screens` passes. It opens every page and sees only an error, a missing landmark and a sideways scroll, so it does not replace looking. No check measures contrast, literal values or focus marks: compare those with `DESIGN.md` yourself.
+Done when a full round over the touched screens finds nothing new, and `pnpm run check:screens` passes. It opens every page and sees an error, a missing landmark, a sideways scroll and what axe finds, so it does not replace looking. No check measures contrast outside Marker with Light, literal values or focus marks: compare those with `DESIGN.md` yourself.
 
 ## 5. Finish
 

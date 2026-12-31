@@ -1,8 +1,12 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent } from "react";
 
 import type { HighlightsView } from "../../../src/core/contract/highlight-contract.ts";
+import { MESSAGES } from "../base/messages.ts";
+import { reloadPage } from "../base/module-unavailable.ts";
+import { OTHER_VERSION } from "../base/text.ts";
 import type { SelectionDraft } from "./highlight-draft.ts";
 import { BODY_SELECTOR, keyOf } from "./highlight-target.ts";
+import { SELECT_FAILED } from "./reader-text.ts";
 
 const SETTLE_MS = 150;
 
@@ -14,7 +18,7 @@ function revisionOf(draft: Readonly<SelectionDraft>, revisions: HighlightsView["
   return draft.target.kind === "post" ? revisions.post : revisions.comments;
 }
 
-function sameDraft(was: Readonly<KeepDraft>, next: Readonly<KeepDraft>): boolean {
+export function sameDraft(was: Readonly<KeepDraft>, next: Readonly<KeepDraft>): boolean {
   return (
     was.revision === next.revision &&
     keyOf(was.target) === keyOf(next.target) &&
@@ -78,21 +82,23 @@ async function draftFrom(selection: Selection | null): Promise<SelectionDraft | 
   return (await import("./highlight-draft.ts")).draftOf(selection);
 }
 
-export function useSelectionDraft(revisions: HighlightsView["revisions"]) {
-  const [draft, setDraft] = useState<KeepDraft | null>(null);
-  const [unavailable, setUnavailable] = useState(false);
-
+export function useSelectionDraft(
+  revisions: HighlightsView["revisions"],
+  selected: (draft: KeepDraft | null) => void,
+): void {
   const read = useEffectEvent(async (): Promise<void> => {
     const found = await draftFrom(document.getSelection()).catch(() => {
-      setUnavailable(true);
+      MESSAGES.show("selection", {
+        text: SELECT_FAILED,
+        action: { label: OTHER_VERSION.reload, run: reloadPage },
+      });
 
       return null;
     });
 
     const revision = found === null ? null : revisionOf(found, revisions);
-    const next = found === null || revision === null ? null : { ...found, revision };
 
-    setDraft((was) => (was !== null && next !== null && sameDraft(was, next) ? was : next));
+    selected(found === null || revision === null ? null : { ...found, revision });
   });
 
   useEffect(
@@ -102,6 +108,4 @@ export function useSelectionDraft(revisions: HighlightsView["revisions"]) {
       }),
     [],
   );
-
-  return [draft, setDraft, unavailable] as const;
 }

@@ -1,15 +1,17 @@
 import { CODE_TIME, RESET } from "../base/access-text.ts";
 import { logStatusText } from "../base/reset-messages.ts";
 import type { LogStatus } from "../base/reset-messages.ts";
-import { AssertiveNote } from "../kit/Alert.tsx";
-import { Command } from "../kit/Command.tsx";
+import { Alert } from "../kit/Alert.tsx";
+import { Copyable } from "../kit/Copyable.tsx";
 import { CountdownLine } from "../kit/Countdown.tsx";
+import { PROBLEM_CLASS } from "../kit/form-class.ts";
+import { ResetBack } from "../kit/ResetBack.tsx";
 import { SwapButton } from "../kit/SwapButton.tsx";
 import { useCountdown } from "../kit/use-countdown.ts";
 import type { Countdown } from "../kit/use-countdown.ts";
 import { useSayOnce } from "../kit/use-say-once.ts";
 import type { SpokenLine } from "../kit/use-say-once.ts";
-import { ResetBack, StampedText } from "./ResetParts.tsx";
+import { StampedText } from "./ResetParts.tsx";
 import type { LogWrite } from "./use-log-reset.ts";
 
 function spokenLines(status: LogStatus | null, countdown: Countdown | null): Array<SpokenLine> {
@@ -40,22 +42,17 @@ export function LogWriteSection({ write, timeId }: Readonly<{ write: LogWrite; t
   return (
     <>
       {status === null ? <p>{RESET.introLog}</p> : null}
-      <div className="acts">
-        <SwapButton
-          type="button"
-          tone={status === null ? "main" : "outlined"}
-          label={RESET.writeLog}
-          busyLabel={RESET.writingLog}
-          busy={writing}
-          onClick={write.write}
-        />
-        {status === null ? <ResetBack /> : null}
-      </div>
-      <AssertiveNote className={failed ? "fld-err" : "vh"}>
-        {failed ? RESET.writeFailed : null}
-      </AssertiveNote>
+      <SwapButton
+        tone={status === null ? "main" : "plain"}
+        label={RESET.writeLog}
+        busyLabel={RESET.writingLog}
+        busy={writing}
+        onClick={write.write}
+      />
+      <Alert text={failed ? RESET.writeFailed : null} />
+      {status === null ? <ResetBack /> : null}
       {expired ? (
-        <p id={timeId} className="fld-err">
+        <p id={timeId} className={PROBLEM_CLASS}>
           {RESET.codeExpired}
         </p>
       ) : null}
@@ -70,7 +67,7 @@ export function LogWriteSection({ write, timeId }: Readonly<{ write: LogWrite; t
             </>
           )}
           <p>{RESET.logWhere}</p>
-          <Command text={RESET.logCommand} />
+          <Copyable label={RESET.logCommandLabel} value={RESET.logCommand} />
         </>
       )}
     </>

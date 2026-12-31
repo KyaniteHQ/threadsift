@@ -2,13 +2,15 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import type { Page } from "@playwright/test";
+import axe from "axe-core";
+import { z } from "zod";
 
 import { itemPath } from "../../src/core/contract/item-path.ts";
 import { SETTING_IDS, settingPath } from "../../web/src/base/address.ts";
 import { PAGE, PAGE_NAMES, RESET_PAGE } from "../../web/src/base/pages.ts";
 import type { PageName } from "../../web/src/base/pages.ts";
 import { SETTING_TITLES } from "../../web/src/base/settings-text.ts";
-import { SEARCH_LABEL } from "../../web/src/base/text.ts";
+import { BOX, EMPTY_LIBRARY } from "../../web/src/base/text.ts";
 import { REPOSITORY_ROOT } from "../repository.ts";
 import { seedHardItems } from "../sample-instance/hard-items.ts";
 import { startInstance } from "../sample-instance/instance.ts";
@@ -37,10 +39,9 @@ const VIEWS = [
 ];
 const AT_ONCE = 8;
 const SHOWS = {
-  library: ["searchbox", SEARCH_LABEL],
-  highlights: ["searchbox", "Search highlights and notes"],
-  "bot-setup": ["textbox", "Webhook address"],
-  settings: ["navigation", PAGE.settings.title],
+  library: ["textbox", BOX.label],
+  highlights: ["heading", PAGE.highlights.title],
+  settings: ["heading", PAGE.settings.title],
 } as const satisfies Readonly<Record<PageName, Landmark>>;
 
 function screensOf(
@@ -59,10 +60,19 @@ function screensOf(
     ...PAGE_NAMES.map((name) => on(PAGE[name].path, SHOWS[name])),
     ...SETTING_IDS.map((id) => on(settingPath(id), ["region", SETTING_TITLES[id]])),
     ...items.map((id) => on(itemPath(id), ["textbox", "Note"])),
-    on(PAGE.library.path, ["heading", "No items yet"], empty),
+    on(PAGE.library.path, ["heading", EMPTY_LIBRARY], empty),
     { base: full.base, path: PAGE.library.path, shows: ["textbox", "Owner key"] },
     { base: full.base, path: RESET_PAGE.path, shows: ["form", "Reset owner key"] },
   ];
+}
+
+const FAULTS = `axe.run({ resultTypes: ["violations"] }).then(({ violations }) => violations.flatMap(({ id, nodes }) =>
+  nodes.slice(0, 3).map(({ target }) => \`axe \${id} at \${target}\`)))`;
+
+async function axeFaults(page: Page): Promise<ReadonlyArray<string>> {
+  await page.evaluate(axe.source);
+
+  return z.array(z.string()).parse(await page.evaluate<unknown>(FAULTS));
 }
 
 async function look(
@@ -88,7 +98,11 @@ async function look(
 
   const { sideways } = await page.evaluate(measure, { target: 0, text: 0, nearEdge: 0 });
 
-  return [...problems, ...sideways.slice(0, 3).map((what) => `scrolls sideways at ${what}`)];
+  return [
+    ...problems,
+    ...sideways.slice(0, 3).map((what) => `scrolls sideways at ${what}`),
+    ...(await axeFaults(page)),
+  ];
 }
 
 async function visit(rig: Rig, screen: Screen): Promise<ReadonlyArray<string>> {

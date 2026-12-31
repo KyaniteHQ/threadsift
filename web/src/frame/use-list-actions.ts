@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
-import type { ItemSort } from "../../../src/core/contract/item-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { isItem } from "../base/address.ts";
-import { focusListStart, scrollToTop } from "../base/reveal.ts";
+import { focusListStart } from "../base/reveal.ts";
 import type { Route } from "../base/routing.ts";
 import { attempt, retryTargetOf } from "../paste/use-paste.ts";
-import type { PasteQueue, PasteRequest, SaveOutcome } from "../paste/use-paste.ts";
-import type { SaveResult, SaveTarget } from "../store/api.ts";
+import type { PasteQueue, PasteRequest, Save, SaveOutcome } from "../paste/use-paste.ts";
+import type { SaveTarget } from "../store/api.ts";
 import { useLibraryStore } from "../store/library-store.ts";
 import { drawnRows, readFor } from "../store/list-state.ts";
 import type { ListState } from "../store/list-state.ts";
@@ -64,28 +63,6 @@ function useRowAttention(list: ListState, query: string, { openId }: Route) {
   return { attention, attend: setAttention, attended };
 }
 
-function useSaveAndShow(
-  save: (target: SaveTarget) => Promise<SaveResult>,
-  pane: RefObject<HTMLElement | null>,
-  sort: ItemSort,
-  now: Route["now"],
-) {
-  return useCallback(
-    async (target: SaveTarget): Promise<SaveOutcome> => {
-      const result = await save(target);
-
-      if (result.kind !== "item") return { kind: "notice", notice: result.kind };
-
-      const listedFirst = result.change === "added" && sort === "saved-newest";
-
-      if (listedFirst && pane.current !== null && !isCovered(now)) scrollToTop(pane.current);
-
-      return { kind: "item", itemId: result.item.id, change: result.change };
-    },
-    [now, pane, save, sort],
-  );
-}
-
 function usePasteQueue() {
   const [requests, setRequests] = useState<ReadonlyArray<PasteRequest>>([]);
   const sequence = useRef(0);
@@ -109,7 +86,7 @@ function usePasteQueue() {
 
 export type RetryOpened = (target: SaveTarget) => Promise<SaveOutcome>;
 
-function useRetryOpened(save: RetryOpened): RetryOpened {
+function useRetryOpened(save: Save): RetryOpened {
   const { keep } = useLibraryStore().deletions;
 
   return useCallback((target: SaveTarget) => attempt(save, target, keep), [keep, save]);
@@ -118,23 +95,18 @@ function useRetryOpened(save: RetryOpened): RetryOpened {
 export function useListActions(
   list: ListState,
   actions: Readonly<{
-    save: (target: SaveTarget) => Promise<SaveResult>;
+    save: Save;
     retry: () => void;
     query: string;
-    filters: Readonly<{ sort: ItemSort }>;
   }>,
   pane: RefObject<HTMLElement | null>,
   route: Route,
 ) {
   const { attention, attend, attended } = useRowAttention(list, actions.query, route);
-  const { openId, arrival, visit } = route;
-  const saved = list.status === "ready" && arrival?.kind === "saved" ? arrival.id : null;
+  const { openId, visit } = route;
   const { lookupFailed, lookAgain } = useLookup(list, openId, visit, route.gone);
 
-  useLookup(list, saved, visit, route.deliver);
-
   const { queue, enqueue } = usePasteQueue();
-  const saveAndShow = useSaveAndShow(actions.save, pane, actions.filters.sort, route.now);
 
   const tryAgain = useCallback(
     (item: Item) => {
@@ -156,8 +128,8 @@ export function useListActions(
     queue,
     enqueue,
     tryAgain,
-    retryOpened: useRetryOpened(saveAndShow),
-    saveAndShow,
+    retryOpened: useRetryOpened(actions.save),
+    save: actions.save,
     retryAndKeepPlace: useKeptPlace(list, actions.retry, pane, route.now),
   };
 }

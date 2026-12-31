@@ -5,12 +5,13 @@ import { z } from "zod";
 import { OWNER_KEY_PATTERN } from "../src/core/contract/access-contract.ts";
 import { SETUP_CODE_MIN } from "../src/core/contract/setup-code.ts";
 import { LOGIN, OWNER_KEY, SETTINGS, SETUP } from "../web/src/base/access-text.ts";
+import { LIBRARY_LINK } from "../web/src/base/text.ts";
 import { menuEntry, openOwnerMenu } from "./screen-checks.ts";
 
 const SETUP_CODE = z.string().min(SETUP_CODE_MIN).parse(process.env["SETUP_CODE"]);
 
 export const libraryHeading = (page: Page) =>
-  page.getByRole("heading", { level: 1, name: "Threadsift", exact: true });
+  page.getByRole("heading", { level: 1, name: LIBRARY_LINK, exact: true });
 
 const ownerKeyField = (page: Page) => page.getByLabel(OWNER_KEY.title, { exact: true });
 
@@ -18,9 +19,9 @@ export async function setUp(page: Page): Promise<string> {
   await page.goto("/");
   await page.getByLabel(SETUP.codeLabel, { exact: true }).fill(SETUP_CODE);
   await page.getByRole("button", { name: SETUP.create, exact: true }).click();
-  const reveal = ownerKeyField(page);
-  await expect(reveal).toHaveValue(OWNER_KEY_PATTERN);
-  const key = await reveal.inputValue();
+  const reveal = page.getByRole("code").filter({ hasText: OWNER_KEY_PATTERN });
+  await expect(reveal).toBeVisible();
+  const key = await reveal.innerText();
   await page.getByLabel(OWNER_KEY.keySaved, { exact: true }).check();
   await page.getByRole("button", { name: SETUP.continue, exact: true }).click();
   await expect(reveal).toHaveCount(0);

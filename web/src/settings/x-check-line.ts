@@ -10,7 +10,7 @@ interface CheckLine {
   readonly detail: string;
 }
 
-export const CHECK_NAMES = { schedule: copy.lastCheck, manual: copy.checkNow } as const;
+const CHECK_NAMES = { schedule: copy.lastCheck, manual: copy.checkNow } as const;
 
 const PART_TEXT = { all: "", old: copy.partOld, recent: copy.partRecent } as const;
 

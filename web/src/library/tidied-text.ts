@@ -11,10 +11,12 @@ function countOf(count: number, one: string, many: string): ReadonlyArray<string
   return count === 0 ? [] : [plural(count, one, many)];
 }
 
-export function tidiedText(tidying: Tidying): string {
+export function tidiedText(tidying: Tidying): Readonly<{ what: string; how: string | null }> {
   const { caller, items, topicsJoined, groupsMoved, tagsJoined, tagsDropped } = tidying;
 
-  if (caller !== null) return `${caller} changed ${plural(items, "1 item", "{count} items")}.`;
+  if (caller !== null) {
+    return { what: `${caller} changed ${plural(items, "1 item", "{count} items")}`, how: null };
+  }
 
   const steps = [
     ...countOf(topicsJoined, "1 topic renamed or joined", "{count} topics renamed or joined"),
@@ -23,7 +25,7 @@ export function tidiedText(tidying: Tidying): string {
     ...countOf(tagsDropped, "1 tag dropped", "{count} tags dropped"),
   ];
 
-  return `${plural(items, "Tidied 1 item", "Tidied {count} items")}: ${steps.join(", ")}.`;
+  return { what: plural(items, "Tidied 1 item", "Tidied {count} items"), how: steps.join(", ") };
 }
 
 export function undoneText(kept: number): string {

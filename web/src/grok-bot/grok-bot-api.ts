@@ -3,20 +3,15 @@ import {
   GrokBotInUseSchema,
   GrokBotSaveResponseSchema,
   GrokBotTaskTestSchema,
-  GrokBotTestSchema,
   GrokBotViewSchema,
 } from "../../../src/core/contract/grok-bot-contract.ts";
 import type {
   GrokBotInput,
   GrokBotTaskResult,
 } from "../../../src/core/contract/grok-bot-contract.ts";
-import { callOk, del, parsedBody, parsedFrom, post, resultFrom } from "../base/calls.ts";
+import { callOk, del, parsedBody, parsedFrom, post } from "../base/calls.ts";
 import { isRestoring, callUnlessRestoring } from "../base/unavailable.ts";
-import {
-  AI_VERIFY_DEADLINE,
-  DATABASE_WRITE_DEADLINE,
-  HOP_WRITE_DEADLINE,
-} from "../base/write-deadlines.ts";
+import { AI_VERIFY_DEADLINE, DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
 import { savedSetting } from "../data/setting-save.ts";
 
 const ENDPOINT = "/api/settings/grok-bot";
@@ -43,10 +38,6 @@ export async function removeGrokBot() {
   }
 
   return { kind: "removed", view: await parsedBody(response, GrokBotViewSchema) } as const;
-}
-
-export function testGrokBot() {
-  return resultFrom(post(HOP_WRITE_DEADLINE), `${ENDPOINT}/test`, GrokBotTestSchema);
 }
 
 type TaskTest =

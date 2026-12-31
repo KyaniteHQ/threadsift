@@ -2,7 +2,6 @@ import { useCallback, useEffect, useContext, useLayoutEffect, useRef, useState }
 import type { ChangeEvent, RefObject, SubmitEvent } from "react";
 
 import { FieldVoiceContext } from "./field-voice-context.ts";
-import { useSettingShown } from "./setting-context.ts";
 
 export interface FieldState {
   readonly value: string;
@@ -96,16 +95,14 @@ export function useAfter(armed: boolean | number, ms: number, run: () => void): 
 
 export function useEscape(
   onEscape: () => void,
-  within?: RefObject<HTMLElement | null>,
+  within: RefObject<HTMLElement | null>,
   active = true,
 ): void {
-  const shown = useSettingShown();
-
   useEffect(() => {
-    const target = within === undefined ? document.documentElement : within.current;
+    const target = within.current;
 
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (active && shown && event.key === "Escape" && !event.defaultPrevented) {
+      if (active && event.key === "Escape" && !event.defaultPrevented) {
         event.preventDefault();
         onEscape();
       }
@@ -116,7 +113,7 @@ export function useEscape(
     return () => {
       target?.removeEventListener("keydown", onKeyDown);
     };
-  }, [active, onEscape, shown, within]);
+  }, [active, onEscape, within]);
 }
 
 export function useGuard(blocked = false) {

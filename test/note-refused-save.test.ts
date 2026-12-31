@@ -4,12 +4,7 @@ import { describe, it, onTestFinished, vi } from "vitest";
 import type { TestContext } from "vitest";
 
 import { NoteBox } from "../web/src/reader/NoteBox.tsx";
-import {
-  NOTE_CHANGED,
-  NOTE_FAILED,
-  NOTE_LOST,
-  NOTE_RESTORING,
-} from "../web/src/reader/reader-text.ts";
+import { NOTE_CHANGED, NOTE_LOST, NOTE_REFUSALS } from "../web/src/reader/reader-text.ts";
 import { savedNote } from "./export-restore-fixtures.ts";
 import { answering } from "./hook-page.ts";
 import type { Instance } from "./instance.ts";
@@ -42,21 +37,21 @@ interface Refusal {
 const REFUSALS: ReadonlyArray<Refusal> = [
   {
     why: "the connection is lost",
-    says: NOTE_FAILED,
+    says: NOTE_REFUSALS.failed,
     refuse: ({ answerWith }) => {
       answerWith(() => Promise.reject(new TypeError("no connection")));
     },
   },
   {
     why: "the Instance fails",
-    says: NOTE_FAILED,
+    says: NOTE_REFUSALS.failed,
     refuse: ({ answerWith }) => {
       answerWith(() => Response.json({ error: "Internal error" }, { status: 500 }));
     },
   },
   {
     why: "the Instance is restoring",
-    says: NOTE_RESTORING,
+    says: NOTE_REFUSALS.restoring,
     refuse: ({ instance }) => {
       holdLibrary(instance, "running", null);
     },

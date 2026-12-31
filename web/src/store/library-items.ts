@@ -25,8 +25,8 @@ function looksSame(held: Readonly<Item>, copy: Readonly<Item>): boolean {
   return replaceEqualDeep(held, { ...held, ...copy, wait, revision, opened }) === held;
 }
 
-function placeOf({ source, digestTopicKey, tags, savedAt, postedAt }: Readonly<Item>): string {
-  return JSON.stringify([source, digestTopicKey, tags, savedAt, postedAt]);
+function placeOf({ digestTopicKey, savedAt }: Readonly<Item>): string {
+  return JSON.stringify([digestTopicKey, savedAt]);
 }
 
 function withNewItem(lists: Readonly<Lists>, item: Item): Lists {
@@ -34,14 +34,11 @@ function withNewItem(lists: Readonly<Lists>, item: Item): Lists {
   const head = first?.head;
 
   if (first === undefined || head === null || head === undefined) return lists;
-  if (isFiltered(head.filters) || head.filters.sort !== "saved-newest") return lists;
+  if (isFiltered(head.filters)) return lists;
   if (first.items.some(({ id }) => id === item.id)) return lists;
 
   const { counts } = head;
-  const sources = counts.sources.map((row) =>
-    row.key === item.source ? { ...row, count: row.count + 1 } : row,
-  );
-  const counted = { ...head, counts: { ...counts, total: counts.total + 1, sources } };
+  const counted = { ...head, counts: { ...counts, total: counts.total + 1 } };
 
   return {
     ...lists,

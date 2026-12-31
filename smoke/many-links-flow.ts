@@ -15,7 +15,7 @@ const KNOWN = endedTitle(
 );
 
 export async function pasteManyLinks(page: Page): Promise<void> {
-  await page.goto("/?view=all");
+  await page.goto("/");
   await pasteLink(page, HELD.join(" "));
   await expect(shownText(page, KNOWN, { exact: true })).toBeVisible();
 }

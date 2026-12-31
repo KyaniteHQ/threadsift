@@ -32,4 +32,6 @@ export function storedNoteBody(body: string): string | null {
 
 export type NoteView = z.infer<typeof NoteViewSchema>;
 
+export type NoteResponse = z.infer<typeof NoteResponseSchema>;
+
 export type SaveNoteRequest = z.infer<typeof SaveNoteRequestSchema>;

@@ -21,7 +21,7 @@ async function loadsTextCodeBeforeAnyItem(page: Page): Promise<void> {
   });
 
   await page.reload();
-  await expect(page.locator(".reader .md").first()).toBeVisible();
+  await expect(page.locator("[data-reader] [data-target]").first()).toBeVisible();
   await page.unroute(itemAnswers);
   await page.unroute(textCode);
 }
@@ -38,14 +38,14 @@ export async function readXThread(page: Page): Promise<void> {
       keptComments: ["3000000000000000011", "3000000000000000012"],
     },
   });
-  await page.goto("/?view=all");
+  await page.goto("/");
 
   const row = rows(page).filter({ hasText: THREAD_TITLE });
 
-  await expect(row).toContainText("3 comments, 2 kept");
+  await expect(row).toContainText(THREAD_TOPIC);
   await row.getByRole("link").first().click();
 
-  const reader = page.locator(".reader:visible");
+  const reader = page.locator("[data-reader]");
 
   await expect(reader).toContainText(FACT);
   await expect(reader).toContainText(ANSWER);
@@ -53,7 +53,7 @@ export async function readXThread(page: Page): Promise<void> {
     "href",
     "https://x.com/bob",
   );
-  await expect(reader.locator(".cm-by")).toHaveText(AUTHOR_LABEL);
+  await expect(reader.getByText(AUTHOR_LABEL, { exact: true })).toHaveCount(1);
   await loadsTextCodeBeforeAnyItem(page);
   await expect(reader).toContainText(FACT);
   await closeReader(page);

@@ -6,39 +6,27 @@ import { pixelsOf } from "../base/css-length.ts";
 
 const FOLD_OVER_LINES = 8;
 
-type CommentFold = "none" | "tall" | "long";
-
-function foldOf(box: HTMLElement): CommentFold {
-  const line = pixelsOf(getComputedStyle(box.querySelector(".md") ?? box).lineHeight);
-
-  if (line === null || box.scrollHeight / line <= FOLD_OVER_LINES) return "none";
-
-  const screen = box.closest(".reader-slot")?.clientHeight ?? innerHeight;
-
-  return box.scrollHeight > screen ? "long" : "tall";
-}
-
-export function useCommentFold(box: RefObject<HTMLElement | null>): CommentFold {
-  const [fold, setFold] = useState<CommentFold>("none");
+export function useCommentFold(box: RefObject<HTMLElement | null>): boolean {
+  const [folds, setFolds] = useState(false);
 
   useLayoutEffect(() => {
     const element = box.current;
+    const text = element?.firstElementChild ?? null;
 
-    if (element === null) return NOTHING;
+    if (element === null || text === null) return NOTHING;
 
-    const measure = (): void => {
-      setFold(foldOf(element));
-    };
+    const observer = new ResizeObserver(() => {
+      const line = pixelsOf(getComputedStyle(element).lineHeight);
 
-    const observer = new ResizeObserver(measure);
-    observer.observe(element.querySelector(".md") ?? element);
-    measure();
-    void document.fonts.ready.then(measure);
+      setFolds(line !== null && element.scrollHeight / line > FOLD_OVER_LINES);
+    });
+
+    observer.observe(text);
 
     return () => {
       observer.disconnect();
     };
   }, [box]);
 
-  return fold;
+  return folds;
 }

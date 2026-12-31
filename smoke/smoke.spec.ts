@@ -69,7 +69,8 @@ test.describe("a second Instance", () => {
 
     await test.step("set up the owner with the setup code", () => setUp(page));
     await exportDeleteRestore(page);
-    await test.step("open a new Item, and find it opened in both views", () => openedItem(page));
+    await test.step("open a new Item, and find it gone from To read after a reload", () =>
+      openedItem(page));
     await test.step("the pages reported no Content-Security-Policy violation", () =>
       expectNoCspViolations(page));
   });

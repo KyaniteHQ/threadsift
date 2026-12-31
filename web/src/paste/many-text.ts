@@ -1,6 +1,7 @@
 import { groupedNumber } from "../../../src/core/contract/format.ts";
 import { shownUrl } from "../../../src/core/contract/link-place.ts";
 import { filled } from "../base/filled.ts";
+import { joinedText } from "../base/joined-text.ts";
 import { linksNotKept, sentAs } from "./batch-run.ts";
 import type { Ending, Progress } from "./batch-run.ts";
 
@@ -15,7 +16,7 @@ const NOTHING_SAVED = "Nothing saved";
 
 const NOT_YET = "{count} not opened yet. Threadsift will open the rest in the next minutes.";
 
-const UNOPENED = "{count} couldn’t be opened. Waiting links in the library shows why.";
+const UNOPENED = "{count} couldn’t be opened.";
 
 const REFUSED =
   "{count} not saved, because the address isn’t reachable from the public internet or the link was removed at the same time.";
@@ -39,9 +40,6 @@ const STOP_REASONS = {
 const counted = (template: string, count: number): string | null =>
   count === 0 ? null : filled(template, { count: groupedNumber(count) });
 
-export const joined = (parts: ReadonlyArray<string | null>, separator: string): string | null =>
-  parts.filter(Boolean).join(separator) || null;
-
 export const savingTitle = (total: number): string =>
   filled(SAVING, { count: groupedNumber(total) });
 
@@ -55,7 +53,7 @@ export function endedTitle(progress: Progress, ending: Readonly<Ending>, total: 
   if (ending.kind !== "finished") return placeOf(STOPPED, progress.sent.length, total);
 
   return (
-    joined(
+    joinedText(
       [
         counted(SAVED, sentAs(progress, "added").length),
         counted(KNOWN, sentAs(progress, "known").length),
@@ -69,7 +67,7 @@ export const isWholeRun = (progress: Progress): boolean =>
   sentAs(progress, "added", "known").length === progress.sent.length;
 
 export function linksNamed(progress: Progress): ReadonlyArray<string> {
-  const links = [...linksNotKept(progress), ...sentAs(progress, "gone", "waiting")];
+  const links = linksNotKept(progress);
   const more = counted(MORE, Math.max(0, links.length - NAMED_MOST));
 
   return [
@@ -85,7 +83,7 @@ function reasonOf(ending: Readonly<Ending>): string | null {
 }
 
 export function endedNote(progress: Progress, ending: Readonly<Ending>): string | null {
-  return joined(
+  return joinedText(
     [
       reasonOf(ending),
       counted(REFUSED, sentAs(progress, "refused").length),
