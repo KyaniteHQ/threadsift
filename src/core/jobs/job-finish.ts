@@ -35,6 +35,8 @@ import {
   enqueueSubjectJobs,
   holding,
   openSubjectJobs,
+  openingAgain,
+  timesGivenUp,
 } from "./job-rows.ts";
 import type { OpenedJobs } from "./job-rows.ts";
 import type { JobSpec } from "./job-spec.ts";
@@ -120,15 +122,17 @@ async function afterClose(
 export async function exhaust(
   ports: JobPorts,
   job: Readonly<ClaimedRow>,
-  spec: Readonly<Pick<JobSpec, "exhausted" | "inputCurrent" | "closing">>,
+  spec: Readonly<Pick<JobSpec, "exhausted" | "inputCurrent" | "closing" | "laterMs">>,
   attempts: number,
 ): Promise<void> {
   const { db } = ports;
   const sameInput = spec.inputCurrent?.(job);
+  const laterMs = spec.laterMs.length === 0 ? undefined : spec.laterMs[await timesGivenUp(db, job)];
 
   const opened = await closed(db, job, whileHolding(job, sameInput), [
-    ...(spec.exhausted?.(db, job) ?? []),
+    ...(laterMs === undefined ? (spec.exhausted?.(db, job) ?? []) : []),
     ...closeJob(db, job, attempts),
+    ...(laterMs === undefined ? [] : [openingAgain(db, job, Date.now() + laterMs)]),
     ...(spec.closing?.(db, job, { kind: "closed" }) ?? []),
   ]);
 
@@ -140,6 +144,16 @@ export async function exhaust(
     });
 
     return;
+  }
+
+  if (opened !== null) {
+    report("job-gave-up", {
+      jobId: job.id,
+      kind: job.kind,
+      attempts,
+      last: attempts === job.attempts ? "died" : "failed",
+      ...(laterMs === undefined ? null : { againInMs: laterMs }),
+    });
   }
 
   await afterClose(ports, job, opened, NO_FILES);

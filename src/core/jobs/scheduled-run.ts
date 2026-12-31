@@ -13,6 +13,8 @@ export const OWED_DIGEST_TASK = "owed-digest";
 
 export const TIDY_TASK = "tidy";
 
+export const PICKS_AGAIN_TASK = "picks-again";
+
 export function lastRunOf(task: string): SQL {
   return sql`(select ${scheduledRuns.lastRunAt} from ${scheduledRuns} where ${eq(scheduledRuns.task, task)})`;
 }

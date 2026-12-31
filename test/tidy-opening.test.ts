@@ -47,6 +47,10 @@ describe("a Tidying starts", () => {
     rows.exec("update jobs set state = 'done'");
   };
 
+  const gaveUp = () => {
+    rows.exec("update jobs set state = 'done', attempts = 3");
+  };
+
   const lastRun = (at: number) => {
     rows.exec("insert into scheduled_runs (task, last_run_at) values ('tidy', ?)", at);
   };
@@ -85,6 +89,21 @@ describe("a Tidying starts", () => {
     assert.deepEqual(await opened(NOW + 3 * DAY_MS), []);
   });
 
+  it("again a day after the last one ran out of tries, until three in a row did", async () => {
+    const tries: Array<ReadonlyArray<number>> = [];
+
+    digests(1, 12, NOW - HOUR_MS);
+
+    for (let day = 0; day < 5; day += 1) {
+      const now = NOW + day * (DAY_MS + HOUR_MS);
+
+      tries.push(await opened(now), await opened(now + HOUR_MS));
+      gaveUp();
+    }
+
+    assert.deepEqual(tries, [[12], [], [12], [], [12], [], [], [], [], []]);
+  });
+
   it("not while a pick of Related Items is open", async () => {
     digests(1, 12, NOW - HOUR_MS);
     rows.exec(
@@ -116,5 +135,51 @@ describe("a Tidying starts", () => {
     rows.script(script);
     assert.deepEqual(await opened(NOW), []);
     assert.equal(rows.rowCount("scheduled_runs"), 0);
+  });
+});
+
+const picks = async (rows: ReturnType<typeof databaseOf>, sweep: () => Promise<void>) => {
+  const last = rows.count("select coalesce(max(id), 0) as n from jobs");
+
+  await sweep();
+
+  return rows
+    .rows(
+      OpenSchema,
+      "select item_id as item from jobs where kind = 'related_pick' and id > ?",
+      last,
+    )
+    .map(({ item }) => item);
+};
+
+describe("a pick of Related Items that ran out of tries", () => {
+  it("opens again a day later, until three in a row did, and no other pick does", async () => {
+    using stored = instanceDatabase();
+    const rows = databaseOf(stored.file);
+
+    rows.script(`
+      insert into settings (id, provider) values (1, 'grok-bot');
+      insert into items (id, source, kind, normalized_url, original_url, saved_at) values
+        (1, 'other', 'link', 'https://a.example/1', 'https://a.example/1', 1),
+        (2, 'other', 'link', 'https://a.example/2', 'https://a.example/2', 1),
+        (3, 'other', 'link', 'https://a.example/3', 'https://a.example/3', 1);
+      insert into jobs (kind, item_id, state, next_attempt_at, attempts, stale_requeues) values
+        ('related_pick', 1, 'done', ${String(NOW)}, 3, 0),
+        ('related_pick', 2, 'done', ${String(NOW)}, 1, 0),
+        ('related_pick', 3, 'done', ${String(NOW)}, 3, 0),
+        ('related_pick', 3, 'done', ${String(NOW)}, 0, 0);`);
+
+    const after = (spanMs: number) => picks(rows, () => sweepDigests(stored.db, NOW + spanMs));
+    const gaveUp = () => {
+      rows.exec("update jobs set state = 'done', attempts = 3 where state = 'queued'");
+    };
+
+    assert.deepEqual(await after(DAY_MS - 1), []);
+    assert.deepEqual(await after(DAY_MS + HOUR_MS), [1]);
+    gaveUp();
+    assert.deepEqual(await after(DAY_MS + 3 * HOUR_MS), []);
+    assert.deepEqual(await after(3 * DAY_MS), [1]);
+    gaveUp();
+    assert.deepEqual(await after(6 * DAY_MS), []);
   });
 });

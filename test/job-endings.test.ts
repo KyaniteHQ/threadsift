@@ -6,7 +6,7 @@ import { HANDLERS } from "../src/core/compose/job-handlers.ts";
 import { claimNextDue, executeClaimed } from "../src/core/compose/jobs.ts";
 import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
 import { exportFilesPrefix } from "../src/core/contract/file-keys.ts";
-import { HOUR_MS } from "../src/core/contract/time-units.ts";
+import { HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { openedExport } from "../src/core/export-runs/export-state.ts";
 import { jobEngine } from "../src/core/jobs/job-engine.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
@@ -83,10 +83,44 @@ describe("a job that another runner took over, or that was given up, leaves noth
     assert.equal(notesOf(await entriesOf(await downloadedZip(instance, 1)), id).length, 1);
   });
 
-  it("gives up a job that was abandoned three times without running it again", async () => {
+  it("runs an Export that was abandoned three times once more 10 minutes later, and then gives it up", async () => {
+    const line = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { database } = instance;
+
     await paste(instance, "exported", { title: "Exported" });
     await runningExport(2);
+
+    const before = Date.now();
+
     await executeClaimed(instance.core, await claimedAfter(2));
+    assert.deepEqual(
+      line.mock.calls.map(([text]) => String(text)).filter((text) => text.includes("job-gave-up")),
+      [
+        JSON.stringify({
+          event: "job-gave-up",
+          jobId: JOB,
+          kind: "export",
+          attempts: 3,
+          last: "died",
+          againInMs: 10 * MINUTE_MS,
+        }),
+      ],
+    );
+
+    const again = database.count("select max(id) as n from jobs");
+    const { state, attempts, next_attempt_at: due } = jobRow(instance, again);
+
+    assert.deepEqual([state, attempts, due >= before + 10 * MINUTE_MS], ["queued", 0, true]);
+    assert.equal(database.rowCount("exports", "state = 'running'"), 1);
+    database.exec(
+      "update jobs set state = 'running', attempts = 2, claim_expires = 1 where id = ?",
+      again,
+    );
+
+    const last = await claimNextDue(instance.core);
+
+    assert.ok(last !== null);
+    await executeClaimed(instance.core, last);
 
     const status = await instance.read("GET", "/api/export", ExportStatusSchema);
 

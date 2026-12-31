@@ -9,6 +9,7 @@ import { holdsNoRow } from "../kernel/guards.ts";
 import { providerSet } from "../kernel/provider-saved.ts";
 import { jobOpen } from "../schema/job-tables.ts";
 import { digests, items, jobs } from "../schema/schema.ts";
+import { owedAgain } from "./sorting-again.ts";
 
 const NEW_DIGESTS_MIN = 5;
 
@@ -25,7 +26,7 @@ function worthTidying(db: Database, now: number): SQL {
 
   return sql`${and(
     providerSet(),
-    sql`(select count(*) = ${DIGESTS_MIN} and max(created_at) <= ${now - QUIET_MS} and sum(created_at > coalesce(${lastRunOf(TIDY_TASK)}, 0)) >= ${NEW_DIGESTS_MIN} from ${newest})`,
+    sql`(select count(*) = ${DIGESTS_MIN} and max(created_at) <= ${now - QUIET_MS} and (sum(created_at > coalesce(${lastRunOf(TIDY_TASK)}, 0)) >= ${NEW_DIGESTS_MIN} or ${owedAgain(db, "tidy", now)}) from ${newest})`,
     holdsNoRow(db, jobs, sql`${jobs.kind} in ('tidy', 'related_pick') and ${jobOpen()}`),
   )}`;
 }

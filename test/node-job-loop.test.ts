@@ -114,6 +114,36 @@ describe("the job loop of the container", () => {
     }
   });
 
+  it("gives a job that a planned stop cut off back without counting it as a crash", async () => {
+    const instance = await Instance.start();
+
+    try {
+      const ports = () => instance.core;
+      const loop = new JobLoop(ports, ports);
+
+      await loop.start();
+
+      const itemId = await storedItem(instance.core.db);
+
+      instance.database.exec(
+        "insert into jobs (kind, item_id, state, next_attempt_at, claim_expires, attempts, stale_requeues, claims) values ('digest', ?, 'running', 5, ?, 1, 0, 4)",
+        itemId,
+        Date.now() + HOUR_MS,
+      );
+      await loop.stop();
+
+      assert.equal(
+        instance.database.rowCount(
+          "jobs",
+          "state = 'queued' and attempts = 1 and claims = 4 and claim_expires is null and next_attempt_at = 5",
+        ),
+        1,
+      );
+    } finally {
+      await instance.close();
+    }
+  });
+
   it("takes over the job that the last process was running, and holds the claims it makes itself, when it starts", async () => {
     const model = await silent();
     const snapshot = await stoppedLibrary(model.url);

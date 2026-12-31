@@ -35,11 +35,11 @@ async function paused(t: TestContext) {
   const status = await settledAfterRetries(target, "paused");
   fail.mockRestore();
   assert.equal(status.resumable, true);
-  assert.equal(names.size, 3);
+  assert.equal(names.size, 6);
   return { target, path, item, names, files };
 }
 
-it("resumes with fresh files after three lost acknowledgements and collects only failed attempts", async (t) => {
+it("resumes with fresh files after six lost acknowledgements and collects only failed attempts", async (t) => {
   const { target, path, item, names, files } = await paused(t);
   assert.equal((await target.send("POST", path + "/resume")).status, 202);
   const done = await restoredDone(target);
@@ -48,6 +48,27 @@ it("resumes with fresh files after three lost acknowledgements and collects only
   const keys = await listedKeys(files, "objects/");
   assert.equal(keys.length, 1);
   assert.ok(keys.every((key) => !names.has(key)));
+  assert.equal((await target.detail(item)).postText, text);
+});
+
+it("tries again by itself 10 minutes after three lost acknowledgements, before it asks", async (t) => {
+  const { zip, id: item } = await savedText(await fresh(t));
+  const target = await fresh(t);
+  const { files } = target.core;
+  const put = files.put.bind(files);
+  let lost = 0;
+
+  vi.spyOn(files, "put").mockImplementation(async (...args: Parameters<typeof put>) => {
+    await put(...args);
+
+    if (args[0].startsWith("objects/") && lost < 3) {
+      lost += 1;
+      throw new Error("Write acknowledgement lost");
+    }
+  });
+  await startedRestore(target, zip);
+  await settledAfterRetries(target, "done");
+  assert.equal(lost, 3);
   assert.equal((await target.detail(item)).postText, text);
 });
 
