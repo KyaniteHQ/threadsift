@@ -38,7 +38,7 @@ Use `podman`. If only Docker is installed, replace `podman` with `docker` in eve
 3. Start the Instance:
 
    ```sh
-   podman run --detach --name threadsift --pull=always --publish 127.0.0.1:8080:8080 --volume threadsift-data:/data --env-file "$HOME/threadsift.env" ghcr.io/kyanitehq/threadsift:main
+   podman run --detach --restart=always --name threadsift --pull=always --publish 127.0.0.1:8080:8080 --volume threadsift-data:/data --env-file "$HOME/threadsift.env" ghcr.io/kyanitehq/threadsift:main
    ```
 
 The address is `http://127.0.0.1:8080`, and the secrets file is `~/threadsift.env`. Continue with [Check it](#3-check-it).
@@ -124,7 +124,7 @@ Send the person these steps, with the real address and file path filled in, and 
 
 How to keep it running:
 
-- **On this computer:** `podman start threadsift` starts it again after a restart. To reach it from other devices, read [Run Threadsift on your own server](https://github.com/KyaniteHQ/threadsift/blob/main/docs/guides/self-hosting.md#reach-it-from-other-devices).
+- **On this computer:** the container starts again by itself when it stops because of an error. After a restart of the computer, `podman start threadsift` starts it. On Linux, `systemctl --user enable podman-restart.service` and `loginctl enable-linger` do that for you. To reach it from other devices, read [Run Threadsift on your own server](https://github.com/KyaniteHQ/threadsift/blob/main/docs/guides/self-hosting.md#reach-it-from-other-devices).
 - **On Cloudflare:** to update, run `git pull`, `pnpm install --frozen-lockfile` and `pnpm run deploy` in `~/threadsift`. Keep the folder: when it has a file `.env`, that file holds the name and the account of this Instance.
 
 ## Remove an install

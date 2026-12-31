@@ -1,10 +1,15 @@
 import { spawn } from "node:child_process";
-import { access, constants, mkdir, mkdtemp, rm, stat } from "node:fs/promises";
+import { access, constants, mkdir, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, isAbsolute, join } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join } from "node:path";
 
 import { PROBE_MS } from "../../core/contract/request-waits.ts";
-import { errnoCodeOf, reportFailure, withCleanup } from "../../core/kernel/failure-log.ts";
+import {
+  bestEffort,
+  errnoCodeOf,
+  reportFailure,
+  withCleanup,
+} from "../../core/kernel/failure-log.ts";
 import { Capture } from "./cli-capture.ts";
 import { holdSlotUntil } from "./slots.ts";
 
@@ -254,15 +259,60 @@ function childPath(binary: string): string {
   return [dirname(binary), ...FIXED_PATH].join(delimiter);
 }
 
+const FOLDER_NOT_REMOVED = { event: "cli-folder-not-removed", fields: {} } as const;
+
+const FOLDER_NAME = /^threadsift-cli-(?<pid>\d+)-/u;
+
+const foldersInUse = new Set<string>();
+
+function runsElsewhere(pid: number): boolean {
+  if (pid === process.pid) return false;
+
+  try {
+    return process.kill(pid, 0);
+  } catch (error) {
+    return errnoCodeOf(error) !== "ESRCH";
+  }
+}
+
+export async function leftFoldersRemoved(): Promise<void> {
+  await bestEffort(FOLDER_NOT_REMOVED, async () => {
+    const left = (await readdir(tmpdir(), { withFileTypes: true })).filter((entry) => {
+      const pid = FOLDER_NAME.exec(entry.name)?.groups?.["pid"];
+
+      return (
+        pid !== undefined &&
+        entry.isDirectory() &&
+        !foldersInUse.has(entry.name) &&
+        !runsElsewhere(Number(pid))
+      );
+    });
+
+    await Promise.all(
+      left.map(({ name }) =>
+        bestEffort(FOLDER_NOT_REMOVED, () =>
+          rm(join(tmpdir(), name), { recursive: true, force: true }),
+        ),
+      ),
+    );
+  });
+}
+
 export async function inEmptyFolder<Result>(
   work: (folder: string) => Promise<Result>,
 ): Promise<Result> {
-  const folder = await mkdtemp(join(tmpdir(), "threadsift-cli-"));
+  const folder = await mkdtemp(join(tmpdir(), `threadsift-cli-${String(process.pid)}-`));
+  const name = basename(folder);
+
+  foldersInUse.add(name);
 
   return withCleanup(
-    { event: "cli-folder-not-removed", fields: {} },
+    FOLDER_NOT_REMOVED,
     () => work(folder),
-    () => rm(folder, { recursive: true, force: true }),
+    async () => {
+      foldersInUse.delete(name);
+      await rm(folder, { recursive: true, force: true });
+    },
   );
 }
 
