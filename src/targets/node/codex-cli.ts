@@ -41,17 +41,16 @@ const TURN_MS = 60_000;
 const PICTURE_MS = 5 * 60_000;
 const PICTURE_EFFORT = "low";
 const KEPT_OUTPUT = { cap: STDOUT_CAP, keep: true } as const;
-const NOT_RUN: PictureRun = { kind: "not-run" };
 const RECOMMENDED = { model: "gpt-6.2-sol", effort: "medium" } as const;
 
 export interface CodexEnvironment extends CodexHome {
   readonly path: string;
 }
 
-function notStarted(reason: "busy" | "login" | "surface") {
+function notMade(reason: "busy" | "login" | "surface", kind: "failed" | "not-tried") {
   report("picture-not-made", { reason });
 
-  return NOT_RUN;
+  return { kind };
 }
 
 class CodexCli extends SlottedCli {
@@ -137,7 +136,9 @@ class CodexCli extends SlottedCli {
     const turn = this.stopOn(AbortSignal.timeout(TURN_MS));
     const run = await inSlot(this.slots, turn, () => this.drawn(boundary, request));
 
-    return run ?? notStarted("busy");
+    if (run === null) return notMade("busy", "not-tried");
+
+    return run.kind === "failed" && this.shutdown.signal.aborted ? { kind: "not-tried" } : run;
   }
 
   private async drawn(boundary: Readonly<Boundary>, request: string): Promise<PictureRun> {
@@ -145,7 +146,9 @@ class CodexCli extends SlottedCli {
     const probing = AbortSignal.any([stop, AbortSignal.timeout(PROBE_MS)]);
     const login = await this.probe(probing, planLoginOf);
 
-    if (login !== "signed-in") return login === "signed-out" ? NOT_RUN : notStarted("login");
+    if (login === "signed-out") return { kind: "not-tried" };
+
+    if (login === "unknown") return notMade("login", "not-tried");
 
     const model = this.recommendation?.model ?? null;
     const effort = this.modelChoice(model)?.levels.find((level) => level === PICTURE_EFFORT);
@@ -154,7 +157,7 @@ class CodexCli extends SlottedCli {
     return inRunFolders(async (folders) => {
       const unsafe = await this.unsafeSurface(folders, config, "picture", stop);
 
-      if (unsafe !== null) return notStarted("surface");
+      if (unsafe !== null) return notMade("surface", "failed");
 
       const args = taskArguments(folders, config, "picture");
 

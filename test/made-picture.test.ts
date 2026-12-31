@@ -4,12 +4,11 @@ import { it } from "vitest";
 import type { TestContext } from "vitest";
 import { z } from "zod";
 
-import { HOUR_MS } from "../src/core/contract/time-units.ts";
+import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { digestReplaced } from "../src/core/digest-state/digest-stored.ts";
 import type { PictureRun } from "../src/core/kernel/ai-runtime.ts";
 import { libraryRenamed } from "../src/core/library-hold/library-identity.ts";
 import { makeOwedPicture } from "../src/features/item/core/made-picture.ts";
-import { claims } from "./claim-fixtures.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { deleteItem, paste } from "./library-fixtures.ts";
@@ -99,7 +98,7 @@ const withMade = async (t: TestContext) => {
   return { instance, itemId };
 };
 
-it("makes one picture an hour, only for Items whose Digest is ready and that have no picture", async (t) => {
+it("makes a picture each time it is asked, for the newest Item whose Digest is ready and that has none", async (t) => {
   const instance = await fresh(t);
   const now = Date.now();
 
@@ -114,22 +113,37 @@ it("makes one picture an hour, only for Items whose Digest is ready and that hav
     waiting,
   );
   assert.deepEqual(await pictureRound(instance, { at: now }), []);
-  assert.deepEqual(claims(instance, "picture"), []);
 
-  const owed = [await digested(instance, "first"), await digested(instance, "second")];
+  const newest = await digested(instance, "newest");
+  const older = await digested(instance, "older");
 
+  instance.database.exec("update items set saved_at = saved_at + 9000 where id = ?", newest);
   assert.deepEqual(await whileHeld(instance, () => pictureRound(instance, { at: now })), []);
 
   const [request, ...more] = await pictureRound(instance, { at: now });
 
   assert.deepEqual(more, []);
-  assert.match(request ?? "", /\{"title":"The idea of (?:first|second)","tags":\["gardens"\]\}$/u);
+  assert.match(request ?? "", /\{"title":"The idea of newest","tags":\["gardens"\]\}$/u);
   assert.doesNotMatch(request ?? "", /Private|example\.com/u);
-  assert.deepEqual(await pictureRound(instance, { at: now + HOUR_MS - 1 }), []);
-  assert.equal((await pictureRound(instance, { at: now + HOUR_MS })).length, 1);
-  assert.deepEqual(await pictureRound(instance, { at: now + 2 * HOUR_MS }), []);
+  assert.match(String(await pictureRound(instance, { at: now + 1 })), /The idea of older/u);
+  assert.deepEqual(await pictureRound(instance, { at: now + 2 }), []);
 
-  await Promise.all(owed.map((itemId) => assertServed(instance, itemId)));
+  await Promise.all([newest, older].map((itemId) => assertServed(instance, itemId)));
+});
+
+it("makes 20 pictures in 24 hours at most, also when the clock is set back", async (t) => {
+  const instance = await fresh(t);
+  const now = Date.now();
+  const drawn = async (at: number) => (await pictureRound(instance, { at })).length;
+
+  for (let saved = 0; saved < 21; saved += 1) await digested(instance, `many-${String(saved)}`);
+
+  for (let round = 0; round < 20; round += 1) assert.equal(await drawn(now + round), 1);
+
+  assert.equal(await drawn(now + DAY_MS - 1), 0);
+  assert.equal(await drawn(now - 2 * DAY_MS), 0);
+  assert.equal(await drawn(now - DAY_MS - 1), 0);
+  assert.equal(await drawn(now - DAY_MS), 1);
 });
 
 const anotherDigest = async ({ core: { db } }: Instance, itemId: number) => {
@@ -182,18 +196,70 @@ it.for<Interrupted>([
   assert.deepEqual(picturesOf(instance, itemId), left);
 });
 
-it("asks again after a run that did not happen, and never after one that gave no picture", async (t) => {
+it("pauses an hour when a run fails, and tries its Item again a day later", async (t) => {
+  const instance = await fresh(t);
+  const now = Date.now();
+  const asked = async (at: number) => {
+    const [request] = await pictureRound(instance, { at, run: { kind: "failed" } });
+
+    return /The idea of (\w+)/u.exec(request ?? "")?.[1] ?? null;
+  };
+
+  await digested(instance, "older");
+  await digested(instance, "newest");
+  assert.equal(await asked(now), "newest");
+  assert.equal(await asked(now + HOUR_MS - 1), null);
+  assert.equal(await asked(now + HOUR_MS), "older");
+  assert.equal(await asked(now + 2 * HOUR_MS), null);
+  assert.equal(await asked(now + DAY_MS), "newest");
+  await libraryRenamed(instance.core.db);
+  assert.equal(await asked(now + DAY_MS + HOUR_MS), "newest");
+});
+
+it("pauses an hour also when a run breaks off", async (t) => {
+  const instance = await fresh(t);
+  const now = Date.now();
+
+  await digested(instance, "first");
+  await digested(instance, "second");
+  await assert.rejects(
+    pictureRound(instance, { at: now, meanwhile: () => Promise.reject(new Error("broken")) }),
+    { message: "broken" },
+  );
+  assert.deepEqual(await pictureRound(instance, { at: now + HOUR_MS - 1 }), []);
+  assert.equal((await pictureRound(instance, { at: now + HOUR_MS })).length, 1);
+});
+
+it("looks again five minutes after Codex could not start, for the same Item", async (t) => {
   const instance = await fresh(t);
   const itemId = await digested(instance);
   const now = Date.now();
 
-  await pictureRound(instance, { at: now, run: { kind: "not-run" } });
-  assert.deepEqual(picturesOf(instance, itemId), []);
-  await pictureRound(instance, { at: now + HOUR_MS, run: { kind: "no-picture" } });
+  await pictureRound(instance, { at: now, run: { kind: "not-tried" } });
+  assert.deepEqual(await pictureRound(instance, { at: now + 5 * MINUTE_MS - 1 }), []);
+  assert.equal((await pictureRound(instance, { at: now + 5 * MINUTE_MS })).length, 1);
+  assert.deepEqual(picturesOf(instance, itemId), ["made:codex stored"]);
+});
+
+it("asks three times on three days for a picture that Codex does not give, and again after a fetch", async (t) => {
+  const instance = await fresh(t);
+  const itemId = await digested(instance);
+  const now = Date.now();
+  const asked = async (at: number) =>
+    (await pictureRound(instance, { at, run: { kind: "no-picture" } })).length;
+
+  assert.equal(await asked(now), 1);
   assert.deepEqual(picturesOf(instance, itemId), ["made:codex failed"]);
-  assert.deepEqual(await pictureRound(instance, { at: now + 2 * HOUR_MS }), []);
+  assert.equal(await asked(now + DAY_MS - 1), 0);
+  assert.equal(await asked(now + DAY_MS), 1);
+  assert.equal(await asked(now + 2 * DAY_MS), 1);
+  assert.equal(await asked(now + 3 * DAY_MS), 0);
   await published(instance, itemId, ARTICLE);
   assert.deepEqual(picturesOf(instance, itemId), []);
+  assert.equal(await asked(now + 3 * DAY_MS), 1);
+  await pictureRound(instance, { at: now + 4 * DAY_MS });
+  assert.deepEqual(picturesOf(instance, itemId), ["made:codex stored"]);
+  await assertServed(instance, itemId);
 });
 
 it("keeps a made picture until a fetch stores a photo of the Item's own", async (t) => {

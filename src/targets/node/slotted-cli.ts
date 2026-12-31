@@ -80,7 +80,7 @@ export abstract class SlottedCli implements CliRunner {
   abstract readonly provider: CliProvider;
   abstract readonly recommendation: CliRunner["recommendation"];
   abstract readonly modelList: CliRunner["modelList"];
-  private readonly shutdown = new AbortController();
+  protected readonly shutdown = new AbortController();
   protected readonly slots: Slots;
 
   constructor(slots: Slots) {

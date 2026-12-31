@@ -43,6 +43,13 @@ export function claimingRun(
     .returning({ task: scheduledRuns.task });
 }
 
+export function runsNotAhead(db: Database, which: Readonly<SQLWrapper>, now: number) {
+  return db
+    .update(scheduledRuns)
+    .set({ lastRunAt: now })
+    .where(sql`${which} and ${scheduledRuns.lastRunAt} > ${now}`);
+}
+
 export function endedRuns(db: Database, which: Readonly<SQLWrapper>) {
   return db.delete(scheduledRuns).where(sql`${which}`);
 }

@@ -7,7 +7,7 @@ import { media } from "../../../core/schema/schema.ts";
 
 export const MADE_PICTURE = { sourceUrl: "made:codex", position: 1000 } as const;
 
-const MADE = eq(media.sourceUrl, MADE_PICTURE.sourceUrl);
+export const MADE = eq(media.sourceUrl, MADE_PICTURE.sourceUrl);
 
 export const MADE_PICTURE_STORED = sql`(${MADE} and ${eq(media.outcome, "stored")})`;
 

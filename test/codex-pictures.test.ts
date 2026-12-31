@@ -61,9 +61,14 @@ async function installed(
     );
   }
 
-  const { pictures } = await fakeCodex(root, { ...fake, exec });
+  const cli = await fakeCodex(root, { ...fake, exec });
 
-  return { root, pictures, left: () => readdirSync(join(root, "home/generated_images")) };
+  return {
+    root,
+    cli,
+    pictures: cli.pictures,
+    left: () => readdirSync(join(root, "home/generated_images")),
+  };
 }
 
 it("draws inside the boundary, hands over a small WebP and deletes only its own folder", async (t) => {
@@ -113,7 +118,7 @@ it.for([
 
 it.for([
   { name: "Codex draws nothing", exec: `${STARTED}; ${COMPLETED}`, kind: "no-picture" },
-  { name: "Codex fails before it draws", exec: `${STARTED}; exit 1`, kind: "not-run" },
+  { name: "Codex fails before it draws", exec: `${STARTED}; exit 1`, kind: "failed" },
   {
     name: "the file is no PNG",
     exec: `echo text > "$CODEX_HOME/../drawn"; ${DRAWS}; ${COMPLETED}`,
@@ -150,17 +155,22 @@ it("opens and deletes nothing when a link stands in place of the folder", async 
 const API_KEY_LOGIN = `print 'API key configured - sk-inven***00000
 Authentication is checked when you send a request.' >&2`;
 
-it.for<Installed & { readonly name: string }>([
+it.for<Installed & { readonly name: string; readonly kind?: "failed" }>([
   { name: "Codex is signed in with an API key", login: API_KEY_LOGIN },
   { name: "Codex names a login nobody knows", login: "print 'Logged in using ChatGPT Next' >&2" },
   { name: "Codex is signed out", login: "print 'Not logged in' >&2; exit 1" },
   { name: "the sign-in check fails", login: `${PLAN_LOGIN}; exit 1` },
-  { name: "Codex lists a tool", noToolWith: "tools.another=false", without: RUNS_COMMANDS },
-  { name: "the boundary is refused", setpriv: "exit 1" },
-])("never starts Codex when $name", async ({ name: _name, ...fake }, t) => {
+  {
+    name: "Codex lists a tool",
+    noToolWith: "tools.another=false",
+    without: RUNS_COMMANDS,
+    kind: "failed",
+  },
+  { name: "the boundary is refused", setpriv: "exit 1", kind: "failed" },
+])("never starts Codex when $name", async ({ name: _name, kind = "not-tried", ...fake }, t) => {
   const { root, pictures } = await installed(t, `${DRAWS}; ${COMPLETED}`, fake);
 
-  assert.equal((await pictures?.("A request"))?.kind, "not-run");
+  assert.equal((await pictures?.("A request"))?.kind, kind);
   assert.deepEqual(callsOf(root, "exec "), []);
 });
 
@@ -208,10 +218,26 @@ it("waits one minute for its turn, then gives Codex five minutes and keeps what 
     assert.deepEqual(ends, []);
     await step(1);
     await until(() => ends.length === 1);
-    assert.deepEqual(ends, ["second not-run"]);
+    assert.deepEqual(ends, ["second not-tried"]);
     await step(4 * 60_000);
     await until(() => ends.length === 2);
-    assert.deepEqual(ends, ["second not-run", "first made"]);
+    assert.deepEqual(ends, ["second not-tried", "first made"]);
   });
+  assert.deepEqual(left(), ["older"]);
+});
+
+it.for([
+  { drew: false, exec: `${STARTED}; mkdir ${PICTURES}/ours`, kind: "not-tried" },
+  { drew: true, exec: DRAWS, kind: "made" },
+])("answers $kind when the app stops during a run (drew: $drew)", async ({ exec, kind }, t) => {
+  const { root, cli, pictures, left } = await installed(
+    t,
+    `${exec}; touch "$CODEX_HOME/../ready"; sleep 60`,
+  );
+  const run = pictures?.("A request");
+
+  await until(() => existsSync(join(root, "ready")));
+  cli.stop();
+  assert.equal((await run)?.kind, kind);
   assert.deepEqual(left(), ["older"]);
 });

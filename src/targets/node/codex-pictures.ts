@@ -55,7 +55,7 @@ export async function takenPicture(
     if (webp !== null) return { kind: "made", webp };
   }
 
-  const kind = turnCompleted(stdout) ? "no-picture" : "not-run";
+  const kind = turnCompleted(stdout) ? "no-picture" : "failed";
 
   report("picture-not-made", { reason: kind, ended: end.kind, exit: exitCode(end) });
 

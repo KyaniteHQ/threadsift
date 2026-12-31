@@ -1,36 +1,57 @@
-import { and, eq, not, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, not, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { IMAGE_STEM, itemFileKey, imageKey } from "../../../core/contract/file-keys.ts";
 import { IMAGE_EXTENSIONS } from "../../../core/contract/image-type.ts";
-import { HOUR_MS } from "../../../core/contract/time-units.ts";
+import { DAY_MS, HOUR_MS, MINUTE_MS } from "../../../core/contract/time-units.ts";
 import { digestOn, linkedTagNames } from "../../../core/digest-state/digest-stored.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { hasOpenJob } from "../../../core/jobs/job-rows.ts";
-import { claimingRun } from "../../../core/jobs/scheduled-run.ts";
+import { claimingRun, endedRuns, runsNotAhead } from "../../../core/jobs/scheduled-run.ts";
 import type { PictureRun } from "../../../core/kernel/ai-runtime.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import {
   libraryName,
   libraryRead,
   showsLibrary,
 } from "../../../core/library-hold/library-identity.ts";
 import { heldBatch, holdsNoRestore, whileOpen } from "../../../core/library-hold/restore-hold.ts";
-import { digests, items, media } from "../../../core/schema/schema.ts";
-import { MADE_PICTURE } from "./media-removal.ts";
+import { digests, items, media, scheduledRuns } from "../../../core/schema/schema.ts";
+import { MADE, MADE_PICTURE } from "./media-removal.ts";
 import { pictureRequest } from "./picture-request.ts";
 
-const PICTURE_TASK = "picture";
+const TRY = "picture:";
+const PAUSED_FAILED = "picture-pause:failed";
+const PAUSED_NOT_TRIED = "picture-pause:not-tried";
+const TRIES_A_DAY = 20;
+const { task, lastRunAt } = scheduledRuns;
+const TRIED = sql`${task} glob ${TRY + "*"}`;
+const PAUSED = sql`${task} in (${PAUSED_FAILED}, ${PAUSED_NOT_TRIED})`;
+const OWN_RUNS = sql`(${TRIED} or ${PAUSED})`;
+const EMPTY_ANSWERS = 3;
 const PICTURE_TYPE = "image/webp";
 
 const SETTLED = not(hasOpenJob());
+
+function runsOver(now: number): SQL {
+  return sql`${OWN_RUNS} and ${lastRunAt} <= ${now} - case ${task}
+    when ${PAUSED_FAILED} then ${HOUR_MS}
+    when ${PAUSED_NOT_TRIED} then ${5 * MINUTE_MS}
+    else ${DAY_MS} end`;
+}
+
+function mayDraw(db: Database): SQL {
+  return sql`${holdsNoRestore(db)} and ${holdsNoRow(db, scheduledRuns, PAUSED)}
+    and (select count(*) from ${scheduledRuns} where ${TRIED}) < ${TRIES_A_DAY}`;
+}
 
 function digestWithoutPicture(db: Database, which: SQL | undefined) {
   const pictured = sql`exists (select 1 from ${media} where ${and(
     eq(media.itemId, items.id),
     or(
       and(eq(media.role, "photo"), eq(media.outcome, "stored")),
-      eq(media.sourceUrl, MADE_PICTURE.sourceUrl),
+      and(MADE, gte(media.position, MADE_PICTURE.position + EMPTY_ANSWERS - 1)),
     ),
   )})`;
 
@@ -51,7 +72,7 @@ type Owed = Readonly<Awaited<ReturnType<typeof digestWithoutPicture>>[number]>;
 async function storedRow(
   { files }: Pick<JobPorts, "files">,
   { itemId, digestId }: Owed,
-  run: Exclude<PictureRun, { kind: "not-run" }>,
+  run: Extract<PictureRun, { kind: "made" | "no-picture" }>,
 ) {
   const row = { itemId, role: "photo", ...MADE_PICTURE, alt: "" } as const;
 
@@ -79,35 +100,52 @@ export async function makeOwedPicture(
 
   if (ai.pictures === null) return;
 
-  const claimed = await claimingRun(
-    db,
-    PICTURE_TASK,
-    now,
-    HOUR_MS,
-    sql`${holdsNoRestore(db)} and exists ${digestWithoutPicture(db, SETTLED)}`,
-  );
+  await db.batch([runsNotAhead(db, OWN_RUNS, now), endedRuns(db, runsOver(now))]);
 
-  if (claimed.length === 0) return;
-
-  const identity = await libraryRead(db);
-  const [owed] = await digestWithoutPicture(db, SETTLED)
-    .orderBy(sql`random()`)
+  const library = libraryName(await libraryRead(db));
+  const tries = `${TRY}${library}:`;
+  const untried = holdsNoRow(db, scheduledRuns, sql`${task} = ${tries} || ${items}.id`);
+  const [owed] = await digestWithoutPicture(db, and(SETTLED, untried))
+    .orderBy(desc(items.savedAt), desc(items.id))
     .limit(1);
 
   if (owed === undefined) return;
 
+  const thisTry = `${tries}${String(owed.itemId)}`;
+
+  if ((await claimingRun(db, thisTry, now, DAY_MS, mayDraw(db))).length === 0) return;
+
+  await claimingRun(db, PAUSED_FAILED, now, 0, sql`1`);
+
   const run = await ai.pictures(pictureRequest(owed.title, owed.tags));
 
-  if (run.kind === "not-run") return;
+  if (run.kind === "failed") return;
+
+  if (run.kind === "not-tried") {
+    await db.batch([
+      claimingRun(db, PAUSED_NOT_TRIED, now, 0, sql`1`),
+      endedRuns(db, sql`${task} in (${thisTry}, ${PAUSED_FAILED})`),
+    ]);
+
+    return;
+  }
 
   const row = await storedRow(ports, owed, run);
   const stillOwed = and(eq(items.id, owed.itemId), eq(digests.id, owed.digestId));
+  const stored = db
+    .insert(media)
+    .values(row)
+    .onConflictDoUpdate({
+      target: [media.itemId, media.sourceUrl],
+      set: { ...row, position: sql`${media.position} + 1` },
+    });
 
   await whileOpen(() =>
     heldBatch(
       db,
-      [db.insert(media).values(row)],
-      sql`${showsLibrary(libraryName(identity))} and exists ${digestWithoutPicture(db, stillOwed)}`,
+      [stored],
+      sql`${showsLibrary(library)} and exists ${digestWithoutPicture(db, stillOwed)}`,
     ),
   );
+  await endedRuns(db, eq(task, PAUSED_FAILED));
 }

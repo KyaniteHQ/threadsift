@@ -30,7 +30,8 @@ export function isUnavailable(
 export type PictureRun =
   | { readonly kind: "made"; readonly webp: Uint8Array }
   | { readonly kind: "no-picture" }
-  | { readonly kind: "not-run" };
+  | { readonly kind: "failed" }
+  | { readonly kind: "not-tried" };
 
 export type PictureMaker = (request: string) => Promise<PictureRun>;
 

@@ -87,7 +87,17 @@ Installing, updating or removing Codex needs a restart.
 
 ### Pictures that Codex makes
 
-While Codex is signed in with a ChatGPT plan, it also makes a picture for each Item that has a Digest and no picture. This starts by itself, whichever Provider you chose, and makes one picture an hour at most. Each picture counts against the allowance of your plan. A Codex that is signed in with an API key makes no pictures, because each one would be billed. Codex gets the title and the Tags of the Item, and never its text. When a later fetch brings a picture of the Item's own, that one takes the place of the made one.
+While Codex is signed in with a ChatGPT plan, it also makes a picture for each Item that has a Digest and no picture. This starts by itself, whichever Provider you chose. Each picture counts against the allowance of your plan. A Codex that is signed in with an API key makes no pictures, because each one would be billed. Codex gets the title and the Tags of the Item, and never its text. When a later fetch brings a picture of the Item's own, that one takes the place of the made one.
+
+When a picture comes, and what happens when it does not:
+
+- A new Item gets its picture about a minute after its Digest. When several Items wait, the newest comes first, one a minute.
+- Codex makes at most 20 pictures in 24 hours. The other Items follow by themselves.
+- When a run fails, for example at the limit of your plan, all pictures pause for an hour. The next run takes another Item, and the failed one comes up again after a day.
+- While Codex is signed out or busy, or when the app stops during a run, no Item loses its turn. The app looks again after about 5 minutes.
+- When Codex answers without a usable picture, the Item is tried on 3 days, and then again only after its next fetch.
+
+A run without a picture writes `picture-not-made` with the reason to the log. A signed-out Codex logs nothing.
 
 There is no switch for it. To stop it, sign Codex out. Codex then also stops as your Provider:
 
@@ -97,7 +107,7 @@ podman exec -it <container> codex logout
 
 **Card images** in the look settings hides a made picture in the lists; the Reader still shows it. It does not stop Codex from making them.
 
-Codex makes pictures only where the app can close every other file to it. That needs the `npm install` of step 1 and a Linux kernel with Landlock. When a try gives no picture, the log says `picture-not-made` with the reason, and the Item stays as it is. A signed-out Codex logs nothing.
+Codex makes pictures only where the app can close every other file to it. That needs the `npm install` of step 1 and a Linux kernel with Landlock.
 
 ### When the app refuses Codex
 
