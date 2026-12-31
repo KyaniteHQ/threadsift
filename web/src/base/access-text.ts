@@ -41,12 +41,23 @@ export const PASSKEY = {
   title: "Passkeys",
   signIn: "Sign in with a passkey",
   signingIn: "Waiting for your passkey…",
+  notConfirmed: "The passkey didn’t confirm it. Try again, or use your owner key.",
   unknown:
     "This instance doesn’t recognize that passkey. Choose another passkey, or sign in with your owner key.",
   stopped: "No passkey was used. Try again, or sign in with your owner key.",
   refused: "Couldn’t sign in with that passkey. Try again, or sign in with your owner key.",
-  help: "A passkey signs you in with your fingerprint, face or device PIN. Keep your owner key: you need it to add or remove a passkey, and to sign in when a passkey is lost.",
+  help: "A passkey signs you in with your fingerprint, face or device PIN, and lets you add or remove another. Your password manager can add one by itself when you sign in with the owner key. Keep that key: you need it when a passkey is lost.",
   added: "Added {when}",
+  used: "last used {when}",
+  synced: "Synced to your other devices.",
+  oneDevice: "On one device only.",
+  none: "No passkeys yet.",
+  otherWay: "Use a passkey instead",
+  asking: "Waiting for your passkey…",
+  rename: "Rename",
+  renameNamed: "Rename {name}",
+  renameSave: "Save name",
+  renameFailed: "Couldn’t save the name. Try again.",
   worksAt: "Works only at {host}.",
   name: "Passkey name",
   nameWrong: `Enter a name of 1 to ${PASSKEY_NAME_MAX} characters.`,
@@ -54,15 +65,18 @@ export const PASSKEY = {
   adding: "Adding…",
   cancelled: "No passkey was added. Try again.",
   already: "This passkey provider already has a passkey for this instance.",
-  addRefused: "Couldn’t add that passkey. Try again.",
+  notAdded: "Couldn’t add a passkey. Try again.",
+  addRefused:
+    "Couldn’t add that passkey. If your password manager saved it, delete it there. Then try again.",
   addUnconfirmed:
-    "Couldn’t confirm whether the passkey was added. Check the list before you try again.",
+    "Couldn’t confirm whether the passkey was added. If it isn’t in the list, delete it from your password manager or device before you try again.",
   remove: "Remove",
   removeNamed: "Remove {name}",
   removeAsk:
     "Remove {name}? It can’t sign in after that. Browsers that are signed in stay signed in until you press Sign out of every browser.",
   removeConfirm: "Remove passkey",
   removing: "Removing…",
+  notRemoved: "Couldn’t remove the passkey. Try again.",
   removeUnconfirmed:
     "Couldn’t confirm whether the passkey was removed. Check the list before you try again.",
   listFailed: "Couldn’t load the passkeys. Reload the page.",
@@ -70,6 +84,8 @@ export const PASSKEY = {
     "Passkeys work only at an https address with a name, or at localhost. If this instance has a public address, open it there.",
   unsupported:
     "This browser doesn’t support passkeys. To add one, open this page in another browser.",
+  noOwnStore:
+    "This browser can’t save passkeys itself. Use a security key or a password manager’s extension.",
 } as const;
 
 export const OWNER_KEY = {

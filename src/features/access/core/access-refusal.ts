@@ -33,6 +33,7 @@ const REFUSALS = {
   "passkey-elsewhere": { status: 403, error: "Passkeys do not work at this address" },
   "passkey-refused": { status: 403, error: "The passkey answer is wrong, late or used already" },
   "passkey-unknown": { status: 403, error: "This Instance does not have that passkey" },
+  "passkey-removed": { status: 404, error: "That passkey was removed from this Instance" },
   "no-owner": { status: 409, error: "This Instance has no owner yet" },
 } as const satisfies Readonly<Record<RefusalCode, RefusalText>>;
 

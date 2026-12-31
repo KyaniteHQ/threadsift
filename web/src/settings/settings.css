@@ -79,3 +79,14 @@
 .restore-bar::-moz-progress-bar {
   background: var(--signal);
 }
+.passkey-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--s5);
+  height: var(--s5);
+}
+.passkey-icon[data-picture] {
+  color-scheme: light;
+  background: Canvas;
+}

@@ -61,6 +61,11 @@ export const passkeys = sqliteTable("passkeys", {
   origin: text("origin").notNull(),
   name: text("name").notNull(),
   createdAt: integer("created_at").notNull(),
+  aaguid: text("aaguid"),
+  transports: text("transports", { mode: "json" }).$type<ReadonlyArray<string>>(),
+  deviceType: text("device_type"),
+  backedUp: integer("backed_up", { mode: "boolean" }),
+  lastUsedAt: integer("last_used_at"),
 });
 
 export const spentPasskeyChallenges = sqliteTable("spent_passkey_challenges", {

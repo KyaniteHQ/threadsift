@@ -88,7 +88,7 @@ Prove these by hand when your change touches them:
 
 - The Extension's toolbar click, permission prompt and Firefox.
 - What a press does on the screen, focus, screen reader messages and forced colours.
-- A passkey in Firefox and Safari, on a phone and on a security key. The smoke uses the virtual device of Chromium.
+- A passkey in Firefox and Safari, on a phone and on a security key. The smoke uses the virtual device of Chromium. A passkey that the browser adds by itself after a sign-in with the owner key was never seen to finish: that device leaves the question open.
 - Layout shift, and contrast.
 - Alignment and crowding, text that is cut off, and the screens at tablet width. The `layout-check` skill photographs and measures the screens, and a person or an agent judges them.
 - Every Provider but Claude Code.

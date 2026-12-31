@@ -1,118 +1,222 @@
-import { and, desc, eq, lt, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
-import { base64url, digestOf, fromBase64url } from "../../../core/contract/encoding.ts";
+import { base64url, digestOf } from "../../../core/contract/encoding.ts";
+import { passkeyProvider } from "../../../core/contract/passkey-providers.ts";
 import { PASSKEY_ALGORITHMS, PASSKEY_CHALLENGE_MS } from "../../../core/contract/passkey-wire.ts";
-import type { NewPasskey, PasskeySignIn } from "../../../core/contract/passkey-wire.ts";
+import type {
+  AskPasskey,
+  MakePasskey,
+  NewPasskey,
+  OwnerProof,
+  PasskeyList,
+  PasskeySignIn,
+} from "../../../core/contract/passkey-wire.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { readOrAssume } from "../../../core/kernel/failure-log.ts";
 import { evenIfOvertaken, guardedBatch, holdsNoRow } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { owner, passkeys, spentPasskeyChallenges } from "../../../core/schema/schema.ts";
+import { UninitializedDatabase, databaseIdentity, passkeys } from "../../../core/schema/schema.ts";
 import { refused } from "./access-refusal.ts";
 import type { Refused } from "./access-refusal.ts";
-import { confirmOwner, keyDigestIs, ownerKeyDigest, verifyOwnerKey } from "./owner.ts";
+import { ownerKeyDigest } from "./owner.ts";
 import type { SignedIn } from "./owner.ts";
+import {
+  REFUSED_PROOF,
+  checkAssertion,
+  confirmUse,
+  passkeyChecker,
+  proveOwner,
+  spending,
+} from "./passkey-assertion.ts";
+import type { ProvenAction } from "./passkey-assertion.ts";
 import { newChallenge, readChallenge } from "./passkey-challenge.ts";
-import type { ChallengeUse, ReadChallenge } from "./passkey-challenge.ts";
-import { prepareSession, sessionWrites } from "./sessions.ts";
+import type { ChallengeUse } from "./passkey-challenge.ts";
+import { passkeyUserId, rpIdOf } from "./passkey-site.ts";
+import { prepareSession, sessionIsLive, sessionWrites } from "./sessions.ts";
 
-const addUse = (ports: Ports, sessionId: string): ChallengeUse =>
-  `add/${digestOf(ports.crypto, sessionId)}`;
+const OWNER_NAME = "Threadsift";
+const UNNAMED = "Passkey";
 
-const hostOf = (origin: string) => new URL(origin).hostname;
+type ProofRefusal = Refused<"wrong-owner-key" | "passkey-refused" | "passkey-elsewhere">;
 
-function spending(db: Database, { digest, endsAt }: ReadChallenge) {
-  const longOver = Date.now() - PASSKEY_CHALLENGE_MS;
+const addUse = (ports: Ports, sessionId: string, quiet: boolean): ChallengeUse =>
+  `${quiet ? "add-quiet" : "add"}/${digestOf(ports.crypto, sessionId)}`;
+
+async function savedPasskeys(db: Database, matching: SQL) {
+  const rows = await db
+    .select({ identity: databaseIdentity.value, passkey: passkeys })
+    .from(databaseIdentity)
+    .leftJoin(passkeys, matching)
+    .where(eq(databaseIdentity.id, 1))
+    .orderBy(desc(passkeys.id));
+  const [first] = rows;
+  if (first === undefined) throw new UninitializedDatabase("database_identity");
 
   return {
-    unspent: holdsNoRow(db, spentPasskeyChallenges, eq(spentPasskeyChallenges.digest, digest)),
-    writes: [
-      db.delete(spentPasskeyChallenges).where(lt(spentPasskeyChallenges.endsAt, longOver)),
-      db.insert(spentPasskeyChallenges).values({ digest, endsAt }),
-    ],
-  } as const;
+    identity: first.identity,
+    saved: rows.flatMap(({ passkey }) => (passkey === null ? [] : [passkey])),
+  };
 }
 
-const checker = () => import("@simplewebauthn/server");
+async function passkeysAt(db: Database, origin: string) {
+  const { identity, saved } = await savedPasskeys(db, sql`${passkeys.origin} = ${origin}`);
 
-const REFUSED_PROOF = { event: "passkey-refused", fields: {} } as const;
+  return {
+    identity,
+    known: saved.map(({ credentialId, transports }) => ({
+      id: credentialId,
+      type: "public-key" as const,
+      transports: [...(transports ?? [])],
+    })),
+  };
+}
 
-export function listPasskeys({ db }: Ports) {
-  return db
-    .select({
-      id: passkeys.id,
-      name: passkeys.name,
-      origin: passkeys.origin,
-      createdAt: passkeys.createdAt,
-    })
-    .from(passkeys)
-    .orderBy(desc(passkeys.id));
+export async function listPasskeys(
+  { db, crypto }: Ports,
+  origins: ReadonlyArray<string>,
+): Promise<PasskeyList> {
+  const { identity, saved } = await savedPasskeys(db, sql`true`);
+
+  return {
+    sites: origins.map((origin) => ({
+      origin,
+      rpId: rpIdOf(origin),
+      userId: passkeyUserId(crypto, identity, origin),
+    })),
+    passkeys: saved.map((passkey) => ({
+      id: passkey.id,
+      name: passkey.name,
+      origin: passkey.origin,
+      createdAt: passkey.createdAt,
+      credentialId: passkey.credentialId,
+      aaguid: passkey.aaguid,
+      deviceType: passkey.deviceType,
+      backedUp: passkey.backedUp,
+      lastUsedAt: passkey.lastUsedAt,
+    })),
+  };
 }
 
 export function removeAllPasskeys(db: Database) {
   return db.delete(passkeys);
 }
 
+function askWith(
+  challenge: string,
+  origin: string,
+  allowCredentials: AskPasskey["allowCredentials"],
+): AskPasskey {
+  return {
+    challenge,
+    rpId: rpIdOf(origin),
+    timeout: PASSKEY_CHALLENGE_MS,
+    userVerification: "required",
+    allowCredentials,
+  };
+}
+
+export async function challengeToConfirm(
+  ports: Ports,
+  sessionId: string,
+  origin: string,
+  action: ProvenAction,
+) {
+  const digest = await ownerKeyDigest(ports.db);
+  if (digest === null) return refused("no-owner");
+  const { known } = await passkeysAt(ports.db, origin);
+  const challenge = await newChallenge(digest, confirmUse(ports, sessionId, action));
+
+  return { kind: "asked", options: askWith(challenge, origin, known) } as const;
+}
+
 export async function challengeToAdd(
   ports: Ports,
   sessionId: string,
   origin: string,
-  currentKey: string,
-) {
-  const verified = await verifyOwnerKey(ports, currentKey);
-  if (verified.kind === "refused") return verified;
+  { proof, quiet }: Pick<NewPasskey, "proof" | "quiet">,
+): Promise<{ readonly kind: "asked"; readonly options: MakePasskey } | ProofRefusal> {
+  if (quiet && !("currentKey" in proof)) return refused("passkey-refused");
+  const proven = await proveOwner(ports, sessionId, origin, "add", proof);
+  if (proven.kind === "refused") return proven;
 
-  const known = await ports.db
-    .select({ id: passkeys.credentialId })
-    .from(passkeys)
-    .where(eq(passkeys.origin, origin));
+  const { identity, known } = await passkeysAt(ports.db, origin);
+  const named = `${OWNER_NAME} (${new URL(origin).host})`;
 
   return {
-    kind: "challenge",
-    challenge: await newChallenge(verified.digest, addUse(ports, sessionId)),
-    known: known.map(({ id }) => id),
-  } as const;
+    kind: "asked",
+    options: {
+      challenge: await newChallenge(proven.digest, addUse(ports, sessionId, quiet)),
+      timeout: PASSKEY_CHALLENGE_MS,
+      rp: { id: rpIdOf(origin), name: OWNER_NAME },
+      user: {
+        id: passkeyUserId(ports.crypto, identity, origin),
+        name: quiet ? OWNER_NAME : named,
+        displayName: named,
+      },
+      pubKeyCredParams: PASSKEY_ALGORITHMS.map((alg) => ({ alg, type: "public-key" })),
+      attestation: "none",
+      excludeCredentials: known,
+      authenticatorSelection: {
+        residentKey: "required",
+        requireResidentKey: true,
+        userVerification: quiet ? "preferred" : "required",
+      },
+    },
+  };
 }
 
 export async function addPasskey(
   ports: Ports,
   sessionId: string,
   origin: string,
-  { name, currentKey, challenge, credential }: NewPasskey,
-): Promise<"added" | Refused<"wrong-owner-key" | "passkey-refused">> {
+  { proof, quiet, challenge, credential }: NewPasskey,
+): Promise<"added" | ProofRefusal> {
+  if (quiet && !("currentKey" in proof)) return refused("passkey-refused");
   const { db, crypto } = ports;
-  const confirmed = await confirmOwner(ports, sessionId, currentKey);
-  if (confirmed.kind === "refused") return confirmed;
+  const proven = await proveOwner(ports, sessionId, origin, "add", proof);
+  if (proven.kind === "refused") return proven;
 
-  const use = addUse(ports, sessionId);
-  const read = await readChallenge(crypto, confirmed.digest, use, challenge);
+  const read = await readChallenge(
+    crypto,
+    proven.digest,
+    addUse(ports, sessionId, quiet),
+    challenge,
+  );
   if (read === null) return refused("passkey-refused");
 
-  const { verifyRegistrationResponse } = await checker();
-  const proof = await readOrAssume(null, REFUSED_PROOF, () =>
+  const { verifyRegistrationResponse } = await passkeyChecker();
+  const made = await readOrAssume(null, REFUSED_PROOF, () =>
     verifyRegistrationResponse({
       response: credential,
       expectedChallenge: challenge,
       expectedOrigin: origin,
-      expectedRPID: hostOf(origin),
-      requireUserVerification: true,
+      expectedRPID: rpIdOf(origin),
+      requireUserPresence: !quiet,
+      requireUserVerification: !quiet,
       supportedAlgorithmIDs: PASSKEY_ALGORITHMS,
     }),
   );
-  if (proof?.verified !== true) return refused("passkey-refused");
+  if (made?.verified !== true) return refused("passkey-refused");
 
-  const { id, publicKey, counter } = proof.registrationInfo.credential;
+  const { aaguid, credentialDeviceType, credentialBackedUp } = made.registrationInfo;
+  const { id, publicKey, counter } = made.registrationInfo.credential;
   const unknown = holdsNoRow(db, passkeys, eq(passkeys.credentialId, id));
   const { unspent, writes } = spending(db, read);
-  const added = await guardedBatch(db, sql`${confirmed.still} and ${unspent} and ${unknown}`, [
+  const added = await guardedBatch(db, sql`${proven.still} and ${unspent} and ${unknown}`, [
+    ...proven.writes,
     ...writes,
     db.insert(passkeys).values({
       credentialId: id,
       publicKey: base64url(publicKey),
       counter,
       origin,
-      name,
+      name: passkeyProvider(aaguid) ?? UNNAMED,
       createdAt: Date.now(),
+      aaguid,
+      transports: credential.response.transports ?? [],
+      deviceType: credentialDeviceType,
+      backedUp: credentialBackedUp,
     }),
   ]);
 
@@ -122,83 +226,62 @@ export async function addPasskey(
 export async function removePasskey(
   ports: Ports,
   sessionId: string,
+  origin: string | null,
   id: number,
-  currentKey: string,
-): Promise<"removed" | Refused<"wrong-owner-key" | "owner-key-changed">> {
-  const confirmed = await confirmOwner(ports, sessionId, currentKey);
-  if (confirmed.kind === "refused") return confirmed;
+  proof: OwnerProof,
+): Promise<"removed" | ProofRefusal | Refused<"owner-key-changed">> {
+  const proven = await proveOwner(ports, sessionId, origin, `remove/${id}`, proof);
+  if (proven.kind === "refused") return proven;
 
-  const removed = await guardedBatch(ports.db, confirmed.still, [
+  const removed = await guardedBatch(ports.db, proven.still, [
+    ...proven.writes,
     evenIfOvertaken(ports.db.delete(passkeys).where(eq(passkeys.id, id))),
   ]);
 
-  return removed ? "removed" : refused("owner-key-changed");
+  if (removed) return "removed";
+
+  return "passkey" in proof ? refused("passkey-refused") : refused("owner-key-changed");
 }
 
-export async function challengeToSignIn(ports: Ports) {
+export async function renamePasskey(
+  { db, crypto }: Ports,
+  sessionId: string,
+  id: number,
+  name: string,
+): Promise<boolean> {
+  const renamed = await db
+    .update(passkeys)
+    .set({ name })
+    .where(and(eq(passkeys.id, id), sessionIsLive(crypto, sessionId)))
+    .returning({ id: passkeys.id });
+
+  return renamed.length === 1;
+}
+
+export async function challengeToSignIn(ports: Ports, origin: string) {
   const digest = await ownerKeyDigest(ports.db);
 
   return digest === null
     ? refused("no-owner")
     : ({
-        kind: "challenge",
-        challenge: await newChallenge(digest, "sign-in"),
+        kind: "asked",
+        options: askWith(await newChallenge(digest, "sign-in"), origin, []),
       } as const);
 }
 
 export async function signInWithPasskey(
   ports: Ports,
   origin: string,
-  { challenge, credential }: PasskeySignIn,
-): Promise<SignedIn | Refused<"passkey-refused" | "passkey-unknown">> {
-  const { db, crypto } = ports;
-  const [saved] = await db
-    .select({
-      ownerDigest: owner.keyDigest,
-      passkey: {
-        id: passkeys.id,
-        publicKey: passkeys.publicKey,
-        counter: passkeys.counter,
-        origin: passkeys.origin,
-      },
-    })
-    .from(owner)
-    .leftJoin(passkeys, and(eq(passkeys.credentialId, credential.id), eq(passkeys.origin, origin)))
-    .where(eq(owner.id, 1));
-  if (saved === undefined) return refused("passkey-refused");
+  answer: PasskeySignIn,
+): Promise<SignedIn | Refused<"passkey-refused" | "passkey-unknown" | "passkey-removed">> {
+  const checked = await checkAssertion(ports, "sign-in", origin, answer);
+  if (checked.kind === "refused") return checked;
 
-  const { ownerDigest, passkey } = saved;
-  const read = await readChallenge(crypto, ownerDigest, "sign-in", challenge);
-  if (read === null) return refused("passkey-refused");
-  if (passkey === null) return refused("passkey-unknown");
-
-  const publicKey = new Uint8Array(fromBase64url(passkey.publicKey));
-  const { verifyAuthenticationResponse } = await checker();
-  const proof = await readOrAssume(null, REFUSED_PROOF, () =>
-    verifyAuthenticationResponse({
-      response: credential,
-      expectedChallenge: challenge,
-      expectedOrigin: passkey.origin,
-      expectedRPID: hostOf(passkey.origin),
-      requireUserVerification: true,
-      credential: { id: credential.id, publicKey, counter: passkey.counter },
-    }),
-  );
-  if (proof?.verified !== true) return refused("passkey-refused");
-
-  const session = prepareSession(crypto);
-  const { unspent, writes } = spending(db, read);
-  const { newCounter } = proof.authenticationInfo;
-  const same = sql`${passkeys.id} = ${passkey.id} and (${passkeys.counter} < ${newCounter} or (${passkeys.counter} = 0 and ${newCounter} = 0))`;
-  const started = await guardedBatch(
-    db,
-    sql`${keyDigestIs(ownerDigest)} and exists (select 1 from ${passkeys} where ${same}) and ${unspent}`,
-    [
-      ...writes,
-      db.update(passkeys).set({ counter: newCounter }).where(same),
-      ...sessionWrites(db, session),
-    ],
-  );
+  const session = prepareSession(ports.crypto);
+  const started = await guardedBatch(ports.db, checked.still, [
+    ...checked.writes,
+    ...sessionWrites(ports.db, session),
+  ]);
 
   return started ? { kind: "signed-in", session } : refused("passkey-refused");
 }
