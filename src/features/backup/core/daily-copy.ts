@@ -21,6 +21,7 @@ import { longAgo } from "../../../core/kernel/sql-expressions.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import { exportRuns } from "../../../core/schema/schema.ts";
 import { deleteObject } from "./copy-bucket.ts";
+import { checkNewestCopy } from "./daily-copy-check.ts";
 import { DATABASE_IS_OF_THIS_BUILD, currentLayout, inBucket } from "./daily-copy-rules.ts";
 import { exportRootName } from "./export-format.ts";
 import { openingExportJob } from "./export-job.ts";
@@ -103,6 +104,9 @@ export async function runDailyCopy(ports: JobPorts, now: number): Promise<void> 
 
   await bestEffort({ event: "daily-copy-deletion-failed", fields: {} }, () =>
     deleteOwedCopies(ports, dailyCopy, now),
+  );
+  await bestEffort({ event: "daily-copy-check-failed", fields: {} }, () =>
+    checkNewestCopy(ports, dailyCopy, now),
   );
   await startDueCopy(ports, dailyCopy, now);
 }

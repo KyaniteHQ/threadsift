@@ -1,8 +1,10 @@
 import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
+import { dismissNotice } from "../../../core/compose/library-notices.ts";
 import { whatWaits } from "../../../core/compose/what-waits.ts";
 import { parseLink } from "../../../core/contract/links.ts";
+import { DismissNoticeSchema } from "../../../core/contract/notice-contract.ts";
 import { WaitingLinkSchema, WaitingLinksSchema } from "../../../core/contract/waiting-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import {
@@ -23,6 +25,7 @@ import {
 } from "../../../http/openapi.ts";
 import { libraryChanged, restoring } from "../../../http/refusals.ts";
 import { shownLibrary } from "../../../http/route-input.ts";
+import { sessionIdOf } from "../../../http/session-cookie.ts";
 
 const PATH = "/api/waiting-links";
 
@@ -32,10 +35,22 @@ const listRoute = createRoute({
   method: "get",
   path: PATH,
   middleware: OWNER,
-  description: `Read the Waiting links, newest first: links that are not in the library, because they did not open. \`state\` is \`unopened\` (not tried yet), \`unreached\` (the site could not be reached), \`no-host\` (no website has the address), \`not-found\` (the page answers 404 or 410) or \`refused\` (the link leads to an address that is not globally reachable). \`nextTryAt\` is null when the Instance does not try the link again by itself; \`POST /api/v1/items\` with the \`url\` tries it now. \`services\` names each service that X reads or Digests wait for, with the most common cause and the number of Items that wait, and \`x-credit\` when the X API credit lasts at most two more weeks at the spend of the last seven days. ${accessNote(OWNER)}`,
+  description: `Read the Waiting links, newest first: links that are not in the library, because they did not open. \`state\` is \`unopened\` (not tried yet), \`unreached\` (the site could not be reached), \`no-host\` (no website has the address), \`not-found\` (the page answers 404 or 410) or \`refused\` (the link leads to an address that is not globally reachable). \`nextTryAt\` is null when the Instance does not try the link again by itself; \`POST /api/v1/items\` with the \`url\` tries it now. \`services\` names each service that X reads or Digests wait for, with the most common cause and the number of Items that wait, and \`x-credit\` when the X API credit lasts at most two more weeks at the spend of the last seven days. \`notices\` says what else the owner has to know: background work that stopped, a key that cannot be opened, a Daily copy or a check that fails, a text that storage lost, posts that the daily check removed and new access. A notice with an \`at\` stays until \`POST /api/library-notices/dismiss\` names it; the others end with their cause. ${accessNote(OWNER)}`,
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(WaitingLinksSchema, "Every Waiting link, and every service in trouble."),
+  },
+});
+
+const dismissRoute = createRoute({
+  method: "post",
+  path: "/api/library-notices/dismiss",
+  middleware: OWNER,
+  description: `Dismiss a notice of \`GET /api/waiting-links\`, with the \`at\` it was shown with, so a later one of its kind shows again. ${accessNote(OWNER)}`,
+  request: { body: jsonRequest(DismissNoticeSchema) },
+  responses: {
+    ...accessRefusals(OWNER),
+    204: noContent("The notice is dismissed."),
   },
 });
 
@@ -54,7 +69,15 @@ const removeRoute = createRoute({
 });
 
 export function registerWaitingRoutes(app: OpenAPIHono, ports: Ports): void {
-  app.openapi(listRoute, async (c) => c.json(await whatWaits(ports.db, Date.now()), 200));
+  app.openapi(listRoute, async (c) =>
+    c.json(await whatWaits(ports, sessionIdOf(c), Date.now()), 200),
+  );
+
+  app.openapi(dismissRoute, async (c) => {
+    await dismissNotice(ports.db, c.req.valid("json"));
+
+    return c.body(null, 204);
+  });
 
   app.openapi(removeRoute, async (c) => {
     const { normalizedUrl } = parseLink(c.req.valid("json").url);

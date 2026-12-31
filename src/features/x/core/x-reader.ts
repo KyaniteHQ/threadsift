@@ -34,8 +34,6 @@ const NOTE_OF_API_STATE = {
   unreadable: "api-key-unopened",
 } as const satisfies Readonly<Record<Exclude<XApiAuth["kind"], "token">, XReadNote>>;
 
-const NO_READER: OtherRoute = { kind: "none", note: null };
-
 const NOTE_OF_BOT_STATE = {
   "not-configured": "bot-not-set-up",
   "secret-missing": "bot-key-unopened",
@@ -63,6 +61,14 @@ function apiRoute({ api: { auth, limits }, changed }: Readonly<Omit<Readers, "bo
     : { kind: "none", note: NOTE_OF_API_STATE[auth.kind] };
 }
 
+function noReader({ bot, api, changed }: Readonly<Readers>): XRoute {
+  if (api.auth.kind === "unreadable") return apiRoute({ api, changed });
+
+  const lost = bot === "secret-missing" || bot === "unreadable";
+
+  return { kind: "none", note: lost ? NOTE_OF_BOT_STATE[bot] : null };
+}
+
 function autoRoute(readers: Readonly<Readers>): XRoute {
   switch (autoReaderOf({ bot: readers.bot, apiSaved: readers.api.auth.kind === "token" }).reader) {
     case X_READER_BOT:
@@ -70,7 +76,7 @@ function autoRoute(readers: Readonly<Readers>): XRoute {
     case X_READER_API:
       return apiRoute(readers);
     case null:
-      return NO_READER;
+      return noReader(readers);
     default:
       throw new Error("unknown auto reader");
   }
