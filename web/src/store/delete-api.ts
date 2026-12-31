@@ -42,10 +42,11 @@ export async function deleteItem(
   const response = await call(method, path, { json: request, database, signsOut: false });
 
   switch (response.status) {
-    case 200:
-      await parsedBody(response, GuardedDeleteResponseSchema);
+    case 200: {
+      const answer = await parsedBody(response, GuardedDeleteResponseSchema);
 
-      return { kind: "gone" };
+      return { kind: "gone", raised: answer.outcome === "deleted" ? answer.raised : [] };
+    }
     case 401:
       return { kind: "signed-out" };
     case 404:

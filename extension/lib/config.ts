@@ -27,12 +27,19 @@ export interface Config {
 interface InstanceCall extends Pick<Call, "method" | "event"> {
   readonly body?: unknown;
   readonly redirect?: Call["redirect"];
+  readonly deadlineMs?: number;
 }
 
 export function instanceRequest(
   { origin, token }: Readonly<Config>,
   path: string,
-  { method, body, event, redirect = "error" }: Readonly<InstanceCall>,
+  {
+    method,
+    body,
+    event,
+    redirect = "error",
+    deadlineMs = INSTANCE_CALL_DEADLINE_MS,
+  }: Readonly<InstanceCall>,
 ): Promise<CallOutcome> {
   const authorization = `Bearer ${token}`;
 
@@ -46,7 +53,7 @@ export function instanceRequest(
         : { authorization, "content-type": "application/json" },
     body: body === undefined ? null : JSON.stringify(body),
     redirect,
-    deadlineMs: INSTANCE_CALL_DEADLINE_MS,
+    deadlineMs,
     event,
   });
 }

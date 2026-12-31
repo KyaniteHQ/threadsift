@@ -1,6 +1,7 @@
 import { HOUR_MS, MINUTE_MS } from "../contract/time-units.ts";
 import { isTriedAgain } from "../contract/waiting-contract.ts";
 import type { WaitingState } from "../contract/waiting-contract.ts";
+import { WAITING_TRIED_FOR_MS } from "../contract/waiting-tries-span.ts";
 
 const TRIES_AFTER_MS = [
   5 * MINUTE_MS,
@@ -8,10 +9,10 @@ const TRIES_AFTER_MS = [
   2 * HOUR_MS,
   6 * HOUR_MS,
   12 * HOUR_MS,
-  24 * HOUR_MS,
+  WAITING_TRIED_FOR_MS,
 ] as const;
 
-export const TRIES_END_MS = 25 * HOUR_MS;
+export const TRIES_END_MS = WAITING_TRIED_FOR_MS + HOUR_MS;
 
 export const TRY_LEASE_MS = 10 * MINUTE_MS;
 

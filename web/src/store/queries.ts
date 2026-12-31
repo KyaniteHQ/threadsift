@@ -76,6 +76,7 @@ export interface ListPage extends ItemPage {
 export const LISTS = ["lists"] as const;
 export const SEARCHES = [...LISTS, true] as const;
 export const DETAILS = ["detail"] as const;
+export const HIGHLIGHTS = ["highlights"] as const;
 
 export type Lists = InfiniteData<ListPage, Place>;
 
@@ -232,7 +233,7 @@ async function highlightsPart(
 
 export function highlightsQuery(filters: Filters) {
   return infiniteQueryOptions({
-    queryKey: ["highlights", filters],
+    queryKey: [...HIGHLIGHTS, filters],
     initialPageParam: "",
     getNextPageParam: ({ next }: HighlightsPart) => next,
     queryFn: ({ pageParam, signal }) => highlightsPart(filters, pageParam, signal),

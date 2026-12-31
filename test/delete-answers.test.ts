@@ -3,13 +3,15 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "vitest";
 
 import { MINUTE_MS } from "../src/core/contract/time-units.ts";
+import { digests } from "../src/core/schema/schema.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { deletingPage } from "./deleting-page.ts";
 import type { Way } from "./deleting-page.ts";
 import { savedNote } from "./export-restore-fixtures.ts";
 import { isStored } from "./guarded-delete-fixtures.ts";
 import { until } from "./library-fixtures.ts";
-import { storedItem } from "./reading-fixtures.ts";
+import { storedItem, storedVersions } from "./reading-fixtures.ts";
+import { seedPair } from "./related-fixtures.ts";
 import { closeMessages, shownTexts } from "./shown-messages.ts";
 
 type Page = Awaited<ReturnType<typeof deletingPage>>;
@@ -54,6 +56,74 @@ describe("what the page does with the answer of the Instance to a delete", () =>
       [true, false],
     );
   });
+
+  interface Pair {
+    readonly when: string;
+    readonly noted: "never" | "before" | "after";
+    readonly gone: boolean;
+  }
+
+  const PAIRS: ReadonlyArray<Pair> = [
+    { when: "nothing else changed", noted: "never", gone: true },
+    { when: "its Note changed before the first delete", noted: "before", gone: false },
+    { when: "its Note changed after the first delete", noted: "after", gone: false },
+  ];
+
+  for (const { when, noted, gone } of PAIRS) {
+    it(`${gone ? "deletes" : "keeps"} an Item that listed the Item deleted just before it when ${when}`, async (t) => {
+      const { instance, id: first, deletions, undoWindowEnds } = await deletingPage(t);
+      const { db } = instance.core;
+      const second = await storedItem(db, { title: "Second" });
+
+      await db.insert(digests).values(
+        [first, second].map((itemId) => ({
+          itemId,
+          title: "A title",
+          keyPoints: [],
+          generation: 0,
+          createdAt: 1,
+        })),
+      );
+      seedPair(instance, second, first, 0, "Both are about stars.");
+      seedPair(instance, first, second, 0, "Both are about stars.");
+
+      const settled = (id: number) =>
+        until(
+          "the answer of the delete",
+          () => deletions.hidden().get(id),
+          (hiding) => hiding !== "sending" && hiding !== "waiting",
+        );
+      const seen = await Promise.all(
+        [first, second].map(async (id) => ({
+          id,
+          revision: (await storedVersions(db, id)).revision,
+          title: "Private title",
+          processing: false,
+        })),
+      );
+
+      if (noted === "before") await savedNote(instance, second, "A note.");
+
+      const [firstPress, secondPress] = seen;
+
+      assert.ok(firstPress !== undefined && secondPress !== undefined);
+      deletions.press(firstPress);
+
+      if (noted === "after") {
+        undoWindowEnds();
+        await settled(first);
+        await savedNote(instance, second, "A note.");
+      }
+
+      deletions.press(secondPress);
+      undoWindowEnds();
+      await settled(first);
+      await settled(second);
+
+      assert.deepEqual([await isStored(db, first), await isStored(db, second)], [false, !gone]);
+      assert.deepEqual(shownTexts(), gone ? [] : ["Couldn’t delete “A title” because it changed."]);
+    });
+  }
 
   it("closes the message when the Instance deletes the Item", async (t) => {
     const page = await deletingPage(t);

@@ -11,6 +11,7 @@ const STOPPED = "Stopped after {done} of {total} links";
 
 const SAVED = "{count} saved";
 const KNOWN = "{count} already here";
+const HELD = "{count} in the library";
 const NOTHING_SAVED = "Nothing saved";
 
 const NOT_YET = "{count} not opened yet. Threadsift will open the rest in the next minutes.";
@@ -59,6 +60,7 @@ export function endedTitle(progress: Progress, ending: Readonly<Ending>, total: 
       [
         counted(SAVED, sentAs(progress, "added").length),
         counted(KNOWN, sentAs(progress, "known").length),
+        counted(HELD, sentAs(progress, "held").length),
       ],
       ", ",
     ) ?? NOTHING_SAVED
@@ -66,7 +68,7 @@ export function endedTitle(progress: Progress, ending: Readonly<Ending>, total: 
 }
 
 export const isWholeRun = (progress: Progress): boolean =>
-  sentAs(progress, "added", "known").length === progress.sent.length;
+  sentAs(progress, "added", "known", "held").length === progress.sent.length;
 
 export function linksNamed(progress: Progress): ReadonlyArray<string> {
   const links = [...linksNotKept(progress), ...sentAs(progress, "gone", "waiting")];

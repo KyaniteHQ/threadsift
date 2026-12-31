@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { SealedCredentialStateSchema } from "./sealed-credential.ts";
 import { HeaderSecretSchema } from "./secret-input.ts";
+import { HOUR_MS } from "./time-units.ts";
 import { WholeCount } from "./whole-count.ts";
 
 export const X_READER_API = "x-api";
@@ -33,15 +34,17 @@ export const X_API_CHECK_LIMIT_MICROS = 5_000_000;
 
 export const X_API_BATCH_ID_MICROS = 1000;
 
-const X_API_CHECK_LIMIT_MAX_MICROS = 100_000_000;
+export const X_CHECK_RETRY_MS = HOUR_MS;
 
-const X_API_ITEM_LIMIT_MIN_MICROS = 100_000;
+export const X_API_CHECK_LIMIT_MAX_MICROS = 100_000_000;
 
-const X_API_DAY_LIMIT_MIN_MICROS = X_API_USAGE_READ_MICROS + X_API_ITEM_LIMIT_MIN_MICROS;
+export const X_API_ITEM_LIMIT_MIN_MICROS = 100_000;
 
-const X_API_ITEM_LIMIT_MAX_MICROS = 10_000_000;
+export const X_API_DAY_LIMIT_MIN_MICROS = X_API_USAGE_READ_MICROS + X_API_ITEM_LIMIT_MIN_MICROS;
 
-const X_API_DAY_LIMIT_MAX_MICROS = 100_000_000;
+export const X_API_ITEM_LIMIT_MAX_MICROS = 10_000_000;
+
+export const X_API_DAY_LIMIT_MAX_MICROS = 100_000_000;
 
 export const XApiTokenInputSchema = z.object({ token: HeaderSecretSchema });
 

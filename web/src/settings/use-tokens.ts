@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 
 import type { CreatedToken, Token } from "../../../src/core/contract/access-wire.ts";
 import type { Loaded } from "../base/loaded.ts";
+import { useReadAgain } from "../base/seen-again.ts";
 import { useField } from "../base/use-form.ts";
 import { fetchTokens, revokeAllTokens } from "../data/access-api.ts";
 import type { RevealedToken } from "../kit/TokenReveal.tsx";
@@ -14,7 +15,7 @@ const NOT_READ = Promise.resolve(NO_TOKENS);
 
 function useTokens(initial: Loaded<ReadonlyArray<Token>>) {
   const [tokens, setList] = useState(initial.kind === "ready" ? initial.view : NO_TOKENS);
-  const failed = initial.kind === "failed";
+  const [failed, setFailed] = useState(initial.kind === "failed");
   const writes = useRef(0);
   const newest = useRef(NOT_READ);
   const revoked = useRef(new Set<number>());
@@ -54,7 +55,12 @@ function useTokens(initial: Loaded<ReadonlyArray<Token>>) {
     return mine;
   }, []);
 
-  return { failed, tokens, setList, read, add, remove, replace };
+  const show = useCallback((list: ReadonlyArray<Token>) => {
+    setList(list);
+    setFailed(false);
+  }, []);
+
+  return { failed, tokens, show, read, add, remove, replace };
 }
 
 function useBulkRevocation(
@@ -179,13 +185,15 @@ export function useTokenSection(initial: Loaded<ReadonlyArray<Token>>) {
   const [creating, setCreating] = useState(false);
   const name = useField();
 
-  const { failed, tokens, setList, read, add, remove, replace } = useTokens(initial);
-  const reveal = useReveal(setList);
+  const { failed, tokens, show: showList, read, add, remove, replace } = useTokens(initial);
+  const reveal = useReveal(showList);
   const bulk = useBulkRevocation(tokens, read, reveal.adopt);
   const attempt = useFailedAttempt(tokens);
   const { show, withdrawn, adopt } = reveal;
 
   const reread = useReread(read, adopt);
+
+  useReadAgain(reread);
 
   const created = useCallback(
     (token: CreatedToken, value: string) => {

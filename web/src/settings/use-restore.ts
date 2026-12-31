@@ -10,6 +10,7 @@ import {
 import type { RefObject } from "react";
 
 import type { RestoreStatus } from "../../../src/core/contract/restore-contract.ts";
+import { useReadAgain } from "../base/seen-again.ts";
 import { useLatest } from "../base/use-latest.ts";
 import { usePolling } from "../base/use-polling.ts";
 import { useTicket } from "../base/use-ticket.ts";
@@ -341,6 +342,13 @@ export function useRestore() {
   );
 
   useUploadOfEarlierVisit(database, { run, refresh, follow });
+
+  const idle = upload === null && runningAction(flow) === null;
+  const seenAgain = useCallback(() => {
+    if (idle) void refresh();
+  }, [idle, refresh]);
+
+  useReadAgain(seenAgain);
 
   const progress = upload?.progress ?? null;
 

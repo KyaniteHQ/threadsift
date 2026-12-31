@@ -20,7 +20,7 @@ const WAIT = { seconds: String(VERIFY_WAIT_MS / SECOND_MS), cap: String(GROK_BOT
 const ROUTINE_NOTES = {
   "threadsift-webhook": "Wakes the bot when this instance sends it a task.",
   "threadsift-bookmarks":
-    "Syncs your new X bookmarks every 3 hours. It stays paused until you turn it on.",
+    "Syncs your new X bookmarks on a schedule. It stays paused until you turn it on.",
 } as const satisfies Record<SetupRoutine, string>;
 
 const ROUTINES_HELP = `Setup in chat creates two routines. ${SETUP_ROUTINES.map(

@@ -45,7 +45,7 @@ Adding one Item by its link, or refreshing the Item that already holds the link.
 _Avoid_: Import, capture, add-link
 
 **Waiting link**:
-A link that is not in the library, because it did not open. When its website did not answer, Threadsift tries it again for a day.
+A link that is not in the library, because it did not open. When its website did not answer, Threadsift tries it again by itself for a limited time.
 _Avoid_: Broken link, failed Item, pending link
 
 **Import**:
@@ -103,7 +103,7 @@ One of up to 3 short labels a Digest, a Tidying or a Correction sets on an Item.
 _Avoid_: Label, keyword
 
 **Tidying**:
-A run in which the agent files Items under fewer and clearer Topics and Tags, at most once a day. An Item that had Tags keeps at least one. The library shows it with **Undo** for 7 days.
+A run in which the agent files Items under fewer and clearer Topics and Tags, at most once a day. An Item that had Tags keeps at least one. The library shows it with **Undo** for a limited time.
 _Avoid_: Cleanup, merge, Proposals, reorganisation
 
 **Correction**:

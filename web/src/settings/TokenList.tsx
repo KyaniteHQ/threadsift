@@ -1,10 +1,11 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef } from "react";
 import type { RefObject } from "react";
 
 import type { Token } from "../../../src/core/contract/access-wire.ts";
 import { SETTINGS } from "../base/access-text.ts";
 import { filled } from "../base/filled.ts";
 import { watchFocus } from "../base/focus-watch.ts";
+import { useToday } from "../base/today.ts";
 import { useFlow } from "../base/use-flow.ts";
 import { changeBudget, revokeToken } from "../data/access-api.ts";
 import { BUDGET_START, reduceBudget, rowBudget } from "./token-budget.ts";
@@ -138,7 +139,7 @@ export function TokenList({
   reread: () => void;
   nameField: RefObject<HTMLInputElement | null>;
 }>) {
-  const [now] = useState(Date.now);
+  const now = useToday();
   const revoke = useRevoke(tokens, removed, nameField);
   const budget = useBudget(changed, reread);
   const { flow } = revoke;

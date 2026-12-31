@@ -34,7 +34,15 @@ function useCliChoice(
     [clearError],
   );
 
-  return { preference, cliChoice, fallsBack, recommendation, setChoice, changeCliChoice } as const;
+  return {
+    choice,
+    preference,
+    cliChoice,
+    fallsBack,
+    recommendation,
+    setChoice,
+    changeCliChoice,
+  } as const;
 }
 
 function useClearing(field: FieldState, clear: () => void): FieldState {
@@ -108,18 +116,43 @@ export function useAiFields({ settings, providers, recommendations, models, unav
   );
 
   const { clearError, reset, ...fields } = useModelFields(saved.model, saved.effort);
-  const { setChoice, ...cli } = useCliChoice(saved.choice, provider, recommendations, clearError);
+  const { choice, setChoice, ...cli } = useCliChoice(
+    saved.choice,
+    provider,
+    recommendations,
+    clearError,
+  );
+
+  const [seen, setSeen] = useState(offered);
+
+  if (JSON.stringify(offered) !== JSON.stringify(seen)) {
+    const before = savedOf(seen);
+    const untouched =
+      provider === (seen?.provider ?? providers[0]) &&
+      !fields.modelTyped &&
+      fields.model.value === before.model &&
+      fields.effort.value === before.effort &&
+      choice === before.choice;
+
+    setSeen(offered);
+
+    if (untouched) {
+      if (offered !== null) setProvider(offered.provider);
+      reset(saved.model, saved.effort);
+      setChoice(saved.choice);
+    }
+  }
 
   const changeProvider = useCallback(
     (event: ChangeEvent<HTMLSelectElement>) => {
       const next = ProviderSchema.parse(event.target.value);
-      const { model, effort, choice } = savedOf(next === offered?.provider ? offered : null);
+      const fresh = savedOf(next === offered?.provider ? offered : null);
 
       setProvider(next);
-      reset(model, effort);
-      setChoice(choice);
+      reset(fresh.model, fresh.effort);
+      setChoice(fresh.choice);
     },
-    [offered, reset, setChoice],
+    [offered, setProvider, reset, setChoice],
   );
 
   return { provider, providers, unavailable, ...cli, ...fields, models, changeProvider } as const;
