@@ -1,7 +1,8 @@
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useMemo } from "react";
 import type { RefObject } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
+import { useToday } from "../base/today.ts";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
 import type { ReaderControls } from "../frame/use-reader-controls.ts";
 import { DemoNotice } from "../kit/DemoNotice.tsx";
@@ -66,7 +67,7 @@ function ReaderCol({
   titleId: string;
   tryAgain: RetryOpened;
 }>) {
-  const [now] = useState(Date.now);
+  const now = useToday();
   const moved = useFocusMoved();
   const focusTitle = !moved;
 

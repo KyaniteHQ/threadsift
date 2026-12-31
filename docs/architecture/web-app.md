@@ -49,6 +49,8 @@ TanStack Query holds what the web app reads of the library. `queries.ts` in the 
 - It keeps the answer of a query that no screen shows any more until a timer runs, also with `gcTime: 0`. An Item or a View that is opened again at once would show that old answer and ask for nothing. `dropLeftQueries` drops a query when its last user is gone.
 - It pauses a call when the browser says it is offline and sends a failed read again. An Instance on the same network needs no internet, and a failure shows at once, so both are off.
 
+Outside the query store, `whenSeenAgain` in `seen-again.ts` is the one signal for a tab that is seen again. The Settings sections (`useReadAgain`), the look (`look-queue.ts`) and the day that ages count from (`useToday`) use it. A field that holds typed text keeps it when its section is read again, and a look choice that the Instance has not stored wins over the one it has.
+
 A tab gets copies of one Item out of order, so keep the copy with the higher Item revision. An Item's status and wait come from its open jobs, which raise no revision, so at an equal revision keep the copy that was asked for last. The answer of a save or a delete counts from when it was sent. Opening an Item raises no revision either, so a copy that says opened wins on that alone. An Item opened anew while this tab still saves its Note is read after that save ends, or it could show the Note from before.
 
 ## Delete and Undo

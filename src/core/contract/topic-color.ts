@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const TOPIC_COLORS = 8;
+export const TOPIC_COLORS = 8;
 
 export const TopicColorSchema = z
   .number()

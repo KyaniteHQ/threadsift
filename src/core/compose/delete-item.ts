@@ -2,6 +2,8 @@ import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { deletedItem } from "../../features/item/core/item-rows.ts";
+import { linksToDropped } from "../../features/related/core/related-links-dropped.ts";
+import type { RaisedRevision } from "../contract/guarded-delete-contract.ts";
 import { enqueueRows } from "../jobs/job-rows.ts";
 import { wokenBotWaits } from "../jobs/job-waiting.ts";
 import { resultsOf } from "../kernel/batch-results.ts";
@@ -11,19 +13,25 @@ import { LIBRARY_CHANGED, showsLibrary } from "../library-hold/library-identity.
 import type { LibraryChanged, ShownLibrary } from "../library-hold/library-identity.ts";
 import { items, jobs } from "../schema/schema.ts";
 
+interface Deleted {
+  readonly found: boolean;
+  readonly raised: ReadonlyArray<RaisedRevision>;
+}
+
 export async function deletedWhile(
   ports: Readonly<Pick<Ports, "db" | "jobs">>,
   id: number,
   condition: Readonly<SQLWrapper>,
-): Promise<boolean | null> {
+): Promise<Deleted | null> {
   const { db } = ports;
   const deleting = deletedItem(db, id);
+  const links = linksToDropped(db, id);
   const woken = wokenBotWaits(db, {
     moved: { kind: "library" },
     now: Date.now(),
     when: sql`exists (select 1 from ${items} where ${items.id} = ${id})`,
   }).returning({ id: jobs.id });
-  const writes = [woken, deleting];
+  const writes = [links.before, links.dropped, woken, deleting];
   const results = await guardedResults(db, condition, writes);
 
   if (results === null) return null;
@@ -32,7 +40,14 @@ export async function deletedWhile(
 
   await enqueueRows(ports, resultOf(woken));
 
-  return resultOf(deleting).length > 0;
+  return {
+    found: resultOf(deleting).length > 0,
+    raised: resultOf(links.before).map((item) => ({
+      id: item.id,
+      from: item.revision,
+      to: item.revision + 1,
+    })),
+  };
 }
 
 export async function deleteItem(
@@ -40,5 +55,7 @@ export async function deleteItem(
   id: number,
   shown: ShownLibrary,
 ): Promise<boolean | LibraryChanged> {
-  return (await deletedWhile(ports, id, showsLibrary(shown))) ?? LIBRARY_CHANGED;
+  const deleted = await deletedWhile(ports, id, showsLibrary(shown));
+
+  return deleted === null ? LIBRARY_CHANGED : deleted.found;
 }

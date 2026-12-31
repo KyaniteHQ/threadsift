@@ -41,7 +41,7 @@
 
 ### Spend limits and the counter
 
-X bills each post (0.005 USD) and each user (0.01 USD) that an answer returns, and once more on another UTC day. X calls its own once-a-day rule a soft guarantee, so the Instance counts every request at its worst case. X does not price a balance read, so it counts at 0.20 USD, the highest price on X's list. [What the X API counter counts](decisions-and-evidence.md#what-the-x-api-counter-counts) says how a failed request counts.
+X bills each post and each user that an answer returns (`x-api-contract.ts` holds the prices), and once more on another UTC day. X calls its own once-a-day rule a soft guarantee, so the Instance counts every request at its worst case. X does not price a balance read, so it counts at the highest price on X's list. [What the X API counter counts](decisions-and-evidence.md#what-the-x-api-counter-counts) says how a failed request counts.
 
 Measured on 2026-11-26:
 

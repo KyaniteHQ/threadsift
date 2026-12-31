@@ -1,5 +1,6 @@
-import { useId } from "react";
+import { useCallback, useId } from "react";
 
+import { useLatest } from "../base/use-latest.ts";
 import type { AiView } from "../data/ai-api.ts";
 import { SettingsActions, SettingsForm } from "../kit/SettingsForm.tsx";
 import { aiButtons } from "./ai-buttons.ts";
@@ -17,6 +18,13 @@ export function AiForm({
   const { fields, running, submit } = form;
   const busy = running !== null;
   const saveReasonId = useId();
+  const latest = useLatest(view);
+  const languageChanged = useCallback(
+    (language: AiView["language"]) => {
+      changed({ ...latest.current, language });
+    },
+    [changed, latest],
+  );
 
   return (
     <>
@@ -26,7 +34,7 @@ export function AiForm({
         <SettingsActions running={running} buttons={aiButtons(view, form, saveReasonId)} />
       </SettingsForm>
       <AiOutcome outcome={form.outcome} />
-      <ReadingLanguagePicker initial={view.language} />
+      <ReadingLanguagePicker language={view.language} changed={languageChanged} />
     </>
   );
 }

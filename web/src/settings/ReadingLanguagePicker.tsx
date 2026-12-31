@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import type { ChangeEvent } from "react";
 
 import {
@@ -15,11 +15,16 @@ import { AiSelect } from "./AiProviderFields.tsx";
 
 const TEXT = AI_TEXT.language;
 
-export function ReadingLanguagePicker({ initial }: Readonly<{ initial: ReadingLanguage }>) {
-  const [language, setLanguage] = useState(initial);
-  const changed = useCallback((saved: Readonly<{ language: ReadingLanguage }>) => {
-    setLanguage(saved.language);
-  }, []);
+export function ReadingLanguagePicker({
+  language,
+  changed: picked,
+}: Readonly<{ language: ReadingLanguage; changed: (language: ReadingLanguage) => void }>) {
+  const changed = useCallback(
+    (saved: Readonly<{ language: ReadingLanguage }>) => {
+      picked(saved.language);
+    },
+    [picked],
+  );
   const { busy, error, pick } = useSaveOnPick({
     save: saveReadingLanguage,
     changed,

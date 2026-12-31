@@ -5,7 +5,7 @@ import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { isFiltered } from "../base/filters.ts";
 import { fetchItem } from "./api.ts";
 import { keepItems, knownItem, markOpened } from "./known-items.ts";
-import { DETAILS, LISTS, SEARCHES, TIDYINGS, WAITING, readAgain } from "./queries.ts";
+import { DETAILS, HIGHLIGHTS, LISTS, SEARCHES, TIDYINGS, WAITING, readAgain } from "./queries.ts";
 import type { Lists } from "./queries.ts";
 
 export interface LibraryItems {
@@ -56,6 +56,7 @@ export function createLibraryItems(client: QueryClient): LibraryItems {
 
   const reload = () => {
     readAgain(client, LISTS);
+    readAgain(client, HIGHLIGHTS);
   };
 
   const reloadSearch = () => {
@@ -79,7 +80,7 @@ export function createLibraryItems(client: QueryClient): LibraryItems {
     reload,
     reloadSearch,
     seenAgain: () => {
-      for (const key of [LISTS, DETAILS, WAITING.queryKey, TIDYINGS.queryKey]) {
+      for (const key of [LISTS, DETAILS, HIGHLIGHTS, WAITING.queryKey, TIDYINGS.queryKey]) {
         readAgain(client, key);
       }
     },

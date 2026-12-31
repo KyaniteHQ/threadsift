@@ -1,7 +1,9 @@
 import type { RefObject } from "react";
 
+import type { RaisedRevision } from "../../../src/core/contract/guarded-delete-contract.ts";
 import { signedOut } from "../base/calls.ts";
 import { instanceNow } from "../base/instance-clock.ts";
+import { serialQueue } from "../base/serial-queue.ts";
 import { showOtherVersion } from "../base/version-message.ts";
 import type { LibraryDatabase } from "../data/database-context.ts";
 import { deleteItem } from "./delete-api.ts";
@@ -40,21 +42,51 @@ function refusedBy(recheck: () => void) {
   };
 }
 
+const stepOf = (id: number, revision: number): string => `${String(id)}@${String(revision)}`;
+
+function raisedRevisions() {
+  const steps = new Map<string, number>();
+
+  return {
+    add: (raised: ReadonlyArray<RaisedRevision>): void => {
+      for (const { id, from, to } of raised) steps.set(stepOf(id, from), to);
+    },
+    latest: (id: number, pressed: number): number => {
+      let revision = pressed;
+
+      for (
+        let next = steps.get(stepOf(id, revision));
+        next !== undefined && next > revision;
+        next = steps.get(stepOf(id, revision))
+      ) {
+        revision = next;
+      }
+
+      return revision;
+    },
+  };
+}
+
 export function libraryDeletions(
   { name, recheck }: Pick<LibraryDatabase, "name" | "recheck">,
   signIn: Readonly<RefObject<string | null>>,
   items: Pick<LibraryItems, "keep" | "reload">,
 ): Deletions {
+  const oneByOne = serialQueue();
+  const revisions = raisedRevisions();
   const deletions = createDeletions(
     {
-      send: async (id, request) => {
-        const askedAt = performance.now();
-        const answer = await deleteItem(name, id, request);
+      send: (id, request) =>
+        oneByOne(async () => {
+          const askedAt = performance.now();
+          const itemRevision = revisions.latest(id, request.itemRevision);
+          const answer = await deleteItem(name, id, { ...request, itemRevision });
 
-        if ("item" in answer) items.keep(answer.item, askedAt);
+          if ("item" in answer) items.keep(answer.item, askedAt);
+          if (answer.kind === "gone") revisions.add(answer.raised);
 
-        return answer;
-      },
+          return answer;
+        }),
       instanceNow,
       now: Date.now,
       after,
