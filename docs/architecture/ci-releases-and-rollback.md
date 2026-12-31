@@ -39,7 +39,7 @@ Renovate is the only update bot. Dependabot's version and security pull requests
 - Renovate cannot update devenv, so `devenv.lock` moves by hand:
   1. Set the commit of the `nixos-config` input in `devenv.yaml` to the newest `main` of `OmerFarukOruc/nixos-config`. CI and `.agents/setup` install the devenv program from the nixpkgs which that commit locks, because `cachix/devenv-nixpkgs` ships new devenv releases late. Then run `devenv update`.
   2. Set `@playwright/test` to the version of the new `playwright-driver`.
-  3. Set `.node-version` to the new Node, and the Corepack version in the `setup-pnpm` action to the new `pkgs.corepack`.
+  3. Set `.node-version` to the new Node, and the Corepack version and its checksum in the `setup-pnpm` action to the new `pkgs.corepack`.
   4. Run `devenv tasks run ci:gate`, `devenv tasks run smoke:worker` and `devenv tasks run smoke:container`.
 
 ## Contributor licence agreement
