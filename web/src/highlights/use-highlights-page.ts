@@ -6,6 +6,8 @@ import type { Filters } from "../base/filters.ts";
 import { usePaged } from "../base/list-paging.ts";
 import type { More } from "../base/list-paging.ts";
 import { highlightsQuery } from "../store/queries.ts";
+import { useHidden } from "../store/use-hidden.ts";
+import { withoutHidden } from "./highlight-counts.ts";
 
 export type Ready = HighlightsList & {
   readonly status: "ready";
@@ -39,5 +41,11 @@ export function useHighlightsPage(filters: Readonly<Filters>) {
     };
   }, [answered, canLoad, filters, more, next, pages]);
 
-  return { state, retry, loadMore };
+  const hidden = useHidden();
+  const shown = useMemo(
+    () => (state.status === "ready" ? withoutHidden(state, hidden) : state),
+    [hidden, state],
+  );
+
+  return { state: shown, retry, loadMore };
 }

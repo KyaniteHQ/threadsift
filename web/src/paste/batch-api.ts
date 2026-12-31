@@ -15,7 +15,7 @@ export type BatchFailure =
   | { readonly kind: "network" | "unanswered" }
   | Restoring;
 
-type BatchAnswer = { readonly kind: "saved"; readonly results: Results } | BatchFailure;
+export type BatchAnswer = { readonly kind: "saved"; readonly results: Results } | BatchFailure;
 
 export async function postBatch(links: ReadonlyArray<string>): Promise<BatchAnswer> {
   try {

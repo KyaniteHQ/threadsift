@@ -36,12 +36,14 @@
 ## X API
 
 - Only a read that surely cost nothing is tried again by itself: one that X refused, or whose connection never opened. After a read that X may have billed, the Item has to wait for the owner.
-- A stopped read is never retried by itself, or X bills it twice. A job whose earlier attempt failed after X counted a read of the Item, on any day since the hour before that attempt was due, ends with the note `api-not-repeated`, and only the owner reads again.
+- No paid call is sent twice by itself. The row of a call in `x_api_answers` is written in the batch that reserves its cost, and the answer is stored in the batch that settles it. The next attempt of the job takes the stored answers and sends only the calls after them. A call without an answer counts as lost: a lost first call ends with the note `api-not-repeated`, and a later one ends the thread with every stored answer, also those after the lost one, and `api-replies-unanswered`. Only the owner reads again. An answer over 1.5 MB is not stored, because D1 allows 2 MB a row, and counts as lost for a later attempt.
+- A trigger deletes the rows when the job is `done`, because they hold content of X that a check may have to remove.
+- The counter of an Item is not in an Export. An X Item without its post that was paid for gets the note `api-not-repeated` there, so a restored library does not pay for it by itself.
 - A refresh never replaces a thread with one that holds fewer replies.
 
 ### Spend limits and the counter
 
-X bills each post (0.005 USD) and each user (0.01 USD) that an answer returns, and once more on another UTC day. X calls its own once-a-day rule a soft guarantee, so the Instance counts every request at its worst case. X does not price a balance read, so it counts at 0.20 USD, the highest price on X's list. [What the X API counter counts](decisions-and-evidence.md#what-the-x-api-counter-counts) says how a failed request counts.
+X bills each post and each user that an answer returns (`x-api-contract.ts` holds the prices), and once more on another UTC day. X calls its own once-a-day rule a soft guarantee, so the Instance counts every request at its worst case. X does not price a balance read, so it counts at the highest price on X's list. [What the X API counter counts](decisions-and-evidence.md#what-the-x-api-counter-counts) says how a failed request counts.
 
 Measured on 2026-11-26:
 

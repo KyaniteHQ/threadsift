@@ -68,10 +68,11 @@ On Cloudflare the previous Worker serves the migrated database until the new one
 ## Deleting an Item
 
 - The delete is guarded on the library, the session, the Item revision and a deadline, because the page cannot tell whether a request without an answer ran.
+- Deleting an Item raises the revision of each Item that lists it as related. The answer names those revisions in `raised`, and the web app uses them for the deletes that wait. One that ran at the same time and was refused as changed is asked once more at the raised revision. So two related Items can go within one Undo, and a change from elsewhere still stops the delete. When the first answer is lost, the second Item stays.
 - Titles and Key points copied into the `inputs` of an open Grok Bot task outlive the Item. Only a withdrawal by the Daily check removes them.
 
 ## Files
 
-- A file key names its job and attempt and is written once. So only Digest jobs, which write no file, may start their attempts again.
+- A file key names its job and the number of the claim (`jobs.claims`), and is written once.
 - A finish that throws deletes nothing, because the batch may have committed.
 - Deleting an Item deletes no file. The sweep collects them, because an Item restored under the same id could otherwise lose its files.

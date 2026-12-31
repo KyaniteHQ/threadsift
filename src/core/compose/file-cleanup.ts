@@ -7,7 +7,7 @@ import {
   isSweptKey,
 } from "../contract/file-keys.ts";
 import type { JobPorts } from "../jobs/job-outcome.ts";
-import { ATTEMPT_FILES } from "../jobs/job-rows.ts";
+import { JOB_FILE_PREFIXES } from "../jobs/job-rows.ts";
 import type { Database } from "../kernel/database.ts";
 import type { FileStore } from "../kernel/file-store.ts";
 import { evenIfOvertaken } from "../kernel/guards.ts";
@@ -37,8 +37,9 @@ async function protectedKeys(
         and(
           jobIs("running"),
           or(
-            sql`${ATTEMPT_FILES.postText} = listed.value`,
-            sql`substr(listed.value, 1, length(${ATTEMPT_FILES.imagePrefix})) = ${ATTEMPT_FILES.imagePrefix}`,
+            ...JOB_FILE_PREFIXES.map(
+              (prefix) => sql`substr(listed.value, 1, length(${prefix})) = ${prefix}`,
+            ),
           ),
         ),
       ),

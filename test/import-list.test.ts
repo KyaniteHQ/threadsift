@@ -8,6 +8,7 @@ import { BATCH_LINKS_MAX } from "../src/core/contract/import-contract.ts";
 import { batchOf, linksOf, nextBatch } from "../src/core/contract/import-list.ts";
 import { BODY_LIMIT_BYTES } from "../src/core/contract/limits.ts";
 import { LINKS_AT_ONCE, runBatches, unsent } from "../web/src/paste/batch-run.ts";
+import { endedTitle } from "../web/src/paste/many-text.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { Instance } from "./instance.ts";
 import { openWeb } from "./outside-server.ts";
@@ -69,13 +70,23 @@ describe("many links that the web app saves in batches", () => {
     const goneOn = await runBatches(unsent(many), run);
 
     assert.equal(goneOn.ending.kind, "finished");
-    assert.equal(goneOn.sent.filter(({ as }) => as === "known").length, LINKS_AT_ONCE);
+    assert.equal(
+      endedTitle(goneOn, goneOn.ending, many.length),
+      `1 saved, ${String(LINKS_AT_ONCE)} in the library`,
+    );
     lost = 2;
 
     const stopped = await runBatches(unsent(many), run);
 
     assert.deepEqual([stopped.ending.kind, stopped.left], ["network", many]);
-    assert.equal((await runBatches(stopped, run)).ending.kind, "finished");
+
+    const finished = await runBatches(stopped, run);
+
+    assert.equal(finished.ending.kind, "finished");
+    assert.equal(
+      endedTitle(finished, finished.ending, many.length),
+      `1 already here, ${String(LINKS_AT_ONCE)} in the library`,
+    );
     assert.equal(instance.database.rowCount("items"), many.length);
   });
 });

@@ -4,6 +4,7 @@ import { githubException } from "../base/setting-exceptions.ts";
 import { FormField } from "../kit/FormField.tsx";
 import { KeyProblem, SettingGuide } from "../kit/SettingParts.tsx";
 import { SettingsActions, SettingsForm, SettingsResult } from "../kit/SettingsForm.tsx";
+import { fetchGithubSettings } from "./github-api.ts";
 import {
   GITHUB_TEXT,
   GUIDE_URL,
@@ -53,6 +54,7 @@ export function GithubSection({
       help={GITHUB_TEXT.help}
       loadFailed={GITHUB_TEXT.loadFailed}
       initial={initial}
+      read={fetchGithubSettings}
       exception={githubException}
       Form={GithubForm}
     />

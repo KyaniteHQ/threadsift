@@ -37,7 +37,7 @@ export { notes } from "./note-tables.ts";
 
 export { threadComments, threads, xAuthors, xPosts } from "./thread-tables.ts";
 
-export { xApiItemSpend, xApiSettings, xApiSpend, xChecks } from "./x-api-tables.ts";
+export { xApiAnswers, xApiItemSpend, xApiSettings, xApiSpend, xChecks } from "./x-api-tables.ts";
 
 export { pendingPages } from "./pending-page-tables.ts";
 

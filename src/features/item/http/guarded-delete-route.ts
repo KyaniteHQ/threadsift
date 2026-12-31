@@ -79,6 +79,7 @@ export function registerGuardedDeleteRoute(app: OpenAPIHono, ports: Ports): void
 
     switch (answer.kind) {
       case "deleted":
+        return c.json({ outcome: answer.kind, raised: answer.raised }, 200);
       case "gone":
         return c.json({ outcome: answer.kind }, 200);
       case "signed-out":

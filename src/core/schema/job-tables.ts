@@ -23,6 +23,8 @@ import { items } from "./item-tables.ts";
 import { restoreRuns } from "./restore-tables.ts";
 import { listed, literal } from "./schema-checks.ts";
 
+export const CLAIMS_BEFORE_THE_FIRST = 2;
+
 export const JOB_DONE = "done" satisfies JobState;
 
 const DIGEST = "digest" satisfies JobKind;
@@ -61,6 +63,7 @@ export const jobs = sqliteTable(
     nextAttemptAt: integer("next_attempt_at").notNull(),
     claimExpires: integer("claim_expires"),
     waitReason: text("wait_reason", { enum: WAIT_REASONS }),
+    claims: integer("claims").notNull().default(CLAIMS_BEFORE_THE_FIRST),
   },
   (table) => [
     check(
@@ -101,6 +104,8 @@ export const fileCleaning = sqliteTable(
 
 export type JobRow = typeof jobs.$inferSelect;
 
-export type JobClaim = Readonly<
-  Pick<JobRow, "id" | "attempts" | "attemptGeneration" | "attemptSupplied">
->;
+export type JobClaim = Readonly<Pick<JobRow, "id" | "claims">>;
+
+export function claimedBefore({ claims }: JobClaim): boolean {
+  return claims > CLAIMS_BEFORE_THE_FIRST + 1;
+}

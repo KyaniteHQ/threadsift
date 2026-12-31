@@ -35,6 +35,7 @@ const KEPT = {
   item_revisions: "holds counters",
   jobs: "closed in place",
   notes: "written by the owner",
+  x_api_answers: "go by trigger with the job that closes",
   x_api_item_spend: "holds what the X API cost",
 };
 

@@ -16,10 +16,10 @@ export interface ListedProps {
 
 export function HighlightsList({
   state,
-  entries,
   loadMore,
   clearAll,
-}: Readonly<ListedProps & { state: Ready; entries: Ready["entries"] }>) {
+}: Readonly<ListedProps & { state: Ready }>) {
+  const { entries } = state;
   const { length } = entries;
 
   const { list, more } = useLoadMoreFocus(loadMore, {

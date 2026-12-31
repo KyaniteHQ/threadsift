@@ -25,7 +25,26 @@ export const GuardedDeleteRequestSchema = z.object({
 
 export type GuardedDeleteRequest = z.infer<typeof GuardedDeleteRequestSchema>;
 
-export const GuardedDeleteResponseSchema = z.object({ outcome: z.enum(["deleted", "gone"]) });
+const RaisedRevisionSchema = z.object({
+  id: z.number().int(),
+  from: WholeCount,
+  to: WholeCount,
+});
+
+export type RaisedRevision = Readonly<z.infer<typeof RaisedRevisionSchema>>;
+
+export const GuardedDeleteResponseSchema = z.discriminatedUnion("outcome", [
+  z.object({
+    outcome: z.literal("deleted"),
+    raised: z
+      .array(RaisedRevisionSchema)
+      .readonly()
+      .describe(
+        "The Items that listed the deleted Item among their Related Items. This delete took it off their lists and changed nothing else of them, which raised their `revision` from `from` to `to`.",
+      ),
+  }),
+  z.object({ outcome: z.literal("gone") }),
+]);
 
 export const DeleteRefusedSchema = z.union([
   z.object({ error: z.string(), code: z.literal(SIGNED_IN_AGAIN_CODE) }),

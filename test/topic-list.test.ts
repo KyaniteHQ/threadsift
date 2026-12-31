@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 
 import { it } from "vitest";
 
+import { TOPIC_COLORS } from "../src/core/contract/topic-color.ts";
 import { TopicListSchema } from "../src/core/contract/topic-list-contract.ts";
+import { HUES } from "../web/src/reader/tag-hue.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 
@@ -54,5 +57,23 @@ it("lists every Topic that has Items once over two pages", async (t) => {
   assert.deepEqual(
     [...first.topics, ...second.topics].map(({ name }) => name),
     Array.from({ length: TWO_PAGES }, (_, at) => `Topic ${String(at + 1).padStart(2, "0")}`),
+  );
+});
+
+async function coloursIn(file: string, attribute: string) {
+  const css = await readFile(new URL(`../design/system/${file}`, import.meta.url), "utf8");
+  const found = css.matchAll(new RegExp(`\\[${attribute}="(\\d+)"\\]`, "gu"));
+
+  return [...new Set(Array.from(found, ([, colour]) => Number(colour)))];
+}
+
+it("has a style for each Topic and Tag colour, and no more", async () => {
+  const topics = Array.from({ length: TOPIC_COLORS }, (_, at) => at);
+
+  assert.deepEqual(await coloursIn("tokens.css", "data-topic"), topics);
+  assert.deepEqual(await coloursIn("styles/marker.css", "data-topic"), topics);
+  assert.deepEqual(
+    await coloursIn("tokens.css", "data-tag"),
+    Array.from({ length: HUES }, (_, at) => at),
   );
 });

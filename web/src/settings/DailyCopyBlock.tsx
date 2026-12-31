@@ -1,7 +1,6 @@
-import { useState } from "react";
-
 import type { DailyCopy } from "../../../src/core/contract/daily-copy-contract.ts";
 import { keyed } from "../base/keyed.ts";
+import { useToday } from "../base/today.ts";
 import { Alert } from "../kit/Alert.tsx";
 import {
   BACKUP_PART,
@@ -15,7 +14,7 @@ import { DAILY_COPY_GUIDE_URL, DAILY_COPY_TEXT, dailyCopyLabel } from "./daily-c
 type Problems = Readonly<{ problems: ReadonlyArray<string> }>;
 
 function Status({ view, problems }: Problems & Readonly<{ view: DailyCopy }>) {
-  const [now] = useState(Date.now);
+  const now = useToday();
 
   return (
     <>

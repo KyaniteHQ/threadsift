@@ -7,9 +7,8 @@ import {
   XApiLimitsInputSchema,
 } from "../../../src/core/contract/x-api-contract.ts";
 import type { XApiLimits } from "../../../src/core/contract/x-api-contract.ts";
-import { filled } from "../base/filled.ts";
 import { useField } from "../base/use-form.ts";
-import { CHECK_MIN, checkLimitHelp, X_API_TEXT as copy, dayHelp } from "../base/x-api-text.ts";
+import { checkLimitHelp, X_API_TEXT as copy, dayHelp } from "../base/x-api-text.ts";
 import { FormField } from "../kit/FormField.tsx";
 import { SETTING_PROBLEM } from "../kit/SettingParts.tsx";
 import { SettingsActions, SettingsForm } from "../kit/SettingsForm.tsx";
@@ -55,7 +54,7 @@ function limitErrors(issues: ReadonlyArray<{ readonly path: ReadonlyArray<Proper
   return {
     itemError: has("itemLimitMicros") ? copy.itemError : null,
     dayError: has("dayLimitMicros") ? copy.dayError : null,
-    checkError: has("checkLimitMicros") ? filled(copy.checkError, { checkMin: CHECK_MIN }) : null,
+    checkError: has("checkLimitMicros") ? copy.checkError : null,
   };
 }
 

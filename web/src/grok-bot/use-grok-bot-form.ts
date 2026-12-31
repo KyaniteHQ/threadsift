@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import {
   GrokBotInputSchema,
@@ -133,10 +133,17 @@ function saveUnavailable({ key }: Readonly<GrokBotView>): string | null {
 }
 
 function useWebhookFields(view: GrokBotView, changed: Changed) {
-  const address = useField(view.webhookUrl ?? "");
+  const saved = view.webhookUrl ?? "";
+  const address = useField(saved);
+  const [seen, setSeen] = useState(saved);
   const key = useField();
   const fields = { address, key };
   const save = useSave(view, fields, changed);
+
+  if (saved !== seen) {
+    setSeen(saved);
+    if (address.value === seen && key.value === "") address.set(saved);
+  }
 
   return { address, key, keyRequired: keyIsRequired(view, address.value), save };
 }

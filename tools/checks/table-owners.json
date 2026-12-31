@@ -70,6 +70,7 @@
     "xSettings": ["src/features/x/core/"],
     "xApiSettings": ["src/features/x/core/"],
     "xApiSpend": ["src/features/x/core/"],
+    "xApiAnswers": ["src/features/x/core/x-api-answers.ts"],
     "xApiItemSpend": ["src/features/x/core/"],
     "xVerifications": ["src/core/x-verifications/x-verification-rows.ts"]
   },

@@ -290,6 +290,7 @@ export const DERIVED_ROWS: {
   threadsiftBot: OWN_FACTS,
   xApiSettings: OWN_FACTS,
   xApiSpend: OWN_FACTS,
+  xApiAnswers: OWN_FACTS,
   xApiItemSpend: OWN_FACTS,
   xChecks: [
     {
@@ -344,6 +345,7 @@ export const SOURCE_OF_NOTHING: SourceOfNothing = {
     "restoreId",
     "address",
     "attempts",
+    "claims",
     "staleRequeues",
     "attemptGeneration",
     "attemptSupplied",

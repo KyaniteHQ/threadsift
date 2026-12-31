@@ -4,6 +4,10 @@ Both are plain clients of the OpenAPI contract, and an installed copy changes on
 
 ## The Extension
 
+### Saving
+
+- A save whose answer does not arrive may still have been stored. The popup then asks `GET /api/v1/items?url=` and says that the page was saved only when the Item is no older than the press.
+
 ### Permissions
 
 - `permissions.request` is the first await of the Save click, because the browser accepts it only inside the user's gesture.

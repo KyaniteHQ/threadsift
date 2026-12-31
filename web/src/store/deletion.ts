@@ -1,4 +1,7 @@
-import type { GuardedDeleteRequest } from "../../../src/core/contract/guarded-delete-contract.ts";
+import type {
+  GuardedDeleteRequest,
+  RaisedRevision,
+} from "../../../src/core/contract/guarded-delete-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { clamp } from "../base/clamp.ts";
 import type { PressedItem } from "./pressed-item.ts";
@@ -16,7 +19,7 @@ const SETTLE_MS = 2000;
 export type Refusal = "signed-out" | "signed-in-again" | "library-changed" | "no-route" | "refused";
 
 export type DeleteAnswer =
-  | { readonly kind: "gone" }
+  | { readonly kind: "gone"; readonly raised: ReadonlyArray<RaisedRevision> }
   | { readonly kind: "changed" | "too-late"; readonly item: Item }
   | { readonly kind: Refusal };
 
