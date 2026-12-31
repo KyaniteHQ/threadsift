@@ -75,6 +75,9 @@
 
 ### Changed
 
+- On a phone, the bar at the top and the tabs at the bottom slide away while you scroll down, and come back as soon as you scroll up. In the Reader the top bar does the same.
+- The library opens in one piece. Before, the notices and the waiting links arrived after the list and pushed it down.
+- A long library reacts faster on a slow device, because rows off screen are not drawn.
 - The Reader's title is the page's main heading and its sections follow in order, so a screen reader can jump through them. Each Settings section names itself in the title of the tab. The entries of the Contents are links. The browser's own search finds text in folded replies and unfolds them.
 - On a phone the fields and buttons of a form are a little taller. The box of a Highlight starts with **Add a note**.
 - A Digest says less. It holds a title, a Topic, up to 3 Tags, at most 5 Key points of one sentence each, and at most 3 lines **From the comments**, each saying what one Kept comment adds. A Kept comment shorter than its line shows without one. The Reader leaves out a part with nothing to say, and a post under 600 characters in your language gets no Key points. The list shows no Summary. Items you saved before keep their Key points until their next Digest.

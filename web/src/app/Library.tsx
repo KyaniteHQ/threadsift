@@ -1,3 +1,5 @@
+import { isSearching } from "../base/filters.ts";
+import { useOnceReady } from "../base/use-once-ready.ts";
 import { titleOf } from "../frame/screens.ts";
 import { LibraryMasthead } from "../library/LibraryMasthead.tsx";
 import { LibraryPage } from "../library/LibraryPage.tsx";
@@ -5,6 +7,7 @@ import { LibraryPaste } from "../library/LibraryPaste.tsx";
 import { LoadingLibrary } from "../library/LoadingLibrary.tsx";
 import { useLibraryView } from "../library/use-library-view.ts";
 import type { LibraryContentProps } from "../library/use-library-view.ts";
+import { useNoticesSettled } from "../library/use-notices-settled.ts";
 import { ReaderPane } from "../reader/ReaderPane.tsx";
 import { useDetailAhead, useLibrary } from "../store/library.ts";
 import { useReaderChunk } from "./lazy-pages.tsx";
@@ -40,5 +43,10 @@ export function Library(props: Omit<LibraryContentProps, "library">) {
 
   useDetailAhead(props.route.openId);
 
-  return props.look.ready ? <LibraryContent {...props} library={library} /> : <LoadingLibrary />;
+  const { openId } = props.route;
+  const noticesDrawn = openId === null && !isSearching(library.filters);
+  const settled = useNoticesSettled();
+  const ready = useOnceReady(props.look.ready && (settled || !noticesDrawn));
+
+  return ready ? <LibraryContent {...props} library={library} /> : <LoadingLibrary />;
 }
