@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { CanonicalNumberSchema } from "../../../core/contract/canonical-number.ts";
 import { REFUSED_ITEMS_SHOWN } from "../../../core/contract/export-contract.ts";
-import type { RefusedRecords } from "../../../core/contract/export-contract.ts";
+import type { RefusedRecords, TitledItemsSchema } from "../../../core/contract/export-contract.ts";
 import { RESTORE_LINE_BYTES } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { titledItems } from "../../item/core/digest-reads.ts";
@@ -52,6 +52,13 @@ export function refusedRecord(
   return { count: 1, itemIds: itemIds.success ? itemIds.data : [] };
 }
 
+export function shownItemIds(
+  before: ReadonlyArray<number>,
+  more: ReadonlyArray<number>,
+): ReadonlyArray<number> {
+  return [...new Set([...before, ...more])].slice(0, REFUSED_ITEMS_SHOWN);
+}
+
 export function withRefused(
   before: RefusedRecords,
   more: ReadonlyArray<RefusedRecords | null>,
@@ -62,16 +69,16 @@ export function withRefused(
     ? before
     : {
         count: found.reduce((count, records) => count + records.count, before.count),
-        itemIds: [
-          ...new Set([...before.itemIds, ...found.flatMap(({ itemIds }) => itemIds)]),
-        ].slice(0, REFUSED_ITEMS_SHOWN),
+        itemIds: shownItemIds(
+          before.itemIds,
+          found.flatMap(({ itemIds }) => itemIds),
+        ),
       };
 }
 
-export async function namedItems(db: Database, itemIds: ReadonlyArray<number>) {
-  if (itemIds.length === 0) return [];
-
-  const named = await titledItems(db, itemIds);
-
-  return named;
+export function namedItems(
+  db: Database,
+  itemIds: ReadonlyArray<number>,
+): Promise<z.output<typeof TitledItemsSchema>> {
+  return itemIds.length === 0 ? Promise.resolve([]) : titledItems(db, itemIds);
 }

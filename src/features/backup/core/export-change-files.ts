@@ -72,7 +72,7 @@ async function notes(
 
   slice.writer.spend(ITEM_CALLS);
 
-  const note = await currentNote(slice.ports, planOf, id, linkFrom(pass, logged));
+  const note = await currentNote(planOf, id, linkFrom(pass, logged));
 
   if (note !== null && !slice.writer.file(`${passFolder(pass.pass)}${note.name}`, note.bytes)) {
     return { changes: pass, paused: true };
@@ -134,7 +134,7 @@ function namedBy(key: SQL) {
 
 interface NamedFile {
   readonly itemId: number;
-  readonly files: ReadonlyArray<ZipFile>;
+  readonly file: ZipFile | null;
   readonly gone: number;
 }
 
@@ -154,7 +154,7 @@ async function namedFile(
   if (read.kind === "read") {
     if (size !== null && read.bytes.length !== size) throw missingFile(key, itemId);
 
-    return { itemId, files: [{ name: key, bytes: read.bytes }], gone: 0 };
+    return { itemId, file: { name: key, bytes: read.bytes }, gone: 0 };
   }
 
   slice.writer.spend(1);
@@ -164,7 +164,7 @@ async function namedFile(
 
   report("export-file-gone", { itemId, key: loggable(key) });
 
-  return { itemId, files: [], gone: 1 };
+  return { itemId, file: null, gone: 1 };
 }
 
 async function files(
@@ -180,13 +180,13 @@ async function files(
   const found = next.named === 0 ? null : await namedFile(slice, next);
 
   if (found !== null) {
-    const folder = passFolder(pass.pass);
+    const { itemId, file, gone } = found;
 
-    if (!found.files.every(({ name, bytes }) => slice.writer.file(`${folder}${name}`, bytes))) {
+    if (file !== null && !slice.writer.file(`${passFolder(pass.pass)}${file.name}`, file.bytes)) {
       return { changes: pass, paused: true };
     }
 
-    slice.writer.found(storedFilesOf(found.itemId, found));
+    slice.writer.found(storedFilesOf(itemId, { files: file === null ? [] : [file], gone }));
   }
 
   return files(slice, { ...pass, after: next.last }, rest);

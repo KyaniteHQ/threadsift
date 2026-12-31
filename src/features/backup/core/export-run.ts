@@ -39,6 +39,8 @@ async function readyStatus(db: Database, run: Readonly<ExportRow>): Promise<Expo
     throw new Error(`Export ${String(id)} is ready with no count of unfinished Items`);
   }
 
+  const named = await namedItems(db, [...new Set([...refused.itemIds, ...stored.itemIds])]);
+
   return {
     state: "ready",
     id,
@@ -49,9 +51,9 @@ async function readyStatus(db: Database, run: Readonly<ExportRow>): Promise<Expo
     zipBytes: zipSize(run),
     directoryBytes: run.dirBytes,
     refusedRecords: refused.count,
-    refusedItems: await namedItems(db, refused.itemIds),
+    refusedItems: named.filter((item) => refused.itemIds.includes(item.id)),
     incompleteFiles: incompleteFilesOf(stored),
-    incompleteItems: await namedItems(db, stored.itemIds),
+    incompleteItems: named.filter((item) => stored.itemIds.includes(item.id)),
   };
 }
 

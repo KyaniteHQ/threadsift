@@ -1,7 +1,7 @@
-import { REFUSED_ITEMS_SHOWN } from "../../../core/contract/export-contract.ts";
 import type { StoredFiles } from "../../../core/contract/export-contract.ts";
 import { itemFileOf } from "../../../core/contract/file-keys.ts";
-import { ITEM_FILE_BYTES } from "../../../core/contract/file-references.ts";
+import { restoreTakes } from "../../../core/contract/file-references.ts";
+import { shownItemIds } from "./export-refused-records.ts";
 import type { ZipFile } from "./zip.ts";
 
 const FEWEST_LOST_FILES = 2;
@@ -13,9 +13,9 @@ export function storedFilesOf(
   const kept = files.flatMap(({ name, bytes }) => {
     const kind = itemFileOf(name)?.kind;
 
-    return kind === undefined ? [] : [bytes.length > ITEM_FILE_BYTES[kind]];
+    return kind === undefined ? [] : [restoreTakes(kind, bytes.length)];
   });
-  const tooLarge = kept.filter(Boolean).length;
+  const tooLarge = kept.filter((taken) => !taken).length;
 
   return {
     read: kept.length,
@@ -30,7 +30,7 @@ export function withStoredFiles(before: StoredFiles, more: StoredFiles): StoredF
     read: before.read + more.read,
     gone: before.gone + more.gone,
     tooLarge: before.tooLarge + more.tooLarge,
-    itemIds: [...new Set([...before.itemIds, ...more.itemIds])].slice(0, REFUSED_ITEMS_SHOWN),
+    itemIds: shownItemIds(before.itemIds, more.itemIds),
   };
 }
 

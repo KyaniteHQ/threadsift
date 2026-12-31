@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
 import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
+import { FileRefused } from "../src/core/contract/file-keys.ts";
 import { HIGHLIGHT_EXACT_BYTES } from "../src/core/contract/highlight-contract.ts";
 import { NOTE_MAX_CODE_POINTS } from "../src/core/contract/note-contract.ts";
 import {
@@ -129,6 +130,18 @@ const named = (item: number) => ({
   incompleteItems: [{ id: item, title: `Title of item-${String(item - 1)}` }],
 });
 
+async function endedExport(instance: Instance) {
+  assert.equal((await instance.send("POST", "/api/export")).status, 202);
+
+  return untilRetried(
+    instance,
+    "export",
+    "the Export has ended",
+    () => instance.read("GET", "/api/export", ExportStatusSchema),
+    ({ state }) => state !== "running",
+  );
+}
+
 describe("an Export names an Item whose stored file a Restore would leave out", () => {
   const ROWS = [
     "select id, title, author, topic_id, post_text from items order by id",
@@ -222,21 +235,57 @@ describe("an Export names an Item whose stored file a Restore would leave out", 
     }
   });
 
+  it("looks again for an image that is first missed at the second look, which a gone text asked for", async () => {
+    const { images } = imagesOf(id, 1, 1, 10);
+    const { files } = instance.core;
+    const get = files.get.bind(files);
+    let looks = 0;
+
+    await storeImages(instance, { itemId: id, images });
+    await files.delete([postTextKey(id)]);
+    vi.spyOn(files, "get").mockImplementation((key, range) => {
+      looks += key === images[0]?.key ? 1 : 0;
+
+      return key === images[0]?.key && looks === 2 ? Promise.resolve(null) : get(key, range);
+    });
+
+    const { status } = await readyExport(instance);
+
+    assert.partialDeepStrictEqual(status, named(id));
+    assert.equal(looks, 3);
+  });
+
+  it.each(["the store fails", "the store refuses the file", "the key is of another Item"])(
+    "fails when %s",
+    async (fault) => {
+      const { files } = instance.core;
+      const get = files.get.bind(files);
+
+      if (fault === "the key is of another Item") itemTextAt(instance, id, postTextKey(id + 50));
+
+      vi.spyOn(files, "get").mockImplementation((key, range) =>
+        key === postTextKey(id)
+          ? Promise.reject(
+              fault === "the store fails" ? new Error("down") : new FileRefused("a symlink"),
+            )
+          : get(key, range),
+      );
+
+      assert.partialDeepStrictEqual(await endedExport(instance), {
+        state: "failed",
+        failure: "gave-up",
+      });
+    },
+  );
+
   it("fails when the store holds none of the files it is asked for", async () => {
     await instance.core.files.delete(
       [...library.longTexts.keys()].map((each) => postTextKey(each)),
     );
-    assert.equal((await instance.send("POST", "/api/export")).status, 202);
-
-    const end = await untilRetried(
-      instance,
-      "export",
-      "the Export has ended",
-      () => instance.read("GET", "/api/export", ExportStatusSchema),
-      ({ state }) => state !== "running",
-    );
-
-    assert.partialDeepStrictEqual(end, { state: "failed", failure: "gave-up" });
+    assert.partialDeepStrictEqual(await endedExport(instance), {
+      state: "failed",
+      failure: "gave-up",
+    });
   });
 });
 

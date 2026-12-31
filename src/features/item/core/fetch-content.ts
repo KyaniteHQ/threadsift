@@ -1,8 +1,8 @@
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
-import { isLongerThan } from "../../../core/contract/encoding.ts";
+import { utf8Length } from "../../../core/contract/encoding.ts";
 import { REPLACING_TEXT } from "../../../core/contract/fetch-results.ts";
 import type { TextDoubt } from "../../../core/contract/fetch-results.ts";
-import { ITEM_FILE_BYTES } from "../../../core/contract/file-references.ts";
+import { restoreTakes } from "../../../core/contract/file-references.ts";
 import { asksForMore, textSize } from "../../../core/contract/page-look.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import { NO_FILES } from "../../../core/jobs/job-outcome.ts";
@@ -96,7 +96,7 @@ async function settledContent(
 
   if (
     stored.fetched.status === "ok" &&
-    isLongerThan(text?.postText ?? "", ITEM_FILE_BYTES["post-text"])
+    !restoreTakes("post-text", utf8Length(text?.postText ?? ""))
   ) {
     return heldKept(
       stored,

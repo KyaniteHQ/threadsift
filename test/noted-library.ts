@@ -150,7 +150,7 @@ export async function notedLibrary() {
 
       return Promise.all(
         itemIds.map(async (id) => {
-          const note = await currentNote(instance.core, planOf, id, (image) => image);
+          const note = await currentNote(planOf, id, (image) => image);
 
           assert.ok(note !== null, `Item ${String(id)} has no note`);
 
