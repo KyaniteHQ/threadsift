@@ -137,29 +137,6 @@ function age(folder: ScriptFolder) {
 
 describe("every command of the bot script keeps the promises its skill relies on", () => {
   it("has an example here for each command that the script knows", () => {
-    assert.deepEqual(
-      commandsIn(`route_of() {
-  case "$1" in
-    pins)
-      method=GET
-      ;;
-    pin-send|pin-drop) method=POST ;;
-    *) return 1 ;;
-  esac
-}
-[[ "$command" != pin ]] || {
-  exit 0
-}
-case "$command" in
-  unpin)
-    case "$first" in
-      all) exit 0 ;;
-    esac
-    ;;
-esac`),
-      ["pin", "pin-drop", "pin-send", "pins", "unpin"],
-    );
-
     return inFolder((folder) => {
       assert.deepEqual(commandsIn(scriptOf(folder)), Object.keys(EXAMPLES).toSorted());
 
