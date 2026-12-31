@@ -2,14 +2,16 @@ import { and, eq, not, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { GIVEN_UP_READS } from "../../../core/contract/fetch-results.ts";
+import type { GivenUpRead } from "../../../core/contract/fetch-results.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import { sentDigestDue } from "../../../core/digest-state/digest-opening.ts";
 import { wokenCallerDigests } from "../../../core/digest-state/digest-waiting.ts";
-import { suppliedDropped } from "../../../core/digest-state/supplied-digest.ts";
+import { holdsSupplied, suppliedDropped } from "../../../core/digest-state/supplied-digest.ts";
 import { closeMatchingJobs } from "../../../core/jobs/job-close.ts";
 import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
 import { openingItemJob } from "../../../core/jobs/job-rows.ts";
 import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
+import { wokenBotWaits } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { inArray, onlyWhen } from "../../../core/kernel/sql-expressions.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
@@ -22,10 +24,21 @@ const PAGE_WAITS = holdsCapturedPage(items.id);
 
 const KEEPS_CONTENT = sql`(${HOLDS_CONTENT} and not ${PAGE_WAITS})`;
 
+function sentDigestsUsed(db: Database, scope: SQL) {
+  return sentDigestDue(db, sql`${scope} and not ${PAGE_WAITS}`);
+}
+
 export function sentDigestUsed(db: Database, itemId: number): JobWrites {
+  const now = Date.now();
+
   return [
-    sentDigestDue(db, eq(items.id, itemId)),
-    wokenCallerDigests(db, { itemId, now: Date.now() }),
+    sentDigestsUsed(db, eq(items.id, itemId)),
+    wokenBotWaits(db, {
+      moved: { kind: "item-content", itemId },
+      now,
+      when: holdsSupplied(sql`${itemId}`),
+    }),
+    wokenCallerDigests(db, { itemId, now }),
   ];
 }
 
@@ -72,7 +85,7 @@ export function itemFetchedAgain(
 function failedFetch(
   db: Database,
   itemId: number,
-  reason: (typeof GIVEN_UP_READS)[number],
+  reason: GivenUpRead,
   xNote: XReadNote | SQL<XReadNote | null> | null,
 ): JobWrites {
   return [
@@ -115,6 +128,6 @@ export function restoredReads(db: Database): JobWrites {
       .update(items)
       .set({ fetch: sql`${items.reason}`, reason: null })
       .where(and(inArray(items.reason, GIVEN_UP_READS), KEEPS_CONTENT)),
-    sentDigestDue(db, not(PAGE_WAITS)),
+    sentDigestsUsed(db, sql`1`),
   ];
 }

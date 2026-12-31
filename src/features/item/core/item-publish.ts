@@ -80,7 +80,7 @@ export function publishFetched(
       ...(postText === undefined ? [] : mediaWrites(db, job.itemId, images)),
       ...fetchedRows(db, job.itemId, concluded, found),
       ...(keepsText ? digestAfterFetch(db, { itemId: job.itemId, unchanged: true }).writes : []),
-      ...(concluded.status === "ok" ? [] : sentDigestUsed(db, job.itemId)),
+      ...(storesText || keepsText ? [] : sentDigestUsed(db, job.itemId)),
     ],
     files,
   };

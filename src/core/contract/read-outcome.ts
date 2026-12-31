@@ -18,7 +18,7 @@ export interface ReadColumns {
   readonly linkOnly: boolean;
 }
 
-export function isRetryable(cause: ReadCause): cause is FailureReason {
+export function isRetryable(cause: string): cause is FailureReason {
   return FAILURE_REASONS.some((retryable) => retryable === cause);
 }
 

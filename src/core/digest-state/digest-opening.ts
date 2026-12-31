@@ -26,26 +26,21 @@ export function openingDigest(
   return openingItemJob(db, { kind: "digest", now, where: eligibleDigest(scope) });
 }
 
-export function owedDigest(
-  db: Database,
-  job: Readonly<Pick<JobRow, "itemId" | "attemptSupplied">>,
-) {
-  return openingDigest(db, {
-    scope:
-      and(
-        eq(items.id, sql`${job.itemId}`),
-        holdsSupplied(),
-        sql`${suppliedIdOf()} is not ${job.attemptSupplied}`,
-      ) ?? sql`0`,
-    now: Date.now(),
-  });
-}
-
 export function sentDigestDue(db: Database, scope: Readonly<SQLWrapper>) {
   return openingDigest(db, {
     scope: and(sql`${scope}`, holdsSupplied()) ?? sql`0`,
     now: Date.now(),
   });
+}
+
+export function owedDigest(
+  db: Database,
+  job: Readonly<Pick<JobRow, "itemId" | "attemptSupplied">>,
+) {
+  return sentDigestDue(
+    db,
+    sql`${items.id} = ${job.itemId} and ${suppliedIdOf()} is not ${job.attemptSupplied}`,
+  );
 }
 
 function digestCurrent(): SQL {

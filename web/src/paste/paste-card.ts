@@ -1,4 +1,4 @@
-import { FAILURE_REASONS } from "../../../src/core/contract/item-contract.ts";
+import type { GivenUpRead } from "../../../src/core/contract/fetch-results.ts";
 import type { FailureReason } from "../../../src/core/contract/item-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { whereOf } from "../../../src/core/contract/link-place.ts";
@@ -52,16 +52,10 @@ export interface Face {
 
 type ReadNote = NoticeKey | FailureReason;
 
-function isFailure(note: ReadNote): note is FailureReason {
-  return FAILURE_REASONS.some((reason) => reason === note);
-}
-
-function noteOfCause(cause: ReadCause): ReadNote | null {
+function noteOfCause(cause: Exclude<ReadCause, GivenUpRead>): ReadNote | null {
   switch (cause) {
     case "not-requested":
       return null;
-    case "gave-up":
-    case "rate-limited":
     case "timeout":
     case "network":
     case "refused":
@@ -154,7 +148,7 @@ function reasonOf(item: Readonly<Item>, key: ReadNote | null) {
 
   if (key === null) return null;
 
-  if (isFailure(key)) return failureTitleOf({ reason: key, xNote: null });
+  if (isRetryable(key)) return failureTitleOf({ reason: key, xNote: null });
 
   const read = readOutcomeOf(item);
 

@@ -94,7 +94,7 @@ function textOutcome(
     {
       fields: { source: "reddit", postText: text, topicId: null, reason: null },
       postText: text,
-      supplied: current.supplied,
+      supplied: KEEP_SUPPLIED,
       compared: { at: current.generation, same: false, digestKept: false },
       digestsAgain: true,
       nodes: undefined,

@@ -129,7 +129,7 @@ const FAILURE_TITLES: Readonly<Record<FailureReason, string>> = {
   timeout: "The website didn’t answer in time",
   network: "Couldn’t reach the website",
   "gave-up": "Couldn’t read the link",
-  "rate-limited": "Couldn’t update this item because GitHub kept limiting requests",
+  "rate-limited": "Couldn’t update this item because GitHub or X kept limiting requests",
 };
 
 export function failureTitleOf({

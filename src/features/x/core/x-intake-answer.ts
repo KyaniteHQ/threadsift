@@ -110,9 +110,13 @@ export async function acceptIntake(
   if ("unavailable" in answer) {
     const live = sql`${intakeLive(intake)} and ${holdsNoRestore(ports.db)}`;
 
-    return (await guardedBatch(ports.db, live, unavailableIntake(ports.db, intake)))
-      ? { kind: "accepted" }
-      : refused(ports, intake);
+    if (!(await guardedBatch(ports.db, live, unavailableIntake(ports.db, intake)))) {
+      return refused(ports, intake);
+    }
+
+    await enqueueItemJobs(ports, intake.itemId);
+
+    return { kind: "accepted" };
   }
 
   return stored(ports, intake, item, answer);

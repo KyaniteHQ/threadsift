@@ -126,7 +126,7 @@
 - When a container was killed while Claude Code or Codex worked, its temporary folder and the pictures that Codex had drawn stayed for good. The next start removes them.
 - The install command starts the container again after an error. For a container you already have, run `podman update --restart=always threadsift` once, with Podman 5.1 or later, or create the container again with the new command.
 - A Digest that you or an agent sent with a link is no longer deleted when the link could not be read. It waits and is used as soon as text arrives, also when you paste the text of a Reddit post yourself. When the Item already has text, it is used at once.
-- An Item with text is no longer marked as failed when a refresh stopped three times or GitHub kept limiting requests. It says so, keeps its text and offers **Try again**.
+- An Item with text is no longer marked as failed when a refresh stopped three times or GitHub or X kept limiting requests. It says so, keeps its text and offers **Try again**.
 - Codex 0.180 works as a Provider again. It offered its model a tool that asks the user questions, and Threadsift refuses a Codex that has any tool, so every Digest failed with "The provider isn’t set up or can’t be used."
 - An X link that waits for the daily limit or the rate limit of the X API is read at once after you save or remove the X API token, choose another X reader, or save a Grok Bot. Before, it could wait until the next UTC midnight.
 - After the clock of the machine was set back, the Daily check starts again, and a check of your X links that stopped halfway goes on. Before, they waited until the clock had caught up.

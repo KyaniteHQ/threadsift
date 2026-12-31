@@ -17,6 +17,8 @@ export const GIVEN_UP_READS = ["gave-up", "rate-limited"] as const;
 
 export const FETCH_RESULTS = ["ok", "not-requested", ...FETCH_FAILURES, ...GIVEN_UP_READS] as const;
 
+export type GivenUpRead = (typeof GIVEN_UP_READS)[number];
+
 export type GuardFailure = (typeof GUARD_FAILURES)[number];
 
 export type FetchFailure = (typeof FETCH_FAILURES)[number];

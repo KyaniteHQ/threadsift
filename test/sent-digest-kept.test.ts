@@ -8,6 +8,7 @@ import type { JobWrites } from "../src/core/jobs/job-outcome.ts";
 import { enqueueItemJobs } from "../src/core/jobs/job-rows.ts";
 import type { Database } from "../src/core/kernel/database.ts";
 import { commit, written } from "../src/core/library-hold/change.ts";
+import { unfinishedItems } from "../src/features/backup/core/export-pages.ts";
 import { settledFetch } from "../src/features/item/core/fetch-content.ts";
 import {
   gaveUpFetch,
@@ -18,10 +19,10 @@ import {
 import type { Concluded } from "../src/features/source/core/details.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
 import { fetchJob } from "./fetch-job-fixture.ts";
-import { selectorIn } from "./highlight-selector.ts";
 import { Instance } from "./instance.ts";
 import { jobLoopIdle, paste, until } from "./library-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
+import { keepPassage } from "./passage-fixtures.ts";
 import { redditAddressOf } from "./reddit-fixtures.ts";
 import { fresh, restoredVersion } from "./restore-generation-fixtures.ts";
 import { DIGEST, supplyDigest } from "./supplied-digest-fixtures.ts";
@@ -48,6 +49,14 @@ function bareItem(): number {
 }
 
 const storedItem = () => paste(instance, `stored-${String((made += 1))}`, { title: OLD });
+
+function pageWaits(itemId: number): void {
+  instance.database.exec(
+    "insert into pending_pages (item_id, address, page) select id, original_url, ? from items where id = ?",
+    PAGE,
+    itemId,
+  );
+}
 
 const waitingDigests = (itemId: number) =>
   instance.database.rowCount("supplied_digests", "item_id = ?", itemId);
@@ -136,16 +145,7 @@ describe.each(Object.entries(FAILURES))("when a read %s", (_name, fails) => {
     const itemId = await storedItem();
     const before = await instance.detail(itemId);
 
-    assert.equal(
-      (
-        await instance.send("POST", `/api/items/${String(itemId)}/highlights`, {
-          target: { kind: "post" },
-          revision: before.highlights.revisions.post,
-          selector: selectorIn(before.postText ?? "", "tear a page"),
-        })
-      ).status,
-      201,
-    );
+    await keepPassage(instance, itemId, "tear a page");
 
     const { highlights } = await instance.detail(itemId);
 
@@ -182,11 +182,7 @@ it.each([
 it("an Item with text and an unread page from the browser still waits for that page", async () => {
   const itemId = await storedItem();
 
-  instance.database.exec(
-    "insert into pending_pages (item_id, address, page) select id, original_url, ? from items where id = ?",
-    PAGE,
-    itemId,
-  );
+  pageWaits(itemId);
   await supplyDigest(instance, itemId, DIGEST);
   await FAILURES["died three times"](itemId);
 
@@ -198,11 +194,7 @@ it("an Item with text and an unread page from the browser still waits for that p
 it("a page from the browser without usable text does not bring its Digest to the older text", async () => {
   const itemId = await storedItem();
 
-  instance.database.exec(
-    "insert into pending_pages (item_id, address, page) select id, original_url, ? from items where id = ?",
-    PAGE,
-    itemId,
-  );
+  pageWaits(itemId);
   await supplyDigest(instance, itemId, DIGEST);
   await readEnds(itemId, { status: "unreadable" });
 
@@ -256,6 +248,19 @@ it("keeps the Digest sent with a Reddit link until the owner pastes the text, an
       ({ digestTitle }) => digestTitle === DIGEST.title,
     );
 
+    const again = { ...DIGEST, title: "Sent for the pasted text" };
+
+    assert.equal(
+      (await instance.send("POST", "/api/v1/items", { url, digest: again })).status,
+      200,
+    );
+    await until(
+      "the Digest sent later is used",
+      () => instance.detail(itemId),
+      ({ digestTitle }) => digestTitle === again.title,
+    );
+    assert.equal(waitingDigests(itemId), 0);
+
     await supplyDigest(instance, itemId, DIGEST);
     await pastes("Other words.");
     await jobLoopIdle(instance);
@@ -269,6 +274,8 @@ it("the check with X also asks about a post whose Digest still waits, and remove
   const [gone, shown] = ["1900000000000000500", "1900000000000000501"];
   const { instance: checked, sent } = await checkedByX(t, { removed: [gone] });
   const ids = [gone, shown].map((id) => insertedXItem(checked, id));
+
+  checked.database.exec("update items set x_note = 'x-post-absent' where id = ?", ids[0] ?? 0);
 
   await Promise.all(ids.map((id) => supplyDigest(checked, id, DIGEST)));
   assert.equal((await checked.send("POST", "/api/settings/x-api/check")).status, 200);
@@ -293,6 +300,8 @@ it("an Export and a Restore keep a waiting Digest, use it where there is text, a
     Number.MAX_SAFE_INTEGER,
     interrupted,
   );
+
+  assert.equal((await unfinishedItems(instance.core.db)).suppliedDigests, 1);
 
   const target = await fresh(t);
 
