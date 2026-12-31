@@ -1,122 +1,189 @@
 import {
-  WebAuthnError,
-  bufferToBase64URLString,
-  startAuthentication,
-  startRegistration,
-} from "@simplewebauthn/browser";
-
-import {
-  AddPasskeyChallengeSchema,
-  AddPasskeyRequestSchema,
-  PASSKEY_ALGORITHMS,
-  PASSKEY_CHALLENGE_MS,
-  PasskeyChallengeSchema,
+  AskPasskeySchema,
+  MakePasskeySchema,
   PasskeyListSchema,
-  PasskeyNameSchema,
-  PasskeySignInRequestSchema,
 } from "../../../src/core/contract/passkey-wire.ts";
-import { del, parsedFrom } from "../base/calls.ts";
+import type {
+  OwnerProof,
+  PasskeyList,
+  PasskeySignIn,
+} from "../../../src/core/contract/passkey-wire.ts";
+import { del, parsedFrom, patch } from "../base/calls.ts";
 import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
 import { askAccess, noContentAnswer } from "./access-api.ts";
+import {
+  askDevice,
+  browserCan,
+  forgetPasskey,
+  keepOnlyPasskeys,
+  makeOnDevice,
+} from "./passkey-browser.ts";
 
-const USER_ID_BYTES = 32;
+type Passkey = PasskeyList["passkeys"][number];
 
-async function fromDevice<Credential>(ask: () => Promise<Credential>) {
+export type OwnerSays = { readonly currentKey: string } | "with-passkey";
+
+let adding = 0;
+let addsSeen = 0;
+
+export function siteHere({ sites }: PasskeyList) {
+  return sites.find(({ origin }) => origin === location.origin);
+}
+
+export async function fetchPasskeys(signal?: AbortSignal): Promise<PasskeyList> {
+  const before = addsSeen;
+  const list = await parsedFrom("GET", "/api/passkeys", PasskeyListSchema, { signal });
+  const site = siteHere(list);
+  if (site !== undefined && adding === 0 && before === addsSeen) {
+    const here = list.passkeys.filter(({ origin }) => origin === site.origin);
+    void keepOnlyPasskeys(
+      site,
+      here.map(({ credentialId }) => credentialId),
+    );
+  }
+
+  return list;
+}
+
+const askedOf = async (response: Response) => ({
+  kind: "asked" as const,
+  options: AskPasskeySchema.parse(await response.json()),
+});
+
+async function answerFrom(
+  asked: Awaited<ReturnType<typeof askedOf>>,
+  waiting?: "autofill",
+): Promise<
+  | Extract<Awaited<ReturnType<typeof askDevice>>, { kind: "already" | "stopped" }>
+  | { readonly kind: "made"; readonly answer: PasskeySignIn }
+> {
+  const { options } = asked;
+  const made = await askDevice(options, waiting);
+  if (made.kind !== "made") return made;
+  const { challenge } = options;
+
+  return {
+    kind: "made",
+    answer: { challenge, credential: made.credential },
+  };
+}
+
+export async function signInWithPasskey(waiting?: "autofill") {
+  const asked = await askAccess("/api/login/passkey/challenge", {}, askedOf);
+  if (asked.kind !== "asked") return asked;
+  const made = await answerFrom(asked, waiting);
+  if (made.kind !== "made") return made;
+
+  const result = await askAccess("/api/login/passkey", made.answer, noContentAnswer);
+  if (result.kind === "passkey-removed") {
+    await forgetPasskey(asked.options.rpId, made.answer.credential.id);
+  }
+
+  return result;
+}
+
+async function proofOf(owner: OwnerSays, removes: number | null) {
+  if (owner !== "with-passkey") return { kind: "proven", proof: owner } as const;
+
+  const asked = await askAccess("/api/passkeys/confirm", { removes }, askedOf, { signsOut: true });
+  if (asked.kind !== "asked") return asked;
+  const made = await answerFrom(asked);
+
+  return made.kind === "made"
+    ? ({ kind: "proven", proof: { passkey: made.answer } } as const)
+    : ({ kind: "stopped" } as const);
+}
+
+async function isListed(id: string): Promise<boolean> {
   try {
-    return { kind: "made", credential: await ask() } as const;
-  } catch (error) {
-    const already =
-      error instanceof WebAuthnError && error.code === "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED";
-
-    return { kind: already ? "already" : "stopped" } as const;
+    return (await fetchPasskeys()).passkeys.some(({ credentialId }) => credentialId === id);
+  } catch {
+    return false;
   }
 }
 
-export async function signInWithPasskey() {
-  const asked = await askAccess("/api/login/passkey/challenge", {}, async (response) => ({
-    kind: "asked" as const,
-    ...PasskeyChallengeSchema.parse(await response.json()),
-  }));
-  if (asked.kind !== "asked") return asked;
-
-  const { challenge } = asked;
-  const answer = await fromDevice(() =>
-    startAuthentication({
-      optionsJSON: { challenge, timeout: PASSKEY_CHALLENGE_MS, userVerification: "required" },
-    }),
-  );
-  if (answer.kind !== "made") return answer;
-
-  return askAccess(
-    "/api/login/passkey",
-    PasskeySignInRequestSchema.parse({ challenge, credential: answer.credential }),
-    noContentAnswer,
-  );
-}
-
-function newPasskeyOf(label: string, challenge: string, known: ReadonlyArray<string>) {
-  const userId = crypto.getRandomValues(new Uint8Array(USER_ID_BYTES));
-
-  return startRegistration({
-    optionsJSON: {
-      challenge,
-      timeout: PASSKEY_CHALLENGE_MS,
-      rp: { name: "Threadsift" },
-      user: { id: bufferToBase64URLString(userId.buffer), name: label, displayName: label },
-      pubKeyCredParams: PASSKEY_ALGORITHMS.map((alg) => ({ alg, type: "public-key" as const })),
-      attestation: "none",
-      excludeCredentials: known.map((id) => ({ id, type: "public-key" as const })),
-      authenticatorSelection: {
-        residentKey: "required",
-        requireResidentKey: true,
-        userVerification: "required",
-      },
-    },
-  });
-}
-
-export async function addPasskey(typedName: string, currentKey: string) {
-  const name = PasskeyNameSchema.safeParse(typedName);
-  if (!name.success) return { kind: "name-wrong" } as const;
-
+async function makeAndStore(proof: OwnerProof, quiet: boolean) {
+  const signsOut = { signsOut: !quiet };
   const asked = await askAccess(
     "/api/passkeys/challenge",
-    { currentKey },
+    { proof, quiet },
     async (response) => ({
       kind: "asked" as const,
-      ...AddPasskeyChallengeSchema.parse(await response.json()),
+      options: MakePasskeySchema.parse(await response.json()),
     }),
-    { signsOut: true },
+    signsOut,
   );
   if (asked.kind === "failed") return { kind: "not-asked" } as const;
   if (asked.kind !== "asked") return asked;
 
-  const { challenge, known } = asked;
-  const answer = await fromDevice(() =>
-    newPasskeyOf(`${name.data} (${location.host})`, challenge, known),
-  );
-  if (answer.kind !== "made") return answer;
+  const { options } = asked;
+  const made = await makeOnDevice(options, quiet ? "quiet-add" : undefined);
+  if (made.kind !== "made") return made;
 
-  return askAccess(
+  const { challenge } = options;
+  const { credential } = made;
+  const { id } = credential;
+  const stored = await askAccess(
     "/api/passkeys",
-    AddPasskeyRequestSchema.parse({
-      name: name.data,
-      currentKey,
-      challenge,
-      credential: answer.credential,
-    }),
+    { proof, quiet, challenge, credential },
     noContentAnswer,
-    { signsOut: true },
+    signsOut,
   );
+  if (stored.kind === "ok") return stored;
+  if (stored.kind === "failed") return { kind: (await isListed(id)) ? "ok" : "failed" } as const;
+
+  await forgetPasskey(options.rp.id, id);
+
+  return stored;
 }
 
-export function fetchPasskeys(signal?: AbortSignal) {
-  return parsedFrom("GET", "/api/passkeys", PasskeyListSchema, { signal });
+async function whileAdding<Result>(add: () => Promise<Result>): Promise<Result> {
+  adding += 1;
+  addsSeen += 1;
+
+  try {
+    return await add();
+  } finally {
+    adding -= 1;
+    addsSeen += 1;
+  }
 }
 
-export function removePasskey(id: number, currentKey: string) {
-  return askAccess(`/api/passkeys/${id}`, { currentKey }, noContentAnswer, {
+export function addPasskey(owner: OwnerSays) {
+  return whileAdding(async () => {
+    const proven = await proofOf(owner, null);
+
+    return proven.kind === "proven" ? makeAndStore(proven.proof, false) : proven;
+  });
+}
+
+export async function addPasskeyQuietly(currentKey: string): Promise<void> {
+  if (!(await browserCan("conditionalCreate"))) return;
+
+  await whileAdding(() => makeAndStore({ currentKey }, true));
+}
+
+export async function removePasskey(
+  { id, credentialId }: Passkey,
+  rpId: string | undefined,
+  owner: OwnerSays,
+) {
+  const proven = await proofOf(owner, id);
+  if (proven.kind !== "proven") return proven;
+
+  const { proof } = proven;
+  const removed = await askAccess(`/api/passkeys/${id}`, { proof }, noContentAnswer, {
     method: del(DATABASE_WRITE_DEADLINE),
+    signsOut: true,
+  });
+  if (removed.kind === "ok" && rpId !== undefined) await forgetPasskey(rpId, credentialId);
+
+  return removed;
+}
+
+export function renamePasskey(id: number, name: string) {
+  return askAccess(`/api/passkeys/${id}`, { name }, noContentAnswer, {
+    method: patch(DATABASE_WRITE_DEADLINE),
     signsOut: true,
   });
 }
