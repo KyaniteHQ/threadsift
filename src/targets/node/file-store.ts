@@ -266,6 +266,8 @@ async function writeAtomically(temporary: string, leaf: string, bytes: Uint8Arra
     );
     throw error;
   }
+
+  await syncFolder(dirname(leaf));
 }
 
 export function dataFileStore(dataDir: string): FileStore {
@@ -282,7 +284,6 @@ export function dataFileStore(dataDir: string): FileStore {
       const temporary = folder.path(parsed.root, parsed.ownerId, temporaryName(parsed.name));
 
       await writeAtomically(temporary, leaf, bytes);
-      await syncFolder(dirname(leaf));
     },
     get: async (key, range = WHOLE_FILE) => {
       const { leaf, present } = await folder.locate(key);

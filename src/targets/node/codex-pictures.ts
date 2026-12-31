@@ -31,13 +31,14 @@ function folderIn(parent: string, name: string | undefined) {
 
 export async function leftPicturesRemoved(codex: Readonly<CodexHome>): Promise<void> {
   await bestEffort(NOT_REMOVED, async () => {
-    const pictures = join(codexHomeOf(codex), PICTURES_FOLDER);
+    const home = codexHomeOf(codex);
+    const pictures = join(home, PICTURES_FOLDER);
 
     if (!existsSync(pictures)) return;
 
-    const [home, data] = await Promise.all([realpath(codexHomeOf(codex)), realpath(codex.dataDir)]);
+    const [realHome, realData] = await Promise.all([realpath(home), realpath(codex.dataDir)]);
 
-    if (home.startsWith(data + sep)) await rm(pictures, { recursive: true, force: true });
+    if (realHome.startsWith(realData + sep)) await rm(pictures, { recursive: true, force: true });
   });
 }
 
