@@ -119,7 +119,7 @@
 }
 
 :root {
-  --bp-phone: 480px; --bp-narrow: 760px; --bp-single: 860px; --bp-medium: 1080px; --bp-wide: 1200px;
+  --bp-phone: 30rem; --bp-narrow: 47.5rem; --bp-single: 53.75rem; --bp-medium: 67.5rem; --bp-wide: 75rem;
 }
 .app[data-bp~="medium"] { --settings-rail: 240px; --settings-gap: var(--s7); }
 .app[data-bp~="narrow"] { --frame-pad: var(--s4); --edge: 20px; --mast-h: 64px; }
