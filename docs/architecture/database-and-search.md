@@ -31,7 +31,7 @@ In a D1 batch, give repeated column names an alias (`.as()`), or D1 silently col
 
 ## Migrations
 
-- Open a migration with the first four statements of `0008_highlight_note.sql`. They refuse to run during a Restore, end each open Export, and empty `library_changes`.
+- Open a migration with the first four statements of `0008_highlight_note.sql`. They refuse to run during a Restore, end each open Export with its job, and empty `library_changes`.
 - Delete the previous snapshot when you generate one. Each file applies whole or not at all, and D1 allows it 30 seconds.
 - A rebuild of a table with AUTOINCREMENT carries over its mark in `sqlite_sequence`, or deleted ids are given out again.
 - A rebuild also drops the triggers of the table, so create them again.
