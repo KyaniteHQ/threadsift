@@ -63,6 +63,10 @@ const PICTURE = Uint8Array.fromBase64(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
 );
 
+const ARTICLE = `${TWICE}
+
+${"What the page says about its own subject. ".repeat(20)}`;
+
 const SHORT_LINK = "https://www.reddit.com/r/science/s/AbCdEfGhIj";
 
 const digest = {
@@ -104,12 +108,15 @@ interface Save {
   readonly first: ReadonlyArray<Json>;
   readonly again: Json;
   readonly inFile?: boolean;
+  readonly waits?: boolean;
 }
 
 const SAVES: Readonly<Record<string, Save>> = {
   "a page that was sent": {
-    first: [{ url: "https://example.com/sent", page: { title: "Sent", markdown: TWICE }, digest }],
-    again: { url: "https://example.com/sent", page: { title: "Sent", markdown: TWICE }, digest },
+    first: [
+      { url: "https://example.com/sent", page: { title: "Sent", markdown: ARTICLE }, digest },
+    ],
+    again: { url: "https://example.com/sent", page: { title: "Sent", markdown: ARTICLE }, digest },
   },
   "a thread": {
     first: [{ ...sentThread("1000000000000001000"), digest }],
@@ -130,6 +137,7 @@ const SAVES: Readonly<Record<string, Save>> = {
   "a short link that died": {
     first: [{ url: SHORT_LINK, digest }],
     again: { url: SHORT_LINK },
+    waits: true,
   },
 };
 
@@ -312,6 +320,7 @@ describe("a save of what an Item already holds", () => {
 
     const before = await heldOf(id);
 
+    assert.equal(before.get("supplied_digests, rows"), save.waits === true ? "1" : "0");
     shortLinkLives = false;
 
     assert.equal(await saved(save.again), id);
