@@ -124,7 +124,7 @@ Install [Podman](https://podman.io/docs/installation). On macOS and Windows, sta
 2. Start the Instance:
 
    ```sh
-   podman run --detach --name threadsift --pull=newer --publish 127.0.0.1:8080:8080 --volume threadsift-data:/data --env-file "$HOME/threadsift.env" ghcr.io/kyanitehq/threadsift:main
+   podman run --detach --restart=unless-stopped --name threadsift --pull=newer --publish 127.0.0.1:8080:8080 --volume threadsift-data:/data --env-file "$HOME/threadsift.env" ghcr.io/kyanitehq/threadsift:main
    ```
 
 3. Read the setup code:
@@ -138,6 +138,8 @@ Install [Podman](https://podman.io/docs/installation). On macOS and Windows, sta
 4. Open http://127.0.0.1:8080 in your browser. Enter the setup code, save the owner key, tick **This key is saved** and choose **Continue** to activate it.
 5. Install Claude Code or Codex in the container, or connect Grok Bot, with the [Provider setup guide](docs/guides/providers.md). Then open Settings, then AI Provider, and choose it. Press **Save**, then press **Verify**. Verify writes one small real Digest without adding an Item.
 6. Paste your first link.
+
+The container starts again by itself when it stops because of an error. After a restart of the computer, start it with `podman start threadsift`.
 
 The Instance responds only on this machine, over plain HTTP. To reach it from other devices, read [Run Threadsift on your own server](docs/guides/self-hosting.md).
 

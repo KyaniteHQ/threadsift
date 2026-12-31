@@ -16,7 +16,14 @@ import { it, vi } from "vitest";
 import type { TestContext } from "vitest";
 
 import { imageSize } from "../src/core/contract/image-size.ts";
-import { NO_PICTURES, PLAN_LOGIN, RUNS_COMMANDS, callsOf, fakeCodex } from "./codex-fixtures.ts";
+import {
+  NO_PICTURES,
+  PLAN_LOGIN,
+  RUNS_COMMANDS,
+  callsOf,
+  fakeCodex,
+  startedCodex,
+} from "./codex-fixtures.ts";
 import type { FakeCodex } from "./codex-fixtures.ts";
 import { withSteppedClock } from "./stepped-clock.ts";
 
@@ -241,4 +248,13 @@ it.for([
   cli.stop();
   assert.equal((await run)?.kind, kind);
   assert.deepEqual(left(), ["older"]);
+});
+
+it("removes at the start what a killed run drew, when the Codex home is in the data folder of the app", async (t) => {
+  const { root, left } = await installed(t, DRAWS);
+
+  assert.deepEqual(left(), ["older"]);
+  await startedCodex(root, root);
+  assert.equal(existsSync(join(root, "home/generated_images")), false);
+  assert.ok(existsSync(join(root, "home/skills")));
 });
