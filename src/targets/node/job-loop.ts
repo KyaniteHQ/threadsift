@@ -1,11 +1,11 @@
 import { setTimeout } from "node:timers/promises";
 
-import { abandonRunning, startNextDue } from "../../core/compose/jobs.ts";
+import { abandonRunning, giveBackRunning, startNextDue } from "../../core/compose/jobs.ts";
 import { scheduledTick } from "../../core/compose/tick.ts";
 import { NOTHING } from "../../core/contract/nothing.ts";
 import { HOP_DEADLINE_MS } from "../../core/contract/request-waits.ts";
 import type { JobPorts } from "../../core/jobs/job-outcome.ts";
-import { logFailure, loggable } from "../../core/kernel/failure-log.ts";
+import { bestEffort, logFailure, loggable } from "../../core/kernel/failure-log.ts";
 import type { JobQueue } from "../../core/kernel/job-queue.ts";
 import { CAPACITY } from "./capacity.ts";
 
@@ -66,12 +66,25 @@ export class JobLoop {
     );
   }
 
-  async stop(): Promise<void> {
+  private async giveBack(which: "all" | "ask-a-cli"): Promise<void> {
+    await bestEffort({ event: "jobs-not-given-back", fields: {} }, () =>
+      giveBackRunning(this.ports(), which),
+    );
+  }
+
+  async stop(stopClis: () => void): Promise<void> {
+    const ran = this.life === "running";
+
     this.life = "stopped";
 
     for (const timer of this.timers) clearInterval(timer);
 
+    if (ran) await this.giveBack("ask-a-cli");
+
+    stopClis();
     await this.settleWithin(STOP_WAIT_MS);
+
+    if (ran) await this.giveBack("all");
   }
 
   private async settleWithin(waitMs: number): Promise<void> {

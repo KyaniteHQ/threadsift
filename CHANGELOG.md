@@ -127,6 +127,10 @@
 
 ### Fixed
 
+- A planned restart of the container no longer counts as a crash. Three restarts during one long task ended that task before.
+- An Export or a Restore that failed three times on one step now tries again by itself 10 minutes later, before it asks you.
+- Related Items and Tidying that ran out of tries are tried again a day later, twice at most. They stopped without a word before.
+- The log now says when Threadsift gave up a task, and which tasks a crash cut off.
 - A paid read of an X post goes on where it stopped after a crash, a restart or a failed save. Threadsift stores each answer when it arrives and no longer asks you to pay for the whole post again. Only a call whose answer never arrived is lost.
 - A restored library no longer pays by itself for an X post that you had already paid for.
 - The daily check of X posts gives back the part of its limit that it did not spend, also when Threadsift stopped at the end of a check.

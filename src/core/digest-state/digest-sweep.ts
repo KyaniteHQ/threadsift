@@ -11,6 +11,7 @@ import { heldBatch, holdsNoRestore, whileOpen } from "../library-hold/restore-ho
 import { items } from "../schema/schema.ts";
 import { eligibleDigest, openingDigest } from "./digest-opening.ts";
 import { hasCurrentDigest } from "./digest-stored.ts";
+import { lookingForSortingAgain, openingPicksAgain, owedAgain } from "./sorting-again.ts";
 import { openingTidying } from "./tidy-opening.ts";
 
 const OWED_DIGESTS_PER_SWEEP = 20;
@@ -54,8 +55,9 @@ function openingOwedDigests(
 }
 
 export async function sweepDigests(db: Database, now: number): Promise<void> {
-  await whileOpen(() =>
-    heldBatch(db, [
+  await whileOpen(async () => {
+    const swept = await heldBatch(db, [
+      lookingForSortingAgain(db, now),
       expireAiTasks(db, now),
       openingOwedDigests(db, {
         provider: grokBotChosen(),
@@ -63,8 +65,15 @@ export async function sweepDigests(db: Database, now: number): Promise<void> {
         retried: sql`0`,
       }),
       ...openingTidying(db, now),
-    ] as const),
-  );
+    ] as const);
+
+    if (swept === null || swept[0].length === 0) return;
+
+    await heldBatch(db, [
+      openingPicksAgain(db, now),
+      ...openingTidying(db, now, owedAgain(db, "tidy", now)),
+    ]);
+  });
 }
 
 export function owedByProvider() {
