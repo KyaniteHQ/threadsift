@@ -45,7 +45,7 @@ function startedBookmarks(folder: ScriptFolder, { hex }: Names, url: string): st
   return hex;
 }
 
-export const EXAMPLES: Readonly<Record<string, Example>> = {
+const EXAMPLES: Readonly<Record<string, Example>> = {
   append: (folder, { hex }) => ["append", kept(folder, `part-${hex}.txt`, "first")],
   "bookmarks-cursor": (_, { hex }) => ["bookmarks-cursor", hex],
   "bookmarks-finish": (folder, names, url) => [

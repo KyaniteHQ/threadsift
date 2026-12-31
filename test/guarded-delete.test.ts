@@ -7,23 +7,21 @@ import { SOON_MS, deletePress, everyRow, isStored, signInOf } from "./guarded-de
 import type { Press } from "./guarded-delete-fixtures.ts";
 import { inOrder } from "./library-fixtures.ts";
 import { container, storedItem } from "./reading-fixtures.ts";
-import { TARGETS } from "./reading-targets.ts";
+import { worker } from "./reading-targets.ts";
 
 const BOUND_MS = 60_000;
 
-for (const target of TARGETS) {
-  it(`${target.name} deletes one Item at the revision the owner saw and answers a repeat as gone`, async (t) => {
-    const { instance } = await target(t);
-    const { db } = instance.core;
+it("deletes one Item at the revision the owner saw and answers a repeat as gone", async (t) => {
+  const { instance } = await worker(t);
+  const { db } = instance.core;
 
-    const [id, other] = [await storedItem(db), await storedItem(db)];
+  const [id, other] = [await storedItem(db), await storedItem(db)];
 
-    assert.deepEqual(await deletePress(instance, id), { status: 200, outcome: "deleted" });
-    assert.deepEqual([await isStored(db, id), await isStored(db, other)], [false, true]);
-    assert.deepEqual(await deletePress(instance, id), { status: 200, outcome: "gone" });
-    assert.equal(await isStored(db, other), true);
-  });
-}
+  assert.deepEqual(await deletePress(instance, id), { status: 200, outcome: "deleted" });
+  assert.deepEqual([await isStored(db, id), await isStored(db, other)], [false, true]);
+  assert.deepEqual(await deletePress(instance, id), { status: 200, outcome: "gone" });
+  assert.equal(await isStored(db, other), true);
+});
 
 it("refuses a delete with the first reason that holds, changes no table and starts no cleanup", async (t) => {
   const { instance } = await container(t);

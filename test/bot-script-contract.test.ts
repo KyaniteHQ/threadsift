@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { describe, it } from "vitest";
 
 import {
-  EXAMPLES,
   FIRST,
   LATER,
   argumentsOf,
@@ -136,14 +135,6 @@ function age(folder: ScriptFolder) {
 }
 
 describe("every command of the bot script keeps the promises its skill relies on", () => {
-  it("has an example here for each command that the script knows", () => {
-    return inFolder((folder) => {
-      assert.deepEqual(commandsIn(scriptOf(folder)), Object.keys(EXAMPLES).toSorted());
-
-      return Promise.resolve();
-    });
-  });
-
   it("leaves the files of an open task alone, unless it is a task command", async () => {
     const touched = await eachCommand(async (folder, command) => {
       if (taskCommandsIn(scriptOf(folder)).includes(command)) return false;

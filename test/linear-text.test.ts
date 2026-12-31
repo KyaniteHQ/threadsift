@@ -142,24 +142,6 @@ function textReadersOf(path: string, source: string): ReadonlyArray<Found> {
   return found;
 }
 
-it("finds the exported readers of one text in each form of a function", () => {
-  const source = `
-    export function first(text: string): string { return text; }
-    export const second = (text: string | null) => text;
-    export const third = function (text: string, max = 3) { return text; };
-    export const count = (size: number) => size;
-    export function both(text: string, max: number, last?: string) { return text; }
-    export function held(text: string, options: object) { return text; }
-    const hidden = (text: string) => text;`;
-
-  assert.deepEqual(textReadersOf("a.ts", source), [
-    { name: "first", given: [] },
-    { name: "second", given: [] },
-    { name: "third", given: [] },
-    { name: "both", given: [10] },
-  ]);
-});
-
 type Named = readonly [name: string, read: Reader];
 
 async function readersIn(

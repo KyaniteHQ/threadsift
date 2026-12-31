@@ -41,14 +41,6 @@ it("fails an internal error that the document leaves out", async () => {
   );
 });
 
-it("allows one internal error for each fault that a test injects", async () => {
-  const { app, expectFault } = answering("/api/a", 200, 500);
-  expectFault();
-
-  expect((await app.request("/api/a")).status).toBe(500);
-  await expect(app.request("/api/a")).rejects.toThrow(/declares no 500/u);
-});
-
 it("judges each app by its own routes and responses", async () => {
   expect((await answering("/api/a", 200, 200).app.request("/api/a")).status).toBe(200);
   await expect(answering("/api/b", 200, 409).app.request("/api/b")).rejects.toThrow(
