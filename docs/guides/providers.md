@@ -85,6 +85,30 @@ npm 12 skips the install script unless you allow it. On npm 12, run `podman exec
 
 Installing, updating or removing Codex needs a restart.
 
+### Pictures that Codex makes
+
+While Codex is signed in with a ChatGPT plan, it also makes a picture for each Item that has a Digest and no picture. This starts by itself, whichever Provider you chose. Each picture counts against the allowance of your plan. A Codex that is signed in with an API key makes no pictures, because each one would be billed. Codex gets the title and the Tags of the Item, and never its text. When a later fetch brings a picture of the Item's own, that one takes the place of the made one.
+
+When a picture comes, and what happens when it does not:
+
+- A new Item gets its picture about a minute after its Digest. When several Items wait, the newest comes first, one a minute.
+- Codex makes at most 20 pictures in 24 hours. The other Items follow by themselves.
+- When a run fails, for example at the limit of your plan, all pictures pause for about an hour. The next run takes another Item, and the failed one comes up again after a day.
+- While Codex is signed out or busy, or when the app stops during a run, no Item loses its turn. The app looks again after about 5 minutes.
+- When Codex answers without a usable picture, the Item is tried on 3 days, and then again only after its next fetch.
+
+A run without a picture writes `picture-not-made` with the reason to the log. A signed-out Codex logs nothing, and one that is signed in with an API key logs one line an hour at most.
+
+There is no switch for it. To stop it, sign Codex out. Codex then also stops as your Provider:
+
+```sh
+podman exec -it <container> codex logout
+```
+
+**Card images** in the look settings hides a made picture in the lists; the Reader still shows it. It does not stop Codex from making them.
+
+Codex makes pictures only where the app can close every other file to it. That needs the `npm install` of step 1 and a Linux kernel with Landlock.
+
 ### When the app refuses Codex
 
 When the app cannot start Codex, Settings lists "Codex in this container" under "Not available on this instance" and gives the reason: the `codex` program is not on the `PATH`, its home folder holds content that the app keeps empty (the reservation described below), or `codex debug models --bundled` returned no usable model catalog. Fix the cause and restart the container.

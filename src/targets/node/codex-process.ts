@@ -13,11 +13,17 @@ export interface RunFolders extends ChildFolders {
 const CATALOG_CAP = 8 * 1024 * 1024;
 const CATALOG_MS = 30_000;
 
-const DISABLED_FEATURES = ["apps", "plugins", "hooks", "view_image", "goals", "image_generation"];
+const DISABLED_FEATURES = ["apps", "plugins", "hooks", "view_image", "goals"];
+const PICTURE_FEATURE = "image_generation";
 
-function sharedArguments(folders: Readonly<RunFolders>): Array<string> {
+export type Purpose = "text" | "picture";
+
+function sharedArguments(folders: Readonly<RunFolders>, purpose: Purpose): Array<string> {
+  const disabled =
+    purpose === "picture" ? DISABLED_FEATURES : [...DISABLED_FEATURES, PICTURE_FEATURE];
+
   return [
-    ...DISABLED_FEATURES.flatMap((feature) => ["--disable", feature]),
+    ...disabled.flatMap((feature) => ["--disable", feature]),
     "-c",
     "web_search=disabled",
     "-c",
@@ -56,12 +62,13 @@ const EXEC_FLAGS = [
 export function surfaceArguments(
   folders: Readonly<RunFolders>,
   config: Readonly<ResolvedCliConnection>,
+  purpose: Purpose,
 ): Array<string> {
   return [
     ...rootArguments(folders, config),
     "debug",
     "prompt-input",
-    ...sharedArguments(folders),
+    ...sharedArguments(folders, purpose),
     SURFACE_PROMPT,
   ];
 }
@@ -69,14 +76,14 @@ export function surfaceArguments(
 export function taskArguments(
   folders: Readonly<RunFolders>,
   config: Readonly<ResolvedCliConnection>,
+  purpose: Purpose,
 ): Array<string> {
   return [
     "exec",
     ...EXEC_FLAGS,
     ...rootArguments(folders, config),
-    ...sharedArguments(folders),
-    "--output-schema",
-    folders.schemaFile,
+    ...sharedArguments(folders, purpose),
+    ...(purpose === "text" ? ["--output-schema", folders.schemaFile] : []),
     "-",
   ];
 }

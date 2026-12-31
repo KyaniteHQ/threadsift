@@ -17,7 +17,12 @@ import {
   redigestedItem,
 } from "./item-withdrawal.ts";
 import type { EmptiedFor, PostTextCut, Redigested } from "./item-withdrawal.ts";
-import { authorPicturesDropped, itemMediaDropped, mediaDropped } from "./media-removal.ts";
+import {
+  authorPicturesDropped,
+  itemMediaDropped,
+  madePictureDropped,
+  mediaDropped,
+} from "./media-removal.ts";
 import { staleCommentParts } from "./search-comments.ts";
 import {
   itemThreadDropped,
@@ -191,5 +196,6 @@ export function itemRedigested(db: Database, itemId: number, replaced: Readonly<
   return written([
     ...latestThreadMoved(db, itemId, generation),
     ...redigestedItem(db, itemId, { ...replaced, generation }),
+    madePictureDropped(db, itemId),
   ]);
 }

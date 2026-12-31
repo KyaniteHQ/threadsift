@@ -22,10 +22,17 @@ Provider spend and job capacity are protected, but they are not critical.
 
 They skip `guardedFetch`. X and GitHub calls go to fixed hosts. The Grok Bot webhook is an address the owner saves, so it is checked at Save. A POST also refuses a literal private address before it sends. The endpoint of the Daily copy comes from the operator's variables, not from Settings, so a stolen owner session cannot point it elsewhere; its secret key signs each request and is never sent.
 
+## Made pictures
+
+For a picture that Codex makes, the title and the Tags of the Item leave the server and go to OpenAI, also when another Provider writes the Digests. The text, the comments, the address and the Notes stay.
+
+The picture tool of Codex opens any file that its process may read and sends it along, and a title or a Tag can hold a stranger's words. So the whole process runs under Landlock (`boundedArguments`): it can open the system programs, the CLIs, the folder of its own run and the Codex home, and nothing else of the app or the library. No boundary, no picture. The app deletes the pictures of each run from the Codex home, so that the next run cannot send them. When the app is killed during a run, that folder stays.
+
 ## Known limits
 
 The owner accepts these limits and no others.
 
+- The Codex process that makes a picture can read its own login, and Landlock does not limit its network.
 - An owner key can be phished, and nothing locks out guessing.
 - A plug-in runs with the rights of the Instance.
 - A public address that NAT routes back to the host stays reachable.

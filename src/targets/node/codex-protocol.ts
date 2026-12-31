@@ -57,6 +57,7 @@ const PromptInputSchema = z.array(PromptItemSchema).readonly();
 const EventSchema = z
   .looseObject({
     type: z.string(),
+    thread_id: z.string().optional(),
     item: z.looseObject({ type: z.string(), text: z.string().optional() }).readonly().optional(),
     error: z.looseObject({ message: z.string() }).readonly().optional(),
   })
@@ -121,6 +122,14 @@ function lastAnswer(events: Events): string | null {
 
 function failureOf(events: Events): string | null {
   return events.find(({ type }) => type === "turn.failed")?.error?.message ?? null;
+}
+
+export function threadOf(stdout: string): string | undefined {
+  return eventsOf(stdout).find(({ type }) => type === "thread.started")?.thread_id;
+}
+
+export function turnCompleted(stdout: string): boolean {
+  return eventsOf(stdout).some(({ type }) => type === "turn.completed");
 }
 
 const HTTP_STATUS = /unexpected status (\d{3})/u;
@@ -219,4 +228,12 @@ export function loginStatusOf({ code, stderr }: Readonly<ExitedEnd>): SignIn {
   const signedOut = code === 1 && splitLines(stderr).some((line) => line.trim() === NOT_LOGGED_IN);
 
   return signedOut ? "signed-out" : "unknown";
+}
+
+const PLAN_LOGIN = "Logged in using ChatGPT";
+
+export function planLoginOf(end: Readonly<ExitedEnd>): SignIn {
+  const onPlan = splitLines(end.stderr).some((line) => line.trim() === PLAN_LOGIN);
+
+  return end.code === 0 && !onPlan ? "unknown" : loginStatusOf(end);
 }

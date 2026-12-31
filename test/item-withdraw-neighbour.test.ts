@@ -27,6 +27,7 @@ const POST = 1_000_000_000_000_030_000n;
 const pictures = (itemId: number) => `
   insert into media (id, item_id, role, source_url, position, outcome, file_key, content_type, size, alt) values
     (${String(itemId)}01, ${String(itemId)}, 'photo', 'https://pbs.twimg.com/a', 0, 'stored', 'items/${String(itemId)}/a.png', 'image/png', 1, ''),
+    (${String(itemId)}04, ${String(itemId)}, 'photo', 'made:codex', 1000, 'stored', 'items/${String(itemId)}/d.webp', 'image/webp', 1, ''),
     (${String(itemId)}02, ${String(itemId)}, 'author-picture', 'https://pbs.twimg.com/b', 1, 'stored', 'items/${String(itemId)}/b.png', 'image/png', 1, ''),
     (${String(itemId)}03, ${String(itemId)}, 'author-picture', 'https://pbs.twimg.com/c', 2, 'stored', 'items/${String(itemId)}/c.png', 'image/png', 1, '');
   insert into x_authors (item_id, handle, picture_media_id) values
@@ -51,7 +52,7 @@ interface Case {
   readonly placed?: string;
 }
 
-const FULL = { highlights: 5, media: 3, thread_comments: 4, threads: 2, x_authors: 3, x_posts: 3 };
+const FULL = { highlights: 5, media: 4, thread_comments: 4, threads: 2, x_authors: 3, x_posts: 3 };
 
 const WITHDRAWALS: Readonly<Record<string, Case>> = {
   "all content": {
@@ -71,7 +72,7 @@ const WITHDRAWALS: Readonly<Record<string, Case>> = {
           shown,
         }).writes,
       ),
-    left: { highlights: 4, media: 2, thread_comments: 2, x_authors: 2 },
+    left: { highlights: 4, media: 3, thread_comments: 2, x_authors: 2 },
   },
   "a passage": {
     change: (db, { itemId, id, quoted }, shown) =>
@@ -95,7 +96,7 @@ const WITHDRAWALS: Readonly<Record<string, Case>> = {
           shown,
         ).writes,
       ),
-    left: { highlights: 4, media: 1, x_authors: 2, x_posts: 2 },
+    left: { highlights: 4, media: 2, x_authors: 2, x_posts: 2 },
     placed: "comment_id is null and start = 0",
   },
   "a lost Highlight": {
@@ -117,7 +118,7 @@ const WITHDRAWALS: Readonly<Record<string, Case>> = {
         generation: 8,
         comments: { held: held.filter(({ commentId }) => commentId !== null), staying: [] },
       }),
-    left: { thread_comments: 2, threads: 1 },
+    left: { media: 3, thread_comments: 2, threads: 1 },
     placed: "comment_id is not null and status = 'gone'",
   },
 };

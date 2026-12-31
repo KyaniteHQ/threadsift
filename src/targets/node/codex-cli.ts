@@ -3,10 +3,15 @@ import { writeFile } from "node:fs/promises";
 import { refusedAi } from "../../core/contract/ai-contract.ts";
 import type { AiTaskRequest, ResolvedCliConnection } from "../../core/contract/ai-contract.ts";
 import { CODEX_PROVIDER } from "../../core/contract/provider-families.ts";
+import { PROBE_MS } from "../../core/contract/request-waits.ts";
+import type { PictureMaker, PictureRun } from "../../core/kernel/ai-runtime.ts";
 import { loggable, report } from "../../core/kernel/failure-log.ts";
 import { findBinary } from "./cli-process.ts";
+import { boundaryOf, boundedArguments } from "./codex-boundary.ts";
+import type { Boundary } from "./codex-boundary.ts";
 import { codexHomeOf, reserveCodexHome } from "./codex-home.ts";
 import type { CodexHome } from "./codex-home.ts";
+import { takenPicture } from "./codex-pictures.ts";
 import {
   bundledCatalog,
   inRunFolders,
@@ -14,9 +19,10 @@ import {
   surfaceArguments,
   taskArguments,
 } from "./codex-process.ts";
-import type { Installation, RunFolders } from "./codex-process.ts";
-import { loginStatusOf, readOutcome, surfaceOf } from "./codex-protocol.ts";
+import type { Installation, Purpose, RunFolders } from "./codex-process.ts";
+import { loginStatusOf, planLoginOf, readOutcome, surfaceOf } from "./codex-protocol.ts";
 import type { ToollessCatalog } from "./codex-protocol.ts";
+import { inSlot } from "./slots.ts";
 import type { Slots } from "./slots.ts";
 import {
   STDOUT_CAP,
@@ -31,6 +37,9 @@ import type { Attempt, SignIn } from "./slotted-cli.ts";
 
 const BINARY = "codex";
 const SURFACE_MS = 60_000;
+const TURN_MS = 60_000;
+const PICTURE_MS = 5 * 60_000;
+const PICTURE_EFFORT = "low";
 const KEPT_OUTPUT = { cap: STDOUT_CAP, keep: true } as const;
 const RECOMMENDED = { model: "gpt-6.2-sol", effort: "medium" } as const;
 
@@ -38,19 +47,28 @@ export interface CodexEnvironment extends CodexHome {
   readonly path: string;
 }
 
+function notMade(reason: "busy" | "login" | "surface", kind: "failed" | "not-tried") {
+  report("picture-not-made", { reason });
+
+  return { kind };
+}
+
 class CodexCli extends SlottedCli {
   readonly provider = CODEX_PROVIDER;
   readonly recommendation;
   readonly modelList;
+  readonly pictures: PictureMaker | null;
   private readonly installation: Readonly<Installation>;
   private readonly catalog: Readonly<ToollessCatalog>;
 
   constructor(
     installation: Readonly<Installation>,
     catalog: Readonly<ToollessCatalog>,
+    boundary: Readonly<Boundary> | null,
     slots: Slots,
   ) {
     super(slots);
+    this.pictures = boundary === null ? null : (request) => this.picture(boundary, request);
     this.installation = installation;
     this.catalog = catalog;
     this.recommendation =
@@ -69,7 +87,7 @@ class CodexCli extends SlottedCli {
     } as const;
   }
 
-  protected async probe(signal: AbortSignal): Promise<SignIn> {
+  protected async probe(signal: AbortSignal, read = loginStatusOf): Promise<SignIn> {
     const end = await inRunFolders((folders) =>
       spawnCodex(this.installation, folders, ["login", "status"], "", signal, {
         cap: STDOUT_CAP,
@@ -77,7 +95,7 @@ class CodexCli extends SlottedCli {
       }),
     );
 
-    return signInFrom(end, loginStatusOf);
+    return signInFrom(end, read);
   }
 
   protected modelChoice(model: string | null) {
@@ -91,19 +109,16 @@ class CodexCli extends SlottedCli {
     signal: AbortSignal,
   ): Promise<Attempt<Result>> {
     return inRunFolders(async (folders) => {
-      await Promise.all([
-        writeFile(folders.catalogFile, this.catalog.bytes),
-        writeFile(folders.schemaFile, outputSchema(task.schema)),
-      ]);
+      await writeFile(folders.schemaFile, outputSchema(task.schema));
 
-      const unsafe = await this.unsafeSurface(folders, task.config, signal);
+      const unsafe = await this.unsafeSurface(folders, task.config, "text", signal);
 
       if (unsafe !== null) return { result: unsafe, code: null };
 
       const end = await spawnCodex(
         this.installation,
         folders,
-        taskArguments(folders, task.config),
+        taskArguments(folders, task.config, "text"),
         promptOf(task),
         signal,
         KEPT_OUTPUT,
@@ -117,15 +132,60 @@ class CodexCli extends SlottedCli {
     });
   }
 
+  private async picture(boundary: Readonly<Boundary>, request: string): Promise<PictureRun> {
+    const turn = this.stopOn(AbortSignal.timeout(TURN_MS));
+    const run = await inSlot(this.slots, turn, () => this.drawn(boundary, request));
+
+    if (run === null) return notMade("busy", "not-tried");
+
+    return run.kind === "failed" && this.shutdown.signal.aborted ? { kind: "not-tried" } : run;
+  }
+
+  private async drawn(boundary: Readonly<Boundary>, request: string): Promise<PictureRun> {
+    const stop = this.stopOn(AbortSignal.timeout(PICTURE_MS));
+    const probing = AbortSignal.any([stop, AbortSignal.timeout(PROBE_MS)]);
+    const login = await this.probe(probing, planLoginOf);
+
+    if (login === "signed-out") return { kind: "not-tried" };
+
+    if (login === "unknown") return notMade("login", "failed");
+
+    const model = this.recommendation?.model ?? null;
+    const effort = this.modelChoice(model)?.levels.find((level) => level === PICTURE_EFFORT);
+    const config = { kind: "cli", model, effort } as const;
+
+    return inRunFolders(async (folders) => {
+      const unsafe = await this.unsafeSurface(folders, config, "picture", stop);
+
+      if (unsafe !== null) return notMade("surface", "failed");
+
+      const args = taskArguments(folders, config, "picture");
+
+      return takenPicture(this.installation.home, () =>
+        spawnCodex(
+          { ...this.installation, binary: boundary.setpriv },
+          folders,
+          boundedArguments(boundary, this.installation, folders.root, args),
+          request,
+          stop,
+          KEPT_OUTPUT,
+        ),
+      );
+    });
+  }
+
   private async unsafeSurface(
     folders: Readonly<RunFolders>,
     config: ResolvedCliConnection,
+    purpose: Purpose,
     signal: AbortSignal,
   ) {
+    await writeFile(folders.catalogFile, this.catalog.bytes);
+
     const end = await spawnCodex(
       this.installation,
       folders,
-      surfaceArguments(folders, config),
+      surfaceArguments(folders, config, purpose),
       "",
       AbortSignal.any([signal, AbortSignal.timeout(SURFACE_MS)]),
       KEPT_OUTPUT,
@@ -170,5 +230,5 @@ export async function codexCli(environment: Readonly<CodexEnvironment>, slots: S
     return { provider: CODEX_PROVIDER, reason: "catalog-refused" } as const;
   }
 
-  return new CodexCli(installation, catalog, slots);
+  return new CodexCli(installation, catalog, await boundaryOf(environment.path, binary), slots);
 }

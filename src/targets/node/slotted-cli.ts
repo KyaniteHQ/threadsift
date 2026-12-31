@@ -80,8 +80,8 @@ export abstract class SlottedCli implements CliRunner {
   abstract readonly provider: CliProvider;
   abstract readonly recommendation: CliRunner["recommendation"];
   abstract readonly modelList: CliRunner["modelList"];
-  private readonly shutdown = new AbortController();
-  private readonly slots: Slots;
+  protected readonly shutdown = new AbortController();
+  protected readonly slots: Slots;
 
   constructor(slots: Slots) {
     this.slots = slots;
@@ -158,11 +158,15 @@ export abstract class SlottedCli implements CliRunner {
   readonly signedIn = async (): Promise<boolean> =>
     (await this.signIn(this.shutdown.signal)) === "signed-in";
 
+  protected stopOn(signal: AbortSignal): AbortSignal {
+    return AbortSignal.any([signal, this.shutdown.signal]);
+  }
+
   readonly run = async <Result>(
     task: AiTaskRequest<Result>,
     signal: AbortSignal,
   ): Promise<AiExecution<Result>> => {
-    const stop = AbortSignal.any([signal, this.shutdown.signal]);
+    const stop = this.stopOn(signal);
 
     const done = await inSlot(this.slots, stop, () => this.attempt(task, stop));
 

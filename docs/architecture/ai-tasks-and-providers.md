@@ -37,11 +37,19 @@ A Tidying never renames or deletes a Topic or a Tag. It files Items under other 
 
 ## CLI executors
 
-Every call reads other people's text, so the model must have no tools.
+Every call reads other people's text, so the model must have no tools. The one exception is the run that makes a picture: it has the picture tool and nothing else, inside a boundary ([Made pictures](security-model.md#made-pictures)).
 
 - Claude Code runs with `--tools ""`. Do not add `--bare`: it ignores the plan login.
 - Codex has no such switch, so the executor edits its model catalog and checks the loaded tools before each run. Codex also reads `AGENTS.md` and `skills/` from its home, whatever its ignore flags say, so the app reserves both names before the first run.
 - The Codex Provider is for the owner's own server, one login for each Instance, because OpenAI allows an account login only on trusted private infrastructure.
+
+## Made pictures
+
+- A made picture is no AI task and no job: the container's tick makes one as its last step (`makeOwedPicture`), because nobody waits for it and a failure is no alarm. [Jobs, leases and the schedule](jobs-leases-and-the-schedule.md) says when an Item is tried.
+- It is a row of `media` with `MADE_PICTURE` as its address, so Export, Restore, the lists and the removal of an Item know it already. A withdrawal that removes the Digest removes the picture too, and so does the removal of pasted text, because the title came from those words.
+- The file is the proof: a picture in the folder of the run counts, however Codex ended. A completed turn without a usable picture, for any reason and also after an error of the picture service, leaves a `failed` row whose `position` counts these answers. After the third the Item is left alone until the next fetch, which removes the row. A run with no picture and no completed turn, for example at the plan's limit, leaves no row.
+- Codex names its thread at the start of its output and its picture folder after the thread. The app reads and deletes only that folder, because another run of the owner's can draw at the same time.
+- Only a ChatGPT login draws (`planLoginOf`): with an API key each picture would be billed.
 
 ## Grok Bot
 

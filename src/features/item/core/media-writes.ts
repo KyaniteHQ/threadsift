@@ -1,10 +1,11 @@
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, not, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import type { MediaOutcome, MediaRole } from "../../../core/schema/media-tables.ts";
 import { media } from "../../../core/schema/schema.ts";
 import type { MediaRowValue, SavedImages } from "./article-images.ts";
+import { MADE_PICTURE_STORED } from "./media-removal.ts";
 
 const FIELD = (name: string) => sql.raw(`json_extract(value, '$.${name}')`);
 
@@ -50,8 +51,14 @@ export function mediaWrites(
 
   const kept = sql`exists (select 1 from json_each(${json}) where ${FIELD("sourceUrl")} = ${media.sourceUrl})`;
 
+  const pictured = sql`exists (select 1 from json_each(${json}) where ${FIELD("role")} = 'photo' and ${FIELD("outcome")} = 'stored')`;
+
   return [
-    db.delete(media).where(and(eq(media.itemId, itemId), sql`not ${kept}`)),
+    db
+      .delete(media)
+      .where(
+        and(eq(media.itemId, itemId), sql`not ${kept}`, or(pictured, not(MADE_PICTURE_STORED))),
+      ),
     db
       .insert(media)
       .select(

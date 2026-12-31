@@ -15,7 +15,7 @@ import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { anchorSnapshot } from "./highlight-anchoring.ts";
 import { itemInsert } from "./item-insert.ts";
 import { readingStopped } from "./item-reading.ts";
-import { itemMediaDropped } from "./media-removal.ts";
+import { fetchedMediaDropped } from "./media-removal.ts";
 import { storedSequence } from "./publish-sequence.ts";
 import type { ItemAt } from "./publish-sequence.ts";
 import { fetchedThread, settle, staleDigestCleared } from "./settle.ts";
@@ -75,7 +75,7 @@ async function suppliedOutcome(
       closing: [
         staleDigestCleared(db, at.where, null),
         ...readingStopped(db, owner.id),
-        itemMediaDropped(db, owner.id),
+        fetchedMediaDropped(db, owner.id),
       ],
       beforeParts: threadWrites(db, owner, thread),
       afterParts: [],

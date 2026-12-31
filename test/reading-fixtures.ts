@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import type { TestContext } from "vitest";
 
 import { itemRevisions, items } from "../src/core/schema/schema.ts";
+import type { MediaRowValue } from "../src/features/item/core/article-images.ts";
 import { publishFetched } from "../src/features/item/core/item-publish.ts";
 import type { FetchedContent } from "../src/features/item/core/item-publish.ts";
 import { searchRebuilt } from "../src/features/item/core/search-rebuilt.ts";
@@ -91,6 +92,7 @@ export async function published(
   itemId: number,
   content: Found["content"],
   postText: string | null = null,
+  images: ReadonlyArray<MediaRowValue> = [],
 ) {
   const { writes } = await publishFetched(
     core,
@@ -101,7 +103,7 @@ export async function published(
         found: { title: "Fetched", author: null, community: null, content },
       },
       columns: { postText, postTextKey: null },
-      images: [],
+      images,
       files: { written: [], superseded: [] },
       supplied: null,
     },

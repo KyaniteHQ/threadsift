@@ -56,18 +56,18 @@ const RUNNING: Readonly<Record<string, Case>> = {
   "prints more than it may": {
     script: PRINTS_TOO_MUCH_WHEN_TOLD,
     end: "go",
-    expected: { kind: "over-cap" },
+    expected: { kind: "over-cap", stdout: "" },
   },
-  "is stopped": { script: ENDS_WHEN_TOLD, end: "abort", expected: { kind: "aborted" } },
+  "is stopped": { script: ENDS_WHEN_TOLD, end: "abort", expected: { kind: "aborted", stdout: "" } },
   "ignores the request to stop": {
     script: IGNORES_STOP + ENDS_WHEN_TOLD,
     end: "abort",
-    expected: { kind: "aborted" },
+    expected: { kind: "aborted", stdout: "" },
   },
   "ignores the request and leaves a process that holds its output": {
     script: LEAVES_A_HOLDER + IGNORES_STOP + ENDS_WHEN_TOLD,
     end: "abort",
-    expected: { kind: "aborted" },
+    expected: { kind: "aborted", stdout: "" },
   },
 };
 
