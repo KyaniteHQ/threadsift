@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { PROVIDER_FAILURES } from "./digest-failure.ts";
 import { HttpUrlSchema } from "./item-wire.ts";
+import { LibraryNoticeSchema } from "./notice-contract.ts";
 import { X_READER_FAILURES } from "./x-read-note.ts";
 
 export const TRIED_AGAIN = ["unopened", "unreached"] as const;
@@ -53,6 +54,7 @@ export type ServiceTrouble = Readonly<z.infer<typeof ServiceTroubleSchema>>;
 export const WaitingLinksSchema = z.object({
   links: z.array(WaitingLinkSchema).readonly(),
   services: z.array(ServiceTroubleSchema).readonly(),
+  notices: z.array(LibraryNoticeSchema).readonly(),
 });
 
 export type WaitingLinks = Readonly<z.infer<typeof WaitingLinksSchema>>;

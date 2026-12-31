@@ -78,7 +78,11 @@ export function ItemGroups({
 }: Readonly<
   Omit<GroupProps, "eager"> & { ref: RefObject<HTMLDivElement | null>; heading: string | null }
 >) {
-  const eager = useMemo(() => items.slice(0, EAGER_ROWS).map(({ id }) => id), [items]);
+  const covered = shared.openId !== null;
+  const eager = useMemo(
+    () => (covered ? [] : items.slice(0, EAGER_ROWS).map(({ id }) => id)),
+    [covered, items],
+  );
   const grouped = words === null && sort === DEFAULT_SORT;
   const groups = useMemo(
     () =>

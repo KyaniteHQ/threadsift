@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import type { Database } from "../../../core/kernel/database.ts";
+import type { Database, RowsOf } from "../../../core/kernel/database.ts";
 import { withoutImageAttempts } from "../../../core/kernel/markdown-images.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { githubRepos, items } from "../../../core/schema/schema.ts";
@@ -39,11 +39,7 @@ export function comparedReads(db: Database, itemId: number) {
   return [currentItem(db, itemId), ...captureReads(db, itemId)] as const;
 }
 
-type ReadsOf<Statements extends ReadonlyArray<PromiseLike<unknown>>> = {
-  readonly [At in keyof Statements]: Awaited<Statements[At]>;
-};
-
-export type ComparedRows = ReadsOf<ReturnType<typeof comparedReads>>;
+export type ComparedRows = RowsOf<ReturnType<typeof comparedReads>>;
 
 function stableText(text: string | null, itemId: number): string | null {
   return text === null ? null : withoutImageAttempts(text, itemId);

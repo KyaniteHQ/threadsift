@@ -5,6 +5,7 @@ import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts"
 import { exceedsPastedText } from "../../../src/core/contract/pasted-text-contract.ts";
 import { blurOnEscape } from "../base/blur-on-escape.ts";
 import { useFocusOnMount, useGuard } from "../base/use-form.ts";
+import { useLeaveQuestion } from "../base/use-leave-question.ts";
 import { useLoadedDatabase } from "../data/database-context.ts";
 import { sendPastedText } from "../data/keeping-api.ts";
 import { AssertiveNote } from "../kit/Alert.tsx";
@@ -36,6 +37,8 @@ function useDraft({ detail, reload, saved }: FieldProps) {
   const canSave = !busy && !tooLong && draft.trim() !== "";
 
   if (base !== held) setHeld(base);
+
+  useLeaveQuestion(busy || draft !== (base.on.postText ?? ""));
 
   const save = useCallback(() => {
     if (!canSave) return;

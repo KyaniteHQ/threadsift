@@ -9,10 +9,11 @@ import { PROVIDER_FAILURES } from "../contract/digest-failure.ts";
 import type { WaitingLinks } from "../contract/waiting-contract.ts";
 import { X_READER_FAILURES } from "../contract/x-read-note.ts";
 import { owedByProvider } from "../digest-state/digest-sweep.ts";
-import type { Database } from "../kernel/database.ts";
+import type { Ports } from "../kernel/ports.ts";
 import { providerSet } from "../kernel/provider-saved.ts";
 import { items } from "../schema/schema.ts";
 import { waitingRead } from "../waiting-links/waiting-rows.ts";
+import { noticeReads, noticesOf } from "./library-notices.ts";
 
 type Counted = ReadonlyArray<Readonly<{ cause: string | null; waiting: number }>>;
 
@@ -29,8 +30,13 @@ function troubleOf<const Service extends string, const Cause extends string>(
   return known.slice(0, 1).map(({ cause }) => ({ service, cause, waiting }));
 }
 
-export async function whatWaits(db: Database, now: number): Promise<WaitingLinks> {
-  const [links, reads, digests, [credit]] = await db.batch([
+export async function whatWaits(
+  ports: Readonly<Pick<Ports, "config" | "crypto" | "db" | "secrets">>,
+  session: string | undefined,
+  now: number,
+): Promise<WaitingLinks> {
+  const { db } = ports;
+  const [links, reads, digests, [credit], ...rows] = await db.batch([
     waitingRead(db),
     xReadsWaiting(db),
     db
@@ -40,16 +46,16 @@ export async function whatWaits(db: Database, now: number): Promise<WaitingLinks
       .groupBy(items.digestMarker)
       .orderBy(desc(count())),
     xCreditRead(db, now),
+    ...noticeReads(ports, session, now),
   ] as const);
   const days = creditDaysLeft(credit);
 
-  return {
-    links,
-    services: [
-      ...troubleOf("grok-bot", X_READER_FAILURES["grok-bot"], reads),
-      ...troubleOf("x-api", X_READER_FAILURES["x-api"], reads),
-      ...troubleOf("provider", PROVIDER_FAILURES, digests),
-      ...(days === null ? [] : [{ service: "x-credit", days } as const]),
-    ],
-  };
+  const services = [
+    ...troubleOf("grok-bot", X_READER_FAILURES["grok-bot"], reads),
+    ...troubleOf("x-api", X_READER_FAILURES["x-api"], reads),
+    ...troubleOf("provider", PROVIDER_FAILURES, digests),
+    ...(days === null ? [] : [{ service: "x-credit", days } as const]),
+  ];
+
+  return { links, services, notices: await noticesOf(ports, rows, services, now) };
 }

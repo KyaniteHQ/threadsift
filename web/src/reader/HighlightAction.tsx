@@ -208,10 +208,10 @@ function RemoveAction({
     <>
       <NoteText highlight={only} />
       <div className="hl-acts">
+        <NoteButton panel={panel} highlight={only} described={noteIdOf(only)} />
         <RemoveButton panel={panel} highlight={only} described={noteIdOf(only)}>
           {REMOVE_GROUP}
         </RemoveButton>
-        <NoteButton panel={panel} highlight={only} described={noteIdOf(only)} />
         <CopyAction text={only.selector.exact} />
       </div>
     </>

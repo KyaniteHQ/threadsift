@@ -25,7 +25,7 @@
   --lh-label: 1.4; --lh-code: 1.5; --lh-tile: 1.5rem;
   --s0-5: 2px; --s1: 4px; --s1-5: 6px; --s2: 8px; --s3: 12px; --s4: 16px; --s4-5: 20px; --s5: 24px; --s6: 32px;
   --s7: 40px; --s8: 48px; --s9: 64px; --s10: 80px;
-  --target: 44px;
+  --target: 44px; --form-target: var(--target);
   --ctl-h: 34px; --field-h: 40px; --field-h-l: 46px; --search-w: 400px; --model-list-max: calc(var(--target) * 7); --link-pad: 0px;
   --mark: 8px; --ind: 32px; --media-max: 560px;
   --ic-s: 15px; --ic: 18px; --ic-m: 20px;
@@ -123,4 +123,4 @@
 }
 .app[data-bp~="medium"] { --settings-rail: 240px; --settings-gap: var(--s7); }
 .app[data-bp~="narrow"] { --frame-pad: var(--s4); --edge: 20px; --mast-h: 64px; }
-.app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --link-pad: 13px; --ind: 20px; --rd-row-h: 56px; }
+.app[data-bp~="phone"] { --form-target: 48px; --ctl-h: var(--form-target); --field-h: var(--form-target); --field-h-l: var(--form-target); --link-pad: 13px; --ind: 20px; --rd-row-h: 56px; }

@@ -188,9 +188,9 @@ export function NoteBox(props: Parameters<typeof useNoteBox>[0]) {
 
   return (
     <section className="rd-nt">
-      <h3 id={heading} className="rd-h">
+      <h2 id={heading} className="rd-h">
         {NOTE_TITLE}
-      </h3>
+      </h2>
       <NoteField fieldRef={field} note={note} aria-labelledby={heading} onKeyDown={blurOnEscape} />
       <Actions
         offered={offered}

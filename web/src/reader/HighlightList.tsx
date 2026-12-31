@@ -90,7 +90,7 @@ export const HighlightList = memo(function HighlightList({
     <>
       {items.length === 0 && !selectable ? null : (
         <section className="rd-hl">
-          <h3 className="rd-h">{HIGHLIGHTS_TITLE}</h3>
+          <h2 className="rd-h">{HIGHLIGHTS_TITLE}</h2>
           {items.length === 0 ? (
             <p className="hl-none">{NO_HIGHLIGHTS}</p>
           ) : (

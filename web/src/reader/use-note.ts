@@ -6,6 +6,7 @@ import type { NoteView } from "../../../src/core/contract/note-contract.ts";
 import { watchFocus } from "../base/focus-watch.ts";
 import { MESSAGES } from "../base/messages.ts";
 import { useGuard } from "../base/use-form.ts";
+import { useLeaveQuestion } from "../base/use-leave-question.ts";
 import { useLoadedDatabase } from "../data/database-context.ts";
 import { itemNameOf } from "../data/item-text.ts";
 import { putNote } from "../data/keeping-api.ts";
@@ -123,6 +124,7 @@ export function useNote(item: NamedItem, read: Readonly<NoteView>, hooks: Readon
   const shown = view(state);
 
   useAdoptRead(read, dispatch);
+  useLeaveQuestion(shown.dirty || shown.pending);
 
   const save = useCallback(() => {
     if (shown.canSave) send();

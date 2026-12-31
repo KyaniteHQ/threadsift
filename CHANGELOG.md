@@ -75,6 +75,8 @@
 
 ### Changed
 
+- The Reader's title is the page's main heading and its sections follow in order, so a screen reader can jump through them. Each Settings section names itself in the title of the tab. The entries of the Contents are links. The browser's own search finds text in folded replies and unfolds them.
+- On a phone the fields and buttons of a form are a little taller. The box of a Highlight starts with **Add a note**.
 - A Digest says less. It holds a title, a Topic, up to 3 Tags, at most 5 Key points of one sentence each, and at most 3 lines **From the comments**, each saying what one Kept comment adds. A Kept comment shorter than its line shows without one. The Reader leaves out a part with nothing to say, and a post under 600 characters in your language gets no Key points. The list shows no Summary. Items you saved before keep their Key points until their next Digest.
 - The agent reads a whole article, up to 300,000 bytes with its comments, where it read about 14,000.
 - The recommended choice for Claude Code is Sonnet 5.6 at medium effort, and it needs Claude Code 2.1.354 or later. With an older version the recommended choice runs the CLI's own defaults, so update Claude Code in the container and restart it.
@@ -146,6 +148,11 @@
 - The library no longer hides a link that was saved without its text. The row says when the page had no article text, was too large, showed a robot check or answered with an error, and when an article may be cut off. The Reader says how many pictures of an article could not be saved, and when the stored text of an Item is missing.
 - When a new version of a text loses the place of a Highlight, the row and the Reader say how many.
 - The Extension does not save a sign-in page or a robot check, and says when a page had too little text to save as an article.
+- The library page says what only Settings or the log showed before: background work has stopped, the daily copy is refused, late, half set up or gone from the bucket, a saved key or token cannot be opened, sorting or the daily check keeps failing, X bookmarks no longer sync, or the stored text of an Item is missing. A library older than a week without a daily copy gets one reminder.
+- The library page names the number of posts that the daily check removed, and new sign-ins, passkeys and agent tokens, until you dismiss them.
+- The Instance checks once an hour that the newest daily copy is still in the bucket and makes a new one when it is gone. Settings also calls the daily copy late when none was ever stored.
+- When Auto finds a saved X API token or Grok Bot key that cannot be opened, the Item says so instead of staying a bare link.
+- The browser asks before a reload or a closed tab loses a Note or a pasted text that is not saved.
 - A refresh no longer erases an article when the site answers with a page that has no article, such as a sign-in page. The Item keeps its text, title, Highlights and pictures. When a single picture of an article can't be loaded again, the Item keeps the stored one, and the refresh no longer counts the article as changed.
 - Saving a Provider starts the Digests that wait. Before, a Digest that was in a retry pause of the old Provider, up to 6 hours, stayed in it, and Items whose Digest had failed because no Provider was saved or the model was not usable stayed failed. A Restore into an Instance with a Provider starts those Digests too. Saving a new Grok Bot key now also starts the Digests that the old key failed. A refusal of the old key that arrives after the save no longer marks the Digest as failed.
 - When X removes a reply that a waiting Digest task had sent to the Grok Bot, the task ends and a new one starts without the reply. Before, the bot could be handed a task without its text.

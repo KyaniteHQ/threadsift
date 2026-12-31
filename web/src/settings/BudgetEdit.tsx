@@ -1,4 +1,4 @@
-import { useCallback, useId } from "react";
+import { useCallback } from "react";
 
 import type { Token } from "../../../src/core/contract/access-wire.ts";
 import { SETTINGS } from "../base/access-text.ts";
@@ -43,16 +43,15 @@ export function BudgetEdit({
   cancel: () => void;
 }>) {
   const { field, onSubmit } = useBudgetSave(token.budget, save);
-  const questionId = useId();
   useFocusOnMount(field.ref);
   useEscape(cancel);
 
   return (
     <form noValidate className="mt-s2 w-full" onSubmit={onSubmit}>
-      <fieldset className={ASK} aria-labelledby={questionId}>
-        <p id={questionId} className="m-0 text-body">
+      <fieldset className={ASK}>
+        <legend className="text-body">
           {filled(SETTINGS.budgetChangeNamed, { name: token.name })}
-        </p>
+        </legend>
         <SendingContext value={saving}>
           <BudgetField field={field} />
         </SendingContext>

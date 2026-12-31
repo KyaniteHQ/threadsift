@@ -162,6 +162,13 @@ export function copyRemoved(db: Database, id: number, now: number) {
     );
 }
 
+export function copyGone(db: Database, id: number) {
+  return db
+    .update(exportRuns)
+    .set({ copyState: "removed" })
+    .where(and(eq(exportRuns.id, id), eq(exportRuns.copyState, "good")));
+}
+
 export function exportRemoving(db: Database, id: number) {
   return db
     .update(exportRuns)

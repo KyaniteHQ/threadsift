@@ -44,3 +44,7 @@ export function selectById<Table extends NumberedTable, Fields extends SelectedF
 ) {
   return select.from(table).where(eq(table.id, id));
 }
+
+export type RowsOf<Reads extends ReadonlyArray<unknown>> = {
+  readonly [Read in keyof Reads]: Awaited<Reads[Read]>;
+};

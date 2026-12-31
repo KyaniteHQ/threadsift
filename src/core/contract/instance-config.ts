@@ -7,6 +7,7 @@ export interface InstanceConfig {
   readonly restoreRowLimit: number;
   readonly restoreEntryLimit: number;
   readonly openingRequestLimit: number;
+  readonly startedAt: number;
   readonly demoMode: boolean;
   readonly setupCode: string | undefined;
   readonly resetCode: string | undefined;

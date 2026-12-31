@@ -9,6 +9,7 @@ Demo mode publishes the whole library, with Notes, Highlights and addresses, and
 - Setup, sign-in and reset have no lock after failed attempts, because a lock would let anyone shut the owner out. So keys and operator codes must be random.
 - Keys and tokens are stored as SHA-256 digests on purpose: 256 random bits need no slow hash.
 - A session ends 30 days after sign-in and is never renewed.
+- Each sign-in is noted with its time for a week, and the library page names the sign-ins of other sessions, new passkeys and new agent tokens until the owner dismisses them. The note outlives a sign-out, or someone could hide by signing out. A new owner key ends all sessions and removes the notes.
 - A wrong key or code answers 403, not 401, so a browser that is signed in stays signed in.
 
 ## Passkeys

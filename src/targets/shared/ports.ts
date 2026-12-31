@@ -8,7 +8,7 @@ import type { Settings } from "./settings.ts";
 export interface TargetAdapters extends Omit<Ports, "config" | "secrets" | "crypto"> {
   readonly limits: Pick<
     InstanceConfig,
-    "configHome" | "openingRequestLimit" | "restoreEntryLimit" | "restoreRowLimit"
+    "configHome" | "openingRequestLimit" | "restoreEntryLimit" | "restoreRowLimit" | "startedAt"
   >;
 }
 

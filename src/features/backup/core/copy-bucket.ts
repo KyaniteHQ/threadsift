@@ -59,7 +59,7 @@ async function answered(
   return response;
 }
 
-async function storedLength(
+export async function storedLength(
   network: BucketNetwork,
   bucket: CopyBucket,
   url: string,
