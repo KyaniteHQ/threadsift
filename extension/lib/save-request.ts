@@ -9,9 +9,11 @@ import type { SaveState } from "./state.ts";
 
 const SavedSchema = SavedItemResponseSchema.pick({ url: true });
 
+type SavedKind = Extract<SaveState, { readonly itemUrl: string }>["kind"];
+
 type SaveBody = Readonly<Pick<SaveItemInput, "url" | "page">>;
 
-async function stateOf(response: Response, origin: string, body: SaveBody): Promise<SaveState> {
+async function stateOf(response: Response, origin: string, kind: SavedKind): Promise<SaveState> {
   switch (response.status) {
     case 200:
     case 201: {
@@ -27,7 +29,7 @@ async function stateOf(response: Response, origin: string, body: SaveBody): Prom
         return { kind: "failed" };
       }
 
-      return { kind: body.page === undefined ? "saved-link" : "saved", itemUrl };
+      return { kind, itemUrl };
     }
 
     case 429:
@@ -39,14 +41,18 @@ async function stateOf(response: Response, origin: string, body: SaveBody): Prom
   }
 }
 
-export async function send(config: Readonly<Config>, body: SaveBody): Promise<SaveState> {
+export async function send(
+  config: Readonly<Config>,
+  body: SaveBody,
+  kind: SavedKind,
+): Promise<SaveState> {
   const reply = await instanceRequest(config, "/api/v1/items", {
     method: "POST",
     body,
     event: "save-request-failed",
   });
 
-  if (reply.kind === "answered") return stateOf(reply.response, config.origin, body);
+  if (reply.kind === "answered") return stateOf(reply.response, config.origin, kind);
 
   return { kind: reply.failure === "unknown" ? "unreachable" : reply.failure };
 }

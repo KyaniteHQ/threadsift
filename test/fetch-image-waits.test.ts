@@ -11,7 +11,7 @@ import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { ARTICLE } from "./reading-fixtures.ts";
 
-const PICTURES = "![a](https://pictures.invalid/a.png) ![b](https://pictures.invalid/b.png)";
+const PICTURES = `${"Words of the page itself. ".repeat(80)}![a](https://pictures.invalid/a.png) ![b](https://pictures.invalid/b.png)`;
 
 describe("a fetched article whose pictures are slow", () => {
   let instance: Instance;

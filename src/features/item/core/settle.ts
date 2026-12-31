@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
+import { REPLACING_TEXT } from "../../../core/contract/fetch-results.ts";
 import { SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
 import { isRetryable } from "../../../core/contract/read-outcome.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
@@ -71,7 +72,7 @@ export function settle(fetched: Readonly<Concluded>, now: number): Settled {
 
   if (fetched.status === "ok") {
     const { content, ...found } = fetched.found;
-    const settled = { reason: null, fetch: "ok", xNote, fetchedAt: now } as const;
+    const settled = { reason: null, fetch: fetched.doubt ?? "ok", xNote, fetchedAt: now } as const;
 
     if (content === null) return { ...settled, ...found };
 
@@ -109,7 +110,10 @@ export function fetchedThread(
 }
 
 export function reopenedFetch(db: Database, where: SQL) {
-  return db.update(items).set({ reason: null }).where(where);
+  return db
+    .update(items)
+    .set({ reason: null, fetch: sql`nullif(${items.fetch}, ${REPLACING_TEXT})` })
+    .where(where);
 }
 
 export function staleDigestCleared(

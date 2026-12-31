@@ -15,6 +15,7 @@ it("gives back the text file and the images of the content that a new fetch repl
   const itemId = await paste(instance, "replaced", { title: "Replaced", noDigest: true });
 
   await movedToFile(instance, itemId, "A long text. ".repeat(80_000));
+  instance.database.exec("update items set fetch_result = 'replacing' where id = ?", itemId);
   instance.database.exec(
     "insert into media (item_id, role, position, source_url, alt, outcome, file_key, content_type, size) values (?, 'photo', 0, 'https://example.com/a.png', '', 'stored', ?, 'image/png', 1)",
     itemId,

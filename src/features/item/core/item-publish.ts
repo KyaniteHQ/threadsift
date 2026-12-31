@@ -60,6 +60,7 @@ export function publishFetched(
   const { postText, ...settled } = settle(concluded, Date.now());
   const found = threadContentOf(concluded);
   const keepsText = concluded.status === "ok" && concluded.found.content?.kind === "unread";
+  const refusesSent = keepsText && concluded.sent === true;
   const storesText = (postText !== undefined && postText !== null) || found !== null;
 
   const at: ItemAt = {
@@ -68,7 +69,8 @@ export function publishFetched(
   };
   const sequence = {
     fields: { ...settled, ...columns },
-    supplied: storesText || keepsText ? suppliedChangeOf(supplied) : DROP_SUPPLIED,
+    supplied:
+      storesText || (keepsText && !refusesSent) ? suppliedChangeOf(supplied) : DROP_SUPPLIED,
     closing: [pageDiscarded(db, sql`${job.itemId}`)],
     beforeParts: [],
     afterParts: [

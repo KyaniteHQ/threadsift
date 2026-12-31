@@ -8,6 +8,7 @@ import { isGenerated } from "./projection-markers.ts";
 import type { GeneratedProperties } from "./projection-markers.ts";
 import { pictureText } from "./reader-url.ts";
 import { treeNodes } from "./tree-nodes.ts";
+import { wordCount } from "./word-count.ts";
 
 interface HastProperties extends GeneratedProperties {
   readonly alt?: unknown;
@@ -329,10 +330,6 @@ export function projectText(markdown: string): string {
   return textOf(cellsIn(PROCESSOR.runSync(PROCESSOR.parse(markdown))));
 }
 
-const CJK_SCRIPTS = String.raw`\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}`;
-
-const WORDS = new RegExp(`[${CJK_SCRIPTS}]|[^\\s${CJK_SCRIPTS}]+`, "gu");
-
 export function articleWordCount(markdown: string): number {
-  return projectText(markdown).match(WORDS)?.length ?? 0;
+  return wordCount(projectText(markdown));
 }
