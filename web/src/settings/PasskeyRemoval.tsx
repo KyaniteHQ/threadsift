@@ -1,7 +1,7 @@
 import { useCallback, useRef } from "react";
 
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
-import type { PasskeyList } from "../../../src/core/contract/passkey-wire.ts";
+import type { Passkey } from "../../../src/core/contract/passkey-wire.ts";
 import { LOGIN, OWNER_KEY, PASSKEY } from "../base/access-text.ts";
 import { filled } from "../base/filled.ts";
 import { useEscape, useField, useFocusOnMount } from "../base/use-form.ts";
@@ -21,6 +21,7 @@ const PROBLEMS: Readonly<Partial<Record<Refusal, string>>> = {
   "owner-key-changed": LOGIN.changed,
   "passkey-refused": PASSKEY.notConfirmed,
   stopped: PASSKEY.notConfirmed,
+  failed: PASSKEY.removeUnconfirmed,
 };
 
 export function PasskeyRemoval({
@@ -31,7 +32,7 @@ export function PasskeyRemoval({
   unconfirmed,
   cancel,
 }: Readonly<{
-  passkey: PasskeyList["passkeys"][number];
+  passkey: Passkey;
   rpId: string | undefined;
   known: boolean;
   removed: () => Promise<void>;
@@ -53,7 +54,7 @@ export function PasskeyRemoval({
       }
 
       hide();
-      fail(PROBLEMS[kind] ?? PASSKEY.removeUnconfirmed);
+      fail(PROBLEMS[kind] ?? PASSKEY.notRemoved);
 
       if (kind === "failed") await unconfirmed();
     },

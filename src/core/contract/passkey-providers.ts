@@ -1,4 +1,4 @@
-const PASSKEY_PROVIDERS: ReadonlyMap<string, string> = new Map([
+const PASSKEY_PROVIDERS = [
   ["ea9b8d66-4d01-1d21-3ce4-b6b48cb575d4", "Google Password Manager"],
   ["adce0002-35bc-c60a-648b-0b25f1f05503", "Chrome on Mac"],
   ["fbfc3007-154e-4ecc-8c0b-6e020557d7bd", "Apple Passwords"],
@@ -18,8 +18,12 @@ const PASSKEY_PROVIDERS: ReadonlyMap<string, string> = new Map([
   ["f3809540-7f14-49c1-a8b3-8f813b225541", "Enpass"],
   ["fdb141b2-5d84-443e-8a35-4698c205a502", "KeePassXC"],
   ["eaecdef2-1c31-5634-8639-f1cbd9c00a08", "KeePassDX"],
-]);
+] as const;
 
-export function passkeyProvider(aaguid: string | null): string | undefined {
-  return aaguid === null ? undefined : PASSKEY_PROVIDERS.get(aaguid);
+export type PasskeyProvider = (typeof PASSKEY_PROVIDERS)[number][1];
+
+const PROVIDER_OF: ReadonlyMap<string, PasskeyProvider> = new Map(PASSKEY_PROVIDERS);
+
+export function passkeyProvider(aaguid: string | null): PasskeyProvider | undefined {
+  return aaguid === null ? undefined : PROVIDER_OF.get(aaguid);
 }

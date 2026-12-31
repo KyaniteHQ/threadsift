@@ -5,6 +5,7 @@ import {
 } from "../../../src/core/contract/passkey-wire.ts";
 import type {
   OwnerProof,
+  Passkey,
   PasskeyList,
   PasskeySignIn,
 } from "../../../src/core/contract/passkey-wire.ts";
@@ -18,8 +19,6 @@ import {
   keepOnlyPasskeys,
   makeOnDevice,
 } from "./passkey-browser.ts";
-
-type Passkey = PasskeyList["passkeys"][number];
 
 export type OwnerSays = { readonly currentKey: string } | "with-passkey";
 
@@ -52,13 +51,14 @@ const askedOf = async (response: Response) => ({
 
 async function answerFrom(
   asked: Awaited<ReturnType<typeof askedOf>>,
-  waiting?: "autofill",
+  autofill?: AbortSignal,
 ): Promise<
   | Extract<Awaited<ReturnType<typeof askDevice>>, { kind: "already" | "stopped" }>
   | { readonly kind: "made"; readonly answer: PasskeySignIn }
 > {
   const { options } = asked;
-  const made = await askDevice(options, waiting);
+  if (autofill?.aborted === true) return { kind: "stopped" };
+  const made = await askDevice(options, autofill);
   if (made.kind !== "made") return made;
   const { challenge } = options;
 
@@ -68,10 +68,11 @@ async function answerFrom(
   };
 }
 
-export async function signInWithPasskey(waiting?: "autofill") {
+export async function signInWithPasskey(autofill?: AbortSignal) {
   const asked = await askAccess("/api/login/passkey/challenge", {}, askedOf);
+  if (asked.kind === "failed") return { kind: "not-asked" } as const;
   if (asked.kind !== "asked") return asked;
-  const made = await answerFrom(asked, waiting);
+  const made = await answerFrom(asked, autofill);
   if (made.kind !== "made") return made;
 
   const result = await askAccess("/api/login/passkey", made.answer, noContentAnswer);
@@ -86,6 +87,7 @@ async function proofOf(owner: OwnerSays, removes: number | null) {
   if (owner !== "with-passkey") return { kind: "proven", proof: owner } as const;
 
   const asked = await askAccess("/api/passkeys/confirm", { removes }, askedOf, { signsOut: true });
+  if (asked.kind === "failed") return { kind: "not-asked" } as const;
   if (asked.kind !== "asked") return asked;
   const made = await answerFrom(asked);
 
@@ -117,7 +119,7 @@ async function makeAndStore(proof: OwnerProof, quiet: boolean) {
   if (asked.kind !== "asked") return asked;
 
   const { options } = asked;
-  const made = await makeOnDevice(options, quiet ? "quiet-add" : undefined);
+  const made = await makeOnDevice(options, quiet);
   if (made.kind !== "made") return made;
 
   const { challenge } = options;
@@ -134,7 +136,7 @@ async function makeAndStore(proof: OwnerProof, quiet: boolean) {
 
   await forgetPasskey(options.rp.id, id);
 
-  return stored;
+  return { kind: "not-stored" } as const;
 }
 
 async function whileAdding<Result>(add: () => Promise<Result>): Promise<Result> {
@@ -158,7 +160,7 @@ export function addPasskey(owner: OwnerSays) {
 }
 
 export async function addPasskeyQuietly(currentKey: string): Promise<void> {
-  if (!(await browserCan("conditionalCreate"))) return;
+  if ((await browserCan("conditionalCreate")) !== true) return;
 
   await whileAdding(() => makeAndStore({ currentKey }, true));
 }

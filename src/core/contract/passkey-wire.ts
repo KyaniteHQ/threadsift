@@ -137,6 +137,8 @@ export const PasskeyListSchema = z.object({
   passkeys: z.array(PasskeySchema).readonly(),
 });
 
+export type Passkey = z.infer<typeof PasskeySchema>;
+
 export type PasskeyList = z.infer<typeof PasskeyListSchema>;
 
 export type NewPasskey = z.infer<typeof AddPasskeyRequestSchema>;

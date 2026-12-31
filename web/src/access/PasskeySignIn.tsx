@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 
-import { PASSKEY } from "../base/access-text.ts";
+import { LOGIN, PASSKEY } from "../base/access-text.ts";
 import { useGuard } from "../base/use-form.ts";
 import { signInWithPasskey } from "../data/passkey-api.ts";
 import { Alert } from "../kit/Alert.tsx";
@@ -12,6 +12,8 @@ const PROBLEMS: Readonly<Partial<Record<SignInEnd, string>>> = {
   "passkey-unknown": PASSKEY.unknown,
   "passkey-removed": PASSKEY.unknown,
   stopped: PASSKEY.stopped,
+  "not-asked": LOGIN.failed,
+  failed: LOGIN.failed,
 };
 
 export function PasskeySignIn({ signedIn }: Readonly<{ signedIn: () => void }>) {

@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 
 import { passkeyProvider } from "../../../src/core/contract/passkey-providers.ts";
-import type { PasskeyList } from "../../../src/core/contract/passkey-wire.ts";
+import type { Passkey } from "../../../src/core/contract/passkey-wire.ts";
 import { PASSKEY } from "../base/access-text.ts";
 import { filled } from "../base/filled.ts";
 import { ageLabel } from "../base/saved-label.ts";
@@ -10,16 +10,15 @@ import { useFocusOnMount } from "../base/use-form.ts";
 import { Icon } from "../kit/Icon.tsx";
 import { SETTING_ACTIONS, SETTING_NAME, SETTING_NOTE } from "../kit/SettingParts.tsx";
 import { QUIET_BUTTON } from "../kit/SwapButton.tsx";
-import { providerIcon } from "./passkey-icons.ts";
+import { PROVIDER_ICONS } from "./passkey-icons.ts";
 import { PasskeyRemoval } from "./PasskeyRemoval.tsx";
 import { PasskeyRename } from "./PasskeyRename.tsx";
-
-type Passkey = PasskeyList["passkeys"][number];
 
 type Open = "none" | "removing" | "renaming";
 
 function ProviderIcon({ aaguid }: Readonly<{ aaguid: string | null }>) {
-  const picture = providerIcon(passkeyProvider(aaguid));
+  const provider = passkeyProvider(aaguid);
+  const picture = provider === undefined ? undefined : PROVIDER_ICONS[provider];
 
   return (
     <span className="passkey-icon" data-picture={picture === undefined ? undefined : ""}>
@@ -152,7 +151,13 @@ export function PasskeyRow({
               cancel={close}
             />
           ) : (
-            <PasskeyRename id={id} name={name} renamed={renamed} cancel={close} />
+            <PasskeyRename
+              id={id}
+              name={name}
+              renamed={renamed}
+              unconfirmed={changed}
+              cancel={close}
+            />
           )}
         </div>
       )}

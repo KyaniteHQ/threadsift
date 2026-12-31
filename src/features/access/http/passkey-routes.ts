@@ -104,7 +104,7 @@ const removeRoute = createRoute({
     ...accessRefusals(OWNER),
     204: noContent("The passkey is gone."),
     403: errorBody("The owner key or the passkey was refused, or the caller used an agent token."),
-    409: errorBody("The owner key, the session or the passkey changed while this call ran."),
+    409: errorBody("The owner key or session changed while this call ran."),
   },
 });
 

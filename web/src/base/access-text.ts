@@ -65,6 +65,7 @@ export const PASSKEY = {
   adding: "Adding…",
   cancelled: "No passkey was added. Try again.",
   already: "This passkey provider already has a passkey for this instance.",
+  notAdded: "Couldn’t add a passkey. Try again.",
   addRefused:
     "Couldn’t add that passkey. If your password manager saved it, delete it there. Then try again.",
   addUnconfirmed:
@@ -75,6 +76,7 @@ export const PASSKEY = {
     "Remove {name}? It can’t sign in after that. Browsers that are signed in stay signed in until you press Sign out of every browser.",
   removeConfirm: "Remove passkey",
   removing: "Removing…",
+  notRemoved: "Couldn’t remove the passkey. Try again.",
   removeUnconfirmed:
     "Couldn’t confirm whether the passkey was removed. Check the list before you try again.",
   listFailed: "Couldn’t load the passkeys. Reload the page.",

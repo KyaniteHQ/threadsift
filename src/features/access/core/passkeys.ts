@@ -238,7 +238,9 @@ export async function removePasskey(
     evenIfOvertaken(ports.db.delete(passkeys).where(eq(passkeys.id, id))),
   ]);
 
-  return removed ? "removed" : refused("owner-key-changed");
+  if (removed) return "removed";
+
+  return "passkey" in proof ? refused("passkey-refused") : refused("owner-key-changed");
 }
 
 export async function renamePasskey(

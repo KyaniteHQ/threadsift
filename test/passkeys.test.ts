@@ -330,7 +330,7 @@ describe("a passkey of this address confirms one change in place of the owner ke
     const removal = await confirmed(device, newest.id);
     assert.equal(await remove(oldest.id, removal), "passkey-refused");
     assert.equal(await remove(newest.id, removal), "ok");
-    assert.equal(await remove(newest.id, removal), "owner-key-changed");
+    assert.equal(await remove(newest.id, removal), "passkey-refused");
     const left = await saved();
     assert.deepEqual(
       left.map(({ id }) => id),
@@ -379,7 +379,7 @@ describe("a passkey of this address confirms one change in place of the owner ke
     beforeNextBatch(async (db) => {
       await db.update(owner).set({ keyDigest: "another" });
     });
-    assert.equal(await remove(id, removal), "owner-key-changed");
+    assert.equal(await remove(id, removal), "passkey-refused");
     assert.equal((await saved()).length, 1);
   });
 });

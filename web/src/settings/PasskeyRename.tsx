@@ -22,17 +22,32 @@ export function PasskeyRename({
   id,
   name,
   renamed,
+  unconfirmed,
   cancel,
-}: Readonly<{ id: number; name: string; renamed: () => Promise<void>; cancel: () => void }>) {
+}: Readonly<{
+  id: number;
+  name: string;
+  renamed: () => Promise<void>;
+  unconfirmed: () => Promise<void>;
+  cancel: () => void;
+}>) {
   const form = useRef<HTMLFormElement>(null);
   const field = useField(name);
   const { value, fail } = field;
   const run = useCallback(async () => {
     fail(null);
-    if (value.trim() === "") fail(PASSKEY.nameWrong);
-    else if ((await renamePasskey(id, value)).kind === "ok") await renamed();
-    else fail(PASSKEY.renameFailed);
-  }, [fail, id, renamed, value]);
+    if (value.trim() === "") {
+      fail(PASSKEY.nameWrong);
+      return;
+    }
+    if ((await renamePasskey(id, value)).kind === "ok") {
+      await renamed();
+      return;
+    }
+
+    fail(PASSKEY.renameFailed);
+    await unconfirmed();
+  }, [fail, id, renamed, unconfirmed, value]);
   const { busy, onSubmit } = useSubmit(run);
   useFocusOnMount(field.ref);
   useEscape(cancel, form, !busy);

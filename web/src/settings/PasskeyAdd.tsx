@@ -19,13 +19,15 @@ const PROBLEMS: Readonly<Partial<Record<Refusal, string>>> = {
   already: PASSKEY.already,
   stopped: PASSKEY.cancelled,
   failed: PASSKEY.addUnconfirmed,
+  "not-stored": PASSKEY.addRefused,
+  "passkey-refused": PASSKEY.notConfirmed,
 };
 
 function NoOwnStore() {
   const [missing, setMissing] = useState(false);
   useEffect(() => {
     const look = async () => {
-      setMissing(!(await browserCan("passkeyPlatformAuthenticator")));
+      setMissing((await browserCan("passkeyPlatformAuthenticator")) === false);
     };
     void look();
   }, []);
@@ -47,7 +49,7 @@ export function PasskeyAdd({
       hide();
 
       if (kind === "ok") clear();
-      else fail(PROBLEMS[kind] ?? PASSKEY.addRefused);
+      else fail(PROBLEMS[kind] ?? PASSKEY.notAdded);
 
       if (kind === "ok" || kind === "failed") await added();
     },

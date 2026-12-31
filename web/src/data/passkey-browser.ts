@@ -3,11 +3,9 @@ import type { z } from "zod";
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
 import { MadePasskeySchema, PasskeyAnswerSchema } from "../../../src/core/contract/passkey-wire.ts";
 
-type Waiting = "autofill" | "quiet-add";
-
 const QUIET_ADD_MS = 30_000;
 
-let waiting: { readonly kind: Waiting; readonly controller: AbortController } | null = null;
+let waiting: AbortController | null = null;
 
 export function supportsPasskeys(): boolean {
   return (
@@ -19,33 +17,23 @@ export function supportsPasskeys(): boolean {
 
 export async function browserCan(
   capability: "conditionalGet" | "conditionalCreate" | "passkeyPlatformAuthenticator",
-): Promise<boolean> {
-  if (!supportsPasskeys() || !("getClientCapabilities" in PublicKeyCredential)) return false;
+): Promise<boolean | undefined> {
+  if (!supportsPasskeys() || !("getClientCapabilities" in PublicKeyCredential)) return undefined;
 
   try {
-    return (await PublicKeyCredential.getClientCapabilities())[capability] === true;
+    return (await PublicKeyCredential.getClientCapabilities())[capability];
   } catch {
-    return false;
+    return undefined;
   }
 }
 
-export function stopWaiting(kind?: Waiting): void {
-  if (waiting === null || (kind !== undefined && waiting.kind !== kind)) return;
+function backgroundOptions(until: AbortSignal | undefined) {
+  waiting?.abort();
+  waiting = until === undefined ? null : new AbortController();
 
-  waiting.controller.abort();
-  waiting = null;
-}
-
-function waitAs(kind: Waiting | undefined): AbortSignal | undefined {
-  stopWaiting();
-  if (kind === undefined) return undefined;
-
-  const controller = new AbortController();
-  waiting = { kind, controller };
-
-  return kind === "autofill"
-    ? controller.signal
-    : AbortSignal.any([controller.signal, AbortSignal.timeout(QUIET_ADD_MS)]);
+  return waiting === null || until === undefined
+    ? {}
+    : { signal: AbortSignal.any([waiting.signal, until]), mediation: "conditional" as const };
 }
 
 async function answered<Answer>(ask: () => Promise<Credential | null>, answer: z.ZodType<Answer>) {
@@ -62,16 +50,9 @@ async function answered<Answer>(ask: () => Promise<Credential | null>, answer: z
   }
 }
 
-function backgroundOptions(kind: Waiting | undefined) {
-  const signal = waitAs(kind);
-
-  return signal === undefined ? {} : { signal, mediation: "conditional" as const };
-}
-
-export function askDevice(options: PublicKeyCredentialRequestOptionsJSON, kind?: "autofill") {
+export function askDevice(options: PublicKeyCredentialRequestOptionsJSON, autofill?: AbortSignal) {
   const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(options);
-
-  const background = backgroundOptions(kind);
+  const background = backgroundOptions(autofill);
 
   return answered(
     () => navigator.credentials.get({ publicKey, ...background }),
@@ -79,10 +60,9 @@ export function askDevice(options: PublicKeyCredentialRequestOptionsJSON, kind?:
   );
 }
 
-export function makeOnDevice(options: PublicKeyCredentialCreationOptionsJSON, kind?: "quiet-add") {
+export function makeOnDevice(options: PublicKeyCredentialCreationOptionsJSON, quiet: boolean) {
   const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(options);
-
-  const background = backgroundOptions(kind);
+  const background = backgroundOptions(quiet ? AbortSignal.timeout(QUIET_ADD_MS) : undefined);
 
   return answered(
     () => navigator.credentials.create({ publicKey, ...background }),
