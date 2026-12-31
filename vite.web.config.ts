@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { Features } from "lightningcss";
 import { defineConfig } from "vite";
+import type { Plugin } from "vite";
 
 import manifest from "./package.json" with { type: "json" };
 import { themeScriptPlugin } from "./tools/theme-script.ts";
@@ -24,6 +25,22 @@ const PRIVATE_FILES = [
 
 const SHARED = /\/(web\/src|design\/system|src\/core\/contract)\//u;
 
+const ENTITY_DECODER = "decode-named-character-reference";
+
+function entitiesFromTable(): Plugin {
+  return {
+    name: "threadsift-entities-from-table",
+    enforce: "pre",
+    async resolveId(source, importer, options) {
+      if (source !== ENTITY_DECODER) return null;
+
+      const found = await this.resolve(source, importer, { ...options, skipSelf: true });
+
+      return found === null ? null : { ...found, id: found.id.replace("index.dom.js", "index.js") };
+    },
+  };
+}
+
 export default defineConfig({
   publicDir: "web/public",
   optimizeDeps: { entries: ["index.html"] },
@@ -33,6 +50,7 @@ export default defineConfig({
     tailwindcss({ optimize: false }),
     themeScriptPlugin(),
     workerHeadersPlugin(),
+    entitiesFromTable(),
     {
       name: "threadsift-font-licenses",
       applyToEnvironment: ({ name }) => name === "client",

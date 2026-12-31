@@ -11,15 +11,16 @@ const OWNER = access("owner", { cache: "no-store" });
 
 const LOGGED_AT_ONCE = 10;
 
-const BrowserReportSchema = z.looseObject({
+const BrowserReportSchema = z.object({
   type: z.string(),
   url: z.string().default(""),
   body: z
-    .looseObject({
-      effectiveDirective: z.string().optional(),
-      id: z.string().optional(),
-      reason: z.string().optional(),
-      blockedURL: z.string().optional(),
+    .object({
+      effectiveDirective: z.string().nullish(),
+      featureId: z.string().nullish(),
+      id: z.string().nullish(),
+      reason: z.string().nullish(),
+      blockedURL: z.string().nullish(),
       sourceFile: z.string().nullish(),
       lineNumber: z.number().nullish(),
     })
@@ -29,20 +30,20 @@ const BrowserReportSchema = z.looseObject({
 
 type BrowserReport = z.output<typeof BrowserReportSchema>;
 
-const PAGE_ADDRESS = /^https?:/u;
+const EXTENSION = /^[a-z-]+-extension\b/u;
 
 function pathOf(address: string): string {
   return URL.parse(address)?.pathname ?? "";
 }
 
 function fromExtension({ body: { sourceFile } }: BrowserReport): boolean {
-  return URL.canParse(sourceFile ?? "") && !PAGE_ADDRESS.test(sourceFile ?? "");
+  return EXTENSION.test(sourceFile ?? "");
 }
 
 function logReport({ type, url, body }: BrowserReport): void {
   report("browser-report", {
     type: loggable(type),
-    about: loggable(body.effectiveDirective ?? body.id ?? body.reason ?? ""),
+    about: loggable(body.effectiveDirective ?? body.featureId ?? body.id ?? body.reason ?? ""),
     blocked: loggable(body.blockedURL ?? ""),
     page: loggable(pathOf(url)),
     source: loggable(pathOf(body.sourceFile ?? "")),
