@@ -33,6 +33,16 @@
   text-wrap: pretty;
   white-space: pre-wrap;
 }
+.hp-open:has(~ .hp-note) {
+  position: relative;
+  min-block-size: 0;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: calc(var(--s1-5) * -1) 0;
+  }
+}
 .hp-note {
   b {
     margin-inline-end: var(--s1-5);
@@ -43,8 +53,13 @@
     white-space: pre-wrap;
   }
 }
-.hp-gone {
+.hp-entry > p {
   margin: var(--s1-5) 0 0;
+}
+p.hp-note {
+  padding-block-end: var(--s1);
+}
+.hp-gone {
   color: var(--warn);
 }
 .hp-from {
@@ -79,7 +94,7 @@
   }
 }
 .hp-open:hover .hp-quote,
-.hp-note:hover span,
+.hp-open:hover > span,
 .hp-from:hover strong {
   text-decoration: underline 1px;
   text-underline-offset: 0.2em;

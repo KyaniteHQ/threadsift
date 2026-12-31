@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 
+import { parseHTML } from "linkedom";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
+import { NOTHING } from "../src/core/contract/nothing.ts";
 import { SECOND_MS } from "../src/core/contract/time-units.ts";
+import { NavigateContext } from "../web/src/base/navigate-context.ts";
+import { HighlightEntry } from "../web/src/highlights/HighlightEntry.tsx";
 import { keepAt, keepNote, pageOf, entryLines } from "./highlights-page-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste, SAVED_THREAD } from "./library-fixtures.ts";
@@ -122,5 +128,25 @@ describe("the Highlights page lists every Highlight and every Item Note newest f
       answers.map((answer) => entryLines(answer)),
       cases.map(([, expected]) => expected),
     );
+  });
+
+  it("shows the note that a search found under its quote, outside the link that the quote names", async () => {
+    const [found] = (await pageOf(instance, "?q=wombat")).entries;
+
+    assert.ok(found !== undefined);
+
+    const { document } = parseHTML(
+      renderToStaticMarkup(
+        createElement(
+          NavigateContext,
+          { value: NOTHING },
+          createElement(HighlightEntry, { entry: found }),
+        ),
+      ),
+    );
+    const link = document.querySelector("a");
+
+    assert.equal(link?.textContent, "bilby passage");
+    assert.equal(link.nextElementSibling?.textContent, "Note ask the wombat");
   });
 });
