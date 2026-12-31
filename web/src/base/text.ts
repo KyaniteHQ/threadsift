@@ -6,6 +6,7 @@ import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { WaitReason } from "../../../src/core/contract/job-contract.ts";
 import type { SharedKey } from "../../../src/core/contract/look-contract.ts";
 import type { UnsavedCode } from "../../../src/core/contract/waiting-contract.ts";
+import { WAITING_TRIED_HOURS } from "../../../src/core/contract/waiting-tries-span.ts";
 import type { XReadNote } from "../../../src/core/contract/x-read-note.ts";
 import { filled } from "./filled.ts";
 import { plural } from "./plural.ts";
@@ -131,7 +132,7 @@ const NOTICE_DETAILS: Readonly<Partial<Record<NoticeKey, string>>> = {
     "Nothing was saved. Press Try again after the restore finishes, or cancel it under Backup in Settings.",
   private: "This address isn’t reachable from the public internet, so Threadsift won’t fetch it.",
   gone: "Nothing was saved. The link is under Waiting links in the library, where you can fix or remove it.",
-  waiting: "Couldn’t open this link. Threadsift tries again for a day and saves it when it opens.",
+  waiting: `Couldn’t open this link. Threadsift tries again for ${String(WAITING_TRIED_HOURS)} hours and saves it when it opens.`,
   overtaken: "This waiting link was removed or changed at the same time.",
 };
 
@@ -244,7 +245,7 @@ export const CLOSE_LABEL = "Close";
 export const RESET_LABEL = "Reset look";
 
 export const RESET_NOTE =
-  "Other signed-in browsers get the defaults on their next load. Theme and Sort order stay the same.";
+  "Other signed-in browsers get the defaults when Threadsift is opened or seen again there. Theme and Sort order stay the same.";
 
 export const NOT_SAVED: Readonly<Record<SharedKey, string>> = {
   style: "Couldn’t save Style. Choose it again.",

@@ -11,7 +11,13 @@ export function daysBetween(savedAt: number, now: number): number {
   const savedUtc = Date.UTC(savedDay.getFullYear(), savedDay.getMonth(), savedDay.getDate());
   const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
 
-  return Math.round((todayUtc - savedUtc) / DAY_MS);
+  const days = Math.round((todayUtc - savedUtc) / DAY_MS);
+
+  return days === -1 ? 0 : days;
+}
+
+export function isSameDay(at: number, now: number): boolean {
+  return new Date(at).toDateString() === new Date(now).toDateString();
 }
 
 function isSameYear(at: number, now: number): boolean {
@@ -38,7 +44,7 @@ export function ageLabel(savedAt: number, now: number): string {
   const sameYear = isSameYear(savedAt, now);
   const days = daysBetween(savedAt, now);
 
-  if (sameYear && days === 0) {
+  if (days === 0) {
     return "today";
   }
 

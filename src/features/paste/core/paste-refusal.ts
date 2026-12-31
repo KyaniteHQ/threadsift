@@ -21,6 +21,7 @@ import { PAGE_BYTES } from "../../../core/contract/supplied-page.ts";
 import type { PageRefusal } from "../../../core/contract/supplied-page.ts";
 import { isTriedAgain } from "../../../core/contract/waiting-contract.ts";
 import type { TRIED_AGAIN, WaitingState } from "../../../core/contract/waiting-contract.ts";
+import { WAITING_TRIED_HOURS } from "../../../core/contract/waiting-tries-span.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { retryAfterSeconds } from "../../access/core/agent-token-budget.ts";
 import type { UnknownToken } from "../../access/core/agent-token-budget.ts";
@@ -41,8 +42,7 @@ const GONE = {
   refused: "url: the link leads to an address that is not globally reachable",
 } as const satisfies Readonly<Record<Exclude<WaitingState, (typeof TRIED_AGAIN)[number]>, string>>;
 
-const WAITING =
-  "Not saved yet: the link did not open. Threadsift tries again for a day and saves it when it opens.";
+const WAITING = `Not saved yet: the link did not open. Threadsift tries again for ${String(WAITING_TRIED_HOURS)} hours and saves it when it opens.`;
 
 const OVERTAKEN =
   "Another request removed or changed this Waiting link while it was opened, so nothing was saved. Send the link again to save it.";

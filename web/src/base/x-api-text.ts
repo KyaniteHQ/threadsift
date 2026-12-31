@@ -1,4 +1,14 @@
-import { MICROS_PER_USD, X_API_POST_MICROS } from "../../../src/core/contract/x-api-contract.ts";
+import { MINUTE_MS } from "../../../src/core/contract/time-units.ts";
+import {
+  MICROS_PER_USD,
+  X_API_CHECK_LIMIT_MAX_MICROS,
+  X_API_DAY_LIMIT_MAX_MICROS,
+  X_API_DAY_LIMIT_MIN_MICROS,
+  X_API_ITEM_LIMIT_MAX_MICROS,
+  X_API_ITEM_LIMIT_MIN_MICROS,
+  X_API_POST_MICROS,
+  X_CHECK_RETRY_MS,
+} from "../../../src/core/contract/x-api-contract.ts";
 import type {
   XCheckFailure,
   XApiVerifyRefusal,
@@ -6,6 +16,19 @@ import type {
 } from "../../../src/core/contract/x-api-contract.ts";
 import type { XStoppedReadNote } from "../../../src/core/contract/x-read-note.ts";
 import { filled } from "./filled.ts";
+
+const PLAIN_AMOUNT = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 6,
+  trailingZeroDisplay: "stripIfInteger",
+});
+
+const range = (minMicros: number, maxMicros: number) =>
+  `${PLAIN_AMOUNT.format(minMicros / MICROS_PER_USD)} to ${PLAIN_AMOUNT.format(maxMicros / MICROS_PER_USD)} USD`;
+
+const ITEM_RANGE = range(X_API_ITEM_LIMIT_MIN_MICROS, X_API_ITEM_LIMIT_MAX_MICROS);
+const DAY_RANGE = range(X_API_DAY_LIMIT_MIN_MICROS, X_API_DAY_LIMIT_MAX_MICROS);
+const CHECK_RANGE = range(X_API_POST_MICROS, X_API_CHECK_LIMIT_MAX_MICROS);
 
 export const X_API_TEXT = {
   paidLabel: "X API (paid)",
@@ -25,8 +48,7 @@ export const X_API_TEXT = {
   verifyToken: "Verify token",
   saveLimits: "Save limits",
   checkLimit: "Daily check limit (USD)",
-  checkError:
-    "Enter a daily check limit from {checkMin} to 100 USD. Use a period or comma, with up to 6 decimal places.",
+  checkError: `Enter a daily check limit from ${CHECK_RANGE}. Use a period or comma, with up to 6 decimal places.`,
   checkHelp:
     "The daily check runs once per UTC day. It removes the content of posts X no longer shows, which leaves link-only items, and rereads edited posts. It reserves {batchPrice} per stored post, then counts what X bills. After an interrupted run, that day’s count can differ from X’s bill. A post deleted up to an hour before the check may stay until the next day. Check now looks for the same posts but not for edits. It costs {price} per post X still shows. Both use the daily check limit, which is separate from the reading limit.",
   checkNow: "Check now",
@@ -44,7 +66,7 @@ export const X_API_TEXT = {
     "X didn’t finish in time, so the daily check runs in two parts. This one checked posts older than a year.",
   partRecent:
     "X didn’t finish in time, so the daily check runs in two parts. This one checked posts newer than a year.",
-  retryHourly: "The daily check tries again within the hour.",
+  retryHourly: `The daily check tries again within ${String(X_CHECK_RETRY_MS / MINUTE_MS)} minutes.`,
   checkRestoring:
     "Check now couldn’t start during a restore. Try again after it finishes, or cancel it under Backup in Settings.",
   checkReplaced:
@@ -66,15 +88,11 @@ export const X_API_TEXT = {
   dayFull: "Verify token can’t run because today’s UTC day limit has less than {cost} left.",
   readsWait:
     "Today’s remaining limit is below the per-item limit. Paid X API reads that need more than what’s left wait until the next UTC day or until you raise the limit.",
-  itemHelp: "The most one item can cost per UTC day, from 0.10 to 10 USD.",
-  dayHelp:
-    "The most that reading X links can cost per UTC day, from 0.30 to 100 USD and at least the per-item limit. {spent} counted today.",
-  checkLimitHelp:
-    "The most that the daily check and Check now can cost per UTC day, from {checkMin} to 100 USD. {spent} counted today. With the reading limit, this instance can spend at most {total} on X per UTC day.",
-  itemError:
-    "Enter an item limit from 0.10 to 10 USD. Use a period or comma, with up to 6 decimal places.",
-  dayError:
-    "Enter a UTC day limit from 0.30 to 100 USD that is at least the item limit. Use a period or comma, with up to 6 decimal places.",
+  itemHelp: `The most one item can cost per UTC day, from ${ITEM_RANGE}.`,
+  dayHelp: `The most that reading X links can cost per UTC day, from ${DAY_RANGE} and at least the per-item limit. {spent} counted today.`,
+  checkLimitHelp: `The most that the daily check and Check now can cost per UTC day, from ${CHECK_RANGE}. {spent} counted today. With the reading limit, this instance can spend at most {total} on X per UTC day.`,
+  itemError: `Enter an item limit from ${ITEM_RANGE}. Use a period or comma, with up to 6 decimal places.`,
+  dayError: `Enter a UTC day limit from ${DAY_RANGE} that is at least the item limit. Use a period or comma, with up to 6 decimal places.`,
   limitsChanged:
     "The limits changed in another tab or on another device. Check the values and save again.",
   saveUnconfirmed:
@@ -190,11 +208,8 @@ export const CHECK_REASONS = {
   "api-unreachable": VERIFY_REFUSALS["api-unreachable"],
 } as const satisfies Readonly<Record<XCheckFailure, string>>;
 
-export const CHECK_MIN = xAmount(X_API_POST_MICROS);
-
 export function checkLimitHelp(spend: Readonly<XApiSettingsView>) {
   return filled(X_API_TEXT.checkLimitHelp, {
-    checkMin: CHECK_MIN,
     spent: xAmount(spend.check.spentTodayMicros),
     total: xAmount(spend.dayLimitMicros + spend.checkLimitMicros),
   });

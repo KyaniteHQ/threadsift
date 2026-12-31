@@ -74,7 +74,6 @@ export function LoadedList({
         ref={rows}
         items={items}
         sort={filters.sort}
-        loadedAt={list.loadedAt}
         words={list.search?.words ?? null}
         heading={searchHeading(list)}
         shared={shared}

@@ -6,6 +6,7 @@ import {
   HighlightsPageResponseSchema,
 } from "../../../src/core/contract/highlights-page-wire.ts";
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
+import { ITEMS_PATH } from "../../../src/core/contract/item-path.ts";
 import {
   ItemDetailResponseSchema,
   ItemListResponseSchema,
@@ -67,8 +68,6 @@ function filteredReads<Query extends Filters>() {
       parsedFrom("GET", `${path}${queryOf(filters, cursor)}`, page, { signal }),
   });
 }
-
-const ITEMS_PATH = "/api/v1/items";
 
 export function listPath(query: Readonly<ListQuery>): string {
   return `${ITEMS_PATH}${queryOf(query)}`;

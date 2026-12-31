@@ -25,17 +25,17 @@ On Cloudflare, the key is the Worker secret `THREADSIFT_SECRET_KEY`. To put the 
 
 ## Use long operator codes
 
-When set, `SETUP_CODE` and `OWNER_RESET_CODE` must each be at least 32 characters long. The container refuses to start with a shorter code, and a Worker does not use it.
+When set, `SETUP_CODE` and `OWNER_RESET_CODE` must each be at least 32 characters long ([`setup-code.ts`](../../src/core/contract/setup-code.ts) owns the number). The container refuses to start with a shorter code, and a Worker does not use it.
 
 ## Reset a lost owner key
 
 Choose **Reset owner key** on the sign-in screen. The screen shows the steps for your install. Save the new key, tick **This key is saved**, then choose **Activate key and open library** to activate it. This signs out other browsers and removes every passkey from the Instance. The old passkeys stay on your device or in your password manager, where you can delete them. Agent tokens keep working unless you check **Also revoke every agent token**.
 
-- **Container with `THREADSIFT_RESET_CODE_IN_LOG=true`.** Choose **Write reset code to log**, open the container in your container tool, choose **Logs**, and copy the code from the line that starts with `Owner reset code:` and ends with the time the screen names, or run `podman logs threadsift` in a terminal. A code works once and can start a reset for 15 minutes, and any unused code in the log that has not expired works. Activate the new key within 10 minutes of the reset. The screen shows the time left. When the screen says that the key was not activated, choose **Write a new reset code**. The README's quick start sets the variable. Remove it when people who must not run the Instance can read the container's log, such as a log shipper or a shared dashboard, because anyone who reads the log and opens the sign-in page can then reset the key. The reset screen then shows the next path.
+- **Container with `THREADSIFT_RESET_CODE_IN_LOG=true`.** Choose **Write reset code to log**, open the container in your container tool, choose **Logs**, and copy the code from the line that starts with `Owner reset code:` and ends with the time the screen names, or run `podman logs threadsift` in a terminal. A code works once, until the time in its line, and any unused code in the log that has not expired works. Activate the new key before the time left on the screen runs out. When the screen says that the key was not activated, choose **Write a new reset code**. The README's quick start sets the variable. Remove it when people who must not run the Instance can read the container's log, such as a log shipper or a shared dashboard, because anyone who reads the log and opens the sign-in page can then reset the key. The reset screen then shows the next path.
 - **Container without it.** The screen shows an `OWNER_RESET_CODE=<code>` line with a code that your browser made. Add the line to `~/threadsift.env`, recreate the container, and choose **Reset owner key**. Afterwards delete the line and recreate the container. Settings reminds you until you do.
-- **Cloudflare.** The screen shows a code that your browser made and the dashboard steps: open **Workers & Pages** under **Compute**, select the Worker, choose **Settings**, and under **Runtime variables and secrets** choose **Add variable**. Enter `OWNER_RESET_CODE` as the **Key**, paste the code as the **Value**, check **Secret**, and choose **Add 1 variable and deploy**. The screen waits up to 30 seconds for the Worker to pick the secret up, and waits again, up to 30 seconds, when the key's activation is refused in the same way. Afterwards delete the secret: choose **Delete** next to `OWNER_RESET_CODE`, then **Delete & Deploy**. Settings reminds you until you do.
+- **Cloudflare.** The screen shows a code that your browser made and the dashboard steps: open **Workers & Pages** under **Compute**, select the Worker, choose **Settings**, and under **Runtime variables and secrets** choose **Add variable**. Enter `OWNER_RESET_CODE` as the **Key**, paste the code as the **Value**, check **Secret**, and choose **Add 1 variable and deploy**. The screen waits for the Worker to pick the secret up, and waits again when the key's activation is refused in the same way. Afterwards delete the secret: choose **Delete** next to `OWNER_RESET_CODE`, then **Delete & Deploy**. Settings reminds you until you do.
 
-On either configured path, if `OWNER_RESET_CODE` already holds a code of at least 32 characters, for example the output of `openssl rand -base64 24`, choose **Use a code you already set** on the reset screen and enter that code.
+On either configured path, if `OWNER_RESET_CODE` already holds a code that is long enough, for example the output of `openssl rand -base64 24`, choose **Use a code you already set** on the reset screen and enter that code.
 
 ## Reach it from other devices
 
@@ -160,7 +160,7 @@ Threadsift can put an Export of the whole library, pictures included, in a bucke
    - **Cloudflare.** Open your Worker's **Settings**, then **Runtime variables and secrets**, add each one as a **Secret** and deploy. From a checkout you can instead run `pnpm exec cf workers secrets update <name> --worker <your Worker> --type secret_text` for each and enter the value at the prompt.
 4. Open **Settings**, then **Backup**. The first copy starts within a minute. **Daily copy** then shows when the last good copy was made and how big it is.
 
-Settings says so when a copy fails or when the last good one is more than 2 days old. After a failure Threadsift tries again an hour later, and the good copies stay.
+Settings says so when a copy fails or when there has been no good copy for some days. After a failure Threadsift tries again by itself, and the good copies stay.
 
 A copy goes up in one request of at most 9 minutes, and most services take at most 5 GB in one request. A library with a larger zip gets no Daily copy.
 

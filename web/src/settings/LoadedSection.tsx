@@ -2,16 +2,18 @@ import { useCallback } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
 import type { Loaded } from "../base/loaded.ts";
-import { useSaved } from "../base/loaded.ts";
 import { useException } from "../base/setting-context.ts";
 import type { Exception } from "../base/setting-exceptions.ts";
 import { Alert } from "../kit/Alert.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
+import { useFreshSection } from "./use-fresh-part.ts";
+import type { ReadPart } from "./use-fresh-part.ts";
 
 type Form<View> = (props: Readonly<{ view: View; changed: (view: View) => void }>) => ReactNode;
 
 interface Part<View> extends Pick<ComponentProps<typeof SettingsSection>, "id" | "help"> {
   readonly initial: Loaded<View> | undefined;
+  readonly read: ReadPart<View>;
   readonly loadFailed: string;
   readonly after?: (view: View) => void;
   readonly exception?: (view: View) => Exception | null;
@@ -28,31 +30,31 @@ export function LoadedSection<View>({
   id,
   help,
   initial,
+  read,
   loadFailed,
   after,
   exception,
   Form,
 }: Readonly<Part<View>>) {
-  const { saved, ready } = useSaved<View>();
-  const loaded = saved ?? initial;
+  const { view: shown, apply } = useFreshSection(initial, read);
 
   const changed = useCallback(
     (view: View) => {
-      ready(view);
+      apply(view);
       after?.(view);
     },
-    [after, ready],
+    [after, apply],
   );
 
   return (
     <SettingsSection id={id} help={help} pending={initial === undefined}>
-      {loaded?.kind === "ready" ? (
-        <>
-          {exception === undefined ? null : <SettingException exception={exception(loaded.view)} />}
-          <Form view={loaded.view} changed={changed} />
-        </>
-      ) : (
+      {shown === null ? (
         <Alert text={loadFailed} />
+      ) : (
+        <>
+          {exception === undefined ? null : <SettingException exception={exception(shown)} />}
+          <Form view={shown} changed={changed} />
+        </>
       )}
     </SettingsSection>
   );

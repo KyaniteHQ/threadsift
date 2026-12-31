@@ -1,11 +1,10 @@
-import { useState } from "react";
-
 import type { BotUpdateView } from "../../../src/core/contract/bot-install-contract.ts";
 import type { Loaded } from "../base/loaded.ts";
 import { ageLabel } from "../base/saved-label.ts";
 import { botUpdateException } from "../base/setting-exceptions.ts";
+import { useToday } from "../base/today.ts";
 import { SETTING_FORM, SETTING_NOTE, SettingFacts } from "../kit/SettingParts.tsx";
-import { saveBotUpdate } from "./bot-update-api.ts";
+import { fetchBotUpdate, saveBotUpdate } from "./bot-update-api.ts";
 import { BOT_UPDATE_TEXT, botStateText } from "./bot-update-text.ts";
 import { LoadedSection } from "./LoadedSection.tsx";
 import { SavedToggle } from "./SavedToggle.tsx";
@@ -45,7 +44,7 @@ function BotUpdateRows({
   changed,
 }: Readonly<{ view: BotUpdateView; changed: (view: BotUpdateView) => void }>) {
   const { bot } = view;
-  const [now] = useState(Date.now);
+  const now = useToday();
 
   return (
     <>
@@ -75,6 +74,7 @@ export function BotUpdateSection({
       id="threadsift-bot"
       loadFailed={BOT_UPDATE_TEXT.loadFailed}
       initial={initial}
+      read={fetchBotUpdate}
       exception={botUpdateException}
       Form={BotUpdateRows}
     />

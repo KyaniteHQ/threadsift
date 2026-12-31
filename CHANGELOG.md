@@ -75,6 +75,9 @@
 
 ### Changed
 
+- On a phone, the bar at the top and the tabs at the bottom slide away while you scroll down, and come back as soon as you scroll up. In the Reader the top bar does the same.
+- The library opens in one piece. Before, the notices and the waiting links arrived after the list and pushed it down.
+- A long library reacts faster on a slow device, because rows off screen are not drawn.
 - The Reader's title is the page's main heading and its sections follow in order, so a screen reader can jump through them. Each Settings section names itself in the title of the tab. The entries of the Contents are links. The browser's own search finds text in folded replies and unfolds them.
 - On a phone the fields and buttons of a form are a little taller. The box of a Highlight starts with **Add a note**.
 - A Digest says less. It holds a title, a Topic, up to 3 Tags, at most 5 Key points of one sentence each, and at most 3 lines **From the comments**, each saying what one Kept comment adds. A Kept comment shorter than its line shows without one. The Reader leaves out a part with nothing to say, and a post under 600 characters in your language gets no Key points. The list shows no Summary. Items you saved before keep their Key points until their next Digest.
@@ -202,6 +205,9 @@
 
 ### Security
 
+- The browser now refuses any script text that code writes into the page (Trusted Types), and the camera, microphone, location and other device features that Threadsift does not use. What it refuses goes to your Instance's log as `browser-report`, without queries or foreign addresses.
+- Signing out also clears the browser's stored copies of the Instance's pages, so Back shows none of them.
+- On Cloudflare the Instance tells browsers to use HTTPS only, for a year. A container does not, because the setting would also reach other apps on the same host name; set it in your proxy.
 - The Export's Item notes write a link, a link reference definition or an unstored image as plain text when its address is not http, https, mailto, a `#` anchor in the same note or a stored file. A saved `javascript:`, `obsidian:` or `file:` link no longer acts in Obsidian or on GitHub. A comment indented with tabs no longer becomes raw HTML in a note.
 - Link text in an X post that holds `$'` or `` $` `` no longer makes the shown text grow.
 - Only the agent token that Bot setup created can report the bot's install, so another token can no longer hide a bot that is behind or refused.

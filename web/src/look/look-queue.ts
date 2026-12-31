@@ -3,6 +3,7 @@ import { within } from "../../../src/core/contract/deadline.ts";
 import { knownLook, sharedKeys } from "../../../src/core/contract/look-contract.ts";
 import type { LookValues, SharedKey } from "../../../src/core/contract/look-contract.ts";
 import { READ_DEADLINE_MS } from "../base/calls.ts";
+import { whenSeenAgain } from "../base/seen-again.ts";
 import { serialQueue } from "../base/serial-queue.ts";
 import { readStorage } from "../base/storage-change.ts";
 import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
@@ -130,7 +131,7 @@ function followOtherTabs(refused: Refused, changed: () => void, signal: AbortSig
   }, signal);
 }
 
-function guardFirstRead(signal: AbortSignal) {
+function guardRead(signal: AbortSignal) {
   const start = knownCache(readCache());
   const changed = new Set<SharedKey>();
 
@@ -155,7 +156,7 @@ function guardFirstRead(signal: AbortSignal) {
   };
 }
 
-type Guard = Readonly<ReturnType<typeof guardFirstRead>>;
+type Guard = Readonly<ReturnType<typeof guardRead>>;
 
 async function sendWaiting(
   refused: Refused,
@@ -184,7 +185,7 @@ async function sendOnce(choice: LookChoice, refused: Refused, signal: AbortSigna
   else if (acceptedIntoCache(choice) && refused.holds(choice)) refused.forget(choice.key);
 }
 
-async function firstRead(
+async function storedLook(
   { start, unchanged }: Guard,
   refused: Refused,
   signal: AbortSignal,
@@ -242,22 +243,41 @@ export function openLookQueue({
   signal: AbortSignal;
 }>): LookQueue {
   dropChangedLook();
-  const guard = guardFirstRead(signal);
   const refused = trackRefused(changed, signal);
   followOtherTabs(refused, changed, signal);
   const inTurn = oneAtATime();
-  const startup = within(signal, AbortSignal.timeout(READ_DEADLINE_MS));
-  const started = inTurn(startup, async () => {
-    await sendWaiting(refused, startup, null);
-    const values = await firstRead(guard, refused, startup);
+  let guard: Guard | null = null;
 
-    if (!startup.aborted) adopt(values);
-  }).catch(() => {});
+  async function readStored(): Promise<void> {
+    const limit = within(signal, AbortSignal.timeout(READ_DEADLINE_MS));
+    const ended = new AbortController();
+    const mine = guardRead(AbortSignal.any([signal, ended.signal]));
+
+    guard = mine;
+    try {
+      await inTurn(limit, async () => {
+        await sendWaiting(refused, limit, null);
+        const values = await storedLook(mine, refused, limit);
+
+        if (!limit.aborted) adopt(values);
+      });
+    } finally {
+      ended.abort();
+      guard = null;
+    }
+  }
+
+  const started = readStored().catch(() => {});
+  const stopSeeing = whenSeenAgain(() => {
+    if (guard === null) readStored().catch(() => {});
+  });
+
+  signal.addEventListener("abort", stopSeeing, { once: true });
 
   function choose(key: SharedKey, values: LookValues): void {
     const { choice, place } = chosen(key, values, refused);
     const limit = within(signal, DATABASE_WRITE_DEADLINE.start());
-    guard.change(key);
+    guard?.change(key);
     const fail = (): void => {
       refused.fail(choice);
     };

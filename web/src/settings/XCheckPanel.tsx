@@ -1,11 +1,10 @@
-import { useState } from "react";
-
 import {
   X_API_BATCH_ID_MICROS,
   X_API_POST_MICROS,
 } from "../../../src/core/contract/x-api-contract.ts";
 import type { XCheckRunView } from "../../../src/core/contract/x-api-contract.ts";
 import { filled } from "../base/filled.ts";
+import { useToday } from "../base/today.ts";
 import { X_API_TEXT as copy, xAmount } from "../base/x-api-text.ts";
 import { HelpTip } from "../kit/HelpTip.tsx";
 import { SequencedAnnouncement } from "../kit/SequencedAnnouncement.tsx";
@@ -18,7 +17,7 @@ import { CHECK_NAMES, checkLine } from "./x-check-line.ts";
 import type { CheckTrigger } from "./x-check-line.ts";
 
 function RunLine({ run, trigger }: Readonly<{ run: XCheckRunView; trigger: CheckTrigger }>) {
-  const [now] = useState(Date.now);
+  const now = useToday();
   const line = checkLine(run, trigger, now);
   const ended = line !== null && run.state !== "running";
 
