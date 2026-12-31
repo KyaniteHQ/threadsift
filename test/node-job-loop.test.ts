@@ -4,6 +4,7 @@ import { setTimeout } from "node:timers/promises";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { z } from "zod";
 
+import { NOTHING } from "../src/core/contract/nothing.ts";
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import { JobLoop } from "../src/targets/node/job-loop.ts";
 import { claims, releaseClaim } from "./claim-fixtures.ts";
@@ -105,7 +106,7 @@ describe("the job loop of the container", () => {
       const timers = vi.getTimerCount();
       const starting = loop.start();
 
-      await loop.stop();
+      await loop.stop(NOTHING);
       await starting;
 
       assert.equal(vi.getTimerCount(), timers);
@@ -130,7 +131,7 @@ describe("the job loop of the container", () => {
         itemId,
         Date.now() + HOUR_MS,
       );
-      await loop.stop();
+      await loop.stop(NOTHING);
 
       assert.equal(
         instance.database.rowCount(
@@ -143,6 +144,49 @@ describe("the job loop of the container", () => {
       await instance.close();
     }
   });
+
+  it.each([0, 2])(
+    "does not count a planned stop during a call of a CLI as a failure, after %i of them",
+    async (attempts) => {
+      const model = await silent();
+      const instance = await Instance.start({ secretKey: SECRET_KEY, fakeAiAddress: model.url });
+
+      try {
+        await instance.setUp();
+        await saveProvider(instance);
+
+        const ports = () => instance.core;
+        const loop = new JobLoop(ports, ports);
+        const itemId = await storedItem(instance.core.db);
+
+        instance.database.exec(
+          "insert into jobs (kind, item_id, state, next_attempt_at, attempts, stale_requeues, attempt_generation) select 'digest', id, 'queued', 0, ?, 0, generation from items where id = ?",
+          attempts,
+          itemId,
+        );
+        await loop.start();
+        await until("the job asks the model", model.open, (open) => open === 1);
+        await loop.stop(() => {
+          for (const runner of instance.core.ai.cli) runner.stop();
+        });
+
+        assert.equal(
+          instance.database.rowCount(
+            "jobs",
+            `state = 'queued' and attempts = ${String(attempts)} and claim_expires is null`,
+          ),
+          1,
+        );
+        assert.equal(
+          instance.database.rowCount("ai_tasks", "state = 'failed' and refusal = 'lease-lost'"),
+          1,
+        );
+      } finally {
+        await model.stop();
+        await instance.close();
+      }
+    },
+  );
 
   it("takes over the job that the last process was running, and holds the claims it makes itself, when it starts", async () => {
     const model = await silent();

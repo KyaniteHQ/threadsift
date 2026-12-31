@@ -14,23 +14,33 @@ import {
 } from "./restore-fixtures.ts";
 import { fresh, savedText, text } from "./restore-generation-fixtures.ts";
 
+function losingAcknowledgements(
+  files: Awaited<ReturnType<typeof fresh>>["core"]["files"],
+  loses: (key: string) => boolean,
+) {
+  const put = files.put.bind(files);
+
+  return vi.spyOn(files, "put").mockImplementation(async (...args: Parameters<typeof put>) => {
+    await put(...args);
+
+    if (args[0].startsWith("objects/") && loses(args[0])) {
+      throw new Error("Write acknowledgement lost");
+    }
+  });
+}
+
 async function paused(t: TestContext) {
   const { zip, id: item } = await savedText(await fresh(t));
   const target = await fresh(t);
   const id = await uploadedRestore(target, zip);
   const path = "/api/restore/" + String(id);
   const { files } = target.core;
-  const put = files.put.bind(files);
   const names = new Set<string>();
-  const fail = vi
-    .spyOn(files, "put")
-    .mockImplementation(async (...args: Parameters<typeof put>) => {
-      await put(...args);
-      if (args[0].startsWith("objects/")) {
-        names.add(args[0]);
-        throw new Error("Write acknowledgement lost");
-      }
-    });
+  const fail = losingAcknowledgements(files, (key) => {
+    names.add(key);
+
+    return true;
+  });
   assert.equal((await target.send("POST", path + "/start")).status, 202);
   const status = await settledAfterRetries(target, "paused");
   fail.mockRestore();
@@ -54,17 +64,14 @@ it("resumes with fresh files after six lost acknowledgements and collects only f
 it("tries again by itself 10 minutes after three lost acknowledgements, before it asks", async (t) => {
   const { zip, id: item } = await savedText(await fresh(t));
   const target = await fresh(t);
-  const { files } = target.core;
-  const put = files.put.bind(files);
   let lost = 0;
 
-  vi.spyOn(files, "put").mockImplementation(async (...args: Parameters<typeof put>) => {
-    await put(...args);
+  losingAcknowledgements(target.core.files, () => {
+    if (lost === 3) return false;
 
-    if (args[0].startsWith("objects/") && lost < 3) {
-      lost += 1;
-      throw new Error("Write acknowledgement lost");
-    }
+    lost += 1;
+
+    return true;
   });
   await startedRestore(target, zip);
   await settledAfterRetries(target, "done");

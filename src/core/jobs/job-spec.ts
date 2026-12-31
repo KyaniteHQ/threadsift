@@ -31,7 +31,7 @@ interface Declaration<Kind extends JobKind> {
   readonly attempt: (ports: JobPorts, job: ClaimOf<Kind>) => Promise<JobOutcome>;
   readonly exhausted?: (db: Database, job: ClaimOf<Kind>) => JobWrites;
   readonly closing?: (db: Database, job: ClaimOf<Kind>, how: Closing) => JobWrites;
-  readonly laterMs?: ReadonlyArray<number>;
+  readonly laterMs?: number;
 }
 
 interface ItemGates {
@@ -46,7 +46,7 @@ export interface JobSpec<Kind extends JobKind = JobKind> extends JobClosing {
   readonly input?: InputFact | undefined;
   readonly attempt: (ports: JobPorts, job: ClaimedRow) => Promise<JobOutcome>;
   readonly exhausted?: ((db: Database, job: ClaimedRow) => JobWrites) | undefined;
-  readonly laterMs: ReadonlyArray<number>;
+  readonly laterMs?: number | undefined;
   readonly inputCurrent?: ((job: ClaimedRow) => SQLWrapper) | undefined;
 }
 
@@ -70,7 +70,7 @@ function inputHolds(input: Readonly<InputFact>, job: ClaimedItemJob) {
 
 export function defineJob<Kind extends JobKind>(
   kind: Kind,
-  { deadlineMs, attempt, exhausted, closing, laterMs = [] }: Declaration<Kind>,
+  { deadlineMs, attempt, exhausted, closing, laterMs }: Declaration<Kind>,
 ): JobSpec<Kind> {
   return {
     kind,

@@ -3,7 +3,7 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { DAY_MS, HOUR_MS } from "../contract/time-units.ts";
 import { GAVE_UP, openingItemJob } from "../jobs/job-rows.ts";
-import { PICKS_AGAIN_TASK, claimingRun } from "../jobs/scheduled-run.ts";
+import { SORTING_AGAIN_TASK, claimingRun } from "../jobs/scheduled-run.ts";
 import type { Database } from "../kernel/database.ts";
 import { providerSet } from "../kernel/provider-saved.ts";
 import { inArray } from "../kernel/sql-expressions.ts";
@@ -33,6 +33,10 @@ export function owedAgain(
   return sql`((select gave_up and rested from ${newest(1)}) and (select sum(gave_up) from ${newest(FAILED_IN_A_ROW_MAX)}) < ${FAILED_IN_A_ROW_MAX})`;
 }
 
+export function lookingForSortingAgain(db: Database, now: number) {
+  return claimingRun(db, SORTING_AGAIN_TASK, now, HOUR_MS, providerSet());
+}
+
 export function openingPicksAgain(db: Database, now: number) {
   const owed = db
     .select({ id: items.id })
@@ -51,12 +55,5 @@ export function openingPicksAgain(db: Database, now: number) {
     )
     .limit(PICKS_IN_ONE_GO);
 
-  return [
-    claimingRun(db, PICKS_AGAIN_TASK, now, HOUR_MS, providerSet()),
-    openingItemJob(db, {
-      kind: "related_pick",
-      now,
-      where: sql`changes() > 0 and ${inArray(items.id, owed)}`,
-    }),
-  ] as const;
+  return openingItemJob(db, { kind: "related_pick", now, where: inArray(items.id, owed) });
 }

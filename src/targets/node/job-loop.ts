@@ -66,20 +66,25 @@ export class JobLoop {
     );
   }
 
-  async stop(): Promise<void> {
+  private async giveBack(which: "all" | "ask-a-cli"): Promise<void> {
+    await bestEffort({ event: "jobs-not-given-back", fields: {} }, () =>
+      giveBackRunning(this.ports(), which),
+    );
+  }
+
+  async stop(stopClis: () => void): Promise<void> {
     const ran = this.life === "running";
 
     this.life = "stopped";
 
     for (const timer of this.timers) clearInterval(timer);
 
+    if (ran) await this.giveBack("ask-a-cli");
+
+    stopClis();
     await this.settleWithin(STOP_WAIT_MS);
 
-    if (!ran) return;
-
-    await bestEffort({ event: "jobs-not-given-back", fields: {} }, () =>
-      giveBackRunning(this.ports()),
-    );
+    if (ran) await this.giveBack("all");
   }
 
   private async settleWithin(waitMs: number): Promise<void> {

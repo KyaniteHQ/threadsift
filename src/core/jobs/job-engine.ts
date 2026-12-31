@@ -190,7 +190,3 @@ export async function claimsAbandoned(db: Database): Promise<void> {
     report("jobs-cut-off", { kinds: abandoned.map(({ kind }) => kind) });
   }
 }
-
-export async function runningGivenBack(db: Database): Promise<void> {
-  await db.update(jobs).set({ state: "queued", claimExpires: null }).where(jobIs("running"));
-}

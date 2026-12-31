@@ -28,7 +28,7 @@ import type {
   Precondition,
   SettledOutcome,
 } from "./job-outcome.ts";
-import { nextStaleRequeues, staleDelayMs } from "./job-retry.ts";
+import { isSpent, nextStaleRequeues, staleDelayMs } from "./job-retry.ts";
 import {
   enqueueQuietly,
   enqueueRows,
@@ -67,6 +67,20 @@ function logClaimLost(job: Readonly<Pick<JobRow, "id" | "attempts">>): void {
   report("job-claim-lost", { jobId: job.id, attempt: job.attempts });
 }
 
+function logGivenUp(
+  { id: jobId, kind, attempts: before }: Readonly<ClaimedRow>,
+  attempts: number,
+  laterMs?: number,
+): void {
+  report("job-gave-up", {
+    jobId,
+    kind,
+    attempts,
+    last: attempts === before ? "died" : "failed",
+    ...(laterMs === undefined ? null : { againInMs: laterMs }),
+  });
+}
+
 async function finish(
   ports: JobPorts,
   job: Readonly<ClaimedRow>,
@@ -99,6 +113,8 @@ async function finish(
     return precondition;
   }
 
+  if (opened !== null && isSpent(attempts)) logGivenUp(job, attempts);
+
   await afterClose(ports, job, opened, files);
 
   return opened === null ? "lost" : "done";
@@ -127,7 +143,8 @@ export async function exhaust(
 ): Promise<void> {
   const { db } = ports;
   const sameInput = spec.inputCurrent?.(job);
-  const laterMs = spec.laterMs.length === 0 ? undefined : spec.laterMs[await timesGivenUp(db, job)];
+  const laterMs =
+    spec.laterMs !== undefined && (await timesGivenUp(db, job)) === 0 ? spec.laterMs : undefined;
 
   const opened = await closed(db, job, whileHolding(job, sameInput), [
     ...(laterMs === undefined ? (spec.exhausted?.(db, job) ?? []) : []),
@@ -146,15 +163,7 @@ export async function exhaust(
     return;
   }
 
-  if (opened !== null) {
-    report("job-gave-up", {
-      jobId: job.id,
-      kind: job.kind,
-      attempts,
-      last: attempts === job.attempts ? "died" : "failed",
-      ...(laterMs === undefined ? null : { againInMs: laterMs }),
-    });
-  }
+  if (opened !== null) logGivenUp(job, attempts, laterMs);
 
   await afterClose(ports, job, opened, NO_FILES);
 }

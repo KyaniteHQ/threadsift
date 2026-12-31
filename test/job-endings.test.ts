@@ -42,14 +42,14 @@ describe("a job that another runner took over, or that was given up, leaves noth
     `);
   };
 
-  const claimedAfter = async (hours: number) => {
+  const claimedAfter = async (hours: number, id = JOB) => {
     const later = Date.now() + hours * HOUR_MS;
     const job = await atClock(
       () => later,
       () => claimNextDue(instance.core),
     );
 
-    assert.ok(job?.id === JOB, "the Export job is claimed");
+    assert.ok(job?.id === id, "the Export job is claimed");
 
     return job;
   };
@@ -117,10 +117,7 @@ describe("a job that another runner took over, or that was given up, leaves noth
       again,
     );
 
-    const last = await claimNextDue(instance.core);
-
-    assert.ok(last !== null);
-    await executeClaimed(instance.core, last);
+    await executeClaimed(instance.core, await claimedAfter(1, again));
 
     const status = await instance.read("GET", "/api/export", ExportStatusSchema);
 

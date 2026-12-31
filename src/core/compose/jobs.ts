@@ -1,4 +1,5 @@
-import { claimsAbandoned, jobEngine, runningGivenBack } from "../jobs/job-engine.ts";
+import { runningGivenBack } from "../jobs/job-close.ts";
+import { claimsAbandoned, jobEngine } from "../jobs/job-engine.ts";
 import type { ClaimedRow, JobPorts } from "../jobs/job-outcome.ts";
 import { enqueueRows } from "../jobs/job-rows.ts";
 import { HANDLERS } from "./job-handlers.ts";
@@ -53,8 +54,11 @@ export async function abandonRunning(ports: QueuePorts): Promise<void> {
   await claimsAbandoned(ports.db);
 }
 
-export async function giveBackRunning(ports: QueuePorts): Promise<void> {
+export async function giveBackRunning(
+  ports: QueuePorts,
+  which: Parameters<typeof runningGivenBack>[1] = "all",
+): Promise<void> {
   if (!runsJobs(ports)) return;
 
-  await runningGivenBack(ports.db);
+  await runningGivenBack(ports.db, which);
 }

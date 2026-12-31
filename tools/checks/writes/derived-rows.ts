@@ -170,7 +170,6 @@ export const DERIVED_ROWS: {
       because: "a task ends with the job that waits for its answer",
       unaffected: {
         "src/core/jobs/job-engine.ts#claim": "a claim starts a job",
-        "src/core/jobs/job-engine.ts#runningGivenBack": "the job stays open and keeps its task",
         "src/core/jobs/job-finish.ts#queueLater": "the job stays open and keeps its task",
         "src/core/jobs/job-close.ts#closeRunJobs": "the job of an Export or a Restore has no task",
       },

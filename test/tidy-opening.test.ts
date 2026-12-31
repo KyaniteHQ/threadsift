@@ -11,6 +11,24 @@ const NOW = 1_800_000_000_000;
 
 const OpenSchema = z.object({ item: z.number() });
 
+const openedBy = async (
+  rows: ReturnType<typeof databaseOf>,
+  kind: "related_pick" | "tidy",
+  sweep: () => Promise<void>,
+) => {
+  const last = rows.count("select coalesce(max(id), 0) as n from jobs");
+
+  await sweep();
+
+  return rows
+    .rows(OpenSchema, "select item_id as item from jobs where kind = ? and id > ?", kind, last)
+    .map(({ item }) => item);
+};
+
+const gaveUp = (rows: ReturnType<typeof databaseOf>) => {
+  rows.exec("update jobs set state = 'done', attempts = 3 where state = 'queued'");
+};
+
 describe("a Tidying starts", () => {
   let stored: ReturnType<typeof instanceDatabase>;
   let rows: ReturnType<typeof databaseOf>;
@@ -33,22 +51,14 @@ describe("a Tidying starts", () => {
       ${ids} insert into digests (id, item_id, title, key_points, generation, created_at) select i, i, 'T', '[]', 0, ${String(at)} from n;`);
   };
 
-  const opened = async (now: number, sweeps = 1) => {
-    const last = rows.count("select coalesce(max(id), 0) as n from jobs");
-
-    await Promise.all(Array.from({ length: sweeps }, () => sweepDigests(stored.db, now)));
-
-    return rows
-      .rows(OpenSchema, "select item_id as item from jobs where kind = 'tidy' and id > ?", last)
-      .map(({ item }) => item);
+  const opened = (now: number, sweeps = 1) => {
+    return openedBy(rows, "tidy", async () => {
+      await Promise.all(Array.from({ length: sweeps }, () => sweepDigests(stored.db, now)));
+    });
   };
 
   const ended = () => {
     rows.exec("update jobs set state = 'done'");
-  };
-
-  const gaveUp = () => {
-    rows.exec("update jobs set state = 'done', attempts = 3");
   };
 
   const lastRun = (at: number) => {
@@ -98,7 +108,7 @@ describe("a Tidying starts", () => {
       const now = NOW + day * (DAY_MS + HOUR_MS);
 
       tries.push(await opened(now), await opened(now + HOUR_MS));
-      gaveUp();
+      gaveUp(rows);
     }
 
     assert.deepEqual(tries, [[12], [], [12], [], [12], [], [], [], [], []]);
@@ -138,20 +148,6 @@ describe("a Tidying starts", () => {
   });
 });
 
-const picks = async (rows: ReturnType<typeof databaseOf>, sweep: () => Promise<void>) => {
-  const last = rows.count("select coalesce(max(id), 0) as n from jobs");
-
-  await sweep();
-
-  return rows
-    .rows(
-      OpenSchema,
-      "select item_id as item from jobs where kind = 'related_pick' and id > ?",
-      last,
-    )
-    .map(({ item }) => item);
-};
-
 describe("a pick of Related Items that ran out of tries", () => {
   it("opens again a day later, until three in a row did, and no other pick does", async () => {
     using stored = instanceDatabase();
@@ -169,17 +165,15 @@ describe("a pick of Related Items that ran out of tries", () => {
         ('related_pick', 3, 'done', ${String(NOW)}, 3, 0),
         ('related_pick', 3, 'done', ${String(NOW)}, 0, 0);`);
 
-    const after = (spanMs: number) => picks(rows, () => sweepDigests(stored.db, NOW + spanMs));
-    const gaveUp = () => {
-      rows.exec("update jobs set state = 'done', attempts = 3 where state = 'queued'");
-    };
+    const after = (spanMs: number) =>
+      openedBy(rows, "related_pick", () => sweepDigests(stored.db, NOW + spanMs));
 
     assert.deepEqual(await after(DAY_MS - 1), []);
     assert.deepEqual(await after(DAY_MS + HOUR_MS), [1]);
-    gaveUp();
+    gaveUp(rows);
     assert.deepEqual(await after(DAY_MS + 3 * HOUR_MS), []);
     assert.deepEqual(await after(3 * DAY_MS), [1]);
-    gaveUp();
+    gaveUp(rows);
     assert.deepEqual(await after(6 * DAY_MS), []);
   });
 });

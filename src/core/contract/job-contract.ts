@@ -53,7 +53,7 @@ export const RETRY_DELAYS_MS = [30_000, 120_000] as const;
 
 export const MAX_ATTEMPTS = RETRY_DELAYS_MS.length + 1;
 
-export const RUN_AGAIN_AFTER_MS = [600_000] as const;
+export const RUN_AGAIN_AFTER_MS = 600_000;
 
 export const JOB_STATES = ["queued", "running", "done"] as const;
 

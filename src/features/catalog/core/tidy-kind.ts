@@ -1,4 +1,4 @@
-import { and, eq, ne, not, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -171,10 +171,8 @@ async function tidiedOutcome(
   };
 }
 
-function endedTasksOf(jobId: number) {
-  const cutOff = sql`${aiTasks.refusal} is 'lease-lost'`;
-
-  return and(eq(aiTasks.jobId, jobId), ne(aiTasks.state, "running"), not(cutOff));
+function tasksNotCutOff(jobId: number) {
+  return and(eq(aiTasks.jobId, jobId), sql`${aiTasks.refusal} is not 'lease-lost'`);
 }
 
 export const tidyKind = defineAiKind({
@@ -183,7 +181,7 @@ export const tidyKind = defineAiKind({
   label: "Tidying",
   task: ({ language, items }) => tidyTask(language, items),
   prepare: async ({ db }, job) => {
-    if ((await db.$count(aiTasks, endedTasksOf(job.id))) > job.attempts) {
+    if ((await db.$count(aiTasks, tasksNotCutOff(job.id))) > job.attempts) {
       report("tidying-stale", { jobId: job.id });
 
       return settled({ writes: [] });
