@@ -51,6 +51,7 @@ previous=$(deployments | jq -c '.[0]') && version=$(single_version <<<"$previous
 deploy_output=$(mktemp)
 trap 'rm -f "$deploy_output"' EXIT
 cf build --mode live
+echo "Changing the database now. If this run stops before the deploy ends, the live Worker can be older than its database: run this job again."
 cf d1 migrations apply "$database"
 deploy_status=0
 WRANGLER_OUTPUT_FILE_PATH="$deploy_output" cf deploy --prebuilt --mode live --force --message "$message" || deploy_status=$?

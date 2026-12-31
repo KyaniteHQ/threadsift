@@ -28,11 +28,11 @@ configure_nix() {
 
 install_cli() {
   local source
-  source=$(jq -r '.nodes[.nodes.root.inputs.nixpkgs].locked | "github:\(.owner)/\(.repo)/\(.rev)?narHash=\(.narHash | @uri)"' devenv.lock)
+  source=$(jq -r '.nodes[.nodes.root.inputs["nixos-config"]].locked | "github:\(.owner)/\(.repo)/\(.rev)?narHash=\(.narHash | @uri)"' devenv.lock)
   if [[ ! -x $profile/bin/devenv || ! -x $profile/bin/direnv || $(cat "$state/source" 2>/dev/null) != "$source" ]]; then
     mkdir -p "$state"
     rm -rf "$profile" "$profile"-*
-    nix profile add --profile "$profile" "$source#devenv" "$source#direnv"
+    nix profile add --profile "$profile" --inputs-from "$source" nixpkgs#devenv nixpkgs#direnv
     printf '%s\n' "$source" >"$state/source"
   fi
   mkdir -p "$HOME/.local/bin"

@@ -19,9 +19,11 @@ runs:
       with:
         name: devenv
         skipAddingSubstituter: true
-    - name: Install devenv from the locked nixpkgs, checked against its locked narHash
+    - name: Install devenv from the nixpkgs of the locked nixos-config, checked against its locked narHash
       shell: bash
-      run: nix profile add "$(jq -r '.nodes[.nodes.root.inputs.nixpkgs].locked | "github:\(.owner)/\(.repo)/\(.rev)?narHash=\(.narHash | @uri)#devenv"' devenv.lock)"
+      run: |
+        nixos_config=$(jq -r '.nodes[.nodes.root.inputs["nixos-config"]].locked | "github:\(.owner)/\(.repo)/\(.rev)?narHash=\(.narHash | @uri)"' devenv.lock)
+        nix profile add --inputs-from "$nixos_config" nixpkgs#devenv
     - name: Point pnpm at a cached store
       if: inputs.cache-pnpm == 'true'
       shell: bash
