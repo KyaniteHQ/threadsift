@@ -7,12 +7,12 @@ import { SOON_MS, deletePress, everyRow, isStored, signInOf } from "./guarded-de
 import type { Press } from "./guarded-delete-fixtures.ts";
 import { inOrder } from "./library-fixtures.ts";
 import { container, storedItem } from "./reading-fixtures.ts";
-import { worker } from "./reading-targets.ts";
+import { workerRestore } from "./restore-worker-fixtures.ts";
 
 const BOUND_MS = 60_000;
 
 it("deletes one Item at the revision the owner saw and answers a repeat as gone", async (t) => {
-  const { instance } = await worker(t);
+  const { target: instance } = await workerRestore(t);
   const { db } = instance.core;
 
   const [id, other] = [await storedItem(db), await storedItem(db)];

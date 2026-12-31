@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { ClaimFindings } from "../tools/checks/writes/claim-findings.ts";
-import { ComparisonFindings } from "../tools/checks/writes/comparison-findings.ts";
-import { RevisionFindings } from "../tools/checks/writes/revision-findings.ts";
 import { SourceModel, childrenOf, lineOf, textOf } from "../tools/checks/writes/source-model.ts";
 import type { Placed } from "../tools/checks/writes/source-model.ts";
 import { SourceWrites, step } from "../tools/checks/writes/source-writes.ts";
 import { WriteFindings } from "../tools/checks/writes/write-findings.ts";
+import { lostProtections } from "../tools/checks/writes/write-rules.ts";
 import { textsAt } from "../tools/repository.ts";
 
 const TEXTS = textsAt("src/**/*.ts");
@@ -53,14 +51,7 @@ function withLosses(losses: ReadonlyArray<Loss>): ReadonlyArray<string> {
     texts.set(path, text.slice(0, at.node.start) + left + lines + text.slice(at.node.end));
   }
 
-  const writes = new SourceWrites(new SourceModel(texts));
-  const conditions = new WriteFindings(writes);
-
-  return [
-    ...conditions.all(),
-    ...new ClaimFindings(writes, conditions, new ComparisonFindings(writes)).all(),
-    ...new RevisionFindings(writes).all(),
-  ];
+  return lostProtections(new SourceModel(texts));
 }
 
 function unseen(losses: ReadonlyArray<Loss>): ReadonlyArray<string> {

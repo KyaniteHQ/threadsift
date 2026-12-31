@@ -7,13 +7,13 @@ import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
 import { createAgentToken } from "./agent-token.ts";
 import { everyRow } from "./guarded-delete-fixtures.ts";
 import { opens, storedItem } from "./reading-fixtures.ts";
-import { worker } from "./reading-targets.ts";
+import { workerRestore } from "./restore-worker-fixtures.ts";
 import { RELEASE_LIBRARY, libraryHeld } from "./x-withdraw-fixtures.ts";
 
 const openedPath = (id: number) => `/api/items/${String(id)}/opened`;
 
 it("keeps that an Item was opened, once and for good, and changes nothing else", async (t) => {
-  const { instance } = await worker(t);
+  const { target: instance } = await workerRestore(t);
   const { db } = instance.core;
   const id = await storedItem(db, { postText: null });
   const other = await storedItem(db);
@@ -31,7 +31,7 @@ it("keeps that an Item was opened, once and for good, and changes nothing else",
 });
 
 it("opens no Item for another library, an agent or during a Restore", async (t) => {
-  const { instance } = await worker(t);
+  const { target: instance } = await workerRestore(t);
   const { db } = instance.core;
   const id = await storedItem(db);
   const token = await createAgentToken(instance, "all scopes", {
