@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { it } from "vitest";
 
 import { codePointCount, unitIndexAt } from "../src/core/contract/code-points.ts";
-import { projectText } from "../src/core/contract/text-projection.ts";
+import { projectSources } from "../src/core/contract/text-projection.ts";
 import { heldOutside } from "../src/features/x/core/x-passage-highlights.ts";
 import { passageCut } from "../src/features/x/core/x-passage.ts";
 
@@ -32,6 +32,33 @@ function placeOf(text: string, { exact, nth = 0 }: Mark): number {
 }
 
 const CASES: ReadonlyArray<Case> = [
+  {
+    name: "plain paragraphs separated by blank lines",
+    posts: ["Café.\n\n\n東京.", "Gone words.", "More words in a follow-up."],
+    marks: [{ exact: "東京" }, { exact: "Gone words" }, { exact: "More words" }],
+    left: [
+      ["東京", 0],
+      ["More words", 0],
+    ],
+  },
+  {
+    name: "a horizontal rule between paragraphs",
+    posts: ["First words.\n\n---\n\nMore words.", "Gone words.", "Last words."],
+    marks: [{ exact: "More words" }, { exact: "Last words" }],
+    left: [
+      ["More words", 0],
+      ["Last words", 0],
+    ],
+  },
+  {
+    name: "a numbered list after a paragraph",
+    posts: ["First words.\n\n1. First entry.", "Gone words.", "Last words."],
+    marks: [{ exact: "First entry" }, { exact: "Last words" }],
+    left: [
+      ["First entry", 0],
+      ["Last words", 0],
+    ],
+  },
   {
     name: "a footnote of the post that stays",
     posts: ["First words.[^a]\n\n[^a]: Its own note.", "Gone words.", "Last words."],
@@ -114,8 +141,8 @@ it.each(CASES)("keeps the Highlights outside a gone post with $name", ({ posts, 
 
   assert.ok(cut !== null);
 
-  const before = projectText(text);
-  const after = projectText(cut.text);
+  const before = projectSources(text).text;
+  const after = projectSources(cut.text).text;
   const { kept, projection } = heldOutside(
     cut,
     marks.map((mark, id) => ({ ...HELD, id, exact: mark.exact, start: placeOf(before, mark) })),

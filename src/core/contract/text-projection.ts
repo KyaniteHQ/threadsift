@@ -326,7 +326,21 @@ export function projectSources(markdown: string) {
   };
 }
 
+const NON_PROSE = /[^\p{L}\p{M}\p{N} .,!?'\n-]/u;
+const NON_WORD_HYPHEN = /(?<![\p{L}\p{N}])-|-(?![\p{L}\p{N}])/u;
+const LIST_OR_LINK = /^\d+\.|www\./imu;
+const SPACE_TO_COLLAPSE = /^ | $| {2}|(?<!\n)\n(?!\n)/mu;
+
 export function projectText(markdown: string): string {
+  if (
+    !NON_PROSE.test(markdown) &&
+    (!markdown.includes("-") || !NON_WORD_HYPHEN.test(markdown)) &&
+    !LIST_OR_LINK.test(markdown) &&
+    !SPACE_TO_COLLAPSE.test(markdown)
+  ) {
+    return markdown.includes("\n") ? markdown.trim().replaceAll(/\n{2,}/gu, BLOCK_BREAK) : markdown;
+  }
+
   return textOf(cellsIn(PROCESSOR.runSync(PROCESSOR.parse(markdown))));
 }
 
