@@ -148,7 +148,7 @@ export abstract class SlottedCli implements CliRunner {
 
     if (stop.aborted) return refusedAi("timeout");
 
-    return refusedAi(signIn === "signed-out" ? "not-configured" : "unreachable");
+    return refusedAi(signIn === "signed-out" ? signIn : "unreachable");
   }
 
   stop(): void {

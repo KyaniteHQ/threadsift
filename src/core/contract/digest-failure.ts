@@ -30,6 +30,7 @@ export const DigestFailureSchema = z.enum(DIGEST_FAILURES);
 export function digestFailureOf(refusal: AiRefusal): DigestFailure {
   switch (refusal) {
     case "wrong-key":
+    case "signed-out":
       return "key-refused";
     case "unreachable":
     case "timeout":
