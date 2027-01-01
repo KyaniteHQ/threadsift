@@ -55,6 +55,10 @@ async function stepOf(
 
   if (next.kind === "done") return { step: { kind: "finished", why: "done" }, tally };
 
+  if (next.kind === "no-way-on") {
+    return { step: { kind: "finished", why: "api-answer-refused" }, tally };
+  }
+
   const answered = next.kind === "request" ? await sent(run, tally, next.request) : null;
 
   if (next.kind !== "request" || answered === null) {
@@ -90,7 +94,14 @@ function replayed(kept: ReadonlyArray<KeptCall>, none: Readonly<XApiReads>): Rep
 }
 
 async function readAll(run: Readonly<Run>, statusId: string, kept: ReadonlyArray<KeptCall>) {
-  const none = { statusId, root: null, quotesAsked: [], quoteLookups: [], searches: [] };
+  const none = {
+    statusId,
+    root: null,
+    quotesAsked: [],
+    quoteLookups: [],
+    searches: [],
+    authorPageLost: kept.some(({ asked, text }) => asked.step === "author" && text === null),
+  };
   const before = replayed(kept, none);
   let tally: Tally = {
     requests: 0,

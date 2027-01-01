@@ -176,6 +176,15 @@ export function exportRemoving(db: Database, id: number) {
     .where(and(eq(exportRuns.id, id), inArray(exportRuns.state, ["ready", "failed"])));
 }
 
+export function exportFailureDismissed(db: Database, id: number) {
+  return evenIfOvertaken(
+    db
+      .update(exportRuns)
+      .set({ failure: "cancelled" })
+      .where(and(eq(exportRuns.id, id), OWN_EXPORT, isNotNull(exportRuns.failure))),
+  );
+}
+
 export function exportExpired(db: Database, id: number) {
   return db
     .update(exportRuns)
