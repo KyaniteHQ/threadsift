@@ -6,6 +6,7 @@ import {
   AI_INPUT_BYTES,
   requestBytes,
 } from "../../../core/contract/ai-contract.ts";
+import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import { DigestIdSchema } from "../../../core/contract/digest-schema.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { ReadingLanguageSchema } from "../../../core/contract/reading-language.ts";
@@ -28,6 +29,10 @@ import type { TidyAnswer } from "./tidy-rules.ts";
 import { TIDY_TASK_KIND, tidyTask } from "./tidy-task.ts";
 
 const REBUILDS_MAX = 3;
+
+const TAGS_SHARE = 1 / 2;
+
+const GOLDEN_RATIO = 0.618033988749895;
 
 const SentSchema = z.object({
   id: z.number().int().positive(),
@@ -73,20 +78,68 @@ function listedNames(names: ReadonlyMap<number, string>, used: ReadonlyArray<num
 
   for (const id of used) uses.set(id, (uses.get(id) ?? 0) + 1);
 
-  return Array.from(uses, ([id, items]) => ({ id, name: names.get(id), items }));
+  return Array.from(uses, ([id, items]) => ({ id, name: names.get(id) ?? "", items }));
 }
 
-function tidyInput({ items, topics, tags, undone }: Library, room: number) {
-  const names = {
+type ListedName = ReturnType<typeof listedNames>[number];
+
+function listedBytes(entry: object): number {
+  return utf8Length(JSON.stringify(entry)) + 1;
+}
+
+function tagsThatFit(tags: ReadonlyArray<ListedName>, room: number, turn: number) {
+  if (tags.reduce((bytes, tag) => bytes + listedBytes(tag), 0) <= room) return tags;
+
+  const keys = new Map(tags.map(({ id, name }) => [id, catalogKey(name)]));
+  const keyOf = ({ id }: ListedName) => keys.get(id) ?? "";
+  const alike = tags.toSorted((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1));
+  const start = Math.floor(((turn * GOLDEN_RATIO) % 1) * tags.length);
+  const chosen = new Set<ListedName>();
+  let left = room;
+
+  const choose = (from: ReadonlyArray<ListedName>, share: number) => {
+    const reserved = left - share;
+
+    for (const tag of from) {
+      if (chosen.has(tag)) continue;
+
+      const bytes = listedBytes(tag);
+
+      if (left - bytes < reserved) break;
+
+      left -= bytes;
+      chosen.add(tag);
+    }
+  };
+
+  choose(
+    tags.filter(({ items }) => items > 1).toSorted((a, b) => b.items - a.items),
+    room / 3,
+  );
+  choose(tags, room / 3);
+  choose([...alike.slice(start), ...alike.slice(0, start)], left);
+
+  return tags.filter((tag) => chosen.has(tag));
+}
+
+function tidyInput({ items, topics, tags, undone }: Library, room: number, turn: number) {
+  const listed = {
     topics: listedNames(
       topics,
       items.flatMap(({ topicId }) => topicId ?? []),
     ),
-    tags: listedNames(
-      tags,
-      items.flatMap(({ tagIds }) => tagIds),
-    ),
     ...(undone.length === 0 ? null : { undone }),
+  };
+  const inUse = listedNames(
+    tags,
+    items.flatMap(({ tagIds }) => tagIds),
+  );
+  const shownTags = tagsThatFit(inUse, (room - listedBytes(listed)) * TAGS_SHARE, turn);
+  const tagsLeftOut = inUse.length - shownTags.length;
+  const names = {
+    ...listed,
+    tags: shownTags,
+    ...(tagsLeftOut === 0 ? null : { tagsLeftOut }),
   };
   const sent: Array<Context["sent"][number]> = [];
   const shown: Array<object> = [];
@@ -191,7 +244,7 @@ export const tidyKind = defineAiKind({
     const { language } = library;
     const items = library.items.length;
     const room = AI_INPUT_BYTES - requestBytes(tidyTask(language, items));
-    const { input, ...asked } = tidyInput(library, room);
+    const { input, ...asked } = tidyInput(library, room, job.id);
     const digestIds = asked.sent.map(({ digest }) => digest);
 
     if (digestIds.length === 0) {
