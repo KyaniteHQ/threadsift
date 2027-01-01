@@ -48,6 +48,8 @@ describe("the Reader draws the saved Markdown of a page it does not trust", () =
       html,
       /<a href="#user-content-fnref-1" data-footnote-backref="" aria-label="Back to reference 1" class="data-footnote-backref">/u,
     );
+    assert.match(html, /<h2 [^>]*id="footnote-label"/u);
+    assert.match(html, /<li id="user-content-fn-1">/u);
   });
 
   it("gives a part its checked address, its children and its node", () => {

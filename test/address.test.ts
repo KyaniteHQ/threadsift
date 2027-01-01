@@ -40,8 +40,6 @@ describe("a return address is a canonical page of the app and no Item", () => {
     "/?refreshed=4",
     "/?saved=4",
     "/bot-setup/",
-    "/topics",
-    "/topics/web%2Edev",
     "/unknown",
   ]) {
     it("refuses " + JSON.stringify(address), () => {

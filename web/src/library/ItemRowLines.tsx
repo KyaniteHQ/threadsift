@@ -1,6 +1,7 @@
 import type { ItemSort } from "../../../src/core/contract/item-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { keyed } from "../base/keyed.ts";
+import { UNKNOWN_LANGUAGE } from "../base/language.ts";
 import { dayLabel, isDate, savedLabel } from "../base/saved-label.ts";
 import { OwnerOnly } from "../data/database-context.ts";
 import { postedLabel } from "../data/item-text.ts";
@@ -66,7 +67,7 @@ export function RowMeta({
 
 export function RowHighlight({ item: { highlightLine } }: Readonly<{ item: Item }>) {
   return highlightLine === null ? null : (
-    <p className="it-highlight" dir="auto">
+    <p className="it-highlight" dir="auto" lang={UNKNOWN_LANGUAGE}>
       <q>{highlightLine}</q>
     </p>
   );

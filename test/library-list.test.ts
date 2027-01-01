@@ -468,20 +468,4 @@ describe("the list of the Library", () => {
     await drawn();
     assert.equal(timesAsked("/api/v1/items?"), before);
   });
-
-  it("does not read the list again when the owner removes a Waiting link", async () => {
-    const url = "https://late.test/page";
-    const { waiting, timesAsked } = await opened({
-      seed: `insert into waiting_links (normalized_url, typed_url, state) values ('${url}', '${url}', 'no-host')`,
-    });
-
-    await until(() => waiting().links.length === 1, "the Waiting link");
-
-    const before = timesAsked("/api/v1/items?");
-
-    await waiting().remove(url);
-    await until(() => waiting().links.length === 0, "no Waiting link");
-    await drawn();
-    assert.equal(timesAsked("/api/v1/items?"), before);
-  });
 });

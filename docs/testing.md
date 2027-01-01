@@ -13,12 +13,16 @@ Read this page before you write, change or delete a test. It overrides broader t
 
 ## Tests that caught real mistakes
 
-In the 30 days before 27 December 2026 these stopped a real mistake, in CI or on the owner's machine. Do not delete or narrow one without a test that fails for the same mistake.
+In December 2026 these stopped a real mistake, in CI or on the owner's machine. Do not delete or narrow one without a test that fails for the same mistake.
 
-- `bot-kinds-apply.test.ts`, the Digest that applies once: a job lost to the job loop.
-- `bot-release.test.ts`: released bot files that did not match their hashes.
-- `openapi.test.ts`: routes that differed from the served document.
-- Both browser smoke tests: Export and Restore, and a session title.
+- `bot-release.test.ts`: a release script that copied into a folder it had not made.
+- `restore-limits.test.ts`, the row at the D1 boundary: a row of exactly the largest size went to the wrong path.
+- `list-filters-and-counts.test.ts`: code that the server shares imported a component of the screen.
+- Both browser smoke tests: a sign-in page that waited for another tab, controls that a tooltip or a disabled button kept from working, a reading place that was lost, and Export and Restore.
+- The image build before the container smoke: fonts that the web build did not get.
+- The packaging check of the Extension: text that was not ASCII.
+
+An earlier edition of this list also names `bot-kinds-apply.test.ts`, for a job lost to the job loop, and `openapi.test.ts`, for routes that differed from the served document. No failure of December shows either, so the evidence is only this line. Keep both.
 
 ## State transitions
 
@@ -33,6 +37,7 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 
 ## Core tests
 
+- CI runs the core tests in four parts. `tools/test-parts.ts` deals the slowest files over the parts and starts them first, because the usual split counts files and not time. When the parts of a run end more than 10 seconds apart, correct its list.
 - Files share worker processes. Close every resource, restore each global and `fetch` stand-in, and keep fixtures to their own file. `linkedom` shares its element classes between documents, so also remove a property you set on `window.HTMLElement.prototype`.
 - Save several Items one after another. Saved together, they wait behind each other, and the wait of the last one runs out under load.
 - Every wait on a Restore takes `RESTORE_DEADLINE_MS`, because other tests keep the machine busy.

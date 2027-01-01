@@ -8,6 +8,7 @@ import {
 } from "../../../core/contract/digest-schema.ts";
 import { CatalogName, DIGEST_TAGS_MAX, READABLE_TEXT } from "../../../core/contract/digest-text.ts";
 import { parseJsonText } from "../../../core/contract/json-text.ts";
+import { LanguageCodeSchema } from "../../../core/contract/language-code.ts";
 import { RESTORE_ID_LIMIT } from "../../../core/contract/restore-contract.ts";
 import { WholeCount } from "../../../core/contract/whole-count.ts";
 
@@ -27,6 +28,8 @@ export const DIGEST_CELLS = {
   key_points: jsonCell(KeyPointsSchema),
   from_comments: jsonCell(FromCommentsSchema),
   comments_read: WholeCount,
+  language: LanguageCodeSchema,
+  post_language: LanguageCodeSchema,
 } as const satisfies Readonly<Record<string, z.ZodType>>;
 
 export const SUPPLIED_DIGEST_CELLS = {

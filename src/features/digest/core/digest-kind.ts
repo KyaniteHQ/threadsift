@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { digestFailureOf } from "../../../core/contract/digest-failure.ts";
+import { languageCodeOf } from "../../../core/contract/language-code.ts";
 import { ReadingLanguageSchema } from "../../../core/contract/reading-language.ts";
 import { WholeCount } from "../../../core/contract/whole-count.ts";
 import { keptNotUpdated, markDigest } from "../../../core/digest-state/digest-marker.ts";
@@ -75,7 +76,9 @@ export const digestKind = defineAiKind({
   refused: (db, { itemId }, reason) => [markDigest(db, itemId, digestFailureOf(reason))],
   publish: async (db, answered) => {
     const { context } = answered;
-    const { language, ...digest } = answered.result;
+    const { language: sent, ...digest } = answered.result;
+    const { language } = context;
+    const postLanguage = languageCodeOf(sent);
     const submitted = new Set(context.submitted);
     const { stored } = await digestStored(
       db,
@@ -86,7 +89,8 @@ export const digestKind = defineAiKind({
       },
       {
         post: context.post,
-        inReadingLanguage: language === context.language,
+        inReadingLanguage: postLanguage === language,
+        languages: { language, postLanguage },
         commentsRead: submitted.size,
         catalog:
           answered.executor === "model"
