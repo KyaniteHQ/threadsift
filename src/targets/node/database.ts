@@ -219,9 +219,21 @@ const CONNECTION_SETTINGS = `
   PRAGMA cache_size = -${64 * 1024};
 `;
 
-export function openDatabase(file: string, migrationsDir: string): OpenDatabase {
+function openedFile(file: string): DatabaseSync {
   mkdirSync(dirname(file), { recursive: true });
-  const sqlite = new DatabaseSync(file, { timeout: BUSY_TIMEOUT_MS });
+
+  try {
+    return new DatabaseSync(file, { timeout: BUSY_TIMEOUT_MS });
+  } catch (error) {
+    throw new Error(
+      `The database ${file} cannot be opened. DATA_DIR must be a folder in which this process may read and write`,
+      { cause: error },
+    );
+  }
+}
+
+export function openDatabase(file: string, migrationsDir: string): OpenDatabase {
+  const sqlite = openedFile(file);
   sqlite.exec(CONNECTION_SETTINGS);
   applyMigrations(sqlite, migrationsDir);
   const connection = new Connection(sqlite);
