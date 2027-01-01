@@ -79,7 +79,7 @@ Triggers raise the revision of an Item, so no writer can forget it. It lives in 
 - One Worker isolate runs several jobs on one thread, and reading a page near the cap holds that thread for seconds. So the 8 seconds of a hop in `fetch-guard.ts` are 32 short waits, not one timer: a held thread uses up one wait. With one timer, 5 of 20 such pages saved together failed as `timeout` on Cloudflare, although their answer was there.
 - The stock GFM autolink rule takes quadratic time: 26 seconds for a 1 MB paragraph of short lines. `DATA_RUN` and `DELIMITER_OVERFLOW` guard against it, and the owner chose their cap of 20,000. Lines of escapes after a lone `[` stay quadratic.
 - `DATA_RUN` copies where micromark's `initializeText` ends a token. Compare the two after a micromark update, because no test notices a difference.
-- The Reader's `PostText` and `projectText` both parse with `GFM_PLUGINS`, or the quotes of Highlights stop matching the text.
+- The Reader's `PostText` and `projectText` must agree or Highlight quotes stop matching. Both use `GFM_PLUGINS`. Only for plain paragraphs with single spaces can `projectText` skip the parser and join the paragraphs with `BLOCK_BREAK`.
 - Do not move linkedom to htmlparser2 11: that version ends a comment at `<!--!>`, so hidden text would be saved.
 
 ## Worker: ports and app built for each request
