@@ -123,6 +123,22 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
       keyPoints: ["Seat the wire fully before you press the keycap on."],
     },
   },
+  {
+    key: "code",
+    url: "https://localfirst.example/tidewater",
+    page: {
+      title: "Tidewater, a folder in step on every device",
+      author: "Local First",
+      markdown:
+        'Tidewater keeps one folder the same on all your devices with a log per device. Start with [Install](#install), then [Settings](#settings). The [size limit](#größe-und-grenzen) has a section of its own, and so has [an update](#install-1).\n\n## Install\n\n```sh\n# macOS and Linux\ncurl --fail --silent --show-error --location https://tidewater.example/releases/latest/download/tidewater-linux-x86_64.tar.gz | tar --extract --gzip --directory "$HOME/.local/bin"\ntidewater --version\n```\n\n> [!NOTE]\n> The first start reads the whole folder once. Later starts read only the log.\n\nCall it from a program when you need the changes themselves:\n\n```ts\nimport { openLog, type Change } from "tidewater";\n\nconst KEPT_DAYS = 30;\n\n// Replays every change since the last snapshot.\nexport async function replay(folder: string, onChange: (change: Change) => void): Promise<number> {\n  const log = await openLog(`${folder}/.tidewater`, { readOnly: true, maxAge: KEPT_DAYS * 86_400_000 });\n  let count = 0;\n\n  for await (const change of log.since(log.snapshot)) {\n    if (change.kind === "deleted") continue;\n    onChange(change);\n    count += 1;\n  }\n\n  await log.close();\n  return count;\n}\n```\n\n> [!TIP]\n> Run `tidewater check` after you move the folder. It compares checksums and changes nothing.\n\n## Settings\n\nSettings live in `tidewater.json` beside the log.\n\n```json\n{\n  "folder": "~/notes",\n  "snapshotEvery": 2000,\n  "ignore": ["*.tmp", ".DS_Store"],\n  "encrypt": true\n}\n```\n\n> [!IMPORTANT]\n> Both devices need the same `encrypt` value. A device with another value refuses the log.\n\n```python\nfrom pathlib import Path\n\ndef unread(folder: Path, seen: set[str]) -> list[Path]:\n    """Logs that this device has not read."""\n    return [log for log in folder.glob("*.log") if log.stem not in seen]\n```\n\n> [!WARNING]\n> Do not open one log from two programs.\n>\n> ```sh\n> tidewater status --watch\n> ```\n\n```diff\n-  "snapshotEvery": 500,\n+  "snapshotEvery": 2000,\n   "encrypt": true\n```\n\n> [!caution] Deleting the log\n> A deleted log cannot be made again. Copy it first.\n\n## Größe und Grenzen\n\nA log holds 4 GB at most. The output of a full one:\n\n```\ntidewater: log is full (4294967296 bytes)\ntidewater: run `tidewater snapshot` and start again\n```\n\n> Note that a quote that only begins with a word stays a quote.\n\n## Install\n\nBefore you update:\n\n- [x] Copy the folder to another disk\n- [x] Run `tidewater check`\n- [ ] Stop tidewater on every device\n- [ ] Read the [release notes](#release-notes)',
+    },
+    digest: {
+      title: "Keep a folder in step on every device with one log per device",
+      topic: "Local-first software",
+      tags: ["sync", "logs"],
+      keyPoints: ["Copy the log before you delete it, because it cannot be made again."],
+    },
+  },
 ];
 
 export const HIGHLIGHTS: ReadonlyArray<SeedHighlight> = [

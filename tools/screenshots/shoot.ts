@@ -78,6 +78,7 @@ const SCREENS: ReadonlyArray<Screen> = [
   { name: "look-panel", path: item("four-bay"), open: lookPanel },
   { name: "reader-thread", path: item("four-bay") },
   { name: "reader-article", path: item("ups") },
+  { name: "reader-code", path: item("code") },
   { name: "reader-x", path: item("local-first") },
   { name: "highlights", path: "/highlights" },
   { name: "bot-setup", path: "/bot-setup" },

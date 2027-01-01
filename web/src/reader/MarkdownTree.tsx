@@ -24,6 +24,9 @@ export interface PartProps {
   readonly "aria-label"?: string | undefined;
   readonly "aria-describedby"?: string | undefined;
   readonly "data-highlights"?: string | undefined;
+  readonly "data-callout"?: string | undefined;
+  readonly "data-title"?: string | undefined;
+  readonly "data-slug"?: string | undefined;
 }
 
 export type MarkdownParts = Readonly<Record<string, ComponentType<PartProps>>>;

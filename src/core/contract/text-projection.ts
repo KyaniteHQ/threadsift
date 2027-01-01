@@ -17,6 +17,10 @@ interface HastProperties extends GeneratedProperties {
   readonly src?: unknown;
   readonly href?: unknown;
   readonly dataHighlights?: unknown;
+  readonly dataCallout?: unknown;
+  readonly dataSlug?: unknown;
+  readonly dir?: unknown;
+  readonly hidden?: unknown;
 }
 
 export interface HastNode {

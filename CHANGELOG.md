@@ -46,6 +46,7 @@
 
 ### Added
 
+- The Reader draws code, boxes and task lists as GitHub does. Above each code block stand its language, **Copy** and, when a line is too long, **Wrap lines**, and the code has colours. Note, Tip, Important, Warning and Caution are boxes, task lists have real checkboxes, and a link to a heading of the same post goes there. Highlights keep their place.
 - An Item without a picture gets one that Codex makes from its title and Tags. A picture of the Item's own always wins, also a later one. **Card images** hides it in the lists; the Reader still shows it.
 - On a container, Claude Code can use an API key from the `ANTHROPIC_API_KEY` environment variable, which spends the credit of your Claude Console organization ([how](docs/guides/providers.md#use-claude-code-on-the-container)).
 - The agent tidies Topics and Tags by itself: it joins names that mean the same, splits a Topic that grew too large and drops Tags that help nobody, but never the last Tag of an Item. It does so after 5 new Digests, at most once a day, with one more call to your AI Provider, and the first time soon after you update. The library shows what changed in one line, with **Undo** for 7 days. `GET /api/tidyings` and `POST /api/tidyings/{id}/undo` do the same for the owner.

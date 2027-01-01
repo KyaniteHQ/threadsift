@@ -1,4 +1,11 @@
 const PATHS = {
+  bulb: [
+    "M9 18h6",
+    "M10 21h4",
+    "M12 3a6 6 0 0 0-3.8 10.7c0.6 0.5 0.8 1.1 0.8 1.8h6c0-0.7 0.2-1.3 0.8-1.8A6 6 0 0 0 12 3z",
+  ],
+  speech: ["M4 5h16v11h-9l-4 4v-4H4z", "M12 8v3", "M12 13.2v0.01"],
+  stop: ["M8.7 4h6.6L20 8.7v6.6L15.3 20H8.7L4 15.3V8.7z", "M12 8v4.5", "M12 16v0.01"],
   info: ["M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0z", "M12 11v5", "M12 8v0.01"],
   spin: ["M12 4a8 8 0 1 0 8 8"],
   check: ["M5 12.5l4.5 4.5L19 7.5"],
@@ -33,7 +40,7 @@ export function Icon({
   name,
   className,
   label,
-}: Readonly<{ name: keyof typeof PATHS; className: string; label?: string }>) {
+}: Readonly<{ name: keyof typeof PATHS; className: string; label?: string | undefined }>) {
   return (
     <svg
       className={className}

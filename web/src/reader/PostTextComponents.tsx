@@ -1,24 +1,31 @@
 import { createContext, use, useId } from "react";
 import type { ReactNode } from "react";
+import { z } from "zod";
 
 import {
   FOOTNOTE_LABEL,
   FOOTNOTE_LABEL_ID,
-  TASK_BOX,
 } from "../../../src/core/contract/projection-markers.ts";
 import { TEXT } from "../../../src/core/contract/text-projection.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
 import { APP_LANGUAGE, UNKNOWN_LANGUAGE } from "../base/language.ts";
-import { CodeBlock, CodeParts } from "./CodeBlock.tsx";
-import type { CodePart } from "./CodeBlock.tsx";
+import { CalloutHead } from "./Callout.tsx";
+import { CALLOUT_HEAD } from "./callouts.ts";
+import { codeLanguageOf } from "./code-languages.ts";
+import type { CodeLanguage } from "./code-languages.ts";
+import { CodeBlock } from "./CodeBlock.tsx";
+import { CodeText } from "./CodeText.tsx";
+import type { CodePart } from "./CodeText.tsx";
 import { Mark } from "./Mark.tsx";
-import type { MarkdownParts } from "./MarkdownTree.tsx";
+import type { MarkdownParts, PartProps } from "./MarkdownTree.tsx";
 import type { HeadingTag } from "./post-headings.ts";
-import { tableName } from "./reader-text.ts";
+import { TASK_LABEL, tableName } from "./reader-text.ts";
 import { FootnoteScope, Link, classed, scoped, textOf } from "./ReaderLink.tsx";
 import type { Generated } from "./ReaderLink.tsx";
 import { Picture } from "./StoredPicture.tsx";
 import { QuoteParagraph, QuoteBlock, useXQuotes } from "./XQuote.tsx";
+
+const FENCE_LANGUAGE = "language-";
 
 export const LanguageScope = createContext(UNKNOWN_LANGUAGE);
 
@@ -46,6 +53,8 @@ function columnsOf(node: Readonly<HastNode> | undefined): number {
   return (row?.children ?? []).filter((cell) => cell.type === "element").length;
 }
 
+type HeadingProps = Generated & Pick<PartProps, "data-slug">;
+
 function Heading({
   tag: Tag,
   base,
@@ -53,7 +62,8 @@ function Heading({
   id,
   className,
   children,
-}: Readonly<Generated & { tag: HeadingTag; base: string }>) {
+  "data-slug": slug,
+}: Readonly<HeadingProps & { tag: HeadingTag; base: string }>) {
   const scope = use(FootnoteScope);
   const ownId = useId();
 
@@ -63,6 +73,7 @@ function Heading({
       lang={id === FOOTNOTE_LABEL_ID ? APP_LANGUAGE : undefined}
       id={scoped(scope, id) ?? ownId}
       tabIndex={-1}
+      data-slug={slug}
       className={classed(base, className)}
       {...{ [FOOTNOTE_LABEL]: id === FOOTNOTE_LABEL_ID ? "" : undefined }}
     >
@@ -71,15 +82,15 @@ function Heading({
   );
 }
 
-function H2(props: Readonly<Generated>) {
+function H2(props: Readonly<HeadingProps>) {
   return <Heading tag="h3" base="h h-2" {...props} />;
 }
 
-function H3(props: Readonly<Generated>) {
+function H3(props: Readonly<HeadingProps>) {
   return <Heading tag="h4" base="h h-3" {...props} />;
 }
 
-function H4(props: Readonly<Generated>) {
+function H4(props: Readonly<HeadingProps>) {
   return <Heading tag="h5" base="h h-3" {...props} />;
 }
 
@@ -87,8 +98,19 @@ function highlightsOf(node: Readonly<HastNode>): string {
   return TEXT.parse(node.properties?.dataHighlights);
 }
 
+function codeIn(node: Readonly<HastNode> | undefined): HastNode | undefined {
+  return node?.children?.find((child) => child.tagName === "code");
+}
+
+function languageIn(node: Readonly<HastNode> | undefined): CodeLanguage | null {
+  const names = z.array(z.string()).catch([]).parse(codeIn(node)?.properties?.className);
+  const written = names.find((name) => name.startsWith(FENCE_LANGUAGE)) ?? "";
+
+  return codeLanguageOf(written.slice(FENCE_LANGUAGE.length));
+}
+
 function codePartsOf(node: Readonly<HastNode> | undefined): ReadonlyArray<CodePart> {
-  const children = node?.children?.find((child) => child.tagName === "code")?.children ?? [];
+  const children = codeIn(node)?.children ?? [];
   let offset = 0;
 
   return children.map((child, at) => {
@@ -109,8 +131,11 @@ function codePartsOf(node: Readonly<HastNode> | undefined): ReadonlyArray<CodePa
 
 function Block({ node }: Readonly<WithNode>) {
   const parts = codePartsOf(node);
+  const language = languageIn(node);
 
-  return <CodeBlock key={parts.map(({ text }) => text).join("")} parts={parts} />;
+  return (
+    <CodeBlock key={parts.map(({ text }) => text).join("")} parts={parts} language={language} />
+  );
 }
 
 function Inline({ children }: Readonly<{ children?: ReactNode }>) {
@@ -131,9 +156,15 @@ function Table({ node, children }: Readonly<WithNode & { children?: ReactNode }>
 
 function Task({ checked }: Readonly<{ checked?: boolean | undefined }>) {
   return (
-    <span aria-hidden="true" {...{ [TASK_BOX]: "" }}>
-      <bdi dir="ltr">{checked === true ? "[x]" : "[ ]"}</bdi>{" "}
-    </span>
+    <input
+      type="checkbox"
+      className="task-box"
+      checked={checked === true}
+      disabled
+      readOnly
+      lang={APP_LANGUAGE}
+      aria-label={TASK_LABEL}
+    />
   );
 }
 
@@ -151,12 +182,13 @@ const POST_TEXT_COMPONENTS: MarkdownParts = {
   table: Table,
   input: Task,
   mark: Mark,
+  [CALLOUT_HEAD]: CalloutHead,
 };
 
 function Pasted({ node }: Readonly<WithNode>) {
   return (
     <pre className="rd-pasted">
-      <CodeParts parts={codePartsOf(node)} />
+      <CodeText parts={codePartsOf(node)} />
     </pre>
   );
 }

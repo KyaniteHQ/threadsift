@@ -1,14 +1,19 @@
 import assert from "node:assert/strict";
 
 import { parseHTML } from "linkedom";
-import { afterAll, beforeAll, describe, it, onTestFinished } from "vitest";
+import { afterAll, beforeAll, describe, it, onTestFinished, vi } from "vitest";
 
+import { codePointCount } from "../src/core/contract/code-points.ts";
 import type { CommentNode } from "../src/core/contract/comment-view.ts";
 import { postMarkdown } from "../src/core/contract/pasted-text-contract.ts";
 import { projectText } from "../src/core/contract/text-projection.ts";
 import { DatabaseContext } from "../web/src/data/database-context.ts";
 import { projectDom } from "../web/src/reader/dom-projection.ts";
+import { markIds } from "../web/src/reader/highlight-ids.ts";
+import type { MarkSpan } from "../web/src/reader/highlight-marks.ts";
+import { POST_KEY } from "../web/src/reader/highlight-target.ts";
 import { HighlightsContext } from "../web/src/reader/highlights-context.ts";
+import { ArrivalContext } from "../web/src/reader/place-arrival.ts";
 import { PostText } from "../web/src/reader/PostText.tsx";
 import { useCommentPages } from "../web/src/reader/use-comment-pages.ts";
 import { keptGlobals } from "./kept-globals.ts";
@@ -116,6 +121,81 @@ const POSTS = [
   "| a | b |\n|---|---|\n| 1 | [two](https://example.com) |\n\nLine  \nbreak https://example.com/x",
 ];
 
+const LETTERS = /\s/gu;
+
+const lettersOf = (text: string): string => text.replaceAll(LETTERS, "");
+
+const wordsAt = (text: string, start: number, end: number): string =>
+  Array.from(text).slice(start, end).join("");
+
+const STEP = 5;
+const LENGTHS = [1, 7, 60];
+
+function spansOver(text: string): ReadonlyArray<MarkSpan> {
+  const size = codePointCount(text);
+
+  return Array.from({ length: Math.ceil(size / STEP) }, (_, at) => {
+    const start = at * STEP;
+    const length = Math.min(LENGTHS[at % LENGTHS.length] ?? 1, size - start);
+
+    return { id: at + 1, start, length };
+  }).filter(({ start, length }) => wordsAt(text, start, start + length).trim() !== "");
+}
+
+const isAdded = ({ parentElement }: Readonly<Node>): boolean =>
+  parentElement?.closest("button, [data-projection-ignore]") !== null;
+
+function textsOf(part: Readonly<Element>): ReadonlyArray<Text> {
+  return Array.from(part.childNodes).flatMap((child) => {
+    if (child instanceof Text) return isAdded(child) ? [] : [child];
+
+    return child instanceof HTMLElement ? textsOf(child) : [];
+  });
+}
+
+function markedText(body: Readonly<Element>, id: number): string {
+  return Array.from(body.querySelectorAll<HTMLElement>("mark[data-highlights]"))
+    .filter((mark) => markIds(mark).includes(id))
+    .flatMap((mark) => textsOf(mark))
+    .map(({ data }) => data)
+    .join("");
+}
+
+function afterHalf({ data }: Readonly<Text>): number {
+  const half = Array.from(data);
+
+  return half.slice(0, Math.floor(half.length / 2)).join("").length;
+}
+
+const CODE = [
+  '```ts\nimport { a } from "b";\n\n// A 🦊 comment\nexport const sum = (x: number): string => `${x} 🦊🦊`;\n```',
+  '```python title="a.py"\ndef f(x: str) -> int:\n    """Two\n    lines"""\n    return len(x)  # é\n```',
+  '- In a list:\n\n  ```json\n  { "a": [1, true, "🦊"] }\n  ```',
+  "```diff\n@@ -1 +1 @@\n-const a = 1;\n+const a = 2;\n\n same\n```",
+  "```html\n<p class='x'>A <b>tag</b> &amp; &lt;</p>\n\n```",
+  "```unheard-of\nplain words\n```\n\n```\nno language\n```",
+];
+
+const BOXES = [
+  ...["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"].map(
+    (kind) =>
+      `> [!${kind}]\n> The *first* line.\n> The second.\n>\n> \`\`\`sh\n> echo "$HOME"\n> \`\`\``,
+  ),
+  "> [!note] Note\n> The saved form of an article.\n\n> [!warning]- Before **you** start\n> Read this.",
+  "> [!TIP]  \n> After a hard break.\n\n> [!CAUTION]\n>\n> In a part of its own.",
+  "> [!IMPORTANT]\n\n> Note that this is a quote.\n\n> [!quote] Of a kind with no name",
+  "> Outer\n>\n> > [!NOTE]\n> > Inner 🦊 words",
+];
+
+const LINKED = [
+  "- [x] done `code`\n- [ ] open\n  - [X] inner",
+  "See [the second](#set-up-1), [größe](#gr%C3%B6%C3%9Fe) and [nothing](#gone).\n\n## Set up\n\nOne.\n\n## Set up\n\nTwo.\n\n### Größe\n\nThree.",
+];
+
+const DRAWN_BESIDE = [...CODE, ...BOXES, ...LINKED];
+
+const ARRIVED = { place: null, waiting: () => false, end: () => {} };
+
 const FOLDED = {
   lineHeight: "20px",
   paddingTop: "0px",
@@ -166,22 +246,45 @@ describe("the text a Highlight is anchored in", () => {
 
   afterAll(restore);
 
+  const openPost = (text: string, spans: ReadonlyArray<MarkSpan> = []) =>
+    openOn(
+      page,
+      createElement(
+        ArrivalContext,
+        { value: ARRIVED },
+        createElement(
+          HighlightsContext,
+          { value: HIGHLIGHTS },
+          createElement(PostText, {
+            text,
+            targetKey: POST_KEY,
+            language: "tr",
+            spans,
+            itemId: ITEM_ID,
+            images: IMAGES,
+            pasted: text === PASTED,
+          }),
+        ),
+      ),
+    );
+
+  const body = () => page.querySelector(".md") ?? page;
+
+  const colored = async () => {
+    const { close } = await openPost("```ts\nconst a = 1;\n```");
+
+    await vi.waitFor(() => {
+      assert.ok(page.querySelector(".code-keyword"));
+    });
+    await close();
+  };
+
   it("is one text on the screen and on the server, with pictures loaded and failed", async () => {
-    for (const text of POSTS) {
-      const post = {
-        text,
-        targetKey: "post",
-        language: "tr",
-        spans: [],
-        itemId: ITEM_ID,
-        images: IMAGES,
-        pasted: text === PASTED,
-      };
-      const { close } = await openOn(
-        page,
-        createElement(HighlightsContext, { value: HIGHLIGHTS }, createElement(PostText, post)),
-      );
-      const shown = () => projectDom(page.querySelector(".md") ?? page).text;
+    await colored();
+
+    for (const text of [...POSTS, ...DRAWN_BESIDE]) {
+      const { close } = await openPost(text);
+      const shown = () => projectDom(body()).text;
       const pictures = page.querySelectorAll("img");
 
       assert.equal(pictures.length, text.split(STORED).length - 1);
@@ -193,6 +296,64 @@ describe("the text a Highlight is anchored in", () => {
       await drawn();
       assert.equal(page.querySelector("img"), null);
       assert.equal(shown(), projectText(text));
+      await close();
+    }
+  });
+
+  it("keeps every Highlight on its words where something is drawn beside them", async () => {
+    await colored();
+
+    for (const text of DRAWN_BESIDE) {
+      const stored = projectText(text);
+      const spans = spansOver(stored);
+      const { close } = await openPost(text, spans);
+
+      assert.equal(projectDom(body()).text, stored);
+
+      for (const { id, start, length } of spans) {
+        assert.equal(
+          lettersOf(markedText(body(), id)),
+          lettersOf(wordsAt(stored, start, start + length)),
+        );
+      }
+
+      await close();
+    }
+  });
+
+  it("places a new selection on its words where something is drawn beside them", async () => {
+    await colored();
+
+    for (const text of DRAWN_BESIDE) {
+      const stored = projectText(text);
+      const { close } = await openPost(text);
+      const nodes = textsOf(body()).filter(({ data }) => data.trim() !== "");
+
+      for (const [at, first] of nodes.entries()) {
+        for (const last of nodes.slice(at, at + 4)) {
+          const chosen = nodes.slice(at, nodes.indexOf(last) + 1);
+          const from = afterHalf(first);
+          const range = {
+            intersectsNode: (other: Text) => chosen.includes(other),
+            startContainer: first,
+            startOffset: from,
+            endContainer: last,
+            endOffset: last.length,
+          };
+
+          assert.ok(isRange(range));
+
+          const span = projectDom(body()).spanOf(range);
+          const words = chosen.map(({ data }) => data).join("");
+
+          assert.ok(span);
+          assert.equal(
+            lettersOf(wordsAt(stored, span.start, span.end)),
+            lettersOf(words.slice(from)),
+          );
+        }
+      }
+
       await close();
     }
   });
