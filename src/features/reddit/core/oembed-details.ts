@@ -10,6 +10,8 @@ import type { Concluded } from "../../source/core/details.ts";
 
 const SUBREDDIT_LINK = /^https:\/\/www\.reddit\.com\/r\/(?<name>[^/?#]+)\//u;
 
+const DELETED_ACCOUNT = "[account deleted]";
+
 const OembedSchema = z.object({
   title: z.string(),
   author_name: z.string().optional(),
@@ -48,7 +50,7 @@ async function detailsOfOembed(text: string): Promise<Concluded> {
     status: "ok",
     found: {
       title,
-      author: answer.author_name ?? null,
+      author: answer.author_name === DELETED_ACCOUNT ? null : (answer.author_name ?? null),
       community: await subredditOf(answer.html ?? ""),
       content: null,
     },
