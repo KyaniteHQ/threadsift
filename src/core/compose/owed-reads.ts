@@ -73,7 +73,7 @@ async function sweepOwedBy(
       release,
       now,
       0,
-      sql`${saved} and ${claim} > coalesce(${lastRunOf(release)}, 0) and ${servedSince(claim)}`,
+      sql`case when ${saved} and ${claim} > coalesce(${lastRunOf(release)}, 0) then ${servedSince(claim)} else 0 end`,
     ),
     claimingRun(db, task, now, DAY_MS, saved),
     db

@@ -33,7 +33,7 @@ export async function deleteMatching(
     // oxlint-disable-next-line eslint/no-await-in-loop -- each page starts at the cursor of the one before it.
     const page: FilePage = await files.list(prefix, cursor, FILE_LIST_LIMIT);
     // oxlint-disable-next-line eslint/no-await-in-loop -- the keys of one page are checked and deleted before the next is listed.
-    const doomed = await matching(page.keys);
+    const doomed = page.keys.length === 0 ? [] : await matching(page.keys);
 
     // oxlint-disable-next-line eslint/no-await-in-loop -- the keys of one page are checked and deleted before the next is listed.
     if (doomed.length > 0) await files.delete(doomed);

@@ -29,6 +29,8 @@ async function protectedKeys(
   db: Database,
   keys: ReadonlyArray<string>,
 ): Promise<ReadonlySet<string>> {
+  if (keys.length === 0) return new Set();
+
   const claimed = exists(
     db
       .select({ one: sql`1` })
