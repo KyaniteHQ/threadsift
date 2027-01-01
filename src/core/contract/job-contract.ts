@@ -30,6 +30,8 @@ export const AI_WORK = {
   restore: false,
 } as const satisfies Readonly<Record<JobKind, boolean>>;
 
+export const AI_JOB_KINDS = JOB_KINDS.filter((kind) => AI_WORK[kind]);
+
 export type JobKindAbout<Subject extends JobSubject> = {
   readonly [Kind in JobKind]: (typeof JOB_SUBJECT)[Kind] extends Subject ? Kind : never;
 }[JobKind];

@@ -36,6 +36,8 @@ const CLAIM_LOST: NotStarted = { kind: "claim-lost" };
 
 const RUN_AGAIN: NotStarted = { kind: "run-again" };
 
+const PLACE_WAIT_MS = 60_000;
+
 interface TaskOwner {
   readonly job: OwningJob;
   readonly revision: number;
@@ -119,11 +121,21 @@ export async function runAiTask<Result>(
 
   if (config.kind === "refused") return { ...config, taskId: null };
 
-  const task = await startTask(ports, definition.kind, input.inputRevision, owner);
+  const placeWait = AbortSignal.timeout(owner === null ? AI_DEADLINE_MS : PLACE_WAIT_MS);
 
-  if (task === null) return notStarted(ports, owner);
+  const result = await runner.inPlace(within(attempt ?? undefined, placeWait), async () => {
+    const task = await startTask(ports, definition.kind, input.inputRevision, owner);
 
-  return execute(ports, runner, definition, { config, text: input.text, taskId: task.id }, attempt);
+    if (task === null) return notStarted(ports, owner);
+
+    const request = { config, text: input.text, taskId: task.id };
+
+    return execute(ports, runner, definition, request, attempt);
+  });
+
+  if (result !== null) return result;
+
+  return owner === null ? { ...refusedAi("timeout"), taskId: null } : RUN_AGAIN;
 }
 
 async function execute<Result>(
