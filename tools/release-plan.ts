@@ -19,6 +19,8 @@ import type { Version } from "./release-versions.ts";
 
 const USAGE = "usage: node tools/release-plan.ts <tag> [--outputs <file>] [--notes <file>]";
 const STORES = "the Chrome Web Store and Firefox Add-ons";
+const REPOSITORY_FILES = "https://github.com/KyaniteHQ/threadsift/blob";
+const RELATIVE_LINK = /\]\((?![a-z][a-z\d+.-]*:|[#/])/giu;
 
 interface Plan {
   readonly lines: ReadonlyArray<string>;
@@ -146,7 +148,8 @@ function planOf(
         moved.length === 0
           ? ""
           : `, also tagged ${moved.map((label) => `\`${label}\``).join(", ")}`;
-      return `${section.notes === "" ? "" : `${section.notes}\n\n`}Image: \`${image}:${name}\`${also}, for \`linux/amd64\` and \`linux/arm64\`.\n`;
+      const text = section.notes.replaceAll(RELATIVE_LINK, () => `](${REPOSITORY_FILES}/${tag}/`);
+      return `${text === "" ? "" : `${text}\n\n`}Image: \`${image}:${name}\`${also}, for \`linux/amd64\` and \`linux/arm64\`.\n`;
     },
   };
 }
