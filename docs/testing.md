@@ -52,6 +52,14 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 - Reach no working Provider and no internet host. `tools/checks/test-network-guard.ts` refuses each connection of a test process to another machine, also one in the same network, and then fails the test or its file. Use a `.test` or `.invalid` name, which the guard reports as not found, for a link that nobody has to answer, and `outsideServer` for one that needs an answer. The guard also refuses X's public oEmbed endpoint, but fails no test for it, because every saved X thread asks it. A child process inherits proxy variables that send `curl`, Git over HTTPS and Node to a closed port. One that gets its own `env` is free of them, and so is a program that ignores proxies. The bot release test passes its own `env`, because it asks `origin` for a tag that the clone lacks.
 - The suite needs Linux, `python3`, `curl` and `flock`. It also needs a machine name other than `localhost` that resolves only to the machine itself or to private addresses. A loopback entry in `/etc/hosts` is enough.
 
+## Double fire
+
+`double-fire-routes`, `double-fire-jobs` and `double-fire-pairs` fire every write route, webhook path and job twice at the same millisecond, and then with one fault: a lost answer, a run that died before or after a call, a run that stalled while a second one worked, a late or repeated delivery, or the same revision, claim or task credential with another body. The stored end state must equal that of a run without the fault, or of one of the two orders when two different calls meet. The database, the files and the app are real. The services outside are stand-ins (`test/double-fire/outside.ts`).
+
+- One seed picks the order of the calls and the place of the fault. A failure prints the command that replays it, such as `FIRE_ONLY='^paste$' FIRE_MODE='fault stall 7' pnpm test test/double-fire-routes.test.ts`.
+- `pnpm test` plays seed 1 on the container, and twelve pairs of calls. `FIRE_SEED` picks another seed. `FIRE_SEEDS=8` plays every fault at every call with 8 seeds and, in the file of the pairs, every pair. `FIRE_TARGET=cloudflare` uses workerd with local D1 and R2, at about 20 times the time. `FIRE_SHARD=0/8` plays one part of eight.
+- A new write route or job kind needs a scenario, or a test fails. A scenario declares each line of the end state that may differ, and each call that is refused when it comes first, with the reason.
+
 ## Built Worker tests
 
 `test-worker/` runs against the built Worker, the files that a deploy uploads. `answerFromOutside` answers every request the Worker sends out, and no binding is remote, so no test reaches a paid service. Keep both.
