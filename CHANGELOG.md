@@ -129,6 +129,7 @@
 ### Fixed
 
 - Articles from older sites show their letters correctly when only the HTML names the character set. Dates such as `+0300`, `2027-01-01 14:36:00+03:00` and `2026/03/04` are read. Embedded YouTube playlists and videos that load late stay as links.
+- A table with merged cells, as on Wikipedia and in manuals, is shown as a table, where the Reader showed its HTML source. An Item saved before shows it after its next refresh, and a Highlight in such a table can then be marked as no longer found. A page sent by the Extension gets it with the next store version.
 - A page with too many elements to read, such as the Wikipedia article “United States”, keeps its title and says that it is too large. Saving a removed YouTube video again keeps its title. The robot checks of Anubis, go-away and AWS WAF, and one titled “Verify You’re Human”, are recognised.
 - A GitHub discussion is saved with its text, also when GitHub moves it to the organization's address. A Gist no longer names an account number as its author.
 - Links in typographic quotes, Markdown links, lists split with `;`, CSV files with semicolons and HTML files with `&amp;` import with their right address.
