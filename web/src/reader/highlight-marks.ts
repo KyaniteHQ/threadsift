@@ -5,6 +5,7 @@ import { isImageRouteOf } from "../../../src/core/contract/file-keys.ts";
 import { TEXT, imageText, projectTree } from "../../../src/core/contract/text-projection.ts";
 import type { HastNode, Piece } from "../../../src/core/contract/text-projection.ts";
 import { rehypeCallouts } from "./callouts.ts";
+import { rehypeFormulas } from "./formulas.ts";
 import { rehypeHeadingLinks } from "./heading-links.ts";
 import { idsAttribute } from "./highlight-ids.ts";
 import { rehypeLeadPicture } from "./lead-picture.ts";
@@ -177,7 +178,7 @@ export function markPlugins(
   headPicture: string | null = null,
 ): PluggableList {
   const plugins: PluggableList = [rehypeHeadingLinks];
-  if (quotes === undefined) plugins.push(rehypeCallouts);
+  if (quotes === undefined) plugins.push(rehypeFormulas, rehypeCallouts);
   plugins.push([rehypeDirection, quotes]);
   if (spans.length > 0) plugins.push([rehypeMarks, { spans, itemId }]);
   if (headPicture !== null) plugins.push([rehypeLeadPicture, headPicture]);

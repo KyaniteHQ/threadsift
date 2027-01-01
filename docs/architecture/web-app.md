@@ -70,7 +70,7 @@ A delete waits 8 seconds in the tab before the Instance hears of it, so no delet
 - **Copy** in the box gives the words that the Highlight would hold, because the text of the range also holds the label of a fold button and hidden words.
 - A folded code block goes into a Highlight with its hidden lines.
 - WebKit empties the selection when the focus moves into the box, so an empty selection closes the box only while the focus is outside it.
-- A Highlight holds a place in the text that the Instance projects, so `projectDom` must read the same text from the page. What the Reader adds to a post, such as the line above a code block or the name of a box, is a button, an `input` or carries `data-projection-ignore`. What it draws in another form stays in the page: the `[!NOTE]` of a box is hidden and still counts. `reader-text.test.ts` compares both sides, so add each new form there.
+- A Highlight holds a place in the text that the Instance projects, so `projectDom` must read the same text from the page. What the Reader adds to a post, such as the line above a code block or the name of a box, is a button, an `input` or carries `data-projection-ignore`. What it draws in another form stays in the page: the `[!NOTE]` of a box is hidden and still counts. A drawn formula leaves out its drawing and keeps its source. `reader-text.test.ts` compares both sides, so add each new form there.
 - `CodeText` cuts the coloured code where a Highlight starts or ends.
 
 ## Code, boxes and links in a post
@@ -79,6 +79,16 @@ A delete waits 8 seconds in the tab before the Instance hears of it, so no delet
 - `sugar-high` loads with the first code block that names a language. The Reader draws from its tokens, never from its HTML. Code stays plain when the tokens do not add up to it, when it is longer than `COLORED_MAX` and when the chunk does not load.
 - The fetcher stores a box of an article as `> [!kind] Title`, always with a title, and GitHub writes `> [!NOTE]` alone. `rehypeCallouts` takes any kind with a title and the five kinds of GitHub without one. A post on X keeps the characters as written.
 - A link such as `#install` goes to the heading with that GitHub slug in the same post, and the address does not change, because a fragment would be a new place in the app. When the post has no such heading, the words are drawn without a link.
+
+## Formulas in a post
+
+- The parser knows no formulas, because the Instance projects the same text and a Highlight would move. `rehypeFormulas` finds them in the parsed tree. Markdown has eaten some of the TeX by then, so the TeX comes from the source by position, and a formula stays text when the source and the tree do not show the same letters.
+- Two `_` or `*` in different formulas make the words between them emphasised. `rehypeFormulas` drops an emphasis that starts or ends inside a formula. About 30 of the 272 formulas of one article needed this.
+- The rules for a `$` are those of Pandoc and GitHub, made stricter: no letter touches the outside, except in scripts that write no spaces, and words in plain language are no formula. In doubt it stays text. A post on X keeps its characters, because `$` marks a stock there.
+- A formula whose lines start with `-`, `+` or `#` stays text, because Markdown has made a list or a heading of it.
+- Temml loads with the first formula and draws MathML with the DOM, which needs no exception from the policy. Its `maxExpand` alone is no protection: a formula of 6 kB with one long macro used up the 2 GB of a Node process. So `drawFormula` refuses every definition of a macro, and also links, pictures, deep nesting and formulas with too many parts. It refuses `\cancelto` because its arrow is a `data:` picture, which the policy blocks.
+- The source lies over the drawn formula, transparent and hidden from a screen reader, so selecting, copying and finding work on it, and the drawn part carries `data-projection-ignore`. A screen reader gets the MathML.
+- No math font ships. Without one on the device, large brackets and roots keep the size of a letter.
 
 ## Notes
 

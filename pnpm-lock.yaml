@@ -266,6 +266,9 @@ importers:
       sugar-high:
         specifier: 2.9.1
         version: 2.9.1
+      temml:
+        specifier: 0.13.5
+        version: 0.13.5
       turndown:
         specifier: 7.2.5
         version: 7.2.5
@@ -7591,8 +7594,7 @@ snapshots:
 
   tasuku@2.3.0: {}
 
-  temml@0.13.5:
-    optional: true
+  temml@0.13.5: {}
 
   thread-stream@4.2.1:
     dependencies:
