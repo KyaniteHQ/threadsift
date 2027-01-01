@@ -113,7 +113,7 @@ function rendered(source: string, beside: BesideNote): string {
     } else if (node.type === "html") {
       replacement = plainMarkdown(raw);
     } else if (node.type === "text") {
-      replacement = noteSyntax(raw.replaceAll("<", "&lt;"));
+      replacement = noteSyntax(raw.replaceAll(/(?<!\\)((?:\\\\)*)\\?</gu, "$1&lt;"));
     } else if (node.type === "code" || node.type === "inlineCode") {
       replacement = raw;
     } else {
