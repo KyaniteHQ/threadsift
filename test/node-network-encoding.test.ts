@@ -32,6 +32,13 @@ beforeEach(async () => {
 
     offered = request.headers.get("accept-encoding");
 
+    if (encoding === "moved") {
+      return new Response(null, {
+        status: 301,
+        headers: { location: Buffer.from("/yazı/東京").toString("latin1") },
+      });
+    }
+
     if (encoding === "nothing") {
       return new Response(null, {
         status: 302,
@@ -106,4 +113,16 @@ it("follows a redirect that says its body is compressed and sends none", async (
   );
 
   assert.equal(page.kind === "page" ? page.text : page.kind, TEXT);
+});
+
+it("reads the letters in the address of a redirect as the site sent them", async () => {
+  assert.deepEqual(
+    await guardedFetch(
+      nodeNetwork,
+      "http://encodings.invalid/moved",
+      { stopAt: () => true },
+      AbortSignal.timeout(5000),
+    ),
+    { kind: "stopped", url: new URL("http://encodings.invalid/yazı/東京").href },
+  );
 });

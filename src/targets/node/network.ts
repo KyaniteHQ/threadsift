@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import { lookup } from "node:dns";
 import { request as httpRequest } from "node:http";
 import type { IncomingMessage, RequestOptions } from "node:http";
@@ -77,6 +78,14 @@ function firstHeader(value: string | ReadonlyArray<string> | undefined): string 
   return [value].flat()[0] ?? null;
 }
 
+function utf8Address(header: string | null): string | null {
+  if (header === null) return null;
+
+  const bytes = Buffer.from(header, "latin1");
+
+  return isUtf8(bytes) ? bytes.toString("utf8") : header;
+}
+
 function encodingOf(response: IncomingMessage): string {
   return (response.headers["content-encoding"] ?? IDENTITY).trim().toLowerCase();
 }
@@ -125,7 +134,11 @@ function exchange({
 
         resolve({
           status: response.statusCode ?? 0,
-          header: (name) => firstHeader(response.headers[name]),
+          header: (name) => {
+            const value = firstHeader(response.headers[name]);
+
+            return name === "location" ? utf8Address(value) : value;
+          },
           body: decodedBody(response, encoding),
         });
       },
