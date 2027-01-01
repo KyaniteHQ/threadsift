@@ -7,6 +7,7 @@ export const RELATED_MAX = 5;
 const RelatedEntrySchema = z.object({
   id: z.number().int(),
   title: z.string().nullable(),
+  titleLanguage: z.string().nullable(),
   source: z.enum(SOURCES),
   reason: z
     .string()

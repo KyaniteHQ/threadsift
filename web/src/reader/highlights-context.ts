@@ -44,6 +44,7 @@ export interface Failure {
 export interface HighlightsApi {
   readonly items: ReadonlyArray<Highlight>;
   readonly spans: SpanIndex;
+  readonly quoteLanguage: (highlight: Readonly<Highlight>) => string;
   readonly failure: Failure | null;
   readonly reveal: Reveal | null;
   readonly keep: (draft: Readonly<KeepDraft>, withNote: boolean) => Promise<void>;

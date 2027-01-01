@@ -91,6 +91,8 @@ export const BACKUP_TABLES = {
       "comments_read",
       "generation",
       "created_at",
+      "language",
+      "post_language",
     ],
     leftOut: [],
     cells: DIGEST_CELLS,

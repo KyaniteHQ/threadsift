@@ -75,8 +75,22 @@
     {
       "idx": 10,
       "version": "6",
-      "when": 1798745583426,
-      "tag": "0010_stored_facts",
+      "when": 1798744134688,
+      "tag": "0010_passkey_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798745287071,
+      "tag": "0011_digest_language",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798794438807,
+      "tag": "0012_stored_facts",
       "breakpoints": true
     }
   ]

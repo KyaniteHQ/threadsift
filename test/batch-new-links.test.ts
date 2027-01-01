@@ -119,14 +119,16 @@ describe("a batch saves its new links together", () => {
     const written = db.batch.bind(db);
     const late = pageOf(30);
 
-    vi.spyOn(db, "batch").mockImplementationOnce((writes) => {
+    vi.spyOn(db, "batch").mockImplementationOnce(async (writes) => {
+      const results = await written(writes);
+
       instance.database.exec(
         "insert into items (source, kind, normalized_url, original_url, saved_at) values ('other', 'link', ?, ?, 1)",
         late,
         late,
       );
 
-      return written(writes);
+      return results;
     });
 
     assert.deepEqual(

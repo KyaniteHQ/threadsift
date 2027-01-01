@@ -24,6 +24,7 @@ export function relatedRows(db: Database, itemId: number) {
     .select({
       id: items.id,
       title: itemTitle(),
+      titleLanguage: digests.language,
       source: items.source,
       reason: sql<
         string | null

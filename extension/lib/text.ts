@@ -45,6 +45,7 @@ export const TEXT = {
   secureConnection:
     "Couldn’t save this page. The browser couldn’t make a secure connection to the Threadsift address. Check the address and its certificate in Threadsift extension settings.",
   failed: "Couldn’t save this page.",
+  cutOff: "An earlier save was cut off before it finished. Open the page below and save it again.",
   tryAgain: "Try again",
   settingsTitle: "Threadsift extension settings",
   addressLabel: "Threadsift address",

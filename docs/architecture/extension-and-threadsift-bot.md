@@ -7,6 +7,7 @@ Both are plain clients of the OpenAPI contract, and an installed copy changes on
 ### Saving
 
 - A save whose answer does not arrive may still have been stored. The popup then asks `GET /api/v1/items?url=` and says that the page was saved only when the Item is no older than the press.
+- A browser can stop the background worker during a save. The worker writes the page address to the extension storage while a save runs (`cut-off-saves.ts`), and an address that it did not write itself is a save that was cut off. The popup names it once. A save that reached Threadsift before the cut can be named too, and saving it again adds nothing twice.
 
 ### Permissions
 
@@ -48,4 +49,4 @@ The script has no word for a link that does not open now but may later. `save` t
 
 - Webhook text is untrusted. The script's heredoc uses a fresh, quoted delimiter from `mark`, and nothing else stops the shell from running that text.
 - The token that Bot setup makes holds `add` only, plus `read` when the owner checks the box, because the bot's model reads other people's text beside a shell that holds the token.
-- Only that token's report of the installed release is accepted, so another token cannot hide an outdated bot.
+- Only that token's report of the installed release is accepted, so another token cannot hide an outdated bot. A report of an older release than the last one changes nothing, because it is late: the bot never moves back. Two reports are taken as they come: one of the expected release, and the first one after Bot setup makes a new token, because a new bot can start from an older template.

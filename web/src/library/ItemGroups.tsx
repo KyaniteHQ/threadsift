@@ -7,7 +7,9 @@ import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { ITEMS_LABEL } from "../base/text.ts";
 import { useToday } from "../base/today.ts";
 import { SharedItem } from "../frame/SharedItem.tsx";
+import { useHidden } from "../store/use-hidden.ts";
 import { ageGroups } from "./age-groups.ts";
+import { DeletedRow } from "./DeletedRow.tsx";
 import { ItemRow } from "./ItemRow.tsx";
 
 const EAGER_ROWS = 8;
@@ -30,8 +32,17 @@ interface GroupProps {
 
 function Rows({ items, sort, now, words, eager, shared }: Readonly<GroupProps>) {
   const { openId, attention, cardImages, actions } = shared;
+  const hidden = useHidden();
 
   return items.map((item) => {
+    if (hidden.get(item.id) === "waiting") {
+      return (
+        <li key={item.id}>
+          <DeletedRow item={item} sort={sort} now={now} cardImages={cardImages} />
+        </li>
+      );
+    }
+
     const row = (
       <ItemRow
         item={item}

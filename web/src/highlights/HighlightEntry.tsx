@@ -3,6 +3,7 @@ import { useId } from "react";
 import type { Entry } from "../../../src/core/contract/highlights-page-contract.ts";
 import { NOT_FOUND } from "../../../src/core/contract/reader-text.ts";
 import { HIGHLIGHTS_PAGE } from "../base/highlights-page-text.ts";
+import { UNKNOWN_LANGUAGE, languageOf } from "../base/language.ts";
 import { placePath } from "../base/place.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { QuoteText } from "../kit/QuoteText.tsx";
@@ -10,7 +11,10 @@ import { QuoteText } from "../kit/QuoteText.tsx";
 function NoteText({ text }: Readonly<{ text: string }>) {
   return (
     <>
-      <b>{HIGHLIGHTS_PAGE.kindNote}</b> <span dir="auto">{text}</span>
+      <b>{HIGHLIGHTS_PAGE.kindNote}</b>{" "}
+      <span dir="auto" lang={UNKNOWN_LANGUAGE}>
+        {text}
+      </span>
     </>
   );
 }
@@ -25,7 +29,7 @@ function Quote({ entry }: Readonly<{ entry: Extract<Entry, { kind: "highlight" }
         to={placePath(entry.item.id, { kind: "highlight", id: entry.id })}
         aria-describedby={entry.found ? undefined : goneId}
       >
-        <q className="hp-quote" dir="auto">
+        <q className="hp-quote" dir="auto" lang={languageOf(entry.language)}>
           <QuoteText text={entry.text} />
         </q>
       </InternalLink>

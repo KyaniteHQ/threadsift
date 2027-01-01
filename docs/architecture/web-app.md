@@ -60,7 +60,9 @@ A tab gets copies of one Item out of order, so keep the copy with the higher Ite
 
 ## Delete and Undo
 
-A delete waits 8 seconds in the tab before the Instance hears of it. So a closed tab or a sign-out keeps the Item, and no deleted state exists on the Instance. A delete that got no answer is settled only by an answer about that Item: deleted, gone, changed or too late.
+While a delete waits, its row stays in the list as `DeletedRow`, with **Undo** and without a link, and the message offers the same Undo. `withoutHidden` keeps such a row in `items` and takes the Item out of `known`, so nothing opens it, steps to it or asks about it. The row goes when the delete is sent and comes back when it fails. If its Undo had the focus, the focus moves to the next row.
+
+A delete waits 8 seconds in the tab before the Instance hears of it, so no deleted state exists on the Instance. A tab that closes or reloads sends its waiting deletes at once with `keepalive`, because the owner had already pressed **Delete** and nobody is left to press Undo. Two waiting deletes of Items that are related go out together then, so the first can raise the revision of the second, which is refused and stays. A sign-out keeps the Item, and so does a browser that crashes. A delete that got no answer is settled only by an answer about that Item: deleted, gone, changed or too late.
 
 ## Notes
 
@@ -74,12 +76,12 @@ A failure that only Settings shows is not seen for weeks, so `library-notices.ts
 - `services` already names a service that Items wait for, so the notice of its key is left out then. For X it names only the reader that is tried now, and `waiting` counts every link that waits, whatever its note says.
 - Every dismissal is one row `seen/<kind>` that only moves forward, so an older tab brings nothing back. For sorting its number is the id of the newest failed task, not a time.
 - A state that nothing can end any more must not show: the failed Daily check counts only with a token that opens, and failed sorting only with a Provider. An AI task that was overtaken counts as neither success nor failure.
-- `ai_tasks` has no index by kind, so the read of the last tries looks at the newest 2,000 rows only.
 - The sweep runs once a minute. A container that was off for a day has not swept yet when it starts, so `startedAt` holds the notice of stopped work back for 15 minutes.
 - The page asks each minute while a link or a service waits and every 10 minutes otherwise, so an open tab learns of a failure too.
 
 ## Many links
 
+- A run of many links writes what it has sent to the browser's storage before each batch (`link-runs.ts`), and holds a Web Lock while it runs. A page that opens waits for that lock, so it shows the rest of a list only when no other tab still sends it. The entry goes when the whole list was sent, when a new run holds every link that was left, on **Dismiss**, at the sign-out and when another library is entered. On plain `http://` a browser has no Web Locks, so a second tab can show a list that still runs; sending it twice adds nothing twice.
 - The paste field holds one line. A pasted text or a file with several links fills it with the links, and the run takes the links that were read and not the text in the field: a link can end in a character that is cut off a link in running text.
 - After a finished run the field holds the links that were refused or are too long, because the card names only the first five and they are stored nowhere. A field that the owner changed during the run stays as it is: on send the field shows exactly the links that go out, so a comparison of the text finds every change.
 - A run belongs to the page that started it and ends with it. A batch whose answer is lost is sent once more, and Try again sends it again: the Instance answers `known` for the links it saved.
@@ -93,3 +95,12 @@ A failure that only Settings shows is not seen for weeks, so `library-notices.ts
 ## Live regions
 
 Mount a live region empty and fill it later, because a region inserted together with its text is not reliably announced. Move the focus before you announce.
+
+## Language of saved text
+
+The page is English and saved text can be in any language, so each element that shows saved text sets `lang` with `languageOf`. A null code gives an empty `lang`: HTML's "language unknown", which stops the inherited `en`.
+
+- The model names the language of the post, `languageCodeOf` keeps its primary subtag, and `digests` stores it as `post_language` beside `language`, the reading language the Digest was asked in. Both are null for a Digest that a caller sent.
+- `postLanguage` is null once the Item has a newer text than its Digest. The title of a row and of the Reader is the Digest's, so it takes `digestLanguage`.
+- Comments, Notes, the newest Highlight in a row, reasons of Related Items and titles in messages are of unknown language. Topics, Tags, authors and websites are names and set nothing.
+- An English label inside the post text, such as the fold button of a code block or the name of a scrolling table, sets `APP_LANGUAGE`. The name of the paste card is an attribute of a box with English buttons in it, so a saved title there is read as English.
