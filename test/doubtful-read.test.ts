@@ -41,6 +41,8 @@ const ANSWERS = {
     ),
   script: () => page("An app", ""),
   large: () => page("How to back up", paragraphs("One sentence about this long page.", 160_000)),
+  dense: () =>
+    page("How to back up", `${paragraphs(ARTICLE, 40)}${"<img src='/p.png'>".repeat(513)}`),
   forbidden: () => page("Forbidden", "no", 403),
   pictures: () =>
     page(
@@ -109,6 +111,7 @@ describe("a page that is not the article", () => {
     ["teaser", "wall"],
     ["script", "no-text"],
     ["large", "too-large"],
+    ["dense", "too-large"],
     ["short", "shorter"],
   ];
 
@@ -206,6 +209,7 @@ describe("a page that is not the article", () => {
     ["tinyWall", "wall", false],
     ["script", "no-text", false],
     ["large", "too-large", false],
+    ["dense", "too-large", false],
     ["forbidden", "status", false],
     ["teaser", "cut", true],
   ];
