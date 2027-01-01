@@ -99,6 +99,13 @@ describe("the parsers turn literal input into the values the library stores", ()
     }
   });
 
+  it("reads the date of an article whose time zone has no colon", async () => {
+    const page = HTML.replace("10:00:00Z", "13:00:00+0300");
+    const { postedAt } = await readArticle(page, "https://example.com/backup");
+
+    assert.equal(postedAt, Date.parse("2026-03-04T10:00:00Z"));
+  });
+
   it("gives Topics and Tags that differ only in case, spacing or accent encoding one key", () => {
     const key = catalogKey("Machine Learning");
 
