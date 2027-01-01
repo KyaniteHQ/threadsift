@@ -479,7 +479,8 @@ describe("the list of the Library", () => {
 
     vi.advanceTimersByTime(MINUTE_MS);
     await reached();
-    await waiting().remove(url);
+    waiting().remove(url);
+    window.dispatchEvent(new window.Event("pagehide"));
     release();
     await until(() => waiting().links.length === 0, "no Waiting link");
     await drawn();
