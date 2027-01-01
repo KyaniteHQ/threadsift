@@ -31,7 +31,9 @@ const mebibytes = mebibytesOf(output);
 process.stdout.write(output);
 
 if (run.status !== 0 || mebibytes === null) {
-  process.stderr.write(`cf deploy --dry-run built no bundle with a Total Upload line\n`);
+  process.stderr.write(
+    `cf deploy --dry-run built no bundle with a Total Upload line${run.error === undefined ? "" : `: ${run.error.message}`}\n`,
+  );
   process.exitCode = 1;
 } else {
   process.stdout.write(

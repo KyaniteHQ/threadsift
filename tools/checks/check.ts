@@ -32,7 +32,12 @@ async function failureOf(part: string): Promise<string | null> {
 
   if (child.exitCode === 0) return null;
 
-  console.error(`\n--- ${part} failed ---\n${output.join("")}`);
+  const stopped =
+    child.signalCode === null
+      ? ""
+      : ` (${child.signalCode}; a part may take ${String(PART_MS / 60_000)} minutes)`;
+
+  console.error(`\n--- ${part} failed${stopped} ---\n${output.join("")}`);
 
   return part;
 }
