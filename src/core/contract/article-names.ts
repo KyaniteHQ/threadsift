@@ -144,6 +144,20 @@ function keepLinkWords(document: Document, base: string): void {
   }
 }
 
+function keepHeadingWords(document: Document): void {
+  for (const heading of document.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
+    const links = [...heading.querySelectorAll(PAGE_LINKS)].filter(
+      (link) => slugOf(textOf(link)) !== "" && !isNoteLink(link),
+    );
+
+    const rest = links.reduce((text, link) => text.replace(textOf(link), ""), textOf(heading));
+
+    if (links.length < 2 || WORD.test(rest)) continue;
+
+    for (const link of links) link.replaceWith(...link.childNodes);
+  }
+}
+
 export function renameContentParts(document: Document, base: string): void {
   const hasReplies = document.querySelector(REPLIES) !== null;
   const parts = [...document.querySelectorAll(NAMED_PARTS)];
@@ -163,5 +177,6 @@ export function renameContentParts(document: Document, base: string): void {
     element.id = `${CONTENT_NAME}${String(index)}`;
   }
 
+  keepHeadingWords(document);
   keepLinkWords(document, base);
 }

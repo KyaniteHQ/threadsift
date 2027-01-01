@@ -150,7 +150,7 @@ describe("the parsers turn literal input into the values the library stores", ()
         <section id="comments"><span id="old-name"></span><h3>Comments¶</h3><p>Write comments as complete sentences.</p></section>
         <section id="next-steps"><h3>Next steps</h3><p>Publish the finished package to the index.</p></section>
       </section>
-      <div id="tags"><section id="section-3.4"><h3>3.4. Tagging of Items</h3><p>An item can be enclosed by a tag.</p></section></div>
+      <div id="tags"><section id="section-3.4"><h3><a href="#section-3.4">3.4. </a><a href="#name-tags">Tagging of Items</a></h3><p>An item can be enclosed by a tag.</p></section></div>
       <div id="content"><section id="section-6.4"><h3>6.4. Content</h3><p>Messages transfer a representation.</p></section></div>
       <h3 id="title">Title</h3><p>The title names the page.</p>
       <dl><dt id="sqlite3.register_adapter">register_adapter(type, adapter)</dt><dd>Registers an adapter.</dd></dl>
