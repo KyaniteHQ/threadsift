@@ -73,7 +73,7 @@
   border-radius: var(--r-mark);
   appearance: none;
   background: none;
-  vertical-align: -0.13em;
+  vertical-align: -0.3em;
 }
 .md .task-box:checked {
   border-color: var(--acc-ink);
@@ -311,6 +311,9 @@
 .md .code.folded pre {
   max-height: calc(var(--t-code) * var(--lh-code) * var(--code-fold-lines) + var(--code-pad-y));
   overflow-y: hidden;
+}
+.md .code.folded pre,
+.md .code.folded .sxw::after {
   -webkit-mask-image: linear-gradient(to bottom, #000 75%, transparent);
   mask-image: linear-gradient(to bottom, #000 75%, transparent);
 }

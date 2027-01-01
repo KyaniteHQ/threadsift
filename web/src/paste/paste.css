@@ -107,6 +107,10 @@
   &:has(> input:focus-visible) {
     outline-color: var(--mh-current);
   }
+  > .btn-icon {
+    --button-over: color-mix(in srgb, var(--mh-ink) 9%, transparent);
+    --press: color-mix(in srgb, var(--mh-ink) 18%, transparent);
+  }
   > .btn {
     margin-inline-end: var(--lined-btn-end, 0px);
     color: inherit;

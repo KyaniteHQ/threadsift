@@ -67,7 +67,7 @@ export const AI_TEXT = {
   },
   language: {
     label: "Language of titles and key points",
-    help: "Applies to items digested from now on. Grok Bot chooses the language of the posts it saves itself.",
+    help: "Applies to items digested from now on. Grok Bot chooses the language of the items it saves itself.",
     saving: "Saving…",
     failed:
       "Couldn’t confirm whether the language was saved. Reload the page to check, or try again.",

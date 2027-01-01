@@ -33,7 +33,7 @@ The name is Threadsift. The [design system](DESIGN.md#brand-brief) holds the vis
 
 For every text a person reads: web app, Extension, Threadsift bot, landing page and store listings. The voice is plain, exact and quiet, like a catalogue note.
 
-1. **Use the glossary's word every time,** lowercase in the middle of a sentence ("Search items", not "Search saved posts"). Never show a term's Avoid word or an internal term, such as "context stub".
+1. **Use the glossary's word every time,** lowercase in the middle of a sentence ("Show items", not "Show saved posts"). Never show a term's Avoid word or an internal term, such as "context stub".
 2. **Name a count, a state or the next action** ("6 items").
 3. **Never cheer, hurry or claim.** No exclamation marks, emoji or praise, no "just", "simply", "instantly" or "seamless", and no promised time or result.
 4. **An error says what failed, why when known, and what to do next,** unless a button beside it already says that. It never blames the person and shows no error code or raw message: "GitHub rejected the saved token. Replace or remove it in Settings." One exception: a refused batch of many links shows the HTTP status, so the owner can find the fault, except while a restore holds the library.
