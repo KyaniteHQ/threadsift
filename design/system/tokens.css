@@ -6,8 +6,7 @@
    "narrow single medium wide" at 600px).
 
    Per-element variables, set by a component on one element, never on the
-   root: --d (a comment's depth, inline style on .cm), --tag-h (a tag's hue,
-   from the data-tag of a tag), --tag (the colour of that hue), --topic and --stroke
+   root: --d (a comment's depth, inline style on .cm), --topic and --stroke
    (the colour of a Topic and the pen stroke in it, from data-topic: 0 to 7, or
    none),
    --fade-to (the colour a sideways-scrolling box fades into, set on its wrapper), --pop-room (the
@@ -27,7 +26,7 @@
   --s7: 40px; --s8: 48px; --s9: 64px; --s10: 80px;
   --target: 44px; --form-target: var(--target);
   --ctl-h: 34px; --field-h: 40px; --field-h-l: 46px; --search-w: 400px; --model-list-max: calc(var(--target) * 7); --link-pad: 0px;
-  --mark: 8px; --ind: 32px; --media-max: 560px;
+  --ind: 32px; --media-max: 560px;
   --ic-s: 15px; --ic: 18px; --ic-m: 20px;
   --avatar: 40px;
   --thumb-w-s: 104px; --thumb-h-s: 84px; --thumb-w: 176px; --thumb-h: 100px; --thumb-w-l: 216px; --thumb-h-l: 124px;
@@ -45,7 +44,7 @@
   --pop-least: 0px;
   --pop-row: 0px;
   --menu-w: 13.5rem; --help-w: 18rem;
-  --tag-c: 0.13; --x-logo: light-dark(oklch(0 0 0), oklch(1 0 0));
+  --x-logo: light-dark(oklch(0 0 0), oklch(1 0 0));
   --rd-row-h: 60px; --rd-gutter: 40px; --rd-gutter-s: 20px; --rd-max: var(--page-max);
   --code-pad-y: var(--s3); --code-pad-x: var(--s3);
   --bar-h: 56px;
@@ -83,15 +82,6 @@
 [data-width="narrow"] { --chars: 62; }
 [data-width="wide"] { --chars: 86; }
 
-[data-tag] { --tag: light-dark(oklch(0.62 var(--tag-c) var(--tag-h)), oklch(0.72 var(--tag-c) var(--tag-h))); }
-[data-tag="0"] { --tag-h: 20; }
-[data-tag="1"] { --tag-h: 60; }
-[data-tag="2"] { --tag-h: 105; }
-[data-tag="3"] { --tag-h: 150; }
-[data-tag="4"] { --tag-h: 195; }
-[data-tag="5"] { --tag-h: 240; }
-[data-tag="6"] { --tag-h: 285; }
-[data-tag="7"] { --tag-h: 330; }
 
 [data-topic] { --topic: var(--topic-none); }
 [data-topic="0"] { --topic: var(--topic-0); }

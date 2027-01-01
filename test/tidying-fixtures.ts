@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { is } from "drizzle-orm";
-import { SQLiteInsertBase, SQLiteUpdateBase } from "drizzle-orm/sqlite-core";
+import { SQLiteInsertBase, SQLiteSelectBase, SQLiteUpdateBase } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
 import {
@@ -79,7 +79,7 @@ const MOMENTS = [
 
 type Race = () => "again" | void | Promise<void>;
 
-type Races = ReadonlyMap<(typeof MOMENTS)[number][0] | "during", Race>;
+type Races = ReadonlyMap<(typeof MOMENTS)[number][0] | "during" | "read", Race>;
 
 const momentOf = (queries: Queries) =>
   MOMENTS.find(([, writes]) =>
@@ -89,6 +89,12 @@ const momentOf = (queries: Queries) =>
         writes.test(query.toSQL().sql),
     ),
   )?.[0];
+
+const readsRevisions = (queries: Queries) =>
+  queries.some(
+    (query) =>
+      is(query, SQLiteSelectBase) && /^select [^(]* from "item_revisions"/u.test(query.toSQL().sql),
+  );
 
 const PartSchema = z.object({ kind: z.string(), body: z.string() });
 
@@ -173,7 +179,11 @@ export async function tidiedLibrary() {
 
         if (moment !== undefined) await meet(moment);
 
-        return batch(queries);
+        const answers = await batch(queries);
+
+        if (readsRevisions(queries)) await meet("read");
+
+        return answers;
       };
 
       return db;
@@ -234,8 +244,13 @@ export async function tidiedLibrary() {
 
       return instance.send("POST", `/api/tidyings/${String(id)}/undo`);
     },
-    correcting: async (changes: Json, before?: Race, held = database.libraryName()) => {
-      races = new Map(before && [["before", before]]);
+    correcting: async (
+      changes: Json,
+      race?: Race,
+      held = database.libraryName(),
+      moment: "before" | "read" = "before",
+    ) => {
+      races = new Map(race && [[moment, race]]);
 
       const answer = await instance.sendWithToken(token, "PATCH", "/api/v1/items", {
         library: held,

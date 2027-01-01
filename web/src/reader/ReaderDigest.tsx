@@ -1,32 +1,52 @@
 import { useId, useMemo } from "react";
 
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
-import { FROM_COMMENTS_LABEL, KEY_POINTS_LABEL } from "../../../src/core/contract/reader-text.ts";
+import {
+  FROM_COMMENTS_LABEL,
+  KEY_POINTS_LABEL,
+  TAGS_LABEL,
+  TOPIC_LABEL,
+} from "../../../src/core/contract/reader-text.ts";
 import { keyed } from "../base/keyed.ts";
 import { languageOf } from "../base/language.ts";
 import { TopicLink } from "../frame/TopicLink.tsx";
 import type { SectionIds } from "./reader-sections.ts";
 import { DIGEST_PENDING } from "./reader-text.ts";
 import { Tags } from "./Tags.tsx";
-
-const NO_TAGS: ReadonlyArray<string> = [];
+import type { ShownTag } from "./Tags.tsx";
 
 export function ReaderFiled({
   topic,
   topicKey,
-  tags = NO_TAGS,
+  tags,
 }: Readonly<{
   topic: string | null;
   topicKey: string | null;
-  tags: ReadonlyArray<string> | undefined;
+  tags: ReadonlyArray<ShownTag>;
 }>) {
-  if (topic === null && tags.length === 0) return null;
+  const filed = topic !== null && topicKey !== null;
+
+  if (!filed && tags.length === 0) return null;
 
   return (
-    <p className="rd-filed">
-      {topic === null || topicKey === null ? null : <TopicLink name={topic} topicKey={topicKey} />}
-      <Tags tags={tags} />
-    </p>
+    <dl className="rd-filed">
+      {filed ? (
+        <div>
+          <dt>{TOPIC_LABEL}</dt>
+          <dd>
+            <TopicLink name={topic} topicKey={topicKey} />
+          </dd>
+        </div>
+      ) : null}
+      {tags.length === 0 ? null : (
+        <div>
+          <dt>{TAGS_LABEL}</dt>
+          <dd>
+            <Tags tags={tags} />
+          </dd>
+        </div>
+      )}
+    </dl>
   );
 }
 
