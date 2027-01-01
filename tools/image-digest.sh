@@ -5,6 +5,10 @@ set -euo pipefail
   echo "usage: tools/image-digest.sh <registry image reference>" >&2
   exit 64
 }
+command -v skopeo > /dev/null || {
+  echo "image-digest: skopeo is not on PATH, so nothing was looked up" >&2
+  exit 69
+}
 errors=$(mktemp)
 trap 'rm -f "$errors"' EXIT
 
