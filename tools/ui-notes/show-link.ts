@@ -45,11 +45,16 @@ function run(command: string, args: ReadonlyArray<string>, signal: AbortSignal):
     if (signal.aborted) endGroup();
     else signal.addEventListener("abort", endGroup, { once: true });
 
-    child.once("close", (code) => {
+    child.once("close", (code, stopped) => {
       signal.removeEventListener("abort", endGroup);
 
       if (code === 0) resolve(stdout);
-      else reject(new Error(`${command} ${args.join(" ")} failed: ${stderr.trim()}`));
+      else {
+        const reason =
+          stderr.trim() === "" ? `it ended with ${String(stopped ?? code)}` : stderr.trim();
+
+        reject(new Error(`${command} ${args.join(" ")} failed: ${reason}`));
+      }
     });
   });
 }

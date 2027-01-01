@@ -14,6 +14,7 @@ const PLANNED = /not built/iu;
 const SPAN = /`([^`\n]+)`/gu;
 const PAIR = /`([^`\n]+)`(?: in |\s\()`([^`\n]+)`/gu;
 const LINK = /\]\(([^)\s]+)\)/gu;
+const HTML_LINK = /\b(?:href|src|srcset)="([^"\s]+)"/gu;
 const SCHEME = /^[A-Za-z][A-Za-z0-9+.-]*:/u;
 const PATH_SPAN = /^(?<path>[\w.@+\-/*]+?)(?:#[\w.-]+)?(?::(?<from>\d+)(?:-(?<to>\d+))?)?$/u;
 const SYMBOL_SPAN = /^(?<chain>(?:[A-Za-z_$][\w$]*\.)*[A-Za-z_$][\w$]*)(?:\(.*\))?$/u;
@@ -74,7 +75,9 @@ function parsePath(span: string, doc: string): PathRef | null {
 }
 
 function linkRefs(text: string, doc: string): ReadonlyArray<PathRef> {
-  return Array.from(text.replaceAll(SPAN, "").matchAll(LINK)).flatMap(([, link = ""]) => {
+  const shown = text.replaceAll(SPAN, "");
+
+  return [...shown.matchAll(LINK), ...shown.matchAll(HTML_LINK)].flatMap(([, link = ""]) => {
     const target = link.split(/[#?]/u)[0] ?? "";
     const path = target === "" || SCHEME.test(target) ? null : resolved(target, doc, true);
 

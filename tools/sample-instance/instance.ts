@@ -22,6 +22,8 @@ const SESSION_POLL_MS = 250;
 
 const STDERR_TAIL = 1500;
 
+const ANSWER_SHOWN = 300;
+
 const DATA_FOLDER = "data";
 
 const LISTENING = /"event":"http-listening".*"port":(?<port>\d+)[,}]/u;
@@ -220,7 +222,11 @@ async function call(
   if (body !== undefined) init.body = JSON.stringify(body);
   const response = await fetch(`${base}${path}`, init);
 
-  if (!response.ok) throw new Error(`${method} ${path} answered ${String(response.status)}.`);
+  if (!response.ok) {
+    const answer = (await response.text()).slice(0, ANSWER_SHOWN);
+
+    throw new Error(`${method} ${path} answered ${String(response.status)}: ${answer}`);
+  }
 
   return response.status === 204 ? null : answerJson(`${method} ${path}`, response, AnswerSchema);
 }

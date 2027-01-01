@@ -68,15 +68,23 @@ function present(path: string | undefined, what: string): string | undefined {
   return full;
 }
 
+function givenArguments() {
+  try {
+    return parseArgs({
+      allowPositionals: true,
+      options: {
+        migrations: { type: "string" },
+        rollback: { type: "string" },
+        seed: { type: "string" },
+      },
+    });
+  } catch (error) {
+    throw new Refused(error instanceof Error ? error.message : String(error), { cause: error });
+  }
+}
+
 function dryRun(directory: string): ReadonlyArray<string> {
-  const { positionals, values } = parseArgs({
-    allowPositionals: true,
-    options: {
-      migrations: { type: "string" },
-      rollback: { type: "string" },
-      seed: { type: "string" },
-    },
-  });
+  const { positionals, values } = givenArguments();
   const [file, ...extra] = positionals;
 
   if ((file === undefined) === (values.seed === undefined) || extra.length > 0) {
@@ -99,7 +107,7 @@ function dryRun(directory: string): ReadonlyArray<string> {
   openDatabase(copy, migrations).close();
 
   return [
-    `copy: ${copy} (from ${seed === undefined ? source : `the seed ${seed}`}; the source is read only)`,
+    `tried on a copy of ${seed === undefined ? source : `the seed ${seed}`}, which is removed again; the source is read only`,
     ...migrationLines(copy, original),
     ...(rollback === undefined ? [] : rolledBack(copy, original, rollback)),
   ];

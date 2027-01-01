@@ -83,22 +83,29 @@ function runsOf(common: ReadonlyArray<Mapping>): Array<Run> {
   return runs.map(({ first, last, step, delta }) => [first, last, step, delta]);
 }
 
+const grouped = (value: number): string =>
+  Math.abs(value) < 10_000 ? String(value) : String(value).replaceAll(/\B(?=(?:\d{3})+$)/gu, "_");
+
 function rows(lines: ReadonlyArray<string>): string {
   return lines.map((line) => `  [${line}],\n`).join("");
 }
 
 function moduleText(runs: ReadonlyArray<Run>, full: ReadonlyArray<Mapping>): string {
-  const runRows = rows(runs.map((run) => run.join(", ")));
-  const expansionRows = rows(full.map(({ from, to }) => `${from}, [${to.join(", ")}]`));
+  const runRows = rows(runs.map((run) => run.map((value) => grouped(value)).join(", ")));
+  const expansionRows = rows(
+    full.map(
+      ({ from, to }) => `${grouped(from)}, [${to.map((value) => grouped(value)).join(", ")}]`,
+    ),
+  );
 
   return `/*
  * SPDX-License-Identifier: Unicode-3.0
  * Copyright © ${COPYRIGHT_YEAR} Unicode®, Inc.
  */
-export const CASE_FOLDING_RUNS: readonly (readonly [number, number, number, number])[] = [
+export const CASE_FOLDING_RUNS: ReadonlyArray<readonly [number, number, number, number]> = [
 ${runRows}];
 
-export const CASE_FOLDING_EXPANSIONS: readonly (readonly [number, readonly number[]])[] = [
+export const CASE_FOLDING_EXPANSIONS: ReadonlyArray<readonly [number, ReadonlyArray<number>]> = [
 ${expansionRows}];
 `;
 }
