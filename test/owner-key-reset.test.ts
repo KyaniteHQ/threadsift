@@ -11,6 +11,7 @@ import { ErrorResponseSchema } from "../src/core/contract/error-wire.ts";
 import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { withCleanup } from "../src/core/kernel/failure-log.ts";
 import { createAgentToken } from "./agent-token.ts";
+import { snapshotDatabase } from "./instance-database.ts";
 import { Instance, ORIGIN } from "./instance.ts";
 import { WRONG_KEY } from "./session-fixtures.ts";
 
@@ -114,6 +115,28 @@ describe("a one-use reset code replaces the owner key, ends old sessions and kee
       assert.equal(refusalCode(old.body), "wrong-owner-key");
       assert.equal(await signIn(instance, nextKey), 204);
       assert.equal((await instance.send("GET", "/api/v1/items")).status, 200);
+    }));
+
+  it("refuses a key that was issued for a code the operator has since replaced", () =>
+    withResetInstance(async (instance, key) => {
+      const issued = await issueResetKey(instance);
+      const later = await Instance.start({
+        fresh: true,
+        snapshot: await snapshotDatabase(instance.databaseFile),
+        resetCode: "n".repeat(32),
+      });
+
+      await withCleanup(
+        CLOSE_FAILURE,
+        async () => {
+          const refused = await activate(later, issued);
+
+          assert.equal(refused.status, 409);
+          assert.equal(refusalCode(await refused.text()), "owner-key-changed");
+          assert.equal(await signIn(later, key), 204);
+        },
+        () => later.close(),
+      );
     }));
 
   it("refuses reuse of the code with 409 reset-used and keeps the key it issued", () =>
