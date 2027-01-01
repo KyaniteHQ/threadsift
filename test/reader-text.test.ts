@@ -196,15 +196,24 @@ const LINKED = [
   "See [the second](#set-up-1), [größe](#gr%C3%B6%C3%9Fe) and [nothing](#gone).\n\n## Set up\n\nOne.\n\n## Set up\n\nTwo.\n\n### Größe\n\nThree.",
 ];
 
-const FORMULAS = [
-  "Let $x$ be $E = mc^2$ 🦊 and $\\{a, b\\}$.\n\n$$\n\\sum_{i=1}^{n} x_i \\\\\n$$\n\nAfter $y$",
-  "So $\\mathbf{x}_1, \\mathbf{x}_T$ in *real* steps ${\\beta_t}_{t=1}^T$ with $`a_1`$ end.",
-  "> A quote $a\n> = b$ and **bold $c$**\n\n| $x_1$ | b |\n|---|---|\n| [$z$](https://e.test/) | $$k$$ |",
-  "## The $\\alpha$ case\n\n- one $n$\n- two\n\n```math\n\\frac{a}{b}\n\nx_1\n```\n\nIt costs $5 or $10.",
-  "> [!NOTE]\n> The $r$ falls.\n\n> [!tip] A $q$ title\n> Words $\\unheardof$ and $v$",
+const FORMULAS: ReadonlyArray<readonly [text: string, drawn: number]> = [
+  [
+    "Let $x$ be $E = mc^2$ 🦊 and $\\{a, b\\}$.\n\n$$\n\\sum_{i=1}^{n} x_i \\\\\n$$\n\nAfter $y$",
+    5,
+  ],
+  ["So $\\mathbf{x}_1, \\mathbf{x}_T$ in *real* steps ${\\beta_t}_{t=1}^T$ with $`a_1`$ end.", 3],
+  [
+    "> A quote $a\n> = b$ and **bold $c$**\n\n| $x_1$ | b |\n|---|---|\n| [$z$](https://e.test/) | $$k$$ |",
+    5,
+  ],
+  [
+    "## The $\\alpha$ case\n\n- one $n$\n- two\n\n```math\n\\frac{a}{b}\n\nx_1\n```\n\nIt costs $5 or $10.",
+    3,
+  ],
+  ["> [!NOTE]\n> The $r$ falls.\n\n> [!tip] A $q$ title\n> Words $\\unheardof$ and $v$", 3],
 ];
 
-const DRAWN_BESIDE = [...CODE, ...BOXES, ...LINKED, ...FORMULAS];
+const DRAWN_BESIDE = [...CODE, ...BOXES, ...LINKED, ...FORMULAS.map(([text]) => text)];
 
 const ARRIVED = { place: null, waiting: () => false, end: () => {} };
 
@@ -350,12 +359,14 @@ describe("the text a Highlight is anchored in", () => {
   it("shows a Highlight of a formula on the drawn formula", async () => {
     await colored();
 
-    for (const text of FORMULAS) {
-      const spans = spansOver(projectText(text));
+    for (const [text, count] of FORMULAS) {
+      const stored = projectText(text);
+      const whole = { id: 1000, start: 0, length: codePointCount(stored) };
+      const spans = [whole, ...spansOver(stored)];
       const { close } = await openPost(text, spans);
       const formulas = page.querySelectorAll(".formula-in");
 
-      assert.ok(formulas.length > 1);
+      assert.equal(formulas.length, count, text);
 
       for (const formula of formulas) {
         const ids = (part: string) =>
@@ -364,6 +375,7 @@ describe("the text a Highlight is anchored in", () => {
           );
 
         assert.deepEqual(new Set(ids(".formula-drawn")), new Set(ids(".formula-tex")));
+        assert.ok(ids(".formula-drawn").includes(whole.id));
       }
 
       await close();

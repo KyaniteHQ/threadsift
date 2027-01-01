@@ -43,6 +43,9 @@ const NO_FORMULAS = [
   "$(document)/$(this), $.ajax/$.get and $.ajax($url)",
   "Places rated $$ or $$$, not $$$$",
   "$GME to the moon, $AMC/$BB",
+  "echo $HOME/$? and $1:$? and $HOME/x$?",
+  `echo "$1" "$@" and '$1' '$@'`,
+  "echo $$ + $$",
   String.raw`An \$x\$ that is escaped`,
   "$ x $ and $x $ and $ x$",
   "$x\n\ny$",
@@ -73,6 +76,7 @@ const FORMULAS: ReadonlyArray<readonly [text: string, ...formulas: ReadonlyArray
   ["> $$\n> a\n> = b_1\n> $$", "block a\n= b_1"],
   ["- one $x\r\n  = y$\r\n- two", "x\r\n= y"],
   ["| a |\n|---|\n| $x_1$<br>$x_2$ |", "x_1", "x_2"],
+  ["Is it $x$? And $f'$: $x_+$, $x,$ $+$.", "x", "f'", "x_+", "x,", "+"],
   ["其中$x$是 and $x$는", "x", "x"],
 ];
 
@@ -105,7 +109,33 @@ describe("a formula that a stranger wrote", () => {
 
     assert.equal(draw("x^2", false)?.textContent, "x2");
     assert.equal(draw(String.raw`\begin{aligned}a&=b\\c&=d\end{aligned}`, true)?.localName, "math");
+    assert.ok(draw(String.raw`x \tag{1}`, true));
+    assert.equal(draw("x", true)?.textContent, "x");
     assert.equal(draw(String.raw`\label{a}x`, true)?.querySelector("[id]"), null);
+  });
+
+  it("is drawn without the attributes that the policy of the page refuses", async () => {
+    const draw = await drawing();
+    const bold = draw(String.raw`\pmb{x}`, false);
+
+    assert.ok(bold);
+    assert.equal(bold.querySelector("[style]"), null);
+    assert.ok(draw(String.raw`\sideset{_1}{^2}\sum`, true) === null);
+  });
+
+  it("stays text when nothing of it can be seen", async () => {
+    const draw = await drawing();
+
+    for (const tex of [
+      String.raw`\,`,
+      String.raw`\phantom{x}`,
+      String.raw`\phantom{\rule{1em}{1em}}`,
+    ]) {
+      assert.ok(draw(tex, true) === null, tex);
+    }
+
+    assert.ok(draw(String.raw`\phantom{x}y`, true));
+    assert.ok(draw(String.raw`\rule{1em}{1em}`, true));
   });
 
   it("stays text when it is wrong, reaches out or grows without end", async () => {
@@ -115,7 +145,6 @@ describe("a formula that a stranger wrote", () => {
       "x_",
       String.raw`\unheardof`,
       String.raw`\frac{1}`,
-      String.raw`\,`,
       String.raw`\ref{a}`,
       String.raw`\href{https://e.test}{x}`,
       String.raw`\includegraphics{https://e.test/a.png}`,

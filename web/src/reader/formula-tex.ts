@@ -1,9 +1,13 @@
 const TEX = /\\[a-z]|\^|_\{/iu;
 
 const WORDS =
-  /\p{L}{3}\p{Ll}|\p{Ll}\p{L}{3}|^\p{L}{2}[\p{L}\p{N}_]{2,}$|\p{L}{2}\s+[\p{L}\p{N}]|[\p{L}\p{N}]\s+\p{L}{2}/u;
+  /\p{L}{3}\p{Ll}|\p{Ll}\p{L}{3}|^\p{L}{2}[\p{L}\p{N}_]{2,}$|^\p{Lu}{4}|\p{L}{2}\s+[\p{L}\p{N}]|[\p{L}\p{N}]\s+\p{L}{2}/u;
+
+const QUOTE_OR_PATH = /"|\s'|[^_][-+*/:&|]$/u;
 
 const VALUE = /[\p{L}\p{N}]|^[<>=+−≤≥≈±×-]+$/u;
+
+const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 
 const OPERATOR = /[\\^_=+*/<>()\d-]|^\p{L}$/u;
 
@@ -55,5 +59,7 @@ export function isMath(shown: string, tex: string, block: boolean): boolean {
 
   if (TEX.test(tex)) return true;
 
-  return VALUE.test(shown) && !WORDS.test(shown) && (!block || OPERATOR.test(shown));
+  if (!VALUE.test(shown) || WORDS.test(shown) || QUOTE_OR_PATH.test(shown)) return false;
+
+  return !block || (LETTER_OR_DIGIT.test(shown) && OPERATOR.test(shown));
 }

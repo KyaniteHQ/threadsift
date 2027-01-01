@@ -1,85 +1,87 @@
-@import "temml/dist/Temml-Local.css";
+@import "temml/dist/Temml-Local.css" layer(components);
 
-.formula math {
-  font-family:
-    "Cambria Math", "STIX Two Math", "STIXTwoMath-Regular", "Latin Modern Math",
-    "DejaVu Math TeX Gyre", "Noto Sans Math", math, serif;
-}
-.formula {
-  --fade-to: var(--reader-bg);
-  display: inline-flex;
-  max-width: 100%;
-  vertical-align: baseline;
-}
-.md .formula {
-  margin: 0;
-}
-.formula .sx {
-  display: block;
-  min-width: 0;
-  overflow: auto hidden;
-}
-.formula-in {
-  display: inline-block;
-  isolation: isolate;
-  position: relative;
-  width: max-content;
-}
-.formula-drawn {
-  position: relative;
-  z-index: 1;
-  pointer-events: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-.formula-tex {
-  position: absolute;
-  inset: 0;
-  overflow: clip;
-  color: transparent;
-  forced-color-adjust: none;
-  -webkit-user-select: all;
-  user-select: all;
-  white-space: nowrap;
-}
-.md .formula-tex pre {
-  padding: 0;
-  overflow: visible;
-  background: none;
-}
-.reader .formula-tex ::selection,
-.reader .formula-tex::selection {
-  color: transparent;
-}
-.md .formula-tex mark[data-highlights] {
-  background: none;
-  color: inherit;
-}
-.formula-drawn mark {
-  pointer-events: auto;
-}
-.il-a .formula {
-  border-bottom: var(--hw) solid;
-}
-.md .formula-block {
-  display: block;
-  margin: 1em 0 0;
-}
-.formula-block .formula-tex {
-  display: flex;
-  align-items: center;
-}
-.formula-block .formula-in {
-  display: block;
-  min-width: 100%;
-}
-
-.formula .tml-eqn::before {
-  content: none;
-}
-@media (forced-colors: active) {
-  .formula :is(.tml-cancel, .phasor-angle) {
+@layer components {
+  .formula math {
+    font-family:
+      "Cambria Math", "STIX Two Math", "STIXTwoMath-Regular", "Latin Modern Math",
+      "DejaVu Math TeX Gyre", "Noto Sans Math", math, serif;
+  }
+  .formula {
+    --fade-to: var(--reader-bg);
+    display: inline-flex;
+    max-width: 100%;
+    vertical-align: baseline;
+  }
+  .md .formula {
+    margin: 0;
+  }
+  .formula .sx {
+    display: block;
+    min-width: 0;
+    overflow: auto hidden;
+  }
+  .formula-in {
+    display: inline-block;
+    isolation: isolate;
+    position: relative;
+    width: max-content;
+  }
+  .formula-drawn {
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .formula-tex {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    color: transparent;
     forced-color-adjust: none;
-    background-color: CanvasText;
+    -webkit-user-select: all;
+    user-select: all;
+    white-space: nowrap;
+  }
+  .md .formula-tex pre {
+    padding: 0;
+    overflow: visible;
+    background: none;
+  }
+  .reader .formula-tex ::selection,
+  .reader .formula-tex::selection {
+    color: transparent;
+  }
+  .md .formula-tex mark[data-highlights] {
+    background: none;
+    color: inherit;
+  }
+  .formula-drawn mark {
+    pointer-events: auto;
+  }
+  .il-a .formula {
+    border-bottom: var(--hw) solid;
+  }
+  .md .formula-block {
+    display: block;
+    margin: 1em 0 0;
+  }
+  .formula-block .formula-tex {
+    display: flex;
+    align-items: center;
+  }
+  .formula-block .formula-in {
+    display: block;
+    min-width: 100%;
+  }
+
+  .formula .tml-eqn::before {
+    content: none;
+  }
+  @media (forced-colors: active) {
+    .formula :is(.tml-cancel, .phasor-angle) {
+      forced-color-adjust: none;
+      background-color: CanvasText;
+    }
   }
 }
