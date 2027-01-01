@@ -1,5 +1,6 @@
 import Defuddle, { createMarkdownContent } from "defuddle/full";
 
+import { joinTeaserLinks } from "../../src/core/contract/article-links.ts";
 import { replaceMedia } from "../../src/core/contract/article-media.ts";
 import { renameContentParts } from "../../src/core/contract/article-names.ts";
 import { fillTableSpans } from "../../src/core/contract/article-tables.ts";
@@ -123,6 +124,7 @@ export function capturePage(live: Document): CapturedPage {
   replaceMedia(content, live.baseURI);
   showSelectedImages(content, shown, live.baseURI);
   fillTableSpans(content);
+  joinTeaserLinks(content);
 
   return {
     url,
