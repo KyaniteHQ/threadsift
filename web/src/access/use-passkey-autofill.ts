@@ -8,12 +8,14 @@ const ASKED_AGAIN_MS = PASSKEY_CHALLENGE_MS - 30_000;
 
 export type SignInEnd = Awaited<ReturnType<typeof signInWithPasskey>>["kind"];
 
+const NO_QUESTION: ReadonlySet<SignInEnd> = new Set(["no-owner", "passkey-elsewhere"]);
+
 async function offer(page: AbortSignal, ended: (kind: SignInEnd) => void): Promise<void> {
   const { kind } = await signInWithPasskey(page);
   if (page.aborted || kind === "stopped" || kind === "not-asked") return;
 
   ended(kind);
-  if (kind !== "ok") await offer(page, ended);
+  if (kind !== "ok" && !NO_QUESTION.has(kind)) await offer(page, ended);
 }
 
 export function usePasskeyAutofill(ended: (kind: SignInEnd) => void) {
