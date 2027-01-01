@@ -10,6 +10,15 @@ interface TagElement {
   readonly innerStart: number;
   readonly innerEnd: number;
   readonly end: number;
+  readonly depth: number;
+  readonly inside: ReadonlyArray<TagElement>;
+}
+
+interface OpenTag {
+  readonly name: string;
+  readonly start: number;
+  readonly end: number;
+  readonly inside: Array<TagElement>;
 }
 
 interface Script {
@@ -48,11 +57,17 @@ const SCRIPTS: Readonly<Record<"sub" | "sup", Script>> = {
 
 const DRAWING = "[Drawing]";
 
+const MAX_DEPTH = 3;
+
+const MAX_OPEN = 50;
+
 const ANY_TAG = /<(?:br|su[bp]|svg)\b/iu;
 
 const TAG = /^<(?<close>\/?)(?<name>br|sub|sup|svg)(?=[\s/>])[^<>]*>$/iu;
 
-const INNER_TAG = /<[^<>]*>/gu;
+const WHOLE_DRAWING = /^<svg(?=[\s/>])(?:[^<>]*\/>|[^]*<\/svg>)\s*$/iu;
+
+const INNER_TAG = /<\/?[a-z][\w-]*(?=[\s/>])[^<>]*>/giu;
 
 const LINK = /<a\s(?<attributes>[^<>]*)>(?<label>[^<>]*(?:<(?!\/?a[\s>])[^<>]*>[^<>]*)*)<\/a>/gu;
 
@@ -62,13 +77,34 @@ const DRAWING_NAME = /\saria-label="(?<name>[^"]*)"/u;
 
 const DRAWING_CODE = /<(?<name>style|script)\b[^<>]*>[^<]*<\/\k<name>>/gu;
 
-const MARKDOWN = /[[\]\\`]|&(?!#\d{1,7};)/u;
+const MARKDOWN = /[[\]\\`]|&(?!#\d{1,7};)|<(?!\/?[a-z][\w-]*[\s/>])/iu;
 
-const LONG_WORD = /\p{L}{4}/u;
+const WORDS = /\p{L}{4}|\S\s\S/u;
 
 const STANDS_ALONE = /^(?:[^\p{L}\p{N}]*|\[[^[\]]*\]|\([^()]*\))$/u;
 
 const OPENS_TEXT = /(?:^|[\s"'([{«“‘])[*_~]*$/u;
+
+const OPENS_BLOCK = /(?:^|\n)[\t >]*(?:\d{1,9}[).]|[*+-]|#{1,6})$/u;
+
+const FLOW_PARENTS = new Set(["root", "blockquote", "listItem", "footnoteDefinition"]);
+
+const PHRASING = new Set([
+  "break",
+  "delete",
+  "emphasis",
+  "footnoteReference",
+  "html",
+  "image",
+  "imageReference",
+  "inlineCode",
+  "link",
+  "linkReference",
+  "strong",
+  "text",
+]);
+
+const WORD_JOINER = "\u2060";
 
 const TAIL = 20;
 
@@ -82,43 +118,92 @@ function decoded(text: string): string {
   });
 }
 
+function encoded(text: string): string {
+  return text.replaceAll(/[&<>[\]\\`]/gu, (sign) => `&#${String(sign.codePointAt(0))};`);
+}
+
 function textOf(source: string): string {
   return decoded(source.replaceAll(INNER_TAG, "")).replaceAll(/\s+/gu, " ");
 }
 
-function elementsIn(markdown: string): ReadonlyArray<TagElement> {
-  const elements: Array<TagElement> = [];
-  const open = new Map<string, Array<{ readonly start: number; readonly end: number }>>();
+function closed(
+  open: Array<OpenTag>,
+  at: number,
+  innerEnd: number,
+  end: number,
+): TagElement | null {
+  const [tag, ...unclosed] = open.splice(at);
 
-  for (const { type, value = "", position } of markdownTree(markdown).nodes) {
-    const tag = type === "html" ? TAG.exec(value)?.groups : undefined;
+  if (tag === undefined || (tag.name !== "sub" && tag.name !== "sup" && tag.name !== "svg")) {
+    return null;
+  }
+
+  const inside = [...tag.inside, ...unclosed.flatMap((other) => other.inside)];
+  const depth = inside.reduce((deepest, element) => Math.max(deepest, element.depth), 0) + 1;
+
+  return {
+    name: tag.name,
+    start: tag.start,
+    innerStart: tag.end,
+    innerEnd,
+    end,
+    depth,
+    inside: depth > MAX_DEPTH ? [] : inside,
+  };
+}
+
+function elementsIn(markdown: string): ReadonlyArray<TagElement> {
+  const { nodes } = markdownTree(markdown);
+  const elements: Array<TagElement> = [];
+
+  const flow = new Set(
+    nodes.flatMap(({ type, children = [] }) =>
+      FLOW_PARENTS.has(type) ? children.filter((child) => child.type === "html") : [],
+    ),
+  );
+
+  let open: Array<OpenTag> = [];
+
+  const add = (element: TagElement) => {
+    (open.at(-1)?.inside ?? elements).push(element);
+  };
+
+  const endBlock = () => {
+    elements.push(...open.flatMap(({ inside }) => inside));
+    open = [];
+  };
+
+  for (const node of nodes) {
+    const { type, value = "", position } = node;
+
+    if (!PHRASING.has(type) || flow.has(node)) endBlock();
+
     const start = position?.start.offset;
     const end = position?.end.offset;
 
-    if (tag === undefined || start === undefined || end === undefined) continue;
+    if (type !== "html" || start === undefined || end === undefined) continue;
 
-    const name = tag["name"]?.toLowerCase();
+    const tag = TAG.exec(value)?.groups;
+    const name = tag?.["name"]?.toLowerCase();
 
-    if (name === "br") elements.push({ name, start, innerStart: end, innerEnd: end, end });
+    if (name === "br" || WHOLE_DRAWING.test(value)) {
+      const whole = name === "br" ? "br" : "svg";
 
-    if (name !== "sub" && name !== "sup" && name !== "svg") continue;
+      add({ name: whole, start, innerStart: end, innerEnd: end, end, depth: 1, inside: [] });
+    } else if (name !== undefined && tag?.["close"] === "") {
+      if (open.length === MAX_OPEN) endBlock();
+      open.push({ name, start, end, inside: [] });
+    } else if (name !== undefined) {
+      const at = open.findLastIndex((other) => other.name === name);
+      const element = at === -1 ? null : closed(open, at, start, end);
 
-    const waiting = open.get(name) ?? [];
-
-    open.set(name, waiting);
-
-    if (tag["close"] === "") {
-      waiting.push({ start, end });
-    } else {
-      const from = waiting.pop();
-
-      if (from !== undefined) {
-        elements.push({ name, start: from.start, innerStart: from.end, innerEnd: start, end });
-      }
+      if (element !== null) add(element);
     }
   }
 
-  return elements.toSorted((one, other) => one.start - other.start);
+  endBlock();
+
+  return elements;
 }
 
 function linked(inner: string, shownText: (text: string) => string): string {
@@ -133,7 +218,7 @@ function linked(inner: string, shownText: (text: string) => string): string {
       shownText(textOf(inner.slice(from, index))),
       address === undefined || label.trim() === ""
         ? label
-        : `[${label}](<${decoded(address).replaceAll(/[<>\s\\]/gu, (sign) => encodeURIComponent(sign))}>)`,
+        : `[${label}](<${destinationOf(address)}>)`,
     );
     from = index + link.length;
   }
@@ -143,33 +228,17 @@ function linked(inner: string, shownText: (text: string) => string): string {
   return joinNoteParts(parts);
 }
 
-function scriptShown(inner: string, { letters, mark }: Script): Shown {
-  if (MARKDOWN.test(inner)) return { text: inner, isWords: false };
-
-  const text = textOf(inner).trim();
-
-  if (!LONG_WORD.test(text) && Array.from(text).every((letter) => letters.has(letter))) {
-    return {
-      text: linked(inner, (part) =>
-        Array.from(part, (letter) => letters.get(letter) ?? letter).join(""),
-      ),
-      isWords: false,
-    };
-  }
-
-  const shown = linked(inner, plainMarkdown);
-
-  if (STANDS_ALONE.test(text)) return { text: shown, isWords: false };
-
-  if (LONG_WORD.test(text) || text.includes(" ")) return { text: shown, isWords: true };
-
-  return {
-    text: plainMarkdown(mark) + (Array.from(text).length === 1 ? shown : `(${shown})`),
-    isWords: false,
-  };
+function destinationOf(address: string): string {
+  return decoded(address)
+    .replaceAll(/[<>\s\\|]/gu, (sign) => encodeURIComponent(sign))
+    .replaceAll(/&(?=#?[\da-z]+;)/giu, "&amp;");
 }
 
-function drawingShown(source: string): Shown {
+function marked(text: string, shown: string, mark: string): string {
+  return mark + (Array.from(text).length === 1 ? shown : `(${shown})`);
+}
+
+function drawingText(source: string): string {
   const parts = source
     .replaceAll(DRAWING_CODE, "")
     .split(INNER_TAG)
@@ -177,52 +246,126 @@ function drawingShown(source: string): Shown {
     .filter((part) => part !== "");
 
   const name = collapsed(decoded(DRAWING_NAME.exec(source)?.groups?.["name"] ?? ""));
-  const text = parts.length === 0 ? name : parts.join(" · ");
 
-  return { text: plainMarkdown(text === "" ? DRAWING : text), isWords: true };
+  return [parts.join(" · "), name, DRAWING].find((text) => text !== "") ?? DRAWING;
 }
 
-function shownOf(markdown: string, { name, start, innerStart, innerEnd, end }: TagElement): Shown {
-  switch (name) {
+function plainOf(markdown: string, element: TagElement): string {
+  if (element.name === "br") return " ";
+
+  if (element.name === "svg") return ` ${drawingText(markdown.slice(element.start, element.end))} `;
+
+  const text = textOf(plainInner(markdown, element)).trim();
+
+  if (WORDS.test(text)) return ` ${text} `;
+
+  return STANDS_ALONE.test(text) ? text : marked(text, text, SCRIPTS[element.name].mark);
+}
+
+function plainInner(markdown: string, { innerStart, innerEnd, inside }: TagElement): string {
+  let text = "";
+  let from = innerStart;
+
+  for (const element of inside) {
+    text += markdown.slice(from, element.start) + encoded(plainOf(markdown, element));
+    from = element.end;
+  }
+
+  return text + markdown.slice(from, innerEnd);
+}
+
+function scriptShown(markdown: string, element: TagElement, { letters, mark }: Script): Shown {
+  const { innerStart, innerEnd, inside } = element;
+  const inner = plainInner(markdown, element);
+  const text = textOf(inner).trim();
+
+  if (MARKDOWN.test(inner)) {
+    return { text: written(markdown, innerStart, innerEnd, inside), isWords: WORDS.test(text) };
+  }
+
+  if (!WORDS.test(text) && Array.from(text).every((letter) => letters.has(letter))) {
+    const raised = linked(inner, (part) =>
+      Array.from(part, (letter) => letters.get(letter) ?? letter).join(""),
+    );
+
+    return { text: raised, isWords: false };
+  }
+
+  const shown = linked(inner, plainMarkdown);
+
+  if (WORDS.test(text)) return { text: shown.trim(), isWords: true };
+
+  return {
+    text: STANDS_ALONE.test(text) ? shown : marked(text, shown, plainMarkdown(mark)),
+    isWords: false,
+  };
+}
+
+function shownOf(markdown: string, element: TagElement): Shown {
+  switch (element.name) {
     case "br":
-      return { text: " ", isWords: false };
+      return { text: "", isWords: true };
     case "svg":
-      return drawingShown(markdown.slice(start, end));
+      return {
+        text: plainMarkdown(drawingText(markdown.slice(element.start, element.end))),
+        isWords: true,
+      };
     case "sub":
     case "sup":
-      return scriptShown(markdown.slice(innerStart, innerEnd), SCRIPTS[name]);
+      return scriptShown(markdown, element, SCRIPTS[element.name]);
     default: {
-      const exhaustive: never = name;
+      const exhaustive: never = element.name;
       return exhaustive;
     }
   }
 }
 
-export function withoutTags(markdown: string): string {
-  if (!ANY_TAG.test(markdown)) return markdown;
+function jointOf(before: string, after: string): string {
+  const opensLink = /(?<!\\)\]$/u.test(before) && /^[([:]/u.test(after);
 
+  return opensLink || (before.endsWith("!") && after.startsWith("[")) ? WORD_JOINER : "";
+}
+
+function written(
+  markdown: string,
+  start: number,
+  end: number,
+  elements: ReadonlyArray<TagElement>,
+): string {
   const parts: Array<string> = [];
-  let from = 0;
+  let from = start;
+  let tail = "";
 
-  for (const element of elementsIn(markdown)) {
-    if (element.start < from) continue;
+  const add = (part: string) => {
+    parts.push(part);
+    tail = (tail + part.slice(-TAIL)).slice(-TAIL);
+  };
+
+  for (const element of elements) {
+    add(jointOf(tail, markdown.slice(from, from + 1)) + markdown.slice(from, element.start));
 
     const { text, isWords } = shownOf(markdown, element);
+    const isBreak = element.name === "br";
+    const space = OPENS_BLOCK.test(tail) ? "\u00A0" : " ";
 
-    parts.push(markdown.slice(from, element.start));
+    if (isWords && (isBreak || !OPENS_TEXT.test(tail))) add(space);
 
-    const before = parts.slice(-2).join("").slice(-TAIL);
-    const isApart = !isWords || OPENS_TEXT.test(before);
+    add(jointOf(tail, text) + text);
 
-    parts.push(
-      (isApart ? "" : " ") +
-        text +
-        (isWords && /^[\p{L}\p{N}]/u.test(markdown.slice(element.end, element.end + 2)) ? " " : ""),
-    );
+    const next = markdown.slice(element.end, Math.min(element.end + 2, end));
+
+    if (isWords && !isBreak && /^[\p{L}\p{N}]/u.test(next)) add(" ");
+
     from = element.end;
   }
 
-  parts.push(markdown.slice(from));
+  add(jointOf(tail, markdown.slice(from, from + 1)) + markdown.slice(from, end));
 
-  return joinNoteParts(parts);
+  return parts.join("");
+}
+
+export function withoutTags(markdown: string): string {
+  return ANY_TAG.test(markdown)
+    ? written(markdown, 0, markdown.length, elementsIn(markdown))
+    : markdown;
 }

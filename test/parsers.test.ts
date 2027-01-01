@@ -187,6 +187,32 @@ describe("the parsers turn literal input into the values the library stores", ()
     assert.equal(postText, "| Area | Note |\n| --- | --- |\n| 5 m² | a b |\n\n\\[Drawing\\]");
   });
 
+  it("keeps every word, link and code sample around raised text, and makes no list or link of it", () => {
+    for (const [markdown, shown] of [
+      ["x<sup>1 < 2 and 4 > 3</sup>", "x 1 < 2 and 4 > 3"],
+      ["x<sup><https://example.test/path></sup>", "x <https://example.test/path>"],
+      [
+        "x<sup>one\n\n    keep <br> this\n\ntwo</sup>",
+        "x<sup>one\n\n    keep <br> this\n\ntwo</sup>",
+      ],
+      ["x<sup>2<br>3</sup>", "x 2 3"],
+      ["x<sup>one<br>two</sup> end", "x one two end"],
+      ["e<sup>x<sub>i</sub></sup>", String.raw`e^(x\_i)`],
+      ['price<sup><svg><path d="M0 0h4"></path></svg></sup>end', String.raw`price \[Drawing\] end`],
+      ["1.<sup>without tax</sup> today", "1.\u00A0without tax today"],
+      ["<sup>[1]</sup>(abc)", "[1]\u2060(abc)"],
+      ["x<sup>one &amp; two</sup>end", "x one &amp; two end"],
+      [
+        '| A | B |\n| --- | --- |\n| x<sup><a href="https://example.test/a&#124;b?c&#38;copy;=3">2</a></sup> | last |',
+        "| A | B |\n| --- | --- |\n| x[²](<https://example.test/a%7Cb?c&amp;copy;=3>) | last |",
+      ],
+      ["<svg>\n<title>Diagram</title>\n</svg>", "Diagram"],
+      ['<svg aria-label="map"/>', "map"],
+    ] as const) {
+      assert.equal(readSuppliedPage({ markdown, title: "Raised" }).postText, shown);
+    }
+  });
+
   it("reads the date of an article whose time zone has no colon", async () => {
     const page = HTML.replace("10:00:00Z", "13:00:00+0300");
     const { postedAt } = await readArticle(page, "https://example.com/backup");
