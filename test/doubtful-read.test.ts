@@ -257,6 +257,7 @@ describe("the look of a page", () => {
     "Access Denied",
     "429 Too Many Requests",
     "Verify you’re human",
+    "Verify You’re Human",
     "Sign in | Example",
     "Sign in - Example",
     "Sign in to GitHub · GitHub",
