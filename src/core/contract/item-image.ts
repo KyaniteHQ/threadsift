@@ -2,7 +2,11 @@ import { z } from "zod";
 
 import { fileRouteOf } from "./file-keys.ts";
 
-export const ItemImageSchema = z.object({ url: z.string(), alt: z.string() });
+export const ItemImageSchema = z
+  .object({ url: z.string(), alt: z.string() })
+  .describe(
+    "The picture of the Item. `url` is a path on this Instance, and an agent token reads it with the `read` scope.",
+  );
 
 type ItemImage = z.infer<typeof ItemImageSchema>;
 

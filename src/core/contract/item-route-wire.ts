@@ -9,7 +9,11 @@ import { SearchReportSchema } from "./search-contract.ts";
 
 export const SavedItemResponseSchema = z.object({
   item: ItemSchema,
-  url: z.string(),
+  url: z
+    .string()
+    .describe(
+      "The path of the Item in the Reader, such as `/items/42`. Its link is `item.originalUrl`.",
+    ),
   unchanged: z
     .literal(true)
     .optional()
