@@ -134,7 +134,17 @@ function tidyInput({ items, topics, tags, undone }: Library, room: number, turn:
     tags,
     items.flatMap(({ tagIds }) => tagIds),
   );
-  const shownTags = tagsThatFit(inUse, (room - listedBytes(listed)) * TAGS_SHARE, turn);
+  const described = items.flatMap(({ id, digest, title, topicId, tagIds }) => {
+    if (digest === null || title === null) return [];
+
+    const shown = { id, title, topic: topicId, tags: tagIds };
+
+    return [{ shown, bytes: listedBytes(shown), sent: { id, digest, title, topicId, tagIds } }];
+  });
+  const allItems = described.reduce((sum, { bytes }) => sum + bytes, 0);
+  const forNames =
+    room - listedBytes({ ...listed, tags: [], tagsLeftOut: inUse.length, items: [] });
+  const shownTags = tagsThatFit(inUse, Math.max(forNames * TAGS_SHARE, forNames - allItems), turn);
   const tagsLeftOut = inUse.length - shownTags.length;
   const names = {
     ...listed,
@@ -145,17 +155,13 @@ function tidyInput({ items, topics, tags, undone }: Library, room: number, turn:
   const shown: Array<object> = [];
   let left = room - utf8Length(JSON.stringify({ ...names, items: shown }));
 
-  for (const { id, digest, title, topicId, tagIds } of items) {
-    if (digest === null || title === null) continue;
-
-    const item = { id, title, topic: topicId, tags: tagIds };
-
-    left -= utf8Length(JSON.stringify(item)) + 1;
+  for (const item of described) {
+    left -= item.bytes;
 
     if (left < 0) break;
 
-    shown.push(item);
-    sent.push({ id, digest, title, topicId, tagIds });
+    shown.push(item.shown);
+    sent.push(item.sent);
   }
 
   return {

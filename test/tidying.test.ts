@@ -302,6 +302,7 @@ const MANY_TAGS = `
   insert into tags (id, key, name) select ${String(FIRST_SPARE)} + id, 'a subject of its own ' || id, 'a subject of its own ' || id from spare;
   insert into items (id, source, kind, normalized_url, original_url, saved_at) select ${String(FIRST_SPARE)} + id, 'other', 'link', 'https://example.com/' || id, 'https://example.com/' || id, 1 from spare where id % 3 = 0;
   insert into item_tags (item_id, tag_id) select ${String(FIRST_SPARE)} + id - id % 3, ${String(FIRST_SPARE)} + id from spare;
+  insert into digests (item_id, title, key_points, generation, created_at) select items.id, 'A', older.key_points, items.generation, 1 from items join digests as older on older.item_id = 5 where items.id >= ${String(FIRST_SPARE)};
   drop table spare;`;
 
 const RUNS_MAX = 30;
@@ -312,8 +313,8 @@ describe("a Tidying of more Tags than one AI request holds", () => {
 
     const seen = new Set<number>();
 
-    await library.tidy({ tags: [["rustlang", "Rust"]] });
-    assert.deepEqual((await library.item(1)).tags, ["Rust", "memory"]);
+    await library.tidy({ tags: [["rustlang", "memory"]] });
+    assert.deepEqual((await library.item(1)).tags, ["memory"]);
 
     for (let run = 0; run < RUNS_MAX && seen.size < SPARE_TAGS; run += 1) {
       await library.tidy({});
@@ -323,7 +324,10 @@ describe("a Tidying of more Tags than one AI request holds", () => {
         id >= FIRST_SPARE && id < FIRST_SPARE + SPARE_TAGS ? [id] : [],
       );
 
-      assert.deepEqual([items.length, spare.length + tagsLeftOut], [5, SPARE_TAGS]);
+      assert.deepEqual(
+        [items.length, spare.length + tagsLeftOut],
+        [5 + Math.ceil(SPARE_TAGS / 3), SPARE_TAGS],
+      );
 
       for (const id of spare) seen.add(id);
     }

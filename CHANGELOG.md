@@ -136,7 +136,7 @@
 
 ### Fixed
 
-- A library with many different Tags, about 6,000 or more, is tidied again. The agent got every Tag in use in one request, and when they no longer fitted, each Tidying ended without a change or a message. Tags now take at most half of a request, and each Tidying shows the agent another part of them.
+- A library with many different Tags, about 6,000 or more, is tidied again. The agent got every Tag in use in one request, and when they no longer fitted, each Tidying ended without a change or a message. When they do not fit, Tags now leave half of the request to the Items, and each Tidying shows the agent another part of them.
 - Settings shows for a day why an Export failed or was deleted, or until you start a new one or delete the message. Before, the reason was gone after about 12 minutes, so you rarely saw that the nightly check had deleted an Export.
 - The API description is right about two answers: a 429 can mean that a batch is too large for what is left of the daily budget, and a Topic or Tag that loses its last Item is no longer listed.
 - A thread on X read through the X API keeps the follow-up posts of its author. It lost all of them without a word when the post had more than about 60 replies, or when the author had answered more than 100 times. Threadsift now asks for the author's posts first, says when the limit cut them off, and a cut refresh no longer replaces follow-up posts that you already have. Save an affected link again to get the missing posts.
