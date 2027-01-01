@@ -21,6 +21,7 @@ import { ReleaseError, compare, parseVersion } from "./release-versions.ts";
 const POLL_MS = 5000;
 const UPLOAD_WAIT_MS = 120_000;
 const RECONCILE_WAIT_MS = 60_000;
+const LAST_READ_MS = 10_000;
 const JSON_HEADERS = { "content-type": "application/json" } as const;
 
 const UploadSchema = z.object({ uploadState: z.string(), crxVersion: z.string().optional() });
@@ -94,7 +95,7 @@ async function poll<T>(
   readOnce: (leftMs: number) => Promise<T>,
   settled: (value: T) => boolean,
 ): Promise<Polled<T>> {
-  const value = await readOnce(Math.max(until - Date.now(), 1));
+  const value = await readOnce(Math.max(until - Date.now(), LAST_READ_MS));
   if (settled(value)) return { value, settled: true };
   if (Date.now() + POLL_MS >= until) return { value, settled: false };
   await pause(POLL_MS);
