@@ -321,12 +321,6 @@ export async function preparedInstance(
   return instance;
 }
 
-export function signedInInstance(): Promise<Instance> {
-  return preparedInstance({ secretKey: SECRET_KEY }, async (instance) => {
-    await instance.setUp();
-  });
-}
-
 async function buildOwnerTemplate(): Promise<OwnerTemplate> {
   await using cleanup = new AsyncDisposableStack();
   const seed = await Instance.start({ fresh: true });

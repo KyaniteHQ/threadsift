@@ -53,6 +53,20 @@ describe("the Instance refuses a session cookie with 401 as soon as the owner en
       assert.equal(await itemsStatusWith(instance, signedOut), 401);
     }));
 
+  it("keeps another browser signed in when one signs out, and has the one drop its cookie and its stored answers", () =>
+    withOwner(async (instance, key) => {
+      const other = await signedInCookie(instance, key);
+      const answer = await instance.request("/api/logout", { method: "POST" });
+
+      assert.equal(answer.status, 204);
+      assert.equal(answer.headers.get("clear-site-data"), '"cache"');
+      assert.match(
+        answer.headers.getSetCookie()[0] ?? "",
+        /^__Host-threadsift_session=;.*Max-Age=0/u,
+      );
+      assert.equal(await itemsStatusWith(instance, other), 200);
+    }));
+
   it("refuses the cookie of every browser after Sign out everywhere", () =>
     withOwner(async (instance, key) => {
       const caller = instance.ownerCookie;
