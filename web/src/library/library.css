@@ -350,6 +350,9 @@ fieldset.fl-group {
   width: fit-content;
   font-size: var(--t-meta);
 }
+.it-deleted :is(.it-name, .it-pic) {
+  color: var(--muted);
+}
 .it :is(.it-note .btn, .it-topic-link):focus-visible {
   outline-offset: -2px;
 }

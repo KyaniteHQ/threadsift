@@ -85,7 +85,7 @@ export function useLibrary(sort: ItemSort) {
   const asked = useLibraryQuery(sort);
   const { list, more, retry } = useList(asked.filters);
   const hidden = useHidden();
-  const visible = useMemo(() => withoutHidden(list, (id) => hidden.has(id)), [hidden, list]);
+  const visible = useMemo(() => withoutHidden(list, hidden), [hidden, list]);
 
   useItemPolling(useVisitor() ? NONE : visible.known);
 

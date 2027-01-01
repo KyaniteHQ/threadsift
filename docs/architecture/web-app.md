@@ -60,6 +60,8 @@ A tab gets copies of one Item out of order, so keep the copy with the higher Ite
 
 ## Delete and Undo
 
+While a delete waits, its row stays in the list as `DeletedRow`, with **Undo** and without a link, and the message offers the same Undo. `withoutHidden` keeps such a row in `items` and takes the Item out of `known`, so nothing opens it, steps to it or asks about it. The row goes when the delete is sent and comes back when it fails. If its Undo had the focus, the focus moves to the next row.
+
 A delete waits 8 seconds in the tab before the Instance hears of it, so no deleted state exists on the Instance. A tab that closes or reloads sends its waiting deletes at once with `keepalive`, because the owner had already pressed **Delete** and nobody is left to press Undo. Two waiting deletes of Items that are related go out together then, so the first can raise the revision of the second, which is refused and stays. A sign-out keeps the Item, and so does a browser that crashes. A delete that got no answer is settled only by an answer about that Item: deleted, gone, changed or too late.
 
 ## Notes

@@ -26,6 +26,16 @@ export function focusKeptItem(id: number): void {
   start?.focus();
 }
 
+export function focusLinkNear(row: Element): void {
+  const page = row.closest<HTMLElement>("main");
+  const links = Array.from(page?.querySelectorAll<HTMLElement>(".it-open") ?? []);
+  const next = links.find(
+    (link) => (row.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+  );
+
+  (next ?? links.at(-1) ?? page)?.focus({ preventScroll: true });
+}
+
 export function useKeptItemFocus(pane: Pane) {
   const held = useRef<number | null>(null);
 

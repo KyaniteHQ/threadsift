@@ -4,6 +4,8 @@ export const DELETE_LABEL = "Delete";
 
 export const UNDO_LABEL = "Undo";
 
+export const DELETING_LABEL = "Deleting";
+
 const DELETING = "Deleting “{title}”";
 
 export const DELETION_TEXT = {
