@@ -135,6 +135,17 @@ it("a video page that names no video has no title", async () => {
   assert.deepEqual(await titleOf("A talk - YouTube", video), ["A talk - YouTube", "link"]);
 });
 
+it("a discussion on GitHub is an article, also at the address of its organization", async () => {
+  for (const [path, kind] of [
+    ["honojs/hono/discussions/2000", "article"],
+    ["orgs/honojs/discussions/2000", "article"],
+    ["orgs/honojs/discussions", "link"],
+    ["orgs/honojs/repositories", "link"],
+  ] as const) {
+    assert.deepEqual(await titleOf("A page", `https://github.com/${path}`), ["A page", kind]);
+  }
+});
+
 async function resultOf(error: Error): Promise<string> {
   const read = await readOrTimeOut(() => {
     throw error;

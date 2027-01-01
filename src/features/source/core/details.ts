@@ -73,8 +73,14 @@ export const NOTHING_READ = { title: null, ...NO_BYLINE, content: { kind: "unrea
 
 const NAMELESS_VIDEO = /^(?:undefined )?- YouTube$/u;
 
+const ORGANIZATION_DISCUSSION = /^\/orgs\/[^/]+\/discussions\/\d+\/?$/u;
+
+function isDiscussion(url: string): boolean {
+  return ORGANIZATION_DISCUSSION.test(new URL(url).pathname);
+}
+
 function isArticleAddress(url: string): boolean {
-  return !isVideoLink(url) && (!isGitHubLink(url) || isInRepository(url));
+  return !isVideoLink(url) && (!isGitHubLink(url) || isInRepository(url) || isDiscussion(url));
 }
 
 function isArticleCandidate(page: Readonly<Page>): boolean {
