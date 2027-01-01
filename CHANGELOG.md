@@ -127,6 +127,7 @@
 
 ### Fixed
 
+- A screen reader no longer reads a saved text in another language with an English voice. The Reader and the library name the language of each new Digest and of the post it was made from, and say that the language is unknown for older Digests, Digests that a bot sent, comments and notes. Item answers of the API carry it in `digestLanguage` and `postLanguage`.
 - A long list of links is not lost when its page closes before the end. When you open Threadsift again in that browser, a card says how far it came and offers to send the rest.
 - **Delete** followed by closing or reloading the tab deletes the Item. Before, the delete was dropped without a word. Of two related Items that you delete just before that, the second can stay.
 - The Extension names a page whose save was cut off, for example because the browser quit, the next time you open it. Private windows are left out, because it writes no address of theirs down.

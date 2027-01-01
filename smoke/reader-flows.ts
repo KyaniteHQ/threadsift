@@ -49,6 +49,11 @@ export async function readXThread(page: Page): Promise<void> {
 
   await expect(reader).toContainText(FACT);
   await expect(reader).toContainText(ANSWER);
+
+  for (const saved of [".rd-title", ".rd-points li", ".rd-orig .md"]) {
+    await expect(reader.locator(saved).first()).toHaveAttribute("lang", "");
+  }
+
   await expect(reader.getByRole("link", { name: "@bob", exact: true })).toHaveAttribute(
     "href",
     "https://x.com/bob",

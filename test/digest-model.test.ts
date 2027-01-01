@@ -160,6 +160,39 @@ describe("a Digest that the model writes", () => {
     assert.equal(digest?.commentsRead, 3);
   });
 
+  it.each([
+    ["tr", "tr"],
+    [" TR ", "tr"],
+    ["zh-Hant", "zh"],
+    ["fil", "fil"],
+    ["Turkish", null],
+    ["", null],
+  ])("tells the language of the post when the model says %j", async (language, postLanguage) => {
+    answer = { ...ANSWER, language };
+
+    const itemId = await pastedThread(instance, POST);
+
+    await digestOf(itemId);
+
+    const { digestLanguage, postLanguage: told } = await instance.detail(itemId);
+
+    assert.deepEqual([digestLanguage, told], ["en", postLanguage]);
+
+    instance.database.exec("update items set generation = generation + 1 where id = ?", itemId);
+
+    const newer = await instance.detail(itemId);
+
+    assert.deepEqual([newer.digestLanguage, newer.postLanguage], ["en", null]);
+  });
+
+  it("does not claim a language for a Digest that a caller sends", async () => {
+    const { digestLanguage, postLanguage } = await instance.detail(
+      await pastedThread(instance, POST, { digest: DIGEST }),
+    );
+
+    assert.deepEqual([digestLanguage, postLanguage], [null, null]);
+  });
+
   it("gives way to a Digest that a caller sends meanwhile", async () => {
     const sent = { ...DIGEST, title: "A Digest of the caller", keptComments: [] };
 

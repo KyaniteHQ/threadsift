@@ -94,3 +94,12 @@ A failure that only Settings shows is not seen for weeks, so `library-notices.ts
 ## Live regions
 
 Mount a live region empty and fill it later, because a region inserted together with its text is not reliably announced. Move the focus before you announce.
+
+## Language of saved text
+
+The page is English and saved text can be in any language, so each element that shows saved text sets `lang` with `languageOf`. A null code gives an empty `lang`: HTML's "language unknown", which stops the inherited `en`.
+
+- The model names the language of the post, `languageCodeOf` keeps its primary subtag, and `digests` stores it as `post_language` beside `language`, the reading language the Digest was asked in. Both are null for a Digest that a caller sent.
+- `postLanguage` is null once the Item has a newer text than its Digest. The title of a row and of the Reader is the Digest's, so it takes `digestLanguage`.
+- Comments, Notes, the newest Highlight in a row, reasons of Related Items and titles in messages are of unknown language. Topics, Tags, authors and websites are names and set nothing.
+- An English label inside the post text, such as the fold button of a code block or the name of a scrolling table, sets `APP_LANGUAGE`. The name of the paste card is an attribute of a box with English buttons in it, so a saved title there is read as English.

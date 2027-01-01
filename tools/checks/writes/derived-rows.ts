@@ -307,7 +307,7 @@ type SourceOfNothing = { readonly [Table in TableName]?: ReadonlyArray<ColumnOf<
 export const SOURCE_OF_NOTHING: SourceOfNothing = {
   aiSettingsRevision: ["id", "revision"],
   databaseIdentity: ["id"],
-  digests: ["id", "itemId", "commentsRead", "generation", "createdAt"],
+  digests: ["id", "itemId", "commentsRead", "generation", "createdAt", "language", "postLanguage"],
   items: [
     "id",
     "source",

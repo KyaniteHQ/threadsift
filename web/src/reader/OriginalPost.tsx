@@ -39,6 +39,7 @@ export function OriginalPost({
         text={postMarkdown(item.source, text)}
         pasted={item.source === "reddit"}
         targetKey={POST_KEY}
+        language={item.postLanguage}
         itemId={item.id}
         images={detail.images}
         headPicture={item.kind === ARTICLE_KIND ? (item.image?.url ?? null) : null}

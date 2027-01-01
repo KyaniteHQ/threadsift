@@ -228,6 +228,19 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
     assert.deepEqual(new Set([...refused, ...altered]), new Set(["format"]));
   });
 
+  it.each([
+    ["tr", "valid"],
+    ["fil", "valid"],
+    ["TR", "format"],
+    ["Turkish", "format"],
+    ["", "format"],
+  ])("answers for the language %j: %s", (code, verdict) => {
+    assert.deepEqual(
+      [verdictOf("digests", { language: code }), verdictOf("digests", { post_language: code })],
+      [verdict, verdict],
+    );
+  });
+
   it("refuses a Short-link alias that ends at another link to resolve", () => {
     const [post, share] = ["comments/abc/a_post/", "s/AbC123"].map((path) =>
       verdictOf("item_aliases", { address: `https://www.reddit.com/r/library/${path}` }),
