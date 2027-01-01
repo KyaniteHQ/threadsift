@@ -47,6 +47,7 @@ export const REFUSAL_CODES = [
   "passkey-elsewhere",
   "passkey-refused",
   "passkey-unknown",
+  "passkey-removed",
 ] as const;
 
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
