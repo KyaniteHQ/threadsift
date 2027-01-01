@@ -1,6 +1,7 @@
 import Defuddle, { createMarkdownContent } from "defuddle/full";
 
 import { replaceMedia } from "../../src/core/contract/article-media.ts";
+import { renameContentParts } from "../../src/core/contract/article-names.ts";
 import { fillTableSpans } from "../../src/core/contract/article-tables.ts";
 import type { CapturedPage } from "./save.ts";
 
@@ -78,10 +79,31 @@ function showSelectedImages(
   }
 }
 
+function extractedFrom(live: Document, url: string) {
+  const cloneNode = live.cloneNode.bind(live);
+
+  Object.defineProperty(live, "cloneNode", {
+    configurable: true,
+    value: (subtree?: boolean) => {
+      const copy = cloneNode(subtree);
+
+      if (copy instanceof Document) renameContentParts(copy, live.baseURI);
+
+      return copy;
+    },
+  });
+
+  try {
+    return new Defuddle(live, { url }).parse();
+  } finally {
+    Reflect.deleteProperty(live, "cloneNode");
+  }
+}
+
 export function capturePage(live: Document): CapturedPage {
   const url = live.location.href;
   const shown = shownImages(live);
-  const extracted = new Defuddle(live, { url }).parse();
+  const extracted = extractedFrom(live, url);
   const content = new DOMParser().parseFromString(extracted.content, "text/html");
 
   replaceMedia(content, live.baseURI);

@@ -20,6 +20,7 @@
 - Defuddle gets a `fetch` that refuses everything, because some of its extractors call the global `fetch` outside the guard.
 - The Worker build points `turndown` and `domino` at their Node builds, or workerd returns raw HTML.
 - Markdown has no merged cells, so Defuddle leaves a table that has one as HTML, and the Reader shows HTML as text. `fillTableSpans` splits such cells before Defuddle writes the Markdown, in the fetch and in the Extension's copy of the page. A table that is too large for it stays HTML, with all its words.
+- Defuddle removes an element whose id or class looks like the name of clutter, such as `comments`, `next-` or `ref`, and a short section whose heading holds a word such as “comments” or “header”. Documentation tools make the id of a section from its heading, so real sections, terms and links inside the page went with it. `renameContentParts` gives such parts an id that starts with `entry`, which Defuddle reads as content, in the fetch and in the Extension's copy of the page. It trusts a heading with a section number, or one that its id repeats and that stands among other sections. A section keeps some id, because Defuddle ends a footnote at the next element with one and would store the text after it twice. The names of footnotes stay, because Defuddle finds them by those.
 - An Instance renders no pages. A page that needs JavaScript or a sign-in comes through the Extension.
 - A supplied page is never taken for Reddit, X, GitHub or a short link.
 

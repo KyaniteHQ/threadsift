@@ -143,6 +143,51 @@ describe("the parsers turn literal input into the values the library stores", ()
     assert.ok(postText.length <= page.length, String(postText.length));
   });
 
+  it("keeps the sections, terms and links of a page whose names look like clutter", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<section id="style"><h2>Style</h2><p>${PARAGRAPH}</p>
+        <section id="comments"><span id="old-name"></span><h3>Comments¶</h3><p>Write comments as complete sentences.</p></section>
+        <section id="next-steps"><h3>Next steps</h3><p>Publish the finished package to the index.</p></section>
+      </section>
+      <div id="tags"><section id="section-3.4"><h3>3.4. Tagging of Items</h3><p>An item can be enclosed by a tag.</p></section></div>
+      <div id="content"><section id="section-6.4"><h3>6.4. Content</h3><p>Messages transfer a representation.</p></section></div>
+      <h3 id="title">Title</h3><p>The title names the page.</p>
+      <dl><dt id="sqlite3.register_adapter">register_adapter(type, adapter)</dt><dd>Registers an adapter.</dd></dl>
+      <p>This part replaces <a class="xref" href="#RFC7230">RFC 7230</a> and follows <a href="#main-idea">the main idea</a> of it.</p>
+      </article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    for (const kept of [
+      PARAGRAPH,
+      "complete sentences",
+      "finished package",
+      "3.4. Tagging of Items",
+      "enclosed by a tag",
+      "transfer a representation",
+      "### Title",
+      String.raw`register\_adapter(type, adapter)`,
+      "replaces [RFC 7230](#RFC7230) and follows [the main idea](https://example.com/backup#main-idea) of it",
+    ]) {
+      assert.ok(postText.includes(kept), `${kept}\n${postText}`);
+    }
+  });
+
+  it("leaves out the replies and the related links under an article", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<section id="sources"><h2>Sources</h2><p>${PARAGRAPH}</p></section>
+      <section id="related-articles"><h2>Related articles</h2><ul><li><a href="/a">Ten ways to lose a disk</a></li></ul></section>
+      <section id="comments"><h2>Comments</h2><div id="comment-7"><p>First reply of a reader.</p></div></section>
+      </article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes("## Sources"), postText);
+    assert.doesNotMatch(postText, /lose a disk|First reply/u);
+  });
+
   it("reads the date of an article whose time zone has no colon", async () => {
     const page = HTML.replace("10:00:00Z", "13:00:00+0300");
     const { postedAt } = await readArticle(page, "https://example.com/backup");

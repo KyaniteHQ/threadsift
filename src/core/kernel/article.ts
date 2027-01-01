@@ -2,6 +2,7 @@ import { parseHTML } from "linkedom";
 import { z } from "zod";
 
 import { baseOf, replaceMedia } from "../contract/article-media.ts";
+import { renameContentParts } from "../contract/article-names.ts";
 import { fillTableSpans } from "../contract/article-tables.ts";
 import { collapsed } from "../contract/format.ts";
 import {
@@ -160,6 +161,7 @@ export async function readArticle(html: string, url: string): Promise<ArticleRea
 
   replaceMedia(document, baseOf(document, url));
   fillTableSpans(document);
+  renameContentParts(document, url);
 
   const { extractArticle } = await import("./article-extractor.ts");
   const result = await extractArticle(document, url);
