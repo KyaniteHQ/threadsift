@@ -19,6 +19,7 @@
 
 - Defuddle gets a `fetch` that refuses everything, because some of its extractors call the global `fetch` outside the guard.
 - The Worker build points `turndown` and `domino` at their Node builds, or workerd returns raw HTML.
+- `patches/defuddle@0.19.13.patch` makes Defuddle keep the Markdown of each piece of HTML it has converted. Without it a table inside a table is converted twice at each level, so 16 levels, as in the family trees of Wikipedia's article on dinosaurs, take a minute, and a page of 2 KB can hold a thread for hours. For an update of Defuddle, make the patch again with `pnpm patch`, or delete it when the nested tables in `long-pages.test.ts` pass without it. The Extension uses another build of Defuddle, which the patch does not reach.
 - An Instance renders no pages. A page that needs JavaScript or a sign-in comes through the Extension.
 - A supplied page is never taken for Reddit, X, GitHub or a short link.
 

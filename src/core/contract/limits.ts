@@ -23,8 +23,7 @@ export const INLINE_TEXT_BYTES = 1_000_000;
 export const MIN_ARTICLE_WORDS = 100;
 export const MAX_ARTICLE_TITLE = 1024;
 export const MAX_ARTICLE_DEPTH = 128;
-export const MAX_ARTICLE_TOTAL_DEPTH = 150_000;
-export const MAX_ARTICLE_IMAGES = 512;
+export const MAX_ARTICLE_TABLE_REREADS = 10;
 
 export const X_REPLIES_MAX = 500;
 

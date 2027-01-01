@@ -5,9 +5,8 @@ import { baseOf, replaceMedia } from "../contract/article-media.ts";
 import { collapsed } from "../contract/format.ts";
 import {
   MAX_ARTICLE_DEPTH,
+  MAX_ARTICLE_TABLE_REREADS,
   MAX_ARTICLE_TITLE,
-  MAX_ARTICLE_IMAGES,
-  MAX_ARTICLE_TOTAL_DEPTH,
   MIN_ARTICLE_WORDS,
 } from "../contract/limits.ts";
 import { shortened } from "../contract/shortened.ts";
@@ -123,7 +122,27 @@ function assembled({ title, author, postText, words, postedAt }: Readonly<Parts>
   };
 }
 
-function checkPageStructure(document: Document): void {
+export interface StructureLimits {
+  readonly totalDepth: number;
+  readonly images: number;
+}
+
+const NO_STRUCTURE_LIMITS: StructureLimits = {
+  totalDepth: Number.POSITIVE_INFINITY,
+  images: Number.POSITIVE_INFINITY,
+};
+
+function checkNestedTables(document: Document, most: number): void {
+  let reread = 0;
+
+  for (const table of document.querySelectorAll("table table")) {
+    reread += table.innerHTML.length;
+
+    if (reread > most) throw new PageUnreadable();
+  }
+}
+
+function checkPageStructure(document: Document, limits: StructureLimits): void {
   let images = 0;
   let totalDepth = 0;
 
@@ -136,11 +155,7 @@ function checkPageStructure(document: Document): void {
       totalDepth += depth;
       if (element.localName.toLowerCase() === "img") images += 1;
 
-      if (
-        depth > MAX_ARTICLE_DEPTH ||
-        totalDepth > MAX_ARTICLE_TOTAL_DEPTH ||
-        images > MAX_ARTICLE_IMAGES
-      ) {
+      if (depth > MAX_ARTICLE_DEPTH || totalDepth > limits.totalDepth || images > limits.images) {
         throw new PageUnreadable();
       }
 
@@ -151,9 +166,14 @@ function checkPageStructure(document: Document): void {
   visit(document, 1);
 }
 
-export async function readArticle(html: string, url: string): Promise<ArticleReading> {
+export async function readArticle(
+  html: string,
+  url: string,
+  limits: StructureLimits = NO_STRUCTURE_LIMITS,
+): Promise<ArticleReading> {
   const { document } = parseHTML(html);
-  checkPageStructure(document);
+  checkPageStructure(document, limits);
+  checkNestedTables(document, html.length * MAX_ARTICLE_TABLE_REREADS);
 
   const pageTitle = titleIn(document);
 

@@ -134,7 +134,8 @@
 ### Fixed
 
 - Articles from older sites show their letters correctly when only the HTML names the character set. Dates such as `+0300`, `2027-01-01 14:36:00+03:00` and `2026/03/04` are read. Embedded YouTube playlists and videos that load late stay as links.
-- A page with too many elements to read, such as the Wikipedia article “United States”, keeps its title and says that it is too large. Saving a removed YouTube video again keeps its title. The robot checks of Anubis, go-away and AWS WAF, and one titled “Verify You’re Human”, are recognised.
+- A container reads long pages with their text, such as most long Wikipedia articles, manuals and discussions, where it said that the page is too large. For an Item that was saved without its text, choose **Try again**. A page with many tables inside each other no longer holds up the Instance, also on Cloudflare.
+- A page with too many elements to read keeps its title and says that it is too large. Saving a removed YouTube video again keeps its title. The robot checks of Anubis, go-away and AWS WAF, and one titled “Verify You’re Human”, are recognised.
 - A GitHub discussion is saved with its text, also when GitHub moves it to the organization's address. A Gist no longer names an account number as its author.
 - Links in typographic quotes, Markdown links, lists split with `;`, CSV files with semicolons and HTML files with `&amp;` import with their right address.
 - A Reddit post of a deleted account has no author instead of an invented one. An X post no longer repeats the address of the quoted post it shows, and a post with only a GIF or a video that quotes another post is titled with its author.

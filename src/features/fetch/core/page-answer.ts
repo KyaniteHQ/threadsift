@@ -18,7 +18,7 @@ export async function answerPage(request: Readonly<PageRequest>): Promise<PageAn
     case "title":
       return readTitle(request.html);
     case "article":
-      return readArticle(request.html, request.url);
+      return readArticle(request.html, request.url, request.limits);
     case "page":
       return readSuppliedPage(request.page);
     default: {
