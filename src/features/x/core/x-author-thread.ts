@@ -5,6 +5,7 @@ import type { PlacedXPost } from "../../source/core/stored-thread.ts";
 import { isByAuthor } from "../../source/core/thread-parse.ts";
 import { closedBlocks } from "./x-blocks.ts";
 import { partBytes, roomAfter } from "./x-inline-room.ts";
+import { idOrder } from "./x-reply-order.ts";
 
 export const NOT_SAVED_NOTE = "Author follow-up posts that X did not confirm were not saved.";
 
@@ -67,35 +68,31 @@ function partParent(
   return post.id;
 }
 
-function followUpTo(
-  tipId: string,
+function authorThreadOf(
   { post, replies }: Readonly<XThreadValue>,
   byId: RepliesById,
   kept: Ids,
-): XReply | undefined {
-  return replies
-    .filter(
-      (reply) =>
-        kept.has(reply.id) &&
-        BigInt(reply.id) > BigInt(tipId) &&
-        isByAuthor(post, reply) &&
-        partParent(reply, byId, kept, post) === tipId,
-    )
-    .toSorted((first, second) => (BigInt(first.id) < BigInt(second.id) ? -1 : 1))
-    .at(0);
-}
-
-function authorThreadOf(
-  thread: Readonly<XThreadValue>,
-  byId: RepliesById,
-  kept: Ids,
 ): Array<Readonly<XReply>> {
+  const firstByParent = new Map<string, XReply>();
+
+  for (const reply of replies) {
+    if (!kept.has(reply.id) || !isByAuthor(post, reply)) continue;
+
+    const parent = partParent(reply, byId, kept, post);
+
+    if (parent === null || BigInt(reply.id) <= BigInt(parent)) continue;
+
+    const first = firstByParent.get(parent);
+
+    if (first === undefined || idOrder(reply, first) < 0) firstByParent.set(parent, reply);
+  }
+
   const followUps: Array<XReply> = [];
 
   for (
-    let next = followUpTo(thread.post.id, thread, byId, kept);
+    let next = firstByParent.get(post.id);
     next !== undefined;
-    next = followUpTo(next.id, thread, byId, kept)
+    next = firstByParent.get(next.id)
   ) {
     followUps.push(next);
   }
