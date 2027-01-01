@@ -32,6 +32,7 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     const shown = await status();
 
     if (shown.state !== "none") assert.equal((await remove(shown.id)).status, 204);
+    assert.equal((await status()).state, "none");
   };
 
   const startedOnFailingStore = async () => {

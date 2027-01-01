@@ -1,3 +1,4 @@
+import type { JobKind } from "../contract/job-contract.ts";
 import { runningGivenBack } from "../jobs/job-close.ts";
 import { claimsAbandoned, jobEngine } from "../jobs/job-engine.ts";
 import type { ClaimedRow, JobPorts } from "../jobs/job-outcome.ts";
@@ -14,12 +15,11 @@ function runsJobs({ config }: QueuePorts): boolean {
   return !config.demoMode;
 }
 
-function claimed(ports: QueuePorts, id?: number): Promise<ClaimedRow | null> {
-  return runsJobs(ports) ? queue.claimDue(ports.db, id) : Promise.resolve(null);
-}
-
-export function claimNextDue(ports: QueuePorts): Promise<ClaimedRow | null> {
-  return claimed(ports);
+export function claimNextDue(
+  ports: QueuePorts,
+  without: ReadonlyArray<JobKind> = [],
+): Promise<ClaimedRow | null> {
+  return runsJobs(ports) ? queue.claimNext(ports.db, without) : Promise.resolve(null);
 }
 
 export async function enqueueDue(ports: JobPorts, now: number, limit: number): Promise<void> {
@@ -28,20 +28,24 @@ export async function enqueueDue(ports: JobPorts, now: number, limit: number): P
 
 interface StartedJob {
   readonly id: number;
+  readonly kind: JobKind;
   readonly finished: Promise<void>;
 }
 
 export async function startNextDue(
   ports: QueuePorts,
   runPorts: () => JobPorts,
+  without: ReadonlyArray<JobKind>,
 ): Promise<StartedJob | null> {
-  const job = await claimNextDue(ports);
+  const job = await claimNextDue(ports, without);
 
-  return job === null ? null : { id: job.id, finished: executeClaimed(runPorts(), job) };
+  return job === null
+    ? null
+    : { id: job.id, kind: job.kind, finished: executeClaimed(runPorts(), job) };
 }
 
 export async function runJob(ports: JobPorts, id: number): Promise<void> {
-  const job = await claimed(ports, id);
+  const job = runsJobs(ports) ? await queue.claimDue(ports.db, id) : null;
 
   if (job !== null) {
     await executeClaimed(ports, job);
