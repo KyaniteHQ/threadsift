@@ -152,6 +152,11 @@ describe("the links in a pasted text or a file", () => {
       ["{https://example.com/a_(b)_[c]}", "https://example.com/a_(b)_[c]"],
       ["https://example.com/a(b))!?", "https://example.com/a(b)"],
       ["https://example.com/a)(", "https://example.com/a)("],
+      ["read “https://example.com/a”", "https://example.com/a"],
+      ["«https://example.com/a».", "https://example.com/a"],
+      ["`https://example.com/a`", "https://example.com/a"],
+      ["（https://example.com/a）。", "https://example.com/a"],
+      ["https://example.com/a（b）", "https://example.com/a（b）"],
     ];
 
     for (const [text, link] of written) {
