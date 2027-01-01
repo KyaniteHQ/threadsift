@@ -63,6 +63,10 @@ export function checkRead(db: Database, trigger: Trigger) {
   return db.select().from(xChecks).where(eq(xChecks.id, ROW_ID[trigger]));
 }
 
+export function checkPending() {
+  return sql`exists (select 1 from ${xChecks} where ${inArray(xChecks.state, LIVE)} or ${xChecks.reservedMicros} > 0)`;
+}
+
 export function checkRow(db: Database, trigger: Trigger): Promise<CheckRow | undefined> {
   return checkRead(db, trigger).then(([row]) => row);
 }

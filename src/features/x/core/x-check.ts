@@ -1,4 +1,6 @@
-import { loadXApi } from "./x-api-token.ts";
+import { sql } from "drizzle-orm";
+
+import { loadXApi, tokenSaved } from "./x-api-token.ts";
 import { startedBatch } from "./x-check-batch.ts";
 import { leftReservationSettled } from "./x-check-charge.ts";
 import { requireCheckLease, underCheckLease } from "./x-check-lease.ts";
@@ -7,7 +9,7 @@ import { continuedManual } from "./x-check-manual.ts";
 import { wireOf } from "./x-check-ports.ts";
 import type { CheckPorts } from "./x-check-ports.ts";
 import { due } from "./x-check-slice.ts";
-import { checkRead } from "./x-check-state.ts";
+import { checkPending, checkRead } from "./x-check-state.ts";
 import type { CheckRow } from "./x-check-state.ts";
 import { steppedBatch } from "./x-check-step.ts";
 
@@ -54,5 +56,10 @@ async function checkedUnderLease(
 }
 
 export async function runXCheck(ports: Readonly<CheckPorts>, now: number): Promise<void> {
-  await underCheckLease(ports.db, now, (lease) => checkedUnderLease(ports, now, lease));
+  await underCheckLease(
+    ports.db,
+    now,
+    (lease) => checkedUnderLease(ports, now, lease),
+    sql`${tokenSaved()} or ${checkPending()}`,
+  );
 }

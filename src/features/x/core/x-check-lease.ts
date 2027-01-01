@@ -48,6 +48,7 @@ export async function underCheckLease<Result>(
   db: Database,
   now: number,
   work: (lease: Readonly<CheckLease>) => Promise<Result>,
+  when: SQL = sql`true`,
 ): Promise<Result | null> {
   const task = LEASE_PREFIX + crypto.randomUUID();
   const [, claimed, [library]] = await db.batch([
@@ -57,7 +58,7 @@ export async function underCheckLease<Result>(
       task,
       now,
       LEASE_MS,
-      sql`${holdsNoRow(db, scheduledRuns, LEASE_ROWS)} and exists (select 1 from ${databaseIdentity})`,
+      sql`${holdsNoRow(db, scheduledRuns, LEASE_ROWS)} and exists (select 1 from ${databaseIdentity}) and (${when})`,
     ),
     libraryRead(db),
   ] as const);
