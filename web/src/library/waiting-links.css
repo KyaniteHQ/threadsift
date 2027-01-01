@@ -31,6 +31,41 @@
 .tidied + .tidied {
   padding-top: 0;
 }
+.tidied-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s5);
+}
+.tidied-changes:not([hidden]) {
+  display: grid;
+  gap: var(--s4);
+  width: 100%;
+  padding-top: var(--s2);
+  overflow-wrap: anywhere;
+
+  ul {
+    display: grid;
+    gap: var(--s2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  ul:has(a) {
+    gap: 0;
+  }
+}
+.tidied-title {
+  padding-bottom: var(--s1);
+  font-weight: 600;
+}
+.tidied-item {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--target);
+  min-height: var(--target);
+  color: inherit;
+  text-underline-offset: 0.28em;
+}
 .services-link {
   color: inherit;
   font-weight: 600;

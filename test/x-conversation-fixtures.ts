@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { is } from "drizzle-orm";
-import { SQLiteInsertBase } from "drizzle-orm/sqlite-core";
+import { SQLiteInsertBase, SQLiteSelectBase } from "drizzle-orm/sqlite-core";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { jobLoopIdle } from "./library-fixtures.ts";
@@ -94,7 +94,9 @@ export async function xConversation(beforeBatch: (sql: string) => void = () => {
 
       db.batch = (queries) => {
         for (const query of queries) {
-          if (is(query, SQLiteInsertBase)) beforeBatch(query.toSQL().sql);
+          if (is(query, SQLiteInsertBase) || is(query, SQLiteSelectBase)) {
+            beforeBatch(query.toSQL().sql);
+          }
         }
 
         return batch(queries);

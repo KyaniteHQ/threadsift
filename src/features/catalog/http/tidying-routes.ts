@@ -27,7 +27,7 @@ const listRoute = createRoute({
   method: "get",
   path: "/api/tidyings",
   middleware: OWNER,
-  description: `Read the Tidyings the owner can undo: the newest one of the app's own AI (\`caller\` is null) and the newest one of an agent, each at most 7 days old. \`items\` is the number of Items it changed. ${accessNote(OWNER)}`,
+  description: `Read the Tidyings the owner can undo: the newest one of the app's own AI (\`caller\` is null) and the newest one of an agent, each at most 7 days old and not dismissed. \`items\` is the number of Items it changed, \`topics\`, \`moves\` and \`tags\` say what the app's own AI did, with \`to\` null for a Tag that it dropped, and \`corrected\` lists the Items an agent changed. \`POST /api/library-notices/dismiss\` with the \`id\` as \`at\` dismisses one, as \`tidied\` when \`caller\` is null and as \`corrected\` otherwise; an older one does not come back. ${accessNote(OWNER)}`,
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(TidyingsSchema, "At most two Tidyings, the newest first."),

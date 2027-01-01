@@ -88,6 +88,28 @@ describe("a Reddit link", () => {
     assert.deepEqual({ author, community }, { author: null, community: "notes" });
   });
 
+  it("keeps its title, author and community when Reddit answers that the post was deleted, and takes a new title again", async () => {
+    const url = "https://www.reddit.com/comments/gone2";
+    const saves = async () => {
+      const { status, body } = await instance.send("POST", "/api/v1/items", { url });
+
+      assert.ok(status === 200 || status === 201, body);
+      await jobLoopIdle(instance);
+
+      const { title, author, community } = await instance.detail(1);
+
+      return [title, author, community];
+    };
+
+    const saved = await saves();
+
+    assert.deepEqual(saved, ["A thread", "ada", "notes"]);
+    embed = { title: "[deleted by user]", author_name: "[account deleted]", html: "" };
+    assert.deepEqual(await saves(), saved);
+    embed = { ...EMBED, title: "A new title" };
+    assert.deepEqual(await saves(), ["A new title", "ada", "notes"]);
+  });
+
   it.each([
     ["https://www.reddit.com/comments/link2", 0],
     ["https://www.reddit.com/r/notes/comments/link2/a/", 1],
