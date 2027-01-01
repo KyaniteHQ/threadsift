@@ -193,6 +193,103 @@ describe("the job loop of the container", () => {
     },
   );
 
+  it("reads a new link while the Digests that were queued before it wait for the Provider", async () => {
+    const model = await silent();
+    const instance = await Instance.start({ secretKey: SECRET_KEY, fakeAiAddress: model.url });
+
+    vi.spyOn(instance.core.jobs, "wake").mockImplementation(NOTHING);
+
+    const ports = () => ({ ...instance.core, jobs: loop.queue });
+    const loop = new JobLoop(ports, ports);
+    const jobsOf = (kind: string, state: string) =>
+      instance.database.rowCount("jobs", `kind = '${kind}' and state = '${state}'`);
+
+    try {
+      await instance.setUp();
+      await saveProvider(instance);
+
+      for (const kind of ["digest", "digest", "digest", "digest", "fetch"]) {
+        instance.database.exec(
+          "insert into jobs (kind, item_id, address, state, next_attempt_at, attempts, stale_requeues) values (?1, ?2, iif(?1 = 'fetch', 'https://new.invalid/', null), 'queued', 0, 0, 0)",
+          kind,
+          await storedItem(instance.core.db),
+        );
+      }
+
+      await loop.start();
+      await until(
+        "the new link had its turn",
+        () => instance.database.rowCount("jobs", "kind = 'fetch' and claims > 2"),
+        (turns) => turns === 1,
+      );
+      await until("the Provider was asked", model.open, (open) => open === 2);
+      assert.deepEqual([jobsOf("digest", "running"), jobsOf("digest", "queued")], [2, 2]);
+    } finally {
+      await loop.stop(() => {
+        for (const runner of instance.core.ai.cli) runner.stop();
+      });
+      await model.stop();
+      await instance.close();
+    }
+  });
+
+  it("does not count a minute of waiting for a place at the Provider as a failure", async () => {
+    const model = await silent();
+    const instance = await Instance.start({ secretKey: SECRET_KEY, fakeAiAddress: model.url });
+    const waits: Array<AbortController> = [];
+    const deadlineAfter = AbortSignal.timeout.bind(AbortSignal);
+
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((milliseconds) => {
+      if (milliseconds !== 60_000) return deadlineAfter(milliseconds);
+
+      const wait = new AbortController();
+
+      waits.push(wait);
+
+      return wait.signal;
+    });
+
+    try {
+      await instance.setUp();
+      await saveProvider(instance);
+
+      const [runner] = instance.core.ai.cli;
+      const left = Promise.withResolvers<null>();
+
+      assert.ok(runner !== undefined);
+
+      const busy = [1, 2].map(() =>
+        runner.inPlace(new AbortController().signal, () => left.promise),
+      );
+
+      instance.database.exec(
+        "insert into jobs (kind, item_id, state, next_attempt_at, attempts, stale_requeues) values ('digest', ?, 'queued', 0, 0, 0)",
+        await storedItem(instance.core.db),
+      );
+      instance.core.jobs.wake();
+      await until(
+        "the job waits for a place",
+        () => waits.length,
+        (length) => length === 1,
+      );
+      waits[0]?.abort();
+      await until(
+        "the job waits again",
+        () => waits.length,
+        (length) => length === 2,
+      );
+      assert.equal(instance.database.rowCount("ai_tasks", "1"), 0);
+      left.resolve(null);
+      await Promise.all(busy);
+      await until("the job asks the model", model.open, (open) => open === 1);
+      assert.equal(instance.database.rowCount("jobs", "state = 'running' and attempts = 0"), 1);
+    } finally {
+      vi.restoreAllMocks();
+      await model.stop();
+      await instance.close();
+    }
+  });
+
   it("takes over the job that the last process was running, and holds the claims it makes itself, when it starts", async () => {
     const model = await silent();
     const snapshot = await stoppedLibrary(model.url);

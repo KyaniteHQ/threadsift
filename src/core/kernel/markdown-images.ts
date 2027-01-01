@@ -83,21 +83,27 @@ export function imageOf(
   return { start, end, destination, alt: node.alt ?? "", title: node.title ?? null };
 }
 
-export function markdownTree(markdown: string) {
-  const nodes = treeNodes<MarkdownNode>(PROCESSOR.parse(markdown));
+function indexed(tree: Readonly<MarkdownNode>) {
+  const nodes = treeNodes<MarkdownNode>(tree);
   const definition = definitionsOf(nodes);
   return { nodes, definition };
 }
 
-export function imagesIn(markdown: string): ReadonlyArray<MarkdownImage> {
-  if (!markdown.includes("![")) return [];
+export function markdownTree(markdown: string) {
+  return indexed(PROCESSOR.parse(markdown));
+}
 
-  const { nodes, definition } = markdownTree(markdown);
+export function imagesInTree(tree: Readonly<MarkdownNode>): ReadonlyArray<MarkdownImage> {
+  const { nodes, definition } = indexed(tree);
 
   return nodes
     .filter(({ type }) => type === "image" || type === "imageReference")
     .map((node) => imageOf(node, definition))
     .filter((image) => image !== null);
+}
+
+export function imagesIn(markdown: string): ReadonlyArray<MarkdownImage> {
+  return markdown.includes("![") ? imagesInTree(PROCESSOR.parse(markdown)) : [];
 }
 
 export function altText(alt: string): string {
