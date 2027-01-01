@@ -75,14 +75,15 @@ function partParent(
 }
 
 function nextPartsOf(
-  { post, replies }: Readonly<XThreadValue>,
+  { post, replies, highlighted }: Readonly<XThreadValue>,
   byId: RepliesById,
   kept: Ids,
 ): Readonly<ReadonlyMap<string, XReply>> {
+  const comments = new Set(highlighted);
   const firstByParent = new Map<string, XReply>();
 
   for (const reply of replies) {
-    if (!kept.has(reply.id) || !isByAuthor(post, reply)) continue;
+    if (!kept.has(reply.id) || comments.has(reply.id) || !isByAuthor(post, reply)) continue;
 
     const parent = partParent(reply, byId, kept, post);
 
@@ -130,8 +131,10 @@ const ANSWERS_SOMEONE = /^\s*@\w/u;
 export function postsBelowGaps({
   post,
   replies,
+  highlighted,
 }: Readonly<XReadThread>): ReadonlyArray<XReadReply> {
   const ids = new Set(replies.map(({ id }) => id));
+  const comments = new Set(highlighted);
 
   return replies
     .filter(
@@ -140,6 +143,7 @@ export function postsBelowGaps({
         reply.authorId === post.authorId &&
         reply.parentId !== post.id &&
         !ids.has(reply.parentId) &&
+        !comments.has(reply.id) &&
         hasPossibleParent(reply, post.id),
     )
     .toSorted(idOrder);

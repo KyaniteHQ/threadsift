@@ -11,7 +11,8 @@ import type {
   XThreadValue,
 } from "../../../core/contract/x-wire.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { storedReplyCounts } from "../../item/core/stored-x-replies.ts";
+import { storedXReplies } from "../../item/core/stored-x-replies.ts";
+import type { StoredXReplies } from "../../item/core/stored-x-replies.ts";
 import { isByAuthor } from "../../source/core/thread-parse.ts";
 import { authorPartsOf } from "./x-author-thread.ts";
 import { hasPossibleParent, idOrder, order } from "./x-reply-order.ts";
@@ -112,15 +113,10 @@ function plainReply({
   };
 }
 
-interface Held {
-  readonly all: number;
-  readonly others: number;
-}
-
 function keptIds(
   thread: Readonly<XReadThread>,
   parts: ReadonlyArray<string>,
-  held: Readonly<Held>,
+  held: StoredXReplies,
   keptComments: ReadonlyArray<string>,
 ): Set<string> {
   const byId = new Map(thread.replies.map((reply) => [reply.id, reply]));
@@ -133,11 +129,17 @@ function keptIds(
   const answers = candidates.filter((reply) => isByAuthor(thread.post, reply)).toSorted(idOrder);
 
   const rankedIds = ranked.map(({ id }) => id);
-  const picked = new Set(keptComments);
-  const digestIds = candidates.map(({ id }) => id).filter((id) => picked.has(id));
+  const picked = new Set([...keptComments, ...held.highlighted]);
+  const pickedIds = candidates
+    .filter(
+      ({ id, parentId }) =>
+        picked.has(id) ||
+        (held.byAuthor.has(id) && parentId !== thread.post.id && !byId.has(parentId)),
+    )
+    .map(({ id }) => id);
   const keptFor = (count: number) =>
     withAnswers(
-      withAncestors([...parts, ...digestIds, ...rankedIds.slice(0, count)], byId),
+      withAncestors([...parts, ...pickedIds, ...rankedIds.slice(0, count)], byId),
       answers,
     );
 
@@ -160,10 +162,11 @@ function keptIds(
 }
 
 function rankedThread(
-  thread: Readonly<XReadThread>,
-  held: Readonly<Held>,
+  read: Readonly<XReadThread>,
+  held: StoredXReplies,
   keptComments: ReadonlyArray<string>,
 ): XThreadValue {
+  const thread = { ...read, highlighted: held.highlighted };
   const parts = authorPartsOf(thread).map(({ id }) => id);
   const partIds = new Set(parts);
   const kept = keptIds(thread, parts, held, keptComments);
@@ -172,6 +175,7 @@ function rankedThread(
 
   return {
     ...(leftOut > 0 ? { leftOut } : null),
+    highlighted: held.highlighted,
     post: { ...post, quoted: post.quoted.map((quoted) => withoutPlaceholder(quoted)) },
     replies: thread.replies
       .filter(({ id }) => kept.has(id))
@@ -181,20 +185,17 @@ function rankedThread(
   };
 }
 
-export async function readApiThread(
-  db: Database,
-  itemId: number,
+export function chosenThread(
+  held: StoredXReplies,
   statusId: string,
   thread: Readonly<XReadThread>,
   keptComments: ReadonlyArray<string>,
-): Promise<ReturnType<typeof storedXThread>> {
+): ReturnType<typeof storedXThread> {
   const parsed = parseXThreadValue(thread, statusId);
 
-  if (parsed.kind === "refused") return parsed;
-
-  const stored = await storedReplyCounts(db, itemId);
-
-  return { kind: "thread", thread: rankedThread(thread, stored, keptComments) };
+  return parsed.kind === "refused"
+    ? parsed
+    : { kind: "thread", thread: rankedThread(thread, held, keptComments) };
 }
 
 export async function readFetchedThread(
@@ -204,7 +205,10 @@ export async function readFetchedThread(
   thread: Readonly<XReadThread>,
   keptComments: ReadonlyArray<string>,
 ): Promise<ReturnType<typeof storedXThread>> {
-  const selected = await readApiThread(db, itemId, statusId, thread, keptComments);
+  const held = await storedXReplies(db, itemId);
+  const chosen = chosenThread(held, statusId, thread, keptComments);
 
-  return selected.kind === "refused" ? selected : storedXThread(selected.thread);
+  return chosen.kind === "refused"
+    ? chosen
+    : storedXThread({ ...chosen.thread, chosenWith: held.highlighted });
 }

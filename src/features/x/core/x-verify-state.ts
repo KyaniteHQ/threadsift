@@ -34,10 +34,8 @@ function unjudged(
   return posts.filter(({ id }) => judgementOn(judgedSoFar, id) === undefined);
 }
 
-function postsOf(
-  { post, replies }: Readonly<XThreadValue>,
-  judgedSoFar: Judged,
-): ReadonlyArray<StoredPost> {
+function postsOf(thread: Readonly<XThreadValue>, judgedSoFar: Judged): ReadonlyArray<StoredPost> {
+  const { post, replies } = thread;
   const chain = [post, ...leadingQuotes(post.quoted, judgedSoFar)].map((shown, index) =>
     storedPost(shown, {
       kind: index === 0 ? "root" : "quote",
@@ -45,7 +43,7 @@ function postsOf(
     }),
   );
 
-  const authorParts = new Set(authorPartsOf({ post, replies }).map(({ id }) => id));
+  const authorParts = new Set(authorPartsOf(thread).map(({ id }) => id));
 
   return [
     ...chain,
