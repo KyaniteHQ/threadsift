@@ -1,8 +1,49 @@
-# Store listing texts
+# Chrome Web Store and Firefox Add-ons listings
 
 The texts the owner enters in the Chrome Web Store Developer Dashboard and in the Firefox Add-ons Developer Hub when uploading the Extension. Every text in a `text` block follows the Interface voice of [the product brief](../PRODUCT.md). Copy each block as it is. Give each permission, optional permission, data collection permission, required host permission (of `host_permissions` or a content script's `matches`) and the optional host permissions of a store's built manifest a `####` heading with a text block right under it, in Permission justifications for Chrome and in Description for Firefox, where each text also starts with the heading's name and a colon. A required host permission needs a heading `` Required host permission `<pattern>` `` of its own. No check compares this page with the manifest, so compare them when a permission changes.
 
 Both stores take the name, the summary line and the version from the manifest in the zip, so this page holds none of them. The summary line is `manifestDescription` in the Extension's text module, and the manifest's `description` reads it. Firefox Add-ons takes it from the first upload only, so when the line changes, change Summary by hand in the Developer Hub, under Describe Add-on.
+
+## Listing fields of the Chrome Web Store
+
+"Dashboard only" means that the value is set in the Developer Dashboard and nobody has written it down here yet. When you open the dashboard, copy the value into this table, except the contact address: it stays out of the repository.
+
+| Field | Value |
+| --- | --- |
+| Name | Threadsift, from the manifest |
+| Short description | `manifestDescription` in the Extension's text module, from the manifest, 132 characters at most |
+| Detailed description | Under Both stores below |
+| Category | Dashboard only |
+| Primary language | English, the only language of the Extension |
+| Single purpose | Under Chrome Web Store, Privacy practices |
+| Privacy policy link | Dashboard only. The text is under Data disclosure |
+| Visibility and regions | Dashboard only |
+| Publisher, contact address | Dashboard only |
+| Homepage | https://github.com/KyaniteHQ/threadsift |
+| Support | https://github.com/KyaniteHQ/threadsift/issues |
+
+### Graphics
+
+| Asset | Size | State |
+| --- | --- | --- |
+| Store icon | 128 × 128 PNG | `public/icon/128.png`, in the zip |
+| Screenshots, 1 to 5 | 1280 × 800 or 640 × 400 | Dashboard only. None is in the repository |
+| Small promo tile | 440 × 280 | Dashboard only. None is in the repository |
+| Marquee promo tile | 1400 × 560 | Dashboard only. None is in the repository |
+
+A screenshot shows the Extension at work on made-up pages, and the settings page without an address or token of a real Instance.
+
+### Versions sent to the stores
+
+Add a line for each upload, newest first. The state is the one seen on that day.
+
+| Version | Sent | Change | State |
+| --- | --- | --- | --- |
+| 0.9.2 | 2026-12-31 | Saves only the link of a Reddit tab and sends no page capture, which Instances refuse now | Chrome: pending review. Firefox: not reviewed yet (2026-12-31) |
+| 0.9.1 | 2026-12-27 | First update sent by the release workflow | Public in both stores (2026-12-31) |
+| 0.9.0 | Before 2026-12-27 | First listing, uploaded by hand | Replaced |
+
+No rejection is on record. Write each one here with its reason and what was changed.
 
 ## Both stores
 
@@ -34,7 +75,7 @@ The extension reads no page in the background. What it reads and sends:
 - Website content: when you press the toolbar button, it sends the page’s address, readable text, image, video and embedded media addresses, and the title, author and publication date when the page names them. In a Reddit tab, it sends only the address and reads nothing else.
 - Authentication information: your agent token goes with each request to your instance, and to no other address.
 
-Local extension storage holds your Threadsift address and agent token; removing the extension removes them. You control what your instance does with saved data. The instance is open source at https://github.com/KyaniteHQ/threadsift.
+Local extension storage holds your Threadsift address and agent token. While a save runs, it also holds that page’s address, until the save ends or the popup has named a save that was cut off. Removing the extension removes them. You control what your instance does with saved data. The instance is open source at https://github.com/KyaniteHQ/threadsift.
 ```
 
 ## Chrome Web Store, Package
@@ -68,7 +109,7 @@ A toolbar press runs the extension’s own script in the current tab to read its
 #### `storage`
 
 ```text
-The extension keeps the Threadsift address and the agent token in the browser’s local extension storage. It stores nothing else, and only its background worker reads the token.
+The extension keeps the Threadsift address and the agent token in the browser’s local extension storage. While a save runs it also keeps the address of that page there, so that it can name a save that the browser cut off. It removes the address when the save ends or once the popup has named it, and keeps none from a private window. It stores nothing else, and only its background worker reads the token.
 ```
 
 #### `webRequest`
@@ -95,7 +136,7 @@ Tick Website content and Authentication information. The Firefox manifest declar
 
 ### Description
 
-Mozilla advises each add-on to describe why it requests its permissions in its description ([Request the right permissions](https://extensionworkshop.com/documentation/develop/request-the-right-permissions/)), and the Developer Hub has no field per permission. Enter the Detailed description, then the heading line below and the text under each permission heading, in this order, each as its own paragraph. Firefox Add-ons keeps the `description` of an add-on to 15,000 characters ([addons-server add-on model](https://github.com/mozilla/addons-server/blob/a2900ac9c4fef3c99ba06849f3754e930c2d6894/src/olympia/addons/models.py#L486)), and the Detailed description with every text below holds 3,451 characters.
+Mozilla advises each add-on to describe why it requests its permissions in its description ([Request the right permissions](https://extensionworkshop.com/documentation/develop/request-the-right-permissions/)), and the Developer Hub has no field per permission. Enter the Detailed description, then the heading line below and the text under each permission heading, in this order, each as its own paragraph. Firefox Add-ons keeps the `description` of an add-on to 15,000 characters ([addons-server add-on model](https://github.com/mozilla/addons-server/blob/a2900ac9c4fef3c99ba06849f3754e930c2d6894/src/olympia/addons/models.py#L486)), and the Detailed description with every text below holds 3,615 characters.
 
 ```text
 Reasons for each permission
@@ -116,7 +157,7 @@ scripting: A toolbar press runs the extension’s own script in the current tab 
 #### `storage`
 
 ```text
-storage: Local extension storage holds your Threadsift address and your agent token, and nothing else. Only the background worker reads the token; the popup and the page script never see it. Removing the extension deletes these values.
+storage: Local extension storage holds your Threadsift address and your agent token. While a save runs, it also holds that page’s address, until the save ends or the popup has named a save that was cut off. It keeps no address from a private window and nothing else. Only the background worker reads the token; the popup and the page script never see it. Removing the extension deletes these values.
 ```
 
 #### `webRequest`

@@ -93,10 +93,18 @@ export function linkedTagNames(itemId: Readonly<SQLWrapper>) {
   );
 }
 
+export function postLanguage(): SQL<string | null> {
+  return sql<
+    string | null
+  >`(case when ${digests.generation} = ${items.generation} then ${digests.postLanguage} end)`;
+}
+
 const DIGEST_ACTIVITY = sql`(case when ${hasOpenJobOf(INTAKE_JOB_KINDS)} then 'none' when ${hasOpenJob("digest")} then 'pending' else coalesce(${items.digestMarker}, 'none') end)`;
 
 export const DIGEST_VIEW_COLUMNS = {
   digestTitle: sql<string | null>`${digests.title}`.as("digest_title"),
+  digestLanguage: sql<string | null>`${digests.language}`.as("digest_language"),
+  postLanguage: postLanguage().as("post_language"),
   digestTopic: sql<
     string | null
   >`(select ${topics.name} from ${topics} where ${topics.id} = ${items.topicId})`.as(

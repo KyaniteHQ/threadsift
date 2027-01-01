@@ -4,6 +4,7 @@ import type { ChangeEvent } from "react";
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import { exceedsPastedText } from "../../../src/core/contract/pasted-text-contract.ts";
 import { blurOnEscape } from "../base/blur-on-escape.ts";
+import { UNKNOWN_LANGUAGE } from "../base/language.ts";
 import { useFocusOnMount, useGuard } from "../base/use-form.ts";
 import { useLeaveQuestion } from "../base/use-leave-question.ts";
 import { useLoadedDatabase } from "../data/database-context.ts";
@@ -92,6 +93,7 @@ function TextField(props: FieldProps) {
         id={id}
         className="nt-field pt-field"
         dir="auto"
+        lang={UNKNOWN_LANGUAGE}
         value={draft}
         readOnly={busy}
         onChange={type}

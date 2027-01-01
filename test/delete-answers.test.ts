@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { afterEach, describe, it } from "vitest";
+import { afterEach, describe, it, vi } from "vitest";
 
 import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { digests } from "../src/core/schema/schema.ts";
@@ -54,6 +54,30 @@ describe("what the page does with the answer of the Instance to a delete", () =>
     assert.deepEqual(
       [await isStored(instance.core.db, id), await isStored(instance.core.db, other)],
       [true, false],
+    );
+  });
+
+  it("deletes the Item when the page closes while Undo is offered, but never the one Undo kept", async (t) => {
+    const { instance, id, deletions, pressOnly } = await deletingPage(t);
+    const kept = await storedItem(instance.core.db);
+    const send = vi.spyOn(globalThis, "fetch");
+
+    pressOnly(kept);
+    deletions.keep(kept);
+    pressOnly(id);
+    deletions.pageHides();
+    await until(
+      "the answer of the delete",
+      () => deletions.hidden().get(id),
+      (hiding) => hiding === "gone",
+    );
+    assert.deepEqual(
+      [await isStored(instance.core.db, id), await isStored(instance.core.db, kept)],
+      [false, true],
+    );
+    assert.deepEqual(
+      send.mock.calls.map(([, init]) => init?.keepalive),
+      [true],
     );
   });
 

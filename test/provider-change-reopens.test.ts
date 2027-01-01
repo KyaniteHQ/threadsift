@@ -134,6 +134,7 @@ it("asks the Grok Bot again for a refused Digest when a new Grok Bot key is save
   await instance.settledItem(itemId);
   await saveBot(instance);
   await selectGrokBot(instance);
+  await tickedAt(instance, Date.now());
   instance.database.exec("delete from digests");
   const post = vi
     .spyOn(instance.core.network, "post")

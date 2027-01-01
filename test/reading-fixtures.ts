@@ -12,7 +12,7 @@ import { Instance } from "./instance.ts";
 
 type Database = Instance["core"]["db"];
 
-export interface Target {
+interface Target {
   readonly instance: Instance;
 }
 

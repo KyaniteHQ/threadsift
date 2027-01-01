@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef } from "react";
 import type { RefObject } from "react";
 
+import { languageOf } from "../base/language.ts";
 import { useInternalLink } from "../base/routing.ts";
 import { focusHeir } from "./focus-heir.ts";
 import { scrollInto } from "./jump-to-comments.ts";
@@ -83,8 +84,13 @@ function useKeptInView(list: RefObject<HTMLUListElement | null>, current: string
 
 export function Contents({
   entries,
+  language,
   ids,
-}: Readonly<{ entries: ReadonlyArray<ContentsEntry>; ids: SectionIds }>) {
+}: Readonly<{
+  entries: ReadonlyArray<ContentsEntry>;
+  language: string | null;
+  ids: SectionIds;
+}>) {
   const nav = useRef<HTMLElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const heading = useId();
@@ -111,6 +117,7 @@ export function Contents({
             <li
               key={id}
               dir={entry.kind === "heading" ? "auto" : undefined}
+              lang={entry.kind === "heading" ? languageOf(language) : undefined}
               data-depth={entry.kind === "heading" ? entry.depth : undefined}
             >
               <Entry entry={entry} id={id} current={id === current} />

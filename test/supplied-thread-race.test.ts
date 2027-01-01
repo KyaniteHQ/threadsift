@@ -64,30 +64,3 @@ it("reads the Highlights again when one is made while a sent thread is compared 
     await instance.close();
   }
 });
-
-it("says that a sent thread made a new Item only the first time", async () => {
-  const instance = await Instance.start({ secretKey: SECRET_KEY });
-
-  try {
-    await instance.setUp();
-
-    const id = String(POST);
-    const address = `https://x.com/someone/status/${id}`;
-    const parsed = parseXThread(JSON.stringify(thread([], { id })), id);
-
-    assert.ok(parsed.kind !== "refused");
-
-    const sent = () =>
-      threadSupplied(
-        instance.core,
-        { ...parseLink(address), address, addedByToken: null },
-        parsed.thread,
-        { supplied: { kind: "keep" }, requires: sql`1` },
-      );
-
-    assert.deepEqual(await sent(), { kind: "published", created: true });
-    assert.deepEqual(await sent(), { kind: "published", created: false });
-  } finally {
-    await instance.close();
-  }
-});

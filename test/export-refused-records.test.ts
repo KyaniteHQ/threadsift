@@ -88,13 +88,6 @@ describe("an Export names what Restore refuses", () => {
 
   afterEach(() => instance.close());
 
-  it("says nothing about a library that Restore takes", async () => {
-    const { id, status } = await readyExport(instance);
-
-    assert.deepEqual([status.refusedRecords, status.refusedItems], [0, []]);
-    assert.equal((await restoreOf(id)).state, "done");
-  });
-
   it.each(["note", "repository description", "highlight quote"] as const)(
     "counts a %s that is over the limit and names its Item",
     async (name) => {

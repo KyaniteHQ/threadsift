@@ -17,6 +17,7 @@ import { DATABASE, drawn, openOn, reactPage } from "./react-page.ts";
 const { createElement } = await import("react");
 
 const HIGHLIGHTS = {
+  quoteLanguage: () => "",
   items: [],
   spans: new Map(),
   failure: null,
@@ -170,6 +171,7 @@ describe("the text a Highlight is anchored in", () => {
       const post = {
         text,
         targetKey: "post",
+        language: "tr",
         spans: [],
         itemId: ITEM_ID,
         images: IMAGES,
@@ -184,6 +186,7 @@ describe("the text a Highlight is anchored in", () => {
 
       assert.equal(pictures.length, text.split(STORED).length - 1);
       assert.equal(shown(), projectText(text));
+      assert.equal(page.querySelector(".md")?.getAttribute("lang"), "tr");
 
       for (const picture of pictures) picture.dispatchEvent(new window.Event("error"));
 

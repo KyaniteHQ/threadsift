@@ -2,6 +2,7 @@ import { memo, useId } from "react";
 
 import { itemPath } from "../../../src/core/contract/item-path.ts";
 import type { Related as RelatedEntries } from "../../../src/core/contract/related-contract.ts";
+import { UNKNOWN_LANGUAGE, languageOf } from "../base/language.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { RELATED } from "./reader-text.ts";
 
@@ -10,12 +11,16 @@ const Entry = memo(function Entry({ entry }: Readonly<{ entry: RelatedEntries[nu
 
   return (
     <li className="rel-entry">
-      <h3 className="rel-title" dir="auto">
+      <h3
+        className="rel-title"
+        dir="auto"
+        lang={entry.title === null ? undefined : languageOf(entry.titleLanguage)}
+      >
         <InternalLink className="rel-link" to={itemPath(entry.id)} aria-describedby={reasonId}>
           {entry.title ?? RELATED.untitled}
         </InternalLink>
       </h3>
-      <p id={reasonId} className="rel-reason" dir="auto">
+      <p id={reasonId} className="rel-reason" dir="auto" lang={UNKNOWN_LANGUAGE}>
         {entry.reason}
       </p>
     </li>

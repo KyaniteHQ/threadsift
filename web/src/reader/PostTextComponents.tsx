@@ -1,4 +1,4 @@
-import { use, useId } from "react";
+import { createContext, use, useId } from "react";
 import type { ReactNode } from "react";
 
 import {
@@ -8,6 +8,7 @@ import {
 } from "../../../src/core/contract/projection-markers.ts";
 import { TEXT } from "../../../src/core/contract/text-projection.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
+import { APP_LANGUAGE, UNKNOWN_LANGUAGE } from "../base/language.ts";
 import { CodeBlock, CodeParts } from "./CodeBlock.tsx";
 import type { CodePart } from "./CodeBlock.tsx";
 import { Mark } from "./Mark.tsx";
@@ -18,6 +19,8 @@ import { FootnoteScope, Link, classed, scoped, textOf } from "./ReaderLink.tsx";
 import type { Generated } from "./ReaderLink.tsx";
 import { Picture } from "./StoredPicture.tsx";
 import { QuoteParagraph, QuoteBlock, useXQuotes } from "./XQuote.tsx";
+
+export const LanguageScope = createContext(UNKNOWN_LANGUAGE);
 
 interface WithNode {
   readonly node?: HastNode | undefined;
@@ -57,6 +60,7 @@ function Heading({
   return (
     <Tag
       dir={dir}
+      lang={id === FOOTNOTE_LABEL_ID ? APP_LANGUAGE : undefined}
       id={scoped(scope, id) ?? ownId}
       tabIndex={-1}
       className={classed(base, className)}
@@ -114,10 +118,12 @@ function Inline({ children }: Readonly<{ children?: ReactNode }>) {
 }
 
 function Table({ node, children }: Readonly<WithNode & { children?: ReactNode }>) {
+  const language = use(LanguageScope);
+
   return (
     <div className="sxw tblw">
-      <div className="tbl sx" data-label={tableName(columnsOf(node))}>
-        <table>{children}</table>
+      <div className="tbl sx" lang={APP_LANGUAGE} data-label={tableName(columnsOf(node))}>
+        <table lang={language}>{children}</table>
       </div>
     </div>
   );

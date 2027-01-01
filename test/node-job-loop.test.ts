@@ -151,6 +151,8 @@ describe("the job loop of the container", () => {
       const model = await silent();
       const instance = await Instance.start({ secretKey: SECRET_KEY, fakeAiAddress: model.url });
 
+      vi.spyOn(instance.core.jobs, "wake").mockImplementation(NOTHING);
+
       try {
         await instance.setUp();
         await saveProvider(instance);
@@ -166,6 +168,7 @@ describe("the job loop of the container", () => {
         );
         await loop.start();
         await until("the job asks the model", model.open, (open) => open === 1);
+        loop.queue.wake();
         await loop.stop(() => {
           for (const runner of instance.core.ai.cli) runner.stop();
         });

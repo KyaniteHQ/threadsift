@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ComponentProps, FocusEvent } from "react";
 
 import { shownUrl } from "../../../src/core/contract/link-place.ts";
+import { UNKNOWN_LANGUAGE } from "../base/language.ts";
 import { DISMISS_LABEL, PASTE_OPEN, RETRY_LABEL, STOP_LABEL } from "../base/text.ts";
 import { useAfter } from "../base/use-form.ts";
 import { Icon } from "../kit/Icon.tsx";
@@ -112,7 +113,11 @@ export function PasteCard({
   return (
     <div role="group" aria-label={face.name ?? undefined} className="ps paste-card" {...handlers}>
       <CardTitle face={face} id={titleId} />
-      {face.itemTitle === null ? null : <p className="ps-item">{face.itemTitle}</p>}
+      {face.itemTitle === null ? null : (
+        <p className="ps-item" lang={UNKNOWN_LANGUAGE}>
+          {face.itemTitle}
+        </p>
+      )}
       {url === "" ? null : <p className="ps-url">{shownUrl(url)}</p>}
       {face.wait === null ? null : (
         <p className="ps-sub">

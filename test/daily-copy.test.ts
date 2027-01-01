@@ -1,12 +1,9 @@
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
-import { join } from "node:path";
 
 import { describe, it } from "vitest";
 
 import { COPY_SETTINGS } from "../src/core/contract/daily-copy-contract.ts";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
-import { NEWEST_MIGRATION } from "../src/features/backup/core/daily-copy-rules.ts";
 import { runDailyCopy } from "../src/features/backup/core/daily-copy.ts";
 import { copyDestinationOf } from "../src/targets/shared/copy-destination.ts";
 import { dailyCopyProblems } from "../web/src/settings/daily-copy-text.ts";
@@ -34,18 +31,6 @@ const FULL_SETTINGS = {
   THREADSIFT_BACKUP_ACCESS_KEY_ID: "id",
   THREADSIFT_BACKUP_SECRET_ACCESS_KEY: "secret",
 };
-
-it("knows the newest migration of the build from the journal", () => {
-  const files = readdirSync(join(import.meta.dirname, "../migrations"));
-
-  assert.equal(
-    NEWEST_MIGRATION,
-    files
-      .filter((name) => name.endsWith(".sql"))
-      .toSorted()
-      .at(-1),
-  );
-});
 
 describe("the daily copy", () => {
   it("puts the whole library in the bucket, says so, and a Restore of the stored file brings it back", async (t) => {

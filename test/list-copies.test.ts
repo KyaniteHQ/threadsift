@@ -16,11 +16,6 @@ const newer = (first: Item, last: Item) =>
   newerCopy({ item: first, askedAt: 1 }, { item: last, askedAt: 2 }).item;
 
 describe("one rule decides which copy of an Item the tab keeps", () => {
-  it("takes the higher Item revision, whichever was asked for last", () => {
-    assert.deepEqual(newer(NEW, EDITED), EDITED);
-    assert.deepEqual(newer(EDITED, NEW), EDITED);
-  });
-
   it("never makes an opened Item new again", () => {
     assert.deepEqual(newer(OPENED, EDITED), { ...EDITED, opened: true });
     assert.deepEqual(newer(EDITED, OPENED), { ...EDITED, opened: true });

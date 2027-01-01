@@ -68,7 +68,7 @@ function CommentText({ comment }: Readonly<{ comment: Comment }>) {
         className={fold !== "none" && !open ? "cm-fold folded" : "cm-fold"}
         onFocus={fold === "none" ? undefined : reveal}
       >
-        <PostTextView text={comment.body} targetKey={comment.id} />
+        <PostTextView text={comment.body} targetKey={comment.id} language={null} />
       </div>
       {fold === "none" ? null : (
         <button

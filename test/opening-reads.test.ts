@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it, vi } from "vitest";
 
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
+import type { SessionState } from "../src/core/contract/access-wire.ts";
 import { askOpeningReads } from "../web/src/app/opening-reads.ts";
 import { useSessionView } from "../web/src/app/use-session-view.ts";
 import { WriteDeadline, call, post, setUnauthorizedListener } from "../web/src/base/calls.ts";
@@ -62,7 +63,7 @@ const startLook = () => {
   return openLookQueue({ adopt: ignored, changed: ignored, signal: signal() }).started;
 };
 
-const signedInTo = (database: string) => ({
+const signedInTo = (database: string): SessionState => ({
   state: "signed-in",
   database,
   noItems: false,
@@ -141,15 +142,16 @@ describe("the reads that the page asks for before the session answer", () => {
     assert.equal(timesAsked(asked, LIST), 2);
   });
 
-  const sessions = [
-    { name: "keep the list for the same Library", session: signedInTo(LIBRARY), times: 1 },
-    { name: "drop the list of another Library", session: signedInTo("restored"), times: 2 },
-    {
-      name: "drop the list when the session is signed out",
-      session: { state: "signed-out", resetWay: "log" },
-      times: 2,
-    },
-  ];
+  const sessions: ReadonlyArray<Readonly<{ name: string; session: SessionState; times: number }>> =
+    [
+      { name: "keep the list for the same Library", session: signedInTo(LIBRARY), times: 1 },
+      { name: "drop the list of another Library", session: signedInTo("restored"), times: 2 },
+      {
+        name: "drop the list when the session is signed out",
+        session: { state: "signed-out", resetWay: "log", passkey: false },
+        times: 2,
+      },
+    ];
 
   for (const { name, session, times } of sessions) {
     it(name, async (t) => {

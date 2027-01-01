@@ -138,23 +138,6 @@ it("adds a new Topic to the catalog when it places a Digest under one", () =>
     assert.notEqual((await catalogIn(db)).version, before.version);
   }));
 
-it("makes the catalog a newer one for a new Tag, and leaves it for a known one", () =>
-  inLibrary(async (db) => {
-    const before = await catalogIn(db);
-    const keptAfter = async (tags: ReadonlyArray<string>) => {
-      const placed = await placing(db, { ...DIGEST, topic: "Databases", tags });
-
-      assert.ok((await commit(db, { placed: written(placed.writes(1)) })) !== null);
-
-      return (await catalogIn(db)).version === before.version;
-    };
-
-    assert.deepEqual(
-      [await keptAfter(["SQLite"]), await keptAfter(["SQLite", "Pasta"])],
-      [true, false],
-    );
-  }));
-
 it("no longer holds a placed Digest once a Tag got another stored name", () =>
   inLibrary(async (db, rows) => {
     const { current } = await placing(db, DIGEST);

@@ -4,6 +4,7 @@ import type { ChangeEvent, ComponentProps, RefObject } from "react";
 import type { NoteView } from "../../../src/core/contract/note-contract.ts";
 import { NOTE_TITLE } from "../../../src/core/contract/reader-text.ts";
 import { blurOnEscape } from "../base/blur-on-escape.ts";
+import { UNKNOWN_LANGUAGE } from "../base/language.ts";
 import { AssertiveNote } from "../kit/Alert.tsx";
 import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
 import {
@@ -37,7 +38,12 @@ function Newer({
   return (
     <div className="nt-newer">
       <p className="nt-msg">{NOTE_CHANGED}</p>
-      <blockquote className="nt-text" dir="auto" aria-label={NOTE_NEWER_LABEL}>
+      <blockquote
+        className="nt-text"
+        dir="auto"
+        lang={note.body === null ? undefined : UNKNOWN_LANGUAGE}
+        aria-label={NOTE_NEWER_LABEL}
+      >
         {note.body ?? <span className="nt-msg">{NOTE_NEWER_EMPTY}</span>}
       </blockquote>
       <div className="nt-acts">
@@ -161,6 +167,7 @@ export function NoteField({
       ref={fieldRef}
       className="nt-field"
       dir="auto"
+      lang={UNKNOWN_LANGUAGE}
       placeholder={NOTE_PLACEHOLDER}
       value={draft}
       readOnly={pending}

@@ -1,12 +1,13 @@
 import { browser } from "wxt/browser";
 import type { Browser } from "wxt/browser";
 
+import { cutOffSaves, forgetSaves } from "./cut-off-saves.ts";
 import { logFailure } from "./log.ts";
 import { newestRequest } from "./newest-request.ts";
 import { SAVE_STATE_FACTS } from "./save-state-facts.ts";
 import type { Badge } from "./save-state-facts.ts";
 import { savePage } from "./save.ts";
-import type { SaveState } from "./state.ts";
+import type { SaveAnswer, SaveState } from "./state.ts";
 import { TEXT } from "./text.ts";
 
 const trackSave = newestRequest();
@@ -17,6 +18,16 @@ const BADGE_TEXT: Readonly<Record<Badge, string>> = {
   saved: TEXT.badgeSaved,
   "not-saved": TEXT.badgeNotSaved,
 };
+
+let warned: Promise<void> = Promise.resolve();
+
+async function warn(): Promise<void> {
+  if ((await cutOffSaves()).size > 0) await showBadge("not-saved");
+}
+
+export function warnOfCutOffSaves(): void {
+  warned = warn();
+}
 
 async function showBadge(badge: Badge): Promise<void> {
   try {
@@ -29,7 +40,7 @@ async function showBadge(badge: Badge): Promise<void> {
 export async function serveSave(port: Browser.runtime.Port): Promise<void> {
   const isNewest = trackSave();
   unseenFailure.shown = false;
-  void showBadge("none");
+  void warned.then(() => showBadge("none"));
   let popupOpen = true;
 
   port.onDisconnect.addListener(() => {
@@ -54,7 +65,14 @@ export async function serveSave(port: Browser.runtime.Port): Promise<void> {
 
   if (popupOpen) {
     try {
-      port.postMessage(state);
+      const cutOff = await cutOffSaves();
+
+      port.postMessage({ state, cutOff: [...new Set(cutOff.values())] } satisfies SaveAnswer);
+
+      if (cutOff.size > 0) {
+        await forgetSaves([...cutOff.keys()]);
+        await showBadge("none");
+      }
 
       return;
     } catch (cause) {
@@ -64,8 +82,10 @@ export async function serveSave(port: Browser.runtime.Port): Promise<void> {
 
   const { badge } = SAVE_STATE_FACTS[state.kind];
 
-  if (badge === "not-saved") unseenFailure.shown = true;
-  else if (!isNewest() || unseenFailure.shown) return;
-
-  await showBadge(badge);
+  if (badge === "not-saved" || (await cutOffSaves()).size > 0) {
+    unseenFailure.shown = true;
+    await showBadge("not-saved");
+  } else if (isNewest() && !unseenFailure.shown) {
+    await showBadge(badge);
+  }
 }

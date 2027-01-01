@@ -219,9 +219,12 @@ describe("a paid read of an X post whose answer was not saved", () => {
       (times) => times === 2,
     );
     instance.database.exec("update jobs set claim_expires = 0 where kind = 'fetch'");
-    await instance.tick();
+
+    const ticked = instance.tick();
+
     await until("the fetch ended", fetchJob, (job) => job?.state === "done");
     stop(null);
+    await ticked;
     await jobLoopIdle(instance);
     assert.deepEqual(asked, [LOOKUP, SEARCH]);
     assert.deepEqual([item().note, posts(), kept()], ["api-replies-unanswered", 1, 0]);
