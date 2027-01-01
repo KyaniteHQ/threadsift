@@ -2,7 +2,7 @@ import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { extensionRelease, zipName } from "./extension-files.ts";
-import { CHANGELOG, checkHeadline, releaseSection } from "./release-changelog.ts";
+import { CHANGELOG, REPOSITORY_FILES, checkHeadline, releaseSection } from "./release-changelog.ts";
 import { localTags } from "./release-git.ts";
 import {
   MAX_DIGITS,
@@ -19,7 +19,6 @@ import type { Version } from "./release-versions.ts";
 
 const USAGE = "usage: node tools/release-plan.ts <tag> [--outputs <file>] [--notes <file>]";
 const STORES = "the Chrome Web Store and Firefox Add-ons";
-const REPOSITORY_FILES = "https://github.com/KyaniteHQ/threadsift/blob";
 const RELATIVE_LINK = /\]\((?![a-z][a-z\d+.-]*:|[#/])/giu;
 
 interface Plan {

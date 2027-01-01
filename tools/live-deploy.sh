@@ -42,8 +42,10 @@ check_session() {
   return 1
 }
 
-database=$(cf d1 list --name "$database_name" | jq -ers --arg name "$database_name" \
-  'select(length == 1) | .[0] | map(select(.name == $name)) | select(length == 1) | .[0].uuid | strings') ||
+databases=$(cf d1 list --name "$database_name") ||
+  stop 'Nothing was deployed because cf could not list the D1 databases. This does not mean that a database is gone.'
+database=$(jq -ers --arg name "$database_name" \
+  'select(length == 1) | .[0] | map(select(.name == $name)) | select(length == 1) | .[0].uuid | strings' <<<"$databases") ||
   stop "Nothing was deployed because the D1 database $database_name was not found."
 
 previous=$(deployments | jq -c '.[0]') && version=$(single_version <<<"$previous") || version=''

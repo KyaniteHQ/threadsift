@@ -3,6 +3,7 @@ import type { Version } from "./release-versions.ts";
 import { escapeRegExp } from "./repository.ts";
 
 export const CHANGELOG = "CHANGELOG.md";
+export const REPOSITORY_FILES = "https://github.com/KyaniteHQ/threadsift/blob";
 const UNRELEASED = "## Unreleased";
 
 interface ReleaseSection {

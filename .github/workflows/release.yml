@@ -187,7 +187,10 @@ jobs:
         name: Check the release branch can advance
         run: |
           if git show-ref --verify --quiet refs/remotes/origin/release; then
-            git merge-base --is-ancestor origin/release "$GITHUB_SHA"
+            git merge-base --is-ancestor origin/release "$GITHUB_SHA" || {
+              echo "The release branch is at $(git rev-parse origin/release), which $GITHUB_SHA does not contain, so a newer release moved it and this run stops here" >&2
+              exit 1
+            }
           fi
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -241,14 +244,20 @@ jobs:
           }
           index=$(index_digest "$VERSION")
           for name in "${names[@]}"; do
-            [ "$(index_digest "$name")" = "$index" ]
+            [ "$(index_digest "$name")" = "$index" ] || {
+              echo "The image tag $name does not name the image of $VERSION ($index); rerun only this failed job" >&2
+              exit 1
+            }
           done
           docker buildx imagetools inspect "$IMAGE:$VERSION"
       - if: needs.plan.outputs.move_release == 'true'
         name: Move the release branch to the tagged commit
         run: |
           git push origin "$GITHUB_SHA:refs/heads/release"
-          [ "$(git ls-remote origin refs/heads/release | cut -f1)" = "$GITHUB_SHA" ]
+          [ "$(git ls-remote origin refs/heads/release | cut -f1)" = "$GITHUB_SHA" ] || {
+            echo "The release branch is not at $GITHUB_SHA after the push; rerun only this failed job" >&2
+            exit 1
+          }
       - name: Create the GitHub Release as a draft, attach its files, then publish it
         env:
           GH_TOKEN: ${{ github.token }}
@@ -288,8 +297,8 @@ jobs:
             cat "$RUNNER_TEMP/release-view.err" >&2
             exit 1
           fi
-          options=(--draft --verify-tag --title "$TITLE" --notes-file "$RUNNER_TEMP/release-notes/notes.md" --generate-notes --prerelease="$PRERELEASE")
-          [ -z "$NOTES_START_TAG" ] || options+=(--notes-start-tag "$NOTES_START_TAG")
+          options=(--draft --verify-tag --title "$TITLE" --notes-file "$RUNNER_TEMP/release-notes/notes.md" --prerelease="$PRERELEASE")
+          [ -z "$NOTES_START_TAG" ] || options+=(--generate-notes --notes-start-tag "$NOTES_START_TAG")
           gh release create "$TAG" "${options[@]}" "${files[@]}"
           [ "$(uploaded)" = "$expected" ] || {
             echo "The draft of $TAG does not list every file the plan names as uploaded, so it stays a draft: $RELEASE_FILES" >&2

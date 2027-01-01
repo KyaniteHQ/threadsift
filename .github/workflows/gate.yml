@@ -319,6 +319,12 @@ jobs:
         env:
           DIGEST: ${{ steps.checked.outputs.digest }}
         run: |
-          [ "$(tools/image-digest.sh "$IMAGE:sha-$GITHUB_SHA")" = "$DIGEST" ]
+          [ "$(tools/image-digest.sh "$IMAGE:sha-$GITHUB_SHA")" = "$DIGEST" ] || {
+            echo "$IMAGE:sha-$GITHUB_SHA no longer names the checked image $DIGEST, so the main tag stays where it is" >&2
+            exit 1
+          }
           skopeo copy --preserve-digests "docker://$IMAGE@$DIGEST" "docker://$IMAGE:main"
-          [ "$(tools/image-digest.sh "$IMAGE:main")" = "$DIGEST" ]
+          [ "$(tools/image-digest.sh "$IMAGE:main")" = "$DIGEST" ] || {
+            echo "$IMAGE:main does not name $DIGEST after the copy; rerun this job" >&2
+            exit 1
+          }

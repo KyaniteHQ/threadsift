@@ -19,7 +19,8 @@ deployment() {
   printf '{"id":"%s","created_on":"2026-12-25T10:00:00.5Z","annotations":{"workers/message":"%s"},"versions":[{"version_id":"%s","percentage":100}]}' "$@"
 }
 case "$*" in
-  *"d1 list"*) [ -z "$NO_DATABASE" ] || { echo '[]'; exit; }
+  *"d1 list"*) [ -z "$BROKEN_LIST" ] || exit 1
+    [ -z "$NO_DATABASE" ] || { echo '[]'; exit; }
     echo '[{"uuid":"other","name":"threadsift-old"},{"uuid":"${DATABASE}","name":"threadsift-live"}]' ;;
   *"d1 query"*) echo "[{\"success\":true,\"results\":[{\"latest\":$MIGRATED_AT}]}]" ;;
   *"deployments create"*) touch restored ;;
@@ -52,6 +53,7 @@ function deployed(
     curl = HEALTHY,
     migratedAt = "2026-12-25T09:00:00Z",
     noDatabase = "",
+    brokenList = "",
     otherDeploy = "",
     brokenBuild = "",
     brokenMigration = "",
@@ -71,6 +73,7 @@ function deployed(
       HOME: folder,
       CALLS: calls,
       NO_DATABASE: noDatabase,
+      BROKEN_LIST: brokenList,
       OTHER_DEPLOY: otherDeploy,
       BROKEN_BUILD: brokenBuild,
       BROKEN_MIGRATION: brokenMigration,
@@ -108,10 +111,20 @@ describe("a live deploy that cannot finish leaves the database as it is", () => 
   });
 
   it("stops before the live deploy when the live database is gone", () => {
-    const { status, published } = live({ noDatabase: "yes" });
+    const { status, stderr, published } = live({ noDatabase: "yes" });
 
     assert.equal(status, 1);
+    assert.match(stderr, /threadsift-live was not found/u);
     assert.equal(published, -1);
+  });
+
+  it("calls the live database lost only when Cloudflare answered without it", () => {
+    const { status, stderr, built } = live({ brokenList: "yes" });
+
+    assert.equal(status, 1);
+    assert.match(stderr, /could not list the D1 databases/u);
+    assert.doesNotMatch(stderr, /was not found/u);
+    assert.equal(built, -1);
   });
 });
 
