@@ -10,11 +10,9 @@ import { usePolling } from "../base/use-polling.ts";
 import { useLoadedDatabase, useVisitor } from "../data/database-context.ts";
 import { useLibraryStore } from "../store/library-store.ts";
 import { WAITING, readAgain } from "../store/queries.ts";
-import { deleteWaitingLink, dismissNotice } from "../store/waiting-api.ts";
-import { NOTICE_TEXT } from "./notice-text.ts";
+import { deleteWaitingLink } from "../store/waiting-api.ts";
+import { dismissed } from "./dismissed.ts";
 import { WAITING_LINKS } from "./waiting-text.ts";
-
-const NOT_DISMISSED_KEY = "notice-not-dismissed";
 
 const QUIET_POLL_MS = 10 * MINUTE_MS;
 
@@ -70,12 +68,7 @@ export function useWaitingLinks() {
 
   const dismiss = useCallback(
     async (notice: DismissNotice) => {
-      try {
-        await dismissNotice(notice);
-      } catch {
-        MESSAGES.showLast(NOT_DISMISSED_KEY, { text: NOTICE_TEXT.notDismissed });
-      }
-
+      await dismissed(notice);
       await refetch();
     },
     [refetch],
