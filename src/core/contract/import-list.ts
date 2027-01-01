@@ -25,6 +25,8 @@ const BOOKMARKS_FILE = /^\s*<!doctype netscape-bookmark-file-1>/iu;
 
 const BOOKMARK = /<a\s[^<>]*\bhref="(?<address>[^"<>]*)"/giu;
 
+const HTML_PAGE = /^\s*<(?:!doctype\s+html|html)\b/iu;
+
 const ESCAPED = /&(?:amp|lt|gt|quot|#39);/gu;
 
 const PLAIN: ReadonlyMap<string, string> = new Map([
@@ -96,12 +98,20 @@ function columnAddresses(text: string, separator: Separator): ReadonlyArray<stri
   return column === null ? null : found;
 }
 
+function unescaped(address: string): string {
+  return address.replaceAll(ESCAPED, (escaped) => PLAIN.get(escaped) ?? escaped);
+}
+
+function writtenAddresses(text: string): ReadonlyArray<string> {
+  const found = splitLines(text).flatMap((line) => addressesIn(line));
+
+  return HTML_PAGE.test(text) ? found.map((address) => unescaped(address)) : found;
+}
+
 function bookmarkedAddresses(text: string): ReadonlyArray<string> | null {
   if (!BOOKMARKS_FILE.test(text)) return null;
 
-  return Array.from(text.matchAll(BOOKMARK), ({ groups }) =>
-    (groups?.["address"] ?? "").replaceAll(ESCAPED, (escaped) => PLAIN.get(escaped) ?? escaped),
-  );
+  return Array.from(text.matchAll(BOOKMARK), ({ groups }) => unescaped(groups?.["address"] ?? ""));
 }
 
 export function linksOf(listed: string): ReadonlyArray<string> {
@@ -110,7 +120,7 @@ export function linksOf(listed: string): ReadonlyArray<string> {
     bookmarkedAddresses(text) ??
     columnAddresses(text, ",") ??
     columnAddresses(text, ";") ??
-    splitLines(text).flatMap((line) => addressesIn(line));
+    writtenAddresses(text);
   const links = addresses.flatMap((address) => webUrlOf(address)?.href ?? []);
 
   return [...new Set(links)];

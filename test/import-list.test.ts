@@ -203,6 +203,15 @@ describe("the links in a pasted text or a file", () => {
     assert.deepEqual(links, ["https://example.com/a?x=1&y=2"]);
   });
 
+  it("reads the addresses of an HTML page without its escapes", () => {
+    assert.deepEqual(
+      linksOf(
+        '<!DOCTYPE html>\n<html><body>\n<a href="https://example.com/a?x=1&amp;y=2">A</a>\n</body></html>',
+      ),
+      ["https://example.com/a?x=1&y=2"],
+    );
+  });
+
   it("reads every address of a text with a link in HTML that is no bookmarks file", () => {
     assert.deepEqual(
       linksOf('https://a.test/1 https://b.test/2 <a href="https://c.test/3">c</a>'),
