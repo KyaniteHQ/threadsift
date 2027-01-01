@@ -69,3 +69,12 @@ export function holdsAtLeastRepliesStoredAt(
 export function holdsAtLeastStoredXReplies(itemId: number, thread: Readonly<Compared>): SQL {
   return sql`${holdsAllReplies(itemId, thread)} and ${repliesFromOthers(thread)} >= ${storedReplies(itemId, "others")}`;
 }
+
+export function holdsEveryStoredFollowUp(
+  itemId: number,
+  { posts }: Readonly<Pick<Compared, "posts">>,
+): SQL {
+  const held = posts.flatMap(({ id, role }) => (role === "follow-up" ? [id] : []));
+
+  return sql`not exists (select 1 from ${xPosts} as joined where joined.item_id = ${itemId} and joined.role = 'follow-up' and joined.id not in (select value from json_each(${JSON.stringify(held)})))`;
+}
