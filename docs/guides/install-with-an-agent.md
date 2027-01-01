@@ -124,7 +124,7 @@ Send the person these steps, with the real address and file path filled in, and 
 
 How to keep it running:
 
-- **On this computer:** the container starts again by itself when it stops because of an error. After a restart of the computer, `podman start threadsift` starts it. On Linux, `systemctl --user enable podman-restart.service` and `loginctl enable-linger` do that for you. To reach it from other devices, read [Run Threadsift on your own server](https://github.com/KyaniteHQ/threadsift/blob/main/docs/guides/self-hosting.md#reach-it-from-other-devices).
+- **On this computer:** the container starts again by itself when it stops because of an error. After a restart of the computer, `podman start threadsift` starts it. On Linux, `systemctl --user enable podman-restart.service` and `loginctl enable-linger` do that for you. To update, or after a change in `~/threadsift.env`, run `podman stop threadsift` and `podman rm threadsift`, then the command of step 3 under [On this computer](#on-this-computer) again. Its `--pull=always` fetches the newest image, and the library stays in the volume `threadsift-data`. To reach it from other devices, read [Run Threadsift on your own server](https://github.com/KyaniteHQ/threadsift/blob/main/docs/guides/self-hosting.md#reach-it-from-other-devices).
 - **On Cloudflare:** to update, run `git pull`, `pnpm install --frozen-lockfile` and `pnpm run deploy` in `~/threadsift`. Keep the folder: when it has a file `.env`, that file holds the name and the account of this Instance.
 
 ## Remove an install
