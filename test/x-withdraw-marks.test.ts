@@ -196,12 +196,15 @@ it("goes on with the next post, by its time and not by its text, when Check now 
 
   const stopped = await checkedNow(instance);
 
-  assert.deepEqual([stopped?.reason, stopped?.looked, stopped?.cursor], ["over-limit", 1, early]);
+  assert.deepEqual(
+    [stopped?.reason, stopped?.ids, stopped?.looked, stopped?.cursor],
+    ["over-limit", 2, 1, early],
+  );
   instance.database.exec("delete from x_api_spend");
 
   const resumed = await checkedNow(instance);
 
-  assert.deepEqual([resumed?.looked, resumed?.removed], [1, 1]);
+  assert.deepEqual([resumed?.ids, resumed?.looked, resumed?.removed], [1, 1, 1]);
   assert.equal((await instance.detail(gone)).postText, null);
 });
 

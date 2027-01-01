@@ -16,7 +16,7 @@ import {
 import type { Judged } from "../../../core/contract/x-verdict.ts";
 import type { XPost, XQuoted, XThreadValue } from "../../../core/contract/x-wire.ts";
 import type { PlacedXPost } from "../../source/core/stored-thread.ts";
-import { joinedAuthorThread, partText } from "./x-author-thread.ts";
+import { NOT_SAVED_NOTE, joinedAuthorThread, partText } from "./x-author-thread.ts";
 import { LINE_BREAK, closedBlocks } from "./x-blocks.ts";
 import { partBytes, roomAfter, roomBefore } from "./x-inline-room.ts";
 
@@ -26,12 +26,23 @@ const LINK_PART = /:\/\/|\]\(|www\./iu;
 
 const TITLE_CHARACTERS = 120;
 
+function isAddedLine(line: string): boolean {
+  return (
+    startsQuoted(line, 0, 0) ||
+    line === notSavedLine(0) ||
+    line === NOT_SAVED_NOTE ||
+    line === CUT_NOTE
+  );
+}
+
 function firstLineOf(text: string): string | null {
   const lines = text.split(LINE_BREAK).map((line) => line.trim());
   const photos = lines.filter((line) => isImageLine(line)).length;
   const first = lines.find((line) => line !== "" && !isImageLine(line));
 
-  return photos > 0 && (first === undefined || first.startsWith(QUOTE_MARK)) ? null : (first ?? "");
+  if (first === undefined) return photos > 0 ? null : "";
+
+  return (photos > 0 && first.startsWith(QUOTE_MARK)) || isAddedLine(first) ? null : first;
 }
 
 export function postTitle(text: string, author: string): string | null {

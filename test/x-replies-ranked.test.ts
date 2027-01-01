@@ -64,6 +64,9 @@ it.each([
 it("cuts a title to 120 characters, never inside an emoji, and at a space where there is one", () => {
   assert.equal(postTitle(FOX.repeat(120), "someone"), FOX.repeat(120));
   assert.equal(postTitle(FOX.repeat(121), "someone"), FOX.repeat(120));
+  assert.equal(postTitle("> [@other_one](https://x.com/other_one/status/1)\n> words", "me"), "@me");
+  assert.equal(postTitle("> Quoted posts were not saved.", "me"), "@me");
+  assert.equal(postTitle("> be me", "me"), "> be me");
   assert.equal(postTitle(`${FOX.repeat(100)} ${FOX.repeat(30)}`, "someone"), FOX.repeat(100));
 });
 
