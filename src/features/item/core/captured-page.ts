@@ -43,10 +43,7 @@ export function capturesItem(address: string, key: string, original: string): bo
   return keys.has(parseLink(address).normalizedUrl) || keys.has(keyWithoutRoute(address));
 }
 
-function capturedColumn(
-  itemId: Readonly<SQLWrapper>,
-  column: typeof pendingPages.page | typeof pendingPages.address,
-): SQL {
+function capturedColumn(itemId: Readonly<SQLWrapper>, column: typeof pendingPages.page): SQL {
   return sql`(select ${column} from ${pendingPages} where ${pendingPages.itemId} = ${itemId})`;
 }
 
