@@ -69,6 +69,10 @@ function touchesBody(selection: Selection): boolean {
   );
 }
 
+function boxHasFocus(): boolean {
+  return document.activeElement?.closest(".hl-pop") instanceof Element;
+}
+
 async function draftFrom(selection: Selection | null): Promise<SelectionDraft | null> {
   if (selection === null || !touchesBody(selection)) return null;
 
@@ -80,7 +84,11 @@ export function useSelectionDraft(revisions: HighlightsView["revisions"]) {
   const [unavailable, setUnavailable] = useState(false);
 
   const read = useEffectEvent(async (): Promise<void> => {
-    const found = await draftFrom(document.getSelection()).catch(() => {
+    const selection = document.getSelection();
+
+    if (selection?.isCollapsed !== false && boxHasFocus()) return;
+
+    const found = await draftFrom(selection).catch(() => {
       setUnavailable(true);
 
       return null;

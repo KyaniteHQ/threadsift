@@ -69,6 +69,7 @@ A delete waits 8 seconds in the tab before the Instance hears of it, so no delet
 - A triple-click in Chromium and WebKit ends its selection at the start of the next block, which can lie outside the text. So `draftOf` looks at which words are selected, not where the selection ends: words of one text only make a Highlight, and the range is cut to that text. Labels of buttons, hidden words and the box itself do not count.
 - **Copy** in the box gives the words that the Highlight would hold, because the text of the range also holds the label of a fold button and hidden words.
 - A folded code block goes into a Highlight with its hidden lines.
+- WebKit empties the selection when the focus moves into the box, so an empty selection closes the box only while the focus is outside it.
 
 ## Notes
 
