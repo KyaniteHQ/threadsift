@@ -146,6 +146,7 @@
 - A Check now that goes on after the daily check limit counts only the posts of its own run.
 - The Reader no longer says that a picture could not be saved when only the picture made by Codex is missing.
 - Opening an Item directly by its address no longer logs React errors in the browser console.
+- Daily copies of an empty library no longer push the real ones out of your bucket. An empty library is not copied, no copy goes before it is a week old and 7 newer ones hold something, and after a loss of half the Items or more the fullest copy can stay for up to 30 days.
 - When Claude Code refuses the text of an Item, the Item says that the content filter refused it, and Threadsift does not ask again by itself. It said before that the provider did not answer, and asked again every day.
 - The Cover of a pasted Reddit post keeps its words, such as `List<String>` and `2*3*4`, and words around a `<br>` in a README stay apart.
 - Words such as `Vec<String>` in an article read correctly in the Item note of an Export.

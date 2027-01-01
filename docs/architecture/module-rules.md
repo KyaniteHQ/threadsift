@@ -56,6 +56,7 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 - `openedExport` and the job of the run go into one batch. A unique index refuses a second live run of the same kind: one Export of the owner and one Daily copy can run together.
 - A Daily copy in `ready` still has its upload ahead, so `endedExport` ends it too, and leaves alone a `ready` Export that the owner started.
 - `copyStored` goes into one batch with its guard: the run is `ready`, its copy `open`, and the newest migration is that of the build.
+- `copiesReplaced` only marks. Pass it `isReplaced` of the bucket, because a copy it marks is deleted at the next hourly round.
 - `retiredExports` runs in the batch that removes the content of X, so no Export the owner started and that holds it stays downloadable. The good copies in the bucket keep the content until newer ones replace them.
 
 ## access

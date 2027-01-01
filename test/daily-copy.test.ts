@@ -9,10 +9,12 @@ import { copyDestinationOf } from "../src/targets/shared/copy-destination.ts";
 import { dailyCopyProblems } from "../web/src/settings/daily-copy-text.ts";
 import {
   copiedAfter,
+  copiedAtOnce,
   copiesIn,
   fakeBucket,
   copyStatus,
   instanceCopyingTo,
+  libraryCopyingTo,
   tickAfter,
   untilCopyEnds,
 } from "./copy-bucket-fixtures.ts";
@@ -72,7 +74,7 @@ describe("the daily copy", () => {
 
   it("starts the next copy after a day, after an update of the database or for a new bucket, and also when the clock was set back", async (t) => {
     const bucket = await fakeBucket(t);
-    const instance = await instanceCopyingTo(t, bucket);
+    const instance = await libraryCopyingTo(t, bucket);
     const { core, database } = instance;
     const count = () => copiesIn(instance).length;
 
@@ -114,7 +116,7 @@ describe("the daily copy", () => {
 
   it("keeps the last 7 good copies, and a copy that fails removes none", async (t) => {
     const bucket = await fakeBucket(t);
-    const instance = await instanceCopyingTo(t, bucket);
+    const instance = await libraryCopyingTo(t, bucket);
 
     for (let day = 0; day < 8; day += 1) {
       await copiedAfter(instance, DAY_MS);
@@ -138,7 +140,7 @@ describe("the daily copy", () => {
 
   it("keeps the good copy of an earlier bucket, however many copies the next bucket gets", async (t) => {
     const bucket = await fakeBucket(t);
-    const instance = await instanceCopyingTo(t, bucket);
+    const instance = await libraryCopyingTo(t, bucket);
     const { dailyCopy } = instance.core.config;
 
     assert.ok(dailyCopy.kind === "bucket");
@@ -192,7 +194,7 @@ describe("the daily copy", () => {
     "counts no copy as good when %s, tries again after an hour and says so",
     async ([, instead, failure, problem, tries], t) => {
       const bucket = await fakeBucket(t);
-      const instance = await instanceCopyingTo(t, bucket);
+      const instance = await libraryCopyingTo(t, bucket);
       const attempts = loggedAttempts("export");
 
       bucket.instead = instead(bucket);
@@ -247,7 +249,7 @@ describe("the daily copy", () => {
 
   it("sends no export that a Restore would refuse", async (t) => {
     const bucket = await fakeBucket(t);
-    const instance = await instanceCopyingTo(t, bucket);
+    const instance = await libraryCopyingTo(t, bucket);
 
     instance.database.script(
       `create trigger refused after update of state on exports when new.state = 'ready' begin
@@ -260,7 +262,7 @@ describe("the daily copy", () => {
 
   it("keeps a good copy when the bucket answers that it is there without its size", async (t) => {
     const bucket = await fakeBucket(t);
-    const instance = await instanceCopyingTo(t, bucket);
+    const instance = await libraryCopyingTo(t, bucket);
 
     await copiedAfter(instance);
     bucket.instead = () => new Response(null);
@@ -270,7 +272,7 @@ describe("the daily copy", () => {
 
   it("says that no copy was stored for days, and nothing of old copies, when the key is wrong", async (t) => {
     const bucket = await fakeBucket(t);
-    const instance = await instanceCopyingTo(t, bucket);
+    const instance = await libraryCopyingTo(t, bucket);
 
     bucket.instead = () => new Response(null, { status: 403 });
     await copiedAfter(instance);
@@ -290,20 +292,18 @@ describe("the daily copy", () => {
     "goes on deleting the other old copies when one deletion is answered with %i, and says so after 2 days",
     async (refusal, t) => {
       const bucket = await fakeBucket(t);
-      const instance = await instanceCopyingTo(t, bucket);
+      const instance = await libraryCopyingTo(t, bucket);
       const undeleted = async () => {
         const status = await copyStatus(instance);
 
         return status.state === "set-up" && [status.undeleted, status.overdue];
       };
 
-      for (let day = 0; day < 3; day += 1) {
-        await copiedAfter(instance, DAY_MS);
-      }
+      await copiedAtOnce(instance, 10);
 
       const [stuck] = bucket.objects.keys();
 
-      instance.database.exec("update exports set copy_state = 'removing'");
+      instance.database.exec("update exports set copy_state = 'removing' where id <= 3");
       bucket.instead = (method, path) =>
         method === "DELETE" && path === stuck ? new Response(null, { status: refusal }) : null;
       await tickAfter(instance, MINUTE_MS);
@@ -319,17 +319,21 @@ describe("the daily copy", () => {
 
   it("deletes a replaced copy before the leftovers of a long outage", async (t) => {
     const bucket = await fakeBucket(t);
-    const instance = await instanceCopyingTo(t, bucket);
+    const instance = await libraryCopyingTo(t, bucket);
 
-    await copiedAfter(instance);
+    await copiedAtOnce(instance, 8);
+
+    const [replaced] = bucket.objects.keys();
+
     instance.database.script(`
-      update exports set copy_state = 'removing';
+      update exports set copy_state = 'removing' where id = 1;
       with recursive leftover (n) as (select 1 union all select n + 1 from leftover where n < 200)
         insert into exports (state, created_at, finished_at, updated_at, tally, changes_from, failure, copy_url, copy_layout, copy_state)
-        select 'expired', created_at, finished_at, updated_at, tally, 0, 'gave-up', copy_url || n, copy_layout, 'open' from exports, leftover;
+        select 'expired', created_at, finished_at, updated_at, tally, 0, 'gave-up', copy_url || n, copy_layout, 'open' from exports, leftover where id = 1;
     `);
     await tickAfter(instance, MINUTE_MS);
-    assert.equal(bucket.objects.size, 0);
+    assert.equal(bucket.objects.has(String(replaced)), false);
+    assert.equal(bucket.objects.size, 7);
   });
 
   it("copies nothing and runs on when the endpoint would send the zip in clear text", async (t) => {

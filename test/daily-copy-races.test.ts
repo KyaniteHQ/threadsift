@@ -14,9 +14,11 @@ import {
   copiedAfter,
   copiesIn,
   copyStatus,
+  emptiedTo,
   fakeBucket,
   heldOnce,
   instanceCopyingTo,
+  libraryCopyingTo,
   tickAfter,
   untilCopyEnds,
 } from "./copy-bucket-fixtures.ts";
@@ -45,7 +47,7 @@ const ownExport = (instance: Instance) => instance.read("GET", "/api/export", Ex
 describe("a daily copy that something overtakes", () => {
   it("is sent once when the answer to the upload is lost", async (t) => {
     const bucket = await fakeBucket(t);
-    const instance = await instanceCopyingTo(t, bucket);
+    const instance = await libraryCopyingTo(t, bucket);
 
     vi.spyOn(console, "error").mockImplementation(() => {});
     bucket.instead = (method, path, body) => {
@@ -79,7 +81,7 @@ describe("a daily copy that something overtakes", () => {
 
   it("leaves nothing in the bucket when X removes a post while it is on its way, also when it lands after its deletion and nobody is left to say so", async (t) => {
     const bucket = await fakeBucket(t);
-    const instance = await instanceCopyingTo(t, bucket);
+    const instance = await libraryCopyingTo(t, bucket);
     const { db } = instance.core;
     const upload = heldOnce(bucket, "PUT");
     const first = () => copiesIn(instance)[0];
@@ -157,11 +159,13 @@ describe("a daily copy that something overtakes", () => {
 
     const zip = await exportedZip(source);
     const bucket = await fakeBucket(t);
-    const instance = await instanceCopyingTo(t, bucket);
+    const instance = await libraryCopyingTo(t, bucket);
     const upload = heldOnce(bucket, "PUT");
 
     await tickAfter(instance, 0);
     await upload.reached;
+
+    await emptiedTo(instance, 0);
 
     const { status } = await readyExport(instance);
 
@@ -185,10 +189,11 @@ describe("a daily copy that something overtakes", () => {
 
     const zip = await exportedZip(source);
     const bucket = await fakeBucket(t);
-    const instance = await instanceCopyingTo(t, bucket);
+    const instance = await libraryCopyingTo(t, bucket);
 
     await copiedAfter(instance);
     assert.deepEqual(copiesIn(instance), [GOOD]);
+    await emptiedTo(instance, 0);
     bucket.instead = () => new Response(null, { status: 403 });
     await startedRestore(instance, zip);
     await restoredDone(instance);
@@ -207,7 +212,7 @@ describe("a daily copy that something overtakes", () => {
 
   it("is not finished by another build than the one that started it", async (t) => {
     const bucket = await fakeBucket(t);
-    const instance = await instanceCopyingTo(t, bucket);
+    const instance = await libraryCopyingTo(t, bucket);
 
     vi.spyOn(console, "error").mockImplementation(() => {});
     bucket.instead = () => {
@@ -225,7 +230,7 @@ describe("a daily copy that something overtakes", () => {
 
   it("is not counted as good, and starts no other, by a build that is older than the database", async (t) => {
     const bucket = await fakeBucket(t);
-    const instance = await instanceCopyingTo(t, bucket);
+    const instance = await libraryCopyingTo(t, bucket);
     const upload = heldOnce(bucket, "PUT");
 
     await tickAfter(instance, 0);

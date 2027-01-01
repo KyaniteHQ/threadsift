@@ -2,9 +2,10 @@ import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import { DailyCopySchema } from "../src/core/contract/daily-copy-contract.ts";
+import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { untilRetried } from "./job-fixtures.ts";
-import { jobLoopIdle } from "./library-fixtures.ts";
+import { inOrder, jobLoopIdle, paste } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
 
 type Answer = (
@@ -97,6 +98,33 @@ export async function instanceCopyingTo(t: TestContext, { url }: Pick<FakeBucket
   return instance;
 }
 
+export async function libraryCopyingTo(
+  t: TestContext,
+  bucket: Pick<FakeBucket, "url">,
+  size = 1,
+): Promise<Instance> {
+  const instance = await instanceCopyingTo(t, bucket);
+
+  await inOrder(
+    Array.from({ length: size }, (_, at) => `kept-${String(at)}`),
+    async (slug) => {
+      await paste(instance, slug, { title: slug });
+    },
+  );
+
+  return instance;
+}
+
+const ItemIdSchema = z.object({ id: z.number() }).transform(({ id }) => id);
+
+export async function emptiedTo(instance: Instance, size: number): Promise<void> {
+  const ids = instance.database.rows(ItemIdSchema, "select id from items order by id desc");
+
+  await inOrder(ids.slice(size), async (id) => {
+    await instance.send("DELETE", `/api/v1/items/${String(id)}`);
+  });
+}
+
 const CopySchema = z
   .object({ state: z.string(), copy_state: z.string(), failure: z.string().nullable() })
   .transform(({ state, copy_state: copy, failure }) =>
@@ -123,6 +151,16 @@ export async function tickAfter(instance: Instance, ms: number): Promise<void> {
 export async function copiedAfter(instance: Instance, ms = 0): Promise<void> {
   await tickAfter(instance, ms);
   await jobLoopIdle(instance);
+}
+
+export async function copiedAtOnce(instance: Instance, copies: number): Promise<void> {
+  await inOrder(
+    Array.from({ length: copies }, (_, at) => at),
+    async () => {
+      instance.database.exec("update exports set copy_layout = 'of the build before'");
+      await copiedAfter(instance, MINUTE_MS);
+    },
+  );
 }
 
 export const untilCopyEnds = (instance: Instance) =>

@@ -8,6 +8,10 @@ export const COPY_STATES = ["open", "good", "removing", "removed"] as const;
 
 export const GOOD_COPIES_KEPT = 7;
 
+export const COPY_KEPT_MS = 7 * DAY_MS;
+
+export const FULLEST_COPY_KEPT_MS = 30 * DAY_MS;
+
 export const COPY_EVERY_MS = DAY_MS;
 
 export const COPY_RETRY_MS = HOUR_MS;

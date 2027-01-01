@@ -1,4 +1,4 @@
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, ne, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { COPY_OVERDUE_MS } from "../../../core/contract/daily-copy-contract.ts";
@@ -11,9 +11,10 @@ import { EXPORT_ENDED } from "../../../core/export-runs/export-state.ts";
 import type { Database, RowsOf } from "../../../core/kernel/database.ts";
 import { keptLongEnough } from "../../../core/kernel/sql-expressions.ts";
 import { exportRuns } from "../../../core/schema/schema.ts";
-import { inBucket } from "./daily-copy-rules.ts";
+import { COPY_HOLDS_SOMETHING, hasReplacements, inBucket } from "./daily-copy-rules.ts";
 import { namedItems } from "./export-refused-records.ts";
 import { zipSize } from "./export-zip.ts";
+import { EMPTY_LIBRARY } from "./restore-state.ts";
 
 const PROBLEMS: Readonly<Record<ExportFailure, CopyProblem | null>> = {
   "copy-refused": "refused",
@@ -36,21 +37,28 @@ function newestCopy(db: Database, among: SQL | undefined, which: Readonly<SQL>) 
 }
 
 export function copyReads(db: Database, { dailyCopy }: Readonly<InstanceConfig>, now: number) {
-  const here = dailyCopy.kind === "none" ? sql`false` : inBucket(dailyCopy);
+  const set = dailyCopy.kind === "bucket";
+  const here = set ? inBucket(dailyCopy) : sql`false`;
   const owedLong = and(
     here,
     eq(exportRuns.copyState, "removing"),
+    set ? hasReplacements(dailyCopy) : undefined,
     keptLongEnough(exportRuns.updatedAt, COPY_OVERDUE_MS, now),
   );
 
   return [
-    newestCopy(db, and(here, ne(exportRuns.copyLayout, "")), eq(exportRuns.copyState, "good")),
+    newestCopy(
+      db,
+      and(here, COPY_HOLDS_SOMETHING, or(ne(exportRuns.copyLayout, ""), EMPTY_LIBRARY)),
+      eq(exportRuns.copyState, "good"),
+    ),
     newestCopy(db, here, EXPORT_ENDED),
     db
       .select({
         at: sql<
           number | null
-        >`coalesce(max(case when ${exportRuns.failure} is null and ${exportRuns.copyState} <> 'open' then ${exportRuns.finishedAt} end), min(${exportRuns.createdAt}))`,
+        >`coalesce(max(case when ${exportRuns.failure} is null and ${exportRuns.copyState} <> 'open' and ${COPY_HOLDS_SOMETHING} then ${exportRuns.finishedAt} end), min(${exportRuns.createdAt}))`,
+        empty: sql<boolean>`${EMPTY_LIBRARY}`.mapWith(Boolean),
       })
       .from(exportRuns)
       .where(here),
@@ -88,7 +96,20 @@ export function copyStatusOf(
 
   const lastGood =
     good === undefined ? null : { at: good.finishedAt ?? good.createdAt, bytes: zipSize(good) };
+
   const since = stored?.at ?? null;
+  const left = undeleted.length > 0;
+
+  if (stored?.empty === true) {
+    return {
+      state: "set-up",
+      lastGood,
+      problem: null,
+      incompleteItems: [],
+      overdue: false,
+      undeleted: left,
+    };
+  }
 
   return {
     state: "set-up",
@@ -96,7 +117,7 @@ export function copyStatusOf(
     problem: problemOf(ended),
     incompleteItems,
     overdue: since !== null && isLongAgo(since, COPY_OVERDUE_MS, now),
-    undeleted: undeleted.length > 0,
+    undeleted: left,
   };
 }
 
