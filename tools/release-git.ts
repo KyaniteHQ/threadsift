@@ -38,11 +38,11 @@ export function call(
     return options.raw === true ? output : output.trim();
   } catch (error) {
     const failed = FailedCallSchema.safeParse(error);
-    const reason = failed.success ? failed.data.stderr.trim().split("\n").at(-1) : undefined;
-    throw new ReleaseError(
-      `${command} ${args.slice(0, 2).join(" ")} failed: ${reason ?? "no error output"}`,
-      { cause: error },
-    );
+    const printed = failed.success ? failed.data.stderr.trim() : "";
+    const reason = printed === "" && error instanceof Error ? error.message : printed;
+    throw new ReleaseError(`${command} ${args.slice(0, 2).join(" ")} failed: ${reason}`, {
+      cause: error,
+    });
   }
 }
 
