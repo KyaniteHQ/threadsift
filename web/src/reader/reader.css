@@ -938,6 +938,7 @@
 }
 .rel-title {
   font: inherit;
+  text-wrap: balance;
 }
 .rel-link {
   color: var(--text);

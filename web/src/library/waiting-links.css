@@ -63,6 +63,7 @@
   align-items: center;
   min-width: var(--target);
   min-height: var(--target);
+  padding-block: var(--s1);
   color: inherit;
   text-underline-offset: 0.28em;
 }

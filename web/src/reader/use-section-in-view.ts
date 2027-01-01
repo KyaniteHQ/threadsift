@@ -68,8 +68,17 @@ function watchSections(
     show(nativeCurrent(nav, scroller) ?? sectionAt(scroller, locate()));
   };
 
+  const afterNextFrame = (): void => {
+    frame = requestAnimationFrame(measure);
+  };
+
   const schedule = (): void => {
-    if (frame === 0) frame = requestAnimationFrame(measure);
+    if (frame === 0) frame = requestAnimationFrame(afterNextFrame);
+  };
+
+  const settle = (): void => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(afterNextFrame);
   };
 
   const resized = new ResizeObserver(schedule);
@@ -77,14 +86,14 @@ function watchSections(
   resized.observe(column);
 
   scroller.addEventListener("scroll", schedule, { passive: true });
-  scroller.addEventListener("scrollend", schedule);
+  scroller.addEventListener("scrollend", settle);
   schedule();
 
   return () => {
     cancelAnimationFrame(frame);
     resized.disconnect();
     scroller.removeEventListener("scroll", schedule);
-    scroller.removeEventListener("scrollend", schedule);
+    scroller.removeEventListener("scrollend", settle);
   };
 }
 

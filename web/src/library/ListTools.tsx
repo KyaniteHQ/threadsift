@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { isSearching } from "../base/filters.ts";
-import { LOADING_LABEL, SEARCH_LABEL, SEARCH_PLACEHOLDER } from "../base/text.ts";
+import { LOADING_LABEL, SEARCH_LABEL } from "../base/text.ts";
 import { itemsHeadText } from "../frame/head-label.ts";
 import { RESULTS_ID } from "../frame/ListParts.tsx";
 import { SearchField } from "../kit/SearchField.tsx";
@@ -24,7 +24,7 @@ function Tools({
       <SearchField
         value={searchText}
         label={SEARCH_LABEL}
-        placeholder={SEARCH_PLACEHOLDER}
+        placeholder={SEARCH_LABEL}
         field={searchField}
         shortcut="Control+K Meta+K"
         search={search}

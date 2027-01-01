@@ -139,6 +139,7 @@
   border-color: transparent;
   --button-rest: transparent;
   --button-over: color-mix(in srgb, var(--mh-ink) 9%, transparent);
+  --press: color-mix(in srgb, var(--mh-ink) 18%, transparent);
   color: inherit;
   font-size: inherit;
   font-weight: inherit;
