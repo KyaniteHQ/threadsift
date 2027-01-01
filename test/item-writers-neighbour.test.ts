@@ -39,13 +39,11 @@ const FULL = `
 
 interface Seeded {
   readonly address: string;
-  readonly beside: string;
   readonly held: ReadonlyArray<HighlightRow>;
 }
 
 interface Case {
   readonly name: string;
-  readonly script?: string;
   readonly change: (db: Database, seeded: Readonly<Seeded>) => Change | Promise<Change>;
   readonly touched: ReadonlyArray<string>;
 }
@@ -181,14 +179,14 @@ beforeAll(async () => {
   }
 });
 
-it.each(CASES)("$name and leaves the Item beside it alone", async ({ script, change, touched }) => {
+it.each(CASES)("$name and leaves the Item beside it alone", async ({ change, touched }) => {
   const instance = await Instance.start({ snapshot: twoItems, secretKey: SECRET_KEY });
 
   try {
     const { database } = instance;
     const { db } = instance.core;
 
-    database.script(FULL + (script ?? ""));
+    database.script(FULL);
 
     const [one, beside] = await db
       .select({ id: items.id, address: items.normalizedUrl })
@@ -201,7 +199,6 @@ it.each(CASES)("$name and leaves the Item beside it alone", async ({ script, cha
 
     const seeded = {
       address: one.address,
-      beside: beside.address,
       held: await db.select().from(highlights),
     };
     const [before, untouched] = [itemRows(instance, 1), itemRows(instance, 3)];

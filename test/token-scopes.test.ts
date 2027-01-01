@@ -160,7 +160,7 @@ describe("an agent token calls only what its scopes allow", () => {
     ).items.length;
 
   const tokenCases = ({ scopes, allowed }: (typeof TOKENS)[number], index: number): void => {
-    it(`gives a token with ${scopes?.join(" and ") ?? "no scopes in its request"} exactly the calls those scopes cover, and a refused call stores nothing`, async () => {
+    it(`gives a token with ${scopes.join(" and ")} exactly the calls those scopes cover, and a refused call stores nothing`, async () => {
       const { value } = await createAgentToken(instance, `token ${String(index)}`, { scopes });
 
       const { statuses, saves } = await callsOf(
