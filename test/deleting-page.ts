@@ -20,10 +20,10 @@ export interface Way {
   readonly aheadMs?: number;
 }
 
-async function reachedBy(
+export async function reachedBy(
   t: TestContext,
   instance: Instance,
-  { cookie = instance.ownerCookie }: Way,
+  { cookie = instance.ownerCookie }: Way = {},
 ): Promise<void> {
   const server = await listening((request) => instance.fetch(request));
   const send = globalThis.fetch;
@@ -39,7 +39,7 @@ async function reachedBy(
   });
 }
 
-function pageTimers(t: TestContext) {
+export function pageTimers(t: TestContext) {
   const timers = new Map<number, () => void>();
   const waits: Array<number> = [];
   let next = 0;

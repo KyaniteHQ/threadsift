@@ -64,6 +64,8 @@ While a delete waits, its row stays in the list as `DeletedRow`, with **Undo** a
 
 A delete waits 8 seconds in the tab before the Instance hears of it, so no deleted state exists on the Instance. A tab that closes or reloads sends its waiting deletes at once with `keepalive`, because the owner had already pressed **Delete** and nobody is left to press Undo. Two waiting deletes of Items that are related go out together then, so the first can raise the revision of the second, which is refused and stays. A sign-out keeps the Item, and so does a browser that crashes. A delete that got no answer is settled only by an answer about that Item: deleted, gone, changed or too late.
 
+The removal of a Waiting link waits the same way (`createWaitingRemovals`), and a closing tab and a sign-out treat it like a delete. An Instance finds a Waiting link only by its address, so a removal that is sent late would take a link that was saved again in between. So saving the link again in this tab stops its removal. A removal names no revision, so a save from another device within the 8 seconds is not seen.
+
 ## Selected passages
 
 - A triple-click in Chromium and WebKit ends its selection at the start of the next block, which can lie outside the text. So `draftOf` looks at which words are selected, not where the selection ends: words of one text only make a Highlight, and the range is cut to that text. Labels of buttons, hidden words and the box itself do not count.

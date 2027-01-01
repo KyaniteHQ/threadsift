@@ -11,7 +11,11 @@ export function fetchWaitingLinks(signal: AbortSignal): Promise<WaitingLinks> {
 }
 
 export async function deleteWaitingLink(url: string, database: string): Promise<void> {
-  await callOk(del(DATABASE_WRITE_DEADLINE), WAITING_LINKS_PATH, { database, json: { url } });
+  await callOk(del(DATABASE_WRITE_DEADLINE), WAITING_LINKS_PATH, {
+    database,
+    json: { url },
+    keepalive: true,
+  });
 }
 
 export async function dismissNotice({ notice, at }: DismissNotice): Promise<void> {

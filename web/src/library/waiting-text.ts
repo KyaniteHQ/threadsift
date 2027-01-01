@@ -11,12 +11,16 @@ export const WAITING_LINKS = {
   fix: "Fix address",
   remove: "Remove",
   address: "New address",
+  addressMissing: "Enter the new address.",
+  removing: "Removing",
   save: "Save",
   cancel: "Cancel",
   unread: "Couldn’t load the waiting links.",
-  notRemoved: "Couldn’t remove “{title}”.",
+  fold: "Hide links",
+  foldMore: "Show fewer links",
 } as const;
 
+const SHOW_ALL = "Show {count} links";
 const SHOW_ONE = "Show {count} more link";
 const SHOW_MANY = "Show {count} more links";
 
@@ -31,7 +35,11 @@ const REASONS = {
 const AGAIN = "Threadsift will try again {when}.";
 const AGAIN_DUE = "Threadsift will try again.";
 
-export const moreLabel = (count: number): string => plural(count, SHOW_ONE, SHOW_MANY);
+export function unfoldLabel(shown: number, links: number): string {
+  return shown === 0
+    ? filled(SHOW_ALL, { count: String(links) })
+    : plural(links - shown, SHOW_ONE, SHOW_MANY);
+}
 
 function reasonOf({ url, state }: WaitingLink): string {
   return state === "not-found" && isGitHubLink(url)

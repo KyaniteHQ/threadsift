@@ -1,12 +1,15 @@
-import { memo, useCallback, useId, useLayoutEffect, useRef, useState } from "react";
-import type { FocusEvent, SubmitEvent } from "react";
+import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { FocusEvent, RefObject, SubmitEvent } from "react";
 
 import { shownUrl } from "../../../src/core/contract/link-place.ts";
 import type { WaitingLink } from "../../../src/core/contract/waiting-contract.ts";
 import { RETRY_LABEL } from "../base/text.ts";
 import { useEscape, useFocusOnMount } from "../base/use-form.ts";
+import { useShell } from "../frame/shell-context.ts";
+import { AssertiveNote } from "../kit/Alert.tsx";
+import { UNDO_LABEL } from "../store/delete-text.ts";
 import type { useLibraryPaste } from "./use-library-paste.ts";
-import { WAITING_LINKS, moreLabel, waitingLinkText } from "./waiting-text.ts";
+import { WAITING_LINKS, unfoldLabel, waitingLinkText } from "./waiting-text.ts";
 
 const SHOWN_FIRST = 2;
 
@@ -26,9 +29,14 @@ function FixForm({
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const [missing, setMissing] = useState(false);
 
   useFocusOnMount(field);
   useEscape(close, form);
+
+  const typing = useCallback(() => {
+    setMissing(false);
+  }, []);
 
   const submit = useCallback(
     (event: SubmitEvent<HTMLFormElement>) => {
@@ -36,7 +44,10 @@ function FixForm({
 
       const typed = field.current?.value.trim() ?? "";
 
-      if (!locked && typed !== "") send({ kind: "paste", url: typed, replaces: url });
+      setMissing(typed === "");
+
+      if (typed === "") field.current?.focus();
+      else if (!locked) send({ kind: "paste", url: typed, replaces: url });
     },
     [locked, send, url],
   );
@@ -58,8 +69,14 @@ function FixForm({
           autoCapitalize="none"
           autoCorrect="off"
           defaultValue={url}
+          aria-invalid={missing}
+          aria-describedby={`${id}-missing`}
+          onChange={typing}
         />
       </div>
+      <AssertiveNote id={`${id}-missing`} className="fld-err min-h-[1lh]">
+        {missing ? WAITING_LINKS.addressMissing : null}
+      </AssertiveNote>
       <div className="wl-acts">
         <button type="submit" className="btn" aria-disabled={locked || undefined}>
           {WAITING_LINKS.save}
@@ -76,15 +93,73 @@ type RowProps = Readonly<{
   link: WaitingLink;
   readAt: number;
   locked: boolean;
+  removing: boolean;
   send: LibraryLinks["send"];
   remove: LibraryLinks["waiting"]["remove"];
+  undo: LibraryLinks["waiting"]["undoRemove"];
 }>;
 
-const WaitingRow = memo(function WaitingRow({ link, readAt, locked, send, remove }: RowProps) {
+function RemovedActions({
+  url,
+  urlId,
+  undo,
+  button,
+}: Readonly<{
+  url: string;
+  urlId: string;
+  undo: RowProps["undo"];
+  button: RefObject<HTMLButtonElement | null>;
+}>) {
+  const id = useId();
+
+  return (
+    <div className="wl-acts">
+      <button
+        ref={button}
+        id={id}
+        type="button"
+        className="btn btn-quiet"
+        aria-labelledby={`${id} ${urlId}`}
+        onClick={() => {
+          undo(url);
+        }}
+      >
+        {UNDO_LABEL}
+      </button>
+    </div>
+  );
+}
+
+function useSwappedFocus(removing: boolean) {
+  const button = useRef<HTMLButtonElement>(null);
+  const was = useRef(removing);
+
+  useLayoutEffect(() => {
+    if (was.current !== removing && document.activeElement === document.body) {
+      button.current?.focus();
+    }
+
+    was.current = removing;
+  }, [removing]);
+
+  return button;
+}
+
+const WaitingRow = memo(function WaitingRow({
+  link,
+  readAt,
+  locked,
+  removing,
+  send,
+  remove,
+  undo,
+}: RowProps) {
   const { url } = link;
   const id = useId();
   const [fix, setFix] = useState<"unused" | "open" | "closed">("unused");
   const fixButton = useRef<HTMLButtonElement>(null);
+
+  const swapped = useSwappedFocus(removing);
 
   useFocusOnMount(fixButton, fix === "closed");
 
@@ -97,6 +172,18 @@ const WaitingRow = memo(function WaitingRow({ link, readAt, locked, send, remove
     className: "btn btn-quiet",
     "aria-labelledby": `${id}-${action} ${id}-url`,
   });
+
+  if (removing) {
+    return (
+      <li className="wl">
+        <bdi id={`${id}-url`} className="wl-url">
+          {shownUrl(url)}
+        </bdi>
+        <p className="wl-why">{WAITING_LINKS.removing}</p>
+        <RemovedActions url={url} urlId={`${id}-url`} undo={undo} button={swapped} />
+      </li>
+    );
+  }
 
   return (
     <li className="wl">
@@ -130,9 +217,10 @@ const WaitingRow = memo(function WaitingRow({ link, readAt, locked, send, remove
           </button>
           <button
             {...named("remove")}
+            ref={swapped}
             type="button"
             onClick={() => {
-              void remove(url);
+              remove(url);
             }}
           >
             {WAITING_LINKS.remove}
@@ -166,16 +254,73 @@ function useKeptFocus(field: LibraryLinks["paste"]["field"]) {
   return { heading, handlers };
 }
 
-export function WaitingLinks({ paste, waiting, send }: LibraryLinks) {
-  const { links, readAt, failed, reload, remove } = waiting;
-  const { saving, sendAll, field } = paste;
-  const headingId = useId();
+function useFold(count: number) {
+  const { look } = useShell();
   const [whole, setWhole] = useState(false);
-  const { heading, handlers } = useKeptFocus(field);
+  const first = Math.min(count, look.narrow && count > 1 ? 0 : SHOWN_FIRST);
+  const foldedLabel = first === 0 ? WAITING_LINKS.fold : WAITING_LINKS.foldMore;
+
+  return {
+    shown: whole ? count : first,
+    label: count === first ? null : whole ? foldedLabel : unfoldLabel(first, count),
+    whole,
+    toggle: () => {
+      setWhole(!whole);
+    },
+  };
+}
+
+function ListActions({
+  links,
+  fold: { shown, label, whole, toggle },
+  listId,
+  paste: { saving, sendAll },
+}: Readonly<{
+  links: ReadonlyArray<WaitingLink>;
+  fold: Readonly<ReturnType<typeof useFold>>;
+  listId: string;
+  paste: LibraryLinks["paste"];
+}>) {
+  const retries = shown > 0 && links.length > 1;
+
+  return retries || label !== null ? (
+    <div className="wl-acts">
+      {retries ? (
+        <button
+          type="button"
+          className="btn"
+          aria-disabled={saving || undefined}
+          onClick={() => {
+            sendAll(links.map(({ url }) => url));
+          }}
+        >
+          {WAITING_LINKS.retryAll}
+        </button>
+      ) : null}
+      {label === null ? null : (
+        <button
+          type="button"
+          className="btn btn-quiet"
+          aria-expanded={whole}
+          aria-controls={listId}
+          onClick={toggle}
+        >
+          {label}
+        </button>
+      )}
+    </div>
+  ) : null;
+}
+
+export function WaitingLinks({ paste, waiting, send }: LibraryLinks) {
+  const { links, removing, readAt, failed, reload, remove, undoRemove } = waiting;
+  const headingId = useId();
+  const listId = useId();
+  const kept = useMemo(() => links.filter(({ url }) => !removing.has(url)), [links, removing]);
+  const fold = useFold(links.length);
+  const { heading, handlers } = useKeptFocus(paste.field);
 
   if (links.length === 0 && !failed) return null;
-
-  const shown = whole ? links : links.slice(0, SHOWN_FIRST);
 
   return (
     <section className="waiting" aria-labelledby={headingId} {...handlers}>
@@ -192,43 +337,21 @@ export function WaitingLinks({ paste, waiting, send }: LibraryLinks) {
           </div>
         </div>
       ) : null}
-      <ul role="list" className="wl-list">
-        {shown.map((link) => (
+      <ul role="list" id={listId} className="wl-list" hidden={fold.shown === 0}>
+        {links.slice(0, fold.shown).map((link) => (
           <WaitingRow
             key={link.url}
             link={link}
             readAt={readAt}
-            locked={saving}
+            locked={paste.saving}
+            removing={removing.has(link.url)}
             send={send}
             remove={remove}
+            undo={undoRemove}
           />
         ))}
       </ul>
-      {links.length < 2 ? null : (
-        <div className="wl-acts">
-          <button
-            type="button"
-            className="btn"
-            aria-disabled={saving || undefined}
-            onClick={() => {
-              sendAll(links.map(({ url }) => url));
-            }}
-          >
-            {WAITING_LINKS.retryAll}
-          </button>
-          {shown.length === links.length ? null : (
-            <button
-              type="button"
-              className="btn btn-quiet"
-              onClick={() => {
-                setWhole(true);
-              }}
-            >
-              {moreLabel(links.length - shown.length)}
-            </button>
-          )}
-        </div>
-      )}
+      <ListActions links={kept} fold={fold} listId={listId} paste={paste} />
     </section>
   );
 }
