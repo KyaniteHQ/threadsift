@@ -14,7 +14,7 @@ export const SavedItemResponseSchema = z.object({
     .literal(true)
     .optional()
     .describe(
-      "Present when the library already held this page under another way to write its address. That Item is the answer. Nothing was written to it and nothing is fetched.",
+      "Present when the library already held this page under another way to write its address. That Item is the answer. Nothing is fetched, and nothing that it shows changes. A short link can raise its `revision`.",
     ),
 });
 
