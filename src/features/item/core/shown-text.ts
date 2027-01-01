@@ -1,4 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { postMarkdown } from "../../../core/contract/pasted-text-contract.ts";
@@ -15,15 +16,22 @@ type ShownPostText =
   | { readonly kind: "text"; readonly text: string }
   | { readonly kind: "withheld" };
 
+export function shownPostRead(db: Database, itemId: number, when?: SQL) {
+  return db
+    .select({ source: items.source, postText: items.postText, ...POST_TEXT_FILE })
+    .from(items)
+    .where(and(eq(items.id, itemId), when));
+}
+
+export type ShownPost = Readonly<Awaited<ReturnType<typeof shownPostRead>>[number]>;
+
 export async function shownPostText(
   { db, files }: Readonly<Pick<Ports, "db" | "files">>,
   itemId: number,
   limit: number,
+  taken?: ShownPost,
 ): Promise<ShownPostText> {
-  const [item] = await db
-    .select({ source: items.source, postText: items.postText, ...POST_TEXT_FILE })
-    .from(items)
-    .where(eq(items.id, itemId));
+  const item = taken ?? (await shownPostRead(db, itemId))[0];
 
   if (item === undefined) return { kind: "no-item" };
 
