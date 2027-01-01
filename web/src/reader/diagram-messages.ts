@@ -17,7 +17,10 @@ const DiagramColorsSchema = z.strictObject({
 
 export type DiagramColors = z.infer<typeof DiagramColorsSchema>;
 
+const TurnSchema = z.int().positive();
+
 export const DrawRequestSchema = z.strictObject({
+  turn: TurnSchema,
   text: z.string().max(DIAGRAM_MAX_LENGTH),
   colors: DiagramColorsSchema,
 });
@@ -27,8 +30,13 @@ export type DrawRequest = z.infer<typeof DrawRequestSchema>;
 const SideSchema = z.number().min(1).max(LONGEST_SIDE);
 
 export const DrawAnswerSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("drawn"), width: SideSchema, height: SideSchema }),
-  z.strictObject({ kind: z.literal("failed") }),
+  z.strictObject({
+    kind: z.literal("drawn"),
+    turn: TurnSchema,
+    width: SideSchema,
+    height: SideSchema,
+  }),
+  z.strictObject({ kind: z.literal("failed"), turn: TurnSchema }),
 ]);
 
 export type DrawAnswer = z.infer<typeof DrawAnswerSchema>;

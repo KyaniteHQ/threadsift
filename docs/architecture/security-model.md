@@ -34,7 +34,8 @@ A stranger writes the text of a diagram, and Mermaid builds markup from it, so a
 
 - The boundary is the sandbox of the frame and the policy of its page ([Delivery and headers](web-app.md#delivery-and-headers)), and never Mermaid's own settings. Never give the frame `allow-same-origin`.
 - Mermaid runs at `securityLevel: "stricter"`, the text cannot change its look or its limits, and our script takes every link out of the drawing. The frame takes no pointer and no focus.
-- The page and the frame share one contract, `diagram-messages.ts`. The page believes only its own frame, and from it only two sides within limits, or `failed`.
+- No policy of a frame forbids it to move itself to another address. The `frame-src` of the app leaves only this Instance and the two official boxes to go to. Our script drops every part of the drawing that is not SVG, such as a `meta` refresh, so only a script could move the frame, and only the two scripts of the page run. A request of that kind carries no session cookie, because the cookie is `SameSite=Lax`, and the page takes the frame away.
+- The page and the frame share one contract, `diagram-messages.ts`. The page believes only its own frame, and from it only the answer to its last question: two sides within limits, or `failed`.
 - A diagram can still use the processor. Chromium runs the frame in a process of its own. Another browser can run it in the process of the page, where a diagram that hangs also stops the page, so the limits on the length of the text and the number of edges hold there.
 
 ## Known limits

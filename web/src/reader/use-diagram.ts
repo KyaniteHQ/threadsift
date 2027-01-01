@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
@@ -14,7 +14,9 @@ const AHEAD = "100% 0px";
 
 const OPAQUE = "null";
 
-const FAILED: DrawAnswer = { kind: "failed" };
+type Outcome = DrawAnswer | { readonly kind: "failed" };
+
+const FAILED: Outcome = { kind: "failed" };
 
 function useNear(box: RefObject<HTMLElement | null>): boolean {
   const [near, setNear] = useState(false);
@@ -42,7 +44,7 @@ function useNear(box: RefObject<HTMLElement | null>): boolean {
 }
 
 export interface Diagram {
-  readonly answer: DrawAnswer | null;
+  readonly answer: Outcome | null;
   readonly asked: boolean;
   readonly loaded: () => void;
 }
@@ -56,7 +58,8 @@ export function useDiagram(
   const near = useNear(box);
   const [loads, setLoads] = useState(0);
   const [colors, setColors] = useState<DiagramColors | null>(null);
-  const [answer, setAnswer] = useState<DrawAnswer | null>(null);
+  const [answer, setAnswer] = useState<Outcome | null>(null);
+  const turns = useRef(0);
   const asked = fits && near && answer?.kind !== "failed";
 
   useEffect(() => {
@@ -68,6 +71,10 @@ export function useDiagram(
   useEffect(() => {
     if (!asked) return NOTHING;
 
+    turns.current += 1;
+
+    const turn = turns.current;
+
     const overdue = window.setTimeout(() => {
       setAnswer(FAILED);
     }, ANSWER_MS);
@@ -77,7 +84,7 @@ export function useDiagram(
 
       const { data: read } = DrawAnswerSchema.safeParse(data);
 
-      if (read === undefined) return;
+      if (read?.turn !== turn) return;
 
       window.clearTimeout(overdue);
       window.removeEventListener("message", listen);
@@ -87,7 +94,7 @@ export function useDiagram(
     window.addEventListener("message", listen);
 
     if (loads > 0 && colors !== null) {
-      const request: DrawRequest = { text, colors };
+      const request: DrawRequest = { turn, text, colors };
 
       frame.current?.contentWindow?.postMessage(request, "*");
     }

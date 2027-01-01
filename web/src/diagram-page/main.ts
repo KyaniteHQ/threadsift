@@ -6,13 +6,13 @@ import {
   DrawAnswerSchema,
   DrawRequestSchema,
 } from "../reader/diagram-messages.ts";
-import type { DiagramColors, DrawAnswer, DrawRequest } from "../reader/diagram-messages.ts";
+import type { DiagramColors, DrawRequest } from "../reader/diagram-messages.ts";
 
 declare const mermaid: Mermaid;
 
 const DRAWING_ID = "drawing";
 
-const FAILED: DrawAnswer = { kind: "failed" };
+const SVG = "http://www.w3.org/2000/svg";
 
 const MAX_EDGES = 500;
 
@@ -90,25 +90,37 @@ function configOf(colors: DiagramColors): InitializeConfig {
   };
 }
 
-async function draw({ text, colors }: DrawRequest): Promise<DrawAnswer> {
+async function drawingOf({ text, colors }: DrawRequest): Promise<SVGSVGElement | null> {
   const { svg } = await mermaid.render(DRAWING_ID, text, { config: configOf(colors) });
   const drawing = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
 
-  if (!(drawing instanceof SVGSVGElement)) return FAILED;
+  if (!(drawing instanceof SVGSVGElement)) return null;
+
+  for (const part of drawing.querySelectorAll("*")) {
+    if (part.namespaceURI !== SVG) part.remove();
+  }
 
   for (const link of drawing.querySelectorAll("a")) link.replaceWith(...link.childNodes);
 
-  const { width, height } = drawing.viewBox.baseVal;
-
-  document.body.replaceChildren(drawing);
-
-  return DrawAnswerSchema.safeParse({ kind: "drawn", width, height }).data ?? FAILED;
+  return drawing;
 }
 
-async function answer(request: DrawRequest): Promise<void> {
-  const drawn = await draw(request).catch(() => FAILED);
+let latest = 0;
 
-  window.parent.postMessage(drawn, location.origin);
+async function answer(request: DrawRequest): Promise<void> {
+  const { turn } = request;
+
+  latest = turn;
+
+  const drawing = await drawingOf(request).catch(() => null);
+
+  if (turn !== latest) return;
+
+  const { width, height } = drawing?.viewBox.baseVal ?? {};
+  const { data: drawn } = DrawAnswerSchema.safeParse({ kind: "drawn", turn, width, height });
+
+  document.body.replaceChildren(...(drawing === null ? [] : [drawing]));
+  window.parent.postMessage(drawn ?? { kind: "failed", turn }, location.origin);
 }
 
 mermaid.initialize({ startOnLoad: false });

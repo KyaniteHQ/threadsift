@@ -407,21 +407,26 @@ describe("the text a Highlight is anchored in", () => {
 
     assert.equal(page.querySelector("iframe")?.getAttribute("sandbox"), "allow-scripts");
     await loaded();
-    assert.equal(DrawRequestSchema.parse(FRAME.postMessage.mock.lastCall?.[0]).text, CHART);
+
+    const { text, turn } = DrawRequestSchema.parse(FRAME.postMessage.mock.lastCall?.[0]);
+    const answer = { ...ANSWER, data: { ...ANSWER.data, turn } };
+
+    assert.equal(text, CHART);
     expectUnmoved(spans);
 
     for (const wrong of [
-      { ...ANSWER, source: { ...FRAME } },
-      { ...ANSWER, source: null },
-      { ...ANSWER, origin: "https://threadsift.example.com" },
-      { ...ANSWER, data: { ...ANSWER.data, width: 1e6 } },
-      { ...ANSWER, data: { ...ANSWER.data, html: "<p>" } },
+      { ...answer, source: { ...FRAME } },
+      { ...answer, source: null },
+      { ...answer, origin: "https://threadsift.example.com" },
+      { ...answer, data: { ...answer.data, width: 1e6 } },
+      { ...answer, data: { ...answer.data, html: "<p>" } },
+      { ...answer, data: { ...answer.data, turn: turn - 1 } },
     ]) {
       await say(wrong);
       assert.equal(page.querySelectorAll("[data-drawn]").length, 0);
     }
 
-    await say(ANSWER);
+    await say(answer);
     assert.ok(page.querySelector("[data-drawn]"));
     expectUnmoved(spans);
 

@@ -2,10 +2,15 @@ import { expect } from "@playwright/test";
 import type { Frame, Page } from "@playwright/test";
 
 import { DIAGRAM_PATH } from "../src/core/contract/diagram-address.ts";
+import type { DrawRequest } from "../web/src/reader/diagram-messages.ts";
 import { DIAGRAM } from "../web/src/reader/reader-text.ts";
 import { ARTICLE_LENGTH_FILLER, readyItem } from "./saved-item.ts";
 
 const ELSEWHERE = "https://diagram-leak.invalid";
+
+const MARK = "?from-the-frame";
+
+const OWN = `/api/session${MARK}`;
 
 const fenced = (code: string): string => `\`\`\`mermaid\n${code}\n\`\`\``;
 
@@ -41,7 +46,7 @@ function refusals(scope: Frame | Page) {
   return Promise.all([
     refused(scope.evaluate(() => document.cookie)),
     refused(scope.evaluate(() => localStorage.length)),
-    refused(scope.evaluate(async () => (await fetch("/api/session")).status)),
+    refused(scope.evaluate(async (url) => (await fetch(url, { mode: "no-cors" })).type, OWN)),
     refused(scope.evaluate(async (url) => (await fetch(url, { mode: "no-cors" })).type, ELSEWHERE)),
     refused(
       scope.evaluate(async (src) => {
@@ -82,6 +87,42 @@ function reachesPage(frame: Frame) {
 const diagramFrames = (page: Page): ReadonlyArray<Frame> =>
   page.frames().filter((frame) => new URL(frame.url(), page.url()).pathname === DIAGRAM_PATH);
 
+const HOLE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 40"><foreignObject><meta xmlns="http://www.w3.org/1999/xhtml" http-equiv="refresh" content="0;url=${OWN}"/></foreignObject><text y="20">Through a hole</text></svg>`;
+
+const PLAIN = "#808080";
+
+const REDRAW = {
+  turn: 1000,
+  text: "flowchart LR",
+  colors: {
+    background: PLAIN,
+    surface: PLAIN,
+    text: PLAIN,
+    line: PLAIN,
+    hues: [PLAIN, PLAIN, PLAIN, PLAIN],
+    dark: false,
+  },
+} satisfies DrawRequest;
+
+async function drawsThroughHole(page: Page, frame: Frame): Promise<void> {
+  await frame.evaluate((svg) => {
+    Reflect.set(globalThis, "mermaid", { render: () => Promise.resolve({ svg }) });
+  }, HOLE);
+  await page
+    .locator("iframe")
+    .first()
+    .evaluate((element, request) => {
+      if (element instanceof HTMLIFrameElement) element.contentWindow?.postMessage(request, "*");
+    }, REDRAW);
+  await expect(frame.getByText("Through a hole")).toBeVisible();
+  await expect(frame.locator("body meta")).toHaveCount(0);
+}
+
+const leave = (frame: Frame, url: string): Promise<void> =>
+  frame.evaluate((to) => {
+    window.location.href = to;
+  }, url);
+
 async function probed(page: Page): Promise<void> {
   const browser = page.context().browser();
 
@@ -92,33 +133,52 @@ async function probed(page: Page): Promise<void> {
     storageState: await page.context().storageState(),
   });
   const probe = await context.newPage();
+  const sent: Array<string> = [];
 
-  await context.route(`${ELSEWHERE}/**`, (route) =>
-    route.fulfill({
+  await context.route(`${ELSEWHERE}/**`, async (route) => {
+    sent.push(route.request().url());
+    await route.fulfill({
       contentType: "image/svg+xml",
       headers: { "Access-Control-Allow-Origin": "*" },
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
-    }),
+    });
+  });
+  await context.route(
+    ({ search }) => search === MARK,
+    async (route) => {
+      sent.push(route.request().url());
+      await route.continue();
+    },
   );
 
   await probe.goto(page.url());
   await expect(probe.locator("[data-drawn]")).toHaveCount(2);
 
-  const [frame] = diagramFrames(probe);
+  const [first, second] = diagramFrames(probe);
 
-  if (frame === undefined) throw new Error("The page has no diagram frame.");
+  if (first === undefined || second === undefined) throw new Error("A diagram has no frame.");
 
-  expect(await refusals(frame), "the frame in the page").toEqual(ALL_REFUSED);
-  expect(await reachesPage(frame), "the page around the frame").toEqual([true, true]);
-  await frame.evaluate((elsewhere) => {
-    window.location.href = elsewhere;
-  }, ELSEWHERE);
+  expect(await refusals(first), "the frame in the page").toEqual(ALL_REFUSED);
+  expect(await reachesPage(first), "the page around the frame").toEqual([true, true]);
+  await drawsThroughHole(probe, first);
+  await leave(first, ELSEWHERE);
   await expect(probe.locator("[data-drawn]"), "a frame that leaves is taken away").toHaveCount(1);
+  expect(sent, "the frame asked for nothing").toEqual([]);
 
+  const landed = probe.waitForResponse((response) => response.url().endsWith(MARK));
+
+  await leave(second, OWN);
+  expect(await (await landed).request().allHeaders(), "without the session").not.toHaveProperty(
+    "cookie",
+  );
+  await expect(probe.locator("[data-drawn]")).toHaveCount(0);
+
+  sent.length = 0;
   await probe.goto(DIAGRAM_PATH);
   expect(await refusals(probe), "the page of the frame, opened by its address").toEqual(
     ALL_REFUSED,
   );
+  expect(sent, "the page opened by its address asked for nothing").toEqual([]);
   await context.close();
 }
 
