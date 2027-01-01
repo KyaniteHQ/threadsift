@@ -64,6 +64,10 @@ export function notedRun(
   });
 }
 
+export function firstRun(db: Database, task: string, at: number, when: Readonly<SQLWrapper>) {
+  return runAt(db, task, at, when).onConflictDoNothing();
+}
+
 export function runsNamed(prefix: string): SQL {
   return sql`${scheduledRuns.task} between ${prefix} and ${`${prefix}~`}`;
 }

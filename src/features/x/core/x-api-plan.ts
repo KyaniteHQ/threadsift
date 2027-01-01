@@ -17,7 +17,7 @@ const LOOKUP_QUERY = {
 };
 
 const AUTHOR_QUERY = {
-  "tweet.fields": POST_FIELDS,
+  "tweet.fields": `${POST_FIELDS},in_reply_to_user_id`,
   expansions: "attachments.media_keys",
   "media.fields": "type,url",
 };

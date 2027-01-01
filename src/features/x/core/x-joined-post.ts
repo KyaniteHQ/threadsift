@@ -210,6 +210,7 @@ function joinedWhole(
   keptReplies: Readonly<ReadonlySet<string>>,
   strict: Readonly<ReadonlySet<string>>,
   judged: Judged,
+  gaps: number,
 ): JoinedPost {
   const { post } = thread;
   const root = partText(post);
@@ -225,6 +226,7 @@ function joinedWhole(
     keptReplies,
     strict,
     "join",
+    gaps,
   );
 
   return {
@@ -259,6 +261,7 @@ function joinedCut(
     keptReplies,
     strict,
     "leave-out",
+    0,
   );
 
   return { ...author, quotes: [], posts: [rootPost(post, lead.length)] };
@@ -268,6 +271,7 @@ export function joinedPost(
   shown: Readonly<XThreadValue>,
   keptReplies: Readonly<ReadonlySet<string>>,
   judged: Judged,
+  gaps = 0,
 ): JoinedPost {
   const thread: XThreadValue = {
     ...shown,
@@ -279,7 +283,7 @@ export function joinedPost(
   };
 
   const strict = new Set([...keptReplies].filter((id) => !recipientsOmittedOn(judged, id)));
-  const whole = joinedWhole(thread, keptReplies, strict, judged);
+  const whole = joinedWhole(thread, keptReplies, strict, judged, gaps);
   const grew = whole.thread.post.text !== partText(thread.post);
 
   return grew && utf8Length(whole.thread.post.text) > INLINE_TEXT_BYTES
