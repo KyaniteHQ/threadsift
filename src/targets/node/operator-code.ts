@@ -33,8 +33,8 @@ export async function startOperatorCode({
 
   const loaded = await loadFetchers(fetchers);
   const [claudeAdapter, codexAdapter] = await Promise.all([
-    claudeCode(claude, new Slots(CAPACITY.claudeTasks)),
-    codexCli(codex, new Slots(CAPACITY.codexTasks)),
+    claudeCode(claude, new Slots(CAPACITY.aiTasks["claude-code"])),
+    codexCli(codex, new Slots(CAPACITY.aiTasks.codex)),
   ]);
   const adapters: ReadonlyArray<CliRunner | CliUnavailable> = [claudeAdapter, codexAdapter];
   const cli = adapters.flatMap((adapter) => (isUnavailable(adapter) ? [] : [adapter]));

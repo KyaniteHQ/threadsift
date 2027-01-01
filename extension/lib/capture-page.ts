@@ -1,6 +1,7 @@
 import Defuddle, { createMarkdownContent } from "defuddle/full";
 
 import { replaceMedia } from "../../src/core/contract/article-media.ts";
+import { fillTableSpans } from "../../src/core/contract/article-tables.ts";
 import type { CapturedPage } from "./save.ts";
 
 const DESCRIPTOR = /^\d+(?:\.\d+)?[wx]$/u;
@@ -85,6 +86,7 @@ export function capturePage(live: Document): CapturedPage {
 
   replaceMedia(content, live.baseURI);
   showSelectedImages(content, shown, live.baseURI);
+  fillTableSpans(content);
 
   return {
     url,

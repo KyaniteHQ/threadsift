@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { describe, it } from "vitest";
 import { z } from "zod";
 
+import { retriesAi } from "../src/core/contract/ai-contract.ts";
 import { claudeCode } from "../src/targets/node/claude-code.ts";
 import { answerWithin, runProcess } from "../src/targets/node/cli-process.ts";
 import { loginStatusOf } from "../src/targets/node/codex-protocol.ts";
@@ -62,6 +63,33 @@ const claudeRecommends = async (version: string) => {
   return "recommendation" in cli ? (cli.recommendation?.model ?? null) : cli;
 };
 
+const FILTERED = "Output blocked by content filtering policy";
+
+const claudeEnds = async (answer: object) => {
+  using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-claude-"));
+
+  writeFileSync(join(folder.path, "claude"), `#!/bin/sh\necho '${JSON.stringify(answer)}'\n`, {
+    mode: 0o755,
+  });
+
+  const { operator } = nodeEnvironment({ PATH: folder.path, ANTHROPIC_API_KEY: "quill" });
+  const cli = await claudeCode(operator.claude, new Slots(1));
+  assert.ok("run" in cli);
+
+  const ended = await cli.run(
+    {
+      config: { kind: "cli", model: null, effort: undefined },
+      instructions: "",
+      schema: z.object({}),
+      input: "",
+    },
+    new AbortController().signal,
+  );
+  assert.ok(ended.kind === "refused");
+
+  return ended;
+};
+
 describe("Claude Code as an AI Provider", () => {
   it("is offered with the recommended model from version 2.1.354 on", async () => {
     const versions = ["1.9.999", "2.1.353", "2.1.354", "2.2.0", "3.0.0"];
@@ -99,28 +127,27 @@ describe("Claude Code as an AI Provider", () => {
     [400, "API Error: 400 You have reached your specified workspace API usage limits."],
     [429, "API Error: Request rejected (429) You have reached your API usage limits"],
   ])("says that the key fails when nothing is left to spend: %i %s", async (status, result) => {
-    using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-claude-"));
-    const answer = { is_error: true, api_error_status: status, result };
+    const ended = await claudeEnds({ is_error: true, api_error_status: status, result });
 
-    writeFileSync(join(folder.path, "claude"), `#!/bin/sh\necho '${JSON.stringify(answer)}'\n`, {
-      mode: 0o755,
-    });
+    assert.equal(ended.reason, "wrong-key");
+  });
 
-    const { operator } = nodeEnvironment({ PATH: folder.path, ANTHROPIC_API_KEY: "quill" });
-    const cli = await claudeCode(operator.claude, new Slots(1));
-    assert.ok("run" in cli);
+  it.each([
+    { stop_reason: "refusal", result: "API Error: Safeguards flagged this message" },
+    { api_error_status: 400, result: `API Error: 400 ${FILTERED}` },
+    { result: `API Error: ${FILTERED}` },
+  ])("says that the model refused the text, which no second try helps: %j", async (answer) => {
+    const ended = await claudeEnds({ is_error: true, ...answer });
 
-    const ended = await cli.run(
-      {
-        config: { kind: "cli", model: null, effort: undefined },
-        instructions: "",
-        schema: z.object({}),
-        input: "",
-      },
-      new AbortController().signal,
-    );
+    assert.deepEqual([ended.reason, retriesAi(ended)], ["declined", false]);
+  });
 
-    assert.equal(ended.kind === "refused" && ended.reason, "wrong-key");
+  it.each([
+    { is_error: false, stop_reason: "end_turn", result: `API Error: 400 ${FILTERED}` },
+    { is_error: true, api_error_status: 400, result: `API Error: 400 No text in “${FILTERED}”` },
+    { is_error: true, api_error_status: 400, result: `API Error: 400 ${FILTERED} is no field` },
+  ])("takes no other answer that names the filter for a refusal: %j", async (answer) => {
+    assert.equal((await claudeEnds(answer)).reason, "no-json");
   });
 });
 

@@ -1,0 +1,166 @@
+import assert from "node:assert/strict";
+
+import { afterEach, beforeEach, describe, it } from "vitest";
+
+import { until } from "./library-fixtures.ts";
+import { ROOT_ID } from "./x-api-fixtures.ts";
+import {
+  ROOT_POST,
+  followUps,
+  idAfter,
+  laterAnswers,
+  repliesByOthers,
+  xConversation,
+} from "./x-conversation-fixtures.ts";
+import { xAddressOf } from "./x-intake-fixtures.ts";
+import { marked } from "./x-withdraw-item.ts";
+
+const SPEND_OF_ONE_ITEM_MAX = 1_000_000;
+
+describe("the Author thread of an X post read through the X API", () => {
+  let x: Awaited<ReturnType<typeof xConversation>>;
+  let beforeBatch: ((sql: string) => void) | undefined;
+
+  const joined = () => x.instance.database.rowCount("x_posts", "role = 'follow-up'");
+
+  const attached = () => x.instance.database.rowCount("highlights", "status = 'attached'");
+
+  beforeEach(async () => {
+    beforeBatch = undefined;
+    x = await xConversation((sql) => beforeBatch?.(sql));
+  });
+
+  afterEach(async () => {
+    await x.close();
+  });
+
+  it.each([
+    { name: "80 newer replies", parts: 12, others: 80, answers: 0, replyCount: 81 },
+    {
+      name: "60 newer replies of which X counts one",
+      parts: 12,
+      others: 60,
+      answers: 0,
+      replyCount: 1,
+    },
+    {
+      name: "120 newer answers by the author",
+      parts: 3,
+      others: 130,
+      answers: 120,
+      replyCount: 131,
+    },
+  ])("is whole under $name, within the limit", async ({ parts, others, answers, replyCount }) => {
+    await x.saved(
+      [...followUps(parts), ...repliesByOthers(others), ...laterAnswers(answers, idAfter(1000))],
+      { ...ROOT_POST, replyCount },
+    );
+
+    assert.equal(joined(), parts);
+    assert.ok(
+      x.instance.database.count("select micros as n from x_api_item_spend") <=
+        SPEND_OF_ONE_ITEM_MAX,
+    );
+  });
+
+  it("stays as saved, with its Highlight, when a later read ends before the author's first posts", async () => {
+    const { id, postText } = await x.saved(followUps(12));
+
+    await marked(x.instance, id, postText ?? "", "Part 7");
+
+    const again = await x.saved([
+      ...followUps(12),
+      ...laterAnswers(200, idAfter(12)),
+      ...followUps(20, 6000),
+    ]);
+
+    assert.deepEqual(
+      [joined(), attached(), again.postText, again.xNote],
+      [12, 1, postText, "api-replies-over-limit"],
+    );
+  });
+
+  it("stays as saved when its text no longer fits beside a longer post", async () => {
+    const part = { id: idAfter(1), repliedTo: ROOT_ID, text: "part ".repeat(12_000) };
+    const before = await x.saved([part], { ...ROOT_POST, text: "word ".repeat(180_000) });
+    const again = await x.saved([part, ...repliesByOthers(2)], {
+      ...ROOT_POST,
+      text: "word ".repeat(198_000),
+    });
+
+    assert.deepEqual(
+      [joined(), again.postText, again.xNote],
+      [1, before.postText, "x-fewer-replies"],
+    );
+  });
+
+  it("loses a post that a whole read no longer finds", async () => {
+    await x.saved(followUps(12));
+
+    const again = await x.saved([...followUps(11), ...repliesByOthers(3)]);
+
+    assert.deepEqual([joined(), again.xNote], [11, null]);
+  });
+
+  const [first, second, third, fourth] = [
+    { id: idAfter(1), repliedTo: ROOT_ID, text: "Part 2." },
+    { id: idAfter(2), repliedTo: idAfter(1), text: "Part 3." },
+    { id: idAfter(6001), repliedTo: idAfter(2), text: "Part 4." },
+    { id: idAfter(6002), repliedTo: idAfter(6001), text: "Part 5." },
+  ] as const;
+
+  it.each([
+    { lost: "the newest page of the author", position: 1, parts: [first, second, third, fourth] },
+    { lost: "only the replies of others", position: 3, parts: [first, second, third] },
+  ])(
+    "keeps what X still shows of 4 follow-ups when a retry finds $lost lost",
+    async ({ position, parts }) => {
+      const { id } = await x.saved([first, second, third, fourth]);
+      const { database } = x.instance;
+      const job = () =>
+        database.count("select attempts * 10 + (state = 'done') as n from jobs order by id desc");
+
+      x.shows([...parts, ...laterAnswers(120, first.id), ...repliesByOthers(20)]);
+      database.exec(
+        "create trigger refuse_save before update of fetched_at on items when new.fetched_at is not null begin select raise(abort, 'refused'); end",
+      );
+      await x.instance.send("POST", "/api/v1/items", { url: xAddressOf(ROOT_ID) });
+      await until("the first attempt failed", job, (state) => state === 10);
+      database.exec("drop trigger refuse_save");
+      database.exec("update x_api_answers set answer = null where position = ?", position);
+      x.asked.length = 0;
+      database.exec("update jobs set next_attempt_at = 0 where state = 'queued'");
+      await x.instance.tick();
+      await x.instance.settledItem(id);
+
+      assert.deepEqual(
+        [joined(), (await x.instance.detail(id)).xNote, x.asked],
+        [parts.length, "api-replies-unanswered", []],
+      );
+    },
+  );
+
+  it("is not replaced when it lands while a cut read is being saved, and nothing is asked again", async () => {
+    const { id, postText } = await x.saved([]);
+
+    beforeBatch = (sql) => {
+      if (!sql.includes('insert into "x_posts"')) return;
+
+      beforeBatch = undefined;
+      x.instance.database.exec(
+        "insert into x_posts (item_id, id, role, position, author, posted_at, start, length) values (?, ?, 'follow-up', 1, 'reader_one', null, 0, 1)",
+        id,
+        idAfter(1),
+      );
+    };
+    x.asked.length = 0;
+
+    const again = await x.saved([...followUps(1), ...laterAnswers(300, ROOT_ID)]);
+
+    assert.equal(beforeBatch, undefined);
+    assert.deepEqual(
+      [joined(), again.postText, again.xNote, x.asked.length],
+      [1, postText, "api-replies-over-limit", 3],
+    );
+  });
+});

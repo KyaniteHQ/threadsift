@@ -2,6 +2,7 @@ import { parseHTML } from "linkedom";
 import { z } from "zod";
 
 import { baseOf, replaceMedia } from "../contract/article-media.ts";
+import { fillTableSpans } from "../contract/article-tables.ts";
 import { collapsed } from "../contract/format.ts";
 import {
   MAX_ARTICLE_DEPTH,
@@ -11,8 +12,10 @@ import {
 } from "../contract/limits.ts";
 import { shortened } from "../contract/shortened.ts";
 import type { SuppliedPage } from "../contract/supplied-page.ts";
-import { articleWordCount } from "../contract/text-projection.ts";
-import { MarkdownImageSchema, imagesIn } from "./markdown-images.ts";
+import { articleWordCount, projectWithTree } from "../contract/text-projection.ts";
+import { wordCount } from "../contract/word-count.ts";
+import { MarkdownImageSchema, imagesIn, imagesInTree } from "./markdown-images.ts";
+import type { MarkdownNode } from "./markdown-images.ts";
 import { PageUnreadable } from "./page-unreadable.ts";
 
 const ArticleReadingSchema = z.object({
@@ -102,13 +105,21 @@ interface Parts extends Readonly<
   Pick<ArticleReading, "title" | "postText" | "words" | "postedAt">
 > {
   readonly author: string;
+  readonly tree?: MarkdownNode | undefined;
 }
 
 const ACCOUNT_NUMBER = /^\d{5,}$/u;
 
-function assembled({ title, author, postText, words, postedAt }: Readonly<Parts>): ArticleReading {
+function assembled({
+  title,
+  author,
+  postText,
+  words,
+  postedAt,
+  tree,
+}: Readonly<Parts>): ArticleReading {
   const isArticle = words >= MIN_ARTICLE_WORDS;
-  const images = isArticle ? imagesIn(postText) : [];
+  const images = isArticle ? (tree === undefined ? imagesIn(postText) : imagesInTree(tree)) : [];
   const trimmedAuthor = author.trim();
   const isNamed = trimmedAuthor !== "" && !ACCOUNT_NUMBER.test(trimmedAuthor);
 
@@ -178,6 +189,7 @@ export async function readArticle(
   const pageTitle = titleIn(document);
 
   replaceMedia(document, baseOf(document, url));
+  fillTableSpans(document);
 
   const { extractArticle } = await import("./article-extractor.ts");
   const result = await extractArticle(document, url);
@@ -193,12 +205,14 @@ export async function readArticle(
 
 export function readSuppliedPage(page: SuppliedPage): ArticleReading {
   const postText = page.markdown.trim();
+  const parsed = postText.includes("![") ? projectWithTree(postText) : undefined;
 
   return assembled({
     title: collapsed(page.title),
     author: page.author ?? "",
     postText,
-    words: articleWordCount(postText),
+    words: parsed === undefined ? articleWordCount(postText) : wordCount(parsed.text),
+    tree: parsed?.tree,
     postedAt: postedAtOf(page.published ?? ""),
   });
 }
