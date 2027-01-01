@@ -223,6 +223,17 @@ Use &#37;&#37;cell magic&#37;&#37; in notebooks.
     noteBodyOf("Short.", "See ![a *drawing*](javascript:alert) here."),
     "## Key points\n\n- Short.\n\n## Page text\n\nSee a drawing here.\n",
   );
+  assert.equal(
+    noteBodyOf("Short.", String.raw`A Vec\<String\> holds 1 \< 2.`),
+    String.raw`## Key points
+
+- Short.
+
+## Page text
+
+A Vec&lt;String\> holds 1 &lt; 2.
+`,
+  );
 });
 
 it("leaves out the heading of a post whose text is blank", () => {
