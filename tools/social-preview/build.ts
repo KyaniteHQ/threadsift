@@ -65,7 +65,7 @@ function captureApp(rig: Readonly<Rig>, { instance }: Seeded): Promise<AppParts>
       clip: { x: 0, y: box.y, width: APP_WINDOW.width, height: CARD.height / APP_WINDOW.scale },
     });
 
-    return { wordmark: await wordmark.innerHTML(), listPng: shown.toString("base64") };
+    return { wordmark: await wordmark.innerText(), listPng: shown.toString("base64") };
   });
 }
 

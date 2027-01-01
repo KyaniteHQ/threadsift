@@ -67,11 +67,11 @@ export function withFilters(path: string, filters: Readonly<Filters>): string {
 }
 
 export function topicItemsPath(topic: string): string {
-  return withFilters(LIBRARY_PATH, { ...NO_FILTERS, view: "all", topic });
+  return withFilters(LIBRARY_PATH, { ...NO_FILTERS, topic });
 }
 
 export function tagItemsPath(tag: string): string {
-  return withFilters(LIBRARY_PATH, { ...NO_FILTERS, view: "all", tag });
+  return withFilters(LIBRARY_PATH, { ...NO_FILTERS, tag });
 }
 
 interface Form {

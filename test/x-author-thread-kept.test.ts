@@ -11,6 +11,7 @@ import {
   idAfter,
   laterAnswers,
   repliesByOthers,
+  withVideos,
   xConversation,
 } from "./x-conversation-fixtures.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
@@ -66,10 +67,10 @@ describe("the Author thread of an X post read through the X API", () => {
       replyCount: 1,
     },
     {
-      name: "120 newer answers by the author",
+      name: "60 newer answers by the author",
       parts: 3,
       others: 130,
-      answers: 120,
+      answers: 60,
       replyCount: 131,
     },
   ])("is whole under $name, within the limit", async ({ parts, others, answers, replyCount }) => {
@@ -92,7 +93,7 @@ describe("the Author thread of an X post read through the X API", () => {
 
     const again = await x.saved([
       ...followUps(12),
-      ...laterAnswers(200, idAfter(12)),
+      ...withVideos(laterAnswers(200, idAfter(12))),
       ...followUps(20, 6000),
     ]);
 
@@ -142,7 +143,7 @@ describe("the Author thread of an X post read through the X API", () => {
       const job = () =>
         database.count("select attempts * 10 + (state = 'done') as n from jobs order by id desc");
 
-      x.shows([...parts, ...laterAnswers(120, first.id), ...repliesByOthers(20)]);
+      x.shows([...parts, ...laterAnswers(45, first.id), ...repliesByOthers(20)]);
       database.exec(
         "create trigger refuse_save before update of fetched_at on items when new.fetched_at is not null begin select raise(abort, 'refused'); end",
       );
@@ -263,7 +264,7 @@ describe("the Author thread of an X post read through the X API", () => {
   });
 
   it("does not take a post that was not read for a deleted one", async () => {
-    const { postText, xNote } = await x.saved(followUps(400));
+    const { postText, xNote } = await x.saved(withVideos(followUps(400)));
 
     assert.deepEqual([postText, xNote], [ROOT_POST.text, "api-replies-over-limit"]);
   });
@@ -298,12 +299,12 @@ describe("the Author thread of an X post read through the X API", () => {
     };
     x.asked.length = 0;
 
-    const again = await x.saved([...followUps(1), ...laterAnswers(300, ROOT_ID)]);
+    const again = await x.saved([...followUps(1), ...withVideos(laterAnswers(300, ROOT_ID))]);
 
     assert.equal(beforeBatch, undefined);
     assert.deepEqual(
       [joined(), again.postText, again.xNote, x.asked.length],
-      [1, postText, "api-replies-over-limit", 3],
+      [1, postText, "api-replies-over-limit", 2],
     );
   });
 });

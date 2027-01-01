@@ -4,7 +4,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { LATE_UPLOAD_MS } from "../contract/daily-copy-contract.ts";
 import { ENDED_EXPORT_STATES, NO_TALLY } from "../contract/export-contract.ts";
-import type { ExportFailure } from "../contract/export-contract.ts";
+import type { CopyUpload, ExportFailure } from "../contract/export-contract.ts";
 import { closeMatchingJobs } from "../jobs/job-close.ts";
 import type { Database } from "../kernel/database.ts";
 import { evenIfOvertaken } from "../kernel/guards.ts";
@@ -114,6 +114,40 @@ export function copiesNoLongerCurrent(db: Database, when: Readonly<SQLWrapper>) 
     .update(exportRuns)
     .set({ copyLayout: "" })
     .where(and(DAILY_COPY, sql`${when}`));
+}
+
+export function copyUploading(
+  db: Database,
+  which: Readonly<SQLWrapper>,
+  upload: Readonly<CopyUpload>,
+) {
+  return db
+    .update(exportRuns)
+    .set({
+      tally: sql`json_set(${exportRuns.tally}, '$.upload', json(${JSON.stringify(upload)}))`,
+      updatedAt: Date.now(),
+    })
+    .where(sql`${which}`);
+}
+
+export const UPLOAD_ID = sql<string | null>`json_extract(${exportRuns.tally}, '$.upload.id')`;
+
+export function uploadForgotten(
+  db: Database,
+  { id, uploadId }: Readonly<{ id: number; uploadId: string }>,
+  now: number,
+) {
+  return db
+    .update(exportRuns)
+    .set({ tally: sql`json_remove(${exportRuns.tally}, '$.upload')` })
+    .where(
+      and(
+        eq(exportRuns.id, id),
+        EXPORT_ENDED,
+        eq(UPLOAD_ID, uploadId),
+        keptLongEnough(exportRuns.updatedAt, LATE_UPLOAD_MS, now),
+      ),
+    );
 }
 
 export function copyStored(db: Database, which: Readonly<SQLWrapper>) {

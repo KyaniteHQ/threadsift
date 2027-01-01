@@ -10,7 +10,9 @@ const ROWS: ReadonlyArray<readonly [arrives: string, becomes: string]> = [
   ["//", "/"],
   ["/?q=&source=reddit&x=1", "/?source=reddit"],
   ["/?source=myspace", "/"],
-  ["/?topic=a&view=all", "/?view=all&topic=a"],
+  ["/?view=all", "/"],
+  ["/?topic=a&view=all", "/?topic=a"],
+  ["/?topic=a&view=to-read", "/?view=to-read&topic=a"],
 ];
 
 describe("every address has one canonical form, which the Instance serves", () => {

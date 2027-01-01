@@ -62,8 +62,32 @@ const quoting = (quoteLookups: number) =>
 
 describe("the X API request plan reads the post, its quote chain to 5, the author's thread and the replies in a few pages of at most 100 from the post's time on, within the money left", () => {
   it("sends no lookup whose worst case passes the money left", () => {
-    assert.deepEqual(nextRequest(started, 59_999), { kind: "over-limit" });
-    assert.equal(nextRequest(started, 60_000).kind, "request");
+    assert.deepEqual(nextRequest(started, 139_999), { kind: "over-limit" });
+    assert.equal(nextRequest(started, 140_000).kind, "request");
+  });
+
+  it("asks for media only where a picture is kept: with the post, its quotes and the author's posts", () => {
+    const asked = [
+      requestOf(started),
+      quoting(0),
+      requestOf(withRoot(30)),
+      requestOf(withRoot(30, { searches: [AUTHOR_READ] })),
+    ].map(({ path, worst }) => {
+      const query = queryOf(path);
+
+      return [
+        query.get("expansions")?.split(",").includes("attachments.media_keys"),
+        query.get("media.fields"),
+        worst.media > 0,
+      ];
+    });
+
+    assert.deepEqual(asked, [
+      [true, "type,url", true],
+      [true, "type,url", true],
+      [true, "type,url", true],
+      [false, null, false],
+    ]);
   });
 
   it("makes no search for a link to a reply, because a search of its conversation returns the whole conversation", () => {
@@ -84,8 +108,8 @@ describe("the X API request plan reads the post, its quote chain to 5, the autho
 
     assert.equal(queryOf(requestOf(replies, 300_000).path).get("max_results"), "20");
     assert.deepEqual(nextRequest(replies, 149_999), { kind: "over-limit" });
-    assert.equal(queryOf(requestOf(withRoot(30), 300_000).path).get("max_results"), "60");
-    assert.deepEqual(nextRequest(withRoot(30), 49_999), { kind: "over-limit" });
+    assert.equal(queryOf(requestOf(withRoot(30), 300_000).path).get("max_results"), "12");
+    assert.deepEqual(nextRequest(withRoot(30), 249_999), { kind: "over-limit" });
 
     const everyRung = [AUTHOR_READ, rung(100, false), rung(10, false)];
 
@@ -108,7 +132,7 @@ describe("the X API request plan reads the post, its quote chain to 5, the autho
         "author",
         `conversation_id:${CONVERSATION} from:reader_one`,
         SEARCH_START,
-        { posts: 100, users: 0 },
+        { posts: 100, users: 0, media: 400 },
       ],
     );
 

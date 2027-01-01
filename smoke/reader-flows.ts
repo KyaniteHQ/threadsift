@@ -38,7 +38,7 @@ export async function readXThread(page: Page): Promise<void> {
       keptComments: ["3000000000000000011", "3000000000000000012"],
     },
   });
-  await page.goto("/?view=all");
+  await page.goto("/");
 
   const row = rows(page).filter({ hasText: THREAD_TITLE });
 

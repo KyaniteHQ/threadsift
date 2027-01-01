@@ -76,7 +76,7 @@ const tidyChanges = async (page: Page) => {
 
 const SCREENS: ReadonlyArray<Screen> = [
   { name: "library", path: "/" },
-  { name: "library-all", path: "/?view=all" },
+  { name: "library-to-read", path: "/?view=to-read" },
   { name: "library-changes", path: "/", open: tidyChanges },
   { name: "library-search", path: "/?q=note+offline" },
   { name: "library-search-close", path: "/?q=mechanical+backup+drive" },

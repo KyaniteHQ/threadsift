@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 
 import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
 import { SETTINGS } from "../web/src/base/access-text.ts";
+import { PAGE } from "../web/src/base/pages.ts";
 import {
   ADD_LABEL,
   CARD_TITLES,
@@ -16,6 +17,7 @@ import {
   NOTE_SAVE,
   READER_FAILED,
 } from "../web/src/reader/reader-text.ts";
+import { VIEW_NAMES } from "../web/src/store/view-text.ts";
 import { ARTICLE_LENGTH_FILLER, itemStatus, readyItem } from "./saved-item.ts";
 
 const ADD_BUTTON = new RegExp(`^(${ADD_LABEL}|${EMPTY_LIST.add})$`, "u");
@@ -81,7 +83,7 @@ const cardTitle = (page: Page, title: string) =>
 export async function pasteXLink(page: Page): Promise<void> {
   const row = rows(page).filter({ hasText: X_ROW });
 
-  await page.goto("/?view=all");
+  await page.goto("/");
   await pasteLink(page, X_LINK);
   await expect(row).toBeVisible();
   await page.reload();
@@ -141,7 +143,7 @@ export async function keptNoteAndHighlight(page: Page): Promise<Kept> {
   const highlights = page.locator(".reader .hl-entry:visible");
   const field = page.getByRole("textbox", { name: NOTE_TITLE, exact: true });
 
-  await page.goto("/?view=all");
+  await page.goto("/");
   await openRow(page, SAVED_PAGE.title);
   await expect(page.locator(".reader:visible")).toContainText(removed);
   await expect(page.locator(".reader:visible")).toContainText(quote);
@@ -194,9 +196,14 @@ export async function openedItem(page: Page): Promise<void> {
   await expect.poll(stored, { message: "the open Item is opened" }).toBe(true);
   await closeReader(page);
   await expect(row).toContainClass(OPENED_ROW);
-  await page.goto("/?view=all");
+  await page.reload();
   await expect(row).toContainClass(OPENED_ROW);
-  await page.goto("/");
-  await expect(rows(page).first()).toBeVisible();
+  await page.getByRole("link", { name: VIEW_NAMES["to-read"], exact: true }).click();
   await expect(row).toHaveCount(0);
+  await expect(rows(page).first()).toBeVisible();
+  await page
+    .getByRole("banner")
+    .getByRole("link", { name: PAGE.library.title, exact: true })
+    .click();
+  await expect(row).toBeVisible();
 }

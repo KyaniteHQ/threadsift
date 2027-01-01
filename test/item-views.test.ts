@@ -162,9 +162,9 @@ it("container pages a view in each order and under each filter, and skips and re
     await db.batch([first, ...rest]);
   };
   const walks = [
-    ...FILTERS.map((filters) => ({ view: ITEM_VIEWS[0], sort: ITEM_SORTS[0], filters })),
-    ...ITEM_SORTS.slice(1).map((sort) => ({ view: ITEM_VIEWS[0], sort, filters: {} })),
-    ...ITEM_VIEWS.slice(1).map((view) => ({ view, sort: ITEM_SORTS[0], filters: {} })),
+    ...FILTERS.map((filters) => ({ view: "to-read" as const, sort: ITEM_SORTS[0], filters })),
+    ...ITEM_SORTS.slice(1).map((sort) => ({ view: "to-read" as const, sort, filters: {} })),
+    { view: "all" as const, sort: ITEM_SORTS[0], filters: {} },
   ];
   let reads = 0;
 

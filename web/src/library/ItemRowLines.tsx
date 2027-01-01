@@ -47,14 +47,16 @@ export function RowMeta({
         <span className="it-from">
           <Place name={from} />
         </span>{" "}
-        {keyed(facts).map(({ key, text }) => (
-          <span key={key} className="it-fact">
-            {text}{" "}
-          </span>
-        ))}
-        <time className="it-when" dateTime={new Date(date.at).toISOString()}>
-          {date.text}
-        </time>
+        <span className="it-rest">
+          <time className="it-when" dateTime={new Date(date.at).toISOString()}>
+            {date.text}
+          </time>{" "}
+          {keyed(facts).map(({ key, text }) => (
+            <span key={key} className="it-fact">
+              {text}{" "}
+            </span>
+          ))}
+        </span>
         {item.opened ? null : (
           <OwnerOnly>
             <span className="vh"> {NEW_LABEL}</span>

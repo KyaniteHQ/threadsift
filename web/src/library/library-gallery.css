@@ -5,7 +5,7 @@
   .it-day {
     color: var(--muted);
   }
-  .it-from {
+  .it:not(.it-opened) .it-from {
     font-weight: 700;
   }
   .it-dot {
@@ -108,7 +108,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     margin-inline: calc(var(--s5) * -1) calc(var(--wall-pad) * -1);
-    padding: var(--s3) var(--wall-pad) var(--s3) var(--s5);
+    padding: var(--s3) var(--wall-pad) var(--s4) var(--s5);
   }
   .it:not(.it-ghost):is(:hover, :focus-within) {
     background: var(--surface-2);
@@ -129,13 +129,14 @@
   }
   .it-facts {
     display: flex;
-    flex-wrap: wrap;
+  }
+  :is(.it-facts, .it-rest) {
     gap: 0 var(--s4);
   }
   .items .it > * {
     grid-area: auto;
   }
-  .items .it > :is(.it-topic, .it-pic) {
+  .items .it > .it-pic {
     display: none;
   }
   .zero {

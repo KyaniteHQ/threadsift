@@ -65,7 +65,8 @@
   .it-meta {
     display: contents;
   }
-  .it-facts {
+  .it-facts,
+  .it-rest {
     display: contents;
   }
   .it-from wbr {

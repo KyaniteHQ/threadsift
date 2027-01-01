@@ -22,7 +22,7 @@ export const ITEM_SORTS = ["saved-newest", "saved-oldest", "posted-newest"] as c
 
 export const DEFAULT_SORT: ItemSort = "saved-newest";
 
-export const ITEM_VIEWS = ["to-read", "all"] as const;
+export const ITEM_VIEWS = ["all", "to-read"] as const;
 
 export type ItemView = (typeof ITEM_VIEWS)[number];
 

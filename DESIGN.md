@@ -201,6 +201,7 @@ One token is off the scale: `--link-pad`, which fills a link up to the size of a
 ### Library (signature)
 
 - Only a saved Item is a card. Lists and filters have no boxes, no lines between entries and no counts, and no list says how much is left to read.
+- An opened Item keeps its colours and its picture. Lighter text and a hollow mark tell it from a new one, in Desk also a darker card.
 - The facts on the Kept strip stand apart by space, never by a separator. The strip is text only and never sits on a picture.
 
 ### Reader (signature)

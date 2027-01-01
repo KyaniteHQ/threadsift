@@ -1,13 +1,14 @@
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
+import type { StoredRange } from "./export-zip.ts";
 
 type Controller = ReadableStreamDefaultController<Uint8Array>;
 
 async function opened(
   files: Pick<FileStore, "get">,
-  key: string,
+  { key, range }: StoredRange,
 ): Promise<ReadableStream<Uint8Array>> {
-  const body = await files.get(key);
+  const body = await files.get(key, range);
 
   if (body === null) throw new Error(`The export object ${key} is missing`);
 
@@ -16,7 +17,7 @@ async function opened(
 
 export function zipStream(
   files: Pick<FileStore, "get">,
-  keys: ReadonlyArray<string>,
+  ranges: ReadonlyArray<StoredRange>,
   sending?: AbortSignal,
 ): ReadableStream<Uint8Array> {
   let next = 0;
@@ -25,15 +26,15 @@ export function zipStream(
 
   const pull = async (controller: Readonly<Controller>): Promise<void> => {
     if (current === null) {
-      const key = keys[next];
+      const stored = ranges[next];
 
-      if (key === undefined) {
+      if (stored === undefined) {
         controller.close();
 
         return;
       }
 
-      const body = await opened(files, key);
+      const body = await opened(files, stored);
 
       if (cancelled) {
         await body.cancel();

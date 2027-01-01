@@ -17,6 +17,10 @@ export const X_API_POST_MICROS = 5000;
 
 export const X_API_USER_MICROS = 10_000;
 
+export const X_API_MEDIA_MICROS = 5000;
+
+export const X_MEDIA_MAX = 4;
+
 export const X_API_USAGE_READ_MICROS = 200_000;
 
 const X_REFERENCE_TYPES = 3;
@@ -24,6 +28,7 @@ const X_REFERENCE_TYPES = 3;
 export const X_API_LOOKUP_WORST = {
   posts: 1 + X_REFERENCE_TYPES,
   users: 1 + X_REFERENCE_TYPES,
+  media: (1 + X_REFERENCE_TYPES) * X_MEDIA_MAX,
 } as const;
 
 export const X_API_ITEM_LIMIT_MICROS = 1_000_000;
@@ -38,7 +43,7 @@ export const X_CHECK_RETRY_MS = HOUR_MS;
 
 export const X_API_CHECK_LIMIT_MAX_MICROS = 100_000_000;
 
-export const X_API_ITEM_LIMIT_MIN_MICROS = 100_000;
+export const X_API_ITEM_LIMIT_MIN_MICROS = resourcesMicros(X_API_LOOKUP_WORST);
 
 export const X_API_DAY_LIMIT_MIN_MICROS = X_API_USAGE_READ_MICROS + X_API_ITEM_LIMIT_MIN_MICROS;
 
@@ -72,7 +77,11 @@ export const XApiLimitsInputSchema = z
 export type XApiLimits = z.infer<typeof XApiLimitsInputSchema>;
 
 export const XApiLimitsWriteSchema = XApiLimitsInputSchema.safeExtend({
-  previous: XApiLimitsInputSchema,
+  previous: z.object({
+    checkLimitMicros: WholeCount,
+    itemLimitMicros: WholeCount,
+    dayLimitMicros: WholeCount,
+  }),
 });
 
 export type XApiLimitsWrite = z.infer<typeof XApiLimitsWriteSchema>;
@@ -187,6 +196,12 @@ export function refusedXApi<Reason extends XApiVerifyRefusal>(
   return { kind: "refused", reason, status } as const;
 }
 
-export function postsMicros(posts: number, users: number): number {
-  return posts * X_API_POST_MICROS + users * X_API_USER_MICROS;
+export interface XApiResources {
+  readonly posts: number;
+  readonly users: number;
+  readonly media: number;
+}
+
+export function resourcesMicros({ posts, users, media }: XApiResources): number {
+  return posts * X_API_POST_MICROS + users * X_API_USER_MICROS + media * X_API_MEDIA_MICROS;
 }

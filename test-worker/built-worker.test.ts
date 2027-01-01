@@ -38,6 +38,8 @@ const SentSchema = z.array(
 
 const CopySchema = z.object({ lastGood: z.object({ bytes: z.number() }).nullable() });
 
+const objectOf = (url: string | undefined) => url?.split("?")[0];
+
 async function receivedBy(host: string) {
   const all = await answerOf(await fetch("https://recorder.test/"), ReceivedSchema);
 
@@ -151,6 +153,51 @@ describe("the built Worker", () => {
     expect(upload?.length).toBe(String((await lastGoodCopy(call))?.bytes));
     expect(upload?.authorization).toMatch(
       /^AWS4-HMAC-SHA256 Credential=copy-key-id\/\d{8}\/us-east-1\/s3\/aws4_request, /u,
+    );
+  });
+
+  it("streams a daily copy of more than 5 MiB to the bucket in parts of a known length", async () => {
+    const before = (await answerOf(await fetch("https://recorder.test/"), SentSchema)).length;
+
+    await env.DB.prepare(
+      "update items set post_text = replace(hex(zeroblob(85000)), '00', 'A long line of text. ')",
+    ).all();
+    await env.DB.prepare("update exports set copy_layout = ''").all();
+    await env.DB.prepare("delete from scheduled_runs").all();
+    await exports.default.scheduled({ cron: "* * * * *" });
+
+    await expect
+      .poll(async () => (await lastGoodCopy(call))?.bytes ?? 0, { timeout: JOB_WAIT_MS })
+      .toBeGreaterThan(5 * 1024 * 1024);
+
+    const after = (await answerOf(await fetch("https://recorder.test/"), SentSchema)).slice(before);
+    const sent = after.filter(({ url }) => objectOf(url) === objectOf(after.at(-1)?.url));
+    const made = sent.map(({ method, url, length }) => {
+      const query = new URL(url).searchParams;
+      const what = query.has("uploads") ? "uploads" : (query.get("partNumber") ?? "");
+
+      return { line: `${method} ${what}`.trim(), length: Number(length) };
+    });
+    const lengths = made.filter(({ line }) => /^PUT \d/u.test(line)).map(({ length }) => length);
+
+    expect(made.map(({ line }) => line)).toStrictEqual([
+      "HEAD",
+      "POST uploads",
+      "DELETE",
+      "POST uploads",
+      "HEAD",
+      "PUT 1",
+      "PUT 2",
+      "HEAD",
+      "POST",
+      "HEAD",
+    ]);
+    expect(lengths[0]).toBe(5 * 1024 * 1024);
+    expect(lengths.reduce((sum, length) => sum + length, 0)).toBe(
+      (await lastGoodCopy(call))?.bytes,
+    );
+    expect(sent.map(({ authorization }) => authorization?.slice(0, 16))).toStrictEqual(
+      sent.map(() => "AWS4-HMAC-SHA256"),
     );
   });
 
