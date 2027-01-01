@@ -49,4 +49,6 @@ The owner accepts these limits and no others.
 - The Worker cannot check the address that a name resolves to.
 - A Daily copy is not encrypted. Whoever can read the bucket reads the whole library, and whoever holds its access key can delete every copy.
 - With `THREADSIFT_RESET_CODE_IN_LOG` on, anyone who reads the container's log can reset the owner key.
+- A diagram of a post can use the processor for up to 10 seconds. In a browser that runs its frame in the process of the page, such as Safari or Firefox, the page can hang too.
+- A script that gets through both Mermaid and the policy of the diagram page could move its frame to this Instance or to one of the two official boxes. That request carries no session cookie.
 - The Threadsift bot's model reads hostile text beside a shell that holds the agent token and the callback credential, and only the skill's prose keeps it from sending them out. The callback credential answers one task. A leaked token with `add` alone saves Items within its Daily budget and can learn whether a link is saved and read that Item's list fields. With `read` it reads the whole library. With `change` too, it can rewrite the title, Topic and Tags of every Item. No Daily budget limits that, and the owner can undo each call for 7 days.
