@@ -1,11 +1,16 @@
-const LINKS = /https?:\/\/(?:(?!,https?:\/\/)[^\s"<>])+/giu;
+const LINKS = /https?:\/\/(?:(?!(?:[,;，、]|\]\()https?:\/\/)[^\s"<>])+/giu;
 
-const PUNCTUATION: ReadonlySet<string> = new Set(".,;:!?'\"");
+const PUNCTUATION: ReadonlySet<string> = new Set(".,;:!?'\"`”’“‘»›…。，、；：");
 
 const OPENING: ReadonlyMap<string, string> = new Map([
   [")", "("],
   ["]", "["],
   ["}", "{"],
+  ["）", "（"],
+  ["」", "「"],
+  ["』", "『"],
+  ["】", "【"],
+  ["》", "《"],
 ]);
 
 interface SharedFields {

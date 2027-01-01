@@ -118,12 +118,21 @@ describe("the links in a pasted text or a file", () => {
     assert.deepEqual(links, ["https://example.com/a?x=1,2", "https://example.com/b"]);
   });
 
+  it("reads a url column of a file that parts its columns with semicolons", () => {
+    const links = linksOf(
+      'Title;URL;Note\r\nOne;https://example.com/a;My note\r\n"Two; too";"https://example.com/b?x=1;2";\r\n',
+    );
+
+    assert.deepEqual(links, ["https://example.com/a", "https://example.com/b?x=1;2"]);
+  });
+
   it("reads every http or https address of a text with no header", () => {
     const links = linksOf(
       [
         "https://example.com/one",
         "",
         "  see (https://example.com/two), https://example.com/three,https://example.com/a,b  ",
+        "https://example.com/c;https://example.com/d;e",
         "ftp://example.com/five",
         "/r/selfhosted/comments/abc/x/",
         "no link here",
@@ -136,6 +145,8 @@ describe("the links in a pasted text or a file", () => {
       "https://example.com/two",
       "https://example.com/three",
       "https://example.com/a,b",
+      "https://example.com/c",
+      "https://example.com/d;e",
       "http://example.com/four",
     ]);
   });
@@ -152,6 +163,12 @@ describe("the links in a pasted text or a file", () => {
       ["{https://example.com/a_(b)_[c]}", "https://example.com/a_(b)_[c]"],
       ["https://example.com/a(b))!?", "https://example.com/a(b)"],
       ["https://example.com/a)(", "https://example.com/a)("],
+      ["read “https://example.com/a”", "https://example.com/a"],
+      ["«https://example.com/a».", "https://example.com/a"],
+      ["`https://example.com/a`", "https://example.com/a"],
+      ["（https://example.com/a）。", "https://example.com/a"],
+      ["https://example.com/a（b）", "https://example.com/a（b）"],
+      ["[https://example.com/a](https://example.com/a)", "https://example.com/a"],
     ];
 
     for (const [text, link] of written) {
@@ -184,6 +201,15 @@ describe("the links in a pasted text or a file", () => {
     );
 
     assert.deepEqual(links, ["https://example.com/a?x=1&y=2"]);
+  });
+
+  it("reads the addresses of an HTML page without its escapes", () => {
+    assert.deepEqual(
+      linksOf(
+        '<!DOCTYPE html>\n<html><body>\n<a href="https://example.com/a?x=1&amp;y=2">A</a>\n</body></html>',
+      ),
+      ["https://example.com/a?x=1&y=2"],
+    );
   });
 
   it("reads every address of a text with a link in HTML that is no bookmarks file", () => {
