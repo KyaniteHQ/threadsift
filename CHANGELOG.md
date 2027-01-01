@@ -137,6 +137,7 @@
 
 ### Fixed
 
+- A web address in a title, a Key point, a Highlight or a Note opens the right page from the Item notes of an Export. Backslashes in it led to a wrong one, also when it stood in `<…>`, in `[…]` or between `**`. A bracket in such an address is written as `%5B`. An address with other text right behind it, such as `https://a.b/x<br>y`, can still open a wrong page.
 - Settings shows for a day why an Export failed or was deleted, or until you start a new one or delete the message. Before, the reason was gone after about 12 minutes, so you rarely saw that the nightly check had deleted an Export.
 - The API description is right about two answers: a 429 can mean that a batch is too large for what is left of the daily budget, and a Topic or Tag that loses its last Item is no longer listed.
 - A thread on X read through the X API keeps the follow-up posts of its author. It lost all of them without a word when the post had more than about 60 replies, or when the author had answered more than 100 times. Threadsift now asks for the author's posts first, says when the limit cut them off, and a cut refresh no longer replaces follow-up posts that you already have. Save an affected link again to get the missing posts.
