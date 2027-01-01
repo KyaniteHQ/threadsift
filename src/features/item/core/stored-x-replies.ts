@@ -1,7 +1,8 @@
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
 import { threadComments, xPosts } from "../../../core/schema/schema.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { latestGeneration } from "./thread-generation.ts";
@@ -43,6 +44,34 @@ export async function storedReplyCounts(
     .from(sql`(select 1)`);
 
   return stored ?? { all: 0, others: 0 };
+}
+
+export async function storedPlacesOf(
+  db: Database,
+  itemId: number,
+  ids: ReadonlyArray<string>,
+): Promise<{ readonly followUps: ReadonlySet<string>; readonly comments: ReadonlySet<string> }> {
+  const [followUps, comments] = await db.batch([
+    db
+      .select({ id: xPosts.id })
+      .from(xPosts)
+      .where(and(eq(xPosts.itemId, itemId), eq(xPosts.role, "follow-up"))),
+    db
+      .selectDistinct({ id: threadComments.id })
+      .from(threadComments)
+      .where(
+        and(
+          eq(threadComments.itemId, itemId),
+          eq(threadComments.kind, "comment"),
+          among(threadComments.id, ids),
+        ),
+      ),
+  ]);
+
+  return {
+    followUps: new Set(followUps.map(({ id }) => id)),
+    comments: new Set(comments.map(({ id }) => id)),
+  };
 }
 
 export async function fewerXRepliesThanStored(

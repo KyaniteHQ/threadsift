@@ -1,41 +1,119 @@
-const HEADINGS = "h1, h2, h3, h4, h5, h6, summary";
+const HEADING_NAMES: ReadonlySet<string> = new Set(["h1", "h2", "h3", "h4", "h5", "h6", "summary"]);
+const BLOCK_NAMES: ReadonlySet<string> = new Set(["p", "li", "dd", "td"]);
+const ASIDE_NAMES: ReadonlySet<string> = new Set(["sup", "nav"]);
+const SILENT_NAMES: ReadonlySet<string> = new Set(["script", "style", "template"]);
+
 const NAMED_PARTS = "section[id], div[id], details[id], h2[id], h3[id], h4[id], h5[id], h6[id]";
 const TERMS = "dt[id]:not(.label), dfn[id]";
-const PAGE_LINKS = 'a[href^="#"]';
-const NOTE_LISTS = /^(?:bibliography|citations?|(?:end|foot)?notes?|references?)$/iu;
-const DROPPED_LINKS = '[class*="ref" i]:not(.ltx_ref, .reference)';
-const NO_PROSE = `${HEADINGS}, sup, nav`;
+const PAGE_LINK = 'a[href^="#"]';
+const DROPPED_LINK = '[class*="ref" i]:not(.ltx_ref, .reference)';
 const REPLIES =
   '#disqus_thread, [id^="comment-"], form[action*="comment"], textarea[name="comment"]';
 
 const SECTION_NUMBER = /^(?:\d+|[A-Z])\.(?:\d+(?:\.\d+)*\.?)?\s/u;
+const NOTE_LISTS = /^(?:bibliography|citations?|(?:end|foot)?notes?|references?)$/iu;
 const NOTE_NAME = /anchor|fn|foot|note|ref-link/iu;
 const CONTENT_NAME = "entry";
 const REPLY_NAME = /comment|discussion|repl/u;
 const CONTROL_ADDRESS = /^#(?:content|top|site-content|page-header|main.*)$/iu;
 const WORD = /\p{L}{2}/u;
 const MAX_LINKED_SHARE = 2 / 3;
+const MAX_LABEL = 500;
 
-type Headings = ReadonlyMap<Element, Element>;
+interface Measure {
+  readonly length: number;
+  readonly linked: number;
+  readonly holdsForm: boolean;
+  readonly heading: Element | null | undefined;
+}
+
+interface Place {
+  readonly heading: Element | null;
+  readonly block: Element | null;
+  readonly isAside: boolean;
+}
+
+interface PageLink extends Place {
+  readonly link: Element;
+  readonly text: string;
+}
+
+interface Survey {
+  readonly measures: ReadonlyMap<Element, Measure>;
+  readonly links: ReadonlyArray<PageLink>;
+}
+
+const NOTHING: Measure = { length: 0, linked: 0, holdsForm: false, heading: undefined };
 
 function textOf(node: Node): string {
   return (node.textContent ?? "").trim();
 }
 
-function firstText(node: Node): Node | null {
-  for (const child of node.childNodes) {
-    const found = child.nodeType === 3 ? child : firstText(child);
+function placeIn(element: Element, place: Place): Place {
+  const name = element.localName;
 
-    if (found !== null && textOf(found) !== "") return found;
-  }
-
-  return null;
+  return {
+    heading: HEADING_NAMES.has(name) ? element : place.heading,
+    block: BLOCK_NAMES.has(name) ? element : place.block,
+    isAside: place.isAside || ASIDE_NAMES.has(name),
+  };
 }
 
-function leadingHeading(element: Element): Element | null {
-  const heading = firstText(element)?.parentElement?.closest(HEADINGS) ?? null;
+function joined(first: Measure, second: Measure): Measure {
+  return {
+    length: first.length + second.length,
+    linked: first.linked + second.linked,
+    holdsForm: first.holdsForm || second.holdsForm,
+    heading: first.heading === undefined ? second.heading : first.heading,
+  };
+}
 
-  return heading !== null && element.contains(heading) ? heading : null;
+function ownMeasure(element: Element, inner: Measure): Measure {
+  const name = element.localName;
+  const isHeading = HEADING_NAMES.has(name) && inner.length > 0 && inner.length <= MAX_LABEL;
+
+  return {
+    length: inner.length,
+    linked: name === "a" ? inner.length : inner.linked,
+    holdsForm: inner.holdsForm || name === "form",
+    heading: isHeading ? element : inner.heading,
+  };
+}
+
+function surveyOf(document: Document): Survey {
+  const measures = new Map<Element, Measure>();
+  const links: Array<PageLink> = [];
+
+  function visit(element: Element, place: Place): Measure {
+    if (SILENT_NAMES.has(element.localName)) return NOTHING;
+
+    const inside = placeIn(element, place);
+    let inner = NOTHING;
+    let child = element.firstElementChild;
+
+    for (let node = element.firstChild; node !== null; node = node.nextSibling) {
+      if (node === child) {
+        inner = joined(inner, visit(child, inside));
+        child = child.nextElementSibling;
+      } else if (node.nodeType === 3 && textOf(node) !== "") {
+        inner = joined(inner, { ...NOTHING, length: textOf(node).length, heading: null });
+      }
+    }
+
+    const measure = ownMeasure(element, inner);
+
+    measures.set(element, measure);
+
+    if (measure.length <= MAX_LABEL && element.matches(PAGE_LINK)) {
+      links.push({ ...place, link: element, text: textOf(element) });
+    }
+
+    return measure;
+  }
+
+  visit(document.documentElement, { heading: null, block: null, isAside: false });
+
+  return { measures, links };
 }
 
 function slugOf(text: string): string {
@@ -45,10 +123,6 @@ function slugOf(text: string): string {
     .replaceAll(/^-|-$/gu, "");
 }
 
-function isNumbered(heading: Element): boolean {
-  return SECTION_NUMBER.test(textOf(heading));
-}
-
 function isNamedAfter(heading: Element, id: string): boolean {
   const title = slugOf(textOf(heading));
   const name = slugOf(id);
@@ -56,127 +130,99 @@ function isNamedAfter(heading: Element, id: string): boolean {
   return name !== "" && (title === name || title.endsWith(`-${name}`));
 }
 
-function isMostlyLinks(element: Element, heading: Element): boolean {
-  const linked = [...element.querySelectorAll("a")].reduce(
-    (length, link) => length + textOf(link).length,
-    0,
-  );
-
-  return linked > (textOf(element).length - textOf(heading).length) * MAX_LINKED_SHARE;
-}
-
-function isOneOfSeveral(element: Element, headings: Headings): boolean {
+function isOneOfSeveral(element: Element, { measures }: Survey): boolean {
   const { previousElementSibling, nextElementSibling, parentElement, children } = element;
 
   return [previousElementSibling, nextElementSibling, parentElement, ...children].some(
-    (near) => near !== null && near.localName === element.localName && headings.has(near),
+    (near) =>
+      near !== null &&
+      near.id !== "" &&
+      near.localName === element.localName &&
+      (measures.get(near)?.heading ?? null) !== null,
   );
 }
 
 function holdsCaptionedTable(element: Element): boolean {
-  const [only, second] = element.children;
+  const table = element.firstElementChild;
 
   return (
-    second === undefined &&
-    only?.matches("table") === true &&
-    only.querySelector("caption") !== null &&
+    element.childElementCount === 1 &&
+    table?.localName === "table" &&
+    table.firstElementChild?.localName === "caption" &&
     !element.hasAttribute("class")
   );
 }
 
-function isTextSection(element: Element, headings: Headings, hasReplies: boolean): boolean {
+function isTextSection(element: Element, survey: Survey, hasReplies: boolean): boolean {
   if (NOTE_LISTS.test(element.id)) return false;
 
-  const heading = headings.get(element);
+  const { length, linked, holdsForm, heading } = survey.measures.get(element) ?? NOTHING;
 
-  if (heading === undefined) return holdsCaptionedTable(element);
-  if (isNumbered(heading)) return true;
+  if (heading === null || heading === undefined) return holdsCaptionedTable(element);
+  if (SECTION_NUMBER.test(textOf(heading))) return true;
   if (!isNamedAfter(heading, element.id)) return false;
   if (hasReplies && REPLY_NAME.test(element.id.toLowerCase())) return false;
+  if (heading === element) return true;
 
   return (
-    heading === element ||
-    (!element.hasAttribute("role") &&
-      element.querySelector("form") === null &&
-      isOneOfSeveral(element, headings) &&
-      !isMostlyLinks(element, heading))
+    !holdsForm &&
+    !element.hasAttribute("role") &&
+    linked <= (length - textOf(heading).length) * MAX_LINKED_SHARE &&
+    isOneOfSeveral(element, survey)
   );
-}
-
-function proseChecker(): (link: Element) => boolean {
-  const lengths = new Map<Element, number>();
-
-  return (link) => {
-    const block = link.closest("p, li, dd, td");
-
-    if (block === null) return false;
-
-    const length = lengths.get(block) ?? textOf(block).length;
-
-    lengths.set(block, length);
-
-    return length > textOf(link).length * 2;
-  };
 }
 
 function isNoteLink(link: Element): boolean {
   return NOTE_NAME.test(`${link.getAttribute("class") ?? ""} ${link.id}`);
 }
 
-function keepLinkWords(document: Document, base: string): void {
-  const isInProse = proseChecker();
-
-  const links = [...document.querySelectorAll(PAGE_LINKS)].filter(
-    (link) => WORD.test(textOf(link)) && !isNoteLink(link) && link.closest(NO_PROSE) === null,
+function keepHeadingWords({ links }: Survey): void {
+  const named = links.filter(
+    ({ heading, link, text }) => heading !== null && slugOf(text) !== "" && !isNoteLink(link),
   );
 
-  for (const link of links) {
+  for (const [heading, parts] of Map.groupBy(named, (found) => found.heading)) {
+    const title = heading === null ? "" : textOf(heading);
+    const rest = parts.reduce((left, { text }) => left.replace(text, ""), title);
+
+    if (parts.length < 2 || title.length > MAX_LABEL || WORD.test(rest)) continue;
+
+    for (const { link } of parts) link.replaceWith(...link.childNodes);
+  }
+}
+
+function keepLinkWords({ links, measures }: Survey, base: string): void {
+  for (const { link, text, heading, block, isAside } of links) {
+    if (heading !== null || isAside || !WORD.test(text) || isNoteLink(link)) continue;
+
     const address = link.getAttribute("href") ?? "";
-    const inProse = isInProse(link);
+    const around = block === null ? 0 : (measures.get(block)?.length ?? 0);
+    const isInProse = around > text.length * 2;
 
-    if (link.matches(DROPPED_LINKS)) link.removeAttribute("class");
+    if (link.matches(DROPPED_LINK)) link.removeAttribute("class");
 
-    if (inProse && !link.matches(".reference")) link.removeAttribute("id");
+    if (isInProse && !link.matches(".reference")) link.removeAttribute("id");
 
-    if (inProse && CONTROL_ADDRESS.test(address)) {
+    if (isInProse && CONTROL_ADDRESS.test(address)) {
       link.setAttribute("href", URL.parse(address, base)?.href ?? address);
     }
   }
 }
 
-function keepHeadingWords(document: Document): void {
-  for (const heading of document.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
-    const links = [...heading.querySelectorAll(PAGE_LINKS)].filter(
-      (link) => slugOf(textOf(link)) !== "" && !isNoteLink(link),
-    );
-
-    const rest = links.reduce((text, link) => text.replace(textOf(link), ""), textOf(heading));
-
-    if (links.length < 2 || WORD.test(rest)) continue;
-
-    for (const link of links) link.replaceWith(...link.childNodes);
-  }
-}
-
 export function renameContentParts(document: Document, base: string): void {
+  const survey = surveyOf(document);
   const hasReplies = document.querySelector(REPLIES) !== null;
-  const parts = [...document.querySelectorAll(NAMED_PARTS)];
 
-  const headings: Headings = new Map(
-    parts.flatMap((part) => {
-      const heading = leadingHeading(part);
-
-      return heading === null ? [] : [[part, heading]];
-    }),
+  const sections = [...document.querySelectorAll(NAMED_PARTS)].filter((part) =>
+    isTextSection(part, survey, hasReplies),
   );
 
-  const sections = parts.filter((part) => isTextSection(part, headings, hasReplies));
   const terms = [...document.querySelectorAll(TERMS)].filter(({ id }) => !NOTE_NAME.test(id));
 
   for (const [index, element] of [...sections, ...terms].entries()) {
     element.id = `${CONTENT_NAME}${String(index)}`;
   }
 
-  keepHeadingWords(document);
-  keepLinkWords(document, base);
+  keepHeadingWords(survey);
+  keepLinkWords(survey, base);
 }

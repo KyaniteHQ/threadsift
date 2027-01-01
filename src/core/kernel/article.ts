@@ -5,20 +5,20 @@ import { baseOf, replaceMedia } from "../contract/article-media.ts";
 import { renameContentParts } from "../contract/article-names.ts";
 import { fillTableSpans } from "../contract/article-tables.ts";
 import { collapsed } from "../contract/format.ts";
-import {
-  MAX_ARTICLE_DEPTH,
-  MAX_ARTICLE_TITLE,
-  MAX_ARTICLE_IMAGES,
-  MAX_ARTICLE_TOTAL_DEPTH,
-  MIN_ARTICLE_WORDS,
-} from "../contract/limits.ts";
+import { MAX_ARTICLE_TITLE, MIN_ARTICLE_WORDS } from "../contract/limits.ts";
 import { shortened } from "../contract/shortened.ts";
 import type { SuppliedPage } from "../contract/supplied-page.ts";
 import { articleWordCount, projectWithTree } from "../contract/text-projection.ts";
 import { wordCount } from "../contract/word-count.ts";
 import { MarkdownImageSchema, imagesIn, imagesInTree } from "./markdown-images.ts";
 import type { MarkdownNode } from "./markdown-images.ts";
-import { PageUnreadable } from "./page-unreadable.ts";
+import {
+  NO_STRUCTURE_LIMITS,
+  checkNestedTables,
+  checkPageStructure,
+  checkUnevenTables,
+} from "./page-structure.ts";
+import type { StructureLimits } from "./page-structure.ts";
 
 const ArticleReadingSchema = z.object({
   title: z.string(),
@@ -135,43 +135,21 @@ function assembled({
   };
 }
 
-function checkPageStructure(document: Document): void {
-  let images = 0;
-  let totalDepth = 0;
-
-  function visit(parent: Document | Element, depth: number): void {
-    for (
-      let element = parent.firstElementChild;
-      element !== null;
-      element = element.nextElementSibling
-    ) {
-      totalDepth += depth;
-      if (element.localName.toLowerCase() === "img") images += 1;
-
-      if (
-        depth > MAX_ARTICLE_DEPTH ||
-        totalDepth > MAX_ARTICLE_TOTAL_DEPTH ||
-        images > MAX_ARTICLE_IMAGES
-      ) {
-        throw new PageUnreadable();
-      }
-
-      visit(element, depth + 1);
-    }
-  }
-
-  visit(document, 1);
-}
-
-export async function readArticle(html: string, url: string): Promise<ArticleReading> {
+export async function readArticle(
+  html: string,
+  url: string,
+  limits: StructureLimits = NO_STRUCTURE_LIMITS,
+): Promise<ArticleReading> {
   const { document } = parseHTML(html);
-  checkPageStructure(document);
+  checkPageStructure(document, limits);
+  checkNestedTables(document, html.length);
 
   const pageTitle = titleIn(document);
 
   replaceMedia(document, baseOf(document, url));
   fillTableSpans(document);
   renameContentParts(document, url);
+  checkUnevenTables(document);
 
   const { extractArticle } = await import("./article-extractor.ts");
   const result = await extractArticle(document, url);

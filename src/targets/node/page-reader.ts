@@ -19,7 +19,11 @@ const WORKER_FILE = new URL("./page-reader-worker.ts", import.meta.url);
 
 const TERMINATION_FAILURE = { event: "page-thread-termination-failed", fields: {} };
 
-const MAX_HTML_BYTES = 5 * 1024 * 1024;
+const HTML_LIMITS = {
+  bytes: 5 * 1024 * 1024,
+  tags: Number.POSITIVE_INFINITY,
+  structure: { totalDepth: 3_000_000, images: 5000 },
+} as const;
 
 export type Reply =
   | { readonly ok: true; readonly value: PageAnswer }
@@ -141,7 +145,7 @@ export function threadPageReader(): PageReader & { readonly stop: () => void } {
   const threads = new PageThreads();
 
   return {
-    ...pageReaderOver({ bytes: MAX_HTML_BYTES, tags: Number.POSITIVE_INFINITY }, threads),
+    ...pageReaderOver(HTML_LIMITS, threads),
     stop: () => {
       threads.stop();
     },
