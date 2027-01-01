@@ -1,54 +1,78 @@
 import type { Locator, Page } from "@playwright/test";
 
-const SIGNS =
-  ".formula:not([data-wide]) :is(munder, mover) > mo[stretchy]:nth-child(2):not([class])";
+const SIGNS = ".formula :is(munder, mover) > mo[stretchy]:nth-child(2):not([class])";
 const END_WIDTH = 8;
+const LEAST_WIDTH = 32;
 
-interface Box {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
+const ENDS = ["left", "right"] as const;
 
-async function endsOf(sign: Locator): Promise<ReadonlyArray<Box>> {
-  await sign.scrollIntoViewIfNeeded();
+type End = (typeof ENDS)[number];
 
-  return sign.evaluate((mo, width) => {
-    const { left, right } = (mo.previousElementSibling ?? mo).getBoundingClientRect();
-    const { y, height } = mo.getBoundingClientRect();
+const widthOf = (sign: Locator): Promise<number> =>
+  sign.evaluate((mo) => mo.previousElementSibling?.getBoundingClientRect().width ?? 0);
 
-    return right - left < width * 4
-      ? []
-      : [left, right - width].map((x) => ({ x, y, width, height }));
-  }, END_WIDTH);
-}
+async function picture(page: Page, sign: Locator, end: End): Promise<string> {
+  const clip = await sign.evaluate(
+    async (mo, { side, width }) => {
+      const place = () => {
+        const { left, right } = (mo.previousElementSibling ?? mo).getBoundingClientRect();
 
-const pictures = (page: Page, ends: ReadonlyArray<Box>): Promise<ReadonlyArray<string>> =>
-  Promise.all(
-    ends.map(async (clip) => (await page.screenshot({ clip, scale: "css" })).toString("base64")),
+        return side === "left" ? left : right - width;
+      };
+
+      mo.scrollIntoView({ block: "center", inline: "nearest" });
+      mo.closest(".sx")?.scrollBy(place() - innerWidth / 2, 0);
+      await new Promise((painted) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(painted);
+        });
+      });
+
+      const { y, height } = mo.getBoundingClientRect();
+
+      return { x: place(), y, width, height };
+    },
+    { side: end, width: END_WIDTH },
   );
 
+  return (await page.screenshot({ clip, scale: "css" })).toString("base64");
+}
+
+async function isCut(page: Page, sign: Locator, end: End): Promise<boolean> {
+  const shown = await picture(page, sign, end);
+
+  await sign.evaluate((mo) => {
+    mo.style.visibility = "hidden";
+  });
+
+  const hidden = await picture(page, sign, end);
+
+  await sign.evaluate((mo) => {
+    mo.style.visibility = "";
+  });
+
+  return shown === hidden;
+}
+
 export async function cutSigns(page: Page): Promise<ReadonlyArray<string>> {
-  const cut: Array<string> = [];
+  const signs = page.locator(SIGNS);
+  const problems: Array<string> = [];
 
-  for (const sign of await page.locator(SIGNS).all()) {
-    const ends = await endsOf(sign);
-    const shown = await pictures(page, ends);
+  try {
+    await signs.first().waitFor({ state: "attached" });
+  } catch {
+    return ["draws no stretched sign of a formula"];
+  }
 
-    await sign.evaluate((mo) => {
-      mo.style.visibility = "hidden";
-    });
-    const hidden = await pictures(page, ends);
+  for (const sign of await signs.all()) {
+    if ((await widthOf(sign)) < LEAST_WIDTH) continue;
 
-    await sign.evaluate((mo) => {
-      mo.style.visibility = "";
-    });
-
-    if (shown.some((picture, at) => picture === hidden[at])) {
-      cut.push((await sign.textContent()) ?? "");
+    for (const end of ENDS) {
+      if (await isCut(page, sign, end)) {
+        problems.push(`cuts the ${end} end of a ${(await sign.textContent()) ?? ""} in a formula`);
+      }
     }
   }
 
-  return cut;
+  return problems;
 }

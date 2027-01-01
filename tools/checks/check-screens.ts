@@ -29,6 +29,7 @@ interface Screen {
   readonly path: string;
   readonly shows: Landmark;
   readonly base: string;
+  readonly formulas?: boolean;
   readonly cookie?: ReturnType<typeof browserCookie>;
 }
 
@@ -47,11 +48,17 @@ const SHOWS = {
 function screensOf(
   full: Instance,
   empty: Instance,
-  items: ReadonlyArray<number>,
+  items: Readonly<Record<string, number>>,
 ): ReadonlyArray<Screen> {
-  const on = (path: string, shows: Landmark, instance: Instance = full): Screen => ({
+  const on = (
+    path: string,
+    shows: Landmark,
+    instance: Instance = full,
+    formulas = false,
+  ): Screen => ({
     path,
     shows,
+    formulas,
     base: instance.base,
     cookie: browserCookie(cookieOf(instance)),
   });
@@ -59,7 +66,9 @@ function screensOf(
   return [
     ...PAGE_NAMES.map((name) => on(PAGE[name].path, SHOWS[name])),
     ...SETTING_IDS.map((id) => on(settingPath(id), ["region", SETTING_TITLES[id]])),
-    ...items.map((id) => on(itemPath(id), ["textbox", "Note"])),
+    ...Object.entries(items).map(([name, id]) =>
+      on(itemPath(id), ["textbox", "Note"], full, name === "code"),
+    ),
     on(PAGE.library.path, ["heading", "No items yet"], empty),
     { base: full.base, path: PAGE.library.path, shows: ["textbox", "Owner key"] },
     { base: full.base, path: RESET_PAGE.path, shows: ["form", "Reset owner key"] },
@@ -68,7 +77,7 @@ function screensOf(
 
 async function look(
   page: Page,
-  { base, path, shows: [role, name] }: Screen,
+  { base, path, shows: [role, name], formulas = false }: Screen,
 ): Promise<Array<string>> {
   const problems: Array<string> = [];
 
@@ -89,12 +98,10 @@ async function look(
 
   const { sideways } = await page.evaluate(measure, { target: 0, text: 0, nearEdge: 0 });
 
-  const cut = await cutSigns(page);
-
   return [
     ...problems,
     ...sideways.slice(0, 3).map((what) => `scrolls sideways at ${what}`),
-    ...cut.map((sign) => `cuts the stretched ${sign} of a formula`),
+    ...(formulas ? await cutSigns(page) : []),
   ];
 }
 
@@ -132,7 +139,7 @@ await inScratch("threadsift-screens-", async (scratch, held) => {
   seedWaitingLinks(instance);
   seedTidying(instance);
 
-  const screens = screensOf(instance, empty, Object.values({ ...ids, ...hard }));
+  const screens = screensOf(instance, empty, { ...ids, ...hard });
   const problems: Array<string> = [];
 
   const waiting = [...screens];
