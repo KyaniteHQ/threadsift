@@ -13,14 +13,12 @@ import {
 import { markedXReplies } from "../../item/core/withdrawal-read.ts";
 import type { CheckRow } from "./x-check-state.ts";
 
-function storedIds(db: Database): SQL {
-  return sql`select distinct id from (
-    select ${xPosts.id} as id from ${xPosts}
-    union all select ${digestXPosts.id} as id from ${digestXPosts}
-    union all select ${threadComments.id} as id from ${threadComments} where ${threadComments.source} = 'x' and ${threadComments.kind} = 'comment'
-    union all select substr(${items.normalizedUrl}, ${xNormalizedUrl("").length + 1}) as id from ${suppliedDigests} join ${items} on ${items.id} = ${suppliedDigests.itemId} where ${items.source} = 'x'
-    union all select marked.id as id from ${markedXReplies(db)} as marked
-  ) as candidates`;
+function storedIds(db: Database, union: SQL): SQL {
+  return sql`select ${xPosts.id} as id from ${xPosts}
+  ${union} select ${digestXPosts.id} as id from ${digestXPosts}
+  ${union} select ${threadComments.id} as id from ${threadComments} where ${threadComments.source} = 'x' and ${threadComments.kind} = 'comment'
+  ${union} select substr(${items.normalizedUrl}, ${xNormalizedUrl("").length + 1}) as id from ${suppliedDigests} join ${items} on ${items.id} = ${suppliedDigests.itemId} where ${items.source} = 'x'
+  ${union} select marked.id as id from ${markedXReplies(db)} as marked`;
 }
 
 const X_EPOCH_MS = 1_288_834_974_657n;
@@ -59,7 +57,7 @@ function inScope({ slice, bound }: Readonly<IdScope>): SQL | undefined {
 export function storedIdRead(db: Database, scope: Readonly<IdScope> = EVERY_ID) {
   return db
     .select({ id: sql<string>`id` })
-    .from(sql`(${storedIds(db)}) as stored`)
+    .from(sql`(${storedIds(db, sql`union`)}) as stored`)
     .where(inScope(scope))
     .orderBy(sql`length(id)`, sql`id`);
 }
@@ -74,9 +72,10 @@ export async function storedPostIds(
 }
 
 export async function storedPostCount(db: Database): Promise<number> {
+  const candidates = storedIds(db, sql`union all`);
   const [row] = await db
     .select({ count: sql<number>`count(*)` })
-    .from(sql`(${storedIds(db)}) as stored`);
+    .from(sql`(select id from (${candidates}) as candidates group by id) as stored`);
 
   return row?.count ?? 0;
 }
