@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 
+import { parseHTML } from "linkedom";
 import { describe, it } from "vitest";
 
+import { renameContentParts } from "../src/core/contract/article-names.ts";
 import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import { readArticle, readTitle } from "../src/core/kernel/article.ts";
 
@@ -168,6 +170,46 @@ describe("the parsers turn literal input into the values the library stores", ()
 
     assert.ok(postText.includes("## Sources"), postText);
     assert.doesNotMatch(postText, /lose a disk|First reply/u);
+  });
+
+  it("keeps the last section of an article whose advert, related articles and replies follow without a mark", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<section id="sources"><h2>Sources</h2><p>Book by Jane.</p></section>
+      <section id="advertisement"><h2>Advertisement</h2><p>Buy this product now and save money.</p></section>
+      <section id="related-articles"><h2>Related articles</h2><p><a href="/a">Ten ways to lose a disk</a> Learn how you can avoid these mistakes.</p></section>
+      <section id="comments"><h2>Comments</h2><p>Anne wrote: I loved this article.</p></section>
+      </article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes("Book by Jane."), postText);
+    assert.doesNotMatch(postText, /save money|lose a disk|Anne wrote/u);
+  });
+
+  it("keeps the notes of an article whose notes have numbered headings", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<p>A claim<sup><a href="#fn1">1</a></sup> and another<sup><a href="#fn2">2</a></sup>.</p>
+      <div><div id="fn1"><h3>1. Alpha</h3><p>First explanation.</p></div>
+      <div id="fn2"><h3>2. Beta</h3><p>Second explanation.</p></div></div></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.match(postText, /A claim\[\^1\] and another\[\^2\]/u);
+    assert.equal(postText.split("First explanation.").length, 2);
+  });
+
+  it("leaves each element of a page in its place, because Defuddle pairs the copy with the page", () => {
+    const { document } = parseHTML(
+      `<html><body><h2><a href="#s">2.</a> <a href="#t">Network</a></h2><p>Text.</p></body></html>`,
+    );
+    const count = document.querySelectorAll("*").length;
+
+    renameContentParts(document, "https://example.com/backup");
+
+    assert.equal(document.querySelector("h2 a[href]"), null);
+    assert.equal(document.querySelectorAll("*").length, count);
   });
 
   it("reads the date of an article whose time zone has no colon", async () => {
