@@ -83,17 +83,14 @@ function firstParagraph(source: string): string | undefined {
   return text;
 }
 
-function coverBlocks(source: string): ReadonlyArray<string> {
-  const lines: Array<string> = [];
-  let length = 0;
-
-  for (const block of blocks(markdown.parse(source), false)) {
-    lines.push(block);
-    length += block.length + 1;
-    if (length >= COVER_CHARACTERS * 2) break;
+function postExcerpt(source: string): string {
+  const end = source.indexOf("\n\n", COVER_CHARACTERS);
+  if (end >= 0 && !source.includes("]:")) {
+    const prefix = blocks(markdown.parse(source.slice(0, end)), false).join("\n");
+    if (Array.from(prefix).length >= COVER_CHARACTERS) return prefix;
   }
 
-  return lines;
+  return blocks(markdown.parse(source), false).join("\n");
 }
 
 export function firstHighlightLine(quote: string): string {
@@ -104,8 +101,7 @@ export function firstHighlightLine(quote: string): string {
 function coverExcerpt(source: string | null, kind: Kind): string | null {
   if (source === null || source === "") return null;
   const shown = sourceWindow(source);
-  const text =
-    kind === ARTICLE_KIND ? (firstParagraph(shown) ?? "") : coverBlocks(shown).join("\n");
+  const text = kind === ARTICLE_KIND ? (firstParagraph(shown) ?? "") : postExcerpt(shown);
   return Array.from(text).slice(0, COVER_CHARACTERS).join("") || null;
 }
 
