@@ -46,6 +46,8 @@
 
 ### Added
 
+- Each Tag in the Reader is a link to all Items with that Tag, also on a phone, where the Tags did not show before. Small labels say which name is the Topic and which are Tags. `GET /api/v1/items/{id}` carries `tagKeys`, the value of the `tag` filter for each of its `tags`.
+- A correction can change only the capitals of a Topic or Tag, such as `sqlite` to `SQLite`. Send the new spelling for one Item that has the name, and every Item that has it follows, also in the search. **Undo** does not bring the old capitals back. A call that writes one name with two different capitals answers 400.
 - An Item without a picture gets one that Codex makes from its title and Tags. A picture of the Item's own always wins, also a later one. **Card images** hides it in the lists; the Reader still shows it.
 - On a container, Claude Code can use an API key from the `ANTHROPIC_API_KEY` environment variable, which spends the credit of your Claude Console organization ([how](docs/guides/providers.md#use-claude-code-on-the-container)).
 - The agent tidies Topics and Tags by itself: it joins names that mean the same, splits a Topic that grew too large and drops Tags that help nobody, but never the last Tag of an Item. It does so after 5 new Digests, at most once a day, with one more call to your AI Provider, and the first time soon after you update. The library shows what changed in one line, with **Undo** for 7 days. `GET /api/tidyings` and `POST /api/tidyings/{id}/undo` do the same for the owner.
@@ -76,6 +78,7 @@
 
 ### Changed
 
+- New Topics and Tags start with a capital, except names that their owner writes small, such as npm or iOS. Names that the library already has stay as they are.
 - When an Item gets another Digest that says something else, the reasons that Related Items gave for it no longer show, because they described the old one. The links stay, and the Item gets one new pick with new reasons. In `GET /api/v1/items/{id}`, the `reason` of a Related Item can now be `null`. Update an agent or script that reads it.
 - On a phone, the bar at the top and the tabs at the bottom slide away while you scroll down, and come back as soon as you scroll up. In the Reader the top bar does the same.
 - The library opens in one piece. Before, the notices and the waiting links arrived after the list and pushed it down.
@@ -139,6 +142,7 @@
 
 ### Fixed
 
+- Links inside the box of a Reddit or X post open in a new tab. They did nothing before. A link with the words **Open on Reddit** or **Open on X** stands above the box.
 - A library with many different Tags, about 6,000 or more, is tidied again. The agent got every Tag in use in one request, and when they no longer fitted, each Tidying ended without a change or a message. When they do not fit, Tags now leave half of the request to the Items, and each Tidying shows the agent another part of them.
 - A web address in a title, a Key point, a Highlight or a Note opens the right page from the Item notes of an Export. Backslashes in it led to a wrong one, also when it stood in `<…>`, in `[…]` or between `**`. A bracket in such an address is written as `%5B`. An address with other text right behind it, such as `https://a.b/x<br>y`, can still open a wrong page.
 - Settings shows for a day why an Export failed or was deleted, or until you start a new one or delete the message. Before, the reason was gone after about 12 minutes, so you rarely saw that the nightly check had deleted an Export.

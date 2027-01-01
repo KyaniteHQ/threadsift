@@ -295,6 +295,12 @@ export function topicLinkLabel(name: string): string {
   return filled(TOPIC_LINK, { name });
 }
 
+const TAG_LINK = "All items tagged {name}";
+
+export function tagLinkLabel(name: string): string {
+  return filled(TAG_LINK, { name });
+}
+
 export const AI_SETTINGS_LINK = "AI settings";
 export const CLEAR_ALL = "Clear search and filters";
 export const CLEAR_SEARCH = "Clear search";
