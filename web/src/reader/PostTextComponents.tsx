@@ -16,6 +16,7 @@ import type { CodeLanguage } from "./code-languages.ts";
 import { CodeBlock } from "./CodeBlock.tsx";
 import { CodeText } from "./CodeText.tsx";
 import type { CodePart } from "./CodeText.tsx";
+import { DiagramBlock, isDiagram } from "./DiagramBlock.tsx";
 import { Formula, FormulaBlock } from "./Formula.tsx";
 import { FORMULA } from "./formulas.ts";
 import { Mark } from "./Mark.tsx";
@@ -138,7 +139,9 @@ function Block({ node }: Readonly<WithNode>) {
 
   if (language?.key === "math") return <FormulaBlock key={key} parts={parts} language={language} />;
 
-  return <CodeBlock key={key} parts={parts} language={language} />;
+  const Shown = isDiagram(language) ? DiagramBlock : CodeBlock;
+
+  return <Shown key={key} parts={parts} language={language} />;
 }
 
 function Inline({ children }: Readonly<{ children?: ReactNode }>) {

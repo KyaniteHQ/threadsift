@@ -3,7 +3,7 @@ import { pixelsOf } from "../base/css-length.ts";
 const FOLD_ROUNDING = 1;
 
 export function exceedsFold(box: HTMLElement): boolean {
-  const scroller = box.querySelector<HTMLElement>(".sx");
+  const scroller = box.querySelector("pre");
 
   if (scroller === null) return false;
 

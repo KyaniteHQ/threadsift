@@ -31,7 +31,7 @@ const DOCUMENT_POLICY = [
   "font-src 'self'",
   "connect-src 'self'",
   "media-src 'none'",
-  `frame-src ${X_BOX_ORIGIN} ${REDDIT_BOX_ORIGIN}`,
+  `frame-src 'self' ${X_BOX_ORIGIN} ${REDDIT_BOX_ORIGIN}`,
   "worker-src 'none'",
   "object-src 'none'",
   "base-uri 'none'",
@@ -41,6 +41,18 @@ const DOCUMENT_POLICY = [
   "trusted-types 'none'",
   `report-to ${REPORTS_ENDPOINT}`,
 ].join("; ");
+
+const DIAGRAM_POLICY = [
+  "sandbox allow-scripts",
+  "default-src 'none'",
+  "script-src 'unsafe-inline'",
+  "style-src 'unsafe-inline'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'self'",
+].join("; ");
+
+const PERMISSIONS_POLICY = UNUSED_FEATURES.map((feature) => `${feature}=()`).join(", ");
 
 export const REVALIDATED_HEADERS = {
   "Cache-Control": "no-cache",
@@ -57,11 +69,20 @@ export const DOCUMENT_HEADERS = {
   ...REVALIDATED_HEADERS,
   "Content-Security-Policy": DOCUMENT_POLICY,
   "Reporting-Endpoints": `${REPORTS_ENDPOINT}="${REPORTS_PATH}"`,
-  "Permissions-Policy": UNUSED_FEATURES.map((feature) => `${feature}=()`).join(", "),
+  "Permissions-Policy": PERMISSIONS_POLICY,
   "Referrer-Policy": "same-origin",
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Resource-Policy": "same-origin",
   "X-Frame-Options": "DENY",
+} as const;
+
+export const DIAGRAM_HEADERS = {
+  ...REVALIDATED_HEADERS,
+  "Content-Security-Policy": DIAGRAM_POLICY,
+  "Permissions-Policy": PERMISSIONS_POLICY,
+  "Referrer-Policy": "no-referrer",
+  "Cross-Origin-Resource-Policy": "same-origin",
+  "X-Frame-Options": "SAMEORIGIN",
 } as const;
 
 export const HTTPS_ONLY_HEADERS = {

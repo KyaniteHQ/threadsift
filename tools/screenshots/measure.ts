@@ -41,7 +41,7 @@ export function measure({ target, text, nearEdge }: Floors): Measured {
   const inText = "a[href], mark, mark *";
   const savedText = ".prose, .cm-text, blockquote";
   const sentences = "p, h1, h2, h3, h4";
-  const ownScroll = "pre, pre *, .formula, .formula *, :has(> table), :has(> table) *";
+  const ownScroll = "pre, pre *, .drawing *, .formula, .formula *, :has(> table), :has(> table) *";
   const groups = "main, header, section, article, li, form, nav, aside";
   const filled = ".btn:not(.btn-quiet)";
   const clear = "rgba(0, 0, 0, 0)";

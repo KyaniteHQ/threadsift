@@ -210,7 +210,7 @@ One token is off the scale: `--link-pad`, which fills a link up to the size of a
 
 - A section with nothing to show is absent, its heading included.
 - Only the indent shows the depth of a comment.
-- The line above a code block holds its language, **Wrap lines** and **Copy**, and never hides them behind a hover. A block that names no language shows none, and **Wrap lines** shows only where a line is too long.
+- The line above a code block holds its language, **Wrap lines** and **Copy**, and never hides them behind a hover. A block that names no language shows none, and **Wrap lines** shows only where a line is too long. Above a drawn diagram stands **Show code** in place of **Wrap lines**.
 - The meta line of an X Item names its stored author, never the handle in the link, which can be another one.
 
 ### Motion

@@ -2,8 +2,11 @@ import { useLayoutEffect, useRef } from "react";
 
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
 
-export function useFindable(folded: boolean, unfold: (() => void) | undefined) {
-  const list = useRef<HTMLOListElement>(null);
+export function useFindable<Folded extends HTMLElement = HTMLOListElement>(
+  folded: boolean,
+  unfold: (() => void) | undefined,
+) {
+  const list = useRef<Folded>(null);
 
   useLayoutEffect(() => {
     const element = list.current;

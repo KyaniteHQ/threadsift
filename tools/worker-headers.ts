@@ -1,6 +1,8 @@
 import type { Plugin } from "vite";
 
+import { DIAGRAM_PATH } from "../src/core/contract/diagram-address.ts";
 import {
+  DIAGRAM_HEADERS,
   DOCUMENT_HEADERS,
   HASHED_ASSET_HEADERS,
   HTTPS_ONLY_HEADERS,
@@ -25,6 +27,7 @@ export function workerHeadersPlugin(): Plugin {
           rule("/*", { ...NO_INDEX_HEADERS, ...HTTPS_ONLY_HEADERS }),
           rule("/assets/*", HASHED_ASSET_HEADERS),
           rule("/", DOCUMENT_HEADERS),
+          rule(DIAGRAM_PATH, DIAGRAM_HEADERS),
         ].join("\n\n")}\n`,
       });
     },
