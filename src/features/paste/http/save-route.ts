@@ -54,7 +54,7 @@ const saveItemRoute = createRoute({
     ),
     200: jsonBody(
       SavedItemResponseSchema,
-      "The library held the link. The Item is fetched again, unless that already runs or the answer says `unchanged`.",
+      "The library held the link. With a `page` or `content` the link is not fetched. Otherwise the Item is fetched again, unless that already runs or the answer says `unchanged`.",
     ),
     202: jsonBody(
       SaveWaitingSchema,

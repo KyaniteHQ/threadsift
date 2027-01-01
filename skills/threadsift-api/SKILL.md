@@ -23,7 +23,7 @@ ts() {
 }
 ```
 
-The last line of its output is the status. `ts GET /openapi.json` describes each field, limit and refusal. The whole is about 64 KB, so read a part: `ts GET /openapi.json | sed '$d' | jq '.paths["/api/v1/items"].patch'`.
+The last line of its output is the status. `ts GET /openapi.json` describes each field, limit and refusal. The whole is about 70 KB, so read a part: `ts GET /openapi.json | sed '$d' | jq '.paths["/api/v1/items"].patch'`.
 
 ## Search and read
 
@@ -56,7 +56,7 @@ ts POST /items/batch --data '{"links": [{"url": "https://example.com/a"}, {"url"
 - 202 means that the site did not open now. Threadsift tries again by itself, so leave it and tell the person.
 - 400 with `code` `gone` means that nothing answers at this address. Ask for the right link.
 - A batch takes 100 links and answers one `outcome` for each: `added`, `known` or `refused`. A `known` link changes nothing. A `refused` link with `code` `waiting` or `unopened` is not lost: Threadsift tries it again by itself, so leave it. With `gone`, ask for the right link.
-- 429 means that today's budget of this token is spent. It starts again at 00:00 UTC.
+- 429 means that the new links do not fit in what is left of today's budget of this token. Send fewer, or wait until it starts again at 00:00 UTC.
 - 429 or 503 can stop a batch after its first links were saved. Sending the same batch again later is safe.
 
 ## Correct titles, Topics and Tags

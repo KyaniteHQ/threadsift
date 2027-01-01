@@ -1,7 +1,12 @@
 import { z } from "zod";
 
 import { CommentId } from "./comment-id.ts";
-import { DIGEST_FROM_COMMENTS_MAX, READABLE_TEXT } from "./digest-text.ts";
+import {
+  DIGEST_FROM_COMMENTS_MAX,
+  DIGEST_KEY_POINTS_MAX,
+  DIGEST_LINE_CHARACTERS_MAX,
+  READABLE_TEXT,
+} from "./digest-text.ts";
 import { WholeCount } from "./whole-count.ts";
 
 const KEPT_COMMENTS_MAX = 2000;
@@ -26,8 +31,12 @@ export const SuppliedCommentIdsSchema = z.array(CommentId).max(KEPT_COMMENTS_MAX
 
 export const SuppliedDigestSchema = z.object({
   ...READABLE_TEXT,
-  keyPoints: KeyPointsSchema,
-  keptComments: SuppliedCommentIdsSchema.optional(),
+  keyPoints: KeyPointsSchema.describe(
+    `The Item keeps ${String(DIGEST_KEY_POINTS_MAX)} at most. It drops a point longer than ${String(DIGEST_LINE_CHARACTERS_MAX)} characters, and the last ones when together they are as long as its text.`,
+  ),
+  keptComments: SuppliedCommentIdsSchema.optional().describe(
+    "The ids of the Kept comments. The Item shows only these, so without this list it shows no comment. An id that the thread does not hold is ignored.",
+  ),
 });
 
 export type SuppliedDigest = z.infer<typeof SuppliedDigestSchema>;

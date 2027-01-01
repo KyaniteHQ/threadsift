@@ -9,12 +9,16 @@ import { SearchReportSchema } from "./search-contract.ts";
 
 export const SavedItemResponseSchema = z.object({
   item: ItemSchema,
-  url: z.string(),
+  url: z
+    .string()
+    .describe(
+      "The path of the Item in the Reader, such as `/items/42`. Its link is `item.originalUrl`.",
+    ),
   unchanged: z
     .literal(true)
     .optional()
     .describe(
-      "Present when the library already held this page under another way to write its address. That Item is the answer. Nothing was written to it and nothing is fetched.",
+      "Present when the library already held this page under another way to write its address. That Item is the answer. Nothing is fetched, and nothing that it shows changes. A short link can raise its `revision`.",
     ),
 });
 

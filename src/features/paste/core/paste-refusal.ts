@@ -28,10 +28,13 @@ import type { UnknownToken } from "../../access/core/agent-token-budget.ts";
 import type { Invalid, Overtaken, Refused, TooLarge, Unsaved } from "./paste-outcome.ts";
 import type { NeedsDelete } from "./thread-requirements.ts";
 
-const REFUSED_HOST = codedRefusal("refused-host", "url: the host is not globally reachable");
+const REFUSED_HOST = codedRefusal(
+  "refused-host",
+  "url: the host, or an address that the link leads to, is not globally reachable",
+);
 
 const BUDGET_SPENT_MESSAGE =
-  "This agent token has added its daily budget of Items, so nothing was saved. The budget starts again at 00:00 UTC.";
+  "This would add more Items than the daily budget of this agent token has left, so nothing was saved. Send fewer new links, or wait until the budget starts again at 00:00 UTC.";
 
 export const BATCH_CUT_SHORT =
   "This agent token used up its daily budget of Items while the batch ran. The links saved before that stay, and so does the import cursor. The budget starts again at 00:00 UTC.";
