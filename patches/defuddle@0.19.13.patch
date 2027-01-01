@@ -1,0 +1,21 @@
+diff --git a/dist/markdown.js b/dist/markdown.js
+index 6f93e256a0bf8886b38da949917fe03c5fd51200..27d6d46f63cecc0cd5a44a62c8c1ff440929013d 100644
+--- a/dist/markdown.js
++++ b/dist/markdown.js
+@@ -222,6 +222,16 @@ function createMarkdownContent(content, url) {
+             return node.isBlock ? '\n\n' + html + '\n\n' : html;
+         },
+     });
++    const convert = turndownService.turndown.bind(turndownService);
++    const converted = new Map();
++    turndownService.turndown = (html) => {
++        let markdown = converted.get(html);
++        if (markdown === undefined) {
++            markdown = convert(html);
++            converted.set(html, markdown);
++        }
++        return markdown;
++    };
+     // Escape tag-like sequences (e.g. a post titled "Monte<video>") in text nodes so
+     // CommonMark renderers such as Obsidian don't parse them as raw HTML and swallow the
+     // following content (#285). Only escape "<" that opens an HTML tag — a name directly
