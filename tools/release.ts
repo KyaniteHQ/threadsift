@@ -154,7 +154,7 @@ function check(): void {
   const differences = versionDifferences(readWorkingFile);
   if (differences.length > 0) {
     throw new ReleaseError(
-      `every artifact carries the version of ${APP.path}; run node tools/release.ts v<version> to set them all\n${differences.join("\n")}`,
+      `every artifact carries the version of ${APP.path}; write that version into each file named here\n${differences.join("\n")}`,
     );
   }
   const app = APP.read(readWorkingFile(APP.path));
