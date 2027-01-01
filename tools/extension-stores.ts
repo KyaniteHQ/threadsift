@@ -219,7 +219,7 @@ async function submit(target: string | undefined): Promise<boolean> {
 
 function reportNewest(): void {
   const tag = newestStableTag();
-  const text = `Newest stable release tag: ${tag ?? "none, so no store holds a release of this workflow yet"}\n`;
+  const text = `Newest stable release tag: ${tag ?? "none yet, so the daily check reads no store"}\n`;
   toRunSummary(text);
   toRunFile("GITHUB_OUTPUT", `tag=${tag ?? ""}\n`);
 }
