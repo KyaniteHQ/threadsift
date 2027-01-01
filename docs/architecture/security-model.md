@@ -20,7 +20,7 @@ Provider spend and job capacity are protected, but they are not critical.
 
 ## Calls that carry a credential
 
-They skip `guardedFetch`. X and GitHub calls go to fixed hosts. The Grok Bot webhook is an address the owner saves, so it is checked at Save. A POST also refuses a literal private address before it sends. The endpoint of the Daily copy comes from the operator's variables, not from Settings, so a stolen owner session cannot point it elsewhere; its secret key signs each request and is never sent.
+GitHub calls go through `guardedFetch`, and the token is sent only to `api.github.com`, also after a redirect. The other calls skip it. X calls go to a fixed host. The Grok Bot webhook is an address the owner saves, so it is checked at Save. A POST also refuses a literal private address before it sends. The endpoint of the Daily copy comes from the operator's variables, not from Settings, so a stolen owner session cannot point it elsewhere; its secret key signs each request and is never sent.
 
 ## Made pictures
 

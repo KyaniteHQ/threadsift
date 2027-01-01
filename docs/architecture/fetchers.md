@@ -71,4 +71,4 @@ The check of a caller's X thread compares by exact rules, with no measure of sim
 
 ## Plug-ins
 
-A plug-in is the operator's own code and runs with no sandbox. Any failure ends the fetch as `unreadable`, with no fallback. The deadline ends only the wait, not the plug-in.
+A plug-in is the operator's own code and runs with no sandbox. A failure ends the fetch with no fallback: as `timeout` when the time is up, as `refused` when the host has only addresses that the Instance may not reach, and otherwise as `unreadable`. The deadline ends only the wait, not the plug-in.
