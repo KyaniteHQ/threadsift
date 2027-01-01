@@ -2,7 +2,7 @@ import { partsOf } from "../../../src/core/contract/restore-contract.ts";
 import type { RestoreStatus } from "../../../src/core/contract/restore-contract.ts";
 import type { Outcome } from "../kit/use-settings-action.ts";
 import { createRestore, sendPart, startRestore } from "./restore-api.ts";
-import type { Refused } from "./restore-api.ts";
+import type { PartAnswer } from "./restore-api.ts";
 import { knowsFingerprint, matchFingerprint, rememberFingerprint } from "./restore-fingerprint.ts";
 import { RESTORE_TEXT, refusalLabel } from "./restore-text.ts";
 
@@ -86,7 +86,20 @@ async function prepare(
   };
 }
 
-type Sent = Readonly<{ kind: "sent" }> | Readonly<{ kind: "lost" }> | Refused;
+type Sent = PartAnswer | Readonly<{ kind: "lost" }>;
+
+function stopLabel(sent: Exclude<Sent, { kind: "sent" }>): string {
+  switch (sent.kind) {
+    case "refused":
+      return refusalLabel(sent.code);
+    case "proxy-limit":
+      return RESTORE_TEXT.proxyLimit;
+    case "lost":
+      return RESTORE_TEXT.uploadFailed;
+    default:
+      return sent satisfies never;
+  }
+}
 
 async function sendOnce(id: number, part: number, bytes: Readonly<Blob>): Promise<Sent> {
   try {
@@ -172,7 +185,7 @@ export async function uploadZip(
   if (sent.kind !== "sent") {
     await steps.refresh();
 
-    return failure(sent.kind === "refused" ? refusalLabel(sent.code) : RESTORE_TEXT.uploadFailed);
+    return failure(stopLabel(sent));
   }
 
   steps.progress({ kind: "checking" });

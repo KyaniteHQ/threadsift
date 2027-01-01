@@ -43,19 +43,23 @@ export async function createRestore(
   return { kind: "created", ...(await parsedBody(response, StartedRestoreSchema)) };
 }
 
+export type PartAnswer = Readonly<{ kind: "sent" }> | Readonly<{ kind: "proxy-limit" }> | Refused;
+
 export async function sendPart(
   id: number,
   part: number,
   bytes: Readonly<Blob>,
-): Promise<Readonly<{ kind: "sent" }> | Refused> {
+): Promise<PartAnswer> {
   const response = await callOk(
     put(uploadDeadline(bytes.size)),
     `${ENDPOINT}/${String(id)}/parts/${String(part)}`,
     {
       bytes,
-      tolerates: [409],
+      tolerates: [409, 413],
     },
   );
+
+  if (response.status === 413) return { kind: "proxy-limit" };
 
   return response.status === 409 ? refusalOf(response) : { kind: "sent" };
 }
