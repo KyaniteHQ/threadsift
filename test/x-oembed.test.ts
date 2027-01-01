@@ -6,7 +6,7 @@ import { oembedAnswerOf } from "../src/features/x/core/x-oembed.ts";
 import { recorded } from "./x-oembed-fixtures.ts";
 
 describe("a post is read from the oEmbed answer X gave for its id", () => {
-  it("reads a status that X does not show as absent, an answer of X that is not an answer as unavailable, and a 200 that cannot be read as unusable", () => {
+  it("reads a status that X does not show as absent, one that it hides as hidden, an answer of X that is not an answer as unavailable, and a 200 that cannot be read as unusable", () => {
     const html403 = "<html><title>Access denied</title></html>";
 
     assert.deepEqual(
@@ -28,7 +28,7 @@ describe("a post is read from the oEmbed answer X gave for its id", () => {
       [
         "absent",
         "absent",
-        "absent",
+        "hidden",
         "unavailable",
         "unavailable",
         "unavailable",

@@ -69,7 +69,7 @@ it("removes or names every table with rows of an Item when its X post is withdra
      from sqlite_master child, pragma_foreign_key_list(child.name) reference
      where child.type = 'table'`,
   );
-  const { before, writes } = together(postDataWithdrawn(instance.db, 1, "absent", 0));
+  const { before, writes } = together(postDataWithdrawn(instance.db, 1, "x-post-absent", 0));
   const deletes = [...before, ...writes].flatMap((write) =>
     is(write, SQLiteDeleteBase) ? [write.toSQL().sql] : [],
   );

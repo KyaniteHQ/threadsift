@@ -8,7 +8,13 @@ import { OwnerOnly } from "../data/database-context.ts";
 import { Icon } from "../kit/Icon.tsx";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { WaitText } from "../kit/WaitText.tsx";
-import { hasNotice, itemNotice, offersNewText, rejectsToken } from "../paste/paste-card.ts";
+import {
+  hasNotice,
+  isCalmNotice,
+  itemNotice,
+  offersNewText,
+  rejectsToken,
+} from "../paste/paste-card.ts";
 
 const ICON_CLASS = {
   warn: "ic ic-s tone-warn",
@@ -62,7 +68,11 @@ function Retry({ item, ids, tryAgain }: StatusProps) {
 function Failed({ item, ids, tryAgain }: StatusProps) {
   return (
     <div className="it-note">
-      <NoteText icon="warn">{itemNotice(item)}</NoteText>
+      {isCalmNotice(item) ? (
+        <p className="it-calm">{itemNotice(item)}</p>
+      ) : (
+        <NoteText icon="warn">{itemNotice(item)}</NoteText>
+      )}
       {item.retry === null && !offersNewText(item) ? null : (
         <OwnerOnly>
           <Retry item={item} ids={ids} tryAgain={tryAgain} />

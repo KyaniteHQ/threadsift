@@ -27,22 +27,20 @@ async function inChunks<Row>(
   return (await eachChunk(values, select)).flat();
 }
 
-export async function rootItemsOf(
+export function rootItemsOf(
   db: Database,
   ids: ReadonlyArray<string>,
-): Promise<ReadonlyArray<number>> {
-  const found = await inChunks(
+): Promise<ReadonlyArray<Pick<Unrefreshed, "itemId" | "normalizedUrl">>> {
+  return inChunks(
     ids.map((id) => xNormalizedUrl(id)),
     (json) =>
       db
-        .select({ itemId: items.id })
+        .select({ itemId: items.id, normalizedUrl: items.normalizedUrl })
         .from(items)
         .where(
           and(eq(items.source, "x"), awaitsWithdrawal(), amongJson(items.normalizedUrl, json)),
         ),
   );
-
-  return found.map(({ itemId }) => itemId);
 }
 
 export function unrefreshed(downloadedAt: number) {

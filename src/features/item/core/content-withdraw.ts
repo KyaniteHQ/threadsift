@@ -3,10 +3,12 @@ import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { projectText } from "../../../core/contract/text-projection.ts";
+import { X_POST_GONE_NOTES } from "../../../core/contract/x-read-note.ts";
 import { readCommentsWithdrawn } from "../../../core/digest-state/digest-withdraw.ts";
 import { holdsSupplied } from "../../../core/digest-state/supplied-digest.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { written } from "../../../core/library-hold/change.ts";
+import { listed } from "../../../core/schema/schema-checks.ts";
 import { items } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
 import { reanchoredPost } from "./highlight-places.ts";
@@ -91,7 +93,7 @@ export interface ContentGone {
 }
 
 export function awaitsWithdrawal(): SQL {
-  return sql`(${items.xNote} is not 'x-post-absent' or ${HOLDS_POST} or ${holdsSupplied()})`;
+  return sql`(coalesce(${items.xNote}, '') not in (${listed(X_POST_GONE_NOTES)}) or ${HOLDS_POST} or ${holdsSupplied()})`;
 }
 
 export function contentWithdrawn(db: Database, itemId: number, after: EmptiedFor) {

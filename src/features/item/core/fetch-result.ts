@@ -3,7 +3,7 @@ import type { SQL } from "drizzle-orm";
 
 import { GIVEN_UP_READS } from "../../../core/contract/fetch-results.ts";
 import type { GivenUpRead } from "../../../core/contract/fetch-results.ts";
-import type { XReadNote } from "../../../core/contract/x-read-note.ts";
+import type { XPostGoneNote, XReadNote } from "../../../core/contract/x-read-note.ts";
 import { sentDigestDue } from "../../../core/digest-state/digest-opening.ts";
 import { wokenCallerDigests } from "../../../core/digest-state/digest-waiting.ts";
 import { holdsSupplied, suppliedDropped } from "../../../core/digest-state/supplied-digest.ts";
@@ -65,6 +65,10 @@ export function unavailableFetch(db: Database, itemId: number): JobWrites {
     suppliedDropped(db, and(eq(items.id, itemId), not(HOLDS_POST)) ?? sql`0`),
     ...sentDigestUsed(db, itemId),
   ];
+}
+
+export function goneFetch(db: Database, itemId: number, note: XPostGoneNote): JobWrites {
+  return [unreadFetch(db, itemId, "status", note), suppliedDropped(db, eq(items.id, itemId))];
 }
 
 export function itemFetchedAgain(

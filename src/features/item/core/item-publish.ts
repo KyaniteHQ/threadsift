@@ -3,7 +3,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import { isGitHubLink } from "../../../core/contract/links.ts";
-import { X_POST_ABSENT } from "../../../core/contract/x-read-note.ts";
+import { isXPostGone } from "../../../core/contract/x-read-note.ts";
 import { digestAfterFetch } from "../../../core/digest-state/digest-opening.ts";
 import { DROP_SUPPLIED, suppliedChangeOf } from "../../../core/digest-state/supplied-digest.ts";
 import type {
@@ -87,7 +87,7 @@ export function publishFetched(
   const sequence = {
     fields: { ...settled, ...columns },
     link: job.link,
-    supplied: concluded.note === X_POST_ABSENT.note ? DROP_SUPPLIED : suppliedChangeOf(supplied),
+    supplied: isXPostGone(concluded.note) ? DROP_SUPPLIED : suppliedChangeOf(supplied),
     closing: [
       ...(storesText ? [] : [unreadPageDigestDropped(db, job.itemId)]),
       pageDiscarded(db, sql`${job.itemId}`),

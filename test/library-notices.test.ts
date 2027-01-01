@@ -283,7 +283,7 @@ describe("the notices of the library page", () => {
 
     const [shown] = await removed();
 
-    assert.equal(textOf(shown), "The daily check removed 2 posts that were deleted on X.");
+    assert.equal(textOf(shown), "The daily check removed 2 posts that X no longer shows.");
     await dismiss(instance, shown);
     assert.deepEqual(await removed(), []);
   });

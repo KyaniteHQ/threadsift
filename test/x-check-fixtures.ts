@@ -39,10 +39,12 @@ export const X_API_DEFAULT_LIMITS = {
   dayLimitMicros: X_API_DAY_LIMIT_MICROS,
 };
 
-export const removalOf = (id: string) => JSON.stringify({ id, action: "delete" });
+export const removalOf = (id: string, reason?: string) =>
+  JSON.stringify({ id, action: "delete", reason });
 
 interface XAnswers {
   readonly removed?: ReadonlyArray<string>;
+  readonly hidden?: ReadonlyArray<string>;
   readonly unreadable?: ReadonlyArray<string>;
   readonly balance?: () => number;
   readonly uploadOrigin?: string;
@@ -51,12 +53,15 @@ interface XAnswers {
 
 function lookedUp(
   asked: ReadonlyArray<string>,
-  { removed = [], unreadable = [] }: Readonly<XAnswers>,
+  { removed = [], hidden = [], unreadable = [] }: Readonly<XAnswers>,
 ) {
   return {
-    data: asked.flatMap((id) => (removed.includes(id) || unreadable.includes(id) ? [] : [{ id }])),
+    data: asked.flatMap((id) =>
+      [...removed, ...hidden, ...unreadable].includes(id) ? [] : [{ id }],
+    ),
     errors: asked.flatMap((id) => {
       if (removed.includes(id)) return absent(id, "resource-not-found").errors;
+      if (hidden.includes(id)) return absent(id, "not-authorized-for-resource").errors;
 
       return unreadable.includes(id)
         ? [{ type: `${X_API_PROBLEMS}resource-unavailable`, resource_id: id }]
@@ -104,7 +109,12 @@ export async function xAnswering(
 
         return new Response(null, { status: 200 });
       case "GET /results":
-        return new Response(answers.removed?.map((id) => removalOf(id)).join("\n"));
+        return new Response(
+          [
+            ...(answers.removed ?? []).map((id) => removalOf(id)),
+            ...(answers.hidden ?? []).map((id) => removalOf(id, "suspended")),
+          ].join("\n"),
+        );
       case "GET /2/usage/credits":
         return answers.balance === undefined
           ? new Response(null, { status: 500 })
@@ -128,7 +138,10 @@ export async function xAnswering(
   return { sent, uploaded: () => uploaded };
 }
 
-export async function checkedByX(t: TestContext, answers: Readonly<XAnswers> = {}) {
+export async function checkedByX(
+  t: Readonly<Pick<TestContext, "onTestFinished">>,
+  answers: Readonly<XAnswers> = {},
+) {
   const instance = await Instance.start({ secretKey: SECRET_KEY });
 
   t.onTestFinished(() => instance.close());

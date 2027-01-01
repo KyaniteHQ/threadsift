@@ -1,6 +1,6 @@
 import { X_API_BUDGET_WAIT, X_API_RATE_WAIT } from "../../../core/contract/job-contract.ts";
 import { startOfNextUtcDay } from "../../../core/contract/time-units.ts";
-import { X_POST_ABSENT } from "../../../core/contract/x-read-note.ts";
+import { xPostGone } from "../../../core/contract/x-read-note.ts";
 import type { XStoppedReadNote } from "../../../core/contract/x-read-note.ts";
 import type { Fetched } from "../../source/core/details.ts";
 import { NOT_REPEATED, concludedOfRefusal } from "./x-api-answer.ts";
@@ -71,7 +71,7 @@ function rootStep(reads: Readonly<XApiReads>, text: string): Step {
 
   if (root === null || state === "refused") return { kind: "ended", fetched: ANSWER_REFUSED };
 
-  if (state === "absent") return { kind: "ended", fetched: X_POST_ABSENT };
+  if (state !== "post") return { kind: "ended", fetched: xPostGone(state) };
 
   const read = { ...reads, root };
 

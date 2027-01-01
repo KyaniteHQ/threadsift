@@ -1,9 +1,13 @@
+import { xNormalizedUrl } from "../../../core/contract/links.ts";
+import { goneNoteOfReason } from "../../../core/contract/x-compliance-contract.ts";
 import type { ComplianceResult } from "../../../core/contract/x-compliance-contract.ts";
+import type { XPostGoneNote } from "../../../core/contract/x-read-note.ts";
 import { removeRetiredExportFiles } from "../../../core/export-runs/export-removal.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { sameLibraryOpen } from "./x-check-lease.ts";
 import { goneParts, leftOutOf, passagesOf, repliesOf, rootItemsOf } from "./x-check-locate.ts";
 import type { Stored } from "./x-check-locate.ts";
+import type { GonePost } from "./x-check-lookup.ts";
 import { refreshedItems } from "./x-check-refresh.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
@@ -15,11 +19,18 @@ import type { Withdrawn } from "./x-reply-withdraw.ts";
 
 export type Applied = { readonly kind: "applied" } | { readonly kind: "held" };
 
-function idsOf(
-  results: ReadonlyArray<Readonly<ComplianceResult>>,
-  action: string,
-): ReadonlyArray<string> {
-  return [...new Set(results.flatMap((result) => (result.action === action ? [result.id] : [])))];
+interface Changes {
+  readonly gone: ReadonlyArray<GonePost>;
+  readonly edited: ReadonlyArray<string>;
+}
+
+function changesOf(results: ReadonlyArray<Readonly<ComplianceResult>>): Changes {
+  return {
+    gone: results.flatMap(({ id, action, reason }) =>
+      action === "delete" ? [{ id, note: goneNoteOfReason(reason) }] : [],
+    ),
+    edited: results.flatMap(({ id, action }) => (action === "rehydrate" ? [id] : [])),
+  };
 }
 
 type ByItem = ReadonlyArray<readonly [number, ReadonlyArray<string>]>;
@@ -34,19 +45,17 @@ function byItem(stored: ReadonlyArray<Stored>, absent: Readonly<ReadonlySet<numb
 }
 
 interface Plan {
-  readonly absent: ReadonlyArray<number>;
+  readonly roots: ReadonlyArray<Readonly<{ itemId: number; note: XPostGoneNote }>>;
   readonly passages: ByItem;
   readonly dropped: ByItem;
   readonly edited: ReadonlyArray<number>;
   readonly editedDigested: ReadonlyArray<number>;
 }
 
-async function planned(
-  db: Database,
-  results: ReadonlyArray<Readonly<ComplianceResult>>,
-): Promise<Plan> {
-  const deleted = idsOf(results, "delete");
-  const edited = idsOf(results, "rehydrate");
+async function planned(db: Database, changes: Readonly<Changes>): Promise<Plan> {
+  const notes = new Map(changes.gone.map(({ id, note }) => [xNormalizedUrl(id), note]));
+  const deleted = [...new Set(changes.gone.map(({ id }) => id))];
+  const edited = [...new Set(changes.edited)];
   const [goneRoots, editedRoots, editedReplies, editedPassages, gone, leftOut] = await Promise.all([
     rootItemsOf(db, deleted),
     rootItemsOf(db, edited),
@@ -55,14 +64,16 @@ async function planned(
     goneParts(db, deleted),
     leftOutOf(db, edited),
   ]);
-  const absent = new Set(goneRoots);
-  const changed = new Set([
-    ...editedRoots,
-    ...[...editedReplies, ...editedPassages].map(({ itemId }) => itemId),
-  ]);
+  const absent = new Set(goneRoots.map(({ itemId }) => itemId));
+  const changed = new Set(
+    [...editedRoots, ...editedReplies, ...editedPassages].map(({ itemId }) => itemId),
+  );
 
   return {
-    absent: [...absent],
+    roots: goneRoots.map(({ itemId, normalizedUrl }) => ({
+      itemId,
+      note: notes.get(normalizedUrl) ?? "x-post-absent",
+    })),
     passages: byItem(gone.passages, absent),
     dropped: byItem(gone.replies, absent),
     edited: [...changed].filter((itemId) => !absent.has(itemId)),
@@ -74,19 +85,19 @@ async function planned(
 
 const REMOVAL_PASSES = 3;
 
-function removes({ absent, passages, dropped }: Readonly<Plan>): boolean {
-  return absent.length + passages.length + dropped.length > 0;
+function removes({ roots, passages, dropped }: Readonly<Plan>): boolean {
+  return roots.length + passages.length + dropped.length > 0;
 }
 
 function removed(
   ports: Readonly<WithdrawPorts>,
-  { absent, passages, dropped }: Readonly<Plan>,
+  { roots, passages, dropped }: Readonly<Plan>,
   now: number,
   holding: Readonly<TimedHolding>,
 ): Promise<Withdrawn> {
   const inPassages = new Map(passages);
   const phases = [
-    () => inTurn(absent, (itemId) => withdrawnPost(ports, itemId, "absent", now, holding)),
+    () => inTurn(roots, ({ itemId, note }) => withdrawnPost(ports, itemId, note, now, holding)),
     () => inTurn(passages, ([itemId, ids]) => withdrawnPassages(ports, itemId, ids, now, holding)),
     () =>
       inTurn(dropped, ([itemId, ids]) =>
@@ -100,7 +111,7 @@ function removed(
 async function removedAll(
   ports: Readonly<WithdrawPorts>,
   plan: Readonly<Plan>,
-  deletions: ReadonlyArray<Readonly<ComplianceResult>>,
+  gone: Changes["gone"],
   now: number,
   holding: Readonly<TimedHolding>,
   passesLeft = REMOVAL_PASSES,
@@ -111,8 +122,8 @@ async function removedAll(
 
   return removedAll(
     ports,
-    await planned(ports.db, deletions),
-    deletions,
+    await planned(ports.db, { gone, edited: [] }),
+    gone,
     now,
     holding,
     passesLeft - 1,
@@ -121,7 +132,7 @@ async function removedAll(
 
 async function appliedPlan(
   ports: Readonly<WithdrawPorts>,
-  results: ReadonlyArray<Readonly<ComplianceResult>>,
+  changes: Readonly<Changes>,
   now: number,
   holding: Readonly<TimedHolding>,
   refreshes: (plan: Readonly<Plan>) => ReadonlyArray<() => Promise<Withdrawn>>,
@@ -130,11 +141,10 @@ async function appliedPlan(
 
   if (!(await sameLibraryOpen(db, holding.lease))) return { kind: "held" };
 
-  const plan = await planned(db, results);
+  const plan = await planned(db, changes);
   if (!(await sameLibraryOpen(db, holding.lease))) return { kind: "held" };
 
-  const deletions = results.filter(({ action }) => action === "delete");
-  const phases = [() => removedAll(ports, plan, deletions, now, holding), ...refreshes(plan)];
+  const phases = [() => removedAll(ports, plan, changes.gone, now, holding), ...refreshes(plan)];
 
   if ((await inTurn(phases, (phase) => phase())) === "held") return { kind: "held" };
 
@@ -149,13 +159,11 @@ async function appliedPlan(
 
 export function appliedDeletions(
   ports: Readonly<WithdrawPorts>,
-  ids: ReadonlyArray<string>,
+  gone: ReadonlyArray<GonePost>,
   now: number,
   holding: Readonly<TimedHolding>,
 ): Promise<Applied> {
-  const deletions = ids.map((id) => ({ id, action: "delete" }));
-
-  return appliedPlan(ports, deletions, now, holding, () => []);
+  return appliedPlan(ports, { gone, edited: [] }, now, holding, () => []);
 }
 
 export function appliedResults(
@@ -165,7 +173,7 @@ export function appliedResults(
   holding: Readonly<TimedHolding>,
   downloadedAt: number,
 ): Promise<Applied> {
-  return appliedPlan(ports, results, now, holding, ({ edited, editedDigested }) => [
+  return appliedPlan(ports, changesOf(results), now, holding, ({ edited, editedDigested }) => [
     () => refreshedItems(ports, { itemIds: edited, digested: false }, now, holding, downloadedAt),
     () =>
       refreshedItems(

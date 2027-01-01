@@ -60,7 +60,7 @@ type BotStarted =
   | { readonly kind: "lease-lost" }
   | { readonly kind: "claim-lost" };
 
-function underCap(now: number) {
+export function underCap(now: number) {
   return sql`(select count(*) from ${aiTasks} where ${aiTasks.executor} = ${GROK_BOT_EXECUTOR} and ${awaitsAnswerBy(now)}) < ${GROK_BOT_IN_FLIGHT}`;
 }
 

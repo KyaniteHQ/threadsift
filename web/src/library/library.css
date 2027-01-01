@@ -323,7 +323,8 @@ fieldset.fl-group {
 .it-title mark {
   background: linear-gradient(var(--acc-soft) 0 0) 50% / 100% 1em no-repeat;
 }
-.it-place {
+.it-place,
+.it-calm {
   color: var(--muted);
 }
 .it-note {

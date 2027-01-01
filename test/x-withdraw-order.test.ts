@@ -129,7 +129,7 @@ const part = (
 };
 
 const WITHDRAWALS: Readonly<Record<string, (db: Database, item: Library) => Changes>> = {
-  "a post that is gone": whole("absent"),
+  "a post that is gone": whole("x-post-absent"),
   "a post that is read again": whole({ kind: "refresh", address: ADDRESS, revision: 1 }),
   "replies the Digest did not keep": (db, item) =>
     part(db, item, {

@@ -56,7 +56,7 @@ const FULL = { highlights: 5, media: 4, thread_comments: 4, threads: 2, x_author
 
 const WITHDRAWALS: Readonly<Record<string, Case>> = {
   "all content": {
-    change: (db, { itemId }) => contentWithdrawn(db, itemId, "absent"),
+    change: (db, { itemId }) => contentWithdrawn(db, itemId, "x-post-absent"),
     left: { highlights: 0, media: 0, thread_comments: 0, threads: 0, x_authors: 0, x_posts: 0 },
   },
   "nothing but the state of the fetch": {

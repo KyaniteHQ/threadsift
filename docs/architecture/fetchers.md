@@ -12,6 +12,7 @@
 - Only a sure answer refuses a link: no website has the address, or the page answers 404 or 410. A 403, a login page or a bot check counts as there. No connection, a timeout and the errors of a gateway (502, 504 and Cloudflare's 520 to 527 and 530) say nothing about the page, so the link waits.
 - On Cloudflare a name that does not exist answers 530 with the text `error code: 1016`. Not proven on a deployed Worker. The local runtime throws one error for every failed connection, so there such a link waits instead.
 - An X post and a Reddit post are asked at the company's embed service, because their pages tell a server nothing. When that service fails, the link is saved.
+- Before the Grok Bot gets a post, X’s embed service is asked again (`goneOnX`), because the bot can say no more than `unavailable`. It answers 404 for a deleted post, and 403 with one error text for a post of a suspended and of a protected account alike (measured on 2027-01-01), so the Item names both. Any other answer leaves the post to the bot.
 - GitHub answers 404 for a private repository, and for every page inside one. The API is then asked for the repository with the saved token. A page inside a private repository is saved with the kind of a repository and without a text, because nothing of a private repository is stored. A page that is missing in a public one is a Waiting link.
 - A link that does not open becomes a Waiting link, also when nobody looks at the screen, such as a link that the Grok Bot or a phone sent. A link to a private address is refused and stored nowhere, except when a stored one leads there on a later try.
 
@@ -57,7 +58,7 @@ X bills each post, each user and each picture, GIF or video that an answer retur
 Measured on 2026-11-26:
 
 - The users and quoted posts in `includes` are billed.
-- A lookup of a deleted, protected or suspended post answers 200 with an `errors` entry, never 404, and costs nothing. A protected and a suspended post look the same.
+- A lookup of a deleted, protected or suspended post answers 200 with an `errors` entry, never 404, and costs nothing. A deleted post has `resource-not-found`; a protected and a suspended one both have `not-authorized-for-resource`.
 - The balance lags by up to 60 s and has 2 decimals, so a spend is exact only to 0.01 USD.
 
 ### Replies kept

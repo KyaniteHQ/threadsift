@@ -331,6 +331,9 @@
   gap: var(--s2) var(--s4);
   margin-top: var(--s4);
 }
+.rd-head-text > .rd-note {
+  margin-top: var(--s4);
+}
 .rd-state .rd-loading {
   display: block;
   padding-top: var(--rd-lead-gap);

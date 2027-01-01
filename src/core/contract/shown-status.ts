@@ -6,6 +6,7 @@ import { FAILURE_REASONS } from "./item-contract.ts";
 import type { DigestOutcome, ItemStatus } from "./item-contract.ts";
 import { offersReadRetry, readOutcomeOf } from "./read-outcome.ts";
 import type { ReadColumns } from "./read-outcome.ts";
+import { isXPostGone } from "./x-read-note.ts";
 
 const NO_DIGEST_ACTIVITY = { digestOutcome: z.literal("none"), digestFailure: z.null() };
 
@@ -87,7 +88,7 @@ export function shownStatus({
   if (digest.digestOutcome !== "failed") {
     const read = readOutcomeOf({ reason, fetch, xNote, linkOnly });
 
-    const retry = offersReadRetry(read, digestSource) ? "paste" : null;
+    const retry = !isXPostGone(xNote) && offersReadRetry(read, digestSource) ? "paste" : null;
 
     return { status, reason: null, retry, digestOutcome: "none", digestFailure: null };
   }

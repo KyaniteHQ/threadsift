@@ -221,14 +221,14 @@ describe("the X API answers map to the thread the other X readers produce", () =
     });
   });
 
-  it("reads a deleted post and a protected or suspended post as absent, and refuses an answer that is not a lookup", () => {
+  it("reads a deleted post as absent and a protected or suspended post as hidden, and refuses an answer that is not a lookup", () => {
     assert.equal(
       rootState(parsedOrFail(lookupOf(absent(ROOT_ID, "resource-not-found"))), ROOT_ID),
-      "absent",
+      "x-post-absent",
     );
     assert.equal(
       rootState(parsedOrFail(lookupOf(absent(ROOT_ID, "not-authorized-for-resource"))), ROOT_ID),
-      "absent",
+      "x-post-hidden",
     );
     assert.equal(rootState(parsedOrFail(lookupOf(lookup(post({ id: ROOT_ID })))), ROOT_ID), "post");
     assert.equal(lookupOf({ data: { id: "01", text: "x", author_id: AUTHOR_ID } }), null);
