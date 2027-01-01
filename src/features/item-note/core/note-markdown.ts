@@ -50,9 +50,43 @@ function literalLines(source: string): ReadonlyMap<number, string> {
   return literal;
 }
 
+const SEPARATE_PARTS_MAX = 256;
+
+function independentBlock(block: string): boolean {
+  if (/```|~~~/u.test(block)) return /^(```|~~~)\w*\n[^`~]*\n\1$/u.test(block);
+  if (block.startsWith("![")) return !block.includes("\n");
+
+  return !/\[|@|:\/\/|www\./iu.test(block);
+}
+
+function sparsePictures(parts: ReadonlyArray<string>, length: number): boolean {
+  if (parts.length > SEPARATE_PARTS_MAX) return false;
+
+  let pictures = 0;
+  for (const block of parts) {
+    if (!independentBlock(block)) return false;
+    if (block.startsWith("![")) pictures += block.length;
+  }
+
+  return pictures * 2 < length;
+}
+
 export function noteMarkdown(source: string, beside: BesideNote): string {
   if (!/[<[\t]|%%/u.test(source)) return source;
 
+  if (source.includes("![") && !/[<\r\t\uFEFF]|%%/u.test(source)) {
+    const parts = source.split(/(\n{2,})/u, SEPARATE_PARTS_MAX + 1);
+    if (sparsePictures(parts, source.length)) {
+      return parts
+        .map((block) => (block.startsWith("![") ? rendered(block, beside) : block))
+        .join("");
+    }
+  }
+
+  return rendered(source, beside);
+}
+
+function rendered(source: string, beside: BesideNote): string {
   const markdown = source.includes("\t") ? spacedIndents(source, literalLines(source)) : source;
   const { nodes, definition } = markdownTree(markdown);
   const parts: Array<string> = [];
