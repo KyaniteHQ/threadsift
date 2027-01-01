@@ -86,8 +86,13 @@ function firstTitle(document: Document): Element | null {
   return null;
 }
 
+const CDATA = /^<!\[CDATA\[(?<text>.*)\]\]>$/u;
+
 function titleIn(document: Document): string {
-  return shortened(collapsed(firstTitle(document)?.textContent ?? ""), MAX_ARTICLE_TITLE);
+  const title = collapsed(firstTitle(document)?.textContent ?? "");
+  const text = CDATA.exec(title)?.groups?.["text"];
+
+  return shortened(text === undefined ? title : collapsed(text), MAX_ARTICLE_TITLE);
 }
 
 export function readTitle(html: string): string {
