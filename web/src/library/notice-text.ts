@@ -136,7 +136,7 @@ export function noticeLineOf(shown: LibraryNotice, now: number): Line {
       };
     case "copy-gone":
       return {
-        text: `A daily copy was gone from your bucket ${ageLabel(shown.at, now)}. Threadsift makes a new one.`,
+        text: `A daily copy was gone from your bucket ${ageLabel(shown.at, now)}. Threadsift makes a new one, unless your library is empty.`,
         link: { to: BACKUP, label: "Check the daily copy" },
       };
     case "access":

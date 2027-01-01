@@ -9,6 +9,7 @@ import {
   DAILY_COPY,
   EXPORT_ENDED,
   NEWEST_EXPORT,
+  copiesReplaced,
   copyRemoved,
   openedCopy,
 } from "../../../core/export-runs/export-state.ts";
@@ -16,15 +17,22 @@ import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import { claimingRun } from "../../../core/jobs/scheduled-run.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
-import { guardHolds } from "../../../core/kernel/guards.ts";
+import { evenIfOvertaken, guardHolds } from "../../../core/kernel/guards.ts";
 import { longAgo } from "../../../core/kernel/sql-expressions.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import { exportRuns } from "../../../core/schema/schema.ts";
 import { deleteObject } from "./copy-bucket.ts";
 import { checkNewestCopy } from "./daily-copy-check.ts";
-import { DATABASE_IS_OF_THIS_BUILD, currentLayout, inBucket } from "./daily-copy-rules.ts";
+import {
+  COPY_HOLDS_SOMETHING,
+  DATABASE_IS_OF_THIS_BUILD,
+  currentLayout,
+  inBucket,
+  isReplaced,
+} from "./daily-copy-rules.ts";
 import { exportRootName } from "./export-format.ts";
 import { openingExportJob } from "./export-job.ts";
+import { EMPTY_LIBRARY } from "./restore-state.ts";
 
 const DELETION_TASK = "daily-copy-deletion";
 
@@ -38,14 +46,18 @@ async function deleteOwedCopies(
   now: number,
 ): Promise<void> {
   const { copyState } = exportRuns;
-  const owed = sql`${inBucket(bucket)} and (${copyState} = 'removing' or (${copyState} = 'open' and ${EXPORT_ENDED}))`;
-  const claimed = await claimingRun(
-    db,
-    DELETION_TASK,
-    now,
-    HOUR_MS,
-    sql`exists (select 1 from ${exportRuns} where ${owed})`,
-  );
+  const replaced = isReplaced(bucket, now);
+  const owed = sql`${inBucket(bucket)} and ((${copyState} = 'removing' and ${replaced}) or (${copyState} = 'open' and ${EXPORT_ENDED}))`;
+  const [, claimed] = await db.batch([
+    evenIfOvertaken(copiesReplaced(db, replaced, now)),
+    claimingRun(
+      db,
+      DELETION_TASK,
+      now,
+      HOUR_MS,
+      sql`exists (select 1 from ${exportRuns} where ${owed})`,
+    ),
+  ]);
 
   if (claimed.length === 0) return;
 
@@ -68,10 +80,11 @@ async function deleteOwedCopies(
 }
 
 function dueCondition(bucket: CopyBucket, layout: string, now: number): SQL {
-  const good = sql`${exportRuns.copyState} = 'good' and not ${longAgo(exportRuns.createdAt, COPY_EVERY_MS, now)}`;
+  const good = sql`${exportRuns.copyState} = 'good' and ${COPY_HOLDS_SOMETHING} and not ${longAgo(exportRuns.createdAt, COPY_EVERY_MS, now)}`;
   const failed = sql`${exportRuns.failure} <> 'replaced' and not ${longAgo(exportRuns.finishedAt, COPY_RETRY_MS, now)}`;
 
   return sql`${DATABASE_IS_OF_THIS_BUILD}
+    and not (${EMPTY_LIBRARY})
     and not exists (select 1 from ${exportRuns} where ${DAILY_COPY} and not (${EXPORT_ENDED}))
     and not exists (select 1 from ${exportRuns} where ${inBucket(bucket)} and ${exportRuns.copyLayout} = ${layout} and ((${good}) or (${failed})))`;
 }
