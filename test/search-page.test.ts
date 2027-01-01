@@ -22,7 +22,9 @@ const head = (matches: number, close: boolean): string => {
 test("a search asks for opened Items too, whatever view the address names", () => {
   expect(asked("?q=ups&topic=power")).toMatchObject({ view: "all", q: "ups", topic: "power" });
   expect(asked("?q=ups").sort).toBe("saved-newest");
-  expect(asked("?q=%20")).toMatchObject({ view: "to-read", sort: "posted-newest" });
+  expect(asked("?q=ups&view=to-read").view).toBe("all");
+  expect(asked("?q=%20")).toMatchObject({ view: "all", sort: "posted-newest" });
+  expect(asked("?q=%20&view=to-read").view).toBe("to-read");
 });
 
 test("the page says when a search shows only close matches or only the best ones", () => {

@@ -9,6 +9,9 @@
   .it-opened .it-title {
     font-weight: 500;
   }
+  .it-topic {
+    margin-block-start: var(--s3);
+  }
   .it-dot {
     --dot: 16px;
     --dot-edge: var(--text);
@@ -73,9 +76,6 @@
     margin-block-start: calc(var(--s1) * -1);
   }
   .it-highlight {
-    margin-block-start: var(--s2);
-  }
-  .it-topic {
     margin-block-start: var(--s2);
   }
   .it > .it-pic {

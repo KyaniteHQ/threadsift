@@ -108,7 +108,7 @@ export function ItemGroups({
   );
 
   return (
-    <div ref={ref} className="it-groups" data-dated={grouped ? undefined : true}>
+    <div ref={ref} className="it-groups">
       {groups.map((group) => (
         <Group
           key={group.label}

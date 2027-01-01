@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 
 import type { FilterCounts } from "../../../src/core/contract/filter-counts-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
+import { scrollToTop } from "../base/reveal.ts";
 import type { Route } from "../base/routing.ts";
 import { useLibraryDatabase } from "../data/database-context.ts";
 import { useShell } from "../frame/shell-context.ts";
@@ -22,6 +23,7 @@ export interface LibraryView {
   readonly actions: Readonly<ReturnType<typeof useListActions>>;
   readonly reader: ReaderState;
   readonly clearAll: () => void;
+  readonly startOver: () => void;
   readonly openItem: Item | null;
   readonly covered: boolean;
   readonly empty: boolean;
@@ -55,7 +57,7 @@ export function useLibraryView(props: LibraryContentProps): LibraryView {
   const listPane = useRef<HTMLElement>(null);
   const searchField = useRef<HTMLInputElement>(null);
   const covered = route.openId !== null;
-  const { list, clear } = library;
+  const { list, clear, startOver: openStart } = library;
   const actions = useListActions(list, library, listPane, route);
   const openItem = useOpenItem(list, route.openId);
   const reader = useReaderControls({
@@ -72,6 +74,10 @@ export function useLibraryView(props: LibraryContentProps): LibraryView {
     clear();
     searchField.current?.focus();
   }, [clear]);
+  const startOver = useCallback(() => {
+    openStart();
+    if (listPane.current !== null) scrollToTop(listPane.current);
+  }, [openStart]);
   const counts = countsOf(list);
   const { noItems } = useLibraryDatabase();
 
@@ -82,6 +88,7 @@ export function useLibraryView(props: LibraryContentProps): LibraryView {
     actions,
     reader,
     clearAll,
+    startOver,
     openItem,
     covered,
     empty: list.status !== "failed" && (counts === null ? !arrived && noItems : counts.total === 0),

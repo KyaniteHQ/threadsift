@@ -1,22 +1,24 @@
-import { daysBetween } from "../base/saved-label.ts";
-
-const AGES = [
-  { from: 30, label: "Older" },
-  { from: 7, label: "Earlier this month" },
-  { from: 1, label: "Earlier this week" },
-] as const;
-
-const TODAY = "Today";
+import { daysBetween, monthLabel } from "../base/saved-label.ts";
 
 interface AgeGroup<Row> {
   readonly label: string;
   readonly items: ReadonlyArray<Row>;
 }
 
+function daysSinceMonday(at: number): number {
+  return (new Date(at).getDay() + 6) % 7;
+}
+
 function ageOf(savedAt: number, now: number): string {
   const days = daysBetween(savedAt, now);
 
-  return AGES.find(({ from }) => days >= from)?.label ?? TODAY;
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  if (days <= daysSinceMonday(now)) return "Earlier this week";
+
+  const month = monthLabel(savedAt);
+
+  return month === monthLabel(now) ? "Earlier this month" : month;
 }
 
 export function ageGroups<Row extends { readonly savedAt: number }>(

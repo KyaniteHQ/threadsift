@@ -1,5 +1,6 @@
 import {
   DEFAULT_SORT,
+  DEFAULT_VIEW,
   ITEM_VIEWS,
   SEARCH_MAX,
   SOURCES,
@@ -26,10 +27,8 @@ export type Choice =
 
 export const NO_FILTERS: Filters = { view: null, q: "", source: null, topic: null, tag: null };
 
-const LIBRARY_VIEW: ItemView = "to-read";
-
 export function viewOf({ view }: Readonly<Pick<Filters, "view">>): ItemView {
-  return view ?? LIBRARY_VIEW;
+  return view ?? DEFAULT_VIEW;
 }
 
 export function listQueryOf(filters: Readonly<Filters>, sort: ItemSort): ListQuery {
@@ -39,7 +38,7 @@ export function listQueryOf(filters: Readonly<Filters>, sort: ItemSort): ListQue
 }
 
 export function inView({ q, source, topic, tag }: Readonly<Filters>, view: ItemView): Filters {
-  return { view: view === LIBRARY_VIEW ? null : view, q, source, topic, tag };
+  return { view: view === DEFAULT_VIEW ? null : view, q, source, topic, tag };
 }
 
 export function chosenCount({ source, topic, tag }: Readonly<Filters>): number {
@@ -105,5 +104,5 @@ export function filtersOf(search: string): Filters {
     tag: nameIn(query, "tag"),
   };
 
-  return inView(asked, ITEM_VIEWS.find((each) => each === query.get("view")) ?? LIBRARY_VIEW);
+  return inView(asked, ITEM_VIEWS.find((each) => each === query.get("view")) ?? DEFAULT_VIEW);
 }
