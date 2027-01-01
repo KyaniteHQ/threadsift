@@ -145,7 +145,7 @@ async function firefoxState(
 
 function row(read: Readonly<StoreRead>): string {
   if (read.kind === "failed") {
-    return `| ${read.store} | unknown | unknown | the read failed: ${read.error} |`;
+    return `| ${read.store} | unknown | unknown | the read failed: ${read.error.replaceAll(/[\s|]+/gu, " ")} |`;
   }
   const { state } = read;
   return `| ${state.store} | ${state.shown.join(", ") || "none"} | ${state.submission} | ${state.problems.join("; ") || "none"} |`;
