@@ -106,6 +106,7 @@
 - Verifying a long Author thread takes less time. Threadsift finds the first follow-up to each post in one pass through the replies.
 - The minute tick skips empty file lookups and idle scans of the library. Without an X API token it also skips starting a Daily check when none needs to finish.
 - Threadsift reads less of a post to make its Cover when the opening paragraphs have enough text.
+- Threadsift reads a page with pictures faster when the Extension, an agent or a plug-in sends its Markdown.
 - An Export spends less time reading articles with pictures in paragraphs of their own.
 - The Export logs what changes while it runs and writes it again before it ends. An Export of a library that still changes after 50 passes ends `failed` with "The export stopped because the library kept changing while it ran. Wait until imports and digests have finished, then press Start export." `GET /api/export` no longer carries `changedAfter`, the failure `replacement-refused` is gone and `library-busy` is new, and a ready Export no longer warns that it may miss late changes. A Restore leaves out an Item whose Topic the zip lacks and counts it in `dropped`, and `GET /api/restore` no longer carries `topicRows`. Update a script that reads either status.
 - A page that the Extension sent stays with its Item until a fetch publishes it, also when a fetch gives up. An Export holds the page, and a Restore writes it back.

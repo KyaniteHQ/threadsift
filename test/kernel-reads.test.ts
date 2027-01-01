@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { describe, it, vi } from "vitest";
 
 import { utf8Length } from "../src/core/contract/encoding.ts";
-import { STATEMENT_JSON_BYTES } from "../src/core/contract/limits.ts";
+import { MIN_ARTICLE_WORDS, STATEMENT_JSON_BYTES } from "../src/core/contract/limits.ts";
 import { parseLink } from "../src/core/contract/links.ts";
+import { readSuppliedPage } from "../src/core/kernel/article.ts";
 import { readCapped, readExactly } from "../src/core/kernel/capped.ts";
 import { guardedFetch } from "../src/core/kernel/fetch-guard.ts";
 import { jsonArrays } from "../src/core/kernel/json-arrays.ts";
@@ -246,12 +247,23 @@ describe("the time a site asks to wait", () => {
 });
 
 it("a picture that the Markdown names twice is the first of the two", () => {
-  const images = imagesIn("![p][a]\n\n[a]: https://e.com/1.png\n\n[a]: https://e.com/2.png");
+  const markdown = "![p][a]\n\n[a]: https://e.com/1.png\n\n[a]: https://e.com/2.png";
+  const images = imagesIn(markdown);
 
   assert.deepEqual(
     images.map(({ destination }) => destination),
     ["https://e.com/1.png"],
   );
+
+  const page = (words: number) =>
+    readSuppliedPage({
+      title: "A picture",
+      markdown: `😀 ${"漢".repeat(words - 2)}\n\n${markdown}`,
+    });
+  const article = page(MIN_ARTICLE_WORDS);
+  assert.equal(article.words, MIN_ARTICLE_WORDS);
+  assert.deepEqual(article.images, imagesIn(article.postText));
+  assert.deepEqual(page(MIN_ARTICLE_WORDS - 1).images, []);
 });
 
 const VIDEO = "https://youtube.com/watch?v=abc123";

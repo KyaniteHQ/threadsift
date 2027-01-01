@@ -326,6 +326,12 @@ export function projectSources(markdown: string) {
   };
 }
 
+export function projectWithTree(markdown: string) {
+  const tree = PROCESSOR.parse(markdown);
+
+  return { tree, text: textOf(cellsIn(PROCESSOR.runSync(tree))) };
+}
+
 const NON_PROSE = /[^\p{L}\p{M}\p{N} .,!?'\n-]/u;
 const NON_WORD_HYPHEN = /(?<![\p{L}\p{N}])-|-(?![\p{L}\p{N}])/u;
 const LIST_OR_LINK = /^\d+\.|www\./imu;
@@ -341,7 +347,7 @@ export function projectText(markdown: string): string {
     return markdown.includes("\n") ? markdown.trim().replaceAll(/\n{2,}/gu, BLOCK_BREAK) : markdown;
   }
 
-  return textOf(cellsIn(PROCESSOR.runSync(PROCESSOR.parse(markdown))));
+  return projectWithTree(markdown).text;
 }
 
 export function articleWordCount(markdown: string): number {
