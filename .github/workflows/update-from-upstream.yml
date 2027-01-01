@@ -102,6 +102,9 @@ jobs:
           failed=$(jq -r '(. // {}) | to_entries | map(select(.value.outcome == "failure")) | first.key // empty' <<< "${STEPS:-null}")
           case "$failed" in
             check_UPDATE_TOKEN) cause="find UPDATE_TOKEN" ;;
+            default_branch) cause="read the default branch (check that it is not threadsift-update)" ;;
+            checkout_copy) cause="check out this copy" ;;
+            prepare_update) cause="prepare the release tree" ;;
             fetch_upstream_release) cause="fetch upstream release" ;;
             push_update_branch) cause="push the branch (check Contents and Workflows write access)" ;;
             create_pull_request) cause="update the pull request (check Pull requests write access)" ;;
