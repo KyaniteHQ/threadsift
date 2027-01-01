@@ -59,12 +59,24 @@ function independentBlock(block: string): boolean {
   return !/\[|@|:\/\/|www\./iu.test(block);
 }
 
+function sparsePictures(parts: ReadonlyArray<string>, length: number): boolean {
+  if (parts.length > SEPARATE_PARTS_MAX) return false;
+
+  let pictures = 0;
+  for (const block of parts) {
+    if (!independentBlock(block)) return false;
+    if (block.startsWith("![")) pictures += block.length;
+  }
+
+  return pictures * 2 < length;
+}
+
 export function noteMarkdown(source: string, beside: BesideNote): string {
   if (!/[<[\t]|%%/u.test(source)) return source;
 
   if (source.includes("![") && !/[<\r\t\uFEFF]|%%/u.test(source)) {
     const parts = source.split(/(\n{2,})/u, SEPARATE_PARTS_MAX + 1);
-    if (parts.length <= SEPARATE_PARTS_MAX && parts.every((block) => independentBlock(block))) {
+    if (sparsePictures(parts, source.length)) {
       return parts
         .map((block) => (block.startsWith("![") ? rendered(block, beside) : block))
         .join("");
