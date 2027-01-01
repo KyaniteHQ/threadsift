@@ -1,18 +1,30 @@
-import { TAGS_LABEL } from "../../../src/core/contract/reader-text.ts";
-import { keyed } from "../base/keyed.ts";
-import { tagHue } from "./tag-hue.ts";
+import { tagItemsPath } from "../base/address.ts";
+import { tagLinkLabel } from "../base/text.ts";
+import { InternalLink } from "../kit/InternalLink.tsx";
 
-export function Tags({ tags }: Readonly<{ tags: ReadonlyArray<string> }>) {
-  if (tags.length === 0) return null;
+export interface ShownTag {
+  readonly name: string;
+  readonly key: string | null;
+}
 
+export function Tags({ tags }: Readonly<{ tags: ReadonlyArray<ShownTag> }>) {
   return (
-    <span className="tags" role="list" aria-label={TAGS_LABEL}>
-      {keyed(tags).map(({ key, text }) => (
-        <span key={key} className="tag" role="listitem" data-tag={tagHue(text)}>
-          <i className="tag-dot" />
-          <bdi dir="auto">{text}</bdi>
-        </span>
+    <ul role="list" className="rd-tags">
+      {tags.map(({ name, key }) => (
+        <li key={name}>
+          {key === null ? (
+            <bdi dir="auto">{name}</bdi>
+          ) : (
+            <InternalLink
+              className="rd-topic rd-tag"
+              to={tagItemsPath(key)}
+              aria-label={tagLinkLabel(name)}
+            >
+              <bdi dir="auto">{name}</bdi>
+            </InternalLink>
+          )}
+        </li>
       ))}
-    </span>
+    </ul>
   );
 }

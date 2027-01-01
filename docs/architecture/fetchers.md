@@ -74,7 +74,7 @@ The check of a caller's X thread compares by exact rules, with no measure of sim
 
 - The Reader frames `platform.twitter.com/embed/Tweet.html` and `embed.reddit.com`, and loads no script of either company in the app. Neither address is documented. What the box posts to the page was read from the boxes themselves in December 2026: X sends `twttr.private.resize` or `twttr.private.no_results`, Reddit sends `resize.embed` and nothing for a missing post. When no height comes within 10 seconds, the Reader shows a link and hides the frame but keeps it, because one real post took longer.
 - The frame has `allow-same-origin`, or both boxes stay empty. That is safe only while its address is another origin, so `officialPostOf` builds it from two constant origins and a checked post id or path, never from a stored address.
-- Links inside the box do nothing, because the sandbox allows no new window. The link beside it opens the post.
+- A link inside the box opens in a new tab (`allow-popups`). That tab leaves the sandbox (`allow-popups-to-escape-sandbox`), or the website in it would run as a stranger to itself, without its own sign-in and cookies. The link above the box opens the post.
 - X and Reddit see the reader's network address and which post it is, not the address of the Instance. Reddit's box also sets a cookie on reddit.com and loads an advertising partner. Whoever runs Threadsift for others must check the rules of both companies first.
 - Reddit's box refuses a browser without a window, so no screenshot tool or screen check may open a Reddit Item.
 
