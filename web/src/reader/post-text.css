@@ -352,9 +352,13 @@
   color-scheme: light;
   pointer-events: none;
 }
+.drawing .sxw:has(+ .drawing-marks) .sx {
+  border-radius: 0;
+}
 .md .drawing-marks {
   margin: 0;
-  padding: 0 var(--s4) var(--s3);
+  padding: var(--s2) var(--s4) var(--s3);
+  border-radius: 0 0 var(--r1) var(--r1);
   background: var(--surface-2);
   color: var(--muted);
   font-family: var(--f-ui);
