@@ -29,7 +29,7 @@ The Instance is ready when the info file exists. It holds made-up Items, needs n
 - To add data to the running Instance, send the header `cookie: <name>=<value>` made from the `cookie` of the info file, an `origin` header with its `base`, and the `database` value of `/api/session` in the header that `DATABASE_HEADER` names. In a browser script, sign in with `signedInWith` of `tools/screenshots/session.ts`.
 - The Instance shares the Style across windows, so take pictures of two Styles one after the other.
 - Put no Reddit Item and no X Item without a reader into the sample library: opening it loads the company's box from the internet.
-- After a change of the sample library, run `node tools/readme-images/build.ts` and `node tools/social-preview/build.ts`, and check that the alt texts in the README still describe the pictures. `tools/readme-images/build.ts` refuses to run on January 1 and 2 (UTC). Rebuild the pictures from January 3.
+- After a change of the sample library, run `node tools/readme-images/build.ts` and `node tools/social-preview/build.ts`, and check that the alt texts in the README still describe the pictures.
 
 ## 3. Shoot after the change and look
 
