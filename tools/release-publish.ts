@@ -2,10 +2,13 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { CHANGELOG, REPOSITORY_FILES } from "./release-changelog.ts";
 import { call, git, remoteBranch } from "./release-git.ts";
 import { ReleaseError, format, tagOf } from "./release-versions.ts";
 import type { Version } from "./release-versions.ts";
 import { withFolder } from "./remove-folder.ts";
+
+const PULL_REQUEST_BODY_MAX = 65_536;
 
 interface Edit {
   readonly path: string;
@@ -40,14 +43,17 @@ function commitRelease(plan: ReleasePlan, base: string, title: string): string {
   });
 }
 
-function pullRequestBody(plan: ReleasePlan): string {
+function pullRequestBody(plan: ReleasePlan, commit: string): string {
   const tag = tagOf(plan.version);
-  return [
+  const steps = [
     `Set every version to \`${format(plan.version)}\`${plan.version.rc === undefined ? ` and turn the changelog's Unreleased section into the section of \`${tag}\`` : ""}.`,
     "",
     `After the merge, tag the squash commit on \`main\` with \`${tag}\` and push the tag; the release workflow starts from the tag.`,
-    ...(plan.notes === "" ? [] : ["", "## Notes", "", plan.notes]),
   ].join("\n");
+  const whole = plan.notes === "" ? steps : `${steps}\n\n## Notes\n\n${plan.notes}`;
+  return whole.length <= PULL_REQUEST_BODY_MAX
+    ? whole
+    : `${steps}\n\nThe notes are longer than a pull request can hold: read them in [${CHANGELOG}](${REPOSITORY_FILES}/${commit}/${CHANGELOG}).`;
 }
 
 export function publish(plan: ReleasePlan, base: string): void {
@@ -92,7 +98,7 @@ export function publish(plan: ReleasePlan, base: string): void {
             "--body-file",
             "-",
           ],
-          { input: pullRequestBody(plan) },
+          { input: pullRequestBody(plan, commit) },
         )
       : open;
   process.stdout.write(`${open === "" ? "opened" : "already open:"} ${url}\n`);
