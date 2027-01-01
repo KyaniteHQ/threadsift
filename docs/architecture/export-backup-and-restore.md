@@ -5,7 +5,7 @@
 - The app writes its own zip, because D1 cannot export a database that has FTS5 tables, and D1 Time Travel does not cover the files in R2.
 - The zip holds no saved secret, owner key, passkey or agent token. The Export and Restore routes refuse agent tokens.
 - The Item notes in it come from other people's text, so they keep only readable link targets and escape raw HTML. One click on an `obsidian://` link can overwrite a note.
-- A note app reads a bare address up to the next space, backslashes included. So an `http` or `https` address in a title, a Key point, a Highlight or a Note has none (`plainMarkdownWithAddresses`): a bracket, a `|` or a repeated `=` in it is percent-encoded, and a mark right after it is an entity, which ends the address. Raw HTML inside a post text keeps its backslashes, because live Markdown around it could pair with a bare `_` or `*`.
+- A note app reads a bare address up to the next space, backslashes included. So `plainMarkdownWithAddresses` takes the backslashes out of an `http` or `https` address in a title, a Key point, a Highlight or a Note: a character that could start other syntax, such as a bracket, is percent-encoded, and a mark right after the address is an entity, which ends the link. What it cannot place keeps its backslash, such as `&copy;`. Raw HTML inside a post text keeps all of them, because live Markdown around it could pair with a bare `_` or `*`.
 - An Item note shows the comments, the community and the pasted text of a Reddit post by the same rules as the Reader (`commentReadable`, `communityOf`, `postMarkdown`).
 
 ## The backup list

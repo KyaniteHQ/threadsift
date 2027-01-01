@@ -227,7 +227,7 @@ const PLACES = 6;
 const ADDRESSES = {
   "https://example.test/foo_bar?x=1&y=2#top": "https://example.test/foo_bar?x=1&y=2#top",
   "(https://example.test/~bob/a_(b))": "https://example.test/~bob/a_(b)",
-  "“https://example.test/web/*/c_d”": "https://example.test/web/*/c_d”",
+  "“https://example.test/web/*/c_d”": "https://example.test/web/*/c_d",
   '"https://example.test/a_b", he wrote': "https://example.test/a_b",
   "'https://example.test/a_b'.": "https://example.test/a_b",
   "[the page](https://example.test/a_b)": "https://example.test/a_b",
@@ -237,6 +237,11 @@ const ADDRESSES = {
   "`https://example.test/a_b`": "https://example.test/a_b",
   "https://example.test/?in[name]=a|b_c&token=ab==":
     "https://example.test/?in%5Bname%5D=a%7Cb_c&token=ab=%3D",
+  "[https://example.test/?a[b]=1]": "https://example.test/?a%5Bb%5D=1",
+  "https://example.test/id_ and c_d": "https://example.test/id%5F",
+  "_Read https://example.test/a_b_": "https://example.test/a_b",
+  "https://example.test/~": "https://example.test/%7E",
+  "https://example.test/?$filter=x&$select=a_b": "https://example.test/?%24filter=x&$select=a_b",
   "https://example.test/?a=1&copy=2": "https://example.test/?a=1&copy=2",
 } as const;
 
@@ -258,6 +263,8 @@ const ADDRESS_PIECES = [
   "http://localhost:3000/_a_",
   "https://é.test/_é_",
   "https://_x_/y_z",
+  "httpſ://e.test/*word*/",
+  "me@example.https://e.test/*word*/",
   "https://",
   "?in[a]=",
   "](javascript:x)",
