@@ -103,6 +103,11 @@
   --t-read-set: calc(var(--t-read-base) * var(--tz));
   --t-read: max(var(--t-floor), var(--t-read-set));
   --t-display: max(var(--t-floor), var(--display-base));
+  --callout-note: var(--code-name);
+  --callout-tip: var(--code-string);
+  --callout-important: var(--code-keyword);
+  --callout-warning: var(--code-type);
+  --callout-caution: var(--warn);
   --measure: calc(var(--chars) * var(--char-width) * 1em);
   --measure-read: calc(var(--chars) * var(--char-width) * var(--t-read));
   --measure-help: calc(var(--help-chars) * var(--char-width) * 1em);

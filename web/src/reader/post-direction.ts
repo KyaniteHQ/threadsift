@@ -1,4 +1,5 @@
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
+import { CALLOUT_HEAD } from "./callouts.ts";
 import { quoteAt } from "./x-quote-lines.ts";
 import type { QuoteLines } from "./x-quote-lines.ts";
 
@@ -23,12 +24,15 @@ export function rehypeDirection(quotes?: QuoteLines | null) {
       const children = node.children.map(visit);
       const tag = node.tagName ?? "";
       const header = tag === "p" && quoteAt(quotes, node) !== undefined;
-      const text = header || tag === "pre" ? "" : children.map((child) => child.text).join("");
+      const text =
+        header || tag === "pre" || tag === CALLOUT_HEAD
+          ? ""
+          : children.map((child) => child.text).join("");
       let dir: string | undefined;
       if (tag === "blockquote" || tag === "li") {
         input.value = text;
         dir = new FormData(form).get("direction") === "rtl" ? "rtl" : "ltr";
-      } else if (TEXT_BLOCK.test(tag)) dir = "auto";
+      } else if (TEXT_BLOCK.test(tag) && text !== "") dir = "auto";
       const block = { ...node, children: children.map((child) => child.node) };
       if (dir === undefined) return { node: block, text };
       const properties = { ...node.properties, dir };

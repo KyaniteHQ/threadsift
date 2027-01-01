@@ -7,7 +7,6 @@ import {
   FOOTNOTE_LABEL_ID,
   FOOTNOTE_REF,
   FOOTNOTE_REF_PROPERTY,
-  TASK_BOX,
 } from "../../../src/core/contract/projection-markers.ts";
 import { projectTree } from "../../../src/core/contract/text-projection.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
@@ -25,13 +24,12 @@ function marker(node: HTMLElement, name: string): string | undefined {
 
 function elementOf(node: HTMLElement, children: ReadonlyArray<HastNode>): HastNode {
   const label = node.hasAttribute(FOOTNOTE_LABEL);
-  const task = node.hasAttribute(TASK_BOX);
   const failedPicture = marker(node, FAILED_PICTURE);
   const picture = failedPicture !== undefined;
 
   return {
     type: "element",
-    tagName: picture ? "img" : label ? "h2" : task ? "input" : node.localName,
+    tagName: picture ? "img" : label ? "h2" : node.localName,
     properties: {
       id: label ? FOOTNOTE_LABEL_ID : node.id,
       [FOOTNOTE_REF_PROPERTY]: marker(node, FOOTNOTE_REF),

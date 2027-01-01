@@ -142,6 +142,8 @@ Each Look setting is a `data-*` attribute on the app root that swaps tokens. A s
 - Use `--ctl-line` where the edge is what shows the control. The hairlines are fainter, so they only separate.
 - **The Topic Name Rule.** Topic colours repeat after eight, so where a colour must tell Topics apart, show the name too.
 - Sepia is the one warm Theme.
+- Code in the Reader takes four colours of the Style: `--code-keyword` for words of the language, `--code-string` for quoted text and added lines, `--code-type` for types, numbers and constants, and `--code-name` for properties and calls. Comments take `--muted` and removed lines `--warn`. All hold 4.5:1 on `--surface-2`. Highlighted words leave them for `--on-highlight`.
+- The boxes Note, Tip, Important, Warning and Caution take `--callout-*`, which reuse these colours and hold 4.5:1 on `--reader-bg`. An icon and a name say the same, so no box depends on its colour.
 
 ## Typography
 
@@ -208,6 +210,7 @@ One token is off the scale: `--link-pad`, which fills a link up to the size of a
 
 - A section with nothing to show is absent, its heading included.
 - Only the indent shows the depth of a comment.
+- The line above a code block holds its language, **Wrap lines** and **Copy**, and never hides them behind a hover. A block that names no language shows none, and **Wrap lines** shows only where a line is too long.
 - The meta line of an X Item names its stored author, never the handle in the link, which can be another one.
 
 ### Motion

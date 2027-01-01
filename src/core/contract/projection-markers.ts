@@ -12,8 +12,6 @@ export const FOOTNOTE_LABEL = "data-footnote-label";
 
 export const FAILED_PICTURE = "data-failed-picture";
 
-export const TASK_BOX = "data-task-box";
-
 export interface GeneratedProperties {
   readonly id?: unknown;
   readonly [FOOTNOTE_REF_PROPERTY]?: unknown;

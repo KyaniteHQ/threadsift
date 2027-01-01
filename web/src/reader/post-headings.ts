@@ -65,7 +65,7 @@ function tagEnd(text: string, open: number): number {
   return UNTERMINATED;
 }
 
-function headingLabel(text: string): string {
+export function withoutTags(text: string): string {
   const kept: Array<string> = [];
   let from = 0;
   let open = text.indexOf("<");
@@ -86,7 +86,11 @@ function headingLabel(text: string): string {
 
   kept.push(text.slice(from));
 
-  return kept.join("").replaceAll(SPACES, " ").trim();
+  return kept.join("");
+}
+
+function headingLabel(text: string): string {
+  return withoutTags(text).replaceAll(SPACES, " ").trim();
 }
 
 export function postHeadingsIn(post: Element): ReadonlyArray<PostHeading> {

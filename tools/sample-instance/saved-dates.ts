@@ -7,6 +7,7 @@ import type { Ids } from "./seed-types.ts";
 const DATABASE_WAIT_MS = 5000;
 
 const SAVED_DAYS_AGO: ReadonlyMap<string, number> = new Map([
+  ["code", 90],
   ["four-bay", 0],
   ["ups", 0],
   ["wal", 0],
