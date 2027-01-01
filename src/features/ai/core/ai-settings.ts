@@ -63,7 +63,7 @@ async function cliRefusal(
 
   if (selection.kind === "refused") return selection;
 
-  return (await runner.signedIn()) ? null : refusedAi("signed-out");
+  return (await runner.signedIn()) ? null : refusedAi("not-configured");
 }
 
 async function preparedCli(

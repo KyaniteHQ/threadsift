@@ -93,18 +93,13 @@ export function callsOf(root: string, kind: "exec " | " debug prompt-input ") {
     .filter((call) => call.includes(kind));
 }
 
-export function writeFakeCodex(root: string, fake: FakeCodex): string {
+export async function fakeCodex(root: string, fake: FakeCodex) {
   const [bin, installed] = [join(root, "bin"), join(root, "lib/node_modules/codex")];
 
   for (const folder of [bin, installed]) mkdirSync(folder, { recursive: true });
   writeFileSync(join(installed, "codex"), PROGRAM(root, fake), { mode: 0o755 });
   symlinkSync(join(installed, "codex"), join(bin, "codex"));
 
-  return bin;
-}
-
-export async function fakeCodex(root: string, fake: FakeCodex) {
-  const bin = writeFakeCodex(root, fake);
   const cli = await codexCli(
     { path: bin, home: join(root, "home"), dataDir: root },
     new Slots(CAPACITY.codexTasks),

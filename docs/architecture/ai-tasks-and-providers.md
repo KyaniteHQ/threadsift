@@ -4,7 +4,6 @@
 
 - A failure never falls back to another Provider, because the owner chose where the text goes.
 - An executor returns a category and a status, never the output of a failed program, which can hold credentials.
-- A Digest that finds Claude Code or Codex signed out fails with the cause `key-refused`, not with one of its own. The database checks the list of causes, so a new one needs a migration, and a Restore refuses every Export from before it. `provider-unset` shows no service notice.
 - A Provider save opens a Digest job at once for every Item that has no Digest because no Provider was set, so it can use up a plan's limit. Related Items get no backfill, because that spend needs the owner's approval.
 
 ## The task row

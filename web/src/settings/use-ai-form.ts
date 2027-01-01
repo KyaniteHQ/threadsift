@@ -31,7 +31,7 @@ const GROK_BOT_REFUSAL_TEXT: RefusalText = {
 function cliRefusalText(provider: CliProvider, levels: ReadonlyArray<string> = []): RefusalText {
   return {
     "wrong-key": rejectedSentence(provider),
-    "signed-out": signedOutSentence(provider),
+    "not-configured": signedOutSentence(provider),
     ...(levels.length === 0
       ? null
       : { "invalid-effort": filled(AI_TEXT.invalidEffort, { levels: levels.join(", ") }) }),
