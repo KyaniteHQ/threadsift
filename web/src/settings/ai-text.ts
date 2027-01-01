@@ -111,6 +111,7 @@ export const AI_TEXT = {
   unreachable: "Couldn’t reach the provider. Check the container’s network connection.",
   timeout: "The provider took too long to answer. Press Verify again.",
   "not-configured": "Save a provider first.",
+  "signed-out": "The provider isn’t signed in.",
   "bot-error":
     "Grok Bot took the task but reported an error. Check the bot in Grok, then press Verify again.",
   "bot-busy": `Grok Bot already has ${String(GROK_BOT_IN_FLIGHT)} tasks waiting, so Threadsift sent none. Press Verify again later.`,

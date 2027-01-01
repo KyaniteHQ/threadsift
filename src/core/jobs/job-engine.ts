@@ -3,6 +3,7 @@ import type { SQL } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/sqlite-core";
 
 import { CLAIM_MARGIN_MS, JOB_KINDS, jobKindsAbout } from "../contract/job-contract.ts";
+import type { JobKind } from "../contract/job-contract.ts";
 import type { Database } from "../kernel/database.ts";
 import { logFailure, report } from "../kernel/failure-log.ts";
 import { inArray, among } from "../kernel/sql-expressions.ts";
@@ -76,12 +77,19 @@ function isFree(specs: Specs, db: Database) {
   );
 }
 
-function dueIds(specs: Specs, db: Database, now: number, limit: number) {
+function dueIds(
+  specs: Specs,
+  db: Database,
+  now: number,
+  limit: number,
+  without: ReadonlyArray<JobKind> = [],
+) {
+  const wanted = without.length === 0 ? undefined : not(among(jobs.kind, without));
   const first = (which: SQL | undefined) =>
     db
       .select({ id: jobs.id, nextAttemptAt: jobs.nextAttemptAt })
       .from(jobs)
-      .where(and(which, isFree(specs, db)))
+      .where(and(which, wanted, isFree(specs, db)))
       .orderBy(asc(jobs.nextAttemptAt), asc(jobs.id))
       .limit(limit);
   const queued = db.select().from(first(waited(now)).as("queued"));
@@ -173,13 +181,17 @@ async function attempted(
 export function jobEngine(specs: Specs) {
   const fragments = fragmentsOf(specs);
 
+  const claimNext = (db: Database, without: ReadonlyArray<JobKind> = []) =>
+    claim(fragments, db, (now) => inArray(jobs.id, dueIds(specs, db, now, 1, without)));
+
   return {
+    claimNext,
     claimDue: (db: Database, jobId?: number) =>
-      claim(fragments, db, (now) =>
-        jobId === undefined
-          ? inArray(jobs.id, dueIds(specs, db, now, 1))
-          : and(eq(jobs.id, jobId), or(waited(now), expired(now)), isFree(specs, db)),
-      ),
+      jobId === undefined
+        ? claimNext(db)
+        : claim(fragments, db, (now) =>
+            and(eq(jobs.id, jobId), or(waited(now), expired(now)), isFree(specs, db)),
+          ),
     executeClaimed: (ports: JobPorts, job: Readonly<ClaimedRow>) =>
       attempted(ports, job, specs[job.kind]),
     dueIds: (db: Database, now: number, limit: number) => dueIds(specs, db, now, limit),
