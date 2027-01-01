@@ -126,13 +126,14 @@ export async function startedManual(
 
   if (inputs === "restoring") return inputs;
 
-  const { ids, library, cursor } = inputs;
+  const { library, cursor } = inputs;
+  const rest = afterCursor(inputs.ids, cursor);
   const claim = {
     trigger: "manual",
     jobName: null,
     run: crypto.randomUUID(),
     now,
-    ids: ids.length,
+    ids: rest.length,
     slice: "all",
     bound: null,
     cursor,
@@ -147,14 +148,11 @@ export async function startedManual(
 
   if (failure !== null) return manualResult(db, library);
 
-  report("x-check", { phase: "started", trigger: "manual", ids: ids.length });
+  report("x-check", { phase: "started", trigger: "manual", ids: rest.length });
   await underCheckLease(db, now, async (lease) => {
     if (lease.library !== library) return;
 
-    await lookedThrough(
-      { ports, fence: claim, deadline: now + MANUAL_BUDGET_MS, lease },
-      afterCursor(ids, claim.cursor),
-    );
+    await lookedThrough({ ports, fence: claim, deadline: now + MANUAL_BUDGET_MS, lease }, rest);
   });
   return manualResult(db, library);
 }
