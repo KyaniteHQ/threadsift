@@ -137,6 +137,7 @@
 
 ### Fixed
 
+- A Reddit post that was deleted after you saved it keeps its saved title, author and community when you save its link again. Before, the title became “[deleted by user]”.
 - A web address in a title, a Key point, a Highlight or a Note opens the right page from the Item notes of an Export. Backslashes in it led to a wrong one, also when it stood in `<…>`, in `[…]` or between `**`. A bracket in such an address is written as `%5B`. An address with other text right behind it, such as `https://a.b/x<br>y`, can still open a wrong page.
 - Settings shows for a day why an Export failed or was deleted, or until you start a new one or delete the message. Before, the reason was gone after about 12 minutes, so you rarely saw that the nightly check had deleted an Export.
 - The API description is right about two answers: a 429 can mean that a batch is too large for what is left of the daily budget, and a Topic or Tag that loses its last Item is no longer listed.

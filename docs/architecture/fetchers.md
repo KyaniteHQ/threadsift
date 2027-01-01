@@ -35,6 +35,7 @@
 ## Reddit
 
 - Nothing reads the text or the comments of a Reddit post: Reddit's User Agreement forbids scraping without written consent, anonymous `.json` answers 403, and Reddit gives no new API keys. The title, author and community come from its embed service, `oembed`. A plug-in is never asked for a Reddit link.
+- For a deleted post the embed service answers with the title `[deleted by user]`. It counts as no title, so a refresh keeps the saved title, author and community. With a real title, `[account deleted]` still clears the author.
 - The owner can paste the text by hand. A pasted text is as untrusted as a fetched one, and the read of the title never touches it. A new text, or none, ends the Digest of the old one, also one that still runs.
 
 ## X API
