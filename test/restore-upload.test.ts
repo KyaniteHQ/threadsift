@@ -13,6 +13,7 @@ import {
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { rememberFingerprint } from "../web/src/settings/restore-fingerprint.ts";
+import { RESTORE_TEXT } from "../web/src/settings/restore-text.ts";
 import { uploadZip } from "../web/src/settings/restore-upload.ts";
 import type { Progress } from "../web/src/settings/restore-upload.ts";
 import { atClock } from "./clock-fixtures.ts";
@@ -214,6 +215,35 @@ describe("an upload that is not whole or not allowed is refused before the check
     assert.equal(target.database.rowCount("jobs", "kind = 'restore'"), 0);
     assert.deepEqual(await listedKeys(target.core.files, `restores/${String(large.id)}/`), []);
     await cancelled(large.id);
+  });
+
+  it("names the proxy that refuses a part as too large, and restores the same zip once the proxy allows it", async (t) => {
+    const into = await fresh(t);
+    const file = new File([zip.slice()], "export.zip");
+    const proxyAllowing = (limit: number) => (path: string, init: RequestInit) =>
+      init.body instanceof Blob && init.body.size > limit
+        ? new Response("<html><body>413 Request Entity Too Large</body></html>", { status: 413 })
+        : into.request(path, init);
+    const behind = answering(t, proxyAllowing(zip.length - 1));
+    const upload = async () => {
+      const view = await restoreStatus(into);
+
+      return uploadZip(view.database, file, view, {
+        progress: () => {},
+        refresh: async () => ({ kind: "read", view: await restoreStatus(into) }),
+        follow: () => {},
+        reconcile: () => {},
+      });
+    };
+
+    assert.deepEqual(await upload(), { kind: "error", text: RESTORE_TEXT.proxyLimit });
+    assert.match(RESTORE_TEXT.proxyLimit, /proxy .* 32 MiB/u);
+
+    behind(proxyAllowing(RESTORE_PART_BYTES));
+
+    assert.equal(await upload(), null);
+    await restoredDone(into);
+    assert.equal(into.database.rowCount("items"), source.database.rowCount("items"));
   });
 
   it("accepts the same part twice, resumes the upload with the bytes of the parts it lacks and starts once", async (t) => {
