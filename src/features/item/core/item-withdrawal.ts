@@ -135,7 +135,7 @@ export function postTextCut(
       ? []
       : [
           ...reanchoredPost(db, itemId, cut.kept, cut.projection),
-          ...fetchedPartWrites(db, eq(items.id, itemId), cut),
+          ...fetchedPartWrites(db, eq(items.id, itemId), { ...cut, source: "x" }),
         ]),
   ];
 }

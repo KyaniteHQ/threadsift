@@ -25,6 +25,7 @@ export const followUps = (count: number, after = 0): ReadonlyArray<XPost> =>
   numbered(count, (at) => ({
     id: idAfter(after + at + 1),
     repliedTo: at === 0 ? ROOT_ID : idAfter(after + at),
+    repliedToUser: AUTHOR_ID,
     text: `Part ${String(after + at + 2)} of the thread.`,
   }));
 
@@ -59,8 +60,10 @@ function searched(conversation: ReadonlyArray<XPost>, url: Readonly<URL>) {
     ? []
     : [...authors].map((id) => user(id, id === AUTHOR_ID ? AUTHOR : `reader${id}`));
 
+  const named = url.searchParams.get("tweet.fields")?.includes("in_reply_to_user_id") === true;
+
   return searchPage(
-    page.map((each) => post(each)),
+    page.map((each) => post(named ? each : { ...each, repliedToUser: undefined })),
     users,
     from + size < found.length ? String(from + size) : null,
   );

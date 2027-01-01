@@ -40,6 +40,7 @@ const ApiPostSchema = z
       .looseObject({ text: z.string(), entities: EntitiesSchema.optional() })
       .readonly()
       .optional(),
+    in_reply_to_user_id: z.string().optional(),
     referenced_tweets: z.array(ReferenceSchema).readonly().optional(),
     public_metrics: z
       .looseObject({

@@ -24,4 +24,5 @@ saveExact: true
 projectScopedOptionalPeers: true
 verifyDepsBeforeRun: error
 patchedDependencies:
+  defuddle@0.19.13: patches/defuddle@0.19.13.patch
   drizzle-orm@0.45.4: patches/drizzle-orm@0.45.4.patch

@@ -1,13 +1,19 @@
 import { and, eq } from "drizzle-orm";
 
 import {
+  EXPORT_KEEP_MS,
   incompleteFilesOf,
   isShownFailure,
   tallyOf,
 } from "../../../core/contract/export-contract.ts";
 import type { ExportStatus } from "../../../core/contract/export-contract.ts";
+import { isLongAgo } from "../../../core/contract/time-units.ts";
 import { removeExport } from "../../../core/export-runs/export-removal.ts";
-import { OWN_EXPORT, endedExport } from "../../../core/export-runs/export-state.ts";
+import {
+  OWN_EXPORT,
+  endedExport,
+  exportFailureDismissed,
+} from "../../../core/export-runs/export-state.ts";
 import { closeRunJobs } from "../../../core/jobs/job-close.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { rowWithHighestId } from "../../../core/kernel/database.ts";
@@ -23,12 +29,10 @@ function newestOwnExport(db: Database): Promise<ExportRow | null> {
   return rowWithHighestId(db, exportRuns, OWN_EXPORT);
 }
 
-function shown(run: Readonly<ExportRow>): boolean {
-  return (
-    run.state === "running" ||
-    run.state === "ready" ||
-    (run.state === "failed" && isShownFailure(run.failure))
-  );
+function failedStatus({ id, failure, finishedAt }: Readonly<ExportRow>): ExportStatus {
+  return isShownFailure(failure) && !isLongAgo(finishedAt ?? 0, EXPORT_KEEP_MS, Date.now())
+    ? { state: "failed", id, failure }
+    : { state: "none" };
 }
 
 async function readyStatus(db: Database, run: Readonly<ExportRow>): Promise<ExportStatus> {
@@ -77,12 +81,9 @@ export async function exportStatus(db: Database): Promise<ExportStatus> {
       return readyStatus(db, run);
 
     case "failed":
-      return isShownFailure(run.failure)
-        ? { state: "failed", id, failure: run.failure }
-        : { state: "none" };
     case "removing":
     case "expired":
-      return { state: "none" };
+      return failedStatus(run);
     default:
       return run.state satisfies never;
   }
@@ -94,7 +95,7 @@ export async function deleteExport(ports: JobPorts, id: number): Promise<Deleted
   const { db } = ports;
   const run = await newestOwnExport(db);
 
-  if (run === null || !shown(run) || run.id !== id) return "none";
+  if (run === null || run.id !== id) return "none";
 
   if (run.state === "running") {
     const [stopped] = await db.batch([
@@ -103,9 +104,13 @@ export async function deleteExport(ports: JobPorts, id: number): Promise<Deleted
     ]);
 
     if (stopped.length > 0) return "deleted";
+  } else if (run.state !== "ready" && failedStatus(run).state === "none") {
+    return "none";
   }
 
-  await removeExport(ports, run.id);
+  if (run.state !== "expired") await removeExport(ports, run.id);
+
+  await exportFailureDismissed(db, run.id);
 
   return "deleted";
 }

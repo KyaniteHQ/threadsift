@@ -63,8 +63,8 @@ export async function storedVersions(db: Database, id: number) {
   return row;
 }
 
-export async function indexed({ core }: Instance): Promise<void> {
-  const rebuilt = await searchRebuilt(core, sql`1`);
+export async function indexed({ core }: Instance, which = sql`1`): Promise<void> {
+  const rebuilt = await searchRebuilt(core, which);
   const [first, ...rest] = rebuilt?.writes ?? [];
 
   assert.ok(first !== undefined, "the search index is built again over the stored Items");
