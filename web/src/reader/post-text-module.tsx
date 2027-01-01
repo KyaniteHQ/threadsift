@@ -1,6 +1,7 @@
 import { use } from "react";
 import type { ComponentProps, ReactElement } from "react";
 
+import { NOTHING } from "../../../src/core/contract/nothing.ts";
 import { unavailable } from "../base/module-unavailable.ts";
 import { HighlightAction } from "./HighlightAction.tsx";
 import { useSpans } from "./highlights-context.ts";
@@ -10,21 +11,23 @@ interface PostTextExports {
   readonly PostText: typeof PostText;
 }
 
-let loaded: PostTextExports | null = null;
+function readAtOnce<Value>(promise: Promise<Value>): Promise<Value> {
+  void promise.then((value) => Object.assign(promise, { status: "fulfilled", value }), NOTHING);
 
-const loading: Promise<PostTextExports> = import("./PostText.tsx").then((module) => {
-  loaded = module;
+  return promise;
+}
 
-  return module;
-}, unavailable);
+const loading: Promise<PostTextExports> = readAtOnce(import("./PostText.tsx").catch(unavailable));
 
-const ready = loading.then(
-  () => true,
-  () => false,
+const ready = readAtOnce(
+  loading.then(
+    () => true,
+    () => false,
+  ),
 );
 
 export function useTextReady(needed: boolean): boolean {
-  return !needed || loaded !== null || use(ready);
+  return !needed || use(ready);
 }
 
 export function PostTextView({
@@ -33,7 +36,7 @@ export function PostTextView({
 }: Readonly<
   Omit<ComponentProps<PostTextExports["PostText"]>, "spans"> & { targetKey: string }
 >): ReactElement {
-  const { PostText } = loaded ?? use(loading);
+  const { PostText } = use(loading);
   const spans = useSpans(targetKey);
 
   return (
