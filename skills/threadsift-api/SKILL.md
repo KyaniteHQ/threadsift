@@ -55,7 +55,7 @@ ts POST /items/batch --data '{"links": [{"url": "https://example.com/a"}, {"url"
 - 201 is a new Item, 200 one that the library held. `"unchanged": true` means that the library holds the page under another spelling of the link, such as `http` or a final slash: that Item stays as it is, and only a page sent for an Item without content fills it. Otherwise Threadsift fetches a held link again, and a new text brings a new Digest, which replaces a corrected title, Topic and Tags. The Item's `status` is `processing` until the text is there: read the Item again after some seconds when you need it.
 - 202 means that the site did not open now. Threadsift tries again by itself, so leave it and tell the person.
 - 400 with `code` `gone` means that nothing answers at this address. Ask for the right link.
-- A batch takes 100 links and answers one `outcome` for each: `added`, `known` or `refused`. A `known` link changes nothing.
+- A batch takes 100 links and answers one `outcome` for each: `added`, `known` or `refused`. A `known` link changes nothing. A `refused` link with `code` `waiting` or `unopened` is not lost: Threadsift tries it again by itself, so leave it. With `gone`, ask for the right link.
 - 429 means that today's budget of this token is spent. It starts again at 00:00 UTC.
 - 429 or 503 can stop a batch after its first links were saved. Sending the same batch again later is safe.
 
