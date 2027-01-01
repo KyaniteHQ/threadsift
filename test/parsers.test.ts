@@ -146,6 +146,15 @@ describe("the parsers turn literal input into the values the library stores", ()
   });
 });
 
+it("gives no author when a page names only the number of an account", async () => {
+  const page = HTML.replace(
+    '<meta name="author" content="Ada Example">',
+    '<meta property="article:author" content="262588213843476">',
+  );
+
+  assert.equal((await readArticle(page, "https://gist.github.com/ada/1")).author, null);
+});
+
 it("bounds extracted titles without splitting a character", async () => {
   const title = "🌿".repeat(3000);
   const html = HTML.replace("Backing up SQLite safely", title);
