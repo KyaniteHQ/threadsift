@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
@@ -9,6 +9,7 @@ import { markAttemptsSpent } from "../src/core/digest-state/digest-marker.ts";
 import { owedDigest } from "../src/core/digest-state/digest-opening.ts";
 import {
   DIGEST_VIEW_COLUMNS,
+  aheadDigestDeletes,
   digestOn,
   hasAheadDigest,
   hasCurrentDigest,
@@ -168,6 +169,25 @@ describe("the state of the Digests", () => {
       (await shown("stored")).map(({ id }) => id),
       [older, same, ahead],
     );
+  });
+
+  it("drops a Digest of a text that is still to be saved together with its Tags, and no other", async () => {
+    const [same, ahead] = [await digested(1), await digested(2)];
+
+    rows().script(`
+      insert into tags (id, key, name) values (1, 'shared', 'Shared');
+      insert into item_tags (item_id, tag_id) values (${String(same)}, 1), (${String(ahead)}, 1);
+    `);
+
+    for (const id of [same, ahead]) {
+      await stored.db.batch(aheadDigestDeletes(stored.db, { id: sql`${id}`, generation: sql`1` }));
+    }
+
+    assert.deepEqual(
+      (await shown("stored")).map(({ id }) => id),
+      [same],
+    );
+    assert.deepEqual(rows().rows(IdSchema, "select item_id as id from item_tags"), [{ id: same }]);
   });
 
   it("fails with the reason of the last attempt, not of an earlier one", async () => {
