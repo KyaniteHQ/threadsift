@@ -154,6 +154,35 @@ describe("the built Worker", () => {
     );
   });
 
+  it("streams a daily copy of more than 5 MiB to the bucket in parts of a known length", async () => {
+    const before = (await answerOf(await fetch("https://recorder.test/"), SentSchema)).length;
+
+    await env.DB.prepare(
+      "update items set post_text = replace(hex(zeroblob(85000)), '00', 'A long line of text. ')",
+    ).all();
+    await env.DB.prepare("update exports set copy_layout = ''").all();
+    await env.DB.prepare("delete from scheduled_runs").all();
+    await exports.default.scheduled({ cron: "* * * * *" });
+
+    await expect
+      .poll(async () => (await lastGoodCopy(call))?.bytes ?? 0, { timeout: JOB_WAIT_MS })
+      .toBeGreaterThan(5 * 1024 * 1024);
+
+    const sent = (await answerOf(await fetch("https://recorder.test/"), SentSchema)).slice(before);
+    const lengths = sent
+      .filter(({ method, url }) => method === "PUT" && new URL(url).searchParams.has("partNumber"))
+      .map(({ length }) => Number(length));
+
+    expect(lengths.length).toBe(2);
+    expect(lengths[0]).toBe(5 * 1024 * 1024);
+    expect(lengths.reduce((sum, length) => sum + length, 0)).toBe(
+      (await lastGoodCopy(call))?.bytes,
+    );
+    expect(sent.map(({ authorization }) => authorization?.slice(0, 16))).toStrictEqual(
+      sent.map(() => "AWS4-HMAC-SHA256"),
+    );
+  });
+
   it("does not follow a redirect, so a token never reaches the second host", async () => {
     const answer = await verifiedXApiToken(call, "redirected-token");
 

@@ -146,7 +146,7 @@ Run step 10. The step is done when the diff shows only `updated_at`.
 Threadsift can put an Export of the whole library, pictures included, in a bucket of your own once a day. The steps use Cloudflare R2 as the example. Another service must speak the S3 protocol, take the bucket name in the path after an address that has no path of its own, accept AWS signature version 4 for the region `us-east-1`, and accept an upload whose content is not signed. Threadsift keeps at least the newest 7 good copies. An older one goes once it is more than a week old, but after the library lost half of its Items or more, the fullest copy stays until it is 30 days old. An empty library is not copied, so the newest 7 copies from before stay. An update that changes the database starts a new copy at once.
 
 1. Create a private bucket for these copies only, in another place than the Instance if you can. The zips are not encrypted, and they hold your whole library, but no saved secret, owner key or agent token.
-2. Create an access key that can read, write, delete and list objects in that bucket and nothing else. Without the right to list, some services answer "forbidden" for an object that does not exist yet, and the copy fails.
+2. Create an access key that can read, write, delete and list objects in that bucket and nothing else. Without the right to list, some services answer "forbidden" for an object that does not exist yet, and the copy fails. Where rights have S3 names, also give `s3:AbortMultipartUpload`. Without it a copy goes up in one request.
 3. Give the Instance these four values:
 
    | Name | Value |
@@ -162,7 +162,9 @@ Threadsift can put an Export of the whole library, pictures included, in a bucke
 
 Settings says so when a copy fails or when there has been no good copy for some days. After a failure Threadsift tries again by itself, and the good copies stay.
 
-A copy goes up in one request of at most 9 minutes, and most services take at most 5 GB in one request. A library with a larger zip gets no Daily copy.
+A zip of more than 5 MiB goes up in parts, over as many minutes or hours as it needs, and a restart in between does not start it again. The line must send at least 10 KB a second. If the bucket or the key does not take parts, the zip goes up in one request instead, which must end within 9 minutes and which most services limit to 5 GB.
+
+Cloudflare R2 removes an unfinished upload after 7 days. A copy that needs longer, such as 18 GB at 30 KB a second, succeeds only when you raise that limit in the bucket's lifecycle rules. On another service, add a lifecycle rule that aborts unfinished uploads after 7 days. Threadsift aborts its own, but not one that was under way when you changed the bucket or removed the four values.
 
 **Bring a copy back.** Download the zip from the bucket and upload it under **Settings**, **Backup**, **Restore** of an Instance with an empty library. The Instance must run a build with the same database as the one that made the copy, so note which version you run, and restore first and update afterwards. The last build that restores a zip from before the change to one Digest form has the image tag `sha-0bc2eac083606212f7a1215d2a0835ea41d97e41`. Start that image on an empty data volume, restore the zip, stop it, and start the new image on the same volume: the start converts the library. On Cloudflare, deploy that commit as a new Worker, restore, and deploy the new release to the same Worker. A new Instance of the current release can have the four values before the Restore, because it copies nothing while its library is empty. Give an Instance of an earlier build, such as the one above, the four values only after the Restore. It copies its empty library within a minute, and the newest zip in the bucket is then an empty one: take the zip that was made before that Instance started.
 

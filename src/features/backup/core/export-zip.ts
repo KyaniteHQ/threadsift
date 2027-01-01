@@ -1,6 +1,7 @@
 import { tallyOf } from "../../../core/contract/export-contract.ts";
 import { exportPieceKey, exportTailKey } from "../../../core/contract/file-keys.ts";
 import type { ExportPiece } from "../../../core/contract/file-keys.ts";
+import type { ByteRange } from "../../../core/kernel/file-store.ts";
 import type { ExportRow, JobRow } from "../../../core/schema/schema.ts";
 import type { BuiltSlice } from "./export-slice.ts";
 import { dosTimeOf, endOfArchive, packFiles } from "./zip.ts";
@@ -52,15 +53,43 @@ export function zipSize(
   return run.dataBytes + run.dirBytes + run.tailBytes;
 }
 
+export interface StoredRange {
+  readonly key: string;
+  readonly range?: ByteRange;
+}
+
+interface ZipObject {
+  readonly key: string;
+  readonly bytes: number;
+}
+
 export interface StoredZip {
-  readonly keys: ReadonlyArray<string>;
+  readonly ranges: ReadonlyArray<StoredRange>;
   readonly size: number;
+  readonly objects: ReadonlyArray<ZipObject> | null;
+}
+
+export function rangesOf(
+  objects: ReadonlyArray<ZipObject>,
+  { offset, length }: ByteRange,
+): ReadonlyArray<StoredRange> {
+  const end = offset + length;
+  let start = 0;
+
+  return objects.flatMap(({ key, bytes }) => {
+    const from = Math.max(offset - start, 0);
+    const upto = Math.min(end - start, bytes);
+
+    start += bytes;
+
+    return upto > from ? [{ key, range: { offset: from, length: upto - from } }] : [];
+  });
 }
 
 export function storedZip(
   run: Readonly<Pick<ExportRow, "id" | "tally" | "dataBytes" | "dirBytes" | "tailBytes">>,
 ): StoredZip | null {
-  const { generations } = tallyOf(run);
+  const { generations, pieces } = tallyOf(run);
   const tail = generations.at(-1);
 
   if (tail === undefined) return null;
@@ -68,8 +97,17 @@ export function storedZip(
   const named = (piece: ExportPiece) =>
     generations.map((generation, at) => exportPieceKey(run.id, piece, at + 1, generation));
 
+  const keys = [...named("part"), ...named("dir"), exportTailKey(run.id, tail)];
+  const lengths = [
+    ...pieces.map(({ data }) => data),
+    ...pieces.map(({ directory }) => directory),
+    run.tailBytes,
+  ];
+  const objects = keys.map((key, at) => ({ key, bytes: lengths[at] ?? 0 }));
+
   return {
-    keys: [...named("part"), ...named("dir"), exportTailKey(run.id, tail)],
+    ranges: keys.map((key) => ({ key })),
     size: zipSize(run),
+    objects: pieces.length === generations.length ? objects : null,
   };
 }

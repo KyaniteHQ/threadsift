@@ -9,9 +9,11 @@ import {
   DAILY_COPY,
   EXPORT_ENDED,
   NEWEST_EXPORT,
+  UPLOAD_ID,
   copiesReplaced,
   copyRemoved,
   openedCopy,
+  uploadForgotten,
 } from "../../../core/export-runs/export-state.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { enqueueRows } from "../../../core/jobs/job-rows.ts";
@@ -21,7 +23,7 @@ import { evenIfOvertaken, guardHolds } from "../../../core/kernel/guards.ts";
 import { longAgo } from "../../../core/kernel/sql-expressions.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import { exportRuns } from "../../../core/schema/schema.ts";
-import { deleteObject } from "./copy-bucket.ts";
+import { deleteObject, uploadAborted } from "./copy-bucket.ts";
 import { checkNewestCopy } from "./daily-copy-check.ts";
 import {
   COPY_HOLDS_SOMETHING,
@@ -40,14 +42,36 @@ const DELETIONS_TOGETHER = 10;
 
 const NAME_BYTES = 12;
 
-async function deleteOwedCopies(
+async function abortLeftUploads(
   { db, network }: JobPorts,
   bucket: CopyBucket,
-  now: number,
+  { left, now }: Readonly<{ left: SQL; now: number }>,
 ): Promise<void> {
+  const uploads = await db
+    .select({ id: exportRuns.id, url: exportRuns.copyUrl, uploadId: UPLOAD_ID })
+    .from(exportRuns)
+    .where(left)
+    .orderBy(sql`random()`)
+    .limit(DELETIONS_TOGETHER);
+
+  await Promise.all(
+    uploads.map(({ id, url, uploadId }) =>
+      bestEffort({ event: "daily-copy-upload-not-aborted", fields: { exportId: id } }, async () => {
+        if (url === null || uploadId === null) return;
+
+        await uploadAborted(network, bucket, { url, id: uploadId });
+        await uploadForgotten(db, { id, uploadId }, now);
+      }),
+    ),
+  );
+}
+
+async function deleteOwedCopies(ports: JobPorts, bucket: CopyBucket, now: number): Promise<void> {
+  const { db, network } = ports;
   const { copyState } = exportRuns;
   const replaced = isReplaced(bucket, now);
   const owed = sql`${inBucket(bucket)} and ((${copyState} = 'removing' and ${replaced}) or (${copyState} = 'open' and ${EXPORT_ENDED}))`;
+  const left = sql`${inBucket(bucket)} and ${EXPORT_ENDED} and ${UPLOAD_ID} is not null`;
   const [, claimed] = await db.batch([
     evenIfOvertaken(copiesReplaced(db, replaced, now)),
     claimingRun(
@@ -55,11 +79,15 @@ async function deleteOwedCopies(
       DELETION_TASK,
       now,
       HOUR_MS,
-      sql`exists (select 1 from ${exportRuns} where ${owed})`,
+      sql`exists (select 1 from ${exportRuns} where (${owed}) or (${left}))`,
     ),
   ]);
 
   if (claimed.length === 0) return;
+
+  await bestEffort({ event: "daily-copy-uploads-not-read", fields: {} }, () =>
+    abortLeftUploads(ports, bucket, { left, now }),
+  );
 
   const copies = await db
     .select({ id: exportRuns.id, url: exportRuns.copyUrl })
