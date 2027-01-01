@@ -208,6 +208,9 @@ describe("the notices of the library page", () => {
     for (let time = 0; time < 3; time += 1) ended("failed", "no-json", "related_pick");
     failed(3);
     assert.deepEqual(await sorting(), []);
+    instance.database.exec(
+      "insert into ai_tasks (kind, inputs, input_revision, executor, deadline, state, purpose) select 'digest', '{}', 0, 'provider', 0, 'done', 'work' from json_each('[' || replace(hex(zeroblob(1500)), '00', '0,') || '0]'), (select 1 union all select 2)",
+    );
     await saveProvider(instance);
     assert.partialDeepStrictEqual(await sorting(), [
       { notice: "tidy" },

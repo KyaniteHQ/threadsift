@@ -16,7 +16,8 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 ## waiting-links
 
 - A try first writes a new `claim` into the row (`tryBegun`, `dueTries`). Every later write of that try carries `tryStands` in its guard. It holds while the row still has the claim and the Library is the same, so a late answer changes nothing after a newer try, a removal or a Restore.
-- `waitingLinksRemoved` goes into the batch that adds the Item or the Short-link alias. `itemInsert` calls it for the key and the sent address of an Item, `save-link.ts` for the pasted link and the address that Fix address replaces, and `knownItems` and `heldItem` for a held Item that stays as it is.
+- `waitingLinksSaved` goes into the batch that adds an Item. It removes the rows of the sent address, and each row whose own address or `leads_to` is a spelling of the key. `leads_to` is the last known address behind a short link, so a later try that gets no answer keeps it. It is null when nobody saw the short link lead anywhere.
+- `waitingLinksRemoved` removes the rows of the given addresses only. `save-link.ts` calls it for the pasted link and the address that Fix address replaces, and `knownItems` and `heldItem` for a held Item that stays as it is.
 - A row can stand under an older key of its address. The functions that begin a try, and that remove, replace or read a row, take the address and find the row themselves, so give them the address and never a key.
 - `waitingLinkReplaced` runs after the write of the new address in the same batch, and removes the old row only while the new address has one.
 - `storedUnopened` writes a row only while no Item holds the address or another spelling of it and no alias holds the address, and checks that inside the statement.
@@ -62,7 +63,7 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 - `sessionIsLive` goes into the guard of the write. A session that ended after the last read then changes nothing.
 - `confirmOwner` checks the owner key once and gives `still`, the same question for the guard of the write: this owner key, this session.
 - A write that replaces the owner key carries `removeAllPasskeys`.
-- `addedWithinBudget` and `groupWithinBudget` refuse the batch when the Daily budget is spent. Call them inside `withinBudget` or `budgetAnswered`, which turn that error into an answer.
+- `addedWithinBudget` and `groupWithinBudget` refuse the batch when the Daily budget is spent. Call them inside `withinBudget` or `budgetAnswered`, which turn that error into an answer. They also raise `added_count`, in a write before the insert that counts only the keys that no Item holds. A delete lowers nothing. `addedToday` is the one reader: it takes the count when `added_day` is today, and otherwise counts the Items of today, which is right until the first save of the day. `added_day` never moves back, so a save that began before midnight cannot wipe the count of the new day.
 
 ## catalog and related
 

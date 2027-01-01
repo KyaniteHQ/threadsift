@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { BudgetRefusalSchema } from "../src/core/contract/error-wire.ts";
 import { parseLink } from "../src/core/contract/links.ts";
+import { DAY_MS } from "../src/core/contract/time-units.ts";
 import { createAgentToken } from "./agent-token.ts";
 import { storedItems } from "./batch-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";
@@ -16,6 +17,8 @@ import {
   nextMidnight,
   xLink,
 } from "./token-budget-fixtures.ts";
+
+const other = (number: number) => xLink(number).replace("https://x.com", "http://twitter.com");
 
 describe("an agent token adds up to its daily budget of Items and no more", () => {
   let instance: Instance;
@@ -111,6 +114,89 @@ describe("an agent token adds up to its daily budget of Items and no more", () =
         );
         assert.equal((await budgetOf(instance, token.id)).added, 1);
         assert.equal((await instance.send("GET", "/api/imports/cut")).status, 404);
+      },
+    );
+  });
+
+  const removeNewest = async () => {
+    const id = storedItems(instance).at(-1)?.id;
+
+    assert.equal((await instance.send("DELETE", `/api/v1/items/${String(id)}`)).status, 204);
+  };
+
+  it("gives no place back for an Item that is deleted, until the next day", async () => {
+    const noon = Math.ceil(Date.now() / DAY_MS) * DAY_MS + DAY_MS / 2;
+    const token = await createAgentToken(instance, "budget agent", { dailyBudget: 2 });
+    const added = (number: number, now: number) =>
+      atClock(
+        () => now,
+        async () => (await addLink(instance, token, number)).status,
+      );
+
+    assert.equal(await added(61, noon), 201);
+    await removeNewest();
+    assert.equal(await added(61, noon), 201);
+    await removeNewest();
+    assert.equal(await added(62, noon), 429);
+    assert.deepEqual(
+      await atClock(
+        () => noon,
+        () => budgetOf(instance, token.id),
+      ),
+      { kind: "spent", limit: 2, added: 2 },
+    );
+    assert.equal(await added(62, noon + DAY_MS), 201);
+    await removeNewest();
+    assert.equal(await added(63, noon), 201, "a late save of the day before counts for that day");
+    assert.deepEqual(
+      await atClock(
+        () => noon + DAY_MS,
+        () => budgetOf(instance, token.id),
+      ),
+      { kind: "within", limit: 2, added: 1 },
+    );
+  });
+
+  it("starts from the Items of today on the day of the update", async () => {
+    const now = Date.now();
+    await atClock(
+      () => now,
+      async () => {
+        const token = await createAgentToken(instance, "budget agent", { dailyBudget: 3 });
+
+        await addBatch(instance, token, [65, 66]);
+        instance.database.exec("update agent_tokens set added_day = null, added_count = 0");
+        assert.equal((await budgetOf(instance, token.id)).added, 2);
+        assert.equal((await addLink(instance, token, 67)).status, 201);
+        await removeNewest();
+        assert.equal((await budgetOf(instance, token.id)).added, 3);
+      },
+    );
+  });
+
+  it("counts each new link of a list once, and none that the library holds, also under another spelling", async () => {
+    const now = Date.now();
+    await atClock(
+      () => now,
+      async () => {
+        const token = await createAgentToken(instance, "budget agent", { dailyBudget: 20 });
+        const list = (urls: ReadonlyArray<string>) =>
+          instance.sendWithToken(token.value, "POST", "/api/v1/items/batch", {
+            links: urls.map((url) => ({ url })),
+          });
+
+        await addLink(instance, token, 71);
+        assert.equal(
+          (await list([xLink(72), xLink(72), other(72), other(71), xLink(71), xLink(73)])).status,
+          200,
+        );
+        assert.equal((await budgetOf(instance, token.id)).added, 3);
+        await list([other(72), xLink(73)]);
+        await addLink(instance, token, 73);
+        await instance.sendWithToken(token.value, "POST", "/api/v1/items", { url: other(73) });
+        assert.equal((await budgetOf(instance, token.id)).added, 3);
+        await Promise.all([addLink(instance, token, 74), list([xLink(74), xLink(75)])]);
+        assert.equal((await budgetOf(instance, token.id)).added, 5);
       },
     );
   });

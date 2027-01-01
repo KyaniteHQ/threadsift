@@ -49,11 +49,11 @@ describe("Settings shows what the bot last reported about its install", () => {
     assert.deepEqual((await updateView(instance)).bot, { state: "unreported" });
 
     const reports: ReadonlyArray<readonly [BotState["state"], BotInstallReport]> = [
-      ["current", { version: expected, skill: expected, refused: null }],
-      ["skill-waits", { version: expected, skill: older, refused: null }],
       ["waits", { version: older, skill: older, refused: null }],
       ["waits", { version: older, skill: older, refused: older }],
       ["refused", { version: older, skill: older, refused: expected }],
+      ["current", { version: expected, skill: expected, refused: null }],
+      ["skill-waits", { version: expected, skill: older, refused: null }],
       ["ahead", { version: newer, skill: newer, refused: null }],
     ];
     const seen: Array<BotState> = [];
@@ -77,7 +77,26 @@ describe("Settings shows what the bot last reported about its install", () => {
     );
   });
 
+  it("keeps the newer report when an older one arrives late, and takes the expected release after a newer one", async () => {
+    const report = (version: string) =>
+      instance.sendWithToken(token, "PUT", REPORT_PATH, { version, skill: version, refused: null });
+
+    assert.equal((await report(newer)).status, 200);
+
+    const before = await updateView(instance);
+
+    assert.equal((await report(older)).status, 200);
+    assert.deepEqual(await updateView(instance), before);
+    await report(expected);
+    assert.equal((await updateView(instance)).bot.state, "current");
+    await report("bot-v9");
+    assert.equal((await updateView(instance)).bot.state, "current");
+  });
+
   it("compares releases as numbers, so bot-v9 is older than a release with two digits", async () => {
+    token = await botToken(instance);
+    assert.deepEqual((await updateView(instance)).bot, { state: "unreported" });
+
     const report = { version: "bot-v9", skill: "bot-v9", refused: null };
 
     assert.ok(releaseNumber(expected) > 9);

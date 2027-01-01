@@ -14,6 +14,7 @@ import { startedAhead } from "../../../core/kernel/in-order.ts";
 import { storedAddresses } from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import type { Change } from "../../../core/library-hold/change.ts";
 import { unlessHeld } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { agentTokens, itemAliases, items } from "../../../core/schema/schema.ts";
@@ -72,41 +73,77 @@ export function tokensWithRoom(db: Database, now: number) {
   return db.select({ id: agentTokens.id }).from(agentTokens).where(unlimitedOr(roomLeft));
 }
 
-export function countedWithinBudget(
-  db: Database,
-  { addedByToken, savedAt, normalizedUrls }: Adding,
-): ReadonlyArray<BatchItem<"sqlite">> {
-  if (addedByToken === null) return [];
-
-  const day = startOfUtcDay(savedAt);
-  const sent = JSON.stringify([...new Set(normalizedUrls)]);
-  const added = sql`(select count(*) from json_each(${sent}) as sent where not exists (select 1 from ${items} where ${items.normalizedUrl} = sent.value))`;
-  const total = sql<number>`${addedToday(db, savedAt)} + ${added}`;
-  const tokenWithin = exists(
+function tokenWithin(db: Database, tokenId: number, limitHolds: SQL) {
+  return exists(
     db
       .select({ one: sql`1` })
       .from(agentTokens)
-      .where(
-        and(
-          eq(agentTokens.id, addedByToken),
-          unlimitedOr(sql`${total} <= ${agentTokens.dailyBudget}`),
-        ),
-      ),
+      .where(and(eq(agentTokens.id, tokenId), unlimitedOr(limitHolds))),
   );
+}
+
+function newAmong(normalizedUrls: ReadonlyArray<string>): SQL {
+  const sent = JSON.stringify([...new Set(normalizedUrls)]);
+
+  return sql`(select count(*) from json_each(${sent}) as sent where not exists (select 1 from ${items} where ${items.normalizedUrl} = sent.value))`;
+}
+
+function addedCounted(db: Database, tokenId: number, { savedAt, normalizedUrls }: Adding) {
+  const day = startOfUtcDay(savedAt);
+  const added = newAmong(normalizedUrls);
+
+  return db
+    .update(agentTokens)
+    .set({ addedDay: day, addedCount: sql`${addedToday(db, savedAt)} + ${added}` })
+    .where(
+      and(
+        eq(agentTokens.id, tokenId),
+        or(isNull(agentTokens.addedDay), lte(agentTokens.addedDay, day)),
+        sql`${added} > 0`,
+      ),
+    );
+}
+
+type Statements = ReadonlyArray<BatchItem<"sqlite">>;
+
+export function addedWithinBudget(
+  db: Database,
+  adding: Adding,
+  insert: BatchItem<"sqlite">,
+): Statements {
+  const { addedByToken, savedAt, normalizedUrls } = adding;
+
+  if (addedByToken === null) return [insert];
+
+  const added = newAmong(normalizedUrls);
+  const roomLeft = sql`${addedToday(db, savedAt)} + ${added} <= ${agentTokens.dailyBudget}`;
 
   return [
-    insertGuard(db, sql`${added} = 0 or ${tokenWithin}`, "budget"),
-    db
-      .update(agentTokens)
-      .set({ addedDay: day, addedCount: total })
-      .where(
-        and(
-          eq(agentTokens.id, addedByToken),
-          or(isNull(agentTokens.addedDay), lte(agentTokens.addedDay, day)),
-          sql`${added} > 0`,
-        ),
-      ),
+    insertGuard(db, sql`${added} = 0 or ${tokenWithin(db, addedByToken, roomLeft)}`, "budget"),
+    addedCounted(db, addedByToken, adding),
+    insert,
   ];
+}
+
+export function groupWithinBudget<Result>(
+  db: Database,
+  adding: Adding,
+  group: Change<Result>,
+): Change<Result> {
+  const { addedByToken, savedAt } = adding;
+
+  if (addedByToken === null) return group;
+
+  const notPassed = sql`${addedToday(db, savedAt)} <= ${agentTokens.dailyBudget}`;
+
+  return {
+    ...group,
+    writes: [
+      addedCounted(db, addedByToken, adding),
+      ...group.writes,
+      insertGuard(db, tokenWithin(db, addedByToken, notPassed), "budget"),
+    ],
+  };
 }
 
 async function refusedBudget(
