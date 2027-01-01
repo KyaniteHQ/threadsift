@@ -2,6 +2,7 @@ import { parseHTML } from "linkedom";
 import { z } from "zod";
 
 import { baseOf, replaceMedia } from "../contract/article-media.ts";
+import { fillTableSpans } from "../contract/article-tables.ts";
 import { collapsed } from "../contract/format.ts";
 import {
   MAX_ARTICLE_DEPTH,
@@ -158,6 +159,7 @@ export async function readArticle(html: string, url: string): Promise<ArticleRea
   const pageTitle = titleIn(document);
 
   replaceMedia(document, baseOf(document, url));
+  fillTableSpans(document);
 
   const { extractArticle } = await import("./article-extractor.ts");
   const result = await extractArticle(document, url);
