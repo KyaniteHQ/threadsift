@@ -67,7 +67,10 @@ export function queuedGroup(
     before: added.before,
     writes: [
       ...added.writes,
-      waitingLinksRemoved(db, normalizedUrls),
+      waitingLinksRemoved(
+        db,
+        group.flatMap(({ paste, link }) => [link.normalizedUrl, paste.originalUrl]),
+      ),
       ...linkPartWrites(
         db,
         group.map(({ paste, link }) => ({ ...link, originalUrl: paste.originalUrl })),

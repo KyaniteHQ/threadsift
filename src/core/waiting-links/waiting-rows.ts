@@ -8,6 +8,7 @@ import {
   isNull,
   lt,
   lte,
+  not,
   notExists,
   or,
   sql,
@@ -15,15 +16,19 @@ import {
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
+import { itemAddressFor } from "../contract/link-place.ts";
+import { spellingsOf } from "../contract/link-spellings.ts";
+import { keyWithoutRoute, parseLink } from "../contract/links.ts";
 import type { WaitingState } from "../contract/waiting-contract.ts";
 import type { Database } from "../kernel/database.ts";
 import { holdsNoRow } from "../kernel/guards.ts";
+import { heldSpellings } from "../kernel/link-naming.ts";
 import { among, inArray } from "../kernel/sql-expressions.ts";
 import type { Change } from "../library-hold/change.ts";
 import { LIBRARY_CHANGED, libraryRead, showsLibrary } from "../library-hold/library-identity.ts";
 import type { LibraryChanged, ShownLibrary } from "../library-hold/library-identity.ts";
 import { heldBatch, holdsNoRestore } from "../library-hold/restore-hold.ts";
-import { agentTokens, itemAliases, items, waitingLinks } from "../schema/schema.ts";
+import { agentTokens, itemAliases, waitingLinks } from "../schema/schema.ts";
 import { TRIES_END_MS, TRY_LEASE_MS, nextTryOf } from "./waiting-tries.ts";
 
 const corrected = alias(waitingLinks, "corrected");
@@ -33,6 +38,7 @@ type DayStart = number | null;
 export interface LinkClaim {
   readonly claim: string;
   readonly claimed: ReadonlyMap<string, DayStart>;
+  readonly storedKeys: ReadonlyMap<string, string>;
   readonly library: ShownLibrary;
 }
 
@@ -44,7 +50,35 @@ export interface Unopened {
   readonly addedByToken: number | null;
 }
 
-export function tryBegun(db: Database, normalizedUrls: ReadonlyArray<string>): Change<LinkClaim> {
+type StoredRow = Readonly<Pick<typeof waitingLinks.$inferSelect, "normalizedUrl" | "typedUrl">>;
+
+function claimedKeys(rows: ReadonlyArray<StoredRow & { readonly dayStartedAt?: DayStart }>) {
+  return {
+    claimed: new Map(rows.map((row) => [row.normalizedUrl, row.dayStartedAt ?? null])),
+    storedKeys: new Map(
+      rows.map(({ typedUrl, normalizedUrl }) => [parseLink(typedUrl).normalizedUrl, normalizedUrl]),
+    ),
+  };
+}
+
+export function waitingKeyOf({ storedKeys }: LinkClaim, normalizedUrl: string): string {
+  return storedKeys.get(normalizedUrl) ?? normalizedUrl;
+}
+
+function waitsFor(addresses: ReadonlyArray<string>): SQL {
+  const keys = addresses.map((address) => parseLink(address).normalizedUrl);
+  const routed = addresses.filter((address, at) => keyWithoutRoute(address) !== keys[at]);
+  const exact = among(waitingLinks.normalizedUrl, keys);
+
+  if (routed.length === 0) return exact;
+
+  const oldKeys = routed.map((address) => keyWithoutRoute(address));
+  const typed = routed.map((address) => itemAddressFor(address, "owner"));
+
+  return sql`(${exact} or (${among(waitingLinks.normalizedUrl, oldKeys)} and ${among(waitingLinks.typedUrl, typed)}))`;
+}
+
+export function tryBegun(db: Database, addresses: ReadonlyArray<string>): Change<LinkClaim> {
   const claim = crypto.randomUUID();
   const leased = Date.now() + TRY_LEASE_MS;
   const library = libraryRead(db);
@@ -54,44 +88,45 @@ export function tryBegun(db: Database, normalizedUrls: ReadonlyArray<string>): C
       claim,
       nextTryAt: sql`case when ${waitingLinks.nextTryAt} is not null then ${leased} end`,
     })
-    .where(among(waitingLinks.normalizedUrl, normalizedUrls))
-    .returning({ normalizedUrl: waitingLinks.normalizedUrl });
+    .where(waitsFor(addresses))
+    .returning({ normalizedUrl: waitingLinks.normalizedUrl, typedUrl: waitingLinks.typedUrl });
 
   return {
     before: [],
     writes: [library, claimed],
     read: (resultOf) => ({
       claim,
-      claimed: new Map(resultOf(claimed).map(({ normalizedUrl }) => [normalizedUrl, null])),
+      ...claimedKeys(resultOf(claimed)),
       library: resultOf(library)[0]?.value ?? "",
     }),
   };
 }
 
-export function tryStands(
-  { claim, claimed, library }: LinkClaim,
-  normalizedUrls: ReadonlyArray<string>,
-): SQL {
-  const mine = [...new Set(normalizedUrls)].filter((key) => claimed.has(key));
+export function tryStands(trying: LinkClaim, normalizedUrls: ReadonlyArray<string>): SQL {
+  const { claim, claimed, library } = trying;
+  const keys = normalizedUrls.map((key) => waitingKeyOf(trying, key));
+  const mine = [...new Set(keys)].filter((key) => claimed.has(key));
   const standing = sql`(select count(*) from ${waitingLinks} where ${waitingLinks.claim} = ${claim} and ${among(waitingLinks.normalizedUrl, mine)}) = ${mine.length}`;
 
   return mine.length === 0 ? showsLibrary(library) : sql`${showsLibrary(library)} and ${standing}`;
 }
 
-export function waitingLinksRemoved(db: Database, normalizedUrls: ReadonlyArray<string>) {
-  return db.delete(waitingLinks).where(among(waitingLinks.normalizedUrl, normalizedUrls));
+export function waitingLinksRemoved(db: Database, addresses: ReadonlyArray<string>) {
+  return db.delete(waitingLinks).where(waitsFor(addresses));
 }
 
 export function waitingLinkReplaced(
   db: Database,
+  trying: LinkClaim,
   { old, replacement, mark }: Readonly<{ old: string; replacement: string; mark: string }>,
 ) {
+  const key = waitingKeyOf(trying, parseLink(replacement).normalizedUrl);
   const placed = db
     .select({ one: sql`1` })
     .from(corrected)
-    .where(and(eq(corrected.normalizedUrl, replacement), eq(corrected.claim, mark)));
+    .where(and(eq(corrected.normalizedUrl, key), eq(corrected.claim, mark)));
 
-  return db.delete(waitingLinks).where(and(eq(waitingLinks.normalizedUrl, old), exists(placed)));
+  return db.delete(waitingLinks).where(and(waitsFor([old]), exists(placed)));
 }
 
 export function storedUnopened(
@@ -111,12 +146,14 @@ export function storedUnopened(
       lastTriedAt: tried ? now : null,
       nextTryAt: nextTryOf(link.state, dayStartedAt, now),
       claimed: trying.claimed.has(link.normalizedUrl) ? 1 : 0,
+      spellings: [link.normalizedUrl, link.leadsTo, ...spellingsOf(link.leadsTo)],
     };
   });
   const cell = <Value>(name: keyof (typeof rows)[number], column: string) =>
     sql<Value>`json_extract(link.value, ${`$.${name}`})`.as(column);
   const key = sql`json_extract(link.value, '$.normalizedUrl')`;
-  const leadsTo = sql`json_extract(link.value, '$.leadsTo')`;
+  const keys = links.flatMap(({ normalizedUrl, leadsTo }) => [normalizedUrl, leadsTo]);
+  const isHeld = sql`exists (select 1 from json_each(link.value, '$.spellings') as spelling where spelling.value in (${heldSpellings(keys)}))`;
   const standing = db
     .select({ one: sql`1` })
     .from(waitingLinks)
@@ -139,7 +176,7 @@ export function storedUnopened(
         .from(sql`json_each(${JSON.stringify(rows)}) as link`)
         .where(
           and(
-            holdsNoRow(db, items, sql`${items.normalizedUrl} in (${key}, ${leadsTo})`),
+            not(isHeld),
             holdsNoRow(db, itemAliases, eq(itemAliases.normalizedUrl, key)),
             or(sql`json_extract(link.value, '$.claimed') = 0`, exists(standing)),
           ),
@@ -175,21 +212,21 @@ export function waitingRead(db: Database) {
     .orderBy(NEWEST_FIRST);
 }
 
-export function waitingStateRead(db: Database, normalizedUrl: string) {
+export function waitingStateRead(db: Database, address: string) {
   return db
     .select({ state: waitingLinks.state })
     .from(waitingLinks)
-    .where(eq(waitingLinks.normalizedUrl, normalizedUrl));
+    .where(waitsFor([address]));
 }
 
 export async function removeWaitingLink(
   db: Database,
-  normalizedUrl: string,
+  address: string,
   shown: ShownLibrary,
 ): Promise<LibraryChanged | null> {
   const removed = await heldBatch(
     db,
-    [waitingLinksRemoved(db, [normalizedUrl])] as const,
+    [waitingLinksRemoved(db, [address])] as const,
     showsLibrary(shown),
   );
 
@@ -228,9 +265,8 @@ export async function dueTries(db: Database, withRoom: SQLWrapper, limit: number
       .where(and(inArray(normalizedUrl, due), holdsNoRestore(db)))
       .returning(),
   ]);
-  const claimed = new Map(links.map((link) => [link.normalizedUrl, link.dayStartedAt]));
 
-  return { links, trying: { claim, claimed, library: null } satisfies LinkClaim };
+  return { links, trying: { claim, ...claimedKeys(links), library: null } satisfies LinkClaim };
 }
 
 export async function dueAgain(

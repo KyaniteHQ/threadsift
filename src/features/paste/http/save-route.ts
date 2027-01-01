@@ -54,7 +54,7 @@ const saveItemRoute = createRoute({
     ),
     200: jsonBody(
       SavedItemResponseSchema,
-      "The library held the link. The Item is fetched again, unless that already runs.",
+      "The library held the link. The Item is fetched again, unless that already runs or the answer says `unchanged`.",
     ),
     202: jsonBody(
       SaveWaitingSchema,
@@ -90,7 +90,11 @@ export function registerSaveRoute(app: OpenAPIHono, ports: Ports): void {
       return refusing(c, refusal);
     }
 
-    const view = { item: itemView(saved.item, audienceOf(c)), url: itemPath(saved.item.id) };
+    const view = {
+      item: itemView(saved.item, audienceOf(c)),
+      url: itemPath(saved.item.id),
+      ...(saved.unchanged === true ? { unchanged: true as const } : null),
+    };
 
     return c.json(view, saved.created ? 201 : 200);
   });

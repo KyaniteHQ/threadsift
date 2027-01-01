@@ -127,6 +127,11 @@
 
 ### Fixed
 
+- Pages of a web app that names them after the `#`, such as `https://app.example/#/note/1`, are saved as Items of their own. The second page replaced the text of the first before. An Item saved before the update is found again by the link it was saved with.
+- A link that is only written another way, with `http`, a final slash, another order of the query or the phone address of Wikipedia, no longer makes a second Item. Threadsift opens the Item it holds and leaves its text and Digest as they are, and `POST /api/v1/items` then answers with `"unchanged": true`. Two such Items that you already have both stay. The Extension says when it left the text as it is.
+- A shared or listed link keeps a closing bracket that belongs to it, as in `https://en.wikipedia.org/wiki/Mercury_(planet)`.
+- An issue, a pull request or a file in a public GitHub repository is saved with its own text, where it got the README and the stars of its repository. To repair an Item saved before, save its link again. A page in a private repository is still saved as a link without text.
+- Short links of 13 more services, such as `amzn.to`, `goo.gl` and `spoti.fi`, are opened to the page they lead to before they are saved.
 - A page with more than 8 MiB of text is saved with its title only, and an Item that held a text keeps it. Before, the Export held such a text and a Restore dropped it without a word.
 - One stored text or image that is lost no longer stops every Export. The Export finishes and names the Items that miss a file. A Daily copy still counts as failed then, and says which Items it is about.
 - A library whose Items you deleted all takes a Restore again. Topics, Tags and the places of an import that no Item uses are cleared when the Restore starts.

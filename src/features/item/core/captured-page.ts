@@ -3,7 +3,7 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { HttpUrlSchema } from "../../../core/contract/item-wire.ts";
-import { isRefusedLink, parseLink } from "../../../core/contract/links.ts";
+import { isRefusedLink, keyWithoutRoute, parseLink } from "../../../core/contract/links.ts";
 import {
   PAGE_BYTES,
   PAGE_LINK_BYTES,
@@ -38,9 +38,9 @@ export function capturesItem(address: string, key: string, original: string): bo
     return false;
   }
 
-  const identity = parseLink(address).normalizedUrl;
+  const keys = new Set([key, parseLink(key).normalizedUrl]);
 
-  return identity === key || identity === parseLink(key).normalizedUrl;
+  return keys.has(parseLink(address).normalizedUrl) || keys.has(keyWithoutRoute(address));
 }
 
 function capturedColumn(

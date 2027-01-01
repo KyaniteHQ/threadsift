@@ -7,18 +7,18 @@ import { enqueueRows, openItemJobs } from "../../../core/jobs/job-rows.ts";
 import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { evenIfOvertaken, answeringRefusal, insertGuard } from "../../../core/kernel/guards.ts";
+import { holdsNoSpelling } from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { commit, sequence, written } from "../../../core/library-hold/change.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
-import { holdsNoContent } from "../../item/core/address-conditions.ts";
+import { waitingLinksRemoved } from "../../../core/waiting-links/waiting-rows.ts";
 import { itemRead } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
 import { queuedPage } from "../../item/core/pasted-item.ts";
-import { holdsEveryItem, holdsNoItems, holdsShortAddress } from "./item-held.ts";
+import { holdsEveryItem, holdsShortAddress } from "./item-held.ts";
 import { foundItem, writeRun } from "./item-queue.ts";
 import type { Paste, RunLink, Saved } from "./item-queue.ts";
-import type { ContentPolicy } from "./thread-requirements.ts";
 
 interface Shown {
   readonly item: ListedItemRow | undefined;
@@ -66,6 +66,20 @@ export async function savedItem(
   return savedAs(ports, normalizedUrl, { item, open }, created);
 }
 
+export async function heldItem(ports: Ports, normalizedUrl: string, sent: string): Promise<Saved> {
+  const { db } = ports;
+  const saved = await commit(db, {
+    held: sequence({
+      ended: written([waitingLinksRemoved(db, [sent])]),
+      shown: shownItem(db, normalizedUrl),
+    }),
+  });
+
+  if (saved === null) throw new Error("an unconditional batch was refused");
+
+  return savedAs(ports, normalizedUrl, saved.held.shown, false);
+}
+
 export function saveRun(
   ports: Ports,
   run: ReadonlyArray<RunLink>,
@@ -77,7 +91,7 @@ export function saveRun(
   const held = run.flatMap((each) => (each.kind === "held" ? [each.normalizedUrl] : []));
   const unchanged = and(
     sql`${stands}`,
-    holdsNoItems(db, added),
+    holdsNoSpelling(db, added),
     held.length === 0 ? evenIfOvertaken(sql`1`) : holdsEveryItem(db, held),
   );
 
@@ -95,12 +109,10 @@ export async function savePaged(
   paste: Readonly<Paste>,
   link: Readonly<Link>,
   page: Readonly<SuppliedPage>,
-  policy: ContentPolicy,
+  holds: Readonly<SQLWrapper>,
 ): Promise<Saved | null | typeof LONG_SAVED_LINK> {
   const { db } = ports;
   const { normalizedUrl } = link;
-  const policyGuard =
-    policy === "only-without-content" ? holdsNoContent(normalizedUrl) : evenIfOvertaken(sql`1`);
   const shortLink = insertGuard(db, holdsShortAddress(db, normalizedUrl), "outcome");
   const saving = sequence({
     page: queuedPage(db, paste, link, JSON.stringify(page)),
@@ -109,7 +121,7 @@ export async function savePaged(
   });
   const saved = await answeringRefusal(
     "outcome",
-    () => commit(db, { saving }, policyGuard),
+    () => commit(db, { saving }, holds),
     LONG_SAVED_LINK,
   );
 

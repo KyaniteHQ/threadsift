@@ -41,7 +41,7 @@ export function itemInsert(
       ? [inserted]
       : [
           ...addedWithinBudget(db, { addedByToken, normalizedUrl, savedAt }, inserted),
-          waitingLinksRemoved(db, [normalizedUrl]),
+          waitingLinksRemoved(db, [normalizedUrl, originalUrl]),
           ...linkPartWrites(db, [{ source, normalizedUrl, originalUrl }]),
         ],
     read: (resultOf) => resultOf(inserted).length > 0,

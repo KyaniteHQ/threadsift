@@ -4,7 +4,8 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { BUDGET_SPENT } from "../../../core/contract/agent-token-contract.ts";
 import type { BudgetSpent, TokenBudget } from "../../../core/contract/agent-token-contract.ts";
-import { isRefusedLink, parseLink } from "../../../core/contract/links.ts";
+import { pageOf } from "../../../core/contract/link-spellings.ts";
+import { isRefusedLink, needsResolving, parseLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
 import { DAY_MS, startOfNextUtcDay, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -148,17 +149,21 @@ export async function budgetAnswered<Saved>(
 }
 
 async function possiblyNew(db: Database, urls: ReadonlyArray<string>): Promise<number> {
-  const links = new Map<string, Link>();
+  const links = new Map<string, Link & { readonly address: string }>();
 
   for (const url of urls) {
     if (isRefusedLink(url)) continue;
     const link = parseLink(url);
-    links.set(link.normalizedUrl, link);
+    const { normalizedUrl } = link;
+    links.set(needsResolving(url) ? normalizedUrl : pageOf(normalizedUrl), {
+      ...link,
+      address: url,
+    });
   }
 
   if (links.size === 0) return 0;
 
-  const listed = [...links.keys()];
+  const listed = [...links.values()].map(({ normalizedUrl }) => normalizedUrl);
 
   const [stored, aliases] = await Promise.all([
     storedAddresses(db, [...links.values()]),

@@ -1,13 +1,14 @@
 import type { BudgetSpent } from "../../../core/contract/agent-token-contract.ts";
 import type { BatchLink } from "../../../core/contract/batch-wire.ts";
 import type { ImportWrite, StoredCursor } from "../../../core/contract/import-contract.ts";
+import { pageOf } from "../../../core/contract/link-spellings.ts";
 import { isRefusedLink, needsResolving, parseLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
 import { PAGE_SIZE } from "../../../core/contract/paging.ts";
 import { unsavedCodeOf } from "../../../core/contract/waiting-contract.ts";
 import type { BatchCode } from "../../../core/contract/waiting-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { commit, readAlone } from "../../../core/library-hold/change.ts";
+import { commit } from "../../../core/library-hold/change.ts";
 import { showsLibrary } from "../../../core/library-hold/library-identity.ts";
 import { CLOSED, isClosed } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
@@ -17,13 +18,13 @@ import { budgetAnswered } from "../../access/core/agent-token-budget.ts";
 import type { Budgeted } from "../../access/core/agent-token-budget.ts";
 import { tokenIdOf } from "../../access/core/caller.ts";
 import type { Caller } from "../../access/core/caller.ts";
-import { itemRead } from "../../item/core/item-selection.ts";
 import { admitted } from "./admission.ts";
 import { saveImport } from "./import-cursor.ts";
+import { knownItems } from "./item-queue.ts";
 import type { RunEntry, RunLink } from "./item-queue.ts";
 import { saveRun } from "./item-save.ts";
 import { linksBegun } from "./links-held.ts";
-import { openedLinks } from "./open-link.ts";
+import { openedLink, openedLinks } from "./open-link.ts";
 import type { Opening } from "./open-link.ts";
 import { saveOpened, saveUnopened } from "./save-link.ts";
 import type { LinkPaste, SaveResult } from "./save-link.ts";
@@ -160,10 +161,14 @@ async function knownEntries(
   links: ReadonlyArray<NamedLink>,
 ): Promise<ReadonlyArray<BatchEntry> | Closed> {
   const run = prefixWhile(links.slice(0, PAGE_SIZE), (link) => link.kind === "held");
-  const normalizedUrls = run.map(({ normalizedUrl }) => normalizedUrl);
   const found = await commit(
     db,
-    { known: readAlone(itemRead(db, { normalizedUrls })) },
+    {
+      known: knownItems(
+        db,
+        run.map(({ sent, normalizedUrl }) => ({ address: sent.url, normalizedUrl })),
+      ),
+    },
     showsLibrary(trying.library),
   );
 
@@ -171,8 +176,8 @@ async function knownEntries(
 
   const byKey = new Map(found.known.map((item) => [item.normalizedUrl, item]));
 
-  return normalizedUrls.map((key): BatchEntry => {
-    const item = byKey.get(key);
+  return run.map(({ normalizedUrl }): BatchEntry => {
+    const item = byKey.get(normalizedUrl);
 
     return item === undefined ? { outcome: "refused" } : { outcome: "known", item };
   });
@@ -180,14 +185,22 @@ async function knownEntries(
 
 const SAVED_TOGETHER = 25;
 
-function runOf(
-  links: ReadonlyArray<NamedLink>,
-  entries: ReadonlyArray<BatchEntry>,
-): ReadonlyArray<RunLink> {
-  const saved = new Set(
-    entries.flatMap((entry) => (entry.outcome === "refused" ? [] : [entry.item.normalizedUrl])),
+type SavedPages = ReadonlyMap<string, string>;
+
+function savedPages(entries: ReadonlyArray<BatchEntry>): SavedPages {
+  return new Map(
+    entries.flatMap((entry) => {
+      if (entry.outcome === "refused") return [];
+
+      const { normalizedUrl } = entry.item;
+
+      return [[pageOf(parseLink(normalizedUrl).normalizedUrl), normalizedUrl] as const];
+    }),
   );
-  const added = new Set<string>();
+}
+
+function runOf(links: ReadonlyArray<NamedLink>, saved: SavedPages): ReadonlyArray<RunLink> {
+  const added = new Map<string, string>();
 
   return prefixWhile(
     links.slice(0, PAGE_SIZE).map((each): RunLink | null => {
@@ -195,16 +208,30 @@ function runOf(
 
       const { sent, link } = each;
       const { url, digest } = sent;
-      const { normalizedUrl } = each.kind === "held" ? each : link;
 
-      if (each.kind === "held" || saved.has(normalizedUrl)) return { kind: "held", normalizedUrl };
+      if (each.kind === "held") {
+        return { kind: "held", address: url, normalizedUrl: each.normalizedUrl };
+      }
+
+      const { normalizedUrl } = link;
+      const page = pageOf(normalizedUrl);
+      const [held, repeated] = [saved.get(page), added.get(page)];
+
+      if (held !== undefined) return { kind: "held", address: url, normalizedUrl: held };
       if (needsResolving(url) || each.opening.kind !== "exists") return null;
-      if (added.has(normalizedUrl)) return { kind: "repeated", normalizedUrl };
+      if (repeated !== undefined) {
+        return { kind: "repeated", address: url, normalizedUrl: repeated };
+      }
+
       if (added.size === SAVED_TOGETHER) return null;
 
-      added.add(normalizedUrl);
+      added.set(page, normalizedUrl);
 
-      return { kind: "new", link, paste: { originalUrl: url, address: url, digest } };
+      return {
+        kind: "new",
+        link: openedLink(link, each.opening),
+        paste: { originalUrl: url, address: url, digest },
+      };
     }),
     (link) => link !== null,
   );
@@ -217,7 +244,7 @@ async function pasteEach(batch: Batch): Promise<Budgeted<Entries | Closed | CutS
 
   for (let link = named[0]; link !== undefined; link = named[entries.length]) {
     const left = named.slice(entries.length);
-    const run = entries.length < oneByOneUntil ? [] : runOf(left, entries);
+    const run = entries.length < oneByOneUntil ? [] : runOf(left, savedPages(entries));
 
     if (run.length > 1 && run.some(({ kind }) => kind === "new")) {
       const stands = tryStands(

@@ -18,6 +18,7 @@ import { answers, page } from "./waiting-fixtures.ts";
 
 const MOST = {
   oneLink: 3,
+  onePage: 2,
   newLinks: 6,
   knownLinks: 4,
   digest: 8,
@@ -88,6 +89,34 @@ describe("the database calls of an action, each of which waits on Cloudflare", (
 
     assert.equal(answer.status, 201, answer.body);
     atMost(MOST.oneLink, counted.firstStatements());
+  });
+
+  it("finds the Item of a link that is written another way", async () => {
+    holdTheJobLoop();
+    await instance.send("POST", "/api/v1/items", LINKS[0]);
+
+    using counted = await countedCalls(instance);
+    const answer = await counted.during(() =>
+      instance.send("POST", "/api/v1/items", { url: `${String(LINKS[0]?.url)}/` }),
+    );
+
+    assert.equal(answer.status, 200, answer.body);
+    atMost(MOST.oneLink, counted.firstStatements());
+  });
+
+  it("saves one page that the Extension sent", async () => {
+    holdTheJobLoop();
+
+    using counted = await countedCalls(instance);
+    const answer = await counted.during(() =>
+      instance.send("POST", "/api/v1/items", {
+        ...LINKS[0],
+        page: { title: "Sent", markdown: "The words of a page that a tab showed. ".repeat(40) },
+      }),
+    );
+
+    assert.equal(answer.status, 201, answer.body);
+    atMost(MOST.onePage, counted.firstStatements());
   });
 
   it("saves 100 new links, and answers them again when they are known", async () => {
