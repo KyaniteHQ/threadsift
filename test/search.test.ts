@@ -163,6 +163,22 @@ describe("a search reads the whole library and says why each Item is found", () 
   });
 });
 
+it("lists an Item whose title holds the word before one whose shorter text holds it", async (t) => {
+  const { instance } = await container(t);
+  const { db } = instance.core;
+  const titled = await storedItem(db, { title: "A field guide to obsidian and other dark stones" });
+  const worded = await storedItem(db, { title: "Stones", postText: "Obsidian." });
+
+  await indexed(instance);
+
+  const { items } = await instance.read("GET", "/api/v1/items?q=obsidian", ItemListResponseSchema);
+
+  assert.deepEqual(
+    items.map(({ id }) => id),
+    [titled, worded],
+  );
+});
+
 it("finds words only in what the View, the Source, the Topic and the Tag leave", async (t) => {
   const { instance } = await container(t);
   const { db } = instance.core;
