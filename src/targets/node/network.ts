@@ -19,6 +19,8 @@ import type { Exchange } from "../shared/network-transport.ts";
 
 const ACCEPT_ENCODING = "gzip, deflate, br";
 const IDENTITY = "identity";
+// oxlint-disable-next-line unicorn/text-encoding-identifier-case -- a site writes this label with the dash.
+const AS_SENT: ReadonlySet<string> = new Set([IDENTITY, "", "none", "utf-8"]);
 
 const CONNECT_OPTIONS = {
   autoSelectFamilyAttemptTimeout: HOP_DEADLINE_MS,
@@ -26,6 +28,7 @@ const CONNECT_OPTIONS = {
 
 const DECODERS: ReadonlyMap<string, () => Transform> = new Map([
   ["gzip", createGunzip],
+  ["x-gzip", createGunzip],
   ["deflate", createInflate],
   ["br", createBrotliDecompress],
 ]);
@@ -125,7 +128,7 @@ function exchange({
       (response) => {
         const encoding = encodingOf(response);
 
-        if (encoding !== IDENTITY && !DECODERS.has(encoding)) {
+        if (!AS_SENT.has(encoding) && !DECODERS.has(encoding)) {
           response.destroy();
           reject(new Error(`unsupported content-encoding ${encoding}`));
 

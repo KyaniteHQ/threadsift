@@ -22,6 +22,16 @@ const ENCODERS: Readonly<Record<string, (page: string) => Uint8Array<ArrayBuffer
   br: (page) => new Uint8Array(brotliCompressSync(page)),
 };
 
+const asSent = (page: string) => new TextEncoder().encode(page);
+
+const ODD_LABELS: typeof ENCODERS = {
+  "x-gzip": (page) => new Uint8Array(gzipSync(page)),
+  none: asSent,
+  // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- a site writes this label with the dash.
+  "utf-8": asSent,
+  "": asSent,
+};
+
 let site: Listening;
 let offered: string | null;
 
@@ -46,7 +56,9 @@ beforeEach(async () => {
       });
     }
 
-    return new Response(ENCODERS[encoding]?.(TEXT), { headers: { "content-encoding": encoding } });
+    const encode = ENCODERS[encoding] ?? ODD_LABELS[encoding];
+
+    return new Response(encode?.(TEXT), { headers: { "content-encoding": encoding } });
   });
 
   const { request } = http;
@@ -87,9 +99,9 @@ it("does not ask the public address of its own machine, also when a link names i
   );
 });
 
-it("reads a page in every encoding that it offers to a site", async () => {
-  const pages = await Promise.all(
-    Object.keys(ENCODERS).map(async (encoding) => {
+const pagesIn = (encodings: ReadonlyArray<string>) =>
+  Promise.all(
+    encodings.map(async (encoding) => {
       const { body } = await nodeNetwork.get(
         `http://encodings.invalid/${encoding}`,
         AbortSignal.timeout(5000),
@@ -100,8 +112,13 @@ it("reads a page in every encoding that it offers to a site", async () => {
     }),
   );
 
-  assert.deepEqual(pages, [TEXT, TEXT, TEXT]);
+it("reads a page in every encoding that it offers to a site", async () => {
+  assert.deepEqual(await pagesIn(Object.keys(ENCODERS)), [TEXT, TEXT, TEXT]);
   assert.deepEqual(offered?.split(", ").toSorted(), Object.keys(ENCODERS).toSorted());
+});
+
+it("reads a page under an old or a wrong label for its encoding", async () => {
+  assert.deepEqual(await pagesIn(Object.keys(ODD_LABELS)), [TEXT, TEXT, TEXT, TEXT]);
 });
 
 it("follows a redirect that says its body is compressed and sends none", async () => {
