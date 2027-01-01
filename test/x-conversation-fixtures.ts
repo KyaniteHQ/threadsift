@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 
 import { is } from "drizzle-orm";
-import { SQLiteInsertBase } from "drizzle-orm/sqlite-core";
+import { SQLiteInsertBase, SQLiteSelectBase } from "drizzle-orm/sqlite-core";
 
+import { X_MEDIA_MAX } from "../src/core/contract/x-api-contract.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { jobLoopIdle } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
@@ -41,6 +42,12 @@ export const repliesByOthers = (count: number): ReadonlyArray<XPost> =>
 export const laterAnswers = (count: number, repliedTo: string): ReadonlyArray<XPost> =>
   numbered(count, (at) => ({ id: idAfter(5000 + at), repliedTo, text: `Thanks ${String(at)}.` }));
 
+export const withVideos = (posts: ReadonlyArray<XPost>): ReadonlyArray<XPost> =>
+  posts.map((each) => ({
+    ...each,
+    mediaKeys: numbered(X_MEDIA_MAX, (at) => `7_${each.id}${String(at)}`),
+  }));
+
 function searched(conversation: ReadonlyArray<XPost>, url: Readonly<URL>) {
   const query = url.searchParams.get("query") ?? "";
   const size = Number(url.searchParams.get("max_results"));
@@ -60,12 +67,16 @@ function searched(conversation: ReadonlyArray<XPost>, url: Readonly<URL>) {
     ? []
     : [...authors].map((id) => user(id, id === AUTHOR_ID ? AUTHOR : `reader${id}`));
 
+  const expanded = url.searchParams.get("expansions")?.split(",") ?? [];
   const named = url.searchParams.get("tweet.fields")?.includes("in_reply_to_user_id") === true;
 
   return searchPage(
     page.map((each) => post(named ? each : { ...each, repliedToUser: undefined })),
     users,
     from + size < found.length ? String(from + size) : null,
+    (expanded.includes("attachments.media_keys") ? page : []).flatMap(({ mediaKeys = [] }) =>
+      mediaKeys.map((key) => ({ media_key: key, type: "video" })),
+    ),
   );
 }
 
@@ -94,7 +105,9 @@ export async function xConversation(beforeBatch: (sql: string) => void = () => {
 
       db.batch = (queries) => {
         for (const query of queries) {
-          if (is(query, SQLiteInsertBase)) beforeBatch(query.toSQL().sql);
+          if (is(query, SQLiteInsertBase) || is(query, SQLiteSelectBase)) {
+            beforeBatch(query.toSQL().sql);
+          }
         }
 
         return batch(queries);

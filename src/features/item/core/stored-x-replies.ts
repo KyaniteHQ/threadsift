@@ -1,9 +1,12 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
+import { z } from "zod";
 
 import type { Database } from "../../../core/kernel/database.ts";
+import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { threadComments, xPosts } from "../../../core/schema/schema.ts";
+import { highlightedComments } from "../../../core/x-verifications/highlighted-comments.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { latestGeneration } from "./thread-generation.ts";
 import { ownerOf } from "./thread-store.ts";
@@ -11,6 +14,8 @@ import { ownerOf } from "./thread-store.ts";
 type Compared = Pick<StoredThread, "nodes" | "posts">;
 
 type Replies = "all" | "others";
+
+const IdsSchema = z.array(z.string());
 
 type ItemId = number | Readonly<SQLWrapper>;
 
@@ -45,6 +50,27 @@ export async function storedReplyCounts(
 
   return stored ?? { all: 0, others: 0 };
 }
+
+export async function storedXReplies(db: Database, itemId: number) {
+  const byAuthor = sql<string>`(select json_group_array(distinct own.id) from ${threadComments} as own where own.item_id = ${itemId} and own.kind = 'comment' and own.by_author = 1)`;
+  const [stored] = await db
+    .select({
+      all: storedReplies(itemId, "all"),
+      others: storedReplies(itemId, "others"),
+      highlighted: highlightedComments(itemId),
+      byAuthor,
+    })
+    .from(sql`(select 1)`);
+
+  return {
+    all: stored?.all ?? 0,
+    others: stored?.others ?? 0,
+    highlighted: parsedJson(IdsSchema, stored?.highlighted ?? "") ?? [],
+    byAuthor: new Set(parsedJson(IdsSchema, stored?.byAuthor ?? "") ?? []),
+  };
+}
+
+export type StoredXReplies = Readonly<Awaited<ReturnType<typeof storedXReplies>>>;
 
 export async function storedPlacesOf(
   db: Database,

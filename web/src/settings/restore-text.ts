@@ -1,5 +1,6 @@
-import { groupedNumber } from "../../../src/core/contract/format.ts";
+import { byteSize, groupedNumber } from "../../../src/core/contract/format.ts";
 import { MAX_ATTEMPTS } from "../../../src/core/contract/job-contract.ts";
+import { RESTORE_PART_BYTES } from "../../../src/core/contract/limits.ts";
 import type {
   RestoreErrorCode,
   RestoreRefusal,
@@ -21,6 +22,7 @@ export const RESTORE_TEXT = {
   unknownFile:
     "This browser doesn’t know which zip started this upload. Press Cancel restore, then choose the zip again.",
   uploadFailed: "Couldn’t upload a part of the zip. Choose the same zip to continue.",
+  proxyLimit: `The proxy in front of Threadsift refuses uploads of this size. Allow request bodies of ${byteSize(RESTORE_PART_BYTES)} there, then choose the same zip to continue.`,
   checking: "Checking the zip…",
   running: "Restoring…",
   done: "Restore finished",
@@ -48,10 +50,10 @@ const UPLOADING_ONE = "Uploading: {done} of 1 part sent…";
 const UPLOADING_MANY = "Uploading: {done} of {count} parts sent…";
 
 const INTERRUPTED_ONE =
-  "The upload stopped with {done} of 1 part received. Choose the same zip again to send what’s missing.";
+  "The upload stopped with {done} of 1 part received. Choosing the same zip again sends only what’s missing.";
 
 const INTERRUPTED_MANY =
-  "The upload stopped with {done} of {count} parts received. Choose the same zip again to send what’s missing.";
+  "The upload stopped with {done} of {count} parts received. Choosing the same zip again sends only what’s missing.";
 
 const PHASE_TEXT = {
   check: RESTORE_TEXT.checking,

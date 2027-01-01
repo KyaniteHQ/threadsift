@@ -22,7 +22,7 @@ import {
 import type { CopyTrouble, DismissNotice, LibraryNotice } from "../contract/notice-contract.ts";
 import type { ServiceTrouble } from "../contract/waiting-contract.ts";
 import type { XReadNote } from "../contract/x-read-note.ts";
-import { SWEEP_TASK, lastRunOf, notedRun, runsNamed } from "../jobs/scheduled-run.ts";
+import { SEEN, SWEEP_TASK, lastRunOf, notedRun, runsNamed, seen } from "../jobs/scheduled-run.ts";
 import type { Database, RowsOf } from "../kernel/database.ts";
 import { evenIfOvertaken } from "../kernel/guards.ts";
 import type { Ports } from "../kernel/ports.ts";
@@ -42,10 +42,6 @@ import {
 type NoticePorts = Pick<Ports, "config" | "crypto" | "db" | "secrets">;
 
 const FAILED_IN_A_ROW = 3;
-
-const SEEN = "seen/";
-
-const seen = (notice: DismissNotice["notice"]) => `${SEEN}${notice}`;
 
 function sortingRead(db: Database) {
   const failed = sql`${aiTasks.state} = 'failed' and ${among(aiTasks.refusal, AiRefusalSchema.options)}`;

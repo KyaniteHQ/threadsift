@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { ITEM_CHANGED_CODE } from "./access-contract.ts";
-import { catalogKey } from "./catalog-key.ts";
+import { catalogKey, hasTwoCapitalizations } from "./catalog-key.ts";
 import { READABLE_TEXT } from "./digest-text.ts";
 import { WholeCount } from "./whole-count.ts";
 
@@ -43,6 +43,12 @@ export const CorrectionRequestSchema = z.strictObject({
     .refine((changes) => areDifferent(changes.map(({ id }) => id)), {
       error: "names the same Item twice",
     })
+    .refine(
+      (changes) =>
+        !hasTwoCapitalizations(changes.flatMap((change) => change.topic ?? [])) &&
+        !hasTwoCapitalizations(changes.flatMap((change) => change.tags ?? [])),
+      { error: "writes one Topic or Tag with two different capitals" },
+    )
     .readonly(),
 });
 

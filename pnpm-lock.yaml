@@ -202,7 +202,7 @@ overrides:
   cheerio@1.2.0>parse5-parser-stream: 8.1.1
 
 patchedDependencies:
-  defuddle@0.19.13: bd6a639da53a2ee0e1273c3efef972ed738d4c37bd3138056b1f711a17a01008
+  defuddle@0.19.13: 7e7b0a4bfdd811a14ceff9bf2f59cabc4113ca72e8d69a5650db40d760eb587d
   drizzle-orm@0.45.4: d3c73ed26e354315779bc58bd762debaca28ad02e3ddb2c67fcdae2493779e0c
 
 importers:
@@ -232,7 +232,7 @@ importers:
         version: 1.0.20
       defuddle:
         specifier: 'catalog:'
-        version: 0.19.13(patch_hash=bd6a639da53a2ee0e1273c3efef972ed738d4c37bd3138056b1f711a17a01008)
+        version: 0.19.13(patch_hash=7e7b0a4bfdd811a14ceff9bf2f59cabc4113ca72e8d69a5650db40d760eb587d)
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(patch_hash=d3c73ed26e354315779bc58bd762debaca28ad02e3ddb2c67fcdae2493779e0c)(@cloudflare/workers-types@5.20261217.1)
@@ -374,7 +374,7 @@ importers:
     dependencies:
       defuddle:
         specifier: 'catalog:'
-        version: 0.19.13(patch_hash=bd6a639da53a2ee0e1273c3efef972ed738d4c37bd3138056b1f711a17a01008)
+        version: 0.19.13(patch_hash=7e7b0a4bfdd811a14ceff9bf2f59cabc4113ca72e8d69a5650db40d760eb587d)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -6054,7 +6054,7 @@ snapshots:
 
   defu@6.1.7: {}
 
-  defuddle@0.19.13(patch_hash=bd6a639da53a2ee0e1273c3efef972ed738d4c37bd3138056b1f711a17a01008):
+  defuddle@0.19.13(patch_hash=7e7b0a4bfdd811a14ceff9bf2f59cabc4113ca72e8d69a5650db40d760eb587d):
     dependencies:
       commander: 12.1.0
       mathml-to-latex: 1.8.0

@@ -98,7 +98,7 @@ async function attemptExport(ports: JobPorts, job: ClaimOf<"export">): Promise<J
       return { writes: [failure(db, run.id, "replaced")] };
     }
 
-    if (run.state === "ready") return uploadCopy(ports, config.dailyCopy, run);
+    if (run.state === "ready") return uploadCopy(ports, config.dailyCopy, { run, job });
   }
 
   return run.state === "running" ? attemptSlice(ports, run, job) : { writes: [] };

@@ -3,9 +3,9 @@ import { z } from "zod";
 import { InstantSchema } from "../../../core/contract/instant.ts";
 import { statusIdOf } from "../../../core/contract/links.ts";
 import { X_API_PROBLEMS } from "../../../core/contract/x-api-contract.ts";
+import type { XApiResources } from "../../../core/contract/x-api-contract.ts";
 import { StatusIdSchema } from "../../../core/contract/x-wire.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
-import type { Resources } from "./x-api-plan.ts";
 
 const ABSENT_PROBLEMS = new Set([
   `${X_API_PROBLEMS}resource-not-found`,
@@ -144,7 +144,10 @@ const CountedSchema = z
         tweets: IdsSchema,
         posts: IdsSchema,
         users: Collection,
-        media: Collection,
+        media: z
+          .array(z.looseObject({ media_key: z.string() }))
+          .readonly()
+          .optional(),
         polls: Collection,
         places: Collection,
         topics: Collection,
@@ -161,7 +164,7 @@ const CountedSchema = z
       meta.result_count === (Array.isArray(data) ? data.length : data === undefined ? 0 : 1),
   );
 
-export function resourcesOf(text: string): Resources | null {
+export function resourcesOf(text: string): XApiResources | null {
   const counted = parsedJson(CountedSchema, text);
 
   if (counted === null) return null;
@@ -172,7 +175,11 @@ export function resourcesOf(text: string): Resources | null {
     [...(includes?.tweets ?? []), ...(includes?.posts ?? [])].map(({ id }) => id),
   );
 
-  return { posts: own + included.size, users: includes?.users?.length ?? 0 };
+  return {
+    posts: own + included.size,
+    users: includes?.users?.length ?? 0,
+    media: new Set(includes?.media?.map(({ media_key: key }) => key)).size,
+  };
 }
 
 export function rootState(lookup: Lookup, statusId: string): "post" | "absent" | "refused" {

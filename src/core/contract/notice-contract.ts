@@ -24,13 +24,16 @@ export const SORTING = ["tidy", "related_pick"] as const;
 
 export type CopyTrouble = (typeof COPY_TROUBLES)[number];
 
-export const DISMISSABLE = [
+export const TIDIED = ["tidied", "corrected"] as const;
+
+const DISMISSABLE = [
   "access",
   "x-removed",
   "copy-gone",
   "no-copy",
   "bookmarks",
   ...SORTING,
+  ...TIDIED,
 ] as const;
 
 const dismissable = <Notice extends (typeof DISMISSABLE)[number]>(notice: Notice) => ({

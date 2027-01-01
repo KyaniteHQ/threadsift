@@ -12,12 +12,16 @@ export type VerificationAt = Readonly<
   Pick<typeof xVerifications.$inferSelect, "itemId" | "revision">
 >;
 
+function threadText({ highlighted: _now, ...thread }: Progress["thread"]): string {
+  return JSON.stringify(thread);
+}
+
 export function verificationStarted(
   db: Database,
   itemId: number,
   { thread, judged, digest }: Readonly<Progress & { digest: string | null }>,
 ) {
-  const fresh = { thread: JSON.stringify(thread), digest, judged };
+  const fresh = { thread: threadText(thread), digest, judged };
 
   return db
     .insert(xVerifications)
@@ -37,7 +41,7 @@ export function verificationAdvanced(
     .update(xVerifications)
     .set({
       judged: evenIfOvertaken(judged),
-      thread: evenIfOvertaken(JSON.stringify(thread)),
+      thread: evenIfOvertaken(threadText(thread)),
     })
     .where(and(eq(xVerifications.itemId, itemId), eq(xVerifications.revision, revision)));
 }

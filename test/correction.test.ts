@@ -33,7 +33,7 @@ describe("a correction by an agent", () => {
     const before = await library.items();
     const changes = await Promise.all([
       revised(1, { title: "Ownership rules" }),
-      revised(5, { topic: "ai  TOOLS", tags: ["Forecast", "MAPS"] }),
+      revised(5, { topic: "ai  TOOLS", tags: ["Forecast", "Ｍａｐｓ"] }),
       revised(6, { tags: [] }),
     ]);
     const { status, body } = await library.correcting(changes);
@@ -135,6 +135,100 @@ describe("a correction by an agent", () => {
     assert.deepEqual(await found(), [fifth, ...hits]);
   });
 
+  it("gives a Topic and a Tag other capitals for every Item that has them, and an Undo leaves them", async () => {
+    const before = await library.items();
+    const untouched = await library.revision(3);
+    const others = await Promise.all([2, 6].map((id) => library.revision(id)));
+    const changes = await Promise.all([
+      revised(1, { topic: "RUST", tags: ["Rustlang", "Memory"] }),
+      revised(2, { title: before[1]?.title ?? "" }),
+    ]);
+    const { status, body } = await library.correcting(changes);
+    const respelled = [
+      ["RUST", ["Rustlang", "Memory"]],
+      ["编程语言", ["Memory", "compilers"]],
+      ...before.slice(2, 5).map(({ topic, tags }) => [topic, tags]),
+      ["RUST", ["Rustlang"]],
+    ];
+    const namesNow = async () => {
+      const items = await library.items();
+
+      for (const { topic, tags, parts } of items) {
+        assert.deepEqual(
+          parts.filter(({ kind }) => kind !== "digest-title"),
+          [
+            { kind: "tags", body: tags.join("\n") },
+            { kind: "topic", body: topic },
+          ],
+        );
+      }
+
+      return items.map(({ topic, tags }) => [topic, tags]);
+    };
+
+    assert.equal(status, 200);
+    assert.deepEqual(await namesNow(), respelled);
+    assert.equal(await library.revision(3), untouched);
+    for (const [at, id] of [2, 6].entries()) {
+      assert.ok((await library.revision(id)) > (others[at] ?? 0), `revision of ${String(id)}`);
+    }
+    assert.deepEqual(await library.found("rustlang"), [1, 6]);
+
+    assert.deepEqual((await library.correcting(changes)).body, body);
+    assert.equal(library.instance.database.rowCount("tidyings"), 1);
+
+    const [line] = await library.shown();
+
+    assert.equal(line?.items, 1);
+    assert.equal(await library.undone(line.id), 0);
+    assert.deepEqual(await namesNow(), respelled);
+  });
+
+  it("gives other capitals also to an Item that gets the Tag between its read and its write", async () => {
+    const change = await revised(1, { tags: ["rustlang", "Memory"] });
+    const { status } = await library.correcting([change], () => {
+      library.instance.database.exec(
+        "insert into item_tags (item_id, tag_id) select 5, id from tags where key = 'memory'",
+      );
+    });
+    const { tags, parts } = await library.item(5);
+
+    assert.equal(status, 200);
+    assert.deepEqual(tags, ["maps", "clouds", "Memory"]);
+    assert.ok(parts.some(({ kind, body }) => kind === "tags" && body === "maps\nclouds\nMemory"));
+  });
+
+  it("keeps a Tag in the search that another Item with the Topic gets while the capitals change", async () => {
+    const other = [await revised(6, { tags: ["rustlang", "Lifetimes"] })];
+    const { status } = await library.correcting(
+      [await revised(1, { topic: "RUST" })],
+      async () => {
+        assert.equal((await library.correcting(other)).status, 200);
+      },
+      undefined,
+      "read",
+    );
+    const { topic, tags } = await library.item(6);
+
+    assert.equal(status, 200);
+    assert.deepEqual([topic, tags], ["RUST", ["rustlang", "Lifetimes"]]);
+    assert.deepEqual(await library.found("lifetimes"), [6]);
+    assert.deepEqual(await library.found("rustlang"), [1, 6]);
+  });
+
+  it("keeps the capitals of a known Topic or Tag that an Item gets, and never changes them from an old read", async () => {
+    const added = [await revised(5, { topic: "RUST", tags: ["Memory"] })];
+
+    assert.equal((await library.correcting(added)).status, 200);
+
+    const fifth = await library.item(5);
+    const first = await library.item(1);
+
+    assert.partialDeepStrictEqual(fifth, { topic: "Rust", tags: ["memory"] });
+    assert.equal((await library.correcting(added)).status, 409);
+    assert.deepEqual([await library.item(5), await library.item(1)], [fifth, first]);
+  });
+
   it("is refused in another library, while a Restore holds this one, and for a request that cannot be met", async () => {
     const [first, sixth] = await Promise.all([revised(1, {}), revised(6, {})]);
     const good = { ...first, title: "Ownership rules" };
@@ -146,6 +240,20 @@ describe("a correction by an agent", () => {
       "an Item without a change": [400, [good, sixth]],
       "the same Tag twice": [400, [{ ...first, tags: ["Maps", "maps"] }]],
       "four Tags": [400, [{ ...first, tags: ["a", "b", "c", "d"] }]],
+      "a Topic in two capitals": [
+        400,
+        [
+          { ...first, topic: "Maps" },
+          { ...sixth, topic: "MAPS" },
+        ],
+      ],
+      "a Tag in two capitals": [
+        400,
+        [
+          { ...first, tags: ["Maps"] },
+          { ...sixth, tags: ["maps"] },
+        ],
+      ],
       "an empty name": [400, [{ ...first, topic: " " }]],
     } as const;
 

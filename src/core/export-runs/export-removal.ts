@@ -1,4 +1,4 @@
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 
 import { EXPORT_CLEANUP_BATCH, EXPORT_KEEP_MS, SETTLE_MS } from "../contract/export-contract.ts";
 import { EXPORT_FILES_ROOT, exportFilesPrefix, ownerIdOf } from "../contract/file-keys.ts";
@@ -9,7 +9,14 @@ import { among, keptLongEnough } from "../kernel/sql-expressions.ts";
 import { restoreHoldsLibrary } from "../library-hold/restore-hold.ts";
 import { exportRuns } from "../schema/schema.ts";
 import { deleteMatching, removeUnder } from "../stored-files/file-pages.ts";
-import { exportExpired, exportRemoving, retiredExportRuns } from "./export-state.ts";
+import {
+  DAILY_COPY,
+  OWN_EXPORT,
+  endedExport,
+  exportExpired,
+  exportRemoving,
+  retiredExportRuns,
+} from "./export-state.ts";
 
 type RemovalPorts = Readonly<Pick<Ports, "db" | "files">>;
 
@@ -52,6 +59,13 @@ async function expiredKeys(
 export async function removeOldExports(ports: RemovalPorts): Promise<void> {
   const { db, files } = ports;
   const now = Date.now();
+
+  await endedExport(
+    db,
+    sql`${DAILY_COPY} and ${exportRuns.state} = 'ready' and ${keptLongEnough(exportRuns.updatedAt, EXPORT_KEEP_MS, now)}`,
+    "gave-up",
+  );
+
   const stale = await db
     .select({ id: exportRuns.id })
     .from(exportRuns)
@@ -61,6 +75,7 @@ export async function removeOldExports(ports: RemovalPorts): Promise<void> {
         and(eq(exportRuns.state, "failed"), keptLongEnough(exportRuns.updatedAt, SETTLE_MS, now)),
         and(
           eq(exportRuns.state, "ready"),
+          OWN_EXPORT,
           keptLongEnough(exportRuns.finishedAt, EXPORT_KEEP_MS, now),
         ),
       ),
