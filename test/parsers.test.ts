@@ -112,6 +112,26 @@ describe("the parsers turn literal input into the values the library stores", ()
     assert.ok(postText.includes(table.join("\n")), postText);
   });
 
+  it("keeps a link around a picture, a title and a date as one link", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<ul><li><a href="https://example.com/kids"><img src="https://example.com/kids.jpg" alt="A phone" width="600" height="400"><div>Phones for children</div><p>15 days<br>ago</p></a></li></ul>
+      <p>${PARAGRAPH}</p>
+      <a href="https://example.com/code"><p>A sample</p><pre><code>x = 1</code></pre></a>
+      <p>${PARAGRAPH}</p></article>`,
+    );
+    const { postText, images } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(
+      postText.includes(
+        "- [![A phone](https://example.com/kids.jpg) Phones for children 15 days ago](https://example.com/kids)\n",
+      ),
+      postText,
+    );
+    assert.ok(postText.includes("```\nx = 1\n```"), postText);
+    assert.equal(images.length, 1);
+  });
+
   it("keeps the words of a table with merged cells that would grow far beyond its page", async () => {
     const page = HTML.replace(
       "</article>",

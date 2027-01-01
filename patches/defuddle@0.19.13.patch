@@ -19,3 +19,26 @@ index 6f93e256a0bf8886b38da949917fe03c5fd51200..27d6d46f63cecc0cd5a44a62c8c1ff44
      // Escape tag-like sequences (e.g. a post titled "Monte<video>") in text nodes so
      // CommonMark renderers such as Obsidian don't parse them as raw HTML and swallow the
      // following content (#285). Only escape "<" that opens an HTML tag — a name directly
+diff --git a/dist/node.d.ts b/dist/node.d.ts
+index 777c8ac63d1c7d5b48ae5fcb3f8cd85691c9b138..08e06cd8f4e4cf37972af53db108d628ccf5d0cb 100644
+--- a/dist/node.d.ts
++++ b/dist/node.d.ts
+@@ -1,5 +1,6 @@
+ import { Defuddle as DefuddleClass } from './defuddle';
+ import type { DefuddleOptions, DefuddleResponse } from './types';
++export { createMarkdownContent } from './markdown';
+ /**
+  * Parse HTML content from a Document, HTML string, or JSDOM instance.
+  * Accepts any DOM Document implementation (linkedom, JSDOM, happy-dom, etc.).
+diff --git a/dist/node.js b/dist/node.js
+index 7c7230a9f5faeb93bb6d8baca08ce4468545338f..173666ea947250435ee0e57e64d093668c5ac351 100644
+--- a/dist/node.js
++++ b/dist/node.js
+@@ -38,6 +38,7 @@ exports.Defuddle = Defuddle;
+ const defuddle_1 = require("./defuddle");
+ Object.defineProperty(exports, "DefuddleClass", { enumerable: true, get: function () { return defuddle_1.Defuddle; } });
+ const markdown_1 = require("./markdown");
++exports.createMarkdownContent = markdown_1.createMarkdownContent;
+ /**
+  * Parse HTML content from a Document, HTML string, or JSDOM instance.
+  * Accepts any DOM Document implementation (linkedom, JSDOM, happy-dom, etc.).
