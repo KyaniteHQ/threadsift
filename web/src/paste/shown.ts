@@ -23,6 +23,7 @@ export type Shown = Readonly<{ seq: number }> &
       }
     | {
         readonly kind: "many";
+        readonly key: string;
         readonly links: ReadonlyArray<string>;
         readonly progress: Progress;
         readonly ending: Ending | "stopping" | null;

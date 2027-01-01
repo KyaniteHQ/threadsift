@@ -1,7 +1,10 @@
 import { useCallback } from "react";
 
 import type { AiRefused } from "../../../src/core/contract/ai-contract.ts";
-import type { VerifiedDigest } from "../../../src/core/contract/ai-settings-contract.ts";
+import type {
+  VerifiedDigest,
+  VerifyRefused,
+} from "../../../src/core/contract/ai-settings-contract.ts";
 import { GROK_BOT_PROVIDER } from "../../../src/core/contract/provider-families.ts";
 import type { CliProvider, Provider } from "../../../src/core/contract/provider-families.ts";
 import { filled } from "../base/filled.ts";
@@ -17,7 +20,7 @@ type AiOutcome = Outcome & { readonly digest?: VerifiedDigest };
 
 const FAILED = { save: AI_TEXT.saveFailed, verify: AI_TEXT.verifyFailed } as const;
 
-type RefusalText = Readonly<Partial<Record<AiRefused["reason"], string>>>;
+type RefusalText = Readonly<Partial<Record<VerifyRefused["reason"], string>>>;
 
 const GROK_BOT_REFUSAL_TEXT: RefusalText = {
   timeout: AI_TEXT.botTimeout,
@@ -35,7 +38,7 @@ function cliRefusalText(provider: CliProvider, levels: ReadonlyArray<string> = [
   };
 }
 
-function refusalText({ reason, levels }: AiRefused, provider: Provider): string {
+function refusalText({ reason, levels }: AiRefused | VerifyRefused, provider: Provider): string {
   const own =
     provider === GROK_BOT_PROVIDER ? GROK_BOT_REFUSAL_TEXT : cliRefusalText(provider, levels);
 

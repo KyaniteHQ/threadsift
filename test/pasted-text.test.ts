@@ -214,6 +214,22 @@ describe("the text of a Reddit Item that the owner pastes by hand", () => {
     assert.equal((await instance.detail(id)).postText, most);
   });
 
+  it("reaches the AI whole when it holds a NUL", async () => {
+    const prompts: Array<string> = [];
+
+    answers = (prompt) => {
+      prompts.push(prompt);
+
+      return fakeAnswer(ANSWER);
+    };
+
+    const id = await settled("nul");
+
+    await stores(id, "Before the zero.\0 After it.");
+    await digested(id, ANSWER.title);
+    assert.ok(prompts.some((prompt) => prompt.includes("Before the zero. After it.")));
+  });
+
   it("keeps the Note and the mark of an opened Item, moves a Highlight with an edit, and comes back with them from an Export", async (t) => {
     const id = await settled("kept");
 

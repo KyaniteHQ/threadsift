@@ -26,7 +26,9 @@ export function digestInput(db: Database, id: number) {
       generation: items.generation,
       supplied: suppliedIdOf(),
       ...POST_TEXT_FILE,
-      postText: sql<string | null>`substr(${items.postText}, 1, ${AI_INPUT_BYTES})`,
+      postText: sql<
+        string | null
+      >`iif(instr(${items.postText}, char(0)) > 0, ${items.postText}, substr(${items.postText}, 1, ${AI_INPUT_BYTES}))`,
       hasContent: sql<boolean>`${hasDigestSource()}`.mapWith(Boolean),
     })
     .from(items)

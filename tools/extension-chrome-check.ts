@@ -81,6 +81,23 @@ async function closeOrKill(
   }
 }
 
+export async function stopWorker(
+  context: Readonly<Pick<BrowserContext, "browser">>,
+  url: string,
+): Promise<void> {
+  const session = await context.browser()?.newBrowserCDPSession();
+
+  if (session === undefined) throw new ChromeCheckFailed("Playwright named no browser");
+
+  const { targetInfos } = await session.send("Target.getTargets");
+  const worker = targetInfos.find((target) => target.url === url);
+
+  if (worker === undefined) throw new ChromeCheckFailed("Chromium listed no background worker");
+
+  await session.send("Target.closeTarget", { targetId: worker.targetId });
+  await session.detach();
+}
+
 function closer(
   context: Readonly<Pick<BrowserContext, "close">>,
   pid: number,

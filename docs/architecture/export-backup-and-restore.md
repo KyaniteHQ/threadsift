@@ -5,6 +5,7 @@
 - The app writes its own zip, because D1 cannot export a database that has FTS5 tables, and D1 Time Travel does not cover the files in R2.
 - The zip holds no saved secret, owner key, passkey or agent token. The Export and Restore routes refuse agent tokens.
 - The Item notes in it come from other people's text, so they keep only readable link targets and escape raw HTML. One click on an `obsidian://` link can overwrite a note.
+- An Item note shows the comments, the community and the pasted text of a Reddit post by the same rules as the Reader (`commentReadable`, `communityOf`, `postMarkdown`).
 
 ## The backup list
 

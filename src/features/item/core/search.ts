@@ -5,7 +5,6 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { digestLineTexts } from "../../../core/contract/digest-schema.ts";
 import type { DigestLines, DigestWords } from "../../../core/contract/digest-schema.ts";
 import type { Repository } from "../../../core/contract/item-detail-wire.ts";
-import { communityName } from "../../../core/contract/link-place.ts";
 import type { SearchPartKind } from "../../../core/contract/search-contract.ts";
 import { searchText } from "../../../core/contract/search-terms.ts";
 import { digestOn, hasAheadDigest } from "../../../core/digest-state/digest-stored.ts";
@@ -117,12 +116,7 @@ export function fetchedPartWrites(
   return [
     ...replacedPart(db, scope, "title", title),
     ...replacedPart(db, scope, "author", author),
-    ...replacedPart(
-      db,
-      scope,
-      "community",
-      community === null || community === undefined ? undefined : communityName(community),
-    ),
+    ...replacedPart(db, scope, "community", community),
     ...replacedPart(db, scope, "post-text", postText),
   ];
 }

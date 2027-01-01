@@ -13,6 +13,7 @@ import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { among, inArray } from "../../../core/kernel/sql-expressions.ts";
 import { libraryName, libraryRead } from "../../../core/library-hold/library-identity.ts";
 import { digests, githubRepos, itemRevisions, items } from "../../../core/schema/schema.ts";
+import { readDaily } from "../../x/core/x-owed-reads.ts";
 import { countQueries, filterCounts, itemConditions } from "./item-filters.ts";
 import type { ItemFilters, ItemScope } from "./item-filters.ts";
 import { LIST_CARD_COLUMNS, VIEW_INPUT_COLUMNS } from "./item-view-columns.ts";
@@ -39,6 +40,7 @@ const ITEM_FETCHED = {
   reason: items.reason,
   fetch: items.fetch,
   xNote: items.xNote,
+  readDaily: sql<boolean>`${readDaily()}`.mapWith(Boolean).as("read_daily"),
 };
 
 const ITEM_COLUMNS = { ...ITEM_IDENTITY, ...ITEM_FETCHED };

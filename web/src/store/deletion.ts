@@ -67,6 +67,11 @@ export class Deletion {
     return this.request === null;
   }
 
+  sendNow(): void {
+    this.cancel();
+    this.begin();
+  }
+
   stop(): void {
     this.stopped = true;
     this.cancel();

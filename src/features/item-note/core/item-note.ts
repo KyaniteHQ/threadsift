@@ -3,6 +3,8 @@ import { utf8Length } from "../../../core/contract/encoding.ts";
 import { keyOfFileRoute } from "../../../core/contract/file-keys.ts";
 import { collapsed, splitLines } from "../../../core/contract/format.ts";
 import type { Source } from "../../../core/contract/item-contract.ts";
+import { communityOf } from "../../../core/contract/link-place.ts";
+import { postMarkdown } from "../../../core/contract/pasted-text-contract.ts";
 import {
   COMMENTS_TITLE,
   CONTEXT_LABEL,
@@ -74,7 +76,7 @@ function frontMatter(input: Readonly<ItemNoteInput>): string {
     `source: ${yamlScalar(input.source)}`,
     `url: ${yamlScalar(input.url)}`,
     `author: ${yamlScalar(input.author)}`,
-    `community: ${yamlScalar(input.community)}`,
+    `community: ${yamlScalar(communityOf({ ...input, originalUrl: input.url }))}`,
     `posted: ${moment(input.postedAt)}`,
     `saved: ${moment(input.savedAt)}`,
     `fetched: ${moment(input.fetchedAt)}`,
@@ -167,7 +169,9 @@ export function itemNote(input: Readonly<ItemNoteInput>, linkOf: LinkOf): string
     ...listSection(FROM_COMMENTS_LABEL, input.fromComments),
     ...section(HIGHLIGHTS_TITLE, input.highlights.map(highlightLines)),
     ...(input.note === null ? [] : [`## ${NOTE_TITLE}`, "", plainMarkdown(input.note), ""]),
-    ...(postText === null ? [] : [`## ${SECTION_TITLES[input.kind]}`, "", render(postText), ""]),
+    ...(postText === null
+      ? []
+      : [`## ${SECTION_TITLES[input.kind]}`, "", render(postMarkdown(input.source, postText)), ""]),
     ...commentSection(input.comments, input.source, render),
   ];
 

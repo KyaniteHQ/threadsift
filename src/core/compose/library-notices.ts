@@ -2,17 +2,13 @@ import { desc, min, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import { newAccessReads } from "../../features/access/core/new-access.ts";
-import { openedGrokBot } from "../../features/ai/core/grok-bot-settings.ts";
-import type { OpenedGrokBot } from "../../features/ai/core/grok-bot-settings.ts";
 import { COPY_GONE } from "../../features/backup/core/daily-copy-check.ts";
 import { copyReads, copyStatusOf } from "../../features/backup/core/daily-copy-status.ts";
 import { githubAuthOf } from "../../features/github/core/github-credential.ts";
 import type { GithubAuth } from "../../features/github/core/github-credential.ts";
 import { lostTextsRead } from "../../features/item/core/text-check.ts";
-import { xApiAuthOf } from "../../features/x/core/x-api-token.ts";
-import type { XApiAuth } from "../../features/x/core/x-api-token.ts";
 import { X_REMOVED, checkRead, removedPostsOf } from "../../features/x/core/x-check-state.ts";
-import { xReaderRead } from "../../features/x/core/x-settings.ts";
+import type { OpenedXReaders } from "../../features/x/core/x-reader.ts";
 import { AiRefusalSchema } from "../contract/ai-contract.ts";
 import { COPY_SETTINGS } from "../contract/daily-copy-contract.ts";
 import type { DailyCopy } from "../contract/daily-copy-contract.ts";
@@ -26,7 +22,6 @@ import {
 import type { CopyTrouble, DismissNotice, LibraryNotice } from "../contract/notice-contract.ts";
 import type { ServiceTrouble } from "../contract/waiting-contract.ts";
 import type { XReadNote } from "../contract/x-read-note.ts";
-import type { XReaderChoice } from "../contract/x-settings-contract.ts";
 import { SWEEP_TASK, lastRunOf, notedRun, runsNamed } from "../jobs/scheduled-run.ts";
 import type { Database, RowsOf } from "../kernel/database.ts";
 import { evenIfOvertaken } from "../kernel/guards.ts";
@@ -39,11 +34,9 @@ import {
   aiTasks,
   bookmarkWindow,
   githubSettings,
-  grokBotSettings,
   items,
   jobs,
   scheduledRuns,
-  xApiSettings,
 } from "../schema/schema.ts";
 
 type NoticePorts = Pick<Ports, "config" | "crypto" | "db" | "secrets">;
@@ -106,10 +99,7 @@ export function noticeReads(
       .where(
         sql`${runsNamed(X_REMOVED)} or ${runsNamed(SEEN)} or ${scheduledRuns.task} = ${COPY_GONE}`,
       ),
-    db.select({ sealed: xApiSettings.sealedToken }).from(xApiSettings),
-    db.select().from(grokBotSettings),
     db.select().from(githubSettings),
-    xReaderRead(db),
     checkRead(db, "schedule"),
     sortingRead(db),
     db.select({ at: bookmarkWindow.updatedAt }).from(bookmarkWindow),
@@ -144,22 +134,13 @@ function workNotice(
 }
 
 function keyNotices(
-  {
-    api,
-    bot,
-    github,
-    reader,
-  }: Readonly<{
-    api: XApiAuth;
-    bot: OpenedGrokBot | null;
-    github: GithubAuth;
-    reader: XReaderChoice;
-  }>,
+  { api, bot, choice }: OpenedXReaders,
+  github: GithubAuth,
   services: ReadonlyArray<ServiceTrouble>,
 ): ReadonlyArray<LibraryNotice> {
   const isSaid = (cause: XReadNote) =>
     services.some((each) => "cause" in each && each.cause === cause);
-  const paid = reader === "auto" && api.kind === "token";
+  const paid = choice === "auto" && api.kind === "token";
 
   return [
     ...(api.kind === "unreadable" && !isSaid("api-key-unopened")
@@ -208,7 +189,7 @@ function copyNotices(
 }
 
 function sortingNotices(
-  tasks: NoticeRows[7],
+  tasks: NoticeRows[4],
   runs: Runs,
   services: ReadonlyArray<ServiceTrouble>,
 ): ReadonlyArray<LibraryNotice> {
@@ -246,9 +227,9 @@ function removedNotice(runs: Runs): ReadonlyArray<LibraryNotice> {
 }
 
 function accessNotice(
-  signIns: NoticeRows[11],
-  passkeys: NoticeRows[12],
-  tokens: NoticeRows[13],
+  signIns: NoticeRows[8],
+  passkeys: NoticeRows[9],
+  tokens: NoticeRows[10],
 ): ReadonlyArray<LibraryNotice> {
   const all = [...signIns, ...passkeys, ...tokens];
 
@@ -267,24 +248,21 @@ function accessNotice(
 
 export async function noticesOf(
   { config, secrets }: Readonly<NoticePorts>,
+  readers: OpenedXReaders,
   rows: NoticeRows,
   services: ReadonlyArray<ServiceTrouble>,
   now: number,
 ): Promise<ReadonlyArray<LibraryNotice>> {
-  const [work, runs, [xApi], [savedBot], [savedGithub], [chosen], [check], tasks, ...others] = rows;
+  const [work, runs, [savedGithub], [check], tasks, ...others] = rows;
   const [[bookmarks], [library], texts, signIns, passkeys, tokens, ...copies] = others;
-  const [api, bot, github] = await Promise.all([
-    xApiAuthOf(secrets, xApi?.sealed),
-    openedGrokBot(secrets, savedBot),
-    githubAuthOf(secrets, savedGithub),
-  ]);
-  const checkFailed = check?.state === "failed" && api.kind === "token";
+  const github = await githubAuthOf(secrets, savedGithub);
+  const checkFailed = check?.state === "failed" && readers.api.kind === "token";
 
   return [
     ...workNotice(work, config.startedAt, now),
     ...texts.map(({ id, title }) => ({ notice: "text-lost", id, title }) as const),
     ...copyNotices(copyStatusOf(config, copies, now), runs, library?.since ?? now, now),
-    ...keyNotices({ api, bot, github, reader: chosen?.reader ?? "auto" }, services),
+    ...keyNotices(readers, github, services),
     ...(checkFailed ? [{ notice: "x-check", reason: check.reason } as const] : []),
     ...sortingNotices(tasks, runs, services),
     ...bookmarkNotice(bookmarks?.at ?? now, runs, now),

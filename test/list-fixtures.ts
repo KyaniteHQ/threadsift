@@ -30,6 +30,7 @@ export const itemOf = (id: number, savedAt: number): Item =>
     revision: 0,
     fetch: null,
     xNote: null,
+    readDaily: false,
     postedAt: null,
     language: null,
     description: null,

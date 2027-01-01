@@ -24,6 +24,8 @@ const OWES_A_READ = and(
   not(HOLDS_POST),
 );
 
+const UNPAID_READ = and(OWES_A_READ, not(itemPaid(items.id)));
+
 const PAID_WITHOUT_POST = and(OWES_A_READ, itemPaid(items.id)) ?? sql`0`;
 
 export function exportedXNote(): SQL {
@@ -31,7 +33,11 @@ export function exportedXNote(): SQL {
 }
 
 export function owedXRead() {
-  return and(OWES_A_READ, not(itemPaid(items.id)), not(hasOpenJob("fetch"))) ?? sql`0`;
+  return and(UNPAID_READ, not(hasOpenJob("fetch"))) ?? sql`0`;
+}
+
+export function readDaily(): SQL {
+  return sql`coalesce(${UNPAID_READ} and ${xReaderSaved()}, 0)`;
 }
 
 export function xReadSince(then: Readonly<SQLWrapper>): SQL {

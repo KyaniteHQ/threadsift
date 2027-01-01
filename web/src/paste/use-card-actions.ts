@@ -15,7 +15,7 @@ export function useCardRetry(
     if (shown?.kind === "item") {
       guard(() => saveValue({ kind: "paste", url: shown.url }, "card"));
     } else if (shown?.kind === "many") {
-      guard(() => sendMany(shown.links, shown.progress));
+      guard(() => sendMany(shown.links, shown));
     } else if (shown !== null) {
       guard(() => saveValue(shown.target, shown.origin === "field" ? "field" : "card"));
     }

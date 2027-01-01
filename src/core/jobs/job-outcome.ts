@@ -11,7 +11,7 @@ import type {
 } from "../contract/job-contract.ts";
 import type { Database } from "../kernel/database.ts";
 import type { Ports } from "../kernel/ports.ts";
-import type { JobRow } from "../schema/schema.ts";
+import type { ItemRow, JobRow } from "../schema/schema.ts";
 
 export type JobPorts = Pick<
   Ports,
@@ -37,6 +37,7 @@ interface SubjectFields {
     readonly itemId: number;
     readonly attemptKey: string;
     readonly imagePrefix: string;
+    readonly link: Readonly<Pick<ItemRow, "source" | "originalUrl">>;
   };
   readonly export: { readonly exportId: number };
   readonly restore: { readonly restoreId: number };
@@ -60,6 +61,8 @@ export type ClaimedIntakeJob = ClaimOf<IntakeJobKind>;
 interface ClaimedColumns extends JobRow {
   readonly attemptKey: string | null;
   readonly imagePrefix: string | null;
+  readonly linkSource: ItemRow["source"] | null;
+  readonly linkUrl: string | null;
 }
 
 function isIntake(kind: JobKind): kind is IntakeJobKind {
@@ -77,6 +80,8 @@ function itemClaim(row: Readonly<ClaimedColumns>, kind: JobKindAbout<"item">): C
     restoreId: _restoreId,
     attemptKey,
     imagePrefix,
+    linkSource,
+    linkUrl,
     address,
     itemId,
     ...columns
@@ -84,7 +89,10 @@ function itemClaim(row: Readonly<ClaimedColumns>, kind: JobKindAbout<"item">): C
 
   if (itemId === null || attemptKey === null || imagePrefix === null) throw misfit(row);
 
-  const claim = { ...columns, itemId, attemptKey, imagePrefix };
+  if (linkSource === null || linkUrl === null) throw misfit(row);
+
+  const link = { source: linkSource, originalUrl: linkUrl };
+  const claim = { ...columns, itemId, attemptKey, imagePrefix, link };
 
   if (!isIntake(kind)) return { ...claim, kind, address: null };
 
@@ -100,6 +108,8 @@ export function claimedRow(row: Readonly<ClaimedColumns>): ClaimedRow {
     kind,
     attemptKey: _key,
     imagePrefix: _prefix,
+    linkSource: _linkSource,
+    linkUrl: _linkUrl,
     address: _address,
     itemId: _itemId,
     exportId,

@@ -8,7 +8,8 @@ import { logFailure, report } from "../kernel/failure-log.ts";
 import { inArray, among } from "../kernel/sql-expressions.ts";
 import { heldOff, holdsNoRestore } from "../library-hold/restore-hold.ts";
 import { jobIs } from "../schema/job-tables.ts";
-import { jobs } from "../schema/schema.ts";
+import { items, jobs } from "../schema/schema.ts";
+import type { ItemRow } from "../schema/schema.ts";
 import { applyOutcome, exhaust, queueLater } from "./job-finish.ts";
 import { claimedRow } from "./job-outcome.ts";
 import type { ClaimedRow, JobPorts } from "./job-outcome.ts";
@@ -117,6 +118,12 @@ async function claim(
       ...getTableColumns(jobs),
       attemptKey: sql<string | null>`${ATTEMPT_FILES.postText}`,
       imagePrefix: sql<string | null>`${ATTEMPT_FILES.imagePrefix}`,
+      linkSource: sql<
+        ItemRow["source"] | null
+      >`(select ${items}.source from ${items} where ${items}.id = ${jobs}.item_id)`,
+      linkUrl: sql<
+        string | null
+      >`(select ${items}.original_url from ${items} where ${items}.id = ${jobs}.item_id)`,
     });
 
   return claimed === undefined ? null : claimedRow(claimed);
