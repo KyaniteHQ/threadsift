@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
+import { linksBegun } from "../src/features/paste/core/links-held.ts";
+import { saveOpened } from "../src/features/paste/core/save-link.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { aliasRow, aliasesAt, firstResolved, pasteVia } from "./short-link-fixtures.ts";
@@ -56,6 +58,25 @@ describe("a short link is kept as an alias of the Item it made or reached", () =
       assert.deepEqual(aliasesAt(instance, short), [aliasRow(short, target, reached.item.id)]);
     },
   );
+
+  it("does not wait for a try when a Paste of it fails after another Paste of it reached the Item", async () => {
+    const short = "https://t.co/failedlate";
+    const { trying } = await linksBegun(instance.core.db, [short]);
+    const reached = await firstResolved(instance, short, xLink(914));
+
+    assert.ok(reached.kind === "saved");
+
+    const late = await saveOpened(
+      instance.core,
+      { pasted: short, existing: "refresh", addedByToken: null },
+      { kind: "unsaved", state: "unreached", address: short },
+      trying,
+    );
+
+    assert.ok(late.kind === "saved" && !late.created);
+    assert.equal(late.item.id, reached.item.id);
+    assert.equal(instance.database.rowCount("waiting_links"), 0);
+  });
 
   it("raises the revision of the Item a kept short link reaches once for each new alias, and of no other Item", async () => {
     const [first, second] = ["https://t.co/firstname", "https://t.co/secondname"];
