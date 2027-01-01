@@ -107,7 +107,7 @@ export async function fakeCodex(root: string, fake: FakeCodex) {
   const bin = writeFakeCodex(root, fake);
   const cli = await codexCli(
     { path: bin, home: join(root, "home"), dataDir: root },
-    new Slots(CAPACITY.codexTasks),
+    new Slots(CAPACITY.aiTasks.codex),
   );
 
   assert.ok("run" in cli);
