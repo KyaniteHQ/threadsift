@@ -108,7 +108,8 @@ export async function deleteExport(ports: JobPorts, id: number): Promise<Deleted
     return "none";
   }
 
-  await removeExport(ports, run.id);
+  if (run.state !== "expired") await removeExport(ports, run.id);
+
   await exportFailureDismissed(db, run.id);
 
   return "deleted";
