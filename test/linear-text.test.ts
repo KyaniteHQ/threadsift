@@ -24,7 +24,11 @@ const NOTICEABLE_MS = 30;
 
 const LINEAR_GROWTH_MAX = 3;
 
-const MEASURABLE_MS = 1;
+const CLOCK_STEP_MS = 4;
+
+const ROUNDS_TO_PASS = 3;
+
+const ROUNDS_TO_FAIL = 4;
 
 const MEASUREMENTS = 5;
 
@@ -59,32 +63,39 @@ const shapesOf = (repeated: string): ReadonlyArray<(size: number) => string> => 
   ];
 };
 
-function spentMs(read: Reader, text: string): number {
+function spentMs(read: Reader, text: string, times = 1): number {
   const start = process.threadCpuUsage();
 
-  try {
-    read(text);
-  } catch (error) {
-    if (!(error instanceof Error)) throw error;
+  for (let at = 0; at < times; at += 1) {
+    try {
+      read(text);
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+    }
   }
 
   return process.threadCpuUsage(start).user / 1000;
 }
 
-function leastMs(read: Reader, text: string): number {
-  return Math.min(...Array.from({ length: MEASUREMENTS }, () => spentMs(read, text)));
-}
+function outgrows(read: Reader, half: string, whole: string): boolean {
+  let passed = 0;
+  let failed = 0;
 
-function outgrows(read: Reader, short: string, long: string): boolean {
-  const shortMs = leastMs(read, short);
+  while (passed < ROUNDS_TO_PASS && failed < ROUNDS_TO_FAIL) {
+    const halfMs = Math.max(spentMs(read, half, 2), CLOCK_STEP_MS) / 2;
 
-  return shortMs >= MEASURABLE_MS && leastMs(read, long) >= LINEAR_GROWTH_MAX * shortMs;
+    if (spentMs(read, whole) < LINEAR_GROWTH_MAX * halfMs) passed += 1;
+    else failed += 1;
+  }
+
+  return failed === ROUNDS_TO_FAIL;
 }
 
 function isSlowOn(read: Reader, text: (size: number) => string): boolean {
-  const size = SIZES.find((each) => spentMs(read, text(each)) >= NOTICEABLE_MS);
-
-  return size !== undefined && outgrows(read, text(size / 2), text(size));
+  return SIZES.some(
+    (size) =>
+      spentMs(read, text(size)) >= NOTICEABLE_MS && outgrows(read, text(size / 2), text(size)),
+  );
 }
 
 function typeOf(parameter: ESTree.ParamPattern | undefined) {
