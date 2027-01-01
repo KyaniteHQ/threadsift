@@ -14,6 +14,8 @@ export const COVER_SOURCE_WINDOW = 4096;
 
 const markdown = unified().use(remarkParse).use(GFM_PLUGINS);
 
+const LINE_BREAK_TAG = /^<br\b/iu;
+
 function inline({ type, value, alt }: Readonly<MarkdownNode>): string {
   switch (type) {
     case "text":
@@ -25,6 +27,8 @@ function inline({ type, value, alt }: Readonly<MarkdownNode>): string {
       return alt ?? "";
     case "break":
       return " ";
+    case "html":
+      return LINE_BREAK_TAG.test(value ?? "") ? " " : "";
     default:
       return "";
   }
