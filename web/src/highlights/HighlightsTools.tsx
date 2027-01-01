@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react";
 import type { RefObject } from "react";
 
-import { isEmptyResult, isSearching } from "../base/filters.ts";
+import { isSearching } from "../base/filters.ts";
 import { HIGHLIGHTS_PAGE } from "../base/highlights-page-text.ts";
 import { FilterDialog } from "../frame/FilterDialog.tsx";
 import { FilterRow } from "../frame/FilterRow.tsx";
@@ -25,7 +25,6 @@ function useFiltering(state: Shown, { filters, choose, clearChosen }: PageFilter
             searching: isSearching(state.query),
             choose,
             clearChosen,
-            hasRows: !isEmptyResult(state.entries.length, state.next),
             loading: false,
           }
         : loadingFiltering({ filters, choose, clearChosen }),

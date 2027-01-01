@@ -73,7 +73,7 @@ function ActionControl<Action extends string>({
   return tip === undefined ? (
     control
   ) : (
-    <span className="inline-flex items-center">
+    <span className="me-s4 inline-flex items-center">
       {control}
       <HelpTip id={tipId} name={label} text={tip} />
     </span>

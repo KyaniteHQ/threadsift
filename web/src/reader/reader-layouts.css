@@ -343,7 +343,7 @@
     padding-top: var(--s8);
     overflow: visible;
   }
-  .rd-hl + .rd-nt {
+  .rd-hl ~ .rd-nt {
     margin-top: 0;
   }
   .rel {

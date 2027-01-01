@@ -21,7 +21,7 @@ const WAIT = { seconds: String(VERIFY_WAIT_MS / SECOND_MS), cap: String(GROK_BOT
 const ROUTINE_NOTES = {
   "threadsift-webhook": "Wakes the bot when this instance sends it a task.",
   "threadsift-bookmarks":
-    "Syncs your new X bookmarks on a schedule. It stays paused until you turn it on.",
+    "Imports your new X bookmarks on a schedule. It stays paused until you turn it on.",
 } as const satisfies Record<SetupRoutine, string>;
 
 const ROUTINES_HELP = `Setup in chat creates two routines. ${SETUP_ROUTINES.map(
@@ -48,7 +48,7 @@ export const BOT_SETUP_TEXT = {
     `Creates a token named “${BOT_TOKEN_NAME}” with the ${read ? "Add and Read scopes" : "Add scope"}. Only the newest token made here can report the bot’s version to this instance. An earlier token keeps working for everything else until you revoke it.`,
   tokenRead: "Let the bot read the library",
   tokenReadHelp:
-    "The bot needs this to search and to sync X bookmarks. Anyone who gets the token can then read every item.",
+    "The bot needs this to search and to import X bookmarks. Anyone who gets the token can then read every item.",
   tokenFailed: "Couldn’t create the token. Try again.",
   tokenListLink: "Open Agent tokens",
   step3Title: "Save the webhook",

@@ -15,6 +15,10 @@ function isSearchKey({
   return key.toLowerCase() === "k" && ctrlKey !== metaKey && !shiftKey && !altKey;
 }
 
+function isTypedInto(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && target.matches(":read-write");
+}
+
 export function useSearchKey({ now, navigate }: Pick<Route, "now" | "navigate">): SearchKey {
   const [wanted, setWanted] = useState(false);
 
@@ -22,11 +26,13 @@ export function useSearchKey({ now, navigate }: Pick<Route, "now" | "navigate">)
     if (event.defaultPrevented || !isSearchKey(event) || topmostModal() !== null) return;
     if (event.target instanceof HTMLTextAreaElement) return;
 
-    event.preventDefault();
-
     const list = listAddress(now());
+    const inLibrary = pathOf(list) === LIBRARY_PATH;
 
-    navigate(pathOf(list) === LIBRARY_PATH ? list : LIBRARY_PATH);
+    if (!inLibrary && isTypedInto(event.target)) return;
+
+    event.preventDefault();
+    navigate(inLibrary ? list : LIBRARY_PATH);
     setWanted(true);
   });
 

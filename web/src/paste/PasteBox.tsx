@@ -27,11 +27,13 @@ function PasteForm({
   place,
   reasonId,
   press,
+  tabbed,
 }: Readonly<{
   paste: Paste;
   place: PastePlace;
   reasonId: string | undefined;
   press: () => void;
+  tabbed: ReturnType<typeof usePressed>["tabbed"];
 }>) {
   const id = useId();
   const file = <FileButton text={place === "empty"} locked={saving} choose={choose} />;
@@ -59,6 +61,7 @@ function PasteForm({
         onChange={change}
         onPaste={pasteMany}
         onClick={press}
+        onKeyUp={tabbed}
       />
       <SwapButton
         label={place === "empty" ? EMPTY_LIST.add : ADD_LABEL}
@@ -86,7 +89,7 @@ export function PasteBox({
   const root = useRef<HTMLDivElement>(null);
   const { value, shown, face, saving, drop, close, dismiss, retry, openShown, stop } = paste;
 
-  const { pressed, press, leave } = usePressed();
+  const { pressed, press, tabbed, leave } = usePressed();
 
   useEscape(dismiss, root, shown !== null && !isRunning(shown));
 
@@ -105,6 +108,7 @@ export function PasteBox({
         place={place}
         reasonId={isFieldError(shown) ? titleId : undefined}
         press={press}
+        tabbed={tabbed}
       />
       <PasteAnnouncements face={face} saving={saving} press={shown?.seq ?? 0} />
       {shown === null || face === null ? null : (

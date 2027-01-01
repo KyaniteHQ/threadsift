@@ -14,7 +14,7 @@ export const SETTING_H3 =
 export const SETTING_NAME = "text-body font-control text-text";
 
 export const SETTING_BOX =
-  "min-h-target rounded-field border-(length:--field-edge) bg-transparent px-(--field-pad) has-aria-invalid:border-warn";
+  "min-h-form-target rounded-field border-(length:--field-edge) bg-transparent px-(--field-pad) has-aria-invalid:border-warn";
 
 export const SETTING_ERROR = "fld-err static min-h-[1lh]";
 
