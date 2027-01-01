@@ -8,7 +8,7 @@ import {
   answeredOrClosed,
   readsItem,
 } from "../ai-tasks/ai-task-state.ts";
-import { AI_WORK, GROK_BOT_WAIT, INTAKE_JOB_KINDS, JOB_KINDS } from "../contract/job-contract.ts";
+import { AI_JOB_KINDS, GROK_BOT_WAIT, INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
 import type { JobKind, WaitReason } from "../contract/job-contract.ts";
 import { resultsOf } from "../kernel/batch-results.ts";
 import type { ResultOf } from "../kernel/batch-results.ts";
@@ -87,8 +87,6 @@ export function wokenWaits(
 ) {
   return wokenJobs(db, now, waitingFor(reason), except && ne(jobs.kind, except));
 }
-
-const AI_JOB_KINDS = JOB_KINDS.filter((kind) => AI_WORK[kind]);
 
 export function wokenProviderRetries(db: Database, now: number) {
   return wokenJobs(
