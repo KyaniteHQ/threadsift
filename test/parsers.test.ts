@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
 import { catalogKey } from "../src/core/contract/catalog-key.ts";
-import { readArticle, readSuppliedPage, readTitle } from "../src/core/kernel/article.ts";
+import { readArticle, readTitle } from "../src/core/kernel/article.ts";
 
 const PARAGRAPH =
   "A tear in the middle of a page is what a plain file copy risks when a writer is busy, so the safe route is the online backup command followed by a check that the copy opens.";
@@ -116,13 +116,13 @@ describe("the parsers turn literal input into the values the library stores", ()
     const page = HTML.replace(
       "</article>",
       `<table><form><tr><td>Plan</td><td>Price</td></tr></form><tr><td>Team</td><td>4</td></tr></table>
-      <table><tr><td>Left</td><td>Right</td><td>1.</td></tr><tr><td><table><tr><td>a</td><td>b</td></tr></table></td></tr></table>
+      <table><tr><td>Left</td><td>1) price</td><td>1.<br>each</td></tr><tr><td><table><tr><td>a</td><td>b</td></tr></table></td></tr></table>
       <p>${PARAGRAPH}</p></article>`,
     );
     const { postText } = await readArticle(page, "https://example.com/backup");
 
     assert.ok(postText.includes("| Plan | Price |\n| --- | --- |\n| Team | 4 |"), postText);
-    assert.ok(postText.includes("Left\n\nRight\n\n\u20601.\n\n| a | b |"), postText);
+    assert.ok(postText.includes("Left\u20021) price\u20021.  \neach\n\n| a | b |"), postText);
   });
 
   it("keeps the words of a table with merged cells that would grow far beyond its page", async () => {
@@ -138,38 +138,19 @@ describe("the parsers turn literal input into the values the library stores", ()
     assert.ok(postText.length <= page.length, String(postText.length));
   });
 
-  it("writes line breaks in cells and the title and description of a drawing without tags", async () => {
+  it("keeps the words of a line break in a table cell apart, and the breaks of code and of a page layout", async () => {
     const page = HTML.replace(
       "</article>",
-      `<table><tr><th>Name</th><th>Use</th></tr><tr><td>INT<br>INTEGER<br><code>a&lt;br&gt;b</code></td><td>Counts</td></tr></table>
-      <p>See this.</p><svg viewBox="0 0 500 150">
-        <desc>Two years</desc><defs><path d="M0 0h4"/></defs><g><text>2025</text><text>2026</text></g>
-        <title>Growth &amp; loss</title>
-      </svg>
+      `<table><tr><th>Name</th><th>Use</th></tr><tr><td>INT<br>INTEGER</td><td>1.<br>Counts</td></tr></table>
+      <table><tr><td>First line<br>Second line</td></tr><tr><td>Last line</td></tr></table>
+      <table class="highlight"><tr><td>1<br>2</td><td>x = 1<br>y = 2</td></tr></table>
       <p>${PARAGRAPH}</p></article>`,
     );
     const { postText } = await readArticle(page, "https://example.com/backup");
 
-    assert.ok(postText.includes("| INT INTEGER `a<br>b` | Counts |"), postText);
-    assert.ok(postText.includes("\n\nGrowth \\& loss: Two years\n\n"), postText);
-  });
-
-  it("leaves a break or a drawing that it cannot write as plain text with the same meaning", () => {
-    for (const markdown of [
-      "one<br>two and x<sup>2</sup>",
-      "| A | B |\n| --- | --- |\n| **a<br>** b | x<sup>2<br>3</sup> |",
-      "| A | B |\n| --- | --- |\n| [check](<br>/url) | ![alt](<br>pic.jpg) |",
-      "| A | B |\n| --- | --- |\n| [a<br>b] | c |\n\n[a b]: https://example.test/b",
-      '<svg viewBox="0 0 9 9"><title>Map</title><a href="https://example.test/b"><text>Visit</text></a></svg>',
-      '<svg viewBox="0 0 9 9"><g><title>Part</title></g><text>10</text></svg>',
-      "<svg><title>Map</title><foreignObject><div>Critical warning</div></foreignObject></svg>",
-      "<svg-chart><title>Figure</title>Keep these words</svg-chart>",
-      "<svg><title>www.example.test</title></svg>",
-      "## <svg><title>C #</title></svg>",
-      "See<svg><title>Map</title></svg>",
-    ]) {
-      assert.equal(readSuppliedPage({ markdown, title: "Tags" }).postText, markdown);
-    }
+    assert.ok(postText.includes(String.raw`| INT INTEGER | 1\. Counts |`), postText);
+    assert.ok(postText.includes("First line  \nSecond line\u2002Last line"), postText);
+    assert.ok(postText.includes("x = 1\ny = 2"), postText);
   });
 
   it("reads the date of an article whose time zone has no colon", async () => {

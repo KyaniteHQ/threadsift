@@ -11,7 +11,6 @@ import { articleWordCount, projectWithTree } from "../contract/text-projection.t
 import { wordCount } from "../contract/word-count.ts";
 import { MarkdownImageSchema, imagesIn, imagesInTree } from "./markdown-images.ts";
 import type { MarkdownNode } from "./markdown-images.ts";
-import { withoutTags } from "./markdown-tags.ts";
 import {
   NO_STRUCTURE_LIMITS,
   checkNestedTables,
@@ -156,14 +155,14 @@ export async function readArticle(
   return assembled({
     title: pageTitle === "" ? shortened(collapsed(result.title), MAX_ARTICLE_TITLE) : pageTitle,
     author: result.author,
-    postText: withoutTags(result.contentMarkdown ?? "").trim(),
+    postText: (result.contentMarkdown ?? "").trim(),
     words: result.wordCount,
     postedAt: postedAtOf(result.published),
   });
 }
 
 export function readSuppliedPage(page: SuppliedPage): ArticleReading {
-  const postText = withoutTags(page.markdown).trim();
+  const postText = page.markdown.trim();
   const parsed = postText.includes("![") ? projectWithTree(postText) : undefined;
 
   return assembled({

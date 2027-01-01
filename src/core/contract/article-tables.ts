@@ -1,9 +1,13 @@
 const MAX_TABLE_COLUMNS = 1000;
 const MAX_ADDED_CELLS = 10_000;
 
-const BLOCK_MARKER = /^(?:\d{1,9}[.)]|[^\p{L}\p{N}\s]+)$/u;
+const EN_SPACE = "\u2002";
 
-const WORD_JOINER = "\u2060";
+const BLOCKS =
+  "blockquote, div, dl, figure, h1, h2, h3, h4, h5, h6, hr, ol, p, pre, section, table, ul";
+
+const CODE =
+  'pre, code, .highlight, .highlight-source, .syntaxhighlighter, .wp-block-code, .wp-block-syntaxhighlighter-code, .code-block, div[class*="language-"], div[class*="prismjs"]';
 
 type Span = "colspan" | "rowspan";
 
@@ -104,20 +108,44 @@ function unwrapTableForms(document: Document): void {
   }
 }
 
-function separateLayoutCells(document: Document): void {
-  for (const table of document.querySelectorAll("table")) {
-    if (table.querySelector("table") === null) continue;
+function isDataTable(rows: ReadonlyArray<Row>): boolean {
+  const cells = rows.flatMap((row) => row.cells);
+  const filled = cells.filter((cell) => (cell.textContent ?? "").trim() !== "");
 
-    for (const cell of rowsOf(table).flatMap(({ cells }) => cells)) {
-      const block = document.createElement("div");
-      const isMarker = BLOCK_MARKER.test((cell.textContent ?? "").trim());
+  return (
+    filled.length > 1 &&
+    (rows.some((row) => row.cells.length > 1) || cells.some((cell) => cell.matches("th")))
+  );
+}
 
-      if (isMarker) block.append(WORD_JOINER);
+function joinCellLines(cells: ReadonlyArray<Element>): void {
+  for (const line of cells.flatMap((cell) => [...cell.querySelectorAll("br")])) {
+    if (line.closest(CODE) === null) line.replaceWith(" ");
+  }
+}
 
-      while (cell.firstChild !== null) block.append(cell.firstChild);
+function separateCells(cells: ReadonlyArray<Element>): void {
+  for (const [at, cell] of cells.entries()) {
+    const following = cells[at + 1];
 
-      cell.append(block);
+    if (
+      following !== undefined &&
+      [cell, following].every((next) => next.querySelector(BLOCKS) === null)
+    ) {
+      cell.append(EN_SPACE);
     }
+  }
+}
+
+function spaceCells(document: Document): void {
+  for (const table of document.querySelectorAll("table")) {
+    if (table.closest(CODE) !== null) continue;
+
+    const rows = rowsOf(table);
+    const cells = rows.flatMap((row) => row.cells);
+
+    if (table.querySelector("table") === null && isDataTable(rows)) joinCellLines(cells);
+    else separateCells(cells);
   }
 }
 
@@ -158,6 +186,6 @@ function fillTableSpans(document: Document): void {
 
 export function readableTables(document: Document): void {
   unwrapTableForms(document);
-  separateLayoutCells(document);
+  spaceCells(document);
   fillTableSpans(document);
 }
