@@ -303,7 +303,9 @@ describe("the daily copy", () => {
 
       const [stuck] = bucket.objects.keys();
 
-      instance.database.exec("update exports set copy_state = 'removing' where id <= 3");
+      instance.database.exec(
+        `update exports set copy_state = 'removing', created_at = created_at - ${String(8 * DAY_MS)} where id <= 3`,
+      );
       bucket.instead = (method, path) =>
         method === "DELETE" && path === stuck ? new Response(null, { status: refusal }) : null;
       await tickAfter(instance, MINUTE_MS);
@@ -326,7 +328,7 @@ describe("the daily copy", () => {
     const [replaced] = bucket.objects.keys();
 
     instance.database.script(`
-      update exports set copy_state = 'removing' where id = 1;
+      update exports set copy_state = 'removing', created_at = created_at - ${String(8 * DAY_MS)} where id = 1;
       with recursive leftover (n) as (select 1 union all select n + 1 from leftover where n < 200)
         insert into exports (state, created_at, finished_at, updated_at, tally, changes_from, failure, copy_url, copy_layout, copy_state)
         select 'expired', created_at, finished_at, updated_at, tally, 0, 'gave-up', copy_url || n, copy_layout, 'open' from exports, leftover where id = 1;

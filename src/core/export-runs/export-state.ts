@@ -7,6 +7,7 @@ import { ENDED_EXPORT_STATES, NO_TALLY } from "../contract/export-contract.ts";
 import type { ExportFailure } from "../contract/export-contract.ts";
 import { closeMatchingJobs } from "../jobs/job-close.ts";
 import type { Database } from "../kernel/database.ts";
+import { evenIfOvertaken } from "../kernel/guards.ts";
 import { inArray, keptLongEnough } from "../kernel/sql-expressions.ts";
 import { exportRuns, libraryChanges } from "../schema/schema.ts";
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import { describe, it, vi } from "vitest";
+import { z } from "zod";
 
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import {
@@ -8,7 +9,7 @@ import {
   copiedAtOnce,
   copiesIn,
   copyStatus,
-  emptiedTo,
+  itemsKept,
   fakeBucket,
   libraryCopyingTo,
   tickAfter,
@@ -16,7 +17,7 @@ import {
 } from "./copy-bucket-fixtures.ts";
 import type { FakeBucket } from "./copy-bucket-fixtures.ts";
 import type { Instance } from "./instance.ts";
-import { paste } from "./library-fixtures.ts";
+import { inOrder, paste } from "./library-fixtures.ts";
 import { settledRestore, startedRestore } from "./restore-fixtures.ts";
 import { entriesOf, withManifest, zipOf } from "./zip-fixtures.ts";
 
@@ -24,6 +25,8 @@ const GOOD = "removing good";
 
 const WAITING_LINK =
   "insert into waiting_links (normalized_url, typed_url, state, day_started_at, last_tried_at) values ('https://w.test/', 'https://w.test/', 'no-host', 1, 1)";
+
+const FinishedSchema = z.object({ finished_at: z.number() });
 
 const pathsIn = ({ objects }: FakeBucket) => [...objects.keys()];
 
@@ -50,7 +53,7 @@ describe("the copies in the bucket", () => {
     );
 
     assert.equal(real.length, 7);
-    await emptiedTo(instance, 0);
+    await itemsKept(instance, 0);
 
     for (let attempt = 0; attempt < 7; attempt += 1) {
       await startedRestore(instance, older);
@@ -79,64 +82,92 @@ describe("the copies in the bucket", () => {
     assert.equal(pathsIn(bucket).filter((path) => real.includes(path)).length, 0);
   });
 
-  it("of a build that also copied the empty library stay until a week of new copies exists, and an empty one holds no new copy back", async (t) => {
+  it("of a build that also copied the empty library stay for 30 days and until newer ones exist, whatever it marked or counted", async (t) => {
     const bucket = await fakeBucket(t);
-    const instance = await libraryCopyingTo(t, bucket);
+    const instance = await libraryCopyingTo(t, bucket, 4);
 
     await dailyCopies(instance, 6);
+    await copiedAtOnce(instance, 3);
     instance.database.script(`
       update exports set tally = json_remove(tally, '$.held');
-      update exports set tally = json_set(tally, '$.tables.items.rows', 0) where id = 6;
-      update exports set copy_state = 'removing' where id <= 3;
+      update exports set tally = json_set(tally, '$.tables.items.rows', 0) where id > 6;
+      update exports set copy_state = 'removing' where id <= 2;
     `);
-    await emptiedTo(instance, 0);
+    await itemsKept(instance, 0);
 
     const before = pathsIn(bucket);
-    const sizeOf = (at: number) => bucket.objects.get(before[at] ?? "")?.length;
+    const left = () => pathsIn(bucket).filter((path) => before.includes(path));
 
+    assert.equal(before.length, 9);
     await tickAfter(instance, HOUR_MS);
     assert.deepEqual(pathsIn(bucket), before);
-    assert.equal(bucket.requests.at(-1), `HEAD ${String(before[4])}`);
+    assert.equal(bucket.requests.at(-1), `HEAD ${String(before[5])}`);
 
     const status = await copyStatus(instance);
 
     assert.ok(status.state === "set-up");
-    assert.equal(status.lastGood?.bytes, sizeOf(4));
-    await tickAfter(instance, 3 * DAY_MS);
-    assert.partialDeepStrictEqual(await copyStatus(instance), { undeleted: false });
+    assert.deepEqual(
+      instance.database.rows(FinishedSchema, "select finished_at from exports where id = 6"),
+      [{ finished_at: status.lastGood?.at }],
+    );
 
-    instance.database.exec("update exports set created_at = ? where id = 6", Date.now());
     await paste(instance, "after", { title: "After" });
     await copiedAfter(instance, MINUTE_MS);
-    assert.equal(bucket.objects.size, 7);
-    await dailyCopies(instance, 5);
-    assert.deepEqual(pathsIn(bucket).slice(0, 6), before);
-    await dailyCopies(instance, 8);
-    assert.equal(pathsIn(bucket).filter((path) => before.includes(path)).length, 0);
+    assert.equal(bucket.objects.size, 10);
+    await copiedAtOnce(instance, 7);
+    await dailyCopies(instance, 20);
+    assert.deepEqual(left(), before);
+    assert.partialDeepStrictEqual(await copyStatus(instance), { undeleted: false });
+    await dailyCopies(instance, 12);
+    assert.deepEqual(left(), []);
   });
 
   it.for([
-    [4, 1, true],
-    [2, 1, true],
-    [3, 2, false],
-  ] as const)(
-    "after a loss from %i to %i Items: the fullest one stays longer than a week: %s, but not for good",
-    async ([from, to, stays], t) => {
+    { sizes: [4, 2, 1], stays: [4] },
+    { sizes: [2, 4, 1], stays: [4] },
+    { sizes: [2, 1], stays: [2] },
+    { sizes: [3, 2], stays: [] },
+  ])(
+    "after losses through $sizes Items: of those older than a week only $stays stays, and not for good",
+    async ({ sizes, stays }, t) => {
       const bucket = await fakeBucket(t);
-      const instance = await libraryCopyingTo(t, bucket, from);
+      const instance = await libraryCopyingTo(t, bucket, sizes[0]);
+      const sizeAt = new Map<string, number>();
 
-      await copiedAfter(instance);
+      await inOrder(sizes, async (size) => {
+        await itemsKept(instance, size);
+        await copiedAfter(instance, DAY_MS);
+        sizeAt.set(pathsIn(bucket).at(-1) ?? "", size);
+      });
 
-      const [fullest = ""] = pathsIn(bucket);
+      const old = () =>
+        pathsIn(bucket)
+          .slice(0, -8)
+          .map((path) => sizeAt.get(path));
 
-      await emptiedTo(instance, to);
       await dailyCopies(instance, 12);
-      assert.equal(bucket.objects.has(fullest), stays);
-      assert.equal(bucket.objects.size, stays ? 9 : 8);
+      assert.deepEqual(old(), stays);
       await dailyCopies(instance, 20);
-      assert.equal(bucket.objects.has(fullest), false);
+      assert.deepEqual(old(), []);
     },
   );
+
+  it("of an earlier build take no place of the fullest one that was counted when it was finished", async (t) => {
+    const bucket = await fakeBucket(t);
+    const instance = await libraryCopyingTo(t, bucket, 4);
+
+    await copiedAfter(instance, DAY_MS);
+    instance.database.exec(
+      "update exports set tally = json_set(json_remove(tally, '$.held'), '$.tables.items.rows', 100)",
+    );
+    await copiedAfter(instance, DAY_MS);
+
+    const both = pathsIn(bucket);
+
+    await itemsKept(instance, 1);
+    await dailyCopies(instance, 12);
+    assert.deepEqual(pathsIn(bucket).slice(0, 2), both);
+  });
 
   it("younger than a week stay, however many newer ones there are, and older ones go without a new copy", async (t) => {
     const bucket = await fakeBucket(t);
@@ -166,7 +197,7 @@ describe("what a zip holds is settled when it is finished", () => {
     let emptying: Promise<void> | null = null;
 
     const spied = vi.spyOn(files, "put").mockImplementation(async (key, bytes) => {
-      emptying ??= emptiedTo(instance, 0);
+      emptying ??= itemsKept(instance, 0);
       await emptying;
       await put(key, bytes);
     });
@@ -192,7 +223,7 @@ describe("what a zip holds is settled when it is finished", () => {
       if (method !== "PUT") return null;
 
       bucket.instead = () => null;
-      await emptiedTo(instance, 0);
+      await itemsKept(instance, 0);
 
       return new Response(null, { status: 500 });
     };

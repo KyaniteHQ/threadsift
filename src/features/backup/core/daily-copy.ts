@@ -27,7 +27,6 @@ import {
   COPY_HOLDS_SOMETHING,
   DATABASE_IS_OF_THIS_BUILD,
   currentLayout,
-  hasReplacements,
   inBucket,
   isReplaced,
 } from "./daily-copy-rules.ts";
@@ -47,9 +46,10 @@ async function deleteOwedCopies(
   now: number,
 ): Promise<void> {
   const { copyState } = exportRuns;
-  const owed = sql`${inBucket(bucket)} and ((${copyState} = 'removing' and ${hasReplacements(bucket)}) or (${copyState} = 'open' and ${EXPORT_ENDED}))`;
+  const replaced = isReplaced(bucket, now);
+  const owed = sql`${inBucket(bucket)} and ((${copyState} = 'removing' and ${replaced}) or (${copyState} = 'open' and ${EXPORT_ENDED}))`;
   const [, claimed] = await db.batch([
-    evenIfOvertaken(copiesReplaced(db, isReplaced(bucket, now), now)),
+    evenIfOvertaken(copiesReplaced(db, replaced, now)),
     claimingRun(
       db,
       DELETION_TASK,

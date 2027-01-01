@@ -14,7 +14,7 @@ import {
   copiedAfter,
   copiesIn,
   copyStatus,
-  emptiedTo,
+  itemsKept,
   fakeBucket,
   heldOnce,
   instanceCopyingTo,
@@ -165,7 +165,7 @@ describe("a daily copy that something overtakes", () => {
     await tickAfter(instance, 0);
     await upload.reached;
 
-    await emptiedTo(instance, 0);
+    await itemsKept(instance, 0);
 
     const { status } = await readyExport(instance);
 
@@ -193,7 +193,7 @@ describe("a daily copy that something overtakes", () => {
 
     await copiedAfter(instance);
     assert.deepEqual(copiesIn(instance), [GOOD]);
-    await emptiedTo(instance, 0);
+    await itemsKept(instance, 0);
     bucket.instead = () => new Response(null, { status: 403 });
     await startedRestore(instance, zip);
     await restoredDone(instance);

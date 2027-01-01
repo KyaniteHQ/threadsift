@@ -98,6 +98,21 @@ export async function instanceCopyingTo(t: TestContext, { url }: Pick<FakeBucket
   return instance;
 }
 
+const ItemIdSchema = z.object({ id: z.number() }).transform(({ id }) => id);
+
+export async function itemsKept(instance: Instance, size: number): Promise<void> {
+  const ids = instance.database.rows(ItemIdSchema, "select id from items order by id desc");
+  const highest = ids[0] ?? 0;
+  const added = Array.from({ length: Math.max(0, size - ids.length) }, (_, at) => highest + at + 1);
+
+  await inOrder(added, async (at) => {
+    await paste(instance, `kept-${String(at)}`, { title: `Kept ${String(at)}` });
+  });
+  await inOrder(ids.slice(size), async (id) => {
+    await instance.send("DELETE", `/api/v1/items/${String(id)}`);
+  });
+}
+
 export async function libraryCopyingTo(
   t: TestContext,
   bucket: Pick<FakeBucket, "url">,
@@ -105,24 +120,9 @@ export async function libraryCopyingTo(
 ): Promise<Instance> {
   const instance = await instanceCopyingTo(t, bucket);
 
-  await inOrder(
-    Array.from({ length: size }, (_, at) => `kept-${String(at)}`),
-    async (slug) => {
-      await paste(instance, slug, { title: slug });
-    },
-  );
+  await itemsKept(instance, size);
 
   return instance;
-}
-
-const ItemIdSchema = z.object({ id: z.number() }).transform(({ id }) => id);
-
-export async function emptiedTo(instance: Instance, size: number): Promise<void> {
-  const ids = instance.database.rows(ItemIdSchema, "select id from items order by id desc");
-
-  await inOrder(ids.slice(size), async (id) => {
-    await instance.send("DELETE", `/api/v1/items/${String(id)}`);
-  });
 }
 
 const CopySchema = z

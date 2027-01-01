@@ -11,7 +11,7 @@ import { EXPORT_ENDED } from "../../../core/export-runs/export-state.ts";
 import type { Database, RowsOf } from "../../../core/kernel/database.ts";
 import { keptLongEnough } from "../../../core/kernel/sql-expressions.ts";
 import { exportRuns } from "../../../core/schema/schema.ts";
-import { COPY_HOLDS_SOMETHING, hasReplacements, inBucket } from "./daily-copy-rules.ts";
+import { COPY_HOLDS_SOMETHING, inBucket, isReplaced } from "./daily-copy-rules.ts";
 import { namedItems } from "./export-refused-records.ts";
 import { zipSize } from "./export-zip.ts";
 import { EMPTY_LIBRARY } from "./restore-state.ts";
@@ -42,7 +42,7 @@ export function copyReads(db: Database, { dailyCopy }: Readonly<InstanceConfig>,
   const owedLong = and(
     here,
     eq(exportRuns.copyState, "removing"),
-    set ? hasReplacements(dailyCopy) : undefined,
+    set ? isReplaced(dailyCopy, now) : undefined,
     keptLongEnough(exportRuns.updatedAt, COPY_OVERDUE_MS, now),
   );
 

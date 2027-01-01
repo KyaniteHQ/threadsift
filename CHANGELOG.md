@@ -154,7 +154,7 @@
 - A Check now that goes on after the daily check limit counts only the posts of its own run.
 - The Reader no longer says that a picture could not be saved when only the picture made by Codex is missing.
 - Opening an Item directly by its address no longer logs React errors in the browser console.
-- Daily copies of an empty library no longer push the real ones out of your bucket. An empty library is not copied, no copy goes before it is a week old and 7 newer ones hold something, and after a loss of half the Items or more the fullest copy can stay for up to 30 days.
+- Daily copies of an empty library no longer push the real ones out of your bucket. An empty library is not copied. A copy goes only when it is more than a week old and 7 newer ones hold something, and after a loss of half the Items or more the fullest copy stays until it is 30 days old. Copies made before this update also stay until they are 30 days old.
 - When Claude Code refuses the text of an Item, the Item says that the content filter refused it, and Threadsift does not ask again by itself. It said before that the provider did not answer, and asked again every day.
 - The Cover of a pasted Reddit post keeps its words, such as `List<String>` and `2*3*4`, and words around a `<br>` in a README stay apart.
 - Words such as `Vec<String>` in an article read correctly in the Item note of an Export.
@@ -212,7 +212,7 @@
 - The Extension does not save a sign-in page or a robot check, and says when a page had too little text to save as an article.
 - The library page says what only Settings or the log showed before: background work has stopped, the daily copy is refused, late, half set up or gone from the bucket, a saved key or token cannot be opened, sorting or the daily check keeps failing, X bookmarks no longer sync, or the stored text of an Item is missing. A library older than a week without a daily copy gets one reminder.
 - The library page names the number of posts that the daily check removed, and new sign-ins, passkeys and agent tokens, until you dismiss them.
-- The Instance checks once an hour that the newest daily copy is still in the bucket and makes a new one when it is gone. Settings also calls the daily copy late when none was ever stored.
+- The Instance checks once an hour that the newest daily copy is still in the bucket and makes a new one when it is gone and the library is not empty. Settings also calls the daily copy late when none was ever stored.
 - When Auto finds a saved X API token or Grok Bot key that cannot be opened, the Item says so instead of staying a bare link.
 - The browser asks before a reload or a closed tab loses a Note or a pasted text that is not saved.
 - A refresh no longer erases an article when the site answers with a page that has no article, such as a sign-in page. The Item keeps its text, title, Highlights and pictures. When a single picture of an article can't be loaded again, the Item keeps the stored one, and the refresh no longer counts the article as changed.
