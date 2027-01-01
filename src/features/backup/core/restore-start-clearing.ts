@@ -9,9 +9,17 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort, report } from "../../../core/kernel/failure-log.ts";
 import { restoreChanges } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
+import { backupTable } from "./backup-tables.ts";
 import { startRefused } from "./restore-lifecycle.ts";
 import { removeParts } from "./restore-parts.ts";
+import { RESTORE_ORDER, tableSpec } from "./restore-registry.ts";
 import { listsTooManyEntries, partSource } from "./restore-source.ts";
+
+const LEFTOVER_TABLES = RESTORE_ORDER.flatMap((name) => {
+  const table = tableSpec(name)?.table;
+
+  return table !== undefined && backupTable(name).clearedAtStart === true ? [table] : [];
+});
 
 export function clearedAtStart(db: Database, starting: Readonly<SQLWrapper>) {
   return [
@@ -20,6 +28,7 @@ export function clearedAtStart(db: Database, starting: Readonly<SQLWrapper>) {
     copiesNoLongerCurrent(db, starting),
     tidyingsCleared(db, starting),
     db.delete(restoreChanges).where(sql`${starting}`),
+    ...LEFTOVER_TABLES.map((table) => db.delete(table).where(sql`${starting}`)),
   ] as const;
 }
 

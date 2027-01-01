@@ -13,7 +13,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { digests, highlights, itemTags, items, notes, tags } from "../../../core/schema/schema.ts";
 import { storedFilesOfItems } from "../../item/core/media-reads.ts";
-import { POST_TEXT_FILE, postTextOf } from "../../item/core/post-text.ts";
+import { POST_TEXT_FILE, postTextOrGone } from "../../item/core/post-text.ts";
 import {
   NOTED_COMMENT_BYTES,
   STORED_THREAD_COLUMNS,
@@ -91,11 +91,13 @@ async function readItemPlans(
   return new Map(
     rows.map((row) => [
       row.id,
-      async () =>
-        itemFilePlan({
+      async () => {
+        const { postText, textGone } = await postTextOrGone(files, row.id, row);
+
+        return itemFilePlan({
           item: {
             ...row,
-            postText: await postTextOf(files, row.id, row),
+            postText,
             digest:
               row.keyPoints === null || row.fromComments === null
                 ? null
@@ -109,8 +111,10 @@ async function readItemPlans(
               ? notedNodesOfItem(commentsOf.get(row.id) ?? [], row.threadPublished)
               : [],
           postTextKey: row.postTextKey,
+          textGone,
           storedFiles: filesOf.get(row.id) ?? [],
-        }),
+        });
+      },
     ]),
   );
 }

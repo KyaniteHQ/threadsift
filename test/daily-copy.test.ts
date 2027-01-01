@@ -6,6 +6,7 @@ import { COPY_SETTINGS } from "../src/core/contract/daily-copy-contract.ts";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { runDailyCopy } from "../src/features/backup/core/daily-copy.ts";
 import { copyDestinationOf } from "../src/targets/shared/copy-destination.ts";
+import { dailyCopyProblems } from "../web/src/settings/daily-copy-text.ts";
 import {
   copiedAfter,
   copiesIn,
@@ -16,7 +17,8 @@ import {
   untilCopyEnds,
 } from "./copy-bucket-fixtures.ts";
 import type { FakeBucket } from "./copy-bucket-fixtures.ts";
-import { savedLibrary } from "./export-restore-fixtures.ts";
+import { firstLongText, savedLibrary } from "./export-restore-fixtures.ts";
+import { bytesOfKey, postTextKey } from "./file-store-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { loggedAttempts } from "./job-fixtures.ts";
 import { restoredDone, startedRestore } from "./restore-fixtures.ts";
@@ -40,6 +42,7 @@ describe("the daily copy", () => {
       state: "set-up",
       lastGood: null,
       problem: null,
+      incompleteItems: [],
       overdue: false,
       undeleted: false,
     });
@@ -177,6 +180,7 @@ describe("the daily copy", () => {
         state: "set-up",
         lastGood: null,
         problem,
+        incompleteItems: [],
         overdue: false,
         undeleted: false,
       });
@@ -188,6 +192,35 @@ describe("the daily copy", () => {
       assert.equal(copiesIn(instance).at(-1), GOOD);
     },
   );
+
+  it("sends no copy that lacks a file of the library, names the Item, and copies again once the file is back", async (t) => {
+    const bucket = await fakeBucket(t);
+    const instance = await instanceCopyingTo(t, bucket);
+    const { id } = firstLongText(await savedLibrary(instance, { inlineText: 1, fileText: 2 }));
+    const text = await bytesOfKey(instance, postTextKey(id));
+
+    await instance.core.files.delete([postTextKey(id)]);
+    await tickAfter(instance, 0);
+    assert.equal(await untilCopyEnds(instance), "failed open copy-not-restorable");
+    assert.deepEqual(bucket.requests, []);
+
+    const status = await copyStatus(instance);
+
+    assert.partialDeepStrictEqual(status, {
+      lastGood: null,
+      problem: "incomplete",
+      incompleteItems: [{ id, title: "Title of item-1" }],
+    });
+    assert.match(dailyCopyProblems(status).join(" "), /Paste the link of “Title of item-1” again/u);
+
+    await instance.core.files.put(postTextKey(id), text);
+    await copiedAfter(instance, HOUR_MS);
+    assert.equal(copiesIn(instance).at(-1), GOOD);
+    assert.partialDeepStrictEqual(await copyStatus(instance), {
+      problem: null,
+      incompleteItems: [],
+    });
+  });
 
   it("sends no export that a Restore would refuse", async (t) => {
     const bucket = await fakeBucket(t);
@@ -214,6 +247,7 @@ describe("the daily copy", () => {
       state: "set-up",
       lastGood: null,
       problem: "refused",
+      incompleteItems: [],
       overdue: true,
       undeleted: false,
     });

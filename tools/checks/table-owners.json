@@ -80,6 +80,7 @@
   "unnamedTableWrites": [
     "src/features/backup/core/restore-rows.ts",
     "src/features/backup/core/restore-sequences.ts",
+    "src/features/backup/core/restore-start-clearing.ts",
     "src/features/backup/core/restore-undo.ts",
     "src/targets/node/database.ts",
     "src/targets/worker/migrate.ts"
