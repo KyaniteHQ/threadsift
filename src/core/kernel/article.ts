@@ -86,8 +86,13 @@ function firstTitle(document: Document): Element | null {
   return null;
 }
 
+const CDATA = /^<!\[CDATA\[(?<text>.*)\]\]>$/u;
+
 function titleIn(document: Document): string {
-  return shortened(collapsed(firstTitle(document)?.textContent ?? ""), MAX_ARTICLE_TITLE);
+  const title = collapsed(firstTitle(document)?.textContent ?? "");
+  const text = CDATA.exec(title)?.groups?.["text"];
+
+  return shortened(text === undefined ? title : collapsed(text), MAX_ARTICLE_TITLE);
 }
 
 export function readTitle(html: string): string {
@@ -100,14 +105,17 @@ interface Parts extends Readonly<
   readonly author: string;
 }
 
+const ACCOUNT_NUMBER = /^\d{5,}$/u;
+
 function assembled({ title, author, postText, words, postedAt }: Readonly<Parts>): ArticleReading {
   const isArticle = words >= MIN_ARTICLE_WORDS;
   const images = isArticle ? imagesIn(postText) : [];
   const trimmedAuthor = author.trim();
+  const isNamed = trimmedAuthor !== "" && !ACCOUNT_NUMBER.test(trimmedAuthor);
 
   return {
     title,
-    author: trimmedAuthor === "" ? null : trimmedAuthor,
+    author: isNamed ? trimmedAuthor : null,
     words,
     postText,
     postedAt,

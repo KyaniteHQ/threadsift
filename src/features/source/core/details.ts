@@ -71,8 +71,16 @@ const NO_BYLINE = { author: null, community: null } as const;
 
 export const NOTHING_READ = { title: null, ...NO_BYLINE, content: { kind: "unread" } } as const;
 
+const NAMELESS_VIDEO = /^(?:undefined )?- YouTube$/u;
+
+const ORGANIZATION_DISCUSSION = /^\/orgs\/[^/]+\/discussions\/\d+\/?$/u;
+
+function isDiscussion(url: string): boolean {
+  return ORGANIZATION_DISCUSSION.test(new URL(url).pathname);
+}
+
 function isArticleAddress(url: string): boolean {
-  return !isVideoLink(url) && (!isGitHubLink(url) || isInRepository(url));
+  return !isVideoLink(url) && (!isGitHubLink(url) || isInRepository(url) || isDiscussion(url));
 }
 
 function isArticleCandidate(page: Readonly<Page>): boolean {
@@ -84,7 +92,7 @@ function titled(
   found: Readonly<Omit<Found, "title">>,
   doubt?: TextDoubt,
 ): Concluded {
-  if (title === "") return { status: "no-title" };
+  if (title === "" || NAMELESS_VIDEO.test(title)) return { status: "no-title" };
 
   const concluded = { status: "ok", found: { title, ...found } } as const;
 
@@ -135,6 +143,20 @@ export async function detailsOfSuppliedPage(
   return articleDetails(await pages.page(page, deadline), url);
 }
 
+async function readWithinLimits(
+  pages: Readonly<PageReader>,
+  { text, url }: Readonly<Page>,
+  deadline: AbortSignal,
+): Promise<ArticleReading | null> {
+  try {
+    return await pages.article(text, url, deadline);
+  } catch (error) {
+    if (error instanceof PageUnreadable) return null;
+
+    throw error;
+  }
+}
+
 export async function detailsOfPage(
   pages: Readonly<PageReader>,
   page: Readonly<Page>,
@@ -149,11 +171,12 @@ export async function detailsOfPage(
     return titleOnly(await pages.title(html, deadline), NOT_AN_ARTICLE);
   }
 
-  if (page.cut || html !== page.text) {
-    return titleOnly(await pages.title(html, deadline), TOO_LARGE_TO_READ, "too-large");
-  }
+  const isWhole = !page.cut && html === page.text;
+  const reading = isWhole ? await readWithinLimits(pages, page, deadline) : null;
 
-  return articleDetails(await pages.article(page.text, page.url, deadline), page.url);
+  return reading === null
+    ? titleOnly(await pages.title(html, deadline), TOO_LARGE_TO_READ, "too-large")
+    : articleDetails(reading, page.url);
 }
 
 export async function readOrTimeOut(
