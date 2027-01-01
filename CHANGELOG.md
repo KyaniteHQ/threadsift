@@ -138,7 +138,7 @@
 - A paid read of an X post goes on where it stopped after a crash, a restart or a failed save. Threadsift stores each answer when it arrives and no longer asks you to pay for the whole post again. Only a call whose answer never arrived is lost.
 - A restored library no longer pays by itself for an X post that you had already paid for.
 - The daily check of X posts gives back the part of its limit that it did not spend, also when Threadsift stopped at the end of a check.
-- With large browser text on a phone the field for links stays in sight, where it disappeared from 150% on. The layout follows the text size, so large text gets the one-column form sooner, and Chrome on a phone applies the text size of the system.
+- With large browser text on a phone the field for links stays in sight, where it disappeared from 150% on. The layout follows the text size, so large text gets fewer columns sooner, and Chrome on a phone applies the text size of the system.
 - On a container, a power cut right after a save can no longer leave an Item without a file that was already stored: the app now also waits until the folder of the file is on the disk.
 - When a container was killed while Claude Code or Codex worked, its temporary folder and the pictures that Codex had drawn stayed for good. The next start removes them.
 - The install command starts the container again after an error. For a container you already have, run `podman update --restart=always threadsift` once, with Podman 5.1 or later, or create the container again with the new command.
