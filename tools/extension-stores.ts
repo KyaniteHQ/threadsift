@@ -137,8 +137,9 @@ function runSubmit(env: Readonly<Record<string, string>>, dryRun: boolean): Prom
     child.once("error", (error) => {
       resolve(`wxt submit ${error.message}${note}`);
     });
-    child.once("close", (code) => {
-      resolve(code === 0 ? "" : `wxt submit exited ${String(code)}${note}`);
+    child.once("close", (code, signal) => {
+      const ending = signal === null ? `exited ${String(code)}` : `was stopped by ${signal}`;
+      resolve(code === 0 ? "" : `wxt submit ${ending}${note}`);
     });
   });
 }
