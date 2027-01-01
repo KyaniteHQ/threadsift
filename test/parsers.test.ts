@@ -26,6 +26,12 @@ const HTML = `<!doctype html>
   </body>
 </html>`;
 
+async function dated(published: string): Promise<number | null> {
+  const page = HTML.replace("2026-03-04T10:00:00Z", published);
+
+  return (await readArticle(page, "https://example.com/backup")).postedAt;
+}
+
 describe("the parsers turn literal input into the values the library stores", () => {
   it("reads the title, author, date and body text of an article from its HTML", async () => {
     const reading = await readArticle(HTML, "https://example.com/backing-up-sqlite");
@@ -104,6 +110,12 @@ describe("the parsers turn literal input into the values the library stores", ()
     const { postedAt } = await readArticle(page, "https://example.com/backup");
 
     assert.equal(postedAt, Date.parse("2026-03-04T10:00:00Z"));
+  });
+
+  it("reads the date of an article whose time has no seconds, and none without a time zone", async () => {
+    assert.equal(await dated("2026-03-04T10:00Z"), Date.parse("2026-03-04T10:00:00Z"));
+    assert.equal(await dated("2026-03-04T13:00+03:00"), Date.parse("2026-03-04T10:00:00Z"));
+    assert.equal(await dated("2026-03-04T10:00"), null);
   });
 
   it("gives Topics and Tags that differ only in case, spacing or accent encoding one key", () => {

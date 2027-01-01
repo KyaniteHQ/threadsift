@@ -29,6 +29,7 @@ export type ArticleReading = z.infer<typeof ArticleReadingSchema>;
 
 const PublishedSchema = z.union([
   z.iso.datetime({ offset: true }).transform((value) => Date.parse(value)),
+  z.iso.datetime({ offset: true, precision: -1 }).transform((value) => Date.parse(value)),
   z.iso.date().transform((value) => Date.parse(`${value}T00:00:00Z`)),
 ]);
 
