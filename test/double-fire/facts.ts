@@ -34,6 +34,7 @@ export interface Facts {
   readonly answer: Json;
   readonly answerPath: string;
   readonly late: BotTask;
+  readonly claim: string | null;
 }
 
 const NO_TASK: BotTask = { taskId: 0, kind: "", callbackToken: "" };
@@ -66,6 +67,7 @@ export const NO_FACTS: Facts = {
   answer: null,
   answerPath: "",
   late: NO_TASK,
+  claim: null,
 };
 
 export interface Start {

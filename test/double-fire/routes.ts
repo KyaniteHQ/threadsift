@@ -34,6 +34,8 @@ export const A_PAGE = {
   markdown: "The text that the browser read. ".repeat(40),
 };
 
+const CLAUDE_CODE = { provider: "claude-code", choice: "recommended" } as const;
+
 const SITTING = "each sign-in is a session of its own";
 
 const PRESSED = "each press asks the other side once more";
@@ -45,6 +47,16 @@ const LimitsSchema = z.object({
 });
 
 export const limitsOf = (world: World) => world.read(LimitsSchema, "GET", "/api/settings/x-api");
+
+const WaitingSchema = z.object({
+  links: z.array(z.object({ url: z.string(), claim: z.string().nullable() })),
+});
+
+async function claimOf(world: World): Promise<string | null> {
+  const { links } = await world.read(WaitingSchema, "GET", "/api/waiting-links");
+
+  return links.find(({ url }) => url.includes("gone.nowhere.test"))?.claim ?? null;
+}
 
 export const ROUTES: ReadonlyArray<Scenario> = [
   {
@@ -103,6 +115,7 @@ export const ROUTES: ReadonlyArray<Scenario> = [
   },
   {
     name: "revoke tokens",
+    refuses: { call: "other", why: "it names an older list of tokens" },
     covers: "DELETE /api/tokens",
     base: "library",
     fire: call("DELETE", "/api/tokens", (facts) => ({ ids: [facts.tokenId, facts.spareId] })),
@@ -290,6 +303,7 @@ export const ROUTES: ReadonlyArray<Scenario> = [
   },
   {
     name: "paste a link with no host",
+    refuses: { call: "fire", why: "no website has the address, so nothing may be saved" },
     covers: "POST /api/v1/items",
     base: "library",
     fire: call("POST", "/api/v1/items", { url: "https://later.nowhere.test/page" }),
@@ -459,9 +473,14 @@ export const ROUTES: ReadonlyArray<Scenario> = [
   },
   {
     name: "waiting link removal",
+    refuses: { call: "other", why: "the link still has no website, and stays a Waiting link" },
     covers: "DELETE /api/waiting-links",
     base: "library",
-    fire: call("DELETE", "/api/waiting-links", { url: "https://gone.nowhere.test/page" }),
+    arrange: async (world) => ({ claim: await claimOf(world) }),
+    fire: call("DELETE", "/api/waiting-links", ({ claim }) => ({
+      url: "https://gone.nowhere.test/page",
+      claim,
+    })),
     other: call("POST", "/api/v1/items", { url: "https://gone.nowhere.test/page" }),
   },
   {
@@ -473,6 +492,16 @@ export const ROUTES: ReadonlyArray<Scenario> = [
       notice: "access",
       at: 1_803_895_300_000,
     }),
+  },
+  {
+    name: "notice of a tidying",
+    covers: "POST /api/library-notices/dismiss",
+    base: "library",
+    fire: call("POST", "/api/library-notices/dismiss", ({ tidying }) => ({
+      notice: "tidied",
+      at: tidying,
+    })),
+    other: call("POST", "/api/tidyings/:tidying/undo"),
   },
   {
     name: "export",
@@ -492,6 +521,12 @@ export const ROUTES: ReadonlyArray<Scenario> = [
     name: "export removal",
     covers: "DELETE /api/export",
     base: "exported",
+    loose: [
+      {
+        why: "a replaced Export is never shown, so the word that hides its failure changes nothing",
+        line: /^~ exports .*: failure "cancelled" not (?:null|"replaced")$/u,
+      },
+    ],
     fire: call("DELETE", "/api/export?id=:exportId"),
     other: call("POST", "/api/export"),
   },
@@ -614,7 +649,9 @@ export const ROUTES: ReadonlyArray<Scenario> = [
     name: "bot removal",
     covers: "DELETE /api/settings/grok-bot",
     base: "bot",
+    arrange: ready((world) => world.done("PUT", "/api/settings/ai", CLAUDE_CODE)),
     fire: call("DELETE", "/api/settings/grok-bot"),
+    other: call("PUT", "/api/settings/ai", { provider: "grok-bot" }),
   },
   {
     name: "bot test",
@@ -690,12 +727,12 @@ export const ROUTES: ReadonlyArray<Scenario> = [
     arrange: async (world) => ({ limits: await limitsOf(world) }),
     fire: call("PUT", "/api/settings/x-api/limits", (facts) => ({
       ...facts.limits,
-      dayLimitMicros: 900_000,
+      dayLimitMicros: 2_500_000,
       previous: facts.limits,
     })),
     other: call("PUT", "/api/settings/x-api/limits", (facts) => ({
       ...facts.limits,
-      dayLimitMicros: 800_000,
+      dayLimitMicros: 2_000_000,
       previous: facts.limits,
     })),
   },

@@ -174,6 +174,30 @@ async function fileProblems(
   ];
 }
 
+async function bucketProblems(world: World): Promise<ReadonlyArray<string>> {
+  const { bucket, uploads } = world.outside;
+  const rows = await world.rows(
+    "select copy_url, copy_state from exports where copy_url is not null and copy_state <> 'removed'",
+  );
+  const copies = rows.map((row) => ({
+    path: new URL(String(row["copy_url"])).pathname,
+    isGood: row["copy_state"] === "good",
+  }));
+  const named = new Set(copies.map(({ path }) => path));
+
+  return [
+    ...copies.flatMap(({ path, isGood }) =>
+      isGood && !bucket.has(path) ? [`lost copy ${path}`] : [],
+    ),
+    ...Array.from(bucket.keys()).flatMap((path) =>
+      named.has(path) ? [] : [`left copy ${path} that no Export names`],
+    ),
+    ...Array.from(uploads.values()).flatMap(({ id, sizes }) =>
+      sizes.length > 0 ? [`left ${String(sizes.length)} parts of ${id}`] : [],
+    ),
+  ];
+}
+
 async function uncounted(world: World): Promise<ReadonlyArray<string>> {
   const [spent] = await world.rows(
     "select coalesce(sum(micros + check_micros), 0) as micros from x_api_spend",
@@ -217,7 +241,12 @@ export async function endStateOf(world: World): Promise<EndState> {
   return {
     form,
     told,
-    problems: [...problems, ...(await fileProblems(world, files)), ...(await uncounted(world))],
+    problems: [
+      ...problems,
+      ...(await fileProblems(world, files)),
+      ...(await bucketProblems(world)),
+      ...(await uncounted(world)),
+    ],
     effects: world.outside.sent.flatMap(({ method, url, body }) =>
       method === "GET" && !url.startsWith("https://x-api")
         ? []

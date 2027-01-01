@@ -99,23 +99,36 @@ interface Query {
   readonly sql: string;
 }
 
-interface Session {
-  client: (sql: string, params: ReadonlyArray<unknown>, method: string) => Promise<object>;
-  batchCLient: (queries: ReadonlyArray<Query>) => Promise<object>;
+type Execute = (
+  sql: string,
+  params: ReadonlyArray<unknown>,
+  rowMode?: "array" | "object",
+) => Promise<object | undefined>;
+
+interface Executors {
+  run: Execute;
+  all: Execute;
+  get: Execute;
+  batch: (queries: ReadonlyArray<Query>) => Promise<object>;
 }
 
-const DatabaseSchema = z.object({ session: z.custom<Session>() });
+const DatabaseSchema = z.object({ session: z.object({ client: z.custom<Executors>() }) });
 
 export function gatedConnection(stage: Stage, db: Database): Database {
-  const { session } = DatabaseSchema.parse(db);
-  const { client, batchCLient } = session;
+  const { client } = DatabaseSchema.parse(db).session;
+  const { batch } = client;
+  const gated =
+    (execute: Execute): Execute =>
+    (sql, params, rowMode) =>
+      stage.call(statementCall(sql), () => execute(atTheClock(sql), params, rowMode), LOST);
 
-  session.client = (sql, params, method) =>
-    stage.call(statementCall(sql), () => client(atTheClock(sql), params, method), LOST);
-  session.batchCLient = (queries) =>
+  client.run = gated(client.run);
+  client.all = gated(client.all);
+  client.get = gated(client.get);
+  client.batch = (queries) =>
     stage.call(
       batchCall(queries.map(({ sql }) => sql)),
-      () => batchCLient(queries.map((query) => ({ ...query, sql: atTheClock(query.sql) }))),
+      () => batch(queries.map((query) => ({ ...query, sql: atTheClock(query.sql) }))),
       LOST,
     );
 
@@ -194,6 +207,7 @@ export function standInProgram(stage: Stage, outside: Outside): CliRunner {
     provider: "claude-code",
     recommendation: { model: "stand-in", effort: "low" },
     modelList: { source: "fixed", models: [], unset: {} },
+    inPlace: (_, work) => work(),
     run: (task) =>
       stage.call(
         { kind: "ai", label: "model run", writes: false },

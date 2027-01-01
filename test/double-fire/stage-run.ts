@@ -71,6 +71,10 @@ export class Run<Value> {
     }
   }
 
+  private needsStalled({ actor, kind }: Gate): boolean {
+    return actor.life === "held" && kind === "network" && this.stalled?.kind === "files";
+  }
+
   private next(ready: ReadonlyArray<Gate>): Gate {
     const { pick = firstComes } = this.plan;
     const gate =
@@ -112,7 +116,7 @@ export class Run<Value> {
       await this.stage.calm(this.actors);
 
       const live = this.actors.filter(({ life }) => life !== "dead");
-      const ready = live.flatMap(({ parked }) => parked);
+      const ready = live.flatMap(({ parked }) => parked).filter((gate) => !this.needsStalled(gate));
 
       if (ready.length > 0) {
         await this.step(this.next(ready));

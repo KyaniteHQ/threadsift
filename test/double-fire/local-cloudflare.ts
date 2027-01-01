@@ -28,6 +28,8 @@ const SHADOW = /^(?:search_words_|_cf_)/u;
 
 const LAST_LOADED = ["item_revisions", "library_changes"];
 
+const BOUND_CHARACTERS = 1_900_000;
+
 const PAGE = { limit: 1000 } as const;
 
 const SchemaRows = z.array(z.object({ type: z.string(), name: z.string(), sql: z.string() }));
@@ -46,6 +48,19 @@ function schemaOf(source: DatabaseSync): ReadonlyArray<SchemaRow> {
   ).filter(({ name }) => !SHADOW.test(name));
 }
 
+function boundTogether(rows: ReadonlyArray<string>): ReadonlyArray<string> {
+  const bound: Array<string> = [];
+
+  for (const row of rows) {
+    const last = bound.at(-1);
+
+    if (last === undefined || last.length + row.length > BOUND_CHARACTERS) bound.push(row);
+    else bound[bound.length - 1] = `${last},${row}`;
+  }
+
+  return bound;
+}
+
 function filling(source: DatabaseSync, d1: D1, table: string): ReadonlyArray<D1Statement> {
   const all = source.prepare(`select * from "${table}"`);
   const columns = all.columns().map(({ name }) => name);
@@ -53,13 +68,11 @@ function filling(source: DatabaseSync, d1: D1, table: string): ReadonlyArray<D1S
   const cells = columns.map((_, at) => `json_extract(value, '$[${String(at)}]')`).join(", ");
   const names = columns.map((column) => `"${column}"`).join(", ");
 
-  return rows.length === 0
-    ? []
-    : [
-        d1
-          .prepare(`insert into "${table}" (${names}) select ${cells} from json_each(?)`)
-          .bind(JSON.stringify(rows)),
-      ];
+  return boundTogether(rows.map((row) => JSON.stringify(row))).map((bound) =>
+    d1
+      .prepare(`insert into "${table}" (${names}) select ${cells} from json_each(?)`)
+      .bind(`[${bound}]`),
+  );
 }
 
 export class LocalCloudflare {

@@ -19,6 +19,8 @@ function looseFor(one: Scenario, two: Scenario): ReadonlyArray<Loose> {
   const covers = new Set([one.covers, two.covers]);
 
   return [
+    ...(one.loose ?? []),
+    ...(two.loose ?? []),
     ...(covers.has("job tidy") ? [TIDIED] : []),
     ...(one.base === "x" ? [TOKENLESS] : []),
     ...(covers.has("POST /api/restore") ? [UPLOAD_LEFT] : []),

@@ -26,6 +26,7 @@ export interface Scenario {
   readonly outside?: ((world: World) => void) | undefined;
   readonly fire: Act;
   readonly other?: Act;
+  readonly refuses?: Readonly<{ call: "fire" | "other"; why: string }>;
   readonly again?: string;
   readonly later?: string;
   readonly partial?: string;

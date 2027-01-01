@@ -15,10 +15,17 @@ export interface Sent {
   readonly body: string;
 }
 
+interface Upload {
+  readonly id: string;
+  readonly path: string;
+  readonly sizes: ReadonlyArray<number>;
+}
+
 export interface OutsideState {
   readonly sent: ReadonlyArray<Sent>;
   readonly tasks: ReadonlyArray<BotTask>;
   readonly bucket: ReadonlyArray<readonly [string, number]>;
+  readonly uploads: ReadonlyArray<Upload>;
   readonly x: XJob;
 }
 
@@ -238,6 +245,7 @@ export class Outside {
   readonly sent: Array<Sent>;
   readonly tasks: Array<BotTask>;
   readonly bucket: Map<string, number>;
+  readonly uploads: Map<string, Upload>;
   botAnswers = true;
   readonly x: XJob = { uploaded: false, billed: 0, removed: [] };
   rule: Rule = () => null;
@@ -251,6 +259,7 @@ export class Outside {
     this.sent = [...(from?.sent ?? [])];
     this.tasks = [...(from?.tasks ?? [])];
     this.bucket = new Map(from?.bucket);
+    this.uploads = new Map(from?.uploads.map((upload) => [upload.id, upload]));
     if (from !== undefined) Object.assign(this.x, from.x);
   }
 
@@ -259,6 +268,7 @@ export class Outside {
       sent: [...this.sent],
       tasks: [...this.tasks],
       bucket: [...this.bucket],
+      uploads: [...this.uploads.values()],
       x: { ...this.x },
     };
   }
@@ -311,7 +321,12 @@ export class Outside {
     }
 
     if (url.host === "bucket.test") {
-      return this.fromBucket(request.method, url.pathname, bytes.length);
+      const { method } = request;
+
+      return (
+        this.fromUpload(method, url, bytes.length) ??
+        this.fromBucket(method, url.pathname, bytes.length)
+      );
     }
 
     if (url.host === "late.site.test" && Date.now() < LATE_SITE_OPENS) {
@@ -345,6 +360,46 @@ export class Outside {
     }
 
     throw Object.assign(new Error(`no host ${url.host}`), { code: "ENOTFOUND" });
+  }
+
+  private fromUpload(method: string, { pathname, searchParams }: URL, size: number) {
+    if (searchParams.has("uploads")) {
+      const id = `upload-${String(this.sent.length)}`;
+
+      this.uploads.set(id, { id, path: pathname, sizes: [] });
+
+      return new Response(`<R><UploadId>${id}</UploadId></R>`);
+    }
+
+    const id = searchParams.get("uploadId");
+
+    if (id === null) return null;
+
+    const upload = this.uploads.get(id);
+
+    if (upload === undefined) return new Response("<Code>NoSuchUpload</Code>", { status: 404 });
+
+    if (method === "PUT") {
+      const part = Number(searchParams.get("partNumber"));
+
+      this.uploads.set(id, {
+        ...upload,
+        sizes: [...upload.sizes.slice(0, part - 1), size, ...upload.sizes.slice(part)],
+      });
+
+      return new Response(null, { headers: { etag: `"${String(part)}-${String(size)}"` } });
+    }
+
+    this.uploads.delete(id);
+
+    if (method === "DELETE") return new Response(null, { status: 204 });
+
+    this.bucket.set(
+      upload.path,
+      upload.sizes.reduce((sum, bytes) => sum + bytes, 0),
+    );
+
+    return new Response("<CompleteMultipartUploadResult/>");
   }
 
   private fromBucket(method: string, path: string, size: number): Response {

@@ -267,16 +267,8 @@ async function restoresWhole(world: World): Promise<ReadonlyArray<string>> {
   }
 }
 
-async function copiesKnown(world: World): Promise<ReadonlyArray<string>> {
-  const rows = await world.rows("select copy_url from exports where copy_url is not null");
-  const known = rows.map((row) => String(row["copy_url"]));
-  const held = [...world.outside.bucket.keys()];
-  const unknown = held.filter((name) => !known.some((url) => url.endsWith(name)));
-
-  return [
-    ...(held.length === 0 ? ["no copy of the day is in the bucket"] : []),
-    ...unknown.map((name) => `no Export names the copy ${name}`),
-  ];
+function copyHeld({ outside }: World): Promise<ReadonlyArray<string>> {
+  return Promise.resolve(outside.bucket.size === 0 ? ["no copy of the day is in the bucket"] : []);
 }
 
 async function withinTheDayLimit(world: World): Promise<ReadonlyArray<string>> {
@@ -286,6 +278,41 @@ async function withinTheDayLimit(world: World): Promise<ReadonlyArray<string>> {
 
   return over.map((row) => `spent over the day limit: ${JSON.stringify(row)}`);
 }
+
+const COPY_READY = "select id from exports where copy_url is not null and state = 'ready'";
+
+async function copying(world: World, upTo: string) {
+  if ((await world.rows(COPY_READY)).length > 0) throw new Error("a Daily copy is open already");
+
+  world.pass(24 * HOUR_MS);
+  await world.alone(() => world.tick());
+
+  while ((await world.rows(`${COPY_READY} and ${upTo}`)).length === 0) {
+    if (!(await world.workedOnce())) throw new Error("the Daily copy did not get that far");
+  }
+
+  return withJob(world, {});
+}
+
+async function copyingLarge(world: World, { one }: Facts, upTo: string) {
+  await world.exec(
+    `update items set post_text = replace(hex(zeroblob(75000)), '00', 'Item ' || id || ' says. ') where id <> ${String(one)}`,
+  );
+
+  return copying(world, upTo);
+}
+
+const sendsCopy = (name: string, upTo: string): Scenario => ({
+  name,
+  covers: "job export",
+  base: "library",
+  copies: true,
+  free: ["files"],
+  check: copyHeld,
+  arrange: (world, facts) => copyingLarge(world, facts, upTo),
+  fire: runJob,
+  other: call("DELETE", "/api/v1/items/:two"),
+});
 
 const byNote = call("PUT", "/api/items/:two/note", { body: "A note during the run.", revision: 0 });
 
@@ -510,6 +537,20 @@ export const JOBS: ReadonlyArray<Scenario> = [
     other: call("DELETE", "/api/export?id=:exportId"),
   },
   {
+    name: "copy job that sends the Daily copy",
+    covers: "job export",
+    base: "library",
+    copies: true,
+    free: ["files"],
+    check: copyHeld,
+    arrange: (world) => copying(world, "true"),
+    fire: runJob,
+    other: call("DELETE", "/api/v1/items/:two"),
+  },
+  sendsCopy("copy job that opens an upload in parts", "json_extract(tally, '$.upload') is null"),
+  sendsCopy("copy job that sends parts", "json_array_length(tally, '$.upload.etags') = 0"),
+  sendsCopy("copy job that joins the parts", "json_array_length(tally, '$.upload.etags') > 0"),
+  {
     name: "export job and a note",
     covers: "job export",
     base: "library",
@@ -547,6 +588,10 @@ export const JOBS: ReadonlyArray<Scenario> = [
   },
   {
     name: "restore job and a link",
+    refuses: {
+      call: "other",
+      why: "a Restore holds the library, so a link is refused until it ends",
+    },
     covers: "job restore",
     base: "uploading",
     isPair: true,
@@ -596,7 +641,7 @@ export const JOBS: ReadonlyArray<Scenario> = [
   {
     name: "tick of the Daily copy",
     free: ["exports", "files"],
-    check: copiesKnown,
+    check: copyHeld,
     covers: "tick",
     base: "library",
     copies: true,
@@ -704,6 +749,7 @@ export const JOBS: ReadonlyArray<Scenario> = [
   },
   {
     name: "webhook that arrives an hour late",
+    refuses: { call: "fire", why: "its job sent the task again, and the old task is closed" },
     covers: "webhook to the Grok Bot",
     base: "library",
     arrange: async (world) => lateWebhook(world, await upToDigest(world)),

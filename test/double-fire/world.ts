@@ -509,7 +509,7 @@ export class World {
   }
 
   async nextJob(): Promise<boolean> {
-    const job = await startNextDue(this.ports, () => this.ports);
+    const job = await startNextDue(this.ports, () => this.ports, []);
 
     await job?.finished;
 

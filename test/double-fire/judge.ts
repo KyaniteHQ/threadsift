@@ -11,6 +11,8 @@ import type { Target } from "./world.ts";
 
 const REFUSED = /^(?:4\d\d|503 .*"restoring"|dead)/u;
 
+const DONE = /^(?:[23]\d\d |ok$)/u;
+
 const FAILED = /^(?:5\d\d|threw)/u;
 
 const HOWS: ReadonlyArray<FaultHow> = ["die-before", "die-after", "lose-answer", "stall"];
@@ -112,6 +114,26 @@ function answerProblems(mode: Mode, { answers }: Played): ReadonlyArray<string> 
   );
 }
 
+function firstOf(mode: Mode): "fire" | "other" | null {
+  if (mode.kind === "once") return "fire";
+
+  return mode.kind === "in-order" ? mode.first : null;
+}
+
+function refusedFirst(
+  { isCrossed, refuses }: Scenario,
+  mode: Mode,
+  { answers }: Played,
+): ReadonlyArray<string> {
+  const first = firstOf(mode);
+
+  if (first === null || isCrossed === true || refuses?.call === first) return [];
+
+  const answer = answers.get(first === "fire" ? "a" : "b") ?? "nothing";
+
+  return DONE.test(answer) ? [] : [`the ${first} call is refused when it comes first: ${answer}`];
+}
+
 function sentProblems(
   mode: Mode,
   seen: EndState,
@@ -143,6 +165,7 @@ export async function judged(
   const wrong = [
     ...seen.problems,
     ...answerProblems(mode, seen),
+    ...refusedFirst(scenario, mode, seen),
     ...sentProblems(mode, seen, allowed),
     ...(toleratedBy(scenario, mode, seen) ? [] : differenceFrom(scenario, mode, seen, allowed)),
   ];
