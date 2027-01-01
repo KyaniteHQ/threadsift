@@ -23,13 +23,14 @@ const AiExecutionRefusalSchema = z.enum([
   "unreachable",
   "timeout",
   "provider-busy",
-  "not-configured",
+  "signed-out",
   "cli-not-started",
   "provider-unavailable",
 ]);
 
 export const AiRefusalSchema = z.enum([
   ...AiExecutionRefusalSchema.options,
+  "not-configured",
   "invalid-effort",
   "refused",
   "secret-missing",
@@ -72,6 +73,7 @@ export function retriesAi({ reason, status }: Readonly<AiRefused>): boolean {
     case "refused":
     case "provider-unavailable":
     case "not-configured":
+    case "signed-out":
     case "cli-not-started":
     case "secret-missing":
       return false;
@@ -97,7 +99,7 @@ export interface ResolvedCliConnection {
 
 export type CliSelection =
   | ResolvedCliConnection
-  | (AiRefused & { readonly reason: "invalid-effort" | "model-not-found" | "not-configured" });
+  | (AiRefused & { readonly reason: "invalid-effort" | "model-not-found" });
 
 export type AiExecution<Result> =
   | {
