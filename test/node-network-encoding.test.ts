@@ -8,6 +8,7 @@ import { brotliCompressSync, deflateSync, gzipSync } from "node:zlib";
 
 import { afterEach, beforeEach, it, vi } from "vitest";
 
+import { guardedFetch } from "../src/core/kernel/fetch-guard.ts";
 import { NetworkFailure } from "../src/core/kernel/network.ts";
 import { nodeNetwork } from "../src/targets/node/network.ts";
 import { listening } from "./loopback-server.ts";
@@ -30,6 +31,13 @@ beforeEach(async () => {
     const encoding = new URL(request.url).pathname.slice(1);
 
     offered = request.headers.get("accept-encoding");
+
+    if (encoding === "nothing") {
+      return new Response(null, {
+        status: 302,
+        headers: { "content-encoding": "gzip", location: "/gzip" },
+      });
+    }
 
     return new Response(ENCODERS[encoding]?.(TEXT), { headers: { "content-encoding": encoding } });
   });
@@ -87,4 +95,15 @@ it("reads a page in every encoding that it offers to a site", async () => {
 
   assert.deepEqual(pages, [TEXT, TEXT, TEXT]);
   assert.deepEqual(offered?.split(", ").toSorted(), Object.keys(ENCODERS).toSorted());
+});
+
+it("follows a redirect that says its body is compressed and sends none", async () => {
+  const page = await guardedFetch(
+    nodeNetwork,
+    "http://encodings.invalid/nothing",
+    { stopAt: () => false },
+    AbortSignal.timeout(5000),
+  );
+
+  assert.equal(page.kind === "page" ? page.text : page.kind, TEXT);
 });

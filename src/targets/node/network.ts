@@ -7,6 +7,7 @@ import { pipeline } from "node:stream";
 import type { Readable, Transform } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
+import { NOTHING } from "../../core/contract/nothing.ts";
 import { HOP_DEADLINE_MS } from "../../core/contract/request-waits.ts";
 import { reportFailure } from "../../core/kernel/failure-log.ts";
 import { NetworkFailure, REQUEST_HEADERS, withCallerHeaders } from "../../core/kernel/network.ts";
@@ -83,7 +84,11 @@ function encodingOf(response: IncomingMessage): string {
 function decodedBody(response: IncomingMessage, encoding: string): Readable {
   const decoder = DECODERS.get(encoding)?.();
 
-  return decoder === undefined ? response : pipeline(response, decoder, () => {});
+  if (decoder === undefined) return response;
+
+  decoder.on("error", NOTHING);
+
+  return pipeline(response, decoder, NOTHING);
 }
 
 function exchange({
