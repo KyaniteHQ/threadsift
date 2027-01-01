@@ -73,8 +73,12 @@ function leastMs(read: Reader, text: string): number {
   return Math.min(...Array.from({ length: MEASUREMENTS }, () => spentMs(read, text)));
 }
 
+function isNoticeable(read: Reader, text: string, noticeableMs: number): boolean {
+  return spentMs(read, text) >= noticeableMs && leastMs(read, text) >= noticeableMs;
+}
+
 function growth(read: Reader, text: (size: number) => string): number {
-  const size = SIZES.find((each) => spentMs(read, text(each)) >= NOTICEABLE_MS);
+  const size = SIZES.find((each) => isNoticeable(read, text(each), NOTICEABLE_MS));
 
   return size === undefined ? 1 : leastMs(read, text(size)) / leastMs(read, text(size / 2));
 }
@@ -235,7 +239,7 @@ function repetitive(start: string, repeated: string) {
 
 function isQuadratic(search: Reader, { short, long }: ReturnType<typeof repetitive>): boolean {
   return (
-    spentMs(search, short) >= REGEX_NOTICEABLE_MS &&
+    isNoticeable(search, short, REGEX_NOTICEABLE_MS) &&
     leastMs(search, long) >= LINEAR_GROWTH_MAX * leastMs(search, short)
   );
 }
