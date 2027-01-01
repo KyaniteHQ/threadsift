@@ -1,14 +1,6 @@
 const MAX_TABLE_COLUMNS = 1000;
 const MAX_ADDED_CELLS = 10_000;
 
-const EN_SPACE = "\u2002";
-
-const BLOCKS =
-  "blockquote, div, dl, figure, h1, h2, h3, h4, h5, h6, hr, ol, p, pre, section, table, ul";
-
-const CODE =
-  'pre, code, .highlight, .highlight-source, .syntaxhighlighter, .wp-block-code, .wp-block-syntaxhighlighter-code, .code-block, div[class*="language-"], div[class*="prismjs"]';
-
 type Span = "colspan" | "rowspan";
 
 interface Row {
@@ -98,7 +90,7 @@ function hasSpan(rows: ReadonlyArray<Row>): boolean {
   );
 }
 
-function unwrapTableForms(document: Document): void {
+export function unwrapTableForms(document: Document): void {
   for (const form of document.querySelectorAll("table form")) {
     if (form.parentElement?.matches("table, thead, tbody, tfoot, tr") === true) {
       while (form.firstChild !== null) form.before(form.firstChild);
@@ -108,48 +100,7 @@ function unwrapTableForms(document: Document): void {
   }
 }
 
-function isDataTable(rows: ReadonlyArray<Row>): boolean {
-  const cells = rows.flatMap((row) => row.cells);
-  const filled = cells.filter((cell) => (cell.textContent ?? "").trim() !== "");
-
-  return (
-    filled.length > 1 &&
-    (rows.some((row) => row.cells.length > 1) || cells.some((cell) => cell.matches("th")))
-  );
-}
-
-function joinCellLines(cells: ReadonlyArray<Element>): void {
-  for (const line of cells.flatMap((cell) => [...cell.querySelectorAll("br")])) {
-    if (line.closest(CODE) === null) line.replaceWith(" ");
-  }
-}
-
-function separateCells(cells: ReadonlyArray<Element>): void {
-  for (const [at, cell] of cells.entries()) {
-    const following = cells[at + 1];
-
-    if (
-      following !== undefined &&
-      [cell, following].every((next) => next.querySelector(BLOCKS) === null)
-    ) {
-      cell.append(EN_SPACE);
-    }
-  }
-}
-
-function spaceCells(document: Document): void {
-  for (const table of document.querySelectorAll("table")) {
-    if (table.closest(CODE) !== null) continue;
-
-    const rows = rowsOf(table);
-    const cells = rows.flatMap((row) => row.cells);
-
-    if (table.querySelector("table") === null && isDataTable(rows)) joinCellLines(cells);
-    else separateCells(cells);
-  }
-}
-
-function fillTableSpans(document: Document): void {
+export function fillTableSpans(document: Document): void {
   let left = MAX_ADDED_CELLS;
 
   for (const table of document.querySelectorAll("table")) {
@@ -182,10 +133,4 @@ function fillTableSpans(document: Document): void {
       }
     }
   }
-}
-
-export function readableTables(document: Document): void {
-  unwrapTableForms(document);
-  spaceCells(document);
-  fillTableSpans(document);
 }
