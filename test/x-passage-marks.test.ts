@@ -34,11 +34,20 @@ function placeOf(text: string, { exact, nth = 0 }: Mark): number {
 const CASES: ReadonlyArray<Case> = [
   {
     name: "plain paragraphs separated by blank lines",
-    posts: ["Café.\n\n\n東京.", "Gone words.", "More words."],
+    posts: ["Café.\n\n\n東京.", "Gone words.", "More words in a follow-up."],
     marks: [{ exact: "東京" }, { exact: "Gone words" }, { exact: "More words" }],
     left: [
       ["東京", 0],
       ["More words", 0],
+    ],
+  },
+  {
+    name: "a horizontal rule between paragraphs",
+    posts: ["First words.\n\n---\n\nMore words.", "Gone words.", "Last words."],
+    marks: [{ exact: "More words" }, { exact: "Last words" }],
+    left: [
+      ["More words", 0],
+      ["Last words", 0],
     ],
   },
   {
