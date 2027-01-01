@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import { afterEach, beforeEach, describe, it } from "vitest";
+import { z } from "zod";
 
 import { until } from "./library-fixtures.ts";
 import { AUTHOR_ID, ROOT_ID } from "./x-api-fixtures.ts";
@@ -14,6 +15,7 @@ import {
 } from "./x-conversation-fixtures.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
 import { reportedGone } from "./x-lease-apply.ts";
+import { DIGEST, xClient } from "./x-thread-client.ts";
 import { marked } from "./x-withdraw-item.ts";
 
 const SPEND_OF_ONE_ITEM_MAX = 1_000_000;
@@ -27,6 +29,15 @@ const textOfParts = (...parts: ReadonlyArray<number>) =>
   [ROOT_POST.text, ...parts.map((part) => `Part ${String(part)} of the thread.`), NOT_SAVED].join(
     "\n\n",
   );
+
+const answeredAt = (offset: number, to: number, text = "One more remark.") => ({
+  id: idAfter(offset),
+  repliedTo: idAfter(to),
+  repliedToUser: AUTHOR_ID,
+  text,
+});
+
+const sideAnswer = { ...answeredAt(6000, 1000, "Thanks."), repliedToUser: "1000" };
 
 describe("the Author thread of an X post read through the X API", () => {
   let x: Awaited<ReturnType<typeof xConversation>>;
@@ -175,6 +186,80 @@ describe("the Author thread of an X post read through the X API", () => {
       postText,
       [ROOT_POST.text, "Part 2 of the thread.", "Part 3 of the thread."].join("\n\n"),
     );
+  });
+
+  it("leaves a post that the Digest keeps as a comment among the comments", async () => {
+    const further = answeredAt(6001, 6000);
+
+    x.shows([...followUps(2), ...repliesByOthers(3), further]);
+
+    const { id } = await xClient(x.instance).saved({
+      url: xAddressOf(ROOT_ID),
+      digest: { ...DIGEST, keptComments: [further.id] },
+    });
+
+    await x.instance.settledItem(id);
+    assert.deepEqual(
+      [
+        joined(),
+        x.instance.database.rowCount("thread_comments", "id = ? and kept = 1", further.id),
+      ],
+      [2, 1],
+    );
+  });
+
+  it.each([
+    {
+      what: "a comment stays out when the answer above it is deleted",
+      before: [...followUps(2), ...repliesByOthers(3), sideAnswer, answeredAt(6001, 6000)],
+      after: [...followUps(2), ...repliesByOthers(6), answeredAt(6001, 6000)],
+      follow: [idAfter(1), idAfter(2)],
+    },
+    {
+      what: "a saved part comes before a new post after a gap",
+      before: [...followUps(2), answeredAt(7000, 2)],
+      after: [...followUps(2), ...repliesByOthers(3), answeredAt(6001, 6000), answeredAt(7000, 2)],
+      follow: [idAfter(1), idAfter(2), idAfter(7000)],
+    },
+    {
+      what: "a saved part that starts with a name stays when the part above it is deleted",
+      before: [...followUps(2), answeredAt(3, 2), answeredAt(4, 3, "@researcher has the data.")],
+      after: [
+        ...followUps(2),
+        ...repliesByOthers(3),
+        answeredAt(4, 3, "@researcher has the data."),
+      ],
+      follow: [idAfter(1), idAfter(2), idAfter(4)],
+    },
+    {
+      what: "a saved part comes before a later answer to the part above the gap",
+      before: [...followUps(5), answeredAt(6000, 1)],
+      after: [...withoutParts(3, 7, 8, 9, 10), ...repliesByOthers(3), answeredAt(6000, 1)],
+      follow: [idAfter(1), idAfter(3), idAfter(4), idAfter(5)],
+    },
+  ])("on a refresh, $what", async ({ before, after, follow }) => {
+    await x.saved(before);
+
+    const { xNote } = await x.saved(after);
+
+    assert.deepEqual(
+      [
+        x.instance.database
+          .rows(
+            z.object({ id: z.string() }),
+            "select id from x_posts where role = 'follow-up' order by position",
+          )
+          .map(({ id }) => id),
+        xNote,
+      ],
+      [follow, null],
+    );
+  });
+
+  it("goes on after the gap when the author also answered the part above it later", async () => {
+    const { postText } = await x.saved([...withoutParts(3), answeredAt(6000, 1)]);
+
+    assert.equal(postText, textOfParts(2, 4, 5, 6, 7, 8, 9, 10));
   });
 
   it("does not take a post that was not read for a deleted one", async () => {

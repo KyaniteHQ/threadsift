@@ -115,45 +115,78 @@ function authorThreadOf(
   return followUps;
 }
 
+export interface SavedPlaces {
+  readonly followUps: Ids;
+  readonly comments: Ids;
+}
+
+interface AcrossGaps {
+  readonly thread: XReadThread;
+  readonly gaps: number;
+}
+
 const ANSWERS_SOMEONE = /^\s*@\w/u;
 
-function goesOnAfterGap(
-  reply: Readonly<XReadReply>,
+export function postsBelowGaps({
+  post,
+  replies,
+}: Readonly<XReadThread>): ReadonlyArray<XReadReply> {
+  const ids = new Set(replies.map(({ id }) => id));
+
+  return replies
+    .filter(
+      (reply) =>
+        post.authorId !== undefined &&
+        reply.authorId === post.authorId &&
+        reply.parentId !== post.id &&
+        !ids.has(reply.parentId) &&
+        hasPossibleParent(reply, post.id),
+    )
+    .toSorted(idOrder);
+}
+
+function goesOn(
+  { id, parentAuthorId, text }: Readonly<XReadReply>,
   post: Readonly<XPost>,
-  byId: RepliesById,
+  saved: Readonly<SavedPlaces>,
 ): boolean {
   return (
-    post.authorId !== undefined &&
-    reply.authorId === post.authorId &&
-    reply.parentAuthorId === post.authorId &&
-    reply.parentId !== post.id &&
-    !byId.has(reply.parentId) &&
-    hasPossibleParent(reply, post.id) &&
-    !ANSWERS_SOMEONE.test(reply.text)
+    saved.followUps.has(id) ||
+    (parentAuthorId === post.authorId && !saved.comments.has(id) && !ANSWERS_SOMEONE.test(text))
   );
 }
 
-export function acrossGaps(thread: Readonly<XReadThread>): {
-  readonly thread: XReadThread;
-  readonly gaps: number;
-} {
+function comesFirst(
+  belowGap: Readonly<XReply>,
+  answer: Readonly<XReply>,
+  { followUps }: Readonly<SavedPlaces>,
+): boolean {
+  return !followUps.has(answer.id) && BigInt(belowGap.parentId) < BigInt(answer.id);
+}
+
+export function acrossGaps(
+  thread: Readonly<XReadThread>,
+  belowGaps: ReadonlyArray<Readonly<XReadReply>>,
+  saved: Readonly<SavedPlaces>,
+): AcrossGaps {
   const { post, replies } = thread;
   const byId = new Map(replies.map((reply) => [reply.id, reply]));
   const nextParts = nextPartsOf(thread, byId, new Set(byId.keys()));
-  const waiting = replies.filter((reply) => goesOnAfterGap(reply, post, byId)).toSorted(idOrder);
+  const going = belowGaps.filter((reply) => goesOn(reply, post, saved));
   const partAbove = new Map<string, string>();
-  let last = post.id;
+  const partAfter = (last: string): Readonly<XReply> | undefined => {
+    const answer = nextParts.get(last);
+    const belowGap = going.find(({ parentId }) => BigInt(parentId) > BigInt(last));
 
-  const afterGap = () => waiting.find(({ parentId }) => BigInt(parentId) > BigInt(last));
+    if (belowGap === undefined) return answer;
+    if (answer !== undefined && !comesFirst(belowGap, answer, saved)) return answer;
 
-  for (let next = nextParts.get(last); ; next = nextParts.get(last)) {
-    const part = next ?? afterGap();
+    partAbove.set(belowGap.id, last);
 
-    if (part === undefined) break;
-    if (next === undefined) partAbove.set(part.id, last);
+    return belowGap;
+  };
 
-    last = part.id;
-  }
+  for (let part = partAfter(post.id); part !== undefined;) part = partAfter(part.id);
 
   return {
     gaps: partAbove.size,
