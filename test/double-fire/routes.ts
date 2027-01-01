@@ -17,7 +17,7 @@ import {
   xLink,
 } from "./bases.ts";
 import { OTHER_WEBHOOK, threadOf } from "./outside.ts";
-import { asAgent, call, ready } from "./scenario.ts";
+import { asAgent, call, linesOfItem, ready } from "./scenario.ts";
 import type { Scenario } from "./scenario.ts";
 import { RESET_CODE, SETUP_CODE } from "./world.ts";
 import type { World } from "./world.ts";
@@ -235,10 +235,13 @@ export const ROUTES: ReadonlyArray<Scenario> = [
   },
   {
     name: "paste with a token",
-    says: {
-      why: "the link waits without its Digest, as the API description says",
-      answer: /Not saved yet/u,
-    },
+    says: [
+      {
+        why: "the link waits without its Digest, as the API description says",
+        line: linesOfItem("a.site.test/five"),
+        answer: /Not saved yet/u,
+      },
+    ],
     covers: "POST /api/v1/items",
     base: "library",
     arrange: ready(call("PATCH", "/api/tokens/:tokenId", { dailyBudget: 5 })),
@@ -250,10 +253,13 @@ export const ROUTES: ReadonlyArray<Scenario> = [
   },
   {
     name: "paste with room for one link",
-    says: {
-      why: "a link that did not open waits, and is saved once the budget has room again",
-      answer: /Not saved yet|refused/u,
-    },
+    says: [
+      {
+        why: "a link that did not open waits, and is saved once the budget has room again",
+        line: linesOfItem("a.site.test/room-", "~+-"),
+        answer: /Not saved yet|refused/u,
+      },
+    ],
     covers: "POST /api/v1/items",
     base: "library",
     arrange: ready(call("PATCH", "/api/tokens/:tokenId", { dailyBudget: 1 })),
@@ -262,10 +268,13 @@ export const ROUTES: ReadonlyArray<Scenario> = [
   },
   {
     name: "batch and a link with room for one",
-    says: {
-      why: "a link that did not open waits, and is saved once the budget has room again",
-      answer: /Not saved yet|refused/u,
-    },
+    says: [
+      {
+        why: "a link that did not open waits, and is saved once the budget has room again",
+        line: linesOfItem("a.site.test/room-", "~+-"),
+        answer: /Not saved yet|refused/u,
+      },
+    ],
     covers: "POST /api/v1/items/batch",
     base: "library",
     isPair: true,
@@ -437,12 +446,18 @@ export const ROUTES: ReadonlyArray<Scenario> = [
   },
   {
     name: "batch",
-    says: {
-      why: "the answer refuses the link, which then waits without its Digest",
-      answer: /refused|unknown-token/u,
-    },
+    says: [
+      {
+        why: "the answer refuses the link, which then waits without its Digest",
+        line: linesOfItem("a.site.test/six"),
+        answer: /refused|unknown-token/u,
+      },
+    ],
     mixes: "the Items and the cursor are two writes, and the first cursor stays",
-    partial: "the cursor is written last, so the next run sends the same page again",
+    partial: {
+      why: "the cursor is written last, so the next run sends the same page again",
+      line: new RegExp(`^- imports |${linesOfItem("a.site.test/(?:six|seven)", "~-").source}`, "u"),
+    },
     covers: "POST /api/v1/items/batch",
     base: "library",
     fire: asAgent("POST", "/api/v1/items/batch", {

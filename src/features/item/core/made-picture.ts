@@ -36,7 +36,7 @@ const EMPTY_ANSWERS = 3;
 const PICTURE_TYPE = "image/webp";
 
 const STORE_WITHIN_MS = 30 * MINUTE_MS;
-const PICTURE_KEYS = `${ITEM_FILES_ROOT}*/${IMAGE_STEM}*-0-${String(MADE_PICTURE.position)}.${IMAGE_EXTENSIONS[PICTURE_TYPE]}`;
+const PICTURE_KEYS = `${ITEM_FILES_ROOT}*/${IMAGE_STEM}*-${String(MADE_PICTURE.position)}.${IMAGE_EXTENSIONS[PICTURE_TYPE]}`;
 
 const SETTLED = not(hasOpenJob());
 
@@ -76,12 +76,13 @@ async function storedRow(
   { files }: Pick<JobPorts, "files">,
   { itemId, digestId }: Owed,
   run: Extract<PictureRun, { kind: "made" | "no-picture" }>,
+  attempt: number,
 ) {
   const row = { itemId, role: "photo", ...MADE_PICTURE, alt: "" } as const;
 
   if (run.kind === "no-picture") return { ...row, outcome: "failed" } as const;
 
-  const stem = itemFileKey(itemId, `${IMAGE_STEM}${String(digestId)}-0-`);
+  const stem = itemFileKey(itemId, `${IMAGE_STEM}${String(digestId)}-${String(attempt)}-`);
   const fileKey = imageKey(stem, MADE_PICTURE.position, IMAGE_EXTENSIONS[PICTURE_TYPE]);
 
   await files.put(fileKey, run.webp);
@@ -136,7 +137,7 @@ export async function makeOwedPicture(
     return;
   }
 
-  const row = await storedRow(ports, owed, run);
+  const row = await storedRow(ports, owed, run, now);
   const stillOwed = and(eq(items.id, owed.itemId), eq(digests.id, owed.digestId));
   const stored = db
     .insert(media)

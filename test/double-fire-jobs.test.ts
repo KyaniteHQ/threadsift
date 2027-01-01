@@ -44,4 +44,15 @@ it("keeps a made picture that another tick cleans beside while its row is not wr
   ).toEqual([]);
 });
 
+it("keeps a made picture while another tick still deletes the file of the run that was cut off", async () => {
+  const scenario = scenarioNamed("tick with a picture after a run that was cut off");
+  const { steps } = await onceOf("container", scenario);
+  const deleted = steps.findIndex(({ label }) => label.startsWith("delete items/"));
+
+  expect(deleted).toBeGreaterThan(0);
+  expect(
+    await judged("container", scenario, { kind: "fault", how: "stall", at: deleted + 1 }),
+  ).toEqual([]);
+});
+
 fireAll(JOBS, "test/double-fire-jobs.test.ts");

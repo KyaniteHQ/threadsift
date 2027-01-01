@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { z } from "zod";
 
-import type { Row, World } from "./world.ts";
+import type { Loose, Row, World } from "./world.ts";
 
 export type Form = ReadonlyMap<string, ReadonlyArray<string>>;
 
@@ -10,7 +10,7 @@ export interface EndState {
   readonly form: Form;
   readonly problems: ReadonlyArray<string>;
   readonly effects: ReadonlyArray<string>;
-  readonly told: ReadonlyArray<string>;
+  readonly told: ReadonlyArray<Loose>;
 }
 
 const ANY = "*";
@@ -97,6 +97,13 @@ const NAMES =
 const NAMED_FILES =
   "select file_key as key from media where file_key is not null union select post_text_key from items where post_text_key is not null";
 
+const WRITING_RUN = "select id, state from restores where wrote = 1 order by id desc limit 1";
+
+const OBJECTS = "select id, restore_id, key, absent from item_file_objects where published = 1";
+
+const SEEN_NOTICES =
+  "select task, last_run_at as shown from scheduled_runs where task glob 'seen/*' order by task";
+
 const PROBLEMS = {
   "stuck job": "select id, kind, state, attempts, next_attempt_at from jobs where state <> 'done'",
   "two open jobs":
@@ -156,20 +163,49 @@ function fileLine(key: string, bytes: Uint8Array): string {
   return key.startsWith("exports/") ? "exports" : `${key.split("/", 1).join("")} ${hashOf(bytes)}`;
 }
 
-async function fileProblems(
-  world: World,
+async function storedAt(world: World): Promise<ReadonlyMap<string, string | null>> {
+  const [named = [], runs = [], objects = []] = await world.reads([
+    NAMED_FILES,
+    WRITING_RUN,
+    OBJECTS,
+  ]);
+  const [run] = runs;
+
+  return new Map(
+    named.map((row) => {
+      const key = String(row["key"]);
+      const copy = objects.find(
+        (each) => each["key"] === key && each["restore_id"] === run?.["id"],
+      );
+
+      if (run === undefined || run["state"] === "cancelled") return [key, key];
+
+      if (copy === undefined) return [key, key];
+
+      const folder = key.split("/")[1] ?? "";
+
+      return [
+        key,
+        copy["absent"] === 1
+          ? null
+          : `objects/${folder}/${String(copy["restore_id"])}-${String(copy["id"])}`,
+      ];
+    }),
+  );
+}
+
+function fileProblems(
+  named: ReadonlyMap<string, string | null>,
   files: ReadonlyMap<string, Uint8Array>,
-): Promise<ReadonlyArray<string>> {
-  const named = new Set((await world.rows(NAMED_FILES)).map(({ key }) => String(key)));
-  const objects = await world.rows("select key from item_file_objects");
-  const held = new Set([...files.keys(), ...objects.map(({ key }) => String(key))]);
+): ReadonlyArray<string> {
+  const used = new Set(named.values());
 
   return [
-    ...Array.from(named).flatMap((key) => (held.has(key) ? [] : [`lost file ${key}`])),
+    ...Array.from(named).flatMap(([key, place]) =>
+      place === null || files.has(place) ? [] : [`lost file ${key} at ${place}`],
+    ),
     ...Array.from(files.keys()).flatMap((key) =>
-      (key.startsWith("items/") && !named.has(key)) || key.startsWith("restores/")
-        ? [`left file ${key}`]
-        : [],
+      key.startsWith("exports/") || used.has(key) ? [] : [`left file ${key}`],
     ),
   ];
 }
@@ -210,13 +246,18 @@ async function uncounted(world: World): Promise<ReadonlyArray<string>> {
 
 export async function endStateOf(world: World): Promise<EndState> {
   const files = await world.files();
+  const named = await storedAt(world);
   const names = new Map([
     ...(await pairsIn(world, NAMES)),
-    ...Array.from(files, ([key, bytes]) => [`file ${key}`, hashOf(bytes)] as const),
+    ...Array.from(named, ([key, place]) => {
+      const bytes = files.get(place ?? "");
+
+      return [`file ${key}`, bytes === undefined ? "no file" : hashOf(bytes)] as const;
+    }),
   ]);
   const form = new Map<string, ReadonlyArray<string>>();
   const problems: Array<string> = [];
-  const told: Array<string> = [];
+  const told: Array<Loose> = [];
 
   const tables = (await world.rows(TABLES)).flatMap(({ name }) =>
     SKIPPED.has(String(name)) ? [] : [String(name)],
@@ -230,12 +271,17 @@ export async function endStateOf(world: World): Promise<EndState> {
 
   form.set("files", Array.from(files, ([key, bytes]) => fileLine(key, bytes)).toSorted());
 
+  form.set(
+    "notices",
+    (await world.rows(SEEN_NOTICES)).map((row) => JSON.stringify(row)),
+  );
+
   for (const [at, what] of Object.keys(PROBLEMS).entries()) {
     for (const row of wrong[at] ?? []) problems.push(`${what} ${JSON.stringify(row)}`);
   }
 
-  for (const { why, sql } of world.tells) {
-    if ((await world.rows(sql)).length > 0) told.push(why);
+  for (const telling of world.tells) {
+    if ((await world.rows(telling.sql)).length > 0) told.push(telling);
   }
 
   return {
@@ -243,7 +289,7 @@ export async function endStateOf(world: World): Promise<EndState> {
     told,
     problems: [
       ...problems,
-      ...(await fileProblems(world, files)),
+      ...fileProblems(named, files),
       ...(await bucketProblems(world)),
       ...(await uncounted(world)),
     ],

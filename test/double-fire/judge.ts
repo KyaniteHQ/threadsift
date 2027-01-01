@@ -7,7 +7,7 @@ import type { Played } from "./play.ts";
 import type { Scenario } from "./scenario.ts";
 import { randomFrom } from "./stage.ts";
 import type { FaultHow, StepSeen } from "./stage.ts";
-import type { Target } from "./world.ts";
+import type { Loose, Target } from "./world.ts";
 
 const REFUSED = /^(?:4\d\d|503 .*"restoring"|dead)/u;
 
@@ -72,11 +72,14 @@ function allowedModes(scenario: Scenario, mode: Mode, { answers }: Played): Read
   ];
 }
 
-function toleratedBy(scenario: Scenario, mode: Mode, seen: Played): boolean {
-  const isCut = mode.kind === "crash" && scenario.partial !== undefined;
-  const isTold = mode.kind !== "twice" && mode.kind !== "late" && seen.told.length > 0;
+function toleratedBy(scenario: Scenario, mode: Mode, { told }: EndState): ReadonlyArray<Loose> {
+  const { loose = [], partial } = scenario;
 
-  return isCut || isTold;
+  return [
+    ...loose,
+    ...(mode.kind === "crash" && partial !== undefined ? [partial] : []),
+    ...(mode.kind === "twice" || mode.kind === "late" ? [] : told),
+  ];
 }
 
 function differenceFrom(
@@ -86,6 +89,7 @@ function differenceFrom(
   allowed: ReadonlyArray<EndState>,
 ): ReadonlyArray<string> {
   const isPaired = PAIRED.has(mode.kind);
+  const loose = toleratedBy(scenario, mode, seen);
   const free = [
     ...(scenario.free ?? []),
     ...(isPaired ? ["related_items"] : []),
@@ -96,7 +100,7 @@ function differenceFrom(
       difference(seen.form, form).filter(
         (line) =>
           !free.some((table) => line.slice(2).startsWith(`${table} `)) &&
-          !(scenario.loose ?? []).some(({ line: pattern }) => pattern.test(line)),
+          !loose.some(({ line: pattern }) => pattern.test(line)),
       ),
     )
     .toSorted((one, two) => one.length - two.length);
@@ -127,11 +131,15 @@ function refusedFirst(
 ): ReadonlyArray<string> {
   const first = firstOf(mode);
 
-  if (first === null || isCrossed === true || refuses?.call === first) return [];
+  if (first === null || isCrossed === true) return [];
 
   const answer = answers.get(first === "fire" ? "a" : "b") ?? "nothing";
 
-  return DONE.test(answer) ? [] : [`the ${first} call is refused when it comes first: ${answer}`];
+  const isRefusal = refuses?.call === first;
+
+  return isRefusal === isRefused(answer) && isRefusal !== DONE.test(answer)
+    ? []
+    : [`the ${first} call that comes first is answered with ${answer}`];
 }
 
 function sentProblems(
@@ -167,7 +175,7 @@ export async function judged(
     ...answerProblems(mode, seen),
     ...refusedFirst(scenario, mode, seen),
     ...sentProblems(mode, seen, allowed),
-    ...(toleratedBy(scenario, mode, seen) ? [] : differenceFrom(scenario, mode, seen, allowed)),
+    ...differenceFrom(scenario, mode, seen, allowed),
   ];
 
   return wrong.length === 0

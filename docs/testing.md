@@ -58,7 +58,7 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 
 - One seed picks the order of the calls and the place of the fault. A failure prints the command that replays it, such as `FIRE_ONLY='^paste$' FIRE_MODE='fault stall 7' pnpm test test/double-fire-routes.test.ts`.
 - `pnpm test` plays seed 1 on the container, and twelve pairs of calls. `FIRE_SEED` picks another seed. `FIRE_SEEDS=8` plays every fault at every call with 8 seeds and, in the file of the pairs, every pair. `FIRE_TARGET=cloudflare` uses workerd with local D1 and R2, at about 20 times the time. `FIRE_SHARD=0/8` plays one part of eight.
-- A new write route or job kind needs a scenario, or a test fails. Declare an end state that may differ from the plain one in the scenario, with the reason.
+- A new write route or job kind needs a scenario, or a test fails. A scenario declares each line of the end state that may differ, and each call that is refused when it comes first, with the reason.
 
 ## Built Worker tests
 

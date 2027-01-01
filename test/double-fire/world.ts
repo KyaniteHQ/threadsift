@@ -87,8 +87,12 @@ const QUICK_ROUNDS = 90;
 
 const AFTER_THE_END_MS = 72 * HOUR_MS;
 
-export interface Telling {
+export interface Loose {
   readonly why: string;
+  readonly line: RegExp;
+}
+
+export interface Telling extends Loose {
   readonly sql: string;
 }
 

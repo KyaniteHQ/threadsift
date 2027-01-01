@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { watchCrypto } from "./gates.ts";
 import { everyMode, judged, modesFrom } from "./judge.ts";
-import { modeName } from "./modes.ts";
+import { modeName, modeNamed } from "./modes.ts";
 import type { Mode } from "./modes.ts";
 import { started } from "./play.ts";
 import type { Scenario } from "./scenario.ts";
@@ -33,15 +33,10 @@ const DEEP_LIMIT_MS = 3_600_000;
 
 const seedsUpTo = (count: number) => Array.from({ length: count }, (_, at) => at + 1);
 
-async function modesOf(scenario: Scenario): Promise<ReadonlyArray<Mode>> {
+function modesOf(scenario: Scenario): Promise<ReadonlyArray<Mode>> {
   const { FIRE_MODE: wanted, FIRE_SEEDS: seeds } = settings;
 
-  if (wanted !== undefined) {
-    const last = Number(wanted.split(" ").at(-1));
-    const all = await everyMode(target, scenario, [...seedsUpTo(8), ...(last > 8 ? [last] : [])]);
-
-    return all.filter((mode) => modeName(mode) === wanted);
-  }
+  if (wanted !== undefined) return Promise.resolve([modeNamed(wanted)]);
 
   return seeds === undefined
     ? modesFrom(target, scenario, seed)

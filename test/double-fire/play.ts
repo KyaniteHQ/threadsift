@@ -194,16 +194,14 @@ export async function play(
     await world.drain(drainOf(scenario));
 
     const end = await endStateOf(world);
-    const { says } = scenario;
+    const { says = [] } = scenario;
     const checked = mode.kind === "none" ? [] : ((await scenario.check?.(world)) ?? []);
 
     return {
       ...end,
       told: [
         ...end.told,
-        ...(says !== undefined && played.bodies.some((body) => says.answer.test(body))
-          ? [says.why]
-          : []),
+        ...says.filter(({ answer }) => played.bodies.some((body) => answer.test(body))),
       ],
       problems: [...illegal, ...end.problems, ...checked],
       answers: played.answers,

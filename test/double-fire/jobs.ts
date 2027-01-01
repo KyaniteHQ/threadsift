@@ -15,7 +15,7 @@ import type { Facts, Json } from "./facts.ts";
 import { AskedSchema, BotTaskSchema, OTHER_WEBHOOK, answerFor } from "./outside.ts";
 import type { BotTask } from "./outside.ts";
 import { A_PAGE, SUPPLIED } from "./routes.ts";
-import { asAgent, call } from "./scenario.ts";
+import { asAgent, call, linesOfItem } from "./scenario.ts";
 import type { Act, Scenario } from "./scenario.ts";
 import { World } from "./world.ts";
 import type { Telling } from "./world.ts";
@@ -316,25 +316,33 @@ const sendsCopy = (name: string, upTo: string): Scenario => ({
 
 const byNote = call("PUT", "/api/items/:two/note", { body: "A note during the run.", revision: 0 });
 
+const READ_LINES = linesOfItem("(?:a.site.test/four|x.com/)");
+
+const POST_LINES = linesOfItem("x.com/");
+
 const READ_FAILED: ReadonlyArray<Telling> = [
   {
     why: "the Item names the failed read and offers Try again",
+    line: READ_LINES,
     sql: "select 1 from items where fetch_result in ('timeout', 'network') or reason in ('timeout', 'network')",
   },
   {
     why: "the Item marks the picture that did not come",
+    line: READ_LINES,
     sql: "select 1 from media where outcome = 'failed'",
   },
 ];
 
 const NO_ROOM: Telling = {
   why: "either post may take the room, and the other says that its replies wait",
+  line: POST_LINES,
   sql: "select 1 from items where x_note = 'api-replies-over-limit'",
 };
 
 const NOT_PAID_TWICE: ReadonlyArray<Telling> = [
   {
     why: "a paid call is never sent twice by itself, and the Item says so",
+    line: POST_LINES,
     sql: "select 1 from items where x_note in ('api-not-repeated', 'api-replies-unanswered')",
   },
 ];
@@ -653,6 +661,7 @@ export const JOBS: ReadonlyArray<Scenario> = [
     tells: [
       {
         why: "a run that was cut off leaves the Item without a picture, and it is tried again a day later",
+        line: /^- (?:media .*"made:codex"|files items file )/u,
         sql: "select 1 where not exists (select 1 from media where source_url = 'made:codex')",
       },
     ],
@@ -661,6 +670,30 @@ export const JOBS: ReadonlyArray<Scenario> = [
     only: "container",
     pictures: true,
     arrange: passing(2),
+    fire: oneTick,
+  },
+  {
+    name: "tick with a picture after a run that was cut off",
+    tells: [
+      {
+        why: "a run that was cut off leaves the Item without a picture, and it is tried again a day later",
+        line: /^- (?:media .*"made:codex"|files items file )/u,
+        sql: "select 1 where not exists (select 1 from media where source_url = 'made:codex')",
+      },
+    ],
+    covers: "tick",
+    base: "library",
+    only: "container",
+    pictures: true,
+    arrange: async (world) => {
+      await passing(2)(world);
+      await world.alone(() => world.tick());
+      await world.exec(
+        "delete from media where source_url = 'made:codex'; delete from scheduled_runs where task glob 'picture*'",
+      );
+
+      return passing(25)(world);
+    },
     fire: oneTick,
   },
   {

@@ -1,15 +1,10 @@
 import type { BaseName } from "./bases.ts";
 import type { Facts, Json } from "./facts.ts";
-import type { Answer, Target, Telling, World } from "./world.ts";
+import type { Answer, Loose, Target, Telling, World } from "./world.ts";
 
 type Arrange = (world: World, facts: Facts) => Promise<Partial<Facts>>;
 
 export type Act = (world: World, facts: Facts) => Promise<Answer | null>;
-
-export interface Loose {
-  readonly why: string;
-  readonly line: RegExp;
-}
 
 export interface Scenario {
   readonly name: string;
@@ -29,15 +24,24 @@ export interface Scenario {
   readonly refuses?: Readonly<{ call: "fire" | "other"; why: string }>;
   readonly again?: string;
   readonly later?: string;
-  readonly partial?: string;
+  readonly partial?: Loose;
   readonly mixes?: string | undefined;
   readonly free?: ReadonlyArray<string>;
   readonly loose?: ReadonlyArray<Loose>;
   readonly tells?: ReadonlyArray<Telling>;
-  readonly says?: Readonly<{ why: string; answer: RegExp }> | undefined;
+  readonly says?: ReadonlyArray<Loose & { readonly answer: RegExp }>;
   readonly check?: ((world: World) => Promise<ReadonlyArray<string>>) | undefined;
   readonly drainMs?: number;
 }
+
+const READ_FROM_ITS_LINK =
+  "digests|item_tags|media|related_items|search_parts|thread_comments|threads|x_authors|x_posts";
+
+export const linesOfItem = (link: string, signs = "~"): RegExp =>
+  new RegExp(
+    `^(?:[${signs}] items |[~+-] (?:${READ_FROM_ITS_LINK}) ).*"https://${link}|^[+-] (?:files items file|tags|topics) `,
+    "u",
+  );
 
 type Said<Value> = Value | ((facts: Facts) => Value);
 

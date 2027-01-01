@@ -147,6 +147,7 @@
 
 ### Fixed
 
+- A picture that Codex made for an Item no longer goes missing when two runs of the schedule overlap, for example after a run that hung or while two containers use one data folder. One run could delete the file that the other had just stored, and the Item then showed a picture that could not load.
 - An X post that X no longer shows says so. Before the Grok Bot reads a post, Threadsift asks X whether it is there. A post of a suspended or protected account then reads “X doesn’t show this post publicly. The account may be suspended or protected.”, where it said that the Grok Bot can’t read it. Such an Item and one of a deleted post no longer offer **Try again**: paste the link again to check. An Item saved before this release changes only when you do. `xNote` has the new value `x-post-hidden`, also after a read with the X API, **Check now** or the Daily check.
 - A comment on X in which you made a Highlight stays in the Item when the post is read again, as long as X returns it. Before, it went when other replies had more likes, and the Highlight was marked as no longer found. An answer by the post’s author also stays when the answer above it was deleted.
 - A Reddit post that was deleted after you saved it keeps its saved title, author and community when you save its link again. Before, the title became “[deleted by user]”.

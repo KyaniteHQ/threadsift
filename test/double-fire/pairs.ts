@@ -1,4 +1,5 @@
-import type { Loose, Scenario } from "./scenario.ts";
+import type { Scenario } from "./scenario.ts";
+import type { Loose } from "./world.ts";
 
 const TIDIED: Loose = {
   why: "a tidying claimed before a Digest is published tidies that Digest too",
@@ -38,7 +39,7 @@ function pairOf(one: Scenario, two: Scenario): Scenario {
     copies: one.copies === true || two.copies === true,
     pictures: one.pictures === true || two.pictures === true,
     tells: [...(one.tells ?? []), ...(two.tells ?? [])],
-    says: one.says ?? two.says,
+    says: [...(one.says ?? []), ...(two.says ?? [])],
     mixes: one.mixes ?? two.mixes,
     free: [...(one.free ?? []), ...(two.free ?? [])],
     loose: looseFor(one, two),
