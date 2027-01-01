@@ -7,6 +7,7 @@ interface Library {
   readonly mount: number;
   readonly enteredAt: number;
   readonly signIn: number;
+  readonly signInLost: boolean;
 }
 
 type ObservedTimes = Readonly<Pick<Observation, "startedAt" | "arrivedAt">>;
@@ -14,7 +15,12 @@ type ObservedTimes = Readonly<Pick<Observation, "startedAt" | "arrivedAt">>;
 export type SessionFlow = Library &
   (
     | { readonly kind: "settled"; readonly view: View }
-    | { readonly kind: "checking"; readonly check: Readonly<AbortController>; readonly view: View }
+    | {
+        readonly kind: "checking";
+        readonly check: Readonly<AbortController>;
+        readonly afterSignIn: boolean;
+        readonly view: View;
+      }
   );
 
 export type SessionEvent =
@@ -57,7 +63,7 @@ function dropped(
 }
 
 function settled(
-  flow: SessionFlow,
+  flow: Extract<SessionFlow, { kind: "checking" }>,
   { view: answered, startedAt, arrivedAt }: Readonly<Extract<SessionEvent, { kind: "answer" }>>,
 ): SessionFlow {
   const before = libraryOf(flow.view);
@@ -73,6 +79,7 @@ function settled(
     view,
     mount: moved ? flow.mount + 1 : flow.mount,
     signIn: flow.signIn,
+    signInLost: view.state === "signed-out" && (flow.afterSignIn || flow.signInLost),
     enteredAt: moved ? arrivedAt : flow.enteredAt,
   };
 }
@@ -89,16 +96,16 @@ function adopted(
 }
 
 export function startSession(): SessionFlow {
-  return { kind: "settled", view: LOADING, mount: 0, enteredAt: 0, signIn: 0 };
+  return { kind: "settled", view: LOADING, mount: 0, enteredAt: 0, signIn: 0, signInLost: false };
 }
 
 export function reduceSession(flow: SessionFlow, event: SessionEvent): SessionFlow {
   switch (event.kind) {
     case "check":
-      return { ...flow, kind: "checking", check: event.check };
+      return { ...flow, kind: "checking", check: event.check, afterSignIn: false };
     case "unauthorized":
       return flow.kind === "settled" && hasLibrary(flow.view)
-        ? { ...flow, kind: "checking", check: event.check }
+        ? { ...flow, kind: "checking", check: event.check, afterSignIn: false }
         : flow;
     case "logged-out":
     case "signed-in":
@@ -106,8 +113,10 @@ export function reduceSession(flow: SessionFlow, event: SessionEvent): SessionFl
         ...flow,
         kind: "checking",
         check: event.check,
+        afterSignIn: event.kind === "signed-in",
         view: LOADING,
         enteredAt: 0,
+        signInLost: false,
         signIn: event.kind === "signed-in" ? flow.signIn + 1 : flow.signIn,
       };
     case "adopt":
