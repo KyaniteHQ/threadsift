@@ -14,11 +14,13 @@ import { markedXReplies } from "../../item/core/withdrawal-read.ts";
 import type { CheckRow } from "./x-check-state.ts";
 
 function storedIds(db: Database): SQL {
-  return sql`select ${xPosts.id} as id from ${xPosts}
-  union select ${digestXPosts.id} as id from ${digestXPosts}
-  union select ${threadComments.id} as id from ${threadComments} where ${threadComments.source} = 'x' and ${threadComments.kind} = 'comment'
-  union select substr(${items.normalizedUrl}, ${xNormalizedUrl("").length + 1}) as id from ${suppliedDigests} join ${items} on ${items.id} = ${suppliedDigests.itemId} where ${items.source} = 'x'
-  union select marked.id as id from ${markedXReplies(db)} as marked`;
+  return sql`select distinct id from (
+    select ${xPosts.id} as id from ${xPosts}
+    union all select ${digestXPosts.id} as id from ${digestXPosts}
+    union all select ${threadComments.id} as id from ${threadComments} where ${threadComments.source} = 'x' and ${threadComments.kind} = 'comment'
+    union all select substr(${items.normalizedUrl}, ${xNormalizedUrl("").length + 1}) as id from ${suppliedDigests} join ${items} on ${items.id} = ${suppliedDigests.itemId} where ${items.source} = 'x'
+    union all select marked.id as id from ${markedXReplies(db)} as marked
+  ) as candidates`;
 }
 
 const X_EPOCH_MS = 1_288_834_974_657n;
