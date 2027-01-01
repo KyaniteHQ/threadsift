@@ -125,15 +125,15 @@ export const X_API_NOTICES = {
   "api-not-repeated":
     "The paid read of this X post didn’t finish. Threadsift didn’t repeat it by itself, because X may have counted it already and could bill it again. Choose Try again to pay for another read.",
   "api-replies-over-limit":
-    "The X post was saved without some of its replies or quoted posts because the paid X API limit was reached. The day limit resets at 00:00 UTC. If the item limit was reached, raise it under X posts in Settings.",
+    "The X post was saved without some of its follow-up posts, replies or quoted posts because the paid X API limit was reached. The day limit resets at 00:00 UTC. If the item limit was reached, raise it under X posts in Settings.",
   "api-replies-rate-limited":
-    "The X post was saved without some of its replies or quoted posts because X limited requests.",
+    "The X post was saved without some of its follow-up posts, replies or quoted posts because X limited requests.",
   "api-replies-out-of-credits":
-    "The X post was saved without some of its replies or quoted posts because your X account ran out of credits or hit its spending limit. Add credits or raise the limit on X.",
+    "The X post was saved without some of its follow-up posts, replies or quoted posts because your X account ran out of credits or hit its spending limit. Add credits or raise the limit on X.",
   "api-replies-refused":
-    "The X post was saved without some of its replies or quoted posts because the paid X API refused a request. Check the saved token under X posts in Settings and your X developer account.",
+    "The X post was saved without some of its follow-up posts, replies or quoted posts because the paid X API refused a request. Check the saved token under X posts in Settings and your X developer account.",
   "api-replies-unanswered":
-    "The X post was saved without some of its replies or quoted posts because the paid X API gave no readable answer.",
+    "The X post was saved without some of its follow-up posts, replies or quoted posts because the paid X API gave no readable answer.",
 } as const;
 
 export const X_API_KEPT_NOTICES = {

@@ -1,0 +1,130 @@
+import assert from "node:assert/strict";
+
+import { is } from "drizzle-orm";
+import { SQLiteInsertBase } from "drizzle-orm/sqlite-core";
+
+import { Instance, SECRET_KEY } from "./instance.ts";
+import { jobLoopIdle } from "./library-fixtures.ts";
+import { listening } from "./loopback-server.ts";
+import { AUTHOR, AUTHOR_ID, ROOT_ID, lookup, post, searchPage, user } from "./x-api-fixtures.ts";
+import { xAddressOf } from "./x-intake-fixtures.ts";
+import { xClient } from "./x-thread-client.ts";
+
+export type XPost = Parameters<typeof post>[0];
+
+export const ROOT_POST: XPost = { id: ROOT_ID, text: "How I built it.", replyCount: 1 };
+
+const FIRST_READER = 1000;
+
+export const idAfter = (offset: number) => String(BigInt(ROOT_ID) + BigInt(offset));
+
+const numbered = <Value>(count: number, make: (at: number) => Value) =>
+  Array.from({ length: count }, (_, at) => make(at));
+
+export const followUps = (count: number, after = 0): ReadonlyArray<XPost> =>
+  numbered(count, (at) => ({
+    id: idAfter(after + at + 1),
+    repliedTo: at === 0 ? ROOT_ID : idAfter(after + at),
+    text: `Part ${String(after + at + 2)} of the thread.`,
+  }));
+
+export const repliesByOthers = (count: number): ReadonlyArray<XPost> =>
+  numbered(count, (at) => ({
+    id: idAfter(1000 + at),
+    authorId: String(FIRST_READER + at),
+    repliedTo: ROOT_ID,
+    text: `Comment ${String(at)}.`,
+    likes: at % 7,
+  }));
+
+export const laterAnswers = (count: number, repliedTo: string): ReadonlyArray<XPost> =>
+  numbered(count, (at) => ({ id: idAfter(5000 + at), repliedTo, text: `Thanks ${String(at)}.` }));
+
+function searched(conversation: ReadonlyArray<XPost>, url: Readonly<URL>) {
+  const query = url.searchParams.get("query") ?? "";
+  const size = Number(url.searchParams.get("max_results"));
+  const from = Number(url.searchParams.get("pagination_token") ?? 0);
+  const likes = Number(/ min_likes:(\d+)/u.exec(query)?.[1] ?? 0);
+  const found = conversation
+    .filter(({ authorId = AUTHOR_ID }) =>
+      query.includes(` -from:${AUTHOR}`)
+        ? authorId !== AUTHOR_ID
+        : !query.includes(` from:${AUTHOR}`) || authorId === AUTHOR_ID,
+    )
+    .filter((each) => (each.likes ?? 0) >= likes)
+    .toSorted((first, second) => (BigInt(first.id) < BigInt(second.id) ? 1 : -1));
+  const page = found.slice(from, from + size);
+  const authors = new Set(page.map(({ authorId = AUTHOR_ID }) => authorId));
+  const users = query.includes(` from:${AUTHOR}`)
+    ? []
+    : [...authors].map((id) => user(id, id === AUTHOR_ID ? AUTHOR : `reader${id}`));
+
+  return searchPage(
+    page.map((each) => post(each)),
+    users,
+    from + size < found.length ? String(from + size) : null,
+  );
+}
+
+export async function xConversation(beforeBatch: (sql: string) => void = () => {}) {
+  const asked: Array<string> = [];
+  let root = ROOT_POST;
+  let conversation: ReadonlyArray<XPost> = [];
+  const server = await listening((request) => {
+    const url = new URL(request.url);
+
+    if (!url.pathname.startsWith("/2/tweets/")) return new Response(null, { status: 404 });
+
+    asked.push(url.searchParams.get("query") ?? url.pathname);
+
+    return Response.json(
+      url.pathname.startsWith("/2/tweets/search")
+        ? searched(conversation, url)
+        : lookup(post(root)),
+    );
+  });
+  const instance = await Instance.start({
+    secretKey: SECRET_KEY,
+    xApiOrigin: server.url,
+    wrapDatabase: (db) => {
+      const batch = db.batch.bind(db);
+
+      db.batch = (queries) => {
+        for (const query of queries) {
+          if (is(query, SQLiteInsertBase)) beforeBatch(query.toSQL().sql);
+        }
+
+        return batch(queries);
+      };
+
+      return db;
+    },
+  });
+
+  await instance.setUp();
+  assert.equal(
+    (await instance.send("PUT", "/api/settings/x-api", { token: "synthetic" })).status,
+    200,
+  );
+
+  return {
+    instance,
+    asked,
+    saved: async (shown: ReadonlyArray<XPost>, own: XPost = ROOT_POST) => {
+      root = own;
+      conversation = shown;
+      instance.database.exec("delete from x_api_item_spend; delete from x_api_spend");
+
+      const { id } = await xClient(instance).saved({ url: xAddressOf(ROOT_ID) });
+
+      await instance.settledItem(id);
+      await jobLoopIdle(instance);
+
+      return instance.detail(id);
+    },
+    close: async () => {
+      await instance.close();
+      await server.stop();
+    },
+  };
+}

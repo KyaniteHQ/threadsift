@@ -63,7 +63,7 @@ export const X_NOTICES: Readonly<Record<XNoticeKey, string>> = {
   "x-answer-refused":
     "Couldn’t read this X post. Grok Bot’s answer was for another post or didn’t pass Threadsift’s checks.",
   "x-fewer-replies":
-    "Reading this X post again found fewer replies, so Threadsift kept the saved copy.",
+    "Reading this X post again didn’t find everything in the saved copy, so Threadsift kept that copy.",
   "x-post-absent": "X doesn’t show this post. It may have been deleted or may not exist.",
   "x-unreadable": "This post couldn’t be read.",
   "x-kept": "This post couldn’t be read, so the saved copy was kept.",

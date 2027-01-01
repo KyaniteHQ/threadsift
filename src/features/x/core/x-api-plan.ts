@@ -35,6 +35,8 @@ const PAGE_MAX = 100;
 
 const PAGE_MIN = 10;
 
+const AUTHOR_PAGES_MAX = 40;
+
 const SMALL_CONVERSATION = 100;
 
 const SMALL_PAGES_MAX = 2;
@@ -55,7 +57,7 @@ export interface PlanFacts {
   readonly root: {
     readonly conversationId: string;
     readonly author: string;
-    readonly replyCount: number;
+    readonly replyCount: number | null;
     readonly postedAt: number | null;
   } | null;
   readonly quoteToExpand: string | null;
@@ -92,11 +94,14 @@ export function isSearch(request: Readonly<XApiRequest>): boolean {
 type NextStep =
   | { readonly kind: "request"; readonly request: XApiRequest }
   | { readonly kind: "done" }
-  | { readonly kind: "over-limit" };
+  | { readonly kind: "over-limit" }
+  | { readonly kind: "no-way-on" };
 
 const DONE: NextStep = { kind: "done" };
 
 const OVER_LIMIT: NextStep = { kind: "over-limit" };
+
+const NO_WAY_ON: NextStep = { kind: "no-way-on" };
 
 export function microsOf({ posts, users }: Readonly<Resources>): number {
   return postsMicros(posts, users);
@@ -160,6 +165,33 @@ function searchStartOf(postedAt: number): string {
   return new Date(Math.floor(postedAt / SECOND_MS) * SECOND_MS).toISOString().replace(".000Z", "Z");
 }
 
+function authorThread(facts: Readonly<PlanFacts>, root: Root, left: number): NextStep {
+  const tokens = facts.searches.flatMap(({ step, nextToken }) =>
+    step === "author" ? [nextToken] : [],
+  );
+  const token = tokens.at(-1);
+
+  if (token === null) return DONE;
+
+  if (
+    token !== undefined &&
+    (tokens.length >= AUTHOR_PAGES_MAX || tokens.indexOf(token) < tokens.length - 1)
+  ) {
+    return NO_WAY_ON;
+  }
+
+  return search(
+    {
+      step: "author",
+      query: `conversation_id:${root.conversationId} from:${root.author}`,
+      minLikes: null,
+      token: token ?? null,
+      startTime: root.postedAt,
+    },
+    left,
+  );
+}
+
 function smallConversation(facts: Readonly<PlanFacts>, root: Root, left: number): NextStep {
   const pages = facts.searches.filter(({ step }) => step === "replies");
   const token = pages.at(-1)?.nextToken ?? null;
@@ -176,7 +208,7 @@ function smallConversation(facts: Readonly<PlanFacts>, root: Root, left: number)
   return search(
     {
       step: "replies",
-      query: `conversation_id:${root.conversationId}`,
+      query: `conversation_id:${root.conversationId} -from:${root.author}`,
       minLikes: null,
       token,
       startTime: root.postedAt,
@@ -186,21 +218,6 @@ function smallConversation(facts: Readonly<PlanFacts>, root: Root, left: number)
 }
 
 function largeConversation(facts: Readonly<PlanFacts>, root: Root, left: number): NextStep {
-  const conversation = `conversation_id:${root.conversationId}`;
-
-  if (!facts.searches.some(({ step }) => step === "author")) {
-    return search(
-      {
-        step: "author",
-        query: `${conversation} from:${root.author}`,
-        minLikes: null,
-        token: null,
-        startTime: root.postedAt,
-      },
-      left,
-    );
-  }
-
   if (facts.repliesByOthers >= X_REPLIES_KEPT_MAX) return DONE;
 
   const asked = new Set(facts.searches.map(({ minLikes }) => minLikes));
@@ -211,7 +228,7 @@ function largeConversation(facts: Readonly<PlanFacts>, root: Root, left: number)
     : search(
         {
           step: "replies",
-          query: `${conversation} -from:${root.author} min_likes:${String(minLikes)}`,
+          query: `conversation_id:${root.conversationId} -from:${root.author} min_likes:${String(minLikes)}`,
           minLikes,
           token: null,
           startTime: root.postedAt,
@@ -220,14 +237,10 @@ function largeConversation(facts: Readonly<PlanFacts>, root: Root, left: number)
       );
 }
 
-function lastSearch(facts: Readonly<PlanFacts>, step: SearchStep): SearchDone | undefined {
-  return facts.searches.findLast((done) => done.step === step);
-}
-
 function heldBack(facts: Readonly<PlanFacts>): boolean {
   return (
-    lastSearch(facts, "author")?.cut === true ||
-    (lastSearch(facts, "replies")?.cut === true && facts.repliesByOthers < X_REPLIES_KEPT_MAX)
+    facts.searches.findLast(({ step }) => step === "replies")?.cut === true &&
+    facts.repliesByOthers < X_REPLIES_KEPT_MAX
   );
 }
 
@@ -240,13 +253,16 @@ function planned(facts: Readonly<PlanFacts>, left: number): NextStep {
     return lookup("quote", facts.quoteToExpand, left);
   }
 
-  if (root.replyCount === 0 || root.conversationId !== facts.statusId || root.postedAt === null) {
-    return DONE;
-  }
+  if (root.replyCount === 0 || root.conversationId !== facts.statusId) return DONE;
+
+  if (root.postedAt === null) return NO_WAY_ON;
 
   const searched = { ...root, postedAt: searchStartOf(root.postedAt) };
+  const author = authorThread(facts, searched, left);
 
-  return root.replyCount <= SMALL_CONVERSATION
+  if (author.kind !== "done") return author;
+
+  return root.replyCount === null || root.replyCount <= SMALL_CONVERSATION
     ? smallConversation(facts, searched, left)
     : largeConversation(facts, searched, left);
 }

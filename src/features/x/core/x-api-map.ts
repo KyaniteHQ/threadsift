@@ -21,6 +21,7 @@ export interface XApiReads {
   readonly quotesAsked: ReadonlyArray<string>;
   readonly quoteLookups: ReadonlyArray<Lookup>;
   readonly searches: ReadonlyArray<SearchRead>;
+  readonly authorPageLost: boolean;
 }
 
 interface Known {
@@ -153,10 +154,11 @@ function candidatesOf(
   const left = new Set([root.id, ...chain.map(({ post }) => post.id)]);
   const found = new Map<string, Candidate>();
 
-  for (const { step, page } of reads.searches) {
+  for (const { page } of reads.searches) {
     for (const post of page.data) {
       const parentId = referenced(post, "replied_to");
-      const author = step === "author" ? rootAuthor : handleOf(post.author_id, known);
+      const author =
+        post.author_id === root.author_id ? rootAuthor : handleOf(post.author_id, known);
 
       if (!left.has(post.id) && !found.has(post.id) && parentId !== null && author !== null) {
         found.set(post.id, { post, author, parentId });
@@ -234,6 +236,14 @@ function quoteToExpand(
   return next === null || known.posts.has(next) || looked ? null : last.id;
 }
 
+export function authorPostsMissing(reads: Readonly<XApiReads>, stopped: boolean): boolean {
+  const last = reads.searches.findLast(({ step }) => step === "author");
+
+  return (
+    reads.authorPageLost || (last === undefined ? stopped : last.page.meta.next_token !== undefined)
+  );
+}
+
 export function factsOf(reads: Readonly<XApiReads>): PlanFacts {
   const root = reads.root?.data;
   const known = knownOf(reads);
@@ -248,7 +258,7 @@ export function factsOf(reads: Readonly<XApiReads>): PlanFacts {
         : {
             conversationId: root.conversation_id ?? root.id,
             author: thread.post.author,
-            replyCount: root.public_metrics?.reply_count ?? 0,
+            replyCount: root.public_metrics?.reply_count ?? null,
             postedAt: thread.post.postedAt,
           },
     quoteToExpand: quoteToExpand(reads, chain, known),
