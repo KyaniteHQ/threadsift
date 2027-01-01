@@ -1,9 +1,13 @@
+import { and, eq, exists, isNull, sql } from "drizzle-orm";
+
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { highlights } from "../../../core/schema/schema.ts";
 import type { DisplayedAfter } from "./highlight-places.ts";
-import { anchoredOutcome, commentIdsOf } from "./highlight-publish.ts";
+import { anchorReads, anchoredOutcome, commentIdsOf, snapshotOf } from "./highlight-publish.ts";
 import type { AnchorSnapshot } from "./highlight-publish.ts";
-import { shownComments, shownPostText } from "./shown-text.ts";
+import { shownComments, shownPostRead, shownPostText } from "./shown-text.ts";
+import type { ShownPost } from "./shown-text.ts";
 
 type Note = (read: number) => void;
 
@@ -14,12 +18,13 @@ async function postDisplay(
   snapshot: Readonly<AnchorSnapshot>,
   textMaxBytes: number,
   note: Note,
+  taken: ShownPost | undefined,
 ): Promise<DisplayedAfter> {
   const wanted = snapshot.highlights.some(({ commentId }) => commentId === null);
 
   if (!wanted || snapshot.itemId === null) return {};
 
-  const shown = await shownPostText(ports, snapshot.itemId, textMaxBytes);
+  const shown = await shownPostText(ports, snapshot.itemId, textMaxBytes, taken);
 
   if (shown.kind !== "text") return {};
 
@@ -59,16 +64,33 @@ export async function restoredHighlightsAnchored(
     bytes += read;
   };
 
+  const { db } = ports;
+  const onPost = db
+    .select({ one: sql`1` })
+    .from(highlights)
+    .where(and(eq(highlights.itemId, itemId), isNull(highlights.commentId)));
+  const [[post], ...reads] = await db.batch([
+    shownPostRead(db, itemId, exists(onPost)),
+    ...anchorReads(db, itemId),
+  ]);
+  const taken = snapshotOf(reads);
   const { writes, precondition } = await anchoredOutcome(
-    ports.db,
+    db,
     { writes: [] },
     {
       itemId,
       displayed: async (snapshot) => ({
-        ...(await postDisplay(ports, snapshot, textMaxBytes, note)),
+        ...(await postDisplay(
+          ports,
+          snapshot,
+          textMaxBytes,
+          note,
+          snapshot === taken ? post : undefined,
+        )),
         ...(await commentDisplay(ports, snapshot, textMaxBytes, note)),
       }),
     },
+    taken,
   );
 
   return { writes, holds: precondition.holds, bytes };
