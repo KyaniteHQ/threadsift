@@ -4,6 +4,28 @@ const INLINE_SPECIALS = /[\\`*_[\]<>&~|]/gu;
 
 const BLOCK_MARKER = /^(\s{0,3})(#{1,6}(?=\s|$)|[>+-]|=(?==*\s*$))/u;
 
+const ADDRESS =
+  /(?<![\p{L}\p{N}])[Hh][Tt]{2}[Pp][Ss]?:\/\/(?<!@[\p{L}\p{N}._\\-]*:\/\/)[\p{L}\p{N}][\p{L}\p{N}.-]*(?![\p{L}\p{N}.-]|\\_)(?:\\(?!\](?:\(|\\\[))\S|[^\s\\&])*/gu;
+
+const AROUND_ADDRESS = /^(?:[!"'),.:;?«»‘’“”‹›]|\\[*>\]_`|~])$/u;
+
+const ENTITY_AFTER_ADDRESS: Readonly<Partial<Record<string, string>>> = {
+  "*": "&ast;",
+  ">": "&gt;",
+  "]": "&rsqb;",
+  _: "&lowbar;",
+  "|": "&verbar;",
+  "`": "&grave;",
+  "«": "&laquo;",
+  "»": "&raquo;",
+  "‘": "&lsquo;",
+  "’": "&rsquo;",
+  "“": "&ldquo;",
+  "”": "&rdquo;",
+  "‹": "&lsaquo;",
+  "›": "&rsaquo;",
+};
+
 const LIST_NUMBER = /^(\s{0,3}\d+)([.)])/u;
 
 export function yamlScalar(value: string | null): string {
@@ -68,6 +90,58 @@ export function joinNoteParts(parts: ReadonlyArray<string>): string {
   return joined.join("");
 }
 
+function closingBrackets(characters: ReadonlyArray<string>): ReadonlySet<number> {
+  const closing = new Set<number>();
+  let open = 0;
+
+  for (const [at, character] of characters.entries()) {
+    if (character === String.raw`\[`) open += 1;
+    if (character !== String.raw`\]` || open === 0) continue;
+
+    open -= 1;
+    closing.add(at);
+  }
+
+  return closing;
+}
+
+function percentEncoded(character: string): string {
+  return `%${(character.codePointAt(0) ?? 0).toString(16).toUpperCase()}`;
+}
+
+function plainAddress(address: string, opened: ReadonlySet<string | undefined>): string {
+  const characters = Array.from(
+    address.replaceAll(/\\&(?!(?:\\?#)?[\dA-Za-z]+;)/gu, "&").matchAll(/\\?./gu),
+    ([character]) => character,
+  );
+  const closing = closingBrackets(characters);
+  const last = characters.findLastIndex(
+    (character, at) => !AROUND_ADDRESS.test(character) || closing.has(at),
+  );
+
+  return characters
+    .map((character, at) => {
+      const plain = character.replace(/^\\/u, "");
+
+      if (at > last) {
+        return /^[_~]$/u.test(plain) && !opened.has(plain)
+          ? percentEncoded(plain)
+          : (ENTITY_AFTER_ADDRESS[plain] ?? character);
+      }
+      if (/^\\[#*_~]$/u.test(character)) return plain;
+      if (character === String.raw`\=`) {
+        return characters[at - 1] === character ? percentEncoded(plain) : plain;
+      }
+
+      const encodes = /^\\[$[|]$/u.test(character) || closing.has(at);
+
+      return encodes && characters[at - 1]?.endsWith("%") !== true
+        ? percentEncoded(plain)
+        : character;
+    })
+    .join("");
+}
+
 export function plainMarkdown(text: string): string {
   return splitLines(text)
     .map((line) =>
@@ -80,5 +154,17 @@ export function plainMarkdown(text: string): string {
         .replace(BLOCK_MARKER, String.raw`$1\$2`)
         .replace(LIST_NUMBER, String.raw`$1\$2`),
     )
+    .join("\n");
+}
+
+export function plainMarkdownWithAddresses(text: string): string {
+  return splitLines(plainMarkdown(text))
+    .map((line) => {
+      const opened = new Set(
+        Array.from(line.matchAll(/(?<![\p{L}\p{N}/*_~])\\([_~])/gu), ([, mark]) => mark),
+      );
+
+      return line.replaceAll(ADDRESS, (address) => plainAddress(address, opened));
+    })
     .join("\n");
 }

@@ -42,7 +42,7 @@ const ANSWERS = {
   script: () => page("An app", ""),
   large: () => page("How to back up", paragraphs("One sentence about this long page.", 160_000)),
   dense: () =>
-    page("How to back up", `${paragraphs(ARTICLE, 40)}${"<img src='/p.png'>".repeat(513)}`),
+    page("How to back up", `${paragraphs(ARTICLE, 40)}${"<img src='/p.png'>".repeat(5001)}`),
   forbidden: () => page("Forbidden", "no", 403),
   pictures: () =>
     page(

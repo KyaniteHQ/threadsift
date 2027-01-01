@@ -5,6 +5,7 @@ import { it } from "vitest";
 import { markdownTree } from "../src/core/kernel/markdown-images.ts";
 import type { MarkdownNode } from "../src/core/kernel/markdown-images.ts";
 import { itemNote } from "../src/features/item-note/core/item-note.ts";
+import type { ItemNoteInput } from "../src/features/item-note/core/item-note.ts";
 import { drawing, hostileText } from "./hostile-text.ts";
 import { notedLibrary } from "./noted-library.ts";
 
@@ -172,7 +173,7 @@ function postTextIn(note: string): string {
   return note.split("## Original post\n\n").at(1) ?? "";
 }
 
-const noteOf = (postText: string) =>
+const noteOf = (postText: string, words: Partial<ItemNoteInput> = {}) =>
   itemNote(
     {
       id: 9,
@@ -194,6 +195,7 @@ const noteOf = (postText: string) =>
       postText,
       storedImages: [],
       comments: [],
+      ...words,
     },
     (image) => image.split("/").at(-1),
   );
@@ -206,5 +208,102 @@ it("a post keeps its lists, quotes and code when its raw HTML becomes text", () 
     const note = noteOf(text);
 
     assert.deepEqual(blocksOf(postTextIn(note)), blocksOf(text), JSON.stringify([text, note]));
+  }
+});
+
+const everywhere = (text: string) =>
+  withoutFrontMatter(
+    noteOf("", {
+      title: text,
+      keyPoints: [text],
+      fromComments: [text],
+      highlights: [{ exact: text, note: text, found: true }],
+      note: text,
+    }),
+  );
+
+const PLACES = 6;
+
+const ADDRESSES = {
+  "https://example.test/foo_bar?x=1&y=2#top": "https://example.test/foo_bar?x=1&y=2#top",
+  "(https://example.test/~bob/a_(b))": "https://example.test/~bob/a_(b)",
+  "“https://example.test/web/*/c_d”": "https://example.test/web/*/c_d",
+  '"https://example.test/a_b", he wrote': "https://example.test/a_b",
+  "'https://example.test/a_b'.": "https://example.test/a_b",
+  "[the page](https://example.test/a_b)": "https://example.test/a_b",
+  "[https://example.test/a_b]": "https://example.test/a_b",
+  "<https://example.test/a_b>.": "https://example.test/a_b",
+  "**https://example.test/a_b**": "https://example.test/a_b",
+  "`https://example.test/a_b`": "https://example.test/a_b",
+  "https://example.test/?in[name]=a|b_c&token=ab==":
+    "https://example.test/?in%5Bname%5D=a%7Cb_c&token=ab=%3D",
+  "[https://example.test/?a[b]=1]": "https://example.test/?a%5Bb%5D=1",
+  "https://example.test/id_ and c_d": "https://example.test/id%5F",
+  "_Read https://example.test/a_b_": "https://example.test/a_b",
+  "https://example.test/~": "https://example.test/%7E",
+  "https://example.test/?$filter=x&$select=a_b": "https://example.test/?%24filter=x&$select=a_b",
+  "https://example.test/?a=1&copy=2": "https://example.test/?a=1&copy=2",
+} as const;
+
+it("an address in the words of the owner and the agent opens the page it names", () => {
+  for (const [text, address] of Object.entries(ADDRESSES)) {
+    const { nodes } = markdownTree(everywhere(text));
+
+    assert.deepEqual(
+      nodes.filter(({ type }) => type === "link").map(({ url }) => url),
+      Array.from({ length: PLACES }, () => address),
+      text,
+    );
+  }
+});
+
+const ADDRESS_PIECES = [
+  "https://e.test/",
+  "https://e.test/a_b",
+  "http://localhost:3000/_a_",
+  "https://é.test/_é_",
+  "https://_x_/y_z",
+  "httpſ://e.test/*word*/",
+  "me@example.https://e.test/*word*/",
+  "https://",
+  "?in[a]=",
+  "](javascript:x)",
+  "](",
+  "]",
+  "[",
+  '"',
+  "'",
+  ")",
+  "&lt;b&gt;",
+  "&copy;",
+  "&",
+  "==",
+  "#top",
+  "_",
+  "~~",
+  "!",
+];
+
+const ADDRESS_ROUNDS = 400;
+
+const EMPHASIS = new Set(["delete", "emphasis", "strong"]);
+
+it("hostile text in and around an address stays text", () => {
+  const draw = drawing(13);
+
+  for (let round = 0; round < ADDRESS_ROUNDS; round += 1) {
+    const text = Array.from({ length: 2 + draw(8) }, () =>
+      draw(3) === 0 ? hostileText(draw) : (ADDRESS_PIECES[draw(ADDRESS_PIECES.length)] ?? ""),
+    ).join("");
+    const note = everywhere(text);
+
+    assert.deepEqual(
+      [
+        ...dangersIn(note),
+        ...markdownTree(note).nodes.flatMap(({ type }) => (EMPHASIS.has(type) ? [type] : [])),
+      ],
+      [],
+      JSON.stringify([text, note]),
+    );
   }
 });

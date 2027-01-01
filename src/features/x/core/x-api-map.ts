@@ -183,6 +183,7 @@ function replyOf(
     postedAt: postedAtOf(post),
     likes: post.public_metrics?.like_count ?? null,
     replies: post.public_metrics?.reply_count ?? null,
+    parentAuthorId: post.in_reply_to_user_id,
     images: photosOf(post, known),
   };
 }

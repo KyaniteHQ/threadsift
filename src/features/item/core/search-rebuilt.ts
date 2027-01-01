@@ -3,6 +3,7 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
+import type { Source } from "../../../core/contract/item-contract.ts";
 import { MAX_ROW_BYTES } from "../../../core/contract/limits.ts";
 import {
   RESTORE_SEARCH_BYTES,
@@ -11,7 +12,6 @@ import {
 } from "../../../core/contract/restore-contract.ts";
 import { SEARCH_PART_KINDS } from "../../../core/contract/search-contract.ts";
 import type { SearchPartKind } from "../../../core/contract/search-contract.ts";
-import { searchText } from "../../../core/contract/search-terms.ts";
 import {
   digestOn,
   hasAheadDigest,
@@ -37,10 +37,10 @@ import {
 } from "../../../core/schema/schema.ts";
 import { itemsUnchanged } from "./item-rows.ts";
 import { POST_TEXT_FILE, postTextOf } from "./post-text.ts";
-import { partChunks } from "./search-chunks.ts";
 import { INDEXED_BODY, readableOf } from "./search-comments.ts";
 import { highlightWords } from "./search-highlights.ts";
 import { linkBodies } from "./search-link.ts";
+import { partRows } from "./search-shown.ts";
 import {
   itemPartsDropped,
   jsonPartColumns,
@@ -77,6 +77,7 @@ interface RebuiltPart {
   readonly kind: SearchPartKind;
   readonly body: string | null;
   readonly highlightId?: number;
+  readonly source?: Source;
 }
 
 type SearchPorts = Pick<JobPorts, "db" | "files">;
@@ -176,7 +177,7 @@ async function ownParts(
   return SEARCH_PART_KINDS.flatMap((kind) =>
     kind === "comment" || kind === "highlight"
       ? []
-      : [{ itemId: item.id, kind, body: bodies[kind] }],
+      : [{ itemId: item.id, kind, body: bodies[kind], source: item.link.source }],
   );
 }
 
@@ -192,16 +193,12 @@ function partInserts(
   const writes: Array<BatchItem<"sqlite">> = [];
   const rows: Array<string> = [];
 
-  for (const { itemId, kind, body: whole, highlightId } of parts) {
-    for (const body of partChunks(kind, whole ?? "")) {
-      const row = partJson(body, { i: itemId, k: kind, h: highlightId });
+  for (const { itemId, kind, body: whole, highlightId, source } of parts) {
+    for (const part of partRows(kind, whole ?? "", source)) {
+      const row = partJson(part, { i: itemId, k: kind, h: highlightId });
 
       if (utf8Length(row) <= MAX_ROW_BYTES) rows.push(row);
-      else {
-        const folded = searchText(body);
-
-        writes.push(db.insert(searchParts).values({ itemId, kind, body, highlightId, folded }));
-      }
+      else writes.push(db.insert(searchParts).values({ itemId, kind, highlightId, ...part }));
     }
   }
 
