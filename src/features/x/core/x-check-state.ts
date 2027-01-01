@@ -308,6 +308,17 @@ export function balanceForgotten(db: Database) {
   return db.update(xChecks).set({ balanceMicros: null }).where(eq(xChecks.id, ROW_ID.schedule));
 }
 
+export function balanceLearned(db: Database, micros: number, when: Readonly<SQLWrapper>) {
+  const held = xChecks.balanceMicros;
+
+  return db
+    .update(xChecks)
+    .set({
+      balanceMicros: sql`case when ${xChecks.reservedMicros} = 0 then ${micros} when ${held} < ${micros} then null else ${held} end`,
+    })
+    .where(and(eq(xChecks.id, ROW_ID.schedule), sql`${when}`));
+}
+
 export function resetCheckProgress(db: Database, when: SQLWrapper = sql`true`) {
   return db.delete(xChecks).where(sql`${when}`);
 }

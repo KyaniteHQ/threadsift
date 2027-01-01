@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
+import { exportedZip } from "./export-restore-fixtures.ts";
 import { keepNote } from "./highlights-page-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
@@ -11,6 +12,7 @@ import { FACT, readerOf, replyOf, threadOf } from "./reader-thread-fixtures.ts";
 import { container, indexed, storedItem } from "./reading-fixtures.ts";
 import { DIGEST } from "./x-thread-client.ts";
 import { marked } from "./x-withdraw-item.ts";
+import { readStoredZip } from "./zip-read.ts";
 
 const POST = "1000000000000001000";
 
@@ -203,7 +205,7 @@ it("indexes a text that grows past the limit of one statement, and the Item behi
   assert.deepEqual(await inFound(instance, ["obsidian", "pumice"]), [1, 1]);
 });
 
-it("finds only the comments that the Reader shows", async (t) => {
+it("finds only the comments that the Reader shows, and an Export writes the same ones in the note", async (t) => {
   const { instance } = await container(t);
   const { paste } = readerOf(() => instance);
   const content = threadOf(POST);
@@ -214,15 +216,42 @@ it("finds only the comments that the Reader shows", async (t) => {
       ["first", "third", "sixth"].map((word) => `busy ${word}`),
     );
 
+  const noted = async () => {
+    const files = [...readStoredZip(await exportedZip(instance))];
+    const note = files.find(([name]) => name.includes("/items/") && name.endsWith(".md"))?.[1];
+    const text = new TextDecoder().decode(note);
+
+    return ["First.", "Third.", "Sixth."].map((word) => Number(text.includes(word)));
+  };
+
   await instance.settledItem(id);
-  assert.deepEqual(await found(), [1, 1, 1]);
+  assert.deepEqual(
+    [await found(), await noted()],
+    [
+      [1, 1, 1],
+      [1, 1, 1],
+    ],
+  );
   await marked(instance, id, `${FACT} Third.`, "Third", replyOf(POST, 3));
   await paste(POST, { content, digest: { ...DIGEST, keptComments: [replyOf(POST, 6)] } });
   await instance.settledItem(id);
-  assert.deepEqual(await found(), [0, 1, 1], "a Digest shows its Kept and the marked comments");
+  assert.deepEqual(
+    [await found(), await noted()],
+    [
+      [0, 1, 1],
+      [0, 1, 1],
+    ],
+    "a Digest shows its Kept and the marked comments",
+  );
 
   const [highlight] = (await instance.detail(id)).highlights.items;
 
   await instance.send("DELETE", highlightPath(id, highlight?.id ?? 0), { noteRevision: 0 });
-  assert.deepEqual(await found(), [0, 0, 1]);
+  assert.deepEqual(
+    [await found(), await noted()],
+    [
+      [0, 0, 1],
+      [0, 0, 1],
+    ],
+  );
 });

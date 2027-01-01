@@ -26,7 +26,7 @@
 - A layout rule starts with `.app[data-style=…]`, because `html` carries `data-style` too and has no `data-bp`.
 - `design/system/faces/cutive.css` repeats Fontsource's Cutive with other ascent and descent values, because the font's own put its capitals a fifth of an em above the middle of the line. `Cutive Fallback` holds the same correction, so change both together.
 - Floating parts draw into the app root or the topmost modal `<dialog>`, never into `body`. There the `data-*` rules do not reach them, and an open dialog makes them inert.
-- A change to Marker's `--bg` also changes the two `theme-color` tags and the manifest's `theme_color` and `background_color`. An icon change needs `pnpm run build:icons`. No check covers either.
+- The theme script takes the browser bar's colour from the `--bg` of each Style when the app is built, and keeps it equal to the chosen Theme and Style. The build also writes the colour of the default look into the manifest (`web/manifest.json`), which can hold only one. An icon change needs `pnpm run build:icons`. No check covers either.
 
 ## smart-fonts faces
 
@@ -71,7 +71,7 @@ Typed text that is not saved lives only in the Note field, or in the box of its 
 A failure that only Settings shows is not seen for weeks, so `library-notices.ts` answers with `GET /api/waiting-links` what the library page has to say: background work that stopped, a saved key that cannot be opened, a Daily copy or a check that fails, sorting that failed three times in a row, a text that storage lost, bookmarks that no longer sync, posts that the Daily check removed and new access. All its reads share the one batch of that route.
 
 - A notice about a state ends with the state and has no **Dismiss**. A notice about an event has an `at`, and a dismissal covers everything up to that time, so a later event shows again.
-- `services` already names a service that Items wait for, so the notice of its key is left out then.
+- `services` already names a service that Items wait for, so the notice of its key is left out then. For X it names only the reader that is tried now, and `waiting` counts every link that waits, whatever its note says.
 - Every dismissal is one row `seen/<kind>` that only moves forward, so an older tab brings nothing back. For sorting its number is the id of the newest failed task, not a time.
 - A state that nothing can end any more must not show: the failed Daily check counts only with a token that opens, and failed sorting only with a Provider. An AI task that was overtaken counts as neither success nor failure.
 - `ai_tasks` has no index by kind, so the read of the last tries looks at the newest 2,000 rows only.

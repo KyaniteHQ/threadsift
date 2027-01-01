@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { isRefusedHost, resolveUrl } from "./addresses.ts";
+import { SETTINGS_CHANGED } from "./ai-contract.ts";
 import { HOP_DEADLINE_MS } from "./request-waits.ts";
 import { SealedCredentialStateSchema, UnsealedCredentialStateSchema } from "./sealed-credential.ts";
 import { HeaderSecretSchema } from "./secret-input.ts";
@@ -102,6 +103,7 @@ const GrokBotTaskResultSchema = z.enum([
   "busy",
   "bot-error",
   "bad-answer",
+  SETTINGS_CHANGED,
 ]);
 
 export type GrokBotTaskResult = z.infer<typeof GrokBotTaskResultSchema>;

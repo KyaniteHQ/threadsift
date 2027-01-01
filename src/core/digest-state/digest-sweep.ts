@@ -3,6 +3,7 @@ import type { SQLWrapper } from "drizzle-orm";
 
 import { expireAiTasks } from "../ai-tasks/ai-task-lifecycle.ts";
 import { PROVIDER_FAILURES } from "../contract/digest-failure.ts";
+import type { DigestFailure } from "../contract/digest-failure.ts";
 import { NOT_FAILED } from "../jobs/item-status.ts";
 import type { Database } from "../kernel/database.ts";
 import { grokBotChosen, providerSet } from "../kernel/provider-saved.ts";
@@ -15,6 +16,8 @@ import { lookingForSortingAgain, openingPicksAgain, owedAgain } from "./sorting-
 import { openingTidying } from "./tidy-opening.ts";
 
 const OWED_DIGESTS_PER_SWEEP = 20;
+
+const UNUSED_PROVIDER: DigestFailure = "provider-unset";
 
 function openingOwedDigests(
   db: Database,
@@ -77,13 +80,15 @@ export async function sweepDigests(db: Database, now: number): Promise<void> {
 }
 
 export function owedByProvider() {
-  return eligibleDigest(sql`${inArray(items.digestMarker, PROVIDER_FAILURES)} and ${NOT_FAILED}`);
+  return eligibleDigest(
+    sql`${inArray(items.digestMarker, [...PROVIDER_FAILURES, UNUSED_PROVIDER])} and ${NOT_FAILED}`,
+  );
 }
 
 export function requeuingDigests(db: Database, provider: Readonly<SQLWrapper> = providerSet()) {
   return openingOwedDigests(db, {
     provider,
     limit: undefined,
-    retried: eq(items.digestMarker, "provider-unset"),
+    retried: eq(items.digestMarker, UNUSED_PROVIDER),
   });
 }

@@ -1,3 +1,4 @@
+import { SETTINGS_CHANGED } from "../../../core/contract/ai-contract.ts";
 import type { GrokBotTaskResult } from "../../../core/contract/grok-bot-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { SampleTask } from "./bot-task-kinds.ts";
@@ -34,6 +35,8 @@ function resultOf(verdict: Readonly<BotVerdict>): GrokBotTaskResult {
       return "send-timeout";
     case "rejected-answer":
       return "bad-answer";
+    case SETTINGS_CHANGED:
+      return SETTINGS_CHANGED;
     default:
       return verdict satisfies never;
   }

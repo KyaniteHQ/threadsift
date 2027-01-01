@@ -2,7 +2,7 @@ import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { UNDO_MS } from "../contract/tidying-contract.ts";
-import type { TidySteps } from "../contract/tidying-contract.ts";
+import type { RecordedSteps, TidySteps } from "../contract/tidying-contract.ts";
 import type { Database } from "../kernel/database.ts";
 import { DATABASE_NOW, among, inArray, listText, notInArray } from "../kernel/sql-expressions.ts";
 import { digests, items, tidiedItems, tidyings } from "../schema/schema.ts";
@@ -38,13 +38,14 @@ interface Recorded {
 export function tidyingRecorded(db: Database, { caller, steps, rows }: Readonly<Recorded>) {
   const itemIds = rows.map(({ id }) => id);
   const retitledIds = retitled(rows).map(({ id }) => id);
+  const recorded: RecordedSteps = { ...steps, items: itemIds.length };
   const lastUndone = db.select({ id: sql`id` }).from(lastUndoneRuns(db).as("last_undone"));
   const expired = db.select({ id: tidyings.id }).from(tidyings).where(EXPIRED);
 
   return [
     db.delete(tidiedItems).where(inArray(tidiedItems.tidyingId, expired)),
     db.delete(tidyings).where(and(EXPIRED, notInArray(tidyings.id, lastUndone))),
-    db.insert(tidyings).values({ at: DATABASE_NOW, caller, steps: JSON.stringify(steps) }),
+    db.insert(tidyings).values({ at: DATABASE_NOW, caller, steps: JSON.stringify(recorded) }),
     db.insert(tidiedItems).select(
       db
         .select({
@@ -69,7 +70,7 @@ export function standingTidyings(db: Database) {
   const standing = sql`${CAN_BE_UNDONE} and exists (select 1 from ${tidiedItems} where ${tidiedItems.tidyingId} = ${tidyings}.id)`;
 
   return db
-    .select({ id: tidyings.id, caller: tidyings.caller, steps: tidyings.steps, items: itemCount })
+    .select({ id: tidyings.id, caller: tidyings.caller, steps: tidyings.steps, left: itemCount })
     .from(tidyings)
     .where(
       inArray(

@@ -121,11 +121,15 @@ export const STORED_THREAD_COLUMNS = {
     .as("thread_published"),
 };
 
-export const STORED_COMMENTS = sql<number>`(select count(distinct ${threadComments.id}) from ${threadComments} where ${threadComments.itemId} = ${items.id})`;
+const COMMENT_BYTES = 256;
 
-export function keptRowsOfItems(db: Database, itemIds: ReadonlyArray<number>) {
-  const kept = keptByDigest("stored");
+const NOTED_THREAD = sql`${threadComments.itemId} = ${items.id} and ${threadComments.generation} = ${readGeneration(items.id, "stored")}`;
 
+const NOTED = commentReadable("stored", items.id);
+
+export const NOTED_COMMENT_BYTES = sql<number>`(select coalesce(sum(${COMMENT_BYTES} + iif(${NOTED}, coalesce(octet_length(${threadComments.body}), 0), 0)), 0) from ${threadComments} where ${NOTED_THREAD})`;
+
+export function notedRowsOfItems(db: Database, itemIds: ReadonlyArray<number>) {
   return db
     .select({
       itemId: threadComments.itemId,
@@ -135,34 +139,23 @@ export function keptRowsOfItems(db: Database, itemIds: ReadonlyArray<number>) {
       kind: threadComments.kind,
       eligible: threadComments.eligible,
       kept: threadComments.kept,
-      author: sql<string | null>`case when ${kept} then ${threadComments.author} end`,
+      readable: sql<boolean>`${NOTED}`.mapWith(Boolean).as("readable"),
+      author: sql<string | null>`case when ${NOTED} then ${threadComments.author} end`,
       byAuthor: threadComments.byAuthor,
-      body: sql<string | null>`case when ${kept} then ${threadComments.body} end`,
+      body: sql<string | null>`case when ${NOTED} then ${threadComments.body} end`,
       postedAt: threadComments.postedAt,
     })
     .from(items)
-    .innerJoin(
-      threadComments,
-      and(
-        eq(threadComments.itemId, items.id),
-        sql`${threadComments.generation} = ${readGeneration(items.id, "stored")}`,
-      ),
-    )
+    .innerJoin(threadComments, NOTED_THREAD)
     .where(among(items.id, itemIds))
     .orderBy(asc(items.id), asc(threadComments.position));
 }
 
-export function keptNodesOfItem(
-  rows: ReadonlyArray<Omit<CommentRow, "readable">>,
-  published: boolean,
-) {
-  return commentsViewOf(
-    rows.map((row) => ({ ...row, readable: row.kept })),
-    {
-      published,
-      digest: { outcome: "none", stored: published, provider: false, eligible: false },
-    },
-  ).nodes;
+export function notedNodesOfItem(rows: ReadonlyArray<CommentRow>, published: boolean) {
+  return commentsViewOf(rows, {
+    published,
+    digest: { outcome: "none", stored: published, provider: false, eligible: false },
+  }).nodes;
 }
 
 type StoredNode = Readonly<

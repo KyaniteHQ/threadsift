@@ -12,6 +12,10 @@ export interface PromptTerms {
   readonly language: ReadingLanguage;
 }
 
+function withoutNul(text: string): string {
+  return text.replaceAll("\0", "");
+}
+
 export async function modelInput(
   db: Database,
   item: Readonly<DigestInput>,
@@ -24,8 +28,12 @@ export async function modelInput(
       : [];
 
   return digestPrompt(
-    { title: item.title, source: item.source, postText },
-    comments,
+    {
+      title: item.title === null ? null : withoutNul(item.title),
+      source: item.source,
+      postText: postText === null ? null : withoutNul(postText),
+    },
+    comments.map(({ id, parentId, body }) => ({ id, parentId, body: withoutNul(body) })),
     catalog,
     requestBytes(digestTask(language)),
   );

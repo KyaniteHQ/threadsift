@@ -3,6 +3,7 @@ import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { projectText } from "../../../core/contract/text-projection.ts";
+import { readCommentsWithdrawn } from "../../../core/digest-state/digest-withdraw.ts";
 import { holdsSupplied } from "../../../core/digest-state/supplied-digest.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { written } from "../../../core/library-hold/change.ts";
@@ -121,6 +122,7 @@ export function repliesWithdrawn(
     keys: authors.keys,
     writes: [
       ...commentHighlightsDropped(db, itemId, gone),
+      readCommentsWithdrawn(db, itemId, gone),
       xRepliesDropped(db, itemId, gone),
       staleCommentParts(db, eq(items.id, itemId)),
       ...authors.writes,

@@ -5,15 +5,18 @@ import { z } from "zod";
 
 import { DAY_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { WaitingLinksSchema } from "../src/core/contract/waiting-contract.ts";
+import { sealedSecrets } from "../src/core/kernel/sealed-secret.ts";
 import { digestInstructions } from "../src/features/digest/core/digest-instructions.ts";
 import { utcDayOf } from "../src/features/x/core/x-api-spend.ts";
 import { fakeAnswer, fakeFailure } from "../tools/sample-instance/fake-claude.ts";
+import { chooseGrokBot, saveBot } from "./bot-task-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { fakeModel } from "./fake-model.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { jobLoopIdle, paste, saveProvider, tickedAt } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
 import type { Listening } from "./loopback-server.ts";
+import { pastedThread } from "./reader-thread-fixtures.ts";
 import { absent, lookup, post, searchPage } from "./x-api-fixtures.ts";
 
 const NoteSchema = z.object({ note: z.string().nullable() });
@@ -129,7 +132,7 @@ describe("the reads that a broken service owes", () => {
 
     await tokenSaved();
     assert.deepEqual(await troubleOf(instance), [
-      { service: "x-api", cause: "api-key-rejected", waiting: 3 },
+      { service: "x-api", cause: "api-key-rejected", waiting: 4 },
     ]);
 
     answers = READ;
@@ -242,6 +245,45 @@ describe("the reads that a broken service owes", () => {
     assert.deepEqual(notes(), [null, null, "api-refused", "api-not-repeated", "api-unreachable"]);
   });
 
+  it("start within minutes once the saved key of the reader can be opened again", async () => {
+    await started();
+    await tokenSaved();
+    owing(null, null, null);
+    answers = READ;
+
+    const { secrets } = instance.core;
+
+    Object.assign(instance.core, { secrets: await sealedSecrets("1".repeat(64)) });
+    await minute();
+    await minute();
+    assert.deepEqual([asked.length, notes()], [0, [null, null, null]]);
+
+    Object.assign(instance.core, { secrets });
+    await minute();
+    await minute();
+    assert.deepEqual([asked.length, texts()], [3, 3]);
+  });
+
+  it("all start in the first minute after the key opens, when one was read just before it stopped to open", async () => {
+    await started();
+    await tokenSaved();
+    owing(null, null, null);
+    answers = READ;
+    await minute();
+    assert.equal(asked.length, 1);
+
+    const { secrets } = instance.core;
+
+    Object.assign(instance.core, { secrets: await sealedSecrets("1".repeat(64)) });
+    await minute();
+    await minute();
+    assert.equal(asked.length, 1);
+
+    Object.assign(instance.core, { secrets });
+    await minute();
+    assert.deepEqual([asked.length, texts()], [3, 3]);
+  });
+
   it("include a request that never left, on the next day and after the token is saved again", async () => {
     const closed = await listening(() => new Response());
 
@@ -337,4 +379,30 @@ it("asks a broken Provider for one Digest a day and one after each save, and for
   assert.equal(failed(), 2);
   await minute();
   assert.deepEqual([failed(), instance.database.rowCount("digests")], [0, 4]);
+});
+
+it("asks Grok Bot within a minute for a Digest that failed while the key of the bot could not be opened", async (t) => {
+  const instance = await Instance.start({ secretKey: SECRET_KEY });
+
+  t.onTestFinished(() => instance.close());
+  await instance.setUp();
+  await saveBot(instance);
+  assert.equal((await chooseGrokBot(instance)).status, 200);
+
+  const { secrets } = instance.core;
+  const tasks = () => instance.database.rowCount("ai_tasks", "executor = 'grok-bot'");
+
+  Object.assign(instance.core, { secrets: await sealedSecrets("1".repeat(64)) });
+  await instance.settledItem(await pastedThread(instance, String(STATUS)));
+  await jobLoopIdle(instance);
+  assert.equal(instance.database.rowCount("items", "digest_marker = 'provider-unset'"), 1);
+
+  const now = Date.now();
+
+  await tickedAt(instance, now + MINUTE_MS);
+  assert.equal(tasks(), 0);
+
+  Object.assign(instance.core, { secrets });
+  await tickedAt(instance, now + 2 * MINUTE_MS);
+  assert.ok(tasks() > 0);
 });

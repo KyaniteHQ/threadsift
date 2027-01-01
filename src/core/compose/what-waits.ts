@@ -1,12 +1,14 @@
 import { and, count, desc } from "drizzle-orm";
 
+import { openedXReaders, xReaderReads } from "../../features/x/core/x-reader.ts";
+import type { OpenedXReaders } from "../../features/x/core/x-reader.ts";
 import {
   creditDaysLeft,
   xCreditRead,
   xReadsWaiting,
 } from "../../features/x/core/x-service-trouble.ts";
 import { PROVIDER_FAILURES } from "../contract/digest-failure.ts";
-import type { WaitingLinks } from "../contract/waiting-contract.ts";
+import type { ServiceTrouble, WaitingLinks } from "../contract/waiting-contract.ts";
 import { X_READER_FAILURES } from "../contract/x-read-note.ts";
 import { owedByProvider } from "../digest-state/digest-sweep.ts";
 import type { Ports } from "../kernel/ports.ts";
@@ -25,9 +27,25 @@ function troubleOf<const Service extends string, const Cause extends string>(
   const known = counted.filter((row): row is typeof row & { cause: Cause } =>
     causes.some((each) => each === row.cause),
   );
-  const waiting = known.reduce((sum, row) => sum + row.waiting, 0);
+  const waiting = counted.reduce((sum, row) => sum + row.waiting, 0);
 
   return known.slice(0, 1).map(({ cause }) => ({ service, cause, waiting }));
+}
+
+function xTroubleOf(
+  tried: OpenedXReaders["tried"],
+  counted: Counted,
+): ReadonlyArray<ServiceTrouble> {
+  switch (tried) {
+    case "grok-bot":
+      return troubleOf(tried, X_READER_FAILURES[tried], counted);
+    case "x-api":
+      return troubleOf(tried, X_READER_FAILURES[tried], counted);
+    case null:
+      return [];
+    default:
+      return tried satisfies never;
+  }
 }
 
 export async function whatWaits(
@@ -35,8 +53,8 @@ export async function whatWaits(
   session: string | undefined,
   now: number,
 ): Promise<WaitingLinks> {
-  const { db } = ports;
-  const [links, reads, digests, [credit], ...rows] = await db.batch([
+  const { db, secrets } = ports;
+  const [links, reads, digests, [credit], chosen, savedApi, savedBot, ...rows] = await db.batch([
     waitingRead(db),
     xReadsWaiting(db),
     db
@@ -46,16 +64,17 @@ export async function whatWaits(
       .groupBy(items.digestMarker)
       .orderBy(desc(count())),
     xCreditRead(db, now),
+    ...xReaderReads(db),
     ...noticeReads(ports, session, now),
   ] as const);
   const days = creditDaysLeft(credit);
+  const readers = await openedXReaders(secrets, [chosen, savedApi, savedBot]);
 
   const services = [
-    ...troubleOf("grok-bot", X_READER_FAILURES["grok-bot"], reads),
-    ...troubleOf("x-api", X_READER_FAILURES["x-api"], reads),
+    ...xTroubleOf(readers.tried, reads),
     ...troubleOf("provider", PROVIDER_FAILURES, digests),
     ...(days === null ? [] : [{ service: "x-credit", days } as const]),
   ];
 
-  return { links, services, notices: await noticesOf(ports, rows, services, now) };
+  return { links, services, notices: await noticesOf(ports, readers, rows, services, now) };
 }

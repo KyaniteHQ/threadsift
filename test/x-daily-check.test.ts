@@ -1,13 +1,19 @@
 import assert from "node:assert/strict";
 
-import { it } from "vitest";
+import { it, onTestFinished } from "vitest";
 import type { TestContext } from "vitest";
 
 import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { XApiSettingsViewSchema } from "../src/core/contract/x-api-contract.ts";
+import { fakeAnswer } from "../tools/sample-instance/fake-claude.ts";
 import { atClock } from "./clock-fixtures.ts";
+import { fakeModel } from "./fake-model.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
+import { jobLoopIdle, saveProvider } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
-import { JOB, checkedByX, removalOf, savedPost } from "./x-check-fixtures.ts";
+import { readerOf, replyOf, threadOf } from "./reader-thread-fixtures.ts";
+import { JOB, checkedByX, removalOf, savedPost, xAnswering } from "./x-check-fixtures.ts";
+import { DIGEST } from "./x-thread-client.ts";
 
 const GONE = "1000000000000000801";
 
@@ -83,3 +89,45 @@ it("the Daily check takes no removal from a download address outside X", async (
   assert.deepEqual(foreign.asked, []);
   assert.deepEqual(await x.texts(), [true, true]);
 });
+
+it.each([
+  ["a reply that the agent read", 1, undefined],
+  ["a reply that the agent never got", 5, 3],
+])(
+  "the Daily check removes %s, and the Digest counts read comments only when all are here",
+  async (_, place, read) => {
+    const model = await fakeModel(() =>
+      fakeAnswer({ ...DIGEST, language: "en", fromComments: [] }),
+    );
+    const instance = await Instance.start({ secretKey: SECRET_KEY, fakeAiAddress: model.url });
+
+    onTestFinished(async () => {
+      await instance.close();
+      await model.stop();
+    });
+    await instance.setUp();
+    await xAnswering({ onTestFinished }, instance, { removed: [replyOf(STAYS, place)] });
+    await saveProvider(instance);
+
+    const id = await readerOf(() => instance).paste(STAYS, { content: threadOf(STAYS) });
+    const seen = async () => {
+      await jobLoopIdle(instance);
+
+      const { digest, comments } = await instance.detail(id);
+
+      return [digest?.commentsRead, comments.received];
+    };
+    const start = Date.now();
+
+    assert.deepEqual(await seen(), [3, 6]);
+
+    for (const minutes of [0, 1]) {
+      await atClock(
+        () => start + minutes * MINUTE_MS,
+        () => instance.tick(),
+      );
+    }
+
+    assert.deepEqual(await seen(), [read, 5]);
+  },
+);

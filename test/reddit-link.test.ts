@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
+import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
+import { jobLoopIdle } from "./library-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
 import { redditAddressOf } from "./reddit-fixtures.ts";
 
@@ -22,12 +24,14 @@ const SENT: Readonly<Record<string, Readonly<Record<string, Json>>>> = {
 
 describe("a Reddit link", () => {
   let instance: Instance;
+  let embed: typeof EMBED;
   let reddit: Awaited<ReturnType<typeof outsideServer>>;
 
   beforeEach(async () => {
     instance = await Instance.start();
     await instance.setUp();
-    reddit = await outsideServer(() => Response.json(EMBED));
+    embed = EMBED;
+    reddit = await outsideServer(() => Response.json(embed));
     vi.spyOn(instance.core.network, "get").mockImplementation(reddit.network.get);
   });
 
@@ -70,4 +74,31 @@ describe("a Reddit link", () => {
       new Set(["/oembed"]),
     );
   });
+
+  it.each([
+    ["https://www.reddit.com/comments/link2", 0],
+    ["https://www.reddit.com/r/notes/comments/link2/a/", 1],
+  ])(
+    "is found by the community that the Reader shows, after a second save of %s got none",
+    async (url, left) => {
+      const saves = async () => {
+        const { status, body } = await instance.send("POST", "/api/v1/items", { url });
+
+        assert.ok(status === 200 || status === 201, body);
+        await jobLoopIdle(instance);
+
+        const { items, search } = await instance.read(
+          "GET",
+          "/api/v1/items?q=notes",
+          ItemListResponseSchema,
+        );
+
+        return search?.close === true ? 0 : items.length;
+      };
+
+      assert.equal(await saves(), 1);
+      embed = { ...EMBED, html: "" };
+      assert.deepEqual([await saves(), (await instance.detail(1)).community], [left, null]);
+    },
+  );
 });
