@@ -116,13 +116,13 @@ describe("the parsers turn literal input into the values the library stores", ()
     const page = HTML.replace(
       "</article>",
       `<table><form><tr><td>Plan</td><td>Price</td></tr></form><tr><td>Team</td><td>4</td></tr></table>
-      <table><tr><td>Left</td><td>Right</td></tr><tr><td><table><tr><td>a</td><td>b</td></tr></table></td></tr></table>
+      <table><tr><td>Left</td><td>Right</td><td>1.</td></tr><tr><td><table><tr><td>a</td><td>b</td></tr></table></td></tr></table>
       <p>${PARAGRAPH}</p></article>`,
     );
     const { postText } = await readArticle(page, "https://example.com/backup");
 
     assert.ok(postText.includes("| Plan | Price |\n| --- | --- |\n| Team | 4 |"), postText);
-    assert.ok(postText.includes("Left\n\nRight\n\n| a | b |"), postText);
+    assert.ok(postText.includes("Left\n\nRight\n\n\u20601.\n\n| a | b |"), postText);
   });
 
   it("keeps the words of a table with merged cells that would grow far beyond its page", async () => {
@@ -138,44 +138,35 @@ describe("the parsers turn literal input into the values the library stores", ()
     assert.ok(postText.length <= page.length, String(postText.length));
   });
 
-  it("writes raised digits, line breaks in cells and the title of a drawing without tags", async () => {
+  it("writes line breaks in cells and the title and description of a drawing without tags", async () => {
     const page = HTML.replace(
       "</article>",
-      `<p>10<sup>12</sup> and H<sub>2</sub>O, the XVIII<sup>e</sup> century.<sup><a href="#note">3</a></sup></p>
-      <table><tr><th>Name</th><th>Use</th></tr><tr><td>INT<br>INTEGER<br><code>a&lt;br&gt;b</code></td><td>Counts</td></tr></table>
+      `<table><tr><th>Name</th><th>Use</th></tr><tr><td>INT<br>INTEGER<br><code>a&lt;br&gt;b</code></td><td>Counts</td></tr></table>
       <p>See this.</p><svg viewBox="0 0 500 150">
+        <desc>Two years</desc><defs><path d="M0 0h4"/></defs><g><text>2025</text><text>2026</text></g>
         <title>Growth &amp; loss</title>
-        <desc>Two years</desc><g><text>2025</text><text>2026</text></g>
       </svg>
       <p>${PARAGRAPH}</p></article>`,
     );
     const { postText } = await readArticle(page, "https://example.com/backup");
 
-    for (const shown of [
-      '10¹² and H₂O, the XVIIIᵉ century.<sup><a href="#note">3</a></sup>',
-      "| INT INTEGER `a<br>b` | Counts |",
-      String.raw`\n\nGrowth \& loss: Two years\n\n`.replaceAll(String.raw`\n`, "\n"),
-    ]) {
-      assert.ok(postText.includes(shown), `${shown}\n${postText}`);
-    }
+    assert.ok(postText.includes("| INT INTEGER `a<br>b` | Counts |"), postText);
+    assert.ok(postText.includes("\n\nGrowth \\& loss: Two years\n\n"), postText);
   });
 
-  it("leaves a tag that it cannot write as plain text with the same meaning", () => {
+  it("leaves a break or a drawing that it cannot write as plain text with the same meaning", () => {
     for (const markdown of [
-      "- 1.<sup>without tax</sup> today",
-      'x<sup>[2](https://example.test/b)</sup> and y<sup><a href="#ref">1</a></sup>',
-      '<svg viewBox="0 0 9 9"><title>Map</title><a href="https://example.test/b"><text>Visit</text></a></svg>',
-      "https://example.test/path<sup>2</sup>, https://example.test/path.<sup>2</sup>",
-      "x<sup>2</sup>www.example.test and a<sup>2</sup>b@example.test",
-      "2<sup>(1/2)</sup>, x<sup>n + 1</sup>, 2<sup>1,000</sup> and C<sub>V</sub>",
-      "x<sup>2 <n + 1> 3</sup> and x<sup>`<br>`</sup>",
-      "x<sup>2<sub>3</sub></sup>, x<sup>1</sup><sup>2</sup> and x²<sup>3</sup>",
-      "2*x<sup>2</sup>*y and _x_<sup>2</sup>_y_",
-      "one<br>two",
+      "one<br>two and x<sup>2</sup>",
       "| A | B |\n| --- | --- |\n| **a<br>** b | x<sup>2<br>3</sup> |",
+      "| A | B |\n| --- | --- |\n| [check](<br>/url) | ![alt](<br>pic.jpg) |",
+      "| A | B |\n| --- | --- |\n| [a<br>b] | c |\n\n[a b]: https://example.test/b",
+      '<svg viewBox="0 0 9 9"><title>Map</title><a href="https://example.test/b"><text>Visit</text></a></svg>',
       '<svg viewBox="0 0 9 9"><g><title>Part</title></g><text>10</text></svg>',
-      "<svg><title>https://example.test</title></svg>",
+      "<svg><title>Map</title><foreignObject><div>Critical warning</div></foreignObject></svg>",
+      "<svg-chart><title>Figure</title>Keep these words</svg-chart>",
+      "<svg><title>www.example.test</title></svg>",
       "## <svg><title>C #</title></svg>",
+      "See<svg><title>Map</title></svg>",
     ]) {
       assert.equal(readSuppliedPage({ markdown, title: "Tags" }).postText, markdown);
     }

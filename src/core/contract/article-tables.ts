@@ -1,6 +1,10 @@
 const MAX_TABLE_COLUMNS = 1000;
 const MAX_ADDED_CELLS = 10_000;
 
+const BLOCK_MARKER = /^(?:\d{1,9}[.)]|[^\p{L}\p{N}\s]+)$/u;
+
+const WORD_JOINER = "\u2060";
+
 type Span = "colspan" | "rowspan";
 
 interface Row {
@@ -93,7 +97,9 @@ function hasSpan(rows: ReadonlyArray<Row>): boolean {
 function unwrapTableForms(document: Document): void {
   for (const form of document.querySelectorAll("table form")) {
     if (form.parentElement?.matches("table, thead, tbody, tfoot, tr") === true) {
-      form.replaceWith(...form.childNodes);
+      while (form.firstChild !== null) form.before(form.firstChild);
+
+      form.remove();
     }
   }
 }
@@ -104,8 +110,12 @@ function separateLayoutCells(document: Document): void {
 
     for (const cell of rowsOf(table).flatMap(({ cells }) => cells)) {
       const block = document.createElement("div");
+      const isMarker = BLOCK_MARKER.test((cell.textContent ?? "").trim());
 
-      block.append(...cell.childNodes);
+      if (isMarker) block.append(WORD_JOINER);
+
+      while (cell.firstChild !== null) block.append(cell.firstChild);
+
       cell.append(block);
     }
   }
