@@ -8,6 +8,7 @@ import { libraryHeading, signIn, signOut } from "./access-flow.ts";
 
 const NAME = "Smoke device";
 const UNNAMED = "Passkey";
+const ASKED = "/api/login/passkey/challenge";
 
 async function passkeyDevice(page: Page) {
   const client = await page.context().newCDPSession(page);
@@ -29,11 +30,17 @@ async function passkeyDevice(page: Page) {
 
       return credentials;
     },
-    touched: (enabled: boolean) =>
-      client.send("WebAuthn.setAutomaticPresenceSimulation", { authenticatorId, enabled }),
     recognizesOwner: (isUserVerified: boolean) =>
       client.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified }),
   };
+}
+
+async function signedOutBeforeAutofill(page: Page): Promise<void> {
+  const refused = page.waitForEvent("requestfailed", (request) => request.url().endsWith(ASKED));
+
+  await page.route(`**${ASKED}`, (route) => route.abort(), { times: 1 });
+  await signOut(page);
+  await refused;
 }
 
 export async function passkeyOnThisDevice(library: Page, key: string): Promise<void> {
@@ -67,11 +74,8 @@ export async function passkeyOnThisDevice(library: Page, key: string): Promise<v
   await add(key);
   await expect(page.getByText(PASSKEY.already)).toBeVisible();
 
-  await device.touched(false);
-  await signOut(page);
-  await expect(button(PASSKEY.signIn)).toBeVisible();
+  await signedOutBeforeAutofill(page);
   await device.recognizesOwner(false);
-  await device.touched(true);
   await button(PASSKEY.signIn).click();
   await expect(page.getByText(PASSKEY.stopped)).toBeVisible();
   await device.recognizesOwner(true);
@@ -81,10 +85,7 @@ export async function passkeyOnThisDevice(library: Page, key: string): Promise<v
     "the library opened from the browser's autofill",
   ).toBeVisible();
 
-  await device.touched(false);
-  await signOut(page);
-  await expect(button(PASSKEY.signIn)).toBeVisible();
-  await device.touched(true);
+  await signedOutBeforeAutofill(page);
   await button(PASSKEY.signIn).click();
   await expect(libraryHeading(page)).toBeVisible();
 

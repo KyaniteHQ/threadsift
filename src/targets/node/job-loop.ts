@@ -38,6 +38,7 @@ export class JobLoop {
   private ticking = false;
   private draining = false;
   private woken = false;
+  private starting: Promise<void> = Promise.resolve();
   private readonly ports: () => JobPorts;
   private readonly runPorts: () => JobPorts;
   private readonly timers: Array<NodeJS.Timeout> = [];
@@ -78,6 +79,8 @@ export class JobLoop {
     this.life = "stopped";
 
     for (const timer of this.timers) clearInterval(timer);
+
+    await this.starting;
 
     if (ran) await this.giveBack("ask-a-cli");
 
@@ -126,17 +129,16 @@ export class JobLoop {
 
     this.woken = false;
     this.draining = true;
-    this.track(() =>
-      this.startJobs(this.ports())
-        .catch((cause: unknown) => {
-          reportFailure("The job loop could not read the next job", cause);
-        })
-        .finally(() => {
-          this.draining = false;
+    this.starting = this.startJobs(this.ports())
+      .catch((cause: unknown) => {
+        reportFailure("The job loop could not read the next job", cause);
+      })
+      .finally(() => {
+        this.draining = false;
 
-          if (this.woken) this.wake();
-        }),
-    );
+        if (this.woken) this.wake();
+      });
+    this.track(() => this.starting);
   }
 
   private tick(): void {

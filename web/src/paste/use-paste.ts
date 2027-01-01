@@ -8,6 +8,7 @@ import { useFocusOnMount, useGuard } from "../base/use-form.ts";
 import type { ItemChange, SaveTarget } from "../store/api.ts";
 import { useLibraryStore } from "../store/library-store.ts";
 import { useHidden } from "../store/use-hidden.ts";
+import { forgetRun } from "./link-runs.ts";
 import { offersNewText } from "./paste-card.ts";
 import type { Face } from "./paste-card.ts";
 import { shownFace } from "./shown-face.ts";
@@ -178,9 +179,10 @@ function useCloseCard({
   }, [release, setShown]);
 
   const dismiss = useCallback(() => {
+    if (shown?.kind === "many") forgetRun(shown.key);
     close();
     focusField();
-  }, [close, focusField]);
+  }, [close, focusField, shown]);
 
   useCloseWhenGone(shown, face, close);
 

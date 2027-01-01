@@ -1,8 +1,11 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 
 import { useTicket } from "../base/use-ticket.ts";
-import { linksNotKept, runBatches, unsent } from "./batch-run.ts";
+import { useLibraryDatabase } from "../data/database-context.ts";
+import { linksNotKept, runBatches } from "./batch-run.ts";
 import type { Ending, Progress } from "./batch-run.ts";
+import { forgetRun, keepRun, newRun, whenLeft, whileItRuns } from "./link-runs.ts";
+import type { LinkRun } from "./link-runs.ts";
 import type { SetShown } from "./shown.ts";
 
 interface ManyInputs {
@@ -12,41 +15,60 @@ interface ManyInputs {
   readonly settled: (sent: ReadonlyArray<string>, notKept: ReadonlyArray<string>) => void;
 }
 
-export type SendMany = (links: ReadonlyArray<string>, from?: Progress) => Promise<void>;
+export type SendMany = (links: ReadonlyArray<string>, from?: LinkRun) => Promise<void>;
 
 export function useManyLinks({ setShown, numbered, landed, settled }: ManyInputs) {
+  const { name: database } = useLibraryDatabase();
   const ticket = useTicket();
 
+  useEffect(() => {
+    let here = true;
+
+    whenLeft(database, (run) => {
+      if (!here) return;
+
+      const seq = numbered();
+
+      setShown((shown) => shown ?? { kind: "many", ...run, ending: { kind: "left" }, seq });
+    });
+
+    return () => {
+      here = false;
+    };
+  }, [database, numbered, setShown]);
+
   const send = useCallback<SendMany>(
-    async (links, from = unsent(links)) => {
+    async (links, from) => {
       const signal = ticket.take();
       const seq = numbered();
+      const run = from ?? newRun(database, links);
+
       const show = (progress: Progress, ending: Ending | null): void => {
-        setShown({
-          kind: "many",
-          links,
-          progress,
-          ending,
-          seq,
-        });
+        setShown({ kind: "many", key: run.key, links, progress, ending, seq });
       };
 
-      show(from, null);
+      show(run.progress, null);
 
-      const { ending, ...progress } = await runBatches(from, {
-        report: (reached) => {
-          show(reached, null);
-          if (reached.sent.length > from.sent.length) landed();
-        },
-        signal,
+      await whileItRuns(run, async (start) => {
+        const { ending, ...progress } = await runBatches(start, {
+          report: (reached) => {
+            keepRun(database, { ...run, progress: reached });
+            show(reached, null);
+            if (reached.sent.length > start.sent.length) landed();
+          },
+          signal,
+        });
+
+        if (ending.kind === "finished") forgetRun(run.key);
+        else keepRun(database, { ...run, progress });
+
+        show(progress, ending);
+        landed();
+
+        if (ending.kind === "finished") settled(links, linksNotKept(progress));
       });
-
-      show(progress, ending);
-      landed();
-
-      if (ending.kind === "finished") settled(links, linksNotKept(progress));
     },
-    [settled, landed, numbered, setShown, ticket],
+    [database, settled, landed, numbered, setShown, ticket],
   );
 
   const stop = useCallback(() => {

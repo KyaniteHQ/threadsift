@@ -4,15 +4,18 @@ import type { BatchAnswer, BatchFailure } from "./batch-api.ts";
 
 export const LINKS_AT_ONCE = 20;
 
-export type Sent =
-  | "added"
-  | "known"
-  | "held"
-  | "refused"
-  | "gone"
-  | "waiting"
-  | "unopened"
-  | "too-long";
+export const SENT = [
+  "added",
+  "known",
+  "held",
+  "refused",
+  "gone",
+  "waiting",
+  "unopened",
+  "too-long",
+] as const;
+
+export type Sent = (typeof SENT)[number];
 
 export interface Progress {
   readonly left: ReadonlyArray<string>;
@@ -20,7 +23,7 @@ export interface Progress {
   readonly doubted?: boolean;
 }
 
-export type Ending = { readonly kind: "finished" | "stopped" } | BatchFailure;
+export type Ending = { readonly kind: "finished" | "stopped" | "left" } | BatchFailure;
 
 export type Outcome = Progress & { readonly ending: Ending };
 

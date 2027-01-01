@@ -1,10 +1,10 @@
-import { local, readStorage, unstore } from "../base/storage-change.ts";
+import { local, localKeys, unstore } from "../base/storage-change.ts";
 import { acrossTabs, enteredBefore, laterThan, markEntered } from "./entered-library.ts";
 import type { Observation } from "./entered-library.ts";
 import { databaseOfKey, isLibraryEntry } from "./library-entries.ts";
 
 function removeEntriesWhere(removes: (key: string) => boolean): void {
-  for (const key of readStorage(() => Object.keys(localStorage), null) ?? []) {
+  for (const key of localKeys()) {
     if (removes(key)) unstore(local, key);
   }
 }
