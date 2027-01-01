@@ -18,7 +18,7 @@ async function postDisplay(
   snapshot: Readonly<AnchorSnapshot>,
   textMaxBytes: number,
   note: Note,
-  taken: ShownPost | undefined,
+  taken?: ShownPost,
 ): Promise<DisplayedAfter> {
   const wanted = snapshot.highlights.some(({ commentId }) => commentId === null);
 
@@ -53,6 +53,21 @@ async function commentDisplay(
   return { comments };
 }
 
+async function readAnchors(ports: Reads, itemId: number, textMaxBytes: number, note: Note) {
+  const { db } = ports;
+  const onPost = db
+    .select({ one: sql`1` })
+    .from(highlights)
+    .where(and(eq(highlights.itemId, itemId), isNull(highlights.commentId)));
+  const [[post], ...reads] = await db.batch([
+    shownPostRead(db, itemId, exists(onPost)),
+    ...anchorReads(db, itemId),
+  ]);
+  const taken = snapshotOf(reads);
+
+  return { taken, post: await postDisplay(ports, taken, textMaxBytes, note, post) };
+}
+
 export async function restoredHighlightsAnchored(
   ports: Reads,
   itemId: number,
@@ -64,29 +79,14 @@ export async function restoredHighlightsAnchored(
     bytes += read;
   };
 
-  const { db } = ports;
-  const onPost = db
-    .select({ one: sql`1` })
-    .from(highlights)
-    .where(and(eq(highlights.itemId, itemId), isNull(highlights.commentId)));
-  const [[post], ...reads] = await db.batch([
-    shownPostRead(db, itemId, exists(onPost)),
-    ...anchorReads(db, itemId),
-  ]);
-  const taken = snapshotOf(reads);
+  const { taken, post } = await readAnchors(ports, itemId, textMaxBytes, note);
   const { writes, precondition } = await anchoredOutcome(
-    db,
+    ports.db,
     { writes: [] },
     {
       itemId,
       displayed: async (snapshot) => ({
-        ...(await postDisplay(
-          ports,
-          snapshot,
-          textMaxBytes,
-          note,
-          snapshot === taken ? post : undefined,
-        )),
+        ...(snapshot === taken ? post : await postDisplay(ports, snapshot, textMaxBytes, note)),
         ...(await commentDisplay(ports, snapshot, textMaxBytes, note)),
       }),
     },
