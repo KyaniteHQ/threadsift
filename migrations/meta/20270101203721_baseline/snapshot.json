@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "a5a4d404-02f9-4e21-ac0a-9faacc5ff1f3",
+  "id": "4bdb2b7e-a717-489c-ae65-210f3efcc31f",
   "prevIds": ["00000000-0000-0000-0000-000000000000"],
   "ddl": [
     {
@@ -1536,16 +1536,6 @@
       "table": "items",
       "name": "digest_marker",
       "type": "text constraint items_digest_marker_check check (digest_marker is null or digest_marker in ('key-refused', 'provider-down', 'text-refused', 'answer-unusable', 'model-unusable', 'provider-unset', 'text-unreadable', 'text-too-long', 'text-empty', 'gave-up', 'interrupted'))",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "items",
-      "name": "reading_progress",
-      "type": "integer constraint items_reading_progress_check check (reading_progress is null or (typeof(reading_progress) = 'integer' and reading_progress between 1 and 100))",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -3972,6 +3962,28 @@
     },
     {
       "table": "items",
+      "name": "items_opened_saved_at_id",
+      "columns": [
+        {
+          "value": "opened",
+          "isExpression": false
+        },
+        {
+          "value": "saved_at",
+          "isExpression": false
+        },
+        {
+          "value": "id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "items",
       "name": "items_saved_at_id",
       "columns": [
         {
@@ -4317,10 +4329,10 @@
     },
     {
       "table": "digest_x_posts",
-      "name": "fk_digest_x_posts_item_id_digests_item_id_fk",
+      "name": "fk_digest_x_posts_item_id_items_id_fk",
       "columns": ["item_id"],
-      "tableTo": "digests",
-      "columnsTo": ["item_id"],
+      "tableTo": "items",
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -5119,6 +5131,12 @@
     },
     {
       "table": "ai_tasks",
+      "name": "ai_tasks_state_check",
+      "value": "\"state\" in ('running', 'reported', 'done', 'failed')",
+      "entityType": "checks"
+    },
+    {
+      "table": "ai_tasks",
       "name": "ai_tasks_purpose_check",
       "value": "\"purpose\" in ('work', 'verify', 'release-wake') and (\"purpose\" = 'release-wake') = (\"release\" is not null)",
       "entityType": "checks"
@@ -5166,6 +5184,12 @@
       "entityType": "checks"
     },
     {
+      "table": "github_repos",
+      "name": "github_repos_topics_check",
+      "value": "case when json_valid(\"topics\") then json_type(\"topics\") = 'array' else 0 end",
+      "entityType": "checks"
+    },
+    {
       "table": "github_settings",
       "name": "github_settings_is_one_row",
       "value": "\"id\" = 1",
@@ -5203,6 +5227,12 @@
     },
     {
       "table": "highlights",
+      "name": "highlights_status_check",
+      "value": "\"status\" in ('attached', 'gone', 'ambiguous')",
+      "entityType": "checks"
+    },
+    {
+      "table": "highlights",
       "name": "highlights_start_when_attached",
       "value": "(\"status\" = 'attached') = (\"start\" is not null)",
       "entityType": "checks"
@@ -5233,6 +5263,12 @@
     },
     {
       "table": "items",
+      "name": "items_opened_check",
+      "value": "\"opened\" in (0, 1)",
+      "entityType": "checks"
+    },
+    {
+      "table": "items",
       "name": "items_post_text_check",
       "value": "\"post_text\" is null or \"post_text_key\" is null",
       "entityType": "checks"
@@ -5241,12 +5277,6 @@
       "table": "items",
       "name": "items_reason_check",
       "value": "\"reason\" in ('timeout', 'network', 'gave-up', 'rate-limited')",
-      "entityType": "checks"
-    },
-    {
-      "table": "items",
-      "name": "items_read_at_end_check",
-      "value": "\"reading_progress\" is not 100 or \"opened\" = 1",
       "entityType": "checks"
     },
     {
@@ -5275,6 +5305,12 @@
     },
     {
       "table": "media",
+      "name": "media_outcome_check",
+      "value": "\"outcome\" in ('stored', 'failed')",
+      "entityType": "checks"
+    },
+    {
+      "table": "media",
       "name": "media_role_check",
       "value": "\"role\" in ('photo', 'author-picture')",
       "entityType": "checks"
@@ -5292,6 +5328,18 @@
       "entityType": "checks"
     },
     {
+      "table": "passkeys",
+      "name": "passkeys_backed_up_check",
+      "value": "\"backed_up\" in (0, 1)",
+      "entityType": "checks"
+    },
+    {
+      "table": "passkeys",
+      "name": "passkeys_transports_check",
+      "value": "\"transports\" is null or case when json_valid(\"transports\") then json_type(\"transports\") = 'array' else 0 end",
+      "entityType": "checks"
+    },
+    {
       "table": "pending_owner_keys",
       "name": "pending_owner_key_flow",
       "value": "\"flow\" in ('setup', 'reset', 'change')",
@@ -5301,6 +5349,12 @@
       "table": "pending_owner_keys",
       "name": "pending_owner_key_revoke",
       "value": "\"revoke_tokens\" in (0, 1) and (\"flow\" = 'reset' or \"revoke_tokens\" = 0)",
+      "entityType": "checks"
+    },
+    {
+      "table": "related_items",
+      "name": "related_items_reason_outdated_check",
+      "value": "\"reason_outdated\" in (0, 1)",
       "entityType": "checks"
     },
     {
@@ -5383,14 +5437,44 @@
     },
     {
       "table": "thread_comments",
+      "name": "thread_comments_kept_check",
+      "value": "\"kept\" in (0, 1)",
+      "entityType": "checks"
+    },
+    {
+      "table": "thread_comments",
+      "name": "thread_comments_by_author_check",
+      "value": "\"by_author\" in (0, 1)",
+      "entityType": "checks"
+    },
+    {
+      "table": "thread_comments",
+      "name": "thread_comments_eligible_check",
+      "value": "\"eligible\" in (0, 1)",
+      "entityType": "checks"
+    },
+    {
+      "table": "thread_comments",
+      "name": "thread_comments_kind_check",
+      "value": "\"kind\" in ('comment', 'more')",
+      "entityType": "checks"
+    },
+    {
+      "table": "thread_comments",
       "name": "thread_comments_source_check",
-      "value": "\"source\" in ('reddit', 'x')",
+      "value": "\"source\" in ('x')",
       "entityType": "checks"
     },
     {
       "table": "threads",
       "name": "threads_source_check",
       "value": "\"source\" = 'x'",
+      "entityType": "checks"
+    },
+    {
+      "table": "threadsift_bot",
+      "name": "threadsift_bot_auto_install_check",
+      "value": "\"auto_install\" in (0, 1)",
       "entityType": "checks"
     },
     {
@@ -5403,6 +5487,12 @@
       "table": "threadsift_bot",
       "name": "threadsift_bot_reported",
       "value": "(\"version\" is null) = (\"skill_version\" is null) and (\"version\" is null) = (\"reported_at\" is null) and (\"version\" is not null or \"refused\" is null)",
+      "entityType": "checks"
+    },
+    {
+      "table": "tidied_items",
+      "name": "tidied_items_tag_ids_check",
+      "value": "case when json_valid(\"tag_ids\") then json_type(\"tag_ids\") = 'array' else 0 end",
       "entityType": "checks"
     },
     {
@@ -5439,6 +5529,12 @@
       "table": "x_api_spend",
       "name": "x_api_spend_counts",
       "value": "\"micros\" >= 0 and \"posts\" >= 0 and \"users\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "x_checks",
+      "name": "x_checks_trigger_check",
+      "value": "\"trigger\" in ('schedule', 'manual')",
       "entityType": "checks"
     },
     {
@@ -5547,6 +5643,12 @@
       "table": "x_settings",
       "name": "x_settings_reader",
       "value": "\"reader\" in ('auto', 'grok-bot', 'x-api')",
+      "entityType": "checks"
+    },
+    {
+      "table": "x_verifications",
+      "name": "x_verifications_judged_check",
+      "value": "json_valid(\"judged\")",
       "entityType": "checks"
     }
   ],

@@ -10,6 +10,7 @@ import { items } from "../../../core/schema/schema.ts";
 import type { digests } from "../../../core/schema/schema.ts";
 import type { PlacedDigest } from "../../catalog/core/digest-placed.ts";
 import type { keptSelection } from "../../item/core/thread-selection.ts";
+import { leftOutPostsCleared } from "../../item/core/x-post-rows.ts";
 import { relatedAfterDigest } from "../../related/core/related-after-digest.ts";
 
 interface DigestWriteInput {
@@ -26,7 +27,7 @@ export function digestWrites(db: Database, { stored, placed, kept }: Readonly<Di
       related: relatedAfterDigest(db, stored),
       digest: sequence({
         placed: written(placed.writes(itemId)),
-        digest: written(digestReplaced(db, stored)),
+        digest: written([leftOutPostsCleared(db, itemId), ...digestReplaced(db, stored)]),
         woken: written([wokenBotWaits(db, { moved: { kind: "library" }, now: Date.now() })]),
         kept: written(
           kept({

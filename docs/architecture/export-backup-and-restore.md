@@ -22,6 +22,8 @@
 
 An Export holds back no write. Triggers log every change to `library_changes`, and change passes write the changed rows again. So the zip can hold an old note of an Item beside the newest one, and the note of a deleted Item. `newest-notes.txt` in the zip says which is which for a person who reads it by hand. Restore does not read it.
 
+`filePasses` in `threadsift.json` lists the distinct pass numbers that wrote a file in the `items` folder of a change pass, including notes, in increasing order. Base files have no pass in the list. A pass can write records alone. Before writing rows, Restore checks that the folders and the list agree in both directions. This catches an extra folder, but cannot authenticate a zip whose manifest was changed too.
+
 Keep `fitting` a `findIndex` scan. On Node 26 the optimising compiler got a `while` loop there wrong, and the Export ended `ready` with files missing.
 
 ## The Daily copy
@@ -46,7 +48,7 @@ Keep `fitting` a `findIndex` scan. On Node 26 the optimising compiler got a `whi
 
 ## Restore
 
-- A Restore takes only a zip of the same migration and the same record layout (`other-release`, `other-build`), and checks this again before each unit. So a new migration makes every earlier Export unusable by the new build. The build that made it still restores it, and an update then converts that library ([steps](../guides/self-hosting.md#keep-a-daily-copy-in-a-bucket)). On Cloudflare, take an Export only after the new Worker serves traffic.
+- A Restore takes only a zip of the same migration and the same record layout (`other-release`, `other-build`), and checks this again before each unit. So a new migration makes every earlier Export unusable by the new build. [Restore it with the build that made it](../guides/self-hosting.md#keep-a-daily-copy-in-a-bucket). An update cannot convert a database from before the baseline. Take a fresh Export after a separate conversion. On Cloudflare, take an Export only after the new Worker serves traffic.
 - One Restore job does many units, for up to 5 seconds. Each unit saves its rows and its cursor in one transaction, which also reads the run and the migration for the next unit. So a job that dies loses at most the unit it was on, and a second attempt does one unit only.
 - A migration that changes or deletes library rows starts with an insert into `guards` that refuses while a Restore is unfinished, or while the newest one failed after it wrote rows. Otherwise the rest of an old zip, or its cancel, would meet converted rows. The Instance then does not start until its previous build has finished or cancelled that Restore.
 - Restore refuses an id below 1. No build gives an Item such an id, and an Export would leave out its files and Note.

@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import { describe, it, vi } from "vitest";
@@ -23,7 +21,7 @@ import {
   untilCopyEnds,
 } from "./copy-bucket-fixtures.ts";
 import { downloadedZip, exportedZip, readyExport } from "./export-restore-fixtures.ts";
-import { untilStoredFilesClosed } from "./instance-database.ts";
+import { instanceDatabase, untilStoredFilesClosed } from "./instance-database.ts";
 import { Instance } from "./instance.ts";
 import { jobLoopIdle, paste } from "./library-fixtures.ts";
 import { restoredDone, startedRestore } from "./restore-fixtures.ts";
@@ -244,23 +242,19 @@ describe("a daily copy that something overtakes", () => {
   });
 });
 
-it("adds the copy to a database that holds an Export and its jobs, and lets one Export of each kind live", () => {
-  using database = new DatabaseSync(":memory:");
-  const apply = (name: string) => {
-    database.exec(readFileSync(join(import.meta.dirname, "../migrations", name), "utf8"));
-  };
+it("lets one Export of each kind live", () => {
+  using instance = instanceDatabase();
+  using database = new DatabaseSync(instance.file);
   const opened = (id: number, copy: string) => {
     database.exec(
       `insert into exports (id, state, created_at, updated_at, tally, changes_from${copy === "" ? "" : ", copy_url, copy_layout, copy_state"}) values (${String(id)}, 'ready', 1, 1, '{}', 0${copy})`,
     );
   };
 
-  apply("0000_library.sql");
   opened(1, "");
   database.exec(
     "insert into jobs (kind, export_id, state, attempts, stale_requeues, next_attempt_at) values ('export', 1, 'queued', 0, 0, 1)",
   );
-  apply("0001_daily_copy.sql");
   assert.deepEqual(
     {
       ...database

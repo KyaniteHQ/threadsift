@@ -84,6 +84,7 @@ const WITHDRAWALS: Readonly<Record<string, Case>> = {
             postText: "Shorter.",
             title: "Shorter.",
             projection: "Shorter.",
+            leftOut: [],
             posts: { removed: [quoted], kept: [{ id, start: 0, length: 8 }] },
             highlights: {
               lost: [2],

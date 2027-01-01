@@ -318,7 +318,6 @@ export const SOURCE_OF_NOTHING: SourceOfNothing = {
     "postedAt",
     "fetchedAt",
     "digestMarker",
-    "readingProgress",
     "opened",
     "reason",
     "fetch",

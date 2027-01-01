@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-import { listed } from "./schema-checks.ts";
+import { jsonArray, listed } from "./schema-checks.ts";
 
 const OWNER_KEY_FLOWS = ["setup", "reset", "change"] as const;
 
@@ -53,20 +53,30 @@ export const pendingOwnerKeys = sqliteTable(
   ],
 );
 
-export const passkeys = sqliteTable("passkeys", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  credentialId: text("credential_id").notNull().unique(),
-  publicKey: text("public_key").notNull(),
-  counter: integer("counter").notNull(),
-  origin: text("origin").notNull(),
-  name: text("name").notNull(),
-  createdAt: integer("created_at").notNull(),
-  aaguid: text("aaguid"),
-  transports: text("transports", { mode: "json" }).$type<ReadonlyArray<string>>(),
-  deviceType: text("device_type"),
-  backedUp: integer("backed_up", { mode: "boolean" }),
-  lastUsedAt: integer("last_used_at"),
-});
+export const passkeys = sqliteTable(
+  "passkeys",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    credentialId: text("credential_id").notNull().unique(),
+    publicKey: text("public_key").notNull(),
+    counter: integer("counter").notNull(),
+    origin: text("origin").notNull(),
+    name: text("name").notNull(),
+    createdAt: integer("created_at").notNull(),
+    aaguid: text("aaguid"),
+    transports: text("transports", { mode: "json" }).$type<ReadonlyArray<string>>(),
+    deviceType: text("device_type"),
+    backedUp: integer("backed_up", { mode: "boolean" }),
+    lastUsedAt: integer("last_used_at"),
+  },
+  (table) => [
+    check("passkeys_backed_up_check", sql`${table.backedUp} in (0, 1)`),
+    check(
+      "passkeys_transports_check",
+      sql`${table.transports} is null or ${jsonArray(table.transports)}`,
+    ),
+  ],
+);
 
 export const spentPasskeyChallenges = sqliteTable("spent_passkey_challenges", {
   digest: text("digest").primaryKey(),

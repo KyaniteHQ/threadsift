@@ -11,6 +11,7 @@ import { databaseOf, instanceDatabase } from "./instance-database.ts";
 
 const REMOVED = [
   "ai_tasks",
+  "digest_x_posts",
   "digests",
   "highlights",
   "item_tags",
@@ -27,8 +28,6 @@ const REMOVED = [
   "x_verifications",
 ];
 
-const REMOVED_WITH_PARENT = [{ child: "digest_x_posts", parent: "digests" }];
-
 const KEPT = {
   github_repos: "holds facts of a GitHub address, never of an X post",
   item_aliases: "holds addresses the owner saved",
@@ -42,7 +41,6 @@ const KEPT = {
 const ReferenceSchema = z.object({
   child: z.string(),
   parent: z.string(),
-  onDelete: z.string(),
 });
 
 type Reference = z.infer<typeof ReferenceSchema>;
@@ -65,7 +63,7 @@ it("removes or names every table with rows of an Item when its X post is withdra
   using instance = instanceDatabase();
   const references = databaseOf(instance.file).rows(
     ReferenceSchema,
-    `select child.name as child, reference."table" as parent, reference.on_delete as onDelete
+    `select child.name as child, reference."table" as parent
      from sqlite_master child, pragma_foreign_key_list(child.name) reference
      where child.type = 'table'`,
   );
@@ -76,26 +74,13 @@ it("removes or names every table with rows of an Item when its X post is withdra
 
   assert.deepEqual(
     [...tablesUnderItems(references)].toSorted(),
-    [...REMOVED, ...REMOVED_WITH_PARENT.map(({ child }) => child), ...Object.keys(KEPT)].toSorted(),
+    [...REMOVED, ...Object.keys(KEPT)].toSorted(),
   );
 
   for (const table of REMOVED) {
     assert.ok(
       deletes.some((statement) => statement.startsWith(`delete from "${table}" where`)),
       `No statement deletes from ${table}`,
-    );
-  }
-
-  for (const { child, parent } of REMOVED_WITH_PARENT) {
-    assert.ok(REMOVED.includes(parent));
-    assert.ok(
-      references.some(
-        (reference) =>
-          reference.child === child &&
-          reference.parent === parent &&
-          reference.onDelete === "CASCADE",
-      ),
-      `${child} does not go with ${parent}`,
     );
   }
 });

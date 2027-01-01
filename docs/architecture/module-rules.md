@@ -43,8 +43,8 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 
 ## digest-state
 
-- `digestReplaced` deletes the old Digest and inserts the new one. What compares with the old one runs before: the Related Items.
-- `aheadDigestDeletes` removes the Tags first, because it finds them through the Digest.
+- Compare Related Items and place the Digest first. Clear the left-out X ids just before `digestReplaced` deletes the old Digest and inserts the new one. After anchoring, carry the guarded list forward only for Highlights on the post text.
+- Clear the left-out X ids under `hasAheadDigest` before `aheadDigestDeletes` removes Tags and the Digest, all before changing the generation. A withdrawal of a reply alone keeps the ids.
 - `digestAfterFetch` runs after the content, the number of the content (`generation`) and the caller's Digest are written.
 - Drop a caller's Digest (`suppliedDropped`) in the same batch as the Digest that used it, or it stays and a later Digest job uses it again.
 - A failed read keeps a caller's Digest: it waits until text arrives, or `sentDigestDue` uses it at once when the Item has text. It goes without being used only when X says that the post is gone or changed, when the Grok Bot calls a post without stored text unavailable, when the page from the browser that it came with had no usable text for an Item with text, and when a new page or the owner's text replaces what it described.

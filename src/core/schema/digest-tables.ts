@@ -53,7 +53,7 @@ export const digestXPosts = sqliteTable(
   {
     itemId: integer("item_id")
       .notNull()
-      .references(() => digests.itemId, { onDelete: "cascade" }),
+      .references(() => items.id, { onDelete: "cascade" }),
     id: text("id").notNull(),
   },
   (table) => [primaryKey({ columns: [table.itemId, table.id] })],

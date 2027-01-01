@@ -28,7 +28,7 @@ export const ITEMS_TABLE = {
     "post_text_key",
     "x_note",
   ],
-  leftOut: ["added_by_token", "reading_progress"],
+  leftOut: ["added_by_token"],
   optional: OPEN_WORK_FIELDS,
   mustBeEmpty: true,
   rewrites: ITEM_REWRITES,
