@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { z } from "zod";
 
-import { errorClassOf, loggable, report } from "../../core/kernel/failure-log.ts";
+import { errnoCodeOf, errorClassOf, loggable, report } from "../../core/kernel/failure-log.ts";
 import { isFetcher } from "../../core/kernel/fetcher.ts";
 import type { Fetcher, LoadedFetcher } from "../../core/kernel/fetcher.ts";
 import { NetworkFailure } from "../../core/kernel/network.ts";
@@ -63,8 +63,10 @@ const IMPORT_DEADLINE_MS = 30_000;
 const ModuleSchema = z.object({ default: z.custom<Fetcher>(isFetcher) });
 
 class FetcherLoadError extends Error {
-  constructor(module: string, stage: Stage, errorClass: string) {
-    super(`fetcher module ${JSON.stringify(module)} failed at ${stage} (${errorClass})`);
+  constructor(module: string, stage: Stage, reason: string) {
+    super(
+      `THREADSIFT_FETCHERS: fetcher module ${JSON.stringify(module)} failed at ${stage} (${reason})`,
+    );
   }
 }
 
@@ -76,7 +78,9 @@ async function atStage<Value>(
   try {
     return await step();
   } catch (error) {
-    throw new FetcherLoadError(module, stage, errorClassOf(error));
+    const errno = errnoCodeOf(error);
+
+    throw new FetcherLoadError(module, stage, errno === "none" ? errorClassOf(error) : errno);
   }
 }
 
