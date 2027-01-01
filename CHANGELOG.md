@@ -133,6 +133,7 @@
 
 ### Fixed
 
+- Search finds an Item by the words its text shows, and no longer by the addresses behind its links and pictures, so `https` or `png` no longer brings up most articles. The website of an Item, and an address that the text itself shows, are still found. Saved Items change by themselves in the minutes after the update, from 15 minutes after its start, and search works meanwhile.
 - Articles from older sites show their letters correctly when only the HTML names the character set. Dates such as `+0300`, `2027-01-01 14:36:00+03:00` and `2026/03/04` are read. Embedded YouTube playlists and videos that load late stay as links.
 - A page with too many elements to read, such as the Wikipedia article “United States”, keeps its title and says that it is too large. Saving a removed YouTube video again keeps its title. The robot checks of Anubis, go-away and AWS WAF, and one titled “Verify You’re Human”, are recognised.
 - A GitHub discussion is saved with its text, also when GitHub moves it to the organization's address. A Gist no longer names an account number as its author.
