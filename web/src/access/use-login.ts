@@ -4,6 +4,7 @@ import type { RefusalCode } from "../../../src/core/contract/access-contract.ts"
 import { LOGIN } from "../base/access-text.ts";
 import { useField, useSubmit } from "../base/use-form.ts";
 import { logIn } from "../data/access-api.ts";
+import { addPasskeyQuietly } from "../data/passkey-api.ts";
 import { useOwnerKeyVisibility } from "../kit/OwnerKeyField.tsx";
 
 const LOGIN_ERRORS: Readonly<Partial<Record<RefusalCode | "failed", string>>> = {
@@ -21,6 +22,7 @@ export function useLogin(signedIn: () => void) {
     fail(null);
     const result = await logIn(value);
     if (result.kind === "ok") {
+      void addPasskeyQuietly(value);
       signedIn();
       return;
     }

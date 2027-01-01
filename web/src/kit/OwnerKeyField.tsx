@@ -56,16 +56,33 @@ const KEY_INPUT = {
   required: true,
   enterKeyHint: "go",
 } as const;
-const SHOWN_INPUT = { ...KEY_INPUT, type: "text" } as const;
+const SHOWN = { type: "text" } as const;
+const WITH_PASSKEYS = { autoComplete: "current-password webauthn" } as const;
+const INPUTS = {
+  hidden: KEY_INPUT,
+  shown: { ...KEY_INPUT, ...SHOWN },
+  hiddenWithPasskeys: { ...KEY_INPUT, ...WITH_PASSKEYS },
+  shownWithPasskeys: { ...KEY_INPUT, ...SHOWN, ...WITH_PASSKEYS },
+} as const;
 
 export function OwnerKeyField({
   field,
   label,
   shown,
   toggle,
-}: Visibility & Readonly<{ field: FieldState; label: string }>) {
+  describedBy,
+  offersPasskeys = false,
+}: Visibility &
+  Readonly<{
+    field: FieldState;
+    label: string;
+    describedBy?: string;
+    offersPasskeys?: boolean;
+  }>) {
+  const kind = INPUTS[`${shown ? "shown" : "hidden"}${offersPasskeys ? "WithPasskeys" : ""}`];
+
   return (
-    <FormField field={field} label={label} kind={shown ? SHOWN_INPUT : KEY_INPUT}>
+    <FormField field={field} label={label} kind={kind} descriptionId={describedBy}>
       <ShowToggle shown={shown} toggle={toggle} />
     </FormField>
   );

@@ -8,7 +8,9 @@ interface Asked {
   readonly challenge: string;
   readonly origin: string;
   readonly host: string;
+  readonly present?: boolean;
   readonly verified?: boolean;
+  readonly userHandle?: string;
   readonly counter?: number;
 }
 
@@ -17,9 +19,14 @@ const encoded = (bytes: Uint8Array | string) => Buffer.from(bytes).toString("bas
 const clientData = (type: string, { challenge, origin }: Asked) =>
   Buffer.from(JSON.stringify({ type, challenge, origin, crossOrigin: false }));
 
-function authenticatorData({ host, verified = true, counter = 0 }: Asked, attested?: Buffer) {
+function authenticatorData(
+  { host, present = true, verified = true, counter = 0 }: Asked,
+  attested?: Buffer,
+) {
   const flags =
-    USER_PRESENT | (verified ? USER_VERIFIED : 0) | (attested === undefined ? 0 : HAS_KEY);
+    (present ? USER_PRESENT : 0) |
+    (verified ? USER_VERIFIED : 0) |
+    (attested === undefined ? 0 : HAS_KEY);
   const count = Buffer.alloc(4);
   count.writeUInt32BE(counter);
 
@@ -65,6 +72,7 @@ export function passkeyDevice() {
         response: {
           clientDataJSON: encoded(clientData("webauthn.create", asked)),
           attestationObject: encoded(attestationObject),
+          transports: ["internal"],
         },
       };
     },
@@ -83,6 +91,7 @@ export function passkeyDevice() {
           clientDataJSON: encoded(client),
           authenticatorData: encoded(data),
           signature: encoded(signature),
+          ...(asked.userHandle === undefined ? null : { userHandle: asked.userHandle }),
         },
       };
     },
