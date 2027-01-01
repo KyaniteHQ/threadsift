@@ -8,7 +8,6 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    - List the file passes in the Export manifest, so Restore refuses a forged pass folder.
    - Let `digest_x_posts` reference `items` instead of `digests`. Today a removal of a Kept comment deletes the Digest and these rows with it, and a refresh of an Item without a Digest writes none. When X later removes a quoted post that such an Item no longer shows, a Highlight that lost its place can keep the quoted words.
    - Add an index on `items` (`opened`, `saved_at`, `id`). Today the To read list goes through the opened Items to find the new ones.
-   - Add a check to the gate that fails when `migrations/meta` holds more than one snapshot.
 
    **Done when** both targets migrate a populated database and a word search finds its Item.
 

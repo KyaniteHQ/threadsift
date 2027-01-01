@@ -42,7 +42,6 @@ Then compare the answers, the stored rows and the files of the old and the new c
 
 ## Node database
 
-- Drizzle is patched, see [Drizzle is patched](database-and-search.md#drizzle-is-patched).
 - SQLite writes to a write-ahead log (`journal_mode = WAL`), with one sync a commit where the rollback journal needs several, and keeps 64 MiB of pages in memory. `synchronous` stays `FULL`: with `NORMAL` a power cut can lose the last answered writes (`database.ts` of the Node target). A stored file is synced with its folder before its row is written, for the same reason (`file-store.ts`); on one machine that took 0.3 to 0.7 ms more a file.
 - The connection keeps prepared statements, but none that bound a large value, because SQLite holds on to the last values.
 - Only jobs and the minute tick use `jobsDb`, which lets waiting requests run between two calls. Requests stay on `db`: with the pause in requests too, the job loop took a job that a caller had already claimed by hand.

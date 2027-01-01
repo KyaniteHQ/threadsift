@@ -2,11 +2,11 @@ import { desc, eq } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem, BatchResponse } from "drizzle-orm/batch";
 import type {
-  BaseSQLiteDatabase,
+  SQLiteAsyncDatabase,
+  SQLiteAsyncSelectBuilder,
   SelectedFields,
   SQLiteColumn,
   SQLiteTable,
-  SQLiteSelectBuilder,
 } from "drizzle-orm/sqlite-core";
 
 type Statement = BatchItem<"sqlite">;
@@ -17,7 +17,7 @@ interface Batching {
   ): Promise<BatchResponse<Batch>>;
 }
 
-export type Database = BaseSQLiteDatabase<"async", unknown> & Batching;
+export type Database = SQLiteAsyncDatabase<"async", unknown> & Batching;
 
 type NumberedTable = SQLiteTable & { readonly id: SQLiteColumn };
 
@@ -38,7 +38,7 @@ export async function rowById<Table extends NumberedTable>(db: Database, table: 
 }
 
 export function selectById<Table extends NumberedTable, Fields extends SelectedFields | undefined>(
-  select: Readonly<SQLiteSelectBuilder<Fields, "async", unknown>>,
+  select: SQLiteAsyncSelectBuilder<Fields, "async", unknown>,
   table: Table,
   id: number,
 ) {

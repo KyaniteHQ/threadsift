@@ -1,4 +1,4 @@
-import { and, asc, eq, getTableColumns, lt, lte, not, or, sql } from "drizzle-orm";
+import { and, asc, eq, getColumnTable, getTableColumns, lt, lte, not, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/sqlite-core";
 
@@ -23,7 +23,7 @@ function caseOnKind(whens: ReadonlyArray<SQL>): SQL {
 }
 
 function inputValue({ key, value }: Readonly<InputColumn>): SQL {
-  return sql`(select ${value} from ${value.table} where ${key} = ${jobs.itemId})`;
+  return sql`(select ${value} from ${getColumnTable(value)} where ${key} = ${jobs.itemId})`;
 }
 
 function inputCase(specs: Specs, pick: (input: Readonly<InputFact>) => InputColumn | undefined) {

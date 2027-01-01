@@ -1,7 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import journal from "../../../../migrations/meta/_journal.json" with { type: "json" };
 import {
   COPY_KEPT_LONGER_MS,
   COPY_KEPT_MS,
@@ -9,13 +8,14 @@ import {
 } from "../../../core/contract/daily-copy-contract.ts";
 import type { CopyBucket } from "../../../core/contract/daily-copy-contract.ts";
 import { digestOf } from "../../../core/contract/encoding.ts";
+import { DAILY_COPY } from "../../../core/export-runs/export-state.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { keptLongEnough } from "../../../core/kernel/sql-expressions.ts";
 import { exportRuns } from "../../../core/schema/schema.ts";
 import type { ExportRow } from "../../../core/schema/schema.ts";
 import { NEWEST_APPLIED, buildLayout } from "./export-format.ts";
 
-const NEWEST_MIGRATION = `${String(journal.entries.at(-1)?.tag)}.sql`;
+export const NEWEST_MIGRATION = "0012_stored_facts.sql";
 
 export const DATABASE_IS_OF_THIS_BUILD = sql`${NEWEST_APPLIED} = ${NEWEST_MIGRATION}`;
 
@@ -69,10 +69,10 @@ export function runWithCopyCheck(ports: JobPorts, exportId: number) {
   const current =
     dailyCopy.kind === "none"
       ? sql`0`
-      : sql`${inBucket(dailyCopy)} and ${exportRuns.copyLayout} = ${currentLayout(ports)} and ${heldBy(exportRuns.tally)} is not 0`;
+      : sql`${DAILY_COPY} and ${inBucket(dailyCopy)} and ${exportRuns.copyLayout} = ${currentLayout(ports)} and ${heldBy(exportRuns.tally)} is not 0`;
 
   return ports.db
-    .select({ run: exportRuns, copyIsCurrent: sql<boolean | null>`${current}`.mapWith(Boolean) })
+    .select({ run: exportRuns, copyIsCurrent: sql<boolean>`${current}`.mapWith(Boolean) })
     .from(exportRuns)
     .where(eq(exportRuns.id, exportId));
 }
