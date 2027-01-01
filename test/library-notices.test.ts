@@ -14,7 +14,7 @@ import {
   copiesIn,
   fakeBucket,
   heldOnce,
-  instanceCopyingTo,
+  libraryCopyingTo,
   tickAfter,
 } from "./copy-bucket-fixtures.ts";
 import { savedLibrary } from "./export-restore-fixtures.ts";
@@ -393,7 +393,7 @@ describe("the notices of the Daily copy", () => {
 
   it("say that the bucket refuses the copy, until one is stored", async (t) => {
     const bucket = await fakeBucket(t);
-    const instance = await instanceCopyingTo(t, bucket);
+    const instance = await libraryCopyingTo(t, bucket);
 
     bucket.instead = () => new Response(null, { status: 403 });
     await copiedAfter(instance);
@@ -405,7 +405,7 @@ describe("the notices of the Daily copy", () => {
 
   it("say that a good copy is gone from the bucket, and make a new one", async (t) => {
     const bucket = await fakeBucket(t);
-    const instance = await instanceCopyingTo(t, bucket);
+    const instance = await libraryCopyingTo(t, bucket);
 
     await copiedAfter(instance);
     assert.equal(bucket.objects.size, 1);
@@ -426,7 +426,7 @@ describe("the notices of the Daily copy", () => {
 
   it("go on calling the copy late while the next one is being sent", async (t) => {
     const bucket = await fakeBucket(t);
-    const instance = await instanceCopyingTo(t, bucket);
+    const instance = await libraryCopyingTo(t, bucket);
 
     await copiedAfter(instance);
 
@@ -442,7 +442,7 @@ describe("the notices of the Daily copy", () => {
 
   it("do not call the copy late after a Restore, while a fresh copy of the old library is there", async (t) => {
     const bucket = await fakeBucket(t);
-    const instance = await instanceCopyingTo(t, bucket);
+    const instance = await libraryCopyingTo(t, bucket);
 
     await copiedAfter(instance);
     await copiedAfter(instance, 5 * DAY_MS);
@@ -452,7 +452,7 @@ describe("the notices of the Daily copy", () => {
 
   it("keep a copy that the bucket cannot show at the moment", async (t) => {
     const bucket = await fakeBucket(t);
-    const instance = await instanceCopyingTo(t, bucket);
+    const instance = await libraryCopyingTo(t, bucket);
 
     await copiedAfter(instance);
     bucket.instead = () => new Response(null, { status: 500 });

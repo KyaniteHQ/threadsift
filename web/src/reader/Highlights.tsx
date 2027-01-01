@@ -20,6 +20,7 @@ import {
   KEEP_REFUSED,
   KEEP_RESTORING,
   KEEP_STALE,
+  KEEP_TOO_LONG,
   KEPT_ANNOUNCEMENT,
   REMOVED_ANNOUNCEMENT,
   REMOVE_FAILED,
@@ -102,6 +103,10 @@ function useKeep(item: WrittenItem, serial: Serial, actions: DetailActions, outc
       switch (answer.kind) {
         case "refused":
           fail(KEEP_REFUSED);
+
+          return;
+        case "too-long":
+          fail(KEEP_TOO_LONG);
 
           return;
         case "changed":

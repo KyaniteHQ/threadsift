@@ -4,6 +4,7 @@ import { suppliedIdOf } from "../../../core/digest-state/supplied-digest.ts";
 import type { ClaimedIntakeJob, JobPorts, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
+import { highlightsAre } from "../../../core/x-verifications/highlighted-comments.ts";
 import { settledFetch, settledThread } from "../../item/core/fetch-content.ts";
 import {
   holdsAtLeastStoredXReplies,
@@ -35,12 +36,12 @@ export async function apiPublished(
   read: Readonly<ApiRead>,
   deadline: AbortSignal,
 ): Promise<SettledOutcome> {
-  const { thread, stopped, supplied, missesFollowUps } = read;
+  const { thread, stopped, supplied, missesFollowUps, highlighted } = read;
   const enough = holdsAtLeastStoredXReplies(job.itemId, thread);
   const holds = missesFollowUps
     ? sql`${enough} and ${holdsEveryStoredFollowUp(job.itemId, thread)}`
     : enough;
-  const unchanged = suppliedIs(job.itemId, supplied);
+  const unchanged = sql`${suppliedIs(job.itemId, supplied)} and ${highlightsAre(job.itemId, highlighted)}`;
   const rebuild = () => reselected(ports, job, read, deadline);
 
   if (!(await guardHolds(ports.db, holds))) {

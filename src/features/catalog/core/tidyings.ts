@@ -4,7 +4,7 @@ import { RecordedStepsSchema } from "../../../core/contract/tidying-contract.ts"
 import type { Tidying } from "../../../core/contract/tidying-contract.ts";
 import {
   canBeUndone,
-  standingTidyings,
+  standingReads,
   tidyingUndone,
   undoReads,
 } from "../../../core/digest-state/tidying-rows.ts";
@@ -24,7 +24,7 @@ import { TagIds, filed, filingReads, namedWords, namesById } from "./filing.ts";
 const TRIES_MAX = 3;
 
 export async function readTidyings(db: Database): Promise<ReadonlyArray<Tidying>> {
-  const standing = await standingTidyings(db);
+  const [standing, corrected] = await db.batch(standingReads(db));
 
   return standing.map(({ id, caller, left, steps }) => {
     const {
@@ -38,10 +38,12 @@ export async function readTidyings(db: Database): Promise<ReadonlyArray<Tidying>
       id,
       caller,
       items: changed,
-      topicsJoined: topics.flatMap(({ from }) => from).length,
-      groupsMoved: moves.length,
-      tagsJoined: tags.flatMap(({ from, to }) => (to === null ? [] : from)).length,
-      tagsDropped: tags.flatMap(({ from, to }) => (to === null ? from : [])).length,
+      topics,
+      moves: moves.map((move) => ({ items: move.items.length, topic: move.topic })),
+      tags,
+      corrected: corrected.flatMap((item) =>
+        item.tidyingId === id ? [{ id: item.id, title: item.title }] : [],
+      ),
     };
   });
 }

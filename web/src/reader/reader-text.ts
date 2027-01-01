@@ -125,6 +125,8 @@ export const KEEP_RESTORING =
   "Couldn’t keep this highlight during a restore. Press Highlight again after it finishes, or cancel it under Backup in Settings.";
 export const KEEP_REFUSED =
   "Couldn’t keep this highlight. Select a smaller passage without pictures, footnotes or code.";
+export const KEEP_TOO_LONG =
+  "Couldn’t keep this highlight because the passage is too long. Select a shorter one.";
 export const SELECT_FAILED = "Can’t highlight text because part of the page didn’t load.";
 export const REMOVE_FAILED =
   "Couldn’t confirm whether this highlight was removed. Try again if it’s still marked.";

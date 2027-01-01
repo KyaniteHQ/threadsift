@@ -6,6 +6,7 @@ import { z } from "zod";
 import { HANDLERS } from "../src/core/compose/job-handlers.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { GITHUB_WAIT } from "../src/core/contract/job-contract.ts";
+import { projectText } from "../src/core/contract/text-projection.ts";
 import { HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { applyOutcome } from "../src/core/jobs/job-finish.ts";
 import { fetchedOfRepository } from "../src/features/github/core/github-fetch.ts";
@@ -58,8 +59,41 @@ const publicRepository = (name: string) =>
     pushed_at: "2026-03-04T10:00:00Z",
   });
 
-const readmeAnswer = (name: string, text: string) =>
-  Response.json({ name, encoding: "base64", content: Buffer.from(text).toString("base64") });
+const readmeAnswer = (name: string, text: string, path = name) =>
+  Response.json({ name, path, encoding: "base64", content: Buffer.from(text).toString("base64") });
+
+const FILES = `${SITE}/owner/linked/blob/HEAD`;
+
+const README_LINKS = [
+  ['[the guide](guide.md "Guide")', `[the guide](${FILES}/docs%20new/guide.md "Guide")`],
+  [
+    "[a part](./guide.md?plain=1&a=b#part)",
+    `[a part](${FILES}/docs%20new/guide.md?plain=1&a=b#part)`,
+  ],
+  ["[two](a.md?x=1&amp;y=2)", `[two](${FILES}/docs%20new/a.md?x=1&y=2)`],
+  ["[the license](/LICENSE)", `[the license](${FILES}/LICENSE)`],
+  ["[issues](../../../issues)", `[issues](${SITE}/owner/linked/issues)`],
+  [
+    "[![Shot](<img/a (b).png>)](../CHANGELOG.md)",
+    `[![Shot](${FILES}/docs%20new/img/a%20%28b%29.png)](${FILES}/CHANGELOG.md)`,
+  ],
+  ["[more]: ./more_(new).md\n  'More'", `[more]: ${FILES}/docs%20new/more_%28new%29.md\n  'More'`],
+  ["| a |\n|-|\n| [b](c\\|d.md) |", `| a |\n|-|\n| [b](${FILES}/docs%20new/c%7Cd.md) |`],
+  [String.raw`[a mark](a?b=\\) and`, `[a mark](${FILES}/docs%20new/a?b=%5C) and`],
+  ["[a name](a&amp;copy;.md)", `[a name](${FILES}/docs%20new/a&amp;copy;.md)`],
+  ["[spaces](< a.md >)", `[spaces](${FILES}/docs%20new/%20a.md%20)`],
+  ["Before ![][logo] after\n\n[logo]: logo.png", null],
+  [`~~~\n${"[kept](kept.md)\n".repeat(2000)}~~~`, null],
+  ["[a [late] b](kept.md), [c][late](kept.md)", null],
+  ["[the end](end.md)", `[the end](${FILES}/docs%20new/end.md)`],
+  ["[late]: https://example.com", null],
+  ["[usage](#usage), [the site](https://example.com) and [mail](mailto:a@example.com)", null],
+  ["[script](javascript:alert) and [host](//example.com/a) and [nothing]()", null],
+  ["Not `[kept](kept.md)`, nor ![](no-words.png)", null],
+  ["```\n[kept](kept.md)\n```", null],
+] as const;
+
+const LINKED_README = `\uFEFF${README_LINKS.map(([written]) => written).join("\n\n")}`;
 
 const ANSWERS: Readonly<Record<string, () => Promise<Response> | Response>> = {
   [`${API}/repos/owner/reset-over`]: () =>
@@ -86,6 +120,9 @@ const ANSWERS: Readonly<Record<string, () => Promise<Response> | Response>> = {
   [`${SITE}/owner/mirror/issues/5`]: () => issuePage(ISSUE),
   [`${SITE}/owner/mirror/issues/6`]: () => issuePage(ISSUE),
   [`${SITE}/owner/mirror/issues/7`]: () => issuePage("Sign in."),
+  [`${API}/repos/owner/linked`]: () => publicRepository("linked"),
+  [`${API}/repos/owner/linked/readme`]: () =>
+    readmeAnswer("README.md", `\uFEFF${LINKED_README}`, "docs new/README.md"),
   [`${API}/repos/owner/bare`]: () => publicRepository("bare"),
   [`${API}/repos/owner/renamed`]: () => publicRepository("mirror"),
   [`${API}/repos/owner/renamed-limited`]: () => publicRepository("mirror"),
@@ -331,6 +368,18 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
 
     assert.partialDeepStrictEqual(await savedPage("mirror"), facts);
     assert.partialDeepStrictEqual(await savedPage("bare"), { title: "Owner/bare", postText: null });
+  });
+
+  it("stores the relative links of a README with the address of the file on GitHub", async () => {
+    vi.spyOn(instance.core.network, "get").mockImplementation(github.network.get);
+
+    const { postText } = await savedPage("linked");
+
+    assert.equal(
+      postText,
+      `\uFEFF${README_LINKS.map(([written, stored]) => stored ?? written).join("\n\n")}`,
+    );
+    assert.equal(projectText(postText), projectText(LINKED_README));
   });
 
   const savedPage = async (path: string) => {

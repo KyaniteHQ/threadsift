@@ -18,7 +18,7 @@ const SELECTION_ATTRIBUTES = [
 
 interface ShownImage {
   readonly selected: string;
-  readonly candidates: ReadonlyArray<string>;
+  readonly position: number;
 }
 
 function urlsOf(value: string | null): ReadonlyArray<string> {
@@ -45,12 +45,22 @@ function isBlank({ naturalWidth, naturalHeight }: HTMLImageElement): boolean {
   return naturalWidth === 1 && naturalHeight === 1;
 }
 
-function shownImages(live: Document): ReadonlyArray<ShownImage> {
-  return [...live.images].flatMap((image) =>
-    /^https?:/u.test(image.currentSrc) && !isBlank(image)
-      ? [{ selected: image.currentSrc, candidates: candidatesOf(image, live.baseURI) }]
-      : [],
-  );
+function shownImages(live: Document): ReadonlyMap<string, ShownImage> {
+  const shown = new Map<string, ShownImage>();
+
+  for (const [position, image] of [...live.images].entries()) {
+    const selected = image.currentSrc;
+
+    if (!/^https?:/u.test(selected) || isBlank(image)) continue;
+
+    const picture = { selected, position };
+
+    for (const address of candidatesOf(image, live.baseURI)) {
+      if (!shown.has(address)) shown.set(address, picture);
+    }
+  }
+
+  return shown;
 }
 
 function showSelected(image: Element, selected: string): void {
@@ -65,15 +75,19 @@ function showSelected(image: Element, selected: string): void {
 
 function showSelectedImages(
   content: Document,
-  shown: ReadonlyArray<ShownImage>,
+  shown: ReadonlyMap<string, ShownImage>,
   base: string,
 ): void {
   for (const image of content.querySelectorAll("img")) {
-    const own = candidatesOf(image, base);
+    let match: ShownImage | undefined;
 
-    const match = shown.find(({ candidates }) =>
-      own.some((address) => candidates.includes(address)),
-    );
+    for (const address of candidatesOf(image, base)) {
+      const found = shown.get(address);
+
+      if (found !== undefined && (match === undefined || found.position < match.position)) {
+        match = found;
+      }
+    }
 
     if (match !== undefined) showSelected(image, match.selected);
   }

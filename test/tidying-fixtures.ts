@@ -29,6 +29,7 @@ const NamedSchema = z.array(z.object({ id: z.number(), name: z.string(), items: 
 const InputSchema = z.object({
   topics: NamedSchema,
   tags: NamedSchema,
+  tagsLeftOut: z.number().optional(),
   undone: z.array(TidyStepsSchema).optional(),
   items: z.array(
     z.object({

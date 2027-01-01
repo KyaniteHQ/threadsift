@@ -4,6 +4,7 @@ import { describe, it, onTestFinished } from "vitest";
 import type { TestContext } from "vitest";
 
 import type { HighlightsView } from "../src/core/contract/highlight-contract.ts";
+import { BODY_LIMIT_BYTES } from "../src/core/contract/limits.ts";
 import { NOTHING } from "../src/core/contract/nothing.ts";
 import { SETTINGS } from "../web/src/base/access-text.ts";
 import { POST_KEY } from "../web/src/reader/highlight-target.ts";
@@ -13,7 +14,9 @@ import { useHighlights } from "../web/src/reader/highlights-context.ts";
 import { HighlightsProvider } from "../web/src/reader/Highlights.tsx";
 import { ArrivalContext } from "../web/src/reader/place-arrival.ts";
 import {
+  HIGHLIGHT_LABEL,
   HIGHLIGHT_NOTE,
+  KEEP_TOO_LONG,
   NOTE_CHANGED,
   NOTE_FAILED,
   NOTE_KEEP_MINE,
@@ -48,7 +51,7 @@ const THEIRS = "Words of another device.";
 
 const NO_ARRIVAL = { place: null, waiting: () => false, end: NOTHING };
 
-function Words() {
+function Words({ free }: Readonly<{ free: string }>) {
   const [first] = useHighlights().items;
   const kept =
     first === undefined
@@ -64,7 +67,7 @@ function Words() {
       BEFORE,
       kept,
       BETWEEN,
-      FREE,
+      free,
       AFTER,
     ),
     createElement(HighlightAction, { targetKey: POST_KEY }),
@@ -109,10 +112,10 @@ describe("the note in the box of a Highlight", () => {
     await until(() => field() !== null, name);
   };
 
-  async function opened(t: TestContext) {
+  async function opened(t: TestContext, free = FREE) {
     const { instance } = await container(t);
     const id = await storedItem(instance.core.db, {
-      postText: textHolding(`${KEPT}${BETWEEN}${FREE}`),
+      postText: textHolding(`${KEPT}${BETWEEN}${free}`),
     });
     const path = highlightPath(id, await keepPassage(instance, id, KEPT));
     const sent: Array<string> = [];
@@ -141,7 +144,7 @@ describe("the note in the box of a Highlight", () => {
         note: null,
         announce: NOTHING,
         actions,
-        children: createElement(Words),
+        children: createElement(Words, { free }),
       };
 
       return createElement(HighlightsProvider, props);
@@ -178,9 +181,9 @@ describe("the note in the box of a Highlight", () => {
     };
   }
 
-  const markFree = async () => {
+  const markFree = async (words = FREE) => {
     const free = [...(page.querySelector("[data-target]")?.childNodes ?? [])].find(
-      (node) => node.textContent === FREE,
+      (node) => node.textContent === words,
     );
 
     assert.ok(free instanceof Text);
@@ -210,6 +213,16 @@ describe("the note in the box of a Highlight", () => {
     await press(NOTE_SAVE);
     await until(() => box() === null);
     assert.deepEqual(await notes(), [null, MINE]);
+  });
+
+  it("is not made from a passage that is too long to keep, and the Reader says so", async (t) => {
+    const long = `${FREE} `.repeat(BODY_LIMIT_BYTES / FREE.length).trim();
+    const { notes } = await opened(t, long);
+
+    await markFree(long);
+    await press(HIGHLIGHT_LABEL);
+    await until(() => page.textContent.includes(KEEP_TOO_LONG));
+    assert.deepEqual(await notes(), [null]);
   });
 
   for (const { when, late } of [

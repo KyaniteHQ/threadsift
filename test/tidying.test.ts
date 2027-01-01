@@ -116,10 +116,16 @@ describe("a Tidying", () => {
         id,
         caller: null,
         items: 6,
-        topicsJoined: 2,
-        groupsMoved: 1,
-        tagsJoined: 1,
-        tagsDropped: 1,
+        topics: [
+          { from: ["Rust"], to: "Programming languages" },
+          { from: ["编程语言"], to: "Programming languages" },
+        ],
+        moves: [{ items: 2, topic: "AI agents" }],
+        tags: [
+          { from: ["rustlang"], to: "Rust" },
+          { from: ["maps"], to: null },
+        ],
+        corrected: [],
       },
     ]);
     assert.equal(await library.tidy({ tags: [["clouds", null]] }), id);
@@ -290,6 +296,97 @@ describe("one AI call of a Tidying", () => {
     await library.tidy(CLIMATE, new Map([["before", changed]]));
     assert.deepEqual([library.asked.length, openJobs(), await topic()], [1, 0, "Weather"]);
     assert.ok(writes > 1);
+  });
+});
+
+const SPARE_TAGS = 7000;
+
+const FIRST_SPARE = 1000;
+
+const MANY_TAGS = `
+  create temp table spare as with recursive n(id) as (select 0 union all select id + 1 from n where id < ${String(SPARE_TAGS - 1)}) select id from n;
+  insert into tags (id, key, name) select ${String(FIRST_SPARE)} + id, 'a subject of its own ' || id, 'a subject of its own ' || id from spare;
+  insert into items (id, source, kind, normalized_url, original_url, saved_at) select ${String(FIRST_SPARE)} + id, 'other', 'link', 'https://example.com/' || id, 'https://example.com/' || id, 1 from spare where id % 3 = 0;
+  insert into item_tags (item_id, tag_id) select ${String(FIRST_SPARE)} + id - id % 3, ${String(FIRST_SPARE)} + id from spare;
+  insert into digests (item_id, title, key_points, generation, created_at) select items.id, 'A', older.key_points, items.generation, 1 from items join digests as older on older.item_id = 5 where items.id >= ${String(FIRST_SPARE)};
+  drop table spare;`;
+
+const RUNS_MAX = 30;
+
+describe("a Tidying of more Tags than one AI request holds", () => {
+  it("joins Tags it was shown, names what it left out, and shows every Tag in later runs", async () => {
+    library.instance.database.script(MANY_TAGS);
+
+    const seen = new Set<number>();
+
+    await library.tidy({ tags: [["rustlang", "memory"]] });
+    assert.deepEqual((await library.item(1)).tags, ["memory"]);
+
+    for (let run = 0; run < RUNS_MAX && seen.size < SPARE_TAGS; run += 1) {
+      await library.tidy({});
+
+      const { items = [], tags = [], tagsLeftOut = 0 } = library.asked.at(-1) ?? {};
+      const spare = tags.flatMap(({ id }) =>
+        id >= FIRST_SPARE && id < FIRST_SPARE + SPARE_TAGS ? [id] : [],
+      );
+
+      assert.deepEqual(
+        [items.length, spare.length + tagsLeftOut],
+        [5 + Math.ceil(SPARE_TAGS / 3), SPARE_TAGS],
+      );
+
+      for (const id of spare) seen.add(id);
+    }
+
+    assert.equal(seen.size, SPARE_TAGS);
+  });
+});
+
+const dismissed = async (notice: "corrected" | "tidied", at: number) => {
+  const { status } = await library.instance.send("POST", "/api/library-notices/dismiss", {
+    notice,
+    at,
+  });
+
+  assert.equal(status, 204);
+};
+
+const shownIds = async () => (await library.shown()).map(({ id }) => id);
+
+const corrected = async (title: string) => {
+  await library.correcting([{ id: 5, revision: await library.revision(5), title }]);
+};
+
+describe("the notice of a Tidying", () => {
+  it("stays away once dismissed, with every older one, and the next one shows", async () => {
+    const first = await renamed("Weather", "Beta");
+    const second = await renamed("Beta", "Gamma");
+
+    await corrected("Cloud map");
+    assert.deepEqual(
+      (await library.shown()).map(({ caller, corrected: items }) => [caller, items]),
+      [
+        ["Shell agent", [{ id: 5, title: "Cloud map" }]],
+        [null, []],
+      ],
+    );
+
+    const agent = second + 1;
+
+    await dismissed("tidied", second);
+    assert.deepEqual(await shownIds(), [agent]);
+    await dismissed("tidied", first);
+    assert.deepEqual(await shownIds(), [agent]);
+    await dismissed("corrected", agent);
+    assert.deepEqual(await shownIds(), []);
+    assert.equal(await library.undone(second), 1);
+    assert.deepEqual(await shownIds(), []);
+
+    const next = await renamed("Gamma", "Delta");
+
+    assert.deepEqual(await shownIds(), [next]);
+    await corrected("Rain map");
+    assert.deepEqual(await shownIds(), [next + 1, next]);
   });
 });
 
