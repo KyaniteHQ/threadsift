@@ -13,6 +13,8 @@ const X_FETCH_RETRY_NOTES = [
   ...X_STOPPED_READ_NOTES,
 ] as const;
 
+export const X_POST_GONE_NOTES = ["x-post-absent", "x-post-hidden"] as const;
+
 export const X_READ_NOTES = [
   "bot-not-set-up",
   "bot-key-unopened",
@@ -31,12 +33,14 @@ export const X_READ_NOTES = [
   ...X_FETCH_RETRY_NOTES,
   "x-answer-refused",
   "x-fewer-replies",
-  "x-post-absent",
+  ...X_POST_GONE_NOTES,
 ] as const;
 
 export type XReadNote = (typeof X_READ_NOTES)[number];
 
 export type XFetchRetryNote = (typeof X_FETCH_RETRY_NOTES)[number];
+
+export type XPostGoneNote = (typeof X_POST_GONE_NOTES)[number];
 
 export type XStoppedReadNote = (typeof X_STOPPED_READ_NOTES)[number];
 
@@ -46,6 +50,10 @@ export function isXStoppedReadNote(note: XReadNote | null): note is XStoppedRead
 
 export function isXFetchRetryNote(note: XReadNote | null): note is XFetchRetryNote {
   return X_FETCH_RETRY_NOTES.some((retryNote) => retryNote === note);
+}
+
+export function isXPostGone(note: XReadNote | null | undefined): note is XPostGoneNote {
+  return X_POST_GONE_NOTES.some((goneNote) => goneNote === note);
 }
 
 export const X_READER_FAILURES = {
@@ -89,4 +97,6 @@ export const X_OWED_READ_NOTES = [
   ...X_READER_FAILURES["x-api"],
 ] as const;
 
-export const X_POST_ABSENT = { status: "status", note: "x-post-absent" } as const;
+export function xPostGone(note: XPostGoneNote) {
+  return { status: "status", note } as const;
+}

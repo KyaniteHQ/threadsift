@@ -22,7 +22,7 @@ const OembedSchema = z.object({
   html: z.string(),
 });
 
-const ProtectedSchema = z.object({ error: z.string() });
+const RefusedSchema = z.object({ error: z.string() });
 
 const IdOfUrl = /^https:\/\/(?:x|twitter)\.com\/[A-Za-z0-9_]+\/status\/(?<id>[1-9]\d*)$/u;
 
@@ -34,6 +34,7 @@ interface OembedPost extends Paragraph {
 export type OembedAnswer =
   | { readonly kind: "post"; readonly post: OembedPost }
   | { readonly kind: "absent" }
+  | { readonly kind: "hidden" }
   | { readonly kind: "unusable" }
   | { readonly kind: "unavailable" };
 
@@ -87,14 +88,14 @@ function oembedPostOf(body: string): OembedPost | null {
   return parsed === null ? null : { id, handle, ...parsed };
 }
 
-function protectedByX(body: string): boolean {
-  return parsedJson(ProtectedSchema, body)?.error === STATUS_NOT_AUTHORIZED;
+function hiddenByX(body: string): boolean {
+  return parsedJson(RefusedSchema, body)?.error === STATUS_NOT_AUTHORIZED;
 }
 
 export function oembedAnswerOf(status: number, body: string): OembedAnswer {
   if (status === 404 || status === 410) return { kind: "absent" };
 
-  if (status === 403) return protectedByX(body) ? { kind: "absent" } : { kind: "unavailable" };
+  if (status === 403) return hiddenByX(body) ? { kind: "hidden" } : { kind: "unavailable" };
 
   if (status !== 200) return { kind: "unavailable" };
 

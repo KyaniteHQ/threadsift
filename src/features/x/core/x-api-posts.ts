@@ -4,16 +4,17 @@ import { InstantSchema } from "../../../core/contract/instant.ts";
 import { statusIdOf } from "../../../core/contract/links.ts";
 import { X_API_PROBLEMS } from "../../../core/contract/x-api-contract.ts";
 import type { XApiResources } from "../../../core/contract/x-api-contract.ts";
+import type { XPostGoneNote } from "../../../core/contract/x-read-note.ts";
 import { StatusIdSchema } from "../../../core/contract/x-wire.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 
-const ABSENT_PROBLEMS = new Set([
-  `${X_API_PROBLEMS}resource-not-found`,
-  `${X_API_PROBLEMS}not-authorized-for-resource`,
+const GONE_PROBLEMS: ReadonlyMap<string | undefined, XPostGoneNote> = new Map([
+  [`${X_API_PROBLEMS}resource-not-found`, "x-post-absent"],
+  [`${X_API_PROBLEMS}not-authorized-for-resource`, "x-post-hidden"],
 ]);
 
-export const isAbsentProblem = (type: string | undefined): boolean =>
-  type !== undefined && ABSENT_PROBLEMS.has(type);
+export const goneNoteOfProblem = (type: string | undefined): XPostGoneNote | null =>
+  GONE_PROBLEMS.get(type) ?? null;
 
 const UrlEntitySchema = z
   .looseObject({
@@ -182,15 +183,14 @@ export function resourcesOf(text: string): XApiResources | null {
   };
 }
 
-export function rootState(lookup: Lookup, statusId: string): "post" | "absent" | "refused" {
+export function rootState(lookup: Lookup, statusId: string): "post" | XPostGoneNote | "refused" {
   if (lookup.data !== undefined) return lookup.data.id === statusId ? "post" : "refused";
 
-  const absent = lookup.errors.some(
-    ({ type, resource_id: resource, value }) =>
-      isAbsentProblem(type) && (resource === statusId || value === statusId),
+  const [gone] = lookup.errors.flatMap(({ type, resource_id: resource, value }) =>
+    resource === statusId || value === statusId ? (goneNoteOfProblem(type) ?? []) : [],
   );
 
-  return absent ? "absent" : "refused";
+  return gone ?? "refused";
 }
 
 export function referenced(post: ApiPost, type: "quoted" | "replied_to"): string | null {

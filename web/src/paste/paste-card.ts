@@ -5,7 +5,11 @@ import { whereOf } from "../../../src/core/contract/link-place.ts";
 import { isGitHubLink } from "../../../src/core/contract/links.ts";
 import { isRetryable, readOutcomeOf } from "../../../src/core/contract/read-outcome.ts";
 import type { ReadCause } from "../../../src/core/contract/read-outcome.ts";
-import { isXReaderFailure, isXStoppedReadNote } from "../../../src/core/contract/x-read-note.ts";
+import {
+  isXPostGone,
+  isXReaderFailure,
+  isXStoppedReadNote,
+} from "../../../src/core/contract/x-read-note.ts";
 import { filled } from "../base/filled.ts";
 import {
   CARD_TITLES,
@@ -219,6 +223,10 @@ export function hasNotice(item: Readonly<Item>): boolean {
 
 export function itemNotice(item: Readonly<Item>): string | null {
   return joined([fetchNote(item), digestNotice(item), lostNotice(item)], " ");
+}
+
+export function isCalmNotice(item: Readonly<Item>): boolean {
+  return isXPostGone(item.xNote) && itemNotice(item) === fetchNote(item);
 }
 
 function retriesFromCard(item: Readonly<Item>): boolean {

@@ -1,4 +1,5 @@
 import { ERROR_BODY_BYTES } from "../../../core/contract/limits.ts";
+import type { XPostGoneNote } from "../../../core/contract/x-read-note.ts";
 import { judgedBy, mergedJudged, rejectedJudged } from "../../../core/contract/x-verdict.ts";
 import type { Judged } from "../../../core/contract/x-verdict.ts";
 import type { XThreadValue } from "../../../core/contract/x-wire.ts";
@@ -51,6 +52,18 @@ async function answerFor(network: Network, id: string, signal: AbortSignal): Pro
   return outcome.kind === "failed" && outcome.reason === "status"
     ? oembedAnswerOf(outcome.httpStatus, outcome.answer ?? "")
     : UNAVAILABLE;
+}
+
+export async function goneOnX(
+  network: Network,
+  id: string,
+  signal: AbortSignal,
+): Promise<XPostGoneNote | null> {
+  const { kind } = await answerFor(network, id, signal);
+
+  if (kind === "absent") return "x-post-absent";
+
+  return kind === "hidden" ? "x-post-hidden" : null;
 }
 
 function isShortLink(href: string): boolean {
@@ -141,7 +154,11 @@ async function checkedPost(
 
   const answer = await answerFor(network, stored.id, signal);
 
-  if (answer.kind === "absent" || (answer.kind === "unusable" && stored.role.kind !== "root")) {
+  if (
+    answer.kind === "absent" ||
+    answer.kind === "hidden" ||
+    (answer.kind === "unusable" && stored.role.kind !== "root")
+  ) {
     return { judged: rejectedJudged([stored.id]), text: stored.text };
   }
 

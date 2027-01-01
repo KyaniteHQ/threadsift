@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { InstantSchema } from "./instant.ts";
 import { parseJsonText } from "./json-text.ts";
+import type { XPostGoneNote } from "./x-read-note.ts";
 
 const COMPLIANCE_JOBS_PATH = "/2/compliance/jobs";
 
@@ -35,10 +36,17 @@ export const ComplianceJobListSchema = z.object({ data: z.array(ComplianceJobSch
 const ComplianceResultSchema = z.looseObject({
   id: z.string().regex(POST_ID),
   action: z.string().optional(),
+  reason: z.string().nullish().catch(null),
   error: z.string().optional(),
 });
 
 export type ComplianceResult = z.infer<typeof ComplianceResultSchema>;
+
+const HIDDEN_REASONS: ReadonlySet<string | null | undefined> = new Set(["protected", "suspended"]);
+
+export function goneNoteOfReason(reason: string | null | undefined): XPostGoneNote {
+  return HIDDEN_REASONS.has(reason) ? "x-post-hidden" : "x-post-absent";
+}
 
 interface ComplianceResults {
   readonly results: ReadonlyArray<ComplianceResult>;

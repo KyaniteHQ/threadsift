@@ -129,8 +129,8 @@ export function noticeLineOf(shown: LibraryNotice, now: number): Line {
       return {
         text: plural(
           shown.posts,
-          "The daily check removed 1 post that was deleted on X.",
-          "The daily check removed {count} posts that were deleted on X.",
+          "The daily check removed 1 post that X no longer shows.",
+          "The daily check removed {count} posts that X no longer shows.",
         ),
         link: null,
       };

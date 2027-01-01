@@ -32,7 +32,7 @@ export const BOT_STATES = {
 } as const satisfies Readonly<Record<XBotState, string>>;
 
 export const X_COPY_RESULT = {
-  link: "Only the link was saved.",
+  link: "Only the link is saved.",
   kept: "The saved copy is still available.",
 } as const;
 
@@ -55,7 +55,7 @@ export const X_NOTICES: Readonly<Record<XNoticeKey, string>> = {
     "Your Grok Bot’s saved address isn’t a public HTTPS address. Change it under Grok Bot in Settings.",
   "bot-timed-out": "Your Grok Bot doesn’t answer.",
   "bot-failed": "Your Grok Bot doesn’t answer.",
-  "bot-unavailable": "Grok Bot said it can’t read this X post.",
+  "bot-unavailable": "Grok Bot couldn’t read this post.",
   "api-not-set-up": NO_X_READER_LINE,
   ...X_API_NOTICES,
   "x-unconfirmed":
@@ -65,6 +65,7 @@ export const X_NOTICES: Readonly<Record<XNoticeKey, string>> = {
   "x-fewer-replies":
     "Reading this X post again didn’t find everything in the saved copy, so Threadsift kept that copy.",
   "x-post-absent": "X doesn’t show this post. It may have been deleted or may not exist.",
+  "x-post-hidden": "X doesn’t show this post publicly. The account may be suspended or protected.",
   "x-unreadable": "This post couldn’t be read.",
   "x-kept": "This post couldn’t be read, so the saved copy was kept.",
 };

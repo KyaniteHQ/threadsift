@@ -1,9 +1,10 @@
 import { z } from "zod";
 
+import type { XPostGoneNote } from "../../../core/contract/x-read-note.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { refusalOf } from "./x-api-answer.ts";
 import { chargeOf } from "./x-api-metered.ts";
-import { ProblemSchema, isAbsentProblem } from "./x-api-posts.ts";
+import { ProblemSchema, goneNoteOfProblem } from "./x-api-posts.ts";
 import { sentOver } from "./x-check-wire.ts";
 import type { Failed, Wire } from "./x-check-wire.ts";
 
@@ -11,23 +12,29 @@ export const LOOKUP_IDS = 100;
 
 const LookupSchema = z.looseObject({ errors: z.array(ProblemSchema).optional() });
 
+export interface GonePost {
+  readonly id: string;
+  readonly note: XPostGoneNote;
+}
+
 export type Looked =
   | {
       readonly kind: "looked";
-      readonly absent: ReadonlyArray<string>;
+      readonly gone: ReadonlyArray<GonePost>;
       readonly chargedMicros: number;
     }
   | (Failed & { readonly chargedMicros: number });
 
-function absentIds(text: string): ReadonlyArray<string> | null {
+function goneIn(text: string): ReadonlyArray<GonePost> | null {
   const parsed = parsedJson(LookupSchema, text);
 
   return parsed === null
     ? null
     : (parsed.errors ?? []).flatMap((problem) => {
         const id = problem.resource_id ?? problem.value;
+        const note = goneNoteOfProblem(problem.type);
 
-        return isAbsentProblem(problem.type) && id !== undefined ? [id] : [];
+        return note === null || id === undefined ? [] : [{ id, note }];
       });
 }
 
@@ -39,11 +46,11 @@ export async function lookedUp(wire: Readonly<Wire>, ids: ReadonlyArray<string>)
   );
 
   if (answer.kind === "ok") {
-    const absent = absentIds(answer.text);
+    const gone = goneIn(answer.text);
 
-    return absent === null
+    return gone === null
       ? { kind: "failed", reason: "api-answer-refused", chargedMicros }
-      : { kind: "looked", absent, chargedMicros };
+      : { kind: "looked", gone, chargedMicros };
   }
 
   return { kind: "failed", reason: refusalOf(answer), chargedMicros };

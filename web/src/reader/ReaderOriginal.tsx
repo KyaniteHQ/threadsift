@@ -1,7 +1,6 @@
 import { isTextDoubt } from "../../../src/core/contract/fetch-results.ts";
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
-import { isXReaderFailure } from "../../../src/core/contract/x-read-note.ts";
 import { settingPath } from "../base/address.ts";
 import { processingTitle } from "../base/text.ts";
 import { NO_X_READER } from "../base/x-text.ts";
@@ -40,7 +39,7 @@ function missingTextNote(item: Readonly<Item>): string | null {
 
   if (item.status === "processing") return processingTitle(item);
 
-  if (needsXReader(item) || isXReaderFailure(item.xNote)) return null;
+  if (needsXReader(item) || item.xNote !== null) return null;
 
   if (isTextDoubt(item.fetch)) return null;
 

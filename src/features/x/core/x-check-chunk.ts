@@ -6,7 +6,7 @@ import { loadXApi, missingToken } from "./x-api-token.ts";
 import { LeaseLost } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
 import { LOOKUP_IDS, lookedUp } from "./x-check-lookup.ts";
-import type { Looked } from "./x-check-lookup.ts";
+import type { GonePost, Looked } from "./x-check-lookup.ts";
 import { wireOf } from "./x-check-ports.ts";
 import type { CheckPorts } from "./x-check-ports.ts";
 import { checkReleased, checkReserved, checkRoomOn } from "./x-check-spend.ts";
@@ -18,7 +18,7 @@ type Chunked =
   | {
       readonly kind: "looked";
       readonly chunk: ReadonlyArray<string>;
-      readonly absent: ReadonlyArray<string>;
+      readonly gone: ReadonlyArray<GonePost>;
     }
   | Failed;
 
@@ -69,5 +69,5 @@ export async function lookedChunk(
 
   return looked.kind === "failed"
     ? { kind: "failed", reason: looked.reason }
-    : { kind: "looked", chunk, absent: looked.absent };
+    : { kind: "looked", chunk, gone: looked.gone };
 }

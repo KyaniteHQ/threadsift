@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 
+import type { XPostGoneNote } from "../../../core/contract/x-read-note.ts";
 import { digestWithdrawn } from "../../../core/digest-state/digest-withdraw.ts";
 import { enqueueRows, openingItemJob } from "../../../core/jobs/job-rows.ts";
 import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
@@ -19,7 +20,7 @@ import { deletedFilesQuietly, itemFileKeys } from "./x-withdraw-files.ts";
 export type WithdrawPorts = Pick<Ports, "db" | "files" | "jobs">;
 
 type After =
-  | "absent"
+  | XPostGoneNote
   | { readonly kind: "refresh"; readonly address: string; readonly revision: number };
 
 function jobsRestarted(
@@ -30,7 +31,7 @@ function jobsRestarted(
 ): Change<OpenedJobs> {
   const closed = readingStopped(db, sql`${itemId}`);
 
-  if (after === "absent") return { before: [], writes: closed, read: () => [] };
+  if (typeof after === "string") return { before: [], writes: closed, read: () => [] };
 
   const opening = openingItemJob(db, {
     kind: "fetch",
@@ -47,14 +48,14 @@ export function postDataWithdrawn(db: Database, itemId: number, after: After, no
     ...dependentsWithdrawn(db, itemId, now),
     digest: digestWithdrawn(db, itemId),
     jobs: jobsRestarted(db, itemId, after, now),
-    content: contentWithdrawn(db, itemId, after === "absent" ? "absent" : "refetch"),
+    content: contentWithdrawn(db, itemId, typeof after === "string" ? after : "refetch"),
   };
 }
 
 function countedWithdrawal(db: Database, itemId: number, after: After): Counted {
   const stored = eq(items.id, itemId);
 
-  if (after !== "absent") {
+  if (typeof after !== "string") {
     const refetched = db.$count(items, stored);
 
     return { removed: refetched, refreshed: refetched };
@@ -71,13 +72,15 @@ export async function withdrawnPost(
   holding: Readonly<Holding>,
 ): Promise<Withdrawn> {
   const { db } = ports;
-  if (after === "absent" && !(await db.$count(items, eq(items.id, itemId)))) return "withdrawn";
+  const isGone = typeof after === "string";
+
+  if (isGone && !(await db.$count(items, eq(items.id, itemId)))) return "withdrawn";
 
   const committed = await committedUnlessHeld(
     db,
     {
       files: itemFileKeys(db, itemId),
-      unmoved: after === "absent" ? beforeWrites([]) : unmoved(db, itemId, after.revision),
+      unmoved: isGone ? beforeWrites([]) : unmoved(db, itemId, after.revision),
       ...postDataWithdrawn(db, itemId, after, now),
     },
     holding,

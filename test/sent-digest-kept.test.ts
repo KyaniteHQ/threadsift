@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterAll, afterEach, beforeAll, describe, it, vi } from "vitest";
 import type { TestContext } from "vitest";
 
-import { X_POST_ABSENT } from "../src/core/contract/x-read-note.ts";
+import { xPostGone } from "../src/core/contract/x-read-note.ts";
 import type { JobWrites } from "../src/core/jobs/job-outcome.ts";
 import { enqueueItemJobs } from "../src/core/jobs/job-rows.ts";
 import type { Database } from "../src/core/kernel/database.ts";
@@ -202,7 +202,8 @@ it("a page from the browser without usable text does not bring its Digest to the
 });
 
 it.each([
-  ["X says that the post is gone", readAs(X_POST_ABSENT)],
+  ["X says that the post is gone", readAs(xPostGone("x-post-absent"))],
+  ["X hides the post", readAs(xPostGone("x-post-hidden"))],
   ["the bot says that a post without stored text is unavailable", by(unavailableFetch)],
 ])("no Digest is left when %s", async (_name, fails) => {
   const itemId = bareItem();

@@ -40,7 +40,7 @@ describe("the notices on the library page", () => {
       [
         "The saved text of “Four” is missing from storage. Open the item",
         "The saved text of an item is missing from storage. Open the item",
-        "The daily check removed 1 post that was deleted on X.",
+        "The daily check removed 1 post that X no longer shows.",
       ],
     );
     assert.equal(page.querySelectorAll("a").length, 2);

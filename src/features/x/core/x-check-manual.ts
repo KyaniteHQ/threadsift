@@ -97,7 +97,7 @@ async function lookedThrough(
 
   if (looked.kind === "failed") return endedManual(looking, looked);
 
-  const applied = await appliedDeletions(ports, looked.absent, Date.now(), looking);
+  const applied = await appliedDeletions(ports, looked.gone, Date.now(), looking);
 
   if (applied.kind === "held") return;
 

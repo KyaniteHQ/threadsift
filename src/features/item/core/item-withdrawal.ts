@@ -2,6 +2,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import type { XPostGoneNote } from "../../../core/contract/x-read-note.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { highlights, items, searchParts } from "../../../core/schema/schema.ts";
@@ -45,7 +46,7 @@ export function postHighlightsDropped(db: Database, itemId: number) {
   return placedHighlightsDropped(db, itemId, isNull(highlights.commentId));
 }
 
-export type EmptiedFor = "absent" | "refetch";
+export type EmptiedFor = XPostGoneNote | "refetch";
 
 export function emptiedItem(db: Database, itemId: number, after: EmptiedFor) {
   return db
@@ -59,7 +60,7 @@ export function emptiedItem(db: Database, itemId: number, after: EmptiedFor) {
       topicId: null,
       generation: sql`${items.generation} + 1`,
       fetch: "status",
-      xNote: after === "absent" ? "x-post-absent" : null,
+      xNote: after === "refetch" ? null : after,
       reason: null,
     })
     .where(eq(items.id, itemId));
