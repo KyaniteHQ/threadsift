@@ -2,8 +2,12 @@ import { z } from "zod";
 
 import { X_QUOTES_MAX, X_REPLIES_KEPT_MAX } from "../../../core/contract/limits.ts";
 import { SECOND_MS } from "../../../core/contract/time-units.ts";
-import { X_API_LOOKUP_WORST, postsMicros } from "../../../core/contract/x-api-contract.ts";
-import type { Charge } from "./x-api-spend.ts";
+import {
+  X_API_LOOKUP_WORST,
+  X_MEDIA_MAX,
+  resourcesMicros,
+} from "../../../core/contract/x-api-contract.ts";
+import type { XApiResources } from "../../../core/contract/x-api-contract.ts";
 
 const POST_FIELDS =
   "created_at,author_id,conversation_id,referenced_tweets,note_tweet,public_metrics,attachments,entities";
@@ -24,9 +28,8 @@ const AUTHOR_QUERY = {
 
 const REPLIES_QUERY = {
   "tweet.fields": POST_FIELDS,
-  expansions: "author_id,attachments.media_keys",
+  expansions: "author_id",
   "user.fields": "username,name,profile_image_url",
-  "media.fields": "type,url",
 };
 
 const QUOTE_LOOKUPS_MAX = X_QUOTES_MAX - 1;
@@ -66,7 +69,9 @@ export interface PlanFacts {
   readonly repliesByOthers: number;
 }
 
-export type Resources = Readonly<Pick<Charge, "posts" | "users">>;
+const AUTHOR_POST_WORST = { posts: 1, users: 0, media: X_MEDIA_MAX } as const;
+
+const REPLY_WORST = { posts: 1, users: 1, media: 0 } as const;
 
 const WorstSchema = z.object({ posts: z.number(), users: z.number() }).readonly();
 
@@ -81,7 +86,7 @@ export const XApiAskedSchema = z
 
 export type XApiAsked = z.infer<typeof XApiAskedSchema>;
 
-export type XApiRequest = XApiAsked & { readonly path: string };
+export type XApiRequest = XApiAsked & { readonly path: string; readonly worst: XApiResources };
 
 export function cutByLimit(size: number, nextToken: string | null): boolean {
   return size < PAGE_MAX && nextToken !== null;
@@ -103,16 +108,12 @@ const OVER_LIMIT: NextStep = { kind: "over-limit" };
 
 const NO_WAY_ON: NextStep = { kind: "no-way-on" };
 
-export function microsOf({ posts, users }: Readonly<Resources>): number {
-  return postsMicros(posts, users);
-}
-
 function pathOf(path: string, query: Readonly<Record<string, string>>): string {
   return `${path}?${new URLSearchParams(query).toString()}`;
 }
 
 function lookup(step: "root" | "quote", id: string, left: number): NextStep {
-  if (microsOf(X_API_LOOKUP_WORST) > left) return OVER_LIMIT;
+  if (resourcesMicros(X_API_LOOKUP_WORST) > left) return OVER_LIMIT;
 
   const asked = { path: pathOf(`/2/tweets/${id}`, LOOKUP_QUERY), worst: X_API_LOOKUP_WORST };
 
@@ -134,8 +135,8 @@ function search(
   { step, query, minLikes, token, startTime }: Readonly<Search>,
   left: number,
 ): NextStep {
-  const usersPerPost = step === "author" ? 0 : 1;
-  const size = Math.min(PAGE_MAX, Math.floor(left / microsOf({ posts: 1, users: usersPerPost })));
+  const { users, media } = step === "author" ? AUTHOR_POST_WORST : REPLY_WORST;
+  const size = Math.min(PAGE_MAX, Math.floor(left / resourcesMicros({ posts: 1, users, media })));
 
   if (size < PAGE_MIN) return OVER_LIMIT;
 
@@ -150,7 +151,7 @@ function search(
       ...fields,
       ...paging,
     }),
-    worst: { posts: size, users: size * usersPerPost },
+    worst: { posts: size, users: size * users, media: size * media },
   };
 
   return {

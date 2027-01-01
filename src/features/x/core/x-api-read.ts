@@ -105,7 +105,7 @@ async function readAll(run: Readonly<Run>, statusId: string, kept: ReadonlyArray
   const before = replayed(kept, none);
   let tally: Tally = {
     requests: 0,
-    counted: { posts: 0, users: 0 },
+    counted: { posts: 0, users: 0, media: 0 },
     lastSearchAt: null,
   };
   let { reads } = before;
@@ -153,6 +153,7 @@ export async function fetchedByXApi(
     kept: kept.length,
     posts: tally.counted.posts,
     users: tally.counted.users,
+    media: tally.counted.media,
     micros: spentBy(tally),
     ended: step.kind === "finished" ? step.why : step.fetched.status,
   });

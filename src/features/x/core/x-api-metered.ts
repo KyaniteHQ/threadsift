@@ -1,11 +1,10 @@
-import { X_API_USAGE_READ_MICROS } from "../../../core/contract/x-api-contract.ts";
+import { X_API_USAGE_READ_MICROS, resourcesMicros } from "../../../core/contract/x-api-contract.ts";
+import type { XApiResources } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort, loggable } from "../../../core/kernel/failure-log.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { XApiAnswer } from "./x-api-answer.ts";
 import type { CallEnd, PaidCall } from "./x-api-answers.ts";
-import { microsOf } from "./x-api-plan.ts";
-import type { Resources } from "./x-api-plan.ts";
 import { resourcesOf } from "./x-api-posts.ts";
 import { xApiSend } from "./x-api-request.ts";
 import type { Delivery, XApiCall } from "./x-api-request.ts";
@@ -21,7 +20,7 @@ export interface Meter {
 }
 
 type Price =
-  | { readonly kind: "resources"; readonly worst: Resources }
+  | { readonly kind: "resources"; readonly worst: XApiResources }
   | { readonly kind: "flat"; readonly micros: number };
 
 export interface Metered {
@@ -33,12 +32,14 @@ const OK = 200;
 
 const CLIENT_ERRORS = { from: 400, below: 500 };
 
-const UNCHARGED: Charge = { micros: 0, posts: 0, users: 0 };
+const NOTHING_READ = { posts: 0, users: 0, media: 0 } as const;
+
+const UNCHARGED: Charge = { micros: 0, ...NOTHING_READ };
 
 function worstOf(price: Readonly<Price>): Charge {
   return price.kind === "flat"
-    ? { micros: price.micros, posts: 0, users: 0 }
-    : { micros: microsOf(price.worst), ...price.worst };
+    ? { micros: price.micros, ...NOTHING_READ }
+    : { micros: resourcesMicros(price.worst), ...price.worst };
 }
 
 function failed(status: number): boolean {
@@ -56,7 +57,7 @@ export function chargeOf(price: Readonly<Price>, delivery: Readonly<Delivery>): 
 
   const counted = resourcesOf(delivery.text);
 
-  return counted === null ? worstOf(price) : { micros: microsOf(counted), ...counted };
+  return counted === null ? worstOf(price) : { micros: resourcesMicros(counted), ...counted };
 }
 
 function endOf(answer: Readonly<XApiAnswer>, charge: Readonly<Charge>): CallEnd {
