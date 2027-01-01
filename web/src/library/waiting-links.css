@@ -61,6 +61,7 @@
 .tidied-item {
   display: inline-flex;
   align-items: center;
+  min-width: var(--target);
   min-height: var(--target);
   color: inherit;
   text-underline-offset: 0.28em;

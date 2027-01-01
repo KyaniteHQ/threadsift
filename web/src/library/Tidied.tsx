@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useId, useRef, useState } from "react";
 
 import type { Tidying } from "../../../src/core/contract/tidying-contract.ts";
@@ -34,7 +34,7 @@ function TidiedLine({
 }: Readonly<{
   tidying: Tidying;
   undo: (id: number) => Promise<number | null>;
-  dismiss: (tidying: Tidying) => Promise<void>;
+  dismiss: (tidying: Tidying) => Promise<boolean>;
 }>) {
   const [undone, setUndone] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
@@ -84,8 +84,7 @@ function TidiedLine({
             const page = currentTarget.closest("main");
 
             guard(async () => {
-              await dismiss(tidying);
-              page?.focus({ preventScroll: true });
+              if (await dismiss(tidying)) page?.focus({ preventScroll: true });
             });
           }}
         >
@@ -101,6 +100,7 @@ function TidiedLine({
 
 export function Tidied() {
   const database = useLoadedDatabase();
+  const client = useQueryClient();
   const { items } = useLibraryStore();
   const { data: tidyings = [], refetch } = useQuery({ ...TIDYINGS, enabled: !useVisitor() });
 
@@ -122,10 +122,17 @@ export function Tidied() {
 
   const dismiss = useCallback(
     async ({ id, caller }: Tidying) => {
-      await dismissed({ notice: caller === null ? "tidied" : "corrected", at: id });
-      await refetch();
+      const done = await dismissed({ notice: caller === null ? "tidied" : "corrected", at: id });
+
+      if (done) {
+        client.setQueryData(TIDYINGS.queryKey, (shown) => shown?.filter((each) => each.id !== id));
+      }
+
+      void refetch();
+
+      return done;
     },
-    [refetch],
+    [client, refetch],
   );
 
   return tidyings.map((tidying) => (
