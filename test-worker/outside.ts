@@ -17,21 +17,33 @@ const REFUSING = new Map([
 
 const stored = new Map<string, string>();
 
-const parts = new Map<string, number>();
+const parts = new Map<string, Map<string, number>>();
 
 async function answerOfParts(request: Request, { origin, pathname, searchParams }: URL) {
   const object = `${origin}${pathname}`;
-  const body = await request.arrayBuffer();
+  const { byteLength } = await request.arrayBuffer();
 
-  if (searchParams.has("uploads")) return new Response("<R><UploadId>an-upload</UploadId></R>");
+  if (searchParams.has("uploads")) {
+    parts.set(object, new Map());
 
-  if (request.method === "PUT") {
-    parts.set(object, (parts.get(object) ?? 0) + body.byteLength);
-
-    return new Response(null, { headers: { etag: `"${String(body.byteLength)}"` } });
+    return new Response("<R><UploadId>an-upload</UploadId></R>");
   }
 
-  if (request.method === "POST") stored.set(object, String(parts.get(object)));
+  const ofObject = parts.get(object);
+
+  if (ofObject === undefined || searchParams.get("uploadId") !== "an-upload") {
+    return new Response(null, { status: 404 });
+  }
+
+  if (request.method === "PUT") {
+    ofObject.set(String(searchParams.get("partNumber")), byteLength);
+
+    return new Response(null, { headers: { etag: `"${String(byteLength)}"` } });
+  }
+
+  if (request.method === "POST") {
+    stored.set(object, String([...ofObject.values()].reduce((sum, length) => sum + length, 0)));
+  }
 
   return new Response(null);
 }

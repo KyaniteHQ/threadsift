@@ -38,6 +38,8 @@ const SentSchema = z.array(
 
 const CopySchema = z.object({ lastGood: z.object({ bytes: z.number() }).nullable() });
 
+const objectOf = (url: string | undefined) => url?.split("?")[0];
+
 async function receivedBy(host: string) {
   const all = await answerOf(await fetch("https://recorder.test/"), ReceivedSchema);
 
@@ -168,12 +170,28 @@ describe("the built Worker", () => {
       .poll(async () => (await lastGoodCopy(call))?.bytes ?? 0, { timeout: JOB_WAIT_MS })
       .toBeGreaterThan(5 * 1024 * 1024);
 
-    const sent = (await answerOf(await fetch("https://recorder.test/"), SentSchema)).slice(before);
-    const lengths = sent
-      .filter(({ method, url }) => method === "PUT" && new URL(url).searchParams.has("partNumber"))
-      .map(({ length }) => Number(length));
+    const after = (await answerOf(await fetch("https://recorder.test/"), SentSchema)).slice(before);
+    const sent = after.filter(({ url }) => objectOf(url) === objectOf(after.at(-1)?.url));
+    const made = sent.map(({ method, url, length }) => {
+      const query = new URL(url).searchParams;
+      const what = query.has("uploads") ? "uploads" : (query.get("partNumber") ?? "");
 
-    expect(lengths.length).toBe(2);
+      return { line: `${method} ${what}`.trim(), length: Number(length) };
+    });
+    const lengths = made.filter(({ line }) => /^PUT \d/u.test(line)).map(({ length }) => length);
+
+    expect(made.map(({ line }) => line)).toStrictEqual([
+      "HEAD",
+      "POST uploads",
+      "DELETE",
+      "POST uploads",
+      "HEAD",
+      "PUT 1",
+      "PUT 2",
+      "HEAD",
+      "POST",
+      "HEAD",
+    ]);
     expect(lengths[0]).toBe(5 * 1024 * 1024);
     expect(lengths.reduce((sum, length) => sum + length, 0)).toBe(
       (await lastGoodCopy(call))?.bytes,

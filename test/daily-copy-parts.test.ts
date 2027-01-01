@@ -124,14 +124,15 @@ describe("a daily copy that is larger than one part", () => {
   });
 
   it.for([
-    ["the bucket does not know uploads in parts", "CREATE", 501, 1],
-    ["the key may not abort an upload", "ABORT", 403, 1],
-    ["the bucket refuses the first part", "PART 1", 403, 1],
-    ["the bucket always refuses a later part", "PART 2", 400, 1],
-    ["the bucket refuses to join the parts", "JOIN", 400, 1],
+    ["the bucket does not know uploads in parts", "CREATE", 501, false],
+    ["the key may not abort an upload", "ABORT", 403, false],
+    ["the bucket does not know how to abort an upload", "ABORT", 404, false],
+    ["the bucket refuses the first part", "PART 1", 403, true],
+    ["the bucket always refuses a later part", "PART 2", 400, true],
+    ["the bucket refuses to join the parts", "JOIN", 400, true],
   ] as const)(
     "goes up in one request when %s, and leaves no part behind",
-    async ([, call, status, puts], t) => {
+    async ([, call, status, sendsParts], t) => {
       const bucket = await fakeBucket(t);
       const instance = await largeLibrary(t, bucket);
 
@@ -139,7 +140,8 @@ describe("a daily copy that is larger than one part", () => {
       bucket.instead = failing(call, refusal(status));
       await tickAfter(instance, 0);
       assert.equal(await untilCopyEnds(instance), GOOD);
-      assert.equal(sent(bucket, "PUT"), puts);
+      assert.equal(sent(bucket, "PUT"), 1);
+      assert.equal(calls(bucket).includes("PART 1"), sendsParts);
 
       const [path] = bucket.objects.keys();
       const withParts = () =>
@@ -153,22 +155,33 @@ describe("a daily copy that is larger than one part", () => {
     },
   );
 
-  it("is not good when joining the parts is answered with 200 and an error, and nothing else works", async (t) => {
-    const bucket = await fakeBucket(t);
-    const instance = await largeLibrary(t, bucket);
+  it.for([
+    ["an error", null],
+    ["a shorter object", 7],
+  ] as const)(
+    "is not good when joining the parts is answered with 200 and %s, and one request fails too",
+    async ([, bytes], t) => {
+      const bucket = await fakeBucket(t);
+      const instance = await largeLibrary(t, bucket);
 
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    bucket.instead = (call) => {
-      if (call === "JOIN") return new Response("  <Error><Code>InternalError</Code></Error>");
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      bucket.instead = (call, path) => {
+        if (call === "JOIN") {
+          if (bytes !== null) bucket.objects.set(path, new Uint8Array(bytes));
 
-      return call === "PUT" ? new Response(null, { status: 500 }) : null;
-    };
-    await tickAfter(instance, 0);
-    assert.equal(await untilCopyEnds(instance), "failed open gave-up");
-    assert.equal(sent(bucket, "JOIN"), 2);
-    await tickAfter(instance, HOUR_MS);
-    assert.equal(bucket.uploads.size, 0);
-  });
+          return new Response("  <Error><Code>InternalError</Code></Error>");
+        }
+
+        return call === "PUT" ? new Response(null, { status: 500 }) : null;
+      };
+      await tickAfter(instance, 0);
+      assert.equal(await untilCopyEnds(instance), "failed open gave-up");
+      assert.equal(sent(bucket, "JOIN"), 2);
+      assert.ok(sent(bucket, "PUT") >= 3);
+      await tickAfter(instance, HOUR_MS);
+      assert.equal(bucket.uploads.size, 0);
+    },
+  );
 
   it.for([
     ["the object is there", 1],
@@ -358,9 +371,14 @@ it("sends a small daily copy with the same three requests as before, and asks fo
   const instance = await libraryCopyingTo(t, bucket);
 
   await copiedAfter(instance);
-  await tickAfter(instance, HOUR_MS / 2);
-  assert.deepEqual(calls(bucket).slice(0, 3), ["HEAD", "PUT", "HEAD"]);
-  assert.deepEqual(new Set(calls(bucket)), new Set(["HEAD", "PUT"]));
+  assert.deepEqual(calls(bucket), ["HEAD", "PUT", "HEAD"]);
+  await tickAfter(instance, HOUR_MS);
+  assert.deepEqual(
+    calls(bucket)
+      .slice(3)
+      .filter((call) => call !== "HEAD"),
+    [],
+  );
 });
 
 const named = (key: string, offset: number, length: number) =>

@@ -59,7 +59,7 @@ async function abortLeftUploads(
       bestEffort({ event: "daily-copy-upload-not-aborted", fields: { exportId: id } }, async () => {
         if (url === null || uploadId === null) return;
 
-        await uploadAborted(network, bucket, { url, id: uploadId });
+        await uploadAborted(network, bucket, { url, id: uploadId }, { mayBeMissing: true });
         await uploadForgotten(db, { id, uploadId }, now);
       }),
     ),

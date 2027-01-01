@@ -209,23 +209,22 @@ export async function partsJoined(
   upload: OpenUpload,
   etags: ReadonlyArray<string>,
 ): Promise<void> {
-  await textOf(network, bucket, {
+  const { body } = await answered(network, bucket, {
     method: "POST",
     url: ofUpload(upload),
     headers: { "content-type": "application/xml" },
     body: partsListed(etags),
     signal: AbortSignal.timeout(UPLOAD_DEADLINE_MS),
   });
+
+  await body?.pipeTo(new WritableStream());
 }
 
 export async function uploadAborted(
   network: BucketNetwork,
   bucket: CopyBucket,
   upload: OpenUpload,
+  { mayBeMissing }: Readonly<{ mayBeMissing: boolean }>,
 ): Promise<void> {
-  await headersOf(network, bucket, {
-    method: "DELETE",
-    url: ofUpload(upload),
-    mayBeMissing: true,
-  });
+  await headersOf(network, bucket, { method: "DELETE", url: ofUpload(upload), mayBeMissing });
 }

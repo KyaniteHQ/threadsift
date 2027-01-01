@@ -91,7 +91,7 @@ async function sending<Answer>(
 async function opened({ ports: { network }, bucket, run }: Copy): Promise<PartsUpload> {
   const trial = await uploadOpened(network, bucket, run.copyUrl);
 
-  await uploadAborted(network, bucket, trial);
+  await uploadAborted(network, bucket, trial, { mayBeMissing: false });
 
   const { id } = await uploadOpened(network, bucket, run.copyUrl);
 
