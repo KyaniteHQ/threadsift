@@ -129,6 +129,19 @@ export function incompleteFilesOf({ gone, tooLarge }: StoredFiles): number {
 
 const HeldSchema = z.object({ items: WholeCount, waitingLinks: WholeCount }).readonly();
 
+const CopyUploadSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("parts"),
+      id: z.string().min(1),
+      etags: z.array(z.string().min(1)).readonly(),
+    })
+    .readonly(),
+  z.object({ kind: z.literal("whole"), id: z.string().min(1).nullable() }).readonly(),
+]);
+
+export type CopyUpload = z.infer<typeof CopyUploadSchema>;
+
 const ExportTallySchema = z
   .object({
     tables: z
@@ -136,12 +149,17 @@ const ExportTallySchema = z
       .readonly(),
     openItems: WholeCount,
     generations: z.array(WholeCount).readonly(),
+    pieces: z
+      .array(z.object({ data: WholeCount, directory: WholeCount }).readonly())
+      .readonly()
+      .default([]),
     partial: PartialItemSchema.nullable(),
     changes: ChangesTallySchema,
     unfinished: UnfinishedSchema.nullable(),
     refused: RefusedRecordsSchema,
     stored: StoredFilesSchema.default(NO_STORED_FILES),
     held: HeldSchema.optional(),
+    upload: CopyUploadSchema.optional(),
   })
   .readonly();
 
@@ -155,6 +173,7 @@ export const NO_TALLY: ExportTally = {
   tables: {},
   openItems: 0,
   generations: [],
+  pieces: [],
   partial: null,
   changes: {
     pass: 0,

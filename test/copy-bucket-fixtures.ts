@@ -1,7 +1,10 @@
+import { createHash, randomUUID } from "node:crypto";
+
 import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import { DailyCopySchema } from "../src/core/contract/daily-copy-contract.ts";
+import { joinedBytes } from "../src/core/contract/encoding.ts";
 import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { untilRetried } from "./job-fixtures.ts";
@@ -16,24 +19,110 @@ type Answer = (
 
 const NORMAL: Answer = () => null;
 
+interface UnfinishedUpload {
+  readonly path: string;
+  readonly parts: Map<number, Uint8Array>;
+}
+
+const PARTS_BODY = /<PartNumber>(\d+)<\/PartNumber><ETag>([^<]+)<\/ETag>/gu;
+
+function callOf(method: string, query: URLSearchParams): string {
+  if (query.has("uploads")) return "CREATE";
+
+  if (!query.has("uploadId")) return method;
+
+  if (method === "PUT") return `PART ${String(query.get("partNumber"))}`;
+
+  return method === "POST" ? "JOIN" : "ABORT";
+}
+
+const etagOf = (bytes: Uint8Array) => `"${createHash("md5").update(bytes).digest("hex")}"`;
+
+function joined({ parts }: UnfinishedUpload, body: string): Uint8Array | null {
+  const named = [...body.matchAll(PARTS_BODY)].map(([, part, etag]) => {
+    const bytes = parts.get(Number(part));
+
+    return bytes !== undefined && etagOf(bytes) === etag ? bytes : null;
+  });
+
+  return named.length === parts.size && named.every((bytes) => bytes !== null)
+    ? joinedBytes(named)
+    : null;
+}
+
+function partsAnswer(
+  {
+    objects,
+    uploads,
+  }: Readonly<{
+    objects: Map<string, Uint8Array>;
+    uploads: Map<string, UnfinishedUpload>;
+  }>,
+  call: string,
+  { path, query, body }: Readonly<{ path: string; query: URLSearchParams; body: Uint8Array }>,
+): Response | null {
+  if (call === "CREATE") {
+    const id = `upload+/=${String(uploads.size)}-${randomUUID()}`;
+
+    uploads.set(id, { path, parts: new Map() });
+
+    return new Response(`<R><UploadId>${id}</UploadId></R>`);
+  }
+
+  const id = query.get("uploadId");
+
+  if (id === null) return null;
+
+  const upload = uploads.get(id);
+
+  if (upload?.path !== path) return new Response("<Code>NoSuchUpload</Code>", { status: 404 });
+
+  if (call === "ABORT") {
+    uploads.delete(id);
+
+    return new Response(null, { status: 204 });
+  }
+
+  if (call !== "JOIN") {
+    upload.parts.set(Number(query.get("partNumber")), body);
+
+    return new Response(null, { headers: { etag: etagOf(body) } });
+  }
+
+  const whole = joined(upload, new TextDecoder().decode(body));
+
+  if (whole === null) return new Response("<Code>InvalidPart</Code>", { status: 400 });
+
+  objects.set(path, whole);
+  uploads.delete(id);
+
+  return new Response("<CompleteMultipartUploadResult/>");
+}
+
 export async function fakeBucket(t: TestContext) {
   const objects = new Map<string, Uint8Array>();
+  const uploads = new Map<string, UnfinishedUpload>();
   const requests: Array<string> = [];
   const unsigned: Array<string> = [];
-  const bucket = { objects, requests, unsigned, instead: NORMAL, url: "" };
+  const bucket = { objects, uploads, requests, unsigned, instead: NORMAL, url: "" };
   const server = await listening(async (request) => {
     const { method, headers } = request;
-    const { pathname } = new URL(request.url);
-    const line = `${method} ${pathname}`;
+    const { pathname, searchParams: query } = new URL(request.url);
+    const call = callOf(method, query);
+    const line = `${call} ${pathname}`;
 
     requests.push(line);
 
     if (headers.get("authorization")?.startsWith("AWS4-HMAC-SHA256 ") !== true) unsigned.push(line);
 
     const body = new Uint8Array(await request.arrayBuffer());
-    const instead = await bucket.instead(method, pathname, body);
+    const instead = await bucket.instead(call, pathname, body);
 
     if (instead !== null) return instead;
+
+    const ofParts = partsAnswer(bucket, call, { path: pathname, query, body });
+
+    if (ofParts !== null) return ofParts;
 
     if (method === "PUT") {
       if (headers.get("content-length") === null) return new Response(null, { status: 411 });

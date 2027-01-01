@@ -20,6 +20,8 @@ export const COPY_OVERDUE_MS = 2 * DAY_MS;
 
 export const LATE_UPLOAD_MS = DAY_MS;
 
+export const COPY_PART_BYTES = 5 * 1024 * 1024;
+
 export const COPY_SETTINGS = [
   "THREADSIFT_BACKUP_ENDPOINT",
   "THREADSIFT_BACKUP_BUCKET",
