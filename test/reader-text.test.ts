@@ -181,7 +181,11 @@ const BOXES = [
     (kind) =>
       `> [!${kind}]\n> The *first* line.\n> The second.\n>\n> \`\`\`sh\n> echo "$HOME"\n> \`\`\``,
   ),
-  "> [!note] Note\n> The saved form of an article.\n\n> [!warning]- Before **you** start\n> Read this.",
+  ...["Note", "Tip", "Important", "Warning", "Caution"].map(
+    (name) => `> [!${name.toLowerCase()}] ${name}\n> The saved form of an article.`,
+  ),
+  "> [!warning]- Before **you** start\n> Read this.",
+  "> [!NOTE]\r\n> Windows\r\n> lines.\r\n\r\n> [!tip] Own title\r\n> Words.",
   "> [!TIP]  \n> After a hard break.\n\n> [!CAUTION]\n>\n> In a part of its own.",
   "> [!IMPORTANT]\n\n> Note that this is a quote.\n\n> [!quote] Of a kind with no name",
   "> Outer\n>\n> > [!NOTE]\n> > Inner 🦊 words",
@@ -298,6 +302,18 @@ describe("the text a Highlight is anchored in", () => {
       assert.equal(shown(), projectText(text));
       await close();
     }
+  });
+
+  it("names a box and finds a heading in a README with Windows line endings", async () => {
+    const { close } = await openPost(
+      "> [!NOTE]\r\n> Words.\r\n\r\nSee [it](#using-div).\r\n\r\n## Using `<div>`\r\n",
+    );
+    const link = page.querySelector(".il-a");
+
+    assert.equal(page.querySelector(".callout-kind")?.textContent, "Note");
+    assert.equal(page.querySelector(".callout-title"), null);
+    assert.equal(link?.getAttribute("href"), "#using-div");
+    await close();
   });
 
   it("keeps every Highlight on its words where something is drawn beside them", async () => {

@@ -23,13 +23,21 @@ function readable(fragment: string): string {
   }
 }
 
+function headingText(node: Readonly<HastNode>): string {
+  if (node.tagName === "code") return textOf(node);
+
+  return node.value === undefined
+    ? (node.children ?? []).map((child) => headingText(child)).join("")
+    : withoutTags(node.value);
+}
+
 function slugsOf(nodes: ReadonlyArray<HastNode>): ReadonlyMap<HastNode, string> {
   const slugger = new GithubSlugger();
 
   return new Map(
     nodes.flatMap((node) =>
       HEADING.test(node.tagName ?? "") && !isGenerated(node)
-        ? [[node, slugger.slug(withoutTags(textOf(node)))] as const]
+        ? [[node, slugger.slug(headingText(node))] as const]
         : [],
     ),
   );

@@ -10,6 +10,8 @@ export const CALLOUT_HEAD = "callout-head";
 
 const MARKER = /^\[!([\w-]+)\][+-]?[ \t]*/u;
 
+const LINE_END = /\r\n|\r|\n/u;
+
 const GITHUB_KINDS: ReadonlySet<string> = new Set<CalloutKind>([
   "note",
   "tip",
@@ -44,7 +46,7 @@ const text = (value: string): ReadonlyArray<HastNode> =>
 
 function firstLineOf(children: ReadonlyArray<HastNode>): FirstLine {
   const at = children.findIndex(
-    ({ tagName, value }) => tagName === "br" || value?.includes("\n") === true,
+    ({ tagName, value }) => tagName === "br" || LINE_END.test(value ?? ""),
   );
   const last = children[at];
 
@@ -56,12 +58,13 @@ function firstLineOf(children: ReadonlyArray<HastNode>): FirstLine {
   if (last.tagName === "br") return { line, end: [last], rest };
 
   const value = last.value ?? "";
-  const cut = value.indexOf("\n");
+  const [ending = ""] = LINE_END.exec(value) ?? [];
+  const cut = value.indexOf(ending);
 
   return {
     line: [...line, ...text(value.slice(0, cut))],
-    end: text("\n"),
-    rest: [...text(value.slice(cut + 1)), ...rest],
+    end: text(ending),
+    rest: [...text(value.slice(cut + ending.length)), ...rest],
   };
 }
 
