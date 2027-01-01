@@ -31,6 +31,7 @@
 - A refresh through a Short-link alias fetches the alias's stored address, never the short link, because the short link may point elsewhere by now. An alias never moves one Item's content to another. When the link ends on another spelling of a held Item's address, the alias stores the address of the Item.
 - Two addresses are never compared after a redirect, because a site can send many pages to one, such as its login page.
 - Only `github.com/owner/name` is a repository. An issue, a file or another page inside a public one is read as an article. An Item that was read as the repository before loses its facts and their search part in the batch that stores its own text, and keeps both while the page gives no better text.
+- `withGithubLinks` writes the relative links of a README as the address of the file on GitHub, counted from the folder of the README, before the text is stored. So they open in the Reader and in an Export. `HEAD` stands for the default branch. The shown text stays the same, so Highlights keep their place. A picture without a description keeps its relative address: the Reader shows nothing for it, and would show a full address as text. Links in raw HTML stay as they are. The README is parsed in pieces of whole blocks, because parsing 460 KB at once took more than the 128 MB of a Worker. A single block with more than 5,000 lines, brackets and table bars ends the work, and the links from there on stay relative.
 
 ## Reddit
 
