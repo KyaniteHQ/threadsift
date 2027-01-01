@@ -50,7 +50,7 @@ export function useKeyActivation(
   useAnnounceWhile(waiting, RESET.secretWaiting);
   useSayOnce(spokenLines(ending, countdown));
   useHiddenResult(
-    activation === "unconfirmed" ? SETTINGS_PAGE.keyUnconfirmed : SETTINGS_PAGE.keyReady,
+    blocked || activation === "unconfirmed" ? SETTINGS_PAGE.keyUnconfirmed : SETTINGS_PAGE.keyReady,
   );
 
   return {

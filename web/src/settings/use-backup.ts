@@ -118,6 +118,7 @@ export function useBackup(view: ExportStatus, changed: Changed, restoreRead: Res
   const ticket = useTicket();
   const id = view.state === "none" ? null : view.id;
   const { refresh, unread } = useReader(changed, ticket);
+  const result = outcomeOf(flow);
 
   usePolling(view.state === "running" || unread, refresh);
 
@@ -143,7 +144,7 @@ export function useBackup(view: ExportStatus, changed: Changed, restoreRead: Res
 
   return {
     busy: flow.kind === "running" ? flow.action : null,
-    result: outcomeOf(flow),
+    result: !unread && result?.text === EXPORT_TEXT.loadFailed ? null : result,
     start,
     stop,
     remove,
