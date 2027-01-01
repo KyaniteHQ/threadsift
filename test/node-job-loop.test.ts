@@ -18,6 +18,8 @@ const EARLY_WORK_MS = 200;
 
 const JobSchema = z.object({ state: z.string(), claim_expires: z.number().nullable() });
 
+const TaskSchema = z.object({ state: z.string(), refusal: z.string().nullable() });
+
 async function stoppedLibrary(fakeAiAddress: string): Promise<Uint8Array> {
   const instance = await Instance.start({ secretKey: SECRET_KEY, fakeAiAddress });
 
@@ -157,7 +159,7 @@ describe("the job loop of the container", () => {
         await instance.setUp();
         await saveProvider(instance);
 
-        const ports = () => instance.core;
+        const ports = () => ({ ...instance.core, jobs: loop.queue });
         const loop = new JobLoop(ports, ports);
         const itemId = await storedItem(instance.core.db);
 
@@ -180,9 +182,9 @@ describe("the job loop of the container", () => {
           ),
           1,
         );
-        assert.equal(
-          instance.database.rowCount("ai_tasks", "state = 'failed' and refusal = 'lease-lost'"),
-          1,
+        assert.deepEqual(
+          instance.database.rows(TaskSchema, "select state, refusal from ai_tasks"),
+          [{ state: "failed", refusal: "lease-lost" }],
         );
       } finally {
         await model.stop();
