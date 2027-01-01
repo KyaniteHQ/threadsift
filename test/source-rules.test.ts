@@ -116,6 +116,25 @@ describe("a fetched page", () => {
   });
 });
 
+const titleOf = async (title: string, address: string) => {
+  const read = await detailsOfPage(
+    readerOf(title, 1000),
+    { kind: "page", url: address, text: "<p>Many words.</p>", html: true, cut: false },
+    parseLink(address),
+    LONG,
+  );
+
+  return read.status === "ok" ? [read.found.title, read.found.content?.kind] : read.status;
+};
+
+it("a video page that names no video has no title", async () => {
+  const video = "https://www.youtube.com/watch?v=aaaaaaaaaaa";
+
+  assert.equal(await titleOf("- YouTube", video), "no-title");
+  assert.equal(await titleOf("undefined - YouTube", video), "no-title");
+  assert.deepEqual(await titleOf("A talk - YouTube", video), ["A talk - YouTube", "link"]);
+});
+
 async function resultOf(error: Error): Promise<string> {
   const read = await readOrTimeOut(() => {
     throw error;

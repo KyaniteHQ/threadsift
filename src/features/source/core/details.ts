@@ -71,6 +71,8 @@ const NO_BYLINE = { author: null, community: null } as const;
 
 export const NOTHING_READ = { title: null, ...NO_BYLINE, content: { kind: "unread" } } as const;
 
+const NAMELESS_VIDEO = /^(?:undefined )?- YouTube$/u;
+
 function isArticleAddress(url: string): boolean {
   return !isVideoLink(url) && (!isGitHubLink(url) || isInRepository(url));
 }
@@ -84,7 +86,7 @@ function titled(
   found: Readonly<Omit<Found, "title">>,
   doubt?: TextDoubt,
 ): Concluded {
-  if (title === "") return { status: "no-title" };
+  if (title === "" || NAMELESS_VIDEO.test(title)) return { status: "no-title" };
 
   const concluded = { status: "ok", found: { title, ...found } } as const;
 
