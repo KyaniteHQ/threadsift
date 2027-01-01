@@ -40,7 +40,7 @@ export async function movedToFile(instance: Instance, id: number, text: string):
   assert.ok(columns !== null && key !== null && key !== undefined, "the text is placed in a file");
   const { db } = instance.core;
   const at = eq(items.id, id);
-  const parts = fetchedPartWrites(db, at, { postText: text });
+  const parts = fetchedPartWrites(db, at, { source: undefined, postText: text });
   await db.batch([db.update(items).set(columns).where(at), ...parts]);
 }
 

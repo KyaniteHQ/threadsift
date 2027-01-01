@@ -1,10 +1,15 @@
 import type { SuppliedPage } from "../contract/supplied-page.ts";
 import type { ArticleReading } from "./article.ts";
+import type { StructureLimits } from "./page-structure.ts";
 
 interface PageReads {
   readonly title: { readonly input: { readonly html: string }; readonly answer: string };
   readonly article: {
-    readonly input: { readonly html: string; readonly url: string };
+    readonly input: {
+      readonly html: string;
+      readonly url: string;
+      readonly limits: StructureLimits;
+    };
     readonly answer: ArticleReading;
   };
   readonly page: {
@@ -44,6 +49,7 @@ export interface PageReader {
 interface HtmlLimits {
   readonly bytes: number;
   readonly tags: number;
+  readonly structure: StructureLimits;
 }
 
 function withinTags(html: string, most: number): string {
@@ -63,7 +69,8 @@ export function pageReaderOver(limits: HtmlLimits, source: Readonly<PageSource>)
     maxHtmlBytes: limits.bytes,
     readablePart: (html) => withinTags(html, limits.tags),
     title: (html, deadline) => source.ask({ kind: "title", html }, deadline),
-    article: (html, url, deadline) => source.ask({ kind: "article", html, url }, deadline),
+    article: (html, url, deadline) =>
+      source.ask({ kind: "article", html, url, limits: limits.structure }, deadline),
     page: (page, deadline) => source.ask({ kind: "page", page }, deadline),
   };
 }

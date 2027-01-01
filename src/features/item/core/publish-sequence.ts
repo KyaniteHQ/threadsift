@@ -93,6 +93,7 @@ function sequenced(
       ...suppliedChanged(db, where, supplied),
       ...beforeParts,
       ...fetchedPartWrites(db, where, {
+        source: fields.source,
         title,
         author,
         community: shownCommunity(fields.community, link),
