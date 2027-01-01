@@ -33,6 +33,12 @@ export const LOGIN = {
   changed: "The owner key changed. Sign in with the new key.",
   failed: "Couldn’t sign in. Try again.",
   lost: "Reset owner key",
+  lostOverHttp:
+    "Threadsift accepted the sign-in, but this browser is signed out. Open Threadsift at an https address, then sign in.",
+  lostOnLoopback:
+    "Threadsift accepted the sign-in, but this browser is signed out. Sign in with another browser on this computer, or open Threadsift at an https address.",
+  lostOverHttps:
+    "Threadsift accepted the sign-in, but this browser is signed out. Allow cookies for this address, then sign in again.",
   signOutAllExpired:
     "This browser’s session had already ended, so other browsers may still be signed in. Sign in and press Sign out of every browser again.",
 } as const;
