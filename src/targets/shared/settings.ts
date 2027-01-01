@@ -36,17 +36,15 @@ export interface Settings {
 
 export const FlagSchema = z.enum(["true", "false"]);
 
+const DemoSchema = z.object({ THREADSIFT_DEMO_MODE: FlagSchema.default("false") });
+
 function unsetWhenEmpty(value: string | undefined): string | undefined {
   return value === "" ? undefined : value;
 }
 
-function isOn(flag: string | undefined): boolean {
-  return FlagSchema.default("false").parse(flag) === "true";
-}
-
 export function settingsOf(variables: SettingVariables): Settings {
   return {
-    demoMode: isOn(variables.THREADSIFT_DEMO_MODE),
+    demoMode: DemoSchema.parse(variables).THREADSIFT_DEMO_MODE === "true",
     setupCode: variables.SETUP_CODE,
     resetCode: variables.OWNER_RESET_CODE,
     publicOrigin: variables.THREADSIFT_PUBLIC_ORIGIN,

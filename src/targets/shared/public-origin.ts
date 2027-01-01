@@ -5,12 +5,15 @@ import {
 } from "../../core/contract/addresses.ts";
 import { BOT_RELEASE_ORIGIN } from "../../core/contract/bot-install-contract.ts";
 import { X_API_ORIGIN } from "../../core/contract/x-api-contract.ts";
+import { report } from "../../core/kernel/failure-log.ts";
 
 type OriginVariable = "THREADSIFT_PUBLIC_ORIGIN" | "THREADSIFT_X_API_ORIGIN";
 
 class OriginInvalid extends Error {}
 
 function invalidOrigin(variable: OriginVariable): OriginInvalid {
+  report("setting-invalid", { setting: variable });
+
   const loopback = new Intl.ListFormat("en", { type: "disjunction" }).format(LOOPBACK_HOSTNAMES);
 
   return new OriginInvalid(
@@ -45,6 +48,8 @@ export function botReleaseOriginOf(configured: string | undefined): string {
   const url = originOnlyUrl(configured);
 
   if (url === null || url.protocol !== "https:" || isRefusedHost(url.hostname)) {
+    report("setting-invalid", { setting: "THREADSIFT_BOT_RELEASE_ORIGIN" });
+
     throw new OriginInvalid(BOT_RELEASE_ORIGIN_INVALID);
   }
 

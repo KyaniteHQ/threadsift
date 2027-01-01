@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import { lookup } from "node:dns";
 import { request as httpRequest } from "node:http";
 import type { IncomingMessage, RequestOptions } from "node:http";
@@ -7,6 +8,7 @@ import { pipeline } from "node:stream";
 import type { Readable, Transform } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
+import { NOTHING } from "../../core/contract/nothing.ts";
 import { HOP_DEADLINE_MS } from "../../core/contract/request-waits.ts";
 import { reportFailure } from "../../core/kernel/failure-log.ts";
 import { NetworkFailure, REQUEST_HEADERS, withCallerHeaders } from "../../core/kernel/network.ts";
@@ -17,6 +19,8 @@ import type { Exchange } from "../shared/network-transport.ts";
 
 const ACCEPT_ENCODING = "gzip, deflate, br";
 const IDENTITY = "identity";
+// oxlint-disable-next-line unicorn/text-encoding-identifier-case -- a site writes this label with the dash.
+const AS_SENT: ReadonlySet<string> = new Set([IDENTITY, "", "none", "utf-8"]);
 
 const CONNECT_OPTIONS = {
   autoSelectFamilyAttemptTimeout: HOP_DEADLINE_MS,
@@ -24,6 +28,7 @@ const CONNECT_OPTIONS = {
 
 const DECODERS: ReadonlyMap<string, () => Transform> = new Map([
   ["gzip", createGunzip],
+  ["x-gzip", createGunzip],
   ["deflate", createInflate],
   ["br", createBrotliDecompress],
 ]);
@@ -76,6 +81,14 @@ function firstHeader(value: string | ReadonlyArray<string> | undefined): string 
   return [value].flat()[0] ?? null;
 }
 
+function utf8Address(header: string | null): string | null {
+  if (header === null) return null;
+
+  const bytes = Buffer.from(header, "latin1");
+
+  return isUtf8(bytes) ? bytes.toString("utf8") : header;
+}
+
 function encodingOf(response: IncomingMessage): string {
   return (response.headers["content-encoding"] ?? IDENTITY).trim().toLowerCase();
 }
@@ -83,7 +96,11 @@ function encodingOf(response: IncomingMessage): string {
 function decodedBody(response: IncomingMessage, encoding: string): Readable {
   const decoder = DECODERS.get(encoding)?.();
 
-  return decoder === undefined ? response : pipeline(response, decoder, () => {});
+  if (decoder === undefined) return response;
+
+  decoder.on("error", NOTHING);
+
+  return pipeline(response, decoder, NOTHING);
 }
 
 function exchange({
@@ -111,7 +128,7 @@ function exchange({
       (response) => {
         const encoding = encodingOf(response);
 
-        if (encoding !== IDENTITY && !DECODERS.has(encoding)) {
+        if (!AS_SENT.has(encoding) && !DECODERS.has(encoding)) {
           response.destroy();
           reject(new Error(`unsupported content-encoding ${encoding}`));
 
@@ -120,7 +137,11 @@ function exchange({
 
         resolve({
           status: response.statusCode ?? 0,
-          header: (name) => firstHeader(response.headers[name]),
+          header: (name) => {
+            const value = firstHeader(response.headers[name]);
+
+            return name === "location" ? utf8Address(value) : value;
+          },
           body: decodedBody(response, encoding),
         });
       },
