@@ -90,7 +90,28 @@ function hasSpan(rows: ReadonlyArray<Row>): boolean {
   );
 }
 
-export function fillTableSpans(document: Document): void {
+function unwrapTableForms(document: Document): void {
+  for (const form of document.querySelectorAll("table form")) {
+    if (form.parentElement?.matches("table, thead, tbody, tfoot, tr") === true) {
+      form.replaceWith(...form.childNodes);
+    }
+  }
+}
+
+function separateLayoutCells(document: Document): void {
+  for (const table of document.querySelectorAll("table")) {
+    if (table.querySelector("table") === null) continue;
+
+    for (const cell of rowsOf(table).flatMap(({ cells }) => cells)) {
+      const block = document.createElement("div");
+
+      block.append(...cell.childNodes);
+      cell.append(block);
+    }
+  }
+}
+
+function fillTableSpans(document: Document): void {
   let left = MAX_ADDED_CELLS;
 
   for (const table of document.querySelectorAll("table")) {
@@ -123,4 +144,10 @@ export function fillTableSpans(document: Document): void {
       }
     }
   }
+}
+
+export function readableTables(document: Document): void {
+  unwrapTableForms(document);
+  separateLayoutCells(document);
+  fillTableSpans(document);
 }

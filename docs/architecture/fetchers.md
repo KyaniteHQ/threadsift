@@ -19,7 +19,7 @@
 
 - Defuddle gets a `fetch` that refuses everything, because some of its extractors call the global `fetch` outside the guard.
 - The Worker build points `turndown` and `domino` at their Node builds, or workerd returns raw HTML.
-- Markdown has no merged cells, so Defuddle leaves a table that has one as HTML, and the Reader shows HTML as text. `fillTableSpans` splits such cells before Defuddle writes the Markdown, in the fetch and in the Extension's copy of the page. A table that is too large for it stays HTML, with all its words.
+- Markdown has no merged cells, so Defuddle leaves a table that has one as HTML, and the Reader shows HTML as text. `fillTableSpans` splits such cells before Defuddle writes the Markdown, in the fetch and in the Extension's copy of the page. A table that is too large for it stays HTML, with all its words. `readableTables` also takes a `<form>` out from between the rows, as a browser does, or Defuddle drops them, and keeps the words of neighbouring cells apart in a table that only lays out a page.
 - Defuddle also leaves `<sup>`, `<sub>`, drawings and the line breaks of a cell as HTML. `withoutTags` writes them as plain text, after the fetch and for a sent page, because the Extension uses Defuddle too. Raised text that Unicode has no letters for keeps a mark, such as `e^(2πi)`, or stands apart as words. It reads the Markdown tree, so a tag in code stays.
 - An Instance renders no pages. A page that needs JavaScript or a sign-in comes through the Extension.
 - A supplied page is never taken for Reddit, X, GitHub or a short link.

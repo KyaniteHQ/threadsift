@@ -130,6 +130,19 @@ describe("the parsers turn literal input into the values the library stores", ()
     assert.ok(postText.includes(table.join("\n")), postText);
   });
 
+  it("keeps the rows inside a form and the words of neighbouring cells of a layout table apart", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<table><form><tr><td>Plan</td><td>Price</td></tr></form><tr><td>Team</td><td>4</td></tr></table>
+      <table><tr><td>Left</td><td>Right</td></tr><tr><td><table><tr><td>a</td><td>b</td></tr></table></td></tr></table>
+      <p>${PARAGRAPH}</p></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes("| Plan | Price |\n| --- | --- |\n| Team | 4 |"), postText);
+    assert.ok(postText.includes("Left\n\nRight\n\n| a | b |"), postText);
+  });
+
   it("keeps the words of a table with merged cells that would grow far beyond its page", async () => {
     const page = HTML.replace(
       "</article>",
