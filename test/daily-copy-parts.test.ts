@@ -142,11 +142,12 @@ describe("a daily copy that is larger than one part", () => {
       assert.equal(sent(bucket, "PUT"), puts);
 
       const [path] = bucket.objects.keys();
-      const withParts = () => [...bucket.uploads.values()].filter(({ parts }) => parts.size > 0);
+      const withParts = () =>
+        [...bucket.uploads.values()].filter(({ parts }) => parts.size > 0).length;
 
       bucket.instead = () => null;
       await tickAfter(instance, HOUR_MS);
-      assert.deepEqual(withParts(), []);
+      assert.equal(withParts(), 0);
       assert.deepEqual([...bucket.objects.keys()], [path]);
       assert.equal(sent(bucket, "DELETE"), 0);
     },
