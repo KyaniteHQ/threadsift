@@ -8,8 +8,13 @@ const OPTIONS = SORT.options.map(({ id, label }) => ({ value: id, label }));
 
 export function SortSelect({
   sort,
+  labelHidden,
   pick,
-}: Readonly<{ sort: Settings["sort"]; pick: (key: SettingKey, id: string) => void }>) {
+}: Readonly<{
+  sort: Settings["sort"];
+  labelHidden: boolean;
+  pick: (key: SettingKey, id: string) => void;
+}>) {
   const change = useCallback(
     (next: string) => {
       pick(SORT.key, next);
@@ -18,6 +23,12 @@ export function SortSelect({
   );
 
   return (
-    <PlainSelect label={SORT.label} labelHidden options={OPTIONS} value={sort} onChange={change} />
+    <PlainSelect
+      label={SORT.label}
+      labelHidden={labelHidden}
+      options={OPTIONS}
+      value={sort}
+      onChange={change}
+    />
   );
 }

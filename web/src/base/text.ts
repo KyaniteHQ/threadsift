@@ -259,8 +259,7 @@ export const MATCH_SYSTEM_NOTES = {
   light: "Using Light now",
 } as const;
 
-export const SEARCH_LABEL = "Search items";
-export const SEARCH_PLACEHOLDER = "Search your library";
+export const SEARCH_LABEL = "Search your library";
 export const MESSAGES_LABEL = "Messages";
 export const SKIP_LABEL = "Skip to items";
 

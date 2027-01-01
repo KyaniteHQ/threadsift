@@ -317,6 +317,7 @@
     color: var(--muted);
   }
   .rd-contents ul {
+    color-scheme: dark;
     max-height: var(--rd-toc-h);
   }
   .rd-contents:not([data-column]) ul {

@@ -27,7 +27,7 @@ export function LibraryTools({
   const { library } = view;
   const known = filtering ?? (library.list.status === "loading" ? loadingFiltering(library) : null);
   const sort = isSearching(library.filters) ? null : (
-    <SortSelect sort={look.settings.sort} pick={look.pick} />
+    <SortSelect sort={look.settings.sort} labelHidden={!look.single} pick={look.pick} />
   );
 
   return (

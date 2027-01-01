@@ -68,8 +68,12 @@ function watchSections(
     show(nativeCurrent(nav, scroller) ?? sectionAt(scroller, locate()));
   };
 
+  const afterNextFrame = (): void => {
+    frame = requestAnimationFrame(measure);
+  };
+
   const schedule = (): void => {
-    if (frame === 0) frame = requestAnimationFrame(measure);
+    if (frame === 0) frame = requestAnimationFrame(afterNextFrame);
   };
 
   const resized = new ResizeObserver(schedule);
