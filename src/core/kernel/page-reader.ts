@@ -1,5 +1,6 @@
 import type { SuppliedPage } from "../contract/supplied-page.ts";
-import type { ArticleReading, StructureLimits } from "./article.ts";
+import type { ArticleReading } from "./article.ts";
+import type { StructureLimits } from "./page-structure.ts";
 
 interface PageReads {
   readonly title: { readonly input: { readonly html: string }; readonly answer: string };

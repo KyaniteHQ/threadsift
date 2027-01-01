@@ -4,19 +4,20 @@ import { z } from "zod";
 import { baseOf, replaceMedia } from "../contract/article-media.ts";
 import { fillTableSpans } from "../contract/article-tables.ts";
 import { collapsed } from "../contract/format.ts";
-import {
-  MAX_ARTICLE_DEPTH,
-  MAX_ARTICLE_TABLE_REREADS,
-  MAX_ARTICLE_TITLE,
-  MIN_ARTICLE_WORDS,
-} from "../contract/limits.ts";
+import { MAX_ARTICLE_TITLE, MIN_ARTICLE_WORDS } from "../contract/limits.ts";
 import { shortened } from "../contract/shortened.ts";
 import type { SuppliedPage } from "../contract/supplied-page.ts";
 import { articleWordCount, projectWithTree } from "../contract/text-projection.ts";
 import { wordCount } from "../contract/word-count.ts";
 import { MarkdownImageSchema, imagesIn, imagesInTree } from "./markdown-images.ts";
 import type { MarkdownNode } from "./markdown-images.ts";
-import { PageUnreadable } from "./page-unreadable.ts";
+import {
+  NO_STRUCTURE_LIMITS,
+  checkNestedTables,
+  checkPageStructure,
+  checkUnevenTables,
+} from "./page-structure.ts";
+import type { StructureLimits } from "./page-structure.ts";
 
 const ArticleReadingSchema = z.object({
   title: z.string(),
@@ -133,50 +134,6 @@ function assembled({
   };
 }
 
-export interface StructureLimits {
-  readonly totalDepth: number;
-  readonly images: number;
-}
-
-const NO_STRUCTURE_LIMITS: StructureLimits = {
-  totalDepth: Number.POSITIVE_INFINITY,
-  images: Number.POSITIVE_INFINITY,
-};
-
-function checkNestedTables(document: Document, most: number): void {
-  let reread = 0;
-
-  for (const table of document.querySelectorAll("table table")) {
-    reread += table.innerHTML.length;
-
-    if (reread > most) throw new PageUnreadable();
-  }
-}
-
-function checkPageStructure(document: Document, limits: StructureLimits): void {
-  let images = 0;
-  let totalDepth = 0;
-
-  function visit(parent: Document | Element, depth: number): void {
-    for (
-      let element = parent.firstElementChild;
-      element !== null;
-      element = element.nextElementSibling
-    ) {
-      totalDepth += depth;
-      if (element.localName.toLowerCase() === "img") images += 1;
-
-      if (depth > MAX_ARTICLE_DEPTH || totalDepth > limits.totalDepth || images > limits.images) {
-        throw new PageUnreadable();
-      }
-
-      visit(element, depth + 1);
-    }
-  }
-
-  visit(document, 1);
-}
-
 export async function readArticle(
   html: string,
   url: string,
@@ -184,12 +141,13 @@ export async function readArticle(
 ): Promise<ArticleReading> {
   const { document } = parseHTML(html);
   checkPageStructure(document, limits);
-  checkNestedTables(document, html.length * MAX_ARTICLE_TABLE_REREADS);
+  checkNestedTables(document, html.length);
 
   const pageTitle = titleIn(document);
 
   replaceMedia(document, baseOf(document, url));
   fillTableSpans(document);
+  checkUnevenTables(document);
 
   const { extractArticle } = await import("./article-extractor.ts");
   const result = await extractArticle(document, url);

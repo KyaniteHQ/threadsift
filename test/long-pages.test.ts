@@ -28,6 +28,12 @@ function nestedTables(count: number, innermost: string): string {
   </article></body></html>`;
 }
 
+function unevenTable(cells: number, rows: number): string {
+  const table = `<table><tr>${"<td>Key</td>".repeat(cells)}</tr>${"<tr><td>Value</td></tr>".repeat(rows)}</table>`;
+
+  return pageWith("").replace("<p>Last paragraph.", `${table}<p>Last paragraph.`);
+}
+
 describe("a long page", () => {
   afterAll(() => {
     container.stop();
@@ -67,6 +73,13 @@ describe("a long page", () => {
 
     assert.ok(postText.includes("The innermost branch."));
     assert.equal(postText.split("Branch").length - 1, 24);
+  });
+
+  it("is refused when its tables have more than a million cells to fill, and keeps an uneven table", async () => {
+    const { postText } = await readArticle(unevenTable(3, 1), URL_OF_PAGE);
+
+    assert.ok(postText.includes("| Key | Key | Key |\n| --- | --- | --- |\n| Value |  |  |"));
+    await assert.rejects(readArticle(unevenTable(1002, 1001), URL_OF_PAGE), PageUnreadable);
   });
 
   it("is refused when nested tables would make its text be read more than 10 times", async () => {
