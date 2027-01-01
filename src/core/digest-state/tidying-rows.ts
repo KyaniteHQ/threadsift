@@ -3,7 +3,9 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { UNDO_MS } from "../contract/tidying-contract.ts";
 import type { RecordedSteps, TidySteps } from "../contract/tidying-contract.ts";
+import { lastRunOf, seen } from "../jobs/scheduled-run.ts";
 import type { Database } from "../kernel/database.ts";
+import { itemTitle } from "../kernel/item-title.ts";
 import { DATABASE_NOW, among, inArray, listText, notInArray } from "../kernel/sql-expressions.ts";
 import { digests, items, tidiedItems, tidyings } from "../schema/schema.ts";
 import { digestOn, retitled, tagIdsInOrder } from "./digest-stored.ts";
@@ -65,24 +67,38 @@ export function tidyingRecorded(db: Database, { caller, steps, rows }: Readonly<
   ] as const;
 }
 
-export function standingTidyings(db: Database) {
+const DISMISSED_UNTIL = lastRunOf(
+  sql`iif(${tidyings.caller} is null, ${seen("tidied")}, ${seen("corrected")})`,
+);
+
+export function standingReads(db: Database) {
   const itemCount = db.$count(tidiedItems, eq(tidiedItems.tidyingId, tidyings.id));
   const standing = sql`${CAN_BE_UNDONE} and exists (select 1 from ${tidiedItems} where ${tidiedItems.tidyingId} = ${tidyings}.id)`;
+  const newest = inArray(
+    tidyings.id,
+    db
+      .select({ id: sql`max(${tidyings.id})` })
+      .from(tidyings)
+      .where(standing)
+      .groupBy(sql`${tidyings.caller} is null`),
+  );
+  const shown = and(newest, sql`${tidyings.id} > coalesce(${DISMISSED_UNTIL}, 0)`);
 
-  return db
-    .select({ id: tidyings.id, caller: tidyings.caller, steps: tidyings.steps, left: itemCount })
-    .from(tidyings)
-    .where(
-      inArray(
-        tidyings.id,
-        db
-          .select({ id: sql`max(${tidyings.id})` })
-          .from(tidyings)
-          .where(standing)
-          .groupBy(sql`${tidyings.caller} is null`),
-      ),
-    )
-    .orderBy(desc(tidyings.id));
+  return [
+    db
+      .select({ id: tidyings.id, caller: tidyings.caller, steps: tidyings.steps, left: itemCount })
+      .from(tidyings)
+      .where(shown)
+      .orderBy(desc(tidyings.id)),
+    db
+      .select({ tidyingId: tidiedItems.tidyingId, id: items.id, title: itemTitle() })
+      .from(tidyings)
+      .innerJoin(tidiedItems, eq(tidiedItems.tidyingId, tidyings.id))
+      .innerJoin(items, eq(items.id, tidiedItems.itemId))
+      .leftJoin(digests, digestOn("stored"))
+      .where(and(isNotNull(tidyings.caller), shown))
+      .orderBy(desc(items.id)),
+  ] as const;
 }
 
 function goingBack(id: number) {

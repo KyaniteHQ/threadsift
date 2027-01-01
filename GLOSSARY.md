@@ -103,7 +103,7 @@ One of up to 3 short labels a Digest, a Tidying or a Correction sets on an Item.
 _Avoid_: Label, keyword
 
 **Tidying**:
-A run in which the agent files Items under fewer and clearer Topics and Tags, at most once a day. An Item that had Tags keeps at least one. The library shows it with **Undo** for a limited time.
+A run in which the agent files Items under fewer and clearer Topics and Tags, at most once a day. An Item that had Tags keeps at least one. The library shows what it changed, with **Undo**, for a limited time or until the owner dismisses it.
 _Avoid_: Cleanup, merge, Proposals, reorganisation
 
 **Correction**:

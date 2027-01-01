@@ -45,7 +45,7 @@ const dismissRoute = createRoute({
   method: "post",
   path: "/api/library-notices/dismiss",
   middleware: OWNER,
-  description: `Dismiss a notice of \`GET /api/waiting-links\`, with the \`at\` it was shown with, so a later one of its kind shows again. ${accessNote(OWNER)}`,
+  description: `Dismiss a notice of \`GET /api/waiting-links\`, with the \`at\` it was shown with, so a later one of its kind shows again. \`tidied\` and \`corrected\` dismiss a run of \`GET /api/tidyings\`, with its \`id\` as \`at\`. ${accessNote(OWNER)}`,
   request: { body: jsonRequest(DismissNoticeSchema) },
   responses: {
     ...accessRefusals(OWNER),
