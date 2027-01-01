@@ -13,9 +13,12 @@ function endpointOf(configured: string): string | null {
 
 const BucketSettingsSchema = z.object({
   THREADSIFT_BACKUP_ENDPOINT: z.string().transform(endpointOf).pipe(z.string()),
-  THREADSIFT_BACKUP_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/u),
-  THREADSIFT_BACKUP_ACCESS_KEY_ID: z.string(),
-  THREADSIFT_BACKUP_SECRET_ACCESS_KEY: z.string(),
+  THREADSIFT_BACKUP_BUCKET: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/u),
+  THREADSIFT_BACKUP_ACCESS_KEY_ID: z.string().trim().min(1),
+  THREADSIFT_BACKUP_SECRET_ACCESS_KEY: z.string().trim().min(1),
 });
 
 export function copyDestinationOf(

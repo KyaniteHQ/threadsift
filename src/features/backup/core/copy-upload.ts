@@ -32,16 +32,19 @@ export async function uploadCopy(
   }
 
   const { keys, size } = zip;
+  const sending = new AbortController();
 
   try {
     await storeObject(network, bucket, run.copyUrl, {
       size,
-      body: () => sizedBody(zipStream(files, keys), size),
+      body: () => sizedBody(zipStream(files, keys, sending.signal), size),
     });
   } catch (error) {
     if (!(error instanceof CopyRefused)) throw error;
 
     return { writes: [endedExport(db, thisRun, "copy-refused")] };
+  } finally {
+    sending.abort();
   }
 
   return {

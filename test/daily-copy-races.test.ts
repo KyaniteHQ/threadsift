@@ -21,11 +21,14 @@ import {
   untilCopyEnds,
 } from "./copy-bucket-fixtures.ts";
 import { downloadedZip, exportedZip, readyExport } from "./export-restore-fixtures.ts";
+import { untilStoredFilesClosed } from "./instance-database.ts";
 import { Instance } from "./instance.ts";
 import { jobLoopIdle, paste } from "./library-fixtures.ts";
 import { restoredDone, startedRestore } from "./restore-fixtures.ts";
 
 const GOOD = "removing good";
+
+const NOBODY_LISTENS = "http://127.0.0.1:9";
 
 const JobsSchema = z.object({ export_id: z.number(), n: z.number() });
 
@@ -55,6 +58,23 @@ describe("a daily copy that something overtakes", () => {
     await tickAfter(instance, 0);
     assert.match(await untilCopyEnds(instance), / good$/u);
     assert.equal(bucket.requests.filter((line) => line.startsWith("PUT")).length, 1);
+  });
+
+  it("leaves no stored file open when the connection is gone before the upload starts", async (t) => {
+    const bucket = await fakeBucket(t);
+    const instance = await instanceCopyingTo(t, bucket);
+    const { network } = instance.core;
+    const request = network.request.bind(network);
+
+    await paste(instance, "large", { title: "Large" });
+    instance.database.exec("update items set post_text = ?", "A long line. ".repeat(100_000));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(network, "request").mockImplementation((url, init) =>
+      request(init?.method === "PUT" ? NOBODY_LISTENS : url, init),
+    );
+    await tickAfter(instance, 0);
+    assert.equal(await untilCopyEnds(instance), "failed open gave-up");
+    await untilStoredFilesClosed(instance.databaseFile);
   });
 
   it("leaves nothing in the bucket when X removes a post while it is on its way, also when it lands after its deletion and nobody is left to say so", async (t) => {

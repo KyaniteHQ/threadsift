@@ -3,6 +3,7 @@ import { AwsV4Signer } from "aws4fetch";
 import type { CopyBucket } from "../../../core/contract/daily-copy-contract.ts";
 import { EXPORT_SLICE_DEADLINE_MS } from "../../../core/contract/export-contract.ts";
 import { REQUEST_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
+import { report } from "../../../core/kernel/failure-log.ts";
 import type { Network } from "../../../core/kernel/network.ts";
 
 const UPLOAD_DEADLINE_MS = EXPORT_SLICE_DEADLINE_MS - 4 * REQUEST_DEADLINE_MS;
@@ -48,15 +49,15 @@ async function answered(
 
   await response.body?.cancel();
 
+  if (response.ok || (method === "HEAD" && response.status === NOT_FOUND)) return response;
+
+  report("daily-copy-bucket-refusal", { method, status: response.status });
+
   if (REFUSED_STATUSES.has(response.status)) {
     throw new CopyRefused(`The bucket refused ${method} with ${String(response.status)}`);
   }
 
-  if (!response.ok && !(method === "HEAD" && response.status === NOT_FOUND)) {
-    throw new Error(`The bucket answered ${method} with ${String(response.status)}`);
-  }
-
-  return response;
+  throw new Error(`The bucket answered ${method} with ${String(response.status)}`);
 }
 
 export async function storedLength(
@@ -66,7 +67,7 @@ export async function storedLength(
 ): Promise<string | null> {
   const response = await answered(network, bucket, { method: "HEAD", url });
 
-  return response.ok ? response.headers.get("content-length") : null;
+  return response.ok ? (response.headers.get("content-length") ?? "unknown") : null;
 }
 
 export async function storeObject(

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { afterAll, afterEach, beforeAll, describe, it, vi } from "vitest";
 
 import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
+import { exportFilesPrefix } from "../src/core/contract/file-keys.ts";
 import {
   downloadedManifest,
   firstLongText,
@@ -13,6 +14,7 @@ import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { imagesOf, postTextKey, storeImages } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { loggedAttempts, untilRetried } from "./job-fixtures.ts";
+import { jobLoopIdle } from "./library-fixtures.ts";
 import { whileHeld } from "./restore-fixtures.ts";
 import { refusal } from "./restoring-fixtures.ts";
 
@@ -112,6 +114,46 @@ describe("one Export exists at a time and a stopped slice is retried, then given
       [await downloaded(), await inState("running"), await inState("failed")],
       [200, 404, 404],
     );
+  });
+
+  it("refuses a second one while it runs, and once deleted does not come back when its slice ends", async () => {
+    await removeShown();
+
+    const { files } = instance.core;
+    const put = files.put.bind(files);
+    const reached = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
+
+    vi.spyOn(files, "put").mockImplementationOnce(async (piece, bytes) => {
+      reached.resolve();
+      await released.promise;
+      await put(piece, bytes);
+    });
+    assert.equal((await instance.send("POST", "/api/export")).status, 202);
+    await reached.promise;
+
+    const running = await status();
+
+    assert.ok(running.state === "running", running.state);
+    assert.equal((await instance.send("POST", "/api/export")).status, 409);
+    assert.deepEqual(await status(), running);
+    assert.equal((await remove(running.id)).status, 204);
+    assert.equal((await status()).state, "none");
+    released.resolve();
+    await jobLoopIdle(instance);
+    assert.equal((await status()).state, "none");
+  });
+
+  it("breaks its download off when a stored piece of the zip is gone", async () => {
+    const { id } = await readyExport(instance);
+    const { files } = instance.core;
+    const { keys } = await files.list(exportFilesPrefix(id), null, 10);
+
+    await files.delete(keys.filter((piece) => piece.includes("/tail-")));
+
+    const answer = await instance.request(`/api/export/${String(id)}/download`);
+
+    await assert.rejects(answer.arrayBuffer(), /is missing/u);
   });
 
   it("fails with gave-up after two rounds of 3 attempts at a slice that cannot ask the store for a file", async () => {

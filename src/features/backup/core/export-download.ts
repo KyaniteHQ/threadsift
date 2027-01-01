@@ -1,3 +1,4 @@
+import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 
 type Controller = ReadableStreamDefaultController<Uint8Array>;
@@ -16,6 +17,7 @@ async function opened(
 export function zipStream(
   files: Pick<FileStore, "get">,
   keys: ReadonlyArray<string>,
+  sending?: AbortSignal,
 ): ReadableStream<Uint8Array> {
   let next = 0;
   let cancelled = false;
@@ -55,11 +57,14 @@ export function zipStream(
     controller.enqueue(value);
   };
 
-  return new ReadableStream<Uint8Array>({
-    pull,
-    cancel: async (reason) => {
-      cancelled = true;
-      await current?.cancel(reason);
-    },
+  const stop = async (reason?: unknown): Promise<void> => {
+    cancelled = true;
+    await current?.cancel(reason);
+  };
+
+  sending?.addEventListener("abort", () => {
+    void bestEffort({ event: "export-object-not-closed", fields: {} }, stop);
   });
+
+  return new ReadableStream<Uint8Array>({ pull, cancel: stop });
 }
