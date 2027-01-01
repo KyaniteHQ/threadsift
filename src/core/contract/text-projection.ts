@@ -334,11 +334,11 @@ const SPACE_TO_COLLAPSE = /^ | $| {2}|(?<!\n)\n(?!\n)/mu;
 export function projectText(markdown: string): string {
   if (
     !NON_PROSE.test(markdown) &&
-    !NON_WORD_HYPHEN.test(markdown) &&
+    (!markdown.includes("-") || !NON_WORD_HYPHEN.test(markdown)) &&
     !LIST_OR_LINK.test(markdown) &&
     !SPACE_TO_COLLAPSE.test(markdown)
   ) {
-    return markdown.trim().replaceAll(/\n{2,}/gu, BLOCK_BREAK);
+    return markdown.includes("\n") ? markdown.trim().replaceAll(/\n{2,}/gu, BLOCK_BREAK) : markdown;
   }
 
   return textOf(cellsIn(PROCESSOR.runSync(PROCESSOR.parse(markdown))));
