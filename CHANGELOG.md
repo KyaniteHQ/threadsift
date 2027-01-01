@@ -298,6 +298,7 @@
 
 ### Security
 
+- Database query errors no longer include the values passed to the query, which can contain saved text.
 - The browser now refuses any script text that code writes into the page (Trusted Types), and the camera, microphone, location and other device features that Threadsift does not use. What it refuses goes to your Instance's log as `browser-report`, without queries or foreign addresses.
 - Signing out also clears the browser's stored copies of the Instance's pages, so Back shows none of them.
 - On Cloudflare the Instance tells browsers to use HTTPS only, for a year. A container does not, because the setting would also reach other apps on the same host name; set it in your proxy.

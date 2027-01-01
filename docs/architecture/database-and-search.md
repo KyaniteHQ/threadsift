@@ -5,21 +5,10 @@
 - D1 has no interactive transaction, so a write of several statements is one `db.batch()`.
 - A guarded batch starts with an insert into `guards` whose failed CHECK aborts it. Put `restoreGuard` first. `addedWithinBudget` puts the budget check and the count right before the insert of one Item. `groupWithinBudget` counts before the inserts of a group and checks after them.
 - After a refusal, trust it and do not read the condition again, because it can have changed since. Rethrow any other error, because a batch whose answer was lost may have committed.
-- Read only the innermost error. The message of the Drizzle wrapper holds the bound parameters, which are saved content.
-- A raw `db.run(sql)` fails inside a D1 batch.
+- Read only the innermost error. Keep Drizzle’s `paramsInErrors` off so query errors omit bound values, which can include saved content.
+- A D1 batch accepts raw `db.run(sql)` statements.
 - A batch that several modules write to is a set of named Changes, sent by `commit` in `src/core/library-hold/change.ts`. A Change holds its statements and the function that reads their results. `before` holds each statement that reads rows another Change writes, and every `before` runs ahead of all `writes`. Between Changes no order counts; where it does, join them with `sequence`. Inside one Change the order is its owner's.
 - Read a result with `resultsOf(writes, results)` and the statement it belongs to, never by its position. A function that builds statements for another module also returns what reads their results. A statement that needs `changes()` is built together with the write it counts.
-
-## Drizzle is patched
-
-`patches/drizzle-orm@0.45.4.patch` makes Drizzle build statements and read results faster, because both took a large part of the time on Node (building over 40% of an import):
-
-- It remembers the kind of each class instead of walking its parents for every part of every statement.
-- It writes the text and the parameters of a statement into one result in one pass, instead of building a result for each part and joining them.
-- It makes the fixed text of each `sql` template once.
-- It works out how to read each column of a result once, not again for each row.
-
-Drizzle 1.0 has the first idea built in, so delete the patch with the move to it, and measure the others again. For an update within 0.45, make the patch again with `pnpm patch`.
 
 ## D1 limits that shape queries
 
@@ -32,13 +21,14 @@ In a D1 batch, give repeated column names an alias (`.as()`), or D1 silently col
 ## Migrations
 
 - Open a migration with the first four statements of `0008_highlight_note.sql`. They refuse to run during a Restore, end each open Export with its job, and empty `library_changes`.
-- Delete the previous snapshot when you generate one. Each file applies whole or not at all, and D1 allows it 30 seconds.
+- `pnpm exec drizzle-kit generate --name <name>` drafts `migration.sql` and `snapshot.json` in `migrations/meta/<time>_<name>/`. Read the SQL before moving it to `migrations/` under the next four-digit number, such as `0013_<name>.sql`. Set `NEWEST_MIGRATION` to that filename for the Daily copy. Delete the previous snapshot folder. Run `pnpm exec drizzle-kit generate` again and expect “No schema changes”.
+- Add `STRICT` by hand to each new `CREATE TABLE`. Drizzle neither writes it nor records it in the snapshot, so generation cannot catch its absence.
+- D1 applies each file whole or not at all and allows it 30 seconds.
 - A rebuild of a table with AUTOINCREMENT carries over its mark in `sqlite_sequence`, or deleted ids are given out again.
 - A rebuild also drops the triggers of the table, so create them again.
 - Never rebuild `items`: the delete of the old table runs every cascade that hangs on it. So `items.reading_progress` stays, always null, because a table CHECK names it, and the CHECK of `thread_comments` still names Reddit.
 - D1 refuses `ALTER TABLE ... DROP CONSTRAINT` and `ADD CONSTRAINT`, so a column that a table CHECK names can go only with a rebuild.
 - SQLite's `length()` and `GLOB` stop at a NUL, so a migration that checks stored text measures a copy with the NULs replaced. `replace` with `char(0)` changes nothing and `substr` ends at the NUL, so the prompt of a Digest takes a text with a NUL whole (`digest-input.ts`) and drops the NULs in code.
-- drizzle-kit ends a CHECK at its first `;` in the SQL it writes. Take the whole expression from the snapshot.
 - Give a column a DEFAULT only when an insert leaves it out. Otherwise the database accepts a row that forgot the value.
 
 ## Deploying beside the previous release

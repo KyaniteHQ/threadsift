@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { getColumnTable, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
@@ -65,7 +65,7 @@ function claimOf<Kind extends JobKind>(kind: Kind, job: ClaimedRow): ClaimOf<Kin
 }
 
 function inputHolds(input: Readonly<InputFact>, job: ClaimedItemJob) {
-  return sql`exists (select 1 from ${input.key.table} where ${input.key} = ${job.itemId} and ${input.version} is ${job.attemptGeneration})`;
+  return sql`exists (select 1 from ${getColumnTable(input.key)} where ${input.key} = ${job.itemId} and ${input.version} is ${job.attemptGeneration})`;
 }
 
 export function defineJob<Kind extends JobKind>(

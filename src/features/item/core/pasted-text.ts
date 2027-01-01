@@ -54,7 +54,7 @@ function currentText(db: Database, itemId: number, text: string | null) {
       same: sql<boolean>`${items.postText} is ${text}`.mapWith(Boolean),
       generation: items.generation,
       revision: itemRevisions.revision,
-      supplied: sql<boolean>`${HOLDS_POST}`.mapWith((held) =>
+      supplied: sql<number>`${HOLDS_POST}`.mapWith((held) =>
         held === 1 ? DROP_SUPPLIED : KEEP_SUPPLIED,
       ),
     })

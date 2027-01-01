@@ -1,10 +1,11 @@
 import { mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { StatementSync } from "node:sqlite";
+import type { SQLOutputValue, StatementSync, StatementResultingChanges } from "node:sqlite";
 import { setImmediate } from "node:timers";
 
-import type { AsyncBatchRemoteCallback, RemoteCallback } from "drizzle-orm/sqlite-proxy";
+import { nodeSQLiteCodecs } from "drizzle-orm/node-sqlite";
+import type { SqliteProxyExecutors, SqliteProxyBatchItem } from "drizzle-orm/sqlite-proxy";
 import { drizzle } from "drizzle-orm/sqlite-proxy";
 import { z } from "zod";
 
@@ -72,10 +73,22 @@ function applyMigrations(sqlite: DatabaseSync, migrationsDir: string): void {
   }
 }
 
+type RowMode = SqliteProxyBatchItem["rowMode"];
+type ObjectRow = Record<string, SQLOutputValue>;
+type ArrayRow = Array<SQLOutputValue>;
+type QueryResult =
+  | StatementResultingChanges
+  | ArrayRow
+  | ObjectRow
+  | undefined
+  | Array<ArrayRow | ObjectRow>;
+type Params = ReadonlyArray<unknown>;
+
 interface RemoteQuery {
   readonly sql: string;
-  readonly params: ReadonlyArray<unknown>;
-  readonly method: "run" | "all" | "values" | "get";
+  readonly params: Params;
+  readonly method: SqliteProxyBatchItem["method"];
+  readonly rowMode?: RowMode;
 }
 
 function unkeyableColumns(statement: StatementSync): string | null {
@@ -144,7 +157,6 @@ class Connection {
 
     const statement = this.sqlite.prepare(sql);
     const prepared = { statement, unkeyable: unkeyableColumns(statement) };
-    statement.setReturnArrays(true);
 
     const [oldest] = this.kept.keys();
     if (this.kept.size >= STATEMENTS_KEPT && oldest !== undefined) this.kept.delete(oldest);
@@ -153,22 +165,27 @@ class Connection {
     return prepared;
   }
 
-  private execute({ statement }: Prepared, { sql, params, method }: Readonly<RemoteQuery>) {
+  private execute(
+    { statement }: Prepared,
+    { sql, params, method, rowMode }: Readonly<RemoteQuery>,
+  ) {
     const bound = SqlParamsSchema.parse(params);
 
     if (boundSize(bound) > BOUND_KEPT) this.kept.delete(sql);
 
-    if (method === "run") {
-      statement.run(...bound);
+    if (method === "run") return statement.run(...bound);
 
-      return { rows: [] };
-    }
+    statement.setReturnArrays(rowMode !== "object");
 
     if (method === "get") {
-      throw new Error("The sqlite-proxy get method is not supported; use all");
+      const row = statement.get(...bound);
+
+      return rowMode === "object" && row !== undefined ? { ...row } : row;
     }
 
-    return { rows: statement.all(...bound) };
+    const rows = statement.all(...bound);
+
+    return rowMode === "object" ? rows.map((row) => ({ ...row })) : rows;
   }
 }
 
@@ -202,12 +219,35 @@ function sharingTheThread(): Take {
   };
 }
 
-function proxyTo(connection: Connection, take: Take): RemoteCallback {
-  return (sql, params, method) => take(() => connection.query({ sql, params, method }));
-}
+function executorsOf(connection: Connection, take: Take): SqliteProxyExecutors {
+  function all(sql: string, params: Params, rowMode?: "array"): Promise<Array<ArrayRow>>;
+  function all(sql: string, params: Params, rowMode: "object"): Promise<Array<ObjectRow>>;
+  function all(
+    sql: string,
+    params: Params,
+    rowMode?: RowMode,
+  ): Promise<Array<ArrayRow | ObjectRow>>;
+  function all(sql: string, params: Params, rowMode?: RowMode): Promise<QueryResult> {
+    return take(() => connection.query({ sql, params, method: "all", rowMode }));
+  }
 
-function batchTo(connection: Connection, take: Take): AsyncBatchRemoteCallback {
-  return (queries) => take(() => connection.batch(queries));
+  function get(sql: string, params: Params, rowMode?: "array"): Promise<ArrayRow | undefined>;
+  function get(sql: string, params: Params, rowMode: "object"): Promise<ObjectRow | undefined>;
+  function get(
+    sql: string,
+    params: Params,
+    rowMode?: RowMode,
+  ): Promise<ArrayRow | ObjectRow | undefined>;
+  function get(sql: string, params: Params, rowMode?: RowMode): Promise<QueryResult> {
+    return take(() => connection.query({ sql, params, method: "get", rowMode }));
+  }
+
+  return {
+    run: (sql, params) => take(() => connection.query({ sql, params, method: "run" })),
+    all,
+    get,
+    batch: (queries) => take(() => connection.batch(queries)),
+  };
 }
 
 const BUSY_TIMEOUT_MS = 5000;
@@ -237,7 +277,8 @@ export function openDatabase(file: string, migrationsDir: string): OpenDatabase 
   sqlite.exec(CONNECTION_SETTINGS);
   applyMigrations(sqlite, migrationsDir);
   const connection = new Connection(sqlite);
-  const databaseOf = (take: Take) => drizzle(proxyTo(connection, take), batchTo(connection, take));
+  const databaseOf = (take: Take) =>
+    drizzle(executorsOf(connection, take), { codecs: nodeSQLiteCodecs });
 
   return {
     db: databaseOf(atOnce),

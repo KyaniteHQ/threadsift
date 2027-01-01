@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { sql } from "drizzle-orm";
-import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
+import { SQLiteDialect } from "drizzle-orm/sqlite-core";
 import { it } from "vitest";
 
 import { inArray, notInArray } from "../src/core/kernel/sql-expressions.ts";
@@ -32,7 +32,7 @@ it("types a list of any length as an error, and passes a list written out to dri
 
   assert.equal(open.length, 5);
   assert.deepEqual(
-    bounded.map((condition) => new SQLiteSyncDialect().sqlToQuery(condition).params),
+    bounded.map((condition) => new SQLiteDialect().sqlToQuery(condition).params),
     [[1, 2], ["reader"], []],
   );
 });

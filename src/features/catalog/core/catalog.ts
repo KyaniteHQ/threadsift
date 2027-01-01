@@ -13,7 +13,7 @@ import { CATALOG_NAME_LIMIT } from "./catalog-budget.ts";
 
 function topNames(
   db: Database,
-  table: Readonly<SQLWrapper>,
+  table: typeof topics | typeof tags,
   inUse: SQL,
   uses: Readonly<SQLWrapper>,
 ) {

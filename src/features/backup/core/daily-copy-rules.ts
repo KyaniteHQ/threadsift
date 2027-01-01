@@ -1,7 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import journal from "../../../../migrations/meta/_journal.json" with { type: "json" };
 import {
   COPY_KEPT_LONGER_MS,
   COPY_KEPT_MS,
@@ -15,7 +14,7 @@ import { exportRuns } from "../../../core/schema/schema.ts";
 import type { ExportRow } from "../../../core/schema/schema.ts";
 import { NEWEST_APPLIED, buildLayout } from "./export-format.ts";
 
-const NEWEST_MIGRATION = `${String(journal.entries.at(-1)?.tag)}.sql`;
+export const NEWEST_MIGRATION = "0012_stored_facts.sql";
 
 export const DATABASE_IS_OF_THIS_BUILD = sql`${NEWEST_APPLIED} = ${NEWEST_MIGRATION}`;
 

@@ -72,6 +72,10 @@ it("keeps every write it answered, and no half of one, when the process is kille
 it("syncs the write-ahead log at each commit, so that a power cut loses no answered write", async () => {
   using database = instanceDatabase();
 
-  await expect(database.db.all(sql`pragma journal_mode`)).resolves.toStrictEqual([["wal"]]);
-  await expect(database.db.all(sql`pragma synchronous`)).resolves.toStrictEqual([[2]]);
+  await expect(database.db.all(sql`pragma journal_mode`)).resolves.toStrictEqual([
+    { journal_mode: "wal" },
+  ]);
+  await expect(database.db.all(sql`pragma synchronous`)).resolves.toStrictEqual([
+    { synchronous: 2 },
+  ]);
 });

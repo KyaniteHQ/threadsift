@@ -124,9 +124,9 @@ it("keeps a restored Digest ahead of its Item out of AI tasks until replaced", a
   assert.ok(pick.kind === "read");
   const guards = (instance: Instance) =>
     instance.core.db.all(
-      sql`select ${versionsHold({ source: versionOf(pick.source), sent: pick.candidates.map(versionOf) })}`,
+      sql`select ${versionsHold({ source: versionOf(pick.source), sent: pick.candidates.map(versionOf) })} as holds`,
     );
-  assert.deepEqual(await guards(source), [[1]]);
+  assert.deepEqual(await guards(source), [{ holds: 1 }]);
   source.database.exec("update digests set generation = generation + 1 where item_id = ?", c);
   source.database.exec("update items set generation = generation + 1 where id = ?", b);
   const target = await fresh(t);
@@ -141,7 +141,7 @@ it("keeps a restored Digest ahead of its Item out of AI tasks until replaced", a
       guards: await guards(target),
     };
   };
-  assert.deepEqual(await inputs(), { candidates: [b], source: "absent", guards: [[0]] });
+  assert.deepEqual(await inputs(), { candidates: [b], source: "absent", guards: [{ holds: 0 }] });
   assert.equal(await paste(target, "third", { title: "Replacement" }), c);
-  assert.deepEqual(await inputs(), { candidates: [b, c], source: "read", guards: [[0]] });
+  assert.deepEqual(await inputs(), { candidates: [b, c], source: "read", guards: [{ holds: 0 }] });
 });
