@@ -35,6 +35,7 @@ interface PlannedRead {
   readonly item: NotedItem;
   readonly commentNodes: () => ReadonlyArray<CommentNode>;
   readonly postTextKey: string | null;
+  readonly textGone: boolean;
   readonly storedFiles: ReadonlyArray<
     Readonly<{ key: string | null; location: string | null; size: number | null }>
   >;
@@ -49,6 +50,7 @@ export interface StoredFile {
 export interface ItemFilePlan {
   readonly note: ItemNoteInput;
   readonly postText: Readonly<{ key: string; text: string }> | null;
+  readonly goneText: string | null;
   readonly stored: ReadonlyArray<StoredFile>;
 }
 
@@ -96,6 +98,7 @@ export function itemFilePlan({
   item,
   commentNodes,
   postTextKey,
+  textGone,
   storedFiles,
 }: Readonly<PlannedRead>): PlannedItemFiles {
   const { id, postText } = item;
@@ -103,7 +106,7 @@ export function itemFilePlan({
     isRestorableFile(key, kind, String(id)) && parseFileKey(key) === null;
   const textKey = postTextKey !== null && unstorable(postTextKey, "post-text") ? null : postTextKey;
 
-  if (textKey !== null && (postText === null || !ownedBy(id, textKey))) {
+  if (textKey !== null && ((postText === null && !textGone) || !ownedBy(id, textKey))) {
     return { kind: "missing", key: textKey };
   }
 
@@ -119,6 +122,7 @@ export function itemFilePlan({
     plan: {
       note: noteInputOf(item, commentNodes(), stored),
       postText: textKey === null || postText === null ? null : { key: textKey, text: postText },
+      goneText: textGone ? textKey : null,
       stored,
     },
   };

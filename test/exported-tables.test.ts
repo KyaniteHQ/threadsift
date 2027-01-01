@@ -44,7 +44,7 @@ describe("a Restore that starts on an Instance without Items", () => {
     await settledRestore(instance, ["cancelled"]);
   };
 
-  const refusedAndKept = async (table: string) => {
+  const startBeside = async (table: string) => {
     const path = await uploaded();
     const id = plantedRow(instance, table);
     const { status, body } = await instance.send("POST", `${path}/start`);
@@ -57,10 +57,14 @@ describe("a Restore that starts on an Instance without Items", () => {
     await cancelled(path);
     removed(table, id);
 
-    return refused && kept;
+    if (refused) return kept ? "refused, and it stays" : "refused, and it is gone";
+
+    return status === 202 && !kept
+      ? "started, and it is cleared"
+      : `${String(status)}, kept ${String(kept)}`;
   };
 
-  it("is accepted while every table is empty, and refused beside a row of any table that can hold one, which stays", async () => {
+  it("is accepted while every table is empty and beside what an emptied library leaves, which it clears, and refused beside any other row, which stays", async () => {
     const path = await uploaded();
     const control = await instance.send("POST", `${path}/start`);
 
@@ -73,14 +77,18 @@ describe("a Restore that starts on an Instance without Items", () => {
         ? []
         : [table],
     );
-    const missed: Array<string> = [];
+    const outcomes: Record<string, string> = {};
 
-    for (const table of free) {
-      if (!(await refusedAndKept(table))) missed.push(table);
-    }
+    for (const table of free) outcomes[table] = await startBeside(table);
 
-    assert.ok(free.length > 0);
-    assert.deepEqual(missed, []);
+    assert.deepEqual(outcomes, {
+      items: "refused, and it stays",
+      topics: "started, and it is cleared",
+      tags: "started, and it is cleared",
+      imports: "started, and it is cleared",
+      bookmark_window: "started, and it is cleared",
+      waiting_links: "refused, and it stays",
+    });
   });
 });
 

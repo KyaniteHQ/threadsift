@@ -32,6 +32,8 @@ export const EXPORT_TEXT = {
     "Your browser shows the download’s progress. An interrupted download has to start over.",
   refused:
     "No instance can restore this zip, because it holds something a restore doesn’t take. This is usually a very long repository description. Delete the item, then export again.",
+  incomplete:
+    "A restore of this zip leaves out a saved text or image, because its file is missing or too large. Paste the item’s link again, or save its page again with the browser extension, then export again. If this message stays, delete the item.",
   running: "Exporting…",
   ready: "Export ready",
   startFailed:

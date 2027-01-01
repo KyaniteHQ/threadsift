@@ -137,6 +137,10 @@
 - A shared or listed link keeps a closing bracket that belongs to it, as in `https://en.wikipedia.org/wiki/Mercury_(planet)`.
 - An issue, a pull request or a file in a public GitHub repository is saved with its own text, where it got the README and the stars of its repository. To repair an Item saved before, save its link again. A page in a private repository is still saved as a link without text.
 - Short links of 13 more services, such as `amzn.to`, `goo.gl` and `spoti.fi`, are opened to the page they lead to before they are saved.
+- A page with more than 8 MiB of text is saved with its title only, and an Item that held a text keeps it. Before, the Export held such a text and a Restore dropped it without a word.
+- One stored text or image that is lost no longer stops every Export. The Export finishes and names the Items that miss a file. A Daily copy still counts as failed then, and says which Items it is about.
+- A library whose Items you deleted all takes a Restore again. Topics, Tags and the places of an import that no Item uses are cleared when the Restore starts.
+- `newest-notes.txt` in an Export says which folder holds the newest note of an Item that changed while the Export ran.
 - A screen reader no longer reads a saved text in another language with an English voice. The Reader and the library name the language of each new Digest and of the post it was made from, and say that the language is unknown for older Digests, Digests that a bot sent, comments and notes. Item answers of the API carry it in `digestLanguage` and `postLanguage`.
 - A long list of links is not lost when its page closes before the end. When you open Threadsift again in that browser, a card says how far it came and offers to send the rest.
 - **Delete** followed by closing or reloading the tab deletes the Item. Before, the delete was dropped without a word. Of two related Items that you delete just before that, the second can stay.
