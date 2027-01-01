@@ -115,7 +115,7 @@ An Instance reports no build, and its image label `org.opencontainers.image.vers
    git ls-tree --name-only <commit>:migrations | grep '\.sql$' | tail -n 1
    ```
 
-   The names match when the container runs that commit. An older name means an older build. A newer name means a newer build, or a rollback after a newer one migrated the database. A match only bounds the build, so the digest decides.
+   The names match when the container runs that commit. Compare numbers only within one baseline. Numbering restarted at `0000_baseline.sql`, after `0012_stored_facts.sql`. Within that series an older name means an older build. A newer name means a newer build, or a rollback after a newer one migrated the database. A match only bounds the build, so the digest decides.
 
 ### The live demo Worker
 

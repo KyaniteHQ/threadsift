@@ -47,7 +47,7 @@ function seed(instance: Instance): void {
   instance.database.exec("update items set topic_id = id");
   instance.database.script(`
     ${NUMBERS} insert into highlights (item_id, exact, prefix, suffix, hint, created_at, status)
-    select i, 'kept', '', '', 0, i, 'lost' from n;`);
+    select i, 'kept', '', '', 0, i, 'gone' from n;`);
 }
 
 type Parameter = z.infer<typeof ParametersSchema>[number];
@@ -88,6 +88,20 @@ describe("a page of a long list costs a page, not the library", () => {
 
     return { page, statements };
   }
+
+  it("finds New Items by the To read index on both pages", async () => {
+    using database = new DatabaseSync(instance.databaseFile, { readOnly: true });
+    const path = "/api/v1/items?view=to-read";
+    const first = await pageOf(path);
+    assert.ok(first.page.next !== null);
+    const later = await pageOf(`${path}&cursor=${encodeURIComponent(first.page.next)}`);
+    for (const { statements } of [first, later]) {
+      const plans = statements
+        .filter((statement) => /order by/iu.test(statement))
+        .flatMap((statement) => database.prepare(`explain query plan ${statement}`).all());
+      assert.match(JSON.stringify(plans), /SEARCH .*items_opened_saved_at_id .*opened=/u);
+    }
+  });
 
   it("answers every documented list from an index, in every order that it offers", async () => {
     const { paths } = DocumentSchema.parse(

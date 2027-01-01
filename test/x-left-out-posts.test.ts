@@ -73,7 +73,7 @@ describe("a quoted post that a newer version of the post left out", () => {
       await instance.settledItem(itemId);
     };
 
-    return { itemId, quoted, answered, digestedAgain };
+    return { itemId, quoted, answered, digestedAgain, paste, value };
   };
 
   const marks = (itemId: number) =>
@@ -141,6 +141,69 @@ describe("a quoted post that a newer version of the post left out", () => {
     });
     assert.deepEqual(marks(itemId), []);
     assert.equal(instance.database.rowCount("thread_comments", "id = ?", answered), 0);
+  });
+
+  it("still withdraws the lost Highlight after a Kept comment cost the Item its Digest", async () => {
+    const { itemId, quoted, answered, digestedAgain } = await leftOut(["quoted words"], "kept");
+    await digestedAgain();
+    await reported(answered, "delete");
+    assert.deepEqual(counts(itemId), [0, 1]);
+    assert.equal(marks(itemId).length, 1);
+    await reported(quoted, "delete");
+    assert.deepEqual(marks(itemId), []);
+    assert.deepEqual(counts(itemId), [0, 0]);
+  });
+
+  it("remembers a post left out while only a Highlight holds its words", async () => {
+    next += 100n;
+    const id = String(next);
+    const quoted = String(next - 1n);
+    const { saved } = xClient(instance);
+    const value = thread([], { id, text: OWN });
+    const url = xAddressOf(id);
+    const { id: itemId } = await saved({
+      url,
+      content: JSON.stringify(withQuote(value, quoted, QUOTED)),
+    });
+    await instance.settledItem(itemId);
+    await marked(instance, itemId, (await instance.detail(itemId)).postText ?? "", "quoted words");
+    assert.deepEqual(counts(itemId), [0, 0]);
+    await saved({ url, content: JSON.stringify(value) });
+    await instance.settledItem(itemId);
+    assert.deepEqual(counts(itemId), [0, 1]);
+    assert.equal(marks(itemId)[0]?.status, "gone");
+    await reported(quoted, "delete");
+    assert.deepEqual(marks(itemId), []);
+  });
+
+  it("removes visible and left-out posts together and keeps other left-out ids", async () => {
+    const { itemId, quoted, paste, value } = await leftOut(["quoted words"]);
+    const visible = String(next - 2n);
+    const other = String(next - 3n);
+    await xClient(instance).saved({
+      ...paste,
+      content: JSON.stringify(withQuote(value, visible, "Visible words.")),
+    });
+    await instance.settledItem(itemId);
+    await marked(instance, itemId, (await instance.detail(itemId)).postText ?? "", "Visible words");
+    for (const id of [visible, other]) {
+      instance.database.exec("insert into digest_x_posts (item_id, id) values (?, ?)", itemId, id);
+    }
+    const deleted = [visible, quoted].map((id) => ({ id, action: "delete" as const }));
+    assert.deepEqual(await appliedUnderLease(instance, deleted, Date.now()), {
+      kind: "applied",
+      removed: 2,
+      refreshed: 0,
+    });
+    assert.deepEqual(marks(itemId), []);
+    assert.deepEqual(
+      instance.database.rows(
+        z.object({ id: z.string() }),
+        "select id from digest_x_posts where item_id = ?",
+        itemId,
+      ),
+      [{ id: other }],
+    );
   });
 
   it("counts once when it is stored as a reply too", async () => {

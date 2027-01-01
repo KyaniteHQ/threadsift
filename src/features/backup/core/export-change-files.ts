@@ -59,6 +59,12 @@ function linkFrom(pass: Readonly<Pass>, logged: Logged) {
     `${"../".repeat(image.split("/").length + 1)}${holderOf(pass, logged.get(image))}${image}`;
 }
 
+function withFile(pass: Readonly<Pass>): Pass {
+  return pass.filePasses.at(-1) === pass.pass
+    ? pass
+    : { ...pass, filePasses: [...pass.filePasses, pass.pass] };
+}
+
 async function notes(
   slice: Readonly<ChangeSlice>,
   planOf: ItemPlanner,
@@ -78,7 +84,13 @@ async function notes(
     return { changes: pass, paused: true };
   }
 
-  return notes(slice, planOf, { ...pass, after: id }, rest, logged);
+  return notes(
+    slice,
+    planOf,
+    { ...(note === null ? pass : withFile(pass)), after: id },
+    rest,
+    logged,
+  );
 }
 
 export async function notesStage(
@@ -189,7 +201,7 @@ async function files(
     slice.writer.found(storedFilesOf(itemId, { files: file === null ? [] : [file], gone }));
   }
 
-  return files(slice, { ...pass, after: next.last }, rest);
+  return files(slice, { ...(found?.file ? withFile(pass) : pass), after: next.last }, rest);
 }
 
 export async function filesStage(
@@ -229,7 +241,7 @@ export async function filesStage(
   return changed.length < FILE_PAGE_KEYS
     ? {
         changes: {
-          ...pass,
+          ...written.changes,
           from: pass.upto,
           upto: null,
           stage: "records",

@@ -4,6 +4,7 @@ import { check, index, integer, primaryKey, sqliteTable, text } from "drizzle-or
 import type { DigestId } from "../contract/digest-schema.ts";
 import { topics } from "./catalog-tables.ts";
 import { items } from "./item-tables.ts";
+import { jsonArray } from "./schema-checks.ts";
 
 export const tidyings = sqliteTable(
   "tidyings",
@@ -37,6 +38,7 @@ export const tidiedItems = sqliteTable(
     tagIds: text("tag_ids").notNull(),
   },
   (table) => [
+    check("tidied_items_tag_ids_check", jsonArray(table.tagIds)),
     primaryKey({ columns: [table.tidyingId, table.itemId] }),
     index("tidied_items_item").on(table.itemId),
   ],

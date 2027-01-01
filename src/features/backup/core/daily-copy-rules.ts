@@ -15,7 +15,7 @@ import { exportRuns } from "../../../core/schema/schema.ts";
 import type { ExportRow } from "../../../core/schema/schema.ts";
 import { NEWEST_APPLIED, buildLayout } from "./export-format.ts";
 
-export const NEWEST_MIGRATION = "0012_stored_facts.sql";
+export const NEWEST_MIGRATION = "0000_baseline.sql";
 
 export const DATABASE_IS_OF_THIS_BUILD = sql`${NEWEST_APPLIED} = ${NEWEST_MIGRATION}`;
 

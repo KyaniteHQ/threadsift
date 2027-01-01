@@ -52,6 +52,7 @@ function cutWrites(
   itemId: number,
   before: string,
   gone: Readonly<ReadonlySet<string>>,
+  leftOut: ReadonlyArray<string>,
   stored: Readonly<StoredPassage>,
 ): Passage | null {
   const cut = passageCut(before, stored.posts, gone);
@@ -66,7 +67,7 @@ function cutWrites(
   const passage = passageWithdrawn(
     db,
     itemId,
-    { postText: text, title, projection, posts: cut, highlights: { lost, kept }, photos },
+    { leftOut, postText: text, title, projection, posts: cut, highlights: { lost, kept }, photos },
     stored.shown,
   );
 
@@ -93,5 +94,5 @@ export function passageWrites(
     };
   }
 
-  return before === null ? null : cutWrites(db, itemId, before, gone, stored);
+  return before === null ? null : cutWrites(db, itemId, before, gone, leftOut, stored);
 }

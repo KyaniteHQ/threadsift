@@ -1,5 +1,5 @@
-import { and, eq, exists, ne, not, sql } from "drizzle-orm";
-import type { SQLWrapper } from "drizzle-orm";
+import { and, eq, exists, isNull, ne, not, or, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { z } from "zod";
 
@@ -8,7 +8,7 @@ import type { XPostRole } from "../../../core/contract/x-post-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
-import { digestXPosts, digests, xPosts } from "../../../core/schema/schema.ts";
+import { digestXPosts, digests, highlights, xPosts } from "../../../core/schema/schema.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
 
 function postRows({ postText, posts }: Readonly<StoredThread>): ReadonlyArray<string> {
@@ -27,7 +27,7 @@ function postRows({ postText, posts }: Readonly<StoredThread>): ReadonlyArray<st
   );
 }
 
-function leftOutOfDigested(
+function leftOutPostsSaved(
   db: Database,
   itemId: Readonly<SQLWrapper>,
   { posts }: Readonly<StoredThread>,
@@ -36,6 +36,11 @@ function leftOutOfDigested(
     .select({ one: sql`1` })
     .from(digests)
     .where(eq(digests.itemId, itemId));
+
+  const highlighted = db
+    .select({ one: sql`1` })
+    .from(highlights)
+    .where(and(eq(highlights.itemId, itemId), isNull(highlights.commentId)));
 
   return db
     .insert(digestXPosts)
@@ -53,7 +58,7 @@ function leftOutOfDigested(
                 posts.map(({ id }) => id),
               ),
             ),
-            exists(digested),
+            or(exists(digested), exists(highlighted)),
           ),
         ),
     )
@@ -93,10 +98,16 @@ export function leftOutPostsCarried(
       ];
 }
 
+export function leftOutPostsCleared(
+  db: Database,
+  itemId: number | Readonly<SQLWrapper>,
+  when?: SQL,
+) {
+  return db.delete(digestXPosts).where(and(eq(digestXPosts.itemId, itemId), when));
+}
+
 export function leftOutPostsDropped(db: Database, itemId: number, ids: ReadonlyArray<string>) {
-  return db
-    .delete(digestXPosts)
-    .where(and(eq(digestXPosts.itemId, itemId), among(digestXPosts.id, ids)));
+  return leftOutPostsCleared(db, itemId, among(digestXPosts.id, ids));
 }
 
 export function postWrites(
@@ -105,7 +116,7 @@ export function postWrites(
   thread: Readonly<StoredThread>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [
-    leftOutOfDigested(db, itemId, thread),
+    leftOutPostsSaved(db, itemId, thread),
     db.delete(xPosts).where(eq(xPosts.itemId, itemId)),
     ...jsonArrays(postRows(thread)).map((json) =>
       db.insert(xPosts).select(

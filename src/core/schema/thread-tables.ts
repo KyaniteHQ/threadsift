@@ -54,13 +54,17 @@ export const threadComments = sqliteTable(
     kept: integer("kept", { mode: "boolean" }).notNull(),
   },
   (table) => [
+    check("thread_comments_kept_check", sql`${table.kept} in (0, 1)`),
+    check("thread_comments_by_author_check", sql`${table.byAuthor} in (0, 1)`),
+    check("thread_comments_eligible_check", sql`${table.eligible} in (0, 1)`),
+    check("thread_comments_kind_check", sql`${table.kind} in (${listed(COMMENT_KINDS)})`),
     primaryKey({ columns: [table.itemId, table.generation, table.position] }),
     uniqueIndex("thread_comments_id").on(table.itemId, table.generation, table.id),
     foreignKey({
       columns: [table.itemId, table.source],
       foreignColumns: [items.id, items.source],
     }).onDelete("cascade"),
-    check("thread_comments_source_check", sql`${table.source} in (${listed(["reddit", "x"])})`),
+    check("thread_comments_source_check", sql`${table.source} in (${listed(THREAD_SOURCES)})`),
   ],
 );
 

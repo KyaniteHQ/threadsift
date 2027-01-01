@@ -36,7 +36,7 @@ import {
   xRepliesDropped,
 } from "./thread-removal.ts";
 import type { PostsCut } from "./thread-removal.ts";
-import { leftOutPostsDropped } from "./x-post-rows.ts";
+import { leftOutPostsDropped, leftOutPostsCleared } from "./x-post-rows.ts";
 
 export type { Redigested } from "./item-withdrawal.ts";
 
@@ -98,6 +98,7 @@ export function awaitsWithdrawal(): SQL {
 
 export function contentWithdrawn(db: Database, itemId: number, after: EmptiedFor) {
   return written([
+    leftOutPostsCleared(db, itemId),
     ...itemContentDropped(db, itemId),
     ...itemThreadDropped(db, itemId),
     itemMediaDropped(db, itemId),
@@ -133,6 +134,7 @@ export function repliesWithdrawn(
 }
 
 export interface TextCut extends PostTextCut {
+  readonly leftOut: ReadonlyArray<string>;
   readonly posts: Readonly<PostsCut>;
   readonly highlights: Readonly<{
     lost: ReadonlyArray<number>;
@@ -144,7 +146,7 @@ export interface TextCut extends PostTextCut {
 export function passageWithdrawn(
   db: Database,
   itemId: number,
-  { posts, highlights, photos, projection, title, postText }: Readonly<TextCut>,
+  { posts, highlights, photos, projection, title, postText, leftOut }: Readonly<TextCut>,
   shown: Readonly<AuthorsShown>,
 ): ContentGone {
   const authors = authorsWithdrawn(db, itemId, shown, {
@@ -155,6 +157,7 @@ export function passageWithdrawn(
   return {
     keys: [...photos.flatMap(({ key }) => key ?? []), ...authors.keys],
     writes: [
+      leftOutPostsDropped(db, itemId, [...posts.removed, ...leftOut]),
       ...xPostsCut(db, itemId, posts),
       ...postTextCut(db, itemId, {
         lost: highlights.lost,

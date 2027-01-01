@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, it, onTestFinished, vi } from "vitest";
 import type { z } from "zod";
 
 import { NOTHING } from "../src/core/contract/nothing.ts";
@@ -21,6 +21,7 @@ import {
   linesOf,
   nameEndingWith,
   rootOf,
+  withManifest,
   withoutEntry,
   zipOf,
 } from "./zip-fixtures.ts";
@@ -177,6 +178,56 @@ describe("a Restore of a zip that no Export wrote", () => {
       zip = await exportedZip(target);
     }
   });
+
+  it("takes the newest listed file even when its pass has no records", async (t) => {
+    const target = await Instance.start();
+    t.onTestFinished(() => target.close());
+    await target.setUp();
+    const altered = new Map(
+      withManifest(entries, (manifest) => ({ ...manifest, filePasses: [1, 3] })),
+    );
+    const root = rootOf(entries);
+    const file = [...entries.keys()].find((name) => name.includes("/post-"));
+    assert.ok(file !== undefined);
+    const key = file.slice(root.length);
+    altered.set(`${root}changes/3/${key}`, TEXT.encode("Latest text."));
+    altered.set(`${root}changes/1/${key}`, TEXT.encode("Earlier text."));
+    await restored(target, zipOf(altered));
+    const id = Number(key.split("/")[1]);
+    assert.equal((await target.detail(id)).postText, "Latest text.");
+  });
+
+  it.each([
+    { folder: "2", passes: [1] },
+    { folder: "01", passes: [1] },
+    { folder: "0", passes: [1] },
+    { folder: "51", passes: [1] },
+    { folder: "1", passes: [1, 51] },
+    { folder: "bad", passes: [1] },
+    { folder: "1", passes: [1, 2] },
+    { folder: "1", passes: [1, 1] },
+    { folder: "1", passes: [2, 1] },
+  ])(
+    "refuses file pass $folder against $passes before writing rows",
+    async ({ folder, passes }) => {
+      const target = await Instance.start();
+      onTestFinished(() => target.close());
+      await target.setUp();
+      const altered = new Map(
+        withManifest(entries, (manifest) => ({ ...manifest, filePasses: passes })),
+      );
+      const root = rootOf(entries);
+      const file = [...entries.keys()].find((name) => name.includes("/post-"));
+      assert.ok(file !== undefined);
+      const key = file.slice(root.length);
+      altered.set(`${root}changes/1/${key}`, entryOf(entries, file));
+      altered.set(`${root}changes/${folder}/${key}`, TEXT.encode("forged"));
+      const status = await ended(target, zipOf(altered));
+      assert.equal(status.state, "failed");
+      assert.equal(status.failure, "format");
+      assert.equal(target.database.rowCount("items"), 0);
+    },
+  );
 
   it("counts a text file as missing when the file store refuses its name", async (t) => {
     const target = await Instance.start();

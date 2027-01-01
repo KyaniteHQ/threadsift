@@ -1,5 +1,6 @@
 import { and, eq, getTableColumns, isNotNull, isNull, or, sql } from "drizzle-orm";
 
+import { hasOlderDigest } from "../../../core/digest-state/digest-stored.ts";
 import { suppliedRead } from "../../../core/digest-state/supplied-digest.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among, notInArray } from "../../../core/kernel/sql-expressions.ts";
@@ -168,10 +169,9 @@ export async function passageWithdrawalRead(db: Database, itemId: number) {
     db
       .select({
         id: digestXPosts.id,
-        older: sql<boolean>`${digests.generation} < ${items.generation}`.mapWith(Boolean),
+        older: hasOlderDigest(items.id).mapWith(Boolean),
       })
       .from(digestXPosts)
-      .innerJoin(digests, eq(digests.itemId, digestXPosts.itemId))
       .innerJoin(items, eq(items.id, digestXPosts.itemId))
       .where(eq(digestXPosts.itemId, itemId)),
   ] as const);

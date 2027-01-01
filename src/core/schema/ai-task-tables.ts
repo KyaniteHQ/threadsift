@@ -4,6 +4,8 @@ import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-cor
 import { items } from "./item-tables.ts";
 import { listed } from "./schema-checks.ts";
 
+const AI_TASK_STATES = ["running", "reported", "done", "failed"] as const;
+
 const AI_TASK_PURPOSES = ["work", "verify", "release-wake"] as const;
 
 export const aiTasks = sqliteTable(
@@ -15,7 +17,7 @@ export const aiTasks = sqliteTable(
     inputRevision: integer("input_revision").notNull(),
     executor: text("executor").notNull(),
     deadline: integer("deadline").notNull(),
-    state: text("state", { enum: ["running", "reported", "done", "failed"] }).notNull(),
+    state: text("state", { enum: AI_TASK_STATES }).notNull(),
     result: text("result"),
     refusal: text("refusal"),
     status: integer("status"),
@@ -30,6 +32,7 @@ export const aiTasks = sqliteTable(
     release: integer("release"),
   },
   (table) => [
+    check("ai_tasks_state_check", sql`${table.state} in (${listed(AI_TASK_STATES)})`),
     index("ai_tasks_item").on(table.itemId),
     index("ai_tasks_job").on(table.jobId),
     index("ai_tasks_kind").on(table.kind, table.id),

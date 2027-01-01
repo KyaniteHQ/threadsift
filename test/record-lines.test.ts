@@ -55,8 +55,10 @@ describe("a row that an Export reads", () => {
     await expect(read()).resolves.toMatchObject({ rows: [{ normalized_url: "a", saved_at: 1 }] });
 
     for (const cell of ["9e999", "x'00'"]) {
-      databaseOf(database.file).exec(`update items set saved_at = ${cell}`);
-      await expect(read()).rejects.toThrow(/invalid/iu);
+      expect(() => {
+        databaseOf(database.file).exec(`update items set saved_at = ${cell}`);
+      }).toThrow(/cannot store (?:REAL|BLOB) value in INTEGER column items.saved_at/iu);
+      await expect(read()).resolves.toMatchObject({ rows: [{ saved_at: 1 }] });
     }
   });
 });

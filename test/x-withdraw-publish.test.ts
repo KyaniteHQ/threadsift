@@ -165,7 +165,7 @@ const readsWith = (start: string) => (queries: Queries) =>
 
 const REPLIES_READ = readsWith('select distinct "id", "body", "kept" from "thread_comments"');
 
-const PASSAGES_READ = readsWith('"digests"."generation" < "items"."generation"');
+const PASSAGES_READ = readsWith('from "digest_x_posts" inner join "items"');
 
 const OLDER = reply(POST + 1n, POST, { author: "someone", text: "The older answer." });
 

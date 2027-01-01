@@ -8,7 +8,7 @@ import { savedNote } from "./export-restore-fixtures.ts";
 import { imagesOf, notesOf, storeImages } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste, pasteInOrder } from "./library-fixtures.ts";
-import { assertSameBytes, entryOf, nameEndingWith } from "./zip-fixtures.ts";
+import { assertSameBytes, entryOf, manifestOf, nameEndingWith } from "./zip-fixtures.ts";
 
 const ITEMS = 45;
 
@@ -81,6 +81,7 @@ describe("changes made while an Export runs are in its zip, however many there a
       assert.equal((await instance.send("DELETE", `/api/v1/items/${String(removed)}`)).status, 204);
     });
     const entries = await readyEntries(instance, exported);
+    assert.deepEqual(manifestOf(entries)["filePasses"], [1]);
 
     for (const id of ids.filter((each) => each !== removed)) {
       const [note, ...others] = notesOf(entries, id, String.raw`changes/\d+/`);
@@ -134,7 +135,9 @@ describe("changes made while an Export runs are in its zip, however many there a
     );
 
     assert.ok(exported.tails > 1, "the last slice was written again");
-    await assertRestoredAlike(instance, await readyEntries(instance, exported), ROWS);
+    const entries = await readyEntries(instance, exported);
+    assert.deepEqual(manifestOf(entries)["filePasses"], [1]);
+    await assertRestoredAlike(instance, entries, ROWS);
   });
 
   it("fails rather than keep an image saved meanwhile that is there but too short", async () => {

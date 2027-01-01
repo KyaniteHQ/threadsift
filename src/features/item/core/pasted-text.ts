@@ -27,6 +27,7 @@ import { digestPartsDropped, postHighlightsDropped } from "./item-withdrawal.ts"
 import { madePictureDropped } from "./media-removal.ts";
 import { storedSequence } from "./publish-sequence.ts";
 import { ownerOfItem } from "./thread-store.ts";
+import { leftOutPostsCleared } from "./x-post-rows.ts";
 
 type StoredText =
   | { readonly kind: "stored"; readonly itemRevision: number }
@@ -129,7 +130,7 @@ async function storedText(
     {
       digest: digestWithdrawn(db, itemId, ready.current.supplied),
       related: relatedWithdrawn(db, itemId),
-      text: written(outcome.writes),
+      text: written([leftOutPostsCleared(db, itemId), ...outcome.writes]),
       revised: readAlone(revisionRead(db, itemId)),
       open: readAlone(openItemJobs(db, sql`${itemId}`)),
     },

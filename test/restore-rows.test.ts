@@ -35,6 +35,11 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     });
     await source.settledItem(threadId);
     waitingId = await paste(source, "waiting", { title: "unused", noDigest: true });
+    source.database.exec(
+      "insert into digest_x_posts (item_id, id) values (?, ?)",
+      waitingId,
+      THREAD,
+    );
     entries = await entriesOf(await exportedZip(source));
   });
 
@@ -60,6 +65,15 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     table: string,
     change: (lines: ReadonlyArray<string>) => ReadonlyArray<string>,
   ) => withRecordLines(entries, table, change);
+
+  it("restores a left-out post even without a Digest", async () => {
+    await restored(entries);
+    assert.equal(target.database.rowCount("digests", "item_id = ?", waitingId), 0);
+    assert.equal(
+      target.database.rowCount("digest_x_posts", "item_id = ? and id = ?", waitingId, THREAD),
+      1,
+    );
+  });
 
   it("leaves out an Item whose Topic the zip lacks, the Digest of that Item, a duplicate Digest and an orphan Note, counts them in dropped, finds an Item by a Kept comment and queues the Digest an Item waits for", async () => {
     const orphan = withLines("notes", (lines) =>

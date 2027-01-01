@@ -73,7 +73,9 @@ describe("a Restore that starts on an Instance without Items", () => {
     await cancelled(path);
 
     const free = Object.keys(BACKUP_TABLES).flatMap((table) =>
-      columnsOf(instance, table).some(({ notnull, parent }) => notnull === 1 && parent !== null)
+      columnsOf(instance, table).some(
+        ({ notnull, pk, parent }) => (notnull === 1 || pk > 0) && parent !== null,
+      )
         ? []
         : [table],
     );

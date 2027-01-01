@@ -19,6 +19,7 @@ export const threadsiftBot = sqliteTable(
     tokenId: integer("token_id").references(() => agentTokens.id, { onDelete: "set null" }),
   },
   (table) => [
+    check("threadsift_bot_auto_install_check", sql`${table.autoInstall} in (0, 1)`),
     check("threadsift_bot_is_one_row", sql`${table.id} = 1`),
     check(
       "threadsift_bot_reported",
