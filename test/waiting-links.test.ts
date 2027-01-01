@@ -183,7 +183,7 @@ describe("a Waiting link", () => {
 
     await startedRestore(target, zip);
     await restoredDone(target);
-    assert.deepEqual(await waitingLinks(target), [{ ...exported, nextTryAt: null }]);
+    assert.deepEqual(await waitingLinks(target), [{ ...exported, nextTryAt: null, claim: null }]);
     await sweepAt(target, Date.now() + DAY_MS);
     assert.deepEqual(asked(), []);
   });

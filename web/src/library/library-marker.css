@@ -27,6 +27,9 @@
     margin-inline-end: var(--s2);
     background: var(--topic);
   }
+  .fl-choice[data-topic]:is(:disabled, [aria-disabled="true"])::after {
+    opacity: 0.45;
+  }
 }
 
 @media (hover: hover) {

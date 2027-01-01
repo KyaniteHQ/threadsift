@@ -284,6 +284,14 @@
 - A pasted text with a NUL character reaches the AI whole. The search finds a Reddit link only by the community that the Item shows.
 - A Digest no longer says how many comments the agent read after the Daily check removed one of them. The line of a tidying keeps its number of Items when you delete one.
 - The browser bar has the background colour of the chosen Theme and Style.
+- **Remove** on a Waiting link waits 8 seconds and offers **Undo** in its row and in a message, as **Delete** does on an Item. Before, the link was gone at once. Closing the tab removes it at once.
+- On a phone the Waiting links are folded under **Show links**, where they filled the first screen. An open list folds again, at every width.
+- **Show all items** also clears the filters, and **Clear filters** stays when nothing matches.
+- Control or Command with K no longer leaves Settings or the Highlights while you type in a field.
+- Saving an empty new address for a Waiting link says what to enter. Before, nothing happened. On a narrow screen the Tab key reaches **Add** and the file button of the paste field.
+- **Reset owner key** says that it cannot be undone and what revoking the agent tokens does. **Daily budget** says what it counts. Two notes on Bot setup and the AI Provider use plainer words.
+- Filters without an Item or a Highlight are readable, and still look unavailable. The heading **Note** in the Reader has its distance to the Highlights again, and the button that folds replies looks like a button.
+- The fields and buttons of Settings are as tall on a phone as those of the other forms. At tablet width the paste field of the Field Style and the template address of Bot setup are no longer cut or broken.
 
 ### Security
 

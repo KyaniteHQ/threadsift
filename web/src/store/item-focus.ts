@@ -17,13 +17,19 @@ export function focusItemLink(pane: Pane, id: number): boolean {
   return link !== null;
 }
 
-export function focusKeptItem(id: number): void {
+export function focusPage(): void {
   const start =
-    itemLink(document.querySelector("main:not([inert] main, .reader)"), id) ??
     document.querySelector<HTMLElement>(".reader-slot .rd-title") ??
     document.querySelector<HTMLElement>(".pg h1, main");
 
   start?.focus();
+}
+
+export function focusKeptItem(id: number): void {
+  const link = itemLink(document.querySelector("main:not([inert] main, .reader)"), id);
+
+  if (link === null) focusPage();
+  else link.focus();
 }
 
 export function focusLinkNear(row: Element): void {

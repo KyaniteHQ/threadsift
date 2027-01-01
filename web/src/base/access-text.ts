@@ -156,7 +156,8 @@ export const RESET = {
   enterOwn: "Use a code you already set",
   leaveOwn: "Use the code made for you",
   ownHelp: "Enter the reset code that this instance already has in OWNER_RESET_CODE.",
-  effect: "Resetting signs out every other browser and removes every passkey.",
+  effect:
+    "Resetting signs out every other browser and removes every passkey. If you also revoke the agent tokens, programs using them will lose access. This can’t be undone.",
   codeLabel: "Reset code",
   copyFailed: "The browser blocked copying. Copy the selected code from the field.",
   button: "Reset owner key",
@@ -257,8 +258,8 @@ export const SETTINGS = {
   revokeFailed:
     "Couldn’t confirm whether {name} was revoked. Reload the page to check, or try again.",
   budgetLabel: "Daily budget",
-  budgetHint:
-    "New items per day, counted from 00:00 UTC. Links already in the library don’t count. Leave empty for no budget.",
+  budgetNote: "New items per day. Leave empty for no limit.",
+  budgetHint: "Counted from 00:00 UTC. Links already in the library don’t count.",
   budgetInvalid: "Enter a whole number above 0, or leave the field empty.",
   budgetUsed: "Items added today (UTC): {added} of {limit}",
   budgetUsedUnlimited: "Items added today (UTC): {added}",

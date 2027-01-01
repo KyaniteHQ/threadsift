@@ -44,6 +44,9 @@ const { state: ENTERED } = startRoute({ address: "/", back: null, at: 0 });
 
 const isRead = ({ list, query }: Library) => readFor(list, query);
 
+const waits = (link: string) =>
+  `insert into waiting_links (normalized_url, typed_url, state, next_try_at) values ('${link}', '${link}', 'unopened', 99999999999999)`;
+
 function seenAgain(): void {
   document.dispatchEvent(new window.Event("visibilitychange", { bubbles: true }));
 }
@@ -462,14 +465,15 @@ describe("the list of the Library", () => {
 
   it("does not read the list again when a removal replaces a poll of the Waiting links", async () => {
     const url = "https://late.test/page";
+    const later = "https://late.test/later";
 
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     onTestFinished(() => {
       vi.useRealTimers();
     });
 
-    const { waiting, timesAsked, holding } = await opened({
-      seed: `insert into waiting_links (normalized_url, typed_url, state, next_try_at) values ('${url}', '${url}', 'unopened', 99999999999999)`,
+    const { instance, waiting, timesAsked, holding } = await opened({
+      seed: waits(url),
     });
 
     await until(() => waiting().links.length === 1 && vi.getTimerCount() > 0, "the poll's timer");
@@ -479,9 +483,16 @@ describe("the list of the Library", () => {
 
     vi.advanceTimersByTime(MINUTE_MS);
     await reached();
-    await waiting().remove(url);
+
+    const polled = timesAsked("/api/waiting-links");
+
+    instance.database.script(waits(later));
+    waiting().links.forEach(waiting().remove);
+    window.dispatchEvent(new window.Event("pagehide"));
+    await until(() => timesAsked("/api/waiting-links") > polled, "the read after the removal");
+    assert.deepEqual(waiting().links, []);
     release();
-    await until(() => waiting().links.length === 0, "no Waiting link");
+    await until(() => waiting().links[0]?.url === later, "the answer after the removal");
     await drawn();
     assert.equal(timesAsked("/api/v1/items?"), before);
   });

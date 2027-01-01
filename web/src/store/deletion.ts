@@ -6,9 +6,9 @@ import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { clamp } from "../base/clamp.ts";
 import type { PressedItem } from "./pressed-item.ts";
 
-const UNDO_MS = 8000;
+export const UNDO_MS = 8000;
 
-const LATE_MS = 10_000;
+export const LATE_MS = 10_000;
 
 const LIFE_MS = 30_000;
 

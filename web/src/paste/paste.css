@@ -95,6 +95,11 @@
     display: none;
   }
 }
+@container (max-width: 18rem) {
+  [data-style="field"] .masthead .paste-row:not(:focus-within) > .btn {
+    display: none;
+  }
+}
 .masthead .paste-row {
   --lined-current: var(--mh-current);
   border-color: var(--mh-line, var(--ctl-line));

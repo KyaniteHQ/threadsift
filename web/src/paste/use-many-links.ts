@@ -2,6 +2,7 @@ import { useCallback, useEffect } from "react";
 
 import { useTicket } from "../base/use-ticket.ts";
 import { useLibraryDatabase } from "../data/database-context.ts";
+import { useLibraryStore } from "../store/library-store.ts";
 import { linksNotKept, runBatches } from "./batch-run.ts";
 import type { Ending, Progress } from "./batch-run.ts";
 import { forgetRun, keepRun, newRun, whenLeft, whileItRuns } from "./link-runs.ts";
@@ -19,6 +20,7 @@ export type SendMany = (links: ReadonlyArray<string>, from?: LinkRun) => Promise
 
 export function useManyLinks({ setShown, numbered, landed, settled }: ManyInputs) {
   const { name: database } = useLibraryDatabase();
+  const { waitingRemovals } = useLibraryStore();
   const ticket = useTicket();
 
   useEffect(() => {
@@ -39,6 +41,8 @@ export function useManyLinks({ setShown, numbered, landed, settled }: ManyInputs
 
   const send = useCallback<SendMany>(
     async (links, from) => {
+      waitingRemovals.keepSaved(links);
+
       const signal = ticket.take();
       const seq = numbered();
       const run = from ?? newRun(database, links);
@@ -68,7 +72,7 @@ export function useManyLinks({ setShown, numbered, landed, settled }: ManyInputs
         if (ending.kind === "finished") settled(links, linksNotKept(progress));
       });
     },
-    [database, settled, landed, numbered, setShown, ticket],
+    [database, settled, landed, numbered, setShown, ticket, waitingRemovals],
   );
 
   const stop = useCallback(() => {

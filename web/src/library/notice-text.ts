@@ -122,7 +122,7 @@ export function noticeLineOf(shown: LibraryNotice, now: number): Line {
       };
     case "bookmarks":
       return {
-        text: `Your X bookmarks were last synced ${ageLabel(shown.at, now)}.`,
+        text: `Your X bookmarks were last imported ${ageLabel(shown.at, now)}.`,
         link: { to: settingPath("threadsift-bot"), label: "Check the Threadsift bot" },
       };
     case "x-removed":
