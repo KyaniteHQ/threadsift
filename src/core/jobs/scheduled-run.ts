@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
+import type { DismissNotice } from "../contract/notice-contract.ts";
 import type { Database } from "../kernel/database.ts";
 import { longAgo } from "../kernel/sql-expressions.ts";
 import { scheduledRuns } from "../schema/schema.ts";
@@ -15,7 +16,11 @@ export const TIDY_TASK = "tidy";
 
 export const SORTING_AGAIN_TASK = "sorting-again";
 
-export function lastRunOf(task: string): SQL {
+export const SEEN = "seen/";
+
+export const seen = (notice: DismissNotice["notice"]) => `${SEEN}${notice}`;
+
+export function lastRunOf(task: Readonly<SQLWrapper> | string): SQL {
   return sql`(select ${scheduledRuns.lastRunAt} from ${scheduledRuns} where ${eq(scheduledRuns.task, task)})`;
 }
 
