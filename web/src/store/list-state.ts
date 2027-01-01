@@ -3,6 +3,7 @@ import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { isEmptyResult, isFiltered, queryOf } from "../base/filters.ts";
 import type { ListQuery } from "../base/filters.ts";
 import type { More } from "../base/list-paging.ts";
+import type { Hidden } from "./deletions.ts";
 import type { ListHead, ListPage } from "./queries.ts";
 
 type Known = Readonly<{ known: ReadonlyArray<Item> }>;
@@ -56,8 +57,13 @@ export function drawnRows({
   return items.filter(({ id }) => !hidden.has(id));
 }
 
-export function withoutHidden(list: ListState, isHidden: (id: number) => boolean): ListState {
-  const shows = ({ id }: Readonly<Item>): boolean => !isHidden(id);
+export function openRows(list: Ready): ReadonlyArray<Item> {
+  return drawnRows(list).filter(({ id }) => knownRow(list, id) !== undefined);
+}
+
+export function withoutHidden(list: ListState, hiding: Hidden): ListState {
+  const shows = ({ id }: Readonly<Item>): boolean => !hiding.has(id);
+  const drawn = (item: Readonly<Item>): boolean => shows(item) || hiding.get(item.id) === "waiting";
 
   if (list.known.every(shows)) return list;
 
@@ -65,12 +71,12 @@ export function withoutHidden(list: ListState, isHidden: (id: number) => boolean
 
   if (list.status !== "ready") return { ...list, known };
 
-  const hidden = list.items.filter((item) => !shows(item));
+  const hidden = list.items.filter((item) => !drawn(item));
   const { total } = list.counts;
 
   return total > 0 && hidden.length >= total && !isFiltered(list.filters)
     ? { ...list, known, undrawn: hidden.map(({ id }) => id) }
-    : { ...list, known, items: hidden.length === 0 ? list.items : list.items.filter(shows) };
+    : { ...list, known, items: hidden.length === 0 ? list.items : list.items.filter(drawn) };
 }
 
 export function hasRows(list: Readonly<ListState>): boolean {
