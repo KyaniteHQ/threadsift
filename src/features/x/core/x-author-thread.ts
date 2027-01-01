@@ -75,11 +75,11 @@ function partParent(
 }
 
 function nextPartsOf(
-  { post, replies, highlighted }: Readonly<XThreadValue>,
+  { post, replies, highlighted = [], chosenWith = [] }: Readonly<XThreadValue>,
   byId: RepliesById,
   kept: Ids,
 ): Readonly<ReadonlyMap<string, XReply>> {
-  const comments = new Set(highlighted);
+  const comments = new Set([...highlighted, ...chosenWith]);
   const firstByParent = new Map<string, XReply>();
 
   for (const reply of replies) {

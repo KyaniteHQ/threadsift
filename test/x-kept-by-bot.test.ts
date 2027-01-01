@@ -10,6 +10,8 @@ import { readFetchedThread } from "../src/features/x/core/x-replies-ranked.ts";
 import { sliceOf } from "../src/features/x/core/x-verify-state.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
+import { outsideServer } from "./outside-server.ts";
+import { highlightPath } from "./passage-fixtures.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
 import { verificationRow } from "./x-intake-rows.ts";
 import { xClient } from "./x-thread-client.ts";
@@ -18,22 +20,54 @@ import { allJudged, storedForVerification } from "./x-verify-stored-fixtures.ts"
 import { marked } from "./x-withdraw-item.ts";
 
 const WORDS = "The words that the owner marked.";
+const ANSWERING = `@reader ${WORDS}`;
 
 const others = (post: bigint, count: number, likes: number) =>
   Array.from({ length: count }, (_, at) =>
     reply(post + BigInt(1000 + at), post, { text: `Comment ${String(at)}.`, likes }),
   );
 
+const oembedOf = ({ id, author, text }: Readonly<Record<"id" | "author" | "text", string>>) =>
+  [
+    id,
+    JSON.stringify({
+      url: `https://x.com/${author}/status/${id}`,
+      author_url: `https://x.com/${author}`,
+      html: `<blockquote><p>${text.replace("@reader ", "").replaceAll("\n", "<br>")}</p></blockquote>`,
+    }),
+  ] as const;
+
+const nothing = () => Promise.resolve();
+
 describe("a comment that the owner marked, when the Grok Bot reads an X post again", () => {
   let instance: Instance;
+  let publisher: Awaited<ReturnType<typeof outsideServer>>;
   let post = 2_100_000_000_000_000_000n;
+  let shownByX: ReadonlyMap<string, string> = new Map();
+  let whenAsked: ReadonlyMap<string, Array<() => Promise<void>>> = new Map();
+
+  async function oembedAnswer(address: string) {
+    const url = new URL(address).searchParams.get("url") ?? "";
+    const id = url.slice(url.lastIndexOf("/") + 1);
+
+    await whenAsked.get(id)?.shift()?.();
+
+    const answer = shownByX.get(id);
+
+    return new Response(answer ?? null, { status: answer === undefined ? 404 : 200 });
+  }
 
   beforeAll(async () => {
+    publisher = await outsideServer(oembedAnswer, ["publish.x.com"]);
     instance = await Instance.start({ secretKey: SECRET_KEY });
+    Object.assign(instance.core, { network: publisher.network });
     await instance.setUp();
   });
 
-  afterAll(() => instance.close());
+  afterAll(async () => {
+    await instance.close();
+    await publisher.stop();
+  });
 
   const threadOf = (replies: Parameters<typeof thread>[0]) => thread(replies, { id: String(post) });
 
@@ -167,6 +201,111 @@ describe("a comment that the owner marked, when the Grok Bot reads an X post aga
     await verified(itemId);
 
     assert.deepEqual(await shownOf(itemId, post + 50n), [1, "attached", "x-fewer-replies"]);
+  });
+
+  const markSibling = (itemId: number) =>
+    marked(instance, itemId, ANSWERING, WORDS, String(post + 50n));
+
+  async function unmark(itemId: number) {
+    const [highlight] = (await instance.detail(itemId)).highlights.items;
+    const path = highlightPath(itemId, highlight?.id ?? 0);
+
+    assert.equal((await instance.send("DELETE", path, { noteRevision: 0 })).status, 200);
+  }
+
+  const verdictOn = (itemId: number, id: string) =>
+    JSON.stringify(
+      z
+        .record(z.string(), z.unknown())
+        .parse(JSON.parse(verificationRow(instance, itemId)?.judged ?? "{}"))[id],
+    );
+
+  async function checkedByX(
+    isMarked: boolean,
+    duringTheRoot: (itemId: number) => Promise<void>,
+    duringTheLast: ReadonlyArray<(itemId: number) => Promise<void>>,
+  ) {
+    post += 10_000n;
+
+    const sibling = reply(post + 50n, post + 1n, { author: "someone", text: ANSWERING });
+    const [second, third] = siblings();
+
+    assert.ok(second !== undefined && third !== undefined);
+
+    const itemId = await saved([second, third, sibling, ...others(post, 5, 1)]);
+
+    if (isMarked) await markSibling(itemId);
+
+    const refreshed = [second, sibling, ...others(post, 30, 30)];
+    const value = await choiceOf(itemId, refreshed);
+    const verdicts: Array<string | undefined> = [];
+
+    shownByX = new Map([threadOf(refreshed).post, ...refreshed].map((shown) => oembedOf(shown)));
+    whenAsked = new Map([
+      [String(post), [() => duringTheRoot(itemId)]],
+      [
+        value.replies.at(-1)?.id ?? "",
+        [
+          () => {
+            verdicts.push(verdictOn(itemId, sibling.id));
+
+            return duringTheLast[0]?.(itemId) ?? nothing();
+          },
+          ...duringTheLast.slice(1).map((step) => () => step(itemId)),
+        ],
+      ],
+    ]);
+
+    await storedForVerification(instance, itemId, String(post), value, {
+      judged: {},
+      waiting: true,
+    });
+    await verified(itemId);
+
+    return [...verdicts, ...(await shownOf(itemId, post + 50n))];
+  }
+
+  it.for([
+    {
+      when: "it is marked all the time",
+      isMarked: true,
+      duringTheRoot: nothing,
+      duringTheLast: [],
+      verdict: '"verified-without-recipients"',
+      shown: [1, "attached", null],
+    },
+    {
+      when: "its only Highlight is removed and made again",
+      isMarked: true,
+      duringTheRoot: unmark,
+      duringTheLast: [markSibling],
+      verdict: '"verified-without-recipients"',
+      shown: [1, "attached", null],
+    },
+    {
+      when: "it is marked after X did not confirm it as a part, and keeps the saved thread",
+      isMarked: false,
+      duringTheRoot: nothing,
+      duringTheLast: [markSibling],
+      verdict: '"rejected"',
+      shown: [1, "attached", "x-fewer-replies"],
+    },
+  ])(
+    "stays through a check of several slices, when X leaves out whom it answers and $when",
+    async ({ isMarked, duringTheRoot, duringTheLast, verdict, shown }) => {
+      assert.deepEqual(await checkedByX(isMarked, duringTheRoot, duringTheLast), [
+        verdict,
+        ...shown,
+      ]);
+    },
+  );
+
+  it("does not stop a refresh when a late Highlight is removed before the end", async () => {
+    assert.deepEqual(await checkedByX(false, nothing, [markSibling, unmark]), [
+      '"rejected"',
+      0,
+      null,
+    ]);
   });
 
   it("is checked as a reply, not as a part, when the author's answer before it is deleted", async () => {

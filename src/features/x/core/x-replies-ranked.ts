@@ -208,7 +208,9 @@ export async function readFetchedThread(
   const held = await storedXReplies(db, itemId);
   const chosen = chosenThread(held, statusId, thread, keptComments);
 
-  return chosen.kind === "refused"
-    ? chosen
-    : storedXThread({ ...chosen.thread, chosenWith: held.highlighted });
+  if (chosen.kind === "refused") return chosen;
+
+  const { highlighted: chosenWith, ...rest } = chosen.thread;
+
+  return storedXThread({ ...rest, chosenWith });
 }

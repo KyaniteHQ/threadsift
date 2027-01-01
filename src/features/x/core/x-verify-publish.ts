@@ -87,13 +87,20 @@ async function published(
     return withdrawn(ports, job, row.revision, "x-answer-refused");
   }
 
-  if (
-    losesLateHighlight(row.thread, thread) ||
-    (await fewerXRepliesThanStored(ports.db, job.itemId, thread))
-  ) {
+  const sameHighlights = highlightsAre(job.itemId, row.thread.highlighted ?? []);
+  const isFewer = await fewerXRepliesThanStored(ports.db, job.itemId, thread);
+
+  if (isFewer || losesLateHighlight(row.thread, thread)) {
     report("x-fetch-refused", { category: "fewer-replies" });
 
-    return withdrawn(ports, job, row.revision, "x-fewer-replies");
+    const refusal = withdrawn(ports, job, row.revision, "x-fewer-replies");
+
+    return isFewer
+      ? refusal
+      : {
+          ...refusal,
+          precondition: { holds: sameHighlights, rebuild: () => rebuilt(ports, job) },
+        };
   }
 
   reportVerified(ready);
@@ -110,7 +117,7 @@ async function published(
     ports.db,
     { itemId: job.itemId, revision: row.revision },
     outcome,
-    sql`${holdsAtLeastStoredXReplies(job.itemId, thread)} and ${highlightsAre(job.itemId, row.thread.highlighted ?? [])}`,
+    sql`${holdsAtLeastStoredXReplies(job.itemId, thread)} and ${sameHighlights}`,
     () => rebuilt(ports, job),
   );
 }
