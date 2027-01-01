@@ -444,6 +444,18 @@ describe("a Waiting link stored without the part after the # that names its page
     assert.deepEqual(await waitingUrls(instance), []);
     assert.deepEqual(savedUrls(instance), [FIXED]);
   });
+
+  it("stays when an agent token names it as the address that its link replaces", async (t) => {
+    const instance = await waitingSince(t, () => 200);
+    const token = await createAgentToken(instance, "adds");
+    const { status } = await instance.sendWithToken(token.value, "POST", "/api/v1/items", {
+      url: FIXED,
+      replaces: ROUTED,
+    });
+
+    assert.equal(status, 201);
+    assert.deepEqual(await waitingUrls(instance), [ROUTED]);
+  });
 });
 
 type Act = (instance: Instance) => Promise<void>;
