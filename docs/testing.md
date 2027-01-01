@@ -40,6 +40,7 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 - CI runs the core tests in four parts. `tools/test-parts.ts` deals the slowest files over the parts and starts them first, because the usual split counts files and not time. When the parts of a run end more than 10 seconds apart, correct its list.
 - Files share worker processes. Close every resource, restore each global and `fetch` stand-in, and keep fixtures to their own file. `linkedom` shares its element classes between documents, so also remove a property you set on `window.HTMLElement.prototype`.
 - Save several Items one after another. Saved together, they wait behind each other, and the wait of the last one runs out under load.
+- The run prints no console output of a passing test. For a measurement by hand, write the numbers to a file.
 - Every wait on a Restore takes `RESTORE_DEADLINE_MS`, because other tests keep the machine busy.
 - A test file can fail after its last test, when `plan-guard.ts` refuses the plan of a statement that ran in it ([Speed](architecture/speed.md)). The message says how to rewrite the statement.
 - A test database has the limits of D1, so a query that Cloudflare would refuse fails here too.
