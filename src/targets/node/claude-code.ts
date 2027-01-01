@@ -65,7 +65,7 @@ const EnvelopeSchema = z.object({
   modelUsage: z.record(z.string(), z.unknown()).catch({}).default({}),
 });
 
-const FILTERED = /^API Error: (?:400 )?Output blocked by content filtering policy/u;
+const FILTERED = /^API Error: (?:400 )?Output blocked by content filtering policy\.?(?:\n|$)/u;
 const NOTHING_LEFT = /credit balance|reached your [\w ]*api usage limits/iu;
 
 const StatusSchema = z.object({ loggedIn: z.boolean() });

@@ -145,6 +145,7 @@ describe("Claude Code as an AI Provider", () => {
   it.each([
     { is_error: false, stop_reason: "end_turn", result: `API Error: 400 ${FILTERED}` },
     { is_error: true, api_error_status: 400, result: `API Error: 400 No text in “${FILTERED}”` },
+    { is_error: true, api_error_status: 400, result: `API Error: 400 ${FILTERED} is no field` },
   ])("takes no other answer that names the filter for a refusal: %j", async (answer) => {
     assert.equal((await claudeEnds(answer)).reason, "no-json");
   });
