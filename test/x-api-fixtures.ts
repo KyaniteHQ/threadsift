@@ -147,5 +147,6 @@ export function reads(
       size,
       page: parsedOrFail(pageOf(page)),
     })),
+    authorPageLost: false,
   };
 }

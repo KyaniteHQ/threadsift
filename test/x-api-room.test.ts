@@ -57,9 +57,18 @@ const reads = () =>
     Date.now(),
   );
 
+const spentToday = (micros: number) => {
+  instance.database.exec(
+    "insert into x_api_spend (day, micros) values (?, ?) on conflict (day) do update set micros = excluded.micros",
+    new Date().toISOString().slice(0, "YYYY-MM-DD".length),
+    micros,
+  );
+};
+
 it("reads every post in full once the searches that held the day's room have ended", async () => {
   const saved = await instance.send("PUT", "/api/settings/x-api", { token: "synthetic" });
   assert.equal(saved.status, 200);
+  spentToday(1_000_000);
 
   for (let n = 0n; n < BigInt(LINKS); n += 1n) {
     const id = String(BigInt(ROOT_ID) + n * 100n);
@@ -73,7 +82,7 @@ it("reads every post in full once the searches that held the day's room have end
   await until(
     "the day's room is held",
     () => instance.database.count("select coalesce(max(micros), 0) as n from x_api_spend"),
-    (micros) => micros > 2_900_000,
+    (micros) => micros > 2_500_000,
   );
   expect(reads().every(({ due_in }) => due_in < DAY_MS)).toBe(true);
   await sleep(1500);
@@ -98,10 +107,7 @@ it("does not wait for room that no running read will free", async () => {
     (await instance.send("PUT", "/api/settings/x-api", { token: "synthetic" })).status,
     200,
   );
-  instance.database.exec(
-    "insert into x_api_spend (day, micros) values (?, 2700000)",
-    new Date().toISOString().slice(0, "YYYY-MM-DD".length),
-  );
+  spentToday(2_700_000);
 
   const url = `https://x.com/reader_one/status/${ROOT_ID}`;
 

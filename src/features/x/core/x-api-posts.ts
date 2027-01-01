@@ -100,8 +100,16 @@ const SearchPageSchema = z
   .looseObject({
     data: z.array(ApiPostSchema).readonly().default([]),
     includes: IncludesSchema,
-    meta: z.looseObject({ next_token: z.string().optional() }).readonly(),
+    meta: z
+      .looseObject({
+        next_token: z.string().optional(),
+        result_count: z.number().int().nonnegative().optional(),
+      })
+      .readonly(),
   })
+  .refine(({ data, meta }) =>
+    meta.result_count === undefined ? data.length > 0 : meta.result_count === data.length,
+  )
   .readonly();
 
 export type Lookup = z.output<typeof LookupSchema>;

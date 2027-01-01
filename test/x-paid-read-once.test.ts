@@ -181,7 +181,7 @@ describe("a paid read of an X post whose answer was not saved", () => {
     instance.database.exec("drop trigger refuse_save");
     answers = (path) => (path === LOOKUP ? answered() : Response.json(searchPage([REPLY], USERS)));
     await retried();
-    assert.deepEqual(asked, [LOOKUP, SEARCH, SEARCH]);
+    assert.deepEqual(asked, [LOOKUP, SEARCH, SEARCH, SEARCH]);
     assert.deepEqual([item().note, posts(), kept()], [null, 1, 0]);
     assert.equal(instance.database.rowCount("thread_comments", `body = 'Post ${REPLY_ID}'`), 1);
   });
@@ -190,14 +190,11 @@ describe("a paid read of an X post whose answer was not saved", () => {
     refusesSaves();
     answers = (path) => (path === LOOKUP ? answered() : Response.json(searchPage([REPLY], USERS)));
     await failedOnce();
-    assert.equal(kept(), 2);
+    assert.equal(kept(), 3);
     instance.database.exec("drop trigger refuse_save");
-    instance.database.exec("update x_api_answers set position = 2 where position = 1");
-    instance.database.exec(
-      `insert into x_api_answers (job_id, position, request) select job_id, 1, '{"step":"author","worst":{"posts":10,"users":1}}' from x_api_answers where position = 0`,
-    );
+    instance.database.exec("update x_api_answers set answer = null where position = 1");
     await retried();
-    assert.deepEqual(asked, [LOOKUP, SEARCH]);
+    assert.deepEqual(asked, [LOOKUP, SEARCH, SEARCH]);
     assert.deepEqual([item().note, posts(), kept()], ["api-replies-unanswered", 1, 0]);
     assert.equal(instance.database.rowCount("thread_comments", `body = 'Post ${REPLY_ID}'`), 1);
   });
@@ -256,7 +253,7 @@ describe("a paid read of an X post whose answer was not saved", () => {
     instance.database.exec("update jobs set claim_expires = 0 where kind = 'fetch'");
     await instance.tick();
     await jobLoopIdle(instance);
-    assert.deepEqual([asked, posts(), item().note], [[LOOKUP, SEARCH], 1, null]);
+    assert.deepEqual([asked, posts(), item().note], [[LOOKUP, SEARCH, SEARCH], 1, null]);
   });
 
   it("is not opened by itself in a restored library, where the charge is not recorded", async (t) => {

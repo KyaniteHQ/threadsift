@@ -233,5 +233,8 @@ describe("the X API answers map to the thread the other X readers produce", () =
     assert.equal(rootState(parsedOrFail(lookupOf(lookup(post({ id: ROOT_ID })))), ROOT_ID), "post");
     assert.equal(lookupOf({ data: { id: "01", text: "x", author_id: AUTHOR_ID } }), null);
     assert.equal(pageOf({ data: [] }), null);
+    assert.equal(pageOf({ meta: { result_count: 1 } }), null);
+    assert.equal(pageOf({ meta: {} }), null);
+    assert.notEqual(pageOf({ meta: { result_count: 0, next_token: "more" } }), null);
   });
 });
