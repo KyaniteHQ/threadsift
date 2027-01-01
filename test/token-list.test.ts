@@ -41,6 +41,21 @@ describe("the agent tokens of an Instance", () => {
     assert.deepEqual(await names(), []);
   });
 
+  it("take a new budget one at a time", async () => {
+    const changed = await createAgentToken(instance, "changed", { dailyBudget: 3 });
+    const other = await createAgentToken(instance, "other", { dailyBudget: 3 });
+    const path = `/api/tokens/${String(changed.id)}`;
+
+    assert.equal((await instance.send("PATCH", path, { dailyBudget: 1 })).status, 200);
+    assert.deepEqual(
+      [await budgetOf(instance, changed.id), await budgetOf(instance, other.id)],
+      [
+        { kind: "within", limit: 1, added: 0 },
+        { kind: "within", limit: 3, added: 0 },
+      ],
+    );
+  });
+
   it("may still refresh a known Item after the owner lowered a budget below what they added", async () => {
     const token = await createAgentToken(instance, "budget agent", { dailyBudget: 3 });
 

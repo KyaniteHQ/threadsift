@@ -416,14 +416,19 @@ describe("the passkey list", () => {
     assert.equal((await toMake()).user.id, userHandle);
   });
 
-  it("renames a passkey and answers 404 for one that is gone", async () => {
+  it("renames one passkey and answers 404 for one that is gone", async () => {
     await added();
+    await added();
+    const [, other] = await saved();
     const id = (await saved())[0]?.id;
     const rename = (name: string) =>
       instance.send("PATCH", `/api/passkeys/${String(id)}`, { name });
     assert.equal((await rename("Laptop")).status, 204);
     assert.equal((await rename(" ")).status, 400);
-    assert.equal((await saved())[0]?.name, "Laptop");
+    assert.deepEqual(
+      (await saved()).map(({ name }) => name),
+      ["Laptop", other?.name],
+    );
     assert.equal(await remove(id, byKey()), "ok");
     assert.equal((await rename("Laptop")).status, 404);
   });
