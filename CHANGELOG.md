@@ -136,6 +136,8 @@
 
 ### Fixed
 
+- Settings shows for a day why an Export failed or was deleted, or until you start a new one or delete the message. Before, the reason was gone after about 12 minutes, so you rarely saw that the nightly check had deleted an Export.
+- The API description is right about two answers: a 429 can mean that a batch is too large for what is left of the daily budget, and a Topic or Tag that loses its last Item is no longer listed.
 - A thread on X read through the X API keeps the follow-up posts of its author. It lost all of them without a word when the post had more than about 60 replies, or when the author had answered more than 100 times. Threadsift now asks for the author's posts first, says when the limit cut them off, and a cut refresh no longer replaces follow-up posts that you already have. Save an affected link again to get the missing posts.
 - On a container, a new link gets its text and an Export starts without waiting for the Digests in the queue. Before, both waited until every Digest queued earlier was done. A Digest, a pick of Related Items or a Tidying that only waited for its turn no longer counts as a failed try.
 - Articles from older sites show their letters correctly when only the HTML names the character set. Dates such as `+0300`, `2027-01-01 14:36:00+03:00` and `2026/03/04` are read. Embedded YouTube playlists and videos that load late stay as links.
