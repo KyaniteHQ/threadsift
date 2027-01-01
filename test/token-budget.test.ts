@@ -81,6 +81,7 @@ describe("an agent token adds up to its daily budget of Items and no more", () =
 
     assert.equal(refused.status, 429);
     assert.equal(BudgetRefusalSchema.parse(JSON.parse(refused.body)).code, "budget-spent");
+    assert.match(refused.body, /Send fewer new links/u);
     assert.equal(await instance.itemTotal(), itemsBefore);
     assert.equal((await instance.send("GET", "/api/imports/whole")).status, 404);
     assert.equal((await budgetOf(instance, token.id)).kind, "within");
