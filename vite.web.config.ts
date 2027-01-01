@@ -66,10 +66,11 @@ export default defineConfig({
             return `${name}\n\n${license}`;
           });
         const smartFonts = `smart-fonts, https://github.com/blakecyze/smart-fonts\n\n${readFileSync(new URL("design/system/fonts/LICENSE", import.meta.url), "utf8")}`;
+        const temml = `temml, https://temml.org\n\n${readFileSync(new URL(import.meta.resolve("temml/LICENSE")), "utf8")}`;
         this.emitFile({
           type: "asset",
           fileName: "font-licenses.txt",
-          source: [...fontsource, smartFonts].join("\n\n"),
+          source: [...fontsource, smartFonts, temml].join("\n\n"),
         });
       },
     },

@@ -41,6 +41,8 @@ const UNTERMINATED = -2;
 
 const SPACES = /\s+/gu;
 
+const ADDED = "[data-projection-ignore]";
+
 function tagEnd(text: string, open: number): number {
   TAG_START.lastIndex = open + 1;
 
@@ -89,14 +91,26 @@ export function withoutTags(text: string): string {
   return kept.join("");
 }
 
-function headingLabel(text: string): string {
-  return withoutTags(text).replaceAll(SPACES, " ").trim();
+function writtenText(heading: HTMLElement): string {
+  if (heading.querySelector(ADDED) === null) return heading.textContent;
+
+  const copy = heading.cloneNode(true);
+
+  if (copy instanceof HTMLElement) {
+    for (const added of copy.querySelectorAll(ADDED)) added.remove();
+  }
+
+  return copy.textContent ?? "";
+}
+
+function headingLabel(heading: HTMLElement): string {
+  return withoutTags(writtenText(heading)).replaceAll(SPACES, " ").trim();
 }
 
 export function postHeadingsIn(post: Element): ReadonlyArray<PostHeading> {
   return [...post.querySelectorAll<HTMLElement>(DRAWN)].flatMap((heading) => {
     const level = LEVEL_OF.get(heading.localName);
-    const title = headingLabel(heading.textContent);
+    const title = headingLabel(heading);
 
     return level === undefined || title === "" ? [] : [{ id: heading.id, level, title }];
   });

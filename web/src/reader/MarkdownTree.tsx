@@ -27,6 +27,8 @@ export interface PartProps {
   readonly "data-callout"?: string | undefined;
   readonly "data-title"?: string | undefined;
   readonly "data-slug"?: string | undefined;
+  readonly "data-tex"?: string | undefined;
+  readonly "data-block"?: boolean | undefined;
 }
 
 export type MarkdownParts = Readonly<Record<string, ComponentType<PartProps>>>;
@@ -114,7 +116,7 @@ export function MarkdownTree({
     .use(remarkRehype, { ...footnotes, allowDangerousHtml: true, handlers: HAST_HANDLERS })
     .use(rehypePlugins);
 
-  const tree: HastNode = processor.runSync(processor.parse(text));
+  const tree: HastNode = processor.runSync(processor.parse(text), text);
 
   return <>{childrenOf(tree, parts)}</>;
 }

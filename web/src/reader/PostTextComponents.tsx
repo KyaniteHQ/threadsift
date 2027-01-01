@@ -17,6 +17,8 @@ import { CodeBlock } from "./CodeBlock.tsx";
 import { CodeText } from "./CodeText.tsx";
 import type { CodePart } from "./CodeText.tsx";
 import { DiagramBlock, isDiagram } from "./DiagramBlock.tsx";
+import { Formula, FormulaBlock } from "./Formula.tsx";
+import { FORMULA } from "./formulas.ts";
 import { Mark } from "./Mark.tsx";
 import type { MarkdownParts, PartProps } from "./MarkdownTree.tsx";
 import type { HeadingTag } from "./post-headings.ts";
@@ -133,10 +135,13 @@ function codePartsOf(node: Readonly<HastNode> | undefined): ReadonlyArray<CodePa
 function Block({ node }: Readonly<WithNode>) {
   const parts = codePartsOf(node);
   const language = languageIn(node);
+  const key = parts.map(({ text }) => text).join("");
+
+  if (language?.key === "math") return <FormulaBlock key={key} parts={parts} language={language} />;
 
   const Shown = isDiagram(language) ? DiagramBlock : CodeBlock;
 
-  return <Shown key={parts.map(({ text }) => text).join("")} parts={parts} language={language} />;
+  return <Shown key={key} parts={parts} language={language} />;
 }
 
 function Inline({ children }: Readonly<{ children?: ReactNode }>) {
@@ -184,6 +189,7 @@ const POST_TEXT_COMPONENTS: MarkdownParts = {
   input: Task,
   mark: Mark,
   [CALLOUT_HEAD]: CalloutHead,
+  [FORMULA]: Formula,
 };
 
 function Pasted({ node }: Readonly<WithNode>) {

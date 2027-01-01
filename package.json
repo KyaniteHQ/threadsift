@@ -49,6 +49,7 @@
     "remark-rehype": "11.1.2",
     "sharp": "0.35.6",
     "sugar-high": "2.9.1",
+    "temml": "0.13.5",
     "turndown": "7.2.5",
     "unified": "11.0.5",
     "zod": "catalog:"
