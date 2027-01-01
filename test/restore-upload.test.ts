@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import type { TestContext } from "vitest";
 import { z } from "zod";
@@ -220,10 +222,11 @@ describe("an upload that is not whole or not allowed is refused before the check
   it("names the proxy that refuses a part as too large, and restores the same zip once the proxy allows it", async (t) => {
     const into = await fresh(t);
     const file = new File([zip.slice()], "export.zip");
-    const proxyAllowing = (limit: number) => (path: string, init: RequestInit) =>
-      init.body instanceof Blob && init.body.size > limit
-        ? new Response("<html><body>413 Request Entity Too Large</body></html>", { status: 413 })
-        : into.request(path, init);
+    const proxyAllowing = (maxSize: number) => (path: string, init: RequestInit) =>
+      new Hono()
+        .use(bodyLimit({ maxSize }))
+        .all("*", () => into.request(path, init))
+        .request(path, init);
     const behind = answering(t, proxyAllowing(zip.length - 1));
     const upload = async () => {
       const view = await restoreStatus(into);
@@ -239,10 +242,13 @@ describe("an upload that is not whole or not allowed is refused before the check
     assert.deepEqual(await upload(), { kind: "error", text: RESTORE_TEXT.proxyLimit });
     assert.match(RESTORE_TEXT.proxyLimit, /proxy .* 32 MiB/u);
 
+    const stopped = await restoreStatus(into);
+
+    assert.ok(stopped.state === "uploading", `the Restore is uploading, not ${stopped.state}`);
     behind(proxyAllowing(RESTORE_PART_BYTES));
 
     assert.equal(await upload(), null);
-    await restoredDone(into);
+    assert.equal((await restoredDone(into)).id, stopped.id);
     assert.equal(into.database.rowCount("items"), source.database.rowCount("items"));
   });
 

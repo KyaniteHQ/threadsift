@@ -50,10 +50,10 @@ const UPLOADING_ONE = "Uploading: {done} of 1 part sent…";
 const UPLOADING_MANY = "Uploading: {done} of {count} parts sent…";
 
 const INTERRUPTED_ONE =
-  "The upload stopped with {done} of 1 part received. Choose the same zip again to send what’s missing.";
+  "The upload stopped with {done} of 1 part received. Choosing the same zip again sends only what’s missing.";
 
 const INTERRUPTED_MANY =
-  "The upload stopped with {done} of {count} parts received. Choose the same zip again to send what’s missing.";
+  "The upload stopped with {done} of {count} parts received. Choosing the same zip again sends only what’s missing.";
 
 const PHASE_TEXT = {
   check: RESTORE_TEXT.checking,
