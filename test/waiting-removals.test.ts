@@ -25,7 +25,14 @@ async function removingPage(t: TestContext) {
   const removals = createWaitingRemovals(instance.database.libraryName(), newQueryClient());
 
   return {
+    instance,
     removals,
+    press: async (url: string) => {
+      const link = (await waitingLinks(instance)).find((each) => each.url === url);
+
+      assert.ok(link);
+      removals.press(link);
+    },
     waiting: async () => (await waitingLinks(instance)).map(({ url }) => url).toSorted(),
     undoWindowEnds: () => {
       for (const run of Array.from(timers.values())) run();
@@ -44,10 +51,10 @@ describe("the removal of a Waiting link", () => {
   afterEach(closeMessages);
 
   it("waits for Undo, and never removes the link that the owner kept", async (t) => {
-    const { removals, waiting, undoWindowEnds, sent } = await removingPage(t);
+    const { press, removals, waiting, undoWindowEnds, sent } = await removingPage(t);
 
-    removals.press(PRESSED);
-    removals.press(KEPT);
+    await press(PRESSED);
+    await press(KEPT);
     assert.deepEqual(shownTexts(), ["Removing “gone.test/pressed”", "Removing “gone.test/kept”"]);
     assert.deepEqual(await waiting(), [KEPT, PRESSED]);
 
@@ -59,12 +66,12 @@ describe("the removal of a Waiting link", () => {
   });
 
   it("goes out when the page closes, but not for the link that the owner kept", async (t) => {
-    const { removals, waiting, sent } = await removingPage(t);
+    const { press, removals, waiting, sent } = await removingPage(t);
     const send = vi.spyOn(globalThis, "fetch");
 
-    removals.press(KEPT);
+    await press(KEPT);
     removals.keep(KEPT);
-    removals.press(PRESSED);
+    await press(PRESSED);
     removals.pageHides();
     assert.deepEqual(
       send.mock.calls.map(([, init]) => init?.keepalive),
@@ -75,12 +82,23 @@ describe("the removal of a Waiting link", () => {
   });
 
   it("ends when the owner saves the same link again", async (t) => {
-    const { removals, waiting, undoWindowEnds, sent } = await removingPage(t);
+    const { press, removals, waiting, undoWindowEnds, sent } = await removingPage(t);
 
-    removals.press(PRESSED);
+    await press(PRESSED);
     removals.keepSaved([`${PRESSED}?utm_source=mail`]);
     undoWindowEnds();
     await sent();
     assert.deepEqual(await waiting(), [KEPT, PRESSED]);
+  });
+
+  it("leaves a link that another tab saved again", async (t) => {
+    const { instance, press, waiting, undoWindowEnds, sent } = await removingPage(t);
+
+    await press(PRESSED);
+    await save(instance, PRESSED);
+    undoWindowEnds();
+    await sent();
+    assert.deepEqual(await waiting(), [KEPT, PRESSED]);
+    assert.deepEqual(shownTexts(), ["Couldn’t remove “gone.test/pressed” because it changed."]);
   });
 });

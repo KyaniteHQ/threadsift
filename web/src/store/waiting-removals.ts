@@ -12,17 +12,21 @@ import { focusPage } from "./item-focus.ts";
 import { after } from "./page-timer.ts";
 import { WAITING, readAgain } from "./queries.ts";
 import { deleteWaitingLink } from "./waiting-api.ts";
+import type { PressedLink } from "./waiting-api.ts";
 
 const REMOVAL_TEXT = {
   waiting: "Removing “{title}”",
+  changed: "Couldn’t remove “{title}” because it changed.",
   failed: "Couldn’t remove “{title}”.",
   asleep: "“{title}” wasn’t removed because this tab was asleep.",
 } as const;
 
 type Removing = Readonly<ReadonlyMap<string, "waiting" | "sending">>;
 
+type Waiting = Readonly<{ link: PressedLink; pressedAt: number; cancel: () => void }>;
+
 export interface WaitingRemovals {
-  readonly press: (url: string) => void;
+  readonly press: (link: PressedLink) => void;
   readonly keep: (url: string) => void;
   readonly keepSaved: (urls: ReadonlyArray<string>) => void;
   readonly pageHides: () => void;
@@ -38,7 +42,7 @@ const linkOf = (url: string): string => (URL.canParse(url) ? parseLink(url).norm
 class TabRemovals implements WaitingRemovals {
   private readonly database: string;
   private readonly client: QueryClient;
-  private readonly waiting = new Map<string, Readonly<{ pressedAt: number; cancel: () => void }>>();
+  private readonly waiting = new Map<string, Waiting>();
   private readonly listeners = createListeners();
   private view: Removing = new Map();
 
@@ -51,14 +55,16 @@ class TabRemovals implements WaitingRemovals {
 
   readonly subscribe: WaitingRemovals["subscribe"] = this.listeners.subscribe;
 
-  readonly press: WaitingRemovals["press"] = (url) => {
+  readonly press: WaitingRemovals["press"] = (link) => {
+    const { url } = link;
+
     if (this.view.has(url)) return;
 
     const cancel = after(UNDO_MS, () => {
-      void this.send(url);
+      this.sendAll([url]);
     });
 
-    this.waiting.set(url, { pressedAt: Date.now(), cancel });
+    this.waiting.set(url, { link, pressedAt: Date.now(), cancel });
     this.show(url, "waiting");
     MESSAGES.showLast(keyOf(url), {
       text: REMOVAL_TEXT.waiting,
@@ -92,7 +98,7 @@ class TabRemovals implements WaitingRemovals {
   };
 
   readonly pageHides: WaitingRemovals["pageHides"] = () => {
-    for (const url of Array.from(this.waiting.keys())) void this.send(url);
+    this.sendAll(Array.from(this.waiting.keys()));
   };
 
   readonly leave: WaitingRemovals["leave"] = () => {
@@ -106,8 +112,16 @@ class TabRemovals implements WaitingRemovals {
     return this.waiting.delete(url);
   }
 
-  private async send(url: string): Promise<void> {
-    const pressedAt = this.waiting.get(url)?.pressedAt ?? 0;
+  private sendAll(urls: ReadonlyArray<string>): void {
+    for (const url of urls) {
+      const pressed = this.waiting.get(url);
+
+      if (pressed !== undefined) void this.send(pressed);
+    }
+  }
+
+  private async send({ link, pressedAt }: Waiting): Promise<void> {
+    const { url } = link;
 
     this.stop(url);
 
@@ -121,27 +135,24 @@ class TabRemovals implements WaitingRemovals {
     this.show(url, "sending");
     MESSAGES.close(keyOf(url));
 
-    const removed = await deleteWaitingLink(url, this.database).then(
-      () => true,
-      () => false,
-    );
+    const answer = await deleteWaitingLink(link, this.database).catch(() => "failed" as const);
 
     if (!this.view.has(url)) return;
 
-    if (removed) {
+    if (answer === "removed") {
       this.client.setQueryData<WaitingLinks>(
         WAITING.queryKey,
-        (read) => read && { ...read, links: read.links.filter((link) => link.url !== url) },
+        (read) => read && { ...read, links: read.links.filter((each) => each.url !== url) },
       );
     } else {
-      this.tell(url, "failed");
+      this.tell(url, answer);
     }
 
     this.show(url, null);
     readAgain(this.client, WAITING.queryKey);
   }
 
-  private tell(url: string, notice: "failed" | "asleep"): void {
+  private tell(url: string, notice: "changed" | "failed" | "asleep"): void {
     MESSAGES.showLast(keyOf(url), { text: REMOVAL_TEXT[notice], title: shownUrl(url) });
   }
 

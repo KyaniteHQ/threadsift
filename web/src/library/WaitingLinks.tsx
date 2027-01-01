@@ -91,6 +91,7 @@ function FixForm({
 
 type RowProps = Readonly<{
   link: WaitingLink;
+  folded: boolean;
   readAt: number;
   locked: boolean;
   removing: boolean;
@@ -147,6 +148,7 @@ function useSwappedFocus(removing: boolean) {
 
 const WaitingRow = memo(function WaitingRow({
   link,
+  folded,
   readAt,
   locked,
   removing,
@@ -175,7 +177,7 @@ const WaitingRow = memo(function WaitingRow({
 
   if (removing) {
     return (
-      <li className="wl">
+      <li className="wl" hidden={folded}>
         <bdi id={`${id}-url`} className="wl-url">
           {shownUrl(url)}
         </bdi>
@@ -186,7 +188,7 @@ const WaitingRow = memo(function WaitingRow({
   }
 
   return (
-    <li className="wl">
+    <li className="wl" hidden={folded}>
       <a id={`${id}-url`} className="wl-url" href={url} target="_blank" rel="noreferrer">
         <bdi>{shownUrl(url)}</bdi>
       </a>
@@ -220,7 +222,7 @@ const WaitingRow = memo(function WaitingRow({
             ref={swapped}
             type="button"
             onClick={() => {
-              remove(url);
+              remove(link);
             }}
           >
             {WAITING_LINKS.remove}
@@ -338,10 +340,11 @@ export function WaitingLinks({ paste, waiting, send }: LibraryLinks) {
         </div>
       ) : null}
       <ul role="list" id={listId} className="wl-list" hidden={fold.shown === 0}>
-        {links.slice(0, fold.shown).map((link) => (
+        {links.map((link, at) => (
           <WaitingRow
             key={link.url}
             link={link}
+            folded={at >= fold.shown}
             readAt={readAt}
             locked={paste.saving}
             removing={removing.has(link.url)}

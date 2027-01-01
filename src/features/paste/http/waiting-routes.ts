@@ -3,6 +3,7 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { dismissNotice } from "../../../core/compose/library-notices.ts";
 import { whatWaits } from "../../../core/compose/what-waits.ts";
+import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import { DismissNoticeSchema } from "../../../core/contract/notice-contract.ts";
 import { WaitingLinkSchema, WaitingLinksSchema } from "../../../core/contract/waiting-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
@@ -28,13 +29,15 @@ import { sessionIdOf } from "../../../http/session-cookie.ts";
 
 const PATH = "/api/waiting-links";
 
+const LINK_CHANGED = "The Waiting link changed after the caller read it. Read it again";
+
 const OWNER = access("owner");
 
 const listRoute = createRoute({
   method: "get",
   path: PATH,
   middleware: OWNER,
-  description: `Read the Waiting links, newest first: links that are not in the library, because they did not open. \`state\` is \`unopened\` (not tried yet), \`unreached\` (the site could not be reached), \`no-host\` (no website has the address), \`not-found\` (the page answers 404 or 410) or \`refused\` (the link leads to an address that is not globally reachable). \`nextTryAt\` is null when the Instance does not try the link again by itself; \`POST /api/v1/items\` with the \`url\` tries it now. \`services\` names each service that X reads or Digests wait for, with the most common cause and the number of Items that wait, and \`x-credit\` when the X API credit lasts at most two more weeks at the spend of the last seven days. \`notices\` says what else the owner has to know: background work that stopped, a key that cannot be opened, a Daily copy or a check that fails, a text that storage lost, posts that the daily check removed and new access. A notice with an \`at\` stays until \`POST /api/library-notices/dismiss\` names it; the others end with their cause. ${accessNote(OWNER)}`,
+  description: `Read the Waiting links, newest first: links that are not in the library, because they did not open. \`state\` is \`unopened\` (not tried yet), \`unreached\` (the site could not be reached), \`no-host\` (no website has the address), \`not-found\` (the page answers 404 or 410) or \`refused\` (the link leads to an address that is not globally reachable). \`nextTryAt\` is null when the Instance does not try the link again by itself; \`POST /api/v1/items\` with the \`url\` tries it now. \`claim\` is another one after each save and each try of the link. \`services\` names each service that X reads or Digests wait for, with the most common cause and the number of Items that wait, and \`x-credit\` when the X API credit lasts at most two more weeks at the spend of the last seven days. \`notices\` says what else the owner has to know: background work that stopped, a key that cannot be opened, a Daily copy or a check that fails, a text that storage lost, posts that the daily check removed and new access. A notice with an \`at\` stays until \`POST /api/library-notices/dismiss\` names it; the others end with their cause. ${accessNote(OWNER)}`,
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(WaitingLinksSchema, "Every Waiting link, and every service in trouble."),
@@ -57,11 +60,15 @@ const removeRoute = createRoute({
   method: "delete",
   path: PATH,
   middleware: OWNER,
-  description: `Remove the Waiting link of the \`url\` in the body. ${accessNote(OWNER)}`,
-  request: { body: jsonRequest(WaitingLinkSchema.pick({ url: true })) },
+  description: `Remove the Waiting link of the \`url\` in the body, when it still has the \`claim\` it was read with. ${accessNote(OWNER)}`,
+  request: { body: jsonRequest(WaitingLinkSchema.pick({ url: true, claim: true })) },
   responses: {
     ...accessRefusals(OWNER),
     204: noContent("The link does not wait any more, also when it did not wait before."),
+    409: jsonBody(
+      ErrorResponseSchema,
+      "The link was saved or tried again after it was read, and still waits.",
+    ),
     412: libraryChangedResponse("the link still waits."),
     503: restoringResponse("the link still waits."),
   },
@@ -79,15 +86,16 @@ export function registerWaitingRoutes(app: OpenAPIHono, ports: Ports): void {
   });
 
   app.openapi(removeRoute, async (c) => {
-    const { url } = c.req.valid("json");
+    const link = c.req.valid("json");
     const shown = shownLibrary(c);
     const removed = await unlessChangedWhileHeld(
       ports.db,
       shown,
-      await whileOpen(() => removeWaitingLink(ports.db, url, shown)),
+      await whileOpen(() => removeWaitingLink(ports.db, link, shown)),
     );
 
-    if (removed === null) return c.body(null, 204);
+    if (removed === "removed") return c.body(null, 204);
+    if (removed === "changed") return c.json({ error: LINK_CHANGED }, 409);
 
     return isLibraryChanged(removed) ? libraryChanged(c) : restoring(c);
   });

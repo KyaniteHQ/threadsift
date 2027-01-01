@@ -19,7 +19,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { itemAddressFor } from "../contract/link-place.ts";
 import { spellingsOf } from "../contract/link-spellings.ts";
 import { keyWithoutRoute, parseLink } from "../contract/links.ts";
-import type { WaitingState } from "../contract/waiting-contract.ts";
+import type { WaitingLink, WaitingState } from "../contract/waiting-contract.ts";
 import type { Database } from "../kernel/database.ts";
 import { holdsNoRow } from "../kernel/guards.ts";
 import { heldSpellings, spellsOneOf } from "../kernel/link-naming.ts";
@@ -225,6 +225,7 @@ export function waitingRead(db: Database) {
       state: waitingLinks.state,
       lastTriedAt: waitingLinks.lastTriedAt,
       nextTryAt: waitingLinks.nextTryAt,
+      claim: waitingLinks.claim,
     })
     .from(waitingLinks)
     .orderBy(NEWEST_FIRST);
@@ -239,16 +240,26 @@ export function waitingStateRead(db: Database, address: string) {
 
 export async function removeWaitingLink(
   db: Database,
-  address: string,
+  { url, claim }: Readonly<Pick<WaitingLink, "url" | "claim">>,
   shown: ShownLibrary,
-): Promise<LibraryChanged | null> {
+): Promise<LibraryChanged | "changed" | "removed"> {
   const removed = await heldBatch(
     db,
-    [waitingLinksRemoved(db, [address])] as const,
+    [
+      db
+        .delete(waitingLinks)
+        .where(and(waitsFor([url]), sql`${waitingLinks.claim} is ${claim}`))
+        .returning({ normalizedUrl: waitingLinks.normalizedUrl }),
+      waitingStateRead(db, url),
+    ] as const,
     showsLibrary(shown),
   );
 
-  return removed === null ? LIBRARY_CHANGED : null;
+  if (removed === null) return LIBRARY_CHANGED;
+
+  const [gone, standing] = removed;
+
+  return gone.length === 0 && standing.length > 0 ? "changed" : "removed";
 }
 
 export async function dueTries(db: Database, withRoom: SQLWrapper, limit: number) {
