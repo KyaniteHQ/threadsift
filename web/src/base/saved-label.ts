@@ -4,6 +4,11 @@ const WEEK_DAYS = 7;
 const MONTH_AND_DAY = { month: "short", day: "numeric" } as const;
 const DAY_WITH_YEAR = new Intl.DateTimeFormat("en-US", { ...MONTH_AND_DAY, year: "numeric" });
 const DAY_IN_YEAR = new Intl.DateTimeFormat("en-US", MONTH_AND_DAY);
+const MONTH = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
 
 export function daysBetween(savedAt: number, now: number): number {
   const savedDay = new Date(savedAt);
@@ -22,6 +27,12 @@ export function isSameDay(at: number, now: number): boolean {
 
 function isSameYear(at: number, now: number): boolean {
   return new Date(at).getFullYear() === new Date(now).getFullYear();
+}
+
+export function monthLabel(at: number): string {
+  const day = new Date(at);
+
+  return MONTH.format(Date.UTC(day.getFullYear(), day.getMonth()));
 }
 
 export function isDate(at: number | null): at is number {

@@ -21,7 +21,7 @@ import { drawn, giveWindow, openOn, reactPage } from "./react-page.ts";
 
 const { createElement } = await import("react");
 
-const LIST = "/api/v1/items?view=to-read&sort=saved-newest";
+const LIST = "/api/v1/items?view=all&sort=saved-newest";
 const LOOK = "/api/settings/look";
 const NO_ITEMS = { library: LIBRARY, items: [], next: null, counts: COUNTS };
 

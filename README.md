@@ -39,7 +39,7 @@ An agent writes a Digest for each Item that has text: a clean title, a Topic, up
 
 Search looks through all of an Item: its title, author and website, the post text, every comment it shows, the Key points, the Topic and the Tags, your Highlights and your Notes. It shows the best matches first, opened Items included, and says where it found your words. When no Item holds all of them, or you mistype one, it shows the Items that come close. Press Ctrl+K, or Cmd+K on a Mac, to search from any page.
 
-The library opens with the Items you have not opened yet, and its other view shows all of them. Filter by Source, Topic and Tag, and order the list by newest saved, oldest saved or newest posted. An Item opens as a full page, and Back returns you to your place in the list.
+The library opens with all your Items, and its other view, To read, shows those you have not opened yet. Filter by Source, Topic and Tag, and order the list by newest saved, oldest saved or newest posted. An Item opens as a full page, and Back returns you to your place in the list.
 
 ### Highlights and Notes
 

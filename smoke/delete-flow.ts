@@ -44,16 +44,16 @@ export async function deleteWithUndo(page: Page): Promise<void> {
   }
 
   await page.clock.install();
-  await page.goto("/?view=all");
+  await page.goto("/");
   await undoneIn(waiting);
   await undoneIn(messages(page));
-  await page.goto(`/?view=all&q=${encodeURIComponent(DELETED.page.title)}`);
+  await page.goto(`/?q=${encodeURIComponent(DELETED.page.title)}`);
   await expect(page.locator("article.it:visible")).toHaveCount(1);
   await askToDelete();
   await expect(page.locator(".paste-row input:focus")).toBeVisible();
   await waiting.getByRole("button", { name: UNDO_LABEL }).click();
   await expect(waiting).toHaveCount(0);
-  await page.goto("/?view=all");
+  await page.goto("/");
   await page.clock.runFor(PAST_THE_UNDO_WINDOW_MS);
   expect(sent, "no delete is sent after Undo").toEqual([]);
   await askToDelete();

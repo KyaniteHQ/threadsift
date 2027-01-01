@@ -70,7 +70,7 @@ const lookPanel = async (page: Page) => {
 
 const SCREENS: ReadonlyArray<Screen> = [
   { name: "library", path: "/" },
-  { name: "library-all", path: "/?view=all" },
+  { name: "library-to-read", path: "/?view=to-read" },
   { name: "library-search", path: "/?q=note+offline" },
   { name: "library-search-close", path: "/?q=mechanical+backup+drive" },
   { name: "library-search-nothing", path: "/?q=marmalade" },

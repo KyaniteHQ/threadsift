@@ -42,7 +42,7 @@ export async function capture(
       await page.goto(`${instance.base}${shot.path(ids)}`);
       await settled();
       if (shot.jumpToComments) {
-        await page.getByRole("button", { name: COMMENTS_TITLE, exact: true }).click();
+        await page.getByRole("link", { name: COMMENTS_TITLE, exact: true }).click();
         await page.locator(".rd-comments .rd-h").evaluate(stoppedMoving);
         await settled();
       }

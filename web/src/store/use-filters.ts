@@ -78,9 +78,14 @@ export function useFilters() {
     change(({ view }) => ({ ...NO_FILTERS, view }));
   }, [change, forget]);
 
+  const startOver = useCallback(() => {
+    forget();
+    change(() => NO_FILTERS);
+  }, [change, forget]);
+
   const clearChosen = useCallback(() => {
     change(({ view, q }) => ({ ...NO_FILTERS, view, q }));
   }, [change]);
 
-  return { filters, searchText, choose, search, clear, clearChosen };
+  return { filters, searchText, choose, search, clear, startOver, clearChosen };
 }
