@@ -1,4 +1,4 @@
-const LINKS = /https?:\/\/(?:(?!,https?:\/\/)[^\s"<>])+/giu;
+const LINKS = /https?:\/\/(?:(?!(?:[,;，、]|\]\()https?:\/\/)[^\s"<>])+/giu;
 
 const PUNCTUATION: ReadonlySet<string> = new Set(".,;:!?'\"`”’“‘»›…。，、；：");
 

@@ -124,6 +124,7 @@ describe("the links in a pasted text or a file", () => {
         "https://example.com/one",
         "",
         "  see (https://example.com/two), https://example.com/three,https://example.com/a,b  ",
+        "https://example.com/c;https://example.com/d;e",
         "ftp://example.com/five",
         "/r/selfhosted/comments/abc/x/",
         "no link here",
@@ -136,6 +137,8 @@ describe("the links in a pasted text or a file", () => {
       "https://example.com/two",
       "https://example.com/three",
       "https://example.com/a,b",
+      "https://example.com/c",
+      "https://example.com/d;e",
       "http://example.com/four",
     ]);
   });
@@ -157,6 +160,7 @@ describe("the links in a pasted text or a file", () => {
       ["`https://example.com/a`", "https://example.com/a"],
       ["（https://example.com/a）。", "https://example.com/a"],
       ["https://example.com/a（b）", "https://example.com/a（b）"],
+      ["[https://example.com/a](https://example.com/a)", "https://example.com/a"],
     ];
 
     for (const [text, link] of written) {
