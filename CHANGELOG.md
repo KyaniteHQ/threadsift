@@ -135,6 +135,7 @@
 - A Reddit post of a deleted account has no author instead of an invented one. An X post no longer repeats the address of the quoted post it shows, and a post with only a GIF or a video that quotes another post is titled with its author.
 - A Check now that goes on after the daily check limit counts only the posts of its own run.
 - The Reader no longer says that a picture could not be saved when only the picture made by Codex is missing.
+- Opening an Item directly by its address no longer logs React errors in the browser console.
 - The Cover of a pasted Reddit post keeps its words, such as `List<String>` and `2*3*4`, and words around a `<br>` in a README stay apart.
 - Words such as `Vec<String>` in an article read correctly in the Item note of an Export.
 - Exported Item notes get a clean file name when the title holds a capital İ or an emoji.
