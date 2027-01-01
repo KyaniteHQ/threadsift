@@ -68,11 +68,11 @@ export function markdownWords(markdown: string): number {
 
 function plainWords(text: string): string {
   return text
+    .toLowerCase()
+    .replaceAll("i\u0307", "i")
     .replaceAll("’", "'")
     .replaceAll("you're", "you are")
-    .replaceAll(/[\s*_]+/gu, " ")
-    .toLowerCase()
-    .replaceAll("i\u0307", "i");
+    .replaceAll(/[\s*_]+/gu, " ");
 }
 
 export function asksForMore(text: string, size: number): boolean {
