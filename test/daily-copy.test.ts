@@ -235,6 +235,16 @@ describe("the daily copy", () => {
     assert.deepEqual(bucket.requests, []);
   });
 
+  it("keeps a good copy when the bucket answers that it is there without its size", async (t) => {
+    const bucket = await fakeBucket(t);
+    const instance = await instanceCopyingTo(t, bucket);
+
+    await copiedAfter(instance);
+    bucket.instead = () => new Response(null);
+    await tickAfter(instance, HOUR_MS);
+    assert.deepEqual(copiesIn(instance), ["expired good"]);
+  });
+
   it("says that no copy was stored for days, and nothing of old copies, when the key is wrong", async (t) => {
     const bucket = await fakeBucket(t);
     const instance = await instanceCopyingTo(t, bucket);

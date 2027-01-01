@@ -67,7 +67,7 @@ export async function storedLength(
 ): Promise<string | null> {
   const response = await answered(network, bucket, { method: "HEAD", url });
 
-  return response.ok ? response.headers.get("content-length") : null;
+  return response.ok ? (response.headers.get("content-length") ?? "unknown") : null;
 }
 
 export async function storeObject(
