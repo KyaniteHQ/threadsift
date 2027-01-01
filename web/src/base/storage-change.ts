@@ -25,6 +25,10 @@ export function changeStorage(change: () => void): boolean {
   }
 }
 
+export function localKeys(): ReadonlyArray<string> {
+  return readStorage(() => Object.keys(localStorage), null) ?? [];
+}
+
 type StorageOf = () => Storage;
 
 export const local: StorageOf = () => localStorage;

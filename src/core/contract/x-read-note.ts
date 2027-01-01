@@ -66,6 +66,18 @@ export function isXReaderFailure(note: XReadNote | null): boolean {
   );
 }
 
+const OWNER_MUST_FIX: ReadonlySet<XReadNote> = new Set([
+  "bot-key-unopened",
+  "bot-address-refused",
+  "api-key-unopened",
+]);
+
+export function isTriedDaily(cause: string | null): boolean {
+  return Object.values(X_READER_FAILURES).some((failures) =>
+    failures.some((each) => each === cause && !OWNER_MUST_FIX.has(each)),
+  );
+}
+
 export function isNoReaderNote(note: XReadNote | null): boolean {
   return note === "bot-not-set-up" || note === "api-not-set-up";
 }

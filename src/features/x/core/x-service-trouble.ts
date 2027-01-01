@@ -1,10 +1,7 @@
-import { and, count, desc, eq, gte, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, sql } from "drizzle-orm";
 
 import { DAY_MS } from "../../../core/contract/time-units.ts";
-import { X_READER_FAILURES } from "../../../core/contract/x-read-note.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { grokBotSaved } from "../../../core/kernel/provider-saved.ts";
-import { inArray } from "../../../core/kernel/sql-expressions.ts";
 import { items, xApiSpend, xChecks } from "../../../core/schema/schema.ts";
 import { utcDayOf } from "./x-api-spend.ts";
 import { tokenSaved } from "./x-api-token.ts";
@@ -17,15 +14,10 @@ const SPEND_DAYS = 7;
 const WARNED_DAYS = 14;
 
 export function xReadsWaiting(db: Database) {
-  const failing = or(
-    and(inArray(items.xNote, X_READER_FAILURES["grok-bot"]), grokBotSaved()),
-    and(inArray(items.xNote, X_READER_FAILURES["x-api"]), tokenSaved()),
-  );
-
   return db
     .select({ cause: items.xNote, waiting: count() })
     .from(items)
-    .where(and(owedXRead(), failing))
+    .where(owedXRead())
     .groupBy(items.xNote)
     .orderBy(desc(count()));
 }

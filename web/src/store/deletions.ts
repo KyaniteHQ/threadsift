@@ -93,7 +93,9 @@ class TabDeletions implements Deletions {
   };
 
   readonly pageHides: Deletions["pageHides"] = () => {
-    for (const id of this.running.keys()) this.stopWaiting(id);
+    for (const deletion of this.running.values()) {
+      if (deletion.waits()) deletion.sendNow();
+    }
   };
 
   readonly leave: Deletions["leave"] = () => {

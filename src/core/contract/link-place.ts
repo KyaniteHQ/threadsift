@@ -26,7 +26,7 @@ export function communityOf({
   community,
 }: Readonly<Pick<LinkPlace, "source" | "originalUrl" | "community">>): string | null {
   if (community !== null) return communityName(community);
-  if (source !== "reddit") return null;
+  if (source !== "reddit" || !URL.canParse(originalUrl)) return null;
 
   const [first = "", second = ""] = segmentsOf(new URL(originalUrl).pathname);
 

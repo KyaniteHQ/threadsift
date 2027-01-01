@@ -24,7 +24,7 @@ import {
 import type { NoticeKey } from "../base/text.ts";
 import { waitText, whenOf } from "../base/wait-text.ts";
 import { X_API_KEPT_NOTICES } from "../base/x-api-text.ts";
-import { X_COPY_RESULT } from "../base/x-text.ts";
+import { X_COPY_RESULT, dailyNote } from "../base/x-text.ts";
 import type { ItemChange } from "../store/api.ts";
 import {
   STOPPING,
@@ -171,10 +171,14 @@ function reasonOf(item: Readonly<Item>, key: ReadNote | null) {
     : NOTICES[key];
 }
 
+function dailyOf(item: Readonly<Item>): string | null {
+  return item.readDaily ? dailyNote(item.xNote) : null;
+}
+
 function readResult(item: Readonly<Item>) {
   const key = noteOf(item);
   const owed = item.linkOnly && isXReaderFailure(item.xNote);
-  const reason = joined([owed ? TEXT_OWED : null, reasonOf(item, key)], " ");
+  const reason = joined([owed ? TEXT_OWED : null, reasonOf(item, key), dailyOf(item)], " ");
   const saved =
     item.xNote === null ||
     owed ||
@@ -277,7 +281,7 @@ function failedFace(item: Readonly<Extract<Item, { status: "failed" }>>): Face {
     tone: "tone-warn",
     title: failureTitleOf(item),
     name: nameOf(item),
-    note: joined([saved, digestNotice(item)], " "),
+    note: joined([dailyOf(item), saved, digestNotice(item)], " "),
     alert: true,
     closes: true,
     actions: "retry",

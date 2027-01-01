@@ -91,7 +91,7 @@
 - The Reader has a new look, and each Style gives it a layout of its own. From 860px wide, the Highlights and the Note stand beside the text where the Style has room for them, and from 1200px Contents does too. The text holds about 74 characters a line at the Medium Text width, 62 at Narrow and 86 at Wide, where it held 62, 56 and 68. The bar holds Back, Previous, Next, Look settings, the original and **More** at every width, and Comments moved from the bar into More.
 - An article that opens with the picture that the head of the Reader shows no longer repeats it in its text, unless the picture has a caption. The picture in the head opens whole in a new tab.
 - Comments in the Reader fold with their replies from one control and mark the post's author with "Author" instead of "OP". They no longer show points and likes. Selecting text offers **Highlight**, which was called Keep, and **Copy**.
-- **Delete** in the Reader acts at once, with no question first. A message holds **Undo** for 8 seconds, and Escape is Undo too. The Instance is asked to delete only when the 8 seconds end, so closing or reloading the tab before that keeps the Item. A change that is stored meanwhile keeps it as well: a Paste of its link, a new Note or Highlight. An Item that Threadsift still processes changes by itself, so its Delete can fail and offer another try. When the Instance does not answer, the web app asks again for up to about 42 seconds and then says whether the Item is deleted or that it does not know.
+- **Delete** in the Reader acts at once, with no question first. A message holds **Undo** for 8 seconds, and Escape is Undo too. The Instance is asked to delete when the 8 seconds end, or at once when you close or reload the tab before that. Signing out keeps the Item. A change that is stored meanwhile keeps it as well: a Paste of its link, a new Note or Highlight. An Item that Threadsift still processes changes by itself, so its Delete can fail and offer another try. When the Instance does not answer, the web app asks again for up to about 42 seconds and then says whether the Item is deleted or that it does not know.
 - The web app has no keyboard shortcuts of its own. The keys `j`, `k`, `n`, `c`, `m`, `/` and the arrow keys no longer move between Items, jump to a section or change an Item. Escape no longer closes the Reader, and Control or Command with Enter no longer saves a Note. Every action has a button, and Escape still closes menus, dialogs and messages.
 - The masthead leads to the Library and the Highlights, and holds the paste field on every page but Settings. One **Menu** holds Bot setup, Settings and Sign out. On a phone the two places stand in a bar at the bottom of the screen.
 - Settings shows one setting at a time beside a list of all of them, and each has its own address, such as `/settings/github`. On a phone the list is a page of its own. What you typed, an upload that runs and a key that shows once stay while you look at another setting. A look choice that the Instance has not taken waits in the browser, and the setting says when it could not be saved.
@@ -127,6 +127,9 @@
 
 ### Fixed
 
+- A long list of links is not lost when its page closes before the end. When you open Threadsift again in that browser, a card says how far it came and offers to send the rest.
+- **Delete** followed by closing or reloading the tab deletes the Item. Before, the delete was dropped without a word. Of two related Items that you delete just before that, the second can stay.
+- The Extension names a page whose save was cut off, for example because the browser quit, the next time you open it. Private windows are left out, because it writes no address of theirs down.
 - A planned restart of the container no longer counts as a crash. Three restarts during one long task ended that task before.
 - An Export or a Restore that failed three times on one step now tries again by itself 10 minutes later, before it asks you.
 - Related Items and Tidying that ran out of tries are tried again a day later, twice at most. They stopped without a word before.
@@ -202,6 +205,13 @@
 - A failed token revoke is always reported. Before, pressing Cancel, Escape or another token while it ran hid the failure.
 - The place you reached in an Item is sent again when you leave it within 5 minutes, if saving it failed before.
 - The sign-in page no longer asks the Instance without end when the computer's clock was set back. The same goes for an open page after a Restore.
+- A Digest that failed because no Provider was ready is made once the Provider works again, without a new save. When a saved key could not be opened for a while, X posts that Threadsift hasn’t read yet and missing Digests start within minutes after it opens.
+- The library page names only the X reader that is in use, with the number of all X posts that are still to be read. An X post says that Threadsift tries again every day only when it does, and `readDaily` of the Item API tells it. **Verify token** also updates the warning about low X API credit.
+- **Verify** says that the settings of Grok Bot changed during the test, where it said that Grok Bot could not be reached. `POST /api/settings/ai/verify` and the test task answer `settings-changed`.
+- The Markdown file of an Item in an Export holds the comments that the Reader shows, also without a Digest, names the community as `r/name`, and keeps the pasted text of a Reddit post as you pasted it.
+- A pasted text with a NUL character reaches the AI whole. The search finds a Reddit link only by the community that the Item shows.
+- A Digest no longer says how many comments the agent read after the Daily check removed one of them. The line of a tidying keeps its number of Items when you delete one.
+- The browser bar has the background colour of the chosen Theme and Style.
 
 ### Security
 

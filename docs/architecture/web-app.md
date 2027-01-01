@@ -26,7 +26,7 @@
 - A layout rule starts with `.app[data-style=…]`, because `html` carries `data-style` too and has no `data-bp`.
 - `design/system/faces/cutive.css` repeats Fontsource's Cutive with other ascent and descent values, because the font's own put its capitals a fifth of an em above the middle of the line. `Cutive Fallback` holds the same correction, so change both together.
 - Floating parts draw into the app root or the topmost modal `<dialog>`, never into `body`. There the `data-*` rules do not reach them, and an open dialog makes them inert.
-- A change to Marker's `--bg` also changes the two `theme-color` tags and the manifest's `theme_color` and `background_color`. An icon change needs `pnpm run build:icons`. No check covers either.
+- The theme script takes the browser bar's colour from the `--bg` of each Style when the app is built, and keeps it equal to the chosen Theme and Style. The build also writes the colour of the default look into the manifest (`web/manifest.json`), which can hold only one. An icon change needs `pnpm run build:icons`. No check covers either.
 
 ## smart-fonts faces
 
@@ -60,7 +60,7 @@ A tab gets copies of one Item out of order, so keep the copy with the higher Ite
 
 ## Delete and Undo
 
-A delete waits 8 seconds in the tab before the Instance hears of it. So a closed tab or a sign-out keeps the Item, and no deleted state exists on the Instance. A delete that got no answer is settled only by an answer about that Item: deleted, gone, changed or too late.
+A delete waits 8 seconds in the tab before the Instance hears of it, so no deleted state exists on the Instance. A tab that closes or reloads sends its waiting deletes at once with `keepalive`, because the owner had already pressed **Delete** and nobody is left to press Undo. Two waiting deletes of Items that are related go out together then, so the first can raise the revision of the second, which is refused and stays. A sign-out keeps the Item, and so does a browser that crashes. A delete that got no answer is settled only by an answer about that Item: deleted, gone, changed or too late.
 
 ## Notes
 
@@ -71,7 +71,7 @@ Typed text that is not saved lives only in the Note field, or in the box of its 
 A failure that only Settings shows is not seen for weeks, so `library-notices.ts` answers with `GET /api/waiting-links` what the library page has to say: background work that stopped, a saved key that cannot be opened, a Daily copy or a check that fails, sorting that failed three times in a row, a text that storage lost, bookmarks that no longer sync, posts that the Daily check removed and new access. All its reads share the one batch of that route.
 
 - A notice about a state ends with the state and has no **Dismiss**. A notice about an event has an `at`, and a dismissal covers everything up to that time, so a later event shows again.
-- `services` already names a service that Items wait for, so the notice of its key is left out then.
+- `services` already names a service that Items wait for, so the notice of its key is left out then. For X it names only the reader that is tried now, and `waiting` counts every link that waits, whatever its note says.
 - Every dismissal is one row `seen/<kind>` that only moves forward, so an older tab brings nothing back. For sorting its number is the id of the newest failed task, not a time.
 - A state that nothing can end any more must not show: the failed Daily check counts only with a token that opens, and failed sorting only with a Provider. An AI task that was overtaken counts as neither success nor failure.
 - `ai_tasks` has no index by kind, so the read of the last tries looks at the newest 2,000 rows only.
@@ -80,6 +80,7 @@ A failure that only Settings shows is not seen for weeks, so `library-notices.ts
 
 ## Many links
 
+- A run of many links writes what it has sent to the browser's storage before each batch (`link-runs.ts`), and holds a Web Lock while it runs. A page that opens waits for that lock, so it shows the rest of a list only when no other tab still sends it. The entry goes when the whole list was sent, when a new run holds every link that was left, on **Dismiss**, at the sign-out and when another library is entered. On plain `http://` a browser has no Web Locks, so a second tab can show a list that still runs; sending it twice adds nothing twice.
 - The paste field holds one line. A pasted text or a file with several links fills it with the links, and the run takes the links that were read and not the text in the field: a link can end in a character that is cut off a link in running text.
 - After a finished run the field holds the links that were refused or are too long, because the card names only the first five and they are stored nowhere. A field that the owner changed during the run stays as it is: on send the field shows exactly the links that go out, so a comparison of the text finds every change.
 - A run belongs to the page that started it and ends with it. A batch whose answer is lost is sent once more, and Try again sends it again: the Instance answers `known` for the links it saved.

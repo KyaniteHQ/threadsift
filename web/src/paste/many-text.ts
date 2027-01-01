@@ -31,6 +31,7 @@ const REJECTED = "Threadsift refused the next links (HTTP {status}).";
 const STOP_REASONS = {
   finished: null,
   stopped: null,
+  left: "The rest of this list was not sent. Try again sends it.",
   network: "Couldn’t reach Threadsift.",
   unanswered: "Threadsift didn’t answer in time.",
   restoring:

@@ -77,6 +77,8 @@ it("uses the X API token that was saved last, and keeps the limits that were sav
 
   for (const token of ["first-token", "second-token"]) {
     assert.equal((await instance.send("PUT", "/api/settings/x-api", { token })).status, 200);
-    assert.deepEqual(await loadXApi(instance.core), { auth: { kind: "token", token }, limits });
+    const saved = await loadXApi(instance.core);
+
+    assert.deepEqual([saved.auth, saved.limits], [{ kind: "token", token }, limits]);
   }
 });

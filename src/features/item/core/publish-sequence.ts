@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import { communityOf } from "../../../core/contract/link-place.ts";
 import { postMarkdown } from "../../../core/contract/pasted-text-contract.ts";
 import { digestAfterFetch, digestCarried } from "../../../core/digest-state/digest-opening.ts";
 import { aheadDigestDeletes } from "../../../core/digest-state/digest-stored.ts";
@@ -30,6 +31,7 @@ type HandText = Partial<Settled> & Pick<ItemRow, "postText" | "reason" | "source
 
 interface Sequence {
   readonly fields: Readonly<Settled | HandText> & Readonly<Partial<Pick<ItemRow, "postTextKey">>>;
+  readonly link?: Readonly<Pick<ItemRow, "source" | "originalUrl">>;
   readonly supplied: SuppliedChange;
   readonly closing: ReadonlyArray<BatchItem<"sqlite">>;
   readonly beforeParts: ReadonlyArray<BatchItem<"sqlite">>;
@@ -60,14 +62,23 @@ function textWrites(
   return keptAt === null ? digest : [digestCarried(db, owner, keptAt), ...digest];
 }
 
+function shownCommunity(
+  community: string | null | undefined,
+  link: Sequence["link"],
+): string | null | undefined {
+  return community === undefined || link?.source !== "reddit"
+    ? undefined
+    : communityOf({ ...link, community });
+}
+
 function sequenced(
   db: Database,
   at: Readonly<ItemAt>,
-  { fields, supplied, closing, beforeParts, afterParts, files }: Readonly<Sequence>,
+  { fields, link, supplied, closing, beforeParts, afterParts, files }: Readonly<Sequence>,
   text: Readonly<StoredText> | null,
 ): SettledOutcome {
   const { where, owner } = at;
-  const { title, author, community } = fields;
+  const { title, author } = fields;
   const stores = text !== null;
   const raised = stores && isReplaced(text.compared);
 
@@ -81,7 +92,12 @@ function sequenced(
         .where(where),
       ...suppliedChanged(db, where, supplied),
       ...beforeParts,
-      ...fetchedPartWrites(db, where, { title, author, community, postText: text?.postText }),
+      ...fetchedPartWrites(db, where, {
+        title,
+        author,
+        community: shownCommunity(fields.community, link),
+        postText: text?.postText,
+      }),
       ...afterParts,
       ...(text === null ? [] : textWrites(db, owner, text)),
     ],
