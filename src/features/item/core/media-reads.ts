@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, not, sql } from "drizzle-orm";
 
 import { fileRouteOf } from "../../../core/contract/file-keys.ts";
 import { readerUrl } from "../../../core/contract/reader-url.ts";
@@ -6,6 +6,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { items, media } from "../../../core/schema/schema.ts";
 import { resolvedFile } from "../../../core/stored-files/item-file-objects.ts";
+import { MADE } from "./media-removal.ts";
 
 const FIRST_STORED = sql`from ${media} where ${media.itemId} = ${items.id} and ${media.role} = 'photo' and ${media.outcome} = 'stored' order by ${media.position} limit 1`;
 
@@ -15,7 +16,7 @@ export const IMAGE_VIEW_COLUMNS = {
 };
 
 export function picturesMissing() {
-  return sql<number>`(select count(*) from ${media} where ${media.itemId} = ${items.id} and ${media.role} = 'photo' and ${media.outcome} = 'failed')`.as(
+  return sql<number>`(select count(*) from ${media} where ${media.itemId} = ${items.id} and ${media.role} = 'photo' and ${media.outcome} = 'failed' and ${not(MADE)})`.as(
     "pictures_missing",
   );
 }

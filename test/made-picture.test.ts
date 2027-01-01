@@ -250,6 +250,7 @@ it("asks three times on three days for a picture that Codex does not give, and a
 
   assert.equal(await asked(now), 1);
   assert.deepEqual(picturesOf(instance, itemId), ["made:codex failed"]);
+  assert.equal((await instance.detail(itemId)).picturesMissing, 0);
   assert.equal(await asked(now + DAY_MS - 1), 0);
   assert.equal(await asked(now + DAY_MS), 1);
   assert.equal(await asked(now + 2 * DAY_MS), 1);
