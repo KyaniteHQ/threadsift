@@ -17,6 +17,7 @@ interface PostFields {
   readonly conversationId?: string;
   readonly createdAt?: string;
   readonly repliedTo?: string | undefined;
+  readonly repliedToUser?: string | undefined;
   readonly quotes?: string | undefined;
   readonly replyCount?: number;
   readonly likes?: number;
@@ -32,6 +33,7 @@ export function post({
   conversationId = ROOT_ID,
   createdAt = "2026-11-20T10:00:00.000Z",
   repliedTo,
+  repliedToUser,
   quotes,
   replyCount = 0,
   likes = 0,
@@ -45,6 +47,7 @@ export function post({
 
   const present = Object.entries({
     note_tweet: noteText === undefined ? null : { text: noteText },
+    in_reply_to_user_id: repliedToUser ?? null,
     referenced_tweets: referenced.length === 0 ? null : referenced,
     attachments: mediaKeys === undefined ? null : { media_keys: mediaKeys },
     entities: urls === undefined ? null : { urls },

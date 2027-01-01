@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "vitest";
 
 import { until } from "./library-fixtures.ts";
-import { ROOT_ID } from "./x-api-fixtures.ts";
+import { AUTHOR_ID, ROOT_ID } from "./x-api-fixtures.ts";
 import {
   ROOT_POST,
   followUps,
@@ -13,9 +13,20 @@ import {
   xConversation,
 } from "./x-conversation-fixtures.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
+import { reportedGone } from "./x-lease-apply.ts";
 import { marked } from "./x-withdraw-item.ts";
 
 const SPEND_OF_ONE_ITEM_MAX = 1_000_000;
+
+const NOT_SAVED = "Author follow-up posts that X did not confirm were not saved.";
+
+const withoutParts = (...gone: ReadonlyArray<number>) =>
+  followUps(9).filter(({ id }) => !gone.some((part) => id === idAfter(part - 1)));
+
+const textOfParts = (...parts: ReadonlyArray<number>) =>
+  [ROOT_POST.text, ...parts.map((part) => `Part ${String(part)} of the thread.`), NOT_SAVED].join(
+    "\n\n",
+  );
 
 describe("the Author thread of an X post read through the X API", () => {
   let x: Awaited<ReturnType<typeof xConversation>>;
@@ -139,6 +150,53 @@ describe("the Author thread of an X post read through the X API", () => {
       );
     },
   );
+
+  it.each([
+    { gone: [4], left: [2, 3, 5, 6, 7, 8, 9, 10] },
+    { gone: [2, 5, 6, 9], left: [3, 4, 7, 8, 10] },
+  ])("goes on after its deleted parts $gone and says so", async ({ gone, left }) => {
+    const { postText, xNote } = await x.saved([...withoutParts(...gone), ...repliesByOthers(5)]);
+
+    assert.deepEqual([postText, xNote], [textOfParts(...left), null]);
+  });
+
+  it.each([
+    {
+      what: "under a deleted answer to a reader",
+      text: "@reader1000 And one more.",
+      to: AUTHOR_ID,
+    },
+    { what: "under a deleted reply of a reader", text: "And one more.", to: "1000" },
+  ])("does not take in a post of the author $what", async ({ text, to }) => {
+    const answer = { id: idAfter(6001), repliedTo: idAfter(6000), repliedToUser: to, text };
+    const { postText } = await x.saved([...followUps(2), answer]);
+
+    assert.equal(
+      postText,
+      [ROOT_POST.text, "Part 2 of the thread.", "Part 3 of the thread."].join("\n\n"),
+    );
+  });
+
+  it("does not take a post that was not read for a deleted one", async () => {
+    const { postText, xNote } = await x.saved(followUps(400));
+
+    assert.deepEqual([postText, xNote], [ROOT_POST.text, "api-replies-over-limit"]);
+  });
+
+  it("reads the same after a refresh as after X reported a part gone, and keeps the Highlight", async () => {
+    const { id, postText } = await x.saved(followUps(9));
+
+    await marked(x.instance, id, postText ?? "", "Part 7");
+    await reportedGone(x.instance, idAfter(3));
+
+    const cut = await x.instance.detail(id);
+    const again = await x.saved([...withoutParts(4), ...repliesByOthers(3)]);
+
+    assert.deepEqual(
+      [cut.postText, again.postText, again.xNote, attached()],
+      [textOfParts(2, 3, 5, 6, 7, 8, 9, 10), cut.postText, null, 1],
+    );
+  });
 
   it("is not replaced when it lands while a cut read is being saved, and nothing is asked again", async () => {
     const { id, postText } = await x.saved([]);

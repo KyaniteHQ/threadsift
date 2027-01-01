@@ -6,6 +6,7 @@ import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { concludedOfRefusal } from "./x-api-answer.ts";
 import { authorPostsMissing, threadOf } from "./x-api-map.ts";
 import type { XApiReads } from "./x-api-map.ts";
+import { acrossGaps } from "./x-author-thread.ts";
 import { joinedPost } from "./x-joined-post.ts";
 import { readApiThread } from "./x-replies-ranked.ts";
 import { parseJoinedXThread } from "./x-thread.ts";
@@ -33,12 +34,14 @@ export async function storedOf(
 
   const supplied = await suppliedDigestOf(db, itemId);
   const picks = supplied?.digest.keptComments ?? [];
-  const ranked = await readApiThread(db, itemId, reads.statusId, value, picks);
+  const cut = authorPostsMissing(reads, stopped !== null);
+  const { thread, gaps } = cut ? { thread: value, gaps: 0 } : acrossGaps(value);
+  const ranked = await readApiThread(db, itemId, reads.statusId, thread, picks);
 
   if (ranked.kind === "refused") return ANSWER_REFUSED;
 
   const every = new Set(ranked.thread.replies.map(({ id }) => id));
-  const joined = joinedPost(ranked.thread, every, {});
+  const joined = joinedPost(ranked.thread, every, {}, gaps);
   const parsed = parseJoinedXThread(joined, reads.statusId);
 
   if (parsed.kind === "refused") return ANSWER_REFUSED;
@@ -51,6 +54,6 @@ export async function storedOf(
     stopped,
     reads,
     supplied: supplied?.id ?? null,
-    missesFollowUps: authorPostsMissing(reads, stopped !== null) || followUps < joined.authorParts,
+    missesFollowUps: cut || followUps < joined.authorParts,
   };
 }

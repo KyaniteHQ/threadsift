@@ -1,11 +1,17 @@
 import { withImages } from "../../../core/contract/x-images.ts";
 import { PART_SEPARATOR } from "../../../core/contract/x-quote-block.ts";
-import type { XPost, XReply, XThreadValue } from "../../../core/contract/x-wire.ts";
+import type {
+  XPost,
+  XReadReply,
+  XReadThread,
+  XReply,
+  XThreadValue,
+} from "../../../core/contract/x-wire.ts";
 import type { PlacedXPost } from "../../source/core/stored-thread.ts";
 import { isByAuthor } from "../../source/core/thread-parse.ts";
 import { closedBlocks } from "./x-blocks.ts";
 import { partBytes, roomAfter } from "./x-inline-room.ts";
-import { idOrder } from "./x-reply-order.ts";
+import { hasPossibleParent, idOrder } from "./x-reply-order.ts";
 
 export const NOT_SAVED_NOTE = "Author follow-up posts that X did not confirm were not saved.";
 
@@ -68,11 +74,11 @@ function partParent(
   return post.id;
 }
 
-function authorThreadOf(
+function nextPartsOf(
   { post, replies }: Readonly<XThreadValue>,
   byId: RepliesById,
   kept: Ids,
-): Array<Readonly<XReply>> {
+): Readonly<ReadonlyMap<string, XReply>> {
   const firstByParent = new Map<string, XReply>();
 
   for (const reply of replies) {
@@ -87,17 +93,75 @@ function authorThreadOf(
     if (first === undefined || idOrder(reply, first) < 0) firstByParent.set(parent, reply);
   }
 
+  return firstByParent;
+}
+
+function authorThreadOf(
+  thread: Readonly<XThreadValue>,
+  byId: RepliesById,
+  kept: Ids,
+): Array<Readonly<XReply>> {
+  const nextParts = nextPartsOf(thread, byId, kept);
   const followUps: Array<XReply> = [];
 
   for (
-    let next = firstByParent.get(post.id);
+    let next = nextParts.get(thread.post.id);
     next !== undefined;
-    next = firstByParent.get(next.id)
+    next = nextParts.get(next.id)
   ) {
     followUps.push(next);
   }
 
   return followUps;
+}
+
+const ANSWERS_SOMEONE = /^\s*@\w/u;
+
+function goesOnAfterGap(
+  reply: Readonly<XReadReply>,
+  post: Readonly<XPost>,
+  byId: RepliesById,
+): boolean {
+  return (
+    post.authorId !== undefined &&
+    reply.authorId === post.authorId &&
+    reply.parentAuthorId === post.authorId &&
+    reply.parentId !== post.id &&
+    !byId.has(reply.parentId) &&
+    hasPossibleParent(reply, post.id) &&
+    !ANSWERS_SOMEONE.test(reply.text)
+  );
+}
+
+export function acrossGaps(thread: Readonly<XReadThread>): {
+  readonly thread: XReadThread;
+  readonly gaps: number;
+} {
+  const { post, replies } = thread;
+  const byId = new Map(replies.map((reply) => [reply.id, reply]));
+  const nextParts = nextPartsOf(thread, byId, new Set(byId.keys()));
+  const waiting = replies.filter((reply) => goesOnAfterGap(reply, post, byId)).toSorted(idOrder);
+  const partAbove = new Map<string, string>();
+  let last = post.id;
+
+  const afterGap = () => waiting.find(({ parentId }) => BigInt(parentId) > BigInt(last));
+
+  for (let next = nextParts.get(last); ; next = nextParts.get(last)) {
+    const part = next ?? afterGap();
+
+    if (part === undefined) break;
+    if (next === undefined) partAbove.set(part.id, last);
+
+    last = part.id;
+  }
+
+  return {
+    gaps: partAbove.size,
+    thread: {
+      ...thread,
+      replies: replies.map((reply) => withParent(reply, partAbove.get(reply.id) ?? reply.parentId)),
+    },
+  };
 }
 
 export function partText({ text, images }: Readonly<Pick<XPost, "text" | "images">>): string {
@@ -159,6 +223,7 @@ export function joinedAuthorThread(
   kept: Ids,
   strict: Ids,
   followUps: FollowUps,
+  gaps: number,
 ): JoinedAuthorThread {
   const { post, replies } = thread;
   const byId = new Map(replies.map((reply) => [reply.id, reply]));
@@ -177,7 +242,9 @@ export function joinedAuthorThread(
 
   const { joined, placed } = joinedParts(post.text, fitting);
   const text =
-    notSaved > 0 && followUps === "join" ? `${joined}${PART_SEPARATOR}${NOT_SAVED_NOTE}` : joined;
+    notSaved + gaps > 0 && followUps === "join"
+      ? `${joined}${PART_SEPARATOR}${NOT_SAVED_NOTE}`
+      : joined;
 
   return {
     thread: {

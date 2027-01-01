@@ -58,6 +58,8 @@ Measured on 2026-11-26:
 
 Only replies by other people count toward `X_REPLIES_MIN` and `X_REPLIES_KEPT_MAX`. The Author thread is always kept (owner's decision). X answers a search newest first and the follow-ups are mostly the oldest posts, so every read asks for the author's posts first, page after page until X names no next one, and for the replies of others with what is then left of the limit. A page can be short or empty and still have a next one. When the limit, a token that comes back or `AUTHOR_PAGES_MAX` ends it earlier, the Item says so. The stored reply count never falls below what the Item holds.
 
+A deleted post breaks the chain of replies that makes the Author thread. When a whole read of the author's posts lacks the post that a later one replies to, and `in_reply_to_user_id` names the author, the thread goes on with that later post (`acrossGaps`), and the text ends with the same note as after a removal by the Daily check. A post that starts with an `@` name answers a reader and is not taken in. X does not document what it sends for a reply to a deleted post; without these fields the thread ends at the gap. An answer of the Grok Bot does not hold the field, so its thread ends there too.
+
 ### The check against X
 
 The check of a caller's X thread compares by exact rules, with no measure of similarity. It does not cover a Paste's own `content`, the tail of a post that X cut, or media.
