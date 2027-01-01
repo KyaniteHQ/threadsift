@@ -14,7 +14,12 @@ const WHOLE_LINK = /^https?:\/\/\S+$/iu;
 
 const RELATIVE_PERMALINK = /^\/(?!\/)/u;
 
-const CSV_FIELD = /(?:"(?<quoted>(?:[^"]|"")*)"|(?<bare>[^,\r\n]*))(?<end>,|\r\n|\r|\n|$)/uy;
+const CSV_FIELDS = {
+  ",": /(?:"(?<quoted>(?:[^"]|"")*)"|(?<bare>[^,\r\n]*))(?<end>,|\r\n|\r|\n|$)/uy,
+  ";": /(?:"(?<quoted>(?:[^"]|"")*)"|(?<bare>[^;\r\n]*))(?<end>;|\r\n|\r|\n|$)/uy,
+} as const;
+
+type Separator = keyof typeof CSV_FIELDS;
 
 const BOOKMARKS_FILE = /^\s*<!doctype netscape-bookmark-file-1>/iu;
 
@@ -34,22 +39,23 @@ export function batchOf(links: ReadonlyArray<string>) {
   return { links: links.map((url) => ({ url })) };
 }
 
-function* csvRecords(text: string): Generator<ReadonlyArray<string>> {
+function* csvRecords(text: string, separator: Separator): Generator<ReadonlyArray<string>> {
+  const field = CSV_FIELDS[separator];
   let cells: Array<string> = [];
   let position = 0;
 
   while (position < text.length) {
-    CSV_FIELD.lastIndex = position;
+    field.lastIndex = position;
 
-    const found = CSV_FIELD.exec(text);
+    const found = field.exec(text);
     const groups = found?.groups;
 
     if (found === null || groups === undefined) break;
 
     cells.push(groups["quoted"]?.replaceAll('""', '"') ?? groups["bare"] ?? "");
-    position = CSV_FIELD.lastIndex;
+    position = field.lastIndex;
 
-    if (groups["end"] !== ",") {
+    if (groups["end"] !== separator) {
       yield cells;
       cells = [];
     }
@@ -71,11 +77,11 @@ function permalinksIn(field: string): ReadonlyArray<string> {
   return RELATIVE_PERMALINK.test(trimmed) ? [REDDIT_ORIGIN + trimmed] : addressesIn(trimmed);
 }
 
-function columnAddresses(text: string): ReadonlyArray<string> | null {
+function columnAddresses(text: string, separator: Separator): ReadonlyArray<string> | null {
   let column: number | null = null;
   const found: Array<string> = [];
 
-  for (const cells of csvRecords(text)) {
+  for (const cells of csvRecords(text, separator)) {
     if (cells.every((cell) => cell.trim() === "")) continue;
 
     if (column === null) {
@@ -102,7 +108,8 @@ export function linksOf(listed: string): ReadonlyArray<string> {
   const text = listed.startsWith(BYTE_ORDER_MARK) ? listed.slice(1) : listed;
   const addresses =
     bookmarkedAddresses(text) ??
-    columnAddresses(text) ??
+    columnAddresses(text, ",") ??
+    columnAddresses(text, ";") ??
     splitLines(text).flatMap((line) => addressesIn(line));
   const links = addresses.flatMap((address) => webUrlOf(address)?.href ?? []);
 

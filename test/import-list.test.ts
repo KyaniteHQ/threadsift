@@ -118,6 +118,14 @@ describe("the links in a pasted text or a file", () => {
     assert.deepEqual(links, ["https://example.com/a?x=1,2", "https://example.com/b"]);
   });
 
+  it("reads a url column of a file that parts its columns with semicolons", () => {
+    const links = linksOf(
+      'Title;URL;Note\r\nOne;https://example.com/a;My note\r\n"Two; too";"https://example.com/b?x=1;2";\r\n',
+    );
+
+    assert.deepEqual(links, ["https://example.com/a", "https://example.com/b?x=1;2"]);
+  });
+
   it("reads every http or https address of a text with no header", () => {
     const links = linksOf(
       [
