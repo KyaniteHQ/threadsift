@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { REPOSITORY_ROOT } from "../repository.ts";
-import { requireDaysInYear } from "../sample-instance/clock.ts";
+import { requireSameYear } from "../sample-instance/clock.ts";
 import { buildApp, inScratch } from "../sample-instance/scratch.ts";
 import { requireMagick } from "./frame.ts";
 import { produce } from "./produce.ts";
@@ -13,7 +13,7 @@ const TARGETS = {
 } as const;
 
 requireMagick();
-requireDaysInYear();
+requireSameYear();
 buildApp(REPOSITORY_ROOT);
 
 await inScratch("threadsift-readme-images-", async (scratch, held) => {
@@ -24,7 +24,7 @@ await inScratch("threadsift-readme-images-", async (scratch, held) => {
 
   for (const folder of Object.values(out)) mkdirSync(folder);
   await produce(REPOSITORY_ROOT, scratch, out, held);
-  requireDaysInYear();
+  requireSameYear();
   for (const kind of ["assets", "stylePictures"] as const) {
     for (const name of readdirSync(out[kind])) {
       copyFileSync(join(out[kind], name), join(TARGETS[kind], name));

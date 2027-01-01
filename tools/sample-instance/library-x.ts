@@ -168,7 +168,7 @@ export const X_ITEMS: ReadonlyArray<SeedItem> = [
     answer: {
       title: "Moved my media server off a four-bay NAS to a mini PC. What I would do differently",
       topic: "Home servers",
-      tags: ["power draw", "transcoding", "backups"],
+      tags: ["Power draw", "Transcoding", "Backups"],
       keyPoints: [
         "Idle draw fell from 38 W to 17 W, measured at the wall over a week.",
         "Hardware transcoding works once the render device is passed to the container.",
@@ -197,7 +197,7 @@ export const X_ITEMS: ReadonlyArray<SeedItem> = [
     answer: {
       title: "WAL mode and a network drive: why the app's database kept locking",
       topic: "Databases",
-      tags: ["sqlite", "network file systems"],
+      tags: ["SQLite", "Network file systems"],
       keyPoints: [
         "SMB and NFS cannot give two machines the shared memory that WAL needs.",
         "Keep the database file on a local disk.",
@@ -222,7 +222,7 @@ export const X_ITEMS: ReadonlyArray<SeedItem> = [
     digest: {
       title: "Hall effect switches after six months of daily use",
       topic: "Keyboards",
-      tags: ["switches", "stabilizers"],
+      tags: ["Switches", "Stabilizers"],
       keyPoints: [
         "An actuation point of 1.2 mm stayed comfortable for six months.",
         "Per-key actuation cut typos on the home row.",
@@ -238,7 +238,7 @@ export const X_ITEMS: ReadonlyArray<SeedItem> = [
     digest: {
       title: "What I learned shipping a local-first notes app to 2,000 people",
       topic: "Local-first software",
-      tags: ["sync", "conflicts"],
+      tags: ["Sync", "Conflicts"],
       keyPoints: [
         "Most conflicts were one note edited offline on two devices.",
         "A counter per device replaced timestamps and ended the odd merges.",
@@ -253,7 +253,7 @@ export const X_ITEMS: ReadonlyArray<SeedItem> = [
     digest: {
       title: "Hyphenation helps a narrow column more than a wide one",
       topic: "Typography",
-      tags: ["hyphenation", "measure"],
+      tags: ["Hyphenation", "Measure"],
       keyPoints: [
         "Break after at least three letters and before at least three.",
         "Without a `lang` attribute the browser has no dictionary.",

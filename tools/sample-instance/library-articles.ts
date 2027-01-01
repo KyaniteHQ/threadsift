@@ -14,7 +14,7 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
     digest: {
       title: "A monthly restore drill catches what a backup job reports as success",
       topic: "Home servers",
-      tags: ["backups", "checksums"],
+      tags: ["Backups", "Checksums"],
       keyPoints: [
         "Compare checksums after the restore, not file counts.",
         "A retention rule had dropped a year of photos without an error.",
@@ -34,7 +34,7 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
     digest: {
       title: "Sizing a UPS by measured draw instead of the label",
       topic: "Home servers",
-      tags: ["power draw", "ups"],
+      tags: ["Power draw", "UPS"],
       keyPoints: ["A smaller unit covered the measured load with room to spare."],
     },
   },
@@ -51,7 +51,7 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
     digest: {
       title: "VACUUM INTO as a backup that does not block writers",
       topic: "Databases",
-      tags: ["sqlite", "backups"],
+      tags: ["SQLite", "Backups"],
       keyPoints: ["The copy is smaller than the original file."],
     },
   },
@@ -68,7 +68,7 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
     digest: {
       title: "Optical margin alignment in a web reading column",
       topic: "Typography",
-      tags: ["hyphenation", "measure"],
+      tags: ["Hyphenation", "Measure"],
       keyPoints: ["`hanging-punctuation` works in Safari only."],
     },
   },
@@ -85,7 +85,7 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
     digest: {
       title: "Show both versions of a conflicting note and let the person choose",
       topic: "Local-first software",
-      tags: ["conflicts", "sync"],
+      tags: ["Conflicts", "Sync"],
       keyPoints: ["Side-by-side versions replace a clever merge."],
     },
   },
@@ -102,7 +102,7 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
     digest: {
       title: "An append-only log per device in place of a merged document",
       topic: "Local-first software",
-      tags: ["sync", "logs"],
+      tags: ["Sync", "Logs"],
       keyPoints: ["Replaying the log rebuilds any note."],
     },
   },
@@ -119,7 +119,7 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
     digest: {
       title: "Tuning a rattling stabilizer in five minutes",
       topic: "Keyboards",
-      tags: ["stabilizers"],
+      tags: ["Stabilizers"],
       keyPoints: ["Seat the wire fully before you press the keycap on."],
     },
   },
@@ -135,7 +135,7 @@ export const ARTICLE_ITEMS: ReadonlyArray<SeedItem> = [
     digest: {
       title: "Keep a folder in step on every device with one log per device",
       topic: "Local-first software",
-      tags: ["sync", "logs"],
+      tags: ["Sync", "Logs"],
       keyPoints: ["Copy the log before you delete it, because it cannot be made again."],
     },
   },

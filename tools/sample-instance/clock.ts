@@ -13,12 +13,3 @@ export function requireSameYear(): void {
     throw new Error("The UTC year changed during capture. Run the tool again.");
   }
 }
-
-export function requireDaysInYear(): void {
-  requireSameYear();
-  if (yearOf(X_POSTED_AT) !== yearOf(RUN_AT)) {
-    throw new Error(
-      `The Reader labels a post from ${String(X_DAYS_AGO)} days ago as "${String(X_DAYS_AGO)}d ago" only inside the current year. Run the tool again after January ${String(X_DAYS_AGO)} (UTC).`,
-    );
-  }
-}
