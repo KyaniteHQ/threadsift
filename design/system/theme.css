@@ -64,6 +64,7 @@
   --spacing-s5: var(--s5);
   --spacing-s6: var(--s6);
   --spacing-target: var(--target);
+  --spacing-form-target: var(--form-target);
   --spacing-ctl-h: var(--ctl-h);
 
   --container-pop: var(--pop-w);

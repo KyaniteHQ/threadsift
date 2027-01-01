@@ -7,7 +7,7 @@ import type { FieldState } from "../base/use-form.ts";
 import { useRequiredVoice } from "./FieldAnnouncer.tsx";
 import { FieldTop } from "./FieldTop.tsx";
 import { useSending } from "./sending-context.ts";
-import { SETTING_BOX, SETTING_ERROR } from "./SettingParts.tsx";
+import { SETTING_BOX, SETTING_ERROR, SETTING_NOTE } from "./SettingParts.tsx";
 
 interface InputKind {
   readonly name: string;
@@ -116,6 +116,7 @@ function Input({
 interface FormFieldProps {
   field: FieldState;
   label: string;
+  note?: string | undefined;
   help?: string | undefined;
   descriptionId?: string | undefined;
   kind: InputKind;
@@ -126,6 +127,7 @@ interface FormFieldProps {
 export function FormField({
   field,
   label,
+  note,
   help,
   descriptionId,
   kind,
@@ -140,6 +142,7 @@ export function FormField({
   const errorId = `${id}-error`;
   const failed = field.error !== null;
   const helpId = help === undefined ? undefined : `${id}-help`;
+  const noteId = note === undefined ? undefined : `${id}-note`;
   const needId = !failed && browser.missing ? `${id}-need` : null;
 
   const reasonId = failed && field.describeError ? errorId : null;
@@ -160,10 +163,15 @@ export function FormField({
           voice={voice}
           id={id}
           kind={kind}
-          described={joined(descriptionId, helpId, reasonId, needId)}
+          described={joined(descriptionId, noteId, helpId, reasonId, needId)}
         />
         {children}
       </div>
+      {note === undefined ? null : (
+        <p id={noteId} className={inSetting ? SETTING_NOTE : "fld-help"}>
+          {note}
+        </p>
+      )}
       <FieldFeedback error={field.error} errorId={errorId} needId={needId} />
     </div>
   );

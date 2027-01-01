@@ -86,10 +86,13 @@ export function ResetChoices({
           ref={revokeBox}
           defaultChecked={defaultChecked}
           disabled={disabled}
+          aria-describedby={`${id}-effect`}
         />
         {RESET.resetRevoke}
       </label>
-      <p className="fld-help">{RESET.effect}</p>
+      <p id={`${id}-effect`} className="fld-help">
+        {RESET.effect}
+      </p>
     </div>
   );
 }
