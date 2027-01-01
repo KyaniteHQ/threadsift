@@ -34,14 +34,14 @@ typography:
     fontFamily: "'Besley Variable', 'Besley Fallback', serif"
     fontSize: "26px"
     fontWeight: 850
-    lineHeight: 1.4
-    letterSpacing: "-0.036em"
+    lineHeight: 1.2
+    letterSpacing: "-0.025em"
   title:
     fontFamily: "'Besley Variable', 'Besley Fallback', serif"
     fontSize: "23px"
     fontWeight: 800
     lineHeight: 1.4
-    letterSpacing: "-0.036em"
+    letterSpacing: "-0.022em"
   body:
     fontFamily: "'Besley Variable', 'Besley Fallback', serif"
     fontSize: "17px"
@@ -59,7 +59,7 @@ typography:
     lineHeight: 1.5
   label:
     fontFamily: "'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next Fallback', sans-serif"
-    fontSize: "14px"
+    fontSize: "16px"
     fontWeight: 600
     lineHeight: 1.4
   code:
@@ -99,8 +99,8 @@ components:
     backgroundColor: "transparent"
     textColor: "{colors.text}"
     rounded: "{rounded.r2}"
-    padding: "0 12px"
-    height: "34px"
+    padding: "0 20px"
+    height: "44px"
   button-hover:
     backgroundColor: "{colors.surface-2}"
   button-press:
@@ -109,19 +109,19 @@ components:
     backgroundColor: "{colors.accent}"
     textColor: "{colors.on-accent}"
     rounded: "{rounded.r2}"
-    padding: "0 12px"
-    height: "34px"
+    padding: "0 20px"
+    height: "44px"
   button-plain:
     backgroundColor: "transparent"
     textColor: "{colors.text}"
     rounded: "{rounded.r2}"
-    height: "34px"
+    height: "44px"
   field:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "transparent"
     textColor: "{colors.text}"
     rounded: "{rounded.r2}"
     padding: "0 12px"
-    height: "40px"
+    height: "44px"
   kept-strip:
     textColor: "{colors.text}"
     typography: "{typography.meta}"
@@ -133,7 +133,7 @@ components:
 
 The saved text leads, and everything around it is smaller and quieter. Four Styles draw the same pages over one markup. A Style changes type, colour, corners, lines, shadows and placement. It never changes what a page holds, its reading or keyboard order, the parts of a component, or what a control does.
 
-Each Look setting is a `data-*` attribute on the app root that swaps tokens. A size derived from a token that a setting changes is declared again on every element whose input can change, because a custom property takes the values of the element that declares it. The front matter records the default look.
+Each Look setting is a `data-*` attribute on the app root that swaps tokens. A size derived from a token that a setting changes is declared again on every element whose input can change, because a custom property takes the values of the element that declares it. The front matter records the default look: Marker in Light, from `design/system/styles/marker.css`, as a desktop page draws it.
 
 ## Colors
 
