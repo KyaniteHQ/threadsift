@@ -6,6 +6,11 @@ import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts
 import { chargeOf, meteredGet } from "../src/features/x/core/x-api-metered.ts";
 import { itemSpentOn, reserved, spentOn, utcDayOf } from "../src/features/x/core/x-api-spend.ts";
 import { Instance } from "./instance.ts";
+import { ROOT_ID, lookup, photo, post } from "./x-api-fixtures.ts";
+
+const QUOTED = "1900000000000000001";
+
+const shown = (key: string) => photo(key, "https://pbs.twimg.com/media/a.jpg");
 
 const answered = (status: number, text: string) => ({ kind: "answered", status, text }) as const;
 
@@ -108,9 +113,9 @@ describe("the X API spend counter keeps the counted spend of each UTC day and re
 });
 
 describe("what one X API request counts", () => {
-  const lookupPrice = { kind: "resources", worst: { posts: 4, users: 4 } } as const;
+  const lookupPrice = { kind: "resources", worst: { posts: 4, users: 4, media: 16 } } as const;
   const verifyPrice = { kind: "flat", micros: 200_000 } as const;
-  const worst = { micros: 60_000, posts: 4, users: 4 };
+  const worst = { micros: 140_000, posts: 4, users: 4, media: 16 };
 
   it("counts nothing for a request that was never sent and for an answer X refused", () => {
     assert.deepEqual(
@@ -119,7 +124,7 @@ describe("what one X API request counts", () => {
         chargeOf(lookupPrice, answered(429, "{}")),
         chargeOf(verifyPrice, answered(401, "{}")),
       ],
-      [0, 0, 0].map(() => ({ micros: 0, posts: 0, users: 0 })),
+      [0, 0, 0].map(() => ({ micros: 0, posts: 0, users: 0, media: 0 })),
     );
   });
 
@@ -131,7 +136,24 @@ describe("what one X API request counts", () => {
         chargeOf(lookupPrice, answered(200, '{"result":{"data":[{"id":"1"}]}}')),
         chargeOf(verifyPrice, answered(503, "")),
       ],
-      [worst, worst, worst, { micros: 200_000, posts: 0, users: 0 }],
+      [worst, worst, worst, { micros: 200_000, posts: 0, users: 0, media: 0 }],
     );
+  });
+
+  it("counts each picture, GIF and video of an answer once, beside its posts and users", () => {
+    const root = { id: ROOT_ID, quotes: QUOTED, mediaKeys: ["3_1", "3_2", "3_3", "3_4"] };
+    const text = JSON.stringify(
+      lookup(post(root), {
+        tweets: [post({ id: QUOTED, mediaKeys: ["3_4", "7_5"] })],
+        media: ["3_1", "3_2", "3_3", "3_4", "3_4", "7_5"].map((key) => shown(key)),
+      }),
+    );
+
+    assert.deepEqual(chargeOf(lookupPrice, answered(200, text)), {
+      micros: 2 * 5000 + 10_000 + 5 * 5000,
+      posts: 2,
+      users: 1,
+      media: 5,
+    });
   });
 });

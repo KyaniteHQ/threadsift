@@ -1,10 +1,12 @@
 import { pause } from "../../../core/contract/pause.ts";
+import { resourcesMicros } from "../../../core/contract/x-api-contract.ts";
+import type { XApiResources } from "../../../core/contract/x-api-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { JobClaim } from "../../../core/schema/schema.ts";
 import { meteredGet } from "./x-api-metered.ts";
 import type { Metered } from "./x-api-metered.ts";
-import { isSearch, microsOf } from "./x-api-plan.ts";
-import type { Resources, XApiRequest } from "./x-api-plan.ts";
+import { isSearch } from "./x-api-plan.ts";
+import type { XApiRequest } from "./x-api-plan.ts";
 import { itemSpentOn, otherReadRuns, spentOn, utcDayOf } from "./x-api-spend.ts";
 
 const SEARCH_SPACING_MS = 1000;
@@ -23,12 +25,12 @@ export interface Run {
 
 export interface Tally {
   readonly requests: number;
-  readonly counted: Resources;
+  readonly counted: XApiResources;
   readonly lastSearchAt: number | null;
 }
 
 export function spentBy(tally: Readonly<Tally>): number {
-  return microsOf(tally.counted);
+  return resourcesMicros(tally.counted);
 }
 
 export async function sent(
@@ -71,6 +73,7 @@ export async function sent(
       counted: {
         posts: tally.counted.posts + charge.posts,
         users: tally.counted.users + charge.users,
+        media: tally.counted.media + charge.media,
       },
       lastSearchAt: isSearch(request) ? performance.now() : tally.lastSearchAt,
     },
@@ -95,7 +98,7 @@ export async function roomFor(run: Readonly<Run>): Promise<Room> {
   const ofItem = run.itemLimitMicros - item;
   const ofDay = run.dayLimitMicros - today.micros;
   const ofDayOnceSettled = othersRun
-    ? Math.max(ofDay, run.dayLimitMicros - microsOf(today))
+    ? Math.max(ofDay, run.dayLimitMicros - resourcesMicros({ ...today, media: 0 }))
     : ofDay;
 
   return {

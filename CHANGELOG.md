@@ -139,6 +139,7 @@
 
 ### Fixed
 
+- The X API limits also count the pictures, GIFs and videos of an answer, at X's price of 0.005 USD each. Before, they counted only posts and users, so a day could cost more than its limit. One lookup of a post now needs room for 0.14 USD, where it was 0.06, and counts only what X sent. The lowest per-item limit is 0.14 USD and the lowest day limit 0.34 USD. With the default limit of 1 USD for each Item, a thread of about 150 posts by its author without pictures is read in full, and one with 4 pictures on each post up to 39 posts.
 - A library with many different Tags, about 6,000 or more, is tidied again. The agent got every Tag in use in one request, and when they no longer fitted, each Tidying ended without a change or a message. When they do not fit, Tags now leave half of the request to the Items, and each Tidying shows the agent another part of them.
 - A web address in a title, a Key point, a Highlight or a Note opens the right page from the Item notes of an Export. Backslashes in it led to a wrong one, also when it stood in `<…>`, in `[…]` or between `**`. A bracket in such an address is written as `%5B`. An address with other text right behind it, such as `https://a.b/x<br>y`, can still open a wrong page.
 - Settings shows for a day why an Export failed or was deleted, or until you start a new one or delete the message. Before, the reason was gone after about 12 minutes, so you rarely saw that the nightly check had deleted an Export.

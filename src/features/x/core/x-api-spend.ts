@@ -3,6 +3,7 @@ import type { SQLWrapper } from "drizzle-orm";
 
 import { X_API_BUDGET_WAIT } from "../../../core/contract/job-contract.ts";
 import { maxSpendBefore } from "../../../core/contract/x-api-contract.ts";
+import type { XApiResources } from "../../../core/contract/x-api-contract.ts";
 import { holding } from "../../../core/jobs/job-rows.ts";
 import { fetchRunning, wokenWaits } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -19,17 +20,15 @@ import type { CallEnd, PaidCall } from "./x-api-answers.ts";
 
 const DAY_LENGTH = "YYYY-MM-DD".length;
 
-export interface Charge {
+export interface Charge extends XApiResources {
   readonly micros: number;
-  readonly posts: number;
-  readonly users: number;
 }
 
 export function utcDayOf(now: number): string {
   return new Date(now).toISOString().slice(0, DAY_LENGTH);
 }
 
-export async function spentOn(db: Database, day: string): Promise<Charge> {
+export async function spentOn(db: Database, day: string): Promise<Omit<Charge, "media">> {
   const [row] = await db
     .select({ micros: xApiSpend.micros, posts: xApiSpend.posts, users: xApiSpend.users })
     .from(xApiSpend)

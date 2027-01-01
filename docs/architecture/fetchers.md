@@ -47,7 +47,7 @@
 
 ### Spend limits and the counter
 
-X bills each post and each user that an answer returns (`x-api-contract.ts` holds the prices), and once more on another UTC day. X calls its own once-a-day rule a soft guarantee, so the Instance counts every request at its worst case. X does not price a balance read, so it counts at the highest price on X's list. [What the X API counter counts](decisions-and-evidence.md#what-the-x-api-counter-counts) says how a failed request counts.
+X bills each post, each user and each picture, GIF or video that an answer returns (`x-api-contract.ts` holds the prices), and once more on another UTC day. X's price page names each distinct media object in `includes` a Media: Read; no bill of ours has shown it yet. X calls its own once-a-day rule a soft guarantee, so the Instance counts every request at its worst case. A post holds up to 4 media objects, and X does not say whether it also sends those of a quoted post, so the worst case counts 4 for each. The search for replies of others asks for no media, because their pictures are not saved. X does not price a balance read, so it counts at the highest price on X's list. [What the X API counter counts](decisions-and-evidence.md#what-the-x-api-counter-counts) says how a failed request counts.
 
 Measured on 2026-11-26:
 

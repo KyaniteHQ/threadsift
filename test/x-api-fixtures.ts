@@ -91,12 +91,13 @@ export function searchPage(
   data: ReadonlyArray<Json>,
   users: ReadonlyArray<Json> = [],
   nextToken: string | null = null,
+  media: ReadonlyArray<Json> = [],
 ): Json {
   const paging = Object.entries({ next_token: nextToken }).filter(([, value]) => value !== null);
 
   return {
     data,
-    includes: { users },
+    includes: { users, media },
     meta: { result_count: data.length, ...Object.fromEntries(paging) },
   };
 }
