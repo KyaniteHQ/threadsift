@@ -1,6 +1,8 @@
 import { webUrlOf } from "./addresses.ts";
 import { embedLinkOf } from "./article-embed-links.ts";
 
+const SOURCE_ATTRIBUTES = ["src", "data-src", "data-lazy-src"] as const;
+
 export function baseOf(document: Document, url: string): string {
   const declared = document.querySelector("base[href]")?.getAttribute("href");
   const base = declared === null || declared === undefined ? null : URL.parse(declared, url);
@@ -13,13 +15,15 @@ function webUrl(source: string | null, base: string): string | null {
 }
 
 function urlsOf(element: Element, base: string): ReadonlyArray<string> {
-  const sources = [element, ...element.querySelectorAll("source[src]")];
+  const sources = [element, ...element.querySelectorAll("source")];
   const urls = new Set<string>();
 
   for (const source of sources) {
-    const url = webUrl(source.getAttribute("src"), base);
+    const url = SOURCE_ATTRIBUTES.map((name) => webUrl(source.getAttribute(name), base)).find(
+      (found) => found !== null,
+    );
 
-    if (url !== null) urls.add(url);
+    if (url !== undefined) urls.add(url);
   }
 
   return [...urls];

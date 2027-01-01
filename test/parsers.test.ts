@@ -80,6 +80,25 @@ describe("the parsers turn literal input into the values the library stores", ()
     assert.ok(postText.includes("(https://www.youtube.com/embed/live_stream?channel=UC1)"));
   });
 
+  it("keeps a video that the page loads later as a link in its text", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<iframe src="about:blank" data-src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>
+      <iframe data-lazy-src="https://player.vimeo.com/video/76979871"></iframe>
+      <video><source data-src="/tour.mp4"></video>
+      <p>${PARAGRAPH}</p></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    for (const link of [
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "https://vimeo.com/76979871",
+      "https://example.com/tour.mp4",
+    ]) {
+      assert.ok(postText.includes(`(${link})`), link);
+    }
+  });
+
   it("gives Topics and Tags that differ only in case, spacing or accent encoding one key", () => {
     const key = catalogKey("Machine Learning");
 
