@@ -93,6 +93,14 @@ async function probed(page: Page): Promise<void> {
   });
   const probe = await context.newPage();
 
+  await context.route(`${ELSEWHERE}/**`, (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+    }),
+  );
+
   await probe.goto(page.url());
   await expect(probe.locator("[data-drawn]")).toHaveCount(2);
 

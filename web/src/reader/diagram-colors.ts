@@ -2,6 +2,8 @@ import type { DiagramColors } from "./diagram-messages.ts";
 
 const FORCED = "(forced-colors: active)";
 
+const DARK = "(prefers-color-scheme: dark)";
+
 const LOOK = ["data-style", "data-theme"];
 
 const TOKENS = {
@@ -79,7 +81,7 @@ export function watchDiagramColors(
   show: (colors: DiagramColors) => void,
 ): () => void {
   const app = within.closest(".app");
-  const forced = matchMedia(FORCED);
+  const system = [matchMedia(FORCED), matchMedia(DARK)];
   let shown = "";
 
   const read = (): void => {
@@ -96,11 +98,12 @@ export function watchDiagramColors(
 
   if (app !== null) look.observe(app, { attributeFilter: LOOK });
 
-  forced.addEventListener("change", read);
+  for (const query of system) query.addEventListener("change", read);
+
   read();
 
   return () => {
     look.disconnect();
-    forced.removeEventListener("change", read);
+    for (const query of system) query.removeEventListener("change", read);
   };
 }
