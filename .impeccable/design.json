@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-24T00:50:00.000Z",
+  "generatedAt": "2027-01-01T20:25:00.000Z",
   "title": "Design System: Threadsift",
   "extensions": {
     "colorMeta": {
@@ -241,7 +241,7 @@
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Reader section headings such as Key points and Comments, the heading of an empty state, and the heading of each sign-in and setup screen."
+        "purpose": "Reader section headings such as Key points and Comments, and the headings of the parts of Settings and Bot setup."
       },
       "title": {
         "displayName": "Title",
@@ -253,19 +253,27 @@
       },
       "body-list": {
         "displayName": "Body list",
-        "purpose": "the interface text of fields, dialogs and pages."
+        "purpose": "the interface text of fields, dialogs and pages, and the filters. Buttons take this size at weight 700."
       },
       "meta": {
         "displayName": "Meta",
-        "purpose": "the app's default UI size, for the Kept strip, other metadata, buttons and filters."
+        "purpose": "the app's default UI size, for the Kept strip, other metadata and help text."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "names of controls, filter groups, settings groups and data fields such as Stars and Language, in sentence case."
+        "purpose": "names of fields and filter groups, in sentence case."
       },
       "code": {
         "displayName": "Code",
-        "purpose": "code blocks. Inline code keeps the size of the text around it."
+        "purpose": "code blocks in the Reader."
+      },
+      "code-inline": {
+        "displayName": "Inline code",
+        "purpose": "code inside a line of text, at 0.88 times the size of the text around it. It draws shortcuts as keys."
+      },
+      "note": {
+        "displayName": "Note",
+        "purpose": "the Note field, which formats Markdown as the owner types."
       }
     },
     "shadows": [
@@ -336,16 +344,24 @@
       "kind": "button",
       "refersTo": "button",
       "description": "The neutral button: no fill and a hairline outline in the control line colour, the sunk fill on hover.",
-      "html": "<button class=\"ds-btn\">Open original</button>",
-      "css": ".ds-btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-width: var(--ctl-h); min-height: var(--ctl-h); padding: 0 var(--s3); border: var(--hw) solid var(--ctl-line); border-radius: var(--r2); background: var(--btn-bg); color: var(--text); font-family: var(--f-ui); font-size: var(--t-meta); font-weight: 500; white-space: nowrap; cursor: pointer; } .ds-btn:hover { background: var(--surface-2); } .ds-btn:disabled { border-color: var(--line-2); border-style: dashed; background: transparent; color: var(--muted); cursor: default; } .ds-btn:active { background: var(--press); } .ds-btn:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; }"
+      "html": "<button class=\"ds-btn\">Try all again</button>",
+      "css": ".ds-btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-width: var(--target); min-height: var(--target); padding: 0 var(--s4-5); border: var(--ctl-hw) solid var(--ctl-line); border-radius: var(--r2); background: var(--btn-bg); color: var(--text); font-family: var(--f-ui); font-size: var(--t-body); font-weight: var(--w-ctl); line-height: var(--lh-ui); white-space: nowrap; cursor: pointer; } .ds-btn:hover { background: var(--surface-2); } .ds-btn:active { background: var(--press); } .ds-btn:disabled { border-color: var(--line-2); border-style: var(--off-edge); background: transparent; color: var(--muted); cursor: default; } .ds-btn:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; }"
     },
     {
       "name": "Accent button",
       "kind": "button",
       "refersTo": "button-accent",
-      "description": "The one main action of a page, such as Add a link in an empty library, and the main button of a paste card or a form.",
-      "html": "<button class=\"ds-btn-acc\">Add a link</button>",
-      "css": ".ds-btn-acc { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-width: var(--ctl-h); min-height: var(--ctl-h); padding: 0 var(--s3); border: var(--hw) solid var(--acc); border-radius: var(--r2); background: var(--acc); color: var(--on-acc); font-family: var(--f-ui); font-size: var(--t-meta); font-weight: 600; white-space: nowrap; cursor: pointer; } .ds-btn-acc:hover { border-color: var(--acc-hover); background: var(--acc-hover); filter: var(--acc-lift); } .ds-btn-acc:active { box-shadow: inset 0 0 0 1px var(--on-acc); } .ds-btn-acc:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; }"
+      "description": "The one main action of a page, such as Add links in an empty library, and the main button of a form.",
+      "html": "<button class=\"ds-btn-acc\">Add links</button>",
+      "css": ".ds-btn-acc { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-width: var(--target); min-height: var(--target); padding: 0 var(--s4-5); border: var(--ctl-hw) solid var(--acc); border-radius: var(--r2); background: var(--acc); color: var(--on-acc); font-family: var(--f-ui); font-size: var(--t-body); font-weight: var(--w-ctl); line-height: var(--lh-ui); white-space: nowrap; cursor: pointer; } .ds-btn-acc:hover { border-color: var(--acc-hover); background: var(--acc-hover); filter: var(--acc-lift); } .ds-btn-acc:active { background: var(--acc); box-shadow: inset 0 0 0 1px var(--on-acc); } .ds-btn-acc:disabled { border-color: var(--line-2); border-style: var(--off-edge); background: transparent; color: var(--muted); cursor: default; } .ds-btn-acc:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; }"
+    },
+    {
+      "name": "Quiet button",
+      "kind": "button",
+      "refersTo": "button-plain",
+      "description": "A lesser action beside a button or in a notice, such as Undo or Dismiss: bold underlined text with no box and a 44px target.",
+      "html": "<button class=\"ds-btn-quiet\">Undo</button>",
+      "css": ".ds-btn-quiet { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: var(--target); padding: 0; border: 0; background: transparent; color: var(--text); font-family: var(--f-ui); font-size: var(--t-body); font-weight: var(--w-ctl); line-height: var(--lh-ui); text-decoration: underline 1px; text-underline-offset: 0.28em; white-space: nowrap; cursor: pointer; } .ds-btn-quiet::after { content: \"\"; position: absolute; inset-block: 0; inset-inline-start: 50%; width: max(100%, var(--target)); translate: -50% 0; } .ds-btn-quiet:hover { text-decoration-thickness: 2px; } .ds-btn-quiet:active { background: var(--press); } .ds-btn-quiet:disabled { color: var(--muted); cursor: default; } .ds-btn-quiet:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; }"
     },
     {
       "name": "Link field",
@@ -353,52 +369,52 @@
       "refersTo": "field",
       "description": "The link field of the masthead and the search field. In Marker, Desk and Gallery they are a line, and focus draws that line thicker and in the text colour. In Field they are a box with the focus ring.",
       "html": "<label class=\"ds-line\"><input placeholder=\"Search your library\"></label>",
-      "css": ".ds-line { box-sizing: border-box; display: flex; align-items: center; min-width: 0; min-height: 46px; border: solid var(--ctl-line); border-width: 0 0 1.5px; color: var(--text); } .ds-line:has(input:focus-visible) { border-color: var(--text); box-shadow: 0 2px 0 var(--text); } .ds-line input { flex: 1; align-self: stretch; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font-family: var(--f-ui); font-size: var(--t-body-base); outline: none; } .ds-line input::placeholder { color: var(--muted); opacity: 1; } @media (forced-colors: active) { .ds-line:has(input:focus-visible) { outline: 2px solid CanvasText; outline-offset: 2px; } }"
+      "css": ".ds-line { box-sizing: border-box; display: flex; align-items: center; min-width: 0; min-height: var(--field-h-l); border: solid var(--ctl-line); border-width: 0 0 1.5px; color: var(--text); } .ds-line:has(input:focus-visible) { border-color: var(--text); box-shadow: 0 2px 0 var(--text); } .ds-line input { flex: 1; align-self: stretch; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font-family: var(--f-ui); font-size: var(--t-body-base); line-height: var(--lh-ui); outline: none; } .ds-line input::placeholder { color: var(--muted); opacity: 1; } @media (forced-colors: active) { .ds-line:has(input:focus-visible) { outline: 2px solid CanvasText; outline-offset: 2px; } }"
     },
     {
       "name": "Field",
       "kind": "input",
       "refersTo": "field",
-      "description": "A field of a form, such as those in Settings. Under the phone band (30rem of app width, `data-bp`) the field text is at least 16px (`--t-floor`).",
+      "description": "A field of a form, such as those in Settings. In the `phone` band it is 48px high and its text is at least 16px (`--t-floor`).",
       "html": "<label class=\"ds-field\"><input placeholder=\"https://example.com\"></label>",
-      "css": ".ds-field { box-sizing: border-box; display: flex; align-items: center; min-height: var(--field-h); padding: 0 var(--s3); border: var(--hw) solid var(--ctl-line); border-radius: var(--r2); background: var(--surface); } .ds-field:has(input:focus-visible) { border-color: var(--acc-ink); box-shadow: 0 0 0 1px var(--acc-ink); } .ds-field input { flex: 1; align-self: stretch; min-width: 0; margin: calc(var(--hw) * -1) 0; padding: 0; border: 0; background: transparent; color: var(--text); font-family: var(--f-ui); font-size: var(--t-body); outline: none; } .ds-field input::placeholder { color: var(--muted); opacity: 1; } @media (forced-colors: active) { .ds-field:has(input:focus-visible) { outline: 2px solid CanvasText; outline-offset: 2px; } }"
+      "css": ".ds-field { box-sizing: border-box; display: flex; align-items: center; min-height: var(--form-target); padding: 0 var(--field-pad); border: solid var(--ctl-line); border-width: var(--field-edge); border-radius: var(--field-r); background: transparent; } .ds-field:has(input:focus-visible) { border-color: var(--acc-ink); box-shadow: 0 0 0 1px var(--acc-ink); } .ds-field input { flex: 1; align-self: stretch; min-width: 0; margin: calc(var(--hw) * -1) 0; padding: 0; border: 0; background: transparent; color: var(--text); font-family: var(--f-ui); font-size: var(--t-body); outline: none; } .ds-field input::placeholder { color: var(--muted); opacity: 1; } @media (forced-colors: active) { .ds-field:has(input:focus-visible) { outline: 2px solid CanvasText; outline-offset: 2px; } }"
     },
     {
       "name": "Filter choice",
       "kind": "chip",
       "refersTo": "button-plain",
-      "description": "One Source, Topic or View, as a plain word with a 44px target and no box and no count. The chosen one takes the text colour and an underline. In Marker a square shows the colour of a Topic. A choice that fits no Item of the list is faint and cannot be pressed.",
-      "html": "<button class=\"ds-choice\" aria-pressed=\"true\">Any source</button> <button class=\"ds-choice\" aria-pressed=\"false\"><i class=\"ds-topic\"></i>Home servers</button> <button class=\"ds-choice\" aria-pressed=\"false\" disabled>Other</button>",
-      "css": ".ds-choice { display: inline-flex; align-items: center; min-width: var(--target); min-height: var(--target); margin-inline-end: 18px; padding: 0; border: 0; background: none; color: var(--muted); font-family: var(--f-ui); font-size: var(--t-body); text-underline-offset: 0.42em; cursor: pointer; } .ds-choice[aria-pressed=\"true\"] { color: var(--text); text-decoration: underline var(--current-w); } .ds-choice:not([aria-pressed=\"true\"], :disabled):hover { color: var(--text); text-decoration: underline 1px; } .ds-choice:disabled { cursor: default; opacity: 0.45; } .ds-choice:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; } .ds-topic { width: 14px; height: 14px; margin-inline-end: var(--s2); background: var(--topic-7); }"
+      "description": "One Source or Topic, as a plain word with a 44px target and no box and no count. The chosen one has a thick underline. In Marker a square shows the colour of a Topic. A choice that fits no Item of the list is muted and cannot be pressed.",
+      "html": "<div class=\"ds-choices\"><button class=\"ds-choice\" aria-pressed=\"true\">Any source</button><button class=\"ds-choice\" aria-pressed=\"false\"><i class=\"ds-topic\"></i>Home servers</button><button class=\"ds-choice\" aria-pressed=\"false\" disabled>Other</button></div>",
+      "css": ".ds-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s5); } .ds-choice { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: var(--target); padding: 0; border: 0; background: none; color: var(--text); font-family: var(--f-ui); font-size: var(--t-body); line-height: var(--lh-ui); text-underline-offset: 0.42em; cursor: pointer; } .ds-choice::before { content: \"\"; position: absolute; inset-block: 0; inset-inline-start: 50%; width: max(100%, var(--target)); translate: -50% 0; } .ds-choice[aria-pressed=\"true\"] { text-decoration: underline var(--current-w); } .ds-choice:not([aria-pressed=\"true\"], :disabled):hover { text-decoration: underline 1px; } .ds-choice:active { color: var(--muted); } .ds-choice:disabled { color: var(--muted); cursor: default; } .ds-choice:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; } .ds-topic { width: var(--ic-s); height: var(--ic-s); margin-inline-end: var(--s2); background: var(--topic-1); }"
     },
     {
       "name": "Library row",
       "kind": "custom",
       "refersTo": "kept-strip",
-      "description": "An Item in the Library, as Marker draws it: its dot and Kept strip, its title over a pen stroke in the colour of the Topic, its Topic, and its picture or cover. The dot is full until the Item is opened and a ring afterwards, and the title of an opened Item is muted. The facts of the Kept strip stand apart by space. Each other Style places the same parts in its own way.",
-      "html": "<article class=\"ds-it\"><p class=\"ds-it-meta\"><i class=\"ds-it-dot\"></i><b>r/selfhosted</b> <span>64 comments, 5 kept</span></p><h3 class=\"ds-it-title\"><span>A title of a saved thread</span></h3><p class=\"ds-it-topic\">Home servers</p><span class=\"ds-it-cover\">“Every switch still registers cleanly.”</span></article>",
-      "css": ".ds-it { display: grid; grid-template: \"m h p\" auto \"m t p\" 1fr / 150px minmax(0, 1fr) 160px; gap: 0 24px; color: var(--text); font-family: var(--f-ui); overflow-wrap: anywhere; } .ds-it p, .ds-it h3 { margin: 0; } .ds-it-meta { position: relative; grid-area: m; display: grid; align-content: start; gap: 2px; padding: 5px 0 0 28px; color: var(--muted); font-size: var(--t-meta); } .ds-it-meta b { color: var(--text); font-weight: 600; } .ds-it-dot { position: absolute; inset: 8px auto auto 0; box-sizing: border-box; width: 16px; height: 16px; border: 1.5px solid var(--text); border-radius: 2px; background: var(--topic-7); } .ds-it-title { grid-area: h; font-family: var(--f-display); font-size: var(--t-title); font-weight: var(--dw-soft); letter-spacing: var(--title-tracking); line-height: var(--lh-title); } .ds-it-title span { background: linear-gradient(var(--topic-7), var(--topic-7)) 0 100% / 100% 0.28em no-repeat; box-decoration-break: clone; } .ds-it-topic { grid-area: t; font-size: var(--t-meta); text-decoration: underline 1px var(--ctl-line); text-underline-offset: 0.22em; } .ds-it-cover { grid-area: p; height: 124px; box-sizing: border-box; padding: 12px; overflow: hidden; background: var(--topic-7); color: var(--on-topic); font-family: var(--f-display); font-size: 1rem; line-height: 1.3; }"
+      "description": "An Item in the Library, as Marker draws it: its mark and Kept strip, its title over a pen stroke in the colour of the Topic, its Topic, and its picture or cover. Once the Item is opened the mark is hollow, the stroke is gone and the title is lighter. The facts of the Kept strip stand apart by space. Each other Style places the same parts in its own way.",
+      "html": "<article class=\"ds-it\"><i class=\"ds-it-dot\"></i><h3 class=\"ds-it-title\"><span>A title of a saved thread</span></h3><p class=\"ds-it-meta\"><b>r/selfhosted</b><span class=\"ds-it-rest\"><span>Today</span><span>64 comments, 5 kept</span></span></p><p class=\"ds-it-topic\"><a href=\"#\">Home servers</a></p><span class=\"ds-it-pic\"><span>“Every switch still registers cleanly.”</span></span></article>",
+      "css": ".ds-it { position: relative; display: grid; grid-template: \"m h p\" auto \"m t p\" 1fr / 186px minmax(0, 1fr) var(--thumb-w-l); gap: 0 var(--s7); min-height: 160px; box-sizing: border-box; padding-block: var(--s4-5); color: var(--text); font-family: var(--f-ui); font-size: var(--t-body); line-height: var(--lh-ui); overflow-wrap: anywhere; } .ds-it p, .ds-it h3 { margin: 0; } .ds-it-dot { position: absolute; inset-block-start: calc(var(--s4-5) + var(--s1-5)); inset-inline-start: 0; box-sizing: border-box; width: 16px; height: 16px; border: 1.5px solid var(--text); border-radius: var(--r-mark); background: var(--topic-1); } .ds-it-meta { grid-area: m; padding: var(--s1-5) 0 0 var(--s6); color: var(--muted); font-size: var(--t-meta); line-height: 1.45; } .ds-it-meta b { display: block; color: var(--text); font-weight: 600; } .ds-it-rest { display: flex; flex-wrap: wrap; gap: 0 var(--s3); } .ds-it .ds-it-title { grid-area: h; margin-block-start: calc(var(--s1) * -1); font-family: var(--f-display); font-size: var(--t-title); font-weight: var(--dw-soft); letter-spacing: var(--title-tracking); line-height: var(--lh-title); } .ds-it-title span { background: linear-gradient(var(--topic-1), var(--topic-1)) 0 100% / 100% 0.28em no-repeat; box-decoration-break: clone; } .ds-it .ds-it-topic { grid-area: t; margin-block-start: var(--s3); font-size: var(--t-meta); } .ds-it-topic a { color: var(--muted); text-decoration: underline 1px; text-underline-offset: 0.22em; } .ds-it-topic a:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; } .ds-it-pic { grid-area: p; display: grid; align-items: end; box-sizing: border-box; height: var(--thumb-h-l); padding: var(--s4); overflow: clip; container-type: size; background: var(--topic-1); color: var(--on-topic-quote); } .ds-it-pic span { font-family: var(--f-display); font-size: clamp(var(--t-cover-min), 11cqi, var(--t-cover-max)); font-weight: var(--dw-soft); letter-spacing: var(--title-tracking); line-height: 1.16; text-wrap: balance; }"
     },
     {
       "name": "Reader head",
       "kind": "custom",
       "refersTo": "kept-strip",
-      "description": "The title of the Item, then one line with its Source, its author, its date and its comment counts, then its Topic and its Tags. The facts stand apart by space, never by a separator.",
-      "html": "<header class=\"ds-rh\"><h1 class=\"ds-rh-title\">A title of a saved thread</h1><p class=\"ds-rh-meta\"><b>r/selfhosted</b><bdi>u/someone</bdi><span>saved today</span><span>64 comments, 5 kept</span></p><p class=\"ds-rh-meta\"><a class=\"ds-rh-topic\" href=\"#\">Home servers</a><span>power draw</span></p></header>",
-      "css": ".ds-rh { color: var(--text); font-family: var(--f-ui); font-size: var(--t-meta); } .ds-rh-title { margin: 0; font-family: var(--f-display); font-size: var(--t-display); font-weight: var(--dw); letter-spacing: var(--display-tracking); line-height: var(--lh-display); overflow-wrap: anywhere; text-wrap: balance; } .ds-rh-meta { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 18px 0 0; color: var(--muted); } .ds-rh-meta + .ds-rh-meta { margin-top: var(--s2); } .ds-rh-meta b { color: var(--text); font-weight: 600; } .ds-rh-topic { color: var(--text); text-underline-offset: 0.22em; }"
+      "description": "The top of the Reader, as Marker draws it: a band in the colour of the Topic with the title of the Item, one line with its Source, its author, its date and its comment counts, then its Topic and its Tags, each a link. The facts stand apart by space, never by a separator.",
+      "html": "<header class=\"ds-rh\"><h1 class=\"ds-rh-title\">A title of a saved thread</h1><p class=\"ds-rh-meta\"><b>r/selfhosted</b><bdi>u/someone</bdi><span>posted Dec 30, 2026</span><span>64 comments, 5 kept</span></p><dl class=\"ds-rh-filed\"><div><dt>Topic</dt><dd><a class=\"ds-rh-topic\" href=\"#\">Home servers</a></dd></div><div><dt>Tags</dt><dd><a class=\"ds-rh-tag\" href=\"#\">Power draw</a><a class=\"ds-rh-tag\" href=\"#\">Backups</a></dd></div></dl></header>",
+      "css": ".ds-rh { padding: var(--s6) var(--s7); background: var(--topic-1); color: var(--on-topic); font-family: var(--f-ui); font-size: var(--t-body); line-height: var(--lh-ui); } .ds-rh :is(h1, p, dl, dd) { margin: 0; } .ds-rh-title { font-family: var(--f-display); font-size: var(--t-display); font-weight: var(--dw); letter-spacing: var(--display-tracking); line-height: var(--lh-display); overflow-wrap: anywhere; text-wrap: balance; } .ds-rh .ds-rh-meta { display: flex; flex-wrap: wrap; gap: 0 var(--s4-5); margin-top: var(--s5); } .ds-rh-meta b { font-weight: var(--w-ctl); } .ds-rh-filed { display: flex; flex-wrap: wrap; gap: 0 var(--s4-5); } .ds-rh-filed div { display: flex; gap: var(--s2); } .ds-rh-filed dd { display: flex; flex-wrap: wrap; gap: 0 var(--s4); } .ds-rh-filed a { color: inherit; text-decoration: underline 2px; text-underline-offset: 0.22em; } .ds-rh-filed a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; } .ds-rh-topic { font-weight: var(--w-ctl); }"
     },
     {
       "name": "Key points and From the comments",
       "kind": "custom",
       "refersTo": "kept-strip",
-      "description": "The agent's part of the Reader: the Key points and the lines From the comments, each a list under its own heading. A part with no lines is not drawn. It stands on the page with no box round it, above the text.",
+      "description": "The agent's part of the Reader: the Key points and the lines From the comments, each a list without bullets under its own heading. In Marker a short pen stroke in the colour of the Topic stands under the heading. A part with no lines is not drawn. It stands on the page with no box round it, above the text.",
       "html": "<section class=\"ds-dig\"><h2 class=\"ds-dig-h\">Key points</h2><ul class=\"ds-dig-points\"><li>The fix is a one-line change to the compose file.</li></ul></section><section class=\"ds-dig\"><h2 class=\"ds-dig-h\">From the comments</h2><ul class=\"ds-dig-points\"><li>Two commenters confirm it on version 2.4.</li></ul></section>",
-      "css": ".ds-dig + .ds-dig { margin-top: var(--s6); } .ds-dig { color: var(--read-text); overflow-wrap: anywhere; text-wrap: pretty; } .ds-dig-h { margin: 0; color: var(--text); font-family: var(--f-display); font-size: var(--t-h2); font-weight: var(--dw-strong); letter-spacing: var(--heading-tracking); line-height: var(--lh-heading); } .ds-dig-points { display: grid; gap: 10px; margin: var(--s3) 0 0; padding-inline-start: 1.2em; font-family: var(--f-points); font-size: var(--t-points); line-height: var(--lh-text); }"
+      "css": ".ds-dig + .ds-dig { margin-top: var(--s6); } .ds-dig { color: var(--read-text); overflow-wrap: anywhere; text-wrap: pretty; } .ds-dig-h { margin: 0; padding-bottom: 0.3em; background: linear-gradient(var(--topic-1), var(--topic-1)) 0 100% / 2.6em 0.26em no-repeat; color: var(--text); font-family: var(--f-display); font-size: var(--t-h2); font-weight: var(--dw-strong); letter-spacing: var(--heading-tracking); line-height: var(--lh-heading); } .ds-dig-points { display: grid; gap: var(--s3); margin: var(--s3) 0 0; padding: 0; list-style: none; font-family: var(--f-points); font-size: var(--t-points); line-height: var(--lh-text); }"
     }
   ],
   "narrative": {
     "northStar": "The saved text leads",
-    "overview": "The saved text leads, and everything around it is smaller and quieter. Four Styles draw the same pages over one markup. A Style changes type, colour, corners, lines, shadows and placement. It never changes what a page holds, its reading or keyboard order, the parts of a component, or what a control does.\n\nEach Look setting is a `data-*` attribute on the app root that swaps tokens. A size derived from a token that a setting changes is declared again on every element whose input can change, because a custom property takes the values of the element that declares it. The front matter records the default look.",
+    "overview": "The saved text leads, and everything around it is smaller and quieter. Four Styles draw the same pages over one markup. A Style changes type, colour, corners, lines, shadows and placement. It never changes what a page holds, its reading or keyboard order, the parts of a component, or what a control does.\n\nEach Look setting is a `data-*` attribute on the app root that swaps tokens. A size derived from a token that a setting changes is declared again on every element whose input can change, because a custom property takes the values of the element that declares it. The front matter records the default look: Marker in Light, from `design/system/styles/marker.css`, as a desktop page draws it.",
     "keyCharacteristics": [
       "Four Styles draw the same pages, each with its own Light, Dark and Sepia. Marker is the default.",
       "One reading size and one capped line length for post and comment text.",
@@ -409,7 +425,7 @@
     "rules": [
       {
         "name": "The One Accent Rule",
-        "body": "The accent marks selection, action and state only, and an accent fill never covers more than a control. A larger selected area takes the soft tint.",
+        "body": "The accent marks selection, action and state only, and an accent fill never covers more than a control. A larger selected area takes the soft tint. Geist Markdown draws ticked boxes and code in the Note field in colours of its own.",
         "section": "colors"
       },
       {
@@ -423,13 +439,33 @@
         "section": "typography"
       },
       {
+        "name": "The Spacing Step Rule",
+        "body": "Every margin, padding, gap and offset is a step of the scale, or a sum of steps. The step says how close two things are:",
+        "section": "layout"
+      },
+      {
+        "name": "The Nearest Belongs Rule",
+        "body": "The space inside a group is smaller than the space around it, and a heading sits closer to what it names than to what it follows. The same relation takes the same step on every page of a Style.",
+        "section": "layout"
+      },
+      {
+        "name": "The One Edge Rule",
+        "body": "In a column, plain text, pictures, fields and text buttons start on one line. A filled or outlined button, a field and a card put their box on that line. A touch area wider than its label reaches out on both sides and moves nothing.",
+        "section": "layout"
+      },
+      {
+        "name": "The Rank Rule",
+        "body": "Size ranks first, then weight, then the space around a thing, and colour last. Two heading levels on a page never look alike. Separate with space before you add a line or a box.",
+        "section": "layout"
+      },
+      {
         "name": "The Still Root Rule",
         "body": "The app root never scrolls. Only the page under the masthead does.",
         "section": "layout"
       },
       {
         "name": "The Own Width Rule",
-        "body": "Layout follows the app's width through `data-bp` or a container query, never a media query for width, so a preview can draw the phone form in a wide window.",
+        "body": "Layout follows the app's width through `data-bp` or a container query, never a media query for width, so a preview can draw the phone form in a wide window. The bands are the `--bp-*` tokens, in `rem`, so a person who asks the browser or the system for larger text gets the narrower form sooner; smaller text than the default changes no band. Order their rules from the widest to the narrowest, because a narrow app is in every wider band too.",
         "section": "layout"
       },
       {
@@ -439,7 +475,7 @@
       }
     ],
     "dos": [
-      "**Do** take every colour, face, text size and corner from a token in `design/system/tokens.css` or in the file of a [Style](DESIGN.md#styles), except the [literal values](DESIGN.md#literal-values).",
+      "**Do** take every colour, face, text size, distance and corner from a token in `design/system/tokens.css` or in the file of a [Style](DESIGN.md#styles), except the [literal values](DESIGN.md#literal-values).",
       "**Do** add a Look option as a `data-*` rule that lists only the tokens it changes, with its id in `LOOK_SETTINGS` and its label in the design system's settings table.",
       "**Do** hold text at 4.5:1, and control edges and state marks at 3:1, in every Style and Theme. No check measures it, so measure the pairs you change.",
       "**Do** make every target at least 44px in the `phone` band, the fields and buttons of a form 48px, and every control on a page or a sign-in screen 44px at any width. A link or a Highlight mark inside saved text keeps the width of its text."
@@ -453,6 +489,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "7d3f764fc21c970a77081fd7f31a5684c7ebcff2b13e81cf2df542a36ef77a29"
+    "digest": "2493b346022460cdbfc4faa8e52a2b8975d06db8f18278f87b6be5087aaf25cc"
   }
 }
