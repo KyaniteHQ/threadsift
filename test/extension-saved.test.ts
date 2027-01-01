@@ -146,3 +146,17 @@ it("asks for a new agent token when the address changes, and sends the kept one 
   assert.deepEqual(Object.fromEntries(kept), { instance: INSTANCE, token: "tsa_own" });
   assert.deepEqual(removed, [`${OTHER}/*`]);
 });
+
+it("calls an agent token that no request can carry refused, not the address unreachable", async () => {
+  const asked = vi.fn<(url: URL) => Promise<Response>>();
+  const { changeSettings } = await extensionModule("change", ChangeModule);
+  const { savePage } = await extensionModule("save", SaveModule);
+
+  vi.stubGlobal("fetch", asked);
+
+  const answer = await changeSettings({ origin: INSTANCE, token: "tsa_own\u200B" });
+
+  assert.partialDeepStrictEqual(answer, { write: "done", check: "token-refused" });
+  assert.deepEqual(await savePage(), { kind: "token-refused" });
+  assert.equal(asked.mock.calls.length, 0);
+});

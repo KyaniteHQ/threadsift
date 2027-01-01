@@ -24,6 +24,12 @@ export interface Config {
   readonly token: string;
 }
 
+const SENDABLE_TOKEN = /^[!-~]+$/u;
+
+export function isSendableToken(token: string): boolean {
+  return SENDABLE_TOKEN.test(token);
+}
+
 interface InstanceCall extends Pick<Call, "method" | "event"> {
   readonly body?: unknown;
   readonly redirect?: Call["redirect"];
