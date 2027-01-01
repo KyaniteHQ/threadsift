@@ -17,6 +17,8 @@ export function joinTeaserLinks(document: Document): boolean {
   const teasers = [...document.querySelectorAll("a[href]")].filter((link) => isTeaser(link));
 
   for (const link of teasers) {
+    const wrapper = link.querySelector("p") === null ? "div" : "p";
+
     for (const part of link.querySelectorAll(`${BLOCKS}, br`)) {
       part.before(" ");
 
@@ -26,7 +28,7 @@ export function joinTeaserLinks(document: Document): boolean {
     }
 
     if (link.closest(HEADINGS) === null) {
-      const block = document.createElement("div");
+      const block = document.createElement(wrapper);
 
       link.replaceWith(block);
       block.append(link);

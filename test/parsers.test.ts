@@ -116,6 +116,7 @@ describe("the parsers turn literal input into the values the library stores", ()
     const page = HTML.replace(
       "</article>",
       `<ul><li><a href="https://example.com/kids"><img src="https://example.com/kids.jpg" alt="A phone" width="600" height="400"><div>Phones for children</div><p>15 days<br>ago</p></a></li></ul>
+      <figure><a href="https://example.com/map"><img src="https://example.com/map.jpg" alt="A map" width="600" height="400"><p>A map of the schools</p><p>16 days<br>ago</p></a><figcaption>Schools</figcaption></figure>
       <p>${PARAGRAPH}</p>
       <a href="https://example.com/code"><p>A sample</p><pre><code>x = 1</code></pre></a>
       <p>${PARAGRAPH}</p></article>`,
@@ -128,8 +129,15 @@ describe("the parsers turn literal input into the values the library stores", ()
       ),
       postText,
     );
+    assert.ok(
+      postText.includes(
+        "[![A map](https://example.com/map.jpg) A map of the schools 16 days ago](https://example.com/map)",
+      ),
+      postText,
+    );
+    assert.ok(postText.includes("Schools"), postText);
     assert.ok(postText.includes("```\nx = 1\n```"), postText);
-    assert.equal(images.length, 1);
+    assert.equal(images.length, 2);
   });
 
   it("keeps the words of a table with merged cells that would grow far beyond its page", async () => {
