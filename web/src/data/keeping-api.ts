@@ -23,8 +23,7 @@ import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
 
 type KeepResult =
   | Readonly<{ kind: "kept" } & z.infer<typeof HighlightResponseSchema>>
-  | { readonly kind: "changed" }
-  | { readonly kind: "refused" }
+  | { readonly kind: "changed" | "refused" | "too-long" }
   | Restoring;
 
 export async function keepHighlight(
@@ -36,11 +35,13 @@ export async function keepHighlight(
   const path = `/api/items/${id}/highlights`;
   const response = await callUnlessRestoring(method, path, {
     json: request,
-    tolerates: [400, 404, 409],
+    tolerates: [400, 404, 409, 413],
     database,
   });
 
   if (isRestoring(response)) return RESTORING;
+
+  if (response.status === 413) return { kind: "too-long" };
 
   if (response.status === 400) {
     if (SelectorMismatchSchema.safeParse(await response.json().catch(() => null)).success) {

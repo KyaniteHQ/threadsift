@@ -24,9 +24,9 @@ class WholeText {
     this.endOffset = text.data.length;
   }
 
-  readonly toString = () => this.startContainer.data;
   readonly cloneRange = () => new WholeText(this.startContainer);
-  readonly intersectsNode = (node: Node) => node === this.startContainer;
+  readonly intersectsNode = (node: Node) =>
+    node === this.startContainer || node.contains(this.startContainer);
   readonly getBoundingClientRect = () => RECT;
   readonly getClientRects = () => [RECT];
 }
