@@ -688,6 +688,8 @@
 }
 .hl-acts {
   display: flex;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .hl-act {
   min-height: var(--target);

@@ -59,21 +59,18 @@ function watchSelection(read: () => void): () => void {
   };
 }
 
-function inBody(selection: Selection): boolean {
+function touchesBody(selection: Selection): boolean {
   if (selection.rangeCount !== 1 || selection.isCollapsed) return false;
 
-  const { commonAncestorContainer } = selection.getRangeAt(0);
+  const range = selection.getRangeAt(0);
 
-  const element =
-    commonAncestorContainer instanceof Element
-      ? commonAncestorContainer
-      : commonAncestorContainer.parentElement;
-
-  return element?.closest(BODY_SELECTOR) instanceof Element;
+  return Array.from(document.querySelectorAll(BODY_SELECTOR)).some((body) =>
+    range.intersectsNode(body),
+  );
 }
 
 async function draftFrom(selection: Selection | null): Promise<SelectionDraft | null> {
-  if (selection === null || !inBody(selection)) return null;
+  if (selection === null || !touchesBody(selection)) return null;
 
   return (await import("./highlight-draft.ts")).draftOf(selection);
 }

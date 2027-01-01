@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import type { ComponentProps } from "react";
 
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
+import { STORED_PICTURE_TEXT } from "../../../src/core/contract/reader-url.ts";
 import { SETTINGS } from "../base/access-text.ts";
 import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
 import { useCopyText } from "../kit/use-copy-text.ts";
@@ -38,7 +39,10 @@ export function Act({
 }
 
 export function CopyAction({ text }: Readonly<{ text: string }>) {
-  const { copied, announcement, failed, copy } = useCopyText(text, NOTHING);
+  const { copied, announcement, failed, copy } = useCopyText(
+    text.replaceAll(STORED_PICTURE_TEXT, ""),
+    NOTHING,
+  );
 
   return (
     <>
@@ -55,7 +59,7 @@ export function SelectionActions({
 }: Readonly<Pick<Extract<Panel, { kind: "keep" }>, "draft">>) {
   const { keep } = useHighlights();
   const [keeping, setKeeping] = useState<typeof draft | null>(null);
-  const text = draft.range.toString();
+  const text = draft.selector.exact;
   const busy = keeping === draft;
 
   const highlight = useCallback((): void => {
