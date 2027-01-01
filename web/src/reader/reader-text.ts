@@ -84,6 +84,7 @@ export const FOLD_HIDE = "Show fewer lines";
 export const WRAP_LINES = "Wrap lines";
 export const CODE_COPY_FAILED = "The browser blocked copying. Copy the selected code.";
 export const TASK_LABEL = "Task";
+export const FORMULA_LABEL = "Formula";
 export const CALLOUT_NAMES = {
   note: "Note",
   tip: "Tip",

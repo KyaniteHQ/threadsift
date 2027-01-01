@@ -1,5 +1,6 @@
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
 import { CALLOUT_HEAD } from "./callouts.ts";
+import { FORMULA } from "./formulas.ts";
 import { quoteAt } from "./x-quote-lines.ts";
 import type { QuoteLines } from "./x-quote-lines.ts";
 
@@ -25,7 +26,7 @@ export function rehypeDirection(quotes?: QuoteLines | null) {
       const tag = node.tagName ?? "";
       const header = tag === "p" && quoteAt(quotes, node) !== undefined;
       const text =
-        header || tag === "pre" || tag === CALLOUT_HEAD
+        header || tag === "pre" || tag === CALLOUT_HEAD || tag === FORMULA
           ? ""
           : children.map((child) => child.text).join("");
       let dir: string | undefined;
