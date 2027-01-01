@@ -146,6 +146,7 @@
 - The Reader no longer says that a picture could not be saved when only the picture made by Codex is missing.
 - Opening an Item directly by its address no longer logs React errors in the browser console.
 - A triple-click on the last paragraph of a post or a comment offers **Highlight**, and so does a selection across a long code block. Nothing appeared before. **Copy** there gives the same words as the Highlight.
+- When a passage is too long to keep as a Highlight, over about 64 KB, the Reader says so. It said before that it could not confirm the Highlight, and asked you to select the same passage again.
 - When Claude Code refuses the text of an Item, the Item says that the content filter refused it, and Threadsift does not ask again by itself. It said before that the provider did not answer, and asked again every day.
 - The Cover of a pasted Reddit post keeps its words, such as `List<String>` and `2*3*4`, and words around a `<br>` in a README stay apart.
 - Words such as `Vec<String>` in an article read correctly in the Item note of an Export.
