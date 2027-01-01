@@ -103,6 +103,25 @@ const redirecting = (times: number) =>
   });
 
 describe("a page fetched over the network", () => {
+  it("is read in the character set that only its HTML names, and as UTF-8 when it is UTF-8", async () => {
+    const head = '<meta charset="windows-1254"><title>';
+    const turkish = new Uint8Array([...new TextEncoder().encode(head), 0xc7, 0xfe]);
+    const utf8 = new TextEncoder().encode(`${head}Çş`);
+
+    for (const body of [turkish, utf8]) {
+      const page = await reading(() =>
+        Promise.resolve(
+          networkResponseOf(
+            wireResponseOf(new Response(body, { headers: { "content-type": "text/html" } })),
+          ),
+        ),
+      );
+
+      assert.ok(page.kind === "page");
+      assert.equal(page.text, `${head}Çş`);
+    }
+  });
+
   it("is reached after 20 redirects and refused at the next, without asking for it", async () => {
     const most = await reading(redirecting(20));
     const over = redirecting(21);

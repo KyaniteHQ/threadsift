@@ -26,6 +26,12 @@ const HTML = `<!doctype html>
   </body>
 </html>`;
 
+async function dated(published: string): Promise<number | null> {
+  const page = HTML.replace("2026-03-04T10:00:00Z", published);
+
+  return (await readArticle(page, "https://example.com/backup")).postedAt;
+}
+
 describe("the parsers turn literal input into the values the library stores", () => {
   it("reads the title, author, date and body text of an article from its HTML", async () => {
     const reading = await readArticle(HTML, "https://example.com/backing-up-sqlite");
@@ -65,6 +71,51 @@ describe("the parsers turn literal input into the values the library stores", ()
     const { postText } = await readArticle(page, "https://example.com/backup");
 
     assert.ok(postText.includes(video));
+  });
+
+  it("keeps a playlist and a live stream of an article as links that open", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<iframe src="https://www.youtube.com/embed/videoseries?list=PL1"></iframe>
+      <iframe src="https://www.youtube.com/embed/live_stream?channel=UC1"></iframe>
+      <p>${PARAGRAPH}</p></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes("(https://www.youtube.com/playlist?list=PL1)"));
+    assert.ok(postText.includes("(https://www.youtube.com/embed/live_stream?channel=UC1)"));
+  });
+
+  it("keeps a video that the page loads later as a link in its text", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<iframe src="about:blank" data-src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>
+      <iframe data-lazy-src="https://player.vimeo.com/video/76979871"></iframe>
+      <video><source data-src="/tour.mp4"></video>
+      <p>${PARAGRAPH}</p></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    for (const link of [
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "https://vimeo.com/76979871",
+      "https://example.com/tour.mp4",
+    ]) {
+      assert.ok(postText.includes(`(${link})`), link);
+    }
+  });
+
+  it("reads the date of an article whose time zone has no colon", async () => {
+    const page = HTML.replace("10:00:00Z", "13:00:00+0300");
+    const { postedAt } = await readArticle(page, "https://example.com/backup");
+
+    assert.equal(postedAt, Date.parse("2026-03-04T10:00:00Z"));
+  });
+
+  it("reads the date of an article whose time has no seconds, and none without a time zone", async () => {
+    assert.equal(await dated("2026-03-04T10:00Z"), Date.parse("2026-03-04T10:00:00Z"));
+    assert.equal(await dated("2026-03-04T13:00+03:00"), Date.parse("2026-03-04T10:00:00Z"));
+    assert.equal(await dated("2026-03-04T10:00"), null);
   });
 
   it("gives Topics and Tags that differ only in case, spacing or accent encoding one key", () => {

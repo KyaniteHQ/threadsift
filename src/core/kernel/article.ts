@@ -29,11 +29,14 @@ export type ArticleReading = z.infer<typeof ArticleReadingSchema>;
 
 const PublishedSchema = z.union([
   z.iso.datetime({ offset: true }).transform((value) => Date.parse(value)),
+  z.iso.datetime({ offset: true, precision: -1 }).transform((value) => Date.parse(value)),
   z.iso.date().transform((value) => Date.parse(`${value}T00:00:00Z`)),
 ]);
 
+const OFFSET_WITHOUT_COLON = /(?<=T.*[+-]\d{2})(?=\d{2}$)/u;
+
 function postedAtOf(published: string): number | null {
-  const parsed = PublishedSchema.safeParse(published);
+  const parsed = PublishedSchema.safeParse(published.replace(OFFSET_WITHOUT_COLON, ":"));
 
   return parsed.success ? parsed.data : null;
 }

@@ -1,5 +1,5 @@
 import { isRefusedHost, webUrlOf } from "../contract/addresses.ts";
-import { decoderFor, isHtmlType } from "../contract/body-text.ts";
+import { bodyText, isHtmlType } from "../contract/body-text.ts";
 import { startDeadline } from "../contract/deadline.ts";
 import type { FetchFailure, GuardFailure } from "../contract/fetch-results.ts";
 import { HOP_DEADLINE_MS } from "../contract/request-waits.ts";
@@ -213,7 +213,7 @@ async function follow<Answer>(
     return advance(network, policy, deadline, url, hop.location, redirects);
   }
 
-  const text = hop.refresh && hop.html ? decoderFor(hop.contentType).decode(hop.bytes) : null;
+  const text = hop.refresh && hop.html ? bodyText(hop.contentType, hop.bytes) : null;
 
   const refreshTo =
     text === null ? null : (await import("./meta-refresh.ts")).metaRefreshTarget(text, url.href);
@@ -255,7 +255,7 @@ export async function guardedFetch<Answer = never>(
     ? {
         kind: "page",
         url: outcome.url,
-        text: outcome.text ?? decoderFor(outcome.contentType).decode(outcome.bytes),
+        text: outcome.text ?? bodyText(outcome.contentType, outcome.bytes),
         html: isHtmlType(outcome.contentType),
         cut: outcome.cut,
       }
