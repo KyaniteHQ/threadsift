@@ -261,6 +261,7 @@ describe("the look of a page", () => {
     "Sign in - Example",
     "Sign in to GitHub · GitHub",
     "Log in to Example",
+    "GİRİŞ YAP | Example",
   ])("takes a short page with the title %s for a wall", (title) => {
     assert.equal(lookOf(title, short), "wall");
   });

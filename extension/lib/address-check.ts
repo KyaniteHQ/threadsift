@@ -4,7 +4,7 @@ import type { NeededScopes } from "../../src/core/contract/agent-token-contract.
 import { isTimeout } from "../../src/core/contract/deadline.ts";
 import { NotSavedSchema } from "../../src/core/contract/save-wire.ts";
 import type { NotSaved } from "../../src/core/contract/save-wire.ts";
-import { instanceRequest } from "./config.ts";
+import { instanceRequest, isSendableToken } from "./config.ts";
 import type { Config } from "./config.ts";
 import { addressCheckOfRefusal } from "./refusal.ts";
 import type { AddressCheck } from "./state.ts";
@@ -66,6 +66,8 @@ async function checkOf(response: Response): Promise<AddressCheck> {
 }
 
 export async function checkAddress(config: Readonly<Config>): Promise<AddressCheck> {
+  if (!isSendableToken(config.token)) return "token-refused";
+
   const outcome = await instanceRequest(config, "/api/scopes", {
     method: "GET",
     event: "address-check-failed",

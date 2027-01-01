@@ -71,7 +71,8 @@ function plainWords(text: string): string {
     .replaceAll("’", "'")
     .replaceAll("you're", "you are")
     .replaceAll(/[\s*_]+/gu, " ")
-    .toLowerCase();
+    .toLowerCase()
+    .replaceAll("i\u0307", "i");
 }
 
 export function asksForMore(text: string, size: number): boolean {

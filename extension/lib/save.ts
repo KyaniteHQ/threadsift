@@ -4,7 +4,7 @@ import { z } from "zod";
 import { hostOf, isRedditLink, isTrackingParam } from "../../src/core/contract/links.ts";
 import { markdownWords, pageLook } from "../../src/core/contract/page-look.ts";
 import { SuppliedPageSchema } from "../../src/core/contract/supplied-page.ts";
-import { holdsInstanceAccess } from "./config.ts";
+import { holdsInstanceAccess, isSendableToken } from "./config.ts";
 import type { Config } from "./config.ts";
 import { loadConfig } from "./credentials.ts";
 import { forgetSavesOf, whileNoted } from "./cut-off-saves.ts";
@@ -81,6 +81,8 @@ export async function savePage(): Promise<SaveState> {
   const [tab, config] = await Promise.all([activeTab(), loadConfig()]);
 
   if (config === null) return { kind: "not-configured" };
+
+  if (!isSendableToken(config.token)) return { kind: "token-refused" };
 
   if (!(await holdsInstanceAccess(config.origin))) {
     return { kind: "access-missing" };

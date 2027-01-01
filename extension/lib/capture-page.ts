@@ -39,9 +39,13 @@ function candidatesOf(image: Element, base: string): ReadonlyArray<string> {
   return raw.flatMap((value) => URL.parse(value, base)?.href ?? []);
 }
 
+function isBlank({ naturalWidth, naturalHeight }: HTMLImageElement): boolean {
+  return naturalWidth === 1 && naturalHeight === 1;
+}
+
 function shownImages(live: Document): ReadonlyArray<ShownImage> {
   return [...live.images].flatMap((image) =>
-    /^https?:/u.test(image.currentSrc)
+    /^https?:/u.test(image.currentSrc) && !isBlank(image)
       ? [{ selected: image.currentSrc, candidates: candidatesOf(image, live.baseURI) }]
       : [],
   );
