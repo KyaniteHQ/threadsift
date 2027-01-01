@@ -22,7 +22,7 @@ import { keyWithoutRoute, parseLink } from "../contract/links.ts";
 import type { WaitingState } from "../contract/waiting-contract.ts";
 import type { Database } from "../kernel/database.ts";
 import { holdsNoRow } from "../kernel/guards.ts";
-import { heldSpellings } from "../kernel/link-naming.ts";
+import { heldSpellings, spellsOneOf } from "../kernel/link-naming.ts";
 import { among, inArray } from "../kernel/sql-expressions.ts";
 import type { Change } from "../library-hold/change.ts";
 import { LIBRARY_CHANGED, libraryRead, showsLibrary } from "../library-hold/library-identity.ts";
@@ -115,6 +115,21 @@ export function waitingLinksRemoved(db: Database, addresses: ReadonlyArray<strin
   return db.delete(waitingLinks).where(waitsFor(addresses));
 }
 
+interface SavedLink {
+  readonly normalizedUrl: string;
+  readonly originalUrl: string;
+}
+
+export function waitingLinksSaved(db: Database, saved: ReadonlyArray<SavedLink>) {
+  const sent = waitsFor(saved.map(({ originalUrl }) => originalUrl));
+  const pages = spellsOneOf(
+    [waitingLinks.normalizedUrl, waitingLinks.leadsTo],
+    saved.map(({ normalizedUrl }) => normalizedUrl),
+  );
+
+  return db.delete(waitingLinks).where(or(sent, pages));
+}
+
 export function waitingLinkReplaced(
   db: Database,
   trying: LinkClaim,
@@ -142,6 +157,7 @@ export function storedUnopened(
 
     return {
       ...link,
+      leadsTo: link.leadsTo === parseLink(link.typedUrl).normalizedUrl ? null : link.leadsTo,
       dayStartedAt,
       lastTriedAt: tried ? now : null,
       nextTryAt: nextTryOf(link.state, dayStartedAt, now),
@@ -172,6 +188,7 @@ export function storedUnopened(
           nextTryAt: cell<number | null>("nextTryAt", "next_try_at"),
           claim: sql<string>`${mark}`.as("claim"),
           addedByToken: cell<number | null>("addedByToken", "added_by_token"),
+          leadsTo: cell<string | null>("leadsTo", "leads_to"),
         })
         .from(sql`json_each(${JSON.stringify(rows)}) as link`)
         .where(
@@ -192,6 +209,7 @@ export function storedUnopened(
         nextTryAt: sql`excluded.next_try_at`,
         claim: sql`excluded.claim`,
         addedByToken: sql`excluded.added_by_token`,
+        leadsTo: sql`coalesce(excluded.leads_to, ${waitingLinks.leadsTo})`,
       },
       setWhere: eq(waitingLinks.claim, trying.claim),
     })

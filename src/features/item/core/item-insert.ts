@@ -4,8 +4,8 @@ import type { Database } from "../../../core/kernel/database.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
 import type { ItemRow } from "../../../core/schema/schema.ts";
-import { waitingLinksRemoved } from "../../../core/waiting-links/waiting-rows.ts";
-import { addedWithinBudget } from "../../access/core/agent-token-budget.ts";
+import { waitingLinksSaved } from "../../../core/waiting-links/waiting-rows.ts";
+import { countedWithinBudget } from "../../access/core/agent-token-budget.ts";
 import { linkPartWrites } from "./search-link.ts";
 
 export function itemInsert(
@@ -40,8 +40,9 @@ export function itemInsert(
     writes: inGroup
       ? [inserted]
       : [
-          ...addedWithinBudget(db, { addedByToken, normalizedUrl, savedAt }, inserted),
-          waitingLinksRemoved(db, [normalizedUrl, originalUrl]),
+          ...countedWithinBudget(db, { addedByToken, savedAt, normalizedUrls: [normalizedUrl] }),
+          inserted,
+          waitingLinksSaved(db, [{ normalizedUrl, originalUrl }]),
           ...linkPartWrites(db, [{ source, normalizedUrl, originalUrl }]),
         ],
     read: (resultOf) => resultOf(inserted).length > 0,

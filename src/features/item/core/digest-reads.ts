@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 
 import { digestOn, ITEM_TAG_ORDER } from "../../../core/digest-state/digest-stored.ts";
 import { openItemJob } from "../../../core/jobs/job-rows.ts";
@@ -25,7 +25,9 @@ export function relatedRows(db: Database, itemId: number) {
       id: items.id,
       title: itemTitle(),
       source: items.source,
-      reason: relatedItems.reason,
+      reason: sql<
+        string | null
+      >`case when ${relatedItems.reasonOutdated} then null else ${relatedItems.reason} end`,
     })
     .from(relatedItems)
     .innerJoin(items, eq(items.id, relatedItems.relatedId))

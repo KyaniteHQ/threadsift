@@ -1,5 +1,5 @@
 import { and, asc, eq, or, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import { itemAddressFor } from "../contract/link-place.ts";
@@ -41,11 +41,20 @@ const held = alias(items, "held");
 const REPOSITORIES = `https://${GITHUB_HOST}/`;
 const AFTER_REPOSITORIES = `https://${GITHUB_HOST}0`;
 
-const HELD_PATH = sql`substr(${held.normalizedUrl}, ${REPOSITORIES.length + 1})`;
-const AFTER_OWNER = sql`substr(${HELD_PATH}, instr(${HELD_PATH}, '/') + 1)`;
-const NAMES_END = sql`${REPOSITORIES.length} + instr(${HELD_PATH}, '/') + instr(${AFTER_OWNER}, '/')`;
-const NAMES_IN_LOWER_CASE = sql`lower(substr(${held.normalizedUrl}, 1, ${NAMES_END})) || substr(${held.normalizedUrl}, ${NAMES_END} + 1)`;
-const IS_ON_GITHUB = sql`(${held.normalizedUrl} >= ${REPOSITORIES} and ${held.normalizedUrl} < ${AFTER_REPOSITORIES})`;
+function isOnGitHub(key: Readonly<SQLWrapper>): SQL {
+  return sql`(${key} >= ${REPOSITORIES} and ${key} < ${AFTER_REPOSITORIES})`;
+}
+
+function namesInLowerCase(key: Readonly<SQLWrapper>): SQL {
+  const path = sql`substr(${key}, ${REPOSITORIES.length + 1})`;
+  const afterOwner = sql`substr(${path}, instr(${path}, '/') + 1)`;
+  const namesEnd = sql`${REPOSITORIES.length} + instr(${path}, '/') + instr(${afterOwner}, '/')`;
+
+  return sql`lower(substr(${key}, 1, ${namesEnd})) || substr(${key}, ${namesEnd} + 1)`;
+}
+
+const IS_ON_GITHUB = isOnGitHub(held.normalizedUrl);
+const NAMES_IN_LOWER_CASE = namesInLowerCase(held.normalizedUrl);
 
 interface AskedAddress {
   readonly normalizedUrl: string;
@@ -74,10 +83,33 @@ function underEarlierName(names: ReadonlyArray<EarlierName>): SQL {
   return sql`(${among(items.normalizedUrl, keys)} and ${among(items.originalUrl, originals)})`;
 }
 
-function underAnySpelling(keys: ReadonlyArray<string>): SQL {
+function everySpelling(keys: ReadonlyArray<string>) {
   const spellings = [...new Set(keys.flatMap((key) => [key, ...spellingsOf(key)]))];
+
+  return {
+    spellings,
+    pages: spellings.filter((key) => key.startsWith(REPOSITORIES) && isInRepository(key)),
+  };
+}
+
+export function spellsOneOf(
+  columns: ReadonlyArray<Readonly<SQLWrapper>>,
+  keys: ReadonlyArray<string>,
+): SQL {
+  const { spellings, pages } = everySpelling(keys);
+  const spelled = columns.flatMap((column) => [
+    among(column, spellings),
+    ...(pages.length === 0
+      ? []
+      : [sql`(${isOnGitHub(column)} and ${among(namesInLowerCase(column), pages)})`]),
+  ]);
+
+  return sql`(${or(...spelled)})`;
+}
+
+function underAnySpelling(keys: ReadonlyArray<string>): SQL {
+  const { spellings, pages } = everySpelling(keys);
   const listed = among(items.normalizedUrl, spellings);
-  const pages = spellings.filter((key) => key.startsWith(REPOSITORIES) && isInRepository(key));
 
   if (pages.length === 0) return listed;
 

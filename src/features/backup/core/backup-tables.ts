@@ -130,7 +130,7 @@ export const BACKUP_TABLES = {
     cells: NOTE_CELLS,
   },
   related_items: {
-    ...ofItem("item_id", "related_id", "position", "reason"),
+    ...ofItem("item_id", "related_id", "position", "reason", "reason_outdated"),
     cells: RELATED_CELLS,
     rule: RELATED_RULE,
   },
@@ -163,7 +163,14 @@ export const BACKUP_TABLES = {
   },
   waiting_links: {
     scope: "whole-table",
-    columns: ["normalized_url", "typed_url", "state", "day_started_at", "last_tried_at"],
+    columns: [
+      "normalized_url",
+      "typed_url",
+      "state",
+      "day_started_at",
+      "last_tried_at",
+      "leads_to",
+    ],
     leftOut: ["next_try_at", "claim", "added_by_token"],
     mustBeEmpty: true,
     cells: WAITING_LINK_CELLS,
