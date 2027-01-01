@@ -107,13 +107,18 @@ export async function xConversation(beforeBatch: (sql: string) => void = () => {
     200,
   );
 
+  const shows = (shown: ReadonlyArray<XPost>, own: XPost = ROOT_POST) => {
+    root = own;
+    conversation = shown;
+    instance.database.exec("delete from x_api_item_spend; delete from x_api_spend");
+  };
+
   return {
     instance,
     asked,
-    saved: async (shown: ReadonlyArray<XPost>, own: XPost = ROOT_POST) => {
-      root = own;
-      conversation = shown;
-      instance.database.exec("delete from x_api_item_spend; delete from x_api_spend");
+    shows,
+    saved: async (shown: ReadonlyArray<XPost>, own?: XPost) => {
+      shows(shown, own);
 
       const { id } = await xClient(instance).saved({ url: xAddressOf(ROOT_ID) });
 

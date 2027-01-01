@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { afterEach, beforeEach, describe, it } from "vitest";
 
+import { until } from "./library-fixtures.ts";
 import { ROOT_ID } from "./x-api-fixtures.ts";
 import {
   ROOT_POST,
@@ -11,6 +12,7 @@ import {
   repliesByOthers,
   xConversation,
 } from "./x-conversation-fixtures.ts";
+import { xAddressOf } from "./x-intake-fixtures.ts";
 import { marked } from "./x-withdraw-item.ts";
 
 const SPEND_OF_ONE_ITEM_MAX = 1_000_000;
@@ -99,6 +101,44 @@ describe("the Author thread of an X post read through the X API", () => {
 
     assert.deepEqual([joined(), again.xNote], [11, null]);
   });
+
+  const [first, second, third, fourth] = [
+    { id: idAfter(1), repliedTo: ROOT_ID, text: "Part 2." },
+    { id: idAfter(2), repliedTo: idAfter(1), text: "Part 3." },
+    { id: idAfter(6001), repliedTo: idAfter(2), text: "Part 4." },
+    { id: idAfter(6002), repliedTo: idAfter(6001), text: "Part 5." },
+  ] as const;
+
+  it.each([
+    { lost: "the newest page of the author", position: 1, parts: [first, second, third, fourth] },
+    { lost: "only the replies of others", position: 3, parts: [first, second, third] },
+  ])(
+    "keeps what X still shows of 4 follow-ups when a retry finds $lost lost",
+    async ({ position, parts }) => {
+      const { id } = await x.saved([first, second, third, fourth]);
+      const { database } = x.instance;
+      const job = () =>
+        database.count("select attempts * 10 + (state = 'done') as n from jobs order by id desc");
+
+      x.shows([...parts, ...laterAnswers(120, first.id), ...repliesByOthers(20)]);
+      database.exec(
+        "create trigger refuse_save before update of fetched_at on items when new.fetched_at is not null begin select raise(abort, 'refused'); end",
+      );
+      await x.instance.send("POST", "/api/v1/items", { url: xAddressOf(ROOT_ID) });
+      await until("the first attempt failed", job, (state) => state === 10);
+      database.exec("drop trigger refuse_save");
+      database.exec("update x_api_answers set answer = null where position = ?", position);
+      x.asked.length = 0;
+      database.exec("update jobs set next_attempt_at = 0 where state = 'queued'");
+      await x.instance.tick();
+      await x.instance.settledItem(id);
+
+      assert.deepEqual(
+        [joined(), (await x.instance.detail(id)).xNote, x.asked],
+        [parts.length, "api-replies-unanswered", []],
+      );
+    },
+  );
 
   it("is not replaced when it lands while a cut read is being saved, and nothing is asked again", async () => {
     const { id, postText } = await x.saved([]);

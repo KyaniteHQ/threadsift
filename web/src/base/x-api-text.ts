@@ -133,7 +133,7 @@ export const X_API_NOTICES = {
   "api-replies-refused":
     "The X post was saved without some of its follow-up posts, replies or quoted posts because the paid X API refused a request. Check the saved token under X posts in Settings and your X developer account.",
   "api-replies-unanswered":
-    "The X post was saved without some of its follow-up posts, replies or quoted posts because the paid X API gave no readable answer.",
+    "The X post was saved without some of its follow-up posts, replies or quoted posts because the paid read didn’t finish.",
 } as const;
 
 export const X_API_KEPT_NOTICES = {
@@ -146,7 +146,7 @@ export const X_API_KEPT_NOTICES = {
   "api-replies-refused":
     "Couldn’t refresh this X post because the paid X API refused a request. Threadsift kept the saved copy. Check the saved token under X posts in Settings and your X developer account.",
   "api-replies-unanswered":
-    "Couldn’t refresh this X post because the paid X API gave no readable answer. Threadsift kept the saved copy.",
+    "Couldn’t refresh this X post because the paid read didn’t finish. Threadsift kept the saved copy.",
 } as const satisfies Readonly<Record<XStoppedReadNote, string>>;
 
 export const USD = new Intl.NumberFormat("en-US", {
