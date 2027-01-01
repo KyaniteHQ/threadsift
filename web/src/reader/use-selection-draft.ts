@@ -59,21 +59,22 @@ function watchSelection(read: () => void): () => void {
   };
 }
 
-function inBody(selection: Selection): boolean {
+function touchesBody(selection: Selection): boolean {
   if (selection.rangeCount !== 1 || selection.isCollapsed) return false;
 
-  const { commonAncestorContainer } = selection.getRangeAt(0);
+  const range = selection.getRangeAt(0);
 
-  const element =
-    commonAncestorContainer instanceof Element
-      ? commonAncestorContainer
-      : commonAncestorContainer.parentElement;
+  return Array.from(document.querySelectorAll(BODY_SELECTOR)).some((body) =>
+    range.intersectsNode(body),
+  );
+}
 
-  return element?.closest(BODY_SELECTOR) instanceof Element;
+function boxHasFocus(): boolean {
+  return document.activeElement?.closest(".hl-pop") instanceof Element;
 }
 
 async function draftFrom(selection: Selection | null): Promise<SelectionDraft | null> {
-  if (selection === null || !inBody(selection)) return null;
+  if (selection === null || !touchesBody(selection)) return null;
 
   return (await import("./highlight-draft.ts")).draftOf(selection);
 }
@@ -83,7 +84,11 @@ export function useSelectionDraft(revisions: HighlightsView["revisions"]) {
   const [unavailable, setUnavailable] = useState(false);
 
   const read = useEffectEvent(async (): Promise<void> => {
-    const found = await draftFrom(document.getSelection()).catch(() => {
+    const selection = document.getSelection();
+
+    if (selection?.isCollapsed !== false && boxHasFocus()) return;
+
+    const found = await draftFrom(selection).catch(() => {
       setUnavailable(true);
 
       return null;
