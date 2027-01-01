@@ -84,6 +84,32 @@ describe("the X API answers map to the thread the other X readers produce", () =
     );
   });
 
+  it.each([
+    "http://twitter.com/other_one",
+    "https://mobile.twitter.com/other_one",
+    "https://x.com/i/web",
+  ])("drops the quote link that the author wrote as %s/status", (path) => {
+    const quotedId = "1800000000000000001";
+    const thread = threadOrFail(
+      reads(
+        lookup(
+          post({
+            id: ROOT_ID,
+            text: "Worth a read https://t.co/quo1",
+            quotes: quotedId,
+            urls: [{ url: "https://t.co/quo1", expanded_url: `${path}/status/${quotedId}` }],
+          }),
+          {
+            users: [user(AUTHOR_ID, AUTHOR), user("72", "other_one")],
+            tweets: [quoting(quotedId)],
+          },
+        ),
+      ),
+    );
+
+    assert.equal(thread.post.text, "Worth a read");
+  });
+
   it("follows the quote chain through the lookups of the quoted posts, and asks for the next level only while the chain holds fewer than 5", () => {
     const chain = ["1800000000000000005", "1800000000000000004", "1800000000000000003"];
     const others = [user("72", "other_one")];

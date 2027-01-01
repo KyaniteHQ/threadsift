@@ -1,12 +1,11 @@
 import { z } from "zod";
 
 import { InstantSchema } from "../../../core/contract/instant.ts";
+import { statusIdOf } from "../../../core/contract/links.ts";
 import { X_API_PROBLEMS } from "../../../core/contract/x-api-contract.ts";
 import { StatusIdSchema } from "../../../core/contract/x-wire.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Resources } from "./x-api-plan.ts";
-
-const STATUS_LINK = /^https:\/\/(?:www\.)?(?:x|twitter)\.com\/[^/]+\/status\/(\d+)/u;
 
 const ABSENT_PROBLEMS = new Set([
   `${X_API_PROBLEMS}resource-not-found`,
@@ -187,7 +186,12 @@ function decoded(text: string): string {
 }
 
 function quotesThatPost(expanded: string | undefined, quotedId: string | null): boolean {
-  return quotedId !== null && STATUS_LINK.exec(expanded ?? "")?.[1] === quotedId;
+  return (
+    quotedId !== null &&
+    expanded !== undefined &&
+    URL.canParse(expanded) &&
+    statusIdOf(expanded) === quotedId
+  );
 }
 
 function urlAt(text: string, at: number, urls: ReadonlyArray<string>): string | undefined {

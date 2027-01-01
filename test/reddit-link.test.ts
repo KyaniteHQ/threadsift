@@ -75,6 +75,19 @@ describe("a Reddit link", () => {
     );
   });
 
+  it("has no author when Reddit says that the account was deleted", async () => {
+    embed = { ...EMBED, author_name: "[account deleted]" };
+
+    const answer = await instance.send("POST", "/api/v1/items", { url: redditAddressOf("gone1") });
+
+    assert.equal(answer.status, 201, answer.body);
+    await instance.settledItem(1);
+
+    const { author, community } = await instance.detail(1);
+
+    assert.deepEqual({ author, community }, { author: null, community: "notes" });
+  });
+
   it.each([
     ["https://www.reddit.com/comments/link2", 0],
     ["https://www.reddit.com/r/notes/comments/link2/a/", 1],
