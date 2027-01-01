@@ -13,7 +13,6 @@ third="${4:-}"
 
 WRITE_CAP=8388608
 NAME='^[a-z][a-z0-9-]{0,31}-([0-9a-f]{32})\.(json|txt)$'
-ORIGIN='^(https://[A-Za-z0-9.-]+(:[0-9]{1,5})?|http://(127\.0\.0\.1|localhost):[0-9]{1,5})$'
 TASK_LOCK_WAIT=20
 DAY_MINUTES=1440
 WEEK_MINUTES=10080
@@ -123,6 +122,44 @@ for folder in sys.argv[2:]:
         sys.exit(0)
 sys.exit(1)
 ' "$@"
+}
+
+origin_of() {
+  py -c '
+import ipaddress, re, sys, unicodedata
+
+INVISIBLE = "\u034f\u115f\u1160\u17b4\u17b5\u180b\u180c\u180d\u180f\u3164\uffa0"
+
+def plain(char):
+    if char.isascii():
+        return char.isalnum() or char in "_-"
+    kind = unicodedata.category(char)
+    hidden = char in INVISIBLE or "\ufe00" <= char <= "\ufe0f" or "\U000e0100" <= char <= "\U000e01ef"
+    mapped = unicodedata.normalize("NFKC", char) != char or (char.casefold() != char and char not in "\u00df\u03c2")
+    return (kind[0] in "LM" or kind == "Nd") and not hidden and not mapped
+
+def label(text):
+    lowered = unicodedata.normalize("NFC", "".join(char.lower() for char in text))
+    if not all(map(plain, lowered)):
+        sys.exit(1)
+    return lowered if lowered.isascii() else "xn--" + lowered.encode("punycode").decode()
+
+parts = re.fullmatch(r"(?i:(https?))://(\[[0-9A-Fa-f:.]+\]|[^/:?#@\[\]]+)(?::([0-9]{1,5}))?/?", sys.argv[1])
+if not parts:
+    sys.exit(1)
+scheme, host, port = parts[1].lower(), parts[2], int(parts[3] or -1)
+if host.startswith("["):
+    host = "[%s]" % ipaddress.IPv6Address(host[1:-1]).compressed
+else:
+    host = ".".join(map(label, host.split(".")))
+    bare = host.removesuffix(".")
+    if re.fullmatch(r"[0-9]+|0x[0-9a-f]*", bare.rsplit(".", 1)[-1]):
+        host = str(ipaddress.IPv4Address(bare))
+if port > 65535 or (scheme == "http" and host not in ("localhost", "127.0.0.1", "[::1]")):
+    sys.exit(1)
+suffix = "" if port in (-1, {"https": 443, "http": 80}[scheme]) else ":%d" % port
+print(scheme + "://" + host + suffix)
+' "$1" 2> /dev/null
 }
 
 take() {
@@ -322,13 +359,13 @@ forgotten() {
 }
 
 same_address() {
-  local typed
+  local typed own
   take "$1" "the address file"
   [[ "$(basename "$taken")" =~ $NAME ]] || stop bad-input "the address file needs a name made by write"
   typed="$(< "$taken")"
-  [[ "$typed" =~ $ORIGIN ]] || stop bad-input "the address must be an https address with the host, a port when it has one, and nothing after it"
-  [[ "${THREADSIFT_URL:-}" =~ $ORIGIN ]] || stop not-configured "THREADSIFT_URL must be an https address with no path"
-  if [[ "${typed,,}" == "${THREADSIFT_URL,,}" ]]; then said ok; else said differs; fi
+  [[ "$typed" != */ ]] && typed="$(origin_of "$typed")" || stop bad-input "the address must be an https address with the host, a port when it has one, and nothing after it"
+  own="$(origin_of "${THREADSIFT_URL:-}")" || stop not-configured "THREADSIFT_URL must be an https address with no path"
+  if [[ "$typed" == "$own" ]]; then said ok; else said differs; fi
 }
 
 aged() { [[ -n "$(find "$1" -maxdepth 0 -mmin "+$2" 2> /dev/null)" ]]; }
@@ -525,8 +562,7 @@ PY
   fi
 fi
 
-URL="${THREADSIFT_URL:-}"
-[[ "$URL" =~ $ORIGIN ]] || stop not-configured "THREADSIFT_URL must be an https address with no path"
+URL="$(origin_of "${THREADSIFT_URL:-}")" || stop not-configured "THREADSIFT_URL must be an https address with no path"
 
 work="$(mktemp -d)"
 request="$work/request"
@@ -657,7 +693,7 @@ try:
     else:
         with open(first) as handle:
             link = handle.read().rstrip("\n")
-        if not re.fullmatch(r"https?://[^\s\x00-\x1f\x7f]{1,2000}", link):
+        if not re.fullmatch(r"(?i:https?)://[^\s\x00-\x1f\x7f]+", link):
             sys.exit("the link must be one http or https URL on one line")
         body = {"url": link}
         if extra:

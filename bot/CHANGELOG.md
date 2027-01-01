@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## bot-v25
+
+- The bot saves links that Threadsift accepts and it refused before: a link that starts with capitals, such as `HTTPS://`, and a link over 2,000 characters.
+- The bot accepts Instance addresses that the server accepts and it refused before: capital letters in the start or the host, an underscore or non-English letters in the host, an IPv6 address, one slash at the end of the address card, and `http://localhost` without a port.
+
 ## bot-v24
 
 - The bot never moves back to an older release, also when you say “update threadsift”. When the Instance expects an older release than the bot runs, `update` prints `older <tag>` and changes nothing.

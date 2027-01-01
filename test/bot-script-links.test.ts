@@ -5,6 +5,8 @@ import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import { z } from "zod";
 
+import { SaveItemRequestSchema } from "../src/core/contract/save-wire.ts";
+import { publicOriginOf } from "../src/targets/shared/public-origin.ts";
 import { bookmarkSync, post } from "./bot-bookmark-sync-harness.ts";
 import { ScriptWorld } from "./bot-script-world.ts";
 import { pasteThread } from "./bot-skills-examples.ts";
@@ -13,6 +15,98 @@ import { listening } from "./loopback-server.ts";
 import { outsideServer } from "./outside-server.ts";
 
 const STATUS_ID = "1999999999999999001";
+
+const ADDRESSES = [
+  "https://good.example",
+  "https://good.example/",
+  "HTTPS://Good.Example",
+  "https://good.example:443",
+  "https://good.example:0443",
+  "https://good.example:8443",
+  "https://good.example:65535",
+  "https://good.example:65536",
+  "https://good.example.",
+  "https://my_instance.example",
+  "https://bücher.example",
+  "https://BÜCHER.example",
+  "https://bu\u0308cher.example",
+  "https://straße.example",
+  "https://ΟΔΟΣ.example",
+  "https://पुस्तक.example",
+  "https://xn--bcher-kva.example",
+  "https://192.0.2.7:8443",
+  "https://192.0.2.300",
+  "https://good.example.1",
+  "https://[2001:DB8::1]:8443",
+  "http://localhost",
+  "HTTP://LocalHost:80",
+  "http://localhost:3000",
+  "http://127.0.0.1",
+  "http://127.0.0.1:3000",
+  "http://[::1]",
+  "http://[0:0:0:0:0:0:0:1]:3000",
+  "http://[::2]",
+  "http://localhost.",
+  "http://good.example",
+  "http://good.example:80",
+  "ftp://good.example",
+  "good.example",
+  "https://",
+  "https://good.example/x",
+  "https://good.example//",
+  "https://good.example?x=",
+  "https://good.example#a",
+  "https://user@evil.example",
+  "https://user:key@evil.example",
+  String.raw`https://good.example\@evil`,
+  "https://good example",
+  "https://good<example",
+];
+
+const ADDRESSES_ONLY_THE_SERVER_READS = [
+  'https://good.example\nheader = "X-Injected: 1"',
+  'https://good"example',
+  "https://good'example",
+  "https://good$(id).example",
+  "https://good`id`.example",
+  "https://good;id.example",
+  "https://{good,evil}.example",
+  "https://%67ood.example",
+  "https://good\u200D.example",
+  "https://ｇｏｏｄ.example",
+  "https://good.example/.",
+  " https://good.example",
+];
+
+const LINKS = [
+  "https://first.test/a",
+  "HTTPS://first.test/a",
+  "Http://First.Test/a?b=c#d",
+  "https://bücher.example/straße",
+  "https://first.test/it's",
+  `https://first.test/${"a".repeat(3000)}`,
+  `https://first.test/?q=${"a".repeat(100_000)}`,
+  "ftp://first.test/a",
+  "javascript:alert(1)",
+  "https://",
+  "not a link",
+];
+
+const LINKS_ONLY_THE_SERVER_READS = [
+  "https://first.test/a b",
+  " https://first.test/a",
+  "https://first.test/a\tb",
+  "https://first.test/a\nhttps://first.test/b",
+  "https://first.test/a\u0001",
+];
+
+function serverOrigin(address: string): string | null {
+  try {
+    return publicOriginOf(address);
+  } catch {
+    return null;
+  }
+}
 
 const SentLinksSchema = z.object({
   items: z.array(z.object({ id: z.number(), originalUrl: z.string() })),
@@ -75,6 +169,50 @@ describe("the script checks the connection, saves, searches and lists topics, an
     assert.deepEqual(
       await Promise.all(addresses.map((address) => run(["check"], world.env(address)))),
       addresses.map(() => "not-configured"),
+    );
+  });
+
+  const verdict = async (address: string, typed: string) => [
+    address,
+    await run(["same-address", world.folder.tmpFile("address", typed, "txt")], world.env(address)),
+  ];
+
+  it("reads the same addresses as the server, in the same form, and refuses what could reach a shell or a header", async () => {
+    assert.deepEqual(
+      await Promise.all(
+        ADDRESSES.map((address) =>
+          verdict(address, serverOrigin(address) ?? "https://reference.test"),
+        ),
+      ),
+      ADDRESSES.map((address) => [
+        address,
+        serverOrigin(address) === null ? "not-configured" : "ok",
+      ]),
+    );
+    assert.deepEqual(
+      await Promise.all(
+        ADDRESSES_ONLY_THE_SERVER_READS.map((address) =>
+          verdict(address, "https://reference.test"),
+        ),
+      ),
+      ADDRESSES_ONLY_THE_SERVER_READS.map((address) => [address, "not-configured"]),
+    );
+  });
+
+  it("sends the links the server reads and no text that is more than one link", async () => {
+    const nobody = world.env("HTTP://LocalHost:1/");
+    const sent = async (text: string) => [text, await run(["save", link("link", text)], nobody)];
+
+    assert.deepEqual(
+      await Promise.all(LINKS.map((text) => sent(text))),
+      LINKS.map((text) => [
+        text,
+        SaveItemRequestSchema.shape.url.safeParse(text).success ? "unreachable" : "bad-input",
+      ]),
+    );
+    assert.deepEqual(
+      await Promise.all(LINKS_ONLY_THE_SERVER_READS.map((text) => sent(text))),
+      LINKS_ONLY_THE_SERVER_READS.map((text) => [text, "bad-input"]),
     );
   });
 
