@@ -136,6 +136,29 @@ describe("the daily copy", () => {
     assert.equal(copiesIn(instance).filter((copy) => copy.endsWith("good")).length, 7);
   });
 
+  it("keeps the good copy of an earlier bucket, however many copies the next bucket gets", async (t) => {
+    const bucket = await fakeBucket(t);
+    const instance = await instanceCopyingTo(t, bucket);
+    const { dailyCopy } = instance.core.config;
+
+    assert.ok(dailyCopy.kind === "bucket");
+    await copiedAfter(instance);
+
+    const [earlier] = bucket.objects.keys();
+    const next = { ...dailyCopy, place: `${bucket.url}/other/` };
+
+    Object.assign(instance.core.config, { dailyCopy: next });
+
+    for (let day = 0; day < 8; day += 1) {
+      await copiedAfter(instance, DAY_MS);
+    }
+
+    assert.equal(bucket.objects.size, 9);
+    Object.assign(instance.core.config, { dailyCopy });
+    await tickAfter(instance, HOUR_MS);
+    assert.equal(bucket.objects.has(String(earlier)), true);
+  });
+
   it.for([
     [
       "the bucket refuses the key",
