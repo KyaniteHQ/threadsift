@@ -1,7 +1,12 @@
 import { and, desc, eq, gte, not, or, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import { IMAGE_STEM, itemFileKey, imageKey } from "../../../core/contract/file-keys.ts";
+import {
+  IMAGE_STEM,
+  ITEM_FILES_ROOT,
+  itemFileKey,
+  imageKey,
+} from "../../../core/contract/file-keys.ts";
 import { IMAGE_EXTENSIONS } from "../../../core/contract/image-type.ts";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "../../../core/contract/time-units.ts";
 import { digestOn, linkedTagNames } from "../../../core/digest-state/digest-stored.ts";
@@ -11,7 +16,7 @@ import { claimingRun, endedRuns } from "../../../core/jobs/scheduled-run.ts";
 import type { PictureRun } from "../../../core/kernel/ai-runtime.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow } from "../../../core/kernel/guards.ts";
-import { longAgo } from "../../../core/kernel/sql-expressions.ts";
+import { DATABASE_NOW, longAgo } from "../../../core/kernel/sql-expressions.ts";
 import {
   libraryName,
   libraryRead,
@@ -30,7 +35,14 @@ const TRIED = sql`${task} glob ${TRY + "*"}`;
 const EMPTY_ANSWERS = 3;
 const PICTURE_TYPE = "image/webp";
 
+const STORE_WITHIN_MS = 30 * MINUTE_MS;
+const PICTURE_KEYS = `${ITEM_FILES_ROOT}*/${IMAGE_STEM}*-0-${String(MADE_PICTURE.position)}.${IMAGE_EXTENSIONS[PICTURE_TYPE]}`;
+
 const SETTLED = not(hasOpenJob());
+
+export function madeWhilePaused(key: Readonly<SQLWrapper>, now: number): SQL {
+  return sql`(${key} glob ${PICTURE_KEYS} and exists (select 1 from ${scheduledRuns} where ${eq(task, PAUSE)} and not ${longAgo(lastRunAt, HOUR_MS, now)}))`;
+}
 
 function mayDraw(db: Database): SQL {
   return sql`${holdsNoRestore(db)}
@@ -91,6 +103,9 @@ export async function makeOwedPicture(
 
   if (ai.pictures === null) return;
 
+  const began = Date.now();
+  const ownPause = and(eq(task, PAUSE), eq(lastRunAt, now));
+
   await endedRuns(db, sql`${TRIED} and ${longAgo(lastRunAt, DAY_MS, now)}`);
 
   const library = libraryName(await libraryRead(db));
@@ -135,8 +150,10 @@ export async function makeOwedPicture(
     heldBatch(
       db,
       [stored],
-      sql`${showsLibrary(library)} and exists ${digestWithoutPicture(db, stillOwed)}`,
+      sql`${showsLibrary(library)} and exists ${digestWithoutPicture(db, stillOwed)}
+        and exists (select 1 from ${scheduledRuns} where ${ownPause})
+        and ${DATABASE_NOW} < ${began + STORE_WITHIN_MS}`,
     ),
   );
-  await endedRuns(db, eq(task, PAUSE));
+  await endedRuns(db, sql`${ownPause}`);
 }

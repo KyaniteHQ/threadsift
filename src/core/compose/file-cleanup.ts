@@ -1,5 +1,6 @@
 import { and, eq, exists, or, sql } from "drizzle-orm";
 
+import { madeWhilePaused } from "../../features/item/core/made-picture.ts";
 import {
   ITEM_OBJECTS_ROOT,
   ITEM_FILES_ROOT,
@@ -47,7 +48,10 @@ async function protectedKeys(
       ),
   );
 
-  const rows = await listed(db, keys).where(or(namedLocation(sql`listed.value`), claimed));
+  const name = sql`listed.value`;
+  const rows = await listed(db, keys).where(
+    or(namedLocation(name), claimed, madeWhilePaused(name, Date.now())),
+  );
 
   return new Set(rows.map(({ key }) => key));
 }

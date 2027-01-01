@@ -4,6 +4,8 @@ import { BaseSequencer } from "vitest/node";
 import type { TestSpecification } from "vitest/node";
 
 const SLOWEST_FIRST = [
+  "double-fire-routes",
+  "double-fire-jobs",
   "linear-text",
   "restore-highlights",
   "bot-script-tasks",
@@ -16,6 +18,7 @@ const SLOWEST_FIRST = [
   "related-picks",
   "restore-object-recovery",
   "bot-script-links",
+  "double-fire-pairs",
   "batch",
   "markdown-tree",
   "bot-bookmark-sync",
