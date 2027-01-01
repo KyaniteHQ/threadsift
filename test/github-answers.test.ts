@@ -6,6 +6,7 @@ import { z } from "zod";
 import { HANDLERS } from "../src/core/compose/job-handlers.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { GITHUB_WAIT } from "../src/core/contract/job-contract.ts";
+import { projectText } from "../src/core/contract/text-projection.ts";
 import { HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { applyOutcome } from "../src/core/jobs/job-finish.ts";
 import { fetchedOfRepository } from "../src/features/github/core/github-fetch.ts";
@@ -78,11 +79,21 @@ const README_LINKS = [
   ],
   ["[more]: ./more_(new).md\n  'More'", `[more]: ${FILES}/docs%20new/more_%28new%29.md\n  'More'`],
   ["| a |\n|-|\n| [b](c\\|d.md) |", `| a |\n|-|\n| [b](${FILES}/docs%20new/c%7Cd.md) |`],
+  [String.raw`[a mark](a?b=\\) and`, `[a mark](${FILES}/docs%20new/a?b=%5C) and`],
+  ["[a name](a&amp;copy;.md)", `[a name](${FILES}/docs%20new/a&amp;copy;.md)`],
+  ["[spaces](< a.md >)", `[spaces](${FILES}/docs%20new/%20a.md%20)`],
+  ["Before ![][logo] after\n\n[logo]: logo.png", null],
+  [`~~~\n${"[kept](kept.md)\n".repeat(2000)}~~~`, null],
+  ["[a [late] b](kept.md), [c][late](kept.md)", null],
+  ["[the end](end.md)", `[the end](${FILES}/docs%20new/end.md)`],
+  ["[late]: https://example.com", null],
   ["[usage](#usage), [the site](https://example.com) and [mail](mailto:a@example.com)", null],
   ["[script](javascript:alert) and [host](//example.com/a) and [nothing]()", null],
   ["Not `[kept](kept.md)`, nor ![](no-words.png)", null],
   ["```\n[kept](kept.md)\n```", null],
 ] as const;
+
+const LINKED_README = `\uFEFF${README_LINKS.map(([written]) => written).join("\n\n")}`;
 
 const ANSWERS: Readonly<Record<string, () => Promise<Response> | Response>> = {
   [`${API}/repos/owner/reset-over`]: () =>
@@ -111,11 +122,7 @@ const ANSWERS: Readonly<Record<string, () => Promise<Response> | Response>> = {
   [`${SITE}/owner/mirror/issues/7`]: () => issuePage("Sign in."),
   [`${API}/repos/owner/linked`]: () => publicRepository("linked"),
   [`${API}/repos/owner/linked/readme`]: () =>
-    readmeAnswer(
-      "README.md",
-      README_LINKS.map(([written]) => written).join("\n\n"),
-      "docs new/README.md",
-    ),
+    readmeAnswer("README.md", `\uFEFF${LINKED_README}`, "docs new/README.md"),
   [`${API}/repos/owner/bare`]: () => publicRepository("bare"),
   [`${API}/repos/owner/renamed`]: () => publicRepository("mirror"),
   [`${API}/repos/owner/renamed-limited`]: () => publicRepository("mirror"),
@@ -368,7 +375,11 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
 
     const { postText } = await savedPage("linked");
 
-    assert.equal(postText, README_LINKS.map(([written, stored]) => stored ?? written).join("\n\n"));
+    assert.equal(
+      postText,
+      `\uFEFF${README_LINKS.map(([written, stored]) => stored ?? written).join("\n\n")}`,
+    );
+    assert.equal(projectText(postText), projectText(LINKED_README));
   });
 
   const savedPage = async (path: string) => {
