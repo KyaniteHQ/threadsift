@@ -2,7 +2,7 @@ import type { XStoppedReadNote } from "../../../core/contract/x-read-note.ts";
 import type { XReadThread } from "../../../core/contract/x-wire.ts";
 import { suppliedDigestOf } from "../../../core/digest-state/supplied-digest.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { storedPlacesOf } from "../../item/core/stored-x-replies.ts";
+import { storedPlacesOf, storedXReplies } from "../../item/core/stored-x-replies.ts";
 import type { Concluded } from "../../source/core/details.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { concludedOfRefusal } from "./x-api-answer.ts";
@@ -10,7 +10,7 @@ import { authorPostsMissing, threadOf } from "./x-api-map.ts";
 import type { XApiReads } from "./x-api-map.ts";
 import { acrossGaps, postsBelowGaps } from "./x-author-thread.ts";
 import { joinedPost } from "./x-joined-post.ts";
-import { readApiThread } from "./x-replies-ranked.ts";
+import { chosenThread } from "./x-replies-ranked.ts";
 import { parseJoinedXThread } from "./x-thread.ts";
 
 export interface ApiRead {
@@ -20,6 +20,7 @@ export interface ApiRead {
   readonly reads: Readonly<XApiReads>;
   readonly supplied: number | null;
   readonly missesFollowUps: boolean;
+  readonly highlighted: ReadonlyArray<string>;
 }
 
 export const ANSWER_REFUSED: Concluded = concludedOfRefusal("api-answer-refused");
@@ -52,9 +53,13 @@ export async function storedOf(
   reads: Readonly<XApiReads>,
   stopped: XStoppedReadNote | null,
 ): Promise<ApiRead | Concluded> {
-  const value = threadOf(reads);
+  const read = threadOf(reads);
 
-  if (value === null) return ANSWER_REFUSED;
+  if (read === null) return ANSWER_REFUSED;
+
+  const held = await storedXReplies(db, itemId);
+  const { highlighted } = held;
+  const value = { ...read, highlighted };
 
   const supplied = await suppliedDigestOf(db, itemId);
   const picks = supplied?.digest.keptComments ?? [];
@@ -62,7 +67,7 @@ export async function storedOf(
   const { thread, gaps } = cut
     ? { thread: value, gaps: 0 }
     : await joinedAcrossGaps(db, itemId, value, picks);
-  const ranked = await readApiThread(db, itemId, reads.statusId, thread, picks);
+  const ranked = chosenThread(held, reads.statusId, thread, picks);
 
   if (ranked.kind === "refused") return ANSWER_REFUSED;
 
@@ -81,5 +86,6 @@ export async function storedOf(
     reads,
     supplied: supplied?.id ?? null,
     missesFollowUps: cut || followUps < joined.authorParts,
+    highlighted,
   };
 }

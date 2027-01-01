@@ -5,7 +5,7 @@ import { it } from "vitest";
 import type { XReadReply, XReadThread } from "../src/core/contract/x-wire.ts";
 import { answerOf } from "../src/features/x/core/x-api-answer.ts";
 import { postTitle } from "../src/features/x/core/x-joined-post.ts";
-import { readApiThread, readFetchedThread } from "../src/features/x/core/x-replies-ranked.ts";
+import { readFetchedThread } from "../src/features/x/core/x-replies-ranked.ts";
 import { instanceDatabase } from "./instance-database.ts";
 import { storedItem } from "./reading-fixtures.ts";
 
@@ -51,14 +51,13 @@ it.each([
   using stored = instanceDatabase();
   const itemId = await storedItem(stored.db);
 
-  for (const read of [readApiThread, readFetchedThread]) {
-    const result = await read(stored.db, itemId, ROOT, threadWith(likes.toReversed()), []);
+  const read = threadWith(likes.toReversed());
+  const result = await readFetchedThread(stored.db, itemId, ROOT, read, []);
 
-    assert.ok(result.kind === "thread");
-    assert.equal(result.thread.replies.length, kept);
-    assert.equal(result.thread.leftOut ?? 0, likes.length - kept);
-    assert.ok(result.thread.replies.some((reply) => reply.likes === Math.max(...likes)));
-  }
+  assert.ok(result.kind === "thread");
+  assert.equal(result.thread.replies.length, kept);
+  assert.equal(result.thread.leftOut ?? 0, likes.length - kept);
+  assert.ok(result.thread.replies.some((reply) => reply.likes === Math.max(...likes)));
 });
 
 it("cuts a title to 120 characters, never inside an emoji, and at a space where there is one", () => {
