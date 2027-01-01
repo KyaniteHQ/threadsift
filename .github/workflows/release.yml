@@ -288,8 +288,8 @@ jobs:
             cat "$RUNNER_TEMP/release-view.err" >&2
             exit 1
           fi
-          options=(--draft --verify-tag --title "$TITLE" --notes-file "$RUNNER_TEMP/release-notes/notes.md" --generate-notes --prerelease="$PRERELEASE")
-          [ -z "$NOTES_START_TAG" ] || options+=(--notes-start-tag "$NOTES_START_TAG")
+          options=(--draft --verify-tag --title "$TITLE" --notes-file "$RUNNER_TEMP/release-notes/notes.md" --prerelease="$PRERELEASE")
+          [ -z "$NOTES_START_TAG" ] || options+=(--generate-notes --notes-start-tag "$NOTES_START_TAG")
           gh release create "$TAG" "${options[@]}" "${files[@]}"
           [ "$(uploaded)" = "$expected" ] || {
             echo "The draft of $TAG does not list every file the plan names as uploaded, so it stays a draft: $RELEASE_FILES" >&2
