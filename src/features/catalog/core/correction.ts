@@ -19,7 +19,14 @@ import { itemRevisions, items } from "../../../core/schema/schema.ts";
 import { itemsUnchanged } from "../../item/core/item-rows.ts";
 import type { FiledWords } from "../../item/core/search-rebuilt.ts";
 import type { Respelled } from "./catalog-names.ts";
-import { carriersRead, filingReads, namedWords, namesById, tidyingStored } from "./filing.ts";
+import {
+  filingReads,
+  namedWords,
+  namesAfter,
+  namesById,
+  respellingRead,
+  tidyingStored,
+} from "./filing.ts";
 import type { Names, ReadItem } from "./filing.ts";
 
 const TRIES_MAX = 3;
@@ -88,10 +95,6 @@ function respelledIn(
   };
 }
 
-function namesAfter(names: ReadonlyMap<number, string>, respelled: Respelled["topics"]) {
-  return new Map([...names, ...Array.from(respelled, ([id, { to }]) => [id, to] as const)]);
-}
-
 function wordsOf(
   item: ReadItem,
   { title, topic, tags }: Correction,
@@ -138,10 +141,7 @@ export async function correctItems(
   const readable = new Map(read.map((item) => [item.id, item]));
   const now = { topics: namesById(topics), tags: namesById(tags) };
   const respelled = respelledIn(changes, readable, now);
-  const after = {
-    topics: namesAfter(now.topics, respelled.topics),
-    tags: namesAfter(now.tags, respelled.tags),
-  };
+  const after = namesAfter(now, respelled);
   const spelled = {
     topics: spellingsOf([...after.topics.values(), ...changes.flatMap(({ topic }) => topic ?? [])]),
     tags: spellingsOf([...after.tags.values(), ...changes.flatMap((change) => change.tags ?? [])]),
@@ -171,9 +171,7 @@ export async function correctItems(
   if (rows.length === 0) return { kind: "corrected", items: revisions };
 
   const spelling =
-    respelled.topics.size + respelled.tags.size === 0
-      ? null
-      : { respelled, carriers: await carriersRead(db, respelled), names: after };
+    respelled.topics.size + respelled.tags.size === 0 ? null : await respellingRead(db, respelled);
   const { holds, writes } = tidyingStored(db, read, { caller, steps: NO_STEPS, rows }, spelling);
   const stored = await commit(
     db,

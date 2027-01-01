@@ -198,6 +198,24 @@ describe("a correction by an agent", () => {
     assert.ok(parts.some(({ kind, body }) => kind === "tags" && body === "maps\nclouds\nMemory"));
   });
 
+  it("keeps a Tag in the search that another Item with the Topic gets while the capitals change", async () => {
+    const other = [await revised(6, { tags: ["rustlang", "Lifetimes"] })];
+    const { status } = await library.correcting(
+      [await revised(1, { topic: "RUST" })],
+      async () => {
+        assert.equal((await library.correcting(other)).status, 200);
+      },
+      undefined,
+      "read",
+    );
+    const { topic, tags } = await library.item(6);
+
+    assert.equal(status, 200);
+    assert.deepEqual([topic, tags], ["RUST", ["rustlang", "Lifetimes"]]);
+    assert.deepEqual(await library.found("lifetimes"), [6]);
+    assert.deepEqual(await library.found("rustlang"), [1, 6]);
+  });
+
   it("keeps the capitals of a known Topic or Tag that an Item gets, and never changes them from an old read", async () => {
     const added = [await revised(5, { topic: "RUST", tags: ["Memory"] })];
 

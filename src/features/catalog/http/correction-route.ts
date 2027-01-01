@@ -36,7 +36,7 @@ const correctionRoute = createRoute({
   method: "patch",
   path: "/api/v1/items",
   middleware: CORRECT,
-  description: `Correct the title, Topic and Tags of 1 to ${String(CORRECTIONS_MAX)} Items, all or none. The owner can undo one call as a whole for 7 days. \`library\` and the \`revision\` of each Item come from the read. \`tags\` is the whole new list. A Topic or Tag that the library knows keeps its spelling, with one exception: a name that the Item already has, sent with other capitals, gets these capitals for every Item that has it, and Undo does not bring the old ones back. A later Digest or Tidying can change them again. ${accessNote(CORRECT)}`,
+  description: `Correct the title, Topic and Tags of 1 to ${String(CORRECTIONS_MAX)} Items, all or none. The owner can undo one call as a whole for 7 days. \`library\` and the \`revision\` of each Item come from the read. \`tags\` is the whole new list. A Topic or Tag that the library knows keeps its spelling, with one exception: a name that the Item already has, sent with other capitals, gets these capitals for every Item that has it, and Undo does not bring the old ones back. A later Digest or Tidying can give the Item other Topics and Tags, but only a correction changes the capitals of a name. ${accessNote(CORRECT)}`,
   request: { body: jsonRequest(CorrectionRequestSchema) },
   responses: {
     ...accessRefusals(CORRECT),

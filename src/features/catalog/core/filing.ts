@@ -52,10 +52,13 @@ export function filingReads(db: Database, which: SQL = sql`1`) {
   ] as const;
 }
 
-export function carriersRead(db: Database, respelled: Respelled) {
-  const [carriers] = filingReads(db, carriesRespelled(respelled));
+export async function respellingRead(db: Database, respelled: Respelled): Promise<Respelling> {
+  const [carriers, topicRows, tagRows] = await db.batch(
+    filingReads(db, carriesRespelled(respelled)),
+  );
+  const names = { topics: namesById(topicRows), tags: namesById(tagRows) };
 
-  return carriers;
+  return { respelled, carriers, names: namesAfter(names, respelled) };
 }
 
 export type ReadItem = Awaited<ReturnType<typeof filingReads>[0]>[number];
@@ -67,6 +70,17 @@ export function namesById(
 }
 
 export type Names = Readonly<Record<"topics" | "tags", ReadonlyMap<number, string>>>;
+
+function withSpellings(names: ReadonlyMap<number, string>, respelled: Respelled["topics"]) {
+  return new Map([...names, ...Array.from(respelled, ([id, { to }]) => [id, to] as const)]);
+}
+
+export function namesAfter(names: Names, respelled: Respelled): Names {
+  return {
+    topics: withSpellings(names.topics, respelled.topics),
+    tags: withSpellings(names.tags, respelled.tags),
+  };
+}
 
 export function namedWords(
   { topicId, tagIds }: Readonly<Pick<ReadItem, "topicId" | "tagIds">>,
