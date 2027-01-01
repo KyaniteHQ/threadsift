@@ -5,12 +5,14 @@ import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import { createAgentToken } from "./agent-token.ts";
+import { atClock } from "./clock-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { instanceBefore, page as webPage } from "./waiting-fixtures.ts";
 
 const INSTANCE = "http://localhost";
 const HELD = "https://site.test/article";
 const OTHER = "https://other.test";
+const HOUR_MS = 3_600_000;
 
 async function extensionModule<Schema extends z.ZodType>(
   name: string,
@@ -159,4 +161,32 @@ it("calls an agent token that no request can carry refused, not the address unre
   assert.partialDeepStrictEqual(answer, { write: "done", check: "token-refused" });
   assert.deepEqual(await savePage(), { kind: "token-refused" });
   assert.equal(asked.mock.calls.length, 0);
+});
+
+it("says that a page was saved when only the answer was lost, and not when the request was", async (t) => {
+  const instance = await signedInInstance(t);
+  const { savePage } = await extensionModule("save", SaveModule);
+  const earlier = Date.now() - HOUR_MS;
+  let isLostBefore = false;
+
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    const isSave = init.method === "POST";
+
+    if (isSave && isLostBefore) throw new TypeError("the request was lost");
+
+    const answer = await sentTo(instance, url, init);
+
+    if (isSave) throw new TypeError("the answer was lost");
+
+    return answer;
+  });
+
+  assert.deepEqual(await atClock(() => earlier, savePage), {
+    kind: "saved",
+    itemUrl: `${INSTANCE}/items/1`,
+  });
+
+  isLostBefore = true;
+
+  assert.deepEqual(await savePage(), { kind: "unreachable" });
 });
