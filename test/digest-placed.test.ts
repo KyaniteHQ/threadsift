@@ -168,6 +168,12 @@ it("no longer holds a placed Digest once a Tag got another stored name", () =>
     assert.equal(await guardHolds(db, current), true);
     rows.exec("update tags set name = 'Sqlite' where id = 1");
     assert.equal(await guardHolds(db, current), false);
+
+    const again = await placing(db, DIGEST);
+
+    assert.deepEqual(again.tagNames, ["Sqlite", "Pasta"]);
+    assert.ok((await commit(db, { placed: written(again.writes(1)) }, again.current)) !== null);
+    assert.deepEqual(tagsOf(rows, 1), ["Pasta", "Sqlite"]);
   }));
 
 it("accepts an older catalog only for a Digest whose Topic and Tags are all in use", () =>

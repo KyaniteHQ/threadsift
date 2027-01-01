@@ -18,6 +18,7 @@ import type { SectionIds } from "./reader-sections.ts";
 import { DIGEST_PENDING, READER_LOADING, WHOLE_PICTURE, digestFailureNote } from "./reader-text.ts";
 import { DigestWait, ReaderDigest, ReaderFiled } from "./ReaderDigest.tsx";
 import { HeadNote, Note } from "./ReaderNote.tsx";
+import type { ShownTag } from "./Tags.tsx";
 import { useFailedPicture } from "./use-failed-picture.ts";
 
 function ReaderMeta({ item, now }: Readonly<{ item: Item; now: number }>) {
@@ -54,6 +55,12 @@ function HeadPicture({ image: { url, alt } }: Readonly<{ image: NonNullable<Item
       </Tooltip>
     </div>
   );
+}
+
+function shownTags(item: Readonly<Item>, detail: ItemDetail | null): ReadonlyArray<ShownTag> {
+  const { tags } = detail ?? item;
+
+  return tags.map((name, at) => ({ name, key: detail?.tagKeys[at] ?? null }));
 }
 
 export function ReaderHead({
@@ -98,7 +105,11 @@ export function ReaderHead({
           {itemNameOf(item)}
         </h1>
         <ReaderMeta item={item} now={now} />
-        <ReaderFiled topic={item.digestTopic} topicKey={item.digestTopicKey} tags={detail?.tags} />
+        <ReaderFiled
+          topic={item.digestTopic}
+          topicKey={item.digestTopicKey}
+          tags={shownTags(item, detail)}
+        />
         <HeadNote item={item} tryAgain={tryAgain} />
       </div>
       {pictureFirst ? null : picture}

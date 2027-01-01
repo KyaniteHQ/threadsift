@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 
+import { parseHTML } from "linkedom";
 import { describe, it } from "vitest";
 
+import { renameContentParts } from "../src/core/contract/article-names.ts";
 import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import { readArticle, readTitle } from "../src/core/kernel/article.ts";
 
@@ -123,6 +125,91 @@ describe("the parsers turn literal input into the values the library stores", ()
 
     assert.ok(postText.includes("Last row"));
     assert.ok(postText.length <= page.length, String(postText.length));
+  });
+
+  it("keeps the sections, terms and links of a page whose names look like clutter", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<section id="style"><h2>Style</h2><p>${PARAGRAPH}</p>
+        <section id="comments"><span id="old-name"></span><h3>Comments¶</h3><p>Write comments as complete sentences.</p></section>
+        <section id="next-steps"><h3>Next steps</h3><p>Publish the finished package to the index.</p></section>
+      </section>
+      <div id="tags"><section id="section-3.4"><h3><a href="#section-3.4">3.4. </a><a href="#name-tags">Tagging of Items</a></h3><p>An item can be enclosed by a tag.</p></section></div>
+      <div id="content"><section id="section-6.4"><h3>6.4. Content</h3><p>Messages transfer a representation.</p></section></div>
+      <h3 id="title">Title</h3><p>The title names the page.</p>
+      <dl><dt id="sqlite3.register_adapter">register_adapter(type, adapter)</dt><dd>Registers an adapter.</dd></dl>
+      <p>This part replaces <a class="xref" href="#RFC7230">RFC 7230</a> and follows <a href="#main-idea">the main idea</a> of it.</p>
+      </article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    for (const kept of [
+      PARAGRAPH,
+      "complete sentences",
+      "finished package",
+      "3.4. Tagging of Items",
+      "enclosed by a tag",
+      "transfer a representation",
+      "### Title",
+      String.raw`register\_adapter(type, adapter)`,
+      "replaces [RFC 7230](#RFC7230) and follows [the main idea](https://example.com/backup#main-idea) of it",
+    ]) {
+      assert.ok(postText.includes(kept), `${kept}\n${postText}`);
+    }
+  });
+
+  it("leaves out the replies and the related links under an article", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<section id="sources"><h2>Sources</h2><p>${PARAGRAPH}</p></section>
+      <section id="related-articles"><h2>Related articles</h2><ul><li><a href="/a">Ten ways to lose a disk</a></li></ul></section>
+      <section id="comments"><h2>Comments</h2><div id="comment-7"><p>First reply of a reader.</p></div></section>
+      </article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes("## Sources"), postText);
+    assert.doesNotMatch(postText, /lose a disk|First reply/u);
+  });
+
+  it("keeps the last section of an article whose advert, related articles and replies follow without a mark", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<section id="sources"><h2>Sources</h2><p>Book by Jane.</p></section>
+      <section id="advertisement"><h2>Advertisement</h2><p>Buy this product now and save money.</p></section>
+      <section id="related-articles"><h2>Related articles</h2><p><a href="/a">Ten ways to lose a disk</a> Learn how you can avoid these mistakes.</p></section>
+      <section id="comments"><h2>Comments</h2><p>Anne wrote: I loved this article.</p></section>
+      </article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes("Book by Jane."), postText);
+    assert.doesNotMatch(postText, /save money|lose a disk|Anne wrote/u);
+  });
+
+  it("keeps the notes of an article whose notes have numbered headings", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<p>A claim<sup><a href="#fn1">1</a></sup> and another<sup><a href="#fn2">2</a></sup>.</p>
+      <div><div id="fn1"><h3>1. Alpha</h3><p>First explanation.</p></div>
+      <div id="fn2"><h3>2. Beta</h3><p>Second explanation.</p></div></div></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.match(postText, /A claim\[\^1\] and another\[\^2\]/u);
+    assert.equal(postText.split("First explanation.").length, 2);
+  });
+
+  it("leaves each element of a page in its place, because Defuddle pairs the copy with the page", () => {
+    const { document } = parseHTML(
+      `<html><body><h2><a href="#s">2.</a> <a href="#t">Network</a></h2><p>Text.</p></body></html>`,
+    );
+    const count = document.querySelectorAll("*").length;
+
+    renameContentParts(document, "https://example.com/backup");
+
+    assert.equal(document.querySelector("h2 a[href]"), null);
+    assert.equal(document.querySelectorAll("*").length, count);
   });
 
   it("reads the date of an article whose time zone has no colon", async () => {

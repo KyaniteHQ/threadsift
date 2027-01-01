@@ -1,12 +1,21 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { catalogKey, spellingsOf } from "../../../core/contract/catalog-key.ts";
 import { itemsTagged } from "../../../core/digest-state/item-tags.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
-import { tags, topics } from "../../../core/schema/schema.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
+import { itemTags, items, tags, topics } from "../../../core/schema/schema.ts";
 import { itemsPlaced } from "../../item/core/item-rows.ts";
 import type { FiledWords } from "../../item/core/search-rebuilt.ts";
+
+interface NewSpelling {
+  readonly from: string;
+  readonly to: string;
+}
+
+export type Respelled = Readonly<Record<"topics" | "tags", ReadonlyMap<number, NewSpelling>>>;
 
 type NamedEntry = Readonly<{ key: string; name: string }>;
 
@@ -43,6 +52,36 @@ export function filingWrites(db: Database, rows: ReadonlyArray<Omit<FiledWords, 
     db.insert(tags).select(namedRows(db, tagNames)).onConflictDoNothing({ target: tags.key }),
     ...lists.map((list) => itemsPlaced(db, list)),
     ...lists.flatMap((list) => itemsTagged(db, list)),
+  ];
+}
+
+export function carriesRespelled({ topics: named, tags: tagged }: Respelled): SQL {
+  const tagIds = [...tagged.keys()];
+
+  return sql`(${among(items.topicId, [...named.keys()])} or ${items.id} in (select ${itemTags.itemId} from ${itemTags} where ${among(itemTags.tagId, tagIds)}))`;
+}
+
+export function respellingWrites(db: Database, respelled: Respelled) {
+  const listed = (names: Respelled["topics"]) =>
+    jsonArrays(Array.from(names, ([id, { to }]) => JSON.stringify([id, to])));
+  const name = sql`json_extract(named.value, '$[1]')`;
+  const id = sql`json_extract(named.value, '$[0]')`;
+
+  return [
+    ...listed(respelled.topics).map((list) =>
+      db
+        .update(topics)
+        .set({ name })
+        .from(sql`json_each(${list}) as named`)
+        .where(eq(topics.id, id)),
+    ),
+    ...listed(respelled.tags).map((list) =>
+      db
+        .update(tags)
+        .set({ name })
+        .from(sql`json_each(${list}) as named`)
+        .where(eq(tags.id, id)),
+    ),
   ];
 }
 

@@ -48,9 +48,6 @@
 .cmd { margin: 0; padding: var(--code-pad-y) var(--code-pad-x); border: var(--hw) solid var(--line-2); border-radius: var(--r2); background: var(--surface-2); color: var(--text); font-family: var(--f-mono); font-size: var(--t-code); line-height: var(--lh-code); overflow-wrap: anywhere; white-space: pre-wrap; }
 .btn-block { align-self: flex-start; }
 .app[data-bp~="phone"] .btn-block { align-self: stretch; }
-.tags { display: inline-flex; flex-wrap: wrap; gap: var(--s1) var(--s2); max-width: 100%; }
-.tag { display: inline-flex; align-items: flex-start; gap: var(--s1); max-width: 100%; overflow-wrap: anywhere; color: var(--muted); }
-.tag-dot { flex: none; margin-block-start: calc((1lh - var(--mark)) / 2); width: var(--mark); height: var(--mark); background: var(--tag); }
 
 .pop-anchor { position: relative; display: flex; }
 .look-btn { width: var(--ctl-h); padding: 0; }

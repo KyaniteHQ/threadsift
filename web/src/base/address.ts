@@ -70,6 +70,10 @@ export function topicItemsPath(topic: string): string {
   return withFilters(LIBRARY_PATH, { ...NO_FILTERS, topic });
 }
 
+export function tagItemsPath(tag: string): string {
+  return withFilters(LIBRARY_PATH, { ...NO_FILTERS, tag });
+}
+
 interface Form {
   readonly settled: string;
   readonly arrived: string;

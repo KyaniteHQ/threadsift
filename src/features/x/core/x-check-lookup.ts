@@ -34,7 +34,7 @@ function absentIds(text: string): ReadonlyArray<string> | null {
 export async function lookedUp(wire: Readonly<Wire>, ids: ReadonlyArray<string>): Promise<Looked> {
   const { answer, delivery } = await sentOver(wire, { path: `/2/tweets?ids=${ids.join(",")}` });
   const { micros: chargedMicros } = chargeOf(
-    { kind: "resources", worst: { posts: ids.length, users: 0 } },
+    { kind: "resources", worst: { posts: ids.length, users: 0, media: 0 } },
     delivery,
   );
 

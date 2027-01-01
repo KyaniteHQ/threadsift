@@ -16,6 +16,13 @@ export function itemsPlaced(db: Database, filed: string) {
     );
 }
 
+export function itemsTouched(db: Database, which: Readonly<SQLWrapper>) {
+  return db
+    .update(items)
+    .set({ topicId: sql`${items.topicId}` })
+    .where(sql`${which}`);
+}
+
 export function itemsUnchanged(reads: ReadonlyArray<Readonly<{ id: number; revision: number }>>) {
   const read = JSON.stringify(reads.map(({ id, revision }) => [id, revision]));
 

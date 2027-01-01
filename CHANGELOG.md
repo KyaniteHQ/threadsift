@@ -46,6 +46,8 @@
 
 ### Added
 
+- Each Tag in the Reader is a link to all Items with that Tag, also on a phone, where the Tags did not show before. Small labels say which name is the Topic and which are Tags. `GET /api/v1/items/{id}` carries `tagKeys`, the value of the `tag` filter for each of its `tags`.
+- A correction can change only the capitals of a Topic or Tag, such as `sqlite` to `SQLite`. Send the new spelling for one Item that has the name, and every Item that has it follows, also in the search. **Undo** does not bring the old capitals back. A call that writes one name with two different capitals answers 400.
 - An Item without a picture gets one that Codex makes from its title and Tags. A picture of the Item's own always wins, also a later one. **Card images** hides it in the lists; the Reader still shows it.
 - On a container, Claude Code can use an API key from the `ANTHROPIC_API_KEY` environment variable, which spends the credit of your Claude Console organization ([how](docs/guides/providers.md#use-claude-code-on-the-container)).
 - The agent tidies Topics and Tags by itself: it joins names that mean the same, splits a Topic that grew too large and drops Tags that help nobody, but never the last Tag of an Item. It does so after 5 new Digests, at most once a day, with one more call to your AI Provider, and the first time soon after you update. The library shows what changed in one line, with **Show changes**, **Undo** and **Dismiss**, for 7 days. **Dismiss** hides the line on every device and ends its Undo there, and the next Tidying shows a new one. `GET /api/tidyings` and `POST /api/tidyings/{id}/undo` do the same for the owner.
@@ -76,6 +78,7 @@
 
 ### Changed
 
+- New Topics and Tags start with a capital, except names that their owner writes small, such as npm or iOS. Names that the library already has stay as they are.
 - The name Threadsift at the top is a link on the library page too: it clears the search and the filters and goes back to the top of all Items.
 - When an Item gets another Digest that says something else, the reasons that Related Items gave for it no longer show, because they described the old one. The links stay, and the Item gets one new pick with new reasons. In `GET /api/v1/items/{id}`, the `reason` of a Related Item can now be `null`. Update an agent or script that reads it.
 - On a phone, the bar at the top and the tabs at the bottom slide away while you scroll down, and come back as soon as you scroll up. In the Reader the top bar does the same.
@@ -142,6 +145,8 @@
 
 - A comment on X in which you made a Highlight stays in the Item when the post is read again, as long as X returns it. Before, it went when other replies had more likes, and the Highlight was marked as no longer found. An answer by the post’s author also stays when the answer above it was deleted.
 - A Reddit post that was deleted after you saved it keeps its saved title, author and community when you save its link again. Before, the title became “[deleted by user]”.
+- Links inside the box of a Reddit or X post open in a new tab. They did nothing before. A link with the words **Open on Reddit** or **Open on X** stands above the box.
+- The X API limits also count the pictures, GIFs and videos of an answer, at X's price of 0.005 USD each. Before, they counted only posts and users, so a day could cost more than its limit. One lookup of a post now needs room for 0.14 USD, where it was 0.06, and counts only what X sent. The lowest per-item limit is 0.14 USD and the lowest day limit 0.34 USD. If you saved a lower one, raise it, or the X API reads no post. With the default limit of 1 USD for each Item, a thread of about 150 posts by its author without pictures is read in full, and one with 4 pictures on each post up to 39 posts.
 - A library with many different Tags, about 6,000 or more, is tidied again. The agent got every Tag in use in one request, and when they no longer fitted, each Tidying ended without a change or a message. When they do not fit, Tags now leave half of the request to the Items, and each Tidying shows the agent another part of them.
 - The relative links of a GitHub README, such as `docs/guide.md`, open the file on GitHub, also from an Export. The Reader showed them as plain text before. A README saved before gets them with its next fetch: save its link again.
 - A web address in a title, a Key point, a Highlight or a Note opens the right page from the Item notes of an Export. Backslashes in it led to a wrong one, also when it stood in `<…>`, in `[…]` or between `**`. A bracket in such an address is written as `%5B`. An address with other text right behind it, such as `https://a.b/x<br>y`, can still open a wrong page.
@@ -156,6 +161,7 @@
 - Articles from older sites show their letters correctly when only the HTML names the character set. Dates such as `+0300`, `2027-01-01 14:36:00+03:00` and `2026/03/04` are read. Embedded YouTube playlists and videos that load late stay as links.
 - A container reads long pages with their text, such as most long Wikipedia articles, manuals and discussions, where it said that the page is too large. Paste the link of an Item that was saved without its text again, and the Item gets it. A page with many tables inside each other no longer holds up the Instance, also on Cloudflare.
 - A table with merged cells, as on Wikipedia and in manuals, is shown as a table, where the Reader showed its HTML source. An Item saved before shows it after its next refresh, and a Highlight in such a table can then be marked as no longer found. A page sent by the Extension gets it with the next store version.
+- Standards and documentation keep their sections, terms and links whose names look like clutter, such as “Comments”, “Error codes” or “Next steps” in an RFC, a PEP or the Python manual. Before, they vanished without a sign, sometimes with most of the page, sentences lost the words of links to another part of the page, and the headings of an RFC kept only their number. An Item saved before gets them with its next refresh, and a page sent by the Extension with the next store version.
 - A page with too many elements to read keeps its title and says that it is too large. Saving a removed YouTube video again keeps its title. The robot checks of Anubis, go-away and AWS WAF, and one titled “Verify You’re Human”, are recognised.
 - A GitHub discussion is saved with its text, also when GitHub moves it to the organization's address. A Gist no longer names an account number as its author.
 - Links in typographic quotes, Markdown links, lists split with `;`, CSV files with semicolons and HTML files with `&amp;` import with their right address.

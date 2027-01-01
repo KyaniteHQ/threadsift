@@ -77,7 +77,10 @@ ts PATCH /items --data '{
 - Send only the fields that change. `tags` is the whole new list, 3 at most. Prefer names that `GET /topics` and the Items already use.
 - A call takes 50 Items and changes all or none. For more, send several calls. Each needs its own **Undo**, and the library shows only the newest line until that one is undone. Read the Items of each call just before you send it, because a new title also raises the revision of the Items related to it.
 - `title` needs an Item with a Digest.
-- 200 means that every Item has the values you asked for, so a repeated call does no harm.
+- The library keeps one spelling of each Topic and Tag. To change only its capitals, such as `sqlite` to `SQLite`, send the new spelling for one Item that already has the name: every Item that has it follows. **Undo** does not bring the old capitals back, so do this only when the person asked for it. All other spellings of a known name, and a known name you add to an Item, end in the library's spelling.
+- Write one name with the same capitals in the whole call, or it answers 400.
+- A change of capitals raises the revision of every Item that has the name. Read the Items of the next call after it.
+- 200 means that every Item has the values you asked for, so a repeated call does no harm. Only when you added a known name in other capitals than the library's does the same call again answer 409, and it changes nothing.
 - 409 `item-changed` names the Items that changed since your read, and 412 means that another library was restored. Read the Items again, judge again, and send the call with the new values.
 
 ## Make a Digest again, delete

@@ -5,7 +5,6 @@ import { it } from "vitest";
 
 import { TOPIC_COLORS } from "../src/core/contract/topic-color.ts";
 import { TopicListSchema } from "../src/core/contract/topic-list-contract.ts";
-import { HUES } from "../web/src/reader/tag-hue.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 
@@ -67,13 +66,9 @@ async function coloursIn(file: string, attribute: string) {
   return [...new Set(Array.from(found, ([, colour]) => Number(colour)))];
 }
 
-it("has a style for each Topic and Tag colour, and no more", async () => {
+it("has a style for each Topic colour, and no more", async () => {
   const topics = Array.from({ length: TOPIC_COLORS }, (_, at) => at);
 
   assert.deepEqual(await coloursIn("tokens.css", "data-topic"), topics);
   assert.deepEqual(await coloursIn("styles/marker.css", "data-topic"), topics);
-  assert.deepEqual(
-    await coloursIn("tokens.css", "data-tag"),
-    Array.from({ length: HUES }, (_, at) => at),
-  );
 });

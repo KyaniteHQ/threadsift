@@ -4,6 +4,7 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import { LibraryChangedSchema } from "../../../core/contract/error-wire.ts";
 import {
   MICROS_PER_USD,
+  X_API_MEDIA_MICROS,
   X_API_POST_MICROS,
   X_API_USAGE_READ_MICROS,
   X_API_USER_MICROS,
@@ -43,9 +44,9 @@ const VIEW = [
   "The state of the X API Bearer token: `no-sealing-key` when the Instance has no usable sealing key, `none`, `saved`, or `unreadable` when the sealing key does not open the saved token.",
   "The spend limit for each Item on each UTC day and the one for each UTC day, in millionths of a US dollar.",
   "What the counter holds for today (UTC), in millionths of a US dollar.",
-  `Posts and users count at X's prices of ${usd(X_API_POST_MICROS)} USD a post and ${usd(X_API_USER_MICROS)} USD a user.`,
+  `Posts, users and media count at X's prices of ${usd(X_API_POST_MICROS)} USD a post, ${usd(X_API_USER_MICROS)} USD a user and ${usd(X_API_MEDIA_MICROS)} USD a picture, GIF or video.`,
   `Each Verify and daily usage read counts ${usd(X_API_USAGE_READ_MICROS)} USD, unless X refuses it with a 4xx.`,
-  "The counter counts every post and user an answer returned, so it can be above X's bill, which normally counts a resource once a UTC day.",
+  "The counter counts every post, user and media object an answer returned, so it can be above X's bill, which normally counts a resource once a UTC day.",
   "No token is returned.",
 ].join(" ");
 
