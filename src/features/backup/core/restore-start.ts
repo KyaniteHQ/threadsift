@@ -37,7 +37,7 @@ function opened(db: Database, run: Readonly<RestoreRow>) {
   const { holds, write } = restoreStarted(db, run, EMPTY_LIBRARY);
 
   return guardedWrite(db, holds, openingRestoreJob(db, eq(restoreRuns.id, run.id)), [
-    ...clearedAtStart(db, sql`true`),
+    ...clearedAtStart(db, sql`(${EMPTY_LIBRARY})`),
     write,
   ]);
 }

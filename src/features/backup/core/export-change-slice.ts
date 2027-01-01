@@ -5,6 +5,7 @@ import type {
   ChangeRecords,
   ChangesTally,
   RefusedRecords,
+  StoredFiles,
 } from "../../../core/contract/export-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { libraryChanges } from "../../../core/schema/schema.ts";
@@ -13,6 +14,7 @@ import type { ChangeSpan } from "./export-pages.ts";
 import { recordEntries } from "./export-record-files.ts";
 import type { RecordRow } from "./export-records.ts";
 import { refusedRecord, withRefused } from "./export-refused-records.ts";
+import { withStoredFiles } from "./export-stored-files.ts";
 import type { ZipFile } from "./zip.ts";
 
 const SLICE_CALLS = 900;
@@ -35,8 +37,10 @@ interface ChangeWriter {
     change: Readonly<{ row: RecordRow | null; key: string }>,
   ) => void;
   readonly refused: () => RefusedRecords;
+  readonly found: (files: StoredFiles) => void;
+  readonly stored: () => StoredFiles;
   readonly file: (name: string, bytes: Uint8Array) => boolean;
-  readonly take: (file: Readonly<ZipFile>) => boolean;
+  readonly take: (...files: ReadonlyArray<ZipFile>) => boolean;
   readonly records: () => ReadonlyArray<ChangeRecords>;
   readonly files: () => ReadonlyArray<ZipFile>;
 }
@@ -104,24 +108,29 @@ export function changeWriter(
     records: before,
     rowLimit,
     refused: refusedBefore,
+    stored: storedBefore,
   }: Readonly<{
     rowLimit: number;
     records: ReadonlyArray<ChangeRecords>;
     refused: RefusedRecords;
+    stored: StoredFiles;
   }>,
 ): ChangeWriter {
   let used = start.used;
   let calls = start.calls;
   let counted = before;
   let refused = refusedBefore;
+  let stored = storedBefore;
   const written: Array<ZipFile> = [];
   const pending: Array<{ stream: Stream; lines: Array<Uint8Array> }> = [];
 
-  const take = (file: Readonly<ZipFile>): boolean => {
-    if (used !== 0 && used + file.bytes.length > EXPORT_SLICE_BYTES) return false;
+  const take = (...files: ReadonlyArray<ZipFile>): boolean => {
+    const bytes = files.reduce((sum, file) => sum + file.bytes.length, 0);
 
-    written.push(file);
-    used += file.bytes.length;
+    if (used !== 0 && used + bytes > EXPORT_SLICE_BYTES) return false;
+
+    written.push(...files);
+    used += bytes;
 
     return true;
   };
@@ -144,6 +153,10 @@ export function changeWriter(
       refused = withRefused(refused, [refusedRecord({ ...stream, rowLimit, key }, row, bytes)]);
     },
     refused: () => refused,
+    found: (files) => {
+      stored = withStoredFiles(stored, files);
+    },
+    stored: () => stored,
     file: (name, bytes) => take({ name: `${root}/${name}`, bytes }),
     take,
     records: () => {

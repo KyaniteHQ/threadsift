@@ -11,10 +11,14 @@ const FILE_REFERENCES = {
   media: { key: "file_key", owner: "item_id", kind: "image" },
 } as const;
 
-export const ITEM_FILE_BYTES = {
+const ITEM_FILE_BYTES = {
   image: IMAGE_MAX_BYTES,
   "post-text": ITEM_REQUEST_BYTES,
 } as const satisfies Readonly<Record<ItemFileKind, number>>;
+
+export function restoreTakes(kind: ItemFileKind, bytes: number): boolean {
+  return bytes <= ITEM_FILE_BYTES[kind];
+}
 
 export function restorableFileOf(key: string) {
   return itemFileOf(key, RESTORE_ID_LIMIT);

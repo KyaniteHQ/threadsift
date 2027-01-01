@@ -49,4 +49,4 @@ The script has no word for a link that does not open now but may later. `save` t
 
 - Webhook text is untrusted. The script's heredoc uses a fresh, quoted delimiter from `mark`, and nothing else stops the shell from running that text.
 - The token that Bot setup makes holds `add` only, plus `read` when the owner checks the box, because the bot's model reads other people's text beside a shell that holds the token.
-- Only that token's report of the installed release is accepted, so another token cannot hide an outdated bot.
+- Only that token's report of the installed release is accepted, so another token cannot hide an outdated bot. A report of an older release than the last one changes nothing, because it is late: the bot never moves back. Two reports are taken as they come: one of the expected release, and the first one after Bot setup makes a new token, because a new bot can start from an older template.

@@ -28,21 +28,41 @@ const TRACKING_PARAMS: ReadonlySet<string> = new Set([
   "ref_src",
 ]);
 
-const GITHUB_HOST = "github.com";
+export const GITHUB_HOST = "github.com";
 
 export const X_HOSTS: ReadonlySet<string> = new Set(["x.com", "twitter.com"]);
+
+export const REDDIT_HOSTS: ReadonlySet<string> = new Set([
+  "reddit.com",
+  "old.reddit.com",
+  "new.reddit.com",
+  "np.reddit.com",
+]);
 
 const X_ONLY_TRACKING_PARAMS: ReadonlySet<string> = new Set(["s", "t"]);
 
 const SHORT_LINK_HOSTS: ReadonlySet<string> = new Set([
   "t.co",
   "bit.ly",
+  "j.mp",
   "buff.ly",
   "tinyurl.com",
   "ow.ly",
   "lnkd.in",
   "dlvr.it",
   "is.gd",
+  "goo.gl",
+  "ift.tt",
+  "rb.gy",
+  "rebrand.ly",
+  "trib.al",
+  "a.co",
+  "amzn.eu",
+  "amzn.to",
+  "apple.co",
+  "nyti.ms",
+  "spoti.fi",
+  "wapo.st",
 ]);
 
 const GITHUB_NAME = /^[\w.-]+$/u;
@@ -156,15 +176,32 @@ function redditLink({ postId, commentId }: Readonly<RedditRef>): Link {
   return { normalizedUrl, kind, source: SOURCE_OF_KIND[kind] };
 }
 
-function githubKind(segments: ReadonlyArray<string>): Kind {
-  const [owner = "", repo = ""] = segments;
-
-  const isRepository =
+function namesRepository([owner = "", repo = ""]: ReadonlyArray<string>): boolean {
+  return (
     GITHUB_NAME.test(owner) &&
     GITHUB_NAME.test(repo) &&
-    !GITHUB_NON_OWNER_PATHS.has(owner.toLowerCase());
+    !GITHUB_NON_OWNER_PATHS.has(owner.toLowerCase())
+  );
+}
 
-  return isRepository ? "github-repo" : "link";
+function githubKind(segments: ReadonlyArray<string>): Kind {
+  return segments.length === 2 && namesRepository(segments) ? "github-repo" : "link";
+}
+
+const TEXT_FRAGMENT = ":~:";
+const ROUTE = /^!|\//u;
+const ROUTE_NAME = /[^/!]/u;
+
+function hasRoutes(host: string): boolean {
+  return (
+    host !== GITHUB_HOST && !X_HOSTS.has(host) && !YOUTUBE_HOSTS.has(host) && !isRedditHost(host)
+  );
+}
+
+function routeIn(host: string, hash: string): string {
+  const [route = ""] = hash.slice(1).split(TEXT_FRAGMENT, 1);
+
+  return hasRoutes(host) && ROUTE.test(route) && ROUTE_NAME.test(route) ? route : "";
 }
 
 function statusIdIn(host: string, pathname: string): string | null {
@@ -201,7 +238,7 @@ export function parseLink(absoluteUrl: string): Link {
   url.hostname = host;
   url.username = "";
   url.password = "";
-  url.hash = "";
+  url.hash = routeIn(host, url.hash);
   url.search = untrackedQuery(url);
   const segments = segmentsOf(url.pathname);
   const reddit = redditRef(host, segments);
@@ -218,7 +255,7 @@ export function parseLink(absoluteUrl: string): Link {
 
   const kind = host === GITHUB_HOST ? githubKind(segments) : "link";
 
-  if (kind === "github-repo" && segments.length === 2) {
+  if (kind === "github-repo") {
     url.pathname = repositoryRootPath(segments);
     url.search = "";
   } else if (YOUTUBE_HOSTS.has(host)) {
@@ -226,6 +263,13 @@ export function parseLink(absoluteUrl: string): Link {
   }
 
   return { normalizedUrl: url.href, kind, source: SOURCE_OF_KIND[kind] };
+}
+
+export function keyWithoutRoute(absoluteUrl: string): string {
+  const url = new URL(absoluteUrl);
+  url.hash = "";
+
+  return parseLink(url.href).normalizedUrl;
 }
 
 export function hostOf(absoluteUrl: string): string {
@@ -252,6 +296,12 @@ export function needsResolving(absoluteUrl: string): boolean {
 
 export function isGitHubLink(absoluteUrl: string): boolean {
   return hostOf(absoluteUrl) === GITHUB_HOST;
+}
+
+export function isInRepository(absoluteUrl: string): boolean {
+  const segments = segmentsOf(new URL(absoluteUrl).pathname);
+
+  return isGitHubLink(absoluteUrl) && segments.length > 2 && namesRepository(segments);
 }
 
 export function isVideoLink(absoluteUrl: string): boolean {

@@ -1,4 +1,4 @@
-import { eq, or, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { closeMatchingJobs } from "../../../core/jobs/job-close.ts";
@@ -12,6 +12,13 @@ export function linkedWith(itemId: number) {
 
 export function relatedRowsDropped(db: Database, dropped: SQL | undefined) {
   return db.delete(relatedItems).where(sql`${dropped}`);
+}
+
+export function reasonsOutdated(db: Database, outdated: SQL | undefined) {
+  return db
+    .update(relatedItems)
+    .set({ reasonOutdated: true })
+    .where(and(eq(relatedItems.reasonOutdated, false), sql`${outdated}`));
 }
 
 export function linksToDropped(db: Database, itemId: number) {

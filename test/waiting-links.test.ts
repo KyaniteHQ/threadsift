@@ -34,6 +34,8 @@ const FIXED = "https://fixed.test/page";
 
 const NEW = "https://new.test/page";
 
+const NEW_TODAY = "https://new.test/today";
+
 const HOSTS = ["late.test", "fixed.test", "new.test", "site.test", "loop.test", "t.co"];
 
 const PAGE = { title: "A page", markdown: "Text that somebody read in a tab.\n\n".repeat(20) };
@@ -104,6 +106,70 @@ describe("a Waiting link", () => {
     assert.equal((await claimedAt(start + DAY_MS)).links.length, 1);
     assert.equal((await claimedAt(start + DAY_MS + 2 * HOUR_MS)).links.length, 0);
     assert.partialDeepStrictEqual(await waitingLinks(instance), [{ url: LATE, nextTryAt: null }]);
+  });
+
+  it.for([
+    { how: "alone", send: (instance: Instance) => save(instance, FIXED) },
+    {
+      how: "under another spelling",
+      send: (instance: Instance) => save(instance, `${FIXED.replace("https:", "http:")}/`),
+    },
+    {
+      how: "in a list",
+      send: (instance: Instance) =>
+        instance.send("POST", "/api/v1/items/batch", { links: [{ url: FIXED }, { url: NEW }] }),
+    },
+    {
+      how: "after an Export and a Restore",
+      send: async (instance: Instance, t: TestContext) => {
+        const { instance: target } = await instanceBefore(t, HOSTS, page);
+
+        await startedRestore(target, await exportedZip(instance));
+        await restoredDone(target);
+        await save(target, FIXED);
+
+        return target;
+      },
+    },
+  ])(
+    "goes when the page that its short link leads to is saved $how, and no other goes",
+    async ({ send }, t) => {
+      const [dead, other] = ["https://t.co/dead", "https://t.co/other"];
+      let isBack = false;
+      const { instance } = await instanceBefore(t, HOSTS, (url) => {
+        if (url === dead) return leadsTo(FIXED);
+        if (url === other) return leadsTo(LATE);
+
+        return isBack ? page() : answers(404);
+      });
+
+      await save(instance, dead);
+      await save(instance, other);
+      await save(instance, LATE);
+      assert.deepEqual(await waitingUrls(instance), [LATE, other, dead]);
+      isBack = true;
+
+      const sent = await send(instance, t);
+
+      assert.deepEqual(await waitingUrls("core" in sent ? sent : instance), [LATE, other]);
+    },
+  );
+
+  it("whose short link stops answering is still known to lead to its page", async (t) => {
+    const short = "https://t.co/dead";
+    let isDown = false;
+    const { instance } = await instanceBefore(t, HOSTS, (url) => {
+      if (url === short) return isDown ? answers(502) : leadsTo(FIXED);
+
+      return isDown ? page() : answers(404);
+    });
+
+    await save(instance, short);
+    isDown = true;
+    await save(instance, short);
+    assert.partialDeepStrictEqual(await waitingLinks(instance), [{ state: "unreached" }]);
+    await save(instance, FIXED);
+    assert.deepEqual(await waitingUrls(instance), []);
   });
 
   it("comes back from an Export as the owner's own, without a try", async (t) => {
@@ -293,6 +359,16 @@ describe("a Waiting link", () => {
     await sweepAt(instance, noon + 13 * HOUR_MS);
     assert.deepEqual(savedUrls(instance), [NEW, LATE]);
 
+    const swept = storedItems(instance).at(-1)?.id;
+
+    assert.equal((await instance.send("DELETE", `/api/v1/items/${String(swept)}`)).status, 204);
+    await atClock(
+      () => noon + 14 * HOUR_MS,
+      async () => {
+        assert.equal((await send(NEW_TODAY)).status, 429);
+      },
+    );
+
     isBack = false;
     await atClock(
       () => noon + 2 * DAY_MS,
@@ -305,6 +381,68 @@ describe("a Waiting link", () => {
     await sweepAt(instance, noon + 2 * DAY_MS + HOUR_MS);
     assert.equal(asked().length, last);
     assert.partialDeepStrictEqual(await waitingLinks(instance), [{ url: FIXED, nextTryAt: null }]);
+  });
+});
+
+describe("a Waiting link stored without the part after the # that names its page", () => {
+  const ROUTED = "https://late.test/#/note/1";
+  const FIRST_PAGE = "https://late.test/";
+
+  const waitingSince = async (t: TestContext, status: () => number) => {
+    const { instance } = await instanceBefore(t, HOSTS, () =>
+      status() === 200 ? page() : answers(status()),
+    );
+
+    instance.database.exec(
+      "insert into waiting_links (normalized_url, typed_url, state, day_started_at, last_tried_at, next_try_at) values (?, ?, 'unreached', ?2, ?2, ?2)".replaceAll(
+        "?2",
+        String(Date.now()),
+      ),
+      FIRST_PAGE,
+      ROUTED,
+    );
+
+    return instance;
+  };
+
+  it("is removed by the address that the list shows, and by no other", async (t) => {
+    const instance = await waitingSince(t, () => 502);
+
+    await removed(instance, "https://late.test/#/note/2");
+    assert.deepEqual(await waitingUrls(instance), [ROUTED]);
+    await removed(instance, ROUTED);
+    assert.deepEqual(await waitingUrls(instance), []);
+  });
+
+  it.for([
+    { by: "Try again", again: (instance: Instance) => save(instance, ROUTED) },
+    { by: "the sweep", again: (instance: Instance) => sweepAt(instance, Date.now() + HOUR_MS) },
+    {
+      by: "a list",
+      again: (instance: Instance) =>
+        instance.send("POST", "/api/v1/items/batch", {
+          links: [{ url: ROUTED }, { url: NEW }, { url: FIXED }],
+        }),
+    },
+  ])("stays one row while $by fails, and goes when it opens", async ({ again }, t) => {
+    let status = 502;
+    const instance = await waitingSince(t, () => status);
+
+    await again(instance);
+    assert.equal((await waitingUrls(instance)).filter((url) => url === ROUTED).length, 1);
+    status = 200;
+    await again(instance);
+    await sweepAt(instance, Date.now() + 2 * HOUR_MS);
+    assert.ok(savedUrls(instance).includes(ROUTED));
+    assert.deepEqual(await waitingUrls(instance), []);
+  });
+
+  it("goes when Fix address replaces it", async (t) => {
+    const instance = await waitingSince(t, () => 200);
+
+    assert.equal((await save(instance, FIXED, ROUTED)).status, 201);
+    assert.deepEqual(await waitingUrls(instance), []);
+    assert.deepEqual(savedUrls(instance), [FIXED]);
   });
 });
 

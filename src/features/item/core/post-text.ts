@@ -11,19 +11,17 @@ export const POST_TEXT_FILE = {
   textLocation: resolvedFile(items.postTextKey).as("text_location"),
 };
 
+type Loss = "refused-key" | "foreign-key" | "refused-file" | "missing";
+
 type PostTextRead =
   | { readonly kind: "text"; readonly text: string }
   | { readonly kind: "over" }
-  | { readonly kind: "lost" };
+  | { readonly kind: "lost"; readonly reason: Loss };
 
-function unavailable(
-  itemId: number,
-  key: string,
-  reason: "refused-key" | "foreign-key" | "refused-file" | "missing",
-): PostTextRead {
+function unavailable(itemId: number, key: string, reason: Loss): PostTextRead {
   report("post-text-unavailable", { itemId, reason, key: loggable(key) });
 
-  return { kind: "lost" };
+  return { kind: "lost", reason };
 }
 
 async function textOf(stream: ReadableStream<Uint8Array>, limit: number): Promise<PostTextRead> {
@@ -81,14 +79,35 @@ export async function readPostText(
   return read.kind === "text" ? read.text : null;
 }
 
+type StoredText = Readonly<
+  Pick<ItemRow, "postText" | "postTextKey"> & { textLocation: string | null }
+>;
+
+export async function postTextOrGone(
+  files: JobPorts["files"],
+  itemId: number,
+  { postText, postTextKey, textLocation }: StoredText,
+): Promise<{ readonly postText: string | null; readonly textGone: boolean }> {
+  if (postTextKey === null) return { postText, textGone: false };
+
+  const read = await readPostTextWithin(
+    files,
+    itemId,
+    postTextKey,
+    Number.POSITIVE_INFINITY,
+    textLocation,
+  );
+
+  return {
+    postText: read.kind === "text" ? read.text : null,
+    textGone: read.kind === "lost" && read.reason === "missing" && textLocation !== null,
+  };
+}
+
 export function postTextOf(
   files: JobPorts["files"],
   itemId: number,
-  {
-    postText,
-    postTextKey,
-    textLocation,
-  }: Readonly<Pick<ItemRow, "postText" | "postTextKey"> & { textLocation: string | null }>,
+  { postText, postTextKey, textLocation }: StoredText,
 ): Promise<string | null> {
   return postTextKey === null
     ? Promise.resolve(postText)

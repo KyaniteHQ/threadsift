@@ -133,7 +133,13 @@ export const TABLE_ROWS: Readonly<Record<TableName, Row>> = {
     note_revision: 1,
   },
   notes: { item_id: 1, body: "Words", revision: 1, updated_at: 1 },
-  related_items: { item_id: 1, related_id: 2, position: 0, reason: "Because." },
+  related_items: {
+    item_id: 1,
+    related_id: 2,
+    position: 0,
+    reason: "Because.",
+    reason_outdated: 0,
+  },
   topics: { id: 1, key: "a topic", name: "A topic" },
   tags: { id: 1, key: "a tag", name: "A tag" },
   imports: { name: "reddit", cursor: "a", updated_at: 1 },
@@ -144,5 +150,6 @@ export const TABLE_ROWS: Readonly<Record<TableName, Row>> = {
     state: "unreached",
     day_started_at: 1,
     last_tried_at: 1,
+    leads_to: "https://fixed.test/",
   },
 };

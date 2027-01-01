@@ -61,6 +61,12 @@ export const SAVE_STATE_FACTS = {
     badge: "saved",
     action: "open-item",
   },
+  "other-spelling": {
+    text: TEXT.otherSpelling,
+    tone: "plain",
+    badge: "not-saved",
+    action: "open-item",
+  },
   "not-configured": notSaved(TEXT.notConfigured, "settings"),
   "access-missing": notSaved(TEXT.accessMissing, "settings"),
   "non-web-tab": notSaved(TEXT.nonWebTab, "none"),

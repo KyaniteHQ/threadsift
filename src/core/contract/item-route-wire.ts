@@ -10,6 +10,12 @@ import { SearchReportSchema } from "./search-contract.ts";
 export const SavedItemResponseSchema = z.object({
   item: ItemSchema,
   url: z.string(),
+  unchanged: z
+    .literal(true)
+    .optional()
+    .describe(
+      "Present when the library already held this page under another way to write its address. That Item is the answer. Nothing was written to it and nothing is fetched.",
+    ),
 });
 
 export const ItemResponseSchema = z.object({ item: ItemSchema });

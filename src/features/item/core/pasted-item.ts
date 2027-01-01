@@ -9,7 +9,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { eachOf, sequence, written } from "../../../core/library-hold/change.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
-import { waitingLinksRemoved } from "../../../core/waiting-links/waiting-rows.ts";
+import { waitingLinksSaved } from "../../../core/waiting-links/waiting-rows.ts";
 import { groupWithinBudget } from "../../access/core/agent-token-budget.ts";
 import { pageCaptured } from "./captured-page.ts";
 import { itemInsert } from "./item-insert.ts";
@@ -51,29 +51,22 @@ export function queuedGroup(
   group: ReadonlyArray<Readonly<{ paste: Omit<Pasted, "addedByToken">; link: Link }>>,
 ): Change<ReadonlyArray<Readonly<{ created: boolean; queued: Queued }>>> {
   const savedAt = Date.now();
+  const normalizedUrls = group.map(({ link }) => link.normalizedUrl);
   const added = groupWithinBudget(
     db,
-    { addedByToken, savedAt },
+    { addedByToken, savedAt, normalizedUrls },
     eachOf(
       group.map(({ paste, link }) =>
         sequence(queuedSteps(db, { ...paste, addedByToken }, link, savedAt)),
       ),
     ),
   );
-  const normalizedUrls = group.map(({ link }) => link.normalizedUrl);
+  const saved = group.map(({ paste, link }) => ({ ...link, originalUrl: paste.originalUrl }));
   const read = itemRead(db, { normalizedUrls });
 
   return {
     before: added.before,
-    writes: [
-      ...added.writes,
-      waitingLinksRemoved(db, normalizedUrls),
-      ...linkPartWrites(
-        db,
-        group.map(({ paste, link }) => ({ ...link, originalUrl: paste.originalUrl })),
-      ),
-      read,
-    ],
+    writes: [...added.writes, waitingLinksSaved(db, saved), ...linkPartWrites(db, saved), read],
     read: (resultOf) => {
       const byUrl = new Map(resultOf(read).map((item) => [item.normalizedUrl, item]));
 

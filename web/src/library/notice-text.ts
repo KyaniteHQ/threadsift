@@ -44,6 +44,8 @@ const COPY_TEXT: Readonly<Record<CopyTrouble, string>> = {
   "half-set-up": "The daily copy isn’t running, because some of its settings are missing.",
   refused: "Your bucket refuses the daily copy.",
   "not-restorable": "The daily copy wasn’t stored, because this instance couldn’t restore it.",
+  incomplete:
+    "The daily copy wasn’t stored, because the saved text or an image of an item is missing or too large to restore.",
   overdue: "No good daily copy was stored in the last 2 days.",
 };
 

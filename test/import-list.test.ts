@@ -7,6 +7,7 @@ import { BatchRequestSchema } from "../src/core/contract/batch-wire.ts";
 import { BATCH_LINKS_MAX } from "../src/core/contract/import-contract.ts";
 import { batchOf, linksOf, nextBatch } from "../src/core/contract/import-list.ts";
 import { BODY_LIMIT_BYTES } from "../src/core/contract/limits.ts";
+import { sharedContentOf } from "../src/core/contract/shared-link.ts";
 import { LINKS_AT_ONCE, runBatches, unsent } from "../web/src/paste/batch-run.ts";
 import { endedTitle } from "../web/src/paste/many-text.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
@@ -137,6 +138,29 @@ describe("the links in a pasted text or a file", () => {
       "https://example.com/a,b",
       "http://example.com/four",
     ]);
+  });
+
+  it("keeps a closing bracket that the address opened, and cuts one that the text opened", () => {
+    const wiki = "https://en.wikipedia.org/wiki/Mercury_(planet)";
+    const written: ReadonlyArray<readonly [string, string]> = [
+      [wiki, wiki],
+      [`(see ${wiki}).`, wiki],
+      [`[planet](${wiki})`, wiki],
+      [`${wiki}, and more`, wiki],
+      ["(https://example.com/a), and more", "https://example.com/a"],
+      ["https://example.com/a?b[]=1&c[]", "https://example.com/a?b[]=1&c[]"],
+      ["{https://example.com/a_(b)_[c]}", "https://example.com/a_(b)_[c]"],
+      ["https://example.com/a(b))!?", "https://example.com/a(b)"],
+      ["https://example.com/a)(", "https://example.com/a)("],
+    ];
+
+    for (const [text, link] of written) {
+      assert.deepEqual(sharedContentOf({ title: "", text, url: "" }), { kind: "link", url: link });
+      assert.deepEqual(linksOf(`${text} https://example.com/z`), [
+        new URL(link).href,
+        "https://example.com/z",
+      ]);
+    }
   });
 
   it("names a link once that the text holds more than once", () => {

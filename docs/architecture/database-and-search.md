@@ -3,7 +3,7 @@
 ## Guarded batches
 
 - D1 has no interactive transaction, so a write of several statements is one `db.batch()`.
-- A guarded batch starts with an insert into `guards` whose failed CHECK aborts it. Put `restoreGuard` first. `addedWithinBudget` puts the budget check right before the insert of one Item, and `groupWithinBudget` puts one check after the inserts of a group.
+- A guarded batch starts with an insert into `guards` whose failed CHECK aborts it. Put `restoreGuard` first. `addedWithinBudget` puts the budget check and the count right before the insert of one Item. `groupWithinBudget` counts before the inserts of a group and checks after them.
 - After a refusal, trust it and do not read the condition again, because it can have changed since. Rethrow any other error, because a batch whose answer was lost may have committed.
 - Read only the innermost error. The message of the Drizzle wrapper holds the bound parameters, which are saved content.
 - A raw `db.run(sql)` fails inside a D1 batch.
@@ -63,6 +63,9 @@ On Cloudflare the previous Worker serves the migrated database until the new one
 - Ids from a Source are `text`, because X ids exceed 2^53.
 - The unique index `items_id_source` looks redundant and must stay: the composite foreign keys of the thread tables need it.
 - A change to a rule of `parseLink` or `catalogKey` changes the identity of stored rows. Existing duplicates stay, and a Restore refuses a key that differs from `catalogKey(name)`. `tools/case-folding/build.ts` makes the case folding table, so never edit the table by hand. Rebuild it with a newer `UNICODE_VERSION` when Node moves to a newer Unicode version than the table (`process.versions.unicode`), before a name can hold a new letter that the table does not fold.
+- `parseLink` makes the stored key of an address. It keeps the part after the `#` only when that part names a page of a web app (`#/note/1`, `#!about`), and never on GitHub, X, YouTube or Reddit. An Item saved before this rule keeps its shorter key, so `capturesItem` and the Waiting links also accept the key that `keyWithoutRoute` makes. Such an Item, and one that stands under a short link of a host that was listed later, is found when exactly its own `original_url` is sent (`earlierNameOf`).
+- Different keys can name one page: `http` and `https`, a final slash, the order of the query, the way a character is escaped, the phone host of Wikipedia, and the other hosts of X, Reddit and YouTube. `link-spellings.ts` holds that rule and compares nothing with a stored key by itself. `link-naming.ts` looks for the other spellings in the read that looks for the key. A pair that the rule does not know gives two Items, which is safer than one Item with the text of another page.
+- Saving another spelling of a held Item changes nothing in it: no new text, Digest or fetch, and the address it is fetched from stays. The answer carries `unchanged`. Only a page sent for an Item without content fills it. The page and the fetch then get the Item's stored key (`normalized_url`) as their address, never the address that was sent, and `original_url` stays. The guard of every insert repeats the check, because the other spelling can be saved while a link is opened.
 - A Highlight on a comment names the Source's comment id, not a row, so it survives a refresh. Highlights quote the projected text, so a Reader component that redraws a Markdown element writes its projection marker.
 
 ## Deleting an Item

@@ -3,6 +3,8 @@ export const TEXT = {
   saved: "Saved",
   savedLink: "Saved the link only. The extension doesn’t read Reddit pages.",
   savedShort: "Saved the link. This page has too little text to save as an article.",
+  otherSpelling:
+    "This page is already in Threadsift under another spelling of its address. Its text there was not changed.",
   openItem: "Open in Threadsift",
   notConfigured: "Add your Threadsift address and agent token to save pages.",
   openSettings: "Open settings",

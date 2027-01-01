@@ -14,7 +14,7 @@ import { saveStateOfRefusal } from "./refusal.ts";
 import { CHECK_DEADLINE_MS } from "./save-waits.ts";
 import type { SaveState } from "./state.ts";
 
-const SavedSchema = SavedItemResponseSchema.pick({ url: true });
+const SavedSchema = SavedItemResponseSchema.pick({ url: true, unchanged: true });
 
 const FoundSchema = z.object({
   items: z.array(ItemBaseSchema.pick({ id: true, savedAt: true })),
@@ -29,7 +29,12 @@ interface Attempt {
   readonly doubted: boolean;
 }
 
-async function savedAttempt(response: Response, origin: string, kind: SavedKind): Promise<Attempt> {
+async function savedAttempt(
+  response: Response,
+  origin: string,
+  { page }: SaveBody,
+  kind: SavedKind,
+): Promise<Attempt> {
   const saved = await instanceAnswer(response, SavedSchema);
 
   if (saved === null) return { state: { kind: "failed" }, doubted: true };
@@ -42,7 +47,12 @@ async function savedAttempt(response: Response, origin: string, kind: SavedKind)
     return { state: { kind: "failed" }, doubted: true };
   }
 
-  return { state: { kind, itemUrl }, doubted: false };
+  const isPageLeft = page !== undefined && saved.unchanged === true;
+
+  return {
+    state: { kind: isPageLeft ? "other-spelling" : kind, itemUrl },
+    doubted: false,
+  };
 }
 
 async function attempt(
@@ -68,7 +78,7 @@ async function attempt(
   const { response } = reply;
 
   if (response.status === 200 || response.status === 201) {
-    return savedAttempt(response, config.origin, kind);
+    return savedAttempt(response, config.origin, body, kind);
   }
 
   const state = saveStateOfRefusal(response.status, await instanceAnswer(response, NotSavedSchema));

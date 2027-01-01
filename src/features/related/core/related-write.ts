@@ -25,6 +25,7 @@ export function pickedWrites(
           relatedId: sql<number>`json_extract(pick.value, '$.item')`.as("related_id"),
           position: sql<number>`pick.key`.as("position"),
           reason: sql<string>`json_extract(pick.value, '$.reason')`.as("reason"),
+          reasonOutdated: sql<boolean>`0`.as("reason_outdated"),
         })
         .from(sql`json_each(${next}) as pick`),
     ),

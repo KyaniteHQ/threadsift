@@ -1,6 +1,8 @@
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
+import { utf8Length } from "../../../core/contract/encoding.ts";
 import { REPLACING_TEXT } from "../../../core/contract/fetch-results.ts";
 import type { TextDoubt } from "../../../core/contract/fetch-results.ts";
+import { restoreTakes } from "../../../core/contract/file-references.ts";
 import { asksForMore, textSize } from "../../../core/contract/page-look.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import { NO_FILES } from "../../../core/jobs/job-outcome.ts";
@@ -64,6 +66,20 @@ async function doubtOfReplacing(
     : refusalOf(fetched, content.postText, held, item.fetch === REPLACING_TEXT);
 }
 
+function heldKept(
+  { written }: Readonly<{ written: ReadonlyArray<string> }>,
+  concluded: Concluded,
+  supplied: Readonly<SuppliedDigest> | null,
+): FetchedContent {
+  return {
+    concluded,
+    columns: null,
+    images: [],
+    files: { written, superseded: written },
+    supplied,
+  };
+}
+
 async function settledContent(
   ports: JobPorts,
   job: Readonly<ClaimedIntakeJob>,
@@ -77,19 +93,29 @@ async function settledContent(
     postText === undefined
       ? undefined
       : { postText, replaced: await replacedContent(ports.db, job.itemId) };
+
+  if (
+    stored.fetched.status === "ok" &&
+    !restoreTakes("post-text", utf8Length(text?.postText ?? ""))
+  ) {
+    return heldKept(
+      stored,
+      {
+        ...stored.fetched,
+        found: { ...stored.fetched.found, content: NOTHING_READ.content },
+        doubt: "too-large",
+      },
+      supplied,
+    );
+  }
+
   const doubt =
     text === undefined || stored.fetched.status !== "ok"
       ? null
       : await doubtOfReplacing(ports.files, job.itemId, stored.fetched, text.replaced);
 
   if (doubt !== null && stored.fetched.status === "ok") {
-    return {
-      concluded: { ...stored.fetched, found: NOTHING_READ, doubt },
-      columns: null,
-      images: [],
-      files: { written: stored.written, superseded: stored.written },
-      supplied,
-    };
+    return heldKept(stored, { ...stored.fetched, found: NOTHING_READ, doubt }, supplied);
   }
 
   const placed =

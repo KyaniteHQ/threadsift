@@ -1,5 +1,5 @@
 import { parseFileKey } from "../../../core/contract/file-keys.ts";
-import { ITEM_FILE_BYTES, restorableFileOf } from "../../../core/contract/file-references.ts";
+import { restorableFileOf, restoreTakes } from "../../../core/contract/file-references.ts";
 import { RESTORE_BIND_BYTES, RESTORE_FILE_BYTES } from "../../../core/contract/restore-contract.ts";
 import type { NamedFile } from "../../item/core/item-rows.ts";
 import { storedFileOf } from "./export-format.ts";
@@ -41,7 +41,7 @@ function restorable(
 
   if (entry === undefined || file === null || file.itemId !== String(owner)) return null;
 
-  return parseFileKey(key) === null || entry.size > ITEM_FILE_BYTES[file.kind] ? null : entry;
+  return parseFileKey(key) !== null && restoreTakes(file.kind, entry.size) ? entry : null;
 }
 
 export function fileWindow(

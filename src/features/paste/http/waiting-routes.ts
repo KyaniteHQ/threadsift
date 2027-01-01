@@ -3,7 +3,6 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { dismissNotice } from "../../../core/compose/library-notices.ts";
 import { whatWaits } from "../../../core/compose/what-waits.ts";
-import { parseLink } from "../../../core/contract/links.ts";
 import { DismissNoticeSchema } from "../../../core/contract/notice-contract.ts";
 import { WaitingLinkSchema, WaitingLinksSchema } from "../../../core/contract/waiting-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
@@ -80,12 +79,12 @@ export function registerWaitingRoutes(app: OpenAPIHono, ports: Ports): void {
   });
 
   app.openapi(removeRoute, async (c) => {
-    const { normalizedUrl } = parseLink(c.req.valid("json").url);
+    const { url } = c.req.valid("json");
     const shown = shownLibrary(c);
     const removed = await unlessChangedWhileHeld(
       ports.db,
       shown,
-      await whileOpen(() => removeWaitingLink(ports.db, normalizedUrl, shown)),
+      await whileOpen(() => removeWaitingLink(ports.db, url, shown)),
     );
 
     if (removed === null) return c.body(null, 204);

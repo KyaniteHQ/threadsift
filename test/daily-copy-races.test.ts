@@ -178,6 +178,7 @@ describe("a daily copy that something overtakes", () => {
       state: "set-up",
       lastGood: null,
       problem: "refused",
+      incompleteItems: [],
       overdue: false,
       undeleted: false,
     });

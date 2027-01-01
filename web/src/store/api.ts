@@ -105,11 +105,13 @@ export async function saveLink({ url, replaces }: PasteTarget): Promise<SaveResu
 
   if (response.status === 409) return { kind: "overtaken" };
 
-  const { item } = await parsedBody(response, SavedItemResponseSchema);
+  const { item, unchanged } = await parsedBody(response, SavedItemResponseSchema);
 
   if (response.status === 201) return { kind: "item", change: "added", item };
 
-  return { kind: "item", change: refreshedOf(true, item.fetch) ? "refreshed" : "known", item };
+  const isRefreshed = unchanged !== true && refreshedOf(true, item.fetch);
+
+  return { kind: "item", change: isRefreshed ? "refreshed" : "known", item };
 }
 
 async function itemChanged(

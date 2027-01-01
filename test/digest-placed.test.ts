@@ -50,39 +50,62 @@ const links = (rows: Rows) =>
 
 const OTHERS = ["2 to 3", "3 to 2"];
 
+const outdated = (rows: Rows) =>
+  rows
+    .rows(
+      Link,
+      "select item_id as 'from', related_id as 'to' from related_items where reason_outdated order by 1, 2",
+    )
+    .map(({ from, to }) => `${String(from)} to ${String(to)}`);
+
 const PROVIDER = "insert into settings (id, provider) values (1, 'grok-bot');";
 
 it.each([
   {
-    name: "keeps them for another Digest of the same text",
+    name: "keeps them for another Digest of the same text, without their reasons, and asks for this Item only",
     generation: 1,
+    title: "Another",
+    left: ["1 to 2", "2 to 1", ...OTHERS],
+    withoutReason: ["1 to 2", "2 to 1"],
+    asked: 1,
+  },
+  {
+    name: "keeps them with their reasons, and asks nothing, for a Digest that says the same",
+    generation: 1,
+    title: "One",
     left: ["1 to 2", "2 to 1", ...OTHERS],
     asked: 0,
   },
   {
     name: "drops both links and asks again once the text was replaced",
     generation: 2,
+    title: "One",
     left: OTHERS,
     asked: 1,
   },
   {
     name: "drops both links and asks when the Item has no Digest yet",
     generation: 1,
+    title: "One",
     script: "delete from digests where item_id = 1;",
     left: OTHERS,
     asked: 1,
   },
-])("Related Items after a new Digest: $name", ({ generation, left, asked, script = "" }) =>
-  inLibrary(
-    async (db, rows) => {
-      const related = relatedAfterDigest(db, { itemId: 1, generation });
+])(
+  "Related Items after a new Digest: $name",
+  ({ generation, title, left, withoutReason = [], asked, script = "" }) =>
+    inLibrary(
+      async (db, rows) => {
+        const related = relatedAfterDigest(db, { itemId: 1, generation, title, keyPoints: [] });
 
-      assert.ok((await commit(db, { related })) !== null);
-      assert.deepEqual(links(rows), left.toSorted());
-      assert.equal(rows.rowCount("jobs", "kind = 'related_pick' and item_id = 1"), asked);
-    },
-    PROVIDER + "delete from jobs where item_id = 1;" + script,
-  ),
+        assert.ok((await commit(db, { related })) !== null);
+        assert.deepEqual(links(rows), left.toSorted());
+        assert.deepEqual(outdated(rows), withoutReason);
+        assert.equal(rows.rowCount("jobs", "kind = 'related_pick' and item_id = 1"), asked);
+        assert.equal(rows.rowCount("jobs", "kind = 'related_pick' and item_id <> 1"), 1);
+      },
+      PROVIDER + "delete from jobs where item_id = 1;" + script,
+    ),
 );
 
 const DIGEST = {

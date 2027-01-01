@@ -75,6 +75,7 @@
 
 ### Changed
 
+- When an Item gets another Digest that says something else, the reasons that Related Items gave for it no longer show, because they described the old one. The links stay, and the Item gets one new pick with new reasons. In `GET /api/v1/items/{id}`, the `reason` of a Related Item can now be `null`. Update an agent or script that reads it.
 - On a phone, the bar at the top and the tabs at the bottom slide away while you scroll down, and come back as soon as you scroll up. In the Reader the top bar does the same.
 - The library opens in one piece. Before, the notices and the waiting links arrived after the list and pushed it down.
 - A long library reacts faster on a slow device, because rows off screen are not drawn.
@@ -127,6 +128,19 @@
 
 ### Fixed
 
+- Deleting an Item no longer gives an agent token a place of its Daily budget back. A token with the `add` and `delete` scopes could save more new Items in a day than its budget, and Settings showed fewer than it had added.
+- A short link no longer stays under **Waiting links** after you saved the page it leads to. This works for short links that were opened after the update.
+- Settings no longer shows an older release of the Threadsift bot when an old report of the bot arrives late. After **Create token** in Bot setup it says "Not reported yet" until the bot reports with the new token.
+- The notice that sorting fails also appears when more than 2,000 other AI tasks ran in between.
+- Pages of a web app that names them after the `#`, such as `https://app.example/#/note/1`, are saved as Items of their own. The second page replaced the text of the first before. An Item saved before the update is found again by the link it was saved with.
+- A link that is only written another way, with `http`, a final slash, another order of the query or the phone address of Wikipedia, no longer makes a second Item. Threadsift opens the Item it holds and leaves its text and Digest as they are, and `POST /api/v1/items` then answers with `"unchanged": true`. Two such Items that you already have both stay. The Extension says when it left the text as it is.
+- A shared or listed link keeps a closing bracket that belongs to it, as in `https://en.wikipedia.org/wiki/Mercury_(planet)`.
+- An issue, a pull request or a file in a public GitHub repository is saved with its own text, where it got the README and the stars of its repository. To repair an Item saved before, save its link again. A page in a private repository is still saved as a link without text.
+- Short links of 13 more services, such as `amzn.to`, `goo.gl` and `spoti.fi`, are opened to the page they lead to before they are saved.
+- A page with more than 8 MiB of text is saved with its title only, and an Item that held a text keeps it. Before, the Export held such a text and a Restore dropped it without a word.
+- One stored text or image that is lost no longer stops every Export. The Export finishes and names the Items that miss a file. A Daily copy still counts as failed then, and says which Items it is about.
+- A library whose Items you deleted all takes a Restore again. Topics, Tags and the places of an import that no Item uses are cleared when the Restore starts.
+- `newest-notes.txt` in an Export says which folder holds the newest note of an Item that changed while the Export ran.
 - A screen reader no longer reads a saved text in another language with an English voice. The Reader and the library name the language of each new Digest and of the post it was made from, and say that the language is unknown for older Digests, Digests that a bot sent, comments and notes. Item answers of the API carry it in `digestLanguage` and `postLanguage`.
 - A long list of links is not lost when its page closes before the end. When you open Threadsift again in that browser, a card says how far it came and offers to send the rest.
 - **Delete** followed by closing or reloading the tab deletes the Item. Before, the delete was dropped without a word. Of two related Items that you delete just before that, the second can stay.

@@ -15,6 +15,7 @@ export const waitingLinks = sqliteTable(
     nextTryAt: integer("next_try_at"),
     claim: text("claim"),
     addedByToken: integer("added_by_token"),
+    leadsTo: text("leads_to"),
   },
   (table) => [
     check(

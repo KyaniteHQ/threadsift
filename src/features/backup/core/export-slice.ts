@@ -4,9 +4,14 @@ import {
   EXPORT_SLICE_BYTES,
   EXPORT_SLICE_ITEMS,
   ITEM_FILES_STREAM,
+  NO_STORED_FILES,
   tallyOf,
 } from "../../../core/contract/export-contract.ts";
-import type { ExportTally, PartialItem } from "../../../core/contract/export-contract.ts";
+import type {
+  ExportTally,
+  PartialItem,
+  StoredFiles,
+} from "../../../core/contract/export-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { ExportRow } from "../../../core/schema/schema.ts";
@@ -18,6 +23,7 @@ import type { TablePage } from "./export-pages.ts";
 import { recordFiles, takenBytes, takenFrom } from "./export-record-files.ts";
 import type { Taken } from "./export-record-files.ts";
 import { STREAMS } from "./export-records.ts";
+import { refuseEmptyStore, withStoredFiles } from "./export-stored-files.ts";
 import type { ZipFile } from "./zip.ts";
 
 const FIRST_PAGE_ROWS = 20;
@@ -40,6 +46,7 @@ interface Progress {
   readonly finished: ReadonlyArray<string>;
   readonly itemFiles: ReadonlyArray<ZipFile>;
   readonly itemCount: number;
+  readonly stored: StoredFiles;
   readonly partial: PartialItem | null;
   readonly full: boolean;
   readonly calls: number;
@@ -137,6 +144,7 @@ async function takeItemFiles(
     bytes: taken.usedBytes,
     itemFiles: [...progress.itemFiles, ...taken.files],
     itemCount: progress.itemCount + taken.count,
+    stored: withStoredFiles(progress.stored, taken.stored),
     partial: taken.partial,
     full: taken.full,
     calls: progress.calls + 1 + taken.count * ITEM_CALLS,
@@ -179,6 +187,7 @@ function startOf({
     finished: [],
     itemFiles: [],
     itemCount: 0,
+    stored: NO_STORED_FILES,
     full: false,
     calls: 0,
     ahead: new Map(),
@@ -190,6 +199,7 @@ function countedTally(tally: Readonly<ExportTally>, progress: Readonly<Progress>
     ...tally,
     openItems: tally.openItems + progress.openItems,
     partial: progress.partial,
+    stored: withStoredFiles(tally.stored, progress.stored),
   };
 }
 
@@ -249,6 +259,8 @@ export async function buildSlice(
     spent: { used: progress.bytes, calls: progress.calls },
   });
 
+  if (ended.quietAfter !== null) refuseEmptyStore(ended.stored);
+
   return {
     files: [...files, ...ended.files],
     stream: CHANGES_STREAM,
@@ -258,6 +270,7 @@ export async function buildSlice(
       changes: ended.changes,
       unfinished: ended.unfinished,
       refused: ended.refused,
+      stored: ended.stored,
     },
     finished: ended.quietAfter !== null,
     quietAfter: ended.quietAfter,

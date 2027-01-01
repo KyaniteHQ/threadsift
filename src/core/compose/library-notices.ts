@@ -1,4 +1,4 @@
-import { desc, min, sql } from "drizzle-orm";
+import { desc, min, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import { newAccessReads } from "../../features/access/core/new-access.ts";
@@ -27,7 +27,7 @@ import type { Database, RowsOf } from "../kernel/database.ts";
 import { evenIfOvertaken } from "../kernel/guards.ts";
 import type { Ports } from "../kernel/ports.ts";
 import { providerSet } from "../kernel/provider-saved.ts";
-import { among, keptLongEnough } from "../kernel/sql-expressions.ts";
+import { among, inArray, keptLongEnough } from "../kernel/sql-expressions.ts";
 import { holdsNoRestore } from "../library-hold/restore-hold.ts";
 import { jobOpen } from "../schema/job-tables.ts";
 import {
@@ -43,22 +43,30 @@ type NoticePorts = Pick<Ports, "config" | "crypto" | "db" | "secrets">;
 
 const FAILED_IN_A_ROW = 3;
 
-const TASKS_READ = 2000;
-
 const SEEN = "seen/";
 
 const seen = (notice: DismissNotice["notice"]) => `${SEEN}${notice}`;
 
 function sortingRead(db: Database) {
-  const recent = sql`${aiTasks.id} > (select max(${aiTasks.id}) from ${aiTasks}) - ${TASKS_READ}`;
   const failed = sql`${aiTasks.state} = 'failed' and ${among(aiTasks.refusal, AiRefusalSchema.options)}`;
+
+  const newestOf = (kind: (typeof SORTING)[number]) =>
+    inArray(
+      aiTasks.id,
+      db
+        .select({ id: aiTasks.id })
+        .from(aiTasks)
+        .where(
+          sql`${aiTasks.kind} = ${kind} and ${providerSet()} and (${aiTasks.state} = 'done' or (${failed}))`,
+        )
+        .orderBy(desc(aiTasks.id))
+        .limit(FAILED_IN_A_ROW),
+    );
 
   return db
     .select({ id: aiTasks.id, kind: aiTasks.kind, state: aiTasks.state })
     .from(aiTasks)
-    .where(
-      sql`${recent} and ${providerSet()} and ${among(aiTasks.kind, SORTING)} and (${aiTasks.state} = 'done' or (${failed}))`,
-    )
+    .where(or(...SORTING.map((kind) => newestOf(kind))))
     .orderBy(desc(aiTasks.id));
 }
 

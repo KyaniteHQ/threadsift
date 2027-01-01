@@ -5,13 +5,12 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 ## Before the release candidate
 
 1. **Finish the one baseline of the migrations.** The code holds several migrations and serves no older build. What is open changes the schema or the Export, so make it one change, because any new migration makes every earlier Export impossible to restore. It rewrites the migration records of every real database, so it needs the owner's yes, and a fresh Export has to restore before the old one is thrown away.
-   - Give an agent token a stored count of the Items it added today, and let the Daily budget read it. Today a token that may also delete gets a place back for each Item it added and then deletes (`agent-token-budget.ts`). Then drop that limit from [the security model](docs/architecture/security-model.md).
    - List the file passes in the Export manifest, so Restore refuses a forged pass folder.
    - Let `digest_x_posts` reference `items` instead of `digests`. Today a removal of a Kept comment deletes the Digest and these rows with it, and a refresh of an Item without a Digest writes none. When X later removes a quoted post that such an Item no longer shows, a Highlight that lost its place can keep the quoted words.
    - Add an index on `items` (`opened`, `saved_at`, `id`). Today the To read list goes through the opened Items to find the new ones.
    - Add a check to the gate that fails when `migrations/meta` holds more than one snapshot.
 
-   **Done when** both targets migrate a populated database, a word search finds its Item, and a token that deletes an Item it added today gets no place back.
+   **Done when** both targets migrate a populated database and a word search finds its Item.
 
 2. **Publish the read-only demo** at `https://demo.threadsift.app/`, so people can try it without an install. It has its own database and files, an owner key and no Provider.
    - Name the demo in the X developer app description first, and check X's policy on the oEmbed check.
@@ -24,7 +23,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 
 3. **Release candidate** `v1.0.0-rc.1`. It does not wait for the landing page.
    - Let the bot's script look for an update when it gets a ping. Once the Bot reports that version, a release sends the ping instead of a Digest task for a sample text whose answer is thrown away.
-   - Fix four faults of the bot's script and skill in that same bot release (`bot/scripts/threadsift.sh` and the skill): a task that closed while the bot worked does not start the next one, `update` deletes its pending mark before the update is certain, a late report of an older install replaces a newer one, and a revoked token raises no alert. Teach the skill the kind `tidy` and drop `kindForBot`, which sends it as `proposals` now. Move the script to the addresses under `/api/v1` and drop `BOT_ADDRESSES`, which answers its three old ones. Take the kinds `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, and the `summary` of its example Digest, out of the skill. Teach it that a search with `search.close` true holds only close matches.
+   - Fix three faults of the bot's script and skill in that same bot release (`bot/scripts/threadsift.sh` and the skill): a task that closed while the bot worked does not start the next one, `update` deletes its pending mark before the update is certain, and a revoked token raises no alert. Teach the skill the kind `tidy` and drop `kindForBot`, which sends it as `proposals` now. Move the script to the addresses under `/api/v1` and drop `BOT_ADDRESSES`, which answers its three old ones. Take the kinds `topic_overview`, `proposals`, `topic_proposals` and `disagreement_proposals`, and the `summary` of its example Digest, out of the skill. Teach it that a search with `search.close` true holds only close matches.
    - Then publish the Bot template by [Publish the template](bot/README.md#publish-the-template). It changes the owner's Bot, so it needs his yes.
    - Tag, update the demo and run the live check on that commit.
    - On real Providers: one Digest and one pick of Related Items each; one X link through each reader; one web page through the Extension in Chrome and in Firefox.
