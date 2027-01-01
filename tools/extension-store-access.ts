@@ -2,7 +2,9 @@ import { createHmac, createSign, randomUUID } from "node:crypto";
 
 import { z } from "zod";
 
+import { errnoCodeOf } from "../src/core/kernel/failure-log.ts";
 import { parsedJson } from "./answer-json.ts";
+import { messageOf } from "./extension-files.ts";
 import { describeAnswer } from "./extension-store-error.ts";
 import type { ErrorAnswer } from "./extension-store-error.ts";
 import { ReleaseError } from "./release-versions.ts";
@@ -129,7 +131,11 @@ interface StoreAnswer extends ErrorAnswer {
   readonly ok: boolean;
 }
 
-export async function attempted(call: Readonly<StoreCall>): Promise<StoreAnswer> {
+function callName(call: Readonly<StoreCall>): string {
+  return `${call.store}: ${call.method ?? "GET"} ${new URL(call.url).pathname}`;
+}
+
+async function fetched(call: Readonly<StoreCall>): Promise<StoreAnswer> {
   const response = await fetch(call.url, {
     method: call.method ?? "GET",
     headers: call.headers,
@@ -140,10 +146,23 @@ export async function attempted(call: Readonly<StoreCall>): Promise<StoreAnswer>
   return { status: response.status, ok: response.ok, text: await response.text() };
 }
 
+export async function attempted(call: Readonly<StoreCall>): Promise<StoreAnswer> {
+  try {
+    return await fetched(call);
+  } catch (error) {
+    const reason = error instanceof Error && error.cause !== undefined ? error.cause : error;
+
+    throw new ReleaseError(
+      `${callName(call)} got no answer: ${messageOf(reason) || errnoCodeOf(reason)}`,
+      {
+        cause: error,
+      },
+    );
+  }
+}
+
 export function refusal(call: Readonly<StoreCall>, answer: Readonly<StoreAnswer>): ReleaseError {
-  return new ReleaseError(
-    `${call.store}: ${call.method ?? "GET"} ${new URL(call.url).pathname} answered ${describeAnswer(answer)}`,
-  );
+  return new ReleaseError(`${callName(call)} answered ${describeAnswer(answer)}`);
 }
 
 async function answered(call: Readonly<StoreCall>): Promise<StoreAnswer> {
