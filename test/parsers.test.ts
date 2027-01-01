@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
 import { catalogKey } from "../src/core/contract/catalog-key.ts";
-import { readArticle, readTitle } from "../src/core/kernel/article.ts";
+import { readArticle, readSuppliedPage, readTitle } from "../src/core/kernel/article.ts";
 import { PageUnreadable } from "../src/core/kernel/page-unreadable.ts";
 
 const PARAGRAPH =
@@ -141,6 +141,37 @@ describe("the parsers turn literal input into the values the library stores", ()
 
     assert.ok(postText.includes("Last row"));
     assert.ok(postText.length <= page.length, String(postText.length));
+  });
+
+  it("writes raised and lowered text, line breaks in cells and drawings without tags", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<p>10<sup>-12</sup> and H<sub>2</sub>O, the XVIII<sup>e</sup> century.<sup><a href="https://example.com/n(3)">3</a></sup></p>
+      <p>Wow!<sup><a href="https://example.com/wow">[a]</a></sup> C<sub>V</sub>, e<sup>2πi</sup>, MATLAB<sup>®</sup>, note<sup>*</sup> and star<sup>*</sup></p>
+      <p>Price<sup>without tax</sup>until May. Write <code>&lt;sup&gt;1&lt;/sup&gt;</code>.</p>
+      <table><tr><th>Name</th><th>Use</th></tr><tr><td>INT<br>INTEGER<br><code>a&lt;br&gt;b</code></td><td>Counts</td></tr></table>
+      <p>See this.</p><svg viewBox="0 0 500 150"><title>Growth &amp; loss</title><g><text>2025</text><text>2026</text></g></svg>
+      <p>${PARAGRAPH}</p></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    for (const shown of [
+      "10⁻¹² and H₂O, the XVIIIᵉ century.[³](<https://example.com/n(3)>)",
+      "Wow!\u2060[\\[a\\]](<https://example.com/wow>) C\\_V, e^(2πi), MATLAB®, note\\* and star\\*",
+      "Price without tax until May. Write `<sup>1</sup>`.",
+      "| INT INTEGER `a<br>b` | Counts |",
+      "\n\nGrowth \\& loss · 2025 · 2026\n\n",
+    ]) {
+      assert.ok(postText.includes(shown), `${shown}\n${postText}`);
+    }
+  });
+
+  it("writes raised text, a line break and a drawing without text of a sent page without tags", () => {
+    const markdown =
+      '| Area | Note |\n| --- | --- |\n| 5 m<sup>2</sup> | a<br>b |\n\n<svg viewBox="0 0 9 9"><path d="M0 0h4"></path></svg>';
+    const { postText } = readSuppliedPage({ markdown, title: "Areas" });
+
+    assert.equal(postText, "| Area | Note |\n| --- | --- |\n| 5 m² | a b |\n\n\\[Drawing\\]");
   });
 
   it("reads the date of an article whose time zone has no colon", async () => {

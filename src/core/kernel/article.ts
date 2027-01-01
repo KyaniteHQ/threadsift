@@ -15,6 +15,7 @@ import { shortened } from "../contract/shortened.ts";
 import type { SuppliedPage } from "../contract/supplied-page.ts";
 import { articleWordCount } from "../contract/text-projection.ts";
 import { MarkdownImageSchema, imagesIn } from "./markdown-images.ts";
+import { withoutTags } from "./markdown-tags.ts";
 import { PageUnreadable } from "./page-unreadable.ts";
 
 const ArticleReadingSchema = z.object({
@@ -167,14 +168,14 @@ export async function readArticle(html: string, url: string): Promise<ArticleRea
   return assembled({
     title: pageTitle === "" ? shortened(collapsed(result.title), MAX_ARTICLE_TITLE) : pageTitle,
     author: result.author,
-    postText: (result.contentMarkdown ?? "").trim(),
+    postText: withoutTags(result.contentMarkdown ?? "").trim(),
     words: result.wordCount,
     postedAt: postedAtOf(result.published),
   });
 }
 
 export function readSuppliedPage(page: SuppliedPage): ArticleReading {
-  const postText = page.markdown.trim();
+  const postText = withoutTags(page.markdown).trim();
 
   return assembled({
     title: collapsed(page.title),

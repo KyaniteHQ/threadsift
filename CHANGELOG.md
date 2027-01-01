@@ -134,6 +134,7 @@
 ### Fixed
 
 - Articles from older sites show their letters correctly when only the HTML names the character set. Dates such as `+0300`, `2027-01-01 14:36:00+03:00` and `2026/03/04` are read. Embedded YouTube playlists and videos that load late stay as links.
+- Raised and lowered text, line breaks in table cells and drawings of an article are shown as plain text, such as `10¹²`, `H₂O` and `XVIIIᵉ`, where the Reader showed their HTML tags. A drawing shows its title and labels. An Item saved before shows this after its next refresh, and a Highlight across such a place can then be marked as no longer found.
 - A table with merged cells, as on Wikipedia and in manuals, is shown as a table, where the Reader showed its HTML source. An Item saved before shows it after its next refresh, and a Highlight in such a table can then be marked as no longer found. A page sent by the Extension gets it with the next store version.
 - A page with too many elements to read, such as the Wikipedia article “United States”, keeps its title and says that it is too large. Saving a removed YouTube video again keeps its title. The robot checks of Anubis, go-away and AWS WAF, and one titled “Verify You’re Human”, are recognised.
 - A GitHub discussion is saved with its text, also when GitHub moves it to the organization's address. A Gist no longer names an account number as its author.
