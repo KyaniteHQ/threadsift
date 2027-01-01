@@ -163,6 +163,15 @@
   &[data-demo] .it-facts {
     padding-inline-start: 0;
   }
+  .it-rest {
+    display: block;
+  }
+  :is(.it-when, .it-fact) {
+    margin-inline-end: var(--s2);
+  }
+  .it-fact ~ .it-fact {
+    display: inline-block;
+  }
   .it-title {
     margin-block-start: var(--s1);
   }
