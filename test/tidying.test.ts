@@ -116,10 +116,16 @@ describe("a Tidying", () => {
         id,
         caller: null,
         items: 6,
-        topicsJoined: 2,
-        groupsMoved: 1,
-        tagsJoined: 1,
-        tagsDropped: 1,
+        topics: [
+          { from: ["Rust"], to: "Programming languages" },
+          { from: ["编程语言"], to: "Programming languages" },
+        ],
+        moves: [{ items: 2, topic: "AI agents" }],
+        tags: [
+          { from: ["rustlang"], to: "Rust" },
+          { from: ["maps"], to: null },
+        ],
+        corrected: [],
       },
     ]);
     assert.equal(await library.tidy({ tags: [["clouds", null]] }), id);
@@ -333,6 +339,54 @@ describe("a Tidying of more Tags than one AI request holds", () => {
     }
 
     assert.equal(seen.size, SPARE_TAGS);
+  });
+});
+
+const dismissed = async (notice: "corrected" | "tidied", at: number) => {
+  const { status } = await library.instance.send("POST", "/api/library-notices/dismiss", {
+    notice,
+    at,
+  });
+
+  assert.equal(status, 204);
+};
+
+const shownIds = async () => (await library.shown()).map(({ id }) => id);
+
+const corrected = async (title: string) => {
+  await library.correcting([{ id: 5, revision: await library.revision(5), title }]);
+};
+
+describe("the notice of a Tidying", () => {
+  it("stays away once dismissed, with every older one, and the next one shows", async () => {
+    const first = await renamed("Weather", "Beta");
+    const second = await renamed("Beta", "Gamma");
+
+    await corrected("Cloud map");
+    assert.deepEqual(
+      (await library.shown()).map(({ caller, corrected: items }) => [caller, items]),
+      [
+        ["Shell agent", [{ id: 5, title: "Cloud map" }]],
+        [null, []],
+      ],
+    );
+
+    const agent = second + 1;
+
+    await dismissed("tidied", second);
+    assert.deepEqual(await shownIds(), [agent]);
+    await dismissed("tidied", first);
+    assert.deepEqual(await shownIds(), [agent]);
+    await dismissed("corrected", agent);
+    assert.deepEqual(await shownIds(), []);
+    assert.equal(await library.undone(second), 1);
+    assert.deepEqual(await shownIds(), []);
+
+    const next = await renamed("Gamma", "Delta");
+
+    assert.deepEqual(await shownIds(), [next]);
+    await corrected("Rain map");
+    assert.deepEqual(await shownIds(), [next + 1, next]);
   });
 });
 
