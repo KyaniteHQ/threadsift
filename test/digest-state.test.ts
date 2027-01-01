@@ -19,7 +19,7 @@ import { wokenCallerDigests } from "../src/core/digest-state/digest-waiting.ts";
 import { itemsTagged } from "../src/core/digest-state/item-tags.ts";
 import { digestSupplied } from "../src/core/digest-state/supplied-digest.ts";
 import { guardHolds } from "../src/core/kernel/guards.ts";
-import { digests, items } from "../src/core/schema/schema.ts";
+import { digests, items, suppliedDigests } from "../src/core/schema/schema.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
 import { storedItem } from "./reading-fixtures.ts";
 import { DIGEST } from "./x-thread-client.ts";
@@ -133,6 +133,19 @@ describe("the state of the Digests", () => {
     const id = rows().count("select id as n from supplied_digests");
 
     assert.deepEqual([await opens(null), await opens(id), await opens(id + 1)], [1, 0, 1]);
+  });
+
+  it("keeps only the last Digest that callers sent for an Item", async () => {
+    const itemId = await storedItem(stored.db);
+
+    await supplied(itemId);
+    await stored.db.batch(
+      digestSupplied(stored.db, eq(items.id, itemId), { ...DIGEST, title: "Sent again" }),
+    );
+    assert.deepEqual(
+      await stored.db.select({ title: suppliedDigests.title }).from(suppliedDigests),
+      [{ title: "Sent again" }],
+    );
   });
 
   it("counts a Digest of an older text as current, but not one of a text that is still to be saved", async () => {
