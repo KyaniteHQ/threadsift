@@ -103,7 +103,7 @@ export function logFailure<const Given extends Fields>(
   fields: LogFields<Given>,
   cause: unknown,
 ): void {
-  writeFailure(event, fields, cause);
+  reportFailure({ event, fields }, cause);
 }
 
 interface FailureLine<Given extends Fields> {
