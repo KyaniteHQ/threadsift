@@ -136,6 +136,7 @@
 ### Fixed
 
 - Settings shows for a day why an Export failed or was deleted, or until you start a new one or delete the message. Before, the reason was gone after about 12 minutes, so you rarely saw that the nightly check had deleted an Export.
+- The API description is right about two answers: a full daily budget can still have room for a batch with fewer new links, and a Topic or Tag that loses its last Item is no longer listed.
 - A thread on X read through the X API keeps the follow-up posts of its author. It lost all of them without a word when the post had more than about 60 replies, or when the author had answered more than 100 times. Threadsift now asks for the author's posts first, says when the limit cut them off, and a cut refresh no longer replaces follow-up posts that you already have. Save an affected link again to get the missing posts.
 - Articles from older sites show their letters correctly when only the HTML names the character set. Dates such as `+0300`, `2027-01-01 14:36:00+03:00` and `2026/03/04` are read. Embedded YouTube playlists and videos that load late stay as links.
 - A table with merged cells, as on Wikipedia and in manuals, is shown as a table, where the Reader showed its HTML source. An Item saved before shows it after its next refresh, and a Highlight in such a table can then be marked as no longer found. A page sent by the Extension gets it with the next store version.
