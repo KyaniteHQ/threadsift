@@ -178,7 +178,7 @@ export function hasModifier({
   return metaKey || ctrlKey || shiftKey || altKey;
 }
 
-export function useInternalLink(open: () => void) {
+export function useInternalLink(open: (event: MouseEvent<HTMLAnchorElement>) => void) {
   return useCallback(
     (event: MouseEvent<HTMLAnchorElement>) => {
       if (event.button !== 0 || hasModifier(event)) {
@@ -186,7 +186,7 @@ export function useInternalLink(open: () => void) {
       }
 
       event.preventDefault();
-      open();
+      open(event);
     },
     [open],
   );

@@ -70,6 +70,15 @@ A delete waits 8 seconds in the tab before the Instance hears of it, so no delet
 - **Copy** in the box gives the words that the Highlight would hold, because the text of the range also holds the label of a fold button and hidden words.
 - A folded code block goes into a Highlight with its hidden lines.
 - WebKit empties the selection when the focus moves into the box, so an empty selection closes the box only while the focus is outside it.
+- A Highlight holds a place in the text that the Instance projects, so `projectDom` must read the same text from the page. What the Reader adds to a post, such as the line above a code block or the name of a box, is a button, an `input` or carries `data-projection-ignore`. What it draws in another form stays in the page: the `[!NOTE]` of a box is hidden and still counts. `reader-text.test.ts` compares both sides, so add each new form there.
+- `CodeText` cuts the coloured code where a Highlight starts or ends.
+
+## Code, boxes and links in a post
+
+- `Block` in `PostTextComponents` is the one place where the language of a code block chooses how it is drawn.
+- `sugar-high` loads with the first code block that names a language. The Reader draws from its tokens, never from its HTML. Code stays plain when the tokens do not add up to it, when it is longer than `COLORED_MAX` and when the chunk does not load.
+- The fetcher stores a box of an article as `> [!kind] Title`, always with a title, and GitHub writes `> [!NOTE]` alone. `rehypeCallouts` takes any kind with a title and the five kinds of GitHub without one. A post on X keeps the characters as written.
+- A link such as `#install` goes to the heading with that GitHub slug in the same post, and the address does not change, because a fragment would be a new place in the app. When the post has no such heading, the words are drawn without a link.
 
 ## Notes
 

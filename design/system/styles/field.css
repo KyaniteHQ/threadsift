@@ -18,6 +18,10 @@
   --warn: light-dark(#a01c2a, #ff9aa5);
   --signal: light-dark(#2f7a1c, #c6f19d);
   --signal-track: light-dark(#cdd5c6, #364a32);
+  --code-keyword: light-dark(#6a2f6e, #e3b5e6);
+  --code-string: light-dark(#2a5810, #b9e08e);
+  --code-type: light-dark(#7c3c08, #f5c28c);
+  --code-name: light-dark(#1a4f65, #9dd0e4);
   --highlight: #c6f19d;
   --on-highlight: #0f1f10;
   --highlight-flash: light-dark(color-mix(in srgb, var(--highlight) 50%, transparent), #33502a);

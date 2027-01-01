@@ -64,8 +64,86 @@
 .md li + li {
   margin-top: 0.4em;
 }
-.md [data-task-box] {
-  font-kerning: none;
+.md .task-box {
+  position: relative;
+  width: 1em;
+  height: 1em;
+  margin-inline: 0 0.5em;
+  border: var(--ctl-hw) solid var(--ctl-line);
+  border-radius: var(--r-mark);
+  appearance: none;
+  background: none;
+  vertical-align: -0.13em;
+}
+.md .task-box:checked {
+  border-color: var(--acc-ink);
+  background: var(--acc-ink);
+}
+.md .task-box:checked::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 8%;
+  left: 32%;
+  width: 30%;
+  height: 62%;
+  border: solid var(--reader-bg);
+  border-width: 0 0.13em 0.13em 0;
+  rotate: 42deg;
+}
+.md ul > .task-list-item {
+  list-style-type: "";
+}
+.md ul > .task-list-item .task-box {
+  margin-inline-start: -1.5em;
+}
+.md [data-callout] {
+  --callout: var(--callout-note);
+  padding: var(--s3) var(--s4);
+  border: var(--hw) solid var(--callout);
+  border-radius: var(--r1);
+  font-size: 1em;
+}
+.md [data-callout="tip"] {
+  --callout: var(--callout-tip);
+}
+.md [data-callout="important"] {
+  --callout: var(--callout-important);
+}
+.md [data-callout="warning"] {
+  --callout: var(--callout-warning);
+}
+.md [data-callout="caution"] {
+  --callout: var(--callout-caution);
+}
+.callout-head {
+  display: flex;
+  gap: var(--s2);
+  margin-bottom: var(--s1);
+  color: var(--callout);
+  font-family: var(--f-ui);
+  font-weight: var(--w-ctl);
+}
+.md .callout-alone + * {
+  margin-top: 0;
+}
+.callout-kind,
+.callout-kind > mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s2);
+}
+.callout-kind > mark {
+  line-height: normal;
+}
+.callout-kind {
+  height: 1lh;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.callout-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .md blockquote {
   padding-inline-start: 1.3em;
@@ -114,6 +192,71 @@
   --fade-to: var(--surface-2);
   margin: 0;
 }
+.md .code .sxw[data-clipped-end]::after {
+  border-start-end-radius: 0;
+}
+.code-head {
+  border-radius: var(--r1) var(--r1) 0 0;
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: var(--f-ui);
+  font-size: var(--t-label);
+  line-height: var(--lh-label);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.md .code-head .fld-err {
+  margin: 0;
+}
+.code-head .fld-err:not(:empty) {
+  padding: var(--s3) var(--s4);
+}
+.code-bar {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+}
+.code-lang {
+  flex: 1;
+  min-width: 0;
+  padding-inline-start: var(--s4);
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.code-act {
+  flex: none;
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0 var(--s3);
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-weight: var(--w-ctl);
+  white-space: nowrap;
+}
+.code-act:last-child {
+  padding-inline-end: var(--s4);
+}
+.code-act[aria-pressed="true"] {
+  text-decoration: underline 2px;
+  text-underline-offset: 0.28em;
+}
+.code-act:active {
+  background: var(--press);
+}
+.app .code-act:focus-visible {
+  outline-offset: -4px;
+}
+@media (hover: hover) {
+  .code-act:hover {
+    background: var(--press);
+  }
+}
+.code:not([data-wrapped], :has(> .sxw[data-wide])) .code-wrap {
+  display: none;
+}
 .md pre {
   --code-pad-y: var(--s4);
   --code-pad-x: var(--s4);
@@ -126,10 +269,36 @@
   font-size: var(--t-code);
   line-height: var(--lh-code);
 }
+.md .code pre {
+  padding-top: 0;
+  border-radius: 0 0 var(--r1) var(--r1);
+}
 .md pre code {
   font-family: inherit;
   overflow-wrap: normal;
   white-space: pre;
+}
+.md .code[data-wrapped] code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.code-keyword {
+  color: var(--code-keyword);
+}
+:is(.code-string, .code-added) {
+  color: var(--code-string);
+}
+.code-type {
+  color: var(--code-type);
+}
+.code-name {
+  color: var(--code-name);
+}
+.code-comment {
+  color: var(--muted);
+}
+.code-removed {
+  color: var(--warn);
 }
 .md .rd-pasted {
   padding: 0;
@@ -140,7 +309,7 @@
   white-space: pre-wrap;
 }
 .md .code.folded pre {
-  max-height: calc(var(--t-code) * var(--lh-code) * var(--code-fold-lines) + var(--code-pad-y) * 2);
+  max-height: calc(var(--t-code) * var(--lh-code) * var(--code-fold-lines) + var(--code-pad-y));
   overflow-y: hidden;
   -webkit-mask-image: linear-gradient(to bottom, #000 75%, transparent);
   mask-image: linear-gradient(to bottom, #000 75%, transparent);

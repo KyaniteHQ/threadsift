@@ -81,6 +81,16 @@ export const TEXT_NOT_REMOVED = {
 export const NO_README = "This repository has no Markdown README.";
 export const GITHUB_TOPICS_LABEL = "Topics on GitHub";
 export const FOLD_HIDE = "Show fewer lines";
+export const WRAP_LINES = "Wrap lines";
+export const CODE_COPY_FAILED = "The browser blocked copying. Copy the selected code.";
+export const TASK_LABEL = "Task";
+export const CALLOUT_NAMES = {
+  note: "Note",
+  tip: "Tip",
+  important: "Important",
+  warning: "Warning",
+  caution: "Caution",
+} as const;
 const READ_ONE = "The agent didn’t read the saved comment.";
 const READ_MANY = "The agent read {read} of the {count} saved comments.";
 

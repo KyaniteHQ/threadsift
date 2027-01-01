@@ -39,6 +39,7 @@
     "aws4fetch": "1.0.20",
     "defuddle": "catalog:",
     "drizzle-orm": "0.45.4",
+    "github-slugger": "2.0.0",
     "hono": "5.0.6",
     "linkedom": "0.18.15",
     "react": "19.3.1",
@@ -47,6 +48,7 @@
     "remark-parse": "11.0.0",
     "remark-rehype": "11.1.2",
     "sharp": "0.35.6",
+    "sugar-high": "2.9.1",
     "turndown": "7.2.5",
     "unified": "11.0.5",
     "zod": "catalog:"
