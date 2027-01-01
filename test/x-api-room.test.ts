@@ -4,11 +4,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { z } from "zod";
 
-import { DAY_MS } from "../src/core/contract/time-units.ts";
+import { DAY_MS, HOUR_MS } from "../src/core/contract/time-units.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
 import { ROOT_ID, lookup, post, searchPage } from "./x-api-fixtures.ts";
+import { insertedXItem, xAddressOf } from "./x-intake-fixtures.ts";
 
 const LINKS = 5;
 
@@ -50,11 +51,12 @@ afterEach(async () => {
   await server.stop();
 });
 
-const reads = () =>
+const reads = (except = 0) =>
   instance.database.rows(
     ReadSchema,
-    "select state, wait_reason, next_attempt_at - ? as due_in, x_note, fetch_result from jobs join items on items.id = item_id where jobs.kind = 'fetch'",
+    "select state, wait_reason, next_attempt_at - ? as due_in, x_note, fetch_result from jobs join items on items.id = item_id where jobs.kind = 'fetch' and items.id <> ?",
     Date.now(),
+    except,
   );
 
 const spentToday = (micros: number) => {
@@ -63,6 +65,29 @@ const spentToday = (micros: number) => {
     new Date().toISOString().slice(0, "YYYY-MM-DD".length),
     micros,
   );
+};
+
+const otherReadWithAnswers = () => {
+  const statusId = String(BigInt(ROOT_ID) + 900n);
+  const itemId = insertedXItem(instance, statusId);
+  const now = Date.now();
+
+  instance.database.exec(
+    "insert into jobs (kind, item_id, address, state, attempts, stale_requeues, next_attempt_at, claim_expires) values ('fetch', ?, ?, 'running', 0, 0, ?, ?)",
+    itemId,
+    xAddressOf(statusId),
+    now,
+    now + HOUR_MS,
+  );
+  instance.database.exec(
+    "insert into x_api_answers (job_id, position, request, answer) select max(id), 0, '{}', '{}' from jobs",
+  );
+  instance.database.exec(
+    "insert into x_api_item_spend (item_id, day, micros) select item_id, ?, 35000 from jobs",
+    new Date(now).toISOString().slice(0, "YYYY-MM-DD".length),
+  );
+
+  return itemId;
 };
 
 it("reads every post in full once the searches that held the day's room have ended", async () => {
@@ -101,12 +126,17 @@ it("reads every post in full once the searches that held the day's room have end
   );
 });
 
-it("does not wait for room that no running read will free", async () => {
+it.each([
+  { others: "no other read runs", running: false },
+  { others: "the other read has its answers and waits for no more", running: true },
+])("does not wait for room that nothing will free when $others", async ({ running }) => {
   endSearches();
   assert.equal(
     (await instance.send("PUT", "/api/settings/x-api", { token: "synthetic" })).status,
     200,
   );
+  const other = running ? otherReadWithAnswers() : undefined;
+
   spentToday(2_700_000);
 
   const url = `https://x.com/reader_one/status/${ROOT_ID}`;
@@ -114,12 +144,12 @@ it("does not wait for room that no running read will free", async () => {
   assert.equal((await instance.send("POST", "/api/v1/items", { url })).status, 201);
   await until(
     "the read has ended",
-    reads,
+    () => reads(other),
     (rows) => rows.every(({ state }) => state === "done"),
     10_000,
   );
   assert.deepEqual(
-    reads().map(({ x_note, fetch_result }) => [x_note, fetch_result]),
+    reads(other).map(({ x_note, fetch_result }) => [x_note, fetch_result]),
     [[null, "ok"]],
   );
 });

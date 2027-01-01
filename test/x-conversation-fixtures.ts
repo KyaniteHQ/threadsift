@@ -67,13 +67,14 @@ function searched(conversation: ReadonlyArray<XPost>, url: Readonly<URL>) {
     ? []
     : [...authors].map((id) => user(id, id === AUTHOR_ID ? AUTHOR : `reader${id}`));
 
+  const expanded = url.searchParams.get("expansions")?.split(",") ?? [];
   const named = url.searchParams.get("tweet.fields")?.includes("in_reply_to_user_id") === true;
 
   return searchPage(
     page.map((each) => post(named ? each : { ...each, repliedToUser: undefined })),
     users,
     from + size < found.length ? String(from + size) : null,
-    page.flatMap(({ mediaKeys = [] }) =>
+    (expanded.includes("attachments.media_keys") ? page : []).flatMap(({ mediaKeys = [] }) =>
       mediaKeys.map((key) => ({ media_key: key, type: "video" })),
     ),
   );

@@ -6,11 +6,14 @@ import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts
 import { chargeOf, meteredGet } from "../src/features/x/core/x-api-metered.ts";
 import { itemSpentOn, reserved, spentOn, utcDayOf } from "../src/features/x/core/x-api-spend.ts";
 import { Instance } from "./instance.ts";
-import { ROOT_ID, lookup, photo, post } from "./x-api-fixtures.ts";
+import { ROOT_ID, lookup, post } from "./x-api-fixtures.ts";
 
 const QUOTED = "1900000000000000001";
 
-const shown = (key: string) => photo(key, "https://pbs.twimg.com/media/a.jpg");
+const shown = (key: string, type: "photo" | "video" | "animated_gif") => ({
+  media_key: key,
+  type,
+});
 
 const answered = (status: number, text: string) => ({ kind: "answered", status, text }) as const;
 
@@ -141,19 +144,24 @@ describe("what one X API request counts", () => {
   });
 
   it("counts each picture, GIF and video of an answer once, beside its posts and users", () => {
-    const root = { id: ROOT_ID, quotes: QUOTED, mediaKeys: ["3_1", "3_2", "3_3", "3_4"] };
+    const root = { id: ROOT_ID, quotes: QUOTED, mediaKeys: ["3_1", "16_2"] };
     const text = JSON.stringify(
       lookup(post(root), {
-        tweets: [post({ id: QUOTED, mediaKeys: ["3_4", "7_5"] })],
-        media: ["3_1", "3_2", "3_3", "3_4", "3_4", "7_5"].map((key) => shown(key)),
+        tweets: [post({ id: QUOTED, mediaKeys: ["3_1", "7_3"] })],
+        media: [
+          shown("3_1", "photo"),
+          shown("16_2", "animated_gif"),
+          shown("3_1", "photo"),
+          shown("7_3", "video"),
+        ],
       }),
     );
 
     assert.deepEqual(chargeOf(lookupPrice, answered(200, text)), {
-      micros: 2 * 5000 + 10_000 + 5 * 5000,
+      micros: 2 * 5000 + 10_000 + 3 * 5000,
       posts: 2,
       users: 1,
-      media: 5,
+      media: 3,
     });
   });
 });

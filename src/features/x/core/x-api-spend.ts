@@ -1,20 +1,20 @@
-import { and, eq, gt, gte, ne, sql } from "drizzle-orm";
+import { and, eq, gt, gte, isNull, ne, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { X_API_BUDGET_WAIT } from "../../../core/contract/job-contract.ts";
 import { maxSpendBefore } from "../../../core/contract/x-api-contract.ts";
 import type { XApiResources } from "../../../core/contract/x-api-contract.ts";
 import { holding } from "../../../core/jobs/job-rows.ts";
-import { fetchRunning, wokenWaits } from "../../../core/jobs/job-waiting.ts";
+import { wokenWaits } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import {
   answeringRefusal,
   evenIfOvertaken,
-  guardHolds,
   guardedBatch,
   insertGuard,
 } from "../../../core/kernel/guards.ts";
-import { xApiItemSpend, xApiSpend } from "../../../core/schema/schema.ts";
+import { jobIs } from "../../../core/schema/job-tables.ts";
+import { jobs, xApiAnswers, xApiItemSpend, xApiSpend } from "../../../core/schema/schema.ts";
 import { callEnded, callOpened } from "./x-api-answers.ts";
 import type { CallEnd, PaidCall } from "./x-api-answers.ts";
 
@@ -56,14 +56,15 @@ export function itemPaid(itemId: number | Readonly<SQLWrapper>, since?: string) 
   return sql`exists (select 1 from ${xApiItemSpend} where ${paid})`;
 }
 
-export function otherReadRuns(db: Database, itemId: number, day: string): Promise<boolean> {
-  const others = and(
-    eq(xApiItemSpend.day, day),
-    ne(xApiItemSpend.itemId, itemId),
-    fetchRunning(xApiItemSpend.itemId),
-  );
+export async function otherCallRuns(db: Database, itemId: number): Promise<boolean> {
+  const running = await db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .innerJoin(xApiAnswers, eq(xApiAnswers.jobId, jobs.id))
+    .where(and(jobIs("running"), ne(jobs.itemId, itemId), isNull(xApiAnswers.answer)))
+    .limit(1);
 
-  return guardHolds(db, sql`exists (select 1 from ${xApiItemSpend} where ${others})`);
+  return running.length > 0;
 }
 
 export interface ItemLimit {

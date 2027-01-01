@@ -72,13 +72,21 @@ describe("the X API request plan reads the post, its quote chain to 5, the autho
       quoting(0),
       requestOf(withRoot(30)),
       requestOf(withRoot(30, { searches: [AUTHOR_READ] })),
-    ].map(({ path, worst }) => [path.includes("media"), worst.media > 0]);
+    ].map(({ path, worst }) => {
+      const query = queryOf(path);
+
+      return [
+        query.get("expansions")?.split(",").includes("attachments.media_keys"),
+        query.get("media.fields"),
+        worst.media > 0,
+      ];
+    });
 
     assert.deepEqual(asked, [
-      [true, true],
-      [true, true],
-      [true, true],
-      [false, false],
+      [true, "type,url", true],
+      [true, "type,url", true],
+      [true, "type,url", true],
+      [false, null, false],
     ]);
   });
 

@@ -7,7 +7,7 @@ import { meteredGet } from "./x-api-metered.ts";
 import type { Metered } from "./x-api-metered.ts";
 import { isSearch } from "./x-api-plan.ts";
 import type { XApiRequest } from "./x-api-plan.ts";
-import { itemSpentOn, otherReadRuns, spentOn, utcDayOf } from "./x-api-spend.ts";
+import { itemSpentOn, otherCallRuns, spentOn, utcDayOf } from "./x-api-spend.ts";
 
 const SEARCH_SPACING_MS = 1000;
 
@@ -89,15 +89,15 @@ export interface Room {
 
 export async function roomFor(run: Readonly<Run>): Promise<Room> {
   const day = utcDayOf(Date.now());
-  const [today, item, othersRun] = await Promise.all([
+  const [today, item, isOtherCalling] = await Promise.all([
     spentOn(run.ports.db, day),
     itemSpentOn(run.ports.db, run.job.itemId, day),
-    otherReadRuns(run.ports.db, run.job.itemId, day),
+    otherCallRuns(run.ports.db, run.job.itemId),
   ]);
 
   const ofItem = run.itemLimitMicros - item;
   const ofDay = run.dayLimitMicros - today.micros;
-  const ofDayOnceSettled = othersRun
+  const ofDayOnceSettled = isOtherCalling
     ? Math.max(ofDay, run.dayLimitMicros - resourcesMicros({ ...today, media: 0 }))
     : ofDay;
 
