@@ -90,7 +90,7 @@
     min-height: var(--target);
   }
 }
-@container (max-width: 240px) {
+@container (max-width: 15rem) {
   .masthead .paste-row:not(:focus-within) > .btn {
     display: none;
   }
