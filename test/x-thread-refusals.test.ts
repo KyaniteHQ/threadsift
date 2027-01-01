@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
+import { z } from "zod";
 
 import { INLINE_TEXT_BYTES } from "../src/core/contract/limits.ts";
+import { createAgentToken } from "./agent-token.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import type { Json } from "./instance.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
@@ -98,5 +100,33 @@ describe("an X post sent with a Paste is refused with its own reason, and nothin
       /fewer replies/u,
     );
     assert.equal(commentCount(instance, itemId), stored);
+  });
+
+  it("refuses another text for a saved X thread from a token that may not delete, and keeps the saved one", async () => {
+    const { saved, itemIdOf } = xClient(instance);
+    const id = "1000000000000000020";
+    const url = xAddressOf(id);
+    const whole = authored(id);
+
+    await saved({ url, content: JSON.stringify(whole) });
+
+    const textOf = () =>
+      instance.database.rows(
+        z.object({ post_text: z.string() }),
+        "select post_text from items where id = ?",
+        itemIdOf(id),
+      );
+    const before = textOf();
+    const token = await createAgentToken(instance, "adds", { scopes: ["add", "change"] });
+    const { status, body: answer } = await instance.sendWithToken(
+      token.value,
+      "POST",
+      "/api/v1/items",
+      { url, content: JSON.stringify(thread(whole.replies, { id, text: "Other words." })) },
+    );
+
+    assert.equal(status, 403, answer);
+    assert.partialDeepStrictEqual(JSON.parse(answer), { scope: "delete" });
+    assert.deepEqual(textOf(), before);
   });
 });
