@@ -52,6 +52,21 @@ body {
   gap: var(--s2);
 }
 
+.ext-cut-off {
+  display: grid;
+  gap: var(--s2);
+  color: var(--warn);
+  overflow-wrap: anywhere;
+}
+
+.ext-cut-off a {
+  color: inherit;
+}
+
+.ext-cut-off:empty {
+  display: none;
+}
+
 .ext-form {
   display: grid;
   gap: var(--s4);

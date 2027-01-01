@@ -4,6 +4,7 @@ import { isImageRouteOf } from "../../../src/core/contract/file-keys.ts";
 import { VIEW_ON_X, xStamp } from "../../../src/core/contract/reader-text.ts";
 import type { XAttribution } from "../../../src/core/contract/x-attribution.ts";
 import { StatusIdSchema, XHandle } from "../../../src/core/contract/x-wire.ts";
+import { APP_LANGUAGE } from "../base/language.ts";
 import { Icon } from "../kit/Icon.tsx";
 import { Link } from "./ReaderLink.tsx";
 import { useFailedPicture } from "./use-failed-picture.ts";
@@ -54,7 +55,7 @@ function PostLinks({ postedAt, statusId }: Readonly<Pick<Byline, "postedAt" | "s
     : null;
   if (permalink === null) return null;
   return (
-    <span className="x-permalink">
+    <span className="x-permalink" lang={APP_LANGUAGE}>
       {stamp && (
         <Link href={permalink}>
           <time dateTime={stamp.iso}>{stamp.label}</time>

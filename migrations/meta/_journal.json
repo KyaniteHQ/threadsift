@@ -78,6 +78,13 @@
       "when": 1798744134688,
       "tag": "0010_passkey_details",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798745287071,
+      "tag": "0011_digest_language",
+      "breakpoints": true
     }
   ]
 }

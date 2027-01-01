@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 
 import { focusItemLink } from "./item-focus.ts";
-import { drawnRows } from "./list-state.ts";
+import { openRows } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
 import type { Reading } from "./reading-order.ts";
 import type { Attention } from "./use-attention.ts";
@@ -41,7 +41,7 @@ export function useReturnFocus({
 
     if (focusTaken) return;
 
-    const rows = list.status === "ready" ? drawnRows(list) : [];
+    const rows = list.status === "ready" ? openRows(list) : [];
 
     for (const id of [deleted?.id ?? null, left.id, left.start]) {
       if (id === null) continue;
@@ -55,9 +55,13 @@ export function useReturnFocus({
       if (focusItemLink(pane, id)) return;
     }
 
-    const field = deleted !== null && rows.length === 0 ? PASTE_FIELD : null;
-    const target = field === null ? null : document.querySelector<HTMLElement>(field);
+    const fields =
+      deleted !== null && rows.length === 0
+        ? Array.from(document.querySelectorAll<HTMLElement>(PASTE_FIELD))
+        : [];
 
-    (target ?? pane.current)?.focus({ preventScroll: true });
+    (fields.find((field) => field.checkVisibility()) ?? pane.current)?.focus({
+      preventScroll: true,
+    });
   }, [attend, heirRef, list, openId, pane, focusTaken, start]);
 }

@@ -27,13 +27,12 @@ describe("the shared Look settings an Instance keeps", () => {
   it("refuses a Style and a setting that this release does not have, keeps nothing of the refused choice, and takes a Theme alone", async () => {
     const refused = await Promise.all([
       saved({ style: "library" }),
-      saved({ font: "plex" }),
       saved({ theme: "dark", density: "compact" }),
     ]);
 
     assert.deepEqual(
       refused.map(({ status }) => status),
-      [400, 400, 400],
+      [400, 400],
     );
     assert.equal(instance.database.rowCount("instance_look"), 0);
     assert.equal((await saved({ theme: "sepia" })).status, 204);

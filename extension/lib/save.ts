@@ -7,7 +7,9 @@ import { SuppliedPageSchema } from "../../src/core/contract/supplied-page.ts";
 import { holdsInstanceAccess } from "./config.ts";
 import type { Config } from "./config.ts";
 import { loadConfig } from "./credentials.ts";
+import { forgetSavesOf, whileNoted } from "./cut-off-saves.ts";
 import { send } from "./save-request.ts";
+import { opensItem } from "./save-state-facts.ts";
 import { CAPTURE_DEADLINE_MS } from "./state.ts";
 import type { SaveState } from "./state.ts";
 import { resultInTab } from "./tab-result.ts";
@@ -21,13 +23,16 @@ export type CapturedPage = Readonly<z.infer<typeof CapturedSchema>>;
 interface WebTab {
   readonly id: number;
   readonly url: string;
+  readonly isPrivate: boolean;
 }
 
 async function activeTab(): Promise<WebTab | null> {
   const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
   const url = tab?.url ?? "";
 
-  return tab?.id !== undefined && WEB_PAGE.test(url) ? { id: tab.id, url } : null;
+  return tab?.id !== undefined && WEB_PAGE.test(url)
+    ? { id: tab.id, url, isPrivate: tab.incognito }
+    : null;
 }
 
 function capturedPage(tabId: number): Promise<CapturedPage | null> {
@@ -81,5 +86,13 @@ export async function savePage(): Promise<SaveState> {
     return { kind: "access-missing" };
   }
 
-  return tab === null ? { kind: "non-web-tab" } : saveTab(config, tab);
+  if (tab === null) return { kind: "non-web-tab" };
+
+  if (tab.isPrivate) return saveTab(config, tab);
+
+  const state = await whileNoted(tab.url, () => saveTab(config, tab));
+
+  if (opensItem(state)) await forgetSavesOf(tab.url);
+
+  return state;
 }

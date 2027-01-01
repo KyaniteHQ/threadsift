@@ -39,7 +39,12 @@ export async function deleteItem(
 ): Promise<DeleteAnswer> {
   const method = post(REPEATED_DELETE);
   const path = `/api/items/${id}/delete`;
-  const response = await call(method, path, { json: request, database, signsOut: false });
+  const response = await call(method, path, {
+    json: request,
+    database,
+    signsOut: false,
+    keepalive: true,
+  });
 
   switch (response.status) {
     case 200: {

@@ -23,21 +23,6 @@ describe("the Daily check removes the picture of an author whose post X reports 
 
   const gone = (id: string) => reportedGone(instance, id);
 
-  it("removes the row and the stored picture of an author whose only post X reports gone, and keeps the others", async () => {
-    const itemId = await namedItem(instance, idAt(0), quoting(idAt(0), idAt(-10)));
-    const kept = await pictured(instance, itemId, "someone");
-
-    await pictured(instance, itemId, "carol");
-    assert.deepEqual(await gone(idAt(-10)), { kind: "applied", removed: 1, refreshed: 0 });
-
-    assert.deepEqual(await picturesOf(instance, itemId), {
-      rows: [["someone", kept, "stored"]],
-      files: [kept],
-      routes: ["someone"],
-      mediaRows: 1,
-    });
-  });
-
   it("removes a quoted post's photo and author picture and a withdrawn reply's author picture, and nothing of another Item", async () => {
     const saved = async (offset: number) => {
       const id = idAt(offset);

@@ -22,6 +22,7 @@ const pageOf = (id: number, next: string | null) =>
             id,
             source: "article",
             title: "A page",
+            titleLanguage: null,
             topicColor: null,
             image: null,
             savedAt: id,

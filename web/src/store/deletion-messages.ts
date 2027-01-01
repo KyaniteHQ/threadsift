@@ -12,6 +12,13 @@ function keyOf(id: number): string {
 
 const OFFERS_DELETE = new Set<DeletionNotice>(["changed", "processing", "failed", "asleep"]);
 
+export function undoDeletion(deletions: Pick<Deletions, "keep">, id: number): void {
+  flushSync(() => {
+    deletions.keep(id);
+  });
+  focusKeptItem(id);
+}
+
 export function tellDeletion(
   deletions: Pick<Deletions, "press" | "keep">,
   item: PressedItem,
@@ -20,10 +27,7 @@ export function tellDeletion(
   const { id, title } = item;
   const said = { text: DELETION_TEXT[notice], title };
   const undo = () => {
-    flushSync(() => {
-      deletions.keep(id);
-    });
-    focusKeptItem(id);
+    undoDeletion(deletions, id);
   };
   const again = () => {
     deletions.press(item);

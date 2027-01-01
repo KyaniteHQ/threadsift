@@ -16,7 +16,7 @@ export const ERROR_EVENT_WAIT_MS = 1000;
 
 export const CAPTURE_DEADLINE_MS = 60_000;
 
-export const SaveStateSchema = z.discriminatedUnion("kind", [
+const SaveStateSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("saving") }),
   z.object({
     kind: z.enum(["saved", "saved-link", "saved-short", "other-spelling"]),
@@ -50,6 +50,13 @@ export const SaveStateSchema = z.discriminatedUnion("kind", [
 ]);
 
 export type SaveState = z.infer<typeof SaveStateSchema>;
+
+export const SaveAnswerSchema = z.object({
+  state: SaveStateSchema,
+  cutOff: z.array(z.string()),
+});
+
+export type SaveAnswer = z.infer<typeof SaveAnswerSchema>;
 
 export const ANSWER_DEADLINE_MS = 10_000;
 

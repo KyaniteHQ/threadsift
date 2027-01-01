@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
+import { languageOf } from "../base/language.ts";
 import { isDate, savedLabel } from "../base/saved-label.ts";
 import { SOURCE_LABELS } from "../base/text.ts";
 import { itemNameOf, postedLabel } from "../data/item-text.ts";
@@ -86,7 +87,14 @@ export function ReaderHead({
     <header className="rd-head" inert={loading}>
       {pictureFirst ? picture : null}
       <div key="text" className="rd-head-text">
-        <h1 ref={title} id={titleId} className="rd-title" dir="auto" tabIndex={-1}>
+        <h1
+          ref={title}
+          id={titleId}
+          className="rd-title"
+          dir="auto"
+          lang={languageOf(item.digestLanguage)}
+          tabIndex={-1}
+        >
           {itemNameOf(item)}
         </h1>
         <ReaderMeta item={item} now={now} />
@@ -127,7 +135,9 @@ export function Agent({
 
   return (
     <div className="rd-dig">
-      {detail.digest === null ? null : <ReaderDigest digest={detail.digest} ids={ids} />}
+      {detail.digest === null ? null : (
+        <ReaderDigest digest={detail.digest} language={item.digestLanguage} ids={ids} />
+      )}
       {note === null ? null : (
         <Note
           item={item}

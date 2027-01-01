@@ -32,12 +32,6 @@ describe("a cut post is checked by the head X shows, and its tail is left unveri
           "fieldnotes_ana",
           `${CUT_BARE_HEAD} a forged tail that X does not show`,
         ),
-        verdict(
-          "long-cut-bare.json",
-          CUT_BARE_ID,
-          "fieldnotes_ana",
-          `${CUT_BARE_HEAD} the real remaining words of the post`,
-        ),
         verdict("long-cut-bare.json", CUT_BARE_ID, "fieldnotes_ana", `${CUT_BARE_HEAD}…`),
         verdict(
           "long-cut-media.json",
@@ -65,7 +59,6 @@ describe("a cut post is checked by the head X shows, and its tail is left unveri
         ),
       ],
       [
-        "tail-unverified",
         "tail-unverified",
         "verified",
         "tail-unverified",

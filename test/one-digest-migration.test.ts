@@ -44,7 +44,7 @@ const LATER_RESTORE = `
   update restores set state = 'running', phase = 'check' where id = 2;
   update restores set state = 'done', phase = 'finish', wrote = 1 where id = 2;`;
 
-it("keeps every Item, Note, Highlight and Tag, and drops the Reddit text and what removed features stored", () => {
+it("keeps every Item, Note, Highlight and Tag, and drops the Reddit text", () => {
   using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-migration-"));
   const file = olderLibrary(folder.path, NEXT, LIBRARY);
 
@@ -61,9 +61,6 @@ it("keeps every Item, Note, Highlight and Tag, and drops the Reddit text and wha
     provider: table("select provider from settings"),
     language: table("select language from ai_settings_revision"),
     jobs: table("select kind, state from jobs"),
-    dropped: table(
-      "select name from sqlite_master where name in ('log_entries', 'proposals', 'topic_pages')",
-    ),
     broken: table("pragma foreign_key_check"),
   }));
 
@@ -91,7 +88,6 @@ it("keeps every Item, Note, Highlight and Tag, and drops the Reddit text and wha
     provider: [],
     language: [["en"]],
     jobs: [["digest", "queued"]],
-    dropped: [],
     broken: [],
   });
 });

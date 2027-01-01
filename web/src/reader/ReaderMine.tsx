@@ -1,6 +1,7 @@
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { NOTE_TITLE } from "../../../src/core/contract/reader-text.ts";
+import { UNKNOWN_LANGUAGE } from "../base/language.ts";
 import { useVisitor } from "../data/database-context.ts";
 import { HighlightList } from "./HighlightList.tsx";
 import { NoteBox } from "./NoteBox.tsx";
@@ -10,7 +11,7 @@ function PublicNote({ body }: Readonly<{ body: string }>) {
   return (
     <section tabIndex={-1} aria-label={NOTE_TITLE} className="rd-nt">
       <h2 className="rd-h">{NOTE_TITLE}</h2>
-      <p className="nt-text" dir="auto">
+      <p className="nt-text" dir="auto" lang={UNKNOWN_LANGUAGE}>
         {body}
       </p>
     </section>

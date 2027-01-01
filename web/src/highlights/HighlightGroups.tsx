@@ -3,6 +3,7 @@ import { memo } from "react";
 import type { Entry } from "../../../src/core/contract/highlights-page-contract.ts";
 import { itemPath } from "../../../src/core/contract/item-path.ts";
 import { HIGHLIGHTS_PAGE } from "../base/highlights-page-text.ts";
+import { languageOf } from "../base/language.ts";
 import { SourceMark } from "../frame/SourceMark.tsx";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { entryGroups, entryKey } from "./highlight-groups.ts";
@@ -21,7 +22,12 @@ const HighlightGroup = memo(function HighlightGroup({
       <InternalLink className="hp-from" to={itemPath(item.id)}>
         <ItemPicture image={item.image} />
         <span className="hp-item">
-          <strong dir="auto">{item.title ?? HIGHLIGHTS_PAGE.untitled}</strong>
+          <strong
+            dir="auto"
+            lang={item.title === null ? undefined : languageOf(item.titleLanguage)}
+          >
+            {item.title ?? HIGHLIGHTS_PAGE.untitled}
+          </strong>
           <SourceMark source={item.source} />
         </span>
       </InternalLink>

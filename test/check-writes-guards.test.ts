@@ -4,7 +4,7 @@ import { SourceModel, childrenOf, lineOf, textOf } from "../tools/checks/writes/
 import type { Placed } from "../tools/checks/writes/source-model.ts";
 import { SourceWrites, step } from "../tools/checks/writes/source-writes.ts";
 import { WriteFindings } from "../tools/checks/writes/write-findings.ts";
-import { writeProblems } from "../tools/checks/writes/write-rules.ts";
+import { lostProtections } from "../tools/checks/writes/write-rules.ts";
 import { textsAt } from "../tools/repository.ts";
 
 const TEXTS = textsAt("src/**/*.ts");
@@ -51,7 +51,7 @@ function withLosses(losses: ReadonlyArray<Loss>): ReadonlyArray<string> {
     texts.set(path, text.slice(0, at.node.start) + left + lines + text.slice(at.node.end));
   }
 
-  return writeProblems(new SourceModel(texts));
+  return lostProtections(new SourceModel(texts));
 }
 
 function unseen(losses: ReadonlyArray<Loss>): ReadonlyArray<string> {

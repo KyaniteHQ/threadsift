@@ -68,7 +68,7 @@ it("uses the X API token that was saved last, and keeps the limits that were sav
   const limits = {
     checkLimitMicros: 1_000_000,
     itemLimitMicros: 2_000_000,
-    dayLimitMicros: 3_000_000,
+    dayLimitMicros: 3_500_000,
   };
 
   const first = { ...limits, previous: X_API_DEFAULT_LIMITS };

@@ -104,6 +104,8 @@ export const TABLE_ROWS: Readonly<Record<TableName, Row>> = {
     comments_read: null,
     generation: 0,
     created_at: 1,
+    language: "en",
+    post_language: null,
   },
   digest_x_posts: { item_id: 1, id: "20" },
   supplied_digests: {

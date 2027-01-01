@@ -7,6 +7,7 @@ Both are plain clients of the OpenAPI contract, and an installed copy changes on
 ### Saving
 
 - A save whose answer does not arrive may still have been stored. The popup then asks `GET /api/v1/items?url=` and says that the page was saved only when the Item is no older than the press.
+- A browser can stop the background worker during a save. The worker writes the page address to the extension storage while a save runs (`cut-off-saves.ts`), and an address that it did not write itself is a save that was cut off. The popup names it once. A save that reached Threadsift before the cut can be named too, and saving it again adds nothing twice.
 
 ### Permissions
 

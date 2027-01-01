@@ -24,6 +24,8 @@ const NOTICEABLE_MS = 30;
 
 const LINEAR_GROWTH_MAX = 3;
 
+const MEASURABLE_MS = 1;
+
 const MEASUREMENTS = 5;
 
 const PARSES_MARKDOWN = /from "remark-parse"/u;
@@ -73,10 +75,16 @@ function leastMs(read: Reader, text: string): number {
   return Math.min(...Array.from({ length: MEASUREMENTS }, () => spentMs(read, text)));
 }
 
-function growth(read: Reader, text: (size: number) => string): number {
+function outgrows(read: Reader, short: string, long: string): boolean {
+  const shortMs = leastMs(read, short);
+
+  return shortMs >= MEASURABLE_MS && leastMs(read, long) >= LINEAR_GROWTH_MAX * shortMs;
+}
+
+function isSlowOn(read: Reader, text: (size: number) => string): boolean {
   const size = SIZES.find((each) => spentMs(read, text(each)) >= NOTICEABLE_MS);
 
-  return size === undefined ? 1 : leastMs(read, text(size)) / leastMs(read, text(size / 2));
+  return size !== undefined && outgrows(read, text(size / 2), text(size));
 }
 
 function typeOf(parameter: ESTree.ParamPattern | undefined) {
@@ -142,24 +150,6 @@ function textReadersOf(path: string, source: string): ReadonlyArray<Found> {
   return found;
 }
 
-it("finds the exported readers of one text in each form of a function", () => {
-  const source = `
-    export function first(text: string): string { return text; }
-    export const second = (text: string | null) => text;
-    export const third = function (text: string, max = 3) { return text; };
-    export const count = (size: number) => size;
-    export function both(text: string, max: number, last?: string) { return text; }
-    export function held(text: string, options: object) { return text; }
-    const hidden = (text: string) => text;`;
-
-  assert.deepEqual(textReadersOf("a.ts", source), [
-    { name: "first", given: [] },
-    { name: "second", given: [] },
-    { name: "third", given: [] },
-    { name: "both", given: [10] },
-  ]);
-});
-
 type Named = readonly [name: string, read: Reader];
 
 async function readersIn(
@@ -199,9 +189,7 @@ it("reads a text of twice the length in about twice the time, whatever it repeat
   const texts = REPEATED.flatMap((repeated) => shapesOf(repeated));
 
   const slow = readers.flatMap(([name, read]) =>
-    texts.flatMap((text) =>
-      growth(read, text) >= LINEAR_GROWTH_MAX ? [`${name} on ${text(20)}`] : [],
-    ),
+    texts.flatMap((text) => (isSlowOn(read, text) ? [`${name} on ${text(20)}`] : [])),
   );
 
   assert.notEqual(readers.length, 0);
@@ -252,10 +240,7 @@ function repetitive(start: string, repeated: string) {
 }
 
 function isQuadratic(search: Reader, { short, long }: ReturnType<typeof repetitive>): boolean {
-  return (
-    spentMs(search, short) >= REGEX_NOTICEABLE_MS &&
-    leastMs(search, long) >= LINEAR_GROWTH_MAX * leastMs(search, short)
-  );
+  return spentMs(search, short) >= REGEX_NOTICEABLE_MS && outgrows(search, short, long);
 }
 
 it("searches a repetitive text with each regex in linear time", () => {

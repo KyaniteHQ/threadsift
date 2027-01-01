@@ -3,6 +3,7 @@ import { useId, useMemo } from "react";
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import { FROM_COMMENTS_LABEL, KEY_POINTS_LABEL } from "../../../src/core/contract/reader-text.ts";
 import { keyed } from "../base/keyed.ts";
+import { languageOf } from "../base/language.ts";
 import { TopicLink } from "../frame/TopicLink.tsx";
 import type { SectionIds } from "./reader-sections.ts";
 import { DIGEST_PENDING } from "./reader-text.ts";
@@ -33,7 +34,8 @@ function DigestPart({
   id,
   label,
   lines,
-}: Readonly<{ id: string; label: string; lines: ReadonlyArray<string> }>) {
+  language,
+}: Readonly<{ id: string; label: string; lines: ReadonlyArray<string>; language: string | null }>) {
   const labelId = useId();
 
   return lines.length === 0 ? null : (
@@ -43,7 +45,7 @@ function DigestPart({
       </h2>
       <ul role="list" className="rd-points">
         {keyed(lines).map(({ key, text }) => (
-          <li key={key} dir="auto">
+          <li key={key} dir="auto" lang={languageOf(language)}>
             {text}
           </li>
         ))}
@@ -54,14 +56,29 @@ function DigestPart({
 
 export function ReaderDigest({
   digest: { keyPoints, fromComments },
+  language,
   ids,
-}: Readonly<{ digest: NonNullable<ItemDetail["digest"]>; ids: SectionIds }>) {
+}: Readonly<{
+  digest: NonNullable<ItemDetail["digest"]>;
+  language: string | null;
+  ids: SectionIds;
+}>) {
   const commentLines = useMemo(() => fromComments.map(({ text }) => text), [fromComments]);
 
   return (
     <>
-      <DigestPart id={ids.keyPoints} label={KEY_POINTS_LABEL} lines={keyPoints} />
-      <DigestPart id={ids.fromComments} label={FROM_COMMENTS_LABEL} lines={commentLines} />
+      <DigestPart
+        id={ids.keyPoints}
+        label={KEY_POINTS_LABEL}
+        lines={keyPoints}
+        language={language}
+      />
+      <DigestPart
+        id={ids.fromComments}
+        label={FROM_COMMENTS_LABEL}
+        lines={commentLines}
+        language={language}
+      />
     </>
   );
 }

@@ -9,7 +9,7 @@ import { exportRuns } from "../../../core/schema/schema.ts";
 import type { ExportRow } from "../../../core/schema/schema.ts";
 import { NEWEST_APPLIED, buildLayout } from "./export-format.ts";
 
-export const NEWEST_MIGRATION = `${String(journal.entries.at(-1)?.tag)}.sql`;
+const NEWEST_MIGRATION = `${String(journal.entries.at(-1)?.tag)}.sql`;
 
 export const DATABASE_IS_OF_THIS_BUILD = sql`${NEWEST_APPLIED} = ${NEWEST_MIGRATION}`;
 
