@@ -111,6 +111,11 @@ export async function keepParagraph(page: Page, at: number): Promise<void> {
   await page.getByRole("button", { name: HIGHLIGHT_LABEL, exact: true }).click();
 }
 
+async function keepLastParagraph(page: Page): Promise<void> {
+  await page.locator(".rd-orig .md > p:visible").last().click({ clickCount: 3 });
+  await page.getByRole("button", { name: HIGHLIGHT_LABEL, exact: true }).click();
+}
+
 async function typedNoteStaysOpen(page: Page): Promise<void> {
   const field = page.getByRole("textbox", { name: HIGHLIGHT_NOTE.label, exact: true });
 
@@ -127,7 +132,8 @@ async function typedNoteStaysOpen(page: Page): Promise<void> {
 export async function keptNoteAndHighlight(page: Page): Promise<Kept> {
   const firstNote = `Read the ${NOTE_WORD} first.`;
   const note = `Read the ${NOTE_WORD} first, then the rest.`;
-  const [removed = "", quote = ""] = PARAGRAPHS;
+  const [removed = ""] = PARAGRAPHS;
+  const quote = "Name the copy © & keep it.";
   await readyItem(page.request, {
     url: SAVED_PAGE.url,
     page: { markdown: PARAGRAPHS.join("\n\n"), title: SAVED_PAGE.title, author: "Ada Example" },
@@ -138,12 +144,12 @@ export async function keptNoteAndHighlight(page: Page): Promise<Kept> {
   await page.goto("/?view=all");
   await openRow(page, SAVED_PAGE.title);
   await expect(page.locator(".reader:visible")).toContainText(removed);
-  await expect(page.locator(".reader:visible")).toContainText("Name the copy © & keep it.");
+  await expect(page.locator(".reader:visible")).toContainText(quote);
   expect(await saveNote(page, firstNote), `the save of the Note "${firstNote}"`).toBe(200);
   expect(await saveNote(page, note), `the save of the Note "${note}"`).toBe(200);
   await keepParagraph(page, 0);
   await expect(highlights).toHaveCount(1);
-  await keepParagraph(page, 1);
+  await keepLastParagraph(page);
   await expect(highlights).toHaveCount(2);
   await highlights.filter({ hasText: removed }).locator(".hl-remove").click();
   await expect(highlights).toHaveCount(1);

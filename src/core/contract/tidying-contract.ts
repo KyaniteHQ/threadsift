@@ -28,10 +28,12 @@ const TidyingSchema = z.object({
   id: z.number().int().positive(),
   caller: z.string().nullable(),
   items: WholeCount,
-  topicsJoined: WholeCount,
-  groupsMoved: WholeCount,
-  tagsJoined: WholeCount,
-  tagsDropped: WholeCount,
+  topics: TidyStepsSchema.shape.topics,
+  moves: z.array(z.object({ items: WholeCount, topic: z.string() })).readonly(),
+  tags: TidyStepsSchema.shape.tags,
+  corrected: z
+    .array(z.object({ id: z.number().int().positive(), title: z.string().nullable() }))
+    .readonly(),
 });
 
 export type Tidying = Readonly<z.infer<typeof TidyingSchema>>;

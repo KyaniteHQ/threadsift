@@ -68,9 +68,16 @@ const lookPanel = async (page: Page) => {
   await page.locator(".rd-bar").getByRole("button", { name: "Look settings", exact: true }).click();
 };
 
+const tidyChanges = async (page: Page) => {
+  await sequence(await page.getByRole("button", { name: "Show changes" }).all(), () =>
+    page.getByRole("button", { name: "Show changes" }).first().click(),
+  );
+};
+
 const SCREENS: ReadonlyArray<Screen> = [
   { name: "library", path: "/" },
   { name: "library-all", path: "/?view=all" },
+  { name: "library-changes", path: "/", open: tidyChanges },
   { name: "library-search", path: "/?q=note+offline" },
   { name: "library-search-close", path: "/?q=mechanical+backup+drive" },
   { name: "library-search-nothing", path: "/?q=marmalade" },

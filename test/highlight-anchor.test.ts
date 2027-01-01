@@ -179,3 +179,136 @@ describe("a passage of an unchanged text keeps its place, also where the text re
     }
   });
 });
+
+const AROUND = `
+  <h1>Words above</h1>
+  <div class="md" data-target="#post"><p>First words.</p><div><pre><code>a = 1
+b = 2</code></pre><button>Show all 30 lines</button></div><p>Last words.</p></div>
+  <div popover="auto"><p>Copied</p></div>
+  <button>Show full comment</button>
+  <p hidden>Hidden words</p>
+  <div class="md" data-target="3000000000000000011"><p>A reply.</p></div>
+  <h2>Words below</h2>`;
+
+type Point = readonly [node: Node, offset: number];
+
+function placesIn(root: Node) {
+  const places = new Map<Node, { readonly from: number; readonly to: number }>();
+  let at = 0;
+
+  const visit = (node: Node): void => {
+    const from = (at += 1);
+
+    node.childNodes.forEach(visit);
+    at += 1;
+    places.set(node, { from, to: at });
+  };
+
+  visit(root);
+
+  return (node: Node) => places.get(node) ?? { from: 0, to: 0 };
+}
+
+function selectionIn(root: Element, start: Point, end: Point): Selection {
+  const placeOf = placesIn(root);
+
+  const pointAt = ([node, offset]: Point): number => {
+    if (node instanceof Text) return placeOf(node).from + offset / node.length;
+
+    const child = node.childNodes[offset];
+
+    return child === undefined ? placeOf(node).to - 0.5 : placeOf(child).from - 0.5;
+  };
+
+  const range = {
+    commonAncestorContainer: root,
+    startContainer: start[0],
+    startOffset: start[1],
+    endContainer: end[0],
+    endOffset: end[1],
+    cloneRange: () => ({ ...range }),
+    setStart(node: Node, offset: number) {
+      Object.assign(this, { startContainer: node, startOffset: offset });
+    },
+    setEnd(node: Node, offset: number) {
+      Object.assign(this, { endContainer: node, endOffset: offset });
+    },
+    intersectsNode(node: Node) {
+      const { from, to } = placeOf(node);
+
+      return (
+        from - 0.5 < pointAt([this.endContainer, this.endOffset]) &&
+        to + 0.5 > pointAt([this.startContainer, this.startOffset])
+      );
+    },
+  };
+
+  return z
+    .custom<Selection>()
+    .parse({ rangeCount: 1, isCollapsed: false, getRangeAt: () => range });
+}
+
+it("drafts the words of one text where the selection ends outside it, and refuses other words", () => {
+  const restore = keptGlobals(["Text", "Element", "HTMLElement", "NodeFilter", "document"]);
+  const window = parseHTML(`<!doctype html><main>${AROUND}</main>`);
+  const { document } = window;
+  const given = {
+    Text: window.Text,
+    Element: window.Element,
+    HTMLElement: window.HTMLElement,
+    NodeFilter: { SHOW_TEXT: 4 },
+    document,
+  };
+
+  onTestFinished(restore);
+
+  for (const [name, value] of Object.entries(given)) {
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+  }
+
+  Object.assign(window.HTMLElement.prototype, {
+    checkVisibility(this: Element) {
+      return this.closest("[hidden]") === null;
+    },
+  });
+  onTestFinished(() => {
+    Reflect.deleteProperty(window.HTMLElement.prototype, "checkVisibility");
+  });
+
+  const main = document.querySelector("main");
+
+  assert.ok(main);
+
+  const at = (selector: string): Node => {
+    const found = main.querySelector(selector);
+
+    assert.ok(found, selector);
+
+    return found;
+  };
+  const wordsOf = (selector: string): Node => at(selector).firstChild ?? at(selector);
+  const drafted = (start: Point, end: Point) => {
+    const draft = draftOf(selectionIn(main, start, end));
+
+    return draft === null ? null : [draft.target.kind, draft.selector.exact];
+  };
+
+  const above = wordsOf("h1");
+  const first = wordsOf(".md p");
+  const last = wordsOf(".md p:last-child");
+  const replied = at(".md[data-target^='3'] p");
+  const reply = replied.firstChild ?? replied;
+
+  assert.deepEqual(drafted([last, 0], [replied, 0]), ["post", "Last words."]);
+  assert.deepEqual(drafted([above, "Words above".length], [first, 5]), ["post", "First"]);
+  assert.deepEqual(drafted([last, "Last words.".length], [reply, 7]), ["comment", "A reply"]);
+  assert.deepEqual(drafted([first, 6], [last, 4]), ["post", "words.\na = 1\nb = 2\nLast"]);
+  assert.deepEqual(drafted([first, 6], [wordsOf("pre + button"), 4]), [
+    "post",
+    "words.\na = 1\nb = 2",
+  ]);
+  assert.equal(drafted([above, 0], [at(".md p"), 0]), null);
+  assert.equal(drafted([above, 6], [first, 5]), null);
+  assert.equal(drafted([reply, 0], [wordsOf("h2"), 5]), null);
+  assert.equal(drafted([last, 0], [reply, 7]), null);
+});

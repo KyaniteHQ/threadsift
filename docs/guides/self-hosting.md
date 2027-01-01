@@ -39,7 +39,9 @@ On either configured path, if `OWNER_RESET_CODE` already holds a code that is lo
 
 ## Reach it from other devices
 
-The app listens on plain HTTP, and the README's `podman run` command publishes port 8080 on `127.0.0.1` only. To reach it from other devices, put your own reverse proxy or tunnel in front of it, and let that give it HTTPS. Set the proxy's upstream idle timeout below 65 seconds, because the app closes an idle connection after 66. The data stays in the `threadsift-data` volume.
+The app listens on plain HTTP, and the README's `podman run` command publishes port 8080 on `127.0.0.1` only. To reach it from other devices, put your own reverse proxy or tunnel in front of it, and let that give it HTTPS. Set the proxy's upstream idle timeout below 65 seconds, because the app closes an idle connection after 66. Let it accept request bodies of 32 MiB, because a Restore uploads the Export in parts of that size. nginx allows 1 MiB until you set `client_max_body_size 32m;`. The data stays in the `threadsift-data` volume.
+
+On another device a browser keeps your sign-in only at an `https` address. On the computer itself most browsers also keep it at `http://127.0.0.1:8080` and `http://localhost:8080`. One built on WebKit, such as Safari, can refuse it there. When the sign-in page comes back after an accepted sign-in, it says so: open the `https` address, or use another browser on that computer.
 
 Add the external address to `~/threadsift.env` as one more line, `THREADSIFT_PUBLIC_ORIGIN=https://<your host>`, with no path and no trailing slash, then recreate the container. The Bot setup page needs it. Your proxy must pass the original `Host` header unchanged, because the app compares it with the public host. If the value is not one origin, the container exits at start and says why.
 

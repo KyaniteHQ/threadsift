@@ -17,8 +17,54 @@ function bodyOf(node: Node): HTMLElement | null {
   return element?.closest<HTMLElement>(BODY_SELECTOR) ?? null;
 }
 
-function insideControl(body: Element, range: Range): boolean {
-  return Array.from(body.querySelectorAll("button")).some((button) => range.intersectsNode(button));
+function holdsWords(range: Range, text: Text): boolean {
+  if (!range.intersectsNode(text)) return false;
+
+  const from = text === range.startContainer ? range.startOffset : 0;
+  const to = text === range.endContainer ? range.endOffset : text.length;
+
+  return text.data.slice(from, to).trim() !== "";
+}
+
+function isReadable({ parentElement }: Text): boolean {
+  return (
+    parentElement !== null &&
+    parentElement.closest("button, [popover]") === null &&
+    parentElement.checkVisibility()
+  );
+}
+
+function bodyOfWords(range: Range): HTMLElement | null {
+  const start = bodyOf(range.startContainer);
+
+  if (start !== null && start === bodyOf(range.endContainer)) return start;
+
+  const walker = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
+  let body: HTMLElement | null = null;
+
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    if (!(node instanceof Text) || !holdsWords(range, node)) continue;
+
+    const own = bodyOf(node);
+
+    if ((own !== null && own === body) || !isReadable(node)) continue;
+
+    if (own === null || body !== null) return null;
+
+    body = own;
+  }
+
+  return body;
+}
+
+function rangeWithin(body: Element, range: Range): Range {
+  const within = range.cloneRange();
+
+  if (!body.contains(within.startContainer)) within.setStart(body, 0);
+
+  if (!body.contains(within.endContainer)) within.setEnd(body, body.childNodes.length);
+
+  return within;
 }
 
 function trimmed(text: string, start: number, end: number) {
@@ -36,13 +82,12 @@ function trimmed(text: string, start: number, end: number) {
 export function draftOf(selection: Selection): SelectionDraft | null {
   if (selection.rangeCount !== 1 || selection.isCollapsed) return null;
 
-  const range = selection.getRangeAt(0);
-  const body = bodyOf(range.startContainer);
+  const selected = selection.getRangeAt(0);
+  const body = bodyOfWords(selected);
 
-  if (body === null || body !== bodyOf(range.endContainer) || insideControl(body, range)) {
-    return null;
-  }
+  if (body === null) return null;
 
+  const range = rangeWithin(body, selected);
   const target = targetOfKey(body.dataset["target"] ?? "");
   const projection = projectDom(body);
   const span = projection.spanOf(range);
@@ -52,5 +97,5 @@ export function draftOf(selection: Selection): SelectionDraft | null {
   const { from, to } = trimmed(projection.text, span.start, span.end);
   const selector = from < to ? selectorAt(projection.text, from, to - from) : null;
 
-  return selector === null ? null : { target, selector, range: range.cloneRange() };
+  return selector === null ? null : { target, selector, range };
 }
