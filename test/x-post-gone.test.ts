@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, it, onTestFinished } from "vitest";
 import type { Item } from "../src/core/contract/item-wire.ts";
 import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { faceOf, isCalmNotice, itemNotice } from "../web/src/paste/paste-card.ts";
-import { botInstance } from "./bot-task-fixtures.ts";
+import { GROK_BOT_IN_FLIGHT, botInstance } from "./bot-task-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";
 import type { Instance, Json } from "./instance.ts";
 import { jobLoopIdle, until } from "./library-fixtures.ts";
@@ -117,6 +117,29 @@ describe("a post that X does not show, when the Grok Bot is the reader", () => {
     assert.equal(item.retry, null);
   });
 
+  it("does not ask X while the bot has no room for the post", async () => {
+    const id = nextId();
+
+    answer = "hidden";
+    insertedXItem(instance, id);
+    instance.database.exec(
+      "insert into ai_tasks (kind, inputs, input_revision, executor, deadline, state, purpose) select 'digest', '{}', 1, 'grok-bot', ?, 'running', 'verify' from json_each(?)",
+      Number.MAX_SAFE_INTEGER,
+      JSON.stringify(Array.from({ length: GROK_BOT_IN_FLIGHT }, (_, at) => at)),
+    );
+
+    const asked = publisher.asked.length;
+
+    await instance.send("POST", "/api/v1/items", { url: xAddressOf(id) });
+    await until(
+      "the read waits for the bot",
+      () => instance.database.rowCount("jobs", "kind = 'fetch' and wait_reason = 'grok-bot'"),
+      (count) => count === 1,
+    );
+    assert.equal(publisher.asked.length, asked);
+    instance.database.exec("delete from ai_tasks where purpose = 'verify'");
+  });
+
   it("asks the bot when X gives no clear answer", async () => {
     answer = "silent";
 
@@ -150,19 +173,30 @@ const CHECKS = {
 } as const;
 
 it.each(["Check now", "the Daily check"] as const)(
-  "%s removes the text of a post that X hides and of a deleted one, and keeps the two apart",
+  "%s removes the text of a deleted post and of one that X hides, also after a read that kept it",
   async (check) => {
-    const [deleted, hidden] = ["1000000000000000811", "1000000000000000812"];
+    const deleted = "1000000000000000811";
+    const hidden = "1000000000000000812";
+    const kept = "1000000000000000813";
     const { instance } = await checkedByX(
       { onTestFinished },
-      { removed: [deleted], hidden: [hidden] },
+      { removed: [deleted], hidden: [hidden, kept] },
     );
-    const ids = [await savedPost(instance, deleted), await savedPost(instance, hidden)];
+    const ids = [
+      await savedPost(instance, deleted),
+      await savedPost(instance, hidden),
+      await savedPost(instance, kept),
+    ];
+
+    instance.database.exec(
+      "update items set fetch_result = 'status', x_note = 'x-post-hidden' where id = ?",
+      ids[2] ?? 0,
+    );
 
     await CHECKS[check](instance);
 
     const items = await until(
-      "the check removed both texts",
+      "the check removed the three texts",
       () => Promise.all(ids.map((id) => instance.settledItem(id))),
       (found) => found.every(({ linkOnly }) => linkOnly),
     );
@@ -171,6 +205,7 @@ it.each(["Check now", "the Daily check"] as const)(
       items.map((item) => shownBy(item)),
       [
         ["ready", "x-post-absent", null, ABSENT, true, "open"],
+        ["ready", "x-post-hidden", null, HIDDEN, true, "open"],
         ["ready", "x-post-hidden", null, HIDDEN, true, "open"],
       ],
     );

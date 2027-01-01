@@ -4,7 +4,7 @@ import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { settingPath } from "../base/address.ts";
 import { processingTitle } from "../base/text.ts";
 import { NO_X_READER } from "../base/x-text.ts";
-import { OwnerOnly } from "../data/database-context.ts";
+import { OwnerOnly, useVisitor } from "../data/database-context.ts";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { readTargetOf } from "../paste/use-paste.ts";
@@ -34,12 +34,12 @@ function ConnectReader() {
   );
 }
 
-function missingTextNote(item: Readonly<Item>): string | null {
+function missingTextNote(item: Readonly<Item>, visitor: boolean): string | null {
   if (item.source === "reddit") return null;
 
   if (item.status === "processing") return processingTitle(item);
 
-  if (needsXReader(item) || item.xNote !== null) return null;
+  if (needsXReader(item) || (!visitor && item.xNote !== null)) return null;
 
   if (isTextDoubt(item.fetch)) return null;
 
@@ -73,9 +73,10 @@ export function Original({
   reload,
   tryAgain,
 }: OriginalProps) {
+  const visitor = useVisitor();
   const text = postTextOf(detail);
   const post = officialPostOf(item);
-  const note = text === null && !detail.textLost ? missingTextNote(item) : null;
+  const note = text === null && !detail.textLost ? missingTextNote(item, visitor) : null;
 
   return (
     <div className="rd-text">
