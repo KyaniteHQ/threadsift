@@ -41,9 +41,11 @@ function* hits(text: string, terms: ReadonlyArray<string>): Generator<Mark> {
     recent.push(word);
     if (recent.length > longest) recent.shift();
 
-    const starts = wanted.flatMap((term) => startOf(recent, term) ?? []);
+    let at = Infinity;
 
-    if (starts.length > 0) yield { at: Math.min(...starts), end: word.end };
+    for (const term of wanted) at = Math.min(at, startOf(recent, term) ?? Infinity);
+
+    if (at !== Infinity) yield { at, end: word.end };
   }
 }
 

@@ -105,6 +105,44 @@ describe("the parsers turn literal input into the values the library stores", ()
     }
   });
 
+  it("keeps a table with merged cells as a table, with every cell in its column", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<table>
+        <tr><th rowspan="2">Plan</th><th colspan="2">Price</th></tr>
+        <tr><td>Month</td><td>Year</td><td>Seats</td></tr>
+        <tr><td colspan="1000">Prices without tax</td></tr>
+        <tr><td ROWSPAN="0">Team</td><td>4</td><td>40</td><td>5</td></tr>
+        <tr><td>6</td><td>60</td><td>9</td></tr>
+      </table><p>${PARAGRAPH}</p></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    const table = [
+      "| Plan | Price |  |  |",
+      "| --- | --- | --- | --- |",
+      "|  | Month | Year | Seats |",
+      "| Prices without tax |  |  |  |",
+      "| Team | 4 | 40 | 5 |",
+      "|  | 6 | 60 | 9 |",
+    ];
+
+    assert.ok(postText.includes(table.join("\n")), postText);
+  });
+
+  it("keeps the words of a table with merged cells that would grow far beyond its page", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<table><tr>${"<th>H</th>".repeat(300)}</tr>
+        ${'<tr><td colspan="300">Sum</td></tr>'.repeat(300)}
+        <tr><td colspan="300">Last row</td></tr></table><p>${PARAGRAPH}</p></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes("Last row"));
+    assert.ok(postText.length <= page.length, String(postText.length));
+  });
+
   it("reads the date of an article whose time zone has no colon", async () => {
     const page = HTML.replace("10:00:00Z", "13:00:00+0300");
     const { postedAt } = await readArticle(page, "https://example.com/backup");

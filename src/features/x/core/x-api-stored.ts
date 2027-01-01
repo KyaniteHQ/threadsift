@@ -4,7 +4,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import type { Concluded } from "../../source/core/details.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { concludedOfRefusal } from "./x-api-answer.ts";
-import { threadOf } from "./x-api-map.ts";
+import { authorPostsMissing, threadOf } from "./x-api-map.ts";
 import type { XApiReads } from "./x-api-map.ts";
 import { joinedPost } from "./x-joined-post.ts";
 import { readApiThread } from "./x-replies-ranked.ts";
@@ -16,6 +16,7 @@ export interface ApiRead {
   readonly stopped: XStoppedReadNote | null;
   readonly reads: Readonly<XApiReads>;
   readonly supplied: number | null;
+  readonly missesFollowUps: boolean;
 }
 
 export const ANSWER_REFUSED: Concluded = concludedOfRefusal("api-answer-refused");
@@ -37,9 +38,19 @@ export async function storedOf(
   if (ranked.kind === "refused") return ANSWER_REFUSED;
 
   const every = new Set(ranked.thread.replies.map(({ id }) => id));
-  const parsed = parseJoinedXThread(joinedPost(ranked.thread, every, {}), reads.statusId);
+  const joined = joinedPost(ranked.thread, every, {});
+  const parsed = parseJoinedXThread(joined, reads.statusId);
 
-  return parsed.kind === "thread"
-    ? { status: "x-api", thread: parsed.thread, stopped, reads, supplied: supplied?.id ?? null }
-    : ANSWER_REFUSED;
+  if (parsed.kind === "refused") return ANSWER_REFUSED;
+
+  const followUps = joined.posts.filter(({ role }) => role === "follow-up").length;
+
+  return {
+    status: "x-api",
+    thread: parsed.thread,
+    stopped,
+    reads,
+    supplied: supplied?.id ?? null,
+    missesFollowUps: authorPostsMissing(reads, stopped !== null) || followUps < joined.authorParts,
+  };
 }

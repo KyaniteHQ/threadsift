@@ -3,10 +3,11 @@ import { sql } from "drizzle-orm";
 import { suppliedIdOf } from "../../../core/digest-state/supplied-digest.ts";
 import type { ClaimedIntakeJob, JobPorts, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
+import { guardHolds } from "../../../core/kernel/guards.ts";
 import { settledFetch, settledThread } from "../../item/core/fetch-content.ts";
 import {
-  fewerXRepliesThanStored,
   holdsAtLeastStoredXReplies,
+  holdsEveryStoredFollowUp,
 } from "../../item/core/stored-x-replies.ts";
 import type { ApiRead } from "./x-api-read.ts";
 import { storedOf } from "./x-api-stored.ts";
@@ -34,11 +35,15 @@ export async function apiPublished(
   read: Readonly<ApiRead>,
   deadline: AbortSignal,
 ): Promise<SettledOutcome> {
-  const { thread, stopped, supplied } = read;
+  const { thread, stopped, supplied, missesFollowUps } = read;
+  const enough = holdsAtLeastStoredXReplies(job.itemId, thread);
+  const holds = missesFollowUps
+    ? sql`${enough} and ${holdsEveryStoredFollowUp(job.itemId, thread)}`
+    : enough;
   const unchanged = suppliedIs(job.itemId, supplied);
   const rebuild = () => reselected(ports, job, read, deadline);
 
-  if (await fewerXRepliesThanStored(ports.db, job.itemId, thread)) {
+  if (!(await guardHolds(ports.db, holds))) {
     if (stopped === null) report("x-fetch-refused", { category: "fewer-replies" });
 
     const refused = await settledFetch(
@@ -53,7 +58,6 @@ export async function apiPublished(
   }
 
   const outcome = await settledThread(ports, job, thread, deadline, null, stopped);
-  const holds = holdsAtLeastStoredXReplies(job.itemId, thread);
 
   return {
     ...outcome,
