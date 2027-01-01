@@ -57,6 +57,10 @@ export function drawnRows({
   return items.filter(({ id }) => !hidden.has(id));
 }
 
+export function openRows(list: Ready): ReadonlyArray<Item> {
+  return drawnRows(list).filter(({ id }) => knownRow(list, id) !== undefined);
+}
+
 export function withoutHidden(list: ListState, hiding: Hidden): ListState {
   const shows = ({ id }: Readonly<Item>): boolean => !hiding.has(id);
   const drawn = (item: Readonly<Item>): boolean => shows(item) || hiding.get(item.id) === "waiting";

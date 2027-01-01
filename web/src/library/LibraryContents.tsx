@@ -5,7 +5,7 @@ import type { Filters } from "../base/filters.ts";
 import { CLEAR_ALL, CLEAR_FILTERS, CLEAR_SEARCH } from "../base/text.ts";
 import { stylePartsOf } from "../frame/style-parts.ts";
 import type { Look } from "../look/look.ts";
-import { answeredFilters, drawnRows, knownRow, readFor } from "../store/list-state.ts";
+import { answeredFilters, openRows, readFor } from "../store/list-state.ts";
 import type { RowProps } from "./ItemGroups.tsx";
 import { useFiltering } from "./library-filtering.ts";
 import { FilterRail, LibraryTools } from "./LibraryFilters.tsx";
@@ -64,7 +64,7 @@ export function LibraryContents({
       {peek && list.status === "ready" ? (
         <WallPeek
           items={list.known}
-          resting={drawnRows(list).find(({ id }) => knownRow(list, id) !== undefined) ?? null}
+          resting={openRows(list)[0] ?? null}
           cardImages={shared.cardImages}
           pane={view.listPane}
         />

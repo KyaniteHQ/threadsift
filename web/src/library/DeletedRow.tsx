@@ -36,7 +36,11 @@ export function DeletedRow({
   }, []);
 
   return (
-    <article ref={row} className="it it-deleted" data-topic={item.digestTopicColor ?? "none"}>
+    <article
+      ref={row}
+      className="it it-opened it-deleted"
+      data-topic={item.digestTopicColor ?? "none"}
+    >
       <h3 dir="auto" lang={languageOf(item.digestLanguage)} id={ids.title} className="it-title">
         <span className="it-name">{itemNameOf(item)}</span>
       </h3>
