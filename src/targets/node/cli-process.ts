@@ -13,6 +13,7 @@ import {
 import { Capture } from "./cli-capture.ts";
 import { holdSlotUntil } from "./slots.ts";
 
+const SPAWN_FAILED = { event: "cli-spawn-failed", fields: {} } as const;
 const KILL_GRACE_MS = 5000;
 const STDERR_CAP = 64 * 1024;
 const FIXED_PATH = ["/usr/local/bin", "/usr/bin", "/bin"];
@@ -99,8 +100,8 @@ class Execution {
   }
 
   run(stdin: string): void {
-    this.child.on("error", () => {
-      this.failedToStart();
+    this.child.on("error", (cause) => {
+      this.failedToStart(cause);
     });
 
     if (this.child.pid === undefined) return;
@@ -176,8 +177,9 @@ class Execution {
     this.closed(this.exitCode);
   }
 
-  private failedToStart(): void {
+  private failedToStart(cause: Readonly<Error>): void {
     if (this.child.pid !== undefined) return;
+    reportFailure(SPAWN_FAILED, cause);
     this.answerWith({ kind: "spawn-failed" });
     this.closed(null);
   }
@@ -221,7 +223,7 @@ export function runProcess(spec: Readonly<ProcessSpec>, signal: AbortSignal): Pr
     try {
       execution = new Execution(spec, signal, { answer: resolve, free: freed.resolve });
     } catch (cause) {
-      reportFailure({ event: "cli-spawn-failed", fields: {} }, cause);
+      reportFailure(SPAWN_FAILED, cause);
       resolve({ kind: "spawn-failed" });
 
       return;
