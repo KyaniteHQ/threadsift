@@ -72,11 +72,11 @@ function placedRow(
   });
 }
 
-function placedRows(table: Element): ReadonlyArray<ReadonlyArray<PlacedCell>> {
+function placedRows(rows: ReadonlyArray<Row>): ReadonlyArray<ReadonlyArray<PlacedCell>> {
   let current: Element | null = null;
   let heldUntil: Array<number | undefined> = [];
 
-  return rowsOf(table).map(({ group, cells }, at) => {
+  return rows.map(({ group, cells }, at) => {
     if (group !== current) heldUntil = [];
     current = group;
 
@@ -84,36 +84,43 @@ function placedRows(table: Element): ReadonlyArray<ReadonlyArray<PlacedCell>> {
   });
 }
 
+function hasSpan(rows: ReadonlyArray<Row>): boolean {
+  return rows.some(({ cells }) =>
+    cells.some((cell) => spansOf(cell, "colspan").length + spansOf(cell, "rowspan").length > 0),
+  );
+}
+
 export function fillTableSpans(document: Document): void {
   let left = MAX_ADDED_CELLS;
 
   for (const table of document.querySelectorAll("table")) {
-    const rows = placedRows(table);
-    const starts = new Set(rows.flatMap((row) => row.map(({ column }) => column)));
-    const columns = [...starts].toSorted((one, other) => one - other);
+    const found = rowsOf(table);
+
+    if (!hasSpan(found)) continue;
+
+    const rows = placedRows(found);
+    const placed = rows.flat();
+    const columns = [...new Set(placed.map(({ column }) => column))].toSorted((a, b) => a - b);
     const places = new Map(columns.map((column, place) => [column, place]));
-
-    const gaps = rows.flatMap((row) =>
-      row.map(({ cell, column }, at) => {
-        const before = row[at - 1];
-        const from = before === undefined ? 0 : (places.get(before.column) ?? 0) + 1;
-
-        return { cell, missing: (places.get(column) ?? 0) - from };
-      }),
-    );
-
-    const added = gaps.reduce((sum, { missing }) => sum + missing, 0);
+    const added = columns.length * rows.length - placed.length;
 
     if ((columns.at(-1) ?? 0) > MAX_TABLE_COLUMNS || added > left) continue;
 
     left -= added;
 
-    for (const { cell, missing } of gaps) {
-      for (const { name } of [...spansOf(cell, "colspan"), ...spansOf(cell, "rowspan")]) {
-        cell.removeAttribute(name);
-      }
+    for (const row of rows) {
+      let next = 0;
 
-      cell.before(...Array.from({ length: missing }, () => document.createElement("td")));
+      for (const { cell, column } of row) {
+        const place = places.get(column) ?? next;
+
+        for (const { name } of [...spansOf(cell, "colspan"), ...spansOf(cell, "rowspan")]) {
+          cell.removeAttribute(name);
+        }
+
+        cell.before(...Array.from({ length: place - next }, () => document.createElement("td")));
+        next = place + 1;
+      }
     }
   }
 }

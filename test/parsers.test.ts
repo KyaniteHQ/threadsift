@@ -130,6 +130,19 @@ describe("the parsers turn literal input into the values the library stores", ()
     assert.ok(postText.includes(table.join("\n")), postText);
   });
 
+  it("keeps the words of a table with merged cells that would grow far beyond its page", async () => {
+    const page = HTML.replace(
+      "</article>",
+      `<table><tr>${"<th>H</th>".repeat(300)}</tr>
+        ${'<tr><td colspan="300">Sum</td></tr>'.repeat(300)}
+        <tr><td colspan="300">Last row</td></tr></table><p>${PARAGRAPH}</p></article>`,
+    );
+    const { postText } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes("Last row"));
+    assert.ok(postText.length <= page.length, String(postText.length));
+  });
+
   it("reads the date of an article whose time zone has no colon", async () => {
     const page = HTML.replace("10:00:00Z", "13:00:00+0300");
     const { postedAt } = await readArticle(page, "https://example.com/backup");
