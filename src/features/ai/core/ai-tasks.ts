@@ -121,16 +121,17 @@ export async function runAiTask<Result>(
 
   if (config.kind === "refused") return { ...config, taskId: null };
 
-  const placeWait = AbortSignal.timeout(owner === null ? AI_DEADLINE_MS : PLACE_WAIT_MS);
+  const limit = AbortSignal.timeout(owner === null ? AI_DEADLINE_MS : PLACE_WAIT_MS);
+  const wait = within(attempt ?? undefined, limit);
 
-  const result = await runner.inPlace(within(attempt ?? undefined, placeWait), async () => {
+  const result = await runner.inPlace(wait, async () => {
     const task = await startTask(ports, definition.kind, input.inputRevision, owner);
 
     if (task === null) return notStarted(ports, owner);
 
     const request = { config, text: input.text, taskId: task.id };
 
-    return execute(ports, runner, definition, request, attempt);
+    return execute(ports, runner, definition, request, owner === null ? wait : attempt);
   });
 
   if (result !== null) return result;
