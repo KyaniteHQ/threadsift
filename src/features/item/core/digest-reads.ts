@@ -55,7 +55,7 @@ export async function relatedPickPending(
 
 export function tagRows(db: Database, id: number) {
   return db
-    .select({ name: tags.name })
+    .select({ name: tags.name, key: tags.key })
     .from(itemTags)
     .innerJoin(tags, eq(tags.id, itemTags.tagId))
     .where(eq(itemTags.itemId, id))

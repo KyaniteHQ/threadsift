@@ -69,5 +69,7 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 ## catalog and related
 
 - `filed` is the one writer that moves many Items to other Topics and Tags. A Tidying, a Correction and their Undo all use it, always under its `holds`, which names the revision of each Item.
+- Only a Correction changes the spelling of a stored name (`respellingWrites`), and only its capitals, for a name that the Item in the call already has. So a Digest, a Tidying or an agent that adds a known name cannot rename it by accident. A call with two capitalizations of one name is refused, because a winner picked from the stored name would flip it back when the call is repeated.
+- A new spelling also rewrites the topic and tags search parts of every Item that has the name, and touches these Items (`itemsTouched`): a write of the same Topic raises their revision, which stops a search rebuild that read the old name, and logs them for a running Export, whose Markdown files hold the names.
 - `catalogVersion` is computed from the ids of the names that a Digest is told, so no writer has to raise it. It does not see names that only swap places by use, because nearly every new Item would then cost a second AI call.
 - `relatedAfterDigest` and `relatedWithdrawn` put their statements in `before` themselves.

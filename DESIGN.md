@@ -248,4 +248,4 @@ Only these stay literal: tracks and box sizes of one layout, widths of edges and
 
 ### Styles
 
-Marker, Desk, Field and Gallery each have a file in `design/system/styles/`. All four set the same token names, so a component picks a name by its meaning and never asks which Style is on. Put `data-topic` on an element that uses `--topic` or `--stroke`: the number `tagHue` gives for the Topic's key, or `none`.
+Marker, Desk, Field and Gallery each have a file in `design/system/styles/`. All four set the same token names, so a component picks a name by its meaning and never asks which Style is on. Put `data-topic` on an element that uses `--topic` or `--stroke`: the Item's `digestTopicColor`, or `none`.

@@ -201,12 +201,20 @@
 }
 .rd-meta,
 .rd-filed,
-.rd-filed .tags {
+.rd-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--s4-5);
   min-width: 0;
   color: var(--muted);
+}
+.rd-filed > div {
+  display: flex;
+  gap: var(--s2);
+  min-width: 0;
+}
+.reader .rd-tags {
+  gap: 0 var(--s4);
 }
 .reader .rd-meta {
   margin-top: var(--s4-5);
@@ -241,11 +249,14 @@
   inset: calc(var(--s3) * -1) calc(var(--s1) * -1);
   min-width: var(--target);
 }
-.rd-filed .tag-dot {
-  display: none;
+.reader .rd-tag {
+  font-weight: var(--w-body);
 }
-.app[data-bp~="phone"] .rd-filed .tags {
-  display: none;
+.app[data-bp~="phone"] .reader :is(.rd-filed, .rd-tags) {
+  row-gap: var(--s4-5);
+}
+.app[data-bp~="phone"] .reader .rd-filed {
+  margin-top: var(--s3);
 }
 .rd-pic {
   position: relative;
@@ -870,6 +881,17 @@
 .pt-acts:has(fieldset) {
   flex-direction: column;
   align-items: flex-start;
+}
+.rd-box-open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--target);
+  color: var(--text);
+  text-underline-offset: 0.22em;
+}
+.rd-text > .rd-box-open + .rd-box {
+  margin-top: 0;
 }
 .rd-box {
   display: block;
