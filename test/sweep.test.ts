@@ -96,4 +96,18 @@ describe("the sweep that runs beside the queue", () => {
     await sweep(instance.core);
     assert.deepEqual((await files.list(folder, null, 10)).keys, []);
   });
+
+  it("runs its other steps when one fails, and then reports the failure", async () => {
+    const id = await storedItem(instance.core.db);
+    const { files } = instance.core;
+    const folder = `items/${String(id)}/`;
+
+    await files.put(`${folder}post-4-2.md`, new Uint8Array(1));
+    instance.database.script(`
+      insert into settings (id, provider) values (1, 'grok-bot');
+      create trigger refused before insert on jobs begin select raise(abort, 'no Digest job'); end;
+    `);
+    await assert.rejects(sweep(instance.core), /no Digest job/u);
+    assert.deepEqual((await files.list(folder, null, 10)).keys, []);
+  });
 });
