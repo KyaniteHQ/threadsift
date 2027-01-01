@@ -15,6 +15,10 @@ const SEARCH_START = "2024-03-05T06:07:08Z";
 
 const ENOUGH = 10_000_000;
 
+const AUTHOR_READ = { step: "author", minLikes: null, nextToken: null, cut: false } as const;
+
+const AUTHOR_PAGE = { ...AUTHOR_READ, nextToken: "more" } as const;
+
 const started: PlanFacts = {
   statusId: ROOT,
   root: null,
@@ -24,7 +28,7 @@ const started: PlanFacts = {
   repliesByOthers: 0,
 };
 
-function withRoot(replyCount: number, facts: Partial<PlanFacts> = {}): PlanFacts {
+function withRoot(replyCount: number | null, facts: Partial<PlanFacts> = {}): PlanFacts {
   return {
     ...started,
     root: { conversationId: CONVERSATION, author: "reader_one", replyCount, postedAt: POSTED_AT },
@@ -34,6 +38,9 @@ function withRoot(replyCount: number, facts: Partial<PlanFacts> = {}): PlanFacts
 
 const held = (searches: PlanFacts["searches"], repliesByOthers: number) =>
   nextRequest(withRoot(465, { searches, repliesByOthers }), 100_000);
+
+const small = (searches: PlanFacts["searches"], repliesByOthers = 0) =>
+  nextRequest(withRoot(100, { searches, repliesByOthers }), ENOUGH);
 
 const rung = (minLikes: number, cut: boolean) =>
   ({ step: "replies", minLikes, nextToken: cut ? "more" : null, cut }) as const;
@@ -73,14 +80,15 @@ describe("the X API request plan reads the post, its quote chain to 5, the autho
   });
 
   it("fits the page to the money left, stops when fewer than 10 posts fit, and does not finish on a cut page while fewer than 40 replies of other people are held", () => {
-    assert.equal(queryOf(requestOf(withRoot(30), 300_000).path).get("max_results"), "20");
-    assert.deepEqual(nextRequest(withRoot(30), 149_999), { kind: "over-limit" });
+    const replies = withRoot(30, { searches: [AUTHOR_READ] });
 
-    const authorCut = { step: "author", minLikes: null, nextToken: "more", cut: true } as const;
-    const authorWhole = { step: "author", minLikes: null, nextToken: null, cut: false } as const;
-    const everyRung = [authorWhole, rung(100, false), rung(10, false)];
+    assert.equal(queryOf(requestOf(replies, 300_000).path).get("max_results"), "20");
+    assert.deepEqual(nextRequest(replies, 149_999), { kind: "over-limit" });
+    assert.equal(queryOf(requestOf(withRoot(30), 300_000).path).get("max_results"), "60");
+    assert.deepEqual(nextRequest(withRoot(30), 49_999), { kind: "over-limit" });
 
-    assert.deepEqual(held([authorCut], 0), { kind: "over-limit" });
+    const everyRung = [AUTHOR_READ, rung(100, false), rung(10, false)];
+
     assert.deepEqual(held([...everyRung, rung(1, true)], 39), { kind: "over-limit" });
     assert.deepEqual(held([...everyRung, rung(1, true)], 40), { kind: "done" });
     assert.deepEqual(held([...everyRung, rung(1, false)], 39), { kind: "done" });
@@ -104,13 +112,12 @@ describe("the X API request plan reads the post, its quote chain to 5, the autho
       ],
     );
 
-    const afterAuthor = { step: "author", minLikes: null, nextToken: null, cut: false } as const;
     const ladder = [0, 1, 2].map((done) =>
       queryOf(
         requestOf(
           withRoot(465, {
             searches: [
-              afterAuthor,
+              AUTHOR_READ,
               ...[100, 10, 1]
                 .slice(0, done)
                 .map(
@@ -134,7 +141,7 @@ describe("the X API request plan reads the post, its quote chain to 5, the autho
       nextRequest(
         withRoot(465, {
           searches: [
-            afterAuthor,
+            AUTHOR_READ,
             { step: "replies", minLikes: 100, nextToken: "more", cut: false },
           ],
           repliesByOthers: 40,
@@ -147,27 +154,49 @@ describe("the X API request plan reads the post, its quote chain to 5, the autho
 
   it("reads at most two pages of a conversation of up to 100 replies, and the second only while fewer than 40 replies of other people are held", () => {
     const page = { step: "replies", minLikes: null, nextToken: "more", cut: false } as const;
-    const next = (searches: PlanFacts["searches"], repliesByOthers = 0) =>
-      nextRequest(withRoot(100, { searches, repliesByOthers }), ENOUGH);
 
     const [first, second] = [[], [page]].map((searches) =>
-      requestOf(withRoot(100, { searches, repliesByOthers: 39 })),
+      requestOf(withRoot(100, { searches: [AUTHOR_READ, ...searches], repliesByOthers: 39 })),
     );
 
     assert.ok(first !== undefined && second !== undefined);
 
     for (const { path } of [first, second]) {
-      assert.equal(queryOf(path).get("query"), `conversation_id:${CONVERSATION}`);
+      assert.equal(queryOf(path).get("query"), `conversation_id:${CONVERSATION} -from:reader_one`);
     }
 
     assert.deepEqual(
       [first, second].map(({ path }) => queryOf(path).get("pagination_token")),
       [null, "more"],
     );
-    assert.deepEqual(next([page], 40), { kind: "done" });
-    assert.deepEqual(next([{ ...page, nextToken: null }]), { kind: "done" });
-    assert.deepEqual(next([page, page]), { kind: "done" });
-    assert.equal(requestOf(withRoot(101)).step, "author");
+    assert.deepEqual(small([AUTHOR_READ, page], 40), { kind: "done" });
+    assert.deepEqual(small([AUTHOR_READ, { ...page, nextToken: null }]), { kind: "done" });
+    assert.deepEqual(small([AUTHOR_READ, page, page]), { kind: "done" });
+  });
+
+  it("asks for the author's posts first in every conversation, page after page until X names no next one, and never goes round", () => {
+    for (const replyCount of [1, 100, 101, null]) {
+      const next = (searches: PlanFacts["searches"]) =>
+        requestOf(withRoot(replyCount, { searches }));
+
+      assert.equal(next([]).step, "author");
+
+      const second = next([AUTHOR_PAGE]);
+
+      assert.equal(second.step, "author");
+      assert.equal(queryOf(second.path).get("pagination_token"), "more");
+      assert.equal(next([AUTHOR_PAGE, AUTHOR_READ]).step, "replies");
+    }
+
+    const other = { ...AUTHOR_PAGE, nextToken: "other" };
+    const pages = Array.from({ length: 40 }, (_, at) => ({
+      ...AUTHOR_PAGE,
+      nextToken: String(at),
+    }));
+
+    assert.deepEqual(small([AUTHOR_PAGE, other, AUTHOR_PAGE]), { kind: "no-way-on" });
+    assert.equal(small(pages.slice(1)).kind, "request");
+    assert.deepEqual(small(pages), { kind: "no-way-on" });
   });
 
   it("follows the quoted posts before it searches, for four posts below the first", () => {
@@ -175,6 +204,6 @@ describe("the X API request plan reads the post, its quote chain to 5, the autho
 
     assert.ok(third.step === "quote");
     assert.equal(third.postId, "1900000000000000001");
-    assert.equal(quoting(4).step, "replies");
+    assert.equal(quoting(4).step, "author");
   });
 });

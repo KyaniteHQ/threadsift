@@ -59,11 +59,13 @@ function supportsSonnet56(stdout: string): boolean | null {
 const EnvelopeSchema = z.object({
   is_error: z.boolean(),
   api_error_status: z.number().int().nullable().default(null),
+  stop_reason: z.string().nullable().catch(null).default(null),
   result: z.string().catch("").default(""),
   structured_output: z.unknown().optional(),
   modelUsage: z.record(z.string(), z.unknown()).catch({}).default({}),
 });
 
+const FILTERED = /^API Error: (?:400 )?Output blocked by content filtering policy\.?(?:\n|$)/u;
 const NOTHING_LEFT = /credit balance|reached your [\w ]*api usage limits/iu;
 
 const StatusSchema = z.object({ loggedIn: z.boolean() });
@@ -189,7 +191,8 @@ class ClaudeCode extends SlottedCli {
         : refusedAi("no-json");
     }
 
-    const { api_error_status: status, result } = envelope;
+    const { api_error_status: status, stop_reason: stopped, result } = envelope;
+    if (stopped === "refusal" || FILTERED.test(result)) return refusedAi("declined", status);
     if (status === null) return null;
 
     return NOTHING_LEFT.test(result) ? refusedAi("wrong-key", status) : apiRefusal(status);

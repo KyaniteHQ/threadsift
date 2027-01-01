@@ -104,8 +104,10 @@
 - Every route that answers one Item answers it as the Item list does. `GET /api/items/{id}/status`, `POST /api/v1/items` and `POST /api/v1/items/{id}/digest` now carry `tags`, `highlightLine`, `language`, `description` and `excerpt`, which only the list carried before. Each Item answer, `GET /api/v1/items/{id}` included, also carries `shownTitle`: the Digest's title, or the fetched title when the Item has no Digest title. The library list takes a row from its status answer. It reads the loaded pages again only when the Item's Topic, Tags, Source or a date changed, or when the list shows a search. Before, every status answer that changed a row read all loaded pages again. After **Try again** on a failed Digest, the Paste card says "Digest made" with the Digest's title, or "Digest failed", where it said "Already saved". The Paste card names an Item by the title its row shows.
 - Settings lists Claude Code or Codex under "Not available on this instance" when the container cannot start it, and says why: the program is not on the `PATH`, Codex's home folder holds content that the app keeps empty, or Codex returned no usable model catalog. Before, the Provider was left out with no reason, and only the container's log told a missing program from a refused Codex home. `GET /api/settings/ai` gains `unavailable`, the list of those Providers with `reason`.
 - Verifying a long Author thread takes less time. Threadsift finds the first follow-up to each post in one pass through the replies.
+- Search finds and marks your words faster in long passages, especially in languages written without spaces between words.
 - The minute tick skips empty file lookups and idle scans of the library. Without an X API token it also skips starting a Daily check when none needs to finish.
 - Threadsift reads less of a post to make its Cover when the opening paragraphs have enough text.
+- Threadsift reads a page with pictures faster when the Extension, an agent or a plug-in sends its Markdown.
 - An Export spends less time reading articles with pictures in paragraphs of their own.
 - The Export logs what changes while it runs and writes it again before it ends. An Export of a library that still changes after 50 passes ends `failed` with "The export stopped because the library kept changing while it ran. Wait until imports and digests have finished, then press Start export." `GET /api/export` no longer carries `changedAfter`, the failure `replacement-refused` is gone and `library-busy` is new, and a ready Export no longer warns that it may miss late changes. A Restore leaves out an Item whose Topic the zip lacks and counts it in `dropped`, and `GET /api/restore` no longer carries `topicRows`. Update a script that reads either status.
 - A page that the Extension sent stays with its Item until a fetch publishes it, also when a fetch gives up. An Export holds the page, and a Restore writes it back.
@@ -133,6 +135,7 @@
 
 ### Fixed
 
+- A thread on X read through the X API keeps the follow-up posts of its author. It lost all of them without a word when the post had more than about 60 replies, or when the author had answered more than 100 times. Threadsift now asks for the author's posts first, says when the limit cut them off, and a cut refresh no longer replaces follow-up posts that you already have. Save an affected link again to get the missing posts.
 - Articles from older sites show their letters correctly when only the HTML names the character set. Dates such as `+0300`, `2027-01-01 14:36:00+03:00` and `2026/03/04` are read. Embedded YouTube playlists and videos that load late stay as links.
 - Raised and lowered text, line breaks in table cells and drawings of an article are shown as plain text, such as `10¹²`, `H₂O` and `XVIIIᵉ`, where the Reader showed their HTML tags. A drawing shows its title and labels. An Item saved before shows this after its next refresh, and a Highlight across such a place can then be marked as no longer found.
 - A table with merged cells, as on Wikipedia and in manuals, is shown as a table, where the Reader showed its HTML source. An Item saved before shows it after its next refresh, and a Highlight in such a table can then be marked as no longer found. A page sent by the Extension gets it with the next store version.
@@ -144,6 +147,7 @@
 - A Check now that goes on after the daily check limit counts only the posts of its own run.
 - The Reader no longer says that a picture could not be saved when only the picture made by Codex is missing.
 - Opening an Item directly by its address no longer logs React errors in the browser console.
+- When Claude Code refuses the text of an Item, the Item says that the content filter refused it, and Threadsift does not ask again by itself. It said before that the provider did not answer, and asked again every day.
 - The Cover of a pasted Reddit post keeps its words, such as `List<String>` and `2*3*4`, and words around a `<br>` in a README stay apart.
 - Words such as `Vec<String>` in an article read correctly in the Item note of an Export.
 - Exported Item notes get a clean file name when the title holds a capital İ or an emoji.

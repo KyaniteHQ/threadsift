@@ -43,7 +43,7 @@
 - No paid call is sent twice by itself. The row of a call in `x_api_answers` is written in the batch that reserves its cost, and the answer is stored in the batch that settles it. The next attempt of the job takes the stored answers and sends only the calls after them. A call without an answer counts as lost: a lost first call ends with the note `api-not-repeated`, and a later one ends the thread with every stored answer, also those after the lost one, and `api-replies-unanswered`. Only the owner reads again. An answer over 1.5 MB is not stored, because D1 allows 2 MB a row, and counts as lost for a later attempt.
 - A trigger deletes the rows when the job is `done`, because they hold content of X that a check may have to remove.
 - The counter of an Item is not in an Export. An X Item without its post that was paid for gets the note `api-not-repeated` there, so a restored library does not pay for it by itself.
-- A refresh never replaces a thread with one that holds fewer replies.
+- A refresh never replaces a thread with one that holds fewer replies. A paid read that did not reach the author's first posts, or whose follow-ups do not all fit in the text, also never replaces a thread whose follow-ups it does not hold (`missesFollowUps`). A read of all the author's posts may hold fewer, or a follow-up that is gone would block every refresh; the counts still have to hold. The Grok Bot does not say whether its answer is whole, so only the count of replies guards there.
 
 ### Spend limits and the counter
 
@@ -57,7 +57,7 @@ Measured on 2026-11-26:
 
 ### Replies kept
 
-Only replies by other people count toward `X_REPLIES_MIN` and `X_REPLIES_KEPT_MAX`. The Author thread is always kept (owner's decision). The stored reply count never falls below what the Item holds.
+Only replies by other people count toward `X_REPLIES_MIN` and `X_REPLIES_KEPT_MAX`. The Author thread is always kept (owner's decision). X answers a search newest first and the follow-ups are mostly the oldest posts, so every read asks for the author's posts first, page after page until X names no next one, and for the replies of others with what is then left of the limit. A page can be short or empty and still have a next one. When the limit, a token that comes back or `AUTHOR_PAGES_MAX` ends it earlier, the Item says so. The stored reply count never falls below what the Item holds.
 
 ### The check against X
 

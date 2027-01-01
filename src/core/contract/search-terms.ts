@@ -8,6 +8,7 @@ const WORD = new RegExp(
   "gv",
 );
 const UNSPACED = new RegExp(`^[${UNSPACED_SCRIPTS}]`, "v");
+const ONE_UNSPACED_LETTER = new RegExp(`^${UNSPACED_LETTER}$`, "v");
 const BEYOND_ASCII = /[^ -~]/u;
 const ONE_LETTER_I = /[Iiı]\u0307|[Iıİ]/gu;
 const ACCENTED_LATIN = /[\p{Script=Latin}--[A-Za-z]]/gv;
@@ -26,6 +27,7 @@ export function isUnspaced(letter: string): boolean {
 
 function folded(words: string): string {
   if (!BEYOND_ASCII.test(words)) return words.toLowerCase();
+  if (ONE_UNSPACED_LETTER.test(words)) return words.normalize("NFC");
 
   return words
     .replaceAll(DEFAULT_IGNORABLE, "")
