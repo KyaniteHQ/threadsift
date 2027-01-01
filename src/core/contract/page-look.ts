@@ -11,6 +11,7 @@ const WALL_TITLES = [
   "just a moment|attention required|one moment, please|security check|vercel security checkpoint|robot check|bot verification|client challenge|human verification|pardon our interruption|ddos-guard|are you (?:a robot|human)",
   String.raw`checking your browser(?: before accessing(?:\s+\S+){0,2})?`,
   "(?:please )?verify(?:ing)? (?:that )?you are (?:a )?human",
+  "(?:making sure|checking) you are not a bot|javascript is disabled",
   "access (?:to this page has been )?denied|(?:403 )?forbidden|(?:429 )?too many requests",
   String.raw`(?:log ?in|sign ?in)(?: (?:to|on)(?: \S+){1,2})?|sign ?up|giriş yap|oturum aç`,
 ].map((titles) => new RegExp(`^(?:${titles})${SITE_AFTER}`, "u"));

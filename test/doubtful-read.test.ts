@@ -262,6 +262,9 @@ describe("the look of a page", () => {
     "Sign in to GitHub · GitHub",
     "Log in to Example",
     "GİRİŞ YAP | Example",
+    "Making sure you're not a bot!",
+    "Checking you are not a bot",
+    "JavaScript is disabled",
   ])("takes a short page with the title %s for a wall", (title) => {
     assert.equal(lookOf(title, short), "wall");
   });
@@ -278,6 +281,8 @@ describe("the look of a page", () => {
     "429 Too Many Requests: how to handle it",
     "Signing in without a password",
     "Login-free apps",
+    "Checking you are not a botanist",
+    "JavaScript is disabled: what still works",
   ])("takes a short article with the title %s for an article", (title) => {
     assert.equal(lookOf(title, short), "article");
   });
