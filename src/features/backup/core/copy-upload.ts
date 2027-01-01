@@ -7,7 +7,7 @@ import { copyStored, endedExport } from "../../../core/export-runs/export-state.
 import type { JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { exportRuns } from "../../../core/schema/schema.ts";
 import { CopyRefused, storeObject } from "./copy-bucket.ts";
-import { DATABASE_IS_OF_THIS_BUILD, inBucket } from "./daily-copy-rules.ts";
+import { DATABASE_IS_OF_THIS_BUILD } from "./daily-copy-rules.ts";
 import type { CopyRun } from "./daily-copy-rules.ts";
 import { zipStream } from "./export-download.ts";
 import { storedZip } from "./export-zip.ts";
@@ -48,7 +48,7 @@ export async function uploadCopy(
   }
 
   return {
-    writes: copyStored(db, thisRun, inBucket(bucket)),
+    writes: [copyStored(db, thisRun)],
     precondition: {
       holds: sql`exists (select 1 from ${exportRuns} where ${thisRun} and ${exportRuns.state} = 'ready' and ${exportRuns.copyState} = 'open') and ${DATABASE_IS_OF_THIS_BUILD}`,
       rebuild: () => Promise.resolve({ writes: [endedExport(db, thisRun, "replaced")] }),

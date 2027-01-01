@@ -4,17 +4,16 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { digestLineTexts } from "../../../core/contract/digest-schema.ts";
 import type { DigestLines, DigestWords } from "../../../core/contract/digest-schema.ts";
+import type { Source } from "../../../core/contract/item-contract.ts";
 import type { Repository } from "../../../core/contract/item-detail-wire.ts";
 import type { SearchPartKind } from "../../../core/contract/search-contract.ts";
-import { searchText } from "../../../core/contract/search-terms.ts";
 import { digestOn, hasAheadDigest } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { inArray, among } from "../../../core/kernel/sql-expressions.ts";
 import { digests, items, searchParts } from "../../../core/schema/schema.ts";
-import { partChunks } from "./search-chunks.ts";
 import { DIGEST_PART_KINDS } from "./search-part-facts.ts";
-
-type Part = Readonly<Pick<typeof searchParts.$inferSelect, "kind" | "body">>;
+import { partRows } from "./search-shown.ts";
+import type { PartRow } from "./search-shown.ts";
 
 export function ownersIn(db: Database, scope: Readonly<SQLWrapper>) {
   return db
@@ -49,10 +48,10 @@ export function partColumns(
 }
 
 export function partJson(
-  body: string,
+  { body, folded }: PartRow,
   also: Readonly<Record<string, string | number | undefined>> = {},
 ): string {
-  return JSON.stringify({ ...also, b: body, f: searchText(body) });
+  return JSON.stringify({ ...also, b: body, f: folded });
 }
 
 export function jsonPartColumns(kind: SearchPartKind | SQL<SearchPartKind>) {
@@ -66,25 +65,26 @@ export function jsonPartColumns(kind: SearchPartKind | SQL<SearchPartKind>) {
 function written(
   db: Database,
   scope: Readonly<SQLWrapper>,
-  { kind, body }: Readonly<Part>,
+  kind: SearchPartKind,
+  { body, folded }: PartRow,
   also?: SQL,
 ) {
   return db.insert(searchParts).select(
     db
-      .select(partColumns(kind, sql`${body}`, sql`${searchText(body)}`))
+      .select(partColumns(kind, sql`${body}`, sql`${folded}`))
       .from(items)
       .where(and(sql`${scope}`, also)),
   );
 }
 
-function writtenChunks(
+function writtenRows(
   db: Database,
   scope: Readonly<SQLWrapper>,
   kind: SearchPartKind,
   body: string,
   also?: SQL,
 ) {
-  return partChunks(kind, body).map((chunk) => written(db, scope, { kind, body: chunk }, also));
+  return partRows(kind, body).map((row) => written(db, scope, kind, row, also));
 }
 
 function replacedPart(
@@ -92,16 +92,20 @@ function replacedPart(
   scope: Readonly<SQLWrapper>,
   kind: SearchPartKind,
   body: string | null | undefined,
+  source?: Source,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   if (body === undefined) return [];
 
   return [
     itemPartsDropped(db, scope, [kind]),
-    ...(body === null ? [] : writtenChunks(db, scope, kind, body)),
+    ...(body === null
+      ? []
+      : partRows(kind, body, source).map((row) => written(db, scope, kind, row))),
   ];
 }
 
 interface FetchedTexts {
+  readonly source: Source | undefined;
   readonly title?: string | null | undefined;
   readonly author?: string | null | undefined;
   readonly community?: string | null | undefined;
@@ -111,13 +115,13 @@ interface FetchedTexts {
 export function fetchedPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
-  { title, author, community, postText }: Readonly<FetchedTexts>,
+  { source, title, author, community, postText }: Readonly<FetchedTexts>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     ...replacedPart(db, scope, "title", title),
     ...replacedPart(db, scope, "author", author),
     ...replacedPart(db, scope, "community", community),
-    ...replacedPart(db, scope, "post-text", postText),
+    ...replacedPart(db, scope, "post-text", postText, source),
   ];
 }
 
@@ -148,10 +152,10 @@ export function digestPartWrites(
 
   return [
     itemPartsDropped(db, scope, DIGEST_PART_KINDS),
-    ...writtenChunks(db, scope, "digest-title", digest.title, current),
-    ...(keyPoints === null ? [] : writtenChunks(db, scope, "key-points", keyPoints, current)),
-    ...writtenChunks(db, scope, "topic", topicName, placed),
-    ...(tagNames.length === 0 ? [] : writtenChunks(db, scope, "tags", tagNames.join("\n"), placed)),
+    ...writtenRows(db, scope, "digest-title", digest.title, current),
+    ...(keyPoints === null ? [] : writtenRows(db, scope, "key-points", keyPoints, current)),
+    ...writtenRows(db, scope, "topic", topicName, placed),
+    ...(tagNames.length === 0 ? [] : writtenRows(db, scope, "tags", tagNames.join("\n"), placed)),
   ];
 }
 

@@ -2,11 +2,14 @@ import { setTimeout } from "node:timers/promises";
 
 import { abandonRunning, giveBackRunning, startNextDue } from "../../core/compose/jobs.ts";
 import { scheduledTick } from "../../core/compose/tick.ts";
+import { AI_JOB_KINDS, AI_WORK } from "../../core/contract/job-contract.ts";
+import type { JobKind } from "../../core/contract/job-contract.ts";
 import { NOTHING } from "../../core/contract/nothing.ts";
 import { HOP_DEADLINE_MS } from "../../core/contract/request-waits.ts";
 import type { JobPorts } from "../../core/jobs/job-outcome.ts";
 import { bestEffort, logFailure, loggable } from "../../core/kernel/failure-log.ts";
 import type { JobQueue } from "../../core/kernel/job-queue.ts";
+import { savedProvider } from "../../core/kernel/provider-saved.ts";
 import { CAPACITY } from "./capacity.ts";
 
 const LOOP_POLL_MS = 5000;
@@ -44,6 +47,7 @@ export class JobLoop {
   private readonly timers: Array<NodeJS.Timeout> = [];
   private readonly runs = new Set<Promise<void>>();
   private readonly inFlight = new Set<Promise<void>>();
+  private aiRuns = 0;
 
   constructor(ports: () => JobPorts, runPorts: () => JobPorts) {
     this.ports = ports;
@@ -158,12 +162,24 @@ export class JobLoop {
     );
   }
 
+  private async kindsToLeave({ db }: JobPorts): Promise<ReadonlyArray<JobKind>> {
+    if (this.aiRuns === 0) return [];
+
+    const provider = await savedProvider(db);
+
+    return provider !== null && this.aiRuns >= CAPACITY.aiTasks[provider] ? AI_JOB_KINDS : [];
+  }
+
   private async startJobs(ports: JobPorts): Promise<void> {
     if (this.life !== "running" || this.runs.size >= CAPACITY.jobs) return;
 
-    const job = await startNextDue(ports, this.runPorts);
+    const job = await startNextDue(ports, this.runPorts, await this.kindsToLeave(ports));
 
     if (job === null) return;
+
+    const places = AI_WORK[job.kind] ? 1 : 0;
+
+    this.aiRuns += places;
 
     const run = job.finished
       .catch((cause: unknown) => {
@@ -171,6 +187,7 @@ export class JobLoop {
       })
       .finally(() => {
         this.runs.delete(run);
+        this.aiRuns -= places;
         this.wake();
       });
 

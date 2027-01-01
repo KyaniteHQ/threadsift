@@ -11,6 +11,7 @@ import { closeWords, heldWords } from "./search-near.ts";
 import { PART_FACTS } from "./search-part-facts.ts";
 import { everyWord, matching, rankedItems } from "./search-rank.ts";
 import type { Wanted } from "./search-rank.ts";
+import { shownBodies } from "./search-shown.ts";
 
 const MARKDOWN_AROUND = { before: 300, after: 600 };
 
@@ -31,11 +32,13 @@ function placeText(
   if (body === null) return null;
   if (PART_FACTS[kind].markdown !== true) return searchPiece(body, words);
 
-  const source = searchPiece(body, words, MARKDOWN_AROUND);
+  const isPost = kind === "post-text";
+  const [shown = body] = isPost ? shownBodies(from, body, [body]) : [body];
+  const piece = searchPiece(shown, words, MARKDOWN_AROUND);
 
-  return source === null
+  return piece === null
     ? null
-    : searchPiece(projectText(kind === "post-text" ? postMarkdown(from, source) : source), words);
+    : searchPiece(projectText(isPost ? postMarkdown(from, piece) : piece), words);
 }
 
 function answered(

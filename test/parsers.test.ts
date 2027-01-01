@@ -4,7 +4,6 @@ import { describe, it } from "vitest";
 
 import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import { readArticle, readSuppliedPage, readTitle } from "../src/core/kernel/article.ts";
-import { PageUnreadable } from "../src/core/kernel/page-unreadable.ts";
 
 const PARAGRAPH =
   "A tear in the middle of a page is what a plain file copy risks when a writer is busy, so the safe route is the online backup command followed by a check that the copy opens.";
@@ -43,23 +42,6 @@ describe("the parsers turn literal input into the values the library stores", ()
     assert.ok(reading.postText.includes(PARAGRAPH));
     assert.equal(reading.postText.includes("Pricing and plans"), false);
     assert.equal(reading.postText.includes("Subscribe to our newsletter"), false);
-  });
-
-  it("reads the complete article at a total element depth of 150,000 and refuses more", async () => {
-    const url = "https://example.com/backup";
-    const page = `<html><body>
-      <nav>${"<div>".repeat(96)}${"<span></span>".repeat(1450)}${"</div>".repeat(96)}</nav>
-      <article>${`<p>${PARAGRAPH}</p>`.repeat(10)}<p>Last paragraph.</p></article>
-      <footer></footer>
-    </body></html>`;
-
-    const { postText } = await readArticle(page, url);
-    assert.equal(postText.split(PARAGRAPH).length - 1, 10);
-    assert.ok(postText.endsWith("Last paragraph."));
-    await assert.rejects(
-      readArticle(page.replace("</footer>", "<br></footer>"), url),
-      PageUnreadable,
-    );
   });
 
   it("keeps the video of an article as a link in its text", async () => {

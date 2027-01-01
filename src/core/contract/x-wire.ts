@@ -151,7 +151,10 @@ export interface XThreadValue extends Readonly<
   readonly replies: ReadonlyArray<XReply>;
 }
 
-export type XReadReply = XReply & { readonly replies?: number | null };
+export type XReadReply = XReply & {
+  readonly replies?: number | null;
+  readonly parentAuthorId?: string | undefined;
+};
 
 export interface XReadThread {
   readonly post: XPost;

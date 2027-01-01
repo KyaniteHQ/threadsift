@@ -148,7 +148,7 @@ export abstract class SlottedCli implements CliRunner {
 
     if (stop.aborted) return refusedAi("timeout");
 
-    return refusedAi(signIn === "signed-out" ? "not-configured" : "unreachable");
+    return refusedAi(signIn === "signed-out" ? signIn : "unreachable");
   }
 
   stop(): void {
@@ -162,16 +162,17 @@ export abstract class SlottedCli implements CliRunner {
     return AbortSignal.any([signal, this.shutdown.signal]);
   }
 
+  readonly inPlace = <Result>(
+    signal: AbortSignal,
+    work: () => Promise<Result>,
+  ): Promise<Result | null> => inSlot(this.slots, this.stopOn(signal), work);
+
   readonly run = async <Result>(
     task: AiTaskRequest<Result>,
     signal: AbortSignal,
   ): Promise<AiExecution<Result>> => {
     const stop = this.stopOn(signal);
-
-    const done = await inSlot(this.slots, stop, () => this.attempt(task, stop));
-
-    if (done === null) return refusedAi("timeout");
-
+    const done = await this.attempt(task, stop);
     const result =
       done.result.kind === SIGN_IN_UNKNOWN.kind ? await this.signInRefusal(stop) : done.result;
 

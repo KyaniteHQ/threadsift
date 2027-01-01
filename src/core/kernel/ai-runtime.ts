@@ -12,6 +12,10 @@ export interface CliRunner {
   readonly provider: CliProvider;
   readonly recommendation: CliRecommendation | undefined;
   readonly modelList: ModelList;
+  readonly inPlace: <Result>(
+    signal: AbortSignal,
+    work: () => Promise<Result>,
+  ) => Promise<Result | null>;
   readonly run: <Result>(
     task: AiTaskRequest<Result>,
     signal: AbortSignal,
