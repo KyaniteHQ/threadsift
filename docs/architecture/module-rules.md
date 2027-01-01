@@ -31,7 +31,7 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 
 - An `opening…Job` only inserts the row. After the commit, give the returned rows to `enqueueRows`. If that fails, the sweep sends the job, up to a minute later.
 - Work of an attempt outside its outcome carries `holding(job)`, or a second runner of the same job writes too.
-- `closeMatchingJobs` ends the AI tasks first, because it finds them through the open jobs. It runs before the rows that its `itemIds` reads are removed.
+- `closeMatchingJobs` ends the AI tasks first, because it finds them through the open jobs. It runs before the rows that its `when` reads are changed or removed.
 - `wokenProviderRetries` and `wokenTaskJobs` make waiting jobs due in the batch of the write that ends their wait. They start with `jobs.wake()` on Node, and on Cloudflare with the next sweep, up to a minute later.
 - `writeWakingFetches` writes and wakes the waiting fetches in one batch. Its `when` runs right after the last of `writes`, so it can ask `changes()`.
 
