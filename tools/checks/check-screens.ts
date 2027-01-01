@@ -21,6 +21,7 @@ import { seedWaitingLinks } from "../sample-instance/seed-waiting-links.ts";
 import { seeded } from "../sample-instance/seeded.ts";
 import { browserCookie, cookieOf } from "../sample-instance/signed-in-page.ts";
 import { measure } from "../screenshots/measure.ts";
+import { cutSigns } from "./cut-signs.ts";
 
 type Landmark = readonly [role: Parameters<Page["getByRole"]>[0], name: string];
 
@@ -88,7 +89,13 @@ async function look(
 
   const { sideways } = await page.evaluate(measure, { target: 0, text: 0, nearEdge: 0 });
 
-  return [...problems, ...sideways.slice(0, 3).map((what) => `scrolls sideways at ${what}`)];
+  const cut = await cutSigns(page);
+
+  return [
+    ...problems,
+    ...sideways.slice(0, 3).map((what) => `scrolls sideways at ${what}`),
+    ...cut.map((sign) => `cuts the stretched ${sign} of a formula`),
+  ];
 }
 
 async function visit(rig: Rig, screen: Screen): Promise<ReadonlyArray<string>> {

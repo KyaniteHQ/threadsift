@@ -75,6 +75,11 @@
     min-width: 100%;
   }
 
+  .formula :is(munder, mover, munderover) > mo {
+    box-shadow:
+      -100000px 0 transparent,
+      100000px 0 transparent;
+  }
   .formula .tml-eqn::before {
     content: none;
   }
@@ -82,6 +87,9 @@
     .formula :is(.tml-cancel, .phasor-angle) {
       forced-color-adjust: none;
       background-color: CanvasText;
+    }
+    .formula :is(munder, mover, munderover) > mo {
+      forced-color-adjust: preserve-parent-color;
     }
   }
 }
