@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import type { CopyBucket } from "../../../core/contract/daily-copy-contract.ts";
-import { tallyOf } from "../../../core/contract/export-contract.ts";
+import { incompleteFilesOf, tallyOf } from "../../../core/contract/export-contract.ts";
 import { fitsRestore } from "../../../core/contract/restore-contract.ts";
 import { copyStored, endedExport } from "../../../core/export-runs/export-state.ts";
 import type { JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
@@ -20,10 +20,12 @@ export async function uploadCopy(
   const thisRun = sql`${exportRuns.id} = ${run.id} and ${exportRuns.updatedAt} = ${run.updatedAt}`;
   const zip = storedZip(run);
   const { entries, dirBytes: directoryBytes } = run;
+  const { refused, stored } = tallyOf(run);
 
   if (
     zip === null ||
-    tallyOf(run).refused.count > 0 ||
+    refused.count > 0 ||
+    incompleteFilesOf(stored) > 0 ||
     !fitsRestore({ bytes: zip.size, entries, directoryBytes }, config.restoreEntryLimit)
   ) {
     return { writes: [endedExport(db, thisRun, "copy-not-restorable")] };

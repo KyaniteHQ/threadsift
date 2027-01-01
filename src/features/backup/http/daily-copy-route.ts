@@ -2,6 +2,7 @@ import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { DailyCopySchema } from "../../../core/contract/daily-copy-contract.ts";
+import { REFUSED_ITEMS_SHOWN } from "../../../core/contract/export-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import { accessNote, accessRefusals, jsonBody } from "../../../http/openapi.ts";
@@ -20,7 +21,7 @@ const statusRoute = createRoute({
   responses: {
     200: jsonBody(
       DailyCopySchema,
-      "The Daily copy. `lastGood` is the newest copy of this library that the bucket confirmed at its full size. `problem` says why the last copy failed: the bucket `refused` the key, the export was `not-restorable`, or it `failed` in another way. `undeleted` is true when a copy that newer ones replaced is still in the bucket.",
+      `The Daily copy. \`lastGood\` is the newest copy of this library that the bucket confirmed at its full size. \`problem\` says why the last copy failed: the bucket \`refused\` the key, the export was \`not-restorable\`, it was \`incomplete\`, or it \`failed\` in another way. A Restore of an \`incomplete\` export would leave out a stored text or image, because its file is gone or too large, and \`incompleteItems\` names up to ${String(REFUSED_ITEMS_SHOWN)} Items that hold one. \`undeleted\` is true when a copy that newer ones replaced is still in the bucket.`,
     ),
     ...accessRefusals(OWNER),
   },

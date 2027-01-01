@@ -4,6 +4,7 @@ import { EXPORT_CHANGE_PASSES } from "../../../core/contract/export-contract.ts"
 import type {
   ChangesTally,
   RefusedRecords,
+  StoredFiles,
   Unfinished,
 } from "../../../core/contract/export-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
@@ -14,10 +15,11 @@ import { changeWriter } from "./export-change-slice.ts";
 import type { ChangeSlice, SliceSpent } from "./export-change-slice.ts";
 import { manifestFile } from "./export-format.ts";
 import type { Manifested } from "./export-format.ts";
+import { newestNotesFile } from "./export-newest-notes.ts";
 import { unfinishedItems } from "./export-pages.ts";
 import type { ZipFile } from "./zip.ts";
 
-const FINISH_CALLS = 4;
+const FINISH_CALLS = 5;
 
 const STAGES = { records: recordsStage, notes: notesStage, files: filesStage };
 
@@ -44,12 +46,13 @@ async function quiet(
   { createdAt, tally }: Readonly<Manifested>,
 ): Promise<Ended> {
   const settled = { ...changes, records: slice.writer.records() };
-  const [unfinished, manifest] = await Promise.all([
+  const [unfinished, manifest, guide] = await Promise.all([
     unfinishedItems(slice.ports.db),
     manifestFile(slice.ports.db, { createdAt, tally: { ...tally, changes: settled } }),
+    newestNotesFile(slice, changes, createdAt),
   ]);
 
-  return slice.writer.take(manifest)
+  return slice.writer.take(manifest, ...(guide === null ? [] : [guide]))
     ? { changes: settled, quietAfter: changes.from, unfinished }
     : { changes: settled, quietAfter: null, unfinished: null };
 }
@@ -89,6 +92,7 @@ async function advanced(
 interface ChangesOfSlice extends Ended {
   readonly files: ReadonlyArray<ZipFile>;
   readonly refused: RefusedRecords;
+  readonly stored: StoredFiles;
 }
 
 export async function changesOfSlice(
@@ -110,6 +114,7 @@ export async function changesOfSlice(
     records: tally.changes.records,
     rowLimit: ports.config.restoreRowLimit,
     refused: tally.refused,
+    stored: tally.stored,
   });
   const ended = await advanced({ ports, writer, floor: changesFrom }, tally.changes, {
     createdAt,
@@ -121,5 +126,6 @@ export async function changesOfSlice(
     changes: { ...ended.changes, records: writer.records() },
     files: writer.files(),
     refused: writer.refused(),
+    stored: writer.stored(),
   };
 }

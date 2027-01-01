@@ -12,7 +12,13 @@ export const SAFE_WITHOUT_COPY_MS = 7 * DAY_MS;
 
 export const ACCESS_SHOWN_MS = 7 * DAY_MS;
 
-const COPY_TROUBLES = ["half-set-up", "refused", "not-restorable", "overdue"] as const;
+const COPY_TROUBLES = [
+  "half-set-up",
+  "refused",
+  "not-restorable",
+  "incomplete",
+  "overdue",
+] as const;
 
 export const SORTING = ["tidy", "related_pick"] as const;
 

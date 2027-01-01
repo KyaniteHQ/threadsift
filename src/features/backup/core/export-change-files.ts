@@ -3,7 +3,9 @@ import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { EXPORT_SLICE_ITEMS } from "../../../core/contract/export-contract.ts";
+import { loggable, report } from "../../../core/kernel/failure-log.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
+import { readAgainOnce } from "../../../core/kernel/read-again.ts";
 import { items, libraryChanges, media } from "../../../core/schema/schema.ts";
 import { resolvedFile } from "../../../core/stored-files/item-file-objects.ts";
 import { plansOfChosen } from "../../item-note/core/plan-source.ts";
@@ -12,16 +14,11 @@ import { hasRoom, within } from "./export-change-slice.ts";
 import type { ChangeSlice, Pass, Staged } from "./export-change-slice.ts";
 import { passFolder } from "./export-format.ts";
 import { ITEM_CALLS, currentNote, missingFile, storedRead } from "./export-items.ts";
-import { FILE_CHANGES, ITEM_KEYED_TABLES } from "./library-changes.ts";
+import { storedFilesOf } from "./export-stored-files.ts";
+import { FILE_CHANGES, ITEM_CHANGES, ITEM_OF_KEY } from "./library-changes.ts";
+import type { ZipFile } from "./zip.ts";
 
 const FILE_PAGE_KEYS = 200;
-
-const ITEM_OF_KEY = sql<number>`cast(json_extract(${libraryChanges.rowKey}, '$[0]') as integer)`;
-
-const ITEM_TABLES = sql.join(
-  ITEM_KEYED_TABLES.map((table) => sql`${table}`),
-  sql`, `,
-);
 
 type Logged = Readonly<ReadonlyMap<string, number>>;
 
@@ -100,13 +97,7 @@ export async function notesStage(
   const chosen = slice.ports.db
     .selectDistinct({ id: ITEM_OF_KEY.as("changed_id") })
     .from(libraryChanges)
-    .where(
-      and(
-        within(pass),
-        sql`${libraryChanges.tableName} in (${ITEM_TABLES})`,
-        sql`${ITEM_OF_KEY} > ${pass.after}`,
-      ),
-    )
+    .where(and(within(pass), ITEM_CHANGES, sql`${ITEM_OF_KEY} > ${pass.after}`))
     .orderBy(ITEM_OF_KEY)
     .limit(limit)
     .as("chosen");
@@ -134,27 +125,46 @@ interface ChangedFile {
   readonly last: number;
   readonly named: number;
   readonly location: string | null;
+  readonly size: number | null;
 }
 
 function namedBy(key: SQL) {
   return sql<number>`exists (select 1 from ${media} where ${media.fileKey} = ${key}) or exists (select 1 from ${items} where ${items.postTextKey} = ${key})`;
 }
 
-async function namedBytes(
-  slice: Readonly<ChangeSlice>,
-  { key, location }: ChangedFile,
-): Promise<Uint8Array | null> {
-  const read = await storedRead(slice.ports.files, key, location);
+interface NamedFile {
+  readonly itemId: number;
+  readonly file: ZipFile | null;
+  readonly gone: number;
+}
 
-  if (read.kind !== "missing") return read.kind === "read" ? read.bytes : null;
+async function namedFile(
+  slice: Readonly<ChangeSlice>,
+  { key, location, size }: ChangedFile,
+): Promise<NamedFile | null> {
+  const read = await readAgainOnce(
+    () => storedRead(slice.ports.files, key, location),
+    ({ kind }) => kind === "missing",
+  );
+
+  if (read.kind === "left-out") return null;
+
+  const itemId = Number(read.itemId);
+
+  if (read.kind === "read") {
+    if (size !== null && read.bytes.length !== size) throw missingFile(key, itemId);
+
+    return { itemId, file: { name: key, bytes: read.bytes }, gone: 0 };
+  }
 
   slice.writer.spend(1);
 
-  if (await guardHolds(slice.ports.db, namedBy(sql`${key}`))) {
-    throw missingFile(key, read.itemId);
-  }
+  if (!(await guardHolds(slice.ports.db, namedBy(sql`${key}`)))) return null;
+  if (location === null) throw missingFile(key, itemId);
 
-  return null;
+  report("export-file-gone", { itemId, key: loggable(key) });
+
+  return { itemId, file: null, gone: 1 };
 }
 
 async function files(
@@ -167,10 +177,16 @@ async function files(
   if (next === undefined) return { changes: pass, paused: false };
 
   if (next.named !== 0 && !hasRoom(slice, 1)) return { changes: pass, paused: true };
-  const bytes = next.named === 0 ? null : await namedBytes(slice, next);
+  const found = next.named === 0 ? null : await namedFile(slice, next);
 
-  if (bytes !== null && !slice.writer.file(`${passFolder(pass.pass)}${next.key}`, bytes)) {
-    return { changes: pass, paused: true };
+  if (found !== null) {
+    const { itemId, file, gone } = found;
+
+    if (file !== null && !slice.writer.file(`${passFolder(pass.pass)}${file.name}`, file.bytes)) {
+      return { changes: pass, paused: true };
+    }
+
+    slice.writer.found(storedFilesOf(itemId, { files: file === null ? [] : [file], gone }));
   }
 
   return files(slice, { ...pass, after: next.last }, rest);
@@ -192,6 +208,9 @@ export async function filesStage(
       last,
       named: namedBy(key),
       location: resolvedFile(key).as("location"),
+      size: sql<
+        number | null
+      >`(select ${media.size} from ${media} where ${media.fileKey} = ${key})`,
     })
     .from(libraryChanges)
     .where(and(within(pass), sql`${libraryChanges.tableName} = ${FILE_CHANGES}`))

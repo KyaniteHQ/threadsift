@@ -63,23 +63,35 @@ function openOf(view: ExportStatus): string | null {
   }
 }
 
+interface Fault {
+  readonly warnings: ReadonlyArray<string>;
+  readonly items: Extract<ExportStatus, { state: "ready" }>["refusedItems"];
+}
+
+function faultOf(view: ExportStatus): Fault {
+  if (view.state !== "ready") return { warnings: [], items: [] };
+  if (view.refusedRecords > 0) return { warnings: [EXPORT_TEXT.refused], items: view.refusedItems };
+  if (view.incompleteFiles === 0) return { warnings: [], items: [] };
+
+  return { warnings: [EXPORT_TEXT.incomplete], items: view.incompleteItems };
+}
+
 function warningsOf(view: ExportStatus): ReadonlyArray<string> {
   if (view.state !== "ready") return [];
 
   const oversize = oversizeLabel(view);
 
-  return [
-    ...(view.refusedRecords === 0 ? [] : [EXPORT_TEXT.refused]),
-    ...(oversize === null ? [] : [oversize]),
-  ];
+  return [...faultOf(view).warnings, ...(oversize === null ? [] : [oversize])];
 }
 
-function RefusedItems({ view }: Readonly<{ view: ExportStatus }>) {
-  if (view.state !== "ready" || view.refusedItems.length === 0) return null;
+function FaultyItems({ view }: Readonly<{ view: ExportStatus }>) {
+  const { items } = faultOf(view);
+
+  if (items.length === 0) return null;
 
   return (
     <ul role="list" className="m-0 flex list-none flex-col items-start gap-s2 p-0">
-      {view.refusedItems.map(({ id, title }) => (
+      {items.map(({ id, title }) => (
         <li key={id}>
           <InternalLink className={SETTING_LINK} to={itemPath(id)}>
             <span dir="auto" className="wrap-anywhere">
@@ -118,7 +130,7 @@ function State({ view }: Readonly<{ view: ExportStatus }>) {
           </>
         )}
       </BackupState>
-      <RefusedItems view={view} />
+      <FaultyItems view={view} />
       <BackupFailure text={view.state === "failed" ? failureLabel(view.failure) : null} />
     </>
   );
