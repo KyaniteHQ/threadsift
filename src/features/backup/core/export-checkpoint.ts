@@ -3,8 +3,9 @@ import { and, eq, exists, gt, notExists, sql } from "drizzle-orm";
 import { exportAdvanced } from "../../../core/export-runs/export-state.ts";
 import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { exportRuns, libraryChanges } from "../../../core/schema/schema.ts";
+import { exportRuns, items, libraryChanges, waitingLinks } from "../../../core/schema/schema.ts";
 import type { ExportRow } from "../../../core/schema/schema.ts";
+import { isCopy } from "./daily-copy-rules.ts";
 import type { BuiltSlice } from "./export-slice.ts";
 import type { PackedSlice } from "./export-zip.ts";
 import { clearedLibraryChanges } from "./library-changes.ts";
@@ -39,6 +40,10 @@ export function sliceHolds(db: Database, run: Readonly<ExportRow>, quietAfter: n
   return and(held, quiet) ?? held;
 }
 
+function withHeld(tally: string) {
+  return sql`json_set(${tally}, '$.held', json_object('items', (select count(*) from ${items}), 'waitingLinks', (select count(*) from ${waitingLinks})))`;
+}
+
 export function checkpoint(
   db: Database,
   run: Readonly<ExportRow>,
@@ -47,7 +52,8 @@ export function checkpoint(
 ): JobWrites {
   const { entries, dataBytes, dirBytes, tailBytes } = packed;
   const { stream, cursor } = slice;
-  const tally = JSON.stringify(slice.tally);
+  const written = JSON.stringify(slice.tally);
+  const tally = tailBytes !== null && isCopy(run) ? withHeld(written) : written;
   const progress = { stream, cursor, entries, dataBytes, dirBytes, parts: run.parts + 1, tally };
   const saved = exportAdvanced(db, run.id, progress, tailBytes);
 

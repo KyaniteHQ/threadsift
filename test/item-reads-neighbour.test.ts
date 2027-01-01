@@ -11,6 +11,7 @@ import {
   repliesStored,
   replyWithdrawalRead,
 } from "../src/features/item/core/withdrawal-read.ts";
+import { countedCalls } from "./database-calls.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { stagedRestore } from "./restore-fixtures.ts";
 import { fullXItem, sameIds } from "./x-withdraw-item.ts";
@@ -164,7 +165,9 @@ describe("a read of one Item beside another with the same posts and replies", ()
 
     instance.database.exec("update items set post_text = 'Short.' where id = 1");
 
-    const short = await anchored();
+    using calls = await countedCalls(instance);
+    const short = await calls.during(anchored);
+    assert.ok(calls.firstStatements().length <= 3, "one read of the post and two for its replies");
 
     instance.database.exec("update items set post_text = ? where id = 1", LARGE);
 

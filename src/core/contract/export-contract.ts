@@ -127,6 +127,8 @@ export function incompleteFilesOf({ gone, tooLarge }: StoredFiles): number {
   return gone + tooLarge;
 }
 
+const HeldSchema = z.object({ items: WholeCount, waitingLinks: WholeCount }).readonly();
+
 const ExportTallySchema = z
   .object({
     tables: z
@@ -139,6 +141,7 @@ const ExportTallySchema = z
     unfinished: UnfinishedSchema.nullable(),
     refused: RefusedRecordsSchema,
     stored: StoredFilesSchema.default(NO_STORED_FILES),
+    held: HeldSchema.optional(),
   })
   .readonly();
 

@@ -9,7 +9,7 @@ import { report } from "../../../core/kernel/failure-log.ts";
 import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import { exportRuns } from "../../../core/schema/schema.ts";
 import { storedLength } from "./copy-bucket.ts";
-import { inBucket } from "./daily-copy-rules.ts";
+import { COPY_HOLDS_SOMETHING, inBucket } from "./daily-copy-rules.ts";
 
 const CHECK_TASK = "daily-copy-check";
 
@@ -20,7 +20,7 @@ export async function checkNewestCopy(
   bucket: CopyBucket,
   now: number,
 ): Promise<void> {
-  const good = and(inBucket(bucket), eq(exportRuns.copyState, "good"));
+  const good = and(inBucket(bucket), eq(exportRuns.copyState, "good"), COPY_HOLDS_SOMETHING);
   const claimed = await claimingRun(
     db,
     CHECK_TASK,

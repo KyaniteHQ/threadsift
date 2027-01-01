@@ -39,7 +39,9 @@ On either configured path, if `OWNER_RESET_CODE` already holds a code that is lo
 
 ## Reach it from other devices
 
-The app listens on plain HTTP, and the README's `podman run` command publishes port 8080 on `127.0.0.1` only. To reach it from other devices, put your own reverse proxy or tunnel in front of it, and let that give it HTTPS. Set the proxy's upstream idle timeout below 65 seconds, because the app closes an idle connection after 66. The data stays in the `threadsift-data` volume.
+The app listens on plain HTTP, and the README's `podman run` command publishes port 8080 on `127.0.0.1` only. To reach it from other devices, put your own reverse proxy or tunnel in front of it, and let that give it HTTPS. Set the proxy's upstream idle timeout below 65 seconds, because the app closes an idle connection after 66. Let it accept request bodies of 32 MiB, because a Restore uploads the Export in parts of that size. nginx allows 1 MiB until you set `client_max_body_size 32m;`. The data stays in the `threadsift-data` volume.
+
+On another device a browser keeps your sign-in only at an `https` address. On the computer itself most browsers also keep it at `http://127.0.0.1:8080` and `http://localhost:8080`. One built on WebKit, such as Safari, can refuse it there. When the sign-in page comes back after an accepted sign-in, it says so: open the `https` address, or use another browser on that computer.
 
 Add the external address to `~/threadsift.env` as one more line, `THREADSIFT_PUBLIC_ORIGIN=https://<your host>`, with no path and no trailing slash, then recreate the container. The Bot setup page needs it. Your proxy must pass the original `Host` header unchanged, because the app compares it with the public host. If the value is not one origin, the container exits at start and says why.
 
@@ -143,7 +145,7 @@ Run step 10. The step is done when the diff shows only `updated_at`.
 
 ## Keep a daily copy in a bucket
 
-Threadsift can put an Export of the whole library, pictures included, in a bucket of your own once a day. The steps use Cloudflare R2 as the example. Another service must speak the S3 protocol, take the bucket name in the path after an address that has no path of its own, accept AWS signature version 4 for the region `us-east-1`, and accept an upload whose content is not signed. Threadsift keeps the newest 7 good copies and deletes older ones. An update that changes the database starts a new copy at once.
+Threadsift can put an Export of the whole library, pictures included, in a bucket of your own once a day. The steps use Cloudflare R2 as the example. Another service must speak the S3 protocol, take the bucket name in the path after an address that has no path of its own, accept AWS signature version 4 for the region `us-east-1`, and accept an upload whose content is not signed. Threadsift keeps at least the newest 7 good copies. An older one goes once it is more than a week old, but after the library lost half of its Items or more, the fullest copy stays until it is 30 days old. An empty library is not copied, so the newest 7 copies from before stay. An update that changes the database starts a new copy at once.
 
 1. Create a private bucket for these copies only, in another place than the Instance if you can. The zips are not encrypted, and they hold your whole library, but no saved secret, owner key or agent token.
 2. Create an access key that can read, write, delete and list objects in that bucket and nothing else. Without the right to list, some services answer "forbidden" for an object that does not exist yet, and the copy fails.
@@ -158,17 +160,17 @@ Threadsift can put an Export of the whole library, pictures included, in a bucke
 
    - **Container.** Add them to `~/threadsift.env`, one `NAME=value` on each line, and recreate the container.
    - **Cloudflare.** Open your Worker's **Settings**, then **Runtime variables and secrets**, add each one as a **Secret** and deploy. From a checkout you can instead run `pnpm exec cf workers secrets update <name> --worker <your Worker> --type secret_text` for each and enter the value at the prompt.
-4. Open **Settings**, then **Backup**. The first copy starts within a minute. **Daily copy** then shows when the last good copy was made and how big it is.
+4. Open **Settings**, then **Backup**. The first copy starts within a minute, or as soon as the library holds an Item or a Waiting link. **Daily copy** then shows when the last good copy was made and how big it is.
 
 Settings says so when a copy fails or when there has been no good copy for some days. After a failure Threadsift tries again by itself, and the good copies stay.
 
 A copy goes up in one request of at most 9 minutes, and most services take at most 5 GB in one request. A library with a larger zip gets no Daily copy.
 
-**Bring a copy back.** Download the zip from the bucket and upload it under **Settings**, **Backup**, **Restore** of an Instance with an empty library. The Instance must run a build with the same database as the one that made the copy, so note which version you run, and restore first and update afterwards. The last build that restores a zip from before the change to one Digest form has the image tag `sha-0bc2eac083606212f7a1215d2a0835ea41d97e41`. Start that image on an empty data volume, restore the zip, stop it, and start the new image on the same volume: the start converts the library. On Cloudflare, deploy that commit as a new Worker, restore, and deploy the new release to the same Worker. Give a new Instance the four values only after the Restore. With them it copies its empty library within a minute, and the newest zip in the bucket is then an empty one: take the zip that was made before the new Instance started.
+**Bring a copy back.** Download the zip from the bucket and upload it under **Settings**, **Backup**, **Restore** of an Instance with an empty library. The Instance must run a build with the same database as the one that made the copy, so note which version you run, and restore first and update afterwards. The last build that restores a zip from before the change to one Digest form has the image tag `sha-0bc2eac083606212f7a1215d2a0835ea41d97e41`. Start that image on an empty data volume, restore the zip, stop it, and start the new image on the same volume: the start converts the library. On Cloudflare, deploy that commit as a new Worker, restore, and deploy the new release to the same Worker. A new Instance of the current release can have the four values before the Restore, because it copies nothing while its library is empty. Give an Instance of an earlier build, such as the one above, the four values only after the Restore. It copies its empty library within a minute, and the newest zip in the bucket is then an empty one: take the zip that was made before that Instance started.
 
 **After a move.** When you change the bucket, or restore into a new Instance, Threadsift does not touch the copies it made before. Delete nothing of the old ones until Settings shows a good copy that the new place made after the Restore had finished. Then delete them yourself.
 
-**Deleted X posts.** The Daily check removes a deleted X post from the library, and the copies that still hold it go as newer ones arrive, usually within a week. While copying or deleting fails, they stay longer.
+**Deleted X posts.** The Daily check removes a deleted X post from the library, and the copies that still hold it go as newer ones arrive, usually within a week. After the library lost half of its Items or more, the fullest copy stays until it is 30 days old. While copying or deleting fails, or while the library is empty, the newest 7 stay until newer ones have replaced them. To remove a post from the bucket sooner, delete those zips there yourself.
 
 ## Deploy with the Cloudflare button
 
