@@ -14,7 +14,7 @@ import { byteLabel } from "./export-text.ts";
 
 export const DAILY_COPY_TEXT = {
   partTitle: "Daily copy",
-  help: `Once a day, and after an update that changes the database, Threadsift puts an export in your bucket and keeps the last ${String(GOOD_COPIES_KEPT)}. The copies aren’t encrypted, so keep the bucket private. To restore one, download it and upload it under Restore.`,
+  help: `Once a day, and after an update that changes the database, Threadsift puts an export in your bucket and keeps at least the last ${String(GOOD_COPIES_KEPT)}. An empty library isn’t copied. The copies aren’t encrypted, so keep the bucket private. To restore one, download it and upload it under Restore.`,
   loadFailed: "Couldn’t load the daily copy’s status. Reload the page.",
   guideLink: "Set up the daily copy",
 } as const;

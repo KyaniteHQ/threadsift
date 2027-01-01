@@ -1,14 +1,14 @@
-import { and, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
-import type { SQLWrapper } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { GOOD_COPIES_KEPT, LATE_UPLOAD_MS } from "../contract/daily-copy-contract.ts";
+import { LATE_UPLOAD_MS } from "../contract/daily-copy-contract.ts";
 import { ENDED_EXPORT_STATES, NO_TALLY } from "../contract/export-contract.ts";
 import type { ExportFailure } from "../contract/export-contract.ts";
 import { closeMatchingJobs } from "../jobs/job-close.ts";
 import type { Database } from "../kernel/database.ts";
 import { evenIfOvertaken } from "../kernel/guards.ts";
-import { inArray, keptLongEnough, notInArray } from "../kernel/sql-expressions.ts";
+import { inArray, keptLongEnough } from "../kernel/sql-expressions.ts";
 import { exportRuns, libraryChanges } from "../schema/schema.ts";
 
 export const OWN_EXPORT = isNull(exportRuns.copyUrl);
@@ -77,8 +77,8 @@ export function openedCopy(
 
 type Progress = Pick<
   typeof exportRuns.$inferInsert,
-  "stream" | "cursor" | "entries" | "dataBytes" | "dirBytes" | "parts" | "tally"
->;
+  "stream" | "cursor" | "entries" | "dataBytes" | "dirBytes" | "parts"
+> & { readonly tally: SQL | string };
 
 export function exportAdvanced(
   db: Database,
@@ -116,32 +116,18 @@ export function copiesNoLongerCurrent(db: Database, when: Readonly<SQLWrapper>) 
     .where(and(DAILY_COPY, sql`${when}`));
 }
 
-export function copyStored(
-  db: Database,
-  which: Readonly<SQLWrapper>,
-  sameBucket: Readonly<SQLWrapper>,
-) {
-  const now = Date.now();
-  const good = and(eq(exportRuns.copyState, "good"), sql`${sameBucket}`);
-  const kept = db
-    .select({ id: exportRuns.id })
-    .from(exportRuns)
-    .where(good)
-    .orderBy(desc(exportRuns.id))
-    .limit(GOOD_COPIES_KEPT);
+export function copyStored(db: Database, which: Readonly<SQLWrapper>) {
+  return db
+    .update(exportRuns)
+    .set({ state: "removing", copyState: "good", updatedAt: Date.now() })
+    .where(sql`${which}`);
+}
 
-  return [
-    db
-      .update(exportRuns)
-      .set({ state: "removing", copyState: "good", updatedAt: now })
-      .where(sql`${which}`),
-    evenIfOvertaken(
-      db
-        .update(exportRuns)
-        .set({ copyState: "removing", updatedAt: now })
-        .where(and(good, notInArray(exportRuns.id, kept))),
-    ),
-  ] as const;
+export function copiesReplaced(db: Database, which: Readonly<SQLWrapper>, now: number) {
+  return db
+    .update(exportRuns)
+    .set({ copyState: "removing", updatedAt: now })
+    .where(and(eq(exportRuns.copyState, "good"), sql`${which}`));
 }
 
 export function copyRemoved(db: Database, id: number, now: number) {
