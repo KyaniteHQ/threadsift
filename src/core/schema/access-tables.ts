@@ -81,6 +81,8 @@ export const agentTokens = sqliteTable("agent_tokens", {
   lastUsedAt: integer("last_used_at"),
   scopes: text("scopes").notNull(),
   dailyBudget: integer("daily_budget"),
+  addedDay: integer("added_day"),
+  addedCount: integer("added_count").notNull().default(0),
 });
 
 export const instanceLook = sqliteTable("instance_look", {

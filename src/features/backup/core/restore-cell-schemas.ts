@@ -56,6 +56,7 @@ const WithoutCredentialsSchema = HttpUrlSchema.pipe(
 export const WAITING_LINK_CELLS = {
   normalized_url: WithoutCredentialsSchema,
   typed_url: WithoutCredentialsSchema,
+  leads_to: WithoutCredentialsSchema.nullable(),
   state: z.enum(WAITING_STATES),
 } as const satisfies Readonly<Record<string, z.ZodType>>;
 

@@ -58,6 +58,24 @@ describe("an Item's Related Items are read through the API and leave with either
     );
   });
 
+  it("answers a link without its reason once that reason is outdated", async () => {
+    const mark = (value: number) => {
+      instance.database.exec(
+        "update related_items set reason_outdated = ? where item_id = ? and related_id = ?",
+        value,
+        source,
+        last,
+      );
+    };
+
+    mark(1);
+    assert.deepEqual((await readRelated(source)).map(({ id, reason }) => [id, reason]).slice(3), [
+      [fourth, "Reason of the fourth"],
+      [last, null],
+    ]);
+    mark(0);
+  });
+
   it("removes a pair when either Item is deleted, and renumbers nothing", async () => {
     assert.equal((await instance.send("DELETE", `/api/v1/items/${String(gap)}`)).status, 204);
     assert.deepEqual(

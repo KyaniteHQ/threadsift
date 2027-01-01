@@ -75,6 +75,7 @@
 
 ### Changed
 
+- When an Item gets another Digest that says something else, the reasons that Related Items gave for it no longer show, because they described the old one. The links stay, and the Item gets one new pick with new reasons. In `GET /api/v1/items/{id}`, the `reason` of a Related Item can now be `null`. Update an agent or script that reads it.
 - On a phone, the bar at the top and the tabs at the bottom slide away while you scroll down, and come back as soon as you scroll up. In the Reader the top bar does the same.
 - The library opens in one piece. Before, the notices and the waiting links arrived after the list and pushed it down.
 - A long library reacts faster on a slow device, because rows off screen are not drawn.
@@ -127,6 +128,10 @@
 
 ### Fixed
 
+- Deleting an Item no longer gives an agent token a place of its Daily budget back. A token with the `add` and `delete` scopes could save more new Items in a day than its budget, and Settings showed fewer than it had added.
+- A short link no longer stays under **Waiting links** after you saved the page it leads to. This works for short links that were opened after the update.
+- Settings no longer shows an older release of the Threadsift bot when an old report of the bot arrives late. After **Create token** in Bot setup it says "Not reported yet" until the bot reports with the new token.
+- The notice that sorting fails also appears when more than 2,000 other AI tasks ran in between.
 - Pages of a web app that names them after the `#`, such as `https://app.example/#/note/1`, are saved as Items of their own. The second page replaced the text of the first before. An Item saved before the update is found again by the link it was saved with.
 - A link that is only written another way, with `http`, a final slash, another order of the query or the phone address of Wikipedia, no longer makes a second Item. Threadsift opens the Item it holds and leaves its text and Digest as they are, and `POST /api/v1/items` then answers with `"unchanged": true`. Two such Items that you already have both stay. The Extension says when it left the text as it is.
 - A shared or listed link keeps a closing bracket that belongs to it, as in `https://en.wikipedia.org/wiki/Mercury_(planet)`.

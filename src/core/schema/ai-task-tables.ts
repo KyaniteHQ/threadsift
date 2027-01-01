@@ -32,6 +32,7 @@ export const aiTasks = sqliteTable(
   (table) => [
     index("ai_tasks_item").on(table.itemId),
     index("ai_tasks_job").on(table.jobId),
+    index("ai_tasks_kind").on(table.kind, table.id),
     index("ai_tasks_executor_state").on(table.executor, table.state),
     check(
       "ai_tasks_purpose_check",

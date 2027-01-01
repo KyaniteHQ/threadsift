@@ -23,7 +23,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { listText, longAgo } from "../../../core/kernel/sql-expressions.ts";
 import { agentTokens } from "../../../core/schema/schema.ts";
 import type { AgentTokenRow } from "../../../core/schema/schema.ts";
-import { budgetOf, tokenItemsToday } from "./agent-token-budget.ts";
+import { addedToday, budgetOf } from "./agent-token-budget.ts";
 import { sessionIsLive } from "./sessions.ts";
 
 const TOKEN_BYTES = 32;
@@ -38,7 +38,7 @@ const summary = {
   dailyBudget: agentTokens.dailyBudget,
 };
 
-type SummaryRow = Omit<AgentTokenRow, "digest" | "createdAt"> & { readonly added: number };
+type SummaryRow = Pick<AgentTokenRow, keyof typeof summary> & { readonly added: number };
 
 function scopesOf(tokenId: number, stored: AgentTokenRow["scopes"]): ReadonlyArray<Scope> | null {
   const scopes = parsedJson(ScopeListSchema, stored);
@@ -57,9 +57,7 @@ function summaryOf({ dailyBudget, added, ...row }: Readonly<SummaryRow>): Readon
 }
 
 function summaries(ports: Ports, now: number) {
-  return ports.db
-    .select({ ...summary, added: tokenItemsToday(ports.db, agentTokens.id, now) })
-    .from(agentTokens);
+  return ports.db.select({ ...summary, added: addedToday(ports.db, now) }).from(agentTokens);
 }
 
 function createdOf(token: Readonly<Omit<SummaryRow, "added">>, scopes: ReadonlyArray<Scope>) {

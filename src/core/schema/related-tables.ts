@@ -25,6 +25,7 @@ export const relatedItems = sqliteTable(
       .references(() => items.id, { onDelete: "cascade" }),
     position: integer("position").notNull(),
     reason: text("reason").notNull(),
+    reasonOutdated: integer("reason_outdated", { mode: "boolean" }).notNull().default(false),
   },
   (table) => [
     primaryKey({ columns: [table.itemId, table.relatedId] }),

@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "707315ab-fbf9-423e-ab22-0bf981883258",
-  "prevId": "2949fe97-3519-4b69-b3e6-c990ec8a4821",
+  "id": "6dd3b397-f24f-4212-b6be-a6f35c3f8c21",
+  "prevId": "707315ab-fbf9-423e-ab22-0bf981883258",
   "tables": {
     "agent_tokens": {
       "name": "agent_tokens",
@@ -55,6 +55,21 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "added_day": {
+          "name": "added_day",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "added_count": {
+          "name": "added_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
         }
       },
       "indexes": {
@@ -257,6 +272,11 @@
         "ai_tasks_job": {
           "name": "ai_tasks_job",
           "columns": ["job_id"],
+          "isUnique": false
+        },
+        "ai_tasks_kind": {
+          "name": "ai_tasks_kind",
+          "columns": ["kind", "id"],
           "isUnique": false
         },
         "ai_tasks_executor_state": {
@@ -2169,6 +2189,14 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "reason_outdated": {
+          "name": "reason_outdated",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {
@@ -3264,6 +3292,13 @@
         "added_by_token": {
           "name": "added_by_token",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "leads_to": {
+          "name": "leads_to",
+          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

@@ -76,7 +76,6 @@ A failure that only Settings shows is not seen for weeks, so `library-notices.ts
 - `services` already names a service that Items wait for, so the notice of its key is left out then. For X it names only the reader that is tried now, and `waiting` counts every link that waits, whatever its note says.
 - Every dismissal is one row `seen/<kind>` that only moves forward, so an older tab brings nothing back. For sorting its number is the id of the newest failed task, not a time.
 - A state that nothing can end any more must not show: the failed Daily check counts only with a token that opens, and failed sorting only with a Provider. An AI task that was overtaken counts as neither success nor failure.
-- `ai_tasks` has no index by kind, so the read of the last tries looks at the newest 2,000 rows only.
 - The sweep runs once a minute. A container that was off for a day has not swept yet when it starts, so `startedAt` holds the notice of stopped work back for 15 minutes.
 - The page asks each minute while a link or a service waits and every 10 minutes otherwise, so an open tab learns of a failure too.
 

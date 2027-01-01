@@ -3,7 +3,7 @@ import type { SQL } from "drizzle-orm";
 
 import { supersededTasks } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
 import { ANSWERED, UNSENT } from "../../../core/ai-tasks/ai-task-state.ts";
-import { BOT_RELEASE_PREFIX, releaseNumber } from "../../../core/contract/bot-install-contract.ts";
+import { releaseNumber } from "../../../core/contract/bot-install-contract.ts";
 import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { MINUTE_MS } from "../../../core/contract/time-units.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
@@ -13,6 +13,7 @@ import { guardHolds, holdsNoRow } from "../../../core/kernel/guards.ts";
 import { holdsNoRestore } from "../../../core/library-hold/restore-hold.ts";
 import { grokBotSettings } from "../../../core/schema/grok-bot-tables.ts";
 import { threadsiftBot, aiTasks } from "../../../core/schema/schema.ts";
+import { REPORTED_RELEASE } from "./bot-install.ts";
 import { botReachesRelease } from "./bot-release-ready.ts";
 import type { SampleTask } from "./bot-task-kinds.ts";
 import { wakeOwner, BOT_TASK_DEADLINE_MS } from "./bot-task-start.ts";
@@ -46,7 +47,6 @@ function releaseDispatch(db: Database, release: number, now: number) {
 }
 
 const RELEASE = releaseNumber(EXPECTED_BOT_RELEASE.tag);
-const REPORTED_RELEASE = sql`cast(substr(${threadsiftBot.version}, length(${BOT_RELEASE_PREFIX}) + 1) as integer)`;
 
 async function checkRelease(ports: JobPorts, sample: SampleTask): Promise<void> {
   const { db } = ports;
