@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
+import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { getListedItem } from "../src/features/item/core/item-selection.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+import { container, storedItem } from "./reading-fixtures.ts";
 import { digestOf } from "./x-intake-bodies.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
 import { reportedGone } from "./x-lease-apply.ts";
@@ -47,4 +49,18 @@ describe("the cover of an X Item shows the post's own words and leaves out the Q
     );
     assert.equal(await excerpt(), own);
   });
+});
+
+it("the cover of a repository keeps the words around a <br> apart", async (t) => {
+  const { instance } = await container(t);
+
+  await storedItem(instance.core.db, {
+    source: "github",
+    kind: "github-repo",
+    postText: "# Tool<br>A short line<br/>and <b>more</b>",
+  });
+
+  const { items } = await instance.read("GET", "/api/v1/items", ItemListResponseSchema);
+
+  assert.equal(items[0]?.excerpt, "Tool A short line and more");
 });

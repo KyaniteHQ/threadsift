@@ -123,6 +123,10 @@ describe("the text of a Reddit Item that the owner pastes by hand", () => {
 
     assert.deepEqual([postText, community, status], [FIRST, null, "ready"]);
     assert.equal(await found("kestrel"), 1);
+
+    const { items } = await instance.read("GET", "/api/v1/items", ItemListResponseSchema);
+
+    assert.equal(items[0]?.excerpt, FIRST);
   });
 
   it("takes one of two texts that two tabs send for the same Item at the same time", async () => {

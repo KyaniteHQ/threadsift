@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { splitLines } from "../../../core/contract/format.ts";
 import { GFM_PLUGINS } from "../../../core/contract/gfm-markdown.ts";
-import { ARTICLE_KIND, KINDS } from "../../../core/contract/item-contract.ts";
+import { ARTICLE_KIND, KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
 import type { Kind } from "../../../core/contract/item-contract.ts";
 import { COVER_CHARACTERS } from "../../../core/contract/item-wire.ts";
 import { treeNodes } from "../../../core/contract/tree-nodes.ts";
@@ -13,6 +13,8 @@ import type { MarkdownNode } from "../../../core/kernel/markdown-images.ts";
 export const COVER_SOURCE_WINDOW = 4096;
 
 const markdown = unified().use(remarkParse).use(GFM_PLUGINS);
+
+const LINE_BREAK_TAG = /^<br\b/iu;
 
 function inline({ type, value, alt }: Readonly<MarkdownNode>): string {
   switch (type) {
@@ -25,6 +27,8 @@ function inline({ type, value, alt }: Readonly<MarkdownNode>): string {
       return alt ?? "";
     case "break":
       return " ";
+    case "html":
+      return LINE_BREAK_TAG.test(value ?? "") ? " " : "";
     default:
       return "";
   }
@@ -98,11 +102,24 @@ export function firstHighlightLine(quote: string): string {
   return first;
 }
 
+function pastedLines(source: string): string {
+  return splitLines(source)
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+    .join("\n");
+}
+
+function coverWords(source: string, kind: Kind): string {
+  if (SOURCE_OF_KIND[kind] === "reddit") return pastedLines(source);
+
+  const shown = sourceWindow(source);
+
+  return kind === ARTICLE_KIND ? (firstParagraph(shown) ?? "") : postExcerpt(shown);
+}
+
 function coverExcerpt(source: string | null, kind: Kind): string | null {
   if (source === null || source === "") return null;
-  const shown = sourceWindow(source);
-  const text = kind === ARTICLE_KIND ? (firstParagraph(shown) ?? "") : postExcerpt(shown);
-  return Array.from(text).slice(0, COVER_CHARACTERS).join("") || null;
+  return Array.from(coverWords(source, kind)).slice(0, COVER_CHARACTERS).join("") || null;
 }
 
 const KindAndSourceSchema = z.tuple([z.enum(KINDS), z.string().nullable()]);
