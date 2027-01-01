@@ -122,13 +122,14 @@ type SaveInputs = Readonly<
 >;
 
 function useSaveValue({ save, setShown, numbered, focusField, settled, open, toCard }: SaveInputs) {
-  const { deletions } = useLibraryStore();
+  const { deletions, waitingRemovals } = useLibraryStore();
   const { now, visit } = useRoute();
 
   return useCallback(
     async (target: SaveTarget, origin: Origin) => {
       const { url } = target;
       setShown(null);
+      waitingRemovals.keepSaved([url]);
       const outcome = url === "" ? EMPTY : await attempt(save, target, deletions.keep);
 
       if (outcome.kind === "item") settled([url], []);
@@ -145,7 +146,19 @@ function useSaveValue({ save, setShown, numbered, focusField, settled, open, toC
         focusField();
       }
     },
-    [settled, deletions, focusField, now, numbered, open, save, setShown, toCard, visit],
+    [
+      settled,
+      deletions,
+      focusField,
+      now,
+      numbered,
+      open,
+      save,
+      setShown,
+      toCard,
+      visit,
+      waitingRemovals,
+    ],
   );
 }
 

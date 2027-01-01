@@ -17,7 +17,6 @@ export interface Filtering {
   readonly searching: boolean;
   readonly choose: (choice: Choice) => void;
   readonly clearChosen: () => void;
-  readonly hasRows: boolean;
   readonly loading: boolean;
 }
 
@@ -74,7 +73,7 @@ function TagFacet({ counts, filters, searching, choose }: Filtering) {
 }
 
 function ClearFilters({ filtering }: Readonly<{ filtering: Filtering }>) {
-  return filtering.hasRows && chosenCount(filtering.filters) > 0 ? (
+  return chosenCount(filtering.filters) > 0 ? (
     <button type="button" className="btn btn-quiet" onClick={filtering.clearChosen}>
       {CLEAR_FILTERS}
     </button>

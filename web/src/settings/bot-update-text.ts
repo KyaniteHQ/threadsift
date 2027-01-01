@@ -12,7 +12,7 @@ export const BOT_UPDATE_TEXT = {
     "The bot installs the expected release only when it’s newer and every file passes Threadsift’s check. It never moves back to an older release or changes its routines.",
   helpOff: "Say “update threadsift” in the bot’s chat to install the expected release.",
   stateUnreported:
-    "The bot hasn’t reported its version yet. It reports after its next task or bookmark sync.",
+    "The bot hasn’t reported its version yet. It reports after its next task or bookmark import.",
   stateWaitsOn: "The bot is on an older release. It will update on its next task or routine run.",
   stateWaitsOff:
     "The bot is on an older release. Say “update threadsift” in the bot’s chat to update it, or choose Automatically.",

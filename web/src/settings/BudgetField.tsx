@@ -37,6 +37,7 @@ export function BudgetField({ field }: Readonly<{ field: FieldState }>) {
     <FormField
       field={field}
       label={SETTINGS.budgetLabel}
+      note={SETTINGS.budgetNote}
       help={SETTINGS.budgetHint}
       kind={BUDGET_INPUT}
     />

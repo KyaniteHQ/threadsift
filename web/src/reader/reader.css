@@ -560,6 +560,9 @@
   cursor: pointer;
 }
 .cm-toggle .ic {
+  box-sizing: content-box;
+  border: 1px solid var(--ctl-line);
+  border-radius: var(--r1);
   stroke-width: 2.4;
 }
 .reader .cm {
@@ -614,7 +617,7 @@
   padding-inline: 0;
 }
 
-.rd-hl + .rd-nt {
+.rd-hl ~ .rd-nt {
   margin-top: var(--s5);
 }
 .hl-entry {

@@ -14,7 +14,6 @@ export function loadingFiltering({
     searching: false,
     choose,
     clearChosen,
-    hasRows: false,
     loading: true,
   };
 }

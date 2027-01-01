@@ -37,11 +37,14 @@ export async function instanceBefore(t: TestContext, hosts: ReadonlyArray<string
 export const save = (instance: Instance, url: string, replaces?: string) =>
   instance.send("POST", "/api/v1/items", replaces === undefined ? { url } : { url, replaces });
 
-export const removed = (instance: Instance, url: string) =>
-  instance.send("DELETE", "/api/waiting-links", { url });
-
 export const waitingLinks = async (instance: Instance) =>
   (await instance.read("GET", "/api/waiting-links", WaitingLinksSchema)).links;
+
+export const removed = async (instance: Instance, url: string) => {
+  const link = (await waitingLinks(instance)).find((each) => each.url === url);
+
+  return instance.send("DELETE", "/api/waiting-links", { url, claim: link?.claim ?? null });
+};
 
 export const sweepAt = (instance: Instance, now: number) =>
   atClock(

@@ -32,6 +32,7 @@ export const WaitingLinkSchema = z.object({
   state: z.enum(WAITING_STATES),
   lastTriedAt: z.number().int().nullable(),
   nextTryAt: z.number().int().nullable(),
+  claim: z.string().nullable(),
 });
 
 export type WaitingLink = Readonly<z.infer<typeof WaitingLinkSchema>>;

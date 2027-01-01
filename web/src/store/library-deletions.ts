@@ -14,14 +14,7 @@ import type { DeleteAnswer, Refusal } from "./deletion.ts";
 import { createDeletions } from "./deletions.ts";
 import type { Deletions } from "./deletions.ts";
 import type { LibraryItems } from "./library-items.ts";
-
-function after(ms: number, run: () => void): () => void {
-  const timer = window.setTimeout(run, ms);
-
-  return () => {
-    window.clearTimeout(timer);
-  };
-}
+import { after } from "./page-timer.ts";
 
 function refusedBy(recheck: () => void) {
   return (refusal: Refusal): void => {

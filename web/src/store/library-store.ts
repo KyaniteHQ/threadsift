@@ -15,12 +15,15 @@ import type { LibraryItems } from "./library-items.ts";
 import { createNoteWrites } from "./note-writes.ts";
 import type { NoteWrites } from "./note-writes.ts";
 import { newQueryClient } from "./queries.ts";
+import { createWaitingRemovals } from "./waiting-removals.ts";
+import type { WaitingRemovals } from "./waiting-removals.ts";
 
 interface LibraryStore {
   readonly client: QueryClient;
   readonly items: LibraryItems;
   readonly noteWrites: NoteWrites;
   readonly deletions: Deletions;
+  readonly waitingRemovals: WaitingRemovals;
   readonly forget: (id: number) => void;
 }
 
@@ -39,6 +42,7 @@ function createLibraryStore(
     items,
     noteWrites: createNoteWrites(),
     deletions,
+    waitingRemovals: createWaitingRemovals(library.name, client),
     forget: (id) => {
       deletions.missing(id);
       items.reload();
@@ -48,16 +52,19 @@ function createLibraryStore(
 
 export const LibraryStoreContext = createContext<LibraryStore | null>(null);
 
-function useLibraryLeft({ deletions }: LibraryStore): void {
+function useLibraryLeft({ deletions, waitingRemovals }: LibraryStore): void {
   useLayoutEffect(() => {
     window.addEventListener("pagehide", deletions.pageHides);
+    window.addEventListener("pagehide", waitingRemovals.pageHides);
 
     return () => {
       window.removeEventListener("pagehide", deletions.pageHides);
+      window.removeEventListener("pagehide", waitingRemovals.pageHides);
       deletions.leave();
+      waitingRemovals.leave();
       MESSAGES.closeTitled();
     };
-  }, [deletions]);
+  }, [deletions, waitingRemovals]);
 }
 
 function useSeenAgain({ seenAgain }: LibraryItems): void {
