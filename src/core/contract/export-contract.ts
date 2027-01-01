@@ -81,6 +81,12 @@ export const ChangeRecordsSchema = z
 
 export type ChangeRecords = z.infer<typeof ChangeRecordsSchema>;
 
+export const FilePassesSchema = z
+  .array(z.number().int().min(1).max(EXPORT_CHANGE_PASSES))
+  .max(EXPORT_CHANGE_PASSES)
+  .refine((passes) => passes.every((pass, index) => pass > (passes[index - 1] ?? 0)))
+  .readonly();
+
 const ChangesTallySchema = z
   .object({
     pass: z.number().int().min(0).max(EXPORT_CHANGE_PASSES),
@@ -89,6 +95,7 @@ const ChangesTallySchema = z
     stage: z.enum(CHANGE_STAGES),
     table: WholeCount,
     after: WholeCount,
+    filePasses: FilePassesSchema,
     ends: z.array(WholeCount).readonly(),
     records: z.array(ChangeRecordsSchema).readonly(),
   })
@@ -182,6 +189,7 @@ export const NO_TALLY: ExportTally = {
     stage: "records",
     table: 0,
     after: 0,
+    filePasses: [],
     ends: [],
     records: [],
   },

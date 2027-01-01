@@ -4,12 +4,9 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 
 ## Before the release candidate
 
-1. **Finish the one baseline of the migrations.** The code holds several migrations and serves no older build. What is open changes the schema or the Export, so make it one change, because any new migration makes every earlier Export impossible to restore. It rewrites the migration records of every real database, so it needs the owner's yes, and a fresh Export has to restore before the old one is thrown away.
-   - List the file passes in the Export manifest, so Restore refuses a forged pass folder.
-   - Let `digest_x_posts` reference `items` instead of `digests`. Today a removal of a Kept comment deletes the Digest and these rows with it, and a refresh of an Item without a Digest writes none. When X later removes a quoted post that such an Item no longer shows, a Highlight that lost its place can keep the quoted words.
-   - Add an index on `items` (`opened`, `saved_at`, `id`). Today the To read list goes through the opened Items to find the new ones.
+1. **Move the owner's Instances to the baseline.** The update starts only on a fresh or separately converted database. Keep the old data and files until a fresh Export restores on the new build.
 
-   **Done when** both targets migrate a populated database and a word search finds its Item.
+   **Done when** both targets have been rehearsed with populated databases, a word search finds its Item and the owner's Instances run the new build.
 
 2. **Publish the read-only demo** at `https://demo.threadsift.app/`, so people can try it without an install. It has its own database and files, an owner key and no Provider.
    - Name the demo in the X developer app description first, and check X's policy on the oEmbed check.

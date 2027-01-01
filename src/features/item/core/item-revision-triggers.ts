@@ -5,8 +5,6 @@ import { items } from "../../../core/schema/item-tables.ts";
 
 const ITEMS = "items";
 
-const READING_COLUMNS: ReadonlySet<string> = new Set(["reading_progress", "opened"]);
-
 const LINKED_COLUMNS: ReadonlyArray<string> = ["title", "source", "generation"];
 
 const ROWS = {
@@ -81,7 +79,7 @@ function partTriggers({ table, events, linked }: Readonly<Part>): ReadonlyArray<
 function itemTriggers(): ReadonlyArray<ChangeTrigger> {
   const shown = getTableConfig(items)
     .columns.map(({ name }) => name)
-    .filter((name) => !READING_COLUMNS.has(name));
+    .filter((name) => name !== items.opened.name);
   const moved = LINKED_COLUMNS.map((column) => `OLD.\`${column}\` IS NOT NEW.\`${column}\``);
 
   return [

@@ -6,10 +6,12 @@ import {
 } from "../../../core/contract/restore-contract.ts";
 import {
   ManifestSchema,
+  CHANGES_FOLDER,
   changeRecordPaths,
   manifestName,
   recordPath,
   recordTableOf,
+  storedFileOf,
 } from "./export-format.ts";
 import type { Manifest } from "./export-format.ts";
 import { parsedJsonBytes } from "./restore-lines.ts";
@@ -18,7 +20,7 @@ import type { RecordLayout } from "./restore-record-entries.ts";
 import { RestoreRefused } from "./restore-refusal.ts";
 import { RESTORE_TABLES, tableSpec } from "./restore-registry.ts";
 import type { Release } from "./restore-source.ts";
-import { entryBytes } from "./zip-read.ts";
+import { entryBytes, entryKey } from "./zip-read.ts";
 import type { ZipDirectory, ZipSource } from "./zip-read.ts";
 
 const ReleaseSchema = z.object({ migration: z.string().nullable() }).readonly();
@@ -121,10 +123,12 @@ function checkedEntries({ manifest, directory }: Readonly<Release>, layout: Reco
     ].map((file) => `${directory.root}/${file}`),
   );
 
+  const passes = new Set<number>();
   for (const entry of directory.entries) {
+    if (isFolderEntry(entry)) continue;
     const table = recordTableOf(directory, entry.name);
 
-    if (table !== null && !isFolderEntry(entry)) {
+    if (table !== null) {
       if (!known(table)) {
         throw new RestoreRefused(
           "unknown-table",
@@ -136,9 +140,24 @@ function checkedEntries({ manifest, directory }: Readonly<Release>, layout: Reco
         listed.has(entry.name) && (entry.size === 0 || layout(entry) !== null),
         "The zip holds a record file the manifest does not list",
       );
+      continue;
+    }
+
+    const key = entryKey(directory, entry);
+    if (key.startsWith(CHANGES_FOLDER)) {
+      const { pass } = storedFileOf(key);
+      refusedUnless(
+        pass !== 0 && manifest.filePasses.includes(pass),
+        "The zip holds an unlisted or invalid file pass",
+      );
+      passes.add(pass);
     }
   }
 
+  refusedUnless(
+    passes.size === manifest.filePasses.length,
+    "The manifest lists a file pass the zip does not hold",
+  );
   const held = new Set(directory.entries.map(({ name }) => name));
 
   for (const name of listed) {

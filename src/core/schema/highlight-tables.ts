@@ -3,6 +3,7 @@ import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-cor
 
 import { HIGHLIGHT_STATUSES } from "../contract/highlight-contract.ts";
 import { items } from "./item-tables.ts";
+import { listed } from "./schema-checks.ts";
 
 export const highlights = sqliteTable(
   "highlights",
@@ -23,6 +24,7 @@ export const highlights = sqliteTable(
     noteRevision: integer("note_revision").notNull().default(0),
   },
   (table) => [
+    check("highlights_status_check", sql`${table.status} in (${listed(HIGHLIGHT_STATUSES)})`),
     index("highlights_item").on(table.itemId),
     index("highlights_created_at").on(table.createdAt),
     check(

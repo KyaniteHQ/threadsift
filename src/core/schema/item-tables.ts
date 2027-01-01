@@ -14,10 +14,7 @@ import { FETCH_RESULTS } from "../contract/fetch-results.ts";
 import { FAILURE_REASONS, KINDS, SOURCES, SOURCE_OF_KIND } from "../contract/item-contract.ts";
 import { X_READ_NOTES } from "../contract/x-read-note.ts";
 import { tags, topics } from "./catalog-tables.ts";
-import { caseOf, listed } from "./schema-checks.ts";
-
-const READING_PROGRESS_MIN = 1;
-const READING_PROGRESS_MAX = 100;
+import { caseOf, jsonArray, listed } from "./schema-checks.ts";
 
 const digestMarkerColumn = customType<{
   data: (typeof DIGEST_FAILURES)[number];
@@ -25,11 +22,6 @@ const digestMarkerColumn = customType<{
 }>({
   dataType: () =>
     `text constraint items_digest_marker_check check (digest_marker is null or digest_marker in (${DIGEST_FAILURES.map((failure) => `'${failure}'`).join(", ")}))`,
-});
-
-const readingProgressColumn = customType<{ data: number; driverData: number }>({
-  dataType: () =>
-    `integer constraint items_reading_progress_check check (reading_progress is null or (typeof(reading_progress) = 'integer' and reading_progress between ${String(READING_PROGRESS_MIN)} and ${String(READING_PROGRESS_MAX)}))`,
 });
 
 export const items = sqliteTable(
@@ -51,7 +43,6 @@ export const items = sqliteTable(
     topicId: integer("topic_id").references(() => topics.id),
     generation: integer("generation").notNull().default(0),
     digestMarker: digestMarkerColumn("digest_marker"),
-    readingProgress: readingProgressColumn("reading_progress"),
     opened: integer("opened", { mode: "boolean" }).notNull().default(false),
     reason: text("reason", { enum: FAILURE_REASONS }),
     fetch: text("fetch_result", { enum: FETCH_RESULTS }),
@@ -59,17 +50,15 @@ export const items = sqliteTable(
     addedByToken: integer("added_by_token"),
   },
   (table) => [
+    check("items_opened_check", sql`${table.opened} in (0, 1)`),
     check("items_post_text_check", sql`${table.postText} is null or ${table.postTextKey} is null`),
     check("items_reason_check", sql`${table.reason} in (${listed(FAILURE_REASONS)})`),
-    check(
-      "items_read_at_end_check",
-      sql`${table.readingProgress} is not ${sql.raw(String(READING_PROGRESS_MAX))} or ${table.opened} = 1`,
-    ),
     check(
       "items_source_kind_check",
       sql`${table.source} is (${caseOf(table.kind, SOURCE_OF_KIND)})`,
     ),
     uniqueIndex("items_id_source").on(table.id, table.source),
+    index("items_opened_saved_at_id").on(table.opened, table.savedAt, table.id),
     index("items_saved_at_id").on(table.savedAt, table.id),
     index("items_posted_at_id").on(table.postedAt, table.id),
     index("items_topic").on(table.topicId),
@@ -77,17 +66,21 @@ export const items = sqliteTable(
   ],
 );
 
-export const githubRepos = sqliteTable("github_repos", {
-  itemId: integer("item_id")
-    .primaryKey()
-    .references(() => items.id, { onDelete: "cascade" }),
-  description: text("description"),
-  stars: integer("stars").notNull(),
-  language: text("language"),
-  license: text("license"),
-  topics: text("topics", { mode: "json" }).$type<ReadonlyArray<string>>().notNull(),
-  pushedAt: integer("pushed_at"),
-});
+export const githubRepos = sqliteTable(
+  "github_repos",
+  {
+    itemId: integer("item_id")
+      .primaryKey()
+      .references(() => items.id, { onDelete: "cascade" }),
+    description: text("description"),
+    stars: integer("stars").notNull(),
+    language: text("language"),
+    license: text("license"),
+    topics: text("topics", { mode: "json" }).$type<ReadonlyArray<string>>().notNull(),
+    pushedAt: integer("pushed_at"),
+  },
+  (table) => [check("github_repos_topics_check", jsonArray(table.topics))],
+);
 
 export type ItemRow = typeof items.$inferSelect;
 

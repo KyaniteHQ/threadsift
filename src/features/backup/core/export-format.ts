@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import {
   ChangeRecordsSchema,
+  FilePassesSchema,
   EXPORT_CHANGE_PASSES,
 } from "../../../core/contract/export-contract.ts";
 import type { ExportTally } from "../../../core/contract/export-contract.ts";
@@ -20,7 +21,7 @@ const RECORD_FOLDER = "records/";
 
 const MANIFEST_FILE = "threadsift.json";
 
-const CHANGES_FOLDER = "changes/";
+export const CHANGES_FOLDER = "changes/";
 
 const TableEntrySchema = z
   .object({
@@ -38,6 +39,7 @@ export const ManifestSchema = z
     tables: z.record(z.string(), TableEntrySchema).readonly(),
     sequences: z.record(z.string(), WholeCount).readonly(),
     openItems: WholeCount,
+    filePasses: FilePassesSchema,
     changes: z
       .array(ChangeRecordsSchema)
       .max(EXPORT_CHANGE_PASSES * Object.keys(BACKUP_TABLES).length)
@@ -201,6 +203,7 @@ export async function manifestFile(
     tables: Object.fromEntries(tables),
     sequences: Object.fromEntries(sequences.map(({ name, seq }) => [name, seq] as const)),
     openItems: tally.openItems,
+    filePasses: tally.changes.filePasses,
     changes: tally.changes.records,
   };
 

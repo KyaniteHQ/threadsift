@@ -20,13 +20,27 @@ In a D1 batch, give repeated column names an alias (`.as()`), or D1 silently col
 
 ## Migrations
 
-- Open a migration with the first four statements of `0008_highlight_note.sql`. They refuse to run during a Restore, end each open Export with its job, and empty `library_changes`.
-- `pnpm exec drizzle-kit generate --name <name>` drafts `migration.sql` and `snapshot.json` in `migrations/meta/<time>_<name>/`. Read the SQL before moving it to `migrations/` under the next four-digit number, such as `0013_<name>.sql`. Set `NEWEST_MIGRATION` to that filename for the Daily copy. Delete the previous snapshot folder. Run `pnpm exec drizzle-kit generate` again and expect “No schema changes”.
+`0000_baseline.sql` creates an empty database. It cannot convert an earlier library. An earlier ledger lacks that filename, so both runners try the first CREATE TABLE and stop because `agent_tokens` exists. Keep the old database and its files with the build that wrote them.
+
+Open each later migration with these four statements. They refuse to run during an unfinished Restore or after the latest Restore failed with writes, end open Exports and their jobs, and empty `library_changes`.
+
+```sql
+INSERT INTO `guards` (`ok`) SELECT 2 FROM `restores` WHERE `state` IN ('uploading', 'running', 'paused', 'cancelling', 'cancel-failed') OR (`state` = 'failed' AND `wrote` = 1 AND `id` = (SELECT max(`id`) FROM `restores`));
+--> statement-breakpoint
+UPDATE `exports` SET `state` = 'failed', `failure` = 'replaced', `finished_at` = CAST(unixepoch('subsec') * 1000 AS integer), `updated_at` = CAST(unixepoch('subsec') * 1000 AS integer) WHERE `state` = 'running' OR (`state` = 'ready' AND (`copy_url` IS NULL OR `copy_state` = 'open'));
+--> statement-breakpoint
+DELETE FROM `library_changes`;
+--> statement-breakpoint
+UPDATE `jobs` SET `state` = 'done', `claim_expires` = NULL, `wait_reason` = NULL, `attempt_generation` = NULL, `attempt_supplied` = NULL, `stale_requeues` = 0 WHERE `state` <> 'done' AND `kind` = 'export' AND `export_id` IN (SELECT `id` FROM `exports` WHERE `state` = 'failed');
+--> statement-breakpoint
+```
+
+- `pnpm exec drizzle-kit generate --name <name>` drafts `migration.sql` and `snapshot.json` in `migrations/meta/<time>_<name>/`. Read the SQL before moving it to `migrations/` under the next four-digit number, starting with `0001_<name>.sql` after the baseline. Set `NEWEST_MIGRATION` to that filename for the Daily copy. Delete the previous snapshot folder and run `pnpm exec oxfmt migrations/meta`. Run `pnpm exec drizzle-kit generate` again and expect “No schema changes”.
 - Add `STRICT` by hand to each new `CREATE TABLE`. Drizzle neither writes it nor records it in the snapshot, so generation cannot catch its absence.
 - D1 applies each file whole or not at all and allows it 30 seconds.
 - A rebuild of a table with AUTOINCREMENT carries over its mark in `sqlite_sequence`, or deleted ids are given out again.
 - A rebuild also drops the triggers of the table, so create them again.
-- Never rebuild `items`: the delete of the old table runs every cascade that hangs on it. So `items.reading_progress` stays, always null, because a table CHECK names it, and the CHECK of `thread_comments` still names Reddit.
+- Never apply a drafted rebuild of `items`. Dropping the old table cascades to its children.
 - D1 refuses `ALTER TABLE ... DROP CONSTRAINT` and `ADD CONSTRAINT`, so a column that a table CHECK names can go only with a rebuild.
 - SQLite's `length()` and `GLOB` stop at a NUL, so a migration that checks stored text measures a copy with the NULs replaced. `replace` with `char(0)` changes nothing and `substr` ends at the NUL, so the prompt of a Digest takes a text with a NUL whole (`digest-input.ts`) and drops the NULs in code.
 - Give a column a DEFAULT only when an insert leaves it out. Otherwise the database accepts a row that forgot the value.

@@ -31,6 +31,7 @@ export const media = sqliteTable(
     size: integer("size"),
   },
   (table) => [
+    check("media_outcome_check", sql`${table.outcome} in (${listed(MEDIA_OUTCOMES)})`),
     uniqueIndex("media_item_source").on(table.itemId, table.sourceUrl),
     uniqueIndex("media_file_key").on(table.fileKey),
     check("media_role_check", sql`${table.role} in (${listed(MEDIA_ROLES)})`),

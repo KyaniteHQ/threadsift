@@ -5,7 +5,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { communityOf } from "../../../core/contract/link-place.ts";
 import { postMarkdown } from "../../../core/contract/pasted-text-contract.ts";
 import { digestAfterFetch, digestCarried } from "../../../core/digest-state/digest-opening.ts";
-import { aheadDigestDeletes } from "../../../core/digest-state/digest-stored.ts";
+import { aheadDigestDeletes, hasAheadDigest } from "../../../core/digest-state/digest-stored.ts";
 import { suppliedChanged } from "../../../core/digest-state/supplied-digest.ts";
 import type { SuppliedChange } from "../../../core/digest-state/supplied-digest.ts";
 import type { AnchoredOutcome, JobFiles, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
@@ -21,6 +21,7 @@ import type { Settled } from "./settle.ts";
 import { comparedHolds, isReplaced } from "./text-compared.ts";
 import type { Compared } from "./text-compared.ts";
 import type { Owner } from "./thread-store.ts";
+import { leftOutPostsCleared } from "./x-post-rows.ts";
 
 export interface ItemAt {
   readonly where: SQL;
@@ -85,7 +86,12 @@ function sequenced(
   return {
     writes: [
       ...closing,
-      ...(stores ? aheadDigestDeletes(db, owner) : []),
+      ...(stores
+        ? [
+            leftOutPostsCleared(db, owner.id, hasAheadDigest(owner.id)),
+            ...aheadDigestDeletes(db, owner),
+          ]
+        : []),
       db
         .update(items)
         .set(raised ? { ...fields, generation: sql`${items.generation} + 1` } : fields)

@@ -24,25 +24,28 @@ const ENDLESS = "context ".repeat(10_000);
 const POST_TEXT_KEY = "items/1/post-1-0.md";
 const IMAGE_KEY = "items/1/img-1-0-0.png";
 
-const NOT_COMPARED: Readonly<Record<string, string>> = {
-  items_reading_progress_check: "no code writes the column and no Export holds it",
-  items_read_at_end_check: "no code writes the column and no Export holds it",
-};
-
 const GROUPS: Readonly<Partial<Record<TableName, Groups>>> = {
   items: [
+    { opened: [0, 1, 2] },
     { kind: [...KINDS, UNKNOWN], source: [...SOURCES, UNKNOWN] },
     { post_text: [null, "", "text"], post_text_key: [null, POST_TEXT_KEY] },
     { reason: [null, ...FAILURE_REASONS, UNKNOWN] },
     { digest_marker: [null, ...DIGEST_FAILURES, UNKNOWN] },
   ],
   threads: [{ source: ["x", "reddit", UNKNOWN] }],
-  thread_comments: [{ source: ["x", UNKNOWN] }],
+  github_repos: [{ topics: ["[]", "{}", "["] }],
+  thread_comments: [
+    { source: ["x", "reddit", UNKNOWN] },
+    { kind: ["comment", "more", UNKNOWN] },
+    { eligible: [0, 1, 2] },
+    { by_author: [0, 1, 2] },
+    { kept: [0, 1, 2] },
+  ],
   x_posts: [{ role: [...X_POST_ROLES, UNKNOWN] }, { start: [-1, 0, 1], length: [-1, 0, 1] }],
   media: [
     {
       role: ["photo", "author-picture", UNKNOWN],
-      outcome: ["stored", "failed"],
+      outcome: ["stored", "failed", UNKNOWN],
       file_key: [null, IMAGE_KEY],
       content_type: [null, "image/png"],
       size: [null, 1],
@@ -57,8 +60,9 @@ const GROUPS: Readonly<Partial<Record<TableName, Groups>>> = {
     { kept_comments: ["[]", "{}", "["] },
     { tags: ['["tag"]', "{}", "["] },
   ],
-  highlights: [{ status: HIGHLIGHT_STATUSES, start: [null, 0, 1] }],
+  highlights: [{ status: [...HIGHLIGHT_STATUSES, UNKNOWN], start: [null, 0, 1] }],
   related_items: [
+    { reason_outdated: [0, 1, 2] },
     { item_id: [1, 2], related_id: [1, 2] },
     { position: [-1, 0, RELATED_MAX - 1, RELATED_MAX] },
     { reason: ["", "\u0000", "\u0000a", "a"] },
@@ -157,7 +161,6 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
       .map(({ sql }) => sql)
       .join("\n");
     const names = Array.from(definitions.matchAll(CHECK_NAME), ([, name = ""]) => name);
-    const declared = names.filter((name) => NOT_COMPARED[name] === undefined);
     const spec = knownTable(table);
     const failed = new Set<string>();
 
@@ -177,7 +180,7 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
     );
     assert.deepEqual(differing, []);
     assert.deepEqual(
-      declared.filter((name) => !failed.has(name)),
+      names.filter((name) => !failed.has(name)),
       [],
       "each CHECK needs a row here that it refuses",
     );

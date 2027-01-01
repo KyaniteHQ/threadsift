@@ -28,6 +28,7 @@ export const relatedItems = sqliteTable(
     reasonOutdated: integer("reason_outdated", { mode: "boolean" }).notNull().default(false),
   },
   (table) => [
+    check("related_items_reason_outdated_check", sql`${table.reasonOutdated} in (0, 1)`),
     primaryKey({ columns: [table.itemId, table.relatedId] }),
     uniqueIndex("related_items_position").on(table.itemId, table.position),
     index("related_items_related").on(table.relatedId),

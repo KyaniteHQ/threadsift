@@ -104,6 +104,7 @@ export const xChecks = sqliteTable(
     reason: text("reason", { enum: X_CHECK_FAILURES }),
   },
   (table) => [
+    check("x_checks_trigger_check", sql`${table.trigger} in (${listed(X_CHECK_TRIGGERS)})`),
     check("x_checks_id", sql`${table.id} in (1, 2)`),
     check("x_checks_trigger", sql`(${table.trigger} = 'manual') = (${table.id} = 2)`),
     check(
