@@ -128,6 +128,21 @@
 
 ### Fixed
 
+- Articles from older sites show their letters correctly when only the HTML names the character set. Dates such as `+0300`, `2027-01-01 14:36:00+03:00` and `2026/03/04` are read. Embedded YouTube playlists and videos that load late stay as links.
+- A page with too many elements to read, such as the Wikipedia article “United States”, keeps its title and says that it is too large. Saving a removed YouTube video again keeps its title. The robot checks of Anubis, go-away and AWS WAF, and one titled “Verify You’re Human”, are recognised.
+- A GitHub discussion is saved with its text, also when GitHub moves it to the organization's address. A Gist no longer names an account number as its author.
+- Links in typographic quotes, Markdown links, lists split with `;`, CSV files with semicolons and HTML files with `&amp;` import with their right address.
+- A Reddit post of a deleted account has no author instead of an invented one. An X post no longer repeats the address of the quoted post it shows, and a post with only a GIF or a video that quotes another post is titled with its author.
+- A Check now that goes on after the daily check limit counts only the posts of its own run.
+- The Reader no longer says that a picture could not be saved when only the picture made by Codex is missing.
+- The Cover of a pasted Reddit post keeps its words, such as `List<String>` and `2*3*4`, and words around a `<br>` in a README stay apart.
+- Words such as `Vec<String>` in an article read correctly in the Item note of an Export.
+- Exported Item notes get a clean file name when the title holds a capital İ or an emoji.
+- **Daily copy:** white space pasted with the bucket settings is ignored, the log names the request that the bucket refused, and a good copy is kept when the bucket gives no length.
+- **Container:** a cut or empty compressed answer no longer stops the container. Redirects with letters outside ASCII open. The log names the code of a full disk, a locked database and a folder without write rights, and says why Claude Code or Codex did not start. A data folder that cannot be written is named with `DATA_DIR` at the start, a wrong `THREADSIFT_DEMO_MODE` and a wrong plug-in path with their setting.
+- **API:** the refusal of a batch that is larger than the rest of the daily budget says to send fewer new links. The description explains `keptComments`, `keyPoints`, `digestOutcome`, `retry`, the import cursor, the counts and the limits of a sent page.
+- **Web app:** a refused passkey question is asked once, a refused owner key is not announced as ready, and Escape in an input method no longer leaves a Note.
+- **Extension (with its next store version):** lazily loaded pictures are kept, a token with a stray character is called a wrong token, and Turkish sign-in pages in capitals are recognised.
 - Deleting an Item no longer gives an agent token a place of its Daily budget back. A token with the `add` and `delete` scopes could save more new Items in a day than its budget, and Settings showed fewer than it had added.
 - A short link no longer stays under **Waiting links** after you saved the page it leads to. This works for short links that were opened after the update.
 - Settings no longer shows an older release of the Threadsift bot when an old report of the bot arrives late. After **Create token** in Bot setup it says "Not reported yet" until the bot reports with the new token.
