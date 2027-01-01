@@ -37,7 +37,7 @@ export function owedXRead() {
 }
 
 export function readDaily(): SQL {
-  return sql`(${UNPAID_READ} and ${xReaderSaved()})`;
+  return sql`coalesce(${UNPAID_READ} and ${xReaderSaved()}, 0)`;
 }
 
 export function xReadSince(then: Readonly<SQLWrapper>): SQL {

@@ -2,8 +2,11 @@
   "tableOwners": {
     "owner": ["src/features/access/core/"],
     "sessions": ["src/features/access/core/"],
-    "passkeys": ["src/features/access/core/passkeys.ts"],
-    "spentPasskeyChallenges": ["src/features/access/core/passkeys.ts"],
+    "passkeys": [
+      "src/features/access/core/passkeys.ts",
+      "src/features/access/core/passkey-assertion.ts"
+    ],
+    "spentPasskeyChallenges": ["src/features/access/core/passkey-assertion.ts"],
     "spentResetCodes": ["src/features/access/core/"],
     "pendingOwnerKeys": ["src/features/access/core/"],
     "agentTokens": ["src/features/access/core/"],
