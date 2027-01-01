@@ -74,6 +74,16 @@ const tidyChanges = async (page: Page) => {
   );
 };
 
+const diagram = async (page: Page) => {
+  const drawing = page.locator(".code:has(> .drawing)").first();
+
+  await drawing.scrollIntoViewIfNeeded();
+  await drawing.and(page.locator("[data-drawn]")).waitFor();
+  await drawing.evaluate((element) => {
+    element.scrollIntoView({ block: "center" });
+  });
+};
+
 const SCREENS: ReadonlyArray<Screen> = [
   { name: "library", path: "/" },
   { name: "library-to-read", path: "/?view=to-read" },
@@ -86,6 +96,7 @@ const SCREENS: ReadonlyArray<Screen> = [
   { name: "reader-thread", path: item("four-bay") },
   { name: "reader-article", path: item("ups") },
   { name: "reader-code", path: item("code") },
+  { name: "reader-diagram", path: item("code"), open: diagram },
   { name: "reader-x", path: item("local-first") },
   { name: "highlights", path: "/highlights" },
   { name: "bot-setup", path: "/bot-setup" },

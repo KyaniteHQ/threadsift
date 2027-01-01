@@ -1,7 +1,8 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { flushSync } from "react-dom";
 
+import { NOTHING } from "../../../src/core/contract/nothing.ts";
 import { SETTINGS } from "../base/access-text.ts";
 import { APP_LANGUAGE, UNKNOWN_LANGUAGE } from "../base/language.ts";
 import { Alert } from "../kit/Alert.tsx";
@@ -17,22 +18,29 @@ import { useOpenOnReveal } from "./highlights-context.ts";
 import { CODE_COPY_FAILED, FOLD_HIDE, WRAP_LINES, codeName, foldShowLabel } from "./reader-text.ts";
 import { refreshFades } from "./scroll-fades.ts";
 import { useCodeTokens } from "./use-code-tokens.ts";
+import { useFindable } from "./use-findable.ts";
 
-function useFoldable(box: RefObject<HTMLElement | null>): boolean {
+function useFoldable(box: RefObject<HTMLElement | null>, drawn: boolean): boolean {
   const [foldable, setFoldable] = useState(false);
 
   useLayoutEffect(() => {
     const element = box.current;
 
-    if (element === null) return;
+    if (element === null || drawn) return NOTHING;
+
+    let hidden = false;
 
     const measure = (): void => {
-      setFoldable(exceedsFold(element));
+      if (!hidden) setFoldable(exceedsFold(element));
     };
 
     measure();
     void document.fonts.ready.then(measure);
-  }, [box]);
+
+    return () => {
+      hidden = true;
+    };
+  }, [box, drawn]);
 
   return foldable;
 }
@@ -51,7 +59,7 @@ function useWrapping(box: RefObject<HTMLElement | null>) {
   return [wrapped, toggle] as const;
 }
 
-function idsOf(parts: ReadonlyArray<CodePart>): ReadonlyArray<number> {
+export function idsOf(parts: ReadonlyArray<CodePart>): ReadonlyArray<number> {
   return parts.flatMap(({ highlights }) => (highlights === null ? [] : highlightIds(highlights)));
 }
 
@@ -61,12 +69,16 @@ function CodeBar({
   code,
   wrapped,
   toggleWrap,
+  switchLabel,
+  onSwitch,
 }: Readonly<{
   name: string | null;
   text: string;
   code: RefObject<HTMLElement | null>;
   wrapped: boolean;
   toggleWrap: () => void;
+  switchLabel: string | null;
+  onSwitch: (() => void) | undefined;
 }>) {
   const nameId = useId();
 
@@ -84,6 +96,16 @@ function CodeBar({
         <span id={nameId} className="code-lang">
           {name}
         </span>
+        {switchLabel === null ? null : (
+          <button
+            type="button"
+            className="code-act"
+            aria-describedby={describedBy}
+            onClick={onSwitch}
+          >
+            {switchLabel}
+          </button>
+        )}
         <button
           type="button"
           className="code-act code-wrap"
@@ -110,11 +132,25 @@ function CodeBar({
 export function CodeBlock({
   parts,
   language,
-}: Readonly<{ parts: ReadonlyArray<CodePart>; language: CodeLanguage | null }>) {
+  drawn = false,
+  waiting = false,
+  switchLabel = null,
+  onSwitch,
+  children,
+}: Readonly<{
+  parts: ReadonlyArray<CodePart>;
+  language: CodeLanguage | null;
+  drawn?: boolean;
+  waiting?: boolean;
+  switchLabel?: string | null;
+  onSwitch?: () => void;
+  children?: ReactNode;
+}>) {
   const box = useRef<HTMLDivElement>(null);
   const code = useRef<HTMLElement>(null);
   const [open, setOpen] = useOpenOnReveal(({ id }) => idsOf(parts).includes(id));
-  const foldable = useFoldable(box);
+  const source = useFindable<HTMLDivElement>(drawn, onSwitch);
+  const foldable = useFoldable(box, drawn);
   const [wrapped, toggleWrap] = useWrapping(box);
 
   const text = parts.map((part) => part.text).join("");
@@ -130,6 +166,8 @@ export function CodeBlock({
       ref={box}
       className={foldable && !open ? "code folded" : "code"}
       data-wrapped={wrapped || undefined}
+      data-drawn={drawn || undefined}
+      data-waiting={waiting || undefined}
     >
       <CodeBar
         name={language?.name ?? null}
@@ -137,15 +175,18 @@ export function CodeBlock({
         code={code}
         wrapped={wrapped}
         toggleWrap={toggleWrap}
+        switchLabel={switchLabel}
+        onSwitch={onSwitch}
       />
-      <div className="sxw">
+      {children}
+      <div ref={source} className="sxw">
         <pre className="sx" lang={APP_LANGUAGE} data-label={codeName(lines)}>
           <code ref={code} lang={UNKNOWN_LANGUAGE}>
             <CodeText parts={parts} tokens={tokens} />
           </code>
         </pre>
       </div>
-      {foldable ? (
+      {foldable && !drawn ? (
         <button
           type="button"
           lang={APP_LANGUAGE}

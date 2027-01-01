@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { setUp, signOutAndIn } from "./access-flow.ts";
 import { deleteWithUndo } from "./delete-flow.ts";
+import { diagramsStayClosed } from "./diagram-flow.ts";
 import { expectAnswerHeaders, watchContext } from "./document-checks.ts";
 import { pasteManyLinks } from "./many-links-flow.ts";
 import { passkeyOnThisDevice } from "./passkey-flow.ts";
@@ -70,6 +71,8 @@ test.describe("a second Instance", () => {
     await test.step("set up the owner with the setup code", () => setUp(page));
     await exportDeleteRestore(page);
     await test.step("open a new Item, and find it opened in both views", () => openedItem(page));
+    await test.step("draw the diagrams of a post in frames that reach nothing", () =>
+      diagramsStayClosed(page));
     await test.step("the pages reported no Content-Security-Policy violation", () =>
       expectNoCspViolations(page));
   });

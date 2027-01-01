@@ -16,6 +16,7 @@ import type { CodeLanguage } from "./code-languages.ts";
 import { CodeBlock } from "./CodeBlock.tsx";
 import { CodeText } from "./CodeText.tsx";
 import type { CodePart } from "./CodeText.tsx";
+import { DiagramBlock, isDiagram } from "./DiagramBlock.tsx";
 import { Mark } from "./Mark.tsx";
 import type { MarkdownParts, PartProps } from "./MarkdownTree.tsx";
 import type { HeadingTag } from "./post-headings.ts";
@@ -133,9 +134,9 @@ function Block({ node }: Readonly<WithNode>) {
   const parts = codePartsOf(node);
   const language = languageIn(node);
 
-  return (
-    <CodeBlock key={parts.map(({ text }) => text).join("")} parts={parts} language={language} />
-  );
+  const Shown = isDiagram(language) ? DiagramBlock : CodeBlock;
+
+  return <Shown key={parts.map(({ text }) => text).join("")} parts={parts} language={language} />;
 }
 
 function Inline({ children }: Readonly<{ children?: ReactNode }>) {

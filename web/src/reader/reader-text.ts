@@ -83,6 +83,11 @@ export const GITHUB_TOPICS_LABEL = "Topics on GitHub";
 export const FOLD_HIDE = "Show fewer lines";
 export const WRAP_LINES = "Wrap lines";
 export const CODE_COPY_FAILED = "The browser blocked copying. Copy the selected code.";
+export const DIAGRAM = {
+  name: "Mermaid diagram",
+  showCode: "Show code",
+  showDiagram: "Show diagram",
+} as const;
 export const TASK_LABEL = "Task";
 export const CALLOUT_NAMES = {
   note: "Note",
@@ -200,6 +205,8 @@ const CODE_ONE = "Code block, 1 line";
 const CODE_MANY = "Code block, {count} lines";
 const TABLE_ONE = "Table, 1 column";
 const TABLE_MANY = "Table, {count} columns";
+const DIAGRAM_MARK_ONE = "1 highlight in the code";
+const DIAGRAM_MARK_MANY = "{count} highlights in the code";
 const FOLD_SHOW_ONE = "Show 1 line";
 const FOLD_SHOW_MANY = "Show all {count} lines";
 
@@ -250,6 +257,10 @@ export function codeName(lines: number): string {
 
 export function tableName(columns: number): string {
   return plural(columns, TABLE_ONE, TABLE_MANY);
+}
+
+export function diagramMarksLabel(highlights: number): string {
+  return plural(highlights, DIAGRAM_MARK_ONE, DIAGRAM_MARK_MANY);
 }
 
 export function foldShowLabel(lines: number): string {

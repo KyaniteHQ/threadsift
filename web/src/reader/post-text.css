@@ -321,6 +321,43 @@
 .app .md .code.folded .sx:focus-visible {
   outline: none;
 }
+.code[data-drawn] .code-wrap {
+  display: none;
+}
+.code[data-waiting] > :is(.sxw, .code-more) {
+  animation: code-late 0s 600ms backwards;
+}
+@keyframes code-late {
+  from {
+    visibility: hidden;
+  }
+}
+.drawing:not([data-shown]) {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.drawing .sx {
+  padding: 0 var(--s4) var(--s4);
+  overflow-x: auto;
+  border-radius: 0 0 var(--r1) var(--r1);
+  background: var(--surface-2);
+}
+.drawing iframe {
+  display: block;
+  width: 100%;
+  margin-inline: auto;
+  border: 0;
+  pointer-events: none;
+}
+.md .drawing-marks {
+  margin: 0;
+  padding: 0 var(--s4) var(--s3);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-family: var(--f-ui);
+  font-size: var(--t-label);
+}
 .md .tblw {
   --fade-to: var(--reader-bg);
 }

@@ -7,6 +7,7 @@ import { defineConfig } from "vite";
 import type { Plugin } from "vite";
 
 import manifest from "./package.json" with { type: "json" };
+import { diagramPagePlugin } from "./tools/diagram-page.ts";
 import { themeScriptPlugin } from "./tools/theme-script.ts";
 import { workerHeadersPlugin } from "./tools/worker-headers.ts";
 
@@ -50,6 +51,7 @@ export default defineConfig({
     tailwindcss({ optimize: false }),
     themeScriptPlugin(),
     workerHeadersPlugin(),
+    diagramPagePlugin(),
     entitiesFromTable(),
     {
       name: "threadsift-font-licenses",

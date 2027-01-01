@@ -28,6 +28,15 @@ For a picture that Codex makes, the title and the Tags of the Item leave the ser
 
 The picture tool of Codex opens any file that its process may read and sends it along, and a title or a Tag can hold a stranger's words. So the whole process runs under Landlock (`boundedArguments`): it can open the system programs, the CLIs, the folder of its own run and the Codex home, and nothing else of the app or the library. No boundary, no picture. The app deletes the pictures of each run from the Codex home, so that the next run cannot send them. When the app is killed during a run, that folder stays until the next start, which deletes the `generated_images` folder of a Codex home inside `DATA_DIR`. In a Codex home elsewhere it stays, because the pictures there can be the operator's own.
 
+## Diagrams of a post
+
+A stranger writes the text of a diagram, and Mermaid builds markup from it, so a hole in Mermaid is a hole in the page that runs it. It runs in a frame that holds no right of the app: no session, no storage, no request, no popup and no way to move the page around it. The author must not even learn that the post was opened.
+
+- The boundary is the sandbox of the frame and the policy of its page ([Delivery and headers](web-app.md#delivery-and-headers)), and never Mermaid's own settings. Never give the frame `allow-same-origin`.
+- Mermaid runs at `securityLevel: "stricter"`, the text cannot change its look or its limits, and our script takes every link out of the drawing. The frame takes no pointer and no focus.
+- The page and the frame share one contract, `diagram-messages.ts`. The page believes only its own frame, and from it only two sides within limits, or `failed`.
+- A diagram can still use the processor. Chromium runs the frame in a process of its own. Another browser can run it in the process of the page, where a diagram that hangs also stops the page, so the limits on the length of the text and the number of edges hold there.
+
 ## Known limits
 
 The owner accepts these limits and no others.

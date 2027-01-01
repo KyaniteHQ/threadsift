@@ -8,6 +8,7 @@ import type { CommentNode } from "../src/core/contract/comment-view.ts";
 import { postMarkdown } from "../src/core/contract/pasted-text-contract.ts";
 import { projectText } from "../src/core/contract/text-projection.ts";
 import { DatabaseContext } from "../web/src/data/database-context.ts";
+import { DrawRequestSchema } from "../web/src/reader/diagram-messages.ts";
 import { projectDom } from "../web/src/reader/dom-projection.ts";
 import { markIds } from "../web/src/reader/highlight-ids.ts";
 import type { MarkSpan } from "../web/src/reader/highlight-marks.ts";
@@ -16,8 +17,9 @@ import { HighlightsContext } from "../web/src/reader/highlights-context.ts";
 import { ArrivalContext } from "../web/src/reader/place-arrival.ts";
 import { PostText } from "../web/src/reader/PostText.tsx";
 import { useCommentPages } from "../web/src/reader/use-comment-pages.ts";
+import { heldTimers } from "./held-timers.ts";
 import { keptGlobals } from "./kept-globals.ts";
-import { DATABASE, drawn, openOn, reactPage } from "./react-page.ts";
+import { DATABASE, drawn, lastDrawn, openOn, reactPage } from "./react-page.ts";
 
 const { createElement } = await import("react");
 
@@ -53,10 +55,10 @@ describe("the text of the Reader", () => {
 
   it("counts every reply under a folded comment, also those below its replies", async () => {
     const nodes = [node("a", null, 0), node("b", "a", 1), node("c", "b", 2), node("d", "a", 1)];
-    let counts: ReadonlyMap<string, number> = new Map();
+    const draws = vi.fn<(counts: ReadonlyMap<string, number>) => void>();
 
     function Probe() {
-      ({ counts } = useCommentPages(nodes));
+      draws(useCommentPages(nodes).counts);
 
       return null;
     }
@@ -70,6 +72,8 @@ describe("the text of the Reader", () => {
       ),
     );
     onTestFinished(close);
+
+    const counts = lastDrawn(draws);
 
     assert.deepEqual([counts.get("a"), counts.get("b"), counts.get("d")], [3, 1, undefined]);
   });
@@ -167,7 +171,11 @@ function afterHalf({ data }: Readonly<Text>): number {
   return half.slice(0, Math.floor(half.length / 2)).join("").length;
 }
 
+const CHART = "flowchart LR\n  a[One 🦊 <b>x</b>] -->|two| b(Three)\n\n  b --> c";
+const DIAGRAM_POST = `Before.\n\n\`\`\`mermaid\n${CHART}\n\`\`\`\n\nAfter.`;
+
 const CODE = [
+  DIAGRAM_POST,
   '```ts\nimport { a } from "b";\n\n// A 🦊 comment\nexport const sum = (x: number): string => `${x} 🦊🦊`;\n```',
   '```python title="a.py"\ndef f(x: str) -> int:\n    """Two\n    lines"""\n    return len(x)  # é\n```',
   '- In a list:\n\n  ```json\n  { "a": [1, true, "🦊"] }\n  ```',
@@ -201,6 +209,7 @@ const DRAWN_BESIDE = [...CODE, ...BOXES, ...LINKED];
 const ARRIVED = { place: null, waiting: () => false, end: () => {} };
 
 const FOLDED = {
+  color: "rgb(10, 20, 30)",
   lineHeight: "20px",
   paddingTop: "0px",
   paddingBottom: "0px",
@@ -208,11 +217,35 @@ const FOLDED = {
 };
 
 class BrowserPart {
+  addEventListener(): void {}
   observe(): void {}
   disconnect(): void {}
   get(): string {
     return "ltr";
   }
+}
+
+type Seen = (entries: ReadonlyArray<Readonly<{ isIntersecting: boolean }>>) => void;
+
+function NearScreen(seen: Seen) {
+  return {
+    observe: () => {
+      seen([{ isIntersecting: true }]);
+    },
+    disconnect: () => {},
+  };
+}
+
+const FRAME = { postMessage: vi.fn<(request: unknown, to: string) => void>() };
+
+const ANSWER = { source: FRAME, origin: "null", data: { kind: "drawn", width: 300, height: 90 } };
+
+function say(
+  message: Readonly<{ source: object | null; origin: string; data: object }>,
+): Promise<void> {
+  window.dispatchEvent(Object.assign(new window.Event("message"), message));
+
+  return drawn();
 }
 
 describe("the text a Highlight is anchored in", () => {
@@ -223,6 +256,9 @@ describe("the text a Highlight is anchored in", () => {
     "ResizeObserver",
     "FormData",
     "getComputedStyle",
+    "IntersectionObserver",
+    "MutationObserver",
+    "matchMedia",
   ]);
 
   beforeAll(() => {
@@ -233,6 +269,9 @@ describe("the text a Highlight is anchored in", () => {
       ResizeObserver: BrowserPart,
       FormData: BrowserPart,
       getComputedStyle: () => FOLDED,
+      IntersectionObserver: NearScreen,
+      MutationObserver: BrowserPart,
+      matchMedia: () => Object.assign(new EventTarget(), { matches: false }),
     };
 
     for (const [name, value] of Object.entries(present)) {
@@ -246,9 +285,16 @@ describe("the text a Highlight is anchored in", () => {
       configurable: true,
       value: 500,
     });
+    Object.defineProperty(HTMLElement.prototype, "contentWindow", {
+      configurable: true,
+      value: FRAME,
+    });
   });
 
-  afterAll(restore);
+  afterAll(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, "contentWindow");
+    restore();
+  });
 
   const openPost = (text: string, spans: ReadonlyArray<MarkSpan> = []) =>
     openOn(
@@ -335,6 +381,66 @@ describe("the text a Highlight is anchored in", () => {
 
       await close();
     }
+  });
+
+  const expectUnmoved = (spans: ReadonlyArray<MarkSpan>): void => {
+    const stored = projectText(DIAGRAM_POST);
+
+    assert.equal(projectDom(body()).text, stored);
+
+    for (const { id, start, length } of spans) {
+      assert.equal(
+        lettersOf(markedText(body(), id)),
+        lettersOf(wordsAt(stored, start, start + length)),
+      );
+    }
+  };
+
+  it("takes a drawing from the frame of its diagram only, and moves no Highlight", async () => {
+    const spans = spansOver(projectText(DIAGRAM_POST));
+    const { close } = await openPost(DIAGRAM_POST, spans);
+    const loaded = () => {
+      page.querySelector("iframe")?.dispatchEvent(new window.Event("load"));
+
+      return drawn();
+    };
+
+    assert.equal(page.querySelector("iframe")?.getAttribute("sandbox"), "allow-scripts");
+    await loaded();
+    assert.equal(DrawRequestSchema.parse(FRAME.postMessage.mock.lastCall?.[0]).text, CHART);
+    expectUnmoved(spans);
+
+    for (const wrong of [
+      { ...ANSWER, source: { ...FRAME } },
+      { ...ANSWER, source: null },
+      { ...ANSWER, origin: "https://threadsift.example.com" },
+      { ...ANSWER, data: { ...ANSWER.data, width: 1e6 } },
+      { ...ANSWER, data: { ...ANSWER.data, html: "<p>" } },
+    ]) {
+      await say(wrong);
+      assert.equal(page.querySelectorAll("[data-drawn]").length, 0);
+    }
+
+    await say(ANSWER);
+    assert.ok(page.querySelector("[data-drawn]"));
+    expectUnmoved(spans);
+
+    await loaded();
+    assert.equal(page.querySelectorAll("[data-drawn], iframe").length, 0);
+    expectUnmoved(spans);
+    await close();
+  });
+
+  it("shows the code of a diagram that never answers, and takes its frame away", async () => {
+    const pass = heldTimers();
+    const { close } = await openPost(DIAGRAM_POST);
+
+    assert.ok(page.querySelector("iframe"));
+    pass();
+    await drawn();
+    assert.equal(page.querySelectorAll("iframe, [data-drawn], [data-waiting]").length, 0);
+    assert.equal(projectDom(body()).text, projectText(DIAGRAM_POST));
+    await close();
   });
 
   it("places a new selection on its words where something is drawn beside them", async () => {
