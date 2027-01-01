@@ -14,7 +14,8 @@ Local changes:
   - every `as` except `as const` is refused, so `as` leaves the narrowing hierarchy;
   - outside data is parsed with a schema, so `typeof` leaves the narrowing hierarchy and the `unknown` example parses with a schema instead;
   - no function takes an `unknown` parameter, so the schema examples parse inline where the data enters;
-  - arrays, tuples and parameter types gain `readonly`, and a Readonly parameters row is added;
+  - arrays, tuples and parameter types gain `readonly`, arrays are written `Array<T>` and `ReadonlyArray<T>`, and a Readonly parameters row is added;
+  - a picked array element gets a fallback, and the default arm of a statement switch is `satisfies never`;
   - comments after code move into the prose below each example, and a placeholder body becomes a call, because this repository writes no prose comments;
   - `Shape` becomes `Figure`, `_exhaustive` becomes `exhaustive`, and `z.string().uuid()` becomes `z.uuid()`, because lint refuses a leading underscore and a deprecated call.
 - The time-range example no longer claims a negative duration cannot be written; it says the boundary schema refuses one.

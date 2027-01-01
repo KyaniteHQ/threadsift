@@ -30,8 +30,8 @@
 
 - The button installs the `release` branch, so a change reaches new installs after `release` moves.
 - The button's page asks for the names in `.dev.vars.example`, although Cloudflare's docs say it asks a `cf` repository for no secret (seen 2026-12-25). Keep that file, or the page stops asking.
-- `pnpm run deploy` creates the D1 database before it applies migrations, because provisioning during the Worker deploy comes too late.
+- `pnpm run deploy` creates the D1 database, the bucket and the Queue that it does not find, and applies no migration. The Worker applies them itself before it answers a server request, runs a job or sweeps (`migrate`). Only the live demo migrates before its deploy (`tools/live-deploy.sh`).
 
 ### Workers Paid
 
-The Worker needs the paid plan. The free plan's 10 ms of CPU cannot extract an article, and it refuses a configuration with `limits.cpu_ms`.
+The Worker needs the paid plan. The free plan's 10 ms of CPU cannot extract an article, and it refuses a configuration with `limits.cpuMs`.

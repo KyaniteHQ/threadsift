@@ -40,7 +40,7 @@ A Tidying never renames or deletes a Topic or a Tag. It files Items under other 
 Every call reads other people's text, so the model must have no tools. The one exception is the run that makes a picture: it has the picture tool and nothing else, inside a boundary ([Made pictures](security-model.md#made-pictures)).
 
 - Claude Code runs with `--tools ""`. Do not add `--bare`: it ignores the plan login.
-- Codex has no such switch, so the executor edits its model catalog and checks the loaded tools before each run. Codex also reads `AGENTS.md` and `skills/` from its home, whatever its ignore flags say, so the app reserves both names before the first run.
+- Codex has no such switch, so the executor edits its model catalog and checks the loaded tools before each run. Codex also reads `AGENTS.md`, `AGENTS.override.md` and `skills/` from its home, whatever its ignore flags say, so the app reserves all three names before the first run.
 - The Codex Provider is for the owner's own server, one login for each Instance, because OpenAI allows an account login only on trusted private infrastructure.
 
 ## Made pictures
