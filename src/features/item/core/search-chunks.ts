@@ -71,8 +71,8 @@ function splitsInChunks(kind: SearchPartKind): boolean {
   return kind !== "highlight" && kind !== "note";
 }
 
-export function isFollowedDirectly(chunk: string): boolean {
-  return chunk.length < CHUNK_UNITS - 1;
+export function areJoined(chunks: ReadonlyArray<string>): boolean {
+  return chunks.slice(0, -1).every((chunk) => chunk.length < CHUNK_UNITS - 1);
 }
 
 export function partChunks(kind: SearchPartKind, body: string): ReadonlyArray<string> {

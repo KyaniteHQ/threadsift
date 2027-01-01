@@ -1,6 +1,7 @@
 import { asc, eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
+import { pause } from "../../../core/contract/pause.ts";
 import { searchText } from "../../../core/contract/search-terms.ts";
 import { MINUTE_MS, SECOND_MS } from "../../../core/contract/time-units.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
@@ -21,7 +22,9 @@ import {
 } from "../../../core/library-hold/restore-hold.ts";
 import { itemRevisions, items, scheduledRuns, searchParts } from "../../../core/schema/schema.ts";
 import { itemsUnchanged } from "./item-rows.ts";
-import { shownBodies } from "./search-shown.ts";
+import { POST_TEXT_FILE, postTextOf } from "./post-text.ts";
+import { areJoined } from "./search-chunks.ts";
+import { shownSteps } from "./search-shown.ts";
 
 const INDEX_FORM = "search-index/1/";
 
@@ -41,11 +44,19 @@ const STEPS_MAX = 20;
 
 const STEPPING_MS = 10 * SECOND_MS;
 
+const PAUSE_UNITS = 100_000;
+
+type SearchPorts = Pick<JobPorts, "db" | "files">;
+
 function stateRead(db: Database, now: number) {
   return db
     .select({
       seen: sql<number | null>`${lastRunOf(SEEN)}`.as("seen_at"),
       place: sql<number | null>`${lastRunOf(PLACE)}`.as("place_at"),
+      starts:
+        sql<boolean>`${lastRunOf(DONE)} is null and ${lastRunOf(SEEN)} is null and ${holdsNoRestore(db)}`
+          .mapWith(Boolean)
+          .as("starts"),
       begins:
         sql<boolean>`${lastRunOf(DONE)} is null and ${holdsNoRestore(db)} and coalesce(${longAgo(lastRunOf(SEEN), PREVIOUS_BUILD_ENDS_MS, now)}, false)`
           .mapWith(Boolean)
@@ -87,17 +98,50 @@ interface Refolded {
   readonly words: string;
 }
 
-function refolded(rows: ReadonlyArray<PartRead>): ReadonlyArray<Refolded> {
-  return [...Map.groupBy(rows, ({ itemId }) => itemId).values()].flatMap((parts) => {
-    const shown = shownBodies(
-      parts[0]?.source,
-      parts.map(({ body }) => body),
-    );
+async function wholeText(
+  { db, files }: SearchPorts,
+  itemId: number,
+  bodies: ReadonlyArray<string>,
+): Promise<string | null> {
+  if (areJoined(bodies)) return bodies.join("");
 
-    return parts.every(({ body }, at) => body === shown[at])
-      ? []
-      : parts.map(({ id, body }, at) => ({ id, words: searchText(shown[at] ?? body) }));
-  });
+  const [stored] = await db
+    .select({ postText: items.postText, ...POST_TEXT_FILE })
+    .from(items)
+    .where(eq(items.id, itemId));
+
+  return stored === undefined ? null : postTextOf(files, itemId, stored);
+}
+
+async function itemRefolded(
+  ports: SearchPorts,
+  itemId: number,
+  parts: ReadonlyArray<PartRead>,
+): Promise<ReadonlyArray<Refolded>> {
+  const bodies = parts.map(({ body }) => body);
+  const steps = shownSteps(parts[0]?.source, await wholeText(ports, itemId, bodies), bodies);
+  let step = steps.next();
+
+  while (step.done !== true) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- requests run between two pieces of a long text.
+    await pause(0, null);
+    step = steps.next();
+  }
+
+  const shown = step.value;
+
+  if (bodies.every((body, at) => body === shown[at])) return [];
+
+  const refolded: Array<Refolded> = [];
+
+  for (const [at, { id, body }] of parts.entries()) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- requests run between two parts of a long text.
+    if (body.length > PAUSE_UNITS) await pause(0, null);
+
+    refolded.push({ id, words: searchText(shown[at] ?? body) });
+  }
+
+  return refolded;
 }
 
 function partsRefolded(db: Database, parts: ReadonlyArray<Refolded>) {
@@ -134,7 +178,8 @@ function stands({ seen, place }: State): SQL {
   return sql`${lastRunOf(DONE)} is null and ${lastRunOf(SEEN)} is ${seen} and ${lastRunOf(PLACE)} is ${place}`;
 }
 
-async function stepped(db: Database, now: number): Promise<boolean> {
+async function stepped(ports: SearchPorts, now: number): Promise<boolean> {
+  const { db } = ports;
   const [identity, [state], rows] = await db.batch([
     libraryRead(db),
     stateRead(db, now),
@@ -144,10 +189,15 @@ async function stepped(db: Database, now: number): Promise<boolean> {
   if (state?.begins !== true) return false;
 
   const last = rows.at(-1)?.itemId;
+  const byItem = [...Map.groupBy(rows, ({ itemId }) => itemId)];
+  const refolded = await Promise.all(
+    byItem.map(([itemId, parts]) => itemRefolded(ports, itemId, parts)),
+  );
+
   const writes =
     last === undefined
       ? [notedRun(db, DONE, now), endedRuns(db, among(scheduledRuns.task, [SEEN, PLACE]))]
-      : [...partsRefolded(db, refolded(rows)), notedRun(db, PLACE, last)];
+      : [...partsRefolded(db, refolded.flat()), notedRun(db, PLACE, last)];
   const read = rows.map(({ itemId: id, revision }) => ({ id, revision }));
   const holds = sql`${showsLibrary(libraryName(identity))} and ${stands(state)} and ${itemsUnchanged(read)}`;
   const wrote = await whileOpen(() => heldBatch(db, writes, holds));
@@ -155,10 +205,11 @@ async function stepped(db: Database, now: number): Promise<boolean> {
   return last !== undefined && wrote !== null && !isClosed(wrote);
 }
 
-export async function rebuildSearch({ db }: Pick<JobPorts, "db">, now: number): Promise<void> {
+export async function rebuildSearch(ports: SearchPorts, now: number): Promise<void> {
+  const { db } = ports;
   const [state] = await stateRead(db, now);
 
-  if (state?.seen === null) {
+  if (state?.starts === true) {
     await firstRun(db, SEEN, now, sql`${lastRunOf(DONE)} is null and ${holdsNoRestore(db)}`);
   }
 
@@ -168,6 +219,6 @@ export async function rebuildSearch({ db }: Pick<JobPorts, "db">, now: number): 
 
   for (let steps = 0; steps < STEPS_MAX && Date.now() - started < STEPPING_MS; steps += 1) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- each step begins where the one before it ended.
-    if (!(await stepped(db, now))) return;
+    if (!(await stepped(ports, now))) return;
   }
 }

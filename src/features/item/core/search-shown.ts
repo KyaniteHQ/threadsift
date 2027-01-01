@@ -2,11 +2,14 @@ import type { Source } from "../../../core/contract/item-contract.ts";
 import type { SearchPartKind } from "../../../core/contract/search-contract.ts";
 import { searchText } from "../../../core/contract/search-terms.ts";
 import { MarkdownBlocks } from "./search-blocks.ts";
-import type { Block } from "./search-blocks.ts";
-import { isFollowedDirectly, partChunks } from "./search-chunks.ts";
+import { partChunks } from "./search-chunks.ts";
 import { HiddenPlaces } from "./search-hidden.ts";
 
 const PIECES_MAX = 4096;
+
+const STEP_UNITS = 100_000;
+
+const HIDING = /\[|`{3}|~{3}/u;
 
 class ShownText {
   private readonly flat: Array<string> = [];
@@ -71,56 +74,63 @@ class ShownText {
   }
 }
 
-function runsOf(bodies: ReadonlyArray<string>): ReadonlyArray<ReadonlyArray<string>> {
-  const runs: Array<Array<string>> = [];
+function* blocksOf(text: string, wanted: boolean) {
+  let next = STEP_UNITS;
 
-  for (const [at, body] of bodies.entries()) {
-    if (at > 0 && isFollowedDirectly(bodies[at - 1] ?? "")) runs.at(-1)?.push(body);
-    else runs.push([body]);
+  for (const block of wanted ? new MarkdownBlocks(text).all() : []) {
+    const rests = block.from >= next;
+
+    if (rests) next = block.from + STEP_UNITS;
+    yield { ...block, rests };
   }
-
-  return runs;
 }
 
-type Visit = (run: number, block: Block, text: string, whole: boolean) => void;
+export function* shownSteps(
+  source: Source | undefined,
+  text: string | null,
+  bodies: ReadonlyArray<string>,
+): Generator<void, ReadonlyArray<string>> {
+  if (source === "reddit" || text === null || !HIDING.test(text)) return bodies;
+  if (text !== bodies.join("")) return bodies;
 
-function eachBlock(runs: ReadonlyArray<string>, visit: Visit): void {
-  const blocks = new MarkdownBlocks();
+  const shown = new ShownText(bodies);
+  const hidden = new HiddenPlaces();
 
-  for (const [at, text] of runs.entries()) {
-    const last = at === runs.length - 1;
+  for (const { kind, from, to, rests } of blocksOf(text, text.includes("]:"))) {
+    const block = text.slice(from, to);
 
-    for (const block of blocks.of(text, at > 0)) {
-      visit(at, block, text.slice(block.from, block.to), last || block.to < text.length);
+    if (rests) yield;
+    if (kind === "paragraph" && block.includes("[")) hidden.learn(block);
+  }
+
+  for (const { kind, from, to, rests } of blocksOf(text, true)) {
+    const block = text.slice(from, to);
+    const hide = (start: number, end: number, left: string) => {
+      if (end > start) shown.hide(from + start, from + end, left);
+    };
+
+    if (rests) yield;
+    if (kind === "language") hide(0, to - from, "");
+    else if (block.includes("[")) {
+      if (kind === "line") hidden.hideFrom(block, 0, hide);
+      else hidden.hideIn(block, hide);
     }
   }
+
+  return shown.texts();
 }
 
 export function shownBodies(
   source: Source | undefined,
+  text: string,
   bodies: ReadonlyArray<string>,
 ): ReadonlyArray<string> {
-  if (source === "reddit") return bodies;
+  const steps = shownSteps(source, text, bodies);
+  let step = steps.next();
 
-  const runs = runsOf(bodies);
-  const texts = runs.map((run) => run.join(""));
-  const shown = runs.map((run) => new ShownText(run));
-  const hidden = new HiddenPlaces();
+  while (step.done !== true) step = steps.next();
 
-  eachBlock(texts, (_, { kind }, text, whole) => {
-    if (kind === "paragraph") hidden.learn(text, whole);
-  });
-  eachBlock(texts, (run, { kind, from, to }, text, whole) => {
-    const hide = (start: number, end: number, left: string) => {
-      if (end > start) shown[run]?.hide(from + start, from + end, left);
-    };
-
-    if (kind === "language") hide(0, to - from, "");
-    else if (kind === "line") hidden.hideFrom(text, 0, whole, hide);
-    else hidden.hideIn(text, whole, hide);
-  });
-
-  return shown.flatMap((run) => run.texts());
+  return step.value;
 }
 
 export interface PartRow {
@@ -134,7 +144,7 @@ export function partRows(
   source?: Source,
 ): ReadonlyArray<PartRow> {
   const bodies = partChunks(kind, text);
-  const shown = kind === "post-text" ? shownBodies(source, bodies) : bodies;
+  const shown = kind === "post-text" ? shownBodies(source, text, bodies) : bodies;
 
   return bodies.map((body, at) => ({ body, folded: searchText(shown[at] ?? body) }));
 }

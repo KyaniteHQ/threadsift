@@ -11,6 +11,7 @@ import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { items } from "../src/core/schema/schema.ts";
 import { rebuildSearch } from "../src/features/item/core/search-reindex.ts";
 import { fetchedPartWrites } from "../src/features/item/core/search.ts";
+import { countedCalls } from "./database-calls.ts";
 import { itemTextAt, movedToFile, postTextKey } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { tickedAt } from "./library-fixtures.ts";
@@ -48,6 +49,14 @@ const stateOf = (instance: Instance) =>
     .map(({ task }) => task.slice(task.lastIndexOf("/") + 1));
 
 type AfterRead = (instance: Instance) => Promise<void> | void;
+
+type Once = (run: AfterRead) => void;
+
+const runsOf = ({ database }: Instance) =>
+  database.rows(
+    z.object({ task: z.string(), at: z.number() }),
+    "select task, last_run_at as at from scheduled_runs order by task",
+  );
 
 async function library(t: TestContext) {
   const started: Array<Instance> = [];
@@ -127,7 +136,12 @@ it("indexes the stored Items again 15 minutes after the first tick of the build,
   assert.deepEqual(stateOf(instance), ["seen"]);
 
   await tickedAt(instance, LATER);
-  assert.deepEqual(textRows(instance), built);
+  assert.deepEqual(
+    textRows(instance),
+    [...built, ...old]
+      .filter((row) => (row.item === ids.filed) === old.includes(row))
+      .toSorted((one, other) => one.item - other.item),
+  );
   assert.deepEqual(stateOf(instance), ["done"]);
 
   const byAddress = await found(instance, "zebra");
@@ -159,8 +173,10 @@ it("writes the same rows as a fetch and as the search step of a Restore", async 
   await run(START);
   await run();
   assert.deepEqual(own(textRows(instance), ids.filed), fromFetch);
-  await indexed(instance);
-  assert.deepEqual(own(textRows(instance), ids.article), own(built, ids.article));
+
+  instance.database.exec("delete from search_parts where item_id = ?", ids.filed);
+  await indexed(instance, eq(items.id, ids.filed));
+  assert.deepEqual(own(textRows(instance), ids.filed), fromFetch);
 });
 
 it("goes on behind the last finished step when a step dies", async (t) => {
@@ -201,7 +217,19 @@ it("rests while a Restore holds the library", async (t) => {
   assert.deepEqual(textRows(instance), built);
 });
 
-it.for<readonly [string, (instance: Instance, id: number) => Promise<void> | void]>([
+it("makes one database call once the rebuild is done", async (t) => {
+  const { instance, run } = await library(t);
+
+  await run(START);
+  await run();
+
+  using counted = await countedCalls(instance);
+
+  await counted.during(() => run());
+  assert.equal(counted.firstStatements().length, 1);
+});
+
+it.for<readonly [string, (instance: Instance, id: number, once: Once) => Promise<void> | void]>([
   [
     "the text of an Item was withdrawn",
     async ({ core: { db } }, id) => {
@@ -219,17 +247,29 @@ it.for<readonly [string, (instance: Instance, id: number) => Promise<void> | voi
       database.exec("update database_identity set value = 'another'");
     },
   ],
-  ["another tick was faster", ({ core }) => rebuildSearch(core, LATER)],
+  ["another tick finished the rebuild", ({ core }) => rebuildSearch(core, LATER)],
+  [
+    "another tick finished one step",
+    async ({ core }, _, once) => {
+      once(() => {
+        once(() => {
+          throw new Error("the step dies");
+        });
+      });
+      await assert.rejects(rebuildSearch(core, LATER), /the step dies/u);
+    },
+  ],
 ])("writes nothing when %s between its read and its write", async ([, change], t) => {
   const { instance, ids, once, run } = await library(t);
-  let after: ReturnType<typeof textRows> = [];
+  const stored = () => ({ rows: textRows(instance), runs: runsOf(instance) });
+  let after: ReturnType<typeof stored> | null = null;
 
   await run(START);
   once(async (running) => {
-    await change(running, ids.article);
-    after = textRows(running);
+    await change(running, ids.article, once);
+    after = stored();
   });
   await run();
-  assert.ok(after.length > 0);
-  assert.deepEqual(textRows(instance), after);
+  assert.ok(after !== null);
+  assert.deepEqual(stored(), after);
 });

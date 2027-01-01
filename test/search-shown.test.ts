@@ -12,7 +12,7 @@ import { ARTICLE, container, published, storedItem } from "./reading-fixtures.ts
 const wordsIn = (text: string) => new Set(searchText(text).split(" "));
 
 const shownWords = (text: string) =>
-  wordsIn(shownBodies("article", partChunks("post-text", text)).join(" "));
+  wordsIn(shownBodies("article", text, partChunks("post-text", text)).join(" "));
 
 type Case = readonly [name: string, markdown: string, shown: string, hidden: string];
 
@@ -66,6 +66,7 @@ const CASES: ReadonlyArray<Case> = [
     "hidden",
   ],
   ["indented code", "    [img](alpha.png)", "img alpha png", ""],
+  ["indented code in a list", "-     [x](alpha)\n- [z](hidden)", "x alpha z", "hidden"],
   ["a nested list", "- a\n\n    - b [z](hidden)", "a b z", "hidden"],
   [
     "a table",
@@ -85,8 +86,6 @@ const CASES: ReadonlyArray<Case> = [
 ];
 
 const listed = (words: string) => (words === "" ? [] : words.split(" "));
-
-const CUT = 125_000;
 
 const FILLER = "qa ".repeat(41_660);
 
@@ -119,7 +118,7 @@ describe("a search reads the words that the Reader shows", () => {
       "plan tail",
       "zebra walrus",
     ],
-    ["a code span", "some @[x](alpha beta gamma delta)@ tail", "x alpha delta tail", ""],
+    ["a code span", "some @[x](alpha/beta/gamma/delta)@ tail", "x alpha delta tail", ""],
     [
       "a fenced sample",
       "\n\n@@@\n[x](alpha)\nword [y](beta)\n@@@\n\n[z](hidden)",
@@ -130,20 +129,29 @@ describe("a search reads the words that the Reader shows", () => {
     for (let shift = 0; shift < 60; shift += 1) {
       const text = "q".repeat(shift) + FILLER + ticked(marks) + TAIL;
       const words = shownWords(text);
-      const [first = "", ...rest] = partChunks("post-text", text);
 
-      assert.ok(rest.length > 0);
+      assert.ok(partChunks("post-text", text).length > 1);
       assert.deepEqual(
         listed(shown).filter((word) => !words.has(word)),
         [],
       );
-      if (first.length < CUT - 1) {
-        assert.deepEqual(
-          listed(hidden).filter((word) => words.has(word)),
-          [],
-        );
-      }
+      assert.deepEqual(
+        listed(hidden).filter((word) => words.has(word)),
+        [],
+      );
     }
+  });
+
+  it.each<Case>([
+    ["a fence", "\n~~~js\n\n[x](alpha)\n~~~\n\n[z](hidden)", "x alpha z", "js hidden"],
+    ["links", "[z](https://example.org/hidden) ".repeat(100), "z", "example hidden"],
+  ])("reads %s right after a cut between two words", (_, marks, shown, hidden) => {
+    const words = shownWords("abc ".repeat(31_250) + marks + TAIL);
+
+    assert.deepEqual(
+      [...listed(shown), ...listed(hidden)].filter((word) => words.has(word)),
+      listed(shown),
+    );
   });
 
   it.each([

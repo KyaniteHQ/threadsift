@@ -33,7 +33,7 @@ function placeText(
   if (PART_FACTS[kind].markdown !== true) return searchPiece(body, words);
 
   const isPost = kind === "post-text";
-  const [shown = body] = isPost ? shownBodies(from, [body]) : [body];
+  const [shown = body] = isPost ? shownBodies(from, body, [body]) : [body];
   const piece = searchPiece(shown, words, MARKDOWN_AROUND);
 
   return piece === null

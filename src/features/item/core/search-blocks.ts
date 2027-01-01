@@ -4,7 +4,7 @@ const CODE_COLUMNS = 4;
 const LINE_BREAK = /\r\n?|\n/gu;
 const QUOTE = /^(?: {0,3}> ?)*/u;
 const QUOTE_MARK = />/gu;
-const LIST_MARK = /^[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]{1,4}|$)/u;
+const LIST_MARK = /^[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]{1,4}(?![ \t])|[ \t]|$)/u;
 const LIST_IN_TEXT = /^[ \t]*(?:[-*+]|1[.)])[ \t]+\S/u;
 const FOOTNOTE = /^\[\^[^\s[\]]+\]:/u;
 const FENCE = /^[ \t]*(`{3,}(?=[^`]*$)|~{3,})/u;
@@ -43,8 +43,8 @@ function columnsOf(text: string): number {
   return columns;
 }
 
-function* linesOf(text: string, from: number): Generator<Line> {
-  for (let start = from; start < text.length;) {
+function* linesOf(text: string): Generator<Line> {
+  for (let start = 0; start < text.length;) {
     LINE_BREAK.lastIndex = start;
 
     const found = LINE_BREAK.exec(text);
@@ -70,34 +70,23 @@ function closes({ mark, column }: Fence, line: string): boolean {
   );
 }
 
-function nextBlank(text: string): number {
-  for (const { start, text: line } of linesOf(text, 0)) {
-    if (start > 0 && line.trim() === "") return start;
-  }
-
-  return text.length;
-}
-
 export class MarkdownBlocks {
   private fence: Fence | null = null;
   private lists: Array<number> = [];
   private listQuotes = 0;
   private from: number | null = null;
-  private text = "";
   private quotes = 0;
   private inTable = false;
+  private readonly text: string;
 
-  *of(text: string, resumed: boolean): Generator<Block> {
-    const begin = resumed && this.fence === null ? nextBlank(text) : 0;
-
+  constructor(text: string) {
     this.text = text;
-    this.from = null;
-    this.quotes = 0;
-    this.inTable = false;
+  }
 
-    for (const line of linesOf(text, begin)) yield* this.line(line);
+  *all(): Generator<Block> {
+    for (const line of linesOf(this.text)) yield* this.line(line);
 
-    yield* this.ended(text.length);
+    yield* this.ended(this.text.length);
   }
 
   private *ended(to: number): Generator<Block> {
@@ -195,7 +184,11 @@ export class MarkdownBlocks {
       column += Math.max(mark[0].trimStart().length, 2);
       this.lists.push(column);
       rest = rest.slice(mark[0].length);
-      column += columnsOf(rest);
+
+      const more = columnsOf(rest);
+
+      if (more >= CODE_COLUMNS) return null;
+      column += more;
     }
 
     if (FOOTNOTE.test(rest)) this.lists.push(column + CODE_COLUMNS);

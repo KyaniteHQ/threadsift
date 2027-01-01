@@ -138,7 +138,6 @@ function added(labels: Set<string>, label: string): void {
 interface Scan {
   readonly codeEnd: CodeEnd;
   readonly brackets: OpenBrackets;
-  readonly whole: boolean;
   readonly hide: Hide;
 }
 
@@ -146,8 +145,8 @@ export class HiddenPlaces {
   private readonly links = new Set<string>();
   private readonly footnotes = new Set<string>();
 
-  learn(text: string, whole: boolean): void {
-    const at = this.definitions(text, whole, (label) => {
+  learn(text: string): void {
+    const at = this.definitions(text, (label) => {
       added(this.links, label);
     });
     const footnote = foundAt(FOOTNOTE, text, at)?.[1];
@@ -155,26 +154,23 @@ export class HiddenPlaces {
     if (footnote !== undefined) added(this.footnotes, footnote);
   }
 
-  hideIn(paragraph: string, whole: boolean, hide: Hide): void {
-    const at = this.definitions(paragraph, whole, (_, from, to) => {
+  hideIn(paragraph: string, hide: Hide): void {
+    const at = this.definitions(paragraph, (_, from, to) => {
       hide(from, to, NOTHING_LEFT);
     });
     const footnote = past(FOOTNOTE, paragraph, at);
 
     if (footnote > at) hide(at, footnote, NOTHING_LEFT);
-    this.hideFrom(paragraph, footnote, whole, hide);
+    this.hideFrom(paragraph, footnote, hide);
   }
 
   private definitions(
     text: string,
-    whole: boolean,
     take: (label: string, from: number, to: number) => void,
   ): number {
     let at = 0;
 
     for (let found = definitionAt(text, at); found !== null; found = definitionAt(text, at)) {
-      if (!whole && found.to === text.length) break;
-
       take(found.label, at, found.to);
       at = found.to;
     }
@@ -222,9 +218,7 @@ export class HiddenPlaces {
     if (mark === "]") return this.afterBracket(text, to, scan);
 
     if (mark.startsWith("`")) {
-      if (mark.length > CODE_MARKS_MAX) return null;
-
-      return scan.codeEnd(to, mark.length) ?? (scan.whole ? to : null);
+      return mark.length > CODE_MARKS_MAX ? null : (scan.codeEnd(to, mark.length) ?? to);
     }
 
     if (!mark.endsWith("[") || mark.startsWith("\\")) return to;
@@ -237,8 +231,8 @@ export class HiddenPlaces {
     return footnote ?? to;
   }
 
-  hideFrom(text: string, start: number, whole: boolean, hide: Hide): void {
-    const scan = { codeEnd: codeEnds(text), brackets: new OpenBrackets(), whole, hide };
+  hideFrom(text: string, start: number, hide: Hide): void {
+    const scan = { codeEnd: codeEnds(text), brackets: new OpenBrackets(), hide };
     let at: number | null = start;
 
     while (at !== null) {
