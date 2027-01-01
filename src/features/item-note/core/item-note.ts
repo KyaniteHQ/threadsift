@@ -189,7 +189,8 @@ function sliced(slug: string): string {
 function noteSlug(title: string | null): string {
   const lowered = (title ?? "")
     .toLowerCase()
-    .replaceAll(/[^\p{L}\p{N}\p{M}]+/gu, "-")
+    .replaceAll("i\u0307", "i")
+    .replaceAll(/(?:[^\p{L}\p{N}\p{M}]|[\uFE0E\uFE0F\u20E3])+/gu, "-")
     .replaceAll(/^-+|(?<!-)-+$/gu, "");
 
   const slug = sliced(lowered);

@@ -233,6 +233,11 @@ it("names a note file by its title in any script, cut at 80 characters and 240 b
   const names: ReadonlyArray<readonly [string | null, string]> = [
     ["Backing up: SQLite, safely!", "backing-up-sqlite-safely"],
     ["Yedekleme ÇOK önemli", "yedekleme-çok-önemli"],
+    ["İstanbul'da Yapay Zekâ", "istanbul-da-yapay-zekâ"],
+    ["TÜRKİYE İÇİN BİR PLAN", "türkiye-için-bir-plan"],
+    ["❤️ Love letters to SQLite", "love-letters-to-sqlite"],
+    ["1️⃣ First steps ✔️", "1-first-steps"],
+    ["⚠️", "item"],
     ["バックアップの方法", "バックアップの方法"],
     ["วิธีสำรองข้อมูล", "วิธีสำรองข้อมูล"],
     ["a".repeat(100), "a".repeat(80)],
