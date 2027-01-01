@@ -18,7 +18,11 @@ import {
   UNTITLED,
   handleOf,
 } from "../../../core/contract/reader-text.ts";
-import { plainMarkdown, yamlScalar } from "../../../core/kernel/markdown-escape.ts";
+import {
+  plainMarkdown,
+  plainMarkdownWithAddresses,
+  yamlScalar,
+} from "../../../core/kernel/markdown-escape.ts";
 import type { ItemDetail } from "../../item/core/item-detail.ts";
 import { noteMarkdown } from "./note-markdown.ts";
 
@@ -63,7 +67,7 @@ export interface ItemNoteInput extends Readonly<
 function titleOf({ title }: Readonly<Pick<ItemNoteInput, "title">>): string {
   const single = collapsed(title ?? "");
 
-  return single === "" ? UNTITLED : plainMarkdown(single);
+  return single === "" ? UNTITLED : plainMarkdownWithAddresses(single);
 }
 
 function frontMatter(input: Readonly<ItemNoteInput>): string {
@@ -92,14 +96,16 @@ function quotedLines(text: string): Array<string> {
 
 function highlightLines({ exact, note, found }: Readonly<NoteHighlight>): Array<string> {
   return [
-    ...quotedLines(plainMarkdown(exact)),
+    ...quotedLines(plainMarkdownWithAddresses(exact)),
     ...(found ? [] : ["", `*${NOT_FOUND}*`]),
-    ...(note === null ? [] : ["", plainMarkdown(note)]),
+    ...(note === null ? [] : ["", plainMarkdownWithAddresses(note)]),
   ];
 }
 
 function listLines(text: string): Array<string> {
-  return splitLines(plainMarkdown(text)).map((line, at) => (at === 0 ? `- ${line}` : `  ${line}`));
+  return splitLines(plainMarkdownWithAddresses(text)).map((line, at) =>
+    at === 0 ? `- ${line}` : `  ${line}`,
+  );
 }
 
 function section(heading: string, blocks: ReadonlyArray<ReadonlyArray<string>>): Array<string> {
@@ -168,7 +174,9 @@ export function itemNote(input: Readonly<ItemNoteInput>, linkOf: LinkOf): string
     ...listSection(KEY_POINTS_LABEL, input.keyPoints),
     ...listSection(FROM_COMMENTS_LABEL, input.fromComments),
     ...section(HIGHLIGHTS_TITLE, input.highlights.map(highlightLines)),
-    ...(input.note === null ? [] : [`## ${NOTE_TITLE}`, "", plainMarkdown(input.note), ""]),
+    ...(input.note === null
+      ? []
+      : [`## ${NOTE_TITLE}`, "", plainMarkdownWithAddresses(input.note), ""]),
     ...(postText === null
       ? []
       : [`## ${SECTION_TITLES[input.kind]}`, "", render(postMarkdown(input.source, postText)), ""]),

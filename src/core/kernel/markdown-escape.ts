@@ -4,6 +4,20 @@ const INLINE_SPECIALS = /[\\`*_[\]<>&~|]/gu;
 
 const BLOCK_MARKER = /^(\s{0,3})(#{1,6}(?=\s|$)|[>+-]|=(?==*\s*$))/u;
 
+const ADDRESS =
+  /(?<![\p{L}\p{N}])https?:\/\/[\p{L}\p{N}][\p{L}\p{N}.-]*(?![\p{L}\p{N}.-]|\\_)(?:\\(?!\](?:\(|\\\[))\S|[^\s\\&])*/giu;
+
+const AROUND_ADDRESS = /^(?:[!"'),.:;?]|\\[*>\]_`|~])$/u;
+
+const ENTITY_AFTER_ADDRESS: Readonly<Partial<Record<string, string>>> = {
+  "*": "&ast;",
+  ">": "&gt;",
+  "]": "&rsqb;",
+  _: "&lowbar;",
+  "|": "&verbar;",
+  "`": "&grave;",
+};
+
 const LIST_NUMBER = /^(\s{0,3}\d+)([.)])/u;
 
 export function yamlScalar(value: string | null): string {
@@ -68,6 +82,32 @@ export function joinNoteParts(parts: ReadonlyArray<string>): string {
   return joined.join("");
 }
 
+function plainAddress(address: string): string {
+  const characters = Array.from(
+    address.replaceAll(/\\&(?!(?:\\?#)?[\da-z]+;)/giu, "&").matchAll(/\\?./gu),
+    ([character]) => character,
+  );
+  const bracketed = address.includes(String.raw`\[`);
+  const last = characters.findLastIndex(
+    (character) => !AROUND_ADDRESS.test(character) || (bracketed && character === String.raw`\]`),
+  );
+
+  return characters
+    .map((character, at) => {
+      const plain = character.replace(/^\\/u, "");
+
+      if (at > last) return ENTITY_AFTER_ADDRESS[plain] ?? character;
+      if (/^\\[#*_~]$/u.test(character)) return plain;
+      if (character === String.raw`\=`) return characters[at - 1] === character ? "%3D" : plain;
+      if (/^\\[[|]$/u.test(character) || (bracketed && character === String.raw`\]`)) {
+        return characters[at - 1]?.endsWith("%") === true ? character : encodeURIComponent(plain);
+      }
+
+      return character;
+    })
+    .join("");
+}
+
 export function plainMarkdown(text: string): string {
   return splitLines(text)
     .map((line) =>
@@ -81,4 +121,8 @@ export function plainMarkdown(text: string): string {
         .replace(LIST_NUMBER, String.raw`$1\$2`),
     )
     .join("\n");
+}
+
+export function plainMarkdownWithAddresses(text: string): string {
+  return plainMarkdown(text).replaceAll(ADDRESS, plainAddress);
 }
