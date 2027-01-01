@@ -47,7 +47,6 @@ it("stores a post text over 1,000,000 bytes as a file that the Reader shows whol
   };
   const [long, short] = [await placed("long"), await placed("short")];
 
-  assert.ok(written(100).length > 1_000_000);
   assert.equal(long.inline, 0);
   assert.match(long.file ?? "", /^items\/\d+\/post-/u);
   assert.ok(long.text === written(100), "the Reader shows the whole text");

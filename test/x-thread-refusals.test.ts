@@ -84,13 +84,15 @@ describe("an X post sent with a Paste is refused with its own reason, and nothin
   it("refuses a Paste of an X thread with fewer replies than the saved one and keeps the saved one", async () => {
     const { saved, refused, itemIdOf } = xClient(instance);
 
-    await saved({ url: xAddressOf(SHORTENED), content: JSON.stringify(authored(SHORTENED)) });
+    const whole = authored(SHORTENED);
+
+    await saved({ url: xAddressOf(SHORTENED), content: JSON.stringify(whole) });
 
     const itemId = itemIdOf(SHORTENED);
     const stored = commentCount(instance, itemId);
-    const shorter = thread([reply(1_000_000_000_000_000_041n, SHORTENED)], { id: SHORTENED });
+    const shorter = thread(whole.replies.slice(0, -1), { id: SHORTENED });
 
-    assert.ok(stored > shorter.replies.length);
+    assert.equal(stored, whole.replies.length);
     assert.match(
       await refused({ url: xAddressOf(SHORTENED), content: JSON.stringify(shorter) }),
       /fewer replies/u,
