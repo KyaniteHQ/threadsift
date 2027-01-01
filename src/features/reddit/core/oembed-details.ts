@@ -12,6 +12,8 @@ const SUBREDDIT_LINK = /^https:\/\/www\.reddit\.com\/r\/(?<name>[^/?#]+)\//u;
 
 const DELETED_ACCOUNT = "[account deleted]";
 
+const DELETED_POST = "[deleted by user]";
+
 const OembedSchema = z.object({
   title: z.string(),
   author_name: z.string().optional(),
@@ -42,7 +44,7 @@ async function detailsOfOembed(text: string): Promise<Concluded> {
 
   const title = collapsed(answer.title);
 
-  if (title === "") {
+  if (title === "" || title === DELETED_POST) {
     return { status: "no-title" };
   }
 

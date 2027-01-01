@@ -36,6 +36,7 @@
 ## Reddit
 
 - Nothing reads the text or the comments of a Reddit post: Reddit's User Agreement forbids scraping without written consent, anonymous `.json` answers 403, and Reddit gives no new API keys. The title, author and community come from its embed service, `oembed`. A plug-in is never asked for a Reddit link.
+- For a deleted post the embed service answers with the title `[deleted by user]`. It counts as no title, so a refresh keeps the saved title, author and community. With a real title, `[account deleted]` still clears the author.
 - The owner can paste the text by hand. A pasted text is as untrusted as a fetched one, and the read of the title never touches it. A new text, or none, ends the Digest of the old one, also one that still runs.
 
 ## X API
@@ -59,6 +60,8 @@ Measured on 2026-11-26:
 ### Replies kept
 
 Only replies by other people count toward `X_REPLIES_MIN` and `X_REPLIES_KEPT_MAX`. The Author thread is always kept (owner's decision). X answers a search newest first and the follow-ups are mostly the oldest posts, so every read asks for the author's posts first, page after page until X names no next one, and for the replies of others with what is then left of the limit. A page can be short or empty and still have a next one. When the limit, a token that comes back or `AUTHOR_PAGES_MAX` ends it earlier, the Item says so. The stored reply count never falls below what the Item holds.
+
+A comment with a Highlight is kept whatever its likes, as a Kept comment is, and never becomes a part of the Author thread, because the Highlight belongs to the comment. A stored comment by the author also stays when the post above it is gone. A Highlight can be made after the replies were chosen. The X API path then chooses again from the same answers, at no cost. The Grok Bot path holds only the chosen replies while it checks them, so it keeps the list of Highlights that the choice was made with (`chosenWith`), checks those replies as comments to the end, also when their Highlight is removed meanwhile, and declines the refresh when a newer Highlight would lose its comment.
 
 A deleted post breaks the chain of replies that makes the Author thread. When a whole read of the author's posts lacks the post that a later one replies to, and `in_reply_to_user_id` names the author, the thread goes on with that later post (`acrossGaps`), and the text ends with the same note as after a removal by the Daily check. What the Item holds decides first: a saved follow-up stays one, and a saved comment or a comment that the Digest keeps never becomes one. For any other post this is a guess, because X gives no sign of where the deleted post belonged. A post that starts with an `@` name counts as an answer to a reader, so a part that starts with a name is left out after a gap, and an answer to a reader without the name is taken in. X does not document what it sends for a reply to a deleted post; without these fields the thread ends at the gap. It also ends there in an answer of the Grok Bot, which does not hold the field, and when X counts no reply to the first post, because then nothing is searched.
 

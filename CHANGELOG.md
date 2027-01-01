@@ -139,6 +139,8 @@
 
 ### Fixed
 
+- A comment on X in which you made a Highlight stays in the Item when the post is read again, as long as X returns it. Before, it went when other replies had more likes, and the Highlight was marked as no longer found. An answer by the post’s author also stays when the answer above it was deleted.
+- A Reddit post that was deleted after you saved it keeps its saved title, author and community when you save its link again. Before, the title became “[deleted by user]”.
 - A library with many different Tags, about 6,000 or more, is tidied again. The agent got every Tag in use in one request, and when they no longer fitted, each Tidying ended without a change or a message. When they do not fit, Tags now leave half of the request to the Items, and each Tidying shows the agent another part of them.
 - The relative links of a GitHub README, such as `docs/guide.md`, open the file on GitHub, also from an Export. The Reader showed them as plain text before. A README saved before gets them with its next fetch: save its link again.
 - A web address in a title, a Key point, a Highlight or a Note opens the right page from the Item notes of an Export. Backslashes in it led to a wrong one, also when it stood in `<…>`, in `[…]` or between `**`. A bracket in such an address is written as `%5B`. An address with other text right behind it, such as `https://a.b/x<br>y`, can still open a wrong page.

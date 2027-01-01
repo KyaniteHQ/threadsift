@@ -144,9 +144,18 @@ export type XPost = Readonly<Omit<z.output<typeof StoredXThreadSchema>["post"], 
   readonly quoted: ReadonlyArray<XQuoted>;
 };
 
-export interface XThreadValue extends Readonly<
-  Pick<z.output<typeof StoredXThreadSchema>, "leftOut">
-> {
+export const VerifiedXThreadSchema = StoredXThreadSchema.extend({
+  chosenWith: z.array(StatusIdSchema).readonly().optional(),
+});
+
+interface Highlighted {
+  readonly highlighted?: ReadonlyArray<string>;
+}
+
+export interface XThreadValue
+  extends
+    Highlighted,
+    Readonly<Pick<z.output<typeof VerifiedXThreadSchema>, "leftOut" | "chosenWith">> {
   readonly post: XPost;
   readonly replies: ReadonlyArray<XReply>;
 }
@@ -156,7 +165,7 @@ export type XReadReply = XReply & {
   readonly parentAuthorId?: string | undefined;
 };
 
-export interface XReadThread {
+export interface XReadThread extends Highlighted {
   readonly post: XPost;
   readonly replies: ReadonlyArray<XReadReply>;
 }
