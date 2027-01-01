@@ -52,30 +52,30 @@ Build the type from parts that are all legal instead of restricting a loose type
 Non-empty, via a variadic tuple:
 
 ```ts
-type NonEmpty<T> = readonly [T, ...T[]];
+type NonEmpty<T> = readonly [T, ...Array<T>];
 
 // Don't: an array plus a length check every caller must repeat
-function pickWinner(entries: readonly string[]): string {
+function pickWinner(entries: ReadonlyArray<string>): string {
   if (entries.length === 0) throw new Error("no entries");
   return entries[Math.floor(Math.random() * entries.length)];
 }
 
 // Do: an empty value of the type can't exist
 function pickWinner(entries: NonEmpty<string>): string {
-  return entries[Math.floor(Math.random() * entries.length)];
+  return entries[Math.floor(Math.random() * entries.length)] ?? entries[0];
 }
 ```
 
 Where a plain array arrives, narrow once with a guard. The fact then travels in the type:
 
 ```ts
-const isNonEmpty = <T>(arr: readonly T[]): arr is NonEmpty<T> => arr.length > 0;
+const isNonEmpty = <T>(arr: ReadonlyArray<T>): arr is NonEmpty<T> => arr.length > 0;
 ```
 
 Even length, as pairs:
 
 ```ts
-type Pairs<T> = readonly (readonly [T, T])[];
+type Pairs<T> = ReadonlyArray<readonly [T, T]>;
 ```
 
 A time range, as start plus duration:
@@ -92,17 +92,17 @@ A negative `durationMs` still type-checks, so the schema that parses the range w
 
 ## Simplest total type
 
-Don't strengthen everything. Keep `readonly T[]` when every operation on it is total, as `sum([])` is 0:
+Don't strengthen everything. Keep `ReadonlyArray<T>` when every operation on it is total, as `sum([])` is 0:
 
 ```ts
-const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
+const sum = (xs: ReadonlyArray<number>) => xs.reduce((a, b) => a + b, 0);
 ```
 
 Strengthen when the loose type forces a lie at a use site. The tells are `!`, `arr[0] as T`, and a "should never happen" throw:
 
 ```ts
 // Don't: partiality smuggled past the compiler
-function newestSession(sessions: readonly Session[]): Session {
+function newestSession(sessions: ReadonlyArray<Session>): Session {
   return sessions.at(0)!;
 }
 
@@ -206,7 +206,7 @@ From best to last-resort:
 4. **Schema parse.** For data from outside, where it enters.
 5. **User-defined type guard.** When the above aren't enough.
 
-Lint refuses `typeof` checks other than a comparison with `"undefined"`, and every `as` except `as const`, so neither is on the list.
+Lint refuses every `as` except `as const`, so it is not on the list. A `typeof` check on outside data means that its schema is missing.
 
 ```ts
 type Figure =
@@ -236,7 +236,7 @@ Prefer discriminant narrowing when possible.
 
 ## Exhaustiveness
 
-In default arms, assign the discriminant to a `never`-typed local.
+In the default arm of a value-returning switch, return a `never`-typed local. In a statement switch, write `satisfies never`.
 
 ```ts
 // Value-returning switch
@@ -263,15 +263,11 @@ function drawFigure(s: Figure): void {
     case "rect":
       drawRect(s);
       break;
-    default: {
-      const exhaustive: never = s;
-      void exhaustive;
-    }
+    default:
+      s satisfies never;
   }
 }
 ```
-
-Return-style in value-returning switches, void-style in statement switches.
 
 ## `satisfies` over `as`
 
