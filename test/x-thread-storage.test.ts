@@ -113,6 +113,26 @@ describe("an X thread is stored like a Reddit thread, read in the Reader and reb
     assert.deepEqual(await nodeIds(id), ["21"]);
   });
 
+  it("keeps showing the Kept comments of the Digest when newer replies arrive without one", async () => {
+    const { saved, itemIdOf, generationOf } = xClient(instance);
+    const id = itemIdOf(STORED);
+    const first = generationOf(id);
+
+    await saved({
+      url: STORED_LINK,
+      content: JSON.stringify(
+        thread(
+          [21n, 22n, 23n, 24n, 25n, 26n, 27n].map((number) => reply(number, STORED)),
+          { id: STORED },
+        ),
+      ),
+    });
+    await instance.settledItem(id);
+
+    assert.equal(generationOf(id), first + 1);
+    assert.deepEqual(await nodeIds(id), ["21"]);
+  });
+
   it("deletes the Item with its thread rows", async () => {
     const id = xClient(instance).itemIdOf(STORED);
 

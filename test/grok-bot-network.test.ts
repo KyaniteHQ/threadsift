@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
 import { NetworkFailure } from "../src/core/kernel/network.ts";
+import { publicAddressesOf } from "../src/core/kernel/public-host.ts";
 import { nodeNetwork } from "../src/targets/node/network.ts";
 import { workerNetwork } from "../src/targets/worker/network.ts";
 import { ownRefusedHostName } from "./own-host-name.ts";
@@ -29,6 +30,19 @@ describe("each target's post refuses a host that is not public before anything i
 });
 
 describe("the container's post checks the address a name resolves to when it connects", () => {
+  it("keeps only the public addresses of a name that also resolves to private ones", () => {
+    const open = { address: "8.8.8.8" };
+    const own = "9.9.9.9";
+    const resolved = ["10.0.0.5", open.address, "64:ff9b::a00:5", own].map((address) => ({
+      address,
+    }));
+
+    assert.deepEqual(publicAddressesOf("mixed.test", resolved, [own]), {
+      kind: "public",
+      addresses: [open],
+    });
+  });
+
   it("refuses this machine's own host name when it resolves only to non-global or host interface addresses", async () => {
     const name = await ownRefusedHostName();
 

@@ -363,7 +363,7 @@ describe("a passkey of this address confirms one change in place of the owner ke
     assert.equal((await saved()).length, 1);
   });
 
-  it("refuses when the confirming passkey or the owner key goes while the answer is checked", async () => {
+  it("refuses when the confirming passkey, the session or the owner key goes while the answer is checked", async () => {
     const device = await added();
     const asked = { challenge: await addChallenge() };
     const proof = await confirmed(device, null);
@@ -375,6 +375,13 @@ describe("a passkey of this address confirms one change in place of the owner ke
 
     const second = await added();
     const id = (await saved())[0]?.id ?? 0;
+    const signedOut = await confirmed(second, id);
+    beforeNextBatch(async (db) => {
+      await db.delete(sessions);
+    });
+    assert.equal(await remove(id, signedOut), "passkey-refused");
+    await instance.send("POST", "/api/login", { key });
+
     const removal = await confirmed(second, id);
     beforeNextBatch(async (db) => {
       await db.update(owner).set({ keyDigest: "another" });

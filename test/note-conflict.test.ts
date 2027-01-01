@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
+import { SelectorMismatchSchema } from "../src/core/contract/highlight-contract.ts";
 import { ItemDetailResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { NoteConflictSchema, NoteResponseSchema } from "../src/core/contract/note-contract.ts";
 import { createAgentToken } from "./agent-token.ts";
@@ -140,5 +141,24 @@ describe("a Highlight is saved against the revision of the text the Reader loade
 
     assert.equal(highlight.status, 201);
     assert.equal((await instance.detail(id)).highlights.revisions.post, revision);
+  });
+
+  it("refuses one whose words are not at its place in the text, and stores nothing", async () => {
+    const passage = "The passage the Reader shows.";
+    const id = await paste(instance, "misplaced", {
+      title: "Misplaced",
+      postText: passage,
+      noDigest: true,
+    });
+    const { postText, highlights } = await instance.detail(id);
+    const refused = await instance.send("POST", `/api/items/${String(id)}/highlights`, {
+      target: { kind: "post" },
+      revision: highlights.revisions.post,
+      selector: { ...selectorIn(postText ?? "", passage), exact: "Words that are nowhere in it." },
+    });
+
+    assert.equal(refused.status, 400);
+    assert.ok(SelectorMismatchSchema.safeParse(JSON.parse(refused.body)).success);
+    assert.deepEqual((await instance.detail(id)).highlights.items, []);
   });
 });
