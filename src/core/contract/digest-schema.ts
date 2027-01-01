@@ -27,7 +27,9 @@ export const SuppliedCommentIdsSchema = z.array(CommentId).max(KEPT_COMMENTS_MAX
 export const SuppliedDigestSchema = z.object({
   ...READABLE_TEXT,
   keyPoints: KeyPointsSchema,
-  keptComments: SuppliedCommentIdsSchema.optional(),
+  keptComments: SuppliedCommentIdsSchema.optional().describe(
+    "The ids of the Kept comments. The Item shows only these, so without this list it shows no comment. An id that the thread does not hold is ignored.",
+  ),
 });
 
 export type SuppliedDigest = z.infer<typeof SuppliedDigestSchema>;
