@@ -16,6 +16,11 @@ const TOKENLESS: Loose = {
   line: /^~ x_checks .*state "claimed" not "failed"/u,
 };
 
+const TOKEN_GONE: Loose = {
+  why: "a link that was being opened when its token was revoked waits, and the owner can try it again",
+  line: /^\+ waiting_links .*"next_try_at":null,.*"added_by_token":\d/u,
+};
+
 function looseFor(one: Scenario, two: Scenario): ReadonlyArray<Loose> {
   const covers = new Set([one.covers, two.covers]);
 
@@ -24,6 +29,7 @@ function looseFor(one: Scenario, two: Scenario): ReadonlyArray<Loose> {
     ...(two.loose ?? []),
     ...(covers.has("job tidy") ? [TIDIED] : []),
     ...(one.base === "x" ? [TOKENLESS] : []),
+    ...(covers.has("DELETE /api/tokens") ? [TOKEN_GONE] : []),
     ...(covers.has("POST /api/restore") ? [UPLOAD_LEFT] : []),
   ];
 }
