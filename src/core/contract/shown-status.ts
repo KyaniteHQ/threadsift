@@ -39,17 +39,21 @@ const PROCESSING = { status: z.literal("processing"), reason: z.null(), retry: z
 
 const READY = { status: z.literal("ready"), reason: z.null() };
 
-export const ShownStatusSchema = z.union([
-  z.object({ ...FAILED, ...NO_DIGEST_ACTIVITY }),
-  z.object({ ...FAILED, ...PENDING_DIGEST }),
-  z.object({ ...FAILED, ...FAILED_DIGEST }),
-  z.object({ ...PROCESSING, ...NO_DIGEST_ACTIVITY }),
-  z.object({ ...PROCESSING, ...PENDING_DIGEST }),
-  z.object({ ...PROCESSING, ...FAILED_DIGEST }),
-  z.object({ ...READY, retry: z.enum(["digest", "paste"]), ...FAILED_DIGEST }),
-  z.object({ ...READY, retry: z.literal("paste"), ...NO_DIGEST_ACTIVITY }),
-  z.object({ ...READY, retry: z.null(), ...NO_DIGEST_ACTIVITY }),
-]);
+export const ShownStatusSchema = z
+  .union([
+    z.object({ ...FAILED, ...NO_DIGEST_ACTIVITY }),
+    z.object({ ...FAILED, ...PENDING_DIGEST }),
+    z.object({ ...FAILED, ...FAILED_DIGEST }),
+    z.object({ ...PROCESSING, ...NO_DIGEST_ACTIVITY }),
+    z.object({ ...PROCESSING, ...PENDING_DIGEST }),
+    z.object({ ...PROCESSING, ...FAILED_DIGEST }),
+    z.object({ ...READY, retry: z.enum(["digest", "paste"]), ...FAILED_DIGEST }),
+    z.object({ ...READY, retry: z.literal("paste"), ...NO_DIGEST_ACTIVITY }),
+    z.object({ ...READY, retry: z.null(), ...NO_DIGEST_ACTIVITY }),
+  ])
+  .describe(
+    "`digestOutcome` is `pending` while a Digest is being made and `failed` when the last try failed. `none` does not mean that the Item has no Digest. `retry` is the call that can repair the Item, or null: `paste` is `POST /api/v1/items` with its link, and `digest` is `POST /api/v1/items/{id}/digest`.",
+  );
 
 export type ShownStatus = z.infer<typeof ShownStatusSchema>;
 
