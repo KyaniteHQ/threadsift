@@ -238,7 +238,12 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
       "10.0.0.5",
       "192.168.1.20",
       "169.254.169.254",
+      "172.20.0.5",
+      "100.100.100.100",
+      "localhost.",
       "[::1]",
+      "[64:ff9b::10.0.0.5]",
+      "[2002:a00:5::1]",
       "2130706433",
     ];
 
