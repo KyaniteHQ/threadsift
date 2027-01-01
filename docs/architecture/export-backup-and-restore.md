@@ -22,7 +22,7 @@
 
 An Export holds back no write. Triggers log every change to `library_changes`, and change passes write the changed rows again. So the zip can hold an old note of an Item beside the newest one, and the note of a deleted Item. `newest-notes.txt` in the zip says which is which for a person who reads it by hand. Restore does not read it.
 
-`filePasses` in `threadsift.json` lists the distinct pass numbers that wrote a file under `changes/N/items/`, including notes, in increasing order. Base files have no pass in the list. A pass can write records alone. Before writing rows, Restore checks that the folders and the list agree in both directions. This catches an extra folder, but cannot authenticate a zip whose manifest was changed too.
+`filePasses` in `threadsift.json` lists the distinct pass numbers that wrote a file in the `items` folder of a change pass, including notes, in increasing order. Base files have no pass in the list. A pass can write records alone. Before writing rows, Restore checks that the folders and the list agree in both directions. This catches an extra folder, but cannot authenticate a zip whose manifest was changed too.
 
 Keep `fitting` a `findIndex` scan. On Node 26 the optimising compiler got a `while` loop there wrong, and the Export ended `ready` with files missing.
 
