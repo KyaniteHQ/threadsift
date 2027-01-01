@@ -118,6 +118,25 @@ describe("the parsers turn literal input into the values the library stores", ()
     assert.equal(await dated("2026-03-04T10:00"), null);
   });
 
+  it("reads the date of an article in the forms that other page makers write", async () => {
+    const instant = Date.parse("2026-03-04T10:00:00Z");
+
+    for (const published of [
+      "2026-03-04 13:00:00+03:00",
+      "2026-03-04 10:00:00 +0000 UTC",
+      "٢٠٢٦-٠٣-٠٤T١٣:٠٠:٠٠+0300",
+      "2026-03-04T05:00:00-05:00, 2026-03-04T10:00:00+00:00",
+    ]) {
+      assert.equal(await dated(published), instant, published);
+    }
+
+    assert.equal(await dated("2026/03/04"), Date.parse("2026-03-04T00:00:00Z"));
+
+    for (const published of ["2026-03-04 10:00:00", "03/04/2026", "2026/13/40", "4 Mar 2026"]) {
+      assert.equal(await dated(published), null, published);
+    }
+  });
+
   it("gives Topics and Tags that differ only in case, spacing or accent encoding one key", () => {
     const key = catalogKey("Machine Learning");
 

@@ -35,8 +35,24 @@ const PublishedSchema = z.union([
 
 const OFFSET_WITHOUT_COLON = /(?<=T.*[+-]\d{2})(?=\d{2}$)/u;
 
+const SECOND_DATE = /, \d{4}-.*$/u;
+
+const DATE_WITH_SLASHES = /^(?<year>\d{4})\/(?<month>\d{2})\/(?<day>\d{2})$/u;
+
+const SPACED_TIME =
+  /^(?<date>[\d-]{10}) (?<time>[\d:.]{5,}) ?(?<offset>[+-]\d{2}:?\d{2}|Z)(?: UTC)?$/u;
+
+function isoForm(published: string): string {
+  return published
+    .replaceAll(/[٠-٩۰-۹]/gu, (digit) => String((digit.codePointAt(0) ?? 0) % 16))
+    .replace(SECOND_DATE, "")
+    .replace(DATE_WITH_SLASHES, "$<year>-$<month>-$<day>")
+    .replace(SPACED_TIME, "$<date>T$<time>$<offset>")
+    .replace(OFFSET_WITHOUT_COLON, ":");
+}
+
 function postedAtOf(published: string): number | null {
-  const parsed = PublishedSchema.safeParse(published.replace(OFFSET_WITHOUT_COLON, ":"));
+  const parsed = PublishedSchema.safeParse(isoForm(published));
 
   return parsed.success ? parsed.data : null;
 }
