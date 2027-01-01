@@ -58,8 +58,31 @@ const publicRepository = (name: string) =>
     pushed_at: "2026-03-04T10:00:00Z",
   });
 
-const readmeAnswer = (name: string, text: string) =>
-  Response.json({ name, encoding: "base64", content: Buffer.from(text).toString("base64") });
+const readmeAnswer = (name: string, text: string, path = name) =>
+  Response.json({ name, path, encoding: "base64", content: Buffer.from(text).toString("base64") });
+
+const FILES = `${SITE}/owner/linked/blob/HEAD`;
+
+const README_LINKS = [
+  ['[the guide](guide.md "Guide")', `[the guide](${FILES}/docs%20new/guide.md "Guide")`],
+  [
+    "[a part](./guide.md?plain=1&a=b#part)",
+    `[a part](${FILES}/docs%20new/guide.md?plain=1&a=b#part)`,
+  ],
+  ["[two](a.md?x=1&amp;y=2)", `[two](${FILES}/docs%20new/a.md?x=1&y=2)`],
+  ["[the license](/LICENSE)", `[the license](${FILES}/LICENSE)`],
+  ["[issues](../../../issues)", `[issues](${SITE}/owner/linked/issues)`],
+  [
+    "[![Shot](<img/a (b).png>)](../CHANGELOG.md)",
+    `[![Shot](${FILES}/docs%20new/img/a%20%28b%29.png)](${FILES}/CHANGELOG.md)`,
+  ],
+  ["[more]: ./more_(new).md\n  'More'", `[more]: ${FILES}/docs%20new/more_%28new%29.md\n  'More'`],
+  ["| a |\n|-|\n| [b](c\\|d.md) |", `| a |\n|-|\n| [b](${FILES}/docs%20new/c%7Cd.md) |`],
+  ["[usage](#usage), [the site](https://example.com) and [mail](mailto:a@example.com)", null],
+  ["[script](javascript:alert) and [host](//example.com/a) and [nothing]()", null],
+  ["Not `[kept](kept.md)`, nor ![](no-words.png)", null],
+  ["```\n[kept](kept.md)\n```", null],
+] as const;
 
 const ANSWERS: Readonly<Record<string, () => Promise<Response> | Response>> = {
   [`${API}/repos/owner/reset-over`]: () =>
@@ -86,6 +109,13 @@ const ANSWERS: Readonly<Record<string, () => Promise<Response> | Response>> = {
   [`${SITE}/owner/mirror/issues/5`]: () => issuePage(ISSUE),
   [`${SITE}/owner/mirror/issues/6`]: () => issuePage(ISSUE),
   [`${SITE}/owner/mirror/issues/7`]: () => issuePage("Sign in."),
+  [`${API}/repos/owner/linked`]: () => publicRepository("linked"),
+  [`${API}/repos/owner/linked/readme`]: () =>
+    readmeAnswer(
+      "README.md",
+      README_LINKS.map(([written]) => written).join("\n\n"),
+      "docs new/README.md",
+    ),
   [`${API}/repos/owner/bare`]: () => publicRepository("bare"),
   [`${API}/repos/owner/renamed`]: () => publicRepository("mirror"),
   [`${API}/repos/owner/renamed-limited`]: () => publicRepository("mirror"),
@@ -331,6 +361,14 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
 
     assert.partialDeepStrictEqual(await savedPage("mirror"), facts);
     assert.partialDeepStrictEqual(await savedPage("bare"), { title: "Owner/bare", postText: null });
+  });
+
+  it("stores the relative links of a README with the address of the file on GitHub", async () => {
+    vi.spyOn(instance.core.network, "get").mockImplementation(github.network.get);
+
+    const { postText } = await savedPage("linked");
+
+    assert.equal(postText, README_LINKS.map(([written, stored]) => stored ?? written).join("\n\n"));
   });
 
   const savedPage = async (path: string) => {

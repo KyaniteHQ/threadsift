@@ -14,6 +14,7 @@ import { apiPolicy, isNotFound, rejectsToken, requestApi } from "./github-api.ts
 import type { ApiOutcome, GithubRun, Waiting } from "./github-api.ts";
 import { withCurrentCredential } from "./github-credential.ts";
 import type { RateLimit } from "./github-rate-limit.ts";
+import { withGithubLinks } from "./readme-links.ts";
 
 const MARKDOWN_NAME = /\.(?:md|markdown)$/iu;
 const NO_LICENSE = "NOASSERTION";
@@ -53,6 +54,7 @@ const RepositoryAnswerSchema = z
 
 const ReadmeAnswerSchema = z.object({
   name: z.string(),
+  path: z.string(),
   encoding: z.string(),
   content: z.string(),
 });
@@ -76,7 +78,7 @@ function decodedBase64(content: string): string | null {
   }
 }
 
-function readmeOf(page: Readonly<Page>): Readme {
+function readmeOf(page: Readonly<Page>, repository: Readonly<RepositoryRef>): Readme {
   if (page.cut) return UNREADABLE_README;
 
   const answer = parsedJson(ReadmeAnswerSchema, page.text);
@@ -89,7 +91,9 @@ function readmeOf(page: Readonly<Page>): Readme {
 
   if (text === null) return UNREADABLE_README;
 
-  return text.trim() === "" ? WITHOUT_README : { kind: "text", text };
+  return text.trim() === ""
+    ? WITHOUT_README
+    : { kind: "text", text: withGithubLinks(text, repository, answer.path) };
 }
 
 function failureOf(
@@ -111,8 +115,12 @@ function isSameName(one: Readonly<RepositoryRef>, other: Readonly<RepositoryRef>
   return pathOf(one).toLowerCase() === pathOf(other).toLowerCase();
 }
 
-function readmeFrom(outcome: Readonly<ApiOutcome>, tokenSent: boolean): Readme {
-  if (outcome.kind === "page") return readmeOf(outcome);
+function readmeFrom(
+  outcome: Readonly<ApiOutcome>,
+  repository: Readonly<RepositoryRef>,
+  tokenSent: boolean,
+): Readme {
+  if (outcome.kind === "page") return readmeOf(outcome, repository);
 
   if (outcome.kind === "waiting") return outcome;
 
@@ -157,7 +165,8 @@ async function fetchedWith(
   if (answer.private) return { status: "status" };
 
   const isReadmeSettled = isSameName(asked, answer) || readmeAsked.kind === "waiting";
-  const readme = readmeFrom(isReadmeSettled ? readmeAsked : await readmeRequest(answer), tokenSent);
+  const readmeAnswer = isReadmeSettled ? readmeAsked : await readmeRequest(answer);
+  const readme = readmeFrom(readmeAnswer, answer, tokenSent);
 
   if (readme.kind === "waiting") return waitingFetched(readme);
 
