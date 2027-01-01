@@ -4,12 +4,21 @@ import { YOUTUBE_HOSTS } from "./share-addresses.ts";
 
 const VIMEO_HOSTS: ReadonlySet<string> = new Set(["vimeo.com", "player.vimeo.com"]);
 
-const YOUTUBE_ID = /^[\w-]{11}$/u;
+const PLAYLIST_PATH = "/embed/videoseries";
+const YOUTUBE_ID = /^(?!live_stream$)[\w-]{11}$/u;
 const YOUTUBE_PATH = /^\/(?:embed|v|watch)\/(?<id>[\w-]{11})\/?$/u;
 const VIMEO_PATH = /^\/(?:video\/)?(?<id>\d+)\/?$/u;
 const X_STATUS = /^\/(?<user>\w+)\/status\/(?<id>\d+)\/?$/u;
 
 function youtube(host: string, path: string, query: (name: string) => string | null) {
+  if (path === PLAYLIST_PATH) {
+    const list = query("list");
+
+    return list !== null && /^[\w-]+$/u.test(list)
+      ? `https://www.youtube.com/playlist?list=${list}`
+      : null;
+  }
+
   const id =
     host === "youtu.be"
       ? path.slice(1)
