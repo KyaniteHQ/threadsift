@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 
 import { setUnauthorizedListener } from "../base/calls.ts";
 import { dropEarly } from "../base/early-reads.ts";
+import { lostSignInText } from "../base/lost-sign-in.ts";
 import { useFlow } from "../base/use-flow.ts";
 import { fetchSession } from "../data/access-api.ts";
 import { useSessionDatabase } from "../data/database-context.ts";
@@ -106,7 +107,7 @@ function useObserving() {
 }
 
 export function useSessionView(onSignedIn: () => void, onSignedOut: () => void) {
-  const [loginNotice, setLoginNotice] = useState<string>();
+  const [signOutNotice, setSignOutNotice] = useState<string>();
   const [flow, observing] = useObserving();
 
   const refresh = useCallback(() => {
@@ -117,23 +118,24 @@ export function useSessionView(onSignedIn: () => void, onSignedOut: () => void) 
 
   const signedIn = useCallback(() => {
     onSignedIn();
-    setLoginNotice(undefined);
+    setSignOutNotice(undefined);
     begin(observing, "signed-in");
   }, [observing, onSignedIn]);
 
   useUnauthorizedAnswer(observing);
 
-  const signOut = useSigningOut(observing, setLoginNotice, onSignedOut);
+  const signOut = useSigningOut(observing, setSignOutNotice, onSignedOut);
 
   const adopt = useAdopt(observing);
   const database = useSessionDatabase(flow, { recheck: refresh, adopt });
+  const loginNotice = flow.signInLost ? lostSignInText(location) : signOutNotice;
 
   return { view: flow.view, loginNotice, database, refresh, signedIn, signOut };
 }
 
 function useSigningOut(
   observing: Readonly<Flow>,
-  setLoginNotice: (notice: string | undefined) => void,
+  setSignOutNotice: (notice: string | undefined) => void,
   onSignedOut: () => void,
 ): SignOutOwner {
   const [running, setRunning] = useState(false);
@@ -159,7 +161,7 @@ function useSigningOut(
 
         if (!current()) return;
 
-        setLoginNotice(notice);
+        setSignOutNotice(notice);
         begin(observing, "logged-out");
         void forgetLibraryEntries(current);
         onSignedOut();
@@ -169,7 +171,7 @@ function useSigningOut(
         resumeActivation();
       },
     };
-  }, [observing, onSignedOut, setLoginNotice]);
+  }, [observing, onSignedOut, setSignOutNotice]);
 
   return useMemo(() => ({ running, start }), [running, start]);
 }
