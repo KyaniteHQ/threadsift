@@ -280,7 +280,19 @@ interface WaitingPart extends WaitingPage {
   readonly head: WaitingHead | null;
 }
 
-export type WaitingRead = InfiniteData<WaitingPart>;
+export type WaitingRead = InfiniteData<WaitingPart, Place>;
+
+const keptLinks = new Set<string>();
+
+export function keepWaitingLink(url: string): () => void {
+  keptLinks.add(url);
+
+  return () => {
+    keptLinks.delete(url);
+  };
+}
+
+const holdsKept = ({ links }: Readonly<WaitingPart>) => links.some(({ url }) => keptLinks.has(url));
 
 async function waitingPart(cursor: string, signal: AbortSignal): Promise<WaitingPart> {
   if (cursor !== "") return { ...(await fetchWaitingLinksAfter(cursor, signal)), head: null };
@@ -290,11 +302,29 @@ async function waitingPart(cursor: string, signal: AbortSignal): Promise<Waiting
   return { links, next, head };
 }
 
+const WAITING_KEY = ["waiting-links"] as const;
+
 export const WAITING = infiniteQueryOptions({
-  queryKey: ["waiting-links"],
-  initialPageParam: "",
-  getNextPageParam: ({ next }: WaitingPart) => next,
-  queryFn: ({ pageParam, signal }) => waitingPart(pageParam, signal),
+  queryKey: WAITING_KEY,
+  initialPageParam: { cursor: "", page: 0 },
+  getNextPageParam: ({ next }: WaitingPart, { length }): Place | null =>
+    next === null ? null : { cursor: next, page: length },
+  queryFn: async ({ client, pageParam: { cursor, page }, signal }) => {
+    const loaded = client.getQueryData<WaitingRead>(WAITING_KEY)?.pages;
+    const kept =
+      page + 1 === loaded?.length ? loaded.findLast((part) => holdsKept(part)) : undefined;
+    const end = kept === undefined ? Infinity : Number(kept.next ?? 0);
+
+    const covering = async (read: WaitingPart): Promise<WaitingPart> => {
+      if (read.next === null || Number(read.next) <= end || holdsKept(read)) return read;
+
+      const { links, next } = await fetchWaitingLinksAfter(read.next, signal);
+
+      return covering({ ...read, links: [...read.links, ...links], next });
+    };
+
+    return covering(await waitingPart(cursor, signal));
+  },
 });
 
 export const TIDYINGS = queryOptions({

@@ -32,6 +32,15 @@ function useEveryUrl(loaded: ReadonlyArray<string>, next: string | null) {
   const everyUrl = useCallback(async (): Promise<ReadonlyArray<string>> => {
     const signal = ticket.take();
 
+    const removed = new Set<string>();
+    const noteRemoved = () => {
+      for (const [url, state] of waitingRemovals.removing()) {
+        if (state === "sending") removed.add(url);
+      }
+    };
+    const leave = waitingRemovals.subscribe(noteRemoved);
+
+    noteRemoved();
     MESSAGES.close(NONE_TRIED);
     setLoadingAll(latest.current.next !== null);
 
@@ -42,13 +51,14 @@ function useEveryUrl(loaded: ReadonlyArray<string>, next: string | null) {
       signal.throwIfAborted();
 
       return [...first, ...rest.map(({ url }) => url)].filter(
-        (url) => !waitingRemovals.removing().has(url),
+        (url) => !removed.has(url) && !waitingRemovals.removing().has(url),
       );
     } catch {
       if (!signal.aborted) MESSAGES.showLast(NONE_TRIED, { text: WAITING_LINKS.noneTried });
 
       return [];
     } finally {
+      leave();
       setLoadingAll(false);
     }
   }, [latest, ticket, waitingRemovals]);

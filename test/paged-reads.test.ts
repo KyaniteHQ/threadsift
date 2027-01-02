@@ -41,8 +41,6 @@ const ORDER = /^(?:sort|order)/iu;
 
 const READ = /^\s*(?:select|with)\b/iu;
 
-const BESIDE_LIST = new Map([["/api/waiting-links", /\bfrom "scheduled_runs"/u]]);
-
 function seed(instance: Instance): void {
   instance.database.script(`
     ${NUMBERS} insert into topics (id, key, name) select i, 'topic ' || i, 'Topic ' || i from n;`);
@@ -136,12 +134,18 @@ describe("a page of a long list costs a page, not the library", () => {
         assert.ok(next !== null, `${asked}: seed more rows than one page holds`);
 
         const later = await pageOf(`${asked}&cursor=${encodeURIComponent(next)}`);
-        const paged = changed(first.statements, later.statements).filter(
-          (statement) => BESIDE_LIST.get(route)?.test(statement) !== true,
-        );
+        const paged = changed(first.statements, later.statements);
+        const rows = Object.keys(later.page).filter((key) => Array.isArray(later.page[key]));
 
         assert.ok(paged.length > 0, `${asked}: both pages ask the same, so no list is judged`);
-        assert.notDeepEqual(later.page, first.page, `${asked}: the cursor goes nowhere`);
+        assert.notEqual(rows.length, 0, `${asked}: a page needs rows`);
+        for (const key of rows) {
+          assert.notDeepEqual(
+            later.page[key],
+            first.page[key],
+            `${asked}: the cursor goes nowhere`,
+          );
+        }
 
         slow.push(...sortedReadsOf(database, paged).map((found) => `${asked} ${found}`));
       }

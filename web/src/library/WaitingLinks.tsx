@@ -1,4 +1,4 @@
-import { memo, useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent, RefObject, SubmitEvent } from "react";
 
 import { shownUrl } from "../../../src/core/contract/link-place.ts";
@@ -10,6 +10,7 @@ import { AssertiveNote } from "../kit/Alert.tsx";
 import { LoadMore } from "../kit/LoadMore.tsx";
 import { useLoadMoreFocus } from "../kit/use-load-more-focus.ts";
 import { UNDO_LABEL } from "../store/delete-text.ts";
+import { keepWaitingLink } from "../store/queries.ts";
 import type { useLibraryPaste } from "./use-library-paste.ts";
 import { WAITING_LINKS, unfoldLabel, waitingLinkText } from "./waiting-text.ts";
 
@@ -35,6 +36,7 @@ function FixForm({
 
   useFocusOnMount(field);
   useEscape(close, form);
+  useEffect(() => keepWaitingLink(url), [url]);
 
   const typing = useCallback(() => {
     setMissing(false);
@@ -235,23 +237,28 @@ const WaitingRow = memo(function WaitingRow({
   );
 });
 
-function useKeptFocus(field: LibraryLinks["paste"]["field"]) {
+function useKeptFocus(field: LibraryLinks["paste"]["field"], count: number) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const held = useRef(false);
+  const held = useRef<"none" | "more" | "other">("none");
+  const counted = useRef(count);
 
   useLayoutEffect(() => {
-    if (!held.current || document.activeElement !== document.body) return;
+    const isLoaded = held.current === "more" && count > counted.current;
 
-    held.current = false;
-    (heading.current ?? field.current)?.focus();
+    counted.current = count;
+
+    if (held.current === "none" || document.activeElement !== document.body) return;
+
+    held.current = "none";
+    if (!isLoaded) (heading.current ?? field.current)?.focus();
   });
 
   const handlers = {
     onFocus: ({ target }: Readonly<Pick<FocusEvent<HTMLElement>, "target">>) => {
-      held.current = target.closest(".load-more") === null;
+      held.current = target.closest(".load-more") === null ? "other" : "more";
     },
     onBlur: ({ relatedTarget }: Readonly<Pick<FocusEvent, "relatedTarget">>) => {
-      held.current = relatedTarget === null && !document.hasFocus();
+      if (relatedTarget !== null || document.hasFocus()) held.current = "none";
     },
   };
 
@@ -324,7 +331,7 @@ export function WaitingLinks({ paste, waiting, send }: LibraryLinks) {
   const headingId = useId();
   const listId = useId();
   const fold = useFold(count);
-  const { heading, handlers } = useKeptFocus(paste.field);
+  const { heading, handlers } = useKeptFocus(paste.field, links.length);
 
   const { list, more: press } = useLoadMoreFocus<HTMLUListElement>(waiting.loadMore, {
     count: links.length,

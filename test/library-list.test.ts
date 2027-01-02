@@ -15,6 +15,7 @@ import type { LibraryItems } from "../web/src/store/library-items.ts";
 import { useLibraryStore } from "../web/src/store/library-store.ts";
 import { useLibrary } from "../web/src/store/library.ts";
 import { readFor } from "../web/src/store/list-state.ts";
+import { keepWaitingLink } from "../web/src/store/queries.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { heldTimers } from "./held-timers.ts";
 import { Instance } from "./instance.ts";
@@ -591,5 +592,70 @@ describe("the list of the Library", () => {
     fails(false);
     assert.equal((await waiting().everyUrl()).length, 120);
     assert.deepEqual(shownTexts(), []);
+  });
+
+  it("does not try a Waiting link again that was removed while the others load, but one with Undo", async () => {
+    const { waiting, holding } = await opened({ seed: waitingFrom(1, 120) });
+
+    await until(() => waiting().links.length === 50, "the first Waiting links");
+
+    const { reached, release } = holding();
+    const finding = waiting().everyUrl();
+
+    await reached();
+    waiting().remove({ url: numberedLink(100), claim: null });
+    window.dispatchEvent(new window.Event("pagehide"));
+    await until(() => waiting().removing.size === 0, "the answer of the removal");
+    waiting().remove({ url: numberedLink(99), claim: null });
+    waiting().undoRemove(numberedLink(99));
+    release();
+
+    const found = await finding;
+
+    assert.equal(found.length, 119);
+    assert.ok(!found.includes(numberedLink(100)));
+    assert.ok(found.includes(numberedLink(99)));
+  });
+
+  it("keeps a Waiting link whose address is being fixed when others arrive in front", async () => {
+    const { instance, waiting } = await opened({ seed: waitingFrom(1, 160) });
+    const fixed = numberedLink(111);
+    const close = keepWaitingLink(fixed);
+
+    onTestFinished(close);
+    await until(() => waiting().links.at(-1)?.url === fixed, "the first Waiting links");
+    instance.database.script(waitingFrom(161, 300));
+
+    for (const _ of [1, 2, 3]) {
+      const { readAt } = waiting();
+
+      waiting().reload();
+      await until(() => waiting().readAt > readAt, "the links read again");
+      assert.equal(waiting().links.length, 200);
+      assert.equal(waiting().links.at(-11)?.url, fixed);
+    }
+
+    close();
+    waiting().reload();
+    await until(() => waiting().links.length === 50, "one page");
+    assert.equal(waiting().links[0]?.url, numberedLink(300));
+  });
+
+  it("reads the list again when a Waiting link that is not loaded was saved", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+
+    const { instance, waiting, timesAsked } = await opened({ seed: waitingFrom(1, 120) });
+
+    await until(() => waiting().links.length === 50 && vi.getTimerCount() > 0, "the poll's timer");
+
+    const before = timesAsked("/api/v1/items?");
+
+    instance.database.script(`delete from waiting_links where typed_url = '${numberedLink(1)}'`);
+    vi.advanceTimersByTime(MINUTE_MS);
+    await until(() => timesAsked("/api/v1/items?") > before, "the list read again");
+    await until(() => waiting().count === 119, "the new number");
   });
 });
