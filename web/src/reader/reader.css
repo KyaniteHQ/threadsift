@@ -344,7 +344,7 @@
 }
 .rd-dig + .rd-text,
 .rel,
-.app[data-bp~="single"] .rd-mine {
+.app[data-bp~="single"] .rd-mine:has(> section) {
   padding-top: var(--rd-part-gap);
 }
 :is(.rd-agent, .rd-orig, .rd-comments, .rel, .rd-mine > *) {

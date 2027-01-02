@@ -76,6 +76,13 @@
     margin: 0;
     padding: var(--rd-part-gap) 0 0;
     overflow: visible;
+    &:not(:has(> section)) {
+      padding-top: 0;
+    }
+    > [role="alert"] {
+      grid-column: 1 / -1;
+      order: 1;
+    }
   }
   .rd-hl ~ .rd-nt {
     margin-top: 0;
