@@ -7,9 +7,9 @@ import type {
   XReply,
   XThreadValue,
 } from "../../../core/contract/x-wire.ts";
+import { closedBlocks } from "../../../core/kernel/closed-blocks.ts";
 import type { PlacedXPost } from "../../source/core/stored-thread.ts";
 import { isByAuthor } from "../../source/core/thread-parse.ts";
-import { closedBlocks } from "./x-blocks.ts";
 import { partBytes, roomAfter } from "./x-inline-room.ts";
 import { hasPossibleParent, idOrder } from "./x-reply-order.ts";
 

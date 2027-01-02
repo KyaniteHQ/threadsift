@@ -114,5 +114,7 @@ export async function storeMedia(
     deadline,
   );
 
-  return withContent(fetched, { ...content, postText: plan.postText }, plan);
+  const postText = fetched.code?.read === "whole" ? plan.postText : plan.postText.trimEnd();
+
+  return withContent(fetched, { ...content, postText }, plan);
 }

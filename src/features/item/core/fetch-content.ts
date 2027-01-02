@@ -46,6 +46,11 @@ function refusalOf(
   return sent === true ? "sent-shorter" : "shorter";
 }
 
+const HOLDS_CODE = {
+  file: isFencedText,
+  gist: (held: string) => held.endsWith("\n"),
+} as const;
+
 async function heldInOtherForm(
   files: JobPorts["files"],
   itemId: number,
@@ -56,7 +61,7 @@ async function heldInOtherForm(
 
   const held = await postTextOf(files, itemId, item);
 
-  return held !== null && isFencedText(held) === (code !== "whole") ? held : null;
+  return held !== null && HOLDS_CODE[code.form](held) === (code.read !== "whole") ? held : null;
 }
 
 async function doubtOfReplacing(
@@ -68,8 +73,10 @@ async function doubtOfReplacing(
 ): Promise<TextDoubt | null> {
   if (item?.held !== true) return null;
 
-  if (otherForm !== null && fetched.code !== undefined) {
-    return fetched.code === "whole" ? null : fetched.code;
+  const { code } = fetched;
+
+  if (otherForm !== null && code !== undefined && code.read !== "drawn") {
+    return code.read === "whole" ? null : code.read;
   }
 
   const { content } = fetched.found;
