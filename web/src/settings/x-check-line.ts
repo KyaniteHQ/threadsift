@@ -5,7 +5,12 @@ import type {
 } from "../../../src/core/contract/x-api-contract.ts";
 import { filled } from "../base/filled.ts";
 import { ageLabel } from "../base/saved-label.ts";
-import { CHECK_REASONS, X_API_TEXT as copy, dailyCheckReason } from "../base/x-api-text.ts";
+import {
+  CHECK_REASONS,
+  X_API_TEXT as copy,
+  dailyCheckReason,
+  fitsNoCheckLimit,
+} from "../base/x-api-text.ts";
 
 export type CheckTrigger = "schedule" | "manual";
 
@@ -49,6 +54,12 @@ function reasonText(
       });
 }
 
+function retryText({ reason, ids }: Readonly<XCheckRunView>, trigger: CheckTrigger): string {
+  const neverFits = reason === "over-limit" && fitsNoCheckLimit(ids);
+
+  return trigger === "schedule" && !neverFits ? copy.retryHourly : "";
+}
+
 function endedLine(
   spend: Readonly<XApiSettingsView>,
   trigger: CheckTrigger,
@@ -76,7 +87,7 @@ function endedLine(
     text: sentences(
       filled(copy.stateFailed, { name, day }),
       run.reason === null ? "" : reasonText(run.reason, trigger, spend),
-      trigger === "schedule" ? copy.retryHourly : "",
+      retryText(run, trigger),
     ),
     detail: filled(copy.failedDetail, { when }),
   };

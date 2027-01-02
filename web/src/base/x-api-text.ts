@@ -211,9 +211,10 @@ export const CHECK_REASONS = {
 
 const CHECK_LIMIT_TEXT = {
   tooSmall: [
-    "The daily check limit is too small for 1 stored X post. Raise it to {limit} or more.",
-    "The daily check limit is too small for {count} stored X posts. Raise it to {limit} or more.",
+    "The daily check limit is too small for 1 stored X post. Raise it to {limit}.",
+    "The daily check limit is too small for {count} stored X posts. Raise it to {limit}.",
   ],
+  orMore: "{limit} or more",
   aboveHighest:
     "{count} stored X posts need more than the highest daily check limit, {highest}. Check now can still check them in parts, up to the limit each day.",
   roomAgain: "The daily check limit has room for the next try.",
@@ -221,10 +222,16 @@ const CHECK_LIMIT_TEXT = {
 
 const SPARE_MICROS = MICROS_PER_USD / 2;
 
-function limitToSet(needMicros: number): number {
+function limitToSet(needMicros: number): string {
   const spared = Math.ceil((needMicros + SPARE_MICROS) / MICROS_PER_USD) * MICROS_PER_USD;
 
-  return Math.min(spared, X_API_CHECK_LIMIT_MAX_MICROS);
+  return spared < X_API_CHECK_LIMIT_MAX_MICROS
+    ? filled(CHECK_LIMIT_TEXT.orMore, { limit: xAmount(spared) })
+    : xAmount(X_API_CHECK_LIMIT_MAX_MICROS);
+}
+
+export function fitsNoCheckLimit(posts: number): boolean {
+  return batchNeedMicros(posts) > X_API_CHECK_LIMIT_MAX_MICROS;
 }
 
 interface CheckBudget {
@@ -239,17 +246,17 @@ export function dailyCheckReason(
 ): string {
   if (reason !== "over-limit") return CHECK_REASONS[reason];
 
-  const needMicros = batchNeedMicros(posts);
-
-  if (needMicros > X_API_CHECK_LIMIT_MAX_MICROS) {
+  if (fitsNoCheckLimit(posts)) {
     return filled(CHECK_LIMIT_TEXT.aboveHighest, {
       count: groupedNumber(posts),
       highest: xAmount(X_API_CHECK_LIMIT_MAX_MICROS),
     });
   }
 
+  const needMicros = batchNeedMicros(posts);
+
   if (needMicros > limitMicros) {
-    return plural(posts, ...CHECK_LIMIT_TEXT.tooSmall, { limit: xAmount(limitToSet(needMicros)) });
+    return plural(posts, ...CHECK_LIMIT_TEXT.tooSmall, { limit: limitToSet(needMicros) });
   }
 
   return needMicros > limitMicros - spentMicros
