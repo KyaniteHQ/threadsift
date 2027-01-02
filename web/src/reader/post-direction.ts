@@ -26,7 +26,11 @@ export function rehypeDirection(quotes?: QuoteLines | null) {
       const tag = node.tagName ?? "";
       const header = tag === "p" && quoteAt(quotes, node) !== undefined;
       const text =
-        header || tag === "pre" || tag === CALLOUT_HEAD || tag === FORMULA
+        header ||
+        node.properties?.hidden === true ||
+        tag === "pre" ||
+        tag === CALLOUT_HEAD ||
+        tag === FORMULA
           ? ""
           : children.map((child) => child.text).join("");
       let dir: string | undefined;

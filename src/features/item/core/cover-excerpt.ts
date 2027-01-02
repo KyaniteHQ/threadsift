@@ -2,6 +2,14 @@ import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { z } from "zod";
 
+import {
+  drawnTagPairs,
+  holdsWords,
+  isBreakTag,
+  raisedInPlainText,
+  wordsOfDrawing,
+} from "../../../core/contract/drawn-tags.ts";
+import type { WrittenPart } from "../../../core/contract/drawn-tags.ts";
 import { splitLines } from "../../../core/contract/format.ts";
 import { GFM_PLUGINS } from "../../../core/contract/gfm-markdown.ts";
 import { ARTICLE_KIND, KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
@@ -13,8 +21,6 @@ import type { MarkdownNode } from "../../../core/kernel/markdown-images.ts";
 export const COVER_SOURCE_WINDOW = 4096;
 
 const markdown = unified().use(remarkParse).use(GFM_PLUGINS);
-
-const LINE_BREAK_TAG = /^<br\b/iu;
 
 function inline({ type, value, alt }: Readonly<MarkdownNode>): string {
   switch (type) {
@@ -28,10 +34,50 @@ function inline({ type, value, alt }: Readonly<MarkdownNode>): string {
     case "break":
       return " ";
     case "html":
-      return LINE_BREAK_TAG.test(value ?? "") ? " " : "";
+      return isBreakTag(value ?? "") ? " " : "";
     default:
       return "";
   }
+}
+
+const isPicture = ({ type }: Readonly<MarkdownNode>): boolean =>
+  type === "image" || type === "imageReference";
+
+const partOf = (node: Readonly<MarkdownNode>): WrittenPart => ({
+  tag: node.type === "html" ? (node.value ?? "") : null,
+  hasWords: () => holdsWords(node, isPicture),
+});
+
+function drawingIn(nodes: ReadonlyArray<MarkdownNode>): string {
+  return (wordsOfDrawing(nodes.map((node) => partOf(node))) ?? [])
+    .map(({ from, to }) => wordsOf(nodes.slice(from, to)).trim())
+    .filter((words) => words !== "")
+    .join(": ");
+}
+
+function wordsOf(nodes: ReadonlyArray<MarkdownNode>): string {
+  const pairs = drawnTagPairs(nodes.map((node) => partOf(node)));
+
+  const between = (from: number, to: number): string => {
+    let words = "";
+
+    for (let at = from; at < to; at += 1) {
+      const pair = pairs.get(at);
+      const [node] = nodes.slice(at, at + 1);
+
+      if (pair !== undefined) {
+        words +=
+          pair.name === "svg"
+            ? drawingIn(nodes.slice(at, pair.end + 1))
+            : raisedInPlainText(pair.name, between(at + 1, pair.end));
+        at = pair.end;
+      } else if (node !== undefined) words += inline(node) + wordsOf(node.children ?? []);
+    }
+
+    return words;
+  };
+
+  return between(0, nodes.length);
 }
 
 function blocks(root: Readonly<MarkdownNode>, article: boolean): ReadonlyArray<string> {
@@ -40,12 +86,7 @@ function blocks(root: Readonly<MarkdownNode>, article: boolean): ReadonlyArray<s
 
   return treeNodes(root, (node) => !isBlock(node))
     .filter((node) => isBlock(node))
-    .map((block) =>
-      treeNodes(block)
-        .map((node) => inline(node))
-        .join("")
-        .trim(),
-    )
+    .map((block) => wordsOf([block]).trim())
     .filter((text) => text !== "");
 }
 

@@ -9,6 +9,7 @@ import { rehypeFormulas } from "./formulas.ts";
 import { rehypeHeadingLinks } from "./heading-links.ts";
 import { idsAttribute } from "./highlight-ids.ts";
 import { rehypeDirection } from "./post-direction.ts";
+import { rehypeRaisedText } from "./raised-text.ts";
 import type { QuoteLines } from "./x-quote-lines.ts";
 
 export interface MarkSpan {
@@ -159,7 +160,7 @@ function rewrite(node: Readonly<HastNode>, cutsOf: CutsOf, itemId: number | null
 
 export function textPlugins(quotes: QuoteLines | null | undefined): PluggableList {
   const plugins: PluggableList = [rehypeHeadingLinks];
-  if (quotes === undefined) plugins.push(rehypeFormulas, rehypeCallouts);
+  if (quotes === undefined) plugins.push(rehypeFormulas, rehypeCallouts, rehypeRaisedText);
   plugins.push([rehypeDirection, quotes]);
   return plugins;
 }

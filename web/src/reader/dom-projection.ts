@@ -1,4 +1,5 @@
 import { codePointCount } from "../../../src/core/contract/code-points.ts";
+import { raisedInPlainText } from "../../../src/core/contract/drawn-tags.ts";
 import {
   FAILED_PICTURE,
   FOOTNOTE_BACKREF,
@@ -10,6 +11,7 @@ import {
 } from "../../../src/core/contract/projection-markers.ts";
 import { projectTree } from "../../../src/core/contract/text-projection.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
+import { COPIED } from "./highlight-target.ts";
 
 interface DomProjection {
   readonly text: string;
@@ -41,6 +43,47 @@ function elementOf(node: HTMLElement, children: ReadonlyArray<HastNode>): HastNo
   };
 }
 
+function isAdded(node: HTMLElement): boolean {
+  return node.localName === "button" || Object.hasOwn(node.dataset, "projectionIgnore");
+}
+
+function copiedPart(node: Node, range: Range): HastNode | null {
+  if (!range.intersectsNode(node)) return null;
+
+  if (node instanceof Text) {
+    const from = node === range.startContainer ? range.startOffset : 0;
+    const to = node === range.endContainer ? range.endOffset : node.length;
+
+    return { type: "text", value: node.data.slice(from, to) };
+  }
+
+  if (!(node instanceof HTMLElement)) return null;
+
+  const isShown = node.getAttribute("hidden") !== "" && !isAdded(node);
+
+  if (!isShown && !node.matches(COPIED)) return null;
+
+  const children = Array.from(node.childNodes).flatMap((child) => copiedPart(child, range) ?? []);
+
+  if (node.localName === "sup" || node.localName === "sub") {
+    const { text } = projectTree({ type: "root", children });
+
+    return { type: "text", value: raisedInPlainText(node.localName, text) };
+  }
+
+  return elementOf(node, children);
+}
+
+export function holdsDrawn(root: Element, range: Range): boolean {
+  return Array.from(root.querySelectorAll(`sup, sub, ${COPIED}:not([hidden])`)).some((part) =>
+    range.intersectsNode(part),
+  );
+}
+
+export function copiedText(root: Element, range: Range): string {
+  return projectTree(copiedPart(root, range) ?? { type: "root" }).text.trim();
+}
+
 function adaptor() {
   const texts = new Map<HastNode, Text>();
 
@@ -52,13 +95,7 @@ function adaptor() {
       return text;
     }
 
-    if (
-      !(node instanceof HTMLElement) ||
-      node.localName === "button" ||
-      Object.hasOwn(node.dataset, "projectionIgnore")
-    ) {
-      return null;
-    }
+    if (!(node instanceof HTMLElement) || isAdded(node)) return null;
 
     const children = Array.from(node.childNodes).flatMap((child) => {
       const adapted = adapt(child);

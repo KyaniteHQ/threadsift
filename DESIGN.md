@@ -148,7 +148,7 @@ Each Look setting is a `data-*` attribute on the app root that swaps tokens. A s
 ## Typography
 
 - **The One Reading Size Rule.** Post and comment text scale together from `--t-read`. A heading inside a post stays smaller than the Reader's section headings, so the page reads in outline order.
-- No text is under 12px, and reading text is never under 16px. Nothing is set in capitals. Reader notes are upright, not italic.
+- No text is under 12px, and reading text is never under 16px, apart from raised and lowered words (`sup` and `sub`). Nothing is set in capitals. Reader notes are upright, not italic.
 - Fields and selects take at least 16px text in the `phone` band, or iOS Safari zooms the page on focus.
 
 ## Layout
